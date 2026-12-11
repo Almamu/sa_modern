@@ -527,13 +527,15 @@ static int32 FrameLimitInUse()
 // and spinning through those. A frame later than that by more than a frame starts the count again, so a long frame
 // isn't followed by a burst of short ones. Uncapped: no wait.
 // Frame Pacing (#5588, the registry's FramePacing, off by default; RWMBR's Vulkan renderer, as osw_linux.cpp's): first
-// the frame before must be on screen if it waited for the refresh, so no frames queue up ahead of the display; at a
-// limit of the refresh the display is the clock and the timer doesn't wait too; below it, where the renderer shows
+// the frame before must be on screen if it waited for the refresh, so no frames queue up ahead of the display (at a
+// limit the display keeps frame for frame, and one frame earlier where frames miss their refresh: the glue's
+// PacedLimit and KeepLag, which take the refresh read here); at a limit of the refresh the display is the clock and
+// the timer doesn't wait too; below it, where the renderer shows
 // each frame at its slot for the limit (Vulkan's VK_EXT_present_timing, 2), the timer only bounds it, 2% short of the
 // limit's period (osw_linux.cpp's says why)
 #if defined(GTASA_RENDER_SETS)
 bool8 GetFramePacing();  // Frontend_PC.cpp's
-int PortRendererWaitForPresent(bool on, int limit);  // port/linux/renderer/glue/rwmbr_os.cpp's (renderer_glue.h)
+int PortRendererWaitForPresent(bool on, int limit, int refresh);  // port/linux/renderer/glue/rwmbr_os.cpp's
 static int DisplayRefreshRate();
 #endif
 
@@ -546,10 +548,10 @@ static void WaitForFrameLimit()
 
     int shown = 0;
 #if defined(GTASA_RENDER_SETS)
-    shown = PortRendererWaitForPresent(GetFramePacing() != 0, limit);
+    int refresh = DisplayRefreshRate();
+    shown = PortRendererWaitForPresent(GetFramePacing() != 0, limit, refresh);
     if (shown != 0)
     {
-        int refresh = DisplayRefreshRate();
         if (limit <= 0 || limit >= (refresh > 0 ? refresh : 60))
         {
             next = 0;
