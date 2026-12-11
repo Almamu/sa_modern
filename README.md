@@ -118,7 +118,7 @@ sudo dpkg --add-architecture i386 && sudo apt update
 sudo apt install gcc-multilib g++-multilib clang cmake pkg-config libsdl2-dev:i386 libgles-dev:i386 libegl-dev:i386 \
   libgl1-mesa-dri:i386 libopenal-dev:i386 libvorbis-dev:i386 libogg-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 \
   libswscale-dev:i386
-sudo apt install libvulkan-dev:i386 libshaderc-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional)
+sudo apt install libvulkan-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional)
 export CC=clang CXX=clang++ PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig
 cmake -S port/linux -B build/linux && cmake --build build/linux
 ```

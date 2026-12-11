@@ -953,7 +953,7 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
 ### Vulkan
 
 A Vulkan backend for RWMBR's render queue (#4687, part of the renderer options #4682), linked beside `rq/es2` when CMake
-finds the Vulkan loader and shaderc, and chosen in the selection window at start-up (#4685/#4686, below;
+finds the Vulkan loader, and chosen in the selection window at start-up (#4685/#4686, below;
 `GTASA_RENDERER=vulkan` for a test). It executes the same commands
 (`rq/RQCommands.inl`) on the queue's thread, in `port/linux/renderer/RWMBR/SDK/rq/vulkan/`, the port's own code (not
 Android's):
@@ -987,12 +987,11 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   shader's SPIR-V (`spirv/<hash>.spv`, keyed by its GLSL source and stage; a second start compiles nothing), and the
   `VkPipelineCache` (`pipelines-<vendor>-<device>-<pipelineCacheUUID>.bin`, loaded if its header is the device's,
   saved at most every 300 frames when pipelines were made). Files are written under a temporary name and renamed.
-  `$GTASA_PORT_VULKAN_CACHE=0` turns both off. shaderc's first compile in a process takes 70 ms more than the others
-  (glslang builds its built-in symbol tables), so a start whose shaders came from the cache paid it in play, at the first
-  shader that wasn't there: an 80 ms frame. The backend's compiler is made as the device opens, and a thread of its own
-  compiles two small shaders with it (`WarmShaderCompiler`, #4427 hitchA), which pays it at start-up, off the render
-  queue's thread. glslang keeps the tables while a compiler lives: one made and released for the warm-up would free
-  them again.
+  `$GTASA_PORT_VULKAN_CACHE=0` turns both off. Since #5663 the SPIR-V cache holds only what shaderc compiled for a
+  source the precompiled table lacks ([Shaders](#vulkan), below), so it's empty on a build whose shaders are the
+  table's. (shaderc's first compile in a process takes 70 ms more than the others, as glslang builds its built-in
+  symbol tables: #4427 hitchA paid it at start-up on a thread of its own, `WarmShaderCompiler`, removed with #5663, as no
+  start that hasn't changed the shaders compiles anything.)
 - **Pipelines made before play** (#4427, pipeA; `RQVKState.cpp`, `RQVKCache.cpp`): each pipeline a draw makes is noted
   in the cache folder's `vulkan/pipelines.txt`, a line in words that hold between starts and devices (its shader's
   flags and modules' SPIR-V keys, the topology, depth, sample count, blend, colour mask and vertex layout); the ones a
@@ -1009,7 +1008,8 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   most 4,096, and an entry is made only for a shader that reads exactly its attributes, in formats the device reads
   from a vertex buffer.
 - **Measurement**: `$GTASA_PORT_VULKAN_STATS` prints a line a frame (`vkstats:`): the frame's time on the render
-  queue's thread, the live and total `VkDeviceMemory` allocations, shaderc's compiles and SPIR-V cache loads, and the
+  queue's thread, the live and total `VkDeviceMemory` allocations, shaderc's compiles, SPIR-V cache loads and modules
+  from the precompiled table (`table`), and the
   pipelines made, with the time in each.
 - **Row order is GL's.** Nothing is flipped as it's drawn: the vertex shaders keep GL's clip space (only the depth is
   mapped from -w..w to 0..w), so every image's first row is the bottom one, as in a GL framebuffer; viewports and
@@ -1025,14 +1025,26 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   until it's shown. The camera's copy (`rqTextureFromBackBuffer`, #4650) is a blit.
 - **Shaders** (`RQVKShader.cpp`): `RQES2ShaderBuilder.cpp` writes the same GLSL ES for the same flags; it's turned into
   GLSL 4.50 (the uniforms of both stages one std140 block, the samplers Diffuse/EnvMap at units 0/1, the attributes at
-  `glBindAttribLocation`'s VAT_ locations, the varyings matched by name, precision qualifiers dropped) and compiled to
-  SPIR-V with shaderc. Each source is compiled once; shaders of the same flags share their modules and pipelines. A
-  constant of another type than its uniform's is dropped, as `glUniform*` drops it. The translation is
+  `glBindAttribLocation`'s VAT_ locations, the varyings matched by name, precision qualifiers dropped), whose SPIR-V
+  is looked up in a precompiled table. Each source is made once; shaders of the same flags share their modules and
+  pipelines. A constant of another type than its uniform's is dropped, as `glUniform*` drops it. The translation is
   `RQVKGLSL.cpp`'s, which includes nothing of Vulkan, so `tools/vkspirv.py` builds it for the host and compiles the
-  Windows exe's SPIR-V at build time (#4724: the Windows exe has no shaderc) for every flag set the port can ask for
-  (`vkspirv.py`'s `reachable()`, derived from what sets each flag, #4728: 2,288 sets, 2,857 modules, packed into
-  0.75 MiB). `$GTASA_PORT_VULKAN_SHADER_LOG=<file>` appends every shader flag set built to the file, for
-  `vkspirv.py --check` (and `--merge`, into `port/windows/renderer/vulkan-shaders.txt`, for a set outside the model).
+  SPIR-V at build time for every flag set the port can ask for (`vkspirv.py`'s `reachable()`, derived from what sets
+  each flag, #4728: 2,288 sets, 2,857 modules, packed into 0.75 MiB), the post effects' and the swap's pass's:
+  `port/windows/renderer/vk_spirv_table.cpp`, committed, and checked by verify.yml's `spirv` job. The Windows exes
+  have used it since #4724 (they have no shaderc); the Linux builds since #5663, so that the release needs no shaderc.
+  Its library is `libshaderc.so.1` on Debian and Ubuntu but `libshaderc_shared.so.1` upstream and on Fedora, Arch and
+  openSUSE, and the release, linked on Ubuntu against the first, didn't start where only the second is. On Linux a
+  source the table lacks (a flag set outside the model, or a build whose shader code was changed without
+  `vkspirv.py`) comes from the [cache on disk](#vulkan) or is compiled by shaderc, loaded at that moment with `dlopen`
+  (`libshaderc_shared.so.1`, then `libshaderc.so.1`; the log says which, or that there's none and the shader's draws
+  are skipped), never linked: shaderc isn't needed to build or to run. The flag sets come from `gl2toes2`
+  (`EmuShader::AssignShader`), the same code above every backend and on every platform, so Linux asks for the sets
+  Windows does: 20 of `side-by-side.py`'s scenes (#5663) on RADV with an empty cache built 114-120 sets each (121 in
+  all), every one in the table (`vkspirv.py --check`), with 0 compiles, shaderc never loaded and 196-206 modules from
+  the table; Ubuntu 24.04's release build played 150 s on lavapipe in Fedora 44 and Arch containers likewise.
+  `$GTASA_PORT_VULKAN_SHADER_LOG=<file>` appends every shader flag set built to the file, for `vkspirv.py --check`
+  (and `--merge`, into `port/windows/renderer/vulkan-shaders.txt`, for a set outside the model).
 - **State** (`RQVKState.cpp`): pipelines are made on first use and cached, keyed by the shader's modules, the vertex
   layout (each attribute its own binding; a disabled one the shader reads gets GL's current value through a binding of
   stride 0, `VAT_Color`'s `glVertexAttrib4fv` colour), the topology, the blend and whether the target has depth; depth,
@@ -1116,7 +1128,7 @@ that the header lacks stops the link as a duplicate. Each set compiles `rq/RQBac
 dispatchers, and `RenderQueue`'s constructor copies the selected set's commands. `RQCaps` and `RQMaxBones` are shared
 (`RenderQueue.cpp`). A backend that draws on a Vulkan surface says so
 (`RQ_BACKEND_VULKAN_WINDOW`), and the window is made for it (`PortWindowUseVulkan`, `SDL_WINDOW_VULKAN`). Vulkan's set
-is linked when CMake finds the Vulkan loader and shaderc (`GTASA_PORT_VULKAN`: auto, on, off); without it Vulkan is
+is linked when CMake finds the Vulkan loader (`GTASA_PORT_VULKAN`: auto, on, off); without it Vulkan is
 listed greyed, "(not in this build)". (`-DGTASA_PORT_RQ_TEST_BACKEND`, GL ES 2's set linked a second time as
 "gles2test", went with the object renaming: the source prefixes only the names backends share.)
 
@@ -1432,7 +1444,10 @@ place in it and type) there as on PC; the MP3 player's play modes (radio, random
 - `CAudioFileWindowsMedia` (`AEWMADecoder.cpp`'s, wmvcore on PC: `.wma`, `.wmv`) reads the track through its
   `CAEDataStream`, as wmvcore's sync reader reads the stream it's given, and gives 16-bit stereo at the track's own
   rate. PC refused a track that wmvcore didn't give as stereo; FFmpeg's resampler plays a mono one as stereo;
-- `loadQuickTime` and `loadWmvcore` are true, so InitializeUtrax offers both, and `.mp3` stays QuickTime's.
+- `loadQuickTime` and `loadWmvcore` say whether FFmpeg is there ([loaded at run time](#ffmpeg-at-run-time), #5663),
+  so InitializeUtrax offers both, and `.mp3` stays QuickTime's; without it PC's own code leaves `.mp3`, `.aac`,
+  `.m4a`, `.mov`, `.wma` and `.wmv` out of the scan, as on a PC without QuickTime or Windows Media, and `.ogg` and
+  `.wav` still play.
 
 The port's Win32 subset gained what the scan calls: `FindFirstFileA`/`FindNextFileA`/`FindClose` (a folder's entries
 matching the mask without case, sorted by name without case as NTFS lists a folder, so the tracks are numbered as on
@@ -1682,6 +1697,20 @@ the start. The loads and the first start's display choice are unchanged.
   doesn't ask a graph that isn't there.
 - As on PC, a key still held when the second movie starts skips it too (`NewState.CheckForInput()`); the frame loop
   waits 2 ms when no frame is due rather than spinning.
+
+<a id="ffmpeg-at-run-time"></a>**FFmpeg at run time** (#5663, `platform/ffmpeg_runtime.h`): on Linux the movies and
+the user tracks' decoders `dlopen` FFmpeg's libraries at their first use, never link them, so a system without FFmpeg,
+or with another major version of it, still starts the game: the release, built on Ubuntu 24.04 against FFmpeg 6, had
+`libavformat.so.60` and four more as NEEDED and didn't start on Debian 13 (FFmpeg 7), Fedora 44 (8), Arch or openSUSE
+Tumbleweed (9). Only the major version the build's headers are for is loaded (`libavutil.so.<LIBAVUTIL_VERSION_MAJOR>`,
+`libswresample`, `libswscale`, `libavcodec`, `libavformat` likewise), each at least the headers' version, as FFmpeg's
+structures change between majors; then every function the two units call, each a macro for its pointer in
+`portFFmpeg`, so the units' calls read as FFmpeg's own. Anything missing leaves FFmpeg off for the run, said once in
+the log (`FFmpeg: no libavutil.so.58 (...): the movies are skipped and the user tracks' MP3, AAC and WMA files left
+out`): `CoCreateInstance` then makes no graph, as `stubs/movie_null.cpp`'s, and the movies are skipped as in the null
+build. The headers are still needed to build; a nix build finds the shell's FFmpeg through the binary's RUNPATH (the
+build's library folders outside `/usr/lib` and `/lib`, CMake's `RUNTIME_LIBRARY_DIRS`). macOS and the Windows exes
+link FFmpeg as before (`PortFFmpegLoad` is always true there).
 
 ### Folders
 
@@ -3097,7 +3126,7 @@ headers are `src/RenderWare/include`'s, and the DirectX names the game's units u
   `PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig`, the way the README gives for a
   distribution; `build (x86-64, Ubuntu's packages)` (#4719): the same line's ordinary amd64 packages (no `:i386`, no
   multilib, no `PKG_CONFIG_LIBDIR`) and `-DGTASA_PORT_ARCH=x86_64`. Both Ubuntu builds have the Vulkan backend
-  (`libvulkan-dev libshaderc-dev mesa-vulkan-drivers`, `:i386` for i386; Ubuntu has shaderc in both). A container, because the runner image's own amd64 `-dev` packages keep the i386 ones from installing
+  (`libvulkan-dev mesa-vulkan-drivers`, `:i386` for i386; no shaderc since #5663). A container, because the runner image's own amd64 `-dev` packages keep the i386 ones from installing
   (`libglib2.0-dev:i386` needs an i386 `libglib2.0-dev-bin`, which isn't Multi-Arch: same). The line lacked
   `libswscale-dev:i386`, which the movies need (found by this job, added).
 - Each checks the executable's machine (`readelf`) and prints its libraries (`ldd`), then a **start with no game
@@ -3357,7 +3386,7 @@ shell's binary cache, none of them in the tree.
 | zlib, libpng, libjpeg | already in the tree from their original releases (#2745) | yes | zlib / libpng / IJG | none (built from `thirdparty/`) |
 | RenderWare 3.6's public headers | rwcore.h, rpworld.h ... | its own RWMBR headers | sa_modern's own (`src/RenderWare/include`, since 2026-12-07; the SDK's before) | none: in the tree |
 | CMake ≥ 3.16, Python 3 | the build and its reports | — | BSD-3 / PSF | everywhere |
-| Vulkan loader and Vulkan-Headers, shaderc (glslang); Mesa's lavapipe for tests | the Vulkan renderer (`GTASA_PORT_VULKAN`, #4687) | no | Apache-2.0 / MIT | `libvulkan-dev:i386 libshaderc-dev:i386` + `mesa-vulkan-drivers:i386`; Arch `lib32-vulkan-icd-loader vulkan-headers shaderc lib32-vulkan-swrast`; Nix `pkgsi686Linux.vulkan-loader vulkan-headers shaderc` (the user's OK, 2026-12-01, #4683; not the validation layers) |
+| Vulkan loader and Vulkan-Headers; shaderc (glslang) only for `tools/vkspirv.py`'s table and, loaded at run time, for a shader the table lacks (#5663); Mesa's lavapipe for tests | the Vulkan renderer (`GTASA_PORT_VULKAN`, #4687) | no | Apache-2.0 / MIT | `libvulkan-dev:i386 libshaderc-dev:i386` + `mesa-vulkan-drivers:i386`; Arch `lib32-vulkan-icd-loader vulkan-headers shaderc lib32-vulkan-swrast`; Nix `pkgsi686Linux.vulkan-loader vulkan-headers shaderc` (the user's OK, 2026-12-01, #4683; not the validation layers) |
 | (testing only) Xvfb, xdotool, xwininfo, xprop | `port/linux/tools/xvfb-check.py`: the SDL2 build on a virtual display | — | MIT | `xvfb xdotool x11-utils`; Nix: the shell's `--arg withXvfb true` |
 
 The user approved SDL2, GLES2/EGL (Mesa, libglvnd), OpenAL Soft, libogg/libvorbis and FFmpeg as **system packages**
@@ -3371,7 +3400,7 @@ sudo dpkg --add-architecture i386 && sudo apt update
 sudo apt install gcc-multilib g++-multilib clang cmake pkg-config libsdl2-dev:i386 libgles-dev:i386 libegl-dev:i386 \
   libgl1-mesa-dri:i386 libopenal-dev:i386 libvorbis-dev:i386 libogg-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 \
   libswscale-dev:i386
-sudo apt install libvulkan-dev:i386 libshaderc-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional)
+sudo apt install libvulkan-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional; shaderc isn't needed)
 export CC=clang CXX=clang++ PKG_CONFIG_LIBDIR=/usr/lib/i386-linux-gnu/pkgconfig:/usr/share/pkgconfig   # then cmake
 # Debian / Ubuntu, x86-64 (-DGTASA_PORT_ARCH=x86_64): the same packages without :i386, g++ for gcc-multilib and
 # g++-multilib, and no PKG_CONFIG_LIBDIR
