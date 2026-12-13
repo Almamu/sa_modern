@@ -710,7 +710,7 @@ namespace {
 unsigned sampleCounts = 1;
 unsigned samplesChosen = 1;
 int samplesOverride = -1;  // $GTASA_PORT_MSAA, read as the renderer opens
-bool fxaa;                 // render_null.cpp's (settings.ini's FXAA), or $GTASA_PORT_FXAA
+bool fxaa;                 // render_null.cpp's (sa.ini's FXAA), or $GTASA_PORT_FXAA
 
 void ReadAntialiasingSettings()
 {

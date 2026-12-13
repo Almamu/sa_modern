@@ -33,6 +33,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Core/FileMgr.h"
+#include "../Core/UserSettings.h"
 #include "../Core/Game.h"
 #include "../Control/cheat.h"
 #include "../Audio/AudioEngine.h"
@@ -235,26 +236,20 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 }
 
 // real name unknown: named from what it does (PC only) (was sub_744EA0)
+// (fix, #5664) the value from sa.ini (Core/UserSettings.cpp), where every setting is kept since: the key the registry's
+// name stands for, as text (REG_SZ), size - 1 characters at most and a 0. PC read the registry's
+// HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas (OpenSettingsRegistryKey), now read only for the import
+// (LegacySettingsRead)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size)
 {
-    HKEY key = OpenSettingsRegistryKey();
-
-    if (key)
-    {
-        LONG result = RegQueryValueExA(key, name, NULL, type, (LPBYTE)data, &size);
-
-        RegCloseKey(key);
-
-        return result;
-    }
-
-    return -1;
+    if (type)
+        *type = REG_SZ;
+    return UserSettingsGetNamed(name, (char *)data, size) ? ERROR_SUCCESS : ERROR_FILE_NOT_FOUND;
 }
 
 // the fix's own (#4427): a number setting of ours (FrameLimit, AllowTearing, SkipIntro, MouseSmoothing, FXAA) into
-// value, false and 0 if there's none. The game writes them as strings (WriteRegistryString), but a user editing the
-// registry may well make a REG_DWORD (or a REG_QWORD), which atoi of its bytes read as 0: both are read as numbers here,
-// so every setting takes either type the same way (osw_linux.cpp's reads settings.ini's text)
+// value, false and 0 if there's none. sa.ini's values are text; a REG_DWORD or REG_QWORD is still read as a number,
+// as a user editing the registry may have made one, for ReadRegistryValue's callers that read the registry itself
 bool ReadRegistryNumber(const char *name, int32 *value)
 {
     char data[16];
@@ -278,37 +273,71 @@ bool ReadRegistryNumber(const char *name, int32 *value)
 }
 
 // real name unknown: named from what it does (PC only) (was sub_744EE0)
+// (fix, #5664) into sa.ini, written at once: PC wrote the registry's value
 LONG WriteRegistryString(const char *name, const char *value)
 {
-    HKEY key = OpenSettingsRegistryKey();
-
-    if (key)
-    {
-        LONG result = RegSetValueExA(key, name, 0, REG_SZ, (const BYTE *)value, (DWORD)strlen(value) + 1);
-
-        RegCloseKey(key);
-
-        return result;
-    }
-
-    return -1;
+    UserSettingsSetNamed(name, value);
+    return ERROR_SUCCESS;
 }
 
 // real name unknown: named from what it does (PC only) (was sub_744F30)
+// (fix, #5664) into sa.ini as its number's text: PC wrote a REG_DWORD
 LONG WriteRegistryDword(const char *name, DWORD value)
 {
-    HKEY key = OpenSettingsRegistryKey();
+    char text[16];
 
-    if (key)
+    sprintf(text, "%lu", (unsigned long)value);
+    UserSettingsSetNamed(name, text);
+    return ERROR_SUCCESS;
+}
+
+// The registry's values of the game's key, for sa.ini's import (UserSettings.cpp, at the first start with no sa.ini):
+// each one's name and its value as text (a REG_DWORD's or a REG_QWORD's low half as its number). The key is only read,
+// not made, and nothing in it is changed
+void LegacySettingsRead(std::vector<CLegacySetting> *settings)
+{
+    HKEY key;
+
+    if (RegOpenKeyExA(HKEY_CURRENT_USER, "SOFTWARE\\Rockstar North Ltd\\GTA:San Andreas", 0, KEY_READ, &key) !=
+        ERROR_SUCCESS)
+        return;
+    for (DWORD i = 0;; i++)
     {
-        LONG result = RegSetValueExA(key, name, 0, REG_DWORD, (const BYTE *)&value, sizeof(value));
+        char name[256];
+        BYTE data[1024];
+        DWORD nameSize = sizeof(name);
+        DWORD dataSize = sizeof(data) - 1;
+        DWORD type;
+        LONG result = RegEnumValueA(key, i, name, &nameSize, NULL, &type, data, &dataSize);
 
-        RegCloseKey(key);
+        if (result == ERROR_NO_MORE_ITEMS)
+            break;
+        if (result != ERROR_SUCCESS)
+            continue;
 
-        return result;
+        CLegacySetting setting;
+        setting.name = name;
+        if (type == REG_SZ || type == REG_EXPAND_SZ)
+        {
+            data[dataSize] = 0;  // the registry keeps a REG_SZ without its 0 if it was written so (#5507)
+            setting.value = (const char *)data;
+        }
+        else if ((type == REG_DWORD || type == REG_QWORD) && dataSize >= sizeof(DWORD))
+        {
+            DWORD number;
+            char text[16];
+
+            memcpy(&number, data, sizeof(number));
+            sprintf(text, "%lu", (unsigned long)number);
+            setting.value = text;
+        }
+        else
+        {
+            continue;
+        }
+        settings->push_back(setting);
     }
-
-    return -1;
+    RegCloseKey(key);
 }
 
 void CreateDirectoryIfMissing(const char *path) // real name unknown: named from what it does (PC only) (was sub_744F70)
@@ -326,7 +355,7 @@ void CreateDirectoryIfMissing(const char *path) // real name unknown: named from
     }
 }
 
-// The user folder ("GTA San Andreas User Files": the saves, gta_sa.set, stats.html, replay.rep, Gallery, User Tracks).
+// The user folder ("GTA San Andreas User Files": the saves, sa.ini (gta_sa.set before #5664), stats.html, replay.rep, Gallery, User Tracks).
 // (fix) PC took the documents folder from the registry's Explorer "Shell Folders" key ("Personal") and made the user
 // folder in it. With no such value (or, since #5507, one too long for the user folder's paths) it gave "data", the
 // game's own data folder by a name relative to the current folder, and it gave the documents' user folder even when it
@@ -526,7 +555,7 @@ static int32 FrameLimitInUse()
 // starts 1000 / limit ms after the one before, on QueryPerformanceCounter, sleeping to the last millisecond or two
 // and spinning through those. A frame later than that by more than a frame starts the count again, so a long frame
 // isn't followed by a burst of short ones. Uncapped: no wait.
-// Frame Pacing (#5588, the registry's FramePacing, off by default; RWMBR's Vulkan renderer, as osw_linux.cpp's): first
+// Frame Pacing (#5588, sa.ini's FramePacing, off by default; RWMBR's Vulkan renderer, as osw_linux.cpp's): first
 // the frame before must be on screen if it waited for the refresh, so no frames queue up ahead of the display (at a
 // limit the display keeps frame for frame, and one frame earlier where frames miss their refresh: the glue's
 // PacedLimit and KeepLag, which take the refresh read here); at a limit of the refresh the display is the clock and
@@ -618,7 +647,7 @@ static int DisplayRefreshRate()
     return rate;
 }
 
-bool8 GetVerticalSync();  // Frontend_PC.cpp's: Display Setup's Vertical Sync row (the registry's AllowTearing)
+bool8 GetVerticalSync();  // Frontend_PC.cpp's: Display Setup's Vertical Sync row (sa.ini's VerticalSync, the registry's AllowTearing)
 
 // The flip outside the loading screens (GTA_FIXES), which never tears. PC's frame limiter had its vsync from the flip
 // (rwRASTERFLIPWAITVSYNC, D3D9's D3DPRESENT_INTERVAL_ONE); #4932's limit is WaitForFrameLimit's and left the flip
@@ -626,7 +655,7 @@ bool8 GetVerticalSync();  // Frontend_PC.cpp's: Display Setup's Vertical Sync ro
 // 2026-12-05). A limit at or below the display's refresh rate waits for the refresh; one above it, or none, adds
 // PORT_RASTERFLIPMAILBOX: Vulkan's MAILBOX where the driver has it, so the game keeps its limit, while D3D9 and GL wait
 // for the refresh, capping it there. The refresh is the window's display's (60 when it isn't known). Display Setup's
-// Vertical Sync row off (GetVerticalSync; the registry's AllowTearing=1, #5486) is the flip without vsync at every
+// Vertical Sync row off (GetVerticalSync; sa.ini's VerticalSync=0, #5486) is the flip without vsync at every
 // limit and refresh, for the least latency: D3D9's D3DPRESENT_INTERVAL_IMMEDIATE, GL's swap interval 0, Vulkan's
 // IMMEDIATE (else MAILBOX, FIFO_RELAXED, FIFO). It's read at every flip, so the row's change shows at the next frame:
 // RenderWare's D3D9 driver resets the device for a new interval, GL sets its swap interval at each swap and Vulkan
@@ -1256,7 +1285,7 @@ RwUInt8 isCurrentModeFullscreen()
 
 // real name unknown: named from its use: DialogFunc's WM_INITDIALOG (was sub_745cc0)
 // The non-matching builds' renderer choice (#4685, #4686): a third list in the device selection dialog (gta_sa.rc's
-// NONMATCHING resource 104, control 1003), saved as the registry's "Renderer" beside the adapter's "Adapter". Windows
+// NONMATCHING resource 104, control 1003), saved as sa.ini's Renderer beside the adapter's Display (#5664; the registry's "Renderer" and "Adapter" before). Windows
 // offers D3D9, OpenGL and Vulkan. The clang-built exe links RWMBR's renderer beside RenderWare's D3D9 driver
 // (tools/modernrender.py, #4688), whose PortRenderSetLinked says which it has and PortRenderSetSelect picks one
 // before RwEngineInit (GTASA_RENDER_SETS); any other build has D3D9 only (the forms below)
@@ -1305,16 +1334,16 @@ static RwBool rendererOpened;
 static RwBool deviceSelected;
 
 // What the last start's renderer said, shown under the dialog's lists (control 1007), as the Linux port's selection
-// window shows settings.ini's RendererNote (#4745): why it didn't start, or that it stopped the game while starting.
+// window shows sa.ini's RendererNote (#4745): why it didn't start, or that it stopped the game while starting.
 // The renderer stays chosen; the player picks another (the user's ruling, 2026-12-01: no renderer is taken in the
-// place of one that can't start). Kept in the registry beside "Renderer"
+// place of one that can't start). Kept in sa.ini ([Port], #5664)
 #define RENDERER_NOTE "RendererNote"
 // the renderer a start is opening, while RenderWare opens and starts it (not while the dialog is up): still there at
 // the next start, it stopped the game (a crash in its driver, say)
 #define RENDERER_STARTING "RendererStarting"
 static char rendererNote[256];
 
-// the registry's string, or "" (its buffer holds size - 1 characters)
+// sa.ini's string (ReadRegistryValue), or "" (its buffer holds size - 1 characters)
 static void ReadRegistryString(const char *name, char *value, DWORD size)
 {
     DWORD type;
@@ -1958,19 +1987,25 @@ RwBool psSelectDevice()
     }
 
     // the non-matching builds show the dialog on every start, with the renderer's list (#4686), where PC shows it
-    // only with more than one adapter; its adapter and renderer are the saved ones, its mode the menu's (gta_sa.set),
-    // and the choices are saved again on OK
+    // only with more than one adapter; its adapter and renderer are the saved ones, its mode the menu's (sa.ini's,
+    // #5664), and the choices are saved again on OK
     if (!multiMonitor)
     {
-        DWORD adapter;
-        DWORD type;
+        int32 adapter;
+        RwInt32 savedMode;
 
         selectedRenderer = activeRenderer;  // the one WinMain selected (SelectSavedRenderer)
-        if (ReadRegistryValue("Adapter", &adapter, &type, sizeof(adapter)) == ERROR_SUCCESS && type == REG_DWORD &&
-            (RwInt32)adapter < monitorCount && (RwInt32)adapter != uiAdapter && RwEngineSetSubSystem(adapter))
+        if (ReadRegistryNumber("Adapter", &adapter) && adapter >= 0 && adapter < monitorCount &&
+            adapter != uiAdapter && RwEngineSetSubSystem(adapter))
         {
             uiAdapter = adapter;
         }
+
+        // sa.ini keeps the resolution as its size: its number in this adapter's mode list (PC's gta_sa.set kept the
+        // number)
+        savedMode = SavedResolutionMode();
+        if (savedMode > 0)
+            FrontEndMenuManager.m_PrefsResolution = FrontEndMenuManager.m_PrefsResolutionDisp = savedMode;
     }
 
     if (TRUE)
@@ -2004,7 +2039,7 @@ RwBool psSelectDevice()
         if (!multiMonitor && GcurSelVM >= 0 &&
             (FrontEndMenuManager.m_PrefsResolution != GcurSelVM || FrontEndMenuManager.m_PrefsResolutionDisp != GcurSelVM))
         {
-            // the menu's resolution, which gta_sa.set keeps for the next start
+            // the menu's resolution, which sa.ini keeps for the next start
             FrontEndMenuManager.m_PrefsResolution = FrontEndMenuManager.m_PrefsResolutionDisp = GcurSelVM;
             FrontEndMenuManager.SaveSettings();
         }
@@ -4204,21 +4239,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     ShowWindow((HWND)PSGLOBAL(m_field0), cmdShow);
     UpdateWindow((HWND)PSGLOBAL(m_field0));
 
-    CFileMgr::SetDirMyDocuments();
-
-    s_native file = CFileMgr::OpenFile("gta_sa.set", "rb");
-
-    if (file)
-    {
-        if (!ControlsManager.LoadSettings(file))
-        {
-            ControlsManager.ReinitControls();
-        }
-
-        CFileMgr::CloseFile(file);
-    }
-
-    CFileMgr::SetDir("");
+    // the saved controls (sa.ini's, #5664), over the defaults set above: PC read gta_sa.set's here
+    LoadSavedControls();
 
     SetErrorMode(SEM_FAILCRITICALERRORS);
 

@@ -69,7 +69,7 @@ void PortRendererBlitFromBackBuffer(int srcX0, int srcY0, int srcX1, int srcY1, 
 // a mask of the counts themselves (1, 2, 4, 8, 16, as VkSampleCountFlags' bits), set by the backend once its device is
 // open; the count PC's Antialiasing setting chose (render_null.cpp's RwD3D9EngineSetMultiSamplingLevels), which the
 // back buffer takes from the next swap on ($GTASA_PORT_MSAA overrides it, a test's); and the port's FXAA at the swap
-// (render_null.cpp reads settings.ini's FXAA, the Windows exe's registry value; $GTASA_PORT_FXAA overrides it), off by
+// (render_null.cpp reads sa.ini's FXAA; $GTASA_PORT_FXAA overrides it), off by
 // default
 void PortRendererSetSampleCounts(unsigned counts);
 unsigned PortRendererSampleCounts();

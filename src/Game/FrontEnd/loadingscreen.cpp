@@ -444,9 +444,9 @@ void CLoadingScreen::Update()
 bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
 LONG WriteRegistryString(const char *name, const char *value);
 
-// #5539: the registry's SkipIntro (the ports' settings.ini, [GTA:San Andreas]): 1 skips every start-up screen, WinMain's
+// #5539: sa.ini's SkipIntro ([Game], #5664; the registry's before): 1 skips every start-up screen, WinMain's
 // two movies and the title's hold after the first load (TitleSkipped), as a key at each would. Anything else or none
-// shows them, as PC does. Read once; a registry without it gets "0" written, so the choice is there to find
+// shows them, as PC does. Read once; a sa.ini without it gets "0" written, so the choice is there to find
 bool CLoadingScreen::SkipIntroSetting()
 {
     static int skip = -1;

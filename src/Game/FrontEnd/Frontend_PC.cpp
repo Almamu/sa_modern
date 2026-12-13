@@ -38,6 +38,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../win/win.h"
 #include "../win/osw.h"
 #include "../Core/Renderer.h"
+#include "../Core/UserSettings.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +46,8 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include <windows.h>
 
 static bool8 GetFxaaSetting();  // the port's FXAA setting, for the Antialiasing setting (below)
+bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linux.cpp's): sa.ini's, by the registry's name
+LONG WriteRegistryString(const char *name, const char *value);
 
 #include "../Core/Main.h"
 
@@ -52,7 +55,7 @@ static bool8 GetFxaaSetting();  // the port's FXAA setting, for the Antialiasing
 // DEFAULT_HUD_HEIGHT screen that StretchX/StretchY scale (the redefine screen's box, titles and back button, its mouse
 // areas), font scales, CRGBA components and full alpha, each used once or twice; Android's Frontend_PC.cpp writes
 // them as literals too, so no name is known for them. Frontend.h names the ones the screens share (REDEFINE_*,
-// HELPER_*, MENU_*). The GTA_FIXES and GTA_PORT blocks' numbers (frame limits, antialiasing levels, registry types)
+// HELPER_*, MENU_*). The GTA_FIXES and GTA_PORT blocks' numbers (frame limits, antialiasing levels, registry types, sa.ini's text since #5664)
 // are explained where they are.
 
 
@@ -194,238 +197,245 @@ void CMenuManager::DisplayNoCDScreen()
     }
 }
 
+int32 GetFrameLimit();  // the frame limit (below)
+
+// The settings are kept in sa.ini (#5664; Core/UserSettings.cpp; the user's decision, 2026-12-13): every setting in one
+// text file in the user folder, which can be edited. PC wrote them to gta_sa.set, a binary file in PC's order (the
+// settings version, ControlsManager.SaveSettings's bindings, then each setting, with three check bytes among them),
+// and the builds' own settings to the registry (the ports' settings.ini). A start with no sa.ini makes it from those
+// (UserSettings.cpp's import), which are no longer read or written. What gta_sa.set kept and sa.ini doesn't: the
+// version and the check bytes, and RwEngineGetCurrentSubSystem's number, which LoadSettings read into m_PrefsSubSystem
+// and nothing used
 void CMenuManager::SaveSettings()
 {
     // (fix) nothing written when the user's folder isn't there: PC wrote gta_sa.set into the current folder, the game's
     // (CFileMgr::SetDirMyDocuments)
-    s_native fid = CFileMgr::SetDirMyDocuments() ? CFileMgr::OpenFile("gta_sa.set", "w+b") : 0;
+    bool bUserFolder = CFileMgr::SetDirMyDocuments();
+    CFileMgr::SetDir("");
+    if (!bUserFolder)
+        return;
 
-    // three bytes spread through the file, which LoadSettings checks
-    uint8 Check1 = SETTINGS_CHECK1;
-    uint8 Check2 = SETTINGS_CHECK2;
-    uint8 Check3 = SETTINGS_CHECK3;
+    CMenuSettings Settings;
+    Settings.mouseAccel = CCamera::m_fMouseAccelHorzntl;
+    Settings.upAndDownInverted = MousePointerStateHelper.m_bUpAndDownInverted;
+    Settings.mouseSteering = CVehicle::m_bEnableMouseSteering;
+    Settings.mouseFlying = CVehicle::m_bEnableMouseFlying;
+    Settings.sfxVolume = m_PrefsSfxVolume;
+    Settings.musicVolume = m_PrefsMusicVolume;
+    Settings.radioStation = m_PrefsRadioStation;
+    Settings.autoRetune = m_PrefsAutoRetune != 0;
+    Settings.bass = m_PrefsUseBass != 0;
+    Settings.brightness = m_field3c;
+    Settings.mipMap = m_PrefsMipMap;
+    Settings.autoMediaScan = m_PrefsAutoMediaScan;
+    // FXAA's level is the port's FXAA setting (its own key): the level beneath it is kept, as gta_sa.set had it
+    Settings.antiAliasing = m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL ? 1 : m_PrefsAntiAliasing;
+    Settings.fxQuality = g_fx.GetFxQuality();
+    Settings.lod = m_PrefsLOD;
+    Settings.subtitles = m_PrefsShowSubtitles != 0;
+    // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554: widescreen is always on)
+    Settings.wideScreen = m_PrefsUseWideScreen != 0;
+    Settings.controlMethod = m_ControlMethod;
+    Settings.language = m_PrefsLanguage;
+    Settings.hud = m_PrefsDisplayHud != 0;
+    Settings.radarMode = m_field24;
+    Settings.playMode = m_PrefsPlayMode;
+    Settings.savePhotos = m_PrefsSavePhotosToGallery;
+    Settings.joyInvert[0] = m_PrefsJoyLeftXInvert;
+    Settings.joyInvert[1] = m_PrefsJoyLeftYInvert;
+    Settings.joyInvert[2] = m_PrefsJoyRightXInvert;
+    Settings.joyInvert[3] = m_PrefsJoyRightYInvert;
+    Settings.joyInvert[4] = m_PrefsJoyLeftAxisInvert;
+    Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
+    Settings.legend = m_PrefsShowLegend != 0;
+    Settings.lastUserTrack = m_PrefsLastUserTrackID;
+    MenuSettingsWrite(Settings, UserSettings());
+    UserSettingsMarkChanged();
 
-    if (fid)
+    // the Frame Limiter's limit (gta_sa.set kept PC's on/off, m_PrefsFrameLimiter, and the registry the others)
+    char Limit[16];
+    sprintf(Limit, "%d", (int)GetFrameLimit());
+    UserSettingsSet("Display", "FrameLimit", Limit);
+
+    // the resolution as its size (gta_sa.set kept its number in RenderWare's mode list, which another display or
+    // renderer numbers differently): psSelectDevice finds its number again (SavedResolutionMode)
+    RwVideoMode VideoMode;
+    if (m_PrefsResolution > 0 && m_PrefsResolution < RwEngineGetNumVideoModes() &&
+        RwEngineGetVideoModeInfo(&VideoMode, m_PrefsResolution))
     {
-        CFileMgr::Write(fid, (char *)&SETTINGS_FILE_VERSION, sizeof(SETTINGS_FILE_VERSION));
-        ControlsManager.SaveSettings(fid);
-        CFileMgr::Write(fid, (char *)&CCamera::m_fMouseAccelHorzntl, sizeof(CCamera::m_fMouseAccelHorzntl));
-        CFileMgr::Write(fid, (char *)&MousePointerStateHelper.m_bUpAndDownInverted,
-                       sizeof(MousePointerStateHelper.m_bUpAndDownInverted));
-        CFileMgr::Write(fid, (char *)&CVehicle::m_bEnableMouseSteering, sizeof(CVehicle::m_bEnableMouseSteering));
-        CFileMgr::Write(fid, (char *)&CVehicle::m_bEnableMouseFlying, sizeof(CVehicle::m_bEnableMouseFlying));
-        CFileMgr::Write(fid, (char *)&m_PrefsSfxVolume, sizeof(m_PrefsSfxVolume));
-        CFileMgr::Write(fid, (char *)&m_PrefsMusicVolume, sizeof(m_PrefsMusicVolume));
-        CFileMgr::Write(fid, (char *)&m_PrefsRadioStation, sizeof(m_PrefsRadioStation));
-        CFileMgr::Write(fid, (char *)&m_PrefsAutoRetune, sizeof(m_PrefsAutoRetune));
-        CFileMgr::Write(fid, (char *)&m_PrefsUseBass, sizeof(m_PrefsUseBass));
-        CFileMgr::Write(fid, (char *)&m_field3c, sizeof(m_field3c));
-        CFileMgr::Write(fid, (char *)&m_PrefsMipMap, sizeof(m_PrefsMipMap));
-        CFileMgr::Write(fid, (char *)&m_PrefsAutoMediaScan, sizeof(m_PrefsAutoMediaScan));
-        {
-            // FXAA's level is the port's: gta_sa.set has the level beneath it, as PC's exe reads it
-            RwInt32 antiAliasing = m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL ? 1 : m_PrefsAntiAliasing;
-            CFileMgr::Write(fid, (char *)&antiAliasing, sizeof(antiAliasing));
-        }
-
-        int32 FxQuality = g_fx.GetFxQuality();
-
-        CFileMgr::Write(fid, (char *)&FxQuality, sizeof(FxQuality));
-        CFileMgr::Write(fid, (char *)&Check1, sizeof(Check1));
-        CFileMgr::Write(fid, (char *)&m_PrefsLOD, sizeof(m_PrefsLOD));
-        CFileMgr::Write(fid, (char *)&m_PrefsShowSubtitles, sizeof(m_PrefsShowSubtitles));
-        // PC's Widescreen row: kept in the file, as PC's format has it, and ignored (#5554: widescreen is always on)
-        CFileMgr::Write(fid, (char *)&m_PrefsUseWideScreen, sizeof(m_PrefsUseWideScreen));
-        CFileMgr::Write(fid, (char *)&m_PrefsFrameLimiter, sizeof(m_PrefsFrameLimiter));
-        CFileMgr::Write(fid, (char *)&m_PrefsResolution, sizeof(m_PrefsResolution));
-        CFileMgr::Write(fid, (char *)&m_ControlMethod, sizeof(m_ControlMethod));
-        CFileMgr::Write(fid, (char *)&m_PrefsLanguage, sizeof(m_PrefsLanguage));
-        CFileMgr::Write(fid, (char *)&m_PrefsDisplayHud, sizeof(m_PrefsDisplayHud));
-        CFileMgr::Write(fid, (char *)&m_field24, sizeof(m_field24));
-        CFileMgr::Write(fid, (char *)&m_PrefsPlayMode, sizeof(m_PrefsPlayMode));
-        CFileMgr::Write(fid, (char *)&m_PrefsSavePhotosToGallery, sizeof(m_PrefsSavePhotosToGallery));
-        CFileMgr::Write(fid, (char *)&Check2, sizeof(Check2));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyLeftXInvert, sizeof(m_PrefsJoyLeftXInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyLeftYInvert, sizeof(m_PrefsJoyLeftYInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyRightXInvert, sizeof(m_PrefsJoyRightXInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyRightYInvert, sizeof(m_PrefsJoyRightYInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyLeftAxisInvert, sizeof(m_PrefsJoyLeftAxisInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsJoyRightAxisInvert, sizeof(m_PrefsJoyRightAxisInvert));
-        CFileMgr::Write(fid, (char *)&m_PrefsShowLegend, sizeof(m_PrefsShowLegend));
-        CFileMgr::Write(fid, (char *)&m_PrefsLastUserTrackID, sizeof(m_PrefsLastUserTrackID));
-
-        int32 SubSystem = RwEngineGetCurrentSubSystem();
-
-        CFileMgr::Write(fid, (char *)&SubSystem, sizeof(SubSystem));
-        CFileMgr::Write(fid, (char *)&Check3, sizeof(Check3));
-        CFileMgr::CloseFile(fid);
+        char Size[48];
+        sprintf(Size, "%dx%dx%d", (int)VideoMode.width, (int)VideoMode.height, (int)VideoMode.depth);
+        UserSettingsSet("Display", "Resolution", Size);
+        UserSettingsRemove("Port", "ImportedVideoMode");
     }
 
-    CFileMgr::SetDir("");
+    WriteBindingsToUserSettings();
+    UserSettingsFillDefaults();
+    UserSettingsSave();
 }
 
-// LoadSettings's (a fix of PC's own, #4427): whether a bool read from gta_sa.set holds 0 or 1, as a bool PC wrote does.
-// The byte is looked at as a byte: another value in a bool is undefined, and the ports' compilers flip one with an
-// exclusive or, so a 2 stayed on whatever the menu did (2, 3, 2...)
-static bool IsSavedBool(const bool *pValue)
+// psSelectDevice's (osw.cpp), once RenderWare's mode list is there: sa.ini's resolution as its number in the list, the
+// menu's own while it's still that size; -1 if sa.ini has none, or the display hasn't that mode (a first start's
+// choice is made then). The Linux and macOS ports find it in their own list (osw_linux.cpp's SavedVideoMode)
+RwInt32 SavedResolutionMode()
 {
-    uint8 Byte;
-    memcpy(&Byte, pValue, sizeof(Byte));
-    return Byte <= 1;
+    std::string Text;
+    int Width, Height, Depth;
+    if (!UserSettingsGet("Display", "Resolution", &Text))
+        return -1;
+    if (sscanf(Text.c_str(), "%dx%dx%d", &Width, &Height, &Depth) != 3)
+    {
+        fprintf(stderr, "sa.ini: [Display] Resolution=%s isn't <width>x<height>x<depth>; the default is used\n",
+                Text.c_str());
+        return -1;
+    }
+    RwVideoMode VideoMode;
+    RwInt32 Count = RwEngineGetNumVideoModes();
+    RwInt32 Now = FrontEndMenuManager.m_PrefsResolutionDisp;
+    if (Now > 0 && Now < Count && RwEngineGetVideoModeInfo(&VideoMode, Now) && VideoMode.width == Width &&
+        VideoMode.height == Height && VideoMode.depth == Depth)
+        return Now;
+    for (RwInt32 i = 1; i < Count; i++)
+    {
+        if (RwEngineGetVideoModeInfo(&VideoMode, i) && VideoMode.width == Width && VideoMode.height == Height &&
+            VideoMode.depth == Depth)
+            return i;
+    }
+    fprintf(stderr, "sa.ini: [Display] Resolution=%s isn't a mode of this display; the default is used\n",
+            Text.c_str());
+    return -1;
 }
 
-// LoadSettings's (a fix of PC's own, #4427): a float PC wrote is a number (not NaN or an infinity)
-static bool IsSavedNumber(float Value)
-{
-    return Value - Value == 0.0f;
-}
-
-// Controller Setup's Vibration row (#5638, below SetVerticalSync): PC's m_PrefsUseVibration, kept in the registry
+// Controller Setup's Vibration row (#5638, below SetVerticalSync): PC's m_PrefsUseVibration, kept in sa.ini
 bool8 GetVibration();
 static void SetVibration(bool8 on);
 
 void CMenuManager::LoadSettings()
 {
-    char FileHeader[50];  // a buffer with room to spare (only 29 bytes are read into it)
-    int32 Version;
-    int32 FxQuality;
-    uint8 Check1;
-    uint8 Check2;
-    uint8 Check3;
+    int32 PreviousLanguage = m_PrefsLanguage;
 
-    // the pad's vibration (#5638): PC's m_PrefsUseVibration, which gta_sa.set doesn't keep, from the registry
+    // the pad's vibration (#5638): PC's m_PrefsUseVibration, which gta_sa.set didn't keep
     m_PrefsUseVibration = GetVibration();
 
-    CFileMgr::SetDirMyDocuments();
+    // The settings as they are (the constructor's defaults), and each one sa.ini has and can read in their place (one
+    // it can't read is said, and keeps its default). PC took gta_sa.set's whole once its check bytes were right, else
+    // set the defaults; sa.ini has no check bytes, and a damaged gta_sa.set was imported as no settings. The bindings
+    // are read later, once the pads are there (LoadSavedControls): PC read them here too, and WinMain set the defaults
+    // over them before it read them again
+    CMenuSettings Settings;
+    Settings.mouseAccel = CCamera::m_fMouseAccelHorzntl;
+    Settings.upAndDownInverted = MousePointerStateHelper.m_bUpAndDownInverted;
+    Settings.mouseSteering = CVehicle::m_bEnableMouseSteering;
+    Settings.mouseFlying = CVehicle::m_bEnableMouseFlying;
+    Settings.sfxVolume = m_PrefsSfxVolume;
+    Settings.musicVolume = m_PrefsMusicVolume;
+    Settings.radioStation = m_PrefsRadioStation;
+    Settings.autoRetune = m_PrefsAutoRetune != 0;
+    Settings.bass = m_PrefsUseBass != 0;
+    Settings.brightness = m_field3c;
+    Settings.mipMap = m_PrefsMipMap;
+    Settings.autoMediaScan = m_PrefsAutoMediaScan;
+    Settings.antiAliasing = m_PrefsAntiAliasingDisp;
+    Settings.fxQuality = g_fx.GetFxQuality();
+    Settings.lod = m_PrefsLOD;
+    Settings.subtitles = m_PrefsShowSubtitles != 0;
+    Settings.wideScreen = m_PrefsUseWideScreen != 0;
+    Settings.controlMethod = m_ControlMethod;
+    Settings.language = m_PrefsLanguage;
+    Settings.hud = m_PrefsDisplayHud != 0;
+    Settings.radarMode = m_field24;
+    Settings.playMode = m_PrefsPlayMode;
+    Settings.savePhotos = m_PrefsSavePhotosToGallery;
+    Settings.joyInvert[0] = m_PrefsJoyLeftXInvert;
+    Settings.joyInvert[1] = m_PrefsJoyLeftYInvert;
+    Settings.joyInvert[2] = m_PrefsJoyRightXInvert;
+    Settings.joyInvert[3] = m_PrefsJoyRightYInvert;
+    Settings.joyInvert[4] = m_PrefsJoyLeftAxisInvert;
+    Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
+    Settings.legend = m_PrefsShowLegend != 0;
+    Settings.lastUserTrack = m_PrefsLastUserTrackID;
+    bool bSaved = MenuSettingsRead(UserSettings(), &Settings);
 
-    s_native fid = CFileMgr::OpenFile("gta_sa.set", "rb");
+    CCamera::m_fMouseAccelHorzntl = Settings.mouseAccel;
+    MousePointerStateHelper.m_bUpAndDownInverted = Settings.upAndDownInverted;
+    CVehicle::m_bEnableMouseSteering = Settings.mouseSteering;
+    CVehicle::m_bEnableMouseFlying = Settings.mouseFlying;
+    m_PrefsSfxVolume = (int8)Settings.sfxVolume;
+    m_PrefsMusicVolume = (int8)Settings.musicVolume;
+    m_PrefsRadioStation = (Int8)Settings.radioStation;
+    m_PrefsAutoRetune = Settings.autoRetune;
+    m_PrefsUseBass = Settings.bass;
+    m_field3c = Settings.brightness;
+    m_PrefsMipMap = Settings.mipMap;
+    m_PrefsAutoMediaScan = Settings.autoMediaScan;
+    m_PrefsAntiAliasingDisp = Settings.antiAliasing;
+    m_PrefsLOD = Settings.lod;
+    m_PrefsShowSubtitles = Settings.subtitles;
+    m_PrefsUseWideScreen = Settings.wideScreen;
+    m_ControlMethod = (Int8)Settings.controlMethod;
+    m_PrefsLanguage = (int8)Settings.language;
+    m_PrefsDisplayHud = Settings.hud;
+    m_field24 = Settings.radarMode;
+    m_PrefsPlayMode = (int8)Settings.playMode;
+    m_PrefsSavePhotosToGallery = Settings.savePhotos;
+    m_PrefsJoyLeftXInvert = Settings.joyInvert[0];
+    m_PrefsJoyLeftYInvert = Settings.joyInvert[1];
+    m_PrefsJoyRightXInvert = Settings.joyInvert[2];
+    m_PrefsJoyRightYInvert = Settings.joyInvert[3];
+    m_PrefsJoyLeftAxisInvert = Settings.joyInvert[4];
+    m_PrefsJoyRightAxisInvert = Settings.joyInvert[5];
+    m_PrefsShowLegend = Settings.legend;
+    m_PrefsLastUserTrackID = Settings.lastUserTrack;
 
-    if (fid)
+    // the Frame Limiter: PC's on/off is the limit 30 (GetFrameLimit)
+    int32 Limit;
+    if (ReadRegistryNumber("FrameLimit", &Limit))
     {
-        int32 PreviousLanguage = m_PrefsLanguage;
-        bool bLoaded = false;
-
-        MousePointerStateHelper.m_bUpAndDownInverted = true;
-        Version = 0;
-
-        // 29 bytes, as the original reads them: more than the strncmp below looks at (TopLineEmptyFile's 26)
-        CFileMgr::Read(fid, FileHeader, 29);
-
-        if (strncmp(FileHeader, TopLineEmptyFile, sizeof(TopLineEmptyFile) - 1) != 0)
+        if (!IsUserSettingsFrameLimit(Limit))
         {
-            CFileMgr::Seek(fid, 0, 0);
-            CFileMgr::Read(fid, (char *)&Version, sizeof(Version));
-
-            if (Version >= SETTINGS_FILE_VERSION && ControlsManager.LoadSettings(fid))
-            {
-                CFileMgr::Read(fid, (char *)&CCamera::m_fMouseAccelHorzntl, sizeof(CCamera::m_fMouseAccelHorzntl));
-                CFileMgr::Read(fid, (char *)&MousePointerStateHelper.m_bUpAndDownInverted,
-                               sizeof(MousePointerStateHelper.m_bUpAndDownInverted));
-                CFileMgr::Read(fid, (char *)&CVehicle::m_bEnableMouseSteering,
-                               sizeof(CVehicle::m_bEnableMouseSteering));
-                CFileMgr::Read(fid, (char *)&CVehicle::m_bEnableMouseFlying, sizeof(CVehicle::m_bEnableMouseFlying));
-                CFileMgr::Read(fid, (char *)&m_PrefsSfxVolume, sizeof(m_PrefsSfxVolume));
-                CFileMgr::Read(fid, (char *)&m_PrefsMusicVolume, sizeof(m_PrefsMusicVolume));
-                CFileMgr::Read(fid, (char *)&m_PrefsRadioStation, sizeof(m_PrefsRadioStation));
-                CFileMgr::Read(fid, (char *)&m_PrefsAutoRetune, sizeof(m_PrefsAutoRetune));
-                CFileMgr::Read(fid, (char *)&m_PrefsUseBass, sizeof(m_PrefsUseBass));
-                CFileMgr::Read(fid, (char *)&m_field3c, sizeof(m_field3c));
-                CFileMgr::Read(fid, (char *)&m_PrefsMipMap, sizeof(m_PrefsMipMap));
-                CFileMgr::Read(fid, (char *)&m_PrefsAutoMediaScan, sizeof(m_PrefsAutoMediaScan));
-                CFileMgr::Read(fid, (char *)&m_PrefsAntiAliasingDisp, sizeof(m_PrefsAntiAliasingDisp));
-                CFileMgr::Read(fid, (char *)&FxQuality, sizeof(FxQuality));
-                CFileMgr::Read(fid, (char *)&Check1, sizeof(Check1));
-                CFileMgr::Read(fid, (char *)&m_PrefsLOD, sizeof(m_PrefsLOD));
-                CFileMgr::Read(fid, (char *)&m_PrefsShowSubtitles, sizeof(m_PrefsShowSubtitles));
-                CFileMgr::Read(fid, (char *)&m_PrefsUseWideScreen, sizeof(m_PrefsUseWideScreen));
-                CFileMgr::Read(fid, (char *)&m_PrefsFrameLimiter, sizeof(m_PrefsFrameLimiter));
-                CFileMgr::Read(fid, (char *)&m_PrefsResolutionDisp, sizeof(m_PrefsResolutionDisp));
-                CFileMgr::Read(fid, (char *)&m_ControlMethod, sizeof(m_ControlMethod));
-                CFileMgr::Read(fid, (char *)&m_PrefsLanguage, sizeof(m_PrefsLanguage));
-                CFileMgr::Read(fid, (char *)&m_PrefsDisplayHud, sizeof(m_PrefsDisplayHud));
-                CFileMgr::Read(fid, (char *)&m_field24, sizeof(m_field24));
-                CFileMgr::Read(fid, (char *)&m_PrefsPlayMode, sizeof(m_PrefsPlayMode));
-                CFileMgr::Read(fid, (char *)&m_PrefsSavePhotosToGallery, sizeof(m_PrefsSavePhotosToGallery));
-                CFileMgr::Read(fid, (char *)&Check2, sizeof(Check2));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyLeftXInvert, sizeof(m_PrefsJoyLeftXInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyLeftYInvert, sizeof(m_PrefsJoyLeftYInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyRightXInvert, sizeof(m_PrefsJoyRightXInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyRightYInvert, sizeof(m_PrefsJoyRightYInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyLeftAxisInvert, sizeof(m_PrefsJoyLeftAxisInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsJoyRightAxisInvert, sizeof(m_PrefsJoyRightAxisInvert));
-                CFileMgr::Read(fid, (char *)&m_PrefsShowLegend, sizeof(m_PrefsShowLegend));
-                CFileMgr::Read(fid, (char *)&m_PrefsLastUserTrackID, sizeof(m_PrefsLastUserTrackID));
-                CFileMgr::Read(fid, (char *)&m_PrefsSubSystem, sizeof(m_PrefsSubSystem));
-                CFileMgr::Read(fid, (char *)&Check3, sizeof(Check3));
-
-                // A fix of PC's own bug (#4427): PC took the values as the file had them once its three check bytes
-                // were right. A damaged gta_sa.set (or one changed by another tool) with a radio station past the
-                // stations overran the radio's tables (entering Audio Setup starts it; a station of 101-127 also ran
-                // its name's key past its buffer), an FX quality past the four left the menu unable to change it, a
-                // bool that wasn't 0 or 1 couldn't be turned off, and a NaN sensitivity or draw distance went into
-                // the camera and the renderer. A file with a value PC can't have written is taken as damaged, as one
-                // with a wrong check byte is: PC's defaults
-                bool bValuesSaved =
-                    m_PrefsRadioStation >= RS_POLICE_BAND && m_PrefsRadioStation <= RS_OFF &&
-                    FxQuality >= FX_QUALITY_LOW && FxQuality <= FX_QUALITY_VERY_HIGH &&
-                    IsSavedNumber(CCamera::m_fMouseAccelHorzntl) && IsSavedNumber(m_PrefsLOD) &&
-                    IsSavedBool(&MousePointerStateHelper.m_bUpAndDownInverted) &&
-                    IsSavedBool(&CVehicle::m_bEnableMouseSteering) && IsSavedBool(&CVehicle::m_bEnableMouseFlying) &&
-                    IsSavedBool(&m_PrefsMipMap) && IsSavedBool(&m_PrefsAutoMediaScan) &&
-                    IsSavedBool(&m_PrefsSavePhotosToGallery) && IsSavedBool(&m_PrefsJoyLeftXInvert) &&
-                    IsSavedBool(&m_PrefsJoyLeftYInvert) && IsSavedBool(&m_PrefsJoyRightXInvert) &&
-                    IsSavedBool(&m_PrefsJoyRightYInvert) && IsSavedBool(&m_PrefsJoyLeftAxisInvert) &&
-                    IsSavedBool(&m_PrefsJoyRightAxisInvert);
-
-                if (Check1 == SETTINGS_CHECK1 && Check2 == SETTINGS_CHECK2 && Check3 == SETTINGS_CHECK3 &&
-                    bValuesSaved)
-                {
-                    CCamera::m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD;
-                    CRenderer::SetLodDistanceScale(m_PrefsLOD);
-                    g_fx.SetFxQuality((FxQuality_e)FxQuality);
-                    gamma.setGamma(m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
-                    m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp;
-                    // no antialiasing with the port's FXAA setting on is the menu's FXAA
-                    if (m_PrefsAntiAliasing <= 1 && GetFxaaSetting())
-                        m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp = ANTIALIASING_FXAA_LEVEL;
-                    m_field1ade = true;
-                    AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
-                    AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
-                    AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
-                    AudioEngine.SetRadioAutoRetuneOnOff(FrontEndMenuManager.m_PrefsAutoRetune);
-                    AudioEngine.RetuneRadio(m_PrefsRadioStation);
-
-                    if (m_PrefsLanguage != PreviousLanguage)
-                    {
-                        LoadedLanguage = true;
-                        TheText.Load(false);
-                        bFrontEnd_ReloadObrTxtGxt = true;
-                        InitialiseChangedLanguageSettings(false);
-                        OutputDebugString("The previously saved language is now in use");
-                    }
-                    else
-                        LoadedLanguage = false;
-
-                    bLoaded = true;
-                }
-            }
+            fprintf(stderr, "sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, 140, 300 or 0; the default "
+                            "is used\n", (int)Limit);
+            Limit = 30;
         }
-
-        if (!bLoaded)
-        {
-            SetDefaultPreferences(SCR_AUDIO);
-            SetDefaultPreferences(SCR_DISPLAY);
-            SetDefaultPreferences(SCR_DISPLAY_ADVANCED);
-            SetDefaultPreferences(SCR_CONTROLLER_CONFIG_PC);
-            m_PrefsSubSystem = 0;
-            m_PrefsLanguage = PreviousLanguage;
-            m_PrefsRadioStation = 1;
-        }
-
-        CFileMgr::CloseFile(fid);
+        m_PrefsFrameLimiter = Limit == 30;
     }
 
-    CFileMgr::SetDir("");
+    // the menu's resolution as gta_sa.set had it, a number in the mode list, until psSelectDevice finds its size
+    // (an import's: sa.ini keeps the size, SavedResolutionMode)
+    int32 ImportedMode;
+    std::string ImportedText;
+    if (UserSettingsGet("Port", "ImportedVideoMode", &ImportedText) && (ImportedMode = atoi(ImportedText.c_str())) > 0)
+        m_PrefsResolutionDisp = ImportedMode;
+
+    if (bSaved)
+    {
+        // what PC's LoadSettings did with gta_sa.set's settings
+        CCamera::m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD;
+        CRenderer::SetLodDistanceScale(m_PrefsLOD);
+        g_fx.SetFxQuality((FxQuality_e)Settings.fxQuality);
+        gamma.setGamma(m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
+        m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp;
+        // no antialiasing with the port's FXAA setting on is the menu's FXAA
+        if (m_PrefsAntiAliasing <= 1 && GetFxaaSetting())
+            m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp = ANTIALIASING_FXAA_LEVEL;
+        m_field1ade = true;
+        AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
+        AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
+        AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
+        AudioEngine.SetRadioAutoRetuneOnOff(FrontEndMenuManager.m_PrefsAutoRetune);
+        AudioEngine.RetuneRadio(m_PrefsRadioStation);
+
+        if (m_PrefsLanguage != PreviousLanguage)
+        {
+            LoadedLanguage = true;
+            TheText.Load(false);
+            bFrontEnd_ReloadObrTxtGxt = true;
+            InitialiseChangedLanguageSettings(false);
+            OutputDebugString("The previously saved language is now in use");
+        }
+        else
+            LoadedLanguage = false;
+    }
 }
 
 void CMenuManager::SetHelperText(int helper_type)
@@ -441,15 +451,12 @@ void CMenuManager::ResetHelperText()
 }
 
 // The frame limit (#4932, GTA_FIXES; the user's choice, 2026-12-03): Display Setup's "Frame Limiter" cycles through
-// these, 0 uncapped. gta_sa.set keeps PC's on/off byte, m_PrefsFrameLimiter: on is 30 (PC's RsGlobal.maxFPS, what
-// PC's limiter gives), off any other; the other limits are kept beside the settings PC keeps in the registry
-// ("FrameLimit": the Windows builds' registry, the ports' settings.ini). A .set PC saved with the limiter on gives
-// 30, with it off the registry's limit (uncapped if none)
+// these, 0 uncapped. gta_sa.set kept PC's on/off byte, m_PrefsFrameLimiter: on is 30 (PC's RsGlobal.maxFPS, what
+// PC's limiter gives), off any other; the other limits were kept beside it in the registry ("FrameLimit"). sa.ini
+// (#5664) keeps the limit itself as [Display] FrameLimit, and LoadSettings sets m_PrefsFrameLimiter from it. A .set
+// PC saved with the limiter on gave 30, with it off the registry's limit (uncapped if none), as the import takes them
 static const int32 FrameLimits[] = {25, 30, 60, 90, 120, 140, 300, 0};
-static int32 ChosenFrameLimit = -1;  // the registry's, read once
-
-bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name, const char *value);
+static int32 ChosenFrameLimit = -1;  // sa.ini's, read once
 
 int32 GetFrameLimit()
 {
@@ -487,10 +494,10 @@ static void ChangeFrameLimit(int32 step)
 // Display Setup's "Vertical Sync" row (the user's request, 2026-12-10; in PC's Widescreen row's place, #5554): on, the
 // flip in play waits for the refresh or presents through a mailbox, never tearing (#5322); off, it doesn't wait and
 // may tear, for the least latency (osw.cpp's and osw_linux.cpp's PlayFlipFlags read it at every flip, so a change
-// shows at the next frame). Kept as #5486 kept it, beside the frame limit in the registry (the ports' settings.ini):
-// "AllowTearing", 1 for off, anything else or none for on (the default), a REG_DWORD or a string. A registry without
-// it gets "0" written, so the choice is there to find. gta_sa.set keeps PC's layout: the Widescreen byte stays ignored
-static int8 ChosenVerticalSync = -1;  // the registry's, read once
+// shows at the next frame). Kept as #5486 kept it, beside the frame limit, now in sa.ini (#5664) as [Display] VerticalSync,
+// 1 on (the default), 0 off; the registry's name for it is "AllowTearing", its opposite. A sa.ini without
+// it gets 1 written, so the choice is there to find. PC's Widescreen setting stays, ignored
+static int8 ChosenVerticalSync = -1;  // sa.ini's, read once
 
 bool8 GetVerticalSync()
 {
@@ -505,7 +512,7 @@ bool8 GetVerticalSync()
 }
 
 // the row's toggle, and Display Setup's Restore Defaults (on; not in SetDefaultPreferences, which the menu's
-// constructor calls before settings.ini is there)
+// constructor calls before sa.ini is read)
 static void SetVerticalSync(bool8 on)
 {
     ChosenVerticalSync = on ? 1 : 0;
@@ -516,10 +523,10 @@ static void SetVerticalSync(bool8 on)
 // plays CPad's shake on its motors). It's PC's own switch, CMenuManager's m_PrefsUseVibration, which CPad's StartShake,
 // StartShake_Distance and StartShake_Train test before they set a shake: PC sets it on in the constructor and never
 // changes it, with no menu row (the PlayStation 2's controller menu had one, whose text, FEC_VIB, PC's GXT keeps) and
-// no byte in gta_sa.set. gta_sa.set keeps PC's layout, so the choice is kept as Vertical Sync's is, in the registry
-// (the ports' settings.ini): "Vibration", 0 for off, anything else or none for on (the default). A registry without it
+// no byte in gta_sa.set, so the choice is kept as Vertical Sync's is, in sa.ini
+// ([Controls] Vibration, #5664): 0 for off, anything else or none for on (the default). A sa.ini without it
 // gets "1" written, so the choice is there to find. LoadSettings puts it in m_PrefsUseVibration at the start
-static int8 ChosenVibration = -1;  // the registry's, read once
+static int8 ChosenVibration = -1;  // sa.ini's, read once
 
 bool8 GetVibration()
 {
@@ -547,7 +554,7 @@ static void SetVibration(bool8 on)
 // Frame Pacing (#5588; not PC's, and no menu row): with it on, where the renderer can tell when a frame is on screen
 // (Vulkan's VK_KHR_present_wait), a frame that waits for the refresh starts only once the one before it is shown
 // (osw.cpp's and osw_linux.cpp's WaitForFrameLimit), so frames don't queue up ahead of the display. Kept in the
-// registry (the ports' settings.ini) as "FramePacing", 1 on, anything else or none off (the default); a registry
+// sa.ini ([Display] FramePacing, #5664), 1 on, anything else or none off (the default); a sa.ini
 // without it gets "0" written, so the choice is there to find. $GTASA_PORT_FRAME_PACING's 0 or 1 overrides it (a
 // test's). Read once
 bool8 GetFramePacing()
@@ -575,9 +582,9 @@ bool8 GetFramePacing()
 // level, which smooths the bands PC's colour filter (CPostEffects::ColourFilter's gain of 1.5 to 2.1 on an 8-bit frame)
 // and the brightness ramp leave in gradients. On is the default (the user's choice, 2026-12-10); off is PC's 8-bit
 // frame, unchanged. The renderers read it at every swap (the ports' rwmbr_os.cpp, the D3D9 driver's d3d9device.c), so a
-// change shows at the next frame. Kept in the registry (the ports' settings.ini) as "SmoothGradients", 0 off, anything
-// else or none on, a REG_DWORD or a string; a registry without it gets "1" written, so the choice is there to find
-static int8 ChosenSmoothGradients = -1;  // the registry's, read once
+// change shows at the next frame. Kept in sa.ini ([Display] SmoothGradients, #5664), 0 off, anything
+// else or none on; a sa.ini without it gets "1" written, so the choice is there to find
+static int8 ChosenSmoothGradients = -1;  // sa.ini's, read once
 
 bool8 GetSmoothGradients()
 {
@@ -611,7 +618,7 @@ static void SetSmoothGradients(bool8 on)
 }
 
 // Display Setup > Advanced's "Discord Presence" row (#5599; port/linux/platform/discord_presence.cpp, which keeps
-// it in the registry, the ports' settings.ini, as DiscordPresence)
+// it in sa.ini, [Game] DiscordPresence)
 bool8 GetDiscordPresence();
 void SetDiscordPresence(bool8 on);
 
@@ -619,12 +626,12 @@ void SetDiscordPresence(bool8 on);
 // ANTIALIASING_MAX_LEVEL samples as far as the device has them, shown as PC shows them (OFF, "1" to "3"); then the
 // port's 8 and 16 samples where its renderer has them, shown as "8x" and "16x"; then FXAA, shown as "FXAA": the port's
 // FXAA with the device's lowest level (1). Their texts are the same in every language, so they're written as they are,
-// with no GXT key. gta_sa.set keeps the level as PC's exe reads it (8 or 16, which it takes as its card's highest;
-// FXAA as 1): FXAA itself is the port's FXAA setting ("FXAA": settings.ini, the Windows exe's registry), which the
-// menu sets when a level is applied and reads back when gta_sa.set is loaded
+// with no GXT key. sa.ini keeps the level as gta_sa.set had it, as PC's exe read it (8 or 16, which it takes as its card's highest;
+// FXAA as 1): FXAA itself is the port's FXAA setting (sa.ini's [Display] FXAA), which the
+// menu sets when a level is applied and reads back when the settings are loaded
 static const int32 PortAntiAliasingLevels[] = {8, 16};
 
-// the port's FXAA setting, read from the registry or written to it (render_null.cpp reads it with each level)
+// the port's FXAA setting, read from sa.ini or written to it (render_null.cpp reads it with each level)
 static bool8 GetFxaaSetting()
 {
     int32 value;
@@ -732,16 +739,16 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         SaveSettings();
         break;
     case MENUOPT_ONOFF_VSYNC:
-        SetVerticalSync(!GetVerticalSync());  // kept in the registry, not gta_sa.set
+        SetVerticalSync(!GetVerticalSync());  // kept in sa.ini ([Display] VerticalSync)
         break;
     case MENUOPT_ONOFF_SMOOTH_GRADIENTS:
-        SetSmoothGradients(!GetSmoothGradients());  // kept in the registry (#5614), not gta_sa.set
+        SetSmoothGradients(!GetSmoothGradients());  // kept in sa.ini (#5614)
         break;
     case MENUOPT_ONOFF_DISCORD:
-        SetDiscordPresence(!GetDiscordPresence());  // Discord Rich Presence (#5599), kept in the registry
+        SetDiscordPresence(!GetDiscordPresence());  // Discord Rich Presence (#5599), kept in sa.ini
         break;
     case MENUOPT_ONOFF_VIBRATION:
-        SetVibration(!m_PrefsUseVibration);  // the pad's vibration (#5638), kept in the registry, not gta_sa.set
+        SetVibration(!m_PrefsUseVibration);  // the pad's vibration (#5638), kept in sa.ini
         break;
     case MENUOPT_ONOFF_MIPMAP:
         if (m_MainMenu)
@@ -978,7 +985,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
 // and spanish.gxt only. The European release's french.gxt, german.gxt and italian.gxt are the player's to copy into
 // text\. The language screen lists the languages whose GXT is there, in LANGUAGE order, with PC's first entry's place
 // and Back kept last; the system's language is the one in use when its GXT is there, else English (PC's US exe:
-// Spanish for a Spanish user, else English). gta_sa.set's saved language, read after this, wins as on PC.
+// Spanish for a Spanish user, else English). sa.ini's saved language, read after this, wins as gta_sa.set's did on PC.
 static bool8 LanguageTextExists(int32 Language)
 {
     static const char *const Filenames[] = {"AMERICAN.GXT", "FRENCH.GXT", "GERMAN.GXT", "ITALIAN.GXT", "SPANISH.GXT"};

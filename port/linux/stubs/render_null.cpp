@@ -584,7 +584,7 @@ bool MultisamplingLevelSupported(RwUInt32 levels)
 }
 
 #if defined(GTASA_PORT_GLES2)
-// the port's FXAA (settings.ini's FXAA, the Windows exe's registry value: osw.cpp's ReadRegistryValue), read with
+// the port's FXAA (sa.ini's FXAA: osw.cpp's ReadRegistryValue), read with
 // each level the game sets, since the menu sets it before it applies a level (Frontend_PC.cpp)
 void ReadFxaaSetting()
 {

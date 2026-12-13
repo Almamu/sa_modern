@@ -291,7 +291,7 @@ the DirectInput 8 subset PC's input code calls, which the platform layer impleme
 | `pads_sdl2.cpp`, `pads.h` | the pads | SDL2's game controllers and joysticks in PC's DirectInput pad layout, their hot-plug events and rumble; the Windows exes compile it too (#5638) ([Input](#input)) |
 | `dinput_port.cpp`, `dinput_pads.cpp` | DirectInput 8 | the mouse and pad devices osw.cpp's code creates, on the window layer's and `pads.h`'s; `dinput_pads.cpp`'s pads are the Windows exes' too ([Input](#input)) |
 | `paths.cpp` | the install folder, "My Documents" | the [data and user folders](#folders) |
-| `settings.cpp` | the registry | `settings.ini` in the user folder |
+| `settings.cpp` | the registry | osw.cpp's registry values by name, in `sa.ini` ([docs/settings.md](settings.md), #5664; `settings.ini` before, now read only for the import) |
 | `cdstream_linux.cpp` | `IOP/cdstream/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine) |
 | `win32.cpp` | kernel32 | the Win32 subset (with `MultiByteToWideChar` for the movies' names): a thread procedure may be WINAPI or cdecl (`CAESmoothFadeThread::SmoothFadeProc` is cast to `LPTHREAD_START_ROUTINE`), `SuspendThread` stops a thread at its next `Sleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), game paths are resolved without case for `fopen`, `chdir`, `mkdir` and `CreateFileA`, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a file call given `INVALID_HANDLE_VALUE`, NULL, a closed handle or another kind of handle fails with `ERROR_INVALID_HANDLE` as Windows does (live handles are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/win32_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `CreateFileA` |
 | `hang_watchdog.cpp` | (Windows' "not responding" and a debugger) | the [hang watchdog](#if-the-game-hangs): a report of every thread's backtrace and wait when the main thread makes no progress for 10 s, or on SIGQUIT/SIGUSR1 (#4843) |
@@ -1189,8 +1189,8 @@ SDL renderer on a streaming texture, the font GNU Unifont's 8x16 ASCII glyphs, `
 game's window, which is made for the renderer chosen: on X11, Wayland and the offscreen driver alike. The display
 (SDL's), the mode (the window layer's list, labelled as PC's `Resolutions` labels them) and the renderer; OK, or
 EXIT, Escape or the close button, which end the game as PC's EXIT does. `osw_linux.cpp`'s `PortSelectDevice` fills
-it from the saved choices: settings.ini's `[GTA:San Andreas]` `Renderer` and `Display` (where osw.cpp keeps its
-registry values), and the menu's resolution (gta_sa.set), which the chosen mode is saved as. The headless build has
+it from the saved choices: `sa.ini`'s `[Display]` `Renderer` and `Display` (where osw.cpp keeps its registry values,
+#5664), and the menu's resolution (`sa.ini`'s `Resolution`), which the chosen mode is saved as. The headless build has
 no window and takes the saved choices. For tests: `GTASA_PORT_SELECT=ok|exit|skip` (draw once and take that button,
 or no window), `GTASA_PORT_SELECT_SHOT=<file.ppm>` (the window's pixels), `GTASA_PORT_SELECT_OPEN=0|1|2` (that list
 open for the picture) and `GTASA_RENDERER=gles2|vulkan` (selected first). Under the lists it shows what the last
@@ -1775,8 +1775,8 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
 - **The user folder** is `$GTASA_USER_DIR`, else `$XDG_DATA_HOME/gtasa-pc` (the XDG base directory spec: a relative
   `$XDG_DATA_HOME` is ignored), else `~/.local/share/gtasa-pc` (`$HOME`, else the password database's). It's made if
   missing, and holds everything the Windows game writes in "My Documents\GTA San Andreas User Files": the saves
-  (`GTASAsf1.b` ...), `gta_sa.set`, `Gallery/`, `User Tracks/`, `stats.html` and `replay.rep`, plus `settings.ini`,
-  the registry's values. Every file the game writes is there,
+  (`GTASAsf1.b` ...), `sa.ini` (every setting, [docs/settings.md](settings.md); `gta_sa.set` and `settings.ini`
+  before #5664), `Gallery/`, `User Tracks/`, `stats.html` and `replay.rep`. Every file the game writes is there,
   [and nowhere else](#packaging-the-data-folder-can-be-read-only) (the writers: `C_PcSave`, `CGenericGameStorage`,
   `CMenuManager::SaveSettings` and `SaveStatsToFile`, the gallery's JPEG, `CReplay::SaveReplayToHD`, all after
   `CFileMgr::SetDirMyDocuments`). The others, `heap.txt`, `views.txt`, `CColAccel`'s and `CModelInfoAccelerator`'s
@@ -1837,6 +1837,29 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
   a kept match follows the walk's rule for the user's own names (above: a component on disk as spelled first): it's
   dropped once a component the game spelled otherwise appears as spelled (`Saves` made beside `saves`).
 
+### Settings: `sa.ini` (#5664)
+
+Since #5664 every setting is in `sa.ini` in the user folder, on Linux, macOS and Windows alike:
+[docs/settings.md](settings.md) lists its keys. The menu's settings and the controls were PC's `gta_sa.set`, and the
+port's own settings were `settings.ini`'s `[GTA:San Andreas]` (the Windows exes: the registry); the first start with no
+`sa.ini` imports both, and neither is read or written after that. Where this page names a setting by its old place,
+it's now `sa.ini`'s key:
+
+| old (`settings.ini` / the registry) | `sa.ini` |
+|---|---|
+| `Renderer`, `Display` (Windows: `Adapter`), `VideoMode` | `[Display]` `Renderer`, `Display`, `Resolution` |
+| `FrameLimit` (with gta_sa.set's Frame Limiter byte) | `[Display]` `FrameLimit` (the limit itself; `30` is PC's limiter on) |
+| `AllowTearing` | `[Display]` `VerticalSync`, its opposite (`AllowTearing=1` is `VerticalSync=0`) |
+| `FramePacing`, `FXAA`, `SmoothGradients` | `[Display]`, the same names |
+| `MouseSmoothing`, `Vibration` | `[Controls]`, the same names |
+| `SkipIntro`, `DiscordPresence` | `[Game]`, the same names |
+| `RendererNote`, `RendererStarting`, `CrashReportShown` | `[Port]`, the same names |
+| any other | `[Port]`, its name |
+
+The code still names them as osw.cpp's registry values (`ReadRegistryValue("AllowTearing", ...)`, the port's
+`PortSettingsGet*`): `UserSettings.cpp` maps each name to its key. `gta_sa.set`'s menu settings are
+`CMenuManager::SaveSettings`'s and `LoadSettings`'s keys, its bindings `[Bindings]`' lines.
+
 ### Packaging: the data folder can be read-only
 
 A distribution's package puts the game's files under `/usr/share`, and Flatpak, Snap and AppImage mount them
@@ -1848,9 +1871,10 @@ only when nothing else can be written (below). Every file the game, the port and
 | file | who writes it | folder |
 |---|---|---|
 | `GTASAsfN.b` (and `.b.tmp` while it's written) | `C_PcSave`, `CGenericGameStorage` | the user folder, by its full path |
-| `gta_sa.set`, `stats.html`, `replay.rep`, `Gallery/galleryN.jpg` | `CMenuManager::SaveSettings` and `SaveStatsToFile`, `CReplay::SaveReplayToHD` (F2), the camera's photo | the user folder, made the current one by `CFileMgr::SetDirMyDocuments` |
+| `stats.html`, `replay.rep`, `Gallery/galleryN.jpg` | `SaveStatsToFile`, `CReplay::SaveReplayToHD` (F2), the camera's photo | the user folder, made the current one by `CFileMgr::SetDirMyDocuments` |
+| `sa.ini` (and `sa.ini.new` while it's written) | `CMenuManager::SaveSettings` and the registry's values (`UserSettings.cpp`, #5664) | the user folder, by its full path |
 | `sa-ufiles.dat`, `sa-utrax.dat` | the user-tracks scan (`writeUtraxThread`); a cancelled scan deletes them | the user folder, by their full paths (the deletion through `SetDirMyDocuments`) |
-| `settings.ini`, `data-folder`, `hang-*.txt`, `crash-*.txt` | the port (the registry's values, the remembered data folder, the hang watchdog's report, the crash report) | the user folder |
+| `data-folder`, `hang-*.txt`, `crash-*.txt` | the port (the remembered data folder, the hang watchdog's report, the crash report) | the user folder |
 | `vulkan/spirv/*.spv`, `vulkan/pipelines-*.bin`, `vulkan/missing-shaders.txt` | the Vulkan renderer's caches | the cache folder (`$XDG_CACHE_HOME/gtasa-pc`, or the user folder's `cache/` with `$GTASA_USER_DIR`) |
 | Mesa's shader cache | the GL and Vulkan drivers | the driver's own (`$XDG_CACHE_HOME/mesa_shader_cache`) |
 
