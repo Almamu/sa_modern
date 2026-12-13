@@ -855,6 +855,11 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     case MENUOPT_RESUME:
         m_field32 = true;
         break;
+    case MENUOPT_MENU_STYLE:
+        // Display's Menu Style row (#5680): PS2 or PC, either way round; kept at once, as the registry's rows are
+        SetMenuStylePS2(!GetMenuStylePS2());
+        PS2MenuStyleSwitched();
+        break;
     case MENUOPT_DEFAULT:
         SetDefaultPreferences(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
 
@@ -866,6 +871,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SetVerticalSync(true);
             SetDiscordPresence(true);
             SetSmoothGradients(true);
+            // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes
+            // on in the PS2's, on its Display page
+            if (!GetMenuStylePS2())
+            {
+                SetMenuStylePS2(true);
+                PS2MenuStyleSwitched();
+            }
             break;
         case SCR_DISPLAY_ADVANCED:
             SetFxaaSetting(false);  // the default, off, as the level's
@@ -2547,6 +2559,10 @@ void CMenuManager::UserInput()
     if (DisplayWarningScreenForUserTrackScanning || DisplayWarningScreenForUnboundControls)
         return;
 
+    // the PlayStation 2 menu style (#5680, Frontend_PS2.cpp): its table, and its tabs and pages' own input
+    if (UseMenuStyleTable() && PS2UserInput())
+        return;
+
     Int8 LeftRight;
     bool8 GoDownMenu, GoUpMenu, EnterMenuOption, GoBackOneMenu;
 
@@ -2830,7 +2846,7 @@ void CMenuManager::UserInput()
     {
         if (CurrentScreen == SCR_AUDIO || CurrentScreen == SCR_AUDIO_MP3 || CurrentScreen == SCR_DISPLAY ||
             CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_CONTROLLER_CONFIG_PC ||
-            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS)
+            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS)
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

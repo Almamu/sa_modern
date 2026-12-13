@@ -76,6 +76,13 @@ public:
     // to _BOTTOM). Widescreen's centred 2D (CSprite2d::ms_fScreenXScale, #5554) narrows every x, the text's included,
     // so the glyph is that much wider before it
     static float Width(float ScaleY);
+    // Whether the prompts are a game controller's glyphs now (a pad was used last and the glyphs are loaded), and a
+    // glyph's token: the PlayStation 2 menu style's helper text (#5680) puts the pad's glyphs in place of the PS2's
+    static bool PadPromptsActive();
+    // The PlayStation 2 menu style's Controller page's picture (#5680): a pad of the family last used (else the first
+    // pad's, else a generic one) drawn in RECT, with callouts to its texts. False when padbtns.txd has no diagrams
+    static bool DrawDiagram(const CRect &Rect, UInt8 Alpha);
+    static void GetGlyphToken(Int32 Glyph, char *pToken);
     // the glyph of a glyph token's middle character, or -1 when it isn't one
     static Int32 GlyphOfToken(UInt8 Character);
     // a glyph drawn in RECT, at that alpha, from the family last used (CFont::PrintChar)
