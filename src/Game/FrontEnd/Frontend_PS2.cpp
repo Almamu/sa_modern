@@ -610,6 +610,13 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
                 i += 2;
                 continue;
             }
+            // a PS2 button with no key to name (its shoulders, Circle, Square, the sticks): left out, never PC's
+            // PS2 symbol sprites (the user's choice, 2026-12-14: the glyphs, not the PS2's button art)
+            if (!pad && glyph >= 0 && !strchr("uUdD<>", pText[i + 1]))
+            {
+                i += 2;
+                continue;
+            }
         }
         buffer[out++] = pText[i];
     }
