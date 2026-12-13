@@ -14,7 +14,8 @@
 #   the DLLs it loads (D3DX9_43, OpenAL Soft, FFmpeg, SDL2) and their licences. The Vulkan renderer's SPIR-V table is the
 #   committed one (port/windows/renderer/vk_spirv_table.cpp, which verify.yml's spirv job checks).
 # - linux: the port (SDL2, GL ES 2 and Vulkan, OpenAL, FFmpeg) for x86-64, i386 and aarch64, built from a clean Ubuntu
-#   24.04's packages as linux-port.yml's "Ubuntu's packages" builds are (aarch64 natively, on GitHub's arm64 runner),
+#   24.04's packages as linux-port.yml's "Ubuntu's packages" builds are (aarch64 natively, on GitHub's arm64 runner;
+#   Vulkan's shaders are the committed SPIR-V table, and FFmpeg 6 is loaded at run time, never linked: #5663),
 #   checked as they are (a start with no game files, the GL ES and Vulkan renderers' starts on llvmpipe/lavapipe),
 #   then split: the binary without its DWARF (its symbol table kept) and a .gnu_debuglink to gta_sa.debug, which is
 #   the -debug tarball's.
@@ -228,9 +229,9 @@ jobs:
           apt-get install -y -q $compiler clang cmake pkg-config libsdl2-dev$a libgles-dev$a \
             libegl-dev$a libgl1-mesa-dri$a libopenal-dev$a libvorbis-dev$a libogg-dev$a \
             libavcodec-dev$a libavformat-dev$a libswscale-dev$a \
-            libvulkan-dev$a libshaderc-dev$a mesa-vulkan-drivers$a
+            libvulkan-dev$a mesa-vulkan-drivers$a
           clang --version | head -1; cmake --version | head -1
-          pkg-config --modversion sdl2 glesv2 egl openal vorbisfile libavformat libavcodec libswresample vulkan shaderc
+          pkg-config --modversion sdl2 glesv2 egl openal vorbisfile libavformat libavcodec libswresample vulkan
 
       - name: Configure
         run: |
@@ -266,6 +267,11 @@ jobs:
           file gta_sa; ls -l . "$RUNNER_TEMP/debug/$NAME"
           readelf --string-dump=.gnu_debuglink gta_sa
           echo "the libraries it needs:"; readelf -d gta_sa | grep NEEDED | tee "$RUNNER_TEMP/needed.txt"
+          # none whose name differs between distributions: shaderc and FFmpeg are loaded at run time (#5663)
+          if grep -E 'shaderc|libav|libsw' "$RUNNER_TEMP/needed.txt"; then
+            echo "::error::gta_sa links shaderc or FFmpeg (#5663: they're loaded at run time)"
+            exit 1
+          fi
 
       - name: A start with no game files
         timeout-minutes: 10

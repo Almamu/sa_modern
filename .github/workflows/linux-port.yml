@@ -130,7 +130,8 @@ jobs:
           fi
 
       # docs/linux-port.md#dependencies' Debian / Ubuntu lines (i386, or x86-64's ordinary packages), the Vulkan
-      # backend's, and what the steps here use that the container lacks (curl, unzip, file)
+      # backend's (no shaderc: its SPIR-V is the precompiled table's, #5663), and what the steps here use that the
+      # container lacks (curl, unzip, file)
       - name: Ubuntu's packages
         if: matrix.packages == 'apt'
         env:
@@ -149,14 +150,14 @@ jobs:
           apt-get install -y -q $compiler clang cmake pkg-config libsdl2-dev$a libgles-dev$a \
             libegl-dev$a libgl1-mesa-dri$a libopenal-dev$a libvorbis-dev$a libogg-dev$a \
             libavcodec-dev$a libavformat-dev$a libswscale-dev$a \
-            libvulkan-dev$a libshaderc-dev$a mesa-vulkan-drivers$a
+            libvulkan-dev$a mesa-vulkan-drivers$a
 
       - name: The tools and libraries
         run: |
           $PORT_RUN 'clang --version | head -1; cmake --version | head -1
             pkg-config --modversion sdl2 glesv2 egl openal vorbisfile libavformat libavcodec libswresample'
           if [ "${{ matrix.vulkan }}" = true ]; then
-            $PORT_RUN 'pkg-config --modversion vulkan shaderc; echo "VK_DRIVER_FILES=$VK_DRIVER_FILES"'
+            $PORT_RUN 'pkg-config --modversion vulkan; echo "VK_DRIVER_FILES=$VK_DRIVER_FILES"'
           fi
 
       - name: Configure
@@ -176,6 +177,12 @@ jobs:
           readelf -h build/linux/gta_sa | grep -q "Machine: *${{ matrix.machine }}" \
             || { echo "::error::gta_sa isn't ${{ matrix.machine }}"; exit 1; }
           if [ "${{ matrix.cross }}" != true ]; then $PORT_RUN 'ldd build/linux/gta_sa'; fi
+          # shaderc and FFmpeg are loaded at run time, never linked: their sonames differ between distributions and
+          # FFmpeg's major versions (#5663)
+          if readelf -d build/linux/gta_sa | grep NEEDED | grep -E 'shaderc|libav|libsw'; then
+            echo "::error::gta_sa links shaderc or FFmpeg (#5663: they're loaded at run time)"
+            exit 1
+          fi
           ls -l build/linux/gta_sa
           grep -c 'warning:' "$RUNNER_TEMP/build.log" | sed 's/^/compiler warnings: /' || true
 
