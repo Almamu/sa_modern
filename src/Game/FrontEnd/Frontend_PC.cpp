@@ -1390,6 +1390,7 @@ void CMenuManager::SaveStatsToFile()
     char StatsDate[9];  // _strdate's "mm/dd/yy" and its terminator
     char *MissionName;
     FILE *fid;
+    bool Saved = false;
 
     // (fix) nothing written when the user's folder isn't there: PC wrote stats.html into the current folder, the game's
     // (CFileMgr::SetDirMyDocuments)
@@ -1562,12 +1563,17 @@ void CMenuManager::SaveStatsToFile()
             "<td><font color=\"#F0000C\" size=\"2\" face=\"Arial, Helvetica, sans-serif\">&nbsp;<a href=\"http://www.rockstarnorth.com\">rockstarnorth.com</a></font></td></tr>\n");
         fprintf(fid, "</table>\n</body>\n");
 
-        fclose(fid);
+        // (fix) a write that failed (a full disk) is a failure too; PC didn't look at fprintf's or fclose's result
+        Saved = !ferror(fid);
+        if (fclose(fid) != 0)
+            Saved = false;
     }
 
     CFileMgr::SetDir("");
 
-    SetHelperText(HELPER_SAVED_STATS);
+    // (fix) PC said FET_STS, "stats saved", whether or not stats.html was written (no user folder, a read-only one,
+    // a full disk); a failure says FET_STF, a text 1.0 hasn't
+    SetHelperText(Saved ? HELPER_SAVED_STATS : HELPER_SAVE_STATS_FAILED);
 }
 
 void CMenuManager::DisplayHelperText(char *passedHelper)
@@ -1641,6 +1647,18 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
             pHelperString = TheText.Get("FET_STS");
             CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X), RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
             break;
+        case HELPER_SAVE_STATS_FAILED:
+        {
+            // not PC's (SaveStatsToFile's failure). 1.0's texts have no FET_STF; the releases' texts, built from
+            // sa_data_files (README, "The data files"), add it in each language, and its English text stands in for
+            // it in a text without it, as GOODBOY's does
+            static char SaveStatsFailedText[] = "FAILED TO SAVE STATS TO 'STATS.HTML'";
+            pHelperString = TheText.Get("FET_STF");
+            if (pHelperString[0] == '\0')
+                pHelperString = SaveStatsFailedText;
+            CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X), RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
+            break;
+        }
         case HELPER_APPLY:
             pHelperString = TheText.Get("FET_APP");
             CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X), RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);

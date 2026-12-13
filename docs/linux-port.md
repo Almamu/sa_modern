@@ -1862,8 +1862,9 @@ named.
 **When the user folder can't be used** (its parent isn't writable, `$GTASA_USER_DIR` names a drive that isn't mounted, a
 read-only home), the start says so once on stderr: `gta_sa: the user folder <folder> can't be used (<reason>): saves,
 settings and photos won't be kept.` The game runs, and its writes fail: a save says it failed, as PC's does, and the
-settings, stats, replay and photo are not kept. PC's `CFileMgr::SetDirMyDocuments` didn't say when its `chdir` to the
-user folder failed: the current folder stayed the game's, and `gta_sa.set`, `stats.html`, `replay.rep` and the photo
+settings, stats, replay and photo are not kept (the Stats screen's S says so, FET_STF's "failed to save stats", since
+#4427's statsA: PC said "stats saved" whatever happened). PC's `CFileMgr::SetDirMyDocuments` didn't say when its
+`chdir` to the user folder failed: the current folder stayed the game's, and `gta_sa.set`, `stats.html`, `replay.rep` and the photo
 were written there by their bare names, into the data folder (a writable one got them, as #4427's pathA saw in a real
 install; a read-only one failed them), and a cancelled scan deleted the data folder's `sa-ufiles.dat` and
 `sa-utrax.dat`. Now `SetDirMyDocuments` returns whether the user folder is the current one, and those writers write

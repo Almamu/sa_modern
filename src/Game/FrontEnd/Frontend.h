@@ -52,6 +52,7 @@ enum
     HELPER_SCAN_FAILED,
     HELPER_SCAN_SUCCESS,
     HELPER_SAVED_STATS,
+    HELPER_SAVE_STATS_FAILED,  // not PC's: stats.html couldn't be written (FET_STF, sa_data_files' text)
 };
 
 // RedefiningControls: which controls the redefine screen edits (Android's)
