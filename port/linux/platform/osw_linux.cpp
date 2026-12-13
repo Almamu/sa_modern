@@ -255,21 +255,23 @@ bool8 GetFramePacing();  // Frontend_PC.cpp's: settings.ini's FramePacing (#5588
 // starts the count again; uncapped, no wait.
 // Frame Pacing (#5588, off by default): first, where the renderer can tell (Vulkan's present_wait), the frame before
 // this one must be on screen if it waited for the refresh (a limit at or below the refresh, PlayFlipFlags), so no
-// frames queue up ahead of the display: the game's time is then read as a frame is shown, one refresh before the next
-// one is. At a limit of the refresh the display is the clock, and the timer doesn't wait too: a display a little off
-// the limit (59.94 Hz at 60) would otherwise have the timer and the refresh drift past each other. Below it (30 at
-// 60 Hz), where the renderer schedules each present on the refresh (Vulkan's VK_EXT_present_timing: every 2nd
-// refresh at 30 on 60 Hz), the display keeps the limit (2), and the timer only bounds it, 2% short of the limit's
-// period: it never holds back a frame on a display that keeps its refresh, and still keeps the limit (to 2%) on one
-// that doesn't (a variable refresh, a compositor that draws when asked); otherwise the timer keeps it as before
+// frames queue up ahead of the display (only at a limit the display keeps frame for frame: the refresh, uncapped, or
+// the refresh over a whole number; and the one before it, with it queued, where frames miss their refresh: the glue's
+// PacedLimit and KeepLag, which take the refresh read here): the game's time is then read as a frame is shown, one
+// refresh before the next one is. At a limit of the refresh the display is the clock, and the timer doesn't wait too: a
+// display a little off the limit (59.94 Hz at 60) would otherwise have the timer and the refresh drift past each other.
+// Below it (30 at 60 Hz), where the renderer schedules each present on the refresh (Vulkan's VK_EXT_present_timing:
+// every 2nd refresh at 30 on 60 Hz), the display keeps the limit (2), and the timer only bounds it, 2% short of the
+// limit's period: it never holds back a frame on a display that keeps its refresh, and still keeps the limit (to 2%) on
+// one that doesn't (a variable refresh, a compositor that draws when asked); otherwise the timer keeps it as before
 static void WaitForFrameLimit()
 {
     static unsigned long long next;
     int32 limit = FrameLimitInUse();
-    int shown = PortRenderWaitForPresent(GetFramePacing(), limit);
+    int refresh = PortWindowRefreshRate();
+    int shown = PortRenderWaitForPresent(GetFramePacing(), limit, refresh);
 
     if (shown != 0) {
-        int refresh = PortWindowRefreshRate();
         if (limit <= 0 || limit >= (refresh > 0 ? refresh : 60)) {
             next = 0;
             return;

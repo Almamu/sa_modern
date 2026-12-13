@@ -84,6 +84,7 @@ bool presentWait;
 PFN_vkWaitForPresentKHR waitForPresent;
 uint64_t presentId;
 unsigned presentWaitTimeouts;
+uint64_t swapchainLastId;  // the last present's id on this swapchain, 0 none yet (Frame Pacing's lag 1 waits for it)
 // Frame Pacing below the refresh (#5588): the instance has VK_KHR_get_surface_capabilities2 (to ask the surface), the
 // device was opened with VK_EXT_present_timing and its relative times, which the window's surface takes too, and the
 // latest present stage the surface reports, which the target times are for. A paced swap with a frame limit of the
@@ -541,6 +542,7 @@ bool MakeSwapchain()
     swapExtent = extent;
     // a new swapchain's presents are waited for again, after waits that didn't come back on the last one
     presentWaitTimeouts = 0;
+    swapchainLastId = 0;
     if (presentWait)
         PortRendererSetPresentWait(true);
     // and its timed presents start their count again, in its first time domain (relative times are only durations,
@@ -1085,10 +1087,16 @@ void Present()
         // turn the pacing off until the next swapchain. A wait that fails (Mesa's software path on Xvfb answers
         // VK_ERROR_DEVICE_LOST, with the device itself fine) turns it off for good: the device's real faults are
         // still the submits' and presents' to report
+        // At lag 1 (PortRendererSwapLag: the glue's, for a machine whose frames miss their refresh at lag 0) it waits
+        // for this swapchain's present before this one instead, which stays queued while the next frame is drawn; a
+        // timed present (above) keeps lag 0, its next frame's start being counted from this one's showing
+        uint64_t waitId = id;
+        if (PortRendererSwapLag() > 0 && slots == 0 && swapchainLastId != 0)
+            waitId = swapchainLastId;
         if (PortRendererSwapPaced() && presentWait && (presented == VK_SUCCESS || presented == VK_SUBOPTIMAL_KHR))
         {
             PortWaitNote("the frame on screen (vkWaitForPresentKHR)");
-            VkResult waited = waitForPresent(device, swapchain, id, 100000000ull);
+            VkResult waited = waitForPresent(device, swapchain, waitId, 100000000ull);
             PortWaitNote(NULL);
             seen = waited == VK_SUCCESS || waited == VK_SUBOPTIMAL_KHR;
             seenAt = RQ_Nanoseconds();
@@ -1137,8 +1145,10 @@ void Present()
         }
         timedStart = RQ_Nanoseconds();
     }
+    if (present)
+        swapchainLastId = presentId;
     if (PortRendererSwapPaced())
-        PortRendererPresentShown(seen, timedShown);
+        PortRendererPresentShown(seen, timedShown, seenAt);
     if (shotBuffer.buffer)
     {
         // the window's image (its first row the top one, BGRA or RGBA) as the screenshot writer's RGBA, bottom row first

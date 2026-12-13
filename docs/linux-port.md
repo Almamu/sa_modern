@@ -539,8 +539,29 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
     before the next frame's work (`glue/rwmbr_os.cpp`'s `PortRendererWaitForPresent`), so the game reads its clock and
     the pad as the last frame is shown, one refresh before the next one is;
   - at a limit of the refresh the display is the clock and #4932's timer doesn't wait too (the two would drift past
-    each other); below it (30 at 60 Hz) the timer keeps the limit, and the wait only stops frames queuing up, unless
-    the device also has `VK_EXT_present_timing` (next point);
+    each other); below it, only a limit that is the refresh over a whole number (30 at 60 Hz, 72 at 144) is paced:
+    the timer keeps the limit, and the wait starts each frame just after a refresh, unless the device also has
+    `VK_EXT_present_timing` (next point). <a id="frame-pacing-limits"></a>Any other limit below the refresh (140 at
+    144 or 165 Hz, 120 or 100 at 144, 25 or 45 at 60) isn't paced at all, as with the setting off (#5588's report,
+    [measured below](#frame-pacing-high-refresh)): its frames never queue up (the game makes fewer than the display
+    shows), so the wait gains nothing there, and it costs whole refreshes. Waiting for the last frame means the next
+    one starts only once that one is on screen, and must then be drawn, presented and composited within one refresh;
+    one that isn't is shown a refresh later, so a frame that takes most of a refresh drops the game to between the
+    limit and half the refresh (72 to 87 fps at 140 on 144 Hz here). The rule is the glue's (`PacedLimit`, with the
+    refresh `WaitForFrameLimit` passes: SDL's, Windows' `EnumDisplaySettings`; within 2% of a whole number);
+  - <a id="frame-pacing-lag"></a>**a frame that can't make its refresh** (a paced limit): after each wait the glue
+    (`KeepLag`) checks whether the frame was shown one refresh after its slot (one refresh after the last frame, or
+    the limit's period below the refresh; one shown later still is the game's own hitch, which isn't counted). Four
+    such frames within 64 mean this machine can't draw a
+    frame within one refresh, as a high-refresh display easily asks (6.9 ms at 144 Hz, 6.1 at 165, and the compositor
+    takes its part of that): the next frames then start once the frame before last is on screen (lag 1), with the last
+    one queued, so one frame is drawn while the other waits for its refresh, as with the setting off. The Vulkan
+    backend then waits for the swapchain's previous present instead of the one it just made. Each frame is still
+    shown at most one refresh later than at lag 0, not after the swapchain's whole queue. Lag 0 is tried again after
+    1024 paced frames (7 s at 144 Hz), the hold doubling to 16384 (about 2 minutes) each time it fails again within
+    64 frames; a new limit or refresh starts at lag 0. A timed present (next point) keeps lag 0. The trace says
+    `port: Frame Pacing: 4 of 9 frames missed their slot at 0 fps, 144 Hz: one frame queued for the next 1024` when
+    it changes;
   - <a id="frame-pacing-present-timing"></a>**below the refresh, with `VK_EXT_present_timing`** (#5588's second
     part; RADV has it, revision 3): where the device has it with relative target times (with the extensions it needs,
     `VK_KHR_present_id2` and `VK_KHR_calibrated_timestamps`, and the instance's `VK_KHR_get_surface_capabilities2`)
@@ -551,7 +572,7 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
     (59.94) the game runs at half its refresh rather than drifting past it.
     - The refresh is the swapchain's (`vkGetSwapchainTimingPropertiesEXT`); within 2% of a whole number is near
       enough (Xwayland's is RandR's, which can be a little off the compositor's). A limit that isn't a whole number
-      of refreshes (25 or 45 at 60 Hz) can't be shown evenly on that display; it stays on the last point's pacing.
+      of refreshes (25 or 45 at 60 Hz) can't be shown evenly on that display, and isn't paced (above).
     - The swapchain (FIFO, FIFO_RELAXED) is made with `VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT` once a paced
       present has been seen on screen (it's made again then): Mesa 26.2's X11 swapchain made with it divides by its
       display's RandR refresh, which Xvfb gives as 0 (SIGFPE), and there no present wait comes back anyway.
@@ -610,6 +631,35 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
     display can show evenly, a first version that timed it too (1 and 2 refreshes in turn) gained nothing in evenness
     over the timer and ran at 45.3 fps (25 at 25.6), from Xwayland's refresh being a little off: so only whole numbers
     of refreshes are timed.
+  - <a id="frame-pacing-high-refresh"></a>**Measured at a high refresh** (#5588's report: 140 on Wayland gave 104 fps
+    on average, 72 for the 1% lows, with a jagged line; the x86-64 port, RADV on an RX 9060 XT, nix Mesa 26.2.4, a
+    private headless KWin whose virtual output was set to 143.88 and 164.83 Hz with `kscreen-doctor
+    output.1.addCustomMode.1920.1080.144000.full`, and its own rootless Xwayland; a new game at 1920x1080, the last
+    15 s of 32). `+2 ms` is 2 ms more main-thread work a frame, a scratch hook standing in for a slower machine or a
+    busier scene. fps on average / 1% low, from the present-to-present intervals (what MangoHud draws):
+
+    | display, SDL driver | limit | work | `FramePacing=0` | `=1` before | `=1` now |
+    | --- | --- | --- | --- | --- | --- |
+    | 144 Hz, Wayland | 140 | +2 ms | 140 / 103 | 84 / 62 | 140 / 111 |
+    | 144 Hz, Wayland | 120 | +2 ms | 120 / 92 | 74 / 59 | 120 / 102 |
+    | 144 Hz, Wayland | 144 | +2 ms | 144 / 119 | 73 / 59 | 144 / 95 |
+    | 144 Hz, Wayland | uncapped, vsync | +2 ms | 144 / 138 | 123 / 68 | 144 / 98 |
+    | 144 Hz, X11 | 140 | +2 ms | 140 / 116 | 140 / 87 | 140 / 113 |
+    | 165 Hz, Wayland | 140 | the game's | 140 / 114 | 128 / 79 | 140 / 111 |
+    | 165 Hz, Wayland | 165 | +2 ms | 165 / 129 | 82 / 70 | 164 / 101 |
+    | 165 Hz, Wayland | uncapped, vsync | the game's | 165 / 159 | 148 / 80 | 164 / 94 |
+    | 165 Hz, X11 | 140 | +2 ms | 140 / 116 | 132 / 91 | 140 / 113 |
+
+    Below the refresh, `=1` is now `=0`. At the refresh and uncapped it keeps the setting's point: a frame is on
+    screen 1 refresh after it starts where it can be (6.9 ms at 144 Hz), or 2 at lag 1 (13.9 ms at 144 Hz, 12.1 at
+    165), against 23-47 ms with `=0`; its 1% lows are lower than `=0`'s by the frames each change of lag costs (lag 0
+    tried again, four late frames, after 1024 paced ones and then after doubling holds). At 60 Hz, a frame is on screen
+    16.7 ms after it starts at a limit of 60 (`=0`: 52 ms), uncapped with vsync (`=0`: 115 ms) and at 30, as
+    before. Not tested: a real monitor's scanout,
+    VRR (KWin's virtual output says `Vrr: incapable`), Mesa 26.3's Wayland `VK_EXT_present_timing`, NVIDIA, Intel and
+    Windows. Two notes on the setup: the rootful Xwayland of the measurements above (#5637, #5646) tells SDL 59 Hz
+    whatever the output's mode, and SDL's Wayland driver on KWin is the one these numbers drop furthest on (the
+    present is on screen at KWin's presentation feedback, later than Xwayland's), which is the reporter's likely one.
 - `GTASA_PORT_RATE=1` prints, once a real second in play, the frame rate and how far the game's clock went
   (`CTimer::m_snTimeInMilliseconds`, clipped and unclipped) and the time step: a low frame rate and a slow clock look
   alike in play. Also the frames by length (under 2 ms, 2-14 ms, 14 ms or longer: `Idle`'s wait above) and the render
