@@ -83,3 +83,10 @@ and make them independent of the hud size so the user can make them bigger if de
     high as its lines, at 25%, 50%, 75% or 100% opacity.
   - sa.ini `[Display] SubtitleSize`, `SubtitleColour`, `SubtitleBackground`, `SubtitleOpacity`, applied at once.
 - Labels: sa_data_files#16's FED_STP, FED_SSZ, FED_SCL, FED_SBG, FED_SOP and FED_CL0-8 in all five languages.
+
+**Checked** (the same harness): the menus in both styles, English and Spanish, at HUD Scale 50, 100 and 150% (the
+Display, HUD, Interface and Subtitles pages; the rows stepped, Restore Defaults and sa.ini's keys after each); the
+subtitles in play and in a cutscene (the hook turns the borders on), English and Spanish, at 1280x720 and 1024x768:
+sizes 50/100/200%, every colour, every background at 25/50/75/100%, and HUD Scale 150% with Subtitle Size 200%. At 150%
+the PS2 pages' rows (25 apart) are close and its helper line squeezed, none overlapping; at Subtitle Size 200% a long
+subtitle can reach the HUD's top right.
