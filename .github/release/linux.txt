@@ -18,30 +18,36 @@ Run:
 
     ./gta_sa --data /path/to/your/GTA San Andreas
 
-(or GTASA_DATA=<folder>, or start it in that folder; the folder is remembered). Saves, gta_sa.set,
-User Tracks, the gallery and settings.ini go in ~/.local/share/gtasa-pc ($XDG_DATA_HOME/gtasa-pc).
+(or GTASA_DATA=<folder>, or start it in that folder; the folder is remembered). Saves, sa.ini (the
+settings), User Tracks and the gallery go in ~/.local/share/gtasa-pc ($XDG_DATA_HOME/gtasa-pc).
 PC's saves load as they are. The renderer (OpenGL ES 2 or Vulkan) is chosen in the selection window
 at every start. It has the fixes of PC's own bugs.
 
+Settings: every setting (the menu's, the controls and the port's own) is kept in one text file,
+sa.ini, in ~/.local/share/gtasa-pc, which can be edited while the game isn't running (a value it
+can't read is replaced by its default; comments are kept). The first start makes it from PC's
+gta_sa.set and the earlier builds' settings.ini; those are left as they are and no longer read.
+Every key: https://github.com/Almamu/sa_modern/blob/main/docs/settings.md
+
 Display Setup > Advanced has a Vertical Sync row, on by default (the picture never tears). Off shows
 each frame as soon as it's drawn, for the least input latency, and may tear. It applies at once and
-is kept in settings.ini (AllowTearing=1 is off).
+is kept in sa.ini (VerticalSync=0 is off).
 
 Smooth Gradients (Display Setup > Advanced; on by default; off is PC's own picture): on, the frame is
 kept at 16 bits a colour until it's shown, and dithered by up to one level as it goes to the screen,
 which smooths the bands PC's colour filter leaves in the sky, fog, dark scenes and skin. It applies
-at once and is kept in settings.ini (SmoothGradients=0 is off).
+at once and is kept in sa.ini (SmoothGradients=0 is off).
 
 Pads: any pad SDL knows plays in the PlayStation 2 layout PC's controls are written for, plugged in
 or out while the game runs, and shakes where the game shakes it (Options > Controller Setup >
-Vibration turns it off; Vibration=0 in settings.ini). Some Xbox One and Series pads accept rumble
+Vibration turns it off; Vibration=0 in sa.ini). Some Xbox One and Series pads accept rumble
 under the kernel's xpad driver but don't shake: the xone driver (on NixOS hardware.xone.enable =
 true;) or Bluetooth usually fixes it, and fftest /dev/input/eventN checks a pad outside the game.
 
 Discord Rich Presence: with the Discord app running, your Discord profile shows the mission you're
 on (or free roam, the main menu or paused), where you are (e.g. "Ganton, Los Santos", in the game's
 language) and the time played. It's on by default; Display Setup > Advanced > Discord Presence turns
-it off at once, kept in settings.ini (DiscordPresence=0 is off). Without Discord it does nothing.
+it off at once, kept in sa.ini (DiscordPresence=0 is off). Without Discord it does nothing.
 
 Languages: the archive's text folder has all five of PC's (american, french, german, italian and
 spanish .gxt, built from sa_data_files with their fixes and new texts; see data/README-data-files.txt):

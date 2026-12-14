@@ -32,7 +32,7 @@
 #include "pads.h"
 
 #ifdef _WIN32
-// osw.cpp's: the user folder ("GTA San Andreas User Files"), where gta_sa.set is
+// osw.cpp's: the user folder ("GTA San Andreas User Files"), where sa.ini is
 char *InitUserDirectories();
 #else
 #include "platform.h"
@@ -114,7 +114,7 @@ bool IsPad(SDL_JoystickID id)
 }
 
 // the folder gamecontrollerdb.txt is read from: the ports' user folder, or the Windows exes' "GTA San Andreas User
-// Files", where gta_sa.set and the saves are
+// Files", where sa.ini and the saves are
 std::string UserFolder()
 {
 #ifdef _WIN32

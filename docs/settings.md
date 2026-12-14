@@ -1,0 +1,157 @@
+# The settings: `sa.ini`
+
+Every setting the game keeps is in one text file, `sa.ini`, in the user folder (#5664, the maintainer's decision of
+2026-12-13). The same file and keys on every platform:
+
+| platform | the user folder |
+|---|---|
+| Windows | `Documents\GTA San Andreas User Files` (or where README's "Windows: the user files" says) |
+| Linux | `$GTASA_USER_DIR`, else `$XDG_DATA_HOME/gtasa-pc`, else `~/.local/share/gtasa-pc` |
+| macOS | `$GTASA_USER_DIR`, else `~/Library/Application Support/gtasa-pc` |
+
+The saves stay where they were, in the same folder.
+
+## What it replaced
+
+PC kept the menu's settings and the controls in `gta_sa.set`, a binary file (`CMenuManager::SaveSettings` and
+`LoadSettings`, `CControllerConfigManager::SaveSettings` and `LoadSettings`), and the builds added their own settings in
+the registry (`HKCU\Software\Rockstar North Ltd\GTA:San Andreas`, osw.cpp's `ReadRegistryValue` and
+`WriteRegistryString`) or, on Linux and macOS, in `settings.ini` (`[GTA:San Andreas]`).
+
+**The import.** A start that finds no `sa.ini` makes one from those: `gta_sa.set` (if it's there, read with PC's own
+checks: a damaged one gives the defaults, as PC's did) and every value of the registry key or of `settings.ini`. After
+that only `sa.ini` is read and written: `gta_sa.set`, `settings.ini` and the registry values are left as they were, and
+the game no longer writes them. Deleting `sa.ini` imports them again at the next start; deleting all of them starts
+from the defaults. The file is written once the game first saves a setting (every start does, early), so `gta_sa
+--diagnose` alone doesn't make it.
+
+**What isn't kept any more**: `gta_sa.set`'s version and three check bytes (a text file has no need of them), and the
+number of the RenderWare subsystem it was saved on, which PC read and never used. The resolution was a number in the
+display's mode list; `sa.ini` keeps its size, which every display and renderer understands (a `gta_sa.set` imported
+alone keeps its number as `[Port] ImportedVideoMode` until the first start finds its size).
+
+## Editing it
+
+- Edit it while the game isn't running: the game reads it once, at the start, and writes it whole when a setting
+  changes (to `sa.ini.new`, then renamed over `sa.ini`, so a crash or a full disk while writing leaves the old file).
+- `key=value`, one a line, under `[Section]` headers; `;` or `#` starts a comment line. Sections and keys are found
+  whatever their case. Booleans are `0` or `1`.
+- A value the game can't read (not a number, outside the range below, an unknown key name in a binding) is replaced by
+  its default, and the game says so on its output (stderr; on Windows the log `GTASA_PORT_LOG` names), for example
+  `sa.ini: [Audio] SfxVolume=999 isn't a number from 0 to 64; the default is used`.
+- Comments, blank lines, lines that aren't settings and keys the game doesn't know are kept where they are when the
+  game writes the file again. A key the game adds goes in its section, in this page's order, with a comment line above
+  it.
+- A file that isn't text at all (it has a NUL byte) is renamed `sa.ini.bad`, and the game starts from the defaults.
+
+## The keys
+
+### `[Display]`
+
+| key | meaning | values | default | was |
+|---|---|---|---|---|
+| `Renderer` | the renderer, the device selection's choice | `d3d9`, `opengl`, `vulkan` (Windows); `gles2`, `vulkan` (Linux); `metal` (macOS) | the first the build has | registry/settings.ini `Renderer` |
+| `Display` | the display (adapter) the game opens on | `0` the first, `1` the second... | `0` | registry `Adapter` (Windows), settings.ini `Display` |
+| `Resolution` | the screen's mode | `<width>x<height>x<depth>`, one the display has, e.g. `1920x1080x32` | the desktop's size | gta_sa.set's mode number; settings.ini `VideoMode` |
+| `FrameLimit` | Display Setup's Frame Limiter | `25`, `30`, `60`, `90`, `120`, `140`, `300`, `0` (none) | `30` | gta_sa.set's on/off (on is 30) and the registry's `FrameLimit` |
+| `VerticalSync` | Display Setup's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
+| `FramePacing` | Frame Pacing (no menu row): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
+| `Brightness` | Brightness | `0` to `384` | `256` | gta_sa.set |
+| `DrawDistance` | Draw Distance | `0.925` to `1.8` | `1.2` | gta_sa.set |
+| `VisualFXQuality` | Visual FX Quality | `0` low, `1` medium, `2` high, `3` very high | `2` | gta_sa.set |
+| `Antialiasing` | Anti Aliasing's level | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
+| `FXAA` | Anti Aliasing's FXAA (with `Antialiasing=1`) | `0`, `1` | `0` | `FXAA` |
+| `SmoothGradients` | Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
+| `MipMapping` | Mip Mapping | `0`, `1` | `1` | gta_sa.set |
+| `Subtitles` | Subtitles | `0`, `1` | `0` | gta_sa.set |
+| `HUD` | HUD Mode | `0`, `1` | `1` | gta_sa.set |
+| `RadarMode` | Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
+| `MapLegend` | Legend | `0`, `1` | `0` | gta_sa.set |
+| `Widescreen` | PC's Widescreen row: kept, not used (the game is always widescreen, #5554) | `0`, `1` | `0` | gta_sa.set |
+
+### `[Audio]`
+
+| key | meaning | values | default | was |
+|---|---|---|---|---|
+| `SfxVolume` | SFX volume | `0` to `64` | `64` | gta_sa.set |
+| `RadioVolume` | Radio volume | `0` to `64` | `64` | gta_sa.set |
+| `RadioStation` | the station the radio is tuned to | `0` police, `1` Playback FM, `2` K-Rose, `3` K-DST, `4` Bounce FM, `5` SF-UR, `6` Radio Los Santos, `7` Radio X, `8` CSR 103.9, `9` K-Jah West, `10` Master Sounds 98.3, `11` WCTR, `12` User Track Player, `13` off | random (PC's) | gta_sa.set |
+| `RadioAutoTune` | Radio Auto-Tune | `0`, `1` | `1` | gta_sa.set |
+| `RadioEQ` | Radio EQ | `0`, `1` | `1` | gta_sa.set |
+| `UserTrackAutoScan` | User Track Options' Automatic Media Scan | `0`, `1` | `0` | gta_sa.set |
+| `UserTrackPlayMode` | User Track Options' Play Mode | `0` radio, `1` random, `2` sequential | `0` | gta_sa.set |
+| `LastUserTrack` | the user track played last (the game's own) | a number | `0` | gta_sa.set |
+
+### `[Controls]`
+
+| key | meaning | values | default | was |
+|---|---|---|---|---|
+| `ControlMethod` | Controller Setup's Configuration | `0` mouse and keyboard, `1` joypad | `0` | gta_sa.set |
+| `MouseSensitivity` | Mouse Settings' Mouse Sensitivity | above `0`, up to `0.005` | `0.000625` | gta_sa.set |
+| `InvertMouse` | Mouse Settings' Invert Mouse Vertically, as the menu shows it | `0`, `1` | `1` | gta_sa.set (its opposite) |
+| `SteerWithMouse` | Steer With Mouse | `0`, `1` | `0` | gta_sa.set |
+| `FlyWithMouse` | Fly With Mouse | `0`, `1` | `1` | gta_sa.set |
+| `MouseSmoothing` | milliseconds the mouse's movement is spread over (no menu row) | `0` (none) to `50` | `0` | `MouseSmoothing` |
+| `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | Joypad Settings' inversions | `0`, `1` | `0` | gta_sa.set |
+| `Vibration` | Controller Setup's Vibration | `0`, `1` | `1` | `Vibration` |
+
+### `[Bindings]`
+
+One line an action, named as the game names it (`e_ControllerAction`: `PED_FIREWEAPON`, `GO_FORWARD`,
+`VEHICLE_ENTER_EXIT`...; every one of the 59 is written, the debug ones included). Its controls are listed in the
+order the menu shows them, separated by commas, each one as:
+
+- `Key:<key>` and `Key2:<key>`: the two keyboard keys an action can have (PC's `KEYBOARD` and `OPTIONAL_EXTRA_KEY`); a
+  key alone, without `Key:`, is the first free one of the two;
+- `Mouse:<button>`: `Left`, `Middle`, `Right`, `WheelUp`, `WheelDown`, `X1`, `X2`;
+- `Pad:<button>`: a game controller's button, as an Xbox pad names them: `B`, `A`, `X`, `Y`, `LT`, `RT`, `LB`, `RB`,
+  `Back`, `LS`, `RS`, `Start`, `DpadUp`, `DpadRight`, `DpadDown`, `DpadLeft` (SDL's pads give the game's `JOY1` to
+  `JOY16` in that order); or `1` to `16` for another joypad's button numbers.
+
+Keys: `A` to `Z`, `0` to `9`, the other characters as they are (`Space` and `Comma` by name), `Esc`, `F1` to `F12`,
+`Ins`, `Del`, `Home`, `End`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right`, `Num0` to `Num9`, `Num/`, `Num*`, `Num-`,
+`Num+`, `Num.`, `NumEnter`, `NumLock`, `ScrollLock`, `Pause`, `Backspace`, `Tab`, `CapsLock`, `Enter`, `LShift`,
+`RShift`, `Shift`, `LCtrl`, `RCtrl`, `LAlt`, `RAlt`, `LWin`, `RWin`, `Menu`; `#<code>` for any other code the game
+keeps (a lower-case letter, a Latin-1 character such as `#233`). Nothing after the `=` unbinds the action. A line that
+can't be read (an unknown name, a device given twice) keeps the action's default controls, and a missing line too.
+
+```ini
+[Bindings]
+PED_FIREWEAPON=Key:Num0, Key2:LCtrl, Mouse:Left, Pad:RB
+VEHICLE_ENTER_EXIT=Key2:F, Key:Enter, Pad:Y
+PED_JUMPING=Space
+```
+
+### `[Game]`
+
+| key | meaning | values | default | was |
+|---|---|---|---|---|
+| `Language` | the game's language | `English`, `French`, `German`, `Italian`, `Spanish` (or `0` to `4`) | the system's, if its text is there | gta_sa.set |
+| `SkipIntro` | skips the logos, the intro movie and the title at the start | `0`, `1` | `0` | `SkipIntro` |
+| `SavePhotosToGallery` | Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
+| `DiscordPresence` | Discord Rich Presence | `0`, `1` | `1` | `DiscordPresence` |
+
+### `[Port]`
+
+What the game keeps for itself between starts, not settings:
+
+| key | meaning |
+|---|---|
+| `RendererNote` | what the last start's renderer said (why it didn't start), shown under the device selection's lists |
+| `RendererStarting` | the renderer a start is opening; still there at the next start, it stopped the game (#5601) |
+| `CrashReportShown` | the newest crash report the player was told about |
+| `ImportedVideoMode` | an imported `gta_sa.set`'s mode number, until the first start finds its size |
+
+A setting a later build adds through the registry names (osw.cpp's `ReadRegistryValue`, the ports' `PortSettingsGet*`)
+that this list doesn't name yet goes in `[Port]` under its registry name, and is imported from the registry or
+`settings.ini` the same way.
+
+## Where it is in the code
+
+`src/Game/Core/UserSettings.cpp` (the file, the keys, the controls' text, `gta_sa.set`'s reader and the import, with no
+game header: `port/linux/tests/user_settings.cpp` tests it, `ctest -R user_settings`); `CMenuManager::SaveSettings`
+and `LoadSettings` (Frontend_PC.cpp) for the menu's settings; `WriteBindingsToUserSettings`,
+`ReadBindingsFromUserSettings` and `LoadSavedControls` (ControllerConfig.cpp) for the controls; osw.cpp's
+`ReadRegistryValue`, `WriteRegistryString`, `WriteRegistryDword` and `LegacySettingsRead` (the registry, read for the
+import only) on Windows, and `port/linux/platform/settings.cpp` (`PortSettingsGet*`/`Set*`, `settings.ini` for the
+import) on Linux and macOS.
