@@ -56,6 +56,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # gtasamf, the modding framework built into the game (a submodule): only it, not scm's or datafiles'
+      - run: git submodule update --init --depth 1 thirdparty/gtasamf
 
       # the approved libraries (#4658): SDL2, OpenAL Soft, FFmpeg, libvorbis/libogg; and the Metal renderer's shader
       # tools (#4680): shaderc (GLSL to SPIR-V) and SPIRV-Cross (SPIR-V to MSL)

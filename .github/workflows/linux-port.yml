@@ -105,9 +105,16 @@ jobs:
     container: ${{ matrix.container }}
     timeout-minutes: 90
     steps:
+      # a bare container (Ubuntu's packages) has no git: without it checkout fetches a tarball, which has no submodules
+      - if: matrix.container != ''
+        run: apt-get update -q && apt-get install -yq --no-install-recommends git ca-certificates
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # gtasamf, the modding framework built into the game (a submodule): only it, not scm's or datafiles'
+      - run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"  # a container's checkout is another user's
+          git submodule update --init --depth 1 thirdparty/gtasamf
 
       - if: matrix.packages == 'nix'
         uses: cachix/install-nix-action@v31

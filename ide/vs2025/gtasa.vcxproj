@@ -1038,6 +1038,7 @@
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <!-- build/windows-libs/: downloaded, checked and unpacked by MSBuild before the first unit (no Python) -->
   <Import Project="windows-libs.targets" />
+  <Import Project="gtasamf.targets" />
   <ImportGroup Label="ExtensionTargets">
     <Import Project="$(VCTargetsPath)\BuildCustomizations\masm.targets" />
   </ImportGroup>
