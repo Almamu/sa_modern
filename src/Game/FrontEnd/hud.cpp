@@ -1860,7 +1860,14 @@ void CHud::Draw()
     if (CTheScripts::bDrawSubtitlesBeforeFade)
         DrawSubtitles();
 
-    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_LEFT, CSprite2d::HUD_ANCHOR_TOP);
+    // the help box: from the top left, at HUD Scale, as the HUD; but while a script's menu is up (CMenuSystem: the
+    // shops, the barber, the tattoo parlour, Ammu-Nation, the mod shops, the gyms...) in the plain 4:3 box at PC's size,
+    // as the menus are: the scripts place their menus against it (clothes.sc's cost box at y 95, under the help box,
+    // its list at 145, both at x 29, the box's 34 less its border), so at another HUD Scale or Aspect it ran into them
+    if (CMenuSystem::NumMenusInUse())
+        CSprite2d::ClearHudAnchor();
+    else
+        CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_LEFT, CSprite2d::HUD_ANCHOR_TOP);
     DrawHelpText();
     CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_MIDDLE);
     DrawOddJobMessage(true);
