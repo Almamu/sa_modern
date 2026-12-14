@@ -1587,7 +1587,13 @@ void CHud::DrawSubtitles()
             }
             else
             {
-                CFont::SetCentreSize(boxWidth);
+                // HUD Scale (CSprite2d::SetHudAnchor: the subtitles are scaled from the bottom's middle, the radar
+                // from the bottom left): the box keeps its gaps to the radar and the right edge at their scaled size,
+                // so it's that much narrower (or wider) in the text's own scale, and the text wraps to it. At 100% it's
+                // PC's box
+                const float hudScale = GetHudScalePercent() / 100.0f;
+                const float gaps = RsGlobal.screenWidth - boxWidth;
+                CFont::SetCentreSize((RsGlobal.screenWidth - gaps * hudScale) / hudScale);
                 CFont::PrintString(boxWidth * 0.5f + boxLeft, HUD_BOTTOM_Y(HUD_SUBTITLE_Y) - SCALE_HUD_Y(2.0f), m_Message);
             }
         }
@@ -1732,22 +1738,31 @@ void CHud::Draw()
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, (void *)rwALPHATESTFUNCTIONGREATER);
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
 
+    // HUD Aspect and HUD Scale (CSprite2d::SetHudAnchor): each element is scaled around the corner, edge or middle
+    // it's placed from, in the 4:3 box or at the screen's edges. The crosshairs and scopes stay in the box at their
+    // size, on the aim (the camera aims at the box's crosshair, CCamera::Find3rdPersonCamTargetVector) and inside the
+    // scopes' black surround (Render2dStuff); the scripts' 2D stays in the box too, as the scripts placed it
+    CSprite2d::ClearHudAnchor();
     if (!TheCamera.m_WideScreenOn)
     {
         DrawCrossHairs();
 
+        CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_RIGHT, CSprite2d::HUD_ANCHOR_TOP);
         if (FrontEndMenuManager.m_PrefsDisplayHud && CTheScripts::bDisplayHud)
         {
             DrawPlayerInfo();
             DrawWanted();
         }
 
+        CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_RIGHT, CSprite2d::HUD_ANCHOR_BOTTOM);
         if (!bScriptDontDisplayVehicleName)
             DrawVehicleName();
 
+        CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_RIGHT, CSprite2d::HUD_ANCHOR_TOP);
         DrawMissionTimers();
     }
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_LEFT, CSprite2d::HUD_ANCHOR_BOTTOM);
     if (!bScriptDontDisplayRadar && !TheCamera.m_WideScreenOn)
     {
         if (CPad::GetPad(0)->GetDisplayVitalStats(FindPlayerPed()) && !FindPlayerVehicle())
@@ -1777,6 +1792,7 @@ void CHud::Draw()
             DisplayedHelperTextForTripSkip = false;
     }
 
+    CSprite2d::ClearHudAnchor();
     if (m_Wants_To_Draw_3dMarkers == true && !TheCamera.m_WideScreenOn)
         CRadar::Draw3dMarkers();
 
@@ -1791,13 +1807,17 @@ void CHud::Draw()
         DrawScriptText(true);
     }
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_BOTTOM);
     if (CTheScripts::bDrawSubtitlesBeforeFade)
         DrawSubtitles();
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_LEFT, CSprite2d::HUD_ANCHOR_TOP);
     DrawHelpText();
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_MIDDLE);
     DrawOddJobMessage(true);
     DrawSuccessFailedMessage();
     DrawBustedWastedMessage();
+    CSprite2d::ClearHudAnchor();
 }
 
 void CHud::DrawOddJobMessage(Bool8 bBeforeFade)
@@ -2007,17 +2027,26 @@ void CHud::DrawAfterFade()
                                            FindPlayerVehicle()->GetVehicleType() != VEHICLE_TYPE_HELI)) &&
         !CCutsceneMgr::IsCutsceneProcessing() && !FrontEndMenuManager.m_field5c && !TheCamera.m_WideScreenOn &&
         !bScriptDontDisplayAreaName)
+    {
+        // HUD Aspect and HUD Scale's anchors, as CHud::Draw's
+        CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_RIGHT, CSprite2d::HUD_ANCHOR_BOTTOM);
         DrawAreaName();
+        CSprite2d::ClearHudAnchor();
+    }
 
     if (!m_BigMessage[BIG_MESSAGE_COMPLETE][0])
         DrawScriptText(false);
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_BOTTOM);
     if (!CTheScripts::bDrawSubtitlesBeforeFade)
         DrawSubtitles();
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_RIGHT, CSprite2d::HUD_ANCHOR_BOTTOM);
     DrawMissionTitle();
 
+    CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_MIDDLE);
     DrawOddJobMessage(false);
+    CSprite2d::ClearHudAnchor();
 }
 
 void CHud::DrawWeaponIcon(CPed *pPed, Int32 x, Int32 y, float fAlpha)

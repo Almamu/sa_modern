@@ -48,9 +48,9 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 ### `[Display]`
 
-The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to four pages,
-**Screen**, **Graphics**, **Interface** (Language too) and **Other** (Discord Presence, Skip Intro, Store Gallery
-Photos), each with its own Restore Defaults.
+The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
+**Screen**, **Graphics**, **Interface** (Language too), **HUD** (HUD Aspect, HUD Scale) and **Other** (Discord
+Presence, Skip Intro, Store Gallery Photos), each with its own Restore Defaults.
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
@@ -73,6 +73,8 @@ Photos), each with its own Restore Defaults.
 | `RadarMode` | Interface's Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
 | `MapLegend` | Interface's Legend | `0`, `1` | `0` | gta_sa.set |
 | `Widescreen` | PC's Widescreen row: kept, not used (the game is always widescreen, #5554) | `0`, `1` | `0` | gta_sa.set |
+| `HudAspect` | HUD's HUD Aspect: where the HUD is on a screen wider than 4:3 (at 4:3 both are the same). The menus, the loading screens, the crosshairs and the scripts' 2D (minigames' screens among them) stay in the 4:3 box either way | `0` 4:3: in a 4:3 box in the middle (#5554); `1` Widescreen: each element at the screen's own edge (the radar at the left, the money and weapon at the right), at its 4:3 shape | `0` | new |
+| `HudScale` | HUD's HUD Scale: the HUD's and the in-game text's size (the help box, the mission text and subtitles, the timers), each element scaled around the corner or edge it's placed from; not the menus, the crosshairs or the scripts' 2D | `50` to `150` (percent; the row steps by 10) | `100` | new |
 
 ### `[Audio]`
 

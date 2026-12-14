@@ -65,8 +65,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 320, 152, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},  // HUD (not PC's)
          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 290, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 315, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 5
     {"FEH_MAP",
@@ -488,7 +489,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // sa.ini's only before) and PC's Store Gallery Photos (Display Setup's)
     {"FED_BL4",
      SCR_DISPLAY,
-     3,
+     4,  // Display's fifth row since the HUD page (#5683's fourth)
      {
          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_OTHER, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
@@ -520,6 +521,28 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_OTHER, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_OTHER, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 51: Display's HUD page (FED_HPG; the user's request, 2026-12-14; Interface's seven rows were as many as the PS2
+    // style's page has room for): HUD Aspect, 4:3 (the HUD in the 4:3 box in the middle, #5554) or Widescreen (at the
+    // screen's edges), and HUD Scale, 50% to 150% (CSprite2d::SetHudAnchor). Its Display row is fourth, so Display's
+    // Back is 25 lower than #5683's 290
+    {"FED_HPG",
+     SCR_DISPLAY,
+     3,
+     {
+         {MENUOPT_HUD_ASPECT, "FED_HAS", TI_OPTION, SCR_DISPLAY_HUD, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_HUD_SCALE, "FED_HSC", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_HUD, 0, 320, 210, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 52: the HUD page's Restore Defaults, as the other pages'
+    {"FED_HPG",
+     SCR_DISPLAY_HUD,
+     2,
+     {
+         {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_HUD, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_HUD, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
      }},
 };
 

@@ -64,6 +64,10 @@ enum
     SCR_DEFAULT_GRAPHICS,
     SCR_DEFAULT_INTERFACE,
     SCR_DEFAULT_OTHER,
+    // not PC's: Display's HUD page (HUD Aspect and HUD Scale; the user's request, 2026-12-14), between Interface and
+    // Other, and its Restore Defaults
+    SCR_DISPLAY_HUD,
+    SCR_DEFAULT_HUD,
     NUM_MENU_SCREENS,  // real name unknown: the tables' size
 };
 
@@ -177,6 +181,9 @@ enum
     MENUOPT_DISPLAY_MONITOR,
     MENUOPT_ONOFF_FRAME_PACING,
     MENUOPT_ONOFF_SKIP_INTRO,
+    // not PC's rows of Display's HUD page (Frontend_PC.cpp, CSprite2d::SetHudAnchor): HUD Aspect and HUD Scale
+    MENUOPT_HUD_ASPECT,
+    MENUOPT_HUD_SCALE,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,

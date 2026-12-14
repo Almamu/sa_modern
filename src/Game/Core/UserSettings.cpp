@@ -306,6 +306,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "RadarMode", "0 the map and blips, 1 the blips only, 2 off"},
     {"Display", "MapLegend", "0 or 1"},
     {"Display", "Widescreen", "PC's Widescreen row: kept, not used (the game is always widescreen)"},
+    {"Display", "HudAspect", "0 the HUD in a 4:3 box in the middle (the default), 1 at the screen's edges (Widescreen)"},
+    {"Display", "HudScale", "The HUD's size in percent, 50 to 150 (100 the default)"},
     {"Audio", "SfxVolume", "0 to 64"},
     {"Audio", "RadioVolume", "0 to 64"},
     {"Audio", "RadioStation",
@@ -1115,6 +1117,8 @@ const NamedKey NamedKeys[] = {
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
+    {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page
+    {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150, "100"},
     {"MouseSmoothing", "Controls", "MouseSmoothing", false, NamedKey::NUMBER, 0, 50, "0"},
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683

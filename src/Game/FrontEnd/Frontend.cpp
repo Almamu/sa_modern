@@ -493,6 +493,7 @@ void CMenuManager::DrawBackground()
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683), with Display Setup's and Advanced's
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
+    case SCR_DISPLAY_HUD:  // Display's HUD page
         backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
         break;
     default:
@@ -1137,6 +1138,25 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = PrintString;
                 break;
             }
+            // Display's HUD page (Frontend_PC.cpp): HUD Aspect's "4:3" (the same in every language, so with no GXT key)
+            // or PC's Widescreen row's text, and HUD Scale's percentage
+            case MENUOPT_HUD_ASPECT:
+                if (GetHudWidescreen())
+                    pExtraString = TheText.Get("FED_WIS");
+                else
+                {
+                    AsciiToGxtChar("4:3", PrintString);
+                    pExtraString = PrintString;
+                }
+                break;
+            case MENUOPT_HUD_SCALE:
+            {
+                char scaleText[16];
+                sprintf(scaleText, "%d%%", (int)GetHudScalePercent());
+                AsciiToGxtChar(scaleText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
             case MENUOPT_MENU_STYLE:
                 // Display's Menu Style row (#5680): "PS2" or "PC", the same in every language, so with no GXT key
                 AsciiToGxtChar(GetMenuStylePS2() ? "PS2" : "PC", PrintString);
@@ -1508,6 +1528,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683)
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
+    case SCR_DISPLAY_HUD:  // Display's HUD page
         // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp),
         // but its Display pages' apply and defaults messages (#5683), which are PC's rows' own
         if (!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))

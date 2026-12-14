@@ -780,6 +780,76 @@ static void SetSmoothGradients(bool8 on)
     WriteRegistryString("SmoothGradients", on ? "1" : "0");
 }
 
+// Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the default: the HUD in the 4:3 box in the
+// middle, #5554) or Widescreen (1: each element at the screen's own edge, at its 4:3 shape), and HUD Scale, 50% to
+// 150% in steps of 10 (100 the default), around each element's anchor (CSprite2d::SetHudAnchor, which reads them every
+// frame, so a change shows at once). Kept in sa.ini, [Display] HudAspect and HudScale; a sa.ini without them gets the
+// defaults written, so the choice is there to find. A scale off the steps (sa.ini's own) is kept, clamped to 50-150
+#define HUD_SCALE_LOWEST 50
+#define HUD_SCALE_HIGHEST 150
+#define HUD_SCALE_STEP 10
+static int32 ClampHudScale(int32 percent)
+{
+    return percent < HUD_SCALE_LOWEST ? HUD_SCALE_LOWEST : percent > HUD_SCALE_HIGHEST ? HUD_SCALE_HIGHEST : percent;
+}
+static int8 ChosenHudAspect = -1;  // sa.ini's, read once
+static int16 ChosenHudScale = -1;
+
+bool8 GetHudWidescreen()
+{
+    if (ChosenHudAspect < 0)
+    {
+        int32 value;
+        ChosenHudAspect = 0;
+        if (!ReadRegistryNumber("HudAspect", &value))
+            WriteRegistryString("HudAspect", "0");
+        else if (value == 1)
+            ChosenHudAspect = 1;
+    }
+    return ChosenHudAspect != 0;
+}
+
+static void SetHudWidescreen(bool8 on)
+{
+    ChosenHudAspect = on ? 1 : 0;
+    WriteRegistryString("HudAspect", on ? "1" : "0");
+}
+
+int32 GetHudScalePercent()
+{
+    if (ChosenHudScale < 0)
+    {
+        int32 value;
+        ChosenHudScale = 100;
+        if (!ReadRegistryNumber("HudScale", &value))
+            WriteRegistryString("HudScale", "100");
+        else
+            ChosenHudScale = (int16)ClampHudScale(value);
+    }
+    return ChosenHudScale;
+}
+
+static void SetHudScalePercent(int32 percent)
+{
+    char text[8];
+    ChosenHudScale = (int16)ClampHudScale(percent);
+    sprintf(text, "%d", (int)ChosenHudScale);
+    WriteRegistryString("HudScale", text);
+}
+
+// HUD Scale's row: a step of 10 left or right (Enter steps right), from the step below or above an off-step value,
+// round from the highest to the lowest and back
+static void ChangeHudScale(int8 direction)
+{
+    int32 percent = GetHudScalePercent();
+    if (direction > 0)
+        percent = percent >= HUD_SCALE_HIGHEST ? HUD_SCALE_LOWEST : (percent / HUD_SCALE_STEP + 1) * HUD_SCALE_STEP;
+    else
+        percent = percent <= HUD_SCALE_LOWEST ? HUD_SCALE_HIGHEST
+                                              : (percent + HUD_SCALE_STEP - 1) / HUD_SCALE_STEP * HUD_SCALE_STEP - HUD_SCALE_STEP;
+    SetHudScalePercent(percent);
+}
+
 // Display Setup > Advanced's "Discord Presence" row (#5599; port/linux/platform/discord_presence.cpp, which keeps
 // it in sa.ini, [Game] DiscordPresence)
 bool8 GetDiscordPresence();
@@ -909,6 +979,10 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         CLoadingScreen::SetSkipIntroSetting(true);  // on by default (the user's choice, 2026-12-14)
         m_PrefsSavePhotosToGallery = true;
         break;
+    case SCR_DISPLAY_HUD:
+        SetHudWidescreen(false);
+        SetHudScalePercent(100);
+        break;
     }
 }
 
@@ -982,6 +1056,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_SKIP_INTRO:
         CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
+        break;
+    // Display's HUD page: kept in sa.ini at once, and drawn so from the next frame
+    case MENUOPT_HUD_ASPECT:
+        SetHudWidescreen(!GetHudWidescreen());
+        break;
+    case MENUOPT_HUD_SCALE:
+        ChangeHudScale(LeftRight < 0 ? -1 : 1);
         break;
     case MENUOPT_ONOFF_VIBRATION:
         SetVibration(!m_PrefsUseVibration);  // the pad's vibration (#5638), kept in sa.ini
@@ -1142,6 +1223,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         case SCR_DISPLAY_ADVANCED:
         case SCR_DISPLAY_INTERFACE:
         case SCR_DISPLAY_OTHER:
+        case SCR_DISPLAY_HUD:
             // Display's pages (#5683): each one's own settings (PC's Display Setup's Restore Defaults reset them all)
             SetDisplayPageDefaults(DefaultsScreen);
             break;
@@ -3134,7 +3216,7 @@ void CMenuManager::UserInput()
             CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_CONTROLLER_CONFIG_PC ||
             CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS ||
             CurrentScreen == SCR_DISPLAY_SCREEN || CurrentScreen == SCR_DISPLAY_INTERFACE ||
-            CurrentScreen == SCR_DISPLAY_OTHER)
+            CurrentScreen == SCR_DISPLAY_OTHER || CurrentScreen == SCR_DISPLAY_HUD)
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

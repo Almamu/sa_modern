@@ -78,7 +78,7 @@ public:
 
     // A glyph's width at a text's ScaleY: square on the screen, as high as PC's PS2 symbols (CFont's BUTTON_SPRITE_TOP
     // to _BOTTOM). Widescreen's centred 2D (CSprite2d::ms_fScreenXScale, #5554) narrows every x, the text's included,
-    // so the glyph is that much wider before it
+    // so the glyph is that much wider before it (HUD Scale's, which scales x and y alike, left out)
     static float Width(float ScaleY);
     // Whether the prompts are a game controller's glyphs now (a pad was used last and the glyphs are loaded), and a
     // glyph's token: the PlayStation 2 menu style's helper text (#5680) puts the pad's glyphs in place of the PS2's
