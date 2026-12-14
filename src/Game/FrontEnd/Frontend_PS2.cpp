@@ -52,6 +52,7 @@ bool PadStartJustDownForMenu();  // Frontend.cpp's: the pad's Start, as PC's pau
 // Frontend_PC.cpp's: Controller Setup's lists of actions, on foot or in a vehicle, and each action's text there
 const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount);
 const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot);
+Int32 GetControllerActionOfRow(Int32 Row, bool8 bOnFoot);
 
 // The setting: "MenuStyle" in the registry (the ports' settings.ini), 1 for the PS2's, 0 for PC's, anything else or
 // none for the PS2's (the default); a registry without it gets "1" written, so the choice is there to find. Read once
@@ -957,15 +958,39 @@ void CMenuManager::PS2PrintController()
             const Int32 joy = CPadGlyphs::JoyButtonOfGlyph(Texts[i].glyph);
             const char *pBound[8];
             Int32 numBound = 0;
+            // each row's binding is its action's (GetControllerActionOfRow: Controller Setup's rows aren't actions;
+            // reading them as actions showed other actions' buttons, the user, 2026-12-14)
             for (Int32 a = 0; a < numActions && numBound < 8 && joy != NO_JOYBUTTONS; a++)
             {
-                if (ControlsManager.ConfigurationForAction[pActions[a]][JOY_STICK].m_uiActionInitiator == (UInt32)joy &&
+                const Int32 action = GetControllerActionOfRow(pActions[a], m_DisplayControllerOnFoot);
+                if (action >= 0 &&
+                    ControlsManager.ConfigurationForAction[action][JOY_STICK].m_uiActionInitiator == (UInt32)joy &&
                     GetControllerActionTextKey(pActions[a], m_DisplayControllerOnFoot))
                     pBound[numBound++] = GetControllerActionTextKey(pActions[a], m_DisplayControllerOnFoot);
             }
             if (numBound)
-                pKey = pBound[ControllerPage % numBound];
-            else if (Texts[i].glyph == PAD_GLYPH_START)
+            {
+                // every action on the button at once, " / " between them (paging hid all but one at a time), the
+                // line narrowed to the room beside the picture
+                static char line[512];
+                line[0] = '\0';
+                for (Int32 b = 0; b < numBound; b++)
+                {
+                    if (b)
+                        strncat(line, " / ", sizeof(line) - strlen(line) - 1);
+                    strncat(line, PS2HelperString(pBound[b], true), sizeof(line) - strlen(line) - 1);
+                }
+                float x = StretchX(Texts[i].x), y = StretchY(Texts[i].y);
+                const float room = StretchX(i < 9 ? Texts[i].x - 8.0f : 632.0f - Texts[i].x);
+                const float width = CFont::GetStringWidth(line, true, false);
+                if (width > room)
+                    CFont::SetScaleLang(StretchX(0.4f) * room / width, StretchY(0.7f));
+                CFont::SetOrientation(i < 9 ? FO_RIGHT : FO_LEFT);
+                CFont::PrintString(x, y, line);
+                CFont::SetScaleLang(StretchX(0.4f), StretchY(0.7f));
+                continue;
+            }
+            if (Texts[i].glyph == PAD_GLYPH_START)
                 pKey = "FEC_PAU";
         }
         float x = StretchX(Texts[i].x), y = StretchY(Texts[i].y);
