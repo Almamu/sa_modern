@@ -225,6 +225,13 @@ def dpad(c, direction):
               fill=BODY, outline=RIM, width=2.5)
     arms = {"up": (32, 15), "down": (32, 49), "left": (15, 32), "right": (49, 32)}
     lit = {"updown": ("up", "down"), "leftright": ("left", "right"), "all": tuple(arms)}.get(direction, (direction,))
+    if len(lit) > 1:
+        # the pairs and all four (#5680): the pad's own dark d-pad with its arrows lit white, as the face buttons are a
+        # dark body with a bright mark. Lit arms drawn as white blocks, as one arm's are, made a mostly white cross that
+        # read as a white square at menu size (the user, 2026-12-14: "button prompts still look white")
+        for d, (x, y) in arms.items():
+            c.triangle(x, y, 14 if d in lit else 8, d, INK if d in lit else DIM)
+        return
     for d, (x, y) in arms.items():
         if d in lit:
             c.rrect(x - 9, y - 9, x + 9, y + 9, 3, fill=INK, outline=None)
