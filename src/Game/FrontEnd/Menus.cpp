@@ -53,23 +53,19 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_MAIN, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 4
+    // Display Setup. Not PC's rows (#5683; the user's layout, 2026-12-14): its settings are on three pages, Screen,
+    // Graphics (PC's Advanced screen) and Interface, each with its Restore Defaults, and Display Setup leads to them, as
+    // Options leads to its screens. PC's rows here were Brightness, Legend, Radar Mode, HUD Mode and Subtitles
+    // (Interface's now), Store Gallery Photos (Game Setup's), Advanced and Restore Defaults, and since #5680 Menu
+    // Style (Interface's)
     {"FEH_DIS",
      SCR_OPTIONS,
      2,
      {
-         {MENUOPT_SLIDER_BRIGHTNESS, "FED_BRI", TI_OPTION, SCR_DISPLAY, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_LEGEND, "MAP_LEG", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_RADAR_MODE, "FED_RDR", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_SUBTITLES, "FED_SUB", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         // not PC's: Menu Style, PS2 or PC (#5680; FED_MNS, sa_data_files' text; the user's request, 2026-12-13),
-         // after the other rows (307). Advanced and Restore Defaults move from PC's 320 and 365 to 340 and 370, and
-         // Back with them from 395 to 400, Display Setup > Advanced's Back
-         {MENUOPT_MENU_STYLE, "FED_MNS", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_JUMP, "FED_ADV", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 320, 340, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 0, 320, 370, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 320, 152, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 260, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 5
     {"FEH_MAP",
@@ -242,13 +238,15 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FEM_OK", TI_ENTER, SCR_SAVEGAMELIST, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 23
-    {"FEH_DIS",
-     SCR_DISPLAY,
-     8,  // Restore Defaults' row: PC's 7, before Display's Menu Style row (#5680)
+    // Display Setup's Restore Defaults; since #5683 the Screen page's (Screen's settings only: Frontend_PC.cpp's
+    // SetDisplayPageDefaults). PC's was Display Setup's, row 7
+    {"FED_SCN",
+     SCR_DISPLAY_SCREEN,
+     5,
      {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
-         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 24
     {"FEH_AUD",
@@ -280,32 +278,29 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_AUDIO, 0, 320, 360, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 27
-    {"FEH_DIS",
+    // PC's Display Setup > Advanced: since #5683 Display's Graphics page (FED_GFX; PC's title was Display's), what the
+    // picture is made of: PC's Draw Distance, Visual FX Quality, Antialiasing and Mip Mapping, and not PC's, FXAA (PC's
+    // Antialiasing row's FXAA level before, #4941) and Smooth Gradients (#5614). PC's rows here that went to the Screen
+    // page: Frame Limiter, Resolution, and Vertical Sync in PC's Widescreen row's place (#5554: widescreen is always
+    // on); Discord Presence (#5599) went to Game Setup. Restore Defaults is new here (PC's Display Setup's reset
+    // Advanced's rows too)
+    {"FED_GFX",
      SCR_DISPLAY,
-     3,
+     1,
      {
          {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_FRAME, "FEM_FRM", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         // PC's Widescreen row (MENUOPT_ONOFF_WIDESCREEN, "FED_WIS") was here: widescreen is always on (#5554); its
-         // place has the Vertical Sync row (FED_VSY, sa_data_files' text; the user's request, 2026-12-10)
-         {MENUOPT_ONOFF_VSYNC, "FED_VSY", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_RESOLUTION, "FED_RES", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         // not PC's: Smooth Gradients (#5614; FED_SMG, sa_data_files' text; the user's choice, 2026-12-10), after
-         // Resolution, the other row of what the picture is made of
+         {MENUOPT_ONOFF_FXAA, "FED_FXA", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ONOFF_SMOOTH_GRADIENTS, "FED_SMG", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         // not PC's: Discord Rich Presence's switch (#5599; FED_DRP, sa_data_files' text; the user's choice,
-         // 2026-12-10), last: Display Setup's own rows already reach its Advanced button. Back moves from PC's 360 to
-         // 400, a row's step below the last row (367: Smooth Gradients' row, #5614, moved it from #5599's 370), as
-         // PC's Back is below Resolution
-         {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 320, 400, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_GRAPHICS, 0, 320, 330, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 28
+    // reached from Game Setup's Language row since #5683 (PC's Options' fourth row)
     {"FEH_LAN",
-     SCR_OPTIONS,
+     SCR_GAME_SETUP,
      3,
      {
          {MENUOPT_LANGUAGE_ENGLISH, "FEL_ENG", TI_ENTER, SCR_LANGUAGE, 0, 320, 132, {MENU_ALIGN_CENTRE, 0}},
@@ -352,7 +347,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FEO_CON", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 0, 210, 152, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FEO_AUD", TI_ENTER, SCR_AUDIO, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FEO_DIS", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_JUMP, "FEH_LAN", TI_ENTER, SCR_LANGUAGE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         // PC's Language row (FEH_LAN, the Language screen) is Game Setup's since #5683, whose screen has the Language
+         // row and the game's other settings
+         {MENUOPT_JUMP, "FEO_GAM", TI_ENTER, SCR_GAME_SETUP, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, 0, 0, 490, 380, {MENU_ALIGN_LEFT, 0}},
      }},
     // 34
@@ -452,6 +449,69 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      0,
      {
          {MENUOPT_NONE, "", TI_ENTER, 0, 0, 0, 0, {0, 0}},
+     }},
+    // 44: the PlayStation 2 menu style's Controller page (#5680), in its own table only
+    {""},
+    // not PC's screens (#5683; the user's layout, 2026-12-14). 45: Display's Screen page: Advanced's Resolution,
+    // Frame Limiter and Vertical Sync, and not PC's, the display the game opens on (sa.ini's [Display] Display, the
+    // start-up window's choice) and Frame Pacing (#5588, sa.ini's only before). Its Restore Defaults is PC's Display
+    // Setup's screen (23)
+    {"FED_SCN",
+     SCR_DISPLAY,
+     0,
+     {
+         {MENUOPT_RESOLUTION, "FED_RES", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_DISPLAY_MONITOR, "FED_MON", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_VSYNC, "FED_VSY", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_FRAME, "FEM_FRM", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_FRAME_PACING, "FED_FPC", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 0, 320, 300, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 46: Display's Interface page: PC's Display Setup's Brightness (first, by its slider: SLIDER_Y), HUD Mode, Radar
+    // Mode, Legend and Subtitles, and Menu Style (#5680)
+    {"FED_IFC",
+     SCR_DISPLAY,
+     2,
+     {
+         {MENUOPT_SLIDER_BRIGHTNESS, "FED_BRI", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_RADAR_MODE, "FED_RDR", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_LEGEND, "MAP_LEG", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_SUBTITLES, "FED_SUB", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_MENU_STYLE, "FED_MNS", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_INTERFACE, 0, 320, 330, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 47: Options' Game Setup: the game's own settings, not the display's. Discord Presence (#5599, Advanced's before),
+    // Skip Intro (#5539, sa.ini's only before), PC's Store Gallery Photos (Display Setup's) and PC's Language screen
+    // (Options' row before). No Restore Defaults, as PC's Language screen has none
+    {"FEO_GAM",
+     SCR_OPTIONS,
+     3,
+     {
+         {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_GAME_SETUP, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_GAME_SETUP, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_GAME_SETUP, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FEH_LAN", TI_ENTER, SCR_LANGUAGE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 300, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 48, 49: the Graphics and Interface pages' Restore Defaults, as the Screen page's (23)
+    {"FED_GFX",
+     SCR_DISPLAY_ADVANCED,
+     6,
+     {
+         {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    {"FED_IFC",
+     SCR_DISPLAY_INTERFACE,
+     6,
+     {
+         {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
      }},
 };
 

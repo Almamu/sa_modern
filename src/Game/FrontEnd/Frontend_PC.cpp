@@ -9,6 +9,7 @@
 #include "../Core/Pad.h"
 #include "Frontend.h"
 #include "Menus.h"
+#include "loadingscreen.h"  // Game Setup's Skip Intro row (#5683)
 // the settings file's version (6), a const with no name. Defined before Camera.h, as the original's .rdata has it right
 // before Camera.h's MAX_HORIZ_MOUSE_ACCEL, which comes before handlingMgr.h's constants (AudioEngine.h brings that): any
 // other order leaves padding after the last of them before ControllerActionsAvailableOnFoot, and the data check of
@@ -525,10 +526,9 @@ void CMenuManager::LoadSettings()
         CRenderer::SetLodDistanceScale(m_PrefsLOD);
         g_fx.SetFxQuality((FxQuality_e)Settings.fxQuality);
         gamma.setGamma(m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
+        // the port's FXAA setting is the Graphics page's FXAA row since #5683, beside the level (it was the
+        // Antialiasing row's FXAA level when the level was none)
         m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp;
-        // no antialiasing with the port's FXAA setting on is the menu's FXAA
-        if (m_PrefsAntiAliasing <= 1 && GetFxaaSetting())
-            m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp = ANTIALIASING_FXAA_LEVEL;
         m_field1ade = true;
         AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
         AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
@@ -662,16 +662,17 @@ static void SetVibration(bool8 on)
     WriteRegistryString("Vibration", on ? "1" : "0");
 }
 
-// Frame Pacing (#5588; not PC's, and no menu row): with it on, where the renderer can tell when a frame is on screen
+// Frame Pacing (#5588; not PC's; the Screen page's row since #5683): with it on, where the renderer can tell when a frame is on screen
 // (Vulkan's VK_KHR_present_wait), a frame that waits for the refresh starts only once the one before it is shown
 // (osw.cpp's and osw_linux.cpp's WaitForFrameLimit), so frames don't queue up ahead of the display. Kept in the
 // sa.ini ([Display] FramePacing, #5664), 1 on, anything else or none off (the default); a sa.ini
 // without it gets "0" written, so the choice is there to find. $GTASA_PORT_FRAME_PACING's 0 or 1 overrides it (a
 // test's). Read once
+static int8 ChosenFramePacing = -1;  // sa.ini's, read once
+
 bool8 GetFramePacing()
 {
-    static int8 chosen = -1;
-    if (chosen < 0)
+    if (ChosenFramePacing < 0)
     {
         int32 value;
         if (!ReadRegistryNumber("FramePacing", &value))
@@ -679,12 +680,61 @@ bool8 GetFramePacing()
             WriteRegistryString("FramePacing", "0");
             value = 0;
         }
-        chosen = value == 1 ? 1 : 0;
+        ChosenFramePacing = value == 1 ? 1 : 0;
         const char *test = getenv("GTASA_PORT_FRAME_PACING");
         if (test && *test)
-            chosen = atoi(test) != 0 ? 1 : 0;
+            ChosenFramePacing = atoi(test) != 0 ? 1 : 0;
     }
-    return chosen != 0;
+    return ChosenFramePacing != 0;
+}
+
+// the Screen page's row (#5683) and its Restore Defaults (off): the frame loop reads it at every frame
+static void SetFramePacing(bool8 on)
+{
+    ChosenFramePacing = on ? 1 : 0;
+    WriteRegistryString("FramePacing", on ? "1" : "0");
+}
+
+// The Screen page's Monitor row (#5683; the user's layout, 2026-12-14): the display the game opens on, sa.ini's
+// [Display] Display, which the start-up window (osw.cpp's DialogFunc, osw_linux.cpp's PortSelectDevice) chose and saved
+// before, and still does. The display is opened with the device, before the menu, so a choice here is for the next
+// start, as the helper text says (FED_DNX); the platform layer (osw.cpp, osw_linux.cpp) lists the displays
+int32 MenuGetNumDisplays();
+int32 MenuGetDisplayInUse();
+void MenuGetDisplayName(int32 Display, char *pName, int32 Size);
+void MenuSetDisplay(int32 Display);
+static int32 ChosenDisplay = -1;  // sa.ini's, read once; the one in use until the row changes it
+
+int32 GetMenuDisplay()
+{
+    if (ChosenDisplay < 0)
+        ChosenDisplay = MenuGetDisplayInUse();
+    if (ChosenDisplay < 0 || ChosenDisplay >= MenuGetNumDisplays())
+        ChosenDisplay = 0;
+    return ChosenDisplay;
+}
+
+// the next display (step 1) or the one before (-1), wrapping; kept at once, as the registry's rows are
+static void ChangeMenuDisplay(int32 Step)
+{
+    const int32 Count = MenuGetNumDisplays();
+    ChosenDisplay = (GetMenuDisplay() + Step + Count) % Count;
+    MenuSetDisplay(ChosenDisplay);
+    if (ChosenDisplay != MenuGetDisplayInUse())
+        FrontEndMenuManager.SetHelperText(HELPER_DISPLAY_NEXT_START);
+    else
+        FrontEndMenuManager.ResetHelperText();
+}
+
+// the row's text (Frontend.cpp's DrawStandardMenus): the display's number and name, at most MaxLength characters
+const char *GetMenuDisplayText()
+{
+    static char Text[64];
+    const int32 MaxLength = 26;
+    MenuGetDisplayName(GetMenuDisplay(), Text, sizeof(Text));
+    if ((int32)strlen(Text) > MaxLength)
+        strcpy(&Text[MaxLength - 3], "...");
+    return Text;
 }
 
 // Display Setup > Advanced's "Smooth Gradients" row (#5614, the user's choice, 2026-12-10): not PC's. On, the renderers
@@ -735,11 +785,11 @@ void SetDiscordPresence(bool8 on);
 
 // The Antialiasing setting's levels (docs/linux-port.md#antialiasing, GTA_PORT): PC's, 1 (none) to
 // ANTIALIASING_MAX_LEVEL samples as far as the device has them, shown as PC shows them (OFF, "1" to "3"); then the
-// port's 8 and 16 samples where its renderer has them, shown as "8x" and "16x"; then FXAA, shown as "FXAA": the port's
-// FXAA with the device's lowest level (1). Their texts are the same in every language, so they're written as they are,
-// with no GXT key. sa.ini keeps the level as gta_sa.set had it, as PC's exe read it (8 or 16, which it takes as its card's highest;
-// FXAA as 1): FXAA itself is the port's FXAA setting (sa.ini's [Display] FXAA), which the
-// menu sets when a level is applied and reads back when the settings are loaded
+// port's 8 and 16 samples where its renderer has them, shown as "8x" and "16x". Their texts are the same in every
+// language, so they're written as they are, with no GXT key. sa.ini keeps the level as gta_sa.set had it, as PC's exe
+// read it (8 or 16, which it takes as its card's highest). FXAA was the last level (the port's FXAA with no
+// multisampling) until #5683, which made it the Graphics page's own FXAA row (the user's layout, 2026-12-14): the
+// port's FXAA setting (sa.ini's [Display] FXAA), which the renderers read with each level
 static const int32 PortAntiAliasingLevels[] = {8, 16};
 
 // the port's FXAA setting, read from sa.ini or written to it (render_null.cpp reads it with each level)
@@ -766,14 +816,13 @@ static int32 GetAntiAliasingLevels(int32 *levels)
         if (PortAntiAliasingLevels[i] <= maxLevels)
             levels[count++] = PortAntiAliasingLevels[i];
     }
-    levels[count++] = ANTIALIASING_FXAA_LEVEL;
     return count;
 }
 
 // the next level (step 1) or the one before (-1), wrapping; a level that isn't one of them (a .set's) steps from 1
 static void ChangeAntiAliasingLevel(int32 step)
 {
-    int32 levels[ANTIALIASING_MAX_LEVEL + sizeof(PortAntiAliasingLevels) / sizeof(PortAntiAliasingLevels[0]) + 1];
+    int32 levels[ANTIALIASING_MAX_LEVEL + sizeof(PortAntiAliasingLevels) / sizeof(PortAntiAliasingLevels[0])];
     const int32 count = GetAntiAliasingLevels(levels);
     int32 index = 0;
     for (int32 i = 0; i < count; i++)
@@ -795,6 +844,52 @@ const char *GetAntiAliasingText(int32 level)
     if (level == 16)
         return "16x";
     return NULL;
+}
+
+// Restore Defaults on one of Display's pages (#5683; the user's layout, 2026-12-14): that page's own settings, to
+// what PC's Display Setup's Restore Defaults (SetDefaultPreferences(SCR_DISPLAY), which reset every page's at once)
+// and the rows added since give them. Not reset, as PC's didn't: the resolution, and the display the game opens on
+void CMenuManager::SetDisplayPageDefaults(int8 Screen)
+{
+    switch (Screen)
+    {
+    case SCR_DISPLAY_SCREEN:
+        m_PrefsFrameLimiter = true;  // the limit 30 (GetFrameLimit)
+        m_PrefsResolutionDisp = m_PrefsResolution;
+        m_PrefsUseWideScreen = false;  // PC's Widescreen setting, kept and unused (#5554)
+        SetVerticalSync(true);
+        SetFramePacing(false);
+        break;
+    case SCR_DISPLAY_ADVANCED:
+        g_fx.SetFxQuality(FX_QUALITY_HIGH);
+        m_PrefsLOD = LOD_DEFAULT;
+        CRenderer::SetLodDistanceScale(m_PrefsLOD);
+        m_PrefsMipMap = true;
+        m_PrefsAntiAliasing = 1;
+        m_PrefsAntiAliasingDisp = 1;
+        SetFxaaSetting(false);  // before the level: the renderers read it with it
+        RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
+        CSettings__SetCurrentVideoMode(m_PrefsResolution);
+        SetSmoothGradients(true);
+        break;
+    case SCR_DISPLAY_INTERFACE:
+        m_field3c = BRIGHTNESS_DEFAULT;
+        gamma.setGamma(GAMMA_DEFAULT, true);
+        m_PrefsDisplayHud = true;
+        m_field24 = 0;
+        m_PrefsShowLegend = false;
+        for (int32 i = 0; i < NUM_MAP_LEGEND_GROUPS; i++)
+            m_field45[i] = true;
+        m_PrefsShowSubtitles = false;
+        // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes on in
+        // the PS2's, on its Interface page (MENUOPT_DEFAULT goes there)
+        if (!GetMenuStylePS2())
+        {
+            SetMenuStylePS2(true);
+            PS2MenuStyleSwitched();
+        }
+        break;
+    }
 }
 
 bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
@@ -857,6 +952,23 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_DISCORD:
         SetDiscordPresence(!GetDiscordPresence());  // Discord Rich Presence (#5599), kept in sa.ini
+        break;
+    // Display's pages' rows that aren't PC's (#5683): kept in sa.ini at once, as the ones above
+    case MENUOPT_ONOFF_FRAME_PACING:
+        SetFramePacing(!GetFramePacing());
+        break;
+    case MENUOPT_DISPLAY_MONITOR:
+        ChangeMenuDisplay(LeftRight < 0 ? -1 : 1);  // Enter steps on as the right arrow does
+        break;
+    case MENUOPT_ONOFF_FXAA:
+        // the port's FXAA (#4941), beside the multisampling level: the renderers read it with the level, so the level
+        // is set again, as Antialiasing's Enter sets it (PC's D3D9 renderer has no FXAA and keeps its device)
+        SetFxaaSetting(!GetFxaaSetting());
+        RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
+        CSettings__SetCurrentVideoMode(m_PrefsResolution);
+        break;
+    case MENUOPT_ONOFF_SKIP_INTRO:
+        CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
         break;
     case MENUOPT_ONOFF_VIBRATION:
         SetVibration(!m_PrefsUseVibration);  // the pad's vibration (#5638), kept in sa.ini
@@ -932,7 +1044,12 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             CSettings__SetCurrentVideoMode(m_PrefsResolution);
             CentreMousePointer();
             DisplayTheMouse = true;
-            CurrentOption = 5;  // a bare row of SCR_DISPLAY_ADVANCED, as the original writes it
+            // the Resolution row again: PC's was a bare 5, its row on Advanced; it's the Screen page's since #5683
+            for (Int32 i = 0; i < NUM_MENU_ENTRIES; i++)
+            {
+                if (aScreens[CurrentScreen].m_aEntries[i].m_nAction == MENUOPT_RESOLUTION)
+                    CurrentOption = i;
+            }
             SaveSettings();
             CPostEffects::DoScreenModeDependentInitializations();
         }
@@ -945,7 +1062,6 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         else if (m_PrefsAntiAliasingDisp != m_PrefsAntiAliasing)
         {
             m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp;
-            SetFxaaSetting(m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL);  // before the level: it's read with it
             RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
             CSettings__SetCurrentVideoMode(m_PrefsResolution);
             SaveSettings();
@@ -979,39 +1095,34 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         PS2MenuStyleSwitched();
         break;
     case MENUOPT_DEFAULT:
-        SetDefaultPreferences(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
-
-        switch (aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu)
+    {
+        // the screen the defaults are for, kept: Interface's may switch the menu style, and the screen with it
+        const int8 DefaultsScreen = aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu;
+        switch (DefaultsScreen)
         {
-        case SCR_DISPLAY:
-            // Display Setup's Restore Defaults: SetDefaultPreferences resets Advanced's rows with it (the frame
-            // limiter's 30), and the Vertical Sync, Discord Presence and Smooth Gradients rows to their default, on
-            SetVerticalSync(true);
-            SetDiscordPresence(true);
-            SetSmoothGradients(true);
-            // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes
-            // on in the PS2's, on its Display page
-            if (!GetMenuStylePS2())
-            {
-                SetMenuStylePS2(true);
-                PS2MenuStyleSwitched();
-            }
-            break;
+        case SCR_DISPLAY_SCREEN:
         case SCR_DISPLAY_ADVANCED:
-            SetFxaaSetting(false);  // the default, off, as the level's
-            RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
-            CSettings__SetCurrentVideoMode(m_PrefsResolution);
+        case SCR_DISPLAY_INTERFACE:
+            // Display's pages (#5683): each one's own settings (PC's Display Setup's Restore Defaults reset them all)
+            SetDisplayPageDefaults(DefaultsScreen);
             break;
+        default:
+            SetDefaultPreferences(DefaultsScreen);
+            break;
+        }
+
+        switch (DefaultsScreen)
+        {
         case SCR_CONTROLLER_CONFIG_PC:
             ControlsManager.ReinitControls();
             SetVibration(true);  // Controller Setup's Vibration row (#5638): its default, on, as PC's constructor sets it
             break;
         }
-
         SaveSettings();
-        SwitchToNewScreen(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
+        SwitchToNewScreen(DefaultsScreen);
         SetHelperText(HELPER_DEFAULTS);
         break;
+    }
     case MENUOPT_JUMP_MOUSEJOYPAD:
         if (m_ControlMethod == CONTROL_METHOD_JOYPAD)
             SwitchToNewScreen(SCR_CONTROLLER_JOYPADSETTINGS);
@@ -1786,6 +1897,17 @@ void CMenuManager::DisplayHelperText(char *passedHelper)
             pHelperString = TheText.Get("FET_STF");
             if (pHelperString[0] == '\0')
                 pHelperString = SaveStatsFailedText;
+            CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X), RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
+            break;
+        }
+        case HELPER_DISPLAY_NEXT_START:
+        {
+            // not PC's: the Screen page's Monitor row (#5683). Its text (FED_DNX) is sa_data_files' in each language,
+            // with its English standing in for a text without it, as FET_STF's does
+            static char NextStartText[] = "THE GAME OPENS ON THIS DISPLAY AT THE NEXT START";
+            pHelperString = TheText.Get("FED_DNX");
+            if (pHelperString[0] == '\0')
+                pHelperString = NextStartText;
             CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X), RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
             break;
         }
@@ -2964,7 +3086,9 @@ void CMenuManager::UserInput()
     {
         if (CurrentScreen == SCR_AUDIO || CurrentScreen == SCR_AUDIO_MP3 || CurrentScreen == SCR_DISPLAY ||
             CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_CONTROLLER_CONFIG_PC ||
-            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS)
+            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS ||
+            CurrentScreen == SCR_DISPLAY_SCREEN || CurrentScreen == SCR_DISPLAY_INTERFACE ||
+            CurrentScreen == SCR_GAME_SETUP || (CurrentScreen == SCR_GAME && PS2IsPage(SCR_GAME)))
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

@@ -447,20 +447,27 @@ LONG WriteRegistryString(const char *name, const char *value);
 // #5539: sa.ini's SkipIntro ([Game], #5664; the registry's before): 1 skips every start-up screen, WinMain's
 // two movies and the title's hold after the first load (TitleSkipped), as a key at each would. Anything else or none
 // shows them, as PC does. Read once; a sa.ini without it gets "0" written, so the choice is there to find
+static int SkipIntro = -1;
+
 bool CLoadingScreen::SkipIntroSetting()
 {
-    static int skip = -1;
-
-    if (skip < 0)
+    if (SkipIntro < 0)
     {
         int32 value;
 
         if (!ReadRegistryNumber("SkipIntro", &value))
             WriteRegistryString("SkipIntro", "0");
-        skip = value == 1;
+        SkipIntro = value == 1;
     }
 
-    return skip == 1;
+    return SkipIntro == 1;
+}
+
+// Game Setup's Skip Intro row (#5683; the PS2 style's Game page): kept in sa.ini at once, for the next start
+void CLoadingScreen::SetSkipIntroSetting(bool skip)
+{
+    SkipIntro = skip ? 1 : 0;
+    WriteRegistryString("SkipIntro", skip ? "1" : "0");
 }
 
 // #5539: whether the title around the first load (DoPCTitleFadeIn before it, DoPCTitleFadeOut after) is skipped, tested

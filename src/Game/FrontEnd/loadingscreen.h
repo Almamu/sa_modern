@@ -88,6 +88,7 @@ public:
     static void Update();
     // #5539: sa.ini's SkipIntro (#5664; the registry's before): 1 skips every start-up screen
     static bool SkipIntroSetting();
+    static void SetSkipIntroSetting(bool skip);  // Game Setup's Skip Intro row (#5683)
 private:
     static bool TitleSkipped();
     static void DisplayPCScreen();

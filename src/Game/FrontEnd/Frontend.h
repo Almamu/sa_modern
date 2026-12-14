@@ -53,6 +53,7 @@ enum
     HELPER_SCAN_SUCCESS,
     HELPER_SAVED_STATS,
     HELPER_SAVE_STATS_FAILED,  // not PC's: stats.html couldn't be written (FET_STF, sa_data_files' text)
+    HELPER_DISPLAY_NEXT_START,  // not PC's: the Screen page's Monitor row (#5683): the display is opened at the start
 };
 
 // RedefiningControls: which controls the redefine screen edits (Android's)
@@ -657,6 +658,12 @@ public:
     void PS2MenuStyleSwitched();
     // PC's DrawBackground's end: the warning screens and the mouse pointer, which the PS2 style's pages draw too
     void DrawBackgroundOverlays();
+    // a screen the PS2 style draws as its tab's page: Display's Screen, Graphics and Interface pages and their Restore
+    // Defaults (#5683), under the Display tab
+    bool8 PS2IsSubPage(int8 Screen);
+
+    // Restore Defaults on one of Display's pages (#5683, Frontend_PC.cpp): that page's settings only
+    void SetDisplayPageDefaults(int8 Screen);
 };
 
 // The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in sa.ini as [Display] MenuStyle

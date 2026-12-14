@@ -728,10 +728,10 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
     FXAA, where "1" and "2" step down to none as PC's do on a card without 2 or 3 samples. The default (OFF) is
     unchanged. gta_sa.set keeps the level as PC's exe reads it: 8 or 16, which PC's exe takes as its card's highest,
     and FXAA as 1.
-  - **FXAA** (port-only, off by default): the selector's FXAA (no multisampling, `Frontend.h`'s
-    `ANTIALIASING_FXAA_LEVEL`, in memory only), or `settings.ini`'s `FXAA=1` (the Windows exe's registry value `FXAA`),
-    which the menu writes when it applies a level (1 for FXAA, 0 for any other, 0 for Display Setup's defaults) and
-    reads when gta_sa.set loads (level 1 with `FXAA=1` shows FXAA). `FXAA=1` set by hand with an MSAA level keeps both.
+  - **FXAA** (port-only, off by default): since #5683 the Graphics page's own **FXAA** row, beside Anti Aliasing
+    (sa.ini's `[Display] FXAA`; it works with any multisampling level), set at once; the Graphics page's Restore
+    Defaults turns it off. Before #5683 it was the selector's last level (no multisampling, `Frontend.h`'s
+    `ANTIALIASING_FXAA_LEVEL`, which `render_null.cpp` still takes as level 1).
     `GTASA_PORT_FXAA=1` or `0` overrides it for the renderer, not the menu. Lottes' FXAA in its compact form with FXAA
     3's contrast test (`glue/fxaa_glsl.h`), run in the swap's pass before PC's gamma ramp (GL: the ramp's program with
     FXAA first, the identity table when the ramp is off; Vulkan: the present pipeline's FXAA variant, in the Windows

@@ -1283,6 +1283,23 @@ RwUInt8 isCurrentModeFullscreen()
     return (vm.flags & rwVIDEOMODEEXCLUSIVE) != 0;
 }
 
+// The menu's Monitor row (#5683, Frontend_PC.cpp): the adapters psSelectDevice listed (one if it listed none), the
+// one in use, an adapter's name as the start-up window lists it, and the choice kept for the next start as the window
+// keeps it (sa.ini's [Display] Display; the registry's "Adapter" before)
+int32 MenuGetNumDisplays() { return monitorCount > 0 ? monitorCount : 1; }
+int32 MenuGetDisplayInUse() { return uiAdapter; }
+
+void MenuGetDisplayName(int32 Display, char *pName, int32 Size)
+{
+    if (Display < monitorCount)
+        snprintf(pName, Size, "%d: %s", (int)Display + 1, subsystemInfo[Display].name);
+    else
+        snprintf(pName, Size, "%d", (int)Display + 1);
+    pName[Size - 1] = '\0';
+}
+
+void MenuSetDisplay(int32 Display) { WriteRegistryDword("Adapter", Display); }
+
 // real name unknown: named from its use: DialogFunc's WM_INITDIALOG (was sub_745cc0)
 // The non-matching builds' renderer choice (#4685, #4686): a third list in the device selection dialog (gta_sa.rc's
 // NONMATCHING resource 104, control 1003), saved as sa.ini's Renderer beside the adapter's Display (#5664; the registry's "Renderer" and "Adapter" before). Windows
