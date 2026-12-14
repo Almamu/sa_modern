@@ -74,7 +74,9 @@ and make them independent of the hud size so the user can make them bigger if de
   text alike, one channel in PC's code, so all share the settings):
   - Size 50% to 200%, independent of HUD Scale: `SetHudAnchor` takes the element's own scale, from the bottom's
     middle. The in-play box keeps its gaps to the radar and the right edge at HUD Scale's size and the text, at its own
-    size, is centred in it and wraps to it; the cutscenes' box keeps its on-screen width.
+    size, is centred in it and wraps to it; the cutscenes' box keeps its on-screen width. A subtitle that wraps to
+    more lines than fit under its place is moved up until its last line is 8 above the screen's bottom
+    (`SubtitleTopFitted`), so at 200% it stays on the screen; PC's, which fit, keep their place.
   - Colour: White (PC's 225, 225, 225), Yellow, Cyan, Green, Orange, Pink; the black drop shadow stays, and a text's
     own colour tokens (~r~, ~b~...) still colour their words.
   - Background: Off (PC's), Black, Grey or Dark Blue, a box as wide as a one-line subtitle (or the wrap's width) and as

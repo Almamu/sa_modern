@@ -1543,6 +1543,18 @@ static void DrawSubtitleBackground(float x, float y, char *pText)
     CSprite2d::DrawRect(box, colour);
 }
 
+// Subtitle Size: a subtitle of more lines than PC's screen had room for under its place (a big size wraps to more) is
+// moved up until its last line is 8 above the screen's bottom, so the anchor (the bottom's middle) keeps it on the
+// screen. PC's subtitles, which fit, keep their place
+static float SubtitleTopFitted(float x, float y, char *pText)
+{
+    CRect box;
+    CFont::GetTextRect(&box, x, y, pText);
+    const float bottom = box.bottom - SCALE_HUD_Y(FONT_TEXT_RECT_MARGIN);
+    const float lowest = SCREEN_HEIGHT - SCALE_HUD_Y(8.0f);
+    return bottom > lowest ? y - (bottom - lowest) : y;
+}
+
 void CHud::DrawSubtitles()
 {
     if (m_Message[0] && (!m_BigMessage[BIG_MESSAGE_WASTED][0] || CGameLogic::IsCoopGameGoingOn()))
@@ -1583,8 +1595,9 @@ void CHud::DrawSubtitles()
                 // the macros' outer brackets would each add a scheduler node here (#2268)
                 CFont::SetScale(HUD_SUBTITLE_SCALE_X * HUD_MULT_X,
                                 HUD_SUBTITLE_CUTSCENE_SCALE_Y * HUD_MULT_Y);
-                DrawSubtitleBackground(RsGlobal.screenWidth / 2, HUD_BOTTOM_Y(HUD_SUBTITLE_CUTSCENE_Y), m_Message);
-                CFont::PrintString(RsGlobal.screenWidth / 2, HUD_BOTTOM_Y(HUD_SUBTITLE_CUTSCENE_Y), m_Message);
+                const float y = SubtitleTopFitted(RsGlobal.screenWidth / 2, HUD_BOTTOM_Y(HUD_SUBTITLE_CUTSCENE_Y), m_Message);
+                DrawSubtitleBackground(RsGlobal.screenWidth / 2, y, m_Message);
+                CFont::PrintString(RsGlobal.screenWidth / 2, y, m_Message);
             }
         }
         else
@@ -1626,8 +1639,9 @@ void CHud::DrawSubtitles()
                 const float x = RsGlobal.screenWidth / 2 +
                                 (boxWidth * 0.5f + boxLeft - RsGlobal.screenWidth / 2) * hudScale / subtitleScale;
                 CFont::SetCentreSize((RsGlobal.screenWidth - gaps * hudScale) / subtitleScale);
-                DrawSubtitleBackground(x, HUD_BOTTOM_Y(HUD_SUBTITLE_Y) - SCALE_HUD_Y(2.0f), m_Message);
-                CFont::PrintString(x, HUD_BOTTOM_Y(HUD_SUBTITLE_Y) - SCALE_HUD_Y(2.0f), m_Message);
+                const float y = SubtitleTopFitted(x, HUD_BOTTOM_Y(HUD_SUBTITLE_Y) - SCALE_HUD_Y(2.0f), m_Message);
+                DrawSubtitleBackground(x, y, m_Message);
+                CFont::PrintString(x, y, m_Message);
             }
         }
 
