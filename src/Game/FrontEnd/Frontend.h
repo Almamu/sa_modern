@@ -659,7 +659,7 @@ public:
     void DrawBackgroundOverlays();
 };
 
-// The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in the registry (the ports' settings.ini)
+// The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in sa.ini as [Display] MenuStyle
 bool8 GetMenuStylePS2();
 void SetMenuStylePS2(bool8 bPS2);
 // aScreens set to the style's table (the PS2 one built the first time): whether it's the PS2's

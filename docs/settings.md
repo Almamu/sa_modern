@@ -62,6 +62,7 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 | `Antialiasing` | Anti Aliasing's level | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
 | `FXAA` | Anti Aliasing's FXAA (with `Antialiasing=1`) | `0`, `1` | `0` | `FXAA` |
 | `SmoothGradients` | Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
+| `MenuStyle` | Display's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
 | `MipMapping` | Mip Mapping | `0`, `1` | `1` | gta_sa.set |
 | `Subtitles` | Subtitles | `0`, `1` | `0` | gta_sa.set |
 | `HUD` | HUD Mode | `0`, `1` | `1` | gta_sa.set |

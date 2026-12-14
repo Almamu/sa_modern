@@ -54,8 +54,9 @@ const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount);
 const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot);
 Int32 GetControllerActionOfRow(Int32 Row, bool8 bOnFoot);
 
-// The setting: "MenuStyle" in the registry (the ports' settings.ini), 1 for the PS2's, 0 for PC's, anything else or
-// none for the PS2's (the default); a registry without it gets "1" written, so the choice is there to find. Read once
+// The setting: sa.ini's [Display] MenuStyle (UserSettings.cpp, docs/settings.md; ReadRegistryNumber's "MenuStyle",
+// which an older registry or settings.ini value was imported from), 1 for the PS2's, 0 for PC's, anything else or none
+// for the PS2's (the default); a file without it gets "1" written, so the choice is there to find. Read once
 static int8 ChosenMenuStyle = -1;
 
 bool8 GetMenuStylePS2()
