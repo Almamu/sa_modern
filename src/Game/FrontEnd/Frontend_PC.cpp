@@ -309,6 +309,9 @@ RwInt32 SavedResolutionMode()
 // Controller Setup's Vibration row (#5638, below SetVerticalSync): PC's m_PrefsUseVibration, kept in sa.ini
 bool8 GetVibration();
 static void SetVibration(bool8 on);
+bool8 GetVerticalSync();
+bool8 GetSmoothGradients();
+bool8 GetFramePacing();
 
 void CMenuManager::LoadSettings()
 {
@@ -316,6 +319,11 @@ void CMenuManager::LoadSettings()
 
     // the pad's vibration (#5638): PC's m_PrefsUseVibration, which gta_sa.set didn't keep
     m_PrefsUseVibration = GetVibration();
+    // the settings the renderers read at every frame, from their own thread on the ports: read once here first, on
+    // the main thread, so that no other thread reads sa.ini while this one writes it
+    GetVerticalSync();
+    GetSmoothGradients();
+    GetFramePacing();
 
     // The settings as they are (the constructor's defaults), and each one sa.ini has and can read in their place (one
     // it can't read is said, and keeps its default). PC took gta_sa.set's whole once its check bytes were right, else
