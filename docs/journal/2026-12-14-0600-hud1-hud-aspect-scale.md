@@ -46,8 +46,9 @@ text and a mission timer; in the scene's car; aiming the M4 with the right mouse
 2560x1080 and 3840x1080, before (origin/main) and after, HUD Aspect 4:3 and Widescreen, HUD Scale 70, 100, 130 and
 150%, English and Spanish.
 
-- At the defaults (4:3, 100%) the frame is the same as before (1280x720: 0.05% of pixels differ beyond 3%, the dither).
-- The aim: the hook logged the 3rd-person aim's ray (`Find3rdPersonCamTargetVector`'s target projected by
+- At the defaults (4:3, 100%) the frame is the same as before: 0.05% (1280x720) to 0.3% (2560x1080) of the pixels
+  differ beyond 3%, in the sky and the trees (the dither, the clouds), none in the HUD.
+- The aim: in every aiming run (2560x1080 4:3 100%, Widescreen 100% and 150%; 1024x768 4:3 70%), the hook logged the 3rd-person aim's ray (`Find3rdPersonCamTargetVector`'s target projected by
   `CSprite::CalcScreenCoors`) against the crosshair as drawn (`ScreenX`/`ScreenY` of its place): the same to 0.1 px in
   every run, e.g. 2560x1080 1323.2, 432.0 with either aspect and any scale (ws2's after value).
 - The menus: both styles' Display page and HUD page, the rows stepping and Restore Defaults, sa.ini's keys after each.
