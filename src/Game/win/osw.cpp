@@ -1323,6 +1323,11 @@ static const char *PortRenderSetFailure()
 
 #define RENDERER_AVAILABLE(i) PortRenderSetLinked(rendererOptions[i].name)
 
+// psSelectDevice changed the menu's resolution before WinMain read the saved controls (LoadSavedControls): the
+// settings are saved after them (#5664)
+static RwBool resolutionToSave;
+static RwBool savedControlsLoaded;
+
 static RwInt32 selectedRenderer;
 // the renderer RenderWare's driver is (SelectSavedRenderer's), which a different choice in the dialog restarts the
 // game for: a driver is chosen before RwEngineInit, which registers its plugins
@@ -2039,9 +2044,15 @@ RwBool psSelectDevice()
         if (!multiMonitor && GcurSelVM >= 0 &&
             (FrontEndMenuManager.m_PrefsResolution != GcurSelVM || FrontEndMenuManager.m_PrefsResolutionDisp != GcurSelVM))
         {
-            // the menu's resolution, which sa.ini keeps for the next start
+            // the menu's resolution, which sa.ini keeps for the next start. (fix, #5664) saved once WinMain has read
+            // the saved controls (LoadSavedControls), as the Linux port's dialogModeToSave is: SaveSettings writes the
+            // bindings too, and here they're still WinMain's defaults, so saving at once (as this did) put the
+            // defaults over the player's own controls at every start
             FrontEndMenuManager.m_PrefsResolution = FrontEndMenuManager.m_PrefsResolutionDisp = GcurSelVM;
-            FrontEndMenuManager.SaveSettings();
+            if (savedControlsLoaded)
+                FrontEndMenuManager.SaveSettings();
+            else
+                resolutionToSave = TRUE;
         }
 
         RwEngineGetVideoModeInfo(&vm, GcurSelVM);
@@ -4239,8 +4250,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     ShowWindow((HWND)PSGLOBAL(m_field0), cmdShow);
     UpdateWindow((HWND)PSGLOBAL(m_field0));
 
-    // the saved controls (sa.ini's, #5664), over the defaults set above: PC read gta_sa.set's here
+    // the saved controls (sa.ini's, #5664), over the defaults set above: PC read gta_sa.set's here; then the device
+    // selection's resolution, now that the controls in memory are the saved ones (psSelectDevice's resolutionToSave)
     LoadSavedControls();
+    savedControlsLoaded = TRUE;
+    if (resolutionToSave)
+    {
+        resolutionToSave = FALSE;
+        FrontEndMenuManager.SaveSettings();
+    }
 
     SetErrorMode(SEM_FAILCRITICALERRORS);
 
