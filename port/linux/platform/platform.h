@@ -92,8 +92,9 @@ bool PortHangWatchdogCrashReport(const PortCrash *crash, unsigned timeoutMs);
 void PortCrashReportSetWatchdogThread(int tid);
 // crash_notice.cpp: at the start, before the selection window, a crash report newer than the last one the player was
 // told about (sa.ini's CrashReportShown) is said once, with where it is and where to send it, in a message box
-// with "Open folder" and "OK"; on stderr only, and not recorded, where no box is shown (headless and test runs)
-void PortCrashNotice();
+// with "Open folder" and "OK"; on stderr only, and not recorded, where no box is shown (headless and test runs). True
+// when there was a new report: the selection window is then shown even with its "Don't ask again" (PortSelectDevice)
+bool PortCrashNotice();
 // the crash-*.txt reports in `folder` whose names are after `shown` (the newest one shown, "" for none): their count,
 // and the newest one's name
 int PortCrashReportsNewerThan(const char *folder, const char *shown, std::string *newest);
@@ -304,6 +305,7 @@ struct PortSelectionDialog
     char note[256];
     int numDisplays, numModes, numRenderers;
     int display, mode, renderer;  // the selected item of each list
+    bool skipNextTime;            // the "Don't ask again" box (sa.ini's SkipDeviceWindow)
     // when the display changes: its modes into modes and numModes, and mode to select
     void (*listModes)(PortSelectionDialog *dialog);
 };
@@ -312,6 +314,11 @@ struct PortSelectionDialog
 // once. $GTASA_PORT_SELECT: "ok" or "exit" draws it once and takes that button (tests); $GTASA_PORT_SELECT_SHOT: the
 // window's pixels as a binary PPM written there before that
 bool PortWindowSelectionDialog(PortSelectionDialog *dialog);
+// At the start, before any window of the game's: the player holds Shift, or a pad's Back (Select), to have the selection
+// window though its "Don't ask again" is set. Shift is read from the X server (SDL's x11 driver: XQueryKeymap), which
+// sees it whatever window has the focus; SDL's Wayland driver and macOS have no way to read a key before a window of
+// the game's has the focus, so there only the pad's Back counts. The headless layer: false
+bool PortWindowStartWindowRequested();
 
 // ---- movies: osw.cpp's player (osw_linux.cpp) on DirectShow's subset (include/prerelease/dshow.h), which
 // movie/dshow_ffmpeg.cpp implements on FFmpeg, or stubs/movie_null.cpp's makes no graph ----

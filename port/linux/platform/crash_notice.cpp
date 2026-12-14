@@ -102,7 +102,7 @@ int PortCrashReportsNewerThan(const char *folder, const char *shown, std::string
     return count;
 }
 
-void PortCrashNotice()
+bool PortCrashNotice()
 {
     const char *folder = PortUserDirectory();
     char shown[64] = "";
@@ -110,7 +110,7 @@ void PortCrashNotice()
     std::string newest;
     int count = PortCrashReportsNewerThan(folder, shown, &newest);
     if (count == 0)
-        return;
+        return false;
 
     std::string path = Shortened(std::string(folder) + "/" + newest);
     char others[160] = "";
@@ -126,7 +126,7 @@ void PortCrashNotice()
 
     if (Quiet()) {
         fprintf(stderr, "crash notice (not shown, so it will be again): %s\n", text);
-        return;
+        return true;
     }
     // once: recorded before the box, so a box closed by ending the game isn't shown again either
     PortSettingsSetString(SETTINGS_SECTION, SHOWN_SETTING, newest.c_str());
@@ -134,4 +134,5 @@ void PortCrashNotice()
     const char *buttons[] = {"Open folder", "OK"};
     if (PortWindowAsk("GTA: San Andreas", text, buttons, 2) == 0)
         OpenFolder(folder);
+    return true;
 }

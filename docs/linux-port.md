@@ -1194,7 +1194,17 @@ it from the saved choices: `sa.ini`'s `[Display]` `Renderer` and `Display` (wher
 #5664), and the menu's resolution (`sa.ini`'s `Resolution`), which the chosen mode is saved as. The headless build has
 no window and takes the saved choices. For tests: `GTASA_PORT_SELECT=ok|exit|skip` (draw once and take that button,
 or no window), `GTASA_PORT_SELECT_SHOT=<file.ppm>` (the window's pixels), `GTASA_PORT_SELECT_OPEN=0|1|2` (that list
-open for the picture) and `GTASA_RENDERER=gles2|vulkan` (selected first). Under the lists it shows what the last
+open for the picture) and `GTASA_RENDERER=gles2|vulkan` (selected first); `ok-skip` and `ok-ask` are `ok` with the
+"Don't ask again" box checked or cleared first, and `show` shows the window though that box is set. **Don't ask again**
+(the user's request, 2026-12-15): a check box under the lists, `sa.ini`'s `[Display] SkipDeviceWindow`, also the
+Screen page's Start-up Window row (Show or Skip). With it, `PortSelectDevice` takes the saved choices without the
+window, as `GTASA_PORT_SELECT=skip` does, unless its `DeviceWindowReason` finds one to show it (said on stderr, and
+as the window's note when it has none): the last start's renderer never finished starting (`RendererStarting`, below),
+a new crash report (`PortCrashNotice`, #5619), the saved display, mode or renderer isn't there (or the renderer didn't
+start: `RendererNote`'s "didn't start"), or Shift or a pad's Back is held at the start. Shift is read from the X server
+(`XQueryKeymap`, from the libX11 SDL loaded), which sees it whatever window has the focus; SDL's Wayland driver can't
+read a key before the game has a focused window, so there only the pad's Back works. The box stays checked in the
+window it brings back, so OK keeps skipping. Under the lists it shows what the last
 start's renderer said (settings.ini's `RendererNote`, #4745): "Vulkan didn't start: \<reason\>" (the renderer stays
 chosen), or that OpenGL ran in software. A start that ended while its renderer was starting (from OK to the renderer
 running: a crash in the driver, a kill) leaves settings.ini's `RendererStarting` naming it, and the next window says

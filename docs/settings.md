@@ -49,7 +49,7 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 ### `[Display]`
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
-**Screen**, **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
+**Screen** (Resolution, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
 Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos), each with its own
 Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
@@ -58,6 +58,7 @@ Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitl
 | `Renderer` | the renderer, the device selection's choice | `d3d9`, `opengl`, `vulkan` (Windows); `gles2`, `vulkan` (Linux); `metal` (macOS) | the first the build has | registry/settings.ini `Renderer` |
 | `Display` | Screen's Monitor (#5683): the display (adapter) the game opens on, from the next start | `0` the first, `1` the second... | `0` | registry `Adapter` (Windows), settings.ini `Display` |
 | `Resolution` | Screen's Resolution: the screen's mode | `<width>x<height>x<depth>`, one the display has, e.g. `1920x1080x32` | the desktop's size | gta_sa.set's mode number; settings.ini `VideoMode` |
+| `SkipDeviceWindow` | Screen's Start-up Window (Show or Skip), and the device selection window's "Don't ask again" box (Windows and Linux; macOS has no window): the start takes the saved `Display`, `Resolution` and `Renderer` without the window. It comes back, with the box still checked, after a crash (the renderer didn't finish starting, or a new crash report), when what was saved isn't there (the display, the mode, the renderer, or the renderer didn't start), and when Shift or a pad's Back (Select) is held as the game starts (Shift: Windows, and Linux on X11/XWayland; on SDL's Wayland driver only the pad) | `0` show the window, `1` skip it | `0` | new |
 | `FrameLimit` | Screen's Frame Limiter | `25`, `30`, `60`, `90`, `120`, `140`, `300`, `0` (none) | `30` | gta_sa.set's on/off (on is 30) and the registry's `FrameLimit` |
 | `VerticalSync` | Screen's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
 | `FramePacing` | Screen's Frame Pacing (#5683): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
