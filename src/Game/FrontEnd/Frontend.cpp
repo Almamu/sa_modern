@@ -720,23 +720,8 @@ static float MouseAccelSliderPosition(float Accel)
 
 // Android's, with PC's sizes and options: PC draws the stats, brief and radio screens from here, its save slots are
 // OptionLoop - 1 with no cloud slots, and it has the brightness slider, the resolution and the PC's controls
-// HUD Scale in the menus (CFont::ms_fFrontEndScale): a text scaled up past the room it has (a centred row wider than
-// the screen, a row's label running into its value) is narrowed to fit, its height kept. At 100% nothing changes
-static void FitMenuText(char *pText, float room)
-{
-    if (CFont::ms_fFrontEndScale == 1.0f || room <= 0.0f)
-        return;
-    const float width = CFont::GetStringWidth(pText, true, false);
-    if (width <= room)
-        return;
-    CFontDetails details = CFont::GetDetails();
-    details.ScaleX *= room / width;
-    CFont::SetDetails(details);
-}
-
 void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 {
-    float MainTextRight = 0.0f;  // where the row's label ends, for FitMenuText
     float Y;
     Int32 OptionLoop;
     char *pMainString, *pExtraString;
@@ -1341,15 +1326,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             }
 
             if (pMainString)
-            {
-                // HUD Scale: a centred row narrowed to the screen, and where a left-aligned label ends
-                const float mainX = StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX);
-                if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] != MENU_ALIGN_LEFT &&
-                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] != MENU_ALIGN_RIGHT)
-                    FitMenuText(pMainString, RsGlobal.screenWidth - StretchX(40.0f));
-                MainTextRight = mainX + CFont::GetStringWidth(pMainString, true, false);
-                CFont::PrintString(mainX, StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pMainString);
-            }
+                CFont::PrintString(StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX),
+                                   StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pMainString);
 
             if (pExtraString)
             {
@@ -1363,10 +1341,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     CFont::SetScale(StretchX(0.56f), StretchY(1.0f));
                 else
                     CFont::SetScale(StretchX(0.7f), StretchY(1.0f));
-                // HUD Scale: the value narrowed to keep clear of its label
-                if (pMainString && aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] == MENU_ALIGN_LEFT)
-                    FitMenuText(pExtraString,
-                                RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN) - MainTextRight - StretchX(12.0f));
                 CFont::PrintString(RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN),
                                    StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pExtraString);
             }

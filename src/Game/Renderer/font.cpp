@@ -36,7 +36,6 @@
 bool8 CFont::NewLine;
 uint8 CFont::PS2Symbol;
 CFontDetails CFont::Details;
-float CFont::ms_fFrontEndScale = 1.0f;
 CFontRenderState CFont::RenderState;
 CSprite2d CFont::Sprite[NUM_FONT_TEXTURES];
 CSprite2d CFont::PS2Sprite[FO_MAX_PS2_SYMBOLS];
@@ -1255,8 +1254,8 @@ uint8 CFont::character_code(UInt8 a)
 
 void CFont::SetScale(float fWidth, float fHeight)
 {
-    Details.ScaleX = fWidth * ms_fFrontEndScale;
-    Details.ScaleY = fHeight * ms_fFrontEndScale;
+    Details.ScaleX = fWidth;
+    Details.ScaleY = fHeight;
 }
 
 // One case per language, French to Spanish, each with its own body: the jump table has four entries
@@ -1279,8 +1278,8 @@ void CFont::SetScaleLang(float fWidth, float fHeight)
         break;
     }
 
-    Details.ScaleX = fWidth * ms_fFrontEndScale;
-    Details.ScaleY = fHeight * ms_fFrontEndScale;
+    Details.ScaleX = fWidth;
+    Details.ScaleY = fHeight;
 }
 
 void CFont::SetSlantRefPoint(float x, float y)

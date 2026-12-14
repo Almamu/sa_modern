@@ -307,7 +307,7 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "MapLegend", "0 or 1"},
     {"Display", "Widescreen", "PC's Widescreen row: kept, not used (the game is always widescreen)"},
     {"Display", "HudAspect", "0 the HUD in a 4:3 box in the middle (the default), 1 at the screen's edges (Widescreen)"},
-    {"Display", "HudScale", "The HUD's and the menus' text size in percent, 50 to 150 (100 the default)"},
+    {"Display", "HudScale", "The HUD's size in percent, 50 to 150 (100 the default); not the menus"},
     {"Display", "SubtitleSize", "The subtitles' size in percent, 50 to 200 (100 the default)"},
     {"Display", "SubtitleColour", "0 white (the default), 1 yellow, 2 cyan, 3 green, 4 orange, 5 pink"},
     {"Display", "SubtitleBackground", "0 none (the default), 1 black, 2 grey, 3 dark blue"},

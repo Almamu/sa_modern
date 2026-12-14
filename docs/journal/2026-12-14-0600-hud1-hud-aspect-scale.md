@@ -64,12 +64,9 @@ and make them independent of the hud size so the user can make them bigger if de
   Interface, drawn as the Display tab's page in the PS2 style): PC's Subtitles switch, Size, Colour, Background,
   Opacity. Each page's Restore Defaults resets its own rows (HUD Mode on, Radar Mode map and blips, Legend off, 4:3,
   100%; subtitles off, 100%, white, no background, 75%).
-- **The menus' text at HUD Scale.** While `drawMenu` draws the front end, `CFont::SetScale`/`SetScaleLang` multiply
-  every text's scale by HUD Scale (`CFont::ms_fFrontEndScale`): each text grows (or shrinks) at its own place, so the
-  layout (rows, tabs, the map, the helper line and its pad glyphs) stays where it is, inside the screen. At 150% a row's
-  value that would run into its label, or a centred row wider than the screen, is narrowed to fit (`FitMenuText`); the
-  PS2 tabs' mouse boxes take the scaled height (the rows' hover bands and the tabs' widths already follow). The sprites
-  (the cursor, sliders, the map's blips) and the loading screens keep their size.
+- **The menus' text at HUD Scale** was tried (each text scaled at its own place) and taken out again: the user, after
+  testing 05f8438d0, "Scale should not affect the pause menu". HUD Scale is the in-game HUD's and its 2D text's only;
+  the front end (start-up and pause menus, both styles) is drawn exactly as on main at any HUD Scale.
 - **The subtitles** (`CHud::DrawSubtitles`; they're the brief messages: speech in cutscenes and in play and the mission
   text alike, one channel in PC's code, so all share the settings):
   - Size 50% to 200%, independent of HUD Scale: `SetHudAnchor` takes the element's own scale, from the bottom's
@@ -84,9 +81,9 @@ and make them independent of the hud size so the user can make them bigger if de
   - sa.ini `[Display] SubtitleSize`, `SubtitleColour`, `SubtitleBackground`, `SubtitleOpacity`, applied at once.
 - Labels: sa_data_files#16's FED_STP, FED_SSZ, FED_SCL, FED_SBG, FED_SOP and FED_CL0-8 in all five languages.
 
-**Checked** (the same harness): the menus in both styles, English and Spanish, at HUD Scale 50, 100 and 150% (the
-Display, HUD, Interface and Subtitles pages; the rows stepped, Restore Defaults and sa.ini's keys after each); the
+**Checked** (the same harness): the menus in both styles, English and Spanish (the Display, HUD, Interface and
+Subtitles pages; the rows stepped, Restore Defaults and sa.ini's keys after each), and the pages main also has drawn
+pixel for pixel as main's at HUD Scale 50, 100 and 150%; the
 subtitles in play and in a cutscene (the hook turns the borders on), English and Spanish, at 1280x720 and 1024x768:
-sizes 50/100/200%, every colour, every background at 25/50/75/100%, and HUD Scale 150% with Subtitle Size 200%. At 150%
-the PS2 pages' rows (25 apart) are close and its helper line squeezed, none overlapping; at Subtitle Size 200% a long
-subtitle can reach the HUD's top right.
+sizes 50/100/200%, every colour, every background at 25/50/75/100%, and HUD Scale 150% with Subtitle Size 200%. At
+Subtitle Size 200% a long subtitle can reach the HUD's top right.

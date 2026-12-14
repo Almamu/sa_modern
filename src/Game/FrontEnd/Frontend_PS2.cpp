@@ -601,8 +601,7 @@ void CMenuManager::RenderHeadingOptionsMenu(bool8)
                 CFont::SetColor(CRGBA(144, 98, 16, 255));
             CFont::PrintString(x, y, pText);
             m_aPS2TabScreen[m_nPS2Tabs] = tabs[row][i];
-            // the mouse's box: the text's width as drawn, and its height with HUD Scale's (CFont::ms_fFrontEndScale)
-            m_aPS2TabBox[m_nPS2Tabs] = CRect(x, y, x + w, y + StretchY(18.0f) * CFont::ms_fFrontEndScale);
+            m_aPS2TabBox[m_nPS2Tabs] = CRect(x, y, x + w, y + StretchY(18.0f));
             m_nPS2Tabs++;
             x += w + StretchX(20.0f);
         }
