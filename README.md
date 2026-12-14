@@ -59,23 +59,30 @@ up to two, and the shake on the pad's motors (Controller Setup's Vibration row, 
 and mouse are PC's. Without `SDL2.dll` next to the
 exe the game reads PC's DirectInput pads as before.
 
-**Windows: the user files.** Saves, `gta_sa.set`, `stats.html`, the gallery and `User Tracks/` go in "Documents\GTA San
-Andreas User Files", as PC's. When that can't be made or written (no documents folder, a stale or too long one,
+**Windows: the user files.** Saves, `sa.ini` (the settings, below), `stats.html`, the gallery and `User Tracks/` go in
+"Documents\GTA San Andreas User Files", as PC's. When that can't be made or written (no documents folder, a stale or too long one,
 Controlled folder access), they go in `%LOCALAPPDATA%\GTA San Andreas User Files`, then in the game's `data` folder if
 it can be written; PC used `data` at once, which a game in Program Files can't write without administrator rights. If
 none can be written, the game says so in a message box at start.
+
+**The settings: `sa.ini`.** Every setting is kept in one text file, `sa.ini`, in the user folder on every platform
+(Windows: "Documents\GTA San Andreas User Files"; Linux: `~/.local/share/gtasa-pc`; macOS: `~/Library/Application
+Support/gtasa-pc`): the menu's settings (brightness, volumes, radio, resolution...), the controls, one line an action
+(`PED_FIREWEAPON=Key:LCtrl, Mouse:Left, Pad:RB`), and the builds' own (the renderer, the frame limit, Vertical Sync,
+FXAA, Skip Intro, Discord Presence...). It can be edited with any text editor while the game isn't running; a value the
+game can't read is replaced by its default (the game says so on its output), and comments and keys it doesn't know are
+kept. [docs/settings.md](docs/settings.md) lists every key. The first start without a `sa.ini` makes it from PC's
+`gta_sa.set` and the settings the earlier builds kept in the registry (Windows) or `settings.ini` (Linux, macOS); those
+are left where they are and no longer read, so deleting `sa.ini` brings the old settings back at the next start, and
+deleting all three starts from the defaults.
 
 **Windows: troubleshooting.** A renderer that stops the game while it starts (a crash in its driver) is noticed at
 the next start: a message says so, and that start opens with Direct3D 9, so the device selection appears with Direct3D
 9 chosen and the crash noted under the lists; OK starts the game, and another renderer can still be chosen there.
 `set GTASA_RENDERER=d3d9` (or `opengl`, `vulkan`) before starting picks the renderer for that start in the place of
-the saved one. If Direct3D 9 is what stops, or the dialog still never appears, forget the saved renderer from a
-command prompt (the game then starts with Direct3D 9):
-
-```
-reg delete "HKCU\Software\Rockstar North Ltd\GTA:San Andreas" /v Renderer /f
-reg delete "HKCU\Software\Rockstar North Ltd\GTA:San Andreas" /v RendererStarting /f
-```
+the saved one. If Direct3D 9 is what stops, or the dialog still never appears, forget the saved renderer: open
+`sa.ini` in the user folder with Notepad, while the game isn't running, and empty the `Renderer=` and
+`RendererStarting=` lines (the game then starts with Direct3D 9).
 
 **Windows: if the game crashes**, it writes `crash-<date>-<time>.txt` and a small minidump, `crash-<date>-<time>.dmp`,
 in the user folder (`Documents\GTA San Andreas User Files`, or where the paragraph above says). Open a [Crash
@@ -131,7 +138,7 @@ renderer, audio, user tracks and movies it found; without one it falls back to a
 builds with no window at all, for tests).
 
 **Run:** `build/linux/gta_sa --data <the game's folder>` (or `GTASA_DATA=<folder>`, or start it in that folder; the
-folder is remembered). Saves, `gta_sa.set`, `User Tracks/`, the gallery and `settings.ini` (the registry's settings) go
+folder is remembered). Saves, `sa.ini` (the settings, below), `User Tracks/` and the gallery go
 in `$XDG_DATA_HOME/gtasa-pc`, by default `~/.local/share/gtasa-pc` (`GTASA_USER_DIR` to choose another), the Linux
 counterpart of "GTA San Andreas User Files"; PC's saves load as they are. File names are found without case, as on
 Windows.
@@ -144,17 +151,16 @@ Windows.
   [Fixes](https://github.com/Almamu/sa_modern/wiki/Fixes) page).
 - The menu's Vertical Sync (Display Setup, Advanced; on by default) waits for the display's refresh, so the picture
   never tears; off, frames are shown as soon as they're drawn, for the least input latency, and may tear. It applies
-  at once, and is kept in `settings.ini` as `AllowTearing` (the Windows exes: the registry).
+  at once, and is kept in `sa.ini` as `VerticalSync`.
 - The menu's **Smooth Gradients** (Display Setup, Advanced; on by default; off is PC's own picture): on, the frame is
   kept at 16 bits a colour until it's shown (the back buffer and the post effects' copies of it) and dithered by up to
   one level on its way to the screen, which smooths the bands PC's colour filter leaves in the sky, fog, dark scenes
-  and skin, on every renderer (Direct3D 9, OpenGL, Vulkan, Metal). It applies at once, and is kept in `settings.ini` as
-  `SmoothGradients` (the Windows exes: the registry;
-  [docs/linux-port.md#smooth-gradients](docs/linux-port.md#smooth-gradients)).
+  and skin, on every renderer (Direct3D 9, OpenGL, Vulkan, Metal). It applies at once, and is kept in `sa.ini` as
+  `SmoothGradients` ([docs/linux-port.md#smooth-gradients](docs/linux-port.md#smooth-gradients)).
 - **Discord Rich Presence** (on by default; Linux, macOS and Windows): with the Discord app running, your Discord
   profile shows the mission you're on (or free roam, the main menu or paused), where you are ("Ganton, Los Santos",
   in the game's language) and the time played. Display Setup, Advanced, Discord Presence turns it off, kept in
-  `settings.ini` as `DiscordPresence` (`0` off; the Windows exes: the registry). Without Discord it does nothing
+  `sa.ini` as `DiscordPresence` (`0` off). Without Discord it does nothing
   ([docs/linux-port.md#discord-rich-presence](docs/linux-port.md#discord-rich-presence)).
 - Keyboard and mouse are PC's controls. Pads go through PC's DirectInput code: up to two, any SDL game controller laid
   out as the PlayStation 2 pad PC's defaults are written for, plugged in or out while the game runs, shaking where the

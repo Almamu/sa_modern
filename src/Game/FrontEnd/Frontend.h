@@ -425,7 +425,7 @@ public:
     // legend groups): MENUOPT_ONOFF_LEGEND toggles it, SetDefaultPreferences clears it after m_PrefsUseWideScreen, as
     // Android's do (was m_field4a)
     bool8 m_PrefsShowLegend;  // 0x4a: saved with the settings
-    bool8 m_PrefsUseWideScreen;  // 0x4b; PC's Widescreen row, kept in gta_sa.set and ignored (#5554: always on)
+    bool8 m_PrefsUseWideScreen;  // 0x4b; PC's Widescreen row, kept in sa.ini and ignored (#5554: always on)
     bool8 m_PrefsFrameLimiter;  // 0x4c
     bool8 m_PrefsAutoRetune;  // 0x4d
     Int8 m_PrefsAudioOutputMode;  // 0x4e
@@ -635,6 +635,9 @@ public:
 };
 
 extern CMenuManager FrontEndMenuManager;
+// sa.ini's resolution (#5664) as its number in RenderWare's mode list, -1 for none (Frontend_PC.cpp; osw.cpp's
+// psSelectDevice)
+RwInt32 SavedResolutionMode();
 // the ports' languages (Frontend_PC.cpp): the language screen lists every LANGUAGE whose GXT is in text\, and
 // m_PrefsLanguage becomes the system's (a LANGUAGE) when its GXT is there, else English; InitialiseLanguage calls it
 void InitialiseLanguages(int32 SystemLanguage);

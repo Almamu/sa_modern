@@ -690,6 +690,13 @@ add_executable(crash_notice_test tests/crash_notice.cpp platform/crash_notice.cp
 target_link_libraries(crash_notice_test PRIVATE gtasa_port_flags pthread)
 add_test(NAME crash_notice COMMAND crash_notice_test)
 
+# sa.ini (#5664): src/Game/Core/UserSettings.cpp as it is, the game's parts stood in for: the text file keeps what it
+# doesn't know, the controls' lines and the menu's settings read back, gta_sa.set is read with PC's checks, the import
+# takes the old settings as they were, and sa.ini is written through a temporary file and read again
+add_executable(user_settings_test tests/user_settings.cpp ${ROOT}/src/Game/Core/UserSettings.cpp)
+target_link_libraries(user_settings_test PRIVATE gtasa_port_flags)
+add_test(NAME user_settings COMMAND user_settings_test)
+
 # CTimer's time helpers (#4427, docs/timers.md): each gives what the written-out comparison it replaced gave, across the
 # game clock's 2^31 and 2^32 ms
 add_executable(timer_helpers_test tests/timer_helpers.cpp)

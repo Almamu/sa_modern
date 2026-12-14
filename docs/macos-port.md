@@ -76,7 +76,7 @@ the x86-64 and arm64 Linux builds' (#4659, #4660): macOS is LP64 like Linux, and
   so it's asked once. A start from Terminal in another folder gets the message as before, and so does one with
   `$GTASA_PORT_NO_MESSAGE_BOX` (tests); `$GTASA_PORT_DATA_CHOOSE` stands for the player's pick in tests. The
   remembered folder is shared with Linux.
-- **User folder** (saves, `gta_sa.set`, Gallery, User Tracks, `settings.ini`): `$GTASA_USER_DIR`, else
+- **User folder** (saves, `sa.ini`, the settings ([docs/settings.md](settings.md)), Gallery, User Tracks): `$GTASA_USER_DIR`, else
   `~/Library/Application Support/gtasa-pc`.
 - An older macOS gives a Finder start a `-psn_...` argument: it's dropped.
 
@@ -200,8 +200,8 @@ macOS has one renderer, Metal, so the `.app` starts the game directly, with no s
 whose renderer list has one entry, as `$GTASA_PORT_SELECT=skip` does, and takes what the window would have
 preselected:
 
-- the display saved in `settings.ini` (`[GTA:San Andreas] Display`), else the first (the main display);
-- the video mode: the menu's resolution saved in `gta_sa.set`, else 800x600. Every mode is full screen on the
+- the display saved in `sa.ini` (`[Display] Display`), else the first (the main display);
+- the video mode: the menu's resolution saved in `sa.ini` (`[Display] Resolution`), else 800x600. Every mode is full screen on the
   desktop, as on Linux: the window takes the display's full screen with no mode change and the renderer scales the
   back buffer to it (`$GTASA_PORT_WINDOWED` keeps a window of the mode's size);
 - the renderer, Metal.

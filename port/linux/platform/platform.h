@@ -16,7 +16,7 @@ std::string ResolvePath(const char *path);
 bool PortSelectDataDirectory(int *argc, char **argv);
 // The folder the port keeps its files in: $GTASA_USER_DIR, or $XDG_DATA_HOME/gtasa-pc, or ~/.local/share/gtasa-pc;
 // on macOS $GTASA_USER_DIR or ~/Library/Application Support/gtasa-pc.
-// It is made if missing. The game's "GTA San Andreas User Files" (saves, gta_sa.set, Gallery, User Tracks) go in it.
+// It is made if missing. The game's "GTA San Andreas User Files" (saves, sa.ini, Gallery, User Tracks) go in it.
 const char *PortUserDirectory();
 // The folder the port keeps what it can make again in (the Vulkan renderer's SPIR-V and pipeline caches, #4717):
 // $XDG_CACHE_HOME/gtasa-pc, or ~/.cache/gtasa-pc (macOS: ~/Library/Caches/gtasa-pc); with $GTASA_USER_DIR set, its
@@ -91,7 +91,7 @@ const char *PortBuildId();
 bool PortHangWatchdogCrashReport(const PortCrash *crash, unsigned timeoutMs);
 void PortCrashReportSetWatchdogThread(int tid);
 // crash_notice.cpp: at the start, before the selection window, a crash report newer than the last one the player was
-// told about (settings.ini's CrashReportShown) is said once, with where it is and where to send it, in a message box
+// told about (sa.ini's CrashReportShown) is said once, with where it is and where to send it, in a message box
 // with "Open folder" and "OK"; on stderr only, and not recorded, where no box is shown (headless and test runs)
 void PortCrashNotice();
 // the crash-*.txt reports in `folder` whose names are after `shown` (the newest one shown, "" for none): their count,
@@ -105,9 +105,9 @@ bool PortTakeScreenshotRequest(char *path, unsigned size);
 // main thread's next turn; -1 for none (#4719)
 int PortTakeTestModeRequest();
 
-// ---- settings (settings.cpp): an ini file where osw.cpp keeps the registry's, in the user's folder ----
+// ---- settings (settings.cpp): osw.cpp's registry values, kept in sa.ini (#5664, src/Game/Core/UserSettings.cpp) ----
 
-// HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas's values, as [GTA:San Andreas] in settings.ini there
+// HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas's values by their names there (section: "GTA:San Andreas")
 bool PortSettingsGetString(const char *section, const char *name, char *value, unsigned size);
 bool PortSettingsGetInt(const char *section, const char *name, int *value);
 void PortSettingsSetString(const char *section, const char *name, const char *value);

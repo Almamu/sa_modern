@@ -7,7 +7,7 @@
 // the reporter's thread while the crashed one waits, and a fault in it only loses that line
 void CrashReportInstall(const char *userFolder, void (*describe)(char *text, unsigned size));
 
-// At the start, before any window: a crash report newer than the last one the player was told about (the registry's
+// At the start, before any window: a crash report newer than the last one the player was told about (sa.ini's
 // CrashReportShown) is said once, with where it is and where to send it, in a message box with "Open folder"
 // (ShellExecute's open of the folder) and "OK". $GTASA_PORT_NO_MESSAGE_BOX or $GTASA_HEADLESS_FRAMES: no box, nothing
 // recorded
