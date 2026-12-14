@@ -113,6 +113,38 @@ static const int ControllerActionsAvailableInCar[NUM_REDEFINE_CAR_ACTIONS] = {CO
                                                         CONT_TURRETUP,
                                                         CONT_TURRETDOWN};
 
+// The PlayStation 2 menu style's Controller page (#5680, Frontend_PS2.cpp) names each pad button's actions as Controller
+// Setup's lists do: the actions of the list on foot or in a vehicle, and each one's text (DrawControllerSetupScreen's)
+const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount)
+{
+    *pCount = bOnFoot ? NUM_REDEFINE_FOOT_ACTIONS : NUM_REDEFINE_CAR_ACTIONS;
+    return bOnFoot ? ControllerActionsAvailableOnFoot : ControllerActionsAvailableInCar;
+}
+
+const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot)
+{
+    static const char *const Keys[NUM_OF_CLASSIC_ACTIONS] = {
+        "FEC_FIR", "FEC_FIA", "FEC_NWE", "FEC_PWE", "FEC_FOR", "FEC_BAC", "FEC_LEF", "FEC_RIG", "FEC_PLU", "FEC_PLD",
+        "FEC_COY", "FEC_CON", "FEC_GPF", "FEC_GPB", "FEC_ZIN", "FEC_ZOT", "FEC_EEX", "FEC_RSC", "FEC_RSP", "FEC_RTS",
+        "FEC_HRN", "FEC_SUB", "FEC_CMR", "FEC_JMP", "FEC_SPN", "FEC_HND", "FEC_TAR", "FEC_CRO", "FEC_ANS", "FEC_PDW",
+        "FEC_TFL", "FEC_TFR", "FEC_TFU", "FEC_TFD", "FEC_LBA", "FEC_VML", "FEC_LOL", "FEC_LOR", "FEC_LDU", "FEC_LUD",
+        NULL,      NULL,      "FEC_CEN",
+    };
+    if (!bOnFoot)
+    {
+        switch (Action)
+        {
+        case CONT_FORWARD:
+            return "FEC_ACC";
+        case CONT_BACKWARD:
+            return "FEC_BRA";
+        case CONT_CONVERSATION_YES:
+            return "FEC_TSK";
+        }
+    }
+    return Action >= 0 && Action < NUM_OF_CLASSIC_ACTIONS ? Keys[Action] : NULL;
+}
+
 // PcSaveHelper's error codes come in groups, each with its own error screen
 void CMenuManager::SaveLoadFileError_SetUpErrorScreen()
 {

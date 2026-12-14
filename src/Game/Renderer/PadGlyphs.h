@@ -46,6 +46,10 @@ enum
     PAD_GLYPH_RSTICK_LEFT,
     PAD_GLYPH_RSTICK_RIGHT,
     PAD_GLYPH_TOUCHPAD,
+    // the d-pad with up and down, left and right, or all four lit: the PlayStation 2 menu style's prompts (#5680)
+    PAD_GLYPH_DPAD_UPDOWN,
+    PAD_GLYPH_DPAD_LEFTRIGHT,
+    PAD_GLYPH_DPAD_ALL,
     NUM_PAD_GLYPHS
 };
 
@@ -82,6 +86,9 @@ public:
     // The PlayStation 2 menu style's Controller page's picture (#5680): a pad of the family last used (else the first
     // pad's, else a generic one) drawn in RECT, with callouts to its texts. False when padbtns.txd has no diagrams
     static bool DrawDiagram(const CRect &Rect, UInt8 Alpha);
+    // The joypad button (1 to 16, as the bindings count them) the first pad has at a glyph's button, or NO_JOYBUTTONS;
+    // with no game controller, the one a game controller has there (the PS2 style's Controller page, #5680)
+    static Int32 JoyButtonOfGlyph(Int32 Glyph);
     static void GetGlyphToken(Int32 Glyph, char *pToken);
     // the glyph of a glyph token's middle character, or -1 when it isn't one
     static Int32 GlyphOfToken(UInt8 Character);

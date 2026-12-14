@@ -40,12 +40,16 @@
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <windows.h>
 
 bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
 LONG WriteRegistryString(const char *name, const char *value);
 bool PadStartJustDownForMenu();  // Frontend.cpp's: the pad's Start, as PC's pause menu takes it (#5547)
+// Frontend_PC.cpp's: Controller Setup's lists of actions, on foot or in a vehicle, and each action's text there
+const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount);
+const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot);
 
 // The setting: "MenuStyle" in the registry (the ports' settings.ini), 1 for the PS2's, 0 for PC's, anything else or
 // none for the PS2's (the default); a registry without it gets "1" written, so the choice is there to find. Read once
@@ -181,6 +185,21 @@ static void BuildScreensPS2()
     SetParent(SCR_LANGUAGE, SCR_DISPLAY, 6);
     SetParent(SCR_DISPLAY_ADVANCED, SCR_DISPLAY, 8);
     SetParent(SCR_CONTROLLER_CONFIG_PC, SCR_PS2_CONTROLS, 3);
+
+    // Vibration is the Controller page's own row here (the PS2's, the same switch: m_PrefsUseVibration and the
+    // registry's "Vibration"), so Controller Setup has none, as PC's before #5638: its row is taken out and Restore
+    // Defaults goes back to PC's place (the user's choice, 2026-12-14: one Vibration row in each style)
+    sMenuEntry *pEntries = aScreensPS2[SCR_CONTROLLER_CONFIG_PC].m_aEntries;
+    for (Int32 i = 0; i < NUM_MENU_ENTRIES; i++)
+    {
+        if (pEntries[i].m_nAction != MENUOPT_ONOFF_VIBRATION)
+            continue;
+        memmove(&pEntries[i], &pEntries[i + 1], (NUM_MENU_ENTRIES - 1 - i) * sizeof(sMenuEntry));
+        memset(&pEntries[NUM_MENU_ENTRIES - 1], 0, sizeof(sMenuEntry));
+        if (pEntries[i].m_nAction == MENUOPT_JUMP && pEntries[i].m_nTargetMenu == SCR_DEFAULT_CONTROLS)
+            pEntries[i].m_nY = 275;
+        break;
+    }
     bScreensPS2Built = true;
 }
 
@@ -524,99 +543,140 @@ void CMenuManager::RenderHeadingOptionsMenu(bool8)
     CFont::SetEdge(0);
 }
 
-// A helper text with the PS2's button tokens put for the device in use: a pad's own glyphs (#5634) when it was used
-// last, else the keyboard's keys for the PS2's Cross and Triangle ("ENTER", "ESC", as PC's FEH_ texts name them). The
-// d-pad's arrows stay PC's (pcbtns.txd has them). bPad: the pad's glyphs whatever was used last (the Controller page's
-// texts, whose L3 and R3 symbols PC has no sprite for); a symbol with no glyph to put is left out there
+// The PS2's button tokens in its menu texts (FE_HLP*, the Controller page's), each the PC pad button the menus read
+// for that PS2 button: ControllerConfig.cpp's UpdateJoyInConfigMenus_ButtonDown makes JOY2 CPad's Cross (the menus'
+// Select), JOY1 Circle, JOY3 Square, JOY4 Triangle (Back), JOY5/6 L2/R2, JOY7/8 L1/R1, JOY10/11 L3/R3 and JOY13-16 the
+// d-pad. A token is put as the glyph of the pad's own button for that JOY (CPadGlyphs::GetJoyButtonToken, #5645's,
+// through PortPadButtonOf, so it's the button the pad really has there, in its family's art), with no pad the
+// glyph a game controller has there. With the keyboard and mouse: PC's key names for Select and Back, PC's own arrows
+// (pcbtns.txd), and nothing for the rest (no key does them); PC's PS2 symbol sprites, which PC has no art for
+// (white squares), are never drawn
+static const struct
+{
+    char Token;  // lower case
+    Int32 JoyButton;
+    Int32 Glyph;  // a game controller's button there, when no pad says
+    const char *pKeyName;  // with the keyboard, or NULL
+} PS2Buttons[] = {
+    {'x', JOYBUTTON_TWO, PAD_GLYPH_FACE_A, "ENTER"},
+    {'o', JOYBUTTON_ONE, PAD_GLYPH_FACE_B, NULL},
+    {'q', JOYBUTTON_THREE, PAD_GLYPH_FACE_X, NULL},
+    {'t', JOYBUTTON_FOUR, PAD_GLYPH_FACE_Y, "ESC"},
+    {'m', JOYBUTTON_FIVE, PAD_GLYPH_LTRIGGER, NULL},
+    {'v', JOYBUTTON_SIX, PAD_GLYPH_RTRIGGER, NULL},
+    {'k', JOYBUTTON_SEVEN, PAD_GLYPH_LSHOULDER, NULL},
+    {'j', JOYBUTTON_EIGHT, PAD_GLYPH_RSHOULDER, NULL},
+    {'a', JOYBUTTON_TEN, PAD_GLYPH_LSTICK_PRESS, NULL},
+    {'c', JOYBUTTON_ELEVEN, PAD_GLYPH_RSTICK_PRESS, NULL},
+    {'u', JOYBUTTON_THIRTEEN, PAD_GLYPH_DPAD_UP, NULL},
+    {'>', JOYBUTTON_FOURTEEN, PAD_GLYPH_DPAD_RIGHT, NULL},
+    {'d', JOYBUTTON_FIFTHTEEN, PAD_GLYPH_DPAD_DOWN, NULL},
+    {'<', JOYBUTTON_SIXTEEN, PAD_GLYPH_DPAD_LEFT, NULL},
+};
+
+// the glyph token for a PS2 button on the pad in use, false when the glyphs aren't loaded
+static bool PS2ButtonToken(Int32 Button, char *pToken)
+{
+    if (CPadGlyphs::GetJoyButtonToken(PS2Buttons[Button].JoyButton, pToken))
+        return true;
+    if (CPadGlyphs::GlyphOfToken(PAD_GLYPH_TOKEN_FIRST + PS2Buttons[Button].Glyph) < 0)
+        return false;
+    CPadGlyphs::GetGlyphToken(PS2Buttons[Button].Glyph, pToken);
+    return true;
+}
+
+// A menu text with its PS2 button tokens put for the device in use (above): the pad's glyphs when a pad was used
+// last, or always with bPad (the Controller page, which is the pad's). PC's key tokens (~k~~ACTION~) are kept for
+// CFont, and any other token too
 static char *PS2HelperString(const char *pKey, bool bPad = false)
 {
     static char buffer[256];
+    static bool logged[128];
     const char *pText = TheText.Get(pKey);
     const bool pad = bPad || CPadGlyphs::PadPromptsActive();
     Int32 out = 0;
     for (Int32 i = 0; pText[i] != '\0' && out < (Int32)sizeof(buffer) - 8; i++)
     {
-        if (pText[i] == '~' && pText[i + 1] != '\0' && pText[i + 2] == '~')
+        // PC's key token, ~k~~ACTION~ (an action's name, more than a character: ~k~~j~ would be L1 then R1)
+        const bool keyToken = (pText[i + 1] == 'k' || pText[i + 1] == 'K') && pText[i + 2] == '~' &&
+                              pText[i + 3] == '~' && pText[i + 4] != '\0' && pText[i + 4] != '~' &&
+                              pText[i + 5] != '\0' && pText[i + 5] != '~';
+        if (pText[i] == '~' && pText[i + 1] != '\0' && pText[i + 2] == '~' && !keyToken)
         {
-            Int32 glyph = -1;
-            const char *pKeyName = NULL;
-            switch (tolower((unsigned char)pText[i + 1]))
+            const char token = (char)tolower((unsigned char)pText[i + 1]);
+            Int32 button = -1;
+            for (Int32 b = 0; b < (Int32)(sizeof(PS2Buttons) / sizeof(PS2Buttons[0])); b++)
             {
-            case 'x':
-                glyph = PAD_GLYPH_FACE_A;
-                pKeyName = "ENTER";
-                break;
-            case 'o':
-                glyph = PAD_GLYPH_FACE_B;
-                break;
-            case 'q':
-                glyph = PAD_GLYPH_FACE_X;
-                break;
-            case 't':
-                glyph = PAD_GLYPH_FACE_Y;
-                pKeyName = "ESC";
-                break;
-            case 'k':
-                glyph = PAD_GLYPH_LSHOULDER;
-                break;
-            case 'm':
-                glyph = PAD_GLYPH_LTRIGGER;
-                break;
-            case 'j':
-                glyph = PAD_GLYPH_RSHOULDER;
-                break;
-            case 'v':
-                glyph = PAD_GLYPH_RTRIGGER;
-                break;
-            case 'a':
-                glyph = PAD_GLYPH_LSTICK_PRESS;
-                break;
-            case 'c':
-                glyph = PAD_GLYPH_RSTICK_PRESS;
-                break;
-            case 'u':
-                glyph = pad ? PAD_GLYPH_DPAD_UP : -1;
-                break;
-            case 'd':
-                glyph = pad ? PAD_GLYPH_DPAD_DOWN : -1;
-                break;
-            case '<':
-                glyph = pad ? PAD_GLYPH_DPAD_LEFT : -1;
-                break;
-            case '>':
-                glyph = pad ? PAD_GLYPH_DPAD_RIGHT : -1;
-                break;
+                if (PS2Buttons[b].Token == token)
+                    button = b;
             }
-            if (pad && glyph >= 0)
+            // a run of d-pad tokens (~u~~d~, ~<~~>~, all four) with a pad: one glyph with those arms lit, where a glyph
+            // an arm would read as two or four alike crosses (the user, 2026-12-14: the prompts "don't show the right
+            // button")
+            if (button >= 0 && pad && strchr("ud<>", token) && pText[i + 3] == '~' && pText[i + 4] != '\0' &&
+                strchr("uUdD<>", pText[i + 4]) && pText[i + 5] == '~')
             {
-                if (CPadGlyphs::GlyphOfToken(PAD_GLYPH_TOKEN_FIRST + glyph) >= 0)  // the glyphs are loaded
+                bool8 up = false, down = false, left = false, right = false;
+                Int32 j = i;
+                while (pText[j] == '~' && pText[j + 1] != '\0' && strchr("uUdD<>", pText[j + 1]) && pText[j + 2] == '~')
+                {
+                    const char arm = (char)tolower((unsigned char)pText[j + 1]);
+                    up |= arm == 'u';
+                    down |= arm == 'd';
+                    left |= arm == '<';
+                    right |= arm == '>';
+                    j += 3;
+                }
+                Int32 glyph = up && down && left && right ? PAD_GLYPH_DPAD_ALL
+                              : up && down && !left && !right ? PAD_GLYPH_DPAD_UPDOWN
+                              : left && right && !up && !down ? PAD_GLYPH_DPAD_LEFTRIGHT
+                                                              : -1;
+                if (glyph >= 0 && CPadGlyphs::GlyphOfToken(PAD_GLYPH_TOKEN_FIRST + glyph) >= 0)
                 {
                     CPadGlyphs::GetGlyphToken(glyph, &buffer[out]);
                     out += 3;
+                    i = j - 1;
+                    continue;
                 }
-                else if (!bPad)
+            }
+            if (button >= 0)
+            {
+                i += 2;
+                if (pad && PS2ButtonToken(button, &buffer[out]))
                 {
-                    buffer[out++] = pText[i];
-                    buffer[out++] = pText[i + 1];
-                    buffer[out++] = pText[i + 2];
+                    out += 3;
+                    continue;
                 }
-                i += 2;
+                if (PS2Buttons[button].pKeyName)
+                {
+                    for (Int32 c = 0; PS2Buttons[button].pKeyName[c] != '\0' && out < (Int32)sizeof(buffer) - 8; c++)
+                        buffer[out++] = PS2Buttons[button].pKeyName[c];
+                }
+                else if (strchr("ud<>", token))
+                {
+                    // PC's own arrow sprites
+                    buffer[out++] = '~';
+                    buffer[out++] = token;
+                    buffer[out++] = '~';
+                }
+                else if (pad && !logged[(unsigned char)token & 127])
+                {
+                    logged[(unsigned char)token & 127] = true;
+                    fprintf(stderr, "ps2 menu: no glyph for the button token ~%c~ in %s: left out\n", pText[i - 1], pKey);
+                }
                 continue;
             }
-            if (!pad && pKeyName)
-            {
-                for (Int32 c = 0; pKeyName[c] != '\0' && out < (Int32)sizeof(buffer) - 8; c++)
-                    buffer[out++] = pKeyName[c];
-                i += 2;
-                continue;
-            }
-            // a PS2 button with no key to name (its shoulders, Circle, Square, the sticks): left out, never PC's
-            // PS2 symbol sprites (the user's choice, 2026-12-14: the glyphs, not the PS2's button art)
-            if (!pad && glyph >= 0 && !strchr("uUdD<>", pText[i + 1]))
-            {
-                i += 2;
-                continue;
-            }
+        }
+        if (keyToken && pText[i] == '~')
+        {
+            // ~k~~ACTION~ as it is
+            Int32 end = i + 4;
+            while (pText[end] != '\0' && pText[end] != '~')
+                end++;
+            while (i <= end && pText[i] != '\0' && out < (Int32)sizeof(buffer) - 8)
+                buffer[out++] = pText[i++];
+            i--;
+            continue;
         }
         buffer[out++] = pText[i];
     }
@@ -708,7 +768,7 @@ void CMenuManager::PS2DisplayHelperText()
 // The PS2's PrintController (0x2400B0): what the pad's buttons do, on foot or in a vehicle (the page's first row),
 // round a picture of the pad, paging every 2 s through the buttons with more than one use. The picture
 // (CONTROLLER_PS2) is the PS2's only, so here it's the project's own drawing of the pad in use (models/padbtns.txd's
-// diagrams, tools/pad-glyphs.py). The texts are the PS2's: what its buttons did there
+// diagrams, tools/pad-glyphs.py). The texts are the player's PC bindings (below), in the PS2's places
 void CMenuManager::PS2PrintController()
 {
     static uint8 ControllerPage;
@@ -755,7 +815,7 @@ void CMenuManager::PS2PrintController()
     if (CTimer::m_snTimeInMillisecondsPauseMode - LastPageTime > 2000)
     {
         ControllerPage++;
-        if (ControllerPage >= (m_DisplayControllerOnFoot ? 4 : 3))
+        if (ControllerPage >= 24)  // every count of a button's actions (1-4, 6, 8) pages evenly
             ControllerPage = 0;
         LastPageTime = CTimer::m_snTimeInMillisecondsPauseMode;
     }
@@ -773,19 +833,46 @@ void CMenuManager::PS2PrintController()
     const bool8 bDiagram = CPadGlyphs::DrawDiagram(
         CRect(StretchX(192.0f), StretchY(150.0f), StretchX(448.0f), StretchY(406.0f)), 255);
 
+    // Each button's text is what the player's bindings do with it (the user's choice, 2026-12-14): the actions of
+    // Controller Setup's list (on foot or in a vehicle, the page's first row) bound to the pad's button there
+    // (CControllerConfigManager's JOY_STICK bindings), paging through them every 2 s as the PS2 paged its texts. The
+    // sticks aren't bindable on PC, so theirs are the PS2's (moving, the camera); Start, with nothing bound, is the
+    // menu (FEC_PAU)
     const char *const(*texts)[4] = m_DisplayControllerOnFoot ? OnFoot : InVehicle;
+    Int32 numActions;
+    const int *pActions = GetRedefineActions(m_DisplayControllerOnFoot, &numActions);
     const float scaleY = StretchY(0.7f);
     const float glyphWidth = CPadGlyphs::Width(scaleY);
-    for (Int32 i = 0; i < 19; i++)
+    for (Int32 i = 0; i < 18; i++)
     {
-        if (!texts[i][0])
-            continue;
-        uint8 page = ControllerPage;
-        if (!texts[i][page])
-            page = 0;
+        const char *pKey = NULL;
+        if (Texts[i].glyph == PAD_GLYPH_LSTICK || Texts[i].glyph == PAD_GLYPH_RSTICK)
+        {
+            uint8 page = ControllerPage % 4;
+            pKey = texts[i][page] ? texts[i][page] : texts[i][0];
+        }
+        else
+        {
+            const Int32 joy = CPadGlyphs::JoyButtonOfGlyph(Texts[i].glyph);
+            const char *pBound[8];
+            Int32 numBound = 0;
+            for (Int32 a = 0; a < numActions && numBound < 8 && joy != NO_JOYBUTTONS; a++)
+            {
+                if (ControlsManager.ConfigurationForAction[pActions[a]][JOY_STICK].m_uiActionInitiator == (UInt32)joy &&
+                    GetControllerActionTextKey(pActions[a], m_DisplayControllerOnFoot))
+                    pBound[numBound++] = GetControllerActionTextKey(pActions[a], m_DisplayControllerOnFoot);
+            }
+            if (numBound)
+                pKey = pBound[ControllerPage % numBound];
+            else if (Texts[i].glyph == PAD_GLYPH_START)
+                pKey = "FEC_PAU";
+        }
         float x = StretchX(Texts[i].x), y = StretchY(Texts[i].y);
-        CFont::SetOrientation(i < 9 ? FO_RIGHT : i < 18 ? FO_LEFT : FO_CENTRE);
-        CFont::PrintString(x, y, PS2HelperString(texts[i][page], true));
+        if (pKey)
+        {
+            CFont::SetOrientation(i < 9 ? FO_RIGHT : FO_LEFT);
+            CFont::PrintString(x, y, PS2HelperString(pKey, true));
+        }
         if (Texts[i].glyph >= 0 && !bDiagram)
         {
             float gx = i < 9 ? x + StretchX(6.0f) : x - StretchX(6.0f) - glyphWidth;

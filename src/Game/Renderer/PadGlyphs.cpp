@@ -302,3 +302,29 @@ bool CPadGlyphs::DrawDiagram(const CRect &Rect, UInt8 Alpha)
     RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
     return true;
 }
+
+Int32 CPadGlyphs::JoyButtonOfGlyph(Int32 Glyph)
+{
+    for (Int32 joy = JOYBUTTON_ONE; joy <= JOYBUTTON_SIXTEEN; joy++)
+    {
+        if (GlyphOfJoyButton(joy) == Glyph)
+            return joy;
+    }
+    // no game controller: pads_sdl2.cpp's table, JOY1 to JOY16 (B, A, X, Y, the triggers, the shoulders, Back, the
+    // sticks pressed, Start, the d-pad up, right, down and left)
+    static const Int32 Defaults[] = {PAD_GLYPH_FACE_B,     PAD_GLYPH_FACE_A,     PAD_GLYPH_FACE_X,
+                                     PAD_GLYPH_FACE_Y,     PAD_GLYPH_LTRIGGER,   PAD_GLYPH_RTRIGGER,
+                                     PAD_GLYPH_LSHOULDER,  PAD_GLYPH_RSHOULDER,  PAD_GLYPH_BACK,
+                                     PAD_GLYPH_LSTICK_PRESS, PAD_GLYPH_RSTICK_PRESS, PAD_GLYPH_START,
+                                     PAD_GLYPH_DPAD_UP,    PAD_GLYPH_DPAD_RIGHT, PAD_GLYPH_DPAD_DOWN,
+                                     PAD_GLYPH_DPAD_LEFT};
+    if (PortPadFamily(0) == PORT_PAD_FAMILY_NONE)
+    {
+        for (Int32 i = 0; i < 16; i++)
+        {
+            if (Defaults[i] == Glyph)
+                return JOYBUTTON_ONE + i;
+        }
+    }
+    return NO_JOYBUTTONS;
+}

@@ -20,7 +20,7 @@ larger and scaled down for its edges, with a dark rim round each glyph so that i
 The cells, in the order src/Game/Renderer/PadGlyphs.h numbers them (PAD_GLYPH_...): the face buttons as SDL names them
 (A, B, X, Y: bottom, right, left and top on an Xbox pad), the left and right shoulders and triggers, the sticks pressed,
 Back and Start, the d-pad's up, down, left and right, the left stick and its up, down, left and right, the right stick
-and its four, and the touchpad. A family without a button leaves its cell empty.
+and its four, the touchpad, and the d-pad with up and down, left and right, or all four lit (#5680). A family without a button leaves its cell empty.
 
 --txd writes the texture dictionary: PC's own format (RenderWare 3.6's, D3D9 textures, as models/*.txd are), each
 texture A8R8G8B8 with its full chain of mip levels, so that the game's small menu text gets a clean glyph too. It's
@@ -49,6 +49,9 @@ GLYPHS = [
     "LSTICK_PRESS", "RSTICK_PRESS", "BACK", "START", "DPAD_UP", "DPAD_DOWN", "DPAD_LEFT", "DPAD_RIGHT",
     "LSTICK", "LSTICK_UP", "LSTICK_DOWN", "LSTICK_LEFT", "LSTICK_RIGHT", "RSTICK", "RSTICK_UP", "RSTICK_DOWN",
     "RSTICK_LEFT", "RSTICK_RIGHT", "TOUCHPAD",
+    # the d-pad with more than one arm lit, for prompts that name a pair or all four (#5680: the PlayStation 2 menu
+    # style's "~u~~d~ Move", "~<~~>~ Adjust"), where a glyph an arm would read as two or four alike crosses
+    "DPAD_UPDOWN", "DPAD_LEFTRIGHT", "DPAD_ALL",
 ]
 FAMILIES = ["xbox360", "xboxone", "ps3", "ps4", "ps5", "switch", "joycon", "generic"]
 FAMILY_NAMES = {
@@ -221,8 +224,9 @@ def dpad(c, direction):
                (32 + arm, 60), (32 - arm, 60), (32 - arm, 32 + arm), (4, 32 + arm), (4, 32 - arm), (32 - arm, 32 - arm)],
               fill=BODY, outline=RIM, width=2.5)
     arms = {"up": (32, 15), "down": (32, 49), "left": (15, 32), "right": (49, 32)}
+    lit = {"updown": ("up", "down"), "leftright": ("left", "right"), "all": tuple(arms)}.get(direction, (direction,))
     for d, (x, y) in arms.items():
-        if d == direction:
+        if d in lit:
             c.rrect(x - 9, y - 9, x + 9, y + 9, 3, fill=INK, outline=None)
             c.triangle(x, y, 10, d, BODY)
         else:
