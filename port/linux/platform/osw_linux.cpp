@@ -664,6 +664,9 @@ void ListDialogModes(PortSelectionDialog *dialog)
 // From main, before the game's window: the display, the mode and the renderer, from the window or (headless, one
 // renderer as on macOS, or $GTASA_PORT_SELECT=skip) the saved ones. $GTASA_RENDERER names a renderer to select first
 // ("gles2", "vulkan"). False for EXIT
+// the display PortSelectDevice opened the game on, for the menu's Monitor row (below)
+static int displayInUse;
+
 bool PortSelectDevice()
 {
     static PortSelectionDialog dialog;
@@ -727,6 +730,7 @@ bool PortSelectDevice()
 
     PortSettingsSetInt(SETTINGS_SECTION, "Display", dialog.display);
     PortWindowSetDisplay(dialog.display);
+    displayInUse = dialog.display;
     dialogMode = dialog.numModes > 0 ? dialog.mode : -1;
     if (dialog.renderer >= 0) {
         PortSettingsSetString(SETTINGS_SECTION, "Renderer", rendererOptions[dialog.renderer].backend);
@@ -2146,3 +2150,10 @@ int main(int argc, char **argv)
     CMemoryMgr::Shutdown();
     return 0;
 }
+
+// The menu's Monitor row (#5683, Frontend_PC.cpp): the displays SDL has, the one the game opened on, a display's name
+// (the start-up window's) and the choice kept for the next start, sa.ini's [Display] Display as the window keeps it
+int32 MenuGetNumDisplays() { return PortWindowGetNumDisplays(); }
+int32 MenuGetDisplayInUse() { return displayInUse; }
+void MenuGetDisplayName(int32 Display, char *pName, int32 Size) { PortWindowGetDisplayName(Display, pName, Size); }
+void MenuSetDisplay(int32 Display) { PortSettingsSetInt(SETTINGS_SECTION, "Display", Display); }

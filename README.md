@@ -69,7 +69,7 @@ none can be written, the game says so in a message box at start.
 (Windows: "Documents\GTA San Andreas User Files"; Linux: `~/.local/share/gtasa-pc`; macOS: `~/Library/Application
 Support/gtasa-pc`): the menu's settings (brightness, volumes, radio, resolution...), the controls, one line an action
 (`PED_FIREWEAPON=Key:LCtrl, Mouse:Left, Pad:RB`), and the builds' own (the renderer, the frame limit, Vertical Sync,
-FXAA, Skip Intro, Discord Presence...). It can be edited with any text editor while the game isn't running; a value the
+FXAA, Skip Intro (on by default), Discord Presence...). It can be edited with any text editor while the game isn't running; a value the
 game can't read is replaced by its default (the game says so on its output), and comments and keys it doesn't know are
 kept. [docs/settings.md](docs/settings.md) lists every key. The first start without a `sa.ini` makes it from PC's
 `gta_sa.set` and the settings the earlier builds kept in the registry (Windows) or `settings.ini` (Linux, macOS); those

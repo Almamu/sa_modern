@@ -726,16 +726,15 @@ index ab0b8aa..640f9d7 100644
      srand(seed.LowPart);
  
      for (i = 0, lastChoice = NUM_LOADSCS_SPLASHES - 1; i < NUM_LOADSCS_SPLASHES; lastChoice--, i++)
-@@ -451,6 +457,11 @@ bool CLoadingScreen::SkipIntroSetting()
+@@ -453,5 +459,10 @@ static int SkipIntro = -1;
+ bool CLoadingScreen::SkipIntroSetting()
  {
-     static int skip = -1;
- 
 +    // scene hook: $GTASA_SCENE_NOINTRO, no movies and no title, as SkipIntro=1 (osw.cpp's and osw_linux.cpp's start-up
 +    // and TitleSkipped all ask here); the registry or settings.ini isn't read or written
 +    if (getenv("GTASA_SCENE_NOINTRO"))
 +        return true;
 +
-     if (skip < 0)
+     if (SkipIntro < 0)
      {
          int32 value;
 diff --git a/src/Game/Renderer/PostEffects.cpp b/src/Game/Renderer/PostEffects.cpp

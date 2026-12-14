@@ -48,26 +48,30 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 ### `[Display]`
 
+The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to four pages,
+**Screen**, **Graphics**, **Interface** (Language too) and **Other** (Discord Presence, Skip Intro, Store Gallery
+Photos), each with its own Restore Defaults.
+
 | key | meaning | values | default | was |
 |---|---|---|---|---|
 | `Renderer` | the renderer, the device selection's choice | `d3d9`, `opengl`, `vulkan` (Windows); `gles2`, `vulkan` (Linux); `metal` (macOS) | the first the build has | registry/settings.ini `Renderer` |
-| `Display` | the display (adapter) the game opens on | `0` the first, `1` the second... | `0` | registry `Adapter` (Windows), settings.ini `Display` |
-| `Resolution` | the screen's mode | `<width>x<height>x<depth>`, one the display has, e.g. `1920x1080x32` | the desktop's size | gta_sa.set's mode number; settings.ini `VideoMode` |
-| `FrameLimit` | Display Setup's Frame Limiter | `25`, `30`, `60`, `90`, `120`, `140`, `300`, `0` (none) | `30` | gta_sa.set's on/off (on is 30) and the registry's `FrameLimit` |
-| `VerticalSync` | Display Setup's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
-| `FramePacing` | Frame Pacing (no menu row): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
-| `Brightness` | Brightness | `0` to `384` | `256` | gta_sa.set |
-| `DrawDistance` | Draw Distance | `0.925` to `1.8` | `1.2` | gta_sa.set |
-| `VisualFXQuality` | Visual FX Quality | `0` low, `1` medium, `2` high, `3` very high | `2` | gta_sa.set |
-| `Antialiasing` | Anti Aliasing's level | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
-| `FXAA` | Anti Aliasing's FXAA (with `Antialiasing=1`) | `0`, `1` | `0` | `FXAA` |
-| `SmoothGradients` | Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
-| `MenuStyle` | Display's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
-| `MipMapping` | Mip Mapping | `0`, `1` | `1` | gta_sa.set |
-| `Subtitles` | Subtitles | `0`, `1` | `0` | gta_sa.set |
-| `HUD` | HUD Mode | `0`, `1` | `1` | gta_sa.set |
-| `RadarMode` | Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
-| `MapLegend` | Legend | `0`, `1` | `0` | gta_sa.set |
+| `Display` | Screen's Monitor (#5683): the display (adapter) the game opens on, from the next start | `0` the first, `1` the second... | `0` | registry `Adapter` (Windows), settings.ini `Display` |
+| `Resolution` | Screen's Resolution: the screen's mode | `<width>x<height>x<depth>`, one the display has, e.g. `1920x1080x32` | the desktop's size | gta_sa.set's mode number; settings.ini `VideoMode` |
+| `FrameLimit` | Screen's Frame Limiter | `25`, `30`, `60`, `90`, `120`, `140`, `300`, `0` (none) | `30` | gta_sa.set's on/off (on is 30) and the registry's `FrameLimit` |
+| `VerticalSync` | Screen's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
+| `FramePacing` | Screen's Frame Pacing (#5683): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
+| `Brightness` | Interface's Brightness | `0` to `384` | `256` | gta_sa.set |
+| `DrawDistance` | Graphics' Draw Distance | `0.925` to `1.8` | `1.2` | gta_sa.set |
+| `VisualFXQuality` | Graphics' Visual FX Quality | `0` low, `1` medium, `2` high, `3` very high | `2` | gta_sa.set |
+| `Antialiasing` | Graphics' Anti Aliasing's multisampling: the row's entries Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA set it and `FXAA` (#5683); a level with no entry shows as the one below it | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
+| `FXAA` | Graphics' Anti Aliasing's FXAA (its FXAA entries) | `0`, `1` | `0` | `FXAA` |
+| `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
+| `MenuStyle` | Interface's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
+| `MipMapping` | Graphics' Mip Mapping | `0`, `1` | `1` | gta_sa.set |
+| `Subtitles` | Interface's Subtitles | `0`, `1` | `0` | gta_sa.set |
+| `HUD` | Interface's HUD Mode | `0`, `1` | `1` | gta_sa.set |
+| `RadarMode` | Interface's Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
+| `MapLegend` | Interface's Legend | `0`, `1` | `0` | gta_sa.set |
 | `Widescreen` | PC's Widescreen row: kept, not used (the game is always widescreen, #5554) | `0`, `1` | `0` | gta_sa.set |
 
 ### `[Audio]`
@@ -127,10 +131,10 @@ PED_JUMPING=Space
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
-| `Language` | the game's language | `English`, `French`, `German`, `Italian`, `Spanish` (or `0` to `4`) | the system's, if its text is there | gta_sa.set |
-| `SkipIntro` | skips the logos, the intro movie and the title at the start | `0`, `1` | `0` | `SkipIntro` |
-| `SavePhotosToGallery` | Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
-| `DiscordPresence` | Discord Rich Presence | `0`, `1` | `1` | `DiscordPresence` |
+| `Language` | Interface's Language: the game's language | `English`, `French`, `German`, `Italian`, `Spanish` (or `0` to `4`) | the system's, if its text is there | gta_sa.set |
+| `SkipIntro` | Other's Skip Intro (#5683): skips the logos, the intro movie and the title at the start | `0`, `1` | `1` (since #5683; a `0` already there stays) | `SkipIntro` |
+| `SavePhotosToGallery` | Other's Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
+| `DiscordPresence` | Other's Discord Presence | `0`, `1` | `1` | `DiscordPresence` |
 
 ### `[Port]`
 

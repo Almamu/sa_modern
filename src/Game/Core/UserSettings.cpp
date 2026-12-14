@@ -292,12 +292,12 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Resolution", "The screen's size and colour depth: <width>x<height>x<depth>, one the display has"},
     {"Display", "FrameLimit", "Frames a second at most: 25, 30, 60, 90, 120, 140, 300, or 0 for no limit"},
     {"Display", "VerticalSync", "1 waits for the display's refresh (no tearing), 0 doesn't (the least latency)"},
-    {"Display", "FramePacing", "1 starts a frame once the last one is shown (Vulkan; no menu row), 0 doesn't"},
+    {"Display", "FramePacing", "1 starts a frame once the last one is shown (Vulkan), 0 doesn't"},
     {"Display", "Brightness", "0 to 384"},
     {"Display", "DrawDistance", "0.925 to 1.8"},
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},
-    {"Display", "FXAA", "1 for FXAA (with Antialiasing 1), 0 for none"},
+    {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients", "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame"},
     {"Display", "MenuStyle", "1 the PlayStation 2's menu (tabs, the default), 0 PC's menu"},
     {"Display", "MipMapping", "0 or 1"},
@@ -1117,7 +1117,7 @@ const NamedKey NamedKeys[] = {
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"MouseSmoothing", "Controls", "MouseSmoothing", false, NamedKey::NUMBER, 0, 50, "0"},
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
-    {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "0"},
+    {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},

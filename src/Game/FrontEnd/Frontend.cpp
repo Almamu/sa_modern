@@ -8,6 +8,8 @@
 // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's MIN_HORIZONTAL_ACCEL first
 #include "../Core/Camera.h"
 #include "Menus.h"
+#include "loadingscreen.h"  // Display > Other's Skip Intro row (#5683)
+int32 AntiAliasingInUse();  // Frontend_PC.cpp's: the Antialiasing row's value in use (#5683)
 #include "../Audio/AEAudioUtility.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
@@ -488,6 +490,9 @@ void CMenuManager::DrawBackground()
         break;
     case SCR_DISPLAY:
     case SCR_DISPLAY_ADVANCED:
+    case SCR_DISPLAY_SCREEN:  // Display's pages (#5683), with Display Setup's and Advanced's
+    case SCR_DISPLAY_INTERFACE:
+    case SCR_DISPLAY_OTHER:
         backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
         break;
     default:
@@ -757,8 +762,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             CFont::SetFontStyle(FO_FONT_STYLE_BANK);
             CFont::SetScale(StretchX(MENU_TITLE_SCALE_X), StretchY(MENU_TITLE_SCALE_Y));
             CFont::SetEdge(1);
-            // the PlayStation 2 menu style's pages (#5680): the PS2's larger title, with a thicker edge (0x2345C8)
-            if (PS2IsPage(CurrentScreen))
+            // the PlayStation 2 menu style's pages (#5680): the PS2's larger title, with a thicker edge (0x2345C8); and
+            // Display's pages, which it draws as its Display tab's (#5683)
+            if (PS2IsPage(CurrentScreen) || PS2IsSubPage(CurrentScreen))
             {
                 CFont::SetScale(StretchX(1.7f), StretchY(3.1f));
                 CFont::SetEdge(2);
@@ -1113,6 +1119,24 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 else
                     pExtraString = TheText.Get("FEM_OFF");
                 break;
+            // Display's pages' rows that aren't PC's (#5683, Frontend_PC.cpp)
+            case MENUOPT_ONOFF_FRAME_PACING:
+            {
+                bool8 GetFramePacing();
+                pExtraString = TheText.Get(GetFramePacing() ? "FEM_ON" : "FEM_OFF");
+                break;
+            }
+            case MENUOPT_ONOFF_SKIP_INTRO:
+                pExtraString = TheText.Get(CLoadingScreen::SkipIntroSetting() ? "FEM_ON" : "FEM_OFF");
+                break;
+            case MENUOPT_DISPLAY_MONITOR:
+            {
+                // the display's number and name (the start-up window's), as they are: no GXT key
+                const char *GetMenuDisplayText();
+                AsciiToGxtChar(GetMenuDisplayText(), PrintString);
+                pExtraString = PrintString;
+                break;
+            }
             case MENUOPT_MENU_STYLE:
                 // Display's Menu Style row (#5680): "PS2" or "PC", the same in every language, so with no GXT key
                 AsciiToGxtChar(GetMenuStylePS2() ? "PS2" : "PC", PrintString);
@@ -1228,21 +1252,15 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             }
             case MENUOPT_ANTIALIASING:
             {
-                RwChar *pStr = (RwChar *)CMemoryMgr::Calloc(100, 1, 0);
-                if (m_PrefsAntiAliasingDisp > 1)
+                // its entries since #5683 (Frontend_PC.cpp): FEM_OFF, or "FXAA", "MSAA 4X"..., the same in every language
+                const char *GetAntiAliasingText(int32 Value);
+                if (GetAntiAliasingText(m_PrefsAntiAliasingDisp))
                 {
-                    // the port's levels after PC's (Frontend_PC.cpp): "8x", "16x" and "FXAA" as they are
-                    const char *GetAntiAliasingText(int32 level);
-                    if (GetAntiAliasingText(m_PrefsAntiAliasingDisp))
-                        strcpy(pStr, GetAntiAliasingText(m_PrefsAntiAliasingDisp));
-                    else
-                        RWSRCGLOBAL(stringFuncs).vecSprintf(pStr, "%d", m_PrefsAntiAliasingDisp - 1);
-                    AsciiToGxtChar(pStr, PrintString);
+                    AsciiToGxtChar(GetAntiAliasingText(m_PrefsAntiAliasingDisp), PrintString);
                     pExtraString = PrintString;
                 }
                 else
                     pExtraString = TheText.Get("FEM_OFF");
-                CMemoryMgr::Free(pStr);
                 break;
             }
             case MENUOPT_CONTROLMETHOD:
@@ -1327,7 +1345,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 if (CurrentHelperMessage == HELPER_APPLY)
                     ResetHelperText();
             }
-            if (m_PrefsAntiAliasingDisp == m_PrefsAntiAliasing &&
+            if (m_PrefsAntiAliasingDisp == AntiAliasingInUse() &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
             {
                 if (CurrentHelperMessage == HELPER_APPLY)
@@ -1336,22 +1354,24 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             if (m_PrefsResolutionDisp != m_PrefsResolution &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
                 SetHelperText(HELPER_APPLY);
-            if (m_PrefsAntiAliasingDisp != m_PrefsAntiAliasing &&
+            if (m_PrefsAntiAliasingDisp != AntiAliasingInUse() &&
                 !strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
                 SetHelperText(HELPER_APPLY);
-            if (m_PrefsAntiAliasingDisp != m_PrefsAntiAliasing &&
+            if (m_PrefsAntiAliasingDisp != AntiAliasingInUse() &&
                 strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_AAS"))
             {
-                if (CurrentScreen == SCR_DISPLAY || CurrentScreen == SCR_DISPLAY_ADVANCED)
+                if (CurrentScreen == SCR_DISPLAY || CurrentScreen == SCR_DISPLAY_ADVANCED ||
+                    CurrentScreen == SCR_DISPLAY_SCREEN)
                 {
-                    m_PrefsAntiAliasingDisp = m_PrefsAntiAliasing;
+                    m_PrefsAntiAliasingDisp = AntiAliasingInUse();
                     SetHelperText(HELPER_ORIGINAL);
                 }
             }
             if (m_PrefsResolutionDisp != m_PrefsResolution &&
                 strcmp(aScreens[CurrentScreen].m_aEntries[CurrentOption].m_szName, "FED_RES"))
             {
-                if (CurrentScreen == SCR_DISPLAY || CurrentScreen == SCR_DISPLAY_ADVANCED)
+                if (CurrentScreen == SCR_DISPLAY || CurrentScreen == SCR_DISPLAY_ADVANCED ||
+                    CurrentScreen == SCR_DISPLAY_SCREEN)
                 {
                     m_PrefsResolutionDisp = m_PrefsResolution;
                     SetHelperText(HELPER_ORIGINAL);
@@ -1485,8 +1505,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_CONTROLLER_CONFIG_PC:
     case SCR_CONTROLLER_MOUSESETTINGS:
     case SCR_CONTROLLER_JOYPADSETTINGS:
-        // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp)
-        if (!PS2IsPage(CurrentScreen))
+    case SCR_DISPLAY_SCREEN:  // Display's pages (#5683)
+    case SCR_DISPLAY_INTERFACE:
+    case SCR_DISPLAY_OTHER:
+        // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp),
+        // but its Display pages' apply and defaults messages (#5683), which are PC's rows' own
+        if (!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))
             DisplayHelperText(NULL);
         break;
     }
@@ -2685,9 +2709,10 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen)
     PreviousScreen = CurrentScreen;
     DisplayWarningScreenForUnboundControls = REDEFINE_ERROR_UNBOUND_OK;
     ResetHelperText();
-    if (CurrentScreen == SCR_DISPLAY)
+    // and from Display's Screen and Graphics pages (#5683), which have the Resolution and Antialiasing rows now
+    if (CurrentScreen == SCR_DISPLAY || CurrentScreen == SCR_DISPLAY_SCREEN || CurrentScreen == SCR_DISPLAY_ADVANCED)
     {
-        m_PrefsAntiAliasingDisp = m_PrefsAntiAliasing;
+        m_PrefsAntiAliasingDisp = AntiAliasingInUse();  // with FXAA's bit (#5683)
         m_PrefsResolutionDisp = m_PrefsResolution;
     }
 
