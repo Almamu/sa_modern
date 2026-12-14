@@ -755,9 +755,9 @@ bool PortSelectDevice()
     // the window's "Don't ask again" (sa.ini's SkipDeviceWindow, Frontend_PC.cpp): the saved choices without the
     // window, unless DeviceWindowReason has a reason to show it
     dialog.skipNextTime = GetSkipDeviceWindow() != 0;
-    const char *reason = dialog.skipNextTime && dialog.numRenderers > 1 ? DeviceWindowReason(dialog, display, saved, rendererCrashed,
-                                                                  crashReported)
-                                             : NULL;
+    const char *reason = NULL;
+    if (dialog.skipNextTime && dialog.numRenderers > 1)
+        reason = DeviceWindowReason(dialog, display, saved, rendererCrashed, crashReported);
     if (reason) {
         fprintf(stderr, "selection: the window is shown though SkipDeviceWindow is set: %s\n", reason);
         // said first in the note, unless the note already says it (the renderer's crash, or why it didn't start)
