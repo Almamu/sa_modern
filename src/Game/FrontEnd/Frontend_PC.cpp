@@ -698,6 +698,31 @@ static void SetFramePacing(bool8 on)
     WriteRegistryString("FramePacing", on ? "1" : "0");
 }
 
+// The start-up window's "Don't ask again" (the user's request, 2026-12-15; not PC's): the device selection window
+// (osw.cpp's DialogFunc, the Linux port's select_dialog_sdl2.cpp) is skipped, and the saved display, resolution and
+// renderer are taken as its OK would take them. The window still comes back when the last start crashed, when what was
+// saved isn't there any more, or when Shift or a pad's Back is held at the start (osw.cpp's and osw_linux.cpp's
+// DeviceWindowReason). The box saves it on the window's OK, and the Screen page's Start-up Window row (Show or Skip)
+// changes it for the next start. Kept in sa.ini ([Display] SkipDeviceWindow), 1 skip, anything else or none show (the
+// default). macOS has no window (one renderer) and no row
+static int8 ChosenSkipDeviceWindow = -1;  // sa.ini's, read once
+
+bool8 GetSkipDeviceWindow()
+{
+    if (ChosenSkipDeviceWindow < 0)
+    {
+        int32 value;
+        ChosenSkipDeviceWindow = ReadRegistryNumber("SkipDeviceWindow", &value) && value == 1 ? 1 : 0;
+    }
+    return ChosenSkipDeviceWindow != 0;
+}
+
+void SetSkipDeviceWindow(bool8 skip)
+{
+    ChosenSkipDeviceWindow = skip ? 1 : 0;
+    WriteRegistryString("SkipDeviceWindow", skip ? "1" : "0");
+}
+
 // The Screen page's Monitor row (#5683; the user's layout, 2026-12-14): the display the game opens on, sa.ini's
 // [Display] Display, which the start-up window (osw.cpp's DialogFunc, osw_linux.cpp's PortSelectDevice) chose and saved
 // before, and still does. The display is opened with the device, before the menu, so a choice here is for the next
@@ -1005,6 +1030,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         m_PrefsUseWideScreen = false;  // PC's Widescreen setting, kept and unused (#5554)
         SetVerticalSync(true);
         SetFramePacing(false);
+        SetSkipDeviceWindow(false);  // Start-up Window: Show
         break;
     case SCR_DISPLAY_ADVANCED:
         g_fx.SetFxQuality(FX_QUALITY_HIGH);
@@ -1115,6 +1141,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     // Display's pages' rows that aren't PC's (#5683): kept in sa.ini at once, as the ones above
     case MENUOPT_ONOFF_FRAME_PACING:
         SetFramePacing(!GetFramePacing());
+        break;
+    case MENUOPT_STARTUP_WINDOW:
+        SetSkipDeviceWindow(!GetSkipDeviceWindow());  // the start-up window's "Don't ask again", for the next start
         break;
     case MENUOPT_DISPLAY_MONITOR:
         ChangeMenuDisplay(LeftRight < 0 ? -1 : 1);  // Enter steps on as the right arrow does

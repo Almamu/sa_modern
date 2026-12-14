@@ -1131,6 +1131,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case MENUOPT_ONOFF_SKIP_INTRO:
                 pExtraString = TheText.Get(CLoadingScreen::SkipIntroSetting() ? "FEM_ON" : "FEM_OFF");
                 break;
+            case MENUOPT_STARTUP_WINDOW:
+            {
+                // the start-up window, Show or Skip (sa_data_files' FED_SWS and FED_SWK)
+                bool8 GetSkipDeviceWindow();
+                pExtraString = TheText.Get(GetSkipDeviceWindow() ? "FED_SWK" : "FED_SWS");
+                break;
+            }
             case MENUOPT_DISPLAY_MONITOR:
             {
                 // the display's number and name (the start-up window's), as they are: no GXT key

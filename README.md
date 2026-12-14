@@ -84,6 +84,12 @@ the saved one. If Direct3D 9 is what stops, or the dialog still never appears, f
 `sa.ini` in the user folder with Notepad, while the game isn't running, and empty the `Renderer=` and
 `RendererStarting=` lines (the game then starts with Direct3D 9).
 
+**The device selection's "Don't ask again"** (Windows and Linux) starts the game with the saved display, resolution
+and renderer, without the window. Hold Shift (or a pad's Back/Select) while the game starts to see the window again
+(on Linux, Shift works on X11 and XWayland; on SDL's Wayland driver, the pad's Back), or set Options > Display Setup
+> Screen > Start-up Window back to Show. The window comes back by itself after a crash, or when the saved display,
+resolution or renderer can't be used.
+
 **Windows: if the game crashes**, it writes `crash-<date>-<time>.txt` and a small minidump, `crash-<date>-<time>.dmp`,
 in the user folder (`Documents\GTA San Andreas User Files`, or where the paragraph above says). Open a [Crash
 report](https://github.com/Almamu/sa_modern/issues/new?template=crash_report.md) issue and attach both, with what you

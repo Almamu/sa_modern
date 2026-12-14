@@ -10,8 +10,8 @@ void CrashReportInstall(const char *userFolder, void (*describe)(char *text, uns
 // At the start, before any window: a crash report newer than the last one the player was told about (sa.ini's
 // CrashReportShown) is said once, with where it is and where to send it, in a message box with "Open folder"
 // (ShellExecute's open of the folder) and "OK". $GTASA_PORT_NO_MESSAGE_BOX or $GTASA_HEADLESS_FRAMES: no box, nothing
-// recorded
-void CrashReportNotice(const char *userFolder);
+// recorded. True when there was a new report: the device selection then shows even with its "Don't ask again"
+bool CrashReportNotice(const char *userFolder);
 // the crash-*.txt reports in `folder` whose names are after `shown` (the newest one shown, "" for none): their count,
 // and the newest one's name
 int CrashReportsNewerThan(const char *folder, const char *shown, char *newest, unsigned size);

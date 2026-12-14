@@ -290,6 +290,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Renderer", "The renderer: d3d9, opengl or vulkan on Windows; gles2 or vulkan on Linux; metal on macOS"},
     {"Display", "Display", "The display (adapter) the game opens on: 0 the first, 1 the second..."},
     {"Display", "Resolution", "The screen's size and colour depth: <width>x<height>x<depth>, one the display has"},
+    {"Display", "SkipDeviceWindow",
+     "1 starts without the device selection window (its \"Don't ask again\"), 0 shows it at every start"},
     {"Display", "FrameLimit", "Frames a second at most: 25, 30, 60, 90, 120, 140, 300, or 0 for no limit"},
     {"Display", "VerticalSync", "1 waits for the display's refresh (no tearing), 0 doesn't (the least latency)"},
     {"Display", "FramePacing", "1 starts a frame once the last one is shown (Vulkan), 0 doesn't"},
@@ -1115,6 +1117,7 @@ const NamedKey NamedKeys[] = {
     {"Adapter", "Display", "Display", false, NamedKey::NUMBER, 0, 63, NULL},  // the Windows exes'
     {"Display", "Display", "Display", false, NamedKey::NUMBER, 0, 63, NULL},  // the ports'
     {"VideoMode", "Display", "Resolution", false, NamedKey::TEXT, 0, 0, NULL},
+    {"SkipDeviceWindow", "Display", "SkipDeviceWindow", false, NamedKey::BOOL, 0, 1, "0"},
     {"FrameLimit", "Display", "FrameLimit", false, NamedKey::NUMBER, 0, 1000, NULL},
     {"AllowTearing", "Display", "VerticalSync", true, NamedKey::BOOL, 0, 1, "1"},
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},

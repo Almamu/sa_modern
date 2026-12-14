@@ -483,3 +483,26 @@ void PortPadsStop()
 // the ports: the window layer started SDL's pads
 bool PortPadsActive() { return true; }
 #endif
+
+bool PortPadsBackHeld()
+{
+    if (!PortPadsActive())
+        return false;
+    LoadUserMappings();
+    bool held = false;
+    for (int i = 0; i < SDL_NumJoysticks() && !held; i++) {
+        if ((virtualOnly && !SDL_JoystickIsVirtual(i)) || !SDL_IsGameController(i))
+            continue;
+        // opened for the look only (SDL counts its opens: one the game has stays open); a pad's state is read when it's
+        // opened, so a button held since before is seen
+        SDL_GameController *controller = SDL_GameControllerOpen(i);
+        if (!controller)
+            continue;
+        SDL_GameControllerUpdate();
+        held = SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_BACK) != 0;
+        if (held)
+            fprintf(stderr, "SDL2: %s's Back is held\n", SDL_GameControllerName(controller));
+        SDL_GameControllerClose(controller);
+    }
+    return held;
+}

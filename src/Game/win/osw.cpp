@@ -1365,6 +1365,17 @@ static RwBool deviceSelected;
 #define RENDERER_STARTING "RendererStarting"
 static char rendererNote[256];
 
+// The dialog's "Don't ask again" (the user's request, 2026-12-15; Frontend_PC.cpp's, sa.ini's SkipDeviceWindow): the
+// saved adapter, resolution and renderer are taken without the dialog, as the Linux port's selection window does
+// (osw_linux.cpp's PortSelectDevice), unless DeviceWindowReason has a reason to show it
+bool8 GetSkipDeviceWindow();
+void SetSkipDeviceWindow(bool8 skip);
+// what DeviceWindowReason looks at: the last start's renderer stopped the game while starting (CheckRendererCrash), a
+// new crash report (CrashReportNotice), and the saved renderer isn't one this build can open (ReadRendererChoice)
+static RwBool rendererCrashed;
+static RwBool crashReported;
+static RwBool savedRendererMissing;
+
 // sa.ini's string (ReadRegistryValue), or "" (its buffer holds size - 1 characters)
 static void ReadRegistryString(const char *name, char *value, DWORD size)
 {
@@ -1412,6 +1423,8 @@ static void ReadRendererChoice()
     i = RendererIndex(name);
     if (i >= 0 && RENDERER_AVAILABLE(i))
         selectedRenderer = i;
+    else
+        savedRendererMissing = TRUE;
 }
 
 // the last start's note, or that its renderer never finished starting (sprintf: RenderWare's rwsprintf isn't there
@@ -1465,6 +1478,7 @@ static void CheckRendererCrash()
     }
     MessageBoxA(NULL, text, "GTA: San Andreas", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
     selectedRenderer = 0;
+    rendererCrashed = TRUE;  // and the dialog follows, though its "Don't ask again" is checked (DeviceWindowReason)
 }
 
 // From WinMain, before RenderWare starts: the saved renderer's driver
@@ -1475,6 +1489,7 @@ static void SelectSavedRenderer()
     if (!PortRenderSetSelect(rendererOptions[selectedRenderer].name))
     {
         selectedRenderer = 0;
+        savedRendererMissing = TRUE;
         PortRenderSetSelect(rendererOptions[0].name);
     }
     activeRenderer = selectedRenderer;
@@ -1749,6 +1764,7 @@ static void DialogInitDialog(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPar
 
     SendMessageA(hWndVM, CB_SETCURSEL, GcurSelVM, 0);
     RendererList(GetDlgItem(hDlg, IDC_RENDERER_LIST));
+    CheckDlgButton(hDlg, IDC_SKIP_DEVICE_WINDOW, GetSkipDeviceWindow() ? BST_CHECKED : BST_UNCHECKED);
     ShowRendererNote(hDlg);
     SetFocus(hWndDevice);
 }
@@ -1818,6 +1834,7 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam, LPARAM lPara
                 GcurSelVM = (RwInt32)SendMessageA(hWndVM, CB_GETITEMDATA, selection, 0);
                 WriteRegistryString("Renderer", rendererOptions[selectedRenderer].name);
                 WriteRegistryDword("Adapter", uiAdapter);
+                SetSkipDeviceWindow(IsDlgButtonChecked(hDlg, IDC_SKIP_DEVICE_WINDOW) == BST_CHECKED);
                 EndDialog(hDlg, TRUE);
             }
 
@@ -1973,6 +1990,94 @@ RwSubSystemInfo *GetCurrentSubSystemInfo() // real name unknown: named from what
 
 // the time-stamp counter's two halves, high first: nothing else reads them, and nothing says what they were called
 
+// The saved resolution as the dialog offers it (DialogInitDialog): its number in the adapter's mode list, or the copy
+// offered of a size listed twice (IsOfferedVideoMode); -1 when it's none of this adapter's full-screen modes
+static RwInt32 OfferedSavedMode()
+{
+    char **modes = GetVideoModeStringArray_();
+    RwInt32 saved = SavedResolutionMode();
+    RwVideoMode vm, other;
+
+    if (saved <= 0 || saved >= RwEngineGetNumVideoModes())
+        return -1;
+    if (!modes[saved])
+    {
+        RwEngineGetVideoModeInfo(&vm, saved);
+        saved = -1;
+        for (RwInt32 i = 0; i < RwEngineGetNumVideoModes() && saved < 0; i++)
+        {
+            RwEngineGetVideoModeInfo(&other, i);
+            if (modes[i] && other.width == vm.width && other.height == vm.height && other.depth == vm.depth)
+                saved = i;
+        }
+        if (saved < 0)
+            return -1;
+    }
+    RwEngineGetVideoModeInfo(&vm, saved);
+    return (vm.flags & rwVIDEOMODEEXCLUSIVE) ? saved : -1;
+}
+
+// Why the dialog is shown though its "Don't ask again" is checked (sa.ini's SkipDeviceWindow), or NULL: as the Linux
+// port's (osw_linux.cpp's DeviceWindowReason), the last start crashed (its renderer never finished starting, which
+// CheckRendererCrash said in its message box and opened Direct3D 9 for, or a crash report CrashReportNotice said),
+// what was saved can't be taken (the adapter is gone, the resolution isn't one of its modes, the renderer isn't in this
+// build or didn't start), or the player asked for it: Shift or a pad's Back held at the start (GetAsyncKeyState sees
+// Shift whatever window has the focus), or $GTASA_PORT_SELECT=show
+static const char *DeviceWindowReason()
+{
+    char select[16];
+    int32 adapter;
+
+    if (rendererCrashed)
+        return "The renderer stopped the game while starting last time.";
+    if (crashReported)
+        return "The game crashed last time: check the choices below.";
+    if (strstr(rendererNote, " didn't start: "))
+        return "The saved renderer didn't start.";
+    if (savedRendererMissing)
+        return "The saved renderer isn't in this build: choose another.";
+    if (!ReadRegistryNumber("Adapter", &adapter) || adapter != uiAdapter)
+        return "The saved display isn't connected: choose another.";
+    if (OfferedSavedMode() < 0)
+        return "The saved resolution isn't one of this display's: choose another.";
+    if (GetEnvironmentVariableA("GTASA_PORT_SELECT", select, sizeof(select)) && strcmp(select, "show") == 0)
+        return "Shown as GTASA_PORT_SELECT=show asked.";
+    if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+        return "Shown as Shift was held at the start.";
+    if (PortPadsBackHeld())
+        return "Shown as a pad's Back was held at the start.";
+    return NULL;
+}
+
+// psSelectDevice, the dialog's "Don't ask again" checked: TRUE with GcurSelVM the saved mode when the dialog isn't
+// needed; else FALSE, with the reason as the dialog's note when it has none
+static RwBool SkipDeviceWindow()
+{
+    const char *reason;
+
+    if (!GetSkipDeviceWindow())
+        return FALSE;
+    reason = DeviceWindowReason();
+    if (reason)
+    {
+        fprintf(stderr, "selection: the dialog is shown though SkipDeviceWindow is set: %s\n", reason);
+        // said first in the note, unless the note already says it (the renderer's crash, or why it didn't start)
+        if (!rendererCrashed && !strstr(rendererNote, " didn't start: "))
+        {
+            char note[sizeof(rendererNote)];
+
+            _snprintf(note, sizeof(note) - 1, "%s%s%s", reason, rendererNote[0] ? " " : "", rendererNote);
+            note[sizeof(note) - 1] = '\0';
+            memcpy(rendererNote, note, sizeof(note));
+        }
+        return FALSE;
+    }
+    GcurSelVM = OfferedSavedMode();
+    fprintf(stderr, "selection: no dialog (sa.ini's SkipDeviceWindow): adapter %d, mode %d, %s\n", uiAdapter, GcurSelVM,
+            rendererOptions[selectedRenderer].label);
+    return TRUE;
+}
+
 // PC's: Android's only returns TRUE. Picks the adapter (with the dialog when there's more than one) and the video
 // mode, falling back to the first 800x600x32 exclusive mode when the saved one doesn't exist
 RwBool psSelectDevice()
@@ -2041,6 +2146,8 @@ RwBool psSelectDevice()
 
         if (restartedMode >= 0)
             GcurSelVM = restartedMode;  // chosen in the dialog before the restart
+        else if (!multiMonitor && SkipDeviceWindow())
+            ;  // the saved choices, as the dialog's OK would take them (its "Don't ask again")
         else if (!multiMonitor && !DialogBoxParamA(hInstance, MAKEINTRESOURCE(IDD_DEVICE_SELECTION), hWnd, DialogFunc, 0))
             return FALSE;
 
@@ -4163,8 +4270,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         return FALSE;
     }
 
-    // not PC's: the last start's crash report, said once (#5619), before any window
-    CrashReportNotice(InitUserDirectories());
+    // not PC's: the last start's crash report, said once (#5619), before any window; the device selection's dialog
+    // follows it (DeviceWindowReason)
+    crashReported = CrashReportNotice(InitUserDirectories());
 
     if (!InitApplication(instance))
     {

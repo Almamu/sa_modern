@@ -193,6 +193,8 @@ enum
     MENUOPT_SUBTITLE_COLOUR,
     MENUOPT_SUBTITLE_BACKGROUND,
     MENUOPT_SUBTITLE_OPACITY,
+    // Display's Screen page's Start-up Window row, Show or Skip (Frontend_PC.cpp's GetSkipDeviceWindow), not PC's
+    MENUOPT_STARTUP_WINDOW,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,

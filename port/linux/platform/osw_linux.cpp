@@ -577,6 +577,9 @@ RwUInt8 isCurrentModeFullscreen()
 // stubs/render_null.cpp: the render queue's backends linked in (rq/RQBackend.h, #4685)
 bool PortRenderBackendLinked(const char *name);
 bool PortRenderBackendSelect(const char *name);
+// Frontend_PC.cpp's: the window's "Don't ask again", sa.ini's SkipDeviceWindow
+bool8 GetSkipDeviceWindow();
+void SetSkipDeviceWindow(bool8 skip);
 
 namespace {
 
@@ -599,6 +602,10 @@ const char SETTINGS_SECTION[] = "GTA:San Andreas";
 
 // the dialog's mode, or -1 when it didn't run: psSelectDevice takes it
 RwInt32 dialogMode = -1;
+// ListDialogModes found sa.ini's resolution in the display's modes (DeviceWindowReason)
+bool savedModeListed;
+// main's PortCrashNotice found a new crash report (DeviceWindowReason)
+bool crashReported;
 // psSelectDevice changed the menu's resolution to the dialog's: sa.ini is saved once WinMain has read the controls
 // back from it, since SaveSettings writes the controls too and before that they're still the defaults
 bool dialogModeToSave;
@@ -657,6 +664,36 @@ void ListDialogModes(PortSelectionDialog *dialog)
     const int saved = SavedVideoMode(modes, dialog->numModes);
     if (saved >= 0)
         dialog->mode = saved;
+    savedModeListed = saved >= 0;
+}
+
+// Why the selection window is shown though sa.ini's SkipDeviceWindow says to skip it (the user's request, 2026-12-15),
+// or NULL: the last start crashed (its renderer never finished starting, or a crash report it wrote, crashReported),
+// what was saved can't be taken (the display is gone, the resolution isn't one of its modes, the renderer isn't in this
+// build or didn't start), or the player asked for it (Shift or a pad's Back held at the start, or
+// $GTASA_PORT_SELECT=show). The window then shows as it does without the setting, with this as its note when there's no
+// other, and its box still checked
+const char *DeviceWindowReason(const PortSelectionDialog &dialog, int savedDisplay, const char *savedRenderer,
+                               bool rendererCrashed, bool crashReported)
+{
+    if (rendererCrashed)
+        return "The renderer stopped the game while starting.";
+    if (crashReported)
+        return "The game crashed last time: check the choices below.";
+    if (strstr(dialog.note, " didn't start: "))
+        return "The saved renderer didn't start.";
+    if (savedDisplay < 0 || savedDisplay >= dialog.numDisplays)
+        return "The saved display isn't connected: choose another.";
+    if (!savedModeListed)
+        return "The saved resolution isn't one of this display's: choose another.";
+    if (dialog.renderer < 0 || !savedRenderer[0] || strcmp(rendererOptions[dialog.renderer].backend, savedRenderer) != 0)
+        return "The saved renderer isn't in this build: choose another.";
+    const char *select = getenv("GTASA_PORT_SELECT");
+    if (select && strcmp(select, "show") == 0)
+        return "Shown as $GTASA_PORT_SELECT=show asked.";
+    if (PortWindowStartWindowRequested())
+        return "Shown as Shift or a pad's Back was held at the start.";
+    return NULL;
 }
 
 }  // namespace
@@ -674,7 +711,8 @@ bool PortSelectDevice()
     dialog.listModes = ListDialogModes;
 
     int display = 0;
-    PortSettingsGetInt(SETTINGS_SECTION, "Display", &display);
+    if (!PortSettingsGetInt(SETTINGS_SECTION, "Display", &display))
+        display = 0;  // none saved (a first start): the first
     dialog.numDisplays = PortWindowGetNumDisplays();
     if (dialog.numDisplays > PortSelectionDialog::MAX_ITEMS)
         dialog.numDisplays = PortSelectionDialog::MAX_ITEMS;
@@ -705,18 +743,38 @@ bool PortSelectDevice()
     // it, so it stopped the game (a crash in its driver, say)
     PortSettingsGetString(SETTINGS_SECTION, "RendererNote", dialog.note, sizeof(dialog.note));
     char starting[32] = "";
+    bool rendererCrashed = false;
     PortSettingsGetString(SETTINGS_SECTION, "RendererStarting", starting, sizeof(starting));
     for (int i = 0; i < dialog.numRenderers; i++)
-        if (strcmp(starting, rendererOptions[i].backend) == 0)
+        if (strcmp(starting, rendererOptions[i].backend) == 0) {
             snprintf(dialog.note, sizeof(dialog.note), "%s stopped the game while starting (a crash in its driver?)",
                      rendererOptions[i].label);
+            rendererCrashed = true;
+        }
+
+    // the window's "Don't ask again" (sa.ini's SkipDeviceWindow, Frontend_PC.cpp): the saved choices without the
+    // window, unless DeviceWindowReason has a reason to show it
+    dialog.skipNextTime = GetSkipDeviceWindow() != 0;
+    const char *reason = dialog.skipNextTime && dialog.numRenderers > 1 ? DeviceWindowReason(dialog, display, saved, rendererCrashed,
+                                                                  crashReported)
+                                             : NULL;
+    if (reason) {
+        fprintf(stderr, "selection: the window is shown though SkipDeviceWindow is set: %s\n", reason);
+        // said first in the note, unless the note already says it (the renderer's crash, or why it didn't start)
+        if (!rendererCrashed && !strstr(dialog.note, " didn't start: ")) {
+            char note[sizeof(dialog.note)];
+            snprintf(note, sizeof(note), "%s%s%s", reason, dialog.note[0] ? " " : "", dialog.note);
+            memcpy(dialog.note, note, sizeof(note));
+        }
+    }
 
     // a build with one renderer has nothing to choose: macOS, whose only one is Metal, starts directly (user,
     // 2026-12-04, #4682), with the choices the window would have preselected: the saved display, the menu's resolution
     // (sa.ini's) else 800x600, full screen on the desktop as every mode is. The menu's Display Setup still changes
     // them. Linux and Windows, with several renderers, keep the window
     const char *select = getenv("GTASA_PORT_SELECT");
-    bool skip = (select && strcmp(select, "skip") == 0) || dialog.numRenderers <= 1;
+    bool skip = (select && strcmp(select, "skip") == 0) || dialog.numRenderers <= 1 ||
+                (dialog.skipNextTime && !reason);
     if (!skip) {
         // the window waits for the user, which the hang watchdog doesn't count
         PortHangWaitForUser(true);
@@ -724,8 +782,15 @@ bool PortSelectDevice()
         PortHangWaitForUser(false);
         if (!chosen)
             return false;
+        // its box, for the next start (the headless layer's "window" leaves it as it was)
+        if ((GetSkipDeviceWindow() != 0) != dialog.skipNextTime)
+            SetSkipDeviceWindow(dialog.skipNextTime);
     } else if (dialog.numRenderers <= 1 && getenv("GTASA_PORT_TRACE")) {
         fprintf(stderr, "selection: one renderer, no window\n");
+    } else if (dialog.skipNextTime && !reason) {
+        fprintf(stderr, "selection: no window (sa.ini's SkipDeviceWindow): display %d, %s, %s\n", dialog.display,
+                dialog.numModes > 0 ? dialog.modes[dialog.mode].label : "no modes",
+                dialog.renderer >= 0 ? rendererOptions[dialog.renderer].label : "no renderer");
     }
 
     PortSettingsSetInt(SETTINGS_SECTION, "Display", dialog.display);
@@ -1888,8 +1953,9 @@ int main(int argc, char **argv)
 
     if (!PortWindowInitialise())
         return 1;
-    // the last start's crash report, said once (#5619), before any window
-    PortCrashNotice();
+    // the last start's crash report, said once (#5619), before any window; and the selection window shown after it
+    // (DeviceWindowReason)
+    crashReported = PortCrashNotice();
 
     if (RsEventHandler(rsINITIALIZE, NULL) == rsEVENTERROR)
         return 1;
