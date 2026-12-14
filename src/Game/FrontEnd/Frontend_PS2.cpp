@@ -41,6 +41,8 @@
 #include "../skeleton/skeleton.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 #include <windows.h>
 
@@ -548,9 +550,9 @@ void CMenuManager::RenderHeadingOptionsMenu(bool8)
 // Select), JOY1 Circle, JOY3 Square, JOY4 Triangle (Back), JOY5/6 L2/R2, JOY7/8 L1/R1, JOY10/11 L3/R3 and JOY13-16 the
 // d-pad. A token is put as the glyph of the pad's own button for that JOY (CPadGlyphs::GetJoyButtonToken, #5645's,
 // through PortPadButtonOf, so it's the button the pad really has there, in its family's art), with no pad the
-// glyph a game controller has there. With the keyboard and mouse: PC's key names for Select and Back, PC's own arrows
-// (pcbtns.txd), and nothing for the rest (no key does them); PC's PS2 symbol sprites, which PC has no art for
-// (white squares), are never drawn
+// glyph a game controller has there. With the keyboard and mouse, text only: PC's key names for Select and Back, the
+// arrow keys' names for the d-pad, and nothing for the rest (no key does them); no sprite at all, neither PC's PS2
+// symbols nor its pcbtns.txd arrows
 static const struct
 {
     char Token;  // lower case
@@ -585,14 +587,62 @@ static bool PS2ButtonToken(Int32 Button, char *pToken)
     return true;
 }
 
+// PC's Spanish, French and Italian texts name the PS2's buttons by PC actions instead of the PS2's tokens: their FE_HLP*
+// have ~k~~PED_SPRINT~ for Cross, ~k~~VEHICLE_ENTER_EXIT~ for Triangle, ~k~~GROUP_CONTROL_FWD~/_BWD~ for the d-pad's up
+// and down, ~k~~CONVERSATION_NO~/_YES~ for left and right, and the Controller page's ~k~~VEHICLE_HORN~ for L3, where the
+// English and German ones have ~x~, ~t~, ~u~, ~d~, ~<~, ~>~ and ~A~. CFont doesn't put a menu text's key tokens (the
+// help box's code does, CMessages::InsertPlayerControlKeysInString), so it drew ~k~ as PC's L1 symbol, a white square
+// with no art, and took ~PED_SPRINT~ and ~GROUP_...~ for colour tokens (purple, green): the user's Spanish game,
+// 2026-12-14. They're put back as the PS2's tokens here, which the menu then puts for the device in use, as English's
+static const struct
+{
+    const char *pAction;
+    char Token;
+} PS2ActionTokens[] = {
+    {"PED_SPRINT", 'x'},        {"VEHICLE_ENTER_EXIT", 't'}, {"GROUP_CONTROL_FWD", 'u'}, {"GROUP_CONTROL_BWD", 'd'},
+    {"CONVERSATION_NO", '<'},   {"CONVERSATION_YES", '>'},   {"VEHICLE_HORN", 'a'},
+};
+
+static const char *NormalisePS2Tokens(const char *pText)
+{
+    static char buffer[256];
+    Int32 out = 0;
+    for (Int32 i = 0; pText[i] != '\0' && out < (Int32)sizeof(buffer) - 4; i++)
+    {
+        if (pText[i] == '~' && (pText[i + 1] == 'k' || pText[i + 1] == 'K') && pText[i + 2] == '~' && pText[i + 3] == '~')
+        {
+            const char *pName = &pText[i + 4];
+            const char *pEnd = strchr(pName, '~');
+            char token = 0;
+            for (Int32 a = 0; pEnd && a < (Int32)(sizeof(PS2ActionTokens) / sizeof(PS2ActionTokens[0])); a++)
+            {
+                if ((size_t)(pEnd - pName) == strlen(PS2ActionTokens[a].pAction) &&
+                    !strncmp(pName, PS2ActionTokens[a].pAction, pEnd - pName))
+                    token = PS2ActionTokens[a].Token;
+            }
+            if (token)
+            {
+                buffer[out++] = '~';
+                buffer[out++] = token;
+                buffer[out++] = '~';
+                i = (Int32)(pEnd - pText);
+                continue;
+            }
+        }
+        buffer[out++] = pText[i];
+    }
+    buffer[out] = '\0';
+    return buffer;
+}
+
 // A menu text with its PS2 button tokens put for the device in use (above): the pad's glyphs when a pad was used
 // last, or always with bPad (the Controller page, which is the pad's). PC's key tokens (~k~~ACTION~) are kept for
 // CFont, and any other token too
 static char *PS2HelperString(const char *pKey, bool bPad = false)
 {
-    static char buffer[256];
+    static char buffer[512];  // room for the key names InsertPlayerControlKeysInString puts
     static bool logged[128];
-    const char *pText = TheText.Get(pKey);
+    const char *pText = NormalisePS2Tokens(TheText.Get(pKey));
     const bool pad = bPad || CPadGlyphs::PadPromptsActive();
     Int32 out = 0;
     for (Int32 i = 0; pText[i] != '\0' && out < (Int32)sizeof(buffer) - 8; i++)
@@ -613,8 +663,7 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
             // a run of d-pad tokens (~u~~d~, ~<~~>~, all four) with a pad: one glyph with those arms lit, where a glyph
             // an arm would read as two or four alike crosses (the user, 2026-12-14: the prompts "don't show the right
             // button")
-            if (button >= 0 && pad && strchr("ud<>", token) && pText[i + 3] == '~' && pText[i + 4] != '\0' &&
-                strchr("uUdD<>", pText[i + 4]) && pText[i + 5] == '~')
+            if (button >= 0 && strchr("ud<>", token))
             {
                 bool8 up = false, down = false, left = false, right = false;
                 Int32 j = i;
@@ -631,10 +680,23 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
                               : up && down && !left && !right ? PAD_GLYPH_DPAD_UPDOWN
                               : left && right && !up && !down ? PAD_GLYPH_DPAD_LEFTRIGHT
                                                               : -1;
-                if (glyph >= 0 && CPadGlyphs::GlyphOfToken(PAD_GLYPH_TOKEN_FIRST + glyph) >= 0)
+                if (pad && glyph >= 0 && CPadGlyphs::GlyphOfToken(PAD_GLYPH_TOKEN_FIRST + glyph) >= 0)
                 {
                     CPadGlyphs::GetGlyphToken(glyph, &buffer[out]);
                     out += 3;
+                    i = j - 1;
+                    continue;
+                }
+                if (!pad)
+                {
+                    // the keyboard: the arrow keys' names, text only (the user, 2026-12-14: no button art at all with
+                    // the keyboard; PC's arrow sprites showed as white squares there)
+                    const char *pName = up && down && left && right ? "ARROWS"
+                                        : up && down && !left && !right ? "UP/DOWN"
+                                        : left && right && !up && !down ? "LEFT/RIGHT"
+                                        : up ? "UP" : down ? "DOWN" : left ? "LEFT" : "RIGHT";
+                    for (Int32 c = 0; pName[c] != '\0' && out < (Int32)sizeof(buffer) - 8; c++)
+                        buffer[out++] = pName[c];
                     i = j - 1;
                     continue;
                 }
@@ -651,13 +713,6 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
                 {
                     for (Int32 c = 0; PS2Buttons[button].pKeyName[c] != '\0' && out < (Int32)sizeof(buffer) - 8; c++)
                         buffer[out++] = PS2Buttons[button].pKeyName[c];
-                }
-                else if (strchr("ud<>", token))
-                {
-                    // PC's own arrow sprites
-                    buffer[out++] = '~';
-                    buffer[out++] = token;
-                    buffer[out++] = '~';
                 }
                 else if (pad && !logged[(unsigned char)token & 127])
                 {
@@ -681,6 +736,28 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
         buffer[out++] = pText[i];
     }
     buffer[out] = '\0';
+    // any other key token (a text's own ~k~~ACTION~), as the help box puts it: the action's key, or the pad's glyph
+    CMessages::InsertPlayerControlKeysInString(buffer);
+    // $GTASA_PS2_MENU_TRACE: each prompt as it's made, when it changes, with its mode and the bytes past ASCII
+    static const bool trace = getenv("GTASA_PS2_MENU_TRACE") != NULL;
+    if (trace)
+    {
+        static char last[16][512];
+        const Int32 slot = (Int32)(((uintptr_t)pKey >> 3) % 16);
+        if (strcmp(last[slot], buffer) != 0)
+        {
+            strcpy(last[slot], buffer);
+            fprintf(stderr, "ps2 menu trace: %s pad=%d \"", pKey, (int)pad);
+            for (Int32 c = 0; buffer[c] != '\0'; c++)
+            {
+                if ((unsigned char)buffer[c] >= 0x80 || (unsigned char)buffer[c] < 0x20)
+                    fprintf(stderr, "<%02x>", (unsigned char)buffer[c]);
+                else
+                    fputc(buffer[c], stderr);
+            }
+            fprintf(stderr, "\"\n");
+        }
+    }
     return buffer;
 }
 
@@ -697,6 +774,20 @@ static void PrintHelperRight(float x, float y, char *pText, float scaleY)
     float width = CFont::GetStringWidth(pText, true, false) + symbols * scaleY * 17.0f;  // font.cpp's sprite width
     CFont::SetOrientation(FO_LEFT);
     CFont::PrintString(x - width, y, pText);
+}
+
+// A helper text in the room beside the tabs (MAXWIDTH): narrowed to fit where it's longer, as Spanish's "ENTER
+// SELECCIONAR" or Italian's "ENTER SELECT SELEZIONA" ran under the start-up tabs. RIGHT: it ends at X
+static void PrintHelperFitted(float x, float y, char *pText, float maxWidth, bool right, float scaleX, float scaleY)
+{
+    float width = CFont::GetStringWidth(pText, true, false);
+    if (maxWidth > 0.0f && width > maxWidth)
+        CFont::SetScaleLang(scaleX * maxWidth / width, scaleY);
+    if (right)
+        PrintHelperRight(x, y, pText, scaleY);
+    else
+        CFont::PrintString(x, y, pText);
+    CFont::SetScaleLang(scaleX, scaleY);
 }
 
 // The PS2's DisplayHelperTextPS2 (0x241290), on a page: what Cross, Triangle and the arrows do, small at the screen's
@@ -718,51 +809,61 @@ void CMenuManager::PS2DisplayHelperText()
     const float left = StretchX(40.0f), right = StretchX(600.0f);
     const float top = StretchY(378.0f), middle = StretchY(393.0f);
     const UInt8 action = aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction;
+    // the room each side of the tabs (RenderHeadingOptionsMenu's boxes, drawn first this frame)
+    float tabsLeft = right, tabsRight = left;
+    for (Int32 t = 0; t < m_nPS2Tabs; t++)
+    {
+        if (m_aPS2TabBox[t].left < tabsLeft)
+            tabsLeft = m_aPS2TabBox[t].left;
+        if (m_aPS2TabBox[t].right > tabsRight)
+            tabsRight = m_aPS2TabBox[t].right;
+    }
+    const float roomLeft = tabsLeft - StretchX(8.0f) - left, roomRight = right - tabsRight - StretchX(8.0f);
+    const float sx = StretchX(0.35f), sy = StretchY(0.9f);
 
     switch (CurrentScreen)
     {
     case SCR_MAP:
         if (!CTheScripts::HideAllFrontEndMapBlips && !CTheScripts::bPlayerIsOffTheMap)
-            CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+            PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     case SCR_BRIEF:
         if (!InOptionsMenu && ((BriefDisplay < BRIEF_DISPLAY_MAX && CMessages::PreviousBriefs[BriefDisplay + 1].pMessage) ||
                                BriefDisplay > NUM_BRIEFS_SHOWN - 1))
-            CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+            PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     case SCR_STATS:
         if (!InOptionsMenu)
-            CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+            PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     case SCR_AUDIO:
         if (!InOptionsMenu || (action != MENUOPT_SLIDER_MUSICVOLUME && action != MENUOPT_SLIDER_SFXVOLUME))
-            CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+            PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     case SCR_DISPLAY:
         if (!InOptionsMenu || action != MENUOPT_SLIDER_BRIGHTNESS)
-            CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+            PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     default:
-        CFont::PrintString(left, top, PS2HelperString("FE_HLPH"));
+        PrintHelperFitted(left, top, PS2HelperString("FE_HLPH"), roomLeft, false, sx, sy);
         break;
     }
 
     // Back: in a page, and on the tabs in a game (it leaves the menu)
     if ((InOptionsMenu || !m_MainMenu) && !AudioEngine.IsRadioRetuneInProgress())
-        CFont::PrintString(left, middle, PS2HelperString("FE_HLPE"));
+        PrintHelperFitted(left, middle, PS2HelperString("FE_HLPE"), roomLeft, false, sx, sy);
 
-    const float scaleY = StretchY(0.9f);
     if (InOptionsMenu && (CurrentScreen == SCR_PS2_CONTROLS || CurrentScreen == SCR_AUDIO || CurrentScreen == SCR_DISPLAY))
-        PrintHelperRight(right, middle, PS2HelperString("FE_HLPD"), scaleY);
+        PrintHelperFitted(right, middle, PS2HelperString("FE_HLPD"), roomRight, true, sx, sy);
     if (CurrentScreen == SCR_STATS && InOptionsMenu)
-        PrintHelperRight(right, middle, PS2HelperString("FE_HLPF"), scaleY);
+        PrintHelperFitted(right, middle, PS2HelperString("FE_HLPF"), roomRight, true, sx, sy);
     if (InOptionsMenu)
     {
         if (GetNumberOfMenuOptions() > 1)
-            PrintHelperRight(right, top, PS2HelperString("FE_HLPI"), scaleY);
+            PrintHelperFitted(right, top, PS2HelperString("FE_HLPI"), roomRight, true, sx, sy);
     }
     else
-        PrintHelperRight(right, top, PS2HelperString("FE_HLPG"), scaleY);
+        PrintHelperFitted(right, top, PS2HelperString("FE_HLPG"), roomRight, true, sx, sy);
 }
 
 // The PS2's PrintController (0x2400B0): what the pad's buttons do, on foot or in a vehicle (the page's first row),
