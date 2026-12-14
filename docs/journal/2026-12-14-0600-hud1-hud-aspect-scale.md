@@ -52,3 +52,32 @@ text and a mission timer; in the scene's car; aiming the M4 with the right mouse
   `CSprite::CalcScreenCoors`) against the crosshair as drawn (`ScreenX`/`ScreenY` of its place): the same to 0.1 px in
   every run, e.g. 2560x1080 1323.2, 432.0 with either aspect and any scale (ws2's after value).
 - The menus: both styles' Display page and HUD page, the rows stepping and Restore Defaults, sa.ini's keys after each.
+
+## After the user's first test (2026-12-14)
+
+The user's answers on the draft: HUD Mode and Radar Mode move to the HUD page; the crosshairs, scopes and scripts' 2D
+stay unscaled; the menus scale too; and (a second request) "add support for color subtitles, background color for them
+and make them independent of the hud size so the user can make them bigger if desired".
+
+- **The pages.** HUD: HUD Mode, Radar Mode, Legend (it goes with Radar Mode: the map's legend), HUD Aspect, HUD Scale.
+  Interface: Brightness, Subtitles (now a jump to the Subtitles page), Menu Style, Language. Subtitles (new, under
+  Interface, drawn as the Display tab's page in the PS2 style): PC's Subtitles switch, Size, Colour, Background,
+  Opacity. Each page's Restore Defaults resets its own rows (HUD Mode on, Radar Mode map and blips, Legend off, 4:3,
+  100%; subtitles off, 100%, white, no background, 75%).
+- **The menus' text at HUD Scale.** While `drawMenu` draws the front end, `CFont::SetScale`/`SetScaleLang` multiply
+  every text's scale by HUD Scale (`CFont::ms_fFrontEndScale`): each text grows (or shrinks) at its own place, so the
+  layout (rows, tabs, the map, the helper line and its pad glyphs) stays where it is, inside the screen. At 150% a row's
+  value that would run into its label, or a centred row wider than the screen, is narrowed to fit (`FitMenuText`); the
+  PS2 tabs' mouse boxes take the scaled height (the rows' hover bands and the tabs' widths already follow). The sprites
+  (the cursor, sliders, the map's blips) and the loading screens keep their size.
+- **The subtitles** (`CHud::DrawSubtitles`; they're the brief messages: speech in cutscenes and in play and the mission
+  text alike, one channel in PC's code, so all share the settings):
+  - Size 50% to 200%, independent of HUD Scale: `SetHudAnchor` takes the element's own scale, from the bottom's
+    middle. The in-play box keeps its gaps to the radar and the right edge at HUD Scale's size and the text, at its own
+    size, is centred in it and wraps to it; the cutscenes' box keeps its on-screen width.
+  - Colour: White (PC's 225, 225, 225), Yellow, Cyan, Green, Orange, Pink; the black drop shadow stays, and a text's
+    own colour tokens (~r~, ~b~...) still colour their words.
+  - Background: Off (PC's), Black, Grey or Dark Blue, a box as wide as a one-line subtitle (or the wrap's width) and as
+    high as its lines, at 25%, 50%, 75% or 100% opacity.
+  - sa.ini `[Display] SubtitleSize`, `SubtitleColour`, `SubtitleBackground`, `SubtitleOpacity`, applied at once.
+- Labels: sa_data_files#16's FED_STP, FED_SSZ, FED_SCL, FED_SBG, FED_SOP and FED_CL0-8 in all five languages.

@@ -493,7 +493,8 @@ void CMenuManager::DrawBackground()
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683), with Display Setup's and Advanced's
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
-    case SCR_DISPLAY_HUD:  // Display's HUD page
+    case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
+    case SCR_DISPLAY_SUBTITLES:
         backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
         break;
     default:
@@ -719,8 +720,23 @@ static float MouseAccelSliderPosition(float Accel)
 
 // Android's, with PC's sizes and options: PC draws the stats, brief and radio screens from here, its save slots are
 // OptionLoop - 1 with no cloud slots, and it has the brightness slider, the resolution and the PC's controls
+// HUD Scale in the menus (CFont::ms_fFrontEndScale): a text scaled up past the room it has (a centred row wider than
+// the screen, a row's label running into its value) is narrowed to fit, its height kept. At 100% nothing changes
+static void FitMenuText(char *pText, float room)
+{
+    if (CFont::ms_fFrontEndScale == 1.0f || room <= 0.0f)
+        return;
+    const float width = CFont::GetStringWidth(pText, true, false);
+    if (width <= room)
+        return;
+    CFontDetails details = CFont::GetDetails();
+    details.ScaleX *= room / width;
+    CFont::SetDetails(details);
+}
+
 void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
 {
+    float MainTextRight = 0.0f;  // where the row's label ends, for FitMenuText
     float Y;
     Int32 OptionLoop;
     char *pMainString, *pExtraString;
@@ -1157,6 +1173,34 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = PrintString;
                 break;
             }
+            // Display > Interface > Subtitles' rows (Frontend_PC.cpp): the size in percent, the colours' names
+            case MENUOPT_SUBTITLE_SIZE:
+            case MENUOPT_SUBTITLE_OPACITY:
+            {
+                char percentText[16];
+                sprintf(percentText, "%d%%",
+                        (int)GetSubtitleSetting(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction ==
+                                                        MENUOPT_SUBTITLE_SIZE
+                                                    ? SUBTITLE_SETTING_SIZE
+                                                    : SUBTITLE_SETTING_OPACITY));
+                AsciiToGxtChar(percentText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
+            case MENUOPT_SUBTITLE_COLOUR:
+            {
+                static const char *const ColourKeys[NUM_SUBTITLE_COLOURS] = {"FED_CL0", "FED_CL1", "FED_CL2",
+                                                                              "FED_CL3", "FED_CL4", "FED_CL5"};
+                pExtraString = TheText.Get((char *)ColourKeys[GetSubtitleSetting(SUBTITLE_SETTING_COLOUR)]);
+                break;
+            }
+            case MENUOPT_SUBTITLE_BACKGROUND:
+            {
+                static const char *const BackgroundKeys[NUM_SUBTITLE_BACKGROUNDS] = {"FEM_OFF", "FED_CL6", "FED_CL7",
+                                                                                      "FED_CL8"};
+                pExtraString = TheText.Get((char *)BackgroundKeys[GetSubtitleSetting(SUBTITLE_SETTING_BACKGROUND)]);
+                break;
+            }
             case MENUOPT_MENU_STYLE:
                 // Display's Menu Style row (#5680): "PS2" or "PC", the same in every language, so with no GXT key
                 AsciiToGxtChar(GetMenuStylePS2() ? "PS2" : "PC", PrintString);
@@ -1297,8 +1341,15 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             }
 
             if (pMainString)
-                CFont::PrintString(StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX),
-                                   StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pMainString);
+            {
+                // HUD Scale: a centred row narrowed to the screen, and where a left-aligned label ends
+                const float mainX = StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX);
+                if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] != MENU_ALIGN_LEFT &&
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] != MENU_ALIGN_RIGHT)
+                    FitMenuText(pMainString, RsGlobal.screenWidth - StretchX(40.0f));
+                MainTextRight = mainX + CFont::GetStringWidth(pMainString, true, false);
+                CFont::PrintString(mainX, StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pMainString);
+            }
 
             if (pExtraString)
             {
@@ -1312,6 +1363,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     CFont::SetScale(StretchX(0.56f), StretchY(1.0f));
                 else
                     CFont::SetScale(StretchX(0.7f), StretchY(1.0f));
+                // HUD Scale: the value narrowed to keep clear of its label
+                if (pMainString && aScreens[CurrentScreen].m_aEntries[OptionLoop].m_Unknown10[0] == MENU_ALIGN_LEFT)
+                    FitMenuText(pExtraString,
+                                RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN) - MainTextRight - StretchX(12.0f));
                 CFont::PrintString(RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN),
                                    StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pExtraString);
             }
@@ -1528,7 +1583,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683)
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
-    case SCR_DISPLAY_HUD:  // Display's HUD page
+    case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
+    case SCR_DISPLAY_SUBTITLES:
         // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp),
         // but its Display pages' apply and defaults messages (#5683), which are PC's rows' own
         if (!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))

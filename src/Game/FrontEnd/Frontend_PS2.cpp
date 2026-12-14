@@ -135,8 +135,8 @@ static const PS2Page PS2Pages[] = {
       }}},
     // the PS2's 4: Display. Its rows (Brightness, Subtitles, Radar, HUD and Language; its Widescreen, always on here
     // (#5554), and Screen Position aren't taken) are on Display's pages since #5683 (the user's layout, 2026-12-14),
-    // which the page leads to as PC's Display Setup does: Screen, Graphics, Interface (Language too), HUD (HUD Aspect
-    // and HUD Scale, not PC's) and Other, drawn as this tab's (PS2IsSubPage)
+    // which the page leads to as PC's Display Setup does: Screen, Graphics, Interface (Language too), HUD (HUD Mode,
+    // Radar Mode, HUD Aspect and HUD Scale; not PC's page) and Other, drawn as this tab's (PS2IsSubPage)
     {SCR_DISPLAY,
      {"FEH_DIS",
       SCR_MAIN,
@@ -169,7 +169,7 @@ static bool8 bScreensPS2Built;
 // Display's pages and their Restore Defaults (#5683): PC's screens, drawn as the Display tab's page (PS2IsSubPage)
 static const int8 PS2SubPages[] = {SCR_DISPLAY_SCREEN,  SCR_DISPLAY_ADVANCED, SCR_DISPLAY_INTERFACE, SCR_DISPLAY_OTHER,
                                    SCR_DEFAULT_DISPLAY, SCR_DEFAULT_GRAPHICS, SCR_DEFAULT_INTERFACE, SCR_DEFAULT_OTHER,
-                                   SCR_DISPLAY_HUD,     SCR_DEFAULT_HUD};
+                                   SCR_DISPLAY_HUD,     SCR_DEFAULT_HUD,      SCR_DISPLAY_SUBTITLES, SCR_DEFAULT_SUBTITLES};
 
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as the Display page's were, then Restore
 // Defaults and Back below them (PC's are 30 apart from 127, with Back at 360, where the PS2's tabs are). Restore
@@ -601,7 +601,8 @@ void CMenuManager::RenderHeadingOptionsMenu(bool8)
                 CFont::SetColor(CRGBA(144, 98, 16, 255));
             CFont::PrintString(x, y, pText);
             m_aPS2TabScreen[m_nPS2Tabs] = tabs[row][i];
-            m_aPS2TabBox[m_nPS2Tabs] = CRect(x, y, x + w, y + StretchY(18.0f));
+            // the mouse's box: the text's width as drawn, and its height with HUD Scale's (CFont::ms_fFrontEndScale)
+            m_aPS2TabBox[m_nPS2Tabs] = CRect(x, y, x + w, y + StretchY(18.0f) * CFont::ms_fFrontEndScale);
             m_nPS2Tabs++;
             x += w + StretchX(20.0f);
         }

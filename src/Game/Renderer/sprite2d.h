@@ -65,7 +65,8 @@ public:
         HUD_ANCHOR_MIDDLE = 1,
         HUD_ANCHOR_BOTTOM = 2,
     };
-    static void SetHudAnchor(int32 Across, int32 Down);
+    // Scale: the element's own scale instead of HUD Scale's (the subtitles' Subtitle Size)
+    static void SetHudAnchor(int32 Across, int32 Down, float Scale = -1.0f);
     static void ClearHudAnchor();
     CSprite2d();
     ~CSprite2d();

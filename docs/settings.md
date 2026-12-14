@@ -49,8 +49,9 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 ### `[Display]`
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
-**Screen**, **Graphics**, **Interface** (Language too), **HUD** (HUD Aspect, HUD Scale) and **Other** (Discord
-Presence, Skip Intro, Store Gallery Photos), each with its own Restore Defaults.
+**Screen**, **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
+Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos), each with its own
+Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
@@ -68,13 +69,17 @@ Presence, Skip Intro, Store Gallery Photos), each with its own Restore Defaults.
 | `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
 | `MenuStyle` | Interface's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
 | `MipMapping` | Graphics' Mip Mapping | `0`, `1` | `1` | gta_sa.set |
-| `Subtitles` | Interface's Subtitles | `0`, `1` | `0` | gta_sa.set |
-| `HUD` | Interface's HUD Mode | `0`, `1` | `1` | gta_sa.set |
-| `RadarMode` | Interface's Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
-| `MapLegend` | Interface's Legend | `0`, `1` | `0` | gta_sa.set |
+| `Subtitles` | Subtitles' Subtitles (the cutscenes' subtitles) | `0`, `1` | `0` | gta_sa.set |
+| `HUD` | HUD's HUD Mode | `0`, `1` | `1` | gta_sa.set |
+| `RadarMode` | HUD's Radar Mode | `0` map and blips, `1` blips only, `2` off | `0` | gta_sa.set |
+| `MapLegend` | HUD's Legend | `0`, `1` | `0` | gta_sa.set |
 | `Widescreen` | PC's Widescreen row: kept, not used (the game is always widescreen, #5554) | `0`, `1` | `0` | gta_sa.set |
 | `HudAspect` | HUD's HUD Aspect: where the HUD is on a screen wider than 4:3 (at 4:3 both are the same). The menus, the loading screens, the crosshairs and the scripts' 2D (minigames' screens among them) stay in the 4:3 box either way | `0` 4:3: in a 4:3 box in the middle (#5554); `1` Widescreen: each element at the screen's own edge (the radar at the left, the money and weapon at the right), at its 4:3 shape | `0` | new |
-| `HudScale` | HUD's HUD Scale: the HUD's and the in-game text's size (the help box, the mission text and subtitles, the timers), each element scaled around the corner or edge it's placed from; not the menus, the crosshairs or the scripts' 2D | `50` to `150` (percent; the row steps by 10) | `100` | new |
+| `HudScale` | HUD's HUD Scale: the HUD's and the in-game text's size (the help box, the mission text and subtitles, the timers), each element scaled around the corner or edge it's placed from, and the menus' text (both styles), each text around its own place; not the crosshairs, the scripts' 2D or the loading screens | `50` to `150` (percent; the row steps by 10) | `100` | new |
+| `SubtitleSize` | Subtitles' Size: the subtitles' size, apart from HUD Scale, from the bottom's middle; the text wraps to the screen and keeps clear of the radar. The subtitles are the brief messages: the speech in cutscenes and in play and the mission text alike (one channel in PC's code) | `50` to `200` (percent; the row steps by 10) | `100` | new |
+| `SubtitleColour` | Subtitles' Colour: the subtitles' text (highlighted words keep their colours; the black shadow stays) | `0` white (PC's), `1` yellow, `2` cyan, `3` green, `4` orange, `5` pink | `0` | new |
+| `SubtitleBackground` | Subtitles' Background: a box behind the subtitles | `0` none (PC's), `1` black, `2` grey, `3` dark blue | `0` | new |
+| `SubtitleOpacity` | Subtitles' Opacity: the background box's | `25`, `50`, `75`, `100` (percent) | `75` | new |
 
 ### `[Audio]`
 

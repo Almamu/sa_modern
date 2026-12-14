@@ -223,6 +223,10 @@ public:
     // PC's takes the width and the height (it stores both at 0x719380), where Android's takes only the height
     static void Initialise();
     static void SetScale(float fWidth, float fHeight);
+    // Display > HUD's HUD Scale in the menus (not PC's): SetScale and SetScaleLang multiply every text's scale by it
+    // while drawMenu draws the front end, so each text is that much bigger (or smaller) at its own place: left, centred
+    // or right-aligned text grows from its x, and down from its y. 1 everywhere else
+    static float ms_fFrontEndScale;
     static void SetScaleLang(float fWidth, float fHeight);
     static void SetSlant(float angle);
     static void SetSlantRefPoint(float x, float y);

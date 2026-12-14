@@ -819,7 +819,11 @@ void drawMenu()
             CSprite2d::DrawRect(CRect(-5.0f, -5.0f, RsGlobal.screenWidth + 5, RsGlobal.screenHeight + 5),
                                 CRGBA(0, 0, 0, 255));
         CSprite2d::BeginCentred43();
+        // HUD Scale (Display > HUD) for the menus' text: each text that much bigger at its own place, so the layout
+        // (rows, tabs, the map) stays where it is and inside the screen (CFont::ms_fFrontEndScale)
+        CFont::ms_fFrontEndScale = GetHudScalePercent() / 100.0f;
         FrontEndMenuManager.DrawFrontEnd();
+        CFont::ms_fFrontEndScale = 1.0f;
         if (scale > 1.0f)
         {
             RenderFontBuffer();

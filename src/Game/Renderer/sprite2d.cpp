@@ -69,7 +69,7 @@ void CSprite2d::EndCentred43()
     ms_fScreenYOffset = 0.0f;
 }
 
-void CSprite2d::SetHudAnchor(int32 Across, int32 Down)
+void CSprite2d::SetHudAnchor(int32 Across, int32 Down, float Scale)
 {
     if (!ms_bCentred43)
         return;
@@ -77,7 +77,7 @@ void CSprite2d::SetHudAnchor(int32 Across, int32 Down)
 
     float boxScale, boxOffset;
     Centred43Box(boxScale, boxOffset);
-    const float scale = GetHudScalePercent() / 100.0f;
+    const float scale = Scale > 0.0f ? Scale : GetHudScalePercent() / 100.0f;
     // the anchor on PC's stretched screen, and where it's drawn: in the box, or at the screen's own edge (the
     // screen's middle is the box's)
     const float anchorX = RsGlobal.screenWidth * Across * 0.5f;

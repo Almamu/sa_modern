@@ -68,6 +68,10 @@ enum
     // Other, and its Restore Defaults
     SCR_DISPLAY_HUD,
     SCR_DEFAULT_HUD,
+    // not PC's: Display > Interface's Subtitles page (the subtitles' switch, size, colour and background), and its
+    // Restore Defaults
+    SCR_DISPLAY_SUBTITLES,
+    SCR_DEFAULT_SUBTITLES,
     NUM_MENU_SCREENS,  // real name unknown: the tables' size
 };
 
@@ -184,6 +188,11 @@ enum
     // not PC's rows of Display's HUD page (Frontend_PC.cpp, CSprite2d::SetHudAnchor): HUD Aspect and HUD Scale
     MENUOPT_HUD_ASPECT,
     MENUOPT_HUD_SCALE,
+    // and the Subtitles page's (Frontend_PC.cpp's GetSubtitleSetting)
+    MENUOPT_SUBTITLE_SIZE,
+    MENUOPT_SUBTITLE_COLOUR,
+    MENUOPT_SUBTITLE_BACKGROUND,
+    MENUOPT_SUBTITLE_OPACITY,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,
