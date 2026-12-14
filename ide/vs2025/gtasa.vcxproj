@@ -344,6 +344,7 @@
     <ClCompile Include="..\..\src\Game\FrontEnd\Frontend.cpp">
     </ClCompile>
     <ClCompile Include="..\..\src\Game\FrontEnd\Frontend_PC.cpp" />
+    <ClCompile Include="..\..\src\Game\FrontEnd\Frontend_PS2.cpp" />
     <ClCompile Include="..\..\src\Game\FrontEnd\hud.cpp" />
     <ClCompile Include="..\..\src\Game\FrontEnd\hud_colour.cpp" />
     <ClCompile Include="..\..\src\Game\FrontEnd\loadingscreen.cpp" />

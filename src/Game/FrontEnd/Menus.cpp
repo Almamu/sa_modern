@@ -3,7 +3,9 @@
 // .data at 8ce008.
 #include "Menus.h"
 
-sMenuScreen aScreens[] = {
+// PC's table. Since #5680 it's one of two (Menus.h's aScreens points at the one in use): the PlayStation 2 menu
+// style's is built from it (Frontend_PS2.cpp)
+sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 0
     {"FEP_STA",
      SCR_MAIN,
@@ -61,8 +63,12 @@ sMenuScreen aScreens[] = {
          {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ONOFF_SUBTITLES, "FED_SUB", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_JUMP, "FED_ADV", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 320, 320, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 0, 320, 365, {MENU_ALIGN_CENTRE, 0}},
+         // not PC's: Menu Style, PS2 or PC (#5680; FED_MNS, sa_data_files' text; the user's request, 2026-12-13),
+         // after the other rows (307). Advanced and Restore Defaults move from PC's 320 and 365 to 340 and 370, and
+         // Back with them from 395 to 400, Display Setup > Advanced's Back
+         {MENUOPT_MENU_STYLE, "FED_MNS", TI_OPTION, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FED_ADV", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 320, 340, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 0, 320, 370, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 5
@@ -238,7 +244,7 @@ sMenuScreen aScreens[] = {
     // 23
     {"FEH_DIS",
      SCR_DISPLAY,
-     7,
+     8,  // Restore Defaults' row: PC's 7, before Display's Menu Style row (#5680)
      {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
@@ -448,3 +454,6 @@ sMenuScreen aScreens[] = {
          {MENUOPT_NONE, "", TI_ENTER, 0, 0, 0, 0, {0, 0}},
      }},
 };
+
+// the table in use (#5680): PC's until the menu style is read (Frontend_PS2.cpp's UseMenuStyleTable)
+sMenuScreen *aScreens = aScreensPC;

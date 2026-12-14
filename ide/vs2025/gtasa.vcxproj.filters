@@ -714,6 +714,9 @@
     <ClCompile Include="..\..\src\Game\FrontEnd\Frontend_PC.cpp">
       <Filter>src\Game\FrontEnd</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\FrontEnd\Frontend_PS2.cpp">
+      <Filter>src\Game\FrontEnd</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\FrontEnd\hud.cpp">
       <Filter>src\Game\FrontEnd</Filter>
     </ClCompile>

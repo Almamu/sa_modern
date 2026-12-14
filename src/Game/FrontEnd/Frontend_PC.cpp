@@ -116,6 +116,109 @@ static const int ControllerActionsAvailableInCar[NUM_REDEFINE_CAR_ACTIONS] = {CO
                                                         CONT_TURRETUP,
                                                         CONT_TURRETDOWN};
 
+// The PlayStation 2 menu style's Controller page (#5680, Frontend_PS2.cpp) names each pad button's actions as Controller
+// Setup's lists do: the actions of the list on foot or in a vehicle, and each one's text (DrawControllerSetupScreen's)
+const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount)
+{
+    *pCount = bOnFoot ? NUM_REDEFINE_FOOT_ACTIONS : NUM_REDEFINE_CAR_ACTIONS;
+    return bOnFoot ? ControllerActionsAvailableOnFoot : ControllerActionsAvailableInCar;
+}
+
+const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot)
+{
+    static const char *const Keys[NUM_OF_CLASSIC_ACTIONS] = {
+        "FEC_FIR", "FEC_FIA", "FEC_NWE", "FEC_PWE", "FEC_FOR", "FEC_BAC", "FEC_LEF", "FEC_RIG", "FEC_PLU", "FEC_PLD",
+        "FEC_COY", "FEC_CON", "FEC_GPF", "FEC_GPB", "FEC_ZIN", "FEC_ZOT", "FEC_EEX", "FEC_RSC", "FEC_RSP", "FEC_RTS",
+        "FEC_HRN", "FEC_SUB", "FEC_CMR", "FEC_JMP", "FEC_SPN", "FEC_HND", "FEC_TAR", "FEC_CRO", "FEC_ANS", "FEC_PDW",
+        "FEC_TFL", "FEC_TFR", "FEC_TFU", "FEC_TFD", "FEC_LBA", "FEC_VML", "FEC_LOL", "FEC_LOR", "FEC_LDU", "FEC_LUD",
+        NULL,      NULL,      "FEC_CEN",
+    };
+    if (!bOnFoot)
+    {
+        switch (Action)
+        {
+        case CONT_FORWARD:
+            return "FEC_ACC";
+        case CONT_BACKWARD:
+            return "FEC_BRA";
+        case CONT_CONVERSATION_YES:
+            return "FEC_TSK";
+        }
+    }
+    return Action >= 0 && Action < NUM_OF_CLASSIC_ACTIONS ? Keys[Action] : NULL;
+}
+
+// The binding behind a row of Controller Setup's lists (a CONT_* row, not an e_ControllerAction: DrawControllerBound's
+// tables), for the PlayStation 2 menu style's Controller page (#5680): the action a pad's bindings are kept for, or -1
+// where the row has none there. The pad's (m_ControlMethod's joypad) look left and right on foot
+Int32 GetControllerActionOfRow(Int32 Row, bool8 bOnFoot)
+{
+    if (bOnFoot)
+    {
+        switch (Row)
+        {
+        case CONT_FIRE: return PED_FIREWEAPON;
+        case CONT_FIRE_ALT: return PED_FIREWEAPON_ALT;
+        case CONT_NEXT_WEP: return PED_CYCLE_WEAPON_RIGHT;
+        case CONT_PREV_WEP: return PED_CYCLE_WEAPON_LEFT;
+        case CONT_CONVERSATION_YES: return CONVERSATION_YES;
+        case CONT_CONVERSATION_NO: return CONVERSATION_NO;
+        case CONT_GROUP_CONTROL_FWD: return GROUP_CONTROL_FWD;
+        case CONT_GROUP_CONTROL_BWD: return GROUP_CONTROL_BWD;
+        case CONT_FORWARD: return GO_FORWARD;
+        case CONT_BACKWARD: return GO_BACK;
+        case CONT_LEFT: return GO_LEFT;
+        case CONT_RIGHT: return GO_RIGHT;
+        case CONT_ZOOM_IN: return PED_SNIPER_ZOOM_IN;
+        case CONT_ZOOM_OUT: return PED_SNIPER_ZOOM_OUT;
+        case CONT_VEHICLE_ENTER_EXIT: return VEHICLE_ENTER_EXIT;
+        case CONT_CAMERA: return CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+        case CONT_JUMPING: return PED_JUMPING;
+        case CONT_SPRINT: return PED_SPRINT;
+        case CONT_TARGET: return PED_LOCK_TARGET;
+        case CONT_DUCK: return PED_DUCK;
+        case CONT_ANSWER_PHONE: return PED_ANSWER_PHONE;
+        case CONT_WALK: return PED_WALK;
+        case CONT_LOOKBEHIND: return PED_LOOKBEHIND;
+        case CONT_LOOKLEFT: return PED_1RST_PERSON_LOOK_LEFT;
+        case CONT_LOOKRIGHT: return PED_1RST_PERSON_LOOK_RIGHT;
+        case CONT_1RST_PERSON_LOOK_UP: return PED_1RST_PERSON_LOOK_UP;
+        case CONT_1RST_PERSON_LOOK_DN: return PED_1RST_PERSON_LOOK_DOWN;
+        case CONT_CAM_CENTRE: return PED_CENTER_CAMERA_BEHIND_PLAYER;
+        }
+        return -1;
+    }
+    switch (Row)
+    {
+    case CONT_FIRE: return VEHICLE_FIREWEAPON;
+    case CONT_FIRE_ALT: return VEHICLE_FIREWEAPON_ALT;
+    case CONT_CONVERSATION_YES: return CONVERSATION_YES;
+    case CONT_FORWARD: return VEHICLE_ACCELERATE;
+    case CONT_BACKWARD: return VEHICLE_BRAKE;
+    case CONT_LEFT: return VEHICLE_STEER_LEFT;
+    case CONT_RIGHT: return VEHICLE_STEER_RIGHT;
+    case CONT_UP: return VEHICLE_STEER_UP;
+    case CONT_DOWN: return VEHICLE_STEER_DOWN;
+    case CONT_VEHICLE_ENTER_EXIT: return VEHICLE_ENTER_EXIT;
+    case CONT_CHANGE_RADIO_STATION_UP: return VEHICLE_RADIO_STATION_UP;
+    case CONT_CHANGE_RADIO_STATION_DN: return VEHICLE_RADIO_STATION_DOWN;
+    case CONT_RADIO_TRACK_SKIP: return VEHICLE_RADIO_TRACK_SKIP;
+    case CONT_HORN: return VEHICLE_HORN;
+    case CONT_SUBMISSIONS: return TOGGLE_SUBMISSIONS;
+    case CONT_CAMERA: return CAMERA_CHANGE_VIEW_ALL_SITUATIONS;
+    case CONT_HANDBRAKE: return VEHICLE_HANDBRAKE;
+    case CONT_LOOKBEHIND: return VEHICLE_LOOKBEHIND;
+    case CONT_MOUSELOOK: return VEHICLE_MOUSELOOK;
+    case CONT_LOOKLEFT: return VEHICLE_LOOKLEFT;
+    case CONT_LOOKRIGHT: return VEHICLE_LOOKRIGHT;
+    case CONT_TURRETLEFT: return VEHICLE_TURRETLEFT;
+    case CONT_TURRETRIGHT: return VEHICLE_TURRETRIGHT;
+    case CONT_TURRETUP: return VEHICLE_TURRETDOWN;  // swapped, as DrawControllerBound has them
+    case CONT_TURRETDOWN: return VEHICLE_TURRETUP;
+    }
+    return -1;
+}
+
 // PcSaveHelper's error codes come in groups, each with its own error screen
 void CMenuManager::SaveLoadFileError_SetUpErrorScreen()
 {
@@ -870,6 +973,11 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     case MENUOPT_RESUME:
         m_field32 = true;
         break;
+    case MENUOPT_MENU_STYLE:
+        // Display's Menu Style row (#5680): PS2 or PC, either way round; kept at once, as the registry's rows are
+        SetMenuStylePS2(!GetMenuStylePS2());
+        PS2MenuStyleSwitched();
+        break;
     case MENUOPT_DEFAULT:
         SetDefaultPreferences(aScreens[CurrentScreen].m_aEntries[2].m_nTargetMenu);
 
@@ -881,6 +989,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             SetVerticalSync(true);
             SetDiscordPresence(true);
             SetSmoothGradients(true);
+            // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes
+            // on in the PS2's, on its Display page
+            if (!GetMenuStylePS2())
+            {
+                SetMenuStylePS2(true);
+                PS2MenuStyleSwitched();
+            }
             break;
         case SCR_DISPLAY_ADVANCED:
             SetFxaaSetting(false);  // the default, off, as the level's
@@ -2562,6 +2677,10 @@ void CMenuManager::UserInput()
     if (DisplayWarningScreenForUserTrackScanning || DisplayWarningScreenForUnboundControls)
         return;
 
+    // the PlayStation 2 menu style (#5680, Frontend_PS2.cpp): its table, and its tabs and pages' own input
+    if (UseMenuStyleTable() && PS2UserInput())
+        return;
+
     Int8 LeftRight;
     bool8 GoDownMenu, GoUpMenu, EnterMenuOption, GoBackOneMenu;
 
@@ -2845,7 +2964,7 @@ void CMenuManager::UserInput()
     {
         if (CurrentScreen == SCR_AUDIO || CurrentScreen == SCR_AUDIO_MP3 || CurrentScreen == SCR_DISPLAY ||
             CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_CONTROLLER_CONFIG_PC ||
-            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS)
+            CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS)
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

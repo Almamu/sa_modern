@@ -167,6 +167,10 @@ CMenuManager::CMenuManager()
     NEW_MAP_SCALE = MAP_MIN_SCALE;
     MAP_OFFSET_X = MAP_CENTRE_X;
     MAP_OFFSET_Y = MAP_CENTRE_Y;
+    // the PlayStation 2 menu style's (#5680)
+    m_bPS2TabLevel = false;
+    m_nPS2Page = SCR_MAP;
+    m_nPS2Tabs = 0;
 }
 
 void CMenuManager::Initialise()
@@ -203,6 +207,9 @@ void CMenuManager::Initialise()
     {
         CurrentScreen = SCR_MAIN;
         InOptionsMenu = true;
+        // the PlayStation 2 menu style (#5680): its tabs open on the Map page in a game, as the PS2's Initialise
+        // (0x2335C0), and on the Game page at start-up
+        m_nPS2Page = m_MainMenu ? SCR_GAME : SCR_MAP;
         oldMousePosX = 0;
         oldMousePosY = 0;
         DisplayTheMouse = false;
@@ -421,6 +428,9 @@ void CMenuManager::DrawFrontEnd()
     MenuIsAbleToQuit = true;
     if (AudioEngine.IsRadioRetuneInProgress())
         MenuIsAbleToQuit = false;
+    // the PlayStation 2 menu style (#5680): its table, and its tabs where PC's menu opens on its pause or main menu
+    if (UseMenuStyleTable())
+        PS2ResolveMainScreen();
     if (CurrentScreen == SCR_MAIN)
     {
         if (m_MainMenu)
@@ -437,6 +447,13 @@ void CMenuManager::DrawBackground()
 {
     if (!TexturesLoaded)
         return;
+
+    // the PlayStation 2 menu style's pages (#5680, Frontend_PS2.cpp): their own backgrounds, tabs and helper text
+    if (PS2DrawPage())
+    {
+        DrawBackgroundOverlays();
+        return;
+    }
 
     static uint8 backgroundToDraw;
 
@@ -540,6 +557,13 @@ void CMenuManager::DrawBackground()
         break;
     }
 
+    DrawBackgroundOverlays();
+}
+
+// PC's DrawBackground's end, its own since #5680 so that the PlayStation 2 menu style's pages draw it too: the warning
+// screens over the menu, and the mouse pointer
+void CMenuManager::DrawBackgroundOverlays()
+{
     if (DisplayWarningScreenForUnboundControls)
     {
         static UInt32 LastFrame = GETTIMEINMILLISECONDS();
@@ -733,6 +757,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             CFont::SetFontStyle(FO_FONT_STYLE_BANK);
             CFont::SetScale(StretchX(MENU_TITLE_SCALE_X), StretchY(MENU_TITLE_SCALE_Y));
             CFont::SetEdge(1);
+            // the PlayStation 2 menu style's pages (#5680): the PS2's larger title, with a thicker edge (0x2345C8)
+            if (PS2IsPage(CurrentScreen))
+            {
+                CFont::SetScale(StretchX(1.7f), StretchY(3.1f));
+                CFont::SetEdge(2);
+            }
             CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
             CFont::SetDropColor(HudColour.GetRGBA(HUD_COLOUR_BLACK));
             CFont::PrintString(StretchX(MENU_TITLE_X), StretchY(MENU_TITLE_Y), TheText.Get(aScreens[CurrentScreen].m_szTitle));
@@ -1068,6 +1098,25 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                     pExtraString = TheText.Get("FEM_ON");
                 else
                     pExtraString = TheText.Get("FEM_OFF");
+                break;
+            // the PlayStation 2 menu style's Controller page (#5680), whose rows PC's table doesn't have: the PS2's
+            // texts for them (0x2351D8, 0x235238)
+            case MENUOPT_ONOFF_CONTDISPLAY:
+                if (m_DisplayControllerOnFoot)
+                    pExtraString = TheText.Get("FEC_ONF");
+                else
+                    pExtraString = TheText.Get("FEC_INC");
+                break;
+            case MENUOPT_ONOFF_INVERT_CONTROLS:
+                if (!CPad::bInvertLook4Pad)
+                    pExtraString = TheText.Get("FEM_ON");
+                else
+                    pExtraString = TheText.Get("FEM_OFF");
+                break;
+            case MENUOPT_MENU_STYLE:
+                // Display's Menu Style row (#5680): "PS2" or "PC", the same in every language, so with no GXT key
+                AsciiToGxtChar(GetMenuStylePS2() ? "PS2" : "PC", PrintString);
+                pExtraString = PrintString;
                 break;
             case MENUOPT_ONOFF_SMOOTH_GRADIENTS:
             {
@@ -1436,13 +1485,31 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_CONTROLLER_CONFIG_PC:
     case SCR_CONTROLLER_MOUSESETTINGS:
     case SCR_CONTROLLER_JOYPADSETTINGS:
-        DisplayHelperText(NULL);
+        // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp)
+        if (!PS2IsPage(CurrentScreen))
+            DisplayHelperText(NULL);
         break;
     }
 }
 
 void CMenuManager::PrintRadioStationList()
 {
+    // the PlayStation 2 menu style's Audio page (#5680): the PS2's heights, sizes and fade (0x235C80), below its radio
+    // row. The PS2's icons are 52 apart for its 11 stations; PC's 12th, user tracks, needs PC's 47 to stay on screen
+    if (PS2IsPage(CurrentScreen))
+    {
+        for (uint8 c = RS_CLASSIC_HIP_HOP; c < RS_OFF; c++)
+        {
+            if (m_PrefsRadioStation != c)
+                FrontEndSprites[c].Draw(StretchX(47 * (c - 1) + 44), StretchY(294.0f), StretchX(40.0f), StretchY(40.0f),
+                                        CRGBA(255, 255, 255, 70));
+        }
+        if (m_PrefsRadioStation > 0 && m_PrefsRadioStation < RS_OFF)
+            FrontEndSprites[m_PrefsRadioStation].Draw(StretchX(47 * (m_PrefsRadioStation - 1) + 32), StretchY(284.0f),
+                                                      StretchX(65.0f), StretchY(65.0f), CRGBA(255, 255, 255, 255));
+        return;
+    }
+
     for (uint8 c = RS_CLASSIC_HIP_HOP; c < RS_OFF; c++)
     {
         if (m_PrefsRadioStation != c)
@@ -2217,6 +2284,9 @@ static bool PadStartJustDown()
     }
     return true;
 }
+
+// the same for the PlayStation 2 menu style's tabs and pages (#5680, Frontend_PS2.cpp), where Start resumes the game
+bool PadStartJustDownForMenu() { return PadStartJustDown(); }
 
 // PC only: Android's is empty. PC's test is the keyboard's Escape alone; with SDL's pads (the ports, and the Windows
 // exes since #5638) the pad's Start works as it does (#5547)

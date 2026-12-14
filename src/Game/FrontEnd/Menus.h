@@ -52,6 +52,10 @@ enum
     SCR_PAUSEMENU,
     SCR_MAIN,
     SCR_QUITTING_TO_OS,
+    // not PC's: the PlayStation 2 menu style's Controller page (#5680; the PS2's screen 24, FEH_CON), which PC's
+    // table leaves empty
+    SCR_PS2_CONTROLS,
+    NUM_MENU_SCREENS,  // real name unknown: the tables' size
 };
 
 // a menu screen's entries, and the length of a screen's title and an entry's GXT key (JumpToGenericMessageScreen
@@ -159,6 +163,7 @@ enum
     MENUOPT_ONOFF_DISCORD,  // Display Setup > Advanced's Discord Presence row (discord_presence.cpp), not PC's
     MENUOPT_ONOFF_SMOOTH_GRADIENTS,  // Display Setup > Advanced's Smooth Gradients row (Frontend_PC.cpp), not PC's
     MENUOPT_ONOFF_VIBRATION,  // Controller Setup's Vibration row: PC's m_PrefsUseVibration (Frontend_PC.cpp), not PC's row
+    MENUOPT_MENU_STYLE,  // Display's Menu Style row, PS2 or PC (Frontend_PS2.cpp, #5680), not PC's
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,
@@ -180,4 +185,7 @@ enum
     TI_OPTION,
 };
 
-extern "C" sMenuScreen aScreens[];
+// The menus' screens: PC's table (Menus.cpp), or with the PlayStation 2 menu style (#5680) the PS2 one
+// (Frontend_PS2.cpp), which is PC's with the PS2's pages in place of PC's. aScreens points at the one in use
+extern "C" sMenuScreen aScreensPC[NUM_MENU_SCREENS];
+extern "C" sMenuScreen *aScreens;

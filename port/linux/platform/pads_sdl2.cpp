@@ -305,6 +305,17 @@ int PortPadFamily(int index)
 {
     if (index < 0 || index >= (int)pads.size() || !pads[index].controller)
         return PORT_PAD_FAMILY_NONE;
+    // a test's: $GTASA_PORT_TEST_PAD_FAMILY names the family the test pads are taken for (xbox360, xboxone, ps3, ps4,
+    // ps5, switch, joycon), so the prompts can be seen with each family's glyphs (#5680): SDL takes a virtual pad's
+    // type as unknown, whatever ids it's given
+    static const char *testFamily = getenv("GTASA_PORT_TEST_PAD") ? getenv("GTASA_PORT_TEST_PAD_FAMILY") : NULL;
+    if (testFamily) {
+        static const char *const names[] = {"xbox360", "xboxone", "ps3", "ps4", "ps5", "switch", "joycon"};
+        for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++) {
+            if (!strcmp(testFamily, names[i]))
+                return PORT_PAD_FAMILY_XBOX360 + i;
+        }
+    }
     switch ((int)SDL_GameControllerGetType(pads[index].controller)) {
     case SDL_CONTROLLER_TYPE_XBOX360:
         return PORT_PAD_FAMILY_XBOX360;
