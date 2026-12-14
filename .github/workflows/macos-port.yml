@@ -52,6 +52,9 @@ jobs:
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    # GitHub's Intel runners time out in the Homebrew step now and then (v0.2.5): an x86_64 failure mustn't take the
+    # arm64 build down with it, so release.yml can still ship the arm64 .app alone (its release job checks which)
+    continue-on-error: ${{ matrix.arch == 'x86_64' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -155,6 +158,8 @@ jobs:
   universal:
     name: universal
     needs: build
+    # no x86_64 .app (see build's continue-on-error): no universal one either, and release.yml takes the arm64 .app
+    continue-on-error: true
     if: ${{ inputs.universal != false }}
     runs-on: macos-15
     timeout-minutes: 20

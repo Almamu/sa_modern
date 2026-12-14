@@ -318,6 +318,12 @@ jobs:
 
   release:
     needs: [version, scm, windows, linux, macos]
+    # macOS: the universal .app when both architectures built; when GitHub's Intel runner fails (its Homebrew step
+    # timing out, as on v0.2.5) the release still goes out with the arm64 .app alone (the owner's call, 2026-12-15).
+    # Everything else must have built
+    if: >-
+      ${{ !cancelled() && needs.version.result == 'success' && needs.scm.result == 'success' &&
+          needs.windows.result == 'success' && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -339,12 +345,9 @@ jobs:
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
-          name: gtasa-pc-universal
+          pattern: gtasa-pc-*
           path: ${{ runner.temp }}/macos
-      - uses: actions/download-artifact@v4
-        with:
-          name: gtasa-pc-universal-dsym
-          path: ${{ runner.temp }}/macos
+          merge-multiple: true
       - uses: actions/download-artifact@v4
         with:
           name: scm
@@ -352,17 +355,23 @@ jobs:
 
       - name: The assets
         run: |
-          cp "$RUNNER_TEMP/macos/gtasa-pc-universal.zip" "dist/gtasa-pc-$VERSION-macos-universal.zip"
-          cp "$RUNNER_TEMP/macos/gtasa-pc-universal-dsym.zip" "dist/gtasa-pc-$VERSION-macos-universal-debug.zip"
+          # the universal .app, else the arm64 one alone (the Intel build failed: see the job's if)
+          if [ -f "$RUNNER_TEMP/macos/gtasa-pc-universal.zip" ]; then mac=universal
+          elif [ -f "$RUNNER_TEMP/macos/gtasa-pc-arm64.zip" ]; then mac=arm64
+            echo "::warning::no universal macOS .app (the x86_64 build failed): releasing the arm64 .app alone"
+          else echo "::error::no macOS .app at all"; exit 1; fi
+          echo "MACOS_ASSET=macos-$mac" >> "$GITHUB_ENV"
+          cp "$RUNNER_TEMP/macos/gtasa-pc-$mac.zip" "dist/gtasa-pc-$VERSION-macos-$mac.zip"
+          cp "$RUNNER_TEMP/macos/gtasa-pc-$mac-dsym.zip" "dist/gtasa-pc-$VERSION-macos-$mac-debug.zip"
           # the scripts and the data files beside the .app (macos-port.yml's zip is the .app alone)
-          (cd "$RUNNER_TEMP/scm" && zip -qr9 "$GITHUB_WORKSPACE/dist/gtasa-pc-$VERSION-macos-universal.zip" .)
-          expected="windows-x86.zip windows-x64.zip macos-universal.zip macos-universal-debug.zip"
+          (cd "$RUNNER_TEMP/scm" && zip -qr9 "$GITHUB_WORKSPACE/dist/gtasa-pc-$VERSION-macos-$mac.zip" .)
+          expected="windows-x86.zip windows-x64.zip macos-$mac.zip macos-$mac-debug.zip"
           for arch in x86-64 i386 aarch64; do expected="$expected linux-$arch.tar.xz linux-$arch-debug.tar.xz"; done
           for asset in $expected; do
             [ -f "dist/gtasa-pc-$VERSION-$asset" ] || { echo "::error::no gtasa-pc-$VERSION-$asset"; exit 1; }
           done
           # every player archive has the fixed scripts and the data files, the same files
-          for asset in windows-x86.zip windows-x64.zip macos-universal.zip linux-x86-64.tar.xz linux-i386.tar.xz linux-aarch64.tar.xz; do
+          for asset in windows-x86.zip windows-x64.zip macos-$mac.zip linux-x86-64.tar.xz linux-i386.tar.xz linux-aarch64.tar.xz; do
             case "$asset" in
               *.zip) list=$(unzip -Z1 "dist/gtasa-pc-$VERSION-$asset") ;;
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
