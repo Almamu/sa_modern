@@ -53,7 +53,7 @@ float HudWideScreenScale()
 {
     // the 2D transform is on (CSprite2d::BeginCentred43): what's drawn is laid out stretched, as PC's, and the
     // transform makes it 4:3, so nothing is narrowed twice
-    if (CSprite2d::ms_fScreenXScale != 1.0f)
+    if (CSprite2d::ms_bCentred43)
         return 1.0f;
 
     const float scale = CDraw::GetWideScreenScale();

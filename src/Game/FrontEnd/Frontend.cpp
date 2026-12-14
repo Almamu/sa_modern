@@ -493,6 +493,8 @@ void CMenuManager::DrawBackground()
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683), with Display Setup's and Advanced's
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
+    case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
+    case SCR_DISPLAY_SUBTITLES:
         backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
         break;
     default:
@@ -1137,6 +1139,53 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = PrintString;
                 break;
             }
+            // Display's HUD page (Frontend_PC.cpp): HUD Aspect's "4:3" (the same in every language, so with no GXT key)
+            // or PC's Widescreen row's text, and HUD Scale's percentage
+            case MENUOPT_HUD_ASPECT:
+                if (GetHudWidescreen())
+                    pExtraString = TheText.Get("FED_WIS");
+                else
+                {
+                    AsciiToGxtChar("4:3", PrintString);
+                    pExtraString = PrintString;
+                }
+                break;
+            case MENUOPT_HUD_SCALE:
+            {
+                char scaleText[16];
+                sprintf(scaleText, "%d%%", (int)GetHudScalePercent());
+                AsciiToGxtChar(scaleText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
+            // Display > Interface > Subtitles' rows (Frontend_PC.cpp): the size in percent, the colours' names
+            case MENUOPT_SUBTITLE_SIZE:
+            case MENUOPT_SUBTITLE_OPACITY:
+            {
+                char percentText[16];
+                sprintf(percentText, "%d%%",
+                        (int)GetSubtitleSetting(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction ==
+                                                        MENUOPT_SUBTITLE_SIZE
+                                                    ? SUBTITLE_SETTING_SIZE
+                                                    : SUBTITLE_SETTING_OPACITY));
+                AsciiToGxtChar(percentText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
+            case MENUOPT_SUBTITLE_COLOUR:
+            {
+                static const char *const ColourKeys[NUM_SUBTITLE_COLOURS] = {"FED_CL0", "FED_CL1", "FED_CL2",
+                                                                              "FED_CL3", "FED_CL4", "FED_CL5"};
+                pExtraString = TheText.Get((char *)ColourKeys[GetSubtitleSetting(SUBTITLE_SETTING_COLOUR)]);
+                break;
+            }
+            case MENUOPT_SUBTITLE_BACKGROUND:
+            {
+                static const char *const BackgroundKeys[NUM_SUBTITLE_BACKGROUNDS] = {"FEM_OFF", "FED_CL6", "FED_CL7",
+                                                                                      "FED_CL8"};
+                pExtraString = TheText.Get((char *)BackgroundKeys[GetSubtitleSetting(SUBTITLE_SETTING_BACKGROUND)]);
+                break;
+            }
             case MENUOPT_MENU_STYLE:
                 // Display's Menu Style row (#5680): "PS2" or "PC", the same in every language, so with no GXT key
                 AsciiToGxtChar(GetMenuStylePS2() ? "PS2" : "PC", PrintString);
@@ -1508,6 +1557,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_DISPLAY_SCREEN:  // Display's pages (#5683)
     case SCR_DISPLAY_INTERFACE:
     case SCR_DISPLAY_OTHER:
+    case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
+    case SCR_DISPLAY_SUBTITLES:
         // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp),
         // but its Display pages' apply and defaults messages (#5683), which are PC's rows' own
         if (!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))

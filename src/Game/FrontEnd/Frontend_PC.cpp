@@ -30,6 +30,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../Maths/Maths.h"
 #include "../Renderer/font.h"
 #include "hud_colour.h"
+#include "hud.h"  // Display > Interface > Subtitles' settings
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/sprite2d.h"
 #include "../SaveLoad/pcsave.h"
@@ -780,6 +781,136 @@ static void SetSmoothGradients(bool8 on)
     WriteRegistryString("SmoothGradients", on ? "1" : "0");
 }
 
+// Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the default: the HUD in the 4:3 box in the
+// middle, #5554) or Widescreen (1: each element at the screen's own edge, at its 4:3 shape), and HUD Scale, 50% to
+// 150% in steps of 10 (100 the default), around each element's anchor (CSprite2d::SetHudAnchor, which reads them every
+// frame, so a change shows at once). Kept in sa.ini, [Display] HudAspect and HudScale; a sa.ini without them gets the
+// defaults written, so the choice is there to find. A scale off the steps (sa.ini's own) is kept, clamped to 50-150
+#define HUD_SCALE_LOWEST 50
+#define HUD_SCALE_HIGHEST 150
+#define HUD_SCALE_STEP 10
+static int32 ClampHudScale(int32 percent)
+{
+    return percent < HUD_SCALE_LOWEST ? HUD_SCALE_LOWEST : percent > HUD_SCALE_HIGHEST ? HUD_SCALE_HIGHEST : percent;
+}
+static int8 ChosenHudAspect = -1;  // sa.ini's, read once
+static int16 ChosenHudScale = -1;
+
+bool8 GetHudWidescreen()
+{
+    if (ChosenHudAspect < 0)
+    {
+        int32 value;
+        ChosenHudAspect = 0;
+        if (!ReadRegistryNumber("HudAspect", &value))
+            WriteRegistryString("HudAspect", "0");
+        else if (value == 1)
+            ChosenHudAspect = 1;
+    }
+    return ChosenHudAspect != 0;
+}
+
+static void SetHudWidescreen(bool8 on)
+{
+    ChosenHudAspect = on ? 1 : 0;
+    WriteRegistryString("HudAspect", on ? "1" : "0");
+}
+
+int32 GetHudScalePercent()
+{
+    if (ChosenHudScale < 0)
+    {
+        int32 value;
+        ChosenHudScale = 100;
+        if (!ReadRegistryNumber("HudScale", &value))
+            WriteRegistryString("HudScale", "100");
+        else
+            ChosenHudScale = (int16)ClampHudScale(value);
+    }
+    return ChosenHudScale;
+}
+
+static void SetHudScalePercent(int32 percent)
+{
+    char text[8];
+    ChosenHudScale = (int16)ClampHudScale(percent);
+    sprintf(text, "%d", (int)ChosenHudScale);
+    WriteRegistryString("HudScale", text);
+}
+
+// HUD Scale's row: a step of 10 left or right (Enter steps right), from the step below or above an off-step value,
+// round from the highest to the lowest and back
+static void ChangeHudScale(int8 direction)
+{
+    int32 percent = GetHudScalePercent();
+    if (direction > 0)
+        percent = percent >= HUD_SCALE_HIGHEST ? HUD_SCALE_LOWEST : (percent / HUD_SCALE_STEP + 1) * HUD_SCALE_STEP;
+    else
+        percent = percent <= HUD_SCALE_LOWEST ? HUD_SCALE_HIGHEST
+                                              : (percent + HUD_SCALE_STEP - 1) / HUD_SCALE_STEP * HUD_SCALE_STEP - HUD_SCALE_STEP;
+    SetHudScalePercent(percent);
+}
+
+// Display > Interface > Subtitles' page (the user's request, 2026-12-14): the subtitles' size, independent of HUD
+// Scale (50% to 200% in steps of 10, 100 the default), their text colour (SUBTITLE_COLOUR_*, white PC's), a box
+// behind them (off, PC's, or a colour) and that box's opacity (25% to 100% in steps of 25, 75 the default). They're
+// the brief messages' (CHud::DrawSubtitles): the speech in cutscenes and in play and the mission text alike, one
+// channel in PC's code. Kept in sa.ini, [Display] SubtitleSize, SubtitleColour, SubtitleBackground and
+// SubtitleOpacity, the defaults written when missing; read every frame, so a change shows at once
+struct SubtitleSetting
+{
+    const char *pName;  // sa.ini's key (through the registry functions)
+    int32 Lowest, Highest, Step, Default;
+    int32 Chosen;  // -1 until read
+};
+static SubtitleSetting SubtitleSettings[SUBTITLE_SETTING_COUNT] = {
+    {"SubtitleSize", 50, 200, 10, 100, -1},
+    {"SubtitleColour", 0, NUM_SUBTITLE_COLOURS - 1, 1, SUBTITLE_COLOUR_WHITE, -1},
+    {"SubtitleBackground", 0, NUM_SUBTITLE_BACKGROUNDS - 1, 1, SUBTITLE_BACKGROUND_OFF, -1},
+    {"SubtitleOpacity", 25, 100, 25, 75, -1},
+};
+
+int32 GetSubtitleSetting(int32 Setting)
+{
+    SubtitleSetting &s = SubtitleSettings[Setting];
+    if (s.Chosen < 0)
+    {
+        int32 value;
+        char text[16];
+        s.Chosen = s.Default;
+        if (!ReadRegistryNumber(s.pName, &value))
+        {
+            sprintf(text, "%d", (int)s.Default);
+            WriteRegistryString(s.pName, text);
+        }
+        else
+            s.Chosen = value < s.Lowest ? s.Lowest : value > s.Highest ? s.Highest : value;
+    }
+    return s.Chosen;
+}
+
+static void SetSubtitleSetting(int32 Setting, int32 value)
+{
+    SubtitleSetting &s = SubtitleSettings[Setting];
+    char text[16];
+    s.Chosen = value < s.Lowest ? s.Lowest : value > s.Highest ? s.Highest : value;
+    sprintf(text, "%d", (int)s.Chosen);
+    WriteRegistryString(s.pName, text);
+}
+
+// a row's step left or right (Enter steps right), round from the highest to the lowest and back; an off-step value
+// (sa.ini's own) goes to the step below or above
+static void ChangeSubtitleSetting(int32 Setting, int8 direction)
+{
+    const SubtitleSetting &s = SubtitleSettings[Setting];
+    int32 value = GetSubtitleSetting(Setting) - s.Lowest;
+    if (direction > 0)
+        value = value + s.Lowest >= s.Highest ? 0 : (value / s.Step + 1) * s.Step;
+    else
+        value = value <= 0 ? s.Highest - s.Lowest : (value + s.Step - 1) / s.Step * s.Step - s.Step;
+    SetSubtitleSetting(Setting, value + s.Lowest);
+}
+
 // Display Setup > Advanced's "Discord Presence" row (#5599; port/linux/platform/discord_presence.cpp, which keeps
 // it in sa.ini, [Game] DiscordPresence)
 bool8 GetDiscordPresence();
@@ -890,12 +1021,6 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
     case SCR_DISPLAY_INTERFACE:
         m_field3c = BRIGHTNESS_DEFAULT;
         gamma.setGamma(GAMMA_DEFAULT, true);
-        m_PrefsDisplayHud = true;
-        m_field24 = 0;
-        m_PrefsShowLegend = false;
-        for (int32 i = 0; i < NUM_MAP_LEGEND_GROUPS; i++)
-            m_field45[i] = true;
-        m_PrefsShowSubtitles = false;
         // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes on in
         // the PS2's, on its Interface page (MENUOPT_DEFAULT goes there). Not the language, which PC's reset kept
         if (!GetMenuStylePS2())
@@ -908,6 +1033,20 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         SetDiscordPresence(true);
         CLoadingScreen::SetSkipIntroSetting(true);  // on by default (the user's choice, 2026-12-14)
         m_PrefsSavePhotosToGallery = true;
+        break;
+    case SCR_DISPLAY_SUBTITLES:
+        m_PrefsShowSubtitles = false;  // PC's Display Setup default (Interface's row before the Subtitles page)
+        for (int32 i = 0; i < SUBTITLE_SETTING_COUNT; i++)
+            SetSubtitleSetting(i, SubtitleSettings[i].Default);
+        break;
+    case SCR_DISPLAY_HUD:
+        m_PrefsDisplayHud = true;  // HUD Mode, Radar Mode and Legend (Interface's before the HUD page): PC's defaults
+        m_field24 = 0;
+        m_PrefsShowLegend = false;
+        for (int32 i = 0; i < NUM_MAP_LEGEND_GROUPS; i++)
+            m_field45[i] = true;
+        SetHudWidescreen(false);
+        SetHudScalePercent(100);
         break;
     }
 }
@@ -982,6 +1121,26 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_SKIP_INTRO:
         CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
+        break;
+    // Display's HUD page: kept in sa.ini at once, and drawn so from the next frame
+    case MENUOPT_HUD_ASPECT:
+        SetHudWidescreen(!GetHudWidescreen());
+        break;
+    case MENUOPT_HUD_SCALE:
+        ChangeHudScale(LeftRight < 0 ? -1 : 1);
+        break;
+    // the Subtitles page's: kept in sa.ini at once, and drawn so from the next frame
+    case MENUOPT_SUBTITLE_SIZE:
+        ChangeSubtitleSetting(SUBTITLE_SETTING_SIZE, LeftRight < 0 ? -1 : 1);
+        break;
+    case MENUOPT_SUBTITLE_COLOUR:
+        ChangeSubtitleSetting(SUBTITLE_SETTING_COLOUR, LeftRight < 0 ? -1 : 1);
+        break;
+    case MENUOPT_SUBTITLE_BACKGROUND:
+        ChangeSubtitleSetting(SUBTITLE_SETTING_BACKGROUND, LeftRight < 0 ? -1 : 1);
+        break;
+    case MENUOPT_SUBTITLE_OPACITY:
+        ChangeSubtitleSetting(SUBTITLE_SETTING_OPACITY, LeftRight < 0 ? -1 : 1);
         break;
     case MENUOPT_ONOFF_VIBRATION:
         SetVibration(!m_PrefsUseVibration);  // the pad's vibration (#5638), kept in sa.ini
@@ -1142,6 +1301,8 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         case SCR_DISPLAY_ADVANCED:
         case SCR_DISPLAY_INTERFACE:
         case SCR_DISPLAY_OTHER:
+        case SCR_DISPLAY_HUD:
+        case SCR_DISPLAY_SUBTITLES:
             // Display's pages (#5683): each one's own settings (PC's Display Setup's Restore Defaults reset them all)
             SetDisplayPageDefaults(DefaultsScreen);
             break;
@@ -3134,7 +3295,8 @@ void CMenuManager::UserInput()
             CurrentScreen == SCR_DISPLAY_ADVANCED || CurrentScreen == SCR_CONTROLLER_CONFIG_PC ||
             CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS ||
             CurrentScreen == SCR_DISPLAY_SCREEN || CurrentScreen == SCR_DISPLAY_INTERFACE ||
-            CurrentScreen == SCR_DISPLAY_OTHER)
+            CurrentScreen == SCR_DISPLAY_OTHER || CurrentScreen == SCR_DISPLAY_HUD ||
+            CurrentScreen == SCR_DISPLAY_SUBTITLES)
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

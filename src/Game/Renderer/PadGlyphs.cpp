@@ -251,7 +251,8 @@ Int32 CPadGlyphs::GlyphOfToken(UInt8 Character)
 float CPadGlyphs::Width(float ScaleY)
 {
     const float PAD_GLYPH_SIZE = 17.0f;  // CFont's BUTTON_SPRITE_BOTTOM - BUTTON_SPRITE_TOP
-    return ScaleY * PAD_GLYPH_SIZE / CSprite2d::ms_fScreenXScale;
+    // narrowed by the x scale over the y scale (HUD Scale scales both alike), so square on the screen
+    return ScaleY * PAD_GLYPH_SIZE * CSprite2d::ms_fScreenYScale / CSprite2d::ms_fScreenXScale;
 }
 
 void CPadGlyphs::Draw(Int32 Glyph, const CRect &Rect, UInt8 Alpha)

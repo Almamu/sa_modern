@@ -65,8 +65,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 320, 152, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},  // HUD (not PC's)
          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 290, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 0, 320, 315, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 5
     {"FEH_MAP",
@@ -301,7 +302,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // reached from Display's Interface page since #5683 (PC's Options' fourth row before)
     {"FEH_LAN",
      SCR_DISPLAY_INTERFACE,
-     6,
+     3,
      {
          {MENUOPT_LANGUAGE_ENGLISH, "FEL_ENG", TI_ENTER, SCR_LANGUAGE, 0, 320, 132, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_LANGUAGE_SPANISH, "FEL_SPA", TI_ENTER, SCR_LANGUAGE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
@@ -466,21 +467,20 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 0, 320, 300, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
      }},
-    // 46: Display's Interface page: PC's Display Setup's Brightness (first, by its slider: SLIDER_Y), HUD Mode, Radar
-    // Mode, Legend and Subtitles, Menu Style (#5680), and PC's Language screen (Options' row before). Restore Defaults
-    // and Back a row lower than the other pages', below the seventh row
+    // 46: Display's Interface page: PC's Display Setup's Brightness (first, by its slider: SLIDER_Y), Legend and
+    // Subtitles, Menu Style (#5680), and PC's Language screen (Options' row before). HUD Mode and Radar Mode are the
+    // HUD page's, and Subtitles leads to the Subtitles page (the user's choices, 2026-12-14)
     {"FED_IFC",
      SCR_DISPLAY,
      2,
      {
          {MENUOPT_SLIDER_BRIGHTNESS, "FED_BRI", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_RADAR_MODE, "FED_RDR", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_LEGEND, "MAP_LEG", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_ONOFF_SUBTITLES, "FED_SUB", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         // HUD Mode, Radar Mode and Legend are the HUD page's, and Subtitles leads to its own page (the user's
+         // choices, 2026-12-14)
+         {MENUOPT_JUMP, "FED_STP", TI_ENTER, SCR_DISPLAY_SUBTITLES, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_MENU_STYLE, "FED_MNS", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_JUMP, "FEH_LAN", TI_ENTER, SCR_LANGUAGE, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_INTERFACE, 0, 320, 355, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_INTERFACE, 0, 320, 265, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
      }},
     // 47: Display's Other page (FED_BL4, PC's own "Other"): the game's settings that aren't the picture's or the
@@ -488,7 +488,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // sa.ini's only before) and PC's Store Gallery Photos (Display Setup's)
     {"FED_BL4",
      SCR_DISPLAY,
-     3,
+     4,  // Display's fifth row since the HUD page (#5683's fourth)
      {
          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_OTHER, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
          {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
@@ -507,7 +507,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      }},
     {"FED_IFC",
      SCR_DISPLAY_INTERFACE,
-     7,
+     4,
      {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
@@ -520,6 +520,55 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_OTHER, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
          {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_OTHER, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 51: Display's HUD page (FED_HPG; the user's request and layout, 2026-12-14): PC's HUD Mode and Radar Mode
+    // (Interface's before), and not PC's, HUD Aspect, 4:3 (the HUD in the 4:3 box in the middle, #5554) or Widescreen
+    // (at the screen's edges), and HUD Scale, 50% to 150% (CSprite2d::SetHudAnchor; the menus' text too); and PC's
+    // Legend, with Radar Mode. Its Display row is fourth, so Display's Back is 25 lower than #5683's 290
+    {"FED_HPG",
+     SCR_DISPLAY,
+     3,
+     {
+         {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY_HUD, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_RADAR_MODE, "FED_RDR", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_ONOFF_LEGEND, "MAP_LEG", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_HUD_ASPECT, "FED_HAS", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_HUD_SCALE, "FED_HSC", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_HUD, 0, 320, 330, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 52: the HUD page's Restore Defaults, as the other pages'
+    {"FED_HPG",
+     SCR_DISPLAY_HUD,
+     5,
+     {
+         {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_HUD, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_HUD, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 53: Display > Interface's Subtitles page (FED_STP; the user's request, 2026-12-14): PC's Subtitles switch
+    // (Interface's row before), and not PC's, the subtitles' Size (50% to 200%, independent of HUD Scale), Colour,
+    // Background (off or a colour) and its Opacity (CHud::DrawSubtitles)
+    {"FED_STP",
+     SCR_DISPLAY_INTERFACE,
+     1,
+     {
+         {MENUOPT_ONOFF_SUBTITLES, "FED_SUB", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 57, 127, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_SUBTITLE_SIZE, "FED_SSZ", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_SUBTITLE_COLOUR, "FED_SCL", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_SUBTITLE_BACKGROUND, "FED_SBG", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_SUBTITLE_OPACITY, "FED_SOP", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_SUBTITLES, 0, 320, 330, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0, 0, {MENU_ALIGN_CENTRE, 0}},
+     }},
+    // 54: the Subtitles page's Restore Defaults
+    {"FED_STP",
+     SCR_DISPLAY_SUBTITLES,
+     5,
+     {
+         {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0, {0, 0}},
+         {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_SUBTITLES, 0, 320, 215, {MENU_ALIGN_CENTRE, 0}},
+         {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_SUBTITLES, 0, 320, 240, {MENU_ALIGN_CENTRE, 0}},
      }},
 };
 
