@@ -38,6 +38,13 @@
 #include "../Control/cheat.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/AEAudioHardware.h"
+#include "gtasamf/embed.h"
+#ifndef GTASA_VERSION
+#define GTASA_VERSION "unknown"
+#endif
+#ifndef GTASA_REVISION
+#define GTASA_REVISION "unknown"
+#endif
 #include "../Animation/CutsceneMgr.h"
 #include "../Control/replay.h"
 // Direct3D 9's strmif.h (the Windows SDK's): its one EXTERN_GUID, IID_IAMFilterGraphCallback, is defined
@@ -4158,6 +4165,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         return FALSE;
     }
 
+    // not PC's: gtasamf, the modding framework, is built into the game (no ASI loader): started before the game's
+    // own initialisation, stopped at the end (and by atexit on the early returns). It never stops the game.
+    {
+        gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION, NULL};
+        gtasamf_embed_start(&gtasamfHost);
+    }
+
     if (RsEventHandler(rsINITIALIZE, NULL) == rsEVENTERROR)
     {
         return FALSE;
@@ -4520,6 +4534,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     RsEventHandler(rsRWTERMINATE, NULL);
     DestroyWindow((HWND)PSGLOBAL(m_field0));
     RsEventHandler(rsTERMINATE, NULL);
+    gtasamf_embed_stop();
     free(argv);
     ShowCursor(TRUE);
     SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &savedStickyKeys, SPIF_SENDCHANGE);

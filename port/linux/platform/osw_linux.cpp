@@ -52,6 +52,13 @@
 #include "Core/Stats.h"
 #include "Control/script.h"
 #include "Control/cheat.h"
+#include "gtasamf/embed.h"
+#ifndef GTASA_VERSION
+#define GTASA_VERSION "unknown"
+#endif
+#ifndef GTASA_REVISION
+#define GTASA_REVISION "unknown"
+#endif
 #include "Control/replay.h"
 #include "Audio/AudioEngine.h"
 #include "Renderer/PostEffects.h"
@@ -1880,6 +1887,14 @@ int main(int argc, char **argv)
     if (!PortSelectDataDirectory(&argc, argv))
         return 1;
 
+    // gtasamf, the modding framework, built into the game: started before the game's own initialisation, stopped
+    // at the end (and by atexit on the early returns). Its log goes in the user folder. It never stops the game.
+    {
+        gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION,
+                                          PortUserDirectory()};
+        gtasamf_embed_start(&gtasamfHost);
+    }
+
     // a crash writes crash-<date>-<time>.txt in the user folder, and to stderr (#5619); the hang watchdog's thread
     // names its functions and adds the other threads
     PortCrashReportInstall(DescribeGameForCrash);
@@ -2146,6 +2161,7 @@ int main(int argc, char **argv)
     RsEventHandler(rsRWTERMINATE, NULL);
     PortWindowDestroy();
     RsEventHandler(rsTERMINATE, NULL);
+    gtasamf_embed_stop();
     PortWindowShutdown();
     CMemoryMgr::Shutdown();
     return 0;

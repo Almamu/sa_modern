@@ -133,6 +133,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # gtasamf, the modding framework built into the game (a submodule): only it, not scm's or datafiles'
+      - run: git submodule update --init --depth 1 thirdparty/gtasamf
 
       # the prebuilt libraries' downloads (tools/windows_libs.py checks each against its sha256 either way)
       - uses: actions/cache@v4
@@ -207,6 +209,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # gtasamf, the modding framework built into the game (a submodule): only it, not scm's or datafiles'
+      - run: git submodule update --init --depth 1 thirdparty/gtasamf
 
       # docs/linux-port.md#dependencies' Debian / Ubuntu lines, as linux-port.yml installs them, and what the steps
       # here use (curl, unzip, file, xz, Xvfb)

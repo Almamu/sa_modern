@@ -601,6 +601,23 @@ endif()
 add_executable(gta_sa $<TARGET_OBJECTS:gtasa_game> $<TARGET_OBJECTS:gtasa_renderware>
                $<TARGET_OBJECTS:gtasa_thirdparty> $<TARGET_OBJECTS:gtasa_platform> ${RENDERER_OBJECTS})
 set_target_properties(gta_sa PROPERTIES LINKER_LANGUAGE CXX)
+# gtasamf, the modding framework, built into the game (thirdparty/gtasamf, a submodule at a recorded revision): main
+# starts and stops it (platform/osw_linux.cpp). Its own target, with its own C++ standard, built for this port's arch
+set(GTASAMF_EMBED_ONLY ON CACHE BOOL "" FORCE)
+set(GTASAMF_EMBED_COMPILE_OPTIONS ${GTASA_ARCH_OPTIONS} ${GTASA_ARCH_COMPILE_OPTIONS})
+add_subdirectory(${ROOT}/thirdparty/gtasamf ${CMAKE_CURRENT_BINARY_DIR}/gtasamf)
+target_link_libraries(gta_sa PRIVATE gtasamf_embed)
+execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${ROOT}
+                OUTPUT_VARIABLE GTASA_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT GTASA_REVISION)
+  set(GTASA_REVISION "unknown")
+endif()
+execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY ${ROOT}/thirdparty/gtasamf
+                OUTPUT_VARIABLE GTASAMF_REVISION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+message(STATUS "gtasamf: ${GTASAMF_REVISION} (thirdparty/gtasamf), embedded")
+set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+             GTASA_VERSION="${GTASA_PORT_BUILD_ID}" GTASA_REVISION="${GTASA_REVISION}")
+set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${ROOT}/thirdparty/gtasamf/include)
 # dl: diagnostics.cpp opens the GL, EGL and Vulkan libraries it reports on (#4745); rq/vulkan opens shaderc and the
 # movies and user tracks open FFmpeg (#5663)
 target_link_libraries(gta_sa PRIVATE gtasa_port_flags pthread m ${CMAKE_DL_LIBS})
