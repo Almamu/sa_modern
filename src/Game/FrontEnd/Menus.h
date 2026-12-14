@@ -56,13 +56,14 @@ enum
     // table leaves empty
     SCR_PS2_CONTROLS,
     // not PC's: Display's pages (#5683; the user's layout, 2026-12-14). Display (SCR_DISPLAY) leads to Screen, Graphics
-    // (PC's Advanced screen, SCR_DISPLAY_ADVANCED) and Interface, each with its own Restore Defaults (Screen's is PC's
-    // SCR_DEFAULT_DISPLAY); Options' Game Setup holds the game's own settings, Language among them
+    // (PC's Advanced screen, SCR_DISPLAY_ADVANCED), Interface and Other, each with its own Restore Defaults (Screen's is
+    // PC's SCR_DEFAULT_DISPLAY)
     SCR_DISPLAY_SCREEN,
     SCR_DISPLAY_INTERFACE,
-    SCR_GAME_SETUP,
+    SCR_DISPLAY_OTHER,
     SCR_DEFAULT_GRAPHICS,
     SCR_DEFAULT_INTERFACE,
+    SCR_DEFAULT_OTHER,
     NUM_MENU_SCREENS,  // real name unknown: the tables' size
 };
 
@@ -172,11 +173,9 @@ enum
     MENUOPT_ONOFF_SMOOTH_GRADIENTS,  // Display Setup > Advanced's Smooth Gradients row (Frontend_PC.cpp), not PC's
     MENUOPT_ONOFF_VIBRATION,  // Controller Setup's Vibration row: PC's m_PrefsUseVibration (Frontend_PC.cpp), not PC's row
     MENUOPT_MENU_STYLE,  // Display's Menu Style row, PS2 or PC (Frontend_PS2.cpp, #5680), not PC's
-    // not PC's rows of Display's pages (#5683, Frontend_PC.cpp): Screen's Monitor and Frame Pacing, Graphics' FXAA (PC's
-    // Antialiasing row's FXAA level before), Game Setup's Skip Intro
+    // not PC's rows of Display's pages (#5683, Frontend_PC.cpp): Screen's Monitor and Frame Pacing, Other's Skip Intro
     MENUOPT_DISPLAY_MONITOR,
     MENUOPT_ONOFF_FRAME_PACING,
-    MENUOPT_ONOFF_FXAA,
     MENUOPT_ONOFF_SKIP_INTRO,
 };
 

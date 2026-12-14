@@ -8,8 +8,8 @@
 // - the screens: aScreens points at PC's table (Menus.cpp) or the PS2 one here, which is PC's with the PS2's pages in
 //   place of PC's screens of the same index (their titles, rows and places, with PC's actions) and the PS2's
 //   Controller page as a screen of its own (SCR_PS2_CONTROLS). Every other screen is PC's, so PC's options stay
-//   reachable from the pages: Display's Screen, Graphics and Interface pages (#5683, drawn as the Display tab's,
-//   PS2IsSubPage), the Game page's Language and Quit Game, Audio's User Track Options, the Controller page's Controller
+//   reachable from the pages: Display's Screen, Graphics, Interface and Other pages (#5683, drawn as the Display
+//   tab's, PS2IsSubPage), Interface's Language, the Game page's Quit Game, Audio's User Track Options, the Controller page's Controller
 //   Setup (the keys, the mouse, the joypad). PC's actions (ProcessMenuOptions, ProcessPCMenuOptions), saves and
 //   settings are the same in both styles.
 // - the drawing of a page (PS2DrawPage) and the input on the tabs and for leaving a page (PS2UserInput); a page's rows
@@ -105,23 +105,16 @@ static const PS2Page PS2Pages[] = {
           {MENUOPT_SCROLL_STATS, "FES_MIS", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
           {MENUOPT_SCROLL_STATS, "FES_MSC", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
       }}},
-    // the PS2's 1: load, start and delete a game (PC's screens for each: the save files), and PC's Quit Game; then PC's
-    // style's Game Setup rows (#5683; the user's layout, 2026-12-14): Discord Presence, Skip Intro, Store Gallery Photos
-    // and the Language screen. The PS2's were at 150, 30 apart: 25 apart from 130 here, as Display's, so the eight fit
-    // above the tabs
+    // the PS2's 1: load, start and delete a game (PC's screens for each: the save files), and PC's Quit Game
     {SCR_GAME,
      {"FEH_LOA",
       SCR_MAIN,
       1,
       {
-          {MENUOPT_JUMP, "FES_LOA", TI_ENTER, SCR_LOADGAME, 0, 57, 130, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_CHOOSE_NEWGAME, "FES_NGA", TI_ENTER, SCR_NEWGAME, 0, 57, 155, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FES_DEL", TI_ENTER, SCR_DELETEGAME, 0, 57, 180, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FEP_QUI", TI_ENTER, SCR_QUIT, 0, 57, 205, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_GAME, 0, 57, 245, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_GAME, 0, 57, 270, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_GAME, 0, 57, 295, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FEH_LAN", TI_ENTER, SCR_LANGUAGE, 0, 57, 320, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FES_LOA", TI_ENTER, SCR_LOADGAME, 0, 57, 150, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_CHOOSE_NEWGAME, "FES_NGA", TI_ENTER, SCR_NEWGAME, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FES_DEL", TI_ENTER, SCR_DELETEGAME, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FEP_QUI", TI_ENTER, SCR_QUIT, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
       }}},
     // the PS2's 2 and 5: no rows
     {SCR_BRIEF, {"FEH_BRI", SCR_MAIN, 2}},
@@ -142,8 +135,8 @@ static const PS2Page PS2Pages[] = {
       }}},
     // the PS2's 4: Display. Its rows (Brightness, Subtitles, Radar, HUD and Language; its Widescreen, always on here
     // (#5554), and Screen Position aren't taken) are on Display's pages since #5683 (the user's layout, 2026-12-14),
-    // which the page leads to as PC's Display Setup does: Screen, Graphics and Interface, drawn as this tab's
-    // (PS2IsSubPage). Language is the Game page's
+    // which the page leads to as PC's Display Setup does: Screen, Graphics, Interface (Language too) and Other, drawn
+    // as this tab's (PS2IsSubPage)
     {SCR_DISPLAY,
      {"FEH_DIS",
       SCR_MAIN,
@@ -152,6 +145,7 @@ static const PS2Page PS2Pages[] = {
           {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 57, 130, {MENU_ALIGN_LEFT, 0}},
           {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 57, 160, {MENU_ALIGN_LEFT, 0}},
           {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 57, 190, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 0, 57, 220, {MENU_ALIGN_LEFT, 0}},
       }}},
     // the PS2's 24: controller display (on foot or in a vehicle), Vibration and Invert Look, and PC's Controller Setup
     // below the controller's texts (PS2PrintController)
@@ -172,8 +166,8 @@ static sMenuScreen aScreensPS2[NUM_MENU_SCREENS];
 static bool8 bScreensPS2Built;
 
 // Display's pages and their Restore Defaults (#5683): PC's screens, drawn as the Display tab's page (PS2IsSubPage)
-static const int8 PS2SubPages[] = {SCR_DISPLAY_SCREEN, SCR_DISPLAY_ADVANCED, SCR_DISPLAY_INTERFACE,
-                                   SCR_DEFAULT_DISPLAY, SCR_DEFAULT_GRAPHICS, SCR_DEFAULT_INTERFACE};
+static const int8 PS2SubPages[] = {SCR_DISPLAY_SCREEN,  SCR_DISPLAY_ADVANCED, SCR_DISPLAY_INTERFACE, SCR_DISPLAY_OTHER,
+                                   SCR_DEFAULT_DISPLAY, SCR_DEFAULT_GRAPHICS, SCR_DEFAULT_INTERFACE, SCR_DEFAULT_OTHER};
 
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as the Display page's were, then Restore
 // Defaults and Back below them (PC's are 30 apart from 127, with Back at 360, where the PS2's tabs are). Restore
@@ -187,7 +181,8 @@ static void PS2Respace(int8 Screen)
         return;  // a Restore Defaults question: PC's places
     for (Int32 i = 0; i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++)
     {
-        if (pEntries[i].m_nTextType == TI_OPTION)
+        // the page's own rows (left-aligned, Language's jump among them), then the centred Restore Defaults and Back
+        if (pEntries[i].m_Unknown10[0] == MENU_ALIGN_LEFT)
         {
             pEntries[i].m_nX = 57;
             pEntries[i].m_nY = y;
@@ -221,7 +216,6 @@ static void BuildScreensPS2()
     SetParent(SCR_DELETEGAME, SCR_GAME, 2);
     SetParent(SCR_QUIT, SCR_GAME, 3);
     SetParent(SCR_AUDIO_MP3, SCR_AUDIO, 4);
-    SetParent(SCR_LANGUAGE, SCR_GAME, 7);
     SetParent(SCR_CONTROLLER_CONFIG_PC, SCR_PS2_CONTROLS, 3);
     // Display's pages (#5683) go back to the Display page's rows, as PC's go back to Display Setup's
     for (Int32 i = 0; i < (Int32)(sizeof(PS2SubPages) / sizeof(PS2SubPages[0])); i++)
@@ -877,7 +871,6 @@ void CMenuManager::PS2DisplayHelperText()
     const float left = StretchX(40.0f), right = StretchX(600.0f);
     const float top = StretchY(378.0f), middle = StretchY(393.0f);
     const UInt8 action = aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction;
-    const bool8 bOptionRow = aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType == TI_OPTION;
     const bool8 bSlider = action == MENUOPT_SLIDER_BRIGHTNESS || action == MENUOPT_SLIDER_LOD;
     // the room each side of the tabs (RenderHeadingOptionsMenu's boxes, drawn first this frame)
     float tabsLeft = right, tabsRight = left;
@@ -926,9 +919,8 @@ void CMenuManager::PS2DisplayHelperText()
     if ((InOptionsMenu || !m_MainMenu) && !AudioEngine.IsRadioRetuneInProgress())
         PrintHelperFitted(left, middle, PS2HelperString("FE_HLPE"), roomLeft, false, sx, sy);
 
-    // and on Display's pages and the Game page's setting rows (#5683); not on the Display page, whose rows lead to them
-    if (InOptionsMenu && (CurrentScreen == SCR_PS2_CONTROLS || CurrentScreen == SCR_AUDIO ||
-                          PS2IsSubPage(CurrentScreen) || (CurrentScreen == SCR_GAME && bOptionRow)))
+    // and on Display's pages (#5683); not on the Display page, whose rows lead to them
+    if (InOptionsMenu && (CurrentScreen == SCR_PS2_CONTROLS || CurrentScreen == SCR_AUDIO || PS2IsSubPage(CurrentScreen)))
         PrintHelperFitted(right, middle, PS2HelperString("FE_HLPD"), roomRight, true, sx, sy);
     if (CurrentScreen == SCR_STATS && InOptionsMenu)
         PrintHelperFitted(right, middle, PS2HelperString("FE_HLPF"), roomRight, true, sx, sy);

@@ -1117,7 +1117,7 @@ const NamedKey NamedKeys[] = {
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"MouseSmoothing", "Controls", "MouseSmoothing", false, NamedKey::NUMBER, 0, 50, "0"},
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
-    {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "0"},
+    {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},

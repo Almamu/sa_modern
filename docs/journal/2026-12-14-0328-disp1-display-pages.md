@@ -29,3 +29,21 @@ and the mouse (xdotool) through every page; each row's sa.ini key after toggling
   has no `--output-count`. The Monitor row was checked with one display only.
 
 **Next:** the user tests the draft; the data PR merges first, then the submodule pin moves to its commit.
+
+**2026-12-14, the user's changes after the first desktop test:**
+- **One Antialiasing row** (PC's FED_AAS) cycling Off, FXAA, MSAA 2X, 4X, 8X, 4X + FXAA; Enter applies it and writes
+  both `Antialiasing` and `FXAA`. A level with no entry (PC's 3, 16) shows as the entry below it. The FXAA row and its
+  FED_FXA text are gone. An entry is left out only above the device's highest level
+  (`RwD3D9EngineGetMaxMultiSamplingLevels`), so a device that lacks 2 but has 4 (llvmpipe: 1, 4, 8) still offers 2X,
+  which steps down to none as PC's levels always did. There's no per-level query in both render sets.
+- **No Game Setup:** Language is on Interface (PC's Language screen, after Menu Style); Discord Presence, Skip Intro
+  and Store Gallery Photos are on a fourth page, **Other** (PC's own FED_BL4), with its Restore Defaults. Ten rows
+  didn't fit one page above the PS2 tabs. The PS2 Game tab and PC's Options are as before #5683, less Options'
+  Language row.
+- **SkipIntro is on by default:** a sa.ini without the key gets `1`, Other's Restore Defaults sets 1, and a `0` already
+  there stays. The scene hook's SkipIntroSetting hunk was refreshed.
+- **Left steps back:** Visual FX Quality and Radar Mode only stepped forward (PC's own: ProcessPCMenuOptions took Radar
+  Mode before ProcessMenuOptions' two-way case could). Both step back now. Frame Limiter, Resolution, Monitor and
+  Antialiasing already did; the sliders are PC's; Menu Style has two values.
+- **Resolution** still applies on Enter, as PC's does (the helper text says so). A mode the device can't take now
+  goes back to the previous one, with a line on the output. Monitor still applies at the next start: see the PR.

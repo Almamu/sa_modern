@@ -48,9 +48,9 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 ### `[Display]`
 
-The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to three pages,
-**Screen**, **Graphics** and **Interface**, each with its own Restore Defaults; Options > **Game Setup** (the PS2
-style's Game tab) has the `[Game]` settings.
+The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to four pages,
+**Screen**, **Graphics**, **Interface** (Language too) and **Other** (Discord Presence, Skip Intro, Store Gallery
+Photos), each with its own Restore Defaults.
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
@@ -63,8 +63,8 @@ style's Game tab) has the `[Game]` settings.
 | `Brightness` | Interface's Brightness | `0` to `384` | `256` | gta_sa.set |
 | `DrawDistance` | Graphics' Draw Distance | `0.925` to `1.8` | `1.2` | gta_sa.set |
 | `VisualFXQuality` | Graphics' Visual FX Quality | `0` low, `1` medium, `2` high, `3` very high | `2` | gta_sa.set |
-| `Antialiasing` | Graphics' Anti Aliasing (multisampling) | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
-| `FXAA` | Graphics' FXAA (#5683; Anti Aliasing's last level before), with any `Antialiasing` | `0`, `1` | `0` | `FXAA` |
+| `Antialiasing` | Graphics' Anti Aliasing's multisampling: the row's entries Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA set it and `FXAA` (#5683); a level with no entry shows as the one below it | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
+| `FXAA` | Graphics' Anti Aliasing's FXAA (its FXAA entries) | `0`, `1` | `0` | `FXAA` |
 | `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
 | `MenuStyle` | Interface's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
 | `MipMapping` | Graphics' Mip Mapping | `0`, `1` | `1` | gta_sa.set |
@@ -131,10 +131,10 @@ PED_JUMPING=Space
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
-| `Language` | Game Setup's Language: the game's language | `English`, `French`, `German`, `Italian`, `Spanish` (or `0` to `4`) | the system's, if its text is there | gta_sa.set |
-| `SkipIntro` | Game Setup's Skip Intro (#5683): skips the logos, the intro movie and the title at the start | `0`, `1` | `0` | `SkipIntro` |
-| `SavePhotosToGallery` | Game Setup's Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
-| `DiscordPresence` | Game Setup's Discord Presence | `0`, `1` | `1` | `DiscordPresence` |
+| `Language` | Interface's Language: the game's language | `English`, `French`, `German`, `Italian`, `Spanish` (or `0` to `4`) | the system's, if its text is there | gta_sa.set |
+| `SkipIntro` | Other's Skip Intro (#5683): skips the logos, the intro movie and the title at the start | `0`, `1` | `1` (since #5683; a `0` already there stays) | `SkipIntro` |
+| `SavePhotosToGallery` | Other's Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
+| `DiscordPresence` | Other's Discord Presence | `0`, `1` | `1` | `DiscordPresence` |
 
 ### `[Port]`
 

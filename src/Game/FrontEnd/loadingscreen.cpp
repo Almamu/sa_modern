@@ -445,8 +445,9 @@ bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linu
 LONG WriteRegistryString(const char *name, const char *value);
 
 // #5539: sa.ini's SkipIntro ([Game], #5664; the registry's before): 1 skips every start-up screen, WinMain's
-// two movies and the title's hold after the first load (TitleSkipped), as a key at each would. Anything else or none
-// shows them, as PC does. Read once; a sa.ini without it gets "0" written, so the choice is there to find
+// two movies and the title's hold after the first load (TitleSkipped), as a key at each would; 0 shows them, as PC
+// does. On by default since #5683 (the user's choice, 2026-12-14): a sa.ini without it gets "1" written, so the choice
+// is there to find. Read once
 static int SkipIntro = -1;
 
 bool CLoadingScreen::SkipIntroSetting()
@@ -455,15 +456,20 @@ bool CLoadingScreen::SkipIntroSetting()
     {
         int32 value;
 
+        // on by default since #5683 (the user's choice, 2026-12-14): a sa.ini without it gets "1"; one that says 0
+        // keeps it
         if (!ReadRegistryNumber("SkipIntro", &value))
-            WriteRegistryString("SkipIntro", "0");
-        SkipIntro = value == 1;
+        {
+            WriteRegistryString("SkipIntro", "1");
+            value = 1;
+        }
+        SkipIntro = value != 0;
     }
 
     return SkipIntro == 1;
 }
 
-// Game Setup's Skip Intro row (#5683; the PS2 style's Game page): kept in sa.ini at once, for the next start
+// Display > Other's Skip Intro row (#5683): kept in sa.ini at once, for the next start
 void CLoadingScreen::SetSkipIntroSetting(bool skip)
 {
     SkipIntro = skip ? 1 : 0;

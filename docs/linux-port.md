@@ -728,9 +728,10 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `gl
     FXAA, where "1" and "2" step down to none as PC's do on a card without 2 or 3 samples. The default (OFF) is
     unchanged. gta_sa.set keeps the level as PC's exe reads it: 8 or 16, which PC's exe takes as its card's highest,
     and FXAA as 1.
-  - **FXAA** (port-only, off by default): since #5683 the Graphics page's own **FXAA** row, beside Anti Aliasing
-    (sa.ini's `[Display] FXAA`; it works with any multisampling level), set at once; the Graphics page's Restore
-    Defaults turns it off. Before #5683 it was the selector's last level (no multisampling, `Frontend.h`'s
+  - **FXAA** (port-only, off by default): since #5683 entries of the Graphics page's Anti Aliasing row, which cycles
+    Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA (multisampling entries above the device's highest level left out) and
+    applies on Enter, writing sa.ini's `[Display] Antialiasing` and `FXAA`; the Graphics page's Restore Defaults is
+    Off. Before #5683 it was the selector's last level (no multisampling, `Frontend.h`'s
     `ANTIALIASING_FXAA_LEVEL`, which `render_null.cpp` still takes as level 1).
     `GTASA_PORT_FXAA=1` or `0` overrides it for the renderer, not the menu. Lottes' FXAA in its compact form with FXAA
     3's contrast test (`glue/fxaa_glsl.h`), run in the swap's pass before PC's gamma ramp (GL: the ramp's program with
@@ -1722,7 +1723,8 @@ gone: `GS_START_UP` goes straight to the movies. The movies and the title's hold
 mouse button or pad button. settings.ini's `[GTA:San Andreas]` `SkipIntro=1` (the Windows builds' registry value
 `SkipIntro`, a string or a DWORD) skips them all: `GS_START_UP` goes straight to `GS_INIT_ONCE`, the first load. No
 key, `0` or anything but `1` shows them, and a user folder (or registry) without the key gets `SkipIntro=0` written at
-the start. The loads and the first start's display choice are unchanged.
+the start. Since #5683 (the user's choice, 2026-12-14) it's sa.ini's `[Game] SkipIntro`, **on by default** (a sa.ini
+without it gets `1`; a `0` already there stays), and Display > Other's Skip Intro row. The loads and the first start's display choice are unchanged.
 
 `include/prerelease/dshow.h` declares the DirectShow subset that code calls (`IGraphBuilder::RenderFile`,
 `IMediaControl`, `IMediaEventEx`, `IVideoWindow`), and `movie/dshow_ffmpeg.cpp` implements it on FFmpeg
