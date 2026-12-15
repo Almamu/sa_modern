@@ -46,6 +46,11 @@ public:
     static float ScreenX(float x) { return x * ms_fScreenXScale + ms_fScreenXOffset; }
     static float ScreenY(float y) { return y * ms_fScreenYScale + ms_fScreenYOffset; }
     static float UnmapScreenX(float x) { return (x - ms_fScreenXOffset) / ms_fScreenXScale; }
+    // a height as long on the screen as this width: PC sizes its square HUD shapes (the radar's player arrow, the map
+    // legend's icons) by the screen's width alone, SCALE_HUD_X for both sides, which keeps them square on PC's stretched
+    // screen; the transform scales x by less than y (the 4:3 box's narrowing), so their height is shortened as much
+    // (#5675). Outside the transform both scales are 1 and the width is returned: PC's
+    static float SquareHeight(float width) { return width * ms_fScreenXScale / ms_fScreenYScale; }
     static void BeginCentred43();
     static void EndCentred43();
     // Display > Interface's HUD Aspect and HUD Scale rows (#5554 follow-up; sa.ini's [Display] HudAspect and
