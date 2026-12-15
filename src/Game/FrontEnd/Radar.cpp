@@ -548,9 +548,10 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position, Int32 legend_list_nu
 
     if (legend_list_num >= 0)
     {
+        // square on the screen: PC's height was HUD_MULT_X's too, narrowed with x in the 4:3 box (#5675)
         RadarBlipSprites[legend_list_num].Draw(
             CRect(x_position, y_position, x_position + HUD_MULT_X * RADAR_LEGEND_ICON_SIZE,
-                  y_position + HUD_MULT_X * RADAR_LEGEND_ICON_SIZE),
+                  y_position + CSprite2d::SquareHeight(HUD_MULT_X * RADAR_LEGEND_ICON_SIZE)),
             CRGBA(255, 255, 255, 255));
     }
     else
@@ -2722,14 +2723,20 @@ void CRadar::DrawBlips()
                     else
                         PlayerBlipColour = CRGBA(255, 255, 255, 255);
 
+                    // PC sized the arrow SCALE_HUD_X(RADAR_BLIP_HALF_SIZE) both ways, square on its stretched
+                    // screen; in the 4:3 box (and at the screen's edge with HUD Aspect Widescreen) its x is narrowed
+                    // and y isn't, so it came out narrow and, turned, skewed (#5675). Its height is the width's length
+                    // on the screen (CSprite2d::SquareHeight), so it's square on every screen and turns as a square
                     if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_TOPDOWN)
                         DrawRotatingRadarSprite(&RadarBlipSprites[RADAR_SPRITE_CENTRE], screenPt.x, screenPt.y,
                                                 PlayerHeading + PI, SCALE_HUD_X(RADAR_BLIP_HALF_SIZE),
-                                                SCALE_HUD_X(RADAR_BLIP_HALF_SIZE), PlayerBlipColour);
+                                                CSprite2d::SquareHeight(SCALE_HUD_X(RADAR_BLIP_HALF_SIZE)),
+                                                PlayerBlipColour);
                     else
                         DrawRotatingRadarSprite(&RadarBlipSprites[RADAR_SPRITE_CENTRE], screenPt.x, screenPt.y,
                                                 PlayerHeading - (gTransformHeading + PI),
-                                                SCALE_HUD_X(RADAR_BLIP_HALF_SIZE), SCALE_HUD_X(RADAR_BLIP_HALF_SIZE),
+                                                SCALE_HUD_X(RADAR_BLIP_HALF_SIZE),
+                                                CSprite2d::SquareHeight(SCALE_HUD_X(RADAR_BLIP_HALF_SIZE)),
                                                 PlayerBlipColour);
                 }
             }
