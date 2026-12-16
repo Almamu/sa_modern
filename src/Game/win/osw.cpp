@@ -1,6 +1,4 @@
 #include <windows.h>
-// SHGetFolderPathA, for the user folder when the registry's documents folder can't be used (InitUserDirectories)
-#include <shlobj.h>
 #include <ddraw.h>
 #include <dsound.h>
 #include <evcode.h>
@@ -362,25 +360,10 @@ void CreateDirectoryIfMissing(const char *path) // real name unknown: named from
     }
 }
 
-// The user folder ("GTA San Andreas User Files": the saves, sa.ini (gta_sa.set before #5664), stats.html, replay.rep, Gallery, User Tracks).
-// (fix) PC took the documents folder from the registry's Explorer "Shell Folders" key ("Personal") and made the user
-// folder in it. With no such value (or, since #5507, one too long for the user folder's paths) it gave "data", the
-// game's own data folder by a name relative to the current folder, and it gave the documents' user folder even when it
-// couldn't be made. The game is usually in Program Files, which a player who isn't an administrator can't write: the
-// x64 exe never (Windows' UAC virtualisation is for 32-bit processes only), and no exe with a manifest asking for an
-// execution level (link's and Visual Studio's asInvoker) either. Every save, the settings, stats.html, the replay and
-// the gallery's photos then failed, and since #5518 the writers skip silently when CFileMgr::SetDirMyDocuments
-// fails (#4427, wdatA). A documents folder that couldn't be written (Controlled Folder Access, a redirected folder
-// that is offline, its permissions) did the same.
-// Here the first of these where the user folder can be made and a file written in it is taken, once:
-// 1. PC's: the registry's "Personal";
-// 2. the shell's documents folder (SHGetFolderPathA), when the registry has no "Personal" or another one;
-// 3. the local application data folder: %LOCALAPPDATA%\GTA San Andreas User Files;
-// 4. PC's "data", in the game's folder, which an install outside Program Files can write.
-// Where PC's documents folder works it is the one taken, as PC's. When none can be written, the player is told once,
-// and the documents' user folder is given (or "data" with no documents folder at all), where the writes then fail.
-// The folders under it are made on every call, as PC made them
-static const char gUserFilesName[] = "\\GTA San Andreas User Files"; // the fix's own: PC's literal, once
+// The user folder is kept beside the executable. Its name is deliberately short; saves, settings, stats, replay, Gallery
+// and User Tracks all remain inside it with their existing filenames and subfolders.
+static const char gUserFilesName[] = "\\userfiles"; // the fix's own: the folder name
+
 
 // the fix's own: whether pFolder's user folder fits with its "User Tracks" (the longest of PC's folder names) in a
 // MAX_PATH path, as #5507's check; then its name in pUserFiles (MAX_PATH long). pName is appended to pFolder
@@ -438,79 +421,49 @@ char *InitUserDirectories()
 
     if (gUserFolderState == 0)
     {
-        // the candidates, in order; [0] is the documents', the one given when none can be written
-        char candidates[4][MAX_PATH];
-        char folder[MAX_PATH];
-        int32 numCandidates = 0;
-        HKEY key = NULL;
-        DWORD size;
-        DWORD type;
+        // Use the executable's directory, not the process working directory (which a shortcut can change).
+        char executable[MAX_PATH];
+        DWORD length = GetModuleFileNameA(NULL, executable, sizeof(executable));
+        bool haveExecutableFolder = length > 0 && length < sizeof(executable);
 
-        // 1. PC's: the registry's documents folder. The value is ended here, as the registry keeps a REG_SZ without its
-        // 0 if it was written so (#5507)
-        if (RegOpenKeyExA(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders", 0,
-                          KEY_READ, &key) == ERROR_SUCCESS)
+        if (haveExecutableFolder)
         {
-            size = sizeof(folder) - 1;
-
-            if (RegQueryValueExA(key, "Personal", NULL, &type, (LPBYTE)folder, &size) == ERROR_SUCCESS)
-            {
-                folder[size] = '\0';
-
-                if (UserFolderName(candidates[numCandidates], folder, gUserFilesName))
-                    numCandidates++;
-            }
-
-            RegCloseKey(key);
+            char *slash = strrchr(executable, '\\');
+            char *forwardSlash = strrchr(executable, '/');
+            if (!slash || (forwardSlash && forwardSlash > slash))
+                slash = forwardSlash;
+            if (slash)
+                *slash = '\0';
+            else
+                haveExecutableFolder = false;
         }
 
-        // 2. the shell's documents folder, when the registry had none, one too long, or another (a stale value)
-        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, SHGFP_TYPE_CURRENT, folder)) &&
-            UserFolderName(candidates[numCandidates], folder, gUserFilesName) &&
-            (numCandidates == 0 || lstrcmpiA(candidates[0], candidates[numCandidates]) != 0))
-            numCandidates++;
-
-        // 3. the local application data folder
-        if (SUCCEEDED(SHGetFolderPathA(NULL, CSIDL_LOCAL_APPDATA | CSIDL_FLAG_CREATE, NULL, SHGFP_TYPE_CURRENT, folder)) &&
-            UserFolderName(candidates[numCandidates], folder, gUserFilesName))
-            numCandidates++;
-
-        // 4. PC's "data", by its full name in the game's folder (CFileMgr::Initialise's, the current folder at start)
-        if (UserFolderName(candidates[numCandidates], CFileMgr::GetRootDirectory(), "data"))
-            numCandidates++;
-
-        for (int32 i = 0; i < numCandidates && gUserFolderState == 0; i++)
+        if (!haveExecutableFolder || !UserFolderName(gUserFilesDir, executable, gUserFilesName))
         {
-            CreateDirectoryIfMissing(candidates[i]);
-
-            if (CanWriteInFolder(candidates[i]))
-            {
-                strcpy(gUserFilesDir, candidates[i]);
-                gUserFolderState = 1;
-            }
-        }
-
-        if (gUserFolderState == 0)
-        {
-            char message[MAX_PATH * 4 + 512];
-            int32 length = snprintf(message, sizeof(message),
-                                    "GTA: San Andreas can't write its user files (saves, settings, gallery photos) in "
-                                    "any of these folders:\n\n");
-
-            for (int32 i = 0; i < numCandidates && length < (int32)sizeof(message); i++)
-                length += snprintf(message + length, sizeof(message) - length, "%s\n", candidates[i]);
-            if (length < (int32)sizeof(message))
-                snprintf(message + length, sizeof(message) - length,
-                         "\nThe game will run, but nothing will be saved. Check that one of them can be written "
-                         "(its permissions, or Windows Security's Controlled folder access).");
-
-            strcpy(gUserFilesDir, numCandidates ? candidates[0] : "data");
+            // This fallback is relative to the game's root in UserFilesFolder.
+            strcpy(gUserFilesDir, "userfiles");
             gUserFolderState = 2;
-            psWarningMessage(message);
+            psWarningMessage("GTA: San Andreas couldn't determine the executable folder. User files will use the game's root\\userfiles directory.");
+        }
+        else
+        {
+            CreateDirectoryIfMissing(gUserFilesDir);
+            if (CanWriteInFolder(gUserFilesDir))
+                gUserFolderState = 1;
+            else
+            {
+                gUserFolderState = 2;
+                char message[MAX_PATH + 256];
+                snprintf(message, sizeof(message),
+                         "GTA: San Andreas can't write its user files (saves, settings, gallery photos) in:\\n\\n%s\\n\\n"
+                         "The game will run, but nothing will be saved. Check the folder's permissions or Windows Security's Controlled folder access.",
+                         gUserFilesDir);
+                psWarningMessage(message);
+            }
         }
     }
 
-    // PC made the three folders on every call (the saves call this before each save), and none in "data"
+    // Keep the same internal layout and create the folders on every call, as before.
     MakeUserFolders(gUserFilesDir, gGalleryDir, gUserTracksDir);
 
     return gUserFilesDir;
