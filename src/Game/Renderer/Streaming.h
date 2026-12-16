@@ -310,6 +310,20 @@ public:
     static void ChooseMemoryBudget();
     static void CountPendingModel(int32 index, bool bPending);
     static void MarkModelUsed(int32 index);
+    // sa_modern's (#5711, #5712): files the streaming gave up on, after STREAMING_MAX_LOAD_FAILURES failed conversions
+    // or because they can't be read into the buffer (streaming.cpp, "Load failures"). RequestModel refuses them
+    static bool IsModelGivenUp(int32 index);
+    static void GiveUpOnModel(int32 index, const char *pWhy);
+    static void ClearLoadFailures(int32 index);
+    static bool RequestAgainAfterFailure(int32 index);
+    static void DescribeFile(int32 index, char *pText, int32 size);
+    // sa_modern's (#5711, #5712): MissingAssets.h's stand-ins for given-up files, with sa.ini's ShowMissingAssets
+    static bool HasStandIn(int32 index);
+    static void LoadStandIn(int32 index);
+    // sa_modern's (#5712): the streaming buffer's size, from the images' largest entry and sa.ini's StreamingBufferKB
+    static uint32 LargestEntryInImage(const char *pImageName);
+    static void AllocateStreamingBuffer(int32 sectors);
+    static void FitStreamingBuffer(const char *pImageName);
     static void RemoveModelsNotVisibleFromCullzone();
     static void RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list);
     static int32 GetCdImageOffset(int32 cdPosn);

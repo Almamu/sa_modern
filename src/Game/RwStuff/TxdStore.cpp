@@ -10,6 +10,8 @@
 #define rwID_TXDPARENTPLUGIN 0x0253F2F5
 
 #include "TxdLoad.h"
+#include "../skeleton/platform.h"  // psFatalErrorMessage (#5711)
+#include "../Renderer/MissingAssets.h"
 
 static RwInt32 ms_txdPluginOffset;
 int32 CTxdStore::ms_lastSlotFound;
@@ -149,10 +151,19 @@ bool CTxdStore::LoadTxd(int32 index, const char *pFilename)
 
     sprintf(path, "%s", pFilename);
 
-    do
+    // Fix (#5711): a TXD that can't be opened is an error. PC tried to open it again for good (over a million times
+    // in 40 s for a missing models\hud.txd in smeas2's run), so the game hung at start-up with no message. These are
+    // the game's own loose TXDs (the HUD, fonts, menus, particles...), which it can't go on without
+    pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path);
+    if (pStream == NULL)
     {
-        pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path);
-    } while (pStream == NULL);
+        char text[512];
+        snprintf(text, sizeof(text),
+                 "The game's texture file %s can't be opened (is it missing?).\n\nCheck the game's files (or copy "
+                 "them again).",
+                 pFilename);
+        psFatalErrorMessage(text);
+    }
 
     bool bResult = LoadTxd(index, pStream);
 
@@ -215,6 +226,18 @@ bool CTxdStore::FinishLoadTxd(int32 index, RwStream *pStream)
         SetupTxdParent(index);
 
     return pTxdDef->pTxd != NULL;
+}
+
+// Ours (#5711, #5712): an empty dictionary in place of a TXD the streaming gave up on, whose parent is MissingAssets'
+// (TxdStoreFindCB). Its real parent is referenced as SetupTxdParent's would be, so RemoveTxd's RemoveRef stays even
+void CTxdStore::CreateStandIn(int32 index)
+{
+    TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
+
+    pTxdDef->pTxd = RwTexDictionaryCreate();
+    SetTxdParent(pTxdDef->pTxd, MissingAssetsParentTxd());
+    if (pTxdDef->parentId != -1)
+        AddRef(pTxdDef->parentId);
 }
 
 void CTxdStore::Create(int32 index)
@@ -326,6 +349,12 @@ RwTexture *CTxdStore::TxdStoreFindCB(const char *pTexname)
 
     while (pCurrent)
     {
+        // Ours (#5711, #5712): a stand-in TXD's lookups end at MissingAssets' parent, which gives the checker. Only a
+        // TXD the streaming gave up on has it, so a texture a model names that its own TXD doesn't have (1.0 has
+        // such) is still not found, and untextured, as on PC
+        if (pCurrent == MissingAssetsParentTxd())
+            return MissingAssetsCheckerTexture();
+
         RwTexture *pTexture = RwTexDictionaryFindNamedTexture(pCurrent, pTexname);
 
         if (pTexture)

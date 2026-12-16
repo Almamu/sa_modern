@@ -526,6 +526,22 @@ void psErrorMessage(const RwChar *message)
     MessageBoxA(NULL, message, RsGlobal.appName, MB_ICONERROR | MB_TASKMODAL | MB_TOPMOST);
 }
 
+// Ours (#5711, #5712, #5713, skeleton/platform.h): the game's window is minimised first, as a full-screen one would
+// cover the box, and the process then ends without the CRT's clean-up (the stream and audio threads still run). It's
+// not a crash, so no crash report: the text already names the file
+void psFatalErrorMessage(const RwChar *message)
+{
+    HWND window = RsGlobal.ps ? (HWND)PSGLOBAL(m_field0) : NULL;
+
+    OutputDebugStringA(message);
+    OutputDebugStringA("\n");
+    if (window)
+        ShowWindow(window, SW_MINIMIZE);
+    if (!getenv("GTASA_PORT_NO_MESSAGE_BOX"))
+        MessageBoxA(NULL, message, "GTA: San Andreas", MB_OK | MB_ICONERROR | MB_TASKMODAL | MB_TOPMOST | MB_SETFOREGROUND);
+    ExitProcess(1);
+}
+
 void psWarningMessage(const RwChar *message)
 {
     MessageBoxA(NULL, message, RsGlobal.appName, MB_ICONWARNING | MB_TASKMODAL | MB_TOPMOST);

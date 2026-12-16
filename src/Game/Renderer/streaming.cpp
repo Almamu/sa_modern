@@ -128,6 +128,9 @@ void EmptyStreamingFunction3() // real name unknown: an empty function nothing c
 #include "weather.h"
 #include "../Core/ModelIds.h"
 #include "../IOP/cdstream/CdStream.h"
+#include "../skeleton/platform.h"  // psFatalErrorMessage (#5711)
+#include "MissingAssets.h"
+#include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/ClumpLoad.h"
 #include "../Core/UserSettings.h"
 
@@ -228,6 +231,163 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 #define STREAMING_BOATS_CHECK_PERIOD (128 * STREAMING_FRAME_MS)  // real name unknown
 #define STREAMING_BOATS_CHECK_PHASE (106 * STREAMING_FRAME_MS)  // real name unknown
 #define STREAMING_NEW_CAR_CHECK_PERIOD (64 * STREAMING_FRAME_MS)  // real name unknown
+
+// Load failures (#5711, #5712), not PC's. PC requested a file again whenever its conversion failed (a corrupt or
+// truncated entry), so it was read again on every sweep for as long as it was wanted (240 reads in 13 s in smeas2's
+// measurement on #5711), and it read any entry into the streaming buffer whatever its size (#5712: a heap overflow
+// with a modded IMG). Now a file whose conversion fails STREAMING_MAX_LOAD_FAILURES times in a row, or that can't fit
+// the buffer, is given up: said once on stderr, taken off the requests, and refused by RequestModel (and so is a model
+// whose TXD or animations were given up) until RequestFile or RequestSpecialModel puts another file in its slot. A
+// success clears the count. With 1.0's data no conversion fails, so nothing changes. Real names unknown
+#define STREAMING_MAX_LOAD_FAILURES 5  // real name unknown
+#define STREAMING_GIVEN_UP 0xff  // real name unknown
+static uint8 gLoadFailures[NUM_RESOURCE_IDS];
+
+// A file for the load errors' messages: its kind and slot, and where it is: its image's name and its sector
+void CStreaming::DescribeFile(int32 index, char *pText, int32 size)
+{
+    const char *pKind;
+    int32 slot;
+    CStreamingInfo &info = ms_aInfoForModel[index];
+    const char *pImage = info.m_image < NUM_STREAMING_FILES && ms_files[info.m_image].m_name[0]
+                             ? ms_files[info.m_image].m_name
+                             : "an unknown image";
+
+    if (index < RESOURCE_ID_TXD)
+        pKind = "model", slot = index;
+    else if (index < RESOURCE_ID_COL)
+        pKind = "TXD", slot = index - RESOURCE_ID_TXD;
+    else if (index < RESOURCE_ID_IPL)
+        pKind = "collision file", slot = index - RESOURCE_ID_COL;
+    else if (index < RESOURCE_ID_DAT)
+        pKind = "IPL", slot = index - RESOURCE_ID_IPL;
+    else if (index < RESOURCE_ID_IFP)
+        pKind = "path region", slot = index - RESOURCE_ID_DAT;
+    else if (index < RESOURCE_ID_RRR)
+        pKind = "animation file", slot = index - RESOURCE_ID_IFP;
+    else if (index < RESOURCE_ID_SCM)
+        pKind = "car recording", slot = index - RESOURCE_ID_RRR;
+    else
+        pKind = "script", slot = index - RESOURCE_ID_SCM;
+    snprintf(pText, size, "%s %d (%s, sector %u, %u sectors)", pKind, slot, pImage, info.m_cdPosn, info.m_cdSize);
+}
+
+// The stand-ins (#5711, #5712, MissingAssets.h), with sa.ini's ShowMissingAssets: a given-up TXD becomes an empty
+// dictionary whose textures look up as the checker, and a given-up atomic model the MISSING box. Peds, vehicles and
+// the other clump models have none: their code needs their frames and bones, so they stay not drawn
+bool CStreaming::HasStandIn(int32 index)
+{
+    if (!MissingAssetsShown())
+        return false;
+    if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
+        return CTxdStore::IsValidSlot(index - RESOURCE_ID_TXD);
+    if (index < RESOURCE_ID_TXD)
+    {
+        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+        return pModelInfo && pModelInfo->GetRwModelType() == rpATOMIC && pModelInfo->AsAtomicModelInfoPtr();
+    }
+    return false;
+}
+
+// A given-up file's stand-in, loaded as the file would be (its memory counted, so RemoveModel's count stays right),
+// but kept off the loaded list, so it isn't let go to make room. If something removes it anyway, the next
+// RequestModel loads it again
+void CStreaming::LoadStandIn(int32 index)
+{
+    if (ms_aInfoForModel[index].GetStatus() != STRINFO_NOTLOADED)
+        return;
+    if (index >= RESOURCE_ID_TXD)
+        CTxdStore::CreateStandIn(index - RESOURCE_ID_TXD);
+    else
+    {
+        CAtomicModelInfo *pModelInfo = CModelInfo::GetModelInfo(index)->AsAtomicModelInfoPtr();
+        RpAtomic *pAtomic = MissingAssetsCreateAtomic(index);
+        if (pAtomic == NULL)
+            return;
+        // as CFileLoader::SetRelatedModelInfoCB sets up a model's atomic
+        CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, NULL);
+        pModelInfo->SetAtomic(pAtomic);
+        CVisibilityPlugins::SetModelInfoIndex(pAtomic, index);
+        pModelInfo->SetAlpha(255);
+    }
+    ms_aInfoForModel[index].SetStatus(STRINFO_LOADED);
+    ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
+}
+
+bool CStreaming::IsModelGivenUp(int32 index)
+{
+    return gLoadFailures[index] == STREAMING_GIVEN_UP;
+}
+
+void CStreaming::GiveUpOnModel(int32 index, const char *pWhy)
+{
+    char file[160];
+
+    if (gLoadFailures[index] == STREAMING_GIVEN_UP)
+        return;
+    DescribeFile(index, file, sizeof(file));
+    fprintf(stderr, "streaming: gave up on %s: %s\n", file, pWhy);
+    gLoadFailures[index] = STREAMING_GIVEN_UP;
+    if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
+        RemoveModel(index);
+
+    // with a stand-in (MissingAssets.h) the file is loaded as that, and what needs it can load
+    if (HasStandIn(index))
+    {
+        LoadStandIn(index);
+        return;
+    }
+
+    // the requested models that need this TXD or animation file would wait for it for good: they go too. A give-up
+    // takes its file off the list (and maybe others), so the scan starts again after each
+    if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL || index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+    {
+        bool bAgain = true;
+        while (bAgain)
+        {
+            bAgain = false;
+            for (CStreamingInfo *pInfo = ms_pStartRequestedList->GetNext(); pInfo != ms_pEndRequestedList;
+                 pInfo = pInfo->GetNext())
+            {
+                int32 file = pInfo - ms_aInfoForModel;
+                bool bNeeds = false;
+                if (file < RESOURCE_ID_TXD)
+                {
+                    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(file);
+                    bNeeds = pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD == index ||
+                             pModelInfo->GetAnimFileIndex() != -1 &&
+                                 pModelInfo->GetAnimFileIndex() + RESOURCE_ID_IFP == index;
+                }
+                else if (file < RESOURCE_ID_COL)
+                {
+                    int32 parent = CTxdStore::GetParentTxdSlot(file - RESOURCE_ID_TXD);
+                    bNeeds = parent != -1 && parent + RESOURCE_ID_TXD == index;
+                }
+                if (bNeeds)
+                {
+                    GiveUpOnModel(file, "a file it needs was given up");
+                    bAgain = true;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+void CStreaming::ClearLoadFailures(int32 index)
+{
+    gLoadFailures[index] = 0;
+}
+
+// For a conversion that failed: true if the file may be requested again (as PC always did), false once it's given up
+bool CStreaming::RequestAgainAfterFailure(int32 index)
+{
+    if (gLoadFailures[index] != STREAMING_GIVEN_UP && ++gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
+        return true;
+    GiveUpOnModel(index, "its data didn't load (a corrupt or truncated entry?)");
+    return false;
+}
+
 // the emergency services' models, by level (eLevelName), and the cop lists' bike cop after the levels. Real name
 // unknown: Android has the literal
 #define COP_LIST_BIKE MAX_LEVELS  // real name unknown
@@ -356,6 +516,16 @@ void CStreaming::InitImageList()
     gGtaIntImageIndex = AddImageToList("MODELS\\GTA_INT.IMG", true);
 }
 
+// Ours (#5713): an image the streaming can't use. The game can't go on without its files, so it ends with a message
+static void ImageFailed(const char *pImageName, const char *pWhy)
+{
+    char text[512];
+
+    snprintf(text, sizeof(text), "The game's image file %s %s.\n\nCheck the game's files (or copy them again) and "
+             "the IMG lines of data\\gta.dat.", pImageName, pWhy);
+    psFatalErrorMessage(text);
+}
+
 // Equivalent, and outside #ifdef NONMATCHING as InitImageList inlines it: its inlined strcpy addresses [eax + edx] in the original
 // and [edx + eax] here. The cracked exe jumps into .HOODLUM at this function's start, so the protection rewrote these bytes
 int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles)
@@ -366,10 +536,22 @@ int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles)
         {
             strcpy(ms_files[i].m_name, pImageName);
             ms_files[i].m_lsn = CdStreamOpen(pImageName, false);
+            // Fix (#5713): an image that can't be opened is an error. PC kept the failure (Windows' invalid handle,
+            // the port's image 0) as the image, so its files were read from another image or not at all, and a read
+            // that failed hung RetryLoadFile
+            if (ms_files[i].m_lsn == -1)
+                ImageFailed(pImageName, "can't be opened (is it missing?), or too many image files are open");
             ms_files[i].m_bRegister = bRegisterFiles;
+            // Fix (#5712): an image whose files aren't registered, added after Init2 sized the buffer (player.img),
+            // gets its largest entry counted (PC didn't count it)
+            if (!bRegisterFiles)
+                FitStreamingBuffer(pImageName);
             return i;
         }
     }
+    // Fix (#5713): with all NUM_STREAMING_FILES (8) in use PC returned 0, so the image's files were read from gta3.img's
+    // offsets (smeas2's case on #5713: player.img's torso TXD from inside a gta3.img model, then a crash at a new game)
+    ImageFailed(pImageName, "can't be used: gta.dat lists too many images (the game takes 8 with its own)");
     return 0;
 }
 
@@ -528,6 +710,30 @@ void CStreaming::UpdateForAnimViewer()
     sprintf(gString, "Requested %d, memory size %dK\n", ms_numModelsRequested, 2 * ms_memoryUsed);
 }
 
+// Fix (#5711): how many times RetryLoadFile reads a file again before it gives up. PC read it again for good, in a
+// loop with no wait: a lasting read error (a bad sector, a removed drive, a dropped network share) froze the frame at
+// 100% of a core, with no message (smeas2 measured 115,000 reads a second). The system already retries a failed read
+// itself before it reports one, so a few more here are enough for a passing error; then the game ends with a message
+// that names the image and the offset. Ending it, not skipping the file: the file may be one the game waits for
+// (LoadAllRequestedModels, a mission's model, the player's clothes), which would then wait for good, and a drive
+// that can't be read will fail the next file too. Real name unknown
+#define STREAMING_MAX_READ_ATTEMPTS 8  // real name unknown
+
+static void ReadFailed(uint32 posn, uint32 size)
+{
+    char text[512];
+    uint32 image = posn >> CDSTREAM_IMAGE_SHIFT;
+    unsigned long long offset = (unsigned long long)(posn & CDSTREAM_SECTOR_MASK) * CDSTREAM_SECTOR_SIZE;
+
+    snprintf(text, sizeof(text),
+             "The game can't read %s: %u bytes at offset %llu failed %d times.\n\nThe file may be damaged or "
+             "cut short, or its drive may have gone. Check the game's files (or copy them again) and start the "
+             "game again.",
+             image < MAX_CDIMAGES && gCdImageNames[image][0] ? gCdImageNames[image] : "a streaming image",
+             size * CDSTREAM_SECTOR_SIZE, offset, STREAMING_MAX_READ_ATTEMPTS);
+    psFatalErrorMessage(text);
+}
+
 void CStreaming::RetryLoadFile(int32 ch)
 {
     int32 cdStreamStatus;
@@ -552,6 +758,9 @@ void CStreaming::RetryLoadFile(int32 ch)
             }
             else if (cdStreamStatus == CDSTREAM_STATUS_QUEUED)
                 break;
+            // Fix (#5711): a bounded number of reads, then the error (above)
+            if (ms_channel[ch].attempts >= STREAMING_MAX_READ_ATTEMPTS)
+                ReadFailed(ms_channel[ch].loadStart, ms_channel[ch].loadSize);
         case STATUS_IDLE:
             CdStreamRead(ch, ms_pStreamingBuffer[ch], ms_channel[ch].loadStart, ms_channel[ch].loadSize);
             ms_channel[ch].status = STATUS_LOADING;
@@ -828,6 +1037,14 @@ void CStreaming::RequestModel(int32 index, int32 flags)
     // so RequestAnimations' copy comes out in the head run, as the original's (407120). C2 deletes it: the same bytes
     if (0)
         RequestIpl(index, flags);
+    // Fix (#5711, #5712): a file the streaming gave up on isn't requested again (Load failures, above); its stand-in,
+    // if it has one, is loaded instead
+    if (gLoadFailures[index] == STREAMING_GIVEN_UP)
+    {
+        if (HasStandIn(index))
+            LoadStandIn(index);
+        return;
+    }
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
     {
         if ((flags & STRFLAG_PRIORITY_LOAD) && !ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
@@ -867,12 +1084,28 @@ void CStreaming::RequestModel(int32 index, int32 flags)
                 int32 animFileIndex = pModelInfo->GetAnimFileIndex();
                 if (animFileIndex != -1)
                     RequestAnimations(animFileIndex, STRFLAG_FORCE_LOAD);
+                // Fix (#5711, #5712): nor is a model whose TXD or animations were given up, which would wait for them
+                if (IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) &&
+                        !HasStandIn(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) ||
+                    animFileIndex != -1 && IsModelGivenUp(animFileIndex + RESOURCE_ID_IFP))
+                {
+                    ms_aInfoForModel[index].ClearFlags();
+                    GiveUpOnModel(index, "a file it needs was given up");
+                    return;
+                }
             }
             else if (index < RESOURCE_ID_COL)
             {
                 int32 parent = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
                 if (parent != -1)
                     RequestTxd(parent, flags);
+                // Fix (#5711, #5712): nor a TXD whose parent was given up
+                if (parent != -1 && IsModelGivenUp(parent + RESOURCE_ID_TXD) && !HasStandIn(parent + RESOURCE_ID_TXD))
+                {
+                    ms_aInfoForModel[index].ClearFlags();
+                    GiveUpOnModel(index, "its parent TXD was given up");
+                    return;
+                }
             }
             ms_aInfoForModel[index].AddToList(ms_pStartRequestedList);
             ms_numModelsRequested++;
@@ -1071,9 +1304,11 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
             if (!rt)
             {
                 RemoveModel(index);
-                // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was FAKEMATCH #2832).
-                // ms_aInfoForModel[index] for Android's pHasLoaded, which then takes a stack slot
-                RequestModel(index, ms_aInfoForModel[index].GetFlags());
+                // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES failures (above); PC always
+                // requested it again. Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
+                // FAKEMATCH #2832). ms_aInfoForModel[index] for Android's pHasLoaded, which then takes a stack slot
+                if (RequestAgainAfterFailure(index))
+                    RequestModel(index, ms_aInfoForModel[index].GetFlags());
                 RwStreamClose(pStream, &memInfo);
                 return false;
             }
@@ -1115,7 +1350,9 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
             if (!rt)
             {
                 RemoveModel(index);
-                RequestModel(index, ms_aInfoForModel[index].GetFlags());
+                // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES failures (above)
+                if (RequestAgainAfterFailure(index))
+                    RequestModel(index, ms_aInfoForModel[index].GetFlags());
                 RwStreamClose(pStream, &memInfo);
                 return false;
             }
@@ -1133,9 +1370,11 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         if (!CColStore::LoadCol(index - RESOURCE_ID_COL, (uint8 *)pBuffer, size * CDSTREAM_SECTOR_SIZE))
         {
             RemoveModel(index);
-            // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was FAKEMATCH #2832).
-            // ms_aInfoForModel[index] for Android's pHasLoaded, which then takes a stack slot
-            RequestModel(index, ms_aInfoForModel[index].GetFlags());
+            // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES failures (above). Accepted as the
+            // original's: class U, maintainer 2026-11-20 on #3296 (was FAKEMATCH #2832). ms_aInfoForModel[index] for
+            // Android's pHasLoaded, which then takes a stack slot
+            if (RequestAgainAfterFailure(index))
+                RequestModel(index, ms_aInfoForModel[index].GetFlags());
             RwStreamClose(pStream, &memInfo);
             return false;
         }
@@ -1145,9 +1384,11 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         if (!CIplStore::LoadIpl(index - RESOURCE_ID_IPL, (uint8 *)pBuffer, size * CDSTREAM_SECTOR_SIZE))
         {
             RemoveModel(index);
-            // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was FAKEMATCH #2832).
-            // ms_aInfoForModel[index] for Android's pHasLoaded, which then takes a stack slot
-            RequestModel(index, ms_aInfoForModel[index].GetFlags());
+            // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES failures (above). Accepted as the
+            // original's: class U, maintainer 2026-11-20 on #3296 (was FAKEMATCH #2832). ms_aInfoForModel[index] for
+            // Android's pHasLoaded, which then takes a stack slot
+            if (RequestAgainAfterFailure(index))
+                RequestModel(index, ms_aInfoForModel[index].GetFlags());
             RwStreamClose(pStream, &memInfo);
             return false;
         }
@@ -1201,6 +1442,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch)
         if (!pHasLoaded->IsFlagSet(STRFLAG_DONTDELETE | STRFLAG_MISSION_REQUIRED))
             pHasLoaded->AddToList(ms_pStartLoadedList);
     }
+
+    ClearLoadFailures(index);  // ours (#5711): a success clears the count of failures in a row
 
     if (pHasLoaded->GetStatus() != STRINFO_LOADING_LARGEFILE)
     {
@@ -1258,7 +1501,9 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index)
     if (!rt)
     {
         RemoveModel(index);
-        RequestModel(index, ms_aInfoForModel[index].GetFlags());
+        // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES failures (above)
+        if (RequestAgainAfterFailure(index))
+            RequestModel(index, ms_aInfoForModel[index].GetFlags());
         return false;
     }
 
@@ -1551,6 +1796,18 @@ void CStreaming::RequestModelStream(int32 ch)
 
     ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
 
+    // Fix (#5712): an entry bigger than the whole buffer (a modded image's) is refused: given up, with a message. PC
+    // read it in anyway, past the buffer's end (heap overflows of 1.5 MB and more in smeas2's runs, then a crash).
+    // LoadCdDirectory and FitStreamingBuffer size the buffer for every entry they see, so only a size they didn't
+    // (RequestFile's, RequestSpecialModel's) can get here
+    if (size > (uint32)ms_streamingBufferSize * 2)
+    {
+        char why[96];
+        snprintf(why, sizeof(why), "it is bigger than the streaming buffer (%d sectors)", ms_streamingBufferSize * 2);
+        GiveUpOnModel(index, why);
+        return;
+    }
+
     if (size > ms_streamingBufferSize)
     {
         if (ch == 1 || ms_channel[1].status != STATUS_IDLE)
@@ -1666,6 +1923,78 @@ void CStreaming::RequestModelStream(int32 ch)
 #define STREAMING_MEMORY_MOST_64 1024
 #define STREAMING_MEMORY_MOST_32 512
 #define STREAMING_MEMORY_MOST (sizeof(void *) == 8 ? STREAMING_MEMORY_MOST_64 : STREAMING_MEMORY_MOST_32)
+
+// The streaming buffer (#5712). PC sized it at start-up from the registered images' largest entry, rounded up to an
+// even number of sectors, half for each channel; a file bigger than half is read alone on channel 0 into the whole
+// buffer (ms_bLoadingBigModel). With 1.0's data that's vgwsthiway1.txd's 1263 sectors: 1264, 2.59 MB. Now:
+// - sa.ini's [Game] StreamingBufferKB is the least size, so it can be made bigger but never too small for an entry;
+//   0 (the default) is PC's size. The most it takes is STREAMING_BUFFER_MOST_KB (64 MB), which is little even in a
+//   32-bit build's address space. A bigger buffer lets a channel's batch hold more files (still at most
+//   NUM_STREAMING_CHANNEL_MODELS) and sends fewer files the big-file way;
+// - every image's largest entry counts, with its realSize (LoadCdDirectory, FitStreamingBuffer), and RequestModelStream
+//   refuses an entry that is still too big (a modded image), where PC overflowed the buffer.
+// UserSettings.cpp's NamedKeys has the same numbers
+#define STREAMING_BUFFER_MOST_KB 65536
+
+uint32 CStreaming::LargestEntryInImage(const char *pImageName)
+{
+    uint32 largest = 0;
+    s_native fid = CFileMgr::OpenFile(pImageName, "rb");
+
+    if (fid > 0)
+    {
+        char tag[4];
+        int32 numEntries = 0;
+        CDirectory::DirectoryInfo info;
+
+        CFileMgr::Read(fid, tag, 4);
+        CFileMgr::Read(fid, (char *)&numEntries, sizeof(numEntries));
+        while (numEntries-- > 0 && CFileMgr::Read(fid, (char *)&info, sizeof(info)) == sizeof(info))
+        {
+            uint32 size = info.realSize != 0 ? info.realSize : info.size;
+            if (size > largest)
+                largest = size;
+        }
+        CFileMgr::CloseFile(fid);
+    }
+    return largest;
+}
+
+void CStreaming::AllocateStreamingBuffer(int32 sectors)
+{
+    char value[16];
+    int32 kilobytes = UserSettingsGetNamed("StreamingBufferKB", value, sizeof(value)) ? atoi(value) : 0;
+
+    if (kilobytes < 0)
+        kilobytes = 0;
+    if (kilobytes > STREAMING_BUFFER_MOST_KB)
+        kilobytes = STREAMING_BUFFER_MOST_KB;
+    if (sectors < kilobytes * 1024 / CDSTREAM_SECTOR_SIZE)
+        sectors = kilobytes * 1024 / CDSTREAM_SECTOR_SIZE;
+    if (sectors & 1)
+        sectors++;
+
+    ms_pStreamingBuffer[0] = (char *)CMemoryMgr::MallocAlign(sectors * CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE, 0);
+    ms_streamingBufferSize = sectors / 2;
+    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE;
+}
+
+// An image added after the buffer was made (AddImageToList): a bigger one if its largest entry doesn't fit. The
+// channels are finished first, as their reads are in the buffer
+void CStreaming::FitStreamingBuffer(const char *pImageName)
+{
+    int32 largest;
+
+    if (ms_pStreamingBuffer[0] == NULL)
+        return;  // before Init2: LoadCdDirectory counts it
+    largest = LargestEntryInImage(pImageName);
+    if (largest <= ms_streamingBufferSize * 2)
+        return;
+
+    FlushChannels();
+    CMemoryMgr::FreeAlign(ms_pStreamingBuffer[0]);
+    AllocateStreamingBuffer(largest);
+}
 
 void CStreaming::ChooseMemoryBudget()
 {
@@ -3011,6 +3340,18 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
 
     rt = ms_pExtraObjectsDir->FindItem(pName, posn, size);
 
+    // Fix (#5712): a name the extra objects' directory doesn't have (a modded cutscene.img or gta3.img) isn't
+    // requested. PC requested what FindItem left in posn and size, uninitialised: an image and a size from the stack
+    // (25,708 sectors read into a 1,264-sector buffer in smeas2's run), read again on every sweep. Now the slot has no
+    // file, is said once on stderr, and is given up, so nothing waits for it
+    ClearLoadFailures(index);
+    if (!rt)
+    {
+        fprintf(stderr, "streaming: special model %s (model %d) isn't in the images\n", pName, index);
+        posn = 0;
+        size = 0;
+    }
+
     pModelInfo->ClearTexDictionary();
     if (CTxdStore::FindTxdSlot(pName) == -1)
         pModelInfo->SetTexDictionary("generic");
@@ -3020,6 +3361,11 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
     ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
     ms_aInfoForModel[index].SetCdImage(posn >> CDSTREAM_IMAGE_SHIFT);
     ms_aInfoForModel[index].SetNextModelOnCd(-1);
+    if (!rt)
+    {
+        GiveUpOnModel(index, "it isn't in the images");
+        return;
+    }
     RequestModel(index, flags);
 }
 
@@ -3040,6 +3386,14 @@ void CStreaming::RequestPlayerSection(int32 index, const char *pName, int32 flag
     pModelInfo->SetModelName(pName);
     pModelInfo->SetHasComplexHierarchy(true);
     rt = ms_pExtraObjectsDir->FindItem(pName, posn, size);
+    // Fix (#5712): as RequestSpecialModel's (above), though nothing calls this
+    ClearLoadFailures(index);
+    if (!rt)
+    {
+        ms_aInfoForModel[index].SetCdPosnAndSize(0, 0);
+        GiveUpOnModel(index, "it isn't in the images");
+        return;
+    }
     ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
     ms_aInfoForModel[index].SetCdImage(posn >> CDSTREAM_IMAGE_SHIFT);
     RequestModel(index, flags);
@@ -3063,6 +3417,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image, i
     RemoveModel(index);
     ms_aInfoForModel[index].SetCdPosnAndSize(posn & CDSTREAM_SECTOR_MASK, size);
     ms_aInfoForModel[index].SetCdImage(image);
+    ClearLoadFailures(index);  // ours (#5711): another file in the slot, so its failures start again
     RequestModel(index, flags);
 }
 

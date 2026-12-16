@@ -42,9 +42,11 @@ endif()
 set(GTASA_PORT_ARCH "i386" CACHE STRING "The target: i386, x86_64 or aarch64")
 set_property(CACHE GTASA_PORT_ARCH PROPERTY STRINGS i386 x86_64 aarch64)
 if(GTASA_PORT_ARCH STREQUAL "i386")
-  # SSE2 for float maths: the same results as x86-64 and arm64 (no x87 extended precision)
+  # SSE2 for float maths: the same results as x86-64 and arm64 (no x87 extended precision). 64-bit file offsets
+  # (#5713): with glibc's 32-bit off_t an image of 2 GB or more failed to open (EOVERFLOW), and its files were read from
+  # another image; every unit takes it, so off_t and struct stat agree across the build
   set(GTASA_ARCH_OPTIONS -m32)
-  set(GTASA_ARCH_COMPILE_OPTIONS -msse2 -mfpmath=sse)
+  set(GTASA_ARCH_COMPILE_OPTIONS -msse2 -mfpmath=sse -D_FILE_OFFSET_BITS=64)
 elseif(GTASA_PORT_ARCH STREQUAL "x86_64" AND APPLE)
   set(GTASA_ARCH_OPTIONS)
   set(GTASA_ARCH_COMPILE_OPTIONS)
