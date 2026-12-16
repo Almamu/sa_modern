@@ -1625,15 +1625,15 @@ void CStreaming::RequestModelStream(int32 ch)
 // ms_memoryUsed counts it: each file's sectors) streaming may keep loaded before RemoveLeastUsedModel lets models go.
 // PC's was 50 MB (STREAMING_DEFAULT_MEMORY). It was full about 20 s into a drive or a low flight and stayed full, with
 // 650 to 3000 models let go a minute, and above 60 fps 15% of a flight's loads were of models let go less than 5 s
-// before, still in view (smeas1's measurements on #5708). The 64-bit builds default to STREAMING_MEMORY_DEFAULT_64,
-// the 32-bit ones (the x86 Windows exe, whose D3D9 managed pool keeps a second copy of each texture in its 4 GB, and
-// the i386 port) to STREAMING_MEMORY_DEFAULT_32, and take at most STREAMING_MEMORY_MOST_32. 50, PC's, is the least.
+// before, still in view (smeas1's measurements on #5708). A 15 km flight over the three cities used 310 MB of a
+// 512 MB budget, and the i386 port's address space peaked at 926 MB; the x86 Windows exe's D3D9 managed pool keeps a
+// second copy of each texture (about 490 MB of VRAM there), which still leaves most of its 4 GB (large-address-aware).
+// So the default is STREAMING_MEMORY_DEFAULT everywhere, the 32-bit builds take at most STREAMING_MEMORY_MOST_32 and
+// the 64-bit ones STREAMING_MEMORY_MOST_64 (ms_memoryUsed is an int32, so not much more). 50, PC's, is the least.
 // UserSettings.cpp's NamedKeys has the same numbers
-#define STREAMING_MEMORY_DEFAULT_64 512
-#define STREAMING_MEMORY_DEFAULT_32 256
+#define STREAMING_MEMORY_DEFAULT 512
 #define STREAMING_MEMORY_MOST_64 1024
 #define STREAMING_MEMORY_MOST_32 512
-#define STREAMING_MEMORY_DEFAULT (sizeof(void *) == 8 ? STREAMING_MEMORY_DEFAULT_64 : STREAMING_MEMORY_DEFAULT_32)
 #define STREAMING_MEMORY_MOST (sizeof(void *) == 8 ? STREAMING_MEMORY_MOST_64 : STREAMING_MEMORY_MOST_32)
 
 void CStreaming::ChooseMemoryBudget()
