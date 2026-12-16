@@ -19,17 +19,22 @@ the "Management Issues" save; before = main with #5717; low plane, plane 80 m up
 - At 128 MB and up, the re-requests of models let go less than 5 s before fall from 305 to 1.5 a minute (plane, 30
   fps) and from 625 to 1.5-3.8 (plane, 144 fps): 19.6% of the loads to 0.1%. Evictions a minute fall from 2178-2835 to
   126-147 (plane) and 1228-1406 to 76-120 (drive) at 256 MB.
-- The 80-135 s paths use 183 MB at most, and a 15 km tour of all three cities 198 MB, so 256 and 512 behave the same
-  on them; the budget only fills in longer play.
+- The 80-135 s paths use 183 MB at most, so 256 and 512 behave the same on them. A 15 km flight over the three cities
+  (100 m/s, back over LS at the end) fills 256 MB and uses 282-312 MB of 512: on its return over LS at 30 fps, blank
+  entities a frame go from 11.45 (PC's 50 MB) to 2.56 (256 MB) and 0.88 (512 MB). Hence the default of 512.
 - `ms_rwObjectInstances` unbounded used at most 3190 links (draw distance 1.8), the same from 128 MB to 1024 MB. At
   1250 the list was full in every moving run (1565-5967 forced deletes a run).
-- Blank entities a frame (plane): 3.4 to 2.7 at 30 fps, 1.4 to 0.9 at 144 fps. On the tour's return over LS, at 144
-  fps: 1.14 to 0.28. 80 m up it stays at about 28 a frame at every budget: that's `CRenderer::ms_bInTheSky` (#5704),
+- Blank entities a frame (plane): 3.4 to 2.7 at 30 fps, 1.4 to 0.9 at 144 fps; on the tour's return at 144 fps,
+  1.12 to 0.34. 80 m up it stays at about 28 a frame at every budget: that's `CRenderer::ms_bInTheSky` (#5704),
   not memory.
-- Real memory, x86-64: RSS +65 MB and VRAM +120 MB at the paths' peak. The i386 port's address space peaks at 883 MB
-  (256 MB) and 926 MB (512 MB) on the tour.
+- Real memory, x86-64, at the tour's peak: RSS 234 to 379-399 MB, VRAM 217 to 447-489 MB. The i386 port's address
+  space (VmPeak) on the tour: 756 MB with PC's budget, 883 MB at 256 MB, 926 MB at 512 MB. The x86 Windows exe wasn't
+  run this way (the harness can't fly it); D3D9's managed pool adds at most about the VRAM figure, about 1.4 GB of its
+  4 GB at 512 MB.
 - `RemoveLeastUsedModel` is cheap either way: 15-35 µs a call, p99 0.1-0.3 ms a frame; at 256/512 MB it isn't called
   on these paths.
+- The AFTER matrix ran twice at once by mistake (two queued copies of the batch); the plane and the drive, BEFORE and
+  512 MB, were run again one at a time and agree within a few percent.
 - Frame times are unchanged (p50/p99). The machine was shared (load average about 20), and both sides have single
   outliers of 70-530 ms that aren't in the streaming code (the loop and eviction times of those frames are under
   2 ms).
