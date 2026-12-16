@@ -129,6 +129,7 @@ void EmptyStreamingFunction3() // real name unknown: an empty function nothing c
 #include "../Core/ModelIds.h"
 #include "../IOP/cdstream/CdStream.h"
 #include "../RwStuff/ClumpLoad.h"
+#include "../Core/UserSettings.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: model ids in the tables below, one-off timings
 // (the channels' load times, the next ped, gang and vehicle loads), frame staggers (& 127 == 106, & 63) and random
@@ -1606,26 +1607,100 @@ void CStreaming::RequestModelStream(int32 ch)
         gbForceLayerRead = false;
 }
 
+// The streaming time budget (#5706): sa.ini's [Game] StreamingBudgetMs, the milliseconds a frame's
+// LoadRequestedModels may go on loading for, 0 to 50; none or one it can't read is 3. 0 is PC's own streaming: one
+// channel's batch a frame. Read once
+static int32 ChosenStreamingBudget = -1;
+
+static int32 GetStreamingBudget()
+{
+    if (ChosenStreamingBudget < 0)
+    {
+        // UserSettingsGetNamed checks the value (0 to 50: UserSettings.cpp's NamedKeys, whose default the menu's
+        // save writes when the key isn't there) and says on stderr when it can't take one
+        char value[16];
+        ChosenStreamingBudget = UserSettingsGetNamed("StreamingBudgetMs", value, sizeof(value)) ? atoi(value) : 3;
+    }
+    return ChosenStreamingBudget;
+}
+
+// A fix of PC's own frame-rate dependence (#5706, #5705): PC handled one channel a frame, the two in turn. Each frame
+// processed the current channel if its read was done, asked for the next batch on each idle channel, then switched
+// channels. So a frame took at most one batch (1 to 1.4 models on average), and a finished read waited two frames
+// before it was used: streaming ran at the frame rate. At 30 fps a low plane flight's on-screen models waited 466 ms
+// (median) for their model and about 13 visible entities a frame were drawn blank, against 15 ms and 1.5 at 144 fps
+// (smeas1's measurements on #5706). Now the frame goes on, in passes, while the time budget (sa.ini's StreamingBudgetMs)
+// lasts: each pass processes each channel whose read is done (ProcessLoadingChannel only takes a finished read:
+// CdStreamGetStatus, so nothing waits for the disk) and asks for a batch on each idle channel. It stops after a pass
+// that did nothing (the reads in flight, nothing requested) or once the budget is spent, checked after each pass. The
+// first pass is always made, and it does at least PC's frame's work. The large files keep PC's way: while
+// ms_bLoadingBigModel only channel 0 runs, one file at a time, its two stages (STATUS_LOADING_LARGEFILE) one
+// ProcessLoadingChannel each, and currentChannel stays on a channel in its second stage, as PC's did. The request
+// order (GetNextFileOnCd's disk order), LoadAllRequestedModels and the audio's channel are as they were. A budget of 0
+// is PC's code as it was
 void CStreaming::LoadRequestedModels()
 {
     static int32 currentChannel;
+    int32 budget = GetStreamingBudget();
 
-    if (ms_bLoadingBigModel)
-        currentChannel = 0;
-
-    if (ms_channel[currentChannel].status != STATUS_IDLE)
-        ProcessLoadingChannel(currentChannel);
-
-    if (!ms_bLoadingBigModel)
+    if (budget == 0)
     {
-        if (ms_channel[1 - currentChannel].status == STATUS_IDLE)
-            RequestModelStream(1 - currentChannel);
-        if (ms_channel[currentChannel].status == STATUS_IDLE && !ms_bLoadingBigModel)
-            RequestModelStream(currentChannel);
+        if (ms_bLoadingBigModel)
+            currentChannel = 0;
+
+        if (ms_channel[currentChannel].status != STATUS_IDLE)
+            ProcessLoadingChannel(currentChannel);
+
+        if (!ms_bLoadingBigModel)
+        {
+            if (ms_channel[1 - currentChannel].status == STATUS_IDLE)
+                RequestModelStream(1 - currentChannel);
+            if (ms_channel[currentChannel].status == STATUS_IDLE && !ms_bLoadingBigModel)
+                RequestModelStream(currentChannel);
+        }
+
+        if (ms_channel[currentChannel].status != STATUS_LOADING_LARGEFILE)
+            currentChannel = 1 - currentChannel;
+        return;
     }
 
-    if (ms_channel[currentChannel].status != STATUS_LOADING_LARGEFILE)
-        currentChannel = 1 - currentChannel;
+    uint32 start = CTimer::GetCurrentTimeInCycles();
+    uint32 budgetCycles = (uint32)budget * CTimer::GetCyclesPerMillisecond();
+    bool progressed;
+
+    do
+    {
+        progressed = false;
+
+        if (ms_bLoadingBigModel)
+            currentChannel = 0;
+
+        // the finished reads, the current channel's first (only channel 0's while a big model loads)
+        for (int32 i = 0; i < 2; i++)
+        {
+            int32 ch = i == 0 ? currentChannel : 1 - currentChannel;
+            if (ms_bLoadingBigModel && ch != 0)
+                continue;
+            if (ms_channel[ch].status != STATUS_IDLE && ProcessLoadingChannel(ch))
+                progressed = true;
+        }
+
+        // the next batches, in PC's order. A batch counts as work only if it took a request (a read of nothing,
+        // which RequestModelStream can start when its first model can't go, doesn't keep the loop going)
+        if (!ms_bLoadingBigModel)
+        {
+            int32 requested = ms_numModelsRequested;
+            if (ms_channel[1 - currentChannel].status == STATUS_IDLE)
+                RequestModelStream(1 - currentChannel);
+            if (ms_channel[currentChannel].status == STATUS_IDLE && !ms_bLoadingBigModel)
+                RequestModelStream(currentChannel);
+            if (ms_numModelsRequested != requested)
+                progressed = true;
+        }
+
+        if (ms_channel[currentChannel].status != STATUS_LOADING_LARGEFILE)
+            currentChannel = 1 - currentChannel;
+    } while (progressed && CTimer::GetCurrentTimeInCycles() - start < budgetCycles);
 }
 
 // Android's sorted, numberOfEntries, hasSortError, CompareRequest and SortRequests (a qsort of a request list by CD
