@@ -173,6 +173,8 @@ void CRenderer::ConstructRenderList()
 
     ResetLodRenderLists();
 
+    RequestModelsAhead();
+
     ScanWorld();
 
     ProcessLodRenderLists();
@@ -1072,6 +1074,119 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY)
     }
 }
 
+// Streaming ahead of a moving camera (#5721, #5705): sa.ini's [Game] StreamingLookAheadMs, how far ahead in time, 0 to
+// 5000 (UserSettings.cpp's NamedKeys has the same default); 0 is PC's. Read once
+#define STREAMING_LOOK_AHEAD_MS 2000
+static int32 ChosenLookAhead = -1;
+
+static int32 GetLookAheadMs()
+{
+    if (ChosenLookAhead < 0)
+    {
+        // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and says on stderr when it can't take one
+        char value[16];
+        ChosenLookAhead = UserSettingsGetNamed("StreamingLookAheadMs", value, sizeof(value)) ? atoi(value)
+                                                                                                : STREAMING_LOOK_AHEAD_MS;
+    }
+    return ChosenLookAhead;
+}
+
+// the point RequestModelsAhead scans round: where the camera will be (real name unknown: ours, #5721)
+static CVector gvecAheadPosn;
+
+// RequestModelsAhead's sector callback: as ScanSectorList_RequestModels, but for the map's entities within their draw
+// range of the camera's place ahead, whose models aren't loaded, with streaming's own tests (StreamingDontDelete,
+// DontStream, visible, the time of day: AddModelsToRequestList's ProcessEntitiesInSectorList). Real name unknown
+static void ScanPtrList_RequestModelsAhead(CPtrList &ptrList)
+{
+    for (CPtrNode *pNode = ptrList.GetHeadPtr(); pNode; pNode = pNode->GetNextPtr())
+    {
+        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
+            continue;
+        pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+        if (CStreaming::HasModelLoaded(pEntity->GetModelIndex()) || pEntity->m_nFlags.bStreamingDontDelete ||
+            pEntity->m_nFlags.bDontStream || !pEntity->m_nFlags.bIsVisible)
+            continue;
+        if (CRenderer::ShouldModelBeStreamed(pEntity, gvecAheadPosn, SECTOR_SCAN_DIST))
+            CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
+    }
+}
+
+static void ScanSectorList_RequestModelsAhead(Int32 BlockX, Int32 BlockY)
+{
+    if (BlockX < 0 || BlockY < 0 || BlockX >= NUM_SECTORS_X || BlockY >= NUM_SECTORS_Y)
+        return;
+    CSector *pSector = &CWorld::GetSector(BlockX, BlockY);
+    CRepeatSector *pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
+    ScanPtrList_RequestModelsAhead(pSector->GetOverlapBuildingPtrList());
+    ScanPtrList_RequestModelsAhead(pSector->GetOverlapDummyPtrList());
+    ScanPtrList_RequestModelsAhead(pRSector->GetOverlapObjectPtrList());
+}
+
+// New (#5721, #5705): PC asks for a model only once its entity is on screen in a sector ScanWorld scans (within 300 m
+// of the camera, SECTOR_SCAN_DIST) and within 50 m of its draw range, so moving fast, a model was asked for a fraction
+// of a second before it was drawn, and one with a draw range over 300 m not before it was due. This also asks for the
+// models in view of where the camera will be StreamingLookAheadMs from now at its current speed: ScanWorld's sector
+// triangle moved there, for entities within their draw range of that place. The speed is the camera's own (any
+// vehicle, a cutscene's or a script's camera), from its movement over game time, smoothed, and taken as 0 after a
+// jump (a cut or a teleport). Off (0), or standing, it does nothing, as PC
+void CRenderer::RequestModelsAhead()
+{
+    static CVector lastPosn;
+    static uint32 lastTime;
+    static CVector velocity;
+    CVector posn = TheCamera.GetPosition();
+    uint32 time = CTimer::GetTimeInMilliseconds();
+    uint32 elapsed = time - lastTime;
+    int32 lookAhead = GetLookAheadMs();
+
+    if (elapsed > 0 && elapsed < 1000)
+    {
+        CVector moved = (posn - lastPosn) / (elapsed / 1000.0f);
+        // over 300 m/s is a cut or a teleport, not movement: the speed starts again from it
+        if (moved.MagnitudeSqr() > 300.0f * 300.0f)
+            velocity = CVector(0.0f, 0.0f, 0.0f);
+        else
+        {
+            // about a quarter of a second's smoothing, at any frame rate
+            float blend = CMaths::Min(1.0f, elapsed / 250.0f);
+            velocity = velocity * (1.0f - blend) + moved * blend;
+        }
+    }
+    else if (elapsed != 0)
+        velocity = CVector(0.0f, 0.0f, 0.0f);
+    lastPosn = posn;
+    lastTime = time;
+
+    if (lookAhead == 0 || CStreaming::IsStreamingDisabled() || CGame::currArea != AREA_MAIN_MAP)
+        return;
+    CVector ahead = velocity * (lookAhead / 1000.0f);
+    // under 10 m ahead, what ScanWorld asks for already covers it
+    if (ahead.MagnitudeSqr() < 10.0f * 10.0f)
+        return;
+    gvecAheadPosn = posn + ahead;
+
+    // ScanWorld's triangle (the camera, then its frustum's four far corners at SECTOR_SCAN_DIST), moved ahead
+    const RwV2d *pVw = RwCameraGetViewWindow(TheCamera.m_pRwCamera);
+    RwV3d points[5] = {
+        {0.0f, 0.0f, 0.0f},
+        {-pVw->x * SECTOR_SCAN_DIST, pVw->y * SECTOR_SCAN_DIST, SECTOR_SCAN_DIST},
+        {pVw->x * SECTOR_SCAN_DIST, pVw->y * SECTOR_SCAN_DIST, SECTOR_SCAN_DIST},
+        {pVw->x * SECTOR_SCAN_DIST, -pVw->y * SECTOR_SCAN_DIST, SECTOR_SCAN_DIST},
+        {-pVw->x * SECTOR_SCAN_DIST, -pVw->y * SECTOR_SCAN_DIST, SECTOR_SCAN_DIST},
+    };
+    RwV3dTransformPoints(points, points, 5, RwFrameGetMatrix(RwCameraGetFrame(TheCamera.m_pRwCamera)));
+    RwV2d tri[5];
+    for (int32 i = 0; i < 5; i++)
+    {
+        tri[i].x = WORLD_TO_SECTOR(points[i].x + ahead.x);
+        tri[i].y = WORLD_TO_SECTOR(points[i].y + ahead.y);
+    }
+    CWorld::AdvanceCurrentScanCode();
+    CWorldScan::ScanWorld(tri, 5, ScanSectorList_RequestModelsAhead);
+}
+
 // Streaming while flying high (#5704): sa.ini's [Game] SkyStreaming, 1 (none or one it can't read) or 0. Read once
 static int32 ChosenSkyStreaming = -1;
 
@@ -1193,6 +1308,21 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
     }
 }
 
+// #5721: sa.ini's [Game] StreamingBigBuildingsInView, 1 (none or one it can't read) or 0 (PC's). Read once
+static int32 ChosenBigBuildingsInView = -1;
+
+static bool GetBigBuildingsInView()
+{
+    if (ChosenBigBuildingsInView < 0)
+    {
+        // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and says on stderr when it can't take one
+        char value[16];
+        ChosenBigBuildingsInView =
+            UserSettingsGetNamed("StreamingBigBuildingsInView", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenBigBuildingsInView != 0;
+}
+
 void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
 {
     if (BlockX >= 0 && BlockY >= 0 && BlockX < NUM_LOD_SECTORS_X && BlockY < NUM_LOD_SECTORS_Y)
@@ -1231,7 +1361,14 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY)
             switch (visState)
             {
             case ENTITY_STREAM_MODEL:
-                if (!CStreaming::IsStreamingDisabled() && bPrioritySector)
+                // A fix of PC's distant pop-in (#5721, #5705): PC asked for a big building's or a LOD's model only in a
+                // priority sector (within 283 m, or within 0.7 rad of the camera's heading), so one in view further
+                // off to the side stayed blank until the camera turned to it: in a 60 m/s drive through LS, buildings
+                // 400-900 m away with no LOD were missing for up to 8 s, about 1.8 a frame. Now, unless sa.ini's
+                // StreamingBigBuildingsInView is 0, one on screen is asked for wherever it is; with #5719's memory
+                // budget it costs about 1 MB
+                if (!CStreaming::IsStreamingDisabled() &&
+                    (bPrioritySector || (GetBigBuildingsInView() && pEntity->GetIsOnScreen())))
                 {
                     bool bPriorityEntity;  // unused: libGTASA's DWARF declares it here, with no location
                     CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
