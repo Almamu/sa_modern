@@ -1,14 +1,19 @@
 # 2026-12-16: the Draw Distance setting to 4.0, and the map drawn out into the fog (#5729)
 
 **Done**
-- The Draw Distance setting (`CRenderer::ms_lodDistScale`) goes to 4.0 (6.0 for a while; the user took it back to 4.0 for the frame rate). sa.ini's `DrawDistance` takes 0.925 to 4.0. The
-  slider in both menus keeps PC's 16 steps to 1.8, then goes on in steps of 0.2 (`Frontend.cpp`'s `LodSliderPosition`).
+- The Draw Distance setting (`CRenderer::ms_lodDistScale`) goes to 4.0. It was 6.0 for a while, and the user took it
+  back to 4.0 for the frame rate. sa.ini's `DrawDistance` takes 0.925 to 4.0. The slider in both menus keeps PC's 16
+  steps to 1.8, then goes on in steps of 0.2 (`Frontend.cpp`'s `LodSliderPosition`).
 - `ScanWorld`'s near sector scan reaches 300 m × the setting / 1.8 above 1.8, never past the far clip.
   `SetupEntityVisibility`'s fade at the scan's edge moves with it (`CRenderer::SetupDrawDistances`, `ms_fSectorScanDist`),
   and `RequestModelsAhead` scans as far.
-- sa.ini `[Display] DrawDistanceToFog` (default 1, no menu row) raises every map entity's draw range to the far clip,
-  where CTimeCycle's linear fog is whole (`ms_fFogDrawDist`). That covers what has no LOD, the LODs, and the detailed
-  models in place of their LODs. The fog and the far clip stay PC's.
+- sa.ini `[Display] DrawDistanceToFog` (default 1, no menu row) raises every map entity's draw range
+  (`CRenderer::GetFogDrawDistance`).
+  - Each entity is drawn out to where it's 4 px on screen less the fog's share of it (16 px for a detailed model in
+    place of its LOD), or to the far clip if nearer. The far clip is where CTimeCycle's linear fog is whole.
+  - This covers what has no LOD, the LODs, and the detailed models in place of their LODs.
+  - The renderer, `ShouldModelBeStreamed` and the eviction test use the same distance.
+  - The fog and the far clip stay PC's.
 - The map's streamed IPLs load as much further out as the scans reach past 300 m (`CRenderer::GetIplLoadMargin`, at most
   1200 m, main map only, `CIplStore::SetIplsRequired`). PC loaded one within 200 m (350 m) of its bounds.
 - With DrawDistanceToFog, a procedural object (procobj.dat) fades in over 70-90 m. It only exists within the plant
@@ -37,6 +42,10 @@ logging each map entity drawn that wasn't drawn in the last second, keyed by mod
 - PC's pools are sized for PC's range. Loading IPLs 500-1200 m further out filled the dummies (2500), the PtrNode
   doubles (3200) and the static matrices (900). The matrices were the user's crash: `AllocateStaticMatrix` with list
   1 empty.
+- Drawing everything to the far clip cost a lot over a city: an LS flight at 2560x1440 on Vulkan drew 938 entities
+  at 80 fps, against PC's 190 at 268 fps. perf shows draw submission only, nothing of the pools, the IPLs or the scan
+  (0.4 ms). Most of the extra was small LOD-less things far away. With the 4 px / 16 px rule: 473 entities, 120 fps
+  (4.0 without the fog setting: 332, 151 fps).
 - `TheCamera.LODDistMultiplier` is 1.0 while the level's IPLs load, so the big-building test in
   `AddBuildingInstancesToWorld` doesn't depend on the setting.
 
