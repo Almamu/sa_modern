@@ -1631,13 +1631,15 @@ static int32 GetStreamingBudget()
 // (median) for their model and about 13 visible entities a frame were drawn blank, against 15 ms and 1.5 at 144 fps
 // (smeas1's measurements on #5706). Now the frame goes on, in passes, while the time budget (sa.ini's StreamingBudgetMs)
 // lasts: each pass processes each channel whose read is done (ProcessLoadingChannel only takes a finished read:
-// CdStreamGetStatus, so nothing waits for the disk) and asks for a batch on each idle channel. It stops after a pass
-// that did nothing (the reads in flight, nothing requested) or once the budget is spent, checked after each pass. The
-// first pass is always made, and it does at least PC's frame's work. The large files keep PC's way: while
-// ms_bLoadingBigModel only channel 0 runs, one file at a time, its two stages (STATUS_LOADING_LARGEFILE) one
-// ProcessLoadingChannel each, and currentChannel stays on a channel in its second stage, as PC's did. The request
-// order (GetNextFileOnCd's disk order), LoadAllRequestedModels and the audio's channel are as they were. A budget of 0
-// is PC's code as it was
+// CdStreamGetStatus) and asks for a batch on each idle channel. After a pass that did nothing, while budget remains,
+// it waits for the read in flight (CdStreamWait, never past the budget's end) and goes on with it: a read from the OS's
+// cache or an SSD ends well inside a millisecond, but seldom before the pass that started it is over, so without the
+// wait a frame took only 1 or 2 batches (sbud2's measurements on #5706). It stops once the budget is spent, checked
+// after each pass and bounding each wait, or when there's no read to wait for. The first pass is always made, and it
+// does at least PC's frame's work. The large files keep PC's way: while ms_bLoadingBigModel only channel 0 runs, one
+// file at a time, its two stages (STATUS_LOADING_LARGEFILE) one ProcessLoadingChannel each, and currentChannel stays
+// on a channel in its second stage, as PC's did. The request order (GetNextFileOnCd's disk order),
+// LoadAllRequestedModels and the audio's channel are as they were. A budget of 0 is PC's code as it was
 void CStreaming::LoadRequestedModels()
 {
     static int32 currentChannel;
@@ -1665,10 +1667,11 @@ void CStreaming::LoadRequestedModels()
     }
 
     uint32 start = CTimer::GetCurrentTimeInCycles();
-    uint32 budgetCycles = (uint32)budget * CTimer::GetCyclesPerMillisecond();
+    uint32 cyclesPerMs = CTimer::GetCyclesPerMillisecond();
+    uint32 budgetCycles = (uint32)budget * cyclesPerMs;
     bool progressed;
 
-    do
+    for (;;)
     {
         progressed = false;
 
@@ -1700,7 +1703,28 @@ void CStreaming::LoadRequestedModels()
 
         if (ms_channel[currentChannel].status != STATUS_LOADING_LARGEFILE)
             currentChannel = 1 - currentChannel;
-    } while (progressed && CTimer::GetCurrentTimeInCycles() - start < budgetCycles);
+
+        uint32 spent = CTimer::GetCurrentTimeInCycles() - start;
+        if (spent >= budgetCycles)
+            break;
+        if (progressed)
+            continue;
+
+        // Nothing finished and nothing to start: wait for a read in flight, the current channel's (after the switch
+        // above, the one asked for first, which the stream thread reads first), else the other's; channel 0's only
+        // while a big model loads. Not past the budget: a read that takes longer (a cold or slow disk) is left to a
+        // later pass or frame
+        int32 waitChannel = -1;
+        if (ms_channel[currentChannel].status != STATUS_IDLE && (!ms_bLoadingBigModel || currentChannel == 0))
+            waitChannel = currentChannel;
+        else if (ms_channel[1 - currentChannel].status != STATUS_IDLE && (!ms_bLoadingBigModel || currentChannel == 1))
+            waitChannel = 1 - currentChannel;
+        if (waitChannel < 0)
+            break;
+        uint32 microseconds = (uint32)((uint64)(budgetCycles - spent) * 1000 / cyclesPerMs);
+        if (microseconds == 0 || !CdStreamWait(waitChannel, microseconds))
+            break;
+    }
 }
 
 // Android's sorted, numberOfEntries, hasSortError, CompareRequest and SortRequests (a qsort of a request list by CD

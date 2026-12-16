@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define CDSTREAM_SECTOR_SIZE 2048
@@ -46,7 +47,7 @@ bool readerRunning;
 bool readerStopping;
 pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t queued = PTHREAD_COND_INITIALIZER;  // a request was added (or the reader should stop)
-pthread_cond_t done = PTHREAD_COND_INITIALIZER;    // a request ended
+pthread_cond_t done = PTHREAD_COND_INITIALIZER;    // a request ended (on the monotonic clock: CdStreamInit)
 int *queue;  // channels in request order, a ring of numChannels + 1
 int queueFirst, queueLast;
 
@@ -115,6 +116,16 @@ void CdStreamInit(int count)
     memset(channels, 0, sizeof(Channel) * count);
     queue = new int[count + 1];
     queueFirst = queueLast = 0;
+#if !defined(__APPLE__)
+    // CdStreamWait's timed wait counts on the monotonic clock, so a change of the wall clock can't stretch it. macOS
+    // has no pthread_condattr_setclock: its wait is relative (pthread_cond_timedwait_relative_np)
+    pthread_condattr_t attributes;
+    pthread_condattr_init(&attributes);
+    pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
+    pthread_cond_destroy(&done);
+    pthread_cond_init(&done, &attributes);
+    pthread_condattr_destroy(&attributes);
+#endif
     readerStopping = false;
     readerRunning = pthread_create(&reader, NULL, ReaderMain, NULL) == 0;
     if (!readerRunning)
@@ -214,6 +225,49 @@ int CdStreamSync(int cid)
     if (portRateTrace)
         portRateCdWait += PortNanoseconds() - start;
     return error;
+}
+
+// The streaming loop's bounded wait (#5706, CdStream.h). The same lock and condition as CdStreamSync, so the read's end
+// can't be missed; the reader never waits for the main thread, so this can't deadlock with it, and the time limit
+// holds however slow the disk is (the read goes on, and a later CdStreamGetStatus or CdStreamSync takes it)
+int CdStreamWait(int cid, unsigned int microseconds)
+{
+    unsigned long long start = portRateTrace ? PortNanoseconds() : 0;
+    pthread_mutex_lock(&lock);
+    Channel &channel = channels[cid];
+    if (channel.size) {
+        PortWaitNote("the CD stream's read of a channel (CdStreamWait)", &channel);
+#if defined(__APPLE__)
+        unsigned long long until = PortNanoseconds() + microseconds * 1000ull;
+        while (channel.size) {
+            unsigned long long now = PortNanoseconds();
+            if (now >= until)
+                break;
+            struct timespec left;
+            left.tv_sec = (time_t)((until - now) / 1000000000ull);
+            left.tv_nsec = (long)((until - now) % 1000000000ull);
+            pthread_cond_timedwait_relative_np(&done, &lock, &left);
+        }
+#else
+        struct timespec until;
+        clock_gettime(CLOCK_MONOTONIC, &until);
+        until.tv_sec += microseconds / 1000000;
+        until.tv_nsec += (long)(microseconds % 1000000) * 1000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (channel.size)
+            if (pthread_cond_timedwait(&done, &lock, &until) == ETIMEDOUT)
+                break;
+#endif
+        PortWaitNote(NULL);
+    }
+    int ended = channel.size == 0;
+    pthread_mutex_unlock(&lock);
+    if (portRateTrace)
+        portRateCdWait += PortNanoseconds() - start;
+    return ended;
 }
 
 void CdStreamRemoveImages()
