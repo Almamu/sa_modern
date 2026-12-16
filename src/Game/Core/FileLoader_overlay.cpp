@@ -2322,6 +2322,15 @@ void CStreaming::LoadCdDirectory()
     {
         if (ms_files[i].m_bRegister)
             LoadCdDirectory(ms_files[i].m_name, i);
+        else
+        {
+            // Fix (#5712): an image whose files aren't registered (read with RequestFile) is counted in the buffer's
+            // size too; PC counted only the registered ones. None is in the list yet with 1.0's data: player.img comes
+            // later (CClothes::Init), and AddImageToList counts it then (FitStreamingBuffer)
+            uint32 largest = LargestEntryInImage(ms_files[i].m_name);
+            if ((int32)largest > ms_streamingBufferSize)
+                ms_streamingBufferSize = largest;
+        }
         i++;
     }
 
@@ -2357,8 +2366,10 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex)
         {
             CFileMgr::Read(fid, (char *)&info, sizeof(info));
 
-            if (info.size > ms_streamingBufferSize)
-                ms_streamingBufferSize = info.size;
+            // Fix (#5712): the buffer is sized from the size the file is read with, realSize when it isn't 0 (below);
+            // PC sized it from info.size alone, so an entry with a bigger realSize overflowed it. No 1.0 entry has one
+            if (info.realSize != 0 ? info.realSize > ms_streamingBufferSize : info.size > ms_streamingBufferSize)
+                ms_streamingBufferSize = info.realSize != 0 ? info.realSize : info.size;
 
             info.name[sizeof(info.name) - 1] = '\0';
             pDot = strchr(info.name, '.');
@@ -2830,13 +2841,10 @@ void CStreaming::Init2()
 
     LoadCdDirectory();
 
-    if (ms_streamingBufferSize & 1)
-        ms_streamingBufferSize++;
-
-    // two buffers (one per channel) of half the largest file's sectors each, rounded up to even; sectors are 2048 bytes
-    ms_pStreamingBuffer[0] = (char *)CMemoryMgr::MallocAlign(ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE, 0);
-    ms_streamingBufferSize /= 2;
-    ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE;
+    // two buffers (one per channel) of half the largest file's sectors each, rounded up to even; sectors are 2048
+    // bytes. Now in AllocateStreamingBuffer (streaming.cpp), which takes sa.ini's StreamingBufferKB as the least size
+    // (#5712)
+    AllocateStreamingBuffer(ms_streamingBufferSize);
 
     // PC set ms_memoryAvailable = STREAMING_DEFAULT_MEMORY (50 MB) and desiredNumVehiclesLoaded =
     // STREAMING_DEFAULT_VEHICLES_LOADED here, over stream.ini's lines, and ms_rwObjectInstances took
