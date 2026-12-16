@@ -410,6 +410,11 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingMemoryMB",
      "Megabytes of the world's models kept loaded before the least used go, 50 (PC's) to 1024 (512 on 32-bit builds),"
      " 512 the default"},
+    {"Game", "StreamingLookAheadMs",
+     "Milliseconds ahead of a moving camera to stream in what will be in view, 0 to 5000 (2000 the default); 0 is"
+     " PC's"},
+    {"Game", "StreamingBigBuildingsInView",
+     "1 (the default) streams in every big building and LOD on screen, 0 is PC's: only those ahead or close by"},
     {"Port", "RendererNote", NULL},
     {"Port", "RendererStarting", NULL},
     {"Port", "CrashReportShown", NULL},
@@ -1147,6 +1152,9 @@ const NamedKey NamedKeys[] = {
     // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
     {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER, 50, sizeof(void *) == 8 ? 1024 : 512,
      "512"},
+    // #5721: Renderer.cpp's STREAMING_LOOK_AHEAD_MS
+    {"StreamingLookAheadMs", "Game", "StreamingLookAheadMs", false, NamedKey::NUMBER, 0, 5000, "2000"},
+    {"StreamingBigBuildingsInView", "Game", "StreamingBigBuildingsInView", false, NamedKey::BOOL, 0, 1, "1"},  // #5721
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0, 0, NULL},
