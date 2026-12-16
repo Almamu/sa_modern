@@ -49,6 +49,8 @@ struct EntityInfo
 
 // PC_Scratch
 #include "../win/osw.h"
+#include "UserSettings.h"
+#include <stdlib.h>
 
 // PC_Scratch holds ConstructPtrList's five lists, then the two LOD lists
 #define LOD_RENDER_LIST_START 3
@@ -1070,6 +1072,20 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY)
     }
 }
 
+// Streaming while flying high (#5704): sa.ini's [Game] SkyStreaming, 1 (none or one it can't read) or 0. Read once
+static int32 ChosenSkyStreaming = -1;
+
+static bool GetSkyStreaming()
+{
+    if (ChosenSkyStreaming < 0)
+    {
+        // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and says on stderr when it can't take one
+        char value[16];
+        ChosenSkyStreaming = UserSettingsGetNamed("SkyStreaming", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenSkyStreaming != 0;
+}
+
 void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
 {
     int32 i = NUM_SCAN_LISTS;
@@ -1095,6 +1111,14 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
             bPrioritySector = true;
     }
 
+    // A fix of PC's pop-in when flying high (#5704, #5705): PC asked for no on-screen model at all while
+    // ms_bInTheSky was set (the player in a vehicle more than 50 m over the ground and 10 m over the buildings, on the
+    // main map), so anything without a LOD (trees, props) stayed blank until the plane came down: about 28 entities a
+    // frame at every frame rate in a flight 80 m up. Now, unless sa.ini's SkyStreaming is 0, the priority sectors
+    // (within 100 m, or within 0.36 rad of the camera's heading) still ask for theirs, with PC's occlusion and
+    // m_loadingPriority as they were; the rest of the wide view still asks for nothing, as on PC
+    bool bRequestOnScreen = !ms_bInTheSky || (bPrioritySector && GetSkyStreaming());
+
     ConstructPtrList(BlockX, BlockY);
 
     CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
@@ -1117,7 +1141,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY)
                 switch (visState)
                 {
                 case ENTITY_STREAM_MODEL:
-                    if (!CStreaming::IsStreamingDisabled() && pEntity->GetIsOnScreen() && !ms_bInTheSky)
+                    if (!CStreaming::IsStreamingDisabled() && pEntity->GetIsOnScreen() && bRequestOnScreen)
                     {
                         bool bPriorityEntity = false;
                         if (CStreaming::HasModelLoaded(pEntity->GetModelIndex()))

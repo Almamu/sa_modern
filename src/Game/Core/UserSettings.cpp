@@ -405,6 +405,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingBudgetMs",
      "Milliseconds a frame may spend loading the world's models as they stream in, 0 to 50 (3 the default); 0 is PC's"
      " one batch a frame"},
+    {"Game", "SkyStreaming",
+     "1 (the default) streams in what's ahead when flying high, 0 is PC's: nothing on screen is asked for above 50 m"},
     {"Game", "StreamingMemoryMB",
      "Megabytes of the world's models kept loaded before the least used go, 50 (PC's) to 1024 (512 on 32-bit builds),"
      " 512 the default"},
@@ -1141,6 +1143,7 @@ const NamedKey NamedKeys[] = {
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
     {"StreamingBudgetMs", "Game", "StreamingBudgetMs", false, NamedKey::NUMBER, 0, 50, "3"},  // #5706
+    {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1, "1"},  // #5704
     // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
     {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER, 50, sizeof(void *) == 8 ? 1024 : 512,
      "512"},
