@@ -129,6 +129,8 @@ void EmptyStreamingFunction3() // real name unknown: an empty function nothing c
 #include "../Core/ModelIds.h"
 #include "../IOP/cdstream/CdStream.h"
 #include "../skeleton/platform.h"  // psFatalErrorMessage (#5711)
+#include "MissingAssets.h"
+#include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/ClumpLoad.h"
 #include "../Core/UserSettings.h"
 
@@ -270,6 +272,48 @@ void CStreaming::DescribeFile(int32 index, char *pText, int32 size)
     snprintf(pText, size, "%s %d (%s, sector %u, %u sectors)", pKind, slot, pImage, info.m_cdPosn, info.m_cdSize);
 }
 
+// The stand-ins (#5711, #5712, MissingAssets.h), with sa.ini's ShowMissingAssets: a given-up TXD becomes an empty
+// dictionary whose textures look up as the checker, and a given-up atomic model the MISSING box. Peds, vehicles and
+// the other clump models have none: their code needs their frames and bones, so they stay not drawn
+bool CStreaming::HasStandIn(int32 index)
+{
+    if (!MissingAssetsShown())
+        return false;
+    if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
+        return CTxdStore::IsValidSlot(index - RESOURCE_ID_TXD);
+    if (index < RESOURCE_ID_TXD)
+    {
+        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+        return pModelInfo && pModelInfo->GetRwModelType() == rpATOMIC && pModelInfo->AsAtomicModelInfoPtr();
+    }
+    return false;
+}
+
+// A given-up file's stand-in, loaded as the file would be (its memory counted, so RemoveModel's count stays right),
+// but kept off the loaded list, so it isn't let go to make room. If something removes it anyway, the next
+// RequestModel loads it again
+void CStreaming::LoadStandIn(int32 index)
+{
+    if (ms_aInfoForModel[index].GetStatus() != STRINFO_NOTLOADED)
+        return;
+    if (index >= RESOURCE_ID_TXD)
+        CTxdStore::CreateStandIn(index - RESOURCE_ID_TXD);
+    else
+    {
+        CAtomicModelInfo *pModelInfo = CModelInfo::GetModelInfo(index)->AsAtomicModelInfoPtr();
+        RpAtomic *pAtomic = MissingAssetsCreateAtomic(index);
+        if (pAtomic == NULL)
+            return;
+        // as CFileLoader::SetRelatedModelInfoCB sets up a model's atomic
+        CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, NULL);
+        pModelInfo->SetAtomic(pAtomic);
+        CVisibilityPlugins::SetModelInfoIndex(pAtomic, index);
+        pModelInfo->SetAlpha(255);
+    }
+    ms_aInfoForModel[index].SetStatus(STRINFO_LOADED);
+    ms_memoryUsed += ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
+}
+
 bool CStreaming::IsModelGivenUp(int32 index)
 {
     return gLoadFailures[index] == STREAMING_GIVEN_UP;
@@ -286,6 +330,13 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy)
     gLoadFailures[index] = STREAMING_GIVEN_UP;
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
         RemoveModel(index);
+
+    // with a stand-in (MissingAssets.h) the file is loaded as that, and what needs it can load
+    if (HasStandIn(index))
+    {
+        LoadStandIn(index);
+        return;
+    }
 
     // the requested models that need this TXD or animation file would wait for it for good: they go too. A give-up
     // takes its file off the list (and maybe others), so the scan starts again after each
@@ -986,9 +1037,14 @@ void CStreaming::RequestModel(int32 index, int32 flags)
     // so RequestAnimations' copy comes out in the head run, as the original's (407120). C2 deletes it: the same bytes
     if (0)
         RequestIpl(index, flags);
-    // Fix (#5711, #5712): a file the streaming gave up on isn't requested again (Load failures, above)
+    // Fix (#5711, #5712): a file the streaming gave up on isn't requested again (Load failures, above); its stand-in,
+    // if it has one, is loaded instead
     if (gLoadFailures[index] == STREAMING_GIVEN_UP)
+    {
+        if (HasStandIn(index))
+            LoadStandIn(index);
         return;
+    }
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
     {
         if ((flags & STRFLAG_PRIORITY_LOAD) && !ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
@@ -1029,7 +1085,8 @@ void CStreaming::RequestModel(int32 index, int32 flags)
                 if (animFileIndex != -1)
                     RequestAnimations(animFileIndex, STRFLAG_FORCE_LOAD);
                 // Fix (#5711, #5712): nor is a model whose TXD or animations were given up, which would wait for them
-                if (IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) ||
+                if (IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) &&
+                        !HasStandIn(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) ||
                     animFileIndex != -1 && IsModelGivenUp(animFileIndex + RESOURCE_ID_IFP))
                 {
                     ms_aInfoForModel[index].ClearFlags();
@@ -1043,7 +1100,7 @@ void CStreaming::RequestModel(int32 index, int32 flags)
                 if (parent != -1)
                     RequestTxd(parent, flags);
                 // Fix (#5711, #5712): nor a TXD whose parent was given up
-                if (parent != -1 && IsModelGivenUp(parent + RESOURCE_ID_TXD))
+                if (parent != -1 && IsModelGivenUp(parent + RESOURCE_ID_TXD) && !HasStandIn(parent + RESOURCE_ID_TXD))
                 {
                     ms_aInfoForModel[index].ClearFlags();
                     GiveUpOnModel(index, "its parent TXD was given up");

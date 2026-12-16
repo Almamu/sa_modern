@@ -47,6 +47,7 @@
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/occlusion.h"
 #include "../Renderer/Streaming.h"
+#include "../Renderer/MissingAssets.h"
 #include "../Renderer/zonecull.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/TxdStore.h"
@@ -2845,6 +2846,9 @@ void CStreaming::Init2()
     // bytes. Now in AllocateStreamingBuffer (streaming.cpp), which takes sa.ini's StreamingBufferKB as the least size
     // (#5712)
     AllocateStreamingBuffer(ms_streamingBufferSize);
+
+    // the stand-ins' textures, made now so a failure later has them (#5711, #5712, MissingAssets.h)
+    MissingAssetsInit();
 
     // PC set ms_memoryAvailable = STREAMING_DEFAULT_MEMORY (50 MB) and desiredNumVehiclesLoaded =
     // STREAMING_DEFAULT_VEHICLES_LOADED here, over stream.ini's lines, and ms_rwObjectInstances took

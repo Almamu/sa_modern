@@ -415,6 +415,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      " PC's"},
     {"Game", "StreamingBigBuildingsInView",
      "1 (the default) streams in every big building and LOD on screen, 0 is PC's: only those ahead or close by"},
+    {"Game", "ShowMissingAssets",
+     "1 (the default) shows a checker for a texture and a MISSING box for a model the game couldn't load, 0 is PC's:"
+     " nothing is drawn"},
     {"Game", "StreamingBufferKB",
      "Kilobytes of the buffer the world's models are read into, 0 (the default: PC's, as big as the largest file) to"
      " 65536; never less than the largest file"},
@@ -1159,6 +1162,7 @@ const NamedKey NamedKeys[] = {
     {"StreamingLookAheadMs", "Game", "StreamingLookAheadMs", false, NamedKey::NUMBER, 0, 5000, "2000"},
     {"StreamingBigBuildingsInView", "Game", "StreamingBigBuildingsInView", false, NamedKey::BOOL, 0, 1, "1"},  // #5721
     // #5712: streaming.cpp's STREAMING_BUFFER_MOST_KB; 0 is PC's size, from the largest file
+    {"ShowMissingAssets", "Game", "ShowMissingAssets", false, NamedKey::BOOL, 0, 1, "1"},  // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER, 0, 65536, "0"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},

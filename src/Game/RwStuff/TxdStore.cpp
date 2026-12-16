@@ -11,6 +11,7 @@
 
 #include "TxdLoad.h"
 #include "../skeleton/platform.h"  // psFatalErrorMessage (#5711)
+#include "../Renderer/MissingAssets.h"
 
 static RwInt32 ms_txdPluginOffset;
 int32 CTxdStore::ms_lastSlotFound;
@@ -227,6 +228,18 @@ bool CTxdStore::FinishLoadTxd(int32 index, RwStream *pStream)
     return pTxdDef->pTxd != NULL;
 }
 
+// Ours (#5711, #5712): an empty dictionary in place of a TXD the streaming gave up on, whose parent is MissingAssets'
+// (TxdStoreFindCB). Its real parent is referenced as SetupTxdParent's would be, so RemoveTxd's RemoveRef stays even
+void CTxdStore::CreateStandIn(int32 index)
+{
+    TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
+
+    pTxdDef->pTxd = RwTexDictionaryCreate();
+    SetTxdParent(pTxdDef->pTxd, MissingAssetsParentTxd());
+    if (pTxdDef->parentId != -1)
+        AddRef(pTxdDef->parentId);
+}
+
 void CTxdStore::Create(int32 index)
 {
     TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
@@ -336,6 +349,12 @@ RwTexture *CTxdStore::TxdStoreFindCB(const char *pTexname)
 
     while (pCurrent)
     {
+        // Ours (#5711, #5712): a stand-in TXD's lookups end at MissingAssets' parent, which gives the checker. Only a
+        // TXD the streaming gave up on has it, so a texture a model names that its own TXD doesn't have (1.0 has
+        // such) is still not found, and untextured, as on PC
+        if (pCurrent == MissingAssetsParentTxd())
+            return MissingAssetsCheckerTexture();
+
         RwTexture *pTexture = RwTexDictionaryFindNamedTexture(pCurrent, pTexname);
 
         if (pTexture)
