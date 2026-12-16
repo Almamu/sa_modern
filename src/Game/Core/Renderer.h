@@ -40,6 +40,9 @@ public:
     static float ms_fSectorScanDist;
     static float ms_fFogDrawDist;
     static float GetFogDrawDistance() { return ms_fFogDrawDist; }
+    // #5729: how much further out than PC the map's streamed IPLs are loaded (CIplStore::SetIplsRequired)
+    static float ms_fIplLoadMargin;
+    static float GetIplLoadMargin() { return ms_fIplLoadMargin; }
     static void SetupDrawDistances();
 protected:
     static int32 ms_nNoOfVisibleEntities;

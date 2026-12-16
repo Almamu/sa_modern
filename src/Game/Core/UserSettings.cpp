@@ -298,7 +298,7 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Brightness", "0 to 384"},
     {"Display", "DrawDistance", "0.925 to 6.0 (PC's most was 1.8)"},
     {"Display", "DrawDistanceToFog",
-     "1 (the default) draws what has no LOD out to where the fog hides it, so it doesn't pop in, 0 is PC's: each"
+     "1 (the default) draws the map out to the far clip, where the fog hides it, so nothing pops in, 0 is PC's: each"
      " model's own range times DrawDistance"},
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},

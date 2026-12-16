@@ -23,6 +23,7 @@
 #include "../Core/Game.h"
 #include "../Core/Pools.h"
 #include "../Core/QuadTree.h"
+#include "../Core/Renderer.h"
 #include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
@@ -673,6 +674,17 @@ void SetIfInteriorIplIsRequired(const CVector2D &posn, void *data)
         pIplDef->required = true;
 }
 
+// #5729: SetIplsRequired's further test: an IPL within gfIplLoadMargin of the rect's centre is required too
+static float gfIplLoadMargin;
+
+static void SetIfIplIsRequiredFar(const CRect &rect, void *data)
+{
+    IplDef *pIplDef = (IplDef *)data;
+    CVector2D centre((rect.left + rect.right) * 0.5f, (rect.bottom + rect.top) * 0.5f);
+    if (!pIplDef->interior && pIplDef->bb.DoesIntersect(centre, gfIplLoadMargin))
+        pIplDef->required = true;
+}
+
 void SetIfIplIsRequiredReducedBB(const CVector2D &posn, void *data)
 {
     IplDef *pIplDef = (IplDef *)data;
@@ -699,7 +711,17 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode)
     if (entityAreaCode != AREA_MAIN_MAP && posn.z >= 900.0f)
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfInteriorIplIsRequired);
     else if (entityAreaCode == CGame::currArea)
+    {
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequired);
+        // #5729: PC loads a map IPL (its buildings, props and trees) once the camera is within 200 m of its entities'
+        // bounds (350 m with one whose draw range is over 150 m: LoadIpl's Grow). That was as far as PC drew them; with
+        // a larger Draw Distance or DrawDistanceToFog they're drawn further, so an IPL loading as the camera came up to
+        // it put a whole block of them on screen at once, 200-450 m away. It's loaded that much further out
+        // (CRenderer::GetIplLoadMargin, 0 at PC's 1.8 and below without DrawDistanceToFog)
+        gfIplLoadMargin = CRenderer::GetIplLoadMargin();
+        if (gfIplLoadMargin > 0.0f)
+            ms_pQuadTree->ForAllMatching(CRect(CVector2D(posn), gfIplLoadMargin), SetIfIplIsRequiredFar);
+    }
     else
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequiredReducedBB);
 }

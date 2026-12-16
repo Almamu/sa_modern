@@ -102,6 +102,7 @@ float CRenderer::ms_lodDistScale = 1.2f;
 float CRenderer::ms_lowLodDistScale = 1.0f;
 float CRenderer::ms_fSectorScanDist = SECTOR_SCAN_DIST;
 float CRenderer::ms_fFogDrawDist = 0.0f;
+float CRenderer::ms_fIplLoadMargin = 0.0f;
 // the low LOD scale's range, as heights and a scale, which aren't folded so are variables
 static float gfLowLodScaleMinHeight = 80.0f;
 static float gfLowLodScaleMaxHeight = 250.0f;
@@ -123,8 +124,11 @@ void CRenderer::Shutdown()
 }
 
 // #5729 (#5705): the Draw Distance setting (ms_lodDistScale) goes to 6.0, where PC's menu stopped at 1.8, and sa.ini's
-// [Display] DrawDistanceToFog has what has no LOD drawn to the far clip, so it appears hidden in the fog. Read once
+// [Display] DrawDistanceToFog has the map drawn to the far clip, so it appears hidden in the fog. Read once
 #define PC_LOD_DIST_SCALE_MAX 1.8f  // the most PC's menu set (Frontend.h's LOD_PC_MAX)
+// the most SetupDrawDistances loads the map's IPLs further out than PC: past it the IPLs loaded grow faster than what
+// they add on screen (the far clip is at most 1500 m: CTimeCycle)
+#define IPL_LOAD_MARGIN_MAX 700.0f
 static int32 ChosenDrawToFog = -1;
 
 static bool GetDrawToFog()
@@ -144,7 +148,7 @@ static bool GetDrawToFog()
 //   a longer draw range (a model's own times the setting) faded out at 300 m: at PC's 1.8 that's anything whose own
 //   range is over 167 m. Above 1.8 the scan reaches 300 m times the setting / 1.8, so that cut comes at the same
 //   models' ranges as at 1.8 (667 m at 4.0, 1000 m at 6.0), and never past the far clip, beyond which nothing is drawn.
-// - ms_fFogDrawDist, with DrawDistanceToFog: the far clip, the least draw range of anything without a LOD; 0 without.
+// - ms_fFogDrawDist, with DrawDistanceToFog: the far clip, the least draw range of anything on the map; 0 without.
 //   The fog is linear from CTimeCycle's fog start to the far clip (RenderScene: the camera's fogPlane to farPlane), so
 //   at the far clip it is whole. The fog and the far clip themselves stay PC's.
 // At 1.8 and below and without DrawDistanceToFog, both are PC's: 300 m and nothing.
@@ -157,6 +161,13 @@ void CRenderer::SetupDrawDistances()
         scan *= ms_lodDistScale / PC_LOD_DIST_SCALE_MAX;
     scan = CMaths::Max(scan, ms_fFogDrawDist);
     ms_fSectorScanDist = CMaths::Min(scan, CMaths::Max(SECTOR_SCAN_DIST, ms_fFarClipPlane));
+
+    // - ms_fIplLoadMargin: how much further out than PC the map's streamed IPLs load (CIplStore::SetIplsRequired), as
+    //   far as the scans now reach past PC's 300 m, at most IPL_LOAD_MARGIN_MAX; on the main map only (an interior's
+    //   own IPLs load as on PC)
+    float reach = CMaths::Max(ms_fSectorScanDist, ms_fFogDrawDist) - SECTOR_SCAN_DIST;
+    ms_fIplLoadMargin = CGame::currArea == AREA_MAIN_MAP ? CMaths::Min(CMaths::Max(reach, 0.0f), IPL_LOAD_MARGIN_MAX)
+                                                         : 0.0f;
 }
 
 void CRenderer::ConstructRenderList()
@@ -807,12 +818,14 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             fadeDist = (lodDistUnscaled / 15.0f) + 10.0f;
         if (pEntity->m_nFlags.bIsBIGBuilding)
             lodDist *= ms_lowLodDistScale;
-        // #5729: with sa.ini's DrawDistanceToFog, nothing without a LOD stops short of the far clip, where the fog is
-        // whole, so it starts to draw hidden in the fog instead of popping in in plain view (ms_fFogDrawDist, 0 when
-        // it's off: PC's draw range, the model's own times the Draw Distance setting)
-        if (lodDist < ms_fFogDrawDist)
-            lodDist = ms_fFogDrawDist;
     }
+
+    // #5729: with sa.ini's DrawDistanceToFog nothing on the map stops short of the far clip, where the fog is whole, so
+    // it starts to draw hidden in the fog instead of popping in in plain view: what has no LOD, a LOD, and a detailed
+    // model in place of its LOD, whose swap was in plain view too (ms_fFogDrawDist, 0 when it's off: PC's draw range,
+    // the model's own times the Draw Distance setting)
+    if (lodDist < ms_fFogDrawDist)
+        lodDist = ms_fFogDrawDist;
 
     if (pRwObject == NULL)
     {
@@ -1674,8 +1687,8 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
         return false;
     if (pModelInfo->GetLodDistance() > dist)
         return true;
-    // #5729: as SetupMapEntityVisibility, with DrawDistanceToFog what has no LOD is drawn up to the far clip
-    if (pEntity->GetLod() == NULL && ms_fFogDrawDist > dist)
+    // #5729: as SetupMapEntityVisibility, with DrawDistanceToFog everything is drawn up to the far clip
+    if (ms_fFogDrawDist > dist)
         return true;
     return false;
 }
