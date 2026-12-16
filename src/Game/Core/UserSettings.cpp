@@ -410,6 +410,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingMemoryMB",
      "Megabytes of the world's models kept loaded before the least used go, 50 (PC's) to 1024 (512 on 32-bit builds),"
      " 512 the default"},
+    {"Game", "ShowMissingAssets",
+     "1 (the default) shows a checker for a texture and a MISSING box for a model the game couldn't load, 0 is PC's:"
+     " nothing is drawn"},
     {"Game", "StreamingBufferKB",
      "Kilobytes of the buffer the world's models are read into, 0 (the default: PC's, as big as the largest file) to"
      " 65536; never less than the largest file"},
@@ -1151,6 +1154,7 @@ const NamedKey NamedKeys[] = {
     {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER, 50, sizeof(void *) == 8 ? 1024 : 512,
      "512"},
     // #5712: streaming.cpp's STREAMING_BUFFER_MOST_KB; 0 is PC's size, from the largest file
+    {"ShowMissingAssets", "Game", "ShowMissingAssets", false, NamedKey::BOOL, 0, 1, "1"},  // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER, 0, 65536, "0"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},

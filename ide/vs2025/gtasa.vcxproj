@@ -452,6 +452,7 @@
     <ClCompile Include="..\..\src\Game\Renderer\lightning.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\Lines.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\mblur.cpp" />
+    <ClCompile Include="..\..\src\Game\Renderer\MissingAssets.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\occlusion.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\PlayerSkin.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\PointLights.cpp" />
@@ -872,6 +873,7 @@
     <ClInclude Include="..\..\src\Game\Renderer\PostEffects.h" />
     <ClInclude Include="..\..\src\Game\Renderer\RealTimeShadow.h" />
     <ClInclude Include="..\..\src\Game\Renderer\rubbish.h" />
+    <ClInclude Include="..\..\src\Game\Renderer\MissingAssets.h" />
     <ClInclude Include="..\..\src\Game\Renderer\Shadows.h" />
     <ClInclude Include="..\..\src\Game\Renderer\skidmarks.h" />
     <ClInclude Include="..\..\src\Game\Renderer\specialfx.h" />
