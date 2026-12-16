@@ -13,7 +13,7 @@ struct EntityInfo;
 
 // the render lists' sizes (ms_aVisibleEntityPtrs, ms_aVisibleLodPtrs, ms_aVisibleSuperLodPtrs and
 // ms_aInVisibleEntityPtrs, the off-screen entities whose pre-render effects still run)
-// #5729: 8000 each, PC's 1000 times eight, for a Draw Distance up to 6.0 and DrawDistanceToFog; PC wrote past a full
+// #5729: 8000 each, PC's 1000 times eight, for a Draw Distance up to 4.0 and DrawDistanceToFog; PC wrote past a full
 // list. Full, AddEntityToRenderList leaves out what doesn't fit
 #define MAX_VISIBLE_ENTITY_PTRS 8000  // real name unknown
 #define MAX_VISIBLE_LOD_PTRS 8000  // real name unknown

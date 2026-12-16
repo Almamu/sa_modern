@@ -123,7 +123,7 @@ void CRenderer::Shutdown()
 {
 }
 
-// #5729 (#5705): the Draw Distance setting (ms_lodDistScale) goes to 6.0, where PC's menu stopped at 1.8, and sa.ini's
+// #5729 (#5705): the Draw Distance setting (ms_lodDistScale) goes to 4.0, where PC's menu stopped at 1.8, and sa.ini's
 // [Display] DrawDistanceToFog has the map drawn to the far clip, so it appears hidden in the fog. Read once
 #define PC_LOD_DIST_SCALE_MAX 1.8f  // the most PC's menu set (Frontend.h's LOD_PC_MAX)
 // the most SetupDrawDistances loads the map's IPLs further out than PC: the far clip is at most 1500 m (CTimeCycle),
@@ -150,7 +150,7 @@ static bool GetDrawToFog()
 //   buildings and LODs, whose own scan reaches the far clip). PC's was always SECTOR_SCAN_DIST, 300 m, so whatever had
 //   a longer draw range (a model's own times the setting) faded out at 300 m: at PC's 1.8 that's anything whose own
 //   range is over 167 m. Above 1.8 the scan reaches 300 m times the setting / 1.8, so that cut comes at the same
-//   models' ranges as at 1.8 (667 m at 4.0, 1000 m at 6.0), and never past the far clip, beyond which nothing is drawn.
+//   models' ranges as at 1.8 (667 m at 4.0), and never past the far clip, beyond which nothing is drawn.
 // - ms_fFogDrawDist, with DrawDistanceToFog: the far clip, the least draw range of anything on the map; 0 without.
 //   The fog is linear from CTimeCycle's fog start to the far clip (RenderScene: the camera's fogPlane to farPlane), so
 //   at the far clip it is whole. The fog and the far clip themselves stay PC's.

@@ -296,7 +296,7 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "VerticalSync", "1 waits for the display's refresh (no tearing), 0 doesn't (the least latency)"},
     {"Display", "FramePacing", "1 starts a frame once the last one is shown (Vulkan), 0 doesn't"},
     {"Display", "Brightness", "0 to 384"},
-    {"Display", "DrawDistance", "0.925 to 6.0 (PC's most was 1.8)"},
+    {"Display", "DrawDistance", "0.925 to 4.0 (PC's most was 1.8)"},
     {"Display", "DrawDistanceToFog",
      "1 (the default) draws the map out to the far clip, where the fog hides it, so nothing pops in, 0 is PC's: each"
      " model's own range times DrawDistance"},
