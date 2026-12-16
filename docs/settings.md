@@ -144,6 +144,7 @@ PED_JUMPING=Space
 | `SavePhotosToGallery` | Other's Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
 | `DiscordPresence` | Other's Discord Presence | `0`, `1` | `1` | `DiscordPresence` |
 | `StreamingBudgetMs` | no menu row (#5706): the milliseconds a frame may go on loading the world's models (both streaming channels, as many batches as finish) before it moves on. PC loaded one channel's batch a frame, so streaming ran at the frame rate and pop-in grew at low frame rates | `0` (PC's one batch a frame) to `50` | `3` | new |
+| `SkyStreaming` | no menu row (#5704): whether models on screen are still asked for while flying high (in a vehicle more than 50 m over the ground and 10 m over the buildings). PC asked for none there, so trees and props, which have no LOD, stayed blank until the plane came down; `1` asks for those in the sectors ahead and close by (PC's priority sectors), not the rest of the wide view | `0` (PC's), `1` | `1` | new |
 
 ### `[Port]`
 
