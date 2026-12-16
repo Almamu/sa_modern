@@ -143,6 +143,7 @@ PED_JUMPING=Space
 | `SkipIntro` | Other's Skip Intro (#5683): skips the logos, the intro movie and the title at the start | `0`, `1` | `1` (since #5683; a `0` already there stays) | `SkipIntro` |
 | `SavePhotosToGallery` | Other's Store Gallery Photos | `0`, `1` | `1` | gta_sa.set |
 | `DiscordPresence` | Other's Discord Presence | `0`, `1` | `1` | `DiscordPresence` |
+| `StreamingMemoryMB` | no menu row (#5708): the megabytes of the world's models (IMG data, as the game counts it) kept loaded before the least used go. PC's 50 MB filled within about 20 s of moving, and models still in view were let go and read again. stream.ini's `memory` and `vehicles` lines, which PC overwrote, count where they ask for more | `50` (PC's) to `1024` (`512` on the 32-bit builds: the x86 Windows exe and the i386 port) | `512` | new |
 | `StreamingBudgetMs` | no menu row (#5706): the milliseconds a frame may go on loading the world's models (both streaming channels, as many batches as finish, waiting for a read in flight while time is left) before it moves on. PC loaded one channel's batch a frame, so streaming ran at the frame rate and pop-in grew at low frame rates | `0` (PC's one batch a frame) to `50` | `3` | new |
 
 ### `[Port]`
