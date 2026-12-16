@@ -63,7 +63,7 @@ Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitl
 | `VerticalSync` | Screen's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
 | `FramePacing` | Screen's Frame Pacing (#5683): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
 | `Brightness` | Interface's Brightness | `0` to `384` | `256` | gta_sa.set |
-| `DrawDistance` | Graphics' Draw Distance: each model's own draw range is times this (#5729: PC's slider stopped at 1.8; past it the slider goes on in steps of 0.2, and the near sector scan reaches 300 m × the value / 1.8) | `0.925` to `4.0` | `1.2` | gta_sa.set |
+| `DrawDistance` | Graphics' Draw Distance: each model's own draw range is times this (#5729: PC's slider stopped at 1.8; past it the slider goes on in steps of 0.3, and the near sector scan reaches 300 m × the value / 1.8) | `0.925` to `6.0` | `1.2` | gta_sa.set |
 | `DrawDistanceToFog` | (no row) #5729: what has no LOD (trees, rocks, props, lone buildings) is drawn out to the far clip, where the time cycle's fog is whole, so it appears hidden in the fog instead of popping in; the fog and the far clip stay PC's | `1` on, `0` PC's: each model's own range × `DrawDistance` | `1` | new |
 | `VisualFXQuality` | Graphics' Visual FX Quality | `0` low, `1` medium, `2` high, `3` very high | `2` | gta_sa.set |
 | `Antialiasing` | Graphics' Anti Aliasing's multisampling: the row's entries Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA set it and `FXAA` (#5683); a level with no entry shows as the one below it | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
