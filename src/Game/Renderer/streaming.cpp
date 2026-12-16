@@ -1635,10 +1635,11 @@ static int32 GetStreamingBudget()
 // it waits for the read in flight (CdStreamWait, never past the budget's end) and goes on with it: a read from the OS's
 // cache or an SSD ends well inside a millisecond, but seldom before the pass that started it is over, so without the
 // wait a frame took only 1 or 2 batches (sbud2's measurements on #5706). It stops once the budget is spent, checked
-// after each pass and bounding each wait, or when there's no read to wait for. The first pass is always made, and it
-// does at least PC's frame's work. The large files keep PC's way: while ms_bLoadingBigModel only channel 0 runs, one
-// file at a time, its two stages (STATUS_LOADING_LARGEFILE) one ProcessLoadingChannel each, and currentChannel stays
-// on a channel in its second stage, as PC's did. The request order (GetNextFileOnCd's disk order),
+// after each pass and bounding each wait, or when there's no read to wait for; after a wait that ran out of budget,
+// the next frames don't wait for a while (below). The first pass is always made, and it does at least PC's frame's
+// work. The large files keep PC's way: while ms_bLoadingBigModel only channel 0 runs, one file at a time, its two
+// stages (STATUS_LOADING_LARGEFILE) one ProcessLoadingChannel each, and currentChannel stays on a channel in its second
+// stage, as PC's did. The request order (GetNextFileOnCd's disk order),
 // LoadAllRequestedModels and the audio's channel are as they were. A budget of 0 is PC's code as it was
 void CStreaming::LoadRequestedModels()
 {
@@ -1665,6 +1666,14 @@ void CStreaming::LoadRequestedModels()
             currentChannel = 1 - currentChannel;
         return;
     }
+
+    // After a wait that ran out of budget (a disk slower than the budget: an 8 ms read on a hard disk), the next calls
+    // don't wait, 1, then 3, 7, 15 and at most 31 of them in a row, so a slow disk doesn't spend the budget idle every
+    // frame for nothing; the first wait that ends in time starts over
+    static int32 waitBackoff, waitBackoffLength;
+    bool mayWait = waitBackoff == 0;
+    if (waitBackoff > 0)
+        waitBackoff--;
 
     uint32 start = CTimer::GetCurrentTimeInCycles();
     uint32 cyclesPerMs = CTimer::GetCyclesPerMillisecond();
@@ -1719,11 +1728,18 @@ void CStreaming::LoadRequestedModels()
             waitChannel = currentChannel;
         else if (ms_channel[1 - currentChannel].status != STATUS_IDLE && (!ms_bLoadingBigModel || currentChannel == 1))
             waitChannel = 1 - currentChannel;
-        if (waitChannel < 0)
+        if (waitChannel < 0 || !mayWait)
             break;
         uint32 microseconds = (uint32)((uint64)(budgetCycles - spent) * 1000 / cyclesPerMs);
-        if (microseconds == 0 || !CdStreamWait(waitChannel, microseconds))
+        if (microseconds == 0)
             break;
+        if (!CdStreamWait(waitChannel, microseconds))
+        {
+            waitBackoffLength = waitBackoffLength * 2 + 1 > 31 ? 31 : waitBackoffLength * 2 + 1;
+            waitBackoff = waitBackoffLength;
+            break;
+        }
+        waitBackoffLength = 0;
     }
 }
 
