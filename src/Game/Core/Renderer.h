@@ -42,6 +42,7 @@ public:
     static float ms_fFogPixelScale;
     static float GetFogDrawDistance() { return ms_fFogDrawDist; }
     static float GetFogDrawDistance(CEntity *pEntity, float boundRadius);
+    static float GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pModelInfo, float lodDist);
     // #5729: how much further out than PC the map's streamed IPLs are loaded (CIplStore::SetIplsRequired)
     static float ms_fIplLoadMargin;
     static float GetIplLoadMargin() { return ms_fIplLoadMargin; }

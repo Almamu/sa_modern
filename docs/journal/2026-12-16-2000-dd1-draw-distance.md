@@ -18,6 +18,9 @@
   1200 m, main map only, `CIplStore::SetIplsRequired`). PC loaded one within 200 m (350 m) of its bounds.
 - With DrawDistanceToFog, a procedural object (procobj.dat) fades in over 70-90 m. It only exists within the plant
   manager's 100 m.
+  (Note, #5734: it didn't. The fade's alpha, `CVisibilityPlugins::CalculateFadingAtomicAlpha`, still took PC's range, so
+  past it the alpha went below 0 and wrapped round: these, and everything drawn past PC's range, were drawn at random
+  alphas. Fixed by vkflk2, docs/journal/2026-12-16-1752-vkflk2-fade-alpha.md.)
 - Larger lists and pools:
   - the render lists 8000 (PC 1000), and the LOD render list its own 8192 (PC: 1021 in `PC_Scratch`), with guards;
   - `ms_rwObjectInstances` 16000 (6000);

@@ -183,6 +183,26 @@ float CRenderer::GetFogDrawDistance(CEntity *pEntity, float boundRadius)
     return CMaths::Min(dist, farClip);
 }
 
+// New (#5729): a map entity's draw range with DrawDistanceToFog, from PC's (lodDist: the model's own times the Draw
+// Distance setting, as SetupMapEntityVisibility and CVisibilityPlugins::CalculateFadingAtomicAlpha have it). Both use
+// it, so an entity fades over the LOD_FADE_LENGTH before the range it's drawn to (#5734: the fade took PC's range, so
+// past it the alpha went below 0 and wrapped round in the material's 8 bits; see CalculateFadingAtomicAlpha)
+float CRenderer::GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pModelInfo, float lodDist)
+{
+    // #5729: with sa.ini's DrawDistanceToFog it starts to draw hidden in the fog instead of popping in in plain view
+    // (GetFogDrawDistance, 0 when it's off: PC's draw range, the model's own times the Draw Distance setting)
+    float fogDist = GetFogDrawDistance(pEntity, pModelInfo->GetColModel().GetBoundRadius());
+    if (lodDist < fogDist)
+        lodDist = fogDist;
+    // #5729: but a procedural object (procobj.dat's bushes, grass, flowers, rubble) only exists within the plant
+    // manager's 100 m of the camera (PLANTMGR_LOCTRI_RANGE, where ProcObjectMan_c makes it), so it can't be drawn out in
+    // the fog: drawn from the moment it's made, it popped in at about 100 m. With DrawDistanceToFog it fades in instead,
+    // over the last LOD_FADE_LENGTH before the edge (PC's range there, 59 m x 1.8, was past the edge too: a pop)
+    if (pEntity->m_nFlags.bIsProcObject && ms_fFogDrawDist > 0.0f)
+        lodDist = CMaths::Min(lodDist, PROC_OBJECT_FADE_DIST);
+    return lodDist;
+}
+
 void CRenderer::SetupDrawDistances()
 {
     ms_fFogDrawDist = GetDrawToFog() ? ms_fFarClipPlane : 0.0f;
@@ -854,17 +874,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             lodDist *= ms_lowLodDistScale;
     }
 
-    // #5729: with sa.ini's DrawDistanceToFog it starts to draw hidden in the fog instead of popping in in plain view
-    // (GetFogDrawDistance, 0 when it's off: PC's draw range, the model's own times the Draw Distance setting)
-    float fogDist = GetFogDrawDistance(pEntity, pModelInfo->GetColModel().GetBoundRadius());
-    if (lodDist < fogDist)
-        lodDist = fogDist;
-    // #5729: but a procedural object (procobj.dat's bushes, grass, flowers, rubble) only exists within the plant
-    // manager's 100 m of the camera (PLANTMGR_LOCTRI_RANGE, where ProcObjectMan_c makes it), so it can't be drawn out in
-    // the fog: drawn from the moment it's made, it popped in at about 100 m. With DrawDistanceToFog it fades in instead,
-    // over the last LOD_FADE_LENGTH before the edge (PC's range there, 59 m x 1.8, was past the edge too: a pop)
-    if (pEntity->m_nFlags.bIsProcObject && ms_fFogDrawDist > 0.0f)
-        lodDist = CMaths::Min(lodDist, PROC_OBJECT_FADE_DIST);
+    lodDist = GetMapEntityDrawDistance(pEntity, pModelInfo, lodDist);
 
     if (pRwObject == NULL)
     {
