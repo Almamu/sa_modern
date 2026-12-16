@@ -162,6 +162,85 @@ int CdStreamSync(int cid)
     return 0;
 }
 
+#ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
+#define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002  // Windows 10 1803's flag, for an older SDK's headers
+#endif
+
+// The streaming loop's bounded wait (#5706, CdStream.h): not PC's. It waits as CdStreamSync does, on the channel's
+// semaphore with sync set under cdStreamSyncLock, and also on a timer, so it ends when the read does or when the time
+// is up. The stream thread never waits for the main thread, so this can't deadlock with it, and the time limit holds
+// however slow the disk is: the read goes on, and a later CdStreamGetStatus or CdStreamSync takes it. A wait that
+// times out clears sync under the lock, so the thread won't post for it later; if the thread posted between the timer
+// and the lock, that post is taken here, so the semaphore stays at 0 for the next CdStreamSync. The timer is a
+// high-resolution one (Windows 10 1803 and later), since WaitForSingleObject's own timeout goes by the scheduler's
+// tick, up to 15.6 ms; without one, the wait polls the channel, yielding the processor, until the time is up
+int CdStreamWait(int cid, unsigned int microseconds)
+{
+    static HANDLE timer;
+    static bool timerTried;
+    volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
+    LARGE_INTEGER due;
+    HANDLE handles[2];
+    DWORD result;
+
+    if (!streamingInitialized)
+        return 1;  // no stream thread (only while CdStreamInit tests the drive): nothing to wait on
+
+    if (!timerTried)
+    {
+        timerTried = true;
+        timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    }
+
+    due.QuadPart = -(LONGLONG)microseconds * 10;  // relative, in 100 ns
+    if (timer == NULL || !SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE))
+    {
+        LARGE_INTEGER frequency, start, now;
+
+        QueryPerformanceFrequency(&frequency);
+        QueryPerformanceCounter(&start);
+        while (pReadInfo->size)
+        {
+            QueryPerformanceCounter(&now);
+            if ((now.QuadPart - start.QuadPart) * 1000000 / frequency.QuadPart >= microseconds)
+                return 0;
+            SwitchToThread();
+        }
+        return 1;
+    }
+
+    EnterCriticalSection(&cdStreamSyncLock);
+    if (pReadInfo->size == 0)
+    {
+        LeaveCriticalSection(&cdStreamSyncLock);
+        CancelWaitableTimer(timer);
+        return 1;
+    }
+    pReadInfo->sync = true;
+    LeaveCriticalSection(&cdStreamSyncLock);
+
+    handles[0] = pReadInfo->semaphore;
+    handles[1] = timer;
+    // the timeout is only a guard should the timer never fire: the timer ends the wait
+    result = WaitForMultipleObjects(2, handles, FALSE, microseconds / 1000 + 20);
+
+    EnterCriticalSection(&cdStreamSyncLock);
+    if (result != WAIT_OBJECT_0)
+    {
+        if (pReadInfo->size)
+        {
+            pReadInfo->sync = false;
+            LeaveCriticalSection(&cdStreamSyncLock);
+            CancelWaitableTimer(timer);
+            return 0;
+        }
+        WaitForSingleObject(pReadInfo->semaphore, 0);
+    }
+    LeaveCriticalSection(&cdStreamSyncLock);
+    CancelWaitableTimer(timer);
+    return 1;
+}
+
 void AddToQueue(Queue *pQ, int value)
 {
     pQ->pMem[pQ->last] = value;
