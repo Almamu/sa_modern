@@ -132,11 +132,12 @@ void EmptyStreamingFunction3() // real name unknown: an empty function nothing c
 #include "../Core/UserSettings.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: model ids in the tables below, one-off timings
-// (the channels' load times, the next ped, gang and vehicle loads), frame staggers (& 127 == 106, & 63) and random
-// chances, the boats' 500 height and 80 reach, IsVeryBusy's 5 requests, LoadAllRequestedModels' 10 passes, a sector's
-// 50 units (World.h's macros where the code allows), the death's 3 sectors kept, the loops' model ranges (the first
-// 1000 ids, 50 vehicles), the gangs' first 5 members, LoadScene's 5 zone vehicles, the dealers' and spouses' picks, the
-// moving heli's 0.1f and the boot defaults of ms_memoryAvailable and desiredNumVehiclesLoaded (Streaming.h's
+// (the channels' load times, the next ped, gang and vehicle loads, in PC's frames: STREAMING_FRAME_MS steps since
+// #5709), frame staggers (STREAMING_BOATS_CHECK_* and STREAMING_NEW_CAR_CHECK_PERIOD, in frames) and random chances,
+// the boats' 500 height and 80 reach, IsVeryBusy's 5 requests, LoadAllRequestedModels' 10 passes, a sector's 50 units
+// (World.h's macros where the code allows), the death's 3 sectors kept, the loops' model ranges (the first 1000 ids, 50
+// vehicles), the gangs' first 5 members, LoadScene's 5 zone vehicles, the dealers' and spouses' picks, the moving
+// heli's 0.1f and the boot defaults of ms_memoryAvailable and desiredNumVehiclesLoaded (Streaming.h's
 // STREAMING_DEFAULT_* are Init's, other values)
 
 
@@ -211,6 +212,22 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 // a request bigger than this many CdStream sectors is a large file (bIsLoadingLargeFile): RequestModelStream reads no
 // other large file or vehicle with it. Real name unknown: Android has the literal
 #define STREAMING_LARGE_FILE_SECTORS 200  // real name unknown
+// Streaming's frame timers in game time (#5709, part of #4956): PC counted them in frames, so the zone's peds, the gang
+// members and the cars changed with the frame rate, about 5 times as often at 144 fps as at 30, with 3 times the ped
+// and vehicle model reads (smeas1's measurements on #5709). They count PC's frames at its 25 fps instead, 40 ms of the
+// game clock each, as #4956's fixes do (Timer.h), so at 25 fps nothing changes:
+// - StreamZoneModels' next ped (300 frames, 12 s) and gang member (550, 22 s) and StreamVehiclesAndPeds' next car (350,
+//   14 s) count down one a frame on PC; here by STREAMING_FRAME_MS steps (StreamingFramesElapsed). They still count
+//   only while those functions run (not while IsVeryBusy), as PC's frames did;
+// - Update's boats check, on PC every 128th frame (the frame counter's low bits at 106), is once every
+//   STREAMING_BOATS_CHECK_PERIOD ms, STREAMING_BOATS_CHECK_PHASE into it;
+// - StreamVehiclesAndPeds_Always' check for too few cars, on PC every 64th frame (the low bits at 0), is once every
+//   STREAMING_NEW_CAR_CHECK_PERIOD ms.
+// Each happens at most once a frame, as on PC. Real names unknown
+#define STREAMING_FRAME_MS 40  // real name unknown
+#define STREAMING_BOATS_CHECK_PERIOD (128 * STREAMING_FRAME_MS)  // real name unknown
+#define STREAMING_BOATS_CHECK_PHASE (106 * STREAMING_FRAME_MS)  // real name unknown
+#define STREAMING_NEW_CAR_CHECK_PERIOD (64 * STREAMING_FRAME_MS)  // real name unknown
 // the emergency services' models, by level (eLevelName), and the cop lists' bike cop after the levels. Real name
 // unknown: Android has the literal
 #define COP_LIST_BIKE MAX_LEVELS  // real name unknown
@@ -231,6 +248,15 @@ void CStreamingInfo::Init()
     m_image = 0;
     m_cdSize = 0;
     m_cdPosn = 0;
+}
+
+// PC's frames (STREAMING_FRAME_MS steps of the game clock) this frame passed, for StreamZoneModels' and
+// StreamVehiclesAndPeds' countdowns (#5709). A clock that went back (a replay's end) passes none. real name unknown:
+// named from what it counts
+static Int32 StreamingFramesElapsed()
+{
+    Int32 frames = (Int32)CTimer::GetStepsElapsed(STREAMING_FRAME_MS);
+    return frames < 0 ? 0 : frames;
 }
 
 // a model waiting for its read: in the request list, or in a channel being read or converted. PC's
@@ -424,7 +450,12 @@ void CStreaming::Update()
             AddLodsToRequestList(TheCamera.GetPosition(), 0);
     }
 
-    if ((CTimer::m_FrameCounter & 127) == 106)
+    // PC: `(CTimer::m_FrameCounter & 127) == 106`, every 128th frame (#5709). Written out, not CTimer::IsNewStep:
+    // the steps are offset, as PC's frames were, so the check keeps its place among the other staggered jobs
+    if ((CTimer::GetTimeInMilliseconds() + STREAMING_BOATS_CHECK_PERIOD - STREAMING_BOATS_CHECK_PHASE) /
+            STREAMING_BOATS_CHECK_PERIOD !=
+        (CTimer::GetPreviousTimeInMilliseconds() + STREAMING_BOATS_CHECK_PERIOD - STREAMING_BOATS_CHECK_PHASE) /
+            STREAMING_BOATS_CHECK_PERIOD)
     {
         m_bBoatsNeeded = false;
         if (TheCamera.GetPosition().z < 500.0f)
@@ -3291,7 +3322,9 @@ void CStreaming::StreamZoneModels(const CVector &posn)
         timeBeforeNextLoad = 300;
     }
 
-    if (timeBeforeNextLoad < 0)
+    // the next ped and gang member: PC tried, or counted one down, every frame; here every 40 ms step (#5709)
+    Int32 frames = StreamingFramesElapsed();
+    if (frames != 0 && timeBeforeNextLoad < 0)
     {
         for (i = 0; i < MAX_PEDS_LOADED; i++)
         {
@@ -3327,9 +3360,9 @@ void CStreaming::StreamZoneModels(const CVector &posn)
         }
     }
     else
-        timeBeforeNextLoad--;
+        timeBeforeNextLoad -= frames;
 
-    if (timeBeforeNextGangLoad < 0)
+    if (frames != 0 && timeBeforeNextGangLoad < 0)
     {
         timeBeforeNextGangLoad = 550;
         Int32 OldGangMemberToLoad = CurrentGangMemberToLoad;
@@ -3367,7 +3400,7 @@ void CStreaming::StreamZoneModels(const CVector &posn)
         }
     }
     else
-        timeBeforeNextGangLoad--;
+        timeBeforeNextGangLoad -= frames;
 }
 
 void CStreaming::StreamZoneModels_Gangs(const CVector &posn)
@@ -3781,7 +3814,8 @@ void CStreaming::StreamVehiclesAndPeds_Always(const CVector &posn)
     if (PlayerIsFlyingFast())
         return;
 
-    if (!(CTimer::m_FrameCounter & 63))
+    // PC: `!(CTimer::m_FrameCounter & 63)`, every 64th frame (#5709)
+    if (CTimer::IsNewStep(STREAMING_NEW_CAR_CHECK_PERIOD))
     {
         if (CPopulation::m_AppropriateLoadedCars.CountMembers() < 3)
             StreamOneNewCar();
@@ -3895,7 +3929,9 @@ void CStreaming::StreamVehiclesAndPeds()
         }
     }
 
-    if (timeBeforeNextLoad < 0)
+    // the next car: PC tried, or counted one down, every frame; here every 40 ms step (#5709)
+    Int32 frames = StreamingFramesElapsed();
+    if (frames != 0 && timeBeforeNextLoad < 0)
     {
         if (ms_vehiclesLoaded.CountMembers() <= desiredNumVehiclesLoaded && CPopCycle::m_pCurrZoneInfo)
         {
@@ -3904,7 +3940,7 @@ void CStreaming::StreamVehiclesAndPeds()
         }
     }
     else
-        timeBeforeNextLoad--;
+        timeBeforeNextLoad -= frames;
 
     if (m_bStreamHarvesterModelsThisFrame)
     {
