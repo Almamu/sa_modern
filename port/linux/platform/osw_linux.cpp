@@ -232,6 +232,16 @@ LONG WriteRegistryDword(const char *name, DWORD value)
 void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
 void psErrorMessage(const RwChar *message) { PortWindowMessageBox(true, RsGlobal.appName, message); }
 void psWarningMessage(const RwChar *message) { PortWindowMessageBox(false, RsGlobal.appName, message); }
+// Ours (#5711, #5712, #5713, skeleton/platform.h): the box (which also writes the text on stderr), then the end. _exit,
+// not exit: the stream and audio threads are still running, and the C++ destructors would free what they use. It's not
+// a crash, so no crash report: the text already names the file
+void psFatalErrorMessage(const RwChar *message)
+{
+    PortWindowMessageBox(true, "GTA: San Andreas", message);
+    fflush(stdout);
+    fflush(stderr);
+    _exit(1);
+}
 
 RwBool psCameraBeginUpdate(RwCamera *pCamera)
 {

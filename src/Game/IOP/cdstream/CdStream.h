@@ -22,6 +22,8 @@ extern char gCdImageNames[MAX_CDIMAGES][64];  // #4452: an image name's 64 bytes
 int32 GetGTA3ImgSize();
 void CdStreamInit(int numChannels);
 void CdStreamShutdown();
+// The image's handle (its index in a position's top 8 bits), or -1 if it can't be opened or all MAX_CDIMAGES are in
+// use (#5711, #5713: PC returned 0, the first image's handle, or wrote past its table)
 int CdStreamOpen(const char *pFilename, bool bUseHardDrive);
 int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size);
 int CdStreamGetStatus(int cid);

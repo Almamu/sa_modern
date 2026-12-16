@@ -10,6 +10,7 @@
 #define rwID_TXDPARENTPLUGIN 0x0253F2F5
 
 #include "TxdLoad.h"
+#include "../skeleton/platform.h"  // psFatalErrorMessage (#5711)
 
 static RwInt32 ms_txdPluginOffset;
 int32 CTxdStore::ms_lastSlotFound;
@@ -149,10 +150,19 @@ bool CTxdStore::LoadTxd(int32 index, const char *pFilename)
 
     sprintf(path, "%s", pFilename);
 
-    do
+    // Fix (#5711): a TXD that can't be opened is an error. PC tried to open it again for good (over a million times
+    // in 40 s for a missing models\hud.txd in smeas2's run), so the game hung at start-up with no message. These are
+    // the game's own loose TXDs (the HUD, fonts, menus, particles...), which it can't go on without
+    pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path);
+    if (pStream == NULL)
     {
-        pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path);
-    } while (pStream == NULL);
+        char text[512];
+        snprintf(text, sizeof(text),
+                 "The game's texture file %s can't be opened (is it missing?).\n\nCheck the game's files (or copy "
+                 "them again).",
+                 pFilename);
+        psFatalErrorMessage(text);
+    }
 
     bool bResult = LoadTxd(index, pStream);
 
