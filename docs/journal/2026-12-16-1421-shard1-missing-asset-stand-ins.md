@@ -21,7 +21,7 @@
   a stand-in's parent, so they stay untextured: the checker only shows for a TXD that was given up.
 - In a normal drive and flight no file was given up and no stand-in was made. The screenshots match main's, apart from
   traffic and peds.
-- With two DFFs and two TXDs zeroed in an overlay gta3.img (Grove Street's liquor store, the houses' and the roads'
+- With three DFFs and two TXDs zeroed in an overlay gta3.img (Grove Street's liquor store, the houses' and the roads'
   TXDs), the checker and the MISSING box draw the same on GL ES and Vulkan. The D3D9 exe uses the same atomic pipeline
   as the custom roadsigns' plain atomics, so it was checked by reading; CI builds it.
 
