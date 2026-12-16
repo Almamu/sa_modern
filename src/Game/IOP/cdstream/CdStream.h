@@ -27,4 +27,8 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size);
 int CdStreamGetStatus(int cid);
 int CdStreamGetLastPosn();
 int CdStreamSync(int cid);
+// Not PC's (#5706): wait at most `microseconds` for channel cid's read to end. 1 if no read is queued or in flight on
+// it (then CdStreamGetStatus gives its result), 0 if the time ran out first. Unlike CdStreamSync it doesn't take the
+// read's error: CdStreamGetStatus still reports it. Real name unknown: there's no such function in PC or Android
+int CdStreamWait(int cid, unsigned int microseconds);
 void CdStreamRemoveImages();
