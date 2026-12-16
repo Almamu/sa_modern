@@ -402,6 +402,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "SkipIntro", "1 skips the logos and the intro movie at the start, 0 shows them"},
     {"Game", "SavePhotosToGallery", "0 or 1: the camera's photos saved in the Gallery folder"},
     {"Game", "DiscordPresence", "1 shows what you're doing in Discord, 0 doesn't"},
+    {"Game", "StreamingBudgetMs",
+     "Milliseconds a frame may spend loading the world's models as they stream in, 0 to 50 (3 the default); 0 is PC's"
+     " one batch a frame"},
     {"Port", "RendererNote", NULL},
     {"Port", "RendererStarting", NULL},
     {"Port", "CrashReportShown", NULL},
@@ -1134,6 +1137,7 @@ const NamedKey NamedKeys[] = {
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
+    {"StreamingBudgetMs", "Game", "StreamingBudgetMs", false, NamedKey::NUMBER, 0, 50, "3"},  // #5706
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0, 0, NULL},
