@@ -39,7 +39,9 @@ public:
     // new (#5729): Renderer.cpp's SetupDrawDistances has their comment
     static float ms_fSectorScanDist;
     static float ms_fFogDrawDist;
+    static float ms_fFogPixelScale;
     static float GetFogDrawDistance() { return ms_fFogDrawDist; }
+    static float GetFogDrawDistance(CEntity *pEntity, float boundRadius);
     // #5729: how much further out than PC the map's streamed IPLs are loaded (CIplStore::SetIplsRequired)
     static float ms_fIplLoadMargin;
     static float GetIplLoadMargin() { return ms_fIplLoadMargin; }

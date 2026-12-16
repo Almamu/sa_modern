@@ -1,4 +1,6 @@
 #include "Renderer.h"
+#include "../Renderer/Draw.h"
+#include "../skeleton/skeleton.h"
 #include "Camera.h"
 #include "Clock.h"
 #include "Entity.h"
@@ -102,6 +104,7 @@ float CRenderer::ms_lodDistScale = 1.2f;
 float CRenderer::ms_lowLodDistScale = 1.0f;
 float CRenderer::ms_fSectorScanDist = SECTOR_SCAN_DIST;
 float CRenderer::ms_fFogDrawDist = 0.0f;
+float CRenderer::ms_fFogPixelScale = 0.0f;
 float CRenderer::ms_fIplLoadMargin = 0.0f;
 // the low LOD scale's range, as heights and a scale, which aren't folded so are variables
 static float gfLowLodScaleMinHeight = 80.0f;
@@ -151,13 +154,41 @@ static bool GetDrawToFog()
 //   a longer draw range (a model's own times the setting) faded out at 300 m: at PC's 1.8 that's anything whose own
 //   range is over 167 m. Above 1.8 the scan reaches 300 m times the setting / 1.8, so that cut comes at the same
 //   models' ranges as at 1.8 (667 m at 4.0), and never past the far clip, beyond which nothing is drawn.
-// - ms_fFogDrawDist, with DrawDistanceToFog: the far clip, the least draw range of anything on the map; 0 without.
+// - ms_fFogDrawDist, with DrawDistanceToFog: the far clip, as far as GetFogDrawDistance draws anything; 0 without.
 //   The fog is linear from CTimeCycle's fog start to the far clip (RenderScene: the camera's fogPlane to farPlane), so
 //   at the far clip it is whole. The fog and the far clip themselves stay PC's.
 // At 1.8 and below and without DrawDistanceToFog, both are PC's: 300 m and nothing.
+// New (#5729): how far DrawDistanceToFog draws an entity of the map, at least (0 when it's off). The time cycle's fog is
+// linear from its fog start to the far clip (RenderScene: the camera's fogPlane to farPlane), whole at the far clip, so
+// an entity that starts to draw there appears hidden. Drawing everything out that far cost a lot over a city (an LS
+// flight at 2560x1440 on an RX 5700 XT: 938 entities drawn against PC's 190, 80 fps against 268), mostly small things
+// hardly to be seen. So an entity is drawn out to where it's FOG_DRAW_MIN_PIXELS on screen less what the fog takes of
+// it (its radius in pixels times the fog's 1 - fraction there), or to the far clip if nearer: past that point it would
+// appear as a speck in the haze. A detailed model in place of its LOD (a swap, not an appearance) goes to
+// FOG_DRAW_MIN_PIXELS_DETAIL. Over the same flight: 476 entities, 127 fps
+#define FOG_DRAW_MIN_PIXELS 4.0f
+#define FOG_DRAW_MIN_PIXELS_DETAIL 16.0f
+float CRenderer::GetFogDrawDistance(CEntity *pEntity, float boundRadius)
+{
+    if (ms_fFogDrawDist <= 0.0f)
+        return 0.0f;
+    float pixels = pEntity->GetLod() ? FOG_DRAW_MIN_PIXELS_DETAIL : FOG_DRAW_MIN_PIXELS;
+    float rk = boundRadius * ms_fFogPixelScale;
+    float fogStart = CMaths::Max(0.0f, CTimeCycle::GetFogStart());
+    float farClip = ms_fFogDrawDist;
+    // rk / d pixels at d; with the fog, rk / d * (farClip - d) / (farClip - fogStart) past the fog's start
+    float dist = rk / pixels;
+    if (dist > fogStart && farClip > fogStart)
+        dist = rk * farClip / (rk + pixels * (farClip - fogStart));
+    return CMaths::Min(dist, farClip);
+}
+
 void CRenderer::SetupDrawDistances()
 {
     ms_fFogDrawDist = GetDrawToFog() ? ms_fFarClipPlane : 0.0f;
+    // pixels on screen per metre of radius at a metre away: half the screen's height over tan(half the vertical FOV;
+    // CDraw's is the horizontal one at 4:3)
+    ms_fFogPixelScale = RsGlobal.screenHeight * 0.5f / CMaths::Tan(DEGTORAD(CDraw::GetFOV() * 0.5f) * 0.75f);
 
     float scan = SECTOR_SCAN_DIST;
     if (ms_lodDistScale > PC_LOD_DIST_SCALE_MAX)
@@ -823,12 +854,11 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             lodDist *= ms_lowLodDistScale;
     }
 
-    // #5729: with sa.ini's DrawDistanceToFog nothing on the map stops short of the far clip, where the fog is whole, so
-    // it starts to draw hidden in the fog instead of popping in in plain view: what has no LOD, a LOD, and a detailed
-    // model in place of its LOD, whose swap was in plain view too (ms_fFogDrawDist, 0 when it's off: PC's draw range,
-    // the model's own times the Draw Distance setting)
-    if (lodDist < ms_fFogDrawDist)
-        lodDist = ms_fFogDrawDist;
+    // #5729: with sa.ini's DrawDistanceToFog it starts to draw hidden in the fog instead of popping in in plain view
+    // (GetFogDrawDistance, 0 when it's off: PC's draw range, the model's own times the Draw Distance setting)
+    float fogDist = GetFogDrawDistance(pEntity, pModelInfo->GetColModel().GetBoundRadius());
+    if (lodDist < fogDist)
+        lodDist = fogDist;
     // #5729: but a procedural object (procobj.dat's bushes, grass, flowers, rubble) only exists within the plant
     // manager's 100 m of the camera (PLANTMGR_LOCTRI_RANGE, where ProcObjectMan_c makes it), so it can't be drawn out in
     // the fog: drawn from the moment it's made, it popped in at about 100 m. With DrawDistanceToFog it fades in instead,
@@ -1697,7 +1727,7 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn, flo
     if (pModelInfo->GetLodDistance() > dist)
         return true;
     // #5729: as SetupMapEntityVisibility, with DrawDistanceToFog everything is drawn up to the far clip
-    if (ms_fFogDrawDist > dist)
+    if (GetFogDrawDistance(pEntity, pModelInfo->GetColModel().GetBoundRadius()) > dist)
         return true;
     return false;
 }
