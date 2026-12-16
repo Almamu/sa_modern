@@ -2838,8 +2838,10 @@ void CStreaming::Init2()
     ms_streamingBufferSize /= 2;
     ms_pStreamingBuffer[1] = ms_pStreamingBuffer[0] + ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE;
 
-    ms_memoryAvailable = STREAMING_DEFAULT_MEMORY;
-    desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED;
+    // PC set ms_memoryAvailable = STREAMING_DEFAULT_MEMORY (50 MB) and desiredNumVehiclesLoaded =
+    // STREAMING_DEFAULT_VEHICLES_LOADED here, over stream.ini's lines, and ms_rwObjectInstances took
+    // NUM_RW_OBJECT_INSTANCES (1250 then, 6000 now). Now the budget is sa.ini's StreamingMemoryMB (#5708)
+    ChooseMemoryBudget();
 
     ms_rwObjectInstances.Init(NUM_RW_OBJECT_INSTANCES);
 

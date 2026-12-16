@@ -233,6 +233,20 @@ void CStreamingInfo::Init()
     m_cdPosn = 0;
 }
 
+// a model waiting for its read: in the request list, or in a channel being read or converted. PC's
+// IsTxdUsedByRequestedModels and AreAnimsUsedByRequestedModels walked the request list and the channels for these
+static bool IsPendingStatus(int32 status)
+{
+    return status == STRINFO_LOADREQUESTED || status == STRINFO_LOADING || status == STRINFO_LOADING_LARGEFILE;
+}
+
+void CStreamingInfo::SetStatus(int32 status)
+{
+    if (IsPendingStatus(m_status) != IsPendingStatus(status))
+        CStreaming::CountPendingModel((int32)(this - CStreaming::ms_aInfoForModel), IsPendingStatus(status));
+    m_status = status;
+}
+
 void CStreamingInfo::AddToList(CStreamingInfo *pListHead)
 {
     int32 thisIndex = (int32)(this - ms_pArrayBase);
@@ -1607,6 +1621,44 @@ void CStreaming::RequestModelStream(int32 ch)
         gbForceLayerRead = false;
 }
 
+// The streaming memory budget (#5708): sa.ini's [Game] StreamingMemoryMB, the megabytes of IMG data (counted as
+// ms_memoryUsed counts it: each file's sectors) streaming may keep loaded before RemoveLeastUsedModel lets models go.
+// PC's was 50 MB (STREAMING_DEFAULT_MEMORY). It was full about 20 s into a drive or a low flight and stayed full, with
+// 650 to 3000 models let go a minute, and above 60 fps 15% of a flight's loads were of models let go less than 5 s
+// before, still in view (smeas1's measurements on #5708). The 64-bit builds default to STREAMING_MEMORY_DEFAULT_64,
+// the 32-bit ones (the x86 Windows exe, whose D3D9 managed pool keeps a second copy of each texture in its 4 GB, and
+// the i386 port) to STREAMING_MEMORY_DEFAULT_32, and take at most STREAMING_MEMORY_MOST_32. 50, PC's, is the least.
+// UserSettings.cpp's NamedKeys has the same numbers
+#define STREAMING_MEMORY_DEFAULT_64 512
+#define STREAMING_MEMORY_DEFAULT_32 256
+#define STREAMING_MEMORY_MOST_64 1024
+#define STREAMING_MEMORY_MOST_32 512
+#define STREAMING_MEMORY_DEFAULT (sizeof(void *) == 8 ? STREAMING_MEMORY_DEFAULT_64 : STREAMING_MEMORY_DEFAULT_32)
+#define STREAMING_MEMORY_MOST (sizeof(void *) == 8 ? STREAMING_MEMORY_MOST_64 : STREAMING_MEMORY_MOST_32)
+
+void CStreaming::ChooseMemoryBudget()
+{
+    // UserSettingsGetNamed checks the value against NamedKeys' range and says on stderr when it can't take one
+    char value[16];
+    uint32 megabytes = UserSettingsGetNamed("StreamingMemoryMB", value, sizeof(value)) ? atoi(value)
+                                                                                         : STREAMING_MEMORY_DEFAULT;
+    if (megabytes < STREAMING_DEFAULT_MEMORY / (1024 * 1024))
+        megabytes = STREAMING_DEFAULT_MEMORY / (1024 * 1024);
+    if (megabytes > STREAMING_MEMORY_MOST)
+        megabytes = STREAMING_MEMORY_MOST;
+
+    // stream.ini's memory and vehicles lines (ReadIniFile, which runs first) now count where they ask for more: PC's
+    // Init2 overwrote them, so they never took effect, and 1.0's own (13500 KB and 12) are below PC's values. So the
+    // shipped file changes nothing, and a modded one can raise the budget, up to the most this build takes
+    uint32 memory = megabytes * 1024 * 1024;
+    uint32 most = STREAMING_MEMORY_MOST * 1024 * 1024;
+    if (ms_memoryAvailable > memory)
+        memory = ms_memoryAvailable < most ? ms_memoryAvailable : most;
+    ms_memoryAvailable = memory;
+    if (desiredNumVehiclesLoaded < STREAMING_DEFAULT_VEHICLES_LOADED)
+        desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED;
+}
+
 // The streaming time budget (#5706): sa.ini's [Game] StreamingBudgetMs, the milliseconds a frame's
 // LoadRequestedModels may go on loading for, 0 to 50; none or one it can't read is 3. 0 is PC's own streaming: one
 // channel's batch a frame. Read once
@@ -2167,6 +2219,11 @@ void CStreaming::StartRenderEntities()
 
 void CStreaming::RenderEntity(CLink<CEntity *> *pLink)
 {
+    // a rendered model, and its TXD, go to the front of the loaded list (#5708): PC's list kept the order models were
+    // loaded in, moved only by a RequestModel of a loaded model, so RemoveLeastUsedModel let go of models in view
+    // that happened to load early, and they were read again moments later
+    if (pLink)
+        MarkModelUsed(pLink->item->GetModelIndex());
     if (pLink && pLink != pCurrentRenderLink)
     {
         pLink->Remove();
@@ -2612,63 +2669,63 @@ bool CStreaming::RemoveUnusedTxds(int32 memory)
     return false;
 }
 
-// Equivalent: written from the asm. The crack moved it, and try-func.py --equivalent finds its instructions are cl's but
-// for how the crack encoded them. The original tests the loop's counter, not the model, for a txd in the channels: it
-// compares i with both ends of the txd range, which its loop has turned into pointers
-bool CStreaming::IsTxdUsedByRequestedModels(int32 txd)
-{
-    CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext();
-    int32 index;
+// sa_modern's counts of the waiting models (IsPendingStatus: requested, or in a channel) that use each TXD and each
+// anim file, kept by CStreamingInfo::SetStatus (#5708). The TXD a model counted is kept with it, so it's taken off
+// the same one when the model stops waiting
+static uint16 TxdPendingUsers[TXDSTORE_SIZE];
+static uint16 AnimPendingUsers[NUM_ANIM_BLOCKS];
+static int16 PendingModelTxd[NUM_RESOURCE_IDS];
+static int16 PendingModelAnims[NUM_RESOURCE_IDS];
 
-    while (pRequest != ms_pEndRequestedList)
+void CStreaming::CountPendingModel(int32 index, bool bPending)
+{
+    if (bPending)
     {
-        index = (int32)(pRequest - ms_aInfoForModel);
+        int32 txd = -1;
+        int32 anims = -1;
         if (index < RESOURCE_ID_TXD)
         {
-            if (CModelInfo::GetModelInfo(index)->GetTexDictionary() == txd)
-                return true;
+            CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+            if (pModelInfo)
+            {
+                txd = pModelInfo->GetTexDictionary();
+                anims = pModelInfo->GetAnimFileIndex();
+            }
         }
         else if (index < RESOURCE_ID_COL)
-        {
-            if (CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD) == txd)
-                return true;
-        }
-        pRequest = pRequest->GetNext();
+            txd = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+        if (txd < 0 || txd >= TXDSTORE_SIZE)
+            txd = -1;
+        if (anims < 0 || anims >= NUM_ANIM_BLOCKS)
+            anims = -1;
+        PendingModelTxd[index] = (int16)txd;
+        PendingModelAnims[index] = (int16)anims;
+        if (txd != -1)
+            TxdPendingUsers[txd]++;
+        if (anims != -1)
+            AnimPendingUsers[anims]++;
     }
-
-    for (int32 i = 0; i < NUM_STREAMING_CHANNEL_MODELS; i++)
+    else
     {
-        index = ms_channel[0].currentLoading[i];
-        if (index != -1)
-        {
-            if (index < RESOURCE_ID_TXD)
-            {
-                if (CModelInfo::GetModelInfo(index)->GetTexDictionary() == txd)
-                    return true;
-            }
-            else if (i >= RESOURCE_ID_TXD && i < RESOURCE_ID_COL)
-            {
-                if (CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD) == txd)
-                    return true;
-            }
-        }
-        index = ms_channel[1].currentLoading[i];
-        if (index != -1)
-        {
-            if (index < RESOURCE_ID_TXD)
-            {
-                if (CModelInfo::GetModelInfo(index)->GetTexDictionary() == txd)
-                    return true;
-            }
-            else if (i >= RESOURCE_ID_TXD && i < RESOURCE_ID_COL)
-            {
-                if (CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD) == txd)
-                    return true;
-            }
-        }
+        // a model's first SetStatus (CStreamingInfo::Init's) is never a pending one, so the arrays' zeros are never
+        // read as TXD 0 here
+        if (PendingModelTxd[index] != -1 && TxdPendingUsers[PendingModelTxd[index]] > 0)
+            TxdPendingUsers[PendingModelTxd[index]]--;
+        if (PendingModelAnims[index] != -1 && AnimPendingUsers[PendingModelAnims[index]] > 0)
+            AnimPendingUsers[PendingModelAnims[index]]--;
+        PendingModelTxd[index] = -1;
+        PendingModelAnims[index] = -1;
     }
+}
 
-    return false;
+// PC walked the request list and both channels' models for each TXD it thought of removing, so RemoveLeastUsedModel,
+// RemoveUnusedTxds and RequestModelStream cost the loaded list times the request list, which a bigger budget makes
+// longer (#5708). Now it reads TxdPendingUsers. That also fixes a bug of PC's (#5713): for a TXD in a channel, PC
+// tested the loop's counter (i) against the TXD range, not the model (index), so a parent TXD whose child TXD was
+// being read wasn't seen as in use. It could be removed, and the child's conversion then failed and was read again
+bool CStreaming::IsTxdUsedByRequestedModels(int32 txd)
+{
+    return txd >= 0 && txd < TXDSTORE_SIZE && TxdPendingUsers[txd] != 0;
 }
 
 bool CStreaming::RemoveLeastUsedTxds(int32 memory)
@@ -2700,40 +2757,38 @@ bool CStreaming::RemoveLeastUsedTxds(int32 memory)
     return false;
 }
 
+// as IsTxdUsedByRequestedModels: PC walked the request list and the channels (#5708)
 bool CStreaming::AreAnimsUsedByRequestedModels(int32 index)
 {
-    CBaseModelInfo *pModelInfo;
-    CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext();
-    int32 i;
+    return index >= 0 && index < NUM_ANIM_BLOCKS && AnimPendingUsers[index] != 0;
+}
 
-    while (pRequest != ms_pEndRequestedList)
+// sa_modern's (#5708): a rendered model goes to the front of the loaded list, so the list's end, where
+// RemoveLeastUsedModel starts, has the models used longest ago. Its TXD and that TXD's parent go with it. Models
+// outside the list (peds, vehicles, the ones kept for a mission) stay out of it
+static void MoveToFrontOfLoadedList(CStreamingInfo *pInfo, CStreamingInfo *pStart)
+{
+    if (pInfo->GetStatus() == STRINFO_LOADED && pInfo->InList() && pStart->GetNext() != pInfo)
     {
-        if (pRequest - ms_aInfoForModel < RESOURCE_ID_TXD)
-        {
-            pModelInfo = CModelInfo::GetModelInfo((int32)(pRequest - ms_aInfoForModel));
-            if (pModelInfo->GetAnimFileIndex() == index)
-                return true;
-        }
-        pRequest = pRequest->GetNext();
+        pInfo->RemoveFromList();
+        pInfo->AddToList(pStart);
     }
+}
 
-    for (i = 0; i < NUM_STREAMING_CHANNEL_MODELS; i++)
+void CStreaming::MarkModelUsed(int32 index)
+{
+    if (index < 0 || index >= RESOURCE_ID_TXD)
+        return;
+    MoveToFrontOfLoadedList(&ms_aInfoForModel[index], ms_pStartLoadedList);
+    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+    int32 txd = pModelInfo ? pModelInfo->GetTexDictionary() : -1;
+    if (txd >= 0 && txd < TXDSTORE_SIZE)
     {
-        if (ms_channel[0].currentLoading[i] != -1 && ms_channel[0].currentLoading[i] < RESOURCE_ID_TXD)
-        {
-            pModelInfo = CModelInfo::GetModelInfo(ms_channel[0].currentLoading[i]);
-            if (pModelInfo->GetAnimFileIndex() == index)
-                return true;
-        }
-        if (ms_channel[1].currentLoading[i] != -1 && ms_channel[1].currentLoading[i] < RESOURCE_ID_TXD)
-        {
-            pModelInfo = CModelInfo::GetModelInfo(ms_channel[1].currentLoading[i]);
-            if (pModelInfo->GetAnimFileIndex() == index)
-                return true;
-        }
+        MoveToFrontOfLoadedList(&ms_aInfoForModel[txd + RESOURCE_ID_TXD], ms_pStartLoadedList);
+        int32 parent = CTxdStore::GetParentTxdSlot(txd);
+        if (parent >= 0 && parent < TXDSTORE_SIZE)
+            MoveToFrontOfLoadedList(&ms_aInfoForModel[parent + RESOURCE_ID_TXD], ms_pStartLoadedList);
     }
-
-    return false;
 }
 
 void CStreaming::RemoveModelsNotVisibleFromCullzone()

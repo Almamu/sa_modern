@@ -405,6 +405,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingBudgetMs",
      "Milliseconds a frame may spend loading the world's models as they stream in, 0 to 50 (3 the default); 0 is PC's"
      " one batch a frame"},
+    {"Game", "StreamingMemoryMB",
+     "Megabytes of the world's models kept loaded before the least used go, 50 (PC's) to 1024 (512 on 32-bit builds);"
+     " 512 the default (256 on 32-bit builds)"},
     {"Port", "RendererNote", NULL},
     {"Port", "RendererStarting", NULL},
     {"Port", "CrashReportShown", NULL},
@@ -1138,6 +1141,9 @@ const NamedKey NamedKeys[] = {
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
     {"StreamingBudgetMs", "Game", "StreamingBudgetMs", false, NamedKey::NUMBER, 0, 50, "3"},  // #5706
+    // #5708: streaming.cpp's STREAMING_MEMORY_* (64-bit, 32-bit)
+    {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER, 50, sizeof(void *) == 8 ? 1024 : 512,
+     sizeof(void *) == 8 ? "512" : "256"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0, 0, NULL},
