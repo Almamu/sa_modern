@@ -553,9 +553,13 @@ void CdStreamInit(int numChannels)
 
     GetDiskFreeSpaceA(NULL, &SectorsPerCluster, &BytesPerSector, &NumberOfFreeClusters, &TotalNumberOfClusters);
 
+    // Fix (#5713, #5705): the images are read through the OS file cache. PC set FILE_FLAG_NO_BUFFERING whenever the
+    // disk's sector size was 2048 or less (almost every disk; 4 KB-sector disks already read buffered), so every
+    // reload of an evicted model went to the disk even with the file in the cache: in a 5-minute flight 67% of the
+    // model reads were such reloads, and a replay of them took about 11 times as long as through the cache (on an
+    // SSD; far more on a hard disk). The flag also needs sector-aligned buffers, which the audio bank loader's plain
+    // malloc doesn't promise. The reads stay whole sectors at sector offsets, and the ports' pread is cached too.
     streamCreateFlags = 0;
-    if (BytesPerSector <= CDSTREAM_SECTOR_SIZE)
-        streamCreateFlags = FILE_FLAG_NO_BUFFERING;
 
     overlappedIO = TRUE;
     streamCreateFlags |= FILE_FLAG_OVERLAPPED;
