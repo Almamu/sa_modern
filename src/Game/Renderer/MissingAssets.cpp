@@ -23,6 +23,8 @@ static RwTexture *gMissingTexture;
 #define MISSING_LABEL_SCALE 3
 // the box of a model with no collision bounds, in metres
 #define MISSING_BOX_DEFAULT_HALF 1.0f
+// the width of one MISSING label on a box's side, in metres
+#define MISSING_LABEL_METRES 4.0f
 // the least half-size of a side, so a flat model (a LOD plane) still makes a box that's seen
 #define MISSING_BOX_LEAST_HALF 0.1f
 
@@ -169,6 +171,20 @@ RpAtomic *MissingAssetsCreateAtomic(int32 index)
         // right = (-n) x u
         int8 r[3] = {(int8)-(n[1] * u[2] - n[2] * u[1]), (int8)-(n[2] * u[0] - n[0] * u[2]),
                      (int8)-(n[0] * u[1] - n[1] * u[0])};
+        // the label repeats about every MISSING_LABEL_METRES across and a quarter of that up, so it keeps its shape
+        // and can be read on a big box (the texture wraps)
+        float width = 0.0f, height = 0.0f;
+        for (int32 k = 0; k < 3; k++)
+        {
+            width += r[k] * r[k] * half[k] * 2.0f;
+            height += u[k] * u[k] * half[k] * 2.0f;
+        }
+        float tilesU = (float)(int32)(width / MISSING_LABEL_METRES + 0.5f);
+        float tilesV = (float)(int32)(height * 4.0f / MISSING_LABEL_METRES + 0.5f);
+        if (tilesU < 1.0f)
+            tilesU = 1.0f;
+        if (tilesV < 1.0f)
+            tilesV = 1.0f;
         for (int32 c = 0; c < 4; c++)
         {
             float sr = c == 0 || c == 3 ? -1.0f : 1.0f, su = c < 2 ? -1.0f : 1.0f;
@@ -179,8 +195,8 @@ RpAtomic *MissingAssetsCreateAtomic(int32 index)
             pV->x = mid.x + p[0];
             pV->y = mid.y + p[1];
             pV->z = mid.z + p[2];
-            pTexCoords[face * 4 + c].u = cornerU[c];
-            pTexCoords[face * 4 + c].v = cornerV[c];
+            pTexCoords[face * 4 + c].u = cornerU[c] * tilesU;
+            pTexCoords[face * 4 + c].v = cornerV[c] * tilesV;
             pColours[face * 4 + c].red = pColours[face * 4 + c].green = pColours[face * 4 + c].blue = 255;
             pColours[face * 4 + c].alpha = 255;
         }
