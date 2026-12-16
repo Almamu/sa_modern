@@ -211,9 +211,15 @@ enum
 #define VOLUME_MAX 64  // real name unknown
 #define VOLUME_STEP 4  // real name unknown
 #define LOD_MIN 0.925f  // real name unknown
-#define LOD_MAX 1.8f  // real name unknown
-#define LOD_NUM_STEPS 16.0f  // real name unknown
-#define LOD_RANGE 0.875f  // real name unknown: LOD_MAX - LOD_MIN, which the slider divides by
+#define LOD_PC_MAX 1.8f  // real name unknown: PC's LOD_MAX, the most its slider went to
+#define LOD_NUM_STEPS 16.0f  // real name unknown: the slider's steps from LOD_MIN to LOD_PC_MAX
+#define LOD_RANGE 0.875f  // real name unknown: LOD_PC_MAX - LOD_MIN, which the slider divides by
+// #5729: the slider goes on past PC's 1.8 to LOD_MAX, in LOD_EXTRA_STEP steps (LOD_EXTRA_NUM_STEPS of them); its first
+// LOD_NUM_STEPS / (LOD_NUM_STEPS + LOD_EXTRA_NUM_STEPS) is PC's range, in PC's steps
+#define LOD_MAX 4.0f
+#define LOD_EXTRA_STEP 0.2f
+#define LOD_EXTRA_NUM_STEPS 11.0f
+float LodSliderPosition(float lod);  // #5729: Frontend.cpp
 #define MOUSE_ACCEL_SLIDER_POSITIONS 16  // the fix's own (#5525)
 #define MOUSE_ACCEL_STEPS_PER_DOUBLING 3.0f  // the fix's own (#5525)
 

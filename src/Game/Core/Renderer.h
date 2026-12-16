@@ -13,8 +13,13 @@ struct EntityInfo;
 
 // the render lists' sizes (ms_aVisibleEntityPtrs, ms_aVisibleLodPtrs, ms_aVisibleSuperLodPtrs and
 // ms_aInVisibleEntityPtrs, the off-screen entities whose pre-render effects still run)
-#define MAX_VISIBLE_ENTITY_PTRS 1000  // real name unknown
-#define MAX_VISIBLE_LOD_PTRS 1000  // real name unknown
+// #5729: 4000 each, PC's 1000 times four, for a Draw Distance up to 4.0 and DrawDistanceToFog; PC wrote past a full
+// list. Full, AddEntityToRenderList leaves out what doesn't fit
+#define MAX_VISIBLE_ENTITY_PTRS 4000  // real name unknown
+#define MAX_VISIBLE_LOD_PTRS 4000  // real name unknown
+// #5729: the LOD render list's size (PC's was what PC_Scratch had room for: 1021 entries); full, AddToLodRenderList
+// leaves out what doesn't fit
+#define MAX_LOD_RENDER_LIST 4096  // ours
 #define MAX_VISIBLE_SUPERLOD_PTRS 50  // real name unknown
 #define MAX_INVISIBLE_ENTITY_PTRS 150  // real name unknown
 
@@ -31,6 +36,11 @@ protected:
 public:
     static void SetLodDistanceScale(float scale) { ms_lodDistScale = scale; }
     static float GetLodDistanceScale() { return ms_lodDistScale; }
+    // new (#5729): Renderer.cpp's SetupDrawDistances has their comment
+    static float ms_fSectorScanDist;
+    static float ms_fFogDrawDist;
+    static float GetFogDrawDistance() { return ms_fFogDrawDist; }
+    static void SetupDrawDistances();
 protected:
     static int32 ms_nNoOfVisibleEntities;
     static int32 ms_nNoOfVisibleLods;
