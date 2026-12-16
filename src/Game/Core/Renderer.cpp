@@ -126,9 +126,12 @@ void CRenderer::Shutdown()
 // #5729 (#5705): the Draw Distance setting (ms_lodDistScale) goes to 6.0, where PC's menu stopped at 1.8, and sa.ini's
 // [Display] DrawDistanceToFog has the map drawn to the far clip, so it appears hidden in the fog. Read once
 #define PC_LOD_DIST_SCALE_MAX 1.8f  // the most PC's menu set (Frontend.h's LOD_PC_MAX)
-// the most SetupDrawDistances loads the map's IPLs further out than PC: past it the IPLs loaded grow faster than what
-// they add on screen (the far clip is at most 1500 m: CTimeCycle)
-#define IPL_LOAD_MARGIN_MAX 700.0f
+// the most SetupDrawDistances loads the map's IPLs further out than PC: the far clip is at most 1500 m (CTimeCycle),
+// and an IPL loads within 200-350 m of its entities' bounds, plus 1200 m covers it
+#define IPL_LOAD_MARGIN_MAX 1200.0f
+// where a procedural object has faded in, with DrawDistanceToFog: PC_PlantsMgr.h's PLANTMGR_LOCTRI_RANGE (100 m, where
+// they're made) less LOD_FADE_LENGTH and a margin for the triangle's size
+#define PROC_OBJECT_FADE_DIST 70.0f
 static int32 ChosenDrawToFog = -1;
 
 static bool GetDrawToFog()
@@ -826,6 +829,12 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
     // the model's own times the Draw Distance setting)
     if (lodDist < ms_fFogDrawDist)
         lodDist = ms_fFogDrawDist;
+    // #5729: but a procedural object (procobj.dat's bushes, grass, flowers, rubble) only exists within the plant
+    // manager's 100 m of the camera (PLANTMGR_LOCTRI_RANGE, where ProcObjectMan_c makes it), so it can't be drawn out in
+    // the fog: drawn from the moment it's made, it popped in at about 100 m. With DrawDistanceToFog it fades in instead,
+    // over the last LOD_FADE_LENGTH before the edge (PC's range there, 59 m x 1.8, was past the edge too: a pop)
+    if (pEntity->m_nFlags.bIsProcObject && ms_fFogDrawDist > 0.0f)
+        lodDist = CMaths::Min(lodDist, PROC_OBJECT_FADE_DIST);
 
     if (pRwObject == NULL)
     {

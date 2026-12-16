@@ -38,7 +38,7 @@ class CVehicle;
 #define NUM_ENTRYINFONODES 500  // real name unknown
 #define NUM_PEDS 140  // real name unknown
 #define NUM_VEHICLES 110  // real name unknown
-#define NUM_BUILDINGS 40000  // real name unknown; #5729: PC 13000
+#define NUM_BUILDINGS 32000  // real name unknown; #5729: PC 13000; under 32767, IplDef's int16 firstBuilding/lastBuilding
 #define NUM_OBJECTS 350  // real name unknown
 #define NUM_DUMMIES 16000  // real name unknown; #5729: PC 2500
 #define NUM_COLMODELS 10150  // real name unknown
