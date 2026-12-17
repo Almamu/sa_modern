@@ -74,3 +74,16 @@ user's four, from the backup, each renamed with its number, dated and re-checksu
 - Windows x86/x64 and macOS: the gates.
 
 **Next.** The user tests the draft (#5738).
+
+**2026-12-17, the user's first test** (origin/main + #5736 + this branch, Vulkan, 2560x1440, the user's own saves): "When
+you go into a save disk the menu cursor doesn't appear, so it's impossible to know what we're clicking."
+
+- **Reproduced** headless on Xvfb at 2560x1440 with Vulkan (lavapipe), PS2 style, the user's four saves. After the
+  pause menu, which opens on the PS2 style's Map tab, a save point's Save page lit no row and drew no arrow, whatever
+  the mouse, pad or keys picked. The mouse pointer itself was drawn.
+- **Cause:** rows are lit and the arrow drawn only with `InOptionsMenu`. `Initialise` sets it only for the pause and
+  start-up menus (`!m_fieldf4`), so a save point's page kept the last menu's value: clear at the PS2 tabs, or after
+  PC's full map. That's PC's code and main's too (the PS2 style made it the usual case), not the list's.
+- **Fix:** the save point's page sets `InOptionsMenu` and leaves the PS2 tab level (`SwitchMenuOnAndOff`, 78b8d4162).
+- **Checked:** Load, Delete and Save, both menu styles, mouse hover, pad d-pad and keyboard. Each lights its row and
+  draws the arrow.
