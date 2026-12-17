@@ -115,6 +115,7 @@ void PortWindowUseMetal(bool) {}
 void *PortWindowMetalLayer() { return NULL; }
 const char *PortWindowLastError() { return "the headless build has no window"; }
 int PortTakeTestModeRequest() { return -1; }
+bool PortTakeTestSaveMenuRequest() { return false; }
 bool PortWindowSelectionDialog(PortSelectionDialog *) { return true; }
 bool PortWindowStartWindowRequested() { return false; }
 

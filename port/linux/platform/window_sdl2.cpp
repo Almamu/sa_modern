@@ -192,7 +192,12 @@ int TranslateKey(const SDL_Keysym &key)
 // guitar, drumkit, arcadepad, throttle: SDL_JoystickType's names), with 19 buttons, an axis and a hat, as the keyboard
 // interface of #4644 has; $GTASA_PORT_TEST_PAD_EXTRA lists such types (comma-separated) to attach at start. With
 // $GTASA_PORT_TEST_PAD set, only virtual pads are enumerated, so a test never opens a real device.
+// The mouse, for the menus' tests (#5738): "mouse <x> <y>" moves the pointer to the window's x, y, "wheel <n>" turns
+// the wheel n notches (positive away from the player), "click <0|1>" holds or lets go of the left button. And
+// "savemenu" opens the Save page in play, as a save point does (COMMAND_ACTIVATE_SAVE_MENU)
 SDL_Joystick *testPad;
+bool testMouseLeft;
+bool testSaveMenu;
 int testPadFile = -1;
 std::string testPadLine;
 
@@ -345,6 +350,19 @@ void ReadTestPad()
                 PushTestKey(line.c_str());
             else if (fields >= 2 && !strcmp(what, "mode"))
                 testMode = which;
+            else if (fields == 3 && !strcmp(what, "mouse")) {
+                SDL_Event event;
+                memset(&event, 0, sizeof(event));
+                event.type = SDL_MOUSEMOTION;
+                event.motion.x = which;
+                event.motion.y = value;
+                SDL_PushEvent(&event);
+            } else if (fields >= 2 && !strcmp(what, "wheel"))
+                wheelSinceRead += which * 120;
+            else if (fields >= 2 && !strcmp(what, "click"))
+                testMouseLeft = which != 0;
+            else if (fields >= 1 && !strcmp(what, "savemenu"))
+                testSaveMenu = true;
             else if (fields >= 1 && !strcmp(what, "detach"))
                 DetachTestPad();
             else if (sscanf(line.c_str(), "attach %15s", type) == 1)
@@ -1097,7 +1115,7 @@ void PortWindowGetMouseState(PortMouseState *state)
     wheelSinceRead = 0;
     memset(state->buttons, 0, sizeof(state->buttons));
     // DirectInput's order: left, right, middle, then the two X buttons
-    state->buttons[0] = (buttons & SDL_BUTTON_LMASK) ? 0x80 : 0;
+    state->buttons[0] = ((buttons & SDL_BUTTON_LMASK) || testMouseLeft) ? 0x80 : 0;
     state->buttons[1] = (buttons & SDL_BUTTON_RMASK) ? 0x80 : 0;
     state->buttons[2] = (buttons & SDL_BUTTON_MMASK) ? 0x80 : 0;
     state->buttons[3] = (buttons & SDL_BUTTON_X1MASK) ? 0x80 : 0;
@@ -1426,6 +1444,13 @@ int PortTakeTestModeRequest()
     int mode = testMode;
     testMode = -1;
     return mode;
+}
+
+bool PortTakeTestSaveMenuRequest()
+{
+    bool wanted = testSaveMenu;
+    testSaveMenu = false;
+    return wanted;
 }
 
 bool PortTakeScreenshotRequest(char *path, unsigned size)
