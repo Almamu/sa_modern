@@ -2515,6 +2515,13 @@ void CMenuManager::SwitchMenuOnAndOff()
         m_field5c = true;
         m_fieldf4 = true;
         Initialise();
+        // (fix, #5738: the user's report on #5739, "When you go into a save disk the menu cursor doesn't appear") the
+        // rows are lit and the arrow drawn only with InOptionsMenu set, which Initialise sets only for the pause and
+        // start-up menus (!m_fieldf4). A save point's page kept the last menu's: left from PC's full map, or from the
+        // PlayStation 2 style's tabs (its pause menu opens on the Map tab, #5680), it was clear, so no row of the Save
+        // page was ever lit, whatever the mouse, pad or keys picked. The page's rows take the input, as the menu's do
+        InOptionsMenu = true;
+        m_bPS2TabLevel = false;
         LoadAllTextures();
         // Both arms reset the option: cl hoists a store the two arms share to between the test and its jump, as the
         // original has it, where one store ahead of the if comes before the test and one after it gives a select
