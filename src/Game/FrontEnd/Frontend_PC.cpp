@@ -3490,13 +3490,13 @@ void CMenuManager::DrawSaveListScrollBar()
     int32 Length = GetSaveListLength();
     if (Length <= SAVE_LIST_ROWS)
         return;
-    // right of the dates (which end MENU_VALUE_RIGHT_MARGIN from the edge), from the first row to the last one's foot,
-    // in the rows' colours: the track as an unlit row, the part shown as the lit one
+    // halfway between the dates (which end MENU_VALUE_RIGHT_MARGIN from the edge) and the edge, from the first row to
+    // the last one's foot, in the rows' colours: the track as an unlit row, the part shown as the lit one
     const sMenuEntry &First = aScreens[CurrentScreen].m_aEntries[1];
     const sMenuEntry &Last = aScreens[CurrentScreen].m_aEntries[SAVE_LIST_ROWS];
     float Top = StretchY(First.m_nY);
     float Bottom = StretchY(Last.m_nY + 16);
-    float Right = RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN - 14.0f);
+    float Right = RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN / 2.0f - 2.0f);
     float Left = Right - StretchX(4.0f);
     float Height = Bottom - Top;
     float ThumbTop = Top + Height * m_nSaveListTop / Length;
