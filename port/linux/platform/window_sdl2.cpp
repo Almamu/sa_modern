@@ -10,6 +10,7 @@
 // The pads are SDL's game controllers and joysticks (pads_sdl2.cpp, which the Windows exes share): this layer starts
 // SDL's joystick and game controller subsystems, passes SDL's hot-plug events to it (PORT_EVENT_PADS_CHANGED) and
 // drives $GTASA_PORT_TEST_PAD's virtual pads.
+#include "gl_loader.h"
 #include "platform.h"
 
 #include <SDL.h>
@@ -599,18 +600,6 @@ SDL_Window *MakeWindow(const char *title, int width, int height, bool fullScreen
 
 // ---- the GL context's start (#4745): SDL's GL paths tried in turn, and the context checked before it's taken ----
 
-typedef const unsigned char *(*GetStringFunction)(unsigned);
-typedef unsigned (*GetErrorFunction)();
-typedef void (*ClearColorFunction)(float, float, float, float);
-typedef void (*ClearFunction)(unsigned);
-typedef void (*GenFunction)(int, unsigned *);
-typedef void (*BindFunction)(unsigned, unsigned);
-typedef void (*StorageFunction)(unsigned, unsigned, int, int);
-typedef void (*AttachFunction)(unsigned, unsigned, unsigned, unsigned);
-typedef unsigned (*StatusFunction)(unsigned);
-typedef void (*ReadPixelsFunction)(int, int, int, int, unsigned, unsigned, void *);
-typedef void (*ViewportFunction)(int, int, int, int);
-
 bool IsSoftwareRenderer(const char *renderer)
 {
     return renderer && (strstr(renderer, "llvmpipe") || strstr(renderer, "softpipe") || strstr(renderer, "swrast") ||
@@ -623,25 +612,20 @@ bool IsSoftwareRenderer(const char *renderer)
 // nothing, which is a black window). Else false with why. What it is goes to the diagnostics line.
 bool CheckGLContext(bool depthStencil, std::string &why)
 {
-    GetStringFunction getString = (GetStringFunction)SDL_GL_GetProcAddress("glGetString");
-    GetErrorFunction getError = (GetErrorFunction)SDL_GL_GetProcAddress("glGetError");
-    if (!getString || !getError) {
-        why = "the context has no glGetString";
+    if (!PortLoadGL(PortWindowGLGetProcAddress, false)) {
+        why = "GLAD could not load GL ES 2.0 from the current context";
         return false;
     }
-    const char *version = (const char *)getString(0x1f02);   // GL_VERSION
-    const char *vendor = (const char *)getString(0x1f00);    // GL_VENDOR
-    const char *renderer = (const char *)getString(0x1f01);  // GL_RENDERER
+    const char *version = (const char *)glGetString(GL_VERSION);
+    const char *vendor = (const char *)glGetString(GL_VENDOR);
+    const char *renderer = (const char *)glGetString(GL_RENDERER);
     if (!version) {
         char text[64];
-        snprintf(text, sizeof(text), "glGetString(GL_VERSION) gives nothing (GL error 0x%x)", getError());
+        snprintf(text, sizeof(text), "glGetString(GL_VERSION) gives nothing (GL error 0x%x)", glGetError());
         why = text;
         return false;
     }
-    int major = 0, minor = 0;
-    if (sscanf(version, "OpenGL ES %d.%d", &major, &minor) != 2)
-        major = 2;
-    bool blit = major >= 3 && SDL_GL_GetProcAddress("glBlitFramebuffer");
+    bool blit = GLAD_GL_ES_VERSION_3_0 && glBlitFramebuffer;
     if (!blit && !depthStencil) {
         why = std::string("no depth and stencil in the window's config and no GL ES 3.0 glBlitFramebuffer (") +
               version + ") for a back buffer with them";
@@ -649,50 +633,38 @@ bool CheckGLContext(bool depthStencil, std::string &why)
     }
 
     // the draw test: a 4x4 RGBA4 renderbuffer (GL ES 2.0 core) cleared to green and read back
-    GenFunction genFramebuffers = (GenFunction)SDL_GL_GetProcAddress("glGenFramebuffers");
-    GenFunction genRenderbuffers = (GenFunction)SDL_GL_GetProcAddress("glGenRenderbuffers");
-    GenFunction deleteFramebuffers = (GenFunction)SDL_GL_GetProcAddress("glDeleteFramebuffers");
-    GenFunction deleteRenderbuffers = (GenFunction)SDL_GL_GetProcAddress("glDeleteRenderbuffers");
-    BindFunction bindFramebuffer = (BindFunction)SDL_GL_GetProcAddress("glBindFramebuffer");
-    BindFunction bindRenderbuffer = (BindFunction)SDL_GL_GetProcAddress("glBindRenderbuffer");
-    StorageFunction storage = (StorageFunction)SDL_GL_GetProcAddress("glRenderbufferStorage");
-    AttachFunction attach = (AttachFunction)SDL_GL_GetProcAddress("glFramebufferRenderbuffer");
-    StatusFunction status = (StatusFunction)SDL_GL_GetProcAddress("glCheckFramebufferStatus");
-    ClearColorFunction clearColor = (ClearColorFunction)SDL_GL_GetProcAddress("glClearColor");
-    ClearFunction clear = (ClearFunction)SDL_GL_GetProcAddress("glClear");
-    ReadPixelsFunction readPixels = (ReadPixelsFunction)SDL_GL_GetProcAddress("glReadPixels");
-    ViewportFunction viewport = (ViewportFunction)SDL_GL_GetProcAddress("glViewport");
     const char *drawTest = "not run";
-    if (genFramebuffers && genRenderbuffers && deleteFramebuffers && deleteRenderbuffers && bindFramebuffer &&
-        bindRenderbuffer && storage && attach && status && clearColor && clear && readPixels && viewport) {
+    if (glGenFramebuffers && glGenRenderbuffers && glDeleteFramebuffers && glDeleteRenderbuffers && glBindFramebuffer &&
+        glBindRenderbuffer && glRenderbufferStorage && glFramebufferRenderbuffer && glCheckFramebufferStatus &&
+        glClearColor && glClear && glReadPixels && glViewport) {
         unsigned framebuffer = 0, colour = 0;
-        genFramebuffers(1, &framebuffer);
-        genRenderbuffers(1, &colour);
-        bindRenderbuffer(0x8d41, colour);              // GL_RENDERBUFFER
-        storage(0x8d41, 0x8056, 4, 4);                 // GL_RGBA4
-        bindFramebuffer(0x8d40, framebuffer);          // GL_FRAMEBUFFER
-        attach(0x8d40, 0x8ce0, 0x8d41, colour);        // GL_COLOR_ATTACHMENT0
-        if (status(0x8d40) == 0x8cd5) {                // GL_FRAMEBUFFER_COMPLETE
+        glGenFramebuffers(1, &framebuffer);
+        glGenRenderbuffers(1, &colour);
+        glBindRenderbuffer(GL_RENDERBUFFER, colour);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA4, 4, 4);
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, colour);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {                // GL_FRAMEBUFFER_COMPLETE
             unsigned char pixel[4] = {0x55, 0x55, 0x55, 0x55};
-            viewport(0, 0, 4, 4);
-            clearColor(0.0f, 1.0f, 0.0f, 1.0f);
-            clear(0x4000);                             // GL_COLOR_BUFFER_BIT
-            readPixels(1, 1, 1, 1, 0x1908, 0x1401, pixel);  // GL_RGBA, GL_UNSIGNED_BYTE
+            glViewport(0, 0, 4, 4);
+            glClearColor(0.0f, 1.0f, 0.0f, 1.0f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            glReadPixels(1, 1, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
             if (pixel[0] > 0x20 || pixel[1] < 0xe0 || pixel[2] > 0x20) {
                 char text[160];
                 snprintf(text, sizeof(text), "the context doesn't draw: a framebuffer cleared to green reads back "
-                         "%02x%02x%02x (GL error 0x%x)", pixel[0], pixel[1], pixel[2], getError());
+                         "%02x%02x%02x (GL error 0x%x)", pixel[0], pixel[1], pixel[2], glGetError());
                 why = text;
             } else
                 drawTest = "ok";
         } else
             drawTest = "skipped (an RGBA4 framebuffer isn't complete)";
-        bindFramebuffer(0x8d40, 0);
-        bindRenderbuffer(0x8d41, 0);
-        deleteFramebuffers(1, &framebuffer);
-        deleteRenderbuffers(1, &colour);
-        clearColor(0.0f, 0.0f, 0.0f, 0.0f);
-        while (getError() != 0) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+        glDeleteFramebuffers(1, &framebuffer);
+        glDeleteRenderbuffers(1, &colour);
+        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+        while (glGetError() != 0) {
         }
         if (!why.empty())
             return false;
@@ -1341,36 +1313,28 @@ int PortWindowRenderCheck()
         return PortWindowVulkanRenderCheck();
     }
 #endif
-    typedef const unsigned char *(*GetStringFunction)(unsigned);
-    typedef void (*ClearColorFunction)(float, float, float, float);
-    typedef void (*ClearFunction)(unsigned);
-    typedef unsigned (*GetErrorFunction)();
     if (!PortWindowInitialise())
         return 1;
     int status = 1;
     if (PortWindowCreate("gtasa-pc render check", 640, 480, false) && PortWindowCreateGLContext()) {
         PortWindowGLMakeCurrent(true);
-        GetStringFunction getString = (GetStringFunction)SDL_GL_GetProcAddress("glGetString");
-        ClearColorFunction clearColor = (ClearColorFunction)SDL_GL_GetProcAddress("glClearColor");
-        ClearFunction clear = (ClearFunction)SDL_GL_GetProcAddress("glClear");
-        GetErrorFunction getError = (GetErrorFunction)SDL_GL_GetProcAddress("glGetError");
-        if (getString && clearColor && clear && getError) {
+        if (glGetString && glClearColor && glClear && glGetError) {
             const unsigned names[] = {0x1f00, 0x1f01, 0x1f02, 0x8b8c};  // GL_VENDOR, _RENDERER, _VERSION, GLSL's
             const char *labels[] = {"vendor", "renderer", "version", "shading language"};
             for (int i = 0; i < 4; i++) {
-                const unsigned char *text = getString(names[i]);
+                const unsigned char *text = glGetString(names[i]);
                 fprintf(stderr, "render check: GL %s: %s\n", labels[i], text ? (const char *)text : "(none)");
             }
-            clearColor(0.0f, 0.0f, 0.0f, 1.0f);
-            clear(0x4000 | 0x100 | 0x400);  // colour, depth, stencil
+            glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+            glClear(0x4000 | 0x100 | 0x400);  // colour, depth, stencil
             PortWindowSwap(false);
-            unsigned error = getError();
+            unsigned error = glGetError();
             int pointWidth, pointHeight, pixelWidth, pixelHeight;
             SDL_GetWindowSize(window, &pointWidth, &pointHeight);
             SDL_GL_GetDrawableSize(window, &pixelWidth, &pixelHeight);
             fprintf(stderr, "render check: window %dx%d, drawable %dx%d, GL error 0x%x, video driver %s\n", pointWidth,
                     pointHeight, pixelWidth, pixelHeight, error, SDL_GetCurrentVideoDriver());
-            status = error == 0 && getString(0x1f02) ? 0 : 1;
+            status = error == 0 && glGetString(0x1f02) ? 0 : 1;
         } else
             fprintf(stderr, "render check: no glGetString/glClear from the context\n");
         PortWindowGLMakeCurrent(false);

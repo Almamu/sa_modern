@@ -350,7 +350,15 @@ over (and unlink the socket of) a desktop's display (#4668: one did, :0); `--wm 
 
 ### The renderer (`port/linux/renderer/`)
 
-Android's RWMBR driver (#4449), built when pkg-config finds SDL2 and an i386 `glesv2` (`GTASA_PORT_RENDERER`: `auto`,
+**GL loading (#5726):** `thirdparty/glad` contains a reproducibly generated GLAD 2.0.8 C loader, its license,
+extension list and regeneration script. GL ES entry points come from the current SDL context, loaded once after
+creation; Windows loads desktop GL through WGL with the same table. Core GL ES is no longer linked from
+`libGLESv2`, and there are no per-call lazy GL stubs. Version and extension flags come from GLAD. The driver and
+SDL's GL/EGL runtime libraries are still needed to create a context; GL/EGL development packages are not needed
+to build this backend. The diagnostic probes retain their independent library/context checks.
+
+
+Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RENDERER`: `auto`,
 `gles2` or `null`):
 
 - `renderer/RWMBR/SDK/driver/mbr`, `rq`, `rq/es2` and `gl2toes2` are copied from `../gtasa-android/src/RWMBR/SDK`
@@ -3468,7 +3476,7 @@ shell's binary cache, none of them in the tree.
 |---|---|---|---|---|
 | gcc or clang with multilib (32-bit glibc headers and libs) | the build | the NDK's clang | GPL / Apache-2.0 | Debian/Ubuntu `gcc-multilib g++-multilib`; Fedora `glibc-devel.i686 libstdc++-devel.i686`; Arch `lib32-glibc lib32-gcc-libs` (multilib); Nix `pkgsi686Linux` |
 | SDL2 (or sdl2-compat over SDL3) | window, GL context, keyboard, mouse, joypads | its Linux port, not libGTASA | zlib | `libsdl2-dev:i386`; Fedora `SDL2-devel.i686` (sdl2-compat since F42); Arch `lib32-sdl2-compat`; Nix `pkgsi686Linux.SDL2` |
-| OpenGL ES 2.0 through EGL: Mesa, or NVIDIA's 32-bit driver, through libglvnd | the renderer (RWMBR's `rq/es2` as it is) | yes (GLES2 + EGL) | MIT (Mesa, libglvnd) | `libgles-dev:i386 libegl-dev:i386` plus the 32-bit drivers (`libgl1-mesa-dri:i386`); Fedora `mesa-libGLES-devel.i686 mesa-libEGL-devel.i686`; Arch `lib32-mesa lib32-libglvnd` |
+| OpenGL ES 2.0 through EGL: Mesa, or NVIDIA's 32-bit driver, through libglvnd | the renderer (RWMBR's `rq/es2` as it is) | no (vendored GLAD; driver loaded at runtime) | MIT (Mesa, libglvnd); GLAD/Khronos licenses in thirdparty/glad | `libgles2:i386 libegl1:i386` plus the 32-bit drivers (`libgl1-mesa-dri:i386`); Fedora `mesa-libGLES-devel.i686 mesa-libEGL-devel.i686`; Arch `lib32-mesa lib32-libglvnd` |
 | (later, optional) desktop OpenGL 2.1/3.x | where GLES on desktop is missing | no | — | `libgl-dev:i386` |
 | OpenAL Soft | audio | yes (1.15.1, vendored) | LGPL-2.1+ | `libopenal-dev:i386`; Fedora `openal-soft-devel.i686`; Arch `lib32-openal`; Nix `pkgsi686Linux.openal` |
 | libogg + libvorbis (vorbisfile) | PC's streams (AEVorbisDecoder, the stream thread) | no (Android uses MP3) | BSD-3-Clause | `libvorbis-dev:i386 libogg-dev:i386`; Fedora `libvorbis-devel.i686`; Arch `lib32-libvorbis`; Nix `pkgsi686Linux.libvorbis` |
@@ -3488,7 +3496,7 @@ The user approved SDL2, GLES2/EGL (Mesa, libglvnd), OpenAL Soft, libogg/libvorbi
 nix-shell nix/linux-port-shell.nix
 # Debian / Ubuntu
 sudo dpkg --add-architecture i386 && sudo apt update
-sudo apt install gcc-multilib g++-multilib clang cmake pkg-config libsdl2-dev:i386 libgles-dev:i386 libegl-dev:i386 \
+sudo apt install gcc-multilib g++-multilib clang cmake pkg-config libsdl2-dev:i386 libgles2:i386 libegl1:i386 \
   libgl1-mesa-dri:i386 libopenal-dev:i386 libvorbis-dev:i386 libogg-dev:i386 libavcodec-dev:i386 libavformat-dev:i386 \
   libswscale-dev:i386
 sudo apt install libvulkan-dev:i386 mesa-vulkan-drivers:i386   # the Vulkan renderer (optional; shaderc isn't needed)

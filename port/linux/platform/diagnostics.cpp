@@ -817,6 +817,8 @@ void ReportVulkanDevices(std::vector<std::string> &verdicts)
 
 #if defined(GTASA_PORT_SDL2)
 // one of SDL's GL paths, as the game's window takes it (window_sdl2.cpp): a hidden window, never shown
+// These temporary probe contexts deliberately use their own glGetString pointer: loading the renderer's GLAD
+// table here would replace the live context's functions/flags, and the diagnostic must also report broken drivers.
 std::string ProbeSdlGl(bool depthStencil)
 {
     SDL_GL_ResetAttributes();

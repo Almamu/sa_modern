@@ -239,9 +239,8 @@ void RQ_Command_rqSetAlphaTest(char *&qData)
     const RQDepthFunc func = (RQDepthFunc)RQ_PopFromQueue<unsigned int>(qData);
     const float val = RQ_PopFromQueue<float>(qData);
 
-    static PFNGLALPHAFUNCQCOMPROC glAlphaFuncQCOM = NULL;
-    if (glAlphaFuncQCOM == NULL)
-        glAlphaFuncQCOM = (PFNGLALPHAFUNCQCOMPROC)eglGetProcAddress("glAlphaFuncQCOM");
+    if (!GLAD_GL_QCOM_alpha_test || !glAlphaFuncQCOM)
+        return;
 
     GLenum glFunc = GLDepthFuncFromRQ(func);
 

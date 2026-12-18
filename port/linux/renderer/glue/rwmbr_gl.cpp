@@ -18,7 +18,7 @@
 // the context has 16-bit colour targets (GL ES 3.1's EXT_texture_norm16, desktop GL 3.3), and the swap always runs
 // the ramp's pass, with the ramp read at 16 bits and the output dithered. Without such targets, the pass alone (the
 // dither of the ramp's output). The row is taken at the swap, as a new video mode is.
-#include <GLES2/gl2.h>
+#include "../../platform/gl_loader.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,26 +30,15 @@
 #include "renderer_glue.h"
 #include "smooth_glsl.h"
 
-// EGL's, which RQES2State asks for an extension's function: SDL's context gives it
-#if defined(_WIN32)
-// the clang-built Windows exe's (#4688): EGL's calling convention there (EGLAPIENTRY), as RQES2State.cpp calls it
-extern "C" void *__stdcall eglGetProcAddress(const char *name) { return PortWindowGLGetProcAddress(name); }
-#else
-extern "C" void *eglGetProcAddress(const char *name) { return PortWindowGLGetProcAddress(name); }
-#endif
-
 namespace {
 
 int backWidth = 640, backHeight = 480;
 GLuint backFramebuffer, backColour, backDepth;
 // GL's calling convention: stdcall on Windows (the clang-built Windows exe, #4688)
-typedef void(GL_APIENTRY *BlitFramebufferFunc)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
-BlitFramebufferFunc blitFramebuffer;
+PFNGLBLITFRAMEBUFFERPROC blitFramebuffer;
 bool checkedBlit;
 // GL ES 3.0's, for the multisampled back buffer: its storage, and the counts a format has
-typedef void(GL_APIENTRY *RenderbufferStorageMultisampleFunc)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
-typedef void(GL_APIENTRY *GetInternalformativFunc)(GLenum, GLenum, GLenum, GLsizei, GLint *);
-RenderbufferStorageMultisampleFunc renderbufferStorageMultisample;
+PFNGLRENDERBUFFERSTORAGEMULTISAMPLEPROC renderbufferStorageMultisample;
 int backSamples = 1;
 GLuint resolveFramebuffer, resolveColour;  // the multisampled back buffer resolved, for what reads it
 // Smooth Gradients (#5614): whether the context has 16-bit colour targets (and why not), the counts of samples their
@@ -88,7 +77,7 @@ bool smooth, highPrecision;
 
 // the sample counts a renderbuffer format has (GL ES 3.0's glGetInternalformativ), as a mask of the counts; GL ES 3.0
 // gives every count up to GL_MAX_SAMPLES for its colour and depth formats, which is taken without the query
-unsigned FormatSampleCounts(GetInternalformativFunc getInternalformativ, GLenum format, GLint maxSamples)
+unsigned FormatSampleCounts(PFNGLGETINTERNALFORMATIVPROC getInternalformativ, GLenum format, GLint maxSamples)
 {
     unsigned counts = 1;
     GLint num = 0, list[16];
@@ -114,9 +103,9 @@ unsigned FormatSampleCounts(GetInternalformativFunc getInternalformativ, GLenum 
 void FindSampleCounts()
 {
     renderbufferStorageMultisample =
-        (RenderbufferStorageMultisampleFunc)PortWindowGLGetProcAddress("glRenderbufferStorageMultisample");
-    GetInternalformativFunc getInternalformativ =
-        (GetInternalformativFunc)PortWindowGLGetProcAddress("glGetInternalformativ");
+        (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_0) ? glRenderbufferStorageMultisample : NULL;
+    PFNGLGETINTERNALFORMATIVPROC getInternalformativ =
+        (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_4_2) ? glGetInternalformativ : NULL;
     GLint maxSamples = 0;
     if (renderbufferStorageMultisample) {
         glGetIntegerv(GL_MAX_SAMPLES, &maxSamples);
@@ -143,22 +132,18 @@ void FindSampleCounts()
 // GL 3.3 (the Windows exe's context). Else why not, for the trace and the diagnostics
 void FindHighPrecision(const char *version)
 {
-    int major = 0, minor = 0;
     highPrecisionSupported = false;
     if (!version)
         highPrecisionMissing = "no GL version";
-    else if (strncmp(version, "OpenGL ES ", 10) == 0) {
-        sscanf(version + 10, "%d.%d", &major, &minor);
-        const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
-        if (major < 3 || (major == 3 && minor < 1))
+    else if (GLAD_GL_ES_VERSION_2_0) {
+        if (!GLAD_GL_ES_VERSION_3_1)
             highPrecisionMissing = "GL ES 3.1 needed";
-        else if (!extensions || !strstr(extensions, "GL_EXT_texture_norm16"))
+        else if (!GLAD_GL_EXT_texture_norm16)
             highPrecisionMissing = "no GL_EXT_texture_norm16";
         else
             highPrecisionSupported = true;
     } else {
-        sscanf(version, "%d.%d", &major, &minor);
-        if (major < 3 || (major == 3 && minor < 3))
+        if (!GLAD_GL_VERSION_3_3)
             highPrecisionMissing = "GL 3.3 needed";
         else
             highPrecisionSupported = true;
@@ -322,8 +307,8 @@ void PortRendererBindBackBuffer()
     if (!checkedBlit) {
         checkedBlit = true;
         const char *version = (const char *)glGetString(GL_VERSION);
-        if (version && strncmp(version, "OpenGL ES 2", 11) != 0)
-            blitFramebuffer = (BlitFramebufferFunc)PortWindowGLGetProcAddress("glBlitFramebuffer");
+        if (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_0)
+            blitFramebuffer = glBlitFramebuffer;
         if (getenv("GTASA_PORT_TRACE"))
             fprintf(stderr, "renderer: %s, %s, %s\n", version ? version : "?", glGetString(GL_RENDERER),
                     blitFramebuffer ? "back buffer scaled to the window" : "no glBlitFramebuffer: unscaled");
@@ -482,7 +467,7 @@ const char smoothFxaaFragmentShader[] = "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
 GLuint CompileRampShader(GLenum type, const char *source)
 {
     GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &source, NULL);
+    PortGLShaderSource(shader, 1, &source, NULL);
     glCompileShader(shader);
     GLint compiled = 0;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
