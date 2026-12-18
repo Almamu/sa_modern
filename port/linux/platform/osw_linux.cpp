@@ -2087,14 +2087,14 @@ int main(int argc, char **argv)
                 gGameState = GS_LOGO_MPEG;
                 break;
 
-            // osw.cpp's skip test (#5539: any key, mouse button or pad button). The port's addition: a movie whose
-            // graph couldn't be made (no file, no decoder, the null build's DirectShow) is skipped; osw.cpp waits for
-            // a key there
+            // osw.cpp's skip test (#5539: any key, mouse button or pad button; now on release). The port also skips a
+            // movie whose graph couldn't be made (no file, no decoder, the null build's DirectShow); osw.cpp waits
+            // for input there
             case GS_LOGO_MPEG:
             case GS_INTRO_MPEG:
                 CPad::UpdatePads();
 
-                if (dontCreateVideoPlayer || !mediaControl || CPad::StartUpSkipJustDown())
+                if (dontCreateVideoPlayer || !mediaControl || CPad::StartUpSkipJustUp())
                 {
                     gGameState++;
                 }

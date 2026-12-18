@@ -532,14 +532,16 @@ bool8 CMenuManager::PS2UserInput()
         }
 
         // Escape or Triangle (the pad's Y) on the tabs leaves the menu in a game, as the PS2's Start and PC's Escape
-        // on its pause menu; at start-up there's nothing to go back to
-        if ((CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustDown()) && !m_MainMenu)
+        // on its pause menu; at start-up there's nothing to go back to. Wait for Triangle's release: closing on its
+        // press left it held when play resumed, where GetExitVehicle made the player leave the vehicle.
+        if ((CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustUp()) && !m_MainMenu)
             m_field32 = true;
         return true;
     }
 
-    // in a page: Escape or Triangle goes back to the tabs, closing the map's blip menu if it's open (the PS2's)
-    if (CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustDown())
+    // in a page: Escape or Triangle goes back to the tabs, closing the map's blip menu if it's open (the PS2's).
+    // Use release here too, so pressing in a page and releasing on the tabs cannot also resume the game.
+    if (CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustUp())
     {
         if (AudioEngine.IsRadioRetuneInProgress())
         {

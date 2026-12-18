@@ -2807,7 +2807,9 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
     else
         key_pressed[MENU_KEY_DOWN] = false;
 
-    if (CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustDown())
+    // Triangle goes back on release throughout the menus, including the control list: a press must not return to
+    // another page whose release would back out a second time (or resume play with the vehicle-exit button held).
+    if (CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustUp())
     {
         DisplayTheMouse = false;
         *GoBackOneMenu = true;
@@ -3241,7 +3243,8 @@ void CMenuManager::UserInput()
             }
         }
 
-        if (CPad::GetPad(0)->ButtonTriangleJustDown() || CPad::GetPad(0)->GetEscapeJustDown())
+        // Match the PS2 tabs' Back action: consume Triangle on release, before gameplay can see it held.
+        if (CPad::GetPad(0)->ButtonTriangleJustUp() || CPad::GetPad(0)->GetEscapeJustDown())
         {
             if (CurrentScreen != SCR_MAINMENU && CurrentScreen != SCR_PAUSEMENU && CurrentScreen != SCR_SAVEGAMELIST &&
                 CurrentScreen != SCR_SAVE_AND_CHEAT_SCR && CurrentScreen != SCR_SAVE_WARNING_SCR &&
