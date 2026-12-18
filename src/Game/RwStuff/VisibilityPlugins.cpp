@@ -177,7 +177,12 @@ void CVisibilityPlugins::Initialise()
     m_alphaBoatAtomicList.GetFirst()->item.dist = 0.0f;
     m_alphaBoatAtomicList.GetLast()->item.dist = 100000000.0f;
 
-    m_alphaEntityList.Init(200);
+    // #5741: PC held 200 entities here. With #5729's Draw Distance above 1.8 several hundred fade at once in a street,
+    // and a full list made InsertEntityIntoSortedList fail: a vehicle was then drawn in RenderEverythingBarRoads' loop
+    // at its alpha test reference of 140, not RenderEntity's 100, which took out its windows (and the translucent parts
+    // of whatever else didn't fit). Every entity this list takes comes from the render lists, so it holds as many as
+    // they do, and PC's 200 more for the draw-last ones
+    m_alphaEntityList.Init(MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS + 200);
     m_alphaEntityList.GetFirst()->item.dist = 0.0f;
     m_alphaEntityList.GetLast()->item.dist = 100000000.0f;
 
