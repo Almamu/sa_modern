@@ -1706,7 +1706,9 @@ sensitivity and inversion, the pad's axes and its default buttons, and the menu'
   `axis <n> <-32768..32767>`, `button <n> <0|1>`; `key <SDL key name> <0|1>` presses or releases a key (spaces in
   the name as underscores), for runs with no X server to send keys through, such as SDL's offscreen driver on a GPU
   (#4681); `mode <n>` changes to the game's video mode `n` in play, as the menu's resolution does (#4719);
-  `detach` unplugs it and `attach` plugs it in again; `attach <type>`
+  `detach` unplugs it and `attach` plugs it in again; `mouse <x> <y>` moves the pointer, `wheel <n>` turns the wheel n
+  notches and `click <0|1>` holds or lets go of the left button, and `savemenu` opens the Save page in play as a save
+  point does (#5738, the save list's tests); `attach <type>`
   plugs in another virtual joystick of an SDL type (`unknown`, `gamecontroller`, `wheel`, `arcadestick`,
   `flightstick`, `dancepad`, `guitar`, `drumkit`, `arcadepad`, `throttle`) with 19 buttons, an axis and a hat, as the
   keyboard interface above has, and `$GTASA_PORT_TEST_PAD_EXTRA=unknown,...` attaches such joysticks at start;

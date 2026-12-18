@@ -33,6 +33,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "hud.h"  // Display > Interface > Subtitles' settings
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/sprite2d.h"
+#include "../SaveLoad/GenericGameStorage.h"
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
@@ -3055,11 +3056,17 @@ void CMenuManager::UserInput()
 
     oldOption = CurrentOption;
 
+    // the save list (#5738): its rows for this frame, before the mouse picks one
+    if (IsSaveListScreen(CurrentScreen))
+        UpdateSaveListRows();
+
     for (Int8 OptionLoop = 0; OptionLoop < NUM_MENU_ENTRIES; OptionLoop++)
     {
-        // an option the mouse can pick: not MENUOPT_NONE or a MENU_SUBTITLE
+        // an option the mouse can pick: not MENUOPT_NONE or a MENU_SUBTITLE. #5738: nor a skipped row (the save list's
+        // rows past its end), which PC's mission pack rows were too, drawn at the row above them
         if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != MENUOPT_NONE &&
-            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != MENU_SUBTITLE)
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != MENU_SUBTITLE &&
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction != MENUOPT_SKIP)
         {
             Int32 text_size = CFont::GetStringWidth(
                 TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName), true, false);
@@ -3349,5 +3356,153 @@ void CMenuManager::UserInput()
         }
     }
 
+    // the save list (#5738): its scrolling, before PC's moves between rows
+    if (IsSaveListScreen(CurrentScreen))
+        SaveListUserInput(&GoDownMenu, &GoUpMenu);
+
     ProcessUserInput(GoDownMenu, GoUpMenu, EnterMenuOption, GoBackOneMenu, LeftRight);
+}
+
+// ---- The save list (#5738; the user's request, 2026-12-17: "We should support an infinite amount of saves") ----
+//
+// PC's Load Game, Delete Game and Save Game screens have eight slot rows (TI_SLOT1-TI_SLOT8), row n for GTASAsfn.b.
+// The rows are now a window on a list of any length (C_PcSave::PopulateSlotInfo's, newest first), m_nSaveListTop the
+// entry in the first: Load and Delete list the saves, Save lists a New save row and then the saves to overwrite. Both
+// menu styles' (the PS2 style, #5680, has PC's screens for them). Rows past the list's end are skipped (MENUOPT_SKIP,
+// as PC's mission pack rows), so a short list is as PC's with its empty slots left out.
+
+bool8 CMenuManager::IsSaveListScreen(int8 Screen)
+{
+    return Screen == SCR_LOADGAME || Screen == SCR_DELETEGAME || Screen == SCR_SAVEGAMELIST;
+}
+
+int32 CMenuManager::GetSaveListLength()
+{
+    int32 Saves = CGenericGameStorage::GetNumberOfSaves();
+    return CurrentScreen == SCR_SAVEGAMELIST ? Saves + 1 : Saves;
+}
+
+int32 CMenuManager::GetSaveListRowSlot(Int32 Row)
+{
+    if (!IsSaveListScreen(CurrentScreen) || Row < 1 || Row > SAVE_LIST_ROWS)
+        return SAVE_LIST_NONE;
+    int32 Entry = m_nSaveListTop + Row - 1;
+    if (CurrentScreen == SCR_SAVEGAMELIST)
+    {
+        if (Entry == 0)
+            return SAVE_LIST_NEW_SAVE;
+        Entry--;
+    }
+    else if (CGenericGameStorage::GetNumberOfSaves() == 0)
+        return Row == 1 ? SAVE_LIST_NO_SAVES : SAVE_LIST_NONE;
+    CSaveSlotInfo *pSave = CGenericGameStorage::GetSaveInList(Entry);
+    return pSave ? pSave->Slot : SAVE_LIST_NONE;
+}
+
+void CMenuManager::UpdateSaveListRows()
+{
+    int32 Length = GetSaveListLength();
+    int32 MaxTop = Length > SAVE_LIST_ROWS ? Length - SAVE_LIST_ROWS : 0;
+    if (m_nSaveListTop > MaxTop)
+        m_nSaveListTop = MaxTop;
+    if (m_nSaveListTop < 0)
+        m_nSaveListTop = 0;
+
+    uint8 RowAction = CurrentScreen == SCR_SAVEGAMELIST ? MENUOPT_SELECTSAVESLOT : MENUOPT_SELECTGAMESLOT;
+    for (Int32 Row = 1; Row <= SAVE_LIST_ROWS && Row < NUM_MENU_ENTRIES; Row++)
+    {
+        sMenuEntry &Entry = aScreens[CurrentScreen].m_aEntries[Row];
+        if (Entry.m_nTextType < TI_SLOT1 || Entry.m_nTextType > TI_SLOT8)
+            continue;
+        Entry.m_nAction = GetSaveListRowSlot(Row) == SAVE_LIST_NONE ? (uint8)MENUOPT_SKIP : RowAction;
+    }
+
+    // a cursor left on a skipped row (the list got shorter: a save deleted) goes up to the last row with one
+    while (CurrentOption > 1 && CurrentOption < NUM_MENU_ENTRIES &&
+           aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction == MENUOPT_SKIP)
+        CurrentOption--;
+}
+
+void CMenuManager::SaveListUserInput(bool8 *pGoDownMenu, bool8 *pGoUpMenu)
+{
+    UpdateSaveListRows();
+
+    int32 Length = GetSaveListLength();
+    int32 MaxTop = Length > SAVE_LIST_ROWS ? Length - SAVE_LIST_ROWS : 0;
+    bool8 bOnRow = CurrentOption >= 1 && CurrentOption <= SAVE_LIST_ROWS &&
+                   aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
+                   aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOT8;
+    int32 Entry = bOnRow ? m_nSaveListTop + CurrentOption - 1 : -1;
+    int32 NewEntry = -1;  // the entry the cursor goes to, the list scrolled to show it
+    CPad *pPad = CPad::GetPad(CurrentPadInUse);
+
+    // the arrows, d-pad or stick: past the last row to the entry below it, past the first to the one above, and from
+    // Back (Cancel) up to the list's last entry, where PC's went to its last row. Down from Back wraps to the first row,
+    // as PC's, at the list's top
+    if (*pGoDownMenu && bOnRow && CurrentOption == SAVE_LIST_ROWS && Entry + 1 < Length)
+        NewEntry = Entry + 1;
+    else if (*pGoDownMenu && !bOnRow)
+        m_nSaveListTop = 0;
+    else if (*pGoUpMenu && bOnRow && CurrentOption == 1 && m_nSaveListTop > 0)
+        NewEntry = Entry - 1;
+    else if (*pGoUpMenu && !bOnRow && Length > 0)
+        NewEntry = Length - 1;
+
+    // a page at a time (Page Down and Page Up, the pad's right and left shoulders), and the list's ends (Home, End)
+    int32 From = bOnRow ? Entry : m_nSaveListTop;
+    if ((CPad::NewKeyState.kPGDN && !CPad::OldKeyState.kPGDN) || pPad->RightShoulder1JustDown())
+        NewEntry = From + SAVE_LIST_ROWS < Length ? From + SAVE_LIST_ROWS : Length - 1;
+    else if ((CPad::NewKeyState.kPGUP && !CPad::OldKeyState.kPGUP) || pPad->LeftShoulder1JustDown())
+        NewEntry = From - SAVE_LIST_ROWS > 0 ? From - SAVE_LIST_ROWS : 0;
+    else if (CPad::NewKeyState.kHOME && !CPad::OldKeyState.kHOME)
+        NewEntry = 0;
+    else if (CPad::NewKeyState.kEND && !CPad::OldKeyState.kEND)
+        NewEntry = Length - 1;
+
+    if (NewEntry >= 0 && Length > 0)
+    {
+        if (NewEntry < m_nSaveListTop)
+            m_nSaveListTop = NewEntry;
+        else if (NewEntry >= m_nSaveListTop + SAVE_LIST_ROWS)
+            m_nSaveListTop = NewEntry - SAVE_LIST_ROWS + 1;
+        if (CurrentOption != NewEntry - m_nSaveListTop + 1 || Entry != NewEntry)
+            AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
+        CurrentOption = NewEntry - m_nSaveListTop + 1;
+        *pGoDownMenu = *pGoUpMenu = false;
+        DisplayTheMouse = false;
+    }
+
+    // the mouse wheel scrolls the list three rows a notch, towards its top when turned away, and the cursor stays on
+    // its row, as under the pointer. PC's wheel changed an option's value, which these rows have none of
+    int32 OldTop = m_nSaveListTop;
+    if (pPad->GetMouseWheelForwardJustDown())
+        m_nSaveListTop = m_nSaveListTop > 3 ? m_nSaveListTop - 3 : 0;
+    else if (pPad->GetMouseWheelBackwardJustDown())
+        m_nSaveListTop = m_nSaveListTop + 3 < MaxTop ? m_nSaveListTop + 3 : MaxTop;
+    if (m_nSaveListTop != OldTop)
+        AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_HIGHLIGHT, 0.0f, 1.0f);
+
+    UpdateSaveListRows();
+}
+
+void CMenuManager::DrawSaveListScrollBar()
+{
+    int32 Length = GetSaveListLength();
+    if (Length <= SAVE_LIST_ROWS)
+        return;
+    // halfway between the dates (which end MENU_VALUE_RIGHT_MARGIN from the edge) and the edge, from the first row to
+    // the last one's foot, in the rows' colours: the track as an unlit row, the part shown as the lit one
+    const sMenuEntry &First = aScreens[CurrentScreen].m_aEntries[1];
+    const sMenuEntry &Last = aScreens[CurrentScreen].m_aEntries[SAVE_LIST_ROWS];
+    float Top = StretchY(First.m_nY);
+    float Bottom = StretchY(Last.m_nY + 16);
+    float Right = RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN / 2.0f - 2.0f);
+    float Left = Right - StretchX(4.0f);
+    float Height = Bottom - Top;
+    float ThumbTop = Top + Height * m_nSaveListTop / Length;
+    float ThumbBottom = Top + Height * (m_nSaveListTop + SAVE_LIST_ROWS) / Length;
+    if (ThumbBottom - ThumbTop < StretchY(6.0f))
+        ThumbBottom = ThumbTop + StretchY(6.0f);
+    CSprite2d::DrawRect(CRect(Left, Top, Right, Bottom), CRGBA(74, 90, 107, 160));
+    CSprite2d::DrawRect(CRect(Left, ThumbTop, Right, ThumbBottom), CRGBA(172, 203, 241, 255));
 }

@@ -49,6 +49,7 @@
 #include "Core/Timer.h"
 #include "Core/Clock.h"
 #include "Core/player.h"
+#include "Peds/PlayerPed.h"
 #include "Core/Stats.h"
 #include "Control/script.h"
 #include "Control/cheat.h"
@@ -2193,6 +2194,10 @@ int main(int argc, char **argv)
                     CSettings__SetCurrentVideoMode(testMode);
                     CPostEffects::DoScreenModeDependentInitializations();
                 }
+                // a test pad file's "savemenu": the Save page, as a save point's COMMAND_ACTIVATE_SAVE_MENU opens it
+                // (script4.cpp), for the save list's tests (#5738)
+                if (PortTakeTestSaveMenuRequest() && FindPlayerPed() && !FindPlayerPed()->m_nPedFlags.bInVehicle)
+                    FrontEndMenuManager.m_field5f = true;
                 break;
             }
             }

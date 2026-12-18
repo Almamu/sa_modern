@@ -65,6 +65,12 @@ Controlled folder access), they go in `%LOCALAPPDATA%\GTA San Andreas User Files
 it can be written; PC used `data` at once, which a game in Program Files can't write without administrator rights. If
 none can be written, the game says so in a message box at start.
 
+**Saves: any number** (#5738, every platform). PC had eight, `GTASAsf1.b` to `GTASAsf8.b`. Those are still slots 1-8,
+in PC's format, and more saves are `GTASAsf9.b`, `GTASAsf10.b` and so on, with no limit. A new save takes the lowest
+number no file has, so with fewer than eight saves you still only write the files PC 1.0 reads. Load Game, Delete Game
+and Save Game list every `GTASAsf<n>.b` in the user files, newest first. They scroll with the arrows, Page Up/Page Down,
+Home/End, the pad's d-pad, stick and shoulders, and the mouse wheel. Save Game has a "New Save File" row first.
+
 **The settings: `sa.ini`.** Every setting is kept in one text file, `sa.ini`, in the user folder on every platform
 (Windows: "Documents\GTA San Andreas User Files"; Linux: `~/.local/share/gtasa-pc`; macOS: `~/Library/Application
 Support/gtasa-pc`): the menu's settings (brightness, volumes, radio, resolution...), the controls, one line an action

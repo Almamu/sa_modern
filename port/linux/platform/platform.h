@@ -105,6 +105,8 @@ bool PortTakeScreenshotRequest(char *path, unsigned size);
 // A test pad file's "mode <n>" (window_sdl2.cpp): the video mode to change to, as the menu's resolution does, on the
 // main thread's next turn; -1 for none (#4719)
 int PortTakeTestModeRequest();
+// A test pad file's "savemenu" (window_sdl2.cpp): open the Save page in play, as a save point does (#5738)
+bool PortTakeTestSaveMenuRequest();
 
 // ---- settings (settings.cpp): osw.cpp's registry values, kept in sa.ini (#5664, src/Game/Core/UserSettings.cpp) ----
 

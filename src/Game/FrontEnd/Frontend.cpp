@@ -181,6 +181,10 @@ void CMenuManager::Initialise()
     TimeToStopPadShaking = 0;
     CurrentOption = 0;
     m_field15f = 0;
+    // the save list (#5738): from its top, nothing picked
+    m_nSaveListTop = 0;
+    m_nSaveSlotChosen = 0;
+    m_nSaveListEntryChosen = 0;
     if (m_field1ade)
     {
         RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
@@ -742,6 +746,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     CFont::SetRightJustifyWrap(StretchX(10.0f));
     CFont::SetCentreSize(RsGlobal.screenWidth);
 
+    // the save list (#5738): its rows for this frame
+    if (IsSaveListScreen(CurrentScreen))
+        UpdateSaveListRows();
+
     switch (CurrentScreen)
     {
     case SCR_STATS:
@@ -802,7 +810,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pMainString = TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
             break;
         case SCR_SAVEGAMEPROCEED:
-            switch (CGenericGameStorage::GetSlot(m_field15f))
+            switch (CGenericGameStorage::GetSlot(m_nSaveSlotChosen))  // #5738: PC's m_field15f
             {
             case SLOT_FILLED:
                 pMainString = TheText.Get("FESZ_QO");
@@ -921,22 +929,33 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = MENU_SLOT_X;
                 CFont::SetOrientation(FO_LEFT);
 
-                if (CGenericGameStorage::GetSlot(OptionLoop - 1) == SLOT_FILLED)
+                // #5738: the row shows its entry in the save list (GetSaveListRowSlot), where PC's row n was slot n
+                Int32 RowSlot = GetSaveListRowSlot(OptionLoop);
+                if (RowSlot >= 0 && CGenericGameStorage::GetSlot(RowSlot) == SLOT_FILLED)
                 {
-                    pMainString = CGenericGameStorage::GetNameOfSavedGame(OptionLoop - 1);
+                    pMainString = CGenericGameStorage::GetNameOfSavedGame(RowSlot);
                     if (GxtCharStrlen(pMainString) >= 254)
                     {
                         AsciiToGxtChar("...", gGxtString2);
                         GxtCharStrcat(pMainString, gGxtString2);
                     }
-                    pExtraString = GetSavedGameDateAndTime(OptionLoop - 1);
+                    pExtraString = GetSavedGameDateAndTime(RowSlot);
                 }
-                else if (CGenericGameStorage::GetSlot(OptionLoop - 1) == SLOT_CORRUPTED)
+                else if (RowSlot >= 0 && CGenericGameStorage::GetSlot(RowSlot) == SLOT_CORRUPTED)
                     pMainString = TheText.Get("FESZ_CS");
 
-                if (pMainString == NULL || !pMainString[0])
+                // a row past the list's end (skipped: UpdateSaveListRows) shows nothing
+                if ((pMainString == NULL || !pMainString[0]) && RowSlot != SAVE_LIST_NONE)
                 {
-                    sprintf(gString, "FEM_SL%d", OptionLoop);
+                    // PC's "Save File n Not Present" (FEM_SL1-FEM_SL8) for an empty slot, which the list has none of:
+                    // the Save page's New save row (FEM_SLN), Load or Delete's row when there are no saves (FEM_SLE).
+                    // A save with an empty name still says its slot's FEM_SLn, as PC's did, up to slot 8
+                    if (RowSlot == SAVE_LIST_NEW_SAVE)
+                        strcpy(gString, "FEM_SLN");
+                    else if (RowSlot >= 0 && RowSlot < NUM_SAVE_SLOTS)
+                        sprintf(gString, "FEM_SL%d", RowSlot + 1);
+                    else
+                        strcpy(gString, "FEM_SLE");
                     CFont::SetOrientation(FO_CENTRE);
                     aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX = MENU_OPTION_START_X;
                     pMainString = TheText.Get(gString);
@@ -1551,6 +1570,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 Y += 70.0f;
         }
     }
+
+    // the save list's scroll bar (#5738), when it's longer than the rows
+    if (IsSaveListScreen(CurrentScreen))
+        DrawSaveListScrollBar();
 
     switch (CurrentScreen)
     {
@@ -2312,7 +2335,7 @@ void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu, bool8 Ente
         {
             if (!m_fieldf4 && aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
                 aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOT8 &&
-                CGenericGameStorage::GetSlot(CurrentOption - 1) != SLOT_FILLED)
+                CGenericGameStorage::GetSlot(GetSaveListRowSlot(CurrentOption)) != SLOT_FILLED)  // #5738: the row's save
                 AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f, 1.0f);
             else
                 AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f, 1.0f);
@@ -2492,6 +2515,13 @@ void CMenuManager::SwitchMenuOnAndOff()
         m_field5c = true;
         m_fieldf4 = true;
         Initialise();
+        // (fix, #5738: the user's report on #5739, "When you go into a save disk the menu cursor doesn't appear") the
+        // rows are lit and the arrow drawn only with InOptionsMenu set, which Initialise sets only for the pause and
+        // start-up menus (!m_fieldf4). A save point's page kept the last menu's: left from PC's full map, or from the
+        // PlayStation 2 style's tabs (its pause menu opens on the Map tab, #5680), it was clear, so no row of the Save
+        // page was ever lit, whatever the mouse, pad or keys picked. The page's rows take the input, as the menu's do
+        InOptionsMenu = true;
+        m_bPS2TabLevel = false;
         LoadAllTextures();
         // Both arms reset the option: cl hoists a store the two arms share to between the test and its jump, as the
         // original has it, where one store ahead of the if comes before the test and one after it gives a select
@@ -2681,16 +2711,22 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
             aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOT8)
         {
-            m_field15f = CurrentOption - 1;
+            // #5738: the row's save in the list, where PC's row n was slot n (m_field15f = CurrentOption - 1); a row with
+            // none (Load or Delete's when there are no saves) is SLOT_FREE, as PC's empty slots
+            Int32 RowSlot = GetSaveListRowSlot(CurrentOption);
+            if (RowSlot < 0)
+                break;
+            m_nSaveSlotChosen = RowSlot;
+            m_nSaveListEntryChosen = m_nSaveListTop + CurrentOption - 1;
             switch (CurrentScreen)
             {
             case SCR_LOADGAME:
-                if (CGenericGameStorage::GetSlot(m_field15f) != SLOT_FREE &&
-                    CGenericGameStorage::GetSlot(m_field15f) != SLOT_CORRUPTED)
+                if (CGenericGameStorage::GetSlot(m_nSaveSlotChosen) != SLOT_FREE &&
+                    CGenericGameStorage::GetSlot(m_nSaveSlotChosen) != SLOT_CORRUPTED)
                     SwitchToNewScreen(SCR_SURETOLOAD);
                 break;
             case SCR_DELETEGAME:
-                if (CGenericGameStorage::GetSlot(m_field15f) != SLOT_FREE)
+                if (CGenericGameStorage::GetSlot(m_nSaveSlotChosen) != SLOT_FREE)
                     SwitchToNewScreen(SCR_SURETODELETE);
                 break;
             }
@@ -2700,7 +2736,15 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu, bool
         if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType >= TI_SLOT1 &&
             aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTextType <= TI_SLOT8)
         {
-            m_field15f = CurrentOption - 1;
+            // #5738: the row's save to overwrite, or for the New save row the lowest number no file has (a new
+            // GTASAsf<n>.b), where PC's row n was slot n
+            Int32 RowSlot = GetSaveListRowSlot(CurrentOption);
+            if (RowSlot == SAVE_LIST_NEW_SAVE)
+                RowSlot = CGenericGameStorage::GetFreeSaveSlot();
+            if (RowSlot < 0)
+                break;
+            m_nSaveSlotChosen = RowSlot;
+            m_nSaveListEntryChosen = m_nSaveListTop + CurrentOption - 1;
             SwitchToNewScreen(SCR_SAVEGAMEPROCEED);
         }
         break;
@@ -2846,6 +2890,28 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen)
 
     if (CurrentScreen == SCR_SAVEGAMELIST)
         CurrentOption = 9;
+
+    // the save list (#5738): back from a save's question (No) or message, the cursor is on that save again, where PC's
+    // went to the first row (Cancel on the Save page); from anywhere else the list starts at its top
+    if (IsSaveListScreen(CurrentScreen))
+    {
+        if (PreviousScreen == SCR_SURETOLOAD || PreviousScreen == SCR_SURETODELETE ||
+            PreviousScreen == SCR_SAVEGAMEPROCEED || PreviousScreen == SCR_LOAD_INFO ||
+            PreviousScreen == SCR_SAVE_INFO)
+        {
+            Int32 Entry = m_nSaveListEntryChosen;
+            if (Entry >= GetSaveListLength())
+                Entry = GetSaveListLength() - 1;
+            if (Entry < 0)
+                Entry = 0;
+            if (Entry < m_nSaveListTop || Entry >= m_nSaveListTop + SAVE_LIST_ROWS)
+                m_nSaveListTop = Entry - SAVE_LIST_ROWS / 2 < 0 ? 0 : Entry - SAVE_LIST_ROWS / 2;
+            CurrentOption = Entry - m_nSaveListTop + 1;
+        }
+        else
+            m_nSaveListTop = 0;
+        UpdateSaveListRows();
+    }
 
     if (PreviousScreen == SCR_AUDIO)
     {
@@ -3403,7 +3469,7 @@ void CMenuManager::ProcessFileActions()
         else
         {
             bool DeleteSuccessFull = false;
-            if (PcSaveHelper.DeleteSlot(m_field15f))
+            if (PcSaveHelper.DeleteSlot(m_nSaveSlotChosen))  // #5738: PC's m_field15f
             {
                 PcSaveHelper.PopulateSlotInfo();
                 SwitchToNewScreen(SCR_DELETE_SUCCESS);
@@ -3444,7 +3510,7 @@ void CMenuManager::ProcessFileActions()
             }
             if (found_pack || CGame::bMissionPackGame == 0)
             {
-                SaveSucessFull = PcSaveHelper.SaveSlot(m_field15f);
+                SaveSucessFull = PcSaveHelper.SaveSlot(m_nSaveSlotChosen);  // #5738: PC's m_field15f
                 PcSaveHelper.PopulateSlotInfo();
             }
             if (SaveSucessFull == NO_ERR_SUCCESS && (found_pack || CGame::bMissionPackGame == 0))
@@ -3462,7 +3528,7 @@ void CMenuManager::ProcessFileActions()
             CurrentlyLoading = true;
         else
         {
-            if (CGenericGameStorage::CheckSlotDataValid(m_field15f))
+            if (CGenericGameStorage::CheckSlotDataValid(m_nSaveSlotChosen))  // #5738: PC's m_field15f
             {
                 if (!m_MainMenu)
                     DoSettingsBeforeStartingAGame();

@@ -670,7 +670,33 @@ public:
 
     // Restore Defaults on one of Display's pages (#5683, Frontend_PC.cpp): that page's settings only
     void SetDisplayPageDefaults(int8 Screen);
+
+    // The save list (#5738, Frontend_PC.cpp; not PC's): Load Game, Delete Game and Save Game keep PC's eight slot rows
+    // (TI_SLOT1-TI_SLOT8), as a window on a list of any length that scrolls. Load and Delete list the saves; Save has a
+    // "New save" row first, then the saves to overwrite. Not in PC's layout: members after PC's, which nothing saves
+    int32 m_nSaveListTop;  // the list's entry in the first row
+    int32 m_nSaveSlotChosen;  // the slot picked (m_field15f's job, an int8 for PC's eight): GTASAsf<n + 1>.b
+    int32 m_nSaveListEntryChosen;  // its entry, for the cursor's return to it (SwitchToNewScreen)
+
+    bool8 IsSaveListScreen(int8 Screen);
+    int32 GetSaveListLength();
+    // the slot a row shows (1 for TI_SLOT1...): a save's slot, SAVE_LIST_NEW_SAVE for the Save page's New save row,
+    // SAVE_LIST_NO_SAVES for Load or Delete's one row when there are none, SAVE_LIST_NONE for a row past the end
+    int32 GetSaveListRowSlot(Int32 Row);
+    // each frame, before the input and the drawing: the rows past the list's end skipped, the cursor kept on a row
+    void UpdateSaveListRows();
+    // the list's scrolling: the arrows, d-pad or stick past the first or last row, Page Up/Page Down, Home/End, the
+    // pad's shoulders and the mouse wheel
+    void SaveListUserInput(bool8 *pGoDownMenu, bool8 *pGoUpMenu);
+    // the scroll bar right of the rows, when the list is longer than them
+    void DrawSaveListScrollBar();
 };
+
+// the save list's rows (#5738): GetSaveListRowSlot's values for rows that show no save
+#define SAVE_LIST_NEW_SAVE -1
+#define SAVE_LIST_NO_SAVES -2
+#define SAVE_LIST_NONE -3
+#define SAVE_LIST_ROWS (TI_SLOT8 - TI_SLOT1 + 1)  // PC's eight slot rows
 
 // The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in sa.ini as [Display] MenuStyle
 bool8 GetMenuStylePS2();
