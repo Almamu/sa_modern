@@ -2125,15 +2125,12 @@ void CPad::UpdatePads()
 }
 
 // #5539: what skips a start-up screen (the Logo and GTAtitles movies, the title after the first load), read after an
-// UpdatePads. PC's movies skipped on its WinMain test, the first line here: a pad button, any pad input (a key or a
-// mouse button bound to a control included), a left click, Return, space, Alt or Tab; its title had no skip. Here
-// every start-up screen skips on that or on any other key or mouse button
-bool CPad::StartUpSkipJustDown()
+// UpdatePads. PC's movies accepted held pad input; #5539 also accepted any key or mouse button on press. Wait for
+// release instead, so holding a skip button cannot dismiss the next screen or activate a control after the intro.
+// Read physical buttons rather than the mapped pad's held state; moving a stick is not a button release.
+bool CPad::StartUpSkipJustUp()
 {
-    CPad *pad = GetPad(0);
-
-    if (ControlsManager.GetJoyButtonJustDown() || pad->NewState.CheckForInput() || pad->GetLeftMouseButtonJustDown() ||
-        pad->GetReturnJustDown() || pad->GetKeyJustDown(' ') || pad->GetAltJustDown() || pad->GetTabJustDown())
+    if (ControlsManager.GetJoyButtonJustUp())
         return true;
 
     // any key: CKeyboardState is int16s only, one per key
@@ -2141,17 +2138,18 @@ bool CPad::StartUpSkipJustDown()
     const int16 *oldKeys = (const int16 *)&OldKeyState;
     for (size_t i = 0; i < sizeof(CKeyboardState) / sizeof(int16); i++)
     {
-        if (newKeys[i] && !oldKeys[i])
+        if (!newKeys[i] && oldKeys[i])
             return true;
     }
 
     // any mouse button (the wheel and moves don't count)
     const CMouseControllerState &newMouse = NewMouseControllerState;
     const CMouseControllerState &oldMouse = OldMouseControllerState;
-    return (newMouse.m_bRightButton && !oldMouse.m_bRightButton) ||
-           (newMouse.m_bMiddleButton && !oldMouse.m_bMiddleButton) ||
-           (newMouse.m_bMsFirstXButton && !oldMouse.m_bMsFirstXButton) ||
-           (newMouse.m_bMsSecondXButton && !oldMouse.m_bMsSecondXButton);
+    return (!newMouse.m_bLeftButton && oldMouse.m_bLeftButton) ||
+           (!newMouse.m_bRightButton && oldMouse.m_bRightButton) ||
+           (!newMouse.m_bMiddleButton && oldMouse.m_bMiddleButton) ||
+           (!newMouse.m_bMsFirstXButton && oldMouse.m_bMsFirstXButton) ||
+           (!newMouse.m_bMsSecondXButton && oldMouse.m_bMsSecondXButton);
 }
 
 void CPad::FixPadsAfterSave()

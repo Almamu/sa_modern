@@ -4455,7 +4455,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                     // each, about 5 s at 60 Hz, with no skip). This build has neither EAX nor Nvidia code, so they're
                     // gone and the start goes straight to the movies. SkipIntro=1 (CLoadingScreen::SkipIntroSetting)
                     // goes straight to the first load instead, with no movie; the movies and the title after the load
-                    // also skip on a key, a mouse button or a pad button (CPad::StartUpSkipJustDown,
+                    // also skip on a key, a mouse button or a pad button (CPad::StartUpSkipJustUp,
                     // CLoadingScreen::TitleSkipped)
                     gGameState = CLoadingScreen::SkipIntroSetting() ? GS_INIT_ONCE : GS_INIT_LOGO_MPEG;
                     break;
@@ -4470,13 +4470,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                     break;
 
                 // #5539: PC had a copy of its skip test in each movie state (a pad button or any pad input, a left
-                // click, Return, space, Alt or Tab). It's CPad::StartUpSkipJustDown's first line now, where any other
-                // key or mouse button skips too
+                // click, Return, space, Alt or Tab). StartUpSkipJustUp now waits for a key, mouse button or pad
+                // button to be released, so holding one cannot skip consecutive start-up screens.
                 case GS_LOGO_MPEG:
                 case GS_INTRO_MPEG:
                     CPad::UpdatePads();
 
-                    if (dontCreateVideoPlayer || CPad::StartUpSkipJustDown())
+                    if (dontCreateVideoPlayer || CPad::StartUpSkipJustUp())
                     {
                         gGameState++;
                     }

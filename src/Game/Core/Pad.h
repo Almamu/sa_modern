@@ -264,8 +264,8 @@ public:
     bool GetTabJustDown() { return NewKeyState.kTAB && !OldKeyState.kTAB; }
     // Android's reads its touch library: PC's reads the keyboard state (CPad__isStandardKeyJustPressed, 0x4d59b0)
     bool GetKeyJustDown(char key) { return NewKeyState.kAscii[(uint8)key] && !OldKeyState.kAscii[(uint8)key]; }
-    // #5539: the start-up screens' skip, read after an UpdatePads (Pad.cpp)
-    static bool StartUpSkipJustDown();
+    // #5539: the start-up screens' skip on release, read after an UpdatePads (Pad.cpp)
+    static bool StartUpSkipJustUp();
     CPad();
     // inline here: its copy (53ed60) comes right after CMousePointerStateHelper's getters', ahead of SetMapPadOneToPadTwo's
     ~CPad() {}
@@ -356,6 +356,7 @@ public:
     bool SelectJustDown() { return NewState.Select && !OldState.Select; }
     bool ButtonSquareJustDown() { return NewState.ButtonSquare && !OldState.ButtonSquare; }
     bool ButtonTriangleJustDown() { return NewState.ButtonTriangle && !OldState.ButtonTriangle; }
+    bool ButtonTriangleJustUp() { return !NewState.ButtonTriangle && OldState.ButtonTriangle; }
     bool ButtonCrossJustDown() { return NewState.ButtonCross && !OldState.ButtonCross; }
     bool ButtonCircleJustDown() { return NewState.ButtonCircle && !OldState.ButtonCircle; }
     bool ShockButtonLJustDown() { return NewState.ShockButtonL && !OldState.ShockButtonL; }
