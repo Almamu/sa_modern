@@ -442,47 +442,14 @@ namespace {
 const unsigned kUploadPartSize = 4 * 1024 * 1024;
 const unsigned kUploadParts = 4;
 
-// GL ES 3.0's (gl3.h), which the ES 2 headers don't have; the functions are looked up, as RQES2Shader.cpp's are
-const GLenum kPixelUnpackBuffer = 0x88EC;     // GL_PIXEL_UNPACK_BUFFER
-const GLenum kStreamDraw = 0x88E0;            // GL_STREAM_DRAW
-const GLbitfield kMapWrite = 0x0002;          // GL_MAP_WRITE_BIT
-const GLbitfield kMapInvalidateRange = 0x0004;  // GL_MAP_INVALIDATE_RANGE_BIT
-const GLbitfield kMapUnsynchronized = 0x0020;   // GL_MAP_UNSYNCHRONIZED_BIT
-const GLenum kSyncGpuCommandsComplete = 0x9117;  // GL_SYNC_GPU_COMMANDS_COMPLETE
-const GLbitfield kSyncFlushCommands = 0x00000001;  // GL_SYNC_FLUSH_COMMANDS_BIT
-const GLenum kTimeoutExpired = 0x911B;        // GL_TIMEOUT_EXPIRED
-typedef void *UploadSync;                     // GLsync
-typedef void *(GL_APIENTRYP MapBufferRangeFunction)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
-typedef GLboolean(GL_APIENTRYP UnmapBufferFunction)(GLenum);
-typedef UploadSync(GL_APIENTRYP FenceSyncFunction)(GLenum, GLbitfield);
-typedef GLenum(GL_APIENTRYP ClientWaitSyncFunction)(UploadSync, GLbitfield, unsigned long long);
-typedef void(GL_APIENTRYP DeleteSyncFunction)(UploadSync);
-
 struct UploadRing
 {
     bool checked, on;
     GLuint buffer;
     unsigned part, offset;
-    UploadSync fences[kUploadParts];
-    MapBufferRangeFunction mapBufferRange;
-    UnmapBufferFunction unmapBuffer;
-    FenceSyncFunction fenceSync;
-    ClientWaitSyncFunction clientWaitSync;
-    DeleteSyncFunction deleteSync;
+    GLsync fences[kUploadParts];
 };
 UploadRing uploadRing;
-
-// GL ES 3.0 or later, or desktop GL 3.2 or later (the Windows exe's context)
-bool UploadRingVersionOK()
-{
-    const char *version = (const char *)glGetString(GL_VERSION);
-    if (!version)
-        return false;
-    int major = 0, minor = 0;
-    if (strncmp(version, "OpenGL ES ", 10) == 0)
-        return sscanf(version + 10, "%d.%d", &major, &minor) == 2 && major >= 3;
-    return sscanf(version, "%d.%d", &major, &minor) == 2 && (major > 3 || (major == 3 && minor >= 2));
-}
 
 bool UploadRingOn()
 {
@@ -490,19 +457,13 @@ bool UploadRingOn()
     if (ring.checked)
         return ring.on;
     ring.checked = true;
-    if (!UploadRingVersionOK())
-        return false;
-    ring.mapBufferRange = (MapBufferRangeFunction)eglGetProcAddress("glMapBufferRange");
-    ring.unmapBuffer = (UnmapBufferFunction)eglGetProcAddress("glUnmapBuffer");
-    ring.fenceSync = (FenceSyncFunction)eglGetProcAddress("glFenceSync");
-    ring.clientWaitSync = (ClientWaitSyncFunction)eglGetProcAddress("glClientWaitSync");
-    ring.deleteSync = (DeleteSyncFunction)eglGetProcAddress("glDeleteSync");
-    if (!ring.mapBufferRange || !ring.unmapBuffer || !ring.fenceSync || !ring.clientWaitSync || !ring.deleteSync)
+    if (!(GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_2) || !glMapBufferRange || !glUnmapBuffer ||
+        !glFenceSync || !glClientWaitSync || !glDeleteSync)
         return false;
     glGenBuffers(1, &ring.buffer);
-    glBindBuffer(kPixelUnpackBuffer, ring.buffer);
-    glBufferData(kPixelUnpackBuffer, kUploadPartSize * kUploadParts, NULL, kStreamDraw);
-    glBindBuffer(kPixelUnpackBuffer, 0);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, ring.buffer);
+    glBufferData(GL_PIXEL_UNPACK_BUFFER, kUploadPartSize * kUploadParts, NULL, GL_STREAM_DRAW);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     ring.on = true;
     return true;
 }
@@ -514,31 +475,31 @@ bool UploadRingCopy(const void *data, unsigned size, const void *&at)
     UploadRing &ring = uploadRing;
     if (size > kUploadPartSize || !UploadRingOn())
         return false;
-    glBindBuffer(kPixelUnpackBuffer, ring.buffer);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, ring.buffer);
     if (ring.offset + size > kUploadPartSize)
     {
         // the part is done with: a fence after its last upload, and the next part waited for if the GPU still reads it
-        ring.fences[ring.part] = ring.fenceSync(kSyncGpuCommandsComplete, 0);
+        ring.fences[ring.part] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
         ring.part = (ring.part + 1) % kUploadParts;
         ring.offset = 0;
-        if (UploadSync fence = ring.fences[ring.part])
+        if (GLsync fence = ring.fences[ring.part])
         {
-            while (ring.clientWaitSync(fence, kSyncFlushCommands, 100000000ull) == kTimeoutExpired)
+            while (glClientWaitSync(fence, GL_SYNC_FLUSH_COMMANDS_BIT, 100000000ull) == GL_TIMEOUT_EXPIRED)
                 ;
-            ring.deleteSync(fence);
+            glDeleteSync(fence);
             ring.fences[ring.part] = NULL;
         }
     }
     unsigned offset = ring.part * kUploadPartSize + ring.offset;
-    void *mapped = ring.mapBufferRange(kPixelUnpackBuffer, offset, size,
-                                       kMapWrite | kMapInvalidateRange | kMapUnsynchronized);
+    void *mapped = glMapBufferRange(GL_PIXEL_UNPACK_BUFFER, offset, size,
+                                       GL_MAP_WRITE_BIT | GL_MAP_INVALIDATE_RANGE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
     if (!mapped)
     {
-        glBindBuffer(kPixelUnpackBuffer, 0);
+        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         return false;
     }
     memcpy(mapped, data, size);
-    ring.unmapBuffer(kPixelUnpackBuffer);
+    glUnmapBuffer(GL_PIXEL_UNPACK_BUFFER);
     ring.offset += (size + 255) & ~255u;
     at = (const void *)(size_t)offset;
     return true;
@@ -605,7 +566,7 @@ void RQ_Command_rqTextureMip(char *&qData)
             bool ring = UploadRingCopy(imgData, size, from);
             glCompressedTexImage2D(GL_TEXTURE_2D, level, info.type, physX, physY, 0, size, from);
             if (ring)
-                glBindBuffer(kPixelUnpackBuffer, 0);
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
         }
     }
     else
@@ -614,7 +575,7 @@ void RQ_Command_rqTextureMip(char *&qData)
         bool ring = UploadRingCopy(imgData, size, from);
         glTexImage2D(GL_TEXTURE_2D, level, info.format, physX, physY, 0, info.format, info.type, from);
         if (ring)
-            glBindBuffer(kPixelUnpackBuffer, 0);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
     }
     if (queueData != imgData)
         free((void *)imgData);

@@ -61,8 +61,9 @@ parallel. Then:
   `render_sets_x64.asm` (MASM, in `gtasa.vcxproj`), defines the names themselves as jumps through a table that the
   start-up dialog's choice fills (`render_sets.cpp`). The render queue's backends are told apart the same way, by
   `rq/RQBackendNames.h` (`gles2_`, `vk_`), as on Linux. The names come from `render-sets.txt`;
-  `tools/windowsrender.py` writes the header, the dispatcher and the GL and Vulkan loaders (`gl_win32.cpp`,
-  `vk_win32.cpp`) from it and the committed headers, and CI checks that they're current. A shared name the list
+  `tools/windowsrender.py` writes the header, the dispatcher and Vulkan loader (`vk_win32.cpp`) from it and the
+  committed headers, and CI checks that they're current. GL uses the vendored GLAD loader (`thirdparty/glad`),
+  filled once after WGL creates the context (#5726). A shared name the list
   lacks stops the link as a duplicate.
 - **Vulkan's shaders**: the backend looks its SPIR-V up in `port/windows/renderer/vk_spirv_table.cpp`, made by
   `tools/vkspirv.py` with shaderc's glslc and committed, so Visual Studio needs no glslc. After a change to the

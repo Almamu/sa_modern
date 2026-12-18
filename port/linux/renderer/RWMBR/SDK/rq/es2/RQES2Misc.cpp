@@ -17,7 +17,6 @@ void RQ_Command_rqInit(char *&qData)
     const char *glRenderer = (const char *)glGetString(GL_RENDERER);
     rqRenderer = strdup(glRenderer);
 
-    const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
 
     // PC: a desktop GPU's caps (docs/linux-port.md's Android differences, item 9): none of Android's Adreno 320,
     // Mali, slow-GPU or low-memory branches, and the 24-bit depth, packed depth-stencil and RGBA8 render targets that
@@ -26,21 +25,21 @@ void RQ_Command_rqInit(char *&qData)
     RQCaps[RQC_Depth24] = true;
     RQCaps[RQC_PackedDepthStencil] = true;
 
-    if (strstr(extensions, "GL_NV_depth_nonlinear"))
+    if (GLAD_GL_NV_depth_nonlinear)
         RQCaps[RQC_NonLinearZ] = true;
 
-    if (strstr(extensions, "GL_EXT_texture_compression_dxt1") || strstr(extensions, "GL_EXT_texture_compression_s3tc"))
+    if (GLAD_GL_EXT_texture_compression_dxt1 || GLAD_GL_EXT_texture_compression_s3tc)
         RQCaps[RQC_DXT] = true;
 
-    if (strstr(extensions, "GL_AMD_compressed_ATC_texture"))
+    if (GLAD_GL_AMD_compressed_ATC_texture)
         RQCaps[RQC_ATC] = true;
 
-    if (strstr(extensions, "GL_IMG_texture_compression_pvrtc"))
+    if (GLAD_GL_IMG_texture_compression_pvrtc)
         RQCaps[RQC_PVR] = true;
 
     RQCaps[RQC_RenderRGBA8] = true;
 
-    if (strstr(extensions, "GL_EXT_texture_filter_anisotropic"))
+    if (GLAD_GL_EXT_texture_filter_anisotropic)
         RQCaps[RQC_Aniso] = true;
 
     RQCaps[RQC_VertexState] = false;

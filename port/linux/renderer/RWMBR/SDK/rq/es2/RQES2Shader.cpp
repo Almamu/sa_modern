@@ -94,14 +94,10 @@ namespace {
 const char kProgramCacheVersion[] = "rq-es2-programs-1 Position TexCoord0 Normal GlobalColor BoneWeight BoneIndices "
                                     "Color2 TexCoord1";
 
-typedef void(GL_APIENTRYP GetProgramBinaryFunction)(GLuint, GLsizei, GLsizei *, GLenum *, void *);
-typedef void(GL_APIENTRYP ProgramBinaryFunction)(GLuint, GLenum, const void *, GLint);
-typedef void(GL_APIENTRYP ProgramParameteriFunction)(GLuint, GLenum, GLint);
-
 bool binariesChecked, binariesOn;
-GetProgramBinaryFunction getProgramBinary;
-ProgramBinaryFunction programBinary;
-ProgramParameteriFunction programParameteri;
+PFNGLGETPROGRAMBINARYPROC getProgramBinary;
+PFNGLPROGRAMBINARYPROC programBinary;
+PFNGLPROGRAMPARAMETERIPROC programParameteri;
 std::string binaryFolder;
 
 unsigned long long Hash64(const void *data, size_t size, unsigned long long hash = 14695981039346656037ull)
@@ -128,15 +124,16 @@ bool BinariesOn()
     if (setting && atoi(setting) == 0)
         return false;
     GLint formats = 0;
-    glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS_OES, &formats);
-    getProgramBinary = (GetProgramBinaryFunction)eglGetProcAddress("glGetProgramBinary");
-    programBinary = (ProgramBinaryFunction)eglGetProcAddress("glProgramBinary");
-    if (!getProgramBinary || !programBinary)
-    {
-        getProgramBinary = (GetProgramBinaryFunction)eglGetProcAddress("glGetProgramBinaryOES");
-        programBinary = (ProgramBinaryFunction)eglGetProcAddress("glProgramBinaryOES");
+    if (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_4_1) {
+        getProgramBinary = glGetProgramBinary;
+        programBinary = glProgramBinary;
+        programParameteri = glProgramParameteri;
+    } else if (GLAD_GL_OES_get_program_binary) {
+        getProgramBinary = glGetProgramBinaryOES;
+        programBinary = glProgramBinaryOES;
     }
-    programParameteri = (ProgramParameteriFunction)eglGetProcAddress("glProgramParameteri");
+    if (getProgramBinary && programBinary)
+        glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
     if (formats <= 0 || !getProgramBinary || !programBinary)
     {
         fprintf(stderr, "renderer: GL: no program binaries (%d formats): programs are compiled at each start\n",
@@ -346,7 +343,7 @@ bool ES2Shader::Build(const char *pCode, const char *vCode)
         ownsPixelShader = true;
         int length = strlen(pCode);
         const char *pixelSourceContents = pCode;
-        glShaderSource(pixelShader, 1, &pixelSourceContents, &length);
+        PortGLShaderSource(pixelShader, 1, &pixelSourceContents, &length);
         glCompileShader(pixelShader);
         if (CheckCompile(pixelShader, GL_FRAGMENT_SHADER, pCode) != true)
             return false;
@@ -368,7 +365,7 @@ bool ES2Shader::Build(const char *pCode, const char *vCode)
         ownsVertexShader = true;
         int length = strlen(vCode);
         const char *vertexSourceContents = vCode;
-        glShaderSource(vertexShader, 1, &vertexSourceContents, &length);
+        PortGLShaderSource(vertexShader, 1, &vertexSourceContents, &length);
         glCompileShader(vertexShader);
         if (CheckCompile(vertexShader, GL_VERTEX_SHADER, vCode) != true)
             return false;

@@ -4,7 +4,7 @@
 // Windows has no GL ES. The GL ES 2 backend (rq/es2, glue/rwmbr_gl.cpp) draws on a desktop GL context instead, of the
 // compatibility profile wglCreateContext gives: GL 4.1 and later take GLSL ES 1.00 shaders (#version 100, the
 // ES2_compatibility of OpenGL 4.1's core) and have every GL ES 2 and 3.0 function the backend calls under the same
-// name, which gl_win32.cpp (written by tools/modernrender.py) loads. Nothing of opengl32.dll or the pixel format
+// name, loaded once by GLAD after the context is made (#5726). Nothing of opengl32.dll or the pixel format
 // functions is imported: they're looked up when the renderer is chosen, so a D3D9 start never loads them.
 //
 // Vulkan (#4724, GTASA_WINDOWS_VULKAN: tools/modernrender.py found its headers and made the SPIR-V table): a
@@ -21,6 +21,7 @@
 // over the desktop; so is every mode when the change fails or $GTASA_PORT_BORDERLESS is set, the back buffer scaled to
 // the monitor (the renderer's swap: rwmbr_gl.cpp's for GL). Vulkan's swapchain disallows exclusive mode and GL's window
 // has a hidden row above the monitor, so that DWM presents it and screen capture sees it (#4766: CoverMonitor).
+#include "../../linux/platform/gl_loader.h"
 #include <windows.h>
 
 #include <stdio.h>
@@ -491,20 +492,14 @@ bool PortWindowCreateGLContext()
         fprintf(stderr, "renderer: no GL context\n");
         return false;
     }
-    typedef const unsigned char *(WINAPI * GetStringFunction)(unsigned);
-    GetStringFunction getString = (GetStringFunction)GetProcAddress(openGL, "glGetString");
-    const char *version = getString ? (const char *)getString(0x1F02 /* GL_VERSION */) : NULL;
-    // GLSL ES 1.00 and GL ES 3.0's functions: GL 4.1's ES2_compatibility, or the extension on an older one
-    int major = version ? atoi(version) : 0;
-    const char *dot = version ? strchr(version, '.') : NULL;
-    int minor = dot ? atoi(dot + 1) : 0;
-    if (major < 4 || (major == 4 && minor < 1)) {
-        fprintf(stderr, "renderer: OpenGL %s: the GL ES shaders need OpenGL 4.1\n", version ? version : "?");
+    if (!PortLoadGL(PortWindowGLGetProcAddress, true)) {
+        fprintf(stderr, "renderer: GLAD could not load desktop OpenGL 4.1 from the WGL context\n");
         makeCurrent(NULL, NULL);
         deleteContext(context);
         context = NULL;
         return false;
     }
+    const char *version = (const char *)glGetString(GL_VERSION);
     swapInterval = (BOOL(WINAPI *)(int))getProcAddress("wglSwapIntervalEXT");
     const char *(WINAPI * extensions)() = (const char *(WINAPI *)())getProcAddress("wglGetExtensionsStringEXT");
     const char *names = extensions ? extensions() : NULL;
