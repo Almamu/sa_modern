@@ -805,11 +805,48 @@ int32 CStreaming::GetDiscInDrive()
     return -1;
 }
 
+inline void ProcessSectorFast(Int32 x, Int32 y, uint32 reqFlag)
+{
+    CSector &sector = CWorld::GetSector(x, y);
+    CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+
+    CStreaming::ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), reqFlag);
+    CStreaming::ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), reqFlag);
+    CStreaming::ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), reqFlag);
+}
+
+inline void ProcessSectorExact(Int32 x, Int32 y, const CVector &posn,
+                               float minX, float minY, float maxX, float maxY,
+                               float radius, uint32 reqFlag)
+{
+    CSector &sector = CWorld::GetSector(x, y);
+    CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+
+    CStreaming::ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), posn.x, posn.y, minX, minY, maxX, maxY, radius, reqFlag);
+    CStreaming::ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), posn.x, posn.y, minX, minY, maxX, maxY, radius, reqFlag);
+    CStreaming::ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), posn.x, posn.y, minX, minY, maxX, maxY, radius, reqFlag);
+}
+
+inline void ProcessSectorChecked(Int32 x, Int32 y, Int32 nMiddleX, Int32 nMiddleY,
+                                 Int32 innerRadiusSq, Int32 outerRadiusSq, const CVector &posn,
+                                 float minX, float minY, float maxX, float maxY,
+                                 float radius, Int32 reqFlag)
+{
+    Int32 dX = x - nMiddleX;
+    Int32 dY = y - nMiddleY;
+    Int32 distSq = dX * dX + dY * dY;
+
+    if (distSq <= innerRadiusSq)
+        ProcessSectorFast(x, y, reqFlag);
+    else if (distSq <= outerRadiusSq)
+        ProcessSectorExact(x, y, posn, minX, minY, maxX, maxY, radius, reqFlag);
+}
+
+
 void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
 {
     float MinX, MinY, MaxX, MaxY;
-    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
-    Int32 LoopX, LoopY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nMaxDiffX, nMaxDiffY;
     float radius;
 
     radius = STREAMING_RADIUS;
@@ -821,43 +858,91 @@ void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
     MinY = posn.y - radius;
     MaxY = posn.y + radius;
 
-    int32 visAreaSector = radius / 50.0f;
+    Int32 visAreaSector = (Int32)(radius / 50.0f);
+    Int32 innerRadiusSq = (visAreaSector > 0) ? (visAreaSector - 1) * (visAreaSector - 1) : -1;
+    Int32 outerRadiusSq = (visAreaSector + 2) * (visAreaSector + 2);
 
     nMiddleX = SECTOR_FROM_COORD(posn.x);
     nMiddleY = SECTOR_FROM_COORD(posn.y);
-    nLeft = MAX((Int32)SECTOR_FROM_COORD(MinX), 0);
-    nBottom = MAX((Int32)SECTOR_FROM_COORD(MinY), 0);
-    nRight = MIN((Int32)SECTOR_FROM_COORD(MaxX), NUM_SECTORS_X - 1);
-    nTop = MIN((Int32)SECTOR_FROM_COORD(MaxY), NUM_SECTORS_Y - 1);
+    nLeft    = MAX((Int32)SECTOR_FROM_COORD(MinX), 0);
+    nBottom  = MAX((Int32)SECTOR_FROM_COORD(MinY), 0);
+    nRight   = MIN((Int32)SECTOR_FROM_COORD(MaxX), NUM_SECTORS_X - 1);
+    nTop     = MIN((Int32)SECTOR_FROM_COORD(MaxY), NUM_SECTORS_Y - 1);
+
+    nMaxDiffX = MAX(nMiddleX - nLeft, nRight - nMiddleX);
+    nMaxDiffY = MAX(nMiddleY - nBottom, nTop - nMiddleY);
+
+    // Cap maxRing since any ring > (visAreaSector + 2) is 100% outside outerRadiusSq
+    Int32 maxRing = MIN(MAX(nMaxDiffX, nMaxDiffY), visAreaSector + 2);
 
     CWorld::AdvanceCurrentScanCode();
 
-    nDistY = nBottom - nMiddleY;
-    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    // 0. Center sector (Ring 0)
+    if (nMiddleX >= nLeft && nMiddleX <= nRight && nMiddleY >= nBottom && nMiddleY <= nTop)
     {
-        nDistX = nLeft - nMiddleX;
-        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        if (innerRadiusSq >= 0)
+            ProcessSectorFast(nMiddleX, nMiddleY, reqFlag);
+        else
+            ProcessSectorExact(nMiddleX, nMiddleY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+    }
+
+    // 1. Phase 1: Rings completely inside innerRadiusSq (2 * ring^2 <= innerRadiusSq)
+    Int32 ring = 1;
+    for (; ring <= maxRing && (2 * ring * ring <= innerRadiusSq); ring++)
+    {
+        Int32 minLoadX = nMiddleX - ring;
+        Int32 maxLoadX = nMiddleX + ring;
+        Int32 minLoadY = nMiddleY - ring;
+        Int32 maxLoadY = nMiddleY + ring;
+
+        Int32 clampedMinX = MAX(minLoadX, nLeft);
+        Int32 clampedMaxX = MIN(maxLoadX, nRight);
+
+        for (Int32 loadX = clampedMinX; loadX <= clampedMaxX; loadX++)
         {
-            CSector &sector = CWorld::GetSector(LoopX, LoopY);
-            CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
-            if (nDistX * nDistX + nDistY * nDistY <= (visAreaSector - 1) * (visAreaSector - 1))
-            {
-                ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), reqFlag);
-                ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), reqFlag);
-                ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), reqFlag);
-            }
-            else if (nDistX * nDistX + nDistY * nDistY <= (visAreaSector + 2) * (visAreaSector + 2))
-            {
-                ProcessEntitiesInSectorList(sector.GetOverlapBuildingPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
-                                            radius, reqFlag);
-                ProcessEntitiesInSectorList(rsector.GetOverlapObjectPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
-                                            radius, reqFlag);
-                ProcessEntitiesInSectorList(sector.GetOverlapDummyPtrList(), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
-                                            radius, reqFlag);
-            }
-            nDistX++;
+            if (minLoadY >= nBottom) ProcessSectorFast(loadX, minLoadY, reqFlag);
+            if (maxLoadY <= nTop)    ProcessSectorFast(loadX, maxLoadY, reqFlag);
         }
-        nDistY++;
+
+        Int32 clampedMinY = MAX(minLoadY + 1, nBottom);
+        Int32 clampedMaxY = MIN(maxLoadY - 1, nTop);
+
+        for (Int32 loadY = clampedMinY; loadY <= clampedMaxY; loadY++)
+        {
+            if (minLoadX >= nLeft)  ProcessSectorFast(minLoadX, loadY, reqFlag);
+            if (maxLoadX <= nRight) ProcessSectorFast(maxLoadX, loadY, reqFlag);
+        }
+    }
+
+    // 2. Phase 2: Outer transition rings where corners exceed innerRadiusSq
+    for (; ring <= maxRing; ring++)
+    {
+        Int32 minLoadX = nMiddleX - ring;
+        Int32 maxLoadX = nMiddleX + ring;
+        Int32 minLoadY = nMiddleY - ring;
+        Int32 maxLoadY = nMiddleY + ring;
+
+        Int32 clampedMinX = MAX(minLoadX, nLeft);
+        Int32 clampedMaxX = MIN(maxLoadX, nRight);
+
+        for (Int32 loadX = clampedMinX; loadX <= clampedMaxX; loadX++)
+        {
+            if (minLoadY >= nBottom)
+                ProcessSectorChecked(loadX, minLoadY, nMiddleX, nMiddleY, innerRadiusSq, outerRadiusSq, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            if (maxLoadY <= nTop)
+                ProcessSectorChecked(loadX, maxLoadY, nMiddleX, nMiddleY, innerRadiusSq, outerRadiusSq, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+        }
+
+        Int32 clampedMinY = MAX(minLoadY + 1, nBottom);
+        Int32 clampedMaxY = MIN(maxLoadY - 1, nTop);
+
+        for (Int32 loadY = clampedMinY; loadY <= clampedMaxY; loadY++)
+        {
+            if (minLoadX >= nLeft)
+                ProcessSectorChecked(minLoadX, loadY, nMiddleX, nMiddleY, innerRadiusSq, outerRadiusSq, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            if (maxLoadX <= nRight)
+                ProcessSectorChecked(maxLoadX, loadY, nMiddleX, nMiddleY, innerRadiusSq, outerRadiusSq, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+        }
     }
 }
 
@@ -943,42 +1028,147 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag)
     }
 }
 
+inline void ProcessLodSector(Int32 x, Int32 y, const CVector &posn,
+                             float minX, float minY, float maxX, float maxY,
+                             float radius, uint32 reqFlag)
+{
+    CStreaming::ProcessEntitiesInSectorList(
+        CWorld::GetLodPtrList(x, y),
+        posn.x, posn.y, minX, minY, maxX, maxY,
+        radius, reqFlag
+    );
+}
+
+
 void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag)
 {
     float MinX, MinY, MaxX, MaxY;
-    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
-    Int32 LoopX, LoopY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nMaxDiffX, nMaxDiffY;
     float radius = CRenderer::ms_fFarClipPlane;
 
     MinX = posn.x - radius;
-    MaxX = radius + posn.x;
+    MaxX = posn.x + radius;
     MinY = posn.y - radius;
-    MaxY = radius + posn.y;
+    MaxY = posn.y + radius;
 
-    int32 visAreaSector;
+    Int32 visLodSector = (Int32)(radius / 200.0f);
+    Int32 maxLodDistSq = (visLodSector + 2) * (visLodSector + 2);
 
-    nLeft = MAX((Int32)WORLD_TO_LOD_SECTOR(MinX), 0);
-    nBottom = MAX((Int32)WORLD_TO_LOD_SECTOR(MinY), 0);
-    nRight = MIN((Int32)WORLD_TO_LOD_SECTOR(MaxX), NUM_LOD_SECTORS_X - 1);
-    nTop = MIN((Int32)WORLD_TO_LOD_SECTOR(MaxY), NUM_LOD_SECTORS_Y - 1);
+    nLeft    = MAX((Int32)WORLD_TO_LOD_SECTOR(MinX), 0);
+    nBottom  = MAX((Int32)WORLD_TO_LOD_SECTOR(MinY), 0);
+    nRight   = MIN((Int32)WORLD_TO_LOD_SECTOR(MaxX), NUM_LOD_SECTORS_X - 1);
+    nTop     = MIN((Int32)WORLD_TO_LOD_SECTOR(MaxY), NUM_LOD_SECTORS_Y - 1);
+    nMiddleX = WORLD_TO_LOD_SECTOR(posn.x);
+    nMiddleY = WORLD_TO_LOD_SECTOR(posn.y);
+
+    nMaxDiffX = MAX(nMiddleX - nLeft, nRight - nMiddleX);
+    nMaxDiffY = MAX(nMiddleY - nBottom, nTop - nMiddleY);
+
+    Int32 maxRing = MIN(MAX(nMaxDiffX, nMaxDiffY), visLodSector + 2);
 
     CWorld::AdvanceCurrentScanCode();
 
-    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    // 0. Center LOD sector (Ring 0)
+    if (nMiddleX >= nLeft && nMiddleX <= nRight && nMiddleY >= nBottom && nMiddleY <= nTop)
     {
-        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        ProcessLodSector(nMiddleX, nMiddleY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+    }
+
+    // 1. Phase 1: Inner LOD rings completely inside maxLodDistSq (zero distance checks)
+    Int32 ring = 1;
+    for (; ring <= maxRing && (2 * ring * ring <= maxLodDistSq); ring++)
+    {
+        Int32 minLoadX = nMiddleX - ring;
+        Int32 maxLoadX = nMiddleX + ring;
+        Int32 minLoadY = nMiddleY - ring;
+        Int32 maxLoadY = nMiddleY + ring;
+
+        Int32 clampedMinX = MAX(minLoadX, nLeft);
+        Int32 clampedMaxX = MIN(maxLoadX, nRight);
+
+        for (Int32 loadX = clampedMinX; loadX <= clampedMaxX; loadX++)
         {
-            ProcessEntitiesInSectorList(CWorld::GetLodPtrList(LoopX, LoopY), posn.x, posn.y, MinX, MinY, MaxX, MaxY,
-                                        radius, reqFlag);
+            if (minLoadY >= nBottom) ProcessLodSector(loadX, minLoadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            if (maxLoadY <= nTop)    ProcessLodSector(loadX, maxLoadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+        }
+
+        Int32 clampedMinY = MAX(minLoadY + 1, nBottom);
+        Int32 clampedMaxY = MIN(maxLoadY - 1, nTop);
+
+        for (Int32 loadY = clampedMinY; loadY <= clampedMaxY; loadY++)
+        {
+            if (minLoadX >= nLeft)  ProcessLodSector(minLoadX, loadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            if (maxLoadX <= nRight) ProcessLodSector(maxLoadX, loadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
         }
     }
+
+    // 2. Phase 2: Outer LOD rings (skip corners outside maxLodDistSq)
+    for (; ring <= maxRing; ring++)
+    {
+        Int32 minLoadX = nMiddleX - ring;
+        Int32 maxLoadX = nMiddleX + ring;
+        Int32 minLoadY = nMiddleY - ring;
+        Int32 maxLoadY = nMiddleY + ring;
+
+        Int32 clampedMinX = MAX(minLoadX, nLeft);
+        Int32 clampedMaxX = MIN(maxLoadX, nRight);
+
+        for (Int32 loadX = clampedMinX; loadX <= clampedMaxX; loadX++)
+        {
+            Int32 dX = loadX - nMiddleX;
+
+            if (minLoadY >= nBottom)
+            {
+                Int32 dY = minLoadY - nMiddleY;
+                if (dX * dX + dY * dY <= maxLodDistSq)
+                    ProcessLodSector(loadX, minLoadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            }
+            if (maxLoadY <= nTop)
+            {
+                Int32 dY = maxLoadY - nMiddleY;
+                if (dX * dX + dY * dY <= maxLodDistSq)
+                    ProcessLodSector(loadX, maxLoadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            }
+        }
+
+        Int32 clampedMinY = MAX(minLoadY + 1, nBottom);
+        Int32 clampedMaxY = MIN(maxLoadY - 1, nTop);
+
+        for (Int32 loadY = clampedMinY; loadY <= clampedMaxY; loadY++)
+        {
+            Int32 dY = loadY - nMiddleY;
+
+            if (minLoadX >= nLeft)
+            {
+                Int32 dX = minLoadX - nMiddleX;
+                if (dX * dX + dY * dY <= maxLodDistSq)
+                    ProcessLodSector(minLoadX, loadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            }
+            if (maxLoadX <= nRight)
+            {
+                Int32 dX = maxLoadX - nMiddleX;
+                if (dX * dX + dY * dY <= maxLodDistSq)
+                    ProcessLodSector(maxLoadX, loadY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
+            }
+        }
+    }
+
+}
+
+inline void InstanceSectorModels(Int32 x, Int32 y)
+{
+    CSector &sector = CWorld::GetSector(x, y);
+    CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
+
+    CStreaming::InstanceLoadedModelsInSectorList(sector.GetOverlapBuildingPtrList());
+    CStreaming::InstanceLoadedModelsInSectorList(rsector.GetOverlapObjectPtrList());
+    CStreaming::InstanceLoadedModelsInSectorList(sector.GetOverlapDummyPtrList());
 }
 
 void CStreaming::InstanceLoadedModels(const CVector &posn)
 {
     float MinX, MinY, MaxX, MaxY;
-    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY;
-    Int32 LoopX, LoopY;
+    Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nMaxDiffX, nMaxDiffY;
     float radius;
 
     radius = STREAMING_RADIUS;
@@ -992,20 +1182,47 @@ void CStreaming::InstanceLoadedModels(const CVector &posn)
 
     nMiddleX = SECTOR_FROM_COORD(posn.x);
     nMiddleY = SECTOR_FROM_COORD(posn.y);
-    nLeft = MAX((Int32)SECTOR_FROM_COORD(MinX), 0);
-    nBottom = MAX((Int32)SECTOR_FROM_COORD(MinY), 0);
-    nRight = MIN((Int32)SECTOR_FROM_COORD(MaxX), NUM_SECTORS_X - 1);
-    nTop = MIN((Int32)SECTOR_FROM_COORD(MaxY), NUM_SECTORS_Y - 1);
+    nLeft    = MAX((Int32)SECTOR_FROM_COORD(MinX), 0);
+    nBottom  = MAX((Int32)SECTOR_FROM_COORD(MinY), 0);
+    nRight   = MIN((Int32)SECTOR_FROM_COORD(MaxX), NUM_SECTORS_X - 1);
+    nTop     = MIN((Int32)SECTOR_FROM_COORD(MaxY), NUM_SECTORS_Y - 1);
 
-    for (LoopY = nBottom; LoopY <= nTop; LoopY++)
+    nMaxDiffX = MAX(nMiddleX - nLeft, nRight - nMiddleX);
+    nMaxDiffY = MAX(nMiddleY - nBottom, nTop - nMiddleY);
+
+    // 0. Center sector first (Ring 0)
+    if (nMiddleX >= nLeft && nMiddleX <= nRight && nMiddleY >= nBottom && nMiddleY <= nTop)
     {
-        for (LoopX = nLeft; LoopX <= nRight; LoopX++)
+        InstanceSectorModels(nMiddleX, nMiddleY);
+    }
+
+    // 1. Expand outward ring by ring across the full bounding box
+    Int32 maxRing = MAX(nMaxDiffX, nMaxDiffY);
+    for (Int32 ring = 1; ring <= maxRing; ring++)
+    {
+        Int32 minLoadX = nMiddleX - ring;
+        Int32 maxLoadX = nMiddleX + ring;
+        Int32 minLoadY = nMiddleY - ring;
+        Int32 maxLoadY = nMiddleY + ring;
+
+        Int32 clampedMinX = MAX(minLoadX, nLeft);
+        Int32 clampedMaxX = MIN(maxLoadX, nRight);
+
+        // Bottom and top horizontal edges (including corners)
+        for (Int32 loadX = clampedMinX; loadX <= clampedMaxX; loadX++)
         {
-            CSector &sector = CWorld::GetSector(LoopX, LoopY);
-            CRepeatSector &rsector = CWorld::GetRepeatSector(LoopX, LoopY);
-            InstanceLoadedModelsInSectorList(sector.GetOverlapBuildingPtrList());
-            InstanceLoadedModelsInSectorList(rsector.GetOverlapObjectPtrList());
-            InstanceLoadedModelsInSectorList(sector.GetOverlapDummyPtrList());
+            if (minLoadY >= nBottom) InstanceSectorModels(loadX, minLoadY);
+            if (maxLoadY <= nTop)    InstanceSectorModels(loadX, maxLoadY);
+        }
+
+        Int32 clampedMinY = MAX(minLoadY + 1, nBottom);
+        Int32 clampedMaxY = MIN(maxLoadY - 1, nTop);
+
+        // Left and right vertical edges (excluding corners)
+        for (Int32 loadY = clampedMinY; loadY <= clampedMaxY; loadY++)
+        {
+            if (minLoadX >= nLeft)  InstanceSectorModels(minLoadX, loadY);
+            if (maxLoadX <= nRight) InstanceSectorModels(maxLoadX, loadY);
         }
     }
 }
@@ -1588,15 +1805,10 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
     return true;
 }
 
-int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
+int32 CStreaming::GetNextFileOnCd(bool bUsePriority)
 {
     CStreamingInfo *pRequest, *pNextRequest;
-    uint32 nextPosnOnCd = -1;
-    uint32 firstPosnOnCd = -1;
-    int32 firstOnCdIndex = -1;
-    int32 nextOnCdIndex = -1;
     int32 index;
-    uint32 posn;
 
     pRequest = ms_pStartRequestedList->GetNext();
     while (pRequest != ms_pEndRequestedList)
@@ -1659,30 +1871,17 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
             }
         }
 
-        posn = ms_aInfoForModel[index].GetCdPosn();
-        if (posn < firstPosnOnCd)
-        {
-            firstPosnOnCd = posn;
-            firstOnCdIndex = index;
-        }
-        if (posn < nextPosnOnCd && posn >= cdPosn)
-        {
-            nextPosnOnCd = posn;
-            nextOnCdIndex = index;
-        }
-        pRequest = pNextRequest;
+        // instead of looking at CD position, straight up answer with the first file on the queue
+        return index;
     }
 
-    if (nextOnCdIndex == -1)
-        nextOnCdIndex = firstOnCdIndex;
-
-    if (nextOnCdIndex == -1 && ms_numPriorityRequests != 0)
+    if (bUsePriority)
     {
         ms_numPriorityRequests = 0;
-        nextOnCdIndex = GetNextFileOnCd(cdPosn, false);
+        return GetNextFileOnCd(false);
     }
 
-    return nextOnCdIndex;
+    return -1;
 }
 
 int32 CStreaming::GetCdImageOffset(int32 cdPosn)
@@ -1765,7 +1964,6 @@ void CStreaming::RequestModelStream(int32 ch)
     int32 index;
     int32 totalSize = 0;
     int32 i;
-    int32 cdPosn = CdStreamGetLastPosn();
     bool bIsLoadingPed = false;
     bool bIsLoadingLargeFile = false;
     // bOnHardDrive and bCopyToHardDrive are unused: libGTASA's DWARF (2589/2590, const 0)
@@ -1774,7 +1972,7 @@ void CStreaming::RequestModelStream(int32 ch)
     int32 aIndex[NUM_STREAMING_CHANNEL_MODELS];
     int32 numIndex = 0;
 
-    index = GetNextFileOnCd(cdPosn, true);
+    index = GetNextFileOnCd(true);
     if (index == -1)
         return;
 
@@ -1786,7 +1984,7 @@ void CStreaming::RequestModelStream(int32 ch)
     {
         RemoveModel(index);
         ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
-        index = GetNextFileOnCd(startPosn + size, true);
+        index = GetNextFileOnCd(true);
         if (index == -1)
             return;
     }
