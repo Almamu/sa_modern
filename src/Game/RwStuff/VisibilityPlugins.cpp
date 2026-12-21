@@ -22,6 +22,7 @@
 // the original's file works out Camera.h and handlingMgr.h's constants at startup (8556e0-855780, #383)
 #include "../Vehicles/handlingMgr.h"
 #include "../Core/Renderer.h"
+#include <stdint.h>
 
 
 // The file's own square macro, as Android's VisibilityPlugins.cpp has it (since its first draft), not a stand-in for
@@ -1180,12 +1181,12 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
     }
     else
     {
-        if (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer())
-            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)100);
-        else
-            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+        uint32 alphaRef = (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer()) ? 100 : 0;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)alphaRef);
 
-        CRenderer::RenderOneNonRoad(pEntity);
+        // #5749: a draw-last entity's translucent texels after the whole list (CRenderer::RenderAlphaEdges)
+        if (!CRenderer::RenderOpaqueTexelsFirst(pEntity, alphaRef, dist))
+            CRenderer::RenderOneNonRoad(pEntity);
     }
 
     if (pModelInfo->GetDontWriteZBuffer())

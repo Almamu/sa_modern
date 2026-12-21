@@ -998,6 +998,22 @@ RwUInt32 RwOpenGLGetStencilClear()
     return RenderState.stencilClearVal;
 }
 
+// #5749: the depth test's function, D3D9's D3DRS_ZFUNC (render_null.cpp's RwD3D9SetRenderState): a D3DCMPFUNC, which is
+// RQDepthFunc's order from 1. Renderer.cpp's translucent edges set D3DCMP_LESS for their draws and D3DCMP_LESSEQUAL,
+// RenderWare's, back. With the test off it's kept for when it's on again (rwRENDERSTATEZTESTENABLE sets LEqual)
+void RwOpenGLSetDepthFunction(RwUInt32 d3dCmpFunc)
+{
+    if (d3dCmpFunc >= 1 && d3dCmpFunc <= 8 && RenderState.depthTestOn)
+        EMU_QUEUE1(rqDepthFunc, unsigned int, (RQDepthFunc)(d3dCmpFunc - 1));
+}
+
+// #5749: alpha to coverage (render_null.cpp's RwD3D9SetRenderState, NVIDIA's D3D9 switch for it): the render queue's
+// backends turn it on only where the target has more than one sample
+void RwOpenGLSetAlphaToCoverage(RwBool on)
+{
+    EMU_QUEUE1(rqAlphaToCoverage, unsigned int, on ? 1u : 0u);
+}
+
 // PC (GTA_FIXES): the channels draws write, D3D9's D3DRS_COLORWRITEENABLE (render_null.cpp's RwD3D9SetRenderState):
 // the moon's phases write only alpha (clouds.cpp)
 void RwOpenGLSetColorWriteMask(RwUInt32 mask)

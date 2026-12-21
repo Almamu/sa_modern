@@ -20,6 +20,7 @@ struct GLState
     MTLBlendFactor srcAlpha = MTLBlendFactorOne, dstAlpha = MTLBlendFactorZero;
     // rqColorWriteMask's channels, in D3D9's bits (red 1, green 2, blue 4, alpha 8)
     unsigned colorWriteMask = 0xf;
+    bool alphaToCoverage = false;  // #5749: rqAlphaToCoverage
     bool depthTest = false, depthWrite = true;
     MTLCompareFunction depthOp = MTLCompareFunctionLess;
     bool stencil = false;
@@ -153,6 +154,7 @@ id<MTLRenderPipelineState> MakePipeline(MTLRQShader *shader, const unsigned *str
     }
     descriptor.vertexDescriptor = vertex;
     descriptor.rasterSampleCount = samples;
+    descriptor.alphaToCoverageEnabled = state.alphaToCoverage && samples > 1;
     MTLRenderPipelineColorAttachmentDescriptor *color = descriptor.colorAttachments[0];
     color.pixelFormat = mtl::ColourFormat();  // Smooth Gradients' 16 bits (#5614) or PC's 8
     color.blendingEnabled = state.blend;
@@ -316,6 +318,7 @@ bool PrepareDraw(MTLRQShader *shader, id<MTLRenderCommandEncoder> encoder, const
         key.push_back((char)state.dstAlpha);
     }
     key.push_back((char)state.colorWriteMask);
+    key.push_back((char)state.alphaToCoverage);
     for (int i = 0; i < VAT_MAX; i++)
     {
         key.push_back((char)formats[i]);
@@ -494,6 +497,9 @@ void RQ_Command_rqStencilWriteMask(char *&qData)
 
 // a part of the pipeline, as the blend is
 void RQ_Command_rqColorWriteMask(char *&qData) { state.colorWriteMask = RQ_PopFromQueue<unsigned int>(qData) & 0xf; }
+
+// #5749: alpha to coverage, a pipeline's: on only where there's more than one sample
+void RQ_Command_rqAlphaToCoverage(char *&qData) { state.alphaToCoverage = RQ_PopFromQueue<unsigned int>(qData) != 0; }
 
 void RQ_Command_rqSetCull(char *&qData)
 {

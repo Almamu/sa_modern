@@ -179,6 +179,15 @@ void RQ_Command_rqColorWriteMask(char *&qData)
     glColorMask((mask & 1) != 0, (mask & 2) != 0, (mask & 4) != 0, (mask & 8) != 0);
 }
 
+// #5749: alpha to coverage (RenderQueue.h's rqAlphaToCoverage): GL ES 2's own, with the multisampled back buffer
+void RQ_Command_rqAlphaToCoverage(char *&qData)
+{
+    if (RQ_PopFromQueue<unsigned int>(qData))
+        glEnable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+    else
+        glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+}
+
 bool cullEnabled;
 RQCullMode curMode;
 bool cullDisabled;

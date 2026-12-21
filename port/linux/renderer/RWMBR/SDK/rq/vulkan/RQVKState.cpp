@@ -29,6 +29,7 @@ struct GLState
     VkBlendFactor srcAlpha = VK_BLEND_FACTOR_ONE, dstAlpha = VK_BLEND_FACTOR_ZERO;
     // rqColorWriteMask's channels: D3D9's bits are Vulkan's (red 1, green 2, blue 4, alpha 8)
     VkColorComponentFlags colorWriteMask = 0xf;
+    bool alphaToCoverage = false;  // #5749: rqAlphaToCoverage
     bool depthTest = false, depthWrite = true;
     VkCompareOp depthOp = VK_COMPARE_OP_LESS;
     bool stencil = false;
@@ -136,6 +137,7 @@ struct PipelineState
     bool blend;
     VkBlendFactor src, dst, srcAlpha, dstAlpha;
     VkColorComponentFlags colorWriteMask;
+    bool alphaToCoverage;  // #5749: with more than one sample only
     VkFormat formats[VAT_MAX];
     uint32_t strides[VAT_MAX];
 };
@@ -159,6 +161,7 @@ std::string PipelineKey(unsigned shaderId, const PipelineState &st)
         key.push_back((char)st.dstAlpha);
     }
     key.push_back((char)st.colorWriteMask);
+    key.push_back((char)st.alphaToCoverage);
     for (int i = 0; i < VAT_MAX; i++)
     {
         key.append((const char *)&st.formats[i], sizeof(st.formats[i]));
@@ -218,6 +221,7 @@ VkPipeline MakePipeline(VkShaderModule vertexModule, VkShaderModule pixelModule,
     raster.lineWidth = 1.0f;
     VkPipelineMultisampleStateCreateInfo multisample = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
     multisample.rasterizationSamples = samples;
+    multisample.alphaToCoverageEnable = st.alphaToCoverage && samples != VK_SAMPLE_COUNT_1_BIT;
     VkPipelineDepthStencilStateCreateInfo depth = {VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     VkPipelineColorBlendAttachmentState attachment = {};
     attachment.blendEnable = st.blend;
@@ -379,11 +383,11 @@ bool ParseEntry(const char *line, PipelineEntry &entry)
         return false;
     line += used;
     // RQVKBuffer.cpp's topologies; PC's Antialiasing's sample counts; FactorFromRQ's factors, ZERO to
-    // ONE_MINUS_DST_ALPHA; rqColorWriteMask's four bits
+    // ONE_MINUS_DST_ALPHA; rqColorWriteMask's four bits, and 0x10 for alpha to coverage (#5749)
     if (topology < VK_PRIMITIVE_TOPOLOGY_LINE_LIST || topology > VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN || depth > 1 ||
         blend > 1 || samples < VK_SAMPLE_COUNT_1_BIT || samples > VK_SAMPLE_COUNT_64_BIT || (samples & (samples - 1)) ||
         src > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA || dst > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA ||
-        srcAlpha > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA || dstAlpha > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA || mask > 0xf)
+        srcAlpha > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA || dstAlpha > VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA || mask > 0x1f)
         return false;
     entry.st.topology = (VkPrimitiveTopology)topology;
     entry.st.hasDepth = depth != 0;
@@ -394,7 +398,8 @@ bool ParseEntry(const char *line, PipelineEntry &entry)
     entry.st.dst = (VkBlendFactor)dst;
     entry.st.srcAlpha = (VkBlendFactor)srcAlpha;
     entry.st.dstAlpha = (VkBlendFactor)dstAlpha;
-    entry.st.colorWriteMask = mask;
+    entry.st.colorWriteMask = mask & 0xf;
+    entry.st.alphaToCoverage = (mask & 0x10) != 0;
     for (int i = 0; i < VAT_MAX; i++)
     {
         int format;
@@ -417,7 +422,8 @@ std::string EntryText(const VKShader *shader, const PipelineState &st)
     int at = snprintf(text, sizeof(text), "%08x %016llx %016llx %u %u %u %u %u %u %u %u %u", shader->flags,
                       shader->vertexKey, shader->pixelKey, (unsigned)st.topology, (unsigned)st.hasDepth,
                       (unsigned)st.samples, (unsigned)st.blend, (unsigned)st.src, (unsigned)st.dst,
-                      (unsigned)st.srcAlpha, (unsigned)st.dstAlpha, (unsigned)st.colorWriteMask);
+                      (unsigned)st.srcAlpha, (unsigned)st.dstAlpha,
+                      (unsigned)st.colorWriteMask | (st.alphaToCoverage ? 0x10u : 0u));
     for (int i = 0; i < VAT_MAX && at > 0 && at < (int)sizeof(text); i++)
         at += snprintf(text + at, sizeof(text) - at, " %d:%u", (int)st.formats[i],
                        st.formats[i] == VK_FORMAT_UNDEFINED ? 0u : st.strides[i]);
@@ -652,6 +658,7 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
     st.srcAlpha = state.srcAlpha;
     st.dstAlpha = state.dstAlpha;
     st.colorWriteMask = state.colorWriteMask;
+    st.alphaToCoverage = state.alphaToCoverage;
     for (int i = 0; i < VAT_MAX; i++)
     {
         st.formats[i] = formats[i];
@@ -853,6 +860,9 @@ void RQ_Command_rqStencilWriteMask(char *&qData)
 
 // a part of the pipeline, as the blend is
 void RQ_Command_rqColorWriteMask(char *&qData) { state.colorWriteMask = RQ_PopFromQueue<unsigned int>(qData) & 0xf; }
+
+// #5749: alpha to coverage, a pipeline's (PipelineState): on only where there's more than one sample
+void RQ_Command_rqAlphaToCoverage(char *&qData) { state.alphaToCoverage = RQ_PopFromQueue<unsigned int>(qData) != 0; }
 
 void RQ_Command_rqSetCull(char *&qData)
 {

@@ -454,6 +454,7 @@ gColourBottom.alpha = 255;
                                                                CTimeCycle::GetFogBlue(), 255));
 
     CRenderer::RenderEverythingBarRoads();
+    CRenderer::RenderAlphaEdges();  // #5749: no sorted list follows here
 
     DefinedState();
 

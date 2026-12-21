@@ -41,6 +41,8 @@
 #include "../Vehicles/Vehicle.h"
 #include "ModelIds.h"
 #include "../Control/replay.h"
+#include "../Control/tag.h"
+#include "../FrontEnd/Frontend.h"
 
 // Renderer.cpp.h
 struct EntityInfo
@@ -52,6 +54,10 @@ struct EntityInfo
 // PC_Scratch
 #include "../win/osw.h"
 #include "UserSettings.h"
+#include <stdint.h>
+#include <string.h>
+// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
+#include <d3d9.h>
 #include <stdlib.h>
 
 // PC_Scratch holds ConstructPtrList's five lists, then the two LOD lists
@@ -356,6 +362,10 @@ void CRenderer::RenderFadingInEntities()
     SetAmbientColours();
 
     CVisibilityPlugins::RenderFadingEntities();
+
+    // #5749: the translucent texels of RenderEverythingBarRoads' entities, over everything they're in front of: the
+    // map, the LODs, the water, the vehicles and the sorted list's entities
+    RenderAlphaEdges();
 }
 
 void CRenderer::RenderFadingInUnderwaterEntities()
@@ -364,6 +374,239 @@ void CRenderer::RenderFadingInUnderwaterEntities()
     SetAmbientColours();
 
     CVisibilityPlugins::RenderFadingUnderwaterEntities();
+}
+
+// #5749: the translucent edges of the map's textures drawn after the rest of the scene ([Display] FixAlphaEdges, on by
+// default; 0 is PC's). PC draws a building or object whose textures have alpha but whose model isn't "draw last" (the
+// .ide's flags 4 and 8, which put an entity in the sorted alpha list) in the loop below with everything else, blending
+// as it goes and writing its depth: so the semi-transparent texels at a texture's edges (bilinear filtering's soft
+// edge of a DXT1 mask, DXT3's and DXT5's own partial alpha, and the mip levels' averaged alpha in a bush's gaps) blend
+// with whatever the frame has behind them so far, and their depth then hides what's drawn behind them later:
+// - in an interior the alpha test reference stays at the 2-D default's 2, so every soft edge shows the clear colour:
+//   the blue outline round the cactus of OG Loc's studio (StudioHall_Furn's cactusL, DXT3) in Cut Throat Business's
+//   last cutscene;
+// - on the main map it's 140, which throws the faintest away, but the rest still hide whatever comes after the loop:
+//   the vehicles and the draw-last entities of the sorted list, and other foliage.
+// The sorted list's draw-last entities (CVisibilityPlugins::RenderEntity, at a reference of 100 on the main map, 0 in
+// an interior) do the same among themselves: it's ordered by each entity's centre, so a big one is drawn before what's
+// nearer than its centre. Grove Street's plants and bushes are hubst3_alpha, one model 70 by 90 m whose centre is 55 m
+// from Denise's house: its leaves' mip levels (alpha over 100 in the gaps between them) hid her car behind the
+// bushes, and leaves of its own and of other models behind them.
+// With it each such entity draws its opaque texels (alpha 255) where PC drew it, with the reference at 254, and the
+// rest once the sorted list is drawn too (RenderAlphaEdges), over what's now really behind them. Every texel PC drew
+// is drawn once, in PC's colour; only what it blends with changes. A fading entity (RenderEntity's bDistanceFade) is drawn as PC drew it. On the main map only within
+// ALPHA_EDGES_NEAR_DIST of the camera: every such entity in view was 30 to 130 in a street, and drawing them all twice
+// cost 10 to 20% of the frame rate. Real names unknown: new
+#define ALPHA_EDGES_OPAQUE_REF 254  // GREATER than 254: alpha 255 only
+#define ALPHA_EDGES_DEPTH_REF 127  // the second pass writes the depth of texels over half opaque
+#define ALPHA_EDGES_NEAR_DIST 40.0f  // metres from the camera to an entity's bounding sphere, on the main map
+static int32 ChosenFixAlphaEdges = -1;
+
+static bool GetFixAlphaEdges()
+{
+    if (ChosenFixAlphaEdges < 0)
+    {
+        char value[16];
+        ChosenFixAlphaEdges = UserSettingsGetNamed("FixAlphaEdges", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenFixAlphaEdges != 0;
+}
+
+// a material that can draw a texel with alpha under 255: its colour's alpha, or a texture whose raster has alpha (the
+// D3D9 driver's raster takes the TXD's format: 1555 for DXT1 with alpha, 4444 for DXT3, 8888; the ports' an 8888 one)
+static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial, void *pData)
+{
+    RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+    RwInt32 format = 0;
+    if (pTexture && RwTextureGetRaster(pTexture))
+        format = RwRasterGetFormat(RwTextureGetRaster(pTexture)) & rwRASTERFORMATPIXELFORMATMASK;
+
+    if (RpMaterialGetColor(pMaterial)->alpha != 255 || format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888)
+    {
+        *(bool *)pData = true;
+        return NULL;
+    }
+    return pMaterial;
+}
+
+// an entity of the loop below that is drawn in two passes: a building, a dummy or an object drawn as one atomic by
+// CEntity::Render alone (not a tag, a jellyfish, a road sign with its text, an object drawn only for its pre-render or
+// a car's part, which draw more than the atomic), that writes its depth and has a translucent material; on the main
+// map's reference, only near the camera
+static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef, float dist)
+{
+    // a mirror's frame is the reflection, drawn before the scene (CMirrors::RenderMirrorBuffer): its reflective floor
+    // or wall is a translucent material that lets it show, drawn with its depth before what's below it, so it's drawn
+    // as PC drew it, and so is the rest of that frame (and the reflection's own)
+    if (alphaRef >= ALPHA_EDGES_OPAQUE_REF || !GetFixAlphaEdges() || CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE)
+        return false;
+    if (CGame::currArea == AREA_MAIN_MAP && dist - pEntity->GetBoundRadius() > ALPHA_EDGES_NEAR_DIST)
+        return false;
+    if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() || pEntity->GetIsTypeObject()))
+        return false;
+    RwObject *pRwObject = pEntity->GetRwObject();
+    if (pRwObject == NULL || RwObjectGetType(pRwObject) != rpATOMIC || pEntity->m_nFlags.bHasRoadsignText ||
+        CTagManager::IsTag(pEntity) || pEntity->GetModelIndex() == MODEL_JELLYFISH ||
+        pEntity->GetModelIndex() == MODEL_JELLYFISH01 ||
+        CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDontWriteZBuffer())
+        return false;
+    if (pEntity->GetIsTypeObject())
+    {
+        CObject *pObject = (CObject *)pEntity;
+        if (pObject->m_nObjectFlags.bDoPreRenderButDontRender || pObject->m_nParentModelIndex != -1)
+            return false;
+    }
+
+    bool hasTranslucent = false;
+    RpGeometryForAllMaterials(RpAtomicGetGeometry((RpAtomic *)pRwObject), HasTranslucentMaterialCB, &hasTranslucent);
+    return hasTranslucent;
+}
+
+struct AlphaEdgesEntry
+{
+    CEntity *pEntity;
+    float dist;
+    RwUInt32 alphaRef;  // PC's reference when the loop drew it
+};
+static AlphaEdgesEntry AlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
+static int32 NumAlphaEdges;
+
+static int AlphaEdgesFarthestFirst(const void *a, const void *b)
+{
+    float distA = ((const AlphaEdgesEntry *)a)->dist;
+    float distB = ((const AlphaEdgesEntry *)b)->dist;
+    return distA > distB ? -1 : (distA < distB ? 1 : 0);
+}
+
+// the first pass, for RenderEverythingBarRoads' loop and the sorted list's draw-last entities
+// (CVisibilityPlugins::RenderEntity): an entity that draws its translucent texels last is drawn here at a reference of
+// 254 and queued for RenderAlphaEdges, at its reference alphaRef; false (nothing drawn) for any other
+bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef, float dist)
+{
+    if (NumAlphaEdges >= MAX_VISIBLE_ENTITY_PTRS || !DrawsAlphaEdgesLast(pEntity, alphaRef, dist))
+        return false;
+
+    AlphaEdgesList[NumAlphaEdges].pEntity = pEntity;
+    AlphaEdgesList[NumAlphaEdges].dist = dist;
+    AlphaEdgesList[NumAlphaEdges].alphaRef = alphaRef;
+    NumAlphaEdges++;
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)ALPHA_EDGES_OPAQUE_REF);
+    RenderOneNonRoad(pEntity);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)alphaRef);
+    return true;
+}
+
+// the second pass, for one entity: RenderOneNonRoad's lighting and culling round CEntity::Render's atomic alone
+static void RenderAlphaEdgesEntity(CEntity *pEntity)
+{
+    bool resetColours = pEntity->SetupLighting();
+    if (!pEntity->m_nFlags.bBackfaceCulled)
+        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+
+    pEntity->m_nFlags.bImBeingRendered = true;
+    if (CPostEffects::IsVisionFXActive())
+    {
+        if (CPostEffects::m_bNightVision)
+            CPostEffects::NightVisionSetLights();
+        if (CPostEffects::m_bInfraredVision)
+            CPostEffects::InfraredVisionSetLightsForDefaultObjects();
+        CPostEffects::FilterFX_StoreAndSetDayNightBalance();
+        RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+        CPostEffects::FilterFX_RestoreDayNightBalance();
+    }
+    else
+    {
+        RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    }
+    pEntity->m_nFlags.bImBeingRendered = false;
+
+    if (!pEntity->m_nFlags.bBackfaceCulled)
+        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    pEntity->RemoveLighting(resetColours);
+}
+
+#if defined(GTASA_RENDER_SETS)
+extern "C" const char *PortRenderSetSelected();  // port/windows/renderer/render_sets.cpp
+#endif
+
+// whether the second pass can use alpha to coverage: with multisampling (the Antialiasing setting's 2 and up), on the
+// ports' renderers (RWMBR's Vulkan, OpenGL and Metal, which take NVIDIA's D3D9 switch for it through
+// render_null.cpp's RwD3D9SetRenderState). PC's D3D9 driver has no standard one
+static bool AlphaEdgesCoverage()
+{
+#if defined(GTASA_RENDER_SETS)
+    if (strcmp(PortRenderSetSelected(), "d3d9") == 0)
+        return false;
+#elif !defined(PLATFORM_LINUX)
+    return false;
+#endif
+    return FrontEndMenuManager.m_PrefsAntiAliasing > 1;
+}
+
+// the second pass, after RenderFadingInEntities (and after RenderEverythingBarRoads where nothing else follows it,
+// Main.cpp's other caller), every queued entity from the farthest to the nearest. With multisampling on the ports'
+// renderers, once, with alpha to coverage: each texel covers as many of a pixel's samples as its alpha says, opaque,
+// with its depth, so overlapping translucent texels hide each other sample by sample, in any order (a leaf card behind
+// another, of the same mesh, shows through its soft edge), and the samples' average is the blend. Otherwise twice:
+// - its texels over ALPHA_EDGES_DEPTH_REF (half opaque and more), writing their depth, so a mostly opaque edge hides
+//   what's behind it whatever the order of the triangles: within one entity (hubst3_alpha's thousands of leaves) or
+//   between entities sorted by their centres it isn't the order of their pixels;
+// - then the fainter ones, down to PC's reference, without their depth: one that wrote it hid the fainter texels
+//   behind it drawn after it, as if nothing were behind.
+// Both with the depth test strictly less (D3D9's D3DRS_ZFUNC, which the ports' renderers take too), so a texel already
+// drawn at that depth, by the first pass or the half before, isn't blended again
+void CRenderer::RenderAlphaEdges()
+{
+    if (NumAlphaEdges == 0)
+        return;
+
+    qsort(AlphaEdgesList, NumAlphaEdges, sizeof(AlphaEdgesList[0]), AlphaEdgesFarthestFirst);
+
+    RwUInt32 savedAlphaRef = 0;  // the driver writes a RwUInt32
+    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &savedAlphaRef);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
+    if (AlphaEdgesCoverage())
+    {
+        static const RwUInt32 atoc = 'A' | ('T' << 8) | ('O' << 16) | ((RwUInt32)'C' << 24);  // MAKEFOURCC
+        RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, atoc);
+        RwUInt32 srcBlend = rwBLENDSRCALPHA, destBlend = rwBLENDINVSRCALPHA;  // the driver writes RwUInt32s
+        RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
+        RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+        for (int32 i = 0; i < NumAlphaEdges; i++)
+        {
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+            RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+        }
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(uintptr_t)srcBlend);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(uintptr_t)destBlend);
+        RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, 0);
+        RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)savedAlphaRef);
+        NumAlphaEdges = 0;
+        return;
+    }
+    for (int32 i = 0; i < NumAlphaEdges; i++)
+    {
+        RwUInt32 alphaRef = AlphaEdgesList[i].alphaRef > ALPHA_EDGES_DEPTH_REF ? AlphaEdgesList[i].alphaRef
+                                                                                : ALPHA_EDGES_DEPTH_REF;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)alphaRef);
+        RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+    }
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    for (int32 i = 0; i < NumAlphaEdges; i++)
+    {
+        if (AlphaEdgesList[i].alphaRef >= ALPHA_EDGES_DEPTH_REF)
+            continue;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+        RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+    }
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)savedAlphaRef);
+    NumAlphaEdges = 0;
 }
 
 void CRenderer::RenderEverythingBarRoads()
@@ -421,6 +664,12 @@ void CRenderer::RenderEverythingBarRoads()
             }
         }
 
+        // #5749: an entity with translucent texels draws its opaque ones here, the rest in RenderAlphaEdges
+        RwUInt32 alphaRef = 0;  // the driver writes a RwUInt32
+        RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+        if (RenderOpaqueTexelsFirst(pEntity, alphaRef, (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
+            continue;
+
         RenderOneNonRoad(pEntity);
     }
 
@@ -435,6 +684,7 @@ void CRenderer::RenderEverythingBarRoads()
     RwCameraEndUpdate(Scene.camera);
     Scene.camera->zShift = oldZShift;
     RwCameraBeginUpdate(Scene.camera);
+
 }
 
 void CRenderer::RenderFirstPersonVehicle()
