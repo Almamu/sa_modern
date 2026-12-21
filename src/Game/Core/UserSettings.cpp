@@ -416,6 +416,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingLookAheadMs",
      "Milliseconds ahead of a moving camera to stream in what will be in view, 0 to 5000 (2000 the default); 0 is"
      " PC's"},
+    {"Game", "StreamingKeepCurrentIpls",
+     "1 (the default) keeps the map's sections around a fast vehicle loaded as well as those ahead, 0 is PC's: only"
+     " those ahead, so above about 120 m/s one is dropped and loaded again with LOADCOL"},
     {"Game", "StreamingBigBuildingsInView",
      "1 (the default) streams in every big building and LOD on screen, 0 is PC's: only those ahead or close by"},
     {"Game", "ShowMissingAssets",
@@ -1165,6 +1168,7 @@ const NamedKey NamedKeys[] = {
     // #5721: Renderer.cpp's STREAMING_LOOK_AHEAD_MS
     {"StreamingLookAheadMs", "Game", "StreamingLookAheadMs", false, NamedKey::NUMBER, 0, 5000, "2000"},
     {"StreamingBigBuildingsInView", "Game", "StreamingBigBuildingsInView", false, NamedKey::BOOL, 0, 1, "1"},  // #5721
+    {"StreamingKeepCurrentIpls", "Game", "StreamingKeepCurrentIpls", false, NamedKey::BOOL, 0, 1, "1"},  // #5710
     // #5712: streaming.cpp's STREAMING_BUFFER_MOST_KB; 0 is PC's size, from the largest file
     {"ShowMissingAssets", "Game", "ShowMissingAssets", false, NamedKey::BOOL, 0, 1, "1"},  // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER, 0, 65536, "0"},
