@@ -41,7 +41,12 @@ class CVehicle;
 #define NUM_BUILDINGS 32000  // real name unknown; #5729: PC 13000; under 32767, IplDef's int16 firstBuilding/lastBuilding
 #define NUM_OBJECTS 350  // real name unknown
 #define NUM_DUMMIES 16000  // real name unknown; #5729: PC 2500
-#define NUM_COLMODELS 10150  // real name unknown
+// #5705: PC's 10150 held the map's collision with about 160 to spare: the models' CColModels (one per model with
+// collision, made as the map's collision files load) took about 9960 of it, and each loaded vehicle and ped model takes
+// one more. A vehicle limit above PC's let enough vehicle models in to fill it, a crash (new CColModel's NULL in
+// ClumpCollisionStreamRead). Each model info holds one CColModel at most, and ModelInfo.h's stores have 14874 model
+// infos in all, so 15000 can't be full
+#define NUM_COLMODELS 15000  // real name unknown; #5705: PC 10150
 #define NUM_TASKS 500  // real name unknown
 #define NUM_EVENTS 200  // real name unknown
 #define NUM_POINTROUTES 64  // real name unknown
