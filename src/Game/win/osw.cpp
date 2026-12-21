@@ -80,13 +80,9 @@
 // they're first touched, so they're defined here, ahead of the code, from the original's last (c92118) to its first
 // (c8cf68); the header constants, gamma and AllValidWinJoys follow them
 RwBool bMultipleMonitors; // real name unknown: named from its use in psSelectDevice (was unk_c92118)
-// real name unknown: nothing refers to them, named from their place (was unk_c9210c)
-RwUInt32 oswUnreferencedWords[3];
 RwUInt32 dwTimeStampLow; // real name unknown: named from its use in psSelectDevice (was unk_c92108)
 RwUInt32 dwTimeStampHigh; // real name unknown: named from its use in psSelectDevice (was unk_c92104)
-RwUInt32 oswUnreferencedWord2; // real name unknown: nothing refers to it, named from its place (was unk_c92100)
 static RwBool multiMonitor;
-RwUInt32 oswUnreferencedWord1; // real name unknown: nothing refers to it, named from its place (was unk_c920f8)
 // Android has these as GsubSysInfo, GnumSubSystems (not a monitor count, in spite of its label) and GcurSel
 RwInt32 uiAdapter;
 RwInt32 monitorCount;

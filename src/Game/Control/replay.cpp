@@ -76,16 +76,13 @@
 
 // The file's .bss in the reverse of the original's order (97f668-a430b0), as the precompiled header lays out what has no
 // initialiser last defined first (decompiling.md, "The order of a file's .bss"). What the globals are isn't known, so
-// they're named from their use; the unused ones nothing refers to are only where the original has bytes nothing names.
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// CReplay::Mode, the first of the file's .bss defined (was unk_a4308c, aUnusedA4308C)
+// they're named from their use. The placeholders that held the original's unnamed, unreferenced bytes are gone (#5752).
 enum
 {
     REPLAY_BUFFER_UNUSED,
     REPLAY_BUFFER_FULL,
     REPLAY_BUFFER_RECORDING,
 };
-uint32 aReplayUnusedByMode[3] = {0};
 uint8 CReplay::Mode;
 bool CReplay::bReplayEnabled = true;
 uint8 CReplay::Buffers[REPLAY_NUM_BUFFERS][REPLAY_BUFFER_SIZE];
@@ -116,23 +113,14 @@ uint8 PlaybackCamMode;  // TriggerPlayback's first four arguments
 // real name unknown: named from its use: CReplay::TriggerPlayback's CamY (was unk_97fb28)
 // real name unknown: named from its use: CReplay::TriggerPlayback's CamZ (was unk_97fb24)
 float PlaybackCamX, PlaybackCamY, PlaybackCamZ;
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// PlaybackCamZ (was unk_97fb10, aUnused97FB10)
-uint32 aReplayUnusedByPlaybackCam[5];
 // real name unknown: named from its use: only cleared, in CReplay::Init (was unk_97fb0c, nUnusedInit1)
 // real name unknown: named from its use: only cleared, in CReplay::Init (was unk_97fb08, nUnusedInit2)
 // real name unknown: named from its use: only cleared, in CReplay::Init (was unk_97fb04, nUnusedInit3)
 // real name unknown: named from its use: only cleared, in CReplay::Init (was unk_97fb00, nUnusedInit4)
 uint32 nReplayClearedByInit1, nReplayClearedByInit2, nReplayClearedByInit3, nReplayClearedByInit4;
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// CReplay::pStoredCam (was unk_97fafc, nUnused97FAFC)
-uint32 nReplayUnusedByStoredCam;
 uint8 *CReplay::pStoredCam;
 // real name unknown: named from its use: only cleared, in CReplay::Init (was unk_97faf4, nUnusedInit5)
 uint32 nReplayClearedByInit5;
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// StoredGameClockHours (was unk_97faf0, nUnused97FAF0)
-uint32 nReplayUnusedByStoredClock;
 // real name unknown: kept by CReplay::StoreStuffInMem for RestoreStuffFromMem (was unk_97faef)
 // real name unknown: kept by CReplay::StoreStuffInMem for RestoreStuffFromMem (was unk_97faee)
 uint8 StoredGameClockHours, StoredGameClockMinutes;
@@ -182,21 +170,12 @@ Int32 aStoredNumGang[NUM_GANGS];
 Int32 StoredNumDealers, StoredTotalCarPassengerPeds, StoredTotalCivPeds, StoredTotalGangPeds, StoredTotalPeds, StoredTotalMissionPeds;
 int32 CReplay::m_PedPoolConversion[NUM_PEDS];
 int32 CReplay::m_VehiclePoolConversion[NUM_VEHICLES];
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// CReplay::m_VehiclePoolConversion (was unk_97f67c, nUnused97F67C)
-uint32 nReplayUnusedByPoolConversion;
 // real name unknown: named from its use: what the replay camera looks at (was unk_97f678)
 // real name unknown: named from its use: what the replay camera looks at (was unk_97f674)
 // real name unknown: named from its use: what the replay camera looks at (was unk_97f670)
 float PlaybackCamTargetX, PlaybackCamTargetY, PlaybackCamTargetZ;  // what the replay camera looks at, z first
 // real name unknown: named from its use in CReplay::ProcessLookAroundCam, set from the camera packet (was unk_97f66d)
 bool8 bLookAroundCamDisabled;
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place by
-// bLookAroundCamDisabled (was unk_97f66c, bUnused97F66C)
-bool8 bReplayUnusedByLookAroundCam;
-// real name unknown: nothing refers to it: a placeholder for what the original has there, named from its place at
-// the start of the file's .bss (was unk_97f668, nUnused97F668)
-uint32 nReplayUnusedBssStart;
 // Copying it here is what emits CPlayerInfo's and CPlayerPedData's implicit operator=s (45def0 and 45c4b0), both
 // moved in the cracked exe. CPlayerInfo's is equivalent: it differs only in base and index swapped in m_skinName's copy
 // loop (45e1b6). It isn't dual (solo35, checked again by hd19 on 2026-11-18): Steam's 462910 (certain) copies a byte at

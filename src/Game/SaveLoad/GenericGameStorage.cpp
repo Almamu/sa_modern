@@ -44,7 +44,6 @@ char CGenericGameStorage::ms_ValidSaveName[MAX_PATH] = {0};
 bool JustLoadedDontFadeInYet = false;
 bool StillToFadeOut = false;
 uint32 TimeStartedCountingForFade = 0;
-int32 genericGameStorageUnreferencedWord = 0; // real name unknown: nothing refers to it, named from its place (was c16ee4)
 uint8 *CGenericGameStorage::ms_WorkBuffer = NULL;
 uint32 CGenericGameStorage::ms_WorkBufferPos = 0;
 s_native CGenericGameStorage::ms_FileHandle = 0;

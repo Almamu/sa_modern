@@ -364,11 +364,6 @@ CIdleCam gIdleCam;
 // the DWARF's lines 1535-1826 (BOAT_1STPERSON_* to ACQUIRED_FREEAIM_STATIC_LIM_B), in its order, as PC's .data has them
 // (8cc494-8cc53c). The rest of the camera's initialised data follows them in the .data, in Android's order, ahead of
 // SetCamCollisionVarDataSet
-// real name unknown: two floats between gDWLastModeForCineyCam and BOAT_1STPERSON_LR_OFFSETZ that nothing on PC reads
-// (was unk_8cc48c)
-float fUnusedCamData1 = 30.0f;
-// real name unknown: as fUnusedCamData1 (was unk_8cc490)
-float fUnusedCamData2 = 0.001f;
 float BOAT_1STPERSON_LR_OFFSETZ = 0.2f;
 float BOAT_1STPERSON_L_OFFSETX = 0.7f;
 float BOAT_1STPERSON_R_OFFSETX = 0.3f;
@@ -656,9 +651,6 @@ float DEADCAM_HEIGHT_RATE = 0.04f;
 float DEADCAM_WAFT_AMPLITUDE = 2.0f;
 float DEADCAM_WAFT_RATE = 600.0f;
 float DEADCAM_WAFT_TILT_AMP = -0.35f;
-// real name unknown: a float between DEADCAM_WAFT_TILT_AMP and fAvoidProbTimerDamp that nothing on PC reads
-// (was unk_8cc818)
-float fUnusedCamData3 = 1.0f;
 
 float fAvoidProbTimerDamp = 0.9f;
 float fAvoidTweakFOV = 1.15f;
@@ -767,8 +759,6 @@ int32 gDWCineyCamEndTime = -1;
 int32 gDWCamMaxDurationMs[9] = {20000, 10000, 5000, 10000, 1, 1, 12000, 7000, 5000};
 float gMovieCamMinDist[9] = {3.0f, 3.0f, 1.0f, 3.0f, 5.0f, 3.0f, 3.0f, 3.0f, 3.0f};
 float gMovieCamMaxDist[9] = {185.0f, 100.0f, 100.0f, 100.0f, 30.0f, 30.0f, 100.0f, 100.0f, 100.0f};
-// real name unknown: ten floats after gMovieCamMaxDist that nothing on PC reads (was the end of unk_8ccbf0)
-float fUnusedCamData4[10] = {0.1f, 1.5f, 0.025f, 0.09f, 0.15f, 0.02f, 0.05f, 0.25f, 0.97f, 0.3f};
 
 // The float literals left bare in this file are tuning (forces, speeds, distances, times, scales) and arithmetic, most
 // used once with no meaning beyond it. Android's Camera.cpp has 769 of their 789 values as literals too, and no name is
@@ -8934,14 +8924,6 @@ bool CCam::ProcessArrestCamTwo()
     return true;
 }
 
-// PC-only data CamControl reads, with no names in Android (nCarCamStartMode is defined with the camera's data, ahead of
-// SetCamCollisionVarDataSet)
-// real name unknown: declared with CCamera::CamControl's data, nothing reads it (was unk_8ccf04)
-extern float fUnusedCamControl1;  // 4
-// real name unknown: declared with CCamera::CamControl's data, nothing reads it (was unk_8ccf08)
-extern float fUnusedCamControl2;  // 3
-// real name unknown: declared with CCamera::CamControl's data, nothing reads it (was unk_b6f0fc)
-extern float fUnusedCamControl3;
 
 void CIdleCam::Run()
 {
