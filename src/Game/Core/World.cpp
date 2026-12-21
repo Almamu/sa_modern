@@ -2881,10 +2881,6 @@ float CWorld::FindLowestZForCoord(float x, float y)
     return TestColPoint.GetPosition().z;
 }
 
-void CWorld::CheckBlockListIntegrity()
-{
-}
-
 void CWorld::RemoveReferencesToDeletedObject(CEntity *pToBeDeletedEntity)
 {
     CPedPool &PedPool = CPools::GetPedPool();
@@ -4106,14 +4102,6 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
             }
         }
     }
-}
-
-void CWorld::HandleCollisionZoneChange(eLevelName OldZone, eLevelName NewZone)
-{
-}
-
-void CWorld::DoZoneTestForChaser(CPhysical *pPhysical)
-{
 }
 
 void CWorld::StopAllLawEnforcersInTheirTracks()

@@ -7312,12 +7312,6 @@ bool8 CVehicle::DoTailLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRi
     return isLightOn && !forcedOff;
 }
 
-// empty, as Android's; nothing calls it (6d56a0)
-void CVehicle::DoReverseLightEffect(int32 lightId, CMatrix &matVehicle, bool8 isRight, bool8 forcedOff,
-                                    uint32 nLightFlags, bool8 lightsOn)
-{
-}
-
 // (hb, 2026-11-17) MATCHES (DoHeadLightEffect's chained colours above, #3027). Read with a logging C2 that also prints
 // the free registers of each dropped range: dotProd's integer range still had ebx when it was dropped. It went in a
 // hand-back when the second corona's colG piece (prio 34, colG's copy of colR) took ebp, together with lightFxId2 and

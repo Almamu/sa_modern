@@ -171,7 +171,6 @@ public:
     // (5a4120, in ClothesBuilder.cpp's run) is mov eax, [ms_streamingBufferSize] / shl eax, 0Ch
     static int32 GetStreamingBufferSize() { return ms_streamingBufferSize << 12; }
     static bool IsVeryBusy();
-    static void DeleteFarAwayRwObjects(const CVector &posn);
     static void DeleteAllRwObjects();
     static void DeleteRwObjectsAfterDeath(const CVector &posn);
     static void AddModelsToRequestList(const CVector &posn, uint32 reqFlag);
@@ -197,7 +196,6 @@ public:
     static void MakeSpaceFor(int32 bytes);
     static void ImGonnaUseStreamingMemory();
     static void IHaveUsedStreamingMemory();
-    static void UpdateMemoryUsed();
     static void RemoveBigBuildings();
     static void RequestBigBuildings(const CVector &posn);
     static void RemoveBuildingsNotInArea(int32 area);
@@ -324,8 +322,6 @@ public:
     static uint32 LargestEntryInImage(const char *pImageName);
     static void AllocateStreamingBuffer(int32 sectors);
     static void FitStreamingBuffer(const char *pImageName);
-    static void RemoveModelsNotVisibleFromCullzone();
-    static void RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list);
     static int32 GetCdImageOffset(int32 cdPosn);
     static int32 GetNextFileOnCd(int32 cdPosn, bool bUsePriority);
     static bool ProcessLoadingChannel(int32 ch);

@@ -140,7 +140,6 @@ public:
     static void SetStorageFailed(bool bFailed) { ms_bFailed = bFailed; }
     static bool GetStorageFailed() { return ms_bFailed; }
     static bool RestoreForStartLoad();
-    static void InitNewSettingsAfterLoad();
     static void DoGameSpecificStuffBeforeSave();
     static void MakeValidSaveName(int SlotNumber);
     static void InitRadioStationPositionList();

@@ -1155,10 +1155,6 @@ void CCutsceneMgr::SetCutsceneAnimToLoop(const char *pName)
     pAnim->SetFlag(ABA_FLAG_ISLOOPED);
 }
 
-void CCutsceneMgr::SetHeadAnim(const char *pName, CObject *pObject)
-{
-}
-
 void CCutsceneMgr::AttachObjectToBone(CObject *pObject, CObject *pParent, int32 boneId)
 {
     RpClump *pClump = (RpClump *)pParent->GetRwObject();

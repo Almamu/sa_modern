@@ -386,12 +386,8 @@ void CGame::ReInitGameObjectVariables()
     CPad::GetPad(1)->Clear(true, true);
 }
 
-void CGame::ReloadIPLs()
-{
-}
-
 // FAKEMATCH (#4398): from here to CanSeeWaterFromCurrArea the definitions are in Android's order (Game.cpp:461-1057),
-// with three invented dead references (in TidyUpMemory, EmptyGameFunction and DrasticTidyUpMemory) that hold them the
+// with invented dead references (in TidyUpMemory and DrasticTidyUpMemory; a third was in EmptyGameFunction, gone with it) that hold them the
 // rounds the original's Game.obj shows (53c500..53c830, around the std::vector<const CTask *> instances; tpl, #3750
 // 7258887293). PC's bodies have nothing of their own that could hold them.
 void CGame::ShutDownForRestart()
@@ -853,15 +849,6 @@ void CGame::TidyUpMemory(bool bMoveTextures, bool bWait)
         D3DPoolsReleaseTextures(GAME_TIDY_UP_NUM_TEXTURES);
         D3DPoolsReleaseIndexBuffers(GAME_TIDY_UP_NUM_INDEX_BUFFERS);
     }
-}
-
-// PC-only stub with no name or use in any source (was FAKEMATCH #2911; closed as unimprovable, maintainer 2026-11-19)
-// EmptyGameFunction is written as a free function with an invented name: nothing in the exe
-// refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void EmptyGameFunction() // real name unknown: an empty function nothing calls (was sub_53C530)
-{
-    if (0)
-        CGame::CanSeeOutSideFromCurrArea();  // FAKEMATCH (#4398)
 }
 
 bool CGame::CanSeeOutSideFromCurrArea()

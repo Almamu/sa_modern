@@ -801,11 +801,6 @@ float fUnusedCamData4[10] = {0.1f, 1.5f, 0.025f, 0.09f, 0.15f, 0.02f, 0.05f, 0.2
 // how fast CamControl's smoothed car and ped zoom distances follow their targets, a time step
 #define CAM_ZOOM_SMOOTH_RATE 0.12f
 
-// Android defines it right after gIdleCam; its bare `ret` (509a20) follows ~CIdleCam's copy (509a10)
-void CheckValidCam()
-{
-}
-
 bool bIsLampPost(int32 idx)
 {
     return idx == miLamppost1 || idx == miLamppost2 || idx == miLamppost3 || idx == miBollardlight ||
@@ -5084,10 +5079,6 @@ float CCamera::GetPositionAlongSpline()
     return m_fPositionAlongSpline;
 }
 
-void CCamera::InitialiseCameraForDebugMode()
-{
-}
-
 float CCamera::CalculateGroundHeight(uint32 nBoundBoxPos)
 {
     static float fGroundHeight;
@@ -5437,10 +5428,6 @@ bool CameraObscuredByWaterLevel()
     if (LocalWaterHeight < pCamPos->z)
         return false;
     return true;
-}
-
-void CCamera::ProcessObbeCinemaCameraPed()
-{
 }
 
 void CCamera::ProcessWideScreenOn()
@@ -7636,58 +7623,6 @@ float WaveFunc(float val, float min, float max, float freq)
     return y;
 }
 
-// EmptyCamFunction1 to EmptyCamFunction14 have invented names, as CCam members (Camera.h says why; real names unknown, was
-// nullsub_292 to nullsub_301, nullsub_303 to nullsub_305 and nullsub_307,
-// was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling 1, maintainer 2026-11-20 on #3296);
-// 50e3c0 is taken for ProcessBetaForCar, the DWARF's one undefined CCam member that pops three arguments, as it does
-void CCam::EmptyCamFunction1(int32, int32, int32, int32)
-{
-}
-
-
-void CCam::EmptyCamFunction2(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction3()
-{
-}
-
-void CCam::EmptyCamFunction4(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction5(int32)
-{
-}
-
-void CCam::EmptyCamFunction6(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction7(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction8(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction9(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction10(int32, int32, int32, int32)
-{
-}
-
-// Still a free function, real name unknown: an empty function nothing calls (was nullsub_302; was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling
-// 1, maintainer 2026-11-20 on #3296): three of the DWARF's undefined CCam members pop two arguments
-// (SaveRoutine, LoadRoutine, WorkOutCamHeightWeeCar), and as a placeholder member its 3 would take the count past
-// ControllerConfig's and Stats' windows
-void __stdcall EmptyCameraFunction(int, int)
-{
-}
 
 bool CCam::IsTargetInWater(const CVector &CamPos)
 {
@@ -8987,26 +8922,6 @@ void CCam::Process_SpecialFixedForSyphon(const CVector &ThisCamsTarget, float Ta
             pPed->UpdateRwMatrix();
         }
     }
-}
-
-void CCam::EmptyCamFunction11(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction12(int32, int32, int32, int32)
-{
-}
-
-void CCam::EmptyCamFunction13(int32, int32, int32, int32)
-{
-}
-
-void CCam::ProcessBetaForCar(const CVector &, float, float)
-{
-}
-
-void CCam::EmptyCamFunction14()
-{
 }
 
 Int8 CCamera::ShouldPedControlsBeRelative()

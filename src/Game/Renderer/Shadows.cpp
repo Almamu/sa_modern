@@ -750,10 +750,6 @@ void CShadows::StoreRealTimeShadow(CPhysical *pPhysical, float ShadowDisplacemen
     }
 }
 
-void CShadows::StoreShadowForTree(CEntity *pTree)
-{
-}
-
 // PC starts with AreStencilShadowsEnabled, which Android doesn't have, and the displacements' bracket closes after the half length
 // (-(Length * 0.5f) * sun) where Android's goes round the whole product: with a bracket round the product cl has a
 // bracket pseudo-instruction between each fmul and its fchs, which holds the x87 chain back in the scheduler and lets
@@ -2209,10 +2205,6 @@ void CStaticShadow::Free()
     }
     pFirstBunch = NULL;
     ID = 0;
-}
-
-void CShadows::PrintDebugPoly(CVector *pVect1, CVector *pVect2, CVector *pVect3)
-{
 }
 
 void CShadows::CalcPedShadowValues(CVector UnitVecToLight, float *pShadowFrontX, float *pShadowFrontY,

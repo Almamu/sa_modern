@@ -88,10 +88,6 @@ void SetLightsWithTimeOfDayColour(RpWorld *world)
     }
 }
 
-void LightsEnable(RwBool enable)
-{
-}
-
 RpWorld *LightsDestroy(RpWorld *world)
 {
     Int16 ExtraDirNum;

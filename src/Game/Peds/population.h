@@ -216,7 +216,6 @@ public:
     static void FindCollisionZoneForCoors(CVector *, Int32 *, eLevelName *);
     static bool IsPointInSafeZone(CVector *);
     static void FindClosestZoneForCoors(CVector *, Int32 *, eLevelName, eLevelName);
-    static void DealWithZoneChange(eLevelName OldLevel, eLevelName NewLevel, bool bAtStart);
     static Int32 GeneratePedsAtAttractors(CVector Coors, float minRad, float maxRad, float minRadClose,
                                           float maxRadClose, int32 decisionMaker, Int32 NumToCreate);
     static bool8 AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect, CVector effectPos, class CEntity *pEntity,

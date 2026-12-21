@@ -213,10 +213,6 @@ CPlayerInfo CReplay::PlayerInfo;
 // Defined after IsThisVehicleUsedInRecording (below), and DealWithNewPedPacket calls it first
 void RestorePlayerClothes(CPedClothesDesc *pClothes, CPacketPlayerClothes *pPacket);
 
-void PrintElementsInPtrList()
-{
-}
-
 bool HasAnimGroupLoaded(AssocGroupId groupId)
 {
     CAnimBlock *pAnimBlock = CAnimManager::GetAnimBlendAssoc(groupId)->GetAnimBlock();

@@ -51,7 +51,6 @@ private:
     static bool32 m_bFlushSpriteBufferSwitchZTest;
 public:
     static void Initialise();
-    static void Draw3DSprite(float x, float y, float z, float sizeX, float sizeY, float r, float g, float b, float a);
     static bool CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, float *pScaleY, bool ClipFarPlane,
                                 bool ClipNearPlane);
     static float CalcHorizonCoors();

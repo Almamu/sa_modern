@@ -576,18 +576,6 @@ void CPad::StartShake_Train(float X, float Y)
     }
 }
 
-// Was FAKEMATCH #2913; accepted as class ST under the naming rule and ruling 1, maintainer 2026-11-20 on #3296. fm2
-// named both from libGTASA's Pad.o (53fb40 = CPad::ProcessPCSpecificStuff, 541a60 = static
-// CPad::UpdatePadsTillStable). Pad.h declares ProcessPCSpecificStuff since #3795 (a payment), so its body is
-// CPad's here (was nullsub_330); taking ReturnTrue as a CPad member still needs UpdatePadsTillStable's static
-// declaration there (+1 in every unit: crX's cwpredict on main 7d6acca58 has Camera.cpp's 51a740 differ, room -11..+0,
-// and no backed Camera payment fits, blk2).
-// ReturnTrue is written as a free function with an invented name: nothing in the exe refers to it, so its class, name
-// and parameters are unknown, and only its address puts it here.
-void CPad::ProcessPCSpecificStuff()
-{
-}
-
 void CPad::StopShaking(Int16 PadNum)
 {
 }

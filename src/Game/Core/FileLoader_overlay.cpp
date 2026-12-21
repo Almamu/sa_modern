@@ -368,10 +368,6 @@ void CFileLoader::LoadObjectTypes(const char *pFilename)
     CFileMgr::CloseFile(id);
 }
 
-void CFileLoader::ReloadObjectTypes(const char *pFilename)
-{
-}
-
 void CFileLoader::ReloadPaths(const char *pFilename)
 {
     enum IDELoadingStatus
@@ -1538,10 +1534,6 @@ void MatchAllModelStrings()
     CModelInfo::GetModelInfoUInt16("k_poolballcue", &MI_POOL_CUE_BALL);
     CModelInfo::GetModelInfoUInt16("punchbagnu", &miPunchbagnu);
     CModelInfo::GetModelInfoUInt16("imy_bbox", &miImyBbox);
-}
-
-void MatchModelStringUint16(char *pName, UInt16 ModelIndex)
-{
 }
 
 int32 CFileLoader::LoadVehicleObject(const char *pLine)

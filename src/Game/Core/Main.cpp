@@ -131,27 +131,10 @@ uint8 MainUnusedData[2] = {1, 1};
 bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue, Int16 BottomRed, Int16 BottomGreen,
                                    Int16 BottomBlue, Int16 alpha);
 
-// PC-only stubs with no name or use in any source (was FAKEMATCH #2912; closed as unimprovable, maintainer 2026-11-19)
-// EmptyMainFunction2 and EmptyMainFunction3 are written as free functions with
-// invented names:
-// nothing in the exe refers to any of them, so their class, names and parameters are unknown, and only their addresses
-// put them here. The first, 53d480, is Draw.h's CDraw::InitialiseFog (called from somewhere in Main.cpp)
-void EmptyMainFunction2() // real name unknown: an empty function nothing calls (was sub_53D5D0)
-{
-}
-
-void EmptyMainFunction3() // real name unknown: an empty function nothing calls (was sub_53D5E0)
-{
-}
-
 void IdleThread(void *pData)
 {
     while (true)
         ;
-}
-
-void CreateIdleThread()
-{
 }
 
 RwBool RwGrabScreen(RwCamera *camera, RwChar *filename)
@@ -256,10 +239,6 @@ bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue, 
     CClouds::RenderSkyPolys();
 
     return true;
-}
-
-void PrintMetrics()
-{
 }
 
 void DoRWStuffEndOfFrame()
@@ -532,14 +511,6 @@ void LoadingScreen(const char *pMsg, const char *pMsg2, const char *pSplashName)
     CLoadingScreen::NewChunkLoaded();
 }
 
-void PrintRwUsageInfo()
-{
-}
-
-void MemoryCardVersionCheck()
-{
-}
-
 void TheGame()
 {
     printf("Into TheGame!!!\n");
@@ -645,10 +616,6 @@ void RenderScene()
     }
 
     RenderStencilShadows();
-}
-
-void RenderDebugShit()
-{
 }
 
 void RenderEffects()

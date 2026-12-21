@@ -33,10 +33,6 @@ void CSprite::Initialise()
 {
 }
 
-void CSprite::Draw3DSprite(float x, float y, float z, float sizeX, float sizeY, float r, float g, float b, float a)
-{
-}
-
 bool CSprite::CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX, float *pScaleY, bool ClipFarPlane,
                               bool ClipNearPlane)
 {

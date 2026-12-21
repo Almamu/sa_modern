@@ -301,10 +301,6 @@ public:
     void SetDrunkInputDelay(Int32 FrameDelay);
     void StartShake(Int16 Duration, UInt8 Frequency, UInt32 DelayAfterThisOne);
     void StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y, float Z);
-    // Android's Pad.h:276 and libGTASA's DWARF, after StartShake_Distance: a payment for
-    // UserTrackSkipButtonJustPressed's inline body (#3751). Its body is Pad.cpp's at 53fb40 (was
-    // nullsub_330)
-    void ProcessPCSpecificStuff();
     int16 GetLeftStickX() { return NewState.LeftStickX; }
     int16 GetLeftStickY() { return NewState.LeftStickY; }
     int16 GetRightStickX() { return NewState.RightStickX; }

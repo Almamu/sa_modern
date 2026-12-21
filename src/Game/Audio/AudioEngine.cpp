@@ -458,10 +458,6 @@ Bool8 CAudioEngine::IsVehicleRadioActive()
     return AERadioTrackManager.IsVehicleRadioActive();
 }
 
-void CAudioEngine::PlayRadioAnnouncement(UInt32 AnnouncementID)
-{
-}
-
 void CAudioEngine::PreloadCutsceneTrack(Int16 TrackID, Bool8 bWaitForPreload)
 {
     if (IsRadioOn())

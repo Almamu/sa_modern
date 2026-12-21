@@ -1997,6 +1997,3 @@ void CPostEffects::UnderWaterRipple(RwRGBA col, float xoffset, float yoffset, in
     ImmediateModeRenderStatesReStore();
 }
 
-void CPostEffects::UnderWaterRippleFadeToFX()
-{
-}

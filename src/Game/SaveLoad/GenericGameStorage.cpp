@@ -321,10 +321,6 @@ void CGenericGameStorage::DoGameSpecificStuffBeforeSave()
     CGame::TidyUpMemory(true, false);
 }
 
-void CGenericGameStorage::InitNewSettingsAfterLoad()
-{
-}
-
 bool CGenericGameStorage::RestoreForStartLoad()
 {
     return false;

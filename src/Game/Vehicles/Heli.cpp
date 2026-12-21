@@ -983,13 +983,6 @@ void CHeli::AddHeliSearchLight(const CVector &vecSource, const CVector &vecDest,
     NumberOfSearchLights++;
 }
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2924; closed as unimprovable, maintainer 2026-11-19)
-// EmptyHeliFunction is written as a free function with an invented name: nothing in the
-// exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void EmptyHeliFunction() // real name unknown: an empty function nothing calls (was nullsub_428)
-{
-}
-
 void CHeli::RenderAllHeliSearchLights()
 {
     UInt8 loop;

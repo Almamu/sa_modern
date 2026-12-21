@@ -72,10 +72,6 @@ uint64 GetMillisecondTime()
     return RsTimer();
 }
 
-void SetupPerformanceCounters()
-{
-}
-
 void CTimer::Initialise()
 {
     LARGE_INTEGER frequency;

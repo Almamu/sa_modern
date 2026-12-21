@@ -73,10 +73,6 @@ bool8 CCustomRoadsignMgr::RenderTest(const CVector &campos)
     return TRUE;
 }
 
-void CCustomRoadsignMgr::DebugDrawInternalTexture()
-{
-}
-
 static RpMaterial *SetTextureMatCB(RpMaterial *pMaterial, void *pData)
 {
     RwTexture *pNewTexture = (RwTexture *)pData;
