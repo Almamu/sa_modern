@@ -506,9 +506,9 @@ void CHud::PrintBreathForPlayer(Int32 player, Int32 x, Int32 y)
 }
 
 // PC-only stubs with no name or use in any source (was FAKEMATCH #2917; closed as unimprovable, maintainer 2026-11-19)
-// nullsub_344 and nullsub_345 are written as free functions with their placeholder names: nothing in the exe refers to
+// EmptyHudFunction1 and EmptyHudFunction2 are written as free functions with invented names: nothing in the exe refers to
 // either, so their class, names and parameters are unknown, and only their addresses put them here.
-void nullsub_344()
+void EmptyHudFunction1() // real name unknown: an empty function nothing calls (was nullsub_344)
 {
 }
 
@@ -843,7 +843,7 @@ void CHud::DrawRadar()
     CRadar::DrawBlips();
 }
 
-void nullsub_345()
+void EmptyHudFunction2() // real name unknown: an empty function nothing calls (was nullsub_345)
 {
 }
 

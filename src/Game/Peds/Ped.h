@@ -583,7 +583,7 @@ public:
                              eWeaponType nWeaponType);
     void DettachPedFromEntity();
     void Undress(char *ModelFilename);
-    void nullsub_367(int32);
+    void EmptyPedFunction(int32);  // real name unknown: an empty member nothing calls (was nullsub_367)
     void Dress();
     void UpdateStatEnteringVehicle();
     void UpdateStatLeavingVehicle();

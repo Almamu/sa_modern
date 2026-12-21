@@ -4904,10 +4904,10 @@ bool CPed::IsAlive() const
 }
 
 // PC-only stub with no name or use in any source (was FAKEMATCH #2920; closed as unimprovable, maintainer 2026-11-19)
-// nullsub_367 keeps its placeholder name: nothing in the exe refers to it. It sits between IsAlive
+// EmptyPedFunction has an invented name: nothing in the exe refers to it. It sits between IsAlive
 // and UpdateStatEnteringVehicle, where Android's Ped.cpp has nothing, so it's taken for a CPed member clang dropped
 // from the DWARF as unused; its name and parameter are unknown
-void CPed::nullsub_367(int32)
+void CPed::EmptyPedFunction(int32) // real name unknown: an empty member nothing calls (was nullsub_367)
 {
 }
 

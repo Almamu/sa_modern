@@ -270,12 +270,13 @@ static CColModel TestBladeCol;
 static CCollisionData TestBladeColData;
 static CColSphere TestBladeColSphere;
 
-// a random value from lo to hi in steps of 1/10000, lo added last (placeholder name). libGTASA's rows put all of
+// a random value from lo to hi in steps of 1/10000, lo added last. libGTASA's rows put all of
 // vel.z's right-hand side (Vehicle.cpp:6994, the rand, the modulo, both multiplies and the add of 0) at its first
 // column, 15, a macro's (docs/decompiling.md, macros in the columns); Android has it expanded, `(rand() % 10000) *
 // 0.0001f * 0.8f + 0.0f`. Its own brackets are the two pairs the WS_SPINNING case's stores need (below), as fx.cpp's
 // FxRandomRange's are there
-#define UNK_MACRO_6DE880(lo, hi) (((rand() % 10000) * 0.0001f) * ((hi) - (lo)) + (lo))
+// real name unknown: named from what it computes, in CVehicle::AddSingleWheelParticles (was UNK_MACRO_6DE880)
+#define RANDOM_IN_RANGE(lo, hi) (((rand() % 10000) * 0.0001f) * ((hi) - (lo)) + (lo))
 
 // The float literals left bare in this file are tuning (forces, speeds, distances, times, scales) and arithmetic, most
 // used once with no meaning beyond it. Android's Vehicle.cpp has 422 of their 422 values as literals too, and no name
@@ -4823,7 +4824,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState, uint32 nWheelS
             // the macro's inner pair of brackets keeps the two factors apart, and its outer pair leaves the
             // pseudo-instruction that puts the three colour stores below a cycle ahead of the integer instructions they
             // share cycles with
-            vel.z = UNK_MACRO_6DE880(0.0f, 0.8f);
+            vel.z = RANDOM_IN_RANGE(0.0f, 0.8f);
             fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
             fxMults.m_red = fxMults.m_green = fxMults.m_blue * 0.9f;
             g_fx.m_fxSysSmoke2->AddParticle(pVecPos, &vel, 0.0f, &fxMults, FX_NO_ZROT, m_lightingFromCollision,
