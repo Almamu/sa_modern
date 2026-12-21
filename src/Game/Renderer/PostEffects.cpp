@@ -855,7 +855,7 @@ void CPostEffects::Render()
 
     static bool8 m_SavePhotoInGallery;
     static bool8 done_wait_one_frame;
-    if (CWeapon::ms_bTakePhoto && FrontEndMenuManager.m_field5f)
+    if (CWeapon::ms_bTakePhoto && FrontEndMenuManager.m_bActivateSaveMenu)
     {
         CWeapon::ms_bTakePhoto = false;
         m_bSavePhotoFromScript = false;
@@ -897,7 +897,7 @@ void CPostEffects::Render()
             CFileMgr::SetDir("");
         }
         CTimer::Resume();
-        if (!FrontEndMenuManager.m_field33)
+        if (!FrontEndMenuManager.m_bWantsToOpenMenu)
         {
             CSpecialFX::TriggerCameraFlash();
         }

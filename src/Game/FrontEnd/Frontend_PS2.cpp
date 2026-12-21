@@ -96,14 +96,14 @@ static const PS2Page PS2Pages[] = {
       SCR_MAIN,
       0,
       {
-          {MENUOPT_SCROLL_STATS, "FES_PLA", TI_OPTION, 0, 0, 57, 120, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_MON", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_WEA", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_CRI", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_GAN", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_ACH", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_MIS", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SCROLL_STATS, "FES_MSC", TI_OPTION, 0, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_SCROLL_STATS, "FES_PLA", TI_OPTION, 0, 57, 120, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_MON", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_WEA", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_CRI", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_GAN", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_ACH", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_MIS", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_SCROLL_STATS, "FES_MSC", TI_OPTION, 0, 0, 0, MENU_ALIGN_LEFT},
       }}},
     // the PS2's 1: load, start and delete a game (PC's screens for each: the save files), and PC's Quit Game
     {SCR_GAME,
@@ -111,10 +111,10 @@ static const PS2Page PS2Pages[] = {
       SCR_MAIN,
       1,
       {
-          {MENUOPT_JUMP, "FES_LOA", TI_ENTER, SCR_LOADGAME, 0, 57, 150, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_CHOOSE_NEWGAME, "FES_NGA", TI_ENTER, SCR_NEWGAME, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FES_DEL", TI_ENTER, SCR_DELETEGAME, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FEP_QUI", TI_ENTER, SCR_QUIT, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FES_LOA", TI_ENTER, SCR_LOADGAME, 57, 150, MENU_ALIGN_LEFT},
+          {MENUOPT_CHOOSE_NEWGAME, "FES_NGA", TI_ENTER, SCR_NEWGAME, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FES_DEL", TI_ENTER, SCR_DELETEGAME, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FEP_QUI", TI_ENTER, SCR_QUIT, 0, 0, MENU_ALIGN_LEFT},
       }}},
     // the PS2's 2 and 5: no rows
     {SCR_BRIEF, {"FEH_BRI", SCR_MAIN, 2}},
@@ -126,12 +126,12 @@ static const PS2Page PS2Pages[] = {
       SCR_MAIN,
       5,
       {
-          {MENUOPT_SLIDER_MUSICVOLUME, "FEA_MUS", TI_OPTION, SCR_AUDIO, 0, 57, 95, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_SLIDER_SFXVOLUME, "FEA_SFX", TI_OPTION, SCR_AUDIO, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_BASS, "FEA_BAS", TI_OPTION, SCR_AUDIO, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_AUTO_RETUNE, "FEA_ART", TI_OPTION, SCR_AUDIO, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FEA_TIT", TI_ENTER, SCR_AUDIO_MP3, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_CHANNEL, "FEA_RSS", TI_OPTION, SCR_AUDIO, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_SLIDER_MUSICVOLUME, "FEA_MUS", TI_OPTION, SCR_AUDIO, 57, 95, MENU_ALIGN_LEFT},
+          {MENUOPT_SLIDER_SFXVOLUME, "FEA_SFX", TI_OPTION, SCR_AUDIO, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_ONOFF_BASS, "FEA_BAS", TI_OPTION, SCR_AUDIO, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_AUTO_RETUNE, "FEA_ART", TI_OPTION, SCR_AUDIO, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FEA_TIT", TI_ENTER, SCR_AUDIO_MP3, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_CHANNEL, "FEA_RSS", TI_OPTION, SCR_AUDIO, 0, 0, MENU_ALIGN_LEFT},
       }}},
     // the PS2's 4: Display. Its rows (Brightness, Subtitles, Radar, HUD and Language; its Widescreen, always on here
     // (#5554), and Screen Position aren't taken) are on Display's pages since #5683 (the user's layout, 2026-12-14),
@@ -142,11 +142,11 @@ static const PS2Page PS2Pages[] = {
       SCR_MAIN,
       6,
       {
-          {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 0, 57, 130, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 57, 160, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 57, 190, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 0, 57, 220, {MENU_ALIGN_LEFT, 0}},  // HUD (not PC's)
-          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 0, 57, 250, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_JUMP, "FED_SCN", TI_ENTER, SCR_DISPLAY_SCREEN, 57, 130, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 57, 160, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 57, 190, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 57, 220, MENU_ALIGN_LEFT},  // HUD (not PC's)
+          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 250, MENU_ALIGN_LEFT},
       }}},
     // the PS2's 24: controller display (on foot or in a vehicle), Vibration and Invert Look, and PC's Controller Setup
     // below the controller's texts (PS2PrintController)
@@ -155,10 +155,10 @@ static const PS2Page PS2Pages[] = {
       SCR_MAIN,
       4,
       {
-          {MENUOPT_ONOFF_CONTDISPLAY, "FEC_CDP", TI_OPTION, SCR_PS2_CONTROLS, 0, 57, 95, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_VIBRATION, "FEC_VIB", TI_OPTION, SCR_PS2_CONTROLS, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_ONOFF_INVERT_CONTROLS, "FEC_ILU", TI_OPTION, SCR_PS2_CONTROLS, 0, 0, 0, {MENU_ALIGN_LEFT, 0}},
-          {MENUOPT_JUMP, "FEO_CON", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 0, 57, 352, {MENU_ALIGN_LEFT, 0}},
+          {MENUOPT_ONOFF_CONTDISPLAY, "FEC_CDP", TI_OPTION, SCR_PS2_CONTROLS, 57, 95, MENU_ALIGN_LEFT},
+          {MENUOPT_ONOFF_VIBRATION, "FEC_VIB", TI_OPTION, SCR_PS2_CONTROLS, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_ONOFF_INVERT_CONTROLS, "FEC_ILU", TI_OPTION, SCR_PS2_CONTROLS, 0, 0, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FEO_CON", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 57, 352, MENU_ALIGN_LEFT},
       }}},
 };
 
@@ -184,7 +184,7 @@ static void PS2Respace(int8 Screen)
     for (Int32 i = 0; i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++)
     {
         // the page's own rows (left-aligned, Language's jump among them), then the centred Restore Defaults and Back
-        if (pEntries[i].m_Unknown10[0] == MENU_ALIGN_LEFT)
+        if (pEntries[i].m_nAlign == MENU_ALIGN_LEFT)
         {
             pEntries[i].m_nX = 57;
             pEntries[i].m_nY = y;
@@ -296,7 +296,7 @@ static const char *PS2TabText(int8 Screen)
 
 bool8 CMenuManager::PS2IsPage(int8 Screen)
 {
-    if (aScreens != aScreensPS2 || m_fieldf4)
+    if (aScreens != aScreensPS2 || m_bSaveMenuFromScript)
         return false;
     const int8(*tabs)[PS2_TABS_IN_ROW] = PS2Tabs(m_MainMenu);
     for (int32 row = 0; row < PS2_TAB_ROWS; row++)
@@ -314,7 +314,7 @@ bool8 CMenuManager::PS2IsPage(int8 Screen)
 // back to the Display page (PC's input: their parent)
 bool8 CMenuManager::PS2IsSubPage(int8 Screen)
 {
-    if (aScreens != aScreensPS2 || m_fieldf4)
+    if (aScreens != aScreensPS2 || m_bSaveMenuFromScript)
         return false;
     for (uint32 i = 0; i < sizeof(PS2SubPages) / sizeof(PS2SubPages[0]); i++)
     {
@@ -332,7 +332,7 @@ static int8 PS2TabOf(CMenuManager *pMenu, int8 Screen)
 
 void CMenuManager::PS2ResolveMainScreen()
 {
-    if (m_fieldf4)
+    if (m_bSaveMenuFromScript)
         return;
     // PC's SCR_MAIN (the menu opened, or a screen gone back to it), and PC's own pause and main menus, which the PS2
     // style has none of
@@ -367,12 +367,12 @@ void CMenuManager::PS2SwitchToPage(int8 Screen, bool8 bEnter)
     m_bPS2TabLevel = !bEnter;
     InOptionsMenu = bEnter;
     CurrentOption = aScreens[CurrentScreen].m_aEntries[0].m_nAction == MENU_SUBTITLE ? 1 : 0;
-    m_field4 = STATS_SCROLL_SPEED_NORMAL;
+    m_fStatScrollSpeed = STATS_SCROLL_SPEED_NORMAL;
     if (bEnter && Screen == SCR_MAP)
     {
         // the full map, after its wait (PrintMap's FEM_PWT), as the PS2's UserInput (0x23EE48)
-        m_field5a = true;
-        m_field5b = false;
+        m_bHoldMapStreaming = true;
+        m_bLoadingMap = false;
     }
 }
 
@@ -429,7 +429,7 @@ bool8 CMenuManager::PS2UserInput()
     // pause menu
     if (!m_MainMenu && PadStartJustDownForMenu())
     {
-        m_field32 = true;
+        m_bWantsToCloseMenu = true;
         return true;
     }
 
@@ -513,7 +513,7 @@ bool8 CMenuManager::PS2UserInput()
 
         // Cross (the pad's A), Return or a click in the page enters it, as the PS2's: the map when its blips may be
         // shown, the brief when it has more than a page, any other page
-        if ((CPad::GetPad(0)->GetReturnJustDown() && m_field30 < 0) || CPad::GetPad(0)->ButtonCrossJustDown() ||
+        if ((CPad::GetPad(0)->GetReturnJustDown() && m_nLegendMenu < 0) || CPad::GetPad(0)->ButtonCrossJustDown() ||
             (DisplayTheMouse && CPad::GetPad(0)->GetLeftMouseButtonJustUp()))
         {
             bool8 bEnter = true;
@@ -535,7 +535,7 @@ bool8 CMenuManager::PS2UserInput()
         // on its pause menu; at start-up there's nothing to go back to. Wait for Triangle's release: closing on its
         // press left it held when play resumed, where GetExitVehicle made the player leave the vehicle.
         if ((CPad::GetPad(0)->GetEscapeJustDown() || CPad::GetPad(0)->ButtonTriangleJustUp()) && !m_MainMenu)
-            m_field32 = true;
+            m_bWantsToCloseMenu = true;
         return true;
     }
 
@@ -548,10 +548,10 @@ bool8 CMenuManager::PS2UserInput()
             AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f, 1.0f);
             return true;
         }
-        if (m_field30 >= 0)
+        if (m_nLegendMenu >= 0)
         {
-            CMenuSystem::SwitchOffMenu(m_field30);
-            m_field30 = MENU_NONE;
+            CMenuSystem::SwitchOffMenu(m_nLegendMenu);
+            m_nLegendMenu = MENU_NONE;
         }
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f, 1.0f);
         DisplayTheMouse = false;

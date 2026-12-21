@@ -737,7 +737,7 @@ void DiscordPresenceProcess()
         strcpy(details, "In the main menu");
     else
     {
-        if (FrontEndMenuManager.m_field5c)  // the pause menu is open
+        if (FrontEndMenuManager.m_bMenuActive)  // the pause menu is open
             strcpy(details, "Paused");
         else if (CTheScripts::IsPlayerOnAMission())
             strcpy(details, MissionTitle[0] ? MissionTitle : "On a mission");
