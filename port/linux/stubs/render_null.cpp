@@ -781,16 +781,21 @@ void RwD3D9SetStencilClear(RwUInt32 stencilClear) { RwOpenGLSetStencilClear(sten
 void RwD3D9SetStencilClear(RwUInt32) {}
 #endif
 
-// D3D9's own render states, which the game sets in one place: clouds.cpp's moon phases (GTA_FIXES) write only alpha,
-// with D3DRS_COLORWRITEENABLE (d3d9types.h's 168, whose bits are the render queue's: red 1, green 2, blue 4, alpha 8).
-// RWMBR's pipelines are its own, so nothing else comes here
+// D3D9's own render states, which the game sets in two places: clouds.cpp's moon phases (GTA_FIXES) write only alpha,
+// with D3DRS_COLORWRITEENABLE (d3d9types.h's 168, whose bits are the render queue's: red 1, green 2, blue 4, alpha 8),
+// and #5749's translucent edges (Renderer.cpp's RenderAlphaEdges) draw with the depth test strictly less, with
+// D3DRS_ZFUNC (23, a D3DCMPFUNC). RWMBR's pipelines are its own, so nothing else comes here
 #ifdef GTASA_PORT_GLES2
 void RwOpenGLSetColorWriteMask(RwUInt32 mask);  // RWMBR's barstate.cpp
+void RwOpenGLSetDepthFunction(RwUInt32 d3dCmpFunc);  // RWMBR's barstate.cpp
 void RwD3D9SetRenderState(RwUInt32 state, RwUInt32 value)
 {
     static const RwUInt32 colorWriteEnable = 168;  // D3DRS_COLORWRITEENABLE
+    static const RwUInt32 zFunc = 23;  // D3DRS_ZFUNC
     if (state == colorWriteEnable)
         RwOpenGLSetColorWriteMask(value);
+    else if (state == zFunc)
+        RwOpenGLSetDepthFunction(value);
 }
 #else
 void RwD3D9SetRenderState(RwUInt32, RwUInt32) {}

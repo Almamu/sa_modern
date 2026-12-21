@@ -54,6 +54,8 @@ struct EntityInfo
 #include "../win/osw.h"
 #include "UserSettings.h"
 #include <stdint.h>
+// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
+#include <d3d9.h>
 #include <stdlib.h>
 
 // PC_Scratch holds ConstructPtrList's five lists, then the two LOD lists
@@ -388,14 +390,13 @@ void CRenderer::RenderFadingInUnderwaterEntities()
 // nearer than its centre. Grove Street's plants and bushes are hubst3_alpha, one model 70 by 90 m whose centre is 55 m
 // from Denise's house: its leaves' mip levels (alpha over 100 in the gaps between them) hid her car behind the
 // bushes, and leaves of its own and of other models behind them.
-// With it each such entity is drawn twice: first where PC drew it, with the reference at 254, so only its opaque
-// texels (alpha 255), then once the sorted list is drawn too (RenderFadingInEntities), from the farthest to the
-// nearest, again with PC's reference, which blends the rest over what's now really behind them (its opaque texels
-// redraw in the same place and colour). Every texel PC drew is drawn once, in PC's colour; only what it blends with
-// changes. A fading entity (RenderEntity's bDistanceFade) is drawn as PC drew it. On the main map only within
+// With it each such entity draws its opaque texels (alpha 255) where PC drew it, with the reference at 254, and the
+// rest once the sorted list is drawn too (RenderAlphaEdges), over what's now really behind them. Every texel PC drew
+// is drawn once, in PC's colour; only what it blends with changes. A fading entity (RenderEntity's bDistanceFade) is drawn as PC drew it. On the main map only within
 // ALPHA_EDGES_NEAR_DIST of the camera: every such entity in view was 30 to 130 in a street, and drawing them all twice
 // cost 10 to 20% of the frame rate. Real names unknown: new
 #define ALPHA_EDGES_OPAQUE_REF 254  // GREATER than 254: alpha 255 only
+#define ALPHA_EDGES_DEPTH_REF 127  // the second pass writes the depth of texels over half opaque
 #define ALPHA_EDGES_NEAR_DIST 40.0f  // metres from the camera to an entity's bounding sphere, on the main map
 static int32 ChosenFixAlphaEdges = -1;
 
@@ -433,7 +434,10 @@ static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial, void *pData)
 // map's reference, only near the camera
 static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef, float dist)
 {
-    if (alphaRef >= ALPHA_EDGES_OPAQUE_REF || !GetFixAlphaEdges())
+    // a mirror's frame is the reflection, drawn before the scene (CMirrors::RenderMirrorBuffer): its reflective floor
+    // or wall is a translucent material that lets it show, drawn with its depth before what's below it, so it's drawn
+    // as PC drew it, and so is the rest of that frame (and the reflection's own)
+    if (alphaRef >= ALPHA_EDGES_OPAQUE_REF || !GetFixAlphaEdges() || CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE)
         return false;
     if (CGame::currArea == AREA_MAIN_MAP && dist - pEntity->GetBoundRadius() > ALPHA_EDGES_NEAR_DIST)
         return false;
@@ -491,8 +495,44 @@ bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef, float
     return true;
 }
 
-// the second pass: RenderOneNonRoad's lighting and culling round CEntity::Render's atomic alone. After
-// RenderFadingInEntities, and after RenderEverythingBarRoads where nothing else follows it (Main.cpp's other caller)
+// the second pass, for one entity: RenderOneNonRoad's lighting and culling round CEntity::Render's atomic alone
+static void RenderAlphaEdgesEntity(CEntity *pEntity)
+{
+    bool resetColours = pEntity->SetupLighting();
+    if (!pEntity->m_nFlags.bBackfaceCulled)
+        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+
+    pEntity->m_nFlags.bImBeingRendered = true;
+    if (CPostEffects::IsVisionFXActive())
+    {
+        if (CPostEffects::m_bNightVision)
+            CPostEffects::NightVisionSetLights();
+        if (CPostEffects::m_bInfraredVision)
+            CPostEffects::InfraredVisionSetLightsForDefaultObjects();
+        CPostEffects::FilterFX_StoreAndSetDayNightBalance();
+        RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+        CPostEffects::FilterFX_RestoreDayNightBalance();
+    }
+    else
+    {
+        RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    }
+    pEntity->m_nFlags.bImBeingRendered = false;
+
+    if (!pEntity->m_nFlags.bBackfaceCulled)
+        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    pEntity->RemoveLighting(resetColours);
+}
+
+// the second pass, after RenderFadingInEntities (and after RenderEverythingBarRoads where nothing else follows it,
+// Main.cpp's other caller), every queued entity from the farthest to the nearest, twice:
+// - its texels over ALPHA_EDGES_DEPTH_REF (half opaque and more), writing their depth, so a mostly opaque edge hides
+//   what's behind it whatever the order of the triangles: within one entity (hubst3_alpha's thousands of leaves) or
+//   between entities sorted by their centres it isn't the order of their pixels;
+// - then the fainter ones, down to PC's reference, without their depth: one that wrote it hid the fainter texels
+//   behind it drawn after it, as if nothing were behind.
+// Both with the depth test strictly less (D3D9's D3DRS_ZFUNC, which the ports' renderers take too), so a texel already
+// drawn at that depth, by the first pass or the half before, isn't blended again
 void CRenderer::RenderAlphaEdges()
 {
     if (NumAlphaEdges == 0)
@@ -502,36 +542,24 @@ void CRenderer::RenderAlphaEdges()
 
     RwUInt32 savedAlphaRef = 0;  // the driver writes a RwUInt32
     RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &savedAlphaRef);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
     for (int32 i = 0; i < NumAlphaEdges; i++)
     {
-        CEntity *pEntity = AlphaEdgesList[i].pEntity;
-        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
-
-        bool resetColours = pEntity->SetupLighting();
-        if (!pEntity->m_nFlags.bBackfaceCulled)
-            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-
-        pEntity->m_nFlags.bImBeingRendered = true;
-        if (CPostEffects::IsVisionFXActive())
-        {
-            if (CPostEffects::m_bNightVision)
-                CPostEffects::NightVisionSetLights();
-            if (CPostEffects::m_bInfraredVision)
-                CPostEffects::InfraredVisionSetLightsForDefaultObjects();
-            CPostEffects::FilterFX_StoreAndSetDayNightBalance();
-            RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
-            CPostEffects::FilterFX_RestoreDayNightBalance();
-        }
-        else
-        {
-            RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
-        }
-        pEntity->m_nFlags.bImBeingRendered = false;
-
-        if (!pEntity->m_nFlags.bBackfaceCulled)
-            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
-        pEntity->RemoveLighting(resetColours);
+        RwUInt32 alphaRef = AlphaEdgesList[i].alphaRef > ALPHA_EDGES_DEPTH_REF ? AlphaEdgesList[i].alphaRef
+                                                                                : ALPHA_EDGES_DEPTH_REF;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)alphaRef);
+        RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
     }
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    for (int32 i = 0; i < NumAlphaEdges; i++)
+    {
+        if (AlphaEdgesList[i].alphaRef >= ALPHA_EDGES_DEPTH_REF)
+            continue;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+        RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+    }
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)savedAlphaRef);
     NumAlphaEdges = 0;
 }
