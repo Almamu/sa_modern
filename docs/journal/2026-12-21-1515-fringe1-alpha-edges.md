@@ -62,5 +62,8 @@
 - The scene hook spawns a car where the script's doesn't; a scratch-only switch (a file's presence) toggled the setting
   inside one run, so before and after are the same frame of the same run.
 
+- The user approved the look of 689fd776a ("way better"). The D3D9 runs under wine use the scratch matching copy with
+  the same change; a few runs stalled in the menu before the scene (the harness, not the game: a rerun went through).
+
 **Next**
-- The user tests the draft.
+- Review and merge.
