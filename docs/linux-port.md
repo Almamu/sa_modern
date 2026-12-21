@@ -312,7 +312,7 @@ What stands for phases 2-5 (`port/linux/stubs/`), each behind the interface its 
   is a second long and doesn't loop, as the ambience's, the cutscenes' and the sound manager's waits and play times
   need (#4578: the game's first frames hung in `StopAmbienceTrack`, then divided by a 0 length);
 - `usertracks_null.cpp`: only without FFmpeg (`-DGTASA_PORT_USERTRACKS=null`, or no i386 FFmpeg found; else see
-  [User tracks](#user-tracks)): `CUserTracksStuff` with no tracks, for both audio devices;
+  [User tracks](#user-tracks)): `CAEUserRadioTrackManager` with no tracks, for both audio devices;
 - `movie_null.cpp`: only without FFmpeg or the GL ES 2 renderer (`-DGTASA_PORT_MOVIES=null`, the null renderer, the
   headless build; else see [Movies](#movies-portlinuxmovie)): DirectShow's `CoCreateInstance` makes no filter graph,
   so `CreateVideoPlayer` returns with no `mediaControl` and the movie states go past both movies;
@@ -1402,7 +1402,7 @@ the radio follow. PC's bank and track loaders and its Vorbis decoder are generic
     context without those attributes gets HRTF. PC's software 3D has no HRTF either (`DS3DALG_NO_VIRTUALIZATION`),
     and the port's sounds reach OpenAL Soft already panned on direct channels, which HRTF wouldn't place anyway.
 - **EAX on EFX** (#4455): a 3D buffer's `IKsPropertySet` takes the EAX 4.0 properties PC sets, so `InitialiseEAX`
-  leaves `m_nDA8` at 1 as on a card with EAX, and `UpdateReverbEnvironment`'s zone and interior reverbs
+  leaves `m_nEAXState` at 1 as on a card with EAX, and `UpdateReverbEnvironment`'s zone and interior reverbs
   (`CAEAudioEnvironment::GetReverbEnvironmentAndDepth`) are heard. FXSlot0 is one EFX auxiliary slot holding an EAX
   reverb effect: `EAXREVERB_ENVIRONMENT` loads the environment's preset into it (OpenAL Soft's `efx-presets.h`:
   Creative's 26 EAX environments in EFX's units, in eax.h's order), which, as in EAX, sets every reverb parameter,
@@ -1412,7 +1412,7 @@ the radio follow. PC's bank and track loaders and its Vorbis decoder are generic
   EAX emulation (`EAXSet`, the `ALSOFT_EAX` build option) is built for Windows only, so the nix package has none and
   the port maps the few properties itself. On PC the reverb was heard only with an EAX card (the hardware 3D path);
   the port gives it on the software path's 48 channels, as such a card would. `GTASA_PORT_EAX=0` plays as a card
-  without EAX: no `IKsPropertySet`, `m_nDA8` 2, no reverb.
+  without EAX: no `IKsPropertySet`, `m_nEAXState` 2, no reverb.
 - **EAX's levels and width** (#4923, snd2). The send carries the dry path's -4.8 dB and takes back the +3 dB that a
   stereo source's two channels add in phase in OpenAL Soft's reverb input, so a Room is the reverb's level against the
   sound's own direct path, as in EAX (until #4923 the reverb was 7.8 dB too loud for a sound ahead, 5.9 dB at 90°).

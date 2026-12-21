@@ -640,26 +640,26 @@ void CMenuManager::DrawBackgroundOverlays()
             GetNewTime = false;
         }
 
-        if (userTracksStuff.startUtraxThread() || CPad::GetPad(CurrentPadInUse)->GetEscapeJustDown())
+        if (AEUserRadioTrackManager.startUtraxThread() || CPad::GetPad(CurrentPadInUse)->GetEscapeJustDown())
         {
             if (GETTIMEINMILLISECONDS() - LastFrame > USER_TRACK_SCAN_MIN_TIME || CPad::GetPad(CurrentPadInUse)->GetEscapeJustDown())
             {
                 // the scan's result is read and cleared twice, as by an inline of the user track player's
-                int32 ScanResult = userTracksStuff.m_nScanState;
+                int32 ScanResult = AEUserRadioTrackManager.m_nScanState;
                 if (ScanResult >= USER_TRACKS_SCAN_DONE && ScanResult <= USER_TRACKS_SCAN_FAILED)
-                    userTracksStuff.m_nScanState = USER_TRACKS_SCAN_IDLE;
+                    AEUserRadioTrackManager.m_nScanState = USER_TRACKS_SCAN_IDLE;
                 if (ScanResult == USER_TRACKS_SCAN_DONE && !CPad::GetPad(CurrentPadInUse)->GetEscapeJustDown())
                 {
-                    userTracksStuff.InitializeUtrax();
+                    AEUserRadioTrackManager.InitializeUtrax();
                     DisplayWarningScreenForUserTrackScanning = false;
                     GetNewTime = true;
                     SetHelperText(HELPER_SCAN_SUCCESS);
                 }
                 else
                 {
-                    ScanResult = userTracksStuff.m_nScanState;
+                    ScanResult = AEUserRadioTrackManager.m_nScanState;
                     if (ScanResult >= USER_TRACKS_SCAN_DONE && ScanResult <= USER_TRACKS_SCAN_FAILED)
-                        userTracksStuff.m_nScanState = USER_TRACKS_SCAN_IDLE;
+                        AEUserRadioTrackManager.m_nScanState = USER_TRACKS_SCAN_IDLE;
                     if (ScanResult == USER_TRACKS_SCAN_FAILED || CPad::GetPad(CurrentPadInUse)->GetEscapeJustDown())
                     {
                         DisplayWarningScreenForUserTrackScanning = false;

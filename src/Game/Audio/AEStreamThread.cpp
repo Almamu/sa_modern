@@ -35,7 +35,7 @@ bool CAEStreamThread::Initialise(CAEStreamingChannel *pStreamingChannel)
     m_activeTrackID = pStreamingChannel->GetActiveTrackID();
     m_trackLengthMs = pStreamingChannel->GetLength();
 
-    m_thread = CreateThread(NULL, 0, MainLoop, this, CREATE_SUSPENDED, &field_4);
+    m_thread = CreateThread(NULL, 0, MainLoop, this, CREATE_SUSPENDED, &m_threadID);
     SetThreadPriority(m_thread, THREAD_PRIORITY_NORMAL);
     InitializeCriticalSection(&m_mutex);
 
@@ -193,7 +193,7 @@ void CAEStreamThread::Service()
     if (NextTrackID != -1)
     {
         if (bUserNextTrack)
-            nextTrack = userTracksStuff.CreateDecoder(NextTrackID);
+            nextTrack = AEUserRadioTrackManager.CreateDecoder(NextTrackID);
         else
             nextTrack = new CAEVorbisDecoder(m_pTrackLoader->GetDataStream(NextTrackID), false);
 
@@ -216,7 +216,7 @@ void CAEStreamThread::Service()
     else
     {
         if (bUserTrack)
-            track = userTracksStuff.CreateDecoder(TrackID);
+            track = AEUserRadioTrackManager.CreateDecoder(TrackID);
         else
             track = new CAEVorbisDecoder(m_pTrackLoader->GetDataStream(TrackID), false);
 
