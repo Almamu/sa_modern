@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(m_field18))
+#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
 
 // ---- hot-plug (#4641; the ports' first, the Windows exes' since pad1) ----
 
@@ -51,8 +51,8 @@ void ReenumeratePads()
 {
     if (!PSDINPUT)
         return;
-    LPDIRECTINPUTDEVICE8A *slots[] = {(LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field20),
-                                      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field24)};
+    LPDIRECTINPUTDEVICE8A *slots[] = {(LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device),
+                                      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device)};
     for (int i = 0; i < 2; i++) {
         if (*slots[i]) {
             (*slots[i])->Unacquire();
@@ -71,7 +71,7 @@ void ReenumeratePads()
         ControlsManager.m_OldJoyState.rgdwPOV[i] = ControlsManager.m_NewJoyState.rgdwPOV[i] = 0xffffffff;
     CPad::GetPad(0)->Clear(false, true);
     CPad::GetPad(1)->Clear(false, true);
-    fprintf(stderr, "pads: %d attached\n", (PSGLOBAL(m_field20) != NULL) + (PSGLOBAL(m_field24) != NULL));
+    fprintf(stderr, "pads: %d attached\n", (PSGLOBAL(pJoy1Device) != NULL) + (PSGLOBAL(pJoy2Device) != NULL));
 }
 
 // ---- the shake ----
@@ -94,7 +94,7 @@ void ProcessPadShake()
     RwUInt32 elapsed = lastTime ? now - lastTime : 0;
     lastTime = now;
     // the menu open, or Controller Setup's Vibration row turned off while a shake plays: the motors stop
-    bool menu = FrontEndMenuManager.m_field5c != 0 || !FrontEndMenuManager.m_PrefsUseVibration;
+    bool menu = FrontEndMenuManager.m_bMenuActive != 0 || !FrontEndMenuManager.m_PrefsUseVibration;
 
     for (int i = 0; i < 2; i++) {
         CPad *pad = CPad::GetPad(i);

@@ -2238,7 +2238,7 @@ void CStreaming::ReadIniFile()
         // PC only
         else if (!CGeneral::faststricmp(pToken1, "def_brightness_pal"))
         {
-            FrontEndMenuManager.m_field3c = atoi(pToken2);
+            FrontEndMenuManager.m_PrefsBrightness = atoi(pToken2);
         }
     }
 

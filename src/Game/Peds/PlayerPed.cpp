@@ -141,7 +141,7 @@ CPlayerPed::CPlayerPed(int32 nPlayerInfoIndex, bool bForReplay)
 
     m_PedSpeechAudioEntity.Initialise(this);
     GetPedIntelligence()->SetInformRespectedFriends(30.0f, 2);
-    m_nPedFlags.bUnknown117 = bForReplay;
+    m_nPedFlags.bCreatedForReplay = bForReplay;
 }
 
 CPlayerPed::~CPlayerPed()
@@ -162,7 +162,7 @@ CPlayerPed::~CPlayerPed()
         CAnimManager::RemoveAnimBlockRef(blockIndex);
         GetPlayerData()->m_MeleeWeaponAnimReferencedExtra = ANIM_STD_PED;
     }
-    if (!m_nPedFlags.bUnknown117)
+    if (!m_nPedFlags.bCreatedForReplay)
         CPedGroups::RemoveGroup(GetPlayerData()->m_PlayerGroup);
 }
 

@@ -8,8 +8,9 @@
 
 // nothing in the original refers to b717d0-b717d3, between gString and the header constants: a placeholder for what's
 // there, defined first so that it comes last
-// real name unknown: nothing refers to it: a placeholder for what the original has there (was unk_b717d0)
-int32 nUnusedB717D0;
+// real name unknown: nothing refers to it, and Android has nothing there (its skipDebugLog is initialised data); named
+// from its unit, as MainUnusedBss is (was unk_b717d0, then nUnusedB717D0)
+int32 DebugUnusedBss;
 char gString[352];  // #4452: Android's size, for both (Debug.h says why it declares no size)
 char gString2[352];
 

@@ -33,7 +33,7 @@ enum
 // CKeyboardState's F1-F12 and its ascii keys
 #define PAD_NUM_FUNCTION_KEYS 12  // real name unknown
 #define PAD_NUM_ASCII_KEYS 256  // real name unknown
-// CPad's SteeringLeftRightBuffer (the drunk driving delay's frames) and its horn history (field_111)
+// CPad's SteeringLeftRightBuffer (the drunk driving delay's frames) and its HornHistory
 #define PAD_DRUNK_BUFFER_SIZE 10  // real name unknown
 #define PAD_HORN_HISTORY_SIZE 5  // real name unknown
 // a slot of the horn history (CPad::Update, CVehicle::ProcessSirenAndHorn, #4956): PC's frame at its 25 fps
@@ -218,8 +218,9 @@ public:
     Int16 ShakeDur;  // 0x10c
     UInt16 DisablePlayerControls;  // 0x10e
     UInt8 ShakeFreq;  // 0x110
-    UInt8 field_111[PAD_HORN_HISTORY_SIZE];  // 0x111: whether the horn was on, a frame each
-    UInt8 field_116;  // 0x116: where in it this frame goes
+    // real name unknown for both: named from their use in CPad::Update and CVehicle::ProcessSirenAndHorn
+    UInt8 HornHistory[PAD_HORN_HISTORY_SIZE];  // 0x111: whether the horn was on, a frame each (was field_111)
+    UInt8 HornHistoryIndex;  // 0x116: where in it this frame goes (was field_116)
     UInt8 JustOutOfFrontEnd;  // 0x117
     Bool8 bApplyBrakes;  // 0x118
     Bool8 bDisablePlayerEnterCar;  // 0x119
@@ -301,8 +302,8 @@ public:
     void StartShake(Int16 Duration, UInt8 Frequency, UInt32 DelayAfterThisOne);
     void StartShake_Distance(Int16 Duration, UInt8 Frequency, float X, float Y, float Z);
     // Android's Pad.h:276 and libGTASA's DWARF, after StartShake_Distance: a payment for
-    // UserTrackSkipButtonJustPressed's inline body (#3751). Pad.cpp's nullsub_330 (53fb40) is its body, still under
-    // its placeholder name
+    // UserTrackSkipButtonJustPressed's inline body (#3751). Its body is Pad.cpp's at 53fb40 (was
+    // nullsub_330)
     void ProcessPCSpecificStuff();
     int16 GetLeftStickX() { return NewState.LeftStickX; }
     int16 GetLeftStickY() { return NewState.LeftStickY; }

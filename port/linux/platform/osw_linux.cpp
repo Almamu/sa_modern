@@ -97,8 +97,8 @@ float padX1;
 float padY2;
 float padX2;
 
-#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(m_field18))
-#define PSMOUSE ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field1c))
+#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
+#define PSMOUSE ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pMouseDevice))
 
 CGamma::CGamma() {}
 CGamma::~CGamma() {}
@@ -107,10 +107,10 @@ CGamma::~CGamma() {}
 // its swap applies (docs/linux-port.md#gamma); the null renderer has no device, as an adapter with no gamma caps
 void CGamma::init()
 {
-    m_field0 = 1;
-    m_field4 = 0.5f;
-    m_field8 = -1000.0f;
-    m_fieldc = 1000.0f;
+    m_bCanSetGamma = 1;
+    m_fInitialGamma = 0.5f;
+    m_fCurrentGamma = -1000.0f;
+    m_fRequestedGamma = 1000.0f;
 
     // PC D3D9: GetDeviceCaps' D3DCAPS2_FULLSCREENGAMMA and D3DCAPS2_CANCALIBRATEGAMMA, and RwD3D9GetCaps' DeclTypes
     // without D3DDTCAPS_DEC3N: RWMBR has no packed normals to drop
@@ -118,7 +118,7 @@ void CGamma::init()
 
     if (!count)
     {
-        m_field0 = count;
+        m_bCanSetGamma = count;
     }
 }
 
@@ -126,13 +126,13 @@ void CGamma::setGamma(float fGamma, bool bApply)
 {
     fGamma *= 0.7f;
 
-    if (m_field0)
+    if (m_bCanSetGamma)
     {
-        m_fieldc = fGamma;
+        m_fRequestedGamma = fGamma;
 
-        if (fGamma != m_field8)
+        if (fGamma != m_fCurrentGamma)
         {
-            m_field8 = fGamma;
+            m_fCurrentGamma = fGamma;
         }
         else if (!bApply)
         {
@@ -370,9 +370,9 @@ void psCameraShowRaster(RwCamera *camera)
     // the limit is kept by WaitForFrameLimit (#4932); the loading screens wait for the refresh as on PC, and play
     // presents as PlayFlipFlags says, never tearing
     if (CLoadingScreen::IsActive())
-        RwCameraShowRaster(camera, PSGLOBAL(m_field0), rwRASTERFLIPWAITVSYNC);
+        RwCameraShowRaster(camera, PSGLOBAL(hWnd), rwRASTERFLIPWAITVSYNC);
     else
-        RwCameraShowRaster(camera, PSGLOBAL(m_field0), PlayFlipFlags());
+        RwCameraShowRaster(camera, PSGLOBAL(hWnd), PlayFlipFlags());
 }
 
 RwUInt32 psTimer() { return GetTickCount(); }
@@ -492,10 +492,10 @@ RwBool psInitialize()
     PsGlobal.lastMousePos.y = 0.0f;
     PsGlobal.lastMousePos.x = 0.0f;
     PsGlobal.fullScreen = FALSE;
-    PsGlobal.m_field18 = NULL;
-    PsGlobal.m_field1c = NULL;
-    PsGlobal.m_field20 = NULL;
-    PsGlobal.m_field24 = NULL;
+    PsGlobal.pDirectInput = NULL;
+    PsGlobal.pMouseDevice = NULL;
+    PsGlobal.pJoy1Device = NULL;
+    PsGlobal.pJoy2Device = NULL;
     RsGlobal.ps = &PsGlobal;
 
     CFileMgr::Initialise();
@@ -969,14 +969,14 @@ HRESULT videoPlayerShow()
     RECT rect;
     HRESULT hr;
 
-    GetClientRect((HWND)PSGLOBAL(m_field0), &rect);
+    GetClientRect((HWND)PSGLOBAL(hWnd), &rect);
 
     hr = videoWindow->SetWindowPosition(rect.left, rect.top, rect.right, rect.bottom);
 
     if (SUCCEEDED(hr))
     {
-        hr = videoWindow->put_MessageDrain((OAHWND)PSGLOBAL(m_field0));
-        SetFocus((HWND)PSGLOBAL(m_field0));
+        hr = videoWindow->put_MessageDrain((OAHWND)PSGLOBAL(hWnd));
+        SetFocus((HWND)PSGLOBAL(hWnd));
     }
 
     return hr;
@@ -1045,7 +1045,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
     WCHAR wideFile[256];
     HRESULT hr;
 
-    UpdateWindow((HWND)PSGLOBAL(m_field0));
+    UpdateWindow((HWND)PSGLOBAL(hWnd));
 
     MultiByteToWideChar(CP_ACP, 0, file, -1, wideFile, 255);
 
@@ -1099,7 +1099,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    hr = videoWindow->put_Owner((OAHWND)PSGLOBAL(m_field0));
+    hr = videoWindow->put_Owner((OAHWND)PSGLOBAL(hWnd));
 
     if (FAILED(hr))
     {
@@ -1113,7 +1113,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    hr = mediaEvent->SetNotifyWindow((OAHWND)PSGLOBAL(m_field0), WM_USER + 13, 0);
+    hr = mediaEvent->SetNotifyWindow((OAHWND)PSGLOBAL(hWnd), WM_USER + 13, 0);
 
     if (FAILED(hr))
     {
@@ -1129,7 +1129,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    SetFocus((HWND)PSGLOBAL(m_field0));
+    SetFocus((HWND)PSGLOBAL(hWnd));
 }
 
 // user32's window calls the player makes: the window layer's window is the screen, and has the focus while it plays
@@ -1199,7 +1199,7 @@ static void ActivateMovie(bool active)
                 else
                 {
                     videoPlayerWaitState(2);
-                    SetFocus((HWND)PSGLOBAL(m_field0));
+                    SetFocus((HWND)PSGLOBAL(hWnd));
                 }
             }
         }
@@ -1220,9 +1220,9 @@ HRESULT unused_DiCreate8()
 {
     HRESULT hr;
 
-    if (!PSGLOBAL(m_field18))
+    if (!PSGLOBAL(pDirectInput))
     {
-        hr = DirectInput8Create(NULL, DIRECTINPUT_VERSION, IID_IDirectInput8A, &PSGLOBAL(m_field18), NULL);
+        hr = DirectInput8Create(NULL, DIRECTINPUT_VERSION, IID_IDirectInput8A, &PSGLOBAL(pDirectInput), NULL);
 
         if (FAILED(hr))
         {
@@ -1247,7 +1247,7 @@ long DInput_InitMouseDevice(bool exclusive)
         flags = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
     }
 
-    hr = PSDINPUT->CreateDevice(GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field1c), NULL);
+    hr = PSDINPUT->CreateDevice(GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), NULL);
 
     if (FAILED(hr))
     {
@@ -1261,7 +1261,7 @@ long DInput_InitMouseDevice(bool exclusive)
         return hr;
     }
 
-    hr = PSMOUSE->SetCooperativeLevel((HWND)PSGLOBAL(m_field0), flags);
+    hr = PSMOUSE->SetCooperativeLevel((HWND)PSGLOBAL(hWnd), flags);
 
     if (FAILED(hr))
     {
@@ -1281,11 +1281,11 @@ int CapturePad(unsigned int padID)
 
     if (padID == 0)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field20);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
     }
     else if (padID == 1)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field24);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
     }
 
     if (!*pad)
@@ -1535,7 +1535,7 @@ void DIReleaseMouse()
     {
         PSMOUSE->Unacquire();
         PSMOUSE->Release();
-        PSGLOBAL(m_field1c) = NULL;
+        PSGLOBAL(pMouseDevice) = NULL;
     }
 }
 
@@ -1549,11 +1549,11 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context)
 
     if (nPadsEnumerated == 0)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field20);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
     }
     else if (nPadsEnumerated == 1)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field24);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
     }
 
     if (!PSDINPUT->CreateDevice(instance->guidInstance, pad, NULL))
@@ -1566,7 +1566,7 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context)
 
         nPadsEnumerated++;
 
-        if ((*pad)->SetCooperativeLevel((HWND)PSGLOBAL(m_field0), DISCL_FOREGROUND | DISCL_NONEXCLUSIVE))
+        if ((*pad)->SetCooperativeLevel((HWND)PSGLOBAL(hWnd), DISCL_FOREGROUND | DISCL_NONEXCLUSIVE))
         {
             (*pad)->Release();
             return DIENUM_CONTINUE;
@@ -1589,13 +1589,13 @@ HRESULT initPads()
         return hr;
     }
 
-    if (PSGLOBAL(m_field20))
+    if (PSGLOBAL(pJoy1Device))
     {
-        hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20), 0);
+        hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device), 0);
 
-        if (PSGLOBAL(m_field24))
+        if (PSGLOBAL(pJoy2Device))
         {
-            hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24), 1);
+            hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device), 1);
         }
 
         return 0;
@@ -1618,19 +1618,19 @@ void diPadInit()
 
     initPads();
 
-    if (PSGLOBAL(m_field20))
+    if (PSGLOBAL(pJoy1Device))
     {
         AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort = true;
 
         caps.dwSize = sizeof(caps);
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->GetCapabilities(&caps);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetCapabilities(&caps);
 
         property.diph.dwSize = sizeof(DIPROPDWORD);
         property.diph.dwHeaderSize = sizeof(DIPROPHEADER);
         property.diph.dwObj = 0;
         property.diph.dwHow = 0;
 
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->GetProperty(DIPROP_VIDPID, &property.diph);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetProperty(DIPROP_VIDPID, &property.diph);
 
         AllValidWinJoys.JoyStickNum[0].wVendorID = LOWORD(property.dwData);
         AllValidWinJoys.JoyStickNum[0].wProductID = HIWORD(property.dwData);
@@ -1638,9 +1638,9 @@ void diPadInit()
         ControlsManager.InitDefaultControlConfigJoyPad(32);
     }
 
-    if (PSGLOBAL(m_field24))
+    if (PSGLOBAL(pJoy2Device))
     {
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24))->GetProperty(DIPROP_VIDPID, &property.diph);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device))->GetProperty(DIPROP_VIDPID, &property.diph);
 
         AllValidWinJoys.JoyStickNum[1].wVendorID = LOWORD(property.dwData);
         AllValidWinJoys.JoyStickNum[1].wProductID = HIWORD(property.dwData);
@@ -1787,7 +1787,7 @@ static void TraceLongFrame(bool afterAway)
         fprintf(stderr,
                 "rate: long frame %.0f ms%s: waited %.0f ms on the render queue (%u flushes, %u finishes), %.0f ms on "
                 "the CD stream (%u reads, %.0f KB)\n",
-                (now - frameStart) / 1e6, FrontEndMenuManager.m_field5c ? " in the menu" : "",
+                (now - frameStart) / 1e6, FrontEndMenuManager.m_bMenuActive ? " in the menu" : "",
                 (portRateQueueWait - queueWait) / 1e6, portRateQueueFlushes - queueFlushes,
                 portRateQueueFinishes - queueFinishes, (portRateCdWait - cdWait) / 1e6, portRateCdReads - cdReads,
                 (portRateCdBytes - cdBytes) / 1024.0);
@@ -1862,7 +1862,7 @@ static void DescribeGameForHang(char *text, unsigned size)
 {
     snprintf(text, size, "game state %u, frame %u, game time %u ms%s%s", (unsigned)gGameState,
              (unsigned)CTimer::m_FrameCounter, (unsigned)CTimer::m_snTimeInMilliseconds,
-             FrontEndMenuManager.m_field5c ? ", in the menu" : "", CLoadingScreen::IsActive() ? ", loading" : "");
+             FrontEndMenuManager.m_bMenuActive ? ", in the menu" : "", CLoadingScreen::IsActive() ? ", loading" : "");
 }
 
 // the crash report's line on the game (crash_report.cpp, #5619): the hang's, where the player is and when, the
@@ -1996,9 +1996,9 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    PSGLOBAL(m_field0) = PortWindowCreate(RsGlobal.appName, RsGlobal.screenWidth, RsGlobal.screenHeight, false);
+    PSGLOBAL(hWnd) = PortWindowCreate(RsGlobal.appName, RsGlobal.screenWidth, RsGlobal.screenHeight, false);
     // no window for the renderer (no GL path worked, or SDL can't make a Vulkan window): said, and out (#4745)
-    if (!PSGLOBAL(m_field0)) {
+    if (!PSGLOBAL(hWnd)) {
         PortRendererStartFailed(PortWindowLastError());
         RsEventHandler(rsTERMINATE, NULL);
         return 1;
@@ -2015,7 +2015,7 @@ int main(int argc, char **argv)
     ControlsManager.InitDefaultControlConfigMouse(MousePointerStateHelper.GetMouseSetUp(),
                                                   FrontEndMenuManager.m_ControlMethod == 0);
 
-    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(m_field0))) {
+    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(hWnd))) {
         PortWindowDestroy();
         PortRendererStartFailed(PortRenderFailure());
         RsEventHandler(rsTERMINATE, NULL);
@@ -2065,7 +2065,7 @@ int main(int argc, char **argv)
             }
             // the port's: play holds the mouse in the window (relative mode), where PC's Idle re-centres the cursor
             // each frame; the menu (the pause menu a focus change opens, CGame::InitAfterLostFocus) frees it (#5357)
-            PortWindowHoldMouse(gGameState == GS_PLAYING_GAME && !FrontEndMenuManager.m_field5c);
+            PortWindowHoldMouse(gGameState == GS_PLAYING_GAME && !FrontEndMenuManager.m_bMenuActive);
 
             if (trace && gGameState != lastState)
                 fprintf(stderr, "game state %u\n", (unsigned)(lastState = gGameState));
@@ -2140,7 +2140,7 @@ int main(int argc, char **argv)
                 gGameState = GS_INIT_FRONTEND;
                 break;
             case GS_INIT_FRONTEND:
-                FrontEndMenuManager.m_field33 = true;
+                FrontEndMenuManager.m_bWantsToOpenMenu = true;
                 FrontEndMenuManager.m_MainMenu = true;
                 if (videoModeNotSelected) {
                     FrontEndMenuManager.m_PrefsResolution = GcurSelVM;
@@ -2157,12 +2157,12 @@ int main(int argc, char **argv)
                 // also ends the user pause its opening started (CMenuManager's exit, Frontend.cpp), or the game's
                 // timer stays paused: no fade in (DoFade returns), and a dark screen over the last loading screen.
                 // The exit also sets the brightness's gamma ramp
-                if (getenv("GTASA_PORT_PLAY") && FrontEndMenuManager.m_field5c) {
-                    FrontEndMenuManager.m_field5c = false;
+                if (getenv("GTASA_PORT_PLAY") && FrontEndMenuManager.m_bMenuActive) {
+                    FrontEndMenuManager.m_bMenuActive = false;
                     CTimer::EndUserPause();
-                    gamma.setGamma(FrontEndMenuManager.m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
+                    gamma.setGamma(FrontEndMenuManager.m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
                 }
-                if (FrontEndMenuManager.m_field5c && !FrontEndMenuManager.WantsToLoad)
+                if (FrontEndMenuManager.m_bMenuActive && !FrontEndMenuManager.WantsToLoad)
                     break;
                 gGameState = GS_INIT_PLAYING_GAME;
                 if (!FrontEndMenuManager.WantsToLoad)
@@ -2197,7 +2197,7 @@ int main(int argc, char **argv)
                 // a test pad file's "savemenu": the Save page, as a save point's COMMAND_ACTIVATE_SAVE_MENU opens it
                 // (script4.cpp), for the save list's tests (#5738)
                 if (PortTakeTestSaveMenuRequest() && FindPlayerPed() && !FindPlayerPed()->m_nPedFlags.bInVehicle)
-                    FrontEndMenuManager.m_field5f = true;
+                    FrontEndMenuManager.m_bActivateSaveMenu = true;
                 break;
             }
             }
@@ -2218,7 +2218,7 @@ int main(int argc, char **argv)
             FrontEndMenuManager.WantsToLoad = false;
         } else if (firstRun) {
             CTimer::Stop();
-            gGameState = FrontEndMenuManager.m_field5e == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
+            gGameState = FrontEndMenuManager.m_bRestartToMenu == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
         } else {
             CCheat::ResetCheats();
             CGame::ShutDownForRestart();
@@ -2226,7 +2226,7 @@ int main(int argc, char **argv)
             CGame::InitialiseWhenRestarting();
         }
         firstRun = false;
-        FrontEndMenuManager.m_field5e = false;
+        FrontEndMenuManager.m_bRestartToMenu = false;
         FrontEndMenuManager.m_WantsToRestartGame = false;
     }
 

@@ -171,7 +171,7 @@ void CSimpleVariablesSaveStructure::Construct()
 
     GetLocalTime(&m_SaveTime);
 
-    m_waypoint_blip = FrontEndMenuManager.m_field2c;
+    m_waypoint_blip = FrontEndMenuManager.waypoint_blip;
     m_bHasDisplayedPlayerQuitEnterCarHelpText = CPlayerPed::bHasDisplayedPlayerQuitEnterCarHelpText;
     m_bTaxiNitroCheat = CCheat::IsCheatActive(CCheat::TAXINITRO_CHEAT);
     m_bPimpCheat = CCheat::IsCheatActive(CCheat::PIMP_CHEAT);
@@ -251,7 +251,7 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum)
     CLocalisation::frenchGame = m_frenchGame;
     CLocalisation::nastyGame = m_nastyGame;
 
-    FrontEndMenuManager.m_field2c = m_waypoint_blip;
+    FrontEndMenuManager.waypoint_blip = m_waypoint_blip;
 
     CPlayerPed::bHasDisplayedPlayerQuitEnterCarHelpText = m_bHasDisplayedPlayerQuitEnterCarHelpText;
 

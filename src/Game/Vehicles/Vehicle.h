@@ -336,7 +336,10 @@ public:
         UInt8 bHasBeenResprayed : 1;
         UInt8 bUseCarCheats : 1;
         UInt8 bDontSetColourWhenRemapping : 1;
-        UInt8 bUnknown59 : 1;  // PC only: CReplay::RestoreStuffFromMem deletes a vehicle that has it
+        // PC only: Android's CVehicleFlags ends at bDontSetColourWhenRemapping. real name unknown: named from its use
+        // in CReplay::PlayBackThisFrameInterpolation, which sets it for the vehicles a replay creates, and
+        // RestoreStuffFromMem, which deletes a vehicle that has it (was bUnknown59)
+        UInt8 bCreatedForReplay : 1;
     };
     CVehicleFlags m_nVehicleFlags;  // 0x428: 60 bits, bEngineBroken being bit 1 of 0x42d (CRemote)
     UInt32 m_TimeOfCreation;  // 0x430
