@@ -53,7 +53,9 @@ public:
     // libGTASA's DWARF declares this (AEAudioChannel.h:58); no libGTASA unit defines it
     UInt32 GetFlags();
     Bool8 SetReverbAndDepth(Int8 Reverb, Int32 Depth);
-    void UpdateEnvironmentWithSoundType(Bool8 bSomething);
+    // bApplyEnvironment: real name unknown: named from its use here, the source's EAX room, the environment's when true
+    // and none when false (CAEAudioHardware::PlaySound passes false for a front end unpausable sound) (was bSomething)
+    void UpdateEnvironmentWithSoundType(Bool8 bApplyEnvironment);
     void SetFlags(UInt32 dwFlags) { m_dwFlags = dwFlags; }
 
 protected:

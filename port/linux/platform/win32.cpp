@@ -85,7 +85,7 @@ struct FileHandle : Handle {
 
 // A thread is a detached pthread, so its stack is freed when it ends, as Windows frees a thread's stack when it ends
 // whether or not its handle is closed. Until #4427 (audA) it was joinable and only CloseHandle detached it: a thread
-// whose handle the game never closes (the user track scan's, CUserTracksStuff::startUtraxThread, one per scan) kept its
+// whose handle the game never closes (the user track scan's, CAEUserRadioTrackManager::startUtraxThread, one per scan) kept its
 // 8 MB stack mapped for good. The handle object is the thread's and the handle's, as Windows' thread object is: it's
 // deleted when both have let it go (refs), and WaitForSingleObject waits for `finished`.
 struct ThreadHandle : Handle {
@@ -702,7 +702,7 @@ DWORD WINAPI SuspendThread(HANDLE object)
 }
 
 // Win32 stops the thread at once; here it's cancelled at its next cancellation point (a file call). Only
-// CUserTracksStuff::CancelScan calls it, and nothing calls that
+// CAEUserRadioTrackManager::CancelScan calls it, and nothing calls that
 BOOL WINAPI TerminateThread(HANDLE object, DWORD)
 {
     ThreadHandle *thread = static_cast<ThreadHandle *>(object);
@@ -736,7 +736,7 @@ DWORD WINAPI WaitForSingleObject(HANDLE object, DWORD milliseconds)
     if (handle->kind == HANDLE_THREAD) {
         ThreadHandle *thread = static_cast<ThreadHandle *>(handle);
         PortWaitNote("a thread's end (WaitForSingleObject)", thread);
-        // a wait with a time limit (CUserTracksStuff::Func4f2fb0's, for a stopped scan) ends after it, as Win32's does
+        // a wait with a time limit (CAEUserRadioTrackManager::Shutdown's, for a stopped scan) ends after it, as Win32's does
         struct timespec until;
         if (milliseconds != INFINITE) {
             clock_gettime(CLOCK_REALTIME, &until);

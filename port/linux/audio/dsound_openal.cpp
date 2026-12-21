@@ -15,7 +15,7 @@
 // UpdateEnvironmentWithSoundType) and puts them on OpenAL Soft's EFX: FXSlot0's reverb is an EAX reverb effect on one
 // auxiliary slot, loaded with the EAX environment's preset (efx-presets.h, Creative's EAX presets in EFX's units) and
 // its Room level, and a source's Room is its send to that slot. So PC's zone and interior reverbs play as on a card
-// with EAX. GTASA_PORT_EAX=0 leaves it out, as a card without EAX: InitialiseEAX then leaves m_nDA8 at 2. The send
+// with EAX. GTASA_PORT_EAX=0 leaves it out, as a card without EAX: InitialiseEAX then leaves m_nEAXState at 2. The send
 // is at EAX's level against the dry path and the tails are narrowed so that they don't swing between speakers (#4923,
 // at Efx).
 //

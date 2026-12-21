@@ -279,7 +279,7 @@ void CAudioEngine::Shutdown()
     delete[] CAEAudioEntity::m_pAudioEventVolumes;
     CAEAudioEntity::m_pAudioEventVolumes = NULL;
 
-    userTracksStuff.Func4f2fb0();
+    AEUserRadioTrackManager.Shutdown();
 }
 
 void CAudioEngine::SetMusicMasterVolume(Int8 Volume)
