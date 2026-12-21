@@ -300,6 +300,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "DrawDistanceToFog",
      "1 (the default) draws the map out into the fog, each thing as far as it can still be seen through it, so"
      " nothing pops in in clear air; 0 is PC's: each model's own range times DrawDistance"},
+    {"Display", "FixAlphaEdges",
+     "1 (the default) draws the soft edges of see-through textures in interiors (plants, grilles) after what's behind"
+     " them, so they don't show a blue outline; 0 is PC's"},
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
@@ -1149,6 +1152,7 @@ const NamedKey NamedKeys[] = {
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL, 0, 1, "1"},  // #5729
+    {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page
     {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150, "100"},

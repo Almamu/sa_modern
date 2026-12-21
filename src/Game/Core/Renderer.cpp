@@ -41,6 +41,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "ModelIds.h"
 #include "../Control/replay.h"
+#include "../Control/tag.h"
 
 // Renderer.cpp.h
 struct EntityInfo
@@ -52,6 +53,7 @@ struct EntityInfo
 // PC_Scratch
 #include "../win/osw.h"
 #include "UserSettings.h"
+#include <stdint.h>
 #include <stdlib.h>
 
 // PC_Scratch holds ConstructPtrList's five lists, then the two LOD lists
@@ -366,6 +368,141 @@ void CRenderer::RenderFadingInUnderwaterEntities()
     CVisibilityPlugins::RenderFadingUnderwaterEntities();
 }
 
+// #5749: the translucent edges of the map's textures drawn after the rest of the map ([Display] FixAlphaEdges, on by
+// default; 0 is PC's). PC draws a building or object whose textures have alpha but whose model isn't "draw last" (the
+// .ide's flags 4 and 8, which put an entity in the sorted alpha list) in the loop below with everything else, blending
+// as it goes and writing its depth: so the semi-transparent texels at a texture's edges (bilinear filtering's soft
+// edge of a DXT1 mask, DXT3's and DXT5's own partial alpha) blend with whatever the frame has behind them so far, the
+// sky's clear colour when what's really behind is drawn later, and their depth then hides it. Outdoors PC's alpha test
+// reference of 140 throws most of those texels away; in an interior it stays at the 2-D default's 2, so they show:
+// a blue outline round the cactus of OG Loc's studio (StudioHall_Furn's cactusL, DXT3), in Cut Throat Business's last
+// cutscene. With it each such entity is drawn twice: in the loop with the reference at 254, so only its opaque texels
+// (alpha 255), then, after the loop and the LODs and from the farthest to the nearest, again with PC's reference,
+// which blends the rest over what's now really behind them (its opaque texels redraw in the same place and colour).
+// Every texel PC drew is drawn once, in PC's colour; only what it blends with changes. Only where PC's reference is
+// under the main map's 140 (the interiors): on the main map the texels it still blends are mostly opaque, the second
+// draws changed a handful of pixels in six street scenes, and drawing 30 to 130 entities twice cost 10 to 20% of the
+// frame rate there. Real names unknown: new
+#define ALPHA_EDGES_OPAQUE_REF 254  // GREATER than 254: alpha 255 only
+#define ALPHA_EDGES_MAIN_MAP_REF 140  // RenderEverythingBarRoads' reference on the main map
+static int32 ChosenFixAlphaEdges = -1;
+
+static bool GetFixAlphaEdges()
+{
+    if (ChosenFixAlphaEdges < 0)
+    {
+        char value[16];
+        ChosenFixAlphaEdges = UserSettingsGetNamed("FixAlphaEdges", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenFixAlphaEdges != 0;
+}
+
+// a material that can draw a texel with alpha under 255: its colour's alpha, or a texture whose raster has alpha (the
+// D3D9 driver's raster takes the TXD's format: 1555 for DXT1 with alpha, 4444 for DXT3, 8888; the ports' an 8888 one)
+static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial, void *pData)
+{
+    RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+    RwInt32 format = 0;
+    if (pTexture && RwTextureGetRaster(pTexture))
+        format = RwRasterGetFormat(RwTextureGetRaster(pTexture)) & rwRASTERFORMATPIXELFORMATMASK;
+
+    if (RpMaterialGetColor(pMaterial)->alpha != 255 || format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888)
+    {
+        *(bool *)pData = true;
+        return NULL;
+    }
+    return pMaterial;
+}
+
+// an entity of the loop below that is drawn in two passes: a building, a dummy or an object drawn as one atomic by
+// CEntity::Render alone (not a tag, a jellyfish, a road sign with its text, an object drawn only for its pre-render or
+// a car's part, which draw more than the atomic), that writes its depth and has a translucent material, drawn at a
+// reference under the main map's
+static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef)
+{
+    if (alphaRef >= ALPHA_EDGES_MAIN_MAP_REF || !GetFixAlphaEdges())
+        return false;
+    if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() || pEntity->GetIsTypeObject()))
+        return false;
+    RwObject *pRwObject = pEntity->GetRwObject();
+    if (pRwObject == NULL || RwObjectGetType(pRwObject) != rpATOMIC || pEntity->m_nFlags.bHasRoadsignText ||
+        CTagManager::IsTag(pEntity) || pEntity->GetModelIndex() == MODEL_JELLYFISH ||
+        pEntity->GetModelIndex() == MODEL_JELLYFISH01 ||
+        CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDontWriteZBuffer())
+        return false;
+    if (pEntity->GetIsTypeObject())
+    {
+        CObject *pObject = (CObject *)pEntity;
+        if (pObject->m_nObjectFlags.bDoPreRenderButDontRender || pObject->m_nParentModelIndex != -1)
+            return false;
+    }
+
+    bool hasTranslucent = false;
+    RpGeometryForAllMaterials(RpAtomicGetGeometry((RpAtomic *)pRwObject), HasTranslucentMaterialCB, &hasTranslucent);
+    return hasTranslucent;
+}
+
+struct AlphaEdgesEntry
+{
+    CEntity *pEntity;
+    float dist;
+    RwUInt32 alphaRef;  // PC's reference when the loop drew it
+};
+static AlphaEdgesEntry AlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
+static int32 NumAlphaEdges;
+
+static int AlphaEdgesFarthestFirst(const void *a, const void *b)
+{
+    float distA = ((const AlphaEdgesEntry *)a)->dist;
+    float distB = ((const AlphaEdgesEntry *)b)->dist;
+    return distA > distB ? -1 : (distA < distB ? 1 : 0);
+}
+
+// the second pass: RenderOneNonRoad's lighting and culling round CEntity::Render's atomic alone
+static void RenderAlphaEdges()
+{
+    if (NumAlphaEdges == 0)
+        return;
+
+    qsort(AlphaEdgesList, NumAlphaEdges, sizeof(AlphaEdgesList[0]), AlphaEdgesFarthestFirst);
+
+    RwUInt32 savedAlphaRef = 0;  // the driver writes a RwUInt32
+    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &savedAlphaRef);
+    for (int32 i = 0; i < NumAlphaEdges; i++)
+    {
+        CEntity *pEntity = AlphaEdgesList[i].pEntity;
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+
+        bool resetColours = pEntity->SetupLighting();
+        if (!pEntity->m_nFlags.bBackfaceCulled)
+            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+
+        pEntity->m_nFlags.bImBeingRendered = true;
+        if (CPostEffects::IsVisionFXActive())
+        {
+            if (CPostEffects::m_bNightVision)
+                CPostEffects::NightVisionSetLights();
+            if (CPostEffects::m_bInfraredVision)
+                CPostEffects::InfraredVisionSetLightsForDefaultObjects();
+            CPostEffects::FilterFX_StoreAndSetDayNightBalance();
+            RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+            CPostEffects::FilterFX_RestoreDayNightBalance();
+        }
+        else
+        {
+            RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+        }
+        pEntity->m_nFlags.bImBeingRendered = false;
+
+        if (!pEntity->m_nFlags.bBackfaceCulled)
+            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+        pEntity->RemoveLighting(resetColours);
+    }
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)savedAlphaRef);
+    NumAlphaEdges = 0;
+}
+
 void CRenderer::RenderEverythingBarRoads()
 {
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
@@ -421,6 +558,21 @@ void CRenderer::RenderEverythingBarRoads()
             }
         }
 
+        // #5749: an entity with translucent texels draws its opaque ones here, the rest after the loop
+        RwUInt32 alphaRef = 0;  // the driver writes a RwUInt32
+        RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+        if (DrawsAlphaEdgesLast(pEntity, alphaRef))
+        {
+            AlphaEdgesList[NumAlphaEdges].pEntity = pEntity;
+            AlphaEdgesList[NumAlphaEdges].dist = (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude();
+            AlphaEdgesList[NumAlphaEdges].alphaRef = alphaRef;
+            NumAlphaEdges++;
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)ALPHA_EDGES_OPAQUE_REF);
+            RenderOneNonRoad(pEntity);
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)alphaRef);
+            continue;
+        }
+
         RenderOneNonRoad(pEntity);
     }
 
@@ -435,6 +587,9 @@ void CRenderer::RenderEverythingBarRoads()
     RwCameraEndUpdate(Scene.camera);
     Scene.camera->zShift = oldZShift;
     RwCameraBeginUpdate(Scene.camera);
+
+    // #5749: the translucent texels of the entities above, over everything they're in front of
+    RenderAlphaEdges();
 }
 
 void CRenderer::RenderFirstPersonVehicle()
