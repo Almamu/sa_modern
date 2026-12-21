@@ -301,8 +301,8 @@ const UserSettingsKey UserSettingsKeys[] = {
      "1 (the default) draws the map out into the fog, each thing as far as it can still be seen through it, so"
      " nothing pops in in clear air; 0 is PC's: each model's own range times DrawDistance"},
     {"Display", "FixAlphaEdges",
-     "1 (the default) draws the soft edges of see-through textures in interiors (plants, grilles) after what's behind"
-     " them, so they don't show a blue outline; 0 is PC's"},
+     "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
+     " so they don't hide it or show a blue outline; 0 is PC's"},
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},

@@ -76,6 +76,8 @@ public:
     static void RenderRoads();
     static void RenderEverythingBarRoads();
     static void RenderFadingInEntities();
+    static void RenderAlphaEdges();  // #5749: real names unknown, new
+    static bool RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef, float dist);
     static void RenderFadingInUnderwaterEntities();
     static void RenderFirstPersonVehicle();
     static void RenderOneRoad(CEntity *pEntity);
