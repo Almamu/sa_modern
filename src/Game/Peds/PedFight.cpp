@@ -31,7 +31,8 @@
 
 // nothing in the original refers to c09898-c0989b, after pNastyClump in .bss: a placeholder for what's there, defined
 // first so that it comes last
-int32 unk_c09898;
+// real name unknown: nothing refers to it: named after its unit, like MainUnusedBss (was unk_c09898)
+int32 PedFightUnusedBss;
 RpClump *pNastyClump;
 // The file's .data (8d21f8, 8-aligned as cl aligns an array), ahead of KillPedWithCar's statics. LINK lays out an
 // object's .data in one run, and the original has these between Ped.cpp's and PedGeometryAnalyser.cpp's, around
@@ -60,9 +61,9 @@ int32 gaUnusedFightAnims[2][17] = {
 // known for them, so they stay numbers (#4452).
 
 // PC-only stub with no name or use in any source (was FAKEMATCH #2921; closed as unimprovable, maintainer 2026-11-19)
-// nullsub_388 is written as a free function with its placeholder name: nothing in the
+// EmptyPedFightFunction is written as a free function with an invented name: nothing in the
 // exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void __stdcall nullsub_388(int)
+void __stdcall EmptyPedFightFunction(int) // real name unknown: an empty function nothing calls (was nullsub_388)
 {
 }
 

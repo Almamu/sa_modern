@@ -43,7 +43,7 @@ int32 memoryMgrUnreferencedWord;
 #undef MoveMemory
 
 // PC-only functions with no name or use in any source (was FAKEMATCH #2926; closed as unimprovable, maintainer 2026-11-19)
-// fuckoff, nullsub_470 and nullsub_471 are written as free functions with their placeholder names:
+// fuckoff, EmptyMemoryMgrFunction1 and EmptyMemoryMgrFunction2 are written as free functions (the stubs' names invented):
 // nothing in the exe refers to any of them, so their class, names and parameters are unknown, and only their addresses
 // put them here, ahead of the file's other functions (72f380-72f3a0), which is where cl emits them from.
 HANDLE fuckoff()
@@ -51,11 +51,11 @@ HANDLE fuckoff()
     return CreateSemaphoreA(NULL, 1, 1, NULL);
 }
 
-void nullsub_470()
+void EmptyMemoryMgrFunction1() // real name unknown: an empty function nothing calls (was nullsub_470)
 {
 }
 
-void nullsub_471()
+void EmptyMemoryMgrFunction2() // real name unknown: an empty function nothing calls (was nullsub_471)
 {
 }
 

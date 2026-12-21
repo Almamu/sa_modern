@@ -167,12 +167,12 @@ void *__fastcall StencilShadowsReturnThis(void *p)
 }
 
 // PC-only stub with no name or use in any source (was FAKEMATCH #2925; closed as unimprovable, maintainer 2026-11-19)
-// nullsub_449 is written as a free function with its placeholder name:
+// EmptyStencilShadowsFunction is written as a free function with an invented name:
 // nothing in the exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
 // It's defined ahead of AreStencilShadowsEnabled, as cl writes a function where its body is parsed: the original has
 // that inline's copy (70f9b0) after it (definition order fitted to the original's layout, untagged: maintainer's ruling
 // 2026-11-28 12:43Z, #3750; #3751 wp5)
-void nullsub_449()
+void EmptyStencilShadowsFunction() // real name unknown: an empty function nothing calls (was nullsub_449)
 {
 }
 
@@ -197,7 +197,9 @@ extern bool (*const portAreStencilShadowsEnabled)();
 bool (*const portAreStencilShadowsEnabled)() = AreStencilShadowsEnabled;
 #endif
 
-bool InitUnknownRenderingSubsystem()
+// real name unknown: named from what it does (PC only): clears the stencil and puts every stencil shadow object on
+// the free list, ShutdownStencilShadows' counterpart (was InitUnknownRenderingSubsystem)
+bool InitStencilShadows()
 {
     RwD3D9SetStencilClear(0);
     pFreeStencilShadowObjects = aStencilShadowObjects;

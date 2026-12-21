@@ -224,7 +224,7 @@ bool CGame::Initialise(const char *pDatFile)
 
     Init2(pDatFile);
 
-    InitUnknownRenderingSubsystem();
+    InitStencilShadows();
 
     LoadingScreen("Loading the Game", "Start script", NULL);
 

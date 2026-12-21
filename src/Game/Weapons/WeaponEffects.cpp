@@ -28,9 +28,9 @@ RwTexture *gpCrossHairTexFlight[2];
 // the trigger's alpha and size growth (70 plus a quarter of the ms, 512 ms a unit), and the 100 ms clear delay
 
 // PC-only stub with no name or use in any source (was FAKEMATCH #2928; closed as unimprovable, maintainer 2026-11-19)
-// nullsub_479 is written as a free function with its placeholder name:
+// EmptyWeaponEffectsFunction is written as a free function with an invented name:
 // nothing in the exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void nullsub_479()
+void EmptyWeaponEffectsFunction() // real name unknown: an empty function nothing calls (was nullsub_479)
 {
 }
 
