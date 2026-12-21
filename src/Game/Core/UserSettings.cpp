@@ -424,6 +424,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingBufferKB",
      "Kilobytes of the buffer the world's models are read into, 0 (the default: PC's, as big as the largest file) to"
      " 65536; never less than the largest file"},
+    {"Game", "StreamingLoadOrder",
+     "0 (the default) is PC's: the next file on the disk; 1 loads what was asked for first: what's on screen, then"
+     " what's nearest"},
     {"Port", "RendererNote", NULL},
     {"Port", "RendererStarting", NULL},
     {"Port", "CrashReportShown", NULL},
@@ -1168,6 +1171,7 @@ const NamedKey NamedKeys[] = {
     // #5712: streaming.cpp's STREAMING_BUFFER_MOST_KB; 0 is PC's size, from the largest file
     {"ShowMissingAssets", "Game", "ShowMissingAssets", false, NamedKey::BOOL, 0, 1, "1"},  // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER, 0, 65536, "0"},
+    {"StreamingLoadOrder", "Game", "StreamingLoadOrder", false, NamedKey::BOOL, 0, 1, "0"},  // #5707
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0, 0, NULL},

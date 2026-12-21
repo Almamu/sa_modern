@@ -327,7 +327,10 @@ public:
     static void RemoveModelsNotVisibleFromCullzone();
     static void RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list);
     static int32 GetCdImageOffset(int32 cdPosn);
-    static int32 GetNextFileOnCd(bool bUsePriority);
+    static int32 GetNextFileOnCd(int32 cdPosn, bool bUsePriority);
+    // sa_modern's (#5707): GetNextFileOnCd's helpers for StreamingLoadOrder 1
+    static bool CanLoadRequestNow(int32 index, bool bUsePriority);
+    static int32 GetFirstOfRequestedRun(int32 index, bool bUsePriority);
     static bool ProcessLoadingChannel(int32 ch);
     static bool ConvertBufferToObject(char *pBuffer, int32 index, int32 ch);
     static bool FinishLoadingLargeFile(char *pBuffer, int32 index);

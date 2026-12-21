@@ -805,6 +805,23 @@ int32 CStreaming::GetDiscInDrive()
     return -1;
 }
 
+// The order requests are served in (#5707, #5705): sa.ini's [Game] StreamingLoadOrder, 0 (none or one it can't read)
+// is PC's: the next file on the disk after the last one read; 1 is the oldest request first, so what the renderer
+// asked for and the sectors nearest the camera come first. 0 is the default: ord1's measurements on #5707 found no gain
+// from 1 (see GetNextFileOnCd). Read once (real name unknown: ours)
+static int32 ChosenLoadOrder = -1;
+
+static bool IsLoadOrderNearestFirst()
+{
+    if (ChosenLoadOrder < 0)
+    {
+        // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and says on stderr when it can't take one
+        char value[16];
+        ChosenLoadOrder = UserSettingsGetNamed("StreamingLoadOrder", value, sizeof(value)) ? atoi(value) : 0;
+    }
+    return ChosenLoadOrder != 0;
+}
+
 inline void ProcessSectorFast(Int32 x, Int32 y, uint32 reqFlag)
 {
     CSector &sector = CWorld::GetSector(x, y);
@@ -859,7 +876,9 @@ void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
     MaxY = posn.y + radius;
 
     Int32 visAreaSector = (Int32)(radius / 50.0f);
-    Int32 innerRadiusSq = (visAreaSector > 0) ? (visAreaSector - 1) * (visAreaSector - 1) : -1;
+    // PC's tests: the sectors within visAreaSector - 1 of the camera's take every entity, those within
+    // visAreaSector + 2 the ones in range. PC's (visAreaSector - 1) squared is 1 with a radius under 50 m too
+    Int32 innerRadiusSq = (visAreaSector - 1) * (visAreaSector - 1);
     Int32 outerRadiusSq = (visAreaSector + 2) * (visAreaSector + 2);
 
     nMiddleX = SECTOR_FROM_COORD(posn.x);
@@ -879,12 +898,7 @@ void CStreaming::AddModelsToRequestList(const CVector &posn, uint32 reqFlag)
 
     // 0. Center sector (Ring 0)
     if (nMiddleX >= nLeft && nMiddleX <= nRight && nMiddleY >= nBottom && nMiddleY <= nTop)
-    {
-        if (innerRadiusSq >= 0)
-            ProcessSectorFast(nMiddleX, nMiddleY, reqFlag);
-        else
-            ProcessSectorExact(nMiddleX, nMiddleY, posn, MinX, MinY, MaxX, MaxY, radius, reqFlag);
-    }
+        ProcessSectorFast(nMiddleX, nMiddleY, reqFlag);
 
     // 1. Phase 1: Rings completely inside innerRadiusSq (2 * ring^2 <= innerRadiusSq)
     Int32 ring = 1;
@@ -1324,7 +1338,15 @@ void CStreaming::RequestModel(int32 index, int32 flags)
                     return;
                 }
             }
-            ms_aInfoForModel[index].AddToList(ms_pStartRequestedList);
+            // #5707: PC added a request right after the list's head, so the list ran newest first. That didn't
+            // matter to PC, which picked by position on the disk (GetNextFileOnCd), but with the requests served in
+            // the list's order (sa.ini's StreamingLoadOrder 1) it would load the last one asked for first: the
+            // outermost sectors of the sweep, which asks from the centre out. So with 1 a request goes at the list's
+            // end and the oldest is served first; with 0 it goes where PC put it
+            if (IsLoadOrderNearestFirst())
+                ms_aInfoForModel[index].AddToList(ms_pEndRequestedList->GetPrev());
+            else
+                ms_aInfoForModel[index].AddToList(ms_pStartRequestedList);
             ms_numModelsRequested++;
             if (flags & STRFLAG_PRIORITY_LOAD)
                 ms_numPriorityRequests++;
@@ -1805,10 +1827,26 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
     return true;
 }
 
-int32 CStreaming::GetNextFileOnCd(bool bUsePriority)
+// The load order (#5707, #5705). PC serves the requested file that comes next on the disk after the last one read
+// (cdPosn), wrapping round to the first, whatever asked for it, so a model on screen could wait behind off-screen ones
+// further along the disk: with PC's one batch a frame, 59% of the on-screen loads of a low flight at 30 fps did
+// (smeas1's measurements on #5707). sa.ini's StreamingLoadOrder 1 serves the oldest request that can be loaded instead:
+// the list runs oldest first (RequestModel), the renderer asks for what's on screen before the next frame's sweep, and
+// the sweep asks from the camera's sector outwards (AddModelsToRequestList); the batch starts at the first requested
+// file of the run on the disk it's in (GetFirstOfRequestedRun) and goes on through the rest (RequestModelStream). The
+// priority requests go first either way. 0, PC's order, stays the default: with #5706's time budget the list is
+// emptied every frame from the OS's cache or an SSD and on-screen models wait one frame either way, so 1 gained
+// nothing; with PC's one batch a frame it was even; and on a disk that seeks (a simulated hard disk) PC's order drew
+// about a third as many blank entities, as its sweep across the disk keeps seeks short (ord1's measurements on #5707)
+int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority)
 {
     CStreamingInfo *pRequest, *pNextRequest;
+    uint32 nextPosnOnCd = -1;
+    uint32 firstPosnOnCd = -1;
+    int32 firstOnCdIndex = -1;
+    int32 nextOnCdIndex = -1;
     int32 index;
+    uint32 posn;
 
     pRequest = ms_pStartRequestedList->GetNext();
     while (pRequest != ms_pEndRequestedList)
@@ -1871,17 +1909,109 @@ int32 CStreaming::GetNextFileOnCd(bool bUsePriority)
             }
         }
 
-        // instead of looking at CD position, straight up answer with the first file on the queue
-        return index;
+        if (IsLoadOrderNearestFirst())
+            return GetFirstOfRequestedRun(index, bUsePriority);
+
+        posn = ms_aInfoForModel[index].GetCdPosn();
+        if (posn < firstPosnOnCd)
+        {
+            firstPosnOnCd = posn;
+            firstOnCdIndex = index;
+        }
+        if (posn < nextPosnOnCd && posn >= cdPosn)
+        {
+            nextPosnOnCd = posn;
+            nextOnCdIndex = index;
+        }
+        pRequest = pNextRequest;
     }
 
-    if (bUsePriority)
+    if (nextOnCdIndex == -1)
+        nextOnCdIndex = firstOnCdIndex;
+
+    if (nextOnCdIndex == -1 && ms_numPriorityRequests != 0)
     {
         ms_numPriorityRequests = 0;
-        return GetNextFileOnCd(false);
+        nextOnCdIndex = GetNextFileOnCd(cdPosn, false);
     }
 
-    return -1;
+    return nextOnCdIndex;
+}
+
+// Whether a requested file can start a batch now, as GetNextFileOnCd's tests (without its requests for what the file
+// needs): its TXD, parent TXD or animations loaded or on their way, and a priority one while there are any (#5707).
+// Real name unknown: ours
+bool CStreaming::CanLoadRequestNow(int32 index, bool bUsePriority)
+{
+    CStreamingInfo *pInfo = &ms_aInfoForModel[index];
+    if (pInfo->GetStatus() != STRINFO_LOADREQUESTED)
+        return false;
+    if (bUsePriority && ms_numPriorityRequests != 0 && !pInfo->IsFlagSet(STRFLAG_PRIORITY_LOAD))
+        return false;
+    if (index < RESOURCE_ID_TXD)
+    {
+        CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
+        int32 status = ms_aInfoForModel[pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD].GetStatus();
+        if (status != STRINFO_LOADED && status != STRINFO_LOADING)
+            return false;
+        if (pModelInfo->GetAnimFileIndex() != -1)
+        {
+            status = ms_aInfoForModel[pModelInfo->GetAnimFileIndex() + RESOURCE_ID_IFP].GetStatus();
+            if (status != STRINFO_LOADED && status != STRINFO_LOADING)
+                return false;
+        }
+    }
+    else if (index < RESOURCE_ID_COL)
+    {
+        int32 parentTxd = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+        if (parentTxd != -1)
+        {
+            int32 status = ms_aInfoForModel[parentTxd + RESOURCE_ID_TXD].GetStatus();
+            if (status != STRINFO_LOADED && status != STRINFO_LOADING)
+                return false;
+        }
+    }
+    else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
+    {
+        if (CCutsceneMgr::IsCutsceneProcessing() || ms_aInfoForModel[MODEL_MALE01].GetStatus() != STRINFO_LOADED)
+            return false;
+    }
+    return true;
+}
+
+// The first file of the run of requested files on the disk that index is in (#5707): with StreamingLoadOrder 1
+// GetNextFileOnCd's pick is the oldest request, often in the middle of such a run (a sector's models are next to each
+// other in the image), and RequestModelStream's batch only goes on forwards from it (GetNextModelOnCd), so the run's
+// first part would take another batch. PC's pick, by position on the disk, was the run's start. This goes back over
+// the requested files just before it on the disk that can be loaded now, as long as the batch still takes the pick:
+// within NUM_STREAMING_CHANNEL_MODELS files and the streaming buffer. Real name unknown: ours
+int32 CStreaming::GetFirstOfRequestedRun(int32 index, bool bUsePriority)
+{
+    uint32 posn, size;
+    ms_aInfoForModel[index].GetCdPosnAndSize(posn, size);
+    int32 totalSize = size;
+
+    for (int32 count = 1; count < NUM_STREAMING_CHANNEL_MODELS; count++)
+    {
+        int32 prev = -1;
+        for (CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext(); pRequest != ms_pEndRequestedList;
+             pRequest = pRequest->GetNext())
+        {
+            if (pRequest->GetNextModelOnCd() == index)
+            {
+                prev = (int32)(pRequest - ms_aInfoForModel);
+                break;
+            }
+        }
+        if (prev == -1 || !CanLoadRequestNow(prev, bUsePriority))
+            break;
+        ms_aInfoForModel[prev].GetCdPosnAndSize(posn, size);
+        if (totalSize + (int32)size > ms_streamingBufferSize)
+            break;
+        totalSize += size;
+        index = prev;
+    }
+    return index;
 }
 
 int32 CStreaming::GetCdImageOffset(int32 cdPosn)
@@ -1964,6 +2094,7 @@ void CStreaming::RequestModelStream(int32 ch)
     int32 index;
     int32 totalSize = 0;
     int32 i;
+    int32 cdPosn = CdStreamGetLastPosn();
     bool bIsLoadingPed = false;
     bool bIsLoadingLargeFile = false;
     // bOnHardDrive and bCopyToHardDrive are unused: libGTASA's DWARF (2589/2590, const 0)
@@ -1972,7 +2103,7 @@ void CStreaming::RequestModelStream(int32 ch)
     int32 aIndex[NUM_STREAMING_CHANNEL_MODELS];
     int32 numIndex = 0;
 
-    index = GetNextFileOnCd(true);
+    index = GetNextFileOnCd(cdPosn, true);
     if (index == -1)
         return;
 
@@ -1984,7 +2115,7 @@ void CStreaming::RequestModelStream(int32 ch)
     {
         RemoveModel(index);
         ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
-        index = GetNextFileOnCd(true);
+        index = GetNextFileOnCd(startPosn + size, true);
         if (index == -1)
             return;
     }
