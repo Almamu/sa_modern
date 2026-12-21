@@ -66,6 +66,8 @@ public:
 #define CARGEN_FARM_VEHICLE_CRUISE_SPEED 7  // real name unknown
 #define CARGEN_MAX_BLOCKING_OBJECTS 8  // real name unknown
 #define CARGEN_LAST_VEHICLE_MODEL 630  // real name unknown
+// CheckForBlockage's room around each vehicle's collision box, in units: the fix of #5743's own
+#define CARGEN_BLOCKING_BOX_MARGIN 0.25f
 
 class CCarGenerator
 {
