@@ -277,11 +277,13 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
             GeneratePolysForStaticShadow(ShadowNum);
             // Fix (#5764): PC keeps a shadow whose polygons ran out of the 360 CPolyBunches part way, and as it is
             // found again by its ID every frame it is never made again: a traffic light's or street lamp's pool of
-            // light stays cut along the ground's collision triangles for as long as it is in view. It happens
-            // whenever a light's entity changes (its dummy made an object as the player comes near, or back): the new
-            // ID's shadow is made while the old one still holds its bunches, which are only freed later in the frame
-            // (UpdateStaticShadows). The shadow is given back whole instead and made again next frame, as PC already
-            // does for one that got no bunch at all; true, so a permanent shadow isn't ended for it.
+            // light stays cut along the ground's collision triangles for as long as it is in view. It happens when
+            // many are made at once (arriving at a crossing's lights and lamps, about 300 bunches for four poles) or
+            // when a light's entity changes while its shadow is in view (its dummy made an object 80 m from the
+            // player, or back): the new ID's shadow is made while the old one still holds its bunches, which are only
+            // freed later in the frame (UpdateStaticShadows). The shadow is given back whole instead and made again
+            // next frame, as PC already does for one that got no bunch at all; true, so a permanent shadow isn't
+            // ended for it.
             if (bStaticShadowRanOutOfBunches)
             {
                 aStaticShadows[ShadowNum].Free();
