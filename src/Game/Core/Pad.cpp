@@ -201,7 +201,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp()
     if (!PSGLOBAL(m_field1c))
     {
         bool bExclusive = false;
-        if (!FrontEndMenuManager.m_field5c && isCurrentModeFullscreen())
+        if (!FrontEndMenuManager.m_bMenuActive && isCurrentModeFullscreen())
             bExclusive = true;
         DInput_InitMouseDevice(bExclusive);
     }
@@ -350,7 +350,7 @@ void CPad::UpdateMouse()
     if (!PsGlobal.m_field1c)
     {
         bool bExclusive = false;
-        if (!FrontEndMenuManager.m_field5c && isCurrentModeFullscreen())
+        if (!FrontEndMenuManager.m_bMenuActive && isCurrentModeFullscreen())
             bExclusive = true;
         DInput_InitMouseDevice(bExclusive);
         if (!PsGlobal.m_field1c)
@@ -363,7 +363,7 @@ void CPad::UpdateMouse()
 
     int32 xSign = 1;
     int32 ySign = 1;
-    if (!FrontEndMenuManager.m_field5c)
+    if (!FrontEndMenuManager.m_bMenuActive)
     {
         if (MousePointerStateHelper.GetUpAndDownInverted())
             ySign = -1;
@@ -374,7 +374,7 @@ void CPad::UpdateMouse()
     PCTempMouseControllerState.m_AmountMoved.x = state.lX * xSign;
     PCTempMouseControllerState.m_AmountMoved.y = state.lY * ySign;
     SmoothMouseMovement(PCTempMouseControllerState.m_AmountMoved.x, PCTempMouseControllerState.m_AmountMoved.y,
-                        FrontEndMenuManager.m_field5c);
+                        FrontEndMenuManager.m_bMenuActive);
     PCTempMouseControllerState.m_fWheelMoved = state.lZ;
     PCTempMouseControllerState.m_bLeftButton = state.rgbButtons[0] & PAD_DI_BUTTON_DOWN;
     PCTempMouseControllerState.m_bRightButton = state.rgbButtons[1] & PAD_DI_BUTTON_DOWN;

@@ -332,7 +332,7 @@ void CMenuManager::SaveSettings()
     Settings.radioStation = m_PrefsRadioStation;
     Settings.autoRetune = m_PrefsAutoRetune != 0;
     Settings.bass = m_PrefsUseBass != 0;
-    Settings.brightness = m_field3c;
+    Settings.brightness = m_PrefsBrightness;
     Settings.mipMap = m_PrefsMipMap;
     Settings.autoMediaScan = m_PrefsAutoMediaScan;
     // FXAA's level is the port's FXAA setting (its own key): the level beneath it is kept, as gta_sa.set had it
@@ -345,7 +345,7 @@ void CMenuManager::SaveSettings()
     Settings.controlMethod = m_ControlMethod;
     Settings.language = m_PrefsLanguage;
     Settings.hud = m_PrefsDisplayHud != 0;
-    Settings.radarMode = m_field24;
+    Settings.radarMode = m_PrefsRadarMode;
     Settings.playMode = m_PrefsPlayMode;
     Settings.savePhotos = m_PrefsSavePhotosToGallery;
     Settings.joyInvert[0] = m_PrefsJoyLeftXInvert;
@@ -447,7 +447,7 @@ void CMenuManager::LoadSettings()
     Settings.radioStation = m_PrefsRadioStation;
     Settings.autoRetune = m_PrefsAutoRetune != 0;
     Settings.bass = m_PrefsUseBass != 0;
-    Settings.brightness = m_field3c;
+    Settings.brightness = m_PrefsBrightness;
     Settings.mipMap = m_PrefsMipMap;
     Settings.autoMediaScan = m_PrefsAutoMediaScan;
     Settings.antiAliasing = m_PrefsAntiAliasingDisp & ~ANTIALIASING_FXAA_LEVEL;  // the level (#5683: FXAA's bit)
@@ -458,7 +458,7 @@ void CMenuManager::LoadSettings()
     Settings.controlMethod = m_ControlMethod;
     Settings.language = m_PrefsLanguage;
     Settings.hud = m_PrefsDisplayHud != 0;
-    Settings.radarMode = m_field24;
+    Settings.radarMode = m_PrefsRadarMode;
     Settings.playMode = m_PrefsPlayMode;
     Settings.savePhotos = m_PrefsSavePhotosToGallery;
     Settings.joyInvert[0] = m_PrefsJoyLeftXInvert;
@@ -480,7 +480,7 @@ void CMenuManager::LoadSettings()
     m_PrefsRadioStation = (Int8)Settings.radioStation;
     m_PrefsAutoRetune = Settings.autoRetune;
     m_PrefsUseBass = Settings.bass;
-    m_field3c = Settings.brightness;
+    m_PrefsBrightness = Settings.brightness;
     m_PrefsMipMap = Settings.mipMap;
     m_PrefsAutoMediaScan = Settings.autoMediaScan;
     m_PrefsAntiAliasingDisp = Settings.antiAliasing;
@@ -490,7 +490,7 @@ void CMenuManager::LoadSettings()
     m_ControlMethod = (Int8)Settings.controlMethod;
     m_PrefsLanguage = (int8)Settings.language;
     m_PrefsDisplayHud = Settings.hud;
-    m_field24 = Settings.radarMode;
+    m_PrefsRadarMode = Settings.radarMode;
     m_PrefsPlayMode = (int8)Settings.playMode;
     m_PrefsSavePhotosToGallery = Settings.savePhotos;
     m_PrefsJoyLeftXInvert = Settings.joyInvert[0];
@@ -528,9 +528,9 @@ void CMenuManager::LoadSettings()
         CCamera::m_bUseMouse3rdPerson = m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD;
         CRenderer::SetLodDistanceScale(m_PrefsLOD);
         g_fx.SetFxQuality((FxQuality_e)Settings.fxQuality);
-        gamma.setGamma(m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
+        gamma.setGamma(m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
         m_PrefsAntiAliasing = m_PrefsAntiAliasingDisp;
-        m_field1ade = true;
+        m_bApplyVideoSettings = true;
         AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
         AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
         AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_PrefsUseBass);
@@ -1046,7 +1046,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         SetSmoothGradients(true);
         break;
     case SCR_DISPLAY_INTERFACE:
-        m_field3c = BRIGHTNESS_DEFAULT;
+        m_PrefsBrightness = BRIGHTNESS_DEFAULT;
         gamma.setGamma(GAMMA_DEFAULT, true);
         // and Menu Style (#5680): PS2, the default (the user's choice, 2026-12-13). From PC's style the menu goes on in
         // the PS2's, on its Interface page (MENUOPT_DEFAULT goes there). Not the language, which PC's reset kept
@@ -1068,10 +1068,10 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         break;
     case SCR_DISPLAY_HUD:
         m_PrefsDisplayHud = true;  // HUD Mode, Radar Mode and Legend (Interface's before the HUD page): PC's defaults
-        m_field24 = 0;
+        m_PrefsRadarMode = 0;
         m_PrefsShowLegend = false;
         for (int32 i = 0; i < NUM_MAP_LEGEND_GROUPS; i++)
-            m_field45[i] = true;
+            m_bShowLegendGroup[i] = true;
         SetHudWidescreen(false);
         SetHudScalePercent(100);
         break;
@@ -1314,7 +1314,7 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         SaveSettings();
         break;
     case MENUOPT_RESUME:
-        m_field32 = true;
+        m_bWantsToCloseMenu = true;
         break;
     case MENUOPT_MENU_STYLE:
         // Display's Menu Style row (#5680): PS2 or PC, either way round; kept at once, as the registry's rows are
@@ -1389,12 +1389,12 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         // the next mode, wrapping, as PC's; and the one before with the left arrow (#5683: PC's stepped on with either,
         // and returned before ProcessMenuOptions' own radar case, which takes the direction, could run)
         if (LeftRight < 0)
-            m_field24 = m_field24 == RADAR_MODE_MAP_AND_BLIPS ? RADAR_MODE_OFF : m_field24 - 1;
+            m_PrefsRadarMode = m_PrefsRadarMode == RADAR_MODE_MAP_AND_BLIPS ? RADAR_MODE_OFF : m_PrefsRadarMode - 1;
         else
         {
-            m_field24++;
-            if (m_field24 > RADAR_MODE_OFF)
-                m_field24 = RADAR_MODE_MAP_AND_BLIPS;
+            m_PrefsRadarMode++;
+            if (m_PrefsRadarMode > RADAR_MODE_OFF)
+                m_PrefsRadarMode = RADAR_MODE_MAP_AND_BLIPS;
         }
         SaveSettings();
         break;
@@ -1628,7 +1628,7 @@ bool8 CMenuManager::CheckMissionPackValidMenu()
 
     CGame::bMissionPackGame = 0;
     FrontEndMenuManager.DoSettingsBeforeStartingAGame();
-    m_field33 = false;
+    m_bWantsToOpenMenu = false;
 
     return false;
 }
@@ -1728,7 +1728,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos)
     // locals aren't in the DWARF
     char *ErrText;
 
-    if (m_field1ae8)
+    if (m_bActionIsCombo)
     {
         ErrText = ControlsManager.GetButtonComboText((e_ControllerAction)CurrentOption);
 
@@ -1761,7 +1761,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
 
     eControllerType ArrayToEnter;
 
-    m_field1ae8 = false;
+    m_bActionIsCombo = false;
 
     if (WhereInputHasCameFrom == KEYBOARD)
     {
@@ -1806,10 +1806,10 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom)
         ArrayToEnter = JOY_STICK;
 
         if (ControlsManager.GetIsActionAButtonCombo((e_ControllerAction)Action))
-            m_field1ae8 = true;
+            m_bActionIsCombo = true;
     }
 
-    if (!m_field1ae8 && !EscapeKeyPressed && !RestrictedKeyPressed)
+    if (!m_bActionIsCombo && !EscapeKeyPressed && !RestrictedKeyPressed)
     {
         if (m_DeleteAllNextDefine)
         {
@@ -2264,7 +2264,7 @@ bool8 CMenuManager::CheckRedefineControlInput()
         }
     }
 
-    if (m_fieldec || pControlEdit)
+    if (m_pEditTarget || pControlEdit)
         return true;
     return false;
 }
@@ -2697,7 +2697,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos, bool bOppositeScreen
 
 // PC's: the keyboard is read through CPad's key states rather than Android's LIB_KeyboardIsDown, the analogue stick
 // moves the selection too, max_list_items comes from a switch on RedefiningControls, and Return only counts
-// when m_field30 is negative (no CMenuSystem menu)
+// when m_nLegendMenu is negative (no CMenuSystem menu)
 void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBackOneMenu)
 {
     if (m_EditingControlOptions)
@@ -2721,7 +2721,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption, bool8 *GoBack
         }
     }
 
-    if ((CPad::GetPad(0)->GetReturnJustDown() && m_field30 < 0) || CPad::GetPad(0)->ButtonCrossJustDown())
+    if ((CPad::GetPad(0)->GetReturnJustDown() && m_nLegendMenu < 0) || CPad::GetPad(0)->ButtonCrossJustDown())
     {
         DisplayTheMouse = false;
         *EnterMenuOption = true;
@@ -3171,7 +3171,7 @@ void CMenuManager::UserInput()
 
         if (CurrentOption == 0 && CurrentScreen == SCR_PAUSEMENU)
         {
-            if ((CPad::GetPad(0)->GetReturnJustUp() && m_field30 < 0) || CPad::GetPad(0)->ButtonCrossJustUp())
+            if ((CPad::GetPad(0)->GetReturnJustUp() && m_nLegendMenu < 0) || CPad::GetPad(0)->ButtonCrossJustUp())
             {
                 DisplayTheMouse = false;
                 EnterMenuOption = true;
@@ -3179,7 +3179,7 @@ void CMenuManager::UserInput()
         }
         else
         {
-            if ((CPad::GetPad(0)->GetReturnJustDown() && m_field30 < 0) || CPad::GetPad(0)->ButtonCrossJustDown())
+            if ((CPad::GetPad(0)->GetReturnJustDown() && m_nLegendMenu < 0) || CPad::GetPad(0)->ButtonCrossJustDown())
             {
                 DisplayTheMouse = false;
                 EnterMenuOption = true;

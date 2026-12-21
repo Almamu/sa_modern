@@ -667,7 +667,7 @@ index 6d4e932..a0e5334 100644
 +    // side-by-side scene hook (port/linux/tools/scene-hook.patch): $GTASA_LOAD_SLOT loads that slot from the main menu
 +    // $GTASA_SCENE_MENU: the main menu as it is: "applied" in $GTASA_SCENE_READY 100 frames after it first shows,
 +    // "ready" 200 frames later
-+    if (m_field5c && m_MainMenu && getenv("GTASA_SCENE_MENU"))
++    if (m_bMenuActive && m_MainMenu && getenv("GTASA_SCENE_MENU"))
 +    {
 +        static int menuFrames;
 +        menuFrames++;
@@ -685,30 +685,30 @@ index 6d4e932..a0e5334 100644
 +                RwGrabScreen(Scene.camera, (RwChar *)getenv("GTASA_SCENE_SHOT"));
 +        }
 +    }
-+    // Not on the menu's first frame, while m_field33 (the start-up's request to open it) is still set: there
-+    // SwitchMenuOnAndOff takes m_field33 over m_field32 and the menu stays on in play (m_field5c), so the save thread's
-+    // HAS_SAVE_GAME_FINISHED never passes and $ONMISSION stays 1. A frame later m_field32 closes it, as a real load
-+    // does. But $GTASA_PORT_PLAY (and $GTASA_SCENE) leave the menu at the end of its first frame, m_field5c cleared: a
++    // Not on the menu's first frame, while m_bWantsToOpenMenu (the start-up's request to open it) is still set: there
++    // SwitchMenuOnAndOff takes m_bWantsToOpenMenu over m_bWantsToCloseMenu and the menu stays on in play (m_bMenuActive), so the save thread's
++    // HAS_SAVE_GAME_FINISHED never passes and $ONMISSION stays 1. A frame later m_bWantsToCloseMenu closes it, as a real load
++    // does. But $GTASA_PORT_PLAY (and $GTASA_SCENE) leave the menu at the end of its first frame, m_bMenuActive cleared: a
 +    // load asked a frame later never came and a new game started instead (#4956: fpsDiff's runs "loaded" day 1 with
 +    // money 0). There it is asked on the first frame; the menu is off in play all the same
 +    static bool sceneLoadAsked;
-+    if (m_field5c && m_MainMenu && (!m_field33 || getenv("GTASA_PORT_PLAY") || getenv("GTASA_SCENE")) &&
++    if (m_bMenuActive && m_MainMenu && (!m_bWantsToOpenMenu || getenv("GTASA_PORT_PLAY") || getenv("GTASA_SCENE")) &&
 +        !sceneLoadAsked && getenv("GTASA_LOAD_SLOT"))
 +    {
 +        sceneLoadAsked = true;
-+        m_field15f = (int8)atoi(getenv("GTASA_LOAD_SLOT"));
-+        bool valid = CGenericGameStorage::CheckSlotDataValid(m_field15f);
-+        fprintf(stderr, "scene: load slot %d: %s\n", (int)m_field15f, valid ? "valid" : "not valid");
++        SelectedSlot = (int8)atoi(getenv("GTASA_LOAD_SLOT"));
++        bool valid = CGenericGameStorage::CheckSlotDataValid(SelectedSlot);
++        fprintf(stderr, "scene: load slot %d: %s\n", (int)SelectedSlot, valid ? "valid" : "not valid");
 +        if (valid)
 +        {
-+            m_field32 = true;
++            m_bWantsToCloseMenu = true;
 +            CGame::bMissionPackGame = 0;
 +            WantsToLoad = true;
 +        }
 +    }
-     if (m_field5c)
+     if (m_bMenuActive)
      {
-         ProcessStreaming(m_field5b);
+         ProcessStreaming(m_bLoadingMap);
 diff --git a/src/Game/FrontEnd/loadingscreen.cpp b/src/Game/FrontEnd/loadingscreen.cpp
 index ad79307..0b1c0b4 100644
 --- a/src/Game/FrontEnd/loadingscreen.cpp
@@ -841,14 +841,14 @@ index 5ce6bb9..c9dc518 100644
  
 +                    // scene hook: $GTASA_SCENE leaves the menu at once as the port's $GTASA_PORT_PLAY does (the user
 +                    // pause ended, the brightness's ramp set: $GTASA_SCENE_BRIGHTNESS, the menu's 0-384, or the saved)
-+                    if (getenv("GTASA_SCENE") && FrontEndMenuManager.m_field5c)
++                    if (getenv("GTASA_SCENE") && FrontEndMenuManager.m_bMenuActive)
 +                    {
-+                        FrontEndMenuManager.m_field5c = false;
++                        FrontEndMenuManager.m_bMenuActive = false;
 +                        CTimer::EndUserPause();
 +                        if (getenv("GTASA_SCENE_BRIGHTNESS"))
-+                            FrontEndMenuManager.m_field3c = atoi(getenv("GTASA_SCENE_BRIGHTNESS"));
-+                        gamma.setGamma(FrontEndMenuManager.m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
++                            FrontEndMenuManager.m_PrefsBrightness = atoi(getenv("GTASA_SCENE_BRIGHTNESS"));
++                        gamma.setGamma(FrontEndMenuManager.m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
 +                    }
-                     if (FrontEndMenuManager.m_field5c && !FrontEndMenuManager.WantsToLoad)
+                     if (FrontEndMenuManager.m_bMenuActive && !FrontEndMenuManager.WantsToLoad)
                      {
                          break;

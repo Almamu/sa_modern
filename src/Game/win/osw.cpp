@@ -3224,7 +3224,7 @@ static void DescribeGameForCrash(char *text, unsigned size)
 {
     int length = _snprintf(text, size - 1, "game state %u, frame %u, game time %u ms%s%s; renderer %s",
                            (unsigned)gGameState, (unsigned)CTimer::m_FrameCounter,
-                           (unsigned)CTimer::m_snTimeInMilliseconds, FrontEndMenuManager.m_field5c ? ", in the menu" : "",
+                           (unsigned)CTimer::m_snTimeInMilliseconds, FrontEndMenuManager.m_bMenuActive ? ", in the menu" : "",
                            CLoadingScreen::IsActive() ? ", loading" : "", rendererOptions[selectedRenderer].name);
     text[size - 1] = '\0';
     if (length < 0 || (unsigned)length >= size - 1)
@@ -4531,7 +4531,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                     break;
 
                 case GS_INIT_FRONTEND:
-                    FrontEndMenuManager.m_field33 = true;
+                    FrontEndMenuManager.m_bWantsToOpenMenu = true;
                     FrontEndMenuManager.m_MainMenu = true;
 
                     if (videoModeNotSelected)
@@ -4554,7 +4554,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                         RsEventHandler(rsFRONTENDIDLE, NULL);
                     }
 
-                    if (FrontEndMenuManager.m_field5c && !FrontEndMenuManager.WantsToLoad)
+                    if (FrontEndMenuManager.m_bMenuActive && !FrontEndMenuManager.WantsToLoad)
                     {
                         break;
                     }
@@ -4588,7 +4588,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                         WaitForFrameLimit();
                         RsEventHandler(rsIDLE, (void *)TRUE);
                         // SilentPatch's fix: the cursor held in the window, but free in the menu, which has its own
-                        ClipCursorToGameWindow(!FrontEndMenuManager.m_field5c);
+                        ClipCursorToGameWindow(!FrontEndMenuManager.m_bMenuActive);
                     }
 
                     break;
@@ -4633,7 +4633,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         else if (firstRun)
         {
             CTimer::Stop();
-            gGameState = FrontEndMenuManager.m_field5e == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
+            gGameState = FrontEndMenuManager.m_bRestartToMenu == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
         }
         else
         {
@@ -4644,7 +4644,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         }
 
         firstRun = false;
-        FrontEndMenuManager.m_field5e = false;
+        FrontEndMenuManager.m_bRestartToMenu = false;
         FrontEndMenuManager.m_WantsToRestartGame = false;
     }
 

@@ -94,7 +94,7 @@ void ProcessPadShake()
     RwUInt32 elapsed = lastTime ? now - lastTime : 0;
     lastTime = now;
     // the menu open, or Controller Setup's Vibration row turned off while a shake plays: the motors stop
-    bool menu = FrontEndMenuManager.m_field5c != 0 || !FrontEndMenuManager.m_PrefsUseVibration;
+    bool menu = FrontEndMenuManager.m_bMenuActive != 0 || !FrontEndMenuManager.m_PrefsUseVibration;
 
     for (int i = 0; i < 2; i++) {
         CPad *pad = CPad::GetPad(i);

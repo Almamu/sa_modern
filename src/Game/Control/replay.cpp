@@ -2254,7 +2254,7 @@ void CReplay::PlayBackThisFrame()
 void CReplay::Update()
 {
     if (CCutsceneMgr::IsCutsceneProcessing() || CPad::GetPad(0)->DisablePlayerControls ||
-        FrontEndMenuManager.m_field5c || CEntryExitManager::GetEnterState())
+        FrontEndMenuManager.m_bMenuActive || CEntryExitManager::GetEnterState())
     {
         Init();
         return;

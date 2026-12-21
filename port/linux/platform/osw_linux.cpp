@@ -1787,7 +1787,7 @@ static void TraceLongFrame(bool afterAway)
         fprintf(stderr,
                 "rate: long frame %.0f ms%s: waited %.0f ms on the render queue (%u flushes, %u finishes), %.0f ms on "
                 "the CD stream (%u reads, %.0f KB)\n",
-                (now - frameStart) / 1e6, FrontEndMenuManager.m_field5c ? " in the menu" : "",
+                (now - frameStart) / 1e6, FrontEndMenuManager.m_bMenuActive ? " in the menu" : "",
                 (portRateQueueWait - queueWait) / 1e6, portRateQueueFlushes - queueFlushes,
                 portRateQueueFinishes - queueFinishes, (portRateCdWait - cdWait) / 1e6, portRateCdReads - cdReads,
                 (portRateCdBytes - cdBytes) / 1024.0);
@@ -1862,7 +1862,7 @@ static void DescribeGameForHang(char *text, unsigned size)
 {
     snprintf(text, size, "game state %u, frame %u, game time %u ms%s%s", (unsigned)gGameState,
              (unsigned)CTimer::m_FrameCounter, (unsigned)CTimer::m_snTimeInMilliseconds,
-             FrontEndMenuManager.m_field5c ? ", in the menu" : "", CLoadingScreen::IsActive() ? ", loading" : "");
+             FrontEndMenuManager.m_bMenuActive ? ", in the menu" : "", CLoadingScreen::IsActive() ? ", loading" : "");
 }
 
 // the crash report's line on the game (crash_report.cpp, #5619): the hang's, where the player is and when, the
@@ -2065,7 +2065,7 @@ int main(int argc, char **argv)
             }
             // the port's: play holds the mouse in the window (relative mode), where PC's Idle re-centres the cursor
             // each frame; the menu (the pause menu a focus change opens, CGame::InitAfterLostFocus) frees it (#5357)
-            PortWindowHoldMouse(gGameState == GS_PLAYING_GAME && !FrontEndMenuManager.m_field5c);
+            PortWindowHoldMouse(gGameState == GS_PLAYING_GAME && !FrontEndMenuManager.m_bMenuActive);
 
             if (trace && gGameState != lastState)
                 fprintf(stderr, "game state %u\n", (unsigned)(lastState = gGameState));
@@ -2140,7 +2140,7 @@ int main(int argc, char **argv)
                 gGameState = GS_INIT_FRONTEND;
                 break;
             case GS_INIT_FRONTEND:
-                FrontEndMenuManager.m_field33 = true;
+                FrontEndMenuManager.m_bWantsToOpenMenu = true;
                 FrontEndMenuManager.m_MainMenu = true;
                 if (videoModeNotSelected) {
                     FrontEndMenuManager.m_PrefsResolution = GcurSelVM;
@@ -2157,12 +2157,12 @@ int main(int argc, char **argv)
                 // also ends the user pause its opening started (CMenuManager's exit, Frontend.cpp), or the game's
                 // timer stays paused: no fade in (DoFade returns), and a dark screen over the last loading screen.
                 // The exit also sets the brightness's gamma ramp
-                if (getenv("GTASA_PORT_PLAY") && FrontEndMenuManager.m_field5c) {
-                    FrontEndMenuManager.m_field5c = false;
+                if (getenv("GTASA_PORT_PLAY") && FrontEndMenuManager.m_bMenuActive) {
+                    FrontEndMenuManager.m_bMenuActive = false;
                     CTimer::EndUserPause();
-                    gamma.setGamma(FrontEndMenuManager.m_field3c / BRIGHTNESS_GAMMA_SCALE, true);
+                    gamma.setGamma(FrontEndMenuManager.m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
                 }
-                if (FrontEndMenuManager.m_field5c && !FrontEndMenuManager.WantsToLoad)
+                if (FrontEndMenuManager.m_bMenuActive && !FrontEndMenuManager.WantsToLoad)
                     break;
                 gGameState = GS_INIT_PLAYING_GAME;
                 if (!FrontEndMenuManager.WantsToLoad)
@@ -2197,7 +2197,7 @@ int main(int argc, char **argv)
                 // a test pad file's "savemenu": the Save page, as a save point's COMMAND_ACTIVATE_SAVE_MENU opens it
                 // (script4.cpp), for the save list's tests (#5738)
                 if (PortTakeTestSaveMenuRequest() && FindPlayerPed() && !FindPlayerPed()->m_nPedFlags.bInVehicle)
-                    FrontEndMenuManager.m_field5f = true;
+                    FrontEndMenuManager.m_bActivateSaveMenu = true;
                 break;
             }
             }
@@ -2218,7 +2218,7 @@ int main(int argc, char **argv)
             FrontEndMenuManager.WantsToLoad = false;
         } else if (firstRun) {
             CTimer::Stop();
-            gGameState = FrontEndMenuManager.m_field5e == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
+            gGameState = FrontEndMenuManager.m_bRestartToMenu == 1 ? GS_INIT_FRONTEND : GS_INIT_PLAYING_GAME;
         } else {
             CCheat::ResetCheats();
             CGame::ShutDownForRestart();
@@ -2226,7 +2226,7 @@ int main(int argc, char **argv)
             CGame::InitialiseWhenRestarting();
         }
         firstRun = false;
-        FrontEndMenuManager.m_field5e = false;
+        FrontEndMenuManager.m_bRestartToMenu = false;
         FrontEndMenuManager.m_WantsToRestartGame = false;
     }
 
