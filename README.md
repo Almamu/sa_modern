@@ -6,6 +6,10 @@ own bugs, and OpenGL and Vulkan renderers beside PC's Direct3D 9 (Metal on macOS
 
 This repository doesn't contain the game: you need your own copy (1.0 for PC) to play what it builds.
 
+**Just want to play? Read the [Quickstart](docs/quickstart.md)**: installing a
+[release](https://github.com/Almamu/sa_modern/releases) over your game, the first start and its settings, reporting
+a crash, and building the game and its game files yourself on Windows, Linux and macOS.
+
 The source comes from [gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching), the byte-matching
 decompilation of the 1.0 compact executable, which is this repository's upstream. Here the code is no longer held to
 the original's bytes: every build has the fixes and the ports' changes (there's no `GTA_FIXES` or `GTA_PORT` switch any
