@@ -1757,6 +1757,59 @@ void CStreaming::ForceLayerToRead(int32 layer)
 // moves the breaks' block after the anim test (solo5's and free1's readings). The original stores loadSize before
 // loadStart. PC's code has checks Android's doesn't (the TXD's IsTxdUsedByRequestedModels in the first loop, the model's TXD status,
 // the aIndex stores), and ms_streamingBufferSize is signed, as in Android
+#if defined(PLATFORM_LINUX)
+// The ports' read-ahead hints (#5705, improvement 9): sa.ini's [Game] StreamingPrefetch, how many of the requested files
+// nearest after a batch on the disk are hinted to the OS (CdStreamPrefetch) as each batch starts, 0 to 64; none or one
+// it can't read is 8. 0 is PC's: nothing is read before it's asked for. Read once
+static int32 ChosenStreamingPrefetch = -1;
+static bool StreamingPrefetchPaused;  // inside LoadAllRequestedModels, whose reads come at once anyway
+
+// The files GetNextFileOnCd would give next, in its disk order from `posn` (wrapping round to the image's start), each
+// run of adjacent ones as one hint. Hints are only hints: a file loaded, dropped or no longer wanted by the time its
+// turn comes costs a read the OS did while the disk was idle (mmap1's measurements on #5705). Not PC's
+void CStreaming::HintNextFilesOnCd(uint32 posn)
+{
+    if (ChosenStreamingPrefetch < 0)
+    {
+        char value[16];
+        ChosenStreamingPrefetch = UserSettingsGetNamed("StreamingPrefetch", value, sizeof(value)) ? atoi(value) : 8;
+    }
+    int32 count = 0, most = MIN(ChosenStreamingPrefetch, 64);
+    if (most <= 0 || StreamingPrefetchPaused)
+        return;
+    uint32 aheadOf[64], start[64], size[64];
+    for (CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext(); pRequest != ms_pEndRequestedList;
+         pRequest = pRequest->GetNext())
+    {
+        uint32 filePosn, fileSize;
+        if (!pRequest->GetCdPosnAndSize(filePosn, fileSize))
+            continue;
+        uint32 ahead = filePosn - posn;  // unsigned: the files before posn come last, as GetNextFileOnCd's wrap
+        if (count == most && ahead >= aheadOf[count - 1])
+            continue;
+        int32 i = count < most ? count++ : count - 1;
+        for (; i > 0 && aheadOf[i - 1] > ahead; i--)
+        {
+            aheadOf[i] = aheadOf[i - 1];
+            start[i] = start[i - 1];
+            size[i] = size[i - 1];
+        }
+        aheadOf[i] = ahead;
+        start[i] = filePosn;
+        size[i] = fileSize;
+    }
+    for (int32 i = 0; i < count;)
+    {
+        uint32 end = start[i] + size[i];
+        int32 j = i + 1;
+        while (j < count && start[j] == end)
+            end += size[j++];
+        CdStreamPrefetch(start[i], end - start[i]);
+        i = j;
+    }
+}
+#endif
+
 void CStreaming::RequestModelStream(int32 ch)
 {
     CStreamingInfo *pToLoad;
@@ -1898,6 +1951,9 @@ void CStreaming::RequestModelStream(int32 ch)
         ms_channel[ch].currentLoading[i] = -1;
 
     CdStreamRead(ch, ms_pStreamingBuffer[ch], startPosn, totalSize);
+#if defined(PLATFORM_LINUX)
+    HintNextFilesOnCd(startPosn + totalSize);
+#endif
 
     ms_channel[ch].status = STATUS_LOADING;
     ms_channel[ch].loadTime = 0;
@@ -2169,6 +2225,9 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly)
         return;
 
     bInsideLoadAll = true;
+#if defined(PLATFORM_LINUX)
+    StreamingPrefetchPaused = true;
+#endif
 
     FlushChannels();
 
@@ -2214,6 +2273,9 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly)
 
     FlushChannels();
     bInsideLoadAll = false;
+#if defined(PLATFORM_LINUX)
+    StreamingPrefetchPaused = false;
+#endif
 
 }
 

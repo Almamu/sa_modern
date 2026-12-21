@@ -328,6 +328,9 @@ public:
     static void RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list);
     static int32 GetCdImageOffset(int32 cdPosn);
     static int32 GetNextFileOnCd(int32 cdPosn, bool bUsePriority);
+#if defined(PLATFORM_LINUX)
+    static void HintNextFilesOnCd(uint32 posn);  // the ports' (#5705): streaming.cpp
+#endif
     static bool ProcessLoadingChannel(int32 ch);
     static bool ConvertBufferToObject(char *pBuffer, int32 index, int32 ch);
     static bool FinishLoadingLargeFile(char *pBuffer, int32 index);
