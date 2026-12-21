@@ -392,8 +392,8 @@ float LodSliderPosition(float lod);  // #5729: Frontend.cpp
 
 // Android's members in Android's order, at the offsets PC's code uses (Frontend_PC.cpp). PC has members Android
 // doesn't (named from their use, marked real name unknown) and lacks some of Android's mobile ones. A gap that is
-// only the next member's alignment (0x01-0x03, 0xb9-0xbb) has no _pad member; the _padNN ones are bytes nothing
-// declares yet.
+// only the next member's alignment (0x01-0x03, 0xb9-0xbb) has no _pad member. The offsets in the comments are PC's
+// (the one pad that was here is gone: 0x28-0x2b, #5752).
 class CMenuManager
 {
 public:
@@ -414,7 +414,9 @@ public:
     bool8 m_PrefsDisplayHud;  // 0x21: saved with the settings
     // real name unknown: named from its use in ProcessMenuOptions (MENUOPT_RADAR_MODE) and SaveSettings (was m_field24)
     int32 m_PrefsRadarMode;  // 0x24: saved with the settings; MENUOPT_RADAR_MODE cycles it through 0-2
-    uint8 _pad28[0x2c - 0x28];  // 0x28: not declared yet
+    // PC has 4 bytes here (0x28-0x2b) that nothing reads or writes; the pad that kept them is gone (#5752), so the
+    // offsets below are PC's, 4 more than this layout's. CMenuManager isn't saved whole: the settings file and the
+    // save's simple variables take its members one by one
     // libGTASA's DWARF name, the member after m_PrefsDisplayHud and before m_DisplayControllerOnFoot as here (Android's
     // gMobileMenu.waypoint_blip too, which its PlaceRedMarker sets as PC's CheckSliderMovement does; was m_field2c)
     int32 waypoint_blip;  // 0x2c: the map's waypoint blip, which DoSettingsBeforeStartingAGame clears

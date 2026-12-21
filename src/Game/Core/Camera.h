@@ -220,13 +220,14 @@ public:
     int m_iFrameNumWereAt;  // 0x1c
     // m_iFrameNumWereAt to m_fTimeElapsedFloat hold ten more than Android's DWARF, PC-only. Nothing on PC reads any of
     // them: Init sets the one at 0x2c to 2 degrees and zeroes the others it touches, and 0x20-0x27 and 0x3c nothing touches
-    uint8 _pad20[0x28 - 0x20];  // 0x20: nothing on PC reads or writes it, and Android has nothing there
+    // PC has 8 bytes here (0x20-0x27) that nothing reads or writes, and Android has nothing there; the pad that kept
+    // them is gone (#5752), so the offsets below are PC's, 8 more than this layout's (12 more after 0x3c)
     Int32 DirectionWasLooking;  // 0x28
     float m_fUnusedAngle;  // 0x2c: real name unknown: named from its use in Init, which sets it to 2 degrees (was field_2c)
     float m_fUnusedZeroed1;  // 0x30: real name unknown: named from its use in Init, which only zeroes it (was field_30)
     float m_fUnusedZeroed2;  // 0x34: real name unknown: as m_fUnusedZeroed1 (was field_34)
     float m_fSyphonModeTargetZOffSet;  // 0x38
-    uint8 _pad3c[0x40 - 0x3c];  // 0x3c: nothing on PC reads or writes it, and Android has nothing there
+    // PC has 4 more such bytes here (0x3c-0x3f; the pad that kept them is gone, #5752)
     float m_fAlphaSpeedOverOneFrame;  // 0x40: KeepTrackOfTheSpeed
     float m_fBetaSpeedOverOneFrame;  // 0x44
     float m_fUnusedZeroed3;  // 0x48: real name unknown: as m_fUnusedZeroed1 (was field_48)
