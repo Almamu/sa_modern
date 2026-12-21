@@ -42,6 +42,7 @@
 #include "ModelIds.h"
 #include "../Control/replay.h"
 #include "../Control/tag.h"
+#include "../FrontEnd/Frontend.h"
 
 // Renderer.cpp.h
 struct EntityInfo
@@ -54,6 +55,7 @@ struct EntityInfo
 #include "../win/osw.h"
 #include "UserSettings.h"
 #include <stdint.h>
+#include <string.h>
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
 #include <d3d9.h>
 #include <stdlib.h>
@@ -524,8 +526,29 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity)
     pEntity->RemoveLighting(resetColours);
 }
 
+#if defined(GTASA_RENDER_SETS)
+extern "C" const char *PortRenderSetSelected();  // port/windows/renderer/render_sets.cpp
+#endif
+
+// whether the second pass can use alpha to coverage: with multisampling (the Antialiasing setting's 2 and up), on the
+// ports' renderers (RWMBR's Vulkan, OpenGL and Metal, which take NVIDIA's D3D9 switch for it through
+// render_null.cpp's RwD3D9SetRenderState). PC's D3D9 driver has no standard one
+static bool AlphaEdgesCoverage()
+{
+#if defined(GTASA_RENDER_SETS)
+    if (strcmp(PortRenderSetSelected(), "d3d9") == 0)
+        return false;
+#elif !defined(PLATFORM_LINUX)
+    return false;
+#endif
+    return FrontEndMenuManager.m_PrefsAntiAliasing > 1;
+}
+
 // the second pass, after RenderFadingInEntities (and after RenderEverythingBarRoads where nothing else follows it,
-// Main.cpp's other caller), every queued entity from the farthest to the nearest, twice:
+// Main.cpp's other caller), every queued entity from the farthest to the nearest. With multisampling on the ports'
+// renderers, once, with alpha to coverage: each texel covers as many of a pixel's samples as its alpha says, opaque,
+// with its depth, so overlapping translucent texels hide each other sample by sample, in any order (a leaf card behind
+// another, of the same mesh, shows through its soft edge), and the samples' average is the blend. Otherwise twice:
 // - its texels over ALPHA_EDGES_DEPTH_REF (half opaque and more), writing their depth, so a mostly opaque edge hides
 //   what's behind it whatever the order of the triangles: within one entity (hubst3_alpha's thousands of leaves) or
 //   between entities sorted by their centres it isn't the order of their pixels;
@@ -543,6 +566,28 @@ void CRenderer::RenderAlphaEdges()
     RwUInt32 savedAlphaRef = 0;  // the driver writes a RwUInt32
     RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &savedAlphaRef);
     RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
+    if (AlphaEdgesCoverage())
+    {
+        static const RwUInt32 atoc = 'A' | ('T' << 8) | ('O' << 16) | ((RwUInt32)'C' << 24);  // MAKEFOURCC
+        RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, atoc);
+        RwUInt32 srcBlend = rwBLENDSRCALPHA, destBlend = rwBLENDINVSRCALPHA;  // the driver writes RwUInt32s
+        RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
+        RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+        for (int32 i = 0; i < NumAlphaEdges; i++)
+        {
+            RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+            RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+        }
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(uintptr_t)srcBlend);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(uintptr_t)destBlend);
+        RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, 0);
+        RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)(uintptr_t)savedAlphaRef);
+        NumAlphaEdges = 0;
+        return;
+    }
     for (int32 i = 0; i < NumAlphaEdges; i++)
     {
         RwUInt32 alphaRef = AlphaEdgesList[i].alphaRef > ALPHA_EDGES_DEPTH_REF ? AlphaEdgesList[i].alphaRef

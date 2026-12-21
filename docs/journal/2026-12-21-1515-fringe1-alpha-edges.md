@@ -33,5 +33,34 @@
 - Playing BHILL5b itself under the scene hook didn't work (the hook's fixed camera and streaming fight the cutscene's),
   so the evidence is a fixed camera by the same cactus.
 
+**Later the same day (the user's tests of the draft)**
+- Outdoors, near Denise's house, her car disappeared behind the bushes and leaves hid other leaves. The bushes aren't
+  her house's model: Grove Street's plants are `hubst3_alpha` (flags 0x200084, draw last), one model 70 by 90 m whose
+  centre is 55 m away. The sorted list orders by centre, so it's drawn before the nearer car, and its leaves' mip
+  levels (alpha over the list's reference of 100 in the gaps) wrote depth where the car goes.
+  - The second pass now runs after the sorted list and takes its non-fading draw-last entities too. On the main map
+    only within 40 m of the camera (to the bounding sphere): 5 to 17 entities in the street scenes, the frame rate
+    within run-to-run noise (it was 30 to 130 entities and 10 to 20% with every one).
+- CJ's house's reflective floor broke at some angles: a mirror's frame is the reflection, drawn before the scene, and
+  the floor is a translucent material drawn with its depth before what's below it. Deferring it let that draw over
+  the reflection. While a mirror is in view (`CMirrors::TypeOfMirror`) the frame is drawn as PC drew it; on and off
+  then differ no more than two runs do (Vulkan, GL ES, D3D9).
+- Translucent over translucent still looked "as if nothing were behind": the second pass wrote every texel's depth,
+  and neither one entity's triangles nor entities sorted by centre come in their pixels' order. Without depth writes
+  the far leaves painted over near ones in close-ups. Now each entity's second pass is two draws, texels over half
+  opaque with their depth, then the fainter ones without, both with the depth test strictly less (`D3DRS_ZFUNC`;
+  the ports' RWMBR renderers take it through `render_null.cpp`'s `RwD3D9SetRenderState`), so nothing is blended twice.
+- Still "multiple draws hide what's behind" in Grove Street (the user): within one mesh (a palm's fronds,
+  `hubst3_alpha`'s leaf cards) the half-opaque texels written with their depth in mesh order hid the cards behind
+  them (the palm's sky-blue streaks, PC's too, fewer but still there). With multisampling the second pass now uses
+  alpha to coverage on the ports' renderers: a render queue command (`rqAlphaToCoverage`: Vulkan's pipeline
+  `alphaToCoverageEnable`, GL's `GL_SAMPLE_ALPHA_TO_COVERAGE`, Metal's `alphaToCoverageEnabled`), reached through
+  `render_null.cpp`'s `RwD3D9SetRenderState` as NVIDIA's D3D9 switch (`D3DRS_ADAPTIVETESS_Y` = 'ATOC'), with
+  blending off for those draws. Each texel covers its share of the samples with its depth, so any order is right; the
+  palm's streaks are gone. Its edges are the samples' steps (4 at 4x), not an 8-bit blend: at 1:1 they look like
+  PC's, a little crisper. PC's D3D9 driver and no multisampling keep the two blended draws.
+- The scene hook spawns a car where the script's doesn't; a scratch-only switch (a file's presence) toggled the setting
+  inside one run, so before and after are the same frame of the same run.
+
 **Next**
 - The user tests the draft.

@@ -75,6 +75,7 @@ RQCOMMAND(rqSetAlphaTest, 8)
 RQCOMMAND(rqSetZBias, 4)
 RQCOMMAND(rqSetWindingOrder, 4)
 RQCOMMAND(rqColorWriteMask, 4)  // PC: the colour write mask (RenderQueue.h)
+RQCOMMAND(rqAlphaToCoverage, 4)  // #5749: alpha to coverage (RenderQueue.h)
 
 RQCOMMAND(rqFree, 4)
 RQCOMMAND(rqCopy, 12)

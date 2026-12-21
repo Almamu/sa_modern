@@ -24,6 +24,8 @@
 #define D3DRS_ZFUNC 23
 #define D3DCMP_LESS 2
 #define D3DCMP_LESSEQUAL 4
+/* and with alpha to coverage, NVIDIA's switch for it: 'ATOC' in D3DRS_ADAPTIVETESS_Y on, D3DFMT_UNKNOWN (0) off */
+#define D3DRS_ADAPTIVETESS_Y 181
 
 typedef struct _D3DGAMMARAMP {
     WORD red[256];

@@ -67,6 +67,9 @@ enum RQCommand
     // PC (GTA_FIXES): the channels draws write (D3D9's D3DRS_COLORWRITEENABLE bits: red 1, green 2, blue 4, alpha
     // 8), for the moon's phases (driver/mbr/barstate.cpp's RwOpenGLSetColorWriteMask)
     rqColorWriteMask,
+    // #5749: alpha to coverage, for the translucent edges of the map's textures with multisampling (D3D9's NVIDIA
+    // D3DRS_ADAPTIVETESS_Y 'ATOC' through render_null.cpp; driver/mbr/barstate.cpp's RwOpenGLSetAlphaToCoverage)
+    rqAlphaToCoverage,
     rqFree,
     rqCopy,
     rqInit,

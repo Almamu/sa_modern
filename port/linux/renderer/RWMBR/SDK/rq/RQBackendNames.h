@@ -89,6 +89,7 @@
 #define RQ_Command_rqSetZBias RQ_BACKEND_NAME(RQ_Command_rqSetZBias)
 #define RQ_Command_rqSetWindingOrder RQ_BACKEND_NAME(RQ_Command_rqSetWindingOrder)
 #define RQ_Command_rqColorWriteMask RQ_BACKEND_NAME(RQ_Command_rqColorWriteMask)
+#define RQ_Command_rqAlphaToCoverage RQ_BACKEND_NAME(RQ_Command_rqAlphaToCoverage)
 #define RQ_Command_rqInit RQ_BACKEND_NAME(RQ_Command_rqInit)
 #define RQ_Command_rqReadPixels RQ_BACKEND_NAME(RQ_Command_rqReadPixels)
 #define RQ_Command_rqSwapBuffers RQ_BACKEND_NAME(RQ_Command_rqSwapBuffers)
