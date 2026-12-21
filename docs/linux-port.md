@@ -1317,7 +1317,7 @@ pictures show what it is:
   in each start. The variation comes from Windows, not from a renderer.
 - **A crash that isn't the renderer's**: one HD 630 start (grove-hud, Vulkan) crashed in WinMain before its window
   opened. It started while the previous run's game was still exiting. PC's `isAlreadyRunning` (osw.cpp) found the
-  previous instance's event but not its window, and then read `PSGLOBAL(m_field0)` while `RsGlobal.ps` was still NULL
+  previous instance's event but not its window, and then read `PSGLOBAL(hWnd)` while `RsGlobal.ps` was still NULL
   (PC has the same bug). The harness now waits for the previous game to exit, and the re-run matches (0.5 / 0.5).
 
 ### Audio (`port/linux/audio/`)

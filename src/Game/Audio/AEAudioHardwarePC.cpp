@@ -811,7 +811,7 @@ Bool8 CAEAudioHardware::Initialise()
     field_DAC.dwSize = sizeof(DSCAPS);
     field_DA0->GetCaps(&field_DAC);
 
-    hr = field_DA0->SetCooperativeLevel((HWND)PSGLOBAL(m_field0), DSSCL_PRIORITY);
+    hr = field_DA0->SetCooperativeLevel((HWND)PSGLOBAL(hWnd), DSSCL_PRIORITY);
     if (FAILED(hr))
         return false;
 
