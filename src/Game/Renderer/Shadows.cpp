@@ -1,4 +1,5 @@
 #include "Shadows.h"
+#include <stdio.h>
 
 #include <rwcore.h>
 
@@ -70,6 +71,33 @@ static RwImVertexIndex ShadowIndexList[SHADOW_INDEX_LIST_SIZE];
 // Fix: set by CastShadowEntityXY when a static shadow's polygon finds no CPolyBunch left (GeneratePolysForStaticShadow
 // clears it first and gives the whole shadow back if it is set)
 static bool bStaticShadowRanOutOfBunches;
+
+// #5764: a static shadow given back for want of bunches, or not stored for want of a slot, is logged on stderr (the
+// first few in full, then a count every 5 s), so the pool's size can be checked: it shouldn't happen
+#define STATIC_SHADOW_SHORT_LOG_FULL 8
+#define STATIC_SHADOW_SHORT_LOG_MS 5000
+static int32 gStaticShadowShortsLogged, gStaticShadowShortsSinceLog;
+static uint32 gStaticShadowShortLogTime;
+static void LogStaticShadowShort(const char *what, const CVector &posn)
+{
+    if (gStaticShadowShortsLogged < STATIC_SHADOW_SHORT_LOG_FULL)
+    {
+        gStaticShadowShortsLogged++;
+        fprintf(stderr, "shadows: %s for a static shadow at %.0f %.0f %.0f: it's left out this frame%s\n", what, posn.x,
+                posn.y, posn.z,
+                gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL ? "; from now on a count every 5 s" : "");
+        gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+        return;
+    }
+    gStaticShadowShortsSinceLog++;
+    if (CTimer::GetTimeInMilliseconds() - gStaticShadowShortLogTime >= STATIC_SHADOW_SHORT_LOG_MS)
+    {
+        fprintf(stderr, "shadows: %d more static shadows left out for want of bunches or slots in the last %d s\n",
+                (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
+        gStaticShadowShortsSinceLog = 0;
+        gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+    }
+}
 
 // The float literals left bare in this file are tuning (forces, speeds, distances, times, scales) and arithmetic, most
 // used once with no meaning beyond it. Android's Shadows.cpp has 79 of their 87 values as literals too, and no name is
@@ -253,7 +281,10 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
                 ShadowNum++;
             }
             if (ShadowNum == MAX_STATIC_SHADOWS)
+            {
+                LogStaticShadowShort("no slot left", *pCoors);  // #5764
                 return true;
+            }
         }
 
         {
@@ -286,6 +317,7 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
             // ended for it.
             if (bStaticShadowRanOutOfBunches)
             {
+                LogStaticShadowShort("no polygon bunch left", *pCoors);
                 aStaticShadows[ShadowNum].Free();
                 return true;
             }

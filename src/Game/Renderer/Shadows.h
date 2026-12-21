@@ -28,9 +28,13 @@ enum
 // and the polygon bunches the static shadows are cut into, with each bunch's greatest number of points. Real names
 // unknown: Android has the literals
 #define MAX_STORED_SHADOWS 48  // real name unknown
-#define MAX_STATIC_SHADOWS 48  // real name unknown
+// #5764: PC has 48 static shadows and 360 bunches. Lights' pools of light and cars' headlight pools share the bunches,
+// and a night drive through Doherty's crossings needed up to 463 of them (SF downtown 330, LS downtown 176, the LV
+// Strip 122; at most 17 static shadows), so PC's ran short and left pools cut (or, since #5764, missing a frame).
+// 2048 bunches (213 KB, PC's 37 KB) and 96 static shadows give over four times the most seen
+#define MAX_STATIC_SHADOWS 96  // real name unknown
 #define MAX_PERMANENT_SHADOWS 48  // real name unknown
-#define MAX_POLYBUNCHES 360  // real name unknown
+#define MAX_POLYBUNCHES 2048  // real name unknown
 #define MAX_POLYBUNCH_POINTS 7  // real name unknown
 // the time step of PC's 25 fps frame: a vehicle's or its lights' shadow is cached as a static one only below a frame's
 // worth of that time step of movement (StoreShadowForVehicle, StoreCarLightShadow, #4956)
