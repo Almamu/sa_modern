@@ -25,6 +25,7 @@
 #include "../Core/QuadTree.h"
 #include "../Core/Renderer.h"
 #include "../Core/Timer.h"
+#include "../Core/UserSettings.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
 #include "../Maths/Maths.h"
@@ -856,11 +857,34 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode)
         ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequiredReducedBB);
 }
 
+// #5710: sa.ini's [Game] StreamingKeepCurrentIpls, 1 (none or one it can't read) or 0. Read once
+static int32 ChosenKeepCurrentIpls = -1;
+
+static bool GetKeepCurrentIpls()
+{
+    if (ChosenKeepCurrentIpls < 0)
+    {
+        // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and says on stderr when it can't take one
+        char value[16];
+        ChosenKeepCurrentIpls = UserSettingsGetNamed("StreamingKeepCurrentIpls", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenKeepCurrentIpls != 0;
+}
+
 void CIplStore::LoadIpls(CVector posn, bool bLoadScene)
 {
     if (CStreaming::IsStreamingDisabled())
         return;
 
+    // #5710: PC moved the point the IPLs are kept around ahead of the player's vehicle, by 80 times its move speed a
+    // time step (its Min caps that at 40 m going east or north only, so going west or south it isn't capped), and kept
+    // only the IPLs there. EnsureIplsAreInMemory then loads an IPL the player is 190 m inside, synchronously, with the
+    // LOADCOL message. Above about 120 m/s (a Hydra or a fast plane) going west or south the point ahead leaves the IPL
+    // while the player is still 190 m inside it: the IPL was dropped here and loaded again there, every frame, for 7 to
+    // 12 frames at each IPL's edge, 3 to 35 ms a frame on a hard disk (col1's measurements on #5710). Now, unless
+    // StreamingKeepCurrentIpls is 0, the IPLs at the player's own position are kept too
+    const CVector ownPosn = posn;
+    bool bAhead = false;
     CEntity *pPlayer = FindPlayerPed();
     if (pPlayer && !bLoadScene)
     {
@@ -870,10 +894,13 @@ void CIplStore::LoadIpls(CVector posn, bool bLoadScene)
             CVector vel = pVehicle->GetMoveSpeed();
             posn.x += CMaths::Min(40.0f, vel.x * 80.0f);
             posn.y += CMaths::Min(40.0f, vel.y * 80.0f);
+            bAhead = true;
         }
     }
 
     SetIplsRequired(posn, -1);
+    if (bAhead && GetKeepCurrentIpls())
+        SetIplsRequired(ownPosn, -1);
 
     if (gCheckIplPosn)
         SetIplsRequired(gIplPosn, CGame::currArea);
