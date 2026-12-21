@@ -17,7 +17,8 @@ protected:
     IDirectSound *m_pDirectSound;  // 0x04
     IDirectSoundBuffer *m_pDirectSoundBuffer;  // 0x08
     IDirectSound3DBuffer *m_pDirectSound3DBuffer;  // 0x0c
-    uint8 _pad10[0x14];  // 0x10: not worked out yet
+    // PC has 0x14 bytes here (0x10-0x23) that nothing reads or writes; the pad that kept them is gone (#5752), so the
+    // offsets below are PC's, 0x14 more than this layout's
     UInt32 m_dwTotalBufferBytes;  // 0x24
     UInt32 m_dwFlags;  // 0x28
     UInt32 m_dwBufSize;  // 0x2c
