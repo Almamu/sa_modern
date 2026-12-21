@@ -91,6 +91,9 @@ extern int8 gbCineyCamMessageDisplayed;
 
 void CSimpleVariablesSaveStructure::Construct()
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     // unlike Android's, the name is the text the key gives, and a mission pack game has its own
     char *pMissionName;
     if (CStats::LastMissionPassedName[0])
@@ -274,6 +277,9 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum)
 
 void CObjectSaveStructure::Construct(CObject *pObject)
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     // PC reads the matrix without allocating one
     m_CompressedMatrix.CompressFromFullMatrix(pObject->GetMatrix());
 
@@ -408,6 +414,9 @@ void CObjectSaveStructure::Extract(CObject *pObject)
 
 void CPedSaveStructure::Construct(CPed *pPed)
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     m_Position = pPed->GetPosition();
     m_nHealth = pPed->m_nHealth;
     m_nArmour = pPed->m_nArmour;
@@ -490,6 +499,9 @@ void CPedSaveStructure::Extract(CPed *pPed)
 
 void CVehicleSaveStructure::Construct(CVehicle *pVehicle)
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     // PC reads the matrix without allocating one
     CopyToMatrixSerialize(&m_Matrix, pVehicle->GetMatrix());
     m_Colour1 = pVehicle->m_colour1;
@@ -523,6 +535,9 @@ void CVehicleSaveStructure::Extract(CVehicle *pVehicle)
 
 void CPlayerPedDataSaveStructure::Construct(CPlayerPedData *pPlayerPedData)
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     m_nWantedLevel = pPlayerPedData->m_Wanted->m_nWantedLevel;
     m_WantedLevel = pPlayerPedData->m_Wanted->m_WantedLevel;
     m_Clothes = *pPlayerPedData->m_pClothes;
@@ -548,6 +563,9 @@ void CPlayerPedDataSaveStructure::Extract(CPlayerPedData *pPlayerPedData)
 
 void CPlayerInfoSaveStructure::Construct(CPlayerInfo *pPlayerInfo)
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     m_Score = pPlayerInfo->Score;
 
     m_CarDensityForCurrentZone = pPlayerInfo->CarDensityForCurrentZone;
@@ -600,6 +618,9 @@ void CPlayerInfoSaveStructure::Extract(CPlayerInfo *pPlayerInfo)
 
 void CGangWarsSaveStructure::Construct()
 {
+    // not PC's: the record starts zeroed, so the bytes Construct doesn't write (m_SavedRadioPosition, alignment, a
+    // weapon's m_pWeaponFxSys...) are 0 in the file instead of stack contents (#5752); loading ignores them
+    memset((void *)this, 0, sizeof(*this));
     int32 i;
 
     m_bGangWarsActive = CGangWars::bGangWarsActive;
@@ -1286,6 +1307,7 @@ bool CGarages::Save()
 
     for (Garage = 0; Garage < NumGarages; Garage++)
     {
+        memset((void *)&SaveGarage, 0, sizeof(SaveGarage));  // not PC's: no stack contents in the file (#5752)
         SaveGarage.CopyGarageIntoSaveGarage(&aGarages[Garage]);
         CGenericGameStorage::SaveDataToWorkBuffer(&SaveGarage, sizeof(SaveGarage));
     }
@@ -1872,6 +1894,7 @@ bool CPickups::Save()
     {
         // PC's 32-bit CPickup (Arch64Serialize.h, #4421): the object pointer as whether there is one
         CPickupSerialize Serialized;
+        memset(&Serialized, 0, sizeof(Serialized));  // not PC's: no stack contents in the file (#5752)
         Serialized.CurrentValue = aPickUps[Pickup].CurrentValue;
         Serialized.pObject = aPickUps[Pickup].pObject != NULL;
         memcpy(&Serialized.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
@@ -2039,6 +2062,7 @@ bool CRadar::Save()
         {
             // PC's 32-bit sRadarTrace (Arch64Serialize.h, #4421): pEntryExit is the pool index + 1 here
             sRadarTraceSerialize Serialized;
+            memset(&Serialized, 0, sizeof(Serialized));  // not PC's: no stack contents in the file (#5752)
             memcpy(&Serialized, &ms_RadarTrace[loop], offsetof(sRadarTraceSerialize, pEntryExit));
             Serialized.pEntryExit = (fakePtr)(u_native)ms_RadarTrace[loop].pEntryExit;
             memcpy(&Serialized.nBlipSprite, &ms_RadarTrace[loop].nBlipSprite,
