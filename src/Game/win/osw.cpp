@@ -147,11 +147,11 @@ RwMemoryFunctions memFuncs = {CMemoryMgr::Malloc, CMemoryMgr::Free, CMemoryMgr::
 extern "C" char cpuVendor[16] = "UnknownVendr";
 RwInt32 nVideoModeListSubSystem = -1; // real name unknown: named from its use in FreeVideoModeList (was unk_8d6248)
 
-#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(m_field18))
+#define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
 // The DirectInput the pads come from (#4427, pad1): SDL2's game controllers as DirectInput devices
 // (port/linux/platform/dinput_pads.cpp, the ports' own) while SDL2.dll is loaded, else DirectInput's (PC's)
 #define PADDINPUT (PortPadsActive() ? (LPDIRECTINPUT8A)PortPadDirectInput() : PSDINPUT)
-#define PSMOUSE ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field1c))
+#define PSMOUSE ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pMouseDevice))
 
 // TxdLoad.cpp's, which the texture loader reads (#4819: under the name it's defined by, as the original's object asked
 // for it)
@@ -518,7 +518,7 @@ char *InitUserDirectories()
 
 void psWindowSetText(const RwChar *text)
 {
-    SetWindowTextA((HWND)PSGLOBAL(m_field0), text);
+    SetWindowTextA((HWND)PSGLOBAL(hWnd), text);
 }
 
 void psErrorMessage(const RwChar *message)
@@ -531,7 +531,7 @@ void psErrorMessage(const RwChar *message)
 // not a crash, so no crash report: the text already names the file
 void psFatalErrorMessage(const RwChar *message)
 {
-    HWND window = RsGlobal.ps ? (HWND)PSGLOBAL(m_field0) : NULL;
+    HWND window = RsGlobal.ps ? (HWND)PSGLOBAL(hWnd) : NULL;
 
     OutputDebugStringA(message);
     OutputDebugStringA("\n");
@@ -662,7 +662,7 @@ static int DisplayRefreshRate()
         monitor.cbSize = sizeof(monitor);
         memset(&mode, 0, sizeof(mode));
         mode.dmSize = sizeof(mode);
-        if (GetMonitorInfoA(MonitorFromWindow((HWND)PSGLOBAL(m_field0), MONITOR_DEFAULTTOPRIMARY), &monitor) &&
+        if (GetMonitorInfoA(MonitorFromWindow((HWND)PSGLOBAL(hWnd), MONITOR_DEFAULTTOPRIMARY), &monitor) &&
             EnumDisplaySettingsA(monitor.szDevice, ENUM_CURRENT_SETTINGS, &mode) && mode.dmDisplayFrequency > 1)
             rate = (int)mode.dmDisplayFrequency;
         readAt = now ? now : 1;
@@ -726,11 +726,11 @@ void psCameraShowRaster(RwCamera *camera)
     // presents as PlayFlipFlags says, never tearing
     if (CLoadingScreen::IsActive())
     {
-        RwCameraShowRaster(camera, PSGLOBAL(m_field0), rwRASTERFLIPWAITVSYNC);
+        RwCameraShowRaster(camera, PSGLOBAL(hWnd), rwRASTERFLIPWAITVSYNC);
     }
     else
     {
-        RwCameraShowRaster(camera, PSGLOBAL(m_field0), PlayFlipFlags());
+        RwCameraShowRaster(camera, PSGLOBAL(hWnd), PlayFlipFlags());
     }
 }
 
@@ -797,7 +797,7 @@ RwImage *psGrabScreen(RwCamera *camera)
 
     if (!PSGLOBAL(fullScreen))
     {
-        GetWindowRect((HWND)PSGLOBAL(m_field0), &rect);
+        GetWindowRect((HWND)PSGLOBAL(hWnd), &rect);
         mode.Width = rect.right - rect.left;
         mode.Height = rect.bottom - rect.top;
         surface->LockRect(&locked, &rect, D3DLOCK_READONLY);
@@ -859,7 +859,7 @@ void psMouseSetPos(RwV2d *pos)
     point.x = (LONG)pos->x;
     point.y = (LONG)pos->y;
 
-    ClientToScreen((HWND)PSGLOBAL(m_field0), &point);
+    ClientToScreen((HWND)PSGLOBAL(hWnd), &point);
     SetCursorPos(point.x, point.y);
 
     lastPos.x = (LONG)pos->x;
@@ -1151,7 +1151,7 @@ void psTerminate()
 RwBool psAlwaysOnTop(RwBool alwaysOnTop)
 {
     RECT winRect;
-    HWND hwnd = (HWND)PSGLOBAL(m_field0);
+    HWND hwnd = (HWND)PSGLOBAL(hWnd);
 
     GetWindowRect(hwnd, &winRect);
 
@@ -2112,8 +2112,8 @@ RwBool psSelectDevice()
 
     if (!multiMonitor)
     {
-        hWnd = (HWND)PSGLOBAL(m_field0);
-        hInstance = (HINSTANCE)PSGLOBAL(m_field4);
+        hWnd = (HWND)PSGLOBAL(hWnd);
+        hInstance = (HINSTANCE)PSGLOBAL(hInstance);
 
         monitorCount = RwEngineGetNumSubSystems();
         if (!monitorCount)
@@ -2282,7 +2282,7 @@ RwBool noXRef_MultiMonitorRelated(RwInt32 subSystem, RwInt32 videoMode)
     GcurSelVM = videoMode;
     multiMonitor = TRUE;
 
-    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(m_field0)))
+    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(hWnd)))
     {
         return FALSE;
     }
@@ -2449,7 +2449,7 @@ HRESULT videoPlayerShow()
     RECT rect;
     HRESULT hr;
 
-    GetClientRect((HWND)PSGLOBAL(m_field0), &rect);
+    GetClientRect((HWND)PSGLOBAL(hWnd), &rect);
 
     // Widescreen (#5554): the movie keeps its own shape, centred with the window's black at the sides,
     // where PC stretched it over the window (SetWindowPosition takes a left, top, width and height)
@@ -2471,8 +2471,8 @@ HRESULT videoPlayerShow()
 
     if (SUCCEEDED(hr))
     {
-        hr = videoWindow->put_MessageDrain((OAHWND)PSGLOBAL(m_field0));
-        SetFocus((HWND)PSGLOBAL(m_field0));
+        hr = videoWindow->put_MessageDrain((OAHWND)PSGLOBAL(hWnd));
+        SetFocus((HWND)PSGLOBAL(hWnd));
     }
 
     return hr;
@@ -2582,7 +2582,7 @@ void MessageLoop()
 RwBool isAlreadyRunning()
 {
     // A fix of PC's own bug (#4894): the original (below) brings the other instance's window to the front, or, when
-    // it finds the event but no window, PSGLOBAL(m_field0): this process's own window, which doesn't exist yet, read
+    // it finds the event but no window, PSGLOBAL(hWnd): this process's own window, which doesn't exist yet, read
     // through RsGlobal.ps, which is still NULL (RsEventHandler(rsINITIALIZE) sets it after this), so it crashes. That
     // happens when the game starts while another instance is still exiting: its window is gone, its event not yet.
     // Here, the old instance has a few seconds to go (its event ends with it, once this process lets go of its own
@@ -2626,9 +2626,9 @@ HRESULT unused_DiCreate8()
 {
     HRESULT hr;
 
-    if (!PSGLOBAL(m_field18))
+    if (!PSGLOBAL(pDirectInput))
     {
-        hr = DirectInput8Create(GetModuleHandleA(NULL), DIRECTINPUT_VERSION, IID_IDirectInput8A, &PSGLOBAL(m_field18), NULL);
+        hr = DirectInput8Create(GetModuleHandleA(NULL), DIRECTINPUT_VERSION, IID_IDirectInput8A, &PSGLOBAL(pDirectInput), NULL);
 
         if (FAILED(hr))
         {
@@ -2653,7 +2653,7 @@ HRESULT DInput_InitMouseDevice(bool exclusive)
         flags = DISCL_FOREGROUND | DISCL_NONEXCLUSIVE;
     }
 
-    hr = PSDINPUT->CreateDevice(GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field1c), NULL);
+    hr = PSDINPUT->CreateDevice(GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), NULL);
 
     if (FAILED(hr))
     {
@@ -2667,7 +2667,7 @@ HRESULT DInput_InitMouseDevice(bool exclusive)
         return hr;
     }
 
-    hr = PSMOUSE->SetCooperativeLevel((HWND)PSGLOBAL(m_field0), flags);
+    hr = PSMOUSE->SetCooperativeLevel((HWND)PSGLOBAL(hWnd), flags);
 
     if (FAILED(hr))
     {
@@ -2687,11 +2687,11 @@ int CapturePad(unsigned int padID)
 
     if (padID == 0)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field20);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
     }
     else if (padID == 1)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field24);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
     }
 
     if (!*pad)
@@ -2941,24 +2941,24 @@ void DIReleaseMouse()
     {
         PSMOUSE->Unacquire();
         PSMOUSE->Release();
-        PSGLOBAL(m_field1c) = NULL;
+        PSGLOBAL(pMouseDevice) = NULL;
     }
 }
 
 void ReleaseInputDevices() // real name unknown: named from what it does (PC only) (was sub_746FA0)
 {
-    if (PSGLOBAL(m_field20))
+    if (PSGLOBAL(pJoy1Device))
     {
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->Unacquire();
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->Release();
-        PSGLOBAL(m_field20) = NULL;
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->Unacquire();
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->Release();
+        PSGLOBAL(pJoy1Device) = NULL;
     }
 
-    if (PSGLOBAL(m_field24))
+    if (PSGLOBAL(pJoy2Device))
     {
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24))->Unacquire();
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24))->Release();
-        PSGLOBAL(m_field24) = NULL;
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device))->Unacquire();
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device))->Release();
+        PSGLOBAL(pJoy2Device) = NULL;
     }
 }
 
@@ -2969,7 +2969,7 @@ void diRelease()
     if (PSDINPUT)
     {
         PSDINPUT->Release();
-        PSGLOBAL(m_field18) = NULL;
+        PSGLOBAL(pDirectInput) = NULL;
     }
 }
 
@@ -2983,11 +2983,11 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context)
 
     if (nPadsEnumerated == 0)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field20);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
     }
     else if (nPadsEnumerated == 1)
     {
-        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(m_field24);
+        pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
     }
 
     if (!PADDINPUT->CreateDevice(instance->guidInstance, pad, NULL))
@@ -3000,7 +3000,7 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context)
 
         nPadsEnumerated++;
 
-        if ((*pad)->SetCooperativeLevel((HWND)PSGLOBAL(m_field0), DISCL_FOREGROUND | DISCL_NONEXCLUSIVE))
+        if ((*pad)->SetCooperativeLevel((HWND)PSGLOBAL(hWnd), DISCL_FOREGROUND | DISCL_NONEXCLUSIVE))
         {
             (*pad)->Release();
             return DIENUM_CONTINUE;
@@ -3094,10 +3094,10 @@ void CGamma::init()
 {
     D3DCAPS9 caps;
 
-    m_field0 = 1;
-    m_field4 = 0.5f;
-    m_field8 = -1000.0f;
-    m_fieldc = 1000.0f;
+    m_bCanSetGamma = 1;
+    m_fInitialGamma = 0.5f;
+    m_fCurrentGamma = -1000.0f;
+    m_fRequestedGamma = 1000.0f;
 
     IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
     int count = 0;
@@ -3123,7 +3123,7 @@ void CGamma::init()
 
     if (!count)
     {
-        m_field0 = count;
+        m_bCanSetGamma = count;
     }
 }
 
@@ -3131,13 +3131,13 @@ void CGamma::setGamma(float fGamma, bool bApply)
 {
     fGamma *= 0.7f;
 
-    if (m_field0)
+    if (m_bCanSetGamma)
     {
-        m_fieldc = fGamma;
+        m_fRequestedGamma = fGamma;
 
-        if (fGamma != m_field8)
+        if (fGamma != m_fCurrentGamma)
         {
-            m_field8 = fGamma;
+            m_fCurrentGamma = fGamma;
         }
         else if (!bApply)
         {
@@ -3265,10 +3265,10 @@ RwBool psInitialize()
     PsGlobal.lastMousePos.y = 0.0f;
     PsGlobal.lastMousePos.x = 0.0f;
     PsGlobal.fullScreen = FALSE;
-    PsGlobal.m_field18 = NULL;
-    PsGlobal.m_field1c = NULL;
-    PsGlobal.m_field20 = NULL;
-    PsGlobal.m_field24 = NULL;
+    PsGlobal.pDirectInput = NULL;
+    PsGlobal.pMouseDevice = NULL;
+    PsGlobal.pJoy1Device = NULL;
+    PsGlobal.pJoy2Device = NULL;
     RsGlobal.ps = &PsGlobal;
 
     CFileMgr::Initialise();
@@ -3377,7 +3377,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
     WCHAR wideFile[256];
     HRESULT hr;
 
-    UpdateWindow((HWND)PSGLOBAL(m_field0));
+    UpdateWindow((HWND)PSGLOBAL(hWnd));
 
     MultiByteToWideChar(CP_ACP, 0, file, -1, wideFile, 255);
 
@@ -3430,7 +3430,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    hr = videoWindow->put_Owner((OAHWND)PSGLOBAL(m_field0));
+    hr = videoWindow->put_Owner((OAHWND)PSGLOBAL(hWnd));
 
     if (FAILED(hr))
     {
@@ -3444,7 +3444,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    hr = mediaEvent->SetNotifyWindow((OAHWND)PSGLOBAL(m_field0), WM_USER + 13, 0);
+    hr = mediaEvent->SetNotifyWindow((OAHWND)PSGLOBAL(hWnd), WM_USER + 13, 0);
 
     if (FAILED(hr))
     {
@@ -3460,7 +3460,7 @@ void CreateVideoPlayer(int cmdShow, const char *file)
         return;
     }
 
-    SetFocus((HWND)PSGLOBAL(m_field0));
+    SetFocus((HWND)PSGLOBAL(hWnd));
 }
 
 HRESULT initPads()
@@ -3474,13 +3474,13 @@ HRESULT initPads()
         return hr;
     }
 
-    if (PSGLOBAL(m_field20))
+    if (PSGLOBAL(pJoy1Device))
     {
-        hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20), 0);
+        hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device), 0);
 
-        if (PSGLOBAL(m_field24))
+        if (PSGLOBAL(pJoy2Device))
         {
-            hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24), 1);
+            hr = diPadSetRanges((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device), 1);
         }
 
         return 0;
@@ -3798,7 +3798,7 @@ static void ClipCursorToGameWindow(bool clip)
 {
     if (clip && !cursorClipped)
     {
-        HWND window = (HWND)PSGLOBAL(m_field0);
+        HWND window = (HWND)PSGLOBAL(hWnd);
         RECT rect;
 
         GetClientRect(window, &rect);
@@ -4002,7 +4002,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
                     else
                     {
                         videoPlayerWaitState(2);
-                        SetFocus((HWND)PSGLOBAL(m_field0));
+                        SetFocus((HWND)PSGLOBAL(hWnd));
                     }
                 }
             }
@@ -4198,19 +4198,19 @@ void diPadInit()
 
     initPads();
 
-    if (PSGLOBAL(m_field20))
+    if (PSGLOBAL(pJoy1Device))
     {
         AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort = true;
 
         caps.dwSize = sizeof(caps);
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->GetCapabilities(&caps);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetCapabilities(&caps);
 
         property.diph.dwSize = sizeof(DIPROPDWORD);
         property.diph.dwHeaderSize = sizeof(DIPROPHEADER);
         property.diph.dwObj = 0;
         property.diph.dwHow = 0;
 
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->GetProperty(DIPROP_VIDPID, &property.diph);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetProperty(DIPROP_VIDPID, &property.diph);
 
         AllValidWinJoys.JoyStickNum[0].wVendorID = LOWORD(property.dwData);
         AllValidWinJoys.JoyStickNum[0].wProductID = HIWORD(property.dwData);
@@ -4218,9 +4218,9 @@ void diPadInit()
         ControlsManager.InitDefaultControlConfigJoyPad(32);
     }
 
-    if (PSGLOBAL(m_field24))
+    if (PSGLOBAL(pJoy2Device))
     {
-        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field24))->GetProperty(DIPROP_VIDPID, &property.diph);
+        ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device))->GetProperty(DIPROP_VIDPID, &property.diph);
 
         AllValidWinJoys.JoyStickNum[1].wVendorID = LOWORD(property.dwData);
         AllValidWinJoys.JoyStickNum[1].wProductID = HIWORD(property.dwData);
@@ -4318,14 +4318,14 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
         RsEventHandler(rsPREINITCOMMANDLINE, argv[i]);
     }
 
-    PSGLOBAL(m_field0) = InitInstance(instance);
+    PSGLOBAL(hWnd) = InitInstance(instance);
 
-    if (!PSGLOBAL(m_field0))
+    if (!PSGLOBAL(hWnd))
     {
         return FALSE;
     }
 
-    PSGLOBAL(m_field4) = instance;
+    PSGLOBAL(hInstance) = instance;
 
     ControlsManager.MakeControllerActionsBlank();
     ControlsManager.InitDefaultControlConfiguration();
@@ -4346,9 +4346,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     // the saved renderer's driver, before RenderWare starts (#4688)
     SelectSavedRenderer();
 
-    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(m_field0)))
+    if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(hWnd)))
     {
-        DestroyWindow((HWND)PSGLOBAL(m_field0));
+        DestroyWindow((HWND)PSGLOBAL(hWnd));
         // a renderer that didn't start (no OpenGL 4.1, say): why, now and in the next start's dialog; after the
         // window's gone, which would hide the message
         RendererStartFailed();
@@ -4361,15 +4361,15 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     {
         if (PSGLOBAL(fullScreen))
         {
-            SetWindowLongA((HWND)PSGLOBAL(m_field0), GWL_STYLE, WS_POPUP);
-            SetWindowPos((HWND)PSGLOBAL(m_field0), NULL, 0, 0, 0, 0,
+            SetWindowLongA((HWND)PSGLOBAL(hWnd), GWL_STYLE, WS_POPUP);
+            SetWindowPos((HWND)PSGLOBAL(hWnd), NULL, 0, 0, 0, 0,
                          SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
         }
     }
     else
     {
-        SetWindowLongA((HWND)PSGLOBAL(m_field0), GWL_STYLE, WS_POPUP);
-        SetWindowPos((HWND)PSGLOBAL(m_field0), NULL, 0, 0, 0, 0,
+        SetWindowLongA((HWND)PSGLOBAL(hWnd), GWL_STYLE, WS_POPUP);
+        SetWindowPos((HWND)PSGLOBAL(hWnd), NULL, 0, 0, 0, 0,
                      SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
     }
 
@@ -4402,8 +4402,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
 
     SystemParametersInfoA(SPI_SETSTICKYKEYS, sizeof(STICKYKEYS), &stickyKeys, SPIF_SENDCHANGE);
 
-    ShowWindow((HWND)PSGLOBAL(m_field0), cmdShow);
-    UpdateWindow((HWND)PSGLOBAL(m_field0));
+    ShowWindow((HWND)PSGLOBAL(hWnd), cmdShow);
+    UpdateWindow((HWND)PSGLOBAL(hWnd));
 
     // the saved controls (sa.ini's, #5664), over the defaults set above: PC read gta_sa.set's here; then the device
     // selection's resolution, now that the controls in memory are the saved ones (psSelectDevice's resolutionToSave)
@@ -4547,7 +4547,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                     break;
 
                 case GS_FRONTEND:
-                    GetWindowPlacement((HWND)PSGLOBAL(m_field0), &placement);
+                    GetWindowPlacement((HWND)PSGLOBAL(hWnd), &placement);
 
                     if (placement.showCmd != SW_SHOWMINIMIZED)
                     {
@@ -4656,7 +4656,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     AudioEngine.Shutdown();
     FreeVideoModeList();
     RsEventHandler(rsRWTERMINATE, NULL);
-    DestroyWindow((HWND)PSGLOBAL(m_field0));
+    DestroyWindow((HWND)PSGLOBAL(hWnd));
     RsEventHandler(rsTERMINATE, NULL);
     gtasamf_embed_stop();
     free(argv);

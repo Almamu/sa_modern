@@ -2390,7 +2390,7 @@ static bool PadStartJustDown()
     // pad 0, whose state CapturePad(0) put in m_NewJoyState
     DIDEVCAPS caps;
     caps.dwSize = sizeof(caps);
-    if (!PSGLOBAL(m_field20) || ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(m_field20))->GetCapabilities(&caps) != DI_OK ||
+    if (!PSGLOBAL(pJoy1Device) || ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetCapabilities(&caps) != DI_OK ||
         (caps.dwDevType & 0xff) != DI8DEVTYPE_GAMEPAD)
         return false;
     for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++)

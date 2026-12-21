@@ -265,7 +265,10 @@ public:
     unsigned int bJustGotOffTrain : 1;
     unsigned int bDeathPickupsPersist : 1;
     unsigned int bTestForShotInVehicle : 1;
-    unsigned int bUnknown117 : 1;  // PC only: ~CPlayerPed keeps the group when it's set
+    // PC only: Android's CPedFlags ends at bTestForShotInVehicle. real name unknown: named from its use in
+    // CReplay::DealWithNewPedPacket and CPlayerPed's constructor (its bForReplay), which set it for the peds a replay
+    // creates; RestoreStuffFromMem deletes them, ~CPlayerPed keeps the group when it's set (was bUnknown117)
+    unsigned int bCreatedForReplay : 1;
 };
 
 // CantBeKnockedOffBike values: the DWARF's anonymous enum of Ped.h
