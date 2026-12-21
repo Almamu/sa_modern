@@ -367,16 +367,10 @@ public:
                                   UInt8 Speed, bool bRoadBlock, bool bWaterNode, UInt8 Density, bool bUnderBridge,
                                   UInt8 ArgSpecialFunction);
     void ArrangeOneNodeList(CPathInfoForObject *, Int16);
-    void RegisterMarker(CVector *pCoors);
     bool ThisNodeWillLeadIntoADeadEnd(CPathNode *pToNode, CPathNode *pFromNode);
     void TidyUpNodeSwitchesAfterMission();
-    void SwitchRoadsInAngledArea(float X1, float Y1, float Z1, float X2, float Y2, float Z2, float DistanceFrom1To4,
-                                 Bool8 bCarNodes, Bool8 bOnOrOff);
     bool ThisNodeHasToBeSwitchedOff(CPathNode *pNode);
     void UnMarkAllRoadNodesAsDontWander();
-    void MarkRoadsBetweenLevelsInArea(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ);
-    void PedMarkRoadsBetweenLevelsInArea(float MinX, float MaxX, float MinY, float MaxY, float MinZ, float MaxZ);
-    void MarkRoadsBetweenLevelsNodeAndNeighbours(Int32 Node);
     bool TestForPedTrafficLight(CNodeAddress Node1, CNodeAddress Node2);
     bool TestCrossesRoad(CNodeAddress Node1, CNodeAddress Node2);
     void FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors, CNodeAddress *pCurrentNode,

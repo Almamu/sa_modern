@@ -2205,14 +2205,6 @@ void CAutomobile::ProcessFlyingCarStuff()
     }
 }
 
-void CAutomobile::HideAllComps()
-{
-}
-
-void CAutomobile::ShowAllComps()
-{
-}
-
 void CAutomobile::SetBumperDamage(ePanels PanelID, bool bDontSpawnStuff)
 {
     uint8 Status = Damage.GetPanelStatus(PanelID);

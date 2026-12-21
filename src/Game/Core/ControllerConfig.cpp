@@ -1209,11 +1209,6 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown_VehicleAndThir
         ControllerToUpdate.ButtonTriangle = PAD_BUTTON_DOWN;
 }
 
-void CControllerConfigManager::AffectControllerStateOn_ButtonDown_DebugStuff(RwInt32 ButtonPress,
-                                                                             eControllerType ControllerType)
-{
-}
-
 void CControllerConfigManager::UpdateJoyInConfigMenus_ButtonUp(RwInt32 ButtonPress, int PadNumber)
 {
     if (ButtonPress != NO_JOYBUTTONS)
@@ -1360,11 +1355,6 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonUp_All_Player_State
         ControllerToUpdate.m_bChatIndicated = 0;
     if (GetControllerKeyAssociatedWithAction(VEHICLE_MOUSELOOK, ControllerType) == ButtonPress)
         ControllerToUpdate.m_bVehicleMouseLook = 0;
-}
-
-void CControllerConfigManager::AffectControllerStateOn_ButtonUp_DebugStuff(RwInt32 ButtonPress,
-                                                                           eControllerType ControllerType)
-{
 }
 
 void CControllerConfigManager::AffectPadFromKeyBoard()

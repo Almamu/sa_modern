@@ -115,7 +115,6 @@ public:
     static void FilterFX_SetConstantParametersForTimeCycle();
     static void Grain(int32 strengthMask, bool update);
     static void UnderWaterRipple(RwRGBA col, float xoffset, float yoffset, int32 strength, float speed, float freq);
-    static void UnderWaterRippleFadeToFX();
     static void Update();
     static void ImmediateModeFilterStuffInitialize();
     static void DrawQuad(RwReal xPos, RwReal yPos, RwReal xSize, RwReal ySize, RwUInt8 r, RwUInt8 g, RwUInt8 b,

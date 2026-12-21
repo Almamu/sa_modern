@@ -686,15 +686,12 @@ void CPlayerPed::ReApplyMoveAnims()
 
 
 // PC-only stubs with no name or use in any source (was FAKEMATCH #2887; closed as unimprovable, maintainer 2026-11-19)
-// PlayerPedReturnMinusOne and EmptyPlayerPedFunction are written as free functions with invented names. Nothing in
-// the exe refers to either, so their class, names and parameter are unknown, and only their address puts them here.
+// PlayerPedReturnMinusOne is written as a free function with an invented name. Nothing in the exe refers to it, so its
+// class, name and parameters are unknown, and only its address puts it here (the empty stub after it,
+// EmptyPlayerPedFunction, is gone, as nothing called it: #5752).
 float PlayerPedReturnMinusOne() // real name unknown: named from what it does; nothing calls it (was sub_6096F0)
 {
     return -1.0f;
-}
-
-void __stdcall EmptyPlayerPedFunction(int unused) // real name unknown: an empty function nothing calls (was sub_609700)
-{
 }
 
 void CPlayerPed::SetRealMoveAnim()
@@ -1486,17 +1483,6 @@ bool LOSBlockedBetweenPeds(CEntity *pPed1, CEntity *pPed2)
     return false;
 }
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2887; closed as unimprovable, maintainer 2026-11-19)
-// EmptyPlayerPedFunction3 is written as a free function with an invented name: nothing in the exe says
-// whose it is, or that it belongs in this file beyond its address.
-void EmptyPlayerPedFunction3() // real name unknown: an empty function nothing calls (was nullsub_409)
-{
-    // FAKEMATCH (#4323): an invented dead call. Its IL holds the function in cl's second pass, after
-    // LOSBlockedBetweenPeds, as the original emits it (60b640); C2 deletes it, so the bytes are the same `ret`
-    if (0)
-        LOSBlockedBetweenPeds(NULL, NULL);
-}
-
 bool CPlayerPed::FindWeaponLockOnTarget()
 {
     float fWeaponRange;
@@ -2140,13 +2126,6 @@ void CPlayerPed::SetWantedLevelNoDrop(Int32 NewLevel)
 void CPlayerPed::CheatWantedLevel(Int32 NewLevel)
 {
     GetPlayerWanted()->CheatWantedLevel(NewLevel);
-}
-
-// PC-only stub with no name or use in any source (was FAKEMATCH #2887; closed as unimprovable, maintainer 2026-11-19)
-// EmptyPlayerPedFunction2 is written as a free function with an invented name: nothing in the exe refers to
-// it, so its class, name and parameters are unknown, and only its address puts it here.
-void EmptyPlayerPedFunction2() // real name unknown: an empty function nothing calls (was nullsub_224)
-{
 }
 
 bool CPlayerPed::DoesTargetHaveToBeBroken(CEntity *pTargetEnt, CWeapon *pWeapon)

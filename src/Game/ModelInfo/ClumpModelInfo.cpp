@@ -13,10 +13,6 @@
 
 #include "../RwStuff/NodeNamePlugin.h"
 
-void CheckBones(RpHAnimHierarchy *pHier)
-{
-}
-
 void CClumpModelInfo::Init()
 {
     CBaseModelInfo::Init();

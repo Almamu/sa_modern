@@ -179,7 +179,6 @@ public:
     Int32 *GetRadioStationListenTimes();
     void DisplayRadioStationName();
     Int8 GetCurrentRadioStationID();
-    void PlayRadioAnnouncement(UInt32 AnnouncementID);
     Bool8 IsVehicleRadioActive();
 private:
     void StartTrackPlayback();

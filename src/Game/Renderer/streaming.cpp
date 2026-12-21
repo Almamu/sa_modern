@@ -13,10 +13,9 @@
 // ruling 2026-11-28 12:43Z, #3750). The original's address of each line's first copy is beside it. ColModel.h's line is
 // new (Entity.h and ClumpModelInfo.h include it too): it puts GetBoundRadius's copy ahead of Camera.h's. The headers with no copy in
 // the run follow, in their old order.
-// The stubs are PC-only, with no name or use in any source (was FAKEMATCH #2901; closed as unimprovable, maintainer
-// 2026-11-19): EmptyStreamingFunction0 to EmptyStreamingFunction3 are written as free functions with invented names.
-// Nothing in the exe refers to any of them, so their class, names and parameters are unknown, and only their addresses
-// put them here.
+// The original's four empty PC-only stubs in this file (406cd0, 407140, 407340, 407350; EmptyStreamingFunction0 to
+// EmptyStreamingFunction3, was FAKEMATCH #2901) are gone, as nothing called them (#5752); the layout notes below still
+// name them.
 // 406cd0: the original has the first stub after math.h's sqrtf copy (406cc0) and ahead of CMaths::Floor's (406ce0),
 // ahead of every own header's copies. The unit is compiled with its own precompiled header
 // (build.STREAMING_PCH_UNITS), whose order puts the maths headers' copies, and CTimer's, CAnimManager's, CFileMgr's
@@ -32,9 +31,6 @@
 // order), here instead, still leave the stub ahead of math.h's copies, and libGTASA's streaming.cpp has nothing with a
 // body ahead of its first function, so the tag stays: readable, accepted (fm1, 2026-12-03)
 #include "../Core/Placeable.h"
-void EmptyStreamingFunction0() // real name unknown: an empty function nothing calls (was nullsub_212)
-{
-}
 #include "../Collision/ColModel.h"  // 406d40 CBoundingBox::GetBoundRadius
 #include "../Core/Camera.h"  // 406dc0 CCamera::GetMatrix
 #include "../ModelInfo/ModelInfo.h"  // 406dd0-406e30 CBaseModelInfo's (BaseModelInfo.h)
@@ -63,10 +59,6 @@ inline void CStreaming::RequestTxd(int32 index, int32 flags) { RequestModel(inde
 // unit past Streaming.h's precompiled RequestAnimations, whose copy then comes ahead of the stub, as the original's
 // (407120, 407140), instead of after CGeneral's (include order fitted to the original's layout, lc3, #4475)
 #include "../Core/Pools.h"
-// 407140: after Streaming.h's RequestAnimations copy (407120), ahead of zones.h's
-void EmptyStreamingFunction1() // real name unknown: an empty function nothing calls (was sub_407140)
-{
-}
 // zones.h is precompiled (precompiled_streaming.h), so this line is a repeat. CTheZones::GetLevelPlayerIsIn's copy
 // (407150) comes once the unit's own IL passes its offset in the .pch, and these two lines move it there. They are
 // Android's relative order (zones.h, Radar.h, CutsceneObject.h, Object.h, ..., General.h): their IL puts it after
@@ -83,14 +75,6 @@ void EmptyStreamingFunction1() // real name unknown: an empty function nothing c
 #include "../Core/World.h"  // 407250-4072e0 CWorld's
 #include "../Core/Wanted.h"  // 407310 CWanted::GetWantedLevel
 #include "../ModelInfo/TimeModelInfo.h"  // 407320-407330 CTimeInfo's
-// 407340 and 407350: after TimeModelInfo.h's copies, ahead of Renderer.h's (407360) and VehicleModelInfo.h's
-void EmptyStreamingFunction2() // real name unknown: an empty function nothing calls (was sub_407340)
-{
-}
-
-void EmptyStreamingFunction3() // real name unknown: an empty function nothing calls (was sub_407350)
-{
-}
 #include "../Core/Renderer.h"  // 407360-407380 CRenderer's
 #include "../Animation/CutsceneMgr.h"  // 407390 CCutsceneMgr::IsCutsceneProcessing
 #include "../ModelInfo/VehicleModelInfo.h"  // 4073a0-4073d0 CVehicleModelInfo's
@@ -603,10 +587,6 @@ void CStreaming::ReInit()
         RemoveModel(i);
         CModelInfo::GetModelInfo(i)->SetModelName("");
     }
-}
-
-void CStreaming::UpdateMemoryUsed()
-{
 }
 
 void CStreaming::Update()
@@ -2407,10 +2387,6 @@ void CStreaming::LoadSceneCollision(const CVector &posn)
     LoadAllRequestedModels(false);
 }
 
-void CStreaming::DeleteFarAwayRwObjects(const CVector &posn)
-{
-}
-
 void CStreaming::DeleteAllRwObjects()
 {
     CVector cameraPosn;
@@ -3253,14 +3229,6 @@ void CStreaming::MarkModelUsed(int32 index)
         if (parent >= 0 && parent < TXDSTORE_SIZE)
             MoveToFrontOfLoadedList(&ms_aInfoForModel[parent + RESOURCE_ID_TXD], ms_pStartLoadedList);
     }
-}
-
-void CStreaming::RemoveModelsNotVisibleFromCullzone()
-{
-}
-
-void CStreaming::RemoveModelsNotVisibleFromCullzoneInSectorList(CPtrList &list)
-{
 }
 
 void CStreaming::ImGonnaUseStreamingMemory()

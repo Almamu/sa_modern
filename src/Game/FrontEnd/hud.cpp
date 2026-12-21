@@ -505,13 +505,6 @@ void CHud::PrintBreathForPlayer(Int32 player, Int32 x, Int32 y)
     }
 }
 
-// PC-only stubs with no name or use in any source (was FAKEMATCH #2917; closed as unimprovable, maintainer 2026-11-19)
-// EmptyHudFunction1 and EmptyHudFunction2 are written as free functions with invented names: nothing in the exe refers to
-// either, so their class, names and parameters are unknown, and only their addresses put them here.
-void EmptyHudFunction1() // real name unknown: an empty function nothing calls (was nullsub_344)
-{
-}
-
 void CHud::PrintHealthForPlayer(Int32 player, Int32 x, Int32 y)
 {
     if (m_ItemToFlash != HUD_FLASH_HEALTH || FLASH_EVERY_N_FRAME(8))
@@ -841,10 +834,6 @@ void CHud::DrawRadar()
     }
 
     CRadar::DrawBlips();
-}
-
-void EmptyHudFunction2() // real name unknown: an empty function nothing calls (was nullsub_345)
-{
 }
 
 void CHud::DrawAreaName()

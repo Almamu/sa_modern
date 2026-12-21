@@ -1446,10 +1446,6 @@ Int16 CAEVehicleAudioEntity::DemandBankSlot(Int16 BankId)
     return FreeSlot;
 }
 
-void CAEVehicleAudioEntity::StaticService()
-{
-}
-
 tVehicleAudioSettings *CAEVehicleAudioEntity::StaticGetPlayerVehicleAudioSettingsForRadio()
 {
     return s_pVehicleAudioSettingsForRadio;
@@ -6997,10 +6993,6 @@ void CAEVehicleAudioEntity::ProcessTrainTrackSound(cVehicleParams &VehicleParams
     UpdateTrainSound(AE_SOUND_TRAIN_TRACK, m_DummySlot, AE_TRAIN_TRACK, fFrequency, fVolume);
 }
 
-void CAEVehicleAudioEntity::ProcessPlayerTrainEngine(cVehicleParams &VehicleParams)
-{
-}
-
 void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(cVehicleParams &VehicleParams)
 {
     static float fTrainBrakeVolume[4][2] = {{0.0f, 0.0f}, {0.001f, 0.0f}, {0.1f, 1.0f}, {1.0001f, 1.0f}};
@@ -7263,10 +7255,6 @@ void CAEVehicleAudioEntity::ProcessDummyRCPlane(cVehicleParams &vp)
     PlayAircraftSound(AE_SOUND_CAR_ID, m_DummySlot, SND_GENRL_RC_PLANE_D_RC_PLANE_REV, fVolume, fFrequency);
 }
 
-void CAEVehicleAudioEntity::ProcessPlayerRCPlane(cVehicleParams &vp)
-{
-}
-
 void CAEVehicleAudioEntity::ProcessDummyRCHeli(cVehicleParams &vp)
 {
     float fFrequency;
@@ -7349,10 +7337,6 @@ void CAEVehicleAudioEntity::ProcessDummyRCHeli(cVehicleParams &vp)
     PlayAircraftSound(AE_SOUND_CAR_ID, m_DummySlot, SND_GENRL_RC_HELI_D_RC_HELI_REV, fVolume, fFrequency);
 }
 
-void CAEVehicleAudioEntity::ProcessPlayerRCHeli(cVehicleParams &vp)
-{
-}
-
 void CAEVehicleAudioEntity::ProcessDummyRCCar(cVehicleParams &vp)
 {
     float fFrequency;
@@ -7391,10 +7375,6 @@ void CAEVehicleAudioEntity::ProcessDummyRCCar(cVehicleParams &vp)
     fVolume = CAEAudioUtility::GetPiecewiseLinear(fRatio, 4, fRCCarDummyVolume);
     fFrequency = CAEAudioUtility::GetPiecewiseLinear(fRatio, 4, fRCCarDummyFrequency);
     UpdateGenericVehicleSound(AE_SOUND_CAR_ID, m_DummySlot, m_DummyEngineBank, 0, fFrequency, fVolume, 1.0f);
-}
-
-void CAEVehicleAudioEntity::ProcessPlayerRCCar(cVehicleParams &vp)
-{
 }
 
 void CAEVehicleAudioEntity::ProcessDummyHovercraft(cVehicleParams &vp)
@@ -7489,10 +7469,6 @@ void CAEVehicleAudioEntity::ProcessDummyHovercraft(cVehicleParams &vp)
                               fFrequency, fVolume, 3.5f);
 }
 
-void CAEVehicleAudioEntity::ProcessPlayerHovercraft(cVehicleParams &vp)
-{
-}
-
 void CAEVehicleAudioEntity::ProcessDummyGolfCart(cVehicleParams &vp)
 {
     float fFrequency;
@@ -7544,10 +7520,6 @@ void CAEVehicleAudioEntity::ProcessDummyGolfCart(cVehicleParams &vp)
     fFrequency = AE_GOLFCART_MIN_FREQ + (fRatio * AE_GOLFCART_FREQ_RANGE);
     UpdateGenericVehicleSound(AE_SOUND_CAR_REV, m_DummySlot, m_DummyEngineBank, SND_GENRL_GOLF_D_GOL_CRZ, fFrequency,
                               fVolume, 2.0f);
-}
-
-void CAEVehicleAudioEntity::ProcessPlayerGolfCart(cVehicleParams &vp)
-{
 }
 
 void CAEVehicleAudioEntity::UpdateGenericVehicleSound(Int16 SoundType, Int16 SlotID, Int16 BankID, Int16 SoundID,

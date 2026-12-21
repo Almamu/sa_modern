@@ -60,13 +60,6 @@ int32 gaUnusedFightAnims[2][17] = {
 // used once with no meaning beyond it. Android's PedFight.cpp has 39 of their 39 values as literals too, and no name is
 // known for them, so they stay numbers (#4452).
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2921; closed as unimprovable, maintainer 2026-11-19)
-// EmptyPedFightFunction is written as a free function with an invented name: nothing in the
-// exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void __stdcall EmptyPedFightFunction(int) // real name unknown: an empty function nothing calls (was nullsub_388)
-{
-}
-
 RwObject *SetPedAtomicVisibilityCB(RwObject *pObject, void *pData)
 {
     if (pData == NULL)

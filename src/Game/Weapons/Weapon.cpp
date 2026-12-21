@@ -2698,13 +2698,6 @@ bool CWeapon::CanBeUsedFor2Player(eWeaponType WeaponType)
     }
 }
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2927; closed as unimprovable, maintainer 2026-11-19)
-// EmptyWeaponFunction is written as a free function with an invented name: nothing in
-// the exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-void EmptyWeaponFunction() // real name unknown: an empty function nothing calls (was nullsub_478)
-{
-}
-
 // nAnimIds' slots: the left, right and forward drive-by animations
 enum
 {

@@ -365,7 +365,6 @@ public:
     bool CheckCollisionAboveVehicle(class CVehicle *, CVector *);
     void ResetFirstPersonUpCastFixer();
     void ClipAlpha();
-    void ProcessBetaForCar(const CVector &, float, float);
     void Process_Rocket(const CVector &ThisCamsTarget, float TargetOrientation, float SpeedVar, float SpeedVarDesired,
                         bool bHeatSeeking);
     void Process_AttachedCam();
@@ -408,30 +407,8 @@ public:
     CEntity *Get_TwoPlayer_AimVector(CVector &vecFront);
     bool Process_DW_DogFightCam(bool bCheckValid);
     bool Process_DW_FishCam(bool bCheckValid);
-    // Was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling 1, maintainer 2026-11-20 on #3296.
-    // PC's empty stubs at 50e290-50e3d0, between CCam's members, as CCam members with invented names (EmptyCamFunction1-14, in
-    // address order: real name unknown, an empty function nothing calls; was nullsub_292-301, 303-305 and 307) and
-    // int32 parameters for their pops: nothing in the exe refers to them, so their names and
-    // parameters are unknown, and some may be the DWARF members above that nothing defines (Process_Circle,
-    // Process_Debug, ...), which would make these declarations a pad of their cost (n + 1 each, 59 in all). 50e3c0, the
-    // only `ret 0Ch` stub, is taken for ProcessBetaForCar, the only three-argument one; 50e330 (`ret 8`, three
-    // candidates) stays a free function. The count is what holds the count-fragile functions (the full list is crU's,
-    // #3697: docs/symptoms/2026-11-21-1049-*) with EmptyPedFunction (then nullsub_367) and IsThrowWeapon declared
-    // (docs/symptoms/2026-11-17-0300-*)
-    void EmptyCamFunction1(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_292)
-    void EmptyCamFunction2(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_293)
-    void EmptyCamFunction3();  // real name unknown: an empty function nothing calls (was nullsub_294)
-    void EmptyCamFunction4(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_295)
-    void EmptyCamFunction5(int32);  // real name unknown: an empty function nothing calls (was nullsub_296)
-    void EmptyCamFunction6(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_297)
-    void EmptyCamFunction7(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_298)
-    void EmptyCamFunction8(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_299)
-    void EmptyCamFunction9(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_300)
-    void EmptyCamFunction10(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_301)
-    void EmptyCamFunction11(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_303)
-    void EmptyCamFunction12(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_304)
-    void EmptyCamFunction13(int32, int32, int32, int32);  // real name unknown: an empty function nothing calls (was nullsub_305)
-    void EmptyCamFunction14();  // real name unknown: an empty function nothing calls (was nullsub_307)
+    // PC's empty stubs at 50e290-50e3d0 between CCam's members (EmptyCamFunction1-14 and ProcessBetaForCar, was FAKEMATCH
+    // #2909) are gone, as nothing called them (#5752)
     bool IsTargetInWater(const CVector &CamPos);
     CVector DoAverageOnVector(const CVector &ThingToAverage);
     bool ProcessArrestCamOne();
@@ -809,7 +786,6 @@ public:
     void SetCameraDirectlyInFrontForFollowPed_CamOnAString();
     void SetZoomValueFollowPedScript(Int16 ZoomVal);
     int GetFadingDirection();
-    void ProcessObbeCinemaCameraPed();
     void StartTransition(Int16 Mode);
     void StartTransitionWhenNotFinishedInter(Int16 Mode);
     void StartCooperativeCamMode();
@@ -931,7 +907,6 @@ public:
     void Enable1rstPersonCamCntrlsScript();
     void Enable1rstPersonWeaponsCamera();
     bool GetArrPosForVehicleType(int eTypeOfVehicle, int &ArrPosResult);
-    void InitialiseCameraForDebugMode();
     // InitCameraVehicleTweaks' and ApplyVehicleCameraTweaks' settings: one per model, 0x10 bytes. The class and its
     // data are here, ahead of InitCameraVehicleTweaks, where libGTASA's DWARF declares them (Camera.h:1034-1052, after
     // GetGaitSway :758 and GetBlurType :764), so Camera.obj's copy of the destructor comes after theirs (509800)

@@ -2884,10 +2884,6 @@ void CTaskComplexWanderStandard::ScanForStuff(CPed *pPed)
     }
 }
 
-void CTaskComplexWanderStandard::ScanForEffects(CPed *pPed)
-{
-}
-
 bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed)
 {
     if (!g_surfaceInfos.IsPavement(pPed->m_LastMaterialToHaveBeenStandingOn))

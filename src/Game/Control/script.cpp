@@ -58,12 +58,6 @@
 #include "../RwStuff/TxdStore.h"
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
-// 463530: the original's layout places EmptyScriptFunction2 here, as cl writes a function where its body is parsed (untagged:
-// maintainer's ruling 2026-11-28 12:43Z, #3750). Its copy run has it after Streaming.h's EnableStreaming (463520) and ahead of
-// TaskBasic.h's CTaskSimpleNone (463540)
-void EmptyScriptFunction2() // real name unknown: an empty function nothing calls (was nullsub_237)
-{
-}
 #include "../Task/TaskBasic.h"
 #include "../Task/TaskCarAccessories.h"
 // entryexits.h and shopping.h after TaskCarAccessories.h, as the original's copy run has
@@ -197,10 +191,8 @@ uint8 CTheScripts::m_nMenuIndex = 0xff;
 
 Int32 ScriptParams[NUM_SCRIPT_PARAMS];
 
-// PC-only stubs with no name or use in any source (was FAKEMATCH #2904; closed as unimprovable, maintainer 2026-11-19)
-// EmptyScriptFunction2 (above, among the include lines) is written as a free function with an invented name: nothing in
-// the exe refers to it, so its class, name and parameters are unknown, and only its address puts it here. Of the other
-// empty functions, 4633d0 is Timer.h's CTimer::GetDebugTimer, the copy CTheScripts::Process's use gives (#3751), and
+// PC-only stubs with no name or use in any source (was FAKEMATCH #2904; closed as unimprovable, maintainer 2026-11-19):
+// EmptyScriptFunction2 (463530) is gone, as nothing called it (#5752). Of the other empty functions, 4633d0 is Timer.h's CTimer::GetDebugTimer, the copy CTheScripts::Process's use gives (#3751), and
 // 4634f0 and 4650e0 are PedIntelligence.h's CDecisionMakerTypes::Flush and Init, the copies CTheScripts::Init's call gives.
 
 void CMissionCleanup::Process()

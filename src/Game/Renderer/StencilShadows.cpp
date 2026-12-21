@@ -166,16 +166,6 @@ void *__fastcall StencilShadowsReturnThis(void *p)
     return p;
 }
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2925; closed as unimprovable, maintainer 2026-11-19)
-// EmptyStencilShadowsFunction is written as a free function with an invented name:
-// nothing in the exe refers to it, so its class, name and parameters are unknown, and only its address puts it here.
-// It's defined ahead of AreStencilShadowsEnabled, as cl writes a function where its body is parsed: the original has
-// that inline's copy (70f9b0) after it (definition order fitted to the original's layout, untagged: maintainer's ruling
-// 2026-11-28 12:43Z, #3750; #3751 wp5)
-void EmptyStencilShadowsFunction() // real name unknown: an empty function nothing calls (was nullsub_449)
-{
-}
-
 // real name unknown: named from what it does (PC only): medium effects quality or better and a 32-bit raster (was sub_70f9b0)
 inline bool AreStencilShadowsEnabled()
 {

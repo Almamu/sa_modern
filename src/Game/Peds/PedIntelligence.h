@@ -173,7 +173,6 @@ public:
     CBuildingPotentialCollisionScanner();
     ~CBuildingPotentialCollisionScanner() {}
     void SetTimer(const int);
-    void ScanForBuildingPotentialCollisionEvents(const CPed &ped);
     CTaskTimer *GetTimer();
 };
 

@@ -3224,10 +3224,6 @@ void CWaterLevel::RenderWaterFog()
     CPostEffects::ImmediateModeRenderStatesReStore();
 }
 
-void CWaterLevel::RenderShipsOnHorizon()
-{
-}
-
 void CWaterLevel::HandleBeachToysStuff()
 {
     CVector PlayerPos = FindPlayerPed()->GetPosition();

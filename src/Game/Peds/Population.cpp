@@ -2128,10 +2128,6 @@ void CPopulation::MoveCarsAndPedsOutOfAbandonedZones()
 {
 }
 
-void CPopulation::DealWithZoneChange(eLevelName OldLevel, eLevelName NewLevel, bool bAtStart)
-{
-}
-
 float CPopulation::PedCreationDistMultiplier()
 {
     float Mult;

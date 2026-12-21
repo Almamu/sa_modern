@@ -4612,10 +4612,6 @@ void RemoveAnimsFromAnimationBlock(RpClump *pClump, const char *pAnimBlock)
     }
 }
 
-void PlayRandomAnimationsFromAnimBlock(CPed *pPed, AssocGroupId grpId, uint32 animId, int32 numAnims)
-{
-}
-
 void CPed::RestoreHeadingRate()
 {
     m_fHeadingChangeRate = m_pPedStats->m_fMaxHeadingChange;
@@ -4901,14 +4897,6 @@ void CPed::Dress()
 bool CPed::IsAlive() const
 {
     return m_nPedState != PED_DIE && m_nPedState != PED_DEAD;
-}
-
-// PC-only stub with no name or use in any source (was FAKEMATCH #2920; closed as unimprovable, maintainer 2026-11-19)
-// EmptyPedFunction has an invented name: nothing in the exe refers to it. It sits between IsAlive
-// and UpdateStatEnteringVehicle, where Android's Ped.cpp has nothing, so it's taken for a CPed member clang dropped
-// from the DWARF as unused; its name and parameter are unknown
-void CPed::EmptyPedFunction(int32) // real name unknown: an empty member nothing calls (was nullsub_367)
-{
 }
 
 void CPed::UpdateStatEnteringVehicle()
