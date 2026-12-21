@@ -139,7 +139,8 @@ CHandShaker gHandShaker[NUM_HAND_SHAKERS];
 // the same: libGTASA inlines it in no Camera.cpp function, PC's objects have no out-of-line copy of it, and with it
 // the seven Process_DW_* cams that clamp (51a740-51d100) differ
 
-// an eased lerp from a to b, t's sine ease worked out in each (placeholder name): libGTASA's rows put all of
+// an eased lerp from a to b, t's sine ease worked out in each (real name unknown: named from its use in the smooth-ends
+// vector track/move and the FOV eases, was UNK_MACRO_51B850): libGTASA's rows put all of
 // Process_DW_BirdyCam's source lerp's x (and y, which clang pairs with it), ease included, at one column, the argument's
 // start (Camera.cpp:18247:18), and z's subtraction, multiply and add at 18248:7; and each smooth FOV ease at its
 // right-hand side's first column (ProcessFOVLerp 16968:13, Process_DW_CamManCam 18040:17 and 18047:12,
@@ -152,9 +153,10 @@ CHandShaker gHandShaker[NUM_HAND_SHAKERS];
 // linear x and y lines without rows (16930, 16935, 16936) and `E * ((b) - (a)) + (a)` gathers the linear rows onto the
 // smooth x line and keeps rows on ProcessFOVLerp's written-out linear line, whose code libGTASA merges away (mbo). The
 // ease's own operand orders show in no row
-#define UNK_MACRO_51B850(a, b, t) ((a) + ((CMaths::Sin((270.0f - (t) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * ((b) - (a)))
+#define CAM_SMOOTH_LERP(a, b, t) ((a) + ((CMaths::Sin((270.0f - (t) * 180.0f) * PI / 180.0f) + 1.0f) * 0.5f) * ((b) - (a)))
 
-// a lerp from a to b (placeholder name): libGTASA's rows put each of the source lerp's subtraction, multiply and add at
+// a lerp from a to b (real name unknown: named from what it computes, was UNK_MACRO_51A740):
+// libGTASA's rows put each of the source lerp's subtraction, multiply and add at
 // one column, the argument's start (Process_DW_HeliChaseCam, Camera.cpp:17760 for x and y, 17762:6 for z), and each
 // linear vector track/move component at its right-hand side's first column (ProcessVectorTrackLinear 16935:27 and
 // 16936:27, ProcessVectorMoveLinear 16956:26 and 16957:26; the z lines' code is merged with the eased branch's), where
@@ -162,7 +164,7 @@ CHandShaker gHandShaker[NUM_HAND_SHAKERS];
 // the order Android's expanded track/move lerps have: spliced into Android's file with r15c, that body gives libGTASA's
 // rows for both functions exactly (no code on either z line, a row on each y line), where `((b) - (a)) * (t)` keeps
 // both z lines and loses the smooth branch's y (rsw10); Process_DW_HeliChaseCam's rows are the same with either order
-#define UNK_MACRO_51A740(a, b, t) ((a) + (t) * ((b) - (a)))
+#define CAM_LERP(a, b, t) ((a) + (t) * ((b) - (a)))
 
 // Android's CIdleCam lives in Camera.cpp; 0x9c bytes, at the same offsets on PC
 class CIdleCam
@@ -568,7 +570,7 @@ extern float DWCineyCamLastNearClip;
 // (8774), ProcessArrestCamOne and ProcessPedsDeadBaby after ProcessDWBustedCam1 (7103, 7557), InCarAndShooting after
 // CalcSource (8072), the mirror pair after CalculateMirroredMatrix (13339, 13360), CalculateDerivedValues after
 // CalculateFrustumPlanes (13441), ProcessShake() ahead of ProcessFOVLerp() (16895) and ConeCastCollisionResolve after
-// SetNearClipBasedOnPedCollision (16444; see its note, and CameraColDetAndReact's). From nullsub_303 to
+// SetNearClipBasedOnPedCollision (16444; see its note, and CameraColDetAndReact's). From EmptyCamFunction11 to
 // ProcessArrestCamTwo the first pass's last functions come after IsTimeToExitThisDWCineyCamMode, as the DWARF has
 // ShouldPedControlsBeRelative and ProcessArrestCamTwo (19695, 19720), while Process_DW_DogFightCam to DoAverageOnVector
 // stay ahead of HeliChaseCam: in the DWARF's order (DogFight, Fish and WaveFunc after PlaneSpotterCam, 18432-18447, so
@@ -582,9 +584,10 @@ extern float DWCineyCamLastNearClip;
 
 // libGTASA's rows put all of `fwd *= 1.0f - 2.0f * t;`'s right-hand side (Camera.cpp:18674, the multiply by -2 and
 // the add of 1) at its first column, 10, where a written-out sum has a row at each operator (`right *= 1.0f - t;` on the
-// line above has its subtraction at 17): a macro (docs/decompiling.md, macros in the columns). Its name is ours, a
-// placeholder; its own brackets are the round bracket cl 13 needs for this block's scheduling
-#define UNK_MACRO_51CC30(t) (1.0f - 2.0f * (t))
+// line above has its subtraction at 17): a macro (docs/decompiling.md, macros in the columns). Real name unknown: named
+// from what it computes, a factor going from 1 to -1 as t goes from 0 to 1 (was UNK_MACRO_51CC30);
+// its own brackets are the round bracket cl 13 needs for this block's scheduling
+#define CAM_ONE_TO_MINUS_ONE(t) (1.0f - 2.0f * (t))
 
 // the camera's initialised data from fTestShiftHeliCamTarget on (the DWARF's lines 2463-16274), in the original's
 // order: PC's .data has it in Android's definition order (8cc53c-8ccb94), ahead of gDuckBugFixLo, a file static that
@@ -953,7 +956,7 @@ void CCam::Init()
     AlphaSpeed = 0.0f;
 
     m_fCameraHeightMultiplier = 0.75f;
-    field_2c = 2.0f * PI / 180.0f;
+    m_fUnusedAngle = 2.0f * PI / 180.0f;
     Distance = 30.0f;
     DistanceSpeed = 0.0f;
     m_pLastCarEntered = NULL;
@@ -974,18 +977,18 @@ void CCam::Init()
     m_fRadiusForDead = 1.5f;
     DirectionWasLooking = LOOKING_FORWARD;
     LookBehindCamWasInFront = false;
-    field_30 = 0.0f;
-    field_34 = 0.0f;
+    m_fUnusedZeroed1 = 0.0f;
+    m_fUnusedZeroed2 = 0.0f;
     m_fCloseInPedHeightOffset = 0.0f;
     m_fCloseInPedHeightOffsetSpeed = 0.0f;
     m_fCloseInCarHeightOffset = 0.0f;
     m_fCloseInCarHeightOffsetSpeed = 0.0f;
-    field_7c = 0.0f;
-    field_8c = 0.0f;
-    field_48 = 0.0f;
-    field_4c = 0.0f;
-    field_50 = 0.0f;
-    field_6c = 0.0f;
+    m_fPedBetweenCameraHeightOffset = 0.0f;
+    m_fUnusedZeroed6 = 0.0f;
+    m_fUnusedZeroed3 = 0.0f;
+    m_fUnusedZeroed4 = 0.0f;
+    m_fUnusedZeroed5 = 0.0f;
+    m_fDimensionOfHighestNearCar = 0.0f;
 
     Beta_Targeting = 0.0f;
     // PC stores Y_Targetting before X_Targetting
@@ -1345,8 +1348,8 @@ float CIdleCam::ProcessSlerp(float *pAngX, float *pAngZ)
     if (t > 1.0f)
         t = 1.0f;
 
-    *pAngX = UNK_MACRO_51B850(SlerpFromRotAngX, SlerpToRotAngX, t);
-    *pAngZ = UNK_MACRO_51B850(SlerpFromRotAngZ, SlerpToRotAngZ, t);
+    *pAngX = CAM_SMOOTH_LERP(SlerpFromRotAngX, SlerpToRotAngX, t);
+    *pAngZ = CAM_SMOOTH_LERP(SlerpFromRotAngZ, SlerpToRotAngZ, t);
 
     return t;
 }
@@ -6980,15 +6983,15 @@ void CCamera::ProcessVectorTrackLinear(float t)
 
     if (m_bVectorTrackSmoothEnds)
     {
-        m_VectorTrackScript.x = UNK_MACRO_51B850(m_vectorTrackFrom.x, m_vectorTrackTo.x, t);
-        m_VectorTrackScript.y = UNK_MACRO_51B850(m_vectorTrackFrom.y, m_vectorTrackTo.y, t);
-        m_VectorTrackScript.z = UNK_MACRO_51B850(m_vectorTrackFrom.z, m_vectorTrackTo.z, t);
+        m_VectorTrackScript.x = CAM_SMOOTH_LERP(m_vectorTrackFrom.x, m_vectorTrackTo.x, t);
+        m_VectorTrackScript.y = CAM_SMOOTH_LERP(m_vectorTrackFrom.y, m_vectorTrackTo.y, t);
+        m_VectorTrackScript.z = CAM_SMOOTH_LERP(m_vectorTrackFrom.z, m_vectorTrackTo.z, t);
     }
     else
     {
-        m_VectorTrackScript.x = UNK_MACRO_51A740(m_vectorTrackFrom.x, m_vectorTrackTo.x, t);
-        m_VectorTrackScript.y = UNK_MACRO_51A740(m_vectorTrackFrom.y, m_vectorTrackTo.y, t);
-        m_VectorTrackScript.z = UNK_MACRO_51A740(m_vectorTrackFrom.z, m_vectorTrackTo.z, t);
+        m_VectorTrackScript.x = CAM_LERP(m_vectorTrackFrom.x, m_vectorTrackTo.x, t);
+        m_VectorTrackScript.y = CAM_LERP(m_vectorTrackFrom.y, m_vectorTrackTo.y, t);
+        m_VectorTrackScript.z = CAM_LERP(m_vectorTrackFrom.z, m_vectorTrackTo.z, t);
     }
 }
 
@@ -7013,15 +7016,15 @@ void CCamera::ProcessVectorMoveLinear(float t)
 
     if (m_bVectorMoveSmoothEnds)
     {
-        m_VectorMoveScript.x = UNK_MACRO_51B850(m_vectorMoveFrom.x, m_vectorMoveTo.x, t);
-        m_VectorMoveScript.y = UNK_MACRO_51B850(m_vectorMoveFrom.y, m_vectorMoveTo.y, t);
-        m_VectorMoveScript.z = UNK_MACRO_51B850(m_vectorMoveFrom.z, m_vectorMoveTo.z, t);
+        m_VectorMoveScript.x = CAM_SMOOTH_LERP(m_vectorMoveFrom.x, m_vectorMoveTo.x, t);
+        m_VectorMoveScript.y = CAM_SMOOTH_LERP(m_vectorMoveFrom.y, m_vectorMoveTo.y, t);
+        m_VectorMoveScript.z = CAM_SMOOTH_LERP(m_vectorMoveFrom.z, m_vectorMoveTo.z, t);
     }
     else
     {
-        m_VectorMoveScript.x = UNK_MACRO_51A740(m_vectorMoveFrom.x, m_vectorMoveTo.x, t);
-        m_VectorMoveScript.y = UNK_MACRO_51A740(m_vectorMoveFrom.y, m_vectorMoveTo.y, t);
-        m_VectorMoveScript.z = UNK_MACRO_51A740(m_vectorMoveFrom.z, m_vectorMoveTo.z, t);
+        m_VectorMoveScript.x = CAM_LERP(m_vectorMoveFrom.x, m_vectorMoveTo.x, t);
+        m_VectorMoveScript.y = CAM_LERP(m_vectorMoveFrom.y, m_vectorMoveTo.y, t);
+        m_VectorMoveScript.z = CAM_LERP(m_vectorMoveFrom.z, m_vectorMoveTo.z, t);
     }
 }
 
@@ -7134,7 +7137,7 @@ void CCamera::ProcessFOVLerp(float t)
     m_bFOVScript = true;
 
     if (m_bFOVLerpSmoothEnds)
-        m_MyFOV = UNK_MACRO_51B850(m_FOVLerpStart, m_FOVLerpEnd, t);
+        m_MyFOV = CAM_SMOOTH_LERP(m_FOVLerpStart, m_FOVLerpEnd, t);
     else
         m_MyFOV = m_FOVLerpStart + t * (m_FOVLerpEnd - m_FOVLerpStart);
 }
@@ -7633,55 +7636,56 @@ float WaveFunc(float val, float min, float max, float freq)
     return y;
 }
 
-// nullsub_292 to nullsub_307 keep their placeholder names, as CCam members (Camera.h says why; real names unknown,
+// EmptyCamFunction1 to EmptyCamFunction14 have invented names, as CCam members (Camera.h says why; real names unknown, was
+// nullsub_292 to nullsub_301, nullsub_303 to nullsub_305 and nullsub_307,
 // was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling 1, maintainer 2026-11-20 on #3296);
 // 50e3c0 is taken for ProcessBetaForCar, the DWARF's one undefined CCam member that pops three arguments, as it does
-void CCam::nullsub_292(int32, int32, int32, int32)
+void CCam::EmptyCamFunction1(int32, int32, int32, int32)
 {
 }
 
 
-void CCam::nullsub_293(int32, int32, int32, int32)
+void CCam::EmptyCamFunction2(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_294()
+void CCam::EmptyCamFunction3()
 {
 }
 
-void CCam::nullsub_295(int32, int32, int32, int32)
+void CCam::EmptyCamFunction4(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_296(int32)
+void CCam::EmptyCamFunction5(int32)
 {
 }
 
-void CCam::nullsub_297(int32, int32, int32, int32)
+void CCam::EmptyCamFunction6(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_298(int32, int32, int32, int32)
+void CCam::EmptyCamFunction7(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_299(int32, int32, int32, int32)
+void CCam::EmptyCamFunction8(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_300(int32, int32, int32, int32)
+void CCam::EmptyCamFunction9(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_301(int32, int32, int32, int32)
+void CCam::EmptyCamFunction10(int32, int32, int32, int32)
 {
 }
 
-// Still a free function, real name unknown (was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling
+// Still a free function, real name unknown: an empty function nothing calls (was nullsub_302; was FAKEMATCH #2909; accepted as class ST under the naming rule and ruling
 // 1, maintainer 2026-11-20 on #3296): three of the DWARF's undefined CCam members pop two arguments
 // (SaveRoutine, LoadRoutine, WorkOutCamHeightWeeCar), and as a placeholder member its 3 would take the count past
 // ControllerConfig's and Stats' windows
-void __stdcall nullsub_302(int, int)
+void __stdcall EmptyCameraFunction(int, int)
 {
 }
 
@@ -7799,9 +7803,9 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
               (float)CTimer::GetTimeDifference(gDWCineyCamEndTime, gDWCineyCamStartTime);
 
     // the macro's outer brackets are what schedules the lerps' stores as the original does (6 bytes without them)
-    src = CVector(UNK_MACRO_51A740(pS->heliMoveFrom.x, pS->heliMoveTo.x, t),
-                  UNK_MACRO_51A740(pS->heliMoveFrom.y, pS->heliMoveTo.y, t),
-                  UNK_MACRO_51A740(pS->heliMoveFrom.z, pS->heliMoveTo.z, t));
+    src = CVector(CAM_LERP(pS->heliMoveFrom.x, pS->heliMoveTo.x, t),
+                  CAM_LERP(pS->heliMoveFrom.y, pS->heliMoveTo.y, t),
+                  CAM_LERP(pS->heliMoveFrom.z, pS->heliMoveTo.z, t));
 
     dst += targetForward + targetForward * targetVel * pS->heliSpeedLookInFrontMul;
 
@@ -7818,7 +7822,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid)
     float newFOV = pS->zoomFOVEnd;
     if (t < pS->zoomInTime && !pS->gbNoZoom)
     {
-        newFOV = UNK_MACRO_51B850(pS->zoomFOVStart, pS->zoomFOVEnd, t * (1.0f / pS->zoomInTime));
+        newFOV = CAM_SMOOTH_LERP(pS->zoomFOVStart, pS->zoomFOVEnd, t * (1.0f / pS->zoomInTime));
     }
 
     float lessFOV = 0.0f;
@@ -8082,7 +8086,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
     // is a macro on its declaration's line, which Android's CLAMP fits (written out here, see the top of the file).
     // The bytes are the same as with the clamp on a line of its own
     float nt = len / lenDiv < 0.0f ? 0.0f : (len / lenDiv > 1.0f ? 1.0f : len / lenDiv);
-    float newFOV = UNK_MACRO_51B850(nearFOV, farFOV, nt);
+    float newFOV = CAM_SMOOTH_LERP(nearFOV, farFOV, nt);
 
     static float timeToZoomInAtStart = 0.1f;
     if (t < timeToZoomInAtStart)
@@ -8090,7 +8094,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid)
         static float startFOV = 70.0f;
         float tToZoom =
             t / timeToZoomInAtStart < 0.0f ? 0.0f : (t / timeToZoomInAtStart > 1.0f ? 1.0f : t / timeToZoomInAtStart);
-        newFOV = UNK_MACRO_51B850(startFOV, newFOV, tToZoom);
+        newFOV = CAM_SMOOTH_LERP(startFOV, newFOV, tToZoom);
     }
 
     if (IsTimeToExitThisDWCineyCamMode(camId + MOVIECAM20, &src, &dst, t, false))
@@ -8315,8 +8319,8 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid)
     if (!gbExitCam[camId])
     {
         // the macro's outer brackets put goingTo.y's load ahead of the x copy
-        src = CVector(UNK_MACRO_51B850(goingFrom.x, goingTo.x, t), UNK_MACRO_51B850(goingFrom.y, goingTo.y, t),
-                      UNK_MACRO_51B850(goingFrom.z, goingTo.z, t));
+        src = CVector(CAM_SMOOTH_LERP(goingFrom.x, goingTo.x, t), CAM_SMOOTH_LERP(goingFrom.y, goingTo.y, t),
+                      CAM_SMOOTH_LERP(goingFrom.z, goingTo.z, t));
     }
 
     float newFOV = DEFAULT_FOV;
@@ -8456,7 +8460,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
         // each clamp on its declaration's line and each ease a macro, as in Process_DW_CamManCam (18381:14, 18382:12,
         // 18388:20 and 18389:13, with no line between)
         float nt = len / lenDivPlane < 0.0f ? 0.0f : (len / lenDivPlane > 1.0f ? 1.0f : len / lenDivPlane);
-        newFOV = UNK_MACRO_51B850(nearFOVPlane, farFOVPlane, nt);
+        newFOV = CAM_SMOOTH_LERP(nearFOVPlane, farFOVPlane, nt);
 
         static float timeToZoomInAtStart = 0.1f;
         if (t < timeToZoomInAtStart)
@@ -8464,7 +8468,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid)
             static float startFOV = nearFOVPlane;
             float tToZoom =
                 t / timeToZoomInAtStart < 0.0f ? 0.0f : (t / timeToZoomInAtStart > 1.0f ? 1.0f : t / timeToZoomInAtStart);
-            newFOV = UNK_MACRO_51B850(startFOV, newFOV, tToZoom);
+            newFOV = CAM_SMOOTH_LERP(startFOV, newFOV, tToZoom);
         }
     }
 
@@ -8730,7 +8734,7 @@ bool CCam::Process_DW_PlaneCam2(bool bCheckValid)
     right.Normalise();
 
     right *= 1.0f - t;
-    fwd *= UNK_MACRO_51CC30(t);
+    fwd *= CAM_ONE_TO_MINUS_ONE(t);
     fwd *= dirMove3;
 
     right *= randSign2;
@@ -8985,15 +8989,15 @@ void CCam::Process_SpecialFixedForSyphon(const CVector &ThisCamsTarget, float Ta
     }
 }
 
-void CCam::nullsub_303(int32, int32, int32, int32)
+void CCam::EmptyCamFunction11(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_304(int32, int32, int32, int32)
+void CCam::EmptyCamFunction12(int32, int32, int32, int32)
 {
 }
 
-void CCam::nullsub_305(int32, int32, int32, int32)
+void CCam::EmptyCamFunction13(int32, int32, int32, int32)
 {
 }
 
@@ -9001,7 +9005,7 @@ void CCam::ProcessBetaForCar(const CVector &, float, float)
 {
 }
 
-void CCam::nullsub_307()
+void CCam::EmptyCamFunction14()
 {
 }
 
@@ -13106,7 +13110,7 @@ void CCamera::CamControl()
     m_bJustCameOutOfGarage=false;
     m_bTargetJustCameOffTrain=false;
     m_bInATunnelAndABigVehicle=false;
-    _pad1f[1] = false;
+    m_bLeftFirstPersonByTargeting = false;
     JustGoneIntoObbeCamera=false;
 
     if ((Cams[ActiveCam].CamTargetEntity==NULL)&&(pTargetEntity==NULL))
@@ -13580,7 +13584,7 @@ void CCamera::CamControl()
                 // HID-click and touch-pinch ped zoom here (Android's text); PC cycles m_nPedZoom with the camera-mode
                 // buttons alone (rvn2, 2026-11-21)
                 if((CPad::GetPad(0)->CycleCameraModeUpJustDown() || CPad::GetPad(0)->CycleCameraModeDownJustDown())
-                && !(CReplay::Mode == REPLAY_MODE_PLAYBACK) && !m_WideScreenOn && !m_bFailedCullZoneTestPreviously && !_pad1f[0]
+                && !(CReplay::Mode == REPLAY_MODE_PLAYBACK) && !m_WideScreenOn && !m_bFailedCullZoneTestPreviously && !m_bInFirstPersonOnFoot
                 && (m_bLookingAtPlayer==true || WhoIsInControlOfTheCamera==OBBE_CAM_CONTROL) && !CGameLogic::IsCoopGameGoingOn())
                 {
                     if(CPad::GetPad(0)->CycleCameraModeUpJustDown())
@@ -13605,36 +13609,36 @@ void CCamera::CamControl()
                     {
                     }
 
-                    if(_pad1f[0])
+                    if(m_bInFirstPersonOnFoot)
                     {
                         if(CPad::GetPad(0)->GetPedWalkLeftRight() || CPad::GetPad(0)->GetPedWalkUpDown()
                         || CPad::GetPad(0)->GetButtonSquare() || CPad::GetPad(0)->GetButtonTriangle()
                         || CPad::GetPad(0)->GetButtonCross() || CPad::GetPad(0)->GetButtonCircle()
                         || CPad::GetPad(0)->GetSelect())
                         {
-                            _pad1f[0]=false;
+                            m_bInFirstPersonOnFoot=false;
                         }
                         else
                         {
                             if ((CTimer::GetTimeInMilliseconds()-m_uiFirstPersonCamLastInputTime)>2850.0f)
                             {
-                                _pad1f[0]=false;
+                                m_bInFirstPersonOnFoot=false;
                             }
                             else if (CPad::GetPad(0)->TargetJustDown())
                             {
-                                _pad1f[0]=false;
-                                _pad1f[1]=true;
+                                m_bInFirstPersonOnFoot=false;
+                                m_bLeftFirstPersonByTargeting=true;
                             }
                         }
                     }
                 }
                 else
-                    _pad1f[0]=false;
+                    m_bInFirstPersonOnFoot=false;
 
                 if (FindPlayerPed()->IsPedInControl()==false || FindPlayerPed()->GetPlayerData()->m_moveBlendRatio > 0.0f)
-                    _pad1f[0]=false;
+                    m_bInFirstPersonOnFoot=false;
 
-                if (_pad1f[0])
+                if (m_bInFirstPersonOnFoot)
                 {
                     ReqMode=CCam::MODE_1STPERSON;
                     CPad::GetPad(0)->DisableControlsCamera();
