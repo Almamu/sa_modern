@@ -376,7 +376,7 @@ CVehicle::CVehicle(UInt8 CreatedBy)
     m_nVehicleFlags.bHasBeenResprayed = false;
     m_nVehicleFlags.bUseCarCheats = false;
     m_nVehicleFlags.bDontSetColourWhenRemapping = false;
-    m_nVehicleFlags.bUnknown59 = false;
+    m_nVehicleFlags.bCreatedForReplay = false;
 
     CCarCtrl::UpdateCarCount(this, false);
 
