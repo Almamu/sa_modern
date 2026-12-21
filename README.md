@@ -45,15 +45,17 @@ against its sha256); the Linux and macOS ports, the system's or Homebrew's packa
 Visual Studio's MSVC with the Windows SDK and linked into an exe with three renderers chosen at every start (Direct3D
 9, OpenGL and Vulkan), its PDB and symbols file, and the DLLs it loads next to it (D3DX9_43, OpenAL Soft's OpenAL32,
 FFmpeg's and SDL2). It finds Visual Studio by itself (or run it from a Developer Command Prompt), and fetches
-`build/windows-libs/` first. Vulkan's shaders want the Vulkan SDK's glslc, or a SPIR-V table made on another host
-(`tools/vkspirv.py --out FILE`, then `GTASA_VULKAN_SPIRV_TABLE=FILE`); without either the exe has D3D9 and OpenGL.
+`build/windows-libs/` first. Vulkan's shaders come from the committed SPIR-V table
+(`port/windows/renderer/vk_spirv_table.cpp`, made by `tools/vkspirv.py`), so no Vulkan SDK or glslc is needed; only a
+change to the shader builders needs the table made again, which CI's `spirv` check verifies.
 [ide/README.md](ide/README.md) has the details. Both ways embed `src/Game/win/gta_sa.manifest`: the game's ANSI code
 page is UTF-8 (Windows 10 1903 and later), so a user name, documents, install or user track folder named in any
 script works, where PC's system code page turned letters outside it into '?'.
 
-**Windows, in Visual Studio.** Run `python tools/windows_libs.py` once, then open `ide/vs2025/gtasa.sln` (Visual
-Studio 2019 to 2026), configuration Normal, Win32 or x64: the game built by Visual Studio's own compiler with the same
-libraries, D3D9 only ([ide/README.md](ide/README.md)).
+**Windows, in Visual Studio.** Open `ide/vs2025/gtasa.sln` (Visual Studio 2019 to 2026), configuration Normal, Win32
+or x64: the game built by Visual Studio's own compiler with the same libraries (downloaded into `build/windows-libs/`
+the first time, or by `python tools/windows_libs.py`) and the same three renderers as the release, Direct3D 9, OpenGL
+and Vulkan ([ide/README.md](ide/README.md)). The exe and its DLLs go in `build/ide/vs2025/<platform>/`.
 
 **Windows: pads.** The Windows exes read pads through SDL2's game controllers, as the Linux and macOS ports do
 (#5638): any pad SDL knows (Xbox through XInput, DualShock 4, DualSense, Switch Pro and the thousands in SDL's
