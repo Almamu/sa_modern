@@ -39,6 +39,7 @@
 #include <string>
 
 #include "../../linux/platform/platform.h"
+#include "../../linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // ---- what platform.h declares for the Linux layer that the renderer's units read ----
 
@@ -116,7 +117,7 @@ void RestoreDisplay()
     ChangeDisplaySettingsExA(MonitorDevice(monitor), NULL, NULL, 0, NULL);
     displayChanged = false;
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "renderer: the desktop's display mode restored\n");
+        PortLogInfo("renderer: the desktop's display mode restored\n");
 }
 
 void RestoreDisplayAtExit() { RestoreDisplay(); }
@@ -166,9 +167,10 @@ void ChangeDisplay()
         memset(&now, 0, sizeof(now));
         now.dmSize = sizeof(now);
         EnumDisplaySettingsA(device, ENUM_CURRENT_SETTINGS, &now);
-        fprintf(stderr, "renderer: display mode %dx%d at %d Hz: %s (%ld), the display is %lux%lu at %lu Hz\n",
-                shownMode.width, shownMode.height, refreshRate, result == DISP_CHANGE_SUCCESSFUL ? "changed" : "failed",
-                result, now.dmPelsWidth, now.dmPelsHeight, now.dmDisplayFrequency);
+        PortLogInfo("renderer: display mode %dx%d at %d Hz: %s (%ld), the display is %lux%lu at %lu Hz\n",
+                    shownMode.width, shownMode.height, refreshRate,
+                    result == DISP_CHANGE_SUCCESSFUL ? "changed" : "failed", result, now.dmPelsWidth, now.dmPelsHeight,
+                    now.dmDisplayFrequency);
     }
 }
 
@@ -214,9 +216,9 @@ void CoverMonitor()
             how = "GL: a row above it, for DWM";
         else if (vulkanWindow && !Exclusive())
             how = "Vulkan: exclusive disallowed";
-        fprintf(stderr, "renderer: full-screen window %ld,%ld %ldx%ld on a %ldx%ld monitor (%s)\n", rect.left, rect.top,
-                rect.right - rect.left, rect.bottom - rect.top, monitor.rcMonitor.right - monitor.rcMonitor.left,
-                monitor.rcMonitor.bottom - monitor.rcMonitor.top, how);
+        PortLogInfo("renderer: full-screen window %ld,%ld %ldx%ld on a %ldx%ld monitor (%s)\n", rect.left, rect.top,
+                    rect.right - rect.left, rect.bottom - rect.top, monitor.rcMonitor.right - monitor.rcMonitor.left,
+                    monitor.rcMonitor.bottom - monitor.rcMonitor.top, how);
     }
 }
 
@@ -407,8 +409,8 @@ int PortWindowGetVideoModes(PortVideoMode *modes, int maxModes)
         count = DisplayVideoModes(modes, maxModes);
     if (getenv("GTASA_PORT_TRACE"))
         for (int i = 0; i < count; i++)
-            fprintf(stderr, "renderer: video mode %d: %dx%dx%d%s at %d Hz\n", i, modes[i].width, modes[i].height,
-                    modes[i].depth, modes[i].fullScreen ? "" : " (window)", modes[i].refreshRate);
+            PortLogInfo("renderer: video mode %d: %dx%dx%d%s at %d Hz\n", i, modes[i].width, modes[i].height,
+                        modes[i].depth, modes[i].fullScreen ? "" : " (window)", modes[i].refreshRate);
     return count;
 }
 
@@ -458,7 +460,7 @@ bool PortWindowCreateGLContext()
     if (context)
         return true;
     if (!window) {
-        fprintf(stderr, "renderer: no window for the GL context\n");
+        PortLogInfo("renderer: no window for the GL context\n");
         return false;
     }
     HMODULE gdi = GetModuleHandleA("gdi32.dll");
@@ -467,7 +469,7 @@ bool PortWindowCreateGLContext()
         !Find(deleteContext, openGL, "wglDeleteContext") || !Find(makeCurrent, openGL, "wglMakeCurrent") ||
         !Find(getProcAddress, openGL, "wglGetProcAddress") || !Find(choosePixelFormat, gdi, "ChoosePixelFormat") ||
         !Find(setPixelFormat, gdi, "SetPixelFormat") || !Find(swapBuffers, gdi, "SwapBuffers")) {
-        fprintf(stderr, "renderer: no opengl32.dll\n");
+        PortLogInfo("renderer: no opengl32.dll\n");
         return false;
     }
     deviceContext = GetDC(window);
@@ -484,16 +486,16 @@ bool PortWindowCreateGLContext()
     format.iLayerType = PFD_MAIN_PLANE;
     int index = choosePixelFormat(deviceContext, &format);
     if (!index || !setPixelFormat(deviceContext, index, &format)) {
-        fprintf(stderr, "renderer: no GL pixel format on the window\n");
+        PortLogInfo("renderer: no GL pixel format on the window\n");
         return false;
     }
     context = createContext(deviceContext);
     if (!context || !makeCurrent(deviceContext, context)) {
-        fprintf(stderr, "renderer: no GL context\n");
+        PortLogInfo("renderer: no GL context\n");
         return false;
     }
     if (!PortLoadGL(PortWindowGLGetProcAddress, true)) {
-        fprintf(stderr, "renderer: GLAD could not load desktop OpenGL 4.1 from the WGL context\n");
+        PortLogInfo("renderer: GLAD could not load desktop OpenGL 4.1 from the WGL context\n");
         makeCurrent(NULL, NULL);
         deleteContext(context);
         context = NULL;
@@ -505,7 +507,7 @@ bool PortWindowCreateGLContext()
     const char *names = extensions ? extensions() : NULL;
     adaptive = names && strstr(names, "WGL_EXT_swap_control_tear") != NULL;
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "renderer: WGL context, OpenGL %s\n", version);
+        PortLogInfo("renderer: WGL context, OpenGL %s\n", version);
     return true;
 }
 
@@ -535,7 +537,7 @@ void PortWindowSwap(bool vsync)
         interval = wanted;
         BOOL set = swapInterval(interval);
         if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "renderer: swap interval %d%s\n", interval, set ? "" : " (failed)");
+            PortLogInfo("renderer: swap interval %d%s\n", interval, set ? "" : " (failed)");
     }
     swapBuffers(deviceContext);
 }
@@ -590,7 +592,7 @@ void *PortVulkanProcAddress(const char *name)
 bool PortWindowVulkanInstanceExtensions(unsigned *count, const char **names)
 {
     if (!window || !PortVulkanProcAddress("vkCreateInstance")) {
-        fprintf(stderr, "renderer: no vulkan-1.dll (the Vulkan loader)\n");
+        PortLogInfo("renderer: no vulkan-1.dll (the Vulkan loader)\n");
         return false;
     }
     // VK_EXT_full_screen_exclusive's instance extension too, when the loader has it (#4766)
@@ -648,7 +650,7 @@ bool PortWindowCreateVulkanSurface(void *instance, void *surface)
     VkResult result = vkCreateWin32SurfaceKHR((VkInstance)instance, &info, NULL, (VkSurfaceKHR *)surface);
     if (result == VK_SUCCESS)
         return true;
-    fprintf(stderr, "renderer: vkCreateWin32SurfaceKHR failed (%d)\n", (int)result);
+    PortLogError("renderer: vkCreateWin32SurfaceKHR failed (%d)\n", (int)result);
     return false;
 }
 #endif

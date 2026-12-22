@@ -130,7 +130,9 @@ def selection(count, shared, renames):
     cpp = ["// written by tools/windowsrender.py (#4688): the renderer sets the Windows exes link (PC's D3D9 driver and",
            "// RWMBR's, render_sets_x86.asm's and render_sets_x64.asm's tables), and the choice of one, which osw.cpp's",
            "// device selection makes before RenderWare starts",
-           "#include <stdio.h>", "#include <stdlib.h>", "#include <string.h>", ""]
+           "#include <stdio.h>", "#include <stdlib.h>", "#include <string.h>",
+           '#include "../../linux/platform/portlog.h"  // PortLog: the ports\' log, written by its own thread (#5733)',
+           ""]
     # the renamed classes' data both sets use (render-sets.txt's shared): the D3D9 set's copy, under every name
     cpp += ["// the data of a renamed class that both sets use (render-sets.txt's shared): one copy, the D3D9 set's, which",
             "// the plain name and RWMBR's (whose units leave it out) are then",
@@ -164,6 +166,8 @@ def selection(count, shared, renames):
             'extern "C" int PortRenderSetSelect(const char *name)', "{",
             "    // a window program's stderr goes nowhere: $GTASA_PORT_LOG names a file for the renderers' traces",
             "    static bool logOpened;", '    if (!logOpened && getenv("GTASA_PORT_LOG")) {', "        logOpened = true;",
+            "        // the lines logged so far go to the old stderr first: the log's thread writes on stderr too (#5733)",
+            "        PortLogFlush();",
             '        freopen(getenv("GTASA_PORT_LOG"), "a", stderr);', "        setvbuf(stderr, NULL, _IONBF, 0);",
             "    }",
             "    const Renderer *renderer = Find(name);", "    if (!renderer)", "        return 0;",
@@ -172,7 +176,7 @@ def selection(count, shared, renames):
             "    if (renderer->backend)", "        PortWindowUseVulkan(RQBackendWantsVulkanWindow());",
             "    memcpy(PortRenderSetSlots, renderer->row, sizeof(PortRenderSetSlots));",
             "    selected = renderer;", '    if (getenv("GTASA_PORT_TRACE"))',
-            f'        fprintf(stderr, "renderer: %s ({count} functions dispatched)\\n", name);',
+            f'        PortLogInfo("renderer: %s ({count} functions dispatched)\\n", name);',
             "    return 1;", "}", "",
             'extern "C" const char *PortRenderSetSelected() { return selected ? selected->name : "d3d9"; }', "",
             "// why RWMBR's renderer didn't start (glue/rwmbr_os.cpp's, #4745), for osw.cpp's note in the dialog; D3D9 "

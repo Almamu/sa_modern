@@ -21,6 +21,7 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSThread.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 unsigned vkFrameSerial = 1;
 
@@ -143,12 +144,11 @@ void PrintStats()
 {
     unsigned long long now = RQ_Nanoseconds();
     if (lastPresent)
-        fprintf(stderr,
-                "vkstats: frame %d ms %.2f memory %u made %u compiles %u (%.1f ms) pipelines %u linked %u waiting %u "
-                "(%.1f ms) spirv %u table %u\n",
-                frameNumber, (now - lastPresent) / 1e6, stats.memoryLive, stats.memoryMade, stats.compiles,
-                stats.compileNs / 1e6, stats.pipelines, stats.pipelinesLinked, stats.drawsWaiting,
-                stats.pipelineNs / 1e6, stats.spirvLoads, stats.tableLoads);
+        PortLogInfo("vkstats: frame %d ms %.2f memory %u made %u compiles %u (%.1f ms) pipelines %u linked %u "
+                    "waiting %u (%.1f ms) spirv %u table %u\n",
+                    frameNumber, (now - lastPresent) / 1e6, stats.memoryLive, stats.memoryMade, stats.compiles,
+                    stats.compileNs / 1e6, stats.pipelines, stats.pipelinesLinked, stats.drawsWaiting,
+                    stats.pipelineNs / 1e6, stats.spirvLoads, stats.tableLoads);
     lastPresent = now;
 }
 
@@ -235,10 +235,10 @@ bool Check(VkResult result, const char *what)
             snprintf(openFailure, sizeof(openFailure), "%s failed (%s, %d)", what, ResultName(result), (int)result);
         return false;
     }
-    fprintf(stderr,
-            "renderer: Vulkan: %s failed (%s, %d): the Vulkan driver failed while the game ran; OpenGL (the selection "
-            "window's, or GTASA_RENDERER=gles2) doesn't need it\n",
-            what, ResultName(result), (int)result);
+    PortLogError("renderer: Vulkan: %s failed (%s, %d): the Vulkan driver failed while the game ran; OpenGL (the "
+                 "selection window's, or GTASA_RENDERER=gles2) doesn't need it\n",
+                 what, ResultName(result), (int)result);
+    PortLogFlush();
     abort();
     return false;
 }
@@ -315,11 +315,11 @@ void TakeSmoothGradients()
     if (wanted != smooth && trace)
     {
         if (!wanted)
-            fprintf(stderr, "renderer: smooth gradients off: 8-bit targets, no dither\n");
+            PortLogInfo("renderer: smooth gradients off: 8-bit targets, no dither\n");
         else if (wantedHigh)
-            fprintf(stderr, "renderer: smooth gradients on: 16-bit targets (R16G16B16A16_UNORM), the swap dithered\n");
+            PortLogInfo("renderer: smooth gradients on: 16-bit targets (R16G16B16A16_UNORM), the swap dithered\n");
         else
-            fprintf(stderr, "renderer: smooth gradients on: dither only, no 16-bit targets\n");
+            PortLogInfo("renderer: smooth gradients on: dither only, no 16-bit targets\n");
     }
     smooth = wanted;
     if (wantedHigh != highPrecision)
@@ -382,8 +382,9 @@ void MakeBackBuffer()
             VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT |
                 VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
     if (trace)
-        fprintf(stderr, "renderer: back buffer %ux%u, %u sample%s%s\n", width, height, (unsigned)samples,
-                samples > VK_SAMPLE_COUNT_1_BIT ? "s" : "", highPrecision ? ", R16G16B16A16 (smooth gradients)" : "");
+        PortLogInfo("renderer: back buffer %ux%u, %u sample%s%s\n", width, height, (unsigned)samples,
+                    samples > VK_SAMPLE_COUNT_1_BIT ? "s" : "",
+                    highPrecision ? ", R16G16B16A16 (smooth gradients)" : "");
 }
 
 // the sample counts the back buffer's colour and depth can both have, for the menu (render_null.cpp's
@@ -502,9 +503,9 @@ bool MakeSwapchain()
     if (trace)
     {
         static const char *const names[] = {"IMMEDIATE", "MAILBOX", "FIFO", "FIFO_RELAXED"};
-        fprintf(stderr, "renderer: present mode %s (the flip: %s; the driver's: %s%s%sFIFO)\n", names[mode],
-                swapMailbox ? "vsync, mailbox" : swapVsync ? "vsync" : "no vsync", immediate ? "IMMEDIATE, " : "",
-                mailbox ? "MAILBOX, " : "", relaxed ? "FIFO_RELAXED, " : "");
+        PortLogInfo("renderer: present mode %s (the flip: %s; the driver's: %s%s%sFIFO)\n", names[mode],
+                    swapMailbox ? "vsync, mailbox" : swapVsync ? "vsync" : "no vsync", immediate ? "IMMEDIATE, " : "",
+                    mailbox ? "MAILBOX, " : "", relaxed ? "FIFO_RELAXED, " : "");
     }
     VkSwapchainCreateInfoKHR info = {VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR};
     info.surface = surface;
@@ -593,8 +594,8 @@ bool MakeSwapchain()
     }
     swapStale = false;
     if (trace)
-        fprintf(stderr, "renderer: Vulkan swapchain %ux%u, %u images, present mode %d\n", extent.width, extent.height,
-                count, (int)mode);
+        PortLogInfo("renderer: Vulkan swapchain %ux%u, %u images, present mode %d\n", extent.width, extent.height,
+                    count, (int)mode);
     return true;
 }
 
@@ -818,7 +819,7 @@ void Present()
         presentFxaaFailed = !MakePresentPipeline(presentFxaaPixel, "present-fxaa.frag", presentFxaaPipeline);
         fxaa = !presentFxaaFailed;
         if (presentFxaaFailed)
-            fprintf(stderr, "renderer: Vulkan: the FXAA pass can't be made: no FXAA\n");
+            PortLogWarn("renderer: Vulkan: the FXAA pass can't be made: no FXAA\n");
     }
     // $GTASA_PORT_SCREENSHOT's frames: the back buffer as the game drew it, or with $GTASA_PORT_SCREENSHOT_WINDOW the
     // window's image as it's presented, scaled and through the gamma ramp (rwmbr_gl.cpp's OS_ScreenSwapBuffers')
@@ -857,7 +858,7 @@ void Present()
             failed = !MakePresentPipeline(fxaa ? presentSmoothFxaaPixel : presentSmoothPixel,
                                           fxaa ? "present-smooth-fxaa.frag" : "present-smooth.frag", pipeline);
             if (failed)
-                fprintf(stderr, "renderer: Vulkan: the smooth gradients pass can't be made: the 8-bit pass\n");
+                PortLogWarn("renderer: Vulkan: the smooth gradients pass can't be made: the 8-bit pass\n");
         }
         smoothPass = pipeline;
         if (smoothPass)
@@ -1116,15 +1117,15 @@ void Present()
             else if (waited == VK_TIMEOUT && ++presentWaitTimeouts == 3)
             {
                 PortRendererSetPresentWait(false);
-                fprintf(stderr, "renderer: Vulkan: no present wait came back in 100 ms, three in a row: frame pacing off "
+                PortLogInfo("renderer: Vulkan: no present wait came back in 100 ms, three in a row: frame pacing off "
                                 "until the next swapchain\n");
             }
             else if (waited != VK_TIMEOUT && waited != VK_ERROR_OUT_OF_DATE_KHR)
             {
                 presentWait = false;
                 PortRendererSetPresentWait(false);
-                fprintf(stderr, "renderer: Vulkan: vkWaitForPresentKHR failed (%s, %d): frame pacing off\n",
-                        ResultName(waited), (int)waited);
+                PortLogError("renderer: Vulkan: vkWaitForPresentKHR failed (%s, %d): frame pacing off\n",
+                             ResultName(waited), (int)waited);
             }
         }
     }
@@ -1472,7 +1473,8 @@ bool CreateImage(VKImage &image, unsigned width, unsigned height, unsigned mips,
     vkGetImageMemoryRequirements(device, image.image, &requirements);
     if (!AllocateMemory(requirements, MEMORY_DEVICE, false, image.memory))
     {
-        fprintf(stderr, "renderer: Vulkan: no memory for a %ux%u image\n", width, height);
+        PortLogError("renderer: Vulkan: no memory for a %ux%u image\n", width, height);
+        PortLogFlush();
         abort();
     }
     Check(vkBindImageMemory(device, image.image, image.memory.memory, image.memory.offset), "vkBindImageMemory");
@@ -1557,8 +1559,8 @@ const uint32_t *SPIRVStream()
             }
         }
         if (stream.size() != spirvStreamWords)
-            fprintf(stderr, "renderer: Vulkan: the precompiled SPIR-V unpacks to %u words, not %u\n",
-                    (unsigned)stream.size(), spirvStreamWords);
+            PortLogInfo("renderer: Vulkan: the precompiled SPIR-V unpacks to %u words, not %u\n",
+                        (unsigned)stream.size(), spirvStreamWords);
     }
     return Data(stream);
 }
@@ -1629,7 +1631,7 @@ bool LoadShaderc()
             name = names[i];
     if (!library)
     {
-        fprintf(stderr, "renderer: Vulkan: no shaderc (libshaderc_shared.so.1 or libshaderc.so.1) for a shader the "
+        PortLogInfo("renderer: Vulkan: no shaderc (libshaderc_shared.so.1 or libshaderc.so.1) for a shader the "
                         "precompiled SPIR-V lacks\n");
         return false;
     }
@@ -1654,18 +1656,18 @@ bool LoadShaderc()
     {
         if (!(*symbols[i].to = dlsym(library, symbols[i].name)))
         {
-            fprintf(stderr, "renderer: Vulkan: %s has no %s: no shader compiles\n", name, symbols[i].name);
+            PortLogInfo("renderer: Vulkan: %s has no %s: no shader compiles\n", name, symbols[i].name);
             dlclose(library);
             return false;
         }
     }
     if (!(compiler = shaderc.compiler_initialize()))
     {
-        fprintf(stderr, "renderer: Vulkan: %s's compiler doesn't start\n", name);
+        PortLogWarn("renderer: Vulkan: %s's compiler doesn't start\n", name);
         dlclose(library);
         return false;
     }
-    fprintf(stderr, "renderer: Vulkan: shaderc (%s) for the shaders the precompiled SPIR-V lacks\n", name);
+    PortLogInfo("renderer: Vulkan: shaderc (%s) for the shaders the precompiled SPIR-V lacks\n", name);
     loaded = 1;
     return true;
 }
@@ -1700,8 +1702,8 @@ VkShaderModule CompiledModule(const std::string &source, bool vertex, const char
     VkShaderModule module = VK_NULL_HANDLE;
     if (shaderc.result_get_compilation_status(result) != SHADERC_COMPILATION_STATUS_SUCCESS)
     {
-        fprintf(stderr, "renderer: Vulkan: %s doesn't compile: %s\n%s\n", name, shaderc.result_get_error_message(result),
-                source.c_str());
+        PortLogWarn("renderer: Vulkan: %s doesn't compile: %s\n%s\n", name, shaderc.result_get_error_message(result),
+                    source.c_str());
     }
     else
     {
@@ -1735,11 +1737,10 @@ VkShaderModule CompileGLSL(const std::string &source, bool vertex, const char *n
     if (std::find(reported.begin(), reported.end(), flags) == reported.end())
     {
         reported.push_back(flags);
-        fprintf(stderr,
-                "renderer: Vulkan: no precompiled SPIR-V for the %s of shader flags 0x%08x (key %08x%08x): its draws "
-                "are skipped (tools/vkspirv.py's reachable() lacks the flags: add them to it, or to "
-                "port/windows/renderer/vulkan-shaders.txt with tools/vkspirv.py --merge)\n",
-                name, flags, (unsigned)(key >> 32), (unsigned)key);
+        PortLogWarn("renderer: Vulkan: no precompiled SPIR-V for the %s of shader flags 0x%08x (key %08x%08x): its "
+                    "draws are skipped (tools/vkspirv.py's reachable() lacks the flags: add them to it, or to "
+                    "port/windows/renderer/vulkan-shaders.txt with tools/vkspirv.py --merge)\n",
+                    name, flags, (unsigned)(key >> 32), (unsigned)key);
         CacheNoteMissingShader(flags);
     }
     return VK_NULL_HANDLE;
@@ -1829,7 +1830,7 @@ bool Fail(const char *format, ...)
     va_start(args, format);
     vsnprintf(reason, sizeof(reason), format, args);
     va_end(args);
-    fprintf(stderr, "renderer: Vulkan can't start: %s\n", reason);
+    PortLogWarn("renderer: Vulkan can't start: %s\n", reason);
     if (device)
     {
         vkDeviceWaitIdle(device);
@@ -2019,7 +2020,7 @@ bool Open()
     if (windowExtension)
         deviceExtensions[numDeviceExtensions++] = windowExtensionName;
     if (trace && windowExtensionName)
-        fprintf(stderr, "renderer: Vulkan %s %s\n", windowExtensionName, windowExtension ? "enabled" : "not there");
+        PortLogInfo("renderer: Vulkan %s %s\n", windowExtensionName, windowExtension ? "enabled" : "not there");
     // Frame Pacing (#5588): VK_KHR_present_id and VK_KHR_present_wait, when the device has both with their features
     // (RADV, NVIDIA's and others; not lavapipe), for each present's wait until it's on screen. Without them the
     // setting does nothing and presents are as before
@@ -2043,7 +2044,7 @@ bool Open()
         presentIdFeatures.pNext = &features13;
     }
     if (trace)
-        fprintf(stderr, "renderer: Vulkan VK_KHR_present_wait (frame pacing) %s\n", presentWait ? "enabled" : "not there");
+        PortLogInfo("renderer: Vulkan VK_KHR_present_wait (frame pacing) %s\n", presentWait ? "enabled" : "not there");
     // Frame Pacing below the refresh (#5588): VK_EXT_present_timing (with the extensions it needs), with present_wait,
     // where the device has it with relative target times and the window's surface takes them, for presents scheduled
     // on the refresh. Its stage is the latest the surface reports (Xwayland's: the request taken off the queue)
@@ -2087,8 +2088,8 @@ bool Open()
     }
 #endif
     if (trace && presentWait)
-        fprintf(stderr, "renderer: Vulkan VK_EXT_present_timing (frame pacing below the refresh) %s\n",
-                presentTiming ? "enabled" : "not there");
+        PortLogInfo("renderer: Vulkan VK_EXT_present_timing (frame pacing below the refresh) %s\n",
+                    presentTiming ? "enabled" : "not there");
     // PC (#5785): VK_EXT_graphics_pipeline_library, where the device links pipelines from their parts fast (RADV,
     // NVIDIA's, ANV): a draw whose pipeline isn't made yet links one from the parts the warm-up made (RQVKState.cpp)
     // instead of waiting a whole pipeline's build. $GTASA_PORT_VULKAN_PIPELINE_LIBRARY=0 turns it off
@@ -2121,8 +2122,8 @@ bool Open()
         features13.pNext = &libraryFeatures;
     }
     if (trace)
-        fprintf(stderr, "renderer: Vulkan VK_EXT_graphics_pipeline_library (fast-linked pipelines) %s\n",
-                pipelineLibrary ? "enabled" : "not there");
+        PortLogInfo("renderer: Vulkan VK_EXT_graphics_pipeline_library (fast-linked pipelines) %s\n",
+                    pipelineLibrary ? "enabled" : "not there");
     VkDeviceCreateInfo deviceInfo = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     deviceInfo.pNext = presentWait ? (void *)&presentWaitFeatures : (void *)&features13;
     deviceInfo.queueCreateInfoCount = 1;
@@ -2159,9 +2160,9 @@ bool Open()
             (PFN_vkGetSwapchainTimingPropertiesEXT)vkGetDeviceProcAddr(device, "vkGetSwapchainTimingPropertiesEXT");
     presentTiming = presentTiming && presentWait && getSwapchainTiming;
 #endif
-    fprintf(stderr, "renderer: Vulkan %u.%u.%u, %s\n", VK_API_VERSION_MAJOR(properties.apiVersion),
-            VK_API_VERSION_MINOR(properties.apiVersion), VK_API_VERSION_PATCH(properties.apiVersion),
-            properties.deviceName);
+    PortLogInfo("renderer: Vulkan %u.%u.%u, %s\n", VK_API_VERSION_MAJOR(properties.apiVersion),
+                VK_API_VERSION_MINOR(properties.apiVersion), VK_API_VERSION_PATCH(properties.apiVersion),
+                properties.deviceName);
     {
         // what it runs on, for the start-up diagnostics line: the device, its driver (Vulkan 1.2's driver properties)
         VkPhysicalDeviceDriverProperties driver = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
@@ -2179,12 +2180,13 @@ bool Open()
                                    VK_API_VERSION_MAJOR(loaderVersion), VK_API_VERSION_MINOR(loaderVersion),
                                    VK_API_VERSION_PATCH(loaderVersion));
         if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
-            fprintf(stderr, "renderer: Vulkan renders in software (%s): no GPU driver for this %s build was found, so "
-                    "the game will be slow (docs/linux-port.md#troubleshooting)\n", properties.deviceName, BuildBits());
+            PortLogInfo("renderer: Vulkan renders in software (%s): no GPU driver for this %s build was found, so "
+                        "the game will be slow (docs/linux-port.md#troubleshooting)\n", properties.deviceName,
+                        BuildBits());
     }
     if (trace)
-        fprintf(stderr, "renderer: Vulkan static buffers %s\n",
-                sharedBuffers ? "written in place" : "device-local, copied by the upload commands");
+        PortLogInfo("renderer: Vulkan static buffers %s\n",
+                    sharedBuffers ? "written in place" : "device-local, copied by the upload commands");
 
     // PC's D3D9 device has a D24S8 depth buffer
     VkFormatProperties formatProperties;

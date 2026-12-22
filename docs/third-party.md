@@ -54,6 +54,18 @@ release's tarball. The Linux port takes its system's libogg and libvorbis instea
 | libogg 1.3.6 | `thirdparty/libogg-1.3.6` | Xiph's `libogg-1.3.6.tar.gz` (16 June 2025) | BSD-3-Clause |
 | libvorbis 1.3.7 | `thirdparty/libvorbis-1.3.7` | Xiph's `libvorbis-1.3.7.tar.gz` (4 July 2020): the decoder and `vorbisfile`, no encoder | BSD-3-Clause |
 
+## Header-only libraries for every port and the Windows exes
+
+The ports' log (`port/linux/platform/portlog.cpp`, #5733, [docs/linux-port.md](linux-port.md#the-log)): fmtlog's
+per-thread queues and the {fmt} it's built on, header-only, compiled in that one C++17 unit. Each folder's `VENDOR.md`
+gives the tag, commit, the archive's sha256 and each file's; the files are byte for byte upstream's, and
+`tools/vendor-thirdparty.py` checks them against the archive.
+
+| Library | Folder | Upstream | Licence |
+|---|---|---|---|
+| fmtlog 2.3.0 | `thirdparty/fmtlog-2.3.0` | MengRao/fmtlog `v2.3.0` (`308b2317`), GitHub's tag archive | MIT |
+| {fmt} 11.1.3 | `thirdparty/fmt-11.1.3` | fmtlib/fmt `11.1.3` (`9cf9f38e`), the one fmtlog 2.3.0 pins: `base.h`, `format.h`, `format-inl.h` | MIT (with {fmt}'s object-code exception) |
+
 ## Prebuilt, downloaded: the Windows exes' libraries
 
 The Windows exes (`tools/windows.py` and ide/vs2025, x86 and x64) link three libraries dynamically, from their

@@ -159,6 +159,9 @@
     <ClCompile Include="..\..\port\linux\platform\discord_presence.cpp">
       <Filter>port\linux\platform</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\platform\portlog.cpp">
+      <Filter>port\linux\platform</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\platform\pads_sdl2.cpp">
       <Filter>port\linux\platform</Filter>
     </ClCompile>

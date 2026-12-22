@@ -87,6 +87,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../Core/ModelIds.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // The numbers left bare in this file (#4452) are Android's literals too: the mission cleanup's defaults (fires spread
 // for 99999 generations, the player's gang limited to 99, i.e. not at all), a car's 4 wheels on the ground, 4 bytes a
@@ -1503,7 +1504,7 @@ Bool8 CTheScripts::AllScriptsRunning()
     if (!bSaid)
     {
         bSaid = TRUE;
-        fprintf(stderr, "CTheScripts: all %d scripts are running: a new one waits until one ends\n", NUM_SCRIPTS);
+        PortLogInfo("CTheScripts: all %d scripts are running: a new one waits until one ends\n", NUM_SCRIPTS);
     }
     return TRUE;
 }
@@ -4036,10 +4037,10 @@ Int8 CRunningScript::ProcessOneCommand()
         {
             UInt8 *pCommand = PCPointer - sizeof(Int16);
             said++;
-            fprintf(stderr, "CRunningScript::ProcessOneCommand: script %.8s's command %d at %s%d has no handler "
+            PortLogInfo("CRunningScript::ProcessOneCommand: script %.8s's command %d at %s%d has no handler "
                             "(its script bytes are broken): the script ends\n",
-                    ScriptName, (int)CurrentCommand, bIsThisAStreamedScript ? "streamed script offset " : "",
-                    bIsThisAStreamedScript ? (int)(pCommand - BaseAddressOfThisScript)
+                        ScriptName, (int)CurrentCommand, bIsThisAStreamedScript ? "streamed script offset " : "",
+                        bIsThisAStreamedScript ? (int)(pCommand - BaseAddressOfThisScript)
                                            : (int)(pCommand - CTheScripts::ScriptSpace));
         }
         return ProcessCommands0To99(COMMAND_TERMINATE_THIS_SCRIPT);

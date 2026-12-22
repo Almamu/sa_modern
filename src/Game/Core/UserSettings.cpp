@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 #ifdef _WIN32
 #include <io.h>
@@ -541,7 +542,7 @@ bool ParseFloat(const std::string &text, float *value)
 
 void SayUnread(const char *section, const char *key, const std::string &value, const char *what)
 {
-    fprintf(stderr, "sa.ini: [%s] %s=%s isn't %s; the default is used\n", section, key, value.c_str(), what);
+    PortLogWarn("sa.ini: [%s] %s=%s isn't %s; the default is used\n", section, key, value.c_str(), what);
 }
 
 // A key of the menu's: an integer from lowest to highest, a bool (0 or 1), a float in a range, or a name
@@ -1337,6 +1338,9 @@ void Load()
         return;
     loaded = true;
 
+    // the ports' log file next to sa.ini, gta_sa.log (#5733): this start's lines, the ones logged before this too
+    PortLogSetFile(FolderPath("gta_sa.log").c_str());
+
     std::string path = UserSettingsPath();
     std::string text;
     bool missing;
@@ -1348,8 +1352,8 @@ void Load()
             std::string aside = path + ".bad";
             remove(aside.c_str());
             bool kept = rename(path.c_str(), aside.c_str()) == 0;
-            fprintf(stderr, "sa.ini: the user folder's sa.ini isn't a text file; %s, and the defaults are used\n",
-                    kept ? "it's kept as sa.ini.bad" : "it's left as it is");
+            PortLogWarn("sa.ini: the user folder's sa.ini isn't a text file; %s, and the defaults are used\n",
+                        kept ? "it's kept as sa.ini.bad" : "it's left as it is");
             TheDocument().AddSkeleton();
             changed = true;
             return;
@@ -1357,14 +1361,14 @@ void Load()
         TheDocument().Parse(text);
         const std::vector<int> &unread = TheDocument().UnreadLines();
         for (size_t i = 0; i < unread.size(); i++)
-            fprintf(stderr, "sa.ini: line %d isn't a setting (key=value), a section or a comment; it's kept as it is\n",
-                    unread[i]);
+            PortLogWarn("sa.ini: line %d isn't a setting (key=value), a section or a comment; it's kept as it is\n",
+                        unread[i]);
         return;
     }
     if (!missing)
     {
         // there, but not readable: the defaults, and nothing imported over it
-        fprintf(stderr, "sa.ini: the user folder's sa.ini can't be read (%s); the defaults are used\n", strerror(errno));
+        PortLogWarn("sa.ini: the user folder's sa.ini can't be read (%s); the defaults are used\n", strerror(errno));
         TheDocument().AddSkeleton();
         return;
     }
@@ -1379,16 +1383,16 @@ void Load()
         ReadSetFile((const unsigned char *)setText.data(), setText.size(), &setFile);
     UserSettingsImport(legacy, setFile, &TheDocument());
     changed = true;
-    fprintf(stderr, "sa.ini: none in the user folder; made from %s and %u values of the %s\n",
-            !setFile.exists        ? "no gta_sa.set"
-            : setFile.menuValid    ? "gta_sa.set"
-            : setFile.controlsValid ? "gta_sa.set's controls (its settings were damaged)"
+    PortLogInfo("sa.ini: none in the user folder; made from %s and %u values of the %s\n",
+                !setFile.exists        ? "no gta_sa.set"
+                : setFile.menuValid    ? "gta_sa.set"
+                : setFile.controlsValid ? "gta_sa.set's controls (its settings were damaged)"
                                     : "no readable gta_sa.set",
-            (unsigned)legacy.size(),
+                (unsigned)legacy.size(),
 #ifdef _WIN32
-            "registry"
+                "registry"
 #else
-            "old settings.ini"
+                "old settings.ini"
 #endif
     );
 }
@@ -1470,7 +1474,7 @@ bool UserSettingsSave()
         if (file)
             remove(temporary.c_str());
         if (!saidUnwritable)
-            fprintf(stderr, "sa.ini: the user folder's sa.ini can't be written; the settings aren't kept\n");
+            PortLogWarn("sa.ini: the user folder's sa.ini can't be written; the settings aren't kept\n");
         saidUnwritable = true;
         return false;
     }

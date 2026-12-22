@@ -1887,6 +1887,43 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
   a kept match follows the walk's rule for the user's own names (above: a component on disk as spelled first): it's
   dropped once a component the game spelled otherwise appears as spelled (`Saves` made beside `saves`).
 
+### <a id="the-log"></a>The log (`platform/portlog.cpp`, #5733)
+
+What the port's code (`port/`, the renderers, the platform layer) and src/'s port-side code write on stderr goes
+through `platform/portlog.h`: `PortLogInfo`, `PortLogWarn`, `PortLogError` (and `PortLogDebug`), printf's formats.
+The text is formatted where it's logged, with `vsnprintf`, so it's byte for byte what `fprintf(stderr, ...)` wrote;
+it's then queued, and a thread of its own (`PortLog` in a backtrace) writes it. No game thread waits on stderr's
+`write()` any more: a slow terminal, a log file on a slow disk or a pipe nobody reads stalls only that thread.
+
+- **The queues** are [fmtlog](https://github.com/MengRao/fmtlog)'s (`thirdparty/fmtlog-2.3.0`, on {fmt} 11.1.3,
+  header-only, [docs/third-party.md](third-party.md)): one per thread that logs, 256 KB each, no lock. The thread takes
+  their lines every 10 ms, or as soon as 256 are waiting, in the order they were logged across threads (each line's
+  place is a counter taken when it's logged, not fmtlog's TSC, so the order holds on arm64 and 32-bit too, where
+  fmtlog's clock is the system's). Each round's lines go out in one `write()` on fd 2, as they are: no time, level or
+  thread prefix, and no newline added (a line written in pieces stays one).
+- **Full:** a queue that's full drops the line, counts it, and the log says `log: N lines dropped (the log's queue
+  was full)` when it can write again. Nothing blocks. A 200,000-line flood from one thread drops none; a stderr that
+  no one reads drops everything after the pipe's buffer, and the game goes on.
+- **Flushed:** `PortLogFlush()` writes everything logged before it, before it returns (waiting at most 2 s for a log
+  thread that doesn't answer): `psFatalErrorMessage` (#5711) on every platform, the three `abort()`s after a renderer
+  line, the X server's loss, the hang report before its own text, the Windows crash reporter's thread, and
+  `$GTASA_PORT_LOG`'s reopening of stderr on Windows. The crash handler (#5619) can't take a lock or allocate, so it
+  calls `PortLogCrashDrain(500)`: it waits, with atomics and `nanosleep` only, for the log's thread to have written
+  every line queued before the crash, then writes its report; its own writes are still `write()`s of its own. At exit
+  the thread writes the rest and stops (a thread stuck on a dead stderr isn't waited for past 2 s).
+- **The file:** the same lines go to `gta_sa.log` next to `sa.ini` in the user folder (the Windows exes' "GTA San
+  Andreas User Files"), made new at each start once the settings are read, with the start's lines before that first
+  (up to 64 KB). It stops at 16 MB (a trace left on), saying so; stderr has the rest. It's written before stderr in
+  each round, so a stderr nobody reads still leaves the file the lines up to there.
+- **Levels:** all are written. `$GTASA_PORT_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `off`) leaves out the
+  levels below the one named; a line left out isn't formatted.
+- **Left as they were:** the crash and hang reports' own text, `__stack_chk_fail`'s (async-signal-safe `write()`s);
+  `--diagnose`'s report on stdout; the tests' and tools' output; the game's own `printf`s (PC's, on stdout); the
+  modding framework's `session.log` (gtasamf's own, written synchronously by its own code, at its start and stop and
+  for its mods' messages).
+
+Measured (#5733), the caller's cost per line, a 60-byte line with four arguments, x86-64, Ryzen: LOGNUMBERS
+
 ### Settings: `sa.ini` (#5664)
 
 Since #5664 every setting is in `sa.ini` in the user folder, on Linux, macOS and Windows alike:

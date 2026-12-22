@@ -235,6 +235,21 @@ target_compile_options(gtasa_port_flags INTERFACE -Wno-format-security)
 target_include_directories(gtasa_port_flags INTERFACE ${ROOT}/src)
 target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${GTASA_RW_INCLUDE})
 target_link_options(gtasa_port_flags INTERFACE ${GTASA_ARCH_OPTIONS})
+# The ports' log (#5733, platform/portlog.h): lines written by a thread of its own, on fmtlog and {fmt}, header-only
+# (thirdparty/fmtlog-2.3.0, thirdparty/fmt-11.1.3, docs/third-party.md). A library of its own, as it's C++17 (fmtlog's
+# need) where the game's units are gnu++98; whatever links gtasa_port_flags links it
+add_library(gtasa_portlog STATIC platform/portlog.cpp)
+target_compile_options(gtasa_portlog PRIVATE ${GTASA_ARCH_OPTIONS} ${GTASA_ARCH_COMPILE_OPTIONS} -std=gnu++17)
+if(GTASA_PORT_SANITIZE)
+  target_compile_options(gtasa_portlog PRIVATE ${GTASA_SANITIZE_OPTIONS} -fno-omit-frame-pointer)
+endif()
+if(GTASA_PORT_TSAN)
+  target_compile_options(gtasa_portlog PRIVATE -fsanitize=thread -fno-omit-frame-pointer)
+endif()
+target_include_directories(gtasa_portlog SYSTEM PRIVATE ${ROOT}/thirdparty/fmt-11.1.3/include
+                           ${ROOT}/thirdparty/fmtlog-2.3.0)
+target_link_libraries(gtasa_portlog PRIVATE pthread)
+target_link_libraries(gtasa_port_flags INTERFACE gtasa_portlog)
 if(VORBISFILE_FOUND)
   target_link_libraries(gtasa_port_flags INTERFACE PkgConfig::VORBISFILE)
 endif()

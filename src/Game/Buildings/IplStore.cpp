@@ -49,6 +49,7 @@
 #include "../FrontEnd/Frontend.h"
 
 #include <string.h>
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // The float literals left bare in this file are tuning (forces, speeds, distances, times, scales) and arithmetic, most
 // used once with no meaning beyond it. Android's IplStore.cpp has 16 of their 16 values as literals too, and no name is
@@ -765,20 +766,19 @@ static void LogIplSkip(int32 pool, const char *what, const char *ipl, int32 coun
     if (gIplSkipsLogged < IPL_SKIP_LOG_FULL)
     {
         gIplSkipsLogged++;
-        fprintf(stderr,
-                "streaming: the %s pool is full (%d of %d free): %s IPL %s skipped (%d instances; the first is model %d "
-                "at %.0f %.0f %.0f)%s\n",
-                IplPoolNames[pool], (int)IplPoolFree(pool), (int)IplPoolSize(pool), what, ipl, (int)count, (int)model,
-                posn.x, posn.y, posn.z,
-                gIplSkipsLogged == IPL_SKIP_LOG_FULL ? "; from now on a count every 5 s" : "");
+        PortLogWarn("streaming: the %s pool is full (%d of %d free): %s IPL %s skipped (%d instances; the first is "
+                    "model %d at %.0f %.0f %.0f)%s\n",
+                    IplPoolNames[pool], (int)IplPoolFree(pool), (int)IplPoolSize(pool), what, ipl, (int)count,
+                    (int)model, posn.x, posn.y, posn.z,
+                    gIplSkipsLogged == IPL_SKIP_LOG_FULL ? "; from now on a count every 5 s" : "");
         gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
         return;
     }
     gIplSkipsSinceLog++;
     if (CTimer::GetTimeInMilliseconds() - gIplSkipLogTime >= IPL_SKIP_LOG_MS)
     {
-        fprintf(stderr, "streaming: %d more IPLs skipped for a full pool in the last %d s (the last: %s, %s)\n",
-                (int)gIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl, IplPoolNames[pool]);
+        PortLogWarn("streaming: %d more IPLs skipped for a full pool in the last %d s (the last: %s, %s)\n",
+                    (int)gIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl, IplPoolNames[pool]);
         gIplSkipsSinceLog = 0;
         gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
     }
@@ -787,9 +787,9 @@ static void LogIplSkip(int32 pool, const char *what, const char *ipl, int32 coun
 static void LogIplSkipSummary()
 {
     if (gIplSkips[0] + gIplSkips[1] + gIplSkips[2] + gIplSkips[3] + gIplSkips[4] > 0)
-        fprintf(stderr, "streaming: IPLs skipped for a full pool: buildings %d, dummies %d, PtrNode singles %d, PtrNode "
+        PortLogWarn("streaming: IPLs skipped for a full pool: buildings %d, dummies %d, PtrNode singles %d, PtrNode "
                         "doubles %d, matrices %d\n",
-                (int)gIplSkips[0], (int)gIplSkips[1], (int)gIplSkips[2], (int)gIplSkips[3], (int)gIplSkips[4]);
+                    (int)gIplSkips[0], (int)gIplSkips[1], (int)gIplSkips[2], (int)gIplSkips[3], (int)gIplSkips[4]);
 }
 
 static bool IplRoomForFurther()

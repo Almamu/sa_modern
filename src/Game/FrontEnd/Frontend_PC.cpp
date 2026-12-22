@@ -10,6 +10,7 @@
 #include "Frontend.h"
 #include "Menus.h"
 #include "loadingscreen.h"  // Display > Other's Skip Intro row (#5683)
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 // the settings file's version (6), a const with no name. Defined before Camera.h, as the original's .rdata has it right
 // before Camera.h's MAX_HORIZ_MOUSE_ACCEL, which comes before handlingMgr.h's constants (AudioEngine.h brings that): any
 // other order leaves padding after the last of them before ControllerActionsAvailableOnFoot, and the data check of
@@ -392,8 +393,8 @@ RwInt32 SavedResolutionMode()
         return -1;
     if (sscanf(Text.c_str(), "%dx%dx%d", &Width, &Height, &Depth) != 3)
     {
-        fprintf(stderr, "sa.ini: [Display] Resolution=%s isn't <width>x<height>x<depth>; the default is used\n",
-                Text.c_str());
+        PortLogWarn("sa.ini: [Display] Resolution=%s isn't <width>x<height>x<depth>; the default is used\n",
+                    Text.c_str());
         return -1;
     }
     RwVideoMode VideoMode;
@@ -408,8 +409,8 @@ RwInt32 SavedResolutionMode()
             VideoMode.depth == Depth)
             return i;
     }
-    fprintf(stderr, "sa.ini: [Display] Resolution=%s isn't a mode of this display; the default is used\n",
-            Text.c_str());
+    PortLogWarn("sa.ini: [Display] Resolution=%s isn't a mode of this display; the default is used\n",
+                Text.c_str());
     return -1;
 }
 
@@ -508,7 +509,7 @@ void CMenuManager::LoadSettings()
     {
         if (!IsUserSettingsFrameLimit(Limit))
         {
-            fprintf(stderr, "sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, 140, 300 or 0; the default "
+            PortLogWarn("sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, 140, 300 or 0; the default "
                             "is used\n", (int)Limit);
             Limit = 30;
         }
@@ -1253,8 +1254,8 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
             // mode it had) goes back to the one before, said on the output, where PC kept the new one as chosen
             if (RwEngineGetCurrentVideoMode() != m_PrefsResolution)
             {
-                fprintf(stderr, "menu: the resolution (mode %d) couldn't be set; back to mode %d\n",
-                        (int)m_PrefsResolution, (int)PreviousResolution);
+                PortLogWarn("menu: the resolution (mode %d) couldn't be set; back to mode %d\n",
+                            (int)m_PrefsResolution, (int)PreviousResolution);
                 m_PrefsResolution = m_PrefsResolutionDisp = PreviousResolution;
                 CSettings__SetCurrentVideoMode(m_PrefsResolution);
             }

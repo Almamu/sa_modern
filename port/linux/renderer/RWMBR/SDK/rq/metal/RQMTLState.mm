@@ -9,6 +9,7 @@
 #include <string>
 
 #include "RQMTL.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace {
 
@@ -177,8 +178,8 @@ id<MTLRenderPipelineState> MakePipeline(MTLRQShader *shader, const unsigned *str
     NSError *error = nil;
     id<MTLRenderPipelineState> pipeline = [mtl::device newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!pipeline)
-        fprintf(stderr, "renderer: Metal: a pipeline of shader %u (flags 0x%08x) doesn't build: %s\n",
-                shader->shaderId, shader->flags, error ? error.localizedDescription.UTF8String : "?");
+        PortLogWarn("renderer: Metal: a pipeline of shader %u (flags 0x%08x) doesn't build: %s\n",
+                    shader->shaderId, shader->flags, error ? error.localizedDescription.UTF8String : "?");
     return pipeline;
 }
 

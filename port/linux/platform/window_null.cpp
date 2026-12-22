@@ -5,6 +5,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include "portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace {
 int framesLeft = -1;
@@ -90,18 +91,18 @@ void PortWindowSwap(bool)
     if (framesLeft > 0) {
         framesLeft--;
         if (framesLeft % 100 == 0)
-            fprintf(stderr, "headless: %d frames to go\n", framesLeft);
+            PortLogInfo("headless: %d frames to go\n", framesLeft);
     }
 }
 
 void PortWindowMessageBox(bool error, const char *title, const char *text)
 {
-    fprintf(stderr, "%s: %s: %s\n", error ? "error" : "warning", title ? title : "", text ? text : "");
+    PortLogInfo("%s: %s: %s\n", error ? "error" : "warning", title ? title : "", text ? text : "");
 }
 
 int PortWindowAsk(const char *title, const char *text, const char *const *, int)
 {
-    fprintf(stderr, "%s: %s\n", title ? title : "", text ? text : "");
+    PortLogInfo("%s: %s\n", title ? title : "", text ? text : "");
     return -1;
 }
 
@@ -126,6 +127,6 @@ void PortWindowGetDrawableSize(int *width, int *height) { *width = *height = 0; 
 void *PortWindowGLGetProcAddress(const char *) { return 0; }
 int PortWindowRenderCheck()
 {
-    fprintf(stderr, "render check: the headless build has no window or GL context\n");
+    PortLogInfo("render check: the headless build has no window or GL context\n");
     return 1;
 }
