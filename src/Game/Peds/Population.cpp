@@ -39,6 +39,7 @@
 #include "../Renderer/2DEffect.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Renderer/Streaming.h"
+#include "../Core/Renderer.h"
 #include "../Renderer/glass.h"
 #include "../Renderer/weather.h"
 #include "../Renderer/zonecull.h"
@@ -653,6 +654,8 @@ void CPopulation::ConvertToRealObject(CDummyObject *pDummyObject)
             pDummyObject->ResolveReferences();
 
             pObject->SetRelatedDummy(pDummyObject);
+            // #5794: the object is drawn as the dummy was (FogFadeInMs), not faded in as a new one
+            CRenderer::TakeEntityFadeIn(pDummyObject, pObject);
 
             CWorld::Add(pObject);
 
@@ -682,6 +685,8 @@ void CPopulation::ConvertToDummyObject(CObject *pObject)
 
         pDummyObject->m_nFlags.bIsVisible = true;
         pDummyObject->UpdateFromObject(pObject);
+        // #5794: and the dummy as the object was (FogFadeInMs)
+        CRenderer::TakeEntityFadeIn(pObject, pDummyObject);
     }
 
     // PC hid the related dummy here for every glass object, and wrote through the null pointer for one that has no

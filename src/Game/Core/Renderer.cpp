@@ -56,6 +56,7 @@ struct EntityInfo
 #include "UserSettings.h"
 #include "Pools.h"
 #include "../Buildings/Building.h"
+#include "Dummy.h"
 #include <stdint.h>
 #include <string.h>
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
@@ -283,11 +284,10 @@ float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist)
 // once, and only what streams in after it fades in). A cut is the camera moving more than FOG_FADE_IN_CUT_DIST in a
 // frame: what was seen out of range before it doesn't count, as from the new place it's somewhere else in its range
 // (a cutscene's cut 200 m on would fade in everything the last view had out of range). A slot taken by a new entity
-// (the pool's reference count changed) starts over, and a new entity fades in as one not loaded did: the street lamps,
-// bins and benches made from the map's dummies as the camera comes within reach of them, which popped in at about
-// 100 m, what a map section (IPL) brings in when it loads late, already in range (a row of palms at 285 m at once on
-// the LS flight at 80 m/s), and what a script makes in view; not for FOG_FADE_IN_RECENT_MS after a cut, where
-// they're all new
+// (the pool's reference count changed) starts over, and a new entity fades in as one not loaded did: what a map
+// section (IPL) brings in when it loads late, already in range, and what a script makes in view; not for
+// FOG_FADE_IN_RECENT_MS after a cut, where they're all new. An object made from a map dummy isn't new: it takes the
+// dummy's state (TakeEntityFadeIn, #5794), as the dummy was drawn in its place. The map's dummies have state too
 #define FOG_FADE_IN_RECENT_MS 1000
 #define FOG_FADE_IN_CUT_DIST 25.0f
 // not drawn for at most this long, a fade goes on where it was (an entity right at its range's edge, drawn one frame
@@ -306,6 +306,7 @@ struct EntityFadeIn
 };
 static EntityFadeIn *gaBuildingFadeIns;
 static EntityFadeIn *gaObjectFadeIns;
+static EntityFadeIn *gaDummyFadeIns;  // #5794: the map's dummies are drawn too, and swap with objects
 static uint32 gnFadeInCutFrame;  // the last cut's frame (CTimer::m_FrameCounter)
 static uint32 gnFadeInCutTime;  // and the game clock then
 
@@ -352,6 +353,17 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity)
         reference = pool.GetReference(index);
         pFadeIn = &gaObjectFadeIns[index];
     }
+    else if (pEntity->GetIsTypeDummy())
+    {
+        CDummyPool &pool = CPools::GetDummyPool();
+        if (!pool.IsValidPtr((CDummy *)pEntity))
+            return NULL;
+        if (gaDummyFadeIns == NULL)
+            gaDummyFadeIns = new EntityFadeIn[pool.GetSize()]();
+        index = pool.GetJustIndex((CDummy *)pEntity);
+        reference = pool.GetReference(index);
+        pFadeIn = &gaDummyFadeIns[index];
+    }
     else
         return NULL;
     if (pFadeIn->reference != reference)
@@ -368,6 +380,23 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity)
         }
     }
     return pFadeIn;
+}
+
+// New (#5794): one entity takes another's place, the same thing at the same spot: CPopulation's swaps of a map dummy
+// for the object made from it as the player comes within reach (street lamps, traffic lights, bins, benches) and back
+// again as they leave. The new one takes the old one's fade in: drawn just now, it goes on being drawn as it was (no
+// fade in if the old one was whole, the rest of its fade if it was fading in), and not drawn, it has the old one's
+// last sightings, so it fades in if that came into range. #5782 had the new object fade in from nothing as a new
+// entity, while the dummy that was drawn there went away: a traffic light vanished, then faded back in
+void CRenderer::TakeEntityFadeIn(CEntity *pFrom, CEntity *pTo)
+{
+    EntityFadeIn *pFrom_ = FindEntityFadeIn(pFrom);
+    EntityFadeIn *pTo_ = FindEntityFadeIn(pTo);
+    if (pFrom_ == NULL || pTo_ == NULL)
+        return;
+    uint8 reference = pTo_->reference;
+    *pTo_ = *pFrom_;
+    pTo_->reference = reference;
 }
 
 // New (#5782): SetupMapEntityVisibility found the entity out of its range, or its model not loaded
