@@ -49,8 +49,9 @@ enum
 // what CStreaming::Init2 sets up (Android has the literals): ms_pExtraObjectsDir's entries, the memory streaming may use
 // and the vehicles it keeps loaded, and ms_rwObjectInstances' links. PC's Init2 runs after CStreaming::ReadIniFile, so
 // it overwrote stream.ini's memory and vehicles lines (13500 KB and 12) with these: those lines never took effect on PC
-// (#5708, smeas1's log). STREAMING_DEFAULT_MEMORY and STREAMING_DEFAULT_VEHICLES_LOADED are PC's values, now the least
-// CStreaming::ChooseMemoryBudget takes: the budget is sa.ini's StreamingMemoryMB (streaming.cpp)
+// (#5708, smeas1's log). STREAMING_DEFAULT_MEMORY is PC's value, now the least CStreaming::ChooseMemoryBudget takes:
+// the budget is sa.ini's StreamingMemoryMB (streaming.cpp). STREAMING_DEFAULT_VEHICLES_LOADED is PC's vehicle limit,
+// now the least sa.ini's StreamingVehicleModels takes (#5778, CStreaming::ChooseVehicleModelLimit)
 #define EXTRA_OBJECTS_DIR_SIZE 550  // real name unknown
 #define STREAMING_DEFAULT_MEMORY (50 * 1024 * 1024)  // real name unknown
 #define STREAMING_DEFAULT_VEHICLES_LOADED 22  // real name unknown
@@ -230,7 +231,9 @@ public:
     static void LoadInitialVehicles();
     static void LoadZoneVehicle(const CVector &posn);
     static bool CarIsCandateForRemoval(Int32 MI);
-    static bool RemoveLoadedVehicle();
+    // #5778: bKeepJustRequested leaves a model asked for within the last second (WasVehicleJustRequested), for the
+    // vehicle limit's eviction
+    static bool RemoveLoadedVehicle(bool bKeepJustRequested = false);
     static void RemoveCarModel(Int32 modelId);
     static void SetLoadVehiclesInLoadScene(bool bLoad);
     static void LoadInitialWeapons();
@@ -306,6 +309,10 @@ public:
     // counts behind IsTxdUsedByRequestedModels and AreAnimsUsedByRequestedModels, kept by CStreamingInfo::SetStatus;
     // and a rendered model's move to the front of the loaded list (RenderEntity)
     static void ChooseMemoryBudget();
+    // sa_modern's (#5778): the vehicle limit from sa.ini's StreamingVehicleModels, for Init2, and whether a vehicle
+    // model was asked for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS (RequestModel keeps the times)
+    static void ChooseVehicleModelLimit();
+    static bool WasVehicleJustRequested(Int32 MI);
     static void CountPendingModel(int32 index, bool bPending);
     static void MarkModelUsed(int32 index);
     // sa_modern's (#5711, #5712): files the streaming gave up on, after STREAMING_MAX_LOAD_FAILURES failed conversions
