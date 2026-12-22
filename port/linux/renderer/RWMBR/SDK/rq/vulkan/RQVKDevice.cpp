@@ -38,6 +38,7 @@ VkPhysicalDeviceFeatures features;
 VkFormat depthFormat;
 VkDescriptorSetLayout setLayout;
 VkPipelineLayout pipelineLayout;
+bool pipelineLibrary;  // PC (#5785): VK_EXT_graphics_pipeline_library with fast linking (RQVKState.cpp)
 PFN_vkCmdPushDescriptorSetKHR cmdPushDescriptorSet;
 VKRenderTarget *currentTarget;
 Stats stats;
@@ -143,11 +144,11 @@ void PrintStats()
     unsigned long long now = RQ_Nanoseconds();
     if (lastPresent)
         fprintf(stderr,
-                "vkstats: frame %d ms %.2f memory %u made %u compiles %u (%.1f ms) pipelines %u (%.1f ms) spirv %u "
-                "table %u\n",
+                "vkstats: frame %d ms %.2f memory %u made %u compiles %u (%.1f ms) pipelines %u linked %u waiting %u "
+                "(%.1f ms) spirv %u table %u\n",
                 frameNumber, (now - lastPresent) / 1e6, stats.memoryLive, stats.memoryMade, stats.compiles,
-                stats.compileNs / 1e6, stats.pipelines, stats.pipelineNs / 1e6, stats.spirvLoads,
-                stats.tableLoads);
+                stats.compileNs / 1e6, stats.pipelines, stats.pipelinesLinked, stats.drawsWaiting,
+                stats.pipelineNs / 1e6, stats.spirvLoads, stats.tableLoads);
     lastPresent = now;
 }
 
@@ -335,6 +336,8 @@ void MakeBackBuffer()
 {
     unsigned width = OS_ScreenGetWidth(), height = OS_ScreenGetHeight();
     VkSampleCountFlagBits samples = WantedSamples();
+    // PC (#5785): the pipelines' warm-up again for other samples or another colour format (not for a new size)
+    bool targetsChanged = !backColor.image || backSamples != samples || backColor.format != ColourFormat();
     if (backColor.image)
     {
         if (backColor.width == width && backColor.height == height && backSamples == samples &&
@@ -348,6 +351,8 @@ void MakeBackBuffer()
     }
     backSamples = samples;
     backUnresolved = false;
+    if (targetsChanged)
+        WarmTargetsChanged();
     CreateImage(backColor, width, height, 1, ColourFormat(),
                 VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
                     VK_IMAGE_USAGE_TRANSFER_DST_BIT,
@@ -1179,6 +1184,19 @@ void Present()
 
 }  // namespace
 
+// PC (#5785): the samples and colour format the back buffer is to have, as the settings are now (PC's Antialiasing,
+// Smooth Gradients'), which the pipelines' warm-up makes its pipelines for (RQVKState.cpp): the shaders' prebuild runs
+// before the back buffer has them
+void WantedTargets(VkSampleCountFlagBits &samples, VkFormat &format)
+{
+    bool high = PortRendererSmoothGradients() && highPrecisionSupported;
+    unsigned count = PortRendererSamples();
+    while (high && count > 1 && !(highPrecisionSampleCounts & count))
+        count >>= 1;
+    samples = (VkSampleCountFlagBits)count;
+    format = high ? VK_FORMAT_R16G16B16A16_UNORM : VK_FORMAT_R8G8B8A8_UNORM;
+}
+
 VkCommandBuffer Cmd()
 {
     if (!recording)
@@ -1993,7 +2011,7 @@ bool Open()
     // the Windows exe's precompiled SPIR-V (tools/vkspirv.py, glslc --target-env=vulkan1.3) turns GLSL's discard into
     // OpDemoteToHelperInvocation, which needs this feature on; every Vulkan 1.3 device has it (#4719)
     features13.shaderDemoteToHelperInvocation = VK_TRUE;
-    const char *deviceExtensions[8] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
+    const char *deviceExtensions[12] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
     unsigned numDeviceExtensions = 2;
     // the window's own, when the device has it (the Windows exe's VK_EXT_full_screen_exclusive, #4766)
     const char *windowExtensionName = PortWindowVulkanDeviceExtension();
@@ -2071,6 +2089,40 @@ bool Open()
     if (trace && presentWait)
         fprintf(stderr, "renderer: Vulkan VK_EXT_present_timing (frame pacing below the refresh) %s\n",
                 presentTiming ? "enabled" : "not there");
+    // PC (#5785): VK_EXT_graphics_pipeline_library, where the device links pipelines from their parts fast (RADV,
+    // NVIDIA's, ANV): a draw whose pipeline isn't made yet links one from the parts the warm-up made (RQVKState.cpp)
+    // instead of waiting a whole pipeline's build. $GTASA_PORT_VULKAN_PIPELINE_LIBRARY=0 turns it off
+    VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT libraryFeatures = {
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
+    pipelineLibrary = false;
+    {
+        const char *setting = getenv("GTASA_PORT_VULKAN_PIPELINE_LIBRARY");
+        if ((!setting || atoi(setting) != 0) &&
+            HasDeviceExtension(physicalDevice, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) &&
+            HasDeviceExtension(physicalDevice, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME))
+        {
+            VkPhysicalDeviceFeatures2 supported = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+            supported.pNext = &libraryFeatures;
+            vkGetPhysicalDeviceFeatures2(physicalDevice, &supported);
+            VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT libraryProperties = {
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_PROPERTIES_EXT};
+            VkPhysicalDeviceProperties2 properties2 = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+            properties2.pNext = &libraryProperties;
+            vkGetPhysicalDeviceProperties2(physicalDevice, &properties2);
+            pipelineLibrary = libraryFeatures.graphicsPipelineLibrary && libraryProperties.graphicsPipelineLibraryFastLinking;
+        }
+    }
+    if (pipelineLibrary)
+    {
+        deviceExtensions[numDeviceExtensions++] = VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME;
+        deviceExtensions[numDeviceExtensions++] = VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME;
+        libraryFeatures = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT};
+        libraryFeatures.graphicsPipelineLibrary = VK_TRUE;
+        features13.pNext = &libraryFeatures;
+    }
+    if (trace)
+        fprintf(stderr, "renderer: Vulkan VK_EXT_graphics_pipeline_library (fast-linked pipelines) %s\n",
+                pipelineLibrary ? "enabled" : "not there");
     VkDeviceCreateInfo deviceInfo = {VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO};
     deviceInfo.pNext = presentWait ? (void *)&presentWaitFeatures : (void *)&features13;
     deviceInfo.queueCreateInfoCount = 1;
