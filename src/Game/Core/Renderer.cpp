@@ -226,12 +226,12 @@ float CRenderer::GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pMod
 //   point it starts to be drawn (GetFogDrawDistance)
 #define FOG_FADE_IN_MS_DEFAULT 500
 #define FOG_FADE_IN_MS_MAX 5000
-#define FOG_FADE_PERCENT_DEFAULT 25
+#define FOG_FADE_PERCENT_DEFAULT 10
 #define FOG_FADE_PERCENT_MAX 50
 // #5729's 4 pixels drew 476 entities over the LS flight. The LS flight at 2560x1440 on an RX 5700 XT (vkft1's route,
 // the user's settings), its first 4 minutes, fps by FogDrawPixels (journal 2026-12-22-fog1):
 // FOG_DRAW_PIXELS_MEASURED
-#define FOG_DRAW_PIXELS_DEFAULT 2
+#define FOG_DRAW_PIXELS_DEFAULT 3
 #define FOG_DRAW_PIXELS_MAX 16
 static int32 ChosenFogFadeInMs = -1;
 static int32 ChosenFogFadePercent = -1;
