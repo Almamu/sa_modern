@@ -120,6 +120,8 @@ CRGBA gColourBottom;
 uint16 version_number;
 char version_name[64];
 #include "../SaveLoad/GenericGameStorage.h"
+#include "UserSettings.h"
+#include <stdlib.h>
 
 bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue, Int16 BottomRed, Int16 BottomGreen,
                                    Int16 BottomBlue, Int16 alpha);
@@ -513,6 +515,49 @@ void TheGame()
     CGame::Initialise("DATA\\GTA.DAT");
 
     LoadingScreen("Starting Game", NULL, NULL);
+}
+
+// New (#5781): with sa.ini's [Display] DrawBeyondFarClip (on by default) the scene's camera reaches
+// FAR_CLIP_BEYOND_FOG past the time cycle's far clip, and the fog stays linear from the fog start to the far clip,
+// whole there (the drivers' _rwFogEndOverride). What the far clip used to cut through is drawn whole, in the fog's
+// colour beyond it: the big buildings and LODs drawn out to the far clip and a little past it (CRenderer's
+// SetupMapEntityVisibility: the far clip plus the model's radius, measured to its centre; with DrawDistanceToFog many
+// more reach it), whose far part was sliced off by the far plane, showing the sky through a straight-edged gap that
+// moved as the camera turned (#5781: downtown SF from the Doherty garage at night). PC had the cut too: its far plane
+// is the fog's end. Nothing more is scanned or drawn: the render lists are built from the far clip as before
+// (ConstructRenderList reads it before this), only the camera's frustum reaches further for what's in them. Within
+// the scene only: the effects and the 2D drawn after it have PC's far plane and fog
+#define FAR_CLIP_BEYOND_FOG 1000.0f
+extern "C" RwReal _rwFogEndOverride;
+static int32 ChosenDrawBeyondFarClip = -1;
+
+static bool GetDrawBeyondFarClip()
+{
+    if (ChosenDrawBeyondFarClip < 0)
+    {
+        char value[16];
+        ChosenDrawBeyondFarClip = UserSettingsGetNamed("DrawBeyondFarClip", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    return ChosenDrawBeyondFarClip != 0;
+}
+
+static void BeginFarClipBeyondFog()
+{
+    if (!GetDrawBeyondFarClip())
+        return;
+    float farClip = RwCameraGetFarClipPlane(Scene.camera);
+    _rwFogEndOverride = farClip;
+    RwCameraSetFarClipPlane(Scene.camera, farClip + FAR_CLIP_BEYOND_FOG);
+    RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);  // the drivers take the fog's planes here
+}
+
+static void EndFarClipBeyondFog()
+{
+    if (_rwFogEndOverride <= 0.0f)
+        return;
+    RwCameraSetFarClipPlane(Scene.camera, _rwFogEndOverride);
+    _rwFogEndOverride = 0.0f;
+    RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
 }
 
 void RenderScene()
@@ -996,7 +1041,10 @@ void Idle(void *param)
 
         CMirrors::RenderMirrorBuffer();
 
+        // #5781: the scene is drawn FAR_CLIP_BEYOND_FOG past the far clip, with the fog still whole at the far clip
+        BeginFarClipBeyondFog();
         RenderScene();
+        EndFarClipBeyondFog();
 
         CVisibilityPlugins::RenderWeaponPedsForPC();
         CVisibilityPlugins::ResetWeaponPedsForPC();
