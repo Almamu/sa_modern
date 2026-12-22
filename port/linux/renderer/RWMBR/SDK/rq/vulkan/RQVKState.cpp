@@ -484,7 +484,9 @@ struct WarmShared
 {
     std::mutex mutex;
     std::condition_variable wake;
-    std::vector<WarmJob> jobs;  // to make, last first
+    // to make, last first (#5785): a draw's first, then the parts (with them a draw links what isn't made yet), then
+    // the whole pipelines
+    std::vector<WarmJob> urgent, parts, jobs;
     std::vector<std::pair<std::string, VkPipeline> > made;  // made, for the map
     std::set<std::string> done;  // the keys made, so a job queued again for a draw (WarmForDraw) is made once
     std::map<std::string, VkPipeline> libraries;  // the parts made (#5785), by LibraryKey; never destroyed
@@ -504,12 +506,13 @@ void WarmThread()
     std::unique_lock<std::mutex> lock(warm.mutex);
     while (true)
     {
-        while (!warm.stop && warm.jobs.empty())
+        while (!warm.stop && warm.urgent.empty() && warm.parts.empty() && warm.jobs.empty())
             warm.wake.wait(lock);
         if (warm.stop)
             return;
-        WarmJob job = warm.jobs.back();
-        warm.jobs.pop_back();
+        std::vector<WarmJob> &from = !warm.urgent.empty() ? warm.urgent : !warm.parts.empty() ? warm.parts : warm.jobs;
+        WarmJob job = from.back();
+        from.pop_back();
         if (!warm.done.insert(job.key).second)
             continue;
         lock.unlock();
@@ -787,16 +790,18 @@ bool PipelineEntryValid(const char *line)
     return ParseEntry(line, entry);
 }
 
-// jobs for the warm-up's thread, which makes them before those queued earlier, the first of them first (last first: a
-// shader built later, in play, comes before the start's that are left; a draw's, before both)
-void QueueJobs(const std::vector<WarmJob> &jobs)
+// jobs for the warm-up's thread, which makes them before those of their kind queued earlier, the first of them first
+// (last first: a shader built later, in play, comes before the start's that are left). A draw's come before every
+// other, and the parts before the whole pipelines (#5785)
+void QueueJobs(const std::vector<WarmJob> &jobs, bool forDraw = false)
 {
     if (jobs.empty())
         return;
     if (statsEnabled)
         warmJobsQueued += jobs.size();
     std::lock_guard<std::mutex> lock(warm.mutex);
-    warm.jobs.insert(warm.jobs.end(), jobs.rbegin(), jobs.rend());
+    for (std::vector<WarmJob>::const_reverse_iterator i = jobs.rbegin(); i != jobs.rend(); ++i)
+        (forDraw ? warm.urgent : i->part != LIBRARY_NONE ? warm.parts : warm.jobs).push_back(*i);
     if (!warmThread)
         warmThread = new std::thread(WarmThread);
     warm.wake.notify_one();
@@ -911,7 +916,7 @@ void WarmForDraw(VKShader *shader, const PipelineState &st, const std::string &k
     job.part = LIBRARY_NONE;
     warmQueued.insert(key);
     jobs.push_back(job);  // again if it's queued already: the thread makes it once (warm.done)
-    QueueJobs(jobs);
+    QueueJobs(jobs, true);
 }
 
 // PC (#5785): the back buffer has other samples or the targets another colour format (MakeBackBuffer): every built
@@ -959,6 +964,8 @@ void WarmStop()
     {
         std::lock_guard<std::mutex> lock(warm.mutex);
         warm.stop = true;
+        warm.urgent.clear();
+        warm.parts.clear();
         warm.jobs.clear();
         warm.wake.notify_one();
     }
