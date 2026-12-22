@@ -54,6 +54,8 @@ struct EntityInfo
 // PC_Scratch
 #include "../win/osw.h"
 #include "UserSettings.h"
+#include "Pools.h"
+#include "../Buildings/Building.h"
 #include <stdint.h>
 #include <string.h>
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
@@ -172,16 +174,19 @@ static bool GetDrawToFog()
 // it (its radius in pixels times the fog's 1 - fraction there), or to the far clip if nearer: past that point it would
 // appear as a speck in the haze. A detailed model in place of its LOD (a swap, not an appearance) goes to
 // FOG_DRAW_MIN_PIXELS_DETAIL. Over the same flight: 476 entities, 127 fps
-#define FOG_DRAW_MIN_PIXELS 4.0f
+// #5782: FOG_DRAW_MIN_PIXELS is sa.ini's [Display] FogDrawPixels (FOG_DRAW_PIXELS_DEFAULT; #5729's was 4): a lower one
+// starts to draw things deeper in the fog, where it hides more of them (GetFogDrawPixels has the numbers)
 #define FOG_DRAW_MIN_PIXELS_DETAIL 16.0f
 float CRenderer::GetFogDrawDistance(CEntity *pEntity, float boundRadius)
 {
     if (ms_fFogDrawDist <= 0.0f)
         return 0.0f;
-    float pixels = pEntity->GetLod() ? FOG_DRAW_MIN_PIXELS_DETAIL : FOG_DRAW_MIN_PIXELS;
+    float pixels = pEntity->GetLod() ? FOG_DRAW_MIN_PIXELS_DETAIL : ms_fFogDrawPixels;
+    float farClip = ms_fFogDrawDist;
+    if (pixels <= 0.0f)  // #5782: FogDrawPixels 0, everything out to the far clip
+        return farClip;
     float rk = boundRadius * ms_fFogPixelScale;
     float fogStart = CMaths::Max(0.0f, CTimeCycle::GetFogStart());
-    float farClip = ms_fFogDrawDist;
     // rk / d pixels at d; with the fog, rk / d * (farClip - d) / (farClip - fogStart) past the fog's start
     float dist = rk / pixels;
     if (dist > fogStart && farClip > fogStart)
@@ -209,9 +214,213 @@ float CRenderer::GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pMod
     return lodDist;
 }
 
+// New (#5782): what's drawn at the fog's edge with DrawDistanceToFog (#5729) looked like it popped in: each thing faded
+// over PC's fixed LOD_FADE_LENGTH (20 m) before the range it's drawn to, crossed in a split second at speed or far
+// out, so it appeared as a faint speck or silhouette. Three sa.ini settings ([Display], on by default) soften it:
+// - FogFadeInMs: an entity of the map fades in over this many milliseconds of the game clock the first time it's
+//   drawn after being out of its range or with its model not loaded (UpdateEntityFadeIn), whatever DrawDistanceToFog
+//   is; 0 is PC's: no fade in time but the model's own (IncreaseAlpha's, a newly loaded model's, 0.64 s)
+// - FogFadePercent: with DrawDistanceToFog, an entity fades out over this percentage of its draw range instead of
+//   LOD_FADE_LENGTH, ending where it ends (GetMapEntityFadeLength); 0 is PC's 20 m
+// - FogDrawPixels: with DrawDistanceToFog, how many pixels a thing is on screen less what the fog takes of it at the
+//   point it starts to be drawn (GetFogDrawDistance)
+#define FOG_FADE_IN_MS_DEFAULT 500
+#define FOG_FADE_IN_MS_MAX 5000
+#define FOG_FADE_PERCENT_DEFAULT 25
+#define FOG_FADE_PERCENT_MAX 50
+// #5729's 4 pixels drew 476 entities over the LS flight. The LS flight at 2560x1440 on an RX 5700 XT (vkft1's route,
+// the user's settings), its first 4 minutes, fps by FogDrawPixels (journal 2026-12-22-fog1):
+// FOG_DRAW_PIXELS_MEASURED
+#define FOG_DRAW_PIXELS_DEFAULT 2
+#define FOG_DRAW_PIXELS_MAX 16
+static int32 ChosenFogFadeInMs = -1;
+static int32 ChosenFogFadePercent = -1;
+static int32 ChosenFogDrawPixels = -1;
+
+// a NUMBER setting of UserSettings.cpp's NamedKeys, read once (it checks the range and says on stderr when it can't
+// take one)
+static int32 GetFogSetting(int32 &chosen, const char *name, int32 byDefault, int32 highest)
+{
+    if (chosen < 0)
+    {
+        char value[16];
+        chosen = UserSettingsGetNamed(name, value, sizeof(value)) ? atoi(value) : byDefault;
+        chosen = CMaths::Min(CMaths::Max(chosen, (int32)0), highest);
+    }
+    return chosen;
+}
+
+float CRenderer::ms_fFogDrawPixels = FOG_DRAW_PIXELS_DEFAULT;
+
+// New (#5782): the fade length an entity of the map fades out over before its draw range ends (lodDist, as
+// GetMapEntityDrawDistance gives it; fadeDist, PC's: LOD_FADE_LENGTH, or longer for a model with a long range of its
+// own). SetupMapEntityVisibility and CVisibilityPlugins::CalculateFadingAtomicAlpha both take it, so the alpha never
+// goes below 0 (#5734). With DrawDistanceToFog, FogFadePercent of the range, if longer: the fade still ends where the
+// entity stops being drawn, LOD_FADE_LENGTH past lodDist, so nothing is drawn further out, and it starts further in
+float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist)
+{
+    if (ms_fFogDrawDist <= 0.0f)
+        return fadeDist;
+    float percent = (float)GetFogSetting(ChosenFogFadePercent, "FogFadePercent", FOG_FADE_PERCENT_DEFAULT,
+                                         FOG_FADE_PERCENT_MAX);
+    return CMaths::Max(fadeDist, lodDist * percent / 100.0f);
+}
+
+// New (#5782): FogFadeInMs's state, one for each slot of the building and object pools (the map's entities: what
+// SetupMapEntityVisibility draws). Peds and vehicles have none. An entity fades in when it's drawn after it was last
+// seen out of its range, or with its model not loaded, within FOG_FADE_IN_RECENT_MS: so whatever comes into range or
+// streams in late fades in, and what was in range all along doesn't, when the camera turns to it, when it comes out
+// from behind something that hid it, or after a cut or a teleport, where everything is new and nothing was seen out of
+// range just before (fading the whole view in there looked like the game catching up; a cut shows the new view at
+// once, and only what streams in after it fades in). A cut is the camera moving more than FOG_FADE_IN_CUT_DIST in a
+// frame: what was seen out of range before it doesn't count, as from the new place it's somewhere else in its range
+// (a cutscene's cut 200 m on would fade in everything the last view had out of range). A slot taken by a new entity
+// (the pool's reference count changed) starts over: what an IPL brings in, already in range, pops in as on PC
+#define FOG_FADE_IN_RECENT_MS 1000
+#define FOG_FADE_IN_CUT_DIST 25.0f
+// not drawn for at most this long, a fade goes on where it was (an entity right at its range's edge, drawn one frame
+// and not the next, doesn't start again)
+#define FOG_FADE_IN_GAP_MS 100
+struct EntityFadeIn
+{
+    uint32 drawnFrame;  // CTimer::m_FrameCounter when last drawn: alpha is that frame's
+    uint32 drawnTime;  // the game clock then
+    uint32 outTime;  // the game clock when last seen out of range or not loaded
+    uint32 outFrame;  // CTimer::m_FrameCounter then
+    uint32 startTime;  // the game clock when the fade began
+    uint8 reference;  // the pool slot's reference count when this was set
+    uint8 alpha;
+    bool8 bDrawn, bOut, bFading;
+};
+static EntityFadeIn *gaBuildingFadeIns;
+static EntityFadeIn *gaObjectFadeIns;
+static uint32 gnFadeInCutFrame;  // the last cut's frame (CTimer::m_FrameCounter)
+
+// a cut this frame (SetupDrawDistances, before the scans)?
+static void CheckFadeInCut()
+{
+    static CVector lastPosition;
+    static bool bHasLast;
+    if (!bHasLast ||
+        (TheCamera.GetPosition() - lastPosition).MagnitudeSqr() > FOG_FADE_IN_CUT_DIST * FOG_FADE_IN_CUT_DIST)
+        gnFadeInCutFrame = CTimer::m_FrameCounter;
+    lastPosition = TheCamera.GetPosition();
+    bHasLast = true;
+}
+
+static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity)
+{
+    if (GetFogSetting(ChosenFogFadeInMs, "FogFadeInMs", FOG_FADE_IN_MS_DEFAULT, FOG_FADE_IN_MS_MAX) == 0)
+        return NULL;
+    EntityFadeIn *pFadeIn;
+    int32 index, reference;
+    if (pEntity->GetIsTypeBuilding())
+    {
+        CBuildingPool &pool = CPools::GetBuildingPool();
+        if (!pool.IsValidPtr((CBuilding *)pEntity))
+            return NULL;
+        if (gaBuildingFadeIns == NULL)
+            gaBuildingFadeIns = new EntityFadeIn[pool.GetSize()]();
+        index = pool.GetJustIndex((CBuilding *)pEntity);
+        reference = pool.GetReference(index);
+        pFadeIn = &gaBuildingFadeIns[index];
+    }
+    else if (pEntity->GetIsTypeObject())
+    {
+        CObjectPool &pool = CPools::GetObjectPool();
+        if (!pool.IsValidPtr((CObject *)pEntity))
+            return NULL;
+        if (gaObjectFadeIns == NULL)
+            gaObjectFadeIns = new EntityFadeIn[pool.GetSize()]();
+        index = pool.GetJustIndex((CObject *)pEntity);
+        reference = pool.GetReference(index);
+        pFadeIn = &gaObjectFadeIns[index];
+    }
+    else
+        return NULL;
+    if (pFadeIn->reference != reference)
+    {
+        memset(pFadeIn, 0, sizeof(*pFadeIn));
+        pFadeIn->reference = (uint8)reference;
+    }
+    return pFadeIn;
+}
+
+// New (#5782): SetupMapEntityVisibility found the entity out of its range, or its model not loaded
+void CRenderer::MarkEntityOutOfRange(CEntity *pEntity)
+{
+    EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
+    if (pFadeIn == NULL)
+        return;
+    pFadeIn->outTime = CTimer::GetTimeInMilliseconds();
+    pFadeIn->outFrame = CTimer::m_FrameCounter;
+    pFadeIn->bOut = true;
+}
+
+// New (#5782): SetupMapEntityVisibility draws the entity this frame: its fade in's alpha, MI_ALPHA_OPAQUE once done.
+// It goes through PC's own fade, the one a newly loaded model has (the model's alpha, CBaseModelInfo::IncreaseAlpha):
+// an entity less than opaque is drawn in the sorted list (bDistanceFade) at CalculateFadingAtomicAlpha's alpha times
+// this, and isn't counted as drawn in its LOD's place, so the LOD stays drawn, opaque, behind it until it's whole
+int32 CRenderer::UpdateEntityFadeIn(CEntity *pEntity)
+{
+    EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
+    if (pFadeIn == NULL)
+        return MI_ALPHA_OPAQUE;
+    if (pFadeIn->bDrawn && pFadeIn->drawnFrame == CTimer::m_FrameCounter)
+        return pFadeIn->alpha;
+    uint32 now = CTimer::GetTimeInMilliseconds();
+    // the times are the game clock's, which a replay's start takes back: a time ahead of it is none
+    int32 sinceDrawn = pFadeIn->bDrawn ? CTimer::GetTimeSince(pFadeIn->drawnTime) : -1;
+    int32 sinceOut = pFadeIn->bOut ? CTimer::GetTimeSince(pFadeIn->outTime) : -1;
+    bool bDrawnJustNow = sinceDrawn >= 0 && sinceDrawn <= FOG_FADE_IN_GAP_MS;
+    // seen out of range since it was last drawn, in the last FOG_FADE_IN_RECENT_MS, and not before a cut
+    bool bOutJustNow = sinceOut >= 0 && sinceOut <= FOG_FADE_IN_RECENT_MS &&
+                       (!pFadeIn->bDrawn || CTimer::GetTimeDifference(pFadeIn->outTime, pFadeIn->drawnTime) >= 0) &&
+                       (int32)(pFadeIn->outFrame - gnFadeInCutFrame) >= 0;
+    if (!bDrawnJustNow)
+    {
+        pFadeIn->bFading = bOutJustNow;
+        pFadeIn->startTime = now;
+    }
+    int32 alpha = MI_ALPHA_OPAQUE;
+    if (pFadeIn->bFading)
+    {
+        int32 length = GetFogSetting(ChosenFogFadeInMs, "FogFadeInMs", FOG_FADE_IN_MS_DEFAULT, FOG_FADE_IN_MS_MAX);
+        int32 since = CTimer::GetTimeSince(pFadeIn->startTime);
+        if (since < 0 || since >= length)
+            pFadeIn->bFading = false;
+        else
+            alpha = since * MI_ALPHA_OPAQUE / length;
+    }
+    pFadeIn->drawnFrame = CTimer::m_FrameCounter;
+    pFadeIn->drawnTime = now;
+    pFadeIn->bDrawn = true;
+    pFadeIn->alpha = (uint8)alpha;
+    return alpha;
+}
+
+// New (#5782): the fade in's alpha UpdateEntityFadeIn gave the entity this frame; MI_ALPHA_OPAQUE when it has none
+int32 CRenderer::GetEntityFadeInAlpha(CEntity *pEntity)
+{
+    EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
+    if (pFadeIn == NULL || !pFadeIn->bDrawn || pFadeIn->drawnFrame != CTimer::m_FrameCounter)
+        return MI_ALPHA_OPAQUE;
+    return pFadeIn->alpha;
+}
+
+// New (#5782): where PC tests a model's alpha to see whether the entity is drawn whole (its LOD then isn't), the fade
+// in's alpha too
+bool CRenderer::IsMapEntityOpaque(CEntity *pEntity, CBaseModelInfo *pModelInfo)
+{
+    return pModelInfo->GetAlpha() == MI_ALPHA_OPAQUE && GetEntityFadeInAlpha(pEntity) == MI_ALPHA_OPAQUE;
+}
+
 void CRenderer::SetupDrawDistances()
 {
     ms_fFogDrawDist = GetDrawToFog() ? ms_fFarClipPlane : 0.0f;
+    CheckFadeInCut();
+    ms_fFogDrawPixels =
+        (float)GetFogSetting(ChosenFogDrawPixels, "FogDrawPixels", FOG_DRAW_PIXELS_DEFAULT, FOG_DRAW_PIXELS_MAX);
     // pixels on screen per metre of radius at a metre away: half the screen's height over tan(half the vertical FOV;
     // CDraw's is the horizontal one at 4:3)
     ms_fFogPixelScale = RsGlobal.screenHeight * 0.5f / CMaths::Tan(DEGTORAD(CDraw::GetFOV() * 0.5f) * 0.75f);
@@ -1125,9 +1334,13 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
     }
 
     lodDist = GetMapEntityDrawDistance(pEntity, pModelInfo, lodDist);
+    // #5782: with DrawDistanceToFog, a fade over FogFadePercent of the range
+    fadeDist = GetMapEntityFadeLength(lodDist, fadeDist);
 
     if (pRwObject == NULL)
     {
+        // #5782: not loaded, so it fades in once it is (FogFadeInMs)
+        MarkEntityOutOfRange(pEntity);
         if (pLod && pLod->GetNumLodChildren() > 1 && dist + fadeDist - LOD_FADE_LENGTH < lodDist)
         {
             AddToLodRenderList(pEntity, dist);
@@ -1146,13 +1359,16 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             return ENTITY_INVISIBLE;
         if (pEntity->GetIsOnScreen() && !pEntity->IsEntityOccluded())
         {
-            if (pModelInfo->GetAlpha() != MI_ALPHA_OPAQUE)
+            // #5782: fading in (FogFadeInMs), it's drawn as while its model fades in: sorted, and its LOD stays
+            UpdateEntityFadeIn(pEntity);
+            bool bOpaque = IsMapEntityOpaque(pEntity, pModelInfo);
+            if (!bOpaque)
                 pEntity->m_nFlags.bDistanceFade = true;
             else
                 pEntity->m_nFlags.bDistanceFade = false;
             if (pLod)
             {
-                if (pModelInfo->GetAlpha() == MI_ALPHA_OPAQUE)
+                if (bOpaque)
                     pLod->AddLodChildRendered();
                 if (pLod->GetNumLodChildren() > 1)
                 {
@@ -1186,6 +1402,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             return ENTITY_INVISIBLE;
         else if (pEntity->GetIsOnScreen() && !pEntity->IsEntityOccluded())
         {
+            UpdateEntityFadeIn(pEntity);  // #5782
             pEntity->m_nFlags.bDistanceFade = true;
             if (pEntity->GetLod() && pEntity->GetLod()->GetNumLodChildren() > 1)
             {
@@ -1203,6 +1420,10 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
             return ENTITY_INVISIBLE;
         }
     }
+
+    // #5782: out of its range (or its model not loaded, above), so it fades in when it comes into it (FogFadeInMs)
+    if (pRwObject)
+        MarkEntityOutOfRange(pEntity);
 
     if (dist - (LOD_FADE_LENGTH + (LOD_FADE_LENGTH + 10.0f)) < lodDist && doStream && pEntity->m_nFlags.bIsVisible)
     {
@@ -1400,7 +1621,7 @@ CRenderer::VisibilityState CRenderer::SetupBigBuildingVisibility(CEntity *pEntit
     VisibilityState rt = SetupMapEntityVisibility(pEntity, pModelInfo, dist, doStream);
     if (rt == ENTITY_VISIBLE && pEntity->GetNumLodChildren() > 1)
     {
-        if (pLod && pModelInfo->GetAlpha() == MI_ALPHA_OPAQUE)
+        if (pLod && IsMapEntityOpaque(pEntity, pModelInfo))  // #5782: its fade in's alpha too
             pLod->AddLodChildRendered();
         AddToLodRenderList(pEntity, dist);
         return ENTITY_INVISIBLE;
@@ -2072,7 +2293,8 @@ void CRenderer::ProcessLodRenderLists()
                 if (pLod)
                 {
                     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-                    if (pModelInfo->GetAlpha() < MI_ALPHA_OPAQUE && pLod->CanLodChildRender() &&
+                    // #5782: or fading in (FogFadeInMs)
+                    if (!IsMapEntityOpaque(pEntity, pModelInfo) && pLod->CanLodChildRender() &&
                         pLod->m_nFlags.bDisplayedSuperLowLOD)
                         pLod->ResetLodRenderedCounter();
                     if (pEntity->GetRwObject() == NULL)
@@ -2115,7 +2337,7 @@ void CRenderer::ProcessLodRenderLists()
             {
                 CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
                 pEntity->m_nFlags.bDisplayedSuperLowLOD = true;
-                if (pModelInfo->GetAlpha() != MI_ALPHA_OPAQUE)
+                if (!IsMapEntityOpaque(pEntity, pModelInfo))  // #5782: or fading in (FogFadeInMs)
                     pEntity->m_nFlags.bDistanceFade = true;
                 AddEntityToRenderList(pEntity, pDoRenderList->dist);
             }
