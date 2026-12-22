@@ -1044,6 +1044,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
         CSettings__SetCurrentVideoMode(m_PrefsResolution);
         SetSmoothGradients(true);
+        CRenderer::SetDrawToFog(true);  // #5783
         break;
     case SCR_DISPLAY_INTERFACE:
         m_PrefsBrightness = BRIGHTNESS_DEFAULT;
@@ -1135,6 +1136,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_SMOOTH_GRADIENTS:
         SetSmoothGradients(!GetSmoothGradients());  // kept in sa.ini (#5614)
+        break;
+    case MENUOPT_ONOFF_DRAW_TO_FOG:
+        CRenderer::SetDrawToFog(!CRenderer::GetDrawToFog());  // kept in sa.ini, drawn so from the next frame (#5783)
         break;
     case MENUOPT_ONOFF_DISCORD:
         SetDiscordPresence(!GetDiscordPresence());  // Discord Rich Presence (#5599), kept in sa.ini

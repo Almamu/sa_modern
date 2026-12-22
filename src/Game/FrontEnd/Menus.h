@@ -197,6 +197,9 @@ enum
     MENUOPT_SUBTITLE_OPACITY,
     // Display's Screen page's Start-up Window row, Show or Skip (Frontend_PC.cpp's GetSkipDeviceWindow), not PC's
     MENUOPT_STARTUP_WINDOW,
+    // Display's Graphics page's Draw Into Fog row, On or Off (sa.ini's DrawDistanceToFog, CRenderer::GetDrawToFog,
+    // #5783), not PC's
+    MENUOPT_ONOFF_DRAW_TO_FOG,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,
