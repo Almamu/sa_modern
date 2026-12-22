@@ -54,6 +54,9 @@ public:
     static float ms_fIplLoadMargin;
     static float GetIplLoadMargin() { return ms_fIplLoadMargin; }
     static void SetupDrawDistances();
+    // #5783: sa.ini's [Display] DrawDistanceToFog, Display > Graphics' Draw Into Fog row
+    static bool GetDrawToFog();
+    static void SetDrawToFog(bool on);
 protected:
     static int32 ms_nNoOfVisibleEntities;
     static int32 ms_nNoOfVisibleLods;

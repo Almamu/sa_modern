@@ -88,6 +88,7 @@ extern VkPhysicalDeviceFeatures features;
 extern VkFormat depthFormat;
 extern VkDescriptorSetLayout setLayout;
 extern VkPipelineLayout pipelineLayout;
+extern bool pipelineLibrary;  // PC (#5785): pipelines linked from parts (VK_EXT_graphics_pipeline_library)
 extern PFN_vkCmdPushDescriptorSetKHR cmdPushDescriptorSet;
 
 // the frame's command buffer, begun when the first command needs it
@@ -187,8 +188,10 @@ struct Stats
     unsigned spirvLoads;  // SPIR-V read from the cache instead (RQVKCache.cpp)
     unsigned tableLoads;  // SPIR-V found in the precompiled table (vk_spirv_table.cpp)
     unsigned long long compileNs;
-    unsigned pipelines;  // pipelines made
-    unsigned long long pipelineNs;
+    unsigned pipelines;  // pipelines made at their draws
+    unsigned long long pipelineNs;  // and the draws' time on pipelines: made, linked or queued (#5785)
+    unsigned pipelinesLinked;  // PC (#5785): linked from parts at their draws
+    unsigned drawsWaiting;  // PC (#5785): draws left out while their pipelines are made
 };
 extern Stats stats;
 extern bool statsEnabled;
@@ -222,6 +225,10 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
 // ones taken into the map (the render queue's thread's, at a draw's missing pipeline and each frame); the thread
 // stopped (rqShutdown)
 void WarmPipelines(VKShader *shader);
+// PC (#5785): the back buffer's samples or the targets' colour format changed: every built shader's list pipelines
+// made for them too (RQVKDevice.cpp's MakeBackBuffer); and the samples and format the settings want
+void WarmTargetsChanged();
+void WantedTargets(VkSampleCountFlagBits &samples, VkFormat &format);
 void WarmDrain();
 void WarmStop();
 // the textures the draws sample (RQVKTexture.cpp): slot's, or a black one; made readable before the rendering begins

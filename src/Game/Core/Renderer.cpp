@@ -135,7 +135,8 @@ void CRenderer::Shutdown()
 }
 
 // #5729 (#5705): the Draw Distance setting (ms_lodDistScale) goes to 4.0, where PC's menu stopped at 1.8, and sa.ini's
-// [Display] DrawDistanceToFog has the map drawn to the far clip, so it appears hidden in the fog. Read once
+// [Display] DrawDistanceToFog has the map drawn to the far clip, so it appears hidden in the fog. Read once, and set by
+// Display > Graphics' Draw Into Fog row (#5783), which takes effect at the next frame (SetupDrawDistances reads it)
 #define PC_LOD_DIST_SCALE_MAX 1.8f  // the most PC's menu set (Frontend.h's LOD_PC_MAX)
 // the most SetupDrawDistances loads the map's IPLs further out than PC: the far clip is at most 1500 m (CTimeCycle),
 // and an IPL loads within 200-350 m of its entities' bounds, plus 1200 m covers it
@@ -145,7 +146,7 @@ void CRenderer::Shutdown()
 #define PROC_OBJECT_FADE_DIST 70.0f
 static int32 ChosenDrawToFog = -1;
 
-static bool GetDrawToFog()
+bool CRenderer::GetDrawToFog()
 {
     if (ChosenDrawToFog < 0)
     {
@@ -154,6 +155,13 @@ static bool GetDrawToFog()
         ChosenDrawToFog = UserSettingsGetNamed("DrawDistanceToFog", value, sizeof(value)) ? atoi(value) : 1;
     }
     return ChosenDrawToFog != 0;
+}
+
+// new (#5783): Display > Graphics' Draw Into Fog row, and its Restore Defaults (on); kept in sa.ini
+void CRenderer::SetDrawToFog(bool on)
+{
+    ChosenDrawToFog = on ? 1 : 0;
+    UserSettingsSetNamed("DrawDistanceToFog", on ? "1" : "0");
 }
 
 // New (#5729): the distances ConstructRenderList draws to, from the Draw Distance setting and the far clip.

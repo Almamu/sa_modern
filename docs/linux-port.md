@@ -448,6 +448,17 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   (`GraphicsThread`); the port's waits on a condition variable (`PortRenderQueueSleep` in `rwmbr_os.cpp`) that the
   main thread signals when it queues a command, flushes, finishes or kills the thread, only while the thread sleeps
   (one atomic read a command otherwise). The shutdown keeps #4634's order: flush, kill (with a wake), join.
+- **The render queue is a ring, handed over without a lock** (#5786; `RenderQueue.cpp/.h`, shared by GL ES 2, Vulkan
+  and Metal on every platform): Android's was a 1 MB buffer filled from its start, which a heavy frame of PC's (about
+  8-9 MB at draw distance 4) filled eight or nine times, each time waiting until the queue's thread had run all of it
+  (`Flush`), and both threads took one mutex at every command (2,000-3,700 times a heavy frame). The port's is 8 MB
+  (512 KB on a low-spec device): the main thread publishes the end of what it queued (`mainPointer`) and the queue's
+  thread what it no longer reads (`releasePointer`) with release stores and acquire loads, and the main thread writes
+  into what's released, going on from the start after an `RQ_WRAP` word; it waits only when it's a whole queue ahead
+  (`Reserve`). The client-side vertices and indices a draw reads in the queue (`rqVertexBufferCPU`,
+  `rqIndexBufferCPU`) stay unreleased until `SetSafe` copies them out, which the queue's thread does when the main
+  thread waits for that room. `Flush` (readbacks, the renderer's close, data too big for half the queue) and `Finish`
+  (each frame's end) keep Android's meanings.
 - **The swap honours the flip's vsync flag** (#4654): PC's `psCameraShowRaster` passes `rwRASTERFLIPWAITVSYNC` with
   the frame limiter on (and on loading screens), and D3D9's `_rwD3D9RasterShowRaster` resets the device with
   `D3DPRESENT_INTERVAL_ONE` for it. The port's `_rwOpenGLRasterShowRaster` hands the flag to the swap, which sets
@@ -1058,9 +1069,23 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   shader list's build runs for every set as the renderer opens, [above](#the-renderer-portlinuxrenderer)), the list's
   pipelines of that shader (a builder's set by its flags, a custom shader by its modules' keys) are made by a thread of
   their own, into the same `VkPipelineCache`, and the render queue's thread takes them into its map at a draw that
-  misses and at each swap. A draw that comes before its pipeline is ready makes it as before (the thread's copy is then
-  destroyed unused). Entries of another sample count's back buffer are left out. So a cold start (the first one, or the
-  first after a driver update changes the `pipelineCacheUUID`) makes its pipelines while the game loads, not in play.
+  misses and at each swap. An entry of more than one sample is a draw into the back buffer and is made with the back
+  buffer's samples; the colour format is the targets' (Smooth Gradients' 16 bits or 8). Since #5785 they're those the
+  settings want (Antialiasing, Smooth Gradients), not those of the moment, as the prebuild runs at 640x480 with one
+  sample before the game's video mode, and every built shader's are made again when the back buffer's samples or
+  format change (`WarmTargetsChanged`). So a cold start (the first one, or the first after a driver update changes the
+  `pipelineCacheUUID`) makes its pipelines while the game loads, not in play.
+- **A draw never waits for a pipeline's build** (#5785): where the device has `VK_EXT_graphics_pipeline_library` with
+  fast linking (RADV, NVIDIA's, ANV; `$GTASA_PORT_VULKAN_PIPELINE_LIBRARY=0` turns it off), the warm-up's thread also
+  makes each shader's parts (its vertex shader's pre-rasterization part, its pixel shader's fragment part for the
+  samples, alpha to coverage and depth it's drawn with), and a draw whose pipeline isn't made yet links one from them
+  and the two parts without shaders (vertex input, fragment output, made there), in 0.01-0.15 ms on RADV; the thread
+  then makes the whole pipeline, which takes the linked one's place. Without parts (no such device, or a shader built
+  that moment), a draw into the back buffer is left out until the thread has made its pipeline (it's queued first: a
+  frame or two), and a render target's draw, whose result may be kept, still makes its pipeline then.
+  `$GTASA_PORT_VULKAN_STATS` names each pipeline a draw needed and why it wasn't made (not listed, or still warming).
+  Main made each at its draw (3-9 ms each without the driver's cache: frames of up to 67 ms on a cold start, 60 ms at
+  night in Grove Street).
   A damaged or huge list costs no more than a missing one (fuzzA's fuzzing, #4427): each line carries a check of
   itself, a line that fails it or holds a value `EntryText` can't write (a topology, sample count, blend factor, mask,
   vertex format or stride the draws never give) is dropped and the file written again without it, the list holds at
@@ -1069,7 +1094,8 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
 - **Measurement**: `$GTASA_PORT_VULKAN_STATS` prints a line a frame (`vkstats:`): the frame's time on the render
   queue's thread, the live and total `VkDeviceMemory` allocations, shaderc's compiles, SPIR-V cache loads and modules
   from the precompiled table (`table`), and the
-  pipelines made, with the time in each.
+  pipelines made at draws, linked at draws and the draws left out waiting for theirs (#5785), with the draws' time on
+  them.
 - **Row order is GL's.** Nothing is flipped as it's drawn: the vertex shaders keep GL's clip space (only the depth is
   mapped from -w..w to 0..w), so every image's first row is the bottom one, as in a GL framebuffer; viewports and
   scissors take GL's numbers, GL's counter-clockwise front faces are Vulkan's clockwise ones, the camera textures'

@@ -285,12 +285,14 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // together since #5683, Frontend_PC.cpp) and Mip Mapping, and not PC's, Smooth Gradients (#5614). PC's rows here
     // that went to the Screen page: Frame Limiter, Resolution, and Vertical Sync in PC's Widescreen row's place (#5554:
     // widescreen is always on); Discord Presence (#5599) went to Other. Restore Defaults is new here (PC's Display
-    // Setup's reset Advanced's rows too)
+    // Setup's reset Advanced's rows too). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
+    // Distance, the setting it works with
     {"FED_GFX",
      SCR_DISPLAY,
      1,
      {
          {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_ADVANCED, 57, 127, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
