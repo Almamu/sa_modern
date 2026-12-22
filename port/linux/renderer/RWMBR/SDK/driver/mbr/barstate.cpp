@@ -9,7 +9,7 @@
 #include "../../src/baraster.h"
 
 // New (sa_modern #5781): as d3d9rendst.c's, where linear fog is whole when not 0 (the game draws past the far clip it
-// fogs to, Main.cpp's FAR_CLIP_BEYOND_FOG); 0 is RenderWare's, the camera's far plane
+// fogs to, Main.cpp's BeginFarClipBeyondFog); 0 is RenderWare's, the camera's far plane
 extern "C" {
 RwReal _rwFogEndOverride = 0.0f;
 }
