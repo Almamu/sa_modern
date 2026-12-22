@@ -2197,7 +2197,7 @@ void CStreaming::ReadIniFile()
         }
         else if (!CGeneral::faststricmp(pToken1, "vehicles"))
         {
-            // #5705: PC set desiredNumVehiclesLoaded here, and Init2 set 22 over it, so the line never counted on PC
+            // #5778: PC set desiredNumVehiclesLoaded here, and Init2 set 22 over it, so the line never counted on PC
             // (#5708 let it raise the limit). It's ignored now: the limit is sa.ini's StreamingVehicleModels
             // (CStreaming::ChooseVehicleModelLimit), as a value above 23 here turned PC's limit off
         }

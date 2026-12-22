@@ -122,10 +122,10 @@ inline void CStreaming::RequestTxd(int32 index, int32 flags) { RequestModel(inde
 // (the channels' load times, the next ped, gang and vehicle loads, in PC's frames: STREAMING_FRAME_MS steps since
 // #5709), frame staggers (STREAMING_BOATS_CHECK_* and STREAMING_NEW_CAR_CHECK_PERIOD, in frames) and random chances,
 // the boats' 500 height and 80 reach, IsVeryBusy's 5 requests, LoadAllRequestedModels' 10 passes, a sector's 50 units
-// (World.h's macros where the code allows), the death's 3 sectors kept, the loops' model ranges (the first 1000 ids; PC's
-// 50 vehicles is MAX_LOADED_CAR_GROUP_MEMBERS since #5705), the gangs' first 5 members, LoadScene's 5 zone vehicles, the dealers' and spouses' picks, the moving
-// heli's 0.1f and the boot defaults of ms_memoryAvailable and desiredNumVehiclesLoaded (Streaming.h's
-// STREAMING_DEFAULT_* are Init's, other values)
+// (World.h's macros where the code allows), the death's 3 sectors kept, the loops' model ranges (the first 1000 ids;
+// PC's 50 vehicles is MAX_LOADED_CAR_GROUP_MEMBERS since #5778), the gangs' first 5 members, LoadScene's 5 zone
+// vehicles, the dealers' and spouses' picks, the moving heli's 0.1f and the boot defaults of ms_memoryAvailable and
+// desiredNumVehiclesLoaded (Streaming.h's STREAMING_DEFAULT_* are Init's, other values)
 
 
 Int32 CurrentGangMemberToLoad;
@@ -157,7 +157,7 @@ CStreamingInfo *CStreaming::ms_pEndLoadedList;
 CStreamingInfo *CStreaming::ms_pStartRequestedList;
 CStreamingInfo *CStreaming::ms_pEndRequestedList;
 CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
-// #5705: when each vehicle model was last asked for, on the game clock, 0 for never (WasVehicleJustRequested)
+// #5778: when each vehicle model was last asked for, on the game clock, 0 for never (WasVehicleJustRequested)
 static uint32 VehicleRequestedAt[RESOURCE_ID_TXD];
 Int32 CStreaming::ms_currentZoneType;
 Int32 CStreaming::ms_pedsLoaded[MAX_PEDS_LOADED];
@@ -1027,7 +1027,7 @@ void CStreaming::RequestModel(int32 index, int32 flags)
             LoadStandIn(index);
         return;
     }
-    // #5705: when each vehicle model was last asked for (WasVehicleJustRequested)
+    // #5778: when each vehicle model was last asked for (WasVehicleJustRequested)
     if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index) &&
         CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE)
         VehicleRequestedAt[index] = CTimer::GetTimeInMilliseconds();
@@ -1524,7 +1524,7 @@ bool CStreaming::ProcessLoadingChannel(int32 ch)
 
                 size = ms_aInfoForModel[index].GetCdSize();
 
-                // #5705: the eviction passes over a model asked for in the last second, and a model that came in
+                // #5778: the eviction passes over a model asked for in the last second, and a model that came in
                 // while asked for in the last second stays over the limit when nothing else can go (above
                 // WasVehicleJustRequested). PC threw it away, and its generator asked for it again on its next pass
                 if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE &&
@@ -2056,7 +2056,7 @@ void CStreaming::ChooseMemoryBudget()
     // stream.ini's memory line (ReadIniFile, which runs first) now counts where it asks for more: PC's Init2
     // overwrote it, so it never took effect, and 1.0's own (13500 KB) is below PC's value. So the shipped file changes
     // nothing, and a modded one can raise the budget, up to the most this build takes. Its vehicles line no longer
-    // counts (#5705): ChooseVehicleModelLimit
+    // counts (#5778): ChooseVehicleModelLimit
     uint32 memory = megabytes * 1024 * 1024;
     uint32 most = STREAMING_MEMORY_MOST * 1024 * 1024;
     if (ms_memoryAvailable > memory)
@@ -2064,18 +2064,18 @@ void CStreaming::ChooseMemoryBudget()
     ms_memoryAvailable = memory;
 }
 
-// The vehicle limit (#5705): sa.ini's [Game] StreamingVehicleModels, the vehicle models desiredNumVehiclesLoaded lets
+// The vehicle limit (#5778): sa.ini's [Game] StreamingVehicleModels, the vehicle models desiredNumVehiclesLoaded lets
 // stay loaded: StreamVehiclesAndPeds asks for a new car's model while ms_vehiclesLoaded counts no more, and a vehicle
 // model that loads with it at the limit lets one go (ProcessLoadingChannel, RemoveLoadedVehicle). PC's was 22
 // (STREAMING_DEFAULT_VEHICLES_LOADED): its Init2 set that over stream.ini's vehicles line (12 in 1.0's file), and since
 // #5708 that line could raise it. But above 23 PC's sizes turned the limit off (population.h's
-// MAX_LOADED_CAR_GROUP_MEMBERS) and the game hung at 50 loaded vehicle models (NUM_VEHICLE_STRUCTURES), or crashed
-// with the ColModel pool full (Pools.h): those now hold every vehicle model there is. With no limit the game wants 39
-// to 70 vehicle models at once (the zone's car groups, the gangs', the car generators in range and what's in the
-// world: veh1's measurements on #5705), so PC's 22 let car generators' models go while they waited for them, two
-// generators in range could take each other's model every few frames, and parked cars and boats came and went. 100
-// (the default) holds what is wanted, for about 22 MB of IMG data at most; all 212 vehicle models are 45 MB. stream.ini's
-// vehicles line no longer counts: sa.ini's setting is the limit, 22 (PC's) to NUM_VEHICLE_MODEL_INFOS (every model).
+// MAX_LOADED_CAR_GROUP_MEMBERS) and the game hung at 50 loaded vehicle models (NUM_VEHICLE_STRUCTURES), or crashed with
+// the ColModel pool full (Pools.h): those now hold every vehicle model there is. With no limit the game wants 39 to 70
+// vehicle models at once (the zone's car groups, the gangs', the car generators in range and what's in the world:
+// veh1's measurements on #5705), so PC's 22 let car generators' models go while they waited for them, two generators in
+// range could take each other's model every few frames, and parked cars and boats came and went. 100 (the default)
+// holds what is wanted, for about 22 MB of IMG data at most; all 212 vehicle models are 45 MB. stream.ini's vehicles
+// line no longer counts: sa.ini's setting is the limit, 22 (PC's) to NUM_VEHICLE_MODEL_INFOS (every model).
 // UserSettings.cpp's NamedKeys has the same numbers
 #define STREAMING_VEHICLE_MODELS_DEFAULT 100
 
@@ -2092,7 +2092,7 @@ void CStreaming::ChooseVehicleModelLimit()
         desiredNumVehiclesLoaded = NUM_VEHICLE_MODEL_INFOS;
 }
 
-// A fix of PC's own (#5705): a car generator in range asks for its model every pass (every 4 frames: cargen.cpp's
+// A fix of PC's own (#5778): a car generator in range asks for its model every pass (every 4 frames: cargen.cpp's
 // CARGEN_PROCESS_STEPS) until it has made its car. At the vehicle limit, the model that came in let the least used
 // unreferenced one go (RemoveLoadedVehicle), and a waiting generator's model is unreferenced: with two such generators
 // in range each one's model let the other's go, about every 2 frames, so neither made its car and the models were
@@ -2106,7 +2106,8 @@ bool CStreaming::WasVehicleJustRequested(Int32 MI)
 {
     uint32 time = VehicleRequestedAt[MI];
     // never ahead of the clock but after a load, which starts the clock again: then it's an old time
-    return time != 0 && CTimer::GetTimeSince(time) >= 0 && CTimer::GetTimeSince(time) < STREAMING_VEHICLE_KEEP_REQUESTED_MS;
+    return time != 0 && CTimer::GetTimeSince(time) >= 0 &&
+           CTimer::GetTimeSince(time) < STREAMING_VEHICLE_KEEP_REQUESTED_MS;
 }
 
 // The streaming time budget (#5706): sa.ini's [Game] StreamingBudgetMs, the milliseconds a frame's
@@ -2629,7 +2630,7 @@ void CStreaming::RemoveAllUnusedModels()
 {
     bool bOnHardDrive = false;  // unused: libGTASA's DWARF (3881, const 0)
 
-    // PC tried 50 times; the vehicle limit can keep more than 50 in now (#5705)
+    // PC tried 50 times; the vehicle limit can keep more than 50 in now (#5778)
     for (int32 i = 0; i < MAX_LOADED_CAR_GROUP_MEMBERS; i++)
         RemoveLoadedVehicle();
 

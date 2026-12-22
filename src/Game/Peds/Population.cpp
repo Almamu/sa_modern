@@ -2736,7 +2736,7 @@ float CPopulation::FindPedMultiplierMotorway()
     return 1.0f;
 }
 
-// #5705: a group holds every vehicle model (population.h), so AddMember never drops one
+// #5778: a group holds every vehicle model (population.h), so AddMember never drops one
 typedef char LoadedCarGroupHoldsEveryVehicle[MAX_LOADED_CAR_GROUP_MEMBERS >= NUM_VEHICLE_MODEL_INFOS ? 1 : -1];
 
 void CLoadedCarGroup::Clear()

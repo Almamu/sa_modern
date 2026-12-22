@@ -71,13 +71,13 @@ struct CustomSpecMapPipeMaterialData
 };
 
 // the pools' sizes. Real names unknown: Android has the literals
-// #5705: each loaded vehicle model's materials take about 60 environment map and 40 specular entries (their own
-// settings), so PC's 4096 held about 65 and 100 vehicle models' worth. A full pool isn't a crash (the material keeps the
-// shared default settings: no shine of its own), but a vehicle limit above PC's 22 reaches it; these hold every vehicle
-// model at once
-#define NUM_ENVMAP_PIPE_MATERIAL_DATA 16384  // real name unknown; #5705: PC 4096
+// #5778: each loaded vehicle model's materials with settings of their own take about 57 environment map and 34
+// specular entries, so PC's 4096 held about 70 and 115 vehicle models' worth. A full pool isn't a crash (the material
+// keeps the shared default settings: no shine of its own), but a vehicle limit above PC's 22 reaches it. With all 212
+// vehicle models loaded at Draw Distance 4 the two held 12277 and 7209 (vlim1's measurements on #5705)
+#define NUM_ENVMAP_PIPE_MATERIAL_DATA 16384  // real name unknown; #5778: PC 4096
 #define NUM_ENVMAP_PIPE_ATOMIC_DATA 1024  // real name unknown
-#define NUM_SPECMAP_PIPE_MATERIAL_DATA 16384  // real name unknown; #5705: PC 4096
+#define NUM_SPECMAP_PIPE_MATERIAL_DATA 16384  // real name unknown; #5778: PC 4096
 
 typedef class CPool<CustomEnvMapPipeMaterialData, CustomEnvMapPipeMaterialData> CustomEnvMapPipeMaterialDataPool;
 

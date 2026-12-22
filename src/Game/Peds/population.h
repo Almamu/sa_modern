@@ -55,7 +55,7 @@ enum
 #define POP_CAR_GROUP_NINJA 32  // real name unknown
 #define POP_CAR_GROUP_FUNHOUSE 33  // real name unknown
 // the most models a CLoadedCarGroup holds, and m_LoadedGangCars' groups (one more than the gangs). Real names
-// unknown: Android has the literals. #5705: PC's groups held 23, so CStreaming::ms_vehiclesLoaded could never count
+// unknown: Android has the literals. #5778: PC's groups held 23, so CStreaming::ms_vehiclesLoaded could never count
 // more than 23 (AddMember dropped the 24th without a word) and a vehicle limit above 23 turned the limit off: nothing
 // was let go any more and the game hung once 50 vehicle models were in (NUM_VEHICLE_STRUCTURES). A group now holds
 // every vehicle model there is (NUM_VEHICLE_MODEL_INFOS, ModelInfo.h; Population.cpp checks it), so it can't be full

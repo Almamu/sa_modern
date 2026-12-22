@@ -135,7 +135,7 @@ enum VehiclePartPosn
 #define BIKE_MAX_POSNS 13
 
 // real name unknown: CVehicleStructure's pool size (Android has the literal). One per loaded vehicle model
-// (CVehicleModelInfo::SetClump). #5705: PC's 50 hung the game (CPool::New's NULL under SetClump) once a vehicle limit
+// (CVehicleModelInfo::SetClump). #5778: PC's 50 hung the game (CPool::New's NULL under SetClump) once a vehicle limit
 // above 23 let 50 models in; now one for every vehicle model there is (NUM_VEHICLE_MODEL_INFOS), so it can't be full
 #define NUM_VEHICLE_STRUCTURES 212  // PC 50
 
