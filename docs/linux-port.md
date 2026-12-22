@@ -448,6 +448,17 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   (`GraphicsThread`); the port's waits on a condition variable (`PortRenderQueueSleep` in `rwmbr_os.cpp`) that the
   main thread signals when it queues a command, flushes, finishes or kills the thread, only while the thread sleeps
   (one atomic read a command otherwise). The shutdown keeps #4634's order: flush, kill (with a wake), join.
+- **The render queue is a ring, handed over without a lock** (#5786; `RenderQueue.cpp/.h`, shared by GL ES 2, Vulkan
+  and Metal on every platform): Android's was a 1 MB buffer filled from its start, which a heavy frame of PC's (about
+  8-9 MB at draw distance 4) filled eight or nine times, each time waiting until the queue's thread had run all of it
+  (`Flush`), and both threads took one mutex at every command (2,000-3,700 times a heavy frame). The port's is 8 MB
+  (512 KB on a low-spec device): the main thread publishes the end of what it queued (`mainPointer`) and the queue's
+  thread what it no longer reads (`releasePointer`) with release stores and acquire loads, and the main thread writes
+  into what's released, going on from the start after an `RQ_WRAP` word; it waits only when it's a whole queue ahead
+  (`Reserve`). The client-side vertices and indices a draw reads in the queue (`rqVertexBufferCPU`,
+  `rqIndexBufferCPU`) stay unreleased until `SetSafe` copies them out, which the queue's thread does when the main
+  thread waits for that room. `Flush` (readbacks, the renderer's close, data too big for half the queue) and `Finish`
+  (each frame's end) keep Android's meanings.
 - **The swap honours the flip's vsync flag** (#4654): PC's `psCameraShowRaster` passes `rwRASTERFLIPWAITVSYNC` with
   the frame limiter on (and on loading screens), and D3D9's `_rwD3D9RasterShowRaster` resets the device with
   `D3DPRESENT_INTERVAL_ONE` for it. The port's `_rwOpenGLRasterShowRaster` hands the flag to the swap, which sets

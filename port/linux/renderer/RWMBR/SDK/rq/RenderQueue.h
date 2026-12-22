@@ -84,6 +84,20 @@ enum RQCommand
 
 typedef void (*RQCommandFunction)(char *&);
 
+// PC (#5786): the queue is a ring. Android's was a 1 MB buffer the main thread filled from the start: when it was full
+// (Flush, from PrepareFor or ApplyQueued's last 1 KB) the main thread waited until the queue's thread had run all of it,
+// and both threads took commandMutex at every command (heavy frames: 8-9 such waits and 2,000-3,700 locks a frame).
+// Now the main thread (the only producer) publishes mainPointer with a release store, the queue's thread (the only
+// consumer) publishes releasePointer, below which it needs nothing, the same way, and the main thread writes into what
+// was released: at the queue's end it leaves RQ_WRAP and goes on from the start. It waits only when the queue's thread
+// is a whole queue behind (Reserve). Flush and Finish keep their meanings: Flush runs everything, makes the client-side
+// buffers safe and starts the queue over (readbacks, the renderer's close), Finish runs everything (each frame's end)
+#define RQ_WRAP 0xffffffffu
+// what ApplyQueued keeps free after it, for the commands queued without a PrepareFor (Android's: 1 KB, to the end)
+#define RQ_FREE_AFTER_APPLY 0x4000u
+// the room left at the end, for RQ_WRAP
+#define RQ_END_ROOM 64u
+
 struct RenderQueue
 {
     // PC: RQC_MAX of each (was 50, Android's command count, which the stencil commands outgrow)
@@ -91,16 +105,24 @@ struct RenderQueue
     int commandSizes[RQC_MAX];
     const char *commandNames[RQC_MAX];
     bool multiThread;
-    bool useMutex;
-    OSMutex commandMutex;
     char *queueStart;
     char *queueEnd;
-    char *renderPointer;
+    char *renderPointer;  // the queue's thread's: its next command
     bool flushQueue;
     bool finishQueue;
-    char *mainPointer;
-    char *mainWorkPointer;
+    char *mainPointer;  // the main thread's, published: the end of what it has queued
+    char *mainWorkPointer;  // the main thread's: where it writes
     RQCommand curQueueingCommand;
+    // PC (#5786): the queue's thread's, published: what it no longer reads. Its renderPointer, or the last client-side
+    // buffers' commands (rqVertexBufferCPU, rqIndexBufferCPU) before it: their draws read them from the queue until
+    // SetSafe copies them out (pinnedVertex, pinnedIndex)
+    char *releasePointer;
+    char *pinnedVertex;
+    char *pinnedIndex;
+    // the main thread's wait for room (Reserve): how much, where, and whether it waits
+    bool spaceWanted;
+    char *spaceAt;
+    unsigned int spaceSize;
     RenderQueue();
     ~RenderQueue();
     char *ProcessCommand(char *curPointer);
@@ -110,21 +132,16 @@ struct RenderQueue
     void Finish();
     void ApplyQueued()
     {
-        if (useMutex)
-            OS_MutexObtain(commandMutex);
-
-        __sync_fetch_and_add((u_native *)&mainPointer, mainWorkPointer - mainPointer);
-
-        if (useMutex)
-            OS_MutexRelease(commandMutex);
+        // the commands' bytes reach the queue's thread before the pointer that covers them
+        __atomic_store_n(&mainPointer, mainWorkPointer, __ATOMIC_RELEASE);
 
         if (!multiThread)
             Process();
         else
             PortRenderQueueWake();  // PC: Android's thread polls (#4654)
 
-        if (mainPointer + 1024 > queueEnd)
-            Flush();
+        // PC (#5786): room for what's queued next (Android's: a Flush in the queue's last 1 KB)
+        Reserve(RQ_FREE_AFTER_APPLY);
     }
     void QueueCommand(RQCommand cmd)
     {
@@ -149,12 +166,37 @@ struct RenderQueue
         memcpy(mainWorkPointer, data, bytes);
         mainWorkPointer += (bytes + sizeof(unsigned int) - 1) & ~(sizeof(unsigned int) - 1);
     }
-    void PrepareFor(unsigned int size)
+    // PC (#5786): size bytes free at mainWorkPointer, for a command (Android's flushed when the end was nearer)
+    void PrepareFor(unsigned int size) { Reserve(size + RQ_ALIGN_MASK); }
+    // whether size bytes are free at mainWorkPointer, waiting for the queue's thread to free them when the queue can
+    // hold them at all (Android's: whether they were free before the end). False for what's too big for the queue
+    // (a large mip's pixels), which its caller hands over by pointer and flushes
+    bool HasFree(unsigned int size)
     {
-        if (!HasFree(size))
-            Flush();
+        if ((size_t)size + RQ_ALIGN_MASK > (size_t)(queueEnd - queueStart) / 2)
+            return false;
+        Reserve(size + RQ_ALIGN_MASK);
+        return true;
     }
-    bool HasFree(unsigned int size) { return mainPointer + size + RQ_ALIGN_MASK <= queueEnd; }
+    // the main thread's: size bytes free from mainWorkPointer, before the end (RQ_WRAP and the queue's start when
+    // they aren't); it waits for the queue's thread when they aren't released yet
+    void Reserve(unsigned int size)
+    {
+        if (!RoomAt(mainWorkPointer, size, __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE), false))
+            ReserveSlow(size);
+    }
+    // whether size bytes at at are free while the queue's thread needs what's from release on (both threads ask):
+    // with release at or before at, what's before release and from at to the end is free (wrap: the start's, if
+    // release isn't there: at == release would mean an empty queue); else what's between them, short of release
+    bool RoomAt(char *at, unsigned int size, char *release, bool wrapping) const
+    {
+        if (release <= at)
+            return wrapping ? release > queueStart : at + size <= queueEnd - RQ_END_ROOM;
+        return at + size < release;
+    }
+    void ReserveSlow(unsigned int size);
+    void ReleaseTo(char *at);
+    void AnswerSpace();
     static void Initialize();
     static void Kill();
 };
