@@ -296,10 +296,14 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "VerticalSync", "1 waits for the display's refresh (no tearing), 0 doesn't (the least latency)"},
     {"Display", "FramePacing", "1 starts a frame once the last one is shown (Vulkan), 0 doesn't"},
     {"Display", "Brightness", "0 to 384"},
-    {"Display", "DrawDistance", "0.925 to 4.0 (PC's most was 1.8)"},
+    {"Display", "DrawDistance",
+     "Graphics' Draw Distance, 0.925 to 4.0 (PC's most was 1.8): how far each thing is drawn, as a scale on its own"
+     " range, so how far detailed models reach. With DrawDistanceToFog on it still counts: each thing is drawn to"
+     " whichever is further, its own range times this or where the fog hides it"},
     {"Display", "DrawDistanceToFog",
-     "1 (the default) draws the map out into the fog, each thing as far as it can still be seen through it, so"
-     " nothing pops in in clear air; 0 is PC's: each model's own range times DrawDistance"},
+     "Graphics' Draw Into Fog: 1 (the default) also draws the map out into the fog, each thing as far as it can still"
+     " be seen through it, so nothing pops in in clear air; it costs frame time (more is drawn). 0 is PC's: each"
+     " thing to its own range times DrawDistance"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
