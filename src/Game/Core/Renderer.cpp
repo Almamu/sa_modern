@@ -275,7 +275,10 @@ float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist)
 // once, and only what streams in after it fades in). A cut is the camera moving more than FOG_FADE_IN_CUT_DIST in a
 // frame: what was seen out of range before it doesn't count, as from the new place it's somewhere else in its range
 // (a cutscene's cut 200 m on would fade in everything the last view had out of range). A slot taken by a new entity
-// (the pool's reference count changed) starts over: what an IPL brings in, already in range, pops in as on PC
+// (the pool's reference count changed) starts over. A new object fades in as one not loaded did: the street lamps,
+// bins and benches made from the map's dummies as the camera comes within reach of them, which popped in at about
+// 100 m, and what a script makes in view; not for FOG_FADE_IN_RECENT_MS after a cut, where they're all new. A new
+// building (what an IPL brings in, already in range) pops in as on PC
 #define FOG_FADE_IN_RECENT_MS 1000
 #define FOG_FADE_IN_CUT_DIST 25.0f
 // not drawn for at most this long, a fade goes on where it was (an entity right at its range's edge, drawn one frame
@@ -295,6 +298,7 @@ struct EntityFadeIn
 static EntityFadeIn *gaBuildingFadeIns;
 static EntityFadeIn *gaObjectFadeIns;
 static uint32 gnFadeInCutFrame;  // the last cut's frame (CTimer::m_FrameCounter)
+static uint32 gnFadeInCutTime;  // and the game clock then
 
 // a cut this frame (SetupDrawDistances, before the scans)?
 static void CheckFadeInCut()
@@ -303,7 +307,10 @@ static void CheckFadeInCut()
     static bool bHasLast;
     if (!bHasLast ||
         (TheCamera.GetPosition() - lastPosition).MagnitudeSqr() > FOG_FADE_IN_CUT_DIST * FOG_FADE_IN_CUT_DIST)
+    {
         gnFadeInCutFrame = CTimer::m_FrameCounter;
+        gnFadeInCutTime = CTimer::GetTimeInMilliseconds();
+    }
     lastPosition = TheCamera.GetPosition();
     bHasLast = true;
 }
@@ -342,6 +349,14 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity)
     {
         memset(pFadeIn, 0, sizeof(*pFadeIn));
         pFadeIn->reference = (uint8)reference;
+        // a new object, not just after a cut: as one not loaded
+        int32 sinceCut = CTimer::GetTimeSince(gnFadeInCutTime);
+        if (pEntity->GetIsTypeObject() && (sinceCut < 0 || sinceCut > FOG_FADE_IN_RECENT_MS))
+        {
+            pFadeIn->outTime = CTimer::GetTimeInMilliseconds();
+            pFadeIn->outFrame = CTimer::m_FrameCounter;
+            pFadeIn->bOut = true;
+        }
     }
     return pFadeIn;
 }
