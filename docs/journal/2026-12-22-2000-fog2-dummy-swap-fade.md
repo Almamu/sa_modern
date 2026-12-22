@@ -18,4 +18,12 @@
   - Genuinely new entities (an IPL loading late, what a script makes) still fade in.
 
 **Learned**
-LEARNED
+- **The swap itself.** A scratch probe logged each swapped entity's first draw: how many frames after the old one's
+  last draw, and its fade-in alpha. Run on an LS drive at 20 m/s for 45 s, x86-64 port, Vulkan, 2560x1440, headless,
+  under the GPU lock.
+  - Main (#5784): 150 dummy → object swaps in view, every one drawn the very next frame, at alpha 0. That's the
+    vanishing, and the fade back in after it.
+  - With the fix: 150, every one the next frame and whole.
+  - With `FogFadeInMs=1` (no fade, the old code path's timing): 153, all the next frame and whole.
+  - No swap left a frame with neither entity drawn.
+- **At the fog's edge** things still fade in: the 80 m/s flight's video, BEFORE (#5784) against AFTER.
