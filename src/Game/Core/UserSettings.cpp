@@ -304,6 +304,16 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Graphics' Draw Into Fog: 1 (the default) also draws the map out into the fog, each thing as far as it can still"
      " be seen through it, so nothing pops in in clear air; it costs frame time (more is drawn). 0 is PC's: each"
      " thing to its own range times DrawDistance"},
+    {"Display", "FogFadeInMs",
+     "Milliseconds the map's things (buildings, trees, rocks, props) fade in over when they come into range or load"
+     " late, 0 to 5000 (500 the default); 0 is PC's: they appear at once"},
+    {"Display", "FogFadePercent",
+     "With DrawDistanceToFog, how much of its draw range a thing fades out over at the fog's edge, 0 to 50 percent"
+     " (10 the default); 0 is PC's 20 m"},
+    {"Display", "FogDrawPixels",
+     "With DrawDistanceToFog, how many pixels a thing still shows through the fog where it starts to be drawn, 0 to"
+     " 16 (3 the default; 4 was the first; 0 draws everything to the far clip): lower draws things deeper in the fog,"
+     " and costs more"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
@@ -1162,6 +1172,10 @@ const NamedKey NamedKeys[] = {
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL, 0, 1, "1"},  // #5729
+    // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT and FOG_DRAW_PIXELS_DEFAULT
+    {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000, "500"},
+    {"FogFadePercent", "Display", "FogFadePercent", false, NamedKey::NUMBER, 0, 50, "10"},
+    {"FogDrawPixels", "Display", "FogDrawPixels", false, NamedKey::NUMBER, 0, 16, "3"},
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page

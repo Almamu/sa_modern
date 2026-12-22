@@ -469,12 +469,17 @@ int32 CVisibilityPlugins::CalculateFadingAtomicAlpha(CBaseModelInfo *pModelInfo,
     // 8 bits (RenderAtomicWithAlpha), so a rock or a hillside drawn over its LOD went from see-through to solid and back
     // as the camera moved, and looked like its lighting changing. Without DrawDistanceToFog it's PC's range
     lodDist = CRenderer::GetMapEntityDrawDistance(pEntity, pModelInfo, lodDist);
+    // #5782: SetupMapEntityVisibility's fade length, FogFadePercent of the range with DrawDistanceToFog
+    fadeDist = CRenderer::GetMapEntityFadeLength(lodDist, fadeDist);
 
     ratio = (lodDist + 20.0f - dist) / fadeDist;
     if (ratio > 1.0f)
         ratio = 1.0f;
+    if (ratio < 0.0f)  // #5734: never below 0, where the material's 8-bit alpha wrapped round
+        ratio = 0.0f;
 
-    return ratio * pModelInfo->GetAlpha();
+    // #5782: times the entity's fade in (FogFadeInMs), 1 when it has none or it's done
+    return ratio * pModelInfo->GetAlpha() * (CRenderer::GetEntityFadeInAlpha(pEntity) / 255.0f);
 }
 
 void CVisibilityPlugins::SetupRenderFadingAtomic(CBaseModelInfo *pModelInfo, int32 alpha)

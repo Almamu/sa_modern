@@ -43,6 +43,13 @@ public:
     static float GetFogDrawDistance() { return ms_fFogDrawDist; }
     static float GetFogDrawDistance(CEntity *pEntity, float boundRadius);
     static float GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pModelInfo, float lodDist);
+    // new (#5782): Renderer.cpp's SetupDrawDistances has their comment
+    static float ms_fFogDrawPixels;
+    static float GetMapEntityFadeLength(float lodDist, float fadeDist);
+    static void MarkEntityOutOfRange(CEntity *pEntity);
+    static int32 UpdateEntityFadeIn(CEntity *pEntity);
+    static int32 GetEntityFadeInAlpha(CEntity *pEntity);
+    static bool IsMapEntityOpaque(CEntity *pEntity, CBaseModelInfo *pModelInfo);
     // #5729: how much further out than PC the map's streamed IPLs are loaded (CIplStore::SetIplsRequired)
     static float ms_fIplLoadMargin;
     static float GetIplLoadMargin() { return ms_fIplLoadMargin; }
