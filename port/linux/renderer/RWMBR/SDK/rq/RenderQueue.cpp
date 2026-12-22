@@ -314,6 +314,19 @@ void RenderQueue::Finish()
     }
 }
 
+// PC (#5786): how long the queue's thread looks for commands before it sleeps, and the CPU's pause in that loop
+#define RQ_SPIN_NS 50000ull
+static inline void RQ_Pause()
+{
+#if defined(_MSC_VER) && !defined(__clang__)
+    _mm_pause();  // win32_compat.h includes <intrin.h>
+#elif defined(__i386__) || defined(__x86_64__)
+    __builtin_ia32_pause();
+#elif defined(__aarch64__) || defined(__arm__)
+    __asm__ __volatile__("yield");
+#endif
+}
+
 // PC: what wakes the queue's thread (rwmbr_os.cpp's PortRenderQueueSleep, #4654): commands, a flush, a finish, a wait
 // for room (#5786) or the kill, each stored before the main thread's PortRenderQueueWake
 static bool GraphicsThreadHasWork()
@@ -358,6 +371,14 @@ unsigned int GraphicsThread(void *data)
             renderQueue->AnswerSpace();  // PC (#5786): everything queued has run, and the main thread waits for room
         if (!processed)
         {
+            // PC (#5786): a short spin before the sleep. Without the lock the queue's thread keeps up with the main
+            // thread, so it ran out of commands between two of them and slept up to 1,250 times a frame, and the main
+            // thread's wake of each (a futex call per command) cost it 10-20 ms of those frames
+            unsigned long long spinUntil = RQ_Nanoseconds() + RQ_SPIN_NS;
+            while (!GraphicsThreadHasWork() && RQ_Nanoseconds() < spinUntil)
+                RQ_Pause();
+            if (GraphicsThreadHasWork())
+                continue;
             unsigned long long start = rateTrace ? RQ_Nanoseconds() : 0;
             // PC: sleeps until there is work (Android's: OS_ThreadSleep(30))
             PortRenderQueueSleep(GraphicsThreadHasWork);
