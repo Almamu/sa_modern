@@ -1014,6 +1014,20 @@ void RwOpenGLSetAlphaToCoverage(RwBool on)
     EMU_QUEUE1(rqAlphaToCoverage, unsigned int, on ? 1u : 0u);
 }
 
+// #5780: the depth bias of the draw-last buildings (VisibilityPlugins.cpp's RenderEntity), D3D9's D3DRS_DEPTHBIAS and
+// D3DRS_SLOPESCALEDEPTHBIAS (render_null.cpp's RwD3D9SetRenderState): steps of the depth buffer and the slope's scale,
+// negative nearer, both 0 for none
+void RwOpenGLSetDepthBias(float steps, float slope)
+{
+    static float curSteps, curSlope;
+    if (steps != curSteps || slope != curSlope)
+    {
+        curSteps = steps;
+        curSlope = slope;
+        EMU_QUEUE2(rqDepthBias, float, steps, float, slope);
+    }
+}
+
 // PC (GTA_FIXES): the channels draws write, D3D9's D3DRS_COLORWRITEENABLE (render_null.cpp's RwD3D9SetRenderState):
 // the moon's phases write only alpha (clouds.cpp)
 void RwOpenGLSetColorWriteMask(RwUInt32 mask)

@@ -26,6 +26,10 @@
 #define D3DCMP_LESSEQUAL 4
 /* and with alpha to coverage, NVIDIA's switch for it: 'ATOC' in D3DRS_ADAPTIVETESS_Y on, D3DFMT_UNKNOWN (0) off */
 #define D3DRS_ADAPTIVETESS_Y 181
+/* #5780's draw-last buildings (RwStuff/VisibilityPlugins.cpp) are drawn with a depth bias, through
+   RwD3D9SetRenderState (stubs/render_null.cpp: RWMBR's depth bias): floats passed as their bits */
+#define D3DRS_SLOPESCALEDEPTHBIAS 175
+#define D3DRS_DEPTHBIAS 195
 
 typedef struct _D3DGAMMARAMP {
     WORD red[256];

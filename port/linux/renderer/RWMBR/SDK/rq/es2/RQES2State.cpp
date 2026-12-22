@@ -94,12 +94,41 @@ void RQ_Command_rqEnableDepthWrite(char *&qData)
         glDepthMask(GL_FALSE);
 }
 
+// The polygon offset: rqSetZBias's fixed one (Android's decals: rqInit's glPolygonOffset), or #5780's rqDepthBias
+// (the draw-last buildings'), which takes over while it's set
+static bool zBias;
+static float biasSteps, biasSlope;
+
+static void es2SetPolygonOffset()
+{
+    if (biasSteps != 0.0f || biasSlope != 0.0f)
+    {
+        glPolygonOffset(biasSlope, biasSteps);
+        glEnable(GL_POLYGON_OFFSET_FILL);
+    }
+    else
+    {
+        glPolygonOffset(-0.15625f, -0.015625f);
+        if (zBias)
+            glEnable(GL_POLYGON_OFFSET_FILL);
+        else
+            glDisable(GL_POLYGON_OFFSET_FILL);
+    }
+}
+
 void RQ_Command_rqSetZBias(char *&qData)
 {
-    if (RQ_PopFromQueue<unsigned int>(qData))
-        glEnable(GL_POLYGON_OFFSET_FILL);
-    else
-        glDisable(GL_POLYGON_OFFSET_FILL);
+    zBias = RQ_PopFromQueue<unsigned int>(qData) != 0;
+    es2SetPolygonOffset();
+}
+
+// #5780: the draw-last buildings' depth bias (RenderQueue.h's rqDepthBias): GL's units are the depth buffer's steps,
+// and its factor the slope's scale
+void RQ_Command_rqDepthBias(char *&qData)
+{
+    biasSteps = RQ_PopFromQueue<float>(qData);
+    biasSlope = RQ_PopFromQueue<float>(qData);
+    es2SetPolygonOffset();
 }
 
 void RQ_Command_rqBlendFunc(char *&qData)

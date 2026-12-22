@@ -23,6 +23,9 @@
 #include "../Vehicles/handlingMgr.h"
 #include "../Core/Renderer.h"
 #include <stdint.h>
+#include <string.h>
+// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the overlays' depth bias (#5780)
+#include <d3d9.h>
 
 
 // The file's own square macro, as Android's VisibilityPlugins.cpp has it (since its first draft), not a stand-in for
@@ -1146,6 +1149,32 @@ void CVisibilityPlugins::RenderAtomic(void *pObj, float dist)
     AtomicDefaultRenderCallBack((RpAtomic *)pObj);
 }
 
+// #5780: a draw-last building (the .ide's flag 4: the night windows the time objects switch on at 20:00, such as
+// nightlights03_SFSE's 266 lit panes over skyscrapper_SFS, and other panes and signs laid over a wall) is drawn pulled
+// towards the camera by this much depth: OVERLAY_DEPTH_BIAS_STEPS of a 24-bit depth buffer's steps, and
+// OVERLAY_SLOPE_DEPTH_BIAS times the triangle's depth slope. PC drew them at their own depth, 1 to 25 cm in front of
+// the wall, which a 24-bit depth buffer (PC's D24S8, the ports' D24 or D32F) can't tell apart further out than a
+// couple of hundred metres: the panes flickered in and out where the wall's depth won, as the camera moved. On PC
+// that was hidden by its Draw Distance: at most 1.8 times a model's range (skyscrapper_SFS's 200 m), beyond which
+// the LOD stands in, its walls 0.15 to 0.7 m behind the panes. #5729's Draw Distance to 4.0 and Draw Into Fog draw
+// the detailed models out to 800 m and further. A step is a few millimetres of depth at 100 m and grows with the
+// square of the distance, so near the camera nothing moves, and far off the panes still sit on their wall
+#define OVERLAY_DEPTH_BIAS_STEPS 8.0f
+#define OVERLAY_SLOPE_DEPTH_BIAS 1.0f
+
+static void SetOverlayDepthBias(bool bOn)
+{
+    // D3D9's D3DRS_DEPTHBIAS is in the depth buffer's own 0-1 range (the ports' render_null.cpp turns it back into
+    // steps), and both are floats passed as their bits; negative is nearer
+    float bias = bOn ? -OVERLAY_DEPTH_BIAS_STEPS / 16777216.0f : 0.0f;
+    float slope = bOn ? -OVERLAY_SLOPE_DEPTH_BIAS : 0.0f;
+    RwUInt32 biasBits, slopeBits;
+    memcpy(&biasBits, &bias, sizeof(biasBits));
+    memcpy(&slopeBits, &slope, sizeof(slopeBits));
+    RwD3D9SetRenderState(D3DRS_DEPTHBIAS, biasBits);
+    RwD3D9SetRenderState(D3DRS_SLOPESCALEDEPTHBIAS, slopeBits);
+}
+
 void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
 {
     CBaseModelInfo *pModelInfo;
@@ -1157,6 +1186,11 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
     pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
     if (pModelInfo->GetDontWriteZBuffer())
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+
+    // #5780: a pane laid over a wall wins over it however far off it is
+    bool bOverlay = pEntity->GetIsTypeBuilding() && pModelInfo->GetDrawLast();
+    if (bOverlay)
+        SetOverlayDepthBias(true);
 
     if (pEntity->m_nFlags.bDistanceFade)
     {
@@ -1193,6 +1227,9 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist)
         if (!CRenderer::RenderOpaqueTexelsFirst(pEntity, alphaRef, dist))
             CRenderer::RenderOneNonRoad(pEntity);
     }
+
+    if (bOverlay)
+        SetOverlayDepthBias(false);
 
     if (pModelInfo->GetDontWriteZBuffer())
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);

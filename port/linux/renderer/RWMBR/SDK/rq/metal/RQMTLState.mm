@@ -32,6 +32,7 @@ struct GLState
     RQCullMode cullMode = RCM_None;
     RQWindingOrder winding = WO_CCW;
     bool depthBias = false;
+    float biasSteps = 0.0f, biasSlope = 0.0f;  // #5780: rqDepthBias, over rqSetZBias's while set
     int viewport[4] = {0, 0, 640, 480};
     bool scissor = false;
     int scissorRect[4] = {0, 0, 0, 0};
@@ -251,8 +252,11 @@ void SetDynamicState(id<MTLRenderCommandEncoder> encoder)
     }
     MTLScissorRect scissor = {(NSUInteger)x0, (NSUInteger)y0, (NSUInteger)(x1 - x0), (NSUInteger)(y1 - y0)};
     [encoder setScissorRect:scissor];
-    // glPolygonOffset(-0.15625, -0.015625) (RQES2Misc.cpp's rqInit): units, then factor
-    if (state.depthBias)
+    // #5780's rqDepthBias (steps, then the slope's scale) while it's set; otherwise rqSetZBias's glPolygonOffset(-0.15625,
+    // -0.015625) (RQES2Misc.cpp's rqInit): units, then factor
+    if (state.biasSteps != 0.0f || state.biasSlope != 0.0f)
+        [encoder setDepthBias:state.biasSteps slopeScale:state.biasSlope clamp:0.0f];
+    else if (state.depthBias)
         [encoder setDepthBias:-0.015625f slopeScale:-0.15625f clamp:0.0f];
     else
         [encoder setDepthBias:0.0f slopeScale:0.0f clamp:0.0f];
@@ -440,6 +444,14 @@ void RQ_Command_rqEnableDepthWrite(char *&qData)
 void RQ_Command_rqSetZBias(char *&qData)
 {
     state.depthBias = RQ_PopFromQueue<unsigned int>(qData) != 0;
+    dynamicDirty = true;
+}
+
+// #5780: the draw-last buildings' depth bias (RenderQueue.h's rqDepthBias): Metal's is in the depth buffer's steps
+void RQ_Command_rqDepthBias(char *&qData)
+{
+    state.biasSteps = RQ_PopFromQueue<float>(qData);
+    state.biasSlope = RQ_PopFromQueue<float>(qData);
     dynamicDirty = true;
 }
 

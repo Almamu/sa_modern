@@ -70,6 +70,10 @@ enum RQCommand
     // #5749: alpha to coverage, for the translucent edges of the map's textures with multisampling (D3D9's NVIDIA
     // D3DRS_ADAPTIVETESS_Y 'ATOC' through render_null.cpp; driver/mbr/barstate.cpp's RwOpenGLSetAlphaToCoverage)
     rqAlphaToCoverage,
+    // #5780: a depth bias in steps of the depth buffer and the slope's scale (D3D9's D3DRS_DEPTHBIAS, through
+    // render_null.cpp; driver/mbr/barstate.cpp's RwOpenGLSetDepthBias), for the draw-last buildings; rqSetZBias's
+    // fixed one stays Android's
+    rqDepthBias,
     rqFree,
     rqCopy,
     rqInit,

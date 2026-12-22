@@ -40,6 +40,7 @@ struct GLState
     RQCullMode cullMode = RCM_None;
     RQWindingOrder winding = WO_CCW;
     bool depthBias = false;
+    float biasSteps = 0.0f, biasSlope = 0.0f;  // #5780: rqDepthBias, over rqSetZBias's while set
     int viewport[4] = {0, 0, 640, 480};
     bool scissor = false;
     int scissorRect[4] = {0, 0, 0, 0};
@@ -745,9 +746,18 @@ void SetDynamicState(VkCommandBuffer cmd)
     }
     VkRect2D scissor = {{x0, y0}, {(uint32_t)(x1 - x0), (uint32_t)(y1 - y0)}};
     vkCmdSetScissor(cmd, 0, 1, &scissor);
-    // glPolygonOffset(-0.15625, -0.015625) (RQES2Misc.cpp's rqInit): factor, then units
-    vkCmdSetDepthBiasEnable(cmd, state.depthBias);
-    vkCmdSetDepthBias(cmd, -0.015625f, 0.0f, -0.15625f);
+    // #5780's rqDepthBias (steps, then the slope's scale) while it's set; otherwise rqSetZBias's glPolygonOffset(-0.15625,
+    // -0.015625) (RQES2Misc.cpp's rqInit): factor, then units
+    if (state.biasSteps != 0.0f || state.biasSlope != 0.0f)
+    {
+        vkCmdSetDepthBiasEnable(cmd, VK_TRUE);
+        vkCmdSetDepthBias(cmd, state.biasSteps, 0.0f, state.biasSlope);
+    }
+    else
+    {
+        vkCmdSetDepthBiasEnable(cmd, state.depthBias);
+        vkCmdSetDepthBias(cmd, -0.015625f, 0.0f, -0.15625f);
+    }
     vkCmdSetDepthTestEnable(cmd, state.depthTest);
     vkCmdSetDepthWriteEnable(cmd, state.depthWrite);
     vkCmdSetDepthCompareOp(cmd, state.depthOp);
@@ -1193,6 +1203,15 @@ void RQ_Command_rqEnableDepthWrite(char *&qData)
 void RQ_Command_rqSetZBias(char *&qData)
 {
     state.depthBias = RQ_PopFromQueue<unsigned int>(qData) != 0;
+    dynamicDirty = true;
+}
+
+// #5780: the draw-last buildings' depth bias (RenderQueue.h's rqDepthBias): Vulkan's constant factor is in the depth
+// buffer's steps
+void RQ_Command_rqDepthBias(char *&qData)
+{
+    state.biasSteps = RQ_PopFromQueue<float>(qData);
+    state.biasSlope = RQ_PopFromQueue<float>(qData);
     dynamicDirty = true;
 }
 

@@ -783,24 +783,43 @@ void RwD3D9SetStencilClear(RwUInt32) {}
 
 // D3D9's own render states, which the game sets in two places: clouds.cpp's moon phases (GTA_FIXES) write only alpha,
 // with D3DRS_COLORWRITEENABLE (d3d9types.h's 168, whose bits are the render queue's: red 1, green 2, blue 4, alpha 8),
-// and #5749's translucent edges (Renderer.cpp's RenderAlphaEdges) draw with the depth test strictly less, with
-// D3DRS_ZFUNC (23, a D3DCMPFUNC), and with alpha to coverage, NVIDIA's D3DRS_ADAPTIVETESS_Y (181) set to 'ATOC'. RWMBR's pipelines are its own, so nothing else comes here
+// #5749's translucent edges (Renderer.cpp's RenderAlphaEdges) draw with the depth test strictly less, with
+// D3DRS_ZFUNC (23, a D3DCMPFUNC), and with alpha to coverage, NVIDIA's D3DRS_ADAPTIVETESS_Y (181) set to 'ATOC', and
+// #5780's draw-last buildings (VisibilityPlugins.cpp's RenderEntity) with a depth bias, D3DRS_DEPTHBIAS (195) and
+// D3DRS_SLOPESCALEDEPTHBIAS (175), floats as their bits. RWMBR's pipelines are its own, so nothing else comes here
 #ifdef GTASA_PORT_GLES2
 void RwOpenGLSetColorWriteMask(RwUInt32 mask);  // RWMBR's barstate.cpp
 void RwOpenGLSetDepthFunction(RwUInt32 d3dCmpFunc);  // RWMBR's barstate.cpp
 void RwOpenGLSetAlphaToCoverage(RwBool on);  // RWMBR's barstate.cpp
+void RwOpenGLSetDepthBias(float steps, float slope);  // RWMBR's barstate.cpp
 void RwD3D9SetRenderState(RwUInt32 state, RwUInt32 value)
 {
     static const RwUInt32 colorWriteEnable = 168;  // D3DRS_COLORWRITEENABLE
     static const RwUInt32 zFunc = 23;  // D3DRS_ZFUNC
     static const RwUInt32 adaptiveTessY = 181;  // D3DRS_ADAPTIVETESS_Y: NVIDIA's alpha to coverage, 'ATOC' on
+    static const RwUInt32 slopeScaleDepthBias = 175;  // D3DRS_SLOPESCALEDEPTHBIAS
+    static const RwUInt32 depthBias = 195;  // D3DRS_DEPTHBIAS
     static const RwUInt32 atoc = 'A' | ('T' << 8) | ('O' << 16) | ((RwUInt32)'C' << 24);
+    // D3D9's bias is in the depth buffer's 0-1 range, PC's D24S8: GL's, Vulkan's and Metal's is in steps of it (a
+    // 24-bit buffer's, and a 32-bit float one's between 0.5 and 1, where the far depths are), so it's taken back to
+    // steps; the slope's the same in all of them
+    static float bias, slope;
     if (state == colorWriteEnable)
         RwOpenGLSetColorWriteMask(value);
     else if (state == zFunc)
         RwOpenGLSetDepthFunction(value);
     else if (state == adaptiveTessY)
         RwOpenGLSetAlphaToCoverage(value == atoc);
+    else if (state == depthBias || state == slopeScaleDepthBias)
+    {
+        float f;
+        memcpy(&f, &value, sizeof(f));
+        if (state == depthBias)
+            bias = f;
+        else
+            slope = f;
+        RwOpenGLSetDepthBias(bias * 16777216.0f, slope);
+    }
 }
 #else
 void RwD3D9SetRenderState(RwUInt32, RwUInt32) {}
