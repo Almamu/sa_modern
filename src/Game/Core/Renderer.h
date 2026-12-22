@@ -47,6 +47,7 @@ public:
     static float ms_fFogDrawPixels;
     static float GetMapEntityFadeLength(float lodDist, float fadeDist);
     static void MarkEntityOutOfRange(CEntity *pEntity);
+    static void TakeEntityFadeIn(CEntity *pFrom, CEntity *pTo);
     static int32 UpdateEntityFadeIn(CEntity *pEntity);
     static int32 GetEntityFadeInAlpha(CEntity *pEntity);
     static bool IsMapEntityOpaque(CEntity *pEntity, CBaseModelInfo *pModelInfo);
