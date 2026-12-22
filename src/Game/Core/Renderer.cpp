@@ -275,10 +275,11 @@ float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist)
 // once, and only what streams in after it fades in). A cut is the camera moving more than FOG_FADE_IN_CUT_DIST in a
 // frame: what was seen out of range before it doesn't count, as from the new place it's somewhere else in its range
 // (a cutscene's cut 200 m on would fade in everything the last view had out of range). A slot taken by a new entity
-// (the pool's reference count changed) starts over. A new object fades in as one not loaded did: the street lamps,
+// (the pool's reference count changed) starts over, and a new entity fades in as one not loaded did: the street lamps,
 // bins and benches made from the map's dummies as the camera comes within reach of them, which popped in at about
-// 100 m, and what a script makes in view; not for FOG_FADE_IN_RECENT_MS after a cut, where they're all new. A new
-// building (what an IPL brings in, already in range) pops in as on PC
+// 100 m, what a map section (IPL) brings in when it loads late, already in range (a row of palms at 285 m at once on
+// the LS flight at 80 m/s), and what a script makes in view; not for FOG_FADE_IN_RECENT_MS after a cut, where
+// they're all new
 #define FOG_FADE_IN_RECENT_MS 1000
 #define FOG_FADE_IN_CUT_DIST 25.0f
 // not drawn for at most this long, a fade goes on where it was (an entity right at its range's edge, drawn one frame
@@ -349,9 +350,9 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity)
     {
         memset(pFadeIn, 0, sizeof(*pFadeIn));
         pFadeIn->reference = (uint8)reference;
-        // a new object, not just after a cut: as one not loaded
+        // a new entity, not just after a cut: as one not loaded
         int32 sinceCut = CTimer::GetTimeSince(gnFadeInCutTime);
-        if (pEntity->GetIsTypeObject() && (sinceCut < 0 || sinceCut > FOG_FADE_IN_RECENT_MS))
+        if (sinceCut < 0 || sinceCut > FOG_FADE_IN_RECENT_MS)
         {
             pFadeIn->outTime = CTimer::GetTimeInMilliseconds();
             pFadeIn->outFrame = CTimer::m_FrameCounter;
