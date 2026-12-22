@@ -68,7 +68,7 @@ std::timed_mutex pollLock;
 // the log thread's wake-up; never destroyed, as a line logged by a static destructor may still come
 std::mutex *wakeLock;
 std::condition_variable *wake;
-bool wakeAsked, stopAsked;
+bool stopAsked;
 std::thread *logThread;
 std::atomic<bool> threadDone(false);
 
@@ -171,9 +171,8 @@ void LogThreadMain()
         bool stop;
         {
             std::unique_lock<std::mutex> lock(*wakeLock);
-            if (!wakeAsked && !stopAsked)
+            if (!stopAsked)
                 wake->wait_for(lock, std::chrono::milliseconds(10));
-            wakeAsked = false;
             stop = stopAsked;
         }
         {
