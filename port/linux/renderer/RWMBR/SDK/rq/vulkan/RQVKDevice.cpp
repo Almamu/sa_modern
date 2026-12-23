@@ -581,8 +581,10 @@ bool MakeSwapchain()
     info.oldSwapchain = swapchain;
     VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
     VkResult result = CreateSwapchain(info, newSwapchain);
+    bool dropped = false;  // made without them (by any retry after): swapPlain
     if (result != VK_SUCCESS && (info.pNext || info.flags))
     {
+        dropped = true;
         SWAP_WARN("renderer: Vulkan: vkCreateSwapchainKHR failed (%s, %d) with %s%s%s: made without them\n",
                   ResultName(result), (int)result, info.pNext ? "the window's full-screen exclusive info" : "",
                   info.pNext && info.flags ? " and " : "", info.flags ? "present timing" : "");
@@ -590,7 +592,6 @@ bool MakeSwapchain()
         info.flags = 0;
         timed = false;
         result = CreateSwapchain(info, newSwapchain);
-        swapPlain = result == VK_SUCCESS;
     }
     if (result != VK_SUCCESS && swapchain)
     {
@@ -624,6 +625,7 @@ bool MakeSwapchain()
 #undef SWAP_WARN
     if (!Check(result, "vkCreateSwapchainKHR"))
         return false;
+    swapPlain = swapPlain || dropped;
     swapTimed = false;
     if (swapchain)
         vkDestroySwapchainKHR(device, swapchain, NULL);
