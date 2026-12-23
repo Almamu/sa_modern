@@ -112,3 +112,35 @@ switch for closed volumes, the final code, and stencil shadows off.
   - steady: main 0.075 ms, #5805 0.044 ms;
   - first 480 frames: about equal (0.139/0.141 against 0.145/0.133 ms);
   - worst frame: 1.7-3.9 ms against main's 0.6-3.0 ms.
+
+## Later still: overhead cables, and a closed volume for each triangle (4b5b04b9f, 569bdb3c5)
+
+**The user's report** on 04f184eb3: "overhead cables don't cast any shadow on grovestreet", and "just the moment you
+go out of grove street you can see them for a split second and they disappear".
+
+**Cause**
+- A cable's shadow mesh (`telwire_01_LAe2`, `hubst*alpha`) is a tube about 8 cm across, with points only at its two
+  ends, at the poles, up to 58 m apart.
+- The end points' lines hit those poles, so the volume, a straight join of the two ends, ended in the air above the
+  street.
+- With the floor (the look of the first frames, before the lines are cast) the ends reach the ground under the whole
+  cable. That is the shadow the user saw for a moment.
+- A log of every cable line ruled out the other suspects: the end points hit poles, and the mid-span lines hit the
+  road about 12 m away and end 1.5 m past it.
+
+**Fix**
+- **Floor as a minimum:** a point now never ends shorter than #5804's floor. The line can only take it further
+  (slopes, roof edges). The tunnel stays as clean as #5804 left it.
+- **A closed volume for each triangle.** 04f184eb3's volumes only came from the triangles facing away from the light,
+  and a cable's tube can face either way.
+  - First try, 4b5b04b9f: each facing set made a volume of its own. That drew 1-pixel outlines on the tunnel's
+    parapet, because the meshes aren't consistently wound and the two sets disagreed (a scratch switch with the
+    light-facing set off removed them).
+  - 569bdb3c5: each triangle makes its own closed volume, its points taken in the order whose normal points away from
+    the light. The top sits 5 cm behind the triangle, the bottom is pushed away, and each edge gets a side.
+    Neighbours' shared sides are the same face drawn both ways round and cancel, and overlapping volumes only add.
+  - That is 24 points a triangle against PC's 15.
+
+**Results**
+- Grove Street at 12:00: the cables shade the street, as on main.
+- The user's 01:48 parapet view: 31 pixels differ from stencil off (main: 345).
