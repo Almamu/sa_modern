@@ -28,6 +28,11 @@
   their lamps, all on the road and pavements (z 33.2-35.5), none through anything. The coloured areas with straight
   edges there are those pools (16 m squares, the crossing's middle between them unlit): PC's look, not this bug. With
   the fix every pool there has the same polygons as before (ten pools, and a lamp's pool in CJ's house, logged).
+- Not every sharp shape on that road is this. The big pale V across the open trench's road (and the darker band ahead
+  of it), the most visible shapes in a drive up the road, stay with every static and stored shadow switched off
+  (scratch switches skipping `RenderStaticShadows` and `RenderStoredShadows`), at 00:00 and at 12:00: they are the
+  road model's own colours (its prelighting), map data, and PC's D3D9 frame has them too. Not changed here; a fix
+  would be in the model, not the code.
 - A first version dropped a polygon for any building on the way: at King's it cut 6 of a traffic light's 62 polygons
   and 10 of the 12 of the house lamp's pool (a kerb, furniture), visible changes to pools that were right. Only a
   cover more than 2 m above the polygon counts now, which keeps those whole and still catches the ground of a level
