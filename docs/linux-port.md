@@ -294,7 +294,7 @@ the DirectInput 8 subset PC's input code calls, which the platform layer impleme
 | `settings.cpp` | the registry | osw.cpp's registry values by name, in `sa.ini` ([docs/settings.md](settings.md), #5664; `settings.ini` before, now read only for the import) |
 | `cdstream_linux.cpp` | `IOP/cdstream/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine) |
 | `win32.cpp` | kernel32 | the Win32 subset (with `MultiByteToWideChar` for the movies' names): a thread procedure may be WINAPI or cdecl (`CAESmoothFadeThread::SmoothFadeProc` is cast to `LPTHREAD_START_ROUTINE`), `SuspendThread` stops a thread at its next `Sleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), game paths are resolved without case for `fopen`, `chdir`, `mkdir` and `CreateFileA`, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a file call given `INVALID_HANDLE_VALUE`, NULL, a closed handle or another kind of handle fails with `ERROR_INVALID_HANDLE` as Windows does (live handles are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/win32_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `CreateFileA` |
-| `portlog.cpp`, `portlog.h` | `fprintf(stderr, ...)` | [the log](#the-log): the port's lines formatted where they're logged and written by a thread of its own (fmtlog's queues), on stderr and to `gta_sa.log`; the Windows exes compile it too (#5733) |
+| `portlog.cpp`, `portlog.h` | `fprintf(stderr, ...)` | [the log](#the-log): the port's lines formatted where they're logged and written by a thread of its own (fmtlog's queues), on stderr and, with sa.ini's `LogFile=1`, to `gta_sa.log`; the Windows exes compile it too (#5733) |
 | `hang_watchdog.cpp` | (Windows' "not responding" and a debugger) | the [hang watchdog](#if-the-game-hangs): a report of every thread's backtrace and wait when the main thread makes no progress for 10 s, or on SIGQUIT/SIGUSR1 (#4843) |
 | `aliases.cpp` | `config/aliases/` (until #4873) | functions the matching build links to another's code: `CMessages::AddMessage`'s GxtChar overload (`CAEMP3BankLoader`'s constructor and destructor until #4819, `CPed::GetWantedLevel` until #5305) |
 
@@ -1912,10 +1912,12 @@ it's then queued, and a thread of its own (`PortLog` in a backtrace) writes it. 
   calls `PortLogCrashDrain(500)`: it waits, with atomics and `nanosleep` only, for the log's thread to have written
   every line queued before the crash, then writes its report; its own writes are still `write()`s of its own. At exit
   the thread writes the rest and stops (a thread stuck on a dead stderr isn't waited for past 2 s).
-- **The file:** the same lines go to `gta_sa.log` next to `sa.ini` in the user folder (the Windows exes' "GTA San
-  Andreas User Files"), made new at each start once the settings are read, with the start's lines before that first
-  (up to 64 KB). It stops at 16 MB (a trace left on), saying so; stderr has the rest. It's written before stderr in
-  each round, so a stderr nobody reads still leaves the file the lines up to there.
+- **The file**, opt-in: with `LogFile=1` in `sa.ini`'s `[Game]` ([docs/settings.md](settings.md)) the same lines go to
+  `gta_sa.log` next to `sa.ini` in the user folder (the Windows exes' "GTA San Andreas User Files"), made new at each
+  start. The setting is known only once `sa.ini` is read, so the lines before that are kept in memory (64 KB at most)
+  and written at the top of the file; with `LogFile=0`, the default, they're dropped and no file is written. It stops
+  at 16 MB (a trace left on), saying so; stderr has the rest. It's written before stderr in each round, so a stderr
+  nobody reads still leaves the file the lines up to there.
 - **Levels:** all are written. `$GTASA_PORT_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `off`) leaves out the
   levels below the one named; a line left out isn't formatted.
 - **Left as they were:** the crash and hang reports' own text, `__stack_chk_fail`'s (async-signal-safe `write()`s);

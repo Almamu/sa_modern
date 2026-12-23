@@ -423,6 +423,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "SkipIntro", "1 skips the logos and the intro movie at the start, 0 shows them"},
     {"Game", "SavePhotosToGallery", "0 or 1: the camera's photos saved in the Gallery folder"},
     {"Game", "DiscordPresence", "1 shows what you're doing in Discord, 0 doesn't"},
+    {"Game", "LogFile",
+     "1 writes the game's log (what it says on its output) to gta_sa.log next to this file, made new at each start; 0"
+     " (the default) doesn't"},
     {"Game", "StreamingBudgetMs",
      "Milliseconds a frame may spend loading the world's models as they stream in, 0 to 50 (3 the default); 0 is PC's"
      " one batch a frame"},
@@ -1189,6 +1192,7 @@ const NamedKey NamedKeys[] = {
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
+    {"LogFile", "Game", "LogFile", false, NamedKey::BOOL, 0, 1, "0"},  // #5733: the ports' log's gta_sa.log
     {"StreamingBudgetMs", "Game", "StreamingBudgetMs", false, NamedKey::NUMBER, 0, 50, "3"},  // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1, "1"},  // #5704
     // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
@@ -1332,15 +1336,8 @@ bool ReadWholeFile(const std::string &path, std::string *text, bool *missing)
     return true;
 }
 
-void Load()
+void LoadDocument()
 {
-    if (loaded)
-        return;
-    loaded = true;
-
-    // the ports' log file next to sa.ini, gta_sa.log (#5733): this start's lines, the ones logged before this too
-    PortLogSetFile(FolderPath("gta_sa.log").c_str());
-
     std::string path = UserSettingsPath();
     std::string text;
     bool missing;
@@ -1395,6 +1392,19 @@ void Load()
                 "old settings.ini"
 #endif
     );
+}
+
+// sa.ini read, then the ports' log file (#5733): [Game] LogFile=1 writes gta_sa.log next to it, from the start's first
+// lines (kept in memory until now, 64 KB at most); 0, the default, drops those and writes none
+void Load()
+{
+    if (loaded)
+        return;
+    loaded = true;
+    LoadDocument();
+    std::string logFile;
+    bool logged = TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";
+    PortLogSetFile(logged ? FolderPath("gta_sa.log").c_str() : NULL);
 }
 
 }  // namespace

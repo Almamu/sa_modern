@@ -18,8 +18,9 @@
   loss, the hang/crash report before its own `write()`, the Windows crash reporter's thread, `$GTASA_PORT_LOG`'s
   reopening of stderr (render_sets.cpp, through tools/windowsrender.py's template), and at exit. The Linux crash
   handler waits for the log thread with atomics and nanosleep only (`PortLogCrashDrain(500)`).
-- `gta_sa.log` next to sa.ini, made new each start once the settings load, the start's first 64 KB included, 16 MB
-  at most.
+- `gta_sa.log` next to sa.ini, opt-in: sa.ini's `[Game] LogFile=1` (default 0, docs/settings.md). The setting is
+  known once sa.ini is read, so the lines before it (64 KB at most) wait in memory and go at the top of the file, or
+  are dropped with 0. Made new each start, 16 MB at most.
 
 **Learned**
 
@@ -48,8 +49,8 @@
 - Formatting on the caller (about 0.3-0.4 µs a line) over deferred formatting: honest output, no type audit of 294
   calls, C and C++98 callers alike.
 - Drop with a count, never block (fmtlog's `FMTLOG_BLOCK 0`); 256 KB per thread that logs.
-- The log file is on by default: the Windows exes' stderr goes nowhere unless redirected, and it's what a bug report
-  needs. Say if it should be opt-in.
+- The log file is opt-in (the user, 2026-12-23, on #5797): `[Game] LogFile`, 0 by default. It was on by default in the
+  first version of the pull request.
 
 **Measured** (docs/linux-port.md#the-log has the table)
 
@@ -59,7 +60,7 @@
   `PortLog`'s to 9 µs and 0.4 ms. The output is byte for byte the same (cmp).
 - In the game (x86-64, GL ES on llvmpipe under Xvfb, trace and rate on, 60 s, strace -T): before, 132 stderr writes
   on the main thread (17 ms, longest 2.0 ms) and 59 on the render queue's (9 ms, longest 2.7 ms); after, none on any
-  game thread. stderr and gta_sa.log are the same bytes; the lines are those of the old build but for the
+  game thread. stderr and gta_sa.log (then on by default) are the same bytes; the lines are those of the old build but for the
   timing-dependent ones.
 - stderr a 4 KB pipe nobody reads: the old build stops at its first screen for good (main thread in pipe_write, 0.3 s
   of CPU in 60 s, no quit on SIGTERM); the new one plays as with a file (main 4.2 s, render queue 22.6 s of CPU, the

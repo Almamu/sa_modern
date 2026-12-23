@@ -46,8 +46,9 @@ void PortLogFlush(void);
 /* in a signal's handler: wait up to timeoutMs for the log's thread to have written every line queued before the
    call; only atomics and nanosleep (Sleep on Windows). Returns whether it did */
 int PortLogCrashDrain(unsigned timeoutMs);
-/* the log file: from now on each line goes there too, after the lines logged since the start (the first 64 KB);
-   NULL or "" closes it. The ports' is gta_sa.log in the user folder (paths.cpp) */
+/* the log file: from now on each line goes there too, after the lines logged since the start (the first 64 KB, kept
+   in memory until this call); NULL or "" closes it and drops those. UserSettings.cpp calls it once sa.ini is read:
+   gta_sa.log next to it with [Game] LogFile=1, none with 0 (the default) */
 void PortLogSetFile(const char *path);
 /* the lines dropped for a full queue since the start */
 unsigned long PortLogDropped(void);
