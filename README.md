@@ -161,8 +161,10 @@ in `$XDG_DATA_HOME/gtasa-pc`, by default `~/.local/share/gtasa-pc` (`GTASA_USER_
 counterpart of "GTA San Andreas User Files"; PC's saves load as they are. File names are found without case, as on
 Windows.
 
-- The video modes are PC's list, each a full-screen window at the desktop's resolution with the game scaled to it;
-  `GTASA_PORT_WINDOWED=1` gives a window of the mode's size instead (PC has no windowed mode).
+- The video modes are PC's list, each a full-screen window at the desktop's resolution with the game scaled to it.
+  Display > Screen's **Display Mode** (`sa.ini`'s `WindowMode`, #5808) also offers **Borderless** and **Windowed** (a
+  window that can be sized, the game drawn at its size); Alt+Enter goes between a window and full screen.
+  `GTASA_PORT_WINDOWED=1` still forces a window of the mode's size (PC has no windowed mode).
 - The menu's frame limiter (Display Setup, Advanced) picks a limit: 25, 30, 60, 90, 120, 140 or 300 fps, or off
   (uncapped), with every frame evenly spaced. PC's own limiter alternated short and long frames, which made the camera
   and positional sound jitter (#4933, #4939; see the wiki's

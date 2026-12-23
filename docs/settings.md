@@ -49,13 +49,14 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 ### `[Display]`
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
-**Screen** (Resolution, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
+**Screen** (Resolution, Display Mode, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
 Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos), each with its own
 Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
 | `Renderer` | the renderer, the device selection's choice | `d3d9`, `opengl`, `vulkan` (Windows); `gles2`, `vulkan` (Linux); `metal` (macOS) | the first the build has | registry/settings.ini `Renderer` |
+| `WindowMode` | Screen's Display Mode (#5808): how the Resolution is shown, changed at once (also by Alt+Enter, between `windowed` and the full screen it came from). `fullscreen`: PC's (Windows changes the display's mode to the Resolution; Linux and macOS cover the desktop with it scaled, as they always did). `borderless`: a window without borders over the whole monitor at the desktop's own mode, never a mode change; the game is drawn at the Resolution and scaled to the monitor with its aspect kept (the default Resolution, the desktop's, is 1:1). On Linux and macOS the same as `fullscreen`. `windowed`: a window with its borders that can be sized and maximised, first with the Resolution's size as its client area (no larger than the monitor's work area) in the middle of the monitor, or where it was last (`[Port] WindowRect`); the game is drawn at the window's own size in pixels | `fullscreen`, `borderless`, `windowed` | `fullscreen` | new |
 | `Display` | Screen's Monitor (#5683): the display (adapter) the game opens on, from the next start | `0` the first, `1` the second... | `0` | registry `Adapter` (Windows), settings.ini `Display` |
 | `Resolution` | Screen's Resolution: the screen's mode | `<width>x<height>x<depth>`, one the display has, e.g. `1920x1080x32` | the desktop's size | gta_sa.set's mode number; settings.ini `VideoMode` |
 | `SkipDeviceWindow` | Screen's Start-up Window (Show or Skip), and the device selection window's "Don't ask again" box (Windows and Linux; macOS has no window): the start takes the saved `Display`, `Resolution` and `Renderer` without the window. It comes back, with the box still checked, after a crash (the renderer didn't finish starting, or a new crash report), when what was saved isn't there (the display, the mode, the renderer, or the renderer didn't start), and when Shift or a pad's Back (Select) is held as the game starts (Shift: Windows, and Linux on X11/XWayland; on SDL's Wayland driver only the pad) | `0` show the window, `1` skip it | `0` | new |
@@ -170,6 +171,7 @@ What the game keeps for itself between starts, not settings:
 | `RendererStarting` | the renderer a start is opening; still there at the next start, it stopped the game (#5601) |
 | `CrashReportShown` | the newest crash report the player was told about |
 | `ImportedVideoMode` | an imported `gta_sa.set`'s mode number, until the first start finds its size |
+| `WindowRect` | the window's place when the Display Mode is `windowed` (#5808): `x,y,width,height`, the outer rectangle in pixels on Windows, the client area in SDL's units (points on macOS) on Linux and macOS; out of every display's bounds, it's not taken |
 
 A setting a later build adds through the registry names (osw.cpp's `ReadRegistryValue`, the ports' `PortSettingsGet*`)
 that this list doesn't name yet goes in `[Port]` under its registry name, and is imported from the registry or

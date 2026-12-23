@@ -203,7 +203,9 @@ preselected:
 - the display saved in `sa.ini` (`[Display] Display`), else the first (the main display);
 - the video mode: the menu's resolution saved in `sa.ini` (`[Display] Resolution`), else 800x600. Every mode is full screen on the
   desktop, as on Linux: the window takes the display's full screen with no mode change and the renderer scales the
-  back buffer to it (`$GTASA_PORT_WINDOWED` keeps a window of the mode's size);
+  back buffer to it; Display > Screen's Display Mode (`[Display] WindowMode`, #5808) can make it a window that can be
+  sized (Windowed, drawn at the window's Retina pixels) or Borderless (the same desktop full screen there);
+  `$GTASA_PORT_WINDOWED` forces a window of the mode's size;
 - the renderer, Metal.
 
 The in-game Display Setup menu still changes the resolution, and a renderer that fails to start still says why in a
