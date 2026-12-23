@@ -241,7 +241,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      }},
     // 23
     // Display Setup's Restore Defaults; since #5683 the Screen page's (Screen's settings only: Frontend_PC.cpp's
-    // SetDisplayPageDefaults). PC's was Display Setup's, row 7
+    // SetDisplayPageDefaults). PC's was Display Setup's, row 7. No row leads here since #5817 (the user's request:
+    // Screen and Graphics have no Restore Defaults), nor to Graphics' (48); the screens stay
     {"FED_SCN",
      SCR_DISPLAY_SCREEN,
      5,
@@ -284,10 +285,10 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // picture is made of: PC's Draw Distance, Visual FX Quality, Antialiasing (its entries are FXAA and multisampling
     // together since #5683, Frontend_PC.cpp) and Mip Mapping, and not PC's, Smooth Gradients (#5614). PC's rows here
     // that went to the Screen page: Frame Limiter, Resolution, and Vertical Sync in PC's Widescreen row's place (#5554:
-    // widescreen is always on); Discord Presence (#5599) went to Other. Restore Defaults is new here (PC's Display
-    // Setup's reset Advanced's rows too). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
+    // widescreen is always on); Discord Presence (#5599) went to Other. #5683's Restore Defaults row here is gone
+    // since #5817, as on the Screen page (the user's request: the other Display pages keep theirs). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
     // Distance, the setting it works with. Render Scale (#5816) is under Antialiasing, the other of the scene's
-    // resolution; Restore Defaults 30 lower for it
+    // resolution; Back 30 lower for it
     {"FED_GFX",
      SCR_DISPLAY,
      1,
@@ -299,8 +300,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SMOOTH_GRADIENTS, "FED_SMG", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_GRAPHICS, 320, 360, MENU_ALIGN_CENTRE},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360, MENU_ALIGN_CENTRE},
      }},
     // 28
     // reached from Display's Interface page since #5683 (PC's Options' fourth row before)
@@ -457,8 +457,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     {""},
     // not PC's screens (#5683; the user's layout, 2026-12-14). 45: Display's Screen page: Advanced's Resolution,
     // Frame Limiter and Vertical Sync, and not PC's, the display the game opens on (sa.ini's [Display] Display, the
-    // start-up window's choice) and Frame Pacing (#5588, sa.ini's only before). Its Restore Defaults is PC's Display
-    // Setup's screen (23)
+    // start-up window's choice) and Frame Pacing (#5588, sa.ini's only before). No Restore Defaults row since #5817
+    // (its screen, 23, stays)
     {"FED_SCN",
      SCR_DISPLAY,
      0,
@@ -473,14 +473,13 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_ONOFF_FRAME_PACING, "FED_FPC", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
 #if !defined(__APPLE__)
          // Start-up Window (the user's request, 2026-12-15): Show or Skip the device selection window at the start, its
-         // "Don't ask again" (sa.ini's SkipDeviceWindow). macOS has no window (one renderer), so no row there. Restore
-         // Defaults 30 lower for each row past the fifth (Display Mode, #5808, and this one)
+         // "Don't ask again" (sa.ini's SkipDeviceWindow). macOS has no window (one renderer), so no row there. Back 30
+         // lower for each row past the fifth (Display Mode, #5808, and this one)
          {MENUOPT_STARTUP_WINDOW, "FED_SUW", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 360, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360, MENU_ALIGN_CENTRE},
 #else
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
 #endif
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 46: Display's Interface page: PC's Display Setup's Brightness (first, by its slider: SLIDER_Y), Legend and
     // Subtitles, Menu Style (#5680), and PC's Language screen (Options' row before). HUD Mode and Radar Mode are the

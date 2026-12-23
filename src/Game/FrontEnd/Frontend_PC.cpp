@@ -1194,7 +1194,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         CSettings__SetCurrentVideoMode(m_PrefsResolution);
         SetSmoothGradients(true);
         CRenderer::SetDrawToFog(true);  // #5783
-        SetRenderScale(1.0f);           // #5816
+        SetRenderScale(1.0f);           // #5816 (no row leads here since #5817; kept with the page's others)
         break;
     case SCR_DISPLAY_INTERFACE:
         m_PrefsBrightness = BRIGHTNESS_DEFAULT;
