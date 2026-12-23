@@ -1569,10 +1569,11 @@ static void NoteWindowRect(HWND window)
 // a window before (this start's, or sa.ini's) unless the mode's size changed, else its client area WIDTH x HEIGHT (no
 // larger than the work area) in the middle of its monitor's work area. A window that is one already stays as it is
 // when its size didn't change (Antialiasing's reset, say)
-void PlaceGameWindowed(HWND window, int width, int height, bool sizeChanged)
+static void PlaceWindowed(HWND window, int width, int height, bool sizeChanged, bool wasFullScreen)
 {
     const DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
-    const bool isWindow = windowedPlaced && (GetWindowLongA(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+    const bool isWindow =
+        windowedPlaced && !wasFullScreen && (GetWindowLongA(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
 
     ReadWindowRect();
     SetWindowLongA(window, GWL_STYLE, style);
@@ -1606,6 +1607,11 @@ void PlaceGameWindowed(HWND window, int width, int height, bool sizeChanged)
     SetWindowPos(window, HWND_NOTOPMOST, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
                  SWP_FRAMECHANGED | SWP_SHOWWINDOW);
     windowedPlaced = true;
+}
+
+void PlaceGameWindowed(HWND window, int width, int height, bool sizeChanged)
+{
+    PlaceWindowed(window, width, height, sizeChanged, false);
 }
 
 // Borderless with the D3D9 driver: a popup over the whole monitor (the GL and Vulkan windows are window_win32.cpp's)
@@ -1723,7 +1729,7 @@ void ApplyWindowMode(int32 Mode)
         if (Mode == WINDOW_MODE_BORDERLESS)
             PlaceGameBorderless(window);
         else if (Mode == WINDOW_MODE_WINDOWED)
-            PlaceGameWindowed(window, vm.width, vm.height, false);
+            PlaceWindowed(window, vm.width, vm.height, false, true);  // where it was (the device's reset sized it)
     }
     ResizeRenderForMode(Mode);
 }
