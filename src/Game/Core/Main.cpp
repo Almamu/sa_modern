@@ -533,7 +533,11 @@ void TheGame()
 // entity is drawn while its centre is within the far clip plus its radius, so the farthest drawn reaches at most twice
 // that past it
 #define FAR_CLIP_BEYOND_FOG_MOST 700.0f
-extern "C" RwReal _rwFogEndOverride;
+extern "C" {
+// the drivers' fog end when not 0 (D3D9's d3d9rendst.c and RWMBR's barstate.cpp read it); defined here, as the Windows
+// exe links both drivers
+RwReal _rwFogEndOverride = 0.0f;
+}
 static int32 ChosenDrawBeyondFarClip = -1;
 
 static bool GetDrawBeyondFarClip()

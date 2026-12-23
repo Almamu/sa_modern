@@ -10,8 +10,9 @@
 
 /* The file's RCS id, which the exe holds with these bytes */
 /* New (sa_modern #5781): where linear fog is whole, when not 0: the game draws past the far clip it fogs to (Main.cpp's
- * BeginFarClipBeyondFog), so what crosses it isn't cut off there. 0 is RenderWare's: the camera's far plane */
-RwReal _rwFogEndOverride = 0.0f;
+ * BeginFarClipBeyondFog, which defines it: the Windows exe links this driver and RWMBR's together), so what crosses
+ * it isn't cut off there. 0 is RenderWare's: the camera's far plane */
+extern RwReal _rwFogEndOverride;
 
 static const char rcsid[] = "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/driver/d3d9/d3d9rendst.c#1 $";
 

@@ -10,9 +10,7 @@
 
 // New (sa_modern #5781): as d3d9rendst.c's, where linear fog is whole when not 0 (the game draws past the far clip it
 // fogs to, Main.cpp's BeginFarClipBeyondFog); 0 is RenderWare's, the camera's far plane
-extern "C" {
-RwReal _rwFogEndOverride = 0.0f;
-}
+extern "C" RwReal _rwFogEndOverride;  // Main.cpp's (the Windows exe links D3D9's driver and this one together)
 #include "../../src/plcore/bacolor.h"
 #include "../../src/plcore/baimmedi.h"
 #include "../../src/texdb/batexdb.h"
