@@ -147,6 +147,17 @@
 #define CAR_REMOVAL_STUCK_TIME 5000  // real name unknown
 #define CAR_REMOVAL_STUCK_MIN_DIST 22.0f  // real name unknown
 #define WRECK_REMOVAL_TIME 60000  // real name unknown
+
+// New (#5824): Display > Graphics > Draw Distance's Car Spawn Distance (CCarCtrl::GetCarSpawnDistScale). The setting's
+// range and step (1 is PC's), and the most cars it lets the counts reach: the cars on the roads (random, police,
+// mission and emergency: TotalCarsOnMap), out of the vehicle pool's 110 (NUM_VEHICLES), which the parked cars, the
+// trains and planes and RemoveCarsIfThePoolGetsFull's 8 free slots share; and the free ped slots a car made past PC's
+// range needs (its driver and passengers), out of the ped pool's 140
+#define CAR_SPAWN_DIST_LOWEST 1.0f
+#define CAR_SPAWN_DIST_HIGHEST 2.0f
+#define CAR_SPAWN_DIST_STEP 0.25f
+#define CAR_SPAWN_MAX_CARS 60.0f
+#define CAR_SPAWN_MIN_FREE_PED_SLOTS 24
 #define WRECK_REMOVAL_MIN_DIST 6.5f  // real name unknown
 #define ROADBLOCK_PEDS_CREATION_DIST 54.5f  // real name unknown
 
@@ -366,6 +377,12 @@ public:
     static void SteerAICarWithPhysics(CVehicle *pVehicle);
     static void ReconsiderRoute(CVehicle *pVeh);
     static Int32 MaxNumberOfCarsInUse;
+    // New (#5824): the Car Spawn Distance setting (sa.ini's [Display] CarSpawnDistance, 1 to 2), the scale it gives
+    // this frame (what the far clip lets it reach; 1 off the main map) and a car count scaled by it squared
+    static float GetCarSpawnDistanceSetting();
+    static void SetCarSpawnDistanceSetting(float Scale);
+    static float GetCarSpawnDistScale();
+    static float ScaleCarCount(float Count);
     static Int32 NumLawEnforcerCars;
     static int32 NumAmbulancesOnDuty;
     static int32 NumFireTrucksOnDuty;

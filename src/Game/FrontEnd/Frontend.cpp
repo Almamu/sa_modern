@@ -43,6 +43,8 @@ int32 AntiAliasingInUse();  // Frontend_PC.cpp's: the Antialiasing row's value i
 // Renderer.h isn't in the unit's precompiled header (precompiled_vtimer.h): its line is where the original's run has
 // CRenderer::SetLodDistanceScale's copy (572ea0), after EmptyFrontendFunction2 and ahead of GetSlot
 #include "../Core/Renderer.h"
+#include "../Control/carctrl.h"
+#include "../Peds/population.h"
 #include "../SaveLoad/GenericGameStorage.h"
 #include "../SaveLoad/pcsave.h"
 #include "../Text/messages.h"
@@ -488,6 +490,7 @@ void CMenuManager::DrawBackground()
     case SCR_DISPLAY_OTHER:
     case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
     case SCR_DISPLAY_SUBTITLES:
+    case SCR_DISPLAY_DRAW_DISTANCE:  // and Graphics' Draw Distance page (#5824)
         backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
         break;
     default:
@@ -1180,6 +1183,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = PrintString;
                 break;
             }
+            case MENUOPT_CAR_SPAWN_DISTANCE:  // the spawn distances (#5824): in percent too
+            case MENUOPT_PED_SPAWN_DISTANCE:
+            {
+                char spawnText[16];
+                const float spawnScale =
+                    aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction == MENUOPT_CAR_SPAWN_DISTANCE
+                        ? CCarCtrl::GetCarSpawnDistanceSetting()
+                        : CPopulation::GetPedSpawnDistanceSetting();
+                sprintf(spawnText, "%d%%", (int)(spawnScale * 100.0f + 0.5f));
+                AsciiToGxtChar(spawnText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
             case MENUOPT_RENDER_SCALE:
             {
                 // Render Scale (#5816): the scale in percent, as HUD Scale's, so with no GXT key
@@ -1621,6 +1637,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
     case SCR_DISPLAY_OTHER:
     case SCR_DISPLAY_HUD:  // Display's HUD page, and Interface's Subtitles page
     case SCR_DISPLAY_SUBTITLES:
+    case SCR_DISPLAY_DRAW_DISTANCE:  // and Graphics' Draw Distance page (#5824)
         // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's helper text (Frontend_PS2.cpp),
         // but its Display pages' apply and defaults messages (#5683), which are PC's rows' own
         if (!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))

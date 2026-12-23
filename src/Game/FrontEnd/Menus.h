@@ -72,6 +72,9 @@ enum
     // Restore Defaults
     SCR_DISPLAY_SUBTITLES,
     SCR_DEFAULT_SUBTITLES,
+    // not PC's: Display > Graphics' Draw Distance page (#5824; the user's layout, 2026-12-23): PC's Draw Distance
+    // slider (Graphics' row before), Car Spawn Distance and Pedestrian Spawn Distance. No Restore Defaults, as Graphics
+    SCR_DISPLAY_DRAW_DISTANCE,
     NUM_MENU_SCREENS,  // real name unknown: the tables' size
 };
 
@@ -205,6 +208,10 @@ enum
     MENUOPT_WINDOW_MODE,
     // Display's Graphics page's Render Scale row, 50% to 400% (Frontend_PC.cpp's GetRenderScale, #5816), not PC's
     MENUOPT_RENDER_SCALE,
+    // Display > Graphics > Draw Distance's Car Spawn Distance and Pedestrian Spawn Distance rows, 100% to 200%
+    // (CCarCtrl::GetCarSpawnDistanceSetting, CPopulation::GetPedSpawnDistanceSetting; #5824), not PC's
+    MENUOPT_CAR_SPAWN_DISTANCE,
+    MENUOPT_PED_SPAWN_DISTANCE,
 };
 
 

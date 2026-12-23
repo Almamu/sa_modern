@@ -88,6 +88,10 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/MonsterTruck.h"
 #include "../Vehicles/Planes.h"
+#include "../Core/Renderer.h"
+#include "../Core/UserSettings.h"
+#include "../Peds/copped.h"  // CPools::GetPedPool's CCopPed (#5824)
+#include "../Core/TimeCycle.h"
 #include "../Vehicles/QuadBike.h"
 #include "../Vehicles/Trailer.h"
 #include "../Vehicles/cargen.h"
@@ -132,6 +136,66 @@ Int32 CCarCtrl::MiamiViceCycle = 0;
 UInt32 CCarCtrl::LastTimeMiamiViceGenerated = 0;
 bool CCarCtrl::bAllowEmergencyServicesToBeCreated = true;
 bool CCarCtrl::bCarIsBeingCreated = false;
+
+// New (#5824; the user's request, 2026-12-23: "car spawn distance"): Display > Graphics > Draw Distance's Car Spawn
+// Distance row. PC makes its random cars 160 m away on screen and 38 m off screen, throws away one made on screen
+// nearer than 150 m (the camera 120 m), and removes them past 170 m (faded out on screen) or 45 m off screen; it draws
+// them to 212 m (CVisibilityPlugins' ms_vehicleLod1Dist) and makes parked cars within 160 m (CCarGenerator). All but
+// the off-screen ones are times TheCamera.GenerationDistMultiplier (1, more when zoomed in), none times the Draw
+// Distance setting. The setting scales them all (and the road walk that finds the places, the paths loaded round the
+// player) by 1 to 2, so the cars appear and go further out together and nothing pops in or out in view at the new
+// edge; and the counts (MaxNumberOfCarsInUse, the zone's popcycle count, the 45 random cars) by its square, so the
+// roads hold as many cars per metre as on PC, to CAR_SPAWN_MAX_CARS. 1 is PC's, and the default. The scale goes only
+// as far as what's drawn: the removal distance stays within the time cycle's far clip and the near scan that lists the
+// vehicles to draw (CRenderer::ms_fSectorScanDist), so in fog the cars stay PC's. Off the main map (no random cars),
+// 1. Kept in sa.ini ([Display] CarSpawnDistance, a number such as 1.5); read once, set by the row at once
+static float ChosenCarSpawnDist = -1.0f;
+
+static float ClampCarSpawnDist(float Scale)
+{
+    // NaN too
+    return !(Scale >= CAR_SPAWN_DIST_LOWEST) ? CAR_SPAWN_DIST_LOWEST
+           : Scale > CAR_SPAWN_DIST_HIGHEST  ? CAR_SPAWN_DIST_HIGHEST
+                                             : Scale;
+}
+
+float CCarCtrl::GetCarSpawnDistanceSetting()
+{
+    if (ChosenCarSpawnDist < 0.0f)
+    {
+        char value[32];
+        ChosenCarSpawnDist =
+            ClampCarSpawnDist(UserSettingsGetNamed("CarSpawnDistance", value, sizeof(value)) ? (float)atof(value) : 1.0f);
+    }
+    return ChosenCarSpawnDist;
+}
+
+void CCarCtrl::SetCarSpawnDistanceSetting(float Scale)
+{
+    char text[16];
+    ChosenCarSpawnDist = ClampCarSpawnDist(Scale);
+    sprintf(text, "%.2f", ChosenCarSpawnDist);
+    UserSettingsSetNamed("CarSpawnDistance", text);
+}
+
+float CCarCtrl::GetCarSpawnDistScale()
+{
+    const float Setting = GetCarSpawnDistanceSetting();
+    if (Setting <= 1.0f || CGame::currArea != AREA_MAIN_MAP)
+        return 1.0f;
+    const float Reach = CMaths::Min(CTimeCycle::GetFarClip(), CRenderer::ms_fSectorScanDist);
+    return CMaths::Max(1.0f, CMaths::Min(Setting, Reach / CAR_REMOVAL_DIST));
+}
+
+// a count of PC's for the scale: times its square, as the area within the distances grows, up to CAR_SPAWN_MAX_CARS
+// (never below PC's own)
+float CCarCtrl::ScaleCarCount(float Count)
+{
+    const float Scale = GetCarSpawnDistScale();
+    if (Scale <= 1.0f)
+        return Count;
+    return CMaths::Max(Count, CMaths::Min(Count * Scale * Scale, CAR_SPAWN_MAX_CARS));
+}
 
 CVehicle *apCarsToKeep[NUM_CARS_TO_KEEP];
 UInt32 aCarsToKeepTime[NUM_CARS_TO_KEEP];
@@ -388,11 +452,15 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector Center, float DirectionX, float
 
     if (!CurrentNode.IsEmpty() && ThePaths.IsRegionLoaded(CurrentNode))
     {
-        CNodeAddress aNodesFoundSoFar[CAR_CREATION_MAX_NODES];
+        // #5824: the walk goes as much further along the roads as Car Spawn Distance takes the distances (PC's 30
+        // nodes and 230 m at 1), so it reaches them
+        const float SpawnScale = GetCarSpawnDistScale();
+        const Int32 MaxNodes = (Int32)(CAR_CREATION_MAX_NODES * SpawnScale);
+        CNodeAddress aNodesFoundSoFar[(Int32)(CAR_CREATION_MAX_NODES * CAR_SPAWN_DIST_HIGHEST)];
         aNodesFoundSoFar[0] = CurrentNode;
         Int32 NodesFoundSoFar = 1;
 
-        while (NodesFoundSoFar < CAR_CREATION_MAX_NODES && DistanceAlongRoad < CAR_CREATION_MAX_ROAD_DIST)
+        while (NodesFoundSoFar < MaxNodes && DistanceAlongRoad < CAR_CREATION_MAX_ROAD_DIST * SpawnScale)
         {
             if (!ThePaths.IsRegionLoaded(CurrentNode))
                 return false;
@@ -558,7 +626,7 @@ void CCarCtrl::GenerateRandomCars()
     }
     TimeNextMadDriverChaseCreated -= CTimer::GetTimeStepInSeconds();
 
-    if (NumRandomCars < CAR_GEN_MAX_RANDOM_CARS)
+    if (NumRandomCars < ScaleCarCount(CAR_GEN_MAX_RANDOM_CARS))  // #5824: PC's 45, times Car Spawn Distance squared
     {
         if (CountDownToCarsAtStart)
         {
@@ -654,12 +722,21 @@ void CCarCtrl::GenerateOneRandomCar()
         float LocalCarDensityMultiplier = CarDensityMultiplier;
         if (CCullZones::FewerCars())
             LocalCarDensityMultiplier *= CAR_GEN_FEWER_CARS_MULT;
+        // #5824: both counts times Car Spawn Distance squared (ScaleCarCount), so the cars are as dense as on PC
+        // over the larger area they're kept in
         if (TotalCarsOnMap >=
-            (CCarCtrl::MaxNumberOfCarsInUse * LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway()))
+            ScaleCarCount(CCarCtrl::MaxNumberOfCarsInUse * LocalCarDensityMultiplier *
+                          CPopulation::FindCarMultiplierMotorway()))
             return;
-        if (TotalCarsOnMap >= LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway() *
-                                  (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars +
-                                   CPopCycle::m_NumCops_Cars + CPopCycle::m_NumOther_Cars))
+        if (TotalCarsOnMap >= ScaleCarCount(LocalCarDensityMultiplier * CPopulation::FindCarMultiplierMotorway() *
+                                            (CPopCycle::m_NumDealers_Cars + CPopCycle::m_NumGangs_Cars +
+                                             CPopCycle::m_NumCops_Cars + CPopCycle::m_NumOther_Cars)))
+            return;
+        // and past PC's counts, a car only while the ped pool has room for its driver and passengers and the peds on
+        // foot (Pools.h's NUM_PEDS: a full pool can't make a ped)
+        if (TotalCarsOnMap >= CCarCtrl::MaxNumberOfCarsInUse * LocalCarDensityMultiplier *
+                                  CPopulation::FindCarMultiplierMotorway() &&
+            CPools::GetPedPool().GetNoOfFreeSpaces() < CAR_SPAWN_MIN_FREE_PED_SLOTS)
             return;
     }
 
@@ -789,9 +866,12 @@ void CCarCtrl::GenerateOneRandomCar()
         }
     }
 
+    // #5824: both distances times Car Spawn Distance (GetCarSpawnDistScale; 1 is PC's)
+    const float SpawnScale = GetCarSpawnDistScale();
     if (GenerateCarCreationCoors2(
             PlayerPos, DirX, DirY, RequiredDotProduct, bRequiredInside,
-            TheCamera.GenerationDistMultiplier * CAR_GEN_ONSCREEN_DIST, CAR_GEN_OFFSCREEN_DIST, &Result, &FromNode,
+            TheCamera.GenerationDistMultiplier * CAR_GEN_ONSCREEN_DIST * SpawnScale, CAR_GEN_OFFSCREEN_DIST * SpawnScale,
+            &Result, &FromNode,
             &ToNode, &Fraction, !(CarRating == CARRATING_COPS && FindPlayerWanted()->GetWantedLevel() >= WANTED_LEVEL1),
             false))
     {
@@ -1288,15 +1368,16 @@ void CCarCtrl::GenerateOneRandomCar()
                     if (pNewVehicle->GetIsOnScreen())
                     {
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
+                        // #5824: these and the off-screen test below times Car Spawn Distance, as the creation's
                         if (Dist > (CMaths::Max(CAR_REMOVAL_DIST, (float)pNewVehicle->ExtendedRemovalRange) *
-                                       TheCamera.GenerationDistMultiplier) ||
-                            Dist < TheCamera.GenerationDistMultiplier * CAR_GEN_MIN_ONSCREEN_DIST)
+                                       TheCamera.GenerationDistMultiplier * SpawnScale) ||
+                            Dist < TheCamera.GenerationDistMultiplier * CAR_GEN_MIN_ONSCREEN_DIST * SpawnScale)
                         {
                             delete pNewVehicle;
                             return;
                         }
                         if ((TheCamera.GetPosition() - pNewVehicle->GetPosition()).Magnitude2D() <
-                                TheCamera.GenerationDistMultiplier * CAR_GEN_MIN_CAMERA_DIST ||
+                                TheCamera.GenerationDistMultiplier * CAR_GEN_MIN_CAMERA_DIST * SpawnScale ||
                             bTopDown)
                         {
                             delete pNewVehicle;
@@ -1312,7 +1393,7 @@ void CCarCtrl::GenerateOneRandomCar()
                     {
                         Dist = (PlayerPos - pNewVehicle->GetPosition()).Magnitude2D();
                         if (Dist > (CMaths::Max(pNewVehicle->ExtendedRemovalRange, CAR_REMOVAL_DIST) *
-                                    (1.0f / CAR_REMOVAL_DIST)) * CAR_REMOVAL_DIST_SMALL &&
+                                    (1.0f / CAR_REMOVAL_DIST)) * CAR_REMOVAL_DIST_SMALL * SpawnScale &&
                             !bTopDown)
                         {
                             delete pNewVehicle;
@@ -1990,6 +2071,22 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
         else
         {
             VehicleBoxDeleteSize = CAR_REMOVAL_DIST_SMALL;
+        }
+        // #5824: both times Car Spawn Distance, as the creation distances (the top-down camera's below stays PC's: it
+        // sees as much of the ground whatever the setting)
+        VehicleBoxDeleteSize *= GetCarSpawnDistScale();
+        // and past PC's range a random car may be where the map's collision isn't loaded (CColStore loads it round
+        // the player): one (not a boat) on its physics there (turned round, parking, hit) would fall through the world, so it keeps
+        // PC's range, faded out on screen as any other. Tested one frame in eight for each car (HasCollisionLoaded
+        // walks the collision slots)
+        if (VehicleBoxDeleteSize > CAR_REMOVAL_DIST * TheCamera.GenerationDistMultiplier &&
+            Dist > CAR_REMOVAL_DIST * TheCamera.GenerationDistMultiplier &&
+            pVehicle->GetStatus() == STATUS_PHYSICS && pVehicle->GetVehicleCreatedBy() == RANDOM_VEHICLE &&
+            pVehicle->GetVehicleType() != VEHICLE_TYPE_BOAT &&
+            ((CPools::GetVehiclePool().GetJustIndex(pVehicle) ^ CTimer::m_FrameCounter) & 7) == 0 &&
+            !CColStore::HasCollisionLoaded(pVehicle->GetPosition(), 0))
+        {
+            VehicleBoxDeleteSize = CAR_REMOVAL_DIST * TheCamera.GenerationDistMultiplier;
         }
 
         if (TheCamera.GetMatrix().GetForward().z < -TOP_DOWN_CAM_FORWARD_Z)
@@ -9197,7 +9294,7 @@ void CCarCtrl::GenerateEmergencyServicesCar()
     // Don't create emergency vehicles if there are already too many cars around
     if (NumRandomCars + NumLawEnforcerCars + NumMissionCars + NumParkedCars + NumAmbulancesOnDuty +
             NumFireTrucksOnDuty >
-        MaxNumberOfCarsInUse)
+        ScaleCarCount(MaxNumberOfCarsInUse))  // #5824: times Car Spawn Distance squared
         return;
 
     if (NumAmbulancesOnDuty == 0)

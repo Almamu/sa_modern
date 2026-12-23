@@ -5,6 +5,7 @@
 #include "../Core/General.h"
 #include "../Core/player.h"
 #include "../Core/Pools.h"
+#include "carctrl.h"
 #include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../Collision/Collision.h"
@@ -2422,7 +2423,11 @@ void CPathFind::UpdateStreaming(bool bForceLoad)
 
         if (FindPlayerPed())
         {
-            MarkRegionsForCoors(FindPlayerCoors(), PF_PLAYER_STREAM_RANGE);
+            // #5824: and as far as the cars go with Car Spawn Distance (CCarCtrl::PossiblyRemoveVehicle's range and a
+            // margin), where that's further than PC's 350 m
+            MarkRegionsForCoors(FindPlayerCoors(),
+                                CMaths::Max(PF_PLAYER_STREAM_RANGE,
+                                            CAR_REMOVAL_DIST * CCarCtrl::GetCarSpawnDistScale() + PF_SPAWN_STREAM_MARGIN));
         }
 
         if (gNeedExtraPaths)
