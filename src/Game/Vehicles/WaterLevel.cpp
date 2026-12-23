@@ -3076,9 +3076,8 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
 }
 
 // unlike Android's, PC's inner loop has no n > 0 test around the buffer flush
-// #5781: Main.cpp's, the fog's end while the scene is drawn past the far clip (0 when it isn't)
-extern "C" RwReal _rwFogEndOverride;
-#define WATER_FOG_CELL 32  // the cells the water's fog volumes are cut into then, in metres
+// #5814: the cells the water's fog volumes are cut into, in metres, so each corner takes the scene's fog
+#define WATER_FOG_CELL 64
 
 void CWaterLevel::RenderWaterFog()
 {
@@ -3163,12 +3162,19 @@ void CWaterLevel::RenderWaterFog()
     const Int32 alpha = m_WaterFogCol.alpha;
     volumeDensity = (1.0f - fWaterFogInsideFader) * volumeDensity;
 
-    // #5781: while the scene and the effects are drawn past the far clip (Main.cpp's BeginFarClipBeyondFog), these
-    // unfogged layers would reach past it too and whiten the far water, where PC's far plane cut them at the far clip:
-    // each volume is drawn in cells of WATER_FOG_CELL, and those wholly past the fog's end are left out. 0: PC's, whole
-    const float fogEnd = _rwFogEndOverride;
+    // #5814: the layers are drawn without the scene's fog (CPostEffects' immediate-mode states), so on PC the mist
+    // stayed white out to the far plane, where the water under it is wholly the fog's colour, and ended there in a
+    // straight line against the sky's bottom (the fog's colour too): the dawn mist over the bay seen from a roof, a
+    // white sheet cut off at the far clip. (#5781's guard cut them at the fog's end in 32 m cells, a stepped edge.)
+    // Each volume is now drawn in cells of WATER_FOG_CELL, each corner's alpha taken down by the fog in front of it as
+    // the scene's linear fog takes it (by depth, from the time cycle's fog start to the far clip, which stays the
+    // fog's end with DrawBeyondFarClip), so the mist goes into the fog with the water, and the cells wholly past the
+    // fog's end are left out. Nearer than the fog's start it's PC's
     const CVector camPos = TheCamera.GetPosition();
-    const Int32 cellSize = fogEnd > 0.0f ? WATER_FOG_CELL : 1 << 30;
+    const CVector camForward = TheCamera.GetForward();
+    const float fogStart = CTimeCycle::GetFogStart();
+    const float fogEnd = CTimeCycle::GetFarClip();
+    const Int32 cellSize = WATER_FOG_CELL;
 
     for (Int32 v = 0; v < numWaterFogVolumes; v++)
     {
@@ -3182,17 +3188,23 @@ void CWaterLevel::RenderWaterFog()
                 Int32 maxY = CMaths::Min(cellY + cellSize, ms_WaterFog.maxY[v]);
                 float z = ms_WaterFog.z[v];
 
-                if (fogEnd > 0.0f)
-                {
-                    float dx = CMaths::Max(CMaths::Max(minX - camPos.x, camPos.x - maxX), 0.0f);
-                    float dy = CMaths::Max(CMaths::Max(minY - camPos.y, camPos.y - maxY), 0.0f);
-                    float dz = camPos.z - z;
-                    if (dx * dx + dy * dy + dz * dz > fogEnd * fogEnd)
-                        continue;
-                }
-
                 RwReal fx[6] = {(RwReal)minX, (RwReal)maxX, (RwReal)maxX, (RwReal)minX, (RwReal)maxX, (RwReal)minX};
                 RwReal fy[6] = {(RwReal)minY, (RwReal)minY, (RwReal)maxY, (RwReal)minY, (RwReal)maxY, (RwReal)maxY};
+                // #5814: what the fog leaves of each corner, 1 nearer than its start to 0 at its end
+                Int32 fogAlpha[6];
+                bool bAnyLeft = false;
+                for (int32 i = 0; i < 6; i++)
+                {
+                    float depth = DotProduct(CVector(fx[i], fy[i], z) - camPos, camForward);
+                    float left = 1.0f;
+                    if (depth > fogStart)
+                        left = fogEnd > fogStart ? CMaths::Max(0.0f, (fogEnd - depth) / (fogEnd - fogStart)) : 0.0f;
+                    fogAlpha[i] = (Int32)(alpha * left + 0.5f);
+                    if (fogAlpha[i] > 0)
+                        bAnyLeft = true;
+                }
+                if (!bAnyLeft)
+                    continue;
 
                 for (int32 d = 0; d < volumeDensity; d++)
                 {
@@ -3200,7 +3212,7 @@ void CWaterLevel::RenderWaterFog()
                     {
                         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
                         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
-                                            m_WaterFogCol.blue, alpha);
+                                            m_WaterFogCol.blue, fogAlpha[i]);
                         n++;
 
                         if (n == maxVertices)
