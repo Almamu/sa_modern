@@ -61,6 +61,23 @@
 - **Builds:** the gates (Windows x86 and x64, Linux, macOS arm64; macOS x86_64's runner timed out on Homebrew) and
   the user's Mac (arm64).
 
+- **Traffic lights at the street lamps' range** (the user, testing the drafts: "traffic lights are still drawn
+  too close, can we increase the distance to something like the normal lights?"):
+  - With the scale alone they came on at 111 m (PC's 50 m × 2.22), the street lamps at 222 m (100 m × 2.22).
+  - Their coronas now take the street lamps' 100 m times the scale: `TRAFFIC_LIGHT_CORONA_LAMP_RANGE`, reached
+    from PC's 50 m over `TRAFFIC_LIGHT_CORONA_RANGE_RAMP` (Draw Distance 1.8 to 2.7), so it doesn't jump just past
+    1.8. At 1.8 and below it's PC's.
+  - Nothing else in `CTrafficLights` or `CEntity::PreRender` limits them by distance. Their lit lenses
+    (`CBrightLights`) already reached 60 m × `TheCamera.LODDistMultiplier`, 240 m at 4.0. The walk signs
+    (`CShinyTexts`, 60 m) now scale too. Both pools go from PC's 32 to 128: the drive used at most 18 lenses and 1
+    sign.
+  - The pools of light under them already took the street lamps' 40 m × the scale.
+  - The fog dims them by about a fifth at 222 m on a night with an 800 m far clip.
+  - **Checked:** a scratch probe logged the farthest traffic-light corona drawn with some brightness each frame, on
+    the SF downtown night drive (Vulkan, headless, under the GPU lock). Before: 69 m (p50), 100 m (p90), 108 m
+    (p99). After: 166 m, 211 m and 218 m, at most 220 m. Wiki `images/5777/`: lights-traffic-drive.mp4 (111 m on
+    top, 222 m below) and lights-traffic-range.png.
+
 **Decided**
 - No sa.ini setting: the cost is within the noise.
 - The light pools take the same scale as the coronas, so a lit street's pools reach as far as its lamps.
