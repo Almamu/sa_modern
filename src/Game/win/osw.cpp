@@ -1503,6 +1503,240 @@ static void CheckRendererCrash()
     rendererCrashed = TRUE;  // and the dialog follows, though its "Don't ask again" is checked (DeviceWindowReason)
 }
 
+// ---- the Display Mode (#5808; Frontend_PC.cpp's row, sa.ini's [Display] WindowMode) ----
+//
+// Full Screen is PC's: RenderWare's D3D9 driver's exclusive mode, or the window layer's display mode change for GL and
+// Vulkan (window_win32.cpp). Borderless: a popup over the whole monitor at the desktop's mode, the Resolution's back
+// buffer scaled to it (D3D9: a device in a window, d3d9device.c's _rwD3D9WindowMode; GL and Vulkan: window_win32.cpp's
+// CoverMonitor without the display's change). Windowed: a window with its borders that can be sized, first of the
+// Resolution's size, the game drawn at its client area (D3D9: PC's windowed device, its back buffer following the
+// window; GL and Vulkan: window_win32.cpp's WM_SIZE). A change from the menu or Alt+Enter is shown at once.
+int8 GetWindowMode();
+void ToggleWindowMode();
+extern "C" RwInt32 _rwD3D9WindowMode;
+extern "C" RwBool _rwD3D9ApplyWindowMode(void);
+#if defined(GTASA_RENDER_SETS)
+void PortWindowSetMode(int mode);
+void PortDeviceSetRenderSize(int width, int height);
+#endif
+
+// the window's place while it's a window (its outer rectangle, in pixels), kept in sa.ini as "x,y,width,height"
+// ([Port] WindowRect) when the player has moved or sized it, and taken when it's a window again
+static RECT lastWindowRect;
+static bool lastWindowRectKnown;
+static bool lastWindowRectRead;
+static bool windowedPlaced;
+
+static void ReadWindowRect()
+{
+    char text[64];
+    DWORD type;
+    int x, y, width, height;
+
+    if (lastWindowRectRead)
+        return;
+    lastWindowRectRead = true;
+    memset(text, 0, sizeof(text));
+    if (ReadRegistryValue("WindowRect", text, &type, sizeof(text) - 1) != ERROR_SUCCESS ||
+        sscanf(text, "%d,%d,%d,%d", &x, &y, &width, &height) != 4 || width < 160 || height < 120)
+        return;
+    RECT rect = {x, y, x + width, y + height};
+    // only where a monitor still is
+    if (!MonitorFromRect(&rect, MONITOR_DEFAULTTONULL))
+        return;
+    lastWindowRect = rect;
+    lastWindowRectKnown = true;
+}
+
+// the window's place, if it's a window now (not minimised, maximised or a popup), kept for the next start
+static void NoteWindowRect(HWND window)
+{
+    if (!window || !windowedPlaced || IsIconic(window) || IsZoomed(window) ||
+        (GetWindowLongA(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION)
+        return;
+    RECT rect;
+    GetWindowRect(window, &rect);
+    if (lastWindowRectKnown && EqualRect(&rect, &lastWindowRect))
+        return;
+    lastWindowRect = rect;
+    lastWindowRectKnown = true;
+    char text[64];
+    sprintf(text, "%ld,%ld,%ld,%ld", rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    WriteRegistryString("WindowRect", text);
+}
+
+// A window with its borders (WS_OVERLAPPEDWINDOW), for the D3D9 driver and window_win32.cpp: where it was when it was
+// a window before (this start's, or sa.ini's) unless the mode's size changed, else its client area WIDTH x HEIGHT (no
+// larger than the work area) in the middle of its monitor's work area. A window that is one already stays as it is
+// when its size didn't change (Antialiasing's reset, say)
+static void PlaceWindowed(HWND window, int width, int height, bool sizeChanged, bool wasFullScreen)
+{
+    const DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+    const bool isWindow =
+        windowedPlaced && !wasFullScreen && (GetWindowLongA(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION;
+
+    ReadWindowRect();
+    SetWindowLongA(window, GWL_STYLE, style);
+    if (isWindow && !sizeChanged)
+    {
+        SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
+        return;
+    }
+
+    RECT rect;
+    if (lastWindowRectKnown && !sizeChanged)
+        rect = lastWindowRect;
+    else
+    {
+        MONITORINFO monitor;
+        monitor.cbSize = sizeof(monitor);
+        GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
+        const RECT &work = monitor.rcWork;
+        RECT frame = {0, 0, 0, 0};
+        AdjustWindowRect(&frame, style, FALSE);
+        const int frameWidth = frame.right - frame.left, frameHeight = frame.bottom - frame.top;
+        if (width + frameWidth > work.right - work.left)
+            width = work.right - work.left - frameWidth;
+        if (height + frameHeight > work.bottom - work.top)
+            height = work.bottom - work.top - frameHeight;
+        rect.left = work.left + (work.right - work.left - width - frameWidth) / 2;
+        rect.top = work.top + (work.bottom - work.top - height - frameHeight) / 2;
+        rect.right = rect.left + width + frameWidth;
+        rect.bottom = rect.top + height + frameHeight;
+    }
+    SetWindowPos(window, HWND_NOTOPMOST, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    windowedPlaced = true;
+}
+
+void PlaceGameWindowed(HWND window, int width, int height, bool sizeChanged)
+{
+    PlaceWindowed(window, width, height, sizeChanged, false);
+}
+
+// Borderless with the D3D9 driver: a popup over the whole monitor (the GL and Vulkan windows are window_win32.cpp's)
+static void PlaceGameBorderless(HWND window)
+{
+    MONITORINFO monitor;
+    monitor.cbSize = sizeof(monitor);
+    GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &monitor);
+    SetWindowLongA(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+    SetWindowPos(window, HWND_TOP, monitor.rcMonitor.left, monitor.rcMonitor.top,
+                 monitor.rcMonitor.right - monitor.rcMonitor.left, monitor.rcMonitor.bottom - monitor.rcMonitor.top,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+}
+
+// the game drawn at WIDTH x HEIGHT: the GL and Vulkan back buffer, the camera (rsCAMERASIZE: RsGlobal's screen size)
+// and what's sized from it, as CSettings__SetCurrentVideoMode does after a mode change
+static void ResizeRender(RwInt32 width, RwInt32 height)
+{
+    if (!bRWInitialised || width <= 0 || height <= 0)
+        return;
+#if defined(GTASA_RENDER_SETS)
+    if (activeRenderer != 0)
+        PortDeviceSetRenderSize(width, height);
+#endif
+    RwRect rect = {0, 0, width, height};
+    RsEventHandler(rsCAMERASIZE, &rect);
+    CPostEffects::m_HeatHazeFXTypeLast = -1;
+    CPostEffects::SetupBackBufferVertex();
+    CPostEffects::DoScreenModeDependentInitializations();  // the filters' draw buffer (ms_imf) with it
+}
+
+// the game's size in the display mode: a window's client area, else the mode's
+static void ResizeRenderForMode(int32 Mode)
+{
+    RwVideoMode vm;
+    if (Mode == WINDOW_MODE_WINDOWED)
+    {
+        RECT client;
+        GetClientRect((HWND)PSGLOBAL(hWnd), &client);
+        ResizeRender(client.right, client.bottom);
+    }
+    else if (RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode()))
+        ResizeRender(vm.width, vm.height);
+}
+
+// psSelectDevice, before the mode is set and the device made: the saved display mode, for the renderer's start. A
+// window for the D3D9 driver is placed first, so the device's back buffer (its client area) and the camera, made at
+// RsGlobal's screen size, are its size (window_win32.cpp places GL's and Vulkan's when the mode is set)
+static void SetStartWindowMode(const RwVideoMode &vm)
+{
+    _rwD3D9WindowMode = GetWindowMode();
+#if defined(GTASA_RENDER_SETS)
+    if (activeRenderer != 0)
+        PortWindowSetMode(GetWindowMode());
+#endif
+    if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_WINDOWED && (vm.flags & rwVIDEOMODEEXCLUSIVE))
+        PlaceGameWindowed((HWND)PSGLOBAL(hWnd), vm.width, vm.height, false);
+    // Borderless: its popup over the monitor, which the device's back buffer (the mode's) is presented into
+    else if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_BORDERLESS && (vm.flags & rwVIDEOMODEEXCLUSIVE))
+        PlaceGameBorderless((HWND)PSGLOBAL(hWnd));
+}
+
+// psSelectDevice, the mode set: a window's game is its client area's size (RsGlobal's screen size, the camera's)
+static void SetStartScreenSize()
+{
+    RECT client;
+
+    if (GetWindowMode() != WINDOW_MODE_WINDOWED || !GetClientRect((HWND)PSGLOBAL(hWnd), &client) || client.right <= 0 ||
+        client.bottom <= 0)
+        return;
+    RsGlobal.screenWidth = client.right;
+    RsGlobal.screenHeight = client.bottom;
+}
+
+// WinMain, RenderWare started: the window for the display mode (PC made it a popup for its exclusive mode)
+static void PlaceStartWindow()
+{
+    HWND window = (HWND)PSGLOBAL(hWnd);
+    RwVideoMode vm;
+
+    if (activeRenderer == 0 && RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode()))
+    {
+        if (GetWindowMode() == WINDOW_MODE_BORDERLESS)
+            PlaceGameBorderless(window);
+        else if (GetWindowMode() == WINDOW_MODE_WINDOWED)
+            PlaceGameWindowed(window, vm.width, vm.height, false);
+    }
+    ResizeRenderForMode(GetWindowMode());
+}
+
+// Frontend_PC.cpp's SetWindowMode (the row, Alt+Enter): the new display mode shown at once
+void ApplyWindowMode(int32 Mode)
+{
+    HWND window = (HWND)PSGLOBAL(hWnd);
+    RwVideoMode vm;
+
+    NoteWindowRect(window);  // a window's place, before it's a window no more
+    if (!bRWInitialised)
+        return;
+#if defined(GTASA_RENDER_SETS)
+    if (activeRenderer != 0)
+    {
+        PortWindowSetMode(Mode);
+        ResizeRenderForMode(Mode);
+        return;
+    }
+#endif
+    _rwD3D9WindowMode = Mode;
+    if (Mode == WINDOW_MODE_FULL_SCREEN)
+    {
+        // PC's popup, which the exclusive device covers the monitor with
+        SetWindowLongA(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        SetWindowPos(window, NULL, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    }
+    _rwD3D9ApplyWindowMode();
+    if (RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode()))
+    {
+        if (Mode == WINDOW_MODE_BORDERLESS)
+            PlaceGameBorderless(window);
+        else if (Mode == WINDOW_MODE_WINDOWED)
+            PlaceWindowed(window, vm.width, vm.height, false, true);  // where it was (the device's reset sized it)
+    }
+    ResizeRenderForMode(Mode);
+}
+
 // From WinMain, before RenderWare starts: the saved renderer's driver
 static void SelectSavedRenderer()
 {
@@ -2247,6 +2481,8 @@ RwBool psSelectDevice()
 
     FrontEndMenuManager.CurrentOption = 0;
 
+    SetStartWindowMode(vm);  // the Display Mode (#5808), which the device starts in
+
     if (!RwEngineSetVideoMode(GcurSelVM))
         return FALSE;
 
@@ -2263,6 +2499,7 @@ RwBool psSelectDevice()
         RsGlobal.screenHeight = vm.height;
         PSGLOBAL(fullScreen) = TRUE;
     }
+    SetStartScreenSize();  // a window's (#5808)
 
     RwD3D9EngineSetMultiSamplingLevels(FrontEndMenuManager.m_PrefsAntiAliasing);
 
@@ -3881,6 +4118,15 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
     {
         RwRect rect;
 
+        // the Display Mode's Borderless with the D3D9 driver (#5808): the popup is the monitor's size, the game the
+        // mode's (window_win32.cpp does the same for GL and Vulkan)
+        if (activeRenderer == 0 && _rwD3D9WindowMode == WINDOW_MODE_BORDERLESS && wParam != SIZE_MINIMIZED)
+        {
+            RwVideoMode vm;
+            if (RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode()) && (vm.flags & rwVIDEOMODEEXCLUSIVE))
+                lParam = MAKELPARAM(vm.width, vm.height);
+        }
+
         rect.x = 0;
         rect.y = 0;
         rect.w = LOWORD(lParam);
@@ -3889,6 +4135,11 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
         if (bRWInitialised && rect.h > 0 && rect.w > 0)
         {
             RsEventHandler(rsCAMERASIZE, &rect);
+            // a window sized (#5808, the Display Mode's Windowed; maximised, or sized by the system): the post
+            // effects' front buffer at its new size too, as WM_SIZING's drag has it
+            CPostEffects::m_HeatHazeFXTypeLast = -1;
+            CPostEffects::SetupBackBufferVertex();
+            CPostEffects::DoScreenModeDependentInitializations();
 
             if (rect.w == LOWORD(lParam) || rect.h == HIWORD(lParam))
             {
@@ -4024,6 +4275,14 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
     {
         RsKeyCodes ck;
 
+        // Alt+Enter (#5808): a window or full screen again (Frontend_PC.cpp's ToggleWindowMode), not the game's Enter
+        if (message == WM_SYSKEYDOWN && wParam == VK_RETURN && (lParam & (1 << 29)))
+        {
+            if (!(lParam & (1 << 30)))
+                ToggleWindowMode();
+            return 0;
+        }
+
         if (gtaTranslateKey(&ck, lParam, (UINT)wParam))
         {
             RsKeyboardEventHandler(rsKEYDOWN, &ck);
@@ -4045,6 +4304,9 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
     case WM_SYSKEYUP:
     {
         RsKeyCodes ck;
+
+        if (message == WM_SYSKEYUP && wParam == VK_RETURN && (lParam & (1 << 29)))
+            return 0;  // Alt+Enter's (#5808)
 
         if (gtaTranslateKey(&ck, lParam, (UINT)wParam))
         {
@@ -4149,6 +4411,17 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
     case WM_WINDOWPOSCHANGED:
     case WM_DISPLAYCHANGE:
         ClipCursorToGameWindow(false);
+        break;
+
+    // the Display Mode's Windowed (#5808): where the player put the window, kept for the next start
+    case WM_EXITSIZEMOVE:
+        NoteWindowRect(window);
+        break;
+
+    // Alt+Enter's character: no beep (DefWindowProcA's for a menu key it doesn't know)
+    case WM_SYSCHAR:
+        if (wParam == '\r')
+            return 0;
         break;
 
     case WM_USER + 13:
@@ -4379,7 +4652,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
                          SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
         }
     }
-    else
+    else if (GetWindowMode() == WINDOW_MODE_FULL_SCREEN)  // the Display Mode's others (#5808): PlaceStartWindow
     {
         SetWindowLongA((HWND)PSGLOBAL(hWnd), GWL_STYLE, WS_POPUP);
         SetWindowPos((HWND)PSGLOBAL(hWnd), NULL, 0, 0, 0, 0,
@@ -4401,6 +4674,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
 
         RsEventHandler(rsCAMERASIZE, &rect);
     }
+
+    // the window in the Display Mode (#5808), and the game drawn at its size
+    if (GetWindowMode() != WINDOW_MODE_FULL_SCREEN)
+        PlaceStartWindow();
 
     SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 0, 0, SPIF_SENDCHANGE);
     SystemParametersInfoA(SPI_SETPOWEROFFACTIVE, 0, 0, SPIF_SENDCHANGE);

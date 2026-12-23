@@ -85,6 +85,15 @@ RwBool _rwD3D9RasterShowRaster(void *raster, void *inOut, RwInt32 flags);
 RwBool _rwD3D9LightsEqual(const D3DLIGHT9 *light0, const D3DLIGHT9 *light1);
 static void D3D9SetPresentParameters(const D3DDISPLAYMODE *mode, RwUInt32 flags, D3DFORMAT adapterFormat);
 
+/* sa_modern's Display Mode (#5808, not RenderWare's): how a full-screen (exclusive) mode is shown, set by osw.cpp
+   (ApplyWindowMode) before the device starts and at a change. 0 PC's exclusive full screen; 1 borderless: a device in a
+   window (osw.cpp's popup over the monitor at the desktop's mode), its back buffer the mode's size, presented scaled
+   to the window with its aspect kept; 2 windowed: a device in a window (osw.cpp's, with its borders), its back buffer
+   the window's client area, which follows the window's size as PC's windowed device did */
+RwInt32 _rwD3D9WindowMode;
+RwBool _rwD3D9ApplyWindowMode(void);
+static void D3D9WindowModeClientRect(RECT *rect);
+
 
 /* Globals defined in the SDK's object, declared here in the order the file had them (the ones with a value are defined
    below, in the order of the file's .data) */
@@ -365,6 +374,7 @@ D3D9DeviceSystemStart(void *out __RWUNUSED__, void *inOut __RWUNUSED__, RwInt32 
         RECT rect;
 
         GetClientRect(WindowHandle, &rect);
+        D3D9WindowModeClientRect(&rect);
 
         _RwD3D9AdapterInformation.mode.Width = rect.right;
         _RwD3D9AdapterInformation.mode.Height = rect.bottom;
@@ -712,7 +722,7 @@ D3D9SetPresentParameters(const D3DDISPLAYMODE *mode, RwUInt32 flags, D3DFORMAT a
 {
     D3DFORMAT format;
 
-    if (flags & rwVIDEOMODEEXCLUSIVE)
+    if ((flags & rwVIDEOMODEEXCLUSIVE) && _rwD3D9WindowMode == 0)
     {
         /* Full screen */
         format = mode->Format;
@@ -753,6 +763,13 @@ D3D9SetPresentParameters(const D3DDISPLAYMODE *mode, RwUInt32 flags, D3DFORMAT a
         /* 0 takes the window's size, so an empty window gets 1 */
         Present.BackBufferWidth = (rect.right - rect.left) == 0;
         Present.BackBufferHeight = (rect.bottom - rect.top) == 0;
+
+        /* the Display Mode's Borderless (#5808): a full-screen mode's size, which the present scales to the window */
+        if ((flags & rwVIDEOMODEEXCLUSIVE) && _rwD3D9WindowMode == 1)
+        {
+            Present.BackBufferWidth = mode->Width;
+            Present.BackBufferHeight = mode->Height;
+        }
 
         format = adapterFormat;
     }
@@ -1835,6 +1852,7 @@ _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags)
         RwBool restored;
 
         GetClientRect(WindowHandle, &rect);
+        D3D9WindowModeClientRect(&rect);
 
         if (!rect.right || !rect.bottom || IsIconic(WindowHandle))
         {
@@ -2274,6 +2292,12 @@ RwD3D9ChangeVideoMode(RwInt32 modeIndex)
             SetWindowPos(WindowHandle, NULL, rect.left, rect.bottom, rect.right - rect.left,
                          rect.bottom - rect.top, SWP_NOMOVE | SWP_NOZORDER);
         }
+        else if (_rwD3D9WindowMode == 1 && (DisplayModes[modeIndex].flags & rwVIDEOMODEEXCLUSIVE))
+        {
+            /* Borderless (#5808): osw.cpp's popup over the monitor; the back buffer is the mode's size */
+            _RwD3D9AdapterInformation.mode.Width = Present.BackBufferWidth;
+            _RwD3D9AdapterInformation.mode.Height = Present.BackBufferHeight;
+        }
         else
         {
             SetWindowLong(WindowHandle, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
@@ -2552,6 +2576,7 @@ _rwD3D9CameraBeginUpdate(void *out __RWUNUSED__, void *cameraIn, RwInt32 in __RW
     else
     {
         GetClientRect(WindowHandle, &rect);
+        D3D9WindowModeClientRect(&rect);
 
         if (!rect.right || !rect.bottom || IsIconic(WindowHandle))
         {
@@ -2809,6 +2834,60 @@ _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__, RwInt32 flags)
     if (rasExt->swapChain != NULL)
     {
         hr = IDirect3DSwapChain9_Present(rasExt->swapChain, NULL, NULL, NULL, NULL, 0);
+    }
+    else if (_rwD3D9WindowMode == 1 && Present.Windowed && Present.BackBufferWidth && Present.BackBufferHeight)
+    {
+        /* Borderless (#5808): the mode's back buffer scaled to the window, its aspect kept, the rest black */
+        RECT client, dest;
+
+        GetClientRect(WindowHandle, &client);
+        dest = client;
+        if ((RwInt64)client.right * Present.BackBufferHeight > (RwInt64)client.bottom * Present.BackBufferWidth)
+        {
+            RwInt32 width = (RwInt32)((RwInt64)client.bottom * Present.BackBufferWidth / Present.BackBufferHeight);
+
+            dest.left = (client.right - width) / 2;
+            dest.right = dest.left + width;
+        }
+        else
+        {
+            RwInt32 height = (RwInt32)((RwInt64)client.right * Present.BackBufferHeight / Present.BackBufferWidth);
+
+            dest.top = (client.bottom - height) / 2;
+            dest.bottom = dest.top + height;
+        }
+
+        hr = IDirect3DDevice9_Present(_RwD3DDevice, NULL, &dest, NULL, NULL);
+
+        if (dest.left > 0 || dest.top > 0)
+        {
+            HDC dc = GetDC(WindowHandle);
+
+            if (dc)
+            {
+                HBRUSH black = (HBRUSH)GetStockObject(BLACK_BRUSH);
+                RECT bar = client;
+
+                if (dest.left > 0)
+                {
+                    bar.right = dest.left;
+                    FillRect(dc, &bar, black);
+                    bar.left = dest.right;
+                    bar.right = client.right;
+                    FillRect(dc, &bar, black);
+                }
+                else
+                {
+                    bar.bottom = dest.top;
+                    FillRect(dc, &bar, black);
+                    bar.top = dest.bottom;
+                    bar.bottom = client.bottom;
+                    FillRect(dc, &bar, black);
+                }
+
+                ReleaseDC(WindowHandle, dc);
+            }
+        }
     }
     else
     {
@@ -3707,4 +3786,42 @@ rwD3D9DeviceRestoreCallBack
 _rwD3D9DeviceGetRestoreCallback(void)
 {
     return D3D9RestoreDeviceCallback;
+}
+
+/* The Display Mode's Borderless (#5808): the window's client area as the device sees it, the back buffer's size, so
+   _rwD3D9CameraBeginUpdate doesn't take the monitor-sized window for a resize to make the back buffer follow (as it
+   does for a windowed device, PC's) */
+static void
+D3D9WindowModeClientRect(RECT *rect)
+{
+    if (_rwD3D9WindowMode == 1 && Present.Windowed && rect->right && rect->bottom && Present.BackBufferWidth &&
+        Present.BackBufferHeight && (_RwD3D9AdapterInformation.flags & rwVIDEOMODEEXCLUSIVE))
+    {
+        rect->right = Present.BackBufferWidth;
+        rect->bottom = Present.BackBufferHeight;
+    }
+}
+
+/* osw.cpp's ApplyWindowMode (#5808), _rwD3D9WindowMode set: the device reset for the current mode in the new display
+   mode, as a change to it from another mode is */
+RwBool
+_rwD3D9ApplyWindowMode(void)
+{
+    RwInt32 mode = _RwD3D9CurrentModeIndex;
+
+    if (!SystemStarted || mode < 0)
+    {
+        return FALSE;
+    }
+
+    _RwD3D9CurrentModeIndex = -1;
+    if (!RwD3D9ChangeVideoMode(mode))
+    {
+        _RwD3D9CurrentModeIndex = mode;
+        return FALSE;
+    }
+
+    /* a failed reset went back to the old one, and left the index unset */
+    _RwD3D9CurrentModeIndex = mode;
+    return TRUE;
 }

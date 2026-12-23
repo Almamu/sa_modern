@@ -291,6 +291,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Renderer", "The renderer: d3d9, opengl or vulkan on Windows; gles2 or vulkan on Linux; metal on macOS"},
     {"Display", "Display", "The display (adapter) the game opens on: 0 the first, 1 the second..."},
     {"Display", "Resolution", "The screen's size and colour depth: <width>x<height>x<depth>, one the display has"},
+    {"Display", "WindowMode",
+     "fullscreen (the default), borderless (the whole monitor at the desktop's mode, the Resolution scaled to it) or"
+     " windowed (a window that can be sized, first of the Resolution's size)"},
     {"Display", "SkipDeviceWindow",
      "1 starts without the device selection window (its \"Don't ask again\"), 0 shows it at every start"},
     {"Display", "FrameLimit", "Frames a second at most: 25, 30, 60, 90, 120, 140, 300, or 0 for no limit"},
@@ -464,6 +467,7 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Port", "RendererStarting", NULL},
     {"Port", "CrashReportShown", NULL},
     {"Port", "ImportedVideoMode", NULL},
+    {"Port", "WindowRect", NULL},
 };
 const int NUM_USER_SETTINGS_KEYS = sizeof(UserSettingsKeys) / sizeof(UserSettingsKeys[0]);
 
@@ -1175,6 +1179,7 @@ const NamedKey NamedKeys[] = {
     {"Adapter", "Display", "Display", false, NamedKey::NUMBER, 0, 63, NULL},  // the Windows exes'
     {"Display", "Display", "Display", false, NamedKey::NUMBER, 0, 63, NULL},  // the ports'
     {"VideoMode", "Display", "Resolution", false, NamedKey::TEXT, 0, 0, NULL},
+    {"WindowMode", "Display", "WindowMode", false, NamedKey::TEXT, 0, 0, "fullscreen"},  // #5808
     {"SkipDeviceWindow", "Display", "SkipDeviceWindow", false, NamedKey::BOOL, 0, 1, "0"},
     {"FrameLimit", "Display", "FrameLimit", false, NamedKey::NUMBER, 0, 1000, NULL},
     {"AllowTearing", "Display", "VerticalSync", true, NamedKey::BOOL, 0, 1, "1"},
@@ -1220,6 +1225,7 @@ const NamedKey NamedKeys[] = {
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0, 0, NULL},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0, 0, NULL},
+    {"WindowRect", "Port", "WindowRect", false, NamedKey::TEXT, 0, 0, NULL},  // #5808: the window's place
 };
 
 const NamedKey *FindNamed(const char *name)

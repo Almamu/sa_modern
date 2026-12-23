@@ -579,6 +579,63 @@ extern "C" void CSettings__SetCurrentVideoMode(RwInt32 Mode)
     CPostEffects::SetupBackBufferVertex();
 }
 
+int8 GetWindowMode();  // Frontend_PC.cpp's Display Mode row (#5808), sa.ini's WindowMode
+void SetWindowMode(int8 Mode);
+void ToggleWindowMode();
+
+// the game drawn at a window's size (#5808): the device's back buffer, the camera (rsCAMERASIZE, which sets RsGlobal's
+// screen size) and what's sized from it, as CSettings__SetCurrentVideoMode does after a mode change
+static void ResizeRender(int width, int height)
+{
+    PortDeviceSetRenderSize(width, height);
+    RwRect rect = {0, 0, width, height};
+    RsEventHandler(rsCAMERASIZE, &rect);
+    CPostEffects::m_HeatHazeFXTypeLast = -1;
+    CPostEffects::SetupBackBufferVertex();
+    // the filters' quad and draw buffer (ms_imf), which keep the old front buffer otherwise: the colour filter
+    // blended an old frame over the new one, as the menu's resolution does after its change
+    CPostEffects::DoScreenModeDependentInitializations();
+    if (getenv("GTASA_PORT_TRACE"))
+        PortLogInfo("port: drawn at the window's %dx%d\n", width, height);
+}
+
+// Frontend_PC.cpp's Display Mode row (#5808), its Alt+Enter and its sa.ini value: the window layer shows the mode in
+// it at once (window_sdl2.cpp's PortWindowSetMode), and the game draws at the mode's size again when it's no longer a
+// window
+void ApplyWindowMode(int32 Mode)
+{
+    PortWindowSetMode(Mode);
+    RwVideoMode vm;
+    if (Mode != PORT_WINDOW_WINDOWED && bRWInitialised &&
+        RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode()) && vm.width > 0 && vm.height > 0)
+        ResizeRender(vm.width, vm.height);
+}
+
+// sa.ini's [Port] WindowRect (#5808): the window's place, "x,y,width,height", kept at the end, taken at the start
+static const char WINDOW_RECT_SECTION[] = "GTA:San Andreas";  // SETTINGS_SECTION, below
+static const char WINDOW_RECT_SETTING[] = "WindowRect";
+
+static void ReadWindowRect()
+{
+    char text[64] = "";
+    int x, y, width, height;
+    if (PortSettingsGetString(WINDOW_RECT_SECTION, WINDOW_RECT_SETTING, text, sizeof(text)) &&
+        sscanf(text, "%d,%d,%d,%d", &x, &y, &width, &height) == 4)
+        PortWindowSetPlacement(x, y, width, height);
+}
+
+static void SaveWindowRect()
+{
+    int x, y, width, height;
+    if (!PortWindowGetPlacement(&x, &y, &width, &height))
+        return;
+    char text[64];
+    snprintf(text, sizeof(text), "%d,%d,%d,%d", x, y, width, height);
+    char saved[64] = "";
+    if (!PortSettingsGetString(WINDOW_RECT_SECTION, WINDOW_RECT_SETTING, saved, sizeof(saved)) || strcmp(saved, text))
+        PortSettingsSetString(WINDOW_RECT_SECTION, WINDOW_RECT_SETTING, text);
+}
+
 RwUInt8 isCurrentModeFullscreen()
 {
     RwVideoMode vm;
@@ -1705,10 +1762,17 @@ static void HandleEvent(const PortEvent &event)
         windowMinimised = event.down;
         break;
     case PORT_EVENT_RESIZE:
-        if (bRWInitialised && event.x > 0 && event.y > 0) {
-            RwRect rect = {0, 0, event.x, event.y};
-            RsEventHandler(rsCAMERASIZE, &rect);
-        }
+        // a window's new size in pixels (#5808, the Display Mode's Windowed): the back buffer, the camera and the post
+        // effects' front buffer at it, as CSettings__SetCurrentVideoMode sizes them for a new mode
+        if (bRWInitialised && event.x > 0 && event.y > 0)
+            ResizeRender(event.x, event.y);
+        break;
+    case PORT_EVENT_TOGGLE_WINDOW:
+        // Alt+Enter (#5808), or a test's "windowmode <n>"
+        if (event.key < 0)
+            ToggleWindowMode();
+        else
+            SetWindowMode((int8)event.key);
         break;
     case PORT_EVENT_KEY: {
         RsKeyCodes ck = (RsKeyCodes)event.key;
@@ -2011,6 +2075,9 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // the Display Mode (#5808) and the window's place from before, which the first mode is shown in
+    PortWindowSetMode(GetWindowMode());
+    ReadWindowRect();
     PSGLOBAL(hWnd) = PortWindowCreate(RsGlobal.appName, RsGlobal.screenWidth, RsGlobal.screenHeight, false);
     // no window for the renderer (no GL path worked, or SDL can't make a Vulkan window): said, and out (#4745)
     if (!PSGLOBAL(hWnd)) {
@@ -2254,6 +2321,7 @@ int main(int argc, char **argv)
     if (gGameState > GS_INIT_ONCE)
         AudioEngine.Shutdown();
     FreeVideoModeList();
+    SaveWindowRect();
     RsEventHandler(rsRWTERMINATE, NULL);
     PortWindowDestroy();
     RsEventHandler(rsTERMINATE, NULL);
