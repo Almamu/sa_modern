@@ -23,9 +23,9 @@ for the user to test first.
 - Display > Graphics' first row is now **Draw Distance** (`FED_DDP`), which opens a page of the same name in both menu
   styles (the PS2 style's sub-pages list has it): PC's Draw Distance slider (moved off Graphics, its gta_sa.set value
   and behaviour unchanged), **Car Spawn Distance** (`FED_CSD`) and **Pedestrian Spawn Distance** (`FED_PSD`, "PED SPAWN
-  DISTANCE": the long form ran into the value column in PC's style), 100% to 200% in steps of 25. Back returns to
+  DISTANCE": the long form ran into the value column in PC's style), 100% to 300% in steps of 25 (300% the user's later request: "can we go to 300% too?"). Back returns to
   Graphics' row. No Restore Defaults (as Graphics since #5817). Texts: sa_data_files#22, pinned.
-- sa.ini `[Display] CarSpawnDistance` and `PedSpawnDistance` (1.00 to 2.00, default 1.00), read once, written by the
+- sa.ini `[Display] CarSpawnDistance` and `PedSpawnDistance` (1.00 to 3.00, default 1.00), read once, written by the
   rows at once, used from the next frame.
 - `CCarCtrl::GetCarSpawnDistScale`: every car distance above times it (the top-down camera's 70 m stays), the road
   walk's nodes and length too, the vehicles' drawn distance, the parked cars' range (past PC's only while 30 vehicle
@@ -33,8 +33,8 @@ for the user to test first.
 - `CPopulation::PedCreationDistMultiplier` is times `GetPedSpawnDistScale`, so every ped creation and removal
   distance (gangs, attractors, the too-close-on-screen tests) follows; the peds' drawn distance too.
 - Counts: times the scale squared (the area of the ring), so the density per area is PC's: `ScaleCarCount` for the
-  car limits (to 60 cars on the roads), `ScalePedCount` for the ped limits and the popcycle's per-kind ped numbers (to
-  100). Because PC counts car occupants as peds, `ScalePedCount` counts the population's peds in vehicles each frame
+  car limits (to 70 cars on the roads), `ScalePedCount` for the ped limits and the popcycle's per-kind ped numbers (to
+  110). Because PC counts car occupants as peds, `ScalePedCount` counts the population's peds in vehicles each frame
   and scales only the on-foot share: what PC would have in cars is those in cars now over the car scale squared, the
   rest is on foot and gets the ped scale squared, then the occupants are added back. At 1 and 1 every count is PC's.
 - Limits: the scales only reach as far as what's drawn (the removal distance within the time cycle's far clip and the
@@ -45,14 +45,17 @@ for the user to test first.
 **Learned.**
 
 - PC's cars never followed Draw Distance: at 4.0 the city is drawn a kilometre out and the traffic ends at 160-212 m.
-- 2.0 is the most the path streaming covers without loading more regions (350 m, the removal range at 2.0 is 340 m),
-  and the vehicle and ped pools (110, 140) without changing PC's pool sizes (saves keep pool handles).
-- The ped pool is the real limit: at 2.0/2.0 downtown, 69 peds (35 cars' occupants among them) of 140.
+- The vehicle and ped pools (110, 140) stay PC's: the saves (and the scripts' variables in them) hold pool handles, so
+  a slot past PC's could make a save PC can't load. They are the real limit: the counts reach their ceilings (70 cars,
+  110 peds) from about 1.9, so at 3.0 the extra ring is sparser than PC's density. The task and event pools fill with
+  the peds (a full one is a crash: New returns NULL) and aren't saved: 1500 and 600 (PC 500, 200).
+- At 3.0 the cars go to 510 m: the paths load within the removal range + 30 m (540 m: up to 3x3 of the 750 m regions
+  instead of PC's 2x2).
 
 **Checked.** The x86-64 Linux port, Vulkan on the RX 5700 XT, 1280x720, the user's sa.ini (Draw Distance 4), a copy of
 the user's first save, a scratch scene hook (fixed camera, noon, clear, the population on) logging counts, the frame
 rate and when each random car or ped starts or stops being drawn. Numbers in pull request #5824. The menu in both
 styles at 2560x1440 and 1280x720 (Spanish, German). macOS (arm64) built on the user's Mac.
 
-**Next.** The user tests it (draft). Higher than 2.0 would need larger vehicle and ped pools, whose handles are in the
-saves and the scripts' variables, and the path streaming radius.
+**Next.** The user tests it (draft). Keeping PC's density past about 1.9 would need larger vehicle and ped pools, whose
+handles are in the saves and the scripts' variables.
