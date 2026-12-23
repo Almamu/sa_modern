@@ -958,11 +958,14 @@ Int32 CClouds::VolumetricClouds_Create(CVector *pPos)
     return -1;
 }
 
+extern "C" RwReal _rwFogEndOverride;  // Main.cpp
+
 float CClouds::VolumetricCloudsGetMaxDistance()
 {
     // not Android's CMaths::Min(farPlane, 600.0f): the asm loads 600 first and keeps a copy of farPlane
     float maxDistance = VOLUMETRIC_CLOUD_MAX_DIST;
-    float farPlane = RwCameraGetFarClipPlane(Scene.camera);
+    // #5781: the fog's end, PC's far clip, while the effects are drawn past it (Main.cpp's BeginFarClipBeyondFog)
+    float farPlane = _rwFogEndOverride > 0.0f ? _rwFogEndOverride : RwCameraGetFarClipPlane(Scene.camera);
 
     if (farPlane < maxDistance)
         maxDistance = farPlane;

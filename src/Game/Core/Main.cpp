@@ -526,8 +526,12 @@ void TheGame()
 // moved as the camera turned (#5781: downtown SF from the Doherty garage at night). PC had the cut too: its far plane
 // is the fog's end. Nothing more is scanned or drawn: the render lists are built from the far clip as before, and the
 // far plane goes as far as the farthest of them reaches (CRenderer::ms_fFarthestDrawn, their distance plus their bound
-// radius) and FAR_CLIP_BEYOND_FOG_MARGIN more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. Within the scene
-// only: the effects and the 2D drawn after it have PC's far plane and fog
+// radius) and FAR_CLIP_BEYOND_FOG_MARGIN more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. The effects drawn
+// after the scene (coronas, particles, the water's fog, the glass, the first-person vehicle) keep that far plane, as
+// they depth-test against the scene's depth: drawn with PC's, a lamp's corona came out tens of metres deeper than the
+// scene had it and hid behind the hill or building behind its lamp. CSprite's own depth (its Im2D sprites' screen z)
+// takes the same far plane (CSprite::ms_fDepthFarClipZ). Their fog ends at the far clip too, and the volumetric clouds
+// reach only as far as it (CClouds::VolumetricCloudsGetMaxDistance); the motion blur and the 2D after them have PC's
 #define FAR_CLIP_BEYOND_FOG_MARGIN 10.0f
 // the map's largest bound radius is 331 m (model 4315, the seabed tile sbseabed_CN03, over the building pool), and an
 // entity is drawn while its centre is within the far clip plus its radius, so the farthest drawn reaches at most twice
@@ -561,6 +565,7 @@ static void BeginFarClipBeyondFog()
     beyond = CMaths::Min(beyond + FAR_CLIP_BEYOND_FOG_MARGIN, FAR_CLIP_BEYOND_FOG_MOST);
     _rwFogEndOverride = farClip;
     RwCameraSetFarClipPlane(Scene.camera, farClip + beyond);
+    CSprite::ms_fDepthFarClipZ = farClip + beyond;  // the coronas' and the other sprites' depth
     // the drivers build the projection when the camera's update begins: again, so the whole scene is drawn with this
     // far plane (CRenderer::RenderEverythingBarRoads begins it again for the LODs' z shift, and a scene drawn half with
     // one far plane and half with another doesn't depth-test right: a wall drawn with one and the night windows laid
@@ -576,6 +581,7 @@ static void EndFarClipBeyondFog()
         return;
     RwCameraSetFarClipPlane(Scene.camera, _rwFogEndOverride);
     _rwFogEndOverride = 0.0f;
+    CSprite::ms_fDepthFarClipZ = 0.0f;
     RwCameraEndUpdate(Scene.camera);
     RwCameraBeginUpdate(Scene.camera);
     RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
@@ -1065,12 +1071,13 @@ void Idle(void *param)
         // #5781: the scene is drawn as far as the farthest thing in it reaches, with the fog still whole at the far clip
         BeginFarClipBeyondFog();
         RenderScene();
-        EndFarClipBeyondFog();
 
         CVisibilityPlugins::RenderWeaponPedsForPC();
         CVisibilityPlugins::ResetWeaponPedsForPC();
 
         RenderEffects();
+        // #5781: after the effects, which depth-test against the scene, so they have the far plane its depth has
+        EndFarClipBeyondFog();
 
         if ((TheCamera.GetBlurType() == 0 || TheCamera.GetBlurType() == 2) && TheCamera.m_ScreenReductionPercentage > 0.0f)
             TheCamera.SetMotionBlurAlpha(150);
