@@ -22,6 +22,8 @@ struct EntityInfo;
 #define MAX_LOD_RENDER_LIST 8192  // ours
 #define MAX_VISIBLE_SUPERLOD_PTRS 50  // real name unknown
 #define MAX_INVISIBLE_ENTITY_PTRS 150  // real name unknown
+// new (#5777): ms_aLightOnlyEntityPtrs' size, the traffic lights past their poles' draw range whose lights still show
+#define MAX_LIGHT_ONLY_ENTITY_PTRS 512
 
 class CRenderer
 {
@@ -58,6 +60,9 @@ public:
     // #5783: sa.ini's [Display] DrawDistanceToFog, Display > Graphics' Draw Into Fog row
     static bool GetDrawToFog();
     static void SetDrawToFog(bool on);
+    // new (#5777): the map's lights' ranges with the Draw Distance setting; Renderer.cpp has their comment
+    static float GetLightRangeScale();
+    static float GetFogVisibility(float dist);
 protected:
     static int32 ms_nNoOfVisibleEntities;
     static int32 ms_nNoOfVisibleLods;
@@ -67,6 +72,10 @@ protected:
     static CEntity *ms_aVisibleLodPtrs[MAX_VISIBLE_LOD_PTRS];
     static CEntity *ms_aVisibleSuperLodPtrs[MAX_VISIBLE_SUPERLOD_PTRS];
     static CEntity *ms_aInVisibleEntityPtrs[MAX_INVISIBLE_ENTITY_PTRS];
+    // new (#5777): SetupMapEntityVisibility's AddLightOnlyEntity has their comment
+    static int32 ms_nNoOfLightOnlyEntities;
+    static CEntity *ms_aLightOnlyEntityPtrs[MAX_LIGHT_ONLY_ENTITY_PTRS];
+    static void AddLightOnlyEntity(CEntity *pEntity, CBaseModelInfo *pModelInfo, float dist);
     static bool m_loadingPriority;
 protected:
     static bool ms_bInTheSky;

@@ -22,7 +22,10 @@ struct CRegisteredPointLight
 
 // real names unknown: named from their use in CPointLights::AddLight and ProcessVerticalLineUsingCache, as Android's
 // pointlights.h names them (was 32 and 32)
-#define NUM_POINTLIGHTS 32
+// #5777: PC's 32. The lights within reach of the camera scale with the Draw Distance setting above 1.8
+// (CRenderer::GetLightRangeScale), and a light found no room once they're taken, in the order they're added (not the
+// nearest first): an SF downtown night drive at 4.0 kept at most 22, an LV Strip drive 26
+#define NUM_POINTLIGHTS 64
 #define NUM_CACHED_MAP_READS 32  // ProcessVerticalLineUsingCache's ring of ground heights
 
 // AddLight: a light is kept only within its range plus this of the camera. Real name unknown: Android has the literal
