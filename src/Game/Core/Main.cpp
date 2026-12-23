@@ -526,12 +526,13 @@ void TheGame()
 // moved as the camera turned (#5781: downtown SF from the Doherty garage at night). PC had the cut too: its far plane
 // is the fog's end. Nothing more is scanned or drawn: the render lists are built from the far clip as before, and the
 // far plane goes as far as the farthest of them reaches (CRenderer::ms_fFarthestDrawn, their distance plus their bound
-// radius) and FAR_CLIP_BEYOND_FOG_MARGIN more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. The effects drawn
-// after the scene (coronas, particles, the water's fog, the glass, the first-person vehicle) keep that far plane, as
-// they depth-test against the scene's depth: drawn with PC's, a lamp's corona came out tens of metres deeper than the
-// scene had it and hid behind the hill or building behind its lamp. CSprite's own depth (its Im2D sprites' screen z)
-// takes the same far plane (CSprite::ms_fDepthFarClipZ). Their fog ends at the far clip too, and the volumetric clouds
-// reach only as far as it (CClouds::VolumetricCloudsGetMaxDistance); the motion blur and the 2D after them have PC's
+// radius; #5814: of those that rise above the camera's eye level, seen against the sky) and FAR_CLIP_BEYOND_FOG_MARGIN
+// more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. The effects drawn after the scene (coronas, particles, the
+// water's fog, the glass, the first-person vehicle) keep that far plane, as they depth-test against the scene's depth:
+// drawn with PC's, a lamp's corona came out tens of metres deeper than the scene had it and hid behind the hill or
+// building behind its lamp. CSprite's own depth (its Im2D sprites' screen z) takes the same far plane
+// (CSprite::ms_fDepthFarClipZ). Their fog ends at the far clip too, and the volumetric clouds reach only as far as it
+// (CClouds::VolumetricCloudsGetMaxDistance); the motion blur and the 2D after them have PC's
 #define FAR_CLIP_BEYOND_FOG_MARGIN 10.0f
 // the map's largest bound radius is 331 m (model 4315, the seabed tile sbseabed_CN03, over the building pool), and an
 // entity is drawn while its centre is within the far clip plus its radius, so the farthest drawn reaches at most twice

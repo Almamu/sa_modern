@@ -134,6 +134,8 @@ void CClouds::Update()
 }
 
 
+#define LOW_CLOUD_FADE_HEIGHT 60.0f  // #5814: how far above a low cloud the camera goes before it's gone, in metres
+
 void CClouds::Render()
 {
     static RwImVertexIndex LTrailIndices[2] = {0, 1};
@@ -303,12 +305,22 @@ void CClouds::Render()
         Coors.y += 800.0f * LowCloudsY[C];
         Coors.z = LowCloudsZ[C] * 60.0f + 40.0f;
 
-        if (CSprite::CalcScreenCoors(Coors, &ScreenCoors, &ScaleX, &ScaleY, false, true))
+        // #5814: PC drew the low clouds (40 to 100 m up, 800 m away, added to the sky before the world, no depth test)
+        // whatever the camera's height. From above them they lie below the horizon, where the world drawn after hides
+        // them out to the far clip and they show only past it: a lighter band below the horizon with the far clip's
+        // straight line along its top, as the ground ends there (from a San Francisco roof at 235 m, during a weather
+        // blend that gives them some Cloudness, at night as a pale flat area, at dawn as the pink band behind the far
+        // LOD tiles). They now fade out as the camera rises above them, gone LOW_CLOUD_FADE_HEIGHT above
+        float Fade = 1.0f;
+        if (TheCamera.GetPosition().z > Coors.z)
+            Fade = CMaths::Max(0.0f, 1.0f - (TheCamera.GetPosition().z - Coors.z) / LOW_CLOUD_FADE_HEIGHT);
+        if (Fade > 0.0f && CSprite::CalcScreenCoors(Coors, &ScreenCoors, &ScaleX, &ScaleY, false, true))
         {
             const float RecipZ = 1.0f / ScreenCoors.z;
             CSprite::RenderBufferedOneXLUSprite_Rotate_Dimension(ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
-                                                                 ScaleX * 320.0f, ScaleY * 40.0f, CloudRed, CloudGreen,
-                                                                 CloudBlue, 255, RecipZ, ms_cameraRoll, 255);
+                                                                 ScaleX * 320.0f, ScaleY * 40.0f, CloudRed * Fade,
+                                                                 CloudGreen * Fade, CloudBlue * Fade, 255, RecipZ,
+                                                                 ms_cameraRoll, 255);
         }
     }
     CSprite::FlushSpriteBuffer();

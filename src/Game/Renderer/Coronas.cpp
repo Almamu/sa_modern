@@ -663,6 +663,31 @@ float FadeVectorLocation(CVector Location, float Range)
     return 1.0f;
 }
 
+// New (#5814): how much of a point the scene's linear fog leaves, by its depth from the camera: 1 nearer than the fog's
+// start, 0 at the far clip (the fog's end, with DrawBeyondFarClip too), as the drivers' table fog takes it
+static float SunReflectionFogLeft(float x, float y, float z)
+{
+    float depth = DotProduct(CVector(x, y, z) - TheCamera.GetPosition(), TheCamera.GetForward());
+    float fogStart = CTimeCycle::GetFogStart();
+    float fogEnd = CTimeCycle::GetFarClip();
+    if (depth <= fogStart)
+        return 1.0f;
+    if (fogEnd <= fogStart)
+        return 0.0f;
+    return CMaths::Max(0.0f, (fogEnd - depth) / (fogEnd - fogStart));
+}
+
+// #5814: a vertex of the sun's reflection, its colour taken down by the fog at it. PC drew the strip (1.5 km of the
+// water towards the sun, added to the frame) with the fog off, so it stayed bright out to the far plane and ended
+// there in a straight line over the fogged water: from a San Francisco roof at 07:41, an orange band with a straight
+// top in the pale fog. It now goes into the fog with the water under it
+static void SetSunReflectionVertex(RwIm3DVertex *pVertex, float x, float y, float z, UInt8 Red, UInt8 Green, UInt8 Blue)
+{
+    float left = SunReflectionFogLeft(x, y, z);
+    RwIm3DVertexSetRGBA(pVertex, (UInt8)(Red * left), (UInt8)(Green * left), (UInt8)(Blue * left), 255);
+    RwIm3DVertexSetPos(pVertex, x, y, z);
+}
+
 void CCoronas::RenderSunReflection()
 {
     if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.05f)
@@ -709,20 +734,20 @@ void CCoronas::RenderSunReflection()
             TempBufferRenderIndexList[TempBufferIndicesStored + 4] = TempBufferVerticesStored + 3;
             TempBufferRenderIndexList[TempBufferIndicesStored + 5] = TempBufferVerticesStored + 1;
 
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], SunOffset.x + 30.0f * CamFront.y,
-                               SunOffset.y - 30.0f * CamFront.x, SunOffset.z);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], SunOffset.x - 30.0f * CamFront.y,
-                               SunOffset.y + 30.0f * CamFront.x, SunOffset.z);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2],
-                               SunOffset.x + 60.0f * CamFront.x + 30.0f * CamFront.y,
-                               SunOffset.y + 60.0f * CamFront.y - 30.0f * CamFront.x, SunOffset.z);
-            RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3], Red, Green, Blue, 255);
-            RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3],
-                               SunOffset.x + 60.0f * CamFront.x - 30.0f * CamFront.y,
-                               SunOffset.y + 60.0f * CamFront.y + 30.0f * CamFront.x, SunOffset.z);
+            SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0],
+                                   SunOffset.x + 30.0f * CamFront.y,
+                                   SunOffset.y - 30.0f * CamFront.x, SunOffset.z, Red, Green, Blue);
+            SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1],
+                                   SunOffset.x - 30.0f * CamFront.y,
+                                   SunOffset.y + 30.0f * CamFront.x, SunOffset.z, Red, Green, Blue);
+            SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 2],
+                                   SunOffset.x + 60.0f * CamFront.x + 30.0f * CamFront.y,
+                                   SunOffset.y + 60.0f * CamFront.y - 30.0f * CamFront.x,
+                                   SunOffset.z, Red, Green, Blue);
+            SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 3],
+                                   SunOffset.x + 60.0f * CamFront.x - 30.0f * CamFront.y,
+                                   SunOffset.y + 60.0f * CamFront.y + 30.0f * CamFront.x,
+                                   SunOffset.z, Red, Green, Blue);
 
             RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.0f);
             RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 1.0f);
@@ -750,14 +775,14 @@ void CCoronas::RenderSunReflection()
                 TempBufferRenderIndexList[TempBufferIndicesStored + 4] = TempBufferVerticesStored + 1;
                 TempBufferRenderIndexList[TempBufferIndicesStored + 5] = TempBufferVerticesStored - 1;
 
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], Red, Green, Blue, 255);
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0],
-                                   SunOffset.x + Distance * CamFront.x + SideDistance * CamFront.y,
-                                   SunOffset.y + Distance * CamFront.y - SideDistance * CamFront.x, SunOffset.z);
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1], Red, Green, Blue, 255);
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1],
-                                   SunOffset.x + Distance * CamFront.x - SideDistance * CamFront.y,
-                                   SunOffset.y + Distance * CamFront.y + SideDistance * CamFront.x, SunOffset.z);
+                SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0],
+                                       SunOffset.x + Distance * CamFront.x + SideDistance * CamFront.y,
+                                       SunOffset.y + Distance * CamFront.y - SideDistance * CamFront.x,
+                                       SunOffset.z, Red, Green, Blue);
+                SetSunReflectionVertex(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 1],
+                                       SunOffset.x + Distance * CamFront.x - SideDistance * CamFront.y,
+                                       SunOffset.y + Distance * CamFront.y + SideDistance * CamFront.x,
+                                       SunOffset.z, Red, Green, Blue);
 
                 RwIm3DVertexSetU(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.0f);
                 RwIm3DVertexSetV(&TempVertexBuffer.m_3d[TempBufferVerticesStored + 0], 0.5f);
