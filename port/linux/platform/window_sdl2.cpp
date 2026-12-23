@@ -71,6 +71,10 @@ int placeX, placeY, placeWidth, placeHeight;
 // a PORT_EVENT_RESIZE to send at the next poll: a window's size in pixels after the mode put it in one (SDL sends none
 // when the size stays, and none of the drawable's pixels on a scaled display)
 bool resizePending;
+// the game drawn at the window's size in pixels (PORT_EVENT_RESIZE): only in the Display Mode's Windowed, or a mode
+// that isn't full screen. $GTASA_PORT_WINDOWED's window of a full-screen mode is drawn at the mode's size and scaled
+// to it (#5822)
+bool drawAtWindowSize;
 // Alt+Enter's Enter, held: its release isn't the game's either
 bool altEnterHeld;
 // a test pad file's "windowmode <n>" (-1 none), handed over as a PORT_EVENT_TOGGLE_WINDOW
@@ -931,6 +935,11 @@ void NotePlace()
 void ShowMode(const PortVideoMode &mode, bool modeChanged)
 {
     const bool windowed = !mode.fullScreen || windowMode == PORT_WINDOW_WINDOWED || getenv("GTASA_PORT_WINDOWED");
+    // (#5822) $GTASA_PORT_WINDOWED alone keeps the game at the mode's size, as its window was before #5808: the game's
+    // Display Mode is still Full Screen then, so its per-frame CameraSize (RwCam.cpp) puts the mode's size back on the
+    // camera, and a back buffer of the window's pixels (a Retina window's are twice its points) no longer matched the
+    // camera and the post effects' front buffer: the colour filter blended a scaled, shifted copy of the frame
+    drawAtWindowSize = !mode.fullScreen || windowMode == PORT_WINDOW_WINDOWED;
     // focus lost, a full-screen window does as it did (SDL's default); borderless and windowed ones never minimise,
     // as a borderless window on Windows doesn't
     if (windowMode == PORT_WINDOW_FULL_SCREEN)
@@ -968,7 +977,7 @@ void ShowMode(const PortVideoMode &mode, bool modeChanged)
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display),
                                   SDL_WINDOWPOS_CENTERED_DISPLAY(display));
         }
-        resizePending = true;
+        resizePending = drawAtWindowSize;
     } else {
         SDL_SetWindowResizable(window, SDL_FALSE);
         if (!windowFullScreen && SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
@@ -1126,10 +1135,12 @@ bool PortWindowPollEvent(PortEvent *event)
             case SDL_WINDOWEVENT_SIZE_CHANGED:
                 // full screen, the window is the desktop's size and the camera keeps the mode's. A window's new size
                 // is its drawable's, in pixels (#5808): the game draws at it, so a scaled display's window isn't
-                // stretched
+                // stretched; $GTASA_PORT_WINDOWED's of a full-screen mode keeps the mode's (#5822)
                 if (windowFullScreen)
                     break;
                 NotePlace();
+                if (!drawAtWindowSize)
+                    break;
                 PortWindowGetDrawableSize(&event->x, &event->y);
                 if (event->x <= 0 || event->y <= 0)
                     break;
