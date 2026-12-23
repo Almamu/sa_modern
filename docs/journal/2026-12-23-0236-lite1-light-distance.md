@@ -106,6 +106,50 @@
     (`CRegisteredCorona::OffScreen`); and one deeper than the far clip isn't drawn (`CSprite::CalcScreenCoors`),
     which a far light crosses as it moves from the screen's edge to its middle. Not changed here.
 
+- **Traffic lights out to the far clip, and their pools of light on the road** (lite2; the user at Draw Distance 4
+  with DrawDistanceToFog: "they could draw a bit further", and "when a semaphore is red i don't see the glow on the
+  ground on ones that are far"):
+  - A scratch probe (not committed) logged per frame the farthest traffic-light and street-lamp corona drawn (any
+    brightness, and at least 48 of 255), how far traffic lights were pre-rendered, how far the scan saw them, the
+    static shadows and bunches in use and the time spent making shadows' polygons. Night drives at 23:00 along a
+    downtown LS street (SUNNY_LA, 800 m far clip) and an SF one (CLOUDY_SF, 1150 m), and high spots over LS, SF and
+    LV; 2560x1440, the user's settings, Vulkan, headless, under the GPU lock.
+  - **What limited them:** the corona's range (667 m) and its fade. A corona is full up to half its range and fades
+    over the rest, and the fog dims it on top, so at 500 m on an 800 m far clip one was at a fifth of its brightness.
+    The far clip itself (the time cycle's 450-1150 m at night; 500 m in EXTRASUNNY_LA at 23:00) cuts every corona
+    (`CSprite::CalcScreenCoors`). The lit lenses (`CBrightLights`, 240 m) are a pixel or two that far.
+  - **The poles' draw range:** a light is only registered while its pole is pre-rendered. The models' own ranges (60-85
+    m) times the setting give 240-340 m; with DrawDistanceToFog the pixel test drew the LS poles to 450-730 m, so
+    on that drive they rarely cut it, but without DrawDistanceToFog, or on a nearer far clip, they did. A traffic
+    light on screen past its pole's range and within its corona's now shows its lights alone (`CRenderer`'s
+    light-only list, `AddLightOnlyEntity`): its corona, lens and pool, without the pole.
+  - **The corona's range** now goes out to the far clip where that's beyond the street lamps' 667 m, up to 1.5 times
+    it (1000 m at 4.0); the fog fades it out by the far clip.
+  - **The pools:** PC's 40 m, 89 m at 4.0 with the scale. They now reach 0.8 of the corona's range (PC's 40 of 50),
+    and as the static shadows are drawn without the fog (`RenderStaticShadows`) their colour takes the fog's
+    visibility, so they fade into the haze.
+  - **Measured** (before is the previous commit, 62a0b6821):
+
+    | | before | after |
+    |---|---|---|
+    | LS drive: farthest traffic corona, p50 / p90 / max | 491 / 615 / 623 m | 537 / 696 / 704 m |
+    | LS drive: farthest bright traffic corona (48+), p50 / p90 | 378 / 503 m | 431 / 561 m |
+    | LS drive: farthest traffic pool drawn, p50 / p90 / max | 33 / 82 / 87 m | 215 / 499 / 583 m |
+    | SF drive: farthest traffic pool, p90 / max | 82 / 87 m | 384 / 515 m |
+    | static shadows in use, most (of 96) | 26 | 43 |
+    | bunches in use, most (of 2048) | 568 | 1356 |
+
+    The street lamps' coronas stayed as they were (p90 421 m, bright 416 m), so the traffic lights now reach a little
+    further than most of them. High spots: at most 39 static shadows and 855 bunches (LS, SF), no shortage logged
+    anywhere, so the pools' capacities stay. Making the shadows' polygons cost 0.01-0.04 ms a frame on average (at
+    most 0.46 ms); far pools that find no collision are tried again each frame, 30-64 a frame from a high spot,
+    within that.
+  - **Frame rate**, the LS night drive (9,000 frames, uncapped, Vulkan, the user's game not running): before 278.5
+    fps, after 281.1: no cost measurable. Rounds taken while the user played were thrown away.
+  - Builds: the gates, and the user's Mac (arm64).
+  - Evidence: wiki `images/5777/`: lights-traffic-far.jpg and lights-traffic-far-2.jpg (BEFORE on top), and
+    lights-traffic-far-drive.mp4 (16 s of the LS drive, BEFORE on top).
+
 **Decided**
 - No sa.ini setting: the cost is within the noise.
 - The light pools take the same scale as the coronas, so a lit street's pools reach as far as its lamps.
