@@ -185,7 +185,7 @@ static void PS2Respace(int8 Screen)
     for (Int32 i = 0; i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++)
     {
         // the page's own rows (left-aligned, Language's jump among them), then the centred Back (and Restore Defaults
-        // where a page has one: none of Display's since #5817)
+        // where a page has one: not Screen and Graphics since #5817)
         if (pEntries[i].m_nAlign == MENU_ALIGN_LEFT)
         {
             pEntries[i].m_nX = 57;

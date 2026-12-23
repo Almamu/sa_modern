@@ -242,7 +242,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 23
     // Display Setup's Restore Defaults; since #5683 the Screen page's (Screen's settings only: Frontend_PC.cpp's
     // SetDisplayPageDefaults). PC's was Display Setup's, row 7. No row leads here since #5817 (the user's request:
-    // Display's pages have no Restore Defaults), nor to the other Display pages' (48 to 54); the screens stay
+    // Screen and Graphics have no Restore Defaults), nor to Graphics' (48); the screens stay
     {"FED_SCN",
      SCR_DISPLAY_SCREEN,
      5,
@@ -286,7 +286,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // together since #5683, Frontend_PC.cpp) and Mip Mapping, and not PC's, Smooth Gradients (#5614). PC's rows here
     // that went to the Screen page: Frame Limiter, Resolution, and Vertical Sync in PC's Widescreen row's place (#5554:
     // widescreen is always on); Discord Presence (#5599) went to Other. #5683's Restore Defaults row here is gone
-    // since #5817, as on every Display page. Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
+    // since #5817, as on the Screen page (the user's request: the other Display pages keep theirs). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
     // Distance, the setting it works with
     {"FED_GFX",
      SCR_DISPLAY,
@@ -492,7 +492,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_JUMP, "FED_STP", TI_ENTER, SCR_DISPLAY_SUBTITLES, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_MENU_STYLE, "FED_MNS", TI_OPTION, SCR_DISPLAY_INTERFACE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_JUMP, "FEH_LAN", TI_ENTER, SCR_LANGUAGE, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 265, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_INTERFACE, 320, 265, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 47: Display's Other page (FED_BL4, PC's own "Other"): the game's settings that aren't the picture's or the
     // interface's (the user's choice, 2026-12-14): Discord Presence (#5599, Advanced's before), Skip Intro (#5539,
@@ -504,7 +505,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_OTHER, 57, 127, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 270, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_OTHER, 320, 270, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 48, 49, 50: the Graphics, Interface and Other pages' Restore Defaults, as the Screen page's (23)
     {"FED_GFX",
@@ -544,7 +546,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_ONOFF_LEGEND, "MAP_LEG", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_HUD_ASPECT, "FED_HAS", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_HUD_SCALE, "FED_HSC", TI_OPTION, SCR_DISPLAY_HUD, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_HUD, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 52: the HUD page's Restore Defaults, as the other pages'
     {"FED_HPG",
@@ -567,7 +570,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_SUBTITLE_COLOUR, "FED_SCL", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_SUBTITLE_BACKGROUND, "FED_SBG", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_SUBTITLE_OPACITY, "FED_SOP", TI_OPTION, SCR_DISPLAY_SUBTITLES, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_INTERFACE, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_SUBTITLES, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 54: the Subtitles page's Restore Defaults
     {"FED_STP",
