@@ -1,5 +1,3 @@
-#include <stdlib.h>
-#include <stdio.h>
 /* PC only: the stencil shadows, which Android doesn't have, so all of this is written from the asm, and the names are
    made up unless a label gave them */
 
@@ -784,8 +782,6 @@ void ShutdownStencilShadows() // real name unknown: named from what it does (PC 
    darkening rectangle over the screen wherever the count isn't zero */
 bool RenderStencilShadows() // real name unknown: named from what it does (PC only) (was sub_7113b0)
 {
-    if (getenv("SHAD_NOSTENCIL"))
-        return false;
     if (!AreStencilShadowsEnabled())
         return false;
 
