@@ -27,9 +27,12 @@ class CVehicle;
 #define TRAFFIC_LIGHT_CORONA_BRIGHTNESS 0.7f  // real name unknown
 #define TRAFFIC_LIGHT_CORONA_SIZE_MULT 1.75f  // real name unknown
 #define TRAFFIC_LIGHT_CORONA_RANGE 50.0f  // real name unknown
-// #5777: above PC's 1.8 Draw Distance the coronas reach as far as the street lamps' (their 2d effects' far clip, times
-// CRenderer::GetLightRangeScale), going there from PC's range over this much of the scale (Draw Distance 1.8 to 2.7)
-#define TRAFFIC_LIGHT_CORONA_LAMP_RANGE 100.0f
+// #5777: above PC's 1.8 Draw Distance the coronas reach as far as the street lamps' (the far clip of lamppost2's far
+// light, times CRenderer::GetLightRangeScale: 667 m at 4.0), going there from PC's range over this much of the scale
+// (Draw Distance 1.8 to 2.7). lamppost2 is the light drawn most at night, a quarter of them on LS and SF drives, its
+// 300 m light reaching 660 m; most others have 100 m (lamppost1 and 3, mlamppost, the billboards, the traffic lights'
+// own 2d effects), the bollards 180 m, the coast's lamps 150 m and the buildings' 450-900 m
+#define TRAFFIC_LIGHT_CORONA_LAMP_RANGE 300.0f
 #define TRAFFIC_LIGHT_CORONA_RANGE_RAMP 0.5f
 #define TRAFFIC_LIGHT_POINTLIGHT_MIN_BRIGHTNESS 0.5f  // real name unknown
 #define TRAFFIC_LIGHT_POINTLIGHT_RANGE 14.0f  // real name unknown

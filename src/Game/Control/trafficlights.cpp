@@ -259,7 +259,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
     Int32 NumEffects = pBaseModel->GetNum2dEffects();
     CVector CentralCoors(0.0f, 0.0f, 0.0f);
     // #5777: above PC's 1.8 the corona reaches as far as a street lamp's (TRAFFIC_LIGHT_CORONA_LAMP_RANGE: PC's 50 m
-    // had them come on at half the lamps' distance, 111 m against 222 at 4.0), the pool of light and the walk signs
+    // scaled had them come on at 111 m at 4.0, the street lamps at up to 667 m), the pool of light and the walk signs
     // scale with the Draw Distance setting, and the corona dims with the fog past PC's (CRenderer::GetLightRangeScale;
     // the lit lens, CBrightLights, had the setting on PC already: 60 m times TheCamera.LODDistMultiplier, 240 m at 4.0)
     float RangeScale = CRenderer::GetLightRangeScale();
