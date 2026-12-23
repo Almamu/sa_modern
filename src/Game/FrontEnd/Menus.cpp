@@ -295,7 +295,6 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      1,
      {
          {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 57, 127, MENU_ALIGN_LEFT},
-         {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
@@ -586,17 +585,20 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_SUBTITLES, 320, 240, MENU_ALIGN_CENTRE},
      }},
     // 55: Display > Graphics' Draw Distance page (FED_DDP; the user's layout, 2026-12-23): PC's Draw Distance slider
-    // (Graphics' first row before; its slider is drawn at SLIDER_Y, so it stays first), and not PC's, Car Spawn
-    // Distance and Pedestrian Spawn Distance (#5824: CCarCtrl::GetCarSpawnDistScale, CPopulation::GetPedSpawnDistScale).
+    // (Graphics' first row before; its slider is drawn at SLIDER_Y, so it stays first), Draw Into Fog (#5783, Graphics'
+    // before: the user's choice, 2026-12-24), and not PC's, Car Spawn Distance and Pedestrian Spawn Distance (#5824:
+    // CCarCtrl::GetCarSpawnDistScale, CPopulation::GetPedSpawnDistScale) and Grass Distance (CPlantMgr::GetRangeScale).
     // Back goes to Graphics' Draw Distance row. No Restore Defaults, as Graphics since #5817
     {"FED_DDP",
      SCR_DISPLAY_ADVANCED,
      0,
      {
          {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 57, 127, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_CAR_SPAWN_DISTANCE, "FED_CSD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_PED_SPAWN_DISTANCE, "FED_PSD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_ADVANCED, 320, 240, MENU_ALIGN_CENTRE},
+         {MENUOPT_GRASS_DISTANCE, "FED_GRD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_ADVANCED, 320, 300, MENU_ALIGN_CENTRE},
      }},
 };
 

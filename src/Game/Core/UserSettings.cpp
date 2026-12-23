@@ -322,8 +322,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      " 16 (3 the default; 4 was the first; 0 draws everything to the far clip): lower draws things deeper in the fog,"
      " and costs more"},
     {"Display", "GrassDistance",
-     "1 (the default) draws the grass further out with DrawDistance above 1.8 (PC's most), fading out at its edge, and"
-     " thins it out with distance; it costs frame time. 0 is PC's: grass to 60-80 m whatever DrawDistance is"},
+     "1 (the default) to 3 times how far the grass goes: 1 is further out with DrawDistance above 1.8 (PC's most),"
+     " fading out at its edge and thinning with distance, at most 500 m; it costs frame time. 0 is PC's: grass to"
+     " 60-80 m whatever DrawDistance is"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
@@ -1205,7 +1206,7 @@ const NamedKey NamedKeys[] = {
     {"FogFadePercent", "Display", "FogFadePercent", false, NamedKey::NUMBER, 0, 50, "10"},
     {"FogDrawPixels", "Display", "FogDrawPixels", false, NamedKey::NUMBER, 0, 16, "3"},
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749
-    {"GrassDistance", "Display", "GrassDistance", false, NamedKey::BOOL, 0, 1, "1"},  // #5777: CPlantMgr::GetRangeScale
+    {"GrassDistance", "Display", "GrassDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5777: CPlantMgr::GetRangeScale
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page
     {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150, "100"},

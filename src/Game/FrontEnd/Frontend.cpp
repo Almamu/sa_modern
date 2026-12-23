@@ -45,6 +45,7 @@ int32 AntiAliasingInUse();  // Frontend_PC.cpp's: the Antialiasing row's value i
 #include "../Core/Renderer.h"
 #include "../Control/carctrl.h"
 #include "../Peds/population.h"
+#include "../Pipes/PC_PlantsMgr.h"
 #include "../SaveLoad/GenericGameStorage.h"
 #include "../SaveLoad/pcsave.h"
 #include "../Text/messages.h"
@@ -1194,6 +1195,20 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 sprintf(spawnText, "%d%%", (int)(spawnScale * 100.0f + 0.5f));
                 AsciiToGxtChar(spawnText, PrintString);
                 pExtraString = PrintString;
+                break;
+            }
+            case MENUOPT_GRASS_DISTANCE:  // Grass Distance (#5824): Off (PC's) or in percent
+            {
+                const float grass = CPlantMgr::GetGrassDistanceSetting();
+                if (grass <= 0.0f)
+                    pExtraString = TheText.Get((char *)"FEM_OFF");
+                else
+                {
+                    char grassText[16];
+                    sprintf(grassText, "%d%%", (int)(grass * 100.0f + 0.5f));
+                    AsciiToGxtChar(grassText, PrintString);
+                    pExtraString = PrintString;
+                }
                 break;
             }
             case MENUOPT_RENDER_SCALE:

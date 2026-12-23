@@ -44,6 +44,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../Core/Renderer.h"
 #include "../Control/carctrl.h"
 #include "../Peds/population.h"
+#include "../Pipes/PC_PlantsMgr.h"
 #include "../Core/UserSettings.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -1341,6 +1342,23 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
                                                                LeftRight < 0 ? -1 : 1, CAR_SPAWN_DIST_LOWEST,
                                                                CAR_SPAWN_DIST_HIGHEST, CAR_SPAWN_DIST_STEP));
         break;
+    // Grass Distance (#5824): Off (0, PC's) then 100% to 300%, round
+    case MENUOPT_GRASS_DISTANCE:
+    {
+        const float grass = CPlantMgr::GetGrassDistanceSetting();
+        float next;
+        if (grass <= 0.0f)
+            next = LeftRight < 0 ? GRASS_DISTANCE_HIGHEST : GRASS_DISTANCE_LOWEST;
+        else if (LeftRight < 0 && grass <= GRASS_DISTANCE_LOWEST + 0.001f)
+            next = 0.0f;
+        else if (LeftRight > 0 && grass >= GRASS_DISTANCE_HIGHEST - 0.001f)
+            next = 0.0f;
+        else
+            next = StepSpawnDistance(grass, LeftRight < 0 ? -1 : 1, GRASS_DISTANCE_LOWEST, GRASS_DISTANCE_HIGHEST,
+                                     GRASS_DISTANCE_STEP);
+        CPlantMgr::SetGrassDistanceSetting(next);
+        break;
+    }
     case MENUOPT_PED_SPAWN_DISTANCE:
         CPopulation::SetPedSpawnDistanceSetting(StepSpawnDistance(CPopulation::GetPedSpawnDistanceSetting(),
                                                                   LeftRight < 0 ? -1 : 1, PED_SPAWN_DIST_LOWEST,
