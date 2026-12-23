@@ -59,6 +59,12 @@ obvious")
     - At dawn they're the pink band the far LOD tiles stood out against.
     - Skipping `CClouds::Render` (a scratch switch) removes the cut. Fix: each fades out as the camera rises above
       it, gone 60 m above. From the ground they're PC's.
+- **The sun's reflection** (`CCoronas::RenderSunReflection`): a 1.5 km strip of light added to the water with the fog
+  off, cut at the far plane in a straight line (the user at 07:41, SUNNY_SF: an orange band in the pale fog). Each
+  vertex's colour is now scaled by what the scene's fog leaves at its depth. Nearer than the fog's start it's PC's.
+- **Not ours: the fog lifting when looking straight down** (the user, FOGGY_SF). `CTimeCycle` raises
+  `m_FogReduction` while the camera's forward z is under -0.9, opening the far clip to 650 m. Main, this PR and
+  `DrawBeyondFarClip=0` give the same frames. Left as PC has it.
 - **The eye-level rule stays.** With #5796's far plane for everything and the mist fixed, the far LOD tiles still
   showed over the low clouds at dawn.
 
