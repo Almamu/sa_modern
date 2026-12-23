@@ -3076,6 +3076,10 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
 }
 
 // unlike Android's, PC's inner loop has no n > 0 test around the buffer flush
+// #5781: Main.cpp's, the fog's end while the scene is drawn past the far clip (0 when it isn't)
+extern "C" RwReal _rwFogEndOverride;
+#define WATER_FOG_CELL 32  // the cells the water's fog volumes are cut into then, in metres
+
 void CWaterLevel::RenderWaterFog()
 {
     if (!m_bWaterFog || !m_bWaterFogScript)
@@ -3159,56 +3163,60 @@ void CWaterLevel::RenderWaterFog()
     const Int32 alpha = m_WaterFogCol.alpha;
     volumeDensity = (1.0f - fWaterFogInsideFader) * volumeDensity;
 
-    for (Int32 i = 0; i < numWaterFogVolumes; i++)
+    // #5781: while the scene and the effects are drawn past the far clip (Main.cpp's BeginFarClipBeyondFog), these
+    // unfogged layers would reach past it too and whiten the far water, where PC's far plane cut them at the far clip:
+    // each volume is drawn in cells of WATER_FOG_CELL, and those wholly past the fog's end are left out. 0: PC's, whole
+    const float fogEnd = _rwFogEndOverride;
+    const CVector camPos = TheCamera.GetPosition();
+    const Int32 cellSize = fogEnd > 0.0f ? WATER_FOG_CELL : 1 << 30;
+
+    for (Int32 v = 0; v < numWaterFogVolumes; v++)
     {
-        Int32 minX = ms_WaterFog.minX[i];
-        Int32 minY = ms_WaterFog.minY[i];
-        Int32 maxX = ms_WaterFog.maxX[i];
-        Int32 maxY = ms_WaterFog.maxY[i];
-        float z = ms_WaterFog.z[i];
-
-        RwReal fx[6];
-        RwReal fy[6];
-
-        fx[0] = minX;
-        fy[0] = minY;
-
-        fx[1] = maxX;
-        fy[1] = minY;
-
-        fx[2] = maxX;
-        fy[2] = maxY;
-
-        fx[3] = minX;
-        fy[3] = minY;
-
-        fx[4] = maxX;
-        fy[4] = maxY;
-
-        fx[5] = minX;
-        fy[5] = maxY;
-
-        for (int32 d = 0; d < volumeDensity; d++)
+        for (Int32 cellX = ms_WaterFog.minX[v]; cellX < ms_WaterFog.maxX[v]; cellX += cellSize)
         {
-            for (int32 i = 0; i < 6; i++)
+            for (Int32 cellY = ms_WaterFog.minY[v]; cellY < ms_WaterFog.maxY[v]; cellY += cellSize)
             {
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
-                                    m_WaterFogCol.blue, alpha);
-                n++;
+                Int32 minX = cellX;
+                Int32 minY = cellY;
+                Int32 maxX = CMaths::Min(cellX + cellSize, ms_WaterFog.maxX[v]);
+                Int32 maxY = CMaths::Min(cellY + cellSize, ms_WaterFog.maxY[v]);
+                float z = ms_WaterFog.z[v];
 
-                if (n == maxVertices)
+                if (fogEnd > 0.0f)
                 {
-                    if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL, transformFlags))
+                    float dx = CMaths::Max(CMaths::Max(minX - camPos.x, camPos.x - maxX), 0.0f);
+                    float dy = CMaths::Max(CMaths::Max(minY - camPos.y, camPos.y - maxY), 0.0f);
+                    float dz = camPos.z - z;
+                    if (dx * dx + dy * dy + dz * dz > fogEnd * fogEnd)
+                        continue;
+                }
+
+                RwReal fx[6] = {(RwReal)minX, (RwReal)maxX, (RwReal)maxX, (RwReal)minX, (RwReal)maxX, (RwReal)minX};
+                RwReal fy[6] = {(RwReal)minY, (RwReal)minY, (RwReal)maxY, (RwReal)minY, (RwReal)maxY, (RwReal)maxY};
+
+                for (int32 d = 0; d < volumeDensity; d++)
+                {
+                    for (int32 i = 0; i < 6; i++)
                     {
-                        RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
-                        RwIm3DEnd();
+                        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
+                        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
+                                            m_WaterFogCol.blue, alpha);
+                        n++;
+
+                        if (n == maxVertices)
+                        {
+                            if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL, transformFlags))
+                            {
+                                RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
+                                RwIm3DEnd();
+                            }
+                            n = 0;
+                        }
                     }
-                    n = 0;
+
+                    z += fNextLayerHeightStep;
                 }
             }
-
-            z += fNextLayerHeightStep;
         }
     }
 

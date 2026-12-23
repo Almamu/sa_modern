@@ -47,13 +47,20 @@ public:
     UInt8 bHasValidHeightAboveGround : 1;
     UInt8 WhiteCore : 1;
     UInt8 bIsAttachedToEntity : 1;
+    UInt8 FogDims : 1;  // new (#5777): a map light's, dimmed by the fog when its range is past PC's (Render)
     CEntity *pEntityAttachedTo;  // 0x38
     void Update();
 };
 
 // libGTASA's DWARF name, from an anonymous enum inside CCoronas (a define here, as an enum constant would cost every
-// including unit a symbol)
-#define MAX_NUM_CORONAS 64
+// including unit a symbol). #5777: PC's was 64, and a corona is only registered while there's a free one. At night the
+// buildings' night lights (lights with a far clip of 800-900 m: 149 of the 249 on the models an SF downtown drive drew)
+// take them as soon as their buildings are drawn, and with the Draw Distance beyond PC's 1.8 (#5729) far more of those
+// are: on that drive at 4.0 all 64 were taken the whole time and 4,600-5,000 registrations a second found none, so a
+// street lamp or traffic light near the camera only lit when a far one let its slot go (the lights "popping in" close
+// by). With the lights' ranges scaled (CRenderer::GetLightRangeScale) that drive kept at most 218 at once, and
+// an LV Strip drive 234
+#define MAX_NUM_CORONAS 512
 // a lens flare's flicker is drawn once for every 40 ms of the game clock (#4956): PC's frame at its 25 fps, where PC
 // draws it once a frame
 #define CORONA_FLARE_FLICKER_FRAME_MS 40
@@ -185,12 +192,12 @@ public:
                                const CVector &Coors, float Size, float Range, UInt8 CoronaType, UInt8 FlareType,
                                UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
                                float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
-                               bool bWhiteCore);
+                               bool bWhiteCore, bool bFogDims = false);
     static void RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R, UInt8 G, UInt8 B, UInt8 Intensity,
                                const CVector &Coors, float Size, float Range, RwTexture *pCoronaTex, UInt8 FlareType,
                                UInt8 ReflType, UInt8 LOSCheck, UInt8 UsesTrails, float fNormalAngle, bool bNeonFade,
                                float ArgPullTowardsCam, bool bFullBrightAtStart, float FadeSpeed, bool bOnlyFromBelow,
-                               bool bWhiteCore);
+                               bool bWhiteCore, bool bFogDims = false);
     static void UpdateCoronaCoors(u_native ID, const CVector &Coors, float Range, float fNormalAngle);
     static void DoSunAndMoon();
     // libGTASA's DWARF declares this (Coronas.h:142); no libGTASA unit defines it

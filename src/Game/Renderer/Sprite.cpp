@@ -28,6 +28,14 @@ static RwIm2DVertex verts[SPRITE_NUM_VERTICES];
 float CSprite::m_f2DNearScreenZ;
 float CSprite::m_f2DFarScreenZ;
 float CSprite::m_fRecipNearClipPlane;
+// New (#5781): the far plane the depth buffer was written with, when it isn't CDraw's (Main.cpp's
+// BeginFarClipBeyondFog sets it while the scene and the effects are drawn past the far clip); 0 is CDraw's
+float CSprite::ms_fDepthFarClipZ;
+
+float CSprite::GetDepthFarClipZ()
+{
+    return ms_fDepthFarClipZ > 0.0f ? ms_fDepthFarClipZ : CDraw::GetFarClipZ();
+}
 
 void CSprite::Initialise()
 {
@@ -177,7 +185,7 @@ void CSprite::RenderBufferedOneXLUSprite(float ScreenX, float ScreenY, float Scr
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (m_f2DFarScreenZ - m_f2DNearScreenZ) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              m_f2DNearScreenZ;
 
     RwRGBA col;
@@ -305,7 +313,7 @@ void CSprite::RenderOneXLUSprite(float ScreenX, float ScreenY, float ScreenZ, fl
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (RwIm2DGetFarScreenZ() - RwIm2DGetNearScreenZ()) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              RwIm2DGetNearScreenZ();
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
@@ -394,7 +402,7 @@ void CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(float ScreenX, float Scre
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (m_f2DFarScreenZ - m_f2DNearScreenZ) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              m_f2DNearScreenZ;
 
     RwRGBA col;
@@ -456,7 +464,7 @@ void CSprite::RenderOneXLUSprite_Triangle(float ScreenX1, float ScreenY1, float 
     RwIm2DVertexSetScreenY(&verts[2], ScreenY3);
 
     const float ZBufferVal = (RwIm2DGetFarScreenZ() - RwIm2DGetNearScreenZ()) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              RwIm2DGetNearScreenZ();
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
@@ -543,7 +551,7 @@ void CSprite::RenderOneXLUSprite_Rotate_Aspect(float ScreenX, float ScreenY, flo
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (RwIm2DGetFarScreenZ() - RwIm2DGetNearScreenZ()) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              RwIm2DGetNearScreenZ();
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
@@ -632,7 +640,7 @@ void CSprite::RenderBufferedOneXLUSprite_Rotate_Dimension(float ScreenX, float S
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (m_f2DFarScreenZ - m_f2DNearScreenZ) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              m_f2DNearScreenZ;
 
     RwRGBA col;
@@ -717,7 +725,7 @@ void CSprite::RenderOneXLUSprite_Rotate_Dimension(float ScreenX, float ScreenY, 
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (RwIm2DGetFarScreenZ() - RwIm2DGetNearScreenZ()) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              RwIm2DGetNearScreenZ();
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
@@ -807,7 +815,7 @@ void CSprite::RenderBufferedOneXLUSprite_Rotate_2Colours(float ScreenX, float Sc
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (m_f2DFarScreenZ - m_f2DNearScreenZ) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              m_f2DNearScreenZ;
 
     for (int32 i = 0; i < SPRITE_NUM_VERTICES; i++)
@@ -921,7 +929,7 @@ void CSprite::RenderOneXLUSprite_Rotate_2Colours(float ScreenX, float ScreenY, f
     RwIm2DVertexSetScreenY(&verts[3], y[3]);
 
     const float ZBufferVal = (RwIm2DGetFarScreenZ() - RwIm2DGetNearScreenZ()) * (ScreenZ - CDraw::GetNearClipZ()) *
-                                 CDraw::GetFarClipZ() / ((CDraw::GetFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
+                                 GetDepthFarClipZ() / ((GetDepthFarClipZ() - CDraw::GetNearClipZ()) * ScreenZ) +
                              RwIm2DGetNearScreenZ();
 
     RwIm2DVertexSetScreenZ(&verts[0], ZBufferVal);
