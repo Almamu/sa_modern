@@ -17,6 +17,7 @@
 // GetNormalY (706c30, 706c50) come between RealTimeShadow.h's (706c10, 706c20) and TimeCycle.h's (706c70, 706c80), in
 // place; parsed earlier, they wait on the precompiled DecompressNormalFloat to the end of the unit
 #include "../Collision/ColModel.h"
+#include "../Collision/ColPoint.h"
 #include "../Collision/ColSphere.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
@@ -96,6 +97,43 @@ static void LogStaticShadowShort(const char *what, const CVector &posn)
                 (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
         gStaticShadowShortsSinceLog = 0;
         gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+    }
+}
+
+// Fix (#5788): PC casts a light's pool on the ground (a static shadow of SHAD_TYPE_ADDITIVE: a street lamp's, a
+// traffic light's) onto every collision triangle in its square from the light's height down to its depth (15 m by
+// default), with nothing between them tested. So a lamp in the park on top of the Queens tunnel (San Fierro) lit the
+// tunnel's road 16 m below it, through the park's ground: sharp-edged pools with no lamp in sight, cut along the
+// road's triangles. Each polygon a pool lands on is now kept only if the line from it to the light meets no building on
+// the way; a hit within a metre of the light is the light's own fitting (a lamp on a wall or a ceiling) and doesn't
+// count. Polygons in the light's view are drawn as PC drew them.
+#define LIGHT_POOL_TEST_RAISE 0.25f  // the test starts this far above the polygon, off the ground it lies on
+#define LIGHT_POOL_OWN_FITTING_SQR (1.0f * 1.0f)  // a hit nearer the light than this is its own fitting
+static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow)
+{
+    CPolyBunch **ppLink = &shadow.pFirstBunch;
+    while (*ppLink)
+    {
+        CPolyBunch *pBunch = *ppLink;
+        CVector Centre(0.0f, 0.0f, 0.0f);
+        for (int32 C = 0; C < pBunch->NumPoints; C++)
+            Centre += pBunch->Coors[C];
+        Centre /= (float)MAX(pBunch->NumPoints, 1);
+        Centre.z += LIGHT_POOL_TEST_RAISE;
+
+        CColPoint colPoint;
+        CEntity *pHitEntity = NULL;
+        bool bHidden = CWorld::ProcessLineOfSight(Centre, shadow.Coors, colPoint, pHitEntity, true, false, false, false,
+                                                  false, true, false, false) &&
+                       (colPoint.m_vecPosition - shadow.Coors).MagnitudeSqr() > LIGHT_POOL_OWN_FITTING_SQR;
+        if (bHidden)
+        {
+            *ppLink = pBunch->pNext;
+            pBunch->pNext = CShadows::pEmptyBunchList;
+            CShadows::pEmptyBunchList = pBunch;
+        }
+        else
+            ppLink = &pBunch->pNext;
     }
 }
 
@@ -321,6 +359,8 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
                 aStaticShadows[ShadowNum].Free();
                 return true;
             }
+            if (Type == SHAD_TYPE_ADDITIVE)
+                RemoveLightPoolPolysOutOfSight(aStaticShadows[ShadowNum]);
             if (aStaticShadows[ShadowNum].pFirstBunch == NULL)
                 return false;
         }
