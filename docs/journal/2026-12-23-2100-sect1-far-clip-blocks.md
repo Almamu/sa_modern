@@ -41,4 +41,25 @@
 - **Still possible:** at ground level, when a tower takes the far plane past the far clip, the ground near the horizon
   out to it is drawn in the fog's colour too. That's as #5796 had it, and it's seen edge-on there.
 
+**Done, after the user's first test** ("the missing map blocks do show now, but the cutoff of the fog is pretty
+obvious")
+- **Why anything past the far clip shows at all.** From 105 m up, `CClouds::RenderSkyPolys` draws the sky below the
+  horizon in exactly the fog's colour, and the world at the far clip is wholly fogged. So nothing should show. Two
+  things drawn without the scene's fog did, and each ended at the far clip in a straight line:
+  - **The water's dawn mist** (`CWaterLevel::RenderWaterFog`, 05:00 to 07:00). Its white layers reached the far
+    plane unfogged, over water that's pure fog colour there. A scratch switch that skips it left the 06:33 bay
+    seamless. Fix: each volume is drawn in 64 m cells, and each corner's alpha is scaled by what the scene's linear
+    fog leaves at its depth. That combines with #5813's thinning with height (merged meanwhile), and the cells wholly
+    past the fog's end are left out (this replaces #5781's 32 m cut and its stepped edge).
+  - **The low clouds** (`CClouds::Render`). They're additive sprites 40 to 100 m up and 800 m out, drawn before the
+    world with no depth test. From the roof they lie below the horizon, so the world hides them out to the far clip
+    and they show only past it: a pale band with the far clip's line along its top.
+    - The user's live capture: 01:20, during an EXTRASUNNY_COUNTRYSIDE to CLOUDY_SF blend. A pure CLOUDY_SF gives
+      them no Cloudness, so a sweep of 19:00 to 02:00 in CLOUDY_SF alone showed no cut, in main, the draft or PC.
+    - At dawn they're the pink band the far LOD tiles stood out against.
+    - Skipping `CClouds::Render` (a scratch switch) removes the cut. Fix: each fades out as the camera rises above
+      it, gone 60 m above. From the ground they're PC's.
+- **The eye-level rule stays.** With #5796's far plane for everything and the mist fixed, the far LOD tiles still
+  showed over the low clouds at dawn.
+
 **Next:** the user tests the draft (#5815).
