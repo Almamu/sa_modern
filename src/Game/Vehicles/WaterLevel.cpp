@@ -3076,6 +3076,12 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
 }
 
 // unlike Android's, PC's inner loop has no n > 0 test around the buffer flush
+// #5781: Main.cpp's, the fog's end while the scene is drawn past the far clip (0 when it isn't)
+extern "C" RwReal _rwFogEndOverride;
+#define WATER_FOG_CELL 32  // the cells the water's fog volumes are cut into then, in metres
+// #5811: above the fog's top, the layers thin out over this much more height, in metres (below, PC's: every layer)
+#define WATER_FOG_THIN_HEIGHT 100.0f
+
 void CWaterLevel::RenderWaterFog()
 {
     if (!m_bWaterFog || !m_bWaterFogScript)
@@ -3159,56 +3165,79 @@ void CWaterLevel::RenderWaterFog()
     const Int32 alpha = m_WaterFogCol.alpha;
     volumeDensity = (1.0f - fWaterFogInsideFader) * volumeDensity;
 
-    for (Int32 i = 0; i < numWaterFogVolumes; i++)
+    // #5781: while the scene and the effects are drawn past the far clip (Main.cpp's BeginFarClipBeyondFog), these
+    // unfogged layers would reach past it too and whiten the far water, where PC's far plane cut them at the far clip:
+    // each volume is drawn in cells of WATER_FOG_CELL, and those wholly past the fog's end are left out. 0: PC's, whole
+    const float fogEnd = _rwFogEndOverride;
+    const CVector camPos = TheCamera.GetPosition();
+    const Int32 cellSize = fogEnd > 0.0f ? WATER_FOG_CELL : 1 << 30;
+
+    for (Int32 v = 0; v < numWaterFogVolumes; v++)
     {
-        Int32 minX = ms_WaterFog.minX[i];
-        Int32 minY = ms_WaterFog.minY[i];
-        Int32 maxX = ms_WaterFog.maxX[i];
-        Int32 maxY = ms_WaterFog.maxY[i];
-        float z = ms_WaterFog.z[i];
+        // #5811: PC drew every volume's layers whatever the camera's height. Each is a flat sheet, so from above the fog
+        // every line of sight down to the water crosses all of them, as many as at the horizon: climbing over the bay
+        // at dawn (a jetpack, a plane), the whole bay below turned almost white, where real mist that thin
+        // (m_fWaterFogHeight) is seen through from above. Above the fog's top the layers now thin out with height,
+        // down to none WATER_FOG_THIN_HEIGHT higher; the last one drawn takes the fraction left in its alpha, so the
+        // mist fades smoothly while climbing. In it or below its top, PC's layers
+        float layers = (float)volumeDensity;
+        const float aboveFog = camPos.z - (ms_WaterFog.z[v] + m_fWaterFogHeight);
+        if (aboveFog > 0.0f)
+            layers *= CMaths::Max(1.0f - aboveFog / WATER_FOG_THIN_HEIGHT, 0.0f);
+        if (layers <= 0.0f)
+            continue;
+        const Int32 wholeLayers = (Int32)CMaths::Ceil(layers);
+        const Int32 lastAlpha = (Int32)(alpha * (layers - (wholeLayers - 1)) + 0.5f);
+        // the layers left keep the whole height of PC's: those drawn with the camera above all of them are seen
+        // through together, and a boat or a pier in the fog keeps some of them in front of it
+        const float layerStep = fNextLayerHeightStep * volumeDensity / layers;
 
-        RwReal fx[6];
-        RwReal fy[6];
-
-        fx[0] = minX;
-        fy[0] = minY;
-
-        fx[1] = maxX;
-        fy[1] = minY;
-
-        fx[2] = maxX;
-        fy[2] = maxY;
-
-        fx[3] = minX;
-        fy[3] = minY;
-
-        fx[4] = maxX;
-        fy[4] = maxY;
-
-        fx[5] = minX;
-        fy[5] = maxY;
-
-        for (int32 d = 0; d < volumeDensity; d++)
+        for (Int32 cellX = ms_WaterFog.minX[v]; cellX < ms_WaterFog.maxX[v]; cellX += cellSize)
         {
-            for (int32 i = 0; i < 6; i++)
+            for (Int32 cellY = ms_WaterFog.minY[v]; cellY < ms_WaterFog.maxY[v]; cellY += cellSize)
             {
-                RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
-                RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
-                                    m_WaterFogCol.blue, alpha);
-                n++;
+                Int32 minX = cellX;
+                Int32 minY = cellY;
+                Int32 maxX = CMaths::Min(cellX + cellSize, ms_WaterFog.maxX[v]);
+                Int32 maxY = CMaths::Min(cellY + cellSize, ms_WaterFog.maxY[v]);
+                float z = ms_WaterFog.z[v];
 
-                if (n == maxVertices)
+                if (fogEnd > 0.0f)
                 {
-                    if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL, transformFlags))
+                    float dx = CMaths::Max(CMaths::Max(minX - camPos.x, camPos.x - maxX), 0.0f);
+                    float dy = CMaths::Max(CMaths::Max(minY - camPos.y, camPos.y - maxY), 0.0f);
+                    float dz = camPos.z - z;
+                    if (dx * dx + dy * dy + dz * dz > fogEnd * fogEnd)
+                        continue;
+                }
+
+                RwReal fx[6] = {(RwReal)minX, (RwReal)maxX, (RwReal)maxX, (RwReal)minX, (RwReal)maxX, (RwReal)minX};
+                RwReal fy[6] = {(RwReal)minY, (RwReal)minY, (RwReal)maxY, (RwReal)minY, (RwReal)maxY, (RwReal)maxY};
+
+                for (int32 d = 0; d < wholeLayers; d++)
+                {
+                    const Int32 layerAlpha = d == wholeLayers - 1 ? lastAlpha : alpha;
+                    for (int32 i = 0; i < 6; i++)
                     {
-                        RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
-                        RwIm3DEnd();
+                        RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
+                        RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
+                                            m_WaterFogCol.blue, layerAlpha);
+                        n++;
+
+                        if (n == maxVertices)
+                        {
+                            if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL, transformFlags))
+                            {
+                                RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
+                                RwIm3DEnd();
+                            }
+                            n = 0;
+                        }
                     }
-                    n = 0;
+
+                    z += layerStep;
                 }
             }
-
-            z += fNextLayerHeightStep;
         }
     }
 

@@ -135,7 +135,9 @@ class CBrightLights
 public:
     enum
     {
-        MAX_NUM_BRIGHTLIGHTS = 32,
+        // #5777: PC's 32. The traffic lights' lit lenses reach 60 m times TheCamera.LODDistMultiplier (240 m at
+        // Draw Distance 4.0), and one found no room once they were taken, in the order they're registered
+        MAX_NUM_BRIGHTLIGHTS = 128,
     };
     static CBrightLight aBrightLights[MAX_NUM_BRIGHTLIGHTS];
     static Int32 NumBrightLights;
@@ -180,7 +182,8 @@ class CShinyTexts
 public:
     enum
     {
-        MAX_NUM_SHINYTEXTS = 32,
+        // #5777: PC's 32; the walk signs reach further above Draw Distance 1.8 (CTrafficLights::DisplayActualLight)
+        MAX_NUM_SHINYTEXTS = 128,
     };
     static CShinyText aShinyTexts[MAX_NUM_SHINYTEXTS];
     static Int32 NumShinyTexts;

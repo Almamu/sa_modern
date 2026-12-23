@@ -1920,10 +1920,14 @@ it's then queued, and a thread of its own (`PortLog` in a backtrace) writes it. 
   nobody reads still leaves the file the lines up to there.
 - **Levels:** all are written. `$GTASA_PORT_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `off`) leaves out the
   levels below the one named; a line left out isn't formatted.
+- **The modding framework's lines** (gtasamf, `thirdparty/gtasamf`, gtasamf#4): `main` and `WinMain` pass it
+  `GtasamfLog` as its host logger, so each line of its `session.log` is also a line of this log, `gtasamf: ` and the
+  line as the file has it (`gtasamf: 2026-12-23T18:02:11.004 INFO  [core] STARTUP_OUTCOME: ready`), at its level. Its
+  start comes before `sa.ini` is read, so its first lines are among the ones kept for `gta_sa.log`. gtasamf still
+  writes its own `<user folder>/gtasamf/logs/session.log`: at once during its start and stop (before the game
+  initialises and after it ends), and from a thread of its own in between ([its docs](../thirdparty/gtasamf/docs/embedding.md#off-the-games-threads)).
 - **Left as they were:** the crash and hang reports' own text, `__stack_chk_fail`'s (async-signal-safe `write()`s);
-  `--diagnose`'s report on stdout; the tests' and tools' output; the game's own `printf`s (PC's, on stdout); the
-  modding framework's `session.log` (gtasamf's own, written synchronously by its own code, at its start and stop and
-  for its mods' messages).
+  `--diagnose`'s report on stdout; the tests' and tools' output; the game's own `printf`s (PC's, on stdout).
 
 Measured (#5733) on x86-64 (Ryzen 9 3900X), a 60-byte line with four arguments, 100 lines a millisecond:
 

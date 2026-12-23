@@ -4523,6 +4523,18 @@ static BOOL InitApplication(HANDLE instance)
     return RegisterClassA(&windowClass);
 }
 
+// not PC's: gtasamf's session-log lines also go to the ports' log (gtasamf#4), queued like the game's own lines and
+// written by the log's thread, so they're in gta_sa.log (LogFile=1) and on stderr in their place among the game's.
+// line is session.log's, without its CRLF; gtasamf still writes session.log itself
+static void GTASAMF_CDECL GtasamfLog(void *, gtasamf_i32 level, const char *line)
+{
+    int portLevel = level == GTASAMF_LOG_ERROR ? PORT_LOG_ERROR
+                    : level == GTASAMF_LOG_WARN ? PORT_LOG_WARN
+                    : level == GTASAMF_LOG_DEBUG ? PORT_LOG_DEBUG
+                                                 : PORT_LOG_INFO;
+    PortLog(portLevel, "gtasamf: %s\n", line);
+}
+
 // What isn't the obvious text here (ch2, 2026-11-13): InitApplication takes the instance in esi (see there), which put
 // instance, argc, the loop counters, the constant 1 and SystemParametersInfoA in the original's registers; `rect` is
 // scoped to its block (it shares its slot with GetMouseSetUp's result: the frame was 0x10 bigger); the two early tests
@@ -4561,9 +4573,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     }
 
     // not PC's: gtasamf, the modding framework, is built into the game (no ASI loader): started before the game's
-    // own initialisation, stopped at the end (and by atexit on the early returns). It never stops the game.
+    // own initialisation, stopped at the end (and by atexit on the early returns). It never stops the game. Its log
+    // lines go to the ports' log too (GtasamfLog)
     {
-        gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION, NULL};
+        gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION, NULL,
+                                          GtasamfLog, NULL};
         gtasamf_embed_start(&gtasamfHost);
     }
 
