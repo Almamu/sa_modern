@@ -955,6 +955,76 @@ static void ChangeHudScale(int8 direction)
     SetHudScalePercent(percent);
 }
 
+// Display's Graphics page's Render Scale row (#5816; the user's request, 2026-12-23: "resolution scaling, maybe we can
+// go from 0.5 to 4?"): not PC's, which draws at its video mode's size. The 3D scene and its post effects are drawn at
+// the scale times the video mode's size, then filtered to it (averaged over each pixel above 1, bilinear below), and
+// the HUD, the menus and the text drawn at the video mode's size over it, so they stay sharp. 0.5 to 4 in steps of
+// 0.25, 1 the default (PC's: no scene of its own). The renderers read it at every frame's scene (the ports'
+// bawines2.cpp, the D3D9 driver's d3d9device.c: PortRenderScaleBeginScene), so a change shows at the next frame; one
+// the device can't make (its largest image, or the memory it would take) is drawn at the largest step that it can,
+// said in the log. Kept in sa.ini ([Display] RenderScale, a number such as 1.5); a sa.ini without it gets "1.00"
+// written, so the choice is there to find. A value off the steps (sa.ini's own) is kept, clamped to 0.5-4
+#define RENDER_SCALE_LOWEST 0.5f
+#define RENDER_SCALE_HIGHEST 4.0f
+#define RENDER_SCALE_STEP 0.25f
+static float ChosenRenderScale = -1.0f;  // sa.ini's, read once
+
+static float ClampRenderScale(float scale)
+{
+    // NaN too
+    return !(scale >= RENDER_SCALE_LOWEST) ? RENDER_SCALE_LOWEST
+           : scale > RENDER_SCALE_HIGHEST  ? RENDER_SCALE_HIGHEST
+                                           : scale;
+}
+
+static void SetRenderScale(float scale)
+{
+    char text[16];
+    ChosenRenderScale = ClampRenderScale(scale);
+    sprintf(text, "%.2f", ChosenRenderScale);
+    WriteRegistryString("RenderScale", text);
+}
+
+float GetRenderScale()
+{
+    if (ChosenRenderScale < 0.0f)
+    {
+        char Value[32];
+        DWORD Type;
+        memset(Value, 0, sizeof(Value));
+        if (ReadRegistryValue("RenderScale", Value, &Type, sizeof(Value) - 1) != 0)
+            SetRenderScale(1.0f);
+        else
+            ChosenRenderScale = ClampRenderScale((float)atof(Value));
+    }
+    return ChosenRenderScale;
+}
+
+// for the renderers, in C (RenderWare's D3D9 driver): the row's scale, or $GTASA_PORT_RENDER_SCALE's (a test's, as
+// $GTASA_PORT_FXAA is), which the menu doesn't show
+extern "C" float PortRenderScale(void)
+{
+    const char *test = getenv("GTASA_PORT_RENDER_SCALE");
+    if (test && *test)
+        return ClampRenderScale((float)atof(test));
+    return GetRenderScale();
+}
+
+// the row's: a step of 0.25 left or right (Enter steps right), from the step below or above an off-step value, round
+// from the highest to the lowest and back
+static void ChangeRenderScale(int8 direction)
+{
+    const int32 steps = (int32)(GetRenderScale() / RENDER_SCALE_STEP + 0.001f);
+    const bool8 onStep = GetRenderScale() - steps * RENDER_SCALE_STEP < 0.001f;
+    float scale;
+    if (direction > 0)
+        scale = GetRenderScale() >= RENDER_SCALE_HIGHEST - 0.001f ? RENDER_SCALE_LOWEST : (steps + 1) * RENDER_SCALE_STEP;
+    else
+        scale = GetRenderScale() <= RENDER_SCALE_LOWEST + 0.001f ? RENDER_SCALE_HIGHEST
+                                                                 : (steps - (onStep ? 1 : 0)) * RENDER_SCALE_STEP;
+    SetRenderScale(scale);
+}
+
 // Display > Interface > Subtitles' page (the user's request, 2026-12-14): the subtitles' size, independent of HUD
 // Scale (50% to 200% in steps of 10, 100 the default), their text colour (SUBTITLE_COLOUR_*, white PC's), a box
 // behind them (off, PC's, or a colour) and that box's opacity (25% to 100% in steps of 25, 75 the default). They're
@@ -1124,6 +1194,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         CSettings__SetCurrentVideoMode(m_PrefsResolution);
         SetSmoothGradients(true);
         CRenderer::SetDrawToFog(true);  // #5783
+        SetRenderScale(1.0f);           // #5816
         break;
     case SCR_DISPLAY_INTERFACE:
         m_PrefsBrightness = BRIGHTNESS_DEFAULT;
@@ -1245,6 +1316,10 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_HUD_SCALE:
         ChangeHudScale(LeftRight < 0 ? -1 : 1);
+        break;
+    // Render Scale (#5816): kept in sa.ini at once, and drawn so from the next frame
+    case MENUOPT_RENDER_SCALE:
+        ChangeRenderScale(LeftRight < 0 ? -1 : 1);
         break;
     // the Subtitles page's: kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_SUBTITLE_SIZE:

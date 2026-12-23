@@ -89,3 +89,5 @@ RQCOMMAND(rqShutdown, 0)
 RQCOMMAND(rqCleanup, 0)
 // PC: the port's own
 RQCOMMAND(rqTextureFromBackBuffer, sizeof(void *) + 32)
+RQCOMMAND(rqSceneBegin, 4)  // #5816: the render scale
+RQCOMMAND(rqSceneEnd, 0)

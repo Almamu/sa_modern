@@ -79,6 +79,11 @@ enum RQCommand
     rqShutdown,
     rqCleanup,
     rqTextureFromBackBuffer,  // PC: the camera's copy into a texture on the GPU (basprigl.cpp)
+    // the port's Render Scale (#5816, bawines2.cpp's PortRenderScaleBeginScene): the frame's 3D scene drawn into a
+    // back buffer of the scale (a float) times the video mode's size from rqSceneBegin on, filtered into the video
+    // mode's back buffer at rqSceneEnd, where the HUD and the menus are drawn
+    rqSceneBegin,
+    rqSceneEnd,
     RQC_MAX,
 };
 

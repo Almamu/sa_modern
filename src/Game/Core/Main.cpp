@@ -517,6 +517,10 @@ void TheGame()
     LoadingScreen("Starting Game", NULL, NULL);
 }
 
+// Render Scale (#5816): the renderers' (the ports' bawines2.cpp, the D3D9 driver's d3d9device.c), around Idle's 3D scene
+extern "C" void PortRenderScaleBeginScene(void);
+extern "C" void PortRenderScaleEndScene(void);
+
 // New (#5781): with sa.ini's [Display] DrawBeyondFarClip (on by default) the scene's camera reaches just past the
 // farthest thing drawn, when that's beyond the time cycle's far clip, and the fog stays linear from the fog start to
 // the far clip, whole there (the drivers' _rwFogEndOverride). What the far clip used to cut through is drawn whole, in
@@ -1044,6 +1048,10 @@ void Idle(void *param)
 
         CMirrors::BeforeMainRender();
 
+        // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from its clear to the motion blur at the
+        // setting's scale times the screen's size, the HUD after it at the screen's (the renderers', not PC's)
+        PortRenderScaleBeginScene();
+
         if (CWeather::LightningFlash)
         {
             CTimeCycle::SetFogRed(255);
@@ -1083,6 +1091,8 @@ void Idle(void *param)
             TheCamera.SetMotionBlurAlpha(150);
 
         TheCamera.RenderMotionBlur();
+
+        PortRenderScaleEndScene();  // #5816: the scene filtered to the screen's size, the HUD drawn over it
 
         Render2dStuff();
     }

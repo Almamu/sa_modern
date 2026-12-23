@@ -1180,6 +1180,16 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = PrintString;
                 break;
             }
+            case MENUOPT_RENDER_SCALE:
+            {
+                // Render Scale (#5816): the scale in percent, as HUD Scale's, so with no GXT key
+                float GetRenderScale();
+                char scaleText[16];
+                sprintf(scaleText, "%d%%", (int)(GetRenderScale() * 100.0f + 0.5f));
+                AsciiToGxtChar(scaleText, PrintString);
+                pExtraString = PrintString;
+                break;
+            }
             // Display > Interface > Subtitles' rows (Frontend_PC.cpp): the size in percent, the colours' names
             case MENUOPT_SUBTITLE_SIZE:
             case MENUOPT_SUBTITLE_OPACITY:

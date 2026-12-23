@@ -2,6 +2,7 @@
 #include <string.h>
 #include "RQES2.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../../../../glue/renderer_glue.h"  // PC: Render Scale (#5816)
 
 const char *rqVendor;
 const char *rqRenderer;
@@ -88,6 +89,16 @@ void RQ_Command_rqSwapBuffers(char *&qData)
 {
     OS_ScreenSwapBuffers();
 }
+
+// PC: Render Scale (#5816): the scene drawn at the scale from here, and filtered into the video mode's back buffer at
+// rqSceneEnd (glue/rwmbr_gl.cpp)
+void RQ_Command_rqSceneBegin(char *&qData)
+{
+    float scale = RQ_PopFromQueue<float>(qData);
+    PortRendererSceneBegin(scale);
+}
+
+void RQ_Command_rqSceneEnd(char *&qData) { PortRendererSceneEnd(); }
 
 void RQ_Command_rqDebugMarker(char *&qData)
 {
