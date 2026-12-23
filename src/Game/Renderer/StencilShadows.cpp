@@ -407,11 +407,13 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject, const CVecto
 // it: a shadow lands on the first surface under it, as one would, all the way down a slope and over a roof's edge, and
 // stops there. A point whose line meets nothing in that length ends at the object's floor instead (2 m under the
 // lowest point of its shadow mesh, or under the ground beneath the mesh's middle if lower), as do the points not yet
-// worked out. The lengths are kept per object and worked out again only when the light turns or the object moves, a
+// worked out. Such a line runs under the ground all the way, so where it ends doesn't show: it starts in the ground
+// (a trunk sunk into a slope, a foot between a path's collision and the ground's under it) or slips in through a seam
+// in the collision at a kerb or a model's edge just after it starts. The lengths are kept per object and worked out again only when the light turns or the object moves, a
 // few hundred lines a frame at most.
 #define STENCIL_SHADOW_RAY_MARGIN 1.5f  // metres the volume goes on past the surface it reaches
 #define STENCIL_SHADOW_RAY_BACKUP 1.0f  // metres a line starts back towards the light (a foot sunk in the ground)
-#define STENCIL_SHADOW_RAYS_PER_FRAME 384  // lines a frame, all objects together
+#define STENCIL_SHADOW_RAYS_PER_FRAME 128  // lines a frame, all objects together
 #define STENCIL_SHADOW_RAY_LIGHT_COS 0.9995f  // the light turning more than this (about 1.8 degrees) works them out again
 #define STENCIL_SHADOW_RAY_MOVE_SQR (0.05f * 0.05f)  // the object moving more than this (5 cm) too
 #define STENCIL_SHADOW_FLOOR_MARGIN 2.0f  // how far under the object's floor a point with no surface on its line ends
