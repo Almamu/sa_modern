@@ -50,8 +50,8 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
 **Screen** (Resolution, Display Mode, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
-Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos), each with its own
-Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
+Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos). Since #5817 (the user's
+request) these pages have no Restore Defaults row; Controller Setup and Audio keep theirs. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
