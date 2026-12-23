@@ -405,13 +405,18 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject, const CVecto
 // 16 m below, through the park's ground. Each point of the shadow mesh is now pushed only to a little past the first
 // building or ground on its way (a line along the light, the object itself left out), never further than PC pushed
 // it: a shadow lands on the first surface under it, as one would, all the way down a slope and over a roof's edge, and
-// stops there. A point whose line meets nothing in that length ends at the object's floor instead (2 m under the
+// stops there. How far past is measured too: a second line goes on from that surface to the next one, and the point
+// ends halfway between them (1.5 m at most), inside what it hit. So the end never reaches through a thin wall, roof,
+// parapet or slab into the space beyond it, where the volume's end would darken whatever is there. A line that starts
+// inside something (a foot sunk in the ground) meets that thing's far side first, from behind: the point ends just
+// before it. A point whose line meets nothing in that length ends at the object's floor instead (2 m under the
 // lowest point of its shadow mesh, or under the ground beneath the mesh's middle if lower), as do the points not yet
 // worked out. Such a line runs under the ground all the way, so where it ends doesn't show: it starts in the ground
 // (a trunk sunk into a slope, a foot between a path's collision and the ground's under it) or slips in through a seam
-// in the collision at a kerb or a model's edge just after it starts. The lengths are kept per object and worked out again only when the light turns or the object moves, a
-// few hundred lines a frame at most.
-#define STENCIL_SHADOW_RAY_MARGIN 1.5f  // metres the volume goes on past the surface it reaches
+// in the collision at a kerb or a model's edge just after it starts. The lengths are kept per object and worked out
+// again only when the light turns or the object moves, a few hundred lines a frame at most.
+#define STENCIL_SHADOW_RAY_MARGIN 1.5f  // the most the volume goes on past the surface it reaches (metres)
+#define STENCIL_SHADOW_RAY_INSIDE 0.05f  // metres short of a surface met from behind a point ends
 #define STENCIL_SHADOW_RAY_BACKUP 1.0f  // metres a line starts back towards the light (a foot sunk in the ground)
 #define STENCIL_SHADOW_RAYS_PER_FRAME 128  // lines a frame, all objects together
 #define STENCIL_SHADOW_RAY_LIGHT_COS 0.9995f  // the light turning more than this (about 1.8 degrees) works them out again
@@ -463,10 +468,40 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint, c
     CWorld::pIgnoreEntity = pOwner;
     bool bHit = CWorld::ProcessLineOfSight(vecStart, vecEnd, colPoint, pHitEntity, true, false, false, false, false,
                                            true, false, false);
-    CWorld::pIgnoreEntity = pOldIgnore;
     if (!bHit)
+    {
+        CWorld::pIgnoreEntity = pOldIgnore;
         return FloorBuildingShadowPoint(vecPoint, vecLight, fFloorZ);
-    float fDistance = DotProduct(colPoint.m_vecPosition - vecPoint, vecUnit) + STENCIL_SHADOW_RAY_MARGIN;
+    }
+    float fDistance = DotProduct(colPoint.GetPosition() - vecPoint, vecUnit);
+    if (DotProduct(colPoint.GetNormal(), vecUnit) > 0.0f)
+        fDistance -= STENCIL_SHADOW_RAY_INSIDE;  // met from behind: the line started inside it
+    else
+    {
+        // halfway to where the line leaves what it hit (the next surface it meets from behind; another one met from
+        // the front on the way, a road laid on the ground, is gone through): inside it, however thin it is
+        CVector vecFrom = colPoint.GetPosition() + vecUnit * 0.02f;
+        const CVector vecLast = colPoint.GetPosition() + vecUnit * (2.0f * STENCIL_SHADOW_RAY_MARGIN);
+        float fMargin = STENCIL_SHADOW_RAY_MARGIN;
+        for (Int32 i = 0; i < 3; i++)
+        {
+            CColPoint nextPoint;
+            CEntity *pNextEntity = NULL;
+            if (!CWorld::ProcessLineOfSight(vecFrom, vecLast, nextPoint, pNextEntity, true, false, false, false, false,
+                                            true, false, false))
+                break;
+            nStencilShadowRaysLeft--;
+            if (DotProduct(nextPoint.GetNormal(), vecUnit) > 0.0f)
+            {
+                fMargin = MIN(fMargin, DotProduct(nextPoint.GetPosition() - colPoint.GetPosition(), vecUnit) * 0.5f);
+                break;
+            }
+            vecFrom = nextPoint.GetPosition() + vecUnit * 0.02f;
+        }
+        nStencilShadowRaysLeft--;
+        fDistance += fMargin;
+    }
+    CWorld::pIgnoreEntity = pOldIgnore;
     return MIN(MAX(fDistance, 0.0f) / fLightLength, STENCIL_SHADOW_BUILDING_EXTRUDE);
 }
 
@@ -594,20 +629,21 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
             *pVertices++ = vecWorld[2];
             *pVertices = vecWorld[1];
             pObject->m_nNumVertices += 3;
-        }
-        else
-        {
-            CVector vecFarA = vecWorld[0] + vecLight * pExtrudes[a];
-            CVector vecFarB = vecWorld[1] + vecLight * pExtrudes[b];
-            CVector vecFarC = vecWorld[2] + vecLight * pExtrudes[c];
 
+            // Fix (#5788): the same triangle pushed away, turned round, is the volume's far cap. PC pushed the other
+            // triangles (those facing the light) for it, and joined only these triangles' outline to them. That is a
+            // closed volume only when the shadow mesh is closed, and many aren't (trees, lamp posts, fences): the far
+            // cap's open edges had no sides, so the stencil count leaked out of the volume onto whatever was near its
+            // end, as hard-edged dark patches, pale cut-outs where two shadows met (#5804's pale V on the trench's
+            // road) and shadows on a wall or parapet beside the object. These triangles, their outline's sides and
+            // this far cap close the volume whatever the mesh, and for a closed mesh shade the same: the triangles
+            // facing away from the light cover the same outline as those facing it.
             if (pObject->m_nNumVertices + 3 >= pObject->m_nMaxVertices)
                 break;
-            CVector *pVertices = &pObject->m_pVertices[pObject->m_nNumVertices];
-
-            *pVertices++ = vecFarA;
-            *pVertices++ = vecFarC;
-            *pVertices = vecFarB;
+            pVertices = &pObject->m_pVertices[pObject->m_nNumVertices];
+            *pVertices++ = vecWorld[0] + vecLight * pExtrudes[a];
+            *pVertices++ = vecWorld[1] + vecLight * pExtrudes[b];
+            *pVertices = vecWorld[2] + vecLight * pExtrudes[c];
             pObject->m_nNumVertices += 3;
         }
     }
