@@ -10,10 +10,12 @@ squash merges, each subject its pull request's title ending in "(#N)"), grouped:
 - **Fixes**: the fixes of PC's own bugs (every build has them; until 2026-12-07 they were under GTA_FIXES): a title
   that starts with "Fix" or names GTA_FIXES or SilentPatch, or a change that adds a GTA_FIXES switch or a fix's
   comment ("Fix from SilentPatch", "a fix of PC's own") to src/ or port/. Those from SilentPatch say so.
+- **Game changes**: this repository's other changes to the game (src/): features, settings, and fixes of its own
+  regressions, anything that isn't a fix of PC's own bug, a port change or a merge of the decompilation.
 - **Port changes**: the Linux, macOS and Windows ports and the renderers: a change to port/ or nix/linux-port-shell.nix,
   or a title that names a port (Linux, macOS, Metal, Vulkan, OpenGL, x64...).
 - **Build and tools**: tools/, .github/, nix/, devenv, and ide/ when nothing of src/ changed with it.
-- **Decompilation**: everything else (src/, docs/ and their notes, and the merges of the matching decompilation,
+- **Decompilation**: everything else (docs/ and their notes, titles that name the decompilation, and the merges of the matching decompilation,
   Almamu/gtasa-windows-matching, this repository's upstream), summed up as a count.
 
 - **Script fixes**: the fixes in the shipped `data/script/main.scm` and `script.img` (README, "The scripts"): every
@@ -129,7 +131,9 @@ def classify(subject, files, sha):
         return "build"
     if not touches_src and any(path.startswith("ide/") for path in files):
         return "build"
-    return "decompilation"
+    # sa_modern's own changes to the game (features, settings, fixes of its own regressions): the decompilation
+    # itself comes in through the upstream merges and their titles, above
+    return "game" if touches_src else "decompilation"
 
 
 def tidy(subject):
@@ -140,6 +144,8 @@ def tidy(subject):
     title = re.sub(r"\s*\(GTA_FIXES\)", "", title).strip()
     if "SilentPatch" in subject and "from SilentPatch" not in title:
         title += " (from SilentPatch)"
+    if title[:1].islower():  # a title that went on from its issue number ("#5794 (fog2): traffic lights ...")
+        title = title[0].upper() + title[1:]
     return title or subject
 
 
@@ -309,7 +315,7 @@ def main():
            "game files are included but the game's scripts, compiled from source with their fixes (`data/script`), and its text data files with their fixes (`data/`, `models/effects.fxp`, `stream.ini`): install your own copy of *Grand Theft Auto: San Andreas* 1.0 for PC and point the "
            "build at it (the README's [Releases](" + repo_url + "#releases) section says how, and how to use each "
            "build's debug files).", ""]
-    sections = [("fixes", "Fixes"), ("port", "Port changes (Linux, macOS, Windows, renderers)"),
+    sections = [("fixes", "Fixes"), ("game", "Game changes"), ("port", "Port changes (Linux, macOS, Windows, renderers)"),
                 ("build", "Build and tools")]
     for kind, heading in sections:
         if groups[kind]:
