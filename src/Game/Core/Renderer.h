@@ -58,6 +58,9 @@ public:
     // #5783: sa.ini's [Display] DrawDistanceToFog, Display > Graphics' Draw Into Fog row
     static bool GetDrawToFog();
     static void SetDrawToFog(bool on);
+    // new (#5777): the map's lights' ranges with the Draw Distance setting; Renderer.cpp has their comment
+    static float GetLightRangeScale();
+    static float GetFogVisibility(float dist);
 protected:
     static int32 ms_nNoOfVisibleEntities;
     static int32 ms_nNoOfVisibleLods;

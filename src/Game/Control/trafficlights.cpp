@@ -11,6 +11,7 @@
 #include "../Maths/Maths.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Core/TimeCycle.h"
+#include "../Core/Renderer.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/Coronas.h"
@@ -257,6 +258,9 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
         DotProduct(TheCamera.GetMatrix().GetForward(), pEntity->GetMatrix().GetForward()) > 0.0f;
     Int32 NumEffects = pBaseModel->GetNum2dEffects();
     CVector CentralCoors(0.0f, 0.0f, 0.0f);
+    // #5777: above PC's 1.8 the corona's and the pool's ranges scale with the Draw Distance setting, and the corona
+    // dims with the fog past PC's (CRenderer::GetLightRangeScale; the lit lens, CBrightLights, had it on PC already)
+    float RangeScale = CRenderer::GetLightRangeScale();
 
     for (Int32 C = 0; C < NumEffects; C++)
     {
@@ -291,9 +295,10 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                         aTrafficLightColoursB[ThisLight] *
                             (CTimeCycle::GetSpriteBrightness() * TRAFFIC_LIGHT_CORONA_BRIGHTNESS),
                         255, LightCoors, CTimeCycle::GetSpriteSize() * TRAFFIC_LIGHT_CORONA_SIZE_MULT,
-                        TRAFFIC_LIGHT_CORONA_RANGE, CCoronas::CORONATYPE_SHINYSTAR,
+                        TRAFFIC_LIGHT_CORONA_RANGE * RangeScale, CCoronas::CORONATYPE_SHINYSTAR,
                         CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE, CCoronas::LOSCHECK_OFF, false, 0.0f, false,
-                        CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, false);
+                        CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED, false, false,
+                        RangeScale > 1.0f);
                     CBrightLights::RegisterOne(LightCoors, pEntity->GetMatrix().GetUp(),
                                                pEntity->GetMatrix().GetRight(), CVector(0.0f, 0.0f, 0.0f),
                                                LightState + BrightLightBase, 0, 0, 0);
@@ -331,7 +336,7 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
                         CTimeCycle::GetLightsOnGroundBrightness() / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
                     aTrafficLightColoursB[LightState] * CWeather::TrafficLightsBrightness *
                         CTimeCycle::GetLightsOnGroundBrightness() / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
-                    TRAFFIC_LIGHT_SHADOW_DEPTH, 1.0f, STATIC_SHADOW_DEFAULT_DRAW_DIST, false, 0.0f);
+                    TRAFFIC_LIGHT_SHADOW_DEPTH, 1.0f, STATIC_SHADOW_DEFAULT_DRAW_DIST * RangeScale, false, 0.0f);
             }
         }
     }

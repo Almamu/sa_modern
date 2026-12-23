@@ -165,6 +165,36 @@ void CRenderer::SetDrawToFog(bool on)
     UserSettingsSetNamed("DrawDistanceToFog", on ? "1" : "0");
 }
 
+// New (#5777): the map's lights had ranges of their own that the Draw Distance setting never touched (PC's too): a
+// street lamp's or a neon's corona its model's (the 2d effect's far clip: 100 m for the street lamps, 30-300 m for
+// most others, 800-900 m for lights on buildings, lit at night; faded in from there to half of it, CCoronas::Render), a
+// traffic light's TRAFFIC_LIGHT_CORONA_RANGE (50 m), and their pools of light on the ground
+// STATIC_SHADOW_DEFAULT_DRAW_DIST (40 m). (What really hid the lights near the camera was the corona pool, full at
+// night: Coronas.h's MAX_NUM_CORONAS.) PC's menu stopped at 1.8, where the lamps themselves were drawn out to
+// a few hundred metres, so the lights came on close by, along a street lit up to there and dark past it; at 4.0
+// (#5729) the street is drawn far further, and the lights' edge looked like them popping in close to the camera.
+// Above PC's 1.8 every such range is scaled by the setting over 1.8 (2.2 at 4.0), as SetupDrawDistances scales the
+// near scan, so they reach as far past the lamps' own range as at 1.8; at 1.8 and below they're PC's. What's lit
+// further out stays in the fog: a corona this scales dims with it (GetFogVisibility, CCoronas::Render), so it doesn't
+// shine through what hides its lamp. The vehicles' lights already had the setting in their ranges on PC (150 m times
+// TheCamera.LODDistMultiplier), as did the traffic lights' lit lenses (CBrightLights), so they're as they were
+float CRenderer::GetLightRangeScale()
+{
+    return CMaths::Max(1.0f, ms_lodDistScale / PC_LOD_DIST_SCALE_MAX);
+}
+
+// New (#5777): how much of a thing at this distance from the camera the time cycle's fog leaves to be seen, from 1
+// nearer than its fog start to 0 at the far clip: the fog is linear between them over the camera's depth (RenderScene:
+// the camera's fogPlane to farPlane, which the renderers' table fog takes per pixel)
+float CRenderer::GetFogVisibility(float dist)
+{
+    float fogStart = CMaths::Max(0.0f, CTimeCycle::GetFogStart());
+    float farClip = CTimeCycle::GetFarClip();
+    if (dist <= fogStart || farClip <= fogStart)
+        return 1.0f;
+    return CMaths::Max(0.0f, (farClip - dist) / (farClip - fogStart));
+}
+
 // New (#5729): the distances ConstructRenderList draws to, from the Draw Distance setting and the far clip.
 // - ms_fSectorScanDist, how far ScanWorld's near scan reaches (the map's ordinary sectors: everything but the big
 //   buildings and LODs, whose own scan reaches the far clip). PC's was always SECTOR_SCAN_DIST, 300 m, so whatever had
