@@ -104,11 +104,13 @@ static void LogStaticShadowShort(const char *what, const CVector &posn)
 // traffic light's) onto every collision triangle in its square from the light's height down to its depth (15 m by
 // default), with nothing between them tested. So a lamp in the park on top of the Queens tunnel (San Fierro) lit the
 // tunnel's road 16 m below it, through the park's ground: sharp-edged pools with no lamp in sight, cut along the
-// road's triangles. Each polygon a pool lands on is now kept only if the line from it to the light meets no building on
-// the way; a hit within a metre of the light is the light's own fitting (a lamp on a wall or a ceiling) and doesn't
-// count. Polygons in the light's view are drawn as PC drew them.
+// road's triangles. Each polygon a pool lands on is now dropped when the line from it to the light meets a building
+// more than 2 m above it (a roof, the ground of a level above) and more than a metre from the light (its own fitting,
+// a lamp on a wall or under a roof); lower things on the way (a kerb, a table) don't count, so pools on open ground and
+// indoors are drawn as PC drew them.
 #define LIGHT_POOL_TEST_RAISE 0.25f  // the test starts this far above the polygon, off the ground it lies on
 #define LIGHT_POOL_OWN_FITTING_SQR (1.0f * 1.0f)  // a hit nearer the light than this is its own fitting
+#define LIGHT_POOL_MIN_COVER 2.0f  // a hit lower than this above the polygon (a kerb, a table) doesn't count
 static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow)
 {
     CPolyBunch **ppLink = &shadow.pFirstBunch;
@@ -125,6 +127,7 @@ static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow)
         CEntity *pHitEntity = NULL;
         bool bHidden = CWorld::ProcessLineOfSight(Centre, shadow.Coors, colPoint, pHitEntity, true, false, false, false,
                                                   false, true, false, false) &&
+                       colPoint.m_vecPosition.z - Centre.z > LIGHT_POOL_MIN_COVER &&
                        (colPoint.m_vecPosition - shadow.Coors).MagnitudeSqr() > LIGHT_POOL_OWN_FITTING_SQR;
         if (bHidden)
         {
