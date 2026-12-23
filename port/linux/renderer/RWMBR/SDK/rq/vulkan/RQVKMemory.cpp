@@ -197,6 +197,17 @@ void MemoryInit()
 
 uint32_t MemoryType(uint32_t typeBits, VkMemoryPropertyFlags wanted) { return FindType(typeBits, wanted, wanted); }
 
+// Render Scale's budget (#5816): the largest device-local heap's size
+VkDeviceSize DeviceLocalHeapSize()
+{
+    VkDeviceSize largest = 0;
+    for (uint32_t i = 0; i < memoryProperties.memoryHeapCount; i++)
+        if ((memoryProperties.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) &&
+            memoryProperties.memoryHeaps[i].size > largest)
+            largest = memoryProperties.memoryHeaps[i].size;
+    return largest;
+}
+
 bool HasMemory(VkMemoryPropertyFlags flags) { return FindType(~0u, flags, flags) != ~0u; }
 
 bool AllocateMemory(const VkMemoryRequirements &requirements, MemoryUse use, bool linear, VKAllocation &allocation)

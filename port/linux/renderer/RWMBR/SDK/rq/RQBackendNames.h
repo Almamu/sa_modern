@@ -37,6 +37,11 @@
 #define PortRendererCanBlit RQ_BACKEND_NAME(PortRendererCanBlit)
 #define PortRendererBindBackBuffer RQ_BACKEND_NAME(PortRendererBindBackBuffer)
 #define PortRendererBlitFromBackBuffer RQ_BACKEND_NAME(PortRendererBlitFromBackBuffer)
+#define PortRendererSceneBegin RQ_BACKEND_NAME(PortRendererSceneBegin)
+#define PortRendererSceneEnd RQ_BACKEND_NAME(PortRendererSceneEnd)
+#define PortRendererSceneScale RQ_BACKEND_NAME(PortRendererSceneScale)
+#define PortRendererSceneFrameScale RQ_BACKEND_NAME(PortRendererSceneFrameScale)
+#define PortRendererLargestTexture RQ_BACKEND_NAME(PortRendererLargestTexture)
 #define OS_ScreenSwapBuffers RQ_BACKEND_NAME(OS_ScreenSwapBuffers)
 #define RQGetVendor RQ_BACKEND_NAME(RQGetVendor)
 #define RQGetRenderer RQ_BACKEND_NAME(RQGetRenderer)
@@ -97,4 +102,6 @@
 #define RQ_Command_rqShutdown RQ_BACKEND_NAME(RQ_Command_rqShutdown)
 #define RQ_Command_rqCleanup RQ_BACKEND_NAME(RQ_Command_rqCleanup)
 #define RQ_Command_rqTextureFromBackBuffer RQ_BACKEND_NAME(RQ_Command_rqTextureFromBackBuffer)
+#define RQ_Command_rqSceneBegin RQ_BACKEND_NAME(RQ_Command_rqSceneBegin)
+#define RQ_Command_rqSceneEnd RQ_BACKEND_NAME(RQ_Command_rqSceneEnd)
 #endif

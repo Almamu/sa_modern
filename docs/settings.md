@@ -50,8 +50,8 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
 **Screen** (Resolution, Display Mode, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics**, **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
-Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos), each with its own
-Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
+Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos). Every page has its own Restore
+Defaults but Screen and Graphics, which have none since #5817 (the user's request). Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
@@ -76,6 +76,7 @@ Restore Defaults. Interface's Subtitles leads to the **Subtitles** page (Subtitl
 | `Antialiasing` | Graphics' Anti Aliasing's multisampling: the row's entries Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA set it and `FXAA` (#5683); a level with no entry shows as the one below it | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
 | `FXAA` | Graphics' Anti Aliasing's FXAA (its FXAA entries) | `0`, `1` | `0` | `FXAA` |
 | `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` | `SmoothGradients` |
+| `RenderScale` | Graphics' Render Scale (#5816): the 3D scene and its post effects are drawn at this times the screen's size, then filtered to it (each pixel the average of the scene's pixels under it above 1, so a factor such as 1.5 is as exact as 2; bilinear below 1), and the HUD, the menus and the text are drawn over it at the screen's size, so they stay sharp. Above 1 is supersampling (smoother edges, fences and wires; costs frame time and video memory, about the scale squared), below 1 is cheaper and softer. A scale the graphics card can't have (its largest image side, or more than half its video memory) keeps the scale with fewer Anti Aliasing samples first, then the largest step that fits, said in the log. Changes show at the next frame. [linux-port.md](linux-port.md#render-scale) | `0.5` to `4.0` (the row steps by 0.25 and shows percent) | `1.00` | new |
 | `MenuStyle` | Interface's Menu Style (#5680) | `1` the PlayStation 2's menu (tabs), `0` PC's menu | `1` | registry/settings.ini `MenuStyle` |
 | `MipMapping` | Graphics' Mip Mapping | `0`, `1` | `1` | gta_sa.set |
 | `Subtitles` | Subtitles' Subtitles (the cutscenes' subtitles) | `0`, `1` | `0` | gta_sa.set |

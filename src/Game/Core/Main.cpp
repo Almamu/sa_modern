@@ -517,6 +517,10 @@ void TheGame()
     LoadingScreen("Starting Game", NULL, NULL);
 }
 
+// Render Scale (#5816): the renderers' (the ports' bawines2.cpp, the D3D9 driver's d3d9device.c), around Idle's 3D scene
+extern "C" void PortRenderScaleBeginScene(void);
+extern "C" void PortRenderScaleEndScene(void);
+
 // New (#5781): with sa.ini's [Display] DrawBeyondFarClip (on by default) the scene's camera reaches just past the
 // farthest thing drawn, when that's beyond the time cycle's far clip, and the fog stays linear from the fog start to
 // the far clip, whole there (the drivers' _rwFogEndOverride). What the far clip used to cut through is drawn whole, in
@@ -526,12 +530,13 @@ void TheGame()
 // moved as the camera turned (#5781: downtown SF from the Doherty garage at night). PC had the cut too: its far plane
 // is the fog's end. Nothing more is scanned or drawn: the render lists are built from the far clip as before, and the
 // far plane goes as far as the farthest of them reaches (CRenderer::ms_fFarthestDrawn, their distance plus their bound
-// radius) and FAR_CLIP_BEYOND_FOG_MARGIN more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. The effects drawn
-// after the scene (coronas, particles, the water's fog, the glass, the first-person vehicle) keep that far plane, as
-// they depth-test against the scene's depth: drawn with PC's, a lamp's corona came out tens of metres deeper than the
-// scene had it and hid behind the hill or building behind its lamp. CSprite's own depth (its Im2D sprites' screen z)
-// takes the same far plane (CSprite::ms_fDepthFarClipZ). Their fog ends at the far clip too, and the volumetric clouds
-// reach only as far as it (CClouds::VolumetricCloudsGetMaxDistance); the motion blur and the 2D after them have PC's
+// radius; #5814: of those that rise above the camera's eye level, seen against the sky) and FAR_CLIP_BEYOND_FOG_MARGIN
+// more, at most FAR_CLIP_BEYOND_FOG_MOST past the far clip. The effects drawn after the scene (coronas, particles, the
+// water's fog, the glass, the first-person vehicle) keep that far plane, as they depth-test against the scene's depth:
+// drawn with PC's, a lamp's corona came out tens of metres deeper than the scene had it and hid behind the hill or
+// building behind its lamp. CSprite's own depth (its Im2D sprites' screen z) takes the same far plane
+// (CSprite::ms_fDepthFarClipZ). Their fog ends at the far clip too, and the volumetric clouds reach only as far as it
+// (CClouds::VolumetricCloudsGetMaxDistance); the motion blur and the 2D after them have PC's
 #define FAR_CLIP_BEYOND_FOG_MARGIN 10.0f
 // the map's largest bound radius is 331 m (model 4315, the seabed tile sbseabed_CN03, over the building pool), and an
 // entity is drawn while its centre is within the far clip plus its radius, so the farthest drawn reaches at most twice
@@ -1044,6 +1049,10 @@ void Idle(void *param)
 
         CMirrors::BeforeMainRender();
 
+        // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from its clear to the motion blur at the
+        // setting's scale times the screen's size, the HUD after it at the screen's (the renderers', not PC's)
+        PortRenderScaleBeginScene();
+
         if (CWeather::LightningFlash)
         {
             CTimeCycle::SetFogRed(255);
@@ -1083,6 +1092,8 @@ void Idle(void *param)
             TheCamera.SetMotionBlurAlpha(150);
 
         TheCamera.RenderMotionBlur();
+
+        PortRenderScaleEndScene();  // #5816: the scene filtered to the screen's size, the HUD drawn over it
 
         Render2dStuff();
     }

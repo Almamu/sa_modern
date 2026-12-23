@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "RQES2.h"
@@ -587,13 +588,17 @@ public:
     GLuint colorBuffer;
     GLuint depthBuffer;
     GLuint frameBuffer;
+    // PC (#5816): its storage's size, the game's (its texture's) or Render Scale's for a copy of the scaled scene
+    unsigned int imageWidth, imageHeight;
     static GLuint backBuffer;
 
     ES2RenderTarget(unsigned int width, unsigned int height, RQTargetColorType colorType, RQTargetDepthType depthType)
         : RQRenderTarget(colorType, depthType),
           colorBuffer(0),
           depthBuffer(0),
-          frameBuffer(0)
+          frameBuffer(0),
+          imageWidth(width),
+          imageHeight(height)
     {
         targetTexture = new ES2Texture(this, width, height);
     }
@@ -601,7 +606,9 @@ public:
         : RQRenderTarget(colorType, shared->GetDepthType()),
           colorBuffer(0),
           depthBuffer(0),
-          frameBuffer(0)
+          frameBuffer(0),
+          imageWidth(width),
+          imageHeight(height)
     {
         sharedDepth = shared;
         targetTexture = new ES2Texture(this, width, height);
@@ -742,12 +749,34 @@ void ES2TargetsSetHighPrecision(bool on)
         ES2Texture::BindTexture(texture->texID, 5, true);
         if (!on)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_ALPHA);
-        TargetTextureStorage(target, texture->GetWidth(), texture->GetHeight());
+        TargetTextureStorage(target, target->imageWidth, target->imageHeight);
         // cleared, as a new target is
         glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
         glClear(GL_COLOR_BUFFER_BIT);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, currentBuffer);
+}
+
+// the target's own depth's storage at a size
+static void TargetDepthStorage(ES2RenderTarget *target, unsigned int width, unsigned int height)
+{
+    glBindRenderbuffer(GL_RENDERBUFFER, target->depthBuffer);
+    switch (target->GetDepthType())
+    {
+    case TDT_LowAcc:
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+        break;
+    case TDT_HighAcc:
+        if (RQHasCap(RQC_NonLinearZ))
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16_NONLINEAR_NV, width, height);
+        else if (RQHasCap(RQC_Depth24))
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24_OES, width, height);
+        else
+            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
+        break;
+    default:
+        break;
+    }
 }
 
 void RQ_Command_rqTargetCreate(char *&qData)
@@ -764,23 +793,7 @@ void RQ_Command_rqTargetCreate(char *&qData)
         if (target->GetDepthType() != TDT_None)
         {
             glGenRenderbuffers(1, &target->depthBuffer);
-            glBindRenderbuffer(GL_RENDERBUFFER, target->depthBuffer);
-            switch (target->GetDepthType())
-            {
-            case TDT_LowAcc:
-                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
-                break;
-            case TDT_HighAcc:
-                if (RQHasCap(RQC_NonLinearZ))
-                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16_NONLINEAR_NV, width, height);
-                else if (RQHasCap(RQC_Depth24))
-                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24_OES, width, height);
-                else
-                    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, width, height);
-                break;
-            default:
-                break;
-            }
+            TargetDepthStorage(target, width, height);
         }
     }
     glGenRenderbuffers(1, &target->colorBuffer);
@@ -811,6 +824,60 @@ void RQ_Command_rqTargetCreate(char *&qData)
     glBindFramebuffer(GL_FRAMEBUFFER, currentBuffer);
 }
 
+// Render Scale (#5816, docs/linux-port.md#render-scale): the selected target's size over the size the game gave it
+// (the back buffer's while the scene back buffer is bound, glue/rwmbr_gl.cpp's; a render target's whose storage copies
+// the scene), and a rectangle of the game's numbers at it
+static void TargetScale(ES2RenderTarget *target, float &x, float &y)
+{
+    x = y = 1.0f;
+    if (!target)
+        PortRendererSceneScale(x, y);
+    else if (target->imageWidth != target->GetWidth() || target->imageHeight != target->GetHeight())
+    {
+        x = (float)target->imageWidth / target->GetWidth();
+        y = (float)target->imageHeight / target->GetHeight();
+    }
+}
+
+static void ScaleRect(ES2RenderTarget *target, int &x, int &y, unsigned int &width, unsigned int &height)
+{
+    float sx, sy;
+    TargetScale(target, sx, sy);
+    if (sx == 1.0f && sy == 1.0f)
+        return;
+    int x1 = (int)floorf((x + (int)width) * sx + 0.5f), y1 = (int)floorf((y + (int)height) * sy + 0.5f);
+    x = (int)floorf(x * sx + 0.5f);
+    y = (int)floorf(y * sy + 0.5f);
+    width = x1 > x ? (unsigned int)(x1 - x) : 0;
+    height = y1 > y ? (unsigned int)(y1 - y) : 0;
+}
+
+// a target's storage made again at a size (its texture's, and its own depth's), cleared
+static void RescaleTarget(ES2RenderTarget *target, unsigned int width, unsigned int height)
+{
+    if (target->imageWidth == width && target->imageHeight == height)
+        return;
+    target->imageWidth = width;
+    target->imageHeight = height;
+    GLuint currentBuffer;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, (GLint *)&currentBuffer);
+    ES2Texture *texture = (ES2Texture *)target->GetTexture();
+    ES2Texture::BindTexture(texture->texID, 5, true);
+    TargetTextureStorage(target, width, height);
+    if (target->depthBuffer)
+        TargetDepthStorage(target, width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor)
+        glDisable(GL_SCISSOR_TEST);
+    glClear(GL_COLOR_BUFFER_BIT | (target->depthBuffer ? GL_DEPTH_BUFFER_BIT : 0));
+    if (scissor)
+        glEnable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_FRAMEBUFFER, currentBuffer);
+    if (target == currentTarget)
+        glViewport(0, 0, width, height);
+}
+
 void RQ_Command_rqTargetSelect(char *&qData)
 {
     ES2RenderTarget *target = RQ_PopFromQueue<ES2RenderTarget *>(qData);
@@ -819,12 +886,16 @@ void RQ_Command_rqTargetSelect(char *&qData)
     {
         ES2RenderTarget::ResolveBackBuffer();
         glBindFramebuffer(GL_FRAMEBUFFER, ES2RenderTarget::backBuffer);
-        glViewport(0, 0, OS_ScreenGetWidth(), OS_ScreenGetHeight());
+        // the scene back buffer's whole while Render Scale's is bound (#5816)
+        int x = 0, y = 0;
+        unsigned int width = OS_ScreenGetWidth(), height = OS_ScreenGetHeight();
+        ScaleRect(NULL, x, y, width, height);
+        glViewport(0, 0, width, height);
     }
     else
     {
         glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
-        glViewport(0, 0, target->GetWidth(), target->GetHeight());
+        glViewport(0, 0, target->imageWidth, target->imageHeight);
     }
 }
 
@@ -869,9 +940,36 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData)
         rect[i] = RQ_PopFromQueue<int>(qData);
     if (!copyFramebuffer)
         glGenFramebuffers(1, &copyFramebuffer);
+    // Render Scale (#5816): a render target that copies the scene (CPostEffects' front buffer) is made at the frame's
+    // scale (as far as GL's largest texture allows), so the post effects keep the scene's pixels; the copy's
+    // rectangles are the game's numbers in each image's own scale
+    float dstX = 1.0f, dstY = 1.0f;
+    if (texture->GetTarget())
+    {
+        ES2RenderTarget *target = (ES2RenderTarget *)texture->GetTarget();
+        float scale = PortRendererSceneFrameScale();
+        const float largest = (float)PortRendererLargestTexture();
+        if (target->GetWidth() * scale > largest)
+            scale = largest / target->GetWidth();
+        if (target->GetHeight() * scale > largest)
+            scale = largest / target->GetHeight();
+        unsigned int width = target->GetWidth(), height = target->GetHeight();
+        if (PortRendererSceneFrameScale() != 1.0f)
+            PortRendererScaledSize(scale < 1.0f ? 1.0f : scale, target->GetWidth(), target->GetHeight(), width,
+                                   height);
+        RescaleTarget(target, width, height);
+        dstX = (float)target->imageWidth / target->GetWidth();
+        dstY = (float)target->imageHeight / target->GetHeight();
+    }
+    float srcX, srcY;
+    TargetScale(NULL, srcX, srcY);
+    int scaled[8];
+    for (int i = 0; i < 8; i++)
+        scaled[i] = (int)floorf(rect[i] * (i < 4 ? (i & 1 ? srcY : srcX) : (i & 1 ? dstY : dstX)) + 0.5f);
     glBindFramebuffer(GL_FRAMEBUFFER, copyFramebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->texID, 0);
-    PortRendererBlitFromBackBuffer(rect[0], rect[1], rect[2], rect[3], rect[4], rect[5], rect[6], rect[7]);
+    PortRendererBlitFromBackBuffer(scaled[0], scaled[1], scaled[2], scaled[3], scaled[4], scaled[5], scaled[6],
+                                   scaled[7], srcX != dstX || srcY != dstY);
     // the texture isn't kept attached: it may be deleted, or bound to be read
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
     ES2RenderTarget::ResolveBackBuffer();
@@ -884,6 +982,7 @@ void RQ_Command_rqTargetViewport(char *&qData)
     int y = RQ_PopFromQueue<int>(qData);
     unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
     unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
+    ScaleRect(currentTarget, x, y, width, height);
     glViewport(x, y, width, height);
 }
 
@@ -903,7 +1002,9 @@ void RQ_Command_rqTargetScissor(char *&qData)
             targetHeight = currentTarget->GetHeight();
         else
             targetHeight = OS_ScreenGetHeight();
-        glScissor(x, targetHeight - (y + height), width, height);
+        y = targetHeight - (y + height);
+        ScaleRect(currentTarget, x, y, width, height);
+        glScissor(x, y, width, height);
         glEnable(GL_SCISSOR_TEST);
     }
 }

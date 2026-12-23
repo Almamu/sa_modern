@@ -203,6 +203,8 @@ enum
     // Display's Screen page's Display Mode row, Full Screen, Borderless or Windowed (Frontend_PC.cpp's GetWindowMode,
     // #5808), not PC's
     MENUOPT_WINDOW_MODE,
+    // Display's Graphics page's Render Scale row, 50% to 400% (Frontend_PC.cpp's GetRenderScale, #5816), not PC's
+    MENUOPT_RENDER_SCALE,
 };
 
 
