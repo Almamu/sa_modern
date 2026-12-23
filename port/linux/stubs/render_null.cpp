@@ -822,3 +822,9 @@ void RwD3D9SetRenderState(RwUInt32 state, RwUInt32 value)
 #else
 void RwD3D9SetRenderState(RwUInt32, RwUInt32) {}
 #endif
+
+// Render Scale (#5816): RWMBR's (bawines2.cpp); the null device draws nothing, so it has no scene to scale
+#ifndef GTASA_PORT_GLES2
+extern "C" void PortRenderScaleBeginScene(void) {}
+extern "C" void PortRenderScaleEndScene(void) {}
+#endif
