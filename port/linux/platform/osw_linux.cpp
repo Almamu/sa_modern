@@ -592,6 +592,9 @@ static void ResizeRender(int width, int height)
     RsEventHandler(rsCAMERASIZE, &rect);
     CPostEffects::m_HeatHazeFXTypeLast = -1;
     CPostEffects::SetupBackBufferVertex();
+    // the filters' quad and draw buffer (ms_imf), which keep the old front buffer otherwise: the colour filter
+    // blended an old frame over the new one, as the menu's resolution does after its change
+    CPostEffects::DoScreenModeDependentInitializations();
     if (getenv("GTASA_PORT_TRACE"))
         PortLogInfo("port: drawn at the window's %dx%d\n", width, height);
 }

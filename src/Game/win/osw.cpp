@@ -1634,6 +1634,7 @@ static void ResizeRender(RwInt32 width, RwInt32 height)
     RsEventHandler(rsCAMERASIZE, &rect);
     CPostEffects::m_HeatHazeFXTypeLast = -1;
     CPostEffects::SetupBackBufferVertex();
+    CPostEffects::DoScreenModeDependentInitializations();  // the filters' draw buffer (ms_imf) with it
 }
 
 // the game's size in the display mode: a window's client area, else the mode's
@@ -4112,6 +4113,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam, LPARAM lP
             // effects' front buffer at its new size too, as WM_SIZING's drag has it
             CPostEffects::m_HeatHazeFXTypeLast = -1;
             CPostEffects::SetupBackBufferVertex();
+            CPostEffects::DoScreenModeDependentInitializations();
 
             if (rect.w == LOWORD(lParam) || rect.h == HIWORD(lParam))
             {
