@@ -388,6 +388,22 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject, const CVecto
 }
 
 /* The same for a building or an object, pushed 60 away from the light */
+// Fix (#5788): PC pushes a building's or object's shadow volume 60 times the light vector away from it (about 150 m,
+// 90 m down), and a stencil shadow darkens everything inside its volume, whatever is in between. So the
+// fences, lamp posts and trees of the park on top of San Fierro's Queens tunnel put their shadows on the tunnel's walls
+// and road 16 m below, through the park's ground. Each point is now pushed only until it is a little below the
+// object's floor (its foot, or the ground under it for wires and signs), never further than PC pushed it: the volume
+// ends under the ground the object stands over, a shadow on that ground is as before, and nothing below it is
+// darkened.
+#define STENCIL_SHADOW_BUILDING_FLOOR_MARGIN 2.0f  // how far below its foot an object's volume ends (slopes)
+static inline CVector ExtrudeBuildingShadowPoint(const CVector &vecPoint, const CVector &vecLight, float fFloorZ)
+{
+    float fExtrude = STENCIL_SHADOW_BUILDING_EXTRUDE;
+    if (vecLight.z < 0.0f)
+        fExtrude = MIN(fExtrude, MAX(vecPoint.z - fFloorZ, 0.0f) / -vecLight.z);
+    return vecPoint + vecLight * fExtrude;
+}
+
 bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVector &vecCentre)
 {
     CEntity *pEntity = pObject->m_pOwner;
@@ -429,6 +445,26 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
     for (Int32 i = 0; i < numPoints; i++)
         pColData->GetShadTrianglePoint(pPointsIn[i], i);
     TransformPoints(pPointsOut, numPoints, *pMatrix, pPointsIn);
+    // the floor its volume ends at (#5788): under the lowest point of its shadow mesh, or under the ground beneath the
+    // mesh's middle if that is lower (wires and signs, which don't reach the ground, still shade the street under them)
+    float fFloorZ = 0.0f;
+    CVector vecMiddle(0.0f, 0.0f, 0.0f);
+    if (numPoints > 0)
+    {
+        fFloorZ = pPointsOut[0].z;
+        for (Int32 i = 0; i < numPoints; i++)
+        {
+            fFloorZ = MIN(fFloorZ, pPointsOut[i].z);
+            vecMiddle += pPointsOut[i];
+        }
+        vecMiddle /= (float)numPoints;
+        bool bFoundGround = false;
+        float fGroundZ = CWorld::FindGroundZFor3DCoord(vecMiddle.x, vecMiddle.y, fFloorZ + STENCIL_SHADOW_BUILDING_FLOOR_MARGIN,
+                                                       &bFoundGround, NULL);
+        if (bFoundGround)
+            fFloorZ = MIN(fFloorZ, fGroundZ);
+    }
+    fFloorZ -= STENCIL_SHADOW_BUILDING_FLOOR_MARGIN;
 
     for (Int32 i = 0; i < numTriangles; i++)
     {
@@ -467,9 +503,9 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
         }
         else
         {
-            CVector vecFarA = vecWorld[0] + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
-            CVector vecFarB = vecWorld[1] + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
-            CVector vecFarC = vecWorld[2] + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
+            CVector vecFarA = ExtrudeBuildingShadowPoint(vecWorld[0], vecLight, fFloorZ);
+            CVector vecFarB = ExtrudeBuildingShadowPoint(vecWorld[1], vecLight, fFloorZ);
+            CVector vecFarC = ExtrudeBuildingShadowPoint(vecWorld[2], vecLight, fFloorZ);
 
             if (pObject->m_nNumVertices + 3 >= pObject->m_nMaxVertices)
                 break;
@@ -490,8 +526,8 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
 
         vec[0] = pPointsOut[vertex1];
         vec[1] = pPointsOut[vertex2];
-        vec[2] = vec[0] + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
-        vec[3] = vec[1] + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
+        vec[2] = ExtrudeBuildingShadowPoint(vec[0], vecLight, fFloorZ);
+        vec[3] = ExtrudeBuildingShadowPoint(vec[1], vecLight, fFloorZ);
 
         if (pObject->m_nNumVertices + 6 >= pObject->m_nMaxVertices)
             break;
