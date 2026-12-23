@@ -144,3 +144,21 @@ go out of grove street you can see them for a split second and they disappear".
 **Results**
 - Grove Street at 12:00: the cables shade the street, as on main.
 - The user's 01:48 parapet view: 31 pixels differ from stencil off (main: 345).
+
+## Last: back to one closed volume per mesh (0d7b18576)
+
+- **The per-triangle volumes cost too much.** 569bdb3c5 drew every triangle's volume, and they overlap, so stencil
+  fill went up a lot. Settle window, 2-3 runs, the user's game closed: Vulkan 195 fps against main's 274, GLES2 265
+  against 353. Stencil CPU time was lower than main's, so it is all GPU.
+- **0d7b18576** goes back to 04f184eb3's closed volumes (the triangles facing away from the light, the same pushed
+  away as the far cap, the sides along their outline) and keeps 4b5b04b9f's floor minimum. The floor minimum alone
+  is what brought the cables back.
+- **Headless results:**
+  - Grove Street at 12:00: the cables are on the street, as on main;
+  - the user's 01:48 parapet view: 39 pixels differ from stencil off (main 345).
+  - 4b5b04b9f's 1-pixel outlines on the parapet came from its second, light-facing set, which is gone.
+- **Frame rate** (settle window):
+  - Vulkan: main 273.8 fps (291/283/248), 0d7b18576 280.8 (266/288/288);
+  - GLES2: main 343.4 fps (366/340/317/350), 0d7b18576 325.6 (336/327/299/341).
+  - One GLES2 run at 142 fps, taken while another agent was compiling and recording, is left out.
+  - Main's own runs spread over 317-366 fps, so both renderers are within noise.
