@@ -1146,6 +1146,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 pExtraString = TheText.Get(GetSkipDeviceWindow() ? "FED_SWK" : "FED_SWS");
                 break;
             }
+            case MENUOPT_WINDOW_MODE:
+            {
+                // Full Screen, Borderless or Windowed (#5808; sa_data_files' FED_WMF, FED_WMB, FED_WMW)
+                const char *GetWindowModeTextKey();
+                pExtraString = TheText.Get((char *)GetWindowModeTextKey());
+                break;
+            }
             case MENUOPT_DISPLAY_MONITOR:
             {
                 // the display's number and name (the start-up window's), as they are: no GXT key

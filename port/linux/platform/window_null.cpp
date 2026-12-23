@@ -46,6 +46,10 @@ void *PortWindowCreate(const char *, int, int, bool)
 }
 
 void PortWindowSetVideoMode(const PortVideoMode &) {}
+// no window: no display mode or place (#5808)
+void PortWindowSetMode(int) {}
+bool PortWindowGetPlacement(int *, int *, int *, int *) { return false; }
+void PortWindowSetPlacement(int, int, int, int) {}
 void PortWindowShow() {}
 void PortWindowDestroy() {}
 void PortWindowSetTitle(const char *) {}

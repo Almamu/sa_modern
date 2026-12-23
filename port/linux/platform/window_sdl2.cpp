@@ -58,7 +58,23 @@ SDL_MetalView metalView;
 SDL_GLContext context;
 bool windowFullScreen;
 int wheelSinceRead;
-int gameWidth, gameHeight;  // the video mode's, which the renderer scales to the window
+// the video mode's, which the renderer scales to the window; a resizable window's own size in pixels (#5808)
+int gameWidth, gameHeight;
+
+// the display mode (#5808, PortWindowSetMode), the video mode shown last (PortWindowSetVideoMode; shownMode.width 0
+// before the first), and the window's place while it's a window, in SDL's units (placeKnown: there is one, from
+// sa.ini or from the window itself)
+int windowMode = PORT_WINDOW_FULL_SCREEN;
+PortVideoMode shownMode;
+bool placeKnown;
+int placeX, placeY, placeWidth, placeHeight;
+// a PORT_EVENT_RESIZE to send at the next poll: a window's size in pixels after the mode put it in one (SDL sends none
+// when the size stays, and none of the drawable's pixels on a scaled display)
+bool resizePending;
+// Alt+Enter's Enter, held: its release isn't the game's either
+bool altEnterHeld;
+// a test pad file's "windowmode <n>" (-1 none), handed over as a PORT_EVENT_TOGGLE_WINDOW
+int testWindowMode = -1;
 // SDL's relative mode, asked for by DirectInput's exclusive mouse (PortWindowSetRelativeMouse) or by the game's play
 // (PortWindowHoldMouse, #5357), and whether it's on; the game's last warp while it was (in the window's coordinates,
 // heldX -1 for none), where the cursor goes when it ends
@@ -352,6 +368,10 @@ void ReadTestPad()
                 PushTestKey(line.c_str());
             else if (fields >= 2 && !strcmp(what, "mode"))
                 testMode = which;
+            else if (fields >= 2 && !strcmp(what, "windowmode"))
+                testWindowMode = which;  // #5808: 0 full screen, 1 borderless, 2 windowed, 3 Alt+Enter's toggle
+            else if (fields == 3 && !strcmp(what, "resize") && window)
+                SDL_SetWindowSize(window, which, value);  // a window's size, as the player drags it (#5808)
             else if (fields == 3 && !strcmp(what, "mouse")) {
                 SDL_Event event;
                 memset(&event, 0, sizeof(event));
@@ -888,24 +908,141 @@ void *PortWindowMetalLayer()
 #endif
 }
 
+namespace {
+
+// the window's place, kept while it's a window (#5808): from SDL, after a move or a size
+void NotePlace()
+{
+    if (!window || windowFullScreen)
+        return;
+    Uint32 flags = SDL_GetWindowFlags(window);
+    if (flags & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN))
+        return;
+    SDL_GetWindowPosition(window, &placeX, &placeY);
+    SDL_GetWindowSize(window, &placeWidth, &placeHeight);
+    placeKnown = placeWidth > 0 && placeHeight > 0;
+}
+
+// The window for the video mode, in the display mode (#5808). Full screen and borderless are SDL's desktop full screen
+// alike, as the port's full screen always was (no display mode change: Wayland has none, and on X11 and macOS the
+// desktop's is kept), the mode's back buffer scaled to it. Windowed, a resizable window with its decorations, at its
+// place from before when it had one and the mode's size hasn't changed since, else of the mode's size (no larger than
+// the display's usable area) in the middle of the display; the game draws at its size (PORT_EVENT_RESIZE)
+void ShowMode(const PortVideoMode &mode, bool modeChanged)
+{
+    const bool windowed = !mode.fullScreen || windowMode == PORT_WINDOW_WINDOWED || getenv("GTASA_PORT_WINDOWED");
+    // focus lost, a full-screen window does as it did (SDL's default); borderless and windowed ones never minimise,
+    // as a borderless window on Windows doesn't
+    if (windowMode == PORT_WINDOW_FULL_SCREEN)
+        SDL_ResetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS);
+    else
+        SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
+    if (windowed) {
+        const bool wasFullScreen = windowFullScreen;
+        if (windowFullScreen && SDL_SetWindowFullscreen(window, 0) != 0)
+            PortLogInfo("SDL_SetWindowFullscreen: %s\n", SDL_GetError());
+        windowFullScreen = false;
+        SDL_SetWindowResizable(window, SDL_TRUE);
+        SDL_SetWindowMinimumSize(window, 320, 240);
+        int display = SDL_GetWindowDisplayIndex(window);
+        if (display < 0)
+            display = chosenDisplay;
+        // a window already shown keeps its place when only something else changed (Antialiasing's reset, say)
+        const bool keep = !wasFullScreen && (SDL_GetWindowFlags(window) & SDL_WINDOW_SHOWN) && !modeChanged;
+        if (keep)
+            ;
+        else if (placeKnown && !modeChanged) {
+            SDL_SetWindowSize(window, placeWidth, placeHeight);
+            SDL_SetWindowPosition(window, placeX, placeY);
+        } else {
+            int width = mode.width, height = mode.height;
+            SDL_Rect usable;
+            if (SDL_GetDisplayUsableBounds(display, &usable) == 0 && usable.w > 0 && usable.h > 0) {
+                // the window's borders and title bar aren't known before it's shown: a little room left for them
+                if (width > usable.w)
+                    width = usable.w;
+                if (height > usable.h - 40)
+                    height = usable.h - 40 > 240 ? usable.h - 40 : usable.h;
+            }
+            SDL_SetWindowSize(window, width, height);
+            SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                                  SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        }
+        resizePending = true;
+    } else {
+        SDL_SetWindowResizable(window, SDL_FALSE);
+        if (!windowFullScreen && SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
+            PortLogInfo("SDL_SetWindowFullscreen: %s\n", SDL_GetError());
+        windowFullScreen = true;
+        gameWidth = mode.width;
+        gameHeight = mode.height;
+    }
+    if (windowed) {
+        // until the resize: the mode's size, which the device draws at first
+        gameWidth = mode.width;
+        gameHeight = mode.height;
+    }
+    if (getenv("GTASA_PORT_TRACE"))
+        PortLogInfo("SDL2: mode %dx%d, %s\n", mode.width, mode.height,
+                    !windowed ? (windowMode == PORT_WINDOW_BORDERLESS ? "borderless (desktop full screen)" : "full screen")
+                              : "windowed");
+}
+
+}  // namespace
+
 void PortWindowSetVideoMode(const PortVideoMode &mode)
 {
     if (!window)
         return;
-    bool fullScreen = mode.fullScreen && !getenv("GTASA_PORT_WINDOWED");
-    if (!fullScreen) {
-        if (windowFullScreen)
-            SDL_SetWindowFullscreen(window, 0);
-        SDL_SetWindowSize(window, mode.width, mode.height);
-        int display = SDL_GetWindowDisplayIndex(window);
-        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
-    } else if (!windowFullScreen && SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
-        PortLogInfo("SDL_SetWindowFullscreen: %s\n", SDL_GetError());
-    windowFullScreen = fullScreen;
-    gameWidth = mode.width;
-    gameHeight = mode.height;
-    if (getenv("GTASA_PORT_TRACE"))
-        PortLogInfo("SDL2: mode %dx%d, %s\n", mode.width, mode.height, fullScreen ? "full screen" : "windowed");
+    const bool modeChanged =
+        shownMode.width > 0 && (shownMode.width != mode.width || shownMode.height != mode.height);
+    shownMode = mode;
+    ShowMode(mode, modeChanged);
+}
+
+void PortWindowSetMode(int mode)
+{
+    if (mode < PORT_WINDOW_FULL_SCREEN || mode > PORT_WINDOW_WINDOWED)
+        mode = PORT_WINDOW_FULL_SCREEN;
+    if (mode == windowMode)
+        return;
+    NotePlace();
+    windowMode = mode;
+    if (window && shownMode.width > 0)
+        ShowMode(shownMode, false);
+}
+
+bool PortWindowGetPlacement(int *x, int *y, int *width, int *height)
+{
+    NotePlace();
+    if (!placeKnown)
+        return false;
+    *x = placeX;
+    *y = placeY;
+    *width = placeWidth;
+    *height = placeHeight;
+    return true;
+}
+
+void PortWindowSetPlacement(int x, int y, int width, int height)
+{
+    if (width < 320 || height < 240)
+        return;
+    // only where a display still has it: the window's middle on one of them
+    SDL_Point middle = {x + width / 2, y + height / 2};
+    bool onDisplay = false;
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); i++) {
+        SDL_Rect bounds;
+        if (SDL_GetDisplayBounds(i, &bounds) == 0 && SDL_PointInRect(&middle, &bounds))
+            onDisplay = true;
+    }
+    if (!onDisplay)
+        return;
+    placeX = x;
+    placeY = y;
+    placeWidth = width;
+    placeHeight = height;
+    placeKnown = true;
 }
 
 void PortWindowShow()
@@ -948,6 +1085,25 @@ bool PortWindowPollEvent(PortEvent *event)
 {
     NotePump("MessageLoop");
     ReadTestPad();
+    if (resizePending && window && !windowFullScreen) {
+        // a window's size in pixels (#5808), which the game draws at
+        resizePending = false;
+        memset(event, 0, sizeof(*event));
+        PortWindowGetDrawableSize(&event->x, &event->y);
+        if (event->x > 0 && event->y > 0) {
+            gameWidth = event->x;
+            gameHeight = event->y;
+            event->type = PORT_EVENT_RESIZE;
+            return true;
+        }
+    }
+    if (testWindowMode >= 0) {
+        memset(event, 0, sizeof(*event));
+        event->type = PORT_EVENT_TOGGLE_WINDOW;
+        event->key = testWindowMode <= PORT_WINDOW_WINDOWED ? testWindowMode : -1;
+        testWindowMode = -1;
+        return true;
+    }
     SDL_Event sdl;
     while (SDL_PollEvent(&sdl)) {
         memset(event, 0, sizeof(*event));
@@ -968,19 +1124,39 @@ bool PortWindowPollEvent(PortEvent *event)
                 event->down = sdl.window.event == SDL_WINDOWEVENT_MINIMIZED;
                 return true;
             case SDL_WINDOWEVENT_SIZE_CHANGED:
-                // full screen, the window is the desktop's size and the camera keeps the mode's
+                // full screen, the window is the desktop's size and the camera keeps the mode's. A window's new size
+                // is its drawable's, in pixels (#5808): the game draws at it, so a scaled display's window isn't
+                // stretched
                 if (windowFullScreen)
                     break;
+                NotePlace();
+                PortWindowGetDrawableSize(&event->x, &event->y);
+                if (event->x <= 0 || event->y <= 0)
+                    break;
+                resizePending = false;
+                gameWidth = event->x;
+                gameHeight = event->y;
                 event->type = PORT_EVENT_RESIZE;
-                event->x = sdl.window.data1;
-                event->y = sdl.window.data2;
                 return true;
+            case SDL_WINDOWEVENT_MOVED:
+                NotePlace();
+                break;
             }
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP:
             if (sdl.key.repeat)
                 break;
+            // Alt+Enter (#5808): a window or full screen again, as Windows games have it; not the game's Enter
+            if ((sdl.key.keysym.sym == SDLK_RETURN || sdl.key.keysym.sym == SDLK_KP_ENTER) &&
+                (sdl.type == SDL_KEYDOWN ? (sdl.key.keysym.mod & KMOD_ALT) != 0 : altEnterHeld)) {
+                altEnterHeld = sdl.type == SDL_KEYDOWN;
+                if (sdl.type == SDL_KEYUP)
+                    break;
+                event->type = PORT_EVENT_TOGGLE_WINDOW;
+                event->key = -1;
+                return true;
+            }
             event->type = PORT_EVENT_KEY;
             event->down = sdl.type == SDL_KEYDOWN;
             event->key = TranslateKey(sdl.key.keysym);

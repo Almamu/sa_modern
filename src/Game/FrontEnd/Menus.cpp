@@ -462,6 +462,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      0,
      {
          {MENUOPT_RESOLUTION, "FED_RES", TI_OPTION, SCR_DISPLAY_SCREEN, 57, 127, MENU_ALIGN_LEFT},
+         // Display Mode (#5808; the user's request, 2026-12-23): Full Screen, Borderless or Windowed, sa.ini's
+         // WindowMode, shown at once
+         {MENUOPT_WINDOW_MODE, "FED_WMD", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_DISPLAY_MONITOR, "FED_MON", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_VSYNC, "FED_VSY", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_FRAME, "FEM_FRM", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
@@ -469,11 +472,11 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
 #if !defined(__APPLE__)
          // Start-up Window (the user's request, 2026-12-15): Show or Skip the device selection window at the start, its
          // "Don't ask again" (sa.ini's SkipDeviceWindow). macOS has no window (one renderer), so no row there. Restore
-         // Defaults 30 lower, below the sixth row
+         // Defaults 30 lower for each row past the fifth (Display Mode, #5808, and this one)
          {MENUOPT_STARTUP_WINDOW, "FED_SUW", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 360, MENU_ALIGN_CENTRE},
 #else
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 300, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
 #endif
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},

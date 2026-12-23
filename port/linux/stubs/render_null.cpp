@@ -159,12 +159,29 @@ RwBool UseMode(RwInt32 index)
     if (index < 0 || index >= numModes)
         return FALSE;
     currentMode = index;
-    PortWindowSetVideoMode(modes[currentMode]);
+    // the mode's size first: a window (#5808, the Display Mode's Windowed) then gives its own (PortDeviceSetRenderSize)
 #ifdef GTASA_PORT_GLES2
     PortRendererSetBackBufferSize(modes[currentMode].width, modes[currentMode].height);
 #endif
+    PortWindowSetVideoMode(modes[currentMode]);
     return TRUE;
 }
+
+}  // namespace
+
+// a window's new size in pixels (#5808, the display mode's Windowed): the back buffer drawn at it, from the next frame
+void PortDeviceSetRenderSize(int width, int height)
+{
+#ifdef GTASA_PORT_GLES2
+    if (width > 0 && height > 0)
+        PortRendererSetBackBufferSize(width, height);
+#else
+    (void)width;
+    (void)height;
+#endif
+}
+
+namespace {
 
 #ifndef GTASA_PORT_GLES2
 RwBool NullTrue(void *, void *, RwInt32) { return TRUE; }

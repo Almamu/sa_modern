@@ -21,6 +21,16 @@ inline UInt32 GETTIMEINMILLISECONDS()
 #include "../Renderer/sprite2d.h"
 #include <rwcore.h>
 
+// the Display Mode row's choices (#5808), sa.ini's [Display] WindowMode: fullscreen, borderless, windowed. The window
+// layers' PORT_WINDOW_* (port/linux/platform/platform.h) have the same numbers
+enum
+{
+    WINDOW_MODE_FULL_SCREEN,
+    WINDOW_MODE_BORDERLESS,
+    WINDOW_MODE_WINDOWED,
+    NUM_WINDOW_MODES,
+};
+
 class CRect;
 
 // m_PrefsLanguage: PC's languages, Android's first five
