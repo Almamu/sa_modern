@@ -78,6 +78,34 @@
     (p99). After: 166 m, 211 m and 218 m, at most 220 m. Wiki `images/5777/`: lights-traffic-drive.mp4 (111 m on
     top, 222 m below) and lights-traffic-range.png.
 
+- **Traffic lights at lamppost2's range** (the user, with 222 m: "i do see normal lights farther than traffic
+  lights in the game"). A scratch probe counted, for every light drawn at night, its model and how far out it was
+  drawn (#5799 with #5796, DrawBeyondFarClip off, Vulkan, 2-minute LS and SF drives at 23:00):
+  - lamppost2 is the light drawn most: a quarter of all (LS 25%, SF 28%). Its 300 m light was drawn out to 660 m.
+  - mlamppost, lamppost1 and 3, Streetlamp1 and 2, the billboards and the traffic lights' own 2d effects have
+    100 m (drawn to 220 m); the bollards 180 m (244 m); the coast's lamps 150 m (328 m); the buildings' lights
+    450-900 m (out to the far clip).
+  - So `TRAFFIC_LIGHT_CORONA_LAMP_RANGE` is lamppost2's 300 m: 667 m at 4.0, still reached from PC's 50 m over
+    Draw Distance 1.8-2.7.
+- **Far lights cut depending on the angle** (the user's second report, with #5796 in the build):
+  - A probe logged, on a fixed spot with the camera turning 15°/s for 40 s, every bright corona inside the screen
+    that wasn't drawn the next frame, and why. There were few: 4 with DrawBeyondFarClip on, 2 off.
+  - Lights whose entity stopped being drawn while they were on screen: about 175 either way (occlusion, and each
+    entity's own draw range, as on PC); those fade out over 0.35 s.
+  - #5796 draws the scene with the far plane pushed out and the coronas after it with PC's (their sprite depth,
+    CSprite's ZBufferVal, from CDraw's far clip), so a corona's depth is a little deeper than the scene's. In
+    theory that hides a far light in front of a surface close behind it. Two still views of downtown from the
+    Doherty garage showed the same coronas with DrawBeyondFarClip on and off. A slow full turn
+    there (10°/s, 36 s, recorded) with #5796 pushing the far plane 138-450 m out (median 308) showed no
+    systematic loss either: the frames' bright pixels averaged 472 with it on and 385 off, and the biggest
+    differences were a police helicopter's searchlight in one run. So #5796's depth isn't shown to cut lights; the
+    explanation was withdrawn.
+  - **Left open:** the angle-dependent losses found are PC's own. A corona is only registered while its entity is
+    drawn (occlusion, and each entity's draw range, which DrawDistanceToFog's pixel test shortens for thin lamp
+    posts); one going off screen fades out, and fades back in over 0.35 s when it comes back
+    (`CRegisteredCorona::OffScreen`); and one deeper than the far clip isn't drawn (`CSprite::CalcScreenCoors`),
+    which a far light crosses as it moves from the screen's edge to its middle. Not changed here.
+
 **Decided**
 - No sa.ini setting: the cost is within the noise.
 - The light pools take the same scale as the coronas, so a lit street's pools reach as far as its lamps.
