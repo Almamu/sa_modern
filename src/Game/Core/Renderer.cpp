@@ -28,6 +28,7 @@
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/occlusion.h"
+#include "../Control/trafficlights.h"
 #include "../Renderer/specialfx.h"
 #include "../Renderer/pointlights.h"
 #include "../Renderer/worldscan.h"
@@ -101,6 +102,8 @@ CEntity *CRenderer::ms_aVisibleEntityPtrs[MAX_VISIBLE_ENTITY_PTRS];
 CEntity *CRenderer::ms_aVisibleLodPtrs[MAX_VISIBLE_LOD_PTRS];
 CEntity *CRenderer::ms_aVisibleSuperLodPtrs[MAX_VISIBLE_SUPERLOD_PTRS];
 CEntity *CRenderer::ms_aInVisibleEntityPtrs[MAX_INVISIBLE_ENTITY_PTRS];
+int32 CRenderer::ms_nNoOfLightOnlyEntities;  // #5777
+CEntity *CRenderer::ms_aLightOnlyEntityPtrs[MAX_LIGHT_ONLY_ENTITY_PTRS];
 CEntity *CRenderer::m_pFirstPersonVehicle;
 EntityInfo *CRenderer::ms_pLodRenderList;
 EntityInfo *CRenderer::ms_pLodDontRenderList;
@@ -568,6 +571,7 @@ void CRenderer::ConstructRenderList()
     ms_nNoOfVisibleEntities = 0;
     ms_nNoOfVisibleLods = 0;
     ms_nNoOfInVisibleEntities = 0;
+    ms_nNoOfLightOnlyEntities = 0;  // #5777
 
     ms_vecCameraPosition = TheCamera.GetPosition();
     ms_fCameraHeading = TheCamera.GetHeading();
@@ -599,6 +603,10 @@ void CRenderer::PreRender()
 
     for (int32 i = 0; i < ms_nNoOfInVisibleEntities; i++)
         ms_aInVisibleEntityPtrs[i]->PreRender();
+
+    // #5777: the traffic lights past their poles' draw range show only their lights (AddLightOnlyEntity)
+    for (int32 i = 0; i < ms_nNoOfLightOnlyEntities; i++)
+        CTrafficLights::DisplayActualLight(ms_aLightOnlyEntityPtrs[i]);
 
     CLink<CVisibilityPlugins::AlphaObjectInfo> *pLink;
 
@@ -1390,6 +1398,24 @@ void CRenderer::AddEntityToRenderList(CEntity *pEntity, float dist)
     }
 }
 
+// New (#5777): a traffic light's light is only registered while its pole is pre-rendered (CEntity::PreRender's
+// DisplayActualLight), so it went out where the pole's draw range ended: the model's (CJ_TRAFFIC_LIGHT3 to 5's 60 m,
+// trafficlight1's 64 m, MTraffic1 and 2's and vgsstriptlights1's 85 m) times TheCamera.LODDistMultiplier, 240-340 m at
+// Draw Distance 4.0, or with DrawDistanceToFog where the thin pole is a few pixels in the fog (GetFogDrawDistance:
+// 450-730 m on an 800 m far clip), short of its corona's range (CTrafficLights::GetCoronaRange: up to 1000 m). Past its
+// draw range, a traffic light on screen and not occluded within its corona's range, whose model is loaded (for its 2d
+// effects), shows its lights alone: CRenderer::PreRender calls DisplayActualLight for it, which registers its corona
+// (dimmed by the fog, FogDims), its lit lens and its pool of light, each with its own range, without drawing the pole
+void CRenderer::AddLightOnlyEntity(CEntity *pEntity, CBaseModelInfo *pModelInfo, float dist)
+{
+    if (!CTrafficLights::IsMITrafficLight(pEntity->GetModelIndex()) || !pEntity->m_nFlags.bIsVisible ||
+        dist >= CTrafficLights::GetCoronaRange() || ms_nNoOfLightOnlyEntities >= MAX_LIGHT_ONLY_ENTITY_PTRS)
+        return;
+    if (pModelInfo->GetNum2dEffects() == 0 || !pEntity->GetIsOnScreen() || pEntity->IsEntityOccluded())
+        return;
+    ms_aLightOnlyEntityPtrs[ms_nNoOfLightOnlyEntities++] = pEntity;
+}
+
 CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity, CBaseModelInfo *pModelInfo, float dist,
                                                                bool doStream)
 {
@@ -1506,7 +1532,10 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
 
     // #5782: out of its range (or its model not loaded, above), so it fades in when it comes into it (FogFadeInMs)
     if (pRwObject)
+    {
         MarkEntityOutOfRange(pEntity);
+        AddLightOnlyEntity(pEntity, pModelInfo, dist);  // #5777
+    }
 
     if (dist - (LOD_FADE_LENGTH + (LOD_FADE_LENGTH + 10.0f)) < lodDist && doStream && pEntity->m_nFlags.bIsVisible)
     {

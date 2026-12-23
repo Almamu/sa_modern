@@ -231,6 +231,22 @@ UInt8 CTrafficLights::LightForPeds()
 // Android's without its MobileSettings test. What the asm shows besides: the facing test is a bool xor, all three point
 // light colours are MAX(50, c), lightMult is a static (8a621c, in this file's data), and the
 // walk sign is an if chain on an int: a switch gives each case's temporaries slots of their own (0x60 more frame)
+// New (#5777): a traffic light's corona's range. PC's TRAFFIC_LIGHT_CORONA_RANGE up to Draw Distance 1.8; above it
+// TRAFFIC_LIGHT_CORONA_LAMP_RANGE times CRenderer::GetLightRangeScale (the street lamps'), reached over
+// TRAFFIC_LIGHT_CORONA_RANGE_RAMP, and further out to the time cycle's far clip, up to
+// TRAFFIC_LIGHT_CORONA_FAR_RANGE_MULT times that
+float CTrafficLights::GetCoronaRange()
+{
+    float RangeScale = CRenderer::GetLightRangeScale();
+    if (RangeScale <= 1.0f)
+        return TRAFFIC_LIGHT_CORONA_RANGE;
+    float LampRange = TRAFFIC_LIGHT_CORONA_LAMP_RANGE * RangeScale;
+    float Ramp = CMaths::Min(1.0f, (RangeScale - 1.0f) / TRAFFIC_LIGHT_CORONA_RANGE_RAMP);
+    float Range =
+        CMaths::Max(LampRange, CMaths::Min(CTimeCycle::GetFarClip(), LampRange * TRAFFIC_LIGHT_CORONA_FAR_RANGE_MULT));
+    return TRAFFIC_LIGHT_CORONA_RANGE + (Range - TRAFFIC_LIGHT_CORONA_RANGE) * Ramp;
+}
+
 void CTrafficLights::DisplayActualLight(CEntity *pEntity)
 {
     UInt32 LightState;
@@ -258,15 +274,13 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
         DotProduct(TheCamera.GetMatrix().GetForward(), pEntity->GetMatrix().GetForward()) > 0.0f;
     Int32 NumEffects = pBaseModel->GetNum2dEffects();
     CVector CentralCoors(0.0f, 0.0f, 0.0f);
-    // #5777: above PC's 1.8 the corona reaches as far as a street lamp's (TRAFFIC_LIGHT_CORONA_LAMP_RANGE: PC's 50 m
-    // scaled had them come on at 111 m at 4.0, the street lamps at up to 667 m), the pool of light and the walk signs
-    // scale with the Draw Distance setting, and the corona dims with the fog past PC's (CRenderer::GetLightRangeScale;
-    // the lit lens, CBrightLights, had the setting on PC already: 60 m times TheCamera.LODDistMultiplier, 240 m at 4.0)
+    // #5777: above PC's 1.8 the corona reaches at least as far as a street lamp's, and out to the far clip where that's
+    // further (GetCoronaRange: PC's 50 m scaled had them come on at 111 m at 4.0, the street lamps at up to 667 m), the
+    // pool of light most of that way and the walk signs with the Draw Distance setting, and the corona and the pool dim
+    // with the fog past PC's (CRenderer::GetLightRangeScale; the lit lens, CBrightLights, had the setting on PC already:
+    // 60 m times TheCamera.LODDistMultiplier, 240 m at 4.0)
     float RangeScale = CRenderer::GetLightRangeScale();
-    float CoronaRange = TRAFFIC_LIGHT_CORONA_RANGE;
-    if (RangeScale > 1.0f)
-        CoronaRange += (TRAFFIC_LIGHT_CORONA_LAMP_RANGE * RangeScale - TRAFFIC_LIGHT_CORONA_RANGE) *
-                       CMaths::Min(1.0f, (RangeScale - 1.0f) / TRAFFIC_LIGHT_CORONA_RANGE_RAMP);
+    float CoronaRange = GetCoronaRange();
 
     for (Int32 C = 0; C < NumEffects; C++)
     {
@@ -333,16 +347,26 @@ void CTrafficLights::DisplayActualLight(CEntity *pEntity)
 
             if (CWeather::TrafficLightsBrightness > TRAFFIC_LIGHT_SHADOW_MIN_BRIGHTNESS)
             {
+                // #5777: the pool of light reaches TRAFFIC_LIGHT_SHADOW_RANGE_OF_CORONA of the corona's range above PC's
+                // 1.8 (PC's 40 m: the user saw the red glow on the road only under the near lights), and the static
+                // shadows are drawn without the fog (RenderStaticShadows), so it dims with the fog as the corona does
+                float ShadowRange = STATIC_SHADOW_DEFAULT_DRAW_DIST;
+                float ShadowFog = 1.0f;
+                if (RangeScale > 1.0f)
+                {
+                    ShadowRange = CoronaRange * TRAFFIC_LIGHT_SHADOW_RANGE_OF_CORONA;
+                    ShadowFog = CRenderer::GetFogVisibility((CentralCoors - TheCamera.GetPosition()).Magnitude());
+                }
                 CShadows::StoreStaticShadow(
                     (u_native)pEntity, SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &CentralCoors,
                     TRAFFIC_LIGHT_SHADOW_SIZE, 0.0f, 0.0f, -TRAFFIC_LIGHT_SHADOW_SIZE, TRAFFIC_LIGHT_SHADOW_INTENSITY,
                     aTrafficLightColoursR[LightState] * CWeather::TrafficLightsBrightness *
-                        CTimeCycle::GetLightsOnGroundBrightness() / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
+                        CTimeCycle::GetLightsOnGroundBrightness() * ShadowFog / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
                     aTrafficLightColoursG[LightState] * CWeather::TrafficLightsBrightness *
-                        CTimeCycle::GetLightsOnGroundBrightness() / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
+                        CTimeCycle::GetLightsOnGroundBrightness() * ShadowFog / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
                     aTrafficLightColoursB[LightState] * CWeather::TrafficLightsBrightness *
-                        CTimeCycle::GetLightsOnGroundBrightness() / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
-                    TRAFFIC_LIGHT_SHADOW_DEPTH, 1.0f, STATIC_SHADOW_DEFAULT_DRAW_DIST * RangeScale, false, 0.0f);
+                        CTimeCycle::GetLightsOnGroundBrightness() * ShadowFog / TRAFFIC_LIGHT_SHADOW_COLOUR_DIV,
+                    TRAFFIC_LIGHT_SHADOW_DEPTH, 1.0f, ShadowRange, false, 0.0f);
             }
         }
     }
