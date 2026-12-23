@@ -306,7 +306,26 @@ void CRenderer::NoteFarthestDrawn(CEntity *pEntity, CBaseModelInfo *pModelInfo)
         return;
     float reach = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude() +
                   pModelInfo->GetColModel().GetBoundRadius();
-    if (reach > ms_fFarthestDrawn)
+    if (reach <= ms_fFarthestDrawn || reach <= ms_fFarClipPlane)
+        return;
+    // #5814: nor what stays below the camera's eye level. The cut #5781 mends is a gap in something seen against the
+    // sky, a tower's far part sliced off, which only what rises above the horizon can show. Seen from above, the far
+    // clip cuts the ground in one line, as on PC; drawn whole, the bay's and the far shore's LOD tiles came out as flat
+    // fog-coloured shapes with the map's straight block edges, over the water and the sky's bottom (another colour),
+    // out to some 1300 m from a San Francisco roof at 235 m at dawn: PC's height LOD scale (ms_lowLodDistScale) draws
+    // big LODs well past the far clip plus their radius, and its far plane hid them
+    const CBox &box = pModelInfo->GetColModel().GetBoundBox();
+    float top = 0.0f;
+    for (int32 i = 0; i < 8; i++)
+    {
+        CVector corner((i & 1) ? box.m_vecMax.x : box.m_vecMin.x, (i & 2) ? box.m_vecMax.y : box.m_vecMin.y,
+                       (i & 4) ? box.m_vecMax.z : box.m_vecMin.z);
+        CVector world;
+        pEntity->TransformIntoWorldSpace(world, corner);
+        if (i == 0 || world.z > top)
+            top = world.z;
+    }
+    if (top > ms_vecCameraPosition.z)
         ms_fFarthestDrawn = reach;
 }
 
