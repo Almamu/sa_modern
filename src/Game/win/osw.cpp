@@ -1651,14 +1651,30 @@ static void ResizeRenderForMode(int32 Mode)
         ResizeRender(vm.width, vm.height);
 }
 
-// psSelectDevice, before the mode is set and the device made: the saved display mode, for the renderer's start
-static void SetStartWindowMode()
+// psSelectDevice, before the mode is set and the device made: the saved display mode, for the renderer's start. A
+// window for the D3D9 driver is placed first, so the device's back buffer (its client area) and the camera, made at
+// RsGlobal's screen size, are its size (window_win32.cpp places GL's and Vulkan's when the mode is set)
+static void SetStartWindowMode(const RwVideoMode &vm)
 {
     _rwD3D9WindowMode = GetWindowMode();
 #if defined(GTASA_RENDER_SETS)
     if (activeRenderer != 0)
         PortWindowSetMode(GetWindowMode());
 #endif
+    if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_WINDOWED && (vm.flags & rwVIDEOMODEEXCLUSIVE))
+        PlaceGameWindowed((HWND)PSGLOBAL(hWnd), vm.width, vm.height, false);
+}
+
+// psSelectDevice, the mode set: a window's game is its client area's size (RsGlobal's screen size, the camera's)
+static void SetStartScreenSize()
+{
+    RECT client;
+
+    if (GetWindowMode() != WINDOW_MODE_WINDOWED || !GetClientRect((HWND)PSGLOBAL(hWnd), &client) || client.right <= 0 ||
+        client.bottom <= 0)
+        return;
+    RsGlobal.screenWidth = client.right;
+    RsGlobal.screenHeight = client.bottom;
 }
 
 // WinMain, RenderWare started: the window for the display mode (PC made it a popup for its exclusive mode)
@@ -2456,7 +2472,7 @@ RwBool psSelectDevice()
 
     FrontEndMenuManager.CurrentOption = 0;
 
-    SetStartWindowMode();  // the Display Mode (#5808), which the device starts in
+    SetStartWindowMode(vm);  // the Display Mode (#5808), which the device starts in
 
     if (!RwEngineSetVideoMode(GcurSelVM))
         return FALSE;
@@ -2474,6 +2490,7 @@ RwBool psSelectDevice()
         RsGlobal.screenHeight = vm.height;
         PSGLOBAL(fullScreen) = TRUE;
     }
+    SetStartScreenSize();  // a window's (#5808)
 
     RwD3D9EngineSetMultiSamplingLevels(FrontEndMenuManager.m_PrefsAntiAliasing);
 
