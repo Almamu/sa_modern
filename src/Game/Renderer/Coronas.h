@@ -56,7 +56,7 @@ public:
 // including unit a symbol). #5777: PC's was 64, and a corona is only registered while there's a free one. At night the
 // buildings' night lights (lights with a far clip of 800-900 m: 149 of the 249 on the models an SF downtown drive drew)
 // take them as soon as their buildings are drawn, and with the Draw Distance beyond PC's 1.8 (#5729) far more of those
-// are: on that drive at 4.0 all 64 were taken the whole time and about 4,600 registrations a second found none, so a
+// are: on that drive at 4.0 all 64 were taken the whole time and 4,600-5,000 registrations a second found none, so a
 // street lamp or traffic light near the camera only lit when a far one let its slot go (the lights "popping in" close
 // by). With the lights' ranges scaled (CRenderer::GetLightRangeScale) that drive kept at most 218 at once, and
 // an LV Strip drive 234
