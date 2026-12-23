@@ -1354,6 +1354,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 CFont::PrintString(StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX),
                                    StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pMainString);
 
+            // (fix, #5808) where a left-aligned row's name ends, so its value doesn't run into it (below). PC's values
+            // were short; a longer one (Spanish's Display Mode and Monitor rows) was drawn over the name
+            float MainRight = 0.0f;
+            if (pMainString && pExtraString && aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAlign == MENU_ALIGN_LEFT)
+                MainRight = StretchX(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nX) +
+                            CFont::GetStringWidth(pMainString, true, false);
+
             if (pExtraString)
             {
                 CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
@@ -1365,7 +1372,22 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
                 else if (CurrentScreen == SCR_AUDIO && OptionLoop == 5)
                     CFont::SetScale(StretchX(0.56f), StretchY(1.0f));
                 else
+                {
                     CFont::SetScale(StretchX(0.7f), StretchY(1.0f));
+                    // (fix, #5808) a value that would reach its row's name is narrowed to the room between them (to
+                    // 60% at most), as the PlayStation 2 style's helper texts are (PrintHelperFitted)
+                    if (MainRight > 0.0f)
+                    {
+                        const float Room = RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN) - MainRight -
+                                           StretchX(MENU_VALUE_MIN_GAP);
+                        const float Width = CFont::GetStringWidth(pExtraString, true, false);
+                        if (Width > Room && Width > 0.0f)
+                        {
+                            const float Narrowed = Room / Width > 0.6f ? Room / Width : 0.6f;
+                            CFont::SetScale(StretchX(0.7f) * Narrowed, StretchY(1.0f));
+                        }
+                    }
+                }
                 CFont::PrintString(RsGlobal.screenWidth - StretchX(MENU_VALUE_RIGHT_MARGIN),
                                    StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY), pExtraString);
             }

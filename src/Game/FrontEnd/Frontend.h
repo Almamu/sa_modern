@@ -172,6 +172,7 @@ enum
 #define MENU_SLOT_X 80  // real name unknown
 #define MENU_ARROW_GAP 40.0f  // real name unknown
 #define MENU_VALUE_RIGHT_MARGIN 40.0f  // real name unknown
+#define MENU_VALUE_MIN_GAP 12.0f  // not PC's (#5808): the least room between a row's name and its value
 
 // the mission packs' first entry on the new game screen: MissionPack[entry - MENU_FIRST_MISSION_PACK_ENTRY]
 #define MENU_FIRST_MISSION_PACK_ENTRY 2  // real name unknown
