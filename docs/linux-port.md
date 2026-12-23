@@ -106,7 +106,11 @@ Other things to try, each an environment variable for one start:
 
 For tests: `GTASA_PORT_VULKAN_TEST_MASK` takes a comma-separated list of what the Vulkan devices are taken not to have
 (device extension names such as `VK_KHR_push_descriptor`, `dynamicRendering`, `vulkan1.3`, `present`, `devices`), to
-start on a driver that lacks it; `GTASA_PORT_GL_ONE_PATH=1` tries only SDL's own GL path; `GTASA_PORT_NO_MESSAGE_BOX=1`
+start on a driver that lacks it, and `swapchainOld`, `swapchainExtras`, `swapchainMode` (#5802): a swapchain made
+with the old one, with the window's full-screen exclusive info or present timing's flag, or with another present mode
+than FIFO fails, as AMD's Windows driver failed the window's second one, to run `MakeSwapchain`'s retries (each logged
+with its VkResult: without those, the old one kept at the same size, the old one destroyed first, then FIFO);
+`GTASA_PORT_GL_ONE_PATH=1` tries only SDL's own GL path; `GTASA_PORT_NO_MESSAGE_BOX=1`
 prints the message boxes' text without showing them (a virtual display that nobody answers). A broken system is
 simulated with `VK_DRIVER_FILES=/nonexistent` (no ICD), `__EGL_VENDOR_LIBRARY_FILENAMES=/nonexistent` (EGL with no
 driver) and `SDL_VIDEO_X11_FORCE_EGL=1` with it (X11's EGL fails, GLX is taken). The CI's render check runs
