@@ -47,6 +47,8 @@ public:
     static float GetMapEntityDrawDistance(CEntity *pEntity, CBaseModelInfo *pModelInfo, float lodDist);
     // new (#5782): Renderer.cpp's SetupDrawDistances has their comment
     static float ms_fFogDrawPixels;
+    static float ms_fFarthestDrawn;  // #5781: Renderer.cpp's NoteFarthestDrawn
+    static void NoteFarthestDrawn(CEntity *pEntity, CBaseModelInfo *pModelInfo);
     static float GetMapEntityFadeLength(float lodDist, float fadeDist);
     static void MarkEntityOutOfRange(CEntity *pEntity);
     static void TakeEntityFadeIn(CEntity *pFrom, CEntity *pTo);

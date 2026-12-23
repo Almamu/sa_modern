@@ -305,6 +305,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Graphics' Draw Into Fog: 1 (the default) also draws the map out into the fog, each thing as far as it can still"
      " be seen through it, so nothing pops in in clear air; it costs frame time (more is drawn). 0 is PC's: each"
      " thing to its own range times DrawDistance"},
+    {"Display", "DrawBeyondFarClip",
+     "1 (the default) draws what crosses the far clip whole, in the fog's colour past it, instead of cutting it off"
+     " there with a straight edge; 0 is PC's"},
     {"Display", "FogFadeInMs",
      "Milliseconds the map's things (buildings, trees, rocks, props) fade in over when they come into range or load"
      " late, 0 to 5000 (500 the default); 0 is PC's: they appear at once"},
@@ -1181,6 +1184,7 @@ const NamedKey NamedKeys[] = {
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL, 0, 1, "1"},  // #5729
     // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT and FOG_DRAW_PIXELS_DEFAULT
     {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000, "500"},
+    {"DrawBeyondFarClip", "Display", "DrawBeyondFarClip", false, NamedKey::BOOL, 0, 1, "1"},  // #5781
     {"FogFadePercent", "Display", "FogFadePercent", false, NamedKey::NUMBER, 0, 50, "10"},
     {"FogDrawPixels", "Display", "FogDrawPixels", false, NamedKey::NUMBER, 0, 16, "3"},
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749

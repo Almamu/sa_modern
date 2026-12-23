@@ -293,6 +293,22 @@ static int32 GetFogSetting(int32 &chosen, const char *name, int32 byDefault, int
 }
 
 float CRenderer::ms_fFogDrawPixels = FOG_DRAW_PIXELS_DEFAULT;
+float CRenderer::ms_fFarthestDrawn;
+
+// New (#5781): how far from the camera the farthest map entity drawn this frame reaches: its distance plus its bound
+// radius, the furthest any of it can be. Main.cpp's BeginFarClipBeyondFog takes the camera's far plane just past it,
+// so what crosses the far clip is drawn whole, and no further
+void CRenderer::NoteFarthestDrawn(CEntity *pEntity, CBaseModelInfo *pModelInfo)
+{
+    // not what's under the water (the seabed's tiles, the largest models there are, 331 m across): the water hides
+    // where the far clip cuts it
+    if (pEntity->m_nFlags.bUnderwater)
+        return;
+    float reach = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude() +
+                  pModelInfo->GetColModel().GetBoundRadius();
+    if (reach > ms_fFarthestDrawn)
+        ms_fFarthestDrawn = reach;
+}
 
 // New (#5782): the fade length an entity of the map fades out over before its draw range ends (lodDist, as
 // GetMapEntityDrawDistance gives it; fadeDist, PC's: LOD_FADE_LENGTH, or longer for a model with a long range of its
@@ -578,6 +594,7 @@ void CRenderer::ConstructRenderList()
     ms_fFarClipPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
 
     SetupDrawDistances();
+    ms_fFarthestDrawn = 0.0f;  // #5781
 
     ResetLodRenderLists();
 
@@ -1470,6 +1487,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
         {
             // #5782: fading in (FogFadeInMs), it's drawn as while its model fades in: sorted, and its LOD stays
             UpdateEntityFadeIn(pEntity);
+            NoteFarthestDrawn(pEntity, pModelInfo);  // #5781
             bool bOpaque = IsMapEntityOpaque(pEntity, pModelInfo);
             if (!bOpaque)
                 pEntity->m_nFlags.bDistanceFade = true;
@@ -1512,6 +1530,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(CEntity *pEntity,
         else if (pEntity->GetIsOnScreen() && !pEntity->IsEntityOccluded())
         {
             UpdateEntityFadeIn(pEntity);  // #5782
+            NoteFarthestDrawn(pEntity, pModelInfo);  // #5781
             pEntity->m_nFlags.bDistanceFade = true;
             if (pEntity->GetLod() && pEntity->GetLod()->GetNumLodChildren() > 1)
             {
