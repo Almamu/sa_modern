@@ -45,6 +45,8 @@ VKRenderTarget *currentTarget;
 Stats stats;
 bool statsEnabled;
 
+bool Masked(const char *name);  // $GTASA_PORT_VULKAN_TEST_MASK's (below)
+
 namespace {
 
 const unsigned FRAMES = 2;
@@ -78,6 +80,12 @@ std::vector<VkSemaphore> presentSemaphores;
 bool swapStale;
 bool swapVsync;
 bool swapMailbox;
+// PC (#5802): a swapchain the driver didn't make with the window's extension's info (VK_EXT_full_screen_exclusive's)
+// or present timing's flag was made without them, and every swapchain after it is (MakeSwapchain)
+bool swapPlain;
+// PC (#5802): a swapchain made with the old one as oldSwapchain failed, and one made after it was destroyed didn't:
+// every swapchain after it is made so (MakeSwapchain)
+bool swapFresh;
 // Frame Pacing (#5588): the device was opened with VK_KHR_present_id and VK_KHR_present_wait; each present's id (one
 // count for every swapchain, so it only grows), and the paced presents in a row whose wait timed out
 bool presentWait;
@@ -454,6 +462,28 @@ void DestroySwapchainViews()
     presentSemaphores.clear();
 }
 
+// PC (#5802): vkCreateSwapchainKHR, but for $GTASA_PORT_VULKAN_TEST_MASK's (tests) "swapchainOld", "swapchainExtras"
+// and "swapchainMode": a swapchain made with an old one, with the window's extension's info or present timing's flag,
+// or with another present mode than FIFO fails (VK_ERROR_INITIALIZATION_FAILED), as AMD's Windows driver failed the
+// window's second swapchain, so MakeSwapchain's retries can be tried on any driver
+VkResult CreateSwapchain(const VkSwapchainCreateInfoKHR &info, VkSwapchainKHR &made)
+{
+    if ((info.oldSwapchain && Masked("swapchainOld")) || ((info.pNext || info.flags) && Masked("swapchainExtras")) ||
+        (info.presentMode != VK_PRESENT_MODE_FIFO_KHR && Masked("swapchainMode")))
+        return VK_ERROR_INITIALIZATION_FAILED;
+    return vkCreateSwapchainKHR(device, &info, NULL, &made);
+}
+
+// PC (#5802): the swapchain and its views destroyed, before one is made without it (MakeSwapchain; the device is idle)
+void DropSwapchain()
+{
+    DestroySwapchainViews();
+    swapImages.clear();
+    vkDestroySwapchainKHR(device, swapchain, NULL);
+    swapchain = VK_NULL_HANDLE;
+    swapTimed = false;
+}
+
 bool MakeSwapchain()
 {
     vkDeviceWaitIdle(device);
@@ -522,23 +552,79 @@ bool MakeSwapchain()
         info.compositeAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     info.presentMode = mode;
     info.clipped = VK_TRUE;
-    info.oldSwapchain = swapchain;
     // Frame Pacing below the refresh (#5588): a swapchain that waits for the refresh in a queue can take target times
     bool timed = presentTiming && (mode == VK_PRESENT_MODE_FIFO_KHR || mode == VK_PRESENT_MODE_FIFO_RELAXED_KHR);
     // once the window's presents have been seen on screen: Mesa 26.2's X11 swapchain made for target times divides
     // by its display's RandR refresh as it's made, which Xvfb gives as 0 (SIGFPE in
     // x11_update_present_timing_xrandr_estimate), and there no present wait ever comes back
-    timed = timed && presentsSeen;
-    swapTimed = false;
+    timed = timed && presentsSeen && !swapPlain;
 #if defined(VK_EXT_present_timing)
     if (timed)
         info.flags |= VK_SWAPCHAIN_CREATE_PRESENT_TIMING_BIT_EXT;
+#else
+    timed = false;
 #endif
-    if (windowExtension)
+    if (windowExtension && !swapPlain)
         info.pNext = PortWindowVulkanSwapchainNext();
-    VkSwapchainKHR newSwapchain;
-    if (!Check(vkCreateSwapchainKHR(device, &info, NULL, &newSwapchain), "vkCreateSwapchainKHR"))
+    // PC (#5802): a swapchain the driver didn't make aborted the game (Check), though the window's had one that worked:
+    // on AMD's Windows driver the window's second swapchain (the game's video mode, a frame after the renderer opened:
+    // another size and present mode, made with the first as oldSwapchain) failed at every Vulkan start. It's tried
+    // again, each time saying why in the log: without the window's extension's info and present timing's flag; then,
+    // where the size is the old one's, the old swapchain is kept (its present mode, until the next change asks
+    // again); else the old one is destroyed first and a new one made without oldSwapchain (and from then on every
+    // swapchain is, swapFresh), and last with FIFO (every driver's) and the fewest images. Only a driver that makes
+    // none of them stops the game. The log says the first few (a swapchain kept may be out of date at every frame)
+    static unsigned failures;
+#define SWAP_WARN(...) (++failures <= 16 ? PortLogWarn(__VA_ARGS__) : (void)0)
+    if (swapFresh && swapchain)
+        DropSwapchain();
+    info.oldSwapchain = swapchain;
+    VkSwapchainKHR newSwapchain = VK_NULL_HANDLE;
+    VkResult result = CreateSwapchain(info, newSwapchain);
+    if (result != VK_SUCCESS && (info.pNext || info.flags))
+    {
+        SWAP_WARN("renderer: Vulkan: vkCreateSwapchainKHR failed (%s, %d) with %s%s%s: made without them\n",
+                  ResultName(result), (int)result, info.pNext ? "the window's full-screen exclusive info" : "",
+                  info.pNext && info.flags ? " and " : "", info.flags ? "present timing" : "");
+        info.pNext = NULL;
+        info.flags = 0;
+        timed = false;
+        result = CreateSwapchain(info, newSwapchain);
+        swapPlain = result == VK_SUCCESS;
+    }
+    if (result != VK_SUCCESS && swapchain)
+    {
+        if (extent.width == swapExtent.width && extent.height == swapExtent.height)
+        {
+            SWAP_WARN("renderer: Vulkan: vkCreateSwapchainKHR failed (%s, %d) for present mode %d: the swapchain "
+                      "kept as it was\n",
+                      ResultName(result), (int)result, (int)mode);
+            swapStale = false;
+            return false;
+        }
+        SWAP_WARN("renderer: Vulkan: vkCreateSwapchainKHR failed (%s, %d) with the old swapchain (%ux%u) for %ux%u: "
+                  "the old one destroyed first\n",
+                  ResultName(result), (int)result, swapExtent.width, swapExtent.height, extent.width, extent.height);
+        DropSwapchain();
+        info.oldSwapchain = VK_NULL_HANDLE;
+        result = CreateSwapchain(info, newSwapchain);
+        swapFresh = result == VK_SUCCESS;
+    }
+    if (result != VK_SUCCESS && (mode != VK_PRESENT_MODE_FIFO_KHR || info.minImageCount != caps.minImageCount))
+    {
+        SWAP_WARN("renderer: Vulkan: vkCreateSwapchainKHR failed (%s, %d) for present mode %d with %u images: made "
+                  "with FIFO and %u\n",
+                  ResultName(result), (int)result, (int)mode, info.minImageCount, caps.minImageCount);
+        mode = VK_PRESENT_MODE_FIFO_KHR;
+        info.presentMode = mode;
+        info.minImageCount = caps.minImageCount;
+        timed = false;
+        result = CreateSwapchain(info, newSwapchain);
+    }
+#undef SWAP_WARN
+    if (!Check(result, "vkCreateSwapchainKHR"))
         return false;
+    swapTimed = false;
     if (swapchain)
         vkDestroySwapchainKHR(device, swapchain, NULL);
     swapchain = newSwapchain;
@@ -1784,7 +1870,8 @@ void ResolveBack()
 
 // $GTASA_PORT_VULKAN_TEST_MASK (#4745, tests): a comma-separated list of what the devices are taken not to have, to
 // try the start on a driver that lacks it: device extension names (VK_KHR_push_descriptor ...), "dynamicRendering",
-// "vulkan1.3" (the device's version taken as 1.2), "present" (no queue presents to the window), "devices" (none listed)
+// "vulkan1.3" (the device's version taken as 1.2), "present" (no queue presents to the window), "devices" (none listed);
+// and the swapchain's failures (CreateSwapchain, #5802)
 bool Masked(const char *name)
 {
     const char *mask = getenv("GTASA_PORT_VULKAN_TEST_MASK");
