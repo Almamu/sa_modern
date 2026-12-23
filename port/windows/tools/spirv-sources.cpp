@@ -18,6 +18,30 @@
 #include "RWMBR/SDK/rq/RenderQueue.h"
 #include "RWMBR/SDK/rq/RQShader.h"
 #include "RWMBR/SDK/rq/vulkan/RQVKGLSL.h"
+#include "../../linux/platform/portlog.h"
+
+// RQVKGLSL.cpp logs through the ports' log (#5733), which this host tool doesn't link (it's the game's, and C++17): its
+// lines are written on stderr at once here
+extern "C" void PortLogV(int, const char *format, va_list args) { vfprintf(stderr, format, args); }
+#define SPIRV_SOURCES_LOG(name) \
+    extern "C" void name(const char *format, ...) \
+    { \
+        va_list args; \
+        va_start(args, format); \
+        vfprintf(stderr, format, args); \
+        va_end(args); \
+    }
+SPIRV_SOURCES_LOG(PortLogDebug)
+SPIRV_SOURCES_LOG(PortLogInfo)
+SPIRV_SOURCES_LOG(PortLogWarn)
+SPIRV_SOURCES_LOG(PortLogError)
+extern "C" void PortLog(int, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    vfprintf(stderr, format, args);
+    va_end(args);
+}
 
 // rq/RenderQueue.cpp's, as rq/vulkan's rqInit sets them: no capability the builder asks for (RQC_LowMemory), and 128
 // bones

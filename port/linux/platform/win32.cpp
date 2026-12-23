@@ -21,6 +21,7 @@
 #include <time.h>
 #include <unistd.h>
 #include <vector>
+#include "portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // the compat header's renames of the CRT's file calls are what this file implements
 #undef fopen
@@ -406,8 +407,8 @@ HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD, LPSECURITY_ATTRIBUTE
     if (fd < 0) {
         int error = errno;
         if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "CreateFileA: no %s (%s): %s\n", name ? name : "(null)", ResolvePath(name).c_str(),
-                    strerror(error));
+            PortLogInfo("CreateFileA: no %s (%s): %s\n", name ? name : "(null)", ResolvePath(name).c_str(),
+                        strerror(error));
         lastError = FromErrno(error);
         return INVALID_HANDLE_VALUE;
     }
@@ -814,7 +815,7 @@ LONG WINAPI InterlockedDecrement(LONG volatile *value) { return __sync_sub_and_f
 LPSTR WINAPI lstrcpyA(LPSTR destination, LPCSTR source) { return strcpy(destination, source); }
 LPSTR WINAPI lstrcatA(LPSTR destination, LPCSTR source) { return strcat(destination, source); }
 int WINAPI lstrlenA(LPCSTR string) { return string ? (int)strlen(string) : 0; }
-void WINAPI OutputDebugStringA(LPCSTR string) { fputs(string, stderr); }
+void WINAPI OutputDebugStringA(LPCSTR string) { PortLogInfo("%s", string); }
 
 // MSVC's CRT opens a file in text mode unless the mode has a 'b': reading, it drops the CR of each CR LF. The game's
 // data files have Windows' line ends, and its parsers test for "\n" alone (Init_overlay.cpp's LoadEventIndices takes
@@ -885,7 +886,7 @@ FILE *gtasa_fopen(const char *name, const char *mode)
 {
     FILE *file = fopen(ResolvePath(name).c_str(), mode);
     if (!file && getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "fopen: no %s (%s)\n", name, ResolvePath(name).c_str());
+        PortLogInfo("fopen: no %s (%s)\n", name, ResolvePath(name).c_str());
     if (!file || strchr(mode, 'b') || strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+'))
         return file;
     TextReader *reader = new TextReader;

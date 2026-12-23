@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 #ifdef _WIN32
 #include <io.h>
@@ -314,6 +315,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      "With DrawDistanceToFog, how many pixels a thing still shows through the fog where it starts to be drawn, 0 to"
      " 16 (3 the default; 4 was the first; 0 draws everything to the far clip): lower draws things deeper in the fog,"
      " and costs more"},
+    {"Display", "GrassDistance",
+     "1 (the default) draws the grass further out with DrawDistance above 1.8 (PC's most), fading out at its edge, and"
+     " thins it out with distance; it costs frame time. 0 is PC's: grass to 60-80 m whatever DrawDistance is"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
@@ -422,6 +426,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "SkipIntro", "1 skips the logos and the intro movie at the start, 0 shows them"},
     {"Game", "SavePhotosToGallery", "0 or 1: the camera's photos saved in the Gallery folder"},
     {"Game", "DiscordPresence", "1 shows what you're doing in Discord, 0 doesn't"},
+    {"Game", "LogFile",
+     "1 writes the game's log (what it says on its output) to gta_sa.log next to this file, made new at each start; 0"
+     " (the default) doesn't"},
     {"Game", "StreamingBudgetMs",
      "Milliseconds a frame may spend loading the world's models as they stream in, 0 to 50 (3 the default); 0 is PC's"
      " one batch a frame"},
@@ -541,7 +548,7 @@ bool ParseFloat(const std::string &text, float *value)
 
 void SayUnread(const char *section, const char *key, const std::string &value, const char *what)
 {
-    fprintf(stderr, "sa.ini: [%s] %s=%s isn't %s; the default is used\n", section, key, value.c_str(), what);
+    PortLogWarn("sa.ini: [%s] %s=%s isn't %s; the default is used\n", section, key, value.c_str(), what);
 }
 
 // A key of the menu's: an integer from lowest to highest, a bool (0 or 1), a float in a range, or a name
@@ -1177,6 +1184,7 @@ const NamedKey NamedKeys[] = {
     {"FogFadePercent", "Display", "FogFadePercent", false, NamedKey::NUMBER, 0, 50, "10"},
     {"FogDrawPixels", "Display", "FogDrawPixels", false, NamedKey::NUMBER, 0, 16, "3"},
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749
+    {"GrassDistance", "Display", "GrassDistance", false, NamedKey::BOOL, 0, 1, "1"},  // #5777: CPlantMgr::GetRangeScale
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page
     {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150, "100"},
@@ -1188,6 +1196,7 @@ const NamedKey NamedKeys[] = {
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1, "1"},  // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1, "1"},
+    {"LogFile", "Game", "LogFile", false, NamedKey::BOOL, 0, 1, "0"},  // #5733: the ports' log's gta_sa.log
     {"StreamingBudgetMs", "Game", "StreamingBudgetMs", false, NamedKey::NUMBER, 0, 50, "3"},  // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1, "1"},  // #5704
     // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
@@ -1331,12 +1340,8 @@ bool ReadWholeFile(const std::string &path, std::string *text, bool *missing)
     return true;
 }
 
-void Load()
+void LoadDocument()
 {
-    if (loaded)
-        return;
-    loaded = true;
-
     std::string path = UserSettingsPath();
     std::string text;
     bool missing;
@@ -1348,8 +1353,8 @@ void Load()
             std::string aside = path + ".bad";
             remove(aside.c_str());
             bool kept = rename(path.c_str(), aside.c_str()) == 0;
-            fprintf(stderr, "sa.ini: the user folder's sa.ini isn't a text file; %s, and the defaults are used\n",
-                    kept ? "it's kept as sa.ini.bad" : "it's left as it is");
+            PortLogWarn("sa.ini: the user folder's sa.ini isn't a text file; %s, and the defaults are used\n",
+                        kept ? "it's kept as sa.ini.bad" : "it's left as it is");
             TheDocument().AddSkeleton();
             changed = true;
             return;
@@ -1357,14 +1362,14 @@ void Load()
         TheDocument().Parse(text);
         const std::vector<int> &unread = TheDocument().UnreadLines();
         for (size_t i = 0; i < unread.size(); i++)
-            fprintf(stderr, "sa.ini: line %d isn't a setting (key=value), a section or a comment; it's kept as it is\n",
-                    unread[i]);
+            PortLogWarn("sa.ini: line %d isn't a setting (key=value), a section or a comment; it's kept as it is\n",
+                        unread[i]);
         return;
     }
     if (!missing)
     {
         // there, but not readable: the defaults, and nothing imported over it
-        fprintf(stderr, "sa.ini: the user folder's sa.ini can't be read (%s); the defaults are used\n", strerror(errno));
+        PortLogWarn("sa.ini: the user folder's sa.ini can't be read (%s); the defaults are used\n", strerror(errno));
         TheDocument().AddSkeleton();
         return;
     }
@@ -1379,18 +1384,31 @@ void Load()
         ReadSetFile((const unsigned char *)setText.data(), setText.size(), &setFile);
     UserSettingsImport(legacy, setFile, &TheDocument());
     changed = true;
-    fprintf(stderr, "sa.ini: none in the user folder; made from %s and %u values of the %s\n",
-            !setFile.exists        ? "no gta_sa.set"
-            : setFile.menuValid    ? "gta_sa.set"
-            : setFile.controlsValid ? "gta_sa.set's controls (its settings were damaged)"
+    PortLogInfo("sa.ini: none in the user folder; made from %s and %u values of the %s\n",
+                !setFile.exists        ? "no gta_sa.set"
+                : setFile.menuValid    ? "gta_sa.set"
+                : setFile.controlsValid ? "gta_sa.set's controls (its settings were damaged)"
                                     : "no readable gta_sa.set",
-            (unsigned)legacy.size(),
+                (unsigned)legacy.size(),
 #ifdef _WIN32
-            "registry"
+                "registry"
 #else
-            "old settings.ini"
+                "old settings.ini"
 #endif
     );
+}
+
+// sa.ini read, then the ports' log file (#5733): [Game] LogFile=1 writes gta_sa.log next to it, from the start's first
+// lines (kept in memory until now, 64 KB at most); 0, the default, drops those and writes none
+void Load()
+{
+    if (loaded)
+        return;
+    loaded = true;
+    LoadDocument();
+    std::string logFile;
+    bool logged = TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";
+    PortLogSetFile(logged ? FolderPath("gta_sa.log").c_str() : NULL);
 }
 
 }  // namespace
@@ -1470,7 +1488,7 @@ bool UserSettingsSave()
         if (file)
             remove(temporary.c_str());
         if (!saidUnwritable)
-            fprintf(stderr, "sa.ini: the user folder's sa.ini can't be written; the settings aren't kept\n");
+            PortLogWarn("sa.ini: the user folder's sa.ini can't be written; the settings aren't kept\n");
         saidUnwritable = true;
         return false;
     }

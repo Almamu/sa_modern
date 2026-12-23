@@ -69,6 +69,7 @@
 #include "../Core/Timer.h"
 #include "../Control/script.h"
 #include "crashreport.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // The file's constants are win.h's (the dialog, the video modes, DirectX and Windows versions, key bits) and
 // WinUser.h's. Left bare on purpose (#4452): CPUID's registers and leaves; the local text and path buffers; Windows'
@@ -535,6 +536,8 @@ void psFatalErrorMessage(const RwChar *message)
         ShowWindow(window, SW_MINIMIZE);
     if (!getenv("GTASA_PORT_NO_MESSAGE_BOX"))
         MessageBoxA(NULL, message, "GTA: San Andreas", MB_OK | MB_ICONERROR | MB_TASKMODAL | MB_TOPMOST | MB_SETFOREGROUND);
+    // the log's lines before the end: ExitProcess runs no atexit (#5733)
+    PortLogFlush();
     ExitProcess(1);
 }
 
@@ -707,9 +710,9 @@ static RwUInt32 PlayFlipFlags()
     }
     if (flags != traced && getenv("GTASA_PORT_TRACE"))
     {
-        fprintf(stderr, "port: the flip in play, frame limit %d: %s\n", (int)limit,
-                flags & PORT_RASTERFLIPMAILBOX ? "vsync, mailbox"
-                : flags                        ? "vsync"
+        PortLogInfo("port: the flip in play, frame limit %d: %s\n", (int)limit,
+                    flags & PORT_RASTERFLIPMAILBOX ? "vsync, mailbox"
+                    : flags                        ? "vsync"
                                                : "no vsync (Vertical Sync off)");
     }
     traced = flags;
@@ -2079,7 +2082,7 @@ static RwBool SkipDeviceWindow()
     reason = DeviceWindowReason();
     if (reason)
     {
-        fprintf(stderr, "selection: the dialog is shown though SkipDeviceWindow is set: %s\n", reason);
+        PortLogInfo("selection: the dialog is shown though SkipDeviceWindow is set: %s\n", reason);
         // said first in the note, unless the note already says it (the renderer's crash, or why it didn't start)
         if (!rendererCrashed && !strstr(rendererNote, " didn't start: "))
         {
@@ -2092,8 +2095,8 @@ static RwBool SkipDeviceWindow()
         return FALSE;
     }
     GcurSelVM = OfferedSavedMode();
-    fprintf(stderr, "selection: no dialog (sa.ini's SkipDeviceWindow): adapter %d, mode %d, %s\n", uiAdapter, GcurSelVM,
-            rendererOptions[selectedRenderer].label);
+    PortLogInfo("selection: no dialog (sa.ini's SkipDeviceWindow): adapter %d, mode %d, %s\n", uiAdapter, GcurSelVM,
+                rendererOptions[selectedRenderer].label);
     return TRUE;
 }
 

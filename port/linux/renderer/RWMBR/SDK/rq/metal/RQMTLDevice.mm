@@ -17,6 +17,7 @@
 #include "../../../../../platform/platform.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // defined in rq/RenderQueue.cpp
 unsigned long long RQ_Nanoseconds();
@@ -116,8 +117,8 @@ id<MTLRenderPipelineState> MakePresentPipeline(const char *pixelSource, const ch
     NSError *error = nil;
     id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!pipeline)
-        fprintf(stderr, "renderer: Metal: the swap's pipeline (%s) doesn't build: %s\n", name,
-                error ? error.localizedDescription.UTF8String : "?");
+        PortLogWarn("renderer: Metal: the swap's pipeline (%s) doesn't build: %s\n", name,
+                    error ? error.localizedDescription.UTF8String : "?");
     return pipeline;
 }
 
@@ -190,8 +191,8 @@ void MakeBackBuffer()
         ClearTexture(backMultisampled, false);
     ClearTexture(backDepth, true);
     if (trace)
-        fprintf(stderr, "renderer: back buffer %ux%u, %u sample%s%s\n", width, height, samples, samples > 1 ? "s" : "",
-                highPrecision ? ", RGBA16Unorm (smooth gradients)" : "");
+        PortLogInfo("renderer: back buffer %ux%u, %u sample%s%s\n", width, height, samples, samples > 1 ? "s" : "",
+                    highPrecision ? ", RGBA16Unorm (smooth gradients)" : "");
 }
 
 // Smooth Gradients (#5614): the row's state as the swap takes it (as the device opens, then at each present): its
@@ -201,8 +202,8 @@ void TakeSmoothGradients()
 {
     bool wanted = PortRendererSmoothGradients();
     if (wanted != smooth && trace)
-        fprintf(stderr, "renderer: smooth gradients %s\n",
-                wanted ? "on: 16-bit targets (RGBA16Unorm), the swap dithered" : "off: 8-bit targets, no dither");
+        PortLogInfo("renderer: smooth gradients %s\n",
+                    wanted ? "on: 16-bit targets (RGBA16Unorm), the swap dithered" : "off: 8-bit targets, no dither");
     smooth = wanted;
     if (wanted != highPrecision)
     {
@@ -339,7 +340,7 @@ void Present()
             presentFxaaFailed = !presentFxaaPipeline;
             fxaa = !presentFxaaFailed;
             if (presentFxaaFailed)
-                fprintf(stderr, "renderer: Metal: the FXAA pass can't be made: no FXAA\n");
+                PortLogWarn("renderer: Metal: the FXAA pass can't be made: no FXAA\n");
         }
         // $GTASA_PORT_SCREENSHOT's frames: the back buffer as the game drew it, or with $GTASA_PORT_SCREENSHOT_WINDOW
         // the window's image as it's presented, scaled and through the gamma ramp
@@ -388,7 +389,7 @@ void Present()
             swapVsync = PortRendererSwapVsync();
             layer.displaySyncEnabled = swapVsync;
             if (getenv("GTASA_PORT_TRACE"))
-                fprintf(stderr, "renderer: displaySyncEnabled %s\n", swapVsync ? "YES" : "NO");
+                PortLogInfo("renderer: displaySyncEnabled %s\n", swapVsync ? "YES" : "NO");
         }
         int windowWidth, windowHeight;
         PortWindowGetDrawableSize(&windowWidth, &windowHeight);
@@ -397,7 +398,7 @@ void Present()
             layerSize = CGSizeMake(windowWidth, windowHeight);
             layer.drawableSize = layerSize;
             if (trace)
-                fprintf(stderr, "renderer: Metal drawable %dx%d\n", windowWidth, windowHeight);
+                PortLogInfo("renderer: Metal drawable %dx%d\n", windowWidth, windowHeight);
         }
         id<CAMetalDrawable> drawable = nil;
         if (windowWidth > 0 && windowHeight > 0)
@@ -619,8 +620,8 @@ void SubmitAndWait()
     [submitted waitUntilCompleted];
     PortWaitNote(NULL);
     if (submitted.status == MTLCommandBufferStatusError)
-        fprintf(stderr, "renderer: Metal: a command buffer failed: %s\n",
-                submitted.error ? submitted.error.localizedDescription.UTF8String : "?");
+        PortLogError("renderer: Metal: a command buffer failed: %s\n",
+                     submitted.error ? submitted.error.localizedDescription.UTF8String : "?");
     finishedSerial.store(frameSerial - 1);
 }
 
@@ -641,7 +642,7 @@ bool Fail(const char *format, ...)
     va_start(args, format);
     vsnprintf(reason, sizeof(reason), format, args);
     va_end(args);
-    fprintf(stderr, "renderer: Metal can't start: %s\n", reason);
+    PortLogWarn("renderer: Metal can't start: %s\n", reason);
     device = nil;
     queue = nil;
     PortRendererFailed("%s", reason);
@@ -669,7 +670,7 @@ bool Open()
     layer.maximumDrawableCount = 3;
     swapVsync = PortRendererSwapVsync();
     layer.displaySyncEnabled = swapVsync;
-    fprintf(stderr, "renderer: Metal, %s\n", device.name.UTF8String);
+    PortLogInfo("renderer: Metal, %s\n", device.name.UTF8String);
     PortRendererSetDescription("Metal, %s (%s memory)", device.name.UTF8String,
                                device.hasUnifiedMemory ? "unified" : "discrete");
     framesInFlight = dispatch_semaphore_create(FRAMES);

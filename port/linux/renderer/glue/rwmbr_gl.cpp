@@ -29,6 +29,7 @@
 #include "fxaa_glsl.h"
 #include "renderer_glue.h"
 #include "smooth_glsl.h"
+#include "../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace {
 
@@ -204,8 +205,8 @@ void SizeBackBuffer()
     // the count chosen (PC's Antialiasing), where the context has multisampled renderbuffers
     int samples = WantedSamples();
     if (samples > 1 && !MakeResolveFramebuffer()) {
-        fprintf(stderr, "renderer: the back buffer's resolve %dx%d is incomplete: no antialiasing\n", backWidth,
-                backHeight);
+        PortLogInfo("renderer: the back buffer's resolve %dx%d is incomplete: no antialiasing\n", backWidth,
+                    backHeight);
         samples = 1;
     }
     BackBufferStorage(samples);
@@ -215,14 +216,14 @@ void SizeBackBuffer()
     glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, backDepth);
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE && samples > 1) {
-        fprintf(stderr, "renderer: the back buffer with %d samples is incomplete (0x%x): no antialiasing\n", samples,
-                status);
+        PortLogInfo("renderer: the back buffer with %d samples is incomplete (0x%x): no antialiasing\n", samples,
+                    status);
         BackBufferStorage(1);
         status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     }
     if (status != GL_FRAMEBUFFER_COMPLETE && highPrecision) {
         // Smooth Gradients' RGBA16 back buffer (#5614) the driver won't draw to after all: its dither alone from now on
-        fprintf(stderr, "renderer: the RGBA16 back buffer is incomplete (0x%x): smooth gradients without 16-bit "
+        PortLogInfo("renderer: the RGBA16 back buffer is incomplete (0x%x): smooth gradients without 16-bit "
                         "targets\n", status);
         highPrecisionSupported = false;
         highPrecisionMissing = "the RGBA16 back buffer is incomplete";
@@ -233,15 +234,15 @@ void SizeBackBuffer()
         status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     }
     if (status != GL_FRAMEBUFFER_COMPLETE) {
-        fprintf(stderr, "renderer: back buffer %dx%d incomplete (0x%x), drawing to the window\n", backWidth,
-                backHeight, status);
+        PortLogInfo("renderer: back buffer %dx%d incomplete (0x%x), drawing to the window\n", backWidth,
+                    backHeight, status);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glDeleteFramebuffers(1, &backFramebuffer);
         backFramebuffer = 0;
     }
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "renderer: back buffer %dx%d, %d sample%s%s\n", backWidth, backHeight, backSamples,
-                backSamples > 1 ? "s" : "", highPrecision ? ", RGBA16 (smooth gradients)" : "");
+        PortLogInfo("renderer: back buffer %dx%d, %d sample%s%s\n", backWidth, backHeight, backSamples,
+                    backSamples > 1 ? "s" : "", highPrecision ? ", RGBA16 (smooth gradients)" : "");
 }
 
 // Smooth Gradients (#5614): the row's state as the swap takes it (at the first bind, then after each swap): the
@@ -254,12 +255,12 @@ bool TakeSmoothGradients()
     bool changed = wantedHigh != highPrecision;
     if (wanted != smooth && getenv("GTASA_PORT_TRACE")) {
         if (!wanted)
-            fprintf(stderr, "renderer: smooth gradients off: 8-bit targets, no dither\n");
+            PortLogInfo("renderer: smooth gradients off: 8-bit targets, no dither\n");
         else if (wantedHigh)
-            fprintf(stderr, "renderer: smooth gradients on: 16-bit targets (RGBA16), the swap dithered\n");
+            PortLogInfo("renderer: smooth gradients on: 16-bit targets (RGBA16), the swap dithered\n");
         else
-            fprintf(stderr, "renderer: smooth gradients on: dither only, no 16-bit targets (%s)\n",
-                    highPrecisionMissing);
+            PortLogInfo("renderer: smooth gradients on: dither only, no 16-bit targets (%s)\n",
+                        highPrecisionMissing);
     }
     smooth = wanted;
     highPrecision = wantedHigh;
@@ -310,8 +311,8 @@ void PortRendererBindBackBuffer()
         if (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_0)
             blitFramebuffer = glBlitFramebuffer;
         if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "renderer: %s, %s, %s\n", version ? version : "?", glGetString(GL_RENDERER),
-                    blitFramebuffer ? "back buffer scaled to the window" : "no glBlitFramebuffer: unscaled");
+            PortLogInfo("renderer: %s, %s, %s\n", version ? version : "?", glGetString(GL_RENDERER),
+                        blitFramebuffer ? "back buffer scaled to the window" : "no glBlitFramebuffer: unscaled");
         FindHighPrecision(version);
         if (!blitFramebuffer)
             highPrecisionMissing = "no glBlitFramebuffer: no swap pass";
@@ -474,7 +475,7 @@ GLuint CompileRampShader(GLenum type, const char *source)
     if (!compiled) {
         char log[1024] = "";
         glGetShaderInfoLog(shader, sizeof(log), NULL, log);
-        fprintf(stderr, "renderer: gamma ramp shader: %s\n", log);
+        PortLogInfo("renderer: gamma ramp shader: %s\n", log);
     }
     return shader;
 }
@@ -494,7 +495,7 @@ GLuint MakeRampProgram(const char *fragmentSource, const char *what)
     GLint linked = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     if (!linked) {
-        fprintf(stderr, "renderer: the %s program doesn't link: no %s\n", what, what);
+        PortLogWarn("renderer: the %s program doesn't link: no %s\n", what, what);
         glDeleteProgram(program);
         return 0;
     }

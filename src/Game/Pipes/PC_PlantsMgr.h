@@ -21,7 +21,10 @@
 #define NUM_PLANT_SLOTS 4  // real name unknown
 #define NUM_PLANT_MODELS_PER_SET 4  // real name unknown
 #define NUM_PLANT_TEXTURES_PER_SET 4  // real name unknown
-#define MAX_NUM_PLANT_LOCTRIS 256  // real name unknown
+// #5777: PC's 256, which a countryside drive (Red County, 45 m/s) nearly filled within PC's 100 m (239 at most); with
+// the triangles' range scaled (CPlantMgr::GetRangeScale) the same drive kept at most 713. A triangle finds no room once
+// they're taken, in the order they come into range, not the nearest first
+#define MAX_NUM_PLANT_LOCTRIS 1024  // real name unknown
 #define MAX_NUM_PLANT_COLENTRIES 40  // real name unknown
 #define NUM_PLANTS_PER_LOCTRI 3  // real name unknown; same as PLANTSURFPROP_NUM_PLANTS (PlantSurfPropMgr.h)
 // the close list a location triangle that only creates objects goes on (CPlantLocTri::Add and Release): the last slot's
@@ -32,6 +35,9 @@
 #define PLANTMGR_LOCTRI_RANGE 100.0f  // real name unknown
 #define PLANTMGR_COLENTITY_RANGE_SQR (PLANTMGR_COLENTITY_RANGE * PLANTMGR_COLENTITY_RANGE)  // real name unknown
 #define PLANTMGR_LOCTRI_RANGE_SQR (PLANTMGR_LOCTRI_RANGE * PLANTMGR_LOCTRI_RANGE)  // real name unknown
+// #5777: above PC's 1.8 Draw Distance the plants' triangles reach further (CPlantMgr::GetRangeScale), at most this
+// short of the collision cache's range, so every triangle within them is in a cached entity
+#define PLANTMGR_LOCTRI_RANGE_MAX (PLANTMGR_COLENTITY_RANGE - 40.0f)
 // LoadPlantsDat's fields on a line of plants.dat. Real name unknown
 #define NUM_PLANT_CONFIG_FIELDS 18  // real name unknown
 
@@ -136,6 +142,9 @@ public:
     static bool8 PreUpdateOnceForNewCameraPos(const CVector &newCameraPos);
     static void Render();
     static void UpdateAmbientColor();
+    // new (#5777): PC_PlantsMgr.cpp's GetRangeScale has their comment
+    static float GetRangeScale();
+    static float ms_fLocTriRange;
 private:
     static float CalculateWindBending();
 public:

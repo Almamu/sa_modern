@@ -17,6 +17,7 @@
 #include "../../src/texdb/batexdb.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSDebug.h"
 #include "../../../../../platform/platform.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 #if defined(_WIN32)
 // the Windows exes: the C runtime's names for them (rq/vulkan/RQVKCache.cpp's)
@@ -136,8 +137,8 @@ bool BinariesOn()
         glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &formats);
     if (formats <= 0 || !getProgramBinary || !programBinary)
     {
-        fprintf(stderr, "renderer: GL: no program binaries (%d formats): programs are compiled at each start\n",
-                (int)formats);
+        PortLogInfo("renderer: GL: no program binaries (%d formats): programs are compiled at each start\n",
+                    (int)formats);
         return false;
     }
     std::vector<GLint> formatList(formats);
@@ -154,7 +155,7 @@ bool BinariesOn()
     binaryFolder += name;
     mkdir(binaryFolder.c_str(), 0755);
     binariesOn = true;
-    fprintf(stderr, "renderer: GL program binaries in %s\n", binaryFolder.c_str());
+    PortLogInfo("renderer: GL program binaries in %s\n", binaryFolder.c_str());
     return true;
 }
 

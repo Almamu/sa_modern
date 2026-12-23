@@ -45,6 +45,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <windows.h>
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 bool ReadRegistryNumber(const char *name, int32 *value);  // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
 LONG WriteRegistryString(const char *name, const char *value);
@@ -783,7 +784,7 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
                 else if (pad && !logged[(unsigned char)token & 127])
                 {
                     logged[(unsigned char)token & 127] = true;
-                    fprintf(stderr, "ps2 menu: no glyph for the button token ~%c~ in %s: left out\n", pText[i - 1], pKey);
+                    PortLogWarn("ps2 menu: no glyph for the button token ~%c~ in %s: left out\n", pText[i - 1], pKey);
                 }
                 continue;
             }
@@ -813,15 +814,15 @@ static char *PS2HelperString(const char *pKey, bool bPad = false)
         if (strcmp(last[slot], buffer) != 0)
         {
             strcpy(last[slot], buffer);
-            fprintf(stderr, "ps2 menu trace: %s pad=%d \"", pKey, (int)pad);
+            PortLogInfo("ps2 menu trace: %s pad=%d \"", pKey, (int)pad);
             for (Int32 c = 0; buffer[c] != '\0'; c++)
             {
                 if ((unsigned char)buffer[c] >= 0x80 || (unsigned char)buffer[c] < 0x20)
-                    fprintf(stderr, "<%02x>", (unsigned char)buffer[c]);
+                    PortLogInfo("<%02x>", (unsigned char)buffer[c]);
                 else
-                    fputc(buffer[c], stderr);
+                    PortLogInfo("%c", buffer[c]);
             }
-            fprintf(stderr, "\"\n");
+            PortLogInfo("\"\n");
         }
     }
     return buffer;

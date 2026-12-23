@@ -127,6 +127,13 @@
     <ClCompile Include="..\..\port\linux\platform\dinput_pads.cpp">
       <ForcedIncludeFiles Condition="'$(Configuration)'=='Normal'"></ForcedIncludeFiles>
     </ClCompile>
+    <!-- the ports' log (#5733): fmtlog and {fmt}, header-only, need C++17 (the game's units are the compiler's default),
+         and neither the game's forced header nor its /J -->
+    <ClCompile Include="..\..\port\linux\platform\portlog.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\thirdparty\fmt-11.1.3\include;$(MSBuildProjectDirectory)\..\..\thirdparty\fmtlog-2.3.0;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/std:c++17</AdditionalOptions>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\platform\discord_presence.cpp">
       <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src\Game;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
@@ -971,6 +978,7 @@
     <ClInclude Include="..\..\src\Game\win\GameState.h" />
     <ClInclude Include="..\..\src\Game\win\osw.h" />
     <ClInclude Include="..\..\port\linux\platform\pads.h" />
+    <ClInclude Include="..\..\port\linux\platform\portlog.h" />
     <ClInclude Include="..\..\src\Game\win\protCheck.h" />
     <ClInclude Include="..\..\src\Game\win\win.h" />
   </ItemGroup>

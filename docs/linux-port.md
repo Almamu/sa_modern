@@ -294,6 +294,7 @@ the DirectInput 8 subset PC's input code calls, which the platform layer impleme
 | `settings.cpp` | the registry | osw.cpp's registry values by name, in `sa.ini` ([docs/settings.md](settings.md), #5664; `settings.ini` before, now read only for the import) |
 | `cdstream_linux.cpp` | `IOP/cdstream/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine) |
 | `win32.cpp` | kernel32 | the Win32 subset (with `MultiByteToWideChar` for the movies' names): a thread procedure may be WINAPI or cdecl (`CAESmoothFadeThread::SmoothFadeProc` is cast to `LPTHREAD_START_ROUTINE`), `SuspendThread` stops a thread at its next `Sleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), game paths are resolved without case for `fopen`, `chdir`, `mkdir` and `CreateFileA`, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a file call given `INVALID_HANDLE_VALUE`, NULL, a closed handle or another kind of handle fails with `ERROR_INVALID_HANDLE` as Windows does (live handles are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/win32_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `CreateFileA` |
+| `portlog.cpp`, `portlog.h` | `fprintf(stderr, ...)` | [the log](#the-log): the port's lines formatted where they're logged and written by a thread of its own (fmtlog's queues), on stderr and, with sa.ini's `LogFile=1`, to `gta_sa.log`; the Windows exes compile it too (#5733) |
 | `hang_watchdog.cpp` | (Windows' "not responding" and a debugger) | the [hang watchdog](#if-the-game-hangs): a report of every thread's backtrace and wait when the main thread makes no progress for 10 s, or on SIGQUIT/SIGUSR1 (#4843) |
 | `aliases.cpp` | `config/aliases/` (until #4873) | functions the matching build links to another's code: `CMessages::AddMessage`'s GxtChar overload (`CAEMP3BankLoader`'s constructor and destructor until #4819, `CPed::GetWantedLevel` until #5305) |
 
@@ -1886,6 +1887,61 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
   matched again, and a path that wasn't found isn't kept. A path that's on disk as spelled returns before the cache, and
   a kept match follows the walk's rule for the user's own names (above: a component on disk as spelled first): it's
   dropped once a component the game spelled otherwise appears as spelled (`Saves` made beside `saves`).
+
+### <a id="the-log"></a>The log (`platform/portlog.cpp`, #5733)
+
+What the port's code (`port/`, the renderers, the platform layer) and src/'s port-side code write on stderr goes
+through `platform/portlog.h`: `PortLogInfo`, `PortLogWarn`, `PortLogError` (and `PortLogDebug`), printf's formats.
+The text is formatted where it's logged, with `vsnprintf`, so it's byte for byte what `fprintf(stderr, ...)` wrote;
+it's then queued, and a thread of its own (`PortLog` in a backtrace) writes it. No game thread waits on stderr's
+`write()` any more: a slow terminal, a log file on a slow disk or a pipe nobody reads stalls only that thread.
+
+- **The queues** are [fmtlog](https://github.com/MengRao/fmtlog)'s (`thirdparty/fmtlog-2.3.0`, on {fmt} 11.1.3,
+  header-only, [docs/third-party.md](third-party.md)): one per thread that logs, 256 KB each, no lock. The thread takes
+  their lines every 10 ms, or as soon as 256 are waiting, in the order they were logged across threads (each line's
+  place is a counter taken when it's logged, not fmtlog's TSC, so the order holds on arm64 and 32-bit too, where
+  fmtlog's clock is the system's). Each round's lines go out in one `write()` on fd 2, as they are: no time, level or
+  thread prefix, and no newline added (a line written in pieces stays one).
+- **Full:** a queue that's full drops the line, counts it, and the log says `log: N lines dropped (the log's queue
+  was full)` when it can write again. Nothing blocks. A 200,000-line flood from one thread drops none; a stderr that
+  no one reads drops everything after the pipe's buffer, and the game goes on.
+- **Flushed:** `PortLogFlush()` writes everything logged before it, before it returns (waiting at most 2 s for a log
+  thread that doesn't answer): `psFatalErrorMessage` (#5711) on every platform, the three `abort()`s after a renderer
+  line, the X server's loss, the hang report before its own text, the Windows crash reporter's thread, and
+  `$GTASA_PORT_LOG`'s reopening of stderr on Windows. The crash handler (#5619) can't take a lock or allocate, so it
+  calls `PortLogCrashDrain(500)`: it waits, with atomics and `nanosleep` only, for the log's thread to have written
+  every line queued before the crash, then writes its report; its own writes are still `write()`s of its own. At exit
+  the thread writes the rest and stops (a thread stuck on a dead stderr isn't waited for past 2 s).
+- **The file**, opt-in: with `LogFile=1` in `sa.ini`'s `[Game]` ([docs/settings.md](settings.md)) the same lines go to
+  `gta_sa.log` next to `sa.ini` in the user folder (the Windows exes' "GTA San Andreas User Files"), made new at each
+  start. The setting is known only once `sa.ini` is read, so the lines before that are kept in memory (64 KB at most)
+  and written at the top of the file; with `LogFile=0`, the default, they're dropped and no file is written. It stops
+  at 16 MB (a trace left on), saying so; stderr has the rest. It's written before stderr in each round, so a stderr
+  nobody reads still leaves the file the lines up to there.
+- **Levels:** all are written. `$GTASA_PORT_LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `off`) leaves out the
+  levels below the one named; a line left out isn't formatted.
+- **Left as they were:** the crash and hang reports' own text, `__stack_chk_fail`'s (async-signal-safe `write()`s);
+  `--diagnose`'s report on stdout; the tests' and tools' output; the game's own `printf`s (PC's, on stdout); the
+  modding framework's `session.log` (gtasamf's own, written synchronously by its own code, at its start and stop and
+  for its mods' messages).
+
+Measured (#5733) on x86-64 (Ryzen 9 3900X), a 60-byte line with four arguments, 100 lines a millisecond:
+
+| | `fprintf(stderr)` | `PortLogInfo` |
+|---|---|---|
+| to a file: mean, p99, p99.9 | 1.07 µs, 2.9 µs, 8.5 µs | 0.44 µs, 0.9 µs, 3.8 µs |
+| to a pipe that's read | 1.50 µs, 3.8 µs, 12.1 µs | 0.39 µs, 0.7 µs, 2.5 µs |
+| 200,000 lines at once | 0.99 µs a line | 0.38 µs a line, none dropped |
+| to a pipe nobody reads | stops at the pipe's 64 KB, for good | 0.38 µs a line; 15,525 of 20,000 dropped and counted; the exit 4.5 s later |
+
+The first line of a thread costs about 0.2 ms (its queue; the first of all starts the thread). In the game (x86-64,
+GL ES on llvmpipe under Xvfb, `GTASA_PORT_TRACE=1 GTASA_PORT_RATE=1`, 60 s into play, `strace -T`): before, the main
+thread made 132 `write()`s to stderr (17 ms in all, the longest 2.0 ms) and the render queue's thread 59 (9 ms, the
+longest 2.7 ms); after, none of the game's threads writes to stderr, and the log's thread makes 121 writes for the
+same lines. With stderr a 4 KB pipe nobody reads, the game used to stop at its first screen (the main thread in
+`pipe_write`, the render thread idle, no quit on SIGTERM); now it plays on as with a file (the same CPU on the main and
+render threads) and quits with 0. A queue full doesn't block, and a stderr that blocks stops the log file too (its
+thread is the one waiting), at the line where it stopped.
 
 ### Settings: `sa.ini` (#5664)
 

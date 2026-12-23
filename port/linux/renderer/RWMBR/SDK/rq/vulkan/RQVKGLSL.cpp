@@ -17,6 +17,7 @@
 #include "../../../../glue/fxaa_glsl.h"
 #include "../../../../glue/smooth_glsl.h"
 #include "../RQEnums.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace vk {
 
@@ -243,7 +244,7 @@ void TranslateGLSL(const char *pCode, const char *vCode, VKGLSL &out)
                     location = a;
             if (location < 0)
             {
-                fprintf(stderr, "renderer: Vulkan: attribute %s has no location\n", d.name.c_str());
+                PortLogInfo("renderer: Vulkan: attribute %s has no location\n", d.name.c_str());
                 location = VAT_MAX;
             }
             else
