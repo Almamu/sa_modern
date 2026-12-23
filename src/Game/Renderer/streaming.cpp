@@ -43,6 +43,7 @@
 #include "../Control/carctrl.h"
 #include "../Core/Entity.h"  // 406fa0-407020 CEntity's
 #include "../Control/script.h"  // 407060 CStreamedScripts::GetNumUsersOfStreamedScript
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 // Streaming.h declares it (see there). Its body is the unit's own text, here: an (RV) form (was FAKEMATCH #4199;
 // maintainer's ruling 2026-11-27, #3403). Mobile can't tell where the body was: libGTASA (armv7 and arm64) and Android's
 // text have no RequestTxd at all, as mobile streams no txds. PC's bytes accept only a body streaming.cpp parses itself:
@@ -312,7 +313,7 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy)
     if (gLoadFailures[index] == STREAMING_GIVEN_UP)
         return;
     DescribeFile(index, file, sizeof(file));
-    fprintf(stderr, "streaming: gave up on %s: %s\n", file, pWhy);
+    PortLogWarn("streaming: gave up on %s: %s\n", file, pWhy);
     gLoadFailures[index] = STREAMING_GIVEN_UP;
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
         RemoveModel(index);
@@ -3433,7 +3434,7 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName, int32 flags
     ClearLoadFailures(index);
     if (!rt)
     {
-        fprintf(stderr, "streaming: special model %s (model %d) isn't in the images\n", pName, index);
+        PortLogWarn("streaming: special model %s (model %d) isn't in the images\n", pName, index);
         posn = 0;
         size = 0;
     }

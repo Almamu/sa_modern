@@ -12,6 +12,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 #define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
 
@@ -43,8 +44,8 @@ static void ReloadSavedPadBindings()
             }
         }
     }
-    fprintf(stderr, "pads: %s\n",
-            saved && loaded ? "the joypad bindings saved in sa.ini" : "the default joypad bindings");
+    PortLogInfo("pads: %s\n",
+                saved && loaded ? "the joypad bindings saved in sa.ini" : "the default joypad bindings");
 }
 
 void ReenumeratePads()
@@ -71,7 +72,7 @@ void ReenumeratePads()
         ControlsManager.m_OldJoyState.rgdwPOV[i] = ControlsManager.m_NewJoyState.rgdwPOV[i] = 0xffffffff;
     CPad::GetPad(0)->Clear(false, true);
     CPad::GetPad(1)->Clear(false, true);
-    fprintf(stderr, "pads: %d attached\n", (PSGLOBAL(pJoy1Device) != NULL) + (PSGLOBAL(pJoy2Device) != NULL));
+    PortLogInfo("pads: %d attached\n", (PSGLOBAL(pJoy1Device) != NULL) + (PSGLOBAL(pJoy2Device) != NULL));
 }
 
 // ---- the shake ----

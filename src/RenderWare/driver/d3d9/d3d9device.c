@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 /* The numbers left in this file: MXCSR's flush-to-zero bit (0x8000), the matrix free list's 15 entries a block and
    16-byte alignment, the depth buffer's 16 or 32 bits a pixel, a D3DMATRIX's row 3 (the position), the vertex
@@ -1293,16 +1294,16 @@ D3D9SmoothCreate(void)
     if (!tracedSupport && getenv("GTASA_PORT_TRACE"))
     {
         tracedSupport = TRUE;
-        fprintf(stderr, "renderer: smooth gradients can have %s\n",
-                supported ? "16-bit targets and dither" : "nothing (no A16B16G16R16 targets that blend)");
+        PortLogInfo("renderer: smooth gradients can have %s\n",
+                    supported ? "16-bit targets and dither" : "nothing (no A16B16G16R16 targets that blend)");
     }
 
     if (!SmoothWanted || !supported || _RwD3D9RenderSurface == NULL)
     {
         if (getenv("GTASA_PORT_TRACE") && traced != SmoothWanted)
         {
-            fprintf(stderr, "renderer: smooth gradients %s\n",
-                    SmoothWanted ? "on, but the device has no 16-bit targets: PC's 8 bits" : "off: 8-bit targets");
+            PortLogInfo("renderer: smooth gradients %s\n",
+                        SmoothWanted ? "on, but the device has no 16-bit targets: PC's 8 bits" : "off: 8-bit targets");
         }
         traced = SmoothWanted;
         return;
@@ -1375,7 +1376,7 @@ D3D9SmoothCreate(void)
 
     if (getenv("GTASA_PORT_TRACE") && traced != SmoothWanted)
     {
-        fprintf(stderr, "renderer: smooth gradients on: 16-bit targets (A16B16G16R16), the swap dithered\n");
+        PortLogInfo("renderer: smooth gradients on: 16-bit targets (A16B16G16R16), the swap dithered\n");
     }
     traced = SmoothWanted;
 }

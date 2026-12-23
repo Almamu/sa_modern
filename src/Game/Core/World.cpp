@@ -63,6 +63,7 @@
 #include "../Weapons/ProjectileInfo.h"
 #include "../Weapons/Weapon.h"
 #include "../Control/replay.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 CPlayerInfo CWorld::Players[2];
 uint8 CWorld::PlayerInFocus;
@@ -365,10 +366,9 @@ bool CWorld::GetIsLineOfSightClear(const CVector &vecStart, const CVector &vecEn
             char caller[256];
             said++;
             PortDescribeAddress(__builtin_return_address(0), caller, sizeof(caller));
-            fprintf(stderr,
-                    "CWorld::GetIsLineOfSightClear: a line from (%g, %g, %g) to (%g, %g, %g), outside the world or "
-                    "not a number, taken as blocked; called from %s\n",
-                    vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, caller);
+            PortLogInfo("CWorld::GetIsLineOfSightClear: a line from (%g, %g, %g) to (%g, %g, %g), outside the world or "
+                        "not a number, taken as blocked; called from %s\n",
+                        vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, caller);
         }
 #endif
         return false;
@@ -671,10 +671,9 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd, 
             char caller[256];
             said++;
             PortDescribeAddress(__builtin_return_address(0), caller, sizeof(caller));
-            fprintf(stderr,
-                    "CWorld::ProcessLineOfSight: a line from (%g, %g, %g) to (%g, %g, %g), outside the world or "
-                    "not a number, taken as hitting nothing; called from %s\n",
-                    vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, caller);
+            PortLogInfo("CWorld::ProcessLineOfSight: a line from (%g, %g, %g) to (%g, %g, %g), outside the world or "
+                        "not a number, taken as hitting nothing; called from %s\n",
+                        vecStart.x, vecStart.y, vecStart.z, vecEnd.x, vecEnd.y, vecEnd.z, caller);
         }
 #endif
         return false;

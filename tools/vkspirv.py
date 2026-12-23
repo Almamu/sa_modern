@@ -233,7 +233,8 @@ def generator(gl_include, folder):
     digest = hashlib.sha256(os.path.abspath(gl_include).encode())
     headers = [__file__, os.path.join(RQ, "vulkan", "RQVKGLSL.h"), os.path.join(RQ, "RQShader.h"),
                os.path.join(RQ, "es2", "RQES2.h"),
-               os.path.join(ROOT, "port", "linux", "platform", "gl_loader.h")]
+               os.path.join(ROOT, "port", "linux", "platform", "gl_loader.h"),
+               os.path.join(ROOT, "port", "linux", "platform", "portlog.h")]
     # Header changes must invalidate old generators, including the migration from system GLES to GLAD.
     headers += [os.path.join(gl_include, name) for name in
                 ("glad/loader.h", "glad/gl.h", "KHR/khrplatform.h")

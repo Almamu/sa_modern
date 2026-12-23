@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "RQVK.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // defined in rq/RenderQueue.cpp
 unsigned long long RQ_Nanoseconds();
@@ -305,7 +306,7 @@ VkPipeline MakePipeline(VkShaderModule vertexModule, VkShaderModule pixelModule,
     VkPipeline pipeline = VK_NULL_HANDLE;
     if (vkCreateGraphicsPipelines(vk::device, vk::pipelineCache, 1, &p.info, NULL, &pipeline) != VK_SUCCESS)
     {
-        fprintf(stderr, "renderer: Vulkan: a pipeline of shader %u doesn't build\n", shaderId);
+        PortLogWarn("renderer: Vulkan: a pipeline of shader %u doesn't build\n", shaderId);
         pipeline = VK_NULL_HANDLE;
     }
     return pipeline;
@@ -974,8 +975,8 @@ void WarmStop()
     warmThread = NULL;
     WarmDrain();
     if (statsEnabled)
-        fprintf(stderr, "vkstats: %u pipelines made before their draws (%u queued), %.1f ms on the warm-up's thread\n",
-                warm.count, warmJobsQueued, warm.ns / 1e6);
+        PortLogInfo("vkstats: %u pipelines made before their draws (%u queued), %.1f ms on the warm-up's thread\n",
+                    warm.count, warmJobsQueued, warm.ns / 1e6);
 }
 
 void InvalidateState()
@@ -1049,8 +1050,8 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
                 WarmForDraw(shader, st, key);
                 CacheNotePipeline(entry);
                 if (statsEnabled)
-                    fprintf(stderr, "vkstats: pipeline for a draw (%s): left to the warm-up's thread: %s\n",
-                            warming ? "warming" : "not listed", entry.c_str());
+                    PortLogInfo("vkstats: pipeline for a draw (%s): left to the warm-up's thread: %s\n",
+                                warming ? "warming" : "not listed", entry.c_str());
             }
             stats.pipelineNs += RQ_Nanoseconds() - start;
             return false;
@@ -1067,8 +1068,8 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
         // $GTASA_PORT_VULKAN_STATS names each pipeline a draw linked or made, and why it wasn't there: the warm-up's
         // thread hadn't made it yet, or neither list has it
         if (statsEnabled)
-            fprintf(stderr, "vkstats: pipeline %s at its draw (%s, %.2f ms): %s\n", how,
-                    warming ? "warming" : "not listed", (RQ_Nanoseconds() - start) / 1e6, entry.c_str());
+            PortLogInfo("vkstats: pipeline %s at its draw (%s, %.2f ms): %s\n", how,
+                        warming ? "warming" : "not listed", (RQ_Nanoseconds() - start) / 1e6, entry.c_str());
         CacheNotePipeline(entry);
     }
     VkPipeline pipeline = found->second;

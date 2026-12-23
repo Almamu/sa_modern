@@ -37,6 +37,7 @@
 #include "../Pipes/CustomBuildingRenderer.h"
 #include "../RwStuff/TxdStore.h"
 #include "../Core/ModelIds.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // Android's (its Shadows.cpp:31; libGTASA's DWARF has it): nothing on PC reads it, the first of this file's .data (8d5220)
 UInt32 Colours[8] = {0xffffffff, 0xff0000ff, 0x00ff00ff, 0x0000ffff, 0xffff00ff, 0xff00ffff, 0x00ffffff, 0x000000ff};
@@ -83,17 +84,17 @@ static void LogStaticShadowShort(const char *what, const CVector &posn)
     if (gStaticShadowShortsLogged < STATIC_SHADOW_SHORT_LOG_FULL)
     {
         gStaticShadowShortsLogged++;
-        fprintf(stderr, "shadows: %s for a static shadow at %.0f %.0f %.0f: it's left out this frame%s\n", what, posn.x,
-                posn.y, posn.z,
-                gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL ? "; from now on a count every 5 s" : "");
+        PortLogWarn("shadows: %s for a static shadow at %.0f %.0f %.0f: it's left out this frame%s\n", what, posn.x,
+                    posn.y, posn.z,
+                    gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL ? "; from now on a count every 5 s" : "");
         gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
         return;
     }
     gStaticShadowShortsSinceLog++;
     if (CTimer::GetTimeInMilliseconds() - gStaticShadowShortLogTime >= STATIC_SHADOW_SHORT_LOG_MS)
     {
-        fprintf(stderr, "shadows: %d more static shadows left out for want of bunches or slots in the last %d s\n",
-                (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
+        PortLogWarn("shadows: %d more static shadows left out for want of bunches or slots in the last %d s\n",
+                    (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
         gStaticShadowShortsSinceLog = 0;
         gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
     }

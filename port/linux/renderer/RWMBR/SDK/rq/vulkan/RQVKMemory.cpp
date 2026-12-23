@@ -13,6 +13,7 @@
 #include <algorithm>
 
 #include "RQVK.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace vk {
 
@@ -116,8 +117,8 @@ Block *NewBlock(uint32_t type, VkDeviceSize size, bool dedicated)
         }
     }
     if (statsEnabled)
-        fprintf(stderr, "vkstats: block of %lu KiB in memory type %u%s\n", (unsigned long)(size >> 10), type,
-                dedicated ? " (its own)" : "");
+        PortLogInfo("vkstats: block of %lu KiB in memory type %u%s\n", (unsigned long)(size >> 10), type,
+                    dedicated ? " (its own)" : "");
     return block;
 }
 
@@ -223,7 +224,7 @@ bool AllocateMemory(const VkMemoryRequirements &requirements, MemoryUse use, boo
     }
     if (type == ~0u)
     {
-        fprintf(stderr, "renderer: Vulkan: no memory type for 0x%x (use %d)\n", requirements.memoryTypeBits, (int)use);
+        PortLogInfo("renderer: Vulkan: no memory type for 0x%x (use %d)\n", requirements.memoryTypeBits, (int)use);
         return false;
     }
     Pool &pool = PoolFor(type, linear);
@@ -261,8 +262,8 @@ bool AllocateMemory(const VkMemoryRequirements &requirements, MemoryUse use, boo
     }
     if (!block)
     {
-        fprintf(stderr, "renderer: Vulkan: out of memory for %lu KiB in memory type %u\n",
-                (unsigned long)(requirements.size >> 10), type);
+        PortLogWarn("renderer: Vulkan: out of memory for %lu KiB in memory type %u\n",
+                    (unsigned long)(requirements.size >> 10), type);
         return false;
     }
     allocation.memory = block->memory;

@@ -31,6 +31,7 @@
 // AllValidWinJoys (win.h) and gtaTranslateShiftKey
 #include "../win/osw.h"
 #include "../Renderer/PadGlyphs.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 CControllerConfigManager ControlsManager;
 
@@ -2735,8 +2736,8 @@ int ReadBindingsFromUserSettings(CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL
         unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
         if (!ParseBindings(Text.c_str(), Initiator, Order, &Error))
         {
-            fprintf(stderr, "sa.ini: [Bindings] %s=%s: %s; its default controls are used\n",
-                    UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
+            PortLogInfo("sa.ini: [Bindings] %s=%s: %s; its default controls are used\n",
+                        UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
             continue;
         }
         for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++)
