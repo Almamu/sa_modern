@@ -27,6 +27,10 @@ class CVehicle;
 #define TRAFFIC_LIGHT_CORONA_BRIGHTNESS 0.7f  // real name unknown
 #define TRAFFIC_LIGHT_CORONA_SIZE_MULT 1.75f  // real name unknown
 #define TRAFFIC_LIGHT_CORONA_RANGE 50.0f  // real name unknown
+// #5777: above PC's 1.8 Draw Distance the coronas reach as far as the street lamps' (their 2d effects' far clip, times
+// CRenderer::GetLightRangeScale), going there from PC's range over this much of the scale (Draw Distance 1.8 to 2.7)
+#define TRAFFIC_LIGHT_CORONA_LAMP_RANGE 100.0f
+#define TRAFFIC_LIGHT_CORONA_RANGE_RAMP 0.5f
 #define TRAFFIC_LIGHT_POINTLIGHT_MIN_BRIGHTNESS 0.5f  // real name unknown
 #define TRAFFIC_LIGHT_POINTLIGHT_RANGE 14.0f  // real name unknown
 #define TRAFFIC_LIGHT_POINTLIGHT_MIN_COLOUR 50  // real name unknown
