@@ -87,6 +87,7 @@ bool displayChanged;      // the display is in that mode's (ChangeDisplaySetting
 int refreshRate;          // RwD3D9EngineSetRefreshRate's (0: the display's choice)
 bool vulkanWindow;        // the selected backend is Vulkan's (PortWindowUseVulkan), not GL's
 int hiddenRows;           // the full-screen GL window's rows above the monitor's top edge (CoverMonitor)
+int windowMode;           // the Display Mode (#5808, PortWindowSetMode): PORT_WINDOW_*
 
 // the display device of the window's monitor (NULL, the primary display's, without a window)
 const char *MonitorDevice(MONITORINFOEXA &monitor)
@@ -125,7 +126,7 @@ void RestoreDisplayAtExit() { RestoreDisplay(); }
 // the shown full-screen mode on the display, unless it's the desktop's (or the borderless window is wanted)
 void ChangeDisplay()
 {
-    static const bool borderless = getenv("GTASA_PORT_BORDERLESS") != NULL;
+    const bool borderless = getenv("GTASA_PORT_BORDERLESS") != NULL || windowMode == PORT_WINDOW_BORDERLESS;
     MONITORINFOEXA monitor;
     const char *device = MonitorDevice(monitor);
     DEVMODEA desktop = DesktopMode(device);
@@ -227,7 +228,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
 {
     switch (message) {
     case WM_ACTIVATEAPP:
-        if (fullScreen) {
+        // the Display Mode's Borderless (#5808) stays as it is, behind the other program's window, as a window does
+        if (fullScreen && windowMode == PORT_WINDOW_FULL_SCREEN) {
             if (!wParam) {
                 // alt-tab, another program's window: the desktop's mode, and the game minimised
                 RestoreDisplay();
@@ -245,6 +247,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         // is the mode's size, as D3D9's back buffer is, whatever the window's
         if (fullScreen && wParam != SIZE_MINIMIZED)
             lParam = MAKELPARAM(shownMode.width, shownMode.height);
+        // a window's (#5808, the Display Mode's Windowed): the game drawn at its client area, the back buffer too
+        else if (!fullScreen && wParam != SIZE_MINIMIZED && LOWORD(lParam) > 0 && HIWORD(lParam) > 0)
+            PortDeviceSetRenderSize(LOWORD(lParam), HIWORD(lParam));
         break;
     case WM_DESTROY:
         RestoreDisplay();
@@ -414,15 +419,31 @@ int PortWindowGetVideoModes(PortVideoMode *modes, int maxModes)
     return count;
 }
 
+// osw.cpp's (#5808): a window with its borders for the Display Mode's Windowed, its client area WIDTH x HEIGHT in the
+// middle of its monitor's work area, or where it was (sa.ini's WindowRect) unless the size changed
+void PlaceGameWindowed(HWND window, int width, int height, bool sizeChanged);
+
 void PortWindowSetVideoMode(const PortVideoMode &mode)
 {
     if (!window)
         return;
+    const bool sizeChanged = shownMode.width > 0 && (shownMode.width != mode.width || shownMode.height != mode.height);
     shownMode = mode;
-    fullScreen = mode.fullScreen;
-    if (mode.fullScreen) {
+    fullScreen = mode.fullScreen && windowMode != PORT_WINDOW_WINDOWED;
+    if (fullScreen) {
+        // Full Screen: the display's mode changed to it; Borderless (#5808): the desktop's, the back buffer scaled
         ChangeDisplay();
         CoverMonitor();
+    } else if (mode.fullScreen) {
+        // the Display Mode's Windowed (#5808): a window that can be sized; the game is drawn at its client area
+        RestoreDisplay();
+        hiddenRows = 0;
+        PlaceGameWindowed(window, mode.width, mode.height, sizeChanged);
+        RECT client;
+        GetClientRect(window, &client);
+        if (client.right > 0 && client.bottom > 0)
+            SendMessageA(window, WM_SIZE, SIZE_RESTORED, MAKELPARAM(client.right, client.bottom));
+        return;
     } else {
         RestoreDisplay();
         hiddenRows = 0;
@@ -442,6 +463,22 @@ void PortWindowSetVideoMode(const PortVideoMode &mode)
     // larger mode (#4780). The mode's size is sent last, as D3D9's window would; after a real change it's a repeat.
     SendMessageA(window, WM_SIZE, SIZE_RESTORED, MAKELPARAM(mode.width, mode.height));
 }
+
+// the Display Mode (#5808): the shown mode shown again in it, at once
+void PortWindowSetMode(int mode)
+{
+    if (mode < PORT_WINDOW_FULL_SCREEN || mode > PORT_WINDOW_WINDOWED)
+        mode = PORT_WINDOW_FULL_SCREEN;
+    if (mode == windowMode)
+        return;
+    windowMode = mode;
+    if (window && shownMode.width > 0)
+        PortWindowSetVideoMode(shownMode);
+}
+
+// the window's place is osw.cpp's here (PlaceGameWindowed, sa.ini's WindowRect)
+bool PortWindowGetPlacement(int *, int *, int *, int *) { return false; }
+void PortWindowSetPlacement(int, int, int, int) {}
 
 void PortWindowGetDrawableSize(int *width, int *height)
 {

@@ -200,7 +200,11 @@ enum
     // Display's Graphics page's Draw Into Fog row, On or Off (sa.ini's DrawDistanceToFog, CRenderer::GetDrawToFog,
     // #5783), not PC's
     MENUOPT_ONOFF_DRAW_TO_FOG,
+    // Display's Screen page's Display Mode row, Full Screen, Borderless or Windowed (Frontend_PC.cpp's GetWindowMode,
+    // #5808), not PC's
+    MENUOPT_WINDOW_MODE,
 };
+
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the slots. PC has no SLOTAUTO and CP slots,
 // so its TI_OPTION is 12 (ProcessUserInput)

@@ -2097,6 +2097,19 @@ desktop offers (640x480, 800x600, 1024x768 ... ) up to the desktop's, by width t
 is full screen: the window covers the desktop (`SDL_WINDOW_FULLSCREEN_DESKTOP`, no mode change) and the renderer is
 to scale the game's back buffer to it, so a full-screen window's size changes don't resize the game's camera.
 `$GTASA_PORT_WINDOWED` keeps it a window of the mode's size instead (for development; PC has no windowed mode).
+
+<a id="display-mode"></a>**The Display Mode** (#5808, Display > Screen's row, `sa.ini`'s `[Display] WindowMode`;
+`window_sdl2.cpp`'s `PortWindowSetMode`). Full Screen and Borderless are both the desktop full screen above on Linux
+and macOS (the port never changed the display's mode, and Wayland has none); Borderless and Windowed don't minimise
+when the focus goes (`SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS`). Windowed is a resizable window with its decorations
+(the compositor's or libdecor's on Wayland), of the mode's size at first (no larger than the display's usable area) in
+the middle of the display, or where it was (`[Port] WindowRect`, written at the end, in SDL's units) unless the mode's
+size changed; the game is drawn at its drawable's size in pixels: each `PORT_EVENT_RESIZE` (now the drawable's size,
+not the window's points) resizes the back buffer (`PortDeviceSetRenderSize`), the camera (`rsCAMERASIZE`) and the post
+effects' front buffer (osw_linux.cpp's `ResizeRender`), and the mouse maps the window's points to those pixels
+(`GameRect`). The row and Alt+Enter (`PORT_EVENT_TOGGLE_WINDOW`; its Enter isn't passed to the game) change it at once:
+`SDL_SetWindowFullscreen` and a resize, the GL context and Vulkan's and Metal's swapchains following the drawable as
+they already did. A test pad's `windowmode <n>` (0, 1, 2, or 3 for Alt+Enter's toggle) and `resize <w> <h>` drive it.
 Setting a mode (`RwEngineSetVideoMode`, the menu's `RwD3D9ChangeVideoMode`) goes to `PortWindowSetVideoMode`.
 The menu's change (`CSettings__SetCurrentVideoMode`) then resizes the camera to the mode's size (`rsCAMERASIZE`)
 before the post effects size their front buffer from it, as PC's `SetWindowPos` does through its synchronous

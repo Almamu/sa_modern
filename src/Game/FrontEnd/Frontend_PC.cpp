@@ -725,6 +725,83 @@ void SetSkipDeviceWindow(bool8 skip)
     WriteRegistryString("SkipDeviceWindow", skip ? "1" : "0");
 }
 
+// The Screen page's Display Mode row (#5808; the user's request, 2026-12-23: "a proper window mode and borderless
+// fullscreen mode for all platforms"): not PC's, which had only exclusive full-screen modes. How the Resolution is
+// shown: Full Screen as before (Windows changes the display's mode to it; Linux and macOS cover the desktop, as they
+// always did), Borderless a window without borders over the whole monitor at the desktop's own mode, the Resolution
+// scaled to it, and Windowed a window with its borders that can be sized, first of the Resolution's size, the game
+// drawn at the window's size. The platform shows it (osw.cpp's and osw_linux.cpp's ApplyWindowMode: the D3D9 device
+// reset, the window layer's window and swapchain), at once. Alt+Enter goes from either full screen to Windowed and
+// back to the one it came from (ToggleWindowMode). Kept in sa.ini ([Display] WindowMode): fullscreen (the default),
+// borderless or windowed; a sa.ini without it gets "fullscreen" written, so the choice is there to find
+void ApplyWindowMode(int32 Mode);
+LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
+static const char *const WindowModeNames[NUM_WINDOW_MODES] = {"fullscreen", "borderless", "windowed"};
+static int8 ChosenWindowMode = -1;  // sa.ini's, read once
+static int8 LastFullScreenMode = WINDOW_MODE_FULL_SCREEN;  // where Alt+Enter goes back to from a window
+
+int8 GetWindowMode()
+{
+    if (ChosenWindowMode < 0)
+    {
+        char Value[32];
+        DWORD Type;
+        ChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
+        memset(Value, 0, sizeof(Value));
+        if (ReadRegistryValue("WindowMode", Value, &Type, sizeof(Value) - 1) != 0)
+            WriteRegistryString("WindowMode", WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
+        else
+        {
+            bool8 Known = false;
+            for (int32 i = 0; i < NUM_WINDOW_MODES; i++)
+            {
+                if (stricmp(Value, WindowModeNames[i]) == 0)
+                {
+                    ChosenWindowMode = (int8)i;
+                    Known = true;
+                }
+            }
+            if (!Known)
+            {
+                fprintf(stderr, "sa.ini: [Display] WindowMode=%s isn't fullscreen, borderless or windowed; the default"
+                                " is used\n", Value);
+                WriteRegistryString("WindowMode", WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
+            }
+        }
+        if (ChosenWindowMode != WINDOW_MODE_WINDOWED)
+            LastFullScreenMode = ChosenWindowMode;
+    }
+    return ChosenWindowMode;
+}
+
+// the row's choice, Alt+Enter's and Restore Defaults' (Full Screen): kept in sa.ini and shown at once
+void SetWindowMode(int8 Mode)
+{
+    if (Mode < 0 || Mode >= NUM_WINDOW_MODES)
+        Mode = WINDOW_MODE_FULL_SCREEN;
+    const bool8 Changed = Mode != GetWindowMode();
+    ChosenWindowMode = Mode;
+    if (Mode != WINDOW_MODE_WINDOWED)
+        LastFullScreenMode = Mode;
+    if (!Changed)
+        return;
+    WriteRegistryString("WindowMode", WindowModeNames[Mode]);
+    ApplyWindowMode(Mode);
+}
+
+// Alt+Enter (osw.cpp's MainWndProc, osw_linux.cpp's PORT_EVENT_TOGGLE_WINDOW)
+void ToggleWindowMode()
+{
+    SetWindowMode(GetWindowMode() == WINDOW_MODE_WINDOWED ? LastFullScreenMode : (int8)WINDOW_MODE_WINDOWED);
+}
+
+// the row's text (Frontend.cpp's DrawStandardMenus): sa_data_files' FED_WMF, FED_WMB, FED_WMW
+const char *GetWindowModeTextKey()
+{
+    static const char *const Keys[NUM_WINDOW_MODES] = {"FED_WMF", "FED_WMB", "FED_WMW"};
+    return Keys[GetWindowMode()];
+}
+
 // The Screen page's Monitor row (#5683; the user's layout, 2026-12-14): the display the game opens on, sa.ini's
 // [Display] Display, which the start-up window (osw.cpp's DialogFunc, osw_linux.cpp's PortSelectDevice) chose and saved
 // before, and still does. The display is opened with the device, before the menu, so a choice here is for the next
@@ -1033,6 +1110,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         SetVerticalSync(true);
         SetFramePacing(false);
         SetSkipDeviceWindow(false);  // Start-up Window: Show
+        SetWindowMode(WINDOW_MODE_FULL_SCREEN);  // Display Mode (#5808): PC's
         break;
     case SCR_DISPLAY_ADVANCED:
         g_fx.SetFxQuality(FX_QUALITY_HIGH);
@@ -1153,6 +1231,10 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_DISPLAY_MONITOR:
         ChangeMenuDisplay(LeftRight < 0 ? -1 : 1);  // Enter steps on as the right arrow does
+        break;
+    case MENUOPT_WINDOW_MODE:
+        // Full Screen, Borderless, Windowed (#5808), wrapping; Enter steps on as the right arrow does. Shown at once
+        SetWindowMode((int8)((GetWindowMode() + (LeftRight < 0 ? NUM_WINDOW_MODES - 1 : 1)) % NUM_WINDOW_MODES));
         break;
     case MENUOPT_ONOFF_SKIP_INTRO:
         CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
