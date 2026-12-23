@@ -421,6 +421,8 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject, const CVecto
 #define STENCIL_SHADOW_RAYS_PER_FRAME 128  // lines a frame, all objects together
 #define STENCIL_SHADOW_RAY_LIGHT_COS 0.9995f  // the light turning more than this (about 1.8 degrees) works them out again
 #define STENCIL_SHADOW_RAY_MOVE_SQR (0.05f * 0.05f)  // the object moving more than this (5 cm) too
+#define STENCIL_SHADOW_FACING_PUSH 0.05f  // metres the light-facing triangles' volume starts behind them
+#define STENCIL_SHADOW_MAX_EDGES (0x6000 / 4)  // InitStencilShadows' edge buffer, in edges
 #define STENCIL_SHADOW_FLOOR_MARGIN 2.0f  // how far under the object's floor a point with no surface on its line ends
 static Int32 nStencilShadowRaysLeft;
 
@@ -502,7 +504,11 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint, c
         fDistance += fMargin;
     }
     CWorld::pIgnoreEntity = pOldIgnore;
-    return MIN(MAX(fDistance, 0.0f) / fLightLength, STENCIL_SHADOW_BUILDING_EXTRUDE);
+    // never shorter than the floor's end: a long thin object's shadow mesh has points only at its ends (an overhead
+    // cable's, at the poles it hangs from, whose lines meet the poles), and the volume between them is a straight
+    // join of those ends, so it has to reach the ground the whole object is over, not just what its ends meet
+    return MAX(MIN(MAX(fDistance, 0.0f) / fLightLength, STENCIL_SHADOW_BUILDING_EXTRUDE),
+               FloorBuildingShadowPoint(vecPoint, vecLight, fFloorZ));
 }
 
 // the object's lengths, one for each point of its shadow mesh: those not worked out yet end at its floor
@@ -551,6 +557,12 @@ static void UpdateBuildingShadowExtrudes(CStencilShadowObject *pObject, const CV
     }
 }
 
+// a volume's near point: the point, or a little further from the light (never past its far point)
+static inline CVector NearBuildingShadowPoint(const CVector &vecPoint, const CVector &vecLight, float fExtrude, float fPush)
+{
+    return vecPoint + vecLight * MIN(fPush, fExtrude);
+}
+
 bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVector &vecCentre)
 {
     CEntity *pEntity = pObject->m_pOwner;
@@ -593,6 +605,10 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
         pColData->GetShadTrianglePoint(pPointsIn[i], i);
     TransformPoints(pPointsOut, numPoints, *pMatrix, pPointsIn);
     UpdateBuildingShadowExtrudes(pObject, pPointsOut, numPoints, vecLight);
+    static CStencilShadowEdge aFacingEdges[STENCIL_SHADOW_MAX_EDGES];  // #5788: the light-facing triangles' outline
+    UInt16 numFacingEdges = 0;
+    // the light-facing set's volume starts a little behind them, so the object's lit side isn't in its own shadow
+    const float fNearPush = vecLight.Magnitude() > 0.0f ? STENCIL_SHADOW_FACING_PUSH / vecLight.Magnitude() : 0.0f;
     const float *pExtrudes = pObject->m_pExtrudes;
 
     for (Int32 i = 0; i < numTriangles; i++)
@@ -616,46 +632,59 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject, const CVecto
 
         vecNormal.FromCross(vecAB, vecAC);
 
-        if (DotProduct(vecNormal, vecLocalLight) >= 0.0f)
+        // Fix (#5788): each triangle is a closed volume's top and bottom: itself as it is, and itself pushed away from
+        // the light and turned round. PC used the triangles facing away from the light as they are and the others,
+        // pushed away, as the far cap, with sides only along the first set's outline. That is a closed volume only
+        // when the shadow mesh is closed, and many aren't (trees, lamp posts, fences, overhead cables): the far cap's
+        // open edges had no sides, so the stencil count leaked out of the volume onto whatever was near its end, as
+        // hard-edged dark patches, pale cut-outs where two shadows met (#5804's pale V on the trench's road) and
+        // shadows on a wall or parapet beside the object. Now the triangles facing away from the light and those
+        // facing it each make a closed volume of their own, with the sides along each set's outline: a cable's strip,
+        // whichever way it faces, shades the street under it, and a closed mesh shades as before (the two volumes
+        // cover the same ground, and the stencil test only asks whether a pixel is inside any). The light-facing
+        // set's volume starts 5 cm behind them, so the object's lit side isn't darkened by its own shadow
+        const bool bFacingAway = DotProduct(vecNormal, vecLocalLight) >= 0.0f;
+        if (pObject->m_nNumVertices + 6 >= pObject->m_nMaxVertices)
+            break;
+        // the triangle's points in the order whose normal points away from the light
+        const UInt16 p0 = a, p1 = bFacingAway ? b : c, p2 = bFacingAway ? c : b;
+        const CVector &vecP0 = pPointsOut[p0], &vecP1 = pPointsOut[p1], &vecP2 = pPointsOut[p2];
+        if (bFacingAway)
         {
-            AddStencilShadowEdge(pEdges, &numEdges, a, b);
-            AddStencilShadowEdge(pEdges, &numEdges, b, c);
-            AddStencilShadowEdge(pEdges, &numEdges, c, a);
-            if (pObject->m_nNumVertices + 3 >= pObject->m_nMaxVertices)
-                break;
-            CVector *pVertices = &pObject->m_pVertices[pObject->m_nNumVertices];
-
-            *pVertices++ = vecWorld[0];
-            *pVertices++ = vecWorld[2];
-            *pVertices = vecWorld[1];
-            pObject->m_nNumVertices += 3;
-
-            // Fix (#5788): the same triangle pushed away, turned round, is the volume's far cap. PC pushed the other
-            // triangles (those facing the light) for it, and joined only these triangles' outline to them. That is a
-            // closed volume only when the shadow mesh is closed, and many aren't (trees, lamp posts, fences): the far
-            // cap's open edges had no sides, so the stencil count leaked out of the volume onto whatever was near its
-            // end, as hard-edged dark patches, pale cut-outs where two shadows met (#5804's pale V on the trench's
-            // road) and shadows on a wall or parapet beside the object. These triangles, their outline's sides and
-            // this far cap close the volume whatever the mesh, and for a closed mesh shade the same: the triangles
-            // facing away from the light cover the same outline as those facing it.
-            if (pObject->m_nNumVertices + 3 >= pObject->m_nMaxVertices)
-                break;
-            pVertices = &pObject->m_pVertices[pObject->m_nNumVertices];
-            *pVertices++ = vecWorld[0] + vecLight * pExtrudes[a];
-            *pVertices++ = vecWorld[1] + vecLight * pExtrudes[b];
-            *pVertices = vecWorld[2] + vecLight * pExtrudes[c];
-            pObject->m_nNumVertices += 3;
+            AddStencilShadowEdge(pEdges, &numEdges, p0, p1);
+            AddStencilShadowEdge(pEdges, &numEdges, p1, p2);
+            AddStencilShadowEdge(pEdges, &numEdges, p2, p0);
         }
+        else
+        {
+            AddStencilShadowEdge(aFacingEdges, &numFacingEdges, p0, p1);
+            AddStencilShadowEdge(aFacingEdges, &numFacingEdges, p1, p2);
+            AddStencilShadowEdge(aFacingEdges, &numFacingEdges, p2, p0);
+        }
+        CVector *pVertices = &pObject->m_pVertices[pObject->m_nNumVertices];
+        *pVertices++ = NearBuildingShadowPoint(vecP0, vecLight, pExtrudes[p0], bFacingAway ? 0.0f : fNearPush);
+        *pVertices++ = NearBuildingShadowPoint(vecP2, vecLight, pExtrudes[p2], bFacingAway ? 0.0f : fNearPush);
+        *pVertices++ = NearBuildingShadowPoint(vecP1, vecLight, pExtrudes[p1], bFacingAway ? 0.0f : fNearPush);
+        *pVertices++ = vecP0 + vecLight * pExtrudes[p0];
+        *pVertices++ = vecP1 + vecLight * pExtrudes[p1];
+        *pVertices = vecP2 + vecLight * pExtrudes[p2];
+        pObject->m_nNumVertices += 6;
+        (void)vecWorld;
     }
 
+    // the sides along both sets' outlines
+    const Int32 numAwayEdges = numEdges;
+    for (Int32 i = 0; i < numFacingEdges && numEdges < STENCIL_SHADOW_MAX_EDGES; i++)
+        pEdges[numEdges++] = aFacingEdges[i];
     for (Int32 i = 0; i < numEdges; i++)
     {
         UInt16 vertex1 = pEdges[i].m_nVertex1;
         UInt16 vertex2 = pEdges[i].m_nVertex2;
         CVector vec[4];
+        const float fPush = i < numAwayEdges ? 0.0f : fNearPush;
 
-        vec[0] = pPointsOut[vertex1];
-        vec[1] = pPointsOut[vertex2];
+        vec[0] = NearBuildingShadowPoint(pPointsOut[vertex1], vecLight, pExtrudes[vertex1], fPush);
+        vec[1] = NearBuildingShadowPoint(pPointsOut[vertex2], vecLight, pExtrudes[vertex2], fPush);
         vec[2] = vec[0] + vecLight * pExtrudes[vertex1];
         vec[3] = vec[1] + vecLight * pExtrudes[vertex2];
 
