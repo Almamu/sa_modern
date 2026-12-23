@@ -116,7 +116,11 @@ VKImage backColor, backDepth;
 // PC's Antialiasing (docs/linux-port.md#antialiasing): with more than one sample the back buffer is drawn in
 // backMultisampled (and backDepth, multisampled too), and backColor is its resolve, made when something reads it (the
 // camera's copies, a read of its pixels, the swap), as D3D9's StretchRect and GetRenderTargetData resolve a
-// multisampled surface
+// multisampled surface. #5826: backMultisampled is in COLOR_ATTACHMENT_OPTIMAL while it's drawn to and
+// TRANSFER_SRC_OPTIMAL for its resolve, not in GENERAL as the other colour images are: in GENERAL RADV keeps a
+// multisampled image's colour compression (FMASK) off, so every blend read and wrote all of each pixel's samples, and a
+// screen-covering blended layer cost about 3.7 times what it does compressed (0.46 against 0.12 ms at 2560x1440 with
+// 4x MSAA and Smooth Gradients' 16-bit targets on an RX 5700 XT; GL ES 2 on radeonsi, compressed, 0.18)
 VKImage backMultisampled;
 VkSampleCountFlagBits backSamples = VK_SAMPLE_COUNT_1_BIT;
 bool backUnresolved;  // backMultisampled drawn to since its last resolve
@@ -197,6 +201,11 @@ void LayoutScope(VkImageLayout layout, VkPipelineStageFlags &stages, VkAccessFla
         stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         writes = 0;
         reads = VK_ACCESS_SHADER_READ_BIT;
+        break;
+    case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:  // the multisampled back buffer's while it's drawn to (#5826)
+        stages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        writes = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        reads = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
         break;
     case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:
         stages = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
@@ -376,8 +385,10 @@ void CreateBackImages(VKImage &color, VKImage &depth, VKImage &multisampled, uns
     vkCmdClearColorImage(Cmd(), color.image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
     if (multisampled.image && samples > VK_SAMPLE_COUNT_1_BIT)
     {
-        Transition(multisampled, VK_IMAGE_LAYOUT_GENERAL);
-        vkCmdClearColorImage(Cmd(), multisampled.image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
+        // #5826: cleared in TRANSFER_DST_OPTIMAL, then drawn to in COLOR_ATTACHMENT_OPTIMAL (backMultisampled's note)
+        Transition(multisampled, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        vkCmdClearColorImage(Cmd(), multisampled.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+        Transition(multisampled, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
     Barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
             VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
@@ -1331,6 +1342,9 @@ void BeginRendering()
         // the multisampled back buffer: its resolve (backColor) is made when it's read (ResolveBack)
         color = &backMultisampled;
         backUnresolved = true;
+        // #5826: back to COLOR_ATTACHMENT_OPTIMAL after a resolve (backMultisampled's note)
+        if (color->layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+            Transition(*color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
     if (color->sampled)
     {
@@ -1343,7 +1357,8 @@ void BeginRendering()
         depth->recorded = vkFrameSerial;
     VkRenderingAttachmentInfo colorAttachment = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     colorAttachment.imageView = color->attachmentView ? color->attachmentView : color->view;
-    colorAttachment.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    colorAttachment.imageLayout = color == &backMultisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+                                                             : VK_IMAGE_LAYOUT_GENERAL;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     VkRenderingAttachmentInfo depthAttachment = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
@@ -1798,6 +1813,9 @@ void ResolveBack()
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
+    // #5826: resolved from TRANSFER_SRC_OPTIMAL (backMultisampled's note), drawn to again in COLOR_ATTACHMENT_OPTIMAL
+    // (BeginRendering)
+    Transition(backMultisampled, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     VkImageResolve region = {};
     region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.srcSubresource.layerCount = 1;
@@ -1805,8 +1823,8 @@ void ResolveBack()
     region.extent.width = backColor.width;
     region.extent.height = backColor.height;
     region.extent.depth = 1;
-    vkCmdResolveImage(Cmd(), backMultisampled.image, VK_IMAGE_LAYOUT_GENERAL, backColor.image, VK_IMAGE_LAYOUT_GENERAL,
-                      1, &region);
+    vkCmdResolveImage(Cmd(), backMultisampled.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, backColor.image,
+                      VK_IMAGE_LAYOUT_GENERAL, 1, &region);
     backColor.recorded = backMultisampled.recorded = vkFrameSerial;
     backColor.sampled = false;
     // the resolve before it's read (sampled, copied) and the multisampled colour is drawn to again
