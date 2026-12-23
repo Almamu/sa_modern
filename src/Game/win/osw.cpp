@@ -1669,6 +1669,9 @@ static void SetStartWindowMode(const RwVideoMode &vm)
 #endif
     if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_WINDOWED && (vm.flags & rwVIDEOMODEEXCLUSIVE))
         PlaceGameWindowed((HWND)PSGLOBAL(hWnd), vm.width, vm.height, false);
+    // Borderless: its popup over the monitor, which the device's back buffer (the mode's) is presented into
+    else if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_BORDERLESS && (vm.flags & rwVIDEOMODEEXCLUSIVE))
+        PlaceGameBorderless((HWND)PSGLOBAL(hWnd));
 }
 
 // psSelectDevice, the mode set: a window's game is its client area's size (RsGlobal's screen size, the camera's)
