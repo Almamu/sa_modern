@@ -1944,6 +1944,18 @@ extern "C" void __stack_chk_fail(void)
 }
 #endif
 
+// gtasamf's session-log lines also go to the ports' log (gtasamf#4), queued like the game's own lines and
+// written by the log's thread, so they're in gta_sa.log (LogFile=1) and on stderr in their place among the game's.
+// line is session.log's, without its CRLF; gtasamf still writes session.log itself
+static void GTASAMF_CDECL GtasamfLog(void *, gtasamf_i32 level, const char *line)
+{
+    int portLevel = level == GTASAMF_LOG_ERROR ? PORT_LOG_ERROR
+                    : level == GTASAMF_LOG_WARN ? PORT_LOG_WARN
+                    : level == GTASAMF_LOG_DEBUG ? PORT_LOG_DEBUG
+                                                 : PORT_LOG_INFO;
+    PortLog(portLevel, "gtasamf: %s\n", line);
+}
+
 int main(int argc, char **argv)
 {
     bool8 firstRun = true;
@@ -1966,10 +1978,11 @@ int main(int argc, char **argv)
         return 1;
 
     // gtasamf, the modding framework, built into the game: started before the game's own initialisation, stopped
-    // at the end (and by atexit on the early returns). Its log goes in the user folder. It never stops the game.
+    // at the end (and by atexit on the early returns). Its log goes in the user folder, and its lines to the ports' log
+    // too (GtasamfLog). It never stops the game.
     {
         gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION,
-                                          PortUserDirectory()};
+                                          PortUserDirectory(), GtasamfLog, NULL};
         gtasamf_embed_start(&gtasamfHost);
     }
 

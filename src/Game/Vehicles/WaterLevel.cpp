@@ -3078,6 +3078,8 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX, Int32 maxY)
 // unlike Android's, PC's inner loop has no n > 0 test around the buffer flush
 // #5814: the cells the water's fog volumes are cut into, in metres, so each corner takes the scene's fog
 #define WATER_FOG_CELL 64
+// #5811: above the fog's top, the layers thin out over this much more height, in metres (below, PC's: every layer)
+#define WATER_FOG_THIN_HEIGHT 100.0f
 
 void CWaterLevel::RenderWaterFog()
 {
@@ -3178,6 +3180,24 @@ void CWaterLevel::RenderWaterFog()
 
     for (Int32 v = 0; v < numWaterFogVolumes; v++)
     {
+        // #5811: PC drew every volume's layers whatever the camera's height. Each is a flat sheet, so from above the fog
+        // every line of sight down to the water crosses all of them, as many as at the horizon: climbing over the bay
+        // at dawn (a jetpack, a plane), the whole bay below turned almost white, where real mist that thin
+        // (m_fWaterFogHeight) is seen through from above. Above the fog's top the layers now thin out with height,
+        // down to none WATER_FOG_THIN_HEIGHT higher; the last one drawn takes the fraction left in its alpha, so the
+        // mist fades smoothly while climbing. In it or below its top, PC's layers
+        float layers = (float)volumeDensity;
+        const float aboveFog = camPos.z - (ms_WaterFog.z[v] + m_fWaterFogHeight);
+        if (aboveFog > 0.0f)
+            layers *= CMaths::Max(1.0f - aboveFog / WATER_FOG_THIN_HEIGHT, 0.0f);
+        if (layers <= 0.0f)
+            continue;
+        const Int32 wholeLayers = (Int32)CMaths::Ceil(layers);
+        const Int32 lastAlpha = (Int32)(alpha * (layers - (wholeLayers - 1)) + 0.5f);
+        // the layers left keep the whole height of PC's: those drawn with the camera above all of them are seen
+        // through together, and a boat or a pier in the fog keeps some of them in front of it
+        const float layerStep = fNextLayerHeightStep * volumeDensity / layers;
+
         for (Int32 cellX = ms_WaterFog.minX[v]; cellX < ms_WaterFog.maxX[v]; cellX += cellSize)
         {
             for (Int32 cellY = ms_WaterFog.minY[v]; cellY < ms_WaterFog.maxY[v]; cellY += cellSize)
@@ -3191,7 +3211,7 @@ void CWaterLevel::RenderWaterFog()
                 RwReal fx[6] = {(RwReal)minX, (RwReal)maxX, (RwReal)maxX, (RwReal)minX, (RwReal)maxX, (RwReal)minX};
                 RwReal fy[6] = {(RwReal)minY, (RwReal)minY, (RwReal)maxY, (RwReal)minY, (RwReal)maxY, (RwReal)maxY};
                 // #5814: what the fog leaves of each corner, 1 nearer than its start to 0 at its end
-                Int32 fogAlpha[6];
+                float fogLeft[6];
                 bool bAnyLeft = false;
                 for (int32 i = 0; i < 6; i++)
                 {
@@ -3199,20 +3219,21 @@ void CWaterLevel::RenderWaterFog()
                     float left = 1.0f;
                     if (depth > fogStart)
                         left = fogEnd > fogStart ? CMaths::Max(0.0f, (fogEnd - depth) / (fogEnd - fogStart)) : 0.0f;
-                    fogAlpha[i] = (Int32)(alpha * left + 0.5f);
-                    if (fogAlpha[i] > 0)
+                    fogLeft[i] = left;
+                    if (alpha * left >= 0.5f)
                         bAnyLeft = true;
                 }
                 if (!bAnyLeft)
                     continue;
 
-                for (int32 d = 0; d < volumeDensity; d++)
+                for (int32 d = 0; d < wholeLayers; d++)
                 {
+                    const Int32 layerAlpha = d == wholeLayers - 1 ? lastAlpha : alpha;
                     for (int32 i = 0; i < 6; i++)
                     {
                         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
                         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[n], m_WaterFogCol.red, m_WaterFogCol.green,
-                                            m_WaterFogCol.blue, fogAlpha[i]);
+                                            m_WaterFogCol.blue, (Int32)(layerAlpha * fogLeft[i] + 0.5f));  // #5814
                         n++;
 
                         if (n == maxVertices)
@@ -3226,7 +3247,7 @@ void CWaterLevel::RenderWaterFog()
                         }
                     }
 
-                    z += fNextLayerHeightStep;
+                    z += layerStep;
                 }
             }
         }
