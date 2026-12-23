@@ -15,6 +15,9 @@
 #include "../Core/General.h"
 #include "../Core/Placeable.h"
 #include "../Core/Camera.h"
+#include "../Core/Renderer.h"
+#include "../FrontEnd/Frontend.h"
+#include "../Core/UserSettings.h"
 #include "../Core/PtrList.h"
 #include "../Core/Sector.h"
 #include "../Core/SurfaceTable.h"
@@ -32,6 +35,7 @@
 #include "../RwStuff/handy.h"
 #include "../VU/CustomGrassPipe/PlantSurfPropMgr.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 // The numbers left bare in this file (#4452) are Android's literals too: the wind's bending (its amounts, the 4096 ms
 // sine period and WindTabel's 16 steps through a 65536 cycle), the ambient colour's scale and floor (2.5f, + 64,
@@ -44,6 +48,7 @@
 // (docs/symptoms/2026-11-20-1342-*). Android's have none (K, #3296).
 uint16 CPlantMgr::m_scanCode = 0;
 CRGBA CPlantMgr::m_AmbientColor(255, 255, 255, 255);
+float CPlantMgr::ms_fLocTriRange = PLANTMGR_LOCTRI_RANGE;
 CPlantLocTri *CPlantMgr::m_UnusedLocTriListHead = NULL;
 CPlantLocTri *CPlantMgr::m_CloseLocTriListHead[NUM_PLANT_SLOTS] = {NULL};
 CPlantLocTri CPlantMgr::m_LocTrisTab[MAX_NUM_PLANT_LOCTRIS];
@@ -122,9 +127,47 @@ void CPlantMgr::Shutdown()
         CTxdStore::RemoveTxdSlot(grassTxdId);
 }
 
+// New (#5777): the grass was made and drawn only near the camera, whatever the Draw Distance setting (PC's too): the
+// plants' triangles within PLANTMGR_LOCTRI_RANGE (100 m), the plants on them drawn to GRASS_FAR_ALPHA_DIST (60 m, 30 m
+// below the high effects quality) and faded out over GRASS_FAR_FADE_DIST (20 m) past it. PC's menu stopped at 1.8,
+// where the hills around were drawn a few hundred metres out; at 4.0 (#5729) they're drawn much further, and the
+// grass looked like it was popping in close to the camera, as a band of bare ground beyond it. Above 1.8 the three
+// ranges scale with the setting over 1.8 (2.2 at 4.0, the near scan's scale in CRenderer::SetupDrawDistances), at most
+// to PLANTMGR_LOCTRI_RANGE_MAX for the triangles; at 1.8 and below they're PC's. The fade stays a fifth of the far
+// range and ends a fifth short of the triangles' edge, as PC's. The procedural objects (procobj.dat's bushes, rocks,
+// rubble) are made on the same triangles but stay PC's: only within PLANTMGR_LOCTRI_RANGE (ProcObjectMan_c's pools,
+// 512 objects and 150 dynamic ones, are sized for that, and CRenderer's PROC_OBJECT_FADE_DIST fades them in by it)
+// sa.ini's [Display] GrassDistance, read once (UserSettings.cpp's NamedKeys checks it): 0 keeps PC's ranges
+static int32 ChosenGrassDistance = -1;
+
+float CPlantMgr::GetRangeScale()
+{
+    if (ChosenGrassDistance < 0)
+    {
+        char value[16];
+        ChosenGrassDistance = UserSettingsGetNamed("GrassDistance", value, sizeof(value)) ? atoi(value) : 1;
+    }
+    if (ChosenGrassDistance == 0)
+        return 1.0f;
+    float scale = CMaths::Max(1.0f, CRenderer::GetLodDistanceScale() / LOD_PC_MAX);
+    return CMaths::Min(scale, PLANTMGR_LOCTRI_RANGE_MAX / PLANTMGR_LOCTRI_RANGE);
+}
+
+// new (#5777): the triangles' and the grass's ranges for this update (GetRangeScale)
+static void SetupRanges()
+{
+    float scale = CPlantMgr::GetRangeScale();
+    CPlantMgr::ms_fLocTriRange = PLANTMGR_LOCTRI_RANGE * scale;
+    CGrassRenderer::SetCloseFarAlphaDist(GRASS_CLOSE_ALPHA_DIST, GRASS_FAR_ALPHA_DIST * scale);
+    CGrassRenderer::SetFarFadeDist(GRASS_FAR_FADE_DIST * scale);
+    CGrassRenderer::SetThinDist(scale > 1.0f ? GRASS_FAR_ALPHA_DIST : 0.0f);
+}
+
 bool8 CPlantMgr::PreUpdateOnceForNewCameraPos(const CVector &newCameraPos)
 {
     float bending;
+
+    SetupRanges();  // #5777
 
     AdvanceCurrentScanCode();
     CGrassRenderer::SetCurrentScanCode(GetCurrentScanCode());
@@ -148,6 +191,8 @@ bool8 CPlantMgr::Update(const CVector &cameraPos)
     static uint8 nUpdateEntCache = 0;
     static uint8 nLocTriSkipCounter = 0;
     float bending;
+
+    SetupRanges();  // #5777
 
     AdvanceCurrentScanCode();
     CGrassRenderer::SetCurrentScanCode(GetCurrentScanCode());
@@ -538,7 +583,7 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
             CBox sectionBBox;
             sectionBBox.Set(tBB[0], tBB[1]);
             sectionBBox.Recalc();
-            rangeCamSphere.Set(PLANTMGR_LOCTRI_RANGE, camPos);
+            rangeCamSphere.Set(ms_fLocTriRange, camPos);  // #5777: PC's PLANTMGR_LOCTRI_RANGE
 
             if (CCollision::TestSphereBox(rangeCamSphere, sectionBBox))
                 _ProcessEntryCollisionDataSections_AddLocTris(pEntry, camPos, iTriProcessSkipMask, section.startIndex,
@@ -553,6 +598,35 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry, c
     return true;
 }
 
+// new (#5777): PC's range test, written out in both callers: whether a triangle's corners, its centre or the middles of
+// its sides are within the range (squared) of the camera
+static bool _IsLocTriInRange(const CVector &camPos, const CVector &v1, const CVector &v2, const CVector &v3,
+                             const CVector &centre, float rangeSqr)
+{
+    const CVector colDistV1 = camPos - v1;
+    const CVector colDistV2 = camPos - v2;
+    const CVector colDistV3 = camPos - v3;
+    const CVector colDistV4 = camPos - centre;
+
+    const CVector colDistMV12 = (colDistV1 + colDistV2) * 0.5f;
+    const CVector colDistMV23 = (colDistV2 + colDistV3) * 0.5f;
+    const CVector colDistMV31 = (colDistV3 + colDistV1) * 0.5f;
+
+    return colDistV1.MagnitudeSqr() < rangeSqr || colDistV2.MagnitudeSqr() < rangeSqr ||
+           colDistV3.MagnitudeSqr() < rangeSqr || colDistV4.MagnitudeSqr() < rangeSqr ||
+           colDistMV12.MagnitudeSqr() < rangeSqr || colDistMV23.MagnitudeSqr() < rangeSqr ||
+           colDistMV31.MagnitudeSqr() < rangeSqr;
+}
+
+// new (#5777): whether a triangle is within PC's PLANTMGR_LOCTRI_RANGE, where its procedural objects are made (always,
+// when the triangles' range is PC's)
+static bool _IsLocTriInObjectRange(const CVector &camPos, const CPlantLocTri *pLocTri)
+{
+    return CPlantMgr::ms_fLocTriRange <= PLANTMGR_LOCTRI_RANGE ||
+           _IsLocTriInRange(camPos, pLocTri->m_V1, pLocTri->m_V2, pLocTri->m_V3, pLocTri->m_Center,
+                            PLANTMGR_LOCTRI_RANGE_SQR);
+}
+
 void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEntry *pEntry, const CVector &camPos,
                                                                  int32 iTriProcessSkipMask, int32 colStartIndex,
                                                                  int32 colEndIndex)
@@ -564,7 +638,9 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
     {
         {
             CPlantLocTri *pLocTri = pEntry->m_LocTriArray[i];
-            if (pLocTri && pLocTri->m_createsObjects && !pLocTri->m_createdObjects)
+            // #5777: within PC's range: past it a triangle only has plants
+            if (pLocTri && pLocTri->m_createsObjects && !pLocTri->m_createdObjects &&
+                _IsLocTriInObjectRange(camPos, pLocTri))
             {
                 if (g_procObjMan.ProcessTriangleAdded(pLocTri))
                     pLocTri->m_createdObjects = true;
@@ -580,31 +656,26 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(CPlantColEntEnt
         CPlantLocTri *pLocTri = pEntry->m_LocTriArray[i];
         if (pLocTri)
         {
-            const CVector colDistV1 = camPos - pLocTri->m_V1;
-            const CVector colDistV2 = camPos - pLocTri->m_V2;
-            const CVector colDistV3 = camPos - pLocTri->m_V3;
-            const CVector colDistV4 = camPos - pLocTri->m_Center;
-
-            const float colDistSqr1 = colDistV1.MagnitudeSqr();
-            const float colDistSqr2 = colDistV2.MagnitudeSqr();
-            const float colDistSqr3 = colDistV3.MagnitudeSqr();
-            const float colDistSqr4 = colDistV4.MagnitudeSqr();
-
-            const CVector colDistMV12 = (colDistV1 + colDistV2) * 0.5f;
-            const CVector colDistMV23 = (colDistV2 + colDistV3) * 0.5f;
-            const CVector colDistMV31 = (colDistV3 + colDistV1) * 0.5f;
-
-            const float colDistSqr5 = colDistMV12.MagnitudeSqr();
-            const float colDistSqr6 = colDistMV23.MagnitudeSqr();
-            const float colDistSqr7 = colDistMV31.MagnitudeSqr();
-
-            if (colDistSqr1 >= PLANTMGR_LOCTRI_RANGE_SQR && colDistSqr2 >= PLANTMGR_LOCTRI_RANGE_SQR &&
-                colDistSqr3 >= PLANTMGR_LOCTRI_RANGE_SQR && colDistSqr4 >= PLANTMGR_LOCTRI_RANGE_SQR &&
-                colDistSqr5 >= PLANTMGR_LOCTRI_RANGE_SQR && colDistSqr6 >= PLANTMGR_LOCTRI_RANGE_SQR &&
-                colDistSqr7 >= PLANTMGR_LOCTRI_RANGE_SQR)
+            // #5777: the triangles' range, PC's PLANTMGR_LOCTRI_RANGE scaled (GetRangeScale)
+            if (!_IsLocTriInRange(camPos, pLocTri->m_V1, pLocTri->m_V2, pLocTri->m_V3, pLocTri->m_Center,
+                                  ms_fLocTriRange * ms_fLocTriRange))
             {
                 pLocTri->Release();
                 pEntry->m_LocTriArray[i] = NULL;
+            }
+            else if (!_IsLocTriInObjectRange(camPos, pLocTri))
+            {
+                // #5777: out of PC's range, its procedural objects go as on PC, and it stays for its plants only
+                if (!pLocTri->m_createsPlants)
+                {
+                    pLocTri->Release();
+                    pEntry->m_LocTriArray[i] = NULL;
+                }
+                else if (pLocTri->m_createdObjects)
+                {
+                    g_procObjMan.ProcessTriangleRemoved(pLocTri);
+                    pLocTri->m_createdObjects = false;
+                }
             }
         }
     }
@@ -647,33 +718,19 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
 
         CVector colCenter = (tv[0] + tv[1] + tv[2]) * (1.0f / 3.0f);
 
-        CVector colDistV1 = camPos - tv[0];
-        CVector colDistV2 = camPos - tv[1];
-        CVector colDistV3 = camPos - tv[2];
-        CVector colDistV4 = camPos - colCenter;
-
-        const float colDistSqr1 = colDistV1.MagnitudeSqr();
-        const float colDistSqr2 = colDistV2.MagnitudeSqr();
-        const float colDistSqr3 = colDistV3.MagnitudeSqr();
-        const float colDistSqr4 = colDistV4.MagnitudeSqr();
-
-        const CVector colDistMV12 = (colDistV1 + colDistV2) * 0.5f;
-        const CVector colDistMV23 = (colDistV2 + colDistV3) * 0.5f;
-        const CVector colDistMV31 = (colDistV3 + colDistV1) * 0.5f;
-
-        const float colDistSqr5 = colDistMV12.MagnitudeSqr();
-        const float colDistSqr6 = colDistMV23.MagnitudeSqr();
-        const float colDistSqr7 = colDistMV31.MagnitudeSqr();
-
-        if (colDistSqr1 < PLANTMGR_LOCTRI_RANGE_SQR || colDistSqr2 < PLANTMGR_LOCTRI_RANGE_SQR ||
-            colDistSqr3 < PLANTMGR_LOCTRI_RANGE_SQR || colDistSqr4 < PLANTMGR_LOCTRI_RANGE_SQR ||
-            colDistSqr5 < PLANTMGR_LOCTRI_RANGE_SQR || colDistSqr6 < PLANTMGR_LOCTRI_RANGE_SQR ||
-            colDistSqr7 < PLANTMGR_LOCTRI_RANGE_SQR)
+        // #5777: the triangles' range, PC's PLANTMGR_LOCTRI_RANGE scaled (GetRangeScale)
+        if (_IsLocTriInRange(camPos, tv[0], tv[1], tv[2], colCenter, ms_fLocTriRange * ms_fLocTriRange))
         {
             bool8 createsPlants = g_surfaceInfos.CreatesPlants(pColTri->m_nSurfaceType);
             bool8 createsObjects = g_surfaceInfos.CreatesObjects(pColTri->m_nSurfaceType);
 
-            if (createsPlants || createsObjects)
+            // #5777: past PC's range a triangle has only its plants; its procedural objects are made when it comes
+            // within PC's (RemoveLocTris)
+            const bool inObjectRange =
+                ms_fLocTriRange <= PLANTMGR_LOCTRI_RANGE ||
+                _IsLocTriInRange(camPos, tv[0], tv[1], tv[2], colCenter, PLANTMGR_LOCTRI_RANGE_SQR);
+
+            if (createsPlants || (createsObjects && inObjectRange))
             {
                 CPlantLocTri *pLocTri = m_UnusedLocTriListHead;
                 if (pLocTri->Add(tv[0], tv[1], tv[2], pColTri->m_nSurfaceType, pColTri->m_nLighting, createsPlants,
@@ -681,7 +738,13 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(CPlantColEntEntry 
                 {
                     pEntry->m_LocTriArray[i] = pLocTri;
 
-                    if (pLocTri->m_createsObjects)
+                    if (!inObjectRange && !pLocTri->m_createsPlants)
+                    {
+                        // #5777: no plants on it after all (Add found none), so nothing to have it for yet
+                        pLocTri->Release();
+                        pEntry->m_LocTriArray[i] = NULL;
+                    }
+                    else if (pLocTri->m_createsObjects && inObjectRange)
                     {
                         if (g_procObjMan.ProcessTriangleAdded(pLocTri))
                         {
