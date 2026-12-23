@@ -54,3 +54,61 @@
 **Decided**
 - The PR stays a draft for the user to judge in game: it changes nothing visible at the spots tried, it costs a little
   more on the worst frame after a scene starts, and it costs less in the steady state.
+
+## Later the same day: the user's reports, closed volumes and a measured end (04f184eb3)
+
+**What the user saw** (main + #5796 + #5799 + #5801 + #5805 at 2b0dc9bc2, Vulkan):
+- shadows through walls and ground;
+- a dark wedge with a straight lower edge over a hedge, and on the parapet beside it;
+- two shadows that "subtract" where they overlap.
+
+Two exact views came from their running game through a scratch hook: camera position, look, time and weather. I
+reproduced both headless in six builds: PC length, main (#5804), #5805 at 2b0dc9bc2 + #5796, the same with a scratch
+switch for closed volumes, the final code, and stencil shadows off.
+
+**The open-volume cause**
+- PC's building volume builder joins only the outline of the triangles facing away from the light to the far cap, and
+  makes the far cap from the other triangles pushed away. That is a closed volume only for a closed shadow mesh, and
+  many aren't. The far cap's open edges got no sides, so the z-fail count leaked onto whatever lay near the volume's
+  end:
+  - hard-edged dark patches;
+  - pale cut-outs where two shadows meet, like #5804's pale V on the trench's road;
+  - a quadrilateral on the tunnel's parapet at 01:48 (the user's second view).
+- The length decides where the leak lands. PC's 90 m put it deep underground. #5804's floor and #5805's 1.5 m put it
+  right next to the object, so the user saw it "much closer now".
+- The ports' stencil mapping is not at fault. The ops (INCR/DECR wrap), the compare (LESSEQUAL with ref 1), the two
+  cull passes and the depth state all match D3D9's. #5796's far plane changes nothing here.
+
+**The fix**
+- **Closed volumes:** the far cap is now the same triangles as the near cap, pushed away and turned round. That closes
+  the volume for any mesh, and shades the same for a closed one.
+  - In the user's second view, the parapet's patch goes: 34 pixels differ from stencil off, against 345 with main.
+  - The user tested 04f184eb3 in their game: "the fix works for the shadows".
+- **A measured end:** a second line goes on from the surface hit to where the line leaves it (the next surface met
+  from behind; surfaces met from the front on the way, such as a road laid on the ground, are passed through). The
+  point ends halfway there, 1.5 m at most, so it can't reach through a thin parapet, roof or slab.
+  - A line that starts inside something ends 5 cm before that thing's far side.
+  - Around the tunnel, about 5% of lines end short of 1.5 m: wires against telegraph poles and walls, and oaks over
+    1 m slabs. About 0.7% start inside something.
+
+**Not stencil shadows**
+- The patches the user pointed at in both views, on the road ahead of CJ and on the pavement behind him toward the
+  wall, are CJ's own real-time shadow from the street lamp. They are there with the stencil shadows off and in a
+  build from before #5800, and they go when CJ is moved 40 m away. PC's look.
+- Inside the tunnel at 20:11, nothing is drawn by the stencil shadows in any build. The dark line along the wall top
+  under the ceiling is there with them off: it's the texture.
+- The slab over the tunnel is 3.4-9 m thick inside, thinning to about 2.4 m at the north-east mouth (-2395, 260).
+
+**Learned**
+- A volume's end has to sit inside solid matter, and the volume has to be closed. With an open volume, a z-fail
+  stencil shadow shows wherever the open part's back faces lie behind something visible.
+
+**Frame rate with 04f184eb3** (the same batch as above, 3 runs each)
+- One round ran while the user played on the same GPU. It was dropped and run again.
+- Settle window:
+  - Vulkan: main 287.4 fps, #5805 293.0 fps;
+  - GLES2: main 330.7 fps, #5805 342.7 fps.
+- `CStencilShadows__Process`:
+  - steady: main 0.075 ms, #5805 0.044 ms;
+  - first 480 frames: about equal (0.139/0.141 against 0.145/0.133 ms);
+  - worst frame: 1.7-3.9 ms against main's 0.6-3.0 ms.
