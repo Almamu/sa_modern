@@ -7,6 +7,7 @@
 #include "RQBackend.h"
 #include "../../../OSWrapper/OS_BASE/OS/OSSemaphore.h"
 #include "../../../OSWrapper/OS_BASE/OS/OSThread.h"
+#include "../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // defined in src/texdb/batexdb_runtime.cpp
 bool IsLowSpecDevice();
@@ -73,11 +74,10 @@ static void TraceRate()
         return;
     double real = (now - start) / 1e9, ms = 1e6 * real;
     unsigned long long busy = (now - start) - rateIdle - rqRateSwap;
-    fprintf(stderr,
-            "rq: %.0f flushes %.0f finishes %.0f waits for room a second; main thread waited %.0f ms; queue's thread "
-            "drew %.0f ms, swapped %.0f ms, idle %.0f ms (%.0f sleeps)\n",
-            rateFlushes / real, rateFinishes / real, rateSpaceWaits / real, rateMainWait / ms, busy / ms,
-            rqRateSwap / ms, rateIdle / ms, rateSleeps / real);
+    PortLogInfo("rq: %.0f flushes %.0f finishes %.0f waits for room a second; main thread waited %.0f ms; queue's "
+                "thread drew %.0f ms, swapped %.0f ms, idle %.0f ms (%.0f sleeps)\n",
+                rateFlushes / real, rateFinishes / real, rateSpaceWaits / real, rateMainWait / ms, busy / ms,
+                rqRateSwap / ms, rateIdle / ms, rateSleeps / real);
     start = now;
     rateFlushes = rateFinishes = rateSleeps = rateSpaceWaits = 0;
     rateMainWait = rateIdle = rqRateSwap = 0;
@@ -246,7 +246,8 @@ void RenderQueue::ReserveSlow(unsigned int size)
             // queue's thread meets RQ_WRAP after the last of it
             if (at != mainPointer || at + sizeof(unsigned int) > queueEnd)
             {
-                fprintf(stderr, "renderer: the render queue overran its reservation\n");
+                PortLogError("renderer: the render queue overran its reservation\n");
+                PortLogFlush();
                 abort();
             }
             *(unsigned int *)at = RQ_WRAP;

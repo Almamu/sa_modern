@@ -19,6 +19,7 @@
 #include "RQMTL.h"
 #include "../RQVector.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // defined in DXTTextureSwizzler.cpp
 void *ConvertDXTToRaw8888(const void *src, RQTextureFormat format, unsigned int w, unsigned int h);
@@ -134,8 +135,8 @@ id<MTLLibrary> UtilityLibrary()
                                                    options:nil
                                                      error:&error];
         if (!utilityLibrary)
-            fprintf(stderr, "renderer: Metal: the backend's own shaders don't compile: %s\n",
-                    error ? error.localizedDescription.UTF8String : "?");
+            PortLogInfo("renderer: Metal: the backend's own shaders don't compile: %s\n",
+                        error ? error.localizedDescription.UTF8String : "?");
     }
     return utilityLibrary;
 }
@@ -415,8 +416,8 @@ void ClearQuad(id<MTLRenderCommandEncoder> encoder, bool color, bool depth, bool
         pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
         if (!pipeline)
         {
-            fprintf(stderr, "renderer: Metal: the clear's pipeline doesn't build: %s\n",
-                    error ? error.localizedDescription.UTF8String : "?");
+            PortLogWarn("renderer: Metal: the clear's pipeline doesn't build: %s\n",
+                        error ? error.localizedDescription.UTF8String : "?");
             return;
         }
     }
@@ -630,7 +631,7 @@ void RQ_Command_rqInitTexture(char *&qData)
     MTLTextureSwizzleChannels swizzle;
     MTLPixelFormat format = TextureFormat(tex->GetFormat(), tex->conversion, tex->blockBytes, swizzle);
     if (tex->conversion == CONVERT_UNSUPPORTED)
-        fprintf(stderr, "renderer: Metal: texture format %d isn't PC's: black\n", (int)tex->GetFormat());
+        PortLogWarn("renderer: Metal: texture format %d isn't PC's: black\n", (int)tex->GetFormat());
     MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
                                                                                           width:tex->GetWidth()
                                                                                          height:tex->GetHeight()
@@ -912,8 +913,8 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData)
         copyPipeline = [mtl::device newRenderPipelineStateWithDescriptor:descriptor error:&error];
         if (!copyPipeline)
         {
-            fprintf(stderr, "renderer: Metal: the back buffer copy's pipeline doesn't build: %s\n",
-                    error ? error.localizedDescription.UTF8String : "?");
+            PortLogWarn("renderer: Metal: the back buffer copy's pipeline doesn't build: %s\n",
+                        error ? error.localizedDescription.UTF8String : "?");
             return;
         }
     }

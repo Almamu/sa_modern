@@ -27,6 +27,7 @@
 
 #include <string>
 #include <vector>
+#include "portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 #if defined(GTASA_PORT_SDL2)
 #include <SDL.h>
@@ -982,7 +983,7 @@ void PortDiagnosticsPrintLine()
         line += std::string("; smooth gradients: ") + PortRenderSmoothGradients();
     if (!vulkan)
         line += "; Vulkan " + LoaderVersion() + ", not used";
-    fprintf(stderr, "%s\n", line.c_str());
+    PortLogInfo("%s\n", line.c_str());
     // kept for the crash report, whose handler can't build it (#5619)
     snprintf(lastLine, sizeof(lastLine), "%s", line.c_str());
 }

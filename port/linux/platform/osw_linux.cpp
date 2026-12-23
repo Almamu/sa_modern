@@ -63,6 +63,7 @@
 #include "Control/replay.h"
 #include "Audio/AudioEngine.h"
 #include "Renderer/PostEffects.h"
+#include "portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // ---- osw.cpp's globals that other units read (osw.h, win.h) ----
 
@@ -239,6 +240,8 @@ void psWarningMessage(const RwChar *message) { PortWindowMessageBox(false, RsGlo
 void psFatalErrorMessage(const RwChar *message)
 {
     PortWindowMessageBox(true, "GTA: San Andreas", message);
+    // the log's lines (the box's text among them) before the end: _exit runs no atexit (#5733)
+    PortLogFlush();
     fflush(stdout);
     fflush(stderr);
     _exit(1);
@@ -353,7 +356,7 @@ static RwUInt32 PlayFlipFlags()
             what = "vsync, mailbox";
         else if (flags == 0)
             what = "no vsync (Vertical Sync off)";
-        fprintf(stderr, "port: the flip in play, frame limit %d, refresh %d Hz: %s\n", (int)limit, refresh, what);
+        PortLogInfo("port: the flip in play, frame limit %d, refresh %d Hz: %s\n", (int)limit, refresh, what);
     }
     traced = flags;
     return flags;
@@ -644,7 +647,7 @@ int SavedVideoMode(const PortVideoMode *modes, int numModes)
     int width, height, depth;
     bool hasSize = PortSettingsGetString(SETTINGS_SECTION, VIDEO_MODE_SETTING, saved, sizeof(saved));
     if (hasSize && sscanf(saved, "%dx%dx%d", &width, &height, &depth) != 3) {
-        fprintf(stderr, "sa.ini: [Display] Resolution=%s isn't <width>x<height>x<depth>; the default is used\n", saved);
+        PortLogWarn("sa.ini: [Display] Resolution=%s isn't <width>x<height>x<depth>; the default is used\n", saved);
         hasSize = false;
     }
     if (hasSize) {
@@ -777,7 +780,7 @@ bool PortSelectDevice()
     if (dialog.skipNextTime && dialog.numRenderers > 1)
         reason = DeviceWindowReason(dialog, display, saved, rendererCrashed, crashReported);
     if (reason) {
-        fprintf(stderr, "selection: the window is shown though SkipDeviceWindow is set: %s\n", reason);
+        PortLogInfo("selection: the window is shown though SkipDeviceWindow is set: %s\n", reason);
         // said first in the note, unless the note already says it (the renderer's crash, or why it didn't start)
         if (!rendererCrashed && !strstr(dialog.note, " didn't start: ")) {
             char note[sizeof(dialog.note)];
@@ -804,11 +807,11 @@ bool PortSelectDevice()
         if ((GetSkipDeviceWindow() != 0) != dialog.skipNextTime)
             SetSkipDeviceWindow(dialog.skipNextTime);
     } else if (dialog.numRenderers <= 1 && getenv("GTASA_PORT_TRACE")) {
-        fprintf(stderr, "selection: one renderer, no window\n");
+        PortLogInfo("selection: one renderer, no window\n");
     } else if (dialog.skipNextTime && !reason) {
-        fprintf(stderr, "selection: no window (sa.ini's SkipDeviceWindow): display %d, %s, %s\n", dialog.display,
-                dialog.numModes > 0 ? dialog.modes[dialog.mode].label : "no modes",
-                dialog.renderer >= 0 ? rendererOptions[dialog.renderer].label : "no renderer");
+        PortLogInfo("selection: no window (sa.ini's SkipDeviceWindow): display %d, %s, %s\n", dialog.display,
+                    dialog.numModes > 0 ? dialog.modes[dialog.mode].label : "no modes",
+                    dialog.renderer >= 0 ? rendererOptions[dialog.renderer].label : "no renderer");
     }
 
     PortSettingsSetInt(SETTINGS_SECTION, "Display", dialog.display);
@@ -822,8 +825,8 @@ bool PortSelectDevice()
     // until the renderer started or said why not (PortRendererStarted, PortRendererStartFailed)
     PortSettingsSetString(SETTINGS_SECTION, "RendererStarting", PortRenderSelected());
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "selection: display %d, mode %d, renderer %s\n", dialog.display, dialogMode,
-                dialog.renderer >= 0 ? rendererOptions[dialog.renderer].backend : "none");
+        PortLogInfo("selection: display %d, mode %d, renderer %s\n", dialog.display, dialogMode,
+                    dialog.renderer >= 0 ? rendererOptions[dialog.renderer].backend : "none");
     return true;
 }
 
@@ -1678,7 +1681,7 @@ static void HandleEvent(const PortEvent &event)
         break;
     case PORT_EVENT_FOCUS:
         if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "SDL2: focus %s\n", event.down ? "gained" : "lost");  // #4681
+            PortLogInfo("SDL2: focus %s\n", event.down ? "gained" : "lost");  // #4681
         if (!event.down) {
             AudioEngine.PauseAllSounds();
             CTimer::StartWindowAway();  // the game's clocks leave out the time away, as the audio does (focA)
@@ -1784,13 +1787,12 @@ static void TraceLongFrame(bool afterAway)
     static unsigned queueFlushes, queueFinishes, cdReads;
     unsigned long long now = PortNanoseconds();
     if (frameStart && !afterAway && now - frameStart >= 100000000ull)
-        fprintf(stderr,
-                "rate: long frame %.0f ms%s: waited %.0f ms on the render queue (%u flushes, %u finishes), %.0f ms on "
-                "the CD stream (%u reads, %.0f KB)\n",
-                (now - frameStart) / 1e6, FrontEndMenuManager.m_bMenuActive ? " in the menu" : "",
-                (portRateQueueWait - queueWait) / 1e6, portRateQueueFlushes - queueFlushes,
-                portRateQueueFinishes - queueFinishes, (portRateCdWait - cdWait) / 1e6, portRateCdReads - cdReads,
-                (portRateCdBytes - cdBytes) / 1024.0);
+        PortLogInfo("rate: long frame %.0f ms%s: waited %.0f ms on the render queue (%u flushes, %u finishes), %.0f ms "
+                    "on the CD stream (%u reads, %.0f KB)\n",
+                    (now - frameStart) / 1e6, FrontEndMenuManager.m_bMenuActive ? " in the menu" : "",
+                    (portRateQueueWait - queueWait) / 1e6, portRateQueueFlushes - queueFlushes,
+                    portRateQueueFinishes - queueFinishes, (portRateCdWait - cdWait) / 1e6, portRateCdReads - cdReads,
+                    (portRateCdBytes - cdBytes) / 1024.0);
     frameStart = now;
     queueWait = portRateQueueWait;
     queueFlushes = portRateQueueFlushes;
@@ -1814,8 +1816,8 @@ static void TraceGameRate()
     bool afterAway = windowAway != 0;
     if (afterAway) {
         if (start)
-            fprintf(stderr, "rate: the window was away %.1f s (no frames drawn while it is, as on PC)\n",
-                    windowAway / 1e9);
+            PortLogInfo("rate: the window was away %.1f s (no frames drawn while it is, as on PC)\n",
+                        windowAway / 1e9);
         windowAway = 0;
         start = 0;
     }
@@ -1845,11 +1847,11 @@ static void TraceGameRate()
     double real = (now.QuadPart - start) / 1e9;
     if (real < 1.0)
         return;
-    fprintf(stderr, "rate: %.1f fps, game clock %.0f ms (unclipped %.0f) a real second, timestep %.3f\n",
-            (CTimer::m_FrameCounter - frames) / real, (CTimer::m_snTimeInMilliseconds - gameStart) / real,
-            (CTimer::m_snTimeInMillisecondsNonClipped - nonClippedStart) / real, CTimer::ms_fTimeStep);
-    fprintf(stderr, "rate: frames under 2 ms %u, 2-14 ms %u, 14 ms or longer %u\n", shortFrames, midFrames,
-            longFrames);
+    PortLogInfo("rate: %.1f fps, game clock %.0f ms (unclipped %.0f) a real second, timestep %.3f\n",
+                (CTimer::m_FrameCounter - frames) / real, (CTimer::m_snTimeInMilliseconds - gameStart) / real,
+                (CTimer::m_snTimeInMillisecondsNonClipped - nonClippedStart) / real, CTimer::ms_fTimeStep);
+    PortLogInfo("rate: frames under 2 ms %u, 2-14 ms %u, 14 ms or longer %u\n", shortFrames, midFrames,
+                longFrames);
     shortFrames = midFrames = longFrames = 0;
     start = now.QuadPart;
     gameStart = CTimer::m_snTimeInMilliseconds;
@@ -1900,7 +1902,7 @@ static int *volatile crashTestNull;
 
 static __attribute__((noinline)) void CrashTestOnMainThread()
 {
-    fprintf(stderr, "crash test: writing through a null pointer on the main thread\n");
+    PortLogInfo("crash test: writing through a null pointer on the main thread\n");
     *crashTestNull = 1;
 }
 
@@ -1911,7 +1913,7 @@ static __attribute__((noinline)) void *CrashTestWorker(void *)
 #else
     pthread_setname_np(pthread_self(), "CrashTest");
 #endif
-    fprintf(stderr, "crash test: writing through a null pointer on a worker thread\n");
+    PortLogInfo("crash test: writing through a null pointer on a worker thread\n");
     *crashTestNull = 1;
     return NULL;
 }
@@ -1925,7 +1927,7 @@ static void CrashTest(const char *which)
         if (pthread_create(&thread, NULL, CrashTestWorker, NULL) == 0)
             pthread_detach(thread);
     } else
-        fprintf(stderr, "crash test: $GTASA_PORT_CRASH_TEST is main or worker, not \"%s\"\n", which);
+        PortLogInfo("crash test: $GTASA_PORT_CRASH_TEST is main or worker, not \"%s\"\n", which);
 }
 
 #if !defined(__APPLE__)  // Mach-O has no __executable_start: macOS keeps libSystem's handler
@@ -2068,7 +2070,7 @@ int main(int argc, char **argv)
             PortWindowHoldMouse(gGameState == GS_PLAYING_GAME && !FrontEndMenuManager.m_bMenuActive);
 
             if (trace && gGameState != lastState)
-                fprintf(stderr, "game state %u\n", (unsigned)(lastState = gGameState));
+                PortLogInfo("game state %u\n", (unsigned)(lastState = gGameState));
             if (crashTest && gGameState == GS_PLAYING_GAME) {
                 CrashTest(crashTest);
                 crashTest = NULL;

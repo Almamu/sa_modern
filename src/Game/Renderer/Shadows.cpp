@@ -17,6 +17,7 @@
 // GetNormalY (706c30, 706c50) come between RealTimeShadow.h's (706c10, 706c20) and TimeCycle.h's (706c70, 706c80), in
 // place; parsed earlier, they wait on the precompiled DecompressNormalFloat to the end of the unit
 #include "../Collision/ColModel.h"
+#include "../Collision/ColPoint.h"
 #include "../Collision/ColSphere.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
@@ -37,6 +38,7 @@
 #include "../Pipes/CustomBuildingRenderer.h"
 #include "../RwStuff/TxdStore.h"
 #include "../Core/ModelIds.h"
+#include "../../../port/linux/platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // Android's (its Shadows.cpp:31; libGTASA's DWARF has it): nothing on PC reads it, the first of this file's .data (8d5220)
 UInt32 Colours[8] = {0xffffffff, 0xff0000ff, 0x00ff00ff, 0x0000ffff, 0xffff00ff, 0xff00ffff, 0x00ffffff, 0x000000ff};
@@ -83,19 +85,59 @@ static void LogStaticShadowShort(const char *what, const CVector &posn)
     if (gStaticShadowShortsLogged < STATIC_SHADOW_SHORT_LOG_FULL)
     {
         gStaticShadowShortsLogged++;
-        fprintf(stderr, "shadows: %s for a static shadow at %.0f %.0f %.0f: it's left out this frame%s\n", what, posn.x,
-                posn.y, posn.z,
-                gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL ? "; from now on a count every 5 s" : "");
+        PortLogWarn("shadows: %s for a static shadow at %.0f %.0f %.0f: it's left out this frame%s\n", what, posn.x,
+                    posn.y, posn.z,
+                    gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL ? "; from now on a count every 5 s" : "");
         gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
         return;
     }
     gStaticShadowShortsSinceLog++;
     if (CTimer::GetTimeInMilliseconds() - gStaticShadowShortLogTime >= STATIC_SHADOW_SHORT_LOG_MS)
     {
-        fprintf(stderr, "shadows: %d more static shadows left out for want of bunches or slots in the last %d s\n",
-                (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
+        PortLogWarn("shadows: %d more static shadows left out for want of bunches or slots in the last %d s\n",
+                    (int)gStaticShadowShortsSinceLog, STATIC_SHADOW_SHORT_LOG_MS / 1000);
         gStaticShadowShortsSinceLog = 0;
         gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+    }
+}
+
+// Fix (#5788): PC casts a light's pool on the ground (a static shadow of SHAD_TYPE_ADDITIVE: a street lamp's, a
+// traffic light's) onto every collision triangle in its square from the light's height down to its depth (15 m by
+// default), with nothing between them tested. So a lamp in the park on top of the Queens tunnel (San Fierro) lit the
+// tunnel's road 16 m below it, through the park's ground: sharp-edged pools with no lamp in sight, cut along the
+// road's triangles. Each polygon a pool lands on is now dropped when the line from it to the light meets a building
+// more than 2 m above it (a roof, the ground of a level above) and more than a metre from the light (its own fitting,
+// a lamp on a wall or under a roof); lower things on the way (a kerb, a table) don't count, so pools on open ground and
+// indoors are drawn as PC drew them.
+#define LIGHT_POOL_TEST_RAISE 0.25f  // the test starts this far above the polygon, off the ground it lies on
+#define LIGHT_POOL_OWN_FITTING_SQR (1.0f * 1.0f)  // a hit nearer the light than this is its own fitting
+#define LIGHT_POOL_MIN_COVER 2.0f  // a hit lower than this above the polygon (a kerb, a table) doesn't count
+static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow)
+{
+    CPolyBunch **ppLink = &shadow.pFirstBunch;
+    while (*ppLink)
+    {
+        CPolyBunch *pBunch = *ppLink;
+        CVector Centre(0.0f, 0.0f, 0.0f);
+        for (int32 C = 0; C < pBunch->NumPoints; C++)
+            Centre += pBunch->Coors[C];
+        Centre /= (float)MAX(pBunch->NumPoints, 1);
+        Centre.z += LIGHT_POOL_TEST_RAISE;
+
+        CColPoint colPoint;
+        CEntity *pHitEntity = NULL;
+        bool bHidden = CWorld::ProcessLineOfSight(Centre, shadow.Coors, colPoint, pHitEntity, true, false, false, false,
+                                                  false, true, false, false) &&
+                       colPoint.m_vecPosition.z - Centre.z > LIGHT_POOL_MIN_COVER &&
+                       (colPoint.m_vecPosition - shadow.Coors).MagnitudeSqr() > LIGHT_POOL_OWN_FITTING_SQR;
+        if (bHidden)
+        {
+            *ppLink = pBunch->pNext;
+            pBunch->pNext = CShadows::pEmptyBunchList;
+            CShadows::pEmptyBunchList = pBunch;
+        }
+        else
+            ppLink = &pBunch->pNext;
     }
 }
 
@@ -321,6 +363,8 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture, C
                 aStaticShadows[ShadowNum].Free();
                 return true;
             }
+            if (Type == SHAD_TYPE_ADDITIVE)
+                RemoveLightPoolPolysOutOfSight(aStaticShadows[ShadowNum]);
             if (aStaticShadows[ShadowNum].pFirstBunch == NULL)
                 return false;
         }

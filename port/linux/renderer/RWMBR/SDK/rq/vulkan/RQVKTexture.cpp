@@ -14,6 +14,7 @@
 #include "RQVK.h"
 #include "../RQVector.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 // defined in DXTTextureSwizzler.cpp
 void *ConvertDXTToRaw8888(const void *src, RQTextureFormat format, unsigned int w, unsigned int h);
@@ -533,7 +534,7 @@ void RQ_Command_rqInitTexture(char *&qData)
     VkComponentMapping swizzle;
     VkFormat format = TextureFormat(tex->GetFormat(), tex->conversion, swizzle);
     if (tex->conversion == CONVERT_UNSUPPORTED)
-        fprintf(stderr, "renderer: Vulkan: texture format %d isn't PC's: black\n", (int)tex->GetFormat());
+        PortLogWarn("renderer: Vulkan: texture format %d isn't PC's: black\n", (int)tex->GetFormat());
     vk::CreateImage(tex->image, tex->GetWidth(), tex->GetHeight(),
                     tex->HasMips() ? MipCount(tex->GetWidth(), tex->GetHeight()) : 1, format,
                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,

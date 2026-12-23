@@ -35,6 +35,7 @@
 #include <vector>
 
 #include "skeleton/skeleton.h"
+#include "portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
 
 namespace {
 
@@ -82,7 +83,7 @@ void NotePump(const char *where)
 {
     unsigned long long now = PortNanoseconds();
     if (pumpTrace && lastPump && now - lastPump >= PUMP_GAP_TRACE_NS)
-        fprintf(stderr, "SDL2: no event pump for %.0f ms, until %s\n", (now - lastPump) / 1e6, where);
+        PortLogInfo("SDL2: no event pump for %.0f ms, until %s\n", (now - lastPump) / 1e6, where);
     if (lastPump && now - lastPump > longestGap) {
         longestGap = now - lastPump;
         longestGapUntil = where;
@@ -221,7 +222,7 @@ void AttachTestJoystick(const char *typeName)
             type = i;
     }
     if (type < 0) {
-        fprintf(stderr, "test pad: no joystick type %s\n", typeName);
+        PortLogInfo("test pad: no joystick type %s\n", typeName);
         return;
     }
     SDL_VirtualJoystickDesc desc;
@@ -233,9 +234,9 @@ void AttachTestJoystick(const char *typeName)
     desc.nhats = 1;
     desc.name = "GTASA_PORT_TEST_PAD_EXTRA";
     if (SDL_JoystickAttachVirtualEx(&desc) < 0)
-        fprintf(stderr, "test pad: %s\n", SDL_GetError());
+        PortLogInfo("test pad: %s\n", SDL_GetError());
     else
-        fprintf(stderr, "test pad: attached a virtual joystick of type %s\n", typeName);
+        PortLogInfo("test pad: attached a virtual joystick of type %s\n", typeName);
 }
 
 void AttachTestPad()
@@ -249,7 +250,7 @@ void AttachTestPad()
     desc.name = "GTASA_PORT_TEST_PAD";
     int device = SDL_JoystickAttachVirtualEx(&desc);
     if (device < 0 || !(testPad = SDL_JoystickOpen(device)))
-        fprintf(stderr, "test pad: %s\n", SDL_GetError());
+        PortLogInfo("test pad: %s\n", SDL_GetError());
 }
 
 void DetachTestPad()
@@ -260,7 +261,7 @@ void DetachTestPad()
     SDL_JoystickClose(testPad);
     testPad = NULL;
     if (device >= 0 && SDL_JoystickDetachVirtual(device) != 0)
-        fprintf(stderr, "test pad: %s\n", SDL_GetError());
+        PortLogInfo("test pad: %s\n", SDL_GetError());
 }
 
 void StartTestPads()
@@ -284,7 +285,7 @@ void StartTestPads()
     AttachTestPad();
     testPadFile = open(path, O_RDONLY | O_NONBLOCK);
     if (testPadFile < 0)
-        fprintf(stderr, "test pad: %s: %s\n", path, strerror(errno));
+        PortLogInfo("test pad: %s: %s\n", path, strerror(errno));
 }
 
 pthread_mutex_t screenshotLock = PTHREAD_MUTEX_INITIALIZER;
@@ -316,7 +317,7 @@ void PushTestKey(const char *line)
     event.key.keysym.sym = SDL_GetKeyFromName(name);
     event.key.keysym.scancode = SDL_GetScancodeFromKey(event.key.keysym.sym);
     if (event.key.keysym.sym == SDLK_UNKNOWN)
-        fprintf(stderr, "test pad: no key %s\n", name);
+        PortLogInfo("test pad: no key %s\n", name);
     else
         SDL_PushEvent(&event);
 }
@@ -340,7 +341,7 @@ void ReadTestPad()
             testPadLine.erase(0, end + 1);
             int fields = sscanf(line.c_str(), "%15s %d %d", what, &which, &value);
             if (getenv("GTASA_PORT_TRACE"))
-                fprintf(stderr, "test pad: %s\n", line.c_str());
+                PortLogInfo("test pad: %s\n", line.c_str());
             if (fields == 3 && !strcmp(what, "axis") && testPad)
                 SDL_JoystickSetVirtualAxis(testPad, which, (Sint16)value);
             else if (fields == 3 && !strcmp(what, "button") && testPad)
@@ -389,7 +390,8 @@ int XServerGone(void *display)
     (void)display;
     fflush(stdout);
     const char *name = getenv("DISPLAY");
-    fprintf(stderr, "port: the X server's connection (%s) is gone: the game ends here (exit 1)\n", name ? name : "?");
+    PortLogError("port: the X server's connection (%s) is gone: the game ends here (exit 1)\n", name ? name : "?");
+    PortLogFlush();
     _exit(1);
 }
 
@@ -424,7 +426,7 @@ bool PortWindowInitialise()
     // Classic SDL 2 has no such option and gives the digits
     SDL_SetHint("SDL_KEYCODE_OPTIONS", "latin_letters");
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
-        fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+        PortLogInfo("SDL_Init: %s\n", SDL_GetError());
         return false;
     }
     // SDL drops a pad's button presses while none of the app's windows has keyboard focus, as PC's DISCL_FOREGROUND
@@ -435,7 +437,7 @@ bool PortWindowInitialise()
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     CatchXServerLoss();
     if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0)
-        fprintf(stderr, "SDL_InitSubSystem (pads): %s\n", SDL_GetError());
+        PortLogInfo("SDL_InitSubSystem (pads): %s\n", SDL_GetError());
     eventThread = pthread_self();
     pumpTrace = getenv("GTASA_PORT_TRACE") != NULL;
     StartTestPads();
@@ -444,8 +446,8 @@ bool PortWindowInitialise()
     if (getenv("GTASA_PORT_TRACE")) {
         SDL_version linked;
         SDL_GetVersion(&linked);
-        fprintf(stderr, "SDL2: %d.%d.%d, video driver %s\n", linked.major, linked.minor, linked.patch,
-                SDL_GetCurrentVideoDriver());
+        PortLogInfo("SDL2: %d.%d.%d, video driver %s\n", linked.major, linked.minor, linked.patch,
+                    SDL_GetCurrentVideoDriver());
     }
     return true;
 }
@@ -453,7 +455,7 @@ bool PortWindowInitialise()
 void PortWindowShutdown()
 {
     if (pumpTrace && longestGapUntil)
-        fprintf(stderr, "SDL2: longest gap between event pumps %.0f ms, until %s\n", longestGap / 1e6, longestGapUntil);
+        PortLogInfo("SDL2: longest gap between event pumps %.0f ms, until %s\n", longestGap / 1e6, longestGapUntil);
     PortPadsClose();
     if (testPad)
         SDL_JoystickClose(testPad);
@@ -507,7 +509,7 @@ int PortWindowGetVideoModes(PortVideoMode *modes, int maxModes)
     int display = window ? SDL_GetWindowDisplayIndex(window) : chosenDisplay;
     SDL_DisplayMode desktop;
     if (SDL_GetDesktopDisplayMode(display, &desktop) != 0) {
-        fprintf(stderr, "SDL_GetDesktopDisplayMode: %s\n", SDL_GetError());
+        PortLogInfo("SDL_GetDesktopDisplayMode: %s\n", SDL_GetError());
         desktop.w = 800;
         desktop.h = 600;
         desktop.refresh_rate = 60;
@@ -522,10 +524,10 @@ int PortWindowGetVideoModes(PortVideoMode *modes, int maxModes)
         if (standardSizes[i][0] <= desktop.w && standardSizes[i][1] <= desktop.h)
             AddMode(modes, count, maxModes, standardSizes[i][0], standardSizes[i][1], desktop.refresh_rate);
     if (getenv("GTASA_PORT_TRACE")) {
-        fprintf(stderr, "SDL2: desktop %dx%d, %d display modes; the game's:", desktop.w, desktop.h, total);
+        PortLogInfo("SDL2: desktop %dx%d, %d display modes; the game's:", desktop.w, desktop.h, total);
         for (int i = 0; i < count; i++)
-            fprintf(stderr, " %dx%d", modes[i].width, modes[i].height);
-        fprintf(stderr, "\n");
+            PortLogInfo(" %dx%d", modes[i].width, modes[i].height);
+        PortLogInfo("\n");
     }
     return count;
 }
@@ -592,8 +594,8 @@ SDL_Window *MakeWindow(const char *title, int width, int height, bool fullScreen
     if (made && offscreen) {
         SDL_SetWindowSize(made, width, height);
         if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "SDL2: offscreen surface %dx%d for a %dx%d window\n", desktop.w > width ? desktop.w : width,
-                    desktop.h > height ? desktop.h : height, width, height);
+            PortLogInfo("SDL2: offscreen surface %dx%d for a %dx%d window\n", desktop.w > width ? desktop.w : width,
+                        desktop.h > height ? desktop.h : height, width, height);
     }
     return made;
 }
@@ -673,13 +675,13 @@ bool CheckGLContext(bool depthStencil, std::string &why)
     PortDiagnosticsSetGL(software, "%s, %s, %s%s%s", version, vendor ? vendor : "?", renderer ? renderer : "?",
                          blit ? "" : ", no GL ES 3.0 blit (drawn unscaled)", software ? ", software rendering" : "");
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "SDL2: GL context %s / %s / %s, draw test %s\n", version, vendor, renderer, drawTest);
+        PortLogInfo("SDL2: GL context %s / %s / %s, draw test %s\n", version, vendor, renderer, drawTest);
     if (software)
-        fprintf(stderr, "renderer: OpenGL renders in software (%s): no GPU driver for this %d-bit build was found, so "
-                "the game will be slow (docs/linux-port.md#troubleshooting)\n", renderer, (int)sizeof(void *) * 8);
+        PortLogInfo("renderer: OpenGL renders in software (%s): no GPU driver for this %d-bit build was found, so "
+                    "the game will be slow (docs/linux-port.md#troubleshooting)\n", renderer, (int)sizeof(void *) * 8);
     if (!blit)
-        fprintf(stderr, "renderer: %s has no GL ES 3.0 glBlitFramebuffer: the game is drawn unscaled, bottom left\n",
-                version);
+        PortLogInfo("renderer: %s has no GL ES 3.0 glBlitFramebuffer: the game is drawn unscaled, bottom left\n",
+                    version);
     return true;
 }
 
@@ -702,7 +704,7 @@ bool TryGLPath(const char *title, int width, int height, bool fullScreen, const 
         if (SDL_VideoInit(wanted.empty() ? NULL : wanted.c_str()) != 0) {
             why = std::string("SDL_VideoInit: ") + SDL_GetError();
             if (SDL_VideoInit(current.empty() ? NULL : current.c_str()) != 0)
-                fprintf(stderr, "SDL2: video driver %s again: %s\n", current.c_str(), SDL_GetError());
+                PortLogInfo("SDL2: video driver %s again: %s\n", current.c_str(), SDL_GetError());
             return false;
         }
         deviceEgl = forceEgl;
@@ -782,10 +784,10 @@ bool StartGL(const char *title, int width, int height, bool fullScreen)
         if (TryGLPath(title, width, height, fullScreen, path.driver.empty() ? NULL : path.driver.c_str(), forceEgl,
                       path.depthStencil, why)) {
             if (i > 0)
-                fprintf(stderr, "SDL2: GL started on %s, after: %s\n", name.c_str(), lastError.c_str());
+                PortLogInfo("SDL2: GL started on %s, after: %s\n", name.c_str(), lastError.c_str());
             return true;
         }
-        fprintf(stderr, "SDL2: GL on %s: %s\n", name.c_str(), why.c_str());
+        PortLogInfo("SDL2: GL on %s: %s\n", name.c_str(), why.c_str());
         if (!lastError.empty())
             lastError += "; ";
         lastError += name + ": " + why;
@@ -814,7 +816,7 @@ void *PortWindowCreate(const char *title, int width, int height, bool fullScreen
             metalView = SDL_Metal_CreateView(window);
         if (!window || !metalView) {
             lastError = std::string(window ? "SDL_Metal_CreateView: " : "SDL_CreateWindow: ") + SDL_GetError();
-            fprintf(stderr, "%s\n", lastError.c_str());
+            PortLogInfo("%s\n", lastError.c_str());
             if (window)
                 SDL_DestroyWindow(window);
             window = NULL;
@@ -826,7 +828,7 @@ void *PortWindowCreate(const char *title, int width, int height, bool fullScreen
         window = MakeWindow(title, width, height, fullScreen, false);
         if (!window) {
             lastError = std::string("SDL_CreateWindow: ") + SDL_GetError();
-            fprintf(stderr, "%s\n", lastError.c_str());
+            PortLogInfo("%s\n", lastError.c_str());
         }
         return window;
     }
@@ -839,7 +841,7 @@ void *PortWindowCreate(const char *title, int width, int height, bool fullScreen
             snprintf(text, sizeof(text), "SDL can't make a Vulkan window (no Vulkan driver for this %d-bit build?): %s",
                      (int)sizeof(void *) * 8, SDL_GetError());
             lastError = text;
-            fprintf(stderr, "SDL_CreateWindow: %s\n", lastError.c_str());
+            PortLogInfo("SDL_CreateWindow: %s\n", lastError.c_str());
         }
         return window;
     }
@@ -898,12 +900,12 @@ void PortWindowSetVideoMode(const PortVideoMode &mode)
         int display = SDL_GetWindowDisplayIndex(window);
         SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
     } else if (!windowFullScreen && SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
-        fprintf(stderr, "SDL_SetWindowFullscreen: %s\n", SDL_GetError());
+        PortLogInfo("SDL_SetWindowFullscreen: %s\n", SDL_GetError());
     windowFullScreen = fullScreen;
     gameWidth = mode.width;
     gameHeight = mode.height;
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "SDL2: mode %dx%d, %s\n", mode.width, mode.height, fullScreen ? "full screen" : "windowed");
+        PortLogInfo("SDL2: mode %dx%d, %s\n", mode.width, mode.height, fullScreen ? "full screen" : "windowed");
 }
 
 void PortWindowShow()
@@ -1044,7 +1046,7 @@ static void UpdateRelativeMouse()
         return;
     relativeMouse = relative;
     if (SDL_SetRelativeMouseMode(relative ? SDL_TRUE : SDL_FALSE) != 0)
-        fprintf(stderr, "SDL_SetRelativeMouseMode: %s\n", SDL_GetError());
+        PortLogInfo("SDL_SetRelativeMouseMode: %s\n", SDL_GetError());
     // the cursor, freed, where the game last put it (the menu's centre, CMenuManager::Initialise's), if the window
     // still has the focus: not pulled back into it from another window's
     if (!relative && heldX >= 0 && window && (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
@@ -1053,8 +1055,8 @@ static void UpdateRelativeMouse()
     // what moved before the switch isn't the game's to read
     SDL_GetRelativeMouseState(NULL, NULL);
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "SDL2: mouse %s\n",
-                !relative ? "free" : relativeForDevice ? "relative (DirectInput exclusive)" : "relative (in play)");
+        PortLogInfo("SDL2: mouse %s\n",
+                    !relative ? "free" : relativeForDevice ? "relative (DirectInput exclusive)" : "relative (in play)");
 }
 
 void PortWindowSetRelativeMouse(bool relative)
@@ -1107,7 +1109,7 @@ static bool X11ShiftHeld()
 {
     void *x11 = dlopen("libX11.so.6", RTLD_LAZY | RTLD_NOLOAD);
     if (!x11) {
-        fprintf(stderr, "selection: no libX11 loaded: Shift isn't read\n");
+        PortLogWarn("selection: no libX11 loaded: Shift isn't read\n");
         return false;
     }
     typedef void *(*OpenDisplay)(const char *);
@@ -1132,7 +1134,7 @@ static bool X11ShiftHeld()
         }
         closeDisplay(display);
     } else
-        fprintf(stderr, "selection: no X display for Shift's state\n");
+        PortLogInfo("selection: no X display for Shift's state\n");
     dlclose(x11);
     return held;
 }
@@ -1149,7 +1151,7 @@ bool PortWindowStartWindowRequested()
         shift = X11ShiftHeld();
 #endif
     if (shift)
-        fprintf(stderr, "selection: Shift is held\n");
+        PortLogInfo("selection: Shift is held\n");
     return shift || PortPadsBackHeld();
 }
 
@@ -1176,8 +1178,8 @@ PortKeyboardLayout PortWindowKeyboardLayout()
     SDL_Keycode minus = SDL_GetKeyFromScancode(SDL_SCANCODE_MINUS);
     SDL_Keycode semicolon = SDL_GetKeyFromScancode(SDL_SCANCODE_SEMICOLON);
     if (getenv("GTASA_PORT_TRACE"))
-        fprintf(stderr, "SDL2: keyboard layout's Q, Y, minus and semicolon: 0x%x 0x%x 0x%x 0x%x\n", (unsigned)q,
-                (unsigned)y, (unsigned)minus, (unsigned)semicolon);
+        PortLogInfo("SDL2: keyboard layout's Q, Y, minus and semicolon: 0x%x 0x%x 0x%x 0x%x\n", (unsigned)q,
+                    (unsigned)y, (unsigned)minus, (unsigned)semicolon);
     if (q == SDLK_a)
         return PORT_LAYOUT_FRENCH;
     if (y == SDLK_z) {
@@ -1210,9 +1212,9 @@ void PortWindowSwap(bool vsync)
         if (vsync)
             interval = SDL_GL_SetSwapInterval(-1) == 0 ? -1 : 1;
         if (interval != -1 && SDL_GL_SetSwapInterval(interval) != 0)
-            fprintf(stderr, "SDL2: swap interval %d: %s\n", interval, SDL_GetError());
+            PortLogInfo("SDL2: swap interval %d: %s\n", interval, SDL_GetError());
         else if (getenv("GTASA_PORT_TRACE"))
-            fprintf(stderr, "SDL2: swap interval %d\n", interval);
+            PortLogInfo("SDL2: swap interval %d\n", interval);
     }
     // the first swaps' errors (#4745): a surface that never shows (eglSwapBuffers failing on a window system its EGL
     // platform isn't) is a black window, said here once
@@ -1225,8 +1227,8 @@ void PortWindowSwap(bool vsync)
         static bool said;
         if (error && *error && !said) {
             said = true;
-            fprintf(stderr, "renderer: the swap failed, the window may show nothing: %s (video driver %s; "
-                    "gta_sa --diagnose)\n", error, SDL_GetCurrentVideoDriver());
+            PortLogError("renderer: the swap failed, the window may show nothing: %s (video driver %s; "
+                         "gta_sa --diagnose)\n", error, SDL_GetCurrentVideoDriver());
         }
         return;
     }
@@ -1242,7 +1244,7 @@ bool PortWindowCreateGLContext()
     if (!context) {
         context = SDL_GL_CreateContext(window);
         if (!context) {
-            fprintf(stderr, "SDL_GL_CreateContext: %s\n", SDL_GetError());
+            PortLogInfo("SDL_GL_CreateContext: %s\n", SDL_GetError());
             return false;
         }
     }
@@ -1252,7 +1254,7 @@ bool PortWindowCreateGLContext()
 void PortWindowGLMakeCurrent(bool current)
 {
     if (SDL_GL_MakeCurrent(window, current ? context : NULL) != 0)
-        fprintf(stderr, "SDL_GL_MakeCurrent: %s\n", SDL_GetError());
+        PortLogInfo("SDL_GL_MakeCurrent: %s\n", SDL_GetError());
 }
 
 void PortWindowGetDrawableSize(int *width, int *height)
@@ -1286,7 +1288,7 @@ bool PortWindowCreateVulkanSurface(void *instance, void *surface)
 {
     if (window && SDL_Vulkan_CreateSurface(window, (VkInstance)instance, (VkSurfaceKHR *)surface))
         return true;
-    fprintf(stderr, "SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
+    PortLogInfo("SDL_Vulkan_CreateSurface: %s\n", SDL_GetError());
     return false;
 }
 
@@ -1323,7 +1325,7 @@ int PortWindowRenderCheck()
             const char *labels[] = {"vendor", "renderer", "version", "shading language"};
             for (int i = 0; i < 4; i++) {
                 const unsigned char *text = glGetString(names[i]);
-                fprintf(stderr, "render check: GL %s: %s\n", labels[i], text ? (const char *)text : "(none)");
+                PortLogInfo("render check: GL %s: %s\n", labels[i], text ? (const char *)text : "(none)");
             }
             glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
             glClear(0x4000 | 0x100 | 0x400);  // colour, depth, stencil
@@ -1332,22 +1334,22 @@ int PortWindowRenderCheck()
             int pointWidth, pointHeight, pixelWidth, pixelHeight;
             SDL_GetWindowSize(window, &pointWidth, &pointHeight);
             SDL_GL_GetDrawableSize(window, &pixelWidth, &pixelHeight);
-            fprintf(stderr, "render check: window %dx%d, drawable %dx%d, GL error 0x%x, video driver %s\n", pointWidth,
-                    pointHeight, pixelWidth, pixelHeight, error, SDL_GetCurrentVideoDriver());
+            PortLogError("render check: window %dx%d, drawable %dx%d, GL error 0x%x, video driver %s\n", pointWidth,
+                         pointHeight, pixelWidth, pixelHeight, error, SDL_GetCurrentVideoDriver());
             status = error == 0 && glGetString(0x1f02) ? 0 : 1;
         } else
-            fprintf(stderr, "render check: no glGetString/glClear from the context\n");
+            PortLogInfo("render check: no glGetString/glClear from the context\n");
         PortWindowGLMakeCurrent(false);
     }
     PortWindowDestroy();
     PortWindowShutdown();
-    fprintf(stderr, "render check: %s\n", status == 0 ? "ok" : "failed");
+    PortLogInfo("render check: %s\n", status == 0 ? "ok" : "failed");
     return status;
 }
 
 void PortWindowMessageBox(bool error, const char *title, const char *text)
 {
-    fprintf(stderr, "%s: %s: %s\n", error ? "error" : "warning", title ? title : "", text ? text : "");
+    PortLogInfo("%s: %s: %s\n", error ? "error" : "warning", title ? title : "", text ? text : "");
     // tests on a virtual display: no box to wait on
     if (getenv("GTASA_PORT_NO_MESSAGE_BOX"))
         return;
@@ -1383,7 +1385,7 @@ int PortWindowAsk(const char *title, const char *text, const char *const *button
     // the box waits for the user, which the hang watchdog doesn't count
     PortHangWaitForUser(true);
     if (SDL_ShowMessageBox(&box, &pressed) != 0) {
-        fprintf(stderr, "SDL_ShowMessageBox: %s\n", SDL_GetError());
+        PortLogInfo("SDL_ShowMessageBox: %s\n", SDL_GetError());
         pressed = -1;
     } else if (pressed < 0)  // closed
         pressed = count - 1;
