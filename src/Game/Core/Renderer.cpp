@@ -267,6 +267,10 @@ float CRenderer::ms_fFarthestDrawn;
 // so what crosses the far clip is drawn whole, and no further
 void CRenderer::NoteFarthestDrawn(CEntity *pEntity, CBaseModelInfo *pModelInfo)
 {
+    // not what's under the water (the seabed's tiles, the largest models there are, 331 m across): the water hides
+    // where the far clip cuts it
+    if (pEntity->m_nFlags.bUnderwater)
+        return;
     float reach = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude() +
                   pModelInfo->GetColModel().GetBoundRadius();
     if (reach > ms_fFarthestDrawn)
