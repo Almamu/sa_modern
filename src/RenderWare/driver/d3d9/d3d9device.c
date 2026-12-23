@@ -1949,10 +1949,40 @@ D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height, RwUInt32 *sceneWidt
     double colour, budget;
     RwUInt32 wantedSamples, count = 1;
 
+    /* the last fit's, kept while its inputs are the same: the available memory it reads goes down once the scene is
+       made, and the fit would change at the next frame */
+    static RwReal lastWanted = -1.0f, lastScale;
+    static RwUInt32 lastWidth, lastHeight, lastCount;
+    static D3DFORMAT lastFormat;
+    static D3DMULTISAMPLE_TYPE lastType;
+
     IDirect3DSurface9_GetDesc(_RwD3D9RenderSurface, &desc);
+    if (wanted == lastWanted && width == lastWidth && height == lastHeight && desc.Format == lastFormat &&
+        desc.MultiSampleType == lastType)
+    {
+        scale = lastScale;
+        count = lastCount;
+        *samples = count > 1 ? (D3DMULTISAMPLE_TYPE)count : D3DMULTISAMPLE_NONE;
+        *sceneWidth = (RwUInt32)(width * scale + 0.5f);
+        *sceneHeight = (RwUInt32)(height * scale + 0.5f);
+        return scale;
+    }
+
     wantedSamples = desc.MultiSampleType >= D3DMULTISAMPLE_2_SAMPLES ? (RwUInt32)desc.MultiSampleType : 1;
     colour = desc.Format == D3DFMT_A16B16G16R16 ? 8.0 : 4.0;
-    budget = 0.5 * (double)IDirect3DDevice9_GetAvailableTextureMem(_RwD3DDevice);
+    /* what the scene would take is free again while it's made: the one there now is counted back */
+    budget = (double)IDirect3DDevice9_GetAvailableTextureMem(_RwD3DDevice);
+    if (SceneSurface != NULL)
+    {
+        D3DSURFACE_DESC sceneDesc;
+        RwUInt32 sceneSamples;
+
+        IDirect3DSurface9_GetDesc(SceneSurface, &sceneDesc);
+        sceneSamples = sceneDesc.MultiSampleType >= D3DMULTISAMPLE_2_SAMPLES ? (RwUInt32)sceneDesc.MultiSampleType : 1;
+        budget += (double)sceneDesc.Width * sceneDesc.Height *
+                  (sceneSamples > 1 ? sceneSamples * (colour + 4.0) + colour : colour + 4.0);
+    }
+    budget *= 0.5;
 
     if (!(scale >= 0.5f))
     {
@@ -1975,6 +2005,7 @@ D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height, RwUInt32 *sceneWidt
         }
         else
         {
+            why = "the memory it would take";
             for (count = wantedSamples; count >= 1; count = count > 2 ? count / 2 : count - 1)
             {
                 /* colour and depth at the samples, the texture the filter samples, the post effects' copy of it */
@@ -1987,10 +2018,6 @@ D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height, RwUInt32 *sceneWidt
                 }
             }
 
-            if (!fits)
-            {
-                why = "the memory it would take";
-            }
         }
 
         if (fits)
@@ -2021,6 +2048,14 @@ D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height, RwUInt32 *sceneWidt
                     (unsigned)count);
         }
     }
+
+    lastWanted = wanted;
+    lastWidth = width;
+    lastHeight = height;
+    lastFormat = desc.Format;
+    lastType = desc.MultiSampleType;
+    lastScale = scale;
+    lastCount = count;
 
     *samples = count > 1 ? (D3DMULTISAMPLE_TYPE)count : D3DMULTISAMPLE_NONE;
     *sceneWidth = (RwUInt32)(width * scale + 0.5f);
