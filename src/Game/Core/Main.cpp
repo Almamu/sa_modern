@@ -557,6 +557,12 @@ static void BeginFarClipBeyondFog()
     beyond = CMaths::Min(beyond + FAR_CLIP_BEYOND_FOG_MARGIN, FAR_CLIP_BEYOND_FOG_MOST);
     _rwFogEndOverride = farClip;
     RwCameraSetFarClipPlane(Scene.camera, farClip + beyond);
+    // the drivers build the projection when the camera's update begins: again, so the whole scene is drawn with this
+    // far plane (CRenderer::RenderEverythingBarRoads begins it again for the LODs' z shift, and a scene drawn half with
+    // one far plane and half with another doesn't depth-test right: a wall drawn with one and the night windows laid
+    // over it with the other)
+    RwCameraEndUpdate(Scene.camera);
+    RwCameraBeginUpdate(Scene.camera);
     RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);  // the drivers take the fog's planes here
 }
 
@@ -566,6 +572,8 @@ static void EndFarClipBeyondFog()
         return;
     RwCameraSetFarClipPlane(Scene.camera, _rwFogEndOverride);
     _rwFogEndOverride = 0.0f;
+    RwCameraEndUpdate(Scene.camera);
+    RwCameraBeginUpdate(Scene.camera);
     RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
 }
 
