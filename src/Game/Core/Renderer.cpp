@@ -58,7 +58,8 @@ struct EntityInfo
 #include "../Buildings/Building.h"
 #include <stdint.h>
 #include <string.h>
-// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC)
+// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second pass's depth test (D3DRS_ZFUNC) and the
+// overlays' depth bias (#5780: D3DRS_DEPTHBIAS)
 #include <d3d9.h>
 #include <stdlib.h>
 
@@ -730,9 +731,44 @@ bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef, float
     return true;
 }
 
+// #5780: a draw-last building (the .ide's flag 4: the night windows the time objects switch on at 20:00, such as
+// nightlights03_SFSE's 266 lit panes over skyscrapper_SFS, and other panes and signs laid over a wall) is drawn pulled
+// towards the camera by this much depth: OVERLAY_DEPTH_BIAS_STEPS of a 24-bit depth buffer's steps, and
+// OVERLAY_SLOPE_DEPTH_BIAS times the triangle's depth slope. PC drew them at their own depth, a few centimetres off
+// the wall, which a 24-bit depth buffer (PC's D24S8, the ports' D24 or D32F) can't tell apart a couple of hundred
+// metres out: the panes flickered in and out where the wall's depth won, as the camera moved. PC shows it at its Draw
+// Distance 1.8 (skyscrapper_SFS's 200 m range times 1.8; nearer settings draw its LOD there, whose walls are further
+// back); #5729's Draw Distance up to 4.0 and Draw Into Fog draw the detailed walls out to 800 m and further. A step is
+// a few hundredths of a millimetre of depth at 10 m and grows with the square of the distance, so near the camera
+// nothing moves, and far off a pane wins over the wall it's on
+#define OVERLAY_DEPTH_BIAS_STEPS 8.0f
+#define OVERLAY_SLOPE_DEPTH_BIAS 1.0f
+
+bool CRenderer::IsOverlay(CEntity *pEntity)
+{
+    return pEntity->GetIsTypeBuilding() && CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDrawLast();
+}
+
+void CRenderer::SetOverlayDepthBias(bool bOn)
+{
+    // D3D9's D3DRS_DEPTHBIAS is in the depth buffer's own 0-1 range (the ports' render_null.cpp turns it back into
+    // steps), and both are floats passed as their bits; negative is nearer
+    float bias = bOn ? -OVERLAY_DEPTH_BIAS_STEPS / 16777216.0f : 0.0f;
+    float slope = bOn ? -OVERLAY_SLOPE_DEPTH_BIAS : 0.0f;
+    RwUInt32 biasBits, slopeBits;
+    memcpy(&biasBits, &bias, sizeof(biasBits));
+    memcpy(&slopeBits, &slope, sizeof(slopeBits));
+    RwD3D9SetRenderState(D3DRS_DEPTHBIAS, biasBits);
+    RwD3D9SetRenderState(D3DRS_SLOPESCALEDEPTHBIAS, slopeBits);
+}
+
 // the second pass, for one entity: RenderOneNonRoad's lighting and culling round CEntity::Render's atomic alone
 static void RenderAlphaEdgesEntity(CEntity *pEntity)
 {
+    // #5780: an overlay's translucent texels (the night windows' are all translucent) keep its depth bias here too
+    bool bOverlay = CRenderer::IsOverlay(pEntity);
+    if (bOverlay)
+        CRenderer::SetOverlayDepthBias(true);
     bool resetColours = pEntity->SetupLighting();
     if (!pEntity->m_nFlags.bBackfaceCulled)
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
@@ -757,6 +793,8 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity)
     if (!pEntity->m_nFlags.bBackfaceCulled)
         RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
     pEntity->RemoveLighting(resetColours);
+    if (bOverlay)
+        CRenderer::SetOverlayDepthBias(false);
 }
 
 #if defined(GTASA_RENDER_SETS)
