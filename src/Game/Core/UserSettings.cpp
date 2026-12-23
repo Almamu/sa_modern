@@ -331,6 +331,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients", "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame"},
+    {"Display", "RenderScale",
+     "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): above 1 supersampled, below 1 upscaled;"
+     " the HUD and the menus stay at the screen's"},
     {"Display", "MenuStyle", "1 the PlayStation 2's menu (tabs, the default), 0 PC's menu"},
     {"Display", "MipMapping", "0 or 1"},
     {"Display", "Subtitles", "0 or 1"},
@@ -1186,6 +1189,7 @@ const NamedKey NamedKeys[] = {
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
+    {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5816
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL, 0, 1, "1"},  // #5729
     // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT and FOG_DRAW_PIXELS_DEFAULT
     {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000, "500"},

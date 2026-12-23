@@ -833,6 +833,67 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
     without).
   - Not done: a 10-bit output (#5614's option D: an `A2B10G10R10` swapchain, a 10-bit EGL config) for 10-bit
     displays, on top of the 16-bit targets.
+- <a id="render-scale"></a>**Render Scale** (#5816; the user's request, 2026-12-23: "resolution scaling, maybe we can go
+  from 0.5 to 4?"). Not PC's: Display > Graphics' **Render Scale** row (`FED_RSC`, sa_data_files' text; the value in
+  percent), sa.ini's `[Display] RenderScale`, 0.5 to 4 in steps of 0.25, 1 the default (nothing of this is made then).
+  `$GTASA_PORT_RENDER_SCALE` overrides it for a test.
+  - **Where it splits:** Idle calls `PortRenderScaleBeginScene` before the frame's clear and `PortRenderScaleEndScene`
+    after `TheCamera.RenderMotionBlur` (the renderers' functions: RWMBR's `bawines2.cpp`, queuing `rqSceneBegin` with the
+    scale and `rqSceneEnd`; D3D9's `d3d9device.c`; the Windows exes dispatch them as the other renderer-set functions).
+    Between them, the world, the effects, the coronas and `CPostEffects::Render` (colour filter, heat haze, radiosity,
+    the visions, the grain) and the motion blur are drawn into a **scene back buffer** of the scale times the video
+    mode's size; the end filters it into the video mode's back buffer, whose depth and stencil are cleared, and
+    `Render2dStuff`, the menus, the fade and the text are drawn there at the screen's size. The swap ends a scene that's
+    still open. A frame with no 3D scene (the menus, the loading screens) has none.
+  - **The game's numbers stay the screen's.** The camera's raster keeps the video mode's size, so every screen-space
+    thing the game computes (the coronas' and the post effects' 2D vertices, the heat haze's pixel offsets, the radar,
+    the mouse, the widescreen layout) is unchanged: the backends take the viewports, scissors, the camera's copies into
+    textures and the reads of its pixels at the target's scale (its size over the size the game gave it). A render
+    target the scene is copied into (`CPostEffects`' front buffer, `RwRasterRenderFast` of the camera) is made again at
+    the frame's scale (as far as the device's largest image allows), so the colour filter keeps the scene's pixels;
+    its texture coordinates are the game's, normalised. A read of the scene's pixels (the camera's photo,
+    `RsGrabScreen`) takes the scene's pixel at each of the game's.
+  - **The filter** (`glue/scale_glsl.h`): above 1, each output pixel is the average of the scene's texels under it, those
+    its edges cut through weighted by the part inside (a box of the factor's width, exact for 1.25 or 1.5 as for 2;
+    up to 5x5 taps); below 1, bilinear. No sharpening. The ports run it from the scene's colour (resolved first when it's
+    multisampled); D3D9 runs the same in a ps_3_0 shader (fxc's bytecode, the HLSL beside it, with a vs_3_0 pass-through),
+    a device without them keeps the scene at the screen's size.
+  - **The backends:** Vulkan (`RQVKDevice.cpp`) and Metal (`RQMTLDevice.mm`) swap the back buffer's images (colour,
+    multisampled colour, depth) with the scene's from `rqSceneBegin` to `rqSceneEnd`, so whatever draws into, copies or
+    reads the back buffer takes the scene's then; the filter is a pass of the swap's vertex shader into the video mode's
+    back buffer (`scalePixel`, in the SPIR-V table). GL (`rwmbr_gl.cpp`) attaches the scene's renderbuffers to the back
+    buffer's framebuffer name and swaps its names and size, and copies the scene into a texture for the filter. D3D9
+    makes the scene RenderWare's render surface and depth (`_RwD3D9RenderSurface`), scales the Im2D vertices
+    (`d3d92drend.c`), the camera's viewports and the copies' rectangles (`d3d9raster.c`).
+  - **Multisampling, Smooth Gradients, FXAA:** the scene has the back buffer's colour format (16 bits with Smooth
+    Gradients) and its samples; FXAA stays the swap's, over the whole frame.
+  - **What fits:** the scene's sides at most the device's largest image (Vulkan's `maxImageDimension2D`, GL's texture
+    and renderbuffer sizes, 16384 on Metal, D3D9's caps) and its memory (its colour and depth at the samples, the
+    resolve, and the post effects' copy at its share) at most half the video memory (Vulkan's largest device-local
+    heap, GL's `GL_NVX_gpu_memory_info` or `GL_ATI_meminfo` where the driver has one, Metal's recommended working set,
+    D3D9's available texture memory). What doesn't fit keeps the scale with fewer samples first (down to none: a scale
+    of 2 or more is 4 or more samples a pixel already), then takes the largest step of 0.25 that fits, said once in the
+    log (`renderer: Vulkan: render scale 4.00 at 2560x1440 with 4 samples doesn't fit (the memory it would take): the
+    scene 10240x5760 with 2`). A change applies at the next frame (the scene's images are made again).
+  - **Measured** (scale1, the Grove Street scene of the scene hook with its HUD, wires, a chain-link fence and the
+    street into the distance; the user's settings: 2560x1440, Antialiasing 4x, FXAA, Draw Distance 4, Smooth
+    Gradients; the Linux port x86-64 on the RX 5700 XT, headless sway, nothing else on the GPU; frames 100-200 after
+    the scene's start; video memory is the card's whole use, `mem_info_vram_used`, desktop included):
+
+    | scale | Vulkan fps | Vulkan VRAM | GL fps | GL VRAM |
+    |---|---|---|---|---|
+    | 0.5 | 125.0 | 1.86 GB | 130.7 | 1.72 GB |
+    | 1 | 121.4 | 1.81 GB | 126.3 | 1.77 GB |
+    | 1.5 | 84.1 | 2.36 GB | 127.7 | 2.37 GB |
+    | 2 | 50.1 | 2.97 GB | 78.5 | 2.99 GB |
+    | 4 | 20.8 (2 samples) | 5.47 GB | 22.2 | 7.06 GB |
+
+    The scene is CPU-bound at 1 and below (0.5 gains little). Vulkan at 4 took 2 samples: 4 didn't fit its budget (half
+    the 8 GB heap). Mesa's GL ES context answers neither memory query, so GL has no memory limit (only the largest
+    texture): 4 with 4 samples used 7 of the 8 GB. The Windows x86 exe on the laptop's GTX 1050 at 1920x1080 (the
+    same scene, Antialiasing 4x, FXAA): D3D9 98.5 / 100 / 34.6 / 13.7 fps at 0.5 / 1 / 2 / 4 (4 with fewer samples:
+    4 didn't fit half its texture memory), GL 30.9 and Vulkan 33.3 at 2 (Vulkan 90.1 at 1). The Mac (M4 Pro,
+    Metal, windowed at 4112x2500): 119.9 / 120.1 / 69.4 fps at 1 / 0.5 / 2.
 - **The world's, the atomics' and Im3D's pipelines and the lights** (#4578) are Android's
   `RWMBR/SDK/world/pipe/p2/mbr` (`openglpipe`, `nodeOpenGLAtomicAllInOne`, `nodeOpenGLWorldSectorAllInOne`,
   `opengllights`) and `src/pipe/p2/mbr/nodeOpenGLSubmitNoLight`, copied with their layout (new shims: `world/ba*.h`,

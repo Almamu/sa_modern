@@ -10,6 +10,7 @@
 #include "../../../../glue/renderer_glue.h"
 
 extern "C" int PortSmoothGradients(void);  // Frontend_PC.cpp's: Display Setup > Advanced's Smooth Gradients row
+extern "C" float PortRenderScale(void);    // Frontend_PC.cpp's: Display's Graphics page's Render Scale row (#5816)
 
 // defined in Code/Core/Main.cpp
 extern "C" int skipFrame;
@@ -174,8 +175,40 @@ RwBool _rwOpenGLSystem(RwInt32 request, void *pOut, void *pInOut, RwInt32 nIn)
     return FALSE;
 }
 
+// Render Scale (#5816, docs/linux-port.md#render-scale): not PC's. The game's Idle calls these around the frame's 3D
+// scene (from before its clear to after the motion blur, Render2dStuff's HUD after): the render queue's backend draws
+// it at the setting's scale times the video mode's size, and filters it into the video mode's back buffer at the end,
+// where the HUD, the menus and the text are drawn. The game's numbers (the camera's raster, its viewports, the 2D
+// vertices, the copies into the post effects' textures) stay the video mode's: the backend takes them at the scene's
+// scale. The swap ends a scene that's still open
+static bool sceneOpen;
+
+extern "C" void PortRenderScaleBeginScene(void)
+{
+    if (sceneOpen || !renderQueue)
+        return;
+    sceneOpen = true;
+    renderQueue->QueueCommand(rqSceneBegin);
+    {
+        const float send = PortRenderScale();
+        renderQueue->QueueData(&send, sizeof(send));
+    }
+    renderQueue->ApplyQueued();
+}
+
+extern "C" void PortRenderScaleEndScene(void)
+{
+    if (!sceneOpen)
+        return;
+    sceneOpen = false;
+    renderQueue->QueueCommand(rqSceneEnd);
+    renderQueue->ApplyQueued();
+}
+
 RwBool _rwOpenGLRasterShowRaster(void *raster, void *dev, RwInt32 in)
 {
+    PortRenderScaleEndScene();
+
     if (emu_IsAltRenderTarget())
     {
         emu_SwapAltRenderTarget();

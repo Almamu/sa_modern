@@ -125,6 +125,7 @@ int main(int argc, char **argv)
     Write(0, vk::presentFxaaPixel, false);  // the port's FXAA (docs/linux-port.md#antialiasing)
     Write(0, vk::presentSmoothPixel, false);  // Smooth Gradients' (#5614)
     Write(0, vk::presentSmoothFxaaPixel, false);
+    Write(0, vk::scalePixel, false);  // Render Scale's filter (#5816)
     fclose(manifest);
     return 0;
 }

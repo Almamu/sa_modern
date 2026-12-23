@@ -145,6 +145,7 @@ uint32_t MemoryType(uint32_t typeBits, VkMemoryPropertyFlags properties);
 bool HasMemory(VkMemoryPropertyFlags flags);
 bool AllocateMemory(const VkMemoryRequirements &requirements, MemoryUse use, bool linear, VKAllocation &allocation);
 void FreeMemory(VKAllocation &allocation);
+VkDeviceSize DeviceLocalHeapSize();  // Render Scale's budget (#5816)
 // a buffer in memory for that use (mapped where it's host-visible)
 bool CreateBuffer(VKBuffer &buffer, VkDeviceSize size, VkBufferUsageFlags usage, MemoryUse use = MEMORY_UPLOAD);
 // a buffer with its data, for vertices or indices: device-local, filled through the frame's ring and the upload
@@ -203,6 +204,18 @@ VKImage *BackColor();
 VKImage *BackDepth();
 VkSampleCountFlagBits BackSamples();
 void ResolveBack();
+// Render Scale (#5816, docs/linux-port.md#render-scale): from SceneBegin (rqSceneBegin's) to SceneEnd the back
+// buffer's images are the scene back buffer's, of the frame's scale times the video mode's size; SceneEnd filters it
+// into the video mode's. SceneFrameScale is the frame's scale as fitted, 1 for none (also after SceneEnd)
+void SceneBegin(float scale);
+void SceneEnd();
+bool SceneActive();
+float SceneFrameScale();
+// the target's (the back buffer's for NULL) size over the size the game gave it (the video mode's): its viewports,
+// scissors and copies are the game's numbers times these
+void TargetScale(VKRenderTarget *target, float &x, float &y);
+// a render target's images made again at that size (Render Scale's copies of the scene, RQVKTexture.cpp)
+void RescaleTarget(VKRenderTarget *target, unsigned width, unsigned height);
 // the selected render target: NULL for the back buffer
 extern VKRenderTarget *currentTarget;
 // the target's images (the back buffer's for NULL) and its size

@@ -242,6 +242,7 @@ static void D3D9CreateDisplayModesList(void);
 static void D3D9SmoothCreate(void);
 static void D3D9SmoothRelease(void);
 static void D3D9SmoothDeletePixelShader(void);
+static void D3D9SceneRelease(void);
 
 /* rwDEVICESYSTEMOPEN, START, CLOSE and FOCUS are helpers like D3D9DeviceSystemStop and D3D9DeviceSystemStandards, which
    the SDK's object has out of line; these four are inlined into D3D9System, so it has no copy of them and their names
@@ -973,6 +974,7 @@ D3D9DeviceSystemStop(void *out __RWUNUSED__, void *inOut __RWUNUSED__, RwInt32 i
     NumVertexDeclarations = 0;
     MaxVertexDeclarations = 0;
 
+    D3D9SceneRelease(); /* Render Scale's (#5816) */
     D3D9SmoothRelease(); /* Smooth Gradients' (#5614) */
     D3D9SmoothDeletePixelShader();
 
@@ -1650,6 +1652,629 @@ D3D9SmoothPresent(void)
     _rwD3D9SetRenderTarget(0, SmoothSurface);
 }
 
+/* ---- Render Scale (#5816, docs/linux-port.md#render-scale) ----
+
+   Not PC's: Display's Graphics page's Render Scale row (Frontend_PC.cpp's PortRenderScale), 0.5 to 4, 1 by default
+   (this driver as PC's: none of this is made). The game's Idle calls PortRenderScaleBeginScene before the frame's 3D
+   scene and PortRenderScaleEndScene after its motion blur, before the HUD. In between, RW's render surface and depth
+   (_RwD3D9RenderSurface, _RwD3D9DepthStencilSurface) are a render target and a depth of the scale times the back
+   buffer's size, with its format (Smooth Gradients' 16 bits when it's on) and multisampling, so the camera's drawing
+   and the post effects' copies of it are the scene's. The game's numbers stay the screen's: the camera's viewport,
+   the 2D vertices (d3d92drend.c) and the copies' and locks' rectangles (d3d9raster.c) are taken to the target's size
+   (_rwD3D9TargetScaleX and Y, the camera's target over its raster), and a camera texture the scene is copied into
+   (CPostEffects' front buffer) is made at the scale. At the end the scene is drawn into the back buffer through a
+   ps_3_0 filter (ScalePixelShaderCode: over 1, each pixel the average of the scene's texels under it, those its edges
+   cut weighted by the part inside, so 1.5 is as exact as 2; under 1, bilinear: the ports' scale_glsl.h), and the HUD
+   drawn over it at the screen's size. A scale the device can't make (its largest texture, half its texture memory)
+   is the largest step of 0.25 that it can, said once on stderr; a device without ps_3_0 and vs_3_0, or whose
+   targets can't be made, draws the scene at the screen's size */
+extern float PortRenderScale(void);
+
+/* fxc 10.1 (the Windows 10 SDK's) /T ps_3_0 /O3 of:
+     sampler2D scene : register(s0);
+     float4 params : register(c0);
+     float4 main(float2 vpos : VPOS) : COLOR
+     {
+         float2 ratio = params.xy;
+         float2 size = params.zw;
+         float2 frag = vpos + 0.5;
+         if (ratio.x <= 1.0 && ratio.y <= 1.0)
+             return tex2Dlod(scene, float4(frag * ratio / size, 0.0, 0.0));
+         float2 lo = (frag - 0.5) * ratio;
+         float2 hi = lo + ratio;
+         float2 first = floor(lo);
+         float4 sum = 0.0;
+         float total = 0.0;
+         [loop] for (int j = 0; j < 5; j++)
+         {
+             float y = first.y + j;
+             float wy = min(hi.y, y + 1.0) - max(lo.y, y);
+             [loop] for (int i = 0; i < 5; i++)
+             {
+                 float x = first.x + i;
+                 float wx = min(hi.x, x + 1.0) - max(lo.x, x);
+                 float w = max(wx, 0.0) * max(wy, 0.0);
+                 float2 p = clamp(float2(x, y), 0.0, size - 1.0);
+                 sum += tex2Dlod(scene, float4((p + 0.5) / size, 0.0, 0.0)) * w;
+                 total += w;
+             }
+         }
+         return sum / total;
+     }
+*/
+static const RwUInt32 ScalePixelShaderCode[] = {
+    0xffff0300, 0x002afffe, 0x42415443, 0x0000001c, 0x0000007b, 0xffff0300,
+    0x00000002, 0x0000001c, 0x00008100, 0x00000074, 0x00000044, 0x00000002,
+    0x00020001, 0x0000004c, 0x00000000, 0x0000005c, 0x00000003, 0x00020001,
+    0x00000064, 0x00000000, 0x61726170, 0xab00736d, 0x00030001, 0x00040001,
+    0x00000001, 0x00000000, 0x6e656373, 0xabab0065, 0x000c0004, 0x00010001,
+    0x00000001, 0x00000000, 0x335f7370, 0x4d00305f, 0x6f726369, 0x74666f73,
+    0x29522820, 0x534c4820, 0x6853204c, 0x72656461, 0x6d6f4320, 0x656c6970,
+    0x30312072, 0xab00312e, 0x05000051, 0xa00f0001, 0x3f800000, 0x00000000,
+    0x3f000000, 0xbf800000, 0x05000030, 0xf00f0000, 0x00000005, 0x00000000,
+    0x00000000, 0x00000000, 0x0200001f, 0x80000000, 0x90031000, 0x0200001f,
+    0x90000000, 0xa00f0800, 0x02000001, 0x80090000, 0xa0e40001, 0x03000002,
+    0x80030000, 0x80000000, 0xa1e40000, 0x04000058, 0x80020000, 0x80550000,
+    0xa0000001, 0xa0550001, 0x04000058, 0x80010000, 0x80000000, 0x80550000,
+    0xa0550001, 0x02050029, 0x80000000, 0x81000000, 0x03000002, 0x80030000,
+    0xa0aa0001, 0x90e41000, 0x03000005, 0x80030000, 0x80e40000, 0xa0e40000,
+    0x02000006, 0x80010001, 0xa0aa0000, 0x02000006, 0x80020001, 0xa0ff0000,
+    0x03000005, 0x80030001, 0x80e40000, 0x80e40001, 0x02000001, 0x800c0001,
+    0xa0550001, 0x0300005f, 0x800f0800, 0x80e40001, 0xa0e40800, 0x0000002a,
+    0x02000006, 0x80010000, 0xa0aa0000, 0x02000006, 0x80020000, 0xa0ff0000,
+    0x03000005, 0x80030001, 0xa0e40000, 0x90e41000, 0x02000013, 0x800c0001,
+    0x80440001, 0x03000002, 0x800c0001, 0x81e40001, 0x80440001, 0x04000004,
+    0x80030002, 0x90e41000, 0xa0e40000, 0xa0e40000, 0x03000002, 0x800c0000,
+    0x80ff0000, 0xa0e40000, 0x02000001, 0x800c0003, 0xa0550001, 0x02000001,
+    0x800f0004, 0xa0550001, 0x02000001, 0x800c0002, 0xa0550001, 0x01000026,
+    0xf0e40000, 0x03000002, 0x80020005, 0x80ff0001, 0x80ff0002, 0x03000002,
+    0x80040005, 0x80550005, 0xa0000001, 0x0300000a, 0x80010006, 0x80aa0005,
+    0x80550002, 0x0300000b, 0x80020006, 0x80550001, 0x80550005, 0x03000002,
+    0x80040005, 0x81550006, 0x80000006, 0x0300000b, 0x80010006, 0x80aa0005,
+    0xa0550001, 0x02000001, 0x800f0007, 0x80e40004, 0x02000001, 0x80040005,
+    0x80aa0002, 0x02000001, 0x80080005, 0xa0550001, 0x01000026, 0xf0e40000,
+    0x03000002, 0x80010005, 0x80aa0001, 0x80ff0005, 0x0300000b, 0x80060006,
+    0x80d00005, 0xa0550001, 0x0300000a, 0x80030008, 0x80ee0000, 0x80e90006,
+    0x03000002, 0x80060006, 0x80d00008, 0xa0aa0001, 0x03000005, 0x80030003,
+    0x80e40000, 0x80e90006, 0x03000002, 0x80020006, 0x80000005, 0xa0000001,
+    0x0300000a, 0x80010008, 0x80550006, 0x80000002, 0x0300000b, 0x80020006,
+    0x80000001, 0x80000005, 0x03000002, 0x80010005, 0x81550006, 0x80000008,
+    0x0300000b, 0x80020006, 0x80000005, 0xa0550001, 0x03000005, 0x80010005,
+    0x80000006, 0x80550006, 0x0300005f, 0x800f0008, 0x80e40003, 0xa0e40800,
+    0x04000004, 0x800f0007, 0x80e40008, 0x80000005, 0x80e40007, 0x03000002,
+    0x80040005, 0x80000005, 0x80aa0005, 0x03000002, 0x80080005, 0x80ff0005,
+    0xa0000001, 0x00000027, 0x02000001, 0x800f0004, 0x80e40007, 0x02000001,
+    0x80040002, 0x80aa0005, 0x03000002, 0x80080002, 0x80ff0002, 0xa0000001,
+    0x00000027, 0x02000006, 0x80010000, 0x80aa0002, 0x03000005, 0x800f0800,
+    0x80000000, 0x80e40004, 0x0000002b, 0x0000ffff,
+};
+
+/* fxc /T vs_3_0 /O3 of: float4 main(float4 position : POSITION) : POSITION { return position; } (ps_3_0 takes a
+   vs_3_0 shader, not pretransformed vertices) */
+static const RwUInt32 ScaleVertexShaderCode[] = {
+    0xfffe0300, 0x0014fffe, 0x42415443, 0x0000001c, 0x00000023, 0xfffe0300,
+    0x00000000, 0x00000000, 0x00008100, 0x0000001c, 0x335f7376, 0x4d00305f,
+    0x6f726369, 0x74666f73, 0x29522820, 0x534c4820, 0x6853204c, 0x72656461,
+    0x6d6f4320, 0x656c6970, 0x30312072, 0xab00312e, 0x0200001f, 0x80000000,
+    0x900f0000, 0x0200001f, 0x80000000, 0xe00f0000, 0x02000001, 0xe00f0000,
+    0x90e40000, 0x0000ffff,
+};
+
+RwReal _rwD3D9TargetScaleX = 1.0f; /* the camera's target over its raster (d3d92drend.c, d3d9raster.c) */
+RwReal _rwD3D9TargetScaleY = 1.0f;
+RwReal _rwD3D9SceneFrameScale = 1.0f; /* the frame's scale as fitted, 1 for none (d3d9raster.c's copies) */
+static LPDIRECT3DSURFACE9 SceneSurface = NULL;  /* drawn to: SceneTexture's level 0, or a multisampled target */
+static LPDIRECT3DSURFACE9 SceneDepth = NULL;
+static LPDIRECT3DTEXTURE9 SceneTexture = NULL;  /* what the filter samples */
+static LPDIRECT3DSURFACE9 SceneResolve = NULL;  /* SceneTexture's level 0 when SceneSurface is multisampled */
+static LPDIRECT3DSURFACE9 SceneSavedSurface = NULL, SceneSavedDepth = NULL; /* RW's while the scene is drawn */
+static RwBool SceneActive = FALSE;
+static RwBool ScaleFailed = FALSE;
+static void *ScalePixelShader = NULL;
+static void *ScaleVertexShader = NULL;
+static RwReal SceneSaidScale = -1.0f;
+
+/* the scene's target scale, while it's drawn: its size over the back buffer's */
+static RwReal SceneScaleX = 1.0f, SceneScaleY = 1.0f;
+
+static void
+D3D9SceneRelease(void)
+{
+    if (SceneActive)
+    {
+        _RwD3D9RenderSurface = SceneSavedSurface;
+        _RwD3D9DepthStencilSurface = SceneSavedDepth;
+        _rwD3D9SetRenderTarget(0, _RwD3D9RenderSurface);
+        _rwD3D9SetDepthStencilSurface(_RwD3D9DepthStencilSurface);
+        SceneActive = FALSE;
+        _rwD3D9TargetScaleX = _rwD3D9TargetScaleY = 1.0f;
+    }
+
+    if (SceneResolve != NULL)
+    {
+        IDirect3DSurface9_Release(SceneResolve);
+        SceneResolve = NULL;
+    }
+
+    if (SceneSurface != NULL)
+    {
+        IDirect3DSurface9_Release(SceneSurface);
+        SceneSurface = NULL;
+    }
+
+    if (SceneDepth != NULL)
+    {
+        IDirect3DSurface9_Release(SceneDepth);
+        SceneDepth = NULL;
+    }
+
+    if (SceneTexture != NULL)
+    {
+        IDirect3DTexture9_Release(SceneTexture);
+        SceneTexture = NULL;
+    }
+}
+
+/* the scene's surfaces at a size, of RW's render surface's format and multisampling; FALSE if they can't be made */
+static RwBool
+D3D9SceneCreate(RwUInt32 width, RwUInt32 height, D3DMULTISAMPLE_TYPE samples)
+{
+    D3DSURFACE_DESC desc;
+    D3DSURFACE_DESC depthDesc;
+
+    D3D9SceneRelease();
+    IDirect3DSurface9_GetDesc(_RwD3D9RenderSurface, &desc);
+
+    if (FAILED(IDirect3DDevice9_CreateTexture(_RwD3DDevice, width, height, 1, D3DUSAGE_RENDERTARGET, desc.Format,
+                                              D3DPOOL_DEFAULT, &SceneTexture, NULL)))
+    {
+        SceneTexture = NULL;
+        return FALSE;
+    }
+
+    if (samples != D3DMULTISAMPLE_NONE)
+    {
+        IDirect3DTexture9_GetSurfaceLevel(SceneTexture, 0, &SceneResolve);
+
+        if (FAILED(IDirect3DDevice9_CreateRenderTarget(_RwD3DDevice, width, height, desc.Format, samples,
+                                                       samples == desc.MultiSampleType ? desc.MultiSampleQuality : 0,
+                                                       FALSE, &SceneSurface, NULL)))
+        {
+            SceneSurface = NULL;
+            D3D9SceneRelease();
+            return FALSE;
+        }
+    }
+    else
+    {
+        IDirect3DTexture9_GetSurfaceLevel(SceneTexture, 0, &SceneSurface);
+    }
+
+    if (_RwD3D9DepthStencilSurface != NULL)
+    {
+        IDirect3DSurface9_GetDesc(_RwD3D9DepthStencilSurface, &depthDesc);
+
+        if (FAILED(IDirect3DDevice9_CreateDepthStencilSurface(
+                _RwD3DDevice, width, height, depthDesc.Format, samples,
+                samples == depthDesc.MultiSampleType ? depthDesc.MultiSampleQuality : 0, FALSE, &SceneDepth, NULL)))
+        {
+            SceneDepth = NULL;
+            D3D9SceneRelease();
+            return FALSE;
+        }
+    }
+
+    if (getenv("GTASA_PORT_TRACE"))
+    {
+        fprintf(stderr, "renderer: D3D9: the render scale's scene %ux%u, %u samples\n", (unsigned)width,
+                (unsigned)height, (unsigned)samples);
+    }
+
+    return TRUE;
+}
+
+/* the scene's surface, resolved into its texture first when it's multisampled: one to stretch or read from */
+LPDIRECT3DSURFACE9
+_rwD3D9SceneReadableSurface(LPDIRECT3DSURFACE9 surface)
+{
+    if (surface == SceneSurface && SceneResolve != NULL)
+    {
+        IDirect3DDevice9_StretchRect(_RwD3DDevice, SceneSurface, NULL, SceneResolve, NULL, D3DTEXF_NONE);
+        return SceneResolve;
+    }
+
+    return surface;
+}
+
+/* the scale a target is drawn at: the scene's while it's RW's render surface, a camera texture's own over its raster */
+void
+_rwD3D9SetTargetScale(const RwRaster *topRaster, LPDIRECT3DSURFACE9 target)
+{
+    _rwD3D9TargetScaleX = _rwD3D9TargetScaleY = 1.0f;
+
+    if (target == NULL)
+    {
+        return;
+    }
+
+    if (SceneActive && target == _RwD3D9RenderSurface)
+    {
+        _rwD3D9TargetScaleX = SceneScaleX;
+        _rwD3D9TargetScaleY = SceneScaleY;
+    }
+    else if (topRaster != NULL && topRaster->cType == rwRASTERTYPECAMERATEXTURE && topRaster->width > 0 &&
+             topRaster->height > 0)
+    {
+        D3DSURFACE_DESC desc;
+
+        IDirect3DSurface9_GetDesc(target, &desc);
+
+        if (desc.Width != (UINT)topRaster->width || desc.Height != (UINT)topRaster->height)
+        {
+            _rwD3D9TargetScaleX = (RwReal)desc.Width / topRaster->width;
+            _rwD3D9TargetScaleY = (RwReal)desc.Height / topRaster->height;
+        }
+    }
+}
+
+/* a viewport of the game's numbers at the target's scale */
+void
+_rwD3D9ScaleViewport(D3DVIEWPORT9 *viewport)
+{
+    DWORD right, bottom;
+
+    if (_rwD3D9TargetScaleX == 1.0f && _rwD3D9TargetScaleY == 1.0f)
+    {
+        return;
+    }
+
+    right = (DWORD)((viewport->X + viewport->Width) * _rwD3D9TargetScaleX + 0.5f);
+    bottom = (DWORD)((viewport->Y + viewport->Height) * _rwD3D9TargetScaleY + 0.5f);
+    viewport->X = (DWORD)(viewport->X * _rwD3D9TargetScaleX + 0.5f);
+    viewport->Y = (DWORD)(viewport->Y * _rwD3D9TargetScaleY + 0.5f);
+    viewport->Width = right > viewport->X ? right - viewport->X : 0;
+    viewport->Height = bottom > viewport->Y ? bottom - viewport->Y : 0;
+}
+
+/* the frame's scale for this back buffer: the setting's with the back buffer's multisampling, or fewer samples (down to
+   none: a scale over 1 is supersampling already) where those don't fit, then the largest step of 0.25 below it that
+   does (the device's largest texture, half its texture memory: the ports' PortRendererFitRenderScale) */
+static RwReal
+D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height, RwUInt32 *sceneWidth, RwUInt32 *sceneHeight,
+             D3DMULTISAMPLE_TYPE *samples)
+{
+    D3DSURFACE_DESC desc;
+    RwReal scale = wanted;
+    const char *why = NULL;
+    double colour, budget;
+    RwUInt32 wantedSamples, count = 1;
+
+    /* the last fit's, kept while its inputs are the same: the available memory it reads goes down once the scene is
+       made, and the fit would change at the next frame */
+    static RwReal lastWanted = -1.0f, lastScale;
+    static RwUInt32 lastWidth, lastHeight, lastCount;
+    static D3DFORMAT lastFormat;
+    static D3DMULTISAMPLE_TYPE lastType;
+
+    IDirect3DSurface9_GetDesc(_RwD3D9RenderSurface, &desc);
+    if (wanted == lastWanted && width == lastWidth && height == lastHeight && desc.Format == lastFormat &&
+        desc.MultiSampleType == lastType)
+    {
+        scale = lastScale;
+        count = lastCount;
+        *samples = count > 1 ? (D3DMULTISAMPLE_TYPE)count : D3DMULTISAMPLE_NONE;
+        *sceneWidth = (RwUInt32)(width * scale + 0.5f);
+        *sceneHeight = (RwUInt32)(height * scale + 0.5f);
+        return scale;
+    }
+
+    wantedSamples = desc.MultiSampleType >= D3DMULTISAMPLE_2_SAMPLES ? (RwUInt32)desc.MultiSampleType : 1;
+    colour = desc.Format == D3DFMT_A16B16G16R16 ? 8.0 : 4.0;
+    /* what the scene would take is free again while it's made: the one there now is counted back */
+    budget = (double)IDirect3DDevice9_GetAvailableTextureMem(_RwD3DDevice);
+    if (SceneSurface != NULL)
+    {
+        D3DSURFACE_DESC sceneDesc;
+        RwUInt32 sceneSamples;
+
+        IDirect3DSurface9_GetDesc(SceneSurface, &sceneDesc);
+        sceneSamples = sceneDesc.MultiSampleType >= D3DMULTISAMPLE_2_SAMPLES ? (RwUInt32)sceneDesc.MultiSampleType : 1;
+        budget += (double)sceneDesc.Width * sceneDesc.Height *
+                  (sceneSamples > 1 ? sceneSamples * (colour + 4.0) + colour : colour + 4.0);
+    }
+    budget *= 0.5;
+
+    if (!(scale >= 0.5f))
+    {
+        scale = 0.5f;
+    }
+
+    if (scale > 4.0f)
+    {
+        scale = 4.0f;
+    }
+
+    while (scale > 1.0f)
+    {
+        RwUInt32 w = (RwUInt32)(width * scale + 0.5f), h = (RwUInt32)(height * scale + 0.5f);
+        RwBool fits = FALSE;
+
+        if (w > _RwD3D9DeviceCaps.MaxTextureWidth || h > _RwD3D9DeviceCaps.MaxTextureHeight)
+        {
+            why = "the device's largest texture";
+        }
+        else
+        {
+            why = "the memory it would take";
+            for (count = wantedSamples; count >= 1; count = count > 2 ? count / 2 : count - 1)
+            {
+                /* colour and depth at the samples, the texture the filter samples, the post effects' copy of it */
+                double perPixel = (count > 1 ? count * (colour + 4.0) + colour : colour + 4.0) + (colour + 4.0) * 2.3;
+
+                if (budget <= 0.0 || (double)w * h * perPixel <= budget)
+                {
+                    fits = TRUE;
+                    break;
+                }
+            }
+
+        }
+
+        if (fits)
+        {
+            break;
+        }
+
+        scale = (RwReal)(RwInt32)(scale * 4.0f - 0.001f) / 4.0f;
+        if (scale < 1.0f)
+        {
+            scale = 1.0f;
+        }
+    }
+
+    if (scale <= 1.0f || count < 1)
+    {
+        count = wantedSamples;
+    }
+
+    if (wanted != SceneSaidScale)
+    {
+        SceneSaidScale = wanted;
+
+        if ((scale != wanted && wanted > 1.0f) || count != wantedSamples)
+        {
+            fprintf(stderr, "renderer: D3D9: render scale %.2f at %ux%u with %u samples doesn't fit (%s): %.2f with %u\n",
+                    wanted, (unsigned)width, (unsigned)height, (unsigned)wantedSamples, why ? why : "?", scale,
+                    (unsigned)count);
+        }
+    }
+
+    lastWanted = wanted;
+    lastWidth = width;
+    lastHeight = height;
+    lastFormat = desc.Format;
+    lastType = desc.MultiSampleType;
+    lastScale = scale;
+    lastCount = count;
+
+    *samples = count > 1 ? (D3DMULTISAMPLE_TYPE)count : D3DMULTISAMPLE_NONE;
+    *sceneWidth = (RwUInt32)(width * scale + 0.5f);
+    *sceneHeight = (RwUInt32)(height * scale + 0.5f);
+    if (*sceneWidth < 1)
+    {
+        *sceneWidth = 1;
+    }
+
+    if (*sceneHeight < 1)
+    {
+        *sceneHeight = 1;
+    }
+
+    return scale;
+}
+
+void
+PortRenderScaleBeginScene(void)
+{
+    D3DSURFACE_DESC desc, sceneDesc;
+    RwUInt32 width, height;
+    RwReal scale;
+    D3DMULTISAMPLE_TYPE samples = D3DMULTISAMPLE_NONE;
+
+    if (SceneActive || _RwD3DDevice == NULL || _RwD3D9RenderSurface == NULL)
+    {
+        return;
+    }
+
+    _rwD3D9SceneFrameScale = 1.0f;
+
+    if (!ScaleFailed && (ScalePixelShader == NULL || ScaleVertexShader == NULL))
+    {
+        if ((_RwD3D9DeviceCaps.PixelShaderVersion & 0xffff) < 0x0300 ||
+            (_RwD3D9DeviceCaps.VertexShaderVersion & 0xffff) < 0x0300 ||
+            !RwD3D9CreatePixelShader(ScalePixelShaderCode, &ScalePixelShader) ||
+            !RwD3D9CreateVertexShader(ScaleVertexShaderCode, &ScaleVertexShader))
+        {
+            fprintf(stderr, "renderer: D3D9: no ps_3_0 and vs_3_0 for the render scale's filter: the scene at the "
+                            "screen's size\n");
+            ScaleFailed = TRUE;
+        }
+    }
+
+    IDirect3DSurface9_GetDesc(_RwD3D9RenderSurface, &desc);
+    scale = ScaleFailed ? 1.0f
+                        : D3D9FitScale(PortRenderScale(), desc.Width, desc.Height, &width, &height, &samples);
+
+    if (scale == 1.0f)
+    {
+        if (SceneSurface != NULL)
+        {
+            D3D9SceneRelease();
+        }
+
+        return;
+    }
+
+    if (SceneSurface != NULL)
+    {
+        IDirect3DSurface9_GetDesc(SceneSurface, &sceneDesc);
+    }
+
+    if (SceneSurface == NULL || sceneDesc.Width != width || sceneDesc.Height != height ||
+        sceneDesc.Format != desc.Format || sceneDesc.MultiSampleType != samples)
+    {
+        if (!D3D9SceneCreate(width, height, samples))
+        {
+            fprintf(stderr, "renderer: D3D9: the render scale's %ux%u scene can't be made: the scene at the screen's "
+                            "size\n", (unsigned)width, (unsigned)height);
+            return;
+        }
+    }
+
+    _rwD3D9SceneFrameScale = scale;
+    SceneScaleX = (RwReal)width / desc.Width;
+    SceneScaleY = (RwReal)height / desc.Height;
+    SceneSavedSurface = _RwD3D9RenderSurface;
+    SceneSavedDepth = _RwD3D9DepthStencilSurface;
+    _RwD3D9RenderSurface = SceneSurface;
+    _RwD3D9DepthStencilSurface = SceneDepth;
+    _rwD3D9SetRenderTarget(0, _RwD3D9RenderSurface);
+    _rwD3D9SetDepthStencilSurface(_RwD3D9DepthStencilSurface);
+    SceneActive = TRUE;
+}
+
+void
+PortRenderScaleEndScene(void)
+{
+    static const RwUInt32 states[] = {D3DRS_ZENABLE,       D3DRS_ZWRITEENABLE,      D3DRS_ALPHABLENDENABLE,
+                                      D3DRS_ALPHATESTENABLE, D3DRS_FOGENABLE,       D3DRS_CULLMODE,
+                                      D3DRS_STENCILENABLE, D3DRS_SCISSORTESTENABLE, D3DRS_COLORWRITEENABLE,
+                                      D3DRS_SRGBWRITEENABLE};
+    static const RwUInt32 values[] = {FALSE, FALSE, FALSE, FALSE, FALSE, D3DCULL_NONE, FALSE, FALSE, 0xf, FALSE};
+    static const RwUInt32 samplerStates[] = {D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER,
+                                             D3DSAMP_MIPFILTER};
+    static const RwUInt32 samplerValues[] = {D3DTADDRESS_CLAMP, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR, D3DTEXF_LINEAR,
+                                             D3DTEXF_NONE};
+    RwUInt32 saved[sizeof(states) / sizeof(states[0])];
+    RwUInt32 savedSampler[sizeof(samplerStates) / sizeof(samplerStates[0])];
+    D3DSURFACE_DESC desc, sceneDesc;
+    D3DVIEWPORT9 viewport;
+    RwUInt32 n;
+    float params[4];
+    RwBool began = FALSE;
+    struct
+    {
+        float x, y, z, w;
+    } quad[4];
+
+    if (!SceneActive)
+    {
+        return;
+    }
+
+    _RwD3D9RenderSurface = SceneSavedSurface;
+    _RwD3D9DepthStencilSurface = SceneSavedDepth;
+    SceneActive = FALSE;
+    _rwD3D9TargetScaleX = _rwD3D9TargetScaleY = 1.0f;
+
+    if (!InsideScene)
+    {
+        if (FAILED(IDirect3DDevice9_BeginScene(_RwD3DDevice)))
+        {
+            return;
+        }
+
+        began = TRUE;
+    }
+
+    if (SceneResolve != NULL)
+    {
+        IDirect3DDevice9_StretchRect(_RwD3DDevice, SceneSurface, NULL, SceneResolve, NULL, D3DTEXF_NONE);
+    }
+
+    IDirect3DSurface9_GetDesc(_RwD3D9RenderSurface, &desc);
+    IDirect3DSurface9_GetDesc(SceneResolve != NULL ? SceneResolve : SceneSurface, &sceneDesc);
+    _rwD3D9SetRenderTarget(0, _RwD3D9RenderSurface);
+    _rwD3D9SetDepthStencilSurface(_RwD3D9DepthStencilSurface);
+
+    viewport.X = 0;
+    viewport.Y = 0;
+    viewport.Width = desc.Width;
+    viewport.Height = desc.Height;
+    viewport.MinZ = 0.0f;
+    viewport.MaxZ = 1.0f;
+    IDirect3DDevice9_SetViewport(_RwD3DDevice, &viewport);
+
+    for (n = 0; n < sizeof(states) / sizeof(states[0]); n++)
+    {
+        RwD3D9GetRenderState(states[n], &saved[n]);
+        RwD3D9SetRenderState(states[n], values[n]);
+    }
+
+    for (n = 0; n < sizeof(samplerStates) / sizeof(samplerStates[0]); n++)
+    {
+        RwD3D9GetSamplerState(0, samplerStates[n], &savedSampler[n]);
+        RwD3D9SetSamplerState(0, samplerStates[n], samplerValues[n]);
+    }
+
+    params[0] = (float)sceneDesc.Width / desc.Width;
+    params[1] = (float)sceneDesc.Height / desc.Height;
+    params[2] = (float)sceneDesc.Width;
+    params[3] = (float)sceneDesc.Height;
+    IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, 0, params, 1);
+
+    _rwD3D9RenderStateForgetTexture(0);
+    IDirect3DDevice9_SetTexture(_RwD3DDevice, 0, (LPDIRECT3DBASETEXTURE9)SceneTexture);
+    _rwD3D9SetVertexShader(ScaleVertexShader);
+    _rwD3D9SetPixelShader(ScalePixelShader);
+    _rwD3D9SetFVF(D3DFVF_XYZW);
+
+    /* the whole back buffer in clip space, half a pixel up and left (D3D9's pixel centres); the filter takes each
+       pixel's place from VPOS */
+    for (n = 0; n < 4; n++)
+    {
+        const RwBool right = (n & 1) != 0, bottom = (n & 2) != 0;
+
+        quad[n].x = (right ? 1.0f : -1.0f) - 1.0f / desc.Width;
+        quad[n].y = (bottom ? -1.0f : 1.0f) + 1.0f / desc.Height;
+        quad[n].z = 0.0f;
+        quad[n].w = 1.0f;
+    }
+
+    _rwD3D9DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(quad[0]));
+
+    IDirect3DDevice9_SetTexture(_RwD3DDevice, 0, NULL);
+    _rwD3D9SetPixelShader(NULL);
+    _rwD3D9SetVertexShader(NULL);
+
+    for (n = 0; n < sizeof(states) / sizeof(states[0]); n++)
+    {
+        RwD3D9SetRenderState(states[n], saved[n]);
+    }
+
+    for (n = 0; n < sizeof(samplerStates) / sizeof(samplerStates[0]); n++)
+    {
+        RwD3D9SetSamplerState(0, samplerStates[n], savedSampler[n]);
+    }
+
+    /* RW's next draw sets its own shaders and vertex format again */
+    _rwD3D9LastVertexShaderUsed = (void *)0xffffffff;
+    _rwD3D9LastPixelShaderUsed = (void *)0xffffffff;
+    _rwD3D9LastFVFUsed = 0xffffffff;
+    _rwD3D9LastVertexDeclarationUsed = (void *)0xffffffff;
+
+    /* the back buffer's depth and stencil for the HUD (the frame's clear was the scene's) */
+    IDirect3DDevice9_Clear(_RwD3DDevice, 0, NULL,
+                           _RwD3D9DepthStencilSurface != NULL ? (D3DCLEAR_ZBUFFER | (_RwHasStencilBuffer ? D3DCLEAR_STENCIL : 0))
+                                                              : 0,
+                           0, 1.0f, 0);
+
+    if (began)
+    {
+        IDirect3DDevice9_EndScene(_RwD3DDevice);
+    }
+}
+
 static RwBool
 D3D9DeviceReleaseVideoMemory(void)
 {
@@ -1674,6 +2299,7 @@ D3D9DeviceReleaseVideoMemory(void)
     IDirect3DDevice9_SetVertexDeclaration(_RwD3DDevice, NULL);
     IDirect3DDevice9_SetVertexShader(_RwD3DDevice, NULL);
 
+    D3D9SceneRelease(); /* Render Scale's scene back buffer (#5816), made again at the next scene */
     D3D9SmoothRelease(); /* Smooth Gradients' 16-bit target (#5614): the back buffer is RW's render surface again */
 
     _rwD3D9SetRenderTarget(0, _RwD3D9RenderSurface);
@@ -1987,6 +2613,8 @@ _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags)
         viewport.MinZ = 0.0f;
         viewport.MaxZ = 1.0f;
 
+        _rwD3D9SetTargetScale(topRaster, CurrentRenderSurface[0]);
+        _rwD3D9ScaleViewport(&viewport); /* Render Scale (#5816): at the target's size */
         IDirect3DDevice9_SetViewport(_RwD3DDevice, &viewport);
 
         flags = clearFlagsConvTable[clearFlags];
@@ -2035,6 +2663,8 @@ _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags)
         viewport.MinZ = 0.0f;
         viewport.MaxZ = 1.0f;
 
+        _rwD3D9SetTargetScale(topRaster, CurrentRenderSurface[0]);
+        _rwD3D9ScaleViewport(&viewport); /* Render Scale (#5816): at the target's size */
         IDirect3DDevice9_SetViewport(_RwD3DDevice, &viewport);
 
         if (clearFlags & rwCAMERACLEARIMAGE)
@@ -2718,7 +3348,25 @@ _rwD3D9CameraBeginUpdate(void *out __RWUNUSED__, void *cameraIn, RwInt32 in __RW
     viewport.MinZ = 0.0f;
     viewport.MaxZ = 1.0f;
 
+    _rwD3D9SetTargetScale(topRaster, CurrentRenderSurface[0]);
+    _rwD3D9ScaleViewport(&viewport); /* Render Scale (#5816): at the target's size */
     IDirect3DDevice9_SetViewport(_RwD3DDevice, &viewport);
+
+    /* Render Scale (#5816): a camera texture made at the scale (a copy of the scene) drawn to with a depth of its
+       raster's size draws without it, as D3D9 takes no depth smaller than its target */
+    if (topRaster->cType == rwRASTERTYPECAMERATEXTURE && _rwD3D9TargetScaleX > 1.0f &&
+        CurrentDepthStencilSurface != NULL)
+    {
+        D3DSURFACE_DESC depthDesc, targetDesc;
+
+        IDirect3DSurface9_GetDesc(CurrentDepthStencilSurface, &depthDesc);
+        IDirect3DSurface9_GetDesc(CurrentRenderSurface[0], &targetDesc);
+
+        if (depthDesc.Width < targetDesc.Width || depthDesc.Height < targetDesc.Height)
+        {
+            _rwD3D9SetDepthStencilSurface(NULL);
+        }
+    }
 
     return _rwD3D9BeginScene();
 }
@@ -2781,6 +3429,7 @@ _rwD3D9CameraEndUpdate(void *out __RWUNUSED__, void *inOut __RWUNUSED__, RwInt32
     }
 
     dgGGlobals.curCamera = NULL;
+    _rwD3D9TargetScaleX = _rwD3D9TargetScaleY = 1.0f; /* Render Scale's (#5816) */
 
     return TRUE;
 }
@@ -2791,6 +3440,8 @@ _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__, RwInt32 flags)
     const _rwD3D9RasterExt *rasExt;
     HRESULT hr;
     RwBool reset;
+
+    PortRenderScaleEndScene(); /* Render Scale (#5816): a scene still open goes to the back buffer first */
 
     if (InsideScene)
     {

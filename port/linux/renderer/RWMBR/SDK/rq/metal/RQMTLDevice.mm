@@ -4,12 +4,14 @@
 // window, the right way up, scaled with its aspect kept, through PC's gamma ramp (rwmbr_os.cpp's table), as the other
 // backends' swaps do. Also the render queue's device commands (rqInit, rqSwapBuffers, rqReadPixels ...), as
 // rq/es2/RQES2Misc.cpp's.
+#include <math.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <atomic>
 #include <string>
 
@@ -79,6 +81,22 @@ id<MTLSamplerState> nearestSampler, linearSampler;
 int frameNumber;
 bool swapVsync;
 CGSize layerSize;
+// Render Scale (#5816, docs/linux-port.md#render-scale): the scene back buffer, the scale times the video mode's size,
+// whose textures the back buffer's (backColor, backDepth, backMultisampled) are swapped with from rqSceneBegin to
+// rqSceneEnd, so that whatever draws into, copies or reads the back buffer takes the scene's then; the filter's
+// pipelines (one a colour format and count of samples), and the frame's scale (as fitted: 1 for none)
+id<MTLTexture> sceneColor, sceneDepth, sceneMultisampled;
+unsigned sceneSamples = 1;
+bool sceneActive;
+float frameScale = 1.0f;
+struct ScalePipeline
+{
+    MTLPixelFormat format;
+    unsigned samples;
+    id<MTLRenderPipelineState> pipeline;
+};
+std::vector<ScalePipeline> scalePipelines;
+bool scaleFailed;
 // the frame's pool, and the thread it's on (the queue's; its last commands run on the main thread at the end)
 void *framePool;
 pthread_t framePoolThread;
@@ -104,7 +122,10 @@ void BeginFrame()
     inFrame = true;
 }
 
-id<MTLRenderPipelineState> MakePresentPipeline(const char *pixelSource, const char *name)
+// the swap's pass with that pixel shader; or with a format, a pass of presentVertex's triangle into a back buffer of that
+// colour format and those samples, with its depth and stencil: Render Scale's filter (#5816)
+id<MTLRenderPipelineState> MakePresentPipeline(const char *pixelSource, const char *name,
+                                               MTLPixelFormat format = MTLPixelFormatInvalid, unsigned samples = 1)
 {
     id<MTLFunction> vertex = CompileGLSL(vk::presentVertex, true, "present.vert", 0);
     id<MTLFunction> pixel = CompileGLSL(pixelSource, false, name, 0);
@@ -113,7 +134,13 @@ id<MTLRenderPipelineState> MakePresentPipeline(const char *pixelSource, const ch
     MTLRenderPipelineDescriptor *descriptor = [[MTLRenderPipelineDescriptor alloc] init];
     descriptor.vertexFunction = vertex;
     descriptor.fragmentFunction = pixel;
-    descriptor.colorAttachments[0].pixelFormat = layer.pixelFormat;
+    descriptor.colorAttachments[0].pixelFormat = format != MTLPixelFormatInvalid ? format : layer.pixelFormat;
+    if (format != MTLPixelFormatInvalid)
+    {
+        descriptor.depthAttachmentPixelFormat = depthFormat;
+        descriptor.stencilAttachmentPixelFormat = depthFormat;
+        descriptor.rasterSampleCount = samples;
+    }
     NSError *error = nil;
     id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:descriptor error:&error];
     if (!pipeline)
@@ -506,6 +533,128 @@ void Present()
 
 }  // namespace
 
+// ---- Render Scale (#5816, docs/linux-port.md#render-scale) ----
+
+namespace {
+
+void SwapBackSets()
+{
+    std::swap(backColor, sceneColor);
+    std::swap(backDepth, sceneDepth);
+    std::swap(backMultisampled, sceneMultisampled);
+    std::swap(backSamples, sceneSamples);
+}
+
+// the filter's pipeline for the back buffer's format and samples, made the first time; nil if it can't be made (then
+// no scene back buffer from then on)
+id<MTLRenderPipelineState> ScalePipelineFor(MTLPixelFormat format, unsigned samples)
+{
+    for (size_t i = 0; i < scalePipelines.size(); i++)
+        if (scalePipelines[i].format == format && scalePipelines[i].samples == samples)
+            return scalePipelines[i].pipeline;
+    ScalePipeline made = {format, samples, MakePresentPipeline(vk::scalePixel, "scale.frag", format, samples)};
+    if (!made.pipeline)
+    {
+        PortLogWarn("renderer: Metal: the render scale's filter can't be made: the scene at the video mode's size\n");
+        scaleFailed = true;
+        return nil;
+    }
+    scalePipelines.push_back(made);
+    return made.pipeline;
+}
+
+}  // namespace
+
+bool SceneActive() { return sceneActive; }
+float SceneFrameScale() { return frameScale; }
+// every Metal GPU's (Apple's and the Intel and AMD ones of macOS 11 on)
+unsigned LargestTexture() { return 16384; }
+
+void SceneBegin(float wanted)
+{
+    if (sceneActive)
+        return;
+    Cmd();
+    const unsigned width = backColor.width, height = backColor.height;
+    // the scene's samples: the back buffer's, or fewer where they wouldn't fit (its depth is 32-bit float with stencil)
+    unsigned samples = backSamples;
+    float scale = scaleFailed ? 1.0f
+                              : PortRendererFitRenderScale(wanted, width, height, LargestTexture(), samples,
+                                                           highPrecision ? 8.0 : 4.0, 5.0, 0.0,
+                                                           0.5 * (double)device.recommendedMaxWorkingSetSize, "Metal");
+    if (scale != 1.0f && !ScalePipelineFor(ColourFormat(), backSamples))
+        scale = 1.0f;
+    frameScale = scale;
+    if (scale == 1.0f)
+    {
+        // back to the video mode's size: the scene's textures go
+        sceneColor = sceneDepth = sceneMultisampled = nil;
+        return;
+    }
+    unsigned sceneWidth, sceneHeight;
+    PortRendererScaledSize(scale, width, height, sceneWidth, sceneHeight);
+    EndRendering();
+    EndBlit();
+    if (!sceneColor || sceneColor.width != sceneWidth || sceneColor.height != sceneHeight ||
+        sceneSamples != samples || sceneColor.pixelFormat != ColourFormat())
+    {
+        sceneSamples = samples;
+        sceneColor = MakeTarget(sceneWidth, sceneHeight, ColourFormat(), 1, true);
+        sceneDepth = MakeTarget(sceneWidth, sceneHeight, depthFormat, sceneSamples, false);
+        sceneMultisampled =
+            sceneSamples > 1 ? MakeTarget(sceneWidth, sceneHeight, ColourFormat(), sceneSamples, false) : nil;
+        ClearTexture(sceneColor, false);
+        if (sceneMultisampled)
+            ClearTexture(sceneMultisampled, false);
+        ClearTexture(sceneDepth, true);
+        if (trace)
+            PortLogInfo("renderer: Metal: render scale %.2f: the scene %ux%u, %u sample%s\n", scale, sceneWidth,
+                        sceneHeight, sceneSamples, sceneSamples > 1 ? "s" : "");
+    }
+    SwapBackSets();
+    sceneActive = true;
+    if (!currentTarget)
+        SetViewport(0, 0, sceneWidth, sceneHeight);
+    TargetChanged();
+}
+
+void SceneEnd()
+{
+    if (!sceneActive)
+        return;
+    sceneActive = false;
+    Cmd();
+    EndRendering();  // a multisampled scene is resolved into its colour as its pass ends
+    EndBlit();
+    SwapBackSets();  // the video mode's back buffer again; sceneColor has the scene
+    id<MTLRenderPipelineState> pipeline = ScalePipelineFor(ColourFormat(), backSamples);
+    MTLRQRenderTarget *target = currentTarget;
+    currentTarget = NULL;
+    id<MTLRenderCommandEncoder> encoder = Render();
+    MTLViewport viewport = {0.0, 0.0, (double)backColor.width, (double)backColor.height, 0.0, 1.0};
+    [encoder setViewport:viewport];
+    MTLScissorRect scissor = {0, 0, backColor.width, backColor.height};
+    [encoder setScissorRect:scissor];
+    if (pipeline)
+    {
+        [encoder setRenderPipelineState:pipeline];
+        const float block[4] = {(float)sceneColor.width / backColor.width, (float)sceneColor.height / backColor.height,
+                                (float)sceneColor.width, (float)sceneColor.height};
+        [encoder setFragmentBytes:block length:sizeof(block) atIndex:MTL_UNIFORM_BUFFER];
+        [encoder setFragmentTexture:sceneColor atIndex:0];
+        [encoder setFragmentSamplerState:linearSampler atIndex:0];
+        [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    }
+    // the video mode's depth and stencil cleared for the HUD (the frame's clear was the scene's)
+    const float black[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    ClearQuad(encoder, false, true, true, black, 1.0f, 0, 0, 0, backColor.width, backColor.height);
+    EndRendering();
+    currentTarget = target;
+    if (!currentTarget)
+        SetViewport(0, 0, backColor.width, backColor.height);
+    TargetChanged();
+}
+
 id<MTLCommandBuffer> Cmd()
 {
     if (!inFrame)
@@ -758,8 +907,51 @@ void RQ_Command_rqReadPixels(char *&qData)
     unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
     void *dst = RQ_PopFromQueue<void *>(qData);
     mtl::EndRendering();
-    mtl::ReadBack(mtl::TargetColor(mtl::currentTarget), x, y, width, height, dst);
+    float sx, sy;
+    mtl::TargetScale(mtl::currentTarget, sx, sy);
+    if (sx == 1.0f && sy == 1.0f)
+    {
+        mtl::ReadBack(mtl::TargetColor(mtl::currentTarget), x, y, width, height, dst);
+        return;
+    }
+    // Render Scale's scene (#5816: the camera's photos, RsGrabScreen in CPostEffects::Render): the rectangle at the
+    // target's scale, each pixel of the game's taken from the one at its centre
+    id<MTLTexture> image = mtl::TargetColor(mtl::currentTarget);
+    unsigned x0 = (unsigned)(x * sx), y0 = (unsigned)(y * sy);
+    unsigned x1 = (unsigned)ceilf((x + width) * sx), y1 = (unsigned)ceilf((y + height) * sy);
+    if (x1 > image.width)
+        x1 = (unsigned)image.width;
+    if (y1 > image.height)
+        y1 = (unsigned)image.height;
+    if (x1 <= x0 || y1 <= y0)
+        return;
+    std::vector<unsigned char> scaled((size_t)(x1 - x0) * (y1 - y0) * 4);
+    mtl::ReadBack(image, x0, y0, x1 - x0, y1 - y0, MTLData(scaled));
+    for (unsigned row = 0; row < height; row++)
+    {
+        unsigned sourceRow = (unsigned)((y + row + 0.5f) * sy) - y0;
+        if (sourceRow >= y1 - y0)
+            sourceRow = y1 - y0 - 1;
+        for (unsigned column = 0; column < width; column++)
+        {
+            unsigned sourceColumn = (unsigned)((x + column + 0.5f) * sx) - x0;
+            if (sourceColumn >= x1 - x0)
+                sourceColumn = x1 - x0 - 1;
+            memcpy((unsigned char *)dst + ((size_t)row * width + column) * 4,
+                   MTLData(scaled) + ((size_t)sourceRow * (x1 - x0) + sourceColumn) * 4, 4);
+        }
+    }
 }
+
+// Render Scale (#5816): the scene drawn at the scale from here (bawines2.cpp's PortRenderScaleBeginScene), and
+// filtered into the video mode's back buffer at rqSceneEnd
+void RQ_Command_rqSceneBegin(char *&qData)
+{
+    float scale = RQ_PopFromQueue<float>(qData);
+    mtl::SceneBegin(scale);
+}
+
+void RQ_Command_rqSceneEnd(char *&qData) { mtl::SceneEnd(); }
 
 // defined in rq/RenderQueue.cpp: $GTASA_PORT_RATE's time in the swap
 extern unsigned long long rqRateSwap;

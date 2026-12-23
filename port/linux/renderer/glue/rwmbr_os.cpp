@@ -768,6 +768,104 @@ void PortRendererSetFxaa(bool on)
 
 bool PortRendererFxaa() { return __atomic_load_n(&fxaa, __ATOMIC_SEQ_CST); }
 
+// ---- Render Scale (#5816, docs/linux-port.md#render-scale) ----
+
+void PortRendererScaledSize(float scale, unsigned width, unsigned height, unsigned &scaledWidth, unsigned &scaledHeight)
+{
+    scaledWidth = (unsigned)(width * scale + 0.5f);
+    scaledHeight = (unsigned)(height * scale + 0.5f);
+    if (scaledWidth < 1)
+        scaledWidth = 1;
+    if (scaledHeight < 1)
+        scaledHeight = 1;
+}
+
+double PortRendererFrontBufferShare(unsigned width, unsigned height)
+{
+    // CPostEffects::SetupBackBufferVertex's: 2 to the power of the side's whole log2, plus one
+    unsigned frontWidth = 2, frontHeight = 2;
+    while (frontWidth <= width)
+        frontWidth <<= 1;
+    while (frontHeight <= height)
+        frontHeight <<= 1;
+    return width && height ? (double)frontWidth * frontHeight / ((double)width * height) : 0.0;
+}
+
+float PortRendererFitRenderScale(float scale, unsigned width, unsigned height, unsigned maxDimension,
+                                 unsigned &samples, double colourBytes, double depthBytes, double extraBytes,
+                                 double budget, const char *backend)
+{
+    static float saidScale = -1.0f;
+    static unsigned saidWidth, saidHeight, saidSamples;
+    if (!(scale >= 0.5f))  // NaN too
+        scale = 0.5f;
+    if (scale > 4.0f)
+        scale = 4.0f;
+    const unsigned wantedSamples = samples < 1 ? 1 : samples;
+    const double front = PortRendererFrontBufferShare(width, height) * (colourBytes + depthBytes);
+    float fitted = scale;
+    unsigned fittedSamples = wantedSamples;
+    const char *why = NULL;
+    while (fitted > 1.0f)
+    {
+        unsigned w, h;
+        PortRendererScaledSize(fitted, width, height, w, h);
+        bool fits = false;
+        if (maxDimension && (w > maxDimension || h > maxDimension))
+            why = "the device's largest image";
+        else
+        {
+            for (fittedSamples = wantedSamples; fittedSamples >= 1; fittedSamples >>= 1)
+            {
+                const double perPixel = (fittedSamples > 1 ? fittedSamples * (colourBytes + depthBytes) + colourBytes
+                                                           : colourBytes + depthBytes) +
+                                        extraBytes + front;
+                if (budget <= 0.0 || (double)w * h * perPixel <= budget)
+                {
+                    fits = true;
+                    break;
+                }
+            }
+            if (!fits)
+                why = "the memory it would take";
+        }
+        if (fits)
+            break;
+        fittedSamples = wantedSamples;
+        // the next step of 0.25 down
+        float stepped = (float)((int)(fitted * 4.0f - 0.001f)) / 4.0f;
+        fitted = stepped < 1.0f ? 1.0f : stepped;
+    }
+    if (fitted > 0.999f && fitted < 1.001f)
+    {
+        fitted = 1.0f;
+        fittedSamples = wantedSamples;
+    }
+    if (fittedSamples < 1)
+        fittedSamples = 1;
+    if (scale != saidScale || width != saidWidth || height != saidHeight || wantedSamples != saidSamples)
+    {
+        saidScale = scale;
+        saidWidth = width;
+        saidHeight = height;
+        saidSamples = wantedSamples;
+        unsigned w, h;
+        PortRendererScaledSize(fitted, width, height, w, h);
+        if (fitted != scale)
+            PortLogWarn("renderer: %s: render scale %.2f at %ux%u doesn't fit (%s): %.2f, the scene %ux%u\n", backend,
+                        scale, width, height, why ? why : "?", fitted, w, h);
+        else if (fittedSamples != wantedSamples)
+            PortLogWarn("renderer: %s: render scale %.2f at %ux%u with %u samples doesn't fit (the memory it would "
+                        "take): the scene %ux%u with %u\n",
+                        backend, scale, width, height, wantedSamples, w, h, fittedSamples);
+        else if (getenv("GTASA_PORT_TRACE"))
+            PortLogInfo("renderer: %s: render scale %.2f, the scene %ux%u for %ux%u\n", backend, scale, w, h, width,
+                        height);
+    }
+    samples = fittedSamples;
+    return fitted;
+}
+
 // ---- OS_BASE/OS/OSDebug ----
 
 void OS_DebugBreak() {}

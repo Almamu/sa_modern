@@ -287,7 +287,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // that went to the Screen page: Frame Limiter, Resolution, and Vertical Sync in PC's Widescreen row's place (#5554:
     // widescreen is always on); Discord Presence (#5599) went to Other. #5683's Restore Defaults row here is gone
     // since #5817, as on the Screen page (the user's request: the other Display pages keep theirs). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
-    // Distance, the setting it works with
+    // Distance, the setting it works with. Render Scale (#5816) is under Antialiasing, the other of the scene's
+    // resolution; Back 30 lower for it
     {"FED_GFX",
      SCR_DISPLAY,
      1,
@@ -296,9 +297,10 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SMOOTH_GRADIENTS, "FED_SMG", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330, MENU_ALIGN_CENTRE},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360, MENU_ALIGN_CENTRE},
      }},
     // 28
     // reached from Display's Interface page since #5683 (PC's Options' fourth row before)
