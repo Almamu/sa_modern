@@ -95,9 +95,9 @@ enum
 // range and step (1 is PC's), and the most peds the counts it scales reach, out of the ped pool's 140 (Pools.h's
 // NUM_PEDS), which the mission's, the player and RemovePedsIfThePoolGetsFull's 8 free slots share
 #define PED_SPAWN_DIST_LOWEST 1.0f
-#define PED_SPAWN_DIST_HIGHEST 2.0f
+#define PED_SPAWN_DIST_HIGHEST 3.0f
 #define PED_SPAWN_DIST_STEP 0.25f
-#define PED_SPAWN_MAX_PEDS 100.0f
+#define PED_SPAWN_MAX_PEDS 110.0f
 
 class CLoadedCarGroup
 {
@@ -141,7 +141,7 @@ public:
     static bool IsSecurityGuard(const ePedType pedType);
     static bool IsSkateable(const CVector &vPos);
     static float PedCreationDistMultiplier();
-    // New (#5824): the Pedestrian Spawn Distance setting (sa.ini's [Display] PedSpawnDistance, 1 to 2), the scale it
+    // New (#5824): the Pedestrian Spawn Distance setting (sa.ini's [Display] PedSpawnDistance, 1 to 3), the scale it
     // gives this frame (what the far clip lets it reach; 1 off the main map), and a count of peds (cars' drivers and
     // passengers among them, as PC counts them) scaled by it and by Car Spawn Distance
     static float GetPedSpawnDistanceSetting();

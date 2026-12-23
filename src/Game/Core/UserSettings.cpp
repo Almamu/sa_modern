@@ -335,11 +335,11 @@ const UserSettingsKey UserSettingsKeys[] = {
      "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): above 1 supersampled, below 1 upscaled;"
      " the HUD and the menus stay at the screen's"},
     {"Display", "CarSpawnDistance",
-     "How far out the traffic and the parked cars appear and go, 1 (PC's, the default) to 2 times PC's, with as many"
-     " more cars to fill it (to 60): costs frame time"},
+     "How far out the traffic and the parked cars appear and go, 1 (PC's, the default) to 3 times PC's, with as many"
+     " more cars to fill it (to 70): costs frame time"},
     {"Display", "PedSpawnDistance",
-     "How far out the people in the streets appear and go, 1 (PC's, the default) to 2 times PC's, with as many more"
-     " peds to fill it (to 100): costs frame time"},
+     "How far out the people in the streets appear and go, 1 (PC's, the default) to 3 times PC's, with as many more"
+     " peds to fill it (to 110): costs frame time"},
     {"Display", "MenuStyle", "1 the PlayStation 2's menu (tabs, the default), 0 PC's menu"},
     {"Display", "MipMapping", "0 or 1"},
     {"Display", "Subtitles", "0 or 1"},

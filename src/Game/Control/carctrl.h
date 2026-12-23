@@ -154,9 +154,9 @@
 // trains and planes and RemoveCarsIfThePoolGetsFull's 8 free slots share; and the free ped slots a car made past PC's
 // range needs (its driver and passengers), out of the ped pool's 140
 #define CAR_SPAWN_DIST_LOWEST 1.0f
-#define CAR_SPAWN_DIST_HIGHEST 2.0f
+#define CAR_SPAWN_DIST_HIGHEST 3.0f
 #define CAR_SPAWN_DIST_STEP 0.25f
-#define CAR_SPAWN_MAX_CARS 60.0f
+#define CAR_SPAWN_MAX_CARS 70.0f
 #define CAR_SPAWN_MIN_FREE_PED_SLOTS 24
 #define WRECK_REMOVAL_MIN_DIST 6.5f  // real name unknown
 #define ROADBLOCK_PEDS_CREATION_DIST 54.5f  // real name unknown
@@ -377,7 +377,7 @@ public:
     static void SteerAICarWithPhysics(CVehicle *pVehicle);
     static void ReconsiderRoute(CVehicle *pVeh);
     static Int32 MaxNumberOfCarsInUse;
-    // New (#5824): the Car Spawn Distance setting (sa.ini's [Display] CarSpawnDistance, 1 to 2), the scale it gives
+    // New (#5824): the Car Spawn Distance setting (sa.ini's [Display] CarSpawnDistance, 1 to 3), the scale it gives
     // this frame (what the far clip lets it reach; 1 off the main map) and a car count scaled by it squared
     static float GetCarSpawnDistanceSetting();
     static void SetCarSpawnDistanceSetting(float Scale);

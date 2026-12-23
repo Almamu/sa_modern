@@ -208,7 +208,7 @@ enum
     MENUOPT_WINDOW_MODE,
     // Display's Graphics page's Render Scale row, 50% to 400% (Frontend_PC.cpp's GetRenderScale, #5816), not PC's
     MENUOPT_RENDER_SCALE,
-    // Display > Graphics > Draw Distance's Car Spawn Distance and Pedestrian Spawn Distance rows, 100% to 200%
+    // Display > Graphics > Draw Distance's Car Spawn Distance and Pedestrian Spawn Distance rows, 100% to 300%
     // (CCarCtrl::GetCarSpawnDistanceSetting, CPopulation::GetPedSpawnDistanceSetting; #5824), not PC's
     MENUOPT_CAR_SPAWN_DISTANCE,
     MENUOPT_PED_SPAWN_DISTANCE,

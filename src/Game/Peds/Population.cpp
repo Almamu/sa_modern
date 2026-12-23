@@ -2162,9 +2162,10 @@ float CPopulation::PedCreationDistMultiplier()
 // them past 54.5 or 65 m (off screen and not seen for a while, past 25 m), all times PedCreationDistMultiplier (1, to
 // 1.5 with the player's car's speed); it draws them to 85 m times the Draw Distance setting (CVisibilityPlugins'
 // ms_pedLodDist). The setting scales PedCreationDistMultiplier, so all of those distances (the gangs' and the
-// attractors' too), and the drawn distance, by 1 to 2: the peds appear and go further out together, and none pops in at
+// attractors' too), and the drawn distance, by 1 to 3: the peds appear and go further out together, and none pops in at
 // the new edge. The counts (MaxNumberOfPedsInUse and the zone's popcycle ones, CPopCycle::UpdatePercentages) go up
-// with the square, so the streets have as many people per area as on PC, to PED_SPAWN_MAX_PEDS. 1 is PC's, and the
+// with the square, so the streets have as many people per area as on PC, to PED_SPAWN_MAX_PEDS (the ped pool's 140,
+// which stays PC's, less the mission's and the free slots kept). 1 is PC's, and the
 // default. As Car Spawn Distance, it goes only as far as what's drawn (the time cycle's far clip, the near scan), and
 // is 1 off the main map. Kept in sa.ini ([Display] PedSpawnDistance); read once, set by the row at once
 static float ChosenPedSpawnDist = -1.0f;

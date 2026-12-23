@@ -143,9 +143,10 @@ bool CCarCtrl::bCarIsBeingCreated = false;
 // them to 212 m (CVisibilityPlugins' ms_vehicleLod1Dist) and makes parked cars within 160 m (CCarGenerator). All but
 // the off-screen ones are times TheCamera.GenerationDistMultiplier (1, more when zoomed in), none times the Draw
 // Distance setting. The setting scales them all (and the road walk that finds the places, the paths loaded round the
-// player) by 1 to 2, so the cars appear and go further out together and nothing pops in or out in view at the new
+// player) by 1 to 3 (the user's request: "can we go to 300% too?"), so the cars appear and go further out together and nothing pops in or out in view at the new
 // edge; and the counts (MaxNumberOfCarsInUse, the zone's popcycle count, the 45 random cars) by its square, so the
-// roads hold as many cars per metre as on PC, to CAR_SPAWN_MAX_CARS. 1 is PC's, and the default. The scale goes only
+// roads hold as many cars per metre as on PC, to CAR_SPAWN_MAX_CARS (from about 1.9, so further out the roads are
+// sparser: the vehicle and ped pools stay PC's, as the saves hold their handles). 1 is PC's, and the default. The scale goes only
 // as far as what's drawn: the removal distance stays within the time cycle's far clip and the near scan that lists the
 // vehicles to draw (CRenderer::ms_fSectorScanDist), so in fog the cars stay PC's. Off the main map (no random cars),
 // 1. Kept in sa.ini ([Display] CarSpawnDistance, a number such as 1.5); read once, set by the row at once
