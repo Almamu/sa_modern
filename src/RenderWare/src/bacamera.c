@@ -3,10 +3,6 @@
 #include "pipe/p2/bapipe.h"
 #include "plcore/baerr.h"
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/bacamera.c#2 $";
-
 #define RWCAMERAGLOBAL(var)                                                    \
   (RWPLUGINOFFSET(rwCameraGlobals, RwEngineInstance,                           \
                   cameraModule.globalsOffset)                                  \

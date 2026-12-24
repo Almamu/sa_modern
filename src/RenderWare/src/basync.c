@@ -1,9 +1,5 @@
 #include <rwcore.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/basync.c#1 $";
-
 /* Updates a dirty root's descendants: a frame's LTM is rebuilt from its
  * parent's when it or an ancestor is marked (the flags accumulate down the
  * hierarchy), and its objects are synced */

@@ -3,11 +3,6 @@
 
 #include <string.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] = "@@@@(#)$Id: "
-                            "//RenderWare/RW36Active/rwsdk/world/pipe/p2/d3d9/"
-                            "d3d9vertexdeclaration.c#1 $";
-
 /* Instancing into the vertex formats of D3D9 vertex declarations (the SDK's
    world/pipe/p2/d3d9/d3d9vertexdeclaration.c, rpworld.lib's
    d3d9vertexdeclaration.obj, which has the game's bytes). Android's driver is

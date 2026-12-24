@@ -7,10 +7,6 @@
  * folder's rpplugin.h */
 #include <rpdbgerr.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/world/pipe/p2/d3d9/native.c#2 $";
-
 /* PC's native geometry and world sector streaming, the D3D9 driver's (the SDK's
    world/pipe/p2/d3d9/native.obj in rpworld.lib, which has the game's bytes).
    Android's native.cpp is its OpenGL driver's, so only the names and signatures

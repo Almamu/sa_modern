@@ -12,10 +12,6 @@
    or 32 bits a pixel, a D3DMATRIX's row 3 (the position), the vertex
    declaration cache's growth by 16 and a frustum's 6 planes (#4452) */
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/driver/d3d9/d3d9device.c#3 $";
-
 /* The D3D9 driver's device (the SDK's driver/d3d9/d3d9device.obj in rwcore.lib,
    stamped 48 build 9044, which has the game's bytes from 7f5ef0 to 7fae3f).
    Android's driver is OpenGL, so only RenderWare's names carry over: the names

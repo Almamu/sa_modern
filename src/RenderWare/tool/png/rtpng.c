@@ -11,10 +11,6 @@
 /* The numbers left in this file are bit depths: an image's 4, 8 (palettised) or
    32 bits a pixel and the PNG's bits a channel (#4452) */
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/tool/png/rtpng.c#1 $";
-
 /* The PNG toolkit (the SDK's tool/png/rtpng.obj in rtpng.lib, which has the
    game's bytes). Its functions were filed under rtbmp's chunk (#355). */
 

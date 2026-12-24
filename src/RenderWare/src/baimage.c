@@ -4,10 +4,6 @@
 #include <math.h>
 #include <string.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/baimage.c#1 $";
-
 /* defined in the OS layer */
 #include "os/win/osintf.h"
 
@@ -445,6 +441,8 @@ RwImage *RwImageApplyMask(RwImage *image, const RwImage *mask) {
     RwImageFreePixels(tempImage);
     RwImageDestroy(tempImage);
   }
+    /* the image is 32-bit now: masked as one */
+    RW_FALLTHROUGH;
   case 32: {
     RwInt32 i, j;
     const RwUInt8 *cpSrc = mask->cpPixels;

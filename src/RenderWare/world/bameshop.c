@@ -8,11 +8,6 @@
  * folder's rpplugin.h */
 #include <rpdbgerr.h>
 
-/* The file's RCS id, which rpworld.lib's bameshop.obj has as _rcsid at .rdata+0
- * and the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/world/bameshop.c#1 $";
-
 /* The default and exhaustive tristrippers (TriStripMeshGenerate,
  * BuildMeshGenerateExhaustiveTriStrip) work on these (Android's bameshop.cpp,
  * from its DWARF) */

@@ -15,14 +15,6 @@
    OpenGL, so only RenderWare's names carry over: function and global names are
    the SDK object's symbols, and the bodies come from the asm */
 
-/* The file's RCS id, as every SDK source has one ahead of its code
-   (rpdbgerr.c's form); the exe holds this one at 8751d8, right ahead of
-   _rpD3D9GenerateVertexShader's constant statics, which line up with the exe's
-   only after it */
-static const char rcsid[] =
-    "@@@@(#)$Id: "
-    "//RenderWare/RW36Active/rwsdk/world/pipe/p2/d3d9/d3d9vertexshader.c#1 $";
-
 /* How many vertex shaders the cache keeps */
 #define VERTEXSHADERCACHESIZE 256
 
