@@ -2405,7 +2405,6 @@ CVector CTaskGoToVehicleAndLean::CalcTargetPos(CPed *pPed) {
   CColModel *colModel = &CModelInfo::GetColModel(m_pVehicle->GetModelIndex());
   CVector bBoxMin = colModel->GetBoundBox().m_vecMin;
   CVector bBoxMax = colModel->GetBoundBox().m_vecMax;
-  CVehicleModelInfo *pModelInfo;
   CVector targetPos(0.0f, 0.0f, 0.0f);
   CVector carToPed = pPed->GetPosition() - m_pVehicle->GetPosition();
   float dot = DotProduct(carToPed, m_pVehicle->GetRight());
@@ -2618,7 +2617,6 @@ CTask *CTaskComplexPassObject::CreateFirstSubTask(CPed *pPed) {
 }
 
 CTask *CTaskComplexPassObject::ControlSubTask(CPed *pPed) {
-  int32 currTime;
   if (m_pPed) {
     if (m_timer.IsSet() && m_timer.IsOutOfTime()) {
       // the receiver takes the object from the passer's hand into its own right

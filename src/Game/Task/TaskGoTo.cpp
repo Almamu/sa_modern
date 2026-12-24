@@ -3046,7 +3046,6 @@ void CTaskComplexWanderCriminal::ScanForStuff(CPed *pPed) {
 }
 
 void CTaskComplexWanderCriminal::LookForCarsToSteal(CPed *pPed) {
-  const CVector &vPedPos = pPed->GetPosition();
   CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;

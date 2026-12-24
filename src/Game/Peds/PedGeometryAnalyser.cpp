@@ -587,7 +587,6 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
   route.Add(vTargetPos);
   if (route.GetSize() > 1) {
     const CVector &v0 = vStartPos2;
-    const CVector &v1 = route.Get(0);
     const CVector &v2 = route.Get(1);
     const int iSide0 = ComputeEntityHitSide(v0, entity);
     const int iSide2 = ComputeEntityHitSide(v2, entity);
@@ -1219,7 +1218,7 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped,
   ComputeEntityBoundingSphere(ped, entity, sphere);
   CVector w;
   w.FromSubtract(v2, v1);
-  const float fStartLength = w.NormaliseAndMag();
+  w.NormaliseAndMag();
   CVector vTmp1, vTmp2;
   if (!sphere.IntersectRay(v1, w, vTmp1, vTmp2))
     return true;
@@ -1231,8 +1230,6 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed &ped,
   bool bIntersection = true;
   fIntersectionLength = 0.0f;
   const float fTolerance = ms_fPedNominalRadius;
-  bool bStartIsInside = true;
-  bool bEndIsInside = true;
 
   int i;
   for (i = 0; i < 4; i++) {

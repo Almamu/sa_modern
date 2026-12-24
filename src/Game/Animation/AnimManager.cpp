@@ -434,7 +434,6 @@ void CAnimManager::CreateAnimAssocGroups() {
     RpClump *pClump = NULL;
     int32 modelId = ms_aAnimAssocDefinitions[i].associatedClumpId;
     if (modelId != -1) {
-      RwObject *pObj;
       pModelInfo = CModelInfo::GetModelInfo(modelId);
       pClump = (RpClump *)pModelInfo->CreateInstance();
       RpAnimBlendClumpInit(pClump);
@@ -501,11 +500,6 @@ void CAnimManager::LoadAnimFile(
   IFFBlockHeader dganblock;
   IFFBlockHeader block;
   char blockData[IFF_INFO_BLOCK_MAX_SIZE];
-  // size and animSize only add up RwStreamRead's results and are never read
-  // (DW_AT_const_value 0 in the DWARF; the columns of the reads,
-  // 10/11/15/16/17/19, are their 'size += ' and 'animSize += ' prefixes at each
-  // depth)
-  int32 size, animSize;
   int32 animIndex;
   bool bLoadThisAnimCompressed;
 
@@ -664,12 +658,11 @@ void CAnimManager::LoadAnimFile(
 
   ROUNDSIZE(anpkblock.size);
 
-  size = 0;
-  size += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+  RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
   ROUNDSIZE(block.size);
 
-  size += RwStreamRead(pStream, blockData, block.size);
+  RwStreamRead(pStream, blockData, block.size);
 
   CAnimBlock *pAnimBlock = GetAnimationBlock(blockData + sizeof(int32));
   if (!pAnimBlock) {
@@ -688,11 +681,11 @@ void CAnimManager::LoadAnimFile(
   animIndex = pAnimBlock->m_animIndex;
 
   for (int32 anim = 0; anim < pAnimBlock->m_numAnims; anim++) {
-    size += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+    RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
     ROUNDSIZE(block.size);
 
-    size += RwStreamRead(pStream, blockData, block.size);
+    RwStreamRead(pStream, blockData, block.size);
 
     CAnimBlendHierarchy *pAnim = &ms_aAnimations[animIndex++];
 
@@ -717,16 +710,15 @@ void CAnimManager::LoadAnimFile(
     pAnim->SetCompressed(bLoadThisAnimCompressed);
     pAnim->SetRunCompressed(false);
 
-    animSize = 0;
-    size += RwStreamRead(pStream, &dganblock, sizeof(IFFBlockHeader));
+    RwStreamRead(pStream, &dganblock, sizeof(IFFBlockHeader));
 
     ROUNDSIZE(dganblock.size);
 
-    animSize += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+    RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
     ROUNDSIZE(block.size);
 
-    animSize += RwStreamRead(pStream, blockData, block.size);
+    RwStreamRead(pStream, blockData, block.size);
 
     int32 iNumNodes = *(int32 *)blockData;
 
@@ -735,15 +727,15 @@ void CAnimManager::LoadAnimFile(
 
     for (int32 node = 0; node < iNumNodes; node++) {
 
-      animSize += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+      RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
       ROUNDSIZE(block.size);
 
-      animSize += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+      RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
       ROUNDSIZE(block.size);
 
-      animSize += RwStreamRead(pStream, blockData, block.size);
+      RwStreamRead(pStream, blockData, block.size);
 
       CIFFAnimData *pIFFAnimData = (CIFFAnimData *)blockData;
       CAnimBlendSequence *pAnimSeq = pAnim->GetAnimSequence(node);
@@ -756,7 +748,7 @@ void CAnimManager::LoadAnimFile(
       if (pIFFAnimData->NFrames) {
         bool hasScaleAndTranslation = false, hasTranslation = false;
 
-        animSize += RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
+        RwStreamRead(pStream, &block, sizeof(IFFBlockHeader));
 
         if (!strncmp(block.tag, "KRTS", 4)) {
           hasScaleAndTranslation = true;
@@ -777,7 +769,7 @@ void CAnimManager::LoadAnimFile(
             CIFFRTSKey key;
             CQuaternion q;
 
-            animSize += RwStreamRead(pStream, &key, sizeof(CIFFRTSKey));
+            RwStreamRead(pStream, &key, sizeof(CIFFRTSKey));
 
             q = CQuaternion(key.quatRotation);
             q.Invert();
@@ -801,7 +793,7 @@ void CAnimManager::LoadAnimFile(
             CIFFRTKey key;
             CQuaternion q;
 
-            animSize += RwStreamRead(pStream, &key, sizeof(CIFFRTKey));
+            RwStreamRead(pStream, &key, sizeof(CIFFRTKey));
 
             q = CQuaternion(key.quatRotation);
             q.Invert();
@@ -826,7 +818,7 @@ void CAnimManager::LoadAnimFile(
             CIFFRKey key;
             CQuaternion q;
 
-            animSize += RwStreamRead(pStream, &key, sizeof(CIFFRKey));
+            RwStreamRead(pStream, &key, sizeof(CIFFRKey));
 
             q = CQuaternion(key.quatRotation);
             q.Invert();

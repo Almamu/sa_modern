@@ -787,14 +787,8 @@ CPed *CTaskSimpleFight::FightHitPed(CPed *pPed, CPed *pHitPed,
     return NULL;
   }
 
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
   tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
   int32 nStrikeDamage = GetStrikeDamage(pPed);
-  // Android's (its DWARF has it with no location): unused, but it reads
-  // vecDelta, so FightStrike keeps vecDelta's stores and its frame (cl records
-  // how a function in the file uses each pointer or reference parameter)
-  CVector vecStrikePos = vecHitPoint + vecDelta;
   m_nContinueStrike = -1;
 
   int nDirn =
@@ -996,8 +990,6 @@ uint8 CTaskSimpleFight::FightStrike(CPed *pPed, CVector &vec) {
   uint8 nColPieceType = 0;
   uint8 nSwingMissed = true;
   float fSphereDist = 0.0f, fBoundCentreDist = 0.0f;
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
   tMeleeComboSet &currentCombo = m_aComboData[m_nComboSet - MCOMBO_UNARMED_1];
 
   CMatrix matTestPoint;
@@ -1368,9 +1360,6 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed) {
   }
 
   if (m_pTargetEntity == NULL && pPed->IsPlayer()) {
-    // bDeadPed and bLivePed are unused: libGTASA's DWARF (1734/1735, const 0)
-    bool8 bDeadPed = false;
-    bool8 bLivePed = false;
     float fHeading = 0.0f;
     float fHeadingDiff = 0.0f;
     CVector vecDelta;
@@ -3605,8 +3594,8 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed) {
       m_pAnim->SetFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
     }
   } else if (!pPed->IsPlayer() && (CGeneral::GetRandomNumber() & 1) == 0) {
-    // nTime is never used, so only the rand() call is left
-    uint32 nTime = CGeneral::GetRandomNumberInRange(1000, 3000);
+    // PC draws a random number here and doesn't use it
+    CGeneral::GetRandomNumberInRange(1000, 3000);
   } else {
     switch (m_nDirn) {
     case 1:
@@ -4699,9 +4688,6 @@ CTask *CTaskComplexKillPedOnFootMelee::CreateFirstSubTask(CPed *pPed) {
   g_InterestingEvents.Add(CInterestingEvents::EFistFight, pPed);
   m_bNewTarget = false;
   CTask *pFirstSubTask;
-  CPlayerPed *pPlayerPed; // unused: the DWARF has it with no location
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
   if (m_pTargetPed == NULL)
     return NULL;
   CalculateSearchPositionAndRanges(pPed);
@@ -4874,7 +4860,6 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateFirstSubTask(CPed *pPed) {
   CVector vecToTarget = m_pTargetPed->GetPosition() - pPed->GetPosition();
   float CurrentDist = vecToTarget.Magnitude();
   bool bPlayerHasRangeWeapon = !m_pTargetPed->GetWeapon()->IsTypeMelee();
-  float WeaponRange; // unused: the DWARF has it with no location
   if (!pPed->m_nPedFlags.bStayInSamePlace &&
       (CGeneral::GetRandomNumber() & 1) &&
       m_nCompetence > CTaskComplexKillPedOnFoot::COMPETENCE_CRAP &&
@@ -4958,7 +4943,6 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed) {
   float WeaponRange = pWeaponInfo->GetTargetRange();
   float CurrentDist =
       (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude();
-  bool bLOSBlocked = false;
   bool bNeedToMoveInCloser = false;
   switch (m_pSubTask->GetTaskType()) {
   case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING:
@@ -5307,8 +5291,6 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed) {
       switch (m_pSubTask->GetTaskType()) {
       case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY: {
         bool bStopAndAttack = false;
-        bool bInLeaderFiringLine =
-            false; // unused: libGTASA's DWARF (7350, const 0)
         if (!pPed->m_nPedFlags.bStayInSamePlace &&
             (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude() <
                 pWeaponInfo->GetTargetRange() * 0.5f) {
@@ -5554,8 +5536,6 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateSubTask(int iSubTaskType,
 }
 
 bool CTaskComplexKillPedOnFootArmed::LineOfSightClearForAttack(CPed *pPed) {
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
   uint32 nTimePeriod = KILL_PED_ARMED_LOS_CHECK_PERIOD;
   float fMoveDistSqr = KILL_PED_ARMED_LOS_MOVE_DIST_SQR;
   if (pPed->GetAreaCode() != AREA_MAIN_MAP ||
@@ -6426,7 +6406,6 @@ CTask *CTaskComplexDestroyCar::CreateNextSubTask(CPed *pPed) {
 CTask *CTaskComplexDestroyCar::CreateFirstSubTask(CPed *pPed) {
   m_bNewTarget = false;
   CTask *pFirstSubTask;
-  float fDistanceToTarget; // unused: the DWARF has it with no location
   if (m_pTargetVehicle == NULL)
     return CreateSubTask(CTaskTypes::TASK_FINISHED, NULL);
   if (pPed->m_pMyVehicle && pPed->m_nPedFlags.bInVehicle)
@@ -6560,8 +6539,6 @@ bool CTaskComplexDestroyCarMelee::MakeAbortable(CPed *pPed, const int iPriority,
 CTask *CTaskComplexDestroyCarMelee::CreateFirstSubTask(CPed *pPed) {
   CTask *pFirstSubTask;
   m_bNewTarget = false;
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
   CalculateSearchPositionAndRanges(pPed);
   if ((m_pTargetVehicle->GetPosition() - pPed->GetPosition()).MagnitudeSqr() >
       m_fArriveRange * m_fArriveRange) {
@@ -6797,9 +6774,6 @@ CTask *CTaskComplexDestroyCarArmed::CreateFirstSubTask(CPed *pPed) {
     return NULL;
   m_bNewTarget = false;
   CTask *pFirstSubTask;
-  CPlayerPed *pPlayerPed; // unused: the DWARF has it with no location
-  CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-      pPed->GetWeapon()->GetWeaponType(), pPed->GetWeaponSkill());
   CalculateSearchPositionAndRanges(pPed);
   if (m_fDistanceToTarget > m_fArriveRange) {
     if (!pPed->m_nPedFlags.bStayInSamePlace) {

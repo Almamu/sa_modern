@@ -68,7 +68,6 @@ CTask *CTaskInteriorBeInHouse::ControlSubTask(CPed *pPed) { return m_pSubTask; }
 void CTaskInteriorBeInHouse::GetInfoForPedToUse(CPed *pPed, int32 *pTime) {
   int32 probInBed;
   int32 probInChair;
-  int32 probAtSink = 0; // unused: libGTASA's DWARF (165, const 0)
 
   if (CPedType::IsGangType(pPed->GetPedType())) {
     probInBed = 0;

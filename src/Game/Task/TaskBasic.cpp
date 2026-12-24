@@ -1452,7 +1452,8 @@ CTask *CTaskComplexSunbathe::CreateNextSubTask(CPed *pPed) {
 }
 
 CTask *CTaskComplexSunbathe::CreateFirstSubTask(CPed *pPed) {
-  int32 rand = CGeneral::GetRandomNumber();
+  // PC draws a random number here and doesn't use it
+  CGeneral::GetRandomNumber();
 
   if (pPed->GetPedType() == PEDTYPE_CIVFEMALE)
     m_SunbatherType = (eSunbatherType)(SUNBATHER_FEMALE_1 +
@@ -2394,33 +2395,13 @@ CTask *CTaskComplexUsePairedAttractor::CreateSubTask(const int iSubTaskType,
     pSubTask = new CTaskComplexUseScriptedAttractor(m_pPedAttractor);
     break;
   case CTaskTypes::TASK_COMPLEX_ATTRACTOR_PARTNER_WAIT: {
-    if (m_bIsLeader)
-      pSubTask = new CTaskComplexAttractorPartnerWait(m_bIsLeader,
-                                                      m_pCurrentEffectPair);
-    else {
-      CTask *pPartnerTask =
-          m_pPartnerPed->GetPedIntelligence()->FindTaskActiveByType(
-              CTaskTypes::TASK_COMPLEX_USE_PAIRED_ATTRACTOR);
-      CTaskComplexUsePairedAttractor *pPartnerTaskWaitForAttractorPartner =
-          (CTaskComplexUsePairedAttractor *)pPartnerTask;
-      pSubTask = new CTaskComplexAttractorPartnerWait(m_bIsLeader,
-                                                      m_pCurrentEffectPair);
-    }
+    pSubTask =
+        new CTaskComplexAttractorPartnerWait(m_bIsLeader, m_pCurrentEffectPair);
     break;
   }
   case CTaskTypes::TASK_COMPLEX_USE_ATTRACTOR_PARTNER: {
-    if (m_bIsLeader)
-      pSubTask = new CTaskComplexUseAttractorPartner(m_bIsLeader,
-                                                     m_pCurrentEffectPair);
-    else {
-      CTask *pPartnerTask =
-          m_pPartnerPed->GetPedIntelligence()->FindTaskActiveByType(
-              CTaskTypes::TASK_COMPLEX_USE_PAIRED_ATTRACTOR);
-      CTaskComplexUsePairedAttractor *pPartnerTaskWaitForAttractorPartner =
-          (CTaskComplexUsePairedAttractor *)pPartnerTask;
-      pSubTask = new CTaskComplexUseAttractorPartner(m_bIsLeader,
-                                                     m_pCurrentEffectPair);
-    }
+    pSubTask =
+        new CTaskComplexUseAttractorPartner(m_bIsLeader, m_pCurrentEffectPair);
     break;
   }
   case CTaskTypes::TASK_FINISHED:
@@ -3024,7 +3005,6 @@ CTask *CTaskSimpleIKPointArm::Clone() const {
 
 bool8 CTaskSimpleIKPointArm::CreateIKChain(CPed *pPed) {
   m_pivotBoneTag = BONETAG_NECK;
-  RwV3d dir; // unused: libGTASA's DWARF declares it here, with no location
   int32 slotId;
   if (m_armId == 0)
     slotId = 1;
@@ -3575,7 +3555,6 @@ bool CTaskSimpleWaitUntilLeaderAreaCodesMatch::ProcessPed(CPed *pPed) {
 }
 
 CTask *CScriptedBrainTaskStore::SetTask(CPed *pPed, CTask *pTask) {
-  bool bFound = false;
   int iFreeSlot = -1;
   int i;
   for (i = 0; i < MAX_SCRIPTED_BRAIN_STORE_SIZE; i++) {

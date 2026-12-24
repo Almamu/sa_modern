@@ -665,13 +665,6 @@ RwTexture *gpWhiteTexture;
 
 bool CVehicleModelInfo::ms_lightsOn[4];
 
-// real name unknown: three unread dwords of PC's (b4e694-b4e6a0) between
-// ms_pLightsOnTexture and gDefaultFindCB in the zero-initialised run, which
-// libGTASA's unit doesn't have (cl keeps an unread static with an initialiser)
-static int32 vehicleModelInfoUnreferencedWord1 = 0;
-static int32 vehicleModelInfoUnreferencedWord2 = 0;
-static int32 vehicleModelInfoUnreferencedWord3 = 0;
-
 static RwTextureCallBackFind gDefaultFindCB = NULL;
 
 static int32 wheelIds[4] = {CAR_WHEEL_LF, CAR_WHEEL_LR, CAR_WHEEL_RF,
@@ -694,17 +687,6 @@ static int32 wheelIds[4] = {CAR_WHEEL_LF, CAR_WHEEL_LR, CAR_WHEEL_RF,
 #define MATERIAL_WORD u_native
 
 static u_native gStoredMaterials[768];
-
-// Android's, which its FindEditableMaterialList keeps the most of; PC's
-// doesn't, so nothing reads them, but the original has their five dwords
-// (b4e6a4-b4e6b8) in the zero-initialised run, between gDefaultFindCB and
-// pMatFxIdentityFrame as Android's definitions are. cl drops an unread static
-// without an initialiser, and keeps one with.
-static int32 maxNumMat1 = 0;
-static int32 maxNumMat2 = 0;
-static int32 maxNumMat3 = 0;
-static int32 maxNumMat4 = 0;
-static int32 maxNumDirt = 0;
 
 static RwFrame *pMatFxIdentityFrame = NULL;
 static float fEnvMapCoefficient = 0.25f;
@@ -986,8 +968,6 @@ RpAtomic *CVehicleModelInfo::HideDamagedAtomicCB(RpAtomic *pAtomic,
 
 RpAtomic *CVehicleModelInfo::HideAllComponentsAtomicCB(RpAtomic *pAtomic,
                                                        void *pData) {
-  RwFrame *pFrame = RpAtomicGetFrame(
-      pAtomic); // unused: libGTASA's DWARF declares it here, with no location
 
   if (CVisibilityPlugins::GetAtomicId(pAtomic) & (uint32)(u_native)pData)
     rwObjectSetFlags(pAtomic, 0);
@@ -1934,7 +1914,6 @@ int32 CVehicleModelInfo::GetWheelUpgrade(int32 wheelClass, int32 index) {
 void CVehicleModelInfo::DeleteVehicleColourTextures() {}
 
 void CVehicleModelInfo::LoadEnvironmentMaps() {
-  char *environmentMapNames[6];
 
   int32 particleTxdId = CTxdStore::FindTxdSlot("particle");
 
@@ -2186,8 +2165,6 @@ void CVehicleModelInfo::ReduceMaterialsInVehicle() {
 
   // timing left over from development: nothing reads it
   time = CTimer::GetCurrentTimeInCycles() - time;
-
-  float timef = (float)time / CTimer::GetCyclesPerMillisecond();
 
   _rpMaterialListDeinitialize(&matList);
 

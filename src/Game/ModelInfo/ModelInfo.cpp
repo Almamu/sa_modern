@@ -381,8 +381,6 @@ int32 CModelInfo::IsVehicleModelType(int32 index) {
   if (index >= NUM_MODEL_INFOS)
     return -1;
 
-  CVehicleModelInfo
-      *pVehicleInfo; // unused: libGTASA's DWARF has it with no location
   CBaseModelInfo *pBaseInfo = GetModelInfo(index);
 
   if (pBaseInfo == NULL)

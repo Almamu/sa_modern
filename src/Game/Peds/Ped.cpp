@@ -1461,13 +1461,9 @@ void CPed::CalculateNewVelocity() {
 }
 
 float CPed::WorkOutHeadingForMovingFirstPerson(float CurrentHeading) {
-  bool WalkingForwards = false;  // unused
-  bool WalkingBackWards = false; // unused
 
   if (!IsPlayer() || !GetPlayerData())
     return 0.0f;
-
-  CPlayerPed *pPlayerPed = (CPlayerPed *)this;
 
   float fStickX, fStickY;
   fStickX = CPad::GetPad(0)->GetPedWalkLeftRight();
@@ -1634,10 +1630,6 @@ void CPed::ProcessBuoyancy() {
   CVector CentreOfBuoyancy;
   CVector BuoyancyForce;
 
-  static uint32 nGenerateRaindrops = 0;
-
-  static uint32 nGenerateWaterCircles = 0;
-
   if (m_nPedFlags.bInVehicle)
     return;
 
@@ -1677,20 +1669,8 @@ void CPed::ProcessBuoyancy() {
       }
     }
 
-    const float COLOR_SCALE = 0.5f;
-    uint8 Red = (int32)((CTimeCycle::GetAmbientRed() +
-                         CTimeCycle::GetDirectionalRed() * COLOR_SCALE) *
-                        127.5f);
-    uint8 Green = (int32)((CTimeCycle::GetAmbientGreen() +
-                           CTimeCycle::GetDirectionalGreen() * COLOR_SCALE) *
-                          127.5f);
-    uint8 Blue = (int32)((CTimeCycle::GetAmbientBlue() +
-                          CTimeCycle::GetDirectionalBlue() * COLOR_SCALE) *
-                         127.5f);
-    uint8 Alpha = CGeneral::GetRandomNumberInRange(48, 96);
-    // RV: libGTASA declares unused CRGBA dummyColor (DWARF line 2728);
-    // declared, it calls PC's out-of-line CRGBA::CRGBA(r, g, b, a) (7170c0),
-    // and PC's code here makes no such call, so PC's source didn't have it
+    // PC draws a random number here and doesn't use it
+    CGeneral::GetRandomNumberInRange(48, 96);
 
     if (!m_nPhysicalFlags.bForceFullWaterCheck && m_vecMoveSpeed.z < -0.01f) {
       float waterLevel;
@@ -2226,11 +2206,6 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
                   0.0f)) &&
             !bDownwardCollision) {
           if (m_fHitHeadHeight < PED_NO_HIT_HEAD_HEIGHT) {
-            // the DWARF declares fOldZ here (Ped.cpp:3814, no location),
-            // unused; it matches with Android's m_vecPosition reads below (with
-            // GetPosition() there, two float slots of the slope branch's x * x
-            // + y * y swap, 4 bytes)
-            float fOldZ = GetMatrix().GetTranslate().z;
             if (aLegColPoints[0].m_vecPosition.z + fTopOfCol + 1.0f >
                 m_fHitHeadHeight) {
               vecHitHead_LegNormal = aLegColPoints[0].GetNormal();
@@ -2631,8 +2606,8 @@ void CPed::DoFootLanded(bool left, bool8 doWobble) {
   if (m_nPhysicalFlags.bIsInWater) {
     CVector pedPos = GetPosition();
     float waterHeight;
-    bool bWaterFound = CWaterLevel::GetWaterLevel(
-        pedPos.x, pedPos.y, pedPos.z + 1.5f, &waterHeight, true, NULL);
+    CWaterLevel::GetWaterLevel(pedPos.x, pedPos.y, pedPos.z + 1.5f,
+                               &waterHeight, true, NULL);
     CVector ripplePos = pedPos + m_vecMoveSpeed * CTimer::GetTimeStep() * 2.0f;
     ripplePos.z = waterHeight;
 
@@ -2666,7 +2641,6 @@ void CPed::PlayFootSteps() {
   CAnimBlendAssociation *pAnim =
       RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject);
   CAnimBlendAssociation *pWalk = NULL;
-  CAnimBlendAssociation *pSkid = NULL;
   float partialBlend = 0.0f;
   float walkcycleBlend = 0.0f;
 
@@ -2722,19 +2696,9 @@ void CPed::PlayFootSteps() {
       rightFootLanded += 0.2f;
     }
 
-    float rightFootDown;
-
     if (bThisPedIsSkater) {
-      // RV: libGTASA declares unused CRGBA colSand (DWARF line 4877); declared,
-      // it calls PC's out-of-line CRGBA::CRGBA(r, g, b, a) (7170c0), and PC's
-      // code here makes no such call, so PC's source didn't have it
       CVector vec;
       float leftFootDown;
-      // unused: the DWARF lists them (lines 4880 and 4881, static locals at the
-      // function's scope, LLVM 5's place for a block's statics) with no
-      // location and no value
-      static float fWalkLeft;
-      static float fWalkRight;
 
       if (pWalk->GetAnimId() == ANIM_STD_WALK)
         leftFootDown = 8.0f / 15.0f;
@@ -3493,7 +3457,6 @@ bool CPed::DoGunFlash(int32 nDuration, bool bLHand) {
   {
     float fAngle = CGeneral::GetRandomNumberInRange(-360.0f, 360.0f);
     RwMatrix *pFlashMatrix = RwFrameGetMatrix(m_pWeaponFlashFrame);
-    RwV3d vPos;
 
     RwMatrixRotate(pFlashMatrix, &CPedIK::XaxisIK, fAngle, rwCOMBINEPRECONCAT);
   }
@@ -4010,11 +3973,8 @@ void CPed::PreRenderAfterTest() {
       !m_nPedFlags.bInVehicle && CGame::currArea == AREA_MAIN_MAP &&
       GetPosition().z < 900.0f && !CCullZones::CamNoRain()) {
     const float CAM_DISTANCE_NOT_VISIBLE = 25.0f;
-    const float CAM_DISTANCE_NOT_VISIBLE_SNIPER = 50.0f;
 
     float fCamDistance = (TheCamera.GetPosition() - GetPosition()).Magnitude();
-
-    bool32 bVisibleForCamera = FALSE;
 
     if (fCamDistance < CAM_DISTANCE_NOT_VISIBLE) {
       CPedModelInfo *pModelInfo =
@@ -4462,7 +4422,6 @@ void CPed::SetPedPositionInCar() {
   CVector vecFinalPosition;
   CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
       m_pMyVehicle->GetModelIndex());
-  bool bFoundOldAnim = false; // unused: libGTASA's DWARF (8535, const 0)
 
   CMatrix Matrix(m_pMyVehicle->GetMatrix());
   CMatrix Matrix2;

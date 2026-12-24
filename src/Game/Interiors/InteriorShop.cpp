@@ -162,14 +162,7 @@ int32 Interior_c::Shop_GetRandomUnitType() {
 }
 
 void Interior_c::Shop_FurnishCeiling() {
-  // the original's body left no code, only these locals in the DWARF
-  Furniture_c *pFurn;
-
-  int32 left = 0; // unused (libGTASA's DWARF: const 0)
-  int32 right;
-
-  int32 bottom = 0; // unused
-  int32 top;
+  // the original's body is empty
 }
 
 void Interior_c::Shop_AddShelfInfo(int32 tileX, int32 tileY, int32 dir) {
@@ -189,7 +182,6 @@ void Interior_c::Shop_FurnishEdges() {
   int32 left = 0;
   int32 right = m_box->m_width - 1;
 
-  int32 bottom = 0;
   int32 top = m_box->m_depth - 1;
 
   int32 currX, currY, unitType;

@@ -270,78 +270,19 @@ void *CMemoryHeap::Realloc(void *pMem, size_t size) {
 
 void CMemoryHeap::PrintMemoryLeaks() {}
 
-void CMemoryHeap::IntegrityCheck() const {
-  HeapFreeBlockDesc *pFreeBlock = m_startFreeBlock.m_pNextFreeBlock;
-  HeapBlockDesc *pBlock;
-  int32 freeListSize = 0;
-  int32 freeListCount = 0;
-  int32 size = 0, count = 0;
-  int32 allocatedSize = 0;
-  int32 allocatedSize2 = 0;
-  int32 numBlocks = 0, numBlocks2 = 0;
-  int32 i;
-  int32 blockMemUsed[HEAP_NUM_MEM_IDS];
-
-  // totals the free lists and the heap's blocks (walked forwards, then back
-  // through m_pPrevBlock); nothing checks them in this build
-
-  while (pFreeBlock != &m_endFreeBlock) {
-    freeListSize += pFreeBlock->hb.blockSize;
-    freeListCount++;
-    pFreeBlock = pFreeBlock->m_pNextFreeBlock;
-  }
-
-  if (m_pCommonSizes) {
-    for (int32 i = 0; i < NUM_COMMON_SIZES; i++) {
-      HeapFreeBlockDesc *pFreeBlock =
-          m_pCommonSizes[i].m_startBlock.m_pNextFreeBlock;
-      while (pFreeBlock != &m_pCommonSizes[i].m_endBlock) {
-        freeListSize += pFreeBlock->hb.blockSize;
-        freeListCount++;
-        pFreeBlock = pFreeBlock->m_pNextFreeBlock;
-      }
-    }
-  }
-
-  for (i = 0; i < HEAP_NUM_MEM_IDS; i++)
-    blockMemUsed[i] = 0;
-
-  pBlock = (HeapBlockDesc *)m_pHeap;
-  while (pBlock != m_pHeapEnd) {
-    size = (int32)(pBlock->blockSize + sizeof(HeapBlockDesc));
-    if (pBlock->isAllocated) {
-      allocatedSize += size;
-      numBlocks++;
-      if (pBlock->refId != -1)
-        blockMemUsed[pBlock->refId] +=
-            pBlock->blockSize + sizeof(HeapBlockDesc);
-    } else
-      count++;
-    pBlock = GetNextHeapBlock(pBlock);
-  }
-
-  // back from the end marker, which the forward walk stopped at
-  pBlock = m_pHeapEnd;
-  while (pBlock->m_pPrevBlock) {
-    pBlock = pBlock->m_pPrevBlock;
-    if (pBlock->isAllocated) {
-      allocatedSize2 += pBlock->blockSize;
-      numBlocks2++;
-    }
-  }
-}
+// PC's walks the free lists and the heap's blocks (forwards, then back through
+// m_pPrevBlock) and totals them, but checks and reports nothing
+void CMemoryHeap::IntegrityCheck() const {}
 
 int32 CMemoryHeap::GetSizeOfHoles() const {
   HeapFreeBlockDesc *pBlock = m_startFreeBlock.m_pNextFreeBlock;
   int32 size = 0;
-  int32 count = 0;
 
   // the ordered free list's last block, the largest, isn't a hole; PC tests the
   // next block first
   while (pBlock->m_pNextFreeBlock != &m_endFreeBlock &&
          pBlock != &m_endFreeBlock) {
     size += pBlock->hb.blockSize;
-    count++;
     pBlock = pBlock->m_pNextFreeBlock;
   }
 
@@ -350,7 +291,6 @@ int32 CMemoryHeap::GetSizeOfHoles() const {
       pBlock = m_pCommonSizes[i].m_startBlock.m_pNextFreeBlock;
       while (pBlock != &m_pCommonSizes[i].m_endBlock) {
         size += pBlock->hb.blockSize;
-        count++;
         pBlock = pBlock->m_pNextFreeBlock;
       }
     }
@@ -360,7 +300,6 @@ int32 CMemoryHeap::GetSizeOfHoles() const {
 }
 
 void CMemoryHeap::ParseHeap() const {
-  HeapFreeBlockDesc *pFreeBlock;
   HeapBlockDesc *pBlock;
   int32 size;
   int32 totalSize = 0;
@@ -502,7 +441,6 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align) {
     int32 alignedSize =
         (int32)((uint8 *)pMem - (uint8 *)pMemAlign + pBlock->blockSize);
     uint8 *pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb);
-    int32 offset;
 
     alignedSize &= ~(align - 1);
 

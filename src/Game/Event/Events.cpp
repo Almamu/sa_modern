@@ -1456,10 +1456,6 @@ bool CEventDamage::AffectsPed(CPed *pPed) const {
     CVector vDiff;
     vDiff.FromSubtract(((CEntity *)m_pInflictor)->GetPosition(),
                        pPed->GetPosition());
-    // The DWARF lists fDist here (line 2433, before fLightLevel) with no
-    // location: a dead value, so the dot product below is tested directly. Its
-    // initialiser is unconfirmed.
-    const float fDist = vDiff.Magnitude();
     vDiff.Normalise();
     float fLightLevel =
         pPed->GetPedIntelligence()->CanSeeEntityWithLights(m_pInflictor, false);
@@ -1504,9 +1500,6 @@ bool CEventDamage::AffectsPedGroup(CPedGroup *pPedGroup) const {
         CVector vDiff;
         vDiff.FromSubtract(((CEntity *)m_pInflictor)->GetPosition(),
                            pPed->GetPosition());
-        const float fDist =
-            vDiff.Magnitude(); // unused: libGTASA's DWARF declares it here,
-                               // with no location
         vDiff.Normalise();
         float fLightLevel = pPed->GetPedIntelligence()->CanSeeEntityWithLights(
             m_pInflictor, false);
@@ -3244,10 +3237,6 @@ bool CEventGunAimedAt::IsCriminalEvent() const {
 
 void CEventGunAimedAt::ReportCriminalEvent(CPed *pPed) const {
   if (IsCriminalEvent()) {
-    // the DWARF declares this unused local (5710, no location); libGTASA has
-    // the call on its line at column 26
-    bool bPoliceDontCare =
-        CPedType::PoliceDontCareAboutCrimesAgainstPedType(pPed->GetPedType());
   }
 }
 
@@ -3401,15 +3390,11 @@ bool CEventLeaderEnteredCarAsDriver::AffectsPedGroup(
     return false;
   if (!pPedGroup->m_followLeader)
     return false;
-  // bEveryoneInCar and bFollowerUsingCar are never updated: libGTASA's DWARF
-  // has them as constants
   const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
-  bool bEveryoneInCar = true;
   int i;
   for (i = 0; i < CPedGroupMembership::LEADER; i++) {
     CPed *pFollower = membership.GetMember(i);
     if (pFollower) {
-      bool bFollowerUsingCar = false;
       if (!pFollower->m_nPedFlags.bInVehicle ||
           pFollower->m_pMyVehicle != m_pVehicle ||
           pFollower->GetPedIntelligence()

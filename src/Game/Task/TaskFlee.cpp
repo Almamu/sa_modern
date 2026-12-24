@@ -76,7 +76,6 @@ CTask *CTaskComplexFleePoint::CreateFirstSubTask(CPed *pPed) {
 
 CTask *CTaskComplexFleePoint::CreateNextSubTask(CPed *pPed) {
   CTask *pSubTask = NULL;
-  const int iType = m_pSubTask->GetTaskType();
   switch (m_pSubTask->GetTaskType()) {
   case CTaskTypes::TASK_COMPLEX_LEAVE_ANY_CAR:
     ComputeTargetPoint(pPed);
@@ -327,7 +326,6 @@ void CTaskComplexSmartFleePoint::SetDefaultTaskWanderDir(CPed *pPed) const {
 }
 
 UINT8 CTaskComplexSmartFleePoint::ComputeFleeDir(CPed *pPed) const {
-  UINT8 iFleeDir; // unused: libGTASA's DWARF declares it here, with no location
   return CGeneral::GetNodeHeadingFromVector(
       pPed->GetPosition().x - m_vFleePos.x,
       pPed->GetPosition().y - m_vFleePos.y);
@@ -492,7 +490,6 @@ CTask *CTaskComplexSmartFleeEntity::CreateSubTask(const int iSubTaskType) {
 CTask *CTaskComplexSmartFleeEntity::CreateNextSubTask(CPed *pPed) {
   CTask *pNextSubTask = NULL;
   if (m_pFleeEntity == NULL) {
-    const int iSubTaskType = m_pSubTask->GetTaskType();
     switch (m_pSubTask->GetTaskType()) {
     case CTaskTypes::TASK_COMPLEX_SMART_FLEE_POINT:
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
@@ -500,7 +497,6 @@ CTask *CTaskComplexSmartFleeEntity::CreateNextSubTask(CPed *pPed) {
       break;
     }
   } else {
-    const int iSubTaskType = m_pSubTask->GetTaskType();
     switch (m_pSubTask->GetTaskType()) {
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
       pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_SMART_FLEE_POINT);
@@ -516,8 +512,6 @@ CTask *CTaskComplexSmartFleeEntity::CreateNextSubTask(CPed *pPed) {
 // two CreateSubTask calls, which cl merges: written once, the shared call sets
 // ecx after the push, not before
 CTask *CTaskComplexSmartFleeEntity::CreateFirstSubTask(CPed *pPed) {
-  CTask *pTask; // unused: libGTASA's DWARF declares it here (L855) with no
-                // location
   if (m_pFleeEntity == NULL)
     return NULL;
   g_InterestingEvents.Add(CInterestingEvents::EPanickedPed, pPed);

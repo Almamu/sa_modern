@@ -501,11 +501,9 @@ void CProjectileInfo::Update() {
         pProj->m_fElasticity = 0.03f;
 
       {
-        CVector vecTestPos = pProj->GetPosition();
 
         if (pProjInfo->m_eProjectileType == WEAPONTYPE_TEARGAS) {
           {
-            float fx, fy, fz;
 
             // the gas chokes peds once the canister has been out 2.5 s (it
             // lasts 20 s, AddProjectile) PC: `GetTimeInMilliseconds() >
@@ -535,7 +533,6 @@ void CProjectileInfo::Update() {
             pProjInfo->m_eProjectileType == WEAPONTYPE_ROCKET_HS) {
           FxPrtMult_c fxMults(0.3f, 0.3f, 0.3f, 0.3f, 0.5f, 1.0f, 0.08f);
           CVector moveVec = pProj->m_vecMoveSpeed * CTimer::GetTimeStep();
-          float rocketSpeed = moveVec.Magnitude();
           // A fix of PC's own frame-rate dependence (#4956): a rocket's trail,
           // one particle a metre of this frame's flight and at least one a
           // frame in PC, is PC's count for a 25 fps frame's flight here, shared

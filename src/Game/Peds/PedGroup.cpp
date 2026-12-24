@@ -423,7 +423,6 @@ void CPedGroupDefaultTaskAllocatorFollowLimited::AllocateDefaultTasks(
 
 void CPedGroupDefaultTaskAllocatorStandStill::AllocateDefaultTasks(
     CPedGroup *pPedGroup, CPed *pPed) const {
-  const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
   CPedGroupIntelligence *pGroupIntelligence = pPedGroup->GetGroupIntelligence();
   int i;
   for (i = 0; i < CPedGroupMembership::LEADER; i++) {
@@ -1233,7 +1232,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(
   const int iGroupTaskType = rEventLeaderEnteredCar.GetResponseTaskType();
   const int iSequenceTaskID = pIntelligence->GetGroupSequenceTaskID();
 
-  const int iNoOfMembers = membership.CountMembersExcludingLeader();
   CPed *pLeader = membership.GetLeader();
   if (pLeader == NULL) {
     return NULL;
@@ -1504,8 +1502,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnterExit(
   CTaskAllocator *pAllocator = NULL;
   CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
   const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
-  const CEventLeaderEntryExit &rEventAreaCode =
-      (const CEventLeaderEntryExit &)rEvent;
 
   CPed *pLeader = membership.GetLeader();
   if (!pLeader)
@@ -1530,7 +1526,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnterExit(
 CTaskAllocator *CGroupEventHandler::ComputeResponsePedThreat(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventAcquaintancePed &rEventPedThreat =
       (const CEventAcquaintancePed &)rEvent;
@@ -1577,7 +1572,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePedThreat(
 CTaskAllocator *CGroupEventHandler::ComputeResponsePedFriend(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventAcquaintancePed &rEventPedFriend =
       (const CEventAcquaintancePed &)rEvent;
@@ -1612,7 +1606,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePedFriend(
 CTaskAllocator *CGroupEventHandler::ComputeResponseSeenCop(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventSeenCop &rEventSeenCop = (const CEventSeenCop &)rEvent;
   const int iGroupTaskType = rEventSeenCop.GetResponseTaskType();
@@ -1640,7 +1633,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseSeenCop(
 CTaskAllocator *CGroupEventHandler::ComputeResponseSexyPed(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventSexyPed &rEventSexyPed = (const CEventSexyPed &)rEvent;
   const int iGroupTaskType = rEventSexyPed.GetResponseTaskType();
@@ -1674,7 +1666,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseSexyPed(
 CTaskAllocator *CGroupEventHandler::ComputeResponseGunAimedAt(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   CEventGunAimedAt &rEventGunAimedAt = (CEventGunAimedAt &)rEvent;
   CEntity *pInflictor = rEventGunAimedAt.GetSourceEntity();
@@ -1715,7 +1706,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseGunAimedAt(
 CTaskAllocator *CGroupEventHandler::ComputeResponseShotFired(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventGunShot &rEventGunShot = (const CEventGunShot &)rEvent;
   const int iGroupTaskType = rEventGunShot.GetResponseTaskType();
@@ -1744,7 +1734,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseShotFired(
 CTaskAllocator *CGroupEventHandler::ComputeResponseDraggedOutCar(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventDraggedOutCar &rEventDragged =
       (const CEventDraggedOutCar &)rEvent;
@@ -1785,7 +1774,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseDraggedOutCar(
 CTaskAllocator *CGroupEventHandler::ComputeResponseDamage(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   CEventDamage &rEventDamage = (CEventDamage &)rEvent;
   const int iGroupTaskType = rEventDamage.GetResponseTaskType();
@@ -1830,7 +1818,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseDamage(
 CTaskAllocator *CGroupEventHandler::ComputeResponseVehicleDamage(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = NULL;
-  CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
   const CEventVehicleDamage &rEventDamage = (const CEventVehicleDamage &)rEvent;
   const int iGroupTaskType = rEventDamage.GetResponseTaskType();
@@ -1892,7 +1879,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePlayerCommand(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   const CEventPlayerCommandToGroup &rEventPlyrCommand =
       (const CEventPlayerCommandToGroup &)rEvent;
-  const int iGroupTaskType = rEventPlyrCommand.GetResponseTaskType();
   CPed *pSourcePed = rEventPlyrCommand.GetSourcePed();
   const int iCommandType = rEventPlyrCommand.GetCommandType();
 
@@ -1944,8 +1930,6 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseGather(
 CTaskAllocator *CGroupEventHandler::ComputeResponseDanger(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   const CEventDanger &eventDanger = (const CEventDanger &)rEvent;
-  const int iGroupTaskType =
-      eventDanger.GetResponseTaskType(); // unused: the switch reads it again
   CEntity *pSourceEntity = eventDanger.GetSourceEntity();
 
   if (!pSourceEntity || !pSourceEntity->GetIsTypePed()) {
@@ -2155,8 +2139,8 @@ CTaskAllocator *CGroupEventHandler::ComputeFleePedResponse(
     for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++) {
       CPed *pMember = membership.GetMember(i);
       if (pMember) {
-        // the result isn't used (the DWARF gives the range: 3000, 6000)
-        const int32 time = CGeneral::GetRandomNumberInRange(3000, 6000);
+        // PC draws a random number here and doesn't use it
+        CGeneral::GetRandomNumberInRange(3000, 6000);
         CTaskComplexSmartFleeEntity task(
             pThreatPed, false, 60.0f, 10000,
             CTaskComplexSmartFleeEntity::ms_iEntityPosCheckPeriod,

@@ -461,8 +461,6 @@ bool InteriorManager_c::Update() {
     pInteriorGroup = pNextItem;
   }
 
-  CBuildingPool &buildingPool = CPools::GetBuildingPool();
-
   for (int32 i = 0; i < numVisible2dEffects; i++) {
     if (visibleEffects[i].culled)
       continue;

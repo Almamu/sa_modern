@@ -793,7 +793,6 @@ LOOK_AT:
     targetOnGround = ((CPed *)currTarget)->m_nPedFlags.bFallenDown ||
                      ((CPed *)currTarget)->GetPedState() == PED_DEAD;
 
-  bool8 abortIK = false; // unused: libGTASA's DWARF (853, const 0)
   if (currTarget && ((pWeaponInfo->GetWeaponFireType() == FIRETYPE_MELEE &&
                       (!pPlayerPed->GetPedIntelligence()->GetTaskFighting() ||
                        targetOnGround)) ||
@@ -1344,11 +1343,6 @@ void CTaskSimplePlayerOnFoot::PlayerControlZelda(CPlayerPed *pPlayerPed,
   }
 
   pPlayerPed->SetRealMoveAnim();
-  // The DWARF's names, both unused: leftovers of a skating move
-  CAnimBlendAssociation *pSkateLeft = RpAnimBlendClumpGetAssociation(
-      (RpClump *)pPlayerPed->GetRwObject(), PLAYER_SKATE_LEFT_ANIM);
-  CAnimBlendAssociation *pSkateRight = RpAnimBlendClumpGetAssociation(
-      (RpClump *)pPlayerPed->GetRwObject(), PLAYER_SKATE_RIGHT_ANIM);
 
   if (pPad->DuckJustDown() && CTaskSimpleDuck::CanPedDuck(pPlayerPed) &&
       !bMoveOnly)

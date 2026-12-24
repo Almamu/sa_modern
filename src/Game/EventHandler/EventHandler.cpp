@@ -433,8 +433,6 @@ void CEventHandler::ComputeEventResponseTask(CEvent *pEvent,
       pTaskActive ? m_pPed->GetPedIntelligence()->GetTaskActiveSimplest()
                   : NULL;
 
-  int iEventType = pEvent->GetEventType();
-
   switch (pEvent->GetEventType()) {
   case CEventTypes::EVENT_VEHICLE_COLLISION:
     ComputeVehicleCollisionResponse(pEvent, pTaskActive, pTaskActiveSimplest);
@@ -917,7 +915,6 @@ void CEventHandler::ComputeVehicleCollisionResponse(
     return;
   }
 
-  bool bWasHitByCarLastFrame = m_pPed->m_nPedFlags.bPushedAlongByCar;
   m_pPed->m_nPedFlags.bPushedAlongByCar = false;
 
   const float fVehicleSpeed = pVehicle->m_vecMoveSpeed.Magnitude();
@@ -1023,11 +1020,6 @@ void CEventHandler::ComputePedCollisionWithPedResponse(
     return;
   }
 
-  CTask *pOtherPedTaskActiveSimplest =
-      pOtherPed->GetPedIntelligence()->GetTaskActiveSimplest();
-
-  const CVector &vNormal = pEventPedCollision->GetNormal();
-
   CVector vDiff;
   vDiff.FromSubtract(pOtherPed->GetPosition(), m_pPed->GetPosition());
 
@@ -1035,13 +1027,6 @@ void CEventHandler::ComputePedCollisionWithPedResponse(
       DotProduct(vDiff, m_pPed->GetMatrix().GetForward()) >= 0.0f;
   const bool bOtherPedCanSeePed =
       DotProduct(vDiff, pOtherPed->GetMatrix().GetForward()) <= 0.0f;
-
-  const bool bPedIsMissionPed = m_pPed->GetCharCreatedBy() == MISSION_CHAR;
-  const bool bOtherPedIsMissionPed =
-      pOtherPed->GetCharCreatedBy() == MISSION_CHAR;
-
-  const int iPedType = m_pPed->GetPedType();
-  const int iOtherPedType = pOtherPed->GetPedType();
 
   const int ePedMoveState = pEventPedCollision->GetPedMoveState();
   const int eOtherPedMoveState = pEventPedCollision->GetOtherPedMoveState();
@@ -1319,8 +1304,6 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(
     return;
   }
 
-  const CVector &vNormal = pEventPedCollision->GetNormal();
-
   CVector vDiff;
   vDiff.FromSubtract(pOtherPed->GetPosition(), m_pPed->GetPosition());
 
@@ -1329,13 +1312,6 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(
   const bool bOtherPedCanSeePed =
       DotProduct(vDiff, pOtherPed->GetMatrix().GetForward()) <= 0.0f;
 
-  const bool bPedIsMissionPed = m_pPed->GetCharCreatedBy() == MISSION_CHAR;
-  const bool bOtherPedIsMissionPed =
-      pOtherPed->GetCharCreatedBy() == MISSION_CHAR;
-
-  const int iPedType = m_pPed->GetPedType();
-  const int iOtherPedType = pOtherPed->GetPedType();
-
   const int ePedMoveState = pEventPedCollision->GetPedMoveState();
   const int eOtherPedMoveState = pOtherPed->GetMoveState();
   bool bBudgeOutOfWayOfPlayer = eOtherPedMoveState == PEDMOVE_WALK ||
@@ -1343,7 +1319,6 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(
                                 eOtherPedMoveState == PEDMOVE_SPRINT;
 
   CTask *pPhysicalResponse = NULL;
-  CTask *pPersonalityResponse = NULL;
 
   bool bPedShouldAvoidOtherPed = false;
   bool sameGang = false;
@@ -1562,8 +1537,6 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
     return;
   }
 
-  const CVector &vNormal = pEventPedCollision->GetNormal();
-
   CVector vDiff;
   vDiff.FromSubtract(pOtherPed->GetPosition(), m_pPed->GetPosition());
 
@@ -1572,18 +1545,10 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
   const bool bOtherPedCanSeePed =
       DotProduct(vDiff, ((CPed *)pOtherPed)->GetMatrix().GetForward()) <= 0.0f;
 
-  const bool bPedIsMissionPed = m_pPed->GetCharCreatedBy() == MISSION_CHAR;
-  const bool bOtherPedIsMissionPed =
-      pOtherPed->GetCharCreatedBy() == MISSION_CHAR;
-
-  const int iPedType = m_pPed->GetPedType();
-  const int iOtherPedType = pOtherPed->GetPedType();
-
   const int ePedMoveState = pEventPedCollision->GetPedMoveState();
   const int eOtherPedMoveState = pEventPedCollision->GetOtherPedMoveState();
 
   CTask *pPhysicalResponse = NULL;
-  CTask *pPersonalityResponse = NULL;
 
   CPlayerPed *pPlayerPed = (CPlayerPed *)m_pPed;
 
@@ -1710,7 +1675,6 @@ void CEventHandler::ComputeBuildingCollisionResponse(
 
   CEntity *pBuildingEntity = pBuilding;
 
-  const CVector &vPedDir = m_pPed->GetMatrix().GetForward();
   const CVector &vNormal = pEventBuildingCollision->GetNormal();
   const CVector &vPos = pEventBuildingCollision->GetPosition();
   const bool bIsHeadOnCollision =
@@ -1727,9 +1691,6 @@ void CEventHandler::ComputeBuildingCollisionResponse(
       CTaskTypes::TASK_COMPLEX_SEEK_ENTITY);
   const CTask *enterCarTask = m_pPed->GetPedIntelligence()->FindTaskByType(
       CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT);
-
-  const int iTaskType = pTaskActive->GetTaskType();
-  const int iTaskCategory = CTaskCategories::ComputeTaskCategory(pTaskActive);
 
   if (CEventBuildingCollision::CanTreatBuildingAsObject(*pBuilding)) {
     if (CTask::IsGoToTask(pTaskActiveSimplest)) {
@@ -1912,8 +1873,6 @@ void CEventHandler::ComputeObjectCollisionResponse(CEvent *pEvent,
         return;
       }
       CObject *pObject = pEventObjectCollision->GetObject();
-      const bool bIsHeadOnCollision =
-          pEventObjectCollision->IsHeadOnCollision(*m_pPed);
       if (pObject) {
         m_pTaskEventResponse =
             new CTaskComplexWalkRoundObject(iMoveState, vTarget, pObject);
@@ -2121,7 +2080,6 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive,
 
   bool bFallToDeath = false;
   bool bOverRailing = false;
-  bool bTumble = false;
   int iFallDir = 0;
 
   if (eWeaponUsed == WEAPONTYPE_RAMMEDBYCAR ||
@@ -2444,8 +2402,6 @@ void CEventHandler::ComputeDeadPedResponse(CEvent *pEvent, CTask *pTaskActive,
     return;
   }
 
-  const bool bHasDeadPedDrowned = pEventDeadPed->HasDrowned();
-
   CVector vDiff;
   vDiff.FromSubtract(m_pPed->GetPosition(), pDeadPed->GetPosition());
   vDiff.z = 0.0f;
@@ -2547,8 +2503,6 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(
       DotProduct(pVehicle->GetPosition() - m_pPed->GetPosition(),
                  m_pPed->GetMatrix().GetForward()) > 0.0f;
 
-  bool bAchieveHeading = true; // the DWARF has it as a constant 1; Android
-                               // tests it in a dead branch
   static const float sEdgeClipDist =
       0.175f; // Android's 0.25 is a guess: the DWARF has no constant for it
 
@@ -2884,7 +2838,8 @@ void CEventHandler::ComputeChatPartnerResponse(CEvent *pEvent,
   CPed *pOtherPed = pEventChatPartner->GetOtherPed();
   if (pOtherPed && m_pPed->GetPedIntelligence()->FindTaskByType(
                        CTaskTypes::TASK_COMPLEX_PARTNER_CHAT) == NULL) {
-    int32 numLoops = CGeneral::GetRandomNumberInRange(3, 7);
+    // PC draws a random number here and doesn't use it
+    CGeneral::GetRandomNumberInRange(3, 7);
     m_pTaskEventResponse = new CTaskComplexPartnerChat(
         "EventChatPartnerResponse", pOtherPed, bIsLeader, 0.5f, 4, true, false,
         CVector(0.0f, 0.0f, 0.0f));
@@ -3275,7 +3230,6 @@ void CEventHandler::ComputePedThreatBadlyLitResponse(
     return;
   }
 
-  const int iSpotTime = pPedAcquaintanceEvent->GetTimeSpotted();
   const CVector &vTargetPos = pPedAcquaintanceEvent->GetTargetPosAtSpotTime();
 
   const int iTaskType = pPedAcquaintanceEvent->GetResponseTaskType();
@@ -3298,7 +3252,6 @@ void CEventHandler::ComputePedSoundQuietResponse(CEvent *pEvent,
     return;
   }
 
-  const int iSpotTime = pEventSoundQuiet->GetTimeHeard();
   const CVector &vTargetPos = pEventSoundQuiet->GetTargetPosAtHeardTime();
   const int iTaskType = pEventSoundQuiet->GetResponseTaskType();
   switch (iTaskType) {
@@ -3316,7 +3269,6 @@ void CEventHandler::ComputePedFriendResponse(CEvent *pEvent, CTask *pTaskActive,
                                              CTask *pTaskActiveSimplest) {
   const CEventAcquaintancePed *pPedAcquaintanceEvent =
       (const CEventAcquaintancePed *)pEvent;
-  CPed *pAcquaintancePed = pPedAcquaintanceEvent->GetAcquaintancePed();
 
   const int iTaskType = pPedAcquaintanceEvent->GetResponseTaskType();
   CTaskComplexProstituteSolicit *pExistingTask;
@@ -3950,7 +3902,6 @@ void CEventHandler::ComputeWaterCannonResponse(CEvent *pEvent,
                                                CTask *pTaskActive,
                                                CTask *pTaskActiveSimplest) {
   CEventHitByWaterCannon *pEventWaterCannon = (CEventHitByWaterCannon *)pEvent;
-  const CVector &vPos = pEventWaterCannon->GetPosition();
   const CVector &vVel = pEventWaterCannon->GetVelocity();
 
   m_pPed->Say(CONTEXT_GLOBAL_PAIN_HIGH, 0, 1.0f, false, false, false);
