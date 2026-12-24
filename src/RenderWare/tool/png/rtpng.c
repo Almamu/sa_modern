@@ -258,9 +258,10 @@ RwImage *RtPNGImageWrite(RwImage *image, const RwChar *imageName) {
                    PNG_FILTER_TYPE_DEFAULT);
 
       if (color_type == PNG_COLOR_TYPE_PALETTE) {
-        palette =
-            (png_colorp)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_color));
-        trans = (png_bytep)PNGMalloc(png_ptr, (1 << depth) * sizeof(png_byte));
+        palette = (png_colorp)PNGMalloc(png_ptr, ((size_t)1 << depth) *
+                                                     sizeof(png_color));
+        trans = (png_bytep)PNGMalloc(png_ptr,
+                                     ((size_t)1 << depth) * sizeof(png_byte));
 
         for (i = 0; i < (1 << depth); i++) {
           palette[i].red = imagePal[i].red;
