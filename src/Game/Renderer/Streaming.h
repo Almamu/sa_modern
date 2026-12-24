@@ -313,6 +313,10 @@ public:
     // model was asked for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS (RequestModel keeps the times)
     static void ChooseVehicleModelLimit();
     static bool WasVehicleJustRequested(Int32 MI);
+    // sa_modern's (#5807): sa.ini's TrafficVariety, read with the vehicle limit, and StreamVehiclesAndPeds' next car
+    // with it on (streaming.cpp, "Traffic variety")
+    static bool ms_bTrafficVariety;
+    static Int32 StreamVarietyCar();
     static void CountPendingModel(int32 index, bool bPending);
     static void MarkModelUsed(int32 index);
     // sa_modern's (#5711, #5712): files the streaming gave up on, after STREAMING_MAX_LOAD_FAILURES failed conversions

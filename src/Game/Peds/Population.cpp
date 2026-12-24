@@ -2876,6 +2876,76 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany, const bool bOnlyPickNorma
     return -1;
 }
 
+// Traffic variety (#5807, streaming.cpp's "Traffic variety"): PickRandomCar(true, false)'s pick, each member's
+// vehicles.ide frequency divided by the square of one more than its copies in the world (every vehicle in the pool:
+// random, parked, mission and the player's), the player's vehicle counting as TRAFFIC_VARIETY_PLAYER_COPIES more, so a
+// model already on the road is picked less and one that isn't more. PC's rules stay: no model a script suppressed
+// or blocked, none being streamed out, none with 3 references or more. Real name unknown
+#define TRAFFIC_VARIETY_PLAYER_COPIES 3  // real name unknown
+
+Int32 CLoadedCarGroup::PickVariedCar()
+{
+    Int32 Num = CountMembers();
+    if (Num == 0)
+        return -1;
+
+    Int32 aCopies[MAX_LOADED_CAR_GROUP_MEMBERS];
+    Int32 C;
+    for (C = 0; C < Num; C++)
+        aCopies[C] = 0;
+
+    CVehicle *pPlayerVehicle = FindPlayerVehicle();
+    CVehiclePool &pool = CPools::GetVehiclePool();
+    for (Int32 i = 0; i < pool.GetSize(); i++)
+    {
+        CVehicle *pVehicle = pool.GetSlot(i);
+        if (!pVehicle)
+            continue;
+        for (C = 0; C < Num; C++)
+        {
+            if (aMembers[C] == pVehicle->GetModelIndex())
+            {
+                aCopies[C] += pVehicle == pPlayerVehicle ? 1 + TRAFFIC_VARIETY_PLAYER_COPIES : 1;
+                break;
+            }
+        }
+    }
+
+    float aWeights[MAX_LOADED_CAR_GROUP_MEMBERS];
+    float TotalWeight = 0.0f;
+    for (C = 0; C < Num; C++)
+    {
+        Int32 MI = aMembers[C];
+        aWeights[C] = 0.0f;
+        if (CTheScripts::HasCarModelBeenSuppressed(MI) || CTheScripts::HasVehicleModelBeenBlockedByScript(MI) ||
+            CStreaming::WeAreTryingToPhaseVehicleOut(MI) || CModelInfo::GetModelInfo(MI)->GetNumRefs() >= 3)
+            continue;
+        float Copies = (float)(1 + aCopies[C]);
+        aWeights[C] = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq() / (Copies * Copies);
+        TotalWeight += aWeights[C];
+    }
+
+    if (TotalWeight <= 0.0f)
+        return -1;
+
+    float Random = CGeneral::GetRandomNumberInRange(0.0f, TotalWeight);
+    for (C = 0; C < Num; C++)
+    {
+        if (aWeights[C] <= 0.0f)
+            continue;
+        if (Random < aWeights[C])
+            return aMembers[C];
+        Random -= aWeights[C];
+    }
+    // the float sum's rounding: the last that could be picked
+    for (C = Num - 1; C >= 0; C--)
+    {
+        if (aWeights[C] > 0.0f)
+            return aMembers[C];
+    }
+    return -1;
+}
+
 void CLoadedCarGroup::SortBasedOnUsage()
 {
     Int32 Num = CountMembers();

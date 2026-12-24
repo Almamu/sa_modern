@@ -104,6 +104,8 @@ public:
     Int32 PickRandomCar(bool bNotTooMany, const bool bOnlyPickNormalCars);
     Int32 PickLeastUsedModel(Int32 MaxUsage);
     void SortBasedOnUsage();
+    // sa_modern's (#5807): PickRandomCar(true, false) with sa.ini's TrafficVariety on (Population.cpp)
+    Int32 PickVariedCar();
 };
 
 class CPopulation
