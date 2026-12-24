@@ -1058,23 +1058,18 @@ bool CPickup::PickUpShouldBeInvisible() {
   return false;
 }
 
-// Android's bDoLightEffect (unused, though the DWARF has it as the constant
-// true) is left out: with it as well as bShine, cl swaps the operands of
-// Distance's x term.
 void CPickups::DoPickUpEffects(CEntity *pEntity) {
   CVector Coors;
   Int16 Index; // into aWeaponDisplay: a weapon type, or one of the slots past
                // the weapons for the other pickups
   float a, ca, sa;
   float Distance;
-  bool bShine = false;
 
   CPickup *pPickUp = FindPickUpForThisObject((CObject *)pEntity);
 
   if (pEntity->GetModelIndex() == MI_PICKUP_CAMERA) {
     if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA) {
       ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = false;
-      bShine = true;
     } else {
       ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = true;
 
@@ -1674,17 +1669,8 @@ void CPickups::PassTime(UInt32 MilliSeconds) {
 void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex) {
   *ppObject = NULL;
 
-  int16 MI2 = -1;
-
   if (CCutsceneMgr::IsCutsceneLoaded())
     return;
-
-  if (CModelInfo::GetModelInfo(MI)->GetModelType() == MI_TYPE_WEAPON) {
-    CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
-        (eWeaponType)((CWeaponModelInfo *)CModelInfo::GetModelInfo(MI))
-            ->GetWeaponInfo(),
-        WEAPONSKILL_STD);
-  }
 
   if (ForcedObjectIndex >= 0) {
     CPools::MakeSureSlotInObjectPoolIsEmpty(ForcedObjectIndex);

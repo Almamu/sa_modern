@@ -17,9 +17,6 @@ void CProfile::ShowResults() {
     ms_afMaxCumulativeTime[i] =
         MAX(ms_afCumulativeTime[i], ms_afMaxCumulativeTime[i]);
   }
-
-  float fTime;
-  int32 nYPos = 0;
 }
 
 // The numbers left bare in this file (#4452): the bars' colours, as 0xAARRGGBB

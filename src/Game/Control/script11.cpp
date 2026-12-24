@@ -357,10 +357,6 @@ int32 CStreamedScripts::FindStreamedScript(const char *pName) {
 // *)pc`
 void CStreamedScripts::ReadStreamedScriptData() {
   UInt8 *pCurrentProgramCounter;
-  Int16 CurrentCommand;
-  Int8 CurrentInt8;
-  Int16 Pad16;
-  Int32 Pad32;
   Int32 JumpTo;
   UInt16 loop, loop2;
 
@@ -386,9 +382,8 @@ void CStreamedScripts::ReadStreamedScriptData() {
   SizeOfLargestStreamedScript = *(Int32 *)pCurrentProgramCounter;
   pCurrentProgramCounter += 4;
 
-  int32 num;
-  num = CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
-  Pad16 = CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
+  CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
+  CTheScripts::ReadInt16FromScript(pCurrentProgramCounter);
 
   for (loop = 0; loop < NumberOfStreamedScripts; loop++) {
     char name[STREAMED_SCRIPT_NAME_LENGTH];
@@ -399,7 +394,7 @@ void CStreamedScripts::ReadStreamedScriptData() {
     }
 
     index = FindStreamedScript(name);
-    Pad32 = CTheScripts::ReadInt32FromScript(pCurrentProgramCounter);
+    CTheScripts::ReadInt32FromScript(pCurrentProgramCounter);
     ScriptStructures[index].SizeInBytes =
         CTheScripts::ReadInt32FromScript(pCurrentProgramCounter);
     ScriptStructures[index].IndexUsedByScriptFile = loop;
@@ -574,7 +569,6 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
   Bool8 LatestCmpFlagResult;
   CVector TempVec, vCarUp, vecTarget;
   Int32 *pGlobalVar;
-  Int32 *pLocalVar;
   CZone *pZone;
   CTask *pTask;
   float FloatDamage;
@@ -585,7 +579,6 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
   Int32 ModelIndex;
   Int32 EntryExitID;
   CEntryExit *pEntryExit;
-  UInt16 GlobalVarIndex;
   CVector TempCoors;
   Char ScriptBrainName[10];
   Char AnimName[24];
@@ -1018,18 +1011,18 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_CLEAR_THIS_VIEW_INTEGER_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     return 0;
   case COMMAND_CLEAR_THIS_VIEW_FLOAT_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     return 0;
   case COMMAND_CLEAR_ALL_VIEW_VARIABLES:
     return 0;
   case COMMAND_CLEAR_THIS_INTEGER_WATCHPOINT:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     return 0;
   case COMMAND_CLEAR_THIS_FLOAT_WATCHPOINT:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     return 0;
   case COMMAND_CLEAR_ALL_BREAKPOINTS:
     return 0;
@@ -1413,7 +1406,6 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   Int32 ActualIndex;
   CObject *pObj, *pSecondObj;
   CPlayerInfo *pPlayer;
-  char *pString;
   Char TextLabel[10];
   Char ScriptBrainName[10];
   Char LongTextLabel[18];
@@ -1897,7 +1889,6 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_DISPLAY_TEXT_WITH_FLOAT:
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    pString = TheText.Get(TextLabel);
     {
       // Android's locals, without its aspect correction
       float x = *(float *)&ScriptParams[0];

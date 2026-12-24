@@ -685,7 +685,6 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
   Bool8 LatestCmpFlagResult;
 
   CPed *pPed;
-  CPed *pSecondPed;
   CVehicle *pVehicle;
   CVehicle *pSecondVehicle;
 
@@ -704,7 +703,6 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
   float temp_float;
 
-  UInt16 GlobalVarIndex;
   Char ScriptDebugLabel[40];
 
   float NewX, NewY, NewZ;
@@ -1076,19 +1074,19 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
   }
     return 0;
   case COMMAND_VIEW_INTEGER_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     ReadTextLabelFromScript(ScriptDebugLabel, sizeof(ScriptDebugLabel));
     return 0;
   case COMMAND_VIEW_FLOAT_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     ReadTextLabelFromScript(ScriptDebugLabel, sizeof(ScriptDebugLabel));
     return 0;
   case COMMAND_WATCH_INTEGER_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     ReadTextLabelFromScript(ScriptDebugLabel, sizeof(ScriptDebugLabel));
     return 0;
   case COMMAND_WATCH_FLOAT_VARIABLE:
-    GlobalVarIndex = GetIndexOfGlobalVariable();
+    GetIndexOfGlobalVariable();
     ReadTextLabelFromScript(ScriptDebugLabel, sizeof(ScriptDebugLabel));
     return 0;
   case COMMAND_BREAKPOINT:
@@ -2050,7 +2048,6 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
   float NewX, NewY, NewZ;
 
-  float NewHeading;
   Int32 PedPoolIndex;
 
   Int32 *pGlobalVar;
@@ -2563,11 +2560,6 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
     return 0;
   case COMMAND_ADD_BLIP_FOR_SEARCHLIGHT: {
     CollectParameters(1);
-    int32 ActualSearchlightIndex;
-
-    ActualSearchlightIndex = CTheScripts::GetActualScriptThingIndex(
-        ScriptParams[0], SCRIPT_THING_SEARCHLIGHT);
-
     TempID = CollectNextParameterWithoutIncreasingPC();
 
     BlipIndex = CRadar::GetActualBlipArrayIndex(TempID);

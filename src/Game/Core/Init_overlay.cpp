@@ -176,10 +176,6 @@ static const float MIN_REAL_GROUND_DIST =
 // (0.23378f, Android's literal)
 static const float INIT_TARGET_ZM_CLOSE_IN =
     2.08378f; // was CAM_TARGET_CLOSE_IN_DIST (unk_86a46c)
-// real name unknown: worked out at startup, never read (was unk_bd0130)
-static const float CAM_UNUSED_DIST_1_FROM_GROUND = 3.35f - MIN_REAL_GROUND_DIST;
-// real name unknown: worked out at startup, never read (was unk_bd0134)
-static const float CAM_UNUSED_DIST_2_FROM_GROUND = 5.85f - MIN_REAL_GROUND_DIST;
 
 #include "../Renderer/PadGlyphs.h"
 #include "../RwStuff/RwCam.h"
@@ -609,7 +605,6 @@ bool CGame::Init3(const char *pDatFile) {
 
 RwCamera *CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer) {
   RwCamera *camera;
-  RwRect rect;
 
   camera = RwCameraCreate();
   if (camera) {
@@ -1513,9 +1508,6 @@ void CPedStats::LoadPedStats() {
   char aString[32];
   int32 nFear, nTemper, nLawfulness, nSexiness, nFlags, nDefaultDecisionMaker;
   float fFleeDist, fHeadingRate, fAttackMult, fDefendMult;
-
-  ePedStats CurrentPedStat =
-      PEDSTAT_NUM; // unused: the DWARF has it as the constant 43
 
   fid = CFileMgr::OpenFile("DATA\\PEDSTATS.DAT", "r");
 
@@ -2748,9 +2740,6 @@ void CTaskSimpleFight::LoadMeleeData() {
     m_aHitOffset[i] = CVector(0.0f, 0.75f, 0.0f);
   }
 
-  uint32 filePosn = 0;
-  uint8 lineNo = 0;
-
   char aDataType[32], aTempName[32];
   float fRange;
   float fHitTime, fChainTime, fRadius;
@@ -2872,12 +2861,6 @@ void CTaskSimpleFight::LoadMeleeData() {
       else if (!strncmp(pLine, "START_LEVELS", 12))
         bReadingLevels = true;
     }
-
-    // the DWARF has lineNo as a constant 0: the increment is dead, but it gives
-    // every pass that doesn't `continue` one common tail (lines 5284-5291 have
-    // no code), which puts the loop's latch after the
-    // '#'/'\0' test as in the original (a dead filePosn++ compiles the same)
-    lineNo++;
   }
 
   CFileMgr::CloseFile(fid);

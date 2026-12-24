@@ -86,15 +86,10 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
   CVehicle *pVehicle;
   CVector vec;
   CPlayerInfo *pPlayer;
-  Char *pString;
 
   Char TextLabel[10];
-  Char TextLabel1[10];
-  Char TextLabel2[10];
 
   Int32 ModelIndex, ArrayIndex;
-
-  float temp_float;
 
   switch (CurrCommand) {
   case COMMAND_SET_SWIM_SPEED:
@@ -423,8 +418,6 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     UpdateCompareFlag(FALSE);
     return 0;
   case COMMAND_DO_DEBUG_STUFF: // PC numbers it 2638, where the DWARF has 2640
-    static int32 nDebugInt32;
-    nDebugInt32++;
     return 0;
     // ME (#3296): libGTASA's ScriptDebugLog, currentMissionSlot, WidgetPos,
     // TempString, MenuIndex, ItemIndex and the other locals of its later lines
@@ -783,8 +776,6 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
   case COMMAND_IS_PLAYER_CONTROL_ON:
     CollectParameters(1);
     {
-      CPlayerInfo *pPlayer = &CWorld::Players[ScriptParams[0]];
-
       CPad *pPad = CPad::GetPad(ScriptParams[0]);
 
       if (pPad->DisablePlayerControls & DISABLE_CONTROLS_SCRIPT)

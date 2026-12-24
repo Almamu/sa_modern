@@ -74,7 +74,6 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   CVector vCarUp;
   CVector FirstPedCoors, SecondPedCoors;
   CVector Diff;
-  Int32 ActualIndex, PickupIndex;
   Int16 GarageIndex;
   Char GarageName[10];
   float NumberToSquareRoot, FloatResult;
@@ -206,8 +205,6 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[4];
     if (NewZ <= SCRIPT_FIND_GROUND_Z)
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
-    PickupIndex = CollectNextParameterWithoutIncreasingPC();
-    ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
     ScriptParams[0] =
         CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), ModelIndex,
                                  ScriptParams[1], 0, 0, false, NULL);
@@ -517,7 +514,7 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
   CPed *pPed;
   Int32 GarageIndex;
   float NewX, NewY, NewZ;
-  Int32 BlipIndex, ActualIndex;
+  Int32 BlipIndex;
   Int16 TotalKills;
   Char GarageName[10];
   Int32 ArrayIndex;
@@ -626,7 +623,6 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
     if (NewZ <= SCRIPT_FIND_GROUND_Z)
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     BlipIndex = CollectNextParameterWithoutIncreasingPC();
-    ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
     BlipIndex =
         CRadar::SetCoordBlip(BLIPTYPE_CONTACT, CVector(NewX, NewY, NewZ),
                              BLIP_COLOUR_BLUE, BLIPDISPLAY_BOTH, ScriptName);
@@ -642,7 +638,6 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
     if (NewZ <= SCRIPT_FIND_GROUND_Z)
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     BlipIndex = CollectNextParameterWithoutIncreasingPC();
-    ActualIndex = CRadar::GetActualBlipArrayIndex(BlipIndex);
     BlipIndex =
         CRadar::SetCoordBlip(BLIPTYPE_COORDS, CVector(NewX, NewY, NewZ),
                              BLIP_COLOUR_RED_ALT, BLIPDISPLAY_BOTH, ScriptName);
@@ -1014,8 +1009,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand) {
                         &TempCoors, FindZoneInt, ZONE_NAVIGATION) &&
                     PedZ >= PlayerZ - 5.0f && PedZ <= PlayerZ + 5.0f) {
                   bool RoofFound = false;
-                  float RoofPosZ = CWorld::FindRoofZFor3DCoord(
-                      TempCoors.x, TempCoors.y, TempCoors.z, &RoofFound);
+                  CWorld::FindRoofZFor3DCoord(TempCoors.x, TempCoors.y,
+                                              TempCoors.z, &RoofFound);
                   if (!RoofFound) {
                     RandomPedIndex = CPools::GetPedPool().GetIndex(pPed);
                     CTheScripts::LastRandomPedId = RandomPedIndex;

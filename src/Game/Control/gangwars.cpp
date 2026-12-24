@@ -1219,7 +1219,6 @@ bool CGangWars::GangWarFightingGoingOn() {
 }
 
 bool CGangWars::MakePlayerGainInfluenceInZone(float Perc) {
-  Int32 TotalStrengthGivenToPlayer = 0; // unused
   Int32 TotalEnemyStrengthRemaining = 0;
   bool bPlayerControlsZoneInitially =
       DoesPlayerControlThisZone(pZoneInfoToFightOver);

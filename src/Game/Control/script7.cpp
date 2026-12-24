@@ -111,7 +111,6 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   float HeadingLimit;
   float CarSpeed;
   Char AnimBlockName[16];
-  CBaseModelInfo *pBaseInfo;
   Int32 *pGlobalVar, *pLocalVar;
   Int32 BlipIndex, ActualIndex;
   CNodeAddress Node1, Node2;
@@ -776,7 +775,6 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
   Char TextLabel[10];
   Int32 PickupIndex, BlipIndex, ActualIndex;
   CVector TempCoors;
-  char *pString;
   Int32 CarPoolIndex, RandomCarIndex;
   CVector PlayerPos;
 
@@ -791,7 +789,6 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     if (NewZ <= SCRIPT_FIND_GROUND_Z)
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    pString = TheText.Get(TextLabel);
     PickupIndex = CollectNextParameterWithoutIncreasingPC();
     ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
     PickupIndex = CPickups::GenerateNewOne(
@@ -808,7 +805,6 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     if (NewZ <= SCRIPT_FIND_GROUND_Z)
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    pString = TheText.Get(TextLabel);
     PickupIndex = CollectNextParameterWithoutIncreasingPC();
     ActualIndex = CPickups::GetActualPickupIndex(PickupIndex);
     ScriptParams[0] = CPickups::GenerateNewOne(
