@@ -178,15 +178,6 @@ inline bool IsStencilShadowCasterHidden(CEntity *pEntity) {
   return false;
 }
 
-// PC-only function with no name or use in any source (was FAKEMATCH #2925;
-// closed as unimprovable, maintainer 2026-11-19) StencilShadowsReturnThis is
-// the copy of a thiscall function of an unknown class that returns its object
-// (`mov eax, ecx`), which nothing in the exe calls. Without the class it's a
-// free function with an invented name, and `__fastcall` passes its object in
-// ecx as `this` would be. real name unknown: named from what it does (PC only);
-// nothing calls it (was sub_70F990)
-void *__fastcall StencilShadowsReturnThis(void *p) { return p; }
-
 // real name unknown: named from what it does (PC only): medium effects quality
 // or better and a 32-bit raster (was sub_70f9b0)
 inline bool AreStencilShadowsEnabled() {
@@ -1042,13 +1033,6 @@ bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
       pIndices[3] = first + 3;
       pIndices[4] = first + 4;
       pIndices[5] = first + 5;
-      // Accepted as the original's: PC-only code, class P1, maintainer
-      // 2026-11-20 on #3296 (was FAKEMATCH #2826; mobile has no stencil
-      // shadows, so there's no Android text, row or DWARF). The vertex pointer
-      // set again for each vertex keeps each one's colour store next to its
-      // position: with one pointer cl's scheduler sinks them below all the
-      // positions, and a CVector array with the setters in a loop is 804 bytes
-      // off
       RwIm3DVertex *pBase = AllocStencilShadowVertices(6);
       RwIm3DVertex *pVertices = pBase;
       RwIm3DVertexSetPos(pVertices, v0.x, v0.y, v0.z);
@@ -1086,13 +1070,6 @@ bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
       pIndices[0] = first;
       pIndices[1] = first + 1;
       pIndices[2] = first + 2;
-      // Accepted as the original's: PC-only code, class P1, maintainer
-      // 2026-11-20 on #3296 (was FAKEMATCH #2826; mobile has no stencil
-      // shadows, so there's no Android text, row or DWARF). The vertex pointer
-      // set again for each vertex keeps each one's colour store next to its
-      // position: with one pointer cl's scheduler sinks them below all the
-      // positions, and a CVector array with the setters in a loop is 804 bytes
-      // off
       RwIm3DVertex *pBase = AllocStencilShadowVertices(3);
       RwIm3DVertex *pVertices = pBase;
       RwIm3DVertexSetPos(pVertices, v0.x, v0.y, v0.z);

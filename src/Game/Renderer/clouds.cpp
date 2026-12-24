@@ -498,22 +498,9 @@ void CClouds::SetUpOneSkyPoly(CVector Coors1, CVector Coors2, CVector Coors3,
   TempBufferVerticesStored += 4;
 }
 
-// Matches with CMaths::MultNorm's product bracketed in Maths.h (was FAKEMATCH
-// #2818, w16a 2026-11-16). From the grey colour on, the function is one block,
-// scheduled in regions of 82 nodes, and each bracket leaves one more node at
-// each of the six inlined MultNorm calls. Those six nodes, all ahead of the
-// first cut, put every region edge where the original's is; without them the
-// first poly's cut fell 6 nodes early. The two vectors the original keeps on
-// the x87 stack are the expressions they are, written at each use (ch5,
-// 2026-11-13): Right * 1.4f (Right = Right * 1.4f gives Right new slots and a
-// 0x84 frame) and -Forward (-Forward + Right * 1.4f where Android has Right -
-// Forward: the original negates Forward once, three fchs, and adds). cl keeps
-// both across the calls because SetUpOneSkyPoly is defined above and uses no
-// x87 register. The clamp is Min(1.0f, ...) and Max(0.0f, ...), Android's
-// arguments the other way round: the original stores the height ratio and
-// compares the constant with it (fld 1.0; fcomp [esp+10]), as cl does for this
-// order, and it reads the camera's position again for it where Android reads
-// Center.z.
+// The clamp is Min(1.0f, ...) and Max(0.0f, ...), Android's arguments the
+// other way round, and it reads the camera's position again where Android
+// reads Center.z.
 void CClouds::RenderSkyPolys() {
   // this build's: no downConst, and no test of the player's height, vehicle or
   // jetpack for the last poly, which it always draws; and the bands are 0.1 and
@@ -1073,12 +1060,7 @@ Int32 CClouds::VolumetricClouds_Create(CVector *pPos) {
       ms_vc.pos[i].z = pos.z + CGeneral::GetRandomNumberInRange(
                                    -randomPositionShift, randomPositionShift);
 
-      // Accepted as the original's: class U, maintainer 2026-11-20 on #3296
-      // (was FAKEMATCH #798). Android copies the whole vector, which here keeps
-      // &ms_vc.pos[i] in a register and spills n
-      pos.x = ms_vc.pos[i].x;
-      pos.y = ms_vc.pos[i].y;
-      pos.z = ms_vc.pos[i].z;
+      pos = ms_vc.pos[i];
     }
   } else {
     float maxRandomDistanceX = m_fVolumetricCloudMaxDistance;
@@ -1556,12 +1538,6 @@ void CClouds::VolumetricCloudsRender() {
         }
       }
 
-      // Accepted as the original's: RV, PC's own code excludes mobile's form
-      // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-      // libGTASA's DWARF declares color as a CRGBA[3] (2096, as Android's
-      // CRGBA color[3] = {CRGBA(r, g, b, alpha[0]), ...}); with that form cl
-      // calls PC's out-of-line CRGBA::CRGBA and differs (1013 bytes, and
-      // MovingFogRender with it), where the asm stores the bytes
       RwRGBA color[NUM_VOLUMETRIC_CLOUD_QUADS] = {
           {r, g, b, alpha[0]}, {r, g, b, alpha[1]}, {r, g, b, alpha[2]}};
 

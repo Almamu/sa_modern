@@ -284,9 +284,8 @@ public:
   };
   int m_userTypes[MAX_NUM_USER_TYPES];
   int m_userTypesByPedType[MAX_NUM_USER_TYPES];
-  bool m_bUseList;   // 0x20
-  CEffectUserList(); // defined in 2dEffect.cpp, ahead of
-                     // CScripted2dEffects::Init: FAKEMATCH (#4399)
+  bool m_bUseList; // 0x20
+  CEffectUserList() { Flush(); }
   ~CEffectUserList() {}
   void Flush();
   // libGTASA's DWARF declares this (2DEffect.h:571); no libGTASA unit defines
