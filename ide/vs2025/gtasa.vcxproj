@@ -989,10 +989,12 @@
   <ItemGroup Condition="'$(Configuration)|$(Platform)'=='Normal|Win32'">
     <CopyFileToFolders Include="..\..\build\windows-libs\d3dx\bin\x86\D3DX9_43.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\openal-soft\bin\x86\OpenAL32.dll" />
-    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avformat-60.dll" />
-    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avcodec-60.dll" />
-    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avutil-58.dll" />
-    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\swresample-4.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avformat-62.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avcodec-62.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\avutil-60.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\swresample-6.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\libwinpthread-1.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x86\bin\libgcc_s_dw2-1.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\sdl2\bin\x86\SDL2.dll" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)|$(Platform)'=='Normal|x64'">

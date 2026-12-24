@@ -162,15 +162,9 @@ jobs:
           cp "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out"/*.dll "$dir/"
           cp "$libs/openal-soft/COPYING" "$dir/licences/OpenAL-Soft-COPYING.txt"
           cp "$libs/openal-soft/LICENSE-pffft" "$dir/licences/OpenAL-Soft-LICENSE-pffft.txt"
-          # x64's FFmpeg package (libFFmpeg-lite.lgpl2.native) has no licence file: FFmpeg 8.1.3's and winpthreads' are
-          # kept in ide/vs2025/licences/ffmpeg-x64/
-          if [ "${{ matrix.arch }}" = x64 ]; then
-            cp ide/vs2025/licences/ffmpeg-x64/LICENSE.md "$dir/licences/FFmpeg-LICENSE.md.txt"
-            cp ide/vs2025/licences/ffmpeg-x64/COPYING.LGPLv2.1 "$dir/licences/FFmpeg-COPYING.LGPLv2.1.txt"
-            cp ide/vs2025/licences/ffmpeg-x64/winpthreads-COPYING "$dir/licences/winpthreads-COPYING.txt"
-          else
-            cp "$libs/ffmpeg-${{ matrix.arch }}/LICENSE.txt" "$dir/licences/FFmpeg-LICENSE.txt"
-          fi
+          # FFmpeg's package (libFFmpeg-lite.lgpl2.native) has no licence file: FFmpeg 8.1.3's and those of the MinGW
+          # runtime DLLs it loads (winpthreads; x86's libgcc too) are kept in ide/vs2025/licences/ffmpeg-<arch>/
+          for f in ide/vs2025/licences/ffmpeg-${{ matrix.arch }}/*; do cp "$f" "$dir/licences/$(basename "$f").txt"; done
           cp "$libs/d3dx/LICENSE.txt" "$dir/licences/D3DX9-LICENSE.txt"
           cp "$libs/sdl2/LICENSE.txt" "$dir/licences/SDL2-LICENSE.txt"
           cp .github/release/windows-${{ matrix.arch }}.txt "$dir/README.txt"
