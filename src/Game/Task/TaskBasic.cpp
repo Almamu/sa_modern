@@ -1646,10 +1646,6 @@ bool CTaskComplexUseEffect::MakeAbortable(CPed *pPed, const int iPriority,
       const int eventType = pEvent->GetEventType();
       if (eventType == CEventTypes::EVENT_PED_COLLISION_WITH_PED ||
           eventType == CEventTypes::EVENT_PED_COLLISION_WITH_PLAYER) {
-        // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3473).
-        // contradicted: libGTASA's DWARF has CVector::FromSubtract inlined here
-        // (3059), no operator-; `vDiff.FromSubtract(pPed->GetPosition(),
-        // vAttractPos);` is 4 bytes off (+a4)
         CVector vDiff = pPed->GetPosition() - vAttractPos;
         vDiff.z = 0.0f;
         float f2 = vDiff.MagnitudeSqr();
@@ -2429,10 +2425,6 @@ CTask *CTaskComplexUsePairedAttractor::CreateSubTask(const int iSubTaskType,
   }
   case CTaskTypes::TASK_FINISHED:
     GetPedAttractorManager()->BroadcastDeparture(pPed, m_pPedAttractor);
-    // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-    // FAKEMATCH #1751). Android only breaks; the store keeps the NULL in eax
-    // from before the switch (the DWARF's pPartnerTaskWaitForAttractorPartner
-    // locals, restored above, don't take it away)
     pSubTask = NULL;
     break;
   }
@@ -3223,16 +3215,6 @@ void CTaskComplexUseMobilePhone::RemovePhoneModel(CPed *pPed) {
 
 bool CTaskComplexUseMobilePhone::MakeAbortable(CPed *pPed, const int iPriority,
                                                const CEvent *pEvent) {
-  // libGTASA's form, which Android's text doesn't quite have (fmt, 2026-11-23;
-  // was FAKEMATCH #3818): rt at function scope (5947), `rt =
-  // ...MakeAbortable(...)` (5950:20) and the immediate block's own `return
-  // rt;`, as the pause test is a plain `if` at depth 1 (5961:5, the keyword's
-  // column, where an `else if` puts it five on). The pause block returns true
-  // itself: rt's DIE is DW_AT_const_value 0, which an r15c compile of this text
-  // gives too, where Android's `rt = true;` gives a location list with a const
-  // 1 range. The flags are cleared in libGTASA's order (bUsingMobilePhone on
-  // 5953, bDontAcceptIKLookAts on 5954), the other way round from Android's
-  // text
   bool rt = false;
   if (iPriority == ABORT_PRIORITY_IMMEDIATE) {
     rt = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
