@@ -14,6 +14,8 @@
 
 #include "../Peds/Gangs.h"
 #include "../Text/text.h"
+// not PC's: gtasamf's gang-war functions (on retail PC, a replace hook)
+#include "gtasamf/embed.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // whole map's zone (-3000 to 3000, its floor 1000 above the bottom), the gang
@@ -185,6 +187,10 @@ CZoneInfo *CTheZones::GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn) {
 }
 
 void CTheZones::FillZonesWithGangColours(bool bSwitchOff) {
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
+  if (gtasamf_embed_fill_zones_with_gang_colours(bSwitchOff))
+    return;
   CZone *pSmallestZone;
   Int32 I;
 

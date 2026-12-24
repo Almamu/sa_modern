@@ -124,6 +124,7 @@
 // MessageLoop
 #include "../win/osw.h"
 #include "MovieTool.h"
+#include "gtasamf/embed.h"
 
 class CAutomobile;
 class CBoat;
@@ -398,6 +399,8 @@ void CGame::ReInitGameObjectVariables() {
 }
 
 void CGame::ShutDownForRestart() {
+  // not PC's: gtasamf's mods' on_game_end (on retail PC a hook here)
+  gtasamf_embed_game_end();
   D3DPoolsSetEnabled(0);
 
   CVehicleRecording::ShutDown();
@@ -535,6 +538,11 @@ void CGame::InitialiseWhenRestarting() {
 
 void CGame::Process() {
   uint32 millisecondTimer;
+
+  // not PC's: gtasamf's mods get each frame of a game (thirdparty/gtasamf); the
+  // first of a game is their on_game_start. On retail PC a hook on
+  // CGame::Process
+  gtasamf_embed_frame();
 
   CPad::UpdatePads();
 
@@ -842,6 +850,8 @@ bool CGame::CanSeeWaterFromCurrArea() {
 }
 
 bool CGame::Shutdown() {
+  // not PC's: gtasamf's mods' on_game_end (on retail PC a hook here)
+  gtasamf_embed_game_end();
   g_breakMan.Exit();
   g_interiorMan.Exit();
   g_procObjMan.Exit();

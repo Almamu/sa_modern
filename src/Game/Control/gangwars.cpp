@@ -44,6 +44,8 @@
 #include "pickups.h"
 #include "script.h"
 #include <string.h>
+// not PC's: gtasamf's gang-war functions (on retail PC, replace hooks)
+#include "gtasamf/embed.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // zone's flashing red (255, alpha 160) and the gangs' blip colours, full alpha
@@ -98,6 +100,10 @@ void CGangWars::InitAtStartOfGame() {
 }
 
 void CGangWars::StartOffensiveGangWar() {
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
+  if (gtasamf_embed_start_offensive_gang_war())
+    return;
   CoorsOfPlayerAtStartOfWar = FindPlayerCoors();
   pZoneInfoToFightOver =
       CTheZones::GetZoneInfo(&CoorsOfPlayerAtStartOfWar, &pZoneToFightOver);
@@ -499,6 +505,10 @@ void CGangWars::Update() {
 }
 
 void CGangWars::AddKillToProvocation(Int32 PedType) {
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
+  if (gtasamf_embed_add_kill_to_provocation(PedType))
+    return;
   if (bCanTriggerGangWarWhenOnAMission || !CTheScripts::IsPlayerOnAMission()) {
     if (PedType == PEDTYPE_GANG1 || PedType == PEDTYPE_GANG3) {
       if (NumSpecificZones) {
@@ -1286,6 +1296,11 @@ bool CGangWars::DoesPlayerControlThisZone(CZoneInfo *pZoneInfo) {
 // where Android reads the array again: that read is what puts the original's
 // pZoneToFightOver store first, ahead of the point's arithmetic.
 bool CGangWars::PickZoneToAttack() {
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
+  gtasamf_i32 gtasamfResult = 0;
+  if (gtasamf_embed_pick_zone_to_attack(&gtasamfResult))
+    return gtasamfResult != 0;
   CCarCtrl::InitSequence(CTheZones::TotalNumberOfNavigationZones);
 
   for (Int32 Zone = 0; Zone < CTheZones::TotalNumberOfNavigationZones; Zone++) {
@@ -1372,6 +1387,10 @@ UInt32 CGangWars::CalculateTimeTillNextAttack() {
 }
 
 void CGangWars::UpdateTerritoryUnderControlPercentage() {
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
+  if (gtasamf_embed_update_territory_under_control_percentage())
+    return;
   Int32 PlayerControlledZones = 0;
   Int32 Enemy1ControlledZones = 0;
   Int32 Enemy2ControlledZones = 0;

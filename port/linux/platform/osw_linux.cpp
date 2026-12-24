@@ -41,6 +41,7 @@
 #include "Core/Clock.h"
 #include "Core/FileMgr.h"
 #include "Core/Game.h"
+#include "Core/GtasamfGame.h"
 #include "Core/GtasamfUi.h"
 #include "Core/Main.h"
 #include "Core/Pad.h"
@@ -2082,7 +2083,8 @@ int main(int argc, char **argv) {
                                       PortUserDirectory(),
                                       GtasamfLog,
                                       NULL,
-                                      GtasamfRwTable()};
+                                      GtasamfRwTable(),
+                                      GtasamfGameTable()};
     gtasamf_embed_start(&gtasamfHost);
   }
 
