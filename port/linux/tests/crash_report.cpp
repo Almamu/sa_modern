@@ -99,8 +99,11 @@ static std::string ReadFile(const std::string &path) {
     return text;
   char buffer[4096];
   size_t length;
-  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0)
+  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0) {
     text.append(buffer, length);
+    if (length < sizeof(buffer)) // the end, or an error
+      break;
+  }
   fclose(file);
   return text;
 }

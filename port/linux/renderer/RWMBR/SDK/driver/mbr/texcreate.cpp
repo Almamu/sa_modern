@@ -448,7 +448,12 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
       do {
         RwUInt32 size;
 
-        if (RwStreamRead(stream, &size, sizeof(size)) != sizeof(size)) {
+        // a level bigger than the texture's first is a broken file: it would
+        // have been read past curData. The buffer is freed on each failure
+        // (it leaked)
+        if (RwStreamRead(stream, &size, sizeof(size)) != sizeof(size) ||
+            size > maxSize) {
+          free(curData);
           RwRasterUnlock(raster);
           RwRasterDestroy(raster);
           return FALSE;
@@ -456,6 +461,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
 
         if (size != 0) {
           if (RwStreamRead(stream, curData, size) != size) {
+            free(curData);
             RwRasterUnlock(raster);
             RwRasterDestroy(raster);
             return FALSE;
