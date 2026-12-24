@@ -56,7 +56,7 @@ CTagManager::TagDesc *CTagManager::FindTagDesc(CEntity *pEntity) {
       return &ms_tagDesc[i];
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool CTagManager::IsTag(const CEntity *pEntity) {

@@ -1663,7 +1663,7 @@ bool CPad::GroupControlBackJustDown() {
 // not in Android's source: from this binary, the bytes of GetWeapon(NULL)
 // inlined, which GetWeapon's if chain gives
 void CPad::ResetAverageWeapon() {
-  AverageWeapon = GetWeapon(NULL);
+  AverageWeapon = GetWeapon(nullptr);
   AverageEntries = 1;
 }
 
@@ -1706,7 +1706,7 @@ char *CPad::EditString(char *pString, Int32 MaxStringLength) {
   if ((NewKeyState.kENTER && !OldKeyState.kENTER) ||
       (NewKeyState.kUP && !OldKeyState.kUP) ||
       (NewKeyState.kDOWN && !OldKeyState.kDOWN))
-    return NULL;
+    return nullptr;
   return pString;
 }
 

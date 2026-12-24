@@ -248,7 +248,7 @@ void RestorePlayerClothes(CPedClothesDesc *pClothes,
 bool HasAnimGroupLoaded(AssocGroupId groupId) {
   CAnimBlock *pAnimBlock =
       CAnimManager::GetAnimBlendAssoc(groupId)->GetAnimBlock();
-  if (pAnimBlock == NULL)
+  if (pAnimBlock == nullptr)
     return false;
   return pAnimBlock->m_loaded;
 }
@@ -357,8 +357,8 @@ void RestorePedAnimations(CPed *pPed, CStoredAnimationState *pState) {
           (RpClump *)pPed->m_pRwObject, (AssocGroupId)pState->m_nSecondGroupId,
           (AnimationId)pState->m_nSecondAnimId, 100.0f);
     else
-      pAnim = NULL; // what the `if (pAnim)` below tests for; cl threads it into
-                    // the test (no code)
+      pAnim = nullptr; // what the `if (pAnim)` below tests for; cl threads it
+                       // into the test (no code)
     if (pAnim) {
       pAnim->SetCurrentTime(CurrentTime);
       pAnim->SetSpeed(Speed);
@@ -487,7 +487,7 @@ void CPacketVehicleUpdate::Fill(CVehicle *pVehicle, uint8 Index) {
 }
 
 void CPacketVehicleUpdate::Extract(CVehicle *pVehicle, float Interpolation) {
-  if (pVehicle == NULL)
+  if (pVehicle == nullptr)
     return;
 
   CMatrix NewMatrix;
@@ -769,7 +769,7 @@ void CReplay::ProcessPedUpdate(CPed *pPed, float Interpolation,
     } else {
       pPed->m_nPedFlags.bInVehicle = false;
       TIDYREF(pPed->m_pMyVehicle, (CEntity **)&pPed->m_pMyVehicle);
-      pPed->m_pMyVehicle = NULL;
+      pPed->m_pMyVehicle = nullptr;
     }
     if (pPacket->m_nMotionAnimGroup != pPed->m_motionAnimGroup) {
       pPed->m_motionAnimGroup = (AssocGroupId)pPacket->m_nMotionAnimGroup;
@@ -854,7 +854,7 @@ CPed *CReplay::DealWithNewPedPacket(CPacketNewPed *pPacket, bool bPlayer,
                                     CPacketPlayerClothes *pClothes) {
   CPed *pPed =
       CPools::GetPedPool().GetSlot(m_PedPoolConversion[pPacket->m_nIndex]);
-  if (pPed == NULL) {
+  if (pPed == nullptr) {
     if (pPacket->m_nPedType == PEDTYPE_PLAYER1 && bPlayer) {
       CStreaming::RequestModel(pPacket->m_nModelIndex, 0);
       CStreaming::LoadAllRequestedModels(false);
@@ -882,7 +882,7 @@ CPed *CReplay::DealWithNewPedPacket(CPacketNewPed *pPacket, bool bPlayer,
         CStreaming::LoadAllRequestedModels(true);
       } else {
         if (bPlayer)
-          return NULL;
+          return nullptr;
         int32 PedRef = m_PedPoolConversion[pPacket->m_nIndex]
                        << POOL_INDEX_SHIFT;
         pPed = new (PedRef)
@@ -898,7 +898,7 @@ CPed *CReplay::DealWithNewPedPacket(CPacketNewPed *pPacket, bool bPlayer,
     }
     CStreaming::RequestModel(pPacket->m_nModelIndex, 0);
   }
-  return NULL;
+  return nullptr;
 }
 
 // Sets the camera for TriggerPlayback's camera modes: 1 looks down on the
@@ -1065,7 +1065,7 @@ void CReplay::StreamAllNecessaryCarsAndPeds() {
 // Offset is declared first, and the two stores of Address are scheduled after
 // the second GetSlot unless DealWithNewPedPacket is compiled above.
 CPed *CReplay::CreatePlayerPed() {
-  CPed *pPlayerPed = NULL;
+  CPed *pPlayerPed = nullptr;
   for (int32 i = 0; i < REPLAY_NUM_BUFFERS; i++) {
     int32 Slot = (PlaybackAddress.m_nBufferIndex + i) % REPLAY_NUM_BUFFERS;
     if (aBufferStates[Slot]) {
@@ -1074,7 +1074,7 @@ CPed *CReplay::CreatePlayerPed() {
       while (pBuffer[Offset] != REPLAY_PACKET_END) {
         switch (pBuffer[Offset]) {
         case REPLAY_PACKET_NEW_PED:
-          if (pPlayerPed == NULL)
+          if (pPlayerPed == nullptr)
             pPlayerPed = DealWithNewPedPacket(
                 (CPacketNewPed *)&pBuffer[Offset], true,
                 (CPacketPlayerClothes
@@ -1100,7 +1100,7 @@ CPed *CReplay::CreatePlayerPed() {
       }
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 int32 CReplay::NumberFramesAvailableToPlay() {
@@ -1208,7 +1208,7 @@ void CReplay::ProcessLookAroundCam() {
       float CosPitch = CMaths::Cos(LookAroundCamPitch);
       RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
       RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
-      CEntity *pEntity = NULL;
+      CEntity *pEntity = nullptr;
       CVector Offset(
           (CMaths::Sin(LookAroundCamHeading) * CosPitch) * LookAroundCamDist,
           (CMaths::Cos(LookAroundCamHeading) * CosPitch) * LookAroundCamDist,
@@ -1364,10 +1364,10 @@ bool CReplay::IsThisVehicleUsedInRecording(int32 Index) {
 // FastForwardToTime) were written last.
 void CReplay::StorePlayerInfoVariables() {
   PlayerInfo = CWorld::Players[0];
-  CWorld::Players[0].PlayerPedData.m_Wanted = NULL;
-  CWorld::Players[0].PlayerPedData.m_pClothes = NULL;
-  CWorld::Players[0].PlayerPedData.m_ArrestingOfficer = NULL;
-  CWorld::Players[0].m_pSkinTexture = NULL;
+  CWorld::Players[0].PlayerPedData.m_Wanted = nullptr;
+  CWorld::Players[0].PlayerPedData.m_pClothes = nullptr;
+  CWorld::Players[0].PlayerPedData.m_ArrestingOfficer = nullptr;
+  CWorld::Players[0].m_pSkinTexture = nullptr;
   CWorld::Players[0].PlayerPedData.m_MeleeWeaponAnimReferenced = ANIM_STD_PED;
   CWorld::Players[0].PlayerPedData.m_MeleeWeaponAnimReferencedExtra =
       ANIM_STD_PED;
@@ -1449,23 +1449,23 @@ uint32 CReplay::FindSizeOfPacket(uint8 Type) {
 
 void CReplay::RestorePlayerInfoVariables() {
   CWorld::Players[0] = PlayerInfo;
-  PlayerInfo.PlayerPedData.m_Wanted = NULL;
-  PlayerInfo.PlayerPedData.m_pClothes = NULL;
-  PlayerInfo.PlayerPedData.m_ArrestingOfficer = NULL;
-  PlayerInfo.m_pSkinTexture = NULL;
+  PlayerInfo.PlayerPedData.m_Wanted = nullptr;
+  PlayerInfo.PlayerPedData.m_pClothes = nullptr;
+  PlayerInfo.PlayerPedData.m_ArrestingOfficer = nullptr;
+  PlayerInfo.m_pSkinTexture = nullptr;
 }
 
 void CReplay::Init() {
   Record.m_nOffset = 0;
   PlaybackAddress.m_nOffset = 0;
-  PlaybackAddress.m_pBuffer = NULL;
+  PlaybackAddress.m_pBuffer = nullptr;
   PlaybackAddress.m_nBufferIndex = 0;
   Mode = REPLAY_MODE_RECORD;
   nReplayClearedByInit1 = 0;
   nReplayClearedByInit2 = 0;
   nReplayClearedByInit3 = 0;
   nReplayClearedByInit4 = 0;
-  pStoredCam = NULL;
+  pStoredCam = nullptr;
   nReplayClearedByInit5 = 0;
   for (int32 i = 0; i < REPLAY_NUM_BUFFERS; i++)
     aBufferStates[i] = REPLAY_BUFFER_UNUSED;
@@ -1568,7 +1568,7 @@ void CReplay::RecordThisFrame() {
   pCamera->m_vecPlayerCoors.y = FindPlayerCoors().y;
   pCamera->m_vecPlayerCoors.z = FindPlayerCoors().z;
   pCamera->m_bInRemoteVehicle =
-      CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle != NULL;
+      CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle != nullptr;
   Record.m_nOffset += REPLAY_PACKET_CAMERA_SIZE;
 
   CPacketClock *pClock = (CPacketClock *)&Record.m_pBuffer[Record.m_nOffset];
@@ -1816,7 +1816,7 @@ void CReplay::TriggerPlayback(uint8 CamMode, float CamX, float CamY, float CamZ,
   LookAroundCamCounter = 0;
   if (FindPlayerVehicle()) {
     StoredRadioStation = AERadioTrackManager.GetCurrentRadioStationID();
-    AudioEngine.StopRadio(NULL, false);
+    AudioEngine.StopRadio(nullptr, false);
   } else
     StoredRadioStation = 0;
   StoredCurrArea = CGame::currArea;
@@ -1979,7 +1979,7 @@ void CReplay::RestoreStuffFromMem() {
   // may free (undefined behaviour; AddressSanitizer stops on it at the end of
   // every replay)
   delete[] pStoredCam;
-  pStoredCam = NULL;
+  pStoredCam = nullptr;
   RestorePlayerInfoVariables();
 
   CTimer::m_snTimeInMilliseconds = StoredTimeInMilliseconds;
@@ -2021,7 +2021,7 @@ void CReplay::InitialisePedPoolConversionTable() {
   int32 Recorded = 0;
   for (i = 0; i < NUM_PEDS; i++) {
     CPed *pPed = PedPool.GetSlot(i);
-    if (pPed == NULL) {
+    if (pPed == nullptr) {
       while (!IsThisPedUsedInRecording(Recorded)) {
         if (++Recorded >= NUM_PEDS)
           return;
@@ -2042,7 +2042,7 @@ void CReplay::InitialiseVehiclePoolConversionTable() {
   int32 Recorded = 0;
   for (i = 0; i < NUM_VEHICLES; i++) {
     CVehicle *pVehicle = VehiclePool.GetSlot(i);
-    if (pVehicle == NULL) {
+    if (pVehicle == nullptr) {
       while (!IsThisVehicleUsedInRecording(Recorded)) {
         if (++Recorded == NUM_VEHICLES)
           return;
@@ -2136,7 +2136,7 @@ void PlayReplayFromHD() {
 }
 
 void CReplay::PlayBackThisFrame() {
-  if (PlayBackThisFrameInterpolation(&PlaybackAddress, 1.0f, NULL)) {
+  if (PlayBackThisFrameInterpolation(&PlaybackAddress, 1.0f, nullptr)) {
     AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_PrefsSfxVolume);
     AudioEngine.SetMusicMasterVolume(FrontEndMenuManager.m_PrefsMusicVolume);
   } else {
@@ -2258,7 +2258,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_VEHICLE: {
       CPacketVehicleUpdate *pUpdate = (CPacketVehicleUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           switch (pUpdate->m_nVehicleType) {
           case VEHICLE_TYPE_TRAIN:
@@ -2321,7 +2321,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_HELI: {
       CPacketHeliUpdate *pUpdate = (CPacketHeliUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                        << POOL_INDEX_SHIFT;
@@ -2348,7 +2348,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_BIKE: {
       CPacketBikeUpdate *pUpdate = (CPacketBikeUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                        << POOL_INDEX_SHIFT;
@@ -2375,7 +2375,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_BMX: {
       CPacketBmxUpdate *pUpdate = (CPacketBmxUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                        << POOL_INDEX_SHIFT;
@@ -2402,7 +2402,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_PLANE: {
       CPacketPlaneUpdate *pUpdate = (CPacketPlaneUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                        << POOL_INDEX_SHIFT;
@@ -2429,7 +2429,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
     case REPLAY_PACKET_TRAIN: {
       CPacketTrainUpdate *pUpdate = (CPacketTrainUpdate *)pPacket;
       if (CPools::GetVehiclePool().GetSlot(
-              m_VehiclePoolConversion[pUpdate->m_nIndex]) == NULL) {
+              m_VehiclePoolConversion[pUpdate->m_nIndex]) == nullptr) {
         if (CStreaming::HasModelLoaded(pUpdate->m_nModelIndex)) {
           VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                        << POOL_INDEX_SHIFT;
@@ -2454,7 +2454,7 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
       break;
     }
     case REPLAY_PACKET_NEW_PED:
-      DealWithNewPedPacket((CPacketNewPed *)pPacket, false, NULL);
+      DealWithNewPedPacket((CPacketNewPed *)pPacket, false, nullptr);
       pAddress->m_nOffset += REPLAY_PACKET_NEW_PED_SIZE;
       break;
     case REPLAY_PACKET_PED_UPDATE:

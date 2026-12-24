@@ -3,7 +3,7 @@
 
 #include "dma.h"
 
-typedef unsigned char u_char;
+using u_char = unsigned char;
 
 // GetKeyDown's and the like's use_mode: the DWARF's anonymous enum
 // (PS2Keyboard.h:232)

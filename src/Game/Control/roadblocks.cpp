@@ -594,7 +594,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
 
         CWorld::Add(pNewObj);
 
-        gFireManager.StartFire(pNewObj, NULL, ROADBLOCK_FIRE_SIZE, true,
+        gFireManager.StartFire(pNewObj, nullptr, ROADBLOCK_FIRE_SIZE, true,
                                ROADBLOCK_FIRE_BURN_TIME,
                                ROADBLOCK_FIRE_GENERATIONS);
 
@@ -671,7 +671,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
                 CDamageManager::GetCarNodeIndexFromDoor(FRONT_LEFT_DOOR);
 
             if (pNewCar->m_aCarNodes[PanelId]) {
-              pNewCar->OpenDoor(NULL, PanelId, FRONT_LEFT_DOOR, 1.0f, true);
+              pNewCar->OpenDoor(nullptr, PanelId, FRONT_LEFT_DOOR, 1.0f, true);
             }
 
             if (pNewCar->NumPedsForRoadBlock > 1) {
@@ -679,7 +679,8 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
                   CDamageManager::GetCarNodeIndexFromDoor(FRONT_RIGHT_DOOR);
 
               if (pNewCar->m_aCarNodes[PanelId]) {
-                pNewCar->OpenDoor(NULL, PanelId, FRONT_RIGHT_DOOR, 1.0f, true);
+                pNewCar->OpenDoor(nullptr, PanelId, FRONT_RIGHT_DOOR, 1.0f,
+                                  true);
               }
             }
           } else {
@@ -693,7 +694,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
           }
 
           if (bStartFire) {
-            gFireManager.StartFire(pNewCar, NULL, ROADBLOCK_FIRE_SIZE, true,
+            gFireManager.StartFire(pNewCar, nullptr, ROADBLOCK_FIRE_SIZE, true,
                                    ROADBLOCK_FIRE_BURN_TIME,
                                    ROADBLOCK_FIRE_GENERATIONS);
 
@@ -757,7 +758,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
       OurMat.tz = CWorld::FindGroundZFor3DCoord(
           OurMat.tx, OurMat.ty,
           OurMat.tz + ROADBLOCK_BARRIER_GROUND_PROBE_HEIGHT, &bGroundFound,
-          NULL);
+          nullptr);
 
       if (bGroundFound) {
         OurMat.tz -= BoundBoxMin.z;

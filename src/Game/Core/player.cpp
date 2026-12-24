@@ -77,17 +77,17 @@ static UInt32 OldTime[2][5];
 // and no name is known for them, so they stay numbers (#4452).
 
 CPlayerInfo::CPlayerInfo() {
-  m_pSkinTexture = NULL;
+  m_pSkinTexture = nullptr;
   m_bParachuteReferenced = false;
   m_nRequireParachuteTimer = 0;
 }
 
 void CPlayerInfo::Clear() {
-  pPed = NULL;
-  pRemoteVehicle = NULL;
+  pPed = nullptr;
+  pRemoteVehicle = nullptr;
   if (pSpecCar) {
     pSpecCar->m_nPhysicalFlags.bUsingSpecialColModel = false;
-    pSpecCar = NULL;
+    pSpecCar = nullptr;
   }
 
   Score = DisplayScore = 0;
@@ -281,7 +281,7 @@ void CPlayerInfo::FindClosestCarSectorList(CPtrList &list, CPed *pPed,
 // has 1.5, and 4.5 for the squared radius)
 CObject *CPlayerInfo::FindObjectToSteal(CPed *pPed) {
   CObject *pObject;
-  CObject *pBestObject = NULL;
+  CObject *pBestObject = nullptr;
   float fBestValue = 1000.0f;
 
   CVector vecTargetPos =
@@ -387,7 +387,7 @@ CVehicle *FindPlayerVehicle(Int32 Player, bool bReturnRemoteVehicle) {
       return CWorld::Players[Player].pPed->m_pMyVehicle;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 CEntity *FindPlayerEntity(Int32 Player) {
@@ -407,7 +407,7 @@ CTrain *FindPlayerTrain(Int32 Player) {
   if (FindPlayerVehicle(Player) &&
       FindPlayerVehicle(Player)->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
     return (CTrain *)FindPlayerVehicle(Player);
-  return NULL;
+  return nullptr;
 }
 
 // PC has no CHID::GetInstanceIndex() check
@@ -519,7 +519,7 @@ void CPlayerInfo::WorkOutEnergyFromHunger() {
 
   if (CPad::GetPad(0)->IsDisabled() || CMenuSystem::NumMenusInUse() ||
       TheCamera.m_WideScreenOn || CCutsceneMgr::IsCutsceneRunning() ||
-      CGameLogic::IsCoopGameGoingOn() || pRemoteVehicle || pPed == NULL ||
+      CGameLogic::IsCoopGameGoingOn() || pRemoteVehicle || pPed == nullptr ||
       pPed->m_pAttachToEntity)
     return;
 
@@ -651,7 +651,7 @@ void CPlayerInfo::LoadPlayerSkin() {
 void CPlayerInfo::DeletePlayerSkin() {
   if (m_pSkinTexture) {
     RwTextureDestroy(m_pSkinTexture);
-    m_pSkinTexture = NULL;
+    m_pSkinTexture = nullptr;
   }
 }
 
@@ -742,7 +742,7 @@ void CPlayerCrossHair::Update(Int32 PlayerIndex, CPad *pPad) {
     bool bTemp = CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim;
     CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim = false;
     tempWeapon.FireInstantHit(CWorld::Players[PlayerIndex].pPed, &vecFirePos,
-                              &vecFirePos, NULL, &TargetCoors, NULL, true,
+                              &vecFirePos, nullptr, &TargetCoors, nullptr, true,
                               true);
     CWorld::Players[PlayerIndex].pPed->m_nPedFlags.bDoomAim = bTemp;
   }
@@ -822,14 +822,14 @@ void CPlayerCrossHair::Render(Int32 PlayerIndex) {
 }
 
 CPlayerPedData::CPlayerPedData() {
-  m_Wanted = NULL;
-  m_pClothes = NULL;
+  m_Wanted = nullptr;
+  m_pClothes = nullptr;
   m_MeleeWeaponAnimReferenced = ANIM_STD_PED;
   m_MeleeWeaponAnimReferencedExtra = ANIM_STD_PED;
   SetInitialState();
-  m_pSpecialAtomic = NULL;
+  m_pSpecialAtomic = nullptr;
   m_FireHSMissilePressedTime = 0;
-  m_LastHSMissileTarget = NULL;
+  m_LastHSMissileTarget = nullptr;
   m_LastHSMissileLOSTime = 0;
   m_bLastHSMissileLOS = true;
 }
@@ -837,16 +837,16 @@ CPlayerPedData::CPlayerPedData() {
 CPlayerPedData::~CPlayerPedData() {
   if (m_Wanted) {
     delete m_Wanted;
-    m_Wanted = NULL;
+    m_Wanted = nullptr;
   }
   if (m_pClothes) {
     delete m_pClothes;
-    m_pClothes = NULL;
+    m_pClothes = nullptr;
   }
 }
 
 void CPlayerPedData::SetInitialState() {
-  m_ArrestingOfficer = NULL;
+  m_ArrestingOfficer = nullptr;
   m_vecFightMovement = CVector2D(0.0f, 0.0f);
   m_moveBlendRatio = 0.0f;
   m_nChosenWeapon = 0;
@@ -854,7 +854,7 @@ void CPlayerPedData::SetInitialState() {
   m_bStoppedMoving = false;
   m_bAdrenaline = false;
   m_nCarDangerCounter = 0;
-  m_pDangerCar = NULL;
+  m_pDangerCar = nullptr;
   m_bHaveTargetSelected = false;
   m_nHitAnimDelayTimer = 0;
   m_fAttackButtonCounter = 0.0f;
@@ -890,11 +890,11 @@ void CPlayerPedData::SetInitialState() {
   m_fBreath = CStats::GetFatAndMuscleModifier(STAT_MODIFIER_BREATH_UNDERWATER);
   m_bRequireHandleBreath = false;
   m_FireHSMissilePressedTime = 0;
-  m_LastHSMissileTarget = NULL;
+  m_LastHSMissileTarget = nullptr;
   m_LastHSMissileLOSTime = 0;
   m_bLastHSMissileLOS = true;
-  m_pCurrentProstitutePed = NULL;
-  m_pLastProstituteShagged = NULL;
+  m_pCurrentProstitutePed = nullptr;
+  m_pLastProstituteShagged = nullptr;
   m_nModelIndexOfLastBuildingShot = -1;
 }
 
@@ -911,10 +911,10 @@ void CPlayerPedData::AllocateData() {
 void CPlayerPedData::DeAllocateData() {
   if (m_Wanted)
     delete m_Wanted;
-  m_Wanted = NULL;
+  m_Wanted = nullptr;
   if (m_pClothes)
     delete m_pClothes;
-  m_pClothes = NULL;
+  m_pClothes = nullptr;
 }
 
 // Android's taxi-fare while loop, which cl turns into the division by 1000 (one
@@ -1208,7 +1208,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
                      CARLOCK_LOCKED_PLAYER_INSIDE) {
         CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
         if (!pTaskActive || pTaskActive->MakeAbortable(
-                                pPed, CTask::ABORT_PRIORITY_URGENT, NULL)) {
+                                pPed, CTask::ABORT_PRIORITY_URGENT, nullptr)) {
           if (pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) {
             pPed->GetPedIntelligence()->AddTaskPrimary(
                 new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false),
@@ -1239,15 +1239,16 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
           !(pTaskHold && pTaskHold->GetEntityBeingHeld())) {
         if (pStealObject) {
           CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-          if (!pTaskActive || pTaskActive->MakeAbortable(
-                                  pPed, CTask::ABORT_PRIORITY_URGENT, NULL)) {
+          if (!pTaskActive ||
+              pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT,
+                                         nullptr)) {
             CTask *pTask =
                 new CTaskComplexGoPickUpEntity(pStealObject, ANIM_CARRY_BOX);
             CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
             FindPlayerPed()->GetPedIntelligence()->AddEvent(cEvent, false);
           }
         } else {
-          CVehicle *pTargetVehicle = NULL;
+          CVehicle *pTargetVehicle = nullptr;
           float CarCloseness = 0.0f;
 
           MinX = pPed->GetPosition().x - 10.0f;
@@ -1300,7 +1301,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
                     pPed->GetPedIntelligence()
                         ->GetTaskSwim()
                         ->SetPlayerSwimToTarget(vDoorPos, 5000);
-                    pTaskActive = NULL;
+                    pTaskActive = nullptr;
                   }
                 }
               }
@@ -1311,7 +1312,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
               // asks only whether the active task aborts (rvn2, 2026-11-21)
               if (!pTaskActive ||
                   pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT,
-                                             NULL)) {
+                                             nullptr)) {
                 if (!CWorld::Players[1].pPed ||
                     CGameLogic::bPlayersCanBeInSeparateCars)
                   pPed->GetPedIntelligence()->AddTaskPrimary(
@@ -1320,8 +1321,8 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
                   // two players: the second one gets in wherever the first one
                   // is
                   Int32 OtherPlayer = (PlayerNumber + 1) % 2;
-                  CVehicle *pOtherGuyIsPassengerInThis = NULL;
-                  CVehicle *pOtherGuyIsDriverInThis = NULL;
+                  CVehicle *pOtherGuyIsPassengerInThis = nullptr;
+                  CVehicle *pOtherGuyIsDriverInThis = nullptr;
                   CTask *pDefaultTask = CWorld::Players[OtherPlayer]
                                             .pPed->GetPedIntelligence()
                                             ->GetTaskDefault();
@@ -1388,8 +1389,9 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
               }
             } else if (!pTargetVehicle->pDriver) {
               CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
-              if (!pTaskActive || pTaskActive->MakeAbortable(
-                                      pPed, CTask::ABORT_PRIORITY_URGENT, NULL))
+              if (!pTaskActive ||
+                  pTaskActive->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT,
+                                             nullptr))
                 pPed->GetPedIntelligence()->AddTaskPrimary(
                     new CTaskComplexEnterCarAsDriver(pTargetVehicle), false);
             }
@@ -1424,7 +1426,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
         TheCamera.Fade(1.0f, CCamera::FADE_IN);
         TheCamera.Process();
         CTimer::Stop();
-        CRenderer::RequestObjectsInFrustum(NULL, 0);
+        CRenderer::RequestObjectsInFrustum(nullptr, 0);
         CStreaming::LoadAllRequestedModels(false);
         CTimer::Update();
       }
@@ -1432,7 +1434,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
       if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle)
         CWorld::Players[CWorld::PlayerInFocus]
             .pRemoteVehicle->m_nFlags.bRemoveFromWorld = true;
-      CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = NULL;
+      CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = nullptr;
       if (FindPlayerVehicle())
         FindPlayerVehicle()->SetStatus(STATUS_PLAYER);
     }
@@ -1465,7 +1467,8 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
         if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
           ((CAutomobile *)FindPlayerVehicle())
               ->Damage.SetEngineStatus(DT_ENGINE_ON_FIRE);
-          ((CAutomobile *)FindPlayerVehicle())->pEntityThatSetUsOnFire = NULL;
+          ((CAutomobile *)FindPlayerVehicle())->pEntityThatSetUsOnFire =
+              nullptr;
         }
       }
     }
@@ -1501,7 +1504,7 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
         CStats::IncrementStat(FLIGHT_TIME, EACH_FRAME(CTimer::GetTimeStep()));
     }
 
-    if (FindPlayerTrain() == NULL &&
+    if (FindPlayerTrain() == nullptr &&
         FindPlayerVehicle()->m_vecMoveSpeed.MagnitudeSqr() > 0.0f) {
       switch (FindPlayerVehicle()->GetVehicleAppearance()) {
       case APR_HELI:

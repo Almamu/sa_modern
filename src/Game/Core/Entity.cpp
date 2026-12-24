@@ -98,15 +98,15 @@ CEntity::CEntity() {
 
   m_nScanCode = 0;
   m_nModelIndex = -1;
-  m_pRwObject = NULL;
+  m_pRwObject = nullptr;
   m_areaCode = 0;
   m_iplIndex = 0;
   RandomSeed = CGeneral::GetRandomNumber();
-  pReferences = NULL;
-  m_pLastRenderedLink = NULL;
+  pReferences = nullptr;
+  m_pLastRenderedLink = nullptr;
   numLodChildren = 0;
   numLodChildrenRendered = 0;
-  m_pLod = NULL;
+  m_pLod = nullptr;
 }
 
 CEntity::~CEntity() {
@@ -296,7 +296,7 @@ void CEntity::DestroyEffects() {
       RpAtomic *pAtomic = pEffect->attr.rs.m_rsAtomic;
       if (pAtomic) {
         DESTROYATOMIC(pAtomic);
-        pEffect->attr.rs.m_rsAtomic = NULL;
+        pEffect->attr.rs.m_rsAtomic = nullptr;
       }
     } else if (pEffect->m_type == ET_ENTRYEXIT) {
       CVector posn;
@@ -423,7 +423,7 @@ void CEntity::DetachFromRwObject() {
     CModelInfo::GetModelInfo(m_nModelIndex)->RemoveRef();
 
     CStreaming::RemoveEntity(m_pLastRenderedLink);
-    m_pLastRenderedLink = NULL;
+    m_pLastRenderedLink = nullptr;
 
     CBaseModelInfo *pModel = CModelInfo::GetModelInfo(m_nModelIndex);
     if (pModel->GetModelType() == MI_TYPE_CLUMP &&
@@ -432,7 +432,7 @@ void CEntity::DetachFromRwObject() {
 
     DestroyEffects();
   }
-  m_pRwObject = NULL;
+  m_pRwObject = nullptr;
 }
 
 void CEntity::DeleteRwObject() {
@@ -460,15 +460,15 @@ void CEntity::DeleteRwObject() {
                                      pHierarchy->numNodes);
       }
       if (IsClumpSkinned(pClump))
-        RpClumpForAllAtomics(pClump, AtomicRemoveAnimFromSkinCB, NULL);
+        RpClumpForAllAtomics(pClump, AtomicRemoveAnimFromSkinCB, nullptr);
       RpClumpDestroy(pClump);
     }
 
-    m_pRwObject = NULL;
+    m_pRwObject = nullptr;
     CModelInfo::GetModelInfo(m_nModelIndex)->RemoveRef();
 
     CStreaming::RemoveEntity(m_pLastRenderedLink);
-    m_pLastRenderedLink = NULL;
+    m_pLastRenderedLink = nullptr;
 
     if (GetIsTypeBuilding())
       gBuildings--;
@@ -633,7 +633,7 @@ void CEntity::PreRender() {
       if (pAtomic && RpMatFXAtomicQueryEffects(pAtomic)) {
         RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
         if (pGeom)
-          RpGeometryForAllMaterials(pGeom, MaterialUpdateUVAnimCB, NULL);
+          RpGeometryForAllMaterials(pGeom, MaterialUpdateUVAnimCB, nullptr);
       }
     }
 
@@ -710,12 +710,13 @@ void CEntity::PreRender() {
         CShadows::StoreShadowToBeRendered(
             SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f,
             0.0f, -8.0f, 255, I * 200.0f, I * 160.0f, I * 120.0f, 20.0f, false,
-            1.0f, NULL, false);
+            1.0f, nullptr, false);
         CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, TempCoors,
                                CVector(0.0f, 0.0f, 0.0f), 8.0f, I, I * 0.8f,
-                               I * 0.6f, CPointLights::FOGEFF_OFF, true, NULL);
+                               I * 0.6f, CPointLights::FOGEFF_OFF, true,
+                               nullptr);
         CCoronas::RegisterCorona(
-            (s_native)this, NULL, I * 255.0f, I * 220.0f, I * 190.0f, 255,
+            (s_native)this, nullptr, I * 255.0f, I * 220.0f, I * 190.0f, 255,
             TempCoors, I * 6.0f, 300.0f,
             gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR],
             CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_SIMPLE,
@@ -730,11 +731,11 @@ void CEntity::PreRender() {
       CShadows::StoreShadowToBeRendered(
           SHAD_TYPE_ADDITIVE, gpShadowExplosionTex, &TempCoors, 8.0f, 0.0f,
           0.0f, -8.0f, 255, I * 200.0f, I * 200.0f, I * 200.0f, 20.0f, false,
-          1.0f, NULL, false);
+          1.0f, nullptr, false);
       CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, TempCoors,
                              CVector(0.0f, 0.0f, 0.0f), 32.0f, I, I, I,
-                             CPointLights::FOGEFF_OFF, true, NULL);
-      CCoronas::RegisterCorona((s_native)this, NULL, I * 255.0f, I * 255.0f,
+                             CPointLights::FOGEFF_OFF, true, nullptr);
+      CCoronas::RegisterCorona((s_native)this, nullptr, I * 255.0f, I * 255.0f,
                                I * 255.0f, 255, TempCoors, I * 6.0f, 300.0f,
                                gpCoronaTexture[CCoronas::CORONATYPE_SHINYSTAR],
                                CCoronas::FLARETYPE_NONE,
@@ -767,7 +768,7 @@ void CEntity::PreRender() {
           float waterLevel;
           if (CWaterLevel::GetWaterLevelNoWaves(
                   GetPosition().x, GetPosition().y, GetPosition().z,
-                  &waterLevel, NULL, NULL)) {
+                  &waterLevel, nullptr, nullptr)) {
             if (GetPosition().z <= waterLevel)
               doStreak = false;
           }
@@ -782,7 +783,7 @@ void CEntity::PreRender() {
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
               CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
               CTimeCycle::GetShadowStrength(), CTimeCycle::GetShadowStrength(),
-              20.0f, false, 1.0f, NULL, false);
+              20.0f, false, 1.0f, nullptr, false);
         }
       } else if (m_nModelIndex == miMagnocrane5SFS ||
                  m_nModelIndex == MI_WRECKING_BALL ||
@@ -793,7 +794,7 @@ void CEntity::PreRender() {
           CVector Temp = GetPosition();
           CShadows::StoreShadowToBeRendered(
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f,
-              128, 128, 128, 128, 50.0f, false, 1.0f, NULL, false);
+              128, 128, 128, 128, 50.0f, false, 1.0f, nullptr, false);
         }
       } else if (m_nModelIndex == miBonyrdwindsock) {
         BuildWindSockMatrix();
@@ -894,7 +895,7 @@ void CEntity::Render() {
   uint32 currAlphaRef = 0;
   if (GetModelIndex() == MI_JELLYFISH || GetModelIndex() == MI_JELLYFISH01) {
     RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &currAlphaRef);
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
   }
 
   m_nFlags.bImBeingRendered = true;
@@ -1284,7 +1285,7 @@ void CEntity::SetRwObjectAlpha(int32 nAlpha) {
 }
 
 bool IsEntityPointerValid(CEntity *pEntity) {
-  if (pEntity == NULL)
+  if (pEntity == nullptr)
     return false;
 
   switch (pEntity->GetType()) {
@@ -1451,5 +1452,5 @@ C2dEffect *CEntity::GetRandom2dEffect(int32 effectType, bool8 mustBeFree) {
   if (numCandidates)
     return pCandidates[CGeneral::GetRandomNumberInRange(0, numCandidates)];
 
-  return NULL;
+  return nullptr;
 }

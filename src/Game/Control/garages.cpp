@@ -154,8 +154,8 @@ void CGarages::Update() {
 
   bCamShouldBeOutside = false;
   pOldToGarageWeAreIn = TheCamera.pToGarageWeAreIn;
-  TheCamera.pToGarageWeAreIn = NULL;
-  TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = NULL;
+  TheCamera.pToGarageWeAreIn = nullptr;
+  TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = nullptr;
   for (Index = 0; Index < MAX_NUM_GARAGES; Index++) {
     if (aGarages[Index].Type != CGarage::GARAGE_NONE) {
       aGarages[Index].Update(Index);
@@ -310,7 +310,7 @@ bool CGarage::SlideDoorOpen() {
   if (Openness >= 1.0f) {
     Openness = 1.0f;
 
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
+    CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
     FindDoorsWithGarage(&pDoor1, &pDoor2);
     if (pDoor1)
       m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED,
@@ -318,7 +318,7 @@ bool CGarage::SlideDoorOpen() {
     return true;
   }
 
-  CObject *pDoor1 = NULL, *pDoor2 = NULL;
+  CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
   FindDoorsWithGarage(&pDoor1, &pDoor2);
   if (pDoor1)
     m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING,
@@ -337,7 +337,7 @@ bool CGarage::SlideDoorClosed() {
   if (Openness <= 0.0f) {
     Openness = 0.0f;
 
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
+    CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
     FindDoorsWithGarage(&pDoor1, &pDoor2);
     if (pDoor1)
       m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSED,
@@ -345,7 +345,7 @@ bool CGarage::SlideDoorClosed() {
     return true;
   }
 
-  CObject *pDoor1 = NULL, *pDoor2 = NULL;
+  CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
   FindDoorsWithGarage(&pDoor1, &pDoor2);
   if (pDoor1)
     m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSING,
@@ -876,7 +876,7 @@ void CGarage::Update(Int32 MyIndex) {
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE) {
         if ((CTimer::m_FrameCounter & GARAGE_CLOSE_CHECK_FRAME_MASK) == 0) {
-          if (pCarToCollect == NULL || !IsEntityTouching3D(pCarToCollect)) {
+          if (pCarToCollect == nullptr || !IsEntityTouching3D(pCarToCollect)) {
             SetState(GSTATE_CLOSING);
             Flags.bClosingEmpty = true;
           }
@@ -907,7 +907,7 @@ void CGarage::Update(Int32 MyIndex) {
           if (pCarToCollect) {
             SetState(GSTATE_MISSIONCOMPLETED);
             DestroyVehicleAndDriverAndPassengers(pCarToCollect);
-            pCarToCollect = NULL;
+            pCarToCollect = nullptr;
           } else {
             SetState(GSTATE_CLOSED);
           }
@@ -983,7 +983,7 @@ void CGarage::Update(Int32 MyIndex) {
                         (FindPlayerCoors().y - (MinY + MaxY) * 0.5f);
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE ||
-          pCarToCollect == NULL) {
+          pCarToCollect == nullptr) {
         SetState(GSTATE_CLOSING);
         Flags.bClosingEmpty = true;
       } else if (pCarToCollect == FindPlayerVehicle()) {
@@ -1007,7 +1007,7 @@ void CGarage::Update(Int32 MyIndex) {
             SetState(GSTATE_MISSIONCOMPLETED);
             TimeOfNextEvent =
                 CTimer::GetTimeInMilliseconds() + GARAGE_REOPEN_DELAY;
-            pCarToCollect = NULL;
+            pCarToCollect = nullptr;
           } else {
             SetState(GSTATE_CLOSED);
           }
@@ -1330,7 +1330,7 @@ void CGarage::Update(Int32 MyIndex) {
         if ((CTimer::m_FrameCounter & GARAGE_CLOSE_CHECK_FRAME_MASK) == 0) {
           if (!RightModTypeForThisGarage(FindPlayerVehicle()) ||
               !IsEntityTouching3D(FindPlayerVehicle())) {
-            if (!IsAnyOtherCarTouchingGarage(NULL)) {
+            if (!IsAnyOtherCarTouchingGarage(nullptr)) {
               SetState(GSTATE_CLOSING);
               Flags.bClosingEmpty = true;
             }
@@ -1372,7 +1372,7 @@ void CGarage::Update(Int32 MyIndex) {
                         (FindPlayerCoors().y - (MinY + MaxY) * 0.5f);
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE &&
-          !IsAnyOtherCarTouchingGarage(NULL)) {
+          !IsAnyOtherCarTouchingGarage(nullptr)) {
         SetState(GSTATE_CLOSING);
       }
       break;
@@ -1885,8 +1885,8 @@ void CGarages::TriggerMessage(char *pMessageID, Int16 NumberInString,
 
 void CGarages::SetTargetCarForMissionGarage(Int16 NumGarage,
                                             CAutomobile *pCar) {
-  if (pCar == NULL) {
-    aGarages[NumGarage].pCarToCollect = NULL;
+  if (pCar == nullptr) {
+    aGarages[NumGarage].pCarToCollect = nullptr;
   } else {
     aGarages[NumGarage].pCarToCollect = pCar;
     REGREF((CEntity *)pCar, (CEntity **)&aGarages[NumGarage].pCarToCollect);
@@ -2046,7 +2046,7 @@ CVehicle *CStoredCar::RestoreCar() {
   if (CStreaming::HasModelLoaded(ModelIndex)) {
     for (int32 i = 0; i < NUM_VEHICLE_UPGRADES; i++) {
       if (CarMods[i] != -1 && !CStreaming::HasVehicleUpgradeLoaded(CarMods[i]))
-        return NULL;
+        return nullptr;
     }
 
     CVehicleModelInfo::SetComponentsToUse(Comp1, Comp2);
@@ -2112,7 +2112,7 @@ CVehicle *CStoredCar::RestoreCar() {
     pNewVehicle->GetMatrix().xz = 0.0f;
     pNewVehicle->GetMatrix().yz = 0.0f;
     pNewVehicle->GetMatrix().zz = 1.0f;
-    pNewVehicle->pDriver = NULL;
+    pNewVehicle->pDriver = nullptr;
     pNewVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.RadioStation =
         RadioStation;
     pNewVehicle->hFlagsLocal = FlagsLocal;
@@ -2170,7 +2170,7 @@ CVehicle *CStoredCar::RestoreCar() {
     return pNewVehicle;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars,
@@ -2575,7 +2575,7 @@ void CGarage::CenterCarInGarage(CVehicle *pVehicle) {
 }
 
 void CGarage::FindDoorsWithGarage(CObject **ppDoor1, CObject **ppDoor2) {
-  *ppDoor1 = *ppDoor2 = NULL;
+  *ppDoor1 = *ppDoor2 = nullptr;
 
   Int8 OurIndex = this - CGarages::aGarages;
 
@@ -2605,7 +2605,7 @@ void CGarage::FindDoorsWithGarage(CObject **ppDoor1, CObject **ppDoor2) {
         // The null test comes first: line 5229's load is at the condition's
         // start, its || 16 columns on (17 here: the exact spelling is
         // unconfirmed).
-        else if (*ppDoor2 == NULL || Dist < Dist2) {
+        else if (*ppDoor2 == nullptr || Dist < Dist2) {
           *ppDoor2 = pObj;
           Dist2 = Dist;
         }

@@ -100,7 +100,7 @@ CPhysical::CPhysical() {
   m_vecAverageMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
   m_vecAverageTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
 
-  m_pMovingListNode = NULL;
+  m_pMovingListNode = nullptr;
   m_nNoOfStaticFrames = 0;
   m_nNoOfCollisionRecords = 0;
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC leaves
@@ -113,14 +113,14 @@ CPhysical::CPhysical() {
   m_LastMaterialToHaveBeenStandingOn = 0;
 
   for (loop = 0; loop < PHYSICAL_MAX_COLLISION_RECORDS; loop++) {
-    m_aCollisionRecordPtrs[loop] = NULL;
+    m_aCollisionRecordPtrs[loop] = nullptr;
   }
 
   // before the impulse here, where Android has it after the vectors: the
   // original stores it right after the loop
   m_nDamagedPieceType = 0;
   m_fDamageImpulseMagnitude = 0.0f;
-  m_pDamageEntity = NULL;
+  m_pDamageEntity = nullptr;
   m_vecDamageNormal = CVector(0.0f, 0.0f, 0.0f);
   m_vecDamagePos = CVector(0.0f, 0.0f, 0.0f);
 
@@ -170,15 +170,15 @@ CPhysical::CPhysical() {
   m_nPhysicalFlags.bRenderScorched = false;
   m_nPhysicalFlags.bDoorHitEndStop = false;
   m_nPhysicalFlags.bCarriedByRope = false;
-  m_pAttachToEntity = NULL;
-  m_pNOCollisionVehicle = NULL;
+  m_pAttachToEntity = nullptr;
+  m_pNOCollisionVehicle = nullptr;
   m_nPhysicalFlags.bDontProcessCollisionOurSelves = false;
 
   RtQuatInit(&m_AttachQuat, 0.0f, 0.0f, 0.0f, 0.0f);
 
   m_lightingFromCollision = 1.0f;
   m_lightingFromPointLights = 0.0f;
-  m_pRealTimeShadow = NULL;
+  m_pRealTimeShadow = nullptr;
 }
 
 CPhysical::~CPhysical() {
@@ -287,7 +287,7 @@ void CPhysical::RemoveFromMovingList() {
   if (m_pMovingListNode) {
     m_pMovingListNode->Remove(CWorld::ms_listMovingEntityPtrs);
     delete m_pMovingListNode;
-    m_pMovingListNode = NULL;
+    m_pMovingListNode = nullptr;
   }
 }
 
@@ -864,14 +864,14 @@ void CPhysical::DettachEntityFromEntity(float height, float direction,
       pColData->m_nNoOfLines = 0;
       if (CCollision::ProcessColModels(
               GetMatrix(), thisCol, pTempEnt->GetMatrix(),
-              pTempEnt->GetColModel(), CWorld::m_aTempColPts, NULL, NULL,
+              pTempEnt->GetColModel(), CWorld::m_aTempColPts, nullptr, nullptr,
               false))
         m_pNOCollisionVehicle = pTempEnt;
       else if (m_pNOCollisionVehicle == pTempEnt)
-        m_pNOCollisionVehicle = NULL;
+        m_pNOCollisionVehicle = nullptr;
       pColData->m_nNoOfLines = nNumLines;
     } else if (m_pNOCollisionVehicle == pTempEnt)
-      m_pNOCollisionVehicle = NULL;
+      m_pNOCollisionVehicle = nullptr;
   } else
     m_pNOCollisionVehicle = pTempEnt;
 
@@ -909,7 +909,7 @@ void CPhysical::DettachEntityFromEntity(float height, float direction,
   if (bMakeSpin)
     ApplyTurnForce(vecTemp, vecTemp / 2.0f);
 
-  m_pAttachToEntity = NULL;
+  m_pAttachToEntity = nullptr;
   RtQuatInit(&m_AttachQuat, 0.0f, 0.0f, 0.0f, 0.0f);
   m_vecAttachPosnOffset = CVector(0.0f, 0.0f, 0.0f);
 }
@@ -928,8 +928,8 @@ void CPhysical::DettachAutoAttachedEntity() {
     m_vecTurnSpeed = ((CPhysical *)m_pAttachToEntity)->m_vecTurnSpeed;
   }
 
-  m_pNOCollisionVehicle = NULL;
-  m_pAttachToEntity = NULL;
+  m_pNOCollisionVehicle = nullptr;
+  m_pAttachToEntity = nullptr;
   RtQuatInit(&m_AttachQuat, 0.0f, 0.0f, 0.0f, 0.0f);
   m_vecAttachPosnOffset = CVector(0.0f, 0.0f, 0.0f);
 
@@ -1849,7 +1849,7 @@ int32 CPhysical::ProcessEntityCollision(CEntity *pEntity,
                                         CColPoint *aColPoints) {
   int32 nNoOfCollisions = CCollision::ProcessColModels(
       GetMatrix(), CModelInfo::GetColModel(m_nModelIndex), pEntity->GetMatrix(),
-      pEntity->GetColModel(), aColPoints, NULL, NULL, false);
+      pEntity->GetColModel(), aColPoints, nullptr, nullptr, false);
   if (nNoOfCollisions > 0) {
     AddCollisionRecord(pEntity);
     if (!pEntity->GetIsTypeBuilding())
@@ -1909,7 +1909,7 @@ float CPhysical::ApplyScriptCollision(CVector vecColNormal, float fElasticity,
 }
 
 void CPhysical::PositionAttachedEntity() {
-  if (m_pAttachToEntity == NULL)
+  if (m_pAttachToEntity == nullptr)
     return;
 
   CMatrix newMatrix;
@@ -3549,7 +3549,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
               return true;
             else if (nNoOfCollisions == 0 && m_pNOCollisionVehicle == pEntity &&
                      this == FindPlayerPed())
-              m_pNOCollisionVehicle = NULL;
+              m_pNOCollisionVehicle = nullptr;
           }
         } else if (pEntity->GetIsTypeBuilding() ||
                    ((CPhysical *)pEntity)
@@ -4102,11 +4102,11 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
         }
       } else if (!bIsTouching) {
         if (m_pNOCollisionVehicle == pEntity && m_pAttachToEntity != pEntity)
-          m_pNOCollisionVehicle = NULL;
+          m_pNOCollisionVehicle = nullptr;
         if (pEntity->GetIsPhysical() &&
             ((CPhysical *)pEntity)->m_pNOCollisionVehicle == this &&
             ((CPhysical *)pEntity)->m_pAttachToEntity != this)
-          ((CPhysical *)pEntity)->m_pNOCollisionVehicle = NULL;
+          ((CPhysical *)pEntity)->m_pNOCollisionVehicle = nullptr;
       }
     }
 
@@ -4281,7 +4281,7 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
 CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector vecPos,
                                          CVector vecTilt) {
   if (!pEnt)
-    return NULL;
+    return nullptr;
 
   m_pAttachToEntity = pEnt;
   REGREF(m_pAttachToEntity, &m_pAttachToEntity);
@@ -4310,7 +4310,7 @@ CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector vecPos,
 CEntity *CPhysical::AttachEntityToEntity(CEntity *pEnt, CVector *pVecPos,
                                          RtQuat *pQuat) {
   if (!pEnt)
-    return NULL;
+    return nullptr;
 
   m_pAttachToEntity = pEnt;
   REGREF(m_pAttachToEntity, &m_pAttachToEntity);
@@ -4365,7 +4365,7 @@ bool CPhysical::CheckCollision() {
   if (GetIsTypePed() && !m_pAttachToEntity && !m_nPhysicalFlags.bSkipLineCol &&
       !m_nPhysicalFlags.bHalfSpeedCollision &&
       !m_nPhysicalFlags.bForceHitReturnFalse) {
-    ((CPed *)this)->m_pGroundPhysical = NULL;
+    ((CPed *)this)->m_pGroundPhysical = nullptr;
     if (((CPed *)this)->GetIsStanding()) {
       ((CPed *)this)->m_nPedFlags.bIsStanding = false;
       ((CPed *)this)->SetWasStanding(true);
@@ -4565,13 +4565,13 @@ void CPhysical::ProcessCollision() {
       pWheelRatios = ((CAutomobile *)pVeh)->m_aWheelRatios;
       pGroundOffsets = ((CAutomobile *)pVeh)->m_aGroundOffsets;
       for (Int32 C = 0; C < MAX_WHEELS; C++)
-        ((CAutomobile *)pVeh)->m_aGroundPhysicalPtrs[C] = NULL;
+        ((CAutomobile *)pVeh)->m_aGroundPhysicalPtrs[C] = nullptr;
     } else {
       pWheelColPoints = ((CBike *)pVeh)->m_aWheelColPoints;
       pWheelRatios = ((CBike *)pVeh)->m_aWheelRatios;
       pGroundOffsets = ((CBike *)pVeh)->m_aGroundOffsets;
       for (Int32 C = 0; C < NUM_BIKE_WHEEL_LINES; C++)
-        ((CBike *)pVeh)->m_aGroundPhysicalPtrs[C] = NULL;
+        ((CBike *)pVeh)->m_aGroundPhysicalPtrs[C] = nullptr;
     }
 
     CColModel &Col = GetColModel();

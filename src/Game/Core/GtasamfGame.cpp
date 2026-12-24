@@ -126,18 +126,18 @@ CPickup *GtasamfPickup(gtasamf_i32 kind, gtasamf_i32 index) {
   for (int i = 0; i < NUMPICKUPS; i++)
     if (CPickups::aPickUps[i].MI == model && seen++ == index)
       return &CPickups::aPickUps[i];
-  return NULL;
+  return nullptr;
 }
 
 CStuntJump *GtasamfJump(gtasamf_i32 index) {
   CStuntJumpPool *pool = CStuntJumpManager::mp_poolStuntJumps;
   if (!pool)
-    return NULL;
+    return nullptr;
   gtasamf_i32 seen = 0;
   for (int i = 0; i < pool->GetSize(); i++)
     if (!pool->GetIsFree(i) && seen++ == index)
       return pool->GetSlot(i);
-  return NULL;
+  return nullptr;
 }
 
 gtasamf_i32 GtasamfCollectibleCount(gtasamf_i32 kind) {
@@ -217,9 +217,9 @@ bool GtasamfBlipCreate(GtasamfBlip &b) {
   b.game =
       b.always
           ? CRadar::SetCoordBlip(BLIPTYPE_COORDS, b.pos, b.colour,
-                                 BLIPDISPLAY_BLIPONLY, NULL)
+                                 BLIPDISPLAY_BLIPONLY, nullptr)
           : CRadar::SetShortRangeCoordBlip(BLIPTYPE_COORDS, b.pos, b.colour,
-                                           BLIPDISPLAY_BLIPONLY, NULL);
+                                           BLIPDISPLAY_BLIPONLY, nullptr);
   if (b.game < 0)
     return false;
   if (b.icon == 1) // a tag
@@ -262,7 +262,7 @@ void GtasamfBlipMove(gtasamf_i32 id, const gtasamf_cvector *at) {
 void GtasamfBlipAlwaysVisible(gtasamf_i32 id, gtasamf_i32 on) {
   std::map<gtasamf_i32, GtasamfBlip>::iterator it = gtasamfBlips.find(id);
   if (it != gtasamfBlips.end() && it->second.always != (on != 0))
-    GtasamfBlipRemake(id, NULL, on != 0);
+    GtasamfBlipRemake(id, nullptr, on != 0);
 }
 
 void GtasamfBlipRemove(gtasamf_i32 id) {

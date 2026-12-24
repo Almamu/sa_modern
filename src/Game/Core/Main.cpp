@@ -192,7 +192,7 @@ bool DoRWStuffStartOfFrame(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
 
   float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
 
-  CameraSize(Scene.camera, NULL, ViewWindow, CDraw::GetAspectRatio());
+  CameraSize(Scene.camera, nullptr, ViewWindow, CDraw::GetAspectRatio());
 
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
@@ -219,7 +219,7 @@ bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
 
   CDraw::CalculateAspectRatio();
 
-  CameraSize(Scene.camera, NULL, ViewWindow, CDraw::GetAspectRatio());
+  CameraSize(Scene.camera, nullptr, ViewWindow, CDraw::GetAspectRatio());
 
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
@@ -493,7 +493,7 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
 }
 
 char *GetLevelSplashScreen(int32 level) {
-  static char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
+  static char *splashScreens[4] = {nullptr, "splash1", "splash2", "splash3"};
 
   return splashScreens[level];
 }
@@ -513,7 +513,7 @@ void TheGame() {
 
   CGame::Initialise("DATA\\GTA.DAT");
 
-  LoadingScreen("Starting Game", NULL, NULL);
+  LoadingScreen("Starting Game", nullptr, nullptr);
 }
 
 // Render Scale (#5816): the renderers' (the ports' bawines2.cpp, the D3D9
@@ -617,7 +617,7 @@ void RenderScene() {
   static float gBufferFixAmount = 2.0f;
   static float smallestZUnit = 1.0f / 16777216.0f;
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
@@ -1035,7 +1035,7 @@ void FrontendIdle() {
     PortRenderScaleBeginScene();
 
   float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
-  CameraSize(Scene.camera, NULL, ViewWindow, CDraw::GetAspectRatio());
+  CameraSize(Scene.camera, nullptr, ViewWindow, CDraw::GetAspectRatio());
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
   RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
   if (!RsCameraBeginUpdate(Scene.camera))
@@ -1079,7 +1079,7 @@ void Idle(void *param) {
 
   SetLightsWithTimeOfDayColour(Scene.world);
 
-  if (param == NULL)
+  if (param == nullptr)
     return;
 
   // F12's screenshot (#5829): this frame's, if it was pressed since the last;
@@ -1164,7 +1164,8 @@ void Idle(void *param) {
     if (ScreenshotHoldsScene())
       PortRenderScaleBeginScene();
     CDraw::CalculateAspectRatio();
-    CameraSize(Scene.camera, NULL, CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f)),
+    CameraSize(Scene.camera, nullptr,
+               CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f)),
                CDraw::GetAspectRatio());
     CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
     RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
@@ -1186,7 +1187,7 @@ void Idle(void *param) {
 
   drawMenu();
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
   DoFade();
 
   Render2dStuffAfterFade();

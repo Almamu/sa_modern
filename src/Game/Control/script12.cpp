@@ -321,13 +321,13 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
       CVector vPos;
       if (iPedID == -1) {
         vPos = CVector(NewX, NewY, NewZ);
-        pPed = NULL;
+        pPed = nullptr;
       } else {
         pPed = CPools::GetPedPool().GetAt(iPedID);
         vPos = pPed->GetPosition();
       }
 
-      C2dEffect *pEffectToAvoid = NULL;
+      C2dEffect *pEffectToAvoid = nullptr;
       if (pPed)
         pEffectToAvoid = pPed->GetPedIntelligence()->GetEffectInUse();
 
@@ -338,8 +338,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
         ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
       }
 
-      pNearestEffect = NULL;
-      pNearestEntity = NULL;
+      pNearestEffect = nullptr;
+      pNearestEntity = nullptr;
 
       CAttractorScanner::GetClosestAttractorOfType(
           vPos, fRadius, ModelIndex, QT_TRIGGER_SCRIPT, ScriptBrainName, true,
@@ -405,7 +405,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
         if (((CAutomobile *)pVehicle)->m_aCarNodes[PanelId]) {
           float fRatio = *(float *)&ScriptParams[2];
           ((CAutomobile *)pVehicle)
-              ->OpenDoor(NULL, PanelId, DoorId, fRatio, true);
+              ->OpenDoor(nullptr, PanelId, DoorId, fRatio, true);
         }
       }
     }
@@ -468,7 +468,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
 
       pPed->SetAreaCode(pSpawnEE->areacode);
       if (pSpawnEE->areacode == AREA_MAIN_MAP)
-        pPed->m_pLastEntryExit = NULL;
+        pPed->m_pLastEntryExit = nullptr;
       else
         pPed->m_pLastEntryExit = pEntryExit;
 
@@ -833,7 +833,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
           if (pPed->GetCharCreatedBy() == RANDOM_CHAR &&
               !pPed->m_nFlags.bRemoveFromWorld && !pPed->m_nPedFlags.bFadeOut &&
               !IsPedDead(pPed)) {
-            if (CPedGroups::GetPedsGroup(pPed) == NULL &&
+            if (CPedGroups::GetPedsGroup(pPed) == nullptr &&
                 !pPed->m_nPedFlags.bHasAScriptBrain) {
               TempVec = pPed->GetPosition();
               VecDiff = TempVec - CentreVec;
@@ -1294,12 +1294,12 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
     {
-      C2dEffect *pNearestEffect = NULL;
-      CEntity *pNearestEntity = NULL;
+      C2dEffect *pNearestEffect = nullptr;
+      CEntity *pNearestEntity = nullptr;
 
       CAttractorScanner::GetClosestAttractorOfType(
           TempVec, fRadius, ModelIndex, QT_TRIGGER_SCRIPT, ScriptBrainName,
-          false, NULL, pNearestEffect, pNearestEntity);
+          false, nullptr, pNearestEffect, pNearestEntity);
       ScriptParams[0] = -1;
       if (pNearestEffect) {
         pPed = GetPedAttractorManager()->GetPedUsingEffect(pNearestEffect,
@@ -1490,12 +1490,12 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     NewX = *(float *)&ScriptParams[0];
     NewY = *(float *)&ScriptParams[1];
     if (ScriptParams[2]) {
-      if (CWaterLevel::GetWaterLevel(NewX, NewY, 0.0f, &NewZ, true, NULL) ==
+      if (CWaterLevel::GetWaterLevel(NewX, NewY, 0.0f, &NewZ, true, nullptr) ==
           false)
         NewZ = -1000.0f;
     } else {
-      if (CWaterLevel::GetWaterLevelNoWaves(NewX, NewY, 0.0f, &NewZ, NULL,
-                                            NULL) == false)
+      if (CWaterLevel::GetWaterLevelNoWaves(NewX, NewY, 0.0f, &NewZ, nullptr,
+                                            nullptr) == false)
         NewZ = -1000.0f;
     }
     *(float *)&ScriptParams[0] = NewZ;
@@ -1713,7 +1713,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     CentreVec.y = *(float *)&ScriptParams[1];
     CentreVec.z = *(float *)&ScriptParams[2];
     fRadius = *(float *)&ScriptParams[4];
-    CExplosion::AddExplosion(NULL, NULL, (eExplosionType)ScriptParams[3],
+    CExplosion::AddExplosion(nullptr, nullptr, (eExplosionType)ScriptParams[3],
                              CentreVec, 0, true, fRadius, false);
     return 0;
   case COMMAND_ATTACH_MISSION_AUDIO_TO_CHAR:
@@ -1778,7 +1778,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     CentreVec.x = *(float *)&ScriptParams[0];
     CentreVec.y = *(float *)&ScriptParams[1];
     CentreVec.z = *(float *)&ScriptParams[2];
-    CGameLogic::SetUpSkip(CentreVec, *(float *)&ScriptParams[3], false, NULL,
+    CGameLogic::SetUpSkip(CentreVec, *(float *)&ScriptParams[3], false, nullptr,
                           false);
     return 0;
   case COMMAND_CLEAR_SKIP:
@@ -1837,8 +1837,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       if (NewZ <= SCRIPT_FIND_GROUND_Z)
         NewZ = CWorld::FindGroundZForCoord(NewX, NewY) + 0.5f;
 
-      int32 PickupIndex = CPickups::GenerateNewOne(
-          CVector(NewX, NewY, NewZ), ModelIndex, PickUpType, 0, 0, false, NULL);
+      int32 PickupIndex =
+          CPickups::GenerateNewOne(CVector(NewX, NewY, NewZ), ModelIndex,
+                                   PickUpType, 0, 0, false, nullptr);
       ScriptParams[0] = PickupIndex;
     }
     StoreParameters(1);
@@ -2387,7 +2388,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
 
     Radius = *(float *)&ScriptParams[3];
     ClosestDist = Radius * 2.0f;
-    pClosestObj = NULL;
+    pClosestObj = nullptr;
     ModelIndex = ScriptParams[4];
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
@@ -2414,7 +2415,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
 
     if (pClosestObj) {
       if (ScriptParams[5])
-        pPed->m_pNOCollisionVehicle = NULL;
+        pPed->m_pNOCollisionVehicle = nullptr;
       else
         pPed->m_pNOCollisionVehicle = pClosestObj;
     }
@@ -2596,7 +2597,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
             (CTaskSimpleHoldEntity *)pPed->GetPedIntelligence()
                 ->GetTaskSecondaryAttack();
         pTaskHold->DropEntity(pPed, bAtSpeed);
-        pTaskHold->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, NULL);
+        pTaskHold->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, nullptr);
       }
     }
   }
@@ -2668,7 +2669,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_SET_UP_CONVERSATION_END_NODE_WITH_SPEECH:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
     CollectParameters(1);
-    CConversations::SetUpConversationNode(TextLabel, NULL, NULL,
+    CConversations::SetUpConversationNode(TextLabel, nullptr, nullptr,
                                           ScriptParams[0], 0, 0);
     return 0;
   case COMMAND_RANDOM_PASSENGER_SAY:
@@ -2707,7 +2708,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
 
     NewX = *(float *)&ScriptParams[3];
 
-    CGameLogic::SetUpSkip(CentreVec, NewX, TRUE, NULL, FALSE);
+    CGameLogic::SetUpSkip(CentreVec, NewX, TRUE, nullptr, FALSE);
     return 0;
   case COMMAND_SET_VEHICLE_IS_CONSIDERED_BY_PLAYER:
     CollectParameters(2);

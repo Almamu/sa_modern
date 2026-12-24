@@ -333,7 +333,7 @@ void CGameLogic::Update() {
         if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed) {
           TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
                   (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
-          pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
+          pPlayerInfo->pPed->m_pMyVehicle->pDriver = nullptr;
 
           if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED) {
             pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
@@ -344,7 +344,7 @@ void CGameLogic::Update() {
       }
 
       CMessages::ClearMessages(false);
-      CHud::SetHelpMessage(NULL, true, false, false);
+      CHud::SetHelpMessage(nullptr, true, false, false);
       CCarCtrl::ClearInterestingVehicleList();
       CGarages::CloseHideOutGaragesBeforeSave();
       CWorld::ClearExcitingStuffFromArea(pPlayerInfo->GetPos(),
@@ -469,7 +469,7 @@ void CGameLogic::Update() {
         if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed) {
           TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
                   (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
-          pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
+          pPlayerInfo->pPed->m_pMyVehicle->pDriver = nullptr;
 
           if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED) {
             pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
@@ -480,7 +480,7 @@ void CGameLogic::Update() {
       }
 
       CMessages::ClearMessages(false);
-      CHud::SetHelpMessage(NULL, true, false, false);
+      CHud::SetHelpMessage(nullptr, true, false, false);
       // Fix from SilentPatch (MIT, by Silent): busted, the player's car goes to
       // the impound. The list of vehicles of interest (the ones the player
       // used) was emptied here, just before ClearExcitingStuffFromArea, which
@@ -555,7 +555,7 @@ void CGameLogic::Update() {
         if (pPlayerInfo->pPed->m_pMyVehicle->pDriver == pPlayerInfo->pPed) {
           TIDYREF(pPlayerInfo->pPed->m_pMyVehicle->pDriver,
                   (CEntity **)&pPlayerInfo->pPed->m_pMyVehicle->pDriver);
-          pPlayerInfo->pPed->m_pMyVehicle->pDriver = NULL;
+          pPlayerInfo->pPed->m_pMyVehicle->pDriver = nullptr;
 
           if (pPlayerInfo->pPed->m_pMyVehicle->GetStatus() != STATUS_WRECKED) {
             pPlayerInfo->pPed->m_pMyVehicle->SetStatus(STATUS_ABANDONED);
@@ -741,7 +741,7 @@ void CGameLogic::Remove2ndPlayerIfPresent() {
   if (CWorld::Players[1].pPed) {
     CWorld::Remove(CWorld::Players[1].pPed);
     delete CWorld::Players[1].pPed;
-    CWorld::Players[1].pPed = NULL;
+    CWorld::Players[1].pPed = nullptr;
 
     CClothes::RebuildPlayer(CWorld::Players[0].pPed, false);
     CWorld::Players[0].pPed->m_nPedFlags.CantBeKnockedOffBike =
@@ -798,14 +798,14 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed,
   if (pPlayerPed->m_pFire) {
     pPlayerPed->m_pFire->m_bCreatedByScript = false;
     pPlayerPed->m_pFire->Extinguish();
-    pPlayerPed->m_pFire = NULL;
+    pPlayerPed->m_pFire = nullptr;
   }
 
   pPlayerPed->m_PedAudioEntity.TurnOffJetPack();
 
   pPlayerPed->m_nPedFlags.bInVehicle = false;
   TIDYREF(pPlayerPed->m_pMyVehicle, (CEntity **)&pPlayerPed->m_pMyVehicle);
-  pPlayerPed->m_pMyVehicle = NULL;
+  pPlayerPed->m_pMyVehicle = nullptr;
 
   pPlayerPed->GetPlayerWanted()->Reset();
 
@@ -833,7 +833,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed,
   pPlayerPed->RestoreHeadingRate();
 
   pPlayerPed->SetAreaCode(AREA_MAIN_MAP);
-  pPlayerPed->m_pLastEntryExit = NULL;
+  pPlayerPed->m_pLastEntryExit = nullptr;
   CEntryExitManager::ClearEntryExitStack();
 
   CGame::currArea = AREA_MAIN_MAP;
@@ -1036,7 +1036,7 @@ void CGameLogic::UpdateSkip() {
       }
 
       SkipTimer = CTimer::GetTimeInMilliseconds() + SKIP_FADE_IN_WAIT;
-      CHud::SetMessage(NULL);
+      CHud::SetMessage(nullptr);
       CTimer::Resume();
       PassTime(Distance / SKIP_PASS_TIME_SPEED + SKIP_PASS_TIME_EXTRA);
       if (SkipToBeFinishedByScript) {

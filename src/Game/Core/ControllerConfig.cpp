@@ -2512,7 +2512,7 @@ char *CControllerConfigManager::GetControllerSettingTextWithOrderNumber(
       }
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 char *CControllerConfigManager::GetFirstKeyboardControllerText(
@@ -2530,7 +2530,7 @@ char *CControllerConfigManager::GetFirstKeyboardControllerText(
                                               (eControllerType)ControllerTypes);
     ControllerTypes++;
   }
-  return NULL;
+  return nullptr;
 }
 
 // (solo41, 2026-11-14) The original's DWARF has no local for the key: it reads
@@ -2718,7 +2718,7 @@ char *CControllerConfigManager::GetControllerSettingTextKeyBoard(
       }
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 char *CControllerConfigManager::GetControllerSettingTextMouse(
@@ -2739,7 +2739,7 @@ char *CControllerConfigManager::GetControllerSettingTextMouse(
   case SECOND_MS_X_BUTTON:
     return TheText.Get("FEC_MXT");
   }
-  return NULL;
+  return nullptr;
 }
 
 char *CControllerConfigManager::GetControllerSettingTextJoystick(
@@ -2748,7 +2748,7 @@ char *CControllerConfigManager::GetControllerSettingTextJoystick(
 
   if (ConfigurationForAction[Action][JOY_STICK].m_uiActionInitiator ==
       NO_JOYBUTTONS)
-    return NULL;
+    return nullptr;
   CMessages::InsertNumberInString(
       TheText.Get("FEC_JBO"),
       ConfigurationForAction[Action][JOY_STICK].m_uiActionInitiator, -1, -1, -1,
@@ -2776,7 +2776,7 @@ CControllerConfigManager::GetNumOfSettingsForAction(e_ControllerAction Action) {
 void CControllerConfigManager::GetGxtStringOfCommandKeys(UInt16 KeyIndex,
                                                          char *pStringToFill,
                                                          UInt16 MaximumLength) {
-  char *pRetString = NULL;
+  char *pRetString = nullptr;
 
   // A pad used last (#5634): its own button's glyph, or the stick's for a move,
   // whatever the control method. PC named the keyboard's keys (or "JOYn" with
@@ -2792,18 +2792,18 @@ void CControllerConfigManager::GetGxtStringOfCommandKeys(UInt16 KeyIndex,
   else
     pRetString = GetControllerSettingTextMouse((e_ControllerAction)KeyIndex);
 
-  if (pRetString == NULL)
+  if (pRetString == nullptr)
     pRetString = GetControllerSettingTextKeyBoard((e_ControllerAction)KeyIndex,
                                                   KEYBOARD);
 
-  if (pRetString == NULL)
+  if (pRetString == nullptr)
     pRetString = GetControllerSettingTextKeyBoard((e_ControllerAction)KeyIndex,
                                                   OPTIONAL_EXTRA_KEY);
 
-  if (pRetString == NULL)
+  if (pRetString == nullptr)
     pRetString = GetControllerSettingTextJoystick((e_ControllerAction)KeyIndex);
 
-  if (pRetString == NULL)
+  if (pRetString == nullptr)
     pRetString = GetControllerSettingTextMouse((e_ControllerAction)KeyIndex);
 
   UInt16 BigStringLength = CMessages::GetGxtStringLength(pRetString);
@@ -2838,7 +2838,7 @@ char *CControllerConfigManager::GetButtonComboText(e_ControllerAction Action) {
   case VEHICLE_LOOKBEHIND:
     return TheText.Get("FEC_LBC");
   default:
-    return NULL;
+    return nullptr;
   }
 }
 

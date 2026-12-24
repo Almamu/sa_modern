@@ -278,7 +278,7 @@ void CMissionCleanup::Process() {
   TheCamera.m_bDisableFirstPersonInCar = false;
   TheCamera.ForceCinemaCam(false);
   TheCamera.InitialiseScriptableComponents();
-  TheCamera.ResetDuckingSystem(NULL);
+  TheCamera.ResetDuckingSystem(nullptr);
   gCurDistForCam = 1.0f;
   gAllowScriptedFixedCameraCollision = false;
   CGameLogic::bScriptCoopGameGoingOn = false;
@@ -421,7 +421,7 @@ void CMissionCleanup::Process() {
   CVehicle::ms_forceVehicleLightsOff = false;
 
   if (!CTheScripts::bMiniGameInProgress) {
-    if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle == NULL) {
+    if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle == nullptr) {
       TheCamera.Restore();
     }
     CWorld::Players[0].pPed->GetPlayerWanted()->m_PoliceBackOff = false;
@@ -429,7 +429,7 @@ void CMissionCleanup::Process() {
 
     CWorld::Players[0].MakePlayerSafe(false, PLAYER_SAFE_EXTINGUISH_RANGE);
 
-    CHud::SetHelpMessage(NULL, true, false, false);
+    CHud::SetHelpMessage(nullptr, true, false, false);
   }
 
   Curr = cleanup_entities;
@@ -567,7 +567,7 @@ cleanup_entity_struct *CMissionCleanup::FindFree() {
     Index++;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CMissionCleanup::AddEntityToList(Int32 Id, UInt8 Type) {
@@ -715,7 +715,7 @@ bool CStuckCarCheck::AttemptToWarpVehicle(CVehicle *pVehicle,
 
   CWorld::FindMissionEntitiesIntersectingCube(
       CVector(MinX, MinY, MinZ), CVector(MaxX, MaxY, MaxZ), &NumberOfEnts, 2,
-      NULL, true, true, true);
+      nullptr, true, true, true);
 
   // PC's test is turned round from Android's early return false: the original's
   // shared `return false` is the last block, and cl lays blocks out in source
@@ -1207,7 +1207,7 @@ Int32 *CRunningScript::GetPointerToScriptVariable(UInt8 VariableScope) {
     return pLocalVariable;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CRunningScript::Init() {
@@ -1215,12 +1215,12 @@ void CRunningScript::Init() {
 
   strcpy(ScriptName, "noname");
 
-  BaseAddressOfThisScript = NULL;
+  BaseAddressOfThisScript = nullptr;
 
-  pNext = pPrevious = NULL;
-  PCPointer = NULL;
+  pNext = pPrevious = nullptr;
+  PCPointer = nullptr;
   for (loop = 0; loop < MAX_STACK_DEPTH; loop++) {
-    PCStack[loop] = NULL;
+    PCStack[loop] = nullptr;
   }
   StackDepth = 0;
 
@@ -1434,7 +1434,7 @@ void CRunningScript::RemoveScriptFromList(CRunningScript **ppList) {
 
 void CRunningScript::AddScriptToList(CRunningScript **ppList) {
   pNext = *ppList;
-  pPrevious = NULL;
+  pPrevious = nullptr;
 
   if (*ppList)
     (*ppList)->pPrevious = this;
@@ -1453,7 +1453,7 @@ void CRunningScript::AddScriptToList(CRunningScript **ppList) {
 Bool8 CTheScripts::AllScriptsRunning() {
   static Bool8 bSaid;
 
-  if (pIdleScripts != NULL)
+  if (pIdleScripts != nullptr)
     return FALSE;
   if (!bSaid) {
     bSaid = TRUE;
@@ -1468,7 +1468,7 @@ CRunningScript *CTheScripts::StartNewScript(UInt8 *pStartPC) {
   CRunningScript *pNewOne;
 
   if (AllScriptsRunning())
-    return NULL;
+    return nullptr;
   pNewOne = pIdleScripts;
   pNewOne->RemoveScriptFromList(&pIdleScripts);
   pNewOne->Init();
@@ -1540,7 +1540,7 @@ void CRunningScript::SetCharCoordinates(CPed *pPed, float NewX, float NewY,
   if (pPed->m_nPedFlags.bInVehicle)
     pVehicle = pPed->m_pMyVehicle;
   else
-    pVehicle = NULL;
+    pVehicle = nullptr;
 
   if (NewZ <= SCRIPT_FIND_GROUND_Z)
     NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
@@ -1888,7 +1888,7 @@ void CStuckCarCheck::Process() {
                          !bFound) {
                     ResultNode = ThePaths.FindNthNodeClosestToCoors(
                         pVehicle->GetPosition(), 0, PF_HUGE_DIST, false, true,
-                        ClosestNodeIndex, false, false, NULL);
+                        ClosestNodeIndex, false, false, nullptr);
 
                     bool bSuccess;
                     NewCoords =
@@ -1938,7 +1938,7 @@ void CStuckCarCheck::AddCarToCheck(Int32 NewCarID, float StuckRad,
 
   pVehicle = CPools::GetVehiclePool().GetAt(NewCarID);
 
-  if (pVehicle == NULL)
+  if (pVehicle == nullptr)
     return;
 
   loop = 0;
@@ -2032,7 +2032,7 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask,
   if (iPedID != -1) {
     CPed *pPed = CPools::GetPedPool().GetAt(iPedID);
     CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
-    CPed *pPedForBrain = NULL;
+    CPed *pPedForBrain = nullptr;
     if (ScriptBrainType == CScriptsForBrains::CODE_ATTRACTOR_PED ||
         ScriptBrainType == CScriptsForBrains::PED_GENERATOR_STREAMED ||
         ScriptBrainType == CScriptsForBrains::PED_STREAMED ||
@@ -3008,7 +3008,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand) {
     if (pPed->m_nPedFlags.bInVehicle)
       pVehicle = pPed->m_pMyVehicle;
     else
-      pVehicle = NULL;
+      pVehicle = nullptr;
     if (pVehicle)
       LatestCmpFlagResult =
           pVehicle->IsWithinArea(
@@ -3034,7 +3034,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand) {
     if (pPed->m_nPedFlags.bInVehicle)
       pVehicle = pPed->m_pMyVehicle;
     else
-      pVehicle = NULL;
+      pVehicle = nullptr;
     if (pVehicle)
       LatestCmpFlagResult =
           pVehicle->IsWithinArea(
@@ -3271,7 +3271,7 @@ void CTheScripts::Init() {
 
   WipeLocalVariableMemoryForMissionScript();
 
-  pActiveScripts = pIdleScripts = NULL;
+  pActiveScripts = pIdleScripts = nullptr;
 
   for (Counter = 0; Counter < NUM_SCRIPTS; Counter++) {
     ScriptsArray[Counter].Init();
@@ -3288,7 +3288,7 @@ void CTheScripts::Init() {
 
   for (Counter = 0; Counter < NUM_ENTITIES_WAITING_FOR_SCRIPT_BRAIN;
        Counter++) {
-    EntitiesWaitingForScriptBrain[Counter].pEntity = NULL;
+    EntitiesWaitingForScriptBrain[Counter].pEntity = nullptr;
     EntitiesWaitingForScriptBrain[Counter].ScriptBrainIndex = -1;
   }
 
@@ -3455,13 +3455,13 @@ void CTheScripts::Init() {
   RemoveScriptTextureDictionary();
 
   for (Counter = 0; Counter < NUM_BUILDING_SWAPS; Counter++) {
-    BuildingSwapArray[Counter].pBuilding = NULL;
+    BuildingSwapArray[Counter].pBuilding = nullptr;
     BuildingSwapArray[Counter].NewModelIndex = -1;
     BuildingSwapArray[Counter].OldModelIndex = -1;
   }
 
   for (Counter = 0; Counter < NUM_INVISIBILITY_SETTINGS; Counter++) {
-    InvisibilitySettingArray[Counter].pEntity = NULL;
+    InvisibilitySettingArray[Counter].pEntity = nullptr;
   }
 
   ClearAllSuppressedCarModels();
@@ -3473,7 +3473,7 @@ void CTheScripts::Init() {
   for (Counter = 0; Counter < NUM_SCRIPT_EFFECT_SYSTEMS; Counter++) {
     ScriptEffectSystemArray[Counter].bUsed = false;
     ScriptEffectSystemArray[Counter].ReferenceIndex = 1;
-    ScriptEffectSystemArray[Counter].pFXSystem = NULL;
+    ScriptEffectSystemArray[Counter].pFXSystem = nullptr;
   }
 
   for (Counter = 0; Counter < NUM_SCRIPT_SEARCHLIGHTS; Counter++) {
@@ -3489,11 +3489,11 @@ void CTheScripts::Init() {
     ScriptSearchLightArray[Counter].SearchLightPoint1.Set(0.0f, 0.0f, 0.0f);
     ScriptSearchLightArray[Counter].SearchLightPoint2.Set(0.0f, 0.0f, 0.0f);
     ScriptSearchLightArray[Counter].MoveSpeed = 0.0f;
-    ScriptSearchLightArray[Counter].pSearchLightSourceEntity = NULL;
-    ScriptSearchLightArray[Counter].pSearchLightTargetEntity = NULL;
-    ScriptSearchLightArray[Counter].pSearchLightBase = NULL;
-    ScriptSearchLightArray[Counter].pSearchLightHousing = NULL;
-    ScriptSearchLightArray[Counter].pSearchLightBulb = NULL;
+    ScriptSearchLightArray[Counter].pSearchLightSourceEntity = nullptr;
+    ScriptSearchLightArray[Counter].pSearchLightTargetEntity = nullptr;
+    ScriptSearchLightArray[Counter].pSearchLightBase = nullptr;
+    ScriptSearchLightArray[Counter].pSearchLightHousing = nullptr;
+    ScriptSearchLightArray[Counter].pSearchLightBulb = nullptr;
   }
 
   NumberOfScriptSearchLights = 0;
@@ -3501,7 +3501,7 @@ void CTheScripts::Init() {
   for (Counter = 0; Counter < NUM_SCRIPT_CHECKPOINTS; Counter++) {
     ScriptCheckpointArray[Counter].bUsed = false;
     ScriptCheckpointArray[Counter].ReferenceIndex = 1;
-    ScriptCheckpointArray[Counter].pCheckpoint = NULL;
+    ScriptCheckpointArray[Counter].pCheckpoint = nullptr;
   }
 
   NumberOfScriptCheckpoints = 0;
@@ -3588,7 +3588,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     if (pPed->m_nPedFlags.bInVehicle)
       pVehicle = pPed->m_pMyVehicle;
     else
-      pVehicle = NULL;
+      pVehicle = nullptr;
     NewStoreVehicleIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
     if (NewStoreVehicleIndex != CTheScripts::StoreVehicleIndex) {
       if (IsThisAMissionScript) {
@@ -3635,7 +3635,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     if (pPed->m_nPedFlags.bInVehicle)
       pVehicle2 = pPed->m_pMyVehicle;
     else
-      pVehicle2 = NULL;
+      pVehicle2 = nullptr;
     if (pVehicle2 && pVehicle2 == pVehicle)
       LatestCmpFlagResult = TRUE;
     else
@@ -3648,7 +3648,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     if (pPed->m_nPedFlags.bInVehicle)
       pVehicle = pPed->m_pMyVehicle;
     else
-      pVehicle = NULL;
+      pVehicle = nullptr;
     if (pVehicle && pVehicle->m_nModelIndex == ScriptParams[1])
       LatestCmpFlagResult = TRUE;
     else
@@ -3877,7 +3877,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     pPed->SetCharCreatedBy(MISSION_CHAR);
     pPed->m_nPedFlags.bAllowMedicsToReviveMe = false;
     {
-      CTaskSimpleCarSetPedInAsDriver task(pVehicle, NULL);
+      CTaskSimpleCarSetPedInAsDriver task(pVehicle, nullptr);
       task.SetIsWarpingPedIntoCar();
       task.ProcessPed(pPed);
     }
@@ -3896,7 +3896,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
 Int8 CRunningScript::ProcessOneCommand() {
   // the type and the table, declared here as libGTASA's DWARF has them
   // (script.cpp:4547-4548)
-  typedef Int8 (CRunningScript::*ScriptFunction)(Int32);
+  using ScriptFunction = Int8 (CRunningScript::*)(Int32);
   static ScriptFunction processCommandFuncs[] = {
       &CRunningScript::ProcessCommands0To99,
       &CRunningScript::ProcessCommands100To199,

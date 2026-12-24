@@ -128,7 +128,7 @@ void CCarAI::BackToCruisingIfNoWantedLevel(CVehicle *pVehicle) {
             ((CTaskComplexSequence *)pTaskPrimary)
                 ->Contains(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY))
           pTaskPrimary->MakeAbortable(pDriver, CTask::ABORT_PRIORITY_URGENT,
-                                      NULL);
+                                      nullptr);
       }
       pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_CRUISE;
       pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_STOPFORCARS;
@@ -222,11 +222,11 @@ void CCarAI::AddAmbulanceOccupants(CVehicle *pVehicle) {
   CPed *pDriver = pVehicle->SetUpDriver(-1, false, false);
   CPed *pPassenger = pVehicle->SetupPassenger(1, -1, false, false);
   pDriver->GetPedIntelligence()->AddTaskDefault(
-      new CTaskSimpleCarDrive(pVehicle, NULL, false), false);
+      new CTaskSimpleCarDrive(pVehicle, nullptr, false), false);
   pDriver->GetPedIntelligence()->AddTaskPrimary(
       new CTaskComplexMedicTreatInjuredPed(pVehicle, pPassenger, true), false);
   pPassenger->GetPedIntelligence()->AddTaskDefault(
-      new CTaskSimpleCarDrive(pVehicle, NULL, false), false);
+      new CTaskSimpleCarDrive(pVehicle, nullptr, false), false);
   pPassenger->GetPedIntelligence()->AddTaskPrimary(
       new CTaskComplexMedicTreatInjuredPed(pVehicle, pDriver, false), false);
 }
@@ -235,11 +235,11 @@ void CCarAI::AddFiretruckOccupants(CVehicle *pVehicle) {
   CPed *pDriver = pVehicle->SetUpDriver(-1, false, false);
   CPed *pPassenger = pVehicle->SetupPassenger(0, -1, false, false);
   pDriver->GetPedIntelligence()->AddTaskDefault(
-      new CTaskSimpleCarDrive(pVehicle, NULL, false), false);
+      new CTaskSimpleCarDrive(pVehicle, nullptr, false), false);
   pDriver->GetPedIntelligence()->AddTaskPrimary(
       new CTaskComplexDriveFireTruck(pVehicle, pPassenger, true), false);
   pPassenger->GetPedIntelligence()->AddTaskDefault(
-      new CTaskSimpleCarDrive(pVehicle, NULL, false), false);
+      new CTaskSimpleCarDrive(pVehicle, nullptr, false), false);
   pPassenger->GetPedIntelligence()->AddTaskPrimary(
       new CTaskComplexDriveFireTruck(pVehicle, pDriver, false), false);
 }
@@ -1313,7 +1313,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle) {
               CTaskComplexSequence *pTaskSeq = new CTaskComplexSequence();
               pTaskSeq->AddTask(new CTaskComplexEnterCarAsDriver(pVehicle));
               pTaskSeq->AddTask(new CTaskSimpleGangDriveBy(
-                  FindPlayerPed(), NULL, CARAI_COPBIKE_DRIVEBY_ABORT_RANGE,
+                  FindPlayerPed(), nullptr, CARAI_COPBIKE_DRIVEBY_ABORT_RANGE,
                   CARAI_COPBIKE_DRIVEBY_FREQUENCY, DRIVEBY_AI_ALL_DIRN, false));
               CEventScriptCommand eventScriptCommand(TASK_PRIORITY_PRIMARY,
                                                      pTaskSeq, false);
@@ -1766,7 +1766,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle) {
     int32 i = pool.GetSize();
 
     while (i--) {
-      if ((pPed = pool.GetSlot(i)) != NULL) {
+      if ((pPed = pool.GetSlot(i)) != nullptr) {
         if (pPed->GetPedType() >= PEDTYPE_GANG1 &&
             pPed->GetPedType() <= PEDTYPE_DEALER) {
           if ((pVehicle->GetPosition() - pPed->GetPosition()).Magnitude() <
