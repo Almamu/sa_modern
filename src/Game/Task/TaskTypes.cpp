@@ -56,7 +56,7 @@ void CTaskCategories::IsFollowPedTask(const CTask *pTask,
 
 void CTaskCategories::IsFleePedTask(const CTask *pTask, bool &bIsFleePedTask,
                                     bool &bIsFleePlayerTask) {
-  const CEntity *pFleeEntity = NULL;
+  const CEntity *pFleeEntity = nullptr;
   bIsFleePedTask = false;
   bIsFleePlayerTask = false;
 

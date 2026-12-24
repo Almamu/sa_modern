@@ -240,7 +240,7 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed) {
           m_pPedGroup->GetGroupMembership()->GetMember(memberId);
       if (pPedToLookAt && pPedToLookAt != pPed)
         g_ikChainMan.LookAt("TaskGangLeader", pPed, pPedToLookAt, time,
-                            BONETAG_HEAD, NULL, true, 0.15f,
+                            BONETAG_HEAD, nullptr, true, 0.15f,
                             LOOK_AT_DEFAULT_BLEND_TIME,
                             LOOK_AT_DEFAULT_PRIORITY, false);
     }
@@ -321,8 +321,8 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed) {
             randNum < GANG_AMBIENT_ANIM_ROLL_MAX)
           pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
               new CTaskSimpleRunAnim(ANIM_GANG_PED,
-                                     GetRandomGangAmbientAnim(pPed, NULL), 4.0f,
-                                     false));
+                                     GetRandomGangAmbientAnim(pPed, nullptr),
+                                     4.0f, false));
         else if (randNum == GANG_HAND_SIGNAL_ROLL)
           pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
               new CTaskComplexPlayHandSignalAnim((AnimationId)-1, 4.0f));
@@ -413,7 +413,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed *pPed) {
             }
           }
 
-          CPed *pClosestPed = NULL;
+          CPed *pClosestPed = nullptr;
           float closestDistSq = GANG_GREET_FAR_DIST_SQR;
           const CPedGroupMembership &membership =
               *m_pPedGroup->GetGroupMembership();
@@ -570,7 +570,7 @@ CPed *CTaskComplexGangLeader::TryToPassObject(CPed *pPed,
     if (!pPed->IsPlayer())
       return pClosestPed;
   }
-  return NULL;
+  return nullptr;
 }
 
 CTaskComplexGangFollower::CTaskComplexGangFollower(CPedGroup *pPedGroup,
@@ -633,7 +633,7 @@ CTask *CTaskComplexGangFollower::Clone() const {
 CTask *CTaskComplexGangFollower::CreateNextSubTask(CPed *pPed) {
   if (!m_pLeader) {
     pPed->m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask = false;
-    return NULL;
+    return nullptr;
   }
 
   bool stuck = pPed->GetPedIntelligence()->GetStaticCounter() >
@@ -648,7 +648,7 @@ CTask *CTaskComplexGangFollower::CreateNextSubTask(CPed *pPed) {
             CTaskComplexWander::ms_fTargetRadius),
         false);
     pPed->m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask = false;
-    return NULL;
+    return nullptr;
   }
 
   if (stuck ||
@@ -706,12 +706,12 @@ CTask *CTaskComplexGangFollower::CreateNextSubTask(CPed *pPed) {
 CTask *CTaskComplexGangFollower::CreateFirstSubTask(CPed *pPed) {
   if (!m_pLeader) {
     pPed->m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask = false;
-    return NULL;
+    return nullptr;
   }
 
   if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
       m_pLeader->m_pMyVehicle == pPed->m_pMyVehicle)
-    return new CTaskSimpleCarDrive(pPed->m_pMyVehicle, NULL, false);
+    return new CTaskSimpleCarDrive(pPed->m_pMyVehicle, nullptr, false);
   if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle)
     return new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false);
 
@@ -772,9 +772,9 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed) {
   pPed->m_nPedFlags.bDontAcceptIKLookAts = false;
 
   if (!m_pLeader) {
-    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
       pPed->m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask = false;
-      return NULL;
+      return nullptr;
     }
     return m_pSubTask;
   }
@@ -864,7 +864,7 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed) {
       }
 
       if (bStuck && fDist < ms_fDistFromLeaderCanStopSqr) {
-        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+        if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
           m_offsetPos = vDiff;
           return new CTaskSimpleStandStill(GANG_SHORT_STAND_TIME, false, false,
                                            8.0f);
@@ -937,7 +937,7 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed) {
         pPedToLookAt = m_pLeader;
       if (pPedToLookAt)
         g_ikChainMan.LookAt("TaskGangFollower", pPed, pPedToLookAt, time,
-                            BONETAG_HEAD, NULL, true, 0.15f,
+                            BONETAG_HEAD, nullptr, true, 0.15f,
                             LOOK_AT_DEFAULT_BLEND_TIME,
                             LOOK_AT_DEFAULT_PRIORITY, false);
     }
@@ -1025,7 +1025,8 @@ CTask *CTaskComplexGangFollower::ControlSubTask(CPed *pPed) {
           pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
               new CTaskSimpleRunAnim(
                   ANIM_GANG_PED,
-                  CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed, NULL),
+                  CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed,
+                                                                   nullptr),
                   4.0f, false));
           if (pPed->GetMoveState() == PEDMOVE_STILL) {
             int32 randNum2 = CGeneral::GetRandomNumberInRange(0, 10);
@@ -1343,13 +1344,14 @@ CTask *CTaskComplexTrackEntity::Clone() const {
 
 CTask *CTaskComplexTrackEntity::CreateNextSubTask(CPed *pPed) {
   if (!m_pEntity)
-    return NULL;
+    return nullptr;
 
   if (m_pSubTask &&
       m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL) {
     if (m_distToTargetSq < m_nodeRouteDist * m_nodeRouteDist)
-      return new CTaskSimpleGoToPointFine(
-          m_moveBlendRatio, m_targetPos, TRACK_ENTITY_FINE_TARGET_RADIUS, NULL);
+      return new CTaskSimpleGoToPointFine(m_moveBlendRatio, m_targetPos,
+                                          TRACK_ENTITY_FINE_TARGET_RADIUS,
+                                          nullptr);
     return new CTaskComplexFollowNodeRoute(
         PEDMOVE_RUN, m_pEntity->GetPosition(), TRACK_ENTITY_ROUTE_TARGET_RADIUS,
         TRACK_ENTITY_ROUTE_SLOW_DOWN_DIST,
@@ -1386,8 +1388,8 @@ CTask *CTaskComplexTrackEntity::CreateFirstSubTask(CPed *pPed) {
 
 CTask *CTaskComplexTrackEntity::ControlSubTask(CPed *pPed) {
   if (!m_pEntity || (m_timer.IsSet() && m_timer.IsOutOfTime())) {
-    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-      return NULL;
+    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
+      return nullptr;
     return m_pSubTask;
   }
 
@@ -1395,14 +1397,14 @@ CTask *CTaskComplexTrackEntity::ControlSubTask(CPed *pPed) {
 
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE) {
     if (m_distToTargetSq > m_giveUpDist * m_giveUpDist)
-      return NULL;
+      return nullptr;
     if (m_distToTargetSq < m_nodeRouteDist * m_nodeRouteDist &&
-        m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+        m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
       return CreateNextSubTask(pPed);
   } else if (m_pSubTask->GetTaskType() ==
              CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE) {
     if (m_distToTargetSq >= m_nodeRouteDist * m_nodeRouteDist &&
-        m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+        m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
       return CreateNextSubTask(pPed);
     CalcMoveRatio(pPed);
     CTaskSimpleGoToPointFine *pGoToTask =
@@ -1523,7 +1525,7 @@ CTaskGangHassleVehicle::CTaskGangHassleVehicle(CVehicle *pVehicle, int32 posId,
   m_targetRadius = targetRadius;
   m_bbOffset = bbOffset;
   m_animsReferenced = false;
-  m_pDriver = NULL;
+  m_pDriver = nullptr;
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
 }
@@ -1550,11 +1552,11 @@ CTask *CTaskGangHassleVehicle::Clone() const {
 
 CTask *CTaskGangHassleVehicle::CreateNextSubTask(CPed *pPed) {
   if (!m_pVehicle)
-    return NULL;
+    return nullptr;
 
   if (m_pSubTask &&
       m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY)
-    return NULL;
+    return nullptr;
   else if (m_pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
     return new CTaskComplexSmartFleeEntity(
         m_pVehicle, false, GANG_HASSLE_VEHICLE_FLEE_DIST,
@@ -1563,10 +1565,10 @@ CTask *CTaskGangHassleVehicle::CreateNextSubTask(CPed *pPed) {
         CTaskComplexSmartFleeEntity::ms_fEntityPosChangeThreshold);
   else if (m_pSubTask && m_pSubTask->GetTaskType() ==
                              CTaskTypes::TASK_COMPLEX_GANG_HASSLE_PED)
-    return NULL;
+    return nullptr;
   else if (m_pSubTask &&
            m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY)
-    return NULL;
+    return nullptr;
   else
     return new CTaskComplexTrackEntity(m_pVehicle, m_entityOffset, true, -1,
                                        GANG_HASSLE_VEHICLE_NODE_ROUTE_DIST,
@@ -1594,7 +1596,7 @@ float CTaskGangHassleVehicle::GetTargetHeading(CPed *pPed) {
 
 CTask *CTaskGangHassleVehicle::CreateFirstSubTask(CPed *pPed) {
   if (!m_pVehicle)
-    return NULL;
+    return nullptr;
 
   m_pDriver = m_pVehicle->pDriver;
   if (m_pDriver)
@@ -1605,11 +1607,11 @@ CTask *CTaskGangHassleVehicle::CreateFirstSubTask(CPed *pPed) {
   CVector bBoxMax = colModel->GetBoundBox().m_vecMax;
   if (bBoxMax.x - bBoxMin.x > GANG_HASSLE_VEHICLE_MAX_WIDTH ||
       bBoxMax.y - bBoxMin.y > GANG_HASSLE_VEHICLE_MAX_LENGTH)
-    return NULL;
+    return nullptr;
 
   m_posId = m_pVehicle->GetSpareHasslePosId();
   if (m_posId == -1)
-    return NULL;
+    return nullptr;
   m_pVehicle->SetHasslePosId(m_posId, true);
 
   CalcTargetOffset();
@@ -1630,8 +1632,8 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
   if (m_pSubTask &&
       m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT) {
     if (!m_pVehicle) {
-      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
-        return NULL;
+      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
+        return nullptr;
       return m_pSubTask;
     }
   }
@@ -1664,7 +1666,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
 
   if (m_pVehicle && !m_pVehicle->pDriver && m_pDriver) {
     if (m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_GANG_HASSLE_PED) {
-      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
         m_state = HVS_ATTACKING_DRIVER;
 
         if (m_beAggressive)
@@ -1695,7 +1697,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
     CPed *pPedToLookAt = m_pVehicle->pDriver;
     if (pPedToLookAt)
       g_ikChainMan.LookAt("TaskHassleVehicle", pPed, pPedToLookAt, (int32)time,
-                          BONETAG_HEAD, NULL, true, 0.15f,
+                          BONETAG_HEAD, nullptr, true, 0.15f,
                           LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
                           false);
   }
@@ -1705,7 +1707,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
        m_pSubTask->GetTaskType() ==
            CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE)) {
     if (m_pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE) {
-      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
         return CreateNextSubTask(pPed);
     }
 
@@ -1778,7 +1780,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
                 new CTaskSimpleRunAnim(
                     ANIM_GANG_PED,
                     CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed,
-                                                                     NULL),
+                                                                     nullptr),
                     4.0f, false));
           else if (randNum > GANG_HASSLE_VEHICLE_SIGNAL_ROLL) {
             if (!pPed->IsPlayingHandSignal())
@@ -1788,7 +1790,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
             m_state = HVS_TRACKING_VEHICLE;
         } else {
           if (distToTargetSq > m_targetRadius * m_targetRadius)
-            m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+            m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr);
 
           CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
               (RpClump *)pPed->m_pRwObject, ANIM_GANG_SHAKE_CAR);
@@ -1840,7 +1842,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
               int32 nNumCols = CCollision::ProcessColModels(
                   hitMat, CTaskSimpleFight::m_sStrikeColModel,
                   m_pVehicle->GetMatrix(), m_pVehicle->GetColModel(),
-                  CWorld::m_aTempColPts, NULL, NULL, false);
+                  CWorld::m_aTempColPts, nullptr, nullptr, false);
               if (nNumCols > 0)
                 taskFight.FightHitCar(
                     pPed, m_pVehicle, CWorld::m_aTempColPts[0].GetPosition(),
@@ -1922,7 +1924,7 @@ CTask *CTaskGangHasslePed::CreateNextSubTask(CPed *pPed) {
   float distMult = CGeneral::GetRandomNumberInRange(
       GANG_HASSLE_PED_RADIUS_MULT_MIN, GANG_HASSLE_PED_RADIUS_MULT_MAX);
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT)
-    return NULL;
+    return nullptr;
   // the radii are the three constants at 86fc28..86fc30, which
   // TaskPartner.cpp's XYOffset seeks read too, not the ones the Standard seeks
   // of TaskSeekEntity.cpp and TaskPolice.cpp read
@@ -1936,7 +1938,7 @@ CTask *CTaskGangHasslePed::CreateNextSubTask(CPed *pPed) {
 
 CTask *CTaskGangHasslePed::CreateFirstSubTask(CPed *pPed) {
   if (!m_pPed)
-    return NULL;
+    return nullptr;
   float distMult = CGeneral::GetRandomNumberInRange(
       GANG_HASSLE_PED_RADIUS_MULT_MIN, GANG_HASSLE_PED_RADIUS_MULT_MAX);
   m_timer.Set(
@@ -1955,7 +1957,7 @@ CTask *CTaskGangHasslePed::CreateFirstSubTask(CPed *pPed) {
 
 CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed) {
   if (!m_pPed)
-    return NULL;
+    return nullptr;
 
   if (m_timer.IsOutOfTime()) {
     if (m_hassleType == GANG_HASSLE_ATTACK) {
@@ -1963,7 +1965,7 @@ CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed) {
           CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT)
         return new CTaskComplexKillPedOnFoot(m_pPed, -1, 0, 0, 0, 1);
     } else if (m_hassleType != GANG_HASSLE_ABUSE)
-      return NULL;
+      return nullptr;
   }
 
   if (!m_animsReferenced) {
@@ -1992,7 +1994,7 @@ CTask *CTaskGangHasslePed::ControlSubTask(CPed *pPed) {
       pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
           new CTaskSimpleRunAnim(
               ANIM_GANG_PED,
-              CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed, NULL),
+              CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed, nullptr),
               4.0f, false));
     else if (randNum == GANG_HAND_SIGNAL_ROLL)
       pPed->GetPedIntelligence()->AddTaskSecondaryPartialAnim(
@@ -2018,7 +2020,7 @@ CTaskComplexStareAtPed::CTaskComplexStareAtPed(CPedGroup *pPedGroup, CPed *pPed,
     m_pPed = pPed;
     REGREF(m_pPed, (CEntity **)&m_pPed);
   } else
-    m_pPed = NULL;
+    m_pPed = nullptr;
   m_lookInitialised = false;
   m_timeout = timeout;
   m_animsReferenced = false;
@@ -2084,11 +2086,11 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed) {
     m_animsReferenced = false;
   }
 
-  if (m_pPed != NULL && !finishTask) {
+  if (m_pPed != nullptr && !finishTask) {
     CTaskComplexGangLeader::DoGangAbuseSpeech(pPed, m_pPed);
     if (!m_lookInitialised) {
       g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed,
-                          STARE_AT_PED_LOOK_TIME, BONETAG_HEAD, NULL, true,
+                          STARE_AT_PED_LOOK_TIME, BONETAG_HEAD, nullptr, true,
                           0.15f, LOOK_AT_DEFAULT_BLEND_TIME,
                           LOOK_AT_DEFAULT_PRIORITY, false);
       m_lookInitialised = true;
@@ -2098,7 +2100,7 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed) {
         triggerLook = true;
       if (triggerLook)
         g_ikChainMan.LookAt("TaskStareAtPed", pPed, m_pPed,
-                            STARE_AT_PED_LOOK_TIME, BONETAG_HEAD, NULL, true,
+                            STARE_AT_PED_LOOK_TIME, BONETAG_HEAD, nullptr, true,
                             0.15f, LOOK_AT_DEFAULT_BLEND_TIME,
                             LOOK_AT_DEFAULT_PRIORITY, false);
     }
@@ -2116,7 +2118,7 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed) {
                 new CTaskSimpleRunAnim(
                     ANIM_GANG_PED,
                     CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed,
-                                                                     NULL),
+                                                                     nullptr),
                     4.0f, false));
         }
         return m_pSubTask;
@@ -2126,7 +2128,7 @@ CTask *CTaskComplexStareAtPed::ControlSubTask(CPed *pPed) {
 
   if (g_ikChainMan.IsLooking(pPed))
     g_ikChainMan.AbortLookAt(pPed, 500);
-  return NULL;
+  return nullptr;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2162,7 +2164,7 @@ bool CTaskSimpleDoHandSignal::ProcessPed(CPed *pPed) {
     } else if (pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_HANDSIGNAL_ANIM)
       return true;
     else {
-      pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL);
+      pTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr);
     }
   } else {
     if (!pTask)
@@ -2212,20 +2214,20 @@ CTask *CTaskComplexSignalAtPed::CreateNextSubTask(CPed *pPed) {
       m_animsReferenced && m_playAnimAtEnd)
     return new CTaskSimpleRunAnim(
         ANIM_GANG_PED,
-        CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed, NULL), 4.0f,
+        CTaskComplexGangLeader::GetRandomGangAmbientAnim(pPed, nullptr), 4.0f,
         false);
-  return NULL;
+  return nullptr;
 }
 
 CTask *CTaskComplexSignalAtPed::CreateFirstSubTask(CPed *pPed) {
   if (!m_pPed)
-    return NULL;
+    return nullptr;
   if (!CTaskComplexGangLeader::ShouldLoadGangAnims())
-    return NULL;
+    return nullptr;
 
   pPed->StopPlayingHandSignal();
   g_ikChainMan.LookAt("TaskSignalAtPed", pPed, m_pPed, SIGNAL_AT_PED_LOOK_TIME,
-                      BONETAG_HEAD, NULL, true, 0.15f,
+                      BONETAG_HEAD, nullptr, true, 0.15f,
                       LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
                       false);
   return new CTaskComplexTurnToFaceEntityOrCoord(
@@ -2303,13 +2305,13 @@ void CTaskGoToVehicleAndLean::DoTidyUp(CPed *pPed) {
   if (m_pVehicle)
     m_pVehicle->m_nVehicleFlags.bHasGangLeaningOn = false;
   if (m_pSubTask)
-    m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_IMMEDIATE, NULL);
+    m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_IMMEDIATE, nullptr);
 }
 
 CTask *CTaskGoToVehicleAndLean::CreateNextSubTask(CPed *pPed) {
   if (!m_pVehicle) {
     DoTidyUp(pPed);
-    return NULL;
+    return nullptr;
   }
 
   if (m_pSubTask->GetTaskType() ==
@@ -2334,19 +2336,19 @@ CTask *CTaskGoToVehicleAndLean::CreateNextSubTask(CPed *pPed) {
   }
 
   DoTidyUp(pPed);
-  return NULL;
+  return nullptr;
 }
 
 CTask *CTaskGoToVehicleAndLean::CreateFirstSubTask(CPed *pPed) {
   if (!m_pVehicle || m_pVehicle->m_nVehicleFlags.bHasGangLeaningOn) {
     DoTidyUp(pPed);
-    return NULL;
+    return nullptr;
   }
   m_pVehicle->m_nVehicleFlags.bHasGangLeaningOn = true;
   m_targetPos = CalcTargetPos(pPed);
   if ((m_targetPos - pPed->GetPosition()).MagnitudeSqr() <
       LEAN_AT_TARGET_DIST_SQR)
-    return NULL;
+    return nullptr;
   return new CTaskComplexGoToPointAndStandStill(
       PEDMOVE_WALK, m_targetPos, LEAN_GOTO_TARGET_RADIUS,
       LEAN_GOTO_SLOW_DOWN_DIST, false, true);
@@ -2355,21 +2357,21 @@ CTask *CTaskGoToVehicleAndLean::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskGoToVehicleAndLean::ControlSubTask(CPed *pPed) {
   if (!m_pVehicle) {
     DoTidyUp(pPed);
-    return NULL;
+    return nullptr;
   }
   if (pPed->GetPedIntelligence()->GetStaticCounter() >
       CPedIntelligence::ms_iStaticCounterStuckCount) {
     DoTidyUp(pPed);
-    return NULL;
+    return nullptr;
   }
 
   float speed =
       m_pVehicle->GetSpeed(pPed->GetPosition() - m_pVehicle->GetPosition())
           .Magnitude();
   if (m_pVehicle->pDriver || speed > LEAN_VEHICLE_MAX_SPEED) {
-    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
       DoTidyUp(pPed);
-      return NULL;
+      return nullptr;
     }
   }
 
@@ -2377,9 +2379,9 @@ CTask *CTaskGoToVehicleAndLean::ControlSubTask(CPed *pPed) {
   CVector diffVec = targetPos - m_targetPos;
   float diffLenSqr = diffVec.MagnitudeSqr();
   if (diffLenSqr > LEAN_TARGET_MOVED_DIST * LEAN_TARGET_MOVED_DIST &&
-      m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+      m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
     DoTidyUp(pPed);
-    return NULL;
+    return nullptr;
   }
 
   if (!m_animsReferenced) {
@@ -2427,7 +2429,7 @@ CTaskLeanOnVehicle::CTaskLeanOnVehicle(CEntity *pEntity, int32 duration,
   m_pEntity = pEntity;
   m_duration = duration;
   m_doInstantly = doInstantly;
-  m_pAnim = NULL;
+  m_pAnim = nullptr;
   m_prevAnimId = (AnimationId)-1;
   m_taskFinished = false;
   m_taskAborting = false;
@@ -2439,7 +2441,7 @@ CTaskLeanOnVehicle::CTaskLeanOnVehicle(CEntity *pEntity, int32 duration,
 CTaskLeanOnVehicle::~CTaskLeanOnVehicle() {
   TIDYREF(m_pEntity, &m_pEntity);
   if (m_pAnim)
-    m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+    m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
 }
 
 CTask *CTaskLeanOnVehicle::Clone() const {
@@ -2451,11 +2453,11 @@ bool CTaskLeanOnVehicle::MakeAbortable(CPed *pPed, const int iPriority,
   if (iPriority == ABORT_PRIORITY_IMMEDIATE) {
     if (m_pAnim) {
       m_pAnim->SetBlendDelta(-1000.0f);
-      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
-      m_pAnim = NULL;
+      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
+      m_pAnim = nullptr;
     }
     m_taskAborted = true;
-    pPed->m_pNOCollisionVehicle = NULL;
+    pPed->m_pNOCollisionVehicle = nullptr;
     return true;
   }
   m_taskAborting = true;
@@ -2471,7 +2473,7 @@ bool CTaskLeanOnVehicle::ProcessPed(CPed *pPed) {
   if (m_pAnim)
     currAnimId = m_pAnim->GetAnimId();
   if (m_taskAborted) {
-    pPed->m_pNOCollisionVehicle = NULL;
+    pPed->m_pNOCollisionVehicle = nullptr;
     return true;
   }
 
@@ -2481,7 +2483,7 @@ bool CTaskLeanOnVehicle::ProcessPed(CPed *pPed) {
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
         (RpClump *)pPed->m_pRwObject, ANIM_GANG_CARLEAN_OUT);
     if (!pAnim) {
-      pPed->m_pNOCollisionVehicle = NULL;
+      pPed->m_pNOCollisionVehicle = nullptr;
       return true;
     }
   }
@@ -2490,7 +2492,7 @@ bool CTaskLeanOnVehicle::ProcessPed(CPed *pPed) {
     if (currAnimId == ANIM_GANG_CARLEAN_IN)
       m_pAnim->SetBlendDelta(-8.0f);
     else if (currAnimId == ANIM_GANG_CARLEAN_LOOP) {
-      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
       m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
                                              ANIM_GANG_PED,
                                              ANIM_GANG_CARLEAN_OUT, 1000.0f);
@@ -2525,7 +2527,7 @@ bool CTaskLeanOnVehicle::ProcessPed(CPed *pPed) {
     }
   } else if (m_taskTimer.IsSet() && m_taskTimer.IsOutOfTime()) {
     if (m_pAnim->GetAnimId() != ANIM_GANG_CARLEAN_OUT) {
-      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+      m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
       m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
                                              ANIM_GANG_PED,
                                              ANIM_GANG_CARLEAN_OUT, 1000.0f);
@@ -2547,7 +2549,7 @@ void CTaskLeanOnVehicle::FinishAnimCB(CAnimBlendAssociation *pAnim,
     pAnim->SetBlendDelta(-1000.0f);
     pTask->m_taskFinished = true;
   }
-  pTask->m_pAnim = NULL;
+  pTask->m_pAnim = nullptr;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2580,20 +2582,21 @@ void CTaskComplexPassObject::AbortIK(CPed *pPed) {
 CTask *CTaskComplexPassObject::CreateNextSubTask(CPed *pPed) {
   if (m_pPed && m_pSubTask->GetTaskType() ==
                     CTaskTypes::TASK_COMPLEX_TURN_TO_FACE_ENTITY) {
-    g_ikChainMan.PointArm("CTaskComplexPassObject", PASS_OBJECT_ARM, pPed, NULL,
-                          -1, (RwV3d *)&m_targetPos, 0.25f, 250, 30.0f);
+    g_ikChainMan.PointArm("CTaskComplexPassObject", PASS_OBJECT_ARM, pPed,
+                          nullptr, -1, (RwV3d *)&m_targetPos, 0.25f, 250,
+                          30.0f);
     return new CTaskSimpleStandStill(PASS_OBJECT_STAND_TIME, false, false,
                                      8.0f);
   }
   AbortIK(pPed);
-  return NULL;
+  return nullptr;
 }
 
 CTask *CTaskComplexPassObject::CreateFirstSubTask(CPed *pPed) {
   if (m_pPed) {
     if (pPed->IsPlayer() || m_pPed->IsPlayer()) {
       AbortIK(pPed);
-      return NULL;
+      return nullptr;
     }
     if (!m_isPasser)
       m_pEntity = m_pPed->GetEntityThatThisPedIsHolding();
@@ -2613,7 +2616,7 @@ CTask *CTaskComplexPassObject::CreateFirstSubTask(CPed *pPed) {
     }
   }
   AbortIK(pPed);
-  return NULL;
+  return nullptr;
 }
 
 CTask *CTaskComplexPassObject::ControlSubTask(CPed *pPed) {
@@ -2636,12 +2639,12 @@ CTask *CTaskComplexPassObject::ControlSubTask(CPed *pPed) {
         }
       }
       AbortIK(pPed);
-      return NULL;
+      return nullptr;
     }
     return m_pSubTask;
   }
   AbortIK(pPed);
-  return NULL;
+  return nullptr;
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -2668,7 +2671,7 @@ bool CTaskComplexGangJoinRespond::MakeAbortable(CPed *pPed, const int iPriority,
 
 CTask *CTaskComplexGangJoinRespond::CreateNextSubTask(CPed *pPed) {
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_ANIM) {
-    return NULL;
+    return nullptr;
   } else {
     if (m_animsReferenced) {
       if (m_response == true) {
@@ -2682,7 +2685,7 @@ CTask *CTaskComplexGangJoinRespond::CreateNextSubTask(CPed *pPed) {
       m_attempts++;
 
       if (m_attempts > GANG_JOIN_RESPOND_MAX_ATTEMPTS) {
-        return NULL;
+        return nullptr;
       } else {
         return new CTaskSimpleStandStill(GANG_JOIN_RESPOND_WAIT_TIME, false,
                                          false, 8.0f);
@@ -2747,7 +2750,7 @@ CTaskComplexProstituteSolicit::~CTaskComplexProstituteSolicit() {
     if (pPlayerData->m_pCurrentProstitutePed) {
       CLEAN_UP_REFERENCE(pPlayerData->m_pCurrentProstitutePed,
                          (CEntity **)&pPlayerData->m_pCurrentProstitutePed);
-      pPlayerData->m_pCurrentProstitutePed = NULL;
+      pPlayerData->m_pCurrentProstitutePed = nullptr;
     }
 
     if (m_bSexCamModeEnabled) {
@@ -2833,7 +2836,7 @@ void CTaskComplexProstituteSolicit::GetRidOfPlayerProstitute() {
 
 CTask *CTaskComplexProstituteSolicit::CreateSubTask(const int iSubTaskType,
                                                     CPed *pPed) {
-  CTask *pNewSubTask = NULL;
+  CTask *pNewSubTask = nullptr;
   switch (iSubTaskType) {
   case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
     pNewSubTask =
@@ -2890,7 +2893,7 @@ CTask *CTaskComplexProstituteSolicit::CreateSubTask(const int iSubTaskType,
 CTask *CTaskComplexProstituteSolicit::CreateFirstSubTask(CPed *pPed) {
   if (!IsTaskValid(pPed, m_pPunterPed)) {
     m_bHadEnough = true;
-    return NULL;
+    return nullptr;
   }
   m_InitialVehiclePos = m_pPunterPed->m_pMyVehicle->GetPosition();
   m_pPunterPed->GetPlayerData()->m_pCurrentProstitutePed = pPed;
@@ -2913,18 +2916,18 @@ CTask *CTaskComplexProstituteSolicit::CreateFirstSubTask(CPed *pPed) {
 
 CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed) {
   if (!m_pPunterPed)
-    return NULL;
+    return nullptr;
 
   if (IsTaskValid(pPed, m_pPunterPed) == false)
     m_bHadEnough = true;
 
-  CTask *pNextSubTask = NULL;
+  CTask *pNextSubTask = nullptr;
   char *pString;
 
   switch (m_pSubTask->GetTaskType()) {
   case CTaskTypes::TASK_COMPLEX_SEEK_ENTITY:
     g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed, PROSTITUTE_LOOK_TIME,
-                        -1, NULL, false, LOOK_AT_DEFAULT_SPEED,
+                        -1, nullptr, false, LOOK_AT_DEFAULT_SPEED,
                         LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
                         false);
     pNextSubTask =
@@ -2966,7 +2969,7 @@ CTask *CTaskComplexProstituteSolicit::CreateNextSubTask(CPed *pPed) {
     break;
   case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
     g_ikChainMan.LookAt("TaskProzzy", pPed, m_pPunterPed,
-                        PROSTITUTE_LEAVE_LOOK_TIME, -1, NULL, false,
+                        PROSTITUTE_LEAVE_LOOK_TIME, -1, nullptr, false,
                         LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
                         LOOK_AT_DEFAULT_PRIORITY, false);
     pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
@@ -3268,7 +3271,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed) {
   }
 
   if (iNewSubTaskType != CTaskTypes::TASK_NONE) {
-    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+    if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
       return CreateSubTask(iNewSubTaskType, pPed);
   }
 
