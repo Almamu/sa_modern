@@ -1,4 +1,5 @@
 #include <new>
+#include <string.h>
 #include "VisibilityPlugins.h"
 #include "handy.h"
 #include "lights.h"
@@ -170,6 +171,40 @@ RwBool CVisibilityPlugins::PluginAttach()
     return (ms_atomicPluginOffset != -1 && ms_clumpPluginOffset != -1);
 }
 
+#define ALPHA_ENTITY_LIST_SIZE (MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS + 200)  // #5741's; the name is ours
+
+// New (#5827): the sorted entity list's links in its order, nearest first, so that an entity's place in it is found by
+// bisection. PC's InsertSorted walks the list from its nearest entry to the first as far as or further than the new
+// one, which is fine for the few dozen entities PC put in it; with DrawDistanceToFog (#5729) the draw-last and fading
+// entities in view over a city in clear weather are a thousand or more (1,100 from 250 m over Los Santos at 18:30 in
+// EXTRASUNNY_COUNTRYSIDE), and those walks took 3 ms of every frame. The bisection finds the same link (the first as
+// far or further: the list is in order), so the list and what's drawn are PC's. Real names unknown: new
+static CLink<CVisibilityPlugins::AlphaObjectInfo> *AlphaEntityOrder[ALPHA_ENTITY_LIST_SIZE];
+static int32 NumAlphaEntityOrder;
+
+static CLink<CVisibilityPlugins::AlphaObjectInfo> *InsertIntoAlphaEntityList(
+    CLinkList<CVisibilityPlugins::AlphaObjectInfo> &list, const CVisibilityPlugins::AlphaObjectInfo &info)
+{
+    int32 low = 0, high = NumAlphaEntityOrder;
+    while (low < high)
+    {
+        int32 middle = (low + high) / 2;
+        if (AlphaEntityOrder[middle]->item >= info)
+            high = middle;
+        else
+            low = middle + 1;
+    }
+    CLink<CVisibilityPlugins::AlphaObjectInfo> *pNewLink =
+        list.InsertBefore(low < NumAlphaEntityOrder ? AlphaEntityOrder[low] : list.GetLast(), info);
+    if (pNewLink == NULL)
+        return NULL;
+    memmove(&AlphaEntityOrder[low + 1], &AlphaEntityOrder[low],
+            (NumAlphaEntityOrder - low) * sizeof(AlphaEntityOrder[0]));
+    AlphaEntityOrder[low] = pNewLink;
+    NumAlphaEntityOrder++;
+    return pNewLink;
+}
+
 void CVisibilityPlugins::Initialise()
 {
     m_alphaList.Init(20);
@@ -185,7 +220,7 @@ void CVisibilityPlugins::Initialise()
     // at its alpha test reference of 140, not RenderEntity's 100, which took out its windows (and the translucent parts
     // of whatever else didn't fit). Every entity this list takes comes from the render lists, so it holds as many as
     // they do, and PC's 200 more for the draw-last ones
-    m_alphaEntityList.Init(MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS + 200);
+    m_alphaEntityList.Init(ALPHA_ENTITY_LIST_SIZE);
     m_alphaEntityList.GetFirst()->item.dist = 0.0f;
     m_alphaEntityList.GetLast()->item.dist = 100000000.0f;
 
@@ -1049,6 +1084,7 @@ void CVisibilityPlugins::InitAlphaAtomicList()
 void CVisibilityPlugins::InitAlphaEntityList()
 {
     m_alphaEntityList.Clear();
+    NumAlphaEntityOrder = 0;  // #5827
     m_alphaBoatAtomicList.Clear();
     m_alphaUnderwaterEntityList.Clear();
     m_alphaReallyDrawLastList.Clear();
@@ -1090,7 +1126,7 @@ Bool8 CVisibilityPlugins::InsertEntityIntoSortedList(CEntity *pEntity, float dis
     if (pEntity->m_nFlags.bUnderwater)
         return m_alphaUnderwaterEntityList.InsertSorted(info) != NULL;
 
-    return m_alphaEntityList.InsertSorted(info) != NULL;
+    return InsertIntoAlphaEntityList(m_alphaEntityList, info) != NULL;  // #5827: PC's InsertSorted
 }
 
 Bool8 CVisibilityPlugins::InsertEntityIntoUnderwaterList(CEntity *pEntity, float dist)
@@ -1110,7 +1146,7 @@ Bool8 CVisibilityPlugins::InsertObjectIntoSortedList(void *pObj, float dist, Ren
     info.RenderFn = fn;
     info.dist = dist;
 
-    return m_alphaEntityList.InsertSorted(info) != NULL;
+    return InsertIntoAlphaEntityList(m_alphaEntityList, info) != NULL;  // #5827: PC's InsertSorted
 }
 
 Bool8 CVisibilityPlugins::InsertAtomicIntoReallyDrawLastList(RpAtomic *pAtomic, float dist)
