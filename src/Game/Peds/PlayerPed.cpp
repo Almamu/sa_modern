@@ -2190,18 +2190,16 @@ void CPlayerPed::KeepAreaAroundPlayerClear()
                             bHasAddedEvent = true;
                     }
 
-                    if (!bHasAddedEvent)
-                    {
-                        CEvent *pEvent =
-                            pNearbyPed->GetPedIntelligence()->GetEventOfType(CEventTypes::EVENT_SCRIPT_COMMAND);
-                        if (pEvent)
-                        {
-                            CEventScriptCommand *pEventScriptCommand = (CEventScriptCommand *)pEvent;
-                            if (pEventScriptCommand->GetTask() && pEventScriptCommand->GetTask()->GetTaskType() ==
-                                                                      CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY)
-                                bHasAddedEvent = true;
-                        }
-                    }
+                    // A fix of PC's own (#5840): PC looked at the first queued script command only, so with another one
+                    // ahead of it (CWorld::CallOffChaseForAreaSectorListPeds's stand-still, at a Pay 'n' Spray) it
+                    // queued a new flee every frame the controls were off. Script commands stay queued while the
+                    // ped lives and wait while its current event outranks them (a fight with CJ), so they filled
+                    // its event group and every later event was dropped, the damage that killed it among them: it
+                    // fought on at 0 health. Any queued flee counts now
+                    if (!bHasAddedEvent &&
+                        pNearbyPed->GetPedIntelligence()->HasScriptCommandOfTaskType(
+                            CTaskTypes::TASK_COMPLEX_SMART_FLEE_ENTITY))
+                        bHasAddedEvent = true;
 
                     if (!bHasAddedEvent)
                     {

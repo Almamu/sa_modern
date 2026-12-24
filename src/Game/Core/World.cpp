@@ -4089,6 +4089,15 @@ void CWorld::CallOffChaseForAreaSectorListPeds(CPtrList &list, float MinX, float
                             if (pPed->GetPedType() == PEDTYPE_COP)
                                 FindPlayerWanted()->RemovePursuitCop((CCopPed *)pPed);
 
+                            // A fix of PC's own (#5840): PC queued a new stand-still every frame of the call-off (a Pay
+                            // 'n' Spray calls it each frame while it closes, stays shut and while CJ's car waits by its
+                            // door). A script command stays queued for as long as the ped lives, and it isn't taken
+                            // while the ped's current event outranks it (the damage a ped fighting CJ responds to), so
+                            // 16 frames filled the ped's event group for good: every later event was dropped, the
+                            // damage that took its health to 0 among them, and the ped fought on with none, never
+                            // dying. One queued stand-still is enough; it's taken once the fight's event is over
+                            if (!pPed->GetPedIntelligence()->HasScriptCommandOfTaskType(
+                                    CTaskTypes::TASK_SIMPLE_STAND_STILL))
                             {
                                 CTaskSimpleStandStill *pTaskStandStill =
                                     new CTaskSimpleStandStill(0, true, false, 8.0f);
