@@ -933,9 +933,6 @@ uint8 CVehicle::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed,
 
     {
       CColModel &CarCol = GetColModel();
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1162).
-      // m_pMat, not GetMatrix(): with GetMatrix() cl loads two of the x
-      // products the other way round
       float fDivisor =
           CTimer::GetTimeStep() *
           CMaths::Abs(DotProduct(m_vecMoveSpeed, m_pMat->GetForward())) /
@@ -2578,11 +2575,7 @@ float CVehicle::HeightAboveCeiling(float Height, eFlightModel nType) {
 // (GetCarGunLeftRight() twice) are PC's; the wind tilt arms store `fForceOffset
 // = -MIN(...)` (libGTASA's 4001/4002); the damping denominators are
 // left-associated (libGTASA's columns); and each turn force in the tail is
-// `axis * -1.0f * damp * m_fTurnMass`. The three dot products' x87 orders and
-// the Dodo region's scheduling are matched with invented parts: a bracket
-// (accepted as readable, 2026-11-24) and a dead statement, FAKEMATCH (#2881)
-// below (the stall section's `add esp, 4` comes with the dead statement's fifth
-// product, jnt 2026-11-19).
+// `axis * -1.0f * damp * m_fTurnMass`.
 void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
                              float fPitchControl, float fRollControl,
                              float fThrottleControl) {
@@ -2605,15 +2598,9 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
 
   switch (nType) {
   case FLIGHTMODEL_DODO: {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2881).
-    // the bracket round `-1.0f * DotProduct(...)` is invented (libGTASA's 3617
-    // has the '*' at 32 and the '/' at 80, no room for one); its #615 node and
-    // two temporaries stand in for the ones the product below no longer has,
-    // keeping this scheduler region's 82-node cap and the later tv numbers
-    // where they were
-    float fAngleOfAttack =
-        (-1.0f * DotProduct(vecAirSpeed, GetMatrix().GetRight())) /
-        vecAirSpeed.Magnitude();
+    float fAngleOfAttack = -1.0f *
+                           DotProduct(vecAirSpeed, GetMatrix().GetRight()) /
+                           vecAirSpeed.Magnitude();
 
     CVector vecRudderArm = GetMatrix().GetForward();
     float fRudderForceMag = DotProduct(vecRudderArm, vecAirSpeed);
@@ -3228,33 +3215,6 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
     m_vecMoveSpeed = 1.5f * m_vecMoveSpeed / CMaths::Sqrt(fLimitSpeedVals);
   if ((fLimitSpeedVals = m_vecTurnSpeed.MagnitudeSqr()) > 0.04f)
     m_vecTurnSpeed = 0.2f * m_vecTurnSpeed / CMaths::Sqrt(fLimitSpeedVals);
-
-  // FAKEMATCH (#2881): an invented dead statement (bDebug and its
-  // m_vecMoveSpeed.x products), folded away with no code. It stands in for the
-  // early temporaries the original had and this text lacks (one more pool of 32
-  // ahead of the late split): with it vecAirSpeed's, both vecRudderArms' and
-  // vecRotorUp's y and z are numbered 33 higher, which puts the Dodo's and the
-  // plane's dot products in the original's y, x, z order (and the Dodo copy's
-  // stores with them) and the autogyro's in x, z, y. (dead, 2026-11-18) Still
-  // needed: without it 24 bytes at +163, also with Android's column-backed
-  // forms above (thrust order, -1.0f * DotProduct, fCarGun) and with Android's
-  // else-arm zeroes (which change the code). (pads3, 2026-11-19) Four products
-  // were the fewest with the Min call's invented bracket (none and one to three
-  // differ). (jnt, 2026-11-19) With the Min call unbracketed, as libGTASA's
-  // 3847 has it, five are the fewest (5 to 8 match; none and one to four
-  // differ), and the bracket goes. (pad4, 2026-11-19) With the RC plane's
-  // fLimit local gone (Android's two-use form), nine are the fewest (9 to 16
-  // match; none and one to eight are 6 bytes at +1427 or 24 at +163). (mem,
-  // 2026-11-26) With the damping scale applied by operator*= as libGTASA's line
-  // 4162 has it, eight are the fewest (8 to 12 match; one is 24 bytes at +163,
-  // three to seven 6 bytes at +1427, the autogyro's DotProduct(vecAirSpeed,
-  // vecRotorUp) order; 16 and more 18 at +163)
-  bool bDebug = false;
-  if (bDebug)
-    fLimitSpeedVals = m_vecMoveSpeed.x * 0.0f + m_vecMoveSpeed.x * 1.0f +
-                      m_vecMoveSpeed.x * 2.0f + m_vecMoveSpeed.x * 3.0f +
-                      m_vecMoveSpeed.x * 4.0f + m_vecMoveSpeed.x * 5.0f +
-                      m_vecMoveSpeed.x * 6.0f + m_vecMoveSpeed.x * 7.0f;
 }
 
 bool CVehicle::DoBladeCollision(CVector vecPos, CMatrix &mat, int16 nAxisDirn,
@@ -3501,15 +3461,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel,
                 pEntity8, CWorld::m_aTempColPts[i], 1.0f);
           }
 
-          // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1691).
-          // the original inlines the operators of the player's sound position
-          // below, which cl only does with the test in a local (or compared `==
-          // true`). The DWARF has no such local: libGTASA's 4481 is
-          // `if((bPlayCollisionSound) && !pEntity8->GetIsTypePed())` (only the
-          // bracket gives its columns), and that test here calls the operators
-          // (283 bytes off)
-          bool8 bDoSound = bPlayCollisionSound && !pEntity8->GetIsTypePed();
-          if (bDoSound) {
+          if (bPlayCollisionSound && !pEntity8->GetIsTypePed()) {
             if (CTimer::GetTimeInMilliseconds() > ROTOR_LAST_COL_TIME ||
                 CTimer::GetTimeInMilliseconds() < ROTOR_LAST_COL_TIME - 2000) {
               if (GetStatus() == STATUS_PLAYER) {
@@ -3741,11 +3693,6 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
                           SEAPLANE_ENDO_TIME_STEP),
                      GetMatrix().GetUp());
       bBoatInWater = false;
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3487).
-      // libGTASA's DWARF has DotProduct's v1 = m_vecMoveSpeed (this + 0x48,
-      // inlined at 4732) and v2 the forward vector, as Android's text has it;
-      // that order puts the x term's loads the other way round under cl (25
-      // bytes at +43e)
       float fHitForwardSpeed =
           DotProduct(GetMatrix().GetForward(), m_vecMoveSpeed);
       ApplyMoveForce(m_fMass *
@@ -3782,11 +3729,6 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
       else
         fAquaplaneForce = 0.0f;
 
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-      // libGTASA's DWARF has no fAquaplaneLimit; Android's
-      // `fAquaplaneForce = MIN(fAquaplaneForce, ...)` turns the forward-speed
-      // DotProduct's x product round above (10 bytes at +458), with either
-      // operand order there
       float fAquaplaneLimit = pBoatHandling->fAquaplaneLimit *
                               PHYSICAL_GRAVITY * m_fMass *
                               CTimer::GetTimeStep();
@@ -3987,14 +3929,9 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
 
       m_vecTurnSpeed = Multiply3x3(m_vecTurnSpeed, GetMatrix());
 
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1766).
-      // the brackets round the product, and round the next line's, are
-      // pseudo-instructions that end the scheduler's first 80-instruction
-      // region where the original's ends
-      TurnResistance.x *=
-          1 / (1 + (1000 * m_vecTurnSpeed.x * m_vecTurnSpeed.x));
+      TurnResistance.x *= 1 / (1 + 1000 * m_vecTurnSpeed.x * m_vecTurnSpeed.x);
       float fTempTurnForce =
-          ((m_vecTurnSpeed.x * TurnResistance.x) - m_vecTurnSpeed.x);
+          m_vecTurnSpeed.x * TurnResistance.x - m_vecTurnSpeed.x;
 
       m_vecTurnSpeed.y *= TurnResistance.y;
       m_vecTurnSpeed.z *= TurnResistance.z;
@@ -4123,14 +4060,10 @@ void CVehicle::DoBoatSplashes(float fForceMag) {
     fForceMag *= FX_FRAME_TIME_STEP / CTimer::GetTimeStep();
   float fMoveSpeed = m_vecMoveSpeed.MagnitudeSqr();
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1691).
-  // the cruise test compared `== true` weighs operator- and Magnitude for
-  // camToBoat at 92 against inlT 74, so they're called out of line as in the
-  // original; Android's plain test weighs them at 66
   if (fMoveSpeed > 0.05f * 0.05f && GetMatrix().GetUp().z > 0.0f &&
       !TheCamera.GetLookingForwardFirstPerson() && IsVisible() &&
       (AutoPilot.Mission != CAutoPilot::MISSION_CRUISE ||
-       !(FX_FRAME_COUNTER & 2)) == true) {
+       !(FX_FRAME_COUNTER & 2))) {
     CVector camToBoat = GetPosition() - TheCamera.GetPosition();
     camToBoat.z = 0.0f;
     float distToBoat = camToBoat.Magnitude();
@@ -4415,23 +4348,13 @@ void CVehicle::DoSunGlare() {
         }
 
         if (PointsNotShared == 1) {
-          // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2933).
-          // declared here; libGTASA's DWARF has CenterCoors with Coors (5570),
-          // and declared there it's 242 bytes off
           CVector CenterCoors = (TriangleCoors[0] + TriangleCoors[1] +
                                  TriangleCoors[2] + TriangleCoors[3]) *
                                 0.25f;
           Length = 1.4f * MIN(ABS(CenterCoors.x - TriangleCoors[0].x),
                               ABS(CenterCoors.y - TriangleCoors[0].y));
           if (Length > 0.6f) {
-            // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-            // #2524). the DWARF inlines operator*(float, CVector) here (5696),
-            // Android's CenterCoors + Length * ToSunVector, which is 1736 bytes
-            // off
-            Coors =
-                GetMatrix() * (CenterCoors + CVector(Length * ToSunVector.x,
-                                                     Length * ToSunVector.y,
-                                                     Length * ToSunVector.z));
+            Coors = GetMatrix() * (CenterCoors + Length * ToSunVector);
             Coors += ToCamVector;
             CCoronas::RegisterCorona(
                 (u_native)this + VEHICLE_SUN_GLARE_CORONA_ID_OFFSET +
@@ -6654,7 +6577,6 @@ void CVehicle::FirePlaneGuns() {
                      PLANE_GUNS_FRAME_MS)) {
     eWeaponType iWeaponType;
     bool bDualCannons;
-    bool bSimultaneousFire = true; // unused: libGTASA's DWARF (9781, const 1)
     int iShakeFreq;
 
     // each case sets all three here (the original has no defaults set before
@@ -6749,16 +6671,7 @@ void CVehicle::FireUnguidedMissile(eOrdnanceType iType, bool bUseFiringRate) {
   if (!bUseFiringRate || CTimer::GetTimeInMilliseconds() - iLastTime >
                              GetPlaneOrdnanceRateOfFire(iType)) {
     eWeaponType iWeaponType = WEAPONTYPE_ROCKETLAUNCHER;
-    // bDualCannons doesn't start false: libGTASA's DWARF has it const 1, which
-    // r15c gives without the initialiser (the switch's store is then its one
-    // value) and not with `= false` (a 0-then-1 list)
     bool bDualCannons;
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-    // libGTASA's DWARF gives this unused flag no location, which r15c gives
-    // only uninitialised
-    // (`= false` gives const 0); uninitialised, cl 13 turns the DotProduct's z
-    // product round at +86 (6d5196)
-    bool bSimultaneousFire = false;
     int iShakeFreq = 160;
 
     switch (GetModelIndex()) {
@@ -7071,10 +6984,6 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle,
       dotProdTest = 0.85f;
 
     if (dotProd > dotProdTest && lightToCamDist < 40.0f) {
-      // Accepted as the original's: class U, maintainer 2026-11-20 on #3296
-      // (was FAKEMATCH #3027). Chained like the colours below, where Android
-      // has two statements in each arm; written as Android's, 6e0a50 is 2 bytes
-      // off and 6e1a60 4 (the RegisterCorona's colour pushes)
       if (pHandling->hFlags & HF_HALOGEN_LIGHTS) {
         colR = colG = 150;
         colB = 195;
@@ -7103,18 +7012,6 @@ bool8 CVehicle::DoHeadLightEffect(int32 lightId, CMatrix &matVehicle,
       lightIntensity = MIN(1.0f, lightIntensity * 2.0f);
       lightSize *= 4.0f;
     }
-    // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-    // FAKEMATCH #3027). Android has colR and colG as two statements in each
-    // arm. Chained, they're one range that takes ebp in DoVehicleLights's
-    // inlined copies before colG's piece can hand dotProd back, which matches
-    // 6e1a60. libGTASA's rows give each colour block's arms 10 lines (halogen
-    // test 10409, RegisterCorona 10420; above, 10375 and lightSize's
-    // declaration at 10386). That rules out Android's statements only with
-    // `else` on a line of its own, and no row in this function shows how the
-    // original writes `else`. DoTailLightEffect's
-    // `} else if (lightsOn)` (10803:14, two tabs in) has it on the brace's
-    // line, and with that style Android's statements fill both blocks' 10 lines
-    // exactly
     if (pHandling->hFlags & HF_HALOGEN_LIGHTS) {
       colR = colG = lightIntensity * 190.0f;
       colB = lightIntensity * 255.0f;
@@ -7228,10 +7125,6 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix &matVehicle,
   TempBufferIndicesStored = HEADLIGHT_BEAM_NUM_INDICES;
 
   for (int32 i = 0; i < HEADLIGHT_BEAM_NUM_VERTICES; i++) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2165).
-    // Android has (i == 2 || i == 3) ? 0 : col in the macro's argument, with
-    // which cl works the colour out three times; the original does once. The
-    // five vertices written out with no loop match too.
     uint8 alpha = col;
     if (i == 2 || i == 3)
       alpha = 0;
