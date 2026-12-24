@@ -16,7 +16,7 @@ squash merges, each subject its pull request's title ending in "(#N)"), grouped:
   or a title that names a port (Linux, macOS, Metal, Vulkan, OpenGL, x64...).
 - **Build and tools**: tools/, .github/, nix/, devenv, and ide/ when nothing of src/ changed with it.
 - **Decompilation**: everything else (docs/ and their notes, titles that name the decompilation, and the merges of the matching decompilation,
-  Almamu/gtasa-windows-matching, this repository's upstream), summed up as a count.
+  Almamu/gtasa-windows-matching, this repository's upstream until #5854), summed up as a count.
 
 - **Script fixes**: the fixes in the shipped `data/script/main.scm` and `script.img` (README, "The scripts"): every
   commit of the `scm/sources` submodule (Almamu/sa_scm_sources) after `scm/base-commit`, each linked, when the

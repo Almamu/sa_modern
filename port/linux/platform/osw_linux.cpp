@@ -43,6 +43,7 @@
 #include "RwStuff/MemoryMgr.h"
 #include "RwStuff/setup.h"
 #include "SaveLoad/pcsave.h"
+#include "SaveLoad/GenericGameStorage.h"
 #include "Text/text.h"
 #include "Core/FileMgr.h"
 #include "Core/Game.h"
@@ -2037,6 +2038,10 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; i++)
         if (strcmp(argv[i], "--diagnose") == 0)
             return PortDiagnose();
+    // the save format's check (#5854, SaveRoundTrip.cpp): no game files, no window
+    for (int i = 1; i + 2 < argc; i++)
+        if (strcmp(argv[i], "--save-roundtrip") == 0)
+            return CGenericGameStorage::RunSaveRoundTrip(argv[i + 1], argv[i + 2]);
 
     // the game's folder, before anything reads it (CFileMgr::Initialise takes the working directory)
     if (!PortSelectDataDirectory(&argc, argv))

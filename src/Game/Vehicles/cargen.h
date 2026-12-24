@@ -74,6 +74,7 @@ public:
 class CCarGenerator
 {
     friend class CTheCarGenerators;
+    friend class CSaveLayoutCheck;  // saved whole: its layout is PC's (SaveLayout.cpp)
 
     Int16 VisibleModel;
     uint8 car_remap1;

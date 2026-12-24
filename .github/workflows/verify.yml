@@ -6,6 +6,9 @@
 #   base still is PC 1.0's text data files and its texts' base still compiles (tools/gxt.py) to PC 1.0's five .gxt
 #   files (tools/data-files.py --check); tools/test_gxt.py; the tools' groups, and that the scene hook
 #   (port/linux/tools/scene-hook.patch) still applies;
+# - the save format (#5854, docs/saves.md): every build compiles src/Game/SaveLoad/SaveLayout.cpp's static_asserts of
+#   the saved structures' layouts, and each platform's job runs the save round trip (tools/save-roundtrip.py codec) on
+#   tests/saves' reference saves;
 # - Windows x86 and x64: tools/windows.py on a Windows runner (MSVC and the Windows SDK); the spirv job checks that the renderers' committed sources (port/windows/renderer: the dispatcher, the names, the
 #   SPIR-V table) are what tools/windowsrender.py and tools/vkspirv.py write;
 # - Linux: linux-port.yml (i386, x86-64 and aarch64 from the nix shell, i386 headless, i386 and x86-64 from Ubuntu's
@@ -17,8 +20,8 @@
 # and `gates` still reports, as a success, so that the required check is there for it too.
 #
 # Every push to main runs it too, as a check on what actually landed: two pull requests that each passed against an
-# older main can still break together (branch protection doesn't make a branch catch up with main first), and the
-# upstream syncs (merges of gtasa-windows-matching, pushed over SSH) have no pull request at all. A push always builds
+# older main can still break together (branch protection doesn't make a branch catch up with main first), and a push
+# over SSH has no pull request at all (sa_modern no longer merges gtasa-windows-matching, #5854). A push always builds
 # everything, docs-only or not, so that a run skipped for a later push can't hide code that was never built. On main a
 # run in progress isn't cancelled by a newer push: the newest push waits (GitHub keeps one pending run per group, so a
 # burst of merges builds the commit being built and then only the latest), or merges landing every few minutes would
@@ -185,6 +188,11 @@ jobs:
           cat manifest.xml
           grep -q '<activeCodePage[^>]*>UTF-8</activeCodePage>' manifest.xml
           grep -q "requestedExecutionLevel" manifest.xml
+      # the save format (#5854, docs/saves.md): as linux-port.yml's, MSVC's layout of the saved structures held to the
+      # same bytes (its build checked their static_asserts)
+      - name: The save round trip
+        timeout-minutes: 5
+        run: python tools/save-roundtrip.py codec build/windows-${{ matrix.arch }}/gta_sa.exe
       # the exe and the DLLs it loads, for testing a branch's build (gtasamf's in-game checks run it under wine)
       - uses: actions/upload-artifact@v4
         with:

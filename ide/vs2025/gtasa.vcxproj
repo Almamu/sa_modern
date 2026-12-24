@@ -508,6 +508,8 @@
     <ClCompile Include="..\..\src\Game\SaveLoad\GenericGameStorage.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\GenericGameStorage_overlap.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\PCSave.cpp" />
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveLayout.cpp" />
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveRoundTrip.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\savegame_overlay.cpp" />
     <ClCompile Include="..\..\src\Game\skeleton\skeleton.cpp" />
     <ClCompile Include="..\..\src\Game\Task\cover.cpp" />

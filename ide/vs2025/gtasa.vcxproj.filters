@@ -1110,6 +1110,12 @@
     <ClCompile Include="..\..\src\Game\SaveLoad\PCSave.cpp">
       <Filter>src\Game\SaveLoad</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveLayout.cpp">
+      <Filter>src\Game\SaveLoad</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveRoundTrip.cpp">
+      <Filter>src\Game\SaveLoad</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\SaveLoad\savegame_overlay.cpp">
       <Filter>src\Game\SaveLoad</Filter>
     </ClCompile>

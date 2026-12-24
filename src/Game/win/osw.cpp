@@ -31,6 +31,7 @@
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/setup.h"
 #include "../SaveLoad/pcsave.h"
+#include "../SaveLoad/GenericGameStorage.h"
 #include "../Text/text.h"
 #include "../Core/FileMgr.h"
 #include "../Core/UserSettings.h"
@@ -4562,6 +4563,12 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     STICKYKEYS stickyKeys;
     bool8 firstRun = true;
     int i;
+
+    // not PC's: the save format's check (#5854, SaveRoundTrip.cpp), with no game files, no window and nothing else
+    // started: `gta_sa.exe --save-roundtrip <save> <folder>`
+    for (i = 1; i + 2 < __argc; i++)
+        if (strcmp(__argv[i], "--save-roundtrip") == 0)
+            return CGenericGameStorage::RunSaveRoundTrip(__argv[i + 1], __argv[i + 2]);
 
     SystemParametersInfoA(SPI_SETFOREGROUNDLOCKTIMEOUT, 0, 0, SPIF_SENDCHANGE);
 

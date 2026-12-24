@@ -32,6 +32,8 @@ everything those import or run in turn. Besides these the Windows builds need Py
 | `cheat-keys.py` | Writes `src/Game/Control/CheatKeys.h` |
 | `model-ids.py` | Writes `src/Game/Core/ModelIds.h` from the game's data files |
 | `vendor-thirdparty.py` | Re-creates a library of `thirdparty/` from its release, or diffs it |
+| `save-layout.py` | Writes `src/Game/SaveLoad/SaveLayout.cpp`, the save format's layout checks (#5854, [docs/saves.md](../docs/saves.md)): the size and every member's offset of each structure the save code writes whole, from clang's layouts of an i386 port build (`--check-ms` checks MSVC's rules agree), and the bit-fields' table `gta_sa --save-roundtrip` tests; only for a change of the format on purpose |
+| `save-roundtrip.py` | The save format's round trip (#5854, [docs/saves.md](../docs/saves.md)): `codec` (CI's, no game files) puts `tests/saves/`' reference saves through `gta_sa --save-roundtrip` and compares each block with the save and with main's (`tests/saves/roundtrip.txt`); `full` loads and saves them in a build with the scene hook on the game's files (`tests/saves/full.txt`); `generate` makes the reference saves |
 | `bare-literals.py` | Counts the bare numeric literals left in `src/` by #4452's categories, per directory or file (`--per-file`, `--list`), for its named constants |
 
 ## The project's upkeep

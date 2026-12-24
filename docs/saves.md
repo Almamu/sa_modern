@@ -1,0 +1,129 @@
+# Saves
+
+sa_modern reads and writes PC 1.0's save format, `GTASAsf<n>.b`, on every build: Windows x86 and x64, Linux i386,
+x86-64 and aarch64, macOS arm64 and x86_64. A save moves between PC's own exe, every sa_modern release and every
+platform, and that has to stay true through any change of the code ([CONTRIBUTING](../CONTRIBUTING.md#rules), "Saves
+stay PC's"; #5854, the user: "existing saves must keep working"). This page says what's in a save and how the builds
+are held to it.
+
+## The file
+
+A save is always 0x31800 bytes (202,752; `SAVE_FILE_SIZE`): 28 blocks (`CGenericGameStorage::eBlocks`), each opened by
+the tag `BLOCK`, written in pieces of `SAVE_WORK_BUFFER_SIZE` (51,200 bytes), then padding (whatever the work buffer
+held) up to the last 4 bytes, the sum of all the bytes before them. `GenericSave` and `GenericLoad`
+(`src/Game/SaveLoad/GenericGameStorage_overlap.cpp`) call each block's `Save` and `Load`; those are in
+`src/Game/SaveLoad/savegame_overlay.cpp`. Every one writes and reads with `SaveDataToWorkBuffer(&x, sizeof(x))` and
+`LoadDataFromWorkBuffer`: either a value (a count, a flag, an array of them) or a whole structure, byte for byte.
+
+| Block | Written by | What's in it |
+|---|---|---|
+| 0 SIMPLE_VARIABLES | `GenericSave` | `CSimpleVariablesSaveStructure` (0x138 bytes): the version key, the mission name, the clock, the weather, the camera, the time of the save (a `SYSTEMTIME`) |
+| 1 SCRIPTS | `CTheScripts::Save` | main.scm's global variables (`ScriptSpace`, in 51,200-byte pieces), `script_brain_struct`s, the building swaps and invisible entities (a code and a pool index each), `connect_lods_objects`, `anim_group_attached_to_char`, the script counts, then each running script: its index, a `CRunningScriptSerialize` (0xe0, PC's 32-bit `CRunningScript`, its pointers as PC's addresses in `ScriptSpace`) and its PC and stack as offsets |
+| 2 POOLS | `CPools::Save` | the player on foot (pool index, model, ped type, `CPedSaveStructure` 0x18c with its `CWeaponSaveStructure`s, `CPlayerPedDataSaveStructure` 0x84 with `CPedClothesDesc`), the empty mission vehicles (`CVehicleSaveStructure` 0x68 with a `CMatrixSerialize`, and `CDamageManager` 0x18 for an automobile), the mission objects (`CObjectSaveStructure` 0x30) |
+| 3 GARAGES | `CGarages::Save` | the counts and flags, the safehouses' `CStoredCar`s (0x40), each garage as a `CSaveGarage` (0x50) |
+| 4 GAMELOGIC | `CGameLogic::Save` | the after-death start points (`CVector`s and headings) and the game state |
+| 5 PATHS | `CPathFind::Save` | the switched road nodes (`CNodesSwitchedOnOrOff`, 0x1c) |
+| 6 PICKUPS | `CPickups::Save` | every pickup as a `CPickupSerialize` (0x20), the collected list |
+| 8 RESTART | `CRestart::Save` | the hospital and police restarts (`CVector`s, headings, when to use them), the overrides |
+| 9 RADAR | `CRadar::Save` | every blip as an `sRadarTraceSerialize` (0x28) |
+| 10 ZONES | `CTheZones::Save` | the level, the counts, the navigation and map zones (`CZone`, 0x20), the zone infos (`CZoneInfo`, 0x11: the gang territories), the zones visited and revealed |
+| 11 GANGS | `CGangs::Save` | each gang's `CGangInfo` (0x10) |
+| 12 CARGENERATORS | `CTheCarGenerators::Save` | the counts, each generator in use as a slot and a `CCarGenerator` (0x20), the special plates (`TSpecialPlate`) |
+| 15 PLAYERINFO | `CPlayerInfo::Save` | a `CPlayerInfoSaveStructure` (0x28): money, collectables, the player's perks |
+| 16 STATS | `CStats::Save` | the float and int stats, the peds killed by type, the last mission passed, the favourite stations, the missions attempted, the stat messages shown |
+| 17 SETPIECES | `CSetPieces::Save` | the count and every `CSetPiece` (0x20) |
+| 18 STREAMING | `CStreaming::Save` | each resource's streaming flags if it's loaded |
+| 19 PEDTYPE | `CPedType::Save` | each ped type's acquaintances |
+| 20 TAGS | `CTagManager::Save` | the count and each tag's alpha (sprayed or not) |
+| 21 IPLS | `CIplStore::Save` | which IPLs are loaded |
+| 22 SHOPPING | `CShopping::Save` | the price modifiers and the items bought |
+| 23 GANGWARS | `CGangWars::Save` | a `CGangWarsSaveStructure` (0x58) |
+| 24 STUNTJUMPS | `CStuntJumpManager::Save` | the count and every `CStuntJump` (0x44) |
+| 25 ENTRYEXIT | `CEntryExitManager::Save` | the entry-exit stack, then each entry exit's index, flags and link, -1 last |
+| 26 RADIO | `CAERadioTrackManager::Save` | the stations' track histories and the DJ banter's state |
+| 27 USER_3DMARKERS | `C3dMarkers::SaveUser3dMarkers` | the five script markers (`user3dMarkers`, 0x1c each) |
+
+Blocks 7 (PHONEINFO), 13 (PEDGENERATORS) and 14 (AUDIOSCRIPTOBJECT) are empty on PC: only their tags are written.
+
+**The 64-bit builds.** Some of PC's structures hold pointers, which are 8 bytes on x64 and arm64. The save code never
+writes those structures themselves there: it writes their 32-bit form (`src/Game/Core/Arch64Serialize.h`, #4421),
+with each pointer as a 32-bit value (`fakePtr`), as Android's arm64 build does: `CMatrixSerialize` for `CMatrix`,
+`CWeaponSaveStructure` for `CWeapon`, `sRadarTraceSerialize` for `sRadarTrace`, `CPickupSerialize` for `CPickup`,
+`CRunningScriptSerialize` for `CRunningScript` (its script pointers as PC's addresses in `ScriptSpace`). Every build,
+32-bit or 64-bit, writes these, so the bytes are the same.
+
+## The checks
+
+- **The layouts, at compile time** (`src/Game/SaveLoad/SaveLayout.cpp`): every structure written whole, and every
+  structure those hold (37 of them), has its size and each member's offset and size `static_assert`ed, 741 checks in
+  all. Every build compiles them: MSVC for Windows x86 and x64, clang for Linux and macOS. A member's type, order or
+  padding that moves a saved byte fails the build on that platform. The file is written by `tools/save-layout.py`
+  from clang's layouts of the i386 port (`-fdump-record-layouts`), checked against MSVC's layout rules
+  (`--check-ms`: the same layouts with `-mms-bitfields -malign-double`; none differs) and held to MSVC's own by the
+  Windows builds. Two structures with private members (`CCarGenerator`, `CPedClothesDesc`) befriend
+  `CSaveLayoutCheck` for it.
+- **The values written with `sizeof`** (`SAVED_SIZE`, `GenericGameStorage.h`): each Save and Load function of
+  `savegame_overlay.cpp` ends with a `SAVED_SIZE(x, n)` for each value it writes or reads as `sizeof(x)` (a count, a
+  flag, a local, an array), and the loads' bounds-checked locals have theirs at their declarations. A type changed
+  there (an `int` that becomes a `size_t`, a `UInt16` that becomes an `int`) fails the build.
+- **The bit-fields, at run time** (`CSaveLayoutCheck::CheckBits`): no compiler can check a bit-field's place at compile
+  time, so each of the 148 (in `CEntity::CFlags`, `CZoneInfo`, `sRadarTraceSerialize`...) is cleared in a structure of
+  ones, and the bits that change must be the byte and bits PC's layout has. The round trip runs it first.
+- **The round trip, with no game files** (`gta_sa --save-roundtrip <save> <folder>`, `SaveRoundTrip.cpp`, and
+  `tools/save-roundtrip.py codec`): each reference save of `tests/saves/` is split at its tags, and each block that
+  needs nothing of the game loaded is read by its own `Load` from the block's bytes alone and written again by its own
+  `Save`. Every byte written must be the save's own (STREAMING excepted: with no model loaded it's written as all
+  `0xff`, so only its size is held), and each block's sha256 must be main's (`tests/saves/roundtrip.txt`). It covers
+  17 blocks: GARAGES, GAMELOGIC, PATHS, PICKUPS, RESTART, ZONES, GANGS, CARGENERATORS, PLAYERINFO, STATS, SETPIECES,
+  STREAMING, TAGS, SHOPPING, GANGWARS, RADIO and USER_3DMARKERS. The others need the world: SIMPLE_VARIABLES (the
+  texts and the camera), SCRIPTS (main.scm), POOLS (the models), RADAR (the radar's textures, RenderWare), PEDTYPE
+  (ped.dat), IPLS, STUNTJUMPS and ENTRYEXIT (the IPLs' data). Their layouts are still checked at compile time. The
+  run needs no window, GPU, sound or game files, and takes under a second for each save.
+- **The round trip on the game's files** (`tools/save-roundtrip.py full`, the scene hook): each reference save loaded
+  by a hooked headless build as the load menu loads it, and saved again before a frame has run
+  (`$GTASA_SAVE_AFTER_LOAD`: into slot 8); all 28 blocks compared with what main's hooked build wrote
+  (`tests/saves/full.txt`), with the save's time zeroed (`MASKED`). A load and a save change a few blocks
+  (SIMPLE_VARIABLES' times, SCRIPTS' timers, STREAMING, ENTRYEXIT), so the comparison is with main's build, not with the
+  file, and the runs are repeatable: three runs of the same build write the same bytes. It needs the game's files, so
+  it isn't in CI: run it for a change to a Save or Load function, or to what they read.
+
+`gates` (verify.yml) runs the codec on every platform: Linux i386, x86-64 and the i386 headless build (nix), i386 and
+x86-64 from Ubuntu's packages, Windows x86 and x64, macOS arm64 and x86_64. Each compares with the same
+`roundtrip.txt`, so a platform that writes a byte otherwise fails.
+
+```sh
+# with no game files (CI's)
+python3 tools/save-roundtrip.py codec build/linux/gta_sa
+python tools/save-roundtrip.py codec build/windows-x86/gta_sa.exe
+
+# with the game's files: a scratch tree with the scene hook, the headless build, then main's and the branch's
+git apply port/linux/tools/scene-hook.patch      # in a scratch worktree only
+cmake -S port/linux -B build/hook -DGTASA_PORT_WINDOW=headless && cmake --build build/hook
+python3 tools/save-roundtrip.py full build/hook/gta_sa --game <the game's folder>
+```
+
+Both run the game as the rules want it: a scratch `HOME`, XDG folders and `GTASA_USER_DIR`; `full` in bwrap with no
+`/dev/input` or `/run/udev` and the game's folder read-only.
+
+## The reference saves
+
+`tests/saves/*.b` were made by our own builds (the i386 headless port with the scene hook, from a new game), never from
+a player's save:
+
+| Save | Made with |
+|---|---|
+| `grove.b` | a new game, the intro skipped, the scene hook's Grove Street at noon (a car beside CJ), saved by the save menu's code (`$GTASA_SAVE_SLOT`) |
+| `grove-garage-gangs-tags-stats.b` | the same, with `$GTASA_SAVE_STATE=garage,gangs,tags,stats`: the car stored in the first safehouse's garage, gang strengths in every zone info (territories), Grove Street's tags sprayed, stats, the score and an AK-47 |
+| `skyline-night-stats.b` | a new game, the skyline scene at 21:30 in another weather, no car, `stats` |
+
+A save made by passing missions would need them played: the scene hook can start a mission (`$GTASA_START_MISSION`)
+but not pass it, and a save made during one crashes the game that loads it. More saves can be added: make them with the
+hook (`$GTASA_SCENE`, `$GTASA_SAVE_SLOT`, `$GTASA_SAVE_STATE`; docs/linux-port.md, the scene hook), put them in
+`tests/saves/` and write both expectations from main's build (`codec --write`, `full --write`).
+
+## Changing the format on purpose
+
+A failing check is a broken save: put the structure or the code back. The format changes only with a decision to
+leave PC's (none so far): then the structure changes, `tools/save-layout.py --build <an i386 build> --check-ms` writes
+`SaveLayout.cpp` again, the `SAVED_SIZE`s change with it, both expectations are written again from the new build, and
+the pull request says why old saves still load (a version check, a conversion) and how older builds treat new saves.

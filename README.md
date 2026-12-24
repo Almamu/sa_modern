@@ -11,7 +11,8 @@ This repository doesn't contain the game: you need your own copy (1.0 for PC) to
 a crash, and building the game and its game files yourself on Windows, Linux and macOS.
 
 The source comes from [gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching), the byte-matching
-decompilation of the 1.0 compact executable, which is this repository's upstream. Here the code is no longer held to
+decompilation of the 1.0 compact executable, which this repository no longer merges (#5854: what's wanted from it is
+ported by hand, [CONTRIBUTING](CONTRIBUTING.md#upstream-merges)). Here the code is no longer held to
 the original's bytes: every build has the fixes and the ports' changes (there's no `GTA_FIXES` or `GTA_PORT` switch any
 more), and nothing of the matching build (`asm/`, `link/`, the 2002 toolchain's build, the matching gates) is kept.
 **Matching work goes to gtasa-windows-matching**, not here ([Contributing](#contributing)).
@@ -428,8 +429,8 @@ builds every platform: the Windows x86 and x64 exes, the Linux port (i386, x86-6
 macOS. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
 **Matching work** (making a function byte-match, FAKEMATCH cleanup, the matching build and its tools) goes to
-[gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching). Its changes come here as merges of its
-`main` (`git fetch upstream && git merge upstream/main`, pushed over SSH, as the merge needs a merge commit).
+[gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching). sa_modern no longer merges it: a change
+wanted from it is ported here by hand, in a pull request of its own ([CONTRIBUTING](CONTRIBUTING.md#upstream-merges)).
 
 Code and data may only be copied from the Android decompilation (`../gtasa-android`) and its migrated IDA database,
 and fixes may be taken from SilentPatch (MIT, credited at the code). Don't look at other GTA decompilations or
