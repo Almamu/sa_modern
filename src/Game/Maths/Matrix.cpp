@@ -1,10 +1,4 @@
-// FAKEMATCH (#4918): AEUserRadioTrackManager.h is read here only for its IL.
-// The original's unit parsed more IL of its own ahead of its functions than
-// ours, so the one precompiled header's inlines its functions use were ready
-// for them (their copies and the functions come out in the original's order);
-// which header gave it isn't known (#4885)
 #include "matrix.h"
-#include "../../Game/Audio/AEUserRadioTrackManager.h"
 #include "Maths.h"
 #include "Quaternion.h"
 #include <string.h>
@@ -474,15 +468,6 @@ void CMatrix::ForceUpVector(CVector NewUp) {
   yz = NewUp.y;
   zz = NewUp.z;
 }
-
-// PC-only function with no name or use in any source (was FAKEMATCH #3016;
-// closed as unimprovable, maintainer 2026-11-19) MatrixReturnThis is the copy
-// of a thiscall function of an unknown class that returns its object
-// (`mov eax, ecx`), which nothing in the exe calls. Without the class it's a
-// free function with an invented name, and `__fastcall` passes its object in
-// ecx as `this` would be. real name unknown: named from what it does; nothing
-// calls it (was sub_59B890)
-void *__fastcall MatrixReturnThis(void *p) { return p; }
 
 CMatrix Invert(const CMatrix &m) {
   CMatrix mat;

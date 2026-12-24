@@ -459,46 +459,9 @@ bool CCollision::PointInTriangle(const CVector &testPoint,
   return true;
 }
 
-// (wl12a, 2026-11-15) MATCHED (equivalent: the crack patched 4165b0-4165b6)
-// with the two dead debug blocks below (FAKEMATCH #2721): the gap was C2
-// numbering only, the split y/z members (solo60's note) and, in the last edge,
-// the fOnAxis/fToLineDist subtractions' late temporaries, which must rank above
-// fDeltaA/fDeltaB (tv number mod 1024 > 117). (wl11, 2026-11-15) Not #2579's
-// rank rule: the first dot products' commute lines (fCoorVec2A/B) have no
-// `[tvN+0]` address temporary, only vec's $T31176 members (x $460, y $614, z
-// $616) and the axes' split members, so no late-temp shift reaches them; it
-// stays the split members' numbering (solo60's note below). (gz1, 2026-11-15)
-// Z1's return forms (#2531) don't move it (30 masked): `return fFinalDistance <
-// sphere.m_fRadius;` 38, the test turned round 41, a bool result 43, an else on
-// the last return 30, `default:` for case 0 150, the plane test as two ifs 157.
-// (steam3, 2026-11-14) Steam's 414c50 is this function (`likely` pair: same
-// calls and shape) and shows the code after the switch's tests that no DWARF
-// has: its three line-distance sums square fDistanceToPlane as a plain product
-// (`fmul st(0), st(0)`), not through CMaths::Sqr, which takes VC10 from 53 to
-// 23 instructions off Steam with the same instruction count (606); the term
-// order doesn't matter to VC10. cl 13 is unchanged by it (30 masked, the split
-// members' numbers below). VC10's other 23 are x87 load orders in the axis dot
-// products and edge tests. (solo60, 2026-11-14) The first difference is the
-// split members' numbers: the commute log has vec.y/z and vecAxisA.y/z at
-// $478/$608 and $474/$476 here, and $712/$714 and $704/$706 in
-// ProcessSphereTriangle, whose same text matches. Split members are numbered by
-// the whole function (docs/decompiling.md#operand-order), so what moves them is
-// the code after the switch, and libGTASA's TestSphereTriangle is another
-// algorithm, so no DWARF says what that code was. ProcessSphereTriangle's own
-// switch, vecFinalPoint and its copies included, in place of this one: 796
-// bytes. Anything else would be a count chosen to fit. (tri2, 2026-11-13)
-// Triage, first difference by the stage that decides it: commute. first
-// difference is the first dot product's term order (`fld [esp+44h]; fmul st(1)`
-// against `fld st(1); fmul [esp+40h]`): the commute lines of its sums [46/782]
 // Android's TestSphereTriangle is another algorithm: this is
-// ProcessSphereTriangle's (Android's), with no colpoint, which is what the asm
-// does (835 bytes differ). The original pushes CrossProduct's arguments before
-// the square root of the magnitude, and sums the dot products with the axes y,
-// x, z; writing them that way got from 908 to 884 bytes before
-// DecompressTranslationVector's parentheses, and parentheses round any one
-// assignment don't help now (free3, 2026-11-13) Vector.h's bracket round
-// operator/='s reciprocal was kept for this draft, but it is 782 bytes either
-// way now; it's gone, as ProcessSphereTriangle matches without it.
+// ProcessSphereTriangle's, with no colpoint, as PC's is. Its three
+// line-distance sums square fDistanceToPlane as a plain product.
 bool CCollision::TestSphereTriangle(const CColSphere &sphere,
                                     const CollisionVector *aVectors,
                                     const CColTriangle &triangle,
@@ -595,18 +558,6 @@ bool CCollision::TestSphereTriangle(const CColSphere &sphere,
     } else {
       float fDeltaA = fCoorVec2A - fCoorVec1A;
       float fDeltaB = fCoorVec2B - fCoorVec1B;
-      // FAKEMATCH (#2721): a dead debug block, folded away with no code; its
-      // nodes only raise the numbers of the temporaries C2 makes after it (the
-      // fOnAxis/fToLineDist subtractions' tv numbers, which set their products'
-      // operand order) and of the split members after the switch
-      bool bDebugEdges = false;
-      if (bDebugEdges) {
-        fFinalDistance = (vec1 - vec2).Magnitude();
-        fFinalDistance = (vec1 - vec3).Magnitude();
-        fFinalDistance = (vec2 - vec3).Magnitude();
-        fFinalDistance = (vec2 - vec1).Magnitude();
-        fFinalDistance = (vec3 - vec1).Magnitude();
-      }
       float fLengthSqr = fDeltaA * fDeltaA + fDeltaB * fDeltaB;
       float fOnAxis = (fDeltaA * (fCoorPointA - fCoorVec1A) +
                        fDeltaB * (fCoorPointB - fCoorVec1B)) /
@@ -637,13 +588,6 @@ bool CCollision::TestSphereTriangle(const CColSphere &sphere,
     return false;
   }
 
-  // FAKEMATCH (#2721): with the block above, a dead debug block that numbers
-  // vec's and the axes' split y/z members late enough for their dot products to
-  // sum x, z, y as ProcessSphereTriangle's do; no code
-  bool bDebug = false;
-  if (bDebug) {
-    fFinalDistance = (vec1 - vec2).Magnitude();
-  }
   if (fFinalDistance < sphere.m_fRadius)
     return true;
   return false;
@@ -837,9 +781,6 @@ bool CCollision::TestLineSphere(const CColLine &line,
   float fDistance = DotProduct(vecDirection, vec);
 
   float b = -2.0f * fDistance;
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-  // fMagSqr isn't in libGTASA's DWARF; Android squares fMagnitude in d's
-  // expression (171 bytes differ)
   float fMagSqr = CMaths::Sqr(fMagnitude);
   float c = sphere.m_vecCentre.MagnitudeSqr() + line.m_vecStart.MagnitudeSqr() -
             2.0f * DotProduct(sphere.m_vecCentre, line.m_vecStart) -
@@ -2107,52 +2048,9 @@ bool CCollision::IsStoredPolyStillValidVerticalLine(
   return false;
 }
 
-// Defined after TestLineOfSight, ProcessLineOfSight and ProcessVerticalLine, in
-// libGTASA's DWARF order (since #3924; until then it was ahead of
-// TestLineOfSight, for its statics' guard and atexit thunks' numbers, $S6, $E7
-// and $E8). Android's, with PC's tests: the triangle caps are >= 599, the disk
-// test is m_nNoOfDisks != 0, the early exit tests the sphere, box and triangle
-// counts in that order, bCollided is set in an else and cleared before pSphere,
-// and the sections' and the second model's triangle tests read
-// m_pTrianglePlaneArray, not pPlanesB. The first disk loop has a counter of its
-// own (with `i` the disk loops address pDiskArray[i] as [base + index] where
-// the original has [index + base]), the wheel test reads its 0.35 from a
-// constant (a literal loads the radius first), and the wheel offsets bracket
-// their products (was FAKEMATCH #2344). The parentheses round TestSphereBox's
-// sums give the inlined copies' load order; the B-spheres copy's z sum also
-// depends on how many C2 temporaries come before it (the order of its two
-// pointer temporaries goes by their numbers mod 4): the three in GetNormal's
-// DecompressNormalFloat calls, plus the products' and the wheel test's
-// brackets, give the original's. Whether the callees' bodies are compiled
-// matters too: without ProcessSphereTriangle's the first disk loop's y and z
-// flip, and without TestSphereTriangle's the frame is 12 bytes bigger (the line
-// and final loops' temporaries get a slot of their own). The guard's bits 1, 2
-// and 4 are the two sphere arrays and the line array, which is why CColSphere
-// has a constructor here. (tvapply, 2026-11-15) #2579's late-temp log gives
-// both tags' conditions: the B-spheres z sum needs the radius pointer P (an
-// unroller induction expression, tv3371) at 3 mod 4, its members being P+49,
-// P+50 and P+55; the second disk loop's `[base + index]` needs 64 * (T mod
-// 1024) above X's (X mod 4) * 4000h, X = tv2428 (made by the function walk at
-// the matAB line) and T = tv3844 (an induction expression). Android's text (no
-// brackets, `i` for k) gives P = 3357, X = 2395, T = 3830, so it needs +2 (mod
-// 4) late temps ahead of P with T at least 11 higher, or a shift ahead of X
-// that takes it off 3 mod 4 plus one between X and P that puts P back on 3.
-// Android's two dead locals, its nested `nNoOfCollisions < 31` test and `> 598`
-// caps move nothing; pPlanesB moves T only (+4) (brsweep, 2026-11-16)
-// libGTASA's rows refute every bracket on the wheel statements: both sites read
-// 54 and 64 (the radius load and the `*`) on the first line, 8, 42 and 59 (`-`,
-// `-`, `*`) on the second and 42 (`+`) on the Sqrt line, which is exactly
-// `fWheelOffsetCalc = pColDataA->m_pDiskArray[i].m_fRadius *
-// pColDataA->m_pDiskArray[i].m_fRadius` / `- vecTempColPt.y * vecTempColPt.y -
-// vecTempColPt.x * vecTempColPt.x;` / `fWheelOffsetCalc = vecTempColPt.z +
-// CMaths::Sqrt(...)` at 7 tabs (the continuation line starts at the statement's
-// own depth), with no bracket anywhere. Measured with #2579's tvhook: X is the
-// k (or i) loop's address add, so only code ahead of that loop can move X, and
-// ProcessColModels has no float arithmetic of its own there.
-// Whole-right-hand-side brackets on the two Sqrt lines give P 3359 (3 mod 4)
-// but leave X on 3 mod 4 with T 3832, so the disk loops' [base + index] stay (4
-// bytes); two of them open an early pool (X +32). So no backed bracket gives
-// these conditions; both tags stay.
+// Android's, with PC's tests: the triangle caps are >= 599, the disk test is
+// m_nNoOfDisks != 0, and the early exit tests the sphere, box and triangle
+// counts in that order.
 
 int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
                                    const CMatrix &matB, CColModel &colModelB,
@@ -2384,9 +2282,6 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
     CVector vecTempColPt, vecTempColNorm;
     float fWheelOffsetCalc;
 
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2443).
-    // the DWARF has no k, and the line's columns are `i = 0`'s; with i, an
-    // earlier fadd takes its operands the other way round
     for (int32 k = 0; k < pColDataA->m_nNoOfDisks; k++)
       pColDataA->m_pDiskArray[k].m_vecCentre.z = aLineRatios[k];
 
@@ -2420,17 +2315,10 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
 
             vecTempColPt.y -= pColDataA->m_pDiskArray[i].m_vecCentre.y;
             vecTempColPt.x -= pColDataA->m_pDiskArray[i].m_vecCentre.x;
-            // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-            // #2344). Android has no brackets on these products, and libGTASA's
-            // columns rule them out; they only renumber C2 temporaries. (pads3,
-            // 2026-11-19) Two are the fewest now (it had these two and all
-            // three in the second copy): any two of the six but the same
-            // product in both copies match, as do some sets of three and five;
-            // none, one or the same pair differ
             fWheelOffsetCalc = pColDataA->m_pDiskArray[i].m_fRadius *
                                    pColDataA->m_pDiskArray[i].m_fRadius -
-                               (vecTempColPt.y * vecTempColPt.y) -
-                               (vecTempColPt.x * vecTempColPt.x);
+                               vecTempColPt.y * vecTempColPt.y -
+                               vecTempColPt.x * vecTempColPt.x;
             fWheelOffsetCalc = vecTempColPt.z + CMaths::Sqrt(fWheelOffsetCalc);
 
             if (fWheelOffsetCalc >= aLineRatios[i]) {
