@@ -14,7 +14,7 @@ enum MoveLimbResult {
 };
 
 // the members are in PedIK.cpp's unit only (the other units have a declaration)
-using LimbMovementInfo = struct {
+struct LimbMovementInfo {
   float maxYaw;
   float minYaw;
   float yawD;
@@ -23,7 +23,7 @@ using LimbMovementInfo = struct {
   float pitchD;
 };
 
-using LimbOrientation = struct {
+struct LimbOrientation {
   float yaw;
   float pitch;
 };
