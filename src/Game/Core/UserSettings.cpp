@@ -332,6 +332,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "Antialiasing", "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients", "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame"},
+    {"Display", "PS2Visuals",
+     "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its post effects and timecycp.dat's colours"
+     " so far), 0 (the default) is PC's"},
     {"Display", "RenderScale",
      "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): above 1 supersampled, below 1 upscaled;"
      " the HUD and the menus stay at the screen's"},
@@ -1199,6 +1202,7 @@ const NamedKey NamedKeys[] = {
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
+    {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1, "0"},  // #5791
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5824
     {"PedSpawnDistance", "Display", "PedSpawnDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5824
