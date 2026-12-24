@@ -481,11 +481,6 @@ uint16 C2dEffect::Roadsign_GetPaletteIDFromFlags(CRoadsignAttrFlags rsFlags) {
   return palID;
 }
 
-// FAKEMATCH (#4399): libGTASA has this constructor in class in 2DEffect.h.
-// Defined here, it comes out where the original's 2dEffect.obj has it (6fa6d0,
-// ahead of Init); in class it inlines the later Flush and waits until last.
-inline CEffectUserList::CEffectUserList() { Flush(); }
-
 void CScripted2dEffects::Init() {
   int i;
 

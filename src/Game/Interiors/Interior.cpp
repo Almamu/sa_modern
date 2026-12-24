@@ -126,10 +126,6 @@ bool8 Interior_c::GetBoundingBox(FurnitureEntity_c *pFurnitureEntity,
                                  CVector *pCorner) {
   if (m_box->m_type == IT_SHOP || m_box->m_type == IT_OFFICE ||
       m_box->m_type == IT_OFFLICENSE) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-    // tileX and tileY aren't in libGTASA's DWARF; Android starts
-    // minX/minY/maxX/maxY from m_tileX/m_tileY and passes minX, minY (229 bytes
-    // differ)
     int32 tileX = pFurnitureEntity->m_tileX;
     int32 tileY = pFurnitureEntity->m_tileY;
 

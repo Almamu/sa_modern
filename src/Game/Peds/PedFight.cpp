@@ -175,28 +175,7 @@ uint8 CPed::IsPedHeadAbovePos(float fTestHeight) {
 // turned with += 2 and -= 4; the side test's ABS and the forward test's fabs
 // swapped; a double 1.0 for the play speed; vecTrainMove * dot; the bike's
 // scale as an if; the force's scalar product ahead of vecImpact with no
-// brackets. In the knocked-up arm the height the ped must rise to is kept in
-// fVehicleTop and the distance in fVehicleRear, where Android keeps them in
-// fPedRelativeHeight and fVehicleFront: the original's stack slots say so
-// (docs/symptoms/2026-11-13-0726-a-local-*). The share of the car's speed a
-// run-over ped is carried with is a named constant at the top (fmb, 2026-11-24;
-// was FAKEMATCH #2518's unused valued local): one symbol more there (1 or 2
-// match), or the run-over arm's distance loads its factors the other way round.
-// The knock-down arm's bAffectsPed is libGTASA's DWARF flag (declared in that
-// arm's block, beside event, with a location list of const 0 then const 1), as
-// Android writes it; it doesn't pay for the count (jnt2, 2026-11-20: with it, 0
-// and 3-9 unused locals leave 4 bytes at +df8, 1 and 2 match; Android's `==
-// true` test leaves 3 or 7 bytes at +bca whatever the count). The fScale
-// statics are declared in the DWARF's order (741-744, as Android has them);
-// same bytes, and without the pad still 4 off. (inlop, 2026-11-16) libGTASA
-// inlines Android's overloads at both products: operator*(float, const CVector
-// &) at 746
-// (`DotProduct(...) * vecTrainMove`) and operator*(const CVector &, float) at
-// 552 (`vecImpact * (...)`). Here the first is an out-of-line call, to
-// operator*(const CVector &, float) (40fec0), so the asm shows this binary's
-// `vecTrainMove * dot`; Android's form calls 40fe90 there (27 bytes off).
-// Android's force product is 30 bytes off (the scalars' scheduling), with or
-// without the pad.
+// brackets.
 void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
   const float fCarriedSpeedMult = 0.9f;
   int nActiveTaskType = CTaskTypes::TASK_NONE;

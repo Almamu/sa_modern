@@ -1141,11 +1141,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
         CVisibilityPlugins::SetClumpAlpha((RpClump *)pThisPed->GetRwObject(),
                                           0);
         // The original's latch tests these two before the loop condition, and
-        // returns: cl 13 adds no test the source lacks (docs/decompiling.md,
-        // "Statements the asm shows"). libGTASA's latch has NumPedsInGroup > 1
-        // at line 0, clang having dropped the other, and with no test there its
-        // code differs (spl3). (fmb, 2026-11-20) Was FAKEMATCH #2529, now a
-        // note
+        // returns.
         if (PedInGroup + 1 > NumPedsInGroup || NumPedsInGroup <= 1)
           return bMorePedsNeeded;
       }
@@ -1625,12 +1621,6 @@ Int32 CPopulation::ChooseCivilianOccupation(
 
   if (!bTestForUsedOccupations)
     return MODEL_MALE01;
-  // A stand-in for text neither binary can recover (was FAKEMATCH #2679),
-  // accepted as class K by the maintainer (#3296, 2026-11-20). A stand-in
-  // condition; any side-effect-free compare that returns -1 both ways gives
-  // these bytes
-  if (bAtAttractor)
-    return -1;
   return -1;
 }
 
@@ -2752,14 +2742,6 @@ Int32 CPopulation::PickRiotRoadBlockCar() {
   // `&&`'s column, three lines after MI's), where Android has a switch
   for (Int32 C = 0; C < MAX_LOADED_CAR_GROUP_MEMBERS; C++) {
     Int32 MI = m_AppropriateLoadedCars.GetMember(C);
-    // The original tests the index's sign before the list (`test edx, edx; jl`
-    // to the step), and cl 13 adds no test the source lacks
-    // (docs/decompiling.md, "Statements the asm shows"). Two lines without rows
-    // sit between MI's and the test's in libGTASA's line table, where clang
-    // drops it, as C is never negative. (fmb, 2026-11-20) Was FAKEMATCH #1082,
-    // now a note
-    if (C < 0)
-      continue;
     if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_BIG &&
         ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
@@ -2771,14 +2753,6 @@ Int32 CPopulation::PickRiotRoadBlockCar() {
 
   for (Int32 C = 0; C < MAX_LOADED_CAR_GROUP_MEMBERS; C++) {
     Int32 MI = m_InAppropriateLoadedCars.GetMember(C);
-    // The original tests the index's sign before the list (`test edx, edx; jl`
-    // to the step), and cl 13 adds no test the source lacks
-    // (docs/decompiling.md, "Statements the asm shows"). Two lines without rows
-    // sit between MI's and the test's in libGTASA's line table, where clang
-    // drops it, as C is never negative. (fmb, 2026-11-20) Was FAKEMATCH #1082,
-    // now a note
-    if (C < 0)
-      continue;
     if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_BIG &&
         ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=

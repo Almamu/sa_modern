@@ -4,17 +4,9 @@
 // (4ce850-4ce870), the precompiled CAnimBlendSequence/CAnimBlendHierarchy
 // copies (4ce880-4ce900), and only then CAnimBlendAssociation::IsFlagSet
 // (4ce910) and CAnimBlendClumpData's (4ce920/4ce930)
+#include "AnimBlendAssociation.h"
 #include "AnimBlendNode.h"
 #include "List.h"
-// FAKEMATCH (#4966): PedIntelligence.h and replay.h are read here only for
-// their IL: AnimBlendAssociation.h's copies then come after the precompiled
-// CAnimBlendSequence and CAnimBlendHierarchy accessors (4ce880-4ce900), and
-// List.h's and AnimBlendNode.h's ahead of them, as the original's do under the
-// one precompiled header (#4885)
-#include "../Peds/PedIntelligence.h"
-
-#include "../Control/replay.h"
-#include "AnimBlendAssociation.h"
 
 #include "../RwStuff/MemoryMgr.h"
 #include "AnimBlendClumpData.h"
