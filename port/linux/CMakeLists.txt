@@ -230,6 +230,26 @@ target_compile_options(gtasa_port_flags INTERFACE -Wformat)
 # printf of a string variable (PedIntelligence.cpp's decision maker names) is the game's text; distributions that
 # harden with -Werror=format-security would refuse it
 target_compile_options(gtasa_port_flags INTERFACE -Wno-format-security)
+# The code's warnings (#5854, phase 4; CONTRIBUTING.md's "Code style"): -Wall -Wextra and -Wimplicit-fallthrough, but
+# for three that are this code's style, not its mistakes: -Wmissing-braces (brace elision in the C-style data tables,
+# the speech tables' 34,000), -Wunused-parameter (signatures fixed by their callers: virtual overrides, RenderWare's
+# callbacks, the Win32 and DirectX stand-ins) and -Wmissing-field-initializers (`= {0}` clears the rest by rule).
+# Everything the game's, RenderWare's and the port's units compile (the third-party libraries keep their -w).
+# GTASA_PORT_WERROR makes them errors: gates' static-analysis job (clang 21.1.8 of the nix shell); other compilers and
+# versions find other warnings, so a build elsewhere only shows them
+set(GTASA_WARNINGS -Wall -Wextra -Wimplicit-fallthrough -Wno-missing-braces -Wno-unused-parameter
+    -Wno-missing-field-initializers)
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  # string literals passed as char * (#5854: being made const-correct, then this goes)
+  list(APPEND GTASA_WARNINGS $<$<COMPILE_LANGUAGE:CXX>:-Wno-writable-strings>)
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  list(APPEND GTASA_WARNINGS $<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings>)
+endif()
+option(GTASA_PORT_WERROR "Warnings are errors (gates' static-analysis job)" OFF)
+if(GTASA_PORT_WERROR)
+  list(APPEND GTASA_WARNINGS -Werror)
+endif()
+target_compile_options(gtasa_port_flags INTERFACE ${GTASA_WARNINGS})
 target_include_directories(gtasa_port_flags INTERFACE ${ROOT}/src)
 target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${GTASA_RW_INCLUDE})
 target_link_options(gtasa_port_flags INTERFACE ${GTASA_ARCH_OPTIONS})
@@ -427,6 +447,7 @@ if(GL_BACKEND_FOUND OR METAL_FOUND)
     # symbol is renamed (RQBackend.h's RQ_SINGLE_BACKEND), so no objcopy is needed for Mach-O
     file(GLOB RQ_METAL_SOURCES ${RQ_DIR}/metal/*.mm)
     list(APPEND RQ_METAL_SOURCES ${RQ_DIR}/vulkan/RQVKGLSL.cpp)
+    # (Metal's units are only built on a Mac, where nothing checks their warnings yet)
     set_source_files_properties(${RQ_METAL_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
     set_property(SOURCE ${RQ_DIR}/metal/RQMTLDevice.mm ${RQ_DIR}/metal/RQMTLShader.mm ${RQ_DIR}/metal/RQMTLState.mm
                  ${RQ_DIR}/metal/RQMTLBuffer.mm ${RQ_DIR}/metal/RQMTLTexture.mm APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc)
@@ -434,7 +455,6 @@ if(GL_BACKEND_FOUND OR METAL_FOUND)
     target_link_libraries(gtasa_rq_dispatch PRIVATE gtasa_port_flags)
     target_include_directories(gtasa_rq_dispatch PRIVATE ${RENDERER_DIR} ${CMAKE_CURRENT_BINARY_DIR}/rq)
     target_compile_definitions(gtasa_rq_dispatch PRIVATE RQ_SINGLE_BACKEND)
-    set_source_files_properties(${RQ_DIR}/RQBackend.cpp ${RQ_DIR}/RQBackendTable.cpp PROPERTIES COMPILE_OPTIONS "-w")
     add_library(gtasa_rq_metal OBJECT ${RQ_METAL_SOURCES} ${RQ_DIR}/RQBackendTable.cpp)
     target_link_libraries(gtasa_rq_metal PRIVATE gtasa_port_flags PkgConfig::SHADERC PkgConfig::SDL2)
     target_include_directories(gtasa_rq_metal PRIVATE ${RENDERER_DIR} ${ROOT}/src/Game ${ROOT}/src/RenderWare)
@@ -452,8 +472,6 @@ if(GL_BACKEND_FOUND OR METAL_FOUND)
     add_library(gtasa_rq_dispatch OBJECT ${RQ_DIR}/RQBackend.cpp)
     target_link_libraries(gtasa_rq_dispatch PRIVATE gtasa_port_flags)
     target_include_directories(gtasa_rq_dispatch PRIVATE ${RENDERER_DIR} ${CMAKE_CURRENT_BINARY_DIR}/rq)
-    set_source_files_properties(${RQ_DIR}/RQBackend.cpp ${RQ_DIR}/RQBackendTable.cpp ${RQ_GLES2_SOURCES}
-                                ${RQ_VULKAN_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
     set(RQ_BACKEND_LIST "")
     set(RQ_BACKEND_OBJECTS)
     foreach(backend ${RQ_BACKENDS})
@@ -492,8 +510,6 @@ if(GL_BACKEND_FOUND OR METAL_FOUND)
     target_link_libraries(gtasa_renderer PRIVATE gtasa_port_flags gtasa_glad PkgConfig::SDL2)
   endif()
   target_include_directories(gtasa_renderer PRIVATE ${RENDERER_DIR} ${ROOT}/src/Game ${ROOT}/src/RenderWare)
-  # RWMBR warns a lot on PC's headers
-  set_source_files_properties(${RENDERER_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
   # the shader cache reads scache.txt through the game's CFileMgr
   set_property(SOURCE ${RENDERER_DIR}/RWMBR/SDK/gl2toes2/ImplShaderCache.cpp APPEND PROPERTY COMPILE_OPTIONS
                ${GAME_CXX_OPTIONS})
@@ -761,7 +777,6 @@ add_test(NAME timer_helpers COMMAND timer_helpers_test)
 if(TARGET gtasa_renderer AND GL_BACKEND_FOUND)
   add_executable(skin_reinstance_test tests/skin_reinstance.cpp
                  ${RENDERER_DIR}/RWMBR/SDK/plugin/skin2/mbr/skinmbr.cpp)
-  set_property(SOURCE tests/skin_reinstance.cpp PROPERTY COMPILE_OPTIONS "-w")
   target_link_libraries(skin_reinstance_test PRIVATE gtasa_port_flags gtasa_glad)
   target_include_directories(skin_reinstance_test PRIVATE ${RENDERER_DIR} ${ROOT}/src/Game ${ROOT}/src/RenderWare)
   add_test(NAME skin_reinstance COMMAND skin_reinstance_test)

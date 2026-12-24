@@ -3,6 +3,7 @@
 # packaging):
 #
 # - the code's formatting: tools/format.py --check (clang-format 21.1.8, LLVM's style, #5854);
+# - static analysis (#5854): the x86-64 port with its warnings as errors, then clang-tidy (tools/tidy.py), both 21.1.8;
 # - the scripts: scm/sources' base still compiles to the 1.0 main.scm and script.img (#5055), and datafiles/sources'
 #   base still is PC 1.0's text data files and its texts' base still compiles (tools/gxt.py) to PC 1.0's five .gxt
 #   files (tools/data-files.py --check); tools/test_gxt.py; the tools' groups, and that the scene hook
@@ -151,6 +152,39 @@ jobs:
             exit 1
           fi
 
+  # static analysis (#5854, phase 4; CONTRIBUTING.md's "Code style"): the x86-64 port built with its warnings as errors
+  # (GTASA_PORT_WERROR: -Wall -Wextra -Wimplicit-fallthrough, port/linux/CMakeLists.txt) by the nix shell's clang
+  # 21.1.8, then clang-tidy 21.1.8 (that pin's clang-tools, --arg tidy true) with the repository's .clang-tidy over
+  # every unit of src/ and port/ it compiled (tools/tidy.py). Both are pinned: another version finds other things
+  static-analysis:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 thirdparty/gtasamf
+      - uses: cachix/install-nix-action@v31
+      - name: The warnings (clang 21.1.8, warnings as errors)
+        timeout-minutes: 60
+        run: |
+          shell="env -u PKG_CONFIG_PATH nix-shell nix/linux-port-shell.nix --arg x64 true --arg tidy true --run"
+          $shell 'cmake -S port/linux -B build/linux -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGTASA_PORT_ARCH=x86_64 \
+            -DGTASA_PORT_WINDOW=sdl2 -DGTASA_PORT_RENDERER=gles2 -DGTASA_PORT_VULKAN=on -DGTASA_PORT_AUDIO=openal \
+            -DGTASA_PORT_USERTRACKS=ffmpeg -DGTASA_PORT_MOVIES=ffmpeg -DGTASA_PORT_WERROR=ON'
+          if ! $shell 'cmake --build build/linux -j "$(nproc)" -- -k' > "$RUNNER_TEMP/build.log" 2>&1; then
+            grep -E "(warning|error):" "$RUNNER_TEMP/build.log" | sort -u | head -n 300
+            echo "::error::the code has warnings: CONTRIBUTING.md, Code style (port/linux/CMakeLists.txt's GTASA_WARNINGS)"
+            exit 1
+          fi
+      - name: clang-tidy 21.1.8
+        timeout-minutes: 80
+        run: |
+          env -u PKG_CONFIG_PATH nix-shell nix/linux-port-shell.nix --arg x64 true --arg tidy true \
+            --run 'python3 tools/tidy.py -p build/linux --jobs "$(nproc)"' | tee "$RUNNER_TEMP/tidy.log"
+
   # the Windows exes' renderer sources that are committed rather than made at build time (port/windows/renderer):
   # what tools/windowsrender.py writes, and the Vulkan renderer's SPIR-V table, tools/vkspirv.py's (glslc, which Visual
   # Studio hasn't got), so the solution and tools/windows.py need neither
@@ -243,7 +277,7 @@ jobs:
 
   gates:
     name: gates
-    needs: [changes, scm, format, spirv, windows, linux, macos]
+    needs: [changes, scm, format, static-analysis, spirv, windows, linux, macos]
     if: always()
     runs-on: ubuntu-24.04
     steps:
