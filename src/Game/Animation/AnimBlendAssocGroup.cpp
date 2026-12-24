@@ -8,6 +8,10 @@
 #include "RpAnimBlend.h"
 #include <ctype.h>
 
+// m_aAssociationArray is new[]ed as CAnimBlendStaticAssociations, which nothing
+// derives from (their virtual destructor stays, as the vtable must)
+// NOLINTBEGIN(bugprone-pointer-arithmetic-on-polymorphic-object)
+
 /* The out-of-line copies of the inlines this file uses (4cdde0-4cde60:
    GetAnimBlock, CAnimBlendStaticAssociation's getters and setters,
    CAnimManager::GetAnimation and CModelInfo::ResetModelInfoSearch) are cl's,
@@ -278,3 +282,4 @@ uint32 CAnimBlendAssocGroup::GetAnimationId(const char *pName) {
 
   return -1;
 }
+// NOLINTEND(bugprone-pointer-arithmetic-on-polymorphic-object)
