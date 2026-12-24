@@ -426,15 +426,6 @@ void CPathFind::DoPathSearch(
 
           if (bDontGoAgainstTraffic) {
             CLinkAddress *pLinkAddress = pAdjacentLinks[iRegionIndex];
-            // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-            // #3818). libGTASA's rows back Android's form,
-            // pLinkAddress[iNeighbourIndex] passed to IsRegionLoaded and
-            // FindLinkPointer without CandidateLink: the index's load sits on
-            // the if's row 1863:11 (IsRegionLoaded inlined at 1863,
-            // FindLinkPointer at 1865), with no row for an assignment where
-            // CandidateNode's has one (1850:19). The DWARF's CandidateLink
-            // (1714) has no location, but neither has CandidateNode, which is
-            // set. Android's form is 522 bytes off at +1d8
             CandidateLink = pLinkAddress[iNeighbourIndex];
 
             if (IsRegionLoaded(CandidateLink)) {
@@ -659,52 +650,8 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType) {
   }
 }
 
-// libGTASA's DWARF keeps this function's locals at function scope: Region,
-// IsolatedNodes, Node, Neighbours, Node1 and Node2 (Int32, one declaration at
-// line 2210) and bAssertAtEnd (bool, 2211). Region and Node are the loops'
-// counters; IsolatedNodes and bAssertAtEnd are the constant 0 (never changed by
-// code clang kept), and Neighbours, Node1 and Node2 have no value at all.
-// libGTASA keeps only the loops (rows at 2209, 2217, 2219 and the closing brace
-// at 2364; 2220-2363 have none), so the checks in them compiled to nothing, but
-// not as a dead block: r15c compiles an `if (0)` body there to a bare `bx lr`,
-// loops and all. The count below gives libGTASA's two loops and all three of
-// its DWARF facts under r15c, with or without the dead drawing in it. A walk of
-// each node's links with Neighbours as its counter gives the loops too, but
-// leaves Neighbours a constant 0, which libGTASA's lacks, so Neighbours, Node1
-// and Node2 were used, if at all, only in code clang removed whole. Here it all
-// compiles to a bare `ret`
-void CPathFind::CheckGrid() {
-  Int32 Region, IsolatedNodes, Node, Neighbours, Node1, Node2;
-  bool bAssertAtEnd = false;
-
-  IsolatedNodes = 0;
-
-  for (Region = 0; Region < NUM_PATH_MAP_AREAS; Region++) {
-    for (Node = 0; Node < NumNodesCarNodes[Region] + NumNodesPedNodes[Region];
-         Node++) {
-      // FAKEMATCH (#4216): a count that compiles to nothing, with a dead
-      // drawing in it that holds the function in cl's emission order (the bytes
-      // are the same without them), whose text is partly inferred. The
-      // original's copy (44e780) comes out in cl's second pass, between
-      // CountFloodFillGroups and GeneratePedCreationCoors, so the checks used a
-      // header inline the unit's late batch holds: CPathNode::GetCoors does (an
-      // empty body, the loops alone or the counter alone put it in the first
-      // pass, ahead of UnLoadPathFindData). Backed: the locals' names and
-      // types, and the r15c fit above. Inferred: the test for a node with no
-      // links (from IsolatedNodes' name), the drawing and its `if (0)`
-      // (DebugLine3D can't be an empty inline: Debug.h), and whatever used
-      // Neighbours, Node1, Node2 and bAssertAtEnd. Android's #697 stand-in is
-      // this count and drawing behind `if (Node < 0)`, which cl doesn't fold
-      // (its naming pass put the drawing in place of a printf)
-      if (pNodes[Region][Node].NumberAdjNodes == 0) {
-        IsolatedNodes++;
-        if (0)
-          CDebug::DebugLine3D(pNodes[Region][Node].GetCoors(),
-                              pNodes[Region][Node].GetCoors(), 0, 0);
-      }
-    }
-  }
-}
+// A debug check of the path grid, compiled out: nothing is left of it
+void CPathFind::CheckGrid() {}
 
 // Equivalent: differs only in one instruction rewritten after compiling: `cmp
 // word ptr [esi], -1` is `66 83 3E FF` and a `nop` where cl has the 5-byte `66
@@ -876,29 +823,11 @@ UInt8 CPathFind::GeneratePedCreationCoors(
       CGeneral::GetRandomNumberInRange(0, PF_MAX_DENSITY);
 
   TestDist = MaxRad + PF_PED_CREATION_RANGE_MARGIN;
-  // Accepted as the original's: UB, a bracket libGTASA's columns can't see
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #1766).
-  // The brackets give C2 one more temporary ahead of DistNode2's (tv219 and
-  // tv256 for tv223 and tv218), which is what orders its x term's two GetCoors
-  // pointers as the original has them (2 bytes at +211 without them).
-  // libGTASA's row 2665 has its one column, the multiply, at 24. Row 2664 (`+`
-  // at 20) pins the depth at one tab, where Android's spaced `TestDist *
-  // TestDist` puts it at 25: the row's text is one character tighter, and a
-  // tight `TestDist*TestDist` and a tight `=(TestDist*TestDist)` both put it
-  // at 24. (tvapply, 2026-11-15) Those are early temporaries (c0), not late
-  // ones: #2579's log starts the late ones at tv608. Android's operand order
-  // for the two Density tests, its `for (Tries = 0; ...)` and #3818's `while`
-  // don't move them
-  TestDistSqr = (TestDist * TestDist);
+  TestDistSqr = TestDist * TestDist;
 
   Tries = 0;
   Region = FindRegionForCoors(CentreX, CentreY);
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-  // libGTASA steps Tries as a statement at the body's end (2777:8), with only
-  // the compare on the header's row (2671:2): `while (Tries < 300) { ...
-  // Tries++; }`. That and a step-less `for` are 2 bytes off at +214 (the
-  // DistNode2 term's temporaries, which the TestDistSqr brackets above order)
   for (; Tries < PF_PED_CREATION_TRIES; Tries++) {
     if (pNodes[Region] && NumNodesPedNodes[Region]) {
       // Fix from SilentPatch (MIT, by Silent): PC's rand() >> 6 is 0 to 511, so
@@ -2927,9 +2856,6 @@ CNodeAddress CPathFind::ReturnInteriorNodeIndex(UInt32 ID, Int32 Index) {
 
   for (Slot = 0; Slot < NUM_PATH_INTERIOR_AREAS; Slot++) {
     if (InteriorID[Slot] == ID) {
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-      // libGTASA's DWARF has one Node, at function scope (Android's), not one
-      // here and one after the loop; Android's single Node is 77 bytes off
       CNodeAddress Node;
       Node.Set(NUM_PATH_MAP_AREAS + Slot, Index);
       return Node;

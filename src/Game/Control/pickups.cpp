@@ -612,14 +612,6 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle,
                     pObject->GetModelIndex() != mi2player) ||
                    pPlayerPed->CanPlayerStartMission()) {
           if (pPlayerVehicle == NULL && pPlayerPed->IsAlive()) {
-            // Accepted as the original's: class U, maintainer 2026-11-20 on
-            // #3296 (was FAKEMATCH #3090). Android has one `&&`, and libGTASA
-            // can't tell: the bribe and plain arms' tests are tail-merged into
-            // one block at line 0, and Android's file under r15c gives that
-            // same block with the `&&`, the plain arm nested, or both nested
-            // (r3, #3090). With the `&&` cl 13 colours the weapon part
-            // differently, and about 1,700 other forms of the test don't match
-            // (hd4, hd6, hd8)
             if (ABS(pPlayerPed->GetPosition().z - pObject->GetPosition().z) <
                 2.0f)
               if ((pPlayerPed->GetPosition().x - pObject->GetPosition().x) *
@@ -952,10 +944,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle,
   // is set when it's taken, so the clock's signed difference alone; 0
   // (CPickups::PassTime's) still counts (#4427)
   else if (RegenerationTime == 0 || CTimer::HasPassed(RegenerationTime)) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3091).
-    // the brackets round the first `.x` order the calls and the GetCoorsX()
-    // stores as the original
-    DistanceSqr = ((FindPlayerCoors().x) - GetCoorsX()) *
+    DistanceSqr = (FindPlayerCoors().x - GetCoorsX()) *
                       (FindPlayerCoors().x - GetCoorsX()) +
                   (FindPlayerCoors().y - GetCoorsY()) *
                       (FindPlayerCoors().y - GetCoorsY());
@@ -1078,12 +1067,6 @@ void CPickups::DoPickUpEffects(CEntity *pEntity) {
                // the weapons for the other pickups
   float a, ca, sa;
   float Distance;
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-  // libGTASA's DWARF declares an unused bool bDoLightEffect here (2147, const
-  // 1, between Distance and bShine), as Android's text has it. Declared here
-  // (the only position its line allows), or anywhere else among the locals, it
-  // is 8 bytes off from +258: a spill slot moves from [esp+0x10] to [esp+0x14]
-  // (no added store)
   bool bShine = false;
 
   CPickup *pPickUp = FindPickUpForThisObject((CObject *)pEntity);
@@ -1363,42 +1346,10 @@ void CPickups::DoMineEffects(CEntity *pEntity) {
   pEntity->GetMatrix().GetUp().z = 1.0f;
 }
 
-// A stand-in for code the PC binary proves was there and neither binary's text
-// recovers (was FAKEMATCH #2610), accepted on class K's footing (#3296,
-// 2026-11-20: the maintainer ruled the volatile be swapped for #2631's
-// late-folded reader). The original stores WeaponType (`mov ecx, [eax*4 +
-// aMessages.WeaponType]; mov [esp + 0Ch], ecx`, in the scale conversion's slot)
-// and never reads it, and libGTASA has no rows for pickups.cpp 2560-2770, the
-// else arm, so code clang compiled out was there; bDebug and its reader are
-// guesses standing in for it. The NULL test on StringToPrint, where Android has
-// `else continue;`, is the original's: (ccv, 2026-11-18) Android's text
-// compiled with r15c gives libGTASA's location list for StringToPrint exactly
-// only with the NULL test (cleared at the loop's top, or in a last else arm)
-// and the insert arm passing pGxtString itself with the plain copy in its else;
-// Android's `else continue;` adds an r4 range at the PrintString call (+0x128)
-// and its pGxtString-first arm one at the load (+0x62), which libGTASA lacks.
-// Jump threading turns that test into the original's branches, which puts the
-// store arm between the insert arm and the Amount arm at order regs, so the
-// late layout pass pulls the shared gGxtString copy and the font calls up
-// behind the Amount arm as the original has them
-// (docs/symptoms/2026-11-15-0711-*). With the store dropped the arm is a bare
-// `continue` and nothing is pulled. The increments are swapped for the latch's
-// `add esi, 24h` order. (deadst, 2026-11-15) Not an escape: `&WeaponType` in
-// `if (0)` or under a false flag keeps the store but gives the local a slot of
-// its own (`sub esp, 14h`, 4 bytes off). A late-folded reader whose LIVE code
-// uses the value twice matches with no volatile: `bool bDebug = false;` and,
-// after the load, `if (WeaponType) s = aMessages[WeaponType].Amount; else s =
-// NumMessages; if (bDebug) printf("%d", s);` (docs/symptoms/2026-11-15-1112-*).
-// A reader that uses it once
-// (`if (bDebug) printf("%d", WeaponType)`, before or after the loop, or a `?:`
-// in the dead block) leaves nothing. That reader is the one used below.
 void CPickups::RenderPickUpText() {
   Int16 Index;
   char *StringToPrint;
   CPickupMessage *pPickUpMsg;
-  eWeaponType WeaponType;
-  bool bDebug = false;
-  Int32 s;
 
   if (NumMessages >= 1) {
     pPickUpMsg = aMessages;
@@ -1417,18 +1368,8 @@ void CPickups::RenderPickUpText() {
         } else
           StringToPrint = pPickUpMsg->pGxtString;
       }
-      if (!StringToPrint) {
-        if (!pPickUpMsg->MessageNumber) {
-          WeaponType = aMessages[Index].WeaponType;
-          if (WeaponType)
-            s = aMessages[WeaponType].Amount;
-          else
-            s = NumMessages;
-          if (bDebug)
-            printf("%d", s);
-        }
+      if (!StringToPrint)
         continue;
-      }
 
       CFont::SetProportional(true);
       CFont::SetBackground(false, false);
