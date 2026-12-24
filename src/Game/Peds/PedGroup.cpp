@@ -243,24 +243,13 @@ bool CPedGroupMembership::IsLeader(const CPed *pLeader) const {
 }
 
 bool CPedGroupMembership::IsFollower(const CPed *pFollower) const {
-  // Accepted as the original's: VL, Android's own unused declaration
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-  // libGTASA's b has no location (declared, unused): Android's early returns,
-  // which are 41 bytes off with cl (and move the three functions that inline
-  // this). Its i is at function scope, as here (fmrn: same bytes). That
-  // mobile's text declares an unused b at all hints that an earlier revision
-  // used it as the result
-  bool b = false;
-  int i;
   if (pFollower) {
-    for (i = 0; i < LEADER; i++) {
-      if (m_pMembers[i] == pFollower) {
-        b = true;
-        break;
-      }
+    for (int i = 0; i < LEADER; i++) {
+      if (m_pMembers[i] == pFollower)
+        return true;
     }
   }
-  return b;
+  return false;
 }
 
 bool CPedGroupMembership::IsMember(const CPed *pMember) const {
@@ -728,57 +717,43 @@ void CPedGroupIntelligence::SetEventResponseTaskAllocator(CTaskAllocator *p) {
   m_pEventResponseTaskAllocator = p;
 }
 
-// Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-// libGTASA has no else here: its DWARF has rEventGroupEvent (868),
-// pSourceEntity (893), pBaseEvent (910) and pReporter (911) at function scope,
-// with no lexical block, and the tests are at depth 1 (rows 862:5, 871:5,
-// 880:5, 894:5, 912:5, an `if(` spelling); an r15c splice of the flat form
-// gives its code and every scope (nst2). The `else` after the first test's
-// `return false` keeps that test's copy of the return, which the tests before
-// the `push ebx` jump back to, as the original has it. Flat, cl keeps the
-// IsMember test's copy instead: 72 bytes off from +12, and four other functions
-// of this file move; `!= true`/`== false` tests, nested pSourceEntity tests, a
-// braced IsMember return, `!(... == ...)`, and Android's one `||` block for the
-// two Clone arms (127 bytes) don't change that
 bool CPedGroupIntelligence::AddEvent(CEvent &rEvent) {
   if (rEvent.GetEventType() != CEventTypes::EVENT_GROUP_EVENT)
     return false;
-  else {
-    CEventGroupEvent &rEventGroupEvent = (CEventGroupEvent &)rEvent;
-    if (!rEventGroupEvent.AffectsPedGroup(m_pPedGroup))
-      return false;
-    if (!rEventGroupEvent.GetBaseEvent()->AffectsPedGroup(m_pPedGroup))
-      return false;
 
-    CEntity *pSourceEntity = rEventGroupEvent.GetBaseEvent()->GetSourceEntity();
-    if (pSourceEntity && pSourceEntity->GetType() == ENTITY_TYPE_PED) {
-      CPed *pSourcePed = (CPed *)pSourceEntity;
-      if (m_pPedGroup->GetGroupMembership()->IsMember(pSourcePed))
-        return false;
-    }
-
-    CEvent *pBaseEvent = rEventGroupEvent.GetBaseEvent();
-    CPed *pReporter;
-    if (pBaseEvent->HasEditableResponse()) {
-      CEventEditableResponse *pEventEditableResponse =
-          (CEventEditableResponse *)pBaseEvent;
-      pEventEditableResponse->ComputeResponseTaskType(m_pPedGroup);
-      if (!pEventEditableResponse->WillRespond())
-        return false;
-    }
-
-    if (m_pHighestPriorityEvent == NULL) {
-      m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
-      return true;
-    }
-    if (rEventGroupEvent.BaseEventTakesPriorityOverBaseEvent(
-            *m_pHighestPriorityEvent)) {
-      delete m_pHighestPriorityEvent;
-      m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
-      return true;
-    }
+  CEventGroupEvent &rEventGroupEvent = (CEventGroupEvent &)rEvent;
+  if (!rEventGroupEvent.AffectsPedGroup(m_pPedGroup))
     return false;
+  if (!rEventGroupEvent.GetBaseEvent()->AffectsPedGroup(m_pPedGroup))
+    return false;
+
+  CEntity *pSourceEntity = rEventGroupEvent.GetBaseEvent()->GetSourceEntity();
+  if (pSourceEntity && pSourceEntity->GetType() == ENTITY_TYPE_PED) {
+    CPed *pSourcePed = (CPed *)pSourceEntity;
+    if (m_pPedGroup->GetGroupMembership()->IsMember(pSourcePed))
+      return false;
   }
+
+  CEvent *pBaseEvent = rEventGroupEvent.GetBaseEvent();
+  if (pBaseEvent->HasEditableResponse()) {
+    CEventEditableResponse *pEventEditableResponse =
+        (CEventEditableResponse *)pBaseEvent;
+    pEventEditableResponse->ComputeResponseTaskType(m_pPedGroup);
+    if (!pEventEditableResponse->WillRespond())
+      return false;
+  }
+
+  if (m_pHighestPriorityEvent == NULL) {
+    m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
+    return true;
+  }
+  if (rEventGroupEvent.BaseEventTakesPriorityOverBaseEvent(
+          *m_pHighestPriorityEvent)) {
+    delete m_pHighestPriorityEvent;
+    m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
+    return true;
+  }
+  return false;
 }
 
 void CPedGroupIntelligence::SetEventResponseTask(CPed *pPed, const bool bMain,
@@ -1074,60 +1049,14 @@ void CPedGroupIntelligence::Process() {
     m_pEventResponseTaskAllocator = NULL;
   }
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-  // libGTASA's DWARF has a loop counter i here and bResync constant 1 where
-  // it's live: Android's for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS;
-  // i++) loop. cl unrolls that loop into these same eight tests, but after the
-  // last store it tests bResync again (mov al, 1; cmp al, bl) where the
-  // original jumps past the test: 11 bytes at +164
   bool bResync = false;
-  if (membership.GetMember(0) != m_pedTaskPairs[0].m_pPed) {
-    m_pedTaskPairs[0].m_pPed = membership.GetMember(0);
-    m_secondaryPedTaskPairs[0].m_pPed = membership.GetMember(0);
-    m_defaultPedTaskPairs[0].m_pPed = membership.GetMember(0);
-    bResync = true;
-  }
-  if (membership.GetMember(1) != m_pedTaskPairs[1].m_pPed) {
-    m_pedTaskPairs[1].m_pPed = membership.GetMember(1);
-    m_secondaryPedTaskPairs[1].m_pPed = membership.GetMember(1);
-    m_defaultPedTaskPairs[1].m_pPed = membership.GetMember(1);
-    bResync = true;
-  }
-  if (membership.GetMember(2) != m_pedTaskPairs[2].m_pPed) {
-    m_pedTaskPairs[2].m_pPed = membership.GetMember(2);
-    m_secondaryPedTaskPairs[2].m_pPed = membership.GetMember(2);
-    m_defaultPedTaskPairs[2].m_pPed = membership.GetMember(2);
-    bResync = true;
-  }
-  if (membership.GetMember(3) != m_pedTaskPairs[3].m_pPed) {
-    m_pedTaskPairs[3].m_pPed = membership.GetMember(3);
-    m_secondaryPedTaskPairs[3].m_pPed = membership.GetMember(3);
-    m_defaultPedTaskPairs[3].m_pPed = membership.GetMember(3);
-    bResync = true;
-  }
-  if (membership.GetMember(4) != m_pedTaskPairs[4].m_pPed) {
-    m_pedTaskPairs[4].m_pPed = membership.GetMember(4);
-    m_secondaryPedTaskPairs[4].m_pPed = membership.GetMember(4);
-    m_defaultPedTaskPairs[4].m_pPed = membership.GetMember(4);
-    bResync = true;
-  }
-  if (membership.GetMember(5) != m_pedTaskPairs[5].m_pPed) {
-    m_pedTaskPairs[5].m_pPed = membership.GetMember(5);
-    m_secondaryPedTaskPairs[5].m_pPed = membership.GetMember(5);
-    m_defaultPedTaskPairs[5].m_pPed = membership.GetMember(5);
-    bResync = true;
-  }
-  if (membership.GetMember(6) != m_pedTaskPairs[6].m_pPed) {
-    m_pedTaskPairs[6].m_pPed = membership.GetMember(6);
-    m_secondaryPedTaskPairs[6].m_pPed = membership.GetMember(6);
-    m_defaultPedTaskPairs[6].m_pPed = membership.GetMember(6);
-    bResync = true;
-  }
-  if (membership.GetMember(7) != m_pedTaskPairs[7].m_pPed) {
-    m_pedTaskPairs[7].m_pPed = membership.GetMember(7);
-    m_secondaryPedTaskPairs[7].m_pPed = membership.GetMember(7);
-    m_defaultPedTaskPairs[7].m_pPed = membership.GetMember(7);
-    bResync = true;
+  for (int i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++) {
+    if (membership.GetMember(i) != m_pedTaskPairs[i].m_pPed) {
+      m_pedTaskPairs[i].m_pPed = membership.GetMember(i);
+      m_secondaryPedTaskPairs[i].m_pPed = membership.GetMember(i);
+      m_defaultPedTaskPairs[i].m_pPed = membership.GetMember(i);
+      bResync = true;
+    }
   }
 
   if (bResync) {
@@ -1293,19 +1222,6 @@ CTaskAllocator *CGroupEventHandler::ComputeEventResponseTasks(
   return pAllocator;
 }
 
-// (cfirst, 2026-11-17) Matches with the first loop's bound written
-// constant-first (was FAKEMATCH #2707, below), which numbers the inlined
-// SetTask's temporaries so its compare calls Task.GetTaskType() first, as the
-// original does, where the out-of-line copy (5f7540) calls m_pTask's first; the
-// dead debug-flag block wl12b had there is gone. (wl12b, 2026-11-15) Matched
-// with a dead debug-flag block ahead of the followers' SetDefaultTask. KeepIt
-// round either call or m_pTask, the `!=` written the other way round, a task
-// pointer local and 1-48 unused locals didn't; the other notes are in #2707
-// (closed). (frm, 2026-11-13) Both bForceFront locals are set to true in an
-// `if`, not as `a && b` (whose false-path store of 0 counts a fifth frame
-// reference), which gives the original's stack slots. The matching build also
-// compiles it for CPedGroupIntelligence::GetGroupSequenceTaskID's out-of-line
-// copy (5f6580), which only it emits.
 CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   const CEventLeaderEnteredCarAsDriver &rEventLeaderEnteredCar =
@@ -1334,17 +1250,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(
   CPed *orderedMembership[CPedGroupMembership::LEADER];
   int i;
   int iNumPeds = 0;
-  // Accepted as the original's under class U (#3296, 2026-11-20; was FAKEMATCH
-  // #2707): libGTASA's rows have nothing for any of the three loop headers
-  // (each loop is unrolled: 1765's stores, 1770/1772's tests), so the bound's
-  // spelling can't be seen, and cl rejects Android's in all three. The bound
-  // constant-first, where Android has `i < CPedGroupMembership::LEADER`
-  // (libGTASA unrolls the loop, so no row decides): no code of its own, it
-  // numbers the inlined SetTask's temporaries so its compare calls
-  // Task.GetTaskType() first, as the original does. One or two of the three
-  // loops written so match; all three or none don't (an invented dead
-  // debug-flag block stood in for it before)
-  for (i = 0; CPedGroupMembership::LEADER > i; i++) {
+  for (i = 0; i < CPedGroupMembership::LEADER; i++) {
     orderedMembership[i] = NULL;
   }
   for (i = 0; i < CPedGroupMembership::LEADER; i++) {

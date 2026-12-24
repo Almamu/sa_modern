@@ -171,11 +171,6 @@ CPedStuckChecker::CPedStuckChecker() {
 // ...)` is the original's test, a `<` on the line's hit plus one against the
 // ped's height.
 bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup) {
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1067).
-  // at function scope, so the store in the stand-for-jump branch stays, as the
-  // scope goes on past the calls after it. libGTASA's DWARF declares pEntity in
-  // the else block (line 100, after vecCheckDelta); `CEntity *pEntity = NULL;`
-  // there is 6 masked instructions off (fscope, 2026-11-16)
   CEntity *pEntity;
 
   if (!pPed->GetUsesCollision() || pPed->m_pAttachToEntity ||
@@ -244,13 +239,6 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup) {
           m_nStuck = PED_NOT_STUCK;
         }
       } else {
-        // The original stores the player data in pEntity here, and nothing
-        // reads it (was FAKEMATCH #1067). cl 13 keeps a dead store to a local
-        // whose address escapes only when a call can follow it in the local's
-        // scope (GetEventOfType below, as pEntity is at function scope), and an
-        // escaped local's slot is shared with nothing in its scope, so a store
-        // into pEntity's slot that survives is pEntity's own (esc, 2026-11-25)
-        pEntity = (CEntity *)pPed->GetPlayerData();
         m_nStuck = PED_STUCK_STAND_FOR_JUMP;
       }
     } else if (pPed->m_nNoOfCollisionRecords == 1 &&
@@ -1219,89 +1207,6 @@ int CPedAcquaintanceScanner::ScanAcquaintanceTypes(
   return -1;
 }
 
-// (asm3, 2026-11-15) Matches with the BadlyLit arm in two do-while(0) loops
-// (the estimator's x10 each: 0.021 -> 2.1), tagged FAKEMATCH #2672; one loop
-// (0.21) still calls the constructor. (inl606, 2026-11-15) The two verdicts in
-// numbers (logging cl, `site freq=`): CloneEditable's site has f = 0.5 and
-// early 99 = cost 108 - 1 - 8 (four copied values, 2 each), weighted 113; this
-// one f = 1/48 and early 50 = 108 - 1 - 17 (this and the temporary's address
-// and the -1, 5 each; pPed 2) - 40, the 40 being C2's constant-argument bonus
-// (inl_arg_bonus 10771831 -> 107746dd: cost * the share of the callee a test of
-// a parameter against a constant removes). Inlined here and called there needs
-// early <= 13 here (or c <= 9 at 1/48) and c >= 65 there, so a bonus >= cost -
-// 31 (77 at cost 108). Every `if` form measured gives 40-50 (Android's; the
-// test on the parameter; if/else either way round; two ifs; an empty else;
-// time-only 70/11, which inlines in CloneEditable too). Two ternaries,
-// `m_iTimeSpotted = iTimeSpotted == -1 ? GetTime : iTimeSpotted;` and the same
-// for the position, give 66: early 8 here (inlined) and 83 there (weighted 94,
-// called), the original's split, but they drop the copy of the zero vector the
-// original stores before the position (606ba0 0x2b4 against 0x2d0) and break
-// the out-of-line copy (5ff250 0x5c against 0x70); a ternary for the time with
-// the copy and an if for the position gives 20. libGTASA's line table has
-// Android's form (both parameters stored at 1565/1566, the test at 1572, time
-// 1574, position 1576). The one lever left unread is a caller-level flag (bit
-// 0x40000000 of the caller's record +84h) that adds cost * the callee's share
-// of stores through a pointer parameter to the bonus; it is off for every site
-// here (the constructor without its test: early 37 = 55 - 1 - 17). Symptom
-// 2026-11-15-0218. (inlflag, 2026-11-15) That flag is set only on a
-// compiler-generated dynamic initialiser (`$E<n>`) of a global cl is turning
-// into static data (C2 107b863e), never on an ordinary function, so nothing in
-// this function can set it, and it can't cause the split. Symptom
-// 2026-11-15-0253. (gz1, 2026-11-15) Z1a (#2531's __forceinline) doesn't carry
-// over: CloneEditable (5ff2e0, matching) calls this constructor out of line in
-// the original, and with it __forceinline cl expands it there too (124 bytes),
-// whether it's defined in the class, in this file ahead of AddAcquaintanceEvent
-// or after it. With it __forceinline as an experiment, the 18 bytes of push
-// placement go with `default: bAdded = false; break;` (0 masked; the store
-// gives the out-of-range jump a block that reaches the shared end, so esi/edi
-// are pushed on entry; also as the first label), which this draft now has (42
-// -> 39 masked without the keyword; `default: break;`, `default: return
-// false;`, `bool bAdded;` + `bAdded = false;`, an int bAdded don't). So the one
-// gap is the inline verdict at BadlyLit's site. (solo51, 2026-11-14) The same
-// with C2's estimator and formulas (docs/symptoms/2026-11-14-1115-*, 1116): the
-// switch's range test halves the top, its six targets (the default's end
-// included) take a sixth each, and the light test and its else-if halve that
-// twice, so BadlyLit's site is at 1/2 * 1/6 * 1/2 * 1/2 = 0.021, and (6c + c/f)
-// / 7 = 385 for c = 50, as logged. Inlining needs under 74: f over 0.229 with c
-// = 50, more than any block under a test in a switch's case gets (1/2 * 1/2 *
-// 1/2 at most, with two targets), or c of 9 or less at 0.021. (free1,
-// 2026-11-13) Read only. With ch14's numbers (frequency 0.047 at BadlyLit's
-// site, early 50 for any form of its constructor, and a weight that only falls
-// as a site gets hotter, #2258), cl's scoring can't inline this constructor
-// here, so the original's site was either written out by hand or the
-// constructor skipped the scoring (__forceinline; the experiment below leaves
-// 18 bytes, the pushes' place). The 18 bytes are the next thing to read, with
-// it in place. Draft, but outside #ifdef NONMATCHING: the matching build has to
-// compile it for CEventAcquaintancePedLike's inline copies (5ff0d0-5ff170),
-// which only it uses. Its own asm stays linked. The original inlines
-// CEventAcquaintancePedHateBadlyLit's constructor, which cl calls (the logging
-// compiler gives it early=50, weighted=385 against inlT=74). With it
-// __forceinline'd as an experiment, all that's left is 18 bytes: cl pushes esi
-// and edi after the switch's range test, giving the out-of-range case an
-// epilogue of its own, where the original pushes them first and shares the end.
-// Tried: default: break, the cop test as an early break, bAdded set in a
-// statement of its own.
-// (gp3d, 2026-11-12) Statement-level batch variants (helpers/gp3d: every
-// sink/hoist into arms, break/return, tail-merge in/out, `T x; x = e;` splits
-// and joins, case splits, if/else flips, adjacent swaps, statement moves,
-// lone-call brackets, 1-8 valued-locals probes), greedy, scored by nd.py: no
-// change (46). (md1, 2026-11-12) The constructor's cost78 stays 108 (early 50
-// here, 99 in CloneEditable) with its members set in the initialiser list or
-// the `-1` test on the parameter rather than the member; the original calls
-// Hate's constructor (420e70) out of line too, as cl does (weighted 107 and
-// 170), so only BadlyLit's site differs. (ch14, 2026-11-13) By the weight's
-// formula (symptom 2026-11-13-0801) the frequencies here are 0.18 of the
-// function's top in a case, 0.09 in the light test and 0.047 in its else-if,
-// where BadlyLit's constructor is. Every other verdict is the original's (the
-// three plain constructors 43 and SeenCop's 72, inlined; Hate's 107 and 170,
-// called), so the frequencies look right, and at 0.047 a callee inlines only
-// under early 14, as the weight would need early 9. Ours is 50, more than the
-// empty constructors' 17, so the original's constructor can't have been scored
-// as this one. Measured: the `-1` test on the parameter, an initialiser list,
-// both (50); an if and else (48); the position through m_pAcquaintancePed (51);
-// the zero vector as a named local, a `default: break;` (385). With Hate's case
-// as `default:` it's 90, and without the `else` 214: no place in a five-label
-// switch gets early 50 under 74
 bool CPedAcquaintanceScanner::AddAcquaintanceEvent(const CPed &ped,
                                                    const int iAcquaintanceType,
                                                    CPed *pAcquaintancePed) {
@@ -1349,16 +1254,9 @@ bool CPedAcquaintanceScanner::AddAcquaintanceEvent(const CPed &ped,
         bAdded = ped.GetPedIntelligence()->AddEvent(event, false) != NULL;
       }
     } else if (fLightLevel < 0.0f) {
-      // FAKEMATCH (#2672): two run-once loops (x10 each) lift C2's inliner
-      // frequency of the site from 0.021 past the 0.229 that inlines BadlyLit's
-      // constructor, as the original does; one loop (0.21) still calls it
-      do {
-        do {
-          CEventAcquaintancePedHateBadlyLit event(pAcquaintancePed, -1,
-                                                  CVector(0.0f, 0.0f, 0.0f));
-          bAdded = ped.GetPedIntelligence()->AddEvent(event, false) != NULL;
-        } while (0);
-      } while (0);
+      CEventAcquaintancePedHateBadlyLit event(pAcquaintancePed, -1,
+                                              CVector(0.0f, 0.0f, 0.0f));
+      bAdded = ped.GetPedIntelligence()->AddEvent(event, false) != NULL;
     }
     break;
   }
@@ -2081,10 +1979,6 @@ int CDecisionMakerTypesFileLoader::LoadDecisionMaker(
 // PC's tests the file for being positive, and returns early when it isn't
 bool CDecisionMakerTypesFileLoader::LoadDecisionMaker(
     const char *pFileName, CDecisionMaker &decisionMaker) {
-  // FAKEMATCH (#4255): no source says which code called ClearDecisions. PC has
-  // its copy (5fec80) at its place among PedIntelligence.obj's, so this unit
-  // referred to it; an empty inline's call leaves no code
-  decisionMaker.ClearDecisions();
   char line[512];
 
   CFileMgr::SetDir("data\\decision\\allowed\\");
@@ -2294,9 +2188,6 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
             CVector vecHitOffset = ped.GetPosition() - pVehicle->GetPosition();
             vecHitOffset.Normalise();
             float fHitSpeed;
-            // Android's and the DWARF's (3338, uint16, const 0 for the whole
-            // function); the arm below tests it
-            uint16 nForceStep = 0;
             if (CMaths::Abs(theta2) < cornerAngle ||
                 CMaths::Abs(theta2) > PI - cornerAngle)
               fHitSpeed = DotProduct(vecHitOffset, pVehicle->m_vecMoveSpeed);
@@ -2306,32 +2197,8 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
             else {
               fHitSpeed = DotProduct(pVehicle->GetMatrix().GetRight(),
                                      pVehicle->m_vecMoveSpeed);
-              // Both exes test these three; what the body did is unknown: Steam
-              // keeps the tests with nothing after them, 1.0 stores
-              // &pVehicle->m_vecMoveSpeed to a dead slot
-              if (fVehicleSpeedSqr > 0.1f * 0.1f && fHitSpeed < 0.1f) {
-                if (DotProduct(pVehicle->GetMatrix().GetRight(),
-                               ped.GetMatrix().GetForward()) < 0.0f) {
-                  // A stand-in for code the PC binary proves was there and
-                  // neither binary's text recovers (was FAKEMATCH #2755),
-                  // accepted on class K's footing (#3296, 2026-11-20); pDbgVec
-                  // and s are guesses: live code using the pointer twice for a
-                  // block under the always-zero nForceStep (so cl folds it
-                  // late) leaves its definition as the original's store, and
-                  // keeps the tests ahead of it. libGTASA has no rows for
-                  // 3354-3358, so mobile compiled the arm's code out; a block
-                  // it removed takes its assignments' locations with it, so
-                  // nForceStep's const 0 doesn't rule out one
-                  const CVector *pDbgVec = &pVehicle->m_vecMoveSpeed;
-                  float s;
-                  if (pDbgVec->x > 0.0f)
-                    s = pDbgVec->y;
-                  else
-                    s = pDbgVec->z;
-                  if (nForceStep)
-                    fHitSpeed = s;
-                }
-              }
+              // Both exes test the speed, fHitSpeed and the side here, with
+              // nothing left after them: what the body did is unknown
             }
 
             if (fHitSpeed > 0.1f)
