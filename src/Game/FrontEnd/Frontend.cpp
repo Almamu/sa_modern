@@ -1855,251 +1855,11 @@ void CMenuManager::PrintStats() {
   CFont::PrintString(StretchX(STATS_X), StretchY(57.0f), RatingNumber);
 }
 
-// (x57d, 2026-11-16) MATCHES, with invented parts tagged FAKEMATCH (#2970). The
-// requirement below was met from the other side: seven `KeepIt(i);` probes in
-// the section test's block move the test's last $T to 1057 and the CRect's to
-// 1061 (a c1 pool), which needs cvt(j + 1) at tv1553-1554, i.e. 7 MORE late
-// temps ahead of the test than the plain text, with no extra early pool. The
-// section loops are for loops again (+2), the zoom's two (MAP_OFFSET_ - 140.0f)
-// brackets are back (+2) and three float brackets ahead of the test add 3; the
-// early slots for them come from the zone loop as do-whiles (4) and the
-// legend's second loop as a guarded do-while. So the original has about seven
-// more c1 symbols in the section block (inline calls or temporaries) and seven
-// more function-VN nodes ahead of the section test than this text; what they
-// were isn't known. The notes below are from before. (pads, 2026-11-18) The
-// file's numbering has moved since: ONE probe now matches (0 doesn't), and with
-// 1 to 3 probes the zoom brackets, the scale brackets, the zone do-whiles and
-// the legend's guarded do-while are each still needed. (asm27-c, 2026-11-16) 8
-// -> 4 masked: the CRect's third product is now the original's (fmul [mem]);
-// only the fourth (fld; fmul st(1), a later fstp st(0)) and the zone loop's
-// alignment pad are left. Two changes: the zoom's
-// `(MAP_OFFSET_ - 140.0f) - ScreenPos.` brackets dropped (byte-neutral, -2 late
-// temps) and the section loop written as two do-whiles (INVENTED, -2 more: a
-// for loop's entry test numbers its compare ahead of the body). That gives
-// cvt(i + 1) tv1539, which ranks below $T1031 (the CRect) and above $T957 (the
-// test). Requirement now: cvt(j + 1) (tv1546) must be tv1537-1538 against
-// $T1025/$T1029, or 1553-1554 in the c1 layout below. Measured with x57's lv.py
-// and the tv hook (kit: helpers/x3c):
-// - Early temporaries count every IL node of the function, and each float
-// bracket costs 1 late and 2 early, so a
-//   bracket never nets a late temp. The zone loop as do-whiles frees 4 early
-//   slots with no late temp ahead of the test (byte-neutral): with two brackets
-//   back that's tv1552, one short of 1553.
-// - Six or more `KeepIt(i);` statements in the section test's block (probes)
-// move the test's last $T to 1057 and
-//   the CRect's to 1061-1067 (a c1 pool), which needs cvt(j + 1) at 1553/1554
-//   from the for-loop text. With PlayerCoors dropped (`CVector2D
-//   PlayerPos(FindPlayerCentreOfWorld_NoSniperShift(0))`) the test's $T is 1056
-//   and all eight orders come out right (tv1552-1553), but the CVector copy (z
-//   stored) goes: 22 masked.
-// - A named CRect for the full-screen rect (`CRect rect(0.0f, 0.0f,
-// RsGlobal.screenWidth, RsGlobal.screenHeight)`
-//   ahead of `if (!status)`, used by both DrawRects) takes the test's $Ts from
-//   the free list (939/950/954/958); with ten probes all eight orders come out
-//   right with no tv change, but the rect gets a slot of its own (frame 0x64
-//   for 0x54). The original builds that CRect once ahead of the branch
-//   (hoisted, with the shared push 0FFh).
-// - No change: unused ints at the top or in the block (move the test's $Ts
-// too), KeepIts ahead of the loops or ahead
-//   of the test, dead `if (bDebug)` probes (+1 early pool), PlayerCoors' other
-//   forms, the zone-test brackets.
-// (asm27, 2026-11-16) With registers and esp slots masked too: 10 lines, x57's
-// two CRect products and the alignment jump. No statement difference (every
-// constant, load, store and argument agrees), so the operand rank is all of it.
-// (pm3, 2026-11-16) Code unchanged. #2803's requirement (cvt(j + 1) at
-// tv1537/1538, now tv1550) against the new levers, measured with the commute
-// log and #2513's pool replay (slack.py): c0 (early temps) has slack 0 and
-// deficit 32, c1 (locals, $T, inline params) slack 16 and deficit 16, and the
-// last c1 pool ahead of the late temps (1376) is opened by the black border
-// CRects' split members. (1) DWARF locals: Menu_MapRender adds nothing ahead of
-// the loop; `Int32 i, j;` ahead of xxx or max_n leaves every tv and $T. (2)
-// Getters: CTimer::GetCurrentTimeInPauseMode() at the three timer reads opens a
-// c0 pool (+32, late count unchanged). (3) One-column macros: there are no
-// libGTASA rows for this function; MAP_R/MAP_B/MAP_L/MAP_T macros with their
-// own brackets add two parens to the tests (+32, 47 masked). (4) No switch, and
-// code follows both loops, so neither `return;` for `break;` nor a shared
-// return applies. (5) No header inline used ahead of the loop (CRect,
-// CVector2D, StretchX/Y) has a bracket to drop. Also no change: the timer block
-// as `if (!InOptionsMenu) {...} else {...}`, the first DrawRect's sizes cast to
-// float, the zoom's first test as `MAP_OFFSET_X + 140.0f < ScreenPos.x`, and
-// either operand order of the test's sums and products; each section-test
-// compare written the other way round moves the tvs +2 (wrong way). Unused-int
-// pads move only c1's count (position doesn't matter): with k = 4, 8, 12, 16
-// the test's $Ts become 879/893/1025/1029, 819/1025/1029/1033, 759/1029/1033/
-// 1037 and 731/1033/1037/1041, so k = 4 needs d in 2..6 for the third product
-// and 10..11 for the fourth, k = 8 needs d < 0 for the second: no k > 0 works,
-// and d = 12 or 13 at k = 0 is the only solution. (x57, 2026-11-16) Code
-// unchanged; the requirement is now exact. The 8 masked lines are the CRect's
-// last two products (fld [mem]; fmul st(1) where the original has fmul [mem],
-// each with a later fstp st(0)) and the zone loop's alignment jmp/lea that
-// follows from those bytes. By the rules: no DWARF local can be added
-// (Android's PrintMap is empty; Menu_MapRender's section loop has only i and j,
-// its located-but-unused locals disc/zero/x1-y2/borderSize belong to the
-// mobile-only visited-zone mask, and halfy/columnPoint have no location); no
-// scratch turn, region cut or layout is involved, so #2783's coalesced load,
-// #2778's bracket sweep and #2792's layout lever don't apply. It's operand rank
-// only: a product puts tvN first when 64N - 65536 > 32n against `$Tn`. The
-// test's last `$T` and the CRect's last are late-split numbers (#2785) exactly
-// 4 apart ($1025, $1029) under every probe tried: 1-16 ints at the top, 1-24
-// unused float references after yyy, 8-24 ints in the if-block, 1-24
-// KeepIt(InOptionsMenu) statements there, 1-24 nested KeepIts in the CRect's
-// last argument, and a named CRect (same bytes). They all move both together,
-// or the test's other products break once their `$T`s stop reusing old numbers
-// (3 or more top ints). So only the tvs can move: cvt(j + 1) must be tv1537 or
-// tv1538 (it's tv1550) with cvt(i + 1) at tv1539 or lower, i.e. 12-13 fewer
-// function-VN temps ahead of the section test with the early pool count
-// unchanged (the early class is full: each float bracket adds 1 tv and 2 early
-// temps, so one more bracket moves every tv by 33, two fewer leave 4 free).
-// tvhook's list (1440-1555) has no other byte-neutral removal: the two
-// (MAP_OFFSET_ - 140.0f) brackets are the only parens (-2); the zoom's `+=`
-// forms and `NEW_MAP_SCALE = NEW_MAP_SCALE - x + (...)` change the code. The
-// pool route needs one early pool less (about 70 fewer early temps, so 19-22
-// brackets fit after it), which nothing byte-neutral found here gives. (asm9,
-// 2026-11-16) KeepIt identity-inline probes, with and without the two brackets
-// (d = 2 and d = 0): 1 to 26 nested round `InOptionsMenu` in the test ahead of
-// the loop, and 1 to 32 round DrawRadarSectionMap's `i` (between the section
-// test and the CRect). Every one is 8 or 13 masked: nothing in between, and
-// none exact. (probeacc, 2026-11-15) Tagged-pad search on tvapply's 2d + k
-// rule, nothing exact: with the two brackets dropped (d = 2), 1 to 16 unused
-// Int32s at the top give the base for 1-3, 573 bytes for 4-6, 864 for 7-13 and
-// 2412 for 14-16; the same with `m_bHoldMapStreaming && !m_bLoadingMap` as
-// nested ifs, the Z test as two ifs with a goto or with `!= 0`, and the first
-// DrawRect's sizes cast to float (byte-neutral, no change). The zoom's
-// `ScreenPos.x - MAP_OFFSET_X - 140.0f`, MAX for the 70.0f floor and PlayerPos
-// built straight from the call change the code. So d = 4 isn't found yet.
-// (tvapply, 2026-11-15) With #2579's late-temp log: the late temps start at
-// tv1440 and tv1528 is the 89th, all made by the function VN walk ahead of the
-// section test (6 for the Z key test, 2 per member store, 23 for the zoom
-// block, 12 for max_n..max_e, 6 for xxx/yyy, 8 for `m_bHoldMapStreaming &&
-// !m_bLoadingMap`, 2 parens in the first DrawRect's CRect). With k more c1
-// symbols ahead of the loop's $Ts and d fewer late temps ahead of tv1550, the
-// test (tv first against $1025) and the CRect ($T first against $1029) both
-// hold only for 2d + k = 24, 25 or 26, and k can't pass c1's slack of 16. The
-// only byte-neutral removals are the two `(MAP_OFFSET_ - 140.0f)` brackets (d =
-// 2); max_n..yyy declared first and then assigned keeps every $T. So no natural
-// form found. (symnum, 2026-11-15) Redone with #2565's rule and the sym/free
-// hooks. The `$T`s in the products are the inlined StretchX/StretchY return
-// temporaries (two returns, so kept): each site holds two c1 numbers (new_size
-// and the return temporary, which reuses the freed `this`), so the section
-// test's are $939/$953/$957/$1025 and the CRect's $1035/$1033/$1031/$1029.
-// Named locals get their numbers in pass 1, before the inliner, so wherever
-// they're declared they shift every site alike (that's why tvscan's ints "ahead
-// of DrawRadarSectionMap" moved the test's $T too). The products share their
-// tvs (1528, 1536, 1543, 1550) between test and CRect, and a $T goes first when
-// $T > 2 * tv - 2048. The original has the tv first in all four test products
-// and the $T first in all four CRect ones, so with these $Ts the tvs must be
-// EXACTLY 12 or 13 lower (14 would turn the test's $1025 round, 11 leaves the
-// CRect's $1029), or the CRect's $Ts at least 24 above the test's last, which
-// c1's slack (16) can't take without a pool that moves the tvs by 32. Hoisting
-// StretchX/StretchY(SECTION_SCALE) into two locals in the j loop is 626 masked
-// (the code changes). (solo65, 2026-11-14) Still 8 masked instructions. Same 8:
-// LimitRadarPoint after ScreenPos's declaration, `status == false`,
-// `InOptionsMenu != false` on the second test. Worse: the zoom tests as
-// separate ifs (20, other code), the 70.0f floor as MAX (147), xxx/yyy computed
-// after the status block (31: the CRect's stretch order is no closer).
-// (dlocals, 2026-11-14) No DWARF local to add: Android's PrintMap is empty, and
-// the DWARF of its descendant Menu_MapRender (MobileMenuMap.cpp) lists nothing
-// ahead of the section loop that this lacks (SECTION_SCALE,
-// SECTION_BLANK_SCALE, max_n/s/w/e, `i, j` declared before xxx/yyy, status and
-// MapTimeUpdater, AreaName; the legend's halfy/x_position/y_position and an
-// unused `int columnPoint` come after the loop). Measured with the commute log:
-// `Int32 i, j;` ahead of xxx/yyy, at the top or ahead of max_n leaves
-// tv1528-1550 and $T1029-1035 as they are; dropping the zoom block's
-// PlayerCoors local (`CVector2D
-// PlayerPos(FindPlayerCentreOfWorld_NoSniperShift(0))`) moves the tvs the wrong
-// way (+4, 1522 bytes). (tvscan, 2026-11-14) No natural -12: the function's
-// only redundant float brackets are the two `(MAP_OFFSET_ - 140.0f)`
-// (-2, tv1548), the float locals (SECTION_SCALE, SECTION_BLANK_SCALE, xxx, yyy)
-// are all read more than once, and StretchX/StretchY without Android's new_size
-// local go to 16 masked instructions. Unused ints inside the test's block, just
-// ahead of DrawRadarSectionMap, move the CRect's stretch temporaries (12:
-// $T1029 -> $T1041, tvs unchanged, still 8 masked) but at 24 the tvs jump a
-// pool (tv1550 -> tv1582) as well, so the stretch never catches up. (v1tv,
-// 2026-11-14) Masked diff: 8 instructions, one product in the section test
-// (fstp/fxch/fmul [mem] where the original has fst/fmul st(2)) and one in the
-// CRect. Commute log: the CRect's last two products are tv1543 (81c0) against
-// `$T$1031` (80e0) and tv1550 (8380) against `$T$1029` (80a0); for the
-// original's stretch-first order they need tv1539 and tv1538 or lower (a C2
-// temporary ranks 64n - 65536), i.e. 12 fewer C2 temporaries ahead of the loop,
-// or 24 more front-end symbols. Every float paren node ahead of the loop moves
-// the tvs by 1: dropping the redundant brackets in
-// `(MAP_OFFSET_X - 140.0f) - ScreenPos.x` and its y twin gives tv1548 (no
-// change in code), and the tvs sit at the top of a band of 32: ONE added
-// bracket (anywhere ahead) takes tv1528 to tv1561, as do `float fDummy = 0.0f;
-// fDummy++;` probes. Unused `Int32 nUnusedN = 0;` locals (4-28) leave the 8
-// masked instructions. So there's no small natural edit here. (t5, 2026-11-13)
-// The legend's window height is a variable of its own (y_bottom), not
-// y_position: frame-model.py's `whatif` put y_position in max_e's slot and
-// halfy in max_w's, as the original has them, with 4 references fewer, and
-// splitting the window's four from the legend's five does that. Every legend
-// slot is now the original's (25 -> 16 normalised lines). Left: two products'
-// operand order and the loop-alignment jump that follows. Probe, not kept: 8 to
-// 16 initialised dummy floats at the top (T1's count probe) give the original's
-// length and 10 lines, with the section test's j product (line `yyy +
-// StretchY(SECTION_SCALE) * j`) and the CRect's last product still turned
-// round; that product's $T needs a number of 1053 or more against tv1550 (24
-// dummies), and from 17 on the tests break again. (ch11, 2026-11-13) Unchanged.
-// The section loop's CRect in numbers, from the commute log: its four products
-// are a stretch's temporary against a converted index, `$T$1034` (rank 8140)
-// against tv1528 (7e00), `$T$1032` (8100) against tv1536 (8000), tv1543 (81c0)
-// against `$T$1030` (80c0) and tv1550 (8380) against `$T$1028` (8080). A
-// front-end temporary ranks 32 times its number and one of C2's 64 times its
-// number, less 65536, and the original has the stretch first in all four, so
-// its tv numbers there were 1537 or lower (13 fewer of C2's temporaries ahead
-// of the last one) or its `$T`s 1053 and up (25 more symbols ahead of them).
-// The 16 bytes this is longer by are those two products
-// (`fld [mem] / fmul st(1)` and a later `fstp st(0)`, twice), and the
-// loop-alignment jump follows from them. (ch1, 2026-11-13) Unchanged. What's
-// left, read with the logging compiler: (1) the section loop's CRect: all four
-// inlined StretchX/StretchY results are x87 stack ranges ($T, prio=16, `->
-// stack`), and the first two products come out stretch * index (`fmul [mem]`,
-// the stretch consumed) like the original's four, the last two index * stretch
-// (`fld [mem]; fmul st(1)`, the stretch popped later); the products' source
-// order, either side of the sums, changes nothing, which points at the
-// optimiser's reference order (the (i + 1) and (j + 1) conversions are shared
-// with the tests). (2) the legend block: the original puts y_position in
-// max_e's slot and halfy in max_w's (y_position placed first); here halfy takes
-// max_e's and y_position yyy's. The three legend locals declared first in any
-// order, or a loop variable of its own for either legend loop (Android's second
-// one has `Int32 i`) changes neither.
-// (scr, 2026-11-13) StretchX/StretchY now return Android's new_size local
-// (their own copies and every matched caller are unchanged): 16 -> 8 normalised
-// instructions, and the count no longer matters (0 to 15 unused ints all give
-// 8). The section loop's x87 copies now match; left are one CRect's products
-// (fld; fmul st(1) where the original has fmul [mem]), a loop-alignment jump,
-// and the legend block's slots (halfy at 0x38 for 0x34, y_position at 0x20 for
-// 0x38). Before this, 9 or 10 unused ints at the top fixed the section loop
-// instead (881 -> 9 bytes, the same slots left); a named CRect or CRGBA for
-// DrawWindow, x_position declared first and a float y_position don't move the
-// slots. (tiny7, 2026-11-13) The section loop's x87 difference is a count of
-// the function's locals: 9 or 10 unused `int nUnusedN = 0;` locals at the top
-// (or just before `Int32 i, j;`; int or float alike) take it from 881 bytes to
-// 9, all stack slots in the legend block (halfy at +0x34 and y_position at
-// +0x38 in the original; +0x38 and +0x20 here, and three slots sharing theirs).
-// 8 locals leave 4 instructions, 11-12 leave 5, 0-7 and 13-39 leave 8 or more.
-// So the original has about ten more locals than this, which a PC-only function
-// written from the asm can easily have; they aren't added here because none is
-// identified. From the 9-local form, no change from the legend locals declared
-// at the top, declared then assigned, x_position declared with them, or
-// gen.py's statement generators (one round). (gpl, 2026-11-12) Also worse:
-// StretchX/StretchY's scaled return bracketed whole, as `(w * x) / 640.0f` or
-// `w * (x / 640.0f)`, or written as one return of the parameter. Everything but
-// the x87 stack in the four tests of the full map's section loop agrees: the
-// original loads each converted index (float(i), float(j), i + 1, j + 1) onto
-// the stack and multiplies it by the stretched scale there (fld; fmul st(2), or
-// fild; fst; fmul st(2)), and pops one more copy after the compare, where this
-// exchanges and multiplies from memory (fxch; fmul [mem]). Operand order,
-// casts, nested ifs and the loop variables' scope made no difference PC only:
-// Android's is empty (its map is MobileMenuMap.cpp's Menu_MapRender, whose
-// names these are). Until the menu is open (InOptionsMenu) the map is a small
-// frame round the player; then the whole map, with the zones not yet visited
-// shaded, the blips, the place under the cursor and the legend. Z hides the
-// menu Also tried (p2c, 2026-11-12): the section loop's products, sums,
-// right-hand sides and CRect arguments bracketed at all sites at once (alone
-// and in pairs): 658 bytes at best, the same 115-odd instructions off. (asm2,
-// 2026-11-15) 1 to 24 identity inline probes (KeepIt(InOptionsMenu) or
-// KeepIt(true)) at the end of the section test change the code (13 to 178
-// masked).
+// PC only: Android's is empty (its map is MobileMenuMap.cpp's Menu_MapRender,
+// whose names these are). Until the menu is open (InOptionsMenu) the map is a
+// small frame round the player; then the whole map, with the zones not yet
+// visited shaded, the blips, the place under the cursor and the legend. Z hides
+// the menu
 void CMenuManager::PrintMap() {
   static bool8 status;
   static UInt32 MapTimeUpdater;
@@ -2134,22 +1894,16 @@ void CMenuManager::PrintMap() {
       NEW_MAP_SCALE -= ScreenPos.x - (MAP_OFFSET_X + MAP_LIMIT_HALF_SIZE);
     else if (ScreenPos.y > MAP_OFFSET_Y + MAP_LIMIT_HALF_SIZE)
       NEW_MAP_SCALE -= ScreenPos.y - (MAP_OFFSET_Y + MAP_LIMIT_HALF_SIZE);
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2970).
-    // the two redundant (MAP_OFFSET_ - MAP_LIMIT_HALF_SIZE) brackets are 2 of
-    // the late temps the section test needs
     else if (ScreenPos.x < MAP_OFFSET_X - MAP_LIMIT_HALF_SIZE)
-      NEW_MAP_SCALE -= (MAP_OFFSET_X - MAP_LIMIT_HALF_SIZE) - ScreenPos.x;
+      NEW_MAP_SCALE -= MAP_OFFSET_X - MAP_LIMIT_HALF_SIZE - ScreenPos.x;
     else if (ScreenPos.y < MAP_OFFSET_Y - MAP_LIMIT_HALF_SIZE)
-      NEW_MAP_SCALE -= (MAP_OFFSET_Y - MAP_LIMIT_HALF_SIZE) - ScreenPos.y;
+      NEW_MAP_SCALE -= MAP_OFFSET_Y - MAP_LIMIT_HALF_SIZE - ScreenPos.y;
     if (NEW_MAP_SCALE < MAP_SMALL_MIN_SCALE)
       NEW_MAP_SCALE = MAP_SMALL_MIN_SCALE;
   }
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2970).
-  // the brackets round the two scales and xxx's argument are 3 more of the
-  // section test's late temps
-  float SECTION_SCALE = (NEW_MAP_SCALE / (RADAR_NUM_TILES / 2));
-  float SECTION_BLANK_SCALE = (NEW_MAP_SCALE / 5.0f);
+  float SECTION_SCALE = NEW_MAP_SCALE / (RADAR_NUM_TILES / 2);
+  float SECTION_BLANK_SCALE = NEW_MAP_SCALE / 5.0f;
 
   Int32 max_n = StretchY(MAP_WINDOW_TOP);
   Int32 max_s = StretchY(MAP_WINDOW_BOTTOM);
@@ -2197,15 +1951,6 @@ void CMenuManager::PrintMap() {
                   max_e + StretchX(SECTION_SCALE) &&
               yyy + StretchY(SECTION_SCALE) * (j + 1) <
                   max_s + StretchY(SECTION_SCALE)) {
-            // FAKEMATCH (#2970): a probe (no code). Its IL keeps one more early
-            // temporary from the import to its own inline expansion, so at the
-            // test's StretchX/Y expansions the early class opens pool 1024
-            // before the locals do: the test's last $T is 1057, the CRect's
-            // four 1061-1067 (not 1025, 1029-1035), and these rank ahead of
-            // tv1546/tv1553, so the CRect multiplies each Stretch value in
-            // place. Anywhere after the test works, before the loops doesn't
-            // (lds, 2026-11-25)
-            CModelInfo::GetModelInfo(i);
             CRadar::DrawRadarSectionMap(
                 i, j,
                 CRect(xxx + StretchX(SECTION_SCALE) * i,
@@ -2240,12 +1985,8 @@ void CMenuManager::PrintMap() {
   if (status || !InOptionsMenu) {
     CRadar::DrawRadarGangOverlay(true);
     if (CTheZones::ZonesRevealed < MAP_ZONES_REVEALED_FOR_ALL_BLIPS) {
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2970).
-      // do-whiles for for loops (same bytes, 4 early temporaries fewer)
-      i = 0;
-      do {
-        j = 0;
-        do {
+      for (i = 0; i < 10; i++) {
+        for (j = 0; j < 10; j++) {
           if (!CTheZones::ZonesVisited[i][j])
             CSprite2d::DrawRect(
                 CRect(xxx + StretchX(SECTION_BLANK_SCALE) * i,
@@ -2253,10 +1994,8 @@ void CMenuManager::PrintMap() {
                       xxx + StretchX(SECTION_BLANK_SCALE) * (i + 1),
                       yyy + StretchY(SECTION_BLANK_SCALE) * (j + 1)),
                 CRGBA(111, 137, 170, 200));
-          j++;
-        } while (j < 10);
-        i++;
-      } while (i < 10);
+        }
+      }
     }
     if (!CTheScripts::HideAllFrontEndMapBlips &&
         !CTheScripts::bPlayerIsOffTheMap)
@@ -2334,22 +2073,14 @@ void CMenuManager::PrintMap() {
 
         Int32 y_position = StretchY(127.0f);
         Int32 x_position = StretchX(160.0f);
-        // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2970).
-        // a guarded do-while for the for loop (same bytes, early temporaries
-        // fewer)
-        i = 0;
-        if (CRadar::MapLegendCounter > 0) {
-          do {
-            CRadar::DrawLegend(x_position, y_position,
-                               CRadar::MapLegendList[i]);
-            // two columns
-            if (i == halfy) {
-              x_position = StretchX(350.0f);
-              y_position = StretchY(127.0f);
-            } else
-              y_position += StretchY(19.0f);
-            i++;
-          } while (i < CRadar::MapLegendCounter);
+        for (i = 0; i < CRadar::MapLegendCounter; i++) {
+          CRadar::DrawLegend(x_position, y_position, CRadar::MapLegendList[i]);
+          // two columns
+          if (i == halfy) {
+            x_position = StretchX(350.0f);
+            y_position = StretchY(127.0f);
+          } else
+            y_position += StretchY(19.0f);
         }
       }
     }
@@ -3716,17 +3447,6 @@ void CMenuManager::ProcessFileActions() {
         s_native fid = CFileMgr::OpenFile(gString, "rb");
         if (fid > 0) {
           CFileMgr::CloseFile(fid);
-          // Accepted as the original's: class U, maintainer 2026-11-20 on #3296
-          // (was FAKEMATCH #2113). found_pack is already true here. The second
-          // copy of the constant gives found_pack ebx ahead of SaveSucessFull,
-          // and the load case's two `true`s bl
-          // (docs/symptoms/2026-11-13-0337-*). Not an S1 copy (m1s1):
-          // found_pack assigned on every path with no initial value is 298
-          // bytes off, and splitting either `found_pack ||` test, with or
-          // without this store, leaves copies cl doesn't merge (0x1fd/0x1f1
-          // against 0x1f0). The DWARF's action_done, DeleteSuccessFull and
-          // SaveSucessFull-first order don't take it away either
-          found_pack = true;
         } else
           found_pack = false;
       }

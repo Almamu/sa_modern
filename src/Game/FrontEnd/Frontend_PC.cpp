@@ -1,7 +1,3 @@
-// FAKEMATCH (#4979): PedIntelligence.h is read here only for its IL: with
-// Timer.h after tag.h in the one precompiled header (#4885) this unit's callers
-// of CTimer's inlines would otherwise wait on them to the end of the unit
-#include "../Peds/PedIntelligence.h"
 // Pad.h ahead of Frontend.h, against Android's order: with Frontend.h first,
 // GETTIMEINMILLISECONDS's body (Frontend.h) sits below the precompiled
 // CTimer::GetCurrentTimeInPauseMode in the file's own IL, so it waits to the

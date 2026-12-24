@@ -23,17 +23,10 @@
 #include "Radar.h"
 #include "menusystem.h"
 
-// Was FAKEMATCH #2917; accepted as class ST under the naming rule and ruling 1,
-// maintainer 2026-11-20 on #3296. IsInRange10To15 is written as a free function
-// with an invented name: nothing in the exe refers to it, so its class, name
-// and parameters are unknown. Its copy heads hud.cpp's run of inline copies
-// (fm7), so it's most likely a header inline that hud.cpp used, not a function
-// of this file. It's defined here, ahead of user.h, as cl writes a function
-// where its body is parsed: the original's run has onsctime.h's
-// COnscreenCounterEntry::GetColourID (588820), CWeapon::GetWeaponAmmoInClip and
-// CTaskSimpleUseGun::GetSkipAim after it (definition order fitted to the
-// original's layout, untagged: maintainer's ruling 2026-11-28 12:43Z, #3750;
-// #3751 wp5)
+// IsInRange10To15 is written as a free function with an invented name: nothing
+// in the exe refers to it, so its class, name and parameters are unknown. Its
+// copy heads hud.cpp's run of inline copies, so it's most likely a header
+// inline that hud.cpp used, not a function of this file.
 int IsInRange10To15(int n) // real name unknown: named from what it does;
                            // nothing calls it (was sub_588800)
 {
@@ -806,9 +799,6 @@ void CHud::DrawRadar() {
     if (FindPlayerVehicle() &&
         FindPlayerVehicle()->GetVehicleType() == VEHICLE_TYPE_PLANE &&
         FindPlayerVehicle()->GetModelIndex() != MODEL_VORTEX) {
-      // Accepted as the original's (PC-only, class B and P1, #3296, maintainer
-      // 2026-11-20; was FAKEMATCH #2776). The original's angle is one
-      // expression; split so its only use is after the constructor
       float angle =
           -CMaths::ATan2(-FindPlayerVehicle()->GetMatrix().GetRight().z,
                          FindPlayerVehicle()->GetMatrix().GetUp().z);
@@ -863,9 +853,6 @@ void CHud::DrawRadar() {
 
       RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
 
-      // Accepted as the original's (PC-only, class B and P1, #3296, maintainer
-      // 2026-11-20; was FAKEMATCH #2776). The thumb's y written out twice (cl
-      // shares the one Min call), no local
       CSprite2d::DrawRect(
           CRect(
               SCALE_HUD_X(RADAR_LEFT) - SCALE_HUD_X(HUD_ALTIMETER_THUMB_LEFT),
@@ -878,13 +865,6 @@ void CHud::DrawRadar() {
     }
 
     // the disc round the radar, a quarter at a time
-    // Accepted as the original's (PC-only, class B and P1, #3296, maintainer
-    // 2026-11-20; was FAKEMATCH #2776). The brackets round the half sizes and
-    // the first and third quarters' lefts are invented. They are #615 nodes
-    // that cut the block's scheduler regions where the original's are: three
-    // more nodes ahead of the second quarter's `fmul 0.5` and exactly five more
-    // in the next region (four, six or seven fail) put the second and fourth
-    // quarters' CRGBA pushes where the original has them
     Sprites[HUD_RADAR_DISC].Draw(
         CRect((SCALE_HUD_X(RADAR_LEFT) - SCALE_HUD_X(HUD_RADAR_DISC_BORDER)),
               HUD_BOTTOM_Y(RADAR_TOP_FROM_BOTTOM) -
@@ -1315,32 +1295,7 @@ void CHud::DrawMissionTimers() {
   }
 }
 
-// From the asm (PC only: Android draws its help text with a widget). What
-// closed it (ch15 and ch17, 2026-11-13):
-// - fAlpha goes straight to CRGBA and to the four GetRGB calls, with no `alpha`
-// local: cl makes the one conversion a
-//   temporary of its own (`xor ebx, ebx; mov bl, al`, then the pushes of ebx).
-//   As a named local it had four registers free and was kept off ebx by the
-//   zero's range, which had only ebx. The temporary is a byte that lives across
-//   calls, so it has only ebx free itself and, coloured first, takes it; the
-//   zero then comes out as two ranges, ebx for case ZONE_OFF and ebp from the
-//   second switch on, with `mov al, [x]; test al, al` for every flag
-//   (docs/symptoms/2026-11-13-0922-a-named-byte-local-*).
-// - The fade is `200.0f * (m_HelpMessageTimer * 0.001f)`, as DrawFadeState
-// writes its own: without the brackets cl
-//   folds the two constants into one 0.2f, and the original multiplies twice.
-// - Accepted as the original's (PC-only brackets, class B, #3296, maintainer
-// 2026-11-20; was FAKEMATCH #1766):
-//   libGTASA's DrawHelpText is only a CWidgetHelpText call, so no column can
-//   exist here. The brackets round the bar charts' `((155.0f - textBoxYOffset)
-//   * 0.6f)` leave the one more pseudo-instruction the scheduler needs in the
-//   cycle of `fmul 28.0` and `push eax`, so that the GREEN arm's `faddp` comes
-//   ahead of its `push ecx` as in the original (without them 3 bytes when ch17
-//   matched it, 47 instructions from +86 under today's precompiled header; the
-//   RED arm has them too, as one would write both alike). A (float) cast there
-//   does the same; brackets round the whole sum, round the difference or round
-//   SCALE_HUD_Y(28.0f), the product's or the sum's terms the other way round
-//   and a double 0.6 don't.
+// From the asm (PC only: Android draws its help text with a widget).
 void CHud::DrawHelpText() {
   if (m_HelpMessage[0]) {
     if (!CMessages::GxtStringCompare(m_HelpMessage, m_LastHelpMessage,
@@ -2495,36 +2450,11 @@ float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change) {
   return alpha;
 }
 
-// Matched (ch15, 2026-11-13) from the 26-byte draft, with three things read off
-// the asm and the logs:
-// - The four `screen / 2 + half size + offset` sums add the half size (a
-// temporary of C2's) ahead of the offset, which
-//   the offsets only allow with a symbol number in the first pool of 31; and
-//   the offsets sit below both half sizes in the frame, which takes 7
-//   references to each where one zero store gives 6. See the FAKEMATCH notes
-//   below.
-// - GetWeaponInfo's argument through GetWeaponType(), as DrawWeaponIcon has it:
-// the getter's result is one more live
-//   range in that block, which lifts the block's weight from 10 to 12 and the
-//   model id's priority from 28 to 32, past the txd index's 28, so the model
-//   info takes eax and the index ecx
-//   (docs/symptoms/2026-11-13-0922-an-inline-getters-*).
-// - The third branch's sizes need no brackets round SCALE_HUD_X/SCALE_HUD_Y.
-// rgn's finding stays: the M16 branch's block is cut into 80-instruction
-// scheduler regions (2026-11-13-0353), and the third CRect's left store only
-// lands after the pushes with six bracket pseudo-instructions ahead of the
-// second Draw. cl emits the inline copy of CTaskSimpleUseGun::GetSkipAim
-// (588840) for this function (2026-11-11-1551).
 void CHud::DrawCrossHairs() {
   CPlayerPed *pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
 
   bool bOrig1stPersonMode = false;
   bool bExtraCrossHairMode = false;
-  // Accepted as the original's: ME, mobile edited the function here
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #2197).
-  // Android declares the offsets in the sprite branch; up here (the
-  // initialisers are dead) they are numbered ahead of the first two branches'
-  // locals, which is what orders the sums in the four sprite calls
   float fOffsetx = 0.0f, fOffsety = 0.0f;
 
   // RV (#3296): no CameraMode local (libGTASA's, Android's): PC reads the
@@ -2614,11 +2544,6 @@ void CHud::DrawCrossHairs() {
                                   f3rdPersonAimX + 1.0f, f3rdPersonAimY + 1.0f),
                             CRGBA(255, 255, 255, 255));
 
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2197,
-      // #1766). the brackets round SCALE_HUD_X/SCALE_HUD_Y here and in the next
-      // branch only move the scheduler's region breaks, and ch_pos_x/ch_pos_y
-      // subtract the size's expression where Android has ch_size_x/ch_size_y
-      // (that keeps the size on the x87 stack after its store)
       float ch_size_x = (SCALE_HUD_X(HUD_CROSSHAIR_SIZE)) * fScopeSizeMult;
       float ch_size_y = (SCALE_HUD_Y(HUD_CROSSHAIR_SIZE)) * fScopeSizeMult;
 
@@ -2692,10 +2617,6 @@ void CHud::DrawCrossHairs() {
             CTheScripts::bDrawCrossHair == SCRIPT_CROSSHAIR_CAMERA) {
           fSizex = SCALE_HUD_X(HUD_CAMERA_SCOPE_WIDTH);
           fSizey = SCALE_HUD_Y(HUD_CAMERA_SCOPE_HEIGHT);
-          // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2197).
-          // zeroed in each arm, not once after them: cl merges the two copies,
-          // but only after the frame is packed, and the original's frame has 7
-          // references to each offset
           fOffsetx = fOffsety = 0.0f;
         } else {
           fSizex = SCALE_HUD_X(HUD_SNIPER_SCOPE_SIZE);
@@ -2959,9 +2880,6 @@ void CHud::DrawPlayerInfo() {
                                12),
           alpha);
 
-    // Accepted as the original's (PC-only brackets, class B, #3296, maintainer
-    // 2026-11-20; was FAKEMATCH #1622). Only the doubled parentheses give the
-    // original's order of the sum
     DrawWeaponAmmo(
         pPlayerPed,
         RsGlobal.screenWidth -
