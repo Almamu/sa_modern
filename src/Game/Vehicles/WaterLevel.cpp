@@ -1885,7 +1885,9 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(
               .Magnitude2D();
       const float Amplitude = FindWaveMultiplierFromDistToCam(DistToCam);
 
-      float Shading, HighLight;
+      // HighLight is only set by the main layer's waves; the highlight layer
+      // (which no caller draws) read it uninitialised on PC
+      float Shading, HighLight = 0.0f;
 
       switch (WaterLayer) {
       case WATERLAYER_MAIN:

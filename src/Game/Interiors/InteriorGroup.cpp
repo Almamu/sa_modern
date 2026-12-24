@@ -896,11 +896,8 @@ void InteriorGroup_c::UpdateOfficePeds() {
 
 void InteriorGroup_c::UpdateShopPeds() {}
 
-// libGTASA's braced form: its DWARF puts blockIndex and pAnimBlock in a block
-// (1500/1519, block from 1502), the body's rows are one tab deeper (1502:7,
-// 1520:7, 1526:4, 1527:22), and the test's two columns (1498:7 then :6) are a
-// `!` on the member (an r15c splice of this form into Android's file gives the
-// same scopes and rows; `== false` gives one)
+// A group of none of the three types (m_groupType -1) has no animations: PC
+// went on with blockIndex unset there
 void InteriorGroup_c::ReferenceAnims() {
   if (!m_animsReferenced) {
     int32 blockIndex;
@@ -910,6 +907,8 @@ void InteriorGroup_c::ReferenceAnims() {
       blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
     else if (m_groupType == 2)
       blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
+    else
+      return;
 
     CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];
     if (pAnimBlock->m_loaded != true) {
@@ -921,10 +920,6 @@ void InteriorGroup_c::ReferenceAnims() {
   }
 }
 
-// The braced form as ReferenceAnims has it: blockIndex is in a DWARF block
-// (1542, block from 1544), the body's rows are one tab deeper (1544:7, 1561:3,
-// 1562:21), and the test has one column (1540:6: no `!`, and `== true` gives
-// r15c other code)
 void InteriorGroup_c::DereferenceAnims() {
   if (m_animsReferenced) {
     int32 blockIndex;
@@ -934,6 +929,8 @@ void InteriorGroup_c::DereferenceAnims() {
       blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
     else if (m_groupType == 2)
       blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
+    else
+      return; // never referenced (ReferenceAnims)
 
     CAnimManager::RemoveAnimBlockRef(blockIndex);
     m_animsReferenced = false;

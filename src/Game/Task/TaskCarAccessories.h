@@ -378,9 +378,9 @@ private:
 
 // 0x14 bytes
 class CTaskSimpleCarWaitToSlowDown : public CTaskSimple {
-  CVehicle *m_pTargetVehicle; // 0x08
-  int m_iTargetDoor;          // 0x0c
-  int m_iSlowType;            // 0x10
+  CVehicle *m_pTargetVehicle;         // 0x08
+  [[maybe_unused]] int m_iTargetDoor; // 0x0c
+  int m_iSlowType;                    // 0x10
 public:
   CTaskSimpleCarWaitToSlowDown(CVehicle *pTargetVehicle, const int iSlowType);
   // m_iSlowType's values (the DWARF's anonymous enum, TaskCarAccessories.h:513)

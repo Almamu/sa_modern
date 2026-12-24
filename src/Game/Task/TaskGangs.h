@@ -236,19 +236,19 @@ private:
 
 // 0x58 bytes
 class CTaskComplexTrackEntity : public CTaskComplex {
-  CEntity *m_pEntity;       // 0xc
-  CVector m_offsetPos;      // 0x10
-  bool8 m_useSprint;        // 0x1c
-  int32 m_giveUpTime;       // 0x20
-  float m_nodeRouteDist;    // 0x24
-  float m_giveUpDist;       // 0x28
-  bool8 m_localOffset;      // 0x2c
-  CTaskTimer m_timer;       // 0x30
-  float m_moveBlendRatio;   // 0x3c
-  float m_targetBlendRatio; // 0x40
-  CVector m_targetPos;      // 0x44
-  float m_distToTargetSq;   // 0x50
-  bool8 m_entityStopped;    // 0x54
+  CEntity *m_pEntity;                     // 0xc
+  CVector m_offsetPos;                    // 0x10
+  bool8 m_useSprint;                      // 0x1c
+  int32 m_giveUpTime;                     // 0x20
+  float m_nodeRouteDist;                  // 0x24
+  float m_giveUpDist;                     // 0x28
+  bool8 m_localOffset;                    // 0x2c
+  CTaskTimer m_timer;                     // 0x30
+  float m_moveBlendRatio;                 // 0x3c
+  float m_targetBlendRatio;               // 0x40
+  CVector m_targetPos;                    // 0x44
+  float m_distToTargetSq;                 // 0x50
+  [[maybe_unused]] bool8 m_entityStopped; // 0x54
 public:
   CTaskComplexTrackEntity(CEntity *, CVector, bool8, int32, float, float,
                           bool8);

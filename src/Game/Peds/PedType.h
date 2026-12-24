@@ -65,7 +65,8 @@ public:
   CAcquaintance(const CAcquaintance &);
   ~CAcquaintance() {}
   CAcquaintance &operator=(const CAcquaintance &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   void Initialise() {

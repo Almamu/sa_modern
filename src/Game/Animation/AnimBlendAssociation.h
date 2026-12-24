@@ -27,7 +27,7 @@ enum AnimBlendCallbackType {
 
 typedef void (*CAnimBlendAssocationCallback)(CAnimBlendAssociation *, void *);
 
-class CAnimBlendStaticAssociation {
+class CAnimBlendStaticAssociation final {
   friend class CAnimBlendAssociation;
   friend class CAnimBlendAssocGroup;
 

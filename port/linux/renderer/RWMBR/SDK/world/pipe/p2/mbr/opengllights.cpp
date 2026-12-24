@@ -77,7 +77,8 @@ static RwInt32 openglNumLightIndexFree;
 static RwInt32 openglMaxLightIndex;
 
 static int openglLightGetIndex(const RpLight *light) {
-  _rpOpenGLLightData *lightData = RPOPENGLLIGHTDATA((void *)light);
+  _rpOpenGLLightData *lightData =
+      RPOPENGLLIGHTDATA(const_cast<RpLight *>(light));
 
   if (lightData->index < 0) {
     if (openglNumLightIndexFree > 0) {
@@ -87,7 +88,9 @@ static int openglLightGetIndex(const RpLight *light) {
     }
   }
 
-  return lightData->index < rpOPENGLMAXLIGHTS ? lightData->index : -1;
+  return lightData->index >= 0 && lightData->index < rpOPENGLMAXLIGHTS
+             ? lightData->index
+             : -1;
 }
 
 void _rwOpenGLLightEnableIndex(RwUInt32 index, RwBool enable) {

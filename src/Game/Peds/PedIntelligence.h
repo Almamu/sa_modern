@@ -334,14 +334,14 @@ public:
   };
 
 private:
-  uint8 m_iAngerAtPlayer;     // 0x00
-  uint8 m_iLastAngerAtPlayer; // 0x01
-  CTaskTimer m_angerTimer;    // 0x04
-  uint8 m_iHealth;            // 0x10
-  uint8 m_iLastHealth;        // 0x11
-  uint8 m_iCarHealth;         // 0x12
-  uint8 m_iLastCarHealth;     // 0x13
-  uint8 m_bInCarLastTime;     // 0x14
+  uint8 m_iAngerAtPlayer;                  // 0x00
+  uint8 m_iLastAngerAtPlayer;              // 0x01
+  CTaskTimer m_angerTimer;                 // 0x04
+  uint8 m_iHealth;                         // 0x10
+  uint8 m_iLastHealth;                     // 0x11
+  uint8 m_iCarHealth;                      // 0x12
+  uint8 m_iLastCarHealth;                  // 0x13
+  [[maybe_unused]] uint8 m_bInCarLastTime; // 0x14
 public:
   // inline on PC (Android's is `inline` in PedIntelligence.cpp):
   // CPedIntelligence's constructor has it inlined A fix of PC's own (#4427,
@@ -556,7 +556,8 @@ public:
   CDecision();
   CDecision(const CDecision &);
   CDecision &operator=(const CDecision &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   // the [4]s are the event sources (EventSources.h's EVENT_SOURCE_*, not
@@ -744,7 +745,8 @@ private:
 // inline (pedintelligence.h lines 906-1188 in the DWARF), from their inlined
 // copies
 inline CDecisionMaker &CDecisionMaker::operator=(const CDecisionMaker &src) {
-  From(src);
+  if (this != &src)
+    From(src);
   return *this;
 }
 

@@ -817,7 +817,7 @@ class CTaskComplexFollowLeaderAnyMeans : public CTaskComplex {
   CPedGroup *m_pPedGroup;
   CPed *m_pLeader;
   CVector m_vOffset;
-  bool m_bUseAnyMeans;
+  [[maybe_unused]] bool m_bUseAnyMeans;
 
 public:
   CTaskComplexFollowLeaderAnyMeans(CPedGroup *, CPed *, const CVector &);

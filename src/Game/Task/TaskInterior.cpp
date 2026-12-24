@@ -552,7 +552,7 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
 
   if (m_pAnim == NULL) {
     if (g_interiorMan.AreAnimsLoaded(0)) {
-      if (m_prevAnimId == -1) {
+      if ((int32)m_prevAnimId == -1) {
         if (m_doInstantly) {
           if (m_duration >= 0)
             m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
@@ -766,7 +766,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
     if (!g_interiorMan.AreAnimsLoaded(0))
       return false;
 
-    if (m_prevAnimId == -1) {
+    if ((int32)m_prevAnimId == -1) {
       pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(
           false, false, false);
       if (m_doInstantly) {
@@ -944,7 +944,7 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed) {
   if (m_pAnim == NULL) {
     if (!g_interiorMan.AreAnimsLoaded(2))
       return false;
-    if (m_prevAnimId == -1) {
+    if ((int32)m_prevAnimId == -1) {
       if (m_doInstantly) {
         if (m_duration >= 0)
           m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);

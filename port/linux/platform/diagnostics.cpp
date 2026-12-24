@@ -120,8 +120,11 @@ std::string ReadFile(const std::string &path) {
   char buffer[4096];
   size_t length;
   while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0 &&
-         text.size() < (1 << 20))
+         text.size() < (1 << 20)) {
     text.append(buffer, length);
+    if (length < sizeof(buffer)) // the end, or an error
+      break;
+  }
   fclose(file);
   return text;
 }
@@ -662,8 +665,8 @@ void ReportDri() {
                                   entry->d_name + "/device/vendor");
     std::string device = ReadFile(std::string("/sys/class/drm/") +
                                   entry->d_name + "/device/device");
-    vendor.erase(vendor.find_last_not_of("\n") + 1);
-    device.erase(device.find_last_not_of("\n") + 1);
+    vendor.erase(vendor.find_last_not_of('\n') + 1);
+    device.erase(device.find_last_not_of('\n') + 1);
     printf("  %s: kernel driver %s, PCI %s:%s\n", entry->d_name,
            slash ? slash + 1 : "?", vendor.c_str(), device.c_str());
   }

@@ -518,7 +518,7 @@ public:
 
 class CTaskSimpleSitIdle : public CTaskSimple {
   bool8 m_sitOnStep;
-  bool m_bIsFinished;
+  [[maybe_unused]] bool m_bIsFinished;
   int m_iDuration;
   CAnimBlendAssociation *m_pAnim;
   CTaskTimer m_timer;
@@ -1628,7 +1628,8 @@ public:
   CPed *m_pPed;
 
 private:
-  char m_name[8]; // #4452: a scripted brain's name, as Android has it
+  [[maybe_unused]] char
+      m_name[8]; // #4452: a scripted brain's name, as Android has it
 public:
   CTask *m_pTask;
   CScriptedBrainTaskStoreEntry() : m_pPed(NULL), m_pTask(NULL) {}

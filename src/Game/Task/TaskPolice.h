@@ -110,9 +110,9 @@ public:
 private:
   bool m_bNewTarget;
   CPed *m_pTargetPed;
-  float m_fDistanceToTarget;
-  float m_fAttackRange;
-  float m_fArriveRange;
+  [[maybe_unused]] float m_fDistanceToTarget;
+  [[maybe_unused]] float m_fAttackRange;
+  [[maybe_unused]] float m_fArriveRange;
   const CVehicle *m_pVehicleAttemptedWithLockedDoor;
 
 public:

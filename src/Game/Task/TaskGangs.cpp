@@ -2501,7 +2501,7 @@ bool CTaskLeanOnVehicle::ProcessPed(CPed *pPed) {
   }
 
   if (!m_pAnim) {
-    if (m_prevAnimId == -1) {
+    if ((int32)m_prevAnimId == -1) {
       if (m_doInstantly) {
         if (m_duration >= 0)
           m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
