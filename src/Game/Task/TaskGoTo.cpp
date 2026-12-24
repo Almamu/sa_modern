@@ -93,8 +93,8 @@ const float CTaskSimpleGoTo::ms_fTargetRadius = 0.5f;
 CTaskSimpleGoTo::CTaskSimpleGoTo(const int iMoveState, const CVector &vTarget,
                                  const float fTargetRadius)
     : CTaskSimple(), m_iMoveState(iMoveState), m_vTarget(vTarget),
-      m_fTargetRadius(fTargetRadius), m_bDoingIK(false), m_bNewTarget(false),
-      m_TargetSideFlags(0) {}
+      m_fTargetRadius(fTargetRadius), m_TargetSideFlags(0), m_bDoingIK(false),
+      m_bNewTarget(false) {}
 
 CTaskSimpleGoTo::~CTaskSimpleGoTo() {}
 
@@ -160,8 +160,9 @@ CTaskSimpleGoToPoint::CTaskSimpleGoToPoint(
     const bool bSlowSmoothlyApproachTarget, const bool bMustOverShootTarget)
     : CTaskSimpleGoTo(iMoveState, vTarget, fTargetRadius),
       m_bSlowSmoothlyApproachTarget(bSlowSmoothlyApproachTarget),
-      m_bMustOverShootTarget(bMustOverShootTarget), m_bAborting(false),
-      m_bSuccessful(false), m_bDontCompleteThisFrame(false) {
+      m_bAborting(false), m_bSuccessful(false),
+      m_bMustOverShootTarget(bMustOverShootTarget),
+      m_bDontCompleteThisFrame(false) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC leaves
   // m_vLastPedPos as the task pool's slot held it (Android's constructor too),
   // and ProcessPed's first frame reads it: a task that must overshoot its
@@ -848,10 +849,10 @@ CTaskComplexFollowPointRoute::CTaskComplexFollowPointRoute(
     const float fTargetRadius, const float fSlowDownDistance,
     const bool bMustOvershootTarget, const bool bUseBlending,
     const bool bStandStillAfterMove)
-    : CTaskComplex(), m_iMoveState(iMoveState), m_iMode(iMode),
+    : CTaskComplex(), m_iMode(iMode), m_iMoveState(iMoveState),
       m_bMustOvershootTarget(bMustOvershootTarget),
-      m_bUseBlending(bUseBlending),
-      m_bStandStillAfterMove(bStandStillAfterMove) {
+      m_bStandStillAfterMove(bStandStillAfterMove),
+      m_bUseBlending(bUseBlending) {
   if (m_bUseBlending) {
     m_bSlowingDown = false;
     m_bSpeedingUp = false;
@@ -1315,11 +1316,11 @@ CTaskComplexFollowNodeRoute::CTaskComplexFollowNodeRoute(
     const bool bKeepNodesHeadingAwayFromTarget, const int iTime,
     const bool bUseBlending)
     : CTaskComplex(), m_vTarget(vTarget), m_iMoveState(iMoveState),
-      m_fSlowDownDistance(fSlowDownDistance),
+      m_fTargetRadius(fTargetRadius), m_fSlowDownDistance(fSlowDownDistance),
       m_fFollowNodeThresholdHeightChange(fFollowNodeThresholdHeightChange),
+      m_iProgress(0), m_iTime(iTime),
       m_bKeepNodesHeadingAwayFromTarget(bKeepNodesHeadingAwayFromTarget),
-      m_fTargetRadius(fTargetRadius), m_bUseBlending(bUseBlending),
-      m_iTime(iTime), m_iProgress(0) {
+      m_bUseBlending(bUseBlending) {
   if (m_bUseBlending) {
     // A fix of PC's own (#4427, msanA): PC set the two other blending flags
     // here but not m_bWillSlowDown, which only CalcGoToTaskType sets (for a
@@ -1938,9 +1939,9 @@ CTaskComplexWander::CTaskComplexWander(const int iMoveState, const UINT8 iDir,
                                        const bool bWanderSensibly,
                                        float targetRadius)
     : CTaskComplex(), m_iMoveState(iMoveState), m_iDir(iDir),
-      m_bWanderSensibly(bWanderSensibly), m_LastNode(), m_NextNode(),
-      m_bNewDir(false), m_bNewNodes(false), m_targetRadius(targetRadius),
-      m_lastUpdateDirFrameCount(0), m_bAllNodesBlocked(false) {}
+      m_targetRadius(targetRadius), m_LastNode(), m_NextNode(),
+      m_lastUpdateDirFrameCount(0), m_bWanderSensibly(bWanderSensibly),
+      m_bNewDir(false), m_bNewNodes(false), m_bAllNodesBlocked(false) {}
 
 CTaskComplexWander::~CTaskComplexWander() {}
 
@@ -2136,7 +2137,7 @@ void CTaskComplexWander::UpdateDir(const CPed *pPed) {
   if (!m_NextNode.IsEmpty() && ThePaths.IsRegionLoaded(m_NextNode)) {
     CPathNode *pNextNode = ThePaths.FindNodePointer(m_NextNode);
     if (pNextNode && pNextNode->NumberAdjNodes >= WANDER_JUNCTION_MIN_LINKS &&
-        CTimer::m_FrameCounter != m_lastUpdateDirFrameCount &&
+        CTimer::m_FrameCounter != (UInt32)m_lastUpdateDirFrameCount &&
         m_bWanderSensibly) {
       m_lastUpdateDirFrameCount = CTimer::m_FrameCounter;
       UINT8 iRand =
@@ -2239,8 +2240,8 @@ CTaskComplexAvoidOtherPedWhileWandering::
                                             const CVector &vTarget,
                                             const int iMoveState)
     : CTaskComplex(), m_pOtherPed(pOtherPed), m_vTarget(vTarget),
-      m_vDetourTarget(vTarget), m_bDoingIK(false), m_bWantsToQuit(false),
-      m_bMovingTarget(false), m_iMoveState(iMoveState) {
+      m_vDetourTarget(vTarget), m_iMoveState(iMoveState), m_bDoingIK(false),
+      m_bWantsToQuit(false), m_bMovingTarget(false) {
   if (m_pOtherPed)
     REGREF(m_pOtherPed, (CEntity **)&m_pOtherPed);
 }
@@ -2542,8 +2543,8 @@ const int CTaskComplexAvoidEntity::ms_iPeriod = 500;
 CTaskComplexAvoidEntity::CTaskComplexAvoidEntity(const int iMoveState,
                                                  CEntity *pEntity,
                                                  const CVector &vTarget)
-    : CTaskComplex(), m_pEntity(pEntity), m_vTarget(vTarget),
-      m_vDetourTarget(vTarget), m_iMoveState(iMoveState), m_bDoingIK(false) {
+    : CTaskComplex(), m_pEntity(pEntity), m_iMoveState(iMoveState),
+      m_vTarget(vTarget), m_vDetourTarget(vTarget), m_bDoingIK(false) {
   if (m_pEntity)
     REGREF(m_pEntity, &m_pEntity);
 }
@@ -3413,7 +3414,7 @@ float CTaskComplexTurnToFaceEntityOrCoord::ComputeTargetHeading(
 CTaskComplexFollowPatrolRoute::CTaskComplexFollowPatrolRoute(
     const int iMoveState, const CPatrolRoute &route, const int iMode,
     const float fTargetRadius, const float fSlowDownDistance)
-    : CTaskComplex(), m_iMoveState(iMoveState), m_iMode(iMode),
+    : CTaskComplex(), m_iMode(iMode), m_iMoveState(iMoveState),
       m_bIsAborting(false) {
   m_pRoute = new CPatrolRoute;
   SetRoute(route, fTargetRadius, fSlowDownDistance, true);
@@ -3666,8 +3667,8 @@ static float offsetGoingIn = 2.0f;
 
 CTaskComplexGotoDoorAndOpen::CTaskComplexGotoDoorAndOpen(const CVector &target1,
                                                          const CVector &target2)
-    : m_pDoor(NULL), m_bDoor(false), m_bOpenedDoor(false), m_target1(target1),
-      m_target2(target2), m_bPlayerControlDisabled(false) {}
+    : m_pDoor(NULL), m_target1(target1), m_target2(target2), m_bDoor(false),
+      m_bOpenedDoor(false), m_bPlayerControlDisabled(false) {}
 
 CTaskComplexGotoDoorAndOpen::~CTaskComplexGotoDoorAndOpen() {
   TIDYREF(m_pDoor, (CEntity **)&m_pDoor);
@@ -3832,7 +3833,7 @@ CTaskSimpleSlideToCoord::CTaskSimpleSlideToCoord(const CVector &vPos,
                                                  const float fHeading,
                                                  const float fSpeed)
     : CTaskSimpleRunNamedAnim(), m_vPos(vPos), m_fHeading(fHeading),
-      m_fSpeed(fSpeed), m_bRunningAnim(false), m_bFirstTime(true) {
+      m_fSpeed(fSpeed), m_bFirstTime(true), m_bRunningAnim(false) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). This
   // constructor, unlike the one with an anim below, leaves m_iTimer as the task
   // pool's slot held it (Android's too), and ProcessPed starts the 2 s timeout
@@ -3853,8 +3854,8 @@ CTaskSimpleSlideToCoord::CTaskSimpleSlideToCoord(
     const float fBlendDelta, const bool bRunInSequence, const int iTime)
     : CTaskSimpleRunNamedAnim(pAnimName, pAnimGroupName, flags, fBlendDelta,
                               iTime, false, bRunInSequence, false, false),
-      m_vPos(vPos), m_fHeading(fHeading), m_fSpeed(fSpeed),
-      m_bRunningAnim(true), m_bFirstTime(true), m_iTimer(-1) {}
+      m_vPos(vPos), m_fHeading(fHeading), m_fSpeed(fSpeed), m_bFirstTime(true),
+      m_bRunningAnim(true), m_iTimer(-1) {}
 
 CTaskSimpleSlideToCoord::~CTaskSimpleSlideToCoord() {}
 

@@ -44,8 +44,8 @@ CTaskComplexFleePoint::CTaskComplexFleePoint(const CVector &vFleePos,
                                              const bool bScream,
                                              const float fSafeDistance,
                                              const int iFleeTime)
-    : CTaskComplex(), m_vFleePos(vFleePos), m_bScream(bScream),
-      m_fSafeDistance(fSafeDistance), m_timer(), m_iFleeTime(iFleeTime),
+    : CTaskComplex(), m_vFleePos(vFleePos), m_iFleeTime(iFleeTime), m_timer(),
+      m_fSafeDistance(fSafeDistance), m_bScream(bScream),
       m_bNewFleePoint(false) {
   if (m_iFleeTime != -1)
     m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iFleeTime);
@@ -199,8 +199,8 @@ CTaskComplexFleeEntity::CTaskComplexFleeEntity(
     CEntity *pFleeEntity, const bool bScream, const float fSafeDistance,
     const int iFleeTime, const int iEntityPosCheckPeriod,
     const float fEntityPosChangeThreshold)
-    : CTaskComplex(), m_pFleeEntity(pFleeEntity), m_bScream(bScream),
-      m_fSafeDistance(fSafeDistance), m_timer(), m_iFleeTime(iFleeTime),
+    : CTaskComplex(), m_pFleeEntity(pFleeEntity), m_iFleeTime(iFleeTime),
+      m_timer(), m_fSafeDistance(fSafeDistance), m_bScream(bScream),
       m_iEntityPosCheckPeriod(iEntityPosCheckPeriod),
       m_fEntityPosChangeThreshold(fEntityPosChangeThreshold) {
   if (m_pFleeEntity)
@@ -296,8 +296,9 @@ CTaskComplexSmartFleePoint::CTaskComplexSmartFleePoint(
     const CVector &vFleePos, const bool bScream, const float fSafeDistance,
     const int iFleeTime)
     : CTaskComplex(), m_vFleePos(vFleePos), m_bScream(bScream),
-      m_fSafeDistance(fSafeDistance), m_timer(), m_iFleeTime(iFleeTime),
-      m_iFleeDir(0), m_bNewFleePoint(false), m_iMoveState(PEDMOVE_SPRINT) {
+      m_iFleeTime(iFleeTime), m_fSafeDistance(fSafeDistance),
+      m_iMoveState(PEDMOVE_SPRINT), m_timer(), m_iFleeDir(0),
+      m_bNewFleePoint(false) {
   if (m_iFleeTime != -1)
     m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iFleeTime);
 }
@@ -448,11 +449,11 @@ CTaskComplexSmartFleeEntity::CTaskComplexSmartFleeEntity(
     CEntity *pFleeEntity, const bool bScream, const float fSafeDistance,
     const int iFleeTime, const int iEntityPosCheckPeriod,
     const float fEntityPosChangeThreshold)
-    : CTaskComplex(), m_pFleeEntity(pFleeEntity), m_bScream(bScream),
-      m_fSafeDistance(fSafeDistance), m_timer(), m_iFleeTime(iFleeTime),
+    : CTaskComplex(), m_pFleeEntity(pFleeEntity), m_iFleeTime(iFleeTime),
+      m_fSafeDistance(fSafeDistance), m_bScream(bScream),
       m_iEntityPosCheckPeriod(iEntityPosCheckPeriod),
       m_fEntityPosChangeThreshold(fEntityPosChangeThreshold),
-      m_iMoveState(PEDMOVE_SPRINT) {
+      m_iMoveState(PEDMOVE_SPRINT), m_timer() {
   if (m_pFleeEntity)
     REGREF(m_pFleeEntity, &m_pFleeEntity);
 }

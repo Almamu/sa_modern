@@ -365,8 +365,8 @@ public:
   virtual CTask *ControlSubTask(CPed *pPed);
   const CVehicle *GetVehicle() const { return m_pVehicle; }
   void SetNewVehicle(CVehicle *vehicle, const int iForceThisDirectionRoundCar);
-  const bool GoingForDoor() const;
-  const int GetDirectionGoingRoundCar() { return m_iDirectionGoingRoundCar; }
+  bool GoingForDoor() const;
+  int GetDirectionGoingRoundCar() { return m_iDirectionGoingRoundCar; }
 
 private:
   float ComputeRoute(const CPed *pPed);

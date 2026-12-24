@@ -211,8 +211,8 @@ static CColPoint aTempPedColPts[MAX_COLLISION_POINTS];
 // PC has no m_pEntMagnetizeTarget, and gives the fist with
 // GenerateOldWeaponPickup set
 CPed::CPed(uint32 pedType)
-    : m_nPedType(pedType), m_nMaxHealth(100.0f), m_nHealth(100.0f),
-      m_nArmour(0.0f), m_extractedVelocity(0.0f, 0.0f), m_ik(this) {
+    : m_extractedVelocity(0.0f, 0.0f), m_ik(this), m_nHealth(100.0f),
+      m_nMaxHealth(100.0f), m_nArmour(0.0f), m_nPedType(pedType) {
   SetTypePed();
   m_nPhysicalFlags.bPedPhysics = true;
   SetUsesCollisionRecords(true);
@@ -921,7 +921,7 @@ bool CPed::OurPedCanSeeThisEntity(CEntity *pEntity,
                 vec2DTargetEntity.y * m_pMat->GetForward().y;
 
   if (bForTargetingPurposes ||
-      (fDotProduct >= 0.0f) && vec2DTargetEntity.Magnitude() < 40.0f) {
+      (fDotProduct >= 0.0f && vec2DTargetEntity.Magnitude() < 40.0f)) {
     CColPoint colPoint;
     CEntity *pHitEntity;
 
@@ -1878,7 +1878,7 @@ void CPed::ProcessControl() {
   m_fHitHeadHeight = PED_NO_HIT_HEAD_HEIGHT;
 
   if (m_nGunFlashBlendAmount > 0) {
-    if (m_nGunFlashBlendAmount >
+    if ((uint32)m_nGunFlashBlendAmount >
         m_nGunFlashBlendOutRate * CTimer::GetTimeElapsedInMilliseconds())
       m_nGunFlashBlendAmount -=
           m_nGunFlashBlendOutRate * CTimer::GetTimeElapsedInMilliseconds();
@@ -1887,7 +1887,7 @@ void CPed::ProcessControl() {
   }
 
   if (m_nGunFlashBlendAmount2 > 0) {
-    if (m_nGunFlashBlendAmount2 >
+    if ((uint32)m_nGunFlashBlendAmount2 >
         m_nGunFlashBlendOutRate2 * CTimer::GetTimeElapsedInMilliseconds())
       m_nGunFlashBlendAmount2 -=
           m_nGunFlashBlendOutRate2 * CTimer::GetTimeElapsedInMilliseconds();
@@ -2292,14 +2292,11 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
       if (pEntity->GetIsPhysical())
         vecLandSpeed -= ((CPhysical *)pEntity)->m_vecMoveSpeed;
 
-      // libGTASA's 3865 has its `>` 14 columns right of Android's text (at 71,
-      // the `&&` and the flag at 86 and 90), the width of this assignment with
-      // the `&&` unbracketed inside the `||`, and its 3877 subtracts the value
-      // the `>` compared; the original's slot holds both values, which only one
-      // variable gives (#2603)
+      // fHitGround takes the horizontal landing speed in the test, and is read
+      // below
       if (!GetWasStanding() &&
-          ((fHitGround = vecLandSpeed.Magnitude2D()) > fHurtSpdHorz &&
-               !m_nPedFlags.bPushedAlongByCar ||
+          (((fHitGround = vecLandSpeed.Magnitude2D()) > fHurtSpdHorz &&
+            !m_nPedFlags.bPushedAlongByCar) ||
            vecLandSpeed.z < fHurtSpdVert) &&
           m_pNOCollisionVehicle != pEntity && m_pMyVehicle != pEntity) {
         float fHorzThreshHold = 0.25f;
@@ -2813,6 +2810,8 @@ void CPed::PlayFootSteps() {
                     (GetPlayerData()->m_moveBlendRatio - 1.0f) * 15.0f + 30.0f;
             } else
               vol = bDoingRobbery ? 55.0f : 45.0f;
+            break;
+          default:
             break;
           }
 
@@ -4208,7 +4207,8 @@ void CPed::Render() {
   m_nPedFlags.bHasBeenRendered = true;
 
   if (IsPlayer())
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)alphaTestRef);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(u_native)alphaTestRef);
 }
 
 void CPed::SpecialEntityPreCollisionStuff(

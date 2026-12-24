@@ -28,8 +28,8 @@
 int32 CTaskComplexPlayHandSignalAnim::ms_animBlock = -1;
 
 CTaskSimpleAnim::CTaskSimpleAnim(bool bHoldLastFrame)
-    : m_bIsFinished(false), m_bDontInterrupt(false),
-      m_bHoldLastFrame(bHoldLastFrame), m_pAnim(NULL) {}
+    : m_pAnim(NULL), m_bIsFinished(false), m_bDontInterrupt(false),
+      m_bHoldLastFrame(bHoldLastFrame) {}
 
 CTaskSimpleAnim::~CTaskSimpleAnim() {
   if (m_pAnim) {
@@ -307,8 +307,9 @@ CTaskSimpleRunAnimLoopedMiddle::CTaskSimpleRunAnimLoopedMiddle(
     const char *pAnimName, const char *pAnimGroupName, const int32 flags,
     const float fBlendDelta, float loopStartRatio, float loopEndRatio,
     int32 loopTime, const bool bHoldLastFrame)
-    : CTaskSimpleAnim(bHoldLastFrame), m_fBlendDelta(fBlendDelta),
-      m_flags(flags), m_iTaskType(CTaskTypes::TASK_SIMPLE_ANIM_LOOPED_MIDDLE) {
+    : CTaskSimpleAnim(bHoldLastFrame), m_flags(flags),
+      m_fBlendDelta(fBlendDelta),
+      m_iTaskType(CTaskTypes::TASK_SIMPLE_ANIM_LOOPED_MIDDLE) {
   m_loopStartRatio = loopStartRatio;
   m_loopEndRatio = loopEndRatio;
   m_loopTime = loopTime;

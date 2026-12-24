@@ -132,10 +132,10 @@ CTaskSimpleFight::CTaskSimpleFight(CEntity *pTargetEntity, int nCommand,
                                    uint32 nIdlePeriod)
     : CTaskSimple(), m_bIsFinished(false), m_bIsInControl(true),
       m_bAnimsReferenced(false), m_nRequiredAnimGroup(ANIM_MELEE_UNARMED_1),
-      m_nComboSet(-1), m_nCurrentMove(-1), m_nLastCommand(MCOMMAND_IDLE),
-      m_nNextCommand(nCommand), m_nIdleCounter(0), m_nContinueStrike(0),
-      m_nChainCounter(0), m_pTargetEntity(pTargetEntity), m_pAnim(NULL),
-      m_pIdleAnim(NULL) {
+      m_nIdleCounter(0), m_nContinueStrike(0), m_nChainCounter(0),
+      m_pTargetEntity(pTargetEntity), m_pAnim(NULL), m_pIdleAnim(NULL),
+      m_nComboSet(-1), m_nCurrentMove(-1), m_nNextCommand(nCommand),
+      m_nLastCommand(MCOMMAND_IDLE) {
   if (m_pTargetEntity)
     REGREF(m_pTargetEntity, &m_pTargetEntity);
   m_nIdlePeriod =
@@ -3182,8 +3182,8 @@ void CTaskSimpleGunControl::ChangeFiringTask(int8 nFiringTask,
 CTaskSimpleThrowProjectile::CTaskSimpleThrowProjectile(CEntity *pTargetEntity,
                                                        CVector vecTargetPos)
     : CTaskSimple(), m_bIsFinished(false), m_bStartThrowFinished(false),
-      m_bButtonReleased(false), m_pTargetEntity(pTargetEntity),
-      m_vecTargetPos(vecTargetPos), m_pAnim(NULL) {
+      m_bButtonReleased(false), m_pAnim(NULL), m_pTargetEntity(pTargetEntity),
+      m_vecTargetPos(vecTargetPos) {
   if (m_pTargetEntity)
     REGREF(m_pTargetEntity, &m_pTargetEntity);
   m_nButtonCounter = CTimer::GetTimeInMilliseconds();
@@ -3403,7 +3403,7 @@ bool CTaskSimpleThrowControl::ProcessPed(CPed *pPed) {
 }
 
 CTaskSimpleBeKickedOnGround::CTaskSimpleBeKickedOnGround()
-    : CTaskSimple(), m_pAnim(NULL), m_bIsFinished(false) {}
+    : CTaskSimple(), m_bIsFinished(false), m_pAnim(NULL) {}
 
 CTaskSimpleBeKickedOnGround::~CTaskSimpleBeKickedOnGround() {
   if (m_pAnim) {
@@ -3646,7 +3646,7 @@ bool CTaskSimpleBeHitWhileMoving::ProcessPed(CPed *pPed) {
 
 CTaskSimpleChoking::CTaskSimpleChoking(CPed *pAttacker, bool8 isTeargas)
     : CTaskSimple(), m_pAttacker(pAttacker), m_pAnim(NULL),
-      m_bIsFinished(false), m_bIsTeargas(isTeargas) {
+      m_bIsTeargas(isTeargas), m_bIsFinished(false) {
   if (m_pAttacker)
     REGREF(m_pAttacker, (CEntity **)&m_pAttacker);
   m_nTimeRemaining =
@@ -3720,7 +3720,7 @@ bool CTaskSimpleChoking::ProcessPed(CPed *pPed) {
       m_pAnim->SetFinishCallback(DeleteAnimChokeCB, this);
       m_nTimeRemaining = CTimer::GetTimeInMilliseconds() - m_nTimeStarted;
       m_nTimeRemaining =
-          m_nTimeRemaining < CGeneral::GetRandomNumberInRange(
+          m_nTimeRemaining < (uint32)CGeneral::GetRandomNumberInRange(
                                  CHOKING_TIRED_MIN_TIME, CHOKING_TIRED_MAX_TIME)
               ? m_nTimeRemaining
               : CGeneral::GetRandomNumberInRange(CHOKING_TIRED_MIN_TIME,
@@ -3889,9 +3889,9 @@ bool CTaskSimpleBeHit::ProcessPed(CPed *pPed) {
 CTaskComplexReactToAttack::CTaskComplexReactToAttack(
     const eWeaponType eWeaponUsed, CEntity *pInflictor, float fDamage,
     const int iPedHitDir, const ePedPieceTypes eHitZone)
-    : CTaskComplex(), m_eWeaponUsed(eWeaponUsed), m_pInflictor(pInflictor),
-      m_fDamage(fDamage), m_iPedHitDir(iPedHitDir), m_eHitZone(eHitZone),
-      m_bNewTarget(false), m_bHasAborted(false) {
+    : CTaskComplex(), m_bNewTarget(false), m_bHasAborted(false),
+      m_eWeaponUsed(eWeaponUsed), m_pInflictor(pInflictor), m_fDamage(fDamage),
+      m_iPedHitDir(iPedHitDir), m_eHitZone(eHitZone) {
   if (m_pInflictor)
     REGREF(m_pInflictor, &m_pInflictor);
 }
@@ -4016,12 +4016,12 @@ CTask *CTaskComplexReactToAttack::ControlSubTask(CPed *pPed) {
 CTaskComplexKillPedOnFoot::CTaskComplexKillPedOnFoot(
     CPed *pTargetPed, int32 nDuration, uint32 nDuckingConditions,
     uint32 nTimeToDuck, uint32 nPercentageDuckChance, Int32 nCompetence)
-    : CTaskComplex(), m_pTargetPed(pTargetPed), m_nDuration(nDuration),
-      m_nDuckingConditions(nDuckingConditions), m_nTimeToDuck(nTimeToDuck),
+    : CTaskComplex(), m_bRoomToDragPedOutOfCar(true), m_bAimImmediate(false),
+      m_bWaitForPlayerToBeSafe(false), m_bWaitingForPlayerToBeSafe(false),
+      m_pTargetPed(pTargetPed), m_nDuckingConditions(nDuckingConditions),
+      m_nTimeToDuck(nTimeToDuck),
       m_nPercentageDuckChance(nPercentageDuckChance),
-      m_nCompetence(nCompetence), m_bRoomToDragPedOutOfCar(true),
-      m_bAimImmediate(false), m_bWaitForPlayerToBeSafe(false),
-      m_bWaitingForPlayerToBeSafe(false) {
+      m_nCompetence(nCompetence), m_nDuration(nDuration) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC leaves
   // m_bShotFiredByPlayerFlag as the task pool's slot held it (Android's
   // constructor too), and nothing ever sets it: ControlSubTask hands it to the
@@ -4080,9 +4080,9 @@ CTask *CTaskComplexKillPedOnFoot::CreateNextSubTask(CPed *pPed) {
           (m_pTargetPed->GetPosition() - pPed->GetPosition()).Magnitude();
       if (m_pTargetPed &&
           (CCullZones::NoPolice() ||
-           (m_pTargetPed->m_pGroundPhysical != NULL) &&
-               m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
-               fDistanceToTarget < KILL_PED_GIVE_PISTOL_RANGE) &&
+           (m_pTargetPed->m_pGroundPhysical != NULL &&
+            m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
+            fDistanceToTarget < KILL_PED_GIVE_PISTOL_RANGE)) &&
           pPlayerPed && pPlayerPed->GetPlayerData()->m_bStoppedMoving &&
           (CPedType::IsGangType(pPed->GetPedType()) ||
            pPed->GetPedType() == PEDTYPE_COP) &&
@@ -4166,9 +4166,9 @@ CTask *CTaskComplexKillPedOnFoot::CreateFirstSubTask(CPed *pPed) {
   else {
     if (pPlayerPed &&
         (CCullZones::NoPolice() ||
-         (m_pTargetPed->m_pGroundPhysical != NULL) &&
-             m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
-             fDistanceToTarget < KILL_PED_GIVE_PISTOL_RANGE)) {
+         (m_pTargetPed->m_pGroundPhysical != NULL &&
+          m_pTargetPed->m_pGroundPhysical != pPed->m_pGroundPhysical &&
+          fDistanceToTarget < KILL_PED_GIVE_PISTOL_RANGE))) {
       // an inner if: libGTASA.so's line table puts this condition's last branch
       // at TaskAttack.cpp:5354:7 (an if one level in, testing pPlayerPed again:
       // the m_bStoppedMoving read spans 21-65, the `&&` after it is at 67) and
@@ -4824,16 +4824,15 @@ CTaskComplexKillPedOnFootArmed::CTaskComplexKillPedOnFootArmed(
     CPed *pTargetPed, uint32 nDuckingConditions, uint32 nTimeToDuck,
     uint32 nPercentageDuckChance, Int32 nCompetence)
     : CTaskComplex(), m_pTargetPed(pTargetPed), m_nShootTimer(0),
-      m_nLastAttackTime(0), m_nDuckingConditions(nDuckingConditions),
-      m_nTimeToDuck(nTimeToDuck),
+      m_nLastAttackTime(0), m_nTimeOfLastRoll(0),
+      m_nDuckingConditions(nDuckingConditions), m_nTimeToDuck(nTimeToDuck),
       m_nPercentageDuckChance(nPercentageDuckChance), m_nDuckTimer(0),
-      m_bShotFiredByPlayerFlag(false), m_bStrafeBack(false), m_nStrafeTimer(0),
-      m_bNewTarget(false), m_nCompetence(nCompetence), m_nTimeOfLastRoll(0),
+      m_nStrafeTimer(0), m_nCompetence(nCompetence), m_bStrafeBack(false),
+      m_bShotFiredByPlayerFlag(false), m_bNewTarget(false),
       m_bAimImmediate(false),
       m_vecLosBlockedOurPos(0.0f, 0.0f, -KILL_PED_ARMED_NO_LOS_POS_Z),
-      m_nLosBlockedTime(0),
       m_vecLosBlockedTargetPos(0.0f, 0.0f, -KILL_PED_ARMED_NO_LOS_POS_Z),
-      m_nLosClearTime(0), m_iNeedToMoveInCloserTime(0) {
+      m_nLosBlockedTime(0), m_nLosClearTime(0), m_iNeedToMoveInCloserTime(0) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC leaves
   // m_StrafeDirection as the task pool's slot held it (Android's constructor
   // too), and ControlSubTask reads it for a ducking ped before any strafe has
@@ -5286,13 +5285,15 @@ CTask *CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed *pPed) {
     {
       if ((m_pTargetPed->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
               KILL_PED_ARMED_DUCK_RANGE_SQR &&
-          CGeneral::GetRandomNumberInRange(0, 100) < m_nPercentageDuckChance)
+          (uint32)CGeneral::GetRandomNumberInRange(0, 100) <
+              m_nPercentageDuckChance)
         pPed->GetPedIntelligence()->SetTaskDuckSecondary(m_nTimeToDuck);
       m_nDuckTimer = CTimer::GetTimeInMilliseconds();
     } else if ((m_nDuckingConditions &
                 CTaskComplexKillPedOnFoot::DUCK_WHEN_PLAYER_SHOOTING) &&
                m_bShotFiredByPlayerFlag) {
-      if (CGeneral::GetRandomNumberInRange(0, 100) < m_nPercentageDuckChance) {
+      if ((uint32)CGeneral::GetRandomNumberInRange(0, 100) <
+          m_nPercentageDuckChance) {
         if (pPed->GetPedIntelligence()->GetTaskDuck(true))
           pPed->GetPedIntelligence()->GetTaskDuck(true)->SetDuckTimer(
               m_nTimeToDuck);
@@ -5616,9 +5617,9 @@ CTaskSimpleGangDriveBy::CTaskSimpleGangDriveBy(
     : CTaskSimple(), m_bIsFinished(false), m_bAnimsReferenced(false),
       m_bSeatRHS(bSeatRHS), m_bInRangeToShoot(false), m_bInWeaponRange(false),
       m_bReachedAbortRange(false), m_bFromScriptCommand(false),
-      m_fAbortRange(fAbortRange), m_nFrequencyPercentage(FrequencyPercentage),
-      m_nDrivebyStyle(nDrivebyStyle), m_pTargetEntity(pTargetEntity),
-      m_vecCoords(0.0f, 0.0f, 0.0f) {
+      m_nDrivebyStyle(nDrivebyStyle),
+      m_nFrequencyPercentage(FrequencyPercentage), m_fAbortRange(fAbortRange),
+      m_pTargetEntity(pTargetEntity), m_vecCoords(0.0f, 0.0f, 0.0f) {
   m_nLastCommand = GCOMMAND_NONE;
   m_nNextCommand = GCOMMAND_AIM;
   m_nBurstShots = -1;
@@ -5969,12 +5970,13 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed) {
     }
     // falls through: with an anim already chosen all three styles share the
     // side test below
+    [[fallthrough]];
   case DRIVEBY_START_FROM_RHS:
     if (m_nRequiredAnim == ANIM_STD_NUM) {
       nChosenFireDirection = 3;
       break;
     }
-    // falls through
+    [[fallthrough]];
   case DRIVEBY_AI_SIDE:
     if (m_nRequiredAnim == ANIM_STD_NUM) {
       if (nChooseLR == -1)
@@ -6504,10 +6506,10 @@ CTask *CTaskComplexDestroyCar::ControlSubTask(CPed *pPed) {
 
 CTaskComplexDestroyCarMelee::CTaskComplexDestroyCarMelee(
     CVehicle *pTargetVehicle)
-    : CTaskComplex(), m_pTargetVehicle(pTargetVehicle),
-      m_vecTargetPos(0.0f, 0.0f, 0.0f), m_fAttackRange(0.0f),
-      m_fArriveRange(0.0f), m_nLastAttackTime(0), m_bAbortAtLeisure(false),
-      m_bNewTarget(false), m_pauseTimer(-1) {
+    : CTaskComplex(), m_bAbortAtLeisure(false), m_bNewTarget(false),
+      m_pTargetVehicle(pTargetVehicle), m_vecTargetPos(0.0f, 0.0f, 0.0f),
+      m_fAttackRange(0.0f), m_fArriveRange(0.0f), m_nLastAttackTime(0),
+      m_pauseTimer(-1) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
 }

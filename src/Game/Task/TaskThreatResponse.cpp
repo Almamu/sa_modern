@@ -302,8 +302,8 @@ CTask *CTaskComplexReactToGunAimedAt::CreateSubTask(const int iSubTaskType,
 CTaskComplexWaitForBackup::CTaskComplexWaitForBackup(CPed *pAggressorPed,
                                                      CPed *pBackupPed,
                                                      const float fWaitDistance)
-    : CTaskComplex(), m_pAggressorPed(pAggressorPed), m_pBackupPed(pBackupPed),
-      m_fWaitDistance(fWaitDistance) {
+    : CTaskComplex(), m_fWaitDistance(fWaitDistance),
+      m_pAggressorPed(pAggressorPed), m_pBackupPed(pBackupPed) {
   if (m_pAggressorPed) {
     REGREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
   }

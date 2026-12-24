@@ -275,7 +275,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     return;
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)(RwInt32)m_alphaOn);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)(s_native)m_alphaOn);
   if (m_alphaOn) {
     RwRenderStateSet(rwRENDERSTATESRCBLEND,
                      (void *)g_blendFunctions[m_srcBlendId]);

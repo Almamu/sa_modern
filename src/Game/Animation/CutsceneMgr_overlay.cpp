@@ -1255,8 +1255,8 @@ void CCutsceneMgr::Update_overlay() {
       if (ms_pParticleEffects[i].m_bPlaying &&
           (ms_pParticleEffects[i].m_iDuration != -1)) {
         if ((ms_pParticleEffects[i].mp_fxSystem) &&
-            (uTimeMilli > ms_pParticleEffects[i].m_iStartTime +
-                              ms_pParticleEffects[i].m_iDuration)) {
+            (uTimeMilli > (uint32)(ms_pParticleEffects[i].m_iStartTime +
+                                   ms_pParticleEffects[i].m_iDuration))) {
           ms_pParticleEffects[i].mp_fxSystem->Stop();
           ms_pParticleEffects[i].m_bPlaying = false;
           ms_pParticleEffects[i].m_bPlayed = true;
@@ -1265,7 +1265,7 @@ void CCutsceneMgr::Update_overlay() {
 
       if (ms_pParticleEffects[i].mp_fxSystem &&
           !ms_pParticleEffects[i].m_bPlaying) {
-        if ((uTimeMilli >= ms_pParticleEffects[i].m_iStartTime) &&
+        if ((uTimeMilli >= (uint32)ms_pParticleEffects[i].m_iStartTime) &&
             ms_pParticleEffects[i].m_bPlayed == false) {
           ms_pParticleEffects[i].mp_fxSystem->Play();
           ms_pParticleEffects[i].m_bPlaying = true;
@@ -1274,7 +1274,7 @@ void CCutsceneMgr::Update_overlay() {
     }
 
     if (ms_currTextOutput < ms_numTextOutput) {
-      if (uTimeMilli > ms_iTextStartTime[ms_currTextOutput]) {
+      if (uTimeMilli > (uint32)ms_iTextStartTime[ms_currTextOutput]) {
         char *pString = TheText.Get(ms_cTextOutput[ms_currTextOutput]);
 
         CMessages::AddMessageJumpQ(pString, ms_iTextDuration[ms_currTextOutput],

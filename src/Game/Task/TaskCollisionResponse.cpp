@@ -132,8 +132,8 @@ void CTaskSimpleHitHead::FinishAnimHitHeadCB(CAnimBlendAssociation *pAnim,
 }
 
 CTaskSimpleEvasiveStep::CTaskSimpleEvasiveStep(CEntity *pTargetEntity)
-    : CTaskSimple(), m_pTargetEntity(pTargetEntity), m_pAnim(NULL),
-      m_bIsFinished(false) {
+    : CTaskSimple(), m_pTargetEntity(pTargetEntity), m_bIsFinished(false),
+      m_pAnim(NULL) {
   if (m_pTargetEntity)
     REGREF(m_pTargetEntity, &m_pTargetEntity);
 }
@@ -191,7 +191,7 @@ void CTaskSimpleEvasiveStep::FinishAnimEvasiveStepCB(
 
 CTaskComplexEvasiveStep::CTaskComplexEvasiveStep(CEntity *pTargetEntity,
                                                  const CVector &vMoveDir)
-    : CTaskComplex(), m_pTargetEntity(pTargetEntity), m_vMoveDir(vMoveDir) {
+    : CTaskComplex(), m_vMoveDir(vMoveDir), m_pTargetEntity(pTargetEntity) {
   if (m_pTargetEntity)
     REGREF(m_pTargetEntity, &m_pTargetEntity);
 }
@@ -250,7 +250,7 @@ CTask *CTaskComplexEvasiveStep::ControlSubTask(CPed *pPed) {
 }
 
 CTaskSimpleEvasiveDive::CTaskSimpleEvasiveDive(CVehicle *pTargetVehicle)
-    : CTaskSimple(), m_bIsFinished(false), m_pTargetVehicle(pTargetVehicle),
+    : CTaskSimple(), m_pTargetVehicle(pTargetVehicle), m_bIsFinished(false),
       m_pAnim(NULL) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
@@ -803,10 +803,10 @@ bool CTaskSimpleHurtPedWithCar::ProcessPed(CPed *pPed) {
 CTaskComplexWalkRoundCar::CTaskComplexWalkRoundCar(
     const int iMoveState, const CVector &vTargetPos, const CVehicle *pVehicle,
     bool bGoingForDoor, const int iForceThisDirectionRoundCar)
-    : CTaskComplex(), m_iMoveState(iMoveState), m_vTargetPos(vTargetPos),
-      m_pVehicle((CVehicle *)pVehicle), m_bGoingForDoor(bGoingForDoor),
+    : CTaskComplex(), m_iMoveState(iMoveState), m_bGoingForDoor(bGoingForDoor),
       m_bNewVehicle(false),
       m_iForceThisDirectionRoundCar(iForceThisDirectionRoundCar),
+      m_vTargetPos(vTargetPos), m_pVehicle((CVehicle *)pVehicle),
       m_iEnterCarStartTime(-1) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
@@ -1066,19 +1066,18 @@ float CTaskComplexWalkRoundCar::ComputeRouteRoundSmallCar(const CPed *pPed) {
   return distToClosestSide;
 }
 
-const bool CTaskComplexWalkRoundCar::GoingForDoor() const {
+bool CTaskComplexWalkRoundCar::GoingForDoor() const {
   return m_bGoingForDoor && m_pVehicle && m_pVehicle->m_nVehicleFlags.bIsBig;
 }
 
 CTaskComplexWalkRoundBuildingAttempt::CTaskComplexWalkRoundBuildingAttempt(
     const int iMoveState, const CVector &vTarget, const CVector &vPos,
     const CVector &vNormal, const bool bIsHeadOnCollision)
-    : CTaskComplex(), m_iMoveState(iMoveState), m_vTarget(vTarget),
-      m_TargetEntity(NULL), m_vPos(vPos), m_vNormal(vNormal),
-      m_bIsHeadOnCollision(bIsHeadOnCollision), m_iAttempts(0),
-      m_bRouteComplete(false), m_bTrackingEntity(false),
-      m_bRouteTaskHasBeenSet(false), m_bCrapRouteComplete(false),
-      m_bGivingUp(false) {
+    : CTaskComplex(), m_vTarget(vTarget), m_vPos(vPos), m_vNormal(vNormal),
+      m_TargetEntity(NULL), m_iMoveState(iMoveState),
+      m_bIsHeadOnCollision(bIsHeadOnCollision), m_bRouteComplete(false),
+      m_bTrackingEntity(false), m_bCrapRouteComplete(false), m_bGivingUp(false),
+      m_bRouteTaskHasBeenSet(false), m_iAttempts(0) {
   m_vNormal.z = 0.0f;
   m_vNormal.Normalise();
   m_pRoute = new CPointRoute;
@@ -1088,12 +1087,12 @@ CTaskComplexWalkRoundBuildingAttempt::CTaskComplexWalkRoundBuildingAttempt(
 CTaskComplexWalkRoundBuildingAttempt::CTaskComplexWalkRoundBuildingAttempt(
     const int iMoveState, CEntity *target_entity, const CVector &offset_vector,
     const CVector &vPos, const CVector &vNormal, const bool bIsHeadOnCollision)
-    : CTaskComplex(), m_iMoveState(iMoveState), m_TargetEntity(target_entity),
-      m_OffsetVector(offset_vector), m_vPos(vPos), m_vNormal(vNormal),
-      m_bIsHeadOnCollision(bIsHeadOnCollision), m_iAttempts(0),
+    : CTaskComplex(), m_vPos(vPos), m_vNormal(vNormal),
+      m_TargetEntity(target_entity), m_OffsetVector(offset_vector),
+      m_iMoveState(iMoveState), m_bIsHeadOnCollision(bIsHeadOnCollision),
       m_bRouteComplete(false), m_bTrackingEntity(true),
-      m_bRouteTaskHasBeenSet(false), m_bCrapRouteComplete(false),
-      m_bGivingUp(false) {
+      m_bCrapRouteComplete(false), m_bGivingUp(false),
+      m_bRouteTaskHasBeenSet(false), m_iAttempts(0) {
   m_vNormal.z = 0.0f;
   m_vNormal.Normalise();
   m_pRoute = new CPointRoute;
@@ -1687,7 +1686,7 @@ CTaskComplexMoveBackAndJump::CreateSubTask(const int iSubTaskType) const {
 
 CTaskComplexEvasiveCower::CTaskComplexEvasiveCower(CEntity *pTargetEntity,
                                                    const CVector &vMoveDir)
-    : CTaskComplex(), m_pTargetEntity(pTargetEntity), m_vMoveDir(vMoveDir) {
+    : CTaskComplex(), m_vMoveDir(vMoveDir), m_pTargetEntity(pTargetEntity) {
   if (m_pTargetEntity)
     REGREF(m_pTargetEntity, &m_pTargetEntity);
 }

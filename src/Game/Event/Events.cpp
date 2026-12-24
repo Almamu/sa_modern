@@ -136,7 +136,7 @@ float CEventGunShotWhizzedBy::ms_fThresholdDist = 2.0f;
 // beyond it. Android's Events.cpp has 45 of their 45 values as literals too,
 // and no name is known for them, so they stay numbers (#4452).
 
-CEvent::CEvent() : m_bIsPersistent(false), m_iAccumulatedTime(0) {}
+CEvent::CEvent() : m_iAccumulatedTime(0), m_bIsPersistent(false) {}
 
 CEvent::~CEvent() {}
 
@@ -371,8 +371,8 @@ void CInformGroupEventQueue::Flush() {
 }
 
 CEventEditableResponse::CEventEditableResponse()
-    : CEvent(), m_bWitnessedFirstHand(true), m_iFacialTaskType(-1),
-      m_iTaskType(CTaskTypes::TASK_NONE) {}
+    : CEvent(), m_bWitnessedFirstHand(true), m_iTaskType(CTaskTypes::TASK_NONE),
+      m_iFacialTaskType(-1) {}
 
 CEventEditableResponse::~CEventEditableResponse() {}
 
@@ -673,10 +673,10 @@ CEventVehicleCollision::CEventVehicleCollision(
     const uint16 nPieceType, const float fImpulseMagnitude,
     const CVehicle *pVehicle, const CVector &vNormal, const CVector &vPos,
     const int iMoveState, uint16 nForceReaction)
-    : CEvent(), m_iPieceType(nPieceType),
+    : CEvent(), m_iPieceType(nPieceType), m_nForceReaction(nForceReaction),
       m_fImpulseMagnitude(fImpulseMagnitude), m_pVehicle((CVehicle *)pVehicle),
       m_vNormal(vNormal), m_vPos(vPos), m_iMoveState(iMoveState),
-      m_nForceReaction(nForceReaction), m_iDirectionToWalkRoundCar(0) {
+      m_iDirectionToWalkRoundCar(0) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
 }
@@ -847,9 +847,9 @@ CEventObjectCollision::CEventObjectCollision(const uint16 nPieceType,
                                              const CVector &vNormal,
                                              const CVector &vPos,
                                              const int iMoveState)
-    : CEvent(), m_iPieceType(nPieceType),
+    : CEvent(), m_iPieceType(nPieceType), m_iMoveState(iMoveState),
       m_fImpulseMagnitude(fImpulseMagnitude), m_pObject((CObject *)pObject),
-      m_vNormal(vNormal), m_vPos(vPos), m_iMoveState(iMoveState) {
+      m_vNormal(vNormal), m_vPos(vPos) {
   if (m_pObject)
     REGREF(m_pObject, (CEntity **)&m_pObject);
 }
@@ -889,10 +889,9 @@ CEventBuildingCollision::CEventBuildingCollision(const uint16 nPieceType,
                                                  const CVector &vNormal,
                                                  const CVector &vPos,
                                                  const int iMoveState)
-    : CEvent(), m_iPieceType(nPieceType),
+    : CEvent(), m_iPieceType(nPieceType), m_iMoveState(iMoveState),
       m_fImpulseMagnitude(fImpulseMagnitude),
-      m_pBuilding((CBuilding *)pBuilding), m_vNormal(vNormal), m_vPos(vPos),
-      m_iMoveState(iMoveState) {
+      m_pBuilding((CBuilding *)pBuilding), m_vNormal(vNormal), m_vPos(vPos) {
   if (m_pBuilding)
     REGREF(m_pBuilding, (CEntity **)&m_pBuilding);
 }
@@ -991,8 +990,8 @@ bool CEventBuildingCollision::IsHeadOnCollision(const CPed &ped) const {
 CEventDraggedOutCar::CEventDraggedOutCar(const CVehicle *pVehicle,
                                          const CPed *pDraggingPed,
                                          const bool bIsDriver)
-    : CEventEditableResponse(), m_pVehicle((CVehicle *)pVehicle),
-      m_pDraggingPed((CPed *)pDraggingPed), m_bWasDriver(bIsDriver) {
+    : CEventEditableResponse(), m_pDraggingPed((CPed *)pDraggingPed),
+      m_pVehicle((CVehicle *)pVehicle), m_bWasDriver(bIsDriver) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
   if (m_pDraggingPed)
@@ -1022,7 +1021,7 @@ CPedDamageResponseCalculator::CPedDamageResponseCalculator(
     const eWeaponType eWeaponUsed, const ePedPieceTypes ePieceType,
     const bool bJumpedOutOfMovingCar)
     : m_pInflictor(pInflictor), m_fRawDamage(fRawDamage),
-      m_eWeaponUsed(eWeaponUsed), m_eHitZone(ePieceType),
+      m_eHitZone(ePieceType), m_eWeaponUsed(eWeaponUsed),
       m_bJumpedOutOfMovingCar(bJumpedOutOfMovingCar) {}
 
 CPedDamageResponseCalculator::~CPedDamageResponseCalculator() {}
@@ -1293,10 +1292,11 @@ CEventDamage::CEventDamage(CEntity *pInflictor, const uint32 nTime,
     : CEventEditableResponse(), m_pInflictor(pInflictor), m_nDamageTime(nTime),
       m_eWeaponUsed(eWeaponUsed), m_eHitZone(eHitZone),
       m_iPedHitDir(iPedHitDir), m_bJumpedOutOfMovingCar(bJumpedOutOfMovingCar),
-      m_bFallDown(false), m_bAnimAdded(false), m_nAnimGroup(ANIM_STD_PED),
+      m_bFallDown(false), m_bAnimAdded(false),
+      m_bWitnessedInVehicle(bDamagedInVehicle), m_bStealthMode(false),
+      m_nAnimGroup(ANIM_STD_PED),
       m_nAnimId(ANIM_STD_NUM), // no damage anim chosen yet
-      m_fAnimBlendSpeed(8.0f), m_fAnimPlaySpeed(1.0f),
-      m_bWitnessedInVehicle(bDamagedInVehicle), m_bStealthMode(false) {
+      m_fAnimBlendSpeed(8.0f), m_fAnimPlaySpeed(1.0f) {
   if (m_pInflictor)
     REGREF(m_pInflictor, &m_pInflictor);
   m_bWitnessedInVehicle = true;
@@ -2429,7 +2429,7 @@ bool CEventPotentialWalkIntoObject::TakesPriorityOver(
 CEventPotentialWalkIntoPed::CEventPotentialWalkIntoPed(CPed *pOtherPed,
                                                        const CVector &vTarget,
                                                        const int iMoveState)
-    : CEventEditableResponse(), m_pOtherPed(pOtherPed), m_vTarget(vTarget),
+    : CEventEditableResponse(), m_vTarget(vTarget), m_pOtherPed(pOtherPed),
       m_iMoveState(iMoveState) {
   REGREF(m_pOtherPed, (CEntity **)&m_pOtherPed);
 }
@@ -2751,9 +2751,10 @@ bool CEventVehicleToSteal::AffectsPed(CPed *pPed) const {
     if (CPad::GetPad(0)->DisablePlayerControls & DISABLE_CONTROLS_SCRIPT)
       return false;
   }
-  return pPed->GetPedType() == PEDTYPE_CRIMINAL &&
-             pPed->m_pMyVehicle != m_pVehicle ||
-         pPed->GetPedType() == PEDTYPE_COP && m_pVehicle == pPed->m_pMyVehicle;
+  return (pPed->GetPedType() == PEDTYPE_CRIMINAL &&
+          pPed->m_pMyVehicle != m_pVehicle) ||
+         (pPed->GetPedType() == PEDTYPE_COP &&
+          m_pVehicle == pPed->m_pMyVehicle);
 }
 
 CEventAcquaintancePed::CEventAcquaintancePed(CPed *pAcquaintancePed)
@@ -2865,9 +2866,9 @@ bool CEventVehicleThreat::AffectsPed(CPed *pPed) const {
 }
 
 CEventKnockOffBike::CEventKnockOffBike()
-    : CEvent(), m_pVehicle(NULL), m_fCollisionImpulse(0.0f), m_fPedDamage(0.0f),
-      m_eWeaponUsed(0), m_nDirn(0), m_nDownTime(0), m_pDraggingPed(NULL),
-      m_bWasDriver(false), m_nExitDoor(0) {}
+    : CEvent(), m_fCollisionImpulse(0.0f), m_fPedDamage(0.0f), m_nDownTime(0),
+      m_pDraggingPed(NULL), m_nDirn(0), m_bWasDriver(false), m_eWeaponUsed(0),
+      m_nExitDoor(0), m_pVehicle(NULL) {}
 
 CEventKnockOffBike::CEventKnockOffBike(CVehicle *pVehicle,
                                        const CVector &vecSpeed,
@@ -2876,11 +2877,11 @@ CEventKnockOffBike::CEventKnockOffBike(CVehicle *pVehicle,
                                        eWeaponType nWeaponType, int8 nDirn,
                                        const int nDownTime, CPed *pDraggingPed,
                                        const bool bWasDriver, const bool bForce)
-    : CEvent(), m_pVehicle(pVehicle), m_vecColSpeed(vecSpeed),
-      m_vecColNormal(vecNorm), m_fCollisionImpulse(fImpulse),
-      m_fPedDamage(fPedDamage), m_eWeaponUsed(nWeaponType), m_nDirn(nDirn),
-      m_nDownTime(nDownTime), m_pDraggingPed(pDraggingPed),
-      m_bWasDriver(bWasDriver), m_bForce(bForce), m_nExitDoor(0) {
+    : CEvent(), m_vecColSpeed(vecSpeed), m_vecColNormal(vecNorm),
+      m_fCollisionImpulse(fImpulse), m_fPedDamage(fPedDamage),
+      m_nDownTime(nDownTime), m_pDraggingPed(pDraggingPed), m_nDirn(nDirn),
+      m_bWasDriver(bWasDriver), m_bForce(bForce), m_eWeaponUsed(nWeaponType),
+      m_nExitDoor(0), m_pVehicle(pVehicle) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
   if (m_pDraggingPed)

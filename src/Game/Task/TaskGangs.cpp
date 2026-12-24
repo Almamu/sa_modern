@@ -180,13 +180,13 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed) {
     m_animsReferenced = false;
   }
 
-  // PC has nothing left of Android's wander when no path node is near but the
-  // GetTaskType call, and the new in it still takes exception state 0 (the
-  // stand still below has 1), so the block was there and compiled to nothing:
-  // without Android's parentheses, `m_FrameCounter & 0xf == 0` is
-  // `m_FrameCounter & 0`, always false
+  // #5891: PC's test is `CTimer::m_FrameCounter & 0xf == 0`, meant as
+  // `(m_FrameCounter & 0xf) == 0` (every 16th frame) but parsed as
+  // `m_FrameCounter & (0xf == 0)`: always false, so a leader with no path node
+  // near never wanders off. PC's behaviour is kept; the task type is still read
+  const bool bEvery16thFrame = false;
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL &&
-      CTimer::m_FrameCounter & 0xf == 0) {
+      bEvery16thFrame) {
     CNodeAddress nodeAddr = ThePaths.FindNodeClosestToCoors(
         pPed->GetPosition(), PFGRAPH_PEDS, GANG_LEADER_NODE_SEARCH_DIST, false,
         false, false, false, false);
@@ -2730,12 +2730,12 @@ CTask *CTaskComplexGangJoinRespond::ControlSubTask(CPed *pPed) {
 }
 
 CTaskComplexProstituteSolicit::CTaskComplexProstituteSolicit(CPed *pPunterPed)
-    : CTaskComplex(), m_pPunterPed(pPunterPed),
-      m_bWaitingToStopInSecludedSpot(false), m_iNextTimeToScanForPeds(0),
-      m_iShagTimeLeft(0), m_iLastTimeCarMoving(0), m_bHavingSex(false),
-      m_iSecondsCounter(0), m_bHadEnough(false), m_bPedsNearby(false),
-      m_bPedsReallyNear(false), m_bCopNearby(false), m_bFirstTime(true),
-      m_bWaitAfterEnteringCar(true), m_iShaggingFreq(ms_iShagFreqSlow),
+    : CTaskComplex(), m_pPunterPed(pPunterPed), m_iLastTimeCarMoving(0),
+      m_iNextTimeToScanForPeds(0), m_iSecondsCounter(0),
+      m_iShaggingFreq(ms_iShagFreqSlow), m_iShagTimeLeft(0),
+      m_bWaitingToStopInSecludedSpot(false), m_bHavingSex(false),
+      m_bHadEnough(false), m_bPedsNearby(false), m_bPedsReallyNear(false),
+      m_bCopNearby(false), m_bFirstTime(true), m_bWaitAfterEnteringCar(true),
       m_bSexCamModeEnabled(false), m_bDoSexAudio(true), m_bAgreedToSex(false),
       m_bNoMoreHealth(false), m_bHavePrintedSecludedMessage(false) {
   REGREF(m_pPunterPed, (CEntity **)&m_pPunterPed);

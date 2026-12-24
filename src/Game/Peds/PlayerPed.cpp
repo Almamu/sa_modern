@@ -741,16 +741,18 @@ void CPlayerPed::SetRealMoveAnim() {
             (pLeft->GetBlendAmount() < 1.0f && pLeft->GetBlendDelta() <= 0.0f))
           pLeft = CAnimManager::BlendAnimation(
               (RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_L, 16.0f);
-        pLeft->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL)) *
-                        PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT / PAD_STICK_RANGE);
+        pLeft->SetSpeed(
+            fabsf((float)GetPadFromPlayer()->AimWeaponLeftRight(NULL)) *
+            PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT / PAD_STICK_RANGE);
       } else {
         if (pRight == NULL || pRight->GetBlendDelta() < 0.0f ||
             (pRight->GetBlendAmount() < 1.0f &&
              pRight->GetBlendDelta() <= 0.0f))
           pRight = CAnimManager::BlendAnimation(
               (RpClump *)m_pRwObject, ANIM_STD_PED, ANIM_STD_TURN_R, 16.0f);
-        pRight->SetSpeed(fabsf(GetPadFromPlayer()->AimWeaponLeftRight(NULL)) *
-                         PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT / PAD_STICK_RANGE);
+        pRight->SetSpeed(
+            fabsf((float)GetPadFromPlayer()->AimWeaponLeftRight(NULL)) *
+            PLAYER_TURN_ON_SPOT_ANIM_SPEED_MULT / PAD_STICK_RANGE);
       }
 
       if (pIdle && pIdle->GetBlendAmount() <= 0.01f)

@@ -51,7 +51,7 @@ void HeapFreeBlockDesc::InsertHeapFreeBlock(HeapFreeBlockDesc *pBlock) {
 HeapFreeBlockDesc *HeapFreeBlockDesc::FindSmallestFreeBlock(int32 size) {
   HeapFreeBlockDesc *pBlock = m_pNextFreeBlock;
 
-  while (pBlock->hb.blockSize < size)
+  while (pBlock->hb.blockSize < (size_t)size)
     pBlock = pBlock->m_pNextFreeBlock;
   return pBlock;
 }
@@ -471,7 +471,7 @@ HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem) {
   if (!pBlock->m_pPrevBlock->isAllocated)
     totalSize += pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc);
 
-  if (totalSize == pBlock->blockSize)
+  if ((size_t)totalSize == pBlock->blockSize)
     return NULL;
 
   pNewBlock = m_startFreeBlock.FindSmallestFreeBlock((int32)pBlock->blockSize);
