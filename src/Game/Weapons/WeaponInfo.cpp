@@ -58,12 +58,8 @@ CWeaponInfo *CWeaponInfo::GetWeaponInfo(eWeaponType WeaponType,
   return &aWeaponInfo[WeaponTypeSlot];
 }
 
-// The switch has no default, so nWeaponIndex has no value there (no weapon in
-// the range reaches it): cl gives the undefined value WeaponType's argument
-// slot, and the dead default's return reloads it (mov eax, [esp + 4]). With
-// `default: nWeaponIndex = WeaponType;` cl switches on a copy in ecx and shares
-// the else's return (40 bytes). The skill stats are from the pistol's (69): the
-// TEC9 uses the micro uzi's and the country rifle the sniper rifle's
+// The skill stats are from the pistol's (69): the TEC9 uses the micro uzi's and
+// the country rifle the sniper rifle's
 int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType) {
   if (WeaponType < WEAPONTYPE_PISTOL || WeaponType > WEAPONTYPE_TEC9)
     return -1;
@@ -78,7 +74,8 @@ int32 CWeaponInfo::GetSkillStatIndex(eWeaponType WeaponType) {
     case WEAPONTYPE_COUNTRYRIFLE:
       nWeaponIndex = WEAPONTYPE_SNIPERRIFLE - WEAPONTYPE_PISTOL;
       break;
-    default:
+    default: // no weapon in the range above WEAPONTYPE_M4 gets here
+      nWeaponIndex = WeaponType - WEAPONTYPE_PISTOL;
       break;
     }
   } else

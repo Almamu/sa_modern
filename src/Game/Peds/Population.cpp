@@ -1256,7 +1256,8 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
     pPed = new CCivilianPed(PedType, PedOcc);
     break;
   default:
-    break;
+    // the player types: PC goes on with pPed unset; no caller passes them
+    return NULL;
   }
 
   pPed->SetPosition(vecPosition);
