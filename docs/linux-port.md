@@ -1577,6 +1577,11 @@ the radio follow. PC's bank and track loaders and its Vorbis decoder are generic
   the radio's track running on, and 0.3 s after the sink (the watcher tries once a second) 23 buffers get their
   sources and the sound plays. The movies' own device still fails without an output, and they play on the monotonic
   clock (below). `ALSOFT_DRIVERS=null` runs the game silently with a device, as before.
+  **The exit doesn't wait on a stuck try** (#5859): with ALSA's PipeWire plugin as the default PCM and no PipeWire
+  running, about one `snd_pcm_open` in a thousand never returns (it waits in `pw_thread_loop_stop`), and the game's
+  exit, which joined the watcher, waited on it forever. The exit now waits at most 2 s for the watcher, then leaves it
+  in the backend with the device, which is never freed. Measured headless with the try sped up: the old exe hung
+  until killed (240 s), the new one exited 2 s after its last frame.
 - **A lost device** (#4427, devA): when the output goes away mid-game (a USB or Bluetooth headset unplugged, HDMI
   off, the sound server's last sink removed), OpenAL Soft disconnects the device (`ALC_CONNECTED` false) and stops
   every source. Until devA the port stayed so: silent until the game was restarted, even once the output was back,
