@@ -948,10 +948,7 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
     pComponent->SetTurnMass(25.0f);
     pComponent->SetAirResistance(0.99f);
     pComponent->SetElasticity(0.1f);
-    // A stand-in for text neither binary can recover (was FAKEMATCH #1075),
-    // accepted as class K by the maintainer (#3296, 2026-11-20). Android's
-    // 0.008f * 10.0f / 0.75f, which cl folds one bit lower, as in
-    // SpawnFlyingComponent
+    // 0.008f * 10.0f / 0.75f, rounded down a bit
     pComponent->SetBuoyancyConstant(0.10666668f);
 
     CObject::nNoTempObjects++;
@@ -1005,10 +1002,6 @@ void CBoat::PruneWakeTrail() {
 
 bool CBoat::IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize,
                                    CBoat **apBoatList) {
-  // Accepted as the original's: RV, PC's own code excludes mobile's form
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3324).
-  // libGTASA's DWARF declares nFoundBoats an int (line 1609); the original
-  // keeps it in bl, and an int is 11 bytes off
   UInt8 nFoundBoats = 0;
   CBoat *pBoat;
   float fRadius;
