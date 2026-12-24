@@ -1888,8 +1888,9 @@ CTask *CTaskComplexWaitForBus::CreateNextSubTask(CPed *pPed) {
     pPed->m_nPedFlags.bDontDragMeOutCar = true;
     pPed->m_nFlags.bRemoveFromWorld = true;
     CPlayerPed *pPlayerPed = FindPlayerPed();
-    if ((pPlayerPed && m_pBus->IsPassenger(pPlayerPed)) ||
-        m_pBus->IsDriver(pPlayerPed))
+    // IsDriver(NULL) is false
+    if (pPlayerPed &&
+        (m_pBus->IsPassenger(pPlayerPed) || m_pBus->IsDriver(pPlayerPed)))
       pPlayerPed->CollectBusFare();
     // Android only breaks. The original returns this case's NULL with its own
     // `xor eax, eax` (shared with the failed new's), not the initialiser's

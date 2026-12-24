@@ -433,7 +433,7 @@ CTask *CTaskComplexExtinguishFires::CreateNextSubTask(CPed *pPed) {
   case CTaskTypes::TASK_SIMPLE_STAND_STILL:
   case CTaskTypes::TASK_SIMPLE_GUN_CTRL:
     pFire = GetNearestFire(pPed);
-    if (pFire == m_pFire) {
+    if (pFire && pFire == m_pFire) { // no fire left: PC dereferenced NULL
       m_pFire->Extinguish();
       m_pFire = NULL;
     }
