@@ -851,11 +851,11 @@ void Render2dStuff() {
   AudioEngine.DisplayRadioStationName();
 
   CHud::Draw();
+  // not PC's: gtasamf's mods' notifications (thirdparty/gtasamf), right after
+  // CHud::Draw returns: on retail PC the same call is an after-hook on it
+  gtasamf_embed_after_hud_draw(RsGlobal.screenWidth, RsGlobal.screenHeight);
 
   CSprite2d::ClearHudAnchor();
-  // not PC's: gtasamf's mods' notifications (thirdparty/gtasamf), after the HUD;
-  // on retail PC an after-hook on CHud::Draw
-  gtasamf_embed_after_hud_draw(RsGlobal.screenWidth, RsGlobal.screenHeight);
   CSpecialFX::Render2DFXs();
   CUserDisplay::OnscnTimer.ProcessForDisplay();
   CMessages::Display(true);

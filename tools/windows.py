@@ -257,7 +257,8 @@ def build(args):
         # the game loop and the game table serve its mods, spec 006)
         if unit.path.endswith(("src/Game/win/osw.cpp", "src/Game/Core/Main.cpp", "src/Game/Core/Pad.cpp",
                                "src/Game/Core/GtasamfUi.cpp", "src/Game/Core/Game.cpp",
-                               "src/Game/Core/GtasamfGame.cpp")):
+                               "src/Game/Core/GtasamfGame.cpp", "src/Game/Control/gangwars.cpp",
+                               "src/Game/Core/zones.cpp")):
             options.includes.append(os.path.join(ROOT, "thirdparty", "gtasamf", "include"))
         # and the build's version and commit for its declared identity
         if unit.path.endswith("src/Game/win/osw.cpp"):

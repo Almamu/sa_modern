@@ -3,16 +3,22 @@
 // nothing) when there's no such thing, and gtasamf then tells the mod so
 #include "GtasamfGame.h"
 
+#include "../Control/carctrl.h"
+#include "../Control/gangwars.h"
 #include "../Control/pickups.h"
 #include "../Control/script.h"
 #include "../Control/stuntjump.h"
 #include "../Control/tag.h"
 #include "../FrontEnd/Radar.h"
 #include "../FrontEnd/hud.h"
+#include "../Peds/Gangs.h"
 #include "../Peds/PlayerPed.h"
+#include "../Text/messages.h"
+#include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
 #include "ModelIndices.h"
 #include "Stats.h"
+#include "Timer.h"
 #include "Wanted.h"
 #include "World.h"
 #include "player.h"
@@ -21,18 +27,22 @@
 #include <map>
 #include <string.h>
 
+// gangwars.cpp's (a file-scope global, as on PC)
+class CAutomobile;
+extern CAutomobile *pDriveByCar;
+
 namespace {
 
 CPlayerPed *GtasamfPlayer() { return FindPlayerPed(); }
 
-int GtasamfPlayerPosition(float out[3]) {
+int GtasamfPlayerPosition(gtasamf_cvector *out) {
   CPlayerPed *ped = GtasamfPlayer();
   if (!ped)
     return 0;
   const CVector &pos = ped->GetPosition();
-  out[0] = pos.x;
-  out[1] = pos.y;
-  out[2] = pos.z;
+  out->x = pos.x;
+  out->y = pos.y;
+  out->z = pos.z;
   return 1;
 }
 
@@ -144,7 +154,7 @@ gtasamf_i32 GtasamfCollectibleCount(gtasamf_i32 kind) {
   return n;
 }
 
-int GtasamfCollectibleGet(gtasamf_i32 kind, gtasamf_i32 i, float out[3],
+int GtasamfCollectibleGet(gtasamf_i32 kind, gtasamf_i32 i, gtasamf_cvector *out,
                           gtasamf_i32 *collected) {
   CVector pos;
   if (i < 0)
@@ -169,9 +179,9 @@ int GtasamfCollectibleGet(gtasamf_i32 kind, gtasamf_i32 i, float out[3],
     pos = pickup->GetCoors();
     *collected = pickup->Type == PICKUP_NONE; // removed once collected
   }
-  out[0] = pos.x;
-  out[1] = pos.y;
-  out[2] = pos.z;
+  out->x = pos.x;
+  out->y = pos.y;
+  out->z = pos.z;
   return 1;
 }
 
@@ -217,10 +227,10 @@ bool GtasamfBlipCreate(GtasamfBlip &b) {
   return true;
 }
 
-gtasamf_i32 GtasamfBlipAdd(const float xyz[3], gtasamf_i32 icon,
+gtasamf_i32 GtasamfBlipAdd(const gtasamf_cvector *at, gtasamf_i32 icon,
                            gtasamf_u32 rgba) {
   GtasamfBlip b;
-  b.pos = CVector(xyz[0], xyz[1], xyz[2]);
+  b.pos = CVector(at->x, at->y, at->z);
   b.icon = icon;
   b.colour = GtasamfIconColour(icon, rgba);
   b.always = false;
@@ -244,8 +254,8 @@ void GtasamfBlipRemake(gtasamf_i32 id, const CVector *pos, int always) {
     gtasamfBlips.erase(it);
 }
 
-void GtasamfBlipMove(gtasamf_i32 id, const float xyz[3]) {
-  CVector pos(xyz[0], xyz[1], xyz[2]);
+void GtasamfBlipMove(gtasamf_i32 id, const gtasamf_cvector *at) {
+  CVector pos(at->x, at->y, at->z);
   GtasamfBlipRemake(id, &pos, -1);
 }
 
@@ -268,9 +278,124 @@ void GtasamfHelpMessage(const char *utf8) {
   CHud::SetHelpMessage(utf8, false, false, false);
 }
 
+// --- the gang-war functions' table (gtasamf runs its own versions of the five
+// while a mod's gang-war policy differs from the game's rules): the game's own
+// statics, and thin calls to the game's own functions with gtasamf's types ---
+static_assert(sizeof(CZone) == 0x20 && sizeof(CZoneInfo) == 0x11,
+              "gtasamf reads CZone and CZoneInfo in PC's layout");
+
+gtasamf_bool8 GTASAMF_CDECL GtasamfIsPlayerOnAMission() {
+  return CTheScripts::IsPlayerOnAMission();
+}
+void GTASAMF_CDECL GtasamfInitSequence(gtasamf_i32 n) {
+  CCarCtrl::InitSequence(n);
+}
+gtasamf_i32 GTASAMF_CDECL GtasamfFindSequenceElement(gtasamf_i32 e) {
+  return CCarCtrl::FindSequenceElement(e);
+}
+float GTASAMF_CDECL GtasamfCalc2DDistanceBetween2Zones(gtasamf_czone *a,
+                                                       gtasamf_czone *b) {
+  return CTheZones::Calc2DDistanceBetween2Zones(reinterpret_cast<CZone *>(a),
+                                                reinterpret_cast<CZone *>(b));
+}
+gtasamf_cvector GTASAMF_CDECL GtasamfFindPlayerCoors(gtasamf_i32 player) {
+  CVector v = FindPlayerCoors(player);
+  gtasamf_cvector out = {v.x, v.y, v.z};
+  return out;
+}
+gtasamf_czone_info *GTASAMF_CDECL GtasamfGetZoneInfo(const gtasamf_cvector *at,
+                                                     gtasamf_czone **zone) {
+  CVector pos(at->x, at->y, at->z);
+  return reinterpret_cast<gtasamf_czone_info *>(CTheZones::GetZoneInfo(
+      &pos, reinterpret_cast<CZone **>(zone)));
+}
+gtasamf_bool8 GTASAMF_CDECL
+GtasamfCanPlayerStartAGangWarHere(gtasamf_czone_info *info) {
+  return CGangWars::CanPlayerStartAGangWarHere(
+      reinterpret_cast<CZoneInfo *>(info));
+}
+float GTASAMF_CDECL GtasamfGetStatValue(gtasamf_u16 index) {
+  return CStats::GetStatValue(index);
+}
+void GTASAMF_CDECL GtasamfSetStatValue(gtasamf_u16 index, float value) {
+  CStats::SetStatValue(index, value);
+}
+char *GTASAMF_CDECL GtasamfTextGet(const char *key) { return TheText.Get(key); }
+void GTASAMF_CDECL GtasamfAddMessage(char *text, gtasamf_u32 duration,
+                                     gtasamf_u16 flag, gtasamf_bool8 brief) {
+  CMessages::AddMessage(text, duration, flag, brief != 0);
+}
+void GTASAMF_CDECL GtasamfAddToPreviousBriefArray(char *text, gtasamf_i32 n1,
+                                                  gtasamf_i32 n2, gtasamf_i32 n3,
+                                                  gtasamf_i32 n4, gtasamf_i32 n5,
+                                                  gtasamf_i32 n6, char *string) {
+  CMessages::AddToPreviousBriefArray(text, n1, n2, n3, n4, n5, n6, string);
+}
+void GTASAMF_CDECL GtasamfClearTheStreets() { CGangWars::ClearTheStreets(); }
+void GTASAMF_CDECL GtasamfTellGangMembersTo(gtasamf_i32 command) {
+  CGangWars::TellGangMembersTo(command);
+}
+
+gtasamf_embed_gang_wars GtasamfGangWarsTable() {
+  gtasamf_embed_gang_wars t;
+  memset(&t, 0, sizeof t);
+  t.struct_size = sizeof t;
+  t.NavigationZoneArray =
+      reinterpret_cast<gtasamf_czone *>(CTheZones::NavigationZoneArray);
+  t.TotalNumberOfNavigationZones = &CTheZones::TotalNumberOfNavigationZones;
+  t.ZoneInfoArray =
+      reinterpret_cast<gtasamf_czone_info *>(CTheZones::ZoneInfoArray);
+  t.TotalNumberOfZoneInfos = &CTheZones::TotalNumberOfZoneInfos;
+  t.bCanTriggerGangWarWhenOnAMission = reinterpret_cast<gtasamf_bool8 *>(
+      &CGangWars::bCanTriggerGangWarWhenOnAMission);
+  t.Provocation = &CGangWars::Provocation;
+  t.NumSpecificZones = &CGangWars::NumSpecificZones;
+  t.aSpecificZones = CGangWars::aSpecificZones;
+  t.Gang1 = &CGangWars::Gang1;
+  t.Gang2 = &CGangWars::Gang2;
+  t.pZoneInfoToFightOver =
+      reinterpret_cast<gtasamf_czone_info **>(&CGangWars::pZoneInfoToFightOver);
+  t.pZoneToFightOver =
+      reinterpret_cast<gtasamf_czone **>(&CGangWars::pZoneToFightOver);
+  t.PointOfAttack = reinterpret_cast<gtasamf_cvector *>(&CGangWars::PointOfAttack);
+  t.CoorsOfPlayerAtStartOfWar =
+      reinterpret_cast<gtasamf_cvector *>(&CGangWars::CoorsOfPlayerAtStartOfWar);
+  t.Difficulty = &CGangWars::Difficulty;
+  t.TerritoryUnderControlPercentage = &CGangWars::TerritoryUnderControlPercentage;
+  t.State = &CGangWars::State;
+  t.State2 = &CGangWars::State2;
+  t.TimeStarted = &CGangWars::TimeStarted;
+  t.WarFerocity = &CGangWars::WarFerocity;
+  t.bTrainingMission =
+      reinterpret_cast<gtasamf_bool8 *>(&CGangWars::bTrainingMission);
+  t.pDriveByCar = reinterpret_cast<gtasamf_cautomobile **>(&pDriveByCar);
+  t.GangRatings = CGangWars::GangRatings;
+  t.GangRatingStrength = CGangWars::GangRatingStrength;
+  t.gaGangColoursR = gaGangColoursR;
+  t.gaGangColoursG = gaGangColoursG;
+  t.gaGangColoursB = gaGangColoursB;
+  t.m_snTimeInMilliseconds = &CTimer::m_snTimeInMilliseconds;
+  t.IsPlayerOnAMission = GtasamfIsPlayerOnAMission;
+  t.InitSequence = GtasamfInitSequence;
+  t.FindSequenceElement = GtasamfFindSequenceElement;
+  t.Calc2DDistanceBetween2Zones = GtasamfCalc2DDistanceBetween2Zones;
+  t.FindPlayerCoors = GtasamfFindPlayerCoors;
+  t.GetZoneInfo = GtasamfGetZoneInfo;
+  t.CanPlayerStartAGangWarHere = GtasamfCanPlayerStartAGangWarHere;
+  t.GetStatValue = GtasamfGetStatValue;
+  t.SetStatValue = GtasamfSetStatValue;
+  t.text_get = GtasamfTextGet;
+  t.AddMessage = GtasamfAddMessage;
+  t.AddToPreviousBriefArray = GtasamfAddToPreviousBriefArray;
+  t.ClearTheStreets = GtasamfClearTheStreets;
+  t.TellGangMembersTo = GtasamfTellGangMembersTo;
+  return t;
+}
+
 } // namespace
 
 const gtasamf_embed_game *GtasamfGameTable() {
+  static const gtasamf_embed_gang_wars gangWars = GtasamfGangWarsTable();
   static const gtasamf_embed_game table = {sizeof(gtasamf_embed_game),
                                            GtasamfPlayerPosition,
                                            GtasamfPlayerStatus,
@@ -285,6 +410,7 @@ const gtasamf_embed_game *GtasamfGameTable() {
                                            GtasamfBlipMove,
                                            GtasamfBlipAlwaysVisible,
                                            GtasamfBlipRemove,
-                                           GtasamfHelpMessage};
+                                           GtasamfHelpMessage,
+                                           &gangWars};
   return &table;
 }
