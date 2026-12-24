@@ -225,6 +225,8 @@ EmuShader::EmuShader(unsigned int flags) {
   RQShader::BuildSource(flags, &pixelSource, &vertexSource);
   pCodeHash = HashString(pixelSource);
   vCodeHash = HashString(vertexSource);
+  // the build command takes the copies (RQ_Command_rqBuildShader frees them)
+  // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
   shader = RQCreateShader(strdup(pixelSource), strdup(vertexSource), flags);
   ownsShader = true;
   RegisterShader(flags);
@@ -233,6 +235,8 @@ EmuShader::EmuShader(unsigned int flags) {
 EmuShader::EmuShader(const char *pCode, const char *vCode) {
   programFlags = 0;
   nextShader = NULL;
+  // the build command takes the copies (RQ_Command_rqBuildShader frees them)
+  // NOLINTNEXTLINE(clang-analyzer-unix.Malloc)
   shader = RQCreateShader(strdup(pCode), strdup(vCode), 0xffffffff);
   ownsShader = true;
 }

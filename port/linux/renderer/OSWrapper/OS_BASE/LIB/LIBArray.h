@@ -182,6 +182,8 @@ template <typename Type> void OSArray<Type>::Realloc(unsigned int newSize) {
   Type *newPtr = (Type *)malloc(newSize * sizeof(Type));
 
   if (dataPtr) {
+    // an array of pointers copied, not a cast
+    // NOLINTNEXTLINE(bugprone-bitwise-pointer-cast)
     memcpy(newPtr, dataPtr, numEntries * sizeof(Type));
     free(dataPtr);
   }

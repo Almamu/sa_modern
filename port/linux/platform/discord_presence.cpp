@@ -603,8 +603,10 @@ static char MissionTitle[DISCORD_TEXT_SIZE *
 // its ~x~ formatting
 static void GxtToUtf8(const char *text, char *out, size_t outSize) {
   size_t used = 0;
-  if (!text)
-    text = "";
+  if (!text) {
+    out[0] = 0;
+    return;
+  }
   for (const unsigned char *p = (const unsigned char *)text;
        *p && used + 4 < outSize; p++) {
     unsigned code = 0;

@@ -469,14 +469,21 @@ static std::string ReadFile(const std::string &path) {
     return "<none>";
   char buffer[4096];
   size_t length;
-  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0)
+  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0) {
     text.append(buffer, length);
+    if (length < sizeof(buffer)) // the end, or an error
+      break;
+  }
   fclose(file);
   return text;
 }
 
 static void WriteFile(const std::string &path, const std::string &text) {
   FILE *file = fopen(path.c_str(), "wb");
+  if (!file) {
+    fprintf(stderr, "can't write %s\n", path.c_str());
+    exit(1);
+  }
   fwrite(text.data(), 1, text.size(), file);
   fclose(file);
 }

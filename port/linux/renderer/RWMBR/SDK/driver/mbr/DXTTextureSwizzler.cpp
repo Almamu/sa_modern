@@ -418,8 +418,10 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width,
   // Sizes that aren't multiples of 4 (mips under 4 pixels a side) decode into a
   // scratch image at least 4x4 first
   if (width % 4 != 0 || height % 4 != 0) {
-    pitch = Max<unsigned int>(width, 4);
-    startPixel = (u2 *)malloc(Max<unsigned int>(height, 4) * pitch * 2);
+    // whole blocks: the width and height rounded up to 4 (4 for a mip under
+    // 4, as before; a size like 6 overran the scratch image)
+    pitch = (width + 3) & ~3u;
+    startPixel = (u2 *)malloc(((height + 3) & ~3u) * pitch * 2);
     newPixel = startPixel;
   } else {
     pitch = width;
@@ -547,12 +549,17 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width,
     break;
 
   default:
+    // (an unknown format: the buffers were leaked)
+    free(startPixel);
+    free(newData);
     return NULL;
   }
 
   if (width % 4 != 0 || height % 4 != 0) {
     for (u4 y = 0; y < height; y++) {
       for (u4 x = 0; x < width; x++) {
+        // the blocks wrote all of the scratch image
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         newData[y * width + x] = startPixel[y * pitch + x];
       }
     }
@@ -579,8 +586,10 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width,
   u4 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);
 
   if (width % 4 != 0 || height % 4 != 0) {
-    pitch = Max<unsigned int>(width, 4);
-    startPixel = (u4 *)malloc(Max<unsigned int>(height, 4) * pitch * 4);
+    // whole blocks: the width and height rounded up to 4 (4 for a mip under
+    // 4, as before; a size like 6 overran the scratch image)
+    pitch = (width + 3) & ~3u;
+    startPixel = (u4 *)malloc(((height + 3) & ~3u) * pitch * 4);
     newPixel = startPixel;
   } else {
     pitch = width;
@@ -704,12 +713,17 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width,
     break;
 
   default:
+    // (an unknown format: the buffers were leaked)
+    free(startPixel);
+    free(newData);
     return NULL;
   }
 
   if (width % 4 != 0 || height % 4 != 0) {
     for (u4 y = 0; y < height; y++) {
       for (u4 x = 0; x < width; x++) {
+        // the blocks wrote all of the scratch image
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         newData[y * width + x] = startPixel[y * pitch + x];
       }
     }
@@ -851,7 +865,9 @@ void wrapped_glCompressedTexImage2D(GLenum target, GLint level,
     break;
 
   case STF_ATC: {
-    GLenum newFormat;
+    // (a format the swizzler doesn't know is uploaded as it is: newFormat was
+    // left unset)
+    GLenum newFormat = internalformat;
 
     dxtSwizzler_InlineSwizzleATC(internalformat, width, height, data,
                                  newFormat);
