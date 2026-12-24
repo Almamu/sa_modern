@@ -1144,7 +1144,7 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand) {
     CollectParameters(2);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     LatestCmpFlagResult = false;
-    if (pPed->GetModelIndex() == ScriptParams[1])
+    if (pPed->GetModelIndex() == (uint32)ScriptParams[1])
       LatestCmpFlagResult = true;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;

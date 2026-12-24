@@ -1437,7 +1437,8 @@ void CWaterLevel::RenderWater() {
 
   static Int32 Mode;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)nWaterTextureAddress);
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
+                   (void *)(intptr_t)nWaterTextureAddress);
 
   static float Sh1;
 
@@ -3585,6 +3586,8 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
   case BEACHTOY_BEACHTOWEL04:
     ModelIndex = MI_BEACHTOWEL04;
     bObjectStatic = true;
+    break;
+  default:
     break;
   }
 

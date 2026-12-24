@@ -369,6 +369,8 @@ void CPhoneInfo::Update() {
         ms_aPhone[i].pEntity->UpdateRwMatrix();
         ms_aPhone[i].pEntity->UpdateRwFrame();
         break;
+      default:
+        break;
       }
 
       DistSqr = (TheCamera.GetPosition().x - ms_aPhone[i].vecPosition.x) *

@@ -2616,7 +2616,8 @@ void CBike::Render() {
     DoHeadLightBeam(0, m_LeanMatrix, true);
   }
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)alphaTestRef);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(intptr_t)alphaTestRef);
 }
 
 int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {

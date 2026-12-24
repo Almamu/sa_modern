@@ -394,7 +394,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -422,7 +422,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -450,7 +450,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -478,7 +478,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -506,7 +506,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -534,7 +534,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                              SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
         switch (AESoundManager.AreSoundsPlayingInBankSlot(
             SND_BANK_SLOT_FOOTSTEPS_PLAYER)) {
-        case AE_SOUND_VIRTUALLY_PLAYING:;
+        case AE_SOUND_VIRTUALLY_PLAYING:
         case AE_SOUND_PHYSICALLY_PLAYING:
           AESoundManager.CancelSoundsInBankSlot(SND_BANK_SLOT_FOOTSTEPS_PLAYER,
                                                 false);
@@ -748,6 +748,8 @@ void CAEPedAudioEntity::HandlePedSwing(tAudioEvent AudioEvent,
     fSwingVolumeOffset = -6.0f;
     SwingSoundID = SND_GENRL_WEAPONS_WEAPON_SWIPE_FIST;
     fSwingFrequencyScaling = 0.84f;
+    break;
+  default:
     break;
   }
 

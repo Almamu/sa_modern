@@ -940,7 +940,7 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
       if (pVehicle) {
         if (pVehicle->GetVehicleAppearance() == APR_CAR ||
             pVehicle->GetVehicleAppearance() == APR_BIKE) {
-          if ((pVehicle->GetModelIndex() == ScriptParams[4] ||
+          if ((pVehicle->GetModelIndex() == (uint32)ScriptParams[4] ||
                ScriptParams[4] < 0) &&
               pVehicle->CanBeDeleted()) {
             if (pVehicle->IsWithinArea(

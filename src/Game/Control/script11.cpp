@@ -988,7 +988,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CWorld::FindObjectsInRange(CVector(NewX, NewY, NewZ), Radius, true,
                                &NumOfEntities, SCRIPT_MAX_ENTITIES_FOUND,
                                pEntityArray, false, false, false, true, false);
-    for (loop = 0; loop < NumOfEntities; loop++) {
+    for (loop = 0; loop < (UInt32)NumOfEntities; loop++) {
       pObj = (CObject *)pEntityArray[loop];
       if (pObj->GetIsTypeObject() && pObj->m_nObjectFlags.bIsStealable) {
         ObjPos = pObj->GetPosition();
@@ -1765,7 +1765,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     while ((i--) && !LatestCmpFlagResult) {
       pObject = ObjPool.GetSlot(i);
       if (pObject && pObject->m_nObjectFlags.bHasBeenShattered &&
-          pObject->GetModelIndex() == ModelIndex) {
+          pObject->GetModelIndex() == (uint32)ModelIndex) {
         vecDiff = TempCoors - pObject->GetPosition();
         if (vecDiff.Magnitude() <= fRadius) {
           LatestCmpFlagResult = TRUE;

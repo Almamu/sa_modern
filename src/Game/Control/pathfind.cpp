@@ -2793,7 +2793,8 @@ void CPathFind::RemoveInterior(UInt32 ID) {
                 CNodeAddress TestNode =
                     pAdjacentNodes[Region][pNode->IndexAdjacentNodes + C];
 
-                if (TestNode.GetRegion() == Slot + NUM_PATH_MAP_AREAS) {
+                if (TestNode.GetRegion() ==
+                    (UInt32)(Slot + NUM_PATH_MAP_AREAS)) {
                   // the original shifts the region pointers, not the region's
                   // adjacent nodes
                   for (Int32 Clear = C; Clear < pNode->NumberAdjNodes - 1;

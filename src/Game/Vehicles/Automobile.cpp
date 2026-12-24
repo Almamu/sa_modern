@@ -1861,6 +1861,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
 
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_BONNET:
         if (nDamageChoices == 0 || (nDamageChoices & DAMAGE_CHOICE_BONNET)) {
@@ -1870,6 +1871,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         }
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_FRONTLEFTWING:
         if (nDamageChoices == 0 ||
@@ -1880,6 +1882,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         }
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_FRONTRIGHTWING:
         if (nDamageChoices == 0 ||
@@ -1890,6 +1893,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         }
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_WINDSCREEN:
         if (nDamageChoices == 0 ||
@@ -1924,6 +1928,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
 
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_TRUNK:
         if (nDamageChoices == 0 || (nDamageChoices & DAMAGE_CHOICE_BOOT)) {
@@ -1933,6 +1938,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         }
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_REARLEFTDOOR:
         if (nDamageChoices == 0 ||
@@ -1943,6 +1949,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         }
         if (nDamageChoices == 0)
           break;
+        [[fallthrough]];
 
       case COLPOINT_PIECETYPE_REARRIGHTDOOR:
         if (nDamageChoices == 0 ||
@@ -3171,19 +3178,19 @@ void CAutomobile::ProcessControl() {
       bSkipPhysics = false;
       m_nNoOfStaticFrames = 0;
     } else if (GetModelIndex() == MODEL_VORTEX ||
-               CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT) &&
-                   ((m_aWheelRatios[FRONT_LEFT_WHEEL] < 1.0f &&
-                     m_aWheelColPoints[FRONT_LEFT_WHEEL].GetSurfaceTypeB() ==
-                         SURFACE_TYPE_WATER_SHALLOW) ||
-                    (m_aWheelRatios[REAR_LEFT_WHEEL] < 1.0f &&
-                     m_aWheelColPoints[REAR_LEFT_WHEEL].GetSurfaceTypeB() ==
-                         SURFACE_TYPE_WATER_SHALLOW) ||
-                    (m_aWheelRatios[FRONT_RIGHT_WHEEL] < 1.0f &&
-                     m_aWheelColPoints[FRONT_RIGHT_WHEEL].GetSurfaceTypeB() ==
-                         SURFACE_TYPE_WATER_SHALLOW) ||
-                    (m_aWheelRatios[REAR_RIGHT_WHEEL] < 1.0f &&
-                     m_aWheelColPoints[REAR_RIGHT_WHEEL].GetSurfaceTypeB() ==
-                         SURFACE_TYPE_WATER_SHALLOW))) {
+               (CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT) &&
+                ((m_aWheelRatios[FRONT_LEFT_WHEEL] < 1.0f &&
+                  m_aWheelColPoints[FRONT_LEFT_WHEEL].GetSurfaceTypeB() ==
+                      SURFACE_TYPE_WATER_SHALLOW) ||
+                 (m_aWheelRatios[REAR_LEFT_WHEEL] < 1.0f &&
+                  m_aWheelColPoints[REAR_LEFT_WHEEL].GetSurfaceTypeB() ==
+                      SURFACE_TYPE_WATER_SHALLOW) ||
+                 (m_aWheelRatios[FRONT_RIGHT_WHEEL] < 1.0f &&
+                  m_aWheelColPoints[FRONT_RIGHT_WHEEL].GetSurfaceTypeB() ==
+                      SURFACE_TYPE_WATER_SHALLOW) ||
+                 (m_aWheelRatios[REAR_RIGHT_WHEEL] < 1.0f &&
+                  m_aWheelColPoints[REAR_RIGHT_WHEEL].GetSurfaceTypeB() ==
+                      SURFACE_TYPE_WATER_SHALLOW)))) {
       bSkipPhysics = false;
       m_nNoOfStaticFrames = 0;
     }
@@ -3797,20 +3804,19 @@ void CAutomobile::ProcessControl() {
                 m_aRatioHistory[FRONT_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT ||
                 m_aRatioHistory[REAR_RIGHT_WHEEL] < BILLS_EXTENSION_LIMIT) {
               if (GetModelIndex() == MODEL_VORTEX ||
-                  CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT) &&
-                      ((m_aRatioHistory[FRONT_LEFT_WHEEL] < 1.0f &&
-                        m_aWheelColPoints[FRONT_LEFT_WHEEL].GetSurfaceTypeB() ==
-                            SURFACE_TYPE_WATER_SHALLOW) ||
-                       (m_aRatioHistory[REAR_LEFT_WHEEL] < 1.0f &&
-                        m_aWheelColPoints[REAR_LEFT_WHEEL].GetSurfaceTypeB() ==
-                            SURFACE_TYPE_WATER_SHALLOW) ||
-                       (m_aRatioHistory[FRONT_RIGHT_WHEEL] < 1.0f &&
-                        m_aWheelColPoints[FRONT_RIGHT_WHEEL]
-                                .GetSurfaceTypeB() ==
-                            SURFACE_TYPE_WATER_SHALLOW) ||
-                       (m_aRatioHistory[REAR_RIGHT_WHEEL] < 1.0f &&
-                        m_aWheelColPoints[REAR_RIGHT_WHEEL].GetSurfaceTypeB() ==
-                            SURFACE_TYPE_WATER_SHALLOW))) {
+                  (CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT) &&
+                   ((m_aRatioHistory[FRONT_LEFT_WHEEL] < 1.0f &&
+                     m_aWheelColPoints[FRONT_LEFT_WHEEL].GetSurfaceTypeB() ==
+                         SURFACE_TYPE_WATER_SHALLOW) ||
+                    (m_aRatioHistory[REAR_LEFT_WHEEL] < 1.0f &&
+                     m_aWheelColPoints[REAR_LEFT_WHEEL].GetSurfaceTypeB() ==
+                         SURFACE_TYPE_WATER_SHALLOW) ||
+                    (m_aRatioHistory[FRONT_RIGHT_WHEEL] < 1.0f &&
+                     m_aWheelColPoints[FRONT_RIGHT_WHEEL].GetSurfaceTypeB() ==
+                         SURFACE_TYPE_WATER_SHALLOW) ||
+                    (m_aRatioHistory[REAR_RIGHT_WHEEL] < 1.0f &&
+                     m_aWheelColPoints[REAR_RIGHT_WHEEL].GetSurfaceTypeB() ==
+                         SURFACE_TYPE_WATER_SHALLOW)))) {
                 m_nNoOfStaticFrames = 0;
               } else {
                 m_vecMoveSpeed = CVector(0.0f, 0.0f, 0.0f);
@@ -3972,7 +3978,7 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags) {
 
     if (CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle == this)
       bPlayerRemote = true;
-    // fall through
+    [[fallthrough]];
   case STATUS_PLAYER: {
     if (!bPlayerRemote &&
         (pDriver == NULL || pDriver->GetPedState() == PED_EXIT_CAR ||
@@ -4892,7 +4898,7 @@ void CAutomobile::PreRender() {
 
     // the original compares the model index with -2 (no model has that index;
     // why is unknown)
-    if (GetModelIndex() != -2 && GetModelIndex() != MODEL_VORTEX &&
+    if (GetModelIndex() != (uint32)-2 && GetModelIndex() != MODEL_VORTEX &&
         GetModelIndex() != MODEL_RCBANDIT) {
       if (GetStatus() == STATUS_SIMPLE) {
         const float WHEEL_SCALE = 1.5f;
@@ -5249,7 +5255,7 @@ void CAutomobile::PreRender() {
   // Rhino has lights. PC leaves it out here and in Render (a III and Vice City
   // leftover, as SilentPatch has it), though SA's Rhino model has its
   // headlights and taillights positions: it got no lights, coronas or beams
-  if (GetModelIndex() != MODEL_RCBANDIT && GetModelIndex() != -2 &&
+  if (GetModelIndex() != MODEL_RCBANDIT && GetModelIndex() != (uint32)-2 &&
       !m_nVehicleFlags.bIsRCVehicle && GetVehicleAppearance() != APR_HELI) {
     if (GetModelIndex() == MODEL_COMBINE || GetModelIndex() == MODEL_QUAD)
       DoVehicleLights(GetMatrix(), 0);
@@ -5751,11 +5757,12 @@ void CAutomobile::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)alphaTestRef);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)alphaTestRef);
 
   // Fix from SilentPatch (MIT, by Silent, contributed by rx): the Rhino's
   // headlight beams, as in PreRender
-  if (GetModelIndex() != MODEL_RCBANDIT && GetModelIndex() != -2 &&
+  if (GetModelIndex() != MODEL_RCBANDIT && GetModelIndex() != (uint32)-2 &&
       !m_nVehicleFlags.bIsRCVehicle && GetVehicleAppearance() != APR_HELI) {
     if (m_bLightOnFR) {
       DoHeadLightBeam(0, GetMatrix(), true);
@@ -8014,6 +8021,7 @@ void CAutomobile::PopBootUsingPhysics() {
   switch (Damage.GetDoorStatus(BOOT)) {
   case DT_DOOR_INTACT:
     Damage.SetDoorStatus(BOOT, DT_DOOR_SWINGING_FREE);
+    [[fallthrough]];
   case DT_DOOR_BASHED:
     Damage.SetDoorStatus(BOOT, DT_DOOR_BASHED_AND_SWINGING_FREE);
     break;
@@ -8439,7 +8447,9 @@ void CAutomobile::ProcessSuspension() {
 // frame being 2.0 of time step
 #define BURNOUT_PUSH_PER_TIME_STEP 0.5f
 // PC's is compiled without optimisation
+#ifdef _MSC_VER
 #pragma optimize("", off)
+#endif
 void CAutomobile::ProcessCarWheelPair(int32 nWheel1, int32 nWheel2,
                                       float fSteerAngle, CVector *aWheelSpeeds,
                                       CVector *aWheelOffsets,
@@ -8719,7 +8729,9 @@ void CAutomobile::ProcessCarWheelPair(int32 nWheel1, int32 nWheel2,
     }
   }
 }
+#ifdef _MSC_VER
 #pragma optimize("", on)
+#endif
 
 float CAutomobile::GetCarRoll() {
   float fRoll = GetMatrix().GetRight().Magnitude2D();

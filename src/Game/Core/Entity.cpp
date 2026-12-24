@@ -800,8 +800,7 @@ void CEntity::PreRender() {
         BuildWindSockMatrix();
       }
     }
-    // fall through: objects can be traffic lights and street lights too
-
+    [[fallthrough]]; // objects can be traffic lights and street lights too
   case ENTITY_TYPE_DUMMY:
     if (m_nModelIndex == MI_TRAFFICLIGHTS) {
       CTrafficLights::DisplayActualLight(this);
@@ -909,7 +908,8 @@ void CEntity::Render() {
   RenderEffects();
 
   if (GetModelIndex() == MI_JELLYFISH || GetModelIndex() == MI_JELLYFISH01)
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)currAlphaRef);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(uintptr_t)currAlphaRef);
 
   m_nFlags.bImBeingRendered = false;
 }
@@ -1272,7 +1272,7 @@ static RpAtomic *SetAtomicAlpha(RpAtomic *pAtomic, void *data) {
   RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
   uint32 flags = RpGeometryGetFlags(pGeom);
   RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
-  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)nAlpha);
+  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
   return pAtomic;
 }
 
@@ -1281,11 +1281,11 @@ void CEntity::SetRwObjectAlpha(int32 nAlpha) {
   if (pRwObject) {
     switch (RwObjectGetType(pRwObject)) {
     case rpATOMIC:
-      SetAtomicAlpha((RpAtomic *)pRwObject, (void *)nAlpha);
+      SetAtomicAlpha((RpAtomic *)pRwObject, (void *)(intptr_t)nAlpha);
       break;
     case rpCLUMP:
       RpClumpForAllAtomics((RpClump *)pRwObject, SetAtomicAlpha,
-                           (void *)nAlpha);
+                           (void *)(intptr_t)nAlpha);
       break;
     }
   }

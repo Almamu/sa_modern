@@ -5658,6 +5658,7 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle) {
       }
       // fall through: the plane manoeuvres only time out here; the mission
       // still steers
+      [[fallthrough]];
     default:
       SteerAICarWithPhysics_OnlyMission(pVehicle, &SteerAngle, &GasPedal,
                                         &BrakePedal, &HandBrake);
@@ -7218,7 +7219,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
   while (Dist < 10.0f || NextDist < Dist) {
     CVehicleRecording::PlaybackIndex[Recording] +=
         sizeof(CVehicleStateEachFrame);
-    if (CVehicleRecording::PlaybackIndex[Recording] >=
+    if ((size_t)CVehicleRecording::PlaybackIndex[Recording] >=
         CVehicleRecording::PlaybackBufferSize[Recording] -
             sizeof(CVehicleStateEachFrame)) {
       CVehicleRecording::StopPlaybackWithIndex(Recording);
@@ -7270,7 +7271,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
       CMaths::Sqrt(pVehState->GetSpeedX() * pVehState->GetSpeedX() +
                    pVehState->GetSpeedY() * pVehState->GetSpeedY());
 
-  if (CVehicleRecording::PlaybackIndex[Recording] <=
+  if ((size_t)CVehicleRecording::PlaybackIndex[Recording] <=
       RECORDING_START_FRAMES * sizeof(CVehicleStateEachFrame)) {
     RecordingSpeed = MAX(RecordingSpeed, RECORDING_START_MIN_SPEED);
   }

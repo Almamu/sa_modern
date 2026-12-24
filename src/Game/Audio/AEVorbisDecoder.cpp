@@ -86,7 +86,9 @@ int vorbisSeekCB(void *datasource, ogg_int64_t offset, int whence) {
   return ((CAEDataStream *)datasource)->Seek((long)offset, whence);
 }
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4715)
+#endif
 // the original returns nothing after the close: its result is what Close leaves
 // in eax
 int vorbisCloseCB(void *datasource) {

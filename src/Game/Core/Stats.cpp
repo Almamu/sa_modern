@@ -735,7 +735,7 @@ Int32 CStats::ConstructStatLine(Int32 LineID, uint8 CurrentCategory) {
             Int32 LeastFavoriteGang = 0;
             Int32 LeastFavoriteGangCount = 0;
             for (int32 C = PEDTYPE_GANG1; C < PEDTYPE_GANG9; C++) {
-              if (PedsKilledOfThisType[C] > LeastFavoriteGangCount) {
+              if (PedsKilledOfThisType[C] > (UInt32)LeastFavoriteGangCount) {
                 LeastFavoriteGang = C;
                 LeastFavoriteGangCount = PedsKilledOfThisType[C];
               }

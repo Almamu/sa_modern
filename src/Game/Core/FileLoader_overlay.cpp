@@ -342,6 +342,8 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
       case LOADING_TXDPARENTS:
         LoadTXDParent(pLine);
         break;
+      default:
+        break;
       }
       if (index != -1) {
         if (index > maxIndex)
@@ -406,6 +408,8 @@ void CFileLoader::ReloadPaths(const char *pFilename) {
             if (pathNode == PATH_FILE_NODES_PER_PATH)
               pathNode = -1;
           }
+          break;
+        default:
           break;
         }
       }
@@ -1129,7 +1133,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   }
 
   // extra: the related IPLs' instances SetupRelatedIpls put after this file's
-  for (i = 0; i < gNumLoadedBuildings + extra; i++) {
+  for (i = 0; (uint32)i < gNumLoadedBuildings + extra; i++) {
     if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings) {
       if (i >= gNumLoadedBuildings)
         CColAccel::addIPLEntity(gpLoadedBuildings, gNumLoadedBuildings, i);
@@ -1308,7 +1312,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload) {
       } else {
         bFound = false;
         loop = 0;
-        while (loop < nObjectIndex && !bFound) {
+        while (loop < (UInt32)nObjectIndex && !bFound) {
           if ((ms_aObjectInfo[nObjectIndex].m_fMass ==
                ms_aObjectInfo[loop].m_fMass) &&
               (ms_aObjectInfo[nObjectIndex].m_fTurnMass ==
@@ -2180,6 +2184,8 @@ void CFileLoader::LoadScene(const char *pFilename) {
         case LOADING_TIMECYCLEMODS:
           LoadTimeCyclesModifier(pLine);
           break;
+        default:
+          break;
         }
 
         // "path" sections aren't read here: the first line of one ends the
@@ -2567,6 +2573,8 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         }
         break;
       }
+      default:
+        break;
       }
     }
   }

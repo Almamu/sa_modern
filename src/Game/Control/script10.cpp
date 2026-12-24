@@ -387,7 +387,8 @@ void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity,
   while ((loop < NUM_SCRIPT_BRAINS) && (!bFound)) {
     bMatch = false;
     if ((ScriptBrainArray[loop].TypeOfBrain == BrainType) &&
-        (ScriptBrainArray[loop].RandomPedData.PedModelOrPedGeneratorIndex ==
+        ((uint32)ScriptBrainArray[loop]
+             .RandomPedData.PedModelOrPedGeneratorIndex ==
          pNewEntity->GetModelIndex())) {
       bMatch = true;
     }
@@ -1290,7 +1291,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
         if (pVehicle->GetVehicleAppearance() == APR_CAR ||
             pVehicle->GetVehicleAppearance() == APR_BIKE) {
           if (!pVehicle->GetIsLawEnforcer()) {
-            if ((pVehicle->GetModelIndex() == ScriptParams[4] ||
+            if ((pVehicle->GetModelIndex() == (uint32)ScriptParams[4] ||
                  ScriptParams[4] < 0) &&
                 pVehicle->CanBeDeleted()) {
               TempVec = pVehicle->GetPosition();

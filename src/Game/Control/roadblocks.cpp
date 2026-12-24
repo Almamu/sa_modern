@@ -424,7 +424,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
   if (bGangRoadBlock) {
     ModelIndex = CPopulation::PickRiotRoadBlockCar();
 
-    if (ModelIndex == -1) {
+    if (ModelIndex == (UInt32)-1) {
       return;
     }
   } else {

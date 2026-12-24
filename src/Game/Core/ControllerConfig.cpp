@@ -374,37 +374,45 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
     case JOYBUTTON_SIXTEEN:
       SetControllerKeyAssociatedWithAction(CONVERSATION_NO, JOYBUTTON_SIXTEEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FIFTHTEEN:
       SetControllerKeyAssociatedWithAction(GROUP_CONTROL_BWD,
                                            JOYBUTTON_FIFTHTEEN, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_RADIO_STATION_DOWN,
                                            JOYBUTTON_FIFTHTEEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FOURTEEN:
       SetControllerKeyAssociatedWithAction(CONVERSATION_YES, JOYBUTTON_FOURTEEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_THIRTEEN:
       SetControllerKeyAssociatedWithAction(GROUP_CONTROL_FWD,
                                            JOYBUTTON_THIRTEEN, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_RADIO_STATION_UP,
                                            JOYBUTTON_THIRTEEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_TWELVE:
     case JOYBUTTON_ELEVEN:
       SetControllerKeyAssociatedWithAction(PED_LOOKBEHIND, JOYBUTTON_ELEVEN,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(TOGGLE_SUBMISSIONS, JOYBUTTON_ELEVEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_TEN:
       SetControllerKeyAssociatedWithAction(VEHICLE_HORN, JOYBUTTON_TEN,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_DUCK, JOYBUTTON_TEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_NINE:
       SetControllerKeyAssociatedWithAction(CAMERA_CHANGE_VIEW_ALL_SITUATIONS,
                                            JOYBUTTON_NINE, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_EIGHT:
       SetControllerKeyAssociatedWithAction(VEHICLE_HANDBRAKE, JOYBUTTON_EIGHT,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_LOCK_TARGET, JOYBUTTON_EIGHT,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_SEVEN:
       SetControllerKeyAssociatedWithAction(PED_ANSWER_PHONE, JOYBUTTON_SEVEN,
                                            JOY_STICK);
@@ -412,16 +420,19 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_FIREWEAPON_ALT,
                                            JOYBUTTON_SEVEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_SIX:
       SetControllerKeyAssociatedWithAction(PED_CYCLE_WEAPON_RIGHT,
                                            JOYBUTTON_SIX, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_LOOKRIGHT, JOYBUTTON_SIX,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FIVE:
       SetControllerKeyAssociatedWithAction(PED_CYCLE_WEAPON_LEFT,
                                            JOYBUTTON_FIVE, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_LOOKLEFT, JOYBUTTON_FIVE,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FOUR:
       SetControllerKeyAssociatedWithAction(VEHICLE_BRAKE, JOYBUTTON_FOUR,
                                            JOY_STICK);
@@ -429,6 +440,7 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_SNIPER_ZOOM_IN, JOYBUTTON_FOUR,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_THREE:
       SetControllerKeyAssociatedWithAction(VEHICLE_ACCELERATE, JOYBUTTON_THREE,
                                            JOY_STICK);
@@ -436,11 +448,13 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_SNIPER_ZOOM_OUT, JOYBUTTON_THREE,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_TWO:
       SetControllerKeyAssociatedWithAction(PED_FIREWEAPON, JOYBUTTON_TWO,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_FIREWEAPON, JOYBUTTON_TWO,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_ONE:
       SetControllerKeyAssociatedWithAction(VEHICLE_ENTER_EXIT, JOYBUTTON_ONE,
                                            JOY_STICK);
@@ -450,37 +464,45 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
     case JOYBUTTON_SIXTEEN:
       SetControllerKeyAssociatedWithAction(CONVERSATION_NO, JOYBUTTON_SIXTEEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FIFTHTEEN:
       SetControllerKeyAssociatedWithAction(GROUP_CONTROL_BWD,
                                            JOYBUTTON_FIFTHTEEN, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_RADIO_STATION_DOWN,
                                            JOYBUTTON_FIFTHTEEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FOURTEEN:
       SetControllerKeyAssociatedWithAction(CONVERSATION_YES, JOYBUTTON_FOURTEEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_THIRTEEN:
       SetControllerKeyAssociatedWithAction(GROUP_CONTROL_FWD,
                                            JOYBUTTON_THIRTEEN, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_RADIO_STATION_UP,
                                            JOYBUTTON_THIRTEEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_TWELVE:
     case JOYBUTTON_ELEVEN:
       SetControllerKeyAssociatedWithAction(PED_LOOKBEHIND, JOYBUTTON_ELEVEN,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(TOGGLE_SUBMISSIONS, JOYBUTTON_ELEVEN,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_TEN:
       SetControllerKeyAssociatedWithAction(VEHICLE_HORN, JOYBUTTON_TEN,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_DUCK, JOYBUTTON_TEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_NINE:
       SetControllerKeyAssociatedWithAction(CAMERA_CHANGE_VIEW_ALL_SITUATIONS,
                                            JOYBUTTON_NINE, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_EIGHT:
       SetControllerKeyAssociatedWithAction(VEHICLE_HANDBRAKE, JOYBUTTON_EIGHT,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_LOCK_TARGET, JOYBUTTON_EIGHT,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_SEVEN:
       SetControllerKeyAssociatedWithAction(PED_ANSWER_PHONE, JOYBUTTON_SEVEN,
                                            JOY_STICK);
@@ -488,19 +510,23 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_FIREWEAPON_ALT,
                                            JOYBUTTON_SEVEN, JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_SIX:
       SetControllerKeyAssociatedWithAction(PED_CYCLE_WEAPON_RIGHT,
                                            JOYBUTTON_SIX, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_LOOKRIGHT, JOYBUTTON_SIX,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FIVE:
       SetControllerKeyAssociatedWithAction(PED_CYCLE_WEAPON_LEFT,
                                            JOYBUTTON_FIVE, JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_LOOKLEFT, JOYBUTTON_FIVE,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_FOUR:
       SetControllerKeyAssociatedWithAction(VEHICLE_ENTER_EXIT, JOYBUTTON_FOUR,
                                            JOY_STICK);
+      [[fallthrough]];
     case JOYBUTTON_THREE:
       SetControllerKeyAssociatedWithAction(VEHICLE_BRAKE, JOYBUTTON_THREE,
                                            JOY_STICK);
@@ -508,6 +534,7 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_SNIPER_ZOOM_IN, JOYBUTTON_THREE,
                                            JOY_STICK);
+      [[fallthrough]];
     case 2:
       SetControllerKeyAssociatedWithAction(VEHICLE_ACCELERATE, JOYBUTTON_TWO,
                                            JOY_STICK);
@@ -515,6 +542,7 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_SNIPER_ZOOM_OUT, JOYBUTTON_TWO,
                                            JOY_STICK);
+      [[fallthrough]];
     case 1:
       SetControllerKeyAssociatedWithAction(PED_FIREWEAPON, JOYBUTTON_ONE,
                                            JOY_STICK);
@@ -1674,6 +1702,8 @@ bool CControllerConfigManager::GetIsKeyboardKeyDown(
     if (CPad::GetPad(0)->NewKeyState.kWINDOW_RIGHT_CLICK_KEY)
       return true;
     break;
+  default:
+    break;
   }
   return false;
 }
@@ -1908,6 +1938,8 @@ bool CControllerConfigManager::GetIsKeyboardKeyJustDown(
     if (CPad::GetPad(0)->NewKeyState.kWINDOW_RIGHT_CLICK_KEY &&
         !CPad::GetPad(0)->OldKeyState.kWINDOW_RIGHT_CLICK_KEY)
       return true;
+    break;
+  default:
     break;
   }
   return false;
@@ -2369,6 +2401,8 @@ void CControllerConfigManager::DeleteMatchingActionInitiators(
                                     ControllerTypeToBeChecked);
       DeleteMatchingVehicle_3rdPersonControls(Action, KeyToBeChecked,
                                               ControllerTypeToBeChecked);
+      break;
+    default:
       break;
     }
   }

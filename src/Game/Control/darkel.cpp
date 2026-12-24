@@ -200,10 +200,11 @@ void CDarkel::RegisterKillNotByPlayer(const CPed *pKilledPed,
 // through movzx)
 bool CDarkel::ThisPedShouldBeKilledForFrenzy(const CPed *pPed) {
   if (Status == DARKSTAT_FRENZYONGOING || Status == DARKSTAT_2PFRENZYONGOING) {
-    if (ModelToKill == DARKEL_ANY_PED || pPed->GetModelIndex() == ModelToKill ||
-        pPed->GetModelIndex() == ModelToKill2 ||
-        pPed->GetModelIndex() == ModelToKill3 ||
-        pPed->GetModelIndex() == ModelToKill4) {
+    if (ModelToKill == DARKEL_ANY_PED ||
+        pPed->GetModelIndex() == (uint32)ModelToKill ||
+        pPed->GetModelIndex() == (uint32)ModelToKill2 ||
+        pPed->GetModelIndex() == (uint32)ModelToKill3 ||
+        pPed->GetModelIndex() == (uint32)ModelToKill4) {
       if (pPed->GetPedType() != PEDTYPE_PLAYER1 &&
           pPed->GetPedType() != PEDTYPE_PLAYER2)
         return true;
@@ -220,10 +221,10 @@ bool CDarkel::ThisPedShouldBeKilledForFrenzy(const CPed *pPed) {
 bool CDarkel::ThisVehicleShouldBeKilledForFrenzy(const CVehicle *pVeh) {
   if (Status == DARKSTAT_FRENZYONGOING || Status == DARKSTAT_2PFRENZYONGOING) {
     if (ModelToKill == DARKEL_ANY_VEHICLE ||
-        pVeh->GetModelIndex() == ModelToKill ||
-        pVeh->GetModelIndex() == ModelToKill2 ||
-        pVeh->GetModelIndex() == ModelToKill3 ||
-        pVeh->GetModelIndex() == ModelToKill4 ||
+        pVeh->GetModelIndex() == (uint32)ModelToKill ||
+        pVeh->GetModelIndex() == (uint32)ModelToKill2 ||
+        pVeh->GetModelIndex() == (uint32)ModelToKill3 ||
+        pVeh->GetModelIndex() == (uint32)ModelToKill4 ||
         (ModelToKill == DARKEL_ANY_BIKE &&
          pVeh->GetVehicleType() == VEHICLE_TYPE_BIKE))
       return true;
@@ -748,6 +749,8 @@ void CDarkel::RegisterCarBlownUpByPlayer(CVehicle *pDestroyedAuto,
   case APR_HELI:
   case APR_PLANE:
     CStats::IncrementStat(HELICOPTORS_DESTROYED, 1.0f);
+    break;
+  default:
     break;
   }
 
