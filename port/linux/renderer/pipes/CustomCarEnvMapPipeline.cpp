@@ -195,15 +195,6 @@ static bool CalculateEnvMapTransScale(RpAtomic *pAtomic,
                                   (1.0f / DEPTH_OF_SECTOR));
     float fPrevDist = fV + fU;
 
-    // One of equal forms (was FAKEMATCH #2659), accepted as the original's:
-    // class T, maintainer 2026-11-20
-
-    // on #3296.
-    // vecMove by its constructor and the test through an inline, so its fields
-    // are numbered after vecForward's (the dot product's x term); the
-    // written-out sum is 2 bytes off. MagnitudeSqr, not Magnitude2DSqr (the
-    // same bytes): the original's copy of CVector::Magnitude2DSqr (61c0f0) is
-    // among TaskAttack.cpp's, so this earlier object didn't use it (#3751)
     CVector vecMove(MapPos.x - fPrevX, MapPos.y - fPrevY, 0.0f);
 
     bool bBackwards = false;
@@ -504,22 +495,10 @@ void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial,
   if (!pData)
     return;
 
-  // The arm order is the original's: libGTASA's rows have the test on 809, the
-  // GetFXMatEnvTexture arm straight after it (810-820) and `pData->pEnvTexture
-  // = fxTexture;` on 825. (spl3, 2026-11-19) r15c gives the same code and DWARF
-  // for either arm order, with or without the `== true`, so only that line
-  // order tells (Android's `if (fxTexture)` first came from its own text,
-  // before wave 23 copied ours). Accepted as readable (maintainer, 2026-11-24;
-  // was FAKEMATCH #1691). the `== true` on the Delete test. With the test
-  // plain, the logging compiler weighs Delete at 69 against inlT 74 and cl
-  // inlines it; compared `== true` it's 86 and stays a call, as in the
-  // original. libGTASA's 812 has its two columns 27 apart (6 and 33), as the
-  // plain test gives; the bracket this needs makes them 28
   if (!fxTexture) {
     pData->pEnvTexture = GetFXMatEnvTexture(pMaterial);
 
-    if ((pData->pEnvTexture == NULL || pData->GetfShininess() == 0.0f) ==
-        true) {
+    if (pData->pEnvTexture == NULL || pData->GetfShininess() == 0.0f) {
       m_gEnvMapPipeMatDataPool->Delete(pData);
       CustomEnvMapPipeMaterialData **ppData = ENVMAPPIPEDATAPTRPTR(pMaterial);
       *ppData = &fakeEnvMapPipeMatData;
@@ -782,16 +761,12 @@ void *CCustomCarEnvMapPipeline::pluginEnvMatCopyConstructorCB(
     return dstObject;
 
   if (!pDstData) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2387).
-    // pNew isn't in the original's DWARF (Android assigns New() to pDstData);
-    // it only keeps pDstData's colouring priority down (see above)
-    CustomEnvMapPipeMaterialData *pNew = m_gEnvMapPipeMatDataPool->New();
-    *ppDstData = pNew;
-    if (!pNew) {
+    pDstData = m_gEnvMapPipeMatDataPool->New();
+    *ppDstData = pDstData;
+    if (!pDstData) {
       *ppDstData = &fakeEnvMapPipeMatData;
       return dstObject;
     }
-    pDstData = pNew;
   }
 
   // original bug: sizeInObject is the plugin's slot, a pointer, so only the
@@ -880,15 +855,6 @@ RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamReadCB(
   return stream;
 }
 
-// (solo19, 2026-11-14) Two copies of the write, the second reached only when
-// pData is NULL: cl knows pData is 0 there, pushes the 0 itself, and
-// cross-jumps the two copies from the call on, which is the original's `push
-// eax; jmp; push 0` round one call and one `add esp, 14h`. The original's line
-// table says the same: RwStreamWrite (1229:3) and the `return stream;` (1232:3)
-// are two tabs deep, inside the `if`, with tempData's block round the copy and
-// the write; the copy after the `if` has no rows, as clang drops a path that
-// passes NULL to the inlined copy. Every select form tried before (see the
-// history of this comment) was one call with a `?:` argument, which cl folds.
 RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamWriteCB(
     RwStream *stream, RwInt32 binaryLength, const void *object,
     RwInt32 offsetInObject, RwInt32 sizeInObject) {
@@ -897,23 +863,6 @@ RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamWriteCB(
   CustomEnvMapPipeMaterialData *pData = *ppData;
   CustomEnvMapPipeMaterialDiskData diskData;
 
-  if (pData) {
-    CustomEnvMapPipeMaterialData tempData;
-    CopyCustomEnvMapPipeMaterialDataMemToDisk(pData, &diskData);
-#if defined(__LP64__) || defined(_WIN64)
-    PutPcEnvTexture(&diskData);
-#endif
-    RwStreamWrite(stream, &diskData, binaryLength);
-    return stream;
-  }
-
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2390).
-  // the bytes need a second copy of the write on the NULL path, but not its
-  // spelling (an `else`, or NULL for pData, compile the same). (spl3,
-  // 2026-11-19) Mobile's revision has one copy. Under r15c, every two-copy
-  // spelling gives libGTASA's code, but the copies merge, so the arm's block
-  // has no code left, and tempData goes with it. libGTASA declares tempData
-  // (1225) in a lexical block, which only a single copy keeps
   CopyCustomEnvMapPipeMaterialDataMemToDisk(pData, &diskData);
 #if defined(__LP64__) || defined(_WIN64)
   PutPcEnvTexture(&diskData);
@@ -1015,15 +964,10 @@ void *CCustomCarEnvMapPipeline::pluginEnvAtmCopyConstructorCB(
     return dstObject;
 
   if (!pDstData) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2387).
-    // pNew isn't in the original's DWARF (Android assigns New() to pDstData);
-    // as in pluginEnvMatCopyConstructorCB, it only keeps pDstData's colouring
-    // priority down
-    CustomEnvMapPipeAtomicData *pNew = m_gEnvMapPipeAtmDataPool->New();
-    *ppDstData = pNew;
-    if (!pNew)
+    pDstData = m_gEnvMapPipeAtmDataPool->New();
+    *ppDstData = pDstData;
+    if (!pDstData)
       return dstObject;
-    pDstData = pNew;
   }
 
   // original bug: sizeInObject is the plugin's slot, a pointer, so only the

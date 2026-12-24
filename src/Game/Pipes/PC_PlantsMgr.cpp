@@ -868,12 +868,7 @@ bool8 CPlantMgr::SetPlantFriendlyFlagInAtomicMI(CAtomicModelInfo *pModelInfo) {
   if (!pColData)
     return false;
 
-  // libGTASA's count, with no local of ours (fmrn, 2026-11-20; was FAKEMATCH
-  // #3489's numTris). The zero test is a statement the asm executes (class S1,
-  // maintainer 2026-11-20 on #3296; docs/decompiling.md, "Statements the asm
-  // shows"): PC tests the count before the loop, and without the test it's 72
-  // bytes off. Mobile's revision has none (libGTASA's row for the for, 1853, is
-  // the one Android's text gives without it)
+  // PC tests the count before the loop, where Android doesn't
   if (pColData->m_nNoOfTriangles == 0)
     return false;
 

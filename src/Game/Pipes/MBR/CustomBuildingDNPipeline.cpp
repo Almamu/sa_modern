@@ -1,10 +1,4 @@
-// FAKEMATCH (#4918): TaskAnims.h is read here only for its IL. The original's
-// unit parsed more IL of its own ahead of its functions than ours, so the one
-// precompiled header's inlines its functions use were ready for them (their
-// copies and the functions come out in the original's order); which header gave
-// it isn't known (#4885)
 #include "CustomBuildingDNPipeline.h"
-#include "../../../Game/Task/TaskAnims.h"
 #include "../../../RenderWare/plugin/matfx/effectPipes.h"
 #include "../../RwStuff/MemoryMgr.h"
 #include "../../RwStuff/PipelinePlugin.h"

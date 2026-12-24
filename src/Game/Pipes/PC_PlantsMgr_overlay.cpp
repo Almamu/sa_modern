@@ -105,15 +105,6 @@ static RpAtomic *copyAtomicGeometry(RpAtomic *pAtomic) {
   return pAtomic;
 }
 
-// FAKEMATCH (#4966): cover.h is read here only for its IL: it puts
-// setGeometryPreLitLum and loadGrassModelSet past the precompiled CRGBA::~CRGBA
-// they reach, so they come out in place (5dd1e0, 5dd220) under the one
-// precompiled header (#4885)
-#include "../Task/cover.h"
-
-// The colour is a CRGBA by value: a parameter of a class with a destructor
-// keeps cl from inlining this into loadGrassModelSet, which calls it as the
-// original does (with an RwRGBA it inlines it)
 static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
   if (!(RpGeometryGetFlags(pGeometry) & rpGEOMETRYPRELIT))
     return false;
