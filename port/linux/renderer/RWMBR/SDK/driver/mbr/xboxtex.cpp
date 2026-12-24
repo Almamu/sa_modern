@@ -173,8 +173,6 @@ RwUInt32 *CreateUncompressedImage(RwUInt8 *data, RwUInt8 dxtFormat,
   }
 
   const RwUInt8 *curBlock = data;
-  RwUInt32 curWidth = width;
-  RwUInt32 curHeight = height;
   RwUInt32 pitch, pitch2, pitch3;
   RwUInt32 *newPixel = ret;
   RwUInt32 numBlocks = ((width + 3) / 4) * ((height + 3) / 4);

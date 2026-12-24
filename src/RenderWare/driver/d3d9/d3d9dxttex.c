@@ -74,10 +74,6 @@ const DDSPixelFormat DDSPF_R5G6B5 = {sizeof(DDSPixelFormat),
                                      0x0000001f,
                                      0x00000000};
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/driver/d3d9/d3d9dxttex.c#5 $";
-
 /* The D3D9 driver's DXT textures (the SDK's driver/d3d9/d3d9dxttex.obj in
    rwcore.lib, stamped 48 build 9044, which has the game's bytes but for
    RwD3D9RasterStreamReadDDS, which Rockstar changed). RwD3D9RasterStreamReadDDS

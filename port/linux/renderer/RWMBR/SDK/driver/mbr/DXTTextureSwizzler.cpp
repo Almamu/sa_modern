@@ -532,7 +532,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width,
 
   case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
     newFormat = GL_UNSIGNED_SHORT_5_5_5_1;
-    // fall through
+    [[fallthrough]];
   case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
     for (u4 i = 0; i < numBlocks; i++) {
       dxtSwizzler_DecodeDXTColorBlock(curBlock, newPixel, pitch, true,
@@ -776,8 +776,7 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level,
         format = TF_PVR_4BPP_RGB;
         break;
       }
-      // fall through: PVR only takes square DXT1, the rest is decompressed
-
+      [[fallthrough]]; // PVR only takes square DXT1, the rest is decompressed
     case STF_UNC:
       switch (internalformat) {
       case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
@@ -817,8 +816,7 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level,
       target->UploadMip(level, data);
       break;
     }
-    // fall through
-
+    [[fallthrough]];
   case STF_UNC: {
     GLenum newFormat;
     u1 *newData = dxtSwizzler_CreateUncompressedTexture16(
@@ -902,6 +900,8 @@ void *ConvertDXTToRaw8888(const void *data, RQTextureFormat format,
     break;
   case TF_DXT3:
     internalformat = GL_COMPRESSED_RGBA_S3TC_DXT3_EXT;
+    break;
+  default:
     break;
   }
 

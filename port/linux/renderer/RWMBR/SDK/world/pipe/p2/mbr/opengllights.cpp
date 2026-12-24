@@ -190,7 +190,6 @@ RwBool _rwOpenGLLightsClose() {
 }
 
 void _rwOpenGLLightsEnable(const RwBool enableLighting) {
-  RwUInt32 idx;
 
   if (enableLighting) {
     if (openglUseAmbientLight) {
@@ -516,11 +515,8 @@ void _rwOpenGLLightsSetMaterialProperties(const RpMaterial *material,
 
 void RpOpenGLLightSetAttenuationParams(
     void *const voidLight, const RpOpenGLLightAttentuation *params) {
-  RpLight *light;
-
   _rpOpenGLLightData *lightData;
 
-  light = (RpLight *)voidLight;
   lightData = RPOPENGLLIGHTDATA(voidLight);
 
   lightData->attenuationParams = *params;
@@ -528,11 +524,8 @@ void RpOpenGLLightSetAttenuationParams(
 
 RpOpenGLLightAttentuation
 RpOpenGLLightGetAttenuationParams(const void *const voidLight) {
-  RpLight *light;
-
   const _rpOpenGLLightData *lightData;
 
-  light = (RpLight *)voidLight;
   lightData = RPOPENGLLIGHTDATACONST(voidLight);
 
   return lightData->attenuationParams;

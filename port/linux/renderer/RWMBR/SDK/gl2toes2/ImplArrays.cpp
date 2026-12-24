@@ -139,7 +139,7 @@ struct ArrayState {
   ArrayState() { Reset(); }
   ~ArrayState();
   ArrayState(const ArrayState &other, GLboolean isCPU, GLboolean claimCPUPtr);
-  void Reset() { memset(this, 0, sizeof(ArrayState)); }
+  void Reset() { memset((void *)this, 0, sizeof(ArrayState)); }
   bool SetupVertexState(ArrayState *indexRef, bool separateIndices);
   void SetupDrawState();
   void Draw(GLenum mode);
@@ -308,7 +308,7 @@ void emu_ArraysStoredAttrib(u_native arrayRef, GLuint attributeIndex,
 }
 
 void *emu_ArraysLock(u_native arrayRef) {
-  memcpy(&staticState, (void *)arrayRef, sizeof(ArrayState));
+  memcpy((void *)&staticState, (void *)arrayRef, sizeof(ArrayState));
   return staticState.vertexPtr;
 }
 
@@ -356,7 +356,7 @@ GLboolean emu_ArraysGetShareResource() { return sharingGPUResource; }
 
 ArrayState::ArrayState(const ArrayState &other, GLboolean isCPU,
                        GLboolean claimCPUPtr) {
-  memcpy(this, &other, sizeof(ArrayState));
+  memcpy((void *)this, &other, sizeof(ArrayState));
 
   isCopy = true;
   GPUresource = NULL;
@@ -449,7 +449,7 @@ void ArrayState::Draw(GLenum mode) {
   // nothing is drawn while arrays are being gathered into a shared resource
   if (sharingGPUResource)
     return;
-  bool usingState = SetupVertexState(this, indexCount != 0);
+  SetupVertexState(this, indexCount != 0);
   SetupDrawState();
   if (indexCount) {
     if (GPUresource)
@@ -467,7 +467,8 @@ void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode,
                                GLuint indexOffset, GLuint withIndexCount) {
   if (sharingGPUResource)
     return;
-  bool usingState = SetupVertexState(indexRef, true);
+  SetupVertexState(indexRef, true);
+
   SetupDrawState();
   if (indexRef) {
     if (indexRef->GPUresource)
@@ -476,7 +477,7 @@ void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode,
                     (void *)(indexRef->indexGPUOffset + indexOffset * 2));
     else
       RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    withIndexCount, (void *)(indexOffset * 2));
+                    withIndexCount, (void *)(uintptr_t)(indexOffset * 2));
   } else
     RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), 0,
                      vertexCount);

@@ -32,10 +32,6 @@
 #undef RWERROR
 #include <rpdbgerr.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/world/baclump.c#1 $";
-
 /* The clump extensions of cameras and lights: libGTASA's DWARF declares the two
    types here, ahead of the file's statics (decl_lines 96-107), and the
    functions' locals as cameraExt and lightExt (const in the getters and the

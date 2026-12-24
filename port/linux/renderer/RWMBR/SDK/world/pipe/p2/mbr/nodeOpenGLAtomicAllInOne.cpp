@@ -564,8 +564,6 @@ static RwBool openglDefaultAtomicInstanceCB(
 
   RpGeometryFlag geomFlags;
 
-  RwInt32 numMorphTargets;
-
   atomic = (const RpAtomic *)object;
 
   geometry = RpAtomicGetGeometry(atomic);
@@ -575,8 +573,6 @@ static RwBool openglDefaultAtomicInstanceCB(
   geomFlags = (RpGeometryFlag)RpGeometryGetFlags(geometry);
 
   instanceData->vertexDesc = (RwUInt32)geomFlags;
-
-  numMorphTargets = RpGeometryGetNumMorphTargets(geometry);
 
   if ((geometry->lockedSinceLastInst & rpGEOMETRYLOCKALL) || !reinstance) {
     if (!(RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE)) {

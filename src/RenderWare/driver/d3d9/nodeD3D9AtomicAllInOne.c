@@ -2,11 +2,6 @@
 #include "d3d9vertexshader.h"
 #include <rpcriter.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] = "@@@@(#)$Id: "
-                            "//RenderWare/RW36Active/rwsdk/world/pipe/p2/d3d9/"
-                            "nodeD3D9AtomicAllInOne.c#2 $";
-
 /* The D3D9 driver's atomic all-in-one pipeline node (the SDK's
    world/pipe/p2/d3d9/nodeD3D9AtomicAllInOne.c, rpworld.lib's
    nodeD3D9AtomicAllInOne.obj, which has the game's bytes). Android's driver is

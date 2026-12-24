@@ -127,7 +127,7 @@ RenderQueue::~RenderQueue() {
 char *RenderQueue::ProcessCommand(char *curPointer) {
   unsigned int command = *(unsigned int *)curPointer;
   curPointer += sizeof(unsigned int);
-  unsigned short flags = command >> 16;
+
   RQCommand cmd = (RQCommand)(command & 0xffff);
   commands[cmd](curPointer);
   return curPointer;

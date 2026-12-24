@@ -136,8 +136,3 @@ void RxOpenGLAllInOneSetInstanceDLandVA(RxPipelineNode *node,
                                         const RwBool instanceDLandVA);
 
 RwBool RxOpenGLAllInOneGetInstanceDLandVA(RxPipelineNode *node);
-
-static void openglResEntryDestructor(RwResEntry *resEntry);
-
-static void
-openglInstanceDataDestructor(RxOpenGLMeshInstanceData *instanceData);

@@ -143,16 +143,19 @@ PortVideoMode modes[MAX_MODES];
 int numModes = -1;
 int currentMode;
 
-// each raster's pixels. Made on first use and never destroyed: when the game
-// ends by exit() with RenderWare still open (Xlib's exit(1) when the X server
-// goes), static destructors that run after this unit's destroy rasters through
-// here (CRealTimeShadowManager's cameras), and a destroyed map crashed them
+#ifndef GTASA_PORT_GLES2
+// the null device's: each raster's pixels. Made on first use and never
+// destroyed: when the game ends by exit() with RenderWare still open (Xlib's
+// exit(1) when the X server goes), static destructors that run after this
+// unit's destroy rasters through here (CRealTimeShadowManager's cameras), and a
+// destroyed map crashed them
 // (#4427)
 std::map<RwRaster *, RwUInt8 *> &RasterMemory() {
   static std::map<RwRaster *, RwUInt8 *> *memory =
       new std::map<RwRaster *, RwUInt8 *>;
   return *memory;
 }
+#endif
 
 void ListModes() {
   if (numModes < 0)

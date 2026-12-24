@@ -11,10 +11,6 @@
    (>> j * 8), the stream skips 3 RwInt32s, and the free list's 20 is its block
    size (#4452) */
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/plugin/skin2/rpskin.c#1 $";
-
 static RwBool MatfxPluginIsAttached(void) {
   return RwEngineGetPluginOffset(rwID_MATERIALEFFECTSPLUGIN) != -1;
 }
@@ -46,9 +42,7 @@ static RpAtomic *SkinAtomicSetup(RpAtomic *atomic, RpSkinType type) {
     skin = RpSkinGeometryGetSkin(geometry);
 
     if (skin) {
-      RpAtomic *success;
-
-      success = SkinAtomicAttachBestPipeForAttachedPlugins(atomic, type);
+      SkinAtomicAttachBestPipeForAttachedPlugins(atomic, type);
     }
   }
 
@@ -223,7 +217,6 @@ void RpSkinSetFreeListCreateParams(RwInt32 blockSize,
 static void *SkinOpen(void *instance, RwInt32 offset, RwInt32 size) {
   if (_rpSkinGlobals.module.numInstances == 0) {
     RwUInt32 pipes;
-    RwBool success;
     RwUInt32 size;
 
     pipes = rpSKINPIPELINESKINGENERIC;
@@ -234,7 +227,7 @@ static void *SkinOpen(void *instance, RwInt32 offset, RwInt32 size) {
     if (ToonPluginIsAttached())
       pipes |= rpSKINPIPELINESKINTOON;
 
-    success = _rpSkinPipelinesCreate(pipes);
+    _rpSkinPipelinesCreate(pipes);
 
     _rpSkinGlobals.freeList = RwFreeListCreateAndPreallocateSpace(
         sizeof(RpSkin), _rpSkinFreeListBlockSize, sizeof(RwUInt32),
@@ -260,9 +253,7 @@ static void *SkinClose(void *instance, RwInt32 offset, RwInt32 size) {
   _rpSkinGlobals.module.numInstances--;
 
   if (_rpSkinGlobals.module.numInstances == 0) {
-    RwBool success;
-
-    success = _rpSkinPipelinesDestroy();
+    _rpSkinPipelinesDestroy();
 
     RwFreeListDestroy(_rpSkinGlobals.freeList);
     _rpSkinGlobals.freeList = NULL;
@@ -633,8 +624,6 @@ RwMatrix *_rpSkinGetAlignedMatrixCache(void) {
 }
 
 RwBool RpSkinPluginAttach(void) {
-  RwInt32 success;
-
   _rpSkinGlobals.engineOffset =
       RwEngineRegisterPlugin(0, rwID_SKINPLUGIN, SkinOpen, SkinClose);
 
@@ -642,19 +631,19 @@ RwBool RpSkinPluginAttach(void) {
       sizeof(SkinAtomicData), rwID_SKINPLUGIN, SkinAtomicConstructor,
       SkinAtomicDestructor, SkinAtomicCopy);
 
-  success = RpAtomicRegisterPluginStream(rwID_SKINPLUGIN, SkinAtomicRead,
-                                         SkinAtomicWrite, SkinAtomicGetSize);
+  RpAtomicRegisterPluginStream(rwID_SKINPLUGIN, SkinAtomicRead, SkinAtomicWrite,
+                               SkinAtomicGetSize);
 
-  success = RpAtomicSetStreamAlwaysCallBack(rwID_SKINPLUGIN, SkinAtomicAlways);
+  RpAtomicSetStreamAlwaysCallBack(rwID_SKINPLUGIN, SkinAtomicAlways);
 
-  success = RpAtomicSetStreamRightsCallBack(rwID_SKINPLUGIN, SkinAtomicRights);
+  RpAtomicSetStreamRightsCallBack(rwID_SKINPLUGIN, SkinAtomicRights);
 
   _rpSkinGlobals.geometryOffset = RpGeometryRegisterPlugin(
       sizeof(RpSkin *), rwID_SKINPLUGIN, SkinGeometryConstructor,
       SkinGeometryDestructor, SkinGeometryCopy);
 
-  success = RpGeometryRegisterPluginStream(rwID_SKINPLUGIN, SkinGeometryRead,
-                                           SkinGeometryWrite, SkinGeometrySize);
+  RpGeometryRegisterPluginStream(rwID_SKINPLUGIN, SkinGeometryRead,
+                                 SkinGeometryWrite, SkinGeometrySize);
 
   return TRUE;
 }
@@ -758,7 +747,6 @@ RpAtomic *RpSkinAtomicSetType(RpAtomic *atomic, RpSkinType type) {
 
 RpSkinType RpSkinAtomicGetType(RpAtomic *atomic) {
   RxPipeline *pipeline;
-  RpSkinType type;
 
   pipeline = atomic->pipeline;
 

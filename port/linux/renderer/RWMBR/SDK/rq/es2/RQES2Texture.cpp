@@ -79,11 +79,12 @@ GLuint ES2ResourceContainer::GetResource(unsigned int size) {
 // Resources of a quarter of the pool or more aren't kept; to make room, random
 // ones are evicted
 void ES2ResourceContainer::PutResource(GLuint id, unsigned int size) {
-  if (size >= maxUnusedSize / 4) {
+  if (size >= (unsigned int)(maxUnusedSize / 4)) {
     DeleteResource(id);
     return;
   }
-  while (availableResources.n() && curSize + size > maxUnusedSize) {
+  while (availableResources.n() &&
+         curSize + size > (unsigned int)maxUnusedSize) {
     int toDelete = abs(rand()) % availableResources.n();
     curSize -= availableResources[toDelete].resourceSize;
     DeleteResource(availableResources[toDelete].id);
@@ -98,7 +99,7 @@ void ES2ResourceContainer::PutResource(GLuint id, unsigned int size) {
 
 void ES2ResourceContainer::Cleanup() {
   curSize = 0;
-  for (int i = 0; i < availableResources.n(); i++)
+  for (unsigned int i = 0; i < availableResources.n(); i++)
     DeleteResource(availableResources[i].id);
   availableResources.Clear();
 }
@@ -771,7 +772,8 @@ void RQ_Command_rqTargetCreate(char *&qData) {
   liveTargets.Add(target);
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
                          texture->texID, 0);
-  GLenum result = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+  glCheckFramebufferStatus(GL_FRAMEBUFFER);
+
   glClear(GL_COLOR_BUFFER_BIT);
   glBindFramebuffer(GL_FRAMEBUFFER, currentBuffer);
 }

@@ -1,9 +1,5 @@
 #include <rwcore.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/baimras.c#1 $";
-
 RwImage *RwImageSetFromRaster(RwImage *image, RwRaster *raster) {
   if (RWSRCGLOBAL(stdFunc[rwSTANDARDIMAGEGETRASTER])(image, raster, 0)) {
     /* not in Android's source, but in this binary */

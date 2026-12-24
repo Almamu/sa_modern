@@ -634,6 +634,8 @@ void RQ_Command_rqSelectShader(char *&qData) {
         glVertexAttrib4fv(VAT_Color, (const GLfloat *)RQ_GetDataQueue(
                                          qData, sizeof(float) * 4));
         break;
+      default:
+        break;
       }
     } else {
       switch (ct) {
@@ -662,6 +664,8 @@ void RQ_Command_rqSelectShader(char *&qData) {
         RQ_GetDataQueue(qData, boneCount * 4 * sizeof(float));
         break;
       }
+      default:
+        break;
       }
     }
     ct = (RQConstantType)RQ_PopFromQueue<unsigned int>(qData);
