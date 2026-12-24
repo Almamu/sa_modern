@@ -52,6 +52,7 @@ CPad Pads[MAX_PADS];
 // invented extern pMouseDevice)
 #include "../win/osw.h"
 #include "../Renderer/PadGlyphs.h"
+#include "GtasamfUi.h"
 
 // The numbers left bare in this file (#4452): the `case`s of the switches on Mode are the pad's four control
 // configurations, 0 to 3 (no names known: Android has the literals); the sticks' 50 and 100 are dead zones taken off
@@ -2108,6 +2109,17 @@ void CPad::UpdatePads()
 
     // the prompts' button names follow the device last used: the pad's glyphs or the keys' names (#5634)
     CPadGlyphs::UpdatePromptDevice();
+
+    // not PC's: gtasamf's window (GtasamfUi.h) takes this frame's keyboard and mouse while it's open; it then puts the old
+    // states back itself (on retail PC an after-hook on CPad::UpdatePads does the same). The keyboard reached the pads
+    // above already here (the SilentPatch fix), so their states go back too
+    if (gtasamf_embed_after_update_pads(&NewKeyState, &OldKeyState, &NewMouseControllerState, &OldMouseControllerState,
+                                        RsGlobal.screenWidth, RsGlobal.screenHeight, FrontEndMenuManager.WinMousePosX,
+                                        FrontEndMenuManager.WinMousePosY))
+    {
+        Pads[0].NewState = Pads[0].OldState;
+        Pads[1].NewState = Pads[1].OldState;
+    }
 
 }
 

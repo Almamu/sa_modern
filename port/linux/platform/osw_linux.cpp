@@ -54,6 +54,7 @@
 #include "Control/script.h"
 #include "Control/cheat.h"
 #include "gtasamf/embed.h"
+#include "Core/GtasamfUi.h"
 #ifndef GTASA_VERSION
 #define GTASA_VERSION "unknown"
 #endif
@@ -2046,7 +2047,7 @@ int main(int argc, char **argv)
     // too (GtasamfLog). It never stops the game.
     {
         gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION,
-                                          PortUserDirectory(), GtasamfLog, NULL};
+                                          PortUserDirectory(), GtasamfLog, NULL, GtasamfRwTable()};
         gtasamf_embed_start(&gtasamfHost);
     }
 
