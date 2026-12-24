@@ -327,6 +327,7 @@
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\Timer.cpp" />
     <ClCompile Include="..\..\src\Game\Core\user.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\Screenshot.cpp" />
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Wanted.cpp" />
     <ClCompile Include="..\..\src\Game\Core\World.cpp">
@@ -757,6 +758,7 @@
     <ClInclude Include="..\..\src\Game\Core\SurfaceTable.h" />
     <ClInclude Include="..\..\src\Game\Core\TimeCycle.h" />
     <ClInclude Include="..\..\src\Game\Core\Timer.h" />
+    <ClInclude Include="..\..\src\Game\Core\Screenshot.h" />
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h" />
     <ClInclude Include="..\..\src\Game\Core\user.h" />
     <ClInclude Include="..\..\src\Game\Core\Wanted.h" />

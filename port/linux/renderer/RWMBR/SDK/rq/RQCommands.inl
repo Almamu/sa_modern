@@ -91,3 +91,4 @@ RQCOMMAND(rqCleanup, 0)
 RQCOMMAND(rqTextureFromBackBuffer, sizeof(void *) + 32)
 RQCOMMAND(rqSceneBegin, 4)  // #5816: the render scale
 RQCOMMAND(rqSceneEnd, 0)
+RQCOMMAND(rqScreenshot, 0)  // #5829: F12's
