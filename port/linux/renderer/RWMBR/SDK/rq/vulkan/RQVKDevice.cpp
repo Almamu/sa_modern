@@ -18,6 +18,7 @@
 
 #include "RQVK.h"
 #include "../../../../../platform/platform.h"
+#include "../../../../../../../src/Game/Core/Screenshot.h"  // F12's screenshots (#5829): the writer
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../OSWrapper/OS_BASE/OS/OSThread.h"
 #include "../../../../glue/renderer_glue.h"
@@ -116,7 +117,11 @@ VKImage backColor, backDepth;
 // PC's Antialiasing (docs/linux-port.md#antialiasing): with more than one sample the back buffer is drawn in
 // backMultisampled (and backDepth, multisampled too), and backColor is its resolve, made when something reads it (the
 // camera's copies, a read of its pixels, the swap), as D3D9's StretchRect and GetRenderTargetData resolve a
-// multisampled surface
+// multisampled surface. #5826: backMultisampled is in COLOR_ATTACHMENT_OPTIMAL while it's drawn to and
+// TRANSFER_SRC_OPTIMAL for its resolve, not in GENERAL as the other colour images are: in GENERAL RADV keeps a
+// multisampled image's colour compression (FMASK) off, so every blend read and wrote all of each pixel's samples, and a
+// screen-covering blended layer cost about 3.7 times what it does compressed (0.46 against 0.12 ms at 2560x1440 with
+// 4x MSAA and Smooth Gradients' 16-bit targets on an RX 5700 XT; GL ES 2 on radeonsi, compressed, 0.18)
 VKImage backMultisampled;
 VkSampleCountFlagBits backSamples = VK_SAMPLE_COUNT_1_BIT;
 bool backUnresolved;  // backMultisampled drawn to since its last resolve
@@ -197,6 +202,11 @@ void LayoutScope(VkImageLayout layout, VkPipelineStageFlags &stages, VkAccessFla
         stages = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         writes = 0;
         reads = VK_ACCESS_SHADER_READ_BIT;
+        break;
+    case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:  // the multisampled back buffer's while it's drawn to (#5826)
+        stages = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        writes = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        reads = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
         break;
     case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:
         stages = VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
@@ -376,8 +386,10 @@ void CreateBackImages(VKImage &color, VKImage &depth, VKImage &multisampled, uns
     vkCmdClearColorImage(Cmd(), color.image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
     if (multisampled.image && samples > VK_SAMPLE_COUNT_1_BIT)
     {
-        Transition(multisampled, VK_IMAGE_LAYOUT_GENERAL);
-        vkCmdClearColorImage(Cmd(), multisampled.image, VK_IMAGE_LAYOUT_GENERAL, &black, 1, &range);
+        // #5826: cleared in TRANSFER_DST_OPTIMAL, then drawn to in COLOR_ATTACHMENT_OPTIMAL (backMultisampled's note)
+        Transition(multisampled, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        vkCmdClearColorImage(Cmd(), multisampled.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &range);
+        Transition(multisampled, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
     Barrier(VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
             VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
@@ -1331,6 +1343,9 @@ void BeginRendering()
         // the multisampled back buffer: its resolve (backColor) is made when it's read (ResolveBack)
         color = &backMultisampled;
         backUnresolved = true;
+        // #5826: back to COLOR_ATTACHMENT_OPTIMAL after a resolve (backMultisampled's note)
+        if (color->layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+            Transition(*color, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
     if (color->sampled)
     {
@@ -1343,7 +1358,8 @@ void BeginRendering()
         depth->recorded = vkFrameSerial;
     VkRenderingAttachmentInfo colorAttachment = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
     colorAttachment.imageView = color->attachmentView ? color->attachmentView : color->view;
-    colorAttachment.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    colorAttachment.imageLayout = color == &backMultisampled ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+                                                             : VK_IMAGE_LAYOUT_GENERAL;
     colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
     colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
     VkRenderingAttachmentInfo depthAttachment = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
@@ -1798,6 +1814,9 @@ void ResolveBack()
                 VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
             VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
+    // #5826: resolved from TRANSFER_SRC_OPTIMAL (backMultisampled's note), drawn to again in COLOR_ATTACHMENT_OPTIMAL
+    // (BeginRendering)
+    Transition(backMultisampled, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     VkImageResolve region = {};
     region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.srcSubresource.layerCount = 1;
@@ -1805,8 +1824,8 @@ void ResolveBack()
     region.extent.width = backColor.width;
     region.extent.height = backColor.height;
     region.extent.depth = 1;
-    vkCmdResolveImage(Cmd(), backMultisampled.image, VK_IMAGE_LAYOUT_GENERAL, backColor.image, VK_IMAGE_LAYOUT_GENERAL,
-                      1, &region);
+    vkCmdResolveImage(Cmd(), backMultisampled.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, backColor.image,
+                      VK_IMAGE_LAYOUT_GENERAL, 1, &region);
     backColor.recorded = backMultisampled.recorded = vkFrameSerial;
     backColor.sampled = false;
     // the resolve before it's read (sampled, copied) and the multisampled colour is drawn to again
@@ -1910,6 +1929,102 @@ void SceneBegin(float wanted)
     if (!currentTarget)
         SetViewport(0, 0, sceneWidth, sceneHeight);
     TargetChanged();
+}
+
+// F12's screenshot (#5829, src/Game/Core/Screenshot.h), at rqScreenshot (before Render Scale's scene ends): the back
+// buffer as it is now (the scene's while it's open) drawn through the swap's pass (the gamma ramp, FXAA, Smooth
+// Gradients) at its own size into an image of the swapchain's format, read back and given to the screenshot's writer
+VKImage shotImage;
+
+void Screenshot()
+{
+    Cmd();
+    EndRendering();
+    ResolveBack();
+    const unsigned width = backColor.width, height = backColor.height;
+    bool fxaa = PortRendererFxaa() && !presentFxaaFailed;
+    if (fxaa && !presentFxaaPipeline)
+    {
+        presentFxaaFailed = !MakePresentPipeline(presentFxaaPixel, "present-fxaa.frag", presentFxaaPipeline);
+        fxaa = !presentFxaaFailed;
+    }
+    UpdateGammaTable();
+    VkPipeline smoothPass = VK_NULL_HANDLE;
+    if (smooth)
+    {
+        VkPipeline &pipeline = fxaa ? presentSmoothFxaaPipeline : presentSmoothPipeline;
+        bool &failed = fxaa ? presentSmoothFxaaFailed : presentSmoothFailed;
+        if (!pipeline && !failed)
+            failed = !MakePresentPipeline(fxaa ? presentSmoothFxaaPixel : presentSmoothPixel,
+                                          fxaa ? "present-smooth-fxaa.frag" : "present-smooth.frag", pipeline);
+        smoothPass = pipeline;
+        if (smoothPass)
+            UpdateSmoothTable();
+    }
+    VkPipeline pipeline = smoothPass ? smoothPass : fxaa ? presentFxaaPipeline : presentPipeline;
+    unsigned char *pixels = (unsigned char *)malloc((size_t)width * height * 4);
+    if (!pipeline || !pixels || !width || !height)
+    {
+        PortScreenshotSave(pixels, 0, 0, 0, NULL);
+        return;
+    }
+    if (shotImage.image && (shotImage.width != width || shotImage.height != height || shotImage.format != swapFormat))
+        DestroyImage(shotImage);
+    if (!shotImage.image)
+        CreateImage(shotImage, width, height, 1, swapFormat,
+                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+
+    // the back buffer's drawing and copies, before the pass samples it
+    Barrier(VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+            VK_ACCESS_SHADER_READ_BIT);
+    Transition(shotImage, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+    VkCommandBuffer cmd = Cmd();
+    VkRenderingAttachmentInfo color = {VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
+    color.imageView = shotImage.view;
+    color.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    color.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    color.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+    VkRenderingInfo info = {VK_STRUCTURE_TYPE_RENDERING_INFO};
+    info.renderArea.extent.width = width;
+    info.renderArea.extent.height = height;
+    info.layerCount = 1;
+    info.colorAttachmentCount = 1;
+    info.pColorAttachments = &color;
+    vkCmdBeginRendering(cmd, &info);
+    VkViewport viewport = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
+    VkRect2D scissor = {{0, 0}, {width, height}};
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    VkDescriptorImageInfo images[2] = {};
+    images[0].sampler = fxaa ? linearSampler : nearestSampler;  // FXAA's taps are bilinear
+    images[0].imageView = backColor.view;
+    images[0].imageLayout = VK_IMAGE_LAYOUT_GENERAL;
+    images[1].sampler = nearestSampler;
+    images[1].imageView = smoothPass ? smoothImage.view : gammaImage.view;
+    images[1].imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    VkWriteDescriptorSet writes[2] = {{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}, {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET}};
+    for (int i = 0; i < 2; i++)
+    {
+        writes[i].dstBinding = 1 + i;
+        writes[i].descriptorCount = 1;
+        writes[i].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[i].pImageInfo = &images[i];
+    }
+    cmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 2, writes);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdEndRendering(cmd);
+    InvalidateState();
+    // the next draw into the back buffer waits for this pass's reads of it (BeginRendering's barrier)
+    backColor.sampled = true;
+    backColor.recorded = vkFrameSerial;
+    shotImage.drawnTo = true;
+    // read (its transition orders the pass's writes before the copy), the frame's commands submitted and waited for
+    ReadBack(shotImage, 0, 0, width, height, pixels);
+    TargetChanged();
+    const bool bgra = swapFormat == VK_FORMAT_B8G8R8A8_UNORM || swapFormat == VK_FORMAT_B8G8R8A8_SRGB;
+    PortScreenshotSave(pixels, width, height, bgra ? PORT_SCREENSHOT_BGRA : 0, NULL);
 }
 
 void SceneEnd()
@@ -2567,6 +2682,9 @@ void RQ_Command_rqSceneBegin(char *&qData)
 }
 
 void RQ_Command_rqSceneEnd(char *&qData) { vk::SceneEnd(); }
+
+// F12's screenshot (#5829): the back buffer through the swap's pass, read
+void RQ_Command_rqScreenshot(char *&qData) { vk::Screenshot(); }
 
 // defined in rq/RenderQueue.cpp: $GTASA_PORT_RATE's time in the swap
 extern unsigned long long rqRateSwap;

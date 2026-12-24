@@ -68,6 +68,9 @@
 #include <string.h>
 #include "../Core/ModelIds.h"
 #include "../Control/replay.h"
+#include "../Core/UserSettings.h"
+#include "../Core/TimeCycle.h"
+#include <stdlib.h>
 
 // Android's strcasecmp calls, by the CRT's own name: General.h's strcasecmp is the old name, which only the
 // original's files before AnimManager.cpp, its first direct reference, call (#3752)
@@ -540,7 +543,8 @@ void CPopulation::ManagePopulation()
 Int32 CPopulation::FindNumberOfPedsWeCanPlaceOnBenches()
 {
     Int32 ReturnVal = 0;
-    Int32 MaxNumCivilians = MIN(MaxNumberOfPedsInUse, CPopCycle::m_NumOther_Peds);
+    // #5824: the most peds times the spawn distances (ScalePedCount), as the zone's counts are (CPopCycle)
+    Int32 MaxNumCivilians = MIN(ScalePedCount(MaxNumberOfPedsInUse), CPopCycle::m_NumOther_Peds);
     MaxNumCivilians *= CPopulation::PedDensityMultiplier * CPopulation::FindPedDensityMultiplierCullZone();
 
     if (CGame::currArea)
@@ -826,7 +830,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
              pPlayer->CarDensityForCurrentZone * CCarCtrl::CarDensityMultiplier ||
          CCarCtrl::NumLawEnforcerCars + CCarCtrl::NumRandomCars + CCarCtrl::NumMissionCars + CCarCtrl::NumParkedCars +
                  CCarCtrl::NumAmbulancesOnDuty + CCarCtrl::NumFireTrucksOnDuty >=
-             CCarCtrl::MaxNumberOfCarsInUse))
+             CCarCtrl::ScaleCarCount(CCarCtrl::MaxNumberOfCarsInUse)))  // #5824
     {
         bMoreCopsNeeded = true;
         fMinRad = POP_PED_CREATION_MIN_DIST * PedCreationDistMultiplier();
@@ -836,7 +840,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad, float fMinRadClo
     if (CGameLogic::LaRiotsActiveHere() && PedDensityMultiplier > 0.1f && ms_nNumCop < 1)
         bMoreCopsNeeded = true;
 
-    MaxNumPeds = MaxNumberOfPedsInUse;
+    MaxNumPeds = ScalePedCount(MaxNumberOfPedsInUse);  // #5824: PC's 25, for the spawn distances (ScalePedCount)
     {
         // the frenzy multiplier is 1, so only the call is left: the original doesn't multiply by it either (cl copies
         // MaxNumPeds onto itself for `MaxNumPeds *= Mult;`)
@@ -2142,15 +2146,103 @@ float CPopulation::PedCreationDistMultiplier()
             FindPlayerVehicle()->GetMoveSpeed().x * FindPlayerVehicle()->GetMoveSpeed().x +
             FindPlayerVehicle()->GetMoveSpeed().y * FindPlayerVehicle()->GetMoveSpeed().y) - 0.1f + 1.0f;
         if (1.0f > Mult)
-            return 1.0f;
+            Mult = 1.0f;
         if (1.5f < Mult)
-            return 1.5f;
+            Mult = 1.5f;
     }
-    // the no-vehicle 1.0f goes through Mult, so that its ret is shared with the unclamped one's
     else
         Mult = 1.0f;
 
-    return Mult;
+    // #5824: times Pedestrian Spawn Distance (1 is PC's), which so scales every distance peds are made and removed at
+    return Mult * GetPedSpawnDistScale();
+}
+
+// New (#5824; the user's request, 2026-12-23: "npc spawn distance"): Display > Graphics > Draw Distance's Pedestrian
+// Spawn Distance row. PC makes its random peds in a ring 42.5-50.5 m away on screen and 15-25 m off screen, and removes
+// them past 54.5 or 65 m (off screen and not seen for a while, past 25 m), all times PedCreationDistMultiplier (1, to
+// 1.5 with the player's car's speed); it draws them to 85 m times the Draw Distance setting (CVisibilityPlugins'
+// ms_pedLodDist). The setting scales PedCreationDistMultiplier, so all of those distances (the gangs' and the
+// attractors' too), and the drawn distance, by 1 to 3: the peds appear and go further out together, and none pops in at
+// the new edge. The counts (MaxNumberOfPedsInUse and the zone's popcycle ones, CPopCycle::UpdatePercentages) go up
+// with the square, so the streets have as many people per area as on PC, to PED_SPAWN_MAX_PEDS (the ped pool's 140,
+// which stays PC's, less the mission's and the free slots kept). 1 is PC's, and the
+// default. As Car Spawn Distance, it goes only as far as what's drawn (the time cycle's far clip, the near scan), and
+// is 1 off the main map. Kept in sa.ini ([Display] PedSpawnDistance); read once, set by the row at once
+static float ChosenPedSpawnDist = -1.0f;
+
+static float ClampPedSpawnDist(float Scale)
+{
+    // NaN too
+    return !(Scale >= PED_SPAWN_DIST_LOWEST) ? PED_SPAWN_DIST_LOWEST
+           : Scale > PED_SPAWN_DIST_HIGHEST  ? PED_SPAWN_DIST_HIGHEST
+                                             : Scale;
+}
+
+float CPopulation::GetPedSpawnDistanceSetting()
+{
+    if (ChosenPedSpawnDist < 0.0f)
+    {
+        char value[32];
+        ChosenPedSpawnDist =
+            ClampPedSpawnDist(UserSettingsGetNamed("PedSpawnDistance", value, sizeof(value)) ? (float)atof(value) : 1.0f);
+    }
+    return ChosenPedSpawnDist;
+}
+
+void CPopulation::SetPedSpawnDistanceSetting(float Scale)
+{
+    char text[16];
+    ChosenPedSpawnDist = ClampPedSpawnDist(Scale);
+    sprintf(text, "%.2f", ChosenPedSpawnDist);
+    UserSettingsSetNamed("PedSpawnDistance", text);
+}
+
+float CPopulation::GetPedSpawnDistScale()
+{
+    const float Setting = GetPedSpawnDistanceSetting();
+    if (Setting <= 1.0f || CGame::currArea != AREA_MAIN_MAP)
+        return 1.0f;
+    const float Reach = CMaths::Min(CTimeCycle::GetFarClip(), CRenderer::ms_fSectorScanDist);
+    return CMaths::Max(1.0f, CMaths::Min(Setting, Reach / POP_PED_REMOVAL_FAR_DIST));
+}
+
+// the population's peds in a vehicle (drivers and passengers: PC counts them with the others), counted once a frame
+static float CountPopulationPedsInVehicles()
+{
+    static UInt32 CountedFrame = 0xffffffff;
+    static float Count = 0.0f;
+    if (CountedFrame != CTimer::m_FrameCounter)
+    {
+        CPedPool &pool = CPools::GetPedPool();
+        Int32 i = pool.GetSize();
+        Int32 InVehicles = 0;
+        while (i--)
+        {
+            CPed *pPed = pool.GetSlot(i);
+            if (pPed && pPed->m_nPedFlags.bInVehicle && pPed->m_nPedFlags.bHasBeenAddedToPopulation &&
+                !pPed->IsPlayer())
+                InVehicles++;
+        }
+        Count = (float)InVehicles;
+        CountedFrame = CTimer::m_FrameCounter;
+    }
+    return Count;
+}
+
+// a count of PC's peds for the two settings. PC counts the cars' drivers and passengers among its peds, so with more
+// cars (Car Spawn Distance) the same count would leave fewer on foot: the peds in vehicles are counted apart. Of the
+// count, what PC would have in vehicles is those in vehicles now over Car Spawn Distance squared, and the rest, the
+// peds on foot, is times Pedestrian Spawn Distance squared; the peds in vehicles are added back as they are. Never
+// below PC's count, at most PED_SPAWN_MAX_PEDS; at 1 and 1 PC's own
+float CPopulation::ScalePedCount(float Count)
+{
+    const float PedScale = GetPedSpawnDistScale();
+    const float CarScale = CCarCtrl::GetCarSpawnDistScale();
+    if (PedScale <= 1.0f && CarScale <= 1.0f)
+        return Count;
+    const float InVehicles = CountPopulationPedsInVehicles();
+    const float OnFoot = CMaths::Max(0.0f, Count - InVehicles / (CarScale * CarScale));
+    return CMaths::Max(Count, CMaths::Min(OnFoot * PedScale * PedScale + InVehicles, PED_SPAWN_MAX_PEDS));
 }
 
 bool CPopulation::IsSunbather(const Int32 iModelID)

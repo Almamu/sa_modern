@@ -48,8 +48,11 @@ class CVehicle;
 // measurements). Each model info holds one CColModel at most, and ModelInfo.h's stores have 14874 model infos in all,
 // so 15000 can't be full
 #define NUM_COLMODELS 15000  // real name unknown; #5778: PC 10150
-#define NUM_TASKS 500  // real name unknown
-#define NUM_EVENTS 200  // real name unknown
+// #5824: the tasks and events more peds need (Car and Pedestrian Spawn Distance let the population reach about 110 of the
+// ped pool's 140, where PC's stayed under 40): a full pool's New is NULL, and a task or event made on it a crash. Neither
+// pool is saved. PC 500 and 200
+#define NUM_TASKS 1500  // real name unknown; #5824: PC 500
+#define NUM_EVENTS 600  // real name unknown; #5824: PC 200
 #define NUM_POINTROUTES 64  // real name unknown
 #define NUM_PATROLROUTES 32  // real name unknown
 #define NUM_NODEROUTES 64  // real name unknown

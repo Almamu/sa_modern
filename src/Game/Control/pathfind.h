@@ -126,6 +126,8 @@
 #define PF_STREAMING_PERIOD_MASK 511  // real name unknown
 #define PF_PLAYER_STREAM_RANGE 350.0f  // real name unknown
 #define PF_EXTRA_STREAM_RANGE 300.0f  // real name unknown
+// new (#5824): how much further than the cars' removal range UpdateStreaming loads the paths
+#define PF_SPAWN_STREAM_MARGIN 30.0f
 
 // Interiors: the cutoff for an interior node's nearest exterior node, the group an interior's nodes get when it has no
 // link outside (its slot added), and the distance a dynamic link is given

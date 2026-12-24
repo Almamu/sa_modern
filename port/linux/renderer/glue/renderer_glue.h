@@ -70,6 +70,9 @@ void PortRendererBlitFromBackBuffer(int srcX0, int srcY0, int srcX1, int srcY1, 
 // texture
 void PortRendererSceneBegin(float scale);
 void PortRendererSceneEnd();
+// F12's screenshot (#5829): the back buffer as it is (the scene's, while Render Scale's is open) through the swap's
+// pass, to the screenshot's writer (rwmbr_gl.cpp)
+void PortRendererScreenshot();
 void PortRendererSceneScale(float &x, float &y);
 float PortRendererSceneFrameScale();
 int PortRendererLargestTexture();
