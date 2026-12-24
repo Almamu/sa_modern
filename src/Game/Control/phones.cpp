@@ -98,7 +98,7 @@ void CPhoneInfo::Shutdown() {
 }
 
 bool CPhoneInfo::PhoneAtThisPosition(CVector vecPos) {
-  Int32 i, nNearestPhoneIndex = -1; // nNearestPhoneIndex unused
+  Int32 i;
   CVector vecOffset;
 
   for (i = 0; i < nNumPhones; i++) {
@@ -254,8 +254,8 @@ void CPhoneInfo::Update() {
   float PlayerX, PlayerY, NewHeading, DistSqr;
   CVector2D vecDiff;
   bool bPlayerOnFoot;
-  bool bIsRinging, bWasRinging;
-  UInt32 NewVal, OldVal;
+  bool bIsRinging;
+  UInt32 NewVal;
   CAnimBlendAssociation *pAnim;
   CPlayerPed *pPlayerPed = FindPlayerPed();
   CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];

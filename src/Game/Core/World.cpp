@@ -1170,7 +1170,6 @@ bool CWorld::ProcessVerticalLineSector_FillGlobeColPoints(
     CEntity *&refEntityPtr, bool bCheckBuildings, bool bCheckVehicles,
     bool bCheckPeds, bool bCheckObjects, bool bCheckDummies,
     bool bSeeThroughStuff, CStoredCollPoly *pStoredPoly) {
-  float fRatio = 1.0f;
   bool result = false;
   bool collided = false;
 
@@ -1342,7 +1341,6 @@ void CWorld::TriggerExplosionSectorList(
     CPhysical *pPhysical = (CPhysical *)pNode->GetPtr();
     pNode = pNode->GetNextPtr();
 
-    CVector vecPhysicalPosition = pPhysical->GetPosition();
     CVector vecDistance = pPhysical->GetPosition() - vecPosition;
     float fDistance = vecDistance.Magnitude();
 
@@ -2336,10 +2334,6 @@ void CWorld::FindObjectsKindaCollidingSectorList(CPtrList &list,
       else
         Distance = Diff.Magnitude();
 
-      // unused: the DWARF has Temp with no location in this block, and its line
-      // holds an inlined GetBoundRadius record with no row of its own (the read
-      // is shared with the next line's)
-      float Temp = pEntity11->GetBoundRadius();
       if (Distance < Range + pEntity11->GetBoundRadius()) {
         if (*pNum < MaxNum) {
           if (ppResults)
@@ -2921,7 +2915,6 @@ void CWorld::SetWorldOnFire(float CenterX, float CenterY, float CenterZ,
 // 0 if there was none, 1 if one was painted, 2 if one finished this frame.
 int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal,
                             float fRadius, bool bFadeUp) {
-  CEntity *pFoundEntity;
   CEntity *ppResults[16];
   int16 nOldAlpha, nAlpha;
   int16 nNum, i;
@@ -3145,15 +3138,12 @@ void CWorld::RepositionOneObject(CEntity *pEntity) {
 
   if (pEntity->GetModelIndex() == MI_BUOY) {
     // What picked the level isn't in this build: the ground test's results go
-    // unused and the level ends up a constant (the initial values, assignments
-    // and block are the DWARF's: its location lists, cCol's scope)
+    // unused and the level ends up a constant
     bool bOnGround = false;
     float fWaterLevel = 0.0f;
-    float fGroundLevel = -100.0f;
 
-    fGroundLevel =
-        FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
-                              pEntity->GetMatrix().tz + 2.0f, &bOnGround, NULL);
+    FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
+                          pEntity->GetMatrix().tz + 2.0f, &bOnGround, NULL);
 
     fWaterLevel = 6.0f;
 
@@ -3172,7 +3162,6 @@ void CWorld::UseDetonator(CEntity *pUser) {
   CVehiclePool &VehiclePool = CPools::GetVehiclePool();
   CVehicle *pVeh;
   Int32 i = VehiclePool.GetSize();
-  Int16 Count = 0; // unused: libGTASA's DWARF (4348, const 0)
   while (i--) {
     pVeh = VehiclePool.GetSlot(i);
 
@@ -3395,7 +3384,6 @@ void CWorld::PrintCarChanges() {
   CVehiclePool &VehiclePool = CPools::GetVehiclePool();
   CVehicle *pVeh;
   Int32 i = VehiclePool.GetSize();
-  Int16 Count = 0; // unused: libGTASA's DWARF (4627, const 0)
   UInt32 MINow;
   while (i--) {
     pVeh = VehiclePool.GetSlot(i);
@@ -3543,8 +3531,6 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius,
   CPedPool &pPedPool = CPools::GetPedPool();
   CVehicle *pVehicle;
   CVehiclePool &pVehPool = CPools::GetVehiclePool();
-  CDummyPool &pDummyPool = CPools::GetDummyPool();
-  CDummy *pDummy;
 
   nPoolSize = pPedPool.GetSize();
   for (loop = 0; loop < nPoolSize; loop++) {
@@ -3798,7 +3784,6 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(
     CPtrList &list, float MinX, float MinY, float MaxX, float MaxY,
     float BiggerMinX, float BiggerMinY, float BiggerMaxX, float BiggerMaxY) {
   CPtrNode *pNode = list.GetHeadPtr();
-  CEntity *pEntity;
   CVehicle *pVehicle;
   bool bTouching;
   Int32 ColSphere;
@@ -3883,11 +3868,9 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
     CPtrList &list, float MinX, float MinY, float MaxX, float MaxY,
     float BiggerMinX, float BiggerMinY, float BiggerMaxX, float BiggerMaxY) {
   CPtrNode *pNode = list.GetHeadPtr();
-  CEntity *pEntity; // set, never read: libGTASA's DWARF (5417)
   CPed *pPed;
 
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
     pPed = (CPed *)pNode->GetPtr();
     pNode = pNode->GetNextPtr();
 
@@ -3960,7 +3943,6 @@ void CWorld::StopAllLawEnforcersInTheirTracks() {
 }
 
 bool CWorld::CameraToIgnoreThisObject(CEntity *pObject) {
-  CObject *ObTest;
 
   // libGTASA's DWARF and rows (World.cpp:5697-5734) put flagCollide, bPedMode
   // and the switch in the door test's else block, and the final return after

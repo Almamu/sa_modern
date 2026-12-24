@@ -256,7 +256,9 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle) {
           new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false), false);
   }
 
-  int iTime = CARAI_LEAVE_CAR_FIRST_DELAY;
+  // PC adds up a delay for each passenger (from CARAI_LEAVE_CAR_FIRST_DELAY)
+  // that it never passes to CTaskComplexLeaveCar: they all get out at once
+  // (#5890). Only the random draws are left, as they move the sequence on
   for (int i = 0; i < pVehicle->m_nMaxPassengers; i++) {
     if (pVehicle->pPassengers[i]) {
       CTaskComplexCopInCar *pCopInCarTask =
@@ -268,8 +270,8 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle) {
       else {
         pVehicle->pPassengers[i]->GetPedIntelligence()->AddTaskPrimary(
             new CTaskComplexLeaveCar(pVehicle, 0, 0, true, false), false);
-        iTime += CGeneral::GetRandomNumberInRange(CARAI_LEAVE_CAR_DELAY_MIN,
-                                                  CARAI_LEAVE_CAR_DELAY_MAX);
+        CGeneral::GetRandomNumberInRange(CARAI_LEAVE_CAR_DELAY_MIN,
+                                         CARAI_LEAVE_CAR_DELAY_MAX);
       }
     }
   }

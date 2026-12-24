@@ -256,9 +256,6 @@ void CGameLogic::Update() {
     pPlayerInfo = &CWorld::Players[P];
     if (pPlayerInfo->pPed &&
         pPlayerInfo->PlayerState == CPlayerInfo::PLAYERSTATE_PLAYING) {
-      const CTask *pTaskSimplest =
-          pPlayerInfo->pPed->GetPedIntelligence()->GetTaskActiveSimplest();
-
       if (pPlayerInfo->pPed->GetPedState() == PED_DEAD ||
           (pPlayerInfo->pPed->GetPedState() == PED_DIE &&
            pPlayerInfo->pPed->m_nPedFlags.bIsDyingStuck)) {
@@ -863,7 +860,6 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed *pPlayerPed,
   CTimeCycle::StopExtraColour(false);
   CPostEffects::EffectsOff();
 
-  bool bRebuildPlayer = false; // unused: libGTASA's DWARF (1188, const 0)
   CPedClothesDesc *pClothes = pPlayerPed->GetPlayerData()->m_pClothes;
 
   if (pClothes->GetModel(CLOTHES_EXTRA1)) {

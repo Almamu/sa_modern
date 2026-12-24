@@ -153,7 +153,6 @@ void CEntity::PruneReferences() {
 
   pRef = pReferences;
   ppRef = &pReferences;
-  int count = 0;
   while (pRef) {
     if (*pRef->ppReferenceAddress != this) {
       pNextRef = pRef->pNext;
@@ -162,7 +161,6 @@ void CEntity::PruneReferences() {
       CReferences::pEmptyList = pRef;
       pRef->ppReferenceAddress = NULL;
       pRef = pNextRef;
-      count++;
     } else {
       ppRef = &pRef->pNext;
       pRef = pRef->pNext;

@@ -213,7 +213,7 @@ void CTheScripts::ScriptDebugLine3D(float x1, float y1, float z1, float x2,
                                     float y2, float z2, UInt32 Colour1,
                                     UInt32 Colour2) {}
 
-void CTheScripts::RenderTheScriptDebugLines() { Int16 C; }
+void CTheScripts::RenderTheScriptDebugLines() {}
 
 void CTheScripts::HighlightImportantArea(u_native AreaID, float X1, float Y1,
                                          float X2, float Y2, float CentreZ) {
@@ -572,9 +572,6 @@ void CTheScripts::CleanUpThisObject(CObject *pObj) {
 // it's recorded dual: cl 13 is equivalent and VC10 matches Steam's 48bc30.
 void CTheScripts::ReadObjectNamesFromScript() {
   UInt8 *pCurrentProgramCounter;
-  Int16 CurrentCommand;
-  Int8 CurrentInt8;
-  Int16 CurrentInt16;
   Int32 JumpTo;
   UInt16 ObjectLoop, CharLoop;
 
@@ -583,21 +580,21 @@ void CTheScripts::ReadObjectNamesFromScript() {
   // follow the second GOTO and a segment byte
   pCurrentProgramCounter = ScriptSpace;
 
-  CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
   JumpTo = *(Int32 *)pCurrentProgramCounter;
   pCurrentProgramCounter += 4;
 
   pCurrentProgramCounter = &ScriptSpace[JumpTo];
 
-  CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
   JumpTo = *(Int32 *)pCurrentProgramCounter;
   pCurrentProgramCounter += 4;
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
 
   NumberOfUsedObjects = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt16 = ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
 
   for (ObjectLoop = 0; ObjectLoop < NumberOfUsedObjects; ObjectLoop++) {
     for (CharLoop = 0; CharLoop < USED_OBJECT_NAME_LENGTH; CharLoop++)
@@ -609,10 +606,7 @@ void CTheScripts::ReadObjectNamesFromScript() {
 }
 
 void CTheScripts::UpdateObjectIndices() {
-  UInt16 ObjectLoop,
-      ModelLoop =
-          0; // ModelLoop, Found unused: libGTASA's DWARF (7175, 7176, const 0)
-  Bool8 Found = FALSE;
+  UInt16 ObjectLoop;
 
   for (ObjectLoop = 1; ObjectLoop < NumberOfUsedObjects; ObjectLoop++) {
     UsedObjectArray[ObjectLoop].Index = -1;
@@ -626,8 +620,6 @@ void CTheScripts::UpdateObjectIndices() {
 // CStreamedScripts::ReadStreamedScriptData)
 void CTheScripts::ReadMultiScriptFileOffsetsFromScript() {
   UInt8 *pCurrentProgramCounter;
-  Int16 CurrentCommand;
-  Int8 CurrentInt8;
   Int32 JumpTo;
   UInt16 loop;
 
@@ -635,22 +627,22 @@ void CTheScripts::ReadMultiScriptFileOffsetsFromScript() {
   // the mission scripts' segment
   pCurrentProgramCounter = ScriptSpace;
 
-  CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
   JumpTo = ReadInt32FromScript(pCurrentProgramCounter);
 
   pCurrentProgramCounter = &ScriptSpace[JumpTo];
 
-  CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
   JumpTo = ReadInt32FromScript(pCurrentProgramCounter);
 
   pCurrentProgramCounter = &ScriptSpace[JumpTo];
 
-  CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt16FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
   JumpTo = ReadInt32FromScript(pCurrentProgramCounter);
-  CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
+  ReadInt8FromScript(pCurrentProgramCounter);
 
   MainScriptSize = ReadInt32FromScript(pCurrentProgramCounter);
   LargestMissionScriptSize = ReadInt32FromScript(pCurrentProgramCounter);
@@ -685,8 +677,6 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
   CPed *pPed;
   CVehicle *pVehicle;
   UInt16 loop;
-
-  CBaseModelInfo *pModelInfo; // unused
 
   Range = pEnt->GetBoundRadius();
 
@@ -1646,7 +1636,7 @@ void CRunningScript::CharInAngledAreaCheckCommand(Int32 CurrCommand) {
 
   CVector2D vec1To2, vec1To4, vec1ToPed;
 
-  float DistanceFrom1To2, DistanceFrom1To4Test, DistanceFrom1ToPed;
+  float DistanceFrom1To2, DistanceFrom1To4Test;
 
   switch (CurrCommand) {
   case COMMAND_IS_CHAR_IN_ANGLED_AREA_3D:
@@ -1838,7 +1828,7 @@ void CRunningScript::ObjectInAngledAreaCheckCommand(Int32 CurrCommand) {
 
   CVector2D vec1To2, vec1To4, vec1ToObject;
 
-  float DistanceFrom1To2, DistanceFrom1To4Test, DistanceFrom1ToObject;
+  float DistanceFrom1To2, DistanceFrom1To4Test;
 
   switch (CurrCommand) {
   case COMMAND_IS_OBJECT_IN_ANGLED_AREA_3D:
@@ -1978,7 +1968,7 @@ void CRunningScript::FlameInAngledAreaCheckCommand(Int32 CurrCommand) {
 
   CVector2D vec1To2, vec1To4, vec1ToFlame;
 
-  float DistanceFrom1To2, DistanceFrom1To4Test, DistanceFrom1ToFlame;
+  float DistanceFrom1To2, DistanceFrom1To4Test;
 
   switch (CurrCommand) {
   case COMMAND_IS_FLAME_IN_ANGLED_AREA_3D:

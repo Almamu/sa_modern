@@ -327,7 +327,6 @@ void CPathFind::DoPathSearch(
   // arm64's zeroing order, follow
   Int32 CurrentRoughDist, CurrentHashValue, C;
   Int32 Neighbours, LanesGoingOurWay;
-  Int32 dbgNodesProcessed;
   bool bStartNodeFound, bDontConsiderThisNeighbour;
   CPathNode *pCurrNode, *pCandidateNode, *pNeighbourNode, *pBacktrackNode;
   CNodeAddress TargetNode, CandidateNode, NeighbourNode;
@@ -335,7 +334,6 @@ void CPathFind::DoPathSearch(
   CCarPathLink *pCandidateLink;
 
   NodesOnListDuringPathfinding = 0;
-  dbgNodesProcessed = 0;
   NumNodesToBeCleared = 0;
 
   if (!pGivenTargetNode || pGivenTargetNode->IsEmpty() ||
@@ -396,8 +394,6 @@ void CPathFind::DoPathSearch(
 
   CurrentHashValue = 0;
   CurrentRoughDist = 0;
-
-  UInt16 dbgNumberOfLoops = 0;
 
   bStartNodeFound = false;
 
@@ -812,7 +808,7 @@ UInt8 CPathFind::GeneratePedCreationCoors(
     CMatrix *pInvCam) {
   CNodeAddress TargetNode;
   Int32 Tries, Region, RandomLink, Tries2;
-  float TestDist, TestDistSqr, GroundZ, OuterRingDistSqr;
+  float TestDist, TestDistSqr, GroundZ;
   CVector Coors;
   float DiffX, DiffY;
   float DistNode1, DistNode2, Dist;
@@ -1013,7 +1009,6 @@ bool CPathFind::TestCoorsCloseness(CVector Coors, UInt8 GraphType,
 float CPathFind::CalcRoadDensity(float TestX, float TestY) {
   float DensityCount = 0.0f;
   Int32 Region, Node, Link;
-  Int32 DbgNodesInArea = 0; // unused: libGTASA's DWARF (2950, const 0)
   float DeltaX, DeltaY, Length;
   CPathNode *pNode, *pOtherNode;
   CNodeAddress OtherNode;
@@ -1394,10 +1389,7 @@ Int32 CPathFind::RecordNodesInCircle(
     const CVector &Centre, const float Radius, UInt8 GraphType, Int32 NoOfNodes,
     CNodeAddress *Nodes, bool bIgnoreSwitchedOff, bool bIgnoreBetweenLevels,
     bool bIgnoreAlreadyFound, bool bBoatNodes, bool bIgnoreInteriors) {
-  // ClosestNode and ClosestDist are unused: libGTASA's DWARF (4040 const 0,
-  // 4041 10000.0f)
-  Int32 Region, ClosestNode = 0, Node;
-  float ClosestDist = PF_NODE_SEARCH_START_DIST;
+  Int32 Region, Node;
   Int32 StartNode, EndNode;
   Int32 iNoOfNodes = 0;
 
@@ -1600,9 +1592,6 @@ float CPathFind::FindNodeOrientationForCarPlacement(CNodeAddress CarNode) {
     return 0.0f;
 
   for (NodeToUse = 0; NodeToUse < pNode->NumberAdjNodes - 1; NodeToUse++) {
-    CNodeAddress AdjNode =
-        pAdjacentNodes[CarNode.GetRegion()]
-                      [pNode->IndexAdjacentNodes + NodeToUse];
     CLinkAddress AdjLink =
         pAdjacentLinks[CarNode.GetRegion()]
                       [pNode->IndexAdjacentNodes + NodeToUse];
@@ -2338,8 +2327,6 @@ void CPathFind::UpdateStreaming(bool bForceLoad) {
         }
       }
     }
-
-    Int32 NumRegionsToBeLoaded = 0; // unused: libGTASA's DWARF (6142, const 0)
 
     if (bActiveRequestForRegions) {
       Int32 MinRegionX = FindXRegionForCoors(RequestMinX);

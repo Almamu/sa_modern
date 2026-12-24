@@ -420,10 +420,9 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand) {
     pPed->SetAmmo((eWeaponType)ScriptParams[1], ScriptParams[2]);
     return 0;
   case COMMAND_DECLARE_MISSION_FLAG: {
-    Int8 ArgType;
     UInt16 VarIndex;
 
-    ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
+    CTheScripts::ReadInt8FromScript(PCPointer);
     VarIndex = CTheScripts::ReadUInt16FromScript(PCPointer);
     CTheScripts::OnAMissionFlag = VarIndex;
     return 0;
@@ -543,7 +542,6 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
   float temp_float;
   UInt32 loop;
   UInt32 CurrentTime;
-  Bool8 WeaponAlreadyAdded;
   Int32 WeaponSlot;
 
   switch (CurrCommand) {

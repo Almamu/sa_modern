@@ -191,7 +191,6 @@ void CTheZones::FillZonesWithGangColours(bool bSwitchOff) {
   // retail PC a replace hook on this function)
   if (gtasamf_embed_fill_zones_with_gang_colours(bSwitchOff))
     return;
-  CZone *pSmallestZone;
   Int32 I;
 
   for (I = 0; I < TotalNumberOfZoneInfos; I++) {
