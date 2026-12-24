@@ -951,10 +951,16 @@ void CHeli::UpdateHelis()
         }
     }
 
+    // A fix of PC's own (#5831, heli1): PC sent every heli over the number wanted away, a shot-down one too. A heli
+    // shot down isn't wrecked yet: BlowUpCar gives it MISSION_HELI_CRASH_AND_BURN, and it blows up when it lands
+    // (CAutomobile::ProcessControl). Cleared while it fell (AEZAKMI, the wanted level lost or lowered), its mission
+    // became MISSION_HELI_FLY_AWAY_FROM_PLAYER: it climbed and flew off on fire, never landing, until it was removed
+    // far away. A falling heli keeps its mission and, like a wrecked one, isn't counted among the helis wanted
     Allowed = ReqNumHelis;
     for (int32 C = 0; C < NUM_RANDOM_HELIS; C++)
     {
-        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER)
+        if (pHelis[C] && pHelis[C]->AutoPilot.Mission != CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER &&
+            pHelis[C]->AutoPilot.Mission != CAutoPilot::MISSION_HELI_CRASH_AND_BURN)
         {
             if (Allowed > 0)
             {
