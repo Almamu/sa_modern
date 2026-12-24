@@ -346,9 +346,6 @@ void InteriorGroup_c::SetupPaths() {
       }
     }
 
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-    // node isn't in libGTASA's DWARF; Android goes on with nodeOffset (3407
-    // bytes differ)
     int32 node = nodeOffset;
     int32 numNodes = 0;
     int32 nodeIds[16];

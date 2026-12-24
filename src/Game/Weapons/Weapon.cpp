@@ -1460,10 +1460,6 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity,
       }
     }
   } else {
-    // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-    // FAKEMATCH #2403). An inline constructor's call is needed (see above), its
-    // arguments are a guess
-    CVector VecTarget(0.0f, 0.0f, 0.0f);
     CBulletTraces::AddTrace(pShotOrigin, pShotTarget, m_eWeaponType, pEntity);
   }
 
@@ -1798,11 +1794,8 @@ bool CWeapon::FireSniper(CPed *pEntity, CEntity *pTargetEnt,
                          CVector *pTargetPosn) {
   CWeaponInfo *pWeaponInfo;
   CVector vecShotVelocity, vecShotOrigin;
-  bool bFiredByPlayer = false;
 
   if (FindPlayerPed() == pEntity) {
-    bFiredByPlayer = true;
-
     // PC tests the modes in another order than Android's
     if (!(TheCamera.Cams[TheCamera.ActiveCam].Mode ==
               CCam::MODE_M16_1STPERSON ||
@@ -1834,18 +1827,7 @@ bool CWeapon::FireSniper(CPed *pEntity, CEntity *pTargetEnt,
   }
 
   vecShotVelocity.Normalise();
-  // A stand-in for code the PC binary proves was there and neither binary's
-  // text recovers (was FAKEMATCH #2269), accepted on class K's footing (#3296,
-  // 2026-11-20); libGTASA's 2431-2440 are code-less and its bFiredByPlayer is
-  // const 0, so mobile compiled the reader out: the same scale in both arms.
-  // The original keeps bFiredByPlayer in bl and nothing reads it, so a test of
-  // it was there until its arms were merged, after the registers were given
-  // out; that it's this statement is a guess (the player's bullet speed and
-  // everyone else's)
-  if (bFiredByPlayer)
-    vecShotVelocity *= SNIPER_BULLET_SPEED;
-  else
-    vecShotVelocity *= SNIPER_BULLET_SPEED;
+  vecShotVelocity *= SNIPER_BULLET_SPEED;
 
   CBulletInfo::AddBullet(pEntity, m_eWeaponType, vecShotOrigin,
                          vecShotVelocity);
@@ -1916,11 +1898,7 @@ bool CWeapon::TakePhotograph(CEntity *pEntity, CVector *cameraPos) {
   while (i--) {
     pPed = pool.GetSlot(i);
     if (pPed) {
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1164).
-      // Android's (ped - camera).Magnitude() sums y*y first here
-      CVector vecDist = pPed->GetPosition() - TheCamera.GetPosition();
-      Distance = CMaths::Sqrt(vecDist.x * vecDist.x + vecDist.y * vecDist.y +
-                              vecDist.z * vecDist.z);
+      Distance = (pPed->GetPosition() - TheCamera.GetPosition()).Magnitude();
 
       if (Distance < PHOTOGRAPH_RANGE) {
         // the head
@@ -1961,14 +1939,7 @@ bool CWeapon::TakePhotograph(CEntity *pEntity, CVector *cameraPos) {
     pObject = obj_pool.GetSlot(i);
     if (pObject) {
       ObjectCoors = pObject->GetPosition();
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-      // libGTASA's DWARF has no vecObjectCoors (Android's `CVector(ObjectCoors)
-      // - ...` is a temporary). The original copies the coordinates before it
-      // reads the camera's position: cl evaluates operator-'s arguments right
-      // to left, so Android's temporary is copied after it (the code differs
-      // from +358)
-      CVector vecObjectCoors = ObjectCoors;
-      Distance = (vecObjectCoors - TheCamera.GetPosition()).Magnitude();
+      Distance = (ObjectCoors - TheCamera.GetPosition()).Magnitude();
 
       if (Distance < PHOTOGRAPH_RANGE) {
         if (CSprite::CalcScreenCoors(ObjectCoors, &ScreenCoors, &ScaleX,
@@ -2318,18 +2289,9 @@ void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin,
   float ShotDist, TargetDist, TargetZ;
   float HorizontalDist, VerticalDist;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2011).
-  // the fRange local and the brackets round its lone Magnitude() call. The
-  // DWARF has no such local, and libGTASA's operator- and Magnitude are inlined
-  // at 2964, FindObjectsInRange's line, so the original passes the length
-  // straight. Passed straight, with or without the brackets, cl 13 computes
-  // HorizontalDist's ty product before the tx one and gives the matrix pointers
-  // other stack slots; through the local without the brackets it's 20 bytes off
-  // (Vector.h's Magnitude goes through the bracketed DotProduct)
-  float fRange = ((*pShotTarget - *pShotOrigin).Magnitude());
-  CWorld::FindObjectsInRange(*pShotOrigin, fRange, true, &nNum,
-                             MAX_AUTO_AIM_TARGETS - 1, ppResults, false, true,
-                             true, false, false);
+  CWorld::FindObjectsInRange(
+      *pShotOrigin, (*pShotTarget - *pShotOrigin).Magnitude(), true, &nNum,
+      MAX_AUTO_AIM_TARGETS - 1, ppResults, false, true, true, false, false);
 
   // the DWARF declares BestDist with Dist (2955), and its constant's range
   // starts after FindObjectsInRange, on the row-less line 2966: assigned here,
@@ -2410,9 +2372,6 @@ void CWeapon::DoTankDoomAiming(CEntity *pTankEntity, CEntity *pDriverEntity,
   FlatTarget = *pShotTarget;
   FlatTarget.z = 0.0f;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2808).
-  // the DWARF has no vecShot, only ShotLength (Magnitude inlined once, at its
-  // own line)
   CVector vecShot = *pShotTarget - *pShotOrigin;
 
   CWorld::FindObjectsInRange(
