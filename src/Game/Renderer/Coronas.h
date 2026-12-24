@@ -59,8 +59,11 @@ public:
 // are: on that drive at 4.0 all 64 were taken the whole time and 4,600-5,000 registrations a second found none, so a
 // street lamp or traffic light near the camera only lit when a far one let its slot go (the lights "popping in" close
 // by). With the lights' ranges scaled (CRenderer::GetLightRangeScale) that drive kept at most 218 at once, and
-// an LV Strip drive 234
-#define MAX_NUM_CORONAS 512
+// an LV Strip drive 234.
+// #5832: with the street lamps' coronas reaching as far as the traffic lights' (CEntity::ProcessLightsForEntity), a
+// view from 180-200 m over LS or SF downtown at night took all 512 at times (up to 120 registrations a frame found
+// none); with 1024 those views used up to 568-577
+#define MAX_NUM_CORONAS 1024
 // a lens flare's flicker is drawn once for every 40 ms of the game clock (#4956): PC's frame at its 25 fps, where PC
 // draws it once a frame
 #define CORONA_FLARE_FLICKER_FRAME_MS 40
