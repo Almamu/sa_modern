@@ -294,10 +294,6 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
   float seg_ds[4];
   ComputeEntityBoundingBoxSegmentPlanes(ped.GetPosition().z, entity,
                                         seg_normals, seg_ds);
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2151).
-  // Android compares the two calls directly. Named as the function's end names
-  // iSide0 and iSide2, they're two of the three locals more than Android's that
-  // the function's float operand orders want
   const int iStartSide = ComputeEntityHitSide(vStartPos, seg_normals, seg_ds);
   const int iTargetSide = ComputeEntityHitSide(vTargetPos, seg_normals, seg_ds);
   if (iStartSide == iTargetSide)
@@ -467,11 +463,6 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
                 iPath1Block = k;
                 break;
               } else {
-                // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-                // #2151). Android tests the product in the `else if`, as the
-                // second path does below; named here, in one of the two loops
-                // only, it's the one more local and the one more temporary of
-                // C2's that the dot products' operand order wants
                 const float fDir =
                     DotProduct(v1 - v0, pHitEntity1->GetMatrix().GetForward());
                 if (fDir < 0.0f) {
@@ -675,15 +666,6 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(
       bbmin = colModel.GetBoundBox().m_vecMin;
       bbmax = colModel.GetBoundBox().m_vecMax;
     } else {
-      // Accepted as the original's: class U, maintainer 2026-11-20 on #3296
-      // (was FAKEMATCH #3005). The chained member stores only. The original
-      // stores the immediates straight into z, y, x, where Android copies
-      // CVector(FLT_MAX, ...) (2491 bytes off, here or after the declarations).
-      // The place is backed: libGTASA's DWARF has ped_base to i on 389-395 and
-      // the box loop on 396, so nothing follows the declarations, while 384-388
-      // have no rows. Six separate stores in z, y, x order give the same bytes;
-      // x, y, z order or Set(FLT_MAX, ...) is 19 bytes off (the first store
-      // goes to x)
       bbmin.x = bbmin.y = bbmin.z = FLT_MAX;
       bbmax.x = bbmax.y = bbmax.z = -FLT_MAX;
 
@@ -809,12 +791,6 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(
       OffsetWidth2 = SizeBBY * (MainVec.x * mat.yy - MainVec.y * mat.xy);
     }
 
-    // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-    // FAKEMATCH #3005). Ahead of the ABS sums, where Android has it after them
-    // (228 bytes off); libGTASA has no row for it, and cl doesn't move a
-    // statement across the blocks each ABS's `jp` makes. After the sums, Set,
-    // member stores (either order), a declaration there or `+=` sums are all
-    // 224-228 off; in each arm, 781 or 2272
     MainVecPerp = CVector(MainVec.y, -MainVec.x, 0.0f);
 
     OffsetLength = ABS(OffsetLength1) + ABS(OffsetLength2);
@@ -1184,17 +1160,7 @@ bool CPedGeometryAnalyser::IsEntityBlockingTarget(CEntity *pEntity,
   CVector normals[4];
   float dists[4];
   float dot;
-  // Accepted as the original's: UB, a bracket libGTASA's columns can't see
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3460).
-  // The bracket is cl's: without it the loop's dot product loads pos.x first (4
-  // bytes); with it, the loop's walking pointer moves two late temporaries on,
-  // so pos.y loads first. libGTASA's row 2193 puts the `*` at 25, where
-  // Android's `radius * 0.5f` has it at one tab (2198's `dists[s]` at 39 fits
-  // two); ours is at 26. r15c with each form spliced into Android's file: same
-  // code and DWARF for all, the original's row for Android's form and a tight
-  // `(radius*0.5f)` only. No row can show a bracket round a whole initialiser,
-  // which UB accepts
-  float obscVal = (radius * 0.5f);
+  float obscVal = radius * 0.5f;
   ComputeEntityBoundingBoxPlanes(pEntity->GetPosition().z, *pEntity, normals,
                                  dists);
   for (int s = 0; s < 4; s++) {
@@ -1380,10 +1346,7 @@ void CPedGeometryAnalyser::ComputeClearTarget(const CPed &ped,
   CVector wInitial;
   wInitial.FromSubtract(vStart, vClearTarget);
   wInitial.Normalise();
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2387).
-  // fRadius isn't in the DWARF; `wInitial *= ms_fPedNominalRadius` differs
-  const float fRadius = ms_fPedNominalRadius;
-  wInitial *= fRadius;
+  wInitial *= ms_fPedNominalRadius;
   int nCountLoops = 0;
   const int iMaxCountLoops =
       (int)(ms_fClearTargetSearchDistance / ms_fPedNominalRadius) + 1;

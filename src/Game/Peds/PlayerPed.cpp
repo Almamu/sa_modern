@@ -444,23 +444,18 @@ void CPlayerPed::ProcessControl() {
                                255, dist, 0);
   }
 
-  // both recovery calls take the rate from a local (was FAKEMATCH #1208, an
-  // always-true `!= PEDMOVE_SPRINT` test): a non-constant argument keeps the
-  // default's call out of line and merged with the NONE case's, as the original
-  // has
-  float fRecoverRate = 1.0f;
   switch (GetMoveState()) {
   default:
     if (GetMoveState() == PEDMOVE_RUN || GetMoveState() == PEDMOVE_SPRINT) {
       if (GetMoveState() == PEDMOVE_RUN)
         HandleSprintEnergy(false, 0.3f);
     } else
-      HandleSprintEnergy(false, fRecoverRate);
+      HandleSprintEnergy(false, 1.0f);
     break;
   case PEDMOVE_NONE:
     if (m_nPedFlags.bInVehicle && m_pMyVehicle &&
         m_pMyVehicle->GetVehicleType() != VEHICLE_TYPE_BMX)
-      HandleSprintEnergy(false, fRecoverRate);
+      HandleSprintEnergy(false, 1.0f);
     break;
   }
 
@@ -541,13 +536,7 @@ void CPlayerPed::ProcessControl() {
     }
 
     CVector2D vec2DMoveSpeed = CVector2D::ConvertTo2D(m_vecMoveSpeed);
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #4006).
-    // stands in for Android's `vec2DMoveSpeed.Magnitude()`, written out with
-    // the y term first: with the minigun's GetAnimLoopStart/End calls above
-    // (the original's, by its copies at 608f00/61c0f0), the call pops y first
-    // here (10 bytes at +a3f), and this order gives the original's
-    if (CMaths::Sqrt(vec2DMoveSpeed.y * vec2DMoveSpeed.y +
-                     vec2DMoveSpeed.x * vec2DMoveSpeed.x) < 0.1f) {
+    if (vec2DMoveSpeed.Magnitude() < 0.1f) {
       if (GetPlayerData()->m_nStandStillTimer == 0)
         GetPlayerData()->m_nStandStillTimer =
             CTimer::GetTimeInMilliseconds() + 500;
@@ -673,12 +662,10 @@ void CPlayerPed::ReApplyMoveAnims() {
   }
 }
 
-// PC-only stubs with no name or use in any source (was FAKEMATCH #2887; closed
-// as unimprovable, maintainer 2026-11-19) PlayerPedReturnMinusOne is written as
-// a free function with an invented name. Nothing in the exe refers to it, so
-// its class, name and parameters are unknown, and only its address puts it here
-// (the empty stub after it, EmptyPlayerPedFunction, is gone, as nothing called
-// it: #5752).
+// PC-only stub with no name or use in any source: nothing in the exe refers to
+// it, so its class, name and parameters are unknown, and only its address puts
+// it here (the empty stub after it, EmptyPlayerPedFunction, is gone, as nothing
+// called it: #5752).
 float PlayerPedReturnMinusOne() // real name unknown: named from what it does;
                                 // nothing calls it (was sub_6096F0)
 {
@@ -996,18 +983,6 @@ bool CPlayerPed::DoesPlayerWantNewWeapon(eWeaponType newWeapon, bool bInCar) {
   if (bInCar)
     return false;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2625).
-  // tests the flag twice, the second time negated (lines 1754-1756, an && on
-  // each); dead as written. Android tests `m_nFlags & WEAPONINFO_AIMWITHARM`
-  // both times, and libGTASA's rows agree (no WeaponInfo.h row), but PC's
-  // shr/test needs a bool, and that form tests the dword
-  if (GetPedIntelligence()->GetTaskJetPack() && m_nCurrentWeapon == slot &&
-      CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))
-          ->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM) &&
-      !CWeaponInfo::GetWeaponInfo(playersWeapon, GetWeaponSkill(playersWeapon))
-           ->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM))
-    return false;
-
   if ((GetPedState() == PED_ATTACK || GetPedState() == PED_AIMGUN) &&
       slot == m_nCurrentWeapon)
     return false;
@@ -1224,9 +1199,6 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType) {
 // - nGroupChoice is declared at 2107 and libGTASA's line 2114 (the mouse-aim
 // arm) holds one statement; Android writes
 //   `nGroupChoice = requiredMotionGroup;` there. Nothing reads it.
-// cl 13 gives PC's bytes with this text (the earlier FAKEMATCH form,
-// motionGroup at the top and a repeated flag test, is gone; the call's result
-// now goes into the lea as PC's does).
 void CPlayerPed::ProcessAnimGroups() {
   AssocGroupId nGroupChoice = ANIM_STD_PED;
   AssocGroupId requiredMotionGroup = m_motionAnimGroup;
@@ -2108,10 +2080,6 @@ bool CPlayerPed::DoesTargetHaveToBeBroken(CEntity *pTargetEnt,
 
 bool CPlayerPed::CanIKReachThisTarget(CVector Target, CWeapon *pWeapon,
                                       bool bTestYaw) {
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2625).
-  // Android tests `m_nFlags & WEAPONINFO_AIMWITHARM` here, and libGTASA's rows
-  // agree (no WeaponInfo.h row), but PC's shr/test needs a bool, and that form
-  // tests the dword
   if (!CWeaponInfo::GetWeaponInfo(pWeapon->GetWeaponType(),
                                   GetWeaponSkill(pWeapon->GetWeaponType()))
            ->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM)) {

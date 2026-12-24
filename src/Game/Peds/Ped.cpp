@@ -632,17 +632,7 @@ bool CPed::CanSeeEntity(CEntity *pEntity, float viewAngle) {
 
 // PC lowers a bike's speed by 0.05 where Android sets it, and raises the
 // vehicle's by 0.02 when it falls back on the nodes; it returns true and false
-// where Android returns bDone. bUsesCollision is declared first and set where
-// Android sets it: that is what keeps it on the stack and gives ebx to nDoor
-// and ebp to the col model, as the original has them; bNearestCoors is set
-// before the ped node's GetCoors for the same reason (the original keeps it in
-// bl across it). The original calls operator-(const CVector &, const CVector &)
-// out of line (40fe60) for the car node's `GetCoors() - vecCarPosition`, which
-// the inliner scores early=14, weighted=29 here against the 74 that keeps it
-// out: the block has to look about 3.3 times colder (ch13, from the weight
-// formula). One more level round it (`if (bUseNodes)`, `!bNearestCoors ||`,
-// ...) only gives 47, and the `for` above leaks its loop onto it; two nested
-// tests that fold away do it (free1, 2026-11-13; FAKEMATCH #2303).
+// where Android returns bDone.
 bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle,
                                      bool bUseNodes) {
   CVehicle *pTestVehicle;
@@ -829,19 +819,8 @@ bool CPed::PositionPedOutOfCollision(int nDoor, CVehicle *pVehicle,
 
     if (!ResultCarNode.IsEmpty()) {
       bNearestCoors = true;
-      // FAKEMATCH (#2303): bUseNodes and !ResultCarNode.IsEmpty() are always
-      // true here and fold away. Each halves the inliner's raw-IL frequency of
-      // the comparison (cfa, cfl: code-less tests change no layout, numbering
-      // or registers), so operator- (early 14) gets f 0.0283, under the 0.0323
-      // that keeps it out of line as the original has it; without them it's
-      // inlined, 305 bytes off. No loop or test ahead of the arm works:
-      // Get/SetHeading share its frequency and need the opposite (c13, #2303
-      // 7206764862). libGTASA's rows put two folded operands here (1247;
-      // bNearestCoors first, at 1246) but can't show what they were
-      if (bUseNodes && !ResultCarNode.IsEmpty() &&
-          (ThePaths.FindNodePointer(ResultCarNode)->GetCoors() - vecCarPosition)
-                  .Magnitude2D() <
-              (vecTestPedPos - vecCarPosition).Magnitude2D()) {
+      if ((ThePaths.FindNodePointer(ResultCarNode)->GetCoors() - vecCarPosition)
+              .Magnitude2D() < (vecTestPedPos - vecCarPosition).Magnitude2D()) {
         vecTestPedPos = ThePaths.FindNodePointer(ResultCarNode)->GetCoors();
       }
     }
@@ -3726,14 +3705,6 @@ void CPed::PreRenderAfterTest() {
     CTaskComplexEnterCarAsDriver *pTaskEnterCar = NULL;
 
     if (m_nPedFlags.bInVehicle) {
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-      // DWARF locals pTaskLeaveCar (line 7173) and pTaskDragPedFromCar (7180,
-      // in an else block), Android's `CTaskComplexLeaveCar *pTaskLeaveCar =
-      // ...; if (pTaskLeaveCar) leavingCar = true; else {
-      // CTaskComplexDragPedFromCar *pTaskDragPedFromCar = ...; if
-      // (pTaskDragPedFromCar) leavingCar = true; }` (rows 7174:9, 7181:10 one
-      // tab deeper); declared there, or pTaskLeaveCar alone, it is 2 bytes off
-      // at +233 (eax/esi swap in the earlier fsub pair)
       if (GetPedIntelligence()->FindTaskActiveByType(
               CTaskTypes::TASK_COMPLEX_LEAVE_CAR))
         leavingCar = true;
