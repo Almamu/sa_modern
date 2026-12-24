@@ -84,6 +84,9 @@ enum RQCommand
     // mode's back buffer at rqSceneEnd, where the HUD and the menus are drawn
     rqSceneBegin,
     rqSceneEnd,
+    // F12's screenshot (#5829, src/Game/Core/Screenshot.h): queued at the swap, before Render Scale's scene ends, the
+    // back buffer as it is then (the scene's while it's open) through the swap's pass, read and given to the writer
+    rqScreenshot,
     RQC_MAX,
 };
 

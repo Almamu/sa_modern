@@ -35,6 +35,7 @@
 #include "scale_glsl.h"
 #include "smooth_glsl.h"
 #include "../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
+#include "../../../../src/Game/Core/Screenshot.h"  // F12's screenshots (#5829): the writer
 
 namespace {
 
@@ -686,9 +687,10 @@ struct PassState
     }
 };
 
-// on the GL thread, in place of the swap's blit: the back buffer (source: it or its resolve) into the window's
-// rectangle through the ramp and FXAA, or false if the ramp is the identity and FXAA off (the caller blits)
-bool BlitThroughRamp(GLuint source, int x, int y, int width, int height, GLenum filter)
+// on the GL thread, in place of the swap's blit: the back buffer (source: it or its resolve) into the target's
+// rectangle (the window's framebuffer 0, or F12's screenshot's, #5829) through the ramp and FXAA, or false if the
+// ramp is the identity and FXAA off (the caller blits)
+bool BlitThroughRamp(GLuint source, GLuint target, int x, int y, int width, int height, GLenum filter)
 {
     GLint savedActive, savedTextures[2], savedProgram, savedBuffer;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &savedActive);
@@ -733,7 +735,7 @@ bool BlitThroughRamp(GLuint source, int x, int y, int width, int height, GLenum 
     PassState state;
     state.Save();
 
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, target);
     glViewport(x, y, width, height);
     GLuint smoothPass = smooth ? (fxaaOn ? smoothFxaaProgram : smoothProgram) : 0;
     if (smoothPass) {
@@ -1059,6 +1061,64 @@ void PortRendererSceneEnd()
         glEnable(GL_SCISSOR_TEST);
 }
 
+// ---- F12's screenshot (#5829, src/Game/Core/Screenshot.h) ----
+
+namespace {
+
+GLuint shotFramebuffer, shotColour;
+int shotWidth, shotHeight;
+
+}  // namespace
+
+// on the GL thread, at the swap's rqScreenshot (before Render Scale's scene ends): the back buffer as it is now, the
+// scene's when Render Scale's is open, drawn through the swap's pass (the gamma ramp, FXAA, Smooth Gradients) at its
+// own size into a framebuffer of 8 bits a channel, read and given to the screenshot's writer
+void PortRendererScreenshot()
+{
+    const int width = backWidth, height = backHeight;
+    unsigned char *pixels = (unsigned char *)malloc((size_t)width * height * 4);
+    if (!pixels || !backFramebuffer) {
+        // no back buffer of the port's (no glBlitFramebuffer): the window's own, as it was drawn
+        if (pixels)
+            glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        PortScreenshotSave(pixels, width, height, PORT_SCREENSHOT_BOTTOM_UP, NULL);
+        return;
+    }
+    GLint bound = 0, viewport[4];
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    if (scissor)
+        glDisable(GL_SCISSOR_TEST);
+    GLuint source = ReadableBackBuffer();
+    if (!shotFramebuffer) {
+        glGenFramebuffers(1, &shotFramebuffer);
+        glGenRenderbuffers(1, &shotColour);
+    }
+    if (shotWidth != width || shotHeight != height) {
+        shotWidth = width;
+        shotHeight = height;
+        glBindRenderbuffer(GL_RENDERBUFFER, shotColour);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8_OES, width, height);
+        glBindFramebuffer(GL_FRAMEBUFFER, shotFramebuffer);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, shotColour);
+    }
+    if (!BlitThroughRamp(source, shotFramebuffer, 0, 0, width, height, GL_NEAREST)) {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, shotFramebuffer);
+        blitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, shotFramebuffer);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    // the framebuffer bound again, as the render queue had it
+    glBindFramebuffer(GL_FRAMEBUFFER, bound);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    if (scissor)
+        glEnable(GL_SCISSOR_TEST);
+    PortScreenshotSave(pixels, width, height, PORT_SCREENSHOT_BOTTOM_UP, NULL);
+}
+
 void OS_ScreenSwapBuffers()
 {
     static int frame;
@@ -1091,7 +1151,7 @@ void OS_ScreenSwapBuffers()
             height = (int)((long long)windowWidth * backHeight / backWidth);
         int x = (windowWidth - width) / 2, y = (windowHeight - height) / 2;
         GLenum filter = width == backWidth && height == backHeight ? GL_NEAREST : GL_LINEAR;
-        if (!BlitThroughRamp(source, x, y, width, height, filter)) {
+        if (!BlitThroughRamp(source, 0, x, y, width, height, filter)) {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, source);
             blitFramebuffer(0, 0, backWidth, backHeight, x, y, x + width, y + height, GL_COLOR_BUFFER_BIT, filter);
         }

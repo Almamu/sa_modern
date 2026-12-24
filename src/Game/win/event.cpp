@@ -11,6 +11,7 @@
 // WeaponInfo.cpp's initialisers and these; protCheck.cpp, next in link order, reads neither header, as in Android's
 #include "../Vehicles/handlingMgr.h"
 #include "../FrontEnd/Frontend.h"
+#include "../Core/Screenshot.h"  // not PC's: F12's screenshots (#5829)
 
 // Android's (event.cpp:6); nothing on PC reads it
 RwInt32 LastFiveKeyPresses[5];
@@ -173,6 +174,9 @@ RsEventStatus HandleKeyDown(RsKeyStatus *pKeyStatus)
         case rsF10:
         case rsF11:
         case rsF12:
+            // not PC's: F12 saves a screenshot (#5829, Screenshot.h), once when it goes down (not at its repeats)
+            if (c == rsF12 && CPad::TempKeyState.kFunc[c - rsF1] == 0)
+                PortScreenshotRequest();
             CPad::TempKeyState.kFunc[c - rsF1] = PAD_BUTTON_DOWN;
             break;
         default:

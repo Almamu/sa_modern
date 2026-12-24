@@ -42,7 +42,11 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../win/win.h"
 #include "../win/osw.h"
 #include "../Core/Renderer.h"
+#include "../Control/carctrl.h"
+#include "../Peds/population.h"
+#include "../Pipes/PC_PlantsMgr.h"
 #include "../Core/UserSettings.h"
+#include "../Renderer/Streaming.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1025,6 +1029,18 @@ static void ChangeRenderScale(int8 direction)
     SetRenderScale(scale);
 }
 
+// Display > Graphics > Draw Distance's Car Spawn Distance and Pedestrian Spawn Distance rows (#5824): a step of 0.25
+// left or right (Enter steps right), from the step below or above an off-step value (sa.ini's own), round from the
+// highest to the lowest and back. Kept in sa.ini at once (CCarCtrl, CPopulation), and used from the next frame
+static float StepSpawnDistance(float scale, int8 direction, float lowest, float highest, float step)
+{
+    const int32 steps = (int32)(scale / step + 0.001f);
+    const bool8 onStep = scale - steps * step < 0.001f;
+    if (direction > 0)
+        return scale >= highest - 0.001f ? lowest : (steps + 1) * step;
+    return scale <= lowest + 0.001f ? highest : (steps - (onStep ? 1 : 0)) * step;
+}
+
 // Display > Interface > Subtitles' page (the user's request, 2026-12-14): the subtitles' size, independent of HUD
 // Scale (50% to 200% in steps of 10, 100 the default), their text colour (SUBTITLE_COLOUR_*, white PC's), a box
 // behind them (off, PC's, or a colour) and that box's opacity (25% to 100% in steps of 25, 75 the default). They're
@@ -1210,6 +1226,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
     case SCR_DISPLAY_OTHER:
         SetDiscordPresence(true);
         CLoadingScreen::SetSkipIntroSetting(true);  // on by default (the user's choice, 2026-12-14)
+        CStreaming::SetTrafficVariety(false);  // #5807: PC's
         m_PrefsSavePhotosToGallery = true;
         break;
     case SCR_DISPLAY_SUBTITLES:
@@ -1310,6 +1327,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     case MENUOPT_ONOFF_SKIP_INTRO:
         CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
         break;
+    case MENUOPT_ONOFF_TRAFFIC_VARIETY:
+        CStreaming::SetTrafficVariety(!CStreaming::ms_bTrafficVariety);  // #5807: kept in sa.ini, used at once
+        break;
     // Display's HUD page: kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_HUD_ASPECT:
         SetHudWidescreen(!GetHudWidescreen());
@@ -1320,6 +1340,34 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
     // Render Scale (#5816): kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_RENDER_SCALE:
         ChangeRenderScale(LeftRight < 0 ? -1 : 1);
+        break;
+    // the spawn distances (#5824)
+    case MENUOPT_CAR_SPAWN_DISTANCE:
+        CCarCtrl::SetCarSpawnDistanceSetting(StepSpawnDistance(CCarCtrl::GetCarSpawnDistanceSetting(),
+                                                               LeftRight < 0 ? -1 : 1, CAR_SPAWN_DIST_LOWEST,
+                                                               CAR_SPAWN_DIST_HIGHEST, CAR_SPAWN_DIST_STEP));
+        break;
+    // Grass Distance (#5824): Off (0, PC's) then 100% to 300%, round
+    case MENUOPT_GRASS_DISTANCE:
+    {
+        const float grass = CPlantMgr::GetGrassDistanceSetting();
+        float next;
+        if (grass <= 0.0f)
+            next = LeftRight < 0 ? GRASS_DISTANCE_HIGHEST : GRASS_DISTANCE_LOWEST;
+        else if (LeftRight < 0 && grass <= GRASS_DISTANCE_LOWEST + 0.001f)
+            next = 0.0f;
+        else if (LeftRight > 0 && grass >= GRASS_DISTANCE_HIGHEST - 0.001f)
+            next = 0.0f;
+        else
+            next = StepSpawnDistance(grass, LeftRight < 0 ? -1 : 1, GRASS_DISTANCE_LOWEST, GRASS_DISTANCE_HIGHEST,
+                                     GRASS_DISTANCE_STEP);
+        CPlantMgr::SetGrassDistanceSetting(next);
+        break;
+    }
+    case MENUOPT_PED_SPAWN_DISTANCE:
+        CPopulation::SetPedSpawnDistanceSetting(StepSpawnDistance(CPopulation::GetPedSpawnDistanceSetting(),
+                                                                  LeftRight < 0 ? -1 : 1, PED_SPAWN_DIST_LOWEST,
+                                                                  PED_SPAWN_DIST_HIGHEST, PED_SPAWN_DIST_STEP));
         break;
     // the Subtitles page's: kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_SUBTITLE_SIZE:
@@ -3497,7 +3545,7 @@ void CMenuManager::UserInput()
             CurrentScreen == SCR_CONTROLLER_MOUSESETTINGS || CurrentScreen == SCR_PS2_CONTROLS ||
             CurrentScreen == SCR_DISPLAY_SCREEN || CurrentScreen == SCR_DISPLAY_INTERFACE ||
             CurrentScreen == SCR_DISPLAY_OTHER || CurrentScreen == SCR_DISPLAY_HUD ||
-            CurrentScreen == SCR_DISPLAY_SUBTITLES)
+            CurrentScreen == SCR_DISPLAY_SUBTITLES || CurrentScreen == SCR_DISPLAY_DRAW_DISTANCE)
         {
             switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction)
             {

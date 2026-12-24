@@ -23,6 +23,8 @@
 // the original's file works out Camera.h and handlingMgr.h's constants at startup (8556e0-855780, #383)
 #include "../Vehicles/handlingMgr.h"
 #include "../Core/Renderer.h"
+#include "../Control/carctrl.h"
+#include "../Peds/population.h"
 #include <stdint.h>
 
 
@@ -978,10 +980,12 @@ void CVisibilityPlugins::SetRenderWareCamera(RwCamera *pCamera)
 
     ms_vehicleLod0RenderMultiPassDist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 45.0f);
     ms_vehicleLod0Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 70.0f);
-    ms_vehicleLod1Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 150.0f);
+    // #5824: the vehicles' and the peds' drawn distances (past them they aren't drawn) times Car and Pedestrian Spawn
+    // Distance, as the distances they're made and removed at (CCarCtrl, CPopulation): 1 is PC's
+    ms_vehicleLod1Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 150.0f * CCarCtrl::GetCarSpawnDistScale());
     ms_bigVehicleLod0Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 150.0f);
 
-    ms_pedLodDist = 2.0f * SQR(TheCamera.LODDistMultiplier * 60.0f);
+    ms_pedLodDist = 2.0f * SQR(TheCamera.LODDistMultiplier * 60.0f * CPopulation::GetPedSpawnDistScale());
     ms_pedFadeDist = 2.0f * SQR(TheCamera.LODDistMultiplier * 70.0f);
 }
 

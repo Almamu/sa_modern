@@ -3434,12 +3434,136 @@ _rwD3D9CameraEndUpdate(void *out __RWUNUSED__, void *inOut __RWUNUSED__, RwInt32
     return TRUE;
 }
 
+/* ---- F12's screenshot (#5829, src/Game/Core/Screenshot.h) ----
+
+   Not PC's (its RwGrabScreen read the front buffer, nothing called it). At the swap: the scene's render target while
+   Render Scale's scene is held open (ScreenshotHoldsScene: the HUD was drawn into it), else the back buffer after
+   Smooth Gradients' pass, read through a system-memory copy (a multisampled one resolved first) and given to the
+   screenshot's writer. In exclusive full screen the device's gamma ramp (PC's brightness) is on the display, not in the
+   buffer: it goes to the writer to apply. This driver has no FXAA */
+#include "../../../Game/Core/Screenshot.h"
+
+static void
+D3D9Screenshot(LPDIRECT3DSURFACE9 surface)
+{
+    D3DSURFACE_DESC desc;
+    LPDIRECT3DSURFACE9 resolved = NULL, copy = NULL;
+    D3DLOCKED_RECT locked;
+    D3DGAMMARAMP gamma;
+    unsigned char ramp[256 * 3];
+    unsigned char *pixels = NULL;
+    RwBool wide, ok = FALSE;
+    RwUInt32 x, y;
+
+    IDirect3DSurface9_GetDesc(surface, &desc);
+    wide = desc.Format == D3DFMT_A16B16G16R16;
+
+    if (desc.Format != D3DFMT_X8R8G8B8 && desc.Format != D3DFMT_A8R8G8B8 && !wide)
+    {
+        PortLogWarn("screenshot: D3D9: the back buffer's format (%d) can't be read\n", (int)desc.Format);
+        PortScreenshotSave(NULL, 0, 0, 0, NULL);
+        return;
+    }
+
+    if (desc.MultiSampleType != D3DMULTISAMPLE_NONE)
+    {
+        if (FAILED(IDirect3DDevice9_CreateRenderTarget(_RwD3DDevice, desc.Width, desc.Height, desc.Format,
+                                                       D3DMULTISAMPLE_NONE, 0, FALSE, &resolved, NULL)))
+        {
+            resolved = NULL;
+        }
+        else if (FAILED(IDirect3DDevice9_StretchRect(_RwD3DDevice, surface, NULL, resolved, NULL, D3DTEXF_NONE)))
+        {
+            IDirect3DSurface9_Release(resolved);
+            resolved = NULL;
+        }
+
+        surface = resolved;
+    }
+
+    if (surface != NULL &&
+        SUCCEEDED(IDirect3DDevice9_CreateOffscreenPlainSurface(_RwD3DDevice, desc.Width, desc.Height, desc.Format,
+                                                               D3DPOOL_SYSTEMMEM, &copy, NULL)) &&
+        SUCCEEDED(IDirect3DDevice9_GetRenderTargetData(_RwD3DDevice, surface, copy)) &&
+        SUCCEEDED(IDirect3DSurface9_LockRect(copy, &locked, NULL, D3DLOCK_READONLY)))
+    {
+        pixels = (unsigned char *)malloc((size_t)desc.Width * desc.Height * 4);
+
+        if (pixels != NULL)
+        {
+            for (y = 0; y < desc.Height; y++)
+            {
+                const unsigned char *row = (const unsigned char *)locked.pBits + (size_t)y * locked.Pitch;
+                unsigned char *to = pixels + (size_t)y * desc.Width * 4;
+
+                if (!wide)
+                {
+                    memcpy(to, row, (size_t)desc.Width * 4); /* B, G, R, X */
+                    continue;
+                }
+
+                for (x = 0; x < desc.Width * 4; x++) /* R, G, B, A of 16 bits each, rounded to 8 */
+                {
+                    to[x] = (unsigned char)((((const unsigned short *)row)[x] * 255u + 32767u) / 65535u);
+                }
+            }
+
+            ok = TRUE;
+        }
+
+        IDirect3DSurface9_UnlockRect(copy);
+    }
+
+    if (copy != NULL)
+    {
+        IDirect3DSurface9_Release(copy);
+    }
+
+    if (resolved != NULL)
+    {
+        IDirect3DSurface9_Release(resolved);
+    }
+
+    if (!ok)
+    {
+        free(pixels);
+        PortScreenshotSave(NULL, 0, 0, 0, NULL);
+        return;
+    }
+
+    /* the full screen's gamma ramp, which isn't in the buffer */
+    if (!Present.Windowed)
+    {
+        IDirect3DDevice9_GetGammaRamp(_RwD3DDevice, 0, &gamma);
+
+        for (x = 0; x < 256; x++)
+        {
+            ramp[x * 3 + 0] = (unsigned char)(gamma.red[x] >> 8);
+            ramp[x * 3 + 1] = (unsigned char)(gamma.green[x] >> 8);
+            ramp[x * 3 + 2] = (unsigned char)(gamma.blue[x] >> 8);
+        }
+    }
+
+    PortScreenshotSave(pixels, (int)desc.Width, (int)desc.Height, wide ? 0 : PORT_SCREENSHOT_BGRA,
+                       Present.Windowed ? NULL : ramp);
+}
+
 RwBool
 _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__, RwInt32 flags)
 {
     const _rwD3D9RasterExt *rasExt;
     HRESULT hr;
     RwBool reset;
+    RwBool shot;
+
+    /* F12's screenshot (#5829): the scene's, while Render Scale's is held open to here, before it ends */
+    shot = PortScreenshotTake();
+
+    if (shot && SceneActive)
+    {
+        D3D9Screenshot(SceneSurface);
+        shot = FALSE;
+    }
 
     PortRenderScaleEndScene(); /* Render Scale (#5816): a scene still open goes to the back buffer first */
 
@@ -3480,6 +3604,22 @@ _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__, RwInt32 flags)
     if (SmoothTexture != NULL && rasExt->swapChain == NULL)
     {
         D3D9SmoothPresent();
+    }
+
+    /* F12's screenshot (#5829): the back buffer, as it's presented */
+    if (shot && rasExt->swapChain == NULL)
+    {
+        LPDIRECT3DSURFACE9 back = NULL;
+
+        if (SUCCEEDED(IDirect3DDevice9_GetBackBuffer(_RwD3DDevice, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back)))
+        {
+            D3D9Screenshot(back);
+            IDirect3DSurface9_Release(back);
+        }
+        else
+        {
+            PortScreenshotSave(NULL, 0, 0, 0, NULL);
+        }
     }
 
     if (rasExt->swapChain != NULL)

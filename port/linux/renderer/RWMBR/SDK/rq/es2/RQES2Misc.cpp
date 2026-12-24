@@ -100,6 +100,9 @@ void RQ_Command_rqSceneBegin(char *&qData)
 
 void RQ_Command_rqSceneEnd(char *&qData) { PortRendererSceneEnd(); }
 
+// PC: F12's screenshot (#5829): the back buffer through the swap's pass, read (glue/rwmbr_gl.cpp)
+void RQ_Command_rqScreenshot(char *&qData) { PortRendererScreenshot(); }
+
 void RQ_Command_rqDebugMarker(char *&qData)
 {
     glHint(GL_GENERATE_MIPMAP_HINT, GL_DONT_CARE);

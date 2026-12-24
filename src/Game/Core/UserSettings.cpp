@@ -322,8 +322,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      " 16 (3 the default; 4 was the first; 0 draws everything to the far clip): lower draws things deeper in the fog,"
      " and costs more"},
     {"Display", "GrassDistance",
-     "1 (the default) draws the grass further out with DrawDistance above 1.8 (PC's most), fading out at its edge, and"
-     " thins it out with distance; it costs frame time. 0 is PC's: grass to 60-80 m whatever DrawDistance is"},
+     "1 (the default) to 3 times how far the grass goes: 1 is further out with DrawDistance above 1.8 (PC's most),"
+     " fading out at its edge and thinning with distance, at most 500 m; it costs frame time. 0 is PC's: grass to"
+     " 60-80 m whatever DrawDistance is"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
@@ -334,6 +335,12 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "RenderScale",
      "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): above 1 supersampled, below 1 upscaled;"
      " the HUD and the menus stay at the screen's"},
+    {"Display", "CarSpawnDistance",
+     "How far out the traffic and the parked cars appear and go, 1 (PC's, the default) to 3 times PC's, with as many"
+     " more cars to fill it (to 70): costs frame time"},
+    {"Display", "PedSpawnDistance",
+     "How far out the people in the streets appear and go, 1 (PC's, the default) to 3 times PC's, with as many more"
+     " peds to fill it (to 110): costs frame time"},
     {"Display", "MenuStyle", "1 the PlayStation 2's menu (tabs, the default), 0 PC's menu"},
     {"Display", "MipMapping", "0 or 1"},
     {"Display", "Subtitles", "0 or 1"},
@@ -449,6 +456,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingVehicleModels",
      "Vehicle models kept loaded before the least used go, 22 (PC's) to 212 (every one), 100 the default; stream.ini's"
      " vehicles line no longer counts"},
+    {"Game", "TrafficVariety",
+     "Display > Other's Traffic Variety: 1 keeps more of the zone's car models loaded, changes them more often and"
+     " picks those with fewer copies on the road; 0 (the default) is PC's"},
     {"Game", "StreamingLookAheadMs",
      "Milliseconds ahead of a moving camera to stream in what will be in view, 0 to 5000 (2000 the default); 0 is"
      " PC's"},
@@ -1190,6 +1200,8 @@ const NamedKey NamedKeys[] = {
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0, 1, "1"},
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5816
+    {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5824
+    {"PedSpawnDistance", "Display", "PedSpawnDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5824
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL, 0, 1, "1"},  // #5729
     // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT and FOG_DRAW_PIXELS_DEFAULT
     {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000, "500"},
@@ -1197,7 +1209,7 @@ const NamedKey NamedKeys[] = {
     {"FogFadePercent", "Display", "FogFadePercent", false, NamedKey::NUMBER, 0, 50, "10"},
     {"FogDrawPixels", "Display", "FogDrawPixels", false, NamedKey::NUMBER, 0, 16, "3"},
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1, "1"},  // #5749
-    {"GrassDistance", "Display", "GrassDistance", false, NamedKey::BOOL, 0, 1, "1"},  // #5777: CPlantMgr::GetRangeScale
+    {"GrassDistance", "Display", "GrassDistance", false, NamedKey::TEXT, 0, 0, "1.00"},  // #5777: CPlantMgr::GetRangeScale
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1, "1"},  // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1, "0"},  // Display's HUD page
     {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150, "100"},
@@ -1218,6 +1230,7 @@ const NamedKey NamedKeys[] = {
     // #5778: streaming.cpp's STREAMING_VEHICLE_MODELS_DEFAULT; 22 is PC's (STREAMING_DEFAULT_VEHICLES_LOADED), 212
     // every vehicle model (NUM_VEHICLE_MODEL_INFOS)
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false, NamedKey::NUMBER, 22, 212, "100"},
+    {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1, "0"},  // #5807
     // #5721: Renderer.cpp's STREAMING_LOOK_AHEAD_MS
     {"StreamingLookAheadMs", "Game", "StreamingLookAheadMs", false, NamedKey::NUMBER, 0, 5000, "2000"},
     {"StreamingBigBuildingsInView", "Game", "StreamingBigBuildingsInView", false, NamedKey::BOOL, 0, 1, "1"},  // #5721
