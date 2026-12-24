@@ -141,7 +141,8 @@ def cell_image(texture, cell):
     x0, y0 = col * 32 * k, row * texture.height / 12.8
     crop = texture.crop((round(x0), round(y0), round(x0 + 32 * k), round(y0 + tall * k)))
     big = crop.resize((32 * SCALE, tall * SCALE), Image.BICUBIC)
-    return big.point(lambda v: 255 if v > 127 else 0)
+    cut = texture.getextrema()[1] // 2  # half the glyphs' solid alpha (font1's is 13/15)
+    return big.point(lambda v: 255 if v > cut else 0)
 
 
 def load_font(path, weight, width):

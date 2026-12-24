@@ -107,7 +107,8 @@ jobs:
           grep -qx matches "$RUNNER_TEMP/data.log"
           python3 tools/data-files.py --stage "$RUNNER_TEMP/scm" | tee -a "$GITHUB_STEP_SUMMARY"
           # the pads' button glyphs (#5634): assets/ is laid out as the game's folder (models/padbtns.txd, drawn by
-          # tools/pad-glyphs.py), and goes into every archive beside the data files
+          # tools/pad-glyphs.py), and goes into every archive beside the data files; with it the text's base fonts
+          # (fonts/, #5865) and their licences and FreeType's (licences/)
           cp -r assets/. "$RUNNER_TEMP/scm/"
           ls "$RUNNER_TEMP/scm"
       - uses: actions/upload-artifact@v4
@@ -379,7 +380,8 @@ jobs:
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
             esac
             for f in data/script/main.scm data/script/script.img data/gta.dat data/handling.cfg data/maps/interior/gen_int5.ide \
-                models/effects.fxp models/padbtns.txd stream.ini audio/CONFIG/AudioEventHistory.txt; do
+                models/effects.fxp models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
+                stream.ini audio/CONFIG/AudioEventHistory.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
             done
           done

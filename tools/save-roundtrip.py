@@ -138,7 +138,7 @@ def expected_old_name(block0):
 def check_names(save, block0, report):
     """#5865 (docs/saves.md): an old save's name still shows as its text, and a name written now is the GXT key, its
     terminator and the tag; with no text table loaded the list shows the key"""
-    lines = dict(l.split(": ", 1) for l in report.splitlines() if l.startswith(("name: ", "new name", "new name shows: ")))
+    lines = dict(l.split(": ", 1) for l in report.splitlines() if l.startswith(("name: ", "new name", "old name shows: ")))
     bad = 0
     want = expected_old_name(block0)
     if lines.get("name") != want:
@@ -152,6 +152,10 @@ def check_names(save, block0, report):
     if lines.get("new name shows") != "INTRO1":
         print("::error::%s: a key's name shows as %r with no text loaded, not its key" %
               (save, lines.get("new name shows")))
+        bad += 1
+    if lines.get("old name shows") != "Peña":
+        print("::error::%s: an older save's name with PC's font codes shows as %r, not 'Peña'" %
+              (save, lines.get("old name shows")))
         bad += 1
     if not bad:
         print("%s: the name shows as %r; a new one is its key" % (save, want))

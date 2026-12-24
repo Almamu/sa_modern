@@ -5,8 +5,8 @@
 // from one of two sources, into atlas pages of our own:
 //
 // - a character fonts.txd has: its cell of the player's own fonts.txd, traced
-//   (CFontTracer): smoothly upscaled, cut at the glyph's 50% edge and cleaned of
-//   DXT3's specks, so the glyph keeps PC's exact look, position and width
+//   (CFontTracer): smoothly upscaled, cut at the glyph's 50% edge and cleaned
+//   of DXT3's specks, so the glyph keeps PC's exact look, position and width
 //   (fonts.dat's), and stays sharp at any size. Nothing of the glyphs is
 //   shipped: they're traced from the player's file at run time;
 // - any other character: the face's base font (fonts/, OFL), rendered by
@@ -47,8 +47,8 @@ public:
   static void Shutdown();
 
   // a cell of the face's texture (CFont's character after its sub-font
-  // mapping): whether it has a glyph to trace (a space has none, and is drawn as
-  // nothing)
+  // mapping): whether it has a glyph to trace (a space has none, and is drawn
+  // as nothing)
   static bool HasCell(int32 face, uint8 cell);
   // a character no cell has: whether a base font has it, and its advance in
   // texels at a ScaleX of 1

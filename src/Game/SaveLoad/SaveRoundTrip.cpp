@@ -287,6 +287,11 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
     fprintf(report, "\n");
     SaveMissionNameText(made, text, sizeof(text));
     fprintf(report, "new name shows: %s\n", text);
+    // an older save's name with PC's font codes: Spanish's "Peña" (ñ 0xae)
+    char old[SAVE_MISSION_NAME_SIZE] = "Pe\xae"
+                                       "a";
+    SaveMissionNameText(old, text, sizeof(text));
+    fprintf(report, "old name shows: %s\n", text);
   }
 
   fprintf(report, "%s\n", failed ? "failed" : "done");

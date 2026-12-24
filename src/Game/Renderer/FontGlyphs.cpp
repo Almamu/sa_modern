@@ -36,15 +36,18 @@ struct FontFaceSpec {
   // the baseline's row in a cell (the texels from the cell's top), measured on
   // fonts.txd (tools/font-metrics.py prints it)
   float Baseline;
-  char CapChar;     // the character both heights are measured on
-  bool8 UpperCase;  // the sub-font draws a-z as A-Z: so do its base fonts
+  char CapChar;    // the character both heights are measured on
+  bool8 UpperCase; // the sub-font draws a-z as A-Z: so do its base fonts
   FontFileSpec Fonts[2];
 };
 
 static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
     // the blackletter: Pirata One for the Latin it hasn't, Yeseva One's serifs
     // for Cyrillic (no OFL blackletter has it)
-    {0, 34.0f, 'H', false,
+    {0,
+     34.0f,
+     'H',
+     false,
      {{"PirataOne-Regular.ttf", 0, 0}, {"YesevaOne-Regular.ttf", 0, 0}}},
     // the subtitle face: Jost, a Futura of its own
     {1, 29.0f, 'H', false, {{"Jost.ttf", 800, 0}, {NULL, 0, 0}}},
@@ -83,6 +86,10 @@ static const char FitCharacters[] =
 struct FontTexture {
   int32 Width, Height;
   std::vector<float> Alpha; // 0 to 1, Width x Height
+  // the glyphs' solid alpha, the texture's highest: font1's glyphs are 13/15
+  // opaque, so PC drew that face's text a little see-through, which its traced
+  // glyphs and its base fonts' are too
+  float Peak;
 };
 
 static FontTexture Textures[2];
@@ -241,7 +248,12 @@ static void ReadTextureDictionary(const std::vector<uint8> &file) {
           which = 0;
         else if (!strcmp(name, "font1"))
           which = 1;
-        if (which >= 0 && !DecodeTexture(pStruct, structSize, Textures[which]))
+        if (which >= 0 && DecodeTexture(pStruct, structSize, Textures[which])) {
+          float peak = 0.0f;
+          for (float a : Textures[which].Alpha)
+            peak = a > peak ? a : peak;
+          Textures[which].Peak = peak > 0.0f ? peak : 1.0f;
+        } else if (which >= 0)
           PortLogWarn("fonts: fonts.txd's %s is in a format the tracer can't "
                       "read\n",
                       name);
@@ -259,10 +271,10 @@ static void ReadTextureDictionary(const std::vector<uint8> &file) {
 struct TracedCell {
   bool8 Done;
   bool8 Empty;
-  int32 GridW, GridH; // the speck grid, FONT_TRACE_GRID points a texel
+  int32 GridW, GridH;         // the speck grid, FONT_TRACE_GRID points a texel
   std::vector<uint8> Removed; // the grid's points of islands left out
   float InkLeft, InkTop, InkRight, InkBottom; // texels, from the cell's corner
-  float CapTop; // the ink's top row, in texels
+  float CapTop;                               // the ink's top row, in texels
 };
 
 static TracedCell Cells[2][256];
@@ -334,7 +346,8 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
   for (int32 y = 0; y < tc.GridH; y++)
     for (int32 x = 0; x < tc.GridW; x++)
       ink[y * tc.GridW + x] =
-          SampleCell(texture, cell, (x + 0.5f) / g, (y + 0.5f) / g) > 0.5f;
+          SampleCell(texture, cell, (x + 0.5f) / g, (y + 0.5f) / g) >
+          0.5f * Textures[texture].Peak;
 
   // the islands: 8-connected, by flood fill
   std::vector<int32> label(n, 0), stack;
@@ -393,11 +406,10 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
     // the ink's box, with a texel round it for the cubic's soft edge
     tc.InkLeft = left - 1.0f > 0.0f ? left - 1.0f : 0.0f;
     tc.InkTop = top - 1.0f > 0.0f ? top - 1.0f : 0.0f;
-    tc.InkRight = right + 1.0f + 1.0f / g < 32.0f ? right + 1.0f + 1.0f / g
-                                                  : 32.0f;
-    tc.InkBottom = bottom + 1.0f + 1.0f / g < texelsH
-                       ? bottom + 1.0f + 1.0f / g
-                       : (float)texelsH;
+    tc.InkRight =
+        right + 1.0f + 1.0f / g < 32.0f ? right + 1.0f + 1.0f / g : 32.0f;
+    tc.InkBottom = bottom + 1.0f + 1.0f / g < texelsH ? bottom + 1.0f + 1.0f / g
+                                                      : (float)texelsH;
   }
   return tc;
 }
@@ -405,7 +417,7 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
 // whether a point of the cell, in texels, is the traced glyph's
 static bool TracedInk(int32 texture, uint8 cell, const TracedCell &tc, float u,
                       float v) {
-  if (SampleCell(texture, cell, u, v) <= 0.5f)
+  if (SampleCell(texture, cell, u, v) <= 0.5f * Textures[texture].Peak)
     return false;
   int32 gx = (int32)(u * FONT_TRACE_GRID), gy = (int32)(v * FONT_TRACE_GRID);
   if (gx < 0 || gy < 0 || gx >= tc.GridW || gy >= tc.GridH)
@@ -526,8 +538,8 @@ static void LoadBaseFonts(int32 face) {
     float num = 0.0f, den = 0.0f;
     for (const char *p = FitCharacters; *p; p++) {
       int32 c = CFont::CellForCodepoint(face, (uint8)*p);
-      if (c < 0 || !OutlineMetrics(font.Face, FaceCase(face, (uint8)*p), top,
-                                   advance))
+      if (c < 0 ||
+          !OutlineMetrics(font.Face, FaceCase(face, (uint8)*p), top, advance))
         continue;
       float a = advance / unitsPerEm * font.EmTexels;
       num += a * CFont::CellWidth(face, (uint8)c);
@@ -691,7 +703,8 @@ static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
           hits += TracedInk(texture, cell, tc, u, v);
         }
       }
-      bitmap[(size_t)j * w + i] = (uint8)((hits * 255 + sx * sy / 2) / (sx * sy));
+      bitmap[(size_t)j * w + i] =
+          (uint8)(hits * 255.0f * Textures[texture].Peak / (sx * sy) + 0.5f);
     }
   glyph.Left = x0 / pxX;
   glyph.Right = x1 / pxX;
@@ -730,7 +743,17 @@ static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
   glyph.Top = baseline - slot->bitmap_top / pxY;
   glyph.Bottom = baseline + (h - slot->bitmap_top) / pxY;
   glyph.Empty = false;
-  return Place(slot->bitmap.buffer, w, h, slot->bitmap.pitch, glyph);
+  // as opaque as the face's traced glyphs (FontTexture::Peak)
+  float peak = Textures[FaceSpecs[face].Texture].Peak;
+  if (peak <= 0.0f)
+    peak = 1.0f;
+  std::vector<uint8> bitmap((size_t)w * h);
+  for (int32 j = 0; j < h; j++)
+    for (int32 i = 0; i < w; i++)
+      bitmap[(size_t)j * w + i] =
+          (uint8)(slot->bitmap.buffer[j * slot->bitmap.pitch + i] * peak +
+                  0.5f);
+  return Place(bitmap.data(), w, h, w, glyph);
 }
 
 // ---------------------------------------------------------------------------
@@ -831,11 +854,11 @@ const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
     return NULL;
 
   CFontGlyph glyph = {};
-  bool placed = (key & FONT_GLYPH_VECTOR)
-                    ? RasteriseVector(face, key & ~FONT_GLYPH_VECTOR, pixelsX,
-                                      pixelsY, glyph)
-                    : RasteriseTraced(face, (uint8)key, pixelsX, pixelsY,
-                                      glyph);
+  bool placed =
+      (key & FONT_GLYPH_VECTOR)
+          ? RasteriseVector(face, key & ~FONT_GLYPH_VECTOR, pixelsX, pixelsY,
+                            glyph)
+          : RasteriseTraced(face, (uint8)key, pixelsX, pixelsY, glyph);
   if (!placed)
     return NULL;
   return &Glyphs.emplace(id, glyph).first->second;
@@ -846,8 +869,8 @@ void CFontGlyphs::Upload() {
     AtlasPage &page = Pages[i];
     if (!page.Dirty || !page.pRaster)
       continue;
-    RwUInt8 *pPixels = RwRasterLock(page.pRaster, 0,
-                                    rwRASTERLOCKWRITE | rwRASTERLOCKNOFETCH);
+    RwUInt8 *pPixels =
+        RwRasterLock(page.pRaster, 0, rwRASTERLOCKWRITE | rwRASTERLOCKNOFETCH);
     if (!pPixels)
       continue;
     int32 stride = RwRasterGetStride(page.pRaster);
