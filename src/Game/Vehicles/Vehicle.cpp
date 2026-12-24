@@ -2018,7 +2018,9 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine) {
       m_nVehicleFlags.bEngineOn = false;
   }
 
-  if (pDriver == FindPlayerPed()) {
+  // a driver (with no player ped and no driver, PC's test was true and it
+  // gave the freebies to NULL)
+  if (pDriver && pDriver == FindPlayerPed()) {
     switch (GetModelIndex()) {
     case MODEL_COPCARLA:
     case MODEL_COPCARSF:
@@ -3757,7 +3759,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
       if (GetStatus() == STATUS_PLAYER) {
         fSpeedSteerMod = pHandling->fTractionBias *
                          DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
-        if (pPad->GetHandBrake())
+        if (pPad && pPad->GetHandBrake()) // a player's driver has his pad
           fSpeedSteerMod *= 0.5f;
         fSpeedSteerMod = 1.0f - fSpeedSteerMod;
 
@@ -3880,7 +3882,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
       ApplyMoveForce(-fSideForce * vecFlatSide);
     }
 
-    if (GetStatus() == STATUS_PLAYER && pPad->GetHandBrake()) {
+    if (GetStatus() == STATUS_PLAYER && pPad && pPad->GetHandBrake()) {
       float fForwardSpeed =
           DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
       if (fForwardSpeed > 0.0f)
@@ -6478,7 +6480,10 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
       for (int i = 0; i < GetPlaneNumGuns(); i++)
         plane->m_GunflashFxPtrs[i] = NULL;
     }
-    if (plane->m_GunflashFxPtrs) {
+    // fxIndex is one of the guns (the callers' loop), and an aircraft with
+    // a gun has guns
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    if (plane->m_GunflashFxPtrs && fxIndex < GetPlaneNumGuns()) {
       if (!plane->m_GunflashFxPtrs[fxIndex])
         plane->m_GunflashFxPtrs[fxIndex] =
             g_fxMan.CreateFxSystem("gunflash", &offset, GetRwMatrix(), false);
@@ -6488,6 +6493,7 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
         plane->m_GunflashFxPtrs[fxIndex]->Play();
       }
     }
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
   } else if (GetVehicleType() == VEHICLE_TYPE_HELI) {
     CHeli *heli = (CHeli *)this;
     if (!heli->m_GunflashFxPtrs) {
@@ -6495,7 +6501,10 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
       for (int i = 0; i < GetPlaneNumGuns(); i++)
         heli->m_GunflashFxPtrs[i] = NULL;
     }
-    if (heli->m_GunflashFxPtrs) {
+    // fxIndex is one of the guns (the callers' loop), and an aircraft with
+    // a gun has guns
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    if (heli->m_GunflashFxPtrs && fxIndex < GetPlaneNumGuns()) {
       if (!heli->m_GunflashFxPtrs[fxIndex])
         heli->m_GunflashFxPtrs[fxIndex] =
             g_fxMan.CreateFxSystem("gunflash", &offset, GetRwMatrix(), false);
@@ -6505,6 +6514,7 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
         heli->m_GunflashFxPtrs[fxIndex]->Play();
       }
     }
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
   } else
     return;
 
@@ -7681,8 +7691,11 @@ float CVehicle::GetDooorAngleOpenRatio(const eDoors doorId) const {
 void CVehicle::ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId,
                                uint32 nAnimId, float fCurrTime) {
   eDoors DoorId;
-  // no default: DoorId is left as it is for any other door
+  // only the four side doors are opened by these anims: PC had no default
+  // and went on with DoorId unset for another
   switch (nDoor) {
+  default:
+    return;
   case CAR_DOOR_LF:
     DoorId = FRONT_LEFT_DOOR;
     break;
@@ -7700,10 +7713,11 @@ void CVehicle::ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId,
   if (IsDoorMissing(DoorId))
     return;
 
-  float fTimeToBeginOpenDoor;
-  float fTimeToEndOpenDoor;
-  float fTimeToBeginCloseDoor;
-  float fTimeToEndCloseDoor;
+  // ComputeProcessDoorTimes sets the pair each anim uses
+  float fTimeToBeginOpenDoor = 0.0f;
+  float fTimeToEndOpenDoor = 0.0f;
+  float fTimeToBeginCloseDoor = 0.0f;
+  float fTimeToEndCloseDoor = 0.0f;
   float fDurationCloseDoor;
   float fTimeRatio;
 

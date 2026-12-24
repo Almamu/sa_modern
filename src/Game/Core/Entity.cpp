@@ -1044,6 +1044,8 @@ void CEntity::Add(const CRect &unclippedRect) {
         case ENTITY_TYPE_DUMMY:
           pList = &CWorld::GetSector(x, y).GetOverlapDummyPtrList();
           break;
+        default: // an entity of no type is in no list (PC used pList unset)
+          continue;
         }
 
         pList->Add(this);
@@ -1106,6 +1108,8 @@ void CEntity::Remove() {
         case ENTITY_TYPE_DUMMY:
           pList = &CWorld::GetSector(x, y).GetOverlapDummyPtrList();
           break;
+        default: // an entity of no type is in no list (PC used pList unset)
+          continue;
         }
 
         pList->Remove(this);

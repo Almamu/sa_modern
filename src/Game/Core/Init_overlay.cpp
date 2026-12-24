@@ -1193,14 +1193,15 @@ void cHandlingDataMgr::LoadHandlingData() {
       char seps[] = " \t";
       char *token;
 
-      int index;
-      int firstGroup;
-      int secondGroup;
-      int flags;
-      int specialFlags;
-      float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT];
-      float processDoorStartTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
-      float processDoorStopTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
+      // each line gives all of these (zero for a short one, PC's were unset)
+      int index = 0;
+      int firstGroup = 0;
+      int secondGroup = 0;
+      int flags = 0;
+      int specialFlags = 0;
+      float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT] = {};
+      float processDoorStartTimes[CVehicleAnimGroup::MAX_DOOR_TIMES] = {};
+      float processDoorStopTimes[CVehicleAnimGroup::MAX_DOOR_TIMES] = {};
 
       token = strtok(pLine, seps);
       flags = 0;
@@ -2450,7 +2451,8 @@ void CWeaponInfo::LoadWeaponData() {
         else if (nSkillLevel == WEAPONSKILL_PRO)
           WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE -
                            WEAPONTYPE_PISTOL + NUM_WEAPON_TYPES_WITH_SKILL;
-        else if (nSkillLevel == WEAPONSKILL_SPECIAL)
+        else // WEAPONSKILL_SPECIAL: weapon.dat's skill levels are 0 to 3 (PC
+             // tested it too, and left the slot unset past it)
           WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE -
                            WEAPONTYPE_PISTOL + 2 * NUM_WEAPON_TYPES_WITH_SKILL;
       } else {
@@ -2543,6 +2545,9 @@ void CWeaponInfo::LoadWeaponData() {
           break;
       }
       nFindAnimGroup -= ANIM_ATTACK_PYTHON;
+      // weapon.dat's aim lines name the weapons' own anim groups, from
+      // ANIM_ATTACK_PYTHON on
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromX = vecFireOffset.x;
       ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromZ = vecFireOffset.z;
       ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimX = fRange1;

@@ -989,12 +989,13 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     pModel = CModelInfo::GetModelInfo(colModelName, NULL);
     if (pModel) {
       if (pModel->DoesItOwnTheColModel()) {
-        // the new CColModel goes into an inner pColModel, so the outer one
-        // keeps what it had (as in Android)
+        // PC (as Android) put the new CColModel in an inner pColModel that hid
+        // this one, then loaded into the outer one: uninitialised, or the last
+        // model's. It's the new model's now
         if (pModel->HasColModel())
           pColModel = &pModel->GetColModel();
         else {
-          CColModel *pColModel = new CColModel;
+          pColModel = new CColModel;
           pModel->SetColModel(pColModel, true);
         }
 

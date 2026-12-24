@@ -1124,7 +1124,7 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl) {
     m_nOldSuspensionHydraulics = m_nSuspensionHydraulics;
     if (fScriptControl >= 0.0f) {
       m_nSuspensionHydraulics = DEFAULT_COLLISION_EXTENDLIMIT * fScriptControl;
-    } else {
+    } else if (pPad) { // always, by the test above
       float fMoveRate = DEFAULT_COLLISION_MOVERATE;
       // PC's rates are negative, and it tests the other way round
       if (GetModelIndex() == MODEL_FORKLIFT)
@@ -2193,8 +2193,9 @@ void CAutomobile::SetBumperDamage(ePanels PanelID, bool bDontSpawnStuff) {
     if (pHandling->mFlags & MF_NO_PANEL_BOUNCING) {
       return;
     }
-    // 4, as in FixPanel
-    for (int i = 0; i <= 3; i++) {
+    // PC looped to 3 (i <= 3), a fourth panel past the array: it read
+    // ChassisDoor as a panel, and could set one there
+    for (int i = 0; i < NUM_BOUNCING_PANELS; i++) {
       if (BouncingPanels[i].GetCompIndex() == -1) {
         BouncingPanels[i].SetPanel(
             index, 0, CGeneral::GetRandomNumberInRange(-0.2f, -0.5f));
@@ -2231,8 +2232,9 @@ void CAutomobile::SetPanelDamage(ePanels PanelID, bool bDontSpawnStuff) {
     if (pHandling->mFlags & MF_NO_PANEL_BOUNCING) {
       return;
     }
-    // 4, as in FixPanel
-    for (int i = 0; i <= 3; i++) {
+    // PC looped to 3 (i <= 3), a fourth panel past the array: it read
+    // ChassisDoor as a panel, and could set one there
+    for (int i = 0; i < NUM_BOUNCING_PANELS; i++) {
       if (BouncingPanels[i].GetCompIndex() == -1) {
         if (index != CAR_WINDSCREEN && index != CAR_WING_LF &&
             index != CAR_WING_RF) {
