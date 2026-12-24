@@ -1876,6 +1876,9 @@ int32 CCarCtrl::ChooseModel(int32 *CarRating)
             return CTheScripts::ForceRandomCarModel;
         }
 
+        // #5807: with sa.ini's TrafficVariety on, a model already on the road is picked less
+        if (CStreaming::ms_bTrafficVariety)
+            return CPopulation::m_AppropriateLoadedCars.PickVariedCar();
         return CPopulation::m_AppropriateLoadedCars.PickRandomCar(true, false);
     }
 
