@@ -2865,7 +2865,7 @@ void CWaterLevel::RenderBoatWakes() {
         fWakeAlphaA *= fade;
       }
 
-      for (int16 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
+      for (int32 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
            nWakePoint++) {
         bRenderSegment = true;
         vec2dDirB.x = pBoat->m_vecWakeCoords[nWakePoint - 1].x -

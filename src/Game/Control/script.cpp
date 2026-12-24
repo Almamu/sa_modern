@@ -828,7 +828,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill,
   UInt16 ArrayBaseAddress;
   Int32 ArrayIndex;
   Int16 LengthOfString;
-  UInt8 CharLoop;
+  Int32 CharLoop;
   Int32 *pLocalVariable;
 
   ArgType = CTheScripts::ReadInt8FromScript(PCPointer);

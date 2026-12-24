@@ -3412,7 +3412,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel,
           m_fElasticity = ROTOR_COL_ELASTICITY;
 
           CVector vecRotorTipVel, vecRotorColPos;
-          for (int16 i = 0; i < nNoOfCollisions; i++) {
+          for (int32 i = 0; i < nNoOfCollisions; i++) {
             vecRotorColPos = CWorld::m_aTempColPts[i].GetPosition();
 
             fUnwantedVertOffset =
@@ -5790,8 +5790,11 @@ void CVehicle::UpdateWinch() {
 }
 
 void CVehicle::RemoveWinch() {
-  // the original passes this + 29 vehicles, not the winch's rope ID
-  Int32 RopeIndex = CRopes::FindRope((u_native)(this + VEHICLE_ROPE_ID_OFFSET));
+  // PC passes this + 29 vehicles (29 * sizeof(CVehicle) bytes on), not the
+  // winch's rope ID (this + 29 bytes, UpdateWinch's), so it finds no rope;
+  // nothing calls this
+  Int32 RopeIndex = CRopes::FindRope((u_native)this +
+                                     VEHICLE_ROPE_ID_OFFSET * sizeof(CVehicle));
   if (RopeIndex >= 0)
     CRopes::aRopes[RopeIndex].Remove();
   WinchType = WINCHTYPE_NONE;
