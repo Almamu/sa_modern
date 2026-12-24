@@ -85,7 +85,7 @@ static const char FitCharacters[] =
 
 struct FontTexture {
   int32 Width, Height;
-  std::vector<float> Alpha; // 0 to 1, Width x Height
+  std::vector<uint8> Alpha; // Width x Height
   // the glyphs' solid alpha, the texture's highest: font1's glyphs are 13/15
   // opaque, so PC drew that face's text a little see-through, which its traced
   // glyphs and its base fonts' are too
@@ -155,7 +155,7 @@ static bool DecodeTexture(const uint8 *p, uint32 size, FontTexture &tex) {
 
   tex.Width = width;
   tex.Height = height;
-  tex.Alpha.assign((size_t)width * height, 0.0f);
+  tex.Alpha.assign((size_t)width * height, 0);
 
   int32 dxt = 0;
   if (d3dFormat == 0x31545844) // 'DXT1'
@@ -178,7 +178,7 @@ static bool DecodeTexture(const uint8 *p, uint32 size, FontTexture &tex) {
         for (int32 i = 0; i < 16; i++) {
           int32 x = bx + (i & 3), y = by + (i >> 2);
           if (x < width && y < height)
-            tex.Alpha[(size_t)y * width + x] = a[i];
+            tex.Alpha[(size_t)y * width + x] = (uint8)(a[i] * 255.0f + 0.5f);
         }
       }
     return true;
@@ -186,16 +186,16 @@ static bool DecodeTexture(const uint8 *p, uint32 size, FontTexture &tex) {
 
   if (depth == 32 && dataSize >= (uint32)(width * height * 4)) { // B, G, R, A
     for (int32 i = 0; i < width * height; i++)
-      tex.Alpha[i] = pData[i * 4 + 3] / 255.0f;
+      tex.Alpha[i] = pData[i * 4 + 3];
     return true;
   }
   if (depth == 16 && dataSize >= (uint32)(width * height * 2)) {
     for (int32 i = 0; i < width * height; i++) {
       uint16 c = ReadU16(pData + i * 2);
       if (d3dFormat == 26) // A4R4G4B4
-        tex.Alpha[i] = (c >> 12) / 15.0f;
+        tex.Alpha[i] = (uint8)((c >> 12) * 17);
       else // A1R5G5B5
-        tex.Alpha[i] = (c & 0x8000) ? 1.0f : 0.0f;
+        tex.Alpha[i] = (c & 0x8000) ? 255 : 0;
     }
     return true;
   }
@@ -203,7 +203,7 @@ static bool DecodeTexture(const uint8 *p, uint32 size, FontTexture &tex) {
       dataSize >= (uint32)(width * height)) {
     const uint8 *pPalette = p + 88; // R, G, B, A
     for (int32 i = 0; i < width * height; i++)
-      tex.Alpha[i] = pPalette[pData[i] * 4 + 3] / 255.0f;
+      tex.Alpha[i] = pPalette[pData[i] * 4 + 3];
     return true;
   }
   return false;
@@ -249,9 +249,10 @@ static void ReadTextureDictionary(const std::vector<uint8> &file) {
         else if (!strcmp(name, "font1"))
           which = 1;
         if (which >= 0 && DecodeTexture(pStruct, structSize, Textures[which])) {
-          float peak = 0.0f;
-          for (float a : Textures[which].Alpha)
-            peak = a > peak ? a : peak;
+          uint8 highest = 0;
+          for (uint8 a : Textures[which].Alpha)
+            highest = a > highest ? a : highest;
+          float peak = highest / 255.0f;
           Textures[which].Peak = peak > 0.0f ? peak : 1.0f;
         } else if (which >= 0)
           PortLogWarn("fonts: fonts.txd's %s is in a format the tracer can't "
@@ -314,11 +315,11 @@ static float SampleCell(int32 texture, uint8 cell, float u, float v) {
     if (j < 0 || j >= cellH || iy0 + j >= tex.Height)
       continue;
     float wy = CubicWeight(py - j);
-    const float *pRow = &tex.Alpha[(size_t)(iy0 + j) * tex.Width + ix0];
+    const uint8 *pRow = &tex.Alpha[(size_t)(iy0 + j) * tex.Width + ix0];
     for (int32 i = bx - 1; i <= bx + 2; i++) {
       if (i < 0 || i >= cellW || ix0 + i >= tex.Width)
         continue;
-      sum += pRow[i] * wy * CubicWeight(px - i);
+      sum += pRow[i] * (1.0f / 255.0f) * wy * CubicWeight(px - i);
     }
   }
   return sum;
