@@ -23,12 +23,12 @@
 bool gbInAnimCallback;
 
 CAnimBlendStaticAssociation::CAnimBlendStaticAssociation()
-    : m_bitsFlag(0), m_animId(-1), m_animGrp(-1), m_pAnimBlendSequences(NULL),
+    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0), m_pAnimBlendSequences(NULL),
       m_pAnimBlendHierarchy(NULL) {}
 
 CAnimBlendStaticAssociation::CAnimBlendStaticAssociation(
     RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy)
-    : m_bitsFlag(0), m_animId(-1), m_animGrp(-1), m_pAnimBlendSequences(NULL) {
+    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0), m_pAnimBlendSequences(NULL) {
   Init(pClump, pAnimBlendHierarchy);
 }
 
@@ -84,10 +84,10 @@ void CAnimBlendStaticAssociation::FreeSequenceArray() {
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation()
-    : m_bitsFlag(0), m_fTimeStep(0.0f), m_fBlendAmount(1.0f),
-      m_fBlendDelta(0.0f), m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_animId(-1),
-      m_animGrp(-1), m_cbType(ABCB_NONE), m_pAnimBlendNodes(NULL),
-      m_pAnimBlendHierarchy(NULL) {
+    : m_animGrp(-1), m_pAnimBlendNodes(NULL), m_pAnimBlendHierarchy(NULL),
+      m_fBlendAmount(1.0f), m_fBlendDelta(0.0f), m_fCurrentTime(0.0f),
+      m_fSpeed(1.0f), m_fTimeStep(0.0f), m_animId(-1), m_bitsFlag(0),
+      m_cbType(ABCB_NONE) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). No
   // constructor sets m_pCBData (Android's neither), only SetFinishCallback and
   // SetDeleteCallback do, so a new association held what its heap block held.
@@ -101,9 +101,9 @@ CAnimBlendAssociation::CAnimBlendAssociation()
 
 CAnimBlendAssociation::CAnimBlendAssociation(
     RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy)
-    : m_bitsFlag(0), m_fTimeStep(0.0f), m_fBlendAmount(1.0f),
-      m_fBlendDelta(0.0f), m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_animId(-1),
-      m_animGrp(-1), m_cbType(ABCB_NONE), m_pAnimBlendNodes(NULL) {
+    : m_animGrp(-1), m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f),
+      m_fBlendDelta(0.0f), m_fCurrentTime(0.0f), m_fSpeed(1.0f),
+      m_fTimeStep(0.0f), m_animId(-1), m_bitsFlag(0), m_cbType(ABCB_NONE) {
   m_pCBData = NULL; // a new association has no callback data (the first
                     // constructor's comment)
   ClearListLink(&m_list);
@@ -112,9 +112,9 @@ CAnimBlendAssociation::CAnimBlendAssociation(
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendAssociation &assoc)
-    : m_fTimeStep(0.0f), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
-      m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_cbType(ABCB_NONE),
-      m_pAnimBlendNodes(NULL) {
+    : m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
+      m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_fTimeStep(0.0f),
+      m_cbType(ABCB_NONE) {
   m_pCBData = NULL; // a new association has no callback data (the first
                     // constructor's comment)
   ClearListLink(&m_list);
@@ -125,9 +125,9 @@ CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendAssociation &assoc)
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendStaticAssociation &assoc)
-    : m_fTimeStep(0.0f), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
-      m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_cbType(ABCB_NONE),
-      m_pAnimBlendNodes(NULL) {
+    : m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
+      m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_fTimeStep(0.0f),
+      m_cbType(ABCB_NONE) {
   m_pCBData = NULL; // a new association has no callback data (the first
                     // constructor's comment)
   ClearListLink(&m_list);

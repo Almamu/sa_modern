@@ -47,12 +47,12 @@ CPedAttractor::CPedAttractor(
     const int iMaxNoOfPeds, const float fSpacing, const float fAchieveQueueTime,
     const float fAchieveQueueShuffleTime, const float fArriveRange,
     const float fHeadingRange, const float fDeltaPos, const float fDeltaHeading)
-    : m_pEffect(pEffect), m_pEntity(pEntity), m_iMoveState(iMoveState),
-      m_iMaxNoOfPeds(iMaxNoOfPeds), m_fSpacing(fSpacing),
-      m_fAchieveQueueTime(fAchieveQueueTime),
+    : m_pEffect(pEffect), m_pEntity(pEntity), m_iMaxNoOfPeds(iMaxNoOfPeds),
+      m_fSpacing(fSpacing), m_fAchieveQueueTime(fAchieveQueueTime),
       m_fAchieveQueueShuffleTime(fAchieveQueueShuffleTime),
       m_fArriveRange(fArriveRange), m_fHeadingRange(fHeadingRange),
-      m_fDeltaPos(fDeltaPos), m_fDeltaHeading(fDeltaHeading) {
+      m_fDeltaPos(fDeltaPos), m_fDeltaHeading(fDeltaHeading),
+      m_iMoveState(iMoveState) {
   if (m_pEntity)
     REGREF(m_pEntity, &m_pEntity);
 

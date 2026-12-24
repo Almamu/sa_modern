@@ -93,9 +93,9 @@ CTaskComplexEnterCar::CTaskComplexEnterCar(CVehicle *pTargetVehicle,
       m_bCarryOnAfterFallingOff(bCarryOnAfterFallingOff), m_iTargetDoor(0),
       m_iTargetDoorOppositeToFlag(0), m_iTargetSeat(0),
       m_iDraggedPedDownTime(0), m_iMoveState(PEDMOVE_RUN),
+      m_nNumGettingInSet(0), m_nCamMovementChoice(GETIN_ROT_SLOW),
       m_pTaskUtilityLineUpPedWithCar(NULL), m_bIsAborting(false),
-      m_pDraggedPed(NULL), m_nDoorFlagsSet(0), m_nNumGettingInSet(0),
-      m_nCamMovementChoice(GETIN_ROT_SLOW), m_fCruiseSpeed(-1.0f) {
+      m_pDraggedPed(NULL), m_nDoorFlagsSet(0), m_fCruiseSpeed(-1.0f) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
 }
@@ -641,7 +641,7 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed) {
         break;
       }
     }
-    // fall through: bikes don't align
+      [[fallthrough]]; // bikes don't align
     case CTaskTypes::TASK_SIMPLE_CAR_ALIGN:
       pNextSubTask = CreateNextSubTask_AfterSimpleCarAlign(pPed);
       break;
@@ -1564,8 +1564,8 @@ CTaskComplexEnterCarAsPassengerWait::CTaskComplexEnterCarAsPassengerWait(
     CVehicle *pTargetVehicle, CPed *pWaitForPed, const bool bForceFrontSeat,
     const int iMoveState)
     : m_pTargetVehicle(pTargetVehicle), m_pWaitForPed(pWaitForPed),
-      m_bForceFrontSeat(bForceFrontSeat), m_iMoveState(iMoveState),
-      m_iEnterCarFails(0), m_bPlayedSample(false) {
+      m_iEnterCarFails(0), m_bForceFrontSeat(bForceFrontSeat),
+      m_iMoveState(iMoveState), m_bPlayedSample(false) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
   if (m_pWaitForPed)
@@ -2040,11 +2040,11 @@ CTaskComplexLeaveCar::CTaskComplexLeaveCar(CVehicle *pTargetVehicle,
                                            const bool bSensibleLeaveCar,
                                            const bool bForceGetOut)
     : m_pTargetVehicle(pTargetVehicle), m_iTargetDoor(iTargetDoor),
-      m_pTaskUtilityLineUpPedWithCar(NULL), m_iDelayTime(iDelayTime),
-      m_bSensibleLeaveCar(bSensibleLeaveCar), m_bForceGetOut(bForceGetOut),
-      m_nDoorFlagsSet(0), m_nNumGettingInSet(0), m_bDie(false),
-      m_dieAnim(ANIM_STD_KO_FRONT), m_fDieAnimBlendDelta(4.0f),
-      m_fDieAnimSpeed(1.0f), m_bIsInAir(false) {
+      m_iDelayTime(iDelayTime), m_bSensibleLeaveCar(bSensibleLeaveCar),
+      m_bForceGetOut(bForceGetOut), m_bDie(false),
+      m_pTaskUtilityLineUpPedWithCar(NULL), m_nDoorFlagsSet(0),
+      m_nNumGettingInSet(0), m_dieAnim(ANIM_STD_KO_FRONT),
+      m_fDieAnimBlendDelta(4.0f), m_fDieAnimSpeed(1.0f), m_bIsInAir(false) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
 }
@@ -2657,8 +2657,8 @@ CTaskComplexLeaveCarAndWander::CreateSubTask(const int iSubTaskType) const {
 CTaskComplexLeaveCarAndFlee::CTaskComplexLeaveCarAndFlee(
     CVehicle *pTargetVehicle, const CVector &vFleePoint, const int iTargetDoor,
     const int iDelayTime, bool bWaitUntilSlowedDown)
-    : m_pTargetVehicle(pTargetVehicle), m_vFleePoint(vFleePoint),
-      m_iTargetDoor(iTargetDoor), m_iDelayTime(iDelayTime),
+    : m_pTargetVehicle(pTargetVehicle), m_iTargetDoor(iTargetDoor),
+      m_vFleePoint(vFleePoint), m_iDelayTime(iDelayTime),
       m_bWaitUntilCarHasSlowedDown(bWaitUntilSlowedDown) {
   if (m_pTargetVehicle)
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
@@ -2845,10 +2845,10 @@ CTaskSimpleCarDrive::CTaskSimpleCarDrive(CVehicle *pTargetVehicle,
                                          CTaskUtilityLineUpPedWithCar *pUtility,
                                          const bool bDriveAnyCar)
     : CTaskSimple(), m_pTargetVehicle(pTargetVehicle), m_pAnimCloseDoor(NULL),
-      m_pUtility(NULL), m_passengerTimer(), m_bSetGettingInFlag(false),
-      m_bDriveAnyCar(bDriveAnyCar), m_bFirstTime(true),
-      m_bAddedPassengerAnim(false), m_nUpsideDownCounter(0),
-      m_broadcastStolenCarTimer() {
+      m_pUtility(NULL), m_passengerTimer(), m_nUpsideDownCounter(0),
+      m_broadcastStolenCarTimer(), m_bDriveAnyCar(bDriveAnyCar),
+      m_bFirstTime(true), m_bAddedPassengerAnim(false),
+      m_bSetGettingInFlag(false) {
   if (m_pTargetVehicle) {
     REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
   }
@@ -3581,15 +3581,15 @@ CTaskComplexCarDrive::CTaskComplexCarDrive(CVehicle *pVehicle,
                                            const int iDrivingStyle)
     : CTaskComplex(), m_pVehicle(pVehicle), m_fCruiseSpeed(fCruiseSpeed),
       m_iDesiredCarModel(iDesiredCarModel), m_iDrivingStyle(iDrivingStyle),
-      m_bIsCarSetUp(false), m_bAsDriver(true) {
+      m_bAsDriver(true), m_bIsCarSetUp(false) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
 }
 
 CTaskComplexCarDrive::CTaskComplexCarDrive(CVehicle *pVehicle)
     : CTaskComplex(), m_pVehicle(pVehicle), m_fCruiseSpeed(0.0f),
-      m_iDesiredCarModel(-1), m_iDrivingStyle(0), m_bIsCarSetUp(false),
-      m_bAsDriver(true) {
+      m_iDesiredCarModel(-1), m_iDrivingStyle(0), m_bAsDriver(true),
+      m_bIsCarSetUp(false) {
   if (m_pVehicle)
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
 }

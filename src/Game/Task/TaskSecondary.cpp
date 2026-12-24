@@ -339,12 +339,12 @@ CTaskSimpleHoldEntity::CTaskSimpleHoldEntity(CEntity *pEntity,
                                              AnimationId nAnimId,
                                              AssocGroupId nAnimGroup,
                                              bool bDontDropWhenAnimDone)
-    : CTaskSimple(), m_bIsFinished(false), m_pHoldEntity(pEntity),
+    : CTaskSimple(), m_pHoldEntity(pEntity),
       m_vecAttachOffset(0.0f, 0.0f, 0.0f), m_nBoneId(nBone),
       m_nOrientateFlags(nOrientateFlags), m_nAnimId(nAnimId),
-      m_nAnimGroup(nAnimGroup), m_bDontDropWhenAnimDone(bDontDropWhenAnimDone),
-      m_pAnimHierarchy(NULL), m_pAnimBlock(NULL), m_pAnim(NULL),
-      m_bIsFirstTime(true) {
+      m_nAnimGroup(nAnimGroup), m_pAnimBlock(NULL), m_pAnimHierarchy(NULL),
+      m_bIsFinished(false), m_bIsFirstTime(true),
+      m_bDontDropWhenAnimDone(bDontDropWhenAnimDone), m_pAnim(NULL) {
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC leaves
   // m_fHeadingOffset as the task pool's slot held it in this constructor and
   // the next (Android's too); only the third sets it, and ProcessPed's first
@@ -399,11 +399,11 @@ CTaskSimpleHoldEntity::CTaskSimpleHoldEntity(
     CEntity *pEntity, const CVector *pVecOffset, uint8 nBone,
     uint8 nOrientateFlags, CAnimBlock *pAnimBlock,
     CAnimBlendHierarchy *pAnimHierarchy, int32 nFlags)
-    : CTaskSimple(), m_bIsFinished(false), m_pHoldEntity(pEntity),
+    : CTaskSimple(), m_pHoldEntity(pEntity),
       m_vecAttachOffset(0.0f, 0.0f, 0.0f), m_nBoneId(nBone),
       m_nOrientateFlags(nOrientateFlags), m_fHeadingOffset(0.0f),
-      m_nAnimId(ANIM_STD_NUM), m_nAnimGroup(ANIM_STD_PED), m_pAnim(NULL),
-      m_bIsFirstTime(true), m_bDontDropWhenAnimDone(false) {
+      m_nAnimId(ANIM_STD_NUM), m_nAnimGroup(ANIM_STD_PED), m_bIsFinished(false),
+      m_bIsFirstTime(true), m_bDontDropWhenAnimDone(false), m_pAnim(NULL) {
   if (pVecOffset)
     m_vecAttachOffset = *pVecOffset;
 

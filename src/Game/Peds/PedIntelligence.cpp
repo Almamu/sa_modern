@@ -784,7 +784,7 @@ bool CAttractorScanner::GetClosestAttractorOfType(
 
   for (int32 i = 0; i < numNearEntities; i++) {
     const uint32 modelIndex = pNearEntities[i]->GetModelIndex();
-    if (ModelIndexToFind == -1 || ModelIndexToFind == modelIndex) {
+    if (ModelIndexToFind == -1 || (uint32)ModelIndexToFind == modelIndex) {
       CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(modelIndex);
       for (int32 j = 0; j < pBaseModel->GetNum2dEffects(); j++) {
         C2dEffect *pEffect = pBaseModel->Get2dEffect(j);
@@ -1897,13 +1897,13 @@ int CDecisionMakerTypes::CopyDecisionMaker(
 // Android's uses ms_fSenseRange, and a gang ped's seeing range before its
 // hearing range
 CPedIntelligence::CPedIntelligence(CPed *pPed)
-    : m_pPed(pPed), m_eventGroup(pPed), m_taskManager(pPed),
-      m_eventHandler(pPed),
+    : m_pPed(pPed), m_taskManager(pPed), m_eventHandler(pPed),
+      m_eventGroup(pPed),
       m_iDecisionMakerType(CDecisionMakerTypes::DEFAULT_DECISION_MAKER),
       m_iDecisionMakerTypeInGroup(CDecisionMakerTypes::DEFAULT_DECISION_MAKER),
       m_fHearingRange(ms_fSenseRange), m_fSeeingRange(ms_fSenseRange),
-      m_fFollowNodeThresholdDistance(ms_fFollowNodeThresholdDistance),
       m_iMaxNumFriendsToInform(3), m_fMaxInformFriendDistance(15.0f),
+      m_fFollowNodeThresholdDistance(ms_fFollowNodeThresholdDistance),
       m_iNextEventResponseSequence(-1),
       m_iHighestPriorityEventType(CEventTypes::EVENT_NONE),
       m_iHighestPriorityEventPriority(0), m_iStaticCounter(0),

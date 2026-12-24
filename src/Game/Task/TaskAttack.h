@@ -1332,9 +1332,9 @@ public:
   virtual bool ProcessPed(CPed *pPed);              // vtable 9
   static void FinishAnimStealthKillCB(CAnimBlendAssociation *pAnim,
                                       void *pData);
-  const bool GetIsAttacker() const { return m_bAttacker; }
+  bool GetIsAttacker() const { return m_bAttacker; }
   const CPed *GetOtherPed() const;
-  const AssocGroupId GetAnimGroup() const { return m_nAnimGroup; }
+  AssocGroupId GetAnimGroup() const { return m_nAnimGroup; }
   CAnimBlendAssociation *GetCurrentAnim() const;
 
 private:

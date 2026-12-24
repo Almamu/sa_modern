@@ -433,9 +433,9 @@ CTask *CTaskComplexGetUpAndStandStill::ControlSubTask(CPed *pPed) {
 CTaskSimpleFall::CTaskSimpleFall(const AnimationId animID,
                                  const AssocGroupId animGroup,
                                  uint32 nPauseTime)
-    : CTaskSimple(), m_animID(animID), m_animGroup(animGroup),
-      m_nPauseLength(nPauseTime), m_nPauseCountdown(nPauseTime),
-      m_bIsFinished(false), m_pAnim(NULL) {}
+    : CTaskSimple(), m_bIsFinished(false), m_animID(animID),
+      m_animGroup(animGroup), m_pAnim(NULL), m_nPauseLength(nPauseTime),
+      m_nPauseCountdown(nPauseTime) {}
 
 CTaskSimpleFall::~CTaskSimpleFall() {
   if (m_pAnim)
@@ -1253,9 +1253,9 @@ bool8 CTaskSimpleLand::LeftFootLanded() {
 CTaskComplexFallToDeath::CTaskComplexFallToDeath(const int iNudgeDir,
                                                  const CVector &vNudgeVec,
                                                  bool over_railing, bool tumble)
-    : CTaskComplex(), m_KnockedBackAnimID((AnimationId)-1),
-      m_DeathAnimID((AnimationId)-1), m_NudgeDir(iNudgeDir),
-      m_NudgeVec(vNudgeVec), m_bReadyToDie(false), m_bDying(false),
+    : CTaskComplex(), m_NudgeVec(vNudgeVec),
+      m_KnockedBackAnimID((AnimationId)-1), m_DeathAnimID((AnimationId)-1),
+      m_NudgeDir(iNudgeDir), m_bReadyToDie(false), m_bDying(false),
       m_bLandedWithImpact(false), m_bFallingOverRailing(over_railing),
       m_bTumbleWhilstFalling(tumble) {}
 
@@ -1479,9 +1479,10 @@ bool CTaskComplexFallToDeath::CalcFall(CPed *pPed, int &iFallDir,
 }
 
 CTaskSimpleJump::CTaskSimpleJump(const bool bForceEdgeSearch)
-    : CTaskSimple(), m_bIsFinished(false), m_pAnim(NULL), m_pClimbEnt(NULL),
+    : CTaskSimple(), m_pClimbEnt(NULL), m_bIsFinished(false),
       m_bHasHitHead(false), m_bFacingWall(false), m_bHasPedJumped(false),
-      m_bForceEdgeSearch(bForceEdgeSearch), m_bUsePlayerLaunchForce(false) {}
+      m_bForceEdgeSearch(bForceEdgeSearch), m_bUsePlayerLaunchForce(false),
+      m_pAnim(NULL) {}
 
 CTaskSimpleJump::~CTaskSimpleJump() {
   if (m_pAnim)
@@ -1883,9 +1884,9 @@ CTask *CTaskComplexJump::CreateSubTask(const int iSubTaskType, CPed *pPed) {
 CTaskSimpleClimb::CTaskSimpleClimb(CEntity *pClimbEnt, const CVector &vecTarget,
                                    float fHeading, uint8 nSurfaceType,
                                    int8 nHeight, const bool bForceClimb)
-    : CTaskSimple(), m_pClimbEnt(pClimbEnt), m_bIsFinished(false),
-      m_bChangeAnimation(false), m_bChangePosition(false),
-      m_bInvalidClimb(false), m_pAnim(NULL) {
+    : CTaskSimple(), m_bIsFinished(false), m_bChangeAnimation(false),
+      m_bChangePosition(false), m_bInvalidClimb(false), m_pClimbEnt(pClimbEnt),
+      m_pAnim(NULL) {
 
   if (m_pClimbEnt)
     REGREF(m_pClimbEnt, &m_pClimbEnt);

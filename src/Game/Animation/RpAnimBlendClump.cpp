@@ -73,9 +73,11 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump,
   pFrameDataFound = NULL;
 
   if (IsClumpSkinned(pClump))
-    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBskin, (void *)key);
+    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBskin,
+                                  (void *)(u_native)key);
   else
-    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBnonskin, (void *)key);
+    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBnonskin,
+                                  (void *)(u_native)key);
 
   return pFrameDataFound;
 }
@@ -90,7 +92,7 @@ AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag) {
 
   pFrameDataFound = NULL;
 
-  pAnimBlendClump->ForAllFrames(FrameFindByBoneCB, (void *)boneTag);
+  pAnimBlendClump->ForAllFrames(FrameFindByBoneCB, (void *)(u_native)boneTag);
 
   return pFrameDataFound;
 }
@@ -293,7 +295,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump,
 
   ListLink *pList = &pAnimBlendClump->m_list;
   while ((pList = pList->pNext) != NULL) {
-    if (ANIMBLENDASSOC_FROM_LINK(pList)->GetAnimId() == id)
+    if ((uint32)ANIMBLENDASSOC_FROM_LINK(pList)->GetAnimId() == id)
       return ANIMBLENDASSOC_FROM_LINK(pList);
   }
 

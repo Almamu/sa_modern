@@ -34,7 +34,7 @@
 // CTaskSimpleGiveCPR
 
 CTaskSimpleGiveCPR::CTaskSimpleGiveCPR(CAccident *pAccident)
-    : m_pAccident(pAccident), m_bIsFinished(false), m_bFirstTime(true),
+    : m_bFirstTime(true), m_bIsFinished(false), m_pAccident(pAccident),
       m_pAnim(NULL) {}
 
 CTaskSimpleGiveCPR::~CTaskSimpleGiveCPR() {
@@ -207,9 +207,8 @@ const float CTaskComplexMedicTreatInjuredPed::ms_fMaxTreatmentRadius = 1.0f;
 
 CTaskComplexMedicTreatInjuredPed::CTaskComplexMedicTreatInjuredPed(
     CVehicle *pAmbulance, CPed *pColleague, const bool bIsDriver)
-    : CTaskComplex(), m_pAmbulance(pAmbulance), m_pAccident(NULL),
-      m_pColleague(pColleague), m_bIsDriver(bIsDriver),
-      m_bLeftAmbulance(false) {
+    : CTaskComplex(), m_pAmbulance(pAmbulance), m_pColleague(pColleague),
+      m_bIsDriver(bIsDriver), m_pAccident(NULL), m_bLeftAmbulance(false) {
   if (m_pAmbulance) {
     REGREF(m_pAmbulance, (CEntity **)&m_pAmbulance);
   }
@@ -587,8 +586,8 @@ float CTaskComplexPresentIDToCop::ComputeTargetHeading(const CPed &ped) const {
 CTaskComplexDriveFireTruck::CTaskComplexDriveFireTruck(CVehicle *pVehicle,
                                                        CPed *pColleague,
                                                        const bool bIsDriver)
-    : CTaskComplex(), m_pVehicle(pVehicle), m_pColleague(pColleague),
-      m_bIsDriver(bIsDriver), m_pNearestFire(NULL) {
+    : CTaskComplex(), m_pVehicle(pVehicle), m_bIsDriver(bIsDriver),
+      m_pColleague(pColleague), m_pNearestFire(NULL) {
   if (m_pVehicle) {
     REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
   }
@@ -720,12 +719,12 @@ const float CTaskComplexUseSwatRope::ms_fAbseilTurnSpeed = -0.05f;
 
 CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const s_native iRopeID)
     : CTaskComplex(), m_iRopeID(iRopeID), m_fPositionAlongRope(0.0f),
-      m_pHeli(NULL), m_bAbseilingFromHeli(false) {}
+      m_bAbseilingFromHeli(false), m_pHeli(NULL) {}
 
 CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const s_native iRopeID,
                                                  CHeli *pHeli)
     : CTaskComplex(), m_iRopeID(iRopeID), m_fPositionAlongRope(0.0f),
-      m_pHeli(pHeli), m_bAbseilingFromHeli(true) {
+      m_bAbseilingFromHeli(true), m_pHeli(pHeli) {
   REGREF(m_pHeli, (CEntity **)&m_pHeli);
 }
 

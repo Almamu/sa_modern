@@ -312,6 +312,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
       if (ms_apProjectile[i])
         ms_apProjectile[i]->SetAirResistance(0.9f);
       break;
+    default:
+      break;
     }
 
     if (!ms_apProjectile[i])

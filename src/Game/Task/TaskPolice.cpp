@@ -47,7 +47,7 @@
 // `& 3) < 2`, the move test's 50.0f scale and the tuning floats
 
 CTaskSimpleArrestPed::CTaskSimpleArrestPed(CPed *pArrestedPed)
-    : CTaskSimple(), m_bIsFinished(false), m_pArrestedPed(pArrestedPed),
+    : CTaskSimple(), m_pArrestedPed(pArrestedPed), m_bIsFinished(false),
       m_pAnim(NULL) {
   if (m_pArrestedPed)
     REGREF(m_pArrestedPed, (CEntity **)&m_pArrestedPed);
