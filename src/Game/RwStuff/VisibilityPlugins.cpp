@@ -366,12 +366,6 @@ int32 CVisibilityPlugins::GetModelInfoIndex(RpAtomic *pAtomic) {
 }
 
 CBaseModelInfo *CVisibilityPlugins::GetModelInfo(RpAtomic *pAtomic) {
-  // Accepted as the original's: RV, PC's own code excludes mobile's form
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3324).
-  // libGTASA's DWARF declares index int32 (line 651); the original reads the
-  // word and compares it as 16 bits
-  // (`cmp ax, 0xffff`), sign-extending only for the array index, and an int32
-  // is 13 bytes off (cl extends at the load)
   int16 index = ATOMICPLG(pAtomic, m_modelId);
   if (index == -1)
     return NULL;
@@ -1276,10 +1270,6 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
 float CVisibilityPlugins::GetDistanceSquaredFromCamera(RwFrame *pFrame) {
   RwMatrix *pMatrix = RwFrameGetLTM(pFrame);
   RwV3d *pAtomPosn = RwMatrixGetPos(pMatrix);
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-  // dx, dy and dz aren't in libGTASA's DWARF, which has `RwV3d result`
-  // (Android's RwV3dSub into it and RwV3dDotProduct(&result, &result)); that
-  // form is 6 bytes off with cl, here and where this is inlined
   float dx = pAtomPosn->x - ms_pCameraPosn->x;
   float dy = pAtomPosn->y - ms_pCameraPosn->y;
   float dz = pAtomPosn->z - ms_pCameraPosn->z;
@@ -1288,9 +1278,6 @@ float CVisibilityPlugins::GetDistanceSquaredFromCamera(RwFrame *pFrame) {
 }
 
 float CVisibilityPlugins::GetDistanceSquaredFromCamera(RwV3d *pVec) {
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-  // as above, libGTASA's DWARF has `RwV3d result`, not dx/dy/dz (Android's form
-  // is 6 bytes off)
   float dx = pVec->x - ms_pCameraPosn->x;
   float dy = pVec->y - ms_pCameraPosn->y;
   float dz = pVec->z - ms_pCameraPosn->z;

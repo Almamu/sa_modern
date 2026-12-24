@@ -11,11 +11,6 @@
 #include "../RwStuff/PipelinePlugin.h"
 #include "../RwStuff/TxdStore.h"
 #include "MBR/CustomCarEnvMapPipeline.h"
-// FAKEMATCH (#4966): fxManager.h is read here only for its IL: the unit's
-// functions then come after the precompiled
-// CCustomCarEnvMapPipeline::SetEnvMapLightingMult and GetEnvMapLightingMult
-// (5d5aa0, 5d5ab0), as the original's do
-#include "../Effects/fxManager.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // dirt textures' white (255) and alpha byte (+ 3), and RemapDirt's 16 materials
