@@ -222,10 +222,6 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume() {
       fMaxAudioZoneVolume =
           fMaxAudioZoneVolume + (20.0f * CMaths::Log10(CWeather::Sandstorm));
     }
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-    // libGTASA's location list has bFadeOut =0 then =1 (Android's text in an
-    // r15c compile gives that, with the store ahead of the area test; ours
-    // gives const 0); Android's order is 1448 bytes off with cl
     bFadeOut = true;
   }
 

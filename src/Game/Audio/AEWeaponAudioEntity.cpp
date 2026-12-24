@@ -660,11 +660,6 @@ void CAEWeaponAudioEntity::PlayGunSounds(CPhysical *pParentPhysical,
     fDistance = vRelativePosition.Magnitude();
     fNormalisedDistance = fDistance / (1.25f * fRolloffFactor);
 
-    // Accepted as the original's: RV, PC's own code excludes mobile's form
-    // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-    // fInverseRolloff, fNearDistance, fNearVolume and fFarDistance aren't in
-    // libGTASA's DWARF; Android divides by fRolloffFactor in place (979 bytes
-    // differ with cl)
     float fInverseRolloff = 1.0f / fRolloffFactor;
     float fNearDistance = 5.0f * fInverseRolloff;
 
@@ -762,9 +757,6 @@ void CAEWeaponAudioEntity::PlayGunSounds(CPhysical *pParentPhysical,
 
     CAEAudioEnvironment::GetPositionRelativeToCamera(&vRelativePosition,
                                                      pParentPhysical);
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-    // fTailRolloffFactor isn't in libGTASA's DWARF; Android writes 3.5f *
-    // fRolloffFactor at each use
     float fTailRolloffFactor = fRolloffFactor * 3.5f;
     fNormalisedDistance = vRelativePosition.Magnitude() / fTailRolloffFactor;
     fTailVolume =

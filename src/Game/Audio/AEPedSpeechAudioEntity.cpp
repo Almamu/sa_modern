@@ -1579,14 +1579,7 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1,
   if (s_bPlayerConversationHappening)
     return false;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2335).
-  // a reference to pPed1's speech entity makes cl call its GetAllocatedVoice
-  // before pPed2's, as the original does (written straight into the ==, either
-  // side round, cl calls pPed2's first). A pointer local declared after one to
-  // pPed2's also matches; both declared pPed1's first, or one at the top of the
-  // function, don't.
-  CAEPedSpeechAudioEntity &PedSpeech1 = pPed1->m_PedSpeechAudioEntity;
-  if (PedSpeech1.GetAllocatedVoice() ==
+  if (pPed1->m_PedSpeechAudioEntity.GetAllocatedVoice() ==
       pPed2->m_PedSpeechAudioEntity.GetAllocatedVoice())
     return false;
 

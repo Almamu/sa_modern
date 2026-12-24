@@ -61,14 +61,6 @@ void CAEPedWeaponAudioEntity::Service() {
         !m_pParentPed->GetPedIntelligence()->GetTaskSwim()) {
       CWeapon *pWeapon = m_pParentPed->GetWeapon();
 
-      // Accepted as the original's: classes S1 and U, maintainer 2026-11-20 on
-      // #3296 (was FAKEMATCH #3464; see docs/decompiling.md, "Statements the
-      // asm shows"). PC's original tests the pointer (lea/test/je), and
-      // libGTASA can't tell: under r15c its code and DWARF are the same with
-      // and without the test (clang drops it), and row 98:17 puts the member
-      // right after `if (pWeapon->`, so the test isn't on the weapon type's
-      // line (where `pWeapon &&` was 11 columns off). Which line it had is
-      // layout
       if (pWeapon) {
         if (pWeapon->m_eWeaponType == WEAPONTYPE_FLAMETHROWER) {
           bFlameThrowerActive = true;
