@@ -288,13 +288,13 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // widescreen is always on); Discord Presence (#5599) went to Other. #5683's Restore Defaults row here is gone
     // since #5817, as on the Screen page (the user's request: the other Display pages keep theirs). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only before) is under Draw
     // Distance, the setting it works with. Render Scale (#5816) is under Antialiasing, the other of the scene's
-    // resolution; Back 30 lower for it
+    // resolution; Back 30 lower for it. Since #5824 the first row leads to the Draw Distance page (FED_DDP), which has
+    // PC's Draw Distance slider (this row before) and the spawn distances (the user's layout, 2026-12-23)
     {"FED_GFX",
      SCR_DISPLAY,
      1,
      {
-         {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_ADVANCED, 57, 127, MENU_ALIGN_LEFT},
-         {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 57, 127, MENU_ALIGN_LEFT},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
@@ -583,6 +583,22 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_DISPLAY_SUBTITLES, 320, 215, MENU_ALIGN_CENTRE},
          {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_SUBTITLES, 320, 240, MENU_ALIGN_CENTRE},
+     }},
+    // 55: Display > Graphics' Draw Distance page (FED_DDP; the user's layout, 2026-12-23): PC's Draw Distance slider
+    // (Graphics' first row before; its slider is drawn at SLIDER_Y, so it stays first), Draw Into Fog (#5783, Graphics'
+    // before: the user's choice, 2026-12-24), and not PC's, Car Spawn Distance and Pedestrian Spawn Distance (#5824:
+    // CCarCtrl::GetCarSpawnDistScale, CPopulation::GetPedSpawnDistScale) and Grass Distance (CPlantMgr::GetRangeScale).
+    // Back goes to Graphics' Draw Distance row. No Restore Defaults, as Graphics since #5817
+    {"FED_DDP",
+     SCR_DISPLAY_ADVANCED,
+     0,
+     {
+         {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 57, 127, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_CAR_SPAWN_DISTANCE, "FED_CSD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_PED_SPAWN_DISTANCE, "FED_PSD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_GRASS_DISTANCE, "FED_GRD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_ADVANCED, 320, 300, MENU_ALIGN_CENTRE},
      }},
 };
 

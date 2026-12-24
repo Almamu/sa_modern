@@ -654,16 +654,24 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers()
     Distance = XDiff * XDiff + YDiff * YDiff;
     Distance = CMaths::Sqrt(Distance);
 
+    // #5824: the ranges times Car Spawn Distance (1 is PC's), so parked cars appear as far out as the traffic does.
+    // Past PC's range, only while the vehicle pool keeps CARGEN_SPAWN_MIN_FREE_SLOTS free for the traffic (PC's test
+    // is for none, DoInternalProcessing)
+    float SpawnScale = CCarCtrl::GetCarSpawnDistScale();
+    if (SpawnScale > 1.0f && Distance >= CARGEN_RANGE * TheCamera.GenerationDistMultiplier &&
+        CPools::GetVehiclePool().GetNoOfFreeSpaces() < CARGEN_SPAWN_MIN_FREE_SLOTS)
+        SpawnScale = 1.0f;
+
     if (VisibleModel > 0 &&
         ((CVehicleModelInfo *)CModelInfo::GetModelInfo(VisibleModel))->GetVehicleClass() == VEHICLE_TYPE_BOAT &&
-        Distance < CARGEN_BOAT_RANGE * TheCamera.GenerationDistMultiplier &&
+        Distance < CARGEN_BOAT_RANGE * TheCamera.GenerationDistMultiplier * SpawnScale &&
         TheCamera.IsSphereVisible(CVector(GetX(), GetY(), GetZ()), 0.0f) &&
         !COcclusion::IsPositionOccluded(CVector(GetX(), GetY(), GetZ()), 0.0f))
     {
         IsBoatVisible = true;
     }
 
-    if (Distance < CARGEN_RANGE * TheCamera.GenerationDistMultiplier || IsBoatVisible)
+    if (Distance < CARGEN_RANGE * TheCamera.GenerationDistMultiplier * SpawnScale || IsBoatVisible)
     {
         if (CTheCarGenerators::GenerateEvenIfPlayerIsCloseCounter)
             return true;
@@ -678,7 +686,8 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers()
             GetZ() < WORLD_INTERIOR_MIN_Z && CGame::currArea != AREA_MAIN_MAP)
             return false;
 
-        if (Distance < CARGEN_RANGE * TheCamera.GenerationDistMultiplier - CARGEN_LOW_PRIORITY_MARGIN && !bHighPriority)
+        if (Distance < CARGEN_RANGE * TheCamera.GenerationDistMultiplier * SpawnScale - CARGEN_LOW_PRIORITY_MARGIN &&
+            !bHighPriority)
             return false;
 
         const CVector &PlayerSpeed = FindPlayerSpeed();
