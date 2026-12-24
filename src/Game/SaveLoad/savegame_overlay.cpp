@@ -720,6 +720,10 @@ bool CObject::Save()
     ObjectSaveStructure.Construct(this);
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&ObjectSaveStructure, sizeof(CObjectSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -731,6 +735,10 @@ bool CObject::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&ObjectSaveStructure, sizeof(CObjectSaveStructure));
     ObjectSaveStructure.Extract(this);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -742,6 +750,10 @@ bool CPed::Save()
     PedSaveStructure.Construct(this);
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&PedSaveStructure, sizeof(CPedSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -752,6 +764,10 @@ bool CPed::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&PedSaveStructure, sizeof(CPedSaveStructure));
     PedSaveStructure.Extract(this);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -763,6 +779,10 @@ bool CPlayerPed::Save()
     CPed::Save();
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&PlayerPedDataSaveStructure, sizeof(CPlayerPedDataSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -774,6 +794,10 @@ bool CPlayerPed::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&PlayerPedDataSaveStructure, sizeof(CPlayerPedDataSaveStructure));
     PlayerPedDataSaveStructure.Extract(GetPlayerData());
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 bool CVehicle::Save()
@@ -784,6 +808,10 @@ bool CVehicle::Save()
     VehicleSaveStructure.Construct(this);
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&VehicleSaveStructure, sizeof(CVehicleSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -794,6 +822,10 @@ bool CVehicle::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&VehicleSaveStructure, sizeof(CVehicleSaveStructure));
     VehicleSaveStructure.Extract(this);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -802,6 +834,10 @@ bool CAutomobile::Save()
     CVehicle::Save();
 
     CGenericGameStorage::SaveDataToWorkBuffer(&Damage, sizeof(Damage));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(Damage, 24);
+
     return true;
 }
 
@@ -810,6 +846,10 @@ bool CAutomobile::Load()
     CVehicle::Load();
 
     CGenericGameStorage::LoadDataFromWorkBuffer(&Damage, sizeof(Damage));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(Damage, 24);
+
     return true;
 }
 
@@ -826,6 +866,10 @@ bool CStreaming::Save()
             flags = ms_aInfoForModel[i].GetFlags();
         CGenericGameStorage::SaveDataToWorkBuffer(&flags, sizeof(flags));
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(flags, 1);
+
     return true;
 }
 
@@ -840,6 +884,10 @@ bool CStreaming::Load()
         if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED && flags != SAVED_STREAMING_NOT_LOADED)
             ms_aInfoForModel[i].SetFlag(flags);
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(flags, 1);
+
     return true;
 }
 
@@ -900,6 +948,12 @@ bool CPools::SaveVehiclePool()
             }
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumVehiclesToSave, 4);
+    SAVED_SIZE(PoolIndex, 4);
+    SAVED_SIZE(ModelIndex, 4);
+
     return true;
 }
 
@@ -967,6 +1021,12 @@ bool CPools::LoadVehiclePool()
 
         NumOfVehiclesLoaded++;
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumOfVehiclesToLoad, 4);
+    SAVED_SIZE(PoolIndex, 4);
+    SAVED_SIZE(ModelIndex, 4);
+
     return true;
 }
 
@@ -1002,6 +1062,12 @@ bool CPools::SaveObjectPool()
             pObject->Save();
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumObjects, 4);
+    SAVED_SIZE(PoolIndex, 4);
+    SAVED_SIZE(ModelIndex, 4);
+
     return true;
 }
 
@@ -1043,6 +1109,11 @@ bool CPools::LoadObjectPool()
         CWorld::Add(pNewObject);
     }
 
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumOfObjectsToLoad, 4);
+    SAVED_SIZE(PoolIndex, 4);
+    SAVED_SIZE(ModelIndex, 4);
+
     return true;
 }
 
@@ -1080,6 +1151,13 @@ bool CPools::SavePedPool()
             pPed->Save();
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumOfPeds, 4);
+    SAVED_SIZE(IndexNo, 4);
+    SAVED_SIZE(ModelIndex, 4);
+    SAVED_SIZE(PedType, 4);
+
     return true;
 }
 
@@ -1127,6 +1205,13 @@ bool CPools::LoadPedPool()
 
         CWorld::Add(pNewPed);
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumOfPedToLoad, 4);
+    SAVED_SIZE(IndexNo, 4);
+    SAVED_SIZE(ModelIndex, 4);
+    SAVED_SIZE(PedType, 4);
+
     return true;
 }
 
@@ -1155,6 +1240,15 @@ bool CTheZones::Save()
 
     CGenericGameStorage::SaveDataToWorkBuffer(&ZonesVisited[0][0], sizeof(ZonesVisited));
     CGenericGameStorage::SaveDataToWorkBuffer(&ZonesRevealed, sizeof(ZonesRevealed));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(m_CurrLevel, 4);
+    SAVED_SIZE(TotalNumberOfNavigationZones, 2);
+    SAVED_SIZE(TotalNumberOfZoneInfos, 2);
+    SAVED_SIZE(TotalNumberOfMapZones, 2);
+    SAVED_SIZE(ZonesVisited, 100);
+    SAVED_SIZE(ZonesRevealed, 4);
+
     return true;
 }
 
@@ -1170,6 +1264,10 @@ bool CTheZones::Load()
     {
         Int32 SavedLevel;
         UInt16 SavedNavigationZones, SavedZoneInfos, SavedMapZones;
+        SAVED_SIZE(SavedLevel, 4);  // the size PC's saves have (#5854)
+        SAVED_SIZE(SavedNavigationZones, 2);  // the size PC's saves have (#5854)
+        SAVED_SIZE(SavedZoneInfos, 2);  // the size PC's saves have (#5854)
+        SAVED_SIZE(SavedMapZones, 2);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedLevel, sizeof(SavedLevel));
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNavigationZones, sizeof(SavedNavigationZones));
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedZoneInfos, sizeof(SavedZoneInfos));
@@ -1223,6 +1321,11 @@ bool CTheZones::Load()
 
     CGenericGameStorage::LoadDataFromWorkBuffer(&ZonesVisited[0][0], sizeof(ZonesVisited));
     CGenericGameStorage::LoadDataFromWorkBuffer(&ZonesRevealed, sizeof(ZonesRevealed));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ZonesVisited, 100);
+    SAVED_SIZE(ZonesRevealed, 4);
+
     return true;
 }
 
@@ -1312,6 +1415,18 @@ bool CGarages::Save()
         CGenericGameStorage::SaveDataToWorkBuffer(&SaveGarage, sizeof(SaveGarage));
     }
 
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumGarages, 4);
+    SAVED_SIZE(BombsAreFree, 1);
+    SAVED_SIZE(RespraysAreFree, 1);
+    SAVED_SIZE(NoResprays, 1);
+    SAVED_SIZE(CarsCollected, 4);
+    SAVED_SIZE(BankVansCollected, 4);
+    SAVED_SIZE(PoliceCarsCollected, 4);
+    SAVED_SIZE(CarTypesCollected[0], 4);
+    SAVED_SIZE(LastTimeHelpMessage, 4);
+    SAVED_SIZE(SaveGarage, 80);
+
     return true;
 }
 
@@ -1327,6 +1442,7 @@ bool CGarages::Load()
     // error does; PC's own saves never have one
     {
         UInt32 SavedNumGarages;
+        SAVED_SIZE(SavedNumGarages, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumGarages, sizeof(SavedNumGarages));
         if (SavedNumGarages > MAX_NUM_GARAGES)
         {
@@ -1361,6 +1477,17 @@ bool CGarages::Load()
 
     MessageStartTime = MessageEndTime = 0;
     bCamShouldBeOutside = false;
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(BombsAreFree, 1);
+    SAVED_SIZE(RespraysAreFree, 1);
+    SAVED_SIZE(NoResprays, 1);
+    SAVED_SIZE(CarsCollected, 4);
+    SAVED_SIZE(BankVansCollected, 4);
+    SAVED_SIZE(PoliceCarsCollected, 4);
+    SAVED_SIZE(CarTypesCollected[0], 4);
+    SAVED_SIZE(LastTimeHelpMessage, 4);
+    SAVED_SIZE(SaveGarage, 80);
 
     return true;
 }
@@ -1530,6 +1657,24 @@ void CTheScripts::Save()
         }
         pCurrActiveScript = pCurrActiveScript->pPrevious;
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumberOfBytesForGlobalVariables, 4);
+    SAVED_SIZE(OnAMissionFlag, 4);
+    SAVED_SIZE(LastMissionPassedTime, 4);
+    SAVED_SIZE(EntType, 4);
+    SAVED_SIZE(BuildingIndex, 4);
+    SAVED_SIZE(EntityIndex, 4);
+    SAVED_SIZE(bUsingAMultiScriptFile, 1);
+    SAVED_SIZE(bPlayerHasMetDebbieHarry, 1);
+    SAVED_SIZE(MainScriptSize, 4);
+    SAVED_SIZE(LargestMissionScriptSize, 4);
+    SAVED_SIZE(NumberOfMissionScripts, 2);
+    SAVED_SIZE(NumberOfExclusiveMissionScripts, 2);
+    SAVED_SIZE(LargestNumberOfMissionScriptLocalVariables, 4);
+    SAVED_SIZE(NumberOfActiveScripts, 4);
+    SAVED_SIZE(ScriptIndex, 2);
+    SAVED_SIZE(StackPointer, 4);
 }
 
 // unlike Android's, no script globals cleared, no data fences, no mission script, area or streamed scripts, no script
@@ -1786,6 +1931,21 @@ void CTheScripts::Load()
                 pNewScript->PCStack[loop2] = ScriptSpace + StackPointer;
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumberOfBytesForGlobalVariables, 4);
+    SAVED_SIZE(OnAMissionFlag, 4);
+    SAVED_SIZE(LastMissionPassedTime, 4);
+    SAVED_SIZE(EntType, 4);
+    SAVED_SIZE(BuildingIndex, 4);
+    SAVED_SIZE(EntityIndex, 4);
+    SAVED_SIZE(bUsingAMultiScriptFile, 1);
+    SAVED_SIZE(bPlayerHasMetDebbieHarry, 1);
+    SAVED_SIZE(TempInt32, 4);
+    SAVED_SIZE(TempInt16, 2);
+    SAVED_SIZE(NumberOfActiveScripts, 4);
+    SAVED_SIZE(ScriptIndex, 2);
+    SAVED_SIZE(StackPointer, 4);
 }
 
 // PC's ScriptConnectLodsFunction returns nothing, so there's no clearing of a pair it couldn't connect
@@ -1823,6 +1983,15 @@ bool CGameLogic::Save()
         CGenericGameStorage::SaveDataToWorkBuffer(&AfterDeathStartPointOrientations[C],
                                                   sizeof(AfterDeathStartPointOrientations[C]));
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumAfterDeathStartPoints, 4);
+    SAVED_SIZE(bPenaltyForDeathApplies, 1);
+    SAVED_SIZE(bPenaltyForArrestApplies, 1);
+    SAVED_SIZE(GameState, 1);
+    SAVED_SIZE(TimeOfLastEvent, 4);
+    SAVED_SIZE(AfterDeathStartPointOrientations[0], 4);
+
     return true;
 }
 
@@ -1835,6 +2004,7 @@ bool CGameLogic::Load()
     // error does; PC's own saves never have one
     {
         Int32 SavedNumAfterDeathStartPoints;
+        SAVED_SIZE(SavedNumAfterDeathStartPoints, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumAfterDeathStartPoints, sizeof(SavedNumAfterDeathStartPoints));
         if ((UInt32)SavedNumAfterDeathStartPoints > MAX_AFTER_DEATH_START_POINTS)
         {
@@ -1853,6 +2023,14 @@ bool CGameLogic::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(&AfterDeathStartPointOrientations[C],
                                                     sizeof(AfterDeathStartPointOrientations[C]));
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(bPenaltyForDeathApplies, 1);
+    SAVED_SIZE(bPenaltyForArrestApplies, 1);
+    SAVED_SIZE(GameState, 1);
+    SAVED_SIZE(TimeOfLastEvent, 4);
+    SAVED_SIZE(AfterDeathStartPointOrientations[0], 4);
+
     return true;
 }
 
@@ -1861,6 +2039,10 @@ bool CPathFind::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&NumNodeSwitches, sizeof(NumNodeSwitches));
     for (Int32 C = 0; C < NumNodeSwitches; C++)
         CGenericGameStorage::SaveDataToWorkBuffer(&NodeSwitches[C], sizeof(CNodesSwitchedOnOrOff));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumNodeSwitches, 4);
+
     return true;
 }
 
@@ -1871,6 +2053,7 @@ bool CPathFind::Load()
     // error does; PC's own saves never have one
     {
         Int32 SavedNumNodeSwitches;
+        SAVED_SIZE(SavedNumNodeSwitches, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumNodeSwitches, sizeof(SavedNumNodeSwitches));
         if ((UInt32)SavedNumNodeSwitches > MAX_NUM_NODE_SWITCHES)
         {
@@ -1905,6 +2088,12 @@ bool CPickups::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&DisplayHelpMessage, sizeof(DisplayHelpMessage));
     for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&aPickUpsCollected[loop], sizeof(aPickUpsCollected[loop]));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(CollectedPickUpIndex, 2);
+    SAVED_SIZE(DisplayHelpMessage, 1);
+    SAVED_SIZE(aPickUpsCollected[0], 4);
+
     return true;
 }
 
@@ -1938,6 +2127,12 @@ bool CPickups::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&DisplayHelpMessage, sizeof(DisplayHelpMessage));
     for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&aPickUpsCollected[loop], sizeof(aPickUpsCollected[loop]));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(CollectedPickUpIndex, 2);
+    SAVED_SIZE(DisplayHelpMessage, 1);
+    SAVED_SIZE(aPickUpsCollected[0], 4);
+
     return true;
 }
 
@@ -1973,6 +2168,22 @@ bool CRestart::Save()
                                               sizeof(ExtraPoliceStationRestartRadius));
     CGenericGameStorage::SaveDataToWorkBuffer(&ExtraPoliceStationRestartHeading,
                                               sizeof(ExtraPoliceStationRestartHeading));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumberOfHospitalRestarts, 2);
+    SAVED_SIZE(HospitalRestartHeadings[0], 4);
+    SAVED_SIZE(HospitalRestartWhenToUse[0], 4);
+    SAVED_SIZE(NumberOfPoliceRestarts, 2);
+    SAVED_SIZE(PoliceRestartHeadings[0], 4);
+    SAVED_SIZE(PoliceRestartWhenToUse[0], 4);
+    SAVED_SIZE(bOverrideRestart, 1);
+    SAVED_SIZE(bFadeInAfterNextDeath, 1);
+    SAVED_SIZE(bFadeInAfterNextArrest, 1);
+    SAVED_SIZE(ExtraHospitalRestartRadius, 4);
+    SAVED_SIZE(ExtraHospitalRestartHeading, 4);
+    SAVED_SIZE(ExtraPoliceStationRestartRadius, 4);
+    SAVED_SIZE(ExtraPoliceStationRestartHeading, 4);
+
     return true;
 }
 
@@ -2025,6 +2236,22 @@ bool CRestart::Load()
                                                 sizeof(ExtraPoliceStationRestartRadius));
     CGenericGameStorage::LoadDataFromWorkBuffer(&ExtraPoliceStationRestartHeading,
                                                 sizeof(ExtraPoliceStationRestartHeading));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumberOfHospitalRestarts, 2);
+    SAVED_SIZE(HospitalRestartHeadings[0], 4);
+    SAVED_SIZE(HospitalRestartWhenToUse[0], 4);
+    SAVED_SIZE(NumberOfPoliceRestarts, 2);
+    SAVED_SIZE(PoliceRestartHeadings[0], 4);
+    SAVED_SIZE(PoliceRestartWhenToUse[0], 4);
+    SAVED_SIZE(bOverrideRestart, 1);
+    SAVED_SIZE(bFadeInAfterNextDeath, 1);
+    SAVED_SIZE(bFadeInAfterNextArrest, 1);
+    SAVED_SIZE(ExtraHospitalRestartRadius, 4);
+    SAVED_SIZE(ExtraHospitalRestartHeading, 4);
+    SAVED_SIZE(ExtraPoliceStationRestartRadius, 4);
+    SAVED_SIZE(ExtraPoliceStationRestartHeading, 4);
+
     return true;
 }
 
@@ -2132,6 +2359,14 @@ bool CTheCarGenerators::Save()
                                               sizeof(m_SpecialPlateHandler.m_nSpecialPlates));
     for (loop = 0; loop < CSpecialPlateHandler::MAX_SPECIAL_PLATES; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&m_SpecialPlateHandler.m_aSpecialPlates[loop], sizeof(TSpecialPlate));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(count, 4);
+    SAVED_SIZE(ProcessCounter, 1);
+    SAVED_SIZE(GenerateEvenIfPlayerIsCloseCounter, 1);
+    SAVED_SIZE(loop, 2);
+    SAVED_SIZE(m_SpecialPlateHandler.m_nSpecialPlates, 4);
+
     return true;
 }
 
@@ -2171,6 +2406,14 @@ bool CTheCarGenerators::Load()
     for (loop = 0; loop < CSpecialPlateHandler::MAX_SPECIAL_PLATES; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&m_SpecialPlateHandler.m_aSpecialPlates[loop],
                                                     sizeof(TSpecialPlate));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumOfCarGenerators, 4);
+    SAVED_SIZE(ProcessCounter, 1);
+    SAVED_SIZE(GenerateEvenIfPlayerIsCloseCounter, 1);
+    SAVED_SIZE(slot_to_write_to, 2);
+    SAVED_SIZE(m_SpecialPlateHandler.m_nSpecialPlates, 4);
+
     return true;
 }
 
@@ -2200,6 +2443,10 @@ bool CPlayerInfo::Save()
     PlayerInfoSaveStructure.Construct(this);
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&PlayerInfoSaveStructure, sizeof(CPlayerInfoSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -2211,6 +2458,10 @@ bool CPlayerInfo::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&PlayerInfoSaveStructure, sizeof(CPlayerInfoSaveStructure));
     PlayerInfoSaveStructure.Extract(this);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -2228,6 +2479,15 @@ bool CStats::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(TimesMissionAttempted, sizeof(TimesMissionAttempted));
     for (uint32 c = 0; c < MAX_STAT_MESSAGES; c++)
         CGenericGameStorage::SaveDataToWorkBuffer(&StatMessage[c].processed, sizeof(StatMessage[c].processed));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(StatTypesFloat, 328);
+    SAVED_SIZE(StatTypesInt, 892);
+    SAVED_SIZE(PedsKilledOfThisType, 128);
+    SAVED_SIZE(LastMissionPassedName, 8);
+    SAVED_SIZE(FavoriteRadioStationList, 56);
+    SAVED_SIZE(TimesMissionAttempted, 400);
+
     return true;
 }
 
@@ -2241,6 +2501,15 @@ bool CStats::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(TimesMissionAttempted, sizeof(TimesMissionAttempted));
     for (uint32 c = 0; c < MAX_STAT_MESSAGES; c++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&StatMessage[c].processed, sizeof(StatMessage[c].processed));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(StatTypesFloat, 328);
+    SAVED_SIZE(StatTypesInt, 892);
+    SAVED_SIZE(PedsKilledOfThisType, 128);
+    SAVED_SIZE(LastMissionPassedName, 8);
+    SAVED_SIZE(FavoriteRadioStationList, 56);
+    SAVED_SIZE(TimesMissionAttempted, 400);
+
     return true;
 }
 
@@ -2248,6 +2517,11 @@ bool CSetPieces::Save()
 {
     CGenericGameStorage::SaveDataToWorkBuffer(&NumSetPieces, sizeof(NumSetPieces));
     CGenericGameStorage::SaveDataToWorkBuffer(aSetPieces, sizeof(aSetPieces));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(NumSetPieces, 4);
+    SAVED_SIZE(aSetPieces, 6720);
+
     return true;
 }
 
@@ -2258,6 +2532,7 @@ bool CSetPieces::Load()
     // past the array fails the load, as a read error does; PC's own saves never have one
     {
         Int32 SavedNumSetPieces;
+        SAVED_SIZE(SavedNumSetPieces, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumSetPieces, sizeof(SavedNumSetPieces));
         if ((UInt32)SavedNumSetPieces > NUM_SETPIECES)
         {
@@ -2267,6 +2542,10 @@ bool CSetPieces::Load()
         NumSetPieces = SavedNumSetPieces;
     }
     CGenericGameStorage::LoadDataFromWorkBuffer(aSetPieces, sizeof(aSetPieces));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(aSetPieces, 6720);
+
     return true;
 }
 
@@ -2283,6 +2562,10 @@ bool CPedType::Save()
             CGenericGameStorage::SaveDataToWorkBuffer(&acquaintances, sizeof(acquaintances));
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(acquaintances, 4);
+
     return true;
 }
 
@@ -2299,6 +2582,10 @@ bool CPedType::Load()
             ms_apPedTypes[loop].m_acquaintances.SetAcquaintances(loop2, acquaintances);
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(acquaintances, 4);
+
     return true;
 }
 
@@ -2309,6 +2596,11 @@ bool CTagManager::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&ms_numTags, sizeof(ms_numTags));
     for (loop = 0; loop < ms_numTags; loop++)
         CGenericGameStorage::SaveDataToWorkBuffer(&ms_tagDesc[loop].m_alpha, sizeof(ms_tagDesc[loop].m_alpha));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ms_numTags, 4);
+    SAVED_SIZE(ms_tagDesc[0].m_alpha, 1);
+
     return true;
 }
 
@@ -2325,6 +2617,7 @@ bool CTagManager::Load()
     // leaves the game's own count
     {
         uint32 SavedNumTags;
+        SAVED_SIZE(SavedNumTags, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumTags, sizeof(SavedNumTags));
         if (SavedNumTags > MAX_NUM_TAGS)
         {
@@ -2335,6 +2628,10 @@ bool CTagManager::Load()
     }
     for (loop = 0; loop < ms_numTags; loop++)
         CGenericGameStorage::LoadDataFromWorkBuffer(&ms_tagDesc[loop].m_alpha, sizeof(ms_tagDesc[loop].m_alpha));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ms_tagDesc[0].m_alpha, 1);
+
     return true;
 }
 
@@ -2354,6 +2651,11 @@ bool CIplStore::Save()
         bSave = pIplDef && pIplDef->loaded && pIplDef->ignore;
         CGenericGameStorage::SaveDataToWorkBuffer(&bSave, sizeof(bSave));
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(poolSize, 4);
+    SAVED_SIZE(bSave, 1);
+
     return true;
 }
 
@@ -2376,6 +2678,11 @@ bool CIplStore::Load()
                 RemoveIplAndIgnore(loop);
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(poolSize, 4);
+    SAVED_SIZE(bLoad, 1);
+
     return true;
 }
 
@@ -2388,6 +2695,12 @@ bool CShopping::Save()
         CGenericGameStorage::SaveDataToWorkBuffer(&ms_priceModifiers[loop], sizeof(ms_priceModifiers[loop]));
     CGenericGameStorage::SaveDataToWorkBuffer(&ms_numBuyableItems, sizeof(ms_numBuyableItems));
     CGenericGameStorage::SaveDataToWorkBuffer(ms_bHasBought, ms_numBuyableItems);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ms_numPriceModifiers, 4);
+    SAVED_SIZE(ms_priceModifiers[0], 8);
+    SAVED_SIZE(ms_numBuyableItems, 4);
+
     return true;
 }
 
@@ -2401,6 +2714,8 @@ bool CShopping::Load()
     {
         int32 SavedNumPriceModifiers;
         uint32 SavedNumBuyableItems;
+        SAVED_SIZE(SavedNumPriceModifiers, 4);  // the size PC's saves have (#5854)
+        SAVED_SIZE(SavedNumBuyableItems, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumPriceModifiers, sizeof(SavedNumPriceModifiers));
         if ((UInt32)SavedNumPriceModifiers > SHOPPING_MAX_PRICE_MODIFIERS)
         {
@@ -2419,6 +2734,10 @@ bool CShopping::Load()
         ms_numBuyableItems = SavedNumBuyableItems;
     }
     CGenericGameStorage::LoadDataFromWorkBuffer(ms_bHasBought, ms_numBuyableItems);
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ms_priceModifiers[0], 8);
+
     return true;
 }
 
@@ -2430,6 +2749,10 @@ bool CGangWars::Save()
     GangWarsSaveStructure.Construct();
     CGenericGameStorage::SaveDataToWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::SaveDataToWorkBuffer(&GangWarsSaveStructure, sizeof(CGangWarsSaveStructure));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -2441,6 +2764,10 @@ bool CGangWars::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&SizeOfSaveStructure, sizeof(SizeOfSaveStructure));
     CGenericGameStorage::LoadDataFromWorkBuffer(&GangWarsSaveStructure, sizeof(CGangWarsSaveStructure));
     GangWarsSaveStructure.Extract();
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(SizeOfSaveStructure, 4);
+
     return true;
 }
 
@@ -2457,6 +2784,10 @@ bool CStuntJumpManager::Save()
             CGenericGameStorage::SaveDataToWorkBuffer(pStuntJump, sizeof(CStuntJump));
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(m_iNumJumps, 4);
+
     return true;
 }
 
@@ -2485,6 +2816,10 @@ bool CStuntJumpManager::Load()
         CGenericGameStorage::LoadDataFromWorkBuffer(pStuntJump, sizeof(CStuntJump));
     }
     m_iNumJumps = numJumps;
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(numJumps, 4);
+
     return true;
 }
 
@@ -2507,6 +2842,8 @@ bool CEntryExitManager::Save()
         if (pEE)
         {
             int16 linkIndex;
+            SAVED_SIZE(linkIndex, 2);  // the size PC's saves have (#5854)
+            SAVED_SIZE(pEE->flags, 2);  // the size PC's saves have (#5854)
             index = i;
             if (pEE->pLink && mp_poolEntryExits->IsValidPtr(pEE->pLink))
                 linkIndex = mp_poolEntryExits->GetJustIndex(pEE->pLink);
@@ -2520,6 +2857,11 @@ bool CEntryExitManager::Save()
 
     index = -1;
     CGenericGameStorage::SaveDataToWorkBuffer(&index, sizeof(index));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(ms_entryExitStackPosn, 4);
+    SAVED_SIZE(index, 2);
+
     return true;
 }
 
@@ -2536,6 +2878,7 @@ bool CEntryExitManager::Load()
     // end of the file
     {
         int32 SavedStackPosn;
+        SAVED_SIZE(SavedStackPosn, 4);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&SavedStackPosn, sizeof(SavedStackPosn));
         if ((UInt32)SavedStackPosn > ENTRYEXIT_STACK_SIZE)
         {
@@ -2561,6 +2904,7 @@ bool CEntryExitManager::Load()
     {
         CEntryExit *pEE = index >= 0 && index < mp_poolEntryExits->GetSize() ? mp_poolEntryExits->GetSlot(index) : NULL;
         uint16 flags;
+        SAVED_SIZE(flags, 2);  // the size PC's saves have (#5854)
         CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
         CGenericGameStorage::LoadDataFromWorkBuffer(&linkIndex, sizeof(linkIndex));
         if (pEE)
@@ -2572,6 +2916,11 @@ bool CEntryExitManager::Load()
                 pEE->pLink = NULL;
         }
     }
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(index, 2);
+    SAVED_SIZE(linkIndex, 2);
+
     return true;
 }
 
@@ -2634,6 +2983,41 @@ bool CAERadioTrackManager::Save()
     CGenericGameStorage::SaveDataToWorkBuffer(&m_nStatsLastHitTimeOutHours, sizeof(m_nStatsLastHitTimeOutHours));
     CGenericGameStorage::SaveDataToWorkBuffer(&m_nSpecialDJBanterPending, sizeof(m_nSpecialDJBanterPending));
     CGenericGameStorage::SaveDataToWorkBuffer(&m_nSpecialDJBanterIndex, sizeof(m_nSpecialDJBanterIndex));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(m_nMusicTrackIndexHistory[0][0], 1);
+    SAVED_SIZE(m_nIdentIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nAdvertIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nDJBanterIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nStatsCitiesPassed, 1);
+    SAVED_SIZE(m_nStatsPassedCasino3, 1);
+    SAVED_SIZE(m_nStatsPassedCasino6, 1);
+    SAVED_SIZE(m_nStatsPassedCasino10, 1);
+    SAVED_SIZE(m_nStatsPassedCat1, 1);
+    SAVED_SIZE(m_nStatsPassedDesert1, 1);
+    SAVED_SIZE(m_nStatsPassedDesert3, 1);
+    SAVED_SIZE(m_nStatsPassedDesert5, 1);
+    SAVED_SIZE(m_nStatsPassedDesert8, 1);
+    SAVED_SIZE(m_nStatsPassedDesert10, 1);
+    SAVED_SIZE(m_nStatsPassedFarlie3, 1);
+    SAVED_SIZE(m_nStatsPassedLAFin2, 1);
+    SAVED_SIZE(m_nStatsPassedMansion2, 1);
+    SAVED_SIZE(m_nStatsPassedRyder2, 1);
+    SAVED_SIZE(m_nStatsPassedRiot1, 1);
+    SAVED_SIZE(m_nStatsPassedSCrash1, 1);
+    SAVED_SIZE(m_nStatsPassedStrap4, 1);
+    SAVED_SIZE(m_nStatsPassedSweet2, 1);
+    SAVED_SIZE(m_nStatsPassedTruth2, 1);
+    SAVED_SIZE(m_nStatsPassedVCrash2, 1);
+    SAVED_SIZE(m_nStatsStartedBadlands, 1);
+    SAVED_SIZE(m_nStatsStartedCat2, 1);
+    SAVED_SIZE(m_nStatsStartedCrash1, 1);
+    SAVED_SIZE(m_nStatsLastHitGameClockDays, 1);
+    SAVED_SIZE(m_nStatsLastHitGameClockHours, 1);
+    SAVED_SIZE(m_nStatsLastHitTimeOutHours, 1);
+    SAVED_SIZE(m_nSpecialDJBanterPending, 1);
+    SAVED_SIZE(m_nSpecialDJBanterIndex, 1);
+
     return true;
 }
 
@@ -2696,6 +3080,41 @@ bool CAERadioTrackManager::Load()
     CGenericGameStorage::LoadDataFromWorkBuffer(&m_nStatsLastHitTimeOutHours, sizeof(m_nStatsLastHitTimeOutHours));
     CGenericGameStorage::LoadDataFromWorkBuffer(&m_nSpecialDJBanterPending, sizeof(m_nSpecialDJBanterPending));
     CGenericGameStorage::LoadDataFromWorkBuffer(&m_nSpecialDJBanterIndex, sizeof(m_nSpecialDJBanterIndex));
+
+    // the sizes PC's saves have (#5854)
+    SAVED_SIZE(m_nMusicTrackIndexHistory[0][0], 1);
+    SAVED_SIZE(m_nIdentIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nAdvertIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nDJBanterIndexHistory[0][0], 4);
+    SAVED_SIZE(m_nStatsCitiesPassed, 1);
+    SAVED_SIZE(m_nStatsPassedCasino3, 1);
+    SAVED_SIZE(m_nStatsPassedCasino6, 1);
+    SAVED_SIZE(m_nStatsPassedCasino10, 1);
+    SAVED_SIZE(m_nStatsPassedCat1, 1);
+    SAVED_SIZE(m_nStatsPassedDesert1, 1);
+    SAVED_SIZE(m_nStatsPassedDesert3, 1);
+    SAVED_SIZE(m_nStatsPassedDesert5, 1);
+    SAVED_SIZE(m_nStatsPassedDesert8, 1);
+    SAVED_SIZE(m_nStatsPassedDesert10, 1);
+    SAVED_SIZE(m_nStatsPassedFarlie3, 1);
+    SAVED_SIZE(m_nStatsPassedLAFin2, 1);
+    SAVED_SIZE(m_nStatsPassedMansion2, 1);
+    SAVED_SIZE(m_nStatsPassedRyder2, 1);
+    SAVED_SIZE(m_nStatsPassedRiot1, 1);
+    SAVED_SIZE(m_nStatsPassedSCrash1, 1);
+    SAVED_SIZE(m_nStatsPassedStrap4, 1);
+    SAVED_SIZE(m_nStatsPassedSweet2, 1);
+    SAVED_SIZE(m_nStatsPassedTruth2, 1);
+    SAVED_SIZE(m_nStatsPassedVCrash2, 1);
+    SAVED_SIZE(m_nStatsStartedBadlands, 1);
+    SAVED_SIZE(m_nStatsStartedCat2, 1);
+    SAVED_SIZE(m_nStatsStartedCrash1, 1);
+    SAVED_SIZE(m_nStatsLastHitGameClockDays, 1);
+    SAVED_SIZE(m_nStatsLastHitGameClockHours, 1);
+    SAVED_SIZE(m_nStatsLastHitTimeOutHours, 1);
+    SAVED_SIZE(m_nSpecialDJBanterPending, 1);
+    SAVED_SIZE(m_nSpecialDJBanterIndex, 1);
+
     return true;
 }
 

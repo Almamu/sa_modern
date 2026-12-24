@@ -19,6 +19,10 @@ extern uint32 TimeStartedCountingForFade;
 // Name ours, as Android's, not the original's (unconfirmed)
 #define SAVE_WORK_BUFFER_SIZE 0xc800
 
+// a value a Save or Load function writes or reads with SaveDataToWorkBuffer(&x, sizeof(x)): the size PC's saves have
+// it in, on every build (#5854; the structures written whole are SaveLayout.cpp's)
+#define SAVED_SIZE(x, n) static_assert(sizeof(x) == (n), "PC's saves have " #x " in " #n " bytes")
+
 // the save slots (ms_Slots, ms_SlotFileName and ms_SlotSaveDate): PC's 8, Android's 9. Since #5738 there's no limit
 // (CSaveSlotInfo below): these are the files PC 1.0's own exe reads, GTASAsf1.b to GTASAsf8.b
 #define NUM_SAVE_SLOTS 8  // real name unknown
@@ -148,6 +152,9 @@ public:
     static GxtChar *GetSlotSaveDate(int);
     static bool FileIsLoading();
     static float GetPercentageOfFileLoaded();
+    // `gta_sa --save-roundtrip <save> <folder>` (SaveRoundTrip.cpp, #5854): the blocks that need no game files loaded from
+    // the save and written again into the folder, for tools/save-roundtrip.py; the exit status
+    static int RunSaveRoundTrip(const char *pSaveFile, const char *pOutFolder);
 
 private:
     // not in the DWARF (friends never are): these read the private statics
@@ -176,6 +183,20 @@ private:
     static bool LoadWorkBuffer();
     static void ReportError(CGenericGameStorage::eBlocks block, CGenericGameStorage::eSaveLoadError error);
     // #5738: PC's ms_Slots, ms_SlotFileName and ms_SlotSaveDate are the list (GenericGameStorage.cpp's SaveList)
+};
+
+// The save format's layout checks (SaveLayout.cpp, written by tools/save-layout.py, #5854): the size and every member's
+// offset of each structure the save code writes whole, PC 1.0's on every build (static_asserts), and its bit-fields'
+// places, which only a run can see (CheckBits, which `gta_sa --save-roundtrip` runs). The saved structures with private
+// members befriend it
+class CSaveLayoutCheck
+{
+public:
+    static int CheckBits();  // the number of bit-fields not where PC's saves have them
+
+private:
+    static void CheckSizesAndOffsets();
+    static void ClearBitField(int Field, void *pStructure);
 };
 
 // ms_Slots' states (anonymous in the DWARF, GenericGameStorage.h:263)
