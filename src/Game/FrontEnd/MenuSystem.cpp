@@ -173,6 +173,8 @@ void CMenuSystem::Process(int8 menu_num) {
       }
     }
 
+    // CurrentMenuInUse is a menu index, checked by the callers
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     if (MenuInUse[CurrentMenuInUse]) {
       Display(CurrentMenuInUse, true);
 

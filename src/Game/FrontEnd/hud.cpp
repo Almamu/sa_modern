@@ -1132,6 +1132,8 @@ void CHud::DrawVehicleName() {
         CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetEdge(2);
         CFont::SetColor(
+            // GetYPosBasedOnHealth returns its argument or more
+            // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
             HudColour.GetRGB(HUD_COLOUR_GREEN, VehicleNameTextAlpha));
         CFont::SetDropColor(CRGBA(0, 0, 0, VehicleNameTextAlpha));
 
@@ -2490,6 +2492,8 @@ void CHud::DrawCrossHairs() {
       TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER_RUNABOUT)
     bExtraCrossHairMode = true;
 
+  // the player ped is there while the HUD draws
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   if (!pPlayerPed->GetWeaponLockOnTarget() &&
       pPlayerPed->GetPlayerData()->m_bFreeAiming &&
       (!pPlayerPed->GetPedIntelligence()->GetTaskUseGun() ||

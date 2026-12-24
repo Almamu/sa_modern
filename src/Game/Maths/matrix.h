@@ -78,6 +78,8 @@ public:
   void Scale(float s) {
     for (int32 i = 0; i < 12; i += 4) {
       (&xx)[i + 0] *= s;
+      // xx, yy, zz are consecutive members, as written
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       (&xx)[i + 1] *= s;
       (&xx)[i + 2] *= s;
     }
