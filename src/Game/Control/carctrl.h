@@ -158,6 +158,11 @@
 #define CAR_SPAWN_DIST_STEP 0.25f
 #define CAR_SPAWN_MAX_CARS 70.0f
 #define CAR_SPAWN_MIN_FREE_PED_SLOTS 24
+// New (#5851): Keep Traffic When Turning's keep time (ms) for a car or ped seen on screen (PC's 3 s and 4 s, a cop
+// 10 s)
+#define KEEP_TRAFFIC_SEEN_TIME 20000
+// a vehicle's keep time once seen on PC (CAutomobile::Render and the other vehicles'; real name unknown)
+#define VEHICLE_SEEN_KEEP_TIME 3000
 #define WRECK_REMOVAL_MIN_DIST 6.5f  // real name unknown
 #define ROADBLOCK_PEDS_CREATION_DIST 54.5f  // real name unknown
 
@@ -383,6 +388,12 @@ public:
     static void SetCarSpawnDistanceSetting(float Scale);
     static float GetCarSpawnDistScale();
     static float ScaleCarCount(float Count);
+    // New (#5851): Display > Other's Keep Traffic When Turning (sa.ini's [Game] KeepTrafficWhenTurning, 0 PC's or 1):
+    // the setting, and the keep time a car (its Render) or a ped (CPopulation::ManagePed) gets each time it's seen
+    static bool GetKeepTrafficSetting();
+    static void SetKeepTrafficSetting(bool bOn);
+    static void KeepSeenEntity(UInt32 &KeepUntil, UInt32 PcKeepTime, bool bOnScreen = true);
+    static bool IsKeepLeftBehind(UInt32 KeepUntil, UInt32 PcKeepTime, const CVector &Pos);
     static Int32 NumLawEnforcerCars;
     static int32 NumAmbulancesOnDuty;
     static int32 NumFireTrucksOnDuty;
