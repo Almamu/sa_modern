@@ -95,7 +95,7 @@ private:
   }
 };
 
-extern char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE];
+extern const char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE];
 
 class CPedType {
   CAcquaintance m_acquaintances;

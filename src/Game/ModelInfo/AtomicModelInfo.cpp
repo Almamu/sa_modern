@@ -161,10 +161,8 @@ void CAtomicModelInfo::SetupVehicleUpgradeFlags(const char *pName) {
   if (GetIsUpgrade())
     return;
 
-  // declared here, as libGTASA's DWARF has it (AtomicModelInfo.cpp:266-269: an
-  // unnamed struct, a char * prefix)
   typedef struct {
-    char *pPrefix;
+    const char *pPrefix;
     int32 id;
   } UpgradePrefix;
 

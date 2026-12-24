@@ -97,7 +97,7 @@ protected:
   bool8 m_animsReferenced;                     // 0x6e
   int16 m_timeout;                             // 0x70
 public:
-  CTaskComplexPartner(char *idString, CPed *pPartner, bool8 isLeader,
+  CTaskComplexPartner(const char *idString, CPed *pPartner, bool8 isLeader,
                       float meetDist, bool8 fineTune, int32 numLoops,
                       CVector targetPos);
   virtual ~CTaskComplexPartner();
@@ -119,12 +119,12 @@ private:
 
 class CTaskComplexPartnerDeal : public CTaskComplexPartner {
 public:
-  CTaskComplexPartnerDeal(char *idString, CPed *pPartner, bool8 isLeader,
+  CTaskComplexPartnerDeal(const char *idString, CPed *pPartner, bool8 isLeader,
                           float meetDist, CVector targetPos);
   virtual ~CTaskComplexPartnerDeal();
   virtual CTask *Clone() const {
-    return new CTaskComplexPartnerDeal((char *)m_idString, m_pPartner,
-                                       m_isLeader, m_meetDist, m_targetPos);
+    return new CTaskComplexPartnerDeal(m_idString, m_pPartner, m_isLeader,
+                                       m_meetDist, m_targetPos);
   }
   virtual int GetTaskType() const {
     return CTaskTypes::TASK_COMPLEX_PARTNER_DEAL;
@@ -139,13 +139,12 @@ private:
 class CTaskComplexPartnerGreet : public CTaskComplexPartner {
   int32 m_subType; // 0x74
 public:
-  CTaskComplexPartnerGreet(char *idString, CPed *pPartner, bool8 isLeader,
+  CTaskComplexPartnerGreet(const char *idString, CPed *pPartner, bool8 isLeader,
                            float meetDist, int32 subType, CVector targetPos);
   virtual ~CTaskComplexPartnerGreet();
   virtual CTask *Clone() const {
-    return new CTaskComplexPartnerGreet((char *)m_idString, m_pPartner,
-                                        m_isLeader, m_meetDist, m_subType,
-                                        m_targetPos);
+    return new CTaskComplexPartnerGreet(m_idString, m_pPartner, m_isLeader,
+                                        m_meetDist, m_subType, m_targetPos);
   }
   virtual int GetTaskType() const {
     return CTaskTypes::TASK_COMPLEX_PARTNER_GREET;
@@ -165,14 +164,14 @@ protected:
   bool8 m_defaultToNonAudio; // 0x75
   bool8 m_chatStarted;       // 0x76
 public:
-  CTaskComplexPartnerChat(char *idString, CPed *pPartner, bool8 isLeader,
+  CTaskComplexPartnerChat(const char *idString, CPed *pPartner, bool8 isLeader,
                           float meetDist, int32 numLoops, bool8 useAudio,
                           bool8 defaultToNonAudio, CVector targetPos);
   virtual ~CTaskComplexPartnerChat();
   virtual CTask *Clone() const {
-    return new CTaskComplexPartnerChat(
-        (char *)m_idString, m_pPartner, m_isLeader, m_meetDist, m_numLoops,
-        m_useAudio, m_defaultToNonAudio, m_targetPos);
+    return new CTaskComplexPartnerChat(m_idString, m_pPartner, m_isLeader,
+                                       m_meetDist, m_numLoops, m_useAudio,
+                                       m_defaultToNonAudio, m_targetPos);
   }
   virtual bool MakeAbortable(CPed *pPed, const int iPriority,
                              const CEvent *pEvent);
@@ -213,13 +212,12 @@ public:
 
 class CTaskComplexPartnerShove : public CTaskComplexPartner {
 public:
-  CTaskComplexPartnerShove(char *idString, CPed *pPartner, bool8 isLeader,
+  CTaskComplexPartnerShove(const char *idString, CPed *pPartner, bool8 isLeader,
                            float meetDist, int32 numLoops, CVector targetPos);
   virtual ~CTaskComplexPartnerShove();
   virtual CTask *Clone() const {
-    return new CTaskComplexPartnerShove((char *)m_idString, m_pPartner,
-                                        m_isLeader, m_meetDist, m_numLoops,
-                                        m_targetPos);
+    return new CTaskComplexPartnerShove(m_idString, m_pPartner, m_isLeader,
+                                        m_meetDist, m_numLoops, m_targetPos);
   }
   virtual int GetTaskType() const {
     return CTaskTypes::TASK_COMPLEX_PARTNER_SHOVE;

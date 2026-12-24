@@ -56,7 +56,7 @@ static void FixCutsceneVehiclePipe(int32 index, RpClump *pClump) {
   // libGTASA's DWARF has the names as this function's third static
   // (CutsceneObject.cpp:101, char *[6]; was aWantedCsVehicles at file scope).
   // As a static here its strings come out after the vtable, as at 868abc
-  static char *WantedCsVehiclesHashNames[NUM_WANTED_CS_VEHICLES] = {
+  static const char *WantedCsVehiclesHashNames[NUM_WANTED_CS_VEHICLES] = {
       "cscopcarla92", "cscopcarsf",   "csbravura",
       "CsFireLa",     "csmothership", "CsVoodoo"};
 

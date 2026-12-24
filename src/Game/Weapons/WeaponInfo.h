@@ -203,7 +203,7 @@ public:
   int16 m_nAimOffsetIndex;
   int8 m_defaultCombo;
   int8 m_nCombosAvailable;
-  static char *ms_aWeaponNames[];
+  static const char *ms_aWeaponNames[];
   static tAnimAimOffsets ms_aWeaponAimOffsets[NUM_WEAPON_AIM_OFFSETS];
   // the member functions in libGTASA's DWARF declaration order, which cl writes
   // the copies out in: the original's runs of them follow it (PlayerPed.cpp's

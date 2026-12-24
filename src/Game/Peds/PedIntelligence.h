@@ -835,8 +835,8 @@ inline int CDecisionMakerTypes::GetEventIndex(const int iEventType) const {
 
 class CDecisionMakerTypesFileLoader {
 public:
-  static char *ms_ped_DM_Names[];
-  static char *ms_grp_DM_Names[];
+  static const char *ms_ped_DM_Names[];
+  static const char *ms_grp_DM_Names[];
   CDecisionMakerTypesFileLoader();
   ~CDecisionMakerTypesFileLoader();
   static void LoadDefaultDecisionMaker();

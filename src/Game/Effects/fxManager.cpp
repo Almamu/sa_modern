@@ -155,14 +155,14 @@ void FxManager_c::UnloadFxProject() {
     m_emitterParticleList.AddItem(&m_emitterParticles[i]);
 }
 
-FxSystem_c *FxManager_c::CreateFxSystem(char *bpName, RwMatrix *offsetMat,
+FxSystem_c *FxManager_c::CreateFxSystem(const char *bpName, RwMatrix *offsetMat,
                                         RwMatrix *parentMat,
                                         bool8 forceCreation) {
   return CreateFxSystem(FindFxSystemBP(bpName), offsetMat, parentMat,
                         forceCreation);
 }
 
-FxSystem_c *FxManager_c::CreateFxSystem(char *bpName, RwV3d *offsetPos,
+FxSystem_c *FxManager_c::CreateFxSystem(const char *bpName, RwV3d *offsetPos,
                                         RwMatrix *parentMat,
                                         bool8 forceCreation) {
   return CreateFxSystem(FindFxSystemBP(bpName), offsetPos, parentMat,
@@ -310,7 +310,7 @@ void FxManager_c::DetachFromMatrices(RwMatrix *matrices, int32 numMatrices) {
   }
 }
 
-FxSystemBP_c *FxManager_c::FindFxSystemBP(char *name) {
+FxSystemBP_c *FxManager_c::FindFxSystemBP(const char *name) {
   uint32 hashKey = CKeyGen::GetUppercaseKey(name);
 
   FxSystemBP_c *fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead();

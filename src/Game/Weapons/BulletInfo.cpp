@@ -40,8 +40,8 @@
 static CBulletInfo gaBulletInfo[MAX_BULLETS];
 // Android's (BulletInfo.cpp:28), the original's .data at 8d60e8 with its
 // strings at 872b18-872b4c; nothing on PC reads it
-char *pTempStrings[7] = {"Head",  "Chest", "MidSection", "UArmL",
-                         "UArmR", "LegL",  "LegR"};
+const char *pTempStrings[7] = {"Head",  "Chest", "MidSection", "UArmL",
+                               "UArmR", "LegL",  "LegR"};
 CVector PlayerSniperBulletStart;
 CVector PlayerSniperBulletEnd;
 
