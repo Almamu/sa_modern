@@ -864,7 +864,9 @@ CPed *CReplay::DealWithNewPedPacket(CPacketNewPed *pPacket, bool bPlayer,
       if (pPacket->m_nPedType == PEDTYPE_PLAYER1) {
         int32 PedIndex = m_PedPoolConversion[pPacket->m_nIndex];
         pPed = new (PedIndex << POOL_INDEX_SHIFT) CPlayerPed(0, true);
-        RestorePlayerClothes(pPed->GetPlayerData()->m_pClothes, pClothes);
+        // the per-frame packets pass no clothes (PC read them from NULL)
+        if (pClothes)
+          RestorePlayerClothes(pPed->GetPlayerData()->m_pClothes, pClothes);
         CClothes::RebuildPlayer((CPlayerPed *)pPed, true);
         // Fix from SilentPatch (MIT, by Silent): a replay of CJ with another
         // body type crashed. The replay's CJ moves with the motion group it
@@ -2274,6 +2276,8 @@ bool CReplay::PlayBackThisFrameInterpolation(CAddressInReplayBuffer *pAddress,
                 new (VehicleRef) CBoat(pUpdate->m_nModelIndex, MISSION_VEHICLE);
             break;
           case VEHICLE_TYPE_CAR:
+          default: // the plane, heli, bike and BMX packets are other types:
+                   // PC left pVehicle unset for a type it doesn't list here
             VehicleRef = m_VehiclePoolConversion[pUpdate->m_nIndex]
                          << POOL_INDEX_SHIFT;
             pVehicle = new (VehicleRef)

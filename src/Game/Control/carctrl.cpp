@@ -1216,8 +1216,9 @@ void CCarCtrl::GenerateOneRandomCar() {
             return;
           }
 
-          RandomLink = pNewVehicle->AutoPilot.NewLink;
-          while (RandomLink == pNewVehicle->AutoPilot.NewLink) {
+          // a link other than NewLink (PC's while, which starts from NewLink,
+          // runs this at least once too)
+          do {
             RandomLinkIndex =
                 CGeneral::GetRandomNumber() %
                 ThePaths.FindNodePointer(FromNode)->NumberAdjNodes;
@@ -1226,7 +1227,7 @@ void CCarCtrl::GenerateOneRandomCar() {
                                        [ThePaths.FindNodePointer(FromNode)
                                             ->IndexAdjacentNodes +
                                         RandomLinkIndex];
-          }
+          } while (RandomLink == pNewVehicle->AutoPilot.NewLink);
           pNewVehicle->AutoPilot.OldLink = RandomLink;
 
           if (!ThePaths.IsRegionLoaded(RandomLink)) {
