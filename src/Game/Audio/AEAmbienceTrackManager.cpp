@@ -45,7 +45,7 @@ CAEAmbienceTrackManager AEAmbienceTrackManager;
 #define AE_AMBIENCE_STEP(step) ((step) * 0.5f * CTimer::GetTimeStep())
 
 void CAEAmbienceTrackManager::Service(int TrackPlayTime) {
-  int PlayTime, StreamIndex;
+  int PlayTime;
 
   if (!AudioEngine.IsCutsceneTrackActive() && TIMER_NOT_PAUSED &&
       !FrontEndMenuManager.m_MainMenu)

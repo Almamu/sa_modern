@@ -580,7 +580,6 @@ void CTrailer::ScanForTowLink() {
   // pFoundEntity and the outer vecDiff are unused: libGTASA's DWARF declares
   // both at function scope (648, 653)
   CEntity *ppResults[TRAILER_TOW_SCAN_MAX_ENTITIES];
-  CEntity *pFoundEntity;
   int16 nNum, i;
   CWorld::FindObjectsInRange(vecTowHitchPos, TRAILER_TOW_SCAN_RANGE, true,
                              &nNum, TRAILER_TOW_SCAN_MAX_ENTITIES, ppResults,

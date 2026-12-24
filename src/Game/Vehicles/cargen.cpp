@@ -119,7 +119,6 @@ void CCarGenerator::DoInternalProcessing() {
   CVector TestCoors;
   CColPoint TestColPoint;
   CEntity *TestEntity;
-  CZoneInfo *pCurrZoneInfo;
   int32 CarModelToUse;
   CBaseModelInfo *pBaseModelInfo;
   float fCarLength;
@@ -143,10 +142,6 @@ void CCarGenerator::DoInternalProcessing() {
     if (VisibleModel != -1 && CStreaming::HasModelLoaded(-VisibleModel)) {
       CarModelToUse = -VisibleModel;
     } else {
-      CVector playerPosn = FindPlayerCoors();
-
-      pCurrZoneInfo = CTheZones::GetZoneInfo(&playerPosn, NULL);
-
       CarModelToUse =
           CPopulation::m_AppropriateLoadedCars.PickRandomCar(true, true);
 

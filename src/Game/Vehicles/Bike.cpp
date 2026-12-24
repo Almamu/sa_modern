@@ -359,10 +359,6 @@ void CBike::SetModelIndex(uint32 index) {
 }
 
 void CBike::SetupModelNodes() {
-  CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-      GetModelIndex()); // unused: libGTASA's DWARF declares it here, with no
-                        // location
-
   for (int32 i = 0; i < MAX_BIKE_NODES; i++)
     m_aBikeNodes[i] = NULL;
   CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aBikeNodes);
@@ -1238,10 +1234,6 @@ void CBike::ProcessControl() {
     CVector aWheelSpeeds[NUM_BIKE_WHEEL_LINES];
     CVector aWheelOffsets[NUM_BIKE_WHEEL_LINES];
 
-    uint16 nBumpWheel = 0;
-    uint16 nWheelNum = 0;
-    float fForwardSpeed;
-
     for (i = 0; i < NUM_BIKE_WHEEL_LINES; i++) {
       if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT) {
         aWheelOffsets[i] = m_aWheelColPoints[i].GetPosition() - GetPosition();
@@ -1329,7 +1321,6 @@ void CBike::ProcessControl() {
         aWheelDirections[3] = -vecTestDampingDirn;
     }
 
-    float fMoveSpeedMag;
     for (i = 0; i < NUM_BIKE_WHEEL_LINES; i++) {
       if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT)
         ApplySpringDampening(pHandling->fSuspensionDamping,
@@ -2004,12 +1995,6 @@ void CBike::ProcessControl() {
                          CTimer::GetTimeStep() * 0.5f * GetMatrix().GetRight(),
                      vecCOM + GetMatrix().GetForward());
 
-      // The DWARF's local, where Android declares it, but the length is worked
-      // out again at both uses below. libGTASA's DWARF inlines one Magnitude
-      // here (3326) and keeps fSpeedMag in d0 for both products, but PC's code
-      // computes the length at each product (fSpeedMag at both gives one, 0x25
-      // bytes shorter): PC's text isn't mobile's here
-      float fSpeedMag = m_vecMoveSpeed.Magnitude();
       static float WHEELIE_STEER_MOVE_FORCE_MULT = 0.01f;
       ApplyMoveForce(m_vecMoveSpeed.Magnitude() * m_fMass *
                      pBikeHandling->fWheelieSteerMult *
@@ -2353,7 +2338,7 @@ void CBike::PreRender() {
     float fTempSpeed = m_vecMoveSpeed.Magnitude();
     float fOutsideVector;
     uint32 nWheelParticleFlags;
-    int32 nExtendToLine = -1, nUseWheelLine;
+    int32 nUseWheelLine;
     CVector vecWheelColPoint;
 
     for (int32 i = 0; i < NUM_BIKE_WHEELS; i++) {
@@ -2877,11 +2862,7 @@ void CBike::ProcessControlInputs(uint8 CtrlNum) {
 
 Bool8 CBike::GetAllWheelsOffGround() { return m_nDriveWheelsOnGround == 0; }
 
-void CBike::DebugCode() {
-  CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-      m_nModelIndex); // unused: libGTASA's DWARF declares it here, with no
-                      // location
-}
+void CBike::DebugCode() {}
 
 void CBike::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   if (!m_nVehicleFlags.bCanBeDamaged)

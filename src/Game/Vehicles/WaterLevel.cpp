@@ -280,7 +280,6 @@ void CWaterLevel::WaterLevelInitialise() {
   m_nNumOfWaterQuads = 0;
   m_nNumOfWaterVertices = 0;
 
-  bool bAlreadyProcessed = false;
   char *pLine;
   while ((pLine = CFileLoader::LoadLine(FileID))) {
     if (*pLine != ';' && *pLine != '\0' && *pLine != '*' && *pLine != 'p') {
@@ -312,7 +311,7 @@ void CWaterLevel::WaterLevelInitialise() {
             CRenPar(Z3, Big3, Small3, flowX3, flowY3), X4, Y4,
             CRenPar(Z4, Big4, Small4, flowX4, flowY4), Flags);
       } else {
-        Int32 Test = sscanf(
+        sscanf(
             pLine,
             "%f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %f %d",
             &X1, &Y1, &Z1, &flowX1, &flowY1, &Big1, &Small1, &X2, &Y2, &Z2,
@@ -1374,10 +1373,6 @@ void CWaterLevel::RenderWater() {
   for (Int32 Block = 0; Block < m_NumBlocksOutsideWorldToBeRendered; Block++) {
     Int32 BlockX = m_BlocksToBeRenderedOutsideWorldX[Block];
     Int32 BlockY = m_BlocksToBeRenderedOutsideWorldY[Block];
-    // unused, as libGTASA's TweakDist, Mode, Sh1 and R: their DWARF DIEs are
-    // the subprogram's own and come before Arg's, which has a location, so they
-    // are statics (TweakDist's line 2142 is inside this loop)
-    static float TweakDist;
     bool bDetailed =
         (TheCamera.GetPosition() -
          CVector((BlockX + 0.5f) * WATER_BLOCK_SIZE_F - WORLD_HALF_SIZE,
@@ -1435,11 +1430,7 @@ void CWaterLevel::RenderWater() {
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-  static Int32 Mode;
-
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)nWaterTextureAddress);
-
-  static float Sh1;
 
   CurrentTextureShiftU += CTimer::GetTimeStep() * fTextureScrollSpeed *
                           m_CurrentFlowX * WATER_TEXTURE_SCALE;
@@ -1471,8 +1462,6 @@ void CWaterLevel::RenderWater() {
   TextureShiftSecondU = CurrentTextureShiftSecondU;
   TextureShiftSecondV = CurrentTextureShiftSecondV +
                         CMaths::Cos(Arg) * WATER_SECOND_TEXTURE_SCALE * 0.6f;
-
-  static float R;
 
   TextureShiftHighLightU =
       CGeneral::GetRandomNumberInRange(0.0f, fHighLightRandomRange);
@@ -1858,7 +1847,6 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(
         (P3.GetSmallWaves() - P2.GetSmallWaves()) * invSizeInPolys;
   }
 
-  uint8 Alpha;
   float BaseTextureU, BaseTextureV;
 
   switch (WaterLayer) {
@@ -2194,7 +2182,6 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(
   const float DeltaSmallWavesYDir_2 =
       (P2.GetSmallWaves() - P4.GetSmallWaves()) * invYSizeInPolys;
 
-  uint8 Alpha;
   float BaseTextureU, BaseTextureV;
 
   switch (WaterLayer) {
@@ -2825,10 +2812,6 @@ void CWaterLevel::RenderTransparentWater() {
   if (!CGame::CanSeeWaterFromCurrArea()) {
     return;
   }
-
-  // unused: libGTASA's DWARF (4401, const 0)
-  bool bIgnorePosX = false, bIgnoreNegX = false, bIgnorePosY = false,
-       bIgnoreNegY = false;
 }
 
 // The order of the copies at the loop's end (vec2dDirA first) keeps vec2dDirA's
@@ -2873,8 +2856,6 @@ void CWaterLevel::RenderBoatWakes() {
       fWakeAlphaA = pBoat->m_fWakeBoatSpeed[0] * 0.01f;
       fWakeAlphaA *= 0.0f;
 
-      float fade = 1.0f; // unused: libGTASA's DWARF fade (4619, constant 1.0)
-                         // ahead of camToBoat
       CVector camToBoat = pBoat->GetPosition() - TheCamera.GetPosition();
       camToBoat.z = 0.0f;
       float distToBoat = camToBoat.Magnitude();
@@ -3480,15 +3461,7 @@ void CWaterLevel::RenderWaterFog() {
   CPostEffects::ImmediateModeRenderStatesReStore();
 }
 
-void CWaterLevel::HandleBeachToysStuff() {
-  CVector PlayerPos = FindPlayerPed()->GetPosition();
-
-  // unused: libGTASA's DWARF lists it (6022) with prevBeachBallCreatedPos ahead
-  // of PlayerPos, which is declared earlier, so both are statics (a static's
-  // DIE comes before the plain locals')
-  static bool bIsFirstBall;
-  static CVector prevBeachBallCreatedPos = PlayerPos;
-}
+void CWaterLevel::HandleBeachToysStuff() {}
 
 CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
   if (CObject::nNoTempObjects >= MAX_TEMP_OBJECTS)
