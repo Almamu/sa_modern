@@ -451,6 +451,8 @@ void CGenericGameStorage::ReportError(eBlocks block, eSaveLoadError error) {
   case BLOCK_USER_3DMARKERS:
     strcpy(blockName, "USER3DMARKERS");
     break;
+  default:
+    break;
   }
 
   // the message is built but never shown; BLOCK_ENTRYEXIT and BLOCK_RADIO have
@@ -500,7 +502,7 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum) {
     return false;
 
   if (ms_WorkBufferPos > 0) {
-    for (int32 i = 0; i < ms_WorkBufferPos; i++)
+    for (int32 i = 0; (uint32)i < ms_WorkBufferPos; i++)
       ms_CheckSum += ms_WorkBuffer[i];
 
     if (bWithChecksum) {
@@ -516,7 +518,7 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum) {
         CFileMgr::Write(ms_FileHandle, (char *)ms_WorkBuffer, ms_WorkBufferPos);
 
     if (CFileMgr::GetErrorReadWrite(ms_FileHandle) ||
-        amountWritten != ms_WorkBufferPos) {
+        (uint32)amountWritten != ms_WorkBufferPos) {
       // the load codes, on the save path too
       PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_WRITE_ERR);
       if (!CloseFile())
@@ -595,7 +597,7 @@ bool CGenericGameStorage::LoadWorkBuffer() {
         CFileMgr::Read(ms_FileHandle, (char *)ms_WorkBuffer, SizeOfData);
 
     if (CFileMgr::GetErrorReadWrite(ms_FileHandle) ||
-        AmountRead != SizeOfData) {
+        (UInt32)AmountRead != SizeOfData) {
       PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_READ_ERR);
       if (!CloseFile())
         PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
@@ -814,7 +816,7 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName) {
     return false;
 
   while (LoadWorkBuffer()) {
-    for (i = 0; i < ms_WorkBufferSize; i++)
+    for (i = 0; (uint32)i < ms_WorkBufferSize; i++)
       OurCheckSum += ms_WorkBuffer[i];
   }
 

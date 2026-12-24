@@ -149,8 +149,6 @@ struct RsKeyStatus {
 
 RsEventStatus RsEventHandler(RsEvent event, void *param);
 
-RwUInt8 RsKeyFromScanCode(RwUInt8 scan, RwBool shiftKeyDown);
-
 RwBool RsInputDeviceAttach(RsInputDeviceType inputDevice,
                            RsInputEventHandler inputEventHandler);
 RwUInt32 RsTimer();

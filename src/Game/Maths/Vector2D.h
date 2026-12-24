@@ -57,6 +57,7 @@ public:
   friend bool operator!=(const CVector2D &v1, const CVector2D &v2) {
     return !(v1 == v2);
   }
+  CVector2D(const CVector2D &) = default;
   CVector2D &operator=(const CVector2D &v) {
     x = v.x;
     y = v.y;

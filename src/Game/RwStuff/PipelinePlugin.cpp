@@ -51,7 +51,7 @@ RwBool PipelinePluginAttach() {
   return gPluginOffset != -1;
 }
 
-const uint32 GetPipelineID(RpAtomic *pAtomic) {
+uint32 GetPipelineID(RpAtomic *pAtomic) {
   uint32 pipelineID = *(uint32 *)((RwUInt8 *)pAtomic + gPluginOffset);
   return pipelineID;
 }

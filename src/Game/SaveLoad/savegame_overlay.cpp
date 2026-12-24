@@ -878,7 +878,7 @@ bool CPools::SaveVehiclePool() {
 
   // unlike Android's, only empty mission vehicles are saved: not the player's,
   // and not everything in a mission save
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pVehicle = GetVehiclePool().GetSlot(SlotNo);
     if (pVehicle && pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE) {
       PassengerFound = false;
@@ -896,7 +896,7 @@ bool CPools::SaveVehiclePool() {
   CGenericGameStorage::SaveDataToWorkBuffer(&NumVehiclesToSave,
                                             sizeof(NumVehiclesToSave));
 
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pVehicle = ms_pVehiclePool->GetSlot(SlotNo);
     if (pVehicle && pVehicle->GetVehicleCreatedBy() == MISSION_VEHICLE) {
       PassengerFound = false;
@@ -1012,7 +1012,7 @@ bool CPools::SaveObjectPool() {
 
   UInt32 NoOfSlots = ms_pObjectPool->GetSize();
 
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pObject = GetObjectPool().GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT)
       NumObjects++;
@@ -1021,7 +1021,7 @@ bool CPools::SaveObjectPool() {
   // unlike Android's, there's no data fence and no failing on no objects
   CGenericGameStorage::SaveDataToWorkBuffer(&NumObjects, sizeof(NumObjects));
 
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pObject = ms_pObjectPool->GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT) {
       PoolIndex = GetObjectRef(pObject);
@@ -1103,7 +1103,7 @@ bool CPools::SavePedPool() {
 
   // unlike Android's, only the player on foot is saved, and with no special
   // character names
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pPed = ms_pPedPool->GetSlot(SlotNo);
     if (pPed && !pPed->m_nPedFlags.bInVehicle &&
         pPed->m_nPedType == PEDTYPE_PLAYER1)
@@ -1112,7 +1112,7 @@ bool CPools::SavePedPool() {
 
   CGenericGameStorage::SaveDataToWorkBuffer(&NumOfPeds, sizeof(NumOfPeds));
 
-  for (SlotNo = 0; SlotNo < NoOfSlots; SlotNo++) {
+  for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pPed = ms_pPedPool->GetSlot(SlotNo);
     if (pPed && !pPed->m_nPedFlags.bInVehicle &&
         pPed->m_nPedType == PEDTYPE_PLAYER1) {
@@ -1398,7 +1398,7 @@ bool CGarages::Save() {
     }
   }
 
-  for (Garage = 0; Garage < NumGarages; Garage++) {
+  for (Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     memset(
         (void *)&SaveGarage, 0,
         sizeof(SaveGarage)); // not PC's: no stack contents in the file (#5752)
@@ -1466,7 +1466,7 @@ bool CGarages::Load() {
     }
   }
 
-  for (Garage = 0; Garage < NumGarages; Garage++) {
+  for (Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(&SaveGarage,
                                                 sizeof(SaveGarage));
     SaveGarage.CopyGarageOutOfSaveGarage(&aGarages[Garage]);
@@ -1496,13 +1496,10 @@ void CTheScripts::Save() {
   Int32 NumberOfBytesForGlobalVariables, NumberOfActiveScripts;
   UInt32 loop, EntType, BuildingIndex, EntityIndex;
   UInt8 *pTempProgramCounter;
-  Int8 TempInt8;
-  Int16 TempInt16;
   CRunningScript *pCurrActiveScript;
   UInt32 StackPointer;
   UInt16 ScriptIndex;
-  UInt16 number_of_scripts_written =
-      0; // unused: libGTASA's DWARF (2510, const 0)
+
   Int32 ScriptSpaceIndex, BytesToSave;
 
   // main.scm opens with a jump over the global variables: its target, after the
@@ -1705,7 +1702,6 @@ void CTheScripts::Load() {
   Int32 TempInt32;
   CRunningScript *pNewScript;
   CRunningScript *pTempNext, *pTempPrevious;
-  uint8 TempBuffer[8];
   UInt32 StackPointer;
   UInt16 ScriptIndex;
   Int32 ScriptSpaceIndex, BytesToLoad;
@@ -1899,7 +1895,7 @@ void CTheScripts::Load() {
     return;
   }
 
-  for (loop = 0; loop < NumberOfActiveScripts; loop++) {
+  for (loop = 0; loop < (UInt32)NumberOfActiveScripts; loop++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(&ScriptIndex,
                                                 sizeof(ScriptIndex));
     // a script past ScriptsArray, or one already started (StartNewScript then
@@ -1927,7 +1923,6 @@ void CTheScripts::Load() {
              sizeof(CRunningScriptSerialize) -
                  offsetof(CRunningScriptSerialize, StackDepth));
     }
-    bool SkipStackPointer = false; // unused: libGTASA's DWARF (3080, const 0)
     pNewScript->pNext = pTempNext;
     pNewScript->pPrevious = pTempPrevious;
 
@@ -1953,7 +1948,6 @@ void CTheScripts::Load() {
       return;
     }
     pNewScript->PCPointer = ScriptSpace + StackPointer;
-    bool SetToBaseAddress = false; // unused: libGTASA's DWARF (3106, const 0)
     for (loop2 = 0; loop2 < MAX_STACK_DEPTH; loop2++) {
       CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer,
                                                   sizeof(StackPointer));
@@ -2125,7 +2119,6 @@ bool CPathFind::Load() {
 bool CPickups::Save() {
   Int32 Pickup;
   UInt16 loop;
-  CObject *pObject, *pObject2;
 
   for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++) {
     // PC's 32-bit CPickup (Arch64Serialize.h, #4421): the object pointer as
@@ -2804,7 +2797,7 @@ bool CShopping::Save() {
 
   CGenericGameStorage::SaveDataToWorkBuffer(&ms_numPriceModifiers,
                                             sizeof(ms_numPriceModifiers));
-  for (loop = 0; loop < ms_numPriceModifiers; loop++)
+  for (loop = 0; loop < (UInt32)ms_numPriceModifiers; loop++)
     CGenericGameStorage::SaveDataToWorkBuffer(&ms_priceModifiers[loop],
                                               sizeof(ms_priceModifiers[loop]));
   CGenericGameStorage::SaveDataToWorkBuffer(&ms_numBuyableItems,
@@ -2839,7 +2832,7 @@ bool CShopping::Load() {
       return false;
     }
     ms_numPriceModifiers = SavedNumPriceModifiers;
-    for (loop = 0; loop < ms_numPriceModifiers; loop++)
+    for (loop = 0; loop < (UInt32)ms_numPriceModifiers; loop++)
       CGenericGameStorage::LoadDataFromWorkBuffer(
           &ms_priceModifiers[loop], sizeof(ms_priceModifiers[loop]));
     CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumBuyableItems,
@@ -2892,7 +2885,6 @@ bool CGangWars::Load() {
 }
 
 bool CStuntJumpManager::Save() {
-  int32 numJumps = 0; // unused: libGTASA's DWARF (4162, const 0)
   CGenericGameStorage::SaveDataToWorkBuffer(&m_iNumJumps, sizeof(m_iNumJumps));
 
   for (int32 i = 0; i < NUM_STUNT_JUMPS; i++) {

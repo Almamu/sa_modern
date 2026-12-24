@@ -440,7 +440,7 @@ void CClothesBuilder::PreprocessClothesDesc(CPedClothesDesc &clothesDesc,
     ignoreList[i] = CLOTHES_IGNORE_NONE;
 
   i = 0;
-  while (i < CClothes::ms_numRuleTags) {
+  while ((uint32)i < CClothes::ms_numRuleTags) {
     int32 rule = CClothes::ms_clothesRules[i++];
     comp = -1;
 
@@ -650,7 +650,6 @@ RpClump *CClothesBuilder::CreateSkinnedClump(
                                  CLOTHES_MAX_MODELS, geomArray, materialArray);
 
   int32 numVerts = pGeometry->numVertices;
-  int32 numTris;
   int32 numBones = RpSkinGetNumBones(pBoneSkin);
   RpSkin *pSkin =
       RpSkinCreate(numVerts, numBones, pWeights, pIndices,
@@ -1082,7 +1081,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
   int32 i, j;
   uint8 conversionTable[CLOTHES_MAX_BONES];
 
-  for (i = 0; i < numModels; i++) {
+  for (i = 0; (uint32)i < numModels; i++) {
     if (pGeometrys[i] == NULL)
       continue;
 
@@ -1103,7 +1102,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
       RpGeometryGetVertexTexCoords(pGeometry, rwTEXTURECOORDINATEINDEX0);
   RpTriangle *pTri = RpGeometryGetTriangles(pGeometry);
 
-  for (i = 0; i < numModels; i++) {
+  for (i = 0; (uint32)i < numModels; i++) {
     if (pGeometrys[i] == NULL)
       continue;
 
@@ -1145,7 +1144,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
 
   BoneIndices *pIndices = (BoneIndices *)*ppIndices;
   RwMatrixWeights *pWeights = *ppWeights;
-  for (i = 0; i < numModels; i++) {
+  for (i = 0; (uint32)i < numModels; i++) {
     if (pGeometrys[i] == NULL)
       continue;
 
@@ -1179,7 +1178,7 @@ void CClothesBuilder::BuildBoneIndexConversionTable(uint8 *pTable,
                                                     int32 index) {
   for (int32 i = 0; i < CLOTHES_MAX_BONES; i++) {
     uint32 boneId = gBoneIndices[index][i];
-    if (boneId == -1)
+    if (boneId == (uint32)-1)
       break;
     uint8 index = RpHAnimIDGetIndex(pSkinHier, boneId);
     if (index == 0xff)
@@ -1234,7 +1233,6 @@ void CClothesBuilder::PlaceTextureOnTopOfTexture(RwTexture *pDest,
 
 void CClothesBuilder::ReducePaletteSize(RwTexture *pTex, int32 size) {
   RwRaster *pRaster = RwTextureGetRaster(pTex);
-  uint32 format;
   int32 i;
 
   CTimer::Suspend();
@@ -1273,7 +1271,6 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc, float r1,
                                     float r2, int32 numColours) {
   RwRaster *pSrcRaster = RwTextureGetRaster(pSrc);
   RwRaster *pDestRaster = RwTextureGetRaster(pDest);
-  uint32 format;
   int32 i;
   RwRGBA destColour;
   RwRGBA srcColour;
@@ -1320,7 +1317,6 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc,
   RwRaster *pSrcRaster = RwTextureGetRaster(pSrc);
   RwRaster *pSrc2Raster = RwTextureGetRaster(pSrc2);
   RwRaster *pDestRaster = RwTextureGetRaster(pDest);
-  uint32 format;
   int32 i;
   RwRGBA destColour;
   RwRGBA srcColour;
@@ -1376,7 +1372,6 @@ void CClothesBuilder::BlendTextures(RwTexture *pDest, RwTexture *pSrc,
   RwRaster *pSrc2Raster = RwTextureGetRaster(pSrc2);
   RwRaster *pDestRaster = RwTextureGetRaster(pDest);
   RwRaster *pTattooRaster = RwTextureGetRaster(pTattoos);
-  uint32 format;
   int32 i;
   RwRGBA destColour;
   RwRGBA srcColour;

@@ -303,8 +303,8 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   // the requested models that need this TXD or animation file would wait for it
   // for good: they go too. A give-up takes its file off the list (and maybe
   // others), so the scan starts again after each
-  if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL ||
-      index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) {
+  if ((index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL) ||
+      (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)) {
     bool bAgain = true;
     while (bAgain) {
       bAgain = false;
@@ -314,10 +314,9 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
         bool bNeeds = false;
         if (file < RESOURCE_ID_TXD) {
           CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(file);
-          bNeeds =
-              pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD == index ||
-              pModelInfo->GetAnimFileIndex() != -1 &&
-                  pModelInfo->GetAnimFileIndex() + RESOURCE_ID_IFP == index;
+          bNeeds = pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD == index ||
+                   (pModelInfo->GetAnimFileIndex() != -1 &&
+                    pModelInfo->GetAnimFileIndex() + RESOURCE_ID_IFP == index);
         } else if (file < RESOURCE_ID_COL) {
           int32 parent = CTxdStore::GetParentTxdSlot(file - RESOURCE_ID_TXD);
           bNeeds = parent != -1 && parent + RESOURCE_ID_TXD == index;
@@ -550,7 +549,6 @@ void CStreaming::ReInit() {
 }
 
 void CStreaming::Update() {
-  bool bOnSubway = false; // the DWARF's const 0 (unused)
 
   g_LoadMonitor.SetTimeForThisFrame(eNumStreamingRequests,
                                     ms_numModelsRequested);
@@ -701,6 +699,7 @@ void CStreaming::RetryLoadFile(int32 ch) {
       // Fix (#5711): a bounded number of reads, then the error (above)
       if (ms_channel[ch].attempts >= STREAMING_MAX_READ_ATTEMPTS)
         ReadFailed(ms_channel[ch].loadStart, ms_channel[ch].loadSize);
+      [[fallthrough]];
     case STATUS_IDLE:
       CdStreamRead(ch, ms_pStreamingBuffer[ch], ms_channel[ch].loadStart,
                    ms_channel[ch].loadSize);
@@ -883,7 +882,7 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag) {
 
 void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag) {
   float MinX, MinY, MaxX, MaxY;
-  Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY, nDistX, nDistY;
+  Int32 nLeft, nBottom, nRight, nTop;
   Int32 LoopX, LoopY;
   float radius = CRenderer::ms_fFarClipPlane;
 
@@ -891,8 +890,6 @@ void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag) {
   MaxX = radius + posn.x;
   MinY = posn.y - radius;
   MaxY = radius + posn.y;
-
-  int32 visAreaSector;
 
   nLeft = MAX((Int32)WORLD_TO_LOD_SECTOR(MinX), 0);
   nBottom = MAX((Int32)WORLD_TO_LOD_SECTOR(MinY), 0);
@@ -912,7 +909,7 @@ void CStreaming::AddLodsToRequestList(const CVector &posn, uint32 reqFlag) {
 
 void CStreaming::InstanceLoadedModels(const CVector &posn) {
   float MinX, MinY, MaxX, MaxY;
-  Int32 nLeft, nBottom, nRight, nTop, nMiddleX, nMiddleY;
+  Int32 nLeft, nBottom, nRight, nTop;
   Int32 LoopX, LoopY;
   float radius;
 
@@ -925,8 +922,6 @@ void CStreaming::InstanceLoadedModels(const CVector &posn) {
   MinY = posn.y - radius;
   MaxY = posn.y + radius;
 
-  nMiddleX = SECTOR_FROM_COORD(posn.x);
-  nMiddleY = SECTOR_FROM_COORD(posn.y);
   nLeft = MAX((Int32)SECTOR_FROM_COORD(MinX), 0);
   nBottom = MAX((Int32)SECTOR_FROM_COORD(MinY), 0);
   nRight = MIN((Int32)SECTOR_FROM_COORD(MaxX), NUM_SECTORS_X - 1);
@@ -1007,10 +1002,10 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
           RequestAnimations(animFileIndex, STRFLAG_FORCE_LOAD);
         // Fix (#5711, #5712): nor is a model whose TXD or animations were given
         // up, which would wait for them
-        if (IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) &&
-                !HasStandIn(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) ||
-            animFileIndex != -1 &&
-                IsModelGivenUp(animFileIndex + RESOURCE_ID_IFP)) {
+        if ((IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) &&
+             !HasStandIn(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD)) ||
+            (animFileIndex != -1 &&
+             IsModelGivenUp(animFileIndex + RESOURCE_ID_IFP))) {
           ms_aInfoForModel[index].ClearFlags();
           GiveUpOnModel(index, "a file it needs was given up");
           return;
@@ -1153,7 +1148,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
   CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
   RwMemory memInfo;
   int32 size;
-  bool fail = false, rt; // fail is unused (libGTASA's DWARF: const 0)
+  bool rt;
 
   size = pHasLoaded->GetCdSize();
   memInfo.start = (RwUInt8 *)pBuffer;
@@ -1331,7 +1326,9 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
 
 bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
   RwMemory memInfo;
-  bool fail = false, rt; // fail is unused (libGTASA's DWARF: const 0)
+  // false for a file that's neither a model nor a texture dictionary, which PC
+  // left unset (a read of garbage): only those are loaded in two parts
+  bool rt = false;
   CBaseModelInfo *pModelInfo;
 
   if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE) {
@@ -1531,7 +1528,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority) {
       firstPosnOnCd = posn;
       firstOnCdIndex = index;
     }
-    if (posn < nextPosnOnCd && posn >= cdPosn) {
+    if (posn < nextPosnOnCd && posn >= (uint32)cdPosn) {
       nextPosnOnCd = posn;
       nextOnCdIndex = index;
     }
@@ -1555,21 +1552,21 @@ int32 CStreaming::GetCdImageOffset(int32 cdPosn) {
   int32 dist;
   int32 i;
 
-  if (cdPosn > ms_imageOffsets[ms_lastImageRead] &&
-      cdPosn <= ms_imageOffsets[ms_lastImageRead] + ms_imageSize)
+  if ((uint32)cdPosn > ms_imageOffsets[ms_lastImageRead] &&
+      (uint32)cdPosn <= ms_imageOffsets[ms_lastImageRead] + ms_imageSize)
     return ms_imageOffsets[ms_lastImageRead];
 
   if (CFileMgr::IsDVDDualLayer()) {
     for (i = 0; i < NUM_STREAMING_IMAGES; i++) {
-      if (ms_imageOffsets[i] != -1) {
-        if (cdPosn <= ms_imageOffsets[i])
+      if (ms_imageOffsets[i] != (uint32)-1) {
+        if ((uint32)cdPosn <= ms_imageOffsets[i])
           dist = ms_imageOffsets[i] - cdPosn;
         else
           dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
 
-        if (!(cdPosn < CFileMgr::GetDVDLayer1Start() &&
+        if (!((uint32)cdPosn < CFileMgr::GetDVDLayer1Start() &&
               ms_imageOffsets[i] > CFileMgr::GetDVDLayer1Start()) &&
-            !(cdPosn > CFileMgr::GetDVDLayer1Start() &&
+            !((uint32)cdPosn > CFileMgr::GetDVDLayer1Start() &&
               ms_imageOffsets[i] < CFileMgr::GetDVDLayer1Start())) {
           if (dist < nearestDist) {
             nearestDist = dist;
@@ -1582,8 +1579,8 @@ int32 CStreaming::GetCdImageOffset(int32 cdPosn) {
 
   if (nearestImg == -1) {
     for (i = 0; i < NUM_STREAMING_IMAGES; i++) {
-      if (ms_imageOffsets[i] != -1) {
-        if (cdPosn <= ms_imageOffsets[i])
+      if (ms_imageOffsets[i] != (uint32)-1) {
+        if ((uint32)cdPosn <= ms_imageOffsets[i])
           dist = ms_imageOffsets[i] - cdPosn;
         else
           dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
@@ -1685,10 +1682,6 @@ void CStreaming::RequestModelStream(int32 ch) {
   int32 cdPosn = CdStreamGetLastPosn();
   bool bIsLoadingPed = false;
   bool bIsLoadingLargeFile = false;
-  // bOnHardDrive and bCopyToHardDrive are unused: libGTASA's DWARF (2589/2590,
-  // const 0)
-  bool bOnHardDrive = false;
-  bool bCopyToHardDrive = false;
   int32 aIndex[NUM_STREAMING_CHANNEL_MODELS];
   int32 numIndex = 0;
 
@@ -1699,10 +1692,10 @@ void CStreaming::RequestModelStream(int32 ch) {
   while (!ms_aInfoForModel[index].IsFlagSet(STRFLAG_DONTDELETE |
                                             STRFLAG_MISSION_REQUIRED |
                                             STRFLAG_FORCE_LOAD) &&
-         (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL &&
-              !IsTxdUsedByRequestedModels(index - RESOURCE_ID_TXD) ||
-          index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
-              !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP))) {
+         ((index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL &&
+           !IsTxdUsedByRequestedModels(index - RESOURCE_ID_TXD)) ||
+          (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
+           !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP)))) {
     RemoveModel(index);
     ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
     index = GetNextFileOnCd(startPosn + size, true);
@@ -1730,7 +1723,7 @@ void CStreaming::RequestModelStream(int32 ch) {
     return;
   }
 
-  if (size > ms_streamingBufferSize) {
+  if (size > (uint32)ms_streamingBufferSize) {
     if (ch == 1 || ms_channel[1].status != STATUS_IDLE)
       return;
     ms_bLoadingBigModel = true;
@@ -2407,15 +2400,11 @@ void CStreaming::LoadSceneCollision(const CVector &posn) {
 
 void CStreaming::DeleteAllRwObjects() {
   CVector cameraPosn;
-  int32 posnSectorX, posnSectorY;
-  int32 nLeft, nBottom, nRight, nTop;
   int32 i;
 
   cameraPosn = TheCamera.GetPosition();
   // the camera's sector, written out: WORLD_TO_SECTOR's brackets (World.h)
   // change 5 bytes of this function's code
-  posnSectorX = floor(cameraPosn.x / 50.0f + 60.0f);
-  posnSectorY = floor(cameraPosn.y / 50.0f + 60.0f);
 
   for (i = 0; i < NUM_SECTORS_X; i++) {
     for (int32 j = 0; j < NUM_SECTORS_Y; j++) {
@@ -2432,7 +2421,6 @@ void CStreaming::DeleteAllRwObjects() {
 void CStreaming::DeleteRwObjectsAfterDeath(const CVector &posn) {
   CVector cameraPosn;
   int32 posnSectorX, posnSectorY;
-  int32 nLeft, nBottom, nRight, nTop;
   int32 i;
 
   posnSectorX = SECTOR_FROM_COORD(posn.x);
@@ -2517,7 +2505,6 @@ void CStreaming::RemoveBuildingsNotInArea(int32 area) {
     if (pEntity && pEntity->GetRwObject()) {
       if (!pEntity->IsInArea(area) && !pEntity->m_nFlags.bIsBIGBuilding &&
           !pEntity->m_nFlags.bImBeingRendered) {
-        CBaseModelInfo *pModelInfo;
         pEntity->DeleteRwObject();
       }
     }
@@ -2531,7 +2518,6 @@ void CStreaming::RemoveBuildingsNotInArea(int32 area) {
     if (pObject && pObject->GetRwObject()) {
       if (!pObject->IsInArea(area) && !pObject->m_nFlags.bImBeingRendered &&
           pObject->ObjectCreatedBy == RANDOM_OBJECT) {
-        CBaseModelInfo *pModelInfo;
         pObject->DeleteRwObject();
       }
     }
@@ -2543,7 +2529,6 @@ void CStreaming::RemoveBuildingsNotInArea(int32 area) {
     pEntity = pool4.GetSlot(i);
     if (pEntity && pEntity->GetRwObject()) {
       if (!pEntity->IsInArea(area) && !pEntity->m_nFlags.bImBeingRendered) {
-        CBaseModelInfo *pModelInfo;
         pEntity->DeleteRwObject();
       }
     }
@@ -2573,7 +2558,6 @@ void CStreaming::RequestAllModels() {
 // ret, which no source gives The cracked exe jumps into .HOODLUM at this
 // function's start, so the protection rewrote these bytes
 void CStreaming::RemoveAllUnusedModels() {
-  bool bOnHardDrive = false; // unused: libGTASA's DWARF (3881, const 0)
 
   // PC tried 50 times; the vehicle limit can keep more than 50 in now (#5778)
   for (int32 i = 0; i < MAX_LOADED_CAR_GROUP_MEMBERS; i++)
@@ -2591,11 +2575,7 @@ void CStreaming::RemoveAllUnusedModels() {
 void CStreaming::RemoveUnusedModelsInLoadedList() {}
 
 void CStreaming::MakeSpaceFor(int32 bytes) {
-  // never assigned: the DWARF has it constant 0 over the whole function, and
-  // the test calls RemoveLeastUsedModel
-  bool deleted = false;
-
-  while (ms_memoryUsed >= ms_memoryAvailable - bytes) {
+  while ((uint32)ms_memoryUsed >= ms_memoryAvailable - bytes) {
     if (!RemoveLeastUsedModel(STRFLAG_LOADSCENE)) {
       DeleteRwObjectsBehindCamera(ms_memoryAvailable - bytes);
       return;
@@ -3277,7 +3257,7 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName,
       // Nested ifs, each a level deeper (line table); `== false` from the
       // IsPlayer call's column.
       if (pPed) {
-        if (pPed->GetModelIndex() == index) {
+        if (pPed->GetModelIndex() == (uint32)index) {
           if (pPed->IsPlayer() == false) {
             if (pPed->CanBeDeletedEvenInVehicle())
               CTheScripts::RemoveThisPed(pPed);
@@ -3291,7 +3271,7 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName,
     while ((PoolIndex--) && pModelInfo->GetNumRefs() > 0) {
       pObj = CPools::GetObjectPool().GetSlot(PoolIndex);
       if (pObj) {
-        if (pObj->GetModelIndex() == index) {
+        if (pObj->GetModelIndex() == (uint32)index) {
           if (pObj->CanBeDeleted()) {
             CWorld::Remove(pObj);
             CWorld::RemoveReferencesToDeletedObject(pObj);
@@ -3392,7 +3372,7 @@ void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image,
   posn |= image << 24;
 
   if (ms_aInfoForModel[index].GetCdPosnAndSize(oldPosn, oldSize)) {
-    if (oldPosn == posn && oldSize == size) {
+    if (oldPosn == (uint32)posn && oldSize == (uint32)size) {
       RequestModel(index, flags);
       return;
     }
@@ -3477,7 +3457,7 @@ void CStreaming::StreamCopModels(int32 level) {
     // (49.7 days) cops stayed on bikes or in cars for 49.7 days. The clock's
     // signed difference counts too; PC's own test still holds for a time far
     // behind
-    if (gTimeBeforeChangeVehicles < CTimer::GetTimeInMilliseconds() ||
+    if ((uint32)gTimeBeforeChangeVehicles < CTimer::GetTimeInMilliseconds() ||
         CTimer::HasPassed((UInt32)gTimeBeforeChangeVehicles)) {
       gGenerateCopsOnBikes = !gGenerateCopsOnBikes;
       gTimeBeforeChangeVehicles =
@@ -3549,11 +3529,6 @@ int32 CStreaming::GetDefaultFireEngineModel() {
 
 bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory) {
   int32 level = CTheZones::GetLevelPlayerIsIn();
-  // medic and ambulance are unused: libGTASA's DWARF declares them here, with
-  // no location
-  int32 medic;
-  int32 ambulance;
-
   SetModelIsDeletable(gMedicList[LEVEL_LOSANGELES]);
   SetModelTxdIsDeletable(gMedicList[LEVEL_LOSANGELES]);
   SetModelIsDeletable(gMedicList[LEVEL_SANFRANCISCO]);
@@ -3582,11 +3557,6 @@ bool CStreaming::StreamAmbulanceAndMedic(bool bInMemory) {
 // protection rewrote these bytes
 bool CStreaming::StreamFireEngineAndFireman(bool bInMemory) {
   int32 level = CTheZones::GetLevelPlayerIsIn();
-  // medic and ambulance are unused: libGTASA's DWARF declares them here, with
-  // no location
-  int32 medic;
-  int32 ambulance;
-
   SetModelIsDeletable(gFiremanList[LEVEL_LOSANGELES]);
   SetModelTxdIsDeletable(gFiremanList[LEVEL_LOSANGELES]);
   SetModelIsDeletable(gFiremanList[LEVEL_SANFRANCISCO]);
@@ -3998,10 +3968,8 @@ void CStreaming::LoadInitialVehicles() {}
 void CStreaming::LoadZoneVehicle(const CVector &posn) {
   if (CPopCycle::m_pCurrZoneInfo == NULL)
     return;
-  CZoneInfo *pCurrZoneInfo;
   int32 CarModel;
 
-  pCurrZoneInfo = CTheZones::GetZoneInfo(&posn, NULL);
   CarModel =
       CCarCtrl::ChooseCarModelToLoad(CPopCycle::PickARandomGroupOfOtherPeds());
   if (CarModel >= 0) {
@@ -4111,11 +4079,6 @@ void CStreaming::StreamVehiclesAndPeds_Always(const CVector &posn) {
 
 void CStreaming::StreamVehiclesAndPeds() {
   static int32 timeBeforeNextLoad;
-  // unused; libGTASA's DWARF lists it with the statics (its DIE before the
-  // located locals, no location)
-  static int32 modelQualityClass;
-  int32 time;
-
   // models (unnamed): 427 enforcer, 285 swat, 490 fbi rancher, 286 fbi, 432
   // rhino, 433 barracks, 287 army, 497 police maverick, 488 news chopper; ped
   // group 28: the dealers

@@ -34,9 +34,7 @@ void CPlayerSkin::RenderFrontendSkinEdit() {
   static UInt32 LastFlash = 0;
 
   RwMatrix *pCamMat = RwFrameGetMatrix(RwCameraGetFrame(Scene.camera));
-  RwV3d xaxis;
   RwV3d yaxis = {0.0f, 1.0f, 0.0f};
-  RwV3d zaxis;
   RwV3d offset = {PLAYERSKIN_OFFSET_X, PLAYERSKIN_OFFSET_Y,
                   PLAYERSKIN_OFFSET_Z};
   RwFrame *pFrame = RpClumpGetFrame(gpPlayerClump);

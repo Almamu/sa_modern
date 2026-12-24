@@ -1183,14 +1183,6 @@ void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos,
 }
 
 void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos) {
-  // unused: libGTASA's DWARF declares the four sizes (no location), each on its
-  // own line
-  uint32 SizeX;
-  uint32 SizeY;
-
-  uint32 HalfSizeX;
-  uint32 HalfSizeY;
-
   static UInt32 LastFlash;
   static bool8 ToDisplayPlayer = true;
 
@@ -1689,24 +1681,8 @@ void CRadar::Draw3dMarkers() {
   }
 }
 
-void CRadar::SetRadarMarkerState(int32 ActualIndex, Bool8 NewState) {
-  CVehicle *pVehicle;
-  CPed *pPed;
-  CObject *pObj;
-
-  switch (ms_RadarTrace[ActualIndex].BlipType) {
-  case BLIPTYPE_CAR:
-    pVehicle =
-        CPools::GetVehiclePool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
-    break;
-  case BLIPTYPE_CHAR:
-    pPed = CPools::GetPedPool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
-    break;
-  case BLIPTYPE_OBJECT:
-    pObj = CPools::GetObjectPool().GetAt(ms_RadarTrace[ActualIndex].PoolIndex);
-    break;
-  }
-}
+// PC looked up the blip's entity by its type here and did nothing with it
+void CRadar::SetRadarMarkerState(int32 ActualIndex, Bool8 NewState) {}
 
 void CRadar::DrawRadarSprite(UInt16 SpriteID, float fXPos, float fYPos,
                              UInt8 Alpha) {

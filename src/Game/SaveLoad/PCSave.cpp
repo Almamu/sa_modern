@@ -59,9 +59,6 @@ bool C_PcSave::DeleteSlot(int32 SlotNumber) {
 
   char FileToUse[MAX_PATH];
   s_native FileHandle = 0;
-  int AmountWritten = 0; // AmountWritten, AmountToGo unused: libGTASA's DWARF
-                         // (452 const 0, 453 const 300000)
-  int AmountToGo = 300000;
 
   snprintf(FileToUse, sizeof(FileToUse), "%s%i.b", DefaultPCSaveFileName,
            SlotNumber + 1);

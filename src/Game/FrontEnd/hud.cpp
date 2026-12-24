@@ -1858,7 +1858,7 @@ void CHud::DrawBustedWastedMessage() {
 void CHud::Draw() {
   if (CReplay::Mode == REPLAY_MODE_PLAYBACK || CWeapon::ms_bTakePhoto ||
       FrontEndMenuManager.m_bWantsToOpenMenu ||
-      gbCineyCamProcessedOnFrame == CTimer::m_FrameCounter)
+      (UInt32)gbCineyCamProcessedOnFrame == CTimer::m_FrameCounter)
     return;
 
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
@@ -2376,7 +2376,7 @@ float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change) {
     switch (state) {
     case ZONE_OFF:
       fadeTimer = 0;
-      // fall through
+      [[fallthrough]];
     case ZONE_ON:
     case ZONE_FADEOUT:
       state = ZONE_FADEIN;
@@ -2489,8 +2489,6 @@ void CHud::DrawCrossHairs() {
           CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS ||
       TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_SNIPER_RUNABOUT)
     bExtraCrossHairMode = true;
-
-  bool bDoFreeAimTarget = false; // unused: libGTASA's DWARF (990, const 0)
 
   if (!pPlayerPed->GetWeaponLockOnTarget() &&
       pPlayerPed->GetPlayerData()->m_bFreeAiming &&
@@ -2728,7 +2726,7 @@ void CHud::DrawPlayerInfo() {
 
   // health, armour and breath, shown for a while after the player is hurt
   if (CWorld::Players[CWorld::PlayerInFocus].LastTimeEnergyLost !=
-      m_LastTimeEnergyLost) {
+      (UInt32)m_LastTimeEnergyLost) {
     DrawFadeState(DS_ENERGY_LOST, true);
     m_LastTimeEnergyLost =
         CWorld::Players[CWorld::PlayerInFocus].LastTimeEnergyLost;

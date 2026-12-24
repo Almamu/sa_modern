@@ -216,7 +216,6 @@ inline void CPool<T, S>::SetNotFreeAt(int32 index) {
   SetIsFree(index >> POOL_INDEX_SHIFT, false);
   SetReference(index >> POOL_INDEX_SHIFT, index & POOL_FLAG_REFERENCE_MASK);
 
-  bool FreeIndexSet = false;
   for (m_nFreeIndex = 0; !GetIsFree(m_nFreeIndex); m_nFreeIndex++)
     ;
 }

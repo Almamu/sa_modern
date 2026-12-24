@@ -120,7 +120,7 @@ int32 CTxdStore::FindTxdSlotFromHashKey(const int32 hashKey) {
   for (int32 i = 0; i < ms_pTxdPool->GetSize(); i++) {
     pTxdDef = ms_pTxdPool->GetSlot(i);
 
-    if (pTxdDef && pTxdDef->m_hashKey == hashKey)
+    if (pTxdDef && pTxdDef->m_hashKey == (uint32)hashKey)
       return i;
   }
 

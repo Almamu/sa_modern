@@ -406,8 +406,6 @@ void CCoronas::Render() {
               PullBack.Normalise();
               Coordinates -= PullBack * aCoronas[Index].PullTowardsCam;
 
-              const bool8 bUseClipper = true;
-
               if (CSprite::CalcScreenCoors(Coordinates, &ShinyDudeScreen,
                                            &ScaleX, &ScaleY, true, true)) {
                 float SizeY = aCoronas[Index].Size * ScaleY * FogEffect;

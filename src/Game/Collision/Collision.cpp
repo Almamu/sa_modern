@@ -500,7 +500,6 @@ bool CCollision::TestSphereTriangle(const CColSphere &sphere,
   int32 nNoOfEdgesWithin = 0;
   bool bWithin1 = false;
   bool bWithin2 = false;
-  bool bWithin3 = false;
 
   if ((fCoorVec1A * fCoorPointB - fCoorPointA * fCoorVec1B) >= 0.0f) {
     nNoOfEdgesWithin++;
@@ -513,7 +512,6 @@ bool CCollision::TestSphereTriangle(const CColSphere &sphere,
   if (((fCoorVec2A - fCoorVec1A) * (fCoorPointB - fCoorVec1B) -
        (fCoorVec2B - fCoorVec1B) * (fCoorPointA - fCoorVec1A)) >= 0.0f) {
     nNoOfEdgesWithin++;
-    bWithin3 = true;
   }
 
   float fFinalDistance;
@@ -643,7 +641,6 @@ bool CCollision::ProcessSphereTriangle(const CColSphere &sphere,
   int32 nNoOfEdgesWithin = 0;
   bool bWithin1 = false;
   bool bWithin2 = false;
-  bool bWithin3 = false;
 
   if ((fCoorVec1A * fCoorPointB - fCoorVec1B * fCoorPointA) >= 0.0f) {
     nNoOfEdgesWithin++;
@@ -656,7 +653,6 @@ bool CCollision::ProcessSphereTriangle(const CColSphere &sphere,
   if (((fCoorVec2A - fCoorVec1A) * (fCoorPointB - fCoorVec1B) -
        (fCoorVec2B - fCoorVec1B) * (fCoorPointA - fCoorVec1A)) >= 0.0f) {
     nNoOfEdgesWithin++;
-    bWithin3 = true;
   }
 
   float fFinalDistance;
@@ -933,20 +929,21 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box) {
   // there masked out of the next difference (each mask clears the high bits the
   // earlier signs are shifted into; p[] is d's floats in order)
   uint32 *p = (uint32 *)d;
-  int32 s = (((((p[0] & 0xBFFFFFFF | p[3] >> 1) >> 1 | p[4] & 0x9FFFFFFF) >> 1 |
-               p[1] & 0x8FFFFFFF) >>
-                  1 |
-              p[5] & 0x87FFFFFF) >>
-                 1 |
-             p[2] & 0x83FFFFFF) >>
-            26;
-  int32 e =
-      (((((p[6] & 0xBFFFFFFF | p[9] >> 1) >> 1 | p[10] & 0x9FFFFFFF) >> 1 |
-         p[7] & 0x8FFFFFFF) >>
+  int32 s =
+      ((((((p[0] & 0xBFFFFFFF) | p[3] >> 1) >> 1 | (p[4] & 0x9FFFFFFF)) >> 1 |
+         (p[1] & 0x8FFFFFFF)) >>
             1 |
-        p[11] & 0x87FFFFFF) >>
+        (p[5] & 0x87FFFFFF)) >>
            1 |
-       p[8] & 0x83FFFFFF) >>
+       (p[2] & 0x83FFFFFF)) >>
+      26;
+  int32 e =
+      ((((((p[6] & 0xBFFFFFFF) | p[9] >> 1) >> 1 | (p[10] & 0x9FFFFFFF)) >> 1 |
+         (p[7] & 0x8FFFFFFF)) >>
+            1 |
+        (p[11] & 0x87FFFFFF)) >>
+           1 |
+       (p[8] & 0x83FFFFFF)) >>
       26;
   if (e & s)
     return false;
@@ -2291,8 +2288,6 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
       aSpheresA[i].m_data = pColDataA->m_pDiskArray[i].m_data;
     }
 
-    int32 nNoOfSphereIndicesA =
-        0; // unused, as in Android and the DWARF (6387, no location)
     for (i = 0; i < pColDataA->m_nNoOfDisks; i++) {
       aCollided[i] = false;
       aColPoints[nNoOfCollisions].SetDepth(-1.0f);
@@ -2301,8 +2296,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
         pSphere = &pColDataA->m_pDiskArray[i];
         bCollided = false;
         float fDistanceSqr = 1.0e24f;
-        float fSuspensionDistSqr =
-            1.0e24f; // unused, as in Android (the DWARF's 6398)
+
         float fCollisionDistSqr = 1.0e24f;
 
         for (j = 0; j < nNoOfSphereIndicesB; j++) {
@@ -2478,7 +2472,6 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
 
     // the DWARF's (6666, no location); Android reads the planes through it,
     // which is off here
-    CColTrianglePlane *pPlanesA = NULL;
     if (pColDataA->m_nNoOfTriangles) {
       CalculateTrianglePlanes(&colModelA);
 
@@ -2680,8 +2673,6 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox,
   static int32 gFramesSittingOnTimeOut = 0;
   static int32 gFramesToConsiderSittingOnStillTrue = 30;
 
-  CEntity *pLastSittingOnEntity = gpLastSittingOnEntity;
-
   for (; pNode; pNode = pNode->GetNextPtr()) {
     CEntity *pEntity = (CEntity *)pNode->GetPtr();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -2768,17 +2759,11 @@ bool CCollision::CheckCameraCollisionPeds(int32 X, int32 Y, CVector *pPos,
   CPtrNode *pNode = List.GetHeadPtr();
   bool bCollided = false;
 
-  float pedHeight = 2.0f;
   float pedCylWidthSqr = CMaths::Sqr(gPedCylinderWidth);
 
   CVector norm = *pNorm;
   norm.z = 0.0f;
   norm.Normalise();
-  CVector planePos = *pPos;
-  float normalOffset = DotProduct(planePos, norm);
-  // unused; libGTASA's DWARF has it as a function-local static (its DIE before
-  // the parameters, no location)
-  static float nomul = 1.0f;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
     CEntity *pEntity = (CEntity *)pNode->GetPtr();
@@ -2878,13 +2863,11 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB) {
     }
   }
 
-  bool bUseRelVel = false;
   CVector playerVel;
   CVector *pPlayerVel = NULL;
   if (FindPlayerVehicle(0)) {
     playerVel = FindPlayerSpeed(0);
     pPlayerVel = &playerVel;
-    bUseRelVel = true;
   }
 
   for (int32 Y = nBottom; Y <= nTop; Y++) {

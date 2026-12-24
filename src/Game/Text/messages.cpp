@@ -506,7 +506,6 @@ void CMessages::InsertNumberInString(
 
 void CMessages::InsertStringInString(char *pBigString, char *pSmallString) {
   char TotalString[MAX_MESSAGE_LENGTH];
-  UInt8 NumberOfSubstringsInserted;
   UInt16 BigStringLength, SmallStringLength, TotalLength;
   UInt16 CharLoop, NewCharLoop, SmallStringCharLoop;
   char *pCurrChar;
@@ -530,13 +529,11 @@ void CMessages::InsertStringInString(char *pBigString, char *pSmallString) {
 
   TotalLength = (BigStringLength + SmallStringLength);
 
-  NumberOfSubstringsInserted = 0;
   CharLoop = 0;
   NewCharLoop = 0;
   while (NewCharLoop < TotalLength) {
     if (pBigString[CharLoop] == '~' && pBigString[CharLoop + 1] == 'a' &&
         pBigString[CharLoop + 2] == '~') {
-      NumberOfSubstringsInserted++;
       CharLoop += 3;
 
       for (SmallStringCharLoop = 0; SmallStringCharLoop < SmallStringLength;
