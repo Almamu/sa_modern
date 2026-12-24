@@ -630,14 +630,6 @@ void CAutomobile::SetupSuspensionLines() {
   if (GetModelIndex() == MODEL_RHINO) {
     for (int nSide = 0; nSide < 2; nSide++) {
       for (int nLine = 0; nLine < MAX_WHEELS; nLine++) {
-        // Android has fMinMult first and fMaxMult = 1.0f - fMinMult. The
-        // original's fxch after the fsub needs a third value on the x87 stack
-        // besides the two multipliers: the product's common-subexpression
-        // temporary, which only the product written twice makes (`x87 node ...
-        // tv -> stack` ahead of both) Accepted as readable (maintainer,
-        // 2026-11-24; was FAKEMATCH #3818). libGTASA's DWARF declares fMinMult
-        // (737, its initialiser's row) before fMaxMult (738); in that order cl
-        // 13 is 256 bytes off from +3cd
         float fMaxMult = 1.0f - (nLine + 1) * 0.2f;
         float fMinMult = (nLine + 1) * 0.2f;
         pColData
@@ -1860,16 +1852,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
 
         if (Damage.GetPanelStatus(FRONT_BUMPER) >= DT_PANEL_BASHED &&
             (fImpulse > FRONT_DAMAGE_MAG_MIN_BONNET * m_fMass ||
-             // Accepted as the original's: class U, maintainer 2026-11-20 on
-             // #3296 (was FAKEMATCH #1689). Constant-first, where Android has
-             // `(... & 3) == 0`: libGTASA's compare has no column of its own
-             // (the `tst r0, #3` is at 2943:9, the condition's start), so its
-             // rows can't tell the two orders apart. Android's order folds the
-             // mask into `test al, 3` (1570 bytes off), and the original masks
-             // the int and tests the byte (`and eax, 3; test al, al`); `!(0 !=
-             // (...))` gives the same bytes
              (weaponType < WEAPONTYPE_LAST_WEAPONTYPE &&
-              0 == (CGeneral::GetRandomNumber() & 3))))
+              (CGeneral::GetRandomNumber() & 3) == 0)))
           nDamageChoices |= DAMAGE_CHOICE_BONNET;
         if (Damage.GetPanelStatus(FRONT_BUMPER) >= DT_PANEL_BASHED2 &&
             fImpulse > FRONT_DAMAGE_MAG_MIN_WSCREEN * m_fMass)
@@ -2560,9 +2544,7 @@ CPhysical *CAutomobile::SpawnFlyingComponent(int32 index, uint32 type) {
   pComponent->SetTurnMass(25.0f);
   pComponent->SetAirResistance(0.97f);
   pComponent->SetElasticity(0.1f);
-  // A stand-in for text neither binary can recover (was FAKEMATCH #1075),
-  // accepted as class K by the maintainer (#3296, 2026-11-20). Android's 0.008f
-  // * 10.0f / 0.75f, which cl folds one bit lower
+  // 0.008f * 10.0f / 0.75f, rounded down a bit
   pComponent->SetBuoyancyConstant(0.10666668f);
 
   pComponent->ObjectCreatedBy = TEMP_OBJECT;
@@ -2961,9 +2943,6 @@ void CAutomobile::ProcessBuoyancy() {
     // rgbaSplashWaterColor2 (white) left no code
     CVector vecWheelSpeed;
     CVector vecWheelPos;
-    float fTemp =
-        0.0f; // fTemp and radius: the DWARF's constant 0 locations (4815/4816)
-    float radius = 0.0f;
 
     for (int32 i = 0; i < MAX_WHEELS; i++) {
       if (m_aWheelRatios[i] < BILLS_EXTENSION_LIMIT &&
@@ -2971,16 +2950,7 @@ void CAutomobile::ProcessBuoyancy() {
         vecWheelPos = m_aWheelColPoints[i].GetPosition() +
                       0.3f * GetMatrix().GetUp() - GetPosition();
         vecWheelSpeed = GetSpeed(vecWheelPos);
-        // the rest of the loop body (splash particles, using fTemp and radius)
-        // left no code
-        {
-          // A stand-in for code the PC binary proves was there and neither
-          // binary's text recovers (was FAKEMATCH #2552), accepted on class K's
-          // footing (#3296, 2026-11-20): a block of its own with an
-          // address-taken local is needed (see above); the local's name and
-          // initialiser are guesses
-          CVector vecSplash(0.0f, 0.0f, 0.0f);
-        }
+        // the rest of the loop body (splash particles) left no code
       }
     }
   }
@@ -4513,14 +4483,7 @@ void CAutomobile::ProcessSwingingDoor(int32 index, eDoors DoorID) {
         Status == DT_DOOR_BASHED_AND_SWINGING_FREE) {
       CMatrix matrix(RwFrameGetMatrix(m_aCarNodes[index]), false);
       CVector posn(matrix.GetTranslate());
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1640).
-      // Android's {0.0f, 0.0f, 0.0f} gives the same three stores, but the last
-      // DotProduct then loads m_vecMoveSpeed.x after the forward vector's x,
-      // where the original loads it first
-      float orien[3];
-      orien[0] = 0.0f;
-      orien[1] = 0.0f;
-      orien[2] = 0.0f;
+      float orien[3] = {0.0f, 0.0f, 0.0f};
 
       if (DoorID == BONNET &&
           (Door[BONNET].m_nDirn & DOOR_DIRN_MASK) == DOOR_DIRN_POS_Y) {
@@ -6134,13 +6097,6 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum) {
     CVehicle::m_nLastControlInput = 0;
   }
 
-  // An (RV) form (was FAKEMATCH #3464): libGTASA's DWARF has CMaths::Clamp
-  // inlined here (8424, Android's `CMaths::Clamp(fSteer, -1.0f, 1.0f)`), whose
-  // rows test the minimum first; PC's bytes test the maximum first. PC never
-  // called Clamp: cl 13 writes out every inline a unit calls and LINK keeps one
-  // copy, and the original's .text has no Clamp body (cl's is 45 bytes, `fld
-  // val; fcomp minval; ...`), where CMaths::Min (404330) and Max (420800) have
-  // theirs (fmv)
   fSteer = CMaths::Max(-1.0f, CMaths::Min(1.0f, fSteer));
 
   Forwardness = (CPad::GetPad(CtrlNum)->GetAccelerate() -
@@ -8464,21 +8420,7 @@ void CAutomobile::ProcessSuspension() {
   if (fRoll != -1111.1f) {
     CVector vecTempRight =
         CrossProduct(GetMatrix().GetForward(), CVector(0.0f, 0.0f, 1.0f));
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1985).
-    // stands in for Android's `DotProduct(GetMatrix().GetRight(),
-    // vecTempRight)`, written out as an inlined call's expansion (its two
-    // references in a block of their own) without the parentheses round
-    // Vector.h's return: with them the rhino's wheel loop loads aWheelRatios[i]
-    // before m_fLineLength[i] in -aWheelRatios[i] * m_fLineLength[i], where the
-    // original loads the member first; an unbracketed inline of its own would
-    // leave a copy the original lacks. The rest is Android's text: the DWARF's
-    // bRealWheel (11352) and GetMatrix() in fForwardSpeed
-    float fDot;
-    {
-      const CVector &v1 = GetMatrix().GetRight();
-      const CVector &v2 = vecTempRight;
-      fDot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z;
-    }
+    float fDot = DotProduct(GetMatrix().GetRight(), vecTempRight);
     if (CMaths::Abs(fDot) < 0.6f) {
       CVector vecRollForce =
           fRollForce * fRoll * m_fTurnMass * GetMatrix().GetUp();

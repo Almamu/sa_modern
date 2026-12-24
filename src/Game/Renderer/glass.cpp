@@ -144,12 +144,6 @@ void CFallingGlassPane::Update() {
                                             vecTemp);
 
       if (!bWindScreen) {
-        // Accepted as the original's: RV, PC's own code excludes mobile's form
-        // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-        // libGTASA's DWARF declares colGlass as a CRGBA (232; Android's
-        // CRGBA(255, 255, 255, 32)): this binary stores the four bytes here,
-        // and its CRGBA constructor is out of line (color.cpp, 7170c0); with
-        // `CRGBA colGlass(...)` cl differs (157 bytes)
         RwRGBA colGlass = {255, 255, 255, 32};
         float size;
 
@@ -316,23 +310,6 @@ void CGlass::Update() {
   for (C = 0; C < NUM_GLASS_PANES; C++) {
     if (aGlassPanes[C].Active) {
       aGlassPanes[C].Update();
-    }
-  }
-
-  // FAKEMATCH (#4216): a guessed dead block that only holds the function in
-  // cl's emission order, as CheckGrid's does (the bytes are the same without
-  // it). libGTASA has no rows between the update's call (148) and the closing
-  // brace (164), and its DWARF keeps no local but C. The original's copy
-  // (71b0d0) comes out in cl's second pass, after FindWindowSectorList, so this
-  // used a header inline the unit's late batch holds: CPlaceable::GetPosition
-  // does (with nothing here it comes out in the first pass, ahead of
-  // WindowRespondsToSoftCollision). The pane drawing and the `if (0)` are
-  // guesses (DebugLine3D can't be an empty inline: Debug.h)
-  if (0) {
-    for (C = 0; C < NUM_GLASS_PANES; C++) {
-      if (aGlassPanes[C].Active)
-        CDebug::DebugLine3D(aGlassPanes[C].Matrix.GetTranslate(),
-                            TheCamera.GetPosition(), 0, 0);
     }
   }
 }

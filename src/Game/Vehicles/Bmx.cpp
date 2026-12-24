@@ -1055,13 +1055,3 @@ void CBmx::PreRender() {
     matrix.UpdateRW();
   }
 }
-
-// FAKEMATCH (#4396): libGTASA's DWARF has these two bodies in class (Bmx.h:42
-// and :45, decl_line and rows alike). Defined here, out of class and after
-// GetFrameOffset (the unit's last first-pass function), cl writes them where
-// the original has them (6c0550/6c0560, ahead of the waiting `??_G`); in class,
-// nothing in their bodies can hold them, and they go with the constructor's
-// vtable group (nof, #3750 7253436349).
-float CBmx::FindWheelWidth(bool bRear) { return 0.07f; }
-
-void CBmx::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {}
