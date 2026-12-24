@@ -853,6 +853,9 @@ void Render2dStuff() {
   CHud::Draw();
 
   CSprite2d::ClearHudAnchor();
+  // not PC's: gtasamf's mods' notifications (thirdparty/gtasamf), after the HUD;
+  // on retail PC an after-hook on CHud::Draw
+  gtasamf_embed_after_hud_draw(RsGlobal.screenWidth, RsGlobal.screenHeight);
   CSpecialFX::Render2DFXs();
   CUserDisplay::OnscnTimer.ProcessForDisplay();
   CMessages::Display(true);

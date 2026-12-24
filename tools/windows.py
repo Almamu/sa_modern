@@ -253,9 +253,11 @@ def build(args):
         source = os.path.join(ROOT, *unit.path.split("/"))
         # by project too: rq_gles2's and rq_vulkan's RQBackendTable.cpp are two objects
         options = unit_options(toolchain, unit, extra_includes)
-        # the units that call gtasamf: its header (osw.cpp starts it; the menu and the pads call its UI, spec 005)
+        # the units that call gtasamf: its header (osw.cpp starts it; the menu and the pads call its UI, spec 005;
+        # the game loop and the game table serve its mods, spec 006)
         if unit.path.endswith(("src/Game/win/osw.cpp", "src/Game/Core/Main.cpp", "src/Game/Core/Pad.cpp",
-                               "src/Game/Core/GtasamfUi.cpp")):
+                               "src/Game/Core/GtasamfUi.cpp", "src/Game/Core/Game.cpp",
+                               "src/Game/Core/GtasamfGame.cpp")):
             options.includes.append(os.path.join(ROOT, "thirdparty", "gtasamf", "include"))
         # and the build's version and commit for its declared identity
         if unit.path.endswith("src/Game/win/osw.cpp"):

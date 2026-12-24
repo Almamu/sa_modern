@@ -304,6 +304,7 @@
     <ClCompile Include="..\..\src\Game\Core\LoadMonitor.cpp" />
     <ClCompile Include="..\..\src\Game\Core\localisation.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Main.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\GtasamfGame.cpp" />
     <ClCompile Include="..\..\src\Game\Core\GtasamfUi.cpp" />
     <ClCompile Include="..\..\src\Game\Core\MapStats.cpp" />
     <ClCompile Include="..\..\src\Game\Core\ModelIndices.cpp" />
@@ -738,6 +739,7 @@
     <ClInclude Include="..\..\src\Game\Core\LoadMonitor.h" />
     <ClInclude Include="..\..\src\Game\Core\localisation.h" />
     <ClInclude Include="..\..\src\Game\Core\Main.h" />
+    <ClInclude Include="..\..\src\Game\Core\GtasamfGame.h" />
     <ClInclude Include="..\..\src\Game\Core\GtasamfUi.h" />
     <ClInclude Include="..\..\src\Game\Core\ModelIds.h" />
     <ClInclude Include="..\..\src\Game\Core\ModelIndices.h" />

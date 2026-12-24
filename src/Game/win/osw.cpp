@@ -37,6 +37,7 @@
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
 #include "../Core/GtasamfUi.h"
+#include "../Core/GtasamfGame.h"
 #include "../Core/UserSettings.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/loadingscreen.h"
@@ -4384,7 +4385,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
                                       NULL,
                                       GtasamfLog,
                                       NULL,
-                                      GtasamfRwTable()};
+                                      GtasamfRwTable(),
+                                      GtasamfGameTable()};
     gtasamf_embed_start(&gtasamfHost);
   }
 
