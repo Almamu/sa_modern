@@ -55,7 +55,7 @@ bool CAnimBlendAssociation::UpdateTime(float fTimeStep,
         if (m_cbType == ABCB_FINISH) {
           m_cbType = ABCB_NONE;
           m_cb(this, m_pCBData);
-          SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+          SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
         }
       }
     }
@@ -79,9 +79,9 @@ bool CAnimBlendAssociation::UpdateBlend(float fTimeStep) {
         if (m_cbType == ABCB_DELETE || m_cbType == ABCB_FINISH) {
           m_cb(this, m_pCBData);
           if (m_cbType == ABCB_DELETE)
-            SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+            SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
           else
-            SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, NULL);
+            SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
         }
         delete this;
         return false;
@@ -150,7 +150,7 @@ void RpAnimBlendClumpUpdateAnimations(RpClump *pClump, float fTimeStep,
   gpAnimBlendClump = pAnimBlendClump;
 
   ListLink *pList = pAnimBlendClump->GetList()->pNext;
-  if (pList == NULL)
+  if (pList == nullptr)
     return;
 
   animBlendUpdateData.includePartial = FALSE;
@@ -185,7 +185,7 @@ void RpAnimBlendClumpUpdateAnimations(RpClump *pClump, float fTimeStep,
       pAssociation->UpdateTimeStep(fTimeStep, blendSum / averageTime);
   }
 
-  animBlendUpdateData.apAnimBlendNodeArrays[index] = NULL;
+  animBlendUpdateData.apAnimBlendNodeArrays[index] = nullptr;
 
   pAnimBlendClump->GetFrameDataArray()[0].Flags |= ANIMFRAME_UPDATED;
   bool bWasntOnScreen = (pAnimBlendClump->GetFrameDataArray()[0].Flags &
@@ -1108,5 +1108,5 @@ CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump) {
     if (pAnimBlendClump->m_list.pNext)
       return ANIMBLENDASSOC_FROM_LINK(pAnimBlendClump->m_list.pNext);
   }
-  return NULL;
+  return nullptr;
 }

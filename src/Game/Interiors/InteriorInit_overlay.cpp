@@ -33,7 +33,7 @@ bool8 InteriorManager_c::Init() {
 
   g_furnitureMan.Init();
 
-  m_pEntryExit = NULL;
+  m_pEntryExit = nullptr;
 
   m_numStealInfosIds = 0;
   m_numStealableObjects = 0;
@@ -71,7 +71,7 @@ void FurnitureManager_c::LoadFurniture() {
   int32 groupId = -1;
   int32 subGroupId = -1;
 
-  while ((pLine = CFileLoader::LoadLine(fileId)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fileId)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
