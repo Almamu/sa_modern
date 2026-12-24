@@ -46,6 +46,7 @@
 #include "../Task/TaskSecondary.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
+#include "../Vehicles/Heli.h"  // #5807: PickVariedCar walks the vehicle pool, whose storage is sized by CHeli
 #include "CivilianPed.h"
 #include "EmergencyPed.h"
 #include "PedAttractor.h"
