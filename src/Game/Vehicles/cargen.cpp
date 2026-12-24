@@ -243,7 +243,7 @@ void CCarGenerator::DoInternalProcessing() {
       TestCoors.z += 1.0f;
     ZFound = CWorld::ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint,
                                          TestEntity, true, false, false, false,
-                                         false, false, NULL);
+                                         false, false, nullptr);
     if (!ZFound)
       return;
 
@@ -376,7 +376,7 @@ void CCarGenerator::DoInternalProcessing() {
       pPed->AttachPedToEntity(pNewVehicle, vecHotDogPedOffset, 3, 0.0f,
                               WEAPONTYPE_UNARMED);
       CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(
-          pPed, CScriptsForBrains::PED_STREAMED, NULL);
+          pPed, CScriptsForBrains::PED_STREAMED, nullptr);
     }
   }
 

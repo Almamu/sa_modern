@@ -12,7 +12,7 @@ void CAEPedWeaponAudioEntity::AddAudioEvent(tAudioEvent AudioEvent) {
     return;
   }
 
-  if (m_pParentPed == NULL)
+  if (m_pParentPed == nullptr)
     return;
 
   CWeapon *pWeapon = m_pParentPed->GetWeapon();
@@ -49,7 +49,7 @@ void CAEPedWeaponAudioEntity::Initialise(CEntity *pPed) {
 
 void CAEPedWeaponAudioEntity::Terminate() {
   m_bInitialised = false;
-  m_pParentPed = NULL;
+  m_pParentPed = nullptr;
   CAEWeaponAudioEntity::Terminate();
 }
 

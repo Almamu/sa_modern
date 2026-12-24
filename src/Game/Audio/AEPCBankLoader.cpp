@@ -43,7 +43,7 @@ void CAEBankLoader::InitialiseBankRequests() {
     m_aRequests[i].Bank = -1;
     m_aRequests[i].BankSlot = -1;
     m_aRequests[i].Sound = -1;
-    m_aRequests[i].pBankSlot = NULL;
+    m_aRequests[i].pBankSlot = nullptr;
     m_aRequests[i].Status = BANK_REQUEST_FREE;
   }
 
@@ -82,7 +82,7 @@ Bool8 CAEBankLoader::LoadBankLookupFile() {
 
   if (dwFileSize != dwBytesRead) {
     delete[] m_pBankLookupData;
-    m_pBankLookupData = NULL;
+    m_pBankLookupData = nullptr;
     CFileMgr::CloseFile(hFile);
     return false;
   }
@@ -116,7 +116,7 @@ Bool8 CAEBankLoader::LoadSFXPakLookupFile() {
 
   if (dwFileSize != dwBytesRead) {
     delete[] m_pSfxPakLookupData;
-    m_pSfxPakLookupData = NULL;
+    m_pSfxPakLookupData = nullptr;
     return false;
   }
 
@@ -141,18 +141,18 @@ Bool8 CAEBankLoader::LoadSFXPakLookupFile() {
   }
 
   delete[] m_pSfxPakLookupData;
-  m_pSfxPakLookupData = NULL;
+  m_pSfxPakLookupData = nullptr;
 
   return true;
 }
 
 char *CAEBankLoader::GetBankSlotBuffer(UInt16 BankSlotID, UInt32 *pNumBytes) {
   if (!m_bInitialised)
-    return NULL;
+    return nullptr;
 
   if (BankSlotID >= m_nBankSlotCount) {
     *pNumBytes = 0;
-    return NULL;
+    return nullptr;
   }
 
   *pNumBytes = m_pBankSlotData[BankSlotID].NumBytes;
@@ -195,7 +195,7 @@ void CAEBankLoader::readAudioStreams() {
         pRequest->Bank = -1;
         pRequest->BankSlot = -1;
         pRequest->Sound = -1;
-        pRequest->pBuffer = NULL;
+        pRequest->pBuffer = nullptr;
         pRequest->Status = BANK_REQUEST_FREE;
         m_nNumRequests--;
         if (m_nOldestRequest == i)
@@ -218,7 +218,7 @@ void CAEBankLoader::readAudioStreams() {
           pRequest->Bank = -1;
           pRequest->BankSlot = -1;
           pRequest->Sound = -1;
-          pRequest->pBuffer = NULL;
+          pRequest->pBuffer = nullptr;
           pRequest->Status = BANK_REQUEST_FREE;
           m_nNumRequests--;
         } else {
@@ -288,10 +288,10 @@ void CAEBankLoader::readAudioStreams() {
 
 tBankLookup *CAEBankLoader::GetBankLookup(UInt16 BankID) {
   if (!m_bInitialised)
-    return NULL;
+    return nullptr;
 
   if (BankID >= m_nBankCount)
-    return NULL;
+    return nullptr;
 
   return &m_pBankLookupData[BankID];
 }
@@ -322,7 +322,7 @@ bool CAEMP3BankLoader::GetSoundBankLoadingStatus(UInt16 BankID,
 void *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID,
                                        UInt32 *pNumBytes, UInt16 *pFrequency) {
   if (!m_bInitialised)
-    return NULL;
+    return nullptr;
 
   short Bank = m_pBankSlotData[BankSlotID].Bank;
 
@@ -331,7 +331,7 @@ void *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID,
        m_pBankSlotData[BankSlotID].NumSounds <= SoundID) ||
       (m_pBankSlotData[BankSlotID].NumSounds == -1 &&
        m_aBankSlotSounds[BankSlotID] != SoundID))
-    return NULL;
+    return nullptr;
 
   if ((SoundID < SFX_BANK_MAX_SOUNDS &&
        m_pBankSlotData[BankSlotID].NumSounds == -1) ||
@@ -455,7 +455,7 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
 
   m_pBankSlotData = new tBankSlot[m_nBankSlotCount];
 
-  if (m_pBankSlotData == NULL) {
+  if (m_pBankSlotData == nullptr) {
     CFileMgr::CloseFile(hFile);
     return false;
   }
@@ -465,7 +465,7 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
   if (dwFileSize - 2 != dwBytesRead) {
     CFileMgr::CloseFile(hFile);
     delete[] m_pBankSlotData;
-    m_pBankSlotData = NULL;
+    m_pBankSlotData = nullptr;
     return false;
   }
 

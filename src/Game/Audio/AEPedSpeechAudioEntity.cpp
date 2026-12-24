@@ -301,7 +301,7 @@ void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound,
       s_bAPlayerSpeaking = false;
     s_PedSpeechSlots[m_PedSpeechSlotID].Initialise();
 
-    m_pSound = NULL;
+    m_pSound = nullptr;
     m_SoundID = -1;
     m_BankID = -1;
 
@@ -496,7 +496,7 @@ void CAEPedSpeechAudioEntity::ReleasePlayerConversation() {
       false);
 
   s_bPlayerConversationHappening = false;
-  s_pPlayerConversationPed = NULL;
+  s_pPlayerConversationPed = nullptr;
   s_pConversationPedSlot1 = -1;
 }
 
@@ -828,7 +828,7 @@ void CAEPedSpeechAudioEntity::Initialise(CEntity *pPed) {
   Int16 i;
 
   m_pGameEntity = pPed;
-  m_pSound = NULL;
+  m_pSound = nullptr;
   m_fEventVolume = AE_VOLUME_SILENT;
   m_LastUsedGlobalSpeechContext = -1;
   m_bFemale = false;
@@ -896,7 +896,7 @@ void CAEPedSpeechAudioEntity::StopCurrentSpeech() {
   case SPEECH_SLOT_PLAYING:
     if (m_pSound)
       m_pSound->StopSoundAndForget();
-    m_pSound = NULL;
+    m_pSound = nullptr;
     break;
   }
 
@@ -1405,7 +1405,7 @@ void CAEPedlessSpeechAudioEntity::UpdateParameters(CAESound *pSound,
   if (PlayTime == -1) {
     m_bPlayingSpeech = false;
     s_PedSpeechSlots[m_PedSpeechSlotID].Initialise();
-    m_pSound = NULL;
+    m_pSound = nullptr;
     m_SoundID = -1;
     m_BankID = -1;
     m_PedSpeechSlotID = -1;
@@ -1424,9 +1424,9 @@ void CAEPedlessSpeechAudioEntity::UpdateParameters(CAESound *pSound,
 void CAEPedlessSpeechAudioEntity::Initialise() {
   Int16 i;
 
-  m_pGameEntity = NULL;
-  m_pEntityAttachedTo = NULL;
-  m_pSound = NULL;
+  m_pGameEntity = nullptr;
+  m_pEntityAttachedTo = nullptr;
+  m_pSound = nullptr;
   m_fEventVolume = AE_VOLUME_SILENT;
   m_LastUsedGlobalSpeechContext = -1;
 
@@ -1460,7 +1460,7 @@ void CAEPedlessSpeechAudioEntity::StopCurrentSpeech() {
   case SPEECH_SLOT_PLAYING:
     if (m_pSound)
       m_pSound->StopSoundAndForget();
-    m_pSound = NULL;
+    m_pSound = nullptr;
     break;
   }
 
@@ -1475,9 +1475,9 @@ CAEPedSpeechAudioEntity::CAEPedSpeechAudioEntity() {
   m_bPlayingSpeech = false;
   m_bSpeechDisabled = false;
   m_bSpeechDisabledForScriptSpeech = false;
-  m_pGameEntity = NULL;
+  m_pGameEntity = nullptr;
 
-  m_pSound = NULL;
+  m_pSound = nullptr;
   m_SoundID = -1;
   m_BankID = -1;
   m_PedSpeechSlotID = -1;
@@ -1640,8 +1640,8 @@ void CAEPedSpeechAudioEntity::ReleasePedConversation() {
   s_PedSpeechSlots[s_pConversationPedSlot2].Initialise();
 
   s_bPedConversationHappening = false;
-  s_pConversationPed1 = NULL;
-  s_pConversationPed2 = NULL;
+  s_pConversationPed1 = nullptr;
+  s_pConversationPed2 = nullptr;
   s_pConversationPedSlot1 = -1;
   s_pConversationPedSlot2 = -1;
 }
@@ -1810,7 +1810,7 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood() {
 void CAEPedSpeechAudioEntity::Terminate() {
   StopCurrentSpeech();
 
-  m_pGameEntity = NULL;
+  m_pGameEntity = nullptr;
 
   b_Initialised = false;
   m_PedType = -1;
@@ -1820,7 +1820,7 @@ void CAEPedSpeechAudioEntity::Terminate() {
   m_bSpeechDisabled = false;
   m_bSpeechDisabledForScriptSpeech = false;
 
-  m_pSound = NULL;
+  m_pSound = nullptr;
   m_SoundID = -1;
   m_BankID = -1;
   m_PedSpeechSlotID = -1;
@@ -2278,7 +2278,7 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(
 
   if (m_pEntityAttachedTo) {
     m_pEntityAttachedTo->CleanUpOldReference(&m_pEntityAttachedTo);
-    m_pEntityAttachedTo = NULL;
+    m_pEntityAttachedTo = nullptr;
   }
 
   m_pEntityAttachedTo = pEntityAttachedTo;
@@ -2301,7 +2301,7 @@ Int16 CAEPedlessSpeechAudioEntity::AddSayEvent(
 void CAEPedlessSpeechAudioEntity::Terminate() {
   StopCurrentSpeech();
 
-  m_pGameEntity = NULL;
+  m_pGameEntity = nullptr;
 
   b_Initialised = false;
   m_PedType = -1;
@@ -2310,7 +2310,7 @@ void CAEPedlessSpeechAudioEntity::Terminate() {
   m_bSpeechDisabled = false;
   m_bSpeechDisabledForScriptSpeech = false;
 
-  m_pSound = NULL;
+  m_pSound = nullptr;
   m_SoundID = -1;
   m_BankID = -1;
   m_PedSpeechSlotID = -1;
@@ -2318,7 +2318,7 @@ void CAEPedlessSpeechAudioEntity::Terminate() {
 
   if (m_pEntityAttachedTo) {
     m_pEntityAttachedTo->CleanUpOldReference(&m_pEntityAttachedTo);
-    m_pEntityAttachedTo = NULL;
+    m_pEntityAttachedTo = nullptr;
   }
 }
 
@@ -2363,7 +2363,7 @@ void CAEPedlessSpeechAudioEntity::PlayLoadedSound() {
   if (m_pEntityAttachedTo) {
     ScratchSound.RegisterWithPhysicalEntity(m_pEntityAttachedTo);
     m_pEntityAttachedTo->CleanUpOldReference(&m_pEntityAttachedTo);
-    m_pEntityAttachedTo = NULL;
+    m_pEntityAttachedTo = nullptr;
   }
 
   m_pSound = AESoundManager.RequestNewSound(&ScratchSound);

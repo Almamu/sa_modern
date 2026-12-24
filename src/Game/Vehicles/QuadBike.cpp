@@ -250,7 +250,7 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags) {
       SetBrakePedal(1.0f);
       SetGasPedal(0.0f);
     } else {
-      CPad *pPad = NULL;
+      CPad *pPad = nullptr;
 
       if (pDriver && pDriver->IsPlayer()) {
         ProcessControlInputs(((CPlayerPed *)pDriver)->m_nPedType);

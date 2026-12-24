@@ -32,7 +32,7 @@ bool CAEStreamThread::Initialise(CAEStreamingChannel *pStreamingChannel) {
   m_trackLengthMs = pStreamingChannel->GetLength();
 
   m_thread =
-      CreateThread(NULL, 0, MainLoop, this, CREATE_SUSPENDED, &m_threadID);
+      CreateThread(nullptr, 0, MainLoop, this, CREATE_SUSPENDED, &m_threadID);
   SetThreadPriority(m_thread, THREAD_PRIORITY_NORMAL);
   InitializeCriticalSection(&m_mutex);
 
@@ -139,7 +139,7 @@ void CAEStreamThread::Service() {
   int NextTrackID;
   char TrackFlags;
   bool bUserTrack, bUserNextTrack;
-  CAEStreamingDecoder *nextTrack = NULL, *track;
+  CAEStreamingDecoder *nextTrack = nullptr, *track;
 
   m_pStreamingChannel->UpdatePlayTime();
 
@@ -178,10 +178,10 @@ void CAEStreamThread::Service() {
 
     if (nextTrack && !nextTrack->Initialise()) {
       delete nextTrack;
-      nextTrack = NULL;
+      nextTrack = nullptr;
     }
   } else
-    m_pStreamingChannel->SetNextStream(NULL);
+    m_pStreamingChannel->SetNextStream(nullptr);
 
   if (NextTrackID != -1 &&
       m_pStreamingChannel->GetPlayingTrackID() == TrackID) {
@@ -212,13 +212,13 @@ void CAEStreamThread::Service() {
       if (nextTrack)
         m_pStreamingChannel->SetNextStream(nextTrack);
       else
-        m_pStreamingChannel->SetNextStream(NULL);
+        m_pStreamingChannel->SetNextStream(nullptr);
 
       m_pStreamingChannel->PrepareStream(track, TrackFlags, true);
       m_bInvalidTrack = false;
     } else {
       delete track;
-      m_pStreamingChannel->SetNextStream(NULL);
+      m_pStreamingChannel->SetNextStream(nullptr);
 
       if (nextTrack) {
         m_pStreamingChannel->PrepareStream(nextTrack, TrackFlags, true);

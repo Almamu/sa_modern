@@ -6,15 +6,15 @@
 // doesn't include). Real name unknown: Android has the literal
 #define AE_NUM_VIRTUAL_CHANNELS 300 // real name unknown
 
-typedef struct {
+using tVirtualChannelSettings = struct {
   short BankSlotIDs[AE_NUM_VIRTUAL_CHANNELS];
   short SoundIDs[AE_NUM_VIRTUAL_CHANNELS];
-} tVirtualChannelSettings;
+};
 
-typedef struct {
+using tBeatInfoBeat = struct {
   int Time;
   int Type;
-} tBeatInfoBeat;
+};
 
 // the beats around the current one that GetBeatInfo gives: BEAT_WINDOW_HALF
 // before it (the last at BEAT_WINDOW_HALF - 1) and BEAT_WINDOW_HALF from it on.
@@ -22,9 +22,9 @@ typedef struct {
 #define BEAT_WINDOW_HALF 10                     // real name unknown
 #define BEAT_WINDOW_SIZE (BEAT_WINDOW_HALF * 2) // real name unknown
 
-typedef struct {
+using tBeatInfo = struct {
   tBeatInfoBeat BeatWindow[BEAT_WINDOW_SIZE];
   int bBeatInfoPresent;
   int BeatTypeThisFrame;
   int BeatNumber;
-} tBeatInfo;
+};

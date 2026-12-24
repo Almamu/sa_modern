@@ -31,7 +31,7 @@ static const float GAME_AIR_RESISTANCE_MASS =
 // the game's scale with 1 / mass. Real name unknown: Android has the literal
 #define HANDLING_COLLISION_DAMAGE_MASS 2000.0f // real name unknown
 
-typedef enum {
+using tVehicleType = enum {
   VT_LANDSTAL,
   VT_BRAVURA,
   VT_BUFFALO,
@@ -243,7 +243,7 @@ typedef enum {
   VT_RCGOBLIN,
   VT_RCRAIDER,
   VT_MAX,
-} tVehicleType;
+};
 
 // handlingMgr.cpp's: handling.cfg's vehicle names
 extern char VehicleNames[VT_MAX][MAX_KEYWORD_LENGTH];
@@ -257,12 +257,12 @@ enum {
   RT_MAX,
 };
 
-typedef enum {
+using tWheelState = enum {
   WS_ROLLING,
   WS_SPINNING,
   WS_SKIDDING,
   WS_LOCKED,
-} tWheelState;
+};
 
 enum VehHandlingFlags {
   HF_1GEAR_BOOST = 1,

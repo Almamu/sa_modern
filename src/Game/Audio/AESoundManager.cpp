@@ -28,7 +28,7 @@ CAESound::CAESound(Int16 BankSlotID, Int16 SoundID,
   m_BankSlotID = BankSlotID;
   m_SoundID = SoundID;
   m_pAudioEntity = pAudioEntity;
-  m_pPhysicalEntity = NULL;
+  m_pPhysicalEntity = nullptr;
 
   m_ClientVariable = -1.0f;
   m_AudioEvent = -1;
@@ -85,7 +85,7 @@ CAESound::CAESound(CAESound &CS) {
   m_fHeadroom = CS.m_fHeadroom;
   m_nLength = CS.m_nLength;
 
-  m_pPhysicalEntity = NULL;
+  m_pPhysicalEntity = nullptr;
 
   if (CS.GetpPhysicalEntity()) {
     m_pPhysicalEntity = CS.GetpPhysicalEntity();
@@ -131,7 +131,7 @@ CAESound &CAESound::operator=(CAESound &CS) {
   m_fHeadroom = CS.m_fHeadroom;
   m_nLength = CS.m_nLength;
 
-  m_pPhysicalEntity = NULL;
+  m_pPhysicalEntity = nullptr;
 
   if (CS.GetpPhysicalEntity()) {
     m_pPhysicalEntity = CS.GetpPhysicalEntity();
@@ -228,7 +228,7 @@ void CAESound::RegisterWithPhysicalEntity(CEntity *pPhysicalEntity) {
 void CAESound::UnregisterWithPhysicalEntity() {
   if (m_pPhysicalEntity) {
     m_pPhysicalEntity->CleanUpOldReference(&m_pPhysicalEntity);
-    m_pPhysicalEntity = NULL;
+    m_pPhysicalEntity = nullptr;
   }
 }
 
@@ -240,7 +240,7 @@ void CAESound::StopSound() {
 void CAESound::StopSoundAndForget() {
   SetRequestedStopped(TRUE);
   SetIndividualEnvironment(SOUND_REQUEST_UPDATES, FALSE);
-  m_pAudioEntity = NULL;
+  m_pAudioEntity = nullptr;
   UnregisterWithPhysicalEntity();
 }
 
@@ -541,9 +541,9 @@ void CAESoundManager::Terminate() {
   delete[] m_ChannelPosition;
   delete[] m_PrioritisedSoundList;
 
-  m_PhysicallyPlayingSoundList = NULL;
-  m_ChannelPosition = NULL;
-  m_PrioritisedSoundList = NULL;
+  m_PhysicallyPlayingSoundList = nullptr;
+  m_ChannelPosition = nullptr;
+  m_PrioritisedSoundList = nullptr;
 }
 
 void CAESoundManager::Reset() {
@@ -884,7 +884,7 @@ CAESound *CAESoundManager::RequestNewSound(CAESound *pRequestedSound) {
   if (i < MAX_VIRTUAL_SOUNDS)
     return &m_VirtuallyPlayingSoundList[i];
 
-  return NULL;
+  return nullptr;
 }
 
 Int16 CAESoundManager::AreSoundsPlayingInBankSlot(Int16 BankSlotID) {
