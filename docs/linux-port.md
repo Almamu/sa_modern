@@ -894,6 +894,35 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
     same scene, Antialiasing 4x, FXAA): D3D9 98.5 / 100 / 34.6 / 13.7 fps at 0.5 / 1 / 2 / 4 (4 with fewer samples:
     4 didn't fit half its texture memory), GL 30.9 and Vulkan 33.3 at 2 (Vulkan 90.1 at 1). The Mac (M4 Pro,
     Metal, windowed at 4112x2500): 119.9 / 120.1 / 69.4 fps at 1 / 0.5 / 2.
+- <a id="screenshots"></a>**F12's screenshots** (#5829; the user's request, 2026-12-24: "we should add a screenshot in
+  the render resolution (or screen resolution) to F12 so players can take screenshots"; the resolution the larger of
+  the two). Not PC's: PC had `RwGrabScreen` (Main.cpp, the front buffer to a BMP), which nothing called.
+  `src/Game/Core/Screenshot.cpp`, every platform and renderer:
+  - **The key:** event.cpp's `HandleKeyDown` asks for one when F12 goes down (not at its repeats); the key still goes
+    to `CPad` as before. A test pad's `key F12 1` presses it.
+  - **The frame:** the next frame (Idle's or FrontendIdle's `ScreenshotBeginFrame`) is the screenshot's. The renderer
+    reads it at its swap (`_rwOpenGLRasterShowRaster` queues `rqScreenshot`; D3D9's `_rwD3D9RasterShowRaster`), after
+    the HUD, the menus, the fade and the text, before Render Scale's scene ends. A loading screen's frame takes it at
+    its swap too.
+  - **Its size:** at Render Scale 1 or below, the back buffer's (the screen's resolution, the Resolution setting's or a
+    window's client area; no borders or letterbox bars). Above 1, the frame keeps the scene open to its end (Idle skips
+    `PortRenderScaleEndScene`, a menu's frame opens one), so `Render2dStuff`, the menus and the text are drawn into the
+    scene at its size, as crisp as the scene (the backends already take the 2D vertices, viewports and scissors at the
+    target's scale), and the swap reads the scene, then ends it: that frame's own picture on screen is the scene with its
+    HUD filtered down, which looks the same.
+  - **What it is:** the backends draw the read buffer through the swap's own pass (the gamma ramp of the brightness,
+    FXAA, Smooth Gradients' dither) at the buffer's size into a target of 8 bits a channel (GL: a renderbuffer through
+    `BlitThroughRamp`; Vulkan: an image of the swapchain's format with the present pipelines; Metal: a texture of the
+    layer's format), and read it back (the render queue's thread waits for the GPU once). D3D9 reads the scene's target
+    or the back buffer after Smooth Gradients' pass (resolved when multisampled, through a system-memory copy); its
+    brightness is the device's gamma ramp, on the display in full screen and nowhere in a window, so in full screen the
+    ramp goes to the writer to apply. The image is opaque RGB.
+  - **The file:** `Screenshots/gta-sa_YYYY-MM-DD_HH-MM-SS.png` in the user folder (`PortUserDirectory` on Linux and
+    macOS, `GTASA_USER_DIR` respected; `InitUserDirectories` on Windows), made at once with `fopen`'s `x`, so a second
+    one in the same second, or a file already there, takes `_2`, `_3`.... A thread of its own converts the pixels and
+    writes the PNG (the game's zlib, deflate level 6, each row with Paeth's filter), so the game waits only for the
+    read. The log says `screenshot: WxH saved to <path>`; in play, with no help text up, the help box says
+    `FEC_SSV` ("Screenshot saved:", sa_data_files) and the file's name.
 - **The world's, the atomics' and Im3D's pipelines and the lights** (#4578) are Android's
   `RWMBR/SDK/world/pipe/p2/mbr` (`openglpipe`, `nodeOpenGLAtomicAllInOne`, `nodeOpenGLWorldSectorAllInOne`,
   `opengllights`) and `src/pipe/p2/mbr/nodeOpenGLSubmitNoLight`, copied with their layout (new shims: `world/ba*.h`,
@@ -1201,7 +1230,10 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   bit order (widened where the device doesn't sample them), L8 and LA88 through a swizzle, DXT1/1A/3/5 as BC1 RGB, BC1
   RGBA, BC2 and BC3 (decompressed by `DXTTextureSwizzler` where BC isn't sampled). Samplers are GL's texture parameters
   (wrap, `MM_*` mip filter, anisotropy 2 or 4). Render targets keep their colour in `GENERAL`, sampled there, with a
-  barrier before a texture drawn into is sampled.
+  barrier before a texture drawn into is sampled. The multisampled back buffer (PC's Antialiasing) is the exception:
+  drawn in `COLOR_ATTACHMENT_OPTIMAL` and resolved from `TRANSFER_SRC_OPTIMAL`, because in `GENERAL` RADV keeps a
+  multisampled image's colour compression (FMASK) off and every blend reads and writes all of a pixel's samples (#5826:
+  a screen-covering blended layer at 2560x1440, 4x and 16-bit targets, 0.46 ms in `GENERAL`, 0.12 ms out of it).
 - **Glue:** `glue/rwmbr_os.cpp` is what both backends share (OS layer, start-up, the back buffer's size, screenshots'
   frames, the gamma table, vsync); `glue/rwmbr_gl.cpp` is GL's context, back buffer and swap; Vulkan's are in
   `RQVKDevice.cpp`. `RQCaps` and `RQMaxBones` are `rq/RenderQueue.cpp`'s, set by each backend's `rqInit`.

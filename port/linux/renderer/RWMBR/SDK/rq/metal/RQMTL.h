@@ -93,6 +93,9 @@ unsigned BackSamples();
 // texture side
 void SceneBegin(float scale);
 void SceneEnd();
+// F12's screenshot (#5829): the back buffer as it is (the scene's while it's open) through the swap's pass, to the
+// screenshot's writer
+void Screenshot();
 bool SceneActive();
 float SceneFrameScale();
 void TargetScale(MTLRQRenderTarget *target, float &x, float &y);

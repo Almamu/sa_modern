@@ -209,6 +209,9 @@ void ResolveBack();
 // into the video mode's. SceneFrameScale is the frame's scale as fitted, 1 for none (also after SceneEnd)
 void SceneBegin(float scale);
 void SceneEnd();
+// F12's screenshot (#5829): the back buffer as it is (the scene's while it's open) through the swap's pass, to the
+// screenshot's writer
+void Screenshot();
 bool SceneActive();
 float SceneFrameScale();
 // the target's (the back buffer's for NULL) size over the size the game gave it (the video mode's): its viewports,
