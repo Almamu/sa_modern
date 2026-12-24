@@ -221,7 +221,7 @@ void Interior_c::Lounge_AddTV(int32 wallId, int32 x, int32 y, int32 d) {
     tileX = 1.0f;
     tileY = 1.0f;
     AddInteriorInfo(INTINFO_TV, tileX, tileY, -1, NULL);
-  } else if (wallId == 3) {
+  } else { // wall 3
     tileX = m_box->m_width - 2.0f;
     tileY = m_box->m_depth - 2.0f;
     posX = m_box->m_width - 0.5f;

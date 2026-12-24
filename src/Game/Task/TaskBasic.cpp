@@ -1574,7 +1574,7 @@ CTask *CTaskComplexSunbathe::CreateSubTask(const int iSubTaskType, CPed *pPed) {
       animId = (AnimationId)(ANIM_SUNBATHE_IDLEA_MALE_1 +
                              CGeneral::GetRandomNumberInRange(
                                  0, SUNBATHE_NUM_IDLE_ANIMS));
-    else if (m_SunbatherType == SUNBATHER_FEMALE_1)
+    else // SUNBATHER_FEMALE_1: only these two idle (CreateNextSubTask)
       animId = (AnimationId)(ANIM_SUNBATHE_IDLEA_FEMALE_1 +
                              CGeneral::GetRandomNumberInRange(
                                  0, SUNBATHE_NUM_IDLE_ANIMS));

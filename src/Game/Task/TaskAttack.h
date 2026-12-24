@@ -965,8 +965,8 @@ class CTaskComplexKillPedOnFootMelee : public CTaskComplex {
   float m_fArriveRange;
   float m_fAttackRange;
   float m_fAttackAngle;
-  int m_nAttackPointIndex;
-  uint32 m_nLastAttackTime;
+  [[maybe_unused]] int m_nAttackPointIndex;
+  [[maybe_unused]] uint32 m_nLastAttackTime;
   bool m_bShotFiredByPlayerFlag;
   bool m_bNewTarget;
   int32 m_pauseTimer;
@@ -1093,7 +1093,7 @@ class CTaskComplexDestroyCarMelee : public CTaskComplex {
   float m_fAttackRange;
   float m_fAttackAngle;
   float m_fArriveRange;
-  uint32 m_nLastAttackTime;
+  [[maybe_unused]] uint32 m_nLastAttackTime;
   int32 m_pauseTimer;
 
 public:
@@ -1125,13 +1125,13 @@ class CTaskComplexDestroyCarArmed : public CTaskComplex {
   CVector m_vecTargetPos;
   CVector m_vecToTarget;
   float m_fAttackRange;
-  int32 m_nShootTimer;
+  [[maybe_unused]] int32 m_nShootTimer;
   float m_fArriveRange;
-  uint32 m_nLastAttackTime;
+  [[maybe_unused]] uint32 m_nLastAttackTime;
   float m_fDistanceToTarget;
   float m_fDistanceToAttackPoint;
   bool m_bUsingAttackPoint;
-  int m_nAttackPointIndex;
+  [[maybe_unused]] int m_nAttackPointIndex;
   uint32 m_nDuckingConditions;
   uint32 m_nTimeToDuck;
   uint32 m_nPercentageDuckChance;

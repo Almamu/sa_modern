@@ -141,6 +141,10 @@ void Interior_c::Shop_PlaceFixedUnits() {
     shopKeeperX = Shop_PlaceCounter(false);
   } else if (spaceL >= 6) {
     shopKeeperX = Shop_PlaceCounter(true);
+  } else {
+    // no counter fits beside the door: PC went on to add the counter's and the
+    // shopkeeper's infos at an unset x
+    return;
   }
 
   AddInteriorInfo(INTINFO_SHOP_COUNTER, shopKeeperX, 2.0f, 0, NULL);

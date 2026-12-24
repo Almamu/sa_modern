@@ -81,7 +81,7 @@ bool8 InteriorManager_c::AreAnimsLoaded(int32 groupType) {
     blockIndex = CAnimManager::GetAnimationBlockIndex("int_house");
   else if (groupType == 1)
     blockIndex = CAnimManager::GetAnimationBlockIndex("int_shop");
-  else if (groupType == 2)
+  else // 2: every caller passes 0, 1 or 2
     blockIndex = CAnimManager::GetAnimationBlockIndex("int_office");
 
   CAnimBlock *pAnimBlock = &CAnimManager::ms_aAnimBlocks[blockIndex];

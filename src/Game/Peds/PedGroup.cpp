@@ -2829,8 +2829,7 @@ bool CPedGroupPlacer::PlaceGroup(const ePedType eGroupType,
                                  const int iGroupSize,
                                  const CVector &vLeaderPos,
                                  const int iDefaultTaskAllocatorType) const {
-  bool b; // uninitialised: the original returns whatever its slot holds for an
-          // unknown type
+  bool b = false; // PC returned whatever its slot held for an unknown type
   switch (iDefaultTaskAllocatorType) {
   case CPedGroupDefaultTaskAllocatorTypes::
       DEFAULT_TASK_ALLOCATOR_FOLLOW_ANY_MEANS:
