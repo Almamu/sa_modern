@@ -416,7 +416,14 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre)
                         // takes): written the other way round, jump threading merges this test with line 667's
                         // PC: now > DontUseSmallerRemovalRange (#4427, wrapA): a keep time from before the clock's
                         // wrap past 2^32 ms kept roadblock and set-piece peds on the far range for good
-                        if (CTimer::HasPassedOrUnset(pPed->DontUseSmallerRemovalRange) && !bPedIsOnScreen)
+                        // #5851: or only Keep Traffic When Turning's longer keep holds it, and the player has left it
+                        // behind
+                        if ((CTimer::HasPassedOrUnset(pPed->DontUseSmallerRemovalRange) ||
+                             CCarCtrl::IsKeepLeftBehind(pPed->DontUseSmallerRemovalRange,
+                                                        pPed->GetPedType() == PEDTYPE_COP ? POP_COP_ONSCREEN_KEEP_TIME
+                                                                                          : POP_PED_ONSCREEN_KEEP_TIME,
+                                                        pPed->GetPosition())) &&
+                            !bPedIsOnScreen)
                         {
                             // the Looking* tests are a continuation of the same condition (line 663 starts at the
                             // condition's column, 12)
@@ -433,22 +440,19 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre)
 
                         if (bPedIsOnScreen)
                         {
-                            if (pPed->GetPedType() == PEDTYPE_COP)
-                                pPed->DontUseSmallerRemovalRange =
-                                    CTimer::GetTimeInMilliseconds() + POP_COP_ONSCREEN_KEEP_TIME;
-                            else
-                                pPed->DontUseSmallerRemovalRange =
-                                    CTimer::GetTimeInMilliseconds() + POP_PED_ONSCREEN_KEEP_TIME;
+                            // PC: now + the time, the same at the test below (#5851: Keep Traffic When Turning's)
+                            CCarCtrl::KeepSeenEntity(pPed->DontUseSmallerRemovalRange,
+                                                     pPed->GetPedType() == PEDTYPE_COP ? POP_COP_ONSCREEN_KEEP_TIME
+                                                                                       : POP_PED_ONSCREEN_KEEP_TIME);
                         }
                     }
                     else
                     {
-                        if (pPed->GetPedType() == PEDTYPE_COP)
-                            pPed->DontUseSmallerRemovalRange =
-                                CTimer::GetTimeInMilliseconds() + POP_COP_ONSCREEN_KEEP_TIME;
-                        else
-                            pPed->DontUseSmallerRemovalRange =
-                                CTimer::GetTimeInMilliseconds() + POP_PED_ONSCREEN_KEEP_TIME;
+                        // within 25 m, kept whether on screen or not (the long keep only if it is)
+                        CCarCtrl::KeepSeenEntity(pPed->DontUseSmallerRemovalRange,
+                                                 pPed->GetPedType() == PEDTYPE_COP ? POP_COP_ONSCREEN_KEEP_TIME
+                                                                                   : POP_PED_ONSCREEN_KEEP_TIME,
+                                                 pPed->GetIsOnScreen());
                     }
                 }
 
