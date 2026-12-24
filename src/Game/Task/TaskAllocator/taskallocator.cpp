@@ -268,7 +268,7 @@ CTaskAllocator *CTaskAllocatorPlayerCommandAttack::ProcessGroup(
   CTaskAllocatorAttack::ProcessGroup(pGroupIntelligence);
 
   if (IsFinished(pGroupIntelligence)) {
-    return NULL;
+    return nullptr;
   }
   return this;
 }
@@ -306,9 +306,9 @@ CTaskAllocator *CTaskAllocatorKillThreatsBasic::ProcessGroup(
 
 void CTaskAllocatorKillThreatsBasic::AllocateTasks(
     CPedGroupIntelligence *pGroupIntelligence) {
-  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, NULL);
+  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, nullptr);
   pGroupIntelligence->FlushTasks(pGroupIntelligence->m_secondaryPedTaskPairs,
-                                 NULL);
+                                 nullptr);
 
   CPedGroup *pGroup = pGroupIntelligence->GetPedGroup();
   const CPedGroupMembership &membership = *pGroup->GetGroupMembership();
@@ -364,9 +364,9 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(
 
 void CTaskAllocatorKillThreatsBasicRandomGroup::AllocateTasks(
     CPedGroupIntelligence *pGroupIntelligence) {
-  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, NULL);
+  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, nullptr);
   pGroupIntelligence->FlushTasks(pGroupIntelligence->m_secondaryPedTaskPairs,
-                                 NULL);
+                                 nullptr);
 
   CPedGroup *pGroup = pGroupIntelligence->GetPedGroup();
   const CPedGroupMembership &membership = *pGroup->GetGroupMembership();
@@ -441,7 +441,7 @@ void CTaskAllocatorKillThreatsBasic::ComputeClosestPeds(CPedGroup &group,
   int i, j;
 
   for (i = 0; i < CPedGroupMembership::MAX_NUM_MEMBERS; i++) {
-    ppClosestPeds[i] = NULL;
+    ppClosestPeds[i] = nullptr;
   }
 
   float distances[CPedGroupMembership::MAX_NUM_MEMBERS]
@@ -499,7 +499,7 @@ void CTaskAllocatorKillThreatsBasic::ComputeClosestPeds(CPedGroup &group,
   }
 
   CPed *pPed2 = otherMembership.GetLeader();
-  CPed *pOtherGroupTargetPed = NULL;
+  CPed *pOtherGroupTargetPed = nullptr;
   if (pPed2 && pPed2->IsAlive()) {
     pOtherGroupTargetPed = pPed2;
   } else {
@@ -552,9 +552,9 @@ CTaskAllocator *CTaskAllocatorKillThreatsDriveby::ProcessGroup(
 
 void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
     CPedGroupIntelligence *pGroupIntelligence) {
-  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, NULL);
+  pGroupIntelligence->FlushTasks(pGroupIntelligence->m_pedTaskPairs, nullptr);
   pGroupIntelligence->FlushTasks(pGroupIntelligence->m_secondaryPedTaskPairs,
-                                 NULL);
+                                 nullptr);
 
   CPedGroup *pGroup = pGroupIntelligence->GetPedGroup();
   const CPedGroupMembership &membership = *pGroup->GetGroupMembership();
@@ -585,7 +585,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
             pMember->m_pMyVehicle->pDriver != pMember) {
           if (pMember->m_nPedFlags.bInVehicle) {
             CTaskSimpleGangDriveBy task(
-                pClosestPeds[i], NULL, TASK_ALLOCATOR_DRIVEBY_ABORT_RANGE,
+                pClosestPeds[i], nullptr, TASK_ALLOCATOR_DRIVEBY_ABORT_RANGE,
                 TASK_ALLOCATOR_DRIVEBY_FREQUENCY, DRIVEBY_AI_ALL_DIRN, false);
             pGroupIntelligence->SetEventResponseTask(pMember, true, task, false,
                                                      CTaskSimpleNone(), -1);
@@ -609,7 +609,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
             pMember->m_pMyVehicle->pDriver != pMember) {
           if (pMember->m_nPedFlags.bInVehicle) {
             CTaskSimpleGangDriveBy task(
-                m_pThreatPed, NULL, TASK_ALLOCATOR_DRIVEBY_ABORT_RANGE,
+                m_pThreatPed, nullptr, TASK_ALLOCATOR_DRIVEBY_ABORT_RANGE,
                 TASK_ALLOCATOR_DRIVEBY_FREQUENCY, DRIVEBY_AI_ALL_DIRN, false);
             pGroupIntelligence->SetEventResponseTask(pMember, true, task, false,
                                                      CTaskSimpleNone(), -1);
