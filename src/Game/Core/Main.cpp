@@ -872,8 +872,11 @@ void drawMenu()
                                       RsGlobal.screenHeight + 5),
                                 CRGBA(0, 0, 0, 255));
         }
-        // not PC's: gtasamf's notice and window (GtasamfUi.h), over the whole screen once the menu is drawn: on retail PC
-        // an after-hook on CMenuManager::DrawFrontEnd (drawMenu is inlined there)
+        // not PC's: gtasamf's notice and window (GtasamfUi.h) once the menu is drawn: on retail PC an after-hook on
+        // CMenuManager::DrawFrontEnd (drawMenu is inlined there). They stay in the menu's 4:3 box, which its cursor can't
+        // leave (CMenuManager::UserInput); PC's menu fills the screen, as the whole screen here without the box
+        const int32 menuSide = scale > 1.0f ? (int32)(RsGlobal.screenWidth * (1.0f - 1.0f / scale) * 0.5f) : 0;
+        gtasamf_embed_menu_area(menuSide, 0, RsGlobal.screenWidth - 2 * menuSide, RsGlobal.screenHeight);
         gtasamf_embed_after_draw_menu(1, gGameState);
     }
 }
