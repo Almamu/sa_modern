@@ -397,12 +397,6 @@ void CGame::ReInitGameObjectVariables() {
   CPad::GetPad(1)->Clear(true, true);
 }
 
-// FAKEMATCH (#4398): from here to CanSeeWaterFromCurrArea the definitions are
-// in Android's order (Game.cpp:461-1057), with invented dead references (in
-// TidyUpMemory and DrasticTidyUpMemory; a third was in EmptyGameFunction, gone
-// with it) that hold them the rounds the original's Game.obj shows
-// (53c500..53c830, around the std::vector<const CTask *> instances; tpl, #3750
-// 7258887293). PC's bodies have nothing of their own that could hold them.
 void CGame::ShutDownForRestart() {
   D3DPoolsSetEnabled(0);
 
@@ -830,15 +824,11 @@ bool TidyUpModelInfo2(CEntity *pEntity, bool bQuit) {
 }
 
 void CGame::DrasticTidyUpMemory(bool bWait) {
-  if (0)
-    TidyUpMemory(false, false); // FAKEMATCH (#4398)
   D3DPoolsReleaseTextures(GAME_TIDY_UP_NUM_TEXTURES);
   D3DPoolsReleaseIndexBuffers(GAME_TIDY_UP_NUM_INDEX_BUFFERS);
 }
 
 void CGame::TidyUpMemory(bool bMoveTextures, bool bWait) {
-  if (0)
-    CanSeeOutSideFromCurrArea(); // FAKEMATCH (#4398)
   if (FindPlayerPed(0) && bWait) {
     D3DPoolsReleaseTextures(GAME_TIDY_UP_NUM_TEXTURES);
     D3DPoolsReleaseIndexBuffers(GAME_TIDY_UP_NUM_INDEX_BUFFERS);

@@ -580,12 +580,8 @@ bool CPhysical::GetHasCollidedWithAnyObject() {
 
 bool CPhysical::ApplyCollision(CEntity *pEntity, CColPoint &colPoint,
                                float &fImpulseMagnitude) {
-  // The three named constants come first, as the original numbers three more
-  // locals ahead of the ped branch (fmb, 2026-11-24; was FAKEMATCH #1153's
-  // three unused locals): with fewer, its dot product loads m_vecMoveSpeed.x
-  // and multiplies by the normal's x, where the original loads the normal
-  // first. A vehicle hit on a steep slope (a normal below fSteepNormalZ) keeps
-  // only part of the force's z
+  // A vehicle hit on a steep slope (a normal below fSteepNormalZ) keeps only
+  // part of the force's z
   const float fSteepNormalZ = 0.7f;
   const float fSteepForceMult = 0.3f;
   const float fRelVelSqr = 1.0f;
@@ -727,10 +723,6 @@ bool CPhysical::ApplySpringCollision(float fSpringStrength,
     return true;
 
   float timeStep = MIN(CTimer::GetTimeStep(), PHYSICAL_SPRING_MAX_TIMESTEP);
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2504).
-  // the original's product is Android's,
-  // timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) *
-  // fSuspensionBias
   fImpulseMagnitude = timeStep *
                       (fCompression * m_fMass * fSpringStrength * 0.016f) *
                       fSuspensionBias;
@@ -757,10 +749,6 @@ bool CPhysical::ApplySpringCollisionAlt(
     vecColNormal *= -1.0f;
 
   float timeStep = MIN(CTimer::GetTimeStep(), PHYSICAL_SPRING_MAX_TIMESTEP);
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2504).
-  // the original's product is Android's,
-  // timeStep * (fCompression * (m_fMass * 0.008f * 2.0f * fSpringStrength)) *
-  // fSuspensionBias
   fImpulseMagnitude = timeStep * m_fMass * fCompression * fSpringStrength *
                       fSuspensionBias * 0.016f;
   if (m_nPhysicalFlags.bExtraHeavy)
@@ -2480,11 +2468,6 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint,
 
   CVector vecCOMa = Multiply3x3(GetMatrix(), m_vecCOM);
   CVector vecCOMb = Multiply3x3(pPhysical->GetMatrix(), pPhysical->m_vecCOM);
-  // bPhysicalStatic and fSmashImpulse below name values the text uses: without
-  // them the x term of three DotProduct(m_vecMoveSpeed, normal) and one
-  // MagnitudeSqr's sum come out in another order (cl orders them on its count
-  // of the function's valued locals and temporaries, as in #1153). They replace
-  // FAKEMATCH #2116's dead CVector temporary (pad2, 2026-11-24)
 
   if (m_nPhysicalFlags.bHangingPhysics)
     vecCOMa = CVector(0.0f, 0.0f, 0.0f);

@@ -44,16 +44,6 @@ CFireManager gFireManager;
 
 CFire::CFire() { Initialise(); }
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2910; closed
-// as unimprovable, maintainer 2026-11-19) ReturnFloatMax is written as a free
-// function with an invented name: nothing in the exe refers to it, so its
-// class, name and parameters are unknown, and only its address puts it here.
-float ReturnFloatMax() // real name unknown: named from what it does; nothing
-                       // calls it (was sub_538B20)
-{
-  return FLT_MAX;
-}
-
 void CFire::Initialise() {
   m_bActive = false;
   m_bCreatedByScript = false;
@@ -990,19 +980,7 @@ void CFireManager::Update() {
 
       CVector camToPt = Coors - TheCamera.GetPosition();
       camToPt.Normalise();
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3473).
-      // contradicted: libGTASA's DWARF inlines DotProduct and
-      // CPlaceable::GetForward here (Fire.cpp:250) and has no Forward local, as
-      // Android's DotProduct(camToPt, TheCamera.GetForward()) has it. That text
-      // (either argument order) is 6 bytes off on d86537224: the sum loads y, x
-      // where the original loads z, y. The sum written out (#1261): with
-      // members read only inside inlines, C2 splits both vectors late (symbols
-      // $609-$753 in the commute log), z's square wraps the hash and the sum
-      // goes y, x, z; read here, they're split first ($18-$27) and the sum goes
-      // z, y, x, as the original's does
-      CVector Forward = TheCamera.GetForward();
-      float dot =
-          camToPt.x * Forward.x + camToPt.y * Forward.y + camToPt.z * Forward.z;
+      float dot = DotProduct(camToPt, TheCamera.GetForward());
 
       if (pEnt && pEnt->m_nFlags.bDontCastShadowsOn) {
         if (bGroundFound && Coors.z > 0.5f) {

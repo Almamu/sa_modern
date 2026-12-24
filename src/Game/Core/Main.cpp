@@ -212,23 +212,10 @@ bool DoRWStuffStartOfFrame(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
   return true;
 }
 
-// ViewWindow's product is bracketed whole: without, cl loads the aspect ratio
-// ahead of the fld and pushes it before the fptan (7 bytes). With it, Android's
-// and the DWARF's form (the tangent in ViewWindow's initialiser, inlined at
-// 1169) matches: cl folds the one-use float into CameraSize's argument past
-// CalculateAspectRatio (fm-b5, #2808). libGTASA has one column on the line
-// (1169:51, the multiply), which a bracket shifts like any other character
 bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
                                    Int16 BottomRed, Int16 BottomGreen,
                                    Int16 BottomBlue, Int16 alpha) {
-  // Accepted as the original's: UB, a bracket libGTASA's columns can't see
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #2808).
-  // The whole-product bracket. libGTASA's one column on 1169 is the multiply at
-  // 51; with the original's tab, Android's unbracketed text puts it at 49 and
-  // this bracket at 50, so nothing backs it. Without it (or with
-  // `(CDraw::GetFOV()) *`, which would put the multiply at 51) it's 7 bytes off
-  // at +18
-  float ViewWindow = CMaths::Tan((CDraw::GetFOV() * (PI / 360.0f)));
+  float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
 
   CDraw::CalculateAspectRatio();
 

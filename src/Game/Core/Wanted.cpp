@@ -123,9 +123,6 @@ void CWanted::Update() {
 
     if (bHoleInList) {
       printf("CopPursuit pointer list messed up: re-sorting\n");
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-      // bNothingMoved isn't in libGTASA's DWARF (Android reuses bHoleInList,
-      // 476 bytes off; see above)
       bool bNothingMoved = true;
       for (i = 0; i < MAX_COPS_IN_PURSUIT; i++) {
         if (m_pCopsInPursuit[i] == NULL) {

@@ -566,10 +566,6 @@ void CPad::StartShake_Distance(Int16 Duration, UInt8 Frequency, float X,
   }
 }
 
-// PC only, so there's no Android text or DWARF for it. The shake's range as a
-// named constant (one symbol more, as 1 to 7 unused locals gave) keeps the
-// squared distance's x term loading its factors in the original's order (fmb,
-// 2026-11-24; was FAKEMATCH #2518's unused valued local)
 void CPad::StartShake_Train(float X, float Y) {
   if (!FrontEndMenuManager.m_PrefsUseVibration)
     return;
@@ -593,15 +589,6 @@ void CPad::StartShake_Train(float X, float Y) {
 }
 
 void CPad::StopShaking(Int16 PadNum) {}
-
-// PC-only accessors with no name or use in any source (was FAKEMATCH #2977;
-// unimprovable, maintainer 2026-11-19) IsPhaseEnded and GetAverageWeapon are
-// CPad's (they read its Phase and AverageWeapon / AverageEntries), but nothing
-// in the exe calls them and libGTASA has neither, so their names are invented.
-// The first sits between StopShaking and GetPad and says whether the pad's
-// set-up has reached its last step; the second, after ResetAverageWeapon, is
-// the average weapon's value.
-bool CPad::IsPhaseEnded() { return Phase == PAD_PHASE_END ? true : false; }
 
 CPad *CPad::GetPad(int32 nPadNumber) { return &Pads[nPadNumber]; }
 
@@ -952,16 +939,6 @@ Int32 CPad::GetWeapon(CPlayerPed *pPed) {
   if (bDisablePlayerFireWeapon)
     return 0;
 
-  // Accepted as the original's: class P1, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #2194). This computation is PC-only: Android's and libGTASA's
-  // GetWeapon(CPed *, bool bShoulderPossible) is the touch revision, which
-  // takes the flag from its caller, and its DWARF has no local or inlined test
-  // for it (solo18). The if chain is plain C; WeaponJustDown's single test
-  // gives this function's bytes too, but ResetAverageWeapon inlines
-  // GetWeapon(NULL) only with the chain: each `||` of a test on the constant
-  // argument costs the inliner 4 (early 79 with the single test, 71 so, against
-  // inlT 74), and every other form measured (#2194) stays at 75 or more or
-  // changes GetWeapon
   bool bShoulderPossible = false;
   if (pPed) {
     if (pPed->GetPedIntelligence()->GetTaskUseGun())
@@ -1689,8 +1666,6 @@ void CPad::ResetAverageWeapon() {
   AverageWeapon = GetWeapon(NULL);
   AverageEntries = 1;
 }
-
-Int32 CPad::GetAverageWeapon() { return AverageWeapon / AverageEntries; }
 
 void LittleTest() {
   static UInt32 Cunt;
