@@ -860,7 +860,8 @@ class Buffer : public IDirectSoundBuffer8
         return given * 4 * count;
     }
 
-    static ALsizei AL_APIENTRY Callback(ALvoid *user, ALvoid *out, ALsizei bytes)
+    // noexcept: OpenAL Soft's ALBUFFERCALLBACKTYPESOFT is a noexcept function's pointer from C++17 on
+    static ALsizei AL_APIENTRY Callback(ALvoid *user, ALvoid *out, ALsizei bytes) noexcept
     {
         Buffer *buffer = (Buffer *)user;
         pthread_mutex_lock(&buffer->lock);

@@ -2266,9 +2266,9 @@ How a unit gets through:
   (pointer-wide ids, the pools' slot checks), so the x86-64 build ([x86-64](#x86-64)) needs no other switch.
   `GTA_FIXES` (CMake's `GTASA_FIXES`, on by default) for the fixes of PC's own bugs, which aren't port adaptations
   ([the list](https://github.com/Almamu/sa_modern/wiki/Fixes)).
-- Flags: `-std=gnu++98` (cl 13's C++), `-funsigned-char` for the game (`/J`), the precompiled header's text forced in
-  (`/FI`), `-iquote` of each source's folder (cl searches the folders of every open file), `-Wno-narrowing`, and with
-  clang `-fdelayed-template-parsing` and `-fno-strict-return` (cl returns what's in eax from a function that ends
+- Flags: `-std=gnu++17` (C++17 on every platform, as the Windows exes' `/std:c++17`, #5854), `-funsigned-char` for
+  the game (`/J`), the precompiled header's text forced in (`/FI`), `-iquote` of each source's folder (cl searches the
+  folders of every open file), `-Wno-narrowing`, and with clang `-fdelayed-template-parsing` and `-fno-strict-return` (cl returns what's in eax from a function that ends
   without a return, as `AEVorbisDecoder.cpp`'s `vorbisCloseCB` does; clang took the end as unreachable and ran on into
   `vorbisSeekCB` from libvorbisfile's `ov_clear`).
 
