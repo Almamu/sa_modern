@@ -52,6 +52,19 @@ with each pointer as a 32-bit value (`fakePtr`), as Android's arm64 build does: 
 `CRunningScriptSerialize` for `CRunningScript` (its script pointers as PC's addresses in `ScriptSpace`). Every build,
 32-bit or 64-bit, writes these, so the bytes are the same.
 
+## The save's name
+
+Block 0's `m_MissionName` (100 bytes at 4, PC's text a byte a character, cut to 22 characters) holds, since #5865, the
+name's GXT key: the last mission passed (`CStats::LastMissionPassedName`), `MPACKID` in a mission pack or `ITBEG`, then
+its terminator, then the tag `GXTKEY` and its terminator at 80 (`CGenericGameStorage::MakeSaveMissionName`). The save
+list shows the key's text in the language in use, in any script (the text is UTF-8: [docs/fonts.md](fonts.md)). The
+field's size and place are PC's, so the layout checks hold.
+
+`CGenericGameStorage::SaveMissionNameText` reads either kind: the tag there and the key a text of the table, the
+text (cut as PC cut it); the tag there and no such text, the key; no tag (a save of PC's or of a build before #5865),
+the 24 characters PC's list read, PC's 8-bit text with its font's codes, as UTF-8. Old saves keep showing their names;
+PC's exe and older builds show a new save's key (`INTRO1`), which the user accepted. Nothing else reads the field.
+
 ## The checks
 
 - **The layouts, at compile time** (`src/Game/SaveLoad/SaveLayout.cpp`): every structure written whole, and every
@@ -75,7 +88,9 @@ with each pointer as a 32-bit value (`fakePtr`), as Android's arm64 build does: 
   `Save`. Every byte written must be the save's own (STREAMING excepted: with no model loaded it's written as all
   `0xff`, so only its size is held), and each block's sha256 must be main's (`tests/saves/roundtrip.txt`). It covers
   17 blocks: GARAGES, GAMELOGIC, PATHS, PICKUPS, RESTART, ZONES, GANGS, CARGENERATORS, PLAYERINFO, STATS, SETPIECES,
-  STREAMING, TAGS, SHOPPING, GANGWARS, RADIO and USER_3DMARKERS. The others need the world: SIMPLE_VARIABLES (the
+  STREAMING, TAGS, SHOPPING, GANGWARS, RADIO and USER_3DMARKERS. And the save's name (#5865): each reference save's (PC's 8-bit text)
+  as the save list shows it, an older save's name with PC's font codes ("Peña"), and a name written now (the key, its
+  terminator and the tag; with no text table loaded the list shows the key). The others need the world: SIMPLE_VARIABLES (the
   texts and the camera), SCRIPTS (main.scm), POOLS (the models), RADAR (the radar's textures, RenderWare), PEDTYPE
   (ped.dat), IPLS, STUNTJUMPS and ENTRYEXIT (the IPLs' data). Their layouts are still checked at compile time. The
   run needs no window, GPU, sound or game files, and takes under a second for each save.

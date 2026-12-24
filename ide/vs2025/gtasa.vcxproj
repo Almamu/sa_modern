@@ -53,8 +53,8 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Normal|Win32'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src;$(MSBuildProjectDirectory)\..\..\src\RenderWare\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libogg-1.3.6\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libvorbis-1.3.7\include;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\jpeg-6b;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_WINDOWS;GTASA_PORT_AUDIO_OPENAL;GTASA_PORT_USERTRACKS_FFMPEG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;_WINSOCK_DEPRECATED_NO_WARNINGS;GTASA_PORT_IJG_JPEGLIB;XMD_H;GTASA_RENDER_SETS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src;$(MSBuildProjectDirectory)\..\..\src\RenderWare\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libogg-1.3.6\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libvorbis-1.3.7\include;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\jpeg-6b;$(MSBuildProjectDirectory)\..\..\thirdparty\freetype-config;$(MSBuildProjectDirectory)\..\..\thirdparty\freetype-2.14.3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;GTASA_PORT_AUDIO_OPENAL;GTASA_PORT_USERTRACKS_FFMPEG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;_WINSOCK_DEPRECATED_NO_WARNINGS;GTASA_PORT_IJG_JPEGLIB;XMD_H;GTASA_RENDER_SETS;FT_CONFIG_OPTIONS_H=&lt;ftoption-sa.h&gt;;FT_CONFIG_MODULES_H=&lt;ftmodule-sa.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>MaxSpeed</Optimization>
       <WarningLevel>Level1</WarningLevel>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -84,8 +84,8 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Normal|x64'">
     <ClCompile>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src;$(MSBuildProjectDirectory)\..\..\src\RenderWare\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libogg-1.3.6\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libvorbis-1.3.7\include;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\jpeg-6b;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>_WINDOWS;GTASA_PORT_AUDIO_OPENAL;GTASA_PORT_USERTRACKS_FFMPEG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;_WINSOCK_DEPRECATED_NO_WARNINGS;GTASA_PORT_IJG_JPEGLIB;XMD_H;GTASA_RENDER_SETS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\..\src;$(MSBuildProjectDirectory)\..\..\src\RenderWare\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libogg-1.3.6\include;$(MSBuildProjectDirectory)\..\..\thirdparty\libvorbis-1.3.7\include;$(MSBuildProjectDirectory)\..\..\thirdparty\prepared\jpeg-6b;$(MSBuildProjectDirectory)\..\..\thirdparty\freetype-config;$(MSBuildProjectDirectory)\..\..\thirdparty\freetype-2.14.3\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>_WINDOWS;GTASA_PORT_AUDIO_OPENAL;GTASA_PORT_USERTRACKS_FFMPEG;_CRT_SECURE_NO_WARNINGS;_CRT_NONSTDC_NO_WARNINGS;_WINSOCK_DEPRECATED_NO_WARNINGS;GTASA_PORT_IJG_JPEGLIB;XMD_H;GTASA_RENDER_SETS;FT_CONFIG_OPTIONS_H=&lt;ftoption-sa.h&gt;;FT_CONFIG_MODULES_H=&lt;ftmodule-sa.h&gt;;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <Optimization>MaxSpeed</Optimization>
       <WarningLevel>Level1</WarningLevel>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
@@ -458,6 +458,7 @@
     <ClCompile Include="..\..\src\Game\Renderer\fluff.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\font.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\PadGlyphs.cpp" />
+    <ClCompile Include="..\..\src\Game\Renderer\FontGlyphs.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\glass.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\gridref.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\lightning.cpp" />
@@ -545,6 +546,7 @@
     <ClCompile Include="..\..\src\Game\Text\messages.cpp" />
     <ClCompile Include="..\..\src\Game\Text\pager.cpp" />
     <ClCompile Include="..\..\src\Game\Text\text.cpp" />
+    <ClCompile Include="..\..\src\Game\Text\Utf8.cpp" />
     <ClCompile Include="..\..\src\Game\Vehicles\Automobile.cpp" />
     <ClCompile Include="..\..\src\Game\Vehicles\Bike.cpp" />
     <ClCompile Include="..\..\src\Game\Vehicles\Bmx.cpp" />
@@ -877,6 +879,7 @@
     <ClInclude Include="..\..\src\Game\Renderer\fluff.h" />
     <ClInclude Include="..\..\src\Game\Renderer\font.h" />
     <ClInclude Include="..\..\src\Game\Renderer\PadGlyphs.h" />
+    <ClInclude Include="..\..\src\Game\Renderer\FontGlyphs.h" />
     <ClInclude Include="..\..\src\Game\Renderer\glass.h" />
     <ClInclude Include="..\..\src\Game\Renderer\gridref.h" />
     <ClInclude Include="..\..\src\Game\Renderer\HierarchyIds.h" />
@@ -951,6 +954,7 @@
     <ClInclude Include="..\..\src\Game\Templates\Store.h" />
     <ClInclude Include="..\..\src\Game\Text\messages.h" />
     <ClInclude Include="..\..\src\Game\Text\text.h" />
+    <ClInclude Include="..\..\src\Game\Text\Utf8.h" />
     <ClInclude Include="..\..\src\Game\Vehicles\Automobile.h" />
     <ClInclude Include="..\..\src\Game\Vehicles\Bike.h" />
     <ClInclude Include="..\..\src\Game\Vehicles\Bmx.h" />
@@ -1040,6 +1044,9 @@
     </ProjectReference>
     <ProjectReference Include="libvorbis.vcxproj">
       <Project>{F4FF70D5-D206-5DBB-A115-80AC4C97309B}</Project>
+    </ProjectReference>
+    <ProjectReference Include="freetype.vcxproj">
+      <Project>{A74D4046-A2C2-5D8F-AECF-D0709F708FF8}</Project>
     </ProjectReference>
     <ProjectReference Include="libjpeg.vcxproj">
       <Project>{EA783AD6-D4F1-5636-8CF7-5270540A6600}</Project>

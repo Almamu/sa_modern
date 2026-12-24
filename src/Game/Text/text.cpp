@@ -4,6 +4,7 @@
 #include "../Core/KeyGen.h"
 #include "../Core/Timer.h"
 #include "../FrontEnd/Frontend.h"
+#include "Utf8.h"
 #include "messages.h"
 #include <new>
 #include <stdio.h>
@@ -15,6 +16,38 @@
 
 // Android's, in its order
 CText TheText;
+
+// Not PC's (#5865, docs/fonts.md): a table's text, PC's bytes (its font's
+// codes), as UTF-8, its keys' offsets moved with it. Before CKeyArray::Update,
+// while the keys hold offsets
+static void ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
+  if (!Data.pBuffer || Data.Count <= 0)
+    return;
+  // a byte becomes at most 2 (Latin-1)
+  char *pNew = new char[Data.Count * 2 + 1];
+  Int32 *pOffsets = new Int32[Data.Count + 1];
+  Int32 n = 0;
+  for (Int32 i = 0; i < Data.Count; i++) {
+    pOffsets[i] = n;
+    UInt8 b = (UInt8)Data.pBuffer[i];
+    if (b < 0x80) {
+      pNew[n++] = (char)b;
+    } else {
+      uint32 u = GxtCodeToUnicode(b);
+      n += Utf8Encode(u ? u : ' ', &pNew[n]);
+    }
+  }
+  pOffsets[Data.Count] = n;
+  for (UInt32 k = 0; k < Keys.Count; k++) {
+    u_native offset = (u_native)Keys.pBuffer[k].pData;
+    if (offset <= (u_native)Data.Count)
+      Keys.pBuffer[k].pData = (char *)(u_native)pOffsets[offset];
+  }
+  delete[] pOffsets;
+  delete[] Data.pBuffer;
+  Data.pBuffer = pNew;
+  Data.Count = n;
+}
 char gGxtString[GXT_STRING_LENGTH];
 char gGxtString2[GXT_STRING_LENGTH];
 char GxtErrorString[GXT_ERROR_STRING_LENGTH];
@@ -226,6 +259,10 @@ char CText::GetUpperCase(const char C) {
   return C;
 }
 
+// Not PC's (#5865): the text is UTF-8, which is what the callers want (the
+// stats page, the CD error's text), so it's copied as it is. PC mapped its
+// font's codes (0x80-0xcf) back to Latin-1 here, a run at a time, '#' for the
+// rest
 char *GxtCharToAscii(char *pInString, UInt8 amount_to_shift) {
   char *pU = pInString;
   static char aStr[GXT_ASCII_STRING_LENGTH];
@@ -234,40 +271,8 @@ char *GxtCharToAscii(char *pInString, UInt8 amount_to_shift) {
   if (amount_to_shift > 0)
     pU += amount_to_shift;
 
-  while (pU && I < GXT_ASCII_STRING_LENGTH - 1 && *pU != 0) {
-    // the GXT font's accented letters (0x80-0xcf) back to their Latin-1 codes,
-    // a run at a time; '#' for the rest
-    if (*pU >= 0x80) {
-      if (*pU <= 0x83)
-        aStr[I] = *pU + 0x40;
-      else if (*pU >= 0x84 && *pU <= 0x8d)
-        aStr[I] = *pU + 0x42;
-      else if (*pU >= 0x8e && *pU <= 0x91)
-        aStr[I] = *pU + 0x44;
-      else if (*pU >= 0x92 && *pU <= 0x95)
-        aStr[I] = *pU + 0x47;
-      else if (*pU >= 0x96 && *pU <= 0x9a)
-        aStr[I] = *pU + 0x49;
-      else if (*pU >= 0x9b && *pU <= 0xa4)
-        aStr[I] = *pU + 0x4b;
-      else if (*pU >= 0xa5 && *pU <= 0xa8)
-        aStr[I] = *pU + 0x4d;
-      else if (*pU >= 0xa9 && *pU <= 0xcc)
-        aStr[I] = *pU + 0x50;
-      else if (*pU == 0xcd)
-        aStr[I] = 0xd1; // Ñ
-      else if (*pU == 0xce)
-        aStr[I] = 0xf1; // ñ
-      else if (*pU == 0xcf)
-        aStr[I] = 0xbf; // ¿
-      else
-        aStr[I] = '#';
-    } else
-      aStr[I] = *pU;
-
-    pU++;
-    I++;
-  }
+  while (pU && I < GXT_ASCII_STRING_LENGTH - 1 && *pU != 0)
+    aStr[I++] = *pU++;
 
   aStr[I] = 0;
   return aStr;
@@ -374,6 +379,8 @@ void CText::Load(bool8 bKeepMissionText) {
 
   CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16));
   CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16));
+  // the characters' size (#5865): UTF-8, or PC's bytes, converted below
+  bTextIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
 
   NumOfCharactersRead = GXT_HEADER_SIZE;
 
@@ -400,6 +407,8 @@ void CText::Load(bool8 bKeepMissionText) {
     }
   }
 
+  if (!bTextIsUtf8)
+    ConvertTableToUtf8(KeyArray, Data);
   KeyArray.Update(Data.pBuffer);
 
   CFileMgr::CloseFile(FileId);
@@ -505,6 +514,8 @@ void CText::LoadMissionPackText() {
     bMissionTextIsLoaded = false;
     return;
   }
+  // the pack's own characters' size (#5865)
+  bool8 bPackIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
 
   NumOfCharactersRead = GXT_HEADER_SIZE;
 
@@ -534,6 +545,8 @@ void CText::LoadMissionPackText() {
     }
   }
 
+  if (!bPackIsUtf8)
+    ConvertTableToUtf8(MissionTextKeyArray, MissionTextData);
   MissionTextKeyArray.Update(MissionTextData.pBuffer);
 
   strcpy(LoadedMissionTextName, "MPNAME");
@@ -652,6 +665,8 @@ void CText::LoadMissionText(char *pMissionTextStem) {
       }
     }
 
+    if (!bTextIsUtf8)
+      ConvertTableToUtf8(MissionTextKeyArray, MissionTextData);
     MissionTextKeyArray.Update(MissionTextData.pBuffer);
 
     CFileMgr::CloseFile(FileId);
@@ -714,6 +729,7 @@ char *CText::Get(const char *Ident) {
 CText::CText() {
   bMissionTextIsLoaded = false;
   bUsesMultipleTextChunks = false;
+  bTextIsUtf8 = false;
   LanguageCode = 'e';
   for (UInt16 loop = 0; loop < MISSION_TEXT_NAME_LENGTH; loop++)
     LoadedMissionTextName[loop] = 0;

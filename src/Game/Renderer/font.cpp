@@ -21,6 +21,8 @@
 #include "../Core/Camera.h"
 #include "../Core/Debug.h"
 
+#include "../Text/Utf8.h"
+#include "FontGlyphs.h"
 #include "PadGlyphs.h"
 #include "Sprite.h"
 
@@ -62,6 +64,8 @@ extern "C" UInt16 foreign_table[128] = {
 
 static char fontBuffer[FONT_BUFFER_SIZE];
 static char *pFontBufferPosn;
+
+static int32 ScriptFace(int32 Style);
 
 void AsciiToGxtChar(const Char *aStr, char *pOutput) {
   while (*aStr)
@@ -143,20 +147,27 @@ void MakeLowerCase(char *pString) {
   }
 }
 
-float CFont::GetRenderedCharacterWidth(uint8 Character) {
-  if (Character == '?')
-    Character = 0;
-
-  if (RenderState.Proportional == true)
-    return Size[RenderState.Style].x[Character];
-
-  return Size[RenderState.Style].NonProportionalWidth;
+// A glyph's width at a ScaleX of 1: fonts.dat's for a cell, the base font's
+// advance (fitted to fonts.dat's widths) for a character no cell has (#5865)
+static float GlyphWidth(const CFontSize &size, int32 face, bool8 proportional,
+                        uint32 Glyph) {
+  if (!proportional)
+    return size.NonProportionalWidth;
+  if (Glyph & FONT_GLYPH_VECTOR)
+    return CFontGlyphs::VectorAdvance(face, Glyph & ~FONT_GLYPH_VECTOR);
+  if (Glyph == '?')
+    Glyph = 0;
+  return size.x[Glyph];
 }
 
-float CFont::GetCharacterSizeFromScript(uint8 Character) {
-  if (Character == '?')
-    Character = 0;
+float CFont::GetRenderedCharacterWidth(uint32 Glyph) {
+  return GlyphWidth(Size[RenderState.Style],
+                    FaceOf(RenderState.Style, RenderState.ExtraFont),
+                    RenderState.Proportional, Glyph);
+}
 
+// Glyph is the script text's next character's, for its style (CFont::NextGlyph)
+float CFont::GetCharacterSizeFromScript(uint32 Glyph) {
   uint8 new_font;
   uint8 extrafont;
   float scale;
@@ -191,34 +202,18 @@ float CFont::GetCharacterSizeFromScript(uint8 Character) {
     break;
   }
 
-  if (extrafont)
-    Character = FindSubFontCharacter(Character, extrafont);
-  else
-    Character = RemapCharacterWithoutGraphic(Character);
-
-  // the width in a local: summed straight from the table, the original's last
-  // block is scheduled otherwise
-  if (proportional) {
-    float fWidth = Size[new_font].x[Character];
-    return (fWidth + edge) * scale;
-  }
-  float fWidth = Size[new_font].NonProportionalWidth;
-  return (fWidth + edge) * scale;
+  return (GlyphWidth(Size[new_font], FaceOf(new_font, extrafont), proportional,
+                     Glyph) +
+          edge) *
+         scale;
 }
 
-float CFont::GetCharacterSize(uint8 Character) {
-  if (Character == '?')
-    Character = 0;
-
-  if (Details.ExtraFont)
-    Character = FindSubFontCharacter(Character, Details.ExtraFont);
-  else
-    Character = RemapCharacterWithoutGraphic(Character);
-
-  if (Details.Proportional)
-    return ((float)Size[Details.Style].x[Character] + Details.EdgeAmount) *
-           Details.ScaleX;
-  return ((float)Size[Details.Style].NonProportionalWidth +
+// Glyph is a cell (after the sub-font's map: CFont::NextGlyph) or a vector
+// glyph; PC's took the character less ' ' and mapped it here
+float CFont::GetCharacterSize(uint32 Glyph) {
+  return (GlyphWidth(Size[Details.Style],
+                     FaceOf(Details.Style, Details.ExtraFont),
+                     Details.Proportional, Glyph) +
           Details.EdgeAmount) *
          Details.ScaleX;
 }
@@ -285,7 +280,8 @@ void CFont::Shutdown() {
   fontTxdId = CTxdStore::FindTxdSlot("ps2btns");
   CTxdStore::RemoveTxdSlot(fontTxdId);
 
-  CPadGlyphs::Shutdown(); // #5634
+  CPadGlyphs::Shutdown();  // #5634
+  CFontGlyphs::Shutdown(); // #5865
 }
 
 // a button symbol's width at the current scale, as PrintChar draws it and
@@ -307,9 +303,123 @@ void CFont::InitPerFrame() {
   CSprite::InitSpriteBuffer();
 }
 
+// a glyph's atlas key: PC drew a sub-font's replacement space (cell 208) from
+// the texture's cell 0 (#5865: HEADING's '!' is font1's cell 0)
+static uint32 TracedKey(uint32 Glyph, uint8 ExtraFont) {
+  if (ExtraFont && Glyph == FONT_REPLACEMENT_SPACE_CHAR)
+    return 0;
+  return Glyph;
+}
+
+// PC's PrintChar's drawing of a cell from fonts.txd's texture, stretched: what
+// draws the cells when the tracer can't read fonts.txd (a mod's texture in a
+// format it hasn't), with the texture bound (#5865)
+static void PrintCharFromTexture(float x, float y, uint8 Character) {
+  CFontRenderState &RenderState = CFont::RenderState;
+  bool8 CharacterIsSpace;
+  float Texx, Texy;
+  float Width;
+
+  CharacterIsSpace = false;
+  if (Character == 0 || Character == '?') {
+    CharacterIsSpace = true;
+    Character = 0;
+  }
+
+  Width = CFont::GetRenderedCharacterWidth(Character) / FONT_GLYPH_SIZE;
+
+  if (RenderState.ExtraFont == true && Character == FONT_REPLACEMENT_SPACE_CHAR)
+    Character = 0;
+
+  Texy = Character >> 4;
+  Texx = Character & 0xF;
+  Texx = Texx / FONT_TEXTURE_COLUMNS;
+
+  if (RenderState.Style == FO_FONT_STYLE_BANK ||
+      RenderState.Style == FO_FONT_STYLE_STANDARD) {
+    // The insets below (0.0021f, 0.001f, 0.015f...) keep the cell's edges,
+    // and the neighbouring glyphs, out of the quad; a sloped glyph's cell is
+    // shifted down a little (0.015f, 0.01f)
+    Texy = Texy / FONT_TALL_TEXTURE_ROWS;
+    if (!CharacterIsSpace && RenderState.Slope == 0.0f) {
+      if (Character >= FONT_FIRST_SHORT_GLYPH) {
+        CRect rect(x, y, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
+                   y + HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_GLYPH_SIZE));
+        CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy + 0.0021f,
+                               Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f,
+                               Texx, Texy + FONT_TALL_GLYPH_V - 0.016f,
+                               Texx + FONT_GLYPH_U - 0.001f,
+                               Texy + FONT_TALL_GLYPH_V - 0.015f);
+      } else {
+        CRect rect(
+            x, y, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
+            y + HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_TALL_GLYPH_HEIGHT));
+        CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy + 0.0021f,
+                               Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f,
+                               Texx, Texy + FONT_TALL_GLYPH_V - 0.0021f,
+                               Texx + FONT_GLYPH_U - 0.001f,
+                               Texy + FONT_TALL_GLYPH_V - 0.0021f);
+      }
+    } else if (!CharacterIsSpace) {
+      CRect rect(
+          x, y + 0.015f, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
+          y + 0.015f +
+              HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_TALL_GLYPH_HEIGHT));
+      CSprite2d::AddToBuffer(
+          rect, RenderState.Colour, Texx, Texy + 0.00055f,
+          Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f + 0.01f, Texx,
+          Texy + FONT_TALL_GLYPH_V - 0.009f, Texx + FONT_GLYPH_U - 0.001f,
+          Texy + FONT_TALL_GLYPH_V - 0.0021f + 0.01f);
+    }
+  } else {
+    Texy = Texy / FONT_TEXTURE_ROWS;
+    if (!CharacterIsSpace) {
+      CRect rect(x, y, x + Width * (RenderState.ScaleX * FONT_GLYPH_SIZE),
+                 y + HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_GLYPH_SIZE));
+      CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy,
+                             Texx + Width / FONT_TEXTURE_COLUMNS, Texy, Texx,
+                             Texy + FONT_GLYPH_V,
+                             Texx + Width / FONT_TEXTURE_COLUMNS - 0.0001f,
+                             Texy + FONT_GLYPH_V - 0.0001f);
+    }
+  }
+}
+
+// the atlas page the quads waiting in CSprite2d's buffer are drawn with, or
+// FONT_BOUND_TEXTURE: the style's fonts.txd texture (#5865)
+#define FONT_BOUND_NONE -1
+#define FONT_BOUND_TEXTURE -2
+static int32 BoundPage = FONT_BOUND_NONE;
+
+// the edge's outline the string being queued is (RenderString), in HUD units
+static float EdgeOutline;
+
+// an outline's size on the screen, in pixels across and down
+static void OutlinePixels(const CFontRenderState &State, float &x, float &y) {
+  x = State.Outline > 0.0f
+          ? SCALE_HUD_X(State.Outline) * CSprite2d::ms_fScreenXScale
+          : 0.0f;
+  y = State.Outline > 0.0f
+          ? SCALE_HUD_Y(State.Outline) * CSprite2d::ms_fScreenYScale
+          : 0.0f;
+}
+
+void CFont::BindGlyphPage(int32 Page, bool8 Again) {
+  if (Page == BoundPage && !Again)
+    return;
+  if (Page != BoundPage)
+    CSprite2d::RenderVertexBuffer();
+  BoundPage = Page;
+  if (Page == FONT_BOUND_TEXTURE)
+    Sprite[RenderState.Style].SetRenderState();
+  else if (Page >= 0)
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, CFontGlyphs::PageRaster(Page));
+}
+
 // PC's has no Japanese, Korean or Russian branch, and only clips against the
-// screen's edges.
-void CFont::PrintChar(float x, float y, uint8 Character) {
+// screen's edges. Not PC's (#5865): the glyph is drawn from the atlas at the
+// size it's drawn (FontGlyphs.h), its quad where the glyph's ink is
+void CFont::PrintChar(float x, float y, uint32 Glyph) {
   if (y < 0.0f || RsGlobal.screenHeight < y || x < 0.0f ||
       RsGlobal.screenWidth < x)
     return;
@@ -331,91 +441,108 @@ void CFont::PrintChar(float x, float y, uint8 Character) {
     PS2Sprite[PS2Symbol].Draw(rect,
                               CRGBA(255, 255, 255, RenderState.Colour.alpha));
     return;
-  } else {
-    bool8 CharacterIsSpace;
-    float Texx, Texy;
-    float Width;
-
-    CharacterIsSpace = false;
-    if (Character == 0 || Character == '?') {
-      CharacterIsSpace = true;
-      Character = 0;
-    }
-
-    Width = GetRenderedCharacterWidth(Character) / FONT_GLYPH_SIZE;
-
-    if (RenderState.ExtraFont == true &&
-        Character == FONT_REPLACEMENT_SPACE_CHAR)
-      Character = 0;
-
-    Texy = Character >> 4;
-    Texx = Character & 0xF;
-    Texx = Texx / FONT_TEXTURE_COLUMNS;
-
-    if (RenderState.Style == FO_FONT_STYLE_BANK ||
-        RenderState.Style == FO_FONT_STYLE_STANDARD) {
-      // The insets below (0.0021f, 0.001f, 0.015f...) keep the cell's edges,
-      // and the neighbouring glyphs, out of the quad; a sloped glyph's cell is
-      // shifted down a little (0.015f, 0.01f)
-      Texy = Texy / FONT_TALL_TEXTURE_ROWS;
-      if (!CharacterIsSpace && RenderState.Slope == 0.0f) {
-        if (Character >= FONT_FIRST_SHORT_GLYPH) {
-          CRect rect(
-              x, y, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
-              y + HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_GLYPH_SIZE));
-          CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy + 0.0021f,
-                                 Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f,
-                                 Texx, Texy + FONT_TALL_GLYPH_V - 0.016f,
-                                 Texx + FONT_GLYPH_U - 0.001f,
-                                 Texy + FONT_TALL_GLYPH_V - 0.015f);
-        } else {
-          CRect rect(x, y, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
-                     y + HALF_GLYPH_HEIGHT(RenderState.ScaleY,
-                                           FONT_TALL_GLYPH_HEIGHT));
-          CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy + 0.0021f,
-                                 Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f,
-                                 Texx, Texy + FONT_TALL_GLYPH_V - 0.0021f,
-                                 Texx + FONT_GLYPH_U - 0.001f,
-                                 Texy + FONT_TALL_GLYPH_V - 0.0021f);
-        }
-      } else if (!CharacterIsSpace) {
-        CRect rect(
-            x, y + 0.015f, x + RenderState.ScaleX * FONT_GLYPH_SIZE,
-            y + 0.015f +
-                HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_TALL_GLYPH_HEIGHT));
-        CSprite2d::AddToBuffer(
-            rect, RenderState.Colour, Texx, Texy + 0.00055f,
-            Texx + FONT_GLYPH_U - 0.001f, Texy + 0.0021f + 0.01f, Texx,
-            Texy + FONT_TALL_GLYPH_V - 0.009f, Texx + FONT_GLYPH_U - 0.001f,
-            Texy + FONT_TALL_GLYPH_V - 0.0021f + 0.01f);
-      }
-    } else {
-      Texy = Texy / FONT_TEXTURE_ROWS;
-      if (!CharacterIsSpace) {
-        CRect rect(x, y, x + Width * (RenderState.ScaleX * FONT_GLYPH_SIZE),
-                   y + HALF_GLYPH_HEIGHT(RenderState.ScaleY, FONT_GLYPH_SIZE));
-        CSprite2d::AddToBuffer(rect, RenderState.Colour, Texx, Texy,
-                               Texx + Width / FONT_TEXTURE_COLUMNS, Texy, Texx,
-                               Texy + FONT_GLYPH_V,
-                               Texx + Width / FONT_TEXTURE_COLUMNS - 0.0001f,
-                               Texy + FONT_GLYPH_V - 0.0001f);
-      }
-    }
   }
+
+  // PC's spaces: the space and '?' (PC's '_') draw nothing
+  if (!(Glyph & FONT_GLYPH_VECTOR) && (Glyph == 0 || Glyph == '?'))
+    return;
+
+  int32 face = FaceOf(RenderState.Style, RenderState.ExtraFont);
+  if (!(Glyph & FONT_GLYPH_VECTOR) &&
+      !CFontGlyphs::CanTrace(CFontGlyphs::TextureOf(face))) {
+    BindGlyphPage(FONT_BOUND_TEXTURE, false);
+    PrintCharFromTexture(x, y, (uint8)Glyph);
+    return;
+  }
+
+  // a sub-font's replacement space (HEADING's '!') is drawn from cell 0, as PC
+  // drew it: font1's cell 0 holds an exclamation mark, at the replacement
+  // space's width
+  Glyph = TracedKey(Glyph, RenderState.ExtraFont);
+
+  // the glyph's pixels a texel: the quad's size on the screen (the 2D's x and
+  // y scales, CSprite2d's, included)
+  float pixelsX = RenderState.ScaleX * CSprite2d::ms_fScreenXScale;
+  float pixelsY = RenderState.ScaleY * 0.5f * CSprite2d::ms_fScreenYScale;
+  float outlineX, outlineY;
+  OutlinePixels(RenderState, outlineX, outlineY);
+  const CFontGlyph *pGlyph =
+      CFontGlyphs::Get(face, Glyph, pixelsX, pixelsY, outlineX, outlineY);
+  if (!pGlyph || pGlyph->Empty)
+    return;
+  BindGlyphPage(pGlyph->Page, false);
+
+  // a texel down is half ScaleY, as PC's cells are drawn (HALF_GLYPH_HEIGHT);
+  // PC drew a sloped glyph's cell a little lower
+  float texelY = RenderState.ScaleY * 0.5f;
+  if (RenderState.Slope != 0.0f)
+    y += 0.015f;
+  CRect rect(x + pGlyph->Left * RenderState.ScaleX, y + pGlyph->Top * texelY,
+             x + pGlyph->Right * RenderState.ScaleX,
+             y + pGlyph->Bottom * texelY);
+  CSprite2d::AddToBuffer(rect, RenderState.Colour, pGlyph->U0, pGlyph->V0,
+                         pGlyph->U1, pGlyph->V0, pGlyph->U0, pGlyph->V1,
+                         pGlyph->U1, pGlyph->V1);
+}
+
+// Not PC's (#5865): the glyphs of the buffer's text rasterised before any of it
+// is drawn, so that the atlas pages are sent once. False when the atlas filled
+static bool PrepareGlyphs(const char *pBuffer, const char *pEnd) {
+  const char *p = pBuffer;
+  while (p < pEnd) {
+    const CFontRenderState *pState = (const CFontRenderState *)p;
+    p += sizeof(CFontRenderState);
+    int32 face = CFont::FaceOf(pState->Style, pState->ExtraFont);
+    bool canTrace = CFontGlyphs::CanTrace(CFontGlyphs::TextureOf(face));
+    float pixelsX = pState->ScaleX * CSprite2d::ms_fScreenXScale;
+    float pixelsY = pState->ScaleY * 0.5f * CSprite2d::ms_fScreenYScale;
+    float outlineX, outlineY;
+    OutlinePixels(*pState, outlineX, outlineY);
+    while (p < pEnd && *p != '\0') {
+      if (*p == '~') {
+        // a token, ~x~ (a pad glyph's middle byte is no character)
+        p++;
+        while (p < pEnd && *p != '~' && *p != '\0')
+          p++;
+        if (p < pEnd && *p == '~')
+          p++;
+        continue;
+      }
+      uint32 glyph = CFont::NextGlyph(p, face);
+      bool vector = (glyph & FONT_GLYPH_VECTOR) != 0;
+      if ((vector || (canTrace && glyph != 0 && glyph != '?')) &&
+          !CFontGlyphs::Get(face, TracedKey(glyph, pState->ExtraFont), pixelsX,
+                            pixelsY, outlineX, outlineY) &&
+          CFontGlyphs::IsFull())
+        return false;
+    }
+    // the string's terminator, and the padding to the next state
+    p++;
+    while ((u_native)p & 3)
+      p++;
+  }
+  return true;
 }
 
 // The only user of CFontRenderState's generated operator=, which wouldn't be
 // emitted without it. The parentheses round the PS2 symbol's width load
 // EdgeAmount before ScaleY, as the original does.
 void CFont::RenderFontBuffer() {
-  uint8 ThisChar;
+  uint32 ThisChar;
   CRGBA rgba;
   CRGBA temp_rgba;
 
   if (pFontBufferPosn == fontBuffer)
     return;
 
-  Sprite[RenderState.Style].SetRenderState();
+  // the glyphs first, then the pages they were written to (#5865); a full
+  // atlas is emptied for this buffer
+  if (!PrepareGlyphs(fontBuffer, pFontBufferPosn)) {
+    CFontGlyphs::Clear();
+    PrepareGlyphs(fontBuffer, pFontBufferPosn);
+  }
+  CFontGlyphs::Upload();
+  BoundPage = FONT_BOUND_NONE;
 
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
@@ -469,12 +596,13 @@ void CFont::RenderFontBuffer() {
     if (*pBufferPosn == '\0' && !PS2Symbol)
       continue;
 
-    ThisChar = *pBufferPosn - ' ';
-
-    if (RenderState.ExtraFont)
-      ThisChar = FindSubFontCharacter(ThisChar, RenderState.ExtraFont);
-    else
-      ThisChar = RemapCharacterWithoutGraphic(ThisChar);
+    // the character, UTF-8 (#5865), as the face's glyph: a cell (PC's mapping)
+    // or a base font's. A button token at the end has none
+    const char *pNextChar = pBufferPosn;
+    ThisChar = 0;
+    if (*pBufferPosn != '\0')
+      ThisChar = NextGlyph(pNextChar,
+                           FaceOf(RenderState.Style, RenderState.ExtraFont));
 
     if (RenderState.Slope != 0.0f)
       y = RenderState.Slope * (RenderState.SlopeRefX - x) +
@@ -495,17 +623,20 @@ void CFont::RenderFontBuffer() {
       x += RenderState.PixelsToAdd;
 
     if (*pBufferPosn != '\0' && !PS2Symbol)
-      pBufferPosn++;
+      pBufferPosn = (char *)pNextChar;
 
+    // the button's sprite was drawn with its own texture: the waiting glyphs'
+    // page back
     if (PS2Symbol) {
       PS2Symbol = FO_PS2_NONE;
-      Sprite[RenderState.Style].SetRenderState();
+      BindGlyphPage(BoundPage, true);
     }
   }
 
   CSprite::FlushSpriteBuffer();
 
   CSprite2d::RenderVertexBuffer();
+  BoundPage = FONT_BOUND_NONE;
 
   pFontBufferPosn = fontBuffer;
 }
@@ -556,23 +687,34 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
       Details.SlopeRefY += SCALE_HUD_Y(edgeAmount);
     }
 
-    RenderString(x + SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x + SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
+    // Not PC's (#5865): one outline of the edge's width, the glyphs dilated
+    // (CFontGlyphs::Get), uniform at any resolution; PC drew the string 8 more
+    // times at the edge's offsets, below, which is kept for a fonts.txd the
+    // tracer can't read
+    if (CFontGlyphs::CanTrace(
+            CFontGlyphs::TextureOf(FaceOf(Details.Style, Details.ExtraFont)))) {
+      EdgeOutline = edgeAmount;
+      RenderString(x, y, pCharacterStart, pCharacterEnd, PixelsToAdd);
+      EdgeOutline = 0.0f;
+    } else {
+      RenderString(x + SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x + SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
 
-    RenderString(x + SCALE_HUD_X(edgeAmount), y, pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y, pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x, y + SCALE_HUD_Y(edgeAmount), pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x, y - SCALE_HUD_Y(edgeAmount), pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
+      RenderString(x + SCALE_HUD_X(edgeAmount), y, pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y, pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x, y + SCALE_HUD_Y(edgeAmount), pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x, y - SCALE_HUD_Y(edgeAmount), pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+    }
 
     Details.Color = colour;
     Details.EdgeAmount = edgeAmount;
@@ -600,6 +742,7 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
   pFontRenderState->Style = Details.Style;
   pFontRenderState->Shadow = Details.Shadow;
   pFontRenderState->EdgeAmount = Details.EdgeSpace;
+  pFontRenderState->Outline = EdgeOutline;
 
   pFontBufferPosn = (char *)((CFontRenderState *)pFontBufferPosn + 1);
 
@@ -933,12 +1076,18 @@ float CFont::GetStringWidth(char *pInCharacters, bool8 bIncludeSpaces,
       if (!bIncludeSpaces && *pCharacters == ' ' && FoundTilda)
         return Width;
 
+      // the character, UTF-8 (#5865), as the style's glyph
+      const char *pNext = pCharacters;
       if (!bUsingWithScriptValues)
-        Width += GetCharacterSize(*pCharacters - ' ');
+        Width += GetCharacterSize(
+            NextGlyph(pNext, FaceOf(Details.Style, Details.ExtraFont)));
       else
-        Width += GetCharacterSizeFromScript(*pCharacters - ' ');
+        Width += GetCharacterSizeFromScript(NextGlyph(
+            pNext, ScriptFace(CTheScripts::IntroTextLines
+                                  [CTheScripts::NumberOfIntroTextLinesThisFrame]
+                                      .ScriptTextFontStyle)));
 
-      pCharacters++;
+      pCharacters = (char *)pNext;
       FoundWord = true;
     }
   }
@@ -1320,3 +1469,85 @@ const CFontDetails &CFont::GetDetails() { return Details; }
 void CFont::SetDetails(const CFontDetails &NewDetails) { Details = NewDetails; }
 
 void RenderFontBuffer() { CFont::RenderFontBuffer(); }
+
+// ---------------------------------------------------------------------------
+// Not PC's (#5865, docs/fonts.md): UTF-8 text and its glyphs
+// ---------------------------------------------------------------------------
+
+int32 CFont::FaceOf(int32 Style, uint8 ExtraFont) {
+  if (Style == FO_FONT_STYLE_BANK)
+    return ExtraFont == SUBFONT_LETTERS_ONLY ? FONT_FACE_SPACEAGE
+                                             : FONT_FACE_GOTHIC;
+  return ExtraFont == SUBFONT_STANDARD ? FONT_FACE_HEADING : FONT_FACE_STANDARD;
+}
+
+// a script text's style's face (SetFontStyle's styles)
+static int32 ScriptFace(int32 Style) {
+  switch (Style) {
+  case FO_FONT_STYLE_SPACEAGE:
+    return FONT_FACE_SPACEAGE;
+  case FO_FONT_STYLE_HEADING:
+    return FONT_FACE_HEADING;
+  case FO_FONT_STYLE_BANK:
+    return FONT_FACE_GOTHIC;
+  default:
+    return FONT_FACE_STANDARD;
+  }
+}
+
+// a face's sub-font, as SetFontStyle sets it
+static uint8 FaceExtraFont(int32 face) {
+  switch (face) {
+  case FONT_FACE_SPACEAGE:
+    return SUBFONT_LETTERS_ONLY;
+  case FONT_FACE_HEADING:
+    return SUBFONT_STANDARD;
+  default:
+    return SUBFONT_NOT_USED;
+  }
+}
+
+int32 CFont::CellForCodepoint(int32 face, uint32 Codepoint) {
+  uint32 code;
+  if (Codepoint < 0x80)
+    code = Codepoint;
+  else if (Codepoint < 0x100 && foreign_table[Codepoint - 0x80])
+    code = foreign_table[Codepoint - 0x80];
+  else
+    return -1;
+  if (code < ' ')
+    return -1;
+
+  uint8 extraFont = FaceExtraFont(face);
+  uint8 cell = extraFont ? FindSubFontCharacter(code - ' ', extraFont)
+                         : RemapCharacterWithoutGraphic(code - ' ');
+  // what PC draws as a space is one here too
+  if (cell == 0 || cell == '?' ||
+      (extraFont && cell == FONT_REPLACEMENT_SPACE_CHAR))
+    return cell;
+  if (cell > FONT_NUM_PROP_CHARACTERS)
+    return -1;
+  // a cell with nothing in it: the base font's character
+  if (CFontGlyphs::CanTrace(CFontGlyphs::TextureOf(face)) &&
+      !CFontGlyphs::HasCell(face, cell))
+    return -1;
+  return cell;
+}
+
+uint8 CFont::CellWidth(int32 face, uint8 Cell) {
+  return Size[CFontGlyphs::TextureOf(face)].x[Cell];
+}
+
+uint32 CFont::NextGlyph(const char *&pCharacters, int32 face) {
+  uint32 codepoint = Utf8Next(pCharacters);
+  int32 cell = CellForCodepoint(face, codepoint);
+  if (cell >= 0)
+    return cell;
+  if (CFontGlyphs::HasVector(face, codepoint))
+    return FONT_GLYPH_VECTOR | codepoint;
+  return 0; // a character no font has: a space
+}
+
+uint32 CFont::UpperCaseCodepoint(uint32 Codepoint) {
+  return UnicodeUpperCase(Codepoint);
+}

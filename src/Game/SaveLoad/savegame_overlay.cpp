@@ -99,36 +99,18 @@ void CSimpleVariablesSaveStructure::Construct() {
   // (m_SavedRadioPosition, alignment, a weapon's m_pWeaponFxSys...) are 0 in
   // the file instead of stack contents (#5752); loading ignores them
   memset((void *)this, 0, sizeof(*this));
-  // unlike Android's, the name is the text the key gives, and a mission pack
-  // game has its own
-  char *pMissionName;
+  // the name: unlike Android's, a mission pack game has its own. Not PC's
+  // (#5865, docs/saves.md): its GXT key, where PC wrote the key's text (cut to
+  // 22 characters), so that the save list shows it in the language in use and
+  // in any script: CGenericGameStorage::MakeSaveMissionName
+  const char *pKey;
   if (CStats::LastMissionPassedName[0])
-    pMissionName = TheText.Get(CStats::LastMissionPassedName);
+    pKey = CStats::LastMissionPassedName;
   else if (CGame::bMissionPackGame)
-    pMissionName = TheText.Get("MPACKID");
+    pKey = "MPACKID";
   else
-    pMissionName = TheText.Get("ITBEG");
-
-  // "..." (the apostrophe is cut off again), to end a name that's too long for
-  // the save slot's line
-  char Dots[5] = "...'";
-  char GxtCharDots[6];
-  int MissionNameLength;
-  AsciiToGxtChar(Dots, GxtCharDots);
-  GxtCharDots[3] = 0;
-
-  TextCopy(m_MissionName, pMissionName);
-
-  MissionNameLength = GxtCharStrlen(m_MissionName);
-  m_MissionName[MissionNameLength] = 0;
-
-  // more than 22 characters: keep 18 and the dots, ending at 21 (23 is always a
-  // terminator)
-  if (MissionNameLength > 22) {
-    TextCopy(&m_MissionName[18], GxtCharDots);
-  }
-
-  m_MissionName[SAVE_MISSION_NAME_LENGTH - 1] = 0;
+    pKey = "ITBEG";
+  CGenericGameStorage::MakeSaveMissionName(m_MissionName, pKey);
 
   m_VersionNumber = CGenericGameStorage::GetCurrentVersionNumber();
   m_MissionPackGame = CGame::bMissionPackGame;

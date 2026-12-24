@@ -138,6 +138,8 @@ struct CFontRenderState {
   bool8 Proportional; // 0x2a
   int16 Style;        // 0x2c
   Int8 EdgeAmount;    // 0x2e
+  // #5865: the edge as one outline of this many HUD units (CFont::RenderString)
+  float Outline;
 };
 
 class CRect;
@@ -205,7 +207,12 @@ public:
   static void AddJapaneseTexture();
   static void AddRussianTexture();
   static void RenderFontBuffer();
-  static void PrintChar(float x, float y, uint8 Character);
+  // a glyph: a cell of the style's texture, or FONT_GLYPH_VECTOR and a code
+  // point no cell has (#5865: FontGlyphs.h)
+  static void PrintChar(float x, float y, uint32 Glyph);
+  // the atlas page (#5865) the glyphs drawn next are of: the waiting ones drawn
+  // first when it changes; Again sets it once more (after a button's sprite)
+  static void BindGlyphPage(int32 Page, bool8 Again);
   static void RenderString(float x, float y, char *pStart, char *pEnd,
                            float PixelsToAdd);
   static char *ParseToken(char *pCharacters, CRGBA &color, bool8 shadow,
@@ -220,9 +227,9 @@ public:
   // char *) here (font.h:278): left out, as no unit defines it and PC has no
   // copy (a count payment, wid)
   static void GetTextRect(CRect *pRect, float x, float y, char *pCharacters);
-  static float GetRenderedCharacterWidth(uint8 Character);
-  static float GetCharacterSizeFromScript(uint8 Character);
-  static float GetCharacterSize(uint8 Character);
+  static float GetRenderedCharacterWidth(uint32 Glyph);
+  static float GetCharacterSizeFromScript(uint32 Glyph);
+  static float GetCharacterSize(uint32 Glyph);
   static float GetStringWidth(char *pCharacters, bool8 bIncludeSpaces,
                               bool8 bUsingWithScriptValues);
   static float GetHeight() {
@@ -262,6 +269,23 @@ public:
   static void SetJustify(bool8 justify);
   static void SetOrientation(uint8 orientation);
   static uint8 RemapCharacterWithoutGraphic(uint8 Character);
+
+  // Not PC's (#5865, docs/fonts.md): the text is UTF-8, its glyphs traced from
+  // fonts.txd's cells or rendered from the base fonts (FontGlyphs.h).
+  // a style and sub-font's face (FONT_FACE_...)
+  static int32 FaceOf(int32 Style, uint8 ExtraFont);
+  // the cell of the face's texture PC draws a character from (its code, less '
+  // ', through the sub-font's map), or -1 when PC's font hasn't the character.
+  // A cell PC draws as a space (0, the sub-font's replacement space) is a cell
+  // too
+  static int32 CellForCodepoint(int32 face, uint32 Codepoint);
+  // a cell's width in fonts.dat
+  static uint8 CellWidth(int32 face, uint8 Cell);
+  // the next character of a string as the face's glyph (a cell, or
+  // FONT_GLYPH_VECTOR | its code point), and the string past it
+  static uint32 NextGlyph(const char *&pCharacters, int32 face);
+  // a character as the capitals-only sub-fonts draw it
+  static uint32 UpperCaseCodepoint(uint32 Codepoint);
 };
 
 // the thunk at 0x71a210 (labelled RenderFontBuffer, no name in Android) that

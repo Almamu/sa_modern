@@ -269,6 +269,31 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
       failed++;
   }
 
+  // #5865 (docs/saves.md): the save's name as the save list shows it (its
+  // CSimpleVariablesSaveStructure's m_MissionName, at 4 in its block), and a
+  // name written now, its bytes and what the list shows for it with no text
+  // table loaded (the key)
+  {
+    const char *pName = (const char *)&pSave[starts[BLOCK_SIMPLE_VARIABLES] +
+                                             SAVE_BLOCK_TAG_LENGTH + 4];
+    char text[256];
+    SaveMissionNameText(pName, text, sizeof(text));
+    fprintf(report, "name: %s\n", text);
+    char made[SAVE_MISSION_NAME_SIZE];
+    MakeSaveMissionName(made, "INTRO1");
+    fprintf(report, "new name:");
+    for (int32 i = 0; i < SAVE_MISSION_NAME_SIZE; i++)
+      fprintf(report, " %02x", (uint8)made[i]);
+    fprintf(report, "\n");
+    SaveMissionNameText(made, text, sizeof(text));
+    fprintf(report, "new name shows: %s\n", text);
+    // an older save's name with PC's font codes: Spanish's "Peña" (ñ 0xae)
+    char old[SAVE_MISSION_NAME_SIZE] = "Pe\xae"
+                                       "a";
+    SaveMissionNameText(old, text, sizeof(text));
+    fprintf(report, "old name shows: %s\n", text);
+  }
+
   fprintf(report, "%s\n", failed ? "failed" : "done");
   fclose(report);
   delete[] pSave;

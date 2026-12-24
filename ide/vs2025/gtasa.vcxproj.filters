@@ -993,6 +993,9 @@
     <ClCompile Include="..\..\src\Game\Renderer\PadGlyphs.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\FontGlyphs.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\glass.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
@@ -1213,6 +1216,9 @@
       <Filter>src\Game\Text</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Text\text.cpp">
+      <Filter>src\Game\Text</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\Text\Utf8.cpp">
       <Filter>src\Game\Text</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Vehicles\Automobile.cpp">
@@ -2197,6 +2203,9 @@
     <ClInclude Include="..\..\src\Game\Renderer\PadGlyphs.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\FontGlyphs.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\glass.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
@@ -2417,6 +2426,9 @@
       <Filter>src\Game\Text</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Text\text.h">
+      <Filter>src\Game\Text</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Text\Utf8.h">
       <Filter>src\Game\Text</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Vehicles\Automobile.h">

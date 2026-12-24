@@ -54,6 +54,17 @@ release's tarball. The Linux port takes its system's libogg and libvorbis instea
 | libogg 1.3.6 | `thirdparty/libogg-1.3.6` | Xiph's `libogg-1.3.6.tar.gz` (16 June 2025) | BSD-3-Clause |
 | libvorbis 1.3.7 | `thirdparty/libvorbis-1.3.7` | Xiph's `libvorbis-1.3.7.tar.gz` (4 July 2020): the decoder and `vorbisfile`, no encoder | BSD-3-Clause |
 
+## Libraries for every port and the Windows exes
+
+The text's base fonts (#5865, [docs/fonts.md](fonts.md)): FreeType, compiled from these files as a static library by
+the ports' CMake and `ide/vs2025/freetype.vcxproj`, with our options and module list in `thirdparty/freetype-config/`.
+The folder's `VENDOR.md` gives the release and its sha256; the files are byte for byte upstream's, and
+`tools/vendor-thirdparty.py` checks them against the tarball.
+
+| Library | Folder | Upstream | Licence |
+|---|---|---|---|
+| FreeType 2.14.3 | `thirdparty/freetype-2.14.3` | savannah.gnu.org's `freetype-2.14.3.tar.xz`: the TrueType driver, sfnt and the smooth renderer | FreeType License (`docs/FTL.TXT`; or GPLv2) |
+
 ## Header-only libraries for every port and the Windows exes
 
 The ports' log (`port/linux/platform/portlog.cpp`, #5733, [docs/linux-port.md](linux-port.md#the-log)): fmtlog's
