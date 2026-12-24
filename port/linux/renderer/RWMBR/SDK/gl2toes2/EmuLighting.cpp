@@ -112,9 +112,11 @@ void emu_glLightiv(GLenum light, GLenum pname, const GLint *params) {
     break;
   case GL_POSITION:
     floatParams[3] = (GLfloat)params[3];
+    [[fallthrough]];
   case GL_SPOT_DIRECTION:
     floatParams[2] = (GLfloat)params[2];
     floatParams[1] = (GLfloat)params[1];
+    [[fallthrough]];
   case GL_SPOT_EXPONENT:
   case GL_SPOT_CUTOFF:
   case GL_CONSTANT_ATTENUATION:

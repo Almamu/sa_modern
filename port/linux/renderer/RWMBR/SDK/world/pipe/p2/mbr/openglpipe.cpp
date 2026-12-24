@@ -222,7 +222,7 @@ void _rxOpenGLRenderMeshPC(RxOpenGLMeshInstanceData *instanceData,
   }
 
   _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
-                          (void *)vertexAlphaEnabled);
+                          (void *)(intptr_t)vertexAlphaEnabled);
 
   emu_PCSetMaterialColor(NULL);
 

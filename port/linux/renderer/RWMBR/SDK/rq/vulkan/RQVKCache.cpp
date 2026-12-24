@@ -152,7 +152,7 @@ void CacheInit() {
     snprintf(name, sizeof(name), "/pipelines-%04x-%04x-", properties.vendorID,
              properties.deviceID);
     pipelinePath = folder + name;
-    for (int i = 0; i < VK_UUID_SIZE; i++) {
+    for (unsigned int i = 0; i < VK_UUID_SIZE; i++) {
       snprintf(name, sizeof(name), "%02x", properties.pipelineCacheUUID[i]);
       pipelinePath += name;
     }

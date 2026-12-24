@@ -199,7 +199,6 @@ RwBool _rwD3D8PixelToRGB(void *rgbOut, void *pixel, RwInt32 format) {
 }
 
 RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture) {
-  const RwChar *__dbFunctionName = "_rwOpenGLNativeTextureReadD3D8";
 
   RwStream *stream = (RwStream *)inStream;
   _rwD3D8NativeTexture nativeTexture;
@@ -246,12 +245,9 @@ RwBool _rwOpenGLNativeTextureReadD3D8(void *inStream, void *inTexture) {
       (nativeRaster.width == raster->width) &&
       (nativeRaster.height == raster->height)) {
     RwUInt32 autoMipmap;
-    _rwGlRasterExt *ext;
 
     autoMipmap = raster->cFormat & (rwRASTERFORMATAUTOMIPMAP >> 8);
     raster->cFormat &= ~autoMipmap;
-
-    ext = RASTEREXTFROMRASTER(raster);
 
     for (RwInt32 i = 0; i < nativeRaster.numMipLevels; i++) {
       RwUInt8 *pixels;

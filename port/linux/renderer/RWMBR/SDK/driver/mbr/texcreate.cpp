@@ -271,7 +271,6 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream,
 
   do {
     if (rasExt->dxtFormat) {
-      GLenum compressedFormat; // unused (the DWARF lists it, with no location)
       // the compressed data starts with a table of the mips' sizes
       RwUInt32 *mipSizes = (RwUInt32 *)info.allPixelData;
 
@@ -506,7 +505,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
   _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
 
   if (!rasterHandled) {
-    if ((nativeRaster.format == RwRasterGetFormat(raster)) &&
+    if ((nativeRaster.format == (RwUInt32)RwRasterGetFormat(raster)) &&
         (nativeRaster.width == raster->width) &&
         (nativeRaster.height == raster->height)) {
       RwUInt32 numMipLevels = nativeRaster.numMipLevels;

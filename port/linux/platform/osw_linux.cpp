@@ -2301,7 +2301,7 @@ int main(int argc, char **argv) {
         gGameState = GS_INIT_PLAYING_GAME;
         if (!FrontEndMenuManager.WantsToLoad)
           break;
-        // fall through, as osw.cpp's does
+        [[fallthrough]]; // as osw.cpp's does
       case GS_INIT_PLAYING_GAME:
         AudioEngine.StartLoadingTune();
         InitialiseGame();

@@ -593,9 +593,10 @@ static void openglMatFXEnvMapBlendedPass(RxOpenGLMeshInstanceData *instanceData,
         (void *)(u_native)RWRGBALONG(fogColor.red, fogColor.green,
                                      fogColor.blue, fogColor.alpha));
   }
-  _rwOpenGLSetRenderState(rwRENDERSTATEZWRITEENABLE, (void *)zWriteEnabled);
+  _rwOpenGLSetRenderState(rwRENDERSTATEZWRITEENABLE,
+                          (void *)(intptr_t)zWriteEnabled);
   _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
-                          (void *)vertexAlphaEnabled);
+                          (void *)(intptr_t)vertexAlphaEnabled);
   _rwOpenGLSetRenderState(rwRENDERSTATESRCBLEND, (void *)srcBlend);
   _rwOpenGLSetRenderState(rwRENDERSTATEDESTBLEND, (void *)destBlend);
 
@@ -955,7 +956,7 @@ static void openglMatFXBumpMapRenderMP(RxOpenGLMeshInstanceData *instanceData,
       emu_glEnable(GL_BLEND);
     }
     _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
-                            (void *)vertexAlphaEnabled);
+                            (void *)(intptr_t)vertexAlphaEnabled);
 
     emu_PCResetEnvMap();
 
@@ -1123,10 +1124,11 @@ static void openglMatFXDualRenderMP(RxOpenGLMeshInstanceData *instanceData,
     }
 
     _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
-                            (void *)vertexAlphaEnabled);
+                            (void *)(intptr_t)vertexAlphaEnabled);
     _rwOpenGLSetRenderState(rwRENDERSTATESRCBLEND, (void *)srcBlend);
     _rwOpenGLSetRenderState(rwRENDERSTATEDESTBLEND, (void *)destBlend);
-    _rwOpenGLSetRenderState(rwRENDERSTATEZWRITEENABLE, (void *)zWriteEnabled);
+    _rwOpenGLSetRenderState(rwRENDERSTATEZWRITEENABLE,
+                            (void *)(intptr_t)zWriteEnabled);
   }
 }
 

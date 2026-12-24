@@ -178,13 +178,10 @@ static void OpenGLMakeMipRGBA(RwUInt8 *dst, const RwUInt8 *src,
 }
 
 // Its only call (in _rwOpenGLRasterLock, inlined) passes allocatePixels TRUE
-// and allocatePalette FALSE, so the palette half (format and requiredPalSize,
-// lines the original has before the pixels) left no code and isn't known
+// and allocatePalette FALSE, so the palette half left no code and isn't known
 static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster,
                                                    RwBool allocatePixels,
                                                    RwBool allocatePalette) {
-  RwRasterFormat format = (RwRasterFormat)RwRasterGetFormat(raster);
-  RwInt32 requiredPalSize = 0;
 
   if (allocatePixels) {
     if (raster->cpPixels == NULL) {
@@ -242,17 +239,10 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in) {
   RwV3d *up;
   RwReal nearClip = camera->nearPlane;
   RwReal farClip = camera->farPlane;
-  // fogDistance, invMat, cop and the cached fog range are unused: the DWARF
-  // lists them with no location (the fog setup was compiled out)
-  RwReal fogDistance;
   GLfloat m[4][4] = {{1.0f, 0.0f, 0.0f, 0.0f},
                      {0.0f, 1.0f, 0.0f, 0.0f},
                      {0.0f, 0.0f, 1.0f, 0.0f},
                      {0.0f, 0.0f, 0.0f, 1.0f}};
-  RwMatrix invMat;
-  RwV3d cop;
-  static RwReal cachedFogStart;
-  static RwReal cachedFogEnd;
 
   oldTarget = RQRenderTarget::GetSelectedTarget();
 
@@ -370,7 +360,6 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in) {
 
 RwBool _rwOpenGLCameraEndUpdate(void *out, void *cameraIn, RwInt32 in) {
   RwCamera *camera = (RwCamera *)cameraIn;
-  RwRaster *camRaster; // unused (no location in the DWARF)
 
   dgGGlobals.curCamera = NULL;
 
@@ -584,7 +573,6 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode) {
     }
 
     if ((raster->parent == raster) && (raster->cpPixels == NULL)) {
-      _rwGlRasterExt *rasExt;
       RwRasterFormat format;
       RwInt32 bytesPerPixel;
 
@@ -617,7 +605,6 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode) {
 
       raster->originalWidth = raster->width;
       raster->originalHeight = raster->height;
-      RwUInt32 originalStride = raster->stride;
 
       if (!_rwOpenGLDescribeMipLevel(mipLevel, raster->width, raster->height,
                                      bytesPerPixel, &raster->width,
@@ -671,12 +658,6 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
   switch (raster->cType & rwRASTERTYPEMASK) {
   case rwRASTERTYPECAMERA:
     if ((rasterParent->cpPixels != NULL) && (raster->cpPixels != NULL)) {
-      RwInt32 winHeight = _rwOpenGLGetEngineWindowHeight();
-      // unused, as is winHeight's value: the DWARF lists them with no location
-      // (the write-back of the pixels to the frame buffer was compiled out)
-      RwInt32 starty;
-      RwInt32 endy;
-      RwUInt8 *srcPixels;
       _rwGlRasterExt *rasParentExt = RASTEREXTFROMRASTER(rasterParent);
 
       emu_glViewport(0, 0, rasterParent->width, rasterParent->height);
@@ -1052,7 +1033,7 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags) {
       rasExt->rt = RQRenderTarget::Create(raster->width, raster->height,
                                           TCT_RGB_565, TDT_LowAcc);
       rasExt->tex = rasExt->rt->GetTexture();
-      // fall through
+      [[fallthrough]];
     case rwRASTERTYPENORMAL:
     case rwRASTERTYPETEXTURE:
       // PC: D3D9's (_rwOpenGLGetRasterFormat set the depth): 8888 and 888 4
