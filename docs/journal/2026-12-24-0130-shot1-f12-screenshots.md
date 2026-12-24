@@ -34,8 +34,11 @@ called; the only reads of the frame were the camera's photos (`JPegCompressScree
 **Checked.** Linux x86-64 on the RX 5700 XT (headless sway, the scene hook's Grove Street): Vulkan and GL at Render
 Scale 0.5, 1 and 2, each F12 image beside the compositor's own capture of the screen (grim): no flipped rows, no
 swapped channels, the same frame (a few dozen moving pixels apart at 1 and 0.5; at 2 the 2560x1440 image matches the
-screen's filtered down). The pause menu at 2 (drawn at 2560x1440). The Mac (Metal, M4 Pro, windowed) at 0.5, 1 and 2,
-against the window's own read. The Windows exes: see the pull request.
+screen's filtered down). The pause menu and the main menu at 2 (drawn at 2560x1440); the help box after a shot in play.
+The Mac (Metal, M4 Pro, windowed) at 0.5, 1 and 2, against the window's own read. The Windows x86 exe built on the
+laptop (GTX 1050, 1920x1080): D3D9, OpenGL and Vulkan at 0.5, 1 and 2, borderless, F12 sent with `keybd_event`, each PNG
+against a capture of the screen (3840x2160 at 2); D3D9 in exclusive full screen (its PNG has the brightness ramp the
+display has: brighter than the borderless one) and windowed (the client area's 1904x993).
 
-**Left out.** No setting (the size follows Render Scale). F12 still reaches the game's controls as before, so a control
+**Left out.** The help box shows the file's underscores as spaces: PC's font has no `_` glyph. No setting (the size follows Render Scale). F12 still reaches the game's controls as before, so a control
 bound to F12 does both. A menu drawn at a fractional scale can show a thin seam where PC's menu sprites meet.
