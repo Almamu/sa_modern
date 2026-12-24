@@ -540,7 +540,8 @@ void CGame::Process() {
   uint32 millisecondTimer;
 
   // not PC's: gtasamf's mods get each frame of a game (thirdparty/gtasamf); the
-  // first of a game is their on_game_start. On retail PC a hook on CGame::Process
+  // first of a game is their on_game_start. On retail PC a hook on
+  // CGame::Process
   gtasamf_embed_frame();
 
   CPad::UpdatePads();

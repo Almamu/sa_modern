@@ -100,8 +100,8 @@ void CGangWars::InitAtStartOfGame() {
 }
 
 void CGangWars::StartOffensiveGangWar() {
-  // not PC's: gtasamf's version while a mod's gang-war policy differs (on retail
-  // PC a replace hook on this function)
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
   if (gtasamf_embed_start_offensive_gang_war())
     return;
   CoorsOfPlayerAtStartOfWar = FindPlayerCoors();
@@ -505,8 +505,8 @@ void CGangWars::Update() {
 }
 
 void CGangWars::AddKillToProvocation(Int32 PedType) {
-  // not PC's: gtasamf's version while a mod's gang-war policy differs (on retail
-  // PC a replace hook on this function)
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
   if (gtasamf_embed_add_kill_to_provocation(PedType))
     return;
   if (bCanTriggerGangWarWhenOnAMission || !CTheScripts::IsPlayerOnAMission()) {
@@ -1296,8 +1296,8 @@ bool CGangWars::DoesPlayerControlThisZone(CZoneInfo *pZoneInfo) {
 // where Android reads the array again: that read is what puts the original's
 // pZoneToFightOver store first, ahead of the point's arithmetic.
 bool CGangWars::PickZoneToAttack() {
-  // not PC's: gtasamf's version while a mod's gang-war policy differs (on retail
-  // PC a replace hook on this function)
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
   gtasamf_i32 gtasamfResult = 0;
   if (gtasamf_embed_pick_zone_to_attack(&gtasamfResult))
     return gtasamfResult != 0;
@@ -1387,8 +1387,8 @@ UInt32 CGangWars::CalculateTimeTillNextAttack() {
 }
 
 void CGangWars::UpdateTerritoryUnderControlPercentage() {
-  // not PC's: gtasamf's version while a mod's gang-war policy differs (on retail
-  // PC a replace hook on this function)
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
   if (gtasamf_embed_update_territory_under_control_percentage())
     return;
   Int32 PlayerControlledZones = 0;

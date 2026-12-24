@@ -214,12 +214,12 @@ UInt32 GtasamfIconColour(gtasamf_i32 icon, UInt32 rgba) {
 }
 
 bool GtasamfBlipCreate(GtasamfBlip &b) {
-  b.game = b.always
-               ? CRadar::SetCoordBlip(BLIPTYPE_COORDS, b.pos, b.colour,
-                                      BLIPDISPLAY_BLIPONLY, NULL)
-               : CRadar::SetShortRangeCoordBlip(
-                     BLIPTYPE_COORDS, b.pos, b.colour, BLIPDISPLAY_BLIPONLY,
-                     NULL);
+  b.game =
+      b.always
+          ? CRadar::SetCoordBlip(BLIPTYPE_COORDS, b.pos, b.colour,
+                                 BLIPDISPLAY_BLIPONLY, NULL)
+          : CRadar::SetShortRangeCoordBlip(BLIPTYPE_COORDS, b.pos, b.colour,
+                                           BLIPDISPLAY_BLIPONLY, NULL);
   if (b.game < 0)
     return false;
   if (b.icon == 1) // a tag
@@ -306,8 +306,8 @@ gtasamf_cvector GTASAMF_CDECL GtasamfFindPlayerCoors(gtasamf_i32 player) {
 gtasamf_czone_info *GTASAMF_CDECL GtasamfGetZoneInfo(const gtasamf_cvector *at,
                                                      gtasamf_czone **zone) {
   CVector pos(at->x, at->y, at->z);
-  return reinterpret_cast<gtasamf_czone_info *>(CTheZones::GetZoneInfo(
-      &pos, reinterpret_cast<CZone **>(zone)));
+  return reinterpret_cast<gtasamf_czone_info *>(
+      CTheZones::GetZoneInfo(&pos, reinterpret_cast<CZone **>(zone)));
 }
 gtasamf_bool8 GTASAMF_CDECL
 GtasamfCanPlayerStartAGangWarHere(gtasamf_czone_info *info) {
@@ -325,10 +325,9 @@ void GTASAMF_CDECL GtasamfAddMessage(char *text, gtasamf_u32 duration,
                                      gtasamf_u16 flag, gtasamf_bool8 brief) {
   CMessages::AddMessage(text, duration, flag, brief != 0);
 }
-void GTASAMF_CDECL GtasamfAddToPreviousBriefArray(char *text, gtasamf_i32 n1,
-                                                  gtasamf_i32 n2, gtasamf_i32 n3,
-                                                  gtasamf_i32 n4, gtasamf_i32 n5,
-                                                  gtasamf_i32 n6, char *string) {
+void GTASAMF_CDECL GtasamfAddToPreviousBriefArray(
+    char *text, gtasamf_i32 n1, gtasamf_i32 n2, gtasamf_i32 n3, gtasamf_i32 n4,
+    gtasamf_i32 n5, gtasamf_i32 n6, char *string) {
   CMessages::AddToPreviousBriefArray(text, n1, n2, n3, n4, n5, n6, string);
 }
 void GTASAMF_CDECL GtasamfClearTheStreets() { CGangWars::ClearTheStreets(); }
@@ -357,11 +356,13 @@ gtasamf_embed_gang_wars GtasamfGangWarsTable() {
       reinterpret_cast<gtasamf_czone_info **>(&CGangWars::pZoneInfoToFightOver);
   t.pZoneToFightOver =
       reinterpret_cast<gtasamf_czone **>(&CGangWars::pZoneToFightOver);
-  t.PointOfAttack = reinterpret_cast<gtasamf_cvector *>(&CGangWars::PointOfAttack);
-  t.CoorsOfPlayerAtStartOfWar =
-      reinterpret_cast<gtasamf_cvector *>(&CGangWars::CoorsOfPlayerAtStartOfWar);
+  t.PointOfAttack =
+      reinterpret_cast<gtasamf_cvector *>(&CGangWars::PointOfAttack);
+  t.CoorsOfPlayerAtStartOfWar = reinterpret_cast<gtasamf_cvector *>(
+      &CGangWars::CoorsOfPlayerAtStartOfWar);
   t.Difficulty = &CGangWars::Difficulty;
-  t.TerritoryUnderControlPercentage = &CGangWars::TerritoryUnderControlPercentage;
+  t.TerritoryUnderControlPercentage =
+      &CGangWars::TerritoryUnderControlPercentage;
   t.State = &CGangWars::State;
   t.State2 = &CGangWars::State2;
   t.TimeStarted = &CGangWars::TimeStarted;

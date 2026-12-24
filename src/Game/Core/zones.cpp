@@ -187,8 +187,8 @@ CZoneInfo *CTheZones::GetZoneInfo(const CVector *pPoint, CZone **ppZoneReturn) {
 }
 
 void CTheZones::FillZonesWithGangColours(bool bSwitchOff) {
-  // not PC's: gtasamf's version while a mod's gang-war policy differs (on retail
-  // PC a replace hook on this function)
+  // not PC's: gtasamf's version while a mod's gang-war policy differs (on
+  // retail PC a replace hook on this function)
   if (gtasamf_embed_fill_zones_with_gang_colours(bSwitchOff))
     return;
   CZone *pSmallestZone;
