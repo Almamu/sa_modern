@@ -34,9 +34,9 @@
 #include "../../rq/RenderQueue.h"
 #include "DXTTextureSwizzler.h"
 
-typedef unsigned char u1;
-typedef unsigned short u2;
-typedef unsigned int u4;
+using u1 = unsigned char;
+using u2 = unsigned short;
+using u4 = unsigned int;
 
 // #5726: use the context's GLAD table for the legacy GL upload overload too.
 #include <glad/loader.h>
@@ -423,7 +423,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width,
     newPixel = startPixel;
   } else {
     pitch = width;
-    startPixel = NULL;
+    startPixel = nullptr;
     newPixel = newData;
   }
 
@@ -547,7 +547,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture16(GLenum format, unsigned int width,
     break;
 
   default:
-    return NULL;
+    return nullptr;
   }
 
   if (width % 4 != 0 || height % 4 != 0) {
@@ -584,7 +584,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width,
     newPixel = startPixel;
   } else {
     pitch = width;
-    startPixel = NULL;
+    startPixel = nullptr;
     newPixel = newData;
   }
 
@@ -704,7 +704,7 @@ u1 *dxtSwizzler_CreateUncompressedTexture32(GLenum format, unsigned int width,
     break;
 
   default:
-    return NULL;
+    return nullptr;
   }
 
   if (width % 4 != 0 || height % 4 != 0) {
@@ -728,7 +728,7 @@ void wrapped_glCompressedTexImage2D(RQTexture *&target, GLint level,
     dxtSwizzler_GetNativeFormat();
   }
 
-  if (target == NULL) {
+  if (target == nullptr) {
     RQTextureFormat format = TF_RGB_565;
 
     switch (NativeFormat) {

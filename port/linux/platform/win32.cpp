@@ -88,7 +88,7 @@ struct Handle {
 struct FileHandle : Handle {
   int fd;
   explicit FileHandle(int fd) : Handle(HANDLE_FILE), fd(fd) {}
-  ~FileHandle() { close(fd); }
+  ~FileHandle() override { close(fd); }
 };
 
 // A thread is a detached pthread, so its stack is freed when it ends, as
@@ -112,13 +112,13 @@ struct ThreadHandle : Handle {
                  // cancelled)
   int refs;      // the handle's and the running thread's, under lock
   ThreadHandle()
-      : Handle(HANDLE_THREAD), start(NULL), parameter(NULL), suspendCount(0),
-        started(false), finished(false), refs(2) {
-    pthread_mutex_init(&lock, NULL);
-    pthread_cond_init(&resumed, NULL);
-    pthread_cond_init(&ended, NULL);
+      : Handle(HANDLE_THREAD), start(nullptr), parameter(nullptr),
+        suspendCount(0), started(false), finished(false), refs(2) {
+    pthread_mutex_init(&lock, nullptr);
+    pthread_cond_init(&resumed, nullptr);
+    pthread_cond_init(&ended, nullptr);
   }
-  ~ThreadHandle() {
+  ~ThreadHandle() override {
     pthread_cond_destroy(&ended);
     pthread_cond_destroy(&resumed);
     pthread_mutex_destroy(&lock);
@@ -180,7 +180,7 @@ void WaitWhileSuspended() {
   while (thread->suspendCount > 0)
     pthread_cond_wait(&thread->resumed, &thread->lock);
   pthread_cleanup_pop(1);
-  PortWaitNote(NULL);
+  PortWaitNote(nullptr);
 }
 
 DWORD FromErrno(int error) {
@@ -231,7 +231,7 @@ Handle *LiveHandle(HANDLE object, int kind) {
   if (!live ||
       (kind != HANDLE_ANY && static_cast<Handle *>(object)->kind != kind)) {
     lastError = ERROR_INVALID_HANDLE_CODE;
-    return NULL;
+    return nullptr;
   }
   return static_cast<Handle *>(object);
 }
@@ -422,7 +422,7 @@ DWORD WINAPI GetLastError(void) { return lastError; }
 void WINAPI SetLastError(DWORD error) { lastError = error; }
 
 char *_strdate(char *buffer) {
-  time_t now = time(NULL);
+  time_t now = time(nullptr);
   struct tm local;
   localtime_r(&now, &local);
   strftime(buffer, 9, "%m/%d/%y", &local);
@@ -683,7 +683,7 @@ static void ThreadEnded(void *parameter) {
   thread->finished = true;
   pthread_cond_broadcast(&thread->ended);
   pthread_mutex_unlock(&thread->lock);
-  currentThread = NULL;
+  currentThread = nullptr;
   ReleaseThread(thread);
 }
 
@@ -712,7 +712,7 @@ HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES, SIZE_T,
   pthread_attr_destroy(&attributes);
   if (error != 0) {
     delete thread;
-    return NULL;
+    return nullptr;
   }
   pthread_mutex_lock(&thread->lock);
   thread->started = true;
@@ -802,7 +802,7 @@ DWORD WINAPI WaitForSingleObject(HANDLE object, DWORD milliseconds) {
         break;
     bool ended = thread->finished;
     pthread_mutex_unlock(&thread->lock);
-    PortWaitNote(NULL);
+    PortWaitNote(nullptr);
     return ended ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
   }
   if (handle->kind == HANDLE_SEMAPHORE) {
@@ -813,7 +813,7 @@ DWORD WINAPI WaitForSingleObject(HANDLE object, DWORD milliseconds) {
       semaphore->semaphore.Wait();
     else
       taken = semaphore->semaphore.WaitFor(milliseconds);
-    PortWaitNote(NULL);
+    PortWaitNote(nullptr);
     return taken ? WAIT_OBJECT_0 : WAIT_TIMEOUT;
   }
   return WAIT_OBJECT_0;
@@ -839,7 +839,7 @@ void WINAPI EnterCriticalSection(LPCRITICAL_SECTION section) {
     return;
   PortWaitNote("a critical section (EnterCriticalSection)", section);
   pthread_mutex_lock(mutex);
-  PortWaitNote(NULL);
+  PortWaitNote(nullptr);
 }
 void WINAPI LeaveCriticalSection(LPCRITICAL_SECTION section) {
   pthread_mutex_unlock((pthread_mutex_t *)section->DebugInfo);
@@ -853,7 +853,7 @@ void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section) {
     return;
   pthread_mutex_destroy(mutex);
   delete mutex;
-  section->DebugInfo = NULL;
+  section->DebugInfo = nullptr;
 }
 
 LONG WINAPI InterlockedIncrement(LONG volatile *value) {
@@ -947,7 +947,7 @@ FILE *gtasa_fopen(const char *name, const char *mode) {
 #if defined(__APPLE__)
   FILE *text = funopen(reader, TextReadBSD, NULL, TextSeek, TextClose);
 #else
-  cookie_io_functions_t functions = {TextRead, NULL, TextSeek, TextClose};
+  cookie_io_functions_t functions = {TextRead, nullptr, TextSeek, TextClose};
   FILE *text = fopencookie(reader, "r", functions);
 #endif
   if (!text) {

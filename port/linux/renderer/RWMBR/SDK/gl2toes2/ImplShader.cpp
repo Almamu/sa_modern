@@ -70,7 +70,7 @@ bool ShaderClosetInitialized;
 
 void InitializeShaderCloset() {
   memset(EmuShader::ShaderCloset, 0, sizeof(EmuShader::ShaderCloset));
-  curAssignedShader = NULL;
+  curAssignedShader = nullptr;
   ShaderClosetInitialized = true;
   InitShaderCache();
 }
@@ -219,7 +219,7 @@ void EmuShader::ReevaluateLightingFlags(bool hasNormals) {
 
 EmuShader::EmuShader(unsigned int flags) {
   programFlags = flags;
-  nextShader = NULL;
+  nextShader = nullptr;
   const char *pixelSource;
   const char *vertexSource;
   RQShader::BuildSource(flags, &pixelSource, &vertexSource);
@@ -232,7 +232,7 @@ EmuShader::EmuShader(unsigned int flags) {
 
 EmuShader::EmuShader(const char *pCode, const char *vCode) {
   programFlags = 0;
-  nextShader = NULL;
+  nextShader = nullptr;
   shader = RQCreateShader(strdup(pCode), strdup(vCode), 0xffffffff);
   ownsShader = true;
 }
@@ -453,7 +453,7 @@ void emu_ShaderListCompile(GLuint *buffer, GLuint count) {
         break;
       shader = shader->nextShader;
     }
-    if (shader == NULL) {
+    if (shader == nullptr) {
       shader = new EmuShader(flags);
       shader->nextShader = EmuShader::ShaderCloset[bucket];
       EmuShader::ShaderCloset[bucket] = shader;
@@ -527,6 +527,6 @@ void emu_ShutdownShaders() {
       delete curShader;
       curShader = nextShader;
     }
-    EmuShader::ShaderCloset[i] = NULL;
+    EmuShader::ShaderCloset[i] = nullptr;
   }
 }

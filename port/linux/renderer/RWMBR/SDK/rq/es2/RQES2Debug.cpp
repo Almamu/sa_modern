@@ -22,7 +22,7 @@ void RQ_CheckError(const char *functionName, const char *file, int line) {
   if (errorCode != GL_NO_ERROR) {
     OS_DebugBreak();
     // crash on purpose
-    char *c = NULL;
+    char *c = nullptr;
     *c = 0;
   }
 }

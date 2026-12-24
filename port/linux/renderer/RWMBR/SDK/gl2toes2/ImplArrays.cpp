@@ -30,8 +30,8 @@ struct PreallocatedBuffers {
 
   PreallocatedBuffers() {
     for (unsigned int i = 0; i < 16; i++) {
-      indexBuffers[i] = RQIndexBuffer::Create(IBF_16bit, NULL, 0);
-      vertexBuffers[i] = RQVertexBuffer::Create(NULL, 0);
+      indexBuffers[i] = RQIndexBuffer::Create(IBF_16bit, nullptr, 0);
+      vertexBuffers[i] = RQVertexBuffer::Create(nullptr, 0);
     }
     curVHandout = 0;
     curIHandout = 0;
@@ -50,11 +50,11 @@ struct PreallocatedBuffers {
       for (unsigned int i = 0; i < 16; i++) {
         if (indexBuffers[i]) {
           RQIndexBuffer::Delete(indexBuffers[i]);
-          indexBuffers[i] = NULL;
+          indexBuffers[i] = nullptr;
         }
         if (vertexBuffers[i]) {
           RQVertexBuffer::Delete(vertexBuffers[i]);
-          vertexBuffers[i] = NULL;
+          vertexBuffers[i] = nullptr;
         }
       }
       return true;
@@ -68,11 +68,11 @@ struct PreallocatedBuffers {
     for (unsigned int i = 0; i < 16; i++) {
       if (indexBuffers[i] == iBuffer) {
         RQIndexBuffer::Delete(iBuffer);
-        indexBuffers[i] = NULL;
+        indexBuffers[i] = nullptr;
       }
       if (vertexBuffers[i] == vBuffer) {
         RQVertexBuffer::Delete(vBuffer);
-        vertexBuffers[i] = NULL;
+        vertexBuffers[i] = nullptr;
       }
     }
     return false;
@@ -98,7 +98,7 @@ struct SharedGPUResource {
     vertexGPU = bufferSource->VAllocate();
     indexGPU = bufferSource->IAllocate();
     if (bufferSource->Full())
-      curPreallocSource = NULL;
+      curPreallocSource = nullptr;
   }
 
   void DecRefCount() {
@@ -108,7 +108,7 @@ struct SharedGPUResource {
       if (result) {
         delete bufferSource;
         if (bufferSource == curPreallocSource)
-          curPreallocSource = NULL;
+          curPreallocSource = nullptr;
       }
       delete this;
     }
@@ -228,11 +228,11 @@ void SharedGPUResource::Construct() {
     if (curArray->isCopy) {
       if (curArray->indexPtr) {
         free(curArray->indexPtr);
-        curArray->indexPtr = NULL;
+        curArray->indexPtr = nullptr;
       }
       if (curArray->vertexPtr) {
         free(curArray->vertexPtr);
-        curArray->vertexPtr = NULL;
+        curArray->vertexPtr = nullptr;
       }
     }
 
@@ -245,7 +245,7 @@ void SharedGPUResource::Construct() {
   free(vertexToCreate);
   free(indexToCreate);
 
-  firstArray = NULL;
+  firstArray = nullptr;
 }
 
 void emu_ArraysReset() { staticState.Reset(); }
@@ -348,7 +348,7 @@ void emu_ArraysShareResource(GLboolean start) {
       curGPUResource->GetCurrentSize() > 0x4000) // 16 KB
   {
     curGPUResource->Construct();
-    curGPUResource = NULL;
+    curGPUResource = nullptr;
   }
 }
 
@@ -359,9 +359,9 @@ ArrayState::ArrayState(const ArrayState &other, GLboolean isCPU,
   memcpy((void *)this, &other, sizeof(ArrayState));
 
   isCopy = true;
-  GPUresource = NULL;
-  nextGPUArray = NULL;
-  state = NULL;
+  GPUresource = nullptr;
+  nextGPUArray = nullptr;
+  state = nullptr;
 
   if (indexPtr) {
     if (indexType == GL_UNSIGNED_INT) {
@@ -399,14 +399,14 @@ ArrayState::ArrayState(const ArrayState &other, GLboolean isCPU,
     } else {
       if (curGPUResource) {
         curGPUResource->Construct();
-        curGPUResource = NULL;
+        curGPUResource = nullptr;
       }
 
       curGPUResource = new SharedGPUResource();
       curGPUResource->firstArray = this;
       curGPUResource->referenceCount = 1;
       curGPUResource->Construct();
-      curGPUResource = NULL;
+      curGPUResource = nullptr;
     }
   }
 }
@@ -415,28 +415,28 @@ ArrayState::~ArrayState() {
   if (isCopy) {
     if (indexPtr) {
       free(indexPtr);
-      indexPtr = NULL;
+      indexPtr = nullptr;
     }
     if (vertexPtr) {
       free(vertexPtr);
-      vertexPtr = NULL;
+      vertexPtr = nullptr;
     }
     if (GPUresource) {
       GPUresource->DecRefCount();
-      GPUresource = NULL;
+      GPUresource = nullptr;
     }
     if (state)
       RQVertexState::Delete(state);
     if (curGPUResource) {
       // curArray is declared first (lines 632, 633)
       ArrayState *curArray = curGPUResource->firstArray;
-      ArrayState *lastArray = NULL;
+      ArrayState *lastArray = nullptr;
       while (curArray && curArray != this) {
         lastArray = curArray;
         curArray = curArray->nextGPUArray;
       }
       if (curArray == this) {
-        if (lastArray == NULL)
+        if (lastArray == nullptr)
           curGPUResource->firstArray = nextGPUArray;
         else
           lastArray->nextGPUArray = nextGPUArray;
@@ -457,7 +457,7 @@ void ArrayState::Draw(GLenum mode) {
                     indexCount, (void *)indexGPUOffset);
     else
       RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    indexCount, NULL);
+                    indexCount, nullptr);
   } else
     RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), 0,
                      vertexCount);
@@ -493,7 +493,7 @@ bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices) {
     if (!separateIndices && indexPtr)
       RQIndexBuffer::Set(GPUresource->indexGPU);
   } else {
-    RQVertexBuffer::Set(vertexPtr, vertexStride * vertexCount, NULL);
+    RQVertexBuffer::Set(vertexPtr, vertexStride * vertexCount, nullptr);
     if (!separateIndices && indexPtr)
       RQIndexBuffer::Set(indexPtr, indexCount * 2);
   }

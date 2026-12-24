@@ -66,7 +66,7 @@ static void *_rwGLRasterContextCtor(void *object, RwInt32 offsetInObject,
 RwBool _rwDeviceRegisterPlugin() {
   RasterExtOffset =
       RwRasterRegisterPlugin(sizeof(_rwGlRasterExt), rwID_DEVICEMODULE,
-                             _rwGLRasterContextCtor, NULL, NULL);
+                             _rwGLRasterContextCtor, nullptr, nullptr);
 
   if (RasterExtOffset < 0) {
     return FALSE;
@@ -233,7 +233,7 @@ RwBool _rwOpenGLRasterShowRaster(void *raster, void *dev, RwInt32 in) {
   if (emu_IsAltRenderTarget()) {
     emu_BindAltRenderTarget();
   } else {
-    RQRenderTarget::Select(NULL, true);
+    RQRenderTarget::Select(nullptr, true);
   }
 
   return TRUE;

@@ -98,7 +98,7 @@ VKShader::VKShader() {
 
 VKShader::~VKShader() {
   if (activeShader == this)
-    activeShader = NULL;
+    activeShader = nullptr;
 }
 
 bool VKShader::Build(const char *pCode, const char *vCode) {

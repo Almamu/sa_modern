@@ -48,7 +48,7 @@ GetCompiledShaderWithCode(const char *code,
     if (fromArray[i].codeHash == hash)
       return &fromArray[i];
   }
-  return NULL;
+  return nullptr;
 }
 
 void OutputShaderCode(const char *source) {
@@ -305,7 +305,7 @@ void ES2Shader::InitializeAfterCompile() {
 
 ES2Shader::~ES2Shader() {
   if (activeShader == this) {
-    activeShader = NULL;
+    activeShader = nullptr;
     glUseProgram(0);
   }
   glDeleteProgram(fullProgram);
@@ -523,7 +523,7 @@ void RQDeleteShader(RQShader *toDelete) {
 void strreplace(char *str, const char *find, const char *with) {
   char *result = str;
   unsigned int length = strlen(with);
-  while ((result = strstr(result, find)) != NULL)
+  while ((result = strstr(result, find)) != nullptr)
     memcpy(result, with, length);
 }
 
@@ -541,7 +541,7 @@ void RQ_Command_rqBuildShader(char *&qData) {
     strreplace(pTemp, "/*ATEND*/", "  ATEND*/");
     if (!shad->Build(pTemp, v)) {
       // crash on purpose
-      char *c = NULL;
+      char *c = nullptr;
       *c = 0;
     }
   }

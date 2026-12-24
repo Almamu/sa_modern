@@ -70,7 +70,7 @@ CCustomCarEnvMapPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 
   const RpMatFXMaterialFlags effects = RpMatFXMaterialGetEffects(pMaterial);
   if (effects == rpMATFXEFFECTENVMAP)
-    SetFxEnvTexture(pMaterial, NULL);
+    SetFxEnvTexture(pMaterial, nullptr);
 
   uint32 passMask = 0;
 
@@ -98,7 +98,7 @@ CCustomCarEnvMapPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 RpAtomic *CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
+  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, nullptr);
   pAtomic->pipeline = ObjPipeline;
   SetPipelineID(pAtomic, CUSTOM_CAR_ENVMAP_PIPE_ID);
 
@@ -430,17 +430,17 @@ RwBool CCustomCarEnvMapPipeline::CreatePipe() {
 
 void CCustomCarEnvMapPipeline::DestroyPipe() {
   delete m_gEnvMapPipeMatDataPool;
-  m_gEnvMapPipeMatDataPool = NULL;
+  m_gEnvMapPipeMatDataPool = nullptr;
 
   delete m_gEnvMapPipeAtmDataPool;
-  m_gEnvMapPipeAtmDataPool = NULL;
+  m_gEnvMapPipeAtmDataPool = nullptr;
 
   delete m_gSpecMapPipeMatDataPool;
-  m_gSpecMapPipeMatDataPool = NULL;
+  m_gSpecMapPipeMatDataPool = nullptr;
 
   if (ObjPipeline) {
     RxPipelineDestroy(ObjPipeline);
-    ObjPipeline = NULL;
+    ObjPipeline = nullptr;
   }
 }
 
@@ -478,7 +478,7 @@ void CClouds::RenderHorizon() {
 // the material's MatFX environment map texture (its second pass's)
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial) {
   if (!pMaterial)
-    return NULL;
+    return nullptr;
 
   rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
@@ -498,7 +498,7 @@ void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial,
   if (!fxTexture) {
     pData->pEnvTexture = GetFXMatEnvTexture(pMaterial);
 
-    if (pData->pEnvTexture == NULL || pData->GetfShininess() == 0.0f) {
+    if (pData->pEnvTexture == nullptr || pData->GetfShininess() == 0.0f) {
       m_gEnvMapPipeMatDataPool->Delete(pData);
       CustomEnvMapPipeMaterialData **ppData = ENVMAPPIPEDATAPTRPTR(pMaterial);
       *ppData = &fakeEnvMapPipeMatData;
@@ -518,7 +518,7 @@ void CCustomCarEnvMapPipeline::SetFxEnvTexture(RpMaterial *pMaterial,
 RwTexture *CCustomCarEnvMapPipeline::GetFxEnvTexture(RpMaterial *pMaterial) {
   CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(pMaterial);
   if (!pData)
-    return NULL;
+    return nullptr;
 
   return pData->pEnvTexture;
 }
@@ -600,7 +600,7 @@ CCustomCarEnvMapPipeline::DuplicateCustomEnvMapPipeMaterialData(
     *ppData = m_gEnvMapPipeMatDataPool->New();
     // PC returns early here, where Android's copies only if (pData)
     if (!*ppData)
-      return NULL;
+      return nullptr;
     pData = *ppData;
     *pData = fakeEnvMapPipeMatData;
   }
@@ -625,7 +625,7 @@ void CCustomCarEnvMapPipeline::SetFxSpecTexture(RpMaterial *pMaterial,
   if (customTexture) {
     if (pData->pSpecularTexture) {
       RwTextureDestroy(pData->pSpecularTexture);
-      pData->pSpecularTexture = NULL;
+      pData->pSpecularTexture = nullptr;
     }
 
     pData->pSpecularTexture = customTexture;
@@ -642,7 +642,7 @@ void CCustomCarEnvMapPipeline::SetFxSpecTexture(RpMaterial *pMaterial,
 RwTexture *CCustomCarEnvMapPipeline::GetFxSpecTexture(RpMaterial *pMaterial) {
   CustomSpecMapPipeMaterialData *pData = SPECMAPPIPEDATAPTR(pMaterial);
   if (!pData)
-    return NULL;
+    return nullptr;
 
   return pData->pSpecularTexture;
 }
@@ -710,7 +710,7 @@ void CCustomCarEnvMapPipeline::SetCustomEnvMapPipeMaterialDataDefaults(
   pData->SetfEnvTransSclX(1.0f);
   pData->SetfEnvTransSclY(1.0f);
   pData->SetfShininess(1.0f);
-  pData->pEnvTexture = NULL;
+  pData->pEnvTexture = nullptr;
   pData->nCurrentRenderFrame = 0;
 }
 
@@ -731,7 +731,7 @@ void *CCustomCarEnvMapPipeline::pluginEnvMatDestructorCB(void *object,
 
   if (pData != &fakeEnvMapPipeMatData && pData) {
     m_gEnvMapPipeMatDataPool->Delete(pData);
-    *ppData = NULL;
+    *ppData = nullptr;
     return object;
   }
 
@@ -830,7 +830,7 @@ RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamReadCB(
   CustomEnvMapPipeMaterialDiskData tempDiskData;
 
 #if defined(__LP64__) || defined(_WIN64)
-  tempDiskData.pEnvTexture = NULL;
+  tempDiskData.pEnvTexture = nullptr;
 #endif
   RwStreamRead(stream, &tempDiskData, binaryLength);
 
@@ -845,7 +845,7 @@ RwStream *CCustomCarEnvMapPipeline::pluginEnvMatStreamReadCB(
   } else {
     CustomEnvMapPipeMaterialData *pData = m_gEnvMapPipeMatDataPool->New();
     *ppData = pData;
-    if (pData == NULL) {
+    if (pData == nullptr) {
       *ppData = &fakeEnvMapPipeMatData;
       return stream;
     }
@@ -897,7 +897,7 @@ CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(RpAtomic *pAtomic) {
   // block, then the test (1260-1261); the store going only into *ppData keeps
   // the inlined pData off New()'s eax, which CustomPipeRenderCB's ebx zero
   // needs
-  if (pData == NULL) {
+  if (pData == nullptr) {
     *ppData = m_gEnvMapPipeAtmDataPool->New();
     // The early return and the copy into pData are libGTASA's (#2981). Every
     // return row is the closing brace's (1271:1), which r15c gives only for a
@@ -912,8 +912,8 @@ CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(RpAtomic *pAtomic) {
     // with the stores at the branch target. Every single-exit form puts the
     // stores in the fall-through with `je` over them to one epilogue (0x3b
     // bytes against 0x40)
-    if (*ppData == NULL)
-      return NULL;
+    if (*ppData == nullptr)
+      return nullptr;
     pData = *ppData;
     SetCustomEnvMapPipeAtomicDataDefaults(pData);
   }
@@ -925,7 +925,7 @@ void *CCustomCarEnvMapPipeline::pluginEnvAtmConstructorCB(
     void *object, RwInt32 offsetInObject, RwInt32 sizeInObject) {
   CustomEnvMapPipeAtomicData **ppData =
       (CustomEnvMapPipeAtomicData **)((uint8 *)object + offsetInObject);
-  *ppData = NULL;
+  *ppData = nullptr;
   return object;
 }
 
@@ -938,7 +938,7 @@ void *CCustomCarEnvMapPipeline::pluginEnvAtmDestructorCB(void *object,
 
   if (pData) {
     m_gEnvMapPipeAtmDataPool->Delete(pData);
-    *ppData = NULL;
+    *ppData = nullptr;
   }
 
   return object;
@@ -980,7 +980,7 @@ void *CCustomCarEnvMapPipeline::pluginSpecMatConstructorCB(void *object,
                                                            int offsetInObject,
                                                            int sizeInObject) {
   CustomSpecMapPipeMaterialData **ppExtData = SPECMAPPIPEDATAPTRPTR(object);
-  *ppExtData = NULL;
+  *ppExtData = nullptr;
   return object;
 }
 
@@ -993,11 +993,11 @@ void *CCustomCarEnvMapPipeline::pluginSpecMatDestructorCB(void *object,
   if (pExtData) {
     if (pExtData->pSpecularTexture) {
       RwTextureDestroy(pExtData->pSpecularTexture);
-      pExtData->pSpecularTexture = NULL;
+      pExtData->pSpecularTexture = nullptr;
     }
 
     m_gSpecMapPipeMatDataPool->Delete(pExtData);
-    *ppExtData = NULL;
+    *ppExtData = nullptr;
   }
 
   return object;
@@ -1038,7 +1038,7 @@ RwStream *CCustomCarEnvMapPipeline::pluginSpecMatStreamReadCB(
   RwStreamRead(pStream, &diskData, len);
 
   if (diskData.fSpecularity != 0.0f) {
-    RwTexture *specTex = RwTextureRead(diskData.cName, NULL);
+    RwTexture *specTex = RwTextureRead(diskData.cName, nullptr);
     if (specTex) {
       pExtData = m_gSpecMapPipeMatDataPool->New();
       *ppExtData = pExtData;
