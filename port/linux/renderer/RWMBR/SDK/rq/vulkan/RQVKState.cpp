@@ -172,6 +172,41 @@ std::string PipelineKey(unsigned shaderId, const PipelineState &st)
     return key;
 }
 
+// #5827: the pipelines the draws found lately, by their shader and state, so that a draw whose pipeline is one of them
+// doesn't build its key (a string of some 70 bytes, made on the heap) and look it up in the map (string compares at
+// each of its levels). Over a city in clear weather with DrawDistanceToFog (#5729) a frame draws 2,000-odd entities one
+// by one, and those keys and lookups were a fifth of the render queue's thread, the frame's critical path then (the
+// main thread waited for it). A slot is the hash of the shader and the state; an entry is used only when both are the
+// same (byte for byte: the state is cleared before it's filled), and the cache is emptied whenever the map's pipeline
+// for a key is replaced (WarmDrain), so a draw binds the pipeline the map has, as before
+struct DrawPipelineEntry
+{
+    unsigned shaderId;
+    PipelineState st;
+    VkPipeline pipeline;  // VK_NULL_HANDLE: empty
+};
+const unsigned kDrawPipelineSlots = 64;
+DrawPipelineEntry drawPipelines[kDrawPipelineSlots];
+
+void ClearDrawPipelines()
+{
+    for (unsigned i = 0; i < kDrawPipelineSlots; i++)
+        drawPipelines[i].pipeline = VK_NULL_HANDLE;
+}
+
+DrawPipelineEntry &DrawPipelineSlot(unsigned shaderId, const PipelineState &st)
+{
+    // FNV-1a over the shader's id and the state's bytes
+    unsigned hash = 2166136261u;
+    const unsigned char *bytes = (const unsigned char *)&shaderId;
+    for (size_t i = 0; i < sizeof(shaderId); i++)
+        hash = (hash ^ bytes[i]) * 16777619u;
+    bytes = (const unsigned char *)&st;
+    for (size_t i = 0; i < sizeof(st); i++)
+        hash = (hash ^ bytes[i]) * 16777619u;
+    return drawPipelines[(hash ^ (hash >> 16)) % kDrawPipelineSlots];
+}
+
 // a pipeline's create info and the states it points at, for a state (FillParts), filled in place: a whole pipeline's
 // (MakePipeline), or a part's (MakeLibrary, #5785)
 struct PipelineParts
@@ -950,6 +985,7 @@ void WarmDrain()
             // use
             VkPipeline linked = in.first->second;
             in.first->second = made[i].second;
+            ClearDrawPipelines();  // #5827: no draw keeps the linked one
             Defer([linked]() { vkDestroyPipeline(device, linked, NULL); });
         }
         else
@@ -999,6 +1035,7 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
     // the back buffer's samples (PC's Antialiasing), a render target's one
     VkSampleCountFlagBits samples = currentTarget ? VK_SAMPLE_COUNT_1_BIT : BackSamples();
     PipelineState st;
+    memset(&st, 0, sizeof(st));  // #5827: the padding too, for DrawPipelineSlot's hash and compare
     st.topology = topology;
     st.hasDepth = hasDepth;
     st.samples = samples;
@@ -1015,66 +1052,77 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology, const uint32_t 
         st.formats[i] = formats[i];
         st.strides[i] = formats[i] == VK_FORMAT_UNDEFINED ? 0 : strides[i];
     }
-    std::string key = PipelineKey(shader->id, st);
-    std::map<std::string, VkPipeline>::iterator found = pipelines.find(key);
-    if (found == pipelines.end())
+    // #5827: a pipeline a draw found lately, else the map's (made or linked if it has none), as before
+    DrawPipelineEntry &cached = DrawPipelineSlot(shader->id, st);
+    VkPipeline pipeline;
+    if (cached.pipeline && cached.shaderId == shader->id && memcmp(&cached.st, &st, sizeof(st)) == 0)
+        pipeline = cached.pipeline;
+    else
     {
-        // the warm-up thread's, if it has made it; else made here, and noted in the list for the next start
-        WarmDrain();
-        found = pipelines.find(key);
-    }
-    if (found == pipelines.end())
-    {
-        // PC (#5785): main made it here, the frame waiting for it (3-9 ms each on RADV without the driver's cache, up
-        // to 67 ms frames). Now it's linked from the shader's parts where the device can (a fraction of a
-        // millisecond) and made whole by the warm-up's thread; with no parts yet, a draw into the back buffer is
-        // left out until the thread has made it (a frame or two: the back buffer is drawn again every frame), and a
-        // render target's, which may be kept, still waits for its pipeline here
-        unsigned long long start = RQ_Nanoseconds();
-        bool warming = warmQueued.count(key) != 0;
-        std::string entry = EntryText(shader, st);
-        VkPipeline made = vk::pipelineLibrary ? LinkForDraw(shader, st) : VK_NULL_HANDLE;
-        const char *how = "linked";
-        if (made)
+        std::string key = PipelineKey(shader->id, st);
+        std::map<std::string, VkPipeline>::iterator found = pipelines.find(key);
+        if (found == pipelines.end())
         {
-            stats.pipelinesLinked++;
-            linkedPipelines.insert(key);
-            WarmForDraw(shader, st, key);
+            // the warm-up thread's, if it has made it; else made here, and noted in the list for the next start
+            WarmDrain();
+            found = pipelines.find(key);
         }
-        else if (!currentTarget && !warmAtDraw)
+        if (found == pipelines.end())
         {
-            stats.drawsWaiting++;
-            if (!warmWaiting.count(key))
+            // PC (#5785): main made it here, the frame waiting for it (3-9 ms each on RADV without the driver's cache,
+            // up to 67 ms frames). Now it's linked from the shader's parts where the device can (a fraction of a
+            // millisecond) and made whole by the warm-up's thread; with no parts yet, a draw into the back buffer is
+            // left out until the thread has made it (a frame or two: the back buffer is drawn again every frame), and
+            // a render target's, which may be kept, still waits for its pipeline here
+            unsigned long long start = RQ_Nanoseconds();
+            bool warming = warmQueued.count(key) != 0;
+            std::string entry = EntryText(shader, st);
+            VkPipeline made = vk::pipelineLibrary ? LinkForDraw(shader, st) : VK_NULL_HANDLE;
+            const char *how = "linked";
+            if (made)
             {
-                warmWaiting.insert(key);
+                stats.pipelinesLinked++;
+                linkedPipelines.insert(key);
                 WarmForDraw(shader, st, key);
-                CacheNotePipeline(entry);
-                if (statsEnabled)
-                    PortLogInfo("vkstats: pipeline for a draw (%s): left to the warm-up's thread: %s\n",
-                                warming ? "warming" : "not listed", entry.c_str());
+            }
+            else if (!currentTarget && !warmAtDraw)
+            {
+                stats.drawsWaiting++;
+                if (!warmWaiting.count(key))
+                {
+                    warmWaiting.insert(key);
+                    WarmForDraw(shader, st, key);
+                    CacheNotePipeline(entry);
+                    if (statsEnabled)
+                        PortLogInfo("vkstats: pipeline for a draw (%s): left to the warm-up's thread: %s\n",
+                                    warming ? "warming" : "not listed", entry.c_str());
+                }
+                stats.pipelineNs += RQ_Nanoseconds() - start;
+                return false;
+            }
+            else
+            {
+                made = MakePipeline(shader->vertexModule, shader->pixelModule, shader->id, st);
+                stats.pipelines++;
+                how = "made";
             }
             stats.pipelineNs += RQ_Nanoseconds() - start;
+            CachePipelineMade();
+            found = pipelines.insert(std::make_pair(key, made)).first;
+            // $GTASA_PORT_VULKAN_STATS names each pipeline a draw linked or made, and why it wasn't there: the
+            // warm-up's thread hadn't made it yet, or neither list has it
+            if (statsEnabled)
+                PortLogInfo("vkstats: pipeline %s at its draw (%s, %.2f ms): %s\n", how,
+                            warming ? "warming" : "not listed", (RQ_Nanoseconds() - start) / 1e6, entry.c_str());
+            CacheNotePipeline(entry);
+        }
+        pipeline = found->second;
+        if (!pipeline)
             return false;
-        }
-        else
-        {
-            made = MakePipeline(shader->vertexModule, shader->pixelModule, shader->id, st);
-            stats.pipelines++;
-            how = "made";
-        }
-        stats.pipelineNs += RQ_Nanoseconds() - start;
-        CachePipelineMade();
-        found = pipelines.insert(std::make_pair(key, made)).first;
-        // $GTASA_PORT_VULKAN_STATS names each pipeline a draw linked or made, and why it wasn't there: the warm-up's
-        // thread hadn't made it yet, or neither list has it
-        if (statsEnabled)
-            PortLogInfo("vkstats: pipeline %s at its draw (%s, %.2f ms): %s\n", how,
-                        warming ? "warming" : "not listed", (RQ_Nanoseconds() - start) / 1e6, entry.c_str());
-        CacheNotePipeline(entry);
+        cached.shaderId = shader->id;
+        memcpy(&cached.st, &st, sizeof(st));
+        cached.pipeline = pipeline;
     }
-    VkPipeline pipeline = found->second;
-    if (!pipeline)
-        return false;
     if (pipeline != boundPipeline)
     {
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);

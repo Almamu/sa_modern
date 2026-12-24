@@ -52,6 +52,7 @@ CPad Pads[MAX_PADS];
 // invented extern pMouseDevice)
 #include "../win/osw.h"
 #include "../Renderer/PadGlyphs.h"
+#include "GtasamfUi.h"
 
 // The numbers left bare in this file (#4452): the `case`s of the switches on Mode are the pad's four control
 // configurations, 0 to 3 (no names known: Android has the literals); the sticks' 50 and 100 are dead zones taken off
@@ -1998,10 +1999,15 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
         bDisablePlayerCycleWeapon = false;
         bDisablePlayerJump = false;
         bDisablePlayerDisplayVitalStats = false;
+        // PC cleared the script's brakes on every Clear, the pause menu's (opening and closing it), the window's focus
+        // change and a cutscene's end among them: APPLY_BRAKES_TO_PLAYERS_CAR is set once (the lowrider minigames,
+        // LOWGAME's and SWEET6's, hold the car with it while the player bounces it), so after a pause the car could be
+        // driven away in the middle of the dance. It is the script's, as the flags above are: cleared only with them
+        // (a new game, a load) and by a mission's end (CMissionCleanup::Process)
+        bApplyBrakes = false;
     }
 
     JustOutOfFrontEnd = 0;
-    bApplyBrakes = false;
 
     for (Int32 C = 0; C < PAD_HORN_HISTORY_SIZE; C++)
         HornHistory[C] = 0;
@@ -2108,6 +2114,17 @@ void CPad::UpdatePads()
 
     // the prompts' button names follow the device last used: the pad's glyphs or the keys' names (#5634)
     CPadGlyphs::UpdatePromptDevice();
+
+    // not PC's: gtasamf's window (GtasamfUi.h) takes this frame's keyboard and mouse while it's open; it then puts the old
+    // states back itself (on retail PC an after-hook on CPad::UpdatePads does the same). The keyboard reached the pads
+    // above already here (the SilentPatch fix), so their states go back too
+    if (gtasamf_embed_after_update_pads(&NewKeyState, &OldKeyState, &NewMouseControllerState, &OldMouseControllerState,
+                                        RsGlobal.screenWidth, RsGlobal.screenHeight, FrontEndMenuManager.WinMousePosX,
+                                        FrontEndMenuManager.WinMousePosY))
+    {
+        Pads[0].NewState = Pads[0].OldState;
+        Pads[1].NewState = Pads[1].OldState;
+    }
 
 }
 

@@ -39,6 +39,7 @@
 #include "../Audio/AudioEngine.h"
 #include "../Audio/AEAudioHardware.h"
 #include "gtasamf/embed.h"
+#include "../Core/GtasamfUi.h"
 #ifndef GTASA_VERSION
 #define GTASA_VERSION "unknown"
 #endif
@@ -4577,7 +4578,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine, in
     // lines go to the ports' log too (GtasamfLog)
     {
         gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host), "sa_modern", GTASA_VERSION, GTASA_REVISION, NULL,
-                                          GtasamfLog, NULL};
+                                          GtasamfLog, NULL, GtasamfRwTable()};
         gtasamf_embed_start(&gtasamfHost);
     }
 

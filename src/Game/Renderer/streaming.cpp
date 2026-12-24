@@ -2091,6 +2091,63 @@ void CStreaming::ChooseVehicleModelLimit()
         desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED;
     if (desiredNumVehiclesLoaded > NUM_VEHICLE_MODEL_INFOS)
         desiredNumVehiclesLoaded = NUM_VEHICLE_MODEL_INFOS;
+
+    ms_bTrafficVariety = UserSettingsGetNamed("TrafficVariety", value, sizeof(value)) && atoi(value) == 1;
+}
+
+// Traffic variety (#5807): sa.ini's [Game] TrafficVariety, 0 (PC's, the default) or 1. PC streamed in one new car
+// model for the zone every 350 of its frames (14 s; StreamVehiclesAndPeds), and one more every 64 frames only while
+// fewer than 3 were loaded (StreamVehiclesAndPeds_Always), so on arriving somewhere, or when the zone's population type
+// changed (ReclassifyLoadedCars), the random cars came from 3 or 4 models for the first minute; and the spawner
+// (CLoadedCarGroup::PickRandomCar) picked by vehicles.ide's frequency alone, whatever was already on the road, up to
+// PC's 3 references of a model, so the most frequent loaded models (and the player's own, which stays loaded while
+// he drives it) made most of the traffic. With it on:
+// - StreamVehiclesAndPeds asks for a new model of the zone's (PC's own choice: StreamOneNewCar, a car group picked by
+//   popcycle.dat's percentages, a model of it not loaded) every TRAFFIC_VARIETY_FILL_FRAMES while fewer than
+//   TRAFFIC_VARIETY_MODELS of the zone's are loaded, and every TRAFFIC_VARIETY_ROTATE_FRAMES once they are, when the
+//   zone's model used most that has no car in the world (no reference) is let go first, so the set keeps changing;
+// - ChooseModel's normal cars come from CLoadedCarGroup::PickVariedCar: still the zone's loaded models and their
+//   frequencies, each divided by the square of one more than its copies in the world, the player's vehicle counting
+//   as TRAFFIC_VARIETY_PLAYER_COPIES more.
+// Nothing outside the zone's car groups is loaded or picked, and the gangs', dealers', cops' and parked cars are PC's.
+// The models stay within StreamingVehicleModels and StreamingMemoryMB: 16 car models are about 4 MB. Real names
+// unknown
+#define TRAFFIC_VARIETY_MODELS 16  // real name unknown
+#define TRAFFIC_VARIETY_FILL_FRAMES 25  // 1 s of PC's 25 fps frames; real name unknown
+#define TRAFFIC_VARIETY_ROTATE_FRAMES 125  // 5 s; real name unknown
+
+bool CStreaming::ms_bTrafficVariety;
+
+// the menu's row: from the next model streamed in and the next car made (PC's next-car countdown, at most 14 s, runs
+// out first when it's switched on)
+void CStreaming::SetTrafficVariety(bool bOn)
+{
+    ms_bTrafficVariety = bOn;
+    UserSettingsSetNamed("TrafficVariety", bOn ? "1" : "0");
+}
+
+// returns the frames until the next call
+Int32 CStreaming::StreamVarietyCar()
+{
+    if (CPopulation::m_AppropriateLoadedCars.CountMembers() > TRAFFIC_VARIETY_MODELS)
+    {
+        CLoadedCarGroup Temp = CPopulation::m_AppropriateLoadedCars;
+        Temp.SortBasedOnUsage();
+        for (Int32 C = 0; C < Temp.CountMembers(); C++)
+        {
+            Int32 MI = Temp.GetMember(C);
+            if (CarIsCandateForRemoval(MI) && !WasVehicleJustRequested(MI))
+            {
+                RemoveModel(MI);
+                break;
+            }
+        }
+    }
+
+    Int32 Num = CPopulation::m_AppropriateLoadedCars.CountMembers();
+    if (Num <= TRAFFIC_VARIETY_MODELS)
+        StreamOneNewCar();
+    return Num < TRAFFIC_VARIETY_MODELS ? TRAFFIC_VARIETY_FILL_FRAMES : TRAFFIC_VARIETY_ROTATE_FRAMES;
 }
 
 // A fix of PC's own (#5778): a car generator in range asks for its model every pass (every 4 frames: cargen.cpp's
@@ -4379,8 +4436,14 @@ void CStreaming::StreamVehiclesAndPeds()
     {
         if (ms_vehiclesLoaded.CountMembers() <= desiredNumVehiclesLoaded && CPopCycle::m_pCurrZoneInfo)
         {
-            StreamOneNewCar();
-            timeBeforeNextLoad = 350;
+            // #5807: with TrafficVariety on, sooner while the zone has few models loaded, and the set rotated
+            if (ms_bTrafficVariety)
+                timeBeforeNextLoad = StreamVarietyCar();
+            else
+            {
+                StreamOneNewCar();
+                timeBeforeNextLoad = 350;
+            }
         }
     }
     else

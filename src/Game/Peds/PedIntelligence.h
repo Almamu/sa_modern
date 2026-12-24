@@ -964,6 +964,12 @@ public:
     }
     void RemoveEvent(CEvent *pEvent) { m_eventGroup.Remove(pEvent); }
     CEvent *GetEventOfType(const int iEventType) const { return m_eventGroup.GetEventOfType(iEventType); }
+    // sa_modern's (#5840): the event group's own test, for the per-frame script commands that would otherwise
+    // queue a copy every frame (CWorld::CallOffChaseForAreaSectorListPeds, CPlayerPed::KeepAreaAroundPlayerClear)
+    bool HasScriptCommandOfTaskType(const int iTaskType) const
+    {
+        return m_eventGroup.HasScriptCommandOfTaskType(iTaskType);
+    }
     bool HasEvent(const CEvent *pEvent) const { return m_eventGroup.HasEvent(pEvent); }
     void TickEvents() { m_eventGroup.TickEvents(); }
     void RemoveInvalidEvents(bool bEverythingButScriptEvents)
