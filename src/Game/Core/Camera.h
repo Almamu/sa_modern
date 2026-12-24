@@ -449,9 +449,6 @@ public:
   CEntity *Get_TwoPlayer_AimVector(CVector &vecFront);
   bool Process_DW_DogFightCam(bool bCheckValid);
   bool Process_DW_FishCam(bool bCheckValid);
-  // PC's empty stubs at 50e290-50e3d0 between CCam's members
-  // (EmptyCamFunction1-14 and ProcessBetaForCar, was FAKEMATCH #2909) are gone,
-  // as nothing called them (#5752)
   bool IsTargetInWater(const CVector &CamPos);
   CVector DoAverageOnVector(const CVector &ThingToAverage);
   bool ProcessArrestCamOne();
