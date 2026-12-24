@@ -914,17 +914,7 @@ CTask *CTaskComplexKillCriminal::CreateFirstSubTask(CPed *pPed) {
       bProbabilityOfChase = CGeneral::GetRandomNumberInRange(
           0, KILL_CRIMINAL_MAD_DRIVER_CHASE_ODDS);
     else {
-      // A stand-in for code the PC binary proves was there and neither binary's
-      // text recovers (was FAKEMATCH #2787), accepted on class K's footing
-      // (#3296, 2026-11-20); libGTASA's rows leave 1531-1534 and 1539-1556
-      // code-less (see above), and mi is a guess: a uint16 local of the model
-      // index tested to pick between equal values keeps the original's dead
-      // store of it (zero-extended, into pPed's slot); what the original had
-      // here is unknown
-      uint16 mi = m_pCriminal->m_nModelIndex;
       bProbabilityOfChase = 1;
-      if (mi == 0)
-        bProbabilityOfChase = 1;
     }
     if (bProbabilityOfChase != 0)
       return NULL;

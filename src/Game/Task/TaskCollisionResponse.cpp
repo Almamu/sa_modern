@@ -1,8 +1,3 @@
-// FAKEMATCH (#4979): AEUserRadioTrackManager.h is read here only for its IL:
-// with Timer.h after tag.h in the one precompiled header (#4885) this unit's
-// callers of CTimer's inlines would otherwise wait on them to the end of the
-// unit
-#include "../Audio/AEUserRadioTrackManager.h"
 // Matching shapes: two-case switches compare in reverse source order (cases
 // written in the reverse of the original's compare order); two adjacent member
 // stores come out in reverse source order (the FinishAnim callbacks); a value
@@ -424,16 +419,6 @@ CTaskComplexHitPedWithCar::~CTaskComplexHitPedWithCar() {
 }
 
 CTask *CTaskComplexHitPedWithCar::CreateNextSubTask(CPed *pPed) {
-  // one return, as libGTASA has it (both epilogue copies on the return's row,
-  // 602:5). With it, cl gives the original's bytes only when each finishing
-  // case has its own statement (any stacked labels put that arm after the
-  // shared return). Mobile compiles those cases to nothing, so its rows can't
-  // show them; the 20 lines it has between the hurt case's brace (580) and the
-  // switch's (601) are what five three-line cases with a line between each take
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3675).
-  // only that line count backs the five finishing cases being written out one
-  // statement each. PC's code has one CreateSubTask(TASK_FINISHED) call
-  // (657b1a) that they all reach; stacked, it's 58 bytes off
   CTask *pNextSubTask = NULL;
   switch (m_pSubTask->GetTaskType()) {
   case CTaskTypes::TASK_SIMPLE_HURT_PED_WITH_CAR: {
@@ -447,21 +432,9 @@ CTask *CTaskComplexHitPedWithCar::CreateNextSubTask(CPed *pPed) {
   }
 
   case CTaskTypes::TASK_NONE:
-    pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
-    break;
-
   case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
-    pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
-    break;
-
   case CTaskTypes::TASK_SIMPLE_HIT_BEHIND:
-    pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
-    break;
-
   case CTaskTypes::TASK_COMPLEX_EVASIVE_STEP:
-    pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
-    break;
-
   case CTaskTypes::TASK_SIMPLE_KILL_PED_WITH_CAR:
     pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED);
     break;
@@ -1801,10 +1774,6 @@ CTaskComplexDiveFromAttachedEntityAndGetUp::CreateFirstSubTask(CPed *pPed) {
         float ds[WALK_ROUND_NUM_BOX_SIDES];
         CPedGeometryAnalyser::ComputeEntityBoundingBoxPlanes(
             pPed->GetPosition().z, *pPed->m_pAttachToEntity, normals, ds);
-        // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-        // DWARF locals fDistLeft and fDistRight at lines 2686 and 2687 (`const
-        // float fDistLeft = ABS(...);`, the if's row 2688:11); declared there
-        // they are 151 bytes off at +1a
         if (CMaths::Abs(
                 DotProduct(normals[ENTITY_SIDE_LEFT], pPed->GetPosition()) +
                 ds[ENTITY_SIDE_LEFT]) <

@@ -298,11 +298,6 @@ CTaskComplexGoToCarDoorAndStandStill::CreateSubTask(const int iSubTaskType,
   case CTaskTypes::TASK_FINISHED:
     pSubTask = NULL;
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;

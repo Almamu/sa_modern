@@ -522,13 +522,6 @@ CTaskComplexPlayHandSignalAnim::CTaskComplexPlayHandSignalAnim(
 }
 
 CTaskComplexPlayHandSignalAnim::~CTaskComplexPlayHandSignalAnim() {
-  // FAKEMATCH (#4374): an invented dead forward call. It holds the destructor
-  // one round, to the original's 61bdf0 (after
-  // CTaskSimplePlayHandSignalAnim::ProcessPed), and emits no code. The
-  // original's hold likely came from CStreaming::RemoveAnimations waiting, as
-  // pathfind's RemovePathRegion did
-  if (0)
-    UseFatHands(NULL);
   if (m_referencedLeft) {
     if (m_useFatHands)
       CModelInfo::GetModelInfo(MODEL_FHANDL)->RemoveRef();

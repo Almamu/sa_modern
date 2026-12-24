@@ -1,9 +1,4 @@
-// FAKEMATCH (#4979): AEUserRadioTrackManager.h is read here only for its IL:
-// with Timer.h after tag.h in the one precompiled header (#4885) this unit's
-// callers of CTimer's inlines would otherwise wait on them to the end of the
-// unit
 #include "TaskFlee.h"
-#include "../Audio/AEUserRadioTrackManager.h"
 #include "../Audio/PC/GlobalSpeechContexts.h"
 #include "../Core/General.h"
 #include "../Core/Timer.h"
@@ -394,24 +389,6 @@ CTask *CTaskComplexSmartFleePoint::CreateFirstSubTask(CPed *pPed) {
   return CreateSubTask(CTaskTypes::TASK_COMPLEX_WANDER, pPed);
 }
 
-// Matched (ch20, 2026-11-13) from a 76-byte draft. The original tests
-// m_timer.IsSet() and then calls IsOutOfTime out of line (420e30), which the
-// IsSet() && gives (Android has IsOutOfTime alone, inlined), and both
-// differences are FromSubtract (Android has `CVector vDiff = a - b` and `vDiff
-// = a - b`): with the second as an assignment the first one's squares add z, x,
-// y where the original has z, y, x. Accepted as the original's: class U,
-// maintainer 2026-11-20 on #3296 (was FAKEMATCH #2237). pReturnTask =
-// m_pSubTask is in both arms of the direction test, where Android has it once
-// after the if. With one the allocator's log has the wander block's pPed at 21
-// and pReturnTask at 16, so pPed takes edi and its load is hoisted above the
-// task type's test; the original has pReturnTask in edi, the wander block's
-// pPed in ebx and the other branch's in edi. Registers are allocated before
-// cross-jumping, so the second copy is one more block that refers to
-// pReturnTask (24 against 20), and cross-jumping merges the copies into the one
-// load at 65c26c (docs/symptoms/2026-11-13-1204-a-register-priority-*). The
-// bytes don't decide where the reference is: the if inverted matches too, and a
-// probe store of pReturnTask in most other blocks of the wander branch gives
-// the same picks.
 CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed) {
   CTask *pReturnTask = m_pSubTask;
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER) {
@@ -427,9 +404,8 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed) {
       if (m_iFleeDir != iNewFleeDir) {
         m_iFleeDir = iNewFleeDir;
         pTaskWander->SetDir(iNewFleeDir);
-        pReturnTask = m_pSubTask;
-      } else
-        pReturnTask = m_pSubTask;
+      }
+      pReturnTask = m_pSubTask;
     } else if (m_timer.IsSet() && m_timer.IsOutOfTime())
       pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     else {
