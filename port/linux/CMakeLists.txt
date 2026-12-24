@@ -639,6 +639,8 @@ message(STATUS "gtasamf: ${GTASAMF_REVISION} (thirdparty/gtasamf), embedded")
 set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              GTASA_VERSION="${GTASA_PORT_BUILD_ID}" GTASA_REVISION="${GTASA_REVISION}")
 set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${ROOT}/thirdparty/gtasamf/include)
+# its UI (spec 005): the game's menu and pads call it (Core/Main.cpp, Core/Pad.cpp, Core/GtasamfUi.cpp)
+target_include_directories(gtasa_game PRIVATE ${ROOT}/thirdparty/gtasamf/include)
 # dl: diagnostics.cpp opens the GL, EGL and Vulkan libraries it reports on (#4745); rq/vulkan opens shaderc and the
 # movies and user tracks open FFmpeg (#5663)
 target_link_libraries(gta_sa PRIVATE gtasa_port_flags gtasa_glad pthread m ${CMAKE_DL_LIBS})

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <rwcore.h>
+#include "GtasamfUi.h"
 #include <rpworld.h>
 #include "Camera.h"
 #include "Game.h"
@@ -871,6 +872,9 @@ void drawMenu()
                                       RsGlobal.screenHeight + 5),
                                 CRGBA(0, 0, 0, 255));
         }
+        // not PC's: gtasamf's notice and window (GtasamfUi.h), over the whole screen once the menu is drawn: on retail PC
+        // an after-hook on CMenuManager::DrawFrontEnd (drawMenu is inlined there)
+        gtasamf_embed_after_draw_menu(1, gGameState);
     }
 }
 
