@@ -1261,6 +1261,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         SetDiscordPresence(true);
         CLoadingScreen::SetSkipIntroSetting(true);  // on by default (the user's choice, 2026-12-14)
         CStreaming::SetTrafficVariety(false);  // #5807: PC's
+        CCarCtrl::SetKeepTrafficSetting(false);  // #5851: PC's
         m_PrefsSavePhotosToGallery = true;
         break;
     case SCR_DISPLAY_SUBTITLES:
@@ -1366,6 +1367,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_TRAFFIC_VARIETY:
         CStreaming::SetTrafficVariety(!CStreaming::ms_bTrafficVariety);  // #5807: kept in sa.ini, used at once
+        break;
+    case MENUOPT_ONOFF_KEEP_TRAFFIC:
+        CCarCtrl::SetKeepTrafficSetting(!CCarCtrl::GetKeepTrafficSetting());  // #5851: kept in sa.ini, used at once
         break;
     // Display's HUD page: kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_HUD_ASPECT:

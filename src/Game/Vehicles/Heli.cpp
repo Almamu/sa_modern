@@ -772,7 +772,7 @@ void CHeli::PreRender()
 void CHeli::Render()
 {
     CVehicleModelInfo *pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
-    DontUseSmallerRemovalRange = CTimer::GetTimeInMilliseconds() + 3000;
+    CCarCtrl::KeepSeenEntity(DontUseSmallerRemovalRange, VEHICLE_SEEN_KEEP_TIME);  // PC: now + 3000 ("seen in the last 3 s")
 
     pModelInfo->SetVehicleColour(m_colour1, m_colour2, m_colour3, m_colour4);
 

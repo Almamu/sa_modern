@@ -31,10 +31,14 @@ enum
 // #5764: PC has 48 static shadows and 360 bunches. Lights' pools of light and cars' headlight pools share the bunches,
 // and a night drive through Doherty's crossings needed up to 463 of them (SF downtown 330, LS downtown 176, the LV
 // Strip 122; at most 17 static shadows), so PC's ran short and left pools cut (or, since #5764, missing a frame).
-// 2048 bunches (213 KB, PC's 37 KB) and 96 static shadows give over four times the most seen
-#define MAX_STATIC_SHADOWS 96  // real name unknown
+// 2048 bunches (213 KB, PC's 37 KB) and 96 static shadows give over four times the most seen.
+// #5832: above Draw Distance 1.8 the street lamps' pools reach as far as the traffic lights' (CEntity::
+// ProcessLightsForEntity), so from the air at night a whole city's lamps have theirs: up to 292 static shadows and
+// 5,743 bunches at once over LS downtown from 180 m (SF downtown 260 and 5,737), where 96 and 2,048 were already all
+// but full (SF downtown: 2,017, with shadows left out). 512 static shadows and 16,384 bunches (1.8 MB)
+#define MAX_STATIC_SHADOWS 512  // real name unknown
 #define MAX_PERMANENT_SHADOWS 48  // real name unknown
-#define MAX_POLYBUNCHES 2048  // real name unknown
+#define MAX_POLYBUNCHES 16384  // real name unknown
 #define MAX_POLYBUNCH_POINTS 7  // real name unknown
 // the time step of PC's 25 fps frame: a vehicle's or its lights' shadow is cached as a static one only below a frame's
 // worth of that time step of movement (StoreShadowForVehicle, StoreCarLightShadow, #4956)

@@ -217,6 +217,9 @@ enum
     // Display > Other's Traffic Variety row, On or Off (sa.ini's TrafficVariety, CStreaming::ms_bTrafficVariety;
     // #5807), not PC's
     MENUOPT_ONOFF_TRAFFIC_VARIETY,
+    // Display > Other's Keep Traffic When Turning row, On or Off (sa.ini's KeepTrafficWhenTurning,
+    // CCarCtrl::GetKeepTrafficSetting; #5851), not PC's
+    MENUOPT_ONOFF_KEEP_TRAFFIC,
     // Display > Graphics' PS2 Visuals row, On or Off (sa.ini's PS2Visuals, GetPS2Visuals; #5791), not PC's
     MENUOPT_ONOFF_PS2_VISUALS,
 };

@@ -198,6 +198,70 @@ float CCarCtrl::ScaleCarCount(float Count)
     return CMaths::Max(Count, CMaths::Min(Count * Scale * Scale, CAR_SPAWN_MAX_CARS));
 }
 
+// Keep Traffic When Turning (#5851; not PC's): sa.ini's [Game] KeepTrafficWhenTurning, 0 (PC's, the default) or 1.
+// A random car past CAR_REMOVAL_DIST_SMALL (45 m) and a random ped past POP_PED_REMOVAL_OFFSCREEN_DIST (25 m) are
+// removed as soon as they're off screen, unless they were seen in the last 3 s (a car: its Render) or 4 s (a ped,
+// 10 s for a cop: ManagePed), and new ones are made out of view at 38 m (cars) and 15-25 m (peds). So turning the
+// camera away for more than 3 or 4 s, with the mouse or the pad (the look-behind button kept everything already),
+// emptied the street behind it, and turning back showed another one. With it on:
+// - a car or ped seen on screen keeps the full removal range (170 m, 54.5 m) for KEEP_TRAFFIC_SEEN_TIME (20 s) after;
+// - a keep time already further ahead (a set piece's, a roadblock's, a criminal's) is never shortened;
+// - once the player moves away from a car or ped (faster than CAR_GEN_PLAYER_MOVING_SPEED, 5 m/s, and it's behind
+//   his direction of travel), only PC's keep time counts, so what he drives past doesn't hold the counts behind him
+//   (they're capped: what's kept isn't made again in view, and those are made ahead of him).
+// The counts (NumRandomCars, the peds') stay capped as on PC, so the pools see no more; fewer new ones are made.
+static Int8 ChosenKeepTraffic = -1;
+
+bool CCarCtrl::GetKeepTrafficSetting()
+{
+    if (ChosenKeepTraffic < 0)
+    {
+        char value[16];
+        ChosenKeepTraffic = UserSettingsGetNamed("KeepTrafficWhenTurning", value, sizeof(value)) && atoi(value) == 1;
+    }
+    return ChosenKeepTraffic == 1;
+}
+
+// the menu's row: kept in sa.ini, used from the next frame
+void CCarCtrl::SetKeepTrafficSetting(bool bOn)
+{
+    ChosenKeepTraffic = bOn;
+    UserSettingsSetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
+}
+
+// an entity seen this frame (or, for a ped within 25 m, kept on PC whether seen or not): PC's keep time from now, or
+// with the setting on, KEEP_TRAFFIC_SEEN_TIME if it's on screen (PC's time if not), unless a later one is already set
+void CCarCtrl::KeepSeenEntity(UInt32 &KeepUntil, UInt32 PcKeepTime, bool bOnScreen)
+{
+    if (!GetKeepTrafficSetting())
+    {
+        KeepUntil = CTimer::GetTimeInMilliseconds() + PcKeepTime;
+        return;
+    }
+    const UInt32 Until = CTimer::GetTimeInMilliseconds() +
+                         (bOnScreen ? CMaths::Max((UInt32)KEEP_TRAFFIC_SEEN_TIME, PcKeepTime) : PcKeepTime);
+    if (KeepUntil == 0 || CTimer::GetTimeDifference(Until, KeepUntil) > 0)
+        KeepUntil = Until;
+}
+
+// with the setting on, whether only Keep Traffic When Turning's longer keep holds an entity at Pos that the player has
+// left behind: he's moving (faster than CAR_GEN_PLAYER_MOVING_SPEED) away from it, and it was last seen more than PC's
+// keep time ago, so its keep counts no more (a keep further ahead than KEEP_TRAFFIC_SEEN_TIME, a criminal's, isn't
+// the setting's and still does)
+bool CCarCtrl::IsKeepLeftBehind(UInt32 KeepUntil, UInt32 PcKeepTime, const CVector &Pos)
+{
+    if (!GetKeepTrafficSetting() || KeepUntil == 0)
+        return false;
+    const Int32 Left = CTimer::GetTimeDifference(KeepUntil, CTimer::GetTimeInMilliseconds());
+    if (Left <= 0 || Left > (Int32)(KEEP_TRAFFIC_SEEN_TIME - PcKeepTime))
+        return false;
+    const CVector Speed = FindPlayerSpeed();
+    if (Speed.Magnitude2D() < CAR_GEN_PLAYER_MOVING_SPEED)
+        return false;
+    const CVector Centre = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
+    return (Pos.x - Centre.x) * Speed.x + (Pos.y - Centre.y) * Speed.y < 0.0f;
+}
+
 CVehicle *apCarsToKeep[NUM_CARS_TO_KEEP];
 UInt32 aCarsToKeepTime[NUM_CARS_TO_KEEP];
 
@@ -2067,7 +2131,9 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle)
             TheCamera.GetLookDirection() == LOOKING_BEHIND || pVehicle->GetVehicleCreatedBy() == PARKED_VEHICLE ||
             pVehicle->GetModelIndex() == MODEL_AMBULAN /* ambulance */ || pVehicle->GetModelIndex() == MODEL_FIRETRUK /* fire truck */ ||
             pVehicle->GetIsLawEnforcer() || pVehicle->m_nVehicleFlags.bIsCarParkVehicle ||
-            !CTimer::HasReachedOrUnset(pVehicle->DontUseSmallerRemovalRange) ||  // PC: now < time (#4427)
+            (!CTimer::HasReachedOrUnset(pVehicle->DontUseSmallerRemovalRange) &&  // PC: now < time (#4427)
+             // #5851: not the longer keep of a car the player has left behind
+             !IsKeepLeftBehind(pVehicle->DontUseSmallerRemovalRange, VEHICLE_SEEN_KEEP_TIME, pVehicle->GetPosition())) ||
             pVehicle->m_nVehicleFlags.bNeverUseSmallerRemovalRange)
         {
             VehicleBoxDeleteSize = CAR_REMOVAL_DIST * TheCamera.GenerationDistMultiplier;
