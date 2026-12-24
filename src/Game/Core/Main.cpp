@@ -782,7 +782,8 @@ void Render2dStuff() {
     TheCamera.DrawBordersForWideScreen();
   }
 
-  eWeaponType weaponType;
+  // unarmed with no player ped, where PC read it uninitialised
+  eWeaponType weaponType = WEAPONTYPE_UNARMED;
   CPed *pPed = FindPlayerPed();
   if (pPed)
     weaponType = pPed->GetWeapon()->m_eWeaponType;

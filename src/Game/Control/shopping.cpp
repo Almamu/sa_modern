@@ -103,7 +103,11 @@ uint32 CShopping::GetKey(const char *pTag, int32 section) {
     key = CKeyGen::GetUppercaseKey(pTag);
   else if (section == WeaponsPrices)
     key = CWeaponInfo::FindWeaponType(pTag);
-  else if (section != CarPaintJobPrices) {
+  else if (section == CarPaintJobPrices)
+    // PC (and Android) left the key unset for paint jobs; shopping.dat has no
+    // paint-job prices, so no key came from here
+    key = -1;
+  else {
     key = -1;
     CModelInfo::GetModelInfo(pTag, (int32 *)&key);
   }
