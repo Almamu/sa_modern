@@ -51,6 +51,7 @@ CPad Pads[MAX_PADS];
 // PsGlobal is in win.h: CPad::UpdateMouse reads its mouse device (c8cfa4) directly, not through RsGlobal.ps (was the
 // invented extern pMouseDevice)
 #include "../win/osw.h"
+
 #include "../Renderer/PadGlyphs.h"
 #include "GtasamfUi.h"
 
