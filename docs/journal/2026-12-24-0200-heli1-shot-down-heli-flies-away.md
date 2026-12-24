@@ -34,5 +34,4 @@ still burning instead of finishing its fall and blowing up.
     scorched).
   - AEZAKMI, then shot down 2 s into its flight away. Before: back to fly-away within a frame, climbing from 38 m to
     89 m. After: it fell and blew up on the runway.
-  - Shot down with no cheat (the control): the same fall and explosion as after the fix.
 - Every platform builds (gates).
