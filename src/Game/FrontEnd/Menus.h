@@ -214,6 +214,9 @@ enum
     MENUOPT_PED_SPAWN_DISTANCE,
     // and its Grass Distance row, Off (PC's) or 100% to 300% (CPlantMgr::GetGrassDistanceSetting; #5824), not PC's
     MENUOPT_GRASS_DISTANCE,
+    // Display > Other's Traffic Variety row, On or Off (sa.ini's TrafficVariety, CStreaming::ms_bTrafficVariety;
+    // #5807), not PC's
+    MENUOPT_ONOFF_TRAFFIC_VARIETY,
 };
 
 

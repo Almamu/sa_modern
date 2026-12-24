@@ -456,6 +456,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "StreamingVehicleModels",
      "Vehicle models kept loaded before the least used go, 22 (PC's) to 212 (every one), 100 the default; stream.ini's"
      " vehicles line no longer counts"},
+    {"Game", "TrafficVariety",
+     "Display > Other's Traffic Variety: 1 keeps more of the zone's car models loaded, changes them more often and"
+     " picks those with fewer copies on the road; 0 (the default) is PC's"},
     {"Game", "StreamingLookAheadMs",
      "Milliseconds ahead of a moving camera to stream in what will be in view, 0 to 5000 (2000 the default); 0 is"
      " PC's"},
@@ -1227,6 +1230,7 @@ const NamedKey NamedKeys[] = {
     // #5778: streaming.cpp's STREAMING_VEHICLE_MODELS_DEFAULT; 22 is PC's (STREAMING_DEFAULT_VEHICLES_LOADED), 212
     // every vehicle model (NUM_VEHICLE_MODEL_INFOS)
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false, NamedKey::NUMBER, 22, 212, "100"},
+    {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1, "0"},  // #5807
     // #5721: Renderer.cpp's STREAMING_LOOK_AHEAD_MS
     {"StreamingLookAheadMs", "Game", "StreamingLookAheadMs", false, NamedKey::NUMBER, 0, 5000, "2000"},
     {"StreamingBigBuildingsInView", "Game", "StreamingBigBuildingsInView", false, NamedKey::BOOL, 0, 1, "1"},  // #5721

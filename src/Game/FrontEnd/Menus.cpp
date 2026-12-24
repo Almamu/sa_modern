@@ -499,15 +499,17 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      }},
     // 47: Display's Other page (FED_BL4, PC's own "Other"): the game's settings that aren't the picture's or the
     // interface's (the user's choice, 2026-12-14): Discord Presence (#5599, Advanced's before), Skip Intro (#5539,
-    // sa.ini's only before) and PC's Store Gallery Photos (Display Setup's)
+    // sa.ini's only before), Traffic Variety (#5807) and PC's Store Gallery Photos (Display Setup's)
     {"FED_BL4",
      SCR_DISPLAY,
      4,  // Display's fifth row since the HUD page (#5683's fourth)
      {
          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_OTHER, 57, 127, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SKIP_INTRO, "FED_SKI", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, MENU_ALIGN_LEFT},
+         // Traffic Variety (#5807, sa.ini's only before; the user's choice of page, 2026-12-24)
+         {MENUOPT_ONOFF_TRAFFIC_VARIETY, "FED_TRV", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_OTHER, 320, 270, MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_OTHER, 320, 300, MENU_ALIGN_CENTRE},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 48, 49, 50: the Graphics, Interface and Other pages' Restore Defaults, as the Screen page's (23)

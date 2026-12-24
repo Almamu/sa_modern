@@ -46,6 +46,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../Peds/population.h"
 #include "../Pipes/PC_PlantsMgr.h"
 #include "../Core/UserSettings.h"
+#include "../Renderer/Streaming.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1225,6 +1226,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
     case SCR_DISPLAY_OTHER:
         SetDiscordPresence(true);
         CLoadingScreen::SetSkipIntroSetting(true);  // on by default (the user's choice, 2026-12-14)
+        CStreaming::SetTrafficVariety(false);  // #5807: PC's
         m_PrefsSavePhotosToGallery = true;
         break;
     case SCR_DISPLAY_SUBTITLES:
@@ -1324,6 +1326,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_SKIP_INTRO:
         CLoadingScreen::SetSkipIntroSetting(!CLoadingScreen::SkipIntroSetting());  // #5539: for the next start
+        break;
+    case MENUOPT_ONOFF_TRAFFIC_VARIETY:
+        CStreaming::SetTrafficVariety(!CStreaming::ms_bTrafficVariety);  // #5807: kept in sa.ini, used at once
         break;
     // Display's HUD page: kept in sa.ini at once, and drawn so from the next frame
     case MENUOPT_HUD_ASPECT:
