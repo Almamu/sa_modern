@@ -62,7 +62,7 @@ public:
 // an LV Strip drive 234.
 // #5832: with the street lamps' coronas reaching as far as the traffic lights' (CEntity::ProcessLightsForEntity), a
 // view from 180-200 m over LS or SF downtown at night took all 512 at times (up to 120 registrations a frame found
-// none); 1024, of which those views used at most 464-506
+// none); with 1024 those views used up to 568-577
 #define MAX_NUM_CORONAS 1024
 // a lens flare's flicker is drawn once for every 40 ms of the game clock (#4956): PC's frame at its 25 fps, where PC
 // draws it once a frame
