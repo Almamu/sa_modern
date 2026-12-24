@@ -556,7 +556,8 @@ public:
   CDecision();
   CDecision(const CDecision &);
   CDecision &operator=(const CDecision &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   // the [4]s are the event sources (EventSources.h's EVENT_SOURCE_*, not
@@ -744,7 +745,8 @@ private:
 // inline (pedintelligence.h lines 906-1188 in the DWARF), from their inlined
 // copies
 inline CDecisionMaker &CDecisionMaker::operator=(const CDecisionMaker &src) {
-  From(src);
+  if (this != &src)
+    From(src);
   return *this;
 }
 

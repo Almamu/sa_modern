@@ -240,8 +240,7 @@ void CExplosion::Update() {
                              pExplosion->m_pEntExplosionOwner);
 
       // m_cExplosionActive counts the explosion's updates: 1 is its first
-      if (pExplosion->m_cExplosionActive < 10 &&
-          pExplosion->m_cExplosionActive == 1) {
+      if (pExplosion->m_cExplosionActive == 1) {
         CColPoint TestColPoint;
         CEntity *TestEntity;
         CVector PartCoors = pExplosion->m_vecExplosionPosition;
@@ -535,7 +534,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity,
       CVector engineOffset = pModelInfo->GetPosnOnVehicle(VEHICLE_ENGINE_POSN);
 
       FxSystem_c *fxSysPtr;
-      RwMatrix *pParentMat = pExplodingEntity->GetRwMatrix();
+      RwMatrix *pParentMat = pVehicle->GetRwMatrix(); // pExplodingEntity
       if (pParentMat) {
         fxSysPtr = g_fxMan.CreateFxSystem("explosion_medium", &engineOffset,
                                           pParentMat, false);

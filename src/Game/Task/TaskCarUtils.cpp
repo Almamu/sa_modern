@@ -1363,7 +1363,7 @@ bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle,
                        pAnim->GetAnimId() == ANIM_VEH_GETOUT_REAR_LHS ||
                        pAnim->GetAnimId() == ANIM_VEH_GETOUT_REAR_RHS ||
                        pAnim->GetAnimId() == ANIM_VEH_GETOUT_WINDOW)) {
-    CMatrix matCar(pVehicle->GetMatrix());
+    const CMatrix &matCar = pVehicle->GetMatrix();
     RwMatrix rwMatrixCar;
     RtQuat rwQuatCar;
     matCar.CopyToRwMatrix(&rwMatrixCar);

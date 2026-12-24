@@ -29,7 +29,8 @@ public:
   CAnimNameDescriptor(const CAnimNameDescriptor &src) { From(src); }
   ~CAnimNameDescriptor() {}
   CAnimNameDescriptor &operator=(const CAnimNameDescriptor &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   bool operator==(const CAnimNameDescriptor &src) const {

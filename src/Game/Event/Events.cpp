@@ -1196,6 +1196,8 @@ void CPedDamageResponseCalculator::ComputeWillKillPed(
   }
 }
 
+// the copy's base starts afresh, as PC's does
+// NOLINTNEXTLINE(bugprone-copy-constructor-init)
 CEventDamage::CEventDamage(const CEventDamage &src) : CEventEditableResponse() {
   From(src);
 }
@@ -1315,7 +1317,8 @@ CEvent *CEventDamage::CloneEditable() const {
 }
 
 CEventDamage &CEventDamage::operator=(const CEventDamage &src) {
-  From(src);
+  if (this != &src)
+    From(src);
   return *this;
 }
 
@@ -2880,13 +2883,16 @@ CEventKnockOffBike::CEventKnockOffBike(CVehicle *pVehicle,
     REGREF(m_pDraggingPed, (CEntity **)&m_pDraggingPed);
 }
 
+// the copy's base starts afresh, as PC's does
+// NOLINTNEXTLINE(bugprone-copy-constructor-init)
 CEventKnockOffBike::CEventKnockOffBike(const CEventKnockOffBike &src) {
   From(src);
 }
 
 CEventKnockOffBike &
 CEventKnockOffBike::operator=(const CEventKnockOffBike &src) {
-  From(src);
+  if (this != &src)
+    From(src);
   return *this;
 }
 
