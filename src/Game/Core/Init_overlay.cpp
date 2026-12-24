@@ -74,6 +74,7 @@
 #include "../Renderer/CustomCarPlateMgr.h"
 #include "../Renderer/CustomRoadsignMgr.h"
 #include "../Renderer/Draw.h"
+#include "../Renderer/FontGlyphs.h"
 #include "../Renderer/PlayerSkin.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/RealTimeShadow.h"
@@ -691,6 +692,8 @@ void CFont::Initialise() {
   Sprite[1].SetTexture((char *)"font1", (char *)"font1m");
 
   LoadFontValues();
+  // the glyphs traced from fonts.txd and the base fonts (#5865, FontGlyphs.h)
+  CFontGlyphs::Initialise();
 
   SetScale(1.0f, 1.0f);
   SetSlantRefPoint(RsGlobal.screenWidth, 0.0f);

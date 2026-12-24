@@ -1,6 +1,7 @@
 #include "controllerconfig.h"
 #include "../FrontEnd/Frontend.h"
 #include "../Renderer/font.h"
+#include "../Text/Utf8.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
@@ -2584,10 +2585,12 @@ char *CControllerConfigManager::GetControllerSettingTextKeyBoard(
         }
       }
 
-      ActionText[0] = CFont::character_code(AsciiText[0]);
-      if (ActionText[0] == 0)
-        ActionText[0] = CFont::character_code('#');
-      ActionText[1] = 0;
+      // the key's character (Latin-1) as UTF-8 (#5865): '#' for one PC's font
+      // hadn't, as PC drew it
+      UInt8 Key = (UInt8)AsciiText[0];
+      if (CFont::character_code(Key) == 0)
+        Key = '#';
+      ActionText[Utf8Encode(Key, ActionText)] = 0;
       return ActionText;
     } else {
       static char NewStringWithNumber[CONTROLLER_NUMBER_TEXT_SIZE];

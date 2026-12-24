@@ -30,6 +30,8 @@
 #include "../Peds/PedType.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/specialfx.h"
+#include "../Text/Utf8.h"
+#include "../Text/text.h"
 #include "../Vehicles/cargen.h"
 #include "GenericGameStorage.h"
 #include "pcsave.h"
@@ -729,6 +731,63 @@ char *CGenericGameStorage::GetNameOfSavedGame(int SlotNumber) {
     return NoName;
   PcSaveHelper.CheckSlot(pSave);
   return pSave->Name;
+}
+
+// #5865: a GXT key's characters, as the tables' keys are written (gxt.py)
+static bool IsTextKey(const char *pKey) {
+  int32 n = 0;
+  for (; n < 8 && pKey[n]; n++) {
+    char c = pKey[n];
+    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+          (c >= '0' && c <= '9') || c == '_'))
+      return false;
+  }
+  return n > 0 && n < 8;
+}
+
+static_assert(sizeof(((CSimpleVariablesSaveStructure *)0)->m_MissionName) ==
+                  SAVE_MISSION_NAME_SIZE,
+              "the save's name is m_MissionName's bytes");
+
+void CGenericGameStorage::MakeSaveMissionName(char *pName, const char *pKey) {
+  memset(pName, 0, SAVE_MISSION_NAME_SIZE);
+  strncpy(pName, pKey, 7);
+  memcpy(&pName[SAVE_NAME_KEY_TAG_OFFSET], SAVE_NAME_KEY_TAG,
+         sizeof(SAVE_NAME_KEY_TAG));
+}
+
+void CGenericGameStorage::SaveMissionNameText(const char *pName, char *pOut,
+                                              int32 Size) {
+  if (memcmp(&pName[SAVE_NAME_KEY_TAG_OFFSET], SAVE_NAME_KEY_TAG,
+             sizeof(SAVE_NAME_KEY_TAG)) == 0 &&
+      IsTextKey(pName)) {
+    char key[8];
+    memcpy(key, pName, sizeof(key));
+    const char *pText = TheText.Get(key);
+    if (pText == GxtErrorString || pText[0] == 0) {
+      // no such text (a table that isn't loaded): the key
+      snprintf(pOut, Size, "%s", key);
+      return;
+    }
+    // as PC cut a name for the slot's line: more than 22 characters, 18 and
+    // "..."
+    int32 characters = 0;
+    for (const char *p = pText; *p; Utf8Next(p))
+      characters++;
+    int32 keep = characters > 22 ? 18 : characters;
+    const char *p = pText;
+    for (int32 i = 0; i < keep; i++)
+      Utf8Next(p);
+    int32 bytes = (int32)(p - pText);
+    snprintf(pOut, Size, "%.*s%s", bytes, pText, characters > 22 ? "..." : "");
+    return;
+  }
+  // PC's text, a byte a character: its 24 characters (PC's slot read that
+  // many), as UTF-8
+  char text[SAVE_MISSION_NAME_LENGTH + 1];
+  memcpy(text, pName, SAVE_MISSION_NAME_LENGTH);
+  text[SAVE_MISSION_NAME_LENGTH] = 0;
+  GxtTextToUtf8(text, pOut, Size);
 }
 
 uint32 CGenericGameStorage::GetCurrentVersionNumber() {

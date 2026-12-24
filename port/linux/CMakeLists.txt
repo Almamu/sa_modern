@@ -251,6 +251,27 @@ target_link_libraries(gtasa_port_flags INTERFACE gtasa_portlog)
 if(VORBISFILE_FOUND)
   target_link_libraries(gtasa_port_flags INTERFACE PkgConfig::VORBISFILE)
 endif()
+# The text's base fonts (#5865, docs/fonts.md): FreeType, vendored (thirdparty/freetype-2.14.3, docs/third-party.md)
+# with our options and modules (thirdparty/freetype-config), a library of its own without the game's forced header and
+# flags; whatever links gtasa_port_flags links it and sees its headers
+set(FREETYPE_DIR ${ROOT}/thirdparty/freetype-2.14.3)
+add_library(gtasa_freetype STATIC
+  ${FREETYPE_DIR}/src/base/ftbase.c ${FREETYPE_DIR}/src/base/ftbitmap.c ${FREETYPE_DIR}/src/base/ftinit.c ${FREETYPE_DIR}/src/base/ftsystem.c
+  ${FREETYPE_DIR}/src/base/ftdebug.c ${FREETYPE_DIR}/src/base/ftmm.c ${FREETYPE_DIR}/src/truetype/truetype.c
+  ${FREETYPE_DIR}/src/sfnt/sfnt.c ${FREETYPE_DIR}/src/smooth/smooth.c)
+target_compile_options(gtasa_freetype PRIVATE ${GTASA_ARCH_OPTIONS} ${GTASA_ARCH_COMPILE_OPTIONS} -std=gnu99)
+if(GTASA_PORT_SANITIZE)
+  target_compile_options(gtasa_freetype PRIVATE ${GTASA_SANITIZE_OPTIONS} -fno-omit-frame-pointer)
+endif()
+if(GTASA_PORT_TSAN)
+  target_compile_options(gtasa_freetype PRIVATE -fsanitize=thread -fno-omit-frame-pointer)
+endif()
+set(FREETYPE_DEFINITIONS "FT_CONFIG_OPTIONS_H=<ftoption-sa.h>" "FT_CONFIG_MODULES_H=<ftmodule-sa.h>")
+target_compile_definitions(gtasa_freetype PRIVATE FT2_BUILD_LIBRARY ${FREETYPE_DEFINITIONS})
+target_include_directories(gtasa_freetype SYSTEM PUBLIC ${ROOT}/thirdparty/freetype-config ${FREETYPE_DIR}/include)
+target_compile_definitions(gtasa_port_flags INTERFACE ${FREETYPE_DEFINITIONS})
+target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${ROOT}/thirdparty/freetype-config ${FREETYPE_DIR}/include)
+target_link_libraries(gtasa_port_flags INTERFACE gtasa_freetype)
 
 # cl looks for a quoted include in the folders of every file open, RenderWare's rpplugin.h among them: here it's the
 # source's own folder

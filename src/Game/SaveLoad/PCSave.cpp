@@ -148,9 +148,9 @@ void C_PcSave::PopulateSlotInfo() {
       if (strncmp((char *)slotData.m_MissionName, TopLineEmptyFile,
                   sizeof(TopLineEmptyFile) - 1) != 0) {
         CSaveSlotInfo *pSave = CGenericGameStorage::AddSaveToList(SlotIndex);
-        memcpy(pSave->Name, slotData.m_MissionName,
-               SAVE_MISSION_NAME_LENGTH * sizeof(GxtChar));
-        pSave->Name[SAVE_MISSION_NAME_LENGTH] = 0;
+        // its GXT key's text, or an older save's own text (#5865)
+        CGenericGameStorage::SaveMissionNameText(
+            (char *)slotData.m_MissionName, pSave->Name, sizeof(pSave->Name));
         pSave->SaveTime = slotData.m_SaveTime;
       }
       CFileMgr::CloseFile(FileHandle);

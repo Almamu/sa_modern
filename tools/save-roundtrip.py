@@ -6,6 +6,8 @@ PC's exe, every sa_modern release and every platform.
   codec  (CI, no game files) each save of tests/saves/ through `gta_sa --save-roundtrip`: the blocks that need no
          game files loaded by their Load and written by their Save; each block's sha256 compared with
          tests/saves/roundtrip.txt. --write writes that file instead (from main's build only).
+         And the save's name (#5865): an old save's (its 8-bit text) shows as that text, and a name written now
+         is the GXT key, its terminator and the tag GXTKEY (the list shows the key's text, or the key).
   full   (the game's files and a build with the scene hook, port/linux/tools/scene-hook.patch) each save loaded by the
          game as the load menu does and saved again at once ($GTASA_SAVE_AFTER_LOAD): every block compared with
          tests/saves/full.txt (or --write). The blocks with the save's time or that follow the machine's streaming
@@ -51,6 +53,10 @@ CODEC_NOT_IDENTICAL = {
     18: "written as with no model loaded (each resource's flags 0xff), so only its size is held",
 }
 
+# the save's name as a GXT key (#5865, GenericGameStorage.h's SAVE_NAME_KEY_TAG): the tag after the key, at this
+# offset of m_MissionName
+SAVE_NAME_KEY_TAG = b"GXTKEY"
+SAVE_NAME_KEY_TAG_OFFSET = 80
 # the full round trip's bytes that aren't the save's own: (block, offset in the block after its tag, length)
 MASKED = [
     (0, 0x11e, 0x10),  # CSimpleVariablesSaveStructure::m_SaveTime: the machine's clock when it's saved
@@ -120,6 +126,38 @@ def compare(results, expected_path, write, header):
     return 1 if bad else 0
 
 
+def expected_old_name(block0):
+    """what the save list shows for a save of PC's (or an earlier build's) name: its 24 characters, PC's 8-bit text with
+    its font codes, as UTF-8 (a code with no character a space)"""
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    gxt = __import__("gxt")
+    raw = block0[4:4 + 24].split(b"\0")[0]
+    return "".join(chr(b) if b < 0x80 else gxt.FROM_GXT.get(b, " ") for b in raw)
+
+
+def check_names(save, block0, report):
+    """#5865 (docs/saves.md): an old save's name still shows as its text, and a name written now is the GXT key, its
+    terminator and the tag; with no text table loaded the list shows the key"""
+    lines = dict(l.split(": ", 1) for l in report.splitlines() if l.startswith(("name: ", "new name", "new name shows: ")))
+    bad = 0
+    want = expected_old_name(block0)
+    if lines.get("name") != want:
+        print("::error::%s: the save list shows its name as %r, not %r" % (save, lines.get("name"), want))
+        bad += 1
+    made = bytes.fromhex(lines.get("new name", "").replace(" ", ""))
+    want_made = (b"INTRO1".ljust(SAVE_NAME_KEY_TAG_OFFSET, b"\0") + SAVE_NAME_KEY_TAG + b"\0").ljust(100, b"\0")
+    if made != want_made:
+        print("::error::%s: a name written now isn't the key, its terminator and the tag: %s" % (save, made.hex()))
+        bad += 1
+    if lines.get("new name shows") != "INTRO1":
+        print("::error::%s: a key's name shows as %r with no text loaded, not its key" %
+              (save, lines.get("new name shows")))
+        bad += 1
+    if not bad:
+        print("%s: the name shows as %r; a new one is its key" % (save, want))
+    return bad
+
+
 def scratch_env(run):
     """a run's environment: nothing of the user's (CONTRIBUTING, "Test runs never touch a player's own files")"""
     env = {k: os.environ[k] for k in ("PATH", "LANG", "TZ") if k in os.environ}
@@ -146,7 +184,7 @@ def codec(args):
             r = subprocess.run([exe, "--save-roundtrip", os.path.join(SAVES, save), out], env=env, cwd=tmp,
                                timeout=120, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             report = os.path.join(out, "report.txt")
-            text = open(report).read() if os.path.exists(report) else ""
+            text = open(report, encoding="utf-8", errors="replace").read() if os.path.exists(report) else ""
             print("--- %s: exit status %d\n%s%s" % (save, r.returncode, r.stdout, text))
             if r.returncode != 0 or not text.rstrip().endswith("done"):
                 print("::error::%s: the round trip failed (exit status %d)" % (save, r.returncode))
@@ -154,6 +192,7 @@ def codec(args):
             # each block written back as the save has it (the blocks a round trip can't hold so excepted), and as main's
             # build wrote it (below)
             own = split_blocks(open(os.path.join(SAVES, save), "rb").read())
+            failed += check_names(save, own[0], text)
             for f in sorted(os.listdir(out)):
                 if f.startswith("block-") and f.endswith(".bin"):
                     block = int(f[6:8])

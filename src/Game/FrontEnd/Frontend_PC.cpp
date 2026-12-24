@@ -2257,6 +2257,8 @@ void CMenuManager::SaveStatsToFile() {
   fid = InUserFolder ? fopen("stats.html", "w") : NULL;
 
   if (fid) {
+    // the text is UTF-8 (#5865)
+    fprintf(fid, "<meta charset=\"utf-8\">\n");
     fprintf(fid, "<title>Grand Theft Auto San Andreas Stats</title>\n");
     fprintf(fid, "<body bgcolor=\"#000000\" leftmargin=\"10\" topmargin=\"10\" "
                  "marginwidth=\"10\" marginheight=\"10\">\n");
