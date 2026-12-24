@@ -1,8 +1,12 @@
 # 2026-12-24: Traffic Variety, more of the zone's car models and fewer clones (#5807)
 
 **Done**
-- sa.ini `[Game] TrafficVariety` (docs/settings.md, no menu row), `0` (PC's, the default) or `1`, read at the start
-  with the vehicle limit (`CStreaming::ChooseVehicleModelLimit`).
+- sa.ini `[Game] TrafficVariety` (docs/settings.md), `0` (PC's, the default) or `1`, read at the start with the vehicle
+  limit (`CStreaming::ChooseVehicleModelLimit`).
+- Display > Other's Traffic Variety row, after Skip Intro (the user's choice of page; there's no Game page), in both
+  menu styles (the PS2 style's page is built from PC's). It applies at once (`CStreaming::SetTrafficVariety`: the flag
+  is read on every model streamed in and every car made; when switched on, PC's next-car countdown, at most 14 s,
+  runs out first), and Other's Restore Defaults sets it Off. Its label, FED_TRV, is sa_data_files#24, pinned here.
 - With `1`:
   - `StreamVehiclesAndPeds` calls `CStreaming::StreamVarietyCar` in place of PC's one `StreamOneNewCar` every 350
     frames. It asks for a new model every 25 of PC's frames (1 s) while fewer than 16 of the zone's models are loaded
@@ -49,6 +53,11 @@ port, RX 5700 XT, Vulkan, headless; 3 minutes a run, the first 20 s left out of 
 - **Cost.** No frame over 50 ms in any run, off or on; the longest frame 29-40 ms either way (the drive's own
   streaming). Streaming memory is the world's, 100-150 MB either way: the 16 car models are about 4 MB.
 
+- **The row**, headless in both styles at 2560x1440 (and the other four languages at 1280x720: every label fits):
+  Off to On with the row's Right (PC style) or Enter (PS2 style), sa.ini's `TrafficVariety` written at once. With
+  the harness's virtual pad, keys sent less than about 1.5 s apart were taken a step late, so the first tries' shots
+  looked out of step with their keys; spaced out, every press toggled once.
+- #5828 merged in from main; no conflicts.
+
 **Next**
-- A menu row if the user wants one, and the user's test. Merge #5828 in once it lands (they don't touch the same
-  functions; settings.md and UserSettings.cpp may conflict trivially).
+- Nothing open: the user accepted the statistics without a test of their own.

@@ -1143,6 +1143,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case MENUOPT_ONOFF_SKIP_INTRO:
                 pExtraString = TheText.Get(CLoadingScreen::SkipIntroSetting() ? "FEM_ON" : "FEM_OFF");
                 break;
+            case MENUOPT_ONOFF_TRAFFIC_VARIETY:  // #5807
+                pExtraString = TheText.Get(CStreaming::ms_bTrafficVariety ? "FEM_ON" : "FEM_OFF");
+                break;
             case MENUOPT_STARTUP_WINDOW:
             {
                 // the start-up window, Show or Skip (sa_data_files' FED_SWS and FED_SWK)

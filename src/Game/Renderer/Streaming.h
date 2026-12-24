@@ -317,6 +317,7 @@ public:
     // with it on (streaming.cpp, "Traffic variety")
     static bool ms_bTrafficVariety;
     static Int32 StreamVarietyCar();
+    static void SetTrafficVariety(bool bOn);  // Display > Other's Traffic Variety row: kept in sa.ini, used at once
     static void CountPendingModel(int32 index, bool bPending);
     static void MarkModelUsed(int32 index);
     // sa_modern's (#5711, #5712): files the streaming gave up on, after STREAMING_MAX_LOAD_FAILURES failed conversions

@@ -457,8 +457,8 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Vehicle models kept loaded before the least used go, 22 (PC's) to 212 (every one), 100 the default; stream.ini's"
      " vehicles line no longer counts"},
     {"Game", "TrafficVariety",
-     "1 keeps more of the zone's car models loaded, changes them more often and picks those with fewer copies on the"
-     " road; 0 (the default) is PC's"},
+     "Display > Other's Traffic Variety: 1 keeps more of the zone's car models loaded, changes them more often and"
+     " picks those with fewer copies on the road; 0 (the default) is PC's"},
     {"Game", "StreamingLookAheadMs",
      "Milliseconds ahead of a moving camera to stream in what will be in view, 0 to 5000 (2000 the default); 0 is"
      " PC's"},

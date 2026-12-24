@@ -2118,6 +2118,14 @@ void CStreaming::ChooseVehicleModelLimit()
 
 bool CStreaming::ms_bTrafficVariety;
 
+// the menu's row: from the next model streamed in and the next car made (PC's next-car countdown, at most 14 s, runs
+// out first when it's switched on)
+void CStreaming::SetTrafficVariety(bool bOn)
+{
+    ms_bTrafficVariety = bOn;
+    UserSettingsSetNamed("TrafficVariety", bOn ? "1" : "0");
+}
+
 // returns the frames until the next call
 Int32 CStreaming::StreamVarietyCar()
 {
