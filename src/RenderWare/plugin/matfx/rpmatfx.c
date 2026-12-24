@@ -4,10 +4,6 @@
 /* The numbers left in this file: the free list's block size and the 32-bit
  * images the mask is blended in (#4452) */
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/plugin/matfx/rpmatfx.c#1 $";
-
 /* The rest of rpmatfx.c is still in asm (#382) */
 
 static RwInt32 _rpMatFXMaterialDataFreeListBlockSize =
@@ -507,7 +503,6 @@ static void *MatFXMaterialCopy(void *dstObject, const void *srcObject,
   const rpMatFXMaterialData *srcMaterialData;
   RpMaterial *dstMaterial;
   rpMatFXMaterialData *dstMaterialData;
-  RpMaterial *ret;
   RwUInt8 pass;
 
   srcMaterial = (const RpMaterial *)srcObject;
@@ -522,7 +517,7 @@ static void *MatFXMaterialCopy(void *dstObject, const void *srcObject,
   if (dstMaterialData == NULL)
     return NULL;
 
-  ret = RpMatFXMaterialSetEffects(dstMaterial, srcMaterialData->flags);
+  RpMatFXMaterialSetEffects(dstMaterial, srcMaterialData->flags);
 
   for (pass = rpSECONDPASS; pass < rpMAXPASS; pass++) {
     RpMatFXMaterialFlags effect;

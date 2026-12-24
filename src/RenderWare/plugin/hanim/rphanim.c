@@ -12,10 +12,6 @@
    16 bytes (for the SSE skinning), a hierarchy's stream header is 3 RwInt32s
    (and 3 more a node), and the free list's 128 is its block size (#4452) */
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/plugin/hanim/rphanim.c#1 $";
-
 typedef struct FrameLinkToHierarchyData FrameLinkToHierarchyData;
 
 struct FrameLinkToHierarchyData {

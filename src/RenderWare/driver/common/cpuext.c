@@ -6,10 +6,6 @@
 
 #include "portcpu.h"
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/driver/common/cpuext.c#1 $";
-
 /* CPU feature queries (the SDK's driver/common/cpuext.obj in rwcore.lib,
    stamped 48 build 9044, which has the same bytes as the game). Android's
    cpuext.cpp has the names and signatures, with no x86 to ask; the bodies are

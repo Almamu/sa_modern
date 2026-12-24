@@ -6,10 +6,6 @@
  * core sets it */
 #include "../../src/plcore/baerr.h"
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@@@(#)$Id: //RenderWare/RW36Active/rwsdk/driver/d3d9/d3d9convrt.c#1 $";
-
 /* The D3D9 driver's pixel, image and raster conversions (the SDK's
    driver/d3d9/d3d9convrt.obj in rwcore.lib, stamped 48 build 9044, which has
    the game's bytes). Android's driver is OpenGL, so only RenderWare's names

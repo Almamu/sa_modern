@@ -3,10 +3,6 @@
 #include "baerr.h"
 #include "resmem.h"
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/plcore/baresour.c#1 $";
-
 /* PC's resources arena is a heap of its own (resmem), made at the arena's size,
    where Android's entries come from RwMalloc. The SDK's baresour.obj
    (rwcore.lib, stamped 48 build 9044) has the same bytes as the game, so the

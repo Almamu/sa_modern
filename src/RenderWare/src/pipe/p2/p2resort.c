@@ -2,10 +2,6 @@
 
 #include <stddef.h>
 
-/* The file's RCS id, which the exe holds with these bytes */
-static const char rcsid[] =
-    "@@(#)$Id: //RenderWare/RW36Active/rwsdk/src/pipe/p2/p2resort.c#1 $";
-
 #define KEY(_p) (*(RwUInt32 *)((_p) + elementKeyOffset))
 
 /* the radix sort's stack of deferred partitions (one per key bit at most), and
