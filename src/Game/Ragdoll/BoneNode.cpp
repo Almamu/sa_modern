@@ -385,9 +385,6 @@ void BoneNode_c::QuatToEuler(RtQuat *quat, RwV3d *euler) {
   float matrix[3][3];
   float cx, sx;
   float sy, cy, yr;
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3489).
-  // xr and zr aren't in libGTASA's DWARF; Android scales atan2 in place (70
-  // bytes differ: their float stores)
   float xr, zr;
   float cz, sz;
 
