@@ -2,6 +2,7 @@
 # check branch protection requires. Every platform the releases have is built (as release.yml builds them, without the
 # packaging):
 #
+# - the code's formatting: tools/format.py --check (clang-format 21.1.8, LLVM's style, #5854);
 # - the scripts: scm/sources' base still compiles to the 1.0 main.scm and script.img (#5055), and datafiles/sources'
 #   base still is PC 1.0's text data files and its texts' base still compiles (tools/gxt.py) to PC 1.0's five .gxt
 #   files (tools/data-files.py --check); tools/test_gxt.py; the tools' groups, and that the scene hook
@@ -69,8 +70,9 @@ jobs:
           else
             changed=everything
           fi
-          # not code: docs/, Markdown anywhere, the licence, the release archives' text files, issue templates, .claude/
-          noncode='^docs/|\.md$|^LICENSE|^\.github/release/|^\.github/ISSUE_TEMPLATE/|^\.claude/'
+          # not code: docs/, Markdown anywhere, the commits git blame skips (.git-blame-ignore-revs), the licence, the
+          # release archives' text files, issue templates, .claude/
+          noncode='^docs/|\.md$|^\.git-blame-ignore-revs$|^LICENSE|^\.github/release/|^\.github/ISSUE_TEMPLATE/|^\.claude/'
           if [ -n "$changed" ] && ! grep -qvE "$noncode" <<< "$changed"; then
             echo "no code changed (docs, Markdown, licence, release texts): nothing to build" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "build=false" >> "$GITHUB_OUTPUT"
@@ -123,6 +125,31 @@ jobs:
               exit 1
             fi
           done
+
+  # the code's formatting (#5854, CONTRIBUTING.md's "Code style"): clang-format 21.1.8, pinned as its output changes
+  # between versions, from PyPI's wheel, with the repository's .clang-format (LLVM's style as it is), over every file
+  # of src/ and port/ that .clang-format-ignore doesn't list
+  format:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: clang-format 21.1.8
+        run: |
+          python3 -m venv "$RUNNER_TEMP/clang-format"
+          "$RUNNER_TEMP/clang-format/bin/pip" install --quiet clang-format==21.1.8
+          echo "CLANG_FORMAT=$RUNNER_TEMP/clang-format/bin/clang-format" >> "$GITHUB_ENV"
+      - name: The code is formatted
+        run: |
+          if ! python3 tools/format.py --check 2> "$RUNNER_TEMP/format.log"; then
+            head -n 200 "$RUNNER_TEMP/format.log"
+            echo "::error::code that isn't formatted: pip install clang-format==21.1.8, then python3 tools/format.py (CONTRIBUTING.md, Code style)"
+            exit 1
+          fi
 
   # the Windows exes' renderer sources that are committed rather than made at build time (port/windows/renderer):
   # what tools/windowsrender.py writes, and the Vulkan renderer's SPIR-V table, tools/vkspirv.py's (glslc, which Visual
@@ -216,7 +243,7 @@ jobs:
 
   gates:
     name: gates
-    needs: [changes, scm, spirv, windows, linux, macos]
+    needs: [changes, scm, format, spirv, windows, linux, macos]
     if: always()
     runs-on: ubuntu-24.04
     steps:

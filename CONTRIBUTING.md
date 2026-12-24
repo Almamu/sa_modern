@@ -86,6 +86,35 @@ unless it belongs to one platform (the D3D9 units the ports leave out are listed
 Add it to `ide/vs2025/`'s project too (`gtasa.vcxproj` for the game, `renderware.vcxproj` for RenderWare, and their
 `.filters`): the Windows exes (`tools/windows.py` and Visual Studio) compile that project's units.
 
+## Code style
+
+The code in `src/` and `port/` is formatted by clang-format with LLVM's style as it is: `.clang-format` is
+`BasedOnStyle: LLVM` and nothing else. `.clang-format-ignore` lists what's left as it is, the files the tools write
+(the Windows renderers' committed sources, `CheatKeys.h`, `ModelIds.h`, `SaveLayout.cpp`) and the third-party code.
+clang-format's output changes from one version to the next, so the project pins one, **21.1.8**:
+
+```sh
+pip install clang-format==21.1.8   # Windows, Linux and macOS (or set CLANG_FORMAT to that version's path)
+python3 tools/format.py            # formats src/ and port/ in place, or only the files or folders given
+python3 tools/format.py --check    # the `format` job of gates: fails on a file that isn't formatted
+```
+
+clang-format sorts the `#include`s of each block, a block being the lines between blank lines or comments. Where the
+order matters, give those includes a block of their own, with a blank line or a comment saying why, rather than
+turning the sort off: `<windows.h>` ahead of the other Windows headers, `<initguid.h>` ahead of the headers whose
+GUIDs it defines, a header that another one needs first.
+
+The reformat (#5854) is one commit, listed in `.git-blame-ignore-revs`. `git config blame.ignoreRevsFile
+.git-blame-ignore-revs` makes `git blame` look past it, and GitHub's blame view does so by itself. To bring a branch
+from before the reformat across it:
+
+```sh
+git merge <reformat>~1                      # main as it was just before the reformat
+python3 tools/format.py && git commit -am "format"
+git merge -X ours <reformat>                # the reformat's lines are now the branch's own, formatted
+git merge main
+```
+
 ## Pull requests
 
 Work on a branch from `main` (or a fork), with one pull request per change. The `gates` check builds every platform on
