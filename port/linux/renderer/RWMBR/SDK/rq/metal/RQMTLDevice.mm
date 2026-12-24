@@ -20,6 +20,7 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
 #include "../../../../../platform/portlog.h"  // PortLog: the ports' log, written by its own thread (#5733)
+#include "../../../../../../../src/Game/Core/Screenshot.h"  // F12's screenshots (#5829): the writer
 
 // defined in rq/RenderQueue.cpp
 unsigned long long RQ_Nanoseconds();
@@ -618,6 +619,76 @@ void SceneBegin(float wanted)
     TargetChanged();
 }
 
+// F12's screenshot (#5829, src/Game/Core/Screenshot.h), at rqScreenshot (before Render Scale's scene ends): the back
+// buffer as it is now (the scene's while it's open) drawn through the swap's pass (the gamma ramp, FXAA, Smooth
+// Gradients) at its own size into a texture of the layer's format, read back and given to the screenshot's writer
+void Screenshot()
+{
+    @autoreleasepool
+    {
+        Cmd();
+        EndRendering();  // a multisampled back buffer is resolved into its colour as its pass ends
+        EndBlit();
+        const unsigned width = backColor.width, height = backColor.height;
+        bool fxaa = PortRendererFxaa() && !presentFxaaFailed;
+        if (fxaa && !presentFxaaPipeline)
+        {
+            presentFxaaPipeline = MakePresentPipeline(vk::presentFxaaPixel, "present-fxaa.frag");
+            presentFxaaFailed = !presentFxaaPipeline;
+            fxaa = !presentFxaaFailed;
+        }
+        UpdateGammaTable();
+        id<MTLRenderPipelineState> smoothPass = nil;
+        if (smooth)
+        {
+            __strong id<MTLRenderPipelineState> &pipeline = fxaa ? presentSmoothFxaaPipeline : presentSmoothPipeline;
+            bool &failed = fxaa ? presentSmoothFxaaFailed : presentSmoothFailed;
+            if (!pipeline && !failed)
+            {
+                pipeline = MakePresentPipeline(fxaa ? vk::presentSmoothFxaaPixel : vk::presentSmoothPixel,
+                                               fxaa ? "present-smooth-fxaa.frag" : "present-smooth.frag");
+                failed = !pipeline;
+            }
+            smoothPass = pipeline;
+            if (smoothPass)
+                UpdateSmoothTable();
+        }
+        id<MTLRenderPipelineState> pipeline = smoothPass ? smoothPass : fxaa ? presentFxaaPipeline : presentPipeline;
+        unsigned char *pixels = (unsigned char *)malloc((size_t)width * height * 4);
+        if (!pipeline || !pixels || !width || !height)
+        {
+            PortScreenshotSave(pixels, 0, 0, 0, NULL);
+            return;
+        }
+        MTLTextureDescriptor *descriptor = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:layer.pixelFormat
+                                                                                              width:width
+                                                                                             height:height
+                                                                                          mipmapped:NO];
+        descriptor.usage = MTLTextureUsageRenderTarget;
+        descriptor.storageMode = MTLStorageModePrivate;
+        id<MTLTexture> shot = [device newTextureWithDescriptor:descriptor];
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = shot;
+        pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        id<MTLRenderCommandEncoder> encoder = [Cmd() renderCommandEncoderWithDescriptor:pass];
+        MTLViewport viewport = {0.0, 0.0, (double)width, (double)height, 0.0, 1.0};
+        [encoder setViewport:viewport];
+        [encoder setRenderPipelineState:pipeline];
+        [encoder setFragmentTexture:backColor atIndex:0];
+        [encoder setFragmentSamplerState:fxaa ? linearSampler : nearestSampler atIndex:0];  // FXAA's taps are bilinear
+        [encoder setFragmentTexture:smoothPass ? smoothTexture : gammaTexture atIndex:1];
+        [encoder setFragmentSamplerState:nearestSampler atIndex:1];
+        [encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        [encoder endEncoding];
+        // read (ReadBack's blit, the frame's commands submitted and waited for)
+        ReadBack(shot, 0, 0, width, height, pixels);
+        TargetChanged();
+        PortScreenshotSave(pixels, width, height, layer.pixelFormat == MTLPixelFormatBGRA8Unorm ? PORT_SCREENSHOT_BGRA : 0,
+                           NULL);
+    }
+}
+
 void SceneEnd()
 {
     if (!sceneActive)
@@ -952,6 +1023,9 @@ void RQ_Command_rqSceneBegin(char *&qData)
 }
 
 void RQ_Command_rqSceneEnd(char *&qData) { mtl::SceneEnd(); }
+
+// F12's screenshot (#5829): the back buffer through the swap's pass, read
+void RQ_Command_rqScreenshot(char *&qData) { mtl::Screenshot(); }
 
 // defined in rq/RenderQueue.cpp: $GTASA_PORT_RATE's time in the swap
 extern unsigned long long rqRateSwap;

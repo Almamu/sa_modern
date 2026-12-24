@@ -520,6 +520,7 @@ void TheGame()
 // Render Scale (#5816): the renderers' (the ports' bawines2.cpp, the D3D9 driver's d3d9device.c), around Idle's 3D scene
 extern "C" void PortRenderScaleBeginScene(void);
 extern "C" void PortRenderScaleEndScene(void);
+#include "Screenshot.h"  // F12's screenshots (#5829): not PC's
 
 // New (#5781): with sa.ini's [Display] DrawBeyondFarClip (on by default) the scene's camera reaches just past the
 // farthest thing drawn, when that's beyond the time cycle's far clip, and the fog stays linear from the fog start to
@@ -988,6 +989,11 @@ void FrontendIdle()
 
     AudioEngine.Service();
 
+    // F12's screenshot (#5829): with Render Scale above 1, the menu drawn at the scene's size for it
+    ScreenshotBeginFrame();
+    if (ScreenshotHoldsScene())
+        PortRenderScaleBeginScene();
+
     float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
     CameraSize(Scene.camera, NULL, ViewWindow, CDraw::GetAspectRatio());
     CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
@@ -1032,6 +1038,10 @@ void Idle(void *param)
 
     if (param == NULL)
         return;
+
+    // F12's screenshot (#5829): this frame's, if it was pressed since the last; the help box says when one's saved
+    ScreenshotBeginFrame();
+    ScreenshotShowSaved();
 
     if (!FrontEndMenuManager.m_bMenuActive && TheCamera.GetScreenFadeStatus() != DARK_SCREEN)
     {
@@ -1093,12 +1103,18 @@ void Idle(void *param)
 
         TheCamera.RenderMotionBlur();
 
-        PortRenderScaleEndScene();  // #5816: the scene filtered to the screen's size, the HUD drawn over it
+        // #5816: the scene filtered to the screen's size, the HUD drawn over it; with F12's screenshot (#5829) at
+        // Render Scale above 1, the HUD drawn into the scene at its size, and the scene ended at the swap
+        if (!ScreenshotHoldsScene())
+            PortRenderScaleEndScene();
 
         Render2dStuff();
     }
     else
     {
+        // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark screen drawn at the scene's size
+        if (ScreenshotHoldsScene())
+            PortRenderScaleBeginScene();
         CDraw::CalculateAspectRatio();
         CameraSize(Scene.camera, NULL, CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f)), CDraw::GetAspectRatio());
         CVisibilityPlugins::SetRenderWareCamera(Scene.camera);

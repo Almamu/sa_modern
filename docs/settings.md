@@ -9,7 +9,8 @@ Every setting the game keeps is in one text file, `sa.ini`, in the user folder (
 | Linux | `$GTASA_USER_DIR`, else `$XDG_DATA_HOME/gtasa-pc`, else `~/.local/share/gtasa-pc` |
 | macOS | `$GTASA_USER_DIR`, else `~/Library/Application Support/gtasa-pc` |
 
-The saves stay where they were, in the same folder.
+The saves stay where they were, in the same folder, and F12's screenshots go in its `Screenshots` folder (#5829,
+README's "Screenshots: F12"; there's no setting for them).
 
 ## What it replaced
 

@@ -77,6 +77,13 @@ number no file has, so with fewer than eight saves you still only write the file
 and Save Game list every `GTASAsf<n>.b` in the user files, newest first. They scroll with the arrows, Page Up/Page Down,
 Home/End, the pad's d-pad, stick and shoulders, and the mouse wheel. Save Game has a "New Save File" row first.
 
+**Screenshots: F12** (#5829, every platform and renderer). F12 saves what's on screen, the HUD, the menus and the
+text included, after the colour filter, FXAA and the brightness, as a PNG in a `Screenshots` folder in the user folder
+(next to `sa.ini` and the saves), named `gta-sa_YYYY-MM-DD_HH-MM-SS.png` (`_2`, `_3`... for more in the same second).
+It's at the screen's resolution, or with Render Scale above 1 at the render resolution (Render Scale times the
+screen's), the HUD and text drawn at that size too. It works in play, in the menus and in cutscenes; in play the help
+box says the file's name, and the log always does. Steam, the Steam overlay or a recording tool may take F12 too.
+
 **The settings: `sa.ini`.** Every setting is kept in one text file, `sa.ini`, in the user folder on every platform
 (Windows: "Documents\GTA San Andreas User Files"; Linux: `~/.local/share/gtasa-pc`; macOS: `~/Library/Application
 Support/gtasa-pc`): the menu's settings (brightness, volumes, radio, resolution...), the controls, one line an action
