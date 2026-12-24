@@ -110,7 +110,7 @@ void CPopCycle::Update() {
 
   CVector PlayerPos = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
 
-  if (PlayerPos.z < WORLD_INTERIOR_MIN_Z || m_pCurrZoneInfo == NULL) {
+  if (PlayerPos.z < WORLD_INTERIOR_MIN_Z || m_pCurrZoneInfo == nullptr) {
     m_pCurrZoneInfo = CTheZones::GetZoneInfo(&PlayerPos, &m_pCurrZone);
     m_nCurrentZoneType = m_pCurrZoneInfo->ZonePopulationType;
   }
@@ -238,7 +238,7 @@ TryAgain:
     *pNewPedMI = CPopulation::ChoosePolicePedOccupation();
   } else if (HighestShortage == OtherShortage) {
     *pNewPedMI = CPopulation::ChooseCivilianOccupation(
-        false, false, -1, -1, -1, false, true, false, NULL);
+        false, false, -1, -1, -1, false, true, false, nullptr);
     if (*pNewPedMI < 0 || *pNewPedMI == 7)
       return false;
     *pNewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(*pNewPedMI))
