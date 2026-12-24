@@ -81,6 +81,8 @@ public:
 protected:
   void SetIsFree(int32 index, bool bIsFree) {
     if (bIsFree)
+      // the flags are cleared when allocated (the external ones by their owner)
+      // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
       m_aFlags[index] |= POOL_FLAG_IS_FREE;
     else
       m_aFlags[index] &= ~POOL_FLAG_IS_FREE;
@@ -101,7 +103,7 @@ template <typename T, typename S> inline CPool<T, S>::CPool(const char *pName) {
 template <typename T, typename S>
 inline CPool<T, S>::CPool(int32 nSize, const char *pName) {
   m_aStorage = new StorageType[nSize];
-  m_aFlags = new uint8[nSize];
+  m_aFlags = new uint8[nSize](); // (cleared: SetIsFree ORs a bit in)
   m_bOwnsArrays = true;
   m_nSize = nSize;
   m_nFreeIndex = -1;

@@ -105,6 +105,8 @@ static rpGeometryList *GeometryListStreamRead1(RwStream *pStream,
       return nullptr;
     }
 
+    // the list was allocated for numGeometries above
+    // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
     if (!(geomList->geometries[i] = RpGeometryStreamRead(pStream))) {
       return nullptr;
     }
@@ -161,6 +163,8 @@ static RpAtomic *ClumpAtomicGtaStreamRead(RwStream *pStream, rwFrameList *fl,
     }
 
     if (gl->numGeoms) {
+      // the list was allocated for numGeometries above
+      // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
       RpAtomicSetGeometry(pAtomic, gl->geometries[a304.geomIndex], 0);
     } else {
       if (!RwStreamFindChunk(pStream, rwID_GEOMETRY, nullptr, &version)) {

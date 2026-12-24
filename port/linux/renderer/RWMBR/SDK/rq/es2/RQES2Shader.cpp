@@ -213,7 +213,7 @@ void StoreProgramBinary(GLuint program, unsigned long long key) {
   FILE *file = fopen(partial.c_str(), "wb");
   if (!file)
     return;
-  bool ok = fwrite(&data[0], 1, 4 + written, file) == (size_t)(4 + written);
+  bool ok = fwrite(&data[0], 1, 4 + written, file) == 4 + (size_t)written;
   ok = fclose(file) == 0 && ok;
   if (!ok || rename(partial.c_str(), path.c_str()) != 0)
     unlink(partial.c_str());
@@ -524,6 +524,8 @@ void strreplace(char *str, const char *find, const char *with) {
   char *result = str;
   unsigned int length = strlen(with);
   while ((result = strstr(result, find)) != NULL)
+    // in place, inside the string
+    // NOLINTNEXTLINE(bugprone-not-null-terminated-result)
     memcpy(result, with, length);
 }
 
@@ -541,8 +543,7 @@ void RQ_Command_rqBuildShader(char *&qData) {
     strreplace(pTemp, "/*ATEND*/", "  ATEND*/");
     if (!shad->Build(pTemp, v)) {
       // crash on purpose
-      char *c = NULL;
-      *c = 0;
+      abort();
     }
   }
 

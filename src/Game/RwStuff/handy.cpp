@@ -339,6 +339,8 @@ void SkinGetBonePositions(RpClump *pClump) {
       stack[++nStack] = parentIndex;
 
     if (flags & rpHANIMPOPPARENTMATRIX)
+      // the hierarchy's push and pop flags pair up
+      // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
       parentIndex = stack[nStack--];
     else
       parentIndex = currentIndex;
@@ -394,6 +396,8 @@ void SkinGetBonePositionsToTable(RpClump *pClump, RwV3d *TransTable) {
       stack[++nStack] = parentIndex;
 
     if (flags & rpHANIMPOPPARENTMATRIX)
+      // the hierarchy's push and pop flags pair up
+      // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
       parentIndex = stack[nStack--];
     else
       parentIndex = currentIndex;

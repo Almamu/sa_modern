@@ -4,7 +4,8 @@
 #include "../Core/Physical.h"
 #include "AEWeaponAudioEntity.h"
 
-class CAEGlobalWeaponAudioEntity : public CAEWeaponAudioEntity {
+// final: deleted as itself (its destructor isn't virtual)
+class CAEGlobalWeaponAudioEntity final : public CAEWeaponAudioEntity {
   CPhysical *m_pGunFirePhysical;
   int8 m_nLastMissileFrequencyIndex;
 

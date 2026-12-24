@@ -5,7 +5,8 @@
 
 // PC's is an IStream, for the DirectShow decoders, with a Win32 file: 0x28
 // bytes, with what Android has at m_pHeader not here
-class CAEDataStream : public IStream {
+// final: deleted as itself (its destructor isn't virtual)
+class CAEDataStream final : public IStream {
   HANDLE m_File;        // 0x04
   char *m_pFileName;    // 0x08
   bool m_bInitialised;  // 0x0c

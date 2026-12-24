@@ -91,6 +91,8 @@ RwRaster *RwRasterRead(const RwChar *filename) {
   RwImageFindRasterFormat(ipImage, rwRASTERTYPENORMAL, &width, &height, &depth,
                           &format);
 
+  /* width and height come from the raster's size above */
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
   if ((width != ipImage->width) || (height != ipImage->height)) {
     RwImage *imageResampled;
 

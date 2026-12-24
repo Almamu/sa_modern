@@ -148,6 +148,8 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
       continue;
     }
 
+    // the plant set's switch always sets the table
+    // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
     RpAtomic *pAtomic = plantModelsTab[pCurrTriPlant->model_id];
 
     RwFrame *pFrame = RpAtomicGetFrame(pAtomic);

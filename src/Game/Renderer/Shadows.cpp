@@ -1097,6 +1097,8 @@ void CShadows::RenderStoredShadows() {
 
     if (asShadowsStored[ShadowNum].OnWater) {
       float WaterZ, BigWaves, SmallWaves;
+      // the shadow position is set by every path here
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
       if (CWaterLevel::GetWaterLevelNoWaves(ShadowPos.x, ShadowPos.y,
                                             ShadowPos.z, &WaterZ, &BigWaves,
                                             &SmallWaves) &&

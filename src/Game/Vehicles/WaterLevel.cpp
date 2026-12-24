@@ -1884,7 +1884,9 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(
               .Magnitude2D();
       const float Amplitude = FindWaveMultiplierFromDistToCam(DistToCam);
 
-      float Shading, HighLight;
+      // HighLight is only set by the main layer's waves; the highlight layer
+      // (which no caller draws) read it uninitialised on PC
+      float Shading, HighLight = 0.0f;
 
       switch (WaterLayer) {
       case WATERLAYER_MAIN:
@@ -2865,7 +2867,7 @@ void CWaterLevel::RenderBoatWakes() {
         fWakeAlphaA *= fade;
       }
 
-      for (int16 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
+      for (int32 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
            nWakePoint++) {
         bRenderSegment = true;
         vec2dDirB.x = pBoat->m_vecWakeCoords[nWakePoint - 1].x -

@@ -1904,7 +1904,8 @@ void CAERadioTrackManager::CheckForTrackConcatenation() {
 
 Int8 CAERadioTrackManager::ChooseMusicTrackIndex(Int8 Station) {
   Bool8 bDuplicateTrack;
-  Int8 i, MusicTrackIndex;
+  Int32 i;
+  Int8 MusicTrackIndex;
 
   if (Station == RS_TALK)
     return ChooseTalkRadioShow();

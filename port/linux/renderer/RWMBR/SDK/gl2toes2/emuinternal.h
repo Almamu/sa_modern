@@ -157,13 +157,17 @@ RQMatrix *GetCurrentProjectionMatrix();          // EmuMatrices.cpp
 // Queues a render queue command with one value: the DWARF has the value as a
 // `const` local `send` in a block of its own wherever this is used. The macro's
 // name is ours (unconfirmed)
+// (a block: barstate.cpp's RwOpenGLSetDepthFunction uses it as an if's whole
+// body, where only the command was conditional and its value always queued)
 #define EMU_QUEUE1(cmd, type, value)                                           \
-  renderQueue->QueueCommand(cmd);                                              \
   {                                                                            \
-    const type send = value;                                                   \
-    renderQueue->QueueData(&send, sizeof(send));                               \
-  }                                                                            \
-  renderQueue->ApplyQueued();
+    renderQueue->QueueCommand(cmd);                                            \
+    {                                                                          \
+      const type send = value;                                                 \
+      renderQueue->QueueData(&send, sizeof(send));                             \
+    }                                                                          \
+    renderQueue->ApplyQueued();                                                \
+  }
 
 // inline (emuinternal.h lines 12 and 19 in the DWARF); the bodies are from
 // their users (emu_glEnable, emu_glDisable; the DWARF has no
@@ -190,13 +194,15 @@ inline bool emu_InternalGetBlend() { return emu_InternalBlendEnabled; }
 // a block of its own (the DWARF has both on the line of the use). The macro's
 // name is ours (unconfirmed)
 #define EMU_QUEUE2(cmd, type1, value1, type2, value2)                          \
-  renderQueue->QueueCommand(cmd);                                              \
   {                                                                            \
-    const type1 send = value1;                                                 \
-    renderQueue->QueueData(&send, sizeof(send));                               \
-  }                                                                            \
-  {                                                                            \
-    const type2 send = value2;                                                 \
-    renderQueue->QueueData(&send, sizeof(send));                               \
-  }                                                                            \
-  renderQueue->ApplyQueued();
+    renderQueue->QueueCommand(cmd);                                            \
+    {                                                                          \
+      const type1 send = value1;                                               \
+      renderQueue->QueueData(&send, sizeof(send));                             \
+    }                                                                          \
+    {                                                                          \
+      const type2 send = value2;                                               \
+      renderQueue->QueueData(&send, sizeof(send));                             \
+    }                                                                          \
+    renderQueue->ApplyQueued();                                                \
+  }

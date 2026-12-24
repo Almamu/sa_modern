@@ -200,7 +200,8 @@ void CData::Unload() {
 // unused here
 void CMissionTextOffsets::Load(const UInt32 Bytes, s_native FileId,
                                UInt32 *pNumCharsRead, int32 ActualFileSize) {
-  UInt16 loop, loop2;
+  UInt32 loop;
+  UInt16 loop2;
   UInt32 NumOfEntries, check_value;
   Char CharacterFromFile;
 
@@ -307,7 +308,7 @@ void TextCopy(char *pOutStr, const char *pInStr) {
 bool8 CText::ReadChunkHeader(ChunkHeader *pHead, s_native FileId,
                              UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard) {
   Char CharacterFromFile;
-  UInt16 loop;
+  UInt32 loop;
   Int32 SizeRead;
 
   for (loop = 0; loop < sizeof(ChunkHeader); loop++) {
@@ -325,10 +326,10 @@ bool8 CText::ReadChunkHeader(ChunkHeader *pHead, s_native FileId,
 }
 
 void CText::Load(bool8 bKeepMissionText) {
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   Char Filename[18];
   Bool8 bReadKeyChunk, bReadTextChunk;
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   UInt16 TempUInt16;
@@ -465,10 +466,10 @@ static void CopyBigMessagesOutOfMissionText(char *pMissionText,
 void CText::LoadMissionPackText() {
   // Found, MissionTextIndexToLoad and ReadTextDataFromMemoryCard are unused:
   // libGTASA's DWARF (1249, 1252, 1257; const 0, -1, 0)
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   Bool8 bReadKeyChunk, bReadTextChunk;
   Char Filename[50];
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   UInt16 TempUInt16;
@@ -555,14 +556,14 @@ void CText::LoadMissionText(char *pMissionTextStem) {
   if (CGame::bMissionPackGame)
     return;
 
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   UInt16 loop;
   Bool8 Found;
   Bool8 bReadKeyChunk, bReadTextChunk;
   Char Filename[18];
   UInt16 string_length1, string_length2;
   Int16 MissionTextIndexToLoad;
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   Char CheckName[10];

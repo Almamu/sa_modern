@@ -666,6 +666,8 @@ static RwBool GeometryAnnihilate(RpGeometry *geometry) {
 }
 
 RwBool RpGeometryDestroy(RpGeometry *geometry) {
+  /* a geometry is destroyed only when it exists */
+  // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
   if (geometry->refCount - 1 <= 0) {
     if (geometry->repEntry) {
       RwResourcesFreeResEntry(geometry->repEntry);

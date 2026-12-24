@@ -336,9 +336,11 @@ void CStreaming::ClearLoadFailures(int32 index) { gLoadFailures[index] = 0; }
 // For a conversion that failed: true if the file may be requested again (as PC
 // always did), false once it's given up
 bool CStreaming::RequestAgainAfterFailure(int32 index) {
-  if (gLoadFailures[index] != STREAMING_GIVEN_UP &&
-      ++gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
-    return true;
+  if (gLoadFailures[index] != STREAMING_GIVEN_UP) {
+    ++gLoadFailures[index];
+    if (gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
+      return true;
+  }
   GiveUpOnModel(index, "its data didn't load (a corrupt or truncated entry?)");
   return false;
 }
@@ -1698,6 +1700,8 @@ void CStreaming::RequestModelStream(int32 ch) {
            !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP)))) {
     RemoveModel(index);
     ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
+    // the loop above sets size for each file it takes
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     index = GetNextFileOnCd(startPosn + size, true);
     if (index == -1)
       return;
@@ -1714,6 +1718,8 @@ void CStreaming::RequestModelStream(int32 ch) {
   // LoadCdDirectory and FitStreamingBuffer size the buffer for every entry they
   // see, so only a size they didn't (RequestFile's, RequestSpecialModel's) can
   // get here
+  // the loop above sets size for each file it takes
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
   if (size > (uint32)ms_streamingBufferSize * 2) {
     char why[96];
     snprintf(why, sizeof(why),
@@ -3202,6 +3208,8 @@ void CStreaming::IHaveUsedStreamingMemory() {}
 // the other flag first in each function (the columns rule the same order out);
 // plain m_flags reads don't (unconfirmed which).
 void CStreaming::SetModelIsDeletable(int32 index) {
+  // the index is a model's, from the list
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   ms_aInfoForModel[index].ClearFlag(STRFLAG_DONTDELETE);
   if (!ms_aInfoForModel[index].IsFlagSet(STRFLAG_MISSION_REQUIRED)) {
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {

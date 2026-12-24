@@ -187,16 +187,16 @@ float CEvent::CalcSoundLevelIncrement(float fOrig, float fAdd) {
 }
 
 CInformFriendsEvent::CInformFriendsEvent()
-    : m_pPedToInform(NULL), m_pEvent(NULL), m_informTime(-1) {}
+    : m_pPedToInform(nullptr), m_pEvent(nullptr), m_informTime(-1) {}
 
 void CInformFriendsEvent::Flush() {
   if (m_pPedToInform) {
     CLEAN_UP_REFERENCE(m_pPedToInform, (CEntity **)&m_pPedToInform);
-    m_pPedToInform = NULL;
+    m_pPedToInform = nullptr;
   }
   if (m_pEvent) {
     delete m_pEvent;
-    m_pEvent = NULL;
+    m_pEvent = nullptr;
   }
   m_informTime = -1;
 }
@@ -268,16 +268,16 @@ void CInformFriendsEventQueue::Process() {
 }
 
 CInformGroupEvent::CInformGroupEvent()
-    : m_pPedWhoInformed(NULL), m_pEvent(NULL), m_informTime(-1) {}
+    : m_pPedWhoInformed(nullptr), m_pEvent(nullptr), m_informTime(-1) {}
 
 void CInformGroupEvent::Flush() {
   if (m_pPedWhoInformed) {
     CLEAN_UP_REFERENCE(m_pPedWhoInformed, (CEntity **)&m_pPedWhoInformed);
-    m_pPedWhoInformed = NULL;
+    m_pPedWhoInformed = nullptr;
   }
   if (m_pEvent) {
     delete m_pEvent;
-    m_pEvent = NULL;
+    m_pEvent = nullptr;
   }
   m_informTime = -1;
 }
@@ -426,7 +426,7 @@ void CEventEditableResponse::ComputeResponseTaskType(CPedGroup *pPedGroup) {
     const CPedGroupMembership *pMembership = pPedGroup->GetGroupMembership();
     CPed *pPed = pMembership->GetLeader();
     if (pPed && pPed->IsPlayer())
-      pPed = NULL;
+      pPed = nullptr;
     // a while, not a for: libGTASA has the step on its own line at the body's
     // end (602:5), the test at 599:3, and declares i at 598, outside any loop
     // scope
@@ -572,12 +572,12 @@ bool CEventEditableResponse::TriggerLookAt(CPed *pPed) const {
   if (pSourceEntity) {
     if (pSourceEntity->GetIsTypePed())
       g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity,
-                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, NULL, true,
+                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
                           LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
                           LOOK_AT_DEFAULT_PRIORITY, false);
     else
       g_ikChainMan.LookAt("CEventEditableResponse", pPed, pSourceEntity,
-                          LOOK_AT_DEFAULT_TIME, -1, NULL, true,
+                          LOOK_AT_DEFAULT_TIME, -1, nullptr, true,
                           LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
                           LOOK_AT_DEFAULT_PRIORITY, false);
   }
@@ -1474,7 +1474,7 @@ bool CEventDamage::AffectsPed(CPed *pPed) const {
         m_eWeaponUsed != WEAPONTYPE_EXPLOSION)
       return false;
   }
-  bool bRespondsToWeapon = pPed->CanPhysicalBeDamaged(m_eWeaponUsed, NULL);
+  bool bRespondsToWeapon = pPed->CanPhysicalBeDamaged(m_eWeaponUsed, nullptr);
   if (m_eWeaponUsed == WEAPONTYPE_FALL) {
     if (pPed->m_nPhysicalFlags.bNotDamagedByCollisions ||
         pPed->m_pAttachToEntity)
@@ -1714,7 +1714,7 @@ void CEventDamage::ComputeDeathAnim(CPed *pPed, bool bAtGenerateEventStage) {
     m_nAnimId = ANIM_STD_DROWN;
     return;
   }
-  CTaskSimpleFight *pTaskFight = NULL;
+  CTaskSimpleFight *pTaskFight = nullptr;
   if (m_pInflictor && m_pInflictor->GetIsTypePed())
     pTaskFight =
         ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskFighting();
@@ -1949,8 +1949,8 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage) {
   float fMeleeStrengthMult = 1.0f;
   float fMeleeKnockDownHealth = PEDHEALTH_KNOCKDOWN;
   float fApplyForceMult = 0.0f;
-  CTaskSimpleFight *pTaskFight = NULL;
-  CTaskSimpleUseGun *pTaskUseGun = NULL;
+  CTaskSimpleFight *pTaskFight = nullptr;
+  CTaskSimpleUseGun *pTaskUseGun = nullptr;
   if (m_pInflictor && m_pInflictor->GetIsTypePed()) {
     pTaskFight =
         ((CPed *)m_pInflictor)->GetPedIntelligence()->GetTaskFighting();
@@ -2704,8 +2704,8 @@ bool CEventAttractor::AffectsPed(CPed *pPed) const {
       int32 time = CGeneral::GetRandomNumberInRange(ATTRACTOR_LOOK_AT_TIME_MIN,
                                                     ATTRACTOR_LOOK_AT_TIME_MAX);
       CVector effectPos = m_pEntity->GetMatrix() * m_pEffect->m_posn;
-      g_ikChainMan.LookAt("CEventAttractor", pPed, NULL, time, -1, &effectPos,
-                          false, LOOK_AT_DEFAULT_SPEED,
+      g_ikChainMan.LookAt("CEventAttractor", pPed, nullptr, time, -1,
+                          &effectPos, false, LOOK_AT_DEFAULT_SPEED,
                           LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
                           false);
     }
@@ -2731,7 +2731,7 @@ bool CEventVehicleToSteal::AffectsPed(CPed *pPed) const {
   if (!m_pVehicle)
     return false;
   // not a car the player is already on his way to steal
-  CVehicle *pNextVehicle = NULL;
+  CVehicle *pNextVehicle = nullptr;
   CTaskComplexEnterCarAsDriver *pTask =
       (CTaskComplexEnterCarAsDriver *)FindPlayerPed()
           ->GetPedIntelligence()
@@ -2863,8 +2863,8 @@ bool CEventVehicleThreat::AffectsPed(CPed *pPed) const {
 
 CEventKnockOffBike::CEventKnockOffBike()
     : CEvent(), m_fCollisionImpulse(0.0f), m_fPedDamage(0.0f), m_nDownTime(0),
-      m_pDraggingPed(NULL), m_nDirn(0), m_bWasDriver(false), m_eWeaponUsed(0),
-      m_nExitDoor(0), m_pVehicle(NULL) {}
+      m_pDraggingPed(nullptr), m_nDirn(0), m_bWasDriver(false),
+      m_eWeaponUsed(0), m_nExitDoor(0), m_pVehicle(nullptr) {}
 
 CEventKnockOffBike::CEventKnockOffBike(CVehicle *pVehicle,
                                        const CVector &vecSpeed,
@@ -3148,12 +3148,12 @@ bool CEventKnockOffBike::SetPedSafePosition(CPed *pPed) {
     if (pPed->m_pGroundPhysical) {
       pPed->m_pGroundPhysical->CleanUpOldReference(
           (CEntity **)&pPed->m_pGroundPhysical);
-      pPed->m_pGroundPhysical = NULL;
+      pPed->m_pGroundPhysical = nullptr;
     }
     pPed->m_nPedFlags.bIsStanding = false;
     pPed->SetWasStanding(false);
   }
-  CWorld::pIgnoreEntity = NULL;
+  CWorld::pIgnoreEntity = nullptr;
   return bFoundSafePos;
 }
 
@@ -3260,7 +3260,7 @@ CEvent *CEventScriptCommand::Clone() const {
 }
 
 CTask *CEventScriptCommand::CloneScriptTask() const {
-  CTask *p = NULL;
+  CTask *p = nullptr;
   if (m_pTask)
     p = m_pTask->Clone();
   return p;
@@ -3352,7 +3352,7 @@ bool CEventVehicleDied::AffectsPed(CPed *pPed) const {
     return false;
   if (!m_bLeavingVehicle)
     m_bLeavingVehicle = pPed->GetPedIntelligence()->FindTaskActiveByType(
-                            CTaskTypes::TASK_COMPLEX_LEAVE_CAR) != NULL;
+                            CTaskTypes::TASK_COMPLEX_LEAVE_CAR) != nullptr;
   if (!m_bLeavingVehicle && !pPed->m_nPedFlags.bInVehicle)
     return false;
   if (!m_pDeadVehicle)
@@ -3393,7 +3393,7 @@ bool CEventLeaderEnteredCarAsDriver::TakesPriorityOver(
 
 bool CEventLeaderEnteredCarAsDriver::AffectsPedGroup(
     CPedGroup *pPedGroup) const {
-  if (m_pVehicle == NULL)
+  if (m_pVehicle == nullptr)
     return false;
   if (!pPedGroup->m_followLeader)
     return false;
@@ -3743,7 +3743,7 @@ bool CEventGotKnockedOverByCar::AffectsPed(CPed *pPed) const {
 }
 
 CEntity *CEventGotKnockedOverByCar::GetSourceEntity() const {
-  return m_pVehicle ? m_pVehicle->pDriver : NULL;
+  return m_pVehicle ? m_pVehicle->pDriver : nullptr;
 }
 
 CEventCarUpsideDown::CEventCarUpsideDown(CVehicle *pVehicle)
@@ -3891,7 +3891,7 @@ bool CEventSoundQuiet::AffectsPed(CPed *pPed) const {
     return false;
   if (!GetSourceEntity())
     return false;
-  float fNewSoundLevel = GetSoundLevel(NULL, pPed->GetPosition());
+  float fNewSoundLevel = GetSoundLevel(nullptr, pPed->GetPosition());
   if (fNewSoundLevel < SOUND_QUIET_MIN_LEVEL)
     return false;
   CEvent *pCurrentEvent = pPed->GetPedIntelligence()->GetCurrentEvent();
@@ -3909,7 +3909,7 @@ bool CEventSoundQuiet::AffectsPed(CPed *pPed) const {
       if (dt < SOUND_QUIET_REPEAT_TIME || f2 < 1.0f) {
         if (SOUND_QUIET_MIN_RISE >
             fNewSoundLevel - pCurrentEventSoundQuiet->GetSoundLevel(
-                                 NULL, pPed->GetPosition()))
+                                 nullptr, pPed->GetPosition()))
           return false;
       }
     }
@@ -3924,7 +3924,7 @@ bool CEventSoundLoud::AffectsPed(CPed *pPed) const {
     return false;
   if (!GetSourceEntity())
     return false;
-  if (GetSoundLevel(NULL, pPed->GetPosition()) < SOUND_LOUD_MIN_LEVEL)
+  if (GetSoundLevel(nullptr, pPed->GetPosition()) < SOUND_LOUD_MIN_LEVEL)
     return false;
   return true;
 }
@@ -3950,7 +3950,7 @@ bool CEventSeenPanickedPed::AffectsPed(CPed *pPed) const {
 bool CEventAreaCodes::AffectsPed(CPed *pPed) const {
   if (!m_pTargetPed)
     return false;
-  CPed *pTargetPed = NULL;
+  CPed *pTargetPed = nullptr;
   CTask *pTaskKill = pPed->GetPedIntelligence()->FindTaskActiveByType(
       CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
   if (pTaskKill) {
@@ -4100,7 +4100,7 @@ bool CEventDanger::AffectsPedGroup(CPedGroup *pPedGroup) const {
 
 CEntity *CEventDanger::GetSourceEntity() const {
   if (!m_pDangerousEntity)
-    return NULL;
+    return nullptr;
   if (m_pDangerousEntity->GetIsTypePed())
     return m_pDangerousEntity;
   else if (m_pDangerousEntity->GetIsTypeVehicle()) {

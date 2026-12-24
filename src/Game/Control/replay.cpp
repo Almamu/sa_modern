@@ -1909,7 +1909,7 @@ void CReplay::FinishPlayback() {
 
 void CReplay::StoreStuffInMem() {
   pStoredCam = new uint8[sizeof(CCamera)];
-  memcpy(pStoredCam, &TheCamera, sizeof(CCamera));
+  memcpy(pStoredCam, (void *)&TheCamera, sizeof(CCamera));
   StorePlayerInfoVariables();
 
   StoredTimeInMilliseconds = CTimer::m_snTimeInMilliseconds;
@@ -1973,7 +1973,7 @@ void CReplay::RestoreStuffFromMem() {
     }
   }
 
-  memcpy(&TheCamera, pStoredCam, sizeof(CCamera));
+  memcpy((void *)&TheCamera, pStoredCam, sizeof(CCamera));
   // A fix of PC's own (#4427): PC freed the copy with a plain delete, but
   // StoreStuffInMem allocates it as an array (new uint8[]), which only delete[]
   // may free (undefined behaviour; AddressSanitizer stops on it at the end of

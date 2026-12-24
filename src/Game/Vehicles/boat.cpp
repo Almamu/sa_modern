@@ -1009,7 +1009,7 @@ bool CBoat::IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize,
     if (pBoat == NULL)
       break;
 
-    for (int16 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
+    for (int32 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
       fRadius = fShapeLength * j +
                 fShapeTime * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]);
       if (CMaths::Abs(pBoat->m_vecWakeCoords[j].x - CentreCoords.x) <
@@ -1161,7 +1161,7 @@ float CBoat::IsVertexAffectedByWake(CVector Coords, CBoat *pBoat,
     return 0.0f;
   }
 
-  for (int16 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
+  for (int32 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
     fRadius = fShapeLength * j +
               fShapeTime * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]);
     fRadiusSqr = fRadius * fRadius;

@@ -237,6 +237,8 @@ RwBool RsSetPresetView(RwCamera *camera, RwInt32 viewNum) {
   while (--count > 0 && view)
     view = view->next;
 
+  if (!view) // (NumPresetViews counts the list: not reached)
+    return FALSE;
   RwFrameSetIdentity(frame);
   RwFrameRotate(frame, &Xaxis, -view->el, rwCOMBINEREPLACE);
   RwFrameRotate(frame, &Yaxis, view->az, rwCOMBINEPOSTCONCAT);
@@ -359,7 +361,7 @@ RwChar *RsGetPresetViewDescription() {
     view = view->next;
   }
 
-  return view->description;
+  return view ? view->description : NULL;
 }
 
 RwImage *RsGrabScreen(RwCamera *camera) { return psGrabScreen(camera); }

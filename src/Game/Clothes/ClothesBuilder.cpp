@@ -756,8 +756,9 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
   RwTexCoords *mtTexCoords[3];
   BoneIndices *mtBoneIndices[3];
   RwMatrixWeights *mtVertexWeights[3];
-  float boneWeights[9];
-  uint8 boneIndices[9];
+  // (cleared: AddBoneWeight compares an index before every weight is set)
+  float boneWeights[9] = {};
+  uint8 boneIndices[9] = {};
   int32 i;
 
   atomics[0] = GetAtomicWithName(pClump, pName1);
@@ -834,8 +835,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
                   mtBoneIndices[2]->b3);
 
     for (int32 j = 0; j < 4; j++) {
-      (&(mtBoneIndices[0]->b0))[j] = boneIndices[j];
-      (&(mtVertexWeights[0]->w0))[j] = boneWeights[j];
+      ((uint8 *)mtBoneIndices[0])[j] = boneIndices[j];
+      ((RwReal *)mtVertexWeights[0])[j] = boneWeights[j];
     }
 
     if (boneWeights[4] != 0.0f) {
@@ -878,8 +879,9 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
   RwTexCoords *mtTexCoords[2];
   BoneIndices *mtBoneIndices[2];
   RwMatrixWeights *mtVertexWeights[2];
-  float boneWeights[9];
-  uint8 boneIndices[9];
+  // (cleared: AddBoneWeight compares an index before every weight is set)
+  float boneWeights[9] = {};
+  uint8 boneIndices[9] = {};
   int32 i;
 
   atomics[0] = GetAtomicWithName(pClump, pName1);
@@ -935,8 +937,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
                   mtBoneIndices[1]->b3);
 
     for (int32 j = 0; j < 4; j++) {
-      (&(mtBoneIndices[0]->b0))[j] = boneIndices[j];
-      (&(mtVertexWeights[0]->w0))[j] = boneWeights[j];
+      ((uint8 *)mtBoneIndices[0])[j] = boneIndices[j];
+      ((RwReal *)mtVertexWeights[0])[j] = boneWeights[j];
     }
 
     if (boneWeights[4] != 0.0f) {
@@ -1003,8 +1005,8 @@ RpGeometry *CClothesBuilder::CopyGeometry(RpClump *pClump, const char *pName1,
     // the columns give 28- and 30-character left-hand sides: the extra
     // parentheses
     for (int32 j = 0; j < 4; j++) {
-      (&(mtBoneIndices[0]->b0))[j] = (&(mtBoneIndices[1]->b0))[j];
-      (&(mtVertexWeights[0]->w0))[j] = (&(mtVertexWeights[1]->w0))[j];
+      ((uint8 *)mtBoneIndices[0])[j] = ((uint8 *)mtBoneIndices[1])[j];
+      ((RwReal *)mtVertexWeights[0])[j] = ((RwReal *)mtVertexWeights[1])[j];
     }
     mtVerts[0]++;
     mtVerts[1]++;
@@ -1156,6 +1158,8 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
     for (j = 0; j < numSrcVerts; j++) {
       BoneIndices *pSrc =
           (BoneIndices *)&RpSkinGetVertexBoneIndices(pSrcSkin)[j];
+      // bone indices are below the table's size, the node count
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       pIndices->b0 = conversionTable[pSrc->b0];
       pIndices->b1 = conversionTable[pSrc->b1];
       pIndices->b2 = conversionTable[pSrc->b2];

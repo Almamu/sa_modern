@@ -409,7 +409,7 @@ void CPedSaveStructure::Construct(CPed *pPed) {
 
   // PC's 32-bit CWeapon, without the effect system (nothing reads it back)
   for (int32 i = 0; i < NUM_WEAPON_SLOTS; i++) {
-    memcpy(&m_WeaponSlots[i], &pPed->m_WeaponSlots[i],
+    memcpy((void *)&m_WeaponSlots[i], (const void *)&pPed->m_WeaponSlots[i],
            offsetof(CWeaponSaveStructure, m_pWeaponFxSys));
     m_WeaponSlots[i].m_pWeaponFxSys = 0;
   }
@@ -2464,7 +2464,8 @@ bool CTheCarGenerators::Save() {
 }
 
 bool CTheCarGenerators::Load() {
-  UInt16 loop, slot_to_write_to;
+  Int32 loop;
+  UInt16 slot_to_write_to;
 
   Init();
   CGenericGameStorage::LoadDataFromWorkBuffer(&NumOfCarGenerators,

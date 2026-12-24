@@ -779,7 +779,8 @@ void ReadAntialiasingSettings() {
   const char *msaa = getenv("GTASA_PORT_MSAA");
   if (msaa && *msaa)
     samplesOverride = atoi(msaa) > 1 ? atoi(msaa) : 1;
-  fxaa = getenv("GTASA_PORT_FXAA") && atoi(getenv("GTASA_PORT_FXAA")) != 0;
+  const char *fxaaSetting = getenv("GTASA_PORT_FXAA");
+  fxaa = fxaaSetting && atoi(fxaaSetting) != 0;
 }
 
 } // namespace

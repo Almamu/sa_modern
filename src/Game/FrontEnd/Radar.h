@@ -376,7 +376,7 @@ public:
                              UInt8 G, UInt8 B, UInt8 A);
   static void DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos,
                                       float fYPos, float angle, UInt32 Width,
-                                      UInt32 Height, CRGBA colour);
+                                      UInt32 Height, const CRGBA &colour);
   static void DrawYouAreHereSprite(float fXPos, float fYPos);
   static void AddBlipToLegendList(bool8 ArrowBlip, int32 BlipIndex);
   static void SetRadarMarkerState(int32 ActualIndex, Bool8 NewState);

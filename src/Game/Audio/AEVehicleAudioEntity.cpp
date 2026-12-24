@@ -3568,6 +3568,8 @@ float CAEVehicleAudioEntity::GetVolForPlayerEngineSound(cVehicleParams &vp,
     Vol = GetVolForPlayerEngineSound(vp, AE_SOUND_CAR_ID);
     return Vol;
   default:
+    // every caller passes one of the sounds above
+    Vol = AE_VOLUME_SILENT;
     break;
   }
 

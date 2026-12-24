@@ -59,7 +59,9 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints,
 
   while (true) {
     float SmallestAngleDiff = WORLDSCAN_ANGLE_DIFF_INIT;
-    Int32 CandidateIndex;
+    // (no candidate left keeps the first point, already found: the walk ends
+    // below, where it read an unset index)
+    Int32 CandidateIndex = 0;
 
     for (C = 0; C < NumPoints; C++) {
       if (C != CurrentIndex) {
