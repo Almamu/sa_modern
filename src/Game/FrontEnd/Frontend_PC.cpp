@@ -47,6 +47,7 @@ const int32 SETTINGS_FILE_VERSION = 6;
 #include "../Pipes/PC_PlantsMgr.h"
 #include "../Core/UserSettings.h"
 #include "../Renderer/Streaming.h"
+#include "../Core/TimeCycle.h"  // PS2 Visuals' colours (#5791)
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -889,6 +890,38 @@ static void SetSmoothGradients(bool8 on)
     WriteRegistryString("SmoothGradients", on ? "1" : "0");
 }
 
+// Display > Graphics' "PS2 Visuals" row (#5791, the user's choice, 2026-12-24: one setting for the PS2's look, as Menu
+// Style is for its menu): not PC's. On, the game takes the PlayStation 2's (PAL v1.03's) look where the two differ, a
+// group at a time (#5791's checklist): so far its post effects (CPostEffects, PostEffects.cpp) and its time cycle,
+// timecycp.dat (CTimeCycle::Initialise). Off, the default, is PC's, unchanged. Read every frame where it's used, so a
+// change shows at once; the time cycle's tables are read again here. Kept in sa.ini ([Display] PS2Visuals), 1 on,
+// anything else or none off; a sa.ini without it gets "0" written
+static int8 ChosenPS2Visuals = -1;  // sa.ini's, read once
+
+bool8 GetPS2Visuals()
+{
+    if (ChosenPS2Visuals < 0)
+    {
+        int32 value;
+        ChosenPS2Visuals = 0;
+        if (!ReadRegistryNumber("PS2Visuals", &value))
+            WriteRegistryString("PS2Visuals", "0");
+        else if (value == 1)
+            ChosenPS2Visuals = 1;
+    }
+    return ChosenPS2Visuals != 0;
+}
+
+// the row's toggle, and Graphics' defaults (off)
+void SetPS2Visuals(bool8 on)
+{
+    bool8 was = GetPS2Visuals();
+    ChosenPS2Visuals = on ? 1 : 0;
+    WriteRegistryString("PS2Visuals", on ? "1" : "0");
+    if (was != (on != 0))
+        CTimeCycle::LoadColourTables();  // timecycp.dat's colours, or timecyc.dat's again
+}
+
 // Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the default: the HUD in the 4:3 box in the
 // middle, #5554) or Widescreen (1: each element at the screen's own edge, at its 4:3 shape), and HUD Scale, 50% to
 // 150% in steps of 10 (100 the default), around each element's anchor (CSprite2d::SetHudAnchor, which reads them every
@@ -1209,6 +1242,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen)
         RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
         CSettings__SetCurrentVideoMode(m_PrefsResolution);
         SetSmoothGradients(true);
+        SetPS2Visuals(false);           // #5791: PC's
         CRenderer::SetDrawToFog(true);  // #5783
         SetRenderScale(1.0f);           // #5816 (no row leads here since #5817; kept with the page's others)
         break;
@@ -1304,6 +1338,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight, bool8 EnterMenuOption)
         break;
     case MENUOPT_ONOFF_SMOOTH_GRADIENTS:
         SetSmoothGradients(!GetSmoothGradients());  // kept in sa.ini (#5614)
+        break;
+    case MENUOPT_ONOFF_PS2_VISUALS:
+        SetPS2Visuals(!GetPS2Visuals());  // #5791: kept in sa.ini, used at once
         break;
     case MENUOPT_ONOFF_DRAW_TO_FOG:
         CRenderer::SetDrawToFog(!CRenderer::GetDrawToFog());  // kept in sa.ini, drawn so from the next frame (#5783)

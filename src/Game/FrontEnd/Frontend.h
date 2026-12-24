@@ -749,6 +749,11 @@ bool8 GetMenuStylePS2();
 void SetMenuStylePS2(bool8 bPS2);
 // aScreens set to the style's table (the PS2 one built the first time): whether it's the PS2's
 bool8 UseMenuStyleTable();
+// PS2 Visuals (#5791, Display > Graphics; Frontend_PC.cpp): the PlayStation 2's look where it differs from PC's (the
+// post effects and timecycp.dat's PS2 colours so far). Off, the default, is PC's. Kept in sa.ini as [Display]
+// PS2Visuals; a change is used at once (the time cycle's colours are read again)
+bool8 GetPS2Visuals();
+void SetPS2Visuals(bool8 on);
 
 extern CMenuManager FrontEndMenuManager;
 // sa.ini's resolution (#5664) as its number in RenderWare's mode list, -1 for none (Frontend_PC.cpp; osw.cpp's

@@ -1263,6 +1263,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen)
             case MENUOPT_ONOFF_DRAW_TO_FOG:  // Display > Graphics' Draw Into Fog row (#5783)
                 pExtraString = TheText.Get(CRenderer::GetDrawToFog() ? "FEM_ON" : "FEM_OFF");
                 break;
+            case MENUOPT_ONOFF_PS2_VISUALS:  // Display > Graphics' PS2 Visuals row (#5791)
+                pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
+                break;
             case MENUOPT_ONOFF_SMOOTH_GRADIENTS:
             {
                 bool8 GetSmoothGradients();  // Frontend_PC.cpp's: Display Setup > Advanced's Smooth Gradients row
