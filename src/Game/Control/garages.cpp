@@ -456,13 +456,6 @@ void CGarage::Update(Int32 MyIndex) {
     return;
 
   if (Flags.bRotatyDoor) {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3473).
-    // libGTASA's DWARF has no inlined GetState() on this line (867; Android's
-    // text reads State). cl's bytes follow the count of these inlined `this`
-    // temporaries more than where they are: with the DWARF's forms at 858 and
-    // 885 (above and below) it matches, and this line's or 1112's form as well
-    // is one fewer and differs (lev2, 2026-11-21: 858+867+885, 858+885+1112 and
-    // all four differ; 867+885 alone matches too)
     if ((GetState() == GSTATE_OPENING &&
          Openness > GARAGE_ROTATING_DOOR_NO_COLLISION_OPENNESS) ||
         State == GSTATE_OPEN) {
@@ -673,11 +666,6 @@ void CGarage::Update(Int32 MyIndex) {
                 }
               }
 
-              // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-              // #3473). libGTASA's DWARF has no inlined SetBodyDirtLevel on
-              // this line (1112; Android's text stores nBodyDirtLevel); with
-              // `nBodyDirtLevel = 0.0f` cl differs (see the rotary door's State
-              // above)
               pPlayerVehicle->SetBodyDirtLevel(0.0f);
 
               pPlayerVehicle->m_nVehicleFlags.bDisableParticles = false;

@@ -216,14 +216,6 @@ uint8 CTheScripts::m_nMenuIndex = 0xff;
 
 Int32 ScriptParams[NUM_SCRIPT_PARAMS];
 
-// PC-only stubs with no name or use in any source (was FAKEMATCH #2904; closed
-// as unimprovable, maintainer 2026-11-19): EmptyScriptFunction2 (463530) is
-// gone, as nothing called it (#5752). Of the other empty functions, 4633d0 is
-// Timer.h's CTimer::GetDebugTimer, the copy CTheScripts::Process's use gives
-// (#3751), and 4634f0 and 4650e0 are PedIntelligence.h's
-// CDecisionMakerTypes::Flush and Init, the copies CTheScripts::Init's call
-// gives.
-
 void CMissionCleanup::Process() {
   UInt16 loop;
   cleanup_entity_struct *Curr;
@@ -2623,12 +2615,9 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand) {
     *pGlobalVar += *pGlobalVar2;
     return 0;
   case COMMAND_ADD_FLOAT_VAR_TO_FLOAT_VAR:
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #1118).
-    // Android's pGlobalVar and pGlobalVar2 load the source first, the other way
-    // round from the original
-    pLocalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
-    pLocalVar2 = GetPointerToScriptVariable(SCOPE_GLOBAL);
-    *(float *)pLocalVar += *(float *)pLocalVar2;
+    pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
+    pGlobalVar2 = GetPointerToScriptVariable(SCOPE_GLOBAL);
+    *(float *)pGlobalVar += *(float *)pGlobalVar2;
     return 0;
   case COMMAND_ADD_INT_LVAR_TO_INT_LVAR:
     pLocalVar = GetPointerToScriptVariable(SCOPE_LOCAL);

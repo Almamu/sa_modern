@@ -585,9 +585,6 @@ void CTheScripts::ReadObjectNamesFromScript() {
 
   CurrentCommand = ReadInt16FromScript(pCurrentProgramCounter);
   CurrentInt8 = ReadInt8FromScript(pCurrentProgramCounter);
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3473).
-  // libGTASA's DWARF inlines ReadInt32FromScript for this read (7130); with it
-  // cl differs from +0
   JumpTo = *(Int32 *)pCurrentProgramCounter;
   pCurrentProgramCounter += 4;
 

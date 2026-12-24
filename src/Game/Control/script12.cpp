@@ -308,11 +308,6 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     StoreParameters(1);
     return 0;
   case COMMAND_TASK_USE_CLOSEST_MAP_ATTRACTOR: {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-    // libGTASA's DWARF declares pNearestEffect/pNearestEntity in vPos's block
-    // (636/637), and its rows there are the NULL stores: Android's `C2dEffect
-    // *pNearestEffect = NULL;` at the stores below. Declared there, cl 13's
-    // frame changes (1232 bytes off from +17)
     C2dEffect *pNearestEffect;
     CEntity *pNearestEntity;
     CollectParameters(6);
