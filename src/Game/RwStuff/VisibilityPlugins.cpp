@@ -389,7 +389,8 @@ static RpAtomic *setClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data) {
 }
 
 void CVisibilityPlugins::SetClumpForAllAtomicsFlag(RpClump *pClump, int32 id) {
-  RpClumpForAllAtomics(pClump, setClumpForAllAtomicsFlagCB, (void *)id);
+  RpClumpForAllAtomics(pClump, setClumpForAllAtomicsFlagCB,
+                       (void *)(intptr_t)id);
 }
 
 void CVisibilityPlugins::ClearAtomicFlag(RpAtomic *pAtomic, uint16 flag) {
@@ -405,7 +406,8 @@ static RpAtomic *clearClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data) {
 
 void CVisibilityPlugins::ClearClumpForAllAtomicsFlag(RpClump *pClump,
                                                      int32 id) {
-  RpClumpForAllAtomics(pClump, clearClumpForAllAtomicsFlagCB, (void *)id);
+  RpClumpForAllAtomics(pClump, clearClumpForAllAtomicsFlagCB,
+                       (void *)(intptr_t)id);
 }
 
 int32 CVisibilityPlugins::GetAtomicId(RpAtomic *pAtomic) {

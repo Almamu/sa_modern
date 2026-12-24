@@ -740,6 +740,19 @@ static float MouseAccelSliderPosition(float Accel) {
              CMaths::Log10(Accel / MAX_HORIZ_MOUSE_ACCEL) / CMaths::Log10(2.0f);
 }
 
+// the settings shown in the menu below, read from their own units
+int32 GetFrameLimit();
+bool8 GetDiscordPresence(); // discord_presence.cpp's: Display Setup >
+                            // Advanced's Discord Presence row
+bool8 GetFramePacing();
+bool8 GetSkipDeviceWindow();
+const char *GetWindowModeTextKey();
+const char *GetMenuDisplayText();
+float GetRenderScale();
+bool8 GetSmoothGradients(); // Frontend_PC.cpp's: Display Setup > Advanced's
+                            // Smooth Gradients row
+bool8 GetVerticalSync(); // Frontend_PC.cpp's: Display Setup's Vertical Sync row
+
 // Android's, with PC's sizes and options: PC draws the stats, brief and radio
 // screens from here, its save slots are OptionLoop - 1 with no cloud slots, and
 // it has the brightness slider, the resolution and the PC's controls
@@ -1122,7 +1135,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_ONOFF_FRAME: {
         // the frame limit (#4932, Frontend_PC.cpp): its number, or uncapped as
         // PC's limiter off, FEM_OFF (no new text, so every language has it)
-        int32 GetFrameLimit();
         if (GetFrameLimit()) {
           char limitText[16];
           sprintf(limitText, "%d", (int)GetFrameLimit());
@@ -1133,8 +1145,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       }
       case MENUOPT_ONOFF_DISCORD: {
-        bool8 GetDiscordPresence(); // discord_presence.cpp's: Display Setup >
-                                    // Advanced's Discord Presence row
         if (GetDiscordPresence())
           pExtraString = TheText.Get("FEM_ON");
         else
@@ -1164,7 +1174,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       // Display's pages' rows that aren't PC's (#5683, Frontend_PC.cpp)
       case MENUOPT_ONOFF_FRAME_PACING: {
-        bool8 GetFramePacing();
         pExtraString = TheText.Get(GetFramePacing() ? "FEM_ON" : "FEM_OFF");
         break;
       }
@@ -1183,7 +1192,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_STARTUP_WINDOW: {
         // the start-up window, Show or Skip (sa_data_files' FED_SWS and
         // FED_SWK)
-        bool8 GetSkipDeviceWindow();
         pExtraString =
             TheText.Get(GetSkipDeviceWindow() ? "FED_SWK" : "FED_SWS");
         break;
@@ -1191,14 +1199,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_WINDOW_MODE: {
         // Full Screen, Borderless or Windowed (#5808; sa_data_files' FED_WMF,
         // FED_WMB, FED_WMW)
-        const char *GetWindowModeTextKey();
         pExtraString = TheText.Get((char *)GetWindowModeTextKey());
         break;
       }
       case MENUOPT_DISPLAY_MONITOR: {
         // the display's number and name (the start-up window's), as they are:
         // no GXT key
-        const char *GetMenuDisplayText();
         AsciiToGxtChar(GetMenuDisplayText(), PrintString);
         pExtraString = PrintString;
         break;
@@ -1252,7 +1258,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_RENDER_SCALE: {
         // Render Scale (#5816): the scale in percent, as HUD Scale's, so with
         // no GXT key
-        float GetRenderScale();
         char scaleText[16];
         sprintf(scaleText, "%d%%", (int)(GetRenderScale() * 100.0f + 0.5f));
         AsciiToGxtChar(scaleText, PrintString);
@@ -1304,8 +1309,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
         break;
       case MENUOPT_ONOFF_SMOOTH_GRADIENTS: {
-        bool8 GetSmoothGradients(); // Frontend_PC.cpp's: Display Setup >
-                                    // Advanced's Smooth Gradients row
         if (GetSmoothGradients())
           pExtraString = TheText.Get("FEM_ON");
         else
@@ -1313,8 +1316,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       }
       case MENUOPT_ONOFF_VSYNC: {
-        bool8 GetVerticalSync(); // Frontend_PC.cpp's: Display Setup's Vertical
-                                 // Sync row
         if (GetVerticalSync())
           pExtraString = TheText.Get("FEM_ON");
         else
@@ -3411,8 +3412,6 @@ void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu) {
 }
 
 void CMenuManager::ProcessFileActions() {
-  bool8 action_done = false; // unused: the DWARF's (2458, const 0), as are
-                             // DeleteSuccessFull and the order below
 
   // each action waits a frame (the Currently* flags), so its warning screen is
   // drawn before the slow work starts
@@ -3422,7 +3421,6 @@ void CMenuManager::ProcessFileActions() {
     if (!CurrentlyDeleting)
       CurrentlyDeleting = true;
     else {
-      bool DeleteSuccessFull = false;
       if (PcSaveHelper.DeleteSlot(
               m_nSaveSlotChosen)) // #5738: PC's SelectedSlot
       {

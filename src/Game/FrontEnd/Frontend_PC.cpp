@@ -12,14 +12,7 @@
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "Menus.h"
 #include "loadingscreen.h" // Display > Other's Skip Intro row (#5683)
-// the settings file's version (6), a const with no name. Defined before
-// Camera.h, as the original's .rdata has it right before Camera.h's
-// MAX_HORIZ_MOUSE_ACCEL, which comes before handlingMgr.h's constants
-// (AudioEngine.h brings that): any other order leaves padding after the last of
-// them before ControllerActionsAvailableOnFoot, and the data check of 84ee60 or
-// 84eea0 (#383) fails real name unknown: named from its use: the first thing
-// CMenuManager::SaveSettings writes (was unk_865588)
-const int32 SETTINGS_FILE_VERSION = 6;
+
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/RadioStations.h" // LoadSettings's check of the radio station
@@ -2058,9 +2051,9 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
     break;
   }
 
-  for (OptionToDisplay = 0; OptionToDisplay < NumOptions; OptionToDisplay++) {
+  for (OptionToDisplay = 0; (uint32)OptionToDisplay < NumOptions;
+       OptionToDisplay++) {
     x_pos = StretchX(REDEFINE_EXTRA_BINDINGS_X);
-    UInt32 TimeForFlash = 1500; // unused: libGTASA's DWARF (944, const 1500)
     int8 OptionOrderToDisplay;
 
     for (OptionOrderToDisplay = FIRST;
@@ -2122,13 +2115,6 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
 }
 
 void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
-  // unused: libGTASA's DWARF declares the three counts (const 0) and
-  // EnterSettingPart (const 1: set, never cleared or read, so no initialiser).
-  // Where it's set is Android's reading; the DWARF shows only its value
-  int NumOfKeyBoardSettingsAlreadyFound = 0;
-  int NumOfMouseSettingsAlreadyFound = 0;
-  int NumOfJoySettingsAlreadyFound = 0;
-  bool EnterSettingPart;
   bool EscapeKeyPressed = false;
   bool RestrictedKeyPressed = false;
 
@@ -2158,7 +2144,6 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
     } else {
       AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f,
                                            1.0f);
-      EnterSettingPart = true;
       ArrayToEnter = KEYBOARD;
 
       if (ControlsManager.GetControllerKeyAssociatedWithAction(
@@ -2171,12 +2156,10 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
   } else if (WhereInputHasCameFrom == MOUSE) {
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f,
                                          1.0f);
-    EnterSettingPart = true;
     ArrayToEnter = MOUSE;
   } else if (WhereInputHasCameFrom == JOY_STICK) {
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f,
                                          1.0f);
-    EnterSettingPart = true;
     ArrayToEnter = JOY_STICK;
 
     if (ControlsManager.GetIsActionAButtonCombo((e_ControllerAction)Action))
@@ -2443,8 +2426,7 @@ void CMenuManager::SaveStatsToFile() {
 
 void CMenuManager::DisplayHelperText(char *passedHelper) {
   char *pHelperString;
-  static bool ColourSwitch =
-      false; // unused: libGTASA's DWARF lists it with the statics (line 1727)
+
   static UInt32 LastFlash = 0;
   int fade_value = 255;
 
@@ -2658,9 +2640,6 @@ bool8 CMenuManager::CheckRedefineControlInput() {
           AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT,
                                                0.0f, 1.0f);
 
-          int ArraytoClear = 0; // libGTASA's DWARF (const 0, in this block):
-                                // its use isn't in the code
-
           CanBeDefined = false;
           m_DeleteAllNextDefine = true;
           m_DeleteAllBoundControls = false;
@@ -2730,7 +2709,6 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
   while (OptionProcessing < NumOptions) {
     x_pos = StretchX(REDEFINE_BINDINGS_X);
     char *NoOptionSetText;
-    UInt32 TimeForFlash = 1500; // unused: libGTASA's DWARF (1073, const 1500)
     int OptionOrderToDisplay = FIRST;
     int NumOfOptionsFoundWithOrder = 0;
 
@@ -3440,7 +3418,6 @@ void CMenuManager::UserInput() {
   }
 
   static Int8 oldOption = FRONTEND_NONE;
-  static Int8 oldMouseOption = FRONTEND_NONE;
 
   oldOption = CurrentOption;
 
@@ -3458,18 +3435,13 @@ void CMenuManager::UserInput() {
             MENU_SUBTITLE &&
         aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction !=
             MENUOPT_SKIP) {
-      Int32 text_size = CFont::GetStringWidth(
-          TheText.Get(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_szName),
-          true, false);
 
       if (MousePosY >
               StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY) &&
           MousePosY <
               StretchY(aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY +
                        MENU_OPTION_HOVER_HEIGHT)) {
-        static Int32 oldScreen = CurrentScreen;
 
-        oldMouseOption = CurrentMouseOption;
         CurrentMouseOption = OptionLoop;
 
         if (oldMousePosX && oldMousePosY &&

@@ -35,11 +35,11 @@ void DefinedState() {
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEBORDERCOLOR, (void *)RWRGBALONG(0, 0, 0, 255));
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(
-      rwRENDERSTATEFOGCOLOR,
-      (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                         CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                         CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
+                   (void *)(uintptr_t)RWRGBALONG(
+                       CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                       CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                       CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
   RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
 
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);

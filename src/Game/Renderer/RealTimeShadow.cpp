@@ -1062,7 +1062,6 @@ CRealTimeShadowManager::GetRealTimeShadow(CPhysical *pPhysical) {
 
 void CRealTimeShadowManager::ReturnRealTimeShadow(
     CRealTimeShadow *pRealTimeShadow) {
-  bool8 isPlayer = false; // unused: libGTASA's DWARF (1512, const 0)
 
   if (m_initialised) {
     pRealTimeShadow->m_pPhysical->m_pRealTimeShadow = NULL;

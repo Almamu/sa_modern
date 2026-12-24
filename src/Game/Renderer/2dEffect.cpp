@@ -185,7 +185,7 @@ static RwStream *RpGeometry2dEffectStreamRead(RwStream *pStream, RwInt32 len,
         CMemoryMgr::Malloc(num * sizeof(C2dEffect) + sizeof(uint32), 0);
     C2dEffect *pEffects = (C2dEffect *)((uint8 *)pBuffer + sizeof(uint32));
 
-    for (int32 i = 0; i < num; i++) {
+    for (int32 i = 0; (uint32)i < num; i++) {
       bool bFail = false;
 
       RwStreamRead(pStream, &pEffects[i].m_posn, sizeof(CVector));
@@ -529,7 +529,8 @@ CScripted2dEffects::GetEffectPairs(const C2dEffect *pEffect) {
 
 static void *RpGeometry2dEffectDestructor(void *pGeometry, RwInt32 offset,
                                           RwInt32 size) {
-  for (int32 i = 0; i < RpGeometryGetNum2dEffects((RpGeometry *)pGeometry); i++)
+  for (int32 i = 0;
+       (uint32)i < RpGeometryGetNum2dEffects((RpGeometry *)pGeometry); i++)
     RpGeometryGet2dEffect((RpGeometry *)pGeometry, i)->Shutdown();
 
   if (*RWPLUGINOFFSET(void *, pGeometry, g2dEffectPluginOffset))

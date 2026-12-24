@@ -190,7 +190,6 @@ void C3dMarkers::User3dMarkerDeleteAll() {
 }
 
 void C3dMarkers::User3dMarkersDraw() {
-  float fSize = 0.8f; // Android's DWARF: 0.8f, unused
 
   bool bRenderStatesWereChanged = false;
 
@@ -235,9 +234,9 @@ void C3dMarkers::User3dMarkersDraw() {
     RwRenderStateSet(rwRENDERSTATECULLMODE,
                      (void *)CPostEffects::ms_imf.cullMode);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE,
-                     (void *)CPostEffects::ms_imf.bZTest);
+                     (void *)(intptr_t)CPostEffects::ms_imf.bZTest);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,
-                     (void *)CPostEffects::ms_imf.bZWrite);
+                     (void *)(intptr_t)CPostEffects::ms_imf.bZWrite);
   }
 }
 
@@ -398,7 +397,6 @@ void C3dMarkers::DirectionArrowsDraw() {
       RpClumpForAllAtomics(pClump, DirectionArrowModulateCB, NULL);
       RpClumpRender(pClump);
 
-      RwV3d scale;
       matrix.Scale(0.8f);
 
       matrix.UpdateRW();
@@ -421,11 +419,11 @@ void C3dMarkers::DirectionArrowsDraw() {
     RwRenderStateSet(rwRENDERSTATECULLMODE,
                      (void *)CPostEffects::ms_imf.cullMode);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE,
-                     (void *)CPostEffects::ms_imf.bZTest);
+                     (void *)(intptr_t)CPostEffects::ms_imf.bZTest);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,
-                     (void *)CPostEffects::ms_imf.bZWrite);
+                     (void *)(intptr_t)CPostEffects::ms_imf.bZWrite);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,
-                     (void *)CPostEffects::ms_imf.bVertexAlpha);
+                     (void *)(intptr_t)CPostEffects::ms_imf.bVertexAlpha);
   }
 }
 
@@ -980,12 +978,12 @@ void CMotionBlurStreaks::Render() {
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
         RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
         RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-        RwRenderStateSet(
-            rwRENDERSTATEFOGCOLOR,
-            (void *)RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                               CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                               CTimeCycle::m_CurrentColours.m_nSkyBottomBlue,
-                               255));
+        RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
+                         (void *)(uintptr_t)RWRGBALONG(
+                             CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                             CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                             CTimeCycle::m_CurrentColours.m_nSkyBottomBlue,
+                             255));
         RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
         RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
@@ -2183,6 +2181,7 @@ void CCheckpoint::Render() {
                               m_pointDir.y, m_pointDir.z, false);
     }
   }
+    [[fallthrough]];
   case CHECKPOINT_TORUS_NOFADE:
   case CHECKPOINT_TORUSROT:
   case CHECKPOINT_TORUS_UPDOWN:
@@ -2349,7 +2348,6 @@ void CCheckpoints::Update() {
 }
 
 void CCheckpoints::Render() {
-  CCheckpoint *pCP;
 
   for (int32 i = 0; i < MAX_NUM_CHECKPOINTS; i++) {
     if (m_aCheckPtArray[i].m_bIsUsed) {

@@ -531,12 +531,13 @@ void CPostEffects::ImmediateModeRenderStatesSet() {
 void CPostEffects::ImmediateModeRenderStatesReStore() {
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)ms_imf.blendSrc);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)ms_imf.blendDst);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)ms_imf.bFog);
+  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)(intptr_t)ms_imf.bFog);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)ms_imf.cullMode);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)ms_imf.bZTest);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)ms_imf.bZWrite);
+  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)(intptr_t)ms_imf.bZTest);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)(intptr_t)ms_imf.bZWrite);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)ms_imf.shadeMode);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)ms_imf.bVertexAlpha);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,
+                   (void *)(intptr_t)ms_imf.bVertexAlpha);
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)ms_imf.textureAddress);
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)ms_imf.textureFilter);
 }
@@ -1834,7 +1835,6 @@ void CPostEffects::CCTV() {
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
 
-  Int32 intensity;
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
   for (Int32 i = 0; i < numLines; i++) {
@@ -1857,11 +1857,7 @@ void CPostEffects::Fog() {
   float cy = RsGlobal.screenHeight * 0.5f;
   float sx = RsGlobal.screenWidth / 1.5f;
   float sy = RsGlobal.screenHeight / 1.5f;
-  float fAlpha = 11.0f; // unused (libGTASA's DWARF declares it, its location
-                        // list 11.0f from here on)
   float fSpeed = FindPlayerSpeed().Magnitude();
-  float fFadeSpeed; // unused: the DWARF has it with no location (libGTASA
-                    // inlines GetTimeStep at the += line)
   float fMaxMoveRadius = 160.0f;
 
   if (fSpeed > 0.06f) {
@@ -1907,7 +1903,6 @@ void CPostEffects::SpeedFX(float speed) {
     PS2SpeedFX(speed); // #5791
     return;
   }
-  bool bDrawFXAsStrips = true; // unused: libGTASA's DWARF (5923, const 1)
   bool bLeftView = false;
   bool bRightView = false;
   if (TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking == LOOKING_LEFT)

@@ -23,14 +23,13 @@ CBoundingBox::CBoundingBox() {
 }
 
 CCollisionData::CCollisionData()
-    : m_nNoOfSpheres(0), m_pSphereArray(NULL), m_nNoOfLines(0),
-      m_pLineArray(NULL), m_nNoOfBoxes(0), m_pBoxArray(NULL),
-      m_nNoOfTriangles(0), m_pTriCompressedVectorArray(NULL),
-      m_pTriangleArray(NULL), m_pTrianglePlaneArray(NULL),
+    : m_nNoOfSpheres(0), m_nNoOfBoxes(0), m_nNoOfTriangles(0), m_nNoOfLines(0),
       m_useDisksNotLines(false), m_useColModelSections(false),
-      m_hasShadowTris(false), m_nNoOfShadTriangles(0),
-      m_nNoOfShadTriangleVerts(0), m_pTriCompressedShadVectorArray(NULL),
-      m_pShadTriangleArray(NULL) {}
+      m_hasShadowTris(false), m_pSphereArray(NULL), m_pBoxArray(NULL),
+      m_pLineArray(NULL), m_pTriCompressedVectorArray(NULL),
+      m_pTriangleArray(NULL), m_pTrianglePlaneArray(NULL),
+      m_nNoOfShadTriangles(0), m_nNoOfShadTriangleVerts(0),
+      m_pTriCompressedShadVectorArray(NULL), m_pShadTriangleArray(NULL) {}
 
 // the counts and arrays are cleared with the lines second, where Android's
 // clears them third
@@ -92,7 +91,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(
           m_nNoOfSpheres * sizeof(CColSphere), 0);
     }
-    for (i = 0; i < m_nNoOfSpheres; i++)
+    for (i = 0; i < (uint32)m_nNoOfSpheres; i++)
       m_pSphereArray[i] = cCol.m_pSphereArray[i];
   }
 
@@ -109,7 +108,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pDiskArray =
           (CColDisk *)CMemoryMgr::Malloc(m_nNoOfDisks * sizeof(CColDisk), 0);
     }
-    for (i = 0; i < m_nNoOfDisks; i++)
+    for (i = 0; i < (uint32)m_nNoOfDisks; i++)
       m_pDiskArray[i] = cCol.m_pDiskArray[i];
   } else {
     if (m_nNoOfLines != cCol.m_nNoOfLines || m_useDisksNotLines) {
@@ -119,7 +118,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pLineArray =
           (CColLine *)CMemoryMgr::Malloc(m_nNoOfLines * sizeof(CColLine), 0);
     }
-    for (i = 0; i < m_nNoOfLines; i++)
+    for (i = 0; i < (uint32)m_nNoOfLines; i++)
       m_pLineArray[i] = cCol.m_pLineArray[i];
   }
 
@@ -139,7 +138,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pBoxArray =
           (CColBox *)CMemoryMgr::Malloc(m_nNoOfBoxes * sizeof(CColBox), 0);
     }
-    for (i = 0; i < m_nNoOfBoxes; i++)
+    for (i = 0; i < (uint32)m_nNoOfBoxes; i++)
       m_pBoxArray[i] = cCol.m_pBoxArray[i];
   }
 
@@ -153,7 +152,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
     m_pTriCompressedVectorArray = NULL;
   } else {
     uint16 nCompressedEntries = 0;
-    for (i = 0; i < cCol.m_nNoOfTriangles; i++) {
+    for (i = 0; i < (uint32)cCol.m_nNoOfTriangles; i++) {
       if (cCol.m_pTriangleArray[i].m_nIndex1 > nCompressedEntries)
         nCompressedEntries = cCol.m_pTriangleArray[i].m_nIndex1;
       if (cCol.m_pTriangleArray[i].m_nIndex2 > nCompressedEntries)
@@ -180,7 +179,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pTriangleArray = (CColTriangle *)CMemoryMgr::Malloc(
           m_nNoOfTriangles * sizeof(CColTriangle), 0);
     }
-    for (i = 0; i < m_nNoOfTriangles; i++)
+    for (i = 0; i < (uint32)m_nNoOfTriangles; i++)
       m_pTriangleArray[i] = cCol.m_pTriangleArray[i];
   }
 
@@ -197,7 +196,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
     m_pTriCompressedShadVectorArray = NULL;
   } else {
     uint16 nCompressedEntries = 0;
-    for (i = 0; i < cCol.m_nNoOfShadTriangles; i++) {
+    for (i = 0; i < (uint32)cCol.m_nNoOfShadTriangles; i++) {
       if (cCol.m_pShadTriangleArray[i].m_nIndex1 > nCompressedEntries)
         nCompressedEntries = cCol.m_pShadTriangleArray[i].m_nIndex1;
       if (cCol.m_pShadTriangleArray[i].m_nIndex2 > nCompressedEntries)
@@ -225,7 +224,7 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_pShadTriangleArray = (CColTriangle *)CMemoryMgr::Malloc(
           m_nNoOfShadTriangles * sizeof(CColTriangle), 0);
     }
-    for (i = 0; i < m_nNoOfShadTriangles; i++)
+    for (i = 0; i < (uint32)m_nNoOfShadTriangles; i++)
       m_pShadTriangleArray[i] = cCol.m_pShadTriangleArray[i];
 
     m_nNoOfShadTriangleVerts = cCol.m_nNoOfShadTriangleVerts;
@@ -440,8 +439,8 @@ void CColModel::RemoveTrianglePlanes() {
 
 // the third bit starts set here, where Android's starts it clear
 CColModel::CColModel()
-    : m_pColData(NULL), m_level(0), m_hasCollisionVolumes(false),
-      m_useSingleAlloc(false) {
+    : m_level(0), m_hasCollisionVolumes(false), m_useSingleAlloc(false),
+      m_pColData(NULL) {
   m_deleteUncompressed = true;
 }
 

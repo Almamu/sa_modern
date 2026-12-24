@@ -93,7 +93,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints,
     return;
 
   // scan the hull
-  int32 lowest = 0, highest = 0;
+  int32 lowest = 0;
   int32 left, right, nextLeft, nextRight;
   float lowestY = HullPoints[0].y;
   float highestY = HullPoints[0].y;
@@ -111,7 +111,7 @@ void CWorldScan::ScanWorld(RwV2d *Points, Int32 NumPoints,
       lowest = i;
       lowestY = HullPoints[i].y;
     } else if (HullPoints[i].y > highestY) {
-      highest = i;
+
       highestY = HullPoints[i].y;
     }
   }

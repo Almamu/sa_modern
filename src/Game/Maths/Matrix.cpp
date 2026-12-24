@@ -75,7 +75,7 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const {
 }
 
 void CMatrix::CopyOnlyMatrix(const CMatrix &m) {
-  memcpy(this, &m, sizeof(RwMatrix));
+  memcpy((void *)this, &m, sizeof(RwMatrix));
 }
 
 CMatrix &CMatrix::operator+=(const CMatrix &m) {
@@ -602,7 +602,7 @@ void CMatrix::UpdateRW() const {
 CMatrix &CMatrix::operator=(const CMatrix &m) {
   // the 16 floats, keeping this matrix's own RwMatrix pointer and owner flag
   // (UpdateRW copies them into it)
-  memcpy(this, &m, sizeof(RwMatrix));
+  memcpy((void *)this, &m, sizeof(RwMatrix));
   UpdateRW();
   return *this;
 }

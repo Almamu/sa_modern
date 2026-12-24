@@ -104,7 +104,7 @@ RpAtomic *CCustomRoadsignMgr::SetAtomicAlpha(RpAtomic *pAtomic, uint8 alpha) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
   RpGeometryForAllMaterials(pGeometry, SetMaterialAlphaCB,
-                            (void *)(uint32)alpha);
+                            (void *)(uintptr_t)(uint32)alpha);
 
   return pAtomic;
 }
@@ -410,8 +410,6 @@ RpAtomic *CCustomRoadsignMgr::CreateRoadsignAtomic(
     char *text3, char *text4, int32 nNumLettersInLine, uint8 nPalID) {
   char dummyLine[16] = {' '};
 
-  RpAtomic *pClump;
-  RwFrame *clFrame;
   RpAtomic *pAtomic1;
 
   if (!text1)
