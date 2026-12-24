@@ -1141,7 +1141,7 @@ void CTaskSimpleInAir::ApplyRollAndPitch(CPed *pPed) {}
 CTaskSimpleLand::CTaskSimpleLand(const AnimationId anim)
     : CTaskSimple(), m_pAnim(NULL), m_animID(anim), m_bIsFinished(false),
       m_bFirstTime(true) {
-  m_bDontPlayAnim = (anim == -1);
+  m_bDontPlayAnim = ((int32)anim == -1);
 }
 
 CTaskSimpleLand::~CTaskSimpleLand() {
@@ -1265,14 +1265,14 @@ bool CTaskComplexFallToDeath::MakeAbortable(CPed *pPed, const int iPriority,
                                             const CEvent *pEvent) {
   // PC's: the immediate case in a block, then false
   if (iPriority == ABORT_PRIORITY_IMMEDIATE) {
-    if (m_KnockedBackAnimID != -1) {
+    if ((int32)m_KnockedBackAnimID != -1) {
       CAnimBlendAssociation *pKnockedBackAnim = RpAnimBlendClumpGetAssociation(
           (RpClump *)pPed->m_pRwObject, m_KnockedBackAnimID);
       if (pKnockedBackAnim)
         pKnockedBackAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
     }
 
-    if (m_DeathAnimID != -1) {
+    if ((int32)m_DeathAnimID != -1) {
       CAnimBlendAssociation *pDeathAnim = RpAnimBlendClumpGetAssociation(
           (RpClump *)pPed->m_pRwObject, m_DeathAnimID);
       if (pDeathAnim)
@@ -1347,7 +1347,7 @@ CTask *CTaskComplexFallToDeath::CreateNextSubTask(CPed *pPed) {
         (pPed->m_pEntityStandingOn &&
          pPed->m_pEntityStandingOn->GetType() != ENTITY_TYPE_BUILDING)) {
       if (!m_bLandedWithImpact) {
-        if (m_KnockedBackAnimID != -1) {
+        if ((int32)m_KnockedBackAnimID != -1) {
           CAnimBlendAssociation *pKnockedBackAnim =
               RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
                                              m_KnockedBackAnimID);
@@ -1385,14 +1385,14 @@ CTask *CTaskComplexFallToDeath::ControlSubTask(CPed *pPed) {
     m_bDying = true;
     m_bLandedWithImpact = true;
 
-    if (m_KnockedBackAnimID != -1) {
+    if ((int32)m_KnockedBackAnimID != -1) {
       CAnimBlendAssociation *pKnockedBackAnim = RpAnimBlendClumpGetAssociation(
           (RpClump *)pPed->m_pRwObject, m_KnockedBackAnimID);
       if (pKnockedBackAnim)
         pKnockedBackAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
     }
 
-    if (m_DeathAnimID != -1) {
+    if ((int32)m_DeathAnimID != -1) {
       CAnimBlendAssociation *pDeathAnim = RpAnimBlendClumpGetAssociation(
           (RpClump *)pPed->m_pRwObject, m_DeathAnimID);
       if (pDeathAnim)

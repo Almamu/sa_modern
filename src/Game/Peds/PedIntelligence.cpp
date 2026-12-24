@@ -2064,7 +2064,7 @@ void CDecisionMakerTypesFileLoader::UnloadDecisionMaker(
       iDecisionMakerIndex);
 }
 
-// PC keeps the healths in bytes, so the car health tests against 600 never pass
+// PC keeps the healths in bytes, so the car health tests never pass (#5894)
 void CMentalState::Process(const CPed &ped) {
   // the ports (#4427, ubG): healths of 256 and more wrap into the bytes on PC
   // (a car's 1000 is 232; dma.h's ClFtol), where arm64 saturates them
@@ -2088,18 +2088,24 @@ void CMentalState::Process(const CPed &ped) {
       ped.GetPedIntelligence()->AddEvent(event, false);
     }
   } else {
-    if (m_iLastCarHealth >= CAR_HEALTH_LOW) {
-      if (m_iCarHealth < CAR_HEALTH_REALLY_LOW) {
+    // #5894: PC keeps the car's health in a byte (m_iCarHealth, wrapped), which
+    // never reaches CAR_HEALTH_LOW (600) or CAR_HEALTH_REALLY_LOW (300), so no
+    // car-health event is ever added. PC's behaviour is kept
+    const bool bByteReachesCarHealthLevels = false;
+    if (bByteReachesCarHealthLevels) {
+      if (m_iLastCarHealth >= CAR_HEALTH_LOW) {
+        if (m_iCarHealth < CAR_HEALTH_REALLY_LOW) {
+          CEventHealthReallyLow event;
+          ped.GetPedIntelligence()->AddEvent(event, false);
+        } else if (m_iCarHealth < CAR_HEALTH_LOW) {
+          CEventHealthLow event;
+          ped.GetPedIntelligence()->AddEvent(event, false);
+        }
+      } else if (m_iLastCarHealth >= CAR_HEALTH_REALLY_LOW &&
+                 m_iCarHealth < CAR_HEALTH_REALLY_LOW) {
         CEventHealthReallyLow event;
         ped.GetPedIntelligence()->AddEvent(event, false);
-      } else if (m_iCarHealth < CAR_HEALTH_LOW) {
-        CEventHealthLow event;
-        ped.GetPedIntelligence()->AddEvent(event, false);
       }
-    } else if (m_iLastCarHealth >= CAR_HEALTH_REALLY_LOW &&
-               m_iCarHealth < CAR_HEALTH_REALLY_LOW) {
-      CEventHealthReallyLow event;
-      ped.GetPedIntelligence()->AddEvent(event, false);
     }
   }
 

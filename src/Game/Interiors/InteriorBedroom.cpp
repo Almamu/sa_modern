@@ -44,7 +44,7 @@ void Interior_c::FurnishBedroom() {
         infoDir = 1;
         tileX = pos - 1;
         tileY = m_box->m_depth - 3;
-      } else if (wallId == 2) {
+      } else { // wall 2
         infoType = INTINFO_BED_RIGHT;
         infoPosX = pos - 1;
         infoPosY = 1;
@@ -83,7 +83,7 @@ void Interior_c::FurnishBedroom() {
       infoDir = 3;
       tileX = pos + 2;
       tileY = m_box->m_depth - 3;
-    } else if (wallId == 2) {
+    } else { // wall 2
       infoType = INTINFO_BED_LEFT;
       infoPosX = pos + 2;
       infoPosY = 1;
@@ -126,11 +126,7 @@ void Interior_c::FurnishBedroom() {
     randChance = CGeneral::GetRandomNumberInRange(0, 20);
   else if (m_box->m_status >= 50)
     randChance = CGeneral::GetRandomNumberInRange(20, 50);
-  // Each arm states its range (#524): the original tests again here, as the
-  // logging compiler's inline scores show. This arm's call is out of line at
-  // weighted=86 against inlT=74, which needs a third level of test on its path;
-  // a plain else gives the second arm's 61, and the call inlines
-  else if (m_box->m_status < 50)
+  else
     randChance = CGeneral::GetRandomNumberInRange(50, 100);
 
   if (CGeneral::GetRandomNumberInRange(0, 60) < randChance) {

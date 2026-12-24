@@ -366,10 +366,10 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle,
     else
       fWideVehicleXBlendOffset = vehicle.pHandling->fSeatOffsetDist;
 
-    int iOffsetType;
-    if (iDoor == CAR_DOOR_LF || iDoor == CAR_DOOR_RF)
-      iOffsetType = CVehicleAnimGroup::ANIM_OFFSET_GET_IN_FRONT_DOOR;
-    else if (iDoor == CAR_DOOR_LR || iDoor == CAR_DOOR_RR)
+    // the front door's for a door that's none of these (PC went on with
+    // iOffsetType unset)
+    int iOffsetType = CVehicleAnimGroup::ANIM_OFFSET_GET_IN_FRONT_DOOR;
+    if (iDoor == CAR_DOOR_LR || iDoor == CAR_DOOR_RR)
       iOffsetType = CVehicleAnimGroup::ANIM_OFFSET_GET_IN_REAR_DOOR;
     else if (iDoor == CAR_WINDSCREEN)
       iOffsetType = CVehicleAnimGroup::ANIM_OFFSET_GET_IN_WINDOW;

@@ -195,12 +195,12 @@ bool CWeapon::IsAreaEffectShotDue() const {
 
 // PC's differs from Android's where the asm shows it: no haptics, a test for a
 // weapon that's reloading, bUseTimer set again after the shotgun and
-// FireM16_1stPerson, and bWeaponFired set by the detonator and not before the
-// switch (the default case returns whatever its stack slot holds)
+// FireM16_1stPerson, and bWeaponFired set by the detonator. A weapon the switch
+// doesn't handle fires nothing (PC went on with bWeaponFired unset)
 bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn,
                    CEntity *pTargetEnt, CVector *pTargetPosn,
                    CVector *pAltPosn) {
-  bool bWeaponFired;
+  bool bWeaponFired = false;
   bool bUseTimer = true;
   CVector offset(0.0f, 0.0f, 0.6f);
   CWeaponInfo *pWeaponInfo =
