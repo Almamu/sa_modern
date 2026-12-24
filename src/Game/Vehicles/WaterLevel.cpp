@@ -1020,15 +1020,6 @@ bool CWaterLevel::TestTriangleToGetWaterLevel(CWaterTriangle *pTriangle,
         }
       } else {
         if (AlongX >= AlongY) {
-          // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2503).
-          // libGTASA's columns (1521: `*` at 91, the `-` of `1.0f - AlongX` at
-          // 99) put
-          // `(1.0f - AlongX)` in place, after the difference, and the DWARF has
-          // no such local. The original computes it first and multiplies it in
-          // deep on the x87 stack (`fmul st(2)`, after the AlongY term), which
-          // only a named float local gives here (PR #2084's rule; in place it's
-          // 76 bytes off, with Android's early returns and a tail in each arm
-          // 90); the waves below reuse the same register
           float OneMinusAlongX = 1.0f - AlongX;
           *pWaterZ = m_aVertices[pTriangle->Index2].m_P.m_Z +
                      (m_aVertices[pTriangle->Index1].m_P.m_Z -
@@ -1090,9 +1081,6 @@ bool CWaterLevel::TestLineAgainstWater(CVector StartCoors, CVector EndCoors,
       if (BlockX < 0 || BlockX >= NUM_WATER_BLOCKS_X || BlockY < 0 ||
           BlockY >= NUM_WATER_BLOCKS_Y) {
         if (MinCoors.z < 0.0f && MaxCoors.z > 0.0f) {
-          // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3464).
-          // fabsf is contradicted: libGTASA's DWARF has CMaths::Abs inlined
-          // here (1583), which moves cl's frame slots (from +127)
           *pPenetrationPoint = StartCoors + fabsf(StartCoors.z) /
                                                 (MaxCoors.z - MinCoors.z) *
                                                 (EndCoors - StartCoors);
@@ -2153,17 +2141,6 @@ void CWaterLevel::RenderHighDetailWaterRectangle(Int32 MinX, Int32 MaxX,
   }
 }
 
-// (w12c, 2026-11-15) Matches with one invented part, the dead block ahead of
-// CamPos (was FAKEMATCH #2712, accepted on class K's footing). The original
-// keeps its four Start*Waves copies in slots of their own (integer moves) and
-// reads those in the loop, while P1.m_Z and P4.m_Z are read from the
-// parameters: by cl 13's copy propagation (#2623) the four locals must escape
-// and P1/P4 must not. `volatile` on them is 97 bytes off and every natural form
-// propagates them (nslot, frame2, copyprop). With the escape, the last 59 bytes
-// were one scheduling window in the P4 block: the bracket ours had round `1.0f
-// / XSizeInPolys` (not Android's) made a #615 node that ended the first
-// 81-instruction region one node early. Steam's VC10 copy (7237b0) is evidence
-// AGAINST the escape: VC10 gives Steam's frame without it (steamdr).
 void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(
     Int32 MinX, Int32 MaxX, Int32 Y1, Int32 Y2, CRenPar P1, CRenPar P2,
     CRenPar P3, CRenPar P4, Int32 WaterLayer, Int32 PolysNeeded,
@@ -2233,18 +2210,6 @@ void CWaterLevel::RenderHighDetailWaterRectangle_OneLayer(
     BaseTextureU = BaseTextureU - CMaths::Floor(BaseTextureU);
     BaseTextureV = BaseTextureV - CMaths::Floor(BaseTextureV);
     break;
-  }
-
-  // Was FAKEMATCH #2712, accepted on class K's footing (#3296, 2026-11-20);
-  // EscapeWaveLocals is a guess: a stand-in for dead code that took the four
-  // Start*Waves locals' addresses, so that they escape and cl 13 keeps their
-  // copies (libGTASA's rows jump from 3495 to 3573 here, with no local declared
-  // in between).
-  if (0) {
-    extern void EscapeWaveLocals(const float *, const float *, const float *,
-                                 const float *);
-    EscapeWaveLocals(&StartBigWaves_1, &StartSmallWaves_1, &StartBigWaves_2,
-                     &StartSmallWaves_2);
   }
 
   const CVector CamPos = TheCamera.GetPosition();
@@ -2768,16 +2733,8 @@ void CWaterLevel::FindNearestWaterAndItsFlow() {
 
   if (TestX <= -WORLD_HALF_SIZE || TestX >= WORLD_HALF_SIZE ||
       TestY <= -WORLD_HALF_SIZE || TestY >= WORLD_HALF_SIZE) {
-    // A (U) form (was FAKEMATCH #3818, a `HeightOfNearestWater =
-    // DistanceToWater = 0.0f` chain): libGTASA's rows show one store a line,
-    // DistanceToWater's first (4293:29, the two merged into one strd), and no
-    // row for HeightOfNearestWater's. r15c compiles this and
-    // `HeightOfNearestWater = 0.0f;` to the same object (code, rows and DWARF
-    // byte for byte), as the load is forwarded from the store and the stores
-    // merged; under cl 13 the second 0.0f is 4 bytes off in the quad loop's x87
-    // order (+2e1), and this matches (fmv)
     TheCamera.DistanceToWater = 0.0f;
-    TheCamera.HeightOfNearestWater = TheCamera.DistanceToWater;
+    TheCamera.HeightOfNearestWater = 0.0f;
 
     m_CurrentDesiredFlowX = m_CurrentDesiredFlowY = 0.0f;
     return;
@@ -3303,18 +3260,10 @@ void CWaterLevel::SetUpWaterFog(Int32 minX, Int32 minY, Int32 maxX,
     return;
   }
 
-  // case3 first: cl sorts `case2 + case1 + case3` by symbol number (the first
-  // referred to is the lowest), and the original adds case2, case1, case3, so
-  // case3 was set before the other two. The bracketed fog top is the paren a
-  // named float local would also give: without it the fcomp waits out the
-  // fadd's latency, and the clears move ahead Accepted as readable (maintainer,
-  // 2026-11-24; was FAKEMATCH #3818). libGTASA's DWARF declares case1, case2,
-  // case3 on consecutive lines (5185-5187); in that order cl 13 is 6 bytes off
-  // from +9c
   Int32 case3 = 0;
   Int32 case1 = 0;
   Int32 case2 = 0;
-  if (posPlayer.z < (z + m_fWaterFogHeight))
+  if (posPlayer.z < z + m_fWaterFogHeight)
     case3 = 1;
   if (posPlayer.x >= minX && posPlayer.x <= maxX)
     case1 = 1;
