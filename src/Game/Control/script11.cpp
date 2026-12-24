@@ -1049,7 +1049,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
       }
       CTheScripts::SwitchDefaultAddress = ScriptParams[3];
       MaxPossibleParametersForThisCommand = SWITCH_START_MAX_CASES * 2;
-    } else if (CurrCommand == COMMAND_SWITCH_CONTINUED) {
+    } else { // COMMAND_SWITCH_CONTINUED, the only other command here
       MaxPossibleParametersForThisCommand = SWITCH_CONTINUED_MAX_CASES * 2;
     }
     CollectParameters(MaxPossibleParametersForThisCommand);

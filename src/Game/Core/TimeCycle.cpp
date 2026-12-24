@@ -696,7 +696,9 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
     // each group's first channel interpolates the table's value first and the
     // others the result's: the original's vadd operand order (table + result
     // for red, result + table for green and blue)
-    if (m_nSkyTopRed[extraSample][extraWeather] != -1) {
+    // PC tests each colour group's red against -1 here, which a uint8 never
+    // is: every group always takes the extra colour
+    {
       pResult->m_nSkyTopRed =
           InterpColorInt(pResult->m_nSkyTopRed, InterOld,
                          m_nSkyTopRed[extraSample][extraWeather], Inter);
@@ -707,7 +709,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpColorInt(pResult->m_nSkyTopBlue, InterOld,
                          m_nSkyTopBlue[extraSample][extraWeather], Inter);
     }
-    if (m_nSkyBottomRed[extraSample][extraWeather] != -1) {
+    {
       pResult->m_nSkyBottomRed =
           InterpColorInt(m_nSkyBottomRed[extraSample][extraWeather], Inter,
                          pResult->m_nSkyBottomRed, InterOld);
@@ -718,7 +720,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpColorInt(pResult->m_nSkyBottomBlue, InterOld,
                          m_nSkyBottomBlue[extraSample][extraWeather], Inter);
     }
-    if (m_fWaterRed[extraSample][extraWeather] != -1) {
+    {
       pResult->m_fWaterRed =
           InterpColorFloat(m_fWaterRed[extraSample][extraWeather], Inter,
                            pResult->m_fWaterRed, InterOld);
@@ -732,7 +734,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpColorFloat(pResult->m_fWaterAlpha, InterOld,
                            m_fWaterAlpha[extraSample][extraWeather], Inter);
     }
-    if (m_nAmbientRed[extraSample][extraWeather] != -1) {
+    {
       pResult->m_fAmbientRed =
           InterpColorFloat(m_nAmbientRed[extraSample][extraWeather], Inter,
                            pResult->m_fAmbientRed, InterOld);
@@ -743,7 +745,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpColorFloat(pResult->m_fAmbientBlue, InterOld,
                            m_nAmbientBlue[extraSample][extraWeather], Inter);
     }
-    if (m_nAmbientRed_Obj[extraSample][extraWeather] != -1) {
+    {
       pResult->m_fAmbientRed_Obj =
           InterpColorFloat(m_nAmbientRed_Obj[extraSample][extraWeather], Inter,
                            pResult->m_fAmbientRed_Obj, InterOld);
@@ -766,7 +768,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpValFloat(m_fFogStart[extraSample][extraWeather], Inter,
                          pResult->m_fFogStart, InterOld);
     }
-    if (m_fPostFx1Red[extraSample][extraWeather] != -1) {
+    {
       pResult->m_fPostFx1Red =
           InterpColorFloat(m_fPostFx1Red[extraSample][extraWeather], Inter,
                            pResult->m_fPostFx1Red, InterOld);
@@ -780,7 +782,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
           InterpColorFloat(pResult->m_fPostFx1Alpha, InterOld,
                            m_fPostFx1Alpha[extraSample][extraWeather], Inter);
     }
-    if (m_fPostFx2Red[extraSample][extraWeather] != -1) {
+    {
       pResult->m_fPostFx2Red =
           InterpColorFloat(m_fPostFx2Red[extraSample][extraWeather], Inter,
                            pResult->m_fPostFx2Red, InterOld);

@@ -13102,7 +13102,9 @@ void CCamera::CamControl() {
             if (CGarages::IsPointInAGarageCameraZone(
                     pTargetEntity->GetPosition()) ||
                 PretendPlayerInAGarage) {
-              CObject *pDoor1, *pDoor2;
+              // NULL for a zone like a garage (the stairs a bike is on), which
+              // has no doors: PC read them uninitialised there below
+              CObject *pDoor1 = NULL, *pDoor2 = NULL;
               if ((m_bGarageFixedCamPositionSet == false &&
                    m_bLookingAtPlayer == true) ||
                   WhoIsInControlOfTheCamera == OBBE_CAM_CONTROL) {

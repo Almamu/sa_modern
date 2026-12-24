@@ -418,8 +418,9 @@ int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint8 flagsSet,
 }
 
 void CEntryExitManager::LinkEntryExit(CEntryExit *pEntryExit) {
-  int32 index = GetEntryExitIndex(pEntryExit->cTitle, EEFLAG_ENABLED,
-                                  EEFLAG_LINK_TO_PAIR);
+  // PC passes EEFLAG_ENABLED (0x4000) as the uint8 flagsSet, which cuts it to
+  // 0: any entry exit of that name will do, enabled or not (#5900)
+  int32 index = GetEntryExitIndex(pEntryExit->cTitle, 0, EEFLAG_LINK_TO_PAIR);
   CEntryExit *pOtherEE;
 
   if (index != -1) {

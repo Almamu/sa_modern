@@ -2880,14 +2880,10 @@ uint8 CTaskSimpleFight::GetHitLevel(const char *pString) {
     return MHIT_LEVEL_GROUND;
   else if (pString[0] == 'B')
     return MHIT_LEVEL_BEHIND;
-  // PC's compares the first character with multi-character constants where
-  // Android calls strcmp
-  else if (pString[0] == 'HL')
-    return MHIT_LEVEL_HIGH_LONG;
-  else if (pString[0] == 'LL')
-    return MHIT_LEVEL_LOW_LONG;
-  else if (pString[0] == 'GL')
-    return MHIT_LEVEL_GROUND_LONG;
+  // PC then compared the first character with the multi-character constants
+  // 'HL', 'LL' and 'GL', which a char never equals (and "HL" already reads as
+  // H above): MHIT_LEVEL_HIGH_LONG, MHIT_LEVEL_LOW_LONG and
+  // MHIT_LEVEL_GROUND_LONG are never returned (#5901)
 
   return MHIT_LEVEL_NUM;
 }
