@@ -11,6 +11,7 @@
 
 extern "C" int PortSmoothGradients(void);  // Frontend_PC.cpp's: Display Setup > Advanced's Smooth Gradients row
 extern "C" float PortRenderScale(void);    // Frontend_PC.cpp's: Display's Graphics page's Render Scale row (#5816)
+extern "C" int PortScreenshotTake(void);  // src/Game/Core/Screenshot.cpp's: F12's screenshot is this frame's (#5829)
 
 // defined in Code/Core/Main.cpp
 extern "C" int skipFrame;
@@ -207,6 +208,13 @@ extern "C" void PortRenderScaleEndScene(void)
 
 RwBool _rwOpenGLRasterShowRaster(void *raster, void *dev, RwInt32 in)
 {
+    // F12's screenshot (#5829, src/Game/Core/Screenshot.h): the frame read before Render Scale's scene ends, so that
+    // with the scene held to the frame's end it's the scene's size
+    if (PortScreenshotTake())
+    {
+        renderQueue->QueueCommand(rqScreenshot);
+        renderQueue->ApplyQueued();
+    }
     PortRenderScaleEndScene();
 
     if (emu_IsAltRenderTarget())

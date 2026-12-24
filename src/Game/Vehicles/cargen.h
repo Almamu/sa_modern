@@ -58,6 +58,8 @@ public:
 #define CARGEN_BOAT_RANGE 240.0f  // real name unknown
 #define CARGEN_RANGE 160.0f  // real name unknown
 #define CARGEN_LOW_PRIORITY_MARGIN 20.0f  // real name unknown
+// new (#5824): the vehicle pool slots a parked car past PC's range leaves free (CheckIfWithinRangeOfAnyPlayers)
+#define CARGEN_SPAWN_MIN_FREE_SLOTS 30
 // DoInternalProcessing: a tractor or combine by day drives off along the nearest road node within this distance, at
 // this cruise speed; CheckForBlockage looks at this many objects; CreateCarGenerator takes the vehicle models from
 // MODEL_LANDSTAL to this one, past the last (the 630 of VehicleModelInfo.h's VEHICLE_REMAP_SEARCH_LAST_MODEL). Real

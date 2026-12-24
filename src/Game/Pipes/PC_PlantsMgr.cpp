@@ -133,24 +133,53 @@ void CPlantMgr::Shutdown()
 // where the hills around were drawn a few hundred metres out; at 4.0 (#5729) they're drawn much further, and the
 // grass looked like it was popping in close to the camera, as a band of bare ground beyond it. Above 1.8 the three
 // ranges scale with the setting over 1.8 (2.2 at 4.0, the near scan's scale in CRenderer::SetupDrawDistances), at most
-// to PLANTMGR_LOCTRI_RANGE_MAX for the triangles; at 1.8 and below they're PC's. The fade stays a fifth of the far
+// to PLANTMGR_LOCTRI_RANGE_LIMIT for the triangles; at 1.8 and below they're PC's. The fade stays a fifth of the far
 // range and ends a fifth short of the triangles' edge, as PC's. The procedural objects (procobj.dat's bushes, rocks,
 // rubble) are made on the same triangles but stay PC's: only within PLANTMGR_LOCTRI_RANGE (ProcObjectMan_c's pools,
 // 512 objects and 150 dynamic ones, are sized for that, and CRenderer's PROC_OBJECT_FADE_DIST fades them in by it)
-// sa.ini's [Display] GrassDistance, read once (UserSettings.cpp's NamedKeys checks it): 0 keeps PC's ranges
-static int32 ChosenGrassDistance = -1;
+// sa.ini's [Display] GrassDistance, read once: 0 keeps PC's ranges. #5824 (the user's request, 2026-12-24: a Grass
+// Distance slider "just like we did with the cars"): it's Display > Graphics > Draw Distance's Grass Distance row now,
+// a multiplier on the ranges above, 1 (#5777's, the default; a sa.ini from before has 1, which means the same) to 3 in
+// steps of 0.25, or 0 for PC's (the row's Off). The triangles go at most to PLANTMGR_LOCTRI_RANGE_LIMIT (500 m: the
+// collision cache, ms_fColEntityRange, follows them to 540 m, and its pools are sized for that) and never past the time
+// cycle's far clip, where nothing is seen
+float CPlantMgr::ms_fColEntityRange = PLANTMGR_COLENTITY_RANGE;
+static float ChosenGrassDistance = -1.0f;
+
+static float ClampGrassDistance(float Scale)
+{
+    if (!(Scale >= 0.5f * GRASS_DISTANCE_LOWEST))  // NaN too
+        return 0.0f;
+    return Scale < GRASS_DISTANCE_LOWEST ? GRASS_DISTANCE_LOWEST : Scale > GRASS_DISTANCE_HIGHEST ? GRASS_DISTANCE_HIGHEST : Scale;
+}
+
+float CPlantMgr::GetGrassDistanceSetting()
+{
+    if (ChosenGrassDistance < 0.0f)
+    {
+        char value[32];
+        ChosenGrassDistance =
+            ClampGrassDistance(UserSettingsGetNamed("GrassDistance", value, sizeof(value)) ? (float)atof(value) : 1.0f);
+    }
+    return ChosenGrassDistance;
+}
+
+void CPlantMgr::SetGrassDistanceSetting(float Scale)
+{
+    char text[16];
+    ChosenGrassDistance = ClampGrassDistance(Scale);
+    sprintf(text, "%.2f", ChosenGrassDistance);
+    UserSettingsSetNamed("GrassDistance", text);
+}
 
 float CPlantMgr::GetRangeScale()
 {
-    if (ChosenGrassDistance < 0)
-    {
-        char value[16];
-        ChosenGrassDistance = UserSettingsGetNamed("GrassDistance", value, sizeof(value)) ? atoi(value) : 1;
-    }
-    if (ChosenGrassDistance == 0)
+    const float Setting = GetGrassDistanceSetting();
+    if (Setting <= 0.0f)
         return 1.0f;
-    float scale = CMaths::Max(1.0f, CRenderer::GetLodDistanceScale() / LOD_PC_MAX);
-    return CMaths::Min(scale, PLANTMGR_LOCTRI_RANGE_MAX / PLANTMGR_LOCTRI_RANGE);
+    float scale = CMaths::Max(1.0f, CRenderer::GetLodDistanceScale() / LOD_PC_MAX) * Setting;
+    scale = CMaths::Min(scale, CMaths::Max(1.0f, CTimeCycle::GetFarClip() / PLANTMGR_LOCTRI_RANGE));
+    return CMaths::Max(1.0f, CMaths::Min(scale, PLANTMGR_LOCTRI_RANGE_LIMIT / PLANTMGR_LOCTRI_RANGE));
 }
 
 // new (#5777): the triangles' and the grass's ranges for this update (GetRangeScale)
@@ -158,6 +187,8 @@ static void SetupRanges()
 {
     float scale = CPlantMgr::GetRangeScale();
     CPlantMgr::ms_fLocTriRange = PLANTMGR_LOCTRI_RANGE * scale;
+    CPlantMgr::ms_fColEntityRange =
+        CMaths::Max(PLANTMGR_COLENTITY_RANGE, CPlantMgr::ms_fLocTriRange + PLANTMGR_COLENTITY_MARGIN);  // #5824
     CGrassRenderer::SetCloseFarAlphaDist(GRASS_CLOSE_ALPHA_DIST, GRASS_FAR_ALPHA_DIST * scale);
     CGrassRenderer::SetFarFadeDist(GRASS_FAR_FADE_DIST * scale);
     CGrassRenderer::SetThinDist(scale > 1.0f ? GRASS_FAR_ALPHA_DIST : 0.0f);
@@ -422,7 +453,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
                 if (pEntry->m_pEntity)
                 {
                     const float distSqr = _CalcDistanceSqrToEntity(pEntry->m_pEntity, camPos);
-                    if (distSqr > PLANTMGR_COLENTITY_RANGE_SQR || !pEntry->m_pEntity->IsInCurrentArea())
+                    if (distSqr > ms_fColEntityRange * ms_fColEntityRange || !pEntry->m_pEntity->IsInCurrentArea())
                         pEntry->ReleaseEntry();
                 }
                 else
@@ -438,10 +469,11 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
 
         {
             const CVector vecCentre = camPos;
-            const float Left = vecCentre.x - PLANTMGR_COLENTITY_RANGE;
-            const float Bottom = vecCentre.y - PLANTMGR_COLENTITY_RANGE;
-            const float Right = vecCentre.x + PLANTMGR_COLENTITY_RANGE;
-            const float Top = vecCentre.y + PLANTMGR_COLENTITY_RANGE;
+            // #5824: ms_fColEntityRange, PC's PLANTMGR_COLENTITY_RANGE unless Grass Distance takes it further
+            const float Left = vecCentre.x - ms_fColEntityRange;
+            const float Bottom = vecCentre.y - ms_fColEntityRange;
+            const float Right = vecCentre.x + ms_fColEntityRange;
+            const float Top = vecCentre.y + ms_fColEntityRange;
 
             const int32 nLeft = MAX((int32)SECTOR_FROM_COORD(Left), 0);
             const int32 nBottom = MAX((int32)SECTOR_FROM_COORD(Bottom), 0);
@@ -491,7 +523,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos, bool8 bQuickUpdat
                                 if (!pEntry)
                                 {
                                     const float distSqr = _CalcDistanceSqrToEntity(pEntity, camPos);
-                                    if (distSqr <= PLANTMGR_COLENTITY_RANGE_SQR)
+                                    if (distSqr <= ms_fColEntityRange * ms_fColEntityRange)
                                     {
                                         _ColEntityCache_Add(pEntity, false);
                                         if (!m_UnusedColEntListHead)
