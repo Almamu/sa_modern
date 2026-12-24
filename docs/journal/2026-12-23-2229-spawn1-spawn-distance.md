@@ -80,4 +80,5 @@ handles are in the saves and the scripts' variables.
   ambient handles. An entity can't move to a low slot when that happens (everything that points to it would have to
   follow). So a save could hold a handle past PC's 110/140: an empty mission car there is written at that index, and
   PC's `New(handle)` writes past its pool when it loads it; a stale one in a global makes PC's `GetAt` (no upper bound)
-  read past its flags. Left for the user to decide (with those risks, or with such cars left out of the save).
+  read past its flags. **Decided** (the user, 2026-12-24): the pools stay PC's sizes for now, since saves store pool
+  handles and scripts adopt ambient entities.
