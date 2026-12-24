@@ -498,6 +498,7 @@ static bool TracedInk(int32 texture, uint8 cell, const TracedCell &tc, float u,
 // ---------------------------------------------------------------------------
 
 struct BaseFont {
+  const char *File; // FontFileSpec's
   FT_Face Face;
   std::vector<uint8> Data; // FreeType reads the face from it
   float EmTexels;          // the em, in texels down
@@ -508,7 +509,8 @@ struct FaceState {
   BaseFont Fonts[FONT_MAX_BASE_FONTS];
   int32 NumFonts;
   // CellsFromFonts: each cell's character (0: none), the first code point
-  // CFont maps to it
+  // CFont maps to it; all 0 without the face's first font (the cells are then
+  // traced, as fonts\ hasn't the font they're drawn from)
   uint32 CellCodepoint[256];
 };
 
@@ -579,6 +581,7 @@ static void LoadBaseFonts(int32 face) {
     char path[64];
     sprintf(path, "FONTS\\%s", spec.Fonts[f].File);
     BaseFont &font = state.Fonts[state.NumFonts];
+    font.File = spec.Fonts[f].File;
     font.Data = ReadGameFile(path);
     if (font.Data.empty() ||
         FT_New_Memory_Face(Library, font.Data.data(), (FT_Long)font.Data.size(),
@@ -625,7 +628,8 @@ static void LoadBaseFonts(int32 face) {
   // the cells' characters, for CellsFromFonts: Latin-1's, as CFont maps them
   // (the first code point a cell has: ASCII's before foreign_table's)
   memset(state.CellCodepoint, 0, sizeof(state.CellCodepoint));
-  if (spec.CellsFromFonts)
+  if (spec.CellsFromFonts && state.NumFonts > 0 &&
+      state.Fonts[0].File == spec.Fonts[0].File)
     for (uint32 cp = 0xFF; cp >= ' '; cp--) {
       int32 c = CFont::CellForCodepoint(face, cp);
       if (c > 0 && c < 256)
