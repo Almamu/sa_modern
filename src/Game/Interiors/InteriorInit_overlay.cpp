@@ -298,7 +298,6 @@ bool8 FurnitureSubGroup_c::AddFurniture(uint16 modelIndex, int16 refId,
         pFurn->m_depth = castDepthF + 1;
     } else {
       CColModel &colModel = CModelInfo::GetColModel(modelIndex);
-      CVector bbMin = colModel.GetBoundBoxMin();
       CVector bbMax = colModel.GetBoundBoxMax();
 
       float objWidthF = bbMax.x + 0.5f;

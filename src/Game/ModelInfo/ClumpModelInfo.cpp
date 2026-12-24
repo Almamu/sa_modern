@@ -57,7 +57,6 @@ static RpAtomic *SetHierarchyForSkinAtomic(RpAtomic *pAtomic, void *data) {
 }
 
 static RpAtomic *SetAtomicPipeCB(RpAtomic *pAtomic, void *data) {
-  CClumpModelInfo *clumpMI = (CClumpModelInfo *)data;
 
   if (CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic)) {
     CCustomBuildingRenderer::AtomicSetup(pAtomic);
@@ -104,8 +103,6 @@ void CClumpModelInfo::SetClump(RpClump *pClump) {
       RpClumpForAllAtomics(pClump, SetHierarchyForSkinAtomic, NULL);
       return;
     }
-
-    RwFrame *pFrame; // unused
 
     RpAtomic *pAtomic = GetFirstAtomic(pClump);
     RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);

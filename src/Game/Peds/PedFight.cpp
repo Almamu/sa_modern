@@ -455,9 +455,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
                        false, m_nPedFlags.bInVehicle);
     nAnim = (AnimationId)(ANIM_STD_HIGHIMPACT_FRONT + dirOffset);
 
-    bool bAffectsPed = false;
     if (event.AffectsPed(this)) {
-      bAffectsPed = true;
       damageResponseCalculator.ComputeDamageResponse(
           this, event.GetDamageResponseData(), true);
       event.SetAnimInfo(ANIM_STD_PED, nAnim, 8.0f, 1.0f);

@@ -103,7 +103,6 @@ void CPedModelInfo::CreateHitColModelSkinned(RpClump *pClump) {
   CColSphere *pColSpheres;
   CVector zero;
   CVector posn;
-  int32 nBone = -1; // unused
 
   RwMatrix *pInvertMatrix = CGame::m_pWorkingMatrix1;
   RwMatrix *pResultantMatrix = CGame::m_pWorkingMatrix2;
@@ -259,6 +258,4 @@ void CPedModelInfo::SetClump(RpClump *pClump) {
 
   RpClumpForAllAtomics((RpClump *)m_pRwObject, SetAtomicRendererCB,
                        (void *)CVisibilityPlugins::RenderPedCB);
-
-  RpHAnimHierarchy *pHierarchy = GETANIMHIERARCHYFROMCLUMP(pClump);
 }

@@ -184,7 +184,6 @@ CTask *CTaskComplexTreatAccident::CreateSubTask(const int iSubTaskType,
 }
 
 float CTaskComplexTreatAccident::ComputeHeading(const CPed &ped) const {
-  CPed *pInjuredPed = m_pAccident->m_pInjuredPed;
   CVector pos1, pos2, pos;
   m_pAccident->m_pInjuredPed->GetBonePosition(pos1, BONETAG_HEAD, false);
   m_pAccident->m_pInjuredPed->GetBonePosition(pos2, BONETAG_PELVIS, false);
@@ -315,8 +314,6 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateNextSubTask(CPed *pPed) {
 }
 
 CTask *CTaskComplexMedicTreatInjuredPed::CreateFirstSubTask(CPed *pPed) {
-  CTask *pFirstSubTask; // unused: libGTASA's DWARF declares it here, with no
-                        // location
   if (m_pAmbulance) {
     if (m_bIsDriver)
       return CreateSubTask(CTaskTypes::TASK_COMPLEX_CAR_DRIVE_WANDER);

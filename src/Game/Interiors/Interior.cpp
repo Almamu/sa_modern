@@ -714,7 +714,6 @@ CEntity *Interior_c::PlaceObject(bool8 isStealable, Furniture_c *pFurn, float x,
                                  float y, float z, float rot) {
   CColModel &colModel = CModelInfo::GetColModel(pFurn->m_modelIndex);
   CVector bbMin = colModel.GetBoundBox().m_vecMin;
-  CVector bbMax = colModel.GetBoundBox().m_vecMax;
 
   CVector pos;
   pos.x = (-m_box->m_width * 0.5f) + x;

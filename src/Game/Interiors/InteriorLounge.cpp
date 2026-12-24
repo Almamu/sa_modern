@@ -162,7 +162,6 @@ void Interior_c::FurnishLounge() {
 
   PlaceFurniture(pFurn, lightX, lightY, 0.0f, 0, 0, &w, &d, false);
 
-  int32 numFloorInfos = 0; // unused
   for (int32 i = 0; i < m_box->m_width - 1; i++) {
     int32 timeStatusBottom = GetTileStatus(i, 0);
     int32 timeStatusTop = GetTileStatus(i, m_box->m_depth - 1);
@@ -268,9 +267,6 @@ void Interior_c::Lounge_AddChairInfo(int32 wallId, int32 pos,
   // No bracket round the sum: libGTASA's row 430 puts the `+` at 21 and the `&`
   // at 25, as `wallId + 2 & 3` does
   int32 dir = wallId + 2 & 3;
-  int32 tileX = -1; // the DWARF's const -1; unused (each case declares its own)
-  int32 tileY = -1;
-  float offset = 1.0f; // the DWARF's const 1.0f; unused
 
   if (wallId == 0) {
     float tileX = pos + 0.5f;
@@ -296,8 +292,6 @@ void Interior_c::Lounge_AddSofaInfo(int32 wallId, int32 pos,
   // No bracket round the sum: libGTASA's row 468 puts the `+` at 21 and the `&`
   // at 25, as `wallId + 2 & 3` does
   int32 dir = wallId + 2 & 3;
-  int32 tileX = -1; // the DWARF's const -1; unused (each case declares its own)
-  int32 tileY = -1;
   float offset = 1.0f; // the DWARF's 1.0f; the second tile's step (a guess)
 
   if (wallId == 0) {

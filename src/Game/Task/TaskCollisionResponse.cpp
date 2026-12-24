@@ -514,7 +514,6 @@ bool CTaskComplexHitPedWithCar::HitKillsPed(CPed *pPed) const {
 bool CTaskComplexHitPedWithCar::HitHurtsPed(CPed *pPed) const {
   const float fMinDamageImpulse =
       pPed->IsPlayer() ? ms_fMinPlayerDamageImpulse : ms_fMinDamageImpulse;
-  bool bReturnValue = false; // unused: libGTASA's DWARF (698, const 0)
   if (m_fImpulseMagnitude > fMinDamageImpulse)
     return true;
   else if (pPed->m_vecDamageNormal.z < -HIT_PED_VERT_DAMAGE_NORMAL_Z &&
@@ -1309,9 +1308,6 @@ void CTaskComplexWalkRoundBuildingAttempt::ComputeCrapRoute(const CPed &ped) {
   float r1, r2;
   CVector v1, vTangent, vMoveDir;
   CVector vHeightOffset(0.0f, 0.0f, WALK_ROUND_BUILDING_HEIGHT_OFFSET);
-
-  const float crapRouteMag = 2.0f;
-  const float crapRouteHalfMag = crapRouteMag * 0.5f;
 
   r1 = CGeneral::GetRandomNumberInRange(0.0f, 1.0f) + 1.0f;
   vMoveDir = m_vNormal * r1;

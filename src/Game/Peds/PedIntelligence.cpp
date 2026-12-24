@@ -180,8 +180,6 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup) {
     return false;
   }
 
-  int32 nSolution = 0;
-
   if (pPed->GetIsStanding() || pPed->GetWasStanding() ||
       !((pPed->GetDamageEntity() && pPed->GetDamageImpulseMagnitude() > 0.0f) ||
         (pPed->IsPlayer() && pPed->GetIsStuck())) ||
@@ -386,7 +384,6 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType,
   const CVector &vCentre = ped.GetPosition();
 
   int iNoOfEntities = 0;
-  float fMinDistSqr = FLT_MAX;
   float fDistanceSqr[MAX_NUM_ENTITIES];
   for (int i = 0; i < MAX_NUM_ENTITIES; i++) {
     fDistanceSqr[i] = FLT_MAX;
@@ -997,8 +994,6 @@ void CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(
         objectScanner.ScanForObjectsInRange(ped);
 
         CObject *pObject = objectScanner.GetClosestObjectInRange();
-        CEntity *entity = pObject; // unused: libGTASA's DWARF declares it here,
-                                   // with no location
 
         if (pObject && !pObject->m_nObjectFlags.bHasBeenShattered &&
             !pObject->m_nObjectFlags.bIsPickUp && pObject->GetUsesCollision()) {
@@ -3219,8 +3214,6 @@ void CPedIntelligence::ProcessStaticCounter() {
   const uint32 nSteps = CTimer::GetStepsElapsed(STATIC_COUNTER_FRAME_MS);
   CTask *pTaskSimplest = GetTaskActiveSimplest();
   if (pTaskSimplest && CTask::IsGoToTask(pTaskSimplest)) {
-    CTaskSimpleGoToPoint *pTaskSimpleGoToPoint =
-        (CTaskSimpleGoToPoint *)pTaskSimplest;
     const int ePedMoveState =
         m_pPed->GetPedIntelligence()->GetMoveStateFromGoToTask();
     if (ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN ||
@@ -3662,7 +3655,6 @@ void CInterestingEvents::ScanForNearbyEntities() {
     if (m_ViewVec.NormaliseAndMag() == 0.0f)
       m_ViewVec = pPlayerPed->GetMatrix().GetForward();
 
-    const float fRadiusSqr = m_fEventRadius * m_fEventRadius;
     m_ScanOrigin = pPlayerPed->GetPosition() + m_ViewVec * m_fEventRadius;
   }
 

@@ -453,8 +453,7 @@ bool CTaskSimpleCarAlign::ProcessPed(CPed *pPed) {
 }
 
 bool CTaskSimpleCarAlign::SetPedPosition(CPed *pPed) {
-  CVector realDoorPos =
-      CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
+  CCarEnterExit::GetPositionToOpenCarDoor(*m_pTargetVehicle, m_iTargetDoor);
   m_pUtility->ProcessPed(pPed, m_pTargetVehicle, m_pAnim);
   return true;
 }
@@ -470,9 +469,6 @@ void CTaskSimpleCarAlign::FixHeading(CPed *pPed) {
       vCar *= -1.0f;
     const float fDot = DotProduct(vCar, pPed->GetForward());
     if (fDot > 0.0f && fDot < CAR_ALIGN_FIX_HEADING_MAX_DOT) {
-      // PC calls GetForward for vPed and drops the result, then calls it again
-      // for alpha (Android dots vPed)
-      CVector vPed = pPed->GetForward();
       const float alpha = DotProduct(vCar, pPed->GetForward());
       CVector APrime = vCar;
       APrime *= alpha;
@@ -1533,11 +1529,10 @@ bool CTaskSimpleCarSetPedInAsPassenger::ProcessPed(CPed *pPed) {
   }
   if (m_bWarpingInToCar)
     pPed->SetPosition(m_pTargetVehicle->GetPosition());
-  bool bAddedToCar;
   if (iSeat != -1)
-    bAddedToCar = m_pTargetVehicle->AddPassenger(pPed, (uint8)iSeat);
+    m_pTargetVehicle->AddPassenger(pPed, (uint8)iSeat);
   else
-    bAddedToCar = m_pTargetVehicle->AddPassenger(pPed);
+    m_pTargetVehicle->AddPassenger(pPed);
   pPed->UpdateStatEnteringVehicle();
   pPed->SetMoveState(PEDMOVE_NONE);
   pPed->SetMoveAnim();
@@ -1610,7 +1605,7 @@ bool CTaskSimpleCarSetPedInAsDriver::ProcessPed(CPed *pPed) {
     CEventLeaderEnteredCarAsDriver *pEventLeaderEnteredCarAsDriver =
         new CEventLeaderEnteredCarAsDriver(m_pTargetVehicle);
     CEventGroupEvent eventGroupEvent(pPed, pEventLeaderEnteredCarAsDriver);
-    const bool b = pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
+    pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
   }
   m_pTargetVehicle->SetDriver(pPed);
   pPed->m_nPedFlags.bInVehicle = true;
@@ -2103,7 +2098,6 @@ void CTaskSimpleCarSetPedOut::PositionPedOutOfCollision(CPed *pPed,
 
 bool CTaskSimpleCarSetPedOut::ProcessPed(CPed *pPed) {
   CVector vecNewPosition;
-  bool bAlreadySetMoveState = false; // unused: libGTASA's DWARF (4082, const 0)
   pPed->SetUsesCollision(true);
   pPed->m_nPedFlags.bInVehicle = false;
   pPed->UpdateStatLeavingVehicle();
@@ -2362,15 +2356,12 @@ bool CTaskSimpleCarSlowBeDraggedOut::ProcessPed(CPed *pPed) {
         RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
                                        ANIM_STD_HIT_FLOOR))
       return true;
-    CAnimBlendAssociation *pNewAnim;
     if (m_bFrontAnim)
-      pNewAnim = CAnimManager::BlendAnimation(
-          (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT,
-          1000.0f);
+      CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                   ANIM_STD_HIT_FLOOR_FRONT, 1000.0f);
     else
-      pNewAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                              ANIM_STD_PED, ANIM_STD_HIT_FLOOR,
-                                              1000.0f);
+      CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                   ANIM_STD_HIT_FLOOR, 1000.0f);
     return false;
   }
   if (!m_pAnim) {
@@ -2465,8 +2456,6 @@ bool CTaskSimpleCarSetPedSlowDraggedOut::ProcessPed(CPed *pPed) {
     return true;
   if (!m_pTargetVehicle)
     return true;
-  const int nFlagForMyDoor =
-      CCarEnterExit::ComputeDoorFlag(*m_pTargetVehicle, m_iTargetDoor, true);
   if (m_pTargetVehicle->pDriver == pPed) {
     m_pTargetVehicle->RemoveDriver(true);
     if (m_pTargetVehicle->m_eDoorLockState == CARLOCK_LOCKED_INITIALLY)
@@ -2845,7 +2834,7 @@ bool CTaskSimpleBikeJacked::ProcessPed(CPed *pPed) {
                              WEAPONTYPE_UNIDENTIFIED, 0, m_iDownTime,
                              m_pDraggingPed, m_bWasDriver, true);
     event.ForceKnockOffBike();
-    CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, true);
+    pPed->GetPedIntelligence()->AddEvent(event, true);
     m_nFinishAnim = ANIM_STD_NUM;
     return false;
   }
@@ -3278,8 +3267,6 @@ bool CTaskSimpleWaitUntilPedIsInCar::ProcessPed(CPed *pPed) {
 // PC has a Say call in each branch, where Android picks the context first and
 // has one
 bool SayJacked(CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay) {
-  Int16 nSpeechVariant; // unused: libGTASA's DWARF declares it here, with no
-                        // location
   if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_CAR)
     return (pJackee->Say(CONTEXT_GLOBAL_JACKED_CAR, StartTimeDelay, 1.0f, false,
                          false, false) != -1)
@@ -3293,8 +3280,6 @@ bool SayJacked(CPed *pJackee, CVehicle *pVehicle, UInt32 StartTimeDelay) {
 
 bool SayJacking(CPed *pJacker, CPed *pJackee, CVehicle *pVehicle,
                 UInt32 StartTimeDelay) {
-  Int16 nSpeechVariant; // unused: libGTASA's DWARF declares it here, with no
-                        // location
   if (pVehicle->m_VehicleAudioEntity.GetVehicleTypeForAudio() == AE_BIKE)
     return (pJacker->Say(CONTEXT_GLOBAL_JACKING_BIKE, StartTimeDelay, 1.0f,
                          false, false, false) != -1)

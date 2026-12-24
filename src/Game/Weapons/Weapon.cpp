@@ -145,9 +145,6 @@ void CWeapon::Initialise(eWeaponType WeaponType, int32 nAmmoTotal,
     pModelInfo->AddRef();
   }
   if (id2 != -1) {
-    // the original looks the model up again and leaves pModelInfo unused (no
-    // location in the DWARF)
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(id2);
     CModelInfo::GetModelInfo(id2)->AddRef();
   }
 
@@ -475,7 +472,6 @@ bool CWeapon::FireFromCar(CVehicle *pVehicle, bool LeftIsTrue_FalseIsRight,
   if (m_eState != WEAPONSTATE_READY && m_eState != WEAPONSTATE_FIRING)
     return false;
 
-  bool bWeaponFired = true; // unused: libGTASA's DWARF (653, const 1)
   if (m_nAmmoInClip <= 0)
     return false;
 
@@ -1028,7 +1024,8 @@ void CWeapon::AddGunshell(CEntity *pEntity, const CVector &posGunshell,
   gunshellSpeed.y = dirGunshell.y * 20.0f * 0.05f;
   gunshellSpeed.z = 20.0f * CGeneral::GetRandomNumberInRange(0.02f, 0.08f);
 
-  const int32 rot_spd = CGeneral::GetRandomNumberInRange(-20, 20);
+  // PC draws a random number here and doesn't use it
+  CGeneral::GetRandomNumberInRange(-20, 20);
 
   FxPrtMult_c fxMults(0.5f, 0.5f, 0.5f, 1.0f, fGunshellSize, 1.0f, 1.0f);
   if (m_eWeaponType == WEAPONTYPE_SHOTGUN ||
@@ -1792,7 +1789,6 @@ bool CWeapon::LaserScopeDot(CVector *ScreenCoords, float *fScale) {
 
 bool CWeapon::FireSniper(CPed *pEntity, CEntity *pTargetEnt,
                          CVector *pTargetPosn) {
-  CWeaponInfo *pWeaponInfo;
   CVector vecShotVelocity, vecShotOrigin;
 
   if (FindPlayerPed() == pEntity) {
@@ -1815,8 +1811,6 @@ bool CWeapon::FireSniper(CPed *pEntity, CEntity *pTargetEnt,
               CCam::MODE_ROCKETLAUNCHER_RUNABOUT_HS))
       return false;
   }
-
-  pWeaponInfo = CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
 
   vecShotOrigin = TheCamera.Cams[TheCamera.ActiveCam].Source;
   vecShotVelocity = TheCamera.Cams[TheCamera.ActiveCam].Front;
@@ -2022,8 +2016,6 @@ bool CWeapon::FireM16_1stPerson(CPed *pEntity) {
 
   DoBulletImpact(pEntity, pHitEntity, &vecShotOrigin, &vecShotTarget, &colPoint,
                  0);
-
-  int32 nHeliDamage = 4; // unused: libGTASA's DWARF (2677, const 4)
 
   if (pEntity->GetPedType() == PEDTYPE_PLAYER1 ||
       pEntity->GetPedType() == PEDTYPE_PLAYER2) {
@@ -2250,8 +2242,6 @@ bool CWeapon::FireInstantHitFromCar(CVehicle *pVehicle,
 void CWeapon::FireInstantHitFromCar2(CVector vecShotOrigin,
                                      CVector vecShotTarget, CVehicle *pVehicle,
                                      CEntity *pShotOwner) {
-  CWeaponInfo *pWeaponInfo =
-      CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
   CEntity *pHitEntity = NULL;
 
   CColPoint colPoint;
@@ -2714,7 +2704,6 @@ void FireOneInstantHitRound(CVector *pStartCoors, CVector *pEndCoors,
                                pStartCoors->y - vecTarget.y);
         int32 dir = pHitPed->GetLocalDirection(vec2DPedDist);
         CAnimBlendAssociation *pNewAnim;
-        AnimationId koBaseAnim = ANIM_STD_KO_FRONT;
 
         pNewAnim = CAnimManager::AddAnimation(
             (RpClump *)pHitPed->m_pRwObject, ANIM_STD_PED,

@@ -146,9 +146,6 @@ void RpAnimBlendClumpUpdateAnimations(RpClump *pClump, float fTimeStep,
   int32 index;
   float averageTime = 0.0f;
   float blendSum = 0.0f;
-  uint32 nodeAddr =
-      0; // nodeAddr, addr unused: libGTASA's DWARF (270, 271, const 0)
-  uint32 addr = 0;
 
   gpAnimBlendClump = pAnimBlendClump;
 
@@ -458,7 +455,6 @@ static void FrameUpdateCallBackWith3dVelocityExtractionSkinned(
     AnimBlendFrameData *pFrameData, void *pData) {
   AnimBlendUpdateData *pAnimBlendUpdateData = (AnimBlendUpdateData *)pData;
   RpHAnimBlendInterpFrame *pStdKeyFrame = pFrameData->pStdKeyFrame;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector translationBefore(0.0f, 0.0f, 0.0f),
       translationAfter(0.0f, 0.0f, 0.0f);
@@ -612,7 +608,6 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedSkinned(
     AnimBlendFrameData *pFrameData, void *pData) {
   AnimBlendUpdateData *pAnimBlendUpdateData = (AnimBlendUpdateData *)pData;
   RpHAnimBlendInterpFrame *pStdKeyFrame = pFrameData->pStdKeyFrame;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector translationBefore(0.0f, 0.0f, 0.0f),
       translationAfter(0.0f, 0.0f, 0.0f);
@@ -711,7 +706,6 @@ static void FrameUpdateCallBackNonSkinned(AnimBlendFrameData *pFrameData,
   RwFrame *pFrame = pFrameData->pFrame;
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
   CAnimBlendNode **ppAnimBlendNode;
-  bool partial = false;
   float partialBlend = 0.0f;
   // The DWARF's names and order: vec and quat take each node's output (vec has
   // the stack slot, quat shares one with the inlined velocity function's
@@ -772,7 +766,6 @@ static void FrameUpdateCallBackWithVelocityExtractionNonSkinned(
   RwFrame *pFrame = pFrameData->pFrame;
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
   CAnimBlendNode **ppAnimBlendNode;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector translationBefore(0.0f, 0.0f, 0.0f);
   CVector translationAfter(0.0f, 0.0f, 0.0f);
@@ -880,7 +873,6 @@ static void FrameUpdateCallBackWith3dVelocityExtractionNonSkinned(
   RwFrame *pFrame = pFrameData->pFrame;
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
   CAnimBlendNode **ppAnimBlendNode;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector translationBefore(0.0f, 0.0f, 0.0f);
   CVector translationAfter(0.0f, 0.0f, 0.0f);
@@ -973,7 +965,6 @@ FrameUpdateCallBackCompressedNonSkinned(AnimBlendFrameData *pFrameData,
   RwFrame *pFrame = pFrameData->pFrame;
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
   CAnimBlendNode **ppAnimBlendNode;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector vec;
   CQuaternion quat;
@@ -1029,7 +1020,6 @@ static void FrameUpdateCallBackWithVelocityExtractionCompressedNonSkinned(
   RwFrame *pFrame = pFrameData->pFrame;
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
   CAnimBlendNode **ppAnimBlendNode;
-  bool partial = false;
   float partialBlend = 0.0f;
   CVector translationBefore(0.0f, 0.0f, 0.0f);
   CVector translationAfter(0.0f, 0.0f, 0.0f);

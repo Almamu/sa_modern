@@ -309,8 +309,7 @@ CTask *CTaskComplexEnterCar::CreateFirstSubTask(CPed *pPed) {
       CEventLeaderEnteredCarAsDriver *pEventLeaderEnteredCarAsDriver =
           new CEventLeaderEnteredCarAsDriver(m_pTargetVehicle);
       CEventGroupEvent eventGroupEvent(pPed, pEventLeaderEnteredCarAsDriver);
-      const bool b =
-          pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
+      pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
     }
 
     if (pPed->m_nPedFlags.bInVehicle) {
@@ -1467,8 +1466,6 @@ CTask *CTaskComplexEnterCarAsDriverTimed::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexEnterCarAsDriverTimed::ControlSubTask(CPed *pPed) {
   if (!m_pTargetVehicle)
     return NULL;
-  CTaskComplexEnterCarAsDriver *pTaskEnterCarAsDriver =
-      (CTaskComplexEnterCarAsDriver *)m_pSubTask;
   if (m_timer.IsOutOfTime() &&
       m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) &&
       !pPed->m_nPedFlags.bInVehicle && m_pTargetVehicle->pDriver == NULL) {
@@ -1539,8 +1536,6 @@ CTask *CTaskComplexEnterCarAsPassengerTimed::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexEnterCarAsPassengerTimed::ControlSubTask(CPed *pPed) {
   if (!m_pTargetVehicle)
     return NULL;
-  CTaskComplexEnterCarAsPassenger *pTaskEnterCarAsPassenger =
-      (CTaskComplexEnterCarAsPassenger *)m_pSubTask;
   if (m_timer.IsOutOfTime() &&
       m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL) &&
       !pPed->m_nPedFlags.bInVehicle) {
@@ -3524,7 +3519,6 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed *pPed, bool8 active,
         if (m_currBop >= CAR_DRIVE_ARM_BOP_TAP_START)
           angleWrist = (m_currBop - CAR_DRIVE_ARM_BOP_TAP_START) *
                        CAR_DRIVE_ARM_BOP_WRIST_ANGLE;
-        static const RwV3d xAxis = {1.0f, 0.0f, 0.0f};
         static const RwV3d zAxis = {0.0f, 0.0f, 1.0f};
         // frames 5 and 6: the hands (the frame enum isn't in the DWARF)
         AnimBlendFrameData *pFrameData = tapAnimId == ANIM_DRIVE_RELAXED_TAP_L

@@ -1320,9 +1320,8 @@ CTask *CTaskComplexFallToDeath::CreateFirstSubTask(CPed *pPed) {
   // `&&`'s column)
   if (m_KnockedBackAnimID >= 0 && m_KnockedBackAnimID < 4) // PC's: < 4
   {
-    CAnimBlendAssociation *pKnockedBackAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, m_KnockedBackAnimID,
-        ANIM_INSTANT_BLEND_DELTA);
+    CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                 m_KnockedBackAnimID, ANIM_INSTANT_BLEND_DELTA);
   }
 
   return new CTaskSimpleInAir(false, true, false);
@@ -1356,8 +1355,8 @@ CTask *CTaskComplexFallToDeath::CreateNextSubTask(CPed *pPed) {
             pKnockedBackAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
         }
         m_DeathAnimID = ANIM_STD_HIGHIMPACT_FRONT;
-        CAnimBlendAssociation *pDeathAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, m_DeathAnimID, 8.0f);
+        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+                                     m_DeathAnimID, 8.0f);
       }
       pPed->GetPedIntelligence()->ClearTasks(false, true);
       pNextSubTask =
@@ -1410,7 +1409,6 @@ bool CTaskComplexFallToDeath::CalcFall(CPed *pPed, int &iFallDir,
   if (pPed->m_nPedFlags.bInVehicle || pPed->m_nPhysicalFlags.bIsInWater)
     return false;
 
-  static const bool s_bAlwaysFallToDeath = false;
   CMatrix &mat = pPed->GetMatrix();
   CVector vFallNudgeVec;
 
@@ -1446,7 +1444,6 @@ bool CTaskComplexFallToDeath::CalcFall(CPed *pPed, int &iFallDir,
     }
 
     CColPoint cp;
-    CEntity *ent;
     CVector testpt0 = pPed->GetPosition() +
                       CVector(0.0f, 0.0f, ms_PedChestHeightOffset) +
                       vFallNudgeVec * ms_NearEdgeDist;
@@ -1545,7 +1542,6 @@ bool CTaskSimpleJump::HasPedHitHead(CPed *pPed) {
                                 CEventTypes::EVENT_STUCK_IN_AIR)
     return false;
 
-  CEntity *pHitHead = NULL;
   CColModel &colModel = CModelInfo::GetColModel(pPed->m_nModelIndex);
   CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -2591,8 +2587,6 @@ CEntity *CTaskSimpleClimb::ScanToGrabSectorList(CPtrList &list, CPed *pPed,
     pUseColModel = &ms_StandupColModel;
   else if (bTestDropOtherSide)
     pUseColModel = &ms_VaultColModel;
-
-  CCollisionData *pUseColData = pUseColModel->GetCollisionData();
 
   vecCoords = pPed->GetMatrix() * pUseColModel->GetBoundSphere().m_vecCentre;
   fRadius = pUseColModel->GetBoundSphere().m_fRadius;

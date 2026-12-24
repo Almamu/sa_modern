@@ -326,7 +326,6 @@ void CCutsceneMgr::LoadCutsceneData_preload() {
   char *p_cTempData;
   const char *p_cTempCurr;
   char cTempLine[CUTSCENE_LINE_LENGTH];
-  int32 iSpecialCharIndex = 0;
   int32 iSpecialModelIndex = 0;
   int32 i;
 
@@ -1174,7 +1173,6 @@ void CCutsceneMgr::SetupCutsceneToStart() {
       else {
         CAnimBlendHierarchy *pAnim = pAssoc->GetAnimHierarchy();
         CAnimBlendSequence *pSeq = pAnim->GetAnimSequence(0);
-        int32 numKeys;
         CVector posn;
 
         if (pAnim->IsUncompressed())

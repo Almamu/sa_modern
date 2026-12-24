@@ -227,7 +227,6 @@ RwInt32 BreakableStreamGetSize(const void *pData, RwInt32 offset,
 }
 
 RwBool BreakablePluginAttach() {
-  int iSize = 52; // unused: libGTASA's DWARF (550, const 52)
 
   g_BreakablePlugin =
       RpGeometryRegisterPlugin(sizeof(BreakInfo_t *), rwID_BREAKABLEPLUGIN,

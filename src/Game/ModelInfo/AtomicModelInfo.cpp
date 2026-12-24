@@ -223,7 +223,6 @@ void CAtomicModelInfo::SetupVehicleUpgradeFlags(const char *pName) {
 
 CTimeInfo *CTimeInfo::FindOtherTimeModel(const char *pName) {
   char otherName[24];
-  bool isNightTimeObj = false; // unused: libGTASA's DWARF (399, const 0)
   char *pIdentifier;
   int32 i;
   CBaseModelInfo *pModelInfo;

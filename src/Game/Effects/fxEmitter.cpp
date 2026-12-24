@@ -266,7 +266,6 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     return;
   }
 
-  static RwImVertexIndex axisVertexIndices[4];
   RwV3d prtUp, prtRight, prtAt;
   RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
   RwRaster *pNewRaster;
@@ -452,12 +451,6 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
         renderInfo.size.y +
         (prtPtr->m_randG / FX_PRT_MULT_SCALE - 0.5f) * renderInfo.sizeBias.y;
 
-    // statics in libGTASA's DWARF (849/850, plain floats, before the
-    // parameters), which mobile's fade folds in. PC has no fade and doesn't
-    // read them (unused, they cost nothing under cl, nor as plain consts now)
-    static float fadeAreaStart = 2.0f;
-    static float fadeAreaEnd = 4.0f;
-
     if (prtPtr->m_multSize < FX_PRT_MULT_ONE) {
       renderInfo.size.x =
           renderInfo.size.x * (prtPtr->m_multSize / FX_PRT_MULT_SCALE);
@@ -623,7 +616,6 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
     return;
   }
 
-  static RwImVertexIndex axisVertexIndices[4];
   RwV3d prtUp, prtRight, prtAt;
   RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
   RwRaster *pNewRaster;

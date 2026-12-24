@@ -187,7 +187,6 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle,
   CEntity *TestEntity = NULL;
   TestColPoint.SetPosition(0.0f, 0.0f, 0.0f);
   float Length, ZCeiling, ZFloor;
-  bool bReturnValue = true; // unused: libGTASA's DWARF (562, const 1)
 
   if (vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
       vehicle.UsesTandemSeating()) {
@@ -311,7 +310,6 @@ CVector CCarEnterExit::GetPositionToOpenCarDoor(const CVehicle &vehicle,
   CVector vecPositionToRunAnim;
   CVector vecPositionOfCar;
   float fWideVehicleXBlendOffset = 0.0f;
-  bool bRearDoor = false; // unused: libGTASA's DWARF (783, const 0)
   CVehicle *pVehicle = (CVehicle *)&vehicle;
 
   CVehicleModelInfo *pModelInfo =
@@ -1050,14 +1048,9 @@ CTaskUtilityLineUpPedWithCar::~CTaskUtilityLineUpPedWithCar() {}
 bool CTaskUtilityLineUpPedWithCar::ProcessPed(CPed *pPed, CVehicle *pVehicle,
                                               CAnimBlendAssociation *pAnim) {
   CVector vecOffset;
-  float fTotalTime, fCurrTime;
+  float fTotalTime;
   float fTimeleft, fBlendDelta, fTimeStep;
   float fXBlend, fZBlend;
-  // Android's and libGTASA's DWARF's (2109-2112, const 0), never used
-  bool bBlendUpToGround = false;
-  bool bBlendUpFromGround = false;
-  bool bBlendDownToSeat = false;
-  bool bBlendToPosition = false;
   bool bIsUpsideDown = false;
 
   if (m_nZFlag == 0)

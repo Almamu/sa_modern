@@ -973,7 +973,6 @@ void CPlayerPed::SetRealMoveAnim() {
 }
 
 bool CPlayerPed::DoesPlayerWantNewWeapon(eWeaponType newWeapon, bool bInCar) {
-  CPad *pPad = GetPadFromPlayer();
   int32 slot =
       CWeaponInfo::GetWeaponInfo(newWeapon, WEAPONSKILL_STD)->m_nWeaponSlot;
   eWeaponType playersWeapon = m_WeaponSlots[slot].m_eWeaponType;
@@ -1115,8 +1114,6 @@ void CPlayerPed::PickWeaponAllowedFor2Player() {
 }
 
 void CPlayerPed::UpdateCameraWeaponModes(CPad *pPad) {
-  unsigned int CurrentPlayerWeapon =
-      0; // unused: libGTASA's DWARF (2017, const 0)
   switch (GetWeapon()->GetWeaponType()) {
   case WEAPONTYPE_ROCKETLAUNCHER:
     TheCamera.SetNewPlayerWeaponMode(CCam::MODE_ROCKETLAUNCHER, 0, 0);
@@ -1179,37 +1176,16 @@ void CPlayerPed::MakeChangesForNewWeapon(eWeaponType NewWeaponType) {
   TheCamera.ClearPlayerWeaponMode();
 }
 
-// libGTASA's rows give the original's text for the motion group (r4d,
-// 2026-11-25; an r15c compile of this text spliced into Android's file at the
-// original's line numbers reproduces every row and column of 2240-2253):
-// - the group is chosen into requiredMotionGroup itself, not into nGroupChoice.
-// Line 2240's `&&`s sit at columns 42 and
-//   75 after the condition's start at 5, so its first two compares are 36 and
-//   29 characters long: `requiredMotionGroup==ANIM_PLAYER_PED` and
-//   `GetPedType()==PEDTYPE_PLAYER2`. The sum's `+` (2247:58) and `-` (72) fit
-//   `requiredMotionGroup = AssocGroupId(requiredMotionGroup + motionGroup -
-//   ANIM_PLAYER_PED)` at depth 2. The DWARF agrees: requiredMotionGroup's
-//   location list is this text's exactly (Android's adds a fourth, constant
-//   0x45, range), and nGroupChoice is const 0, as this text gives (Android's
-//   gives 54).
-// - the PLAYER2 test sits at depth 1 (`if(` at 2240:5, like 2250:5), not inside
-// an `if (bMotionHasFatAnims)` block, so
-//   the flag guards the default arm as an `else if`; motionGroup is declared in
-//   that arm (its DWARF block is the call and the sum, +0xea..+0xf2).
-// - nGroupChoice is declared at 2107 and libGTASA's line 2114 (the mouse-aim
-// arm) holds one statement; Android writes
-//   `nGroupChoice = requiredMotionGroup;` there. Nothing reads it.
 void CPlayerPed::ProcessAnimGroups() {
-  AssocGroupId nGroupChoice = ANIM_STD_PED;
   AssocGroupId requiredMotionGroup = m_motionAnimGroup;
   bool bMotionHasFatAnims = true;
 
   if ((!(GetPlayerData()->m_fFPSMoveHeading > -(50.0f * PI / 180.0f)) ||
        !(GetPlayerData()->m_fFPSMoveHeading < 50.0f * PI / 180.0f)) &&
       TheCamera.Cams[TheCamera.ActiveCam].Using3rdPersonMouseCam() &&
-      CanStrafeOrMouseControl())
-    nGroupChoice = requiredMotionGroup;
-  else {
+      CanStrafeOrMouseControl()) {
+    // aiming with the mouse: the motion group stays as it is
+  } else {
     int32 weaponType = WEAPONTYPE_UNARMED;
     if (m_pWeaponClump) {
       CClumpModelInfo *pModelInfo =
@@ -1630,7 +1606,6 @@ bool CPlayerPed::FindNextWeaponLockOnTarget(CEntity *pOldTarget,
   float TargetValue;
   CEntity *pTargetEntity;
   CVector2D vec2DPedDistance;
-  float OrientationOfPed;
   float OrientationToTarget;
 
   fWeaponRange =
@@ -1638,8 +1613,6 @@ bool CPlayerPed::FindNextWeaponLockOnTarget(CEntity *pOldTarget,
           ->GetTargetRange();
   pTargetEntity = NULL;
   TargetValue = -10000.0f;
-  OrientationOfPed = CGeneral::GetATanOfXY(GetMatrix().GetForward().x,
-                                           GetMatrix().GetForward().y);
 
   if (pOldTarget) {
     OrientationToTarget = CGeneral::GetATanOfXY(

@@ -777,20 +777,11 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
   bool bMoreCopsNeeded = false;
   CNodeAddress FromNode, ToNode;
   float fFraction;
-  float GroundZ, RandomFraction;
+  float GroundZ;
   Int32 NumPedsInGroup, PedInGroup;
   float MaxNumPeds;
   CPed *pFirstPed = NULL, *pThisPed;
   bool FoundGround;
-  // libGTASA's rows put the PlayerInFocus load at pPlayer's line (1227:42, the
-  // index), so the original reads it there and PlayerForGeneration (no
-  // location) has no initialiser: Android's `= CWorld::PlayerInFocus` and its
-  // index would put the load on 1223, and the index makes cl copy the address
-  // in from eax. Its DIE comes before the parameters, so it's a function-local
-  // static, unused
-  static Int32 PlayerForGeneration;
-  bool bIsSecurityGuard = false;
-  UInt8 MaxCopsInPursuit;
   CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
   bool bMorePedsNeeded = false; // the DWARF has const_value 0 for both flags
 
@@ -828,14 +819,6 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
   MaxNumPeds =
       ScalePedCount(MaxNumberOfPedsInUse); // #5824: PC's 25, for the spawn
                                            // distances (ScalePedCount)
-  {
-    // the frenzy multiplier is 1, so only the call is left: the original
-    // doesn't multiply by it either (cl copies MaxNumPeds onto itself for
-    // `MaxNumPeds *= Mult;`)
-    float Mult = 1.0f;
-    if (CDarkel::FrenzyOnGoing())
-      Mult = 1.0f;
-  }
 
   MaxNumPeds = MIN(MaxNumPeds,
                    CPopCycle::m_NumDealers_Peds + CPopCycle::m_NumGangs_Peds +
@@ -961,7 +944,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
         // the original tests this again here (cmp/jge round the random number);
         // libGTASA has dropped it
         if (PedInGroup < NumPedsInGroup) {
-          RandomFraction = CGeneral::GetRandomNumber();
+          // PC draws a random number here and doesn't use it
+          CGeneral::GetRandomNumber();
 
           if (pFirstPed) {
             float fx = CGeneral::GetRandomNumberInRange(
@@ -1044,7 +1028,6 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
                   if (CPedPlacement::IsPositionClearForPed(vecResult, 3.0f,
                                                            NumHitPeds, hitPeds,
                                                            true, true, true)) {
-                    bool bHit; // in the DWARF, unused
                     int k;
                     for (k = 0; k < NumHitPeds; k++) {
                       if (hitPeds[k] && hitPeds[k] != pThisPed)
@@ -1748,7 +1731,7 @@ void CPopulation::CreateWaitingCoppers(CVector SpawnCoors,
                                        float SpawnOrientation) {
   Int32 NumberCopPeds = 0;
   Int32 NumberCopCars = 0;
-  float Distance, Random, Angle, PedOrientation;
+  float Distance, Angle, PedOrientation;
   CVector PedCoors;
 
   SpawnCoors.z += 1.0f;
@@ -1888,7 +1871,6 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
   CVector vecDriverPosition;
   int32 defaultPed = MODEL_MALE01;
   int door = -1;
-  CVector posn = FindPlayerCoors();
 
   vecDriverPosition = pVehicle->GetPosition();
 
@@ -2477,8 +2459,6 @@ void CPopulation::RemoveSpecificDriverModelsForCar(Int32 CarMI) {
 }
 
 void CPopulation::PopulateInterior(Int32 NumPeds, CVector Coors) {
-  float PedMult =
-      0.0f; // unused; the DWARF's constant 0 location from the function's start
 
   if (Coors.z < POP_INTERIOR_POPULATE_MIN_Z)
     return;
@@ -2583,9 +2563,6 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad,
       if (NumToCreate == 0)
         return PedsCreated;
 
-      uint32 modelIndex = pNearEntities[i]->GetModelIndex();
-      CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(modelIndex);
-
       if (!pNearEntities[i]->GetRwObject())
         continue;
 
@@ -2652,7 +2629,6 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad,
 bool8 CPopulation::AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect,
                                      CVector effectPos, CEntity *pEntity,
                                      int32 decisionMaker) {
-  CPed *pClosestPed = NULL;
   float fClosest2 = FLT_MAX;
   CPedPool &pool = CPools::GetPedPool();
   CPed *pPed;
@@ -2706,7 +2682,6 @@ float CPopulation::FindDistanceToNearestPedOfType(ePedType PedType,
   int32 i = pool.GetSize();
   CPed *pPed;
   float NearestDist = 10000000.0f, Dist;
-  CPed *pNearestPed = NULL;
 
   while (i--) {
     pPed = pool.GetSlot(i);
@@ -2714,7 +2689,6 @@ float CPopulation::FindDistanceToNearestPedOfType(ePedType PedType,
       Dist = (TestCoors - pPed->GetPosition()).Magnitude();
       if (Dist < NearestDist) {
         NearestDist = Dist;
-        pNearestPed = pPed;
       }
     }
   }

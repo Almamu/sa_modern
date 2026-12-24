@@ -861,7 +861,6 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool &bDoPreCheckAtFullSpeed,
                         CTimer::GetTimeStep()) >= 0.0225f)
       nNumChecks = CMaths::Ceil(CMaths::Sqrt(fStepDistSqr) / 0.15f);
   } else if (ObjectCreatedBy != TEMP_OBJECT || m_nObjectFlags.bIsStealable) {
-    uint8 nFastLamp = 0; // unused: libGTASA's DWARF (1303, const 0)
     if (m_pObjectInfo->m_nCollisionSpecial == OB_COL_LPOST) {
       CColModel &LampCol = CModelInfo::GetColModel(GetModelIndex());
       CVector vecTemp(0.0f, 0.0f, 0.0f);
