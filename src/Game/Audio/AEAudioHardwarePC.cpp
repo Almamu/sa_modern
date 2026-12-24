@@ -795,11 +795,6 @@ Bool8 CAEAudioHardware::Initialise() {
   m_pStreamingChannel->Initialise();
 
   if (m_dsCaps.dwFreeHw3DAllBuffers >= 24) {
-    // Accepted as the original's: RV, PC's own code excludes mobile's form
-    // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3324).
-    // libGTASA's DWARF declares actualNumHardwareChannels an int (line 310;
-    // weak, as mobile's is OpenAL's constant 32); an int is 1 byte off (the 64
-    // clamp's jump)
     UInt32 actualNumHardwareChannels = m_dsCaps.dwFreeHw3DAllBuffers;
     if (actualNumHardwareChannels >= AE_NUM_PHYSICAL_CHANNELS)
       actualNumHardwareChannels = AE_NUM_PHYSICAL_CHANNELS;

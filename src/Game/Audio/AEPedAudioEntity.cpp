@@ -1433,35 +1433,17 @@ void CAEPedAudioEntity::AddAudioEvent(
   }
 }
 
-// The four clamps after the bike's go through CLAMP_TO_UNIT, a one-column macro
-// (maintainer, ruling 9 on #3296 covers its body too, 2026-11-20; was FAKEMATCH
-// #2678). libGTASA's rows put each clamp at one column, so the original used a
-// macro; its name isn't known, and its body is spelled so that cl 13 threads it
-// as the original does. The original tests 1.0 < x, jumps straight to the store
-// of 1.0 when that's true, and otherwise tests 0.0 > x and then 1.0 < x again.
-// C2 threads a jump from one float test into a later one only when both jumps
-// have the same IL condition (107043ad; an inverse condition is refused for
-// floats). A bare `!` in a `?:` condition swaps the arms, which turns the
-// retest's condition round, so `!(1.0f < x) ? x : 1.0f` in the retest leaves
-// the first jnp at the retest. `!(1.0f < x) == 0` (or `!= 0`, `== false`) keeps
-// the condition. MIN/MAX also thread the path through 0.0 <= x past the retest
-// (symptom 2026-11-15-2040). Tried 2026-11-18: MAX(MIN(x, 1.0f), 0.0f),
-// Maths.h's CLAMP, MAX(lo, MIN(hi, x)), CMaths::Min/Max/Clamp, MIN/MAX with <=,
-// >= or swapped operands, and a MIN written `!((a) < (b)) ? (b) : (a)` (3
-// bytes, the same jnp at the retest) all miss. The bike's ratio is the same
-// normalise as the air noise's `(fRatio - MIN_AUDIO_FLAP_SPEED_ON_FOOT) /
-// AUDIO_FLAP_SPEED_RANGE_ON_FOOT` (AUDIO_FLAP_SPEED_RANGE_ON_FOOT = 1.0f -
-// MIN_AUDIO_FLAP_SPEED_ON_FOOT), with literal bounds 0.0 and 1.0: cl folds the
-// divide by (1.0 - 0.0) but keeps Steam's `fldz; fsub` (4edce0). As `fRatio =
-// fForwardSpeed;` (or `+ 0.0f`, `* 1.0f`) cl keeps the speed in st(0) and
-// compares against it (32 bytes). Android has `MIN(fForwardSpeed, 1.0f)`, and
-// its clamps are MAX(MIN(x, 1.0f), 0.0f). PC loads its tuning values from
-// .data, its bike clamp has a lower bound, and the skydive and parachute clamps
-// are inside their `if`s. real name unknown: named from what it does, clamping
-// a ratio to [0, 1]. Its argument isn't bracketed, so each use expands to the
-// tokens the bytes need (a bracket is a scheduler node of its own)
-#define CLAMP_TO_UNIT(x)                                                       \
-  0.0f > (!(1.0f < x) ? x : 1.0f) ? 0.0f : (!(1.0f < x) == 0 ? 1.0f : x)
+// The four clamps after the bike's: PC loads its tuning values from .data, its
+// bike clamp has a lower bound, and the skydive and parachute clamps are inside
+// their `if`s. Clamps a ratio to [0, 1] (a NaN stays a NaN)
+static float ClampToUnit(float x) {
+  if (x > 1.0f)
+    return 1.0f;
+  if (x < 0.0f)
+    return 0.0f;
+  return x;
+}
+
 void CAEPedAudioEntity::Service() {
   float fRatio = 0.0f;
   float fLogRatio = 0.0f;
@@ -1523,7 +1505,7 @@ void CAEPedAudioEntity::Service() {
       else {
         fRatio = (fRatio - MIN_AUDIO_FLAP_SPEED_ON_FOOT) /
                  AUDIO_FLAP_SPEED_RANGE_ON_FOOT;
-        fRatio = CLAMP_TO_UNIT(fRatio);
+        fRatio = ClampToUnit(fRatio);
       }
     } else {
       fShirtFlapMaxVol = AE_SHIRT_FLAP_PARACHUTE_MAX_VOL;
@@ -1532,17 +1514,17 @@ void CAEPedAudioEntity::Service() {
           (RpClump *)m_pParentPed->m_pRwObject, "FALL_SkyDive_accel");
       if (pAnim) {
         fSkydiveRatio = pAnim->GetBlendAmount();
-        fSkydiveRatio = CLAMP_TO_UNIT(fSkydiveRatio);
+        fSkydiveRatio = ClampToUnit(fSkydiveRatio);
       }
 
       pAnim = RpAnimBlendClumpGetAssociation(
           (RpClump *)m_pParentPed->m_pRwObject, "Para_decel");
       if (pAnim) {
         fParaDecelRatio = pAnim->GetBlendAmount();
-        fParaDecelRatio = CLAMP_TO_UNIT(fParaDecelRatio);
+        fParaDecelRatio = ClampToUnit(fParaDecelRatio);
       }
 
-      fRatio = CLAMP_TO_UNIT(fRatio);
+      fRatio = ClampToUnit(fRatio);
     }
 
     fLogRatio = CAEAudioUtility::AudioLog10(fRatio);
