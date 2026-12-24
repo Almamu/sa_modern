@@ -2671,7 +2671,7 @@ CTask *CTaskComplexGangJoinRespond::CreateNextSubTask(CPed *pPed) {
     return NULL;
   } else {
     if (m_animsReferenced) {
-      if (m_response == true) {
+      if (m_response) {
         return new CTaskSimpleRunAnim(ANIM_GANG_PED, ANIM_GANG_JOIN_YES, 4.0f,
                                       false);
       } else {

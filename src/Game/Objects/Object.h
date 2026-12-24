@@ -240,6 +240,9 @@ public:
   void DoBurnEffect();
   void SetDamageEffect(int nEffect) { m_nCollisionDamageEffect = nEffect; }
   static void operator delete(void *pVoid);
+  // operator new(size_t, int32)'s own (a constructor that throws; this one
+  // never does) (#5854: MSVC's C4291)
+  static void operator delete(void *pVoid, int32 index);
   virtual bool SetupLighting();            // vtable 19
   virtual void RemoveLighting(bool reset); // vtable 20
   virtual void CreateRwObject();           // vtable 7

@@ -69,16 +69,15 @@ public:
 class CTaskSimpleAnim : public CTaskSimple {
 protected:
   CAnimBlendAssociation *m_pAnim;
-  // Signed, as a plain char bit field reads `and cl, 4 / shr cl, 2` into a bool
-  // and `shl / sar` into a uint8, which is what Clone and CreateSubTask do
-  // here. A uint8 or bool one gives `shr cl, 2`
-  int8 m_bIsFinished : 1;
-  int8 m_bDontInterrupt : 1;
-  int8 m_bHoldLastFrame : 1;
-  int8 m_bDontBlendOut : 1;
-  int8 m_bRunInSequence : 1;
-  int8 m_bOffsetAtEnd : 1;
-  int8 m_bOffsetAvailable : 1;
+  // unsigned, so true reads back as 1 (PC's signed ones read -1, only ever
+  // tested as true or false; #5854)
+  uint8 m_bIsFinished : 1;
+  uint8 m_bDontInterrupt : 1;
+  uint8 m_bHoldLastFrame : 1;
+  uint8 m_bDontBlendOut : 1;
+  uint8 m_bRunInSequence : 1;
+  uint8 m_bOffsetAtEnd : 1;
+  uint8 m_bOffsetAvailable : 1;
 
 public:
   CTaskSimpleAnim(const bool);
@@ -251,10 +250,11 @@ public:
 class CTaskComplexPlayHandSignalAnim : public CTaskComplex {
   AnimationId m_animId;
   float m_fBlendDelta;
-  int8 m_referencedLeft : 1;
-  int8 m_referencedRight : 1;
-  int8 m_referencedAnims : 1;
-  int8 m_useFatHands : 1;
+  // unsigned, as CTaskSimpleAnim's (#5854)
+  uint8 m_referencedLeft : 1;
+  uint8 m_referencedRight : 1;
+  uint8 m_referencedAnims : 1;
+  uint8 m_useFatHands : 1;
   static int32 ms_animBlock;
 
 public:
