@@ -86,9 +86,6 @@ void BuildPixelSource(unsigned int flags) {
   // through RenderWare's Im3D, with no emu_SetWater (Android's WaterLevel.cpp
   // calls it), so SHADERFLAG_WATER is never set
 
-  // Unused (the DWARF has it, a constant 0 from here on)
-  float doAlphaDisacrd = 0.0f;
-
   PXL("void main()");
   PXL("{");
   PXL("lowp vec4 fcolor;");

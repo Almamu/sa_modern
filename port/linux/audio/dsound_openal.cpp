@@ -731,7 +731,7 @@ enum {
   DSFXR_UNKNOWN = 5,
 };
 
-class Listener : public IDirectSound3DListener {
+class Listener final : public IDirectSound3DListener {
   volatile LONG refs;
 
 public:
@@ -929,7 +929,7 @@ public:
 #endif
 };
 
-class Buffer : public IDirectSoundBuffer8 {
+class Buffer final : public IDirectSoundBuffer8 {
   volatile LONG refs;
   bool primary;
   DWORD caps;
@@ -1501,7 +1501,7 @@ public:
 };
 
 // a band of SetFX's ParamEq (GetObjectInPath): its references are the buffer's
-class ParamEq : public IDirectSoundFXParamEq {
+class ParamEq final : public IDirectSoundFXParamEq {
   volatile LONG refs;
   Buffer *owner;
   DWORD index;
@@ -1553,7 +1553,7 @@ HRESULT STDMETHODCALLTYPE Buffer::GetObjectInPath(REFGUID object, DWORD index,
 // EAX 4.0 through a 3D buffer (eax.h's property sets): the context's primary
 // slot, FXSlot0's reverb environment and Room, and the source's Room; anything
 // else PC doesn't set and is refused
-class PropertySet : public IKsPropertySet {
+class PropertySet final : public IKsPropertySet {
   volatile LONG refs;
   Buffer *owner;
 
@@ -1651,7 +1651,7 @@ HRESULT STDMETHODCALLTYPE Buffer3D::SetPosition(D3DVALUE x, D3DVALUE y,
   return DS_OK;
 }
 
-class Device : public IDirectSound8 {
+class Device final : public IDirectSound8 {
   volatile LONG refs;
   ALCdevice *device;
   ALCcontext *context;

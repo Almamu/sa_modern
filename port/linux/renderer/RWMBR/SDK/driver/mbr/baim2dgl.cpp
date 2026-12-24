@@ -150,8 +150,6 @@ inline void CleanUpScreenSpaceProjection() {
 static RwBool OpenGLIm2DRenderPrimitive(RwPrimitiveType primType,
                                         RwIm2DVertex *vertices,
                                         RwInt32 numVertices) {
-  RwInt32 index = 0;
-  RwOpenGLVertex *vert = vertices;
 
   SetupScreenSpaceProjection();
 

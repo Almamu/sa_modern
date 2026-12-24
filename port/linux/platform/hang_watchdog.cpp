@@ -73,7 +73,6 @@ int CurrentTid() { return (int)syscall(SYS_gettid); }
 // ---- the main thread's progress, and the watchdog ----
 
 volatile unsigned long long lastBeat;
-volatile unsigned beats;
 volatile int userWaits; // PortHangWaitForUser's: the main thread waits for the
                         // user, which isn't a hang
 int mainTid;

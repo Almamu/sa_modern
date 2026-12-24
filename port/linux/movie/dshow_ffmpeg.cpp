@@ -113,11 +113,11 @@ class Graph;
 Graph *running; // the graph PortDirectShowPump advances: the last one made (the
                 // game has one at a time)
 
-class Graph : public IGraphBuilder,
-              public IMediaControl,
-              public IMediaEventEx,
-              public IVideoWindow,
-              public IMediaSeeking {
+class Graph final : public IGraphBuilder,
+                    public IMediaControl,
+                    public IMediaEventEx,
+                    public IVideoWindow,
+                    public IMediaSeeking {
   LONG refs;
   OAFilterState state;
 

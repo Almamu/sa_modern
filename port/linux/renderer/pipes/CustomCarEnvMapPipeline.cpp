@@ -1074,11 +1074,6 @@ RwStream *CCustomCarEnvMapPipeline::pluginSpecMatStreamWriteCB(
 
 RwInt32 CCustomCarEnvMapPipeline::pluginSpecMatStreamGetSizeCB(
     const void *pData, RwInt32 offset, RwInt32 size) {
-  // unused, as in the original: libGTASA's DWARF has it on a line of its own,
-  // and the offset's load (the test's) has that line's row, so it comes before
-  // the test. The -1 goes last, as cl's select adds the value written second
-  CustomSpecMapPipeMaterialData *pExtData = SPECMAPPIPEDATAPTR(pData);
-
   if (ms_specularMapPluginOffset != -1)
     return sizeof(CustomSpecMapPipeMaterialDiskData);
   else

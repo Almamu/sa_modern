@@ -16,6 +16,8 @@ GLenum RQVertexAttrFormatToGL(RQVertexAttributeFormat f) {
     return GL_SHORT;
   case VAF_UShort:
     return GL_UNSIGNED_SHORT;
+  default:
+    break;
   }
   return 0;
 }
@@ -252,15 +254,14 @@ RQVertexState::RQ_BACKEND_MEMBER(Create)(RQVertexBuffer *vBuffer,
 // Vertex states (vertex array objects) aren't implemented on ES2: these
 // commands only read their arguments
 void RQ_Command_rqVertexStateCreate(char *&qData) {
-  ES2VertexState *state = RQ_PopFromQueue<ES2VertexState *>(qData);
-  ES2VertexBuffer *vBuffer = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
-  ES2IndexBuffer *iBuffer = RQ_PopFromQueue<ES2IndexBuffer *>(qData);
-  const RQVertexBufferDescription &desc =
-      *RQ_GetFromQueue<RQVertexBufferDescription>(qData);
+  RQ_PopFromQueue<ES2VertexState *>(qData);
+  RQ_PopFromQueue<ES2VertexBuffer *>(qData);
+  RQ_PopFromQueue<ES2IndexBuffer *>(qData);
+  RQ_GetFromQueue<RQVertexBufferDescription>(qData);
 }
 
 void RQ_Command_rqVertexStateApply(char *&qData) {
-  ES2VertexState *state = RQ_PopFromQueue<ES2VertexState *>(qData);
+  RQ_PopFromQueue<ES2VertexState *>(qData);
 }
 
 void RQ_Command_rqVertexStateDelete(char *&qData) {
