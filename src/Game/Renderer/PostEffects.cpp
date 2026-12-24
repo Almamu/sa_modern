@@ -1202,11 +1202,6 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
     bStencil = false;
 
   if (bAlphaMaskMode) {
-    // Accepted as the original's: RV, PC's own code excludes mobile's form
-    // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-    // libGTASA's DWARF declares colDummy as a CRGBA (4252); an RwRGBA: its
-    // bytes are set in place, where CRGBA's constructor is a call on PC (with
-    // `CRGBA colDummy(...)` cl differs, 460 bytes)
     RwRGBA colDummy = {0, 0, 0, 0};
     RwCameraClear(Scene.camera, &colDummy, rwCAMERACLEARZ);
     ImmediateModeRenderStatesStore();

@@ -755,107 +755,6 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, Int32 WeaponType,
   AddTrace(&newStart, &newEnd, fShotSize, 300, iShotOpacity);
 }
 
-// (fm-2733, 2026-11-18) Matches with the camera rows read through
-// TheCamera.GetMatrix() (CCamera's inline getter of m_cameraMatrix, which
-// Android's Camera.h has and ten of its units call as TheCamera.GetMatrix())
-// and no dead blocks: the getter's inlined level is what moved the rows'
-// numbers the notes below measure, so the two dead debug blocks (FAKEMATCH
-// #2733) went. Android's AddTrace names m_cameraMatrix, but its rows are y
-// forward and z up where this one's are y up and z forward, so the PC text was
-// written differently here anyway. (asm8, 2026-11-15) Matched with two dead
-// debug blocks (FAKEMATCH #2733), folded away with no code. The commute log
-// shows what they do: reading the right row's z then y in the first one numbers
-// right.y $46 against z's $44 (it was $54 against $55), which gives Point2's x
-// sum y, z, x; its six statements, copied 16 times by the unroller, each open
-// one pool of late temporaries ahead of the up and forward rows' overflow pool
-// (rows 677 -> 837, the $T members unmoved); the second block's 60 statements
-// move the rows to 965 and the y/z members up a pool, and Point1's up and
-// forward sums come out x, z, y with Point2's z, y, x. The probe script swept
-// them (in a loop body, at the top, at the end). It was a draft outside #ifdef
-// NONMATCHING, as the other AddTrace (sub_726af0) only matches with its body in
-// the file. (asm3, 2026-11-15) A pad of 50 to 350 `float fDummyN = 0.0f;
-// fDummyN++;` locals ahead of the camera-space points leaves 36-39 bytes:
-// locals don't open the globals' overflow pool, as ch22's requirement needs.
-// (wl11, 2026-11-15) Not a late-temp (#2579/#2589) case: by #2513's pool rule
-// none of the six dot products' operands is a tv. They are the camera rows
-// (globals class: right $40/$54/$55 in the first pool, up and forward $674-$682
-// in the overflow pool, the 22nd) and each DotProduct's `*pStart - pos` $T
-// members (locals class, x $272-$428, y/z $418-$526), so tvhook has nothing to
-// count. ch22's requirement still holds, shifted: the overflow pool has to open
-// 16 to 24 pools later (the up row's x at $1204-$1493 where it is $677), i.e.
-// 500+ more symbols ahead of it. (y2m, 2026-11-14) Header members can't give
-// the numbers below: 1 to 32 declarations at file scope ahead of the unit
-// (structs with a static data member and a method, through /FI) leave this
-// function's code exactly as it is, as the camera rows' and temporaries'
-// numbers are per function. (solo63, 2026-11-14) line-diff.py: the two dB lines
-// are `20.0f * CMaths::Log10(...)` in the original (its multiply's row is 31
-// characters after the indentation, `fVolumeScalingFactorDB = 20.0f * `;
-// Android's text has the constant last too), so they're written so here: same
-// code, still 36 bytes. Every other line's rows are the original's but for
-// spacing (the Dist line's columns, one character fewer per term) and the
-// ReportFrontendAudioEvent lines' indentation, both Android's too. The DWARF's
-// locals and blocks are these (the block from Point1InCamSpace on, its seven
-// locals in this order and lines), so what's left is the dot products' term
-// order, a matter of symbol numbers (ch22's note). (ch8, 2026-11-13) The
-// camera-space points have y up and z forward here, where Android's have y
-// forward and z up: the original's frame has each point's three floats in the
-// order right, up, forward (Point2 at esp+4, 8 and 0xc, Point1 at 0x10, 0x14
-// and a slot it never writes, as it keeps the forward one on the x87 stack),
-// which is also the order it works them out in, so a CVector's x, y and z. With
-// that every stack slot is the original's (19 normalised instructions to 13, in
-// place). What's left is the order of the three products in three of the six
-// dot products: Point1's up and forward ones sum x, z, y and Point2's right one
-// y, z, x, where this sums z, y, x in all six (as the original does in the
-// other three). The commute log has the terms as (mul TheCamera+N$706..714
-// $T+8$446), ranked by 32 times the higher number plus 64 times the lower, in
-// 16 bits: x, z, y comes out if Point1's y and z temporaries are numbered from
-// about 672 (the sum then wraps) or after its x, and y, z, x if Point2's y is
-// numbered after its z. Here the first difference's y and z get the numbers 418
-// and 442, the rest 444, 446, 512, 514... in order. Not moved by: DotProduct's
-// arguments the other way round, 1 to 32 float locals copied from and to
-// SizeArg ahead. (tiny4, 2026-11-12) fLinearVolumeScalingFactor is worked out
-// in each arm of the IntersectionPoint.x test, after it, as the original does
-// (it keeps Dist in a stack slot for that), not before it as Android's is. Not
-// moved by: every order of each point's three dot products (36), every
-// declaration order of the three CVectors and the float locals, brackets round
-// every assignment's right side, comparison side and product (pg2.py, greedy).
-// Also tried (nslot, 2026-11-12): every block-scope local declared at the
-// function's top (all at once and one at a time), each function-scope local
-// moved into the innermost block that holds its uses or into a block of its
-// own, class-type locals declared and then assigned, and chained assignments
-// split: no change. (ch17, 2026-11-13) 38 bytes to 36: the two
-// Point1InCamSpace.z tests ahead of the audio events compare with a double zero
-// (fcomp qword ptr [859ef8]) where Android's and the function's other tests
-// have 0.0f (858b50), so they're written > 0.0 here. try-func said so above the
-// byte count: "data at 0 of .rdata is at both 858b50 and 859ef8". (ch22,
-// 2026-11-13) It's the camera rows' numbers more than the temporaries'. The
-// right row's members are $40, $54 and $55, in the globals' first pool, below
-// every temporary, so the temporary is loaded and the row is the memory
-// operand, as in the original. The up and forward rows' don't fit that pool,
-// which the two loops' unrolled
-// `&aTraces + n` addresses fill ($58 to $63), and are numbered z, y, x in the
-// pool made when it overflows: $706 to $714 here, above every temporary, so the
-// row is loaded first, as in the original. A term ranks 32 times the row
-// member's number plus 64 times the temporary's, in 16 bits, so with the
-// temporaries as they are (x 277, 283, 422 and 428, y and z 444 to 526)
-// Point1's x, z, y and Point2's z, y, x both come out if the up row's x is
-// numbered 1204 to 1493 and the forward row's 1192 to 1481: y and z's terms
-// wrap for both points, x's only for Point2. So the overflow pool wants to be
-// the 38th to 46th where it's the 22nd. Point2's right product (y, z, x) wants
-// the right row's y numbered two or more above its z. Measured (the six sums'
-// orders read off the commute log, nothing else compiled): without the two
-// CVector copies into aTraces[C] the pool is the 37th (up $1185 to $1188,
-// forward $1190 to $1193) and Point1's up and forward and Point2's forward are
-// the original's, Point2's up isn't (x first). With aTraces[C] named by a
-// reference or a pointer the address symbols go, the up row is $61, $63 and
-// $1024, and the orders are z y x, x y z, x z y twice over. No change in any of
-// the six: the timer's member for its getter, the second loop as a for with a
-// break, 0.0f for the two double zeros, Android's one
-// fLinearVolumeScalingFactor, the multiply written `LifeTimeArg = LifeTimeArg *
-// 0.25f`, Magnitude2D() for Dist, IntersectionPoint's x and y worked out by
-// component, the copies member by member, two CVector locals copied from
-// *pStart and *pEnd, one or two ints copied from NumUsed. Android's y forward
-// and z up with this statement order: 49 bytes, a slot moves.
 void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg,
                              UInt32 LifeTimeArg, UInt8 OpaquenessArg) {
   Int32 C;
@@ -922,7 +821,7 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg,
             fVolumeScalingFactorDB =
                 20.0f * CMaths::Log10(fLinearVolumeScalingFactor);
 
-          if (Point1InCamSpace.z > 0.0)
+          if (Point1InCamSpace.z > 0.0f)
             AudioEngine.ReportFrontendAudioEvent(
                 AUDIO_EVENT_FRONTEND_BULLET_PASS_RIGHT_FRONT,
                 fVolumeScalingFactorDB, 1.0f);
@@ -938,7 +837,7 @@ void CBulletTraces::AddTrace(CVector *pStart, CVector *pEnd, float SizeArg,
             fVolumeScalingFactorDB =
                 20.0f * CMaths::Log10(fLinearVolumeScalingFactor);
 
-          if (Point1InCamSpace.z > 0.0)
+          if (Point1InCamSpace.z > 0.0f)
             AudioEngine.ReportFrontendAudioEvent(
                 AUDIO_EVENT_FRONTEND_BULLET_PASS_LEFT_FRONT,
                 fVolumeScalingFactorDB, 1.0f);
@@ -1292,17 +1191,7 @@ void CBrightLights::Render() {
       static float Size = 0.1f;
 
       for (Vertex = 0; Vertex < TRAFFICLIGHT_SMALL_NUM_VERTICES; Vertex++) {
-        // Size first in both, where Android has it last: libGTASA's 2035 has
-        // the multiply at 23, Vertex's conversion at 37 and the angle's
-        // multiply at 44 (`\tfloat X = Size * CMaths::Sin(Vertex * (PI /` at
-        // the loop body's depth, 7 tabs), and 2036 its one row at 23. Accepted
-        // as readable (maintainer, 2026-11-24; was FAKEMATCH #2206). the
-        // bracket round X's Sin call, which puts those two columns one further
-        // on. Its paren node is one more of C2's late temporaries, which the
-        // big light's member pointers above are ranked by (number mod 4), so
-        // they load Up or Side first as the original does (#2579); without it
-        // (and with Size first) the function differs
-        float X = Size * (CMaths::Sin(Vertex * (PI / 4.0f)));
+        float X = Size * CMaths::Sin(Vertex * (PI / 4.0f));
         float Z = Size * CMaths::Cos(Vertex * (PI / 4.0f));
         RwIm3DVertexSetRGBA(
             &TempVertexBuffer.m_3d[TempBufferVerticesStored + Vertex], Red,

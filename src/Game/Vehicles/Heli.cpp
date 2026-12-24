@@ -154,19 +154,6 @@ CHeli::~CHeli() {
 }
 
 // The original's case 0 to 2 and no default are from its jump table.
-// TWEAK_HELI_FIRE_PAUSE is Android's static: the original compares with a
-// writable 0.15f in .data (8d33a4). bWanted holds the wanted-level test ahead
-// of the police-helicopter speech: with the test written in place, the search
-// light's m_SearchLightY sums its two products the other way round. It replaces
-// FAKEMATCH #2518's five incremented unused locals (pad2, 2026-11-24). The
-// search light's two sums are written as libGTASA's columns have them (277/278:
-// `=` 19, `*` 42, `+` 51, `*` 74, `-` 82, which is `m_OldSearchLightX[1] *
-// Interp + m_OldSearchLightX[2] * (1.0f - Interp)`); cl gives the same bytes
-// for either operand order. The DWARF's locals are all the text's (TargetSpeed
-// has no location; `num` is GetRandomNumberInRange's). (tagm, 2026-11-16)
-// pSearchLightTarget is declared in the search light's block, as the DWARF
-// scopes it (210); same bytes. The flags' const-0 ranges start at +0x70, ahead
-// of the block, so they keep their `= false` initialisers.
 void CHeli::ProcessControl() {
   CAutomobile::ProcessControl();
 
@@ -303,8 +290,7 @@ void CHeli::ProcessControl() {
           break;
         }
 
-        bool bWanted = FindPlayerPed()->GetWantedLevel() != 0;
-        if (bWanted)
+        if (FindPlayerPed()->GetWantedLevel() != 0)
           AudioEngine.SayPedless(AUDIO_EVENT_SPEECH_PED,
                                  CONTEXT_GLOBAL_POLICE_HELICOPTER, this, 0,
                                  1.0f, 0, 0, 0);
