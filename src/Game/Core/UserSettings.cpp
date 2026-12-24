@@ -667,7 +667,7 @@ bool ParseFloat(const std::string &text, float *value) {
   char *end;
   double number = strtod(text.c_str(), &end);
   // a number, not NaN or an infinity
-  if (*end != '\0' || number - number != 0.0)
+  if (*end != '\0' || !isfinite(number))
     return false;
   *value = (float)number;
   return true;
@@ -1159,7 +1159,7 @@ const int SET_FILE_VERSION = 6;
 // PCSave.cpp's TopLineEmptyFile
 const char SET_FILE_EMPTY[] = "THIS FILE IS NOT VALID YET";
 
-bool IsFiniteNumber(float value) { return value - value == 0.0f; }
+bool IsFiniteNumber(float value) { return isfinite(value); }
 
 } // namespace
 
@@ -1509,8 +1509,11 @@ bool ReadWholeFile(const std::string &path, std::string *text, bool *missing) {
   char buffer[4096];
   size_t length;
   text->clear();
-  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0)
+  // a short read is the end (or an error): stop there
+  do {
+    length = fread(buffer, 1, sizeof(buffer), file);
     text->append(buffer, length);
+  } while (length == sizeof(buffer));
   fclose(file);
   return true;
 }
@@ -1520,7 +1523,7 @@ void LoadDocument() {
   std::string text;
   bool missing;
   if (ReadWholeFile(path, &text, &missing)) {
-    if (memchr(text.data(), 0, text.size())) {
+    if (text.find('\0') != std::string::npos) {
       // not a text file (a disk's damage, another program's file): kept aside
       // as sa.ini.bad, and the defaults
       std::string aside = path + ".bad";

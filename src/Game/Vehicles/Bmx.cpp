@@ -293,6 +293,8 @@ bool CBmx::ProcessAI(uint32 &nProcContFlags) {
     break;
   case STATUS_SIMPLE:
     CCarAI::UpdateCarAI(this);
+    // CBike's own is skipped, as PC's
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
     CPhysical::ProcessControl();
     CCarCtrl::UpdateCarOnRails(this);
 
@@ -795,6 +797,8 @@ void CBmx::PreRender() {
   // section of its own (c1c83c)
   static bool bMoveWheels;
 
+  // CBike's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::PreRender();
 
   CColModel &colModel = GetColModel();
