@@ -134,11 +134,11 @@ void CWaterCannon::Render() {
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
                    (void *)rwALPHATESTFUNCTIONGREATER);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
 
   CGeneral::GetRandomNumber();
 
@@ -238,7 +238,7 @@ void CWaterCannon::Render() {
         }
 
         if (RwIm3DTransform(WaterCannonVertices, NUM_WATERCANNON_QUADS * 4,
-                            NULL, rwIM3D_VERTEXRGBA)) {
+                            nullptr, rwIM3D_VERTEXRGBA)) {
           RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, WaterCannonIndexList,
                                        NUM_WATERCANNON_QUADS * 6);
           RwIm3DEnd();

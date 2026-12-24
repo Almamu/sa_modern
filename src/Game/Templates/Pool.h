@@ -27,7 +27,7 @@
 
 template <typename T, typename S> class CPool {
 public:
-  typedef T ReturnType;
+  using ReturnType = T;
   typedef uint8 StorageType[sizeof(S)];
 
 protected:
@@ -92,8 +92,8 @@ protected:
 };
 
 template <typename T, typename S> inline CPool<T, S>::CPool(const char *pName) {
-  m_aStorage = NULL;
-  m_aFlags = NULL;
+  m_aStorage = nullptr;
+  m_aFlags = nullptr;
   m_nSize = 0;
   m_nFreeIndex = 0;
 }
@@ -142,8 +142,8 @@ template <typename T, typename S> inline void CPool<T, S>::Flush() {
       delete[] m_aStorage;
       delete[] m_aFlags;
     }
-    m_aStorage = NULL;
-    m_aFlags = NULL;
+    m_aStorage = nullptr;
+    m_aFlags = nullptr;
     m_nSize = 0;
     m_nFreeIndex = 0;
   }
@@ -162,7 +162,7 @@ template <typename T, typename S> inline T *CPool<T, S>::New() {
     if (++m_nFreeIndex == m_nSize) {
       m_nFreeIndex = 0;
       if (wrap)
-        return NULL;
+        return nullptr;
       wrap = true;
     }
   } while (!GetIsFree(m_nFreeIndex));
@@ -189,7 +189,7 @@ template <typename T, typename S> inline void CPool<T, S>::Delete(T *pT) {
 // needs; the ternary's NULL was jump-threaded
 template <typename T, typename S> inline T *CPool<T, S>::GetSlot(int32 index) {
   if (m_aFlags[index] & POOL_FLAG_IS_FREE)
-    return NULL;
+    return nullptr;
   return (T *)&m_aStorage[index];
 }
 
@@ -206,7 +206,7 @@ template <typename T, typename S> inline T *CPool<T, S>::GetAt(int32 index) {
   if (index >= 0 &&
       m_aFlags[index >> POOL_INDEX_SHIFT] == (index & POOL_INDEX_FLAGS_MASK))
     return (T *)&m_aStorage[index >> POOL_INDEX_SHIFT];
-  return NULL;
+  return nullptr;
 }
 
 // the DWARF's SetNotFreeAt has no slot local, and a FreeIndexSet that nothing

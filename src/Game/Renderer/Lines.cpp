@@ -25,7 +25,7 @@ void CLines::RenderLineNoClipping(float StartX, float StartY, float StartZ,
 
   LittleTest();
 
-  if (RwIm3DTransform(v, 2, NULL, 0)) {
+  if (RwIm3DTransform(v, 2, nullptr, 0)) {
     RwIm3DRenderLine(0, 1);
     RwIm3DEnd();
   }
@@ -110,7 +110,7 @@ void CLines::RenderLineWithClipping(float StartX, float StartY, float StartZ,
 
   LittleTest();
 
-  if (RwIm3DTransform(TempVertexBuffer.m_3d, 2 * NumSegments, NULL, 0)) {
+  if (RwIm3DTransform(TempVertexBuffer.m_3d, 2 * NumSegments, nullptr, 0)) {
     RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, LIndices, 2 * NumSegments);
     RwIm3DEnd();
   }
@@ -128,7 +128,7 @@ void CLines::ImmediateLine2D(Int32 StartX, Int32 StartY, Int32 EndX, Int32 EndY,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
 
   RwIm2DVertexSetScreenX(&LinesVertexBuffer[0], StartX);
   RwIm2DVertexSetScreenY(&LinesVertexBuffer[0], StartY);

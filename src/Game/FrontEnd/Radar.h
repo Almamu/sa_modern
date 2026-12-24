@@ -277,7 +277,7 @@ enum {
 };
 
 // 0x28 bytes (GetNewUniqueBlipIndex's index * 40)
-typedef struct {
+using sRadarTrace = struct {
   UInt32 nColour;         // 0x00
   int32 PoolIndex;        // 0x04
   CVector position;       // 0x08
@@ -296,7 +296,7 @@ typedef struct {
   UInt8 nBlipDisplayFlag : 2; // 0x26
   UInt8 BlipType
       : 4; // #4452: eBlipType's values, in 4 bits as Android has them
-} sRadarTrace;
+};
 
 class CRadar {
 public:

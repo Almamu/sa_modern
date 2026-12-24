@@ -30,13 +30,13 @@
 static RwTexture *tex_gras07Si;
 
 static RpClump *ReadGrassClump(const char *pPath) {
-  RpClump *pClump = NULL;
+  RpClump *pClump = nullptr;
   RwStream *pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, pPath);
 
-  if (pStream && RwStreamFindChunk(pStream, rwID_CLUMP, NULL, NULL))
+  if (pStream && RwStreamFindChunk(pStream, rwID_CLUMP, nullptr, nullptr))
     pClump = RpClumpStreamRead(pStream);
 
-  RwStreamClose(pStream, NULL);
+  RwStreamClose(pStream, nullptr);
 
   return pClump;
 }
@@ -167,11 +167,11 @@ CPlantSurfProp *CPlantSurfPropMgr::AllocSurfProperties(uint16 nSurfaceType,
                                                        bool8 restartAlloc) {
   if (restartAlloc) {
     m_countSurfPropsAllocated = 0;
-    return NULL;
+    return nullptr;
   }
 
   if (m_countSurfPropsAllocated >= PLANTSURFPROP_MAX_PROPS) {
-    return NULL;
+    return nullptr;
   }
 
   CPlantSurfProp *pSurfProp = &m_SurfPropTab[m_countSurfPropsAllocated];
@@ -191,7 +191,7 @@ bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename) {
 
   int32 lineNum = 0;
   char *pLine;
-  while ((pLine = CFileLoader::LoadLine(fd)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fd)) != nullptr) {
     lineNum++;
 
     if (!strcmp(pLine, ";the end"))
@@ -203,8 +203,8 @@ bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename) {
     uint32 field = 0;
     char delimiters[] = " \t";
     char *pToken = strtok(pLine, delimiters);
-    CPlantSurfProp *pSurfProp = NULL;
-    CPlantSurfPropPlantData *pPlantData = NULL;
+    CPlantSurfProp *pSurfProp = nullptr;
+    CPlantSurfPropPlantData *pPlantData = nullptr;
     do {
       switch (field) {
       case 0: {
@@ -219,9 +219,9 @@ bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename) {
         }
 
         pSurfProp = GetSurfProperties(nSurfaceType);
-        if (pSurfProp == NULL) {
+        if (pSurfProp == nullptr) {
           pSurfProp = AllocSurfProperties(nSurfaceType, false);
-          if (pSurfProp == NULL)
+          if (pSurfProp == nullptr)
             return false;
         }
         break;
@@ -283,7 +283,7 @@ bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename) {
         break;
       }
 
-      pToken = strtok(NULL, delimiters);
+      pToken = strtok(nullptr, delimiters);
       field++;
     } while (pToken);
 
@@ -301,7 +301,7 @@ bool8 CPlantSurfPropMgr::Initialise() {
   AllocSurfProperties(0, true);
 
   for (int32 i = 0; i < PLANTSURFPROP_NUM_SURFACE_TYPES; i++)
-    m_SurfPropPtrTab[i] = NULL;
+    m_SurfPropPtrTab[i] = nullptr;
 
   for (int32 i = 0; i < PLANTSURFPROP_MAX_PROPS; i++) {
     CPlantSurfProp *pSurfProp = &m_SurfPropTab[i];
@@ -338,7 +338,7 @@ bool8 CPlantMgr::ReloadConfig() {
     return false;
 
   for (int32 i = 0; i < NUM_PLANT_SLOTS; i++)
-    m_CloseLocTriListHead[i] = NULL;
+    m_CloseLocTriListHead[i] = nullptr;
 
   m_UnusedLocTriListHead = &m_LocTrisTab[0];
 
@@ -363,35 +363,35 @@ bool8 CPlantMgr::ReloadConfig() {
     // m_LocTrisTab[0].m_pPrevTri, which only a store of its own in that arm,
     // written through the array, gives (cl folds the index there)
     if (i == 0)
-      m_LocTrisTab[i].m_pPrevTri = NULL;
+      m_LocTrisTab[i].m_pPrevTri = nullptr;
     else
       m_LocTrisTab[i].m_pPrevTri = &m_LocTrisTab[i - 1];
 
     if (i == MAX_NUM_PLANT_LOCTRIS - 1)
-      m_LocTrisTab[i].m_pNextTri = NULL;
+      m_LocTrisTab[i].m_pNextTri = nullptr;
     else
       m_LocTrisTab[i].m_pNextTri = &m_LocTrisTab[i + 1];
   }
 
-  m_CloseColEntListHead = NULL;
+  m_CloseColEntListHead = nullptr;
   m_UnusedColEntListHead = &m_ColEntCacheTab[0];
 
   for (int32 i = 0; i < MAX_NUM_PLANT_COLENTRIES; i++) {
     CPlantColEntEntry *pEntry = &m_ColEntCacheTab[i];
 
-    pEntry->m_pEntity = NULL;
-    pEntry->m_LocTriArray = NULL;
+    pEntry->m_pEntity = nullptr;
+    pEntry->m_LocTriArray = nullptr;
     pEntry->m_nNumTris = 0;
 
     // the links through the array with an if each, as above: the i == 0 arm
     // stores straight to m_ColEntCacheTab[0]
     if (i == 0)
-      m_ColEntCacheTab[i].m_pPrevEntry = NULL;
+      m_ColEntCacheTab[i].m_pPrevEntry = nullptr;
     else
       m_ColEntCacheTab[i].m_pPrevEntry = &m_ColEntCacheTab[i - 1];
 
     if (i == MAX_NUM_PLANT_COLENTRIES - 1)
-      m_ColEntCacheTab[i].m_pNextEntry = NULL;
+      m_ColEntCacheTab[i].m_pNextEntry = nullptr;
     else
       m_ColEntCacheTab[i].m_pNextEntry = &m_ColEntCacheTab[i + 1];
   }
@@ -415,15 +415,15 @@ bool8 CPlantMgr::Initialise() {
   CTxdStore::AddRef(txdSlot);
   CTxdStore::SetCurrentTxd(txdSlot);
 
-  PC_PlantTextureTab0[0] = ReadGrassTexture("txgrass0_0", NULL);
-  PC_PlantTextureTab0[1] = ReadGrassTexture("txgrass0_1", NULL);
-  PC_PlantTextureTab0[2] = ReadGrassTexture("txgrass0_2", NULL);
-  PC_PlantTextureTab0[3] = ReadGrassTexture("txgrass0_3", NULL);
-  PC_PlantTextureTab1[0] = ReadGrassTexture("txgrass1_0", NULL);
-  PC_PlantTextureTab1[1] = ReadGrassTexture("txgrass1_1", NULL);
-  PC_PlantTextureTab1[2] = ReadGrassTexture("txgrass1_2", NULL);
-  PC_PlantTextureTab1[3] = ReadGrassTexture("txgrass1_3", NULL);
-  tex_gras07Si = ReadGrassTexture("gras07Si", NULL);
+  PC_PlantTextureTab0[0] = ReadGrassTexture("txgrass0_0", nullptr);
+  PC_PlantTextureTab0[1] = ReadGrassTexture("txgrass0_1", nullptr);
+  PC_PlantTextureTab0[2] = ReadGrassTexture("txgrass0_2", nullptr);
+  PC_PlantTextureTab0[3] = ReadGrassTexture("txgrass0_3", nullptr);
+  PC_PlantTextureTab1[0] = ReadGrassTexture("txgrass1_0", nullptr);
+  PC_PlantTextureTab1[1] = ReadGrassTexture("txgrass1_1", nullptr);
+  PC_PlantTextureTab1[2] = ReadGrassTexture("txgrass1_2", nullptr);
+  PC_PlantTextureTab1[3] = ReadGrassTexture("txgrass1_3", nullptr);
+  tex_gras07Si = ReadGrassTexture("gras07Si", nullptr);
 
   CTxdStore::PopCurrentTxd();
   CStreaming::IHaveUsedStreamingMemory();

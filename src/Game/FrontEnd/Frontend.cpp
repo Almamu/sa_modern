@@ -130,8 +130,8 @@ CMenuManager::CMenuManager() {
   m_PrefsSubSystem = 0;
   SetDefaultPreferences(SCR_DISPLAY_ADVANCED);
   SetDefaultPreferences(SCR_CONTROLLER_CONFIG_PC);
-  m_pEditTarget = NULL;
-  pControlEdit = NULL;
+  m_pEditTarget = nullptr;
+  pControlEdit = nullptr;
   m_bActionIsCombo = false;
   OS_Language = LANG_ENGLISH;
   m_PrefsLastUserTrackID = 0;
@@ -677,7 +677,7 @@ void CMenuManager::DrawBackgroundOverlays() {
             SetHelperText(HELPER_SCAN_FAILED);
           }
         }
-        DisplayHelperText(NULL);
+        DisplayHelperText(nullptr);
       }
     }
   } else if (DisplayTheMouse) {
@@ -901,8 +901,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType != TI_MPACK
             ? MENU_OPTION_SPACING
             : MENU_MPACK_OPTION_SPACING;
-    pMainString = NULL;
-    pExtraString = NULL;
+    pMainString = nullptr;
+    pExtraString = nullptr;
 
     if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType >=
             TI_SLOT1 &&
@@ -985,7 +985,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pMainString = TheText.Get("FESZ_CS");
 
         // a row past the list's end (skipped: UpdateSaveListRows) shows nothing
-        if ((pMainString == NULL || !pMainString[0]) &&
+        if ((pMainString == nullptr || !pMainString[0]) &&
             RowSlot != SAVE_LIST_NONE) {
           // PC's "Save File n Not Present" (FEM_SL1-FEM_SL8) for an empty slot,
           // which the list has none of: the Save page's New save row (FEM_SLN),
@@ -1016,7 +1016,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         } else {
           aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction =
               MENUOPT_SKIP;
-          pMainString = NULL;
+          pMainString = nullptr;
           aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nY =
               aScreens[CurrentScreen].m_aEntries[OptionLoop - 1].m_nY;
         }
@@ -1723,7 +1723,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
     // messages (#5683), which are PC's rows' own
     if (!PS2IsPage(CurrentScreen) &&
         (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))
-      DisplayHelperText(NULL);
+      DisplayHelperText(nullptr);
     break;
   }
 }
@@ -2420,7 +2420,7 @@ void CMenuManager::SwitchMenuOnAndOff() {
         m_bMenuActive = true;
 
       if (!m_bMenuActive) {
-        AudioEngine.StopRadio(NULL, false);
+        AudioEngine.StopRadio(nullptr, false);
         AudioEngine.ReportFrontendAudioEvent(
             AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
         if (m_nLegendMenu >= 0) {
@@ -2432,8 +2432,8 @@ void CMenuManager::SwitchMenuOnAndOff() {
         CPad::GetPad(CurrentPadInUse)->ClearMouseHistory();
         m_fStatScrollSpeed = STATS_SCROLL_SPEED_NORMAL;
         SaveSettings();
-        pControlEdit = NULL;
-        m_pEditTarget = NULL;
+        pControlEdit = nullptr;
+        m_pEditTarget = nullptr;
         m_bActionIsCombo = false;
         m_bWantsToCloseMenu = false;
         m_bWantsToOpenMenu = false;
@@ -2538,7 +2538,7 @@ void CMenuManager::DoSettingsBeforeStartingAGame() {
   }
   CStats::UpdateRespectStat(true);
   CCheat::m_bHasPlayerCheated = false;
-  CHud::SetZoneName(NULL, true);
+  CHud::SetZoneName(nullptr, true);
   TheCamera.SetFadeColour(0, 0, 0);
   TheCamera.Fade(0.0f, CCamera::FADE_OUT);
   TheCamera.ProcessFade();
@@ -2878,7 +2878,7 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen) {
   }
 
   if (PreviousScreen == SCR_AUDIO) {
-    AudioEngine.StopRadio(NULL, false);
+    AudioEngine.StopRadio(nullptr, false);
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP,
                                          0.0f, 1.0f);
   }
@@ -3301,9 +3301,10 @@ void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu) {
         m_nLegendMenu = CMenuSystem::CreateNewMenu(
             MENU_TYPE_STANDARD, "FEP_OPT", StretchX(77.0f), StretchY(250.0f),
             StretchX(100.0f), 2, true, true, true);
-        CMenuSystem::InsertMenu(m_nLegendMenu, 0, NULL, "FED_BL1", "FED_BL2",
-                                "FED_BL3", "FED_BL4", "FED_BL5", NULL, NULL,
-                                NULL, NULL, NULL, NULL, NULL);
+        CMenuSystem::InsertMenu(m_nLegendMenu, 0, nullptr, "FED_BL1", "FED_BL2",
+                                "FED_BL3", "FED_BL4", "FED_BL5", nullptr,
+                                nullptr, nullptr, nullptr, nullptr, nullptr,
+                                nullptr);
         if (m_bShowLegendGroup[0])
           strcpy(BlipText[0], "FEM_ON");
         else
@@ -3324,9 +3325,10 @@ void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu) {
           strcpy(BlipText[4], "FEM_ON");
         else
           strcpy(BlipText[4], "FEM_OFF");
-        CMenuSystem::InsertMenu(
-            m_nLegendMenu, 1, NULL, BlipText[0], BlipText[1], BlipText[2],
-            BlipText[3], BlipText[4], NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+        CMenuSystem::InsertMenu(m_nLegendMenu, 1, nullptr, BlipText[0],
+                                BlipText[1], BlipText[2], BlipText[3],
+                                BlipText[4], nullptr, nullptr, nullptr, nullptr,
+                                nullptr, nullptr, nullptr);
       }
       if (m_nLegendMenu >= 0) {
         Int8 Accepted = CMenuSystem::CheckForAccept(m_nLegendMenu);
@@ -3352,10 +3354,10 @@ void CMenuManager::AdditionalOptionInput(bool8 *pGoUpMenu, bool8 *pGoDownMenu) {
             strcpy(BlipText[4], "FEM_ON");
           else
             strcpy(BlipText[4], "FEM_OFF");
-          CMenuSystem::InsertMenu(m_nLegendMenu, 1, NULL, BlipText[0],
+          CMenuSystem::InsertMenu(m_nLegendMenu, 1, nullptr, BlipText[0],
                                   BlipText[1], BlipText[2], BlipText[3],
-                                  BlipText[4], NULL, NULL, NULL, NULL, NULL,
-                                  NULL, NULL);
+                                  BlipText[4], nullptr, nullptr, nullptr,
+                                  nullptr, nullptr, nullptr, nullptr);
           if (CMenuSystem::CheckForSelected(m_nLegendMenu) ==
               NUM_MAP_LEGEND_GROUPS - 1)
             CMenuSystem::SetActiveMenuItem(m_nLegendMenu, 0);
@@ -3493,7 +3495,7 @@ void CMenuManager::SetFrontEndRenderStates() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault) {
@@ -3745,7 +3747,7 @@ void CMenuManager::SmallMessageScreen(const char *pMsg) {
   DrawWindow(CRect(StretchX(95.0f), StretchY(125.0f),
                    RsGlobal.screenWidth - StretchX(95.0f),
                    RsGlobal.screenHeight - StretchY(165.0f)),
-             NULL, 0, CRGBA(0, 0, 0, 255), SWIRLS_NONE, true);
+             nullptr, 0, CRGBA(0, 0, 0, 255), SWIRLS_NONE, true);
 
   Int32 num_lines = CFont::GetNumberLines(StretchX(320.0f), StretchY(135.0f),
                                           TheText.Get(pMsg));

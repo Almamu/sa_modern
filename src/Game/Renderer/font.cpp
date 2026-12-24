@@ -227,7 +227,7 @@ void CFont::LoadFontValues() {
   CFileMgr::SetDir("");
   s_native fid = CFileMgr::OpenFile("DATA\\FONTS.DAT", "rb");
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == 0)
       continue;
 
@@ -579,7 +579,7 @@ void CFont::RenderFontBuffer() {
     PS2Symbol = FO_PS2_NONE;
 
     while (*pBufferPosn == '~' && !PS2Symbol) {
-      pBufferPosn = ParseToken(pBufferPosn, rgba, RenderState.Shadow, NULL);
+      pBufferPosn = ParseToken(pBufferPosn, rgba, RenderState.Shadow, nullptr);
 
       if (!RenderState.Shadow)
         RenderState.Colour = rgba;
@@ -750,7 +750,7 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
     if (*pCharacterStart == '~') {
       CRGBA colour = Details.Color;
       const char *pTokenEnd =
-          ParseToken(pCharacterStart, colour, RenderState.Shadow, NULL);
+          ParseToken(pCharacterStart, colour, RenderState.Shadow, nullptr);
 
       if (!Details.Shadow && !PS2Symbol) {
         Details.Color.red = colour.red;
@@ -808,8 +808,8 @@ void CFont::PrintString(float x, float y, char *pCharacters) {
         TextBox.left -= 1.0f;
         TextBox.right += 1.0f;
 
-        FrontEndMenuManager.DrawWindow(TextBox, NULL, 0, Details.BGColor, false,
-                                       true);
+        FrontEndMenuManager.DrawWindow(TextBox, nullptr, 0, Details.BGColor,
+                                       false, true);
       } else
         CSprite2d::DrawRect(TextBox, Details.BGColor);
 

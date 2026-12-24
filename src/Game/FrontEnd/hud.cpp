@@ -170,8 +170,8 @@ void CHud::ReInitialise() {
   m_Wants_To_Draw_3dMarkers = true;
 
   m_ZoneNameTimer = 0;
-  m_pZoneName = NULL;
-  m_pLastZoneName = NULL;
+  m_pZoneName = nullptr;
+  m_pLastZoneName = nullptr;
   m_ZoneState = ZONE_OFF;
 
   memset(m_HelpMessageToPrint, 0, sizeof(m_HelpMessageToPrint));
@@ -188,9 +188,9 @@ void CHud::ReInitialise() {
   CHud__HelpMessageDisplayTime = 1.0f;
   textBoxWidth = HUD_HELP_BOX_WIDTH;
 
-  m_pVehicleName = NULL;
-  m_pLastVehicleName = NULL;
-  m_pVehicleNameToPrint = NULL;
+  m_pVehicleName = nullptr;
+  m_pLastVehicleName = nullptr;
+  m_pVehicleNameToPrint = nullptr;
 
   m_VehicleNameTimer = 0;
   m_VehicleFadeTimer = 0;
@@ -247,7 +247,7 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle) {
   Int32 Counter, Counter2;
 
   m_ZoneNameTimer = 0;
-  m_pZoneName = NULL;
+  m_pZoneName = nullptr;
   m_ZoneState = ZONE_OFF;
 
   memset(m_HelpMessageToPrint, 0, sizeof(m_HelpMessageToPrint));
@@ -263,8 +263,8 @@ void CHud::GetRidOfAllHudMessages(bool8 bIgnoreMissionTitle) {
   CHud__HelpMessagePermanence = false;
   CHud__HelpMessageDisplayTime = 1.0f;
 
-  m_pVehicleName = NULL;
-  m_pVehicleNameToPrint = NULL;
+  m_pVehicleName = nullptr;
+  m_pVehicleNameToPrint = nullptr;
 
   m_VehicleNameTimer = 0;
   m_VehicleFadeTimer = 0;
@@ -322,7 +322,7 @@ void CHud::SetHelpMessage(const char *pString, bool bQuick, bool bPermanent,
     return;
 
   memset(m_LastHelpMessage, 0, sizeof(m_LastHelpMessage));
-  if (pString == NULL) {
+  if (pString == nullptr) {
     m_HelpMessage[0] = 0;
     m_HelpMessageToPrint[0] = 0;
   }
@@ -338,7 +338,7 @@ void CHud::SetHelpMessage(const char *pString, bool bQuick, bool bPermanent,
 
   if (bBrief)
     CMessages::AddToPreviousBriefArray((char *)pString, -1, -1, -1, -1, -1, -1,
-                                       NULL);
+                                       nullptr);
 
   CHud__HelpMessagePermanence = bPermanent;
   CHud__HelpMessageSound = bQuick;
@@ -851,7 +851,7 @@ void CHud::DrawRadar() {
         fBar = SCALE_HUD_Y(RADAR_HEIGHT) *
                (fCurrentHeight / HUD_ALTIMETER_LOW_RANGE);
 
-      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
       CSprite2d::DrawRect(
           CRect(
@@ -1047,11 +1047,11 @@ void CHud::DrawAreaName() {
 void CHud::DrawVehicleName() {
   float VehicleNameTextAlpha;
 
-  if (m_pVehicleName == NULL) {
+  if (m_pVehicleName == nullptr) {
     m_VehicleState = ZONE_OFF;
     m_VehicleNameTimer = 0;
     m_VehicleFadeTimer = 0;
-    m_pLastVehicleName = NULL;
+    m_pLastVehicleName = nullptr;
   } else {
     // a vehicle name coming up fades the zone name out
     if (m_pVehicleName != m_pLastVehicleName) {
@@ -1870,12 +1870,12 @@ void CHud::Draw() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
 
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
                    (void *)rwALPHATESTFUNCTIONGREATER);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
 
   // HUD Aspect and HUD Scale (CSprite2d::SetHudAnchor): each element is scaled
   // around the corner, edge or middle it's placed from, in the 4:3 box or at
@@ -2113,7 +2113,7 @@ void CHud::DrawMissionTitle() {
       m_ZoneState = ZONE_OFF;
       m_ZoneFadeTimer = 0;
 
-      SetHelpMessage(NULL, true, false, false);
+      SetHelpMessage(nullptr, true, false, false);
     } else {
       CFont::SetBackground(false, false);
 
@@ -2603,7 +2603,7 @@ void CHud::DrawCrossHairs() {
           CRGBA(255, 255, 255, 255));
     } else {
       float fSizex, fSizey;
-      RwTexture *pTexture = NULL;
+      RwTexture *pTexture = nullptr;
 
       RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
 

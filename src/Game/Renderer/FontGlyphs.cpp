@@ -50,11 +50,11 @@ static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
      false,
      {{"PirataOne-Regular.ttf", 0, 0}, {"YesevaOne-Regular.ttf", 0, 0}}},
     // the subtitle face: Jost, a Futura of its own
-    {1, 29.0f, 'H', false, {{"Jost.ttf", 800, 0}, {NULL, 0, 0}}},
+    {1, 29.0f, 'H', false, {{"Jost.ttf", 800, 0}, {nullptr, 0, 0}}},
     // Bank Gothic's capitals: Science Gothic, a revival of it
-    {0, 29.0f, 'H', true, {{"ScienceGothic.ttf", 550, 150}, {NULL, 0, 0}}},
+    {0, 29.0f, 'H', true, {{"ScienceGothic.ttf", 550, 150}, {nullptr, 0, 0}}},
     // the Pricedown-like face's lower case: Rubik's heaviest capitals
-    {1, 31.0f, 'O', true, {{"Rubik.ttf", 900, 0}, {NULL, 0, 0}}},
+    {1, 31.0f, 'O', true, {{"Rubik.ttf", 900, 0}, {nullptr, 0, 0}}},
 };
 
 // fonts.dat's widths the base fonts' advances are fitted to: the letters and
@@ -557,7 +557,7 @@ static void LoadBaseFonts(int32 face) {
                   "fonts.txd hasn't won't be drawn\n",
                   spec.Fonts[f].File);
       font.Data.clear();
-      font.Face = NULL;
+      font.Face = nullptr;
       continue;
     }
     SetVariation(font.Face, spec.Fonts[f].Weight, spec.Fonts[f].Width);
@@ -568,7 +568,7 @@ static void LoadBaseFonts(int32 face) {
                         advance) ||
         top <= 0) {
       FT_Done_Face(font.Face);
-      font.Face = NULL;
+      font.Face = nullptr;
       continue;
     }
     float unitsPerEm = font.Face->units_per_EM;
@@ -602,7 +602,7 @@ static BaseFont *FontFor(int32 face, uint32 cp, FT_UInt &index) {
     if (index)
       return &state.Fonts[f];
   }
-  return NULL;
+  return nullptr;
 }
 
 // ---------------------------------------------------------------------------
@@ -865,7 +865,7 @@ bool CFontGlyphs::Initialise() {
                 "characters won't be drawn\n");
 
   if (FT_Init_FreeType(&Library)) {
-    Library = NULL;
+    Library = nullptr;
     PortLogWarn("fonts: FreeType didn't start\n");
   } else {
     for (int32 face = 0; face < NUM_FONT_FACES; face++)
@@ -882,13 +882,13 @@ void CFontGlyphs::Shutdown() {
   for (int32 i = 0; i < FONT_MAX_PAGES; i++) {
     if (Pages[i].pRaster)
       RwRasterDestroy(Pages[i].pRaster);
-    Pages[i].pRaster = NULL;
+    Pages[i].pRaster = nullptr;
     Pages[i].Coverage.clear();
   }
   for (int32 face = 0; face < NUM_FONT_FACES; face++) {
     for (int32 f = 0; f < Faces[face].NumFonts; f++) {
       FT_Done_Face(Faces[face].Fonts[f].Face);
-      Faces[face].Fonts[f].Face = NULL;
+      Faces[face].Fonts[f].Face = nullptr;
       Faces[face].Fonts[f].Data.clear();
     }
     Faces[face].NumFonts = 0;
@@ -896,7 +896,7 @@ void CFontGlyphs::Shutdown() {
   Advances.clear();
   if (Library)
     FT_Done_FreeType(Library);
-  Library = NULL;
+  Library = nullptr;
   for (int32 t = 0; t < 2; t++) {
     Textures[t].Alpha.clear();
     for (int32 c = 0; c < 256; c++)
@@ -913,7 +913,7 @@ bool CFontGlyphs::HasCell(int32 face, uint8 cell) {
 
 bool CFontGlyphs::HasVector(int32 face, uint32 codepoint) {
   FT_UInt index;
-  return Initialised && FontFor(face, codepoint, index) != NULL;
+  return Initialised && FontFor(face, codepoint, index) != nullptr;
 }
 
 float CFontGlyphs::VectorAdvance(int32 face, uint32 codepoint) {
@@ -939,7 +939,7 @@ const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
                                    float pixelsY, float outlineX,
                                    float outlineY) {
   if (!Initialised)
-    return NULL;
+    return nullptr;
   float stepX = SizeStep(pixelsX), stepY = SizeStep(pixelsY);
   // the outline's radii in the bitmap's pixels (it's drawn scaled from the
   // size step to the screen's), in quarters of a pixel
@@ -960,7 +960,7 @@ const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
   if (found != Glyphs.end())
     return &found->second;
   if (AtlasFull)
-    return NULL;
+    return nullptr;
 
   CFontGlyph glyph = {};
   OutlineRadiusX = quarterX / 4.0f;
@@ -972,7 +972,7 @@ const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
           : RasteriseTraced(face, (uint8)key, pixelsX, pixelsY, glyph);
   OutlineRadiusX = OutlineRadiusY = 0.0f;
   if (!placed)
-    return NULL;
+    return nullptr;
   return &Glyphs.emplace(id, glyph).first->second;
 }
 
@@ -1004,7 +1004,7 @@ void CFontGlyphs::Upload() {
 }
 
 RwRaster *CFontGlyphs::PageRaster(int32 page) {
-  return page < NumPages ? Pages[page].pRaster : NULL;
+  return page < NumPages ? Pages[page].pRaster : nullptr;
 }
 
 bool CFontGlyphs::IsFull() { return AtlasFull; }

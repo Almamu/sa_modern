@@ -244,8 +244,8 @@ void CBirds::Update() {
         float WaterZ;
 
         if (!CWaterLevel::GetWaterLevelNoWaves(CreationCoors.x, CreationCoors.y,
-                                               CreationCoors.z, &WaterZ, NULL,
-                                               NULL) ||
+                                               CreationCoors.z, &WaterZ,
+                                               nullptr, nullptr) ||
             WaterZ + 4.0f < CreationZ) {
           CVector FlightTarget = CamPosn;
           CVector InFront = TheCamera.GetMatrix().GetForward();

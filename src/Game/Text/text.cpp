@@ -113,7 +113,7 @@ bool8 CKeyArray::Load(const UInt32 Bytes, s_native FileId,
 void CKeyArray::Unload() {
   if (pBuffer) {
     delete[] pBuffer;
-    pBuffer = NULL;
+    pBuffer = nullptr;
   }
 
   Count = 0;
@@ -132,9 +132,9 @@ char *CKeyArray::Search(const Char *pSearchKey, Bool8 *bFoundTheText) {
   UInt32 hash_key = CKeyGen::GetUppercaseKey(pSearchKey);
   CKeyEntry *pFound = BinarySearch(hash_key, pBuffer, 0, Count - 1);
 
-  if (pFound == NULL) {
+  if (pFound == nullptr) {
     *bFoundTheText = false;
-    return NULL;
+    return nullptr;
   }
 
   *bFoundTheText = true;
@@ -157,7 +157,7 @@ CKeyEntry *CKeyArray::BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer,
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool8 CData::Load(const UInt32 Bytes, s_native FileId, UInt32 *pNumCharsRead,
@@ -187,7 +187,7 @@ bool8 CData::Load(const UInt32 Bytes, s_native FileId, UInt32 *pNumCharsRead,
 void CData::Unload() {
   if (pBuffer) {
     delete[] pBuffer;
-    pBuffer = NULL;
+    pBuffer = nullptr;
   }
 
   Count = 0;
@@ -451,8 +451,8 @@ static void CopyBigMessagesOutOfMissionText(char *pMissionText,
 
       for (Int32 Which = 0; Which < 2; Which++) {
         char *pText = *ppText[Which];
-        if (pText != NULL && pMissionText != NULL && pText >= pMissionText &&
-            pText < pMissionText + MissionTextSize) {
+        if (pText != nullptr && pMissionText != nullptr &&
+            pText >= pMissionText && pText < pMissionText + MissionTextSize) {
           CMessages::GxtStringCopy(KeptBigMessageText[Row][Slot][Which], pText,
                                    MAX_MESSAGE_LENGTH);
           *ppText[Which] = KeptBigMessageText[Row][Slot][Which];

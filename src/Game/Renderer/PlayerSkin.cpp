@@ -69,10 +69,10 @@ RwTexture *CPlayerSkin::GetSkinTexture(const char *pName) {
 
   CTxdStore::PushCurrentTxd();
   CTxdStore::SetCurrentTxd(m_txdSlot);
-  pTexture = RwTextureRead(pName, NULL);
+  pTexture = RwTextureRead(pName, nullptr);
   CTxdStore::PopCurrentTxd();
 
-  if (pTexture == NULL) {
+  if (pTexture == nullptr) {
     if (!strcmp(pName, "$$\"\"") || pName[0] == '\0')
       sprintf(gString, "models\\generic\\player.bmp"); // PC passed pName too,
                                                        // unused by the format
@@ -80,7 +80,7 @@ RwTexture *CPlayerSkin::GetSkinTexture(const char *pName) {
       sprintf(gString, "skins\\%s.bmp", pName);
 
     pImage = RtBMPImageRead(gString);
-    if (pImage != NULL) {
+    if (pImage != nullptr) {
       RwImageFindRasterFormat(pImage, rwRASTERTYPETEXTURE, &width, &height,
                               &depth, &flags);
       pRaster = RwRasterCreate(width, height, depth, flags);

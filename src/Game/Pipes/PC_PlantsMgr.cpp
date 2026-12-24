@@ -56,22 +56,26 @@
 uint16 CPlantMgr::m_scanCode = 0;
 CRGBA CPlantMgr::m_AmbientColor(255, 255, 255, 255);
 float CPlantMgr::ms_fLocTriRange = PLANTMGR_LOCTRI_RANGE;
-CPlantLocTri *CPlantMgr::m_UnusedLocTriListHead = NULL;
-CPlantLocTri *CPlantMgr::m_CloseLocTriListHead[NUM_PLANT_SLOTS] = {NULL};
+CPlantLocTri *CPlantMgr::m_UnusedLocTriListHead = nullptr;
+CPlantLocTri *CPlantMgr::m_CloseLocTriListHead[NUM_PLANT_SLOTS] = {nullptr};
 CPlantLocTri CPlantMgr::m_LocTrisTab[MAX_NUM_PLANT_LOCTRIS];
-CPlantColEntEntry *CPlantMgr::m_UnusedColEntListHead = NULL;
-CPlantColEntEntry *CPlantMgr::m_CloseColEntListHead = NULL;
+CPlantColEntEntry *CPlantMgr::m_UnusedColEntListHead = nullptr;
+CPlantColEntEntry *CPlantMgr::m_CloseColEntListHead = nullptr;
 CPlantColEntEntry CPlantMgr::m_ColEntCacheTab[MAX_NUM_PLANT_COLENTRIES];
-RwTexture *CPlantMgr::PC_PlantTextureTab0[NUM_PLANT_TEXTURES_PER_SET] = {NULL};
-RwTexture *CPlantMgr::PC_PlantTextureTab1[NUM_PLANT_TEXTURES_PER_SET] = {NULL};
-RwTexture *CPlantMgr::PC_PlantTextureTab2[NUM_PLANT_TEXTURES_PER_SET] = {NULL};
-RwTexture *CPlantMgr::PC_PlantTextureTab3[NUM_PLANT_TEXTURES_PER_SET] = {NULL};
-RwTexture **CPlantMgr::PC_PlantSlotTextureTab[NUM_PLANT_SLOTS] = {NULL};
-RpAtomic *CPlantMgr::PC_PlantModelsTab0[NUM_PLANT_MODELS_PER_SET] = {NULL};
-RpAtomic *CPlantMgr::PC_PlantModelsTab1[NUM_PLANT_MODELS_PER_SET] = {NULL};
-RpAtomic *CPlantMgr::PC_PlantModelsTab2[NUM_PLANT_MODELS_PER_SET] = {NULL};
-RpAtomic *CPlantMgr::PC_PlantModelsTab3[NUM_PLANT_MODELS_PER_SET] = {NULL};
-RpAtomic **CPlantMgr::PC_PlantModelSlotTab[NUM_PLANT_SLOTS] = {NULL};
+RwTexture *CPlantMgr::PC_PlantTextureTab0[NUM_PLANT_TEXTURES_PER_SET] = {
+    nullptr};
+RwTexture *CPlantMgr::PC_PlantTextureTab1[NUM_PLANT_TEXTURES_PER_SET] = {
+    nullptr};
+RwTexture *CPlantMgr::PC_PlantTextureTab2[NUM_PLANT_TEXTURES_PER_SET] = {
+    nullptr};
+RwTexture *CPlantMgr::PC_PlantTextureTab3[NUM_PLANT_TEXTURES_PER_SET] = {
+    nullptr};
+RwTexture **CPlantMgr::PC_PlantSlotTextureTab[NUM_PLANT_SLOTS] = {nullptr};
+RpAtomic *CPlantMgr::PC_PlantModelsTab0[NUM_PLANT_MODELS_PER_SET] = {nullptr};
+RpAtomic *CPlantMgr::PC_PlantModelsTab1[NUM_PLANT_MODELS_PER_SET] = {nullptr};
+RpAtomic *CPlantMgr::PC_PlantModelsTab2[NUM_PLANT_MODELS_PER_SET] = {nullptr};
+RpAtomic *CPlantMgr::PC_PlantModelsTab3[NUM_PLANT_MODELS_PER_SET] = {nullptr};
+RpAtomic **CPlantMgr::PC_PlantModelSlotTab[NUM_PLANT_SLOTS] = {nullptr};
 
 #define SAFE_DESTROY_ATOMIC(a)                                                 \
   if (a) {                                                                     \
@@ -332,7 +336,7 @@ void CPlantMgr::Render() {
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
                    (void *)rwALPHATESTFUNCTIONALWAYS);
 
@@ -410,7 +414,7 @@ void CPlantMgr::Render() {
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
                    (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
 }
 
 static float _CalcDistanceSqrToEntity(CEntity *pEntity, const CVector &pos) {
@@ -521,7 +525,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos,
               if (pBaseModelInfo->GetModelType() == MI_TYPE_ATOMIC)
                 pAtomicModelInfo = (CAtomicModelInfo *)pBaseModelInfo;
               else
-                pAtomicModelInfo = NULL;
+                pAtomicModelInfo = nullptr;
 
               if (pAtomicModelInfo && pAtomicModelInfo->GetIsPlantFriendly()) {
                 CPlantColEntEntry *pEntry =
@@ -553,7 +557,7 @@ CPlantColEntEntry *CPlantMgr::_ColEntityCache_FindInCache(CEntity *pEntity) {
       return pEntry;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CPlantColEntEntry *CPlantMgr::_ColEntityCache_Add(CEntity *pEntity,
@@ -575,7 +579,7 @@ CPlantColEntEntry *CPlantMgr::_ColEntityCache_Add(CEntity *pEntity,
       return pEntry;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CPlantMgr::_ColEntityCache_Remove(CEntity *pEntity) {
@@ -693,13 +697,13 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(
                             pLocTri->m_Center,
                             ms_fLocTriRange * ms_fLocTriRange)) {
         pLocTri->Release();
-        pEntry->m_LocTriArray[i] = NULL;
+        pEntry->m_LocTriArray[i] = nullptr;
       } else if (!_IsLocTriInObjectRange(camPos, pLocTri)) {
         // #5777: out of PC's range, its procedural objects go as on PC, and it
         // stays for its plants only
         if (!pLocTri->m_createsPlants) {
           pLocTri->Release();
-          pEntry->m_LocTriArray[i] = NULL;
+          pEntry->m_LocTriArray[i] = nullptr;
         } else if (pLocTri->m_createdObjects) {
           g_procObjMan.ProcessTriangleRemoved(pLocTri);
           pLocTri->m_createdObjects = false;
@@ -769,13 +773,13 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(
             // #5777: no plants on it after all (Add found none), so nothing to
             // have it for yet
             pLocTri->Release();
-            pEntry->m_LocTriArray[i] = NULL;
+            pEntry->m_LocTriArray[i] = nullptr;
           } else if (pLocTri->m_createsObjects && inObjectRange) {
             if (g_procObjMan.ProcessTriangleAdded(pLocTri)) {
               pLocTri->m_createdObjects = true;
             } else if (!pLocTri->m_createsPlants) {
               pLocTri->Release();
-              pEntry->m_LocTriArray[i] = NULL;
+              pEntry->m_LocTriArray[i] = nullptr;
             }
           }
         }
@@ -813,16 +817,16 @@ CPlantLocTri *CPlantMgr::MoveLocTriToList(CPlantLocTri **ppCurrentList,
   if (!pTri->m_pPrevTri) {
     *ppCurrentList = pTri->m_pNextTri;
     if (*ppCurrentList)
-      (*ppCurrentList)->m_pPrevTri = NULL;
+      (*ppCurrentList)->m_pPrevTri = nullptr;
   } else if (!pTri->m_pNextTri) {
-    pTri->m_pPrevTri->m_pNextTri = NULL;
+    pTri->m_pPrevTri->m_pNextTri = nullptr;
   } else {
     pTri->m_pNextTri->m_pPrevTri = pTri->m_pPrevTri;
     pTri->m_pPrevTri->m_pNextTri = pTri->m_pNextTri;
   }
 
   pTri->m_pNextTri = *ppNewList;
-  pTri->m_pPrevTri = NULL;
+  pTri->m_pPrevTri = nullptr;
   *ppNewList = pTri;
 
   if (pTri->m_pNextTri)
@@ -838,16 +842,16 @@ CPlantMgr::MoveColEntToList(CPlantColEntEntry **ppCurrentList,
   if (!pEntry->m_pPrevEntry) {
     *ppCurrentList = pEntry->m_pNextEntry;
     if (*ppCurrentList)
-      (*ppCurrentList)->m_pPrevEntry = NULL;
+      (*ppCurrentList)->m_pPrevEntry = nullptr;
   } else if (!pEntry->m_pNextEntry) {
-    pEntry->m_pPrevEntry->m_pNextEntry = NULL;
+    pEntry->m_pPrevEntry->m_pNextEntry = nullptr;
   } else {
     pEntry->m_pNextEntry->m_pPrevEntry = pEntry->m_pPrevEntry;
     pEntry->m_pPrevEntry->m_pNextEntry = pEntry->m_pNextEntry;
   }
 
   pEntry->m_pNextEntry = *ppNewList;
-  pEntry->m_pPrevEntry = NULL;
+  pEntry->m_pPrevEntry = nullptr;
   *ppNewList = pEntry;
 
   if (pEntry->m_pNextEntry)
@@ -953,7 +957,7 @@ CPlantLocTri *CPlantLocTri::Add(const RwV3d &v1, const RwV3d &v2,
       return this;
     }
 
-    return NULL;
+    return nullptr;
   }
 }
 
@@ -998,7 +1002,7 @@ CPlantColEntEntry *CPlantColEntEntry::AddEntry(CEntity *pEntity) {
           numTris * sizeof(CPlantLocTri *), 0);
 
       for (int32 i = 0; i < numTris; i++)
-        m_LocTriArray[i] = NULL;
+        m_LocTriArray[i] = nullptr;
 
       CPlantMgr::MoveColEntToList(&CPlantMgr::m_UnusedColEntListHead,
                                   &CPlantMgr::m_CloseColEntListHead, this);
@@ -1006,7 +1010,7 @@ CPlantColEntEntry *CPlantColEntEntry::AddEntry(CEntity *pEntity) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CPlantColEntEntry::ReleaseEntry() {
@@ -1018,13 +1022,13 @@ void CPlantColEntEntry::ReleaseEntry() {
     }
 
     CMemoryMgr::Free(m_LocTriArray);
-    m_LocTriArray = NULL;
+    m_LocTriArray = nullptr;
     m_nNumTris = 0;
   }
 
   if (m_pEntity) {
     CLEAN_UP_REFERENCE(m_pEntity, &m_pEntity);
-    m_pEntity = NULL;
+    m_pEntity = nullptr;
   }
 
   CPlantMgr::MoveColEntToList(&CPlantMgr::m_CloseColEntListHead,

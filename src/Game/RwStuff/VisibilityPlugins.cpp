@@ -39,7 +39,7 @@
 #define rwID_VISIBILITYCLUMP 0x0253F201
 #define rwID_VISIBILITYFRAME 0x0253F202
 
-typedef RwBool (*ClumpVisibilityCallback)(RpClump *);
+using ClumpVisibilityCallback = RwBool (*)(RpClump *);
 
 struct AtomicVisibilityPlugin {
   int16 m_modelId;
@@ -214,8 +214,8 @@ InsertIntoAlphaEntityList(CLinkList<CVisibilityPlugins::AlphaObjectInfo> &list,
   }
   CLink<CVisibilityPlugins::AlphaObjectInfo> *pNewLink = list.InsertBefore(
       low < NumAlphaEntityOrder ? AlphaEntityOrder[low] : list.GetLast(), info);
-  if (pNewLink == NULL)
-    return NULL;
+  if (pNewLink == nullptr)
+    return nullptr;
   memmove(&AlphaEntityOrder[low + 1], &AlphaEntityOrder[low],
           (NumAlphaEntityOrder - low) * sizeof(AlphaEntityOrder[0]));
   AlphaEntityOrder[low] = pNewLink;
@@ -368,7 +368,7 @@ int32 CVisibilityPlugins::GetModelInfoIndex(RpAtomic *pAtomic) {
 CBaseModelInfo *CVisibilityPlugins::GetModelInfo(RpAtomic *pAtomic) {
   int16 index = ATOMICPLG(pAtomic, m_modelId);
   if (index == -1)
-    return NULL;
+    return nullptr;
 
   return CModelInfo::GetModelInfo(index);
 }
@@ -973,7 +973,7 @@ RpAtomic *CVisibilityPlugins::RenderWeaponCB(RpAtomic *pAtomic) {
 
 void CVisibilityPlugins::SetAtomicRenderCallback(
     RpAtomic *pAtomic, RpAtomicCallBackRender renderCB) {
-  if (renderCB == NULL)
+  if (renderCB == nullptr)
     renderCB = AtomicDefaultRenderCallBack;
 
   RpAtomicSetRenderCallBack(pAtomic, renderCB);
@@ -1095,7 +1095,7 @@ Bool8 CVisibilityPlugins::InsertAtomicIntoSortedList(RpAtomic *pAtomic,
   info.RenderFn = RenderAtomic;
   info.dist = dist;
 
-  return m_alphaList.InsertSorted(info) != NULL;
+  return m_alphaList.InsertSorted(info) != nullptr;
 }
 
 Bool8 CVisibilityPlugins::InsertAtomicIntoBoatSortedList(RpAtomic *pAtomic,
@@ -1105,7 +1105,7 @@ Bool8 CVisibilityPlugins::InsertAtomicIntoBoatSortedList(RpAtomic *pAtomic,
   info.RenderFn = RenderAtomic;
   info.dist = dist;
 
-  return m_alphaBoatAtomicList.InsertSorted(info) != NULL;
+  return m_alphaBoatAtomicList.InsertSorted(info) != nullptr;
 }
 
 Bool8 CVisibilityPlugins::InsertEntityIntoSortedList(CEntity *pEntity,
@@ -1121,10 +1121,10 @@ Bool8 CVisibilityPlugins::InsertEntityIntoSortedList(CEntity *pEntity,
   }
 
   if (pEntity->m_nFlags.bUnderwater)
-    return m_alphaUnderwaterEntityList.InsertSorted(info) != NULL;
+    return m_alphaUnderwaterEntityList.InsertSorted(info) != nullptr;
 
   return InsertIntoAlphaEntityList(m_alphaEntityList, info) !=
-         NULL; // #5827: PC's InsertSorted
+         nullptr; // #5827: PC's InsertSorted
 }
 
 Bool8 CVisibilityPlugins::InsertEntityIntoUnderwaterList(CEntity *pEntity,
@@ -1134,7 +1134,7 @@ Bool8 CVisibilityPlugins::InsertEntityIntoUnderwaterList(CEntity *pEntity,
   info.RenderFn = RenderEntity;
   info.dist = dist;
 
-  return m_alphaUnderwaterEntityList.InsertSorted(info) != NULL;
+  return m_alphaUnderwaterEntityList.InsertSorted(info) != nullptr;
 }
 
 Bool8 CVisibilityPlugins::InsertObjectIntoSortedList(void *pObj, float dist,
@@ -1145,7 +1145,7 @@ Bool8 CVisibilityPlugins::InsertObjectIntoSortedList(void *pObj, float dist,
   info.dist = dist;
 
   return InsertIntoAlphaEntityList(m_alphaEntityList, info) !=
-         NULL; // #5827: PC's InsertSorted
+         nullptr; // #5827: PC's InsertSorted
 }
 
 Bool8 CVisibilityPlugins::InsertAtomicIntoReallyDrawLastList(RpAtomic *pAtomic,
@@ -1155,7 +1155,7 @@ Bool8 CVisibilityPlugins::InsertAtomicIntoReallyDrawLastList(RpAtomic *pAtomic,
   info.RenderFn = RenderAtomic;
   info.dist = dist;
 
-  return m_alphaReallyDrawLastList.InsertSorted(info) != NULL;
+  return m_alphaReallyDrawLastList.InsertSorted(info) != nullptr;
 }
 
 Bool8 CVisibilityPlugins::InsertEntityIntoReallyDrawLastList(CEntity *pEntity,
@@ -1165,7 +1165,7 @@ Bool8 CVisibilityPlugins::InsertEntityIntoReallyDrawLastList(CEntity *pEntity,
   info.RenderFn = RenderEntity;
   info.dist = dist;
 
-  return m_alphaReallyDrawLastList.InsertSorted(info) != NULL;
+  return m_alphaReallyDrawLastList.InsertSorted(info) != nullptr;
 }
 
 void CVisibilityPlugins::RenderAlphaAtomics() {
@@ -1194,7 +1194,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
   if (pEntity->m_nFlags.bDistanceFade) {
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
 
     bool bResetColours;
     int32 alpha = CalculateFadingAtomicAlpha(pModelInfo, pEntity, dist);
@@ -1252,7 +1252,7 @@ void CVisibilityPlugins::RenderFadingUnderwaterEntities() {
 }
 
 void CVisibilityPlugins::RenderReallyDrawLastObjects() {
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);

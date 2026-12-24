@@ -20,7 +20,7 @@ CPool<TxdDef, TxdDef> *CTxdStore::ms_pTxdPool;
 static int16 gSpecialSlots[NUM_TXD_SPECIAL_SLOTS];
 
 void *TxdParentConstructor(void *pTxd, RwInt32 offset, RwInt32 size) {
-  *(RwTexDictionary **)((RwUInt8 *)pTxd + ms_txdPluginOffset) = NULL;
+  *(RwTexDictionary **)((RwUInt8 *)pTxd + ms_txdPluginOffset) = nullptr;
   return pTxd;
 }
 
@@ -38,7 +38,7 @@ void *TxdParentCopyConstructor(void *pDestTxd, const void *pSrcTxd,
 RwTexture *TxdStoreLoadCB(const char *pTexname, const char *pMaskName);
 
 void CTxdStore::Initialise() {
-  if (ms_pTxdPool == NULL)
+  if (ms_pTxdPool == nullptr)
     ms_pTxdPool = new CPool<TxdDef, TxdDef>(TXDSTORE_SIZE, "TexDictionary");
 
   for (int32 i = 0; i < NUM_TXD_SPECIAL_SLOTS; i++)
@@ -71,7 +71,7 @@ void CTxdStore::GameShutdown() {
 int32 CTxdStore::AddTxdSlot(const char *pName) {
   TxdDef *pTxdDef = ms_pTxdPool->New();
 
-  pTxdDef->pTxd = NULL;
+  pTxdDef->pTxd = nullptr;
   pTxdDef->refCount = 0;
   pTxdDef->parentId = -1;
 
@@ -140,7 +140,7 @@ bool CTxdStore::LoadTxd(int32 index, const char *pFilename) {
   // the game's own loose TXDs (the HUD, fonts, menus, particles...), which it
   // can't go on without
   pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path);
-  if (pStream == NULL) {
+  if (pStream == nullptr) {
     char text[512];
     snprintf(text, sizeof(text),
              "The game's texture file %s can't be opened (is it "
@@ -152,7 +152,7 @@ bool CTxdStore::LoadTxd(int32 index, const char *pFilename) {
 
   bool bResult = LoadTxd(index, pStream);
 
-  RwStreamClose(pStream, NULL);
+  RwStreamClose(pStream, nullptr);
 
   return bResult;
 }
@@ -171,13 +171,13 @@ void CTxdStore::SetupTxdParent(int32 index) {
 bool CTxdStore::LoadTxd(int32 index, RwStream *pStream) {
   TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
 
-  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, NULL, NULL)) {
+  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr)) {
     pTxdDef->pTxd = RwTexDictionaryGtaStreamRead(pStream);
 
     if (pTxdDef->pTxd)
       SetupTxdParent(index);
 
-    return pTxdDef->pTxd != NULL;
+    return pTxdDef->pTxd != nullptr;
   }
 
   return false;
@@ -186,10 +186,10 @@ bool CTxdStore::LoadTxd(int32 index, RwStream *pStream) {
 bool CTxdStore::StartLoadTxd(int32 index, RwStream *pStream) {
   TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
 
-  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, NULL, NULL)) {
+  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr)) {
     pTxdDef->pTxd = RwTexDictionaryGtaStreamRead1(pStream);
 
-    return pTxdDef->pTxd != NULL;
+    return pTxdDef->pTxd != nullptr;
   }
 
   return false;
@@ -203,7 +203,7 @@ bool CTxdStore::FinishLoadTxd(int32 index, RwStream *pStream) {
   if (pTxdDef->pTxd)
     SetupTxdParent(index);
 
-  return pTxdDef->pTxd != NULL;
+  return pTxdDef->pTxd != nullptr;
 }
 
 // Ours (#5711, #5712): an empty dictionary in place of a TXD the streaming gave
@@ -238,14 +238,14 @@ void CTxdStore::RemoveTxd(int32 index) {
 
   if (pTxdDef->pTxd) {
     RwTexDictionaryForAllTextures(pTxdDef->pTxd,
-                                  RemoveIfRefCountIsGreaterThanOne, NULL);
+                                  RemoveIfRefCountIsGreaterThanOne, nullptr);
     RwTexDictionaryDestroy(pTxdDef->pTxd);
   }
 
   if (pTxdDef->parentId != -1)
     RemoveRef(pTxdDef->parentId);
 
-  pTxdDef->pTxd = NULL;
+  pTxdDef->pTxd = nullptr;
 }
 
 void CTxdStore::SetCurrentTxd(int32 index) {
@@ -260,7 +260,7 @@ void CTxdStore::PushCurrentTxd() {
 
 void CTxdStore::PopCurrentTxd() {
   RwTexDictionarySetCurrent(ms_pStoredTxd);
-  ms_pStoredTxd = NULL;
+  ms_pStoredTxd = nullptr;
 }
 
 void CTxdStore::AddRef(int32 index) {
@@ -301,7 +301,7 @@ RwTexDictionary *CTxdStore::GetTxdParent(RwTexDictionary *pTxd) {
 }
 
 RwTexture *TxdStoreLoadCB(const char *pTexname, const char *pMaskName) {
-  return NULL;
+  return nullptr;
 }
 
 RwTexture *CTxdStore::TxdStoreFindCB(const char *pTexname) {
@@ -323,5 +323,5 @@ RwTexture *CTxdStore::TxdStoreFindCB(const char *pTexname) {
     pCurrent = GetTxdParent(pCurrent);
   }
 
-  return NULL;
+  return nullptr;
 }
