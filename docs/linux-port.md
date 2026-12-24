@@ -1201,7 +1201,10 @@ nix-shell nix/linux-port-shell.nix --run 'cmake -S port/linux -B build/linux -DG
   bit order (widened where the device doesn't sample them), L8 and LA88 through a swizzle, DXT1/1A/3/5 as BC1 RGB, BC1
   RGBA, BC2 and BC3 (decompressed by `DXTTextureSwizzler` where BC isn't sampled). Samplers are GL's texture parameters
   (wrap, `MM_*` mip filter, anisotropy 2 or 4). Render targets keep their colour in `GENERAL`, sampled there, with a
-  barrier before a texture drawn into is sampled.
+  barrier before a texture drawn into is sampled. The multisampled back buffer (PC's Antialiasing) is the exception:
+  drawn in `COLOR_ATTACHMENT_OPTIMAL` and resolved from `TRANSFER_SRC_OPTIMAL`, because in `GENERAL` RADV keeps a
+  multisampled image's colour compression (FMASK) off and every blend reads and writes all of a pixel's samples (#5826:
+  a screen-covering blended layer at 2560x1440, 4x and 16-bit targets, 0.46 ms in `GENERAL`, 0.12 ms out of it).
 - **Glue:** `glue/rwmbr_os.cpp` is what both backends share (OS layer, start-up, the back buffer's size, screenshots'
   frames, the gamma table, vsync); `glue/rwmbr_gl.cpp` is GL's context, back buffer and swap; Vulkan's are in
   `RQVKDevice.cpp`. `RQCaps` and `RQMaxBones` are `rq/RenderQueue.cpp`'s, set by each backend's `rqInit`.
