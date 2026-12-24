@@ -139,7 +139,9 @@ CBaseModelInfo *CModelInfo::GetModelInfo(const char *pName, int32 *pIndex) {
     }
   }
 
-  for (int32 i = ms_lastPositionSearched; i >= 0; i--) {
+  // ms_lastPositionSearched is always an index the loop above returned
+  for (int32 i = MIN(ms_lastPositionSearched, NUM_MODEL_INFOS - 1); i >= 0;
+       i--) {
     pModel = ms_modelInfoPtrs[i];
 
     if (pModel && pModel->GetHashKey() == hashKey) {

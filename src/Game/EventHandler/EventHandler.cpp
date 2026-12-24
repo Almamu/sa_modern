@@ -2243,11 +2243,13 @@ void CEventHandler::ComputeDamageResponse(CEvent *pEvent, CTask *pTaskActive,
         pEventDamage->ComputeDamageAnim(m_pPed, false);
       }
 
-      // original bug: pInflictorPed is NULL if the gas didn't come from a ped
+      // pInflictorPed is NULL if the gas didn't come from a ped: PC
+      // dereferenced it; such gas chokes as a ped's does
       if ((eWeaponUsed == WEAPONTYPE_SPRAYCAN ||
            eWeaponUsed == WEAPONTYPE_EXTINGUISHER ||
            eWeaponUsed == WEAPONTYPE_TEARGAS) &&
-          (!pInflictorPed->GetPedIntelligence()->GetTaskUseGun() ||
+          (!pInflictorPed ||
+           !pInflictorPed->GetPedIntelligence()->GetTaskUseGun() ||
            pInflictorPed->GetPedIntelligence()
                    ->GetTaskUseGun()
                    ->GetCurrentCommand() != GCOMMAND_PISTOLWHIP)) {
@@ -3452,6 +3454,8 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent,
                            WEAPONTYPE_EXPLOSION, iDir, 0, NULL, false, false);
     pEventKnockOffBike = &event;
   }
+  if (pEventKnockOffBike == NULL) // only those two events come here
+    return;
 
   CVehicle *pVehicle = (CVehicle *)pEventKnockOffBike->GetVehicle();
   const int iDownTime = pEventKnockOffBike->GetDownTime();
@@ -3570,6 +3574,10 @@ void CEventHandler::ComputeGunAimedAtResponse(CEvent *pEvent,
   if (m_pPed->IsPlayer()) {
     return;
   }
+  // the event affects a ped only while its aggressor exists (AffectsPed); one
+  // cleared since gets no response, where PC dereferenced it in most of them
+  if (pAggressorPed == NULL)
+    return;
 
   if (pTaskActive) {
     if (pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_FLEE_ENTITY ||

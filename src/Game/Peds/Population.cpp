@@ -1138,7 +1138,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
                           const CVector &vecPosition, bool bGiveDefaultTask) {
   CPed *pPed;
   Int32 RandomInt;
-  eWeaponType weaponType;
+  eWeaponType weaponType = WEAPONTYPE_UNARMED;
 
   switch (PedType) {
   case PEDTYPE_CIVMALE:
@@ -2939,6 +2939,8 @@ Int32 CLoadedCarGroup::PickVariedCar() {
   }
   // the float sum's rounding: the last that could be picked
   for (C = Num - 1; C >= 0; C--) {
+    // C runs from Num - 1 down to 0, inside aWeights
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     if (aWeights[C] > 0.0f)
       return aMembers[C];
   }

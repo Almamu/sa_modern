@@ -326,8 +326,9 @@ void CPedGroupMembership::AppointNewLeader() {
 
 void CPedGroupMembership::RemoveMember(const int iSlot) {
   CPed *pPed = m_pMembers[iSlot];
-  if (pPed)
-    CLEAN_UP_REFERENCE(pPed, (CEntity **)&m_pMembers[iSlot]);
+  if (pPed == NULL) // an empty slot: PC went on to dereference it
+    return;
+  CLEAN_UP_REFERENCE(pPed, (CEntity **)&m_pMembers[iSlot]);
 
   if (!m_pMembers[iSlot]->IsPlayer()) {
     if (m_pMembers[iSlot]->m_nPedFlags.bClearRadarBlipOnDeath) {

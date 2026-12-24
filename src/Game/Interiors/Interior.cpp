@@ -916,11 +916,10 @@ void Interior_c::SetCornerTiles(int32 wallId, int32 size, int32 status,
   }
 }
 
-// Equivalent, and not in #ifdef NONMATCHING, as other functions here inline it.
-// Right but for one byte: this has [eax + ecx + 0x68], and the original [ecx +
-// eax + 0x68].
+// a box is at most MAX_INTERIOR_TILES wide and deep (m_tiles' size)
 int32 Interior_c::GetTileStatus(int32 x, int32 y) {
-  if (x >= m_box->m_width || y >= m_box->m_depth || x < 0 || y < 0)
+  if (x >= m_box->m_width || y >= m_box->m_depth || x < 0 || y < 0 ||
+      x >= MAX_INTERIOR_TILES || y >= MAX_INTERIOR_TILES)
     return 1;
 
   return m_tiles[x][y];
