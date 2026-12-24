@@ -81,13 +81,15 @@ they're binaries, and large. Their DLLs go next to `gta_sa.exe`, and the release
 | D3DX9 (Microsoft.DXSDK.D3DX 9.29.952.8, the June 2010 DirectX SDK's) | https://api.nuget.org/v3-flatcontainer/microsoft.dxsdk.d3dx/9.29.952.8/microsoft.dxsdk.d3dx.9.29.952.8.nupkg (signed by Microsoft) | `ead0906ae8a26c18a7525da7490127a2110f7c58f18293738283e30e97c6ea4b` | Microsoft's (the DLL may be distributed with an application) | RenderWare's D3D9 driver: `D3DXAssembleShader` and six matrix and vector functions; its headers, `d3dx9.lib` and `D3DX9_43.dll` |
 | OpenAL Soft 1.25.2 | https://openal-soft.org/openal-binaries/openal-soft-1.25.2-bin.zip (the GitHub release's file) | `67a0c4b800bd860c93c04f38caf8cbe4875f9c84700ac430efc451f70e265434` | LGPL-2.1-or-later (`COPYING`, `LICENSE-pffft`) | the audio device, `port/linux/audio/dsound_openal.cpp`; `soft_oal.dll` kept as `OpenAL32.dll` |
 | SDL 2.32.10, development package for Visual C++ (libsdl.org's release) | https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip (the GitHub release's file) | `af347939395a58b365846aaea27391e69f9ec9d4dd650d6ac40802159b418a6e` | zlib (`LICENSE.txt`) | the pads: SDL's game controllers, `port/linux/platform/pads_sdl2.cpp` (the ports' too); its headers, `SDL2.lib` and `SDL2.dll`, delay-loaded |
-| FFmpeg 8.1.4, x64 (BtbN's FFmpeg-Builds, LGPL shared, the 2026-12-02 autobuild) | https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-12-02-15-56/ffmpeg-n8.1.4-win64-lgpl-shared-8.1.zip | `0bb240b7edbdc115c647ae84164180412c0efa47fadffd2ba4ab70119f7d8bbd` | LGPL-3.0-or-later | the user tracks, `port/linux/audio/usertracks_ffmpeg.cpp`: avformat, avcodec, avutil, swresample |
+| FFmpeg 8.1.3, x64 (libFFmpeg-lite.lgpl2.native 8.1.3 on nuget.org: Nicolas Noble's MinGW build for PCSX-Redux, LGPL shared) | https://api.nuget.org/v3-flatcontainer/libffmpeg-lite.lgpl2.native/8.1.3/libffmpeg-lite.lgpl2.native.8.1.3.nupkg | `bda6aeb4af3239cfa3780755c42da6d4b945cae68bffb45cb2d1cda2559280f8` | LGPL-2.1-or-later (the package has no licence file: FFmpeg 8.1.3's `LICENSE.md` and `COPYING.LGPLv2.1` are in `ide/vs2025/licences/ffmpeg-x64/`); `libwinpthread-1.dll`, MinGW-w64 8.0.0's, MIT-style (`winpthreads-COPYING` there) | the user tracks, `port/linux/audio/usertracks_ffmpeg.cpp`: avformat, avcodec, avutil, swresample, and `libwinpthread-1.dll`, which avcodec and avutil load |
 | FFmpeg 6.0, x86 (sudo-nautilus/FFmpeg-Builds-Win32: BtbN's scripts for 32-bit Windows, LGPL shared, built 2023-05-29) | https://github.com/sudo-nautilus/FFmpeg-Builds-Win32/releases/download/latest/ffmpeg-n6.0-latest-win32-lgpl-shared-6.0.zip | `acb272b24862f938aebcca6c8e51b9739ea619e96cba5da89b831b1e64442552` | LGPL-3.0-or-later | the same, for x86: BtbN publishes no 32-bit Windows build |
 
-BtbN keeps an autobuild for a limited time, and the 32-bit repository's `latest` is the only release it still has: a
-download that has gone (or changed: the sha256 is checked) stops the build with its URL. Then move the pin to another
-build of the same libraries (the user tracks use FFmpeg's API since 5.1) and update `ide/vs2025/windows-libs.targets`
-and this table.
+nuget.org never deletes a package version (an owner can only unlist one, and its download URL keeps working), so
+x64's pin stays put. It was BtbN's FFmpeg-Builds until 2026-12-24, when the 2026-12-02 autobuild it pinned had gone:
+BtbN keeps the last 14 daily builds and each month's last build for two years, nothing for good. The 32-bit
+repository's `latest` is the only release it still has, a tag that could be moved: a download that has gone (or
+changed: the sha256 is checked) stops the build with its URL. Then move the pin to another build of the same libraries
+(the user tracks use FFmpeg's API since 5.1) and update `ide/vs2025/windows-libs.targets` and this table.
 
 Nothing proprietary is used to build any more (2026-12-07): until then `deps/` (the toolchain zip) had VS.NET 2002's C
 runtime and `rc.exe`, the Platform SDK, the DirectX 9.0b, QuickTime 6, Windows Media Format 9, Ogg Vorbis and EAX

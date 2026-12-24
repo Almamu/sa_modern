@@ -1002,6 +1002,7 @@
     <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x64\bin\avcodec-62.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x64\bin\avutil-60.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x64\bin\swresample-6.dll" />
+    <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x64\bin\libwinpthread-1.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\sdl2\bin\x64\SDL2.dll" />
   </ItemGroup>
   <!-- the renderers (#4688): PC's D3D9 set (its units above, d3d9_), RWMBR's (rwmbr, rq_gles2, rq_vulkan: mbr_), and the
