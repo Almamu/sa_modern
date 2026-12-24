@@ -152,8 +152,8 @@ public:
     static GxtChar *GetSlotSaveDate(int);
     static bool FileIsLoading();
     static float GetPercentageOfFileLoaded();
-    // `gta_sa --save-roundtrip <save> <folder>` (SaveRoundTrip.cpp, #5854): the blocks that need no game files loaded from
-    // the save and written again into the folder, for tools/save-roundtrip.py; the exit status
+    // `gta_sa --save-roundtrip <save> <folder>` (SaveRoundTrip.cpp, #5854): the blocks that need no game files loaded
+    // from the save and written again into the folder, for tools/save-roundtrip.py; the exit status
     static int RunSaveRoundTrip(const char *pSaveFile, const char *pOutFolder);
 
 private:

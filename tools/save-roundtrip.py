@@ -11,7 +11,7 @@ PC's exe, every sa_modern release and every platform.
          tests/saves/full.txt (or --write). The blocks with the save's time or that follow the machine's streaming
          are left out (MASKED below).
   generate (the game's files and a hooked build) the reference saves, tests/saves/*.b, made by the build from a new
-         game (never a player's save): see SAVES.
+         game (never a player's save): REFERENCE_SAVES. The expectations are then written again from main's build.
 
 The game runs as the CONTRIBUTING's rules want it: a scratch HOME, XDG folders and GTASA_USER_DIR, in bwrap with no
 input devices (no /dev/input, no /run/udev), the headless build (no GPU, no window). `full` and `generate` need bwrap.
@@ -211,8 +211,8 @@ def full(args):
             run = os.path.join(work, save)
             env = scratch_env(run)
             shutil.copyfile(os.path.join(SAVES, save), os.path.join(run, "user", "GTASAsf1.b"))
-            out = os.path.join(run, "after-load.b")
-            env.update(GTASA_LOAD_SLOT="0", GTASA_SAVE_AFTER_LOAD=out)
+            out = os.path.join(run, "user", "GTASAsf8.b")  # the hook saves in slot 8
+            env.update(GTASA_LOAD_SLOT="0", GTASA_SAVE_AFTER_LOAD="1")
             found, status = run_game(exe, game, run, env, "saved after load", args.timeout)
             if not found or not os.path.exists(out):
                 print("::error::%s: not loaded and saved again (exit status %s; %s)" % (save, status, run))
@@ -242,8 +242,39 @@ def full(args):
             print("runs kept in " + work)
 
 
+# the reference saves (docs/saves.md): a new game with the scene hook's scene ($GTASA_SCENE: camera, look-at, clock,
+# weather, the player, a car), saved by the save menu's code ($GTASA_SAVE_SLOT) with $GTASA_SAVE_STATE's additions
+GROVE = "2445 -1680 22 2490 -1660 14 12 0 1 2475 -1668 13.5 270 411 2482 -1662 13.5 90 1 1"
+SKYLINE = "2330 -1560 60 1550 -1300 50 21 30 8 2475 -1668 13.5 270 0 0 0 0 0 0 0"
+REFERENCE_SAVES = {
+    "grove.b": (GROVE, ""),
+    "grove-garage-gangs-tags-stats.b": (GROVE, "garage,gangs,tags,stats"),
+    "skyline-night-stats.b": (SKYLINE, "stats"),
+}
+
+
 def generate(args):
-    sys.exit("generate: see docs/saves.md (made by hand with the scene hook so far)")
+    exe, game = os.path.abspath(args.exe), os.path.abspath(args.game)
+    work = tempfile.mkdtemp(prefix="save-generate-")
+    failed = 0
+    try:
+        for save, (scene, state) in sorted(REFERENCE_SAVES.items()):
+            run = os.path.join(work, save)
+            env = scratch_env(run)
+            env.update(GTASA_SCENE=scene, GTASA_SAVE_SLOT="0", GTASA_SCENE_SETTLE_MS="2000", GTASA_SCENE_FRAMES="60")
+            if state:
+                env["GTASA_SAVE_STATE"] = state
+            found, status = run_game(exe, game, run, env, "saved 0", args.timeout)
+            made = os.path.join(run, "user", "GTASAsf1.b")
+            if not found or not os.path.exists(made) or not checksum_ok(open(made, "rb").read()):
+                print("::error::%s: not saved (exit status %s)" % (save, status))
+                failed += 1
+                continue
+            shutil.copyfile(made, os.path.join(args.out or SAVES, save))
+            print("%s: made" % save)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return 1 if failed else 0
 
 
 def main():
@@ -254,6 +285,7 @@ def main():
     a.add_argument("--write", action="store_true", help="write the expectations instead of comparing (main's build)")
     a.add_argument("--timeout", type=float, default=600, help="seconds a game run may take (full, generate)")
     a.add_argument("--keep", action="store_true", help="keep the runs' folders (full)")
+    a.add_argument("--out", help="where generate puts the saves (default tests/saves)")
     args = a.parse_args()
     if args.mode in ("full", "generate") and not args.game:
         a.error("--game is needed")

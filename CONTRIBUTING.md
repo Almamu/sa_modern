@@ -8,8 +8,9 @@ renderers, the scripts ([README](README.md#the-scripts-mainscm-and-scriptimg)), 
 the game's code.
 
 **Matching work goes elsewhere.** Making a function byte-match the original, FAKEMATCH cleanup and the matching
-build's tools are [gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching)'s, this repository's
-upstream. Its changes reach sa_modern as merges ([below](#upstream-merges)).
+build's tools are [gtasa-windows-matching](https://github.com/Almamu/gtasa-windows-matching)'s, the decompilation this
+repository came from. sa_modern no longer merges it: a change wanted from it is ported by hand
+([below](#upstream-merges)).
 
 ## Rules
 
@@ -34,6 +35,13 @@ upstream. Its changes reach sa_modern as merges ([below](#upstream-merges)).
   one. Where none is known, give it a name that fits the code's conventions, with a comment such as `// real name
   unknown: named from its use in CFoo::Bar (was unk_8a1234)`.
 - **Saves stay PC's.** The ports read and write PC's 32-bit save format, so saves move between every build and PC's.
+  Every save made by PC 1.0 or by any sa_modern release must keep loading, and a save made now must load in them. The
+  format is checked on every build ([docs/saves.md](docs/saves.md)): the size and every member's offset of each
+  structure the save code writes whole (`src/Game/SaveLoad/SaveLayout.cpp`, written by `tools/save-layout.py`) and of
+  each value written with `sizeof` (`SAVED_SIZE`) are `static_assert`ed, and `gates` runs the save round trip
+  (`tools/save-roundtrip.py codec`) on every platform. A failing check is a broken save: put the structure or the
+  code back, never the check. A change to a Save or Load function is also checked with `tools/save-roundtrip.py full`
+  on the game's files, which compares every block.
 - **Show what changed: screenshots or a video, before and after.** Every change a player can see or feel (rendering,
   HUD and menus, camera, physics, timing, audio you can show in a capture, a mission's behaviour) carries images or a
   short video of the game before and after it, embedded in its issue and in its pull request (and in its wiki entry), so
@@ -98,15 +106,10 @@ imports or runs.
 
 ## Upstream merges
 
-gtasa-windows-matching is the `upstream` remote (`git remote add upstream git@github.com:Almamu/gtasa-windows-matching.git`).
-Its `main` is merged into sa_modern's with a merge commit, pushed over SSH (the pull request UI only squashes):
-
-```sh
-git fetch upstream && git checkout main && git merge upstream/main
-git push git@github.com:Almamu/sa_modern.git main
-```
-
-Upstream's `src/` has no fixes or port changes, which sa_modern has without switches, so a merge conflicts where
-upstream changes code sa_modern changed: keep sa_modern's fix or port form, with upstream's change carried into it.
-Upstream's matching-only files (`asm/`, `link/`, its tools and IDE projects) aren't here: a merge that adds or
-changes one is resolved by leaving it out (`git rm` it).
+sa_modern no longer merges gtasa-windows-matching (the user's decision, 2026-12-24, #5854). It owns its `src/`, which
+is formatted, moved to a modern C++ standard and cleaned of the matching code's forms here, so a merge of the matching
+code would conflict everywhere. A fix or a decompilation change wanted from gtasa-windows-matching (a function
+decompiled better, a name found) is ported by hand: a pull request of its own, like any other change, that says which
+of its pull requests or commits it takes. The split's merge (406264701, which recorded upstream's stripping without
+applying it) stays in the history, and was the only one: nothing is merged from it after it, and no `upstream` remote
+is needed.

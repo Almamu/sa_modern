@@ -199,7 +199,8 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile, const char *pOu
     if (size >= SAVE_CHECKSUM_SIZE)
         memcpy(&stored, &pSave[size - SAVE_CHECKSUM_SIZE], sizeof(stored));
     int32 starts[BLOCK_NUMBLOCKS + 1];
-    if (got != size || size < SAVE_CHECKSUM_SIZE || sum != stored || !FindBlockTags(pSave, size, ms_BlockTagName, starts))
+    if (got != size || size < SAVE_CHECKSUM_SIZE || sum != stored ||
+        !FindBlockTags(pSave, size, ms_BlockTagName, starts))
     {
         fprintf(report, "%s: not a whole save (size %d, checksum %08x, stored %08x)\n", pSaveFile, size, sum, stored);
         fclose(report);
@@ -229,8 +230,8 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile, const char *pOu
         UInt32 read = ms_WorkBufferPos;
         delete[] ms_WorkBuffer;
         ms_WorkBuffer = NULL;
-        // the last block is followed by the padding to the file's size, not by a tag: whatever GenericSave's work buffer
-        // held (PC's save loop), which nothing reads
+        // the last block is followed by the padding to the file's size, not by a tag: whatever GenericSave's work
+        // buffer held (PC's save loop), which nothing reads
         bool whole = read == (UInt32)length || (block == BLOCK_NUMBLOCKS - 1 && read <= (UInt32)length);
 
         // written again by its Save, as GenericSave writes it
