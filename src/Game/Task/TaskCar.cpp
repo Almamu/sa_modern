@@ -1,8 +1,3 @@
-// FAKEMATCH (#4979): AEUserRadioTrackManager.h is read here only for its IL:
-// with Timer.h after tag.h in the one precompiled header (#4885) this unit's
-// callers of CTimer's inlines would otherwise wait on them to the end of the
-// unit
-#include "../Audio/AEUserRadioTrackManager.h"
 #include "../Vehicles/VehicleAnimGroupData.h"
 #include <float.h>
 #include <stdio.h>
@@ -227,17 +222,6 @@ void CTaskComplexEnterCar::GetCameraStickModifier(CPed *pPed, float fCamDist,
 }
 
 // The vehicle the camera has to keep clear of, while the ped is at or in it.
-// libGTASA's rows: an early `return NULL` for each of m_pTargetVehicle and
-// GetSubTask() (1981:5, 1984:5), nSubTaskType declared at function scope
-// (1987:21), and one condition a line. PC compares the types one by one in this
-// order, which cl 13 never gives a switch (it sorts the cases into a tree), so
-// PC's is the `||` chain (fmt, 2026-11-23; was FAKEMATCH #3818, an invented
-// bAvoid flag). (rvs) libGTASA's jump table sits at 1990:2: clang puts a chain
-// it folds into a switch at its first `||`, here leading the second line at the
-// if's column. The braced return (2006:10) and the closing brace (2010:1) place
-// the rest; an r15c splice of this text gives every row. Was an RV note (fmt):
-// with the `||` at the line ends, the row was at the first one's column on the
-// if's line
 CVehicle *CTaskComplexEnterCar::GetCameraAvoidVehicle() {
   if (m_pTargetVehicle == NULL)
     return NULL;
@@ -545,42 +529,6 @@ CTask *CTaskComplexEnterCar::CreateSubTask(const int iSubTaskType, CPed *pPed) {
   return pSubTask;
 }
 
-// SecuROM patched one instruction here, `push 516h` at 63f8a8 (a `jmp` to its
-// stub in the cracked exe, tools/securom/rewritten.csv 63f8a8-63f8ad); this
-// gives our base's restored bytes for it, and the rest is cl's (#2526). (dC,
-// 2026-11-16) Matched with two invented parts (was FAKEMATCH #2862, accepted as
-// class U by the maintainer on #3296, 2026-11-20; one since (cols) below
-// untagged the if/else, so only the eight cases' tag is left, at the switch),
-// both scratch-register (round-robin) turns whose code the cross-jumper deletes
-// afterwards: the !HasAchievedDoor FINISHED as the else of an if round the rest
-// of the GO_TO_CAR_DOOR case (its pick then comes after the door-not-ready
-// FINISHED arm's, so the ALIGN case's vtable load at 63ed39 takes eax), and the
-// eight FINISHED-only cases written apart, which decides the FINISHED stub each
-// one reaches. Earlier forms (x3, rotsweep, dupetail, orret, steam2, solo37;
-// see git history): Android's early `if
-// (!p->HasAchievedDoor())` is one turn short from 63ed39 on (44 masked); the
-// bike path's own CreateNextSubTask_AfterSimpleCarAlign copy gives the pick but
-// moves pPed out of ebx (2666 bytes); any `return` for a `break` is thousands
-// of bytes off. Android's single label list for the eight cases is 2488 bytes
-// off, every grouping of them 3-300 instructions off, and Android's order 4
-// bytes (the second jump table's slots). (2862c, 2026-11-17) Nothing backed
-// drops either part. On Android's early-out form (64 bytes off): Android's 25
-// `== true`/`== false` tests, 17 compares written constant-first and
-// bSkipAlignAndGoOn declared later are all 64 or 67; `if (!ok) { FINISHED;
-// break; } else { ... }` is 64 (the arm's source position is what counts).
-// Android's one label list at each of the 12 spots in the switch is 2488-3032
-// off (0xd25 bytes against 0xfe0); Android's FALL_AND_GET_UP `return` and its
-// non-returning vehicle test, in every combination with both forms, 2488-2748.
-// Of the eight bodies, SET_PED_IN_AS_DRIVER has to be last and
-// WAIT_UNTIL_PED_OUT_CAR right before it: WAIT_UNTIL_PED_OUT_CAR ahead of
-// SET_PED_IN_AS_PASSENGER swaps the two FINISHED stubs (63eb5b, 63f89c), so the
-// current order is the only exact one of
-// 16. The whole switch in task-number order is 2024 off. A third departure was
-// untagged: the aborting switch's order. (cols, 2026-11-18) libGTASA's line
-// counts back the aborting switch's order and the HasAchievedDoor if/else (both
-// untagged, evidence where they are); the eight FINISHED-only cases stay
-// tagged: libGTASA's rows leave room for them only as Android's one label list
-// or one line per case.
 CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed) {
   CTask *pNextSubTask = NULL;
 
@@ -981,35 +929,13 @@ CTask *CTaskComplexEnterCar::CreateNextSubTask(CPed *pPed) {
       } else
         pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
       break;
-    // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-    // FAKEMATCH #2862). Android has these eight in one label list; written
-    // apart, in Android's order but with WAIT_UNTIL_PED_OUT_CAR ahead of
-    // SET_PED_IN_AS_DRIVER, for the FINISHED stub each one reaches. libGTASA's
-    // rows CONTRADICT this layout here: FALL_AND_GET_UP's CreateFirstSubTask is
-    // at TaskCar.cpp:2926 and the function's closing brace at 2949, where these
-    // 24 lines need it at 2958 or later; Android's list fits (5 lines spare),
-    // and so would the cases written apart one line each
     case CTaskTypes::TASK_NONE:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_COMPLEX_ENTER_BOAT_AS_DRIVER:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_CAR_DRIVE_TIMED:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_CAR_CLOSE_DOOR_FROM_OUTSIDE:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_CAR_SET_PED_IN_AS_PASSENGER:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_WAIT_UNTIL_PED_OUT_CAR:
-      pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
-      break;
     case CTaskTypes::TASK_SIMPLE_CAR_SET_PED_IN_AS_DRIVER:
       pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
       break;
@@ -2308,11 +2234,6 @@ CTask *CTaskComplexLeaveCar::CreateSubTask(const int iSubTaskType, CPed *pPed) {
   case CTaskTypes::TASK_SIMPLE_PAUSE:
     pSubTask = new CTaskSimplePause(-1);
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;
@@ -2356,16 +2277,8 @@ CTask *CTaskComplexLeaveCar::CreateNextSubTask(CPed *pPed) {
                                                  m_iTargetDoor, NULL)) {
         int iNewTargetDoor = 0;
         bool bPassengerBlocking = false;
-        CPed *pPassenger = NULL; // unused: the DWARF's (5043) has no location,
-                                 // so the tests read the seats
         // Each case tests the seat and the flag in an `if`, where Android
-        // computes the bool: the original's line table has the seat's load, the
-        // flag's and the branch on one line (TaskCar.cpp:5072:39, :73 and :20),
-        // and the condition starts too far left to be an assignment's
-        // right-hand side. Accepted as readable (maintainer, 2026-11-24; was
-        // FAKEMATCH #983). Android sets the door unconditionally; only the door
-        // in an else lets cl jump from each case straight to the force-out
-        // block, as the original does
+        // computes the bool and sets the door unconditionally
         switch (m_iTargetDoor) {
         case CAR_DOOR_LF:
           if (!(m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||

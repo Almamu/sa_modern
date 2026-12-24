@@ -197,12 +197,6 @@ bool CTaskSimpleFight::MakeAbortable(CPed *pPed, const int iPriority,
   return false;
 }
 
-// Matched with two forms Android doesn't have (was FAKEMATCH #3008):
-// currentCombo worked out once ahead of the chainsaw test, and the double hit's
-// command reset written in both arms of its test. cl 13 colours before the
-// cross-jumper merges the two identical resets, so the second copy's references
-// are what move pPed and m_pAnim's piece to the original's registers (symptom
-// 2026-11-13-1204; the drafts' notes are in git history before this change).
 bool CTaskSimpleFight::ProcessPed(CPed *pPed) {
   if (m_bIsFinished) {
     if (m_pIdleAnim) {
@@ -281,10 +275,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed) {
         StartAnim(pPed, ChooseAttackAI(pPed));
     }
   } else {
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3008).
-    // one currentCombo, worked out here as the original does; Android and
-    // libGTASA's DWARF declare it in the block arm and in the attack arm (lines
-    // 383 and 414), which cl 13 computes inside each arm A fix of PC's own
+    // A fix of PC's own
     // pointer (#4427, ubF; GTA_FIXES: the wiki's Fixes page): with the idle or
     // move set (0, 1) PC forms a reference to entry -4 or -3, before the table,
     // which is undefined even unread. Only the arms below for the attack sets
@@ -346,22 +337,14 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed) {
         pPed->m_PedAudioEntity.AddAudioEvent(
             AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
             currentCombo.aHitSound[m_nCurrentMove], 0);
-        // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3008).
-        // the command reset in both arms, where Android has it once after the
-        // test; cl merges the two copies, but registers are handed out before
-        // that, and the second copy's references move pPed and m_pAnim's piece
-        // to the original's registers (symptom 2026-11-13-1204)
         if (m_nComboSet == MCOMBO_UNARMED_2 && m_nCurrentMove >= MATTACK_1 &&
-            m_nCurrentMove <= MATTACK_3) {
+            m_nCurrentMove <= MATTACK_3)
           pPed->m_PedAudioEntity.AddAudioEvent(
               AUDIO_EVENT_PED_SWING, 0.0f, 1.0f, NULL, 0,
               currentCombo.aHitSound[m_nCurrentMove],
               AE_DOUBLE_HIT_DELAYS_MS[m_nCurrentMove]);
-          if (m_nNextCommand >= MCOMMAND_ATTACK_1 &&
-              m_nNextCommand <= MCOMMAND_ATTACK_4)
-            m_nNextCommand = MCOMMAND_IDLE;
-        } else if (m_nNextCommand >= MCOMMAND_ATTACK_1 &&
-                   m_nNextCommand <= MCOMMAND_ATTACK_4)
+        if (m_nNextCommand >= MCOMMAND_ATTACK_1 &&
+            m_nNextCommand <= MCOMMAND_ATTACK_4)
           m_nNextCommand = MCOMMAND_IDLE;
 
         // MHIT_LEVEL_NUM: a move that doesn't strike
@@ -915,25 +898,13 @@ void CTaskSimpleFight::FightHitCar(CPed *pPed, CVehicle *pHitCar,
     float sparkSpeed = 5.0f;
     g_fx.AddSparks(vecHitPoint, sparkDir, sparkSpeed, FIGHT_CHAINSAW_NUM_SPARKS,
                    vecMoveSpeed, true, FIGHT_CHAINSAW_SPARK_SPREAD, 1.0f);
-    // The original's operands, in its order: libGTASA's rows for both calls
-    // (TaskAttack.cpp:1164 and 1168) are the columns of `.00075f *
-    // pHitCar->pHandling->fMass * fStrikeDamage` and `.01f * ...` at two tabs,
-    // the constant first; cl moves it last. Accepted as readable (maintainer,
-    // 2026-11-24; was FAKEMATCH #2055). the parentheses round the mass (here
-    // and below) put it first, as the original loads it; a bare member through
-    // a pointer always comes after the fStrikeDamage local, the original's
-    // order included (opx, 2026-11-13) The commute log shows it is the float
-    // lowering's swap (`mul lower [pHandling+4] fStrikeDamage -> fStrikeDamage
-    // [...]`), which goes by kind, not by symbol number, so no numbering
-    // replaces the brackets; Android's `fStrikeDamage * (fMass * 0.00075f)`
-    // folds the constant first (20 bytes off)
     pHitCar->VehicleDamage(FIGHT_CHAINSAW_CAR_DAMAGE_MULT *
-                               (pHitCar->pHandling->fMass) * fStrikeDamage,
+                               pHitCar->pHandling->fMass * fStrikeDamage,
                            nColPieceType, pPed, &vecHitPoint, &vecDelta,
                            WEAPONTYPE_CHAINSAW);
   } else
     pHitCar->VehicleDamage(
-        FIGHT_CAR_DAMAGE_MULT * (pHitCar->pHandling->fMass) * fStrikeDamage,
+        FIGHT_CAR_DAMAGE_MULT * pHitCar->pHandling->fMass * fStrikeDamage,
         nColPieceType, pPed, &vecHitPoint, &vecDelta, weaponType);
   CCrime::ReportCrime(CRIME_DAMAGE_TO_PROPERTY, pHitCar, pPed);
   if (pHitCar->pDriver) {
@@ -3056,8 +3027,7 @@ bool CTaskSimpleGunControl::ProcessPed(CPed *pPed) {
   // flag test through GetReloadAnim() where Android reads `m_nFlags &
   // WEAPONINFO_RELOAD`: the original has CWeaponInfo::GetReloadAnim's copy
   // (61c180) among this file's, so this file used it, and this is the one test
-  // of that flag here (#3751). With the flag read as IsWeaponFlagSet, the
-  // getter was 6 bytes off (was FAKEMATCH #2814)
+  // of that flag here (#3751)
   if (pPed->GetWeapon()->GetWeaponState() == WEAPONSTATE_RELOADING &&
       pWeaponInfo->GetReloadAnim())
     nCommand = GCOMMAND_RELOAD;
@@ -4793,11 +4763,6 @@ CTask *CTaskComplexKillPedOnFootMelee::CreateSubTask(int iSubTaskType,
     m_pauseTimer = -1;
     pSubTask = NULL;
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;
@@ -5170,10 +5135,6 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateNextSubTask(CPed *pPed) {
               p = CreateSubTask(CTaskTypes::TASK_SIMPLE_GUN_CTRL, pPed);
             else if ((CGeneral::GetRandomNumber() & KILL_PED_ARMED_ROLL_MASK) ==
                      0) {
-              // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH
-              // #3473). contradicted: libGTASA's DWARF has
-              // CGeneral::GetRandomTrueFalse inlined here (7129); with it the
-              // function differs from +19d
               m_StrafeDirection = CGeneral::GetRandomNumber() <
                                   RAND_MAX / 2; // STRAFEDIR_LEFT or _RIGHT
               m_nStrafeTimer =
@@ -5995,19 +5956,9 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed) {
   }
   int8 nChosenFireDirection = -1;
   switch (m_nDrivebyStyle) {
-  // FAKEMATCH (#2686): FIXED_RHS written ahead of FIXED_LHS, and leaving by a
-  // goto to AI_SIDE's break. cl 13's cross-jumper keeps FIXED_RHS's `= 3` copy
-  // (the original's 62793c) only when its jump is first in the switch end's
-  // list; a copy right after the table jump is deleted as the later jump of a
-  // pair, and a direct break always comes behind the threaded groups, so only a
-  // jump written at AI_SIDE's join gets there (cfl, c13). Plain breaks in any
-  // order, braces, a block local or do/while(0) (inert in cl 13) are 393 bytes
-  // off from +32a; a `return` case only works where the switch ends the
-  // function, and a second switch follows. libGTASA's rows can't show the fixed
-  // cases (clang merged them): #2686 7206765567
   case DRIVEBY_FIXED_RHS:
     nChosenFireDirection = 3;
-    goto rhs_join;
+    break;
   case DRIVEBY_FIXED_LHS:
     nChosenFireDirection = 1;
     break;
@@ -6034,7 +5985,6 @@ void CTaskSimpleGangDriveBy::LookForTarget(CPed *pPed) {
       nChosenFireDirection = nChooseSide;
     else if (nChooseSide == 3)
       nChosenFireDirection = nChooseSide;
-  rhs_join: // FAKEMATCH (#2686)
     break;
   case DRIVEBY_FIXED_FWD:
     nChosenFireDirection = 0;
@@ -6507,11 +6457,6 @@ CTask *CTaskComplexDestroyCar::CreateSubTask(int iSubTaskType, CPed *pPed) {
   case CTaskTypes::TASK_FINISHED:
     pSubTask = NULL;
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;
@@ -6583,11 +6528,6 @@ bool CTaskComplexDestroyCarMelee::MakeAbortable(CPed *pPed, const int iPriority,
         pEvent->GetEventType() == CEventTypes::EVENT_VEHICLE_COLLISION) {
       CEventVehicleCollision *pEventVehCol = (CEventVehicleCollision *)pEvent;
       if (m_pTargetVehicle && pEventVehCol->GetVehicle() == m_pTargetVehicle) {
-        // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #4010).
-        // libGTASA's minSpeed is a function-local static of 0.15 (DIE order,
-        // Android's text), read as `minSpeed * minSpeed`, which gives other
-        // bytes (rvn, 2026-11-21); PC reads a copy of 0.0225 of this unit's own
-        // (86d9c0), which a static of the square gives
         static const float minSpeedSqr = 0.15f * 0.15f;
         CVector moveSpeed = m_pTargetVehicle->m_vecMoveSpeed;
         float m2 = moveSpeed.MagnitudeSqr();
@@ -6752,11 +6692,6 @@ CTask *CTaskComplexDestroyCarMelee::CreateSubTask(int iSubTaskType,
     m_pauseTimer = -1;
     pSubTask = NULL;
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;
@@ -6917,11 +6852,6 @@ CTask *CTaskComplexDestroyCarArmed::CreateSubTask(int iSubTaskType,
         TTaskComplexSeekEntityStandard::ms_fFollowNodeThresholdHeightChange,
         true, true);
     break;
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3418). Android has no default, but spliced into Android's file
-  // under r15c it gives libGTASA's code, location lists and rows (its store has
-  // no row of its own), so libGTASA can't tell; without it cl lowers the switch
-  // to a sub chain
   default:
     pSubTask = NULL;
     break;
