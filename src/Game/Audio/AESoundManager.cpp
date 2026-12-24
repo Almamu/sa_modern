@@ -985,7 +985,6 @@ void CAESoundManager::CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(
 
 void CAESoundManager::CancelSoundsInBankSlot(Int16 BankSlotID, Bool8 Forget) {
   Int16 i;
-  Bool8 VirtuallyPlaying = FALSE; // unused: libGTASA's DWARF (1827, const 0)
 
   for (i = 0; i < MAX_VIRTUAL_SOUNDS; i++) {
     if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse()) {

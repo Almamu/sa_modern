@@ -476,7 +476,6 @@ Bool8 CAEPedSpeechAudioEntity::RequestPlayerConversation(CPed *pPed) {
 }
 
 void CAEPedSpeechAudioEntity::ReleasePlayerConversation() {
-  Int16 i = 0; // unused, as in the original
 
   if (!s_bPlayerConversationHappening)
     return;
@@ -967,7 +966,6 @@ Bool8 CAEPedSpeechAudioEntity::GetVoiceAndTypeForSpecialPed(uint32 HashKey) {
 
 Bool8 CAEPedSpeechAudioEntity::GetSexFromModel(Int32 iModel) {
   CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
-  Int16 nOrigPedType; // unused, as in the original
 
   if (pModelInfo->GetAudioPedType() < 0 ||
       pModelInfo->GetAudioPedType() >= PED_TYPE_END)
@@ -1608,7 +1606,6 @@ Bool8 CAEPedSpeechAudioEntity::RequestPedConversation(CPed *pPed1,
 }
 
 void CAEPedSpeechAudioEntity::ReleasePedConversation() {
-  Int16 i = 0; // unused, as in the original
 
   if (!s_bPedConversationHappening)
     return;
@@ -1849,7 +1846,6 @@ void CAEPedSpeechAudioEntity::DisablePedSpeechForScriptSpeech(Int16 Curtail) {
 }
 
 Bool8 CAEPedSpeechAudioEntity::CanPedSayGlobalContext(Int16 GlobalContext) {
-  Int16 BankID; // unused, as in the original
   Int16 PedTypeSpecificSpeechContext;
 
   if (!b_Initialised)
@@ -1950,7 +1946,6 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(
   Int16 Try;
   Int16 PedTypeSpecificSpeechContext;
   Int16 PainVoice;
-  Int16 BankID; // unused, as in the original
   Int16 MoodToUse, VoiceToUse;
 
   if (GlobalSpeechContext < 0 || GlobalSpeechContext >= CONTEXT_GLOBAL_END)

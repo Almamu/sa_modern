@@ -24,15 +24,9 @@ float CBouncingPanel::BOUNCE_VEL_CHANGE_LIMIT = 0.1f;
 float CBouncingPanel::BOUNCE_HANGING_DAMP_MULT = 0.98f;
 float CBouncingPanel::BOUNCE_HANGING_RETURN_MULT = 0.02f;
 
-// Each is read by one function and they sit together in .rdata, with 0.97 and
-// 0.98 there twice and a mov for some, so they aren't literals: the names are
-// ours, from their addresses
+// Each is read by one function (real names unknown)
 static const float DOOR_SPEED_MIN_LIMIT = 0.001f;
 static const float DOOR_SPEED_MIN_LIMIT_TRAIN = 0.002f;
-static const float DOOR_DAMP_RATE = 0.97f;
-static const float DOOR_DAMP_RATE_BOAT = 0.98f;
-static const float DOOR_DAMP_RATE_FIRETRUCK = 0.92f;
-static const float DOOR_DAMP_RATE_BONNET = 0.97f;
 static const float DOOR_DAMP_RATE_CHASSIS = 0.98f;
 static const float DOOR_DAMP_RATE_CHASSIS_CUTSCENE = 0.95f;
 static const float DOOR_SPRING_RATE_CHASSIS = 0.06f;

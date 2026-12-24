@@ -214,8 +214,6 @@ CTrain::~CTrain() { m_VehicleAudioEntity.Terminate(); }
 void CTrain::SetModelIndex(uint32 index) {
   CVehicle::SetModelIndex(index);
 
-  CVehicleModelInfo *pModelInfo;
-
   for (int32 i = 0; i < MAX_TRAIN_NODES; i++)
     m_aTrainNodes[i] = NULL;
   CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aTrainNodes);
@@ -253,21 +251,16 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName,
                                        Int32 *pNumTrackNodes,
                                        float *pTotalLengthOfTrack,
                                        Int32 TrackType) {
-  Int32 nFileSize;
   Int32 Node, NumStations;
   float RunningLength, Length;
   Int32 C;
   int32 fpos, pos;
   CVector TempVec, VectorToNext, VectorPerp, FirstVector;
   CColPoint TestColPoint;
-  bool bFreshFile, bProcessed;
   UInt8 *pFileBuffer;
 
-  bFreshFile = false;
-  bProcessed = false;
   NumStations = 0;
   if (*ppTrackNodes == NULL) {
-    bFreshFile = true;
     pFileBuffer = new UInt8[TRAIN_TRACK_FILE_BUFFER_SIZE];
     CFileMgr::LoadFile(pFileName, pFileBuffer, TRAIN_TRACK_FILE_BUFFER_SIZE,
                        "rb");
@@ -1433,8 +1426,8 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
   if (pClosestFreePed) {
     CVector vWorldDoorPos, vLocalDoorPos;
     int iDoor = 0;
-    bool ret = CCarEnterExit::GetNearestCarDoor(*pClosestFreePed, *this,
-                                                vWorldDoorPos, iDoor);
+    CCarEnterExit::GetNearestCarDoor(*pClosestFreePed, *this, vWorldDoorPos,
+                                     iDoor);
     CMatrix mInvTrainMat;
     Invert(GetMatrix(), mInvTrainMat);
     vLocalDoorPos = mInvTrainMat * vWorldDoorPos;

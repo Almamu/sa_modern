@@ -594,7 +594,7 @@ void CAEWeaponAudioEntity::PlayGunSounds(CPhysical *pParentPhysical,
   Int8 WeaponPlaneFrequencyIndex;
   float fEventVolume, fDistance, fNormalisedDistance, fDistanceRatio,
       fStereoVolumeRatio;
-  float fMonoVolumeRatio, fStereoShotVolume, fMonoShotVolume;
+  float fStereoShotVolume, fMonoShotVolume;
   float fShotFrequencyScalingFactor, fFrequencyScalingFactorL,
       fFrequencyScalingFactorR;
   float fRolloffFactor = 1.0f, fTailVolume;

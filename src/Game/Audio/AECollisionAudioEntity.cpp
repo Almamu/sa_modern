@@ -960,7 +960,6 @@ void CAECollisionAudioEntity::ReportCollision(
     CEntity *pEntityA, CEntity *pEntityB, UInt8 SurfaceA, UInt8 SurfaceB,
     CVector &vPosition, CVector *pvNormal, float fImpulseMagnitude,
     float fRelVelSqr, Bool8 bForceOneShot, Bool8 bForceLooping) {
-  Bool8 bBottomedOut;
   int CollisionIndex;
   CVector vEntityPositions[2];
   CEntity *pEntity, *pOtherEntity;
@@ -984,18 +983,9 @@ void CAECollisionAudioEntity::ReportCollision(
     if (pEntity->GetIsTypeVehicle()) {
       CVehicle *pVehicle = (CVehicle *)pEntity;
 
-      // The bBottomedOut stores are dead, but the original has them: libGTASA's
-      // location list gives it 0 from the test on (119) and 1 later, whose
-      // values an r15c splice of these two stores into Android's file
-      // reproduces (the FALSE store's range start too). DotProduct's arguments
-      // are in the DWARF's order (v1 = the normal, in r8, inlined at 120); cl
-      // 13 needs the stores too, as the bBottomedOut symbol puts GetUp()'s
-      // reference temporary one number on
-      bBottomedOut = FALSE;
       if (pOtherEntity && pOtherEntity->GetIsTypeBuilding() && pvNormal &&
           DotProduct(*pvNormal, pVehicle->GetMatrix().GetUp()) > 0.6f &&
           pVehicle->GetVehicleType() != VEHICLE_TYPE_BMX) {
-        bBottomedOut = TRUE;
         if ((i == 0) && (g_surfaceInfos.GetFrictionEffect(SurfaceB) !=
                          FRICTION_FX_SPARKS)) {
           SurfaceA = SURFACE_TYPE_RUBBER;

@@ -796,7 +796,6 @@ float PLANE_DAMAGE_DESTROY_THRESHHOLD = 5000.0f;
 void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType,
                            CEntity *pDamageEntity, CVector *pVecDamagePos,
                            CVector *pVecDamageNormal, eWeaponType weaponType) {
-  bool bDamageDone = false;
   bool bExplosion = false;
   float fAffectHealthMult = 0.333f;
   float fDamageThreshhold = PLANE_DAMAGE_THRESHHOLD;
