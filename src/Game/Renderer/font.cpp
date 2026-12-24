@@ -1,10 +1,4 @@
-// FAKEMATCH (#4918): AEUserRadioTrackManager.h is read here only for its IL.
-// The original's unit parsed more IL of its own ahead of its functions than
-// ours, so the one precompiled header's inlines its functions use were ready
-// for them (their copies and the functions come out in the original's order);
-// which header gave it isn't known (#4885)
 #include "font.h"
-#include "../../Game/Audio/AEUserRadioTrackManager.h"
 
 #include <rwcore.h>
 #include <stdio.h>
@@ -691,31 +685,6 @@ void CFont::ProcessStringToDisplay(float x, float y, char *pCharacters) {
   ProcessCurrentString(true, x, y, pCharacters);
 }
 
-// A stand-in for text neither binary can recover (was FAKEMATCH #2647),
-// accepted on class K's footing (#3296, 2026-11-20): the loop's second term,
-// `&& *pNewStringChars`, rests on the original's asm, not on any source. It's
-// redundant, and it gives the original's second `cmp byte ptr [esi], 0; je` on
-// the way into the loop, with its own load. libGTASA's loop line (1561) has
-// rows [9 41~]: the load at column 9 and the compare and branch at 41. r15c
-// puts that branch on an `&&` column only when the `&&`'s right-hand term is
-// one LLVM folds away (an always-true flag, a repeated test); with one test
-// it's on the keyword. So the original's condition has a folded second term,
-// but its text isn't known: this text's `&&` is at column 34, so the original's
-// first term is 7 characters longer, and a folded term leaves no rows. cl 13
-// folds a constant flag (`bool isAscii = true;`, which the DWARF lists at 1553
-// as const 1) before it makes any code, so on PC the term is a real second
-// read. An `if` round the loop shares one load with the loop's test instead.
-// colour2's (#2632) store placement is the original's: the newline arm's
-// LineCharStart/NumberSpaces/LastWordEndx/ FirstWord resets after the fCurrentX
-// if/else; TempCoorx = x in else arms; FirstWord, PreviousColourTokenUsed and
-// LastWordEndx set ahead of the fCurrentX test; and fCurrentX zeroed at its
-// declaration and again in the else arm. (ccv, 2026-11-18) Android's text with
-// these placements, compiled with r15c, gives libGTASA's location lists for all
-// of the function's variables exactly (and its code); Android's own placements
-// leave TempCoorx in d9 where libGTASA has no location, LastWordEndx's zero
-// starting at +0x88/+0x500 for libGTASA's +0x48/+0x4d2, and without the
-// declaration's zero (either test form) fCurrentX lacks or adds a range. That's
-// what keeps FirstWord in bl (Details.Centre's range drops from -38 to -58).
 // PC's: no Japanese text and no punctuation test before a line break, and a
 // colour token carried over to the next line is always copied into NewTempChars
 // ahead of the rest of the string. The space after a word is PC's own: the
@@ -756,7 +725,7 @@ Int16 CFont::ProcessCurrentString(bool8 PrintTheString, float x, float y,
 
   float fCurrentY = y;
 
-  while (*pNewStringChars != '\0' && *pNewStringChars) {
+  while (*pNewStringChars != '\0') {
     PS2Symbol = FO_PS2_NONE;
 
     float WordWidth = GetStringWidth(pNewStringChars, false, false);
@@ -1021,13 +990,7 @@ char *CFont::ParseToken(char *pCharacters, CRGBA &color, bool8 shadow,
   case 'h':
     if (!shadow) {
       uint32 r, g, b;
-      // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2397).
-      // the DWARF has only r, g and b. With red's product in its Min call too,
-      // as Android has it, cl stores the int for the fild after the first push;
-      // green's and blue's are Android's (lev2, 2026-11-21: with fRed, either
-      // or both in place match; without it, every set differs)
-      float fRed = color.red * FONT_HIGHLIGHT_SCALE;
-      r = CMaths::Min(fRed, 255.0f);
+      r = CMaths::Min(color.red * FONT_HIGHLIGHT_SCALE, 255.0f);
       g = CMaths::Min(color.green * FONT_HIGHLIGHT_SCALE, 255.0f);
       b = CMaths::Min(color.blue * FONT_HIGHLIGHT_SCALE, 255.0f);
       color = CRGBA(r, g, b, color.alpha);

@@ -1,8 +1,4 @@
-// FAKEMATCH (#4979): PedIntelligence.h is read here only for its IL: with
-// Timer.h after tag.h in the one precompiled header (#4885) this unit's callers
-// of CTimer's inlines would otherwise wait on them to the end of the unit
 #include "mblur.h"
-#include "../Peds/PedIntelligence.h"
 
 // the original's file works out Camera.h's MIN_HORIZONTAL_ACCEL at startup
 // (854ff0, #383)

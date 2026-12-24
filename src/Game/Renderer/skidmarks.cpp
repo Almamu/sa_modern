@@ -116,23 +116,9 @@ void CSkidmarks::Update() {
   }
 }
 
-// Matched (asm9, 2026-11-16). The cases are in the original's order (bloody,
-// muddy, sandy, default; Android's reads the colours crossed), the alpha is
-// stored back into the Int16 Brightness before packing, and the members are
-// read through Android's pSkidmark. The point loop is libGTASA's: one `vert`
-// (DWARF line 506) for both vertices, each set colour, position, U, V. cl 13
-// leaves a float loop rolled when it reads as many members through pointers as
-// it stores, before strength reduction (12 and 12 here: the five position reads
-// per vertex, Status and NumPoints, against the twelve setter stores). With the
-// condition reading the numPoints local it reads 11 and copies the loop four
-// times; that's what the dead block and then the by-index U store of FAKEMATCH
-// #2732 (asm9, c2t #4092, aud49 #4096) worked round. The switch reads Type
-// through pSkidmark, as libGTASA's did: its 452:23 is `Type`'s column in
-// `switch(pSkidmark->Type)` (clang gives a member read its member's column, so
-// `aSkidmarks[C].Type` would be at 26 or 27; aud62). With that form the loop's
-// NumPoints read ties the outer pointer's two best candidates, RemoveTime and
-// NumPoints, and the pointer sits at +340 instead of +332 (35 bytes) (unr2,
-// 2026-11-25).
+// The cases are in PC's order (bloody, muddy, sandy, default; Android's reads
+// the colours crossed), and the alpha is stored back into the Int16 Brightness
+// before packing.
 void CSkidmarks::Render() {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
@@ -148,11 +134,6 @@ void CSkidmarks::Render() {
 
     if (pSkidmark->Status != CActiveSkidmark::EMPTY &&
         pSkidmark->NumPoints >= 1) {
-      // Accepted as the original's: RV, PC's own code excludes mobile's form
-      // (maintainer, 2026-11-20, #3296; was FAKEMATCH #3489).
-      // libGTASA's DWARF declares skidColor as a CRGBA (451, as Android's
-      // CRGBA skidColor(0, 0, 0, 255)); with that form cl calls PC's
-      // out-of-line CRGBA::CRGBA and differs (475 bytes)
       RwRGBA skidColor = {0, 0, 0, 255};
 
       switch (pSkidmark->Type) {

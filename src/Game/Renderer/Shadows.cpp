@@ -883,11 +883,7 @@ void CShadows::StoreRealTimeShadow(CPhysical *pPhysical,
     CalcPedShadowValues(dir, &ShadowFrontX, &ShadowFrontY, &ShadowSideX,
                         &ShadowSideY, &ShadowDisplacementX,
                         &ShadowDisplacementY);
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-    // libGTASA's row 1336 has no bracket here (its multiply at 39, 23 columns
-    // after the `-=` at 16, as on the y line's 1337, and as Android writes it);
-    // without it cl 13 gives 9 other bytes
-    ShadowPos.x -= (ShadowDisplacementX * 2.5f);
+    ShadowPos.x -= ShadowDisplacementX * 2.5f;
     ShadowPos.y -= ShadowDisplacementY * 2.5f;
 
     // ME (#3296): libGTASA's SHADOW_SCALE_FACTOR is mobile's choice of 1.5 for
@@ -975,26 +971,19 @@ void CShadows::SetRenderModeForShadowType(UInt8 ShadowType) {
   }
 }
 
-// One corner of a quad on the water: U and V are worked out first, each with
-// its own copy of the corner's offset from the shadow's centre. Accepted as
-// readable (maintainer, 2026-11-24; was FAKEMATCH #2834). U's functional cast
-// `float(... + 1.0f) * 0.5f` is invented. U needs no bracket node (#615)
-// between its `+ 1.0f` and its `* 0.5f`, in all four corners: `(... + 1.0f) *
-// 0.5f`, the C-style cast, a unary plus, U split in two statements or in a
-// block, `/ 2.0f` and 288 bracket shapes of U all keep it. A by-value inline
-// halving it leaves none either, but the original has no copy of one. The water
-// pass is PC-only, so libGTASA has no rows for it either way.
+// One corner of a quad on the water (a PC-only pass): U and V are worked out
+// first, each with its own copy of the corner's offset from the shadow's
+// centre.
 
 #define WATER_SHADOW_VERTEX(N, VX, VY)                                         \
   {                                                                            \
-    float U =                                                                  \
-        float(DotProduct(CVector((float)(VX), (float)(VY), 0.0f) -             \
-                             asShadowsStored[ShadowNum].Coors,                 \
-                         CVector(asShadowsStored[ShadowNum].SideX,             \
-                                 asShadowsStored[ShadowNum].SideY, 0.0f)) *    \
-                  (1.0f / SideSqr) +                                           \
-              1.0f) *                                                          \
-        0.5f;                                                                  \
+    float U = (DotProduct(CVector((float)(VX), (float)(VY), 0.0f) -            \
+                              asShadowsStored[ShadowNum].Coors,                \
+                          CVector(asShadowsStored[ShadowNum].SideX,            \
+                                  asShadowsStored[ShadowNum].SideY, 0.0f)) *   \
+                   (1.0f / SideSqr) +                                          \
+               1.0f) *                                                         \
+              0.5f;                                                            \
     float V = 0.5f -                                                           \
               DotProduct(CVector((float)(VX), (float)(VY), 0.0f) -             \
                              asShadowsStored[ShadowNum].Coors,                 \
@@ -1010,13 +999,7 @@ void CShadows::SetRenderModeForShadowType(UInt8 ShadowType) {
     RwIm3DVertexSetPos(&pVertex[N], (float)(VX), (float)(VY), Z + 0.06f);      \
   }
 
-// Matches (a70, 2026-11-16) with the two parts s70 found (#2831), both tagged
-// under #2834: U's functional cast in the water corners (an invented inline H
-// round U until 2026-11-24), and MaxDeltaX/MaxDeltaY declared at function
-// scope. Without them it was 750 bytes off, all of it order in the four
-// corners: cl 13's scheduler cut corner 0's region a node early (U's inner
-// #615), and corner 0's V dot product took its x term first (its y members' $T
-// numbers came two locals-class symbols too high). The main pass is Android's.
+// The main pass is Android's.
 // PC has no skipDraw or useFullAlpha and takes no argument (Android's
 // renderAdditive; Main.cpp's calls push nothing): every shadow is drawn and the
 // list is always emptied. It adds a pass that draws each shadow stored OnWater
@@ -1025,13 +1008,6 @@ void CShadows::RenderStoredShadows() {
   CVector ShadowPos;
   CColPoint TestColPoint;
   UInt8 lightingMult;
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2834).
-  // libGTASA's DWARF declares MaxDeltaX and MaxDeltaY inside the
-  // RenderShadowNum block (lines 1659/1660), and this contradicts it. Declared
-  // here they leave two locals-class symbols fewer ahead of the first water
-  // corner, which gives its V dot product the original's term order. Dropping
-  // TestColPoint (DWARF line 1573, function scope) does the same; that would
-  // remove a local the DWARF lists, so the scope move is kept.
   float MaxDeltaX, MaxDeltaY;
 
   RenderBuffer::ClearRenderBuffer();
@@ -2211,23 +2187,8 @@ void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
   RwMatrix shadowMatrix =
       *RwFrameGetMatrix(RwCameraGetFrame(shadowCamera->GetRwCamera()));
 
-  // Accepted as the original's: RV, PC's own code excludes mobile's form
-  // (maintainer, 2026-11-20, #3296; was FAKEMATCH #2933).
-  // libGTASA's DWARF lists Xaxis (Shadows.cpp:3481, [no location], with a Yaxis
-  // and Zaxis PC doesn't use) BEFORE the formal parameters, which makes the
-  // three function-local statics (#3549's rule; clang r15c hoists a block's
-  // static to the function DIE, so the DWARF can't show its scope). As a static
-  // cl passes its .rdata address, where PC builds it on the stack (try-func
-  // 70a040 differs), so PC's is a plain local and the DWARF backs neither its
-  // scope nor its storage. At function level the frame changes (792 bytes, 6
-  // masked instructions). The block gives PC's frame: a local whose address
-  // goes to a call is live with everything in its scope (the frame log's
-  // `live:` lists every variable without the block), and PC's Xaxis shares the
-  // slot center and collNormal use
-  {
-    const RwV3d Xaxis = {1.0f, 0.0f, 0.0f};
-    RwMatrixRotate(&shadowMatrix, &Xaxis, -45.0f, rwCOMBINEPRECONCAT);
-  }
+  const RwV3d Xaxis = {1.0f, 0.0f, 0.0f};
+  RwMatrixRotate(&shadowMatrix, &Xaxis, -45.0f, rwCOMBINEPRECONCAT);
 
   ProjectionParam param;
 
@@ -2647,49 +2608,13 @@ void RenderBuffer::RenderStuffInBuffer() {
 }
 
 // PC writes out MAX(ForwardX, -SideY) at each call, where Android keeps it in
-// Size. libGTASA's DWARF keeps, at function scope: SpriteCoors (CVector, line
-// 4383), GroundZ (float, 4384), DistX, DistY, Dist and ColourMult (floats,
-// 4385), Red, Green and Blue (UInt8, 4386), and alpha (Int32, 4446, the
-// constant 255). SpriteCoors is live: libGTASA's first row after the opening
-// (4382) is 4444:14, `SpriteCoors = *pCoors`, the markers' position. The others
-// have no location, and 4387-4443 have no rows
+// Size
 void CShadows::RenderIndicatorShadow(u_native ID, UInt8 Type,
                                      RwTexture *pTexture, CVector *pCoors,
                                      float ForwardX, float ForwardY,
                                      float SideX, float SideY,
                                      Int16 Brightness) {
   CVector SpriteCoors;
-  float GroundZ;
-  float DistX, DistY, Dist, ColourMult;
-  UInt8 Red, Green, Blue;
-
-  // FAKEMATCH (#4216): a dead block that holds the function in cl's emission
-  // order (the bytes are the same without it), whose text is partly inferred.
-  // Backed: the StoreStaticShadow call (the original's copy, 70ccb0, comes out
-  // last, after UpdatePermanentShadows, in StoreStaticShadow's pass; with no
-  // call it comes out first, after RenderStuffInBuffer, and a
-  // GeneratePolysForStaticShadow call puts it a pass short), whose first nine
-  // arguments are this function's parameters, the same types in the same order,
-  // and whose colour arguments are the dead locals: StoreStaticShadow's own
-  // parameters are UInt8 Red, Green and Blue in libGTASA's DWARF, as these are.
-  // A distance (DistX, DistY, Dist) and a colour scale (ColourMult) feeding
-  // them follow CPickups::DoCollectableEffects, the game's other
-  // StoreStaticShadow that fades with distance (its depth, scale and distance
-  // arguments are reused here). Inferred: the `if (0)` (what compiled it out on
-  // both is unknown), the fade's formula, and GroundZ's use (none is known: a
-  // ground height, by its name)
-  if (0) {
-    DistX = pCoors->x - TheCamera.GetPosition().x;
-    DistY = pCoors->y - TheCamera.GetPosition().y;
-    Dist = CMaths::Sqrt(DistX * DistX + DistY * DistY);
-    ColourMult = (40.0f - Dist) / 40.0f;
-    Red = (UInt8)(ColourMult * 255.0f);
-    Green = (UInt8)(ColourMult * 255.0f);
-    Blue = (UInt8)(ColourMult * 255.0f);
-    StoreStaticShadow(ID, Type, pTexture, pCoors, ForwardX, ForwardY, SideX,
-                      SideY, Brightness, Red, Green, Blue, 4.0f, 1.0f,
-                      STATIC_SHADOW_DEFAULT_DRAW_DIST, false, 0.0f);
-  }
 
   SpriteCoors = *pCoors;
   Int32 alpha = 255;
