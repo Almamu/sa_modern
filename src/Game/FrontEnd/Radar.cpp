@@ -1223,9 +1223,6 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos) {
 void CRadar::SetupRadarRect(int32 x, int32 y) {
   int32 tx, ty;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2504).
-  // the original has `ty = 11 - y` and subtracts 3000 on each side, as Android
-  // does (86 bytes off), so the 3000 is folded into tx and ty here
   tx = x - RADAR_NUM_TILES / 2;
   ty = (RADAR_NUM_TILES / 2 - 1) - y;
 
@@ -1312,10 +1309,6 @@ bool IsPointInsideRadar(const CVector2D &pt) {
 void GetTextureCorners(int32 x, int32 y, CVector2D *pVerts) {
   int32 tx, ty;
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2504).
-  // the original has `ty = 11 - y` (Radar.cpp:3294's rsb) and subtracts 3000 at
-  // each corner, as Android does; that form is 107 bytes off, so the 3000 is
-  // folded into tx and ty here
   tx = x - RADAR_NUM_TILES / 2;
   ty = (RADAR_NUM_TILES / 2 - 1) - y;
 
@@ -1340,16 +1333,6 @@ enum {
 
 int32 LineRadarBoxCollision(CVector2D &result, const CVector2D &start,
                             const CVector2D &end) {
-  // Android declares y and x in each block. The original keeps them in start's
-  // argument slot and the ratios in end's, which the frame's list order gives
-  // only when the edge point has more references than a block's ratio (4 each
-  // in one block), so they were declared for the whole function, as here (one
-  // fCoord for all four matches too) Accepted as readable (maintainer,
-  // 2026-11-24; was FAKEMATCH #2503). the DWARF has y and x in each block and
-  // result = CVector2D(...) third in each inner block (its operator= at 3338,
-  // 3355, 3372, 3389); per-block y and x fail with the CVectors and every
-  // result form, and the result as the third statement fails with y and x here
-  // too
   CVector vecFinalPosition;
   CVector vecFinalNormal;
   float y, x;
@@ -2548,10 +2531,6 @@ void CRadar::DrawBlips() {
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 
-  // Accepted as the original's: class U, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #2658). A temporary where Android passes radarPt; chosen with the
-  // Steam witness (Steam's frame has a slot of its own here), which is weak
-  // evidence
   TransformRadarPointToScreenSpace(screenPt, CVector2D(0.0f, 0.0f));
 
   if (!FrontEndMenuManager.DisplayingMap) {
