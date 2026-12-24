@@ -58,8 +58,12 @@ public:
   // the glyph at a size, in pixels a texel across and down; rasterised into an
   // atlas page if it isn't there yet. A vector glyph's key is
   // FONT_GLYPH_VECTOR | the code point, a traced one's the cell
+  // With an outline (CFont's edge, #5865): the glyph dilated by that many
+  // pixels across and down on the screen, a uniform outline drawn behind it in
+  // the drop colour
   static const CFontGlyph *Get(int32 face, uint32 key, float pixelsX,
-                               float pixelsY);
+                               float pixelsY, float outlineX = 0.0f,
+                               float outlineY = 0.0f);
   // the pages written since they were last sent: sent now (before drawing)
   static void Upload();
   // the page's raster, for rwRENDERSTATETEXTURERASTER

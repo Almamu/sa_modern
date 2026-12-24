@@ -18,8 +18,11 @@
 - font1's glyphs are 13/15 opaque (alpha 221), font2's fully: PC's subtitles, help box and HUD digits are a little
   see-through. The traced glyphs and their base fonts keep that (`FontTexture::Peak`), or the HUD's clock came out
   brighter than PC's.
-- The HEADING sub-font maps a-z and A-Z to the same glyphs, and its `!` to the replacement space: PC's "Mission
-  passed!" has no "!", which is kept (a cell PC draws as a space is a space here).
+- The HEADING sub-font maps a-z and A-Z to the same glyphs, and its `!` to the replacement space, which PC draws from
+  the texture's cell 0: font1's cell 0 is an exclamation mark. (Corrected: this entry first said PC's "Mission passed!"
+  has no "!"; fcap1's captures showed it has, and the draft lost it until it drew cell 0 too.)
+- Later on the draft: the edge as one dilated outline (uniform at 4K, where PC's 8 offset copies weren't), and font1's
+  and the capitals' cells traced from a [1 2 1] blur, cut at 47%, as their DXT3 contours were wavy at 4K.
 - Pricedown is Typodermic's: its free licence forbids embedding. No OFL blackletter has Cyrillic.
 
 **Decided** (the user): vector text always, no setting; the traced glyphs for what `fonts.txd` has, the closest OFL

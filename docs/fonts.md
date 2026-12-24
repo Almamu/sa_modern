@@ -15,8 +15,16 @@ glyph at the size it's shown instead, from one of two sources, on every platform
   stretched so that its advances fit `fonts.dat`'s widths of the letters and digits (least squares); a second font is
   behind the first where it hasn't the character.
 
-The shadows and outlines are PC's: CFont draws a string again, offset, for its drop shadow or its edge, whatever its
-glyphs.
+The drop shadow is PC's: the string drawn again, offset, in the drop colour. The edge (`SetEdge`) PC drew as the
+string 8 more times at the edge's offsets, which at a high resolution makes an uneven border (thicker on the
+straights than on the diagonals, gaps at the corners); here it's one outline, each glyph dilated in the atlas by the
+edge's width on the screen (`SCALE_HUD` of the edge, the greatest coverage within that radius, anti-aliased), drawn
+behind the glyph in the drop colour: the same width at every resolution and all round.
+
+The faces of round letters (font1's, font2's capitals) are traced from their cells blurred a little first ([1 2 1]),
+cut a little below half (47%), so that DXT3's 16 alpha levels don't make their contours wavy; the blackletter keeps
+its spiky detail. A sub-font's replacement space is drawn from the texture's cell 0, as PC drew it: HEADING's `!`
+("Mission passed!") is font1's cell 0.
 
 ## The faces
 

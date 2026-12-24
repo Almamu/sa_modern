@@ -138,6 +138,8 @@ struct CFontRenderState {
   bool8 Proportional; // 0x2a
   int16 Style;        // 0x2c
   Int8 EdgeAmount;    // 0x2e
+  // #5865: the edge as one outline of this many HUD units (CFont::RenderString)
+  float Outline;
 };
 
 class CRect;

@@ -303,6 +303,14 @@ void CFont::InitPerFrame() {
   CSprite::InitSpriteBuffer();
 }
 
+// a glyph's atlas key: PC drew a sub-font's replacement space (cell 208) from
+// the texture's cell 0 (#5865: HEADING's '!' is font1's cell 0)
+static uint32 TracedKey(uint32 Glyph, uint8 ExtraFont) {
+  if (ExtraFont && Glyph == FONT_REPLACEMENT_SPACE_CHAR)
+    return 0;
+  return Glyph;
+}
+
 // PC's PrintChar's drawing of a cell from fonts.txd's texture, stretched: what
 // draws the cells when the tracer can't read fonts.txd (a mod's texture in a
 // format it hasn't), with the texture bound (#5865)
@@ -383,6 +391,19 @@ static void PrintCharFromTexture(float x, float y, uint8 Character) {
 #define FONT_BOUND_TEXTURE -2
 static int32 BoundPage = FONT_BOUND_NONE;
 
+// the edge's outline the string being queued is (RenderString), in HUD units
+static float EdgeOutline;
+
+// an outline's size on the screen, in pixels across and down
+static void OutlinePixels(const CFontRenderState &State, float &x, float &y) {
+  x = State.Outline > 0.0f
+          ? SCALE_HUD_X(State.Outline) * CSprite2d::ms_fScreenXScale
+          : 0.0f;
+  y = State.Outline > 0.0f
+          ? SCALE_HUD_Y(State.Outline) * CSprite2d::ms_fScreenYScale
+          : 0.0f;
+}
+
 void CFont::BindGlyphPage(int32 Page, bool8 Again) {
   if (Page == BoundPage && !Again)
     return;
@@ -422,10 +443,8 @@ void CFont::PrintChar(float x, float y, uint32 Glyph) {
     return;
   }
 
-  // PC's spaces: the space, '?' (PC's '_'), and a sub-font's replacement space
-  if (!(Glyph & FONT_GLYPH_VECTOR) &&
-      (Glyph == 0 || Glyph == '?' ||
-       (RenderState.ExtraFont && Glyph == FONT_REPLACEMENT_SPACE_CHAR)))
+  // PC's spaces: the space and '?' (PC's '_') draw nothing
+  if (!(Glyph & FONT_GLYPH_VECTOR) && (Glyph == 0 || Glyph == '?'))
     return;
 
   int32 face = FaceOf(RenderState.Style, RenderState.ExtraFont);
@@ -436,11 +455,19 @@ void CFont::PrintChar(float x, float y, uint32 Glyph) {
     return;
   }
 
+  // a sub-font's replacement space (HEADING's '!') is drawn from cell 0, as PC
+  // drew it: font1's cell 0 holds an exclamation mark, at the replacement
+  // space's width
+  Glyph = TracedKey(Glyph, RenderState.ExtraFont);
+
   // the glyph's pixels a texel: the quad's size on the screen (the 2D's x and
   // y scales, CSprite2d's, included)
   float pixelsX = RenderState.ScaleX * CSprite2d::ms_fScreenXScale;
   float pixelsY = RenderState.ScaleY * 0.5f * CSprite2d::ms_fScreenYScale;
-  const CFontGlyph *pGlyph = CFontGlyphs::Get(face, Glyph, pixelsX, pixelsY);
+  float outlineX, outlineY;
+  OutlinePixels(RenderState, outlineX, outlineY);
+  const CFontGlyph *pGlyph =
+      CFontGlyphs::Get(face, Glyph, pixelsX, pixelsY, outlineX, outlineY);
   if (!pGlyph || pGlyph->Empty)
     return;
   BindGlyphPage(pGlyph->Page, false);
@@ -469,6 +496,8 @@ static bool PrepareGlyphs(const char *pBuffer, const char *pEnd) {
     bool canTrace = CFontGlyphs::CanTrace(CFontGlyphs::TextureOf(face));
     float pixelsX = pState->ScaleX * CSprite2d::ms_fScreenXScale;
     float pixelsY = pState->ScaleY * 0.5f * CSprite2d::ms_fScreenYScale;
+    float outlineX, outlineY;
+    OutlinePixels(*pState, outlineX, outlineY);
     while (p < pEnd && *p != '\0') {
       if (*p == '~') {
         // a token, ~x~ (a pad glyph's middle byte is no character)
@@ -482,7 +511,8 @@ static bool PrepareGlyphs(const char *pBuffer, const char *pEnd) {
       uint32 glyph = CFont::NextGlyph(p, face);
       bool vector = (glyph & FONT_GLYPH_VECTOR) != 0;
       if ((vector || (canTrace && glyph != 0 && glyph != '?')) &&
-          !CFontGlyphs::Get(face, glyph, pixelsX, pixelsY) &&
+          !CFontGlyphs::Get(face, TracedKey(glyph, pState->ExtraFont), pixelsX,
+                            pixelsY, outlineX, outlineY) &&
           CFontGlyphs::IsFull())
         return false;
     }
@@ -657,23 +687,34 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
       Details.SlopeRefY += SCALE_HUD_Y(edgeAmount);
     }
 
-    RenderString(x + SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x + SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
-                 pCharacterStart, pCharacterEnd, PixelsToAdd);
+    // Not PC's (#5865): one outline of the edge's width, the glyphs dilated
+    // (CFontGlyphs::Get), uniform at any resolution; PC drew the string 8 more
+    // times at the edge's offsets, below, which is kept for a fonts.txd the
+    // tracer can't read
+    if (CFontGlyphs::CanTrace(
+            CFontGlyphs::TextureOf(FaceOf(Details.Style, Details.ExtraFont)))) {
+      EdgeOutline = edgeAmount;
+      RenderString(x, y, pCharacterStart, pCharacterEnd, PixelsToAdd);
+      EdgeOutline = 0.0f;
+    } else {
+      RenderString(x + SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x + SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y + SCALE_HUD_Y(edgeAmount),
+                   pCharacterStart, pCharacterEnd, PixelsToAdd);
 
-    RenderString(x + SCALE_HUD_X(edgeAmount), y, pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x - SCALE_HUD_X(edgeAmount), y, pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x, y + SCALE_HUD_Y(edgeAmount), pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
-    RenderString(x, y - SCALE_HUD_Y(edgeAmount), pCharacterStart, pCharacterEnd,
-                 PixelsToAdd);
+      RenderString(x + SCALE_HUD_X(edgeAmount), y, pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x - SCALE_HUD_X(edgeAmount), y, pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x, y + SCALE_HUD_Y(edgeAmount), pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+      RenderString(x, y - SCALE_HUD_Y(edgeAmount), pCharacterStart,
+                   pCharacterEnd, PixelsToAdd);
+    }
 
     Details.Color = colour;
     Details.EdgeAmount = edgeAmount;
@@ -701,6 +742,7 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
   pFontRenderState->Style = Details.Style;
   pFontRenderState->Shadow = Details.Shadow;
   pFontRenderState->EdgeAmount = Details.EdgeSpace;
+  pFontRenderState->Outline = EdgeOutline;
 
   pFontBufferPosn = (char *)((CFontRenderState *)pFontBufferPosn + 1);
 

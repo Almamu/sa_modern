@@ -68,6 +68,11 @@ static const char FitCharacters[] =
 #define FONT_TRACE_EDGE_ISLAND 6.0f
 // the tracer's grid for finding the islands: this many points a texel across
 #define FONT_TRACE_GRID 4
+// the cells traced smoothed (TracedCell::Src): font1's all, font2's from its
+// capitals sub-font on; and the level they're cut at, of the glyphs' solid
+// alpha (the blur takes a little off each edge)
+#define FONT_TRACE_SMOOTH_FROM 144
+#define FONT_TRACE_SMOOTH_CUT 0.47f
 
 // the atlas: pages this big, at most this many before it's cleared
 #define FONT_PAGE_SIZE 1024
@@ -276,6 +281,12 @@ struct TracedCell {
   std::vector<uint8> Removed; // the grid's points of islands left out
   float InkLeft, InkTop, InkRight, InkBottom; // texels, from the cell's corner
   float CapTop;                               // the ink's top row, in texels
+  // the cell's alpha (0 to 1), the texture's pixels, smoothed for a face of
+  // round letters (FONT_TRACE_SMOOTH), and the level the glyph is cut at
+  std::vector<float> Src;
+  int32 SrcW, SrcH;
+  float PixelsPerTexel;
+  float Cut;
 };
 
 static TracedCell Cells[2][256];
@@ -301,25 +312,21 @@ static float CubicWeight(float t) {
 }
 
 // the upscaled alpha at a point of the cell, in texels (outside it: none)
-static float SampleCell(int32 texture, uint8 cell, float u, float v) {
-  const FontTexture &tex = Textures[texture];
-  float x0, y0, k;
-  int32 texelsH;
-  CellRect(texture, cell, x0, y0, k, texelsH);
-  int32 cellW = (int32)(32 * k + 0.5f), cellH = (int32)(texelsH * k + 0.5f);
-  int32 ix0 = (int32)(x0 + 0.5f), iy0 = (int32)(y0 + 0.5f);
+// the upscaled alpha at a point of the cell, in texels (outside it: none)
+static float SampleCell(const TracedCell &tc, float u, float v) {
+  float k = tc.PixelsPerTexel;
   float px = u * k - 0.5f, py = v * k - 0.5f;
   int32 bx = (int32)floorf(px), by = (int32)floorf(py);
   float sum = 0.0f;
   for (int32 j = by - 1; j <= by + 2; j++) {
-    if (j < 0 || j >= cellH || iy0 + j >= tex.Height)
+    if (j < 0 || j >= tc.SrcH)
       continue;
     float wy = CubicWeight(py - j);
-    const uint8 *pRow = &tex.Alpha[(size_t)(iy0 + j) * tex.Width + ix0];
+    const float *pRow = &tc.Src[(size_t)j * tc.SrcW];
     for (int32 i = bx - 1; i <= bx + 2; i++) {
-      if (i < 0 || i >= cellW || ix0 + i >= tex.Width)
+      if (i < 0 || i >= tc.SrcW)
         continue;
-      sum += pRow[i] * (1.0f / 255.0f) * wy * CubicWeight(px - i);
+      sum += pRow[i] * wy * CubicWeight(px - i);
     }
   }
   return sum;
@@ -339,6 +346,40 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
   if (y0 + texelsH * k > Textures[texture].Height + 0.5f)
     return tc;
 
+  // the cell's pixels: a [1 2 1] blur first for the faces of round letters
+  // (font1's, font2's capitals: their contours are DXT3's 16 alpha levels,
+  // wavy when cut), cut a little below half so that their weight is PC's; the
+  // blackletter's spiky detail is kept as it is
+  const FontTexture &tex = Textures[texture];
+  bool smooth = texture == 1 || cell >= FONT_TRACE_SMOOTH_FROM;
+  tc.PixelsPerTexel = k;
+  tc.SrcW = (int32)(32 * k + 0.5f);
+  tc.SrcH = (int32)(texelsH * k + 0.5f);
+  int32 ix0 = (int32)(x0 + 0.5f), iy0 = (int32)(y0 + 0.5f);
+  std::vector<float> raw((size_t)tc.SrcW * tc.SrcH, 0.0f);
+  for (int32 j = 0; j < tc.SrcH; j++)
+    for (int32 i = 0; i < tc.SrcW; i++)
+      if (iy0 + j < tex.Height && ix0 + i < tex.Width)
+        raw[(size_t)j * tc.SrcW + i] =
+            tex.Alpha[(size_t)(iy0 + j) * tex.Width + ix0 + i] / 255.0f;
+  if (smooth) {
+    tc.Src.assign(raw.size(), 0.0f);
+    for (int32 j = 0; j < tc.SrcH; j++)
+      for (int32 i = 0; i < tc.SrcW; i++) {
+        float sum = 0.0f;
+        for (int32 dj = -1; dj <= 1; dj++)
+          for (int32 di = -1; di <= 1; di++) {
+            int32 x = i + di, y = j + dj;
+            if (x >= 0 && y >= 0 && x < tc.SrcW && y < tc.SrcH)
+              sum += raw[(size_t)y * tc.SrcW + x] * (2 - (di != 0)) *
+                     (2 - (dj != 0));
+          }
+        tc.Src[(size_t)j * tc.SrcW + i] = sum / 16.0f;
+      }
+  } else
+    tc.Src.swap(raw);
+  tc.Cut = (smooth ? FONT_TRACE_SMOOTH_CUT : 0.5f) * tex.Peak;
+
   const int32 g = FONT_TRACE_GRID;
   tc.GridW = 32 * g;
   tc.GridH = texelsH * g;
@@ -347,8 +388,7 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
   for (int32 y = 0; y < tc.GridH; y++)
     for (int32 x = 0; x < tc.GridW; x++)
       ink[y * tc.GridW + x] =
-          SampleCell(texture, cell, (x + 0.5f) / g, (y + 0.5f) / g) >
-          0.5f * Textures[texture].Peak;
+          SampleCell(tc, (x + 0.5f) / g, (y + 0.5f) / g) > tc.Cut;
 
   // the islands: 8-connected, by flood fill
   std::vector<int32> label(n, 0), stack;
@@ -418,7 +458,7 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
 // whether a point of the cell, in texels, is the traced glyph's
 static bool TracedInk(int32 texture, uint8 cell, const TracedCell &tc, float u,
                       float v) {
-  if (SampleCell(texture, cell, u, v) <= 0.5f * Textures[texture].Peak)
+  if (SampleCell(tc, u, v) <= tc.Cut)
     return false;
   int32 gx = (int32)(u * FONT_TRACE_GRID), gy = (int32)(v * FONT_TRACE_GRID);
   if (gx < 0 || gy < 0 || gx >= tc.GridW || gy >= tc.GridH)
@@ -672,6 +712,61 @@ static bool Place(const uint8 *pBitmap, int32 w, int32 h, int32 pitch,
   return true;
 }
 
+// the outline being rasterised (CFontGlyphs::Get): its radii in the bitmap's
+// pixels, 0 for the glyph itself
+static float OutlineRadiusX, OutlineRadiusY;
+
+// a glyph's bitmap into the atlas: or, for an outline, the bitmap dilated by
+// the outline's radii first (the greatest coverage within an ellipse of them,
+// its edge anti-aliased), as opaque as the drop colour is, the glyph's quad
+// grown by them
+static bool Emit(const uint8 *pBitmap, int32 w, int32 h, int32 pitch, float pxX,
+                 float pxY, float peak, CFontGlyph &glyph) {
+  if (OutlineRadiusX <= 0.0f || OutlineRadiusY <= 0.0f)
+    return Place(pBitmap, w, h, pitch, glyph);
+  float rx = OutlineRadiusX, ry = OutlineRadiusY, r = (rx + ry) * 0.5f;
+  int32 kx = (int32)ceilf(rx), ky = (int32)ceilf(ry);
+  int32 padX = kx + 1, padY = ky + 1;
+  int32 W = w + 2 * padX, H = h + 2 * padY;
+  // the disc's weights, once
+  std::vector<float> disc((size_t)(2 * kx + 1) * (2 * ky + 1));
+  for (int32 dy = -ky; dy <= ky; dy++)
+    for (int32 dx = -kx; dx <= kx; dx++) {
+      float e = sqrtf((dx / rx) * (dx / rx) + (dy / ry) * (dy / ry));
+      float weight = (1.0f - e) * r + 0.5f;
+      disc[(size_t)(dy + ky) * (2 * kx + 1) + dx + kx] =
+          weight < 0.0f ? 0.0f : (weight > 1.0f ? 1.0f : weight);
+    }
+  std::vector<float> out((size_t)W * H, 0.0f);
+  for (int32 j = 0; j < h; j++)
+    for (int32 i = 0; i < w; i++) {
+      float v = pBitmap[(size_t)j * pitch + i];
+      if (v <= 0.0f)
+        continue;
+      for (int32 dy = -ky; dy <= ky; dy++) {
+        float *pOut = &out[(size_t)(j + padY + dy) * W + i + padX - kx];
+        const float *pDisc = &disc[(size_t)(dy + ky) * (2 * kx + 1)];
+        for (int32 dx = 0; dx <= 2 * kx; dx++) {
+          float c = v * pDisc[dx];
+          if (c > pOut[dx])
+            pOut[dx] = c;
+        }
+      }
+    }
+  // the glyph's own see-through (FontTexture::Peak) isn't the outline's: PC's
+  // eight copies of the string covered each other
+  std::vector<uint8> bitmap((size_t)W * H);
+  for (size_t n = 0; n < out.size(); n++) {
+    float v = out[n] / peak;
+    bitmap[n] = (uint8)(v > 255.0f ? 255.0f : v + 0.5f);
+  }
+  glyph.Left -= padX / pxX;
+  glyph.Right += padX / pxX;
+  glyph.Top -= padY / pxY;
+  glyph.Bottom += padY / pxY;
+  return Place(bitmap.data(), W, H, W, glyph);
+}
+
 static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
                             CFontGlyph &glyph) {
   int32 texture = FaceSpecs[face].Texture;
@@ -712,7 +807,7 @@ static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
   glyph.Top = y0 / pxY;
   glyph.Bottom = y1 / pxY;
   glyph.Empty = false;
-  return Place(bitmap.data(), w, h, w, glyph);
+  return Emit(bitmap.data(), w, h, w, pxX, pxY, Textures[texture].Peak, glyph);
 }
 
 static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
@@ -754,7 +849,7 @@ static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
       bitmap[(size_t)j * w + i] =
           (uint8)(slot->bitmap.buffer[j * slot->bitmap.pitch + i] * peak +
                   0.5f);
-  return Place(bitmap.data(), w, h, w, glyph);
+  return Emit(bitmap.data(), w, h, w, pxX, pxY, peak, glyph);
 }
 
 // ---------------------------------------------------------------------------
@@ -841,12 +936,25 @@ float CFontGlyphs::VectorAdvance(int32 face, uint32 codepoint) {
 }
 
 const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
-                                   float pixelsY) {
+                                   float pixelsY, float outlineX,
+                                   float outlineY) {
   if (!Initialised)
     return NULL;
-  pixelsX = SizeStep(pixelsX);
-  pixelsY = SizeStep(pixelsY);
-  uint64 id = ((uint64)face << 62) | ((uint64)(key & 0x801FFFFF) << 16) |
+  float stepX = SizeStep(pixelsX), stepY = SizeStep(pixelsY);
+  // the outline's radii in the bitmap's pixels (it's drawn scaled from the
+  // size step to the screen's), in quarters of a pixel
+  int32 quarterX = 0, quarterY = 0;
+  if (outlineX > 0.0f && outlineY > 0.0f) {
+    quarterX = (int32)(outlineX * stepX / pixelsX * 4.0f + 0.5f);
+    quarterY = (int32)(outlineY * stepY / pixelsY * 4.0f + 0.5f);
+    quarterX = quarterX < 1 ? 1 : (quarterX > 255 ? 255 : quarterX);
+    quarterY = quarterY < 1 ? 1 : (quarterY > 255 ? 255 : quarterY);
+  }
+  pixelsX = stepX;
+  pixelsY = stepY;
+  uint64 glyphBits = (key & 0x1FFFFF) | ((uint64)(key >> 31) << 21);
+  uint64 id = ((uint64)face << 62) | ((uint64)quarterX << 54) |
+              ((uint64)quarterY << 46) | (glyphBits << 16) |
               ((uint64)SizeIndex(pixelsX) << 8) | (uint64)SizeIndex(pixelsY);
   auto found = Glyphs.find(id);
   if (found != Glyphs.end())
@@ -855,11 +963,14 @@ const CFontGlyph *CFontGlyphs::Get(int32 face, uint32 key, float pixelsX,
     return NULL;
 
   CFontGlyph glyph = {};
+  OutlineRadiusX = quarterX / 4.0f;
+  OutlineRadiusY = quarterY / 4.0f;
   bool placed =
       (key & FONT_GLYPH_VECTOR)
           ? RasteriseVector(face, key & ~FONT_GLYPH_VECTOR, pixelsX, pixelsY,
                             glyph)
           : RasteriseTraced(face, (uint8)key, pixelsX, pixelsY, glyph);
+  OutlineRadiusX = OutlineRadiusY = 0.0f;
   if (!placed)
     return NULL;
   return &Glyphs.emplace(id, glyph).first->second;
