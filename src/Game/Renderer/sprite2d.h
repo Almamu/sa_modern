@@ -115,8 +115,8 @@ public:
   static bool IsVertexBufferFull();
   static void RenderVertexBuffer();
   void Delete();
-  void SetTexture(char *pFilename);
-  void SetTexture(char *pFilename, char *pMaskFilename);
+  void SetTexture(const char *pFilename);
+  void SetTexture(const char *pFilename, const char *pMaskFilename);
   RwTexture *SetAddressingUV(RwTextureAddressMode addressU,
                              RwTextureAddressMode addressV);
   RwTexture *SetAddressing(RwTextureAddressMode address);

@@ -90,7 +90,7 @@ CMousePointerStateHelper MousePointerStateHelper;
 CMenuManager FrontEndMenuManager;
 
 // the sprites' texture and mask names (0x8cdf28), Android's
-char *FrontEndFilenames[SPRITEI_MAX_NUM][2] = {
+const char *FrontEndFilenames[SPRITEI_MAX_NUM][2] = {
     {"arrow", "arrowA"},
     {"radio_playback", ""},
     {"radio_krose", ""},
@@ -3627,7 +3627,7 @@ uint8 CMenuManager::GetNumberOfMenuOptions() {
 
 // The parentheses round SetScaleLang's first argument decide where cl puts its
 // `add esp, 8` (after the load of Rectangle.bottom without them)
-void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header,
+void CMenuManager::DrawWindow(const CRect &Rectangle, const char *Header,
                               uint8 FadedAmount, CRGBA colour, uint8 swirls,
                               bool8 background) {
   float pos;

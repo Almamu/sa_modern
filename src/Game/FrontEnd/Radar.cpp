@@ -747,7 +747,7 @@ void CRadar::CalculateCachedSinCos() {
 
 int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
                            UInt32 nColour, eBlipDisplay DispFlag,
-                           Char *pScriptName) {
+                           const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The trace
@@ -783,7 +783,7 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
 
 int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
                                      UInt32 nColour, eBlipDisplay DispFlag,
-                                     Char *pScriptName) {
+                                     const Char *pScriptName) {
   Int32 UniqueIndex, ActualIndex;
 
   UniqueIndex =
@@ -797,7 +797,7 @@ int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
 
 int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
                             UInt32 nColour, eBlipDisplay DispFlag,
-                            Char *pScriptName) {
+                            const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as

@@ -2424,7 +2424,7 @@ void CMenuManager::SaveStatsToFile() {
   SetHelperText(Saved ? HELPER_SAVED_STATS : HELPER_SAVE_STATS_FAILED);
 }
 
-void CMenuManager::DisplayHelperText(char *passedHelper) {
+void CMenuManager::DisplayHelperText(const char *passedHelper) {
   char *pHelperString;
 
   static UInt32 LastFlash = 0;
