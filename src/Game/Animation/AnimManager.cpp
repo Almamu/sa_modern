@@ -26,10 +26,9 @@ int32 CAnimManager::ms_numAnimations;
 CLinkList<CAnimBlendHierarchy *> CAnimManager::ms_animCache;
 int32 CAnimManager::ms_numAnimAssocDefinitions;
 
-// PC-only stub with no name or use in any source (was FAKEMATCH #2908; closed
-// as unimprovable, maintainer 2026-11-19) AnimManagerReturnZero is written as a
-// free function with an invented name: nothing in the exe refers to it, so its
-// class, name and parameters are unknown, and only its address puts it here.
+// PC-only stub with no name or use in any source: nothing in the exe refers to
+// it, so its class, name and parameters are unknown, and only its address puts
+// it here.
 int AnimManagerReturnZero() // real name unknown: named from what it does;
                             // nothing calls it (was sub_4D38D0)
 {
