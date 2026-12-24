@@ -59,3 +59,25 @@ styles at 2560x1440 and 1280x720 (Spanish, German). macOS (arm64) built on the u
 
 **Next.** The user tests it (draft). Keeping PC's density past about 1.9 would need larger vehicle and ped pools, whose
 handles are in the saves and the scripts' variables.
+
+**Follow-up (the user's answers, 2026-12-24).**
+
+- Draw Into Fog moved from Graphics onto the Draw Distance page (same key and behaviour).
+- A **Grass Distance** row (`FED_GRD`): sa.ini's `GrassDistance` (#5777's 0/1) is now a multiplier on #5777's ranges,
+  `0` PC's (the row's Off), `1.00` #5777's (a sa.ini from before means the same), to `3.00` in steps of 0.25. The ground
+  triangles go to 500 m at most (`PLANTMGR_LOCTRI_RANGE_LIMIT`; #5777's limit was 300 m, so at Draw Distance 4 the
+  multiplier had room to 1.35 only) and never past the far clip; the collision cache follows them
+  (`ms_fColEntityRange`, PC's 340 m at least) and its pools are 120 entities and 4096 triangles.
+- The page's name was too long for the PS2 style's heading in Spanish, French and German: Visibilidad, Visibilité,
+  Sichtweite now (sa_data_files#22).
+- **Larger vehicle and ped pools: not done.** What a save holds of the pools: the empty mission vehicles with their
+  pool handles (`CPools::SaveVehiclePool`, loaded with `New(handle)` at that index), the player on foot, the objects;
+  and the whole script space, whose globals hold any handle a script was given. The radar's entity blips aren't kept
+  (PC drops them at the save), the building swaps hold building indices. The idea of keeping script-made entities in
+  PC's slots and the ambient ones above them doesn't hold: scripts take ambient ones too. `STORE_CAR_CHAR_IS_IN` (89
+  uses in main.scm) makes the player's car, often a random one, a mission vehicle; `GET_DRIVER_OF_CAR` (84),
+  `GET_CAR_CHAR_IS_USING` (45), `GET_CHAR_IN_CAR_PASSENGER_SEAT` (20), `GET_RANDOM_CHAR_IN_SPHERE` (10) hand out
+  ambient handles. An entity can't move to a low slot when that happens (everything that points to it would have to
+  follow). So a save could hold a handle past PC's 110/140: an empty mission car there is written at that index, and
+  PC's `New(handle)` writes past its pool when it loads it; a stale one in a global makes PC's `GetAt` (no upper bound)
+  read past its flags. Left for the user to decide (with those risks, or with such cars left out of the save).
