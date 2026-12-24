@@ -31,6 +31,7 @@
 // LittleTest
 #include "../Core/Pad.h"
 #include "../Core/Renderer.h"
+#include "../Control/trafficlights.h"
 #include "../skeleton/skeleton.h"
 
 // what the lights' fast and slow blinks count in place of frames (#4956): 40 ms of the game clock, PC's frame at its
@@ -1032,8 +1033,19 @@ void CEntity::ProcessLightsForEntity()
         switch (pEffect->m_type)
         {
         case ET_LIGHT:
-
+        {
             TransformIntoWorldSpace(Pos, pEffect->m_posn);
+
+            // #5832: above PC's Draw Distance 1.8 a light that lights the ground under it (one with a shadow size: the
+            // street lamps, the floodlights) has its corona reach at least as far as a traffic light's
+            // (CTrafficLights::GetCoronaRange, 667-1000 m at 4.0), where the scale alone gave the street lamps' 100 m
+            // far clip 222 m. A corona fades out over the far half of its range in the camera's depth (Render), so
+            // from a plane 150-300 m over a city at night the lamps below were faded out or gone while the traffic
+            // lights still shone. The fog still dims it (FogDims). Other lights keep their own range times the scale;
+            // at 1.8 and below every light is PC's
+            float CoronaRange = pEffect->attr.l.m_lodDistance * RangeScale;
+            if (bFogDims && pEffect->attr.l.m_shadowSize != 0.0f)
+                CoronaRange = CMaths::Max(CoronaRange, CTrafficLights::GetCoronaRange());
 
             ApplyOnVersion = false;
             ApplyOffVersion = false;
@@ -1295,8 +1307,7 @@ void CEntity::ProcessLightsForEntity()
                     (u_native)this + C, NULL, (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.red),
                     (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.green),
                     (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.blue),
-                    LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize,
-                    pEffect->attr.l.m_lodDistance * RangeScale,
+                    LightFade * 255.0f, Pos, SizeMult * pEffect->attr.l.m_coronaSize, CoronaRange,
                     pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
                     pEffect->attr.l.m_flags & LIGHT_FLAG_CORONA_LOS_CHECK, CCoronas::TRAIL_OFF, 0.0f,
                     (pEffect->attr.l.m_flags & LIGHT_FLAG_CORONA_NEON_FADE) != 0, 0.8f, false,
@@ -1306,8 +1317,8 @@ void CEntity::ProcessLightsForEntity()
             else if (ApplyOffVersion)
             {
                 CCoronas::RegisterCorona(
-                    (u_native)this + C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize,
-                    pEffect->attr.l.m_lodDistance * RangeScale, pEffect->attr.l.m_pCoronaTex,
+                    (u_native)this + C, NULL, 0, 0, 0, 255, Pos, pEffect->attr.l.m_coronaSize, CoronaRange,
+                    pEffect->attr.l.m_pCoronaTex,
                     pEffect->attr.l.m_lensFlareType, pEffect->attr.l.m_reflectionType,
                     pEffect->attr.l.m_flags & LIGHT_FLAG_CORONA_LOS_CHECK, CCoronas::TRAIL_OFF, 0.0f,
                     (pEffect->attr.l.m_flags & LIGHT_FLAG_CORONA_NEON_FADE) != 0, CORONA_DEFAULT_PULL_TOWARDS_CAM,
@@ -1315,8 +1326,7 @@ void CEntity::ProcessLightsForEntity()
             }
             else if (UpdateCoors)
             {
-                CCoronas::UpdateCoronaCoors((u_native)this + C, Pos, pEffect->attr.l.m_lodDistance * RangeScale,
-                                            0.0f);
+                CCoronas::UpdateCoronaCoors((u_native)this + C, Pos, CoronaRange, 0.0f);
             }
 
             {
@@ -1371,25 +1381,45 @@ void CEntity::ProcessLightsForEntity()
                 if (pEffect->attr.l.m_shadowDepth)
                     ShadowDepth = pEffect->attr.l.m_shadowDepth;
 
+                // #5832: above PC's Draw Distance 1.8 a light's pool of light on the ground (a street lamp's) reaches
+                // as far as a traffic light's (#5777: TRAFFIC_LIGHT_SHADOW_RANGE_OF_CORONA of
+                // CTrafficLights::GetCoronaRange, 533-800 m at 4.0), not just PC's STATIC_SHADOW_DEFAULT_DRAW_DIST times
+                // the scale (89 m at 4.0): from a plane over a city at night the streets showed their lamps' coronas
+                // and the traffic lights' pools, but the lamps lit the ground only below the camera. The static
+                // shadows are drawn without the fog (RenderStaticShadows), so the pool dims with it as the traffic
+                // lights' do. At 1.8 and below it's PC's 40 m
+                float ShadowRange = STATIC_SHADOW_DEFAULT_DRAW_DIST;
+                float ShadowFog = 1.0f;
+                if (bFogDims)
+                {
+                    ShadowRange = CMaths::Max(STATIC_SHADOW_DEFAULT_DRAW_DIST * RangeScale,
+                                              CTrafficLights::GetCoronaRange() * TRAFFIC_LIGHT_SHADOW_RANGE_OF_CORONA);
+                    ShadowFog = CRenderer::GetFogVisibility((Pos - TheCamera.GetPosition()).Magnitude());
+                }
+
                 if (ApplyOnVersion)
                 {
                     CShadows::StoreStaticShadow(
                         (u_native)this + C, SHAD_TYPE_ADDITIVE, pEffect->attr.l.m_pShadowTex, &Pos,
                         pEffect->attr.l.m_shadowSize, 0.0f, 0.0f, -pEffect->attr.l.m_shadowSize, 128,
-                        pEffect->attr.l.m_colour.red * (float)pEffect->attr.l.m_shadowAlpha * ColourMult / 256.0f,
-                        pEffect->attr.l.m_colour.green * (float)pEffect->attr.l.m_shadowAlpha * ColourMult / 256.0f,
-                        pEffect->attr.l.m_colour.blue * (float)pEffect->attr.l.m_shadowAlpha * ColourMult / 256.0f,
-                        ShadowDepth, 1.0f, STATIC_SHADOW_DEFAULT_DRAW_DIST * RangeScale, false, 0.0f);
+                        pEffect->attr.l.m_colour.red * (float)pEffect->attr.l.m_shadowAlpha * ColourMult * ShadowFog /
+                            256.0f,
+                        pEffect->attr.l.m_colour.green * (float)pEffect->attr.l.m_shadowAlpha * ColourMult * ShadowFog /
+                            256.0f,
+                        pEffect->attr.l.m_colour.blue * (float)pEffect->attr.l.m_shadowAlpha * ColourMult * ShadowFog /
+                            256.0f,
+                        ShadowDepth, 1.0f, ShadowRange, false, 0.0f);
                 }
                 else if (ApplyOffVersion)
                 {
                     CShadows::StoreStaticShadow((u_native)this + C, SHAD_TYPE_ADDITIVE, pEffect->attr.l.m_pShadowTex,
                                                 &Pos, pEffect->attr.l.m_shadowSize, 0.0f, 0.0f,
                                                 -pEffect->attr.l.m_shadowSize, 0, 0, 0, 0, ShadowDepth, 1.0f,
-                                                STATIC_SHADOW_DEFAULT_DRAW_DIST * RangeScale, false, 0.0f);
+                                                ShadowRange, false, 0.0f);
                 }
             }
             break;
+        }
 
         case ET_SUNGLARE:
             if (CWeather::SunGlare >= 0.0f)
