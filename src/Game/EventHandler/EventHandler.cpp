@@ -1550,20 +1550,6 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(
     }
   }
 
-  // A stand-in for text neither binary can recover (was FAKEMATCH #1233),
-  // accepted as class K by the
-
-  // maintainer (#3296, 2026-11-20).
-  // The original's EH info has one more unwind state than its code uses, a new
-  // the compiler removed after the last evasive step; this dead block
-  // (pPersonalityResponse is always NULL) is a guess at it
-  if (pPersonalityResponse) {
-    CTaskComplexSequence *pSequence = new CTaskComplexSequence();
-    pSequence->AddTask(pPhysicalResponse);
-    pSequence->AddTask(pPersonalityResponse);
-    pPhysicalResponse = pSequence;
-  }
-
   m_pTaskEventResponse = pPhysicalResponse;
 }
 

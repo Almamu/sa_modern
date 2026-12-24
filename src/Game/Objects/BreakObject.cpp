@@ -390,8 +390,6 @@ void BreakObject_c::SetBreakInfo(BreakInfo_t *pInfo, int32 breakStyle) {
       groupId = pInfo->groupId[i];
     }
 
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #2012).
-    // Android has int32, which turns the first loop's base and index round
     uint32 triId = m_groups[groupId].m_numTris;
 
     int32 v1 = pInfo->vtxIndices[i * 3 + 0];

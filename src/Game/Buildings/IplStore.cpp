@@ -1,16 +1,6 @@
 #include "IplStore.h"
-#include <new>
-// FAKEMATCH (#4829): Pad.h is read here only for its IL (Android's IplStore.cpp
-// doesn't include it). With it, the unit first parses Placeable.h (through
-// CutsceneObject.h) past CVector2D(CVector)'s offset in the maths .pch
-// (build.MATHS_PCH_UNITS), so CSimpleTransform::GetTranslate (404380) comes
-// after it and ahead of CMatrix::GetTranslate (404390), and
-// CPlaceable::GetPosition (4043a0) ahead of GetLodDistanceUnscaled (4043b0), as
-// the original's run has them. None of Android's own include lines does it from
-// here (lk1, #4475), and libGTASA's IplStore.cpp has no Pad.h in its line
-// table's files, so the tag stays: readable, accepted (fm1, 2026-12-03)
-#include "../Core/Pad.h"
 #include "../Objects/CutsceneObject.h"
+#include <new>
 
 #include "../Collision/ColAccel.h"
 #include "../Control/script.h"
