@@ -307,11 +307,6 @@ static void *SkinAtomicConstructor(void *object, RwInt32 offset, RwInt32 size) {
   RpAtomic *atomic = (RpAtomic *)object;
   SkinAtomicData *atomicData = RPSKINATOMICGETDATA(atomic);
 
-  /* Accepted as the original's: RW, libGTASA's RenderWare build isn't PC's SDK
-     objects (maintainer, 2026-11-20, #3296; was FAKEMATCH #529). Android sets
-     hierarchy to NULL, which cl stores at [ecx + eax]; the original adds the
-     offset once (add ecx, eax, then [ecx]), which only clearing the whole
-     struct gets (VC6 too stores Android's at [ecx + eax]) */
   memset(atomicData, 0, sizeof(SkinAtomicData));
 
   return object;
