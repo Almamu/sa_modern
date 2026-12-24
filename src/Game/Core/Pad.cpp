@@ -1998,10 +1998,15 @@ void CPad::Clear(bool bOkToClearTheDisableFlag, bool bReinit)
         bDisablePlayerCycleWeapon = false;
         bDisablePlayerJump = false;
         bDisablePlayerDisplayVitalStats = false;
+        // PC cleared the script's brakes on every Clear, the pause menu's (opening and closing it), the window's focus
+        // change and a cutscene's end among them: APPLY_BRAKES_TO_PLAYERS_CAR is set once (the lowrider minigames,
+        // LOWGAME's and SWEET6's, hold the car with it while the player bounces it), so after a pause the car could be
+        // driven away in the middle of the dance. It is the script's, as the flags above are: cleared only with them
+        // (a new game, a load) and by a mission's end (CMissionCleanup::Process)
+        bApplyBrakes = false;
     }
 
     JustOutOfFrontEnd = 0;
-    bApplyBrakes = false;
 
     for (Int32 C = 0; C < PAD_HORN_HISTORY_SIZE; C++)
         HornHistory[C] = 0;
