@@ -5,7 +5,7 @@ float CProfile::ms_afStartTime[PROFILE_LAST_PROFILE];
 float CProfile::ms_afEndTime[PROFILE_LAST_PROFILE];
 float CProfile::ms_afCumulativeTime[PROFILE_LAST_PROFILE];
 uint32 CProfile::ms_aBarColours[PROFILE_LAST_PROFILE];
-char *CProfile::ms_pProfileString[PROFILE_LAST_PROFILE];
+const char *CProfile::ms_pProfileString[PROFILE_LAST_PROFILE];
 float CProfile::ms_afMaxEndTime[PROFILE_LAST_PROFILE];
 float CProfile::ms_afMaxCumulativeTime[PROFILE_LAST_PROFILE];
 

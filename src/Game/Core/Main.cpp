@@ -492,8 +492,8 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   return camera;
 }
 
-char *GetLevelSplashScreen(int32 level) {
-  static char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
+const char *GetLevelSplashScreen(int32 level) {
+  static const char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
 
   return splashScreens[level];
 }
