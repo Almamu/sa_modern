@@ -2116,9 +2116,6 @@
     <ClInclude Include="..\..\src\Game\precompiled.h">
       <Filter>src\Game</Filter>
     </ClInclude>
-    <ClInclude Include="..\..\src\Game\precompiled_anim.h">
-      <Filter>src\Game</Filter>
-    </ClInclude>
     <ClInclude Include="..\..\src\Game\precompiled_empty.h">
       <Filter>src\Game</Filter>
     </ClInclude>

@@ -850,7 +850,6 @@
     <ClInclude Include="..\..\src\Game\Pipes\PC_GrassRenderer.h" />
     <ClInclude Include="..\..\src\Game\Pipes\PC_PlantsMgr.h" />
     <ClInclude Include="..\..\src\Game\precompiled.h" />
-    <ClInclude Include="..\..\src\Game\precompiled_anim.h" />
     <ClInclude Include="..\..\src\Game\precompiled_empty.h" />
     <ClInclude Include="..\..\src\Game\precompiled_entryexits.h" />
     <ClInclude Include="..\..\src\Game\precompiled_game.h" />
