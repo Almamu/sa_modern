@@ -1000,7 +1000,7 @@ void FlushStencilShadowBuffersIfFull(Int32 numIndices, Int32 numVertices) {
  * odd one out */
 // real name unknown: named from what it does (PC only) (was sub_710d50)
 bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
-  CRGBA colour = colourArg;
+  const CRGBA &colour = colourArg;
   CStencilShadowObject *pNext;
 
   ResetStencilShadowBuffers();

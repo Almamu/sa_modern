@@ -268,6 +268,8 @@ void CalculateColPointInsideBox(const CBox &box, const CVector &vec,
 // order in the y test (radius first); without them cl loads y first whichever
 // way round the sum is written
 bool CCollision::TestSphereBox(const CSphere &sphere, const CBox &box) {
+  // callers pass spheres they set
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
   if ((sphere.m_vecCentre.x + sphere.m_fRadius) < box.m_vecMin.x ||
       (sphere.m_vecCentre.x - sphere.m_fRadius) > box.m_vecMax.x)
     return false;
@@ -740,6 +742,8 @@ bool CCollision::ProcessSphereTriangle(const CColSphere &sphere,
     break;
   }
 
+  // the switch covers every edge case the tests above leave
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   float fFinalDistanceSqr = CMaths::Sqr(fFinalDistance);
 
   if (fFinalDistance < sphere.m_fRadius && fFinalDistanceSqr < fDistanceSqr) {
@@ -1363,6 +1367,8 @@ bool CCollision::TestLineTriangle(const CColLine &line,
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -1482,6 +1488,8 @@ bool CCollision::ProcessLineTriangle(
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -1781,6 +1789,8 @@ bool CCollision::ProcessVerticalLineTriangle(
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex2A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -3519,6 +3529,8 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
       // a triangle hit from behind (SphereCastVsEntity's double-sided test) is
       // stored as 0xffff - its index, and tested from behind again
       if (triId < COL_CACHE_TRI_FRONT_END) {
+        // the cache list starts with an entity's entry, which sets these
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         CColTriangle *pTriangle = &pTriangles[triId];
         CColTrianglePlane *pPlane = &pPlanes[triId];
         if (SphereCastVersusVsPoly(&sphA, &sphB, pTriangle, pPlane,
@@ -3528,6 +3540,8 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
         }
       } else {
         triId = COL_CACHE_TRI_BACK - triId;
+        // the cache list starts with an entity's entry, which sets these
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         CColTriangle *pTriangle = &pTriangles[triId];
         CColTrianglePlane *pPlane = &pPlanes[triId];
         if (SphereCastVersusVsPoly(&sphB, &sphA, pTriangle, pPlane,
@@ -3540,6 +3554,8 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
     }
     case COL_CACHE_TYPE_SPHERE: {
       uint16 sphId = pT->sphId;
+      // the cache list starts with an entity's entry, which sets these
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
       CColSphere &colSphere = pColData->GetSphere(sphId);
       if (SphereCastVsSphere(&sphA, &sphB, &colSphere)) {
         pWrite[(*pNumWrite)++].AddNewSph(sphId);
@@ -3549,6 +3565,8 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
     }
     case COL_CACHE_TYPE_BOX: {
       uint16 boxId = pT->boxId;
+      // the cache list starts with an entity's entry, which sets these
+      // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
       CColBox *pBox = &pColData->m_pBoxArray[boxId];
       if (SphereCastVsBBox(&sphA, &sphB, pBox)) {
         pWrite[(*pNumWrite)++].AddNewBox(boxId);

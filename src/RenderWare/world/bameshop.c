@@ -2258,6 +2258,8 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles,
       curr = rwLinkListGetFirstLLLink(&vertex->triangleList);
       end = rwLinkListGetTerminator(&vertex->triangleList);
       while (curr != end) {
+        /* each vertex links its own edges */
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         testEdge = rwLLLinkGetData(curr, _rpTriStripEdge, inVertexLink)->edge;
         if (index2 == testEdge->vert2 && NULL == testEdge->poly2 &&
             2 == _rpTriStripPolygonSharedVertices(poly, testEdge->poly1)) {
@@ -2267,6 +2269,8 @@ static RpTriStripMesh *_rpTriStripMeshCreate(RpBuildMeshTriangle **triangles,
       }
 
       if (curr != end) {
+        /* each vertex links its own edges */
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         poly->edges[j] = testEdge;
         testEdge->poly2 = poly;
       } else {
@@ -2377,6 +2381,8 @@ static void _rpTriStripMeshCreateOutput(RpTriStripMesh *inMesh, RpMesh *outMesh,
       *indices++ = index1;
     }
 
+    /* a strip starts from a triangle, which sets it */
+    // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
     *indices++ = index1;
     *indices++ = index2;
     *indices++ = index3;
@@ -3204,6 +3210,8 @@ RpTriStripMesh *RpTriStripMeshQuick(RpTriStripMesh *mesh, void *data) {
         RwUInt32 length;
 
         length = 1;
+        /* a polygon has three edges */
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         edge = polygon->edges[j % 3];
         test = polygon == edge->poly1 ? edge->poly2 : edge->poly1;
         if (test != NULL && rwLLLinkAttached(&test->inFreeLink)) {

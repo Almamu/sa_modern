@@ -215,6 +215,8 @@ static void WorldFindSize(const RpWorld *world, RwInt32 *numTriangles,
   RwInt32 nStack = 0;
   RpSector *spaStack[rpWORLDMAXBSPDEPTH];
   RpSector *spSect = world->rootSector;
+  /* the walk pops the bottom entry as it ends, unused: set, not read */
+  spaStack[0] = NULL;
 
   *numTriangles = 0;
   *numVertices = 0;

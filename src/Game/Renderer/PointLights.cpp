@@ -101,7 +101,7 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors,
                                                   CEntity *pEntity) {
   float Range, DeltaX, DeltaY, DeltaZ, Distance, Multiplier;
   float LightMult, DistScaled, RDistance, DirX, DirY, DirZ, DotPr;
-  Int16 Light;
+  Int32 Light;
 
   LightMult = 1.0f;
 
@@ -196,7 +196,7 @@ float CPointLights::GetLightMultiplier(const CVector *pCoors) {
   float Distance, DistScaled;
   float lightMult = 1.0f;
   float lightTotal = 0.0f;
-  Int16 Light;
+  Int32 Light;
 
   for (Light = 0; Light < NumLights; Light++) {
     if (aLights[Light].Type != PLTYPE_ONLYFOGEFFECT_ALWAYS &&
