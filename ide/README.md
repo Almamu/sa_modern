@@ -34,8 +34,8 @@ from a Developer Command Prompt does the same.
 | D3DX9 | Microsoft.DXSDK.D3DX 9.29.952.8 (nuget.org, signed by Microsoft): the June 2010 DirectX SDK's headers, `d3dx9.lib` and `D3DX9_43.dll`, x86 and x64 | RenderWare's D3D9 driver assembles its vertex shaders with `D3DXAssembleShader` |
 | OpenAL Soft | 1.25.2, openal-soft.org's Windows binaries (LGPL-2.1-or-later): headers, `OpenAL32.lib`, `soft_oal.dll` copied as `OpenAL32.dll` | the audio device: `port/linux/audio/dsound_openal.cpp`, DirectSound 8 and EAX 4.0's reverb on OpenAL Soft and EFX |
 | SDL2 | 2.32.10, libsdl.org's development package for Visual C++ (zlib licence): headers, `SDL2.lib`, `SDL2.dll`, x86 and x64 | the pads: SDL's game controllers (`port/linux/platform/pads_sdl2.cpp`, the ports' too), `SDL2.dll` delay-loaded |
-| FFmpeg, x64 | 8.1.4, BtbN's FFmpeg-Builds (LGPL, shared) | the user tracks' decoders (`port/linux/audio/usertracks_ffmpeg.cpp`: .mp3, .wma, .aac, .m4a...) |
-| FFmpeg, x86 | 6.0, sudo-nautilus/FFmpeg-Builds-Win32 (BtbN's scripts for 32-bit Windows, LGPL, shared; BtbN publishes no 32-bit build) | the same |
+| FFmpeg, x64 | 8.1.3, nuget.org's libFFmpeg-lite.lgpl2.native 8.1.3 (a MinGW build, LGPL-2.1-or-later, shared; with MinGW's `libwinpthread-1.dll`) | the user tracks' decoders (`port/linux/audio/usertracks_ffmpeg.cpp`: .mp3, .wma, .aac, .m4a...) |
+| FFmpeg, x86 | 8.1.3, the same package's Win32 build (with MinGW's `libwinpthread-1.dll` and GCC's `libgcc_s_dw2-1.dll`) | the same |
 
 zlib, libpng, libjpeg, libogg and libvorbis are projects of the solution, built from their releases' files in
 `thirdparty/`; RenderWare's public headers are `src/RenderWare/include`'s ([docs/renderware-headers.md](../docs/renderware-headers.md)).
