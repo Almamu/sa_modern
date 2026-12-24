@@ -35,17 +35,6 @@ void CColAccel::startCache() {
   m_iSectionSize = new int32[MAX_IPL_SECTIONS];
   m_iplDefs = new IplDef[MAX_IPLDEFS];
   m_colBounds = new CColDefAccelItem[MAX_COL_DEFS];
-
-  // Accepted as the original's: class K, maintainer 2026-11-20 on #3296 (was
-  // FAKEMATCH #3017). A stand-in for the dead use the PC binary proves was
-  // there: cl emits CColAccelItem's implicit constructor (5b2ab0) only for a
-  // use, and PC's startCache (5b31a0) has none live. It's Android's own `new
-  // CColAccelItem[...]` from the cache-file code PC compiled out (libGTASA's
-  // DWARF inlines the constructor here, at line 63); the `if (0)` stands in for
-  // what removed it. It puts no object in .bss, where the original has none
-  // (dat8 placed bc4090-bc40d8, #3603).
-  if (0)
-    mp_caccColItems = new CColAccelItem[m_iCachingColSize];
 }
 
 bool CColAccel::isCacheLoading() { return m_iCacheState == STATE_LOADING; }
