@@ -96,6 +96,8 @@ CAESound::CAESound(CAESound &CS) {
 
 CAESound::~CAESound() { UnregisterWithPhysicalEntity(); }
 
+// PC's signature
+// NOLINTNEXTLINE(misc-unconventional-assign-operator)
 CAESound &CAESound::operator=(CAESound &CS) {
   if (this == &CS)
     return *this;
@@ -562,10 +564,10 @@ void CAESoundManager::PauseManually(Bool8 On) { m_bManualPause = On; }
 // and the unpaused arm stores CTimer::GetTimeInMilliseconds() once after the
 // test.
 void CAESoundManager::Service() {
-  Int16 i, j, k, l;
+  Int32 i, j, k, l; // wider than the channel count (a UInt16)
 
   tSoundReference FirstFreeSlot;
-  tSoundReference NextPotentialPhysicalSlot;
+  Int32 NextPotentialPhysicalSlot;
   float AlreadyPrioritisedSoundVolume;
   Bool8 AlreadyPrioritisedPlayPhysically;
   float ContenderSoundVolume = 0.0f;

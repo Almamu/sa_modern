@@ -339,10 +339,10 @@ std::string ResolvePath(const char *path) {
       end = text.size();
     std::string part = text.substr(start, end - start);
     if (!part.empty() && part != "." && part != "..") {
-      std::string exact =
-          resolved.empty() || resolved[resolved.size() - 1] == '/'
-              ? resolved + part
-              : resolved + "/" + part;
+      std::string exact = resolved;
+      if (!resolved.empty() && resolved[resolved.size() - 1] != '/')
+        exact += '/';
+      exact += part;
       if (access(exact.c_str(), F_OK) == 0) {
         resolved = exact;
         start = end + 1;
@@ -726,8 +726,11 @@ DWORD WINAPI ResumeThread(HANDLE object) {
   ThreadHandle *thread = static_cast<ThreadHandle *>(object);
   pthread_mutex_lock(&thread->lock);
   DWORD previous = (DWORD)thread->suspendCount;
-  if (thread->suspendCount > 0 && --thread->suspendCount == 0)
-    pthread_cond_broadcast(&thread->resumed);
+  if (thread->suspendCount > 0) {
+    --thread->suspendCount;
+    if (thread->suspendCount == 0)
+      pthread_cond_broadcast(&thread->resumed);
+  }
   pthread_mutex_unlock(&thread->lock);
   return previous;
 }

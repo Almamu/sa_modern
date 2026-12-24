@@ -105,7 +105,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
   float fSpeed;
   CMatrix mat;
   CVector vecMoveSpeed;
-  UInt32 TimeExpires;
+  UInt32 TimeExpires = 0;
   float Elasticity = 0.75f;
   bool bDoGravity = true;
   UInt8 CollisionSpecial = 0;
@@ -585,7 +585,8 @@ void CProjectileInfo::Update() {
           // time is cleared, so it's updated as a plain projectile again
           if (pProjInfo->m_eProjectileType ==
               WEAPONTYPE_REMOTE_SATCHEL_CHARGE) {
-            if (pProjInfo->m_pEntProjectileOwner->GetIsTypePed() &&
+            if (pProjInfo->m_pEntProjectileOwner &&
+                pProjInfo->m_pEntProjectileOwner->GetIsTypePed() &&
                 ((CPed *)pProjInfo->m_pEntProjectileOwner)->IsPlayer()) {
               CPed *pDetonatorPed = (CPed *)pProjInfo->m_pEntProjectileOwner;
 

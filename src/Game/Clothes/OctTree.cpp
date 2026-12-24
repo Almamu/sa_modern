@@ -225,6 +225,10 @@ bool COctTreeBase::Insert(UInt8 r, UInt8 g, UInt8 b) {
 
     octReducible = NULL;
     ReduceTree();
+    // nothing left to reduce (the tree is as small as it gets): it was a NULL
+    // call
+    if (!octReducible)
+      break;
     noOfColsLeft += octReducible->NoOfChildren() - 1;
     octReducible->Chop();
   } while (ms_bFailed);
@@ -239,6 +243,10 @@ void COctTreeBase::ReduceBranches(int32 num) {
   while (noOfColsLeft < num) {
     octReducible = NULL;
     ReduceTree();
+    // nothing left to reduce (the tree is as small as it gets): it was a NULL
+    // call
+    if (!octReducible)
+      break;
     noOfColsLeft += octReducible->NoOfChildren() - 1;
     octReducible->Chop();
   }

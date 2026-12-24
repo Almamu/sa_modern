@@ -174,6 +174,11 @@ void CClothes::LoadClothesFile() {
           rule = EXCLUSIVE_ADD;
         else if (!_stricmp(pToken1, "endexclusive"))
           rule = EXCLUSIVE_REMOVE;
+        else
+          // a line of no known rule is skipped: PC stored the previous line's
+          // rule again (on a first line, an unset one) and read this line's
+          // tokens as its arguments. clothes.dat has none
+          continue;
 
         ms_clothesRules[ms_numRuleTags++] = rule;
 

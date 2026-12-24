@@ -20,7 +20,8 @@ public:
   // (63cf70), and each delete tests for NULL first
   ~CPointRoute() {}
   CPointRoute &operator=(const CPointRoute &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   // the body is a guess from the code its users left: only the used points are
@@ -91,7 +92,8 @@ public:
   }
   ~CPatrolRoute() {}
   CPatrolRoute &operator=(const CPatrolRoute &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   static void *operator new(size_t nSize);

@@ -159,6 +159,8 @@ void LoadSymbolsLocked() {
   if (!file)
     return;
   char line[4096];
+  // (read once, under symbolsLock: a report waits for the symbols)
+  // NOLINTNEXTLINE(clang-analyzer-unix.BlockInCriticalSection)
   while (fgets(line, sizeof(line), file)) {
     if (line[0] == '#') {
       const char *base = strstr(line, ", base ");

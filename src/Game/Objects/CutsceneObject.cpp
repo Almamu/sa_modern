@@ -106,7 +106,8 @@ void CCutsceneObject::ProcessControl() {
     return;
   }
 
-  CPhysical::ProcessControl();
+  // a cutscene object skips CObject's own processing, as PC's does
+  CPhysical::ProcessControl(); // NOLINT(bugprone-parent-virtual-call)
 
   if (m_boneIndex) {
     if (m_pObj) {

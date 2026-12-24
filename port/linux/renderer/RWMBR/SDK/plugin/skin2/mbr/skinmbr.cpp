@@ -611,8 +611,10 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(
   geometry = RpAtomicGetGeometry(atomic);
 
   instanceData = nullptr;
+  // asked once: the copy below takes instanceData only when it was set here
+  const bool skinning = UseSkinning(geometry);
 
-  if (!UseSkinning(geometry)) {
+  if (!skinning) {
     resEntryHdr = (RxOpenGLResEntryHeader *)(resEntry + 1);
     instanceData = (RxOpenGLMeshInstanceData *)(resEntryHdr + 1);
   }
@@ -629,7 +631,7 @@ static RwBool openglSkinAllInOneAtomicReinstanceCB(
       matrixArray = _rpSkinOpenGLPrepareAtomicMatrix(
           (RpAtomic *)atomic, (RpSkin *)skin, (RpHAnimHierarchy *)hierarchy);
 
-      if (UseSkinning(geometry)) {
+      if (skinning) {
         SetBones(hierarchy, matrixArray);
       } else {
         boneWeights = RpSkinGetVertexBoneWeights((RpSkin *)skin);

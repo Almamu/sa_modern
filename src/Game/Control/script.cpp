@@ -828,7 +828,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill,
   UInt16 ArrayBaseAddress;
   Int32 ArrayIndex;
   Int16 LengthOfString;
-  UInt8 CharLoop;
+  Int32 CharLoop;
   Int32 *pLocalVariable;
 
   ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
@@ -2539,8 +2539,10 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand) {
       return 1;
     }
     CollectParameters(1);
-    if (ScriptParams[0] >= 0)
-      NewScriptStartIndex = ScriptParams[0];
+    // a main script label, never negative (a mission's local one): PC only
+    // set the index for >= 0 and read it uninitialised otherwise, Android
+    // takes the parameter as it is
+    NewScriptStartIndex = ScriptParams[0];
     pNewOne = CTheScripts::StartNewScript(
         &CTheScripts::ScriptSpace[NewScriptStartIndex]);
     ReadParametersForNewlyStartedScript(pNewOne);

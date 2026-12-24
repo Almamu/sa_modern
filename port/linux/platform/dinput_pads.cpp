@@ -188,13 +188,15 @@ public:
     }
     DIJOYSTATE2 state;
     memset(&state, 0, sizeof(state));
-    LONG *axes = &state.lX; // lX to lRz, then the two sliders: DIJOYSTATE2's
-                            // first eight LONGs
+    // lX to lRz, then the two sliders: DIJOYSTATE2's first eight LONGs
+    LONG *axes[PORT_PAD_AXES] = {
+        &state.lX,  &state.lY,  &state.lZ,           &state.lRx,
+        &state.lRy, &state.lRz, &state.rglSlider[0], &state.rglSlider[1]};
     for (int i = 0; i < PORT_PAD_AXES; i++) {
       if (info.axes & (1u << i)) {
         long long span = (long long)rangeMax[i] - rangeMin[i];
-        axes[i] = (LONG)(rangeMin[i] +
-                         ((long long)pad.axes[i] + 32768) * span / 65535);
+        *axes[i] = (LONG)(rangeMin[i] +
+                          ((long long)pad.axes[i] + 32768) * span / 65535);
       }
     }
     for (int i = 0; i < 4; i++)

@@ -313,6 +313,9 @@ void *emu_ArraysLock(u_native arrayRef) {
 }
 
 void emu_ArraysUnlock(u_native arrayRef) {
+  // ArrayState is plain data (its destructor only frees what it points to),
+  // copied whole as Android does
+  // NOLINTNEXTLINE(bugprone-undefined-memory-manipulation)
   memcpy((void *)arrayRef, &staticState, sizeof(ArrayState));
 }
 
@@ -356,6 +359,9 @@ GLboolean emu_ArraysGetShareResource() { return sharingGPUResource; }
 
 ArrayState::ArrayState(const ArrayState &other, GLboolean isCPU,
                        GLboolean claimCPUPtr) {
+  // ArrayState is plain data (its destructor only frees what it points to),
+  // copied whole as Android does
+  // NOLINTNEXTLINE(bugprone-undefined-memory-manipulation)
   memcpy((void *)this, &other, sizeof(ArrayState));
 
   isCopy = true;

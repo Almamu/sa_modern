@@ -1124,6 +1124,8 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology,
   DrawPipelineEntry &cached = DrawPipelineSlot(shader->id, st);
   VkPipeline pipeline;
   if (cached.pipeline && cached.shaderId == shader->id &&
+      // a state cache: the bytes compared on purpose
+      // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
       memcmp(&cached.st, &st, sizeof(st)) == 0)
     pipeline = cached.pipeline;
   else {

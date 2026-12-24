@@ -305,6 +305,8 @@ static void openglAllInOneWorldSectorInstanceVertexArray(
     numVertices = instanceData->numVertices;
 
     while (numVertices--) {
+      // inside the buffer, numVertices * vertexStride
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       ((RwV3d *)vertexData)->x = normal->x * (1.0f / 128.0f);
       ((RwV3d *)vertexData)->y = normal->y * (1.0f / 128.0f);
       ((RwV3d *)vertexData)->z = normal->z * (1.0f / 128.0f);
@@ -339,6 +341,8 @@ static void openglAllInOneWorldSectorInstanceVertexArray(
       materialColor = &instanceData->material->color;
 
       while (numVertices--) {
+        // inside the buffer, numVertices * vertexStride
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         *((RwUInt32 *)vertexData) =
             (((color->alpha * (materialColor->alpha + 1)) & 0xFF00) << 16) |
             (((color->blue * (materialColor->blue + 1)) & 0xFF00) << 8) |
@@ -353,6 +357,8 @@ static void openglAllInOneWorldSectorInstanceVertexArray(
       }
     } else {
       while (numVertices--) {
+        // inside the buffer, numVertices * vertexStride
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         *((RwUInt32 *)vertexData) = *((const RwUInt32 *)color);
 
         alpha &= color->alpha;

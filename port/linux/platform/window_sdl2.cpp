@@ -544,7 +544,8 @@ bool PortWindowInitialise() {
   // locked Mac screen, a display with no window manager), so its presses would
   // be lost while its `key` lines, pushed as events, still arrive: the test
   // pads get background events
-  if (getenv("GTASA_PORT_TEST_PAD") && *getenv("GTASA_PORT_TEST_PAD"))
+  const char *testPad = getenv("GTASA_PORT_TEST_PAD");
+  if (testPad && *testPad)
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
   CatchXServerLoss();
   if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMECONTROLLER) != 0)
@@ -953,7 +954,9 @@ bool StartGL(const char *title, int width, int height, bool fullScreen) {
     PortLogInfo("SDL2: GL on %s: %s\n", name.c_str(), why.c_str());
     if (!lastError.empty())
       lastError += "; ";
-    lastError += name + ": " + why;
+    lastError += name;
+    lastError += ": ";
+    lastError += why;
   }
   // back as it was, for the message box
   const char *now = SDL_GetCurrentVideoDriver();

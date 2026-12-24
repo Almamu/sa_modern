@@ -212,11 +212,15 @@ void *_rwResHeapRealloc(void *memory, RwUInt32 size) {
       if (sizeNeeded + rwRESHEAPMINSPLITSIZE >= sizeAfter) {
         if (block->next == heap->firstFreeBlock) {
           do {
+            /* a block is taken only from a non-empty free list */
+            // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
             heap->firstFreeBlock = heap->firstFreeBlock->next;
           } while (heap->firstFreeBlock &&
                    (heap->firstFreeBlock->flags & rwRESHEAP_BLOCKUSED));
         }
 
+        /* a block is taken only from a non-empty free list */
+        // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
         block->next = block->next->next;
 
         if (block->next) {

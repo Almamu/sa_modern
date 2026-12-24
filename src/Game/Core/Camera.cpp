@@ -7518,7 +7518,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid) {
   if (!CamTargetEntity || !CamTargetEntity->GetIsTypeVehicle())
     return false;
 
-  int32 camId = MODE_DW_HELI_CHASE - MODE_DW_HELI_CHASE;
+  int32 camId = 0; // a mode's camera id is its mode - MODE_DW_HELI_CHASE
 
   CEntity *pEntity;
   CVehicle *pVehicle;
@@ -13102,7 +13102,9 @@ void CCamera::CamControl() {
             if (CGarages::IsPointInAGarageCameraZone(
                     pTargetEntity->GetPosition()) ||
                 PretendPlayerInAGarage) {
-              CObject *pDoor1, *pDoor2;
+              // NULL for a zone like a garage (the stairs a bike is on), which
+              // has no doors: PC read them uninitialised there below
+              CObject *pDoor1 = NULL, *pDoor2 = NULL;
               if ((m_bGarageFixedCamPositionSet == false &&
                    m_bLookingAtPlayer == true) ||
                   WhoIsInControlOfTheCamera == OBBE_CAM_CONTROL) {
@@ -14066,14 +14068,12 @@ void CCamera::CamControl() {
 
   if ((m_bTargetJustBeenOnTrain == true) ||
       (ReqMode == CCam::MODE_PED_DEAD_BABY) ||
-      (ReqMode == CCam::MODE_PED_DEAD_BABY) ||
       (ReqMode == CCam::MODE_PLAYER_FALLEN_WATER) ||
       (ReqMode == CCam::MODE_SYPHON_CRIM_IN_FRONT) ||
       (ReqMode == CCam::MODE_SYPHON) || (ReqMode == CCam::MODE_SNIPER) ||
       (ReqMode == CCam::MODE_SPECIAL_FIXED_FOR_SYPHON) ||
       (ReqMode == CCam::MODE_ROCKETLAUNCHER) ||
       (ReqMode == CCam::MODE_ROCKETLAUNCHER_HS) ||
-      (ReqMode == CCam::MODE_PLAYER_FALLEN_WATER) ||
       (ReqMode == CCam::MODE_ARRESTCAM_ONE) ||
       (ReqMode == CCam::MODE_ARRESTCAM_TWO) ||
       (ReqMode == CCam::MODE_M16_1STPERSON) ||

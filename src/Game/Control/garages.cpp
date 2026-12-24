@@ -1470,7 +1470,7 @@ bool CGarage::IsEntityEntirelyInside3D(CEntity *pEntity, float Margin) {
       pEntity->GetPosition().z > CeilingZ + Margin)
     return false;
 
-  Int16 ColSphere;
+  Int32 ColSphere;
   CColModel *pColModel = &pEntity->GetColModel();
   CCollisionData *pColData = pColModel->GetCollisionData();
   CVector Center;
@@ -1495,7 +1495,7 @@ bool CGarage::IsEntityEntirelyOutside(CEntity *pEntity, float Margin) {
       pEntity->GetPosition().y < MaxY + Margin)
     return false;
 
-  Int16 ColSphere;
+  Int32 ColSphere;
   CColModel *pColModel = &pEntity->GetColModel();
   CCollisionData *pColData = pColModel->GetCollisionData();
   CVector Center;

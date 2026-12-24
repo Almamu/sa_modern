@@ -467,11 +467,20 @@ void SurroundGains(const float position[3], const SpeakerLayout &layout,
         b = i;
       }
     }
-    float spread = fromA + toB;
-    float t = tanf((fromA - spread * 0.5f) * (float)(M_PI / 360.0)) /
-              tanf(spread * (float)(M_PI / 720.0));
-    power[a] += width * (1.0f - t) * 0.5f;
-    power[b] += width * (1.0f + t) * 0.5f;
+    // a layout with one directional speaker, the sound right on it, has no b
+    // (nothing strictly clockwise): the speaker takes it all. Before, power[-1]
+    // was written, outside the array
+    if (b < 0) {
+      b = a;
+      toB = 360.0f - fromA;
+    }
+    if (a >= 0) {
+      float spread = fromA + toB;
+      float t = tanf((fromA - spread * 0.5f) * (float)(M_PI / 360.0)) /
+                tanf(spread * (float)(M_PI / 720.0));
+      power[a] += width * (1.0f - t) * 0.5f;
+      power[b] += width * (1.0f + t) * 0.5f;
+    }
   }
   for (int i = 0; i < layout.channels; i++)
     if (layout.azimuth[i] != LFE)

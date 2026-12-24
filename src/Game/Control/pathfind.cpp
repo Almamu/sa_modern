@@ -1150,7 +1150,7 @@ CNodeAddress CPathFind::FindNodeClosestToCoors(
   Int32 Area;
   CNodeAddress ClosestNode;
   float ClosestDist = CutoffDist, DistToBorderOfRegion;
-  UInt16 Region;
+  Int32 Region;
 
   ClosestNode.SetEmpty();
 

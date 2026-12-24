@@ -84,7 +84,9 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect,
     return FALSE;
   }
 
-  dstPixelData = nullptr;
+  // a raster already locked is read or written where its lock put it (the
+  // pointers were left NULL, and copied through)
+  dstPixelData = parentDstRaster->cpPixels;
   if (!(parentDstRaster->privateFlags & rwRASTERPIXELLOCKEDWRITE)) {
     dstPixelData = RwRasterLock(parentDstRaster, 0, rwRASTERLOCKWRITE);
     if (dstPixelData == nullptr) {
@@ -92,7 +94,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect,
     }
   }
 
-  srcPixelData = nullptr;
+  srcPixelData = parentSrcRaster->cpPixels;
   if (!(parentSrcRaster->privateFlags & rwRASTERPIXELLOCKEDREAD)) {
     srcPixelData = RwRasterLock(parentSrcRaster, 0, rwRASTERLOCKREAD);
     if (srcPixelData == nullptr) {

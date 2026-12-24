@@ -1400,7 +1400,8 @@ int CapturePad(unsigned int padID) {
     pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
   }
 
-  if (!*pad) {
+  // (PC's callers ask for pads 0 and 1 only)
+  if (!pad || !*pad) {
     return 0;
   }
 
@@ -1622,6 +1623,9 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
   } else if (nPadsEnumerated == 1) {
     pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
   }
+  // (the enumeration stops at the second pad, below)
+  if (!pad)
+    return DIENUM_STOP;
 
   if (!PSDINPUT->CreateDevice(instance->guidInstance, pad, nullptr)) {
     if ((*pad)->SetDataFormat(&c_dfDIJoystick2)) {

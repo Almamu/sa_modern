@@ -145,7 +145,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
     m_preLoopSlots = m_dwLoopStart / m_dwLoopLength + 1;
     m_plOffset = m_dwTotalBufferBytes - m_preLoopSlots * m_dwLoopLength;
 
-    for (UInt16 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
+    for (UInt32 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
       memcpy((void *)((u_native)pAudioPtr + c * m_dwLoopLength),
              (void *)((u_native)m_pAudioData + m_dwLoopStart), m_dwLoopLength);
 

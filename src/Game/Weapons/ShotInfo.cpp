@@ -154,12 +154,17 @@ void CShotInfo::Update() {
         fRadSqr = 1.0f;
 
       nNumNearbyPeds = CEntityScanner::MAX_NUM_ENTITIES;
-      CEntity **ppNearbyPeds = ((CPed *)pShotInfo->m_pEntShotOwner)
-                                   ->GetPedIntelligence()
-                                   ->GetNearbyPeds();
+      CPedIntelligence *pOwnerIntelligence =
+          ((CPed *)pShotInfo->m_pEntShotOwner)->GetPedIntelligence();
+      CEntity **ppNearbyPeds = pOwnerIntelligence->GetNearbyPeds();
 
       while (nNumNearbyPeds > 0) {
-        pThisPed = (CPed *)ppNearbyPeds[nNumNearbyPeds];
+        // PC reads the scanner's array from one past its end, its closest ped
+        // (the field after it), down to index 1: the same peds, read in place
+        if (nNumNearbyPeds == CEntityScanner::MAX_NUM_ENTITIES)
+          pThisPed = pOwnerIntelligence->GetClosestPedInRange();
+        else
+          pThisPed = (CPed *)ppNearbyPeds[nNumNearbyPeds];
         nNumNearbyPeds--;
 
         if (!pThisPed || !pThisPed->IsPointerValid() ||
