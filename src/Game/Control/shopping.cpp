@@ -149,9 +149,6 @@ void CShopping::LoadStats() {
     int32 priceSection = GetPriceSectionFromName(pSectionName);
     char *pLine;
     char *pItem;
-    char *pNameTag;
-    char *pExtra1;
-    char *pExtra2;
     char *pStat1;
     char *pStat1Change;
     int32 stat1Change;
@@ -171,17 +168,17 @@ void CShopping::LoadStats() {
       ms_keys[ms_numBuyableItems] = GetKey(pItem, priceSection);
       ms_bHasBought[ms_numBuyableItems] = false;
 
-      pNameTag = strtok(NULL, " \t,");
+      strtok(NULL, " \t,");
 
       switch (priceSection) {
       case ClothesPrices:
       case HaircutPrices:
       case TattoosPrices:
-        pExtra1 = strtok(NULL, " \t,");
-        pExtra2 = strtok(NULL, " \t,");
+        strtok(NULL, " \t,");
+        strtok(NULL, " \t,");
         break;
       case WeaponsPrices:
-        pExtra1 = strtok(NULL, " \t,");
+        strtok(NULL, " \t,");
         break;
       }
 
@@ -232,10 +229,6 @@ void CShopping::LoadPrices(const char *pSectionName) {
   char *pNameTag;
   char *pExtra1;
   char *pExtra2;
-  char *pStat1;
-  char *pStat1Change;
-  char *pStat2;
-  char *pStat2Change;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
     if (*pLine == '#' || *pLine == '\0')
@@ -279,10 +272,10 @@ void CShopping::LoadPrices(const char *pSectionName) {
       break;
     }
 
-    pStat1 = strtok(NULL, " \t,");
-    pStat1Change = strtok(NULL, " \t,");
-    pStat2 = strtok(NULL, " \t,");
-    pStat2Change = strtok(NULL, " \t,");
+    strtok(NULL, " \t,");
+    strtok(NULL, " \t,");
+    strtok(NULL, " \t,");
+    strtok(NULL, " \t,");
 
     pPrice = strtok(NULL, " \t,");
 
@@ -337,7 +330,6 @@ void CShopping::LoadShop(const char *pShopName) {
   char *pToken;
   char sectionName[32];
   int32 key;
-  int32 type;
   char *pLine;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
@@ -489,7 +481,6 @@ bool CShopping::FindSection(s_native fid, const char *pSectionName) {
   const char *seps = " \t";
   char *pToken;
   int32 inSection = 0;
-  int32 inParentSection = 0;
   char *pLine;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
@@ -518,10 +509,6 @@ bool CShopping::FindSection(s_native fid, const char *pSectionName) {
 // at the start of the last block, which does nothing and which cl wouldn't
 // write, so it looks rewritten after compiling
 const char *CShopping::GetNextSection(s_native fid) {
-  // inSection and inParentSection are unused: libGTASA's DWARF (742/743, const
-  // 0)
-  int32 inSection = 0;
-  int32 inParentSection = 0;
   char *pLine;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
@@ -673,7 +660,6 @@ void CShopping::Buy(uint32 key, int32 extraInfo) {
   int32 keyIndex = GetItemIndex(ms_prices[index].key);
   CPlayerPed *pPlayer = CWorld::Players[CWorld::PlayerInFocus].pPed;
   CPedClothesDesc *pOldClothes = pPlayer->GetPlayerData()->m_pClothes;
-  int32 level;
   uint32 oldKey;
 
   if (gClothesHaveBeenStored)

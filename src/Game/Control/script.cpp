@@ -416,14 +416,6 @@ void CMissionCleanup::Process() {
 
   CEventGunShot::ms_fGunShotSenseRangeForRiot2 = -1.0f;
 
-  // unused: libGTASA's DWARF pShopName (1240), between this function's GunShot
-  // (1238) and lights-off (1242) rows. Initialised from
-  // CShopping::GetShopLoaded(), whose inlined read leaves no code: the
-  // original's script.cpp has a copy of the inline (463710, among its other
-  // copies) and no other code of the unit reads ms_shopLoaded, and cl writes
-  // out every inline a unit calls
-  const char *pShopName = CShopping::GetShopLoaded();
-
   textBoxWidth = 200.0f;
 
   CVehicle::ms_forceVehicleLightsOff = false;
@@ -810,7 +802,6 @@ void CRunningScript::ReadArrayInformation(Int32 bUpdatePC,
   UInt8 *TempPCPointer = PCPointer;
   UInt16 VarIndex;
   UInt16 ArrayInfo;
-  UInt16 TypeOfArrayElements, SizeOfThisArray;
   Int32 ArrayIndex;
   Int32 *pLocalVariable;
 
@@ -1136,23 +1127,8 @@ void CRunningScript::ReadParametersForNewlyStartedScript(
   }
 }
 
-void CTheScripts::PrintListSizes() {
-  Int16 Actives = 0;
-  Int16 Idles = 0;
-  CRunningScript *pNode;
-
-  pNode = pActiveScripts;
-  while (pNode) {
-    Actives++;
-    pNode = pNode->pNext;
-  }
-
-  pNode = pIdleScripts;
-  while (pNode) {
-    Idles++;
-    pNode = pNode->pNext;
-  }
-}
+// PC counts the active and idle scripts here and prints nothing
+void CTheScripts::PrintListSizes() {}
 
 // Equivalent: the protection rewrote the original: reading the uninitialised
 // VarIndex is `mov ax, [esp]` with no displacement there, where cl writes
@@ -3589,8 +3565,6 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     }
     return 0;
   case COMMAND_LAUNCH_MISSION: {
-    CRunningScript *pNewOne;
-
     // all the scripts running: this one waits on this command
     // (CTheScripts::AllScriptsRunning)
     if (CTheScripts::AllScriptsRunning()) {
@@ -3598,8 +3572,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
       return 1;
     }
     CollectParameters(1);
-    pNewOne =
-        CTheScripts::StartNewScript(&CTheScripts::ScriptSpace[ScriptParams[0]]);
+    CTheScripts::StartNewScript(&CTheScripts::ScriptSpace[ScriptParams[0]]);
     return 0;
   }
   case COMMAND_MISSION_HAS_FINISHED:
@@ -3952,7 +3925,6 @@ Int8 CRunningScript::ProcessOneCommand() {
       &CRunningScript::ProcessCommands2600To2699,
   };
   Int16 CurrentCommand;
-  Int8 ReturnValue = -1; // unused: libGTASA's DWARF (4603, const -1)
   ScriptFunction fn;
 
   CTheScripts::CommandsExecuted++;
@@ -4035,7 +4007,6 @@ Bool8 CRunningScript::Process() {
 
 void CTheScripts::Process() {
   CRunningScript *pCurrent, *pNextOne;
-  UInt32 Timer;
   UInt32 TimeStep;
   UInt16 loop, loop2;
 
@@ -4118,14 +4089,6 @@ void CTheScripts::Process() {
   // which PC doesn't have (rvn, 2026-11-21)
   LocalVariablesForCurrentMission[SCRIPT_TIMERA] += TimeStep;
   LocalVariablesForCurrentMission[SCRIPT_TIMERB] += TimeStep;
-
-  // libGTASA's DWARF keeps this `Timer` (script.cpp:3823) with no location, a
-  // value computed and dropped, and GetDebugTimer (Timer.h:96) is the CTimer
-  // inline that has no code anywhere: its copy is 4633d0, right after
-  // GetTimeElapsedInMillisecondsNonClipped's (a no-location local backs a
-  // header inline's use: maintainer, 2026-11-27). Where in the function it was
-  // isn't known; the copy is all it leaves (#3751, pch7)
-  Timer = CTimer::GetDebugTimer();
 
   pCurrent = pActiveScripts;
 

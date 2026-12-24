@@ -171,7 +171,6 @@ void CEntryExitManager::Update() {
 
     CPtrNode *pLinkNode = Found.GetHeadPtr();
     CEntryExit *pEntryExit;
-    bool bInEntryExit;
 
     while (pLinkNode) {
       pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
@@ -736,8 +735,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
       if (pPedGroup) {
         CEvent *pEventAreaCode = new CEventLeaderEntryExit(pPed);
         CEventGroupEvent eventGroupEvent(pPed, pEventAreaCode);
-        const bool bAccepted =
-            pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
+        pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
       }
 
       CEntryExit *pNameEE = GetEntryExitToDisplayNameOf();
@@ -776,8 +774,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
       if (pPedGroup) {
         CEvent *pEventAreaCode = new CEventLeaderEntryExit(pPed);
         CEventGroupEvent eventGroupEvent(pPed, pEventAreaCode);
-        const bool bAccepted =
-            pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
+        pPedGroup->GetGroupIntelligence()->AddEvent(eventGroupEvent);
       }
       return false;
     }

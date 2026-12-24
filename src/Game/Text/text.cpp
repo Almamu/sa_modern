@@ -88,8 +88,6 @@ static unsigned char FrenchUpperCaseTable[128] = {
 bool8 CKeyArray::Load(const UInt32 Bytes, s_native FileId,
                       UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard) {
   Int32 C;
-  Int32 SizeRead;
-  Char CharacterFromFile;
 
   // the ports' (#4421): the file's entries are PC's 8 bytes, a 32-bit offset
   // and the key, where CKeyEntry is wider; read as such and widened entry by
@@ -100,7 +98,7 @@ bool8 CKeyArray::Load(const UInt32 Bytes, s_native FileId,
 
   pBuffer = new CKeyEntry[Count];
 
-  for (C = 0; C < Count; C++) {
+  for (C = 0; (UInt32)C < Count; C++) {
     if (CFileMgr::Read(FileId, (char *)Entry, sizeof(Entry)) != sizeof(Entry))
       return false;
 
@@ -172,7 +170,7 @@ bool8 CData::Load(const UInt32 Bytes, s_native FileId, UInt32 *pNumCharsRead,
 
   pBuffer = new char[Bytes];
 
-  for (C = 0; C < Bytes; C++) {
+  for (C = 0; (UInt32)C < Bytes; C++) {
     if (!LoadFromMemoryCard)
       SizeRead = CFileMgr::Read(FileId, &CharacterFromFile, 1);
 
@@ -204,8 +202,6 @@ void CMissionTextOffsets::Load(const UInt32 Bytes, s_native FileId,
                                UInt32 *pNumCharsRead, int32 ActualFileSize) {
   UInt16 loop, loop2;
   UInt32 NumOfEntries, check_value;
-  UInt8 UInt32AsCharacters[4];
-  Int32 SizeRead;
   Char CharacterFromFile;
 
   NumOfEntries = Bytes / sizeof(MissionTextOffset);
@@ -470,14 +466,11 @@ void CText::LoadMissionPackText() {
   // Found, MissionTextIndexToLoad and ReadTextDataFromMemoryCard are unused:
   // libGTASA's DWARF (1249, 1252, 1257; const 0, -1, 0)
   ChunkHeader Head;
-  Bool8 Found = FALSE;
   Bool8 bReadKeyChunk, bReadTextChunk;
   Char Filename[50];
-  Int16 MissionTextIndexToLoad = -1;
   UInt16 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
-  bool ReadTextDataFromMemoryCard = false;
   UInt16 TempUInt16;
 
   CMessages::ClearAllMessagesDisplayedByGame(true);
@@ -571,7 +564,6 @@ void CText::LoadMissionText(char *pMissionTextStem) {
   Int16 MissionTextIndexToLoad;
   UInt16 IgnoreLoop;
   UInt32 NumOfCharactersRead;
-  Int32 SizeRead;
   Char CharacterFromFile;
   Char CheckName[10];
 
@@ -643,7 +635,7 @@ void CText::LoadMissionText(char *pMissionTextStem) {
       NumOfCharactersRead++;
     }
 
-    strncmp(CheckName, pMissionTextStem, MISSION_TEXT_NAME_LENGTH);
+    // (PC compared the name read with the stem here, and ignored the result)
 
     while (!bReadKeyChunk || !bReadTextChunk) {
       ReadChunkHeader(&Head, FileId, &NumOfCharactersRead, false);

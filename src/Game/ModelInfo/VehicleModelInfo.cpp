@@ -927,7 +927,7 @@ void CVehicleModelInfo::SetEnvMapCoeff(float coeff) {
 
   if (m_pRwObject)
     RpClumpForAllAtomics((RpClump *)m_pRwObject, SetEnvMapCoeffAtomicCB,
-                         (void *)intCoeff);
+                         (void *)(u_native)intCoeff);
 }
 
 void CVehicleModelInfo::DeleteRwObject() {

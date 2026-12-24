@@ -150,8 +150,8 @@ CTaskComplexFollowLeaderInFormation::CTaskComplexFollowLeaderInFormation(
 CTaskComplexFollowLeaderInFormation::CTaskComplexFollowLeaderInFormation(
     CPedGroup *pPedGroup, CPed *pLeader, const CVector &vOffset,
     const float fMaxDistanceToLeader)
-    : m_pPedGroup(pPedGroup), m_pLeader(pLeader), m_iMoveState(PEDMOVE_WALK),
-      m_vOffset(vOffset), m_fMaxDistanceToLeader(fMaxDistanceToLeader) {
+    : m_pPedGroup(pPedGroup), m_pLeader(pLeader), m_vOffset(vOffset),
+      m_iMoveState(PEDMOVE_WALK), m_fMaxDistanceToLeader(fMaxDistanceToLeader) {
   if (m_pLeader) {
     REGREF(m_pLeader, (CEntity **)&m_pLeader);
   }
@@ -535,9 +535,9 @@ CTask *CTaskComplexSeekEntityAiming::ControlSubTask(CPed *pPed) {
 }
 
 CTaskComplexFollowPedFootsteps::CTaskComplexFollowPedFootsteps(CPed *pTargetPed)
-    : CTaskComplex(), m_pTargetPed(pTargetPed), m_MoveState(PEDMOVE_WALK),
+    : CTaskComplex(), m_pTargetPed(pTargetPed),
       m_LastTime(CTimer::GetTimeInMilliseconds()), m_LastLosTime(0),
-      m_bLastLosClear(false), m_PointRoute(NULL) {
+      m_PointRoute(NULL), m_MoveState(PEDMOVE_WALK), m_bLastLosClear(false) {
   if (m_pTargetPed) {
     REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
   }

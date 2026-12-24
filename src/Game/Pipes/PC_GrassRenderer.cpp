@@ -169,7 +169,6 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
       PCcolour.alpha = alpha;
     }
 
-    const int16 intensityVar = pCurrTriPlant->intensity_var;
     uint16 intensity = pCurrTriPlant->intensity;
     intensity = CMaths::Min(intensity, 255.0f);
 

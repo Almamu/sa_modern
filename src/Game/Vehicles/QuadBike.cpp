@@ -226,8 +226,6 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags) {
     return CAutomobile::ProcessAI(nProcContFlags);
   }
 
-  CColModel *pColModel = &GetColModel();
-
   AutoPilot.SlowingDownForCar = false;
   AutoPilot.SlowingDownForPed = false;
 

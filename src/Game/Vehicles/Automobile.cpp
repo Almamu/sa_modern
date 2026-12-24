@@ -511,9 +511,6 @@ void CAutomobile::SetModelIndex(uint32 index) {
 }
 
 void CAutomobile::SetupModelNodes() {
-  CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
-
   for (int32 i = 0; i < MAX_CAR_NODES; i++)
     m_aCarNodes[i] = NULL;
   CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aCarNodes);
@@ -538,7 +535,6 @@ void CAutomobile::SetupSuspensionLines() {
   }
 
   int16 i;
-  bool bFrontWheel = true; // unused
   for (i = 0; i < MAX_WHEELS; i++) {
     CVector posn;
 
@@ -678,7 +674,6 @@ void CAutomobile::HydraulicControl() {
   float fStdUpper, fStdLower, fStdLength;
   float fJackedUpper, fJackedLower, fJackedLength;
   uint16 i;
-  uint16 setting = 0; // unused: libGTASA's DWARF (795, const 0)
   CVector posn;
 
   CPlayerPed *pPlayerPed = NULL;
@@ -1131,7 +1126,6 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl) {
       m_nSuspensionHydraulics = DEFAULT_COLLISION_EXTENDLIMIT * fScriptControl;
     } else {
       float fMoveRate = DEFAULT_COLLISION_MOVERATE;
-      float fHydraulics; // unused: the DWARF has it with no location
       // PC's rates are negative, and it tests the other way round
       if (GetModelIndex() == MODEL_FORKLIFT)
         fMoveRate = pPad->GetCarGunUpDown() < 0.0f
@@ -1684,7 +1678,6 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
                                 CVector *pVecDamageNormal,
                                 eWeaponType weaponType) {
   float fPanelDamageMultiplier = 4.0f;
-  bool bDamageDone = false;
   float fAffectHealthMult = 0.333f;
   float fDamageThreshhold = 25.0f;
 
@@ -2709,27 +2702,10 @@ void CAutomobile::ReduceHornCounter() {
 void CAutomobile::ProcessBuoyancy() {
   CVector CentreOfBuoyancy;
   CVector BuoyancyForce;
-  bool bMessingAboutInWater = false;
 
-  // PC throws the colour away and only the calls are left: the conversions to
-  // libGTASA's DWARF's uint8 (Red, Green and Blue, Automobile.cpp 4123-4125)
-  // are dead and cl drops them
-  const float COLOR_SCALE = 0.45f;
-  uint8 Red = (CTimeCycle::GetAmbientRed_Obj() +
-               CTimeCycle::GetDirectionalRed() * 0.5f) *
-              (COLOR_SCALE * 255.0f);
-  uint8 Green = (CTimeCycle::GetAmbientGreen_Obj() +
-                 CTimeCycle::GetDirectionalGreen() * 0.5f) *
-                (COLOR_SCALE * 255.0f);
-  uint8 Blue = (CTimeCycle::GetAmbientBlue_Obj() +
-                CTimeCycle::GetDirectionalBlue() * 0.5f) *
-               (COLOR_SCALE * 255.0f);
-
-  uint8 Alpha = CGeneral::GetRandomNumberInRange(128, 160);
-  // RV: libGTASA declares CRGBA dummyColor and rgbaSplashWaterColor here (DWARF
-  // lines 4121 and 4128); declared, each calls PC's out-of-line CRGBA::CRGBA(r,
-  // g, b, a) (7170c0), and PC's function makes no such call, so PC's source
-  // didn't have them
+  // PC works out a splash colour here and throws it away; only its random
+  // alpha's draw is kept, as it moves the random number sequence on
+  CGeneral::GetRandomNumberInRange(128, 160);
 
   if (mod_Buoyancy.ProcessBuoyancy(this, m_fBuoyancyConstant, &CentreOfBuoyancy,
                                    &BuoyancyForce)) {
@@ -2995,7 +2971,6 @@ void CAutomobile::ProcessBuoyancy() {
    (docs/symptoms/2026-11-11-1525-*) */
 void CAutomobile::ProcessControl() {
   bool8 forceExplode = false;
-  static float fThrust;
   float fDriveForce = 0.0f;
   float fFriction = 0.0f;
   // nCarFlags (ProcessAI's nProcContFlags): 1 extra grip and drive force (the
@@ -3370,7 +3345,6 @@ void CAutomobile::ProcessControl() {
         GetBrakePedal() < 0.1f && fSpeed > 0.15f &&
         this == FindPlayerVehicle() &&
         TheCamera.Cams[TheCamera.ActiveCam].Mode != CCam::MODE_1STPERSON) {
-      bool bOkToChange = false;
       if (GetStatus() == STATUS_PLAYER && !(pHandling->mFlags & MF_IS_BUS)) {
         if (m_nBusDoorTimer > 0) {
           if (m_nBusDoorTimer > CTimer::GetTimeElapsedInMilliseconds())
@@ -3378,7 +3352,6 @@ void CAutomobile::ProcessControl() {
           else
             m_nBusDoorTimer = 0;
         } else {
-          bOkToChange = true;
           m_nBusDoorTimer = GEARCHANGE_INTERVAL; // the bus door timer doubles
                                                  // as the gear change timer
         }
@@ -3967,8 +3940,6 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags) {
 
     if (GetModelIndex() == MODEL_RCBANDIT &&
         !CVehicle::bDisableRemoteDetonationOnContact) {
-      CVector Temp, Temp2 = FindPlayerCoors(); // both unused
-
       if (RcbanditCheckHitWheels() || m_nPhysicalFlags.bIsInWater) {
         // blow up the rc bandit
         CRemote::TakeRemoteControlledCarFromPlayer(true);
@@ -4590,7 +4561,6 @@ void CAutomobile::UpdateWheelMatrix(int32 nWheelIndex, int32 nOptionFlags) {
 
   bool bFrontWheel = false;
   bool bRearWheel = false;
-  bool bSteeringWheel = false;
   int32 nWheelNumber;
   float fRhsWheel;
   float fAckermanSteer = 0.0f;
@@ -4938,9 +4908,6 @@ void CAutomobile::PreRender() {
             SURFACE_TYPE_DEFAULT);
       }
 
-      bool32 bProduceWheelDrops; // unused: declared here in the DWARF (line
-                                 // 7326), with no location
-
       if (GetStatus() == STATUS_PHYSICS || GetStatus() == STATUS_PLAYER ||
           GetStatus() == STATUS_PLAYER_PLAYBACKFROMBUFFER ||
           GetStatus() == STATUS_SIMPLE) {
@@ -5142,9 +5109,6 @@ void CAutomobile::PreRender() {
         // Temp is the position (GetPosition is inlined on its line); the offset
         // is added in the call (line 7510's inlined operator* and operator+)
         CVector Temp = GetPosition();
-        float Angle;
-        float Sinus;
-        float Cosinus;
 
         CPointLights::AddLight(
             CPointLights::PLTYPE_POINTLIGHT, Temp + 2.0f * GetMatrix().GetUp(),
@@ -5419,7 +5383,6 @@ void CAutomobile::PreRender() {
     // turns and the lines at i * 2
     static uint32 aBuggySuspensionComponents[3] = {CAR_MISC_B, CAR_NULL,
                                                    CAR_MISC_C};
-    CColModel &colModel = GetColModel();
     for (int i = 0; i < 3; i++) {
       if (aBuggySuspensionComponents[i] != CAR_NULL &&
           m_aCarNodes[aBuggySuspensionComponents[i]]) {
@@ -5568,7 +5531,6 @@ void CAutomobile::PreRender() {
              GetModelIndex() == MODEL_HOTKNIFE) {
     static uint32 aBanditoSuspensionComponents[MAX_WHEELS] = {
         CAR_MISC_A, CAR_MISC_C, CAR_MISC_B, CAR_MISC_D};
-    CColModel &colModel = GetColModel();
     for (int i = 0; i < MAX_WHEELS; i++) {
       if (m_aCarNodes[aBanditoSuspensionComponents[i]]) {
         matrix.Attach(
@@ -5681,7 +5643,6 @@ void CAutomobile::PreRender() {
 }
 
 void CAutomobile::Render() {
-  CVehicleModelInfo *pModelInfo; // unused: the DWARF has it with no location
 
   CCarCtrl::KeepSeenEntity(
       DontUseSmallerRemovalRange,
@@ -6184,14 +6145,6 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum) {
   SetSteerAngle(fSteerSquared * DEGTORAD(pHandling->fSteeringLock));
 
   if (pHandling->hFlags & HF_HANDBRAKE_REARWHEELSTEER) {
-    // Both 0.9f: the original's two arms multiply by one 0.9 constant, and
-    // (1.0f-TURN) gives the 0.100000024f it subtracts (a vmul by its negation
-    // only after instruction selection). Reassociate would give an added
-    // negative product the mul's location, and the fadd/fmadd is at the '-'s
-    // column. Static: the DWARF has both at the function's scope with no
-    // location, in a static's attribute order
-    static float HB_REARSTEER_TURN_FRAC = 0.9f;
-    static float HB_REARSTEER_RETURN_FRAC = 0.9f;
 
     // The two getters leave no inlined copy here, in the original or in ours
     // (every row and location is the same with or without them), but they're
@@ -6275,10 +6228,6 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum) {
     SetIsHandbrakeOn(false);
     SetGasPedal(0.0f);
   }
-
-  // Declared here in the original (line 8638, no location); nothing shows what
-  // it was set to, if anything
-  float fSteerAngle;
 }
 
 Bool8 CAutomobile::GetAllWheelsOffGround() const {
@@ -6485,9 +6434,6 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool bDontShakeCam,
     TheCamera.CamShake(0.4f, GetPosition().x, GetPosition().y, GetPosition().z);
   }
 
-  CVector Temp = GetPosition(); // unused: libGTASA's DWARF declares it and
-                                // inlines its GetPosition here
-
   KillPedsInVehicle();
 
   m_nVehicleFlags.bEngineOn = false;
@@ -6530,7 +6476,6 @@ bool CAutomobile::SetUpWheelColModel(CColModel *pColModel) {
   CVehicleModelInfo *pModelInfo =
       (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
   CColModel &colModel = GetColModel();
-  CCollisionData *pColData;
   CCollisionData *pColData2 = pColModel->GetCollisionData();
 
   if (GetModelIndex() == MODEL_TRACTOR || GetModelIndex() == MODEL_COMBINE ||
@@ -6937,7 +6882,6 @@ bool16 CAutomobile::RcbanditCheckHitWheels() const {
 bool16 CAutomobile::RcbanditCheck1CarWheels(CPtrList &list) const {
   CColModel &colModel = CModelInfo::GetColModel(GetModelIndex());
   CPtrNode *pNode = list.GetHeadPtr();
-  CEntity *pEntity;
   CAutomobile *pCar;
   CVehicleModelInfo *pModelInfo;
   CVector WheelOffset;
@@ -7307,7 +7251,6 @@ void CAutomobile::TankControl() {
       if (pPad == NULL)
         return;
 
-      float OldGunOrientation = GunOrientation;
       if (TheCamera.Cams[TheCamera.ActiveCam].Mode ==
           CCam::MODE_CAM_ON_A_STRING) {
         CVector vecForward = TheCamera.Cams[TheCamera.ActiveCam].Front;
@@ -7395,9 +7338,9 @@ void CAutomobile::TankControl() {
             Offset.y = sinx * vecTURBAR.x + cosx * vecTURBAR.y;
             Offset.z = vecTURBAR.z - 1.0f;
             Offset += vecTURRET_CENTRE;
-            // the original's bug: this ShotOrigin hides the outer one, which
-            // stays unset
-            CVector ShotOrigin = GetMatrix() * Offset;
+            // PC declared a second ShotOrigin here, which hid the outer one:
+            // the shell then started from the outer one, never set
+            ShotOrigin = GetMatrix() * Offset;
           }
 
           Offset = ShotOrigin - GetPosition();
@@ -7658,7 +7601,6 @@ void CAutomobile::TowTruckControl() {
 
       if (GetTowBarPos(vecTowBarPos, false, this)) {
         CEntity *ppResults[TOWTRUCK_PICKUP_MAX_FOUND];
-        CEntity *pFoundEntity; // unused: the DWARF has it with no location
         int16 nNum, i;
         CWorld::FindObjectsInRange(vecTowBarPos, 10.0f, true, &nNum,
                                    TOWTRUCK_PICKUP_MAX_FOUND, ppResults, false,
@@ -7864,7 +7806,6 @@ void CAutomobile::PlaceOnRoadProperly() {
   CVector Up;
   bool bHeightFound;
   float HeightFound;
-  CVehicleModelInfo *pModelInfo; // unused: the DWARF has it with no location
   CColModel &colModel = GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -8069,8 +8010,6 @@ void CAutomobile::DoHoverSuspensionRatios() {
   if (GetMatrix().GetUp().z < 0.3f || m_nVehicleFlags.bIsDrowning)
     return;
 
-  CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
   CColModel &colModel = GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -8270,7 +8209,6 @@ void CAutomobile::ProcessSuspension() {
       CMaths::Abs(DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()));
 
   int32 nLoops = 1;
-  bool bRealWheel = true; // unused
   // the rhino runs the suspension three times, the second and third with its
   // middle wheels (the rear doors' extra wheel positions and collision lines
   // 5-10, below) not during a replay, on PC
@@ -8796,7 +8734,6 @@ void CAutomobile::DoHeliDustEffect(float power, float radiusMult) {
   if ((GetVehicleType() == VEHICLE_TYPE_HELI &&
        m_aWheelAngularVelocity[1] > 0.15f * 0.75f) ||
       GetVehicleType() == VEHICLE_TYPE_PLANE) {
-    bool bGround = false; // unused: libGTASA's DWARF (11856, const 0)
     float waterlevel = -1000.0f;
 
     CColPoint testColPoint;

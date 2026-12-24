@@ -196,7 +196,6 @@ bool CRope::UpdateWeightInRope(CVector WeightCoors, float RelativeWeight,
       }
       for (Int32 Point = FixedAtNode + 1; Point < ROPE_NUM_POINTS - 1;
            Point++) {
-        CVector OldCoors = aCoors[Point];
         float DistBetweenLinks;
         if ((aCoors[Point] - aCoors[Point - 1]).Magnitude() > m_SegmentLength) {
           DistBetweenLinks = (aCoors[Point] - aCoors[Point - 1]).Magnitude();
@@ -207,7 +206,6 @@ bool CRope::UpdateWeightInRope(CVector WeightCoors, float RelativeWeight,
       }
     }
     for (Int32 Point = ROPE_NUM_POINTS - 1; Point > FixedAtNode + 1; Point--) {
-      CVector OldCoors = aCoors[Point - 1];
       float DistBetweenLinks;
       if ((aCoors[Point] - aCoors[Point - 1]).Magnitude() > m_SegmentLength) {
         DistBetweenLinks = (aCoors[Point] - aCoors[Point - 1]).Magnitude();
@@ -265,12 +263,6 @@ void CRope::Render() {
     float Dist = (TheCamera.GetPosition() - aCoors[0]).Magnitude2D();
     if (Dist < 120.0f) {
       DefinedState();
-      // Android's DWARF has this Alpha with the value 120, declared after
-      // DefinedState, while every vertex gets alpha 128 (0x80000000), so the
-      // colours are the constant 128 and Alpha is unused. With a variable
-      // colour (Android's text, Alpha = 128) cl unrolls the loop eight times,
-      // which the original doesn't
-      UInt32 Alpha = 120;
       for (C = 0; C < ROPE_NUM_POINTS; C++) {
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[C], 0, 0, 0, 128);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[C], aCoors[C].x, aCoors[C].y,

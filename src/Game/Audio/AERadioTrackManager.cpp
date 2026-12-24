@@ -230,9 +230,7 @@ Int32
 
 void CAERadioTrackManager::Service(int TrackPlayTime) {
   Int8 TrackIndex;
-  static int OldPlayTime = -1; // written and never read
 
-  OldPlayTime = m_ActiveSettings.PlayTime;
   m_ActiveSettings.PlayTime = TrackPlayTime;
   m_ActiveSettings.TrackLengthMs = AEAudioHardware.GetTrackLengthMs();
   m_ActiveSettings.PlayingTrackID = AEAudioHardware.GetPlayingTrackID();
@@ -601,7 +599,7 @@ void CAERadioTrackManager::StartRadio(Int8 Station, Int8 BassSetting,
 }
 
 void CAERadioTrackManager::StartRadio(tVehicleAudioSettings *pSettings) {
-  Int8 TrackIndex = 0, LastMonth;
+  Int8 LastMonth;
   Int32 GameClockDaysPassed, GameClockHoursPassed;
   UInt32 CurrentTimeMs;
 
@@ -966,12 +964,8 @@ void CAERadioTrackManager::StartTrackPlayback() {
 }
 
 void CAERadioTrackManager::UpdateRadioVolumes() {
-  Bool8 bDialogueActive = FALSE, bInvertBass = TRUE;
-  // fBassVolume: libGTASA's DWARF declares it here (1391). Its location list's
-  // only entry is empty ([3a19ca,3a19ca) in D9, fRadioVolume's register), which
-  // r15c reproduces neither with Android's `fBassVolume = fRadioVolume;` nor
-  // without it, so leaving the store out is undetermined
-  float fRadioVolume = -4.0f, fBassVolume;
+  Bool8 bDialogueActive = FALSE;
+  float fRadioVolume = -4.0f;
   CVector *pvMissionAudioPosition, vRelativeMissionAudioPosition;
 
   // paused with the radio playing on, it keeps the plain volume
@@ -1046,13 +1040,6 @@ void CAERadioTrackManager::UpdateRadioVolumes() {
   if (m_bUseBassEnhance) {
     switch (m_ActiveSettings.BassSetting) {
     case BASS_NORMAL:
-      // the original tests case 0 on its own, so it held a statement C2 deleted
-      // as dead only after lowering the switch (an empty case's label is joined
-      // to the end's before then: no `L@1349` block in the logging compiler's
-      // `order regs`); bInvertBass, which the DWARF has and nothing reads, is
-      // left over from a bass channel this build doesn't have. The value stored
-      // is a guess
-      bInvertBass = FALSE;
       break;
     case BASS_BOOST:
       fRadioVolume -= 2.0f;

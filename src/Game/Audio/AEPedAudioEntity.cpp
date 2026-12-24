@@ -27,51 +27,21 @@
 // (with `_ZL` linkage names), and here they're loads from .data. PC's values
 // aren't all Android's: the decrements are positive and subtracted, and the
 // thrust's frequencies are the other way round (1.0 at its minimum, 0.93 at its
-// maximum), with the same range. PC also works out a range for each pair at
-// startup (the file's static initializers, 84c780 to 84c820), where Android has
-// only the thrust's; those Android doesn't name are named after their
-// neighbours in the DWARF's order.
+// maximum), with the same range.
 static float AE_JETPACK_MASTER_VOLUME = 0.0f;
-// real name unknown: nothing in the original refers to b61388-b6138b, between
-// AE_JETPACK_MASTER_VOLUME and the header constants: a static set to 0, as
-// those come after the plain globals, in definition order (was unk_b61388)
-static int32 pedAudioUnreferencedWord = 0;
 static float AE_JETPACK_GAS_MIN_VOLUME = AE_VOLUME_SILENT;
 static float AE_JETPACK_GAS_MAX_VOLUME = -17.0f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_b613a4)
-static float AE_JETPACK_GAS_VOLUME_RANGE =
-    AE_JETPACK_GAS_MAX_VOLUME - AE_JETPACK_GAS_MIN_VOLUME;
 static float AE_JETPACK_GAS_MIN_FREQ = 0.56f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_8ae5fc)
-static float AE_JETPACK_GAS_MAX_FREQ = 0.56f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_b613a8)
-static float AE_JETPACK_GAS_FREQ_RANGE =
-    AE_JETPACK_GAS_MAX_FREQ - AE_JETPACK_GAS_MIN_FREQ;
 static float AE_JETPACK_THRUST_MIN_VOLUME = AE_VOLUME_SILENT;
 static float AE_JETPACK_THRUST_MAX_VOLUME = -15.0f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_b613ac)
-static float AE_JETPACK_THRUST_VOLUME_RANGE =
-    AE_JETPACK_THRUST_MAX_VOLUME - AE_JETPACK_THRUST_MIN_VOLUME;
 static float AE_JETPACK_THRUST_MIN_FREQ = 1.0f;
 static float AE_JETPACK_THRUST_MAX_FREQ = 0.93f;
 static float AE_JETPACK_THRUST_FREQ_RANGE =
     AE_JETPACK_THRUST_MAX_FREQ - AE_JETPACK_THRUST_MIN_FREQ;
 static float AE_JETPACK_ROAR_MIN_VOLUME = 2.0f;
 static float AE_JETPACK_ROAR_MAX_VOLUME = 11.0f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_b613b4)
-static float AE_JETPACK_ROAR_VOLUME_RANGE =
-    AE_JETPACK_ROAR_MAX_VOLUME - AE_JETPACK_ROAR_MIN_VOLUME;
 static float AE_JETPACK_ROAR_MIN_FREQ = 0.4f;
 static float AE_JETPACK_ROAR_MAX_FREQ = 0.71f;
-// real name unknown: a gap in libGTASA's DWARF declaration order at this place,
-// named by the pattern of its neighbours (was unk_b613b8)
-static float AE_JETPACK_ROAR_FREQ_RANGE =
-    AE_JETPACK_ROAR_MAX_FREQ - AE_JETPACK_ROAR_MIN_FREQ;
 static float AE_JETPACK_ROAR_FREQ_RANGE_ANGLE = 0.2f;
 static float AE_ROAR_DEC = 0.3f;
 static float AE_ROAR_INC = 0.3f;
@@ -82,11 +52,8 @@ static float AE_GAS_INC = 6.0f;
 static float AE_THRUST_DEC = 5.0f;
 static float AE_THRUST_INC = 15.0f;
 
-// Service's other tuning values (8ae644 to 8ae6a4), also loads from .data where
-// Android has literals, and more ranges worked out at startup (84c840 to
-// 84c8c0) from those only Service (4e2ee0) reads. They're defined in the
-// original's .data order; 8ae678, 8ae684, 8ae688, 8ae694 and 8ae698 are values
-// nothing reads.
+// Service's other tuning values, also loads from .data where Android has
+// literals, and the ranges worked out from them at startup.
 static float AE_SHIRT_FLAP_SKYDIVE_FREQ = 0.5f;
 static float AE_SHIRT_FLAP_SKYDIVE_VOLUME = 4.0f;
 static float AE_SHIRT_FLAP_PARA_DECEL_VOLUME = -6.0f;
@@ -104,41 +71,6 @@ static float AE_SHIRT_FLAP_PARACHUTE_FREQ_RANGE =
     AE_SHIRT_FLAP_PARACHUTE_MAX_FREQ - AE_SHIRT_FLAP_PARACHUTE_MIN_FREQ;
 static float AE_SHIRT_FLAP_INC = 5.0f;
 static float AE_SHIRT_FLAP_DEC = 2.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae678)
-static float AE_SHIRT_FLAP2_SKYDIVE_VOLUME = 4.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae67c)
-static float AE_SHIRT_FLAP2_BIKE_MIN_FREQ = 0.8f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae680)
-static float AE_SHIRT_FLAP2_BIKE_MAX_FREQ = 1.2f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_b613c4)
-static float AE_SHIRT_FLAP2_BIKE_FREQ_RANGE =
-    AE_SHIRT_FLAP2_BIKE_MAX_FREQ - AE_SHIRT_FLAP2_BIKE_MIN_FREQ;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae684)
-static float AE_SHIRT_FLAP2_ON_FOOT_MAX_VOL = -4.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae688)
-static float AE_SHIRT_FLAP2_PARACHUTE_MAX_VOL = -6.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae68c)
-static float AE_SHIRT_FLAP2_PARACHUTE_MIN_FREQ = 1.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae690)
-static float AE_SHIRT_FLAP2_PARACHUTE_MAX_FREQ = 1.6f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_b613c8)
-static float AE_SHIRT_FLAP2_PARACHUTE_FREQ_RANGE =
-    AE_SHIRT_FLAP2_PARACHUTE_MAX_FREQ - AE_SHIRT_FLAP2_PARACHUTE_MIN_FREQ;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae694)
-static float AE_SHIRT_FLAP2_INC = 5.0f;
-// real name unknown: unread, in a second set of shirt flap values the DWARF's
-// declaration order has a gap for; named after the first set (was unk_8ae698)
-static float AE_SHIRT_FLAP2_DEC = 2.0f;
 static float MIN_AUDIO_FLAP_SPEED_ON_FOOT = 0.5f;
 static float AUDIO_FLAP_SPEED_RANGE_ON_FOOT =
     1.0f - MIN_AUDIO_FLAP_SPEED_ON_FOOT;
@@ -331,12 +263,6 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
                                             float fVolumeOffsetdB,
                                             float fRelativeFrequency,
                                             UInt8 ForcedSurfaceType) {
-  // unused: libGTASA's DWARF (574). Its location list has no entry at the
-  // function's start: it carries FALSE into each of six bank-loading branches
-  // of mobile's body, where TRUE replaces it at once, so the FALSE is the
-  // DWARF's but not where it's set. Android's text, which never assigns it, has
-  // no initialiser
-  Bool8 bLoadNewBank = FALSE;
   short BankSlotID, SoundID;
   Int16 PlayPercentage = 0;
   float fEventVolume;
@@ -1451,7 +1377,6 @@ void CAEPedAudioEntity::Service() {
   float fLogRatio = 0.0f;
   float fShirtFlapVolume = AE_VOLUME_SILENT;
   float fShirtFlapFrequency = 1.0f;
-  Bool8 bOnBike = false;
   Bool8 bAllowAirNoise = true;
   Bool8 bIsParachuting = false;
   float fShirtFlapMaxVol;
@@ -1471,8 +1396,6 @@ void CAEPedAudioEntity::Service() {
       (m_pParentPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
        (m_pParentPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
         m_pParentPed->m_pMyVehicle->IsOpenTopCar()))) {
-    bOnBike = true;
-
     float fForwardSpeed = 0.0f;
 
     fForwardSpeed = m_pParentPed->m_pMyVehicle->m_vecMoveSpeed.Magnitude();

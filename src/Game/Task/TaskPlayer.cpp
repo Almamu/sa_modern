@@ -1412,10 +1412,10 @@ bool CTaskSimplePlayerOnFoot::ProcessPed(CPed *pPed) {
 
 CTaskSimpleSwim::CTaskSimpleSwim(const CVector *pTargetPos, CPed *pTargetPed)
     : CTaskSimple(), m_bAddedIdleAnim(false), m_bAnimsReferenced(false),
-      m_fControlSpeed(-1.0f), m_fDiveAngle(0.0f), m_fRollAngle(0.0f),
-      m_vecTargetPos(0.0f, 0.0f, 0.0f), m_fPitchTorso(0.0f), m_fRollTorso(0.0f),
-      m_fStopTimer(0.0f), m_fDiveSurfaceSpeed(0.0f), m_pClimbEnt(NULL),
-      m_pTargetPed(pTargetPed), m_nSwimTimer(0) {
+      m_fControlSpeed(-1.0f), m_vecTargetPos(0.0f, 0.0f, 0.0f),
+      m_pTargetPed(pTargetPed), m_fDiveAngle(0.0f), m_fRollAngle(0.0f),
+      m_fPitchTorso(0.0f), m_fRollTorso(0.0f), m_fDiveSurfaceSpeed(0.0f),
+      m_pClimbEnt(NULL), m_fStopTimer(0.0f), m_nSwimTimer(0) {
   m_nSwimState = SWIM_IDLE;
   m_nSwimAnim = ANIM_STD_NUM;
   if (pTargetPos)

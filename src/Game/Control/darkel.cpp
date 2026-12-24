@@ -645,7 +645,6 @@ void CDarkel::FailKillFrenzy() {
 void CDarkel::RegisterKillByPlayer(const CPed *pKilledPed,
                                    eWeaponType WeaponUsed, bool bHeadShot,
                                    Int32 PlayerNo) {
-  Bool8 bMatchFound = false;
 
   switch (pKilledPed->GetPedType()) {
   case PEDTYPE_COP:

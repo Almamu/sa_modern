@@ -118,7 +118,6 @@ static const float SEAPLANE_H_BUOY_LIMIT = 0.4f;
 static const float SEAPLANE_H_ANGLE_LIMIT = -0.5f;
 static const float SEAPLANE_H_SPEED_LIMIT = -0.15f;
 static const float SEAPLANE_H_TURN_MULT = -0.00017f;
-static const float SEAPLANE_H_FWD_MULT = -0.5f;
 static const float SEAPLANE_ENDO_TIME = 300.0f;
 #define SEAPLANE_ENDO_TIME_STEP 2.0f // PC's 25 fps frame in time steps (#4956)
 // the forward speed the nose-over keeps a time step: PC's 1 +
@@ -1861,7 +1860,6 @@ static UInt32 DelayedExplosionCountAt(UInt32 Milliseconds) {
 
 void CVehicle::ProcessDelayedExplosion() {
   if (DelayedExplosion) {
-    UInt32 OldDelayedExplosion = DelayedExplosion;
     // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's
     // Fixes page). PC takes the time step's 1000/60 a frame, cut to a whole
     // number, so the faster the frame rate, the more each frame loses: a timed
@@ -2582,7 +2580,6 @@ float CVehicle::HeightAboveCeiling(float Height, eFlightModel nType) {
 void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
                              float fPitchControl, float fRollControl,
                              float fThrottleControl) {
-  CVehicleModelInfo *pModelInfo;
 
   if (pFlyingHandling == NULL || CTimer::GetTimeStep() <= 0.0f)
     return;
@@ -3760,9 +3757,6 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
          (vec2DSpeed = m_vecMoveSpeed.Magnitude2D()) > 0.01f)) {
       if (pBoat && bBoatInWater && vec2DSpeed > 0.05) {
         CVector boatPos = GetPosition();
-        CVector boatForward = GetMatrix().GetForward();
-        float maxY = GetColModel().GetBoundBoxMax().y;
-        CVector wakePos = boatPos + maxY * boatForward;
         pBoat->AddWakePoint(boatPos);
       }
 
@@ -3844,25 +3838,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
               vecForward.z = 0.0f;
             ApplyMoveForce(vecForward * CTimer::GetTimeStep());
           }
-          // The original's DWARF (Android's libGTASA.so) declares vecWaterJet
-          // here and bSpecialCameraMode (const 1), posWake and speedWake around
-          // the thrust jet's wake below, none with a location: they compile to
-          // nothing, but each one with a value counts in C2's symbol numbers
-          // (declared bare, or without one of them, the Skimmer's forward speed
-          // is 4 bytes off). Their initialisers are a guess
-          CVector vecWaterJet = vecForward;
 
-          if (m_fGasPedal > 0.0f) {
-            if (GetStatus() == STATUS_PLAYER) {
-              bool8 bSpecialCameraMode = true;
-              CVector vecWakeOffset = GetColModel().GetBoundBoxMin();
-              vecWakeOffset.x = 0.0f;
-              vecWakeOffset.z = 0.0f;
-              CVector posThrustJet = Multiply3x3(GetMatrix(), vecWakeOffset);
-              CVector posWake = GetPosition() + posThrustJet;
-              CVector speedWake = m_vecMoveSpeed;
-            }
-          }
         } else
           bDoRudderSteering = true;
 
@@ -4528,7 +4504,6 @@ void CVehicle::AddWaterSplashParticles() {
   if (vec.MagnitudeSqr() > 100.0)
     return;
 
-  CVehicleModelInfo *pModelInfo;
   CColModel *pColModel = &GetColModel();
   CCollisionData *pColData = pColModel->GetCollisionData();
   int32 numTr = pColData->m_nNoOfTriangles;
@@ -7053,7 +7028,7 @@ void CVehicle::DoHeadLightBeam(int32 lightId, CMatrix &matVehicle,
     lightPos -= 2.0f * lightPosLcl.x * matVehicle.GetRight();
 
   CVector lightToCam = TheCamera.GetPosition() - lightPos;
-  float lightToCamDist = lightToCam.NormaliseAndMag();
+  lightToCam.NormaliseAndMag();
 
   float dotProd = DotProduct(lightToCam, matVehicle.GetForward());
 

@@ -1669,10 +1669,7 @@ void CPad::ResetAverageWeapon() {
   AverageEntries = 1;
 }
 
-void LittleTest() {
-  static UInt32 Cunt;
-  Cunt++;
-}
+void LittleTest() {}
 
 // Android's is empty: PC's types into pString from the keyboard, and gives NULL
 // once Enter, up or down is pressed

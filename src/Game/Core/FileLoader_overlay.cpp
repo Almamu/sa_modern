@@ -167,9 +167,6 @@ RpAtomic *CFileLoader::FindRelatedModelInfoCB(RpAtomic *pAtomic, void *data) {
     } else
       pAtomicModel->SetAtomic(pAtomic);
 
-    RpGeometry
-        *pGeom; // unused: libGTASA's DWARF declares it here, with no location
-
     RpClumpRemoveAtomic(pClump, pAtomic);
     pNewFrame = RwFrameCreate();
     RpAtomicSetFrame(pAtomic, pNewFrame);
@@ -238,9 +235,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
   };
 
   char *pLine;
-  int32 lineNum = 0;
   IDELoadingStatus status = LOADING_NOTHING;
-  int32 currentMlo = 0;
   int32 pathNode = -1, pathId;
   int32 pathType;
   enum PathTypeEnum {
@@ -364,9 +359,7 @@ void CFileLoader::ReloadPaths(const char *pFilename) {
   };
 
   char *pLine;
-  int32 lineNum = 0; // libGTASA's DWARF declares it here (858), a constant 0
   IDELoadingStatus status = LOADING_NOTHING;
-  int32 currentMlo = 0;
   int32 pathNode = -1, pathId;
   int32 pathType;
   enum PathTypeEnum {
@@ -573,8 +566,6 @@ int32 CFileLoader::LoadClumpObject(const char *pLine) {
   char name[24];
   char txdname[24];
   CClumpModelInfo *pModel;
-  float lodDistance = 2000.0f; // unused: libGTASA's DWARF (1367, its location
-                               // list holds 2000.0f)
 
   if (sscanf(pLine, "%d %23s %23s", &id, name, txdname) != 3)
     return -1;
@@ -625,14 +616,13 @@ void CFileLoader::LoadPedPathNode(const char *pLine, int32 pathId,
                                   int32 nodeId) {
   int32 type, linkedTo, linkType, lanesIn, lanesOut, speed, flags, special;
   float x, y, z, width, density;
-  int32 numArgs;
 
   density = 1.0f;
   special = 0;
 
-  numArgs = sscanf(pLine, "%d %d %d %f %f %f %f %d %d %d %d %f %d", &type,
-                   &linkedTo, &linkType, &x, &y, &z, &width, &lanesIn,
-                   &lanesOut, &speed, &flags, &density, &special);
+  sscanf(pLine, "%d %d %d %f %f %f %f %d %d %d %d %f %d", &type, &linkedTo,
+         &linkType, &x, &y, &z, &width, &lanesIn, &lanesOut, &speed, &flags,
+         &density, &special);
 
   if (pathId == -1)
     ThePaths.StoreDetachedNodeInfoPed(
@@ -649,14 +639,13 @@ void CFileLoader::LoadCarPathNode(const char *pLine, int32 pathId, int32 nodeId,
                                   bool bOnWater) {
   int32 type, linkedTo, linkType, lanesIn, lanesOut, speed, flags, special;
   float x, y, z, islandWidth, density;
-  int32 numArgs;
 
   density = 1.0f;
   special = 0;
 
-  numArgs = sscanf(pLine, "%d %d %d %f %f %f %f %d %d %d %d %f %d", &type,
-                   &linkedTo, &linkType, &x, &y, &z, &islandWidth, &lanesIn,
-                   &lanesOut, &speed, &flags, &density, &special);
+  sscanf(pLine, "%d %d %d %f %f %f %f %d %d %d %d %f %d", &type, &linkedTo,
+         &linkType, &x, &y, &z, &islandWidth, &lanesIn, &lanesOut, &speed,
+         &flags, &density, &special);
 
   if (pathId == -1)
     ThePaths.StoreDetachedNodeInfoCar(
@@ -2226,21 +2215,13 @@ void CFileLoader::LoadEntryExit(const char *pLine) {
   int32 areacode, flags, extracol;
   char cTemp[32];
   char *p_cIndex;
-  float posX, posY, posZ;
-  float normX, normY, normZ;
   int32 numRandomPeds = 2;
   int32 openTime = 0;
   int32 shutTime = ENTRYEXIT_OPEN_ALL_DAY_SHUT_TIME;
-  // dead stores, but the original has them: libGTASA's location lists give all
-  // six 0 from here on (an r15c splice of this line into Android's file gives
-  // the same lists and the line-0 row)
-  posX = posY = posZ = normX = normY = normZ = 0.0f;
-
-  int32 iNumVals =
-      sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %d %d %31s %d %d %d %d",
-             &px, &py, &pz, &prot, &wx, &wy, &wz, &spawnx, &spawny, &spawnz,
-             &spawnrot, &areacode, &flags, cTemp, &extracol, &numRandomPeds,
-             &openTime, &shutTime);
+  sscanf(pLine, "%f %f %f %f %f %f %f %f %f %f %f %d %d %31s %d %d %d %d", &px,
+         &py, &pz, &prot, &wx, &wy, &wz, &spawnx, &spawny, &spawnz, &spawnrot,
+         &areacode, &flags, cTemp, &extracol, &numRandomPeds, &openTime,
+         &shutTime);
 
   p_cIndex = strrchr(cTemp, '"');
   if (p_cIndex) {
@@ -2303,7 +2284,6 @@ void CFileLoader::LoadTimeCyclesModifier(const char *pLine) {
 }
 
 void CStreaming::LoadCdDirectory() {
-  int32 prevModel = -1; // unused: libGTASA's DWARF (4652, const -1)
   int32 i;
 
   ms_imageOffsets[0] = 0;
@@ -2601,7 +2581,6 @@ void CVehicleModelInfo::LoadVehicleColours() {
   CVehicleModelInfo *pModelInfo;
   int32 num;
   int32 i;
-  char *tempStr;
 
   fd = CFileMgr::OpenFile("DATA\\CARCOLS.DAT", "r");
 

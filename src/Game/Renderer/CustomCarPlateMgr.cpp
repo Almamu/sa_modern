@@ -108,7 +108,6 @@ void CCustomCarPlateMgr::Shutdown() {
 }
 
 uint8 CCustomCarPlateMgr::GetMapRegionPlateDesign() {
-  uint8 plateDesign = 0; // unused: libGTASA's DWARF (610, const 0)
   // no case for SF here, which the default covers: with it, cl makes a jump
   // table where the original compares
   switch (CWeather::WeatherRegion) {
@@ -323,13 +322,11 @@ bool8 CCustomCarPlateMgr::LoadPlatecharsetDat(const char *pFilename,
   s_native fid = CFileMgr::OpenFile(pFilename, "r");
   CFileMgr::SetDir("");
 
-  const uint32 maxDestPalCount = maxNumPalettes * maxNumPalColors;
   uint32 *pDestPal = (uint32 *)pDstPal;
   uint32 pDestPalCount = 0;
 
   char *pLine;
   uint32 tokenCount = 0;
-  int32 lineCount = 0;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
     if (!strcmp(pLine, ";the end"))
@@ -378,7 +375,6 @@ bool8 CCustomCarPlateMgr::LoadPlatecharsetDat(const char *pFilename,
     const uint32 elem =
         (rgba.alpha << 24) | (rgba.blue << 16) | (rgba.green << 8) | rgba.red;
     pDestPal[pDestPalCount++] = elem;
-    lineCount++;
   }
 
   CFileMgr::CloseFile(fid);

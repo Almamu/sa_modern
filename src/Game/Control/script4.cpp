@@ -202,7 +202,6 @@ void CTheScripts::AddToInvisibilitySwapArray(CEntity *pEnt, bool bVisible) {
 
 void CTheScripts::UndoBuildingSwaps() {
   UInt16 loop;
-  uint32 CurrentModelIndex;
 
   for (loop = 0; loop < NUM_BUILDING_SWAPS; loop++) {
     if (BuildingSwapArray[loop].pBuilding) {
@@ -247,7 +246,7 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
   float MaxX, MaxY, MaxZ;
   float temp_float;
   Int16 NumberOfEnts;
-  Int32 PickupIndex, ActualIndex;
+  Int32 PickupIndex;
   Int16 GarageIndex;
   Char GarageName[10];
   char *pString;
@@ -265,7 +264,6 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
   float XDest, YDest, ZDest;
   float XDiff, YDiff, ZDiff;
   float XIncrement, YIncrement, ZIncrement;
-  float XComponent, YComponent, ZComponent;
   Int32 ModelIndex, ArrayIndex;
   Bool8 ObjectHasCollided;
   CVector BBoxVMin, BBoxVMax;
@@ -1273,7 +1271,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
   float XComponent, YComponent, ZComponent;
   Int32 ModelIndex, ArrayIndex;
   Int32 NewModelIndex, NewArrayIndex;
-  Int32 SphereIndex, ActualIndex;
+  Int32 SphereIndex;
   Int32 BlipIndex;
   Int32 txdIndex;
 
@@ -1972,7 +1970,6 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_ADD_BLIP_FOR_PICKUP:
     CollectParameters(1);
-    ActualIndex = CPickups::GetActualPickupIndex(ScriptParams[0]);
     BlipIndex = CRadar::GetActualBlipArrayIndex(
         CollectNextParameterWithoutIncreasingPC());
     BlipIndex = CRadar::SetEntityBlip(BLIPTYPE_PICKUP, ScriptParams[0],

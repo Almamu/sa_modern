@@ -51,7 +51,6 @@ void CGridRef::GetGridRefPositions(CVector Coors, uint8 *pGridX,
 }
 
 void CGridRef::GetGridRefPositions(uint8 *pGridX, uint8 *pGridY) {
-  CVector posn = FindPlayerCoors();
 
   GetGridRefPositions(FindPlayerCoors(), pGridX, pGridY);
 }

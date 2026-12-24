@@ -194,7 +194,6 @@ void CClouds::Render() {
 
       if (CSprite::CalcScreenCoors(Coors, &ScreenCoors, &ScaleX, &ScaleY, false,
                                    true)) {
-        const float RecipZ = 1.0f / CDraw::GetFarClipZ();
         float LunarCycle = CClock::GetGameClockDays() / MOON_CYCLE_DAYS;
 
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
@@ -1658,7 +1657,6 @@ void CClouds::MovingFog_Update() {
 
   CVector posCamera = TheCamera.GetPosition();
 
-  float fNearClip;
   float fDistanceMax = 60.0f;
 
   CVector wind = MovingFog_GetWind();
@@ -1717,8 +1715,6 @@ void CClouds::MovingFogRender() {
 
   if (fgMovingFogAlphaFader == 0.0f)
     return;
-
-  CVector posCamera = TheCamera.GetPosition();
 
   CVector camUp = TheCamera.GetUp();
   CVector camRight = TheCamera.GetRight();
@@ -1806,7 +1802,7 @@ void CClouds::MovingFogRender() {
           vz = z - right.z - up.z;
           u = 1.0f;
           v = 1.0f;
-        } else if (ms_mf.quadVT[i] == 3) {
+        } else { // 3: MovingFogInit's are 0 to 3
           vx = x - right.x + up.x;
           vy = y - right.y + up.y;
           vz = z - right.z + up.z;

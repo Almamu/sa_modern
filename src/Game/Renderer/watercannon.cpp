@@ -124,7 +124,7 @@ void CWaterCannon::Update_NewInput(CVector *pCoors, CVector *pSpeed) {
 
 void CWaterCannon::Render() {
   Int16 i, Index, NextIndex;
-  float Wider, TextCo;
+  float Wider;
   bool bOffsetCalculated;
   CVector Offset[NUM_WATERCANNON_QUADS];
 
@@ -140,7 +140,7 @@ void CWaterCannon::Render() {
                    (void *)rwALPHATESTFUNCTIONGREATER);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
 
-  TextCo = (CGeneral::GetRandomNumber() & 255) / 256.0f;
+  CGeneral::GetRandomNumber();
 
   Index = PointClosestToOrigin % NUM_WATERCANNON_POINTS;
   NextIndex = Index - 1;

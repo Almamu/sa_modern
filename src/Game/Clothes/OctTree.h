@@ -25,7 +25,9 @@ protected:
 
 public:
   COctTree();
-  ~COctTree();
+  // virtual: the tree deletes its children through COctTree pointers, and
+  // COctTreeBase derives from it (the children are all plain COctTrees)
+  virtual ~COctTree();
   static void *operator new(size_t nSize);
   static void operator delete(void *pMem);
   Int32 ColourCount();

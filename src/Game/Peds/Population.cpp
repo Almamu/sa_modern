@@ -1238,6 +1238,9 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
   case PEDTYPE_MISSION8:
     pPed = new CCivilianPed(PedType, PedOcc);
     break;
+  default:
+    // the player types: PC goes on with pPed unset; no caller passes them
+    return NULL;
   }
 
   pPed->SetPosition(vecPosition);
@@ -1681,12 +1684,12 @@ Int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale,
               return MI;
 
             bool bIdenticalPedInCar = false;
-            if (pVeh->pDriver && pVeh->pDriver->GetModelIndex() == MI)
+            if (pVeh->pDriver && pVeh->pDriver->GetModelIndex() == (uint32)MI)
               bIdenticalPedInCar = true;
 
             for (Int32 P = 0; P < 3; P++) {
               if (pVeh->pPassengers[P] &&
-                  pVeh->pPassengers[P]->GetModelIndex() == MI)
+                  pVeh->pPassengers[P]->GetModelIndex() == (uint32)MI)
                 bIdenticalPedInCar = true;
             }
 
@@ -2898,7 +2901,7 @@ Int32 CLoadedCarGroup::PickVariedCar() {
     if (!pVehicle)
       continue;
     for (C = 0; C < Num; C++) {
-      if (aMembers[C] == pVehicle->GetModelIndex()) {
+      if ((uint32)aMembers[C] == pVehicle->GetModelIndex()) {
         aCopies[C] +=
             pVehicle == pPlayerVehicle ? 1 + TRAFFIC_VARIETY_PLAYER_COPIES : 1;
         break;

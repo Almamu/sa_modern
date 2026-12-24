@@ -324,9 +324,8 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   Scene.camera = camera;
   CDraw::CalculateAspectRatio();
 
-  RpWorld *CamTileWorld = RpWorldAddCamera(Scene.world, Scene.camera);
+  RpWorldAddCamera(Scene.world, Scene.camera);
 
-  UInt8 alpha;
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
   RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop,
@@ -941,7 +940,6 @@ void Render2dStuffAfterFade() {
 // initialised static would leave (an uninitialised one cl drops too), so it's
 // written as Android's unused local
 void InitialiseGame() {
-  char *MultiPlayerMapDatFiles[8];
 
   version_number = 78;
 

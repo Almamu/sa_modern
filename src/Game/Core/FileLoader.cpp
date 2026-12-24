@@ -114,10 +114,6 @@ RpClump *CFileLoader::LoadAtomicFile2Return(const char *pFilename) {
 }
 
 void GetNameAndDamage(const char *pName, char *pObjName, bool &bIsDamageModel) {
-  const char *pChar =
-      pName; // unused: libGTASA's DWARF (240, pName's value throughout)
-  const char *
-      pExtension; // unused: libGTASA's DWARF declares it here, with no location
   int32 len = (int32)strlen(pName);
 
   if (pName[len - 4] == '_' && pName[len - 3] == 'd' && pName[len - 2] == 'a' &&
@@ -163,9 +159,6 @@ RpAtomic *CFileLoader::SetRelatedModelInfoCB(RpAtomic *pAtomic, void *data) {
   RpAtomicSetFrame(pAtomic, pNewFrame);
 
   CVisibilityPlugins::SetModelInfoIndex(pAtomic, gpRelatedModelInfoIndex);
-
-  RpGeometry
-      *pGeom; // unused: libGTASA's DWARF declares it here, with no location
 
   return pAtomic;
 }
@@ -272,7 +265,6 @@ bool CFileLoader::LoadClumpFile(RwStream *pStream, uint32 index) {
 }
 
 bool CFileLoader::StartLoadClumpFile(RwStream *pStream, uint32 index) {
-  RpClump *pClump;
   bool rt;
   bool bIsVehicle =
       CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE;
@@ -837,9 +829,6 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel,
 
   int32 i;
   int32 index;
-  int32 numDodgyTris = 0; // numDodgyTris, numDodgyTris2 unused: libGTASA's
-                          // DWARF (1455, 1456, const 0)
-  int32 numDodgyTris2 = 0;
 
   // as in LoadBoundingBox
   colModel.GetBoundSphere().m_fRadius = *(float *)p;

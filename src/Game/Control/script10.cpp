@@ -309,7 +309,6 @@ void CScriptsForBrains::AddNewScriptBrain(Int16 StreamedScriptIndex,
                                           float ObjectActivationRange) {
   Bool8 bFound;
   UInt8 loop;
-  UInt8 TotalPercentage = 0; // unused
 
   bFound = false;
   loop = 0;
@@ -373,7 +372,6 @@ void CScriptsForBrains::CheckIfNewEntityNeedsScript(CEntity *pNewEntity,
   Bool8 bFound = false;
   Bool8 bMatch = false;
   int32 RandomInt;
-  Int32 PedGeneratorIndex = -1;
   if (BrainType == PED_STREAMED) {
     if (((CPed *)pNewEntity)->m_nPedFlags.bHasAScriptBrain ||
         ((CPed *)pNewEntity)->m_nPedFlags.bWaitingForScriptBrainToLoad)
@@ -597,7 +595,6 @@ Bool8 CScriptsForBrains::HasAttractorScriptBrainWithThisNameLoaded(
 
 void CScriptsForBrains::StartAttractorScriptBrainWithThisName(
     const Char *pScriptName, CEntity *pEntity, Bool8 bPedCreatedAtAttractor) {
-  Int16 loop = 0; // unused: libGTASA's DWARF (786, const 0)
   CPed *pPed = (CPed *)pEntity;
   if (pPed->m_nPedFlags.bHasAScriptBrain ||
       pPed->m_nPedFlags.bWaitingForScriptBrainToLoad)
@@ -743,12 +740,11 @@ void CTheScripts::ProcessWaitingForScriptBrainArray() {
 Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   Bool8 LatestCmpFlagResult;
   CPed *pPed, *pSecondPed;
-  CVehicle *pVehicle, *pSecondVehicle;
+  CVehicle *pVehicle;
   CEntity *pTargetEntity;
   CEntity *pEntityBeingHeld;
   CObject *pObj;
   CVector TempVec, CentreVec, VecDiff;
-  CPlayerInfo *pPlayer;
   float temp_float, fDirection, Radius;
   Int32 ActualIndex;
   float NewX, NewY, NewZ;
@@ -1727,7 +1723,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   Int16 ZoneIndex;
   Char ZoneLabel[10];
   CPed *pPed;
-  CVehicle *pVehicle, *pTrailer, *pSecondVehicle;
+  CVehicle *pVehicle, *pTrailer;
   CObject *pObj;
   CEntity *pTargetEntity;
   CEntity *pTagEntity;
@@ -1736,7 +1732,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   CVehicleModelInfo *pVehicleModelInfo;
   CPlayerInfo *pPlayer;
   CTask *pTask;
-  float NewX, NewY, NewZ, NewW;
+  float NewX, NewY, NewZ;
   float tempfloat;
   Int32 ActualIndex;
   CVector TempCoors;

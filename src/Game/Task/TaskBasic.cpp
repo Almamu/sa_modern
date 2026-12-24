@@ -264,16 +264,16 @@ CTaskSimpleDie::CTaskSimpleDie(const AssocGroupId animGroup,
                                const float fBlendDelta, const float fAnimSpeed)
     : CTaskSimple(), m_animGroup(animGroup), m_animID(animID),
       m_pAnimHierarchy(NULL), m_flags(0), m_fBlendDelta(fBlendDelta),
-      m_fAnimSpeed(fAnimSpeed), m_pAnim(NULL), m_bIsFinished(false),
-      m_bSentDeathEvent(false) {}
+      m_fAnimSpeed(fAnimSpeed), m_bIsFinished(false), m_bSentDeathEvent(false),
+      m_pAnim(NULL) {}
 
 CTaskSimpleDie::CTaskSimpleDie(const char *pAnimName,
                                const char *pAnimGroupName, const int32 flags,
                                const float fBlendDelta, const float fAnimSpeed)
     : CTaskSimple(), m_animGroup(ANIM_STD_PED), m_animID(ANIM_STD_KO_FRONT),
       m_pAnimHierarchy(NULL), m_flags(flags), m_fBlendDelta(fBlendDelta),
-      m_fAnimSpeed(fAnimSpeed), m_pAnim(NULL), m_bIsFinished(false),
-      m_bSentDeathEvent(false) {
+      m_fAnimSpeed(fAnimSpeed), m_bIsFinished(false), m_bSentDeathEvent(false),
+      m_pAnim(NULL) {
   CAnimBlock *pAnimBlock = CAnimManager::GetAnimationBlock(pAnimGroupName);
   m_pAnimHierarchy = CAnimManager::GetAnimation(pAnimName, pAnimBlock);
 }
@@ -283,8 +283,8 @@ CTaskSimpleDie::CTaskSimpleDie(CAnimBlendHierarchy *pAnimHierarchy,
                                const float fAnimSpeed)
     : CTaskSimple(), m_animGroup(ANIM_STD_PED), m_animID(ANIM_STD_KO_FRONT),
       m_pAnimHierarchy(pAnimHierarchy), m_flags(flags),
-      m_fBlendDelta(fBlendDelta), m_fAnimSpeed(fAnimSpeed), m_pAnim(NULL),
-      m_bIsFinished(false), m_bSentDeathEvent(false) {}
+      m_fBlendDelta(fBlendDelta), m_fAnimSpeed(fAnimSpeed),
+      m_bIsFinished(false), m_bSentDeathEvent(false), m_pAnim(NULL) {}
 
 CTaskSimpleDie::~CTaskSimpleDie() {
   if (m_pAnim)
@@ -523,8 +523,9 @@ CTaskComplexDie::CTaskComplexDie(
     : CTaskComplex(), m_eMeansOfDeath(eMeansOfDeath), m_animGroup(animGroup),
       m_animID(animID), m_fBlendDelta(fBlendDelta), m_fAnimSpeed(fAnimSpeed),
       m_bBeingKilledByStealth(bBeingKilledByStealth),
-      m_bFallingToDeath(bFallingToDeath), m_iFallToDeathDir(iFallToDeathDir),
-      m_bFallToDeathOverRailing(bFallToDeathOverRailing) {}
+      m_bFallingToDeath(bFallingToDeath),
+      m_bFallToDeathOverRailing(bFallToDeathOverRailing),
+      m_iFallToDeathDir(iFallToDeathDir) {}
 
 CTaskComplexDie::~CTaskComplexDie() {}
 
@@ -631,8 +632,8 @@ CTask *CTaskComplexDie::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexDie::ControlSubTask(CPed *pPed) { return m_pSubTask; }
 
 CTaskSimpleDead::CTaskSimpleDead(const int iTimeOfDeath, const bool bHasDrowned)
-    : m_iTimeOfDeath(iTimeOfDeath), m_bHasDrowned(bHasDrowned),
-      m_bFirstTime(true), m_bBloodPuddleCreated(false) {}
+    : m_iTimeOfDeath(iTimeOfDeath), m_bFirstTime(true),
+      m_bHasDrowned(bHasDrowned), m_bBloodPuddleCreated(false) {}
 
 CTaskSimpleDead::~CTaskSimpleDead() {}
 
@@ -812,8 +813,8 @@ bool CTaskSimpleTired::MakeAbortable(CPed *pPed, const int iPriority,
 }
 
 CTaskSimpleSitDown::CTaskSimpleSitDown(bool8 sitOnStep)
-    : CTaskSimple(), m_bIsFinished(false), m_pAnim(NULL),
-      m_sitOnStep(sitOnStep) {}
+    : CTaskSimple(), m_sitOnStep(sitOnStep), m_bIsFinished(false),
+      m_pAnim(NULL) {}
 
 CTaskSimpleSitDown::~CTaskSimpleSitDown() {
   if (m_pAnim)
@@ -870,8 +871,8 @@ void CTaskSimpleSitDown::FinishAnimSitDownCB(CAnimBlendAssociation *pAnim,
 }
 
 CTaskSimpleSitIdle::CTaskSimpleSitIdle(const int iDuration, bool8 sitOnStep)
-    : CTaskSimple(), m_iDuration(iDuration), m_pAnim(NULL),
-      m_sitOnStep(sitOnStep) {}
+    : CTaskSimple(), m_sitOnStep(sitOnStep), m_iDuration(iDuration),
+      m_pAnim(NULL) {}
 
 CTaskSimpleSitIdle::~CTaskSimpleSitIdle() {}
 
@@ -956,8 +957,8 @@ void CTaskSimpleSitIdle::StartAnim(CPed *pPed) {
 }
 
 CTaskSimpleStandUp::CTaskSimpleStandUp(bool8 sitOnStep)
-    : CTaskSimple(), m_bIsFinished(false), m_pAnim(NULL),
-      m_sitOnStep(sitOnStep) {}
+    : CTaskSimple(), m_sitOnStep(sitOnStep), m_bIsFinished(false),
+      m_pAnim(NULL) {}
 
 CTaskSimpleStandUp::~CTaskSimpleStandUp() {
   if (m_pAnim)
@@ -1250,7 +1251,7 @@ CTask *CTaskComplexCrossRoadLookAndAchieveHeading::ControlSubTask(CPed *pPed) {
 }
 
 CTaskSimpleTurn180::CTaskSimpleTurn180()
-    : CTaskSimple(), m_pAnim(NULL), m_bIsFinished(false) {}
+    : CTaskSimple(), m_bIsFinished(false), m_pAnim(NULL) {}
 
 CTaskSimpleTurn180::~CTaskSimpleTurn180() {
   if (m_pAnim)
@@ -1887,7 +1888,7 @@ CTask *CTaskComplexWaitForBus::CreateNextSubTask(CPed *pPed) {
     pPed->m_nPedFlags.bDontDragMeOutCar = true;
     pPed->m_nFlags.bRemoveFromWorld = true;
     CPlayerPed *pPlayerPed = FindPlayerPed();
-    if (pPlayerPed && m_pBus->IsPassenger(pPlayerPed) ||
+    if ((pPlayerPed && m_pBus->IsPassenger(pPlayerPed)) ||
         m_pBus->IsDriver(pPlayerPed))
       pPlayerPed->CollectBusFare();
     // Android only breaks. The original returns this case's NULL with its own

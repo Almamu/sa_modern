@@ -45,22 +45,22 @@ void CColAccel::endCache() {
 
     CFileMgr::Write(fd, (char *)&m_iNumColItems, sizeof(int32));
     int32 writeSize = m_iNumColItems * sizeof(CColAccelItem);
-    int32 outputSize = CFileMgr::Write(fd, (char *)mp_caccColItems, writeSize);
+    CFileMgr::Write(fd, (char *)mp_caccColItems, writeSize);
 
     CFileMgr::Write(fd, (char *)&m_iNumSections, sizeof(int32));
     writeSize = m_iNumSections * sizeof(int32);
-    outputSize = CFileMgr::Write(fd, (char *)m_iSectionSize, writeSize);
+    CFileMgr::Write(fd, (char *)m_iSectionSize, writeSize);
 
     writeSize = MAX_IPLDEFS * sizeof(IplDef);
-    outputSize = CFileMgr::Write(fd, (char *)m_iplDefs, writeSize);
+    CFileMgr::Write(fd, (char *)m_iplDefs, writeSize);
 
     CFileMgr::Write(fd, (char *)&m_iNumColBounds, sizeof(int32));
     writeSize = m_iNumColBounds * sizeof(CColDefAccelItem);
-    outputSize = CFileMgr::Write(fd, (char *)m_colBounds, writeSize);
+    CFileMgr::Write(fd, (char *)m_colBounds, writeSize);
 
     CFileMgr::Write(fd, (char *)&m_iNumIPLItems, sizeof(int32));
     writeSize = m_iNumIPLItems * sizeof(CIplAccelItem);
-    outputSize = CFileMgr::Write(fd, (char *)mp_caccIPLItems, writeSize);
+    CFileMgr::Write(fd, (char *)mp_caccIPLItems, writeSize);
 
     CFileMgr::CloseFile(fd);
   }

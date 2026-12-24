@@ -119,7 +119,7 @@ void CPlantMgr::Shutdown() {
   }
 
   UInt32 grassTxdId = CTxdStore::FindTxdSlot("grass_pc");
-  if (grassTxdId != -1)
+  if (grassTxdId != (UInt32)-1)
     CTxdStore::RemoveTxdSlot(grassTxdId);
 }
 
@@ -669,9 +669,6 @@ static bool _IsLocTriInObjectRange(const CVector &camPos,
 void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(
     CPlantColEntEntry *pEntry, const CVector &camPos, int32 iTriProcessSkipMask,
     int32 colStartIndex, int32 colEndIndex) {
-  CEntity *pEntity = pEntry->m_pEntity;
-  CColModel *pColModel = &pEntity->GetColModel();
-
   for (int32 i = colStartIndex; i <= colEndIndex; i++) {
     {
       CPlantLocTri *pLocTri = pEntry->m_LocTriArray[i];
@@ -683,7 +680,7 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_RemoveLocTris(
       }
     }
 
-    if (iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS) {
+    if ((unsigned int)iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS) {
       if (iTriProcessSkipMask != (i & PLANTMGR_TRI_SKIP_MASK))
         continue;
     }
@@ -723,7 +720,7 @@ void CPlantMgr::_ProcessEntryCollisionDataSections_AddLocTris(
     return;
 
   for (int32 i = colStartIndex; i <= colEndIndex; i++) {
-    if (iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS) {
+    if ((unsigned int)iTriProcessSkipMask != PLANTMGR_PROCESS_ALL_TRIS) {
       if (iTriProcessSkipMask != (i & PLANTMGR_TRI_SKIP_MASK))
         continue;
     }

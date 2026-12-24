@@ -63,7 +63,6 @@ void SurfaceInfos_c::LoadAdhesiveLimits() {
 }
 
 void SurfaceInfos_c::LoadSurfaceInfos() {
-  int32 numSurfacesProcessed = 0;
 
   s_native fileId = CFileMgr::OpenFile("data\\surfinfo.dat", "r");
 
@@ -172,15 +171,12 @@ void SurfaceInfos_c::LoadSurfaceInfos() {
     m_surfaceInfos[surfaceId].createsPlants = createsPlants;
     m_surfaceInfos[surfaceId].createsObjects = createsObjects;
     m_surfaceInfos[surfaceId].canClimb = canClimb;
-
-    numSurfacesProcessed++;
   }
 
   CFileMgr::CloseFile(fileId);
 }
 
 void SurfaceInfos_c::LoadSurfaceAudioInfos() {
-  int32 numSurfacesProcessed = 0;
 
   s_native fileId = CFileMgr::OpenFile("data\\surfaud.dat", "r");
 
@@ -208,8 +204,6 @@ void SurfaceInfos_c::LoadSurfaceAudioInfos() {
     m_surfaceInfos[surfaceId].isAudioMetal = isMetal;
     m_surfaceInfos[surfaceId].isAudioLongGrass = isLongGrass;
     m_surfaceInfos[surfaceId].isAudioTile = isTile;
-
-    numSurfacesProcessed++;
   }
 
   CFileMgr::CloseFile(fileId);

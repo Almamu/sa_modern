@@ -95,8 +95,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
 
   UInt64 FindZoneInt;
   float XComponent, YComponent, ZComponent;
-  float MinX, MinY, MinZ;
-  float MaxX, MaxY, MaxZ;
   float temp_float;
   int16 temp_int;
   int16 temp_int2;
@@ -122,7 +120,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
 
   float m1, m2;
   float c1, c2;
-  float a, b, c, d;
+  float a, b;
   float determinant1, determinant2, determinant3;
 
   CTask *pTask;
@@ -729,7 +727,6 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
   case COMMAND_TASK_LOOK_AT_VEHICLE: {
     CollectParameters(3);
     const int iPedID = ScriptParams[0];
-    const int iVehicleID = ScriptParams[1];
     int iTime = ScriptParams[2];
 
     if (iTime == SCRIPT_TIME_DEFAULT)

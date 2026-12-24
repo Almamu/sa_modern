@@ -115,7 +115,7 @@ RwTexture *CSprite2d::SetAddressingUV(RwTextureAddressMode addressU,
                                       RwTextureAddressMode addressV) {
   if (mpTexture) {
     RwTexture *tex1 = RwTextureSetAddressingU(mpTexture, addressU);
-    RwTexture *tex2 = RwTextureSetAddressingV(mpTexture, addressV);
+    RwTextureSetAddressingV(mpTexture, addressV);
 
     return tex1;
   }

@@ -225,8 +225,6 @@ bool CheckVideoCardCaps() { return true; }
 // 640 or 448 (Android's divide first and multiply after, which cl folds into
 // one constant)
 void ConvertingTexturesScreen(uint32 num, uint32 total, const char *pMsg) {
-  float y =
-      80.0f; // unused: libGTASA's DWARF (439, its location list holds 80.0f)
 
   MessageLoop();
 
@@ -286,11 +284,7 @@ void DealWithTxdWriteError(uint32 num, uint32 total, const char *pError) {
 }
 
 // What's left of a builder of the texture dictionaries' image, which PC (and
-// libGTASA) compiled out: its two allocations, a sector-sized buffer of zeroes
-// and a 5000-entry directory, neither freed
-bool CreateTxdImageForVideoCard() {
-  char *pZero = new char[2048];
-  CDirectory *pDirectory = new CDirectory(5000);
-
-  return true;
-}
+// libGTASA) compiled out. PC still made its two allocations (a sector-sized
+// buffer of zeroes and a 5000-entry directory), which nothing used or freed:
+// they leaked
+bool CreateTxdImageForVideoCard() { return true; }

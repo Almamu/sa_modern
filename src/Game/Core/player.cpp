@@ -937,7 +937,6 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
   Int32 nLeft, nTop, nRight, nBottom;
   Int32 LoopX, LoopY;
   UInt32 CurrentTime, Difference;
-  Bool8 ResetTaxiTimer = TRUE; // unused: libGTASA's DWARF (249, const 1)
 
   if (CReplay::Mode == REPLAY_MODE_PLAYBACK)
     return;

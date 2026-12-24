@@ -764,6 +764,7 @@ bool CCarEnterExit::IsPlayerToQuitCarEnter(const CPed &ped,
     case CTaskTypes::TASK_SIMPLE_CAR_QUICK_DRAG_PED_OUT:
     case CTaskTypes::TASK_SIMPLE_CAR_SLOW_DRAG_PED_OUT:
       bAtTheCar = true;
+      [[fallthrough]];
     case CTaskTypes::TASK_SIMPLE_STAND_STILL:
     case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP:
     case CTaskTypes::TASK_SIMPLE_CAR_ALIGN:

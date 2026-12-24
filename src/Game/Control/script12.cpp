@@ -200,7 +200,6 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   CVehicle *pVehicle;
   CPlayerInfo *pPlayer;
 
-  float temp_float;
   Char TextLabel[10];
   Char TextLabel1[10];
   Char TextLabel2[10];
@@ -1072,8 +1071,6 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
   float NewX, NewY, NewZ;
   float fRadius;
 
-  float fTemp, temp_float;
-
   Int32 ModelIndex, ArrayIndex;
 
   CVector TempVec, CentreVec;
@@ -1275,9 +1272,8 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     pVehicle->m_nVehicleFlags.bLightsOn = ScriptParams[1] != 0;
     return 0;
-  case COMMAND_GET_LATEST_CONSOLE_COMMAND: {
-    Int32 *pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);
-  }
+  case COMMAND_GET_LATEST_CONSOLE_COMMAND:
+    GetPointerToScriptVariable(SCOPE_GLOBAL);
     return 0;
   case COMMAND_RESET_LATEST_CONSOLE_COMMAND:
     return 0;

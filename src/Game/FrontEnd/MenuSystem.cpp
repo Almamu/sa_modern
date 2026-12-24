@@ -578,13 +578,11 @@ void CMenuSystem::DisplayStandardMenu(uint8 id, bool8 selected) {
 
 void CMenuSystem::DisplayGridMenu(uint8 id, bool8 selected) {
   uint8 colour_fade = 0;
-  uint16 y;
 
   if (!selected)
     colour_fade = MENU_UNSELECTED_FADE;
 
   if (MenuNumber[id]->border) {
-    uint8 adjust_value = MENU_BORDER_EXTRA_HEIGHT; // DWARF: const 50, unused
 
     FrontEndMenuManager.DrawWindow(
         CRect(

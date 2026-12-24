@@ -342,7 +342,6 @@ void CPhysical::ApplyTurnForce(CVector vecForce, CVector vecOffset) {
     return;
 
   CVector vecCOM(0.0f, 0.0f, 0.0f);
-  float fTurnMass; // unused: libGTASA's DWARF declares it
   if (!m_nPhysicalFlags.bHangingPhysics)
     vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
 
@@ -663,7 +662,6 @@ bool CPhysical::ApplySoftCollision(CEntity *pEntity, CColPoint &colPoint,
 
   float fSpeedAlongNormal = DotProduct(vecSpeed, vecCollisionNormal);
 
-  float fTurnMass; // unused: libGTASA's DWARF declares it
   CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
   if (m_nPhysicalFlags.bHangingPhysics)
     vecCOM = CVector(0.0f, 0.0f, 0.0f);
@@ -1192,7 +1190,6 @@ bool CPhysical::ApplyCollisionAlt(CEntity *pEntity, CColPoint &colPoint,
     float fSpeedAlongNormal = DotProduct(vecSpeed, vecCollisionNormal);
 
     if (fSpeedAlongNormal < 0.0f) {
-      float fTurnMass = m_fTurnMass; // unused: libGTASA's DWARF declares it
       CVector vecCOM = Multiply3x3(GetMatrix(), m_vecCOM);
       if (m_nPhysicalFlags.bHangingPhysics)
         vecCOM = CVector(0.0f, 0.0f, 0.0f);
@@ -1683,7 +1680,6 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y) {
   CVector vecShiftIncrement;
   CPtrList *pList; // not set to NULL here, unlike Android: the original stores
                    // nothing to it before the switch
-  bool bApplyShift = false;
   bool bSkipTest = false;
   bool bSwitchOffCol = false;
   bool bTreatAsBuilding = false;
@@ -1694,8 +1690,6 @@ bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y) {
   CVector vecAveNormal(0.0f, 0.0f, 0.0f);
   uint32 nNumNormals = 0;
   float fDeepestCol = 0.0f;
-
-  CEntity *pBoatToRedoProcessEntityCol = NULL;
 
   CVector centre;
 
@@ -2041,7 +2035,6 @@ void CPhysical::PositionAttachedEntity() {
   }
 
   if (m_nPhysicalFlags.bHangingPhysics) {
-    CVector vecOrigVel = m_vecMoveSpeed;
     CVector vecDelta = GetPosition() - m_vecAttachTiltOffset;
 
     m_vecAttachTiltOffset = GetPosition();
@@ -2413,7 +2406,6 @@ bool CPhysical::ApplyCollision(CPhysical *pPhysical, CColPoint &colPoint,
   float Vcog;
   float E;
   float Mb, Ma;
-  float TurnMassA, TurnMassB;
   float MassMultA = 1.0f; // libGTASA's location list starts at 1.0f, as the
                           // r15c splice of this initialiser gives (crF)
   float MassMultB = 1.0f;
@@ -3770,7 +3762,6 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
           nNoOfSoftCollisions = 0;
 
           if (nNoOfCollisions > 0) {
-            bool bDone = false;
             float fMaxImpulseA = 0.0f;
             float fMaxImpulseB = 0.0f;
 
@@ -3797,7 +3788,6 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
                 } else if (ApplyCollision(pPhysical, aColPoints[i],
                                           fImpulseMagnitudeA,
                                           fImpulseMagnitudeB)) {
-                  bDone = true;
                   if (fImpulseMagnitudeA > fMaxImpulseA)
                     fMaxImpulseA = fImpulseMagnitudeA;
                   if (fImpulseMagnitudeB > fMaxImpulseB)
@@ -3839,7 +3829,6 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
                 } else if (ApplyCollision(pPhysical, aColPoints[i],
                                           fImpulseMagnitudeA,
                                           fImpulseMagnitudeB)) {
-                  bDone = true;
                   if (fImpulseMagnitudeA > fMaxImpulseA)
                     fMaxImpulseA = fImpulseMagnitudeA;
                   if (fImpulseMagnitudeB > fMaxImpulseB)
@@ -3908,7 +3897,6 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
                 } else if (ApplyCollision(pPhysical, aColPoints[i],
                                           fImpulseMagnitudeA,
                                           fImpulseMagnitudeB)) {
-                  bDone = true;
                   if (fImpulseMagnitudeA > fMaxImpulseA)
                     fMaxImpulseA = fImpulseMagnitudeA;
                   if (fImpulseMagnitudeB > fMaxImpulseB)
@@ -3971,7 +3959,6 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
                 } else if (ApplyCollision(pPhysical, aColPoints[i],
                                           fImpulseMagnitudeA,
                                           fImpulseMagnitudeB)) {
-                  bDone = true;
                   if (fImpulseMagnitudeA > fMaxImpulseA)
                     fMaxImpulseA = fImpulseMagnitudeA;
                   if (fImpulseMagnitudeB > fMaxImpulseB)
@@ -4136,8 +4123,6 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
   int32 count = 2;
   float fImpulseMagnitudeA = -1.0f, fImpulseMagnitudeB = -1.0f;
   Int32 nNoOfCollisions, i = 0;
-  uint8 nAllHalfSpeedCollisions;
-  bool bSwitchOffCol = false;
 
   if (!GetUsesCollision())
     return false;
@@ -4182,13 +4167,11 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
         CPhysical *pPhysical = (CPhysical *)pEntity;
 
         if (nNoOfCollisions > 0) {
-          bool bDone = false;
 
           if (GetHasContacted() && pEntity->GetHasContacted()) {
             for (i = 0; i < nNoOfCollisions; i++) {
               if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                  fImpulseMagnitudeB)) {
-                bDone = true;
                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity,
                                       aColPoints[i], 1.0f);
                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this,
@@ -4206,7 +4189,6 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
             for (i = 0; i < nNoOfCollisions; i++) {
               if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                  fImpulseMagnitudeB)) {
-                bDone = true;
                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity,
                                       aColPoints[i], 1.0f);
                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this,
@@ -4239,7 +4221,6 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
             for (i = 0; i < nNoOfCollisions; i++) {
               if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                  fImpulseMagnitudeB)) {
-                bDone = true;
                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity,
                                       aColPoints[i], 1.0f);
                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this,
@@ -4265,7 +4246,6 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(
             for (i = 0; i < nNoOfCollisions; i++) {
               if (ApplyCollision(pPhysical, aColPoints[i], fImpulseMagnitudeA,
                                  fImpulseMagnitudeB)) {
-                bDone = true;
                 SetDamagedPieceRecord(fImpulseMagnitudeA, pEntity,
                                       aColPoints[i], 1.0f);
                 pPhysical->SetDamagedPieceRecord(fImpulseMagnitudeB, this,

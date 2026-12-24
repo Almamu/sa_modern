@@ -798,16 +798,15 @@ void CCarCtrl::GenerateRandomCars() {
 //   isn't declared: as a CVector it changes this function's code (1960 bytes
 //   from +68; rmt, 2026-11-21).
 void CCarCtrl::GenerateOneRandomCar() {
-  float Fraction, Length, Interp, Length2;
+  float Fraction, Length, Interp;
   float OldDirX, OldDirY, NewDirX, NewDirY, ClosestZ;
   CNodeAddress FromNode, ToNode;
-  CPlayerInfo *pPlayer;
   int32 CarRating, CarModel;
   CVehicle *pNewVehicle;
   CVector Result, DirF, SetCoors, ResultSpeed, Dir, Diff;
   CVector RelSpeed, RelCoors;
   Int16 Link, RandomLinkIndex;
-  Int16 TempLanesOurWay, TempLanesOtherWay;
+  Int16 TempLanesOurWay;
   CLinkAddress RandomLink;
   CColPoint TestColPoint;
   CEntity *TestEntity;
@@ -815,9 +814,7 @@ void CCarCtrl::GenerateOneRandomCar() {
   float OldLaneOffset, NewLaneOffset;
   float DirX;
   float DirY;
-  // RequiredDistance is unused: libGTASA's DWARF (763, a location list of the
-  // constant 38.0f)
-  float RequiredDistance = CAR_GEN_OFFSCREEN_DIST, RequiredDotProduct, Dist;
+  float RequiredDotProduct, Dist;
   CVehicle *pPlayerVehicle;
   Int32 FractionMadDrivers;
   bool bRequiredInside;
@@ -1028,16 +1025,10 @@ void CCarCtrl::GenerateOneRandomCar() {
           TempLanesOurWay =
               ThePaths.pLinks[TempNewLink.GetRegion()][TempNewLink.GetIndex()]
                   .LanesTo;
-          TempLanesOtherWay =
-              ThePaths.pLinks[TempNewLink.GetRegion()][TempNewLink.GetIndex()]
-                  .LanesFro;
         } else {
           TempLanesOurWay =
               ThePaths.pLinks[TempNewLink.GetRegion()][TempNewLink.GetIndex()]
                   .LanesFro;
-          TempLanesOtherWay =
-              ThePaths.pLinks[TempNewLink.GetRegion()][TempNewLink.GetIndex()]
-                  .LanesTo;
         }
 
         if (TempLanesOurWay > 1 &&
@@ -2957,10 +2948,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects(
       CModelInfo::GetColModel(pHis->GetModelIndex()).GetBoundBoxMax().y;
   float HisBBHalfWidth =
       CModelInfo::GetColModel(pHis->GetModelIndex()).GetBoundBoxMax().x;
-  float HisBBHalfLengthNeg =
-      -CModelInfo::GetColModel(pHis->GetModelIndex()).GetBoundBoxMin().y;
-  float OurCarX = pOurs->GetPosition().x;
-  float OurCarY = pOurs->GetPosition().y;
 
   // Set here, ahead of the loop (libGTASA has no rows from the bounding boxes'
   // lines to the loop's): initialised at its declaration, as Android has it, cl
@@ -3105,8 +3092,6 @@ float CCarCtrl::TestCollisionBetween2MovingRects_OnlyFrontBumper(
       CModelInfo::GetColModel(pOurs->GetModelIndex()).GetBoundBoxMax().y;
   float OurBBHalfWidth =
       CModelInfo::GetColModel(pOurs->GetModelIndex()).GetBoundBoxMax().x;
-  float OurBBHalfLengthNeg =
-      -CModelInfo::GetColModel(pOurs->GetModelIndex()).GetBoundBoxMin().y;
   float HisBBHalfLengthPos =
       CModelInfo::GetColModel(pHis->GetModelIndex()).GetBoundBoxMax().y;
   float HisBBHalfWidth =
@@ -4624,10 +4609,8 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX,
   Int16 NeighLoop;
   CNodeAddress FromNode, CurrNode, CandidateNode, ClosestCandidate;
   Int16 ClosestNeighbour, Neighbours, LanesToChooseFrom;
-  float OldDirX, OldDirY, NewDirX, NewDirY;
   float ClosestOrientation, TargetOrientation, NodeOrientation, TargetX,
       TargetY;
-  float OldLaneOffset, NewLaneOffset;
   CNodeAddress NodeList[2];
   Int16 NodesGiven;
   float Dist, NodeSearchDist;
@@ -4763,25 +4746,6 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX,
         ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->LanesFro;
   }
 
-  // Unused here (the DWARF lists the four with no location), but the original
-  // has them: its inlined FindLinkPointer(OldLink) at line 5959, between the
-  // lane counts (5952) and the lane test (5965), sits where
-  // PickNextNodeToFollowPath's (6149) does. GVN keeps that copy for the
-  // distance test, so OldLink's address comes before NewLink's coordinates
-  // (arm64: `and x9, x9, #0x3ff` before `mov w14, #0xe`).
-  OldDirX = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
-            pVehicle->AutoPilot.InvertDirOldLink;
-  OldDirY = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
-            pVehicle->AutoPilot.InvertDirOldLink;
-  NewDirX = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
-            pVehicle->AutoPilot.InvertDirNewLink;
-  NewDirY = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
-            pVehicle->AutoPilot.InvertDirNewLink;
-
   if (LanesToChooseFrom < 0)
     pVehicle->AutoPilot.NewLane = pVehicle->AutoPilot.OldLane;
   else {
@@ -4838,15 +4802,6 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX,
   else if (pVehicle->AutoPilot.bAlwaysInSlowLane ||
            pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX)
     pVehicle->AutoPilot.NewLane = MAX(0, LanesToChooseFrom - 1);
-
-  OldLaneOffset = (pVehicle->AutoPilot.OldLane +
-                   ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)
-                       ->OneWayLaneOffset()) *
-                  LANE_WIDTH;
-  NewLaneOffset = (pVehicle->AutoPilot.NewLane +
-                   ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)
-                       ->OneWayLaneOffset()) *
-                  LANE_WIDTH;
 
   return false;
 }
@@ -6490,10 +6445,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
 // inline CNodeAddress::operator< and the Links/Nodes arrays' constructors,
 // which the original calls (sub_420980 and the vector constructor iterator;
 // docs/symptoms/2026-11-09-1834-a-loop-form-sets-the-inline-weights-after-it.md).
-// The second, dead OldDirX..NewDirY set and the unused CVectors have to stay:
-// removing either moves registers. The ClipTargetOrientationToLink
-// interpolations bracket only some of their products, which sets cl's x87
-// order.
+// The ClipTargetOrientationToLink interpolations bracket only some of their
+// products, which sets cl's x87 order.
 void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
                                                       float *pSteerAngle,
                                                       float *pGasPedal,
@@ -6502,7 +6455,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
   float TargetOrientation, BendAngle, DistToBend, CarOrientation, AngleDiff;
   float CarDirX, CarDirY, Length;
   float DistanceToLink, DistanceToNewLink, SpeedMultiplierBend;
-  float dX, dY, dY2, dX2, OldDirX, OldDirY, NewDirX, NewDirY;
+  float dX, dY, dY2, dX2;
   float Speed, ReqSpeed, SpeedDiff;
   float SpeedMultiplier;
   float SpeedMultiplierTraffic;
@@ -6510,7 +6463,6 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
   float OldLinkCoorsY, OldLinkCoorsX, NewLinkCoorsY, NewLinkCoorsX;
   float DotP, MaxSteerAngle;
   bool bDontAccellerate = false;
-  bool bTurningIsUrgent = false;
 
   if (StopCarIfNodesAreInvalid(pVehicle))
     return;
@@ -6538,20 +6490,6 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
     *pHandBrake = false;
     return;
   }
-
-  OldDirX = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
-            pVehicle->AutoPilot.InvertDirOldLink;
-  OldDirY = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
-            pVehicle->AutoPilot.InvertDirOldLink;
-
-  NewDirX = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
-            pVehicle->AutoPilot.InvertDirNewLink;
-  NewDirY = DIRB_TO_FLT(
-                ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
-            pVehicle->AutoPilot.InvertDirNewLink;
 
   // racing cars drive through the middle of the links
   OldLinkCoorsX =
@@ -6646,23 +6584,6 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
     } else {
       pVehicle->AutoPilot.InvertDirNewLink = 1;
     }
-
-    OldDirX =
-        DIRB_TO_FLT(
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirXb) *
-        pVehicle->AutoPilot.InvertDirOldLink;
-    OldDirY =
-        DIRB_TO_FLT(
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.OldLink)->DirYb) *
-        pVehicle->AutoPilot.InvertDirOldLink;
-    NewDirX =
-        DIRB_TO_FLT(
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirXb) *
-        pVehicle->AutoPilot.InvertDirNewLink;
-    NewDirY =
-        DIRB_TO_FLT(
-            ThePaths.FindLinkPointer(pVehicle->AutoPilot.NewLink)->DirYb) *
-        pVehicle->AutoPilot.InvertDirNewLink;
   }
 
   // the links ahead of us, to look for bends
@@ -6717,7 +6638,6 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
             Speed, &TargetOrientation, &SpeedMultiplierBend, &BendAngle,
             &DistToBend, &InPoint)) {
       TurnLink = Links[TurnsAhead];
-      bTurningIsUrgent = true;
       break;
     }
   }
@@ -7107,10 +7027,6 @@ void CCarCtrl::ClipTargetOrientationToLink(CVehicle *pVehicle,
 
   float Dir1X = DIRB_TO_FLT(pLink->DirXb) * InvertDirLink;
   float Dir1Y = DIRB_TO_FLT(pLink->DirYb) * InvertDirLink;
-
-  float LinkOrientation =
-      CGeneral::GetATanOfXY(LinkCoorsX - pVehicle->GetPosition().x,
-                            LinkCoorsY - pVehicle->GetPosition().y);
 
   if (pLink->LanesTo == 0) {
     RoadWidthLeft = pLink->LanesFro * 0.5f;
@@ -7558,7 +7474,7 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(
     float *pSteerAngle, float *pGasPedal, float *pBrakePedal,
     bool *pHandBrake) {
   float CarOrientation, TargetOrientation, AngleDiff, Speed, SpeedDiff;
-  float CarDirX, CarDirY, Length, ReqSpeed, CarToTarget;
+  float CarDirX, CarDirY, Length, ReqSpeed;
   float DistToTarget, PastTarget, TargetSpeed, MaxSteerAngle;
   CVector SpeedVector;
   CVector Side, PlayerSpeed, Front, TargetPoint, TargetPoint_Ahead;
@@ -7600,9 +7516,6 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(
     AngleDiff = -MaxSteerAngle;
   if (AngleDiff > MaxSteerAngle)
     AngleDiff = MaxSteerAngle;
-
-  CarToTarget = CGeneral::GetATanOfXY(TargetPoint.x - pCar->GetPosition().x,
-                                      TargetPoint.y - pCar->GetPosition().y);
 
   PastTarget = (TargetPoint.x - pCar->GetPosition().x) * CarDirX +
                (TargetPoint.y - pCar->GetPosition().y) * CarDirY;
@@ -8793,9 +8706,6 @@ void CCarCtrl::FlyAIHeliToTarget_FixedOrientation(CHeli *pHeli,
   pHeli->m_fThrottleControl +=
       ((CGeneral::GetRandomNumber() & 15) - 7.0f) * 0.002f;
 
-  float ThrottleExtra =
-      pHeli->m_fThrottleControl - 0.5f; // unused (no location in the DWARF)
-
   pHeli->m_fThrottleControl = MAX(-0.3f, MIN(pHeli->m_fThrottleControl, 1.0f));
 
   float OrientationDiff = Orientation - HeliOrientation;
@@ -9128,9 +9038,6 @@ void CCarCtrl::SteerAIHeliToKeepEntityInView(CAutomobile *pVeh) {
 
   pHeli->m_fThrottleControl +=
       ((CGeneral::GetRandomNumber() & 15) - 7.0f) * 0.002f;
-
-  float ThrottleExtra =
-      pHeli->m_fThrottleControl - 0.5f; // unused, as in Android
 
   pHeli->m_fThrottleControl = MAX(0.0f, MIN(pHeli->m_fThrottleControl, 1.0f));
 
@@ -9517,10 +9424,7 @@ void CCarCtrl::FindLinksToGoWithTheseNodes(CVehicle *pVehicle) {
     pVehicle->AutoPilot.InvertDirOldLink = 1;
 }
 
-// SearchDist is libGTASA's DWARF local (12142) and Android's; nothing reads it.
-// Its const 30.0f starts at the accident block
 void CCarCtrl::GenerateEmergencyServicesCar() {
-  float SearchDist;
   CAccident *pAccident;
   CFire *pFire;
 
@@ -9548,7 +9452,6 @@ void CCarCtrl::GenerateEmergencyServicesCar() {
     // Check whether there are any accidents for an ambulance to go to
     if (GetAccidentManager()->ComputeNoOfFreeAccidents() >=
         AMBULANCE_MIN_ACCIDENTS) {
-      SearchDist = 30.0f;
       pAccident = GetAccidentManager()->GetNearestFreeAccident(
           FindPlayerCoors(), false);
 
@@ -9603,7 +9506,6 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex,
   CVector SetCoors, Dir, Diff, ResultSpeed, TempVec, RelSpeed, RelCoors;
   CAutomobile *pNewCar;
   CNodeAddress FromNode, ToNode;
-  CPlayerInfo *pPlayer;
   CVector PlayerPos;
   Int16 Tries, Num;
   bool bFoundOne;

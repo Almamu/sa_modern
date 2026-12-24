@@ -262,7 +262,6 @@ void CPointLights::RenderFogEffect() {
   float OurFoggyness;
   CColPoint TestColPoint;
   CEntity *TestEntity;
-  uint32 decreaseFogTexBanding = 0;
   float EFFECTSIZERADIUS;
 
   if (CCutsceneMgr::IsCutsceneRunning())
