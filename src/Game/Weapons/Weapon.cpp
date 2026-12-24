@@ -207,7 +207,8 @@ bool CWeapon::Fire(CEntity *pEntity, CVector *pStartPosn, CVector *pBarrelPosn,
       CWeaponInfo::GetWeaponInfo(m_eWeaponType, WEAPONSKILL_STD);
   CPed *pThisPed = NULL;
 
-  if (pEntity && pEntity->GetIsTypePed()) {
+  // pEntity, the shooter, is never NULL
+  if (pEntity->GetIsTypePed()) {
     pThisPed = (CPed *)pEntity;
     pWeaponInfo = CWeaponInfo::GetWeaponInfo(
         m_eWeaponType, pThisPed->GetWeaponSkill(m_eWeaponType));
@@ -513,7 +514,7 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn,
                              CVector *pTargetPosn, CVector *pAltPosn,
                              bool bCrossHairGun, bool bCreateGunFx) {
   CWeaponInfo *pWeaponInfo;
-  if (pEntity && pEntity->GetIsTypePed())
+  if (pEntity->GetIsTypePed()) // the shooter, never NULL
     pWeaponInfo = CWeaponInfo::GetWeaponInfo(
         m_eWeaponType, ((CPed *)pEntity)->GetWeaponSkill(m_eWeaponType));
   else
@@ -1183,7 +1184,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity,
                             pEntity);
 
     if ((pPlayerPed && pHitEntity != pEntity) ||
-        pEntity->GetStatus() == STATUS_PLAYER) {
+        (pEntity && pEntity->GetStatus() == STATUS_PLAYER)) {
       if (pHitEntity->GetIsTypePed() || pHitEntity->GetIsTypeVehicle() ||
           pHitEntity->GetIsTypeObject()) {
         if (CStats::GetStatValue(BULLETS_HIT) <=
@@ -1245,7 +1246,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity,
     if (pHitEntity->GetIsTypePed()) {
       CPed *pHitPed = (CPed *)pHitEntity;
       CPed *pThisPed = NULL;
-      if (pEntity->GetIsTypePed())
+      if (pEntity && pEntity->GetIsTypePed())
         pThisPed = (CPed *)pEntity;
 
       if (pThisPed && pThisPed->GetPedType() == pHitPed->GetPedType() &&
@@ -1277,7 +1278,8 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity,
         if (nIncrementalHit < 0)
           DamageDone *= -nIncrementalHit;
 
-        if (pEntity->GetIsTypePed() && ((CPed *)pEntity)->IsPlayer() &&
+        if (pEntity && pEntity->GetIsTypePed() &&
+            ((CPed *)pEntity)->IsPlayer() &&
             (pHitEntity->GetPosition() - *pShotOrigin).Magnitude() < 1.0f &&
             !pHitPed->m_nPedFlags.bNoCriticalHits &&
             m_eWeaponType != WEAPONTYPE_SHOTGUN &&
@@ -1289,7 +1291,7 @@ void CWeapon::DoBulletImpact(CEntity *pEntity, CEntity *pHitEntity,
             (ePedPieceTypes)pColPoint->GetPieceTypeB(), dir);
       }
 
-      if (pEntity->GetIsTypePed() && ((CPed *)pEntity)->IsPlayer()) {
+      if (pEntity && pEntity->GetIsTypePed() && ((CPed *)pEntity)->IsPlayer()) {
         CCrime::ReportCrime(CRIME_SHOOT_PED, pHitEntity, (CPed *)pEntity);
       }
 
@@ -2274,7 +2276,7 @@ void CWeapon::FireInstantHitFromCar2(CVector vecShotOrigin,
 void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin,
                            CVector *pShotTarget) {
   CEntity *ppResults[MAX_AUTO_AIM_TARGETS];
-  int16 nNum, i, BestOne;
+  int16 nNum, i, BestOne = -1;
   float BestDist, Dist;
   float ShotDist, TargetDist, TargetZ;
   float HorizontalDist, VerticalDist;
@@ -2316,7 +2318,7 @@ void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin,
     }
   }
 
-  if (BestDist < 9000.0f) {
+  if (BestOne >= 0 && BestDist < 9000.0f) { // a target was found
     CColPoint colPoint;
     CEntity *pHitEntity;
 
@@ -2350,7 +2352,7 @@ void CWeapon::DoDoomAiming(CEntity *pEntity, CVector *pShotOrigin,
 void CWeapon::DoTankDoomAiming(CEntity *pTankEntity, CEntity *pDriverEntity,
                                CVector *pShotOrigin, CVector *pShotTarget) {
   CEntity *ppResults[MAX_AUTO_AIM_TARGETS];
-  int16 nNum, i, BestOne;
+  int16 nNum, i, BestOne = -1;
   float BestDist, Dist;
   float ShotDist, TargetDist, TargetZ;
   float HorizontalDist, VerticalDist;
@@ -2406,7 +2408,7 @@ void CWeapon::DoTankDoomAiming(CEntity *pTankEntity, CEntity *pDriverEntity,
     }
   }
 
-  if (BestDist < 9000.0f) {
+  if (BestOne >= 0 && BestDist < 9000.0f) { // a target was found
     ShotDist = CMaths::Sqrt(
         (pShotTarget->x - pShotOrigin->x) * (pShotTarget->x - pShotOrigin->x) +
         (pShotTarget->y - pShotOrigin->y) * (pShotTarget->y - pShotOrigin->y));
@@ -2425,7 +2427,7 @@ void CWeapon::DoDriveByAutoAiming(CEntity *pEntity, CVehicle *pVehicle,
                                   CVector *pShotOrigin, CVector *pShotTarget,
                                   bool bDoVehicles) {
   CEntity *ppResults[2 * MAX_AUTO_AIM_TARGETS];
-  int16 nNum, nNumPeds = 0, nNumVehicles = 0, i, BestOne;
+  int16 nNum, nNumPeds = 0, nNumVehicles = 0, i, BestOne = -1;
   float BestDist, Dist;
   float fAutoAimAngle, fDistanceLimit, ShotLength, LengthToTarget;
 
@@ -2490,7 +2492,7 @@ void CWeapon::DoDriveByAutoAiming(CEntity *pEntity, CVehicle *pVehicle,
   else
     fDistanceLimit = 2.5f;
 
-  if (BestDist < fDistanceLimit) {
+  if (BestOne >= 0 && BestDist < fDistanceLimit) { // a target was found
     ShotLength = (*pShotOrigin - *pShotTarget).Magnitude();
     LengthToTarget =
         (*pShotOrigin - ppResults[BestOne]->GetPosition()).Magnitude();
