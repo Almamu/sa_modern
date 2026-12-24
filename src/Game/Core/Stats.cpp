@@ -1980,10 +1980,6 @@ float CStats::GetFatAndMuscleModifier(eStatModAbilities nAbility) {
                  FIGHT_MUSCLE_MULT / (STAT_CAPPED_MAX - BASE_MUSCLE_LEVEL);
     if (fModifier < 0.8f)
       fModifier = 0.8f;
-    // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-    // libGTASA puts every epilogue on 3042:2, a one-tab `return fModifier;`, so
-    // the original returns once; `break;` here is 46 bytes off from +10b (this
-    // case's tail lands after the next case's code)
     return fModifier;
   }
   case STAT_MODIFIER_FIGHT_DAMAGE: {

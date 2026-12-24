@@ -1,10 +1,4 @@
 #include "QuadTree.h"
-// FAKEMATCH (#4415): the original's unit parsed more IL of its own ahead of its
-// functions than QuadTree.h gives ours, so CRect::DoesIntersect's precompiled
-// copy came first (5524e0) and InSector wasn't held on it. Route.h is the
-// smallest of the headers that give it without adding data to the object
-// (Physical.h and the others bring Camera.h's constants)
-#include "../Control/Route.h"
 
 CPool<CQuadTreeNode, CQuadTreeNode> *CQuadTreeNode::ms_pQuadTreeNodePool;
 

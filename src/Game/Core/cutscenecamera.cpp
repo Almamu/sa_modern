@@ -37,12 +37,6 @@ enum {
 
 float MAX_CUTJUMP_TIME = 32.0f;
 
-// FAKEMATCH (#4966): setpieces.h is read here only for its IL: it puts
-// FindSplinePathPositionVector past the precompiled CVector::operator+= it
-// inlines, so it comes out in place (5b2090) under the one precompiled header
-// (#4885)
-#include "../Control/setpieces.h"
-
 void FindSplinePathPositionVector(CVector *pResult, float *pPath, float Timer,
                                   UInt32 &ArrayMarker) {
   float TimerFraction = 0.0f;

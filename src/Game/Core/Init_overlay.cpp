@@ -1631,20 +1631,12 @@ void CDecisionMakerTypesFileLoader::LoadDefaultDecisionMaker() {
 }
 
 // PC's has no colorcycle.dat part and works the sun's direction out from two
-// angles. The hour is an Int16 here, where Android has an int: that gives the
-// original's two stack counters for it (the hour and twice it), with a third
-// counting down, and its frame. The tables' read is LoadColourTables since
+// angles. The tables' read is LoadColourTables since
 // #5791 (PS2 Visuals reads them again when it changes)
 void CTimeCycle::Initialise(bool bPalFile) {
   LoadColourTables();
 
-  // A stand-in for text neither binary can recover (was FAKEMATCH #3489's
-  // fAzimuth local), accepted as class K by the maintainer (#3296, 2026-11-20),
-  // as SpawnFlyingComponent's 0.10666668f (#1075) is. Android writes -3.0f * PI
-  // / 4.0f at both calls, and libGTASA's DWARF has no local here (the direction
-  // folds to constants). cl folds that product in double, so the double passed
-  // to cos and sin differs in its low bits (86a6c8); the original's is the
-  // product rounded to float, and -2.3561945f is that float
+  // -2.3561945f is -3 * PI / 4 rounded to float
   m_vecDirnLightToSun.x = cos(-2.3561945f) * cos(PI / 4.0f);
   m_vecDirnLightToSun.y = sin(-2.3561945f) * cos(PI / 4.0f);
   m_vecDirnLightToSun.z = sin(PI / 4.0f);
@@ -1679,19 +1671,8 @@ void CTimeCycle::LoadColourTables() {
   float fPostFx1Red, fPostFx1Green, fPostFx1Blue, fPostFx1Alpha;
   float fPostFx2Red, fPostFx2Green, fPostFx2Blue, fPostFx2Alpha;
   float fCloudAlpha;
-  // RV (#3296): libGTASA's location list starts fDirLightMult at a
-  // constant 1.28f (+0x1e), which Android's `float fDirLightMult = 1.28f;`
-  // reproduces under r15c. Its address goes to sscanf, so cl 13 keeps that
-  // store (953 bytes off from +0xf, and a 1.28f constant PC's .rdata doesn't
-  // have), and PC has none (cro)
   float fDirLightMult;
   s_native fid;
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3324).
-  // libGTASA's DWARF declares i an int (line 3616); as an int the function is
-  // 906 bytes off (and the file's next two functions move): cl indexes with the
-  // int itself (esi, `lea edi, [esi+esi]`), where the original keeps two
-  // offsets and a down-counter from 23, as cl does for an Int16. PC never holds
-  // i's value, so its code shows no width either way
   Int16 i;
   Int16 Weathers;
   char *pLine;

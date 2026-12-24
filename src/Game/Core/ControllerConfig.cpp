@@ -1,35 +1,16 @@
-// The functions are defined in the order of their decl_lines in Android's
-// DWARF, the original's (the exe's order is the compiler's, callees first).
-// GetControllerSettingTextKeyBoard (52fe10) keeps its symbol numbers mod 64 in
-// this order (its literals move by 256): it matched while they moved between 8
-// fewer and 10 more (docs/symptoms/2026-11-14-1955-*); its room is -7..+11 with
-// AnimBlendAssociation.h read first (#4405, #4885, count-windows; its TheText
-// key and its literals move apart only with text.h's place or this file's own
-// text) FAKEMATCH (#4405): AnimBlendAssociation.h is read here only for its
-// symbols. Ped.h stopped including it, as Android's and libGTASA's DWARF Ped.h
-// don't, which took 299 symbols from ahead of
-// GetControllerSettingTextKeyBoard's (52fe10) keys; read first, its symbols
-// come where the precompiled header's end would put them
 #include "controllerconfig.h"
-#include "../Animation/AnimBlendAssociation.h"
 #include "../FrontEnd/Frontend.h"
 #include "../Renderer/font.h"
 #include "../Text/messages.h"
+#include "../Text/text.h"
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
 #include "FileMgr.h"
 #include "Pad.h"
-// text.h after Camera.h, where Android's file has it before: with Camera.h's
-// GetViewMatrix body (#3962) that keeps GetControllerSettingTextKeyBoard's
-// (52fe10) symbol numbers in its window
-#include "../Text/text.h"
 
 #include "../Peds/PlayerPed.h"
 #include "player.h"
-// for handling.cfg's units: the original's file works them out at startup after
-// MIN_HORIZONTAL_ACCEL (84d880)
-#include "../Vehicles/handlingMgr.h"
 #include <stdio.h>
 #include <string.h>
 

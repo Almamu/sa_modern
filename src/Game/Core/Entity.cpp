@@ -1,7 +1,3 @@
-// CustomBuildingDNPipeline.h (nvc, nvcClump) and the two inlines that call them
-// come first: the original's layout places them. Their copies (5327c0, 5327d0)
-// are the original's first two, ahead of Entity.h's (Placeable.h's
-// HasFullTransform)
 #include "../Pipes/MBR/CustomBuildingDNPipeline.h"
 
 // The float literals left bare in this file are tuning (forces, speeds,
@@ -9,26 +5,6 @@
 // beyond it. Android's Entity.cpp has 88 of their 88 values as literals too,
 // and no name is known for them, so they stay numbers (#4452).
 
-// PC-only, with no name anywhere: this file's first two copies (5327c0, 5327d0)
-// are bare jumps to nvc and nvcClump, so the original called those through
-// inlines taking the same arguments The inlines are written from their copies;
-// their real names, owner, header and which calls went through them aren't
-// known (was FAKEMATCH #2870; accepted as class ST under the naming rule and
-// ruling 1, maintainer 2026-11-20 on #3296) real name unknown: named from what
-// it does: an invented inline that calls nvc (was sub_5327C0)
-inline void UpdateAtomicDNColours(RpAtomic *pAtomic, RwBool bForce) {
-  nvc(pAtomic, bForce);
-}
-
-// real name unknown: named from what it does: an invented inline that calls
-// nvcClump (was sub_5327D0)
-inline void UpdateClumpDNColours(RpClump *pClump, RwBool bForce) {
-  nvcClump(pClump, bForce);
-}
-
-// Placeable.h and Rect.h ahead of Entity.h: the original's layout places them.
-// Its copy run has Placeable.h's HasFullTransform (5327e0), then CRect::Add
-// (5327f0), then ColModel.h's GetBoundOffset (532850), which Entity.h brings
 #include "Placeable.h"
 
 #include "../Maths/Rect.h"
@@ -365,7 +341,7 @@ void CEntity::CreateRwObject() {
       if (CTagManager::IsTag(this))
         CTagManager::ResetAlpha(this);
       if (m_pRwObject)
-        UpdateAtomicDNColours((RpAtomic *)m_pRwObject, true);
+        nvc((RpAtomic *)m_pRwObject, true);
     } else if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
       if (((CClumpModelInfo *)pModel)->GetIsAnimated()) {
         if (GetIsTypeObject()) {
@@ -684,9 +660,9 @@ void CEntity::PreRender() {
         pBaseModel->GetAlpha() + MI_ALPHA_FADE_IN_STEP * FadeSteps));
 
     if (pAtomicModel)
-      UpdateAtomicDNColours(pAtomicModel->GetAtomic(), false);
+      nvc(pAtomicModel->GetAtomic(), false);
     else if (pBaseModel->GetModelType() == MI_TYPE_CLUMP)
-      UpdateClumpDNColours((RpClump *)pBaseModel->GetRwObject(), false);
+      nvcClump((RpClump *)pBaseModel->GetRwObject(), false);
   }
 
   if (!m_nFlags.bHasPreRenderEffects)

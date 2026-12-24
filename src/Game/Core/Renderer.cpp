@@ -1332,103 +1332,6 @@ void LimitFrustumVector(CVector &vec, const CVector &origin, float minZ) {
   vec = origin + (vec - origin) * ratio;
 }
 
-// (tagacc, 2026-11-15) MATCHES with the gbCameraStill dot product written out
-// as `(x + z) + y` (cl evaluates the bracketed pair first, z ahead of x by
-// rank, then y), cast to float. Was FAKEMATCH #2661 (accepted, class B on
-// #3296): PC-only code, and Steam goes
-// against it: VC10 gives Steam's bytes from DotProduct's x, y, z text, and from
-// this one only with the cast (the inline's float store and reload) and then
-// still in this term order. Every other order or bracket placement differs.
-// (cl2661, 2026-11-18) The logging compiler on DotProduct's text:
-// oldCameraView's .y and .z are $62 and $61, the globals' first pool's last
-// free numbers, so their products tie (8fb0) and keep y, z; the forward row's
-// y, z and x are $1024, $1026 and $1027, the globals' overflow pool. With one
-// data global fewer anywhere in the function (probes: `m_loadingPriority =
-// false;` or `m_pFirstPersonVehicle = NULL;` left out, before or after the
-// test) forward.y takes $63, z and x $1025 and $1026, and DotProduct sums z, x,
-// y, the original's order; two fewer would too, three wouldn't. So the
-// original's text has one or two fewer globals-class symbols with the same
-// code. Constants and called functions aren't in that class (15.0f merged
-// into 16.0f, ScanBigBuildingList into ScanSectorList: no change). Same count:
-// farPlane and pFrame through TheCamera.m_pRwCamera, pVw through the operator,
-// a CCamera &, CMatrix & or forward reference, the position by reference, a
-// copy constructor in the view's store, the statics in one declaration, later
-// or in the test's block; value locals for the position or forward row, and
-// statics with constructor arguments, change the code. (steamdr, 2026-11-15)
-// Steam's VC10 copy is 56b1d0 (by hand: the only close Steam function). VC10
-// compiles this text to it byte for byte, so Steam backs the text as it is; the
-// DotProduct's term order left is cl 13's symbol numbering only, which VC10
-// doesn't share. (fresh3, 2026-11-15) The text now follows libGTASA's rows
-// everywhere (line-diff: no hunk of ours alone, same code): pVw is
-// `RwCameraGetViewWindow(TheCamera.m_pRwCamera)`, as row 1275's one column (a
-// macro, W3) and the missing Camera.h row (no RwCamera * operator) show, and
-// each frustumTri block with its ScanWorld call is in braces (one tab deeper,
-// as lscan read). The gap is still only the gbCameraStill DotProduct's term
-// order, which is PC-only code (no rows, no Android text), so nothing backs a
-// form there. Exact requirement from the commute log: each product (mul
-// TheCamera.forward.c oldCameraView.c) ranks 32a + 64b + 30h (a the camera
-// member's number, b oldCameraView's), so in units of 32 ours has y 1024 + 2*62
-// = z 1026 + 2*61 > x 1027 + 2*48 and keeps y, z, x; the original's z, x, y
-// needs b.y <= 49 < b.z (or a.x 28 above a.y). oldCameraView.x is 48 because
-// the whole static is numbered in pass 1; its .y and .z are split later from
-// the globals pool's free list (62, 61). Tried, no change: a reference or
-// CVector local for the forward vector, the two old-camera stores turned round,
-// the test as one assignment, the statics declared the other way round;
-// TheCamera.GetForward() and `gbCameraStill = false; if (...) = true;` are far
-// worse. (sched, 2026-11-15) Every code byte is the original's now: libGTASA's
-// columns put each frustumTri line's whole right-hand side at one column
-// (1362-1371, 1389-1398; GetObjectsInFrustum's 2641-2646 too), so the original
-// used a macro there, and WORLD_TO_SECTOR/WORLD_TO_LOD_SECTOR in
-// LOD_SECTOR_TO_WORLD's bracket style give the last block the 24 #615 nodes the
-// scheduler regions below needed (single brackets: 52 bytes; double for 50
-// only: 22). Left: the gbCameraStill DotProduct's terms, z x y in the original
-// and y z x here (+13f, +152, +160; the static's .bss lines follow from them),
-// unchanged by the macros; swapped arguments, GetMatrix().GetForward() and a
-// swapped subtraction don't turn them. (t34, 2026-11-13) Not a case for
-// comparisons turned round over loops (missed-techniques T2): this function has
-// no loop, and its only comparisons are gbCameraStill's two float tests, which
-// already compile to the original's `fcomp; test ah, 5; jp` and `test ah, 41h;
-// je`. The sector walks are CWorldScan::ScanWorld's. Unchanged. Everything
-// matches up to the second CWorldScan::ScanWorld, whose three pushes the
-// original schedules among the first few frustumTri stores, as it does before
-// the first one. Here they stay after all ten, for the same statements. Also
-// tried: parenthesis searches, valued-locals probes (no change), each block in
-// its own scope with its own array, two arrays, * 0.005f, casts. Only extra IL
-// nodes move the pushes: the product terms of the second block's first six
-// lines in parentheses give 76 bytes, nested 3-6 deep 36, so the pushes follow
-// the node count of those lines, not a natural form (solo47, 2026-11-14) The
-// four `frustumPoints[n] = CVector(...)` lines are without the `*(CVector *)&`
-// cast now, as libGTASA's columns have them (13 characters fewer ahead of the
-// code); the same 147 bytes. (na13, 2026-11-12) Android's `frustumPoints[5] =
-// CVector(...)` without the cast (any of the four) is the same code, and 1 to 5
-// stores to distinct globals after m_pFirstPersonVehicle leave the pushes after
-// the seventh store (the original: the second). In a scratch copy of this
-// function the pushes' place in the last block moved with statements well
-// before the first call (the `*= 0.2f` lines, the copies of points 5, 6, 9 and
-// 10), and not with 0 to 15 declarations ahead of the callback, so it isn't a
-// symbol number (docs/symptoms/2026-11-12-1637) (rgn, 2026-11-13) The pushes'
-// place is a scheduler region (symptom 2026-11-13-0353): the block from
-// oldCameraPosn to the end is one block of 82+82+82+23 sched nodes, and the
-// pushes can't issue before the last region, which starts at the second block's
-// frustumTri[3].y here. The original's last region starts at frustumTri[0].y,
-// so the block needs exactly 24 more nodes ahead of that point: 20 bracket
-// pairs (each first-block line as `((p.x / 50.0f) + 60.0f)`) give 22 bytes, 22
-// give 15, 24 give the original's code throughout, but the extra temporaries'
-// numbers turn two TheCamera operands round in the gbCameraStill test (+13f,
-// +152). No natural source of 24 nodes found (Android's text has none). (rgn2,
-// 2026-11-13) The 24 aren't in the four 300-unit lines' form: Android's plain
-// assignment, the source through
-// *(CVector *)&, built from its components, 300.0f * v, (v * 300.0f) /
-// farPlane, * (1.0f / farPlane), a CVector(...) round the whole value, and
-// Vector.h's operator*(v, f) written out (either operand order) or taking its
-// vector by value all keep the 16 #615s these lines have. Nor in the 0.2f
-// lines: points 7, 8, 11 and 12 copied through CVector(...) or *(CVector *)&
-// change nothing, and built from the scaled members change the code (1112
-// bytes). (lscan, 2026-11-14) Android's line table: both frustumTri blocks and
-// their CWorldScan::ScanWorld calls are one indent deeper than
-// m_loadingPriority (frustumTri[0].x's `=` at column 19, the calls at 3), so
-// each block is in braces of its own (no condition row). Braces round each
-// block, with the function's array or one of its own: the same 147 bytes.
 void CRenderer::ScanWorld() {
   static CVector oldCameraPosn;
   static CVector oldCameraView;
@@ -1452,10 +1355,7 @@ void CRenderer::ScanWorld() {
   CWorld::AdvanceCurrentScanCode();
 
   if ((TheCamera.GetPosition() - oldCameraPosn).MagnitudeSqr() < 16.0f &&
-      // Accepted as the original's (PC-only brackets, class B, #3296,
-      // maintainer 2026-11-20; was FAKEMATCH #2661).
-      // DotProduct(TheCamera.m_cameraMatrix.GetForward(), oldCameraView) gives
-      // y, z, x; the original has z, x, y
+      // PC's sum, in its order: (x + z) + y
       (float)((TheCamera.m_cameraMatrix.GetForward().x * oldCameraView.x +
                TheCamera.m_cameraMatrix.GetForward().z * oldCameraView.z) +
               TheCamera.m_cameraMatrix.GetForward().y * oldCameraView.y) >
