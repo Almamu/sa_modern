@@ -31,6 +31,9 @@ struct FontFileSpec {
   float Width;  // 0: the font's default
 };
 
+// a face's base fonts, at most
+#define FONT_MAX_BASE_FONTS 3
+
 struct FontFaceSpec {
   int32 Texture; // CFont::Sprite's: 0 font2, 1 font1
   // the baseline's row in a cell (the texels from the cell's top), measured on
@@ -38,23 +41,47 @@ struct FontFaceSpec {
   float Baseline;
   char CapChar;    // the character both heights are measured on
   bool8 UpperCase; // the sub-font draws a-z as A-Z: so do its base fonts
-  FontFileSpec Fonts[2];
+  // the cells of letters, digits and plain punctuation are drawn from the base
+  // fonts too (the first with the character), at fonts.dat's widths: BANK's,
+  // from Beckett, the face PC's bitmap was made from
+  bool8 CellsFromFonts;
+  FontFileSpec Fonts[FONT_MAX_BASE_FONTS];
 };
 
 static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
-    // the blackletter: Pirata One for the Latin it hasn't, Yeseva One's serifs
-    // for Cyrillic (no OFL blackletter has it)
+    // the blackletter: Beckett (Aaron Beck's), the font PC's bitmap was made
+    // from, for every character it has; Pirata One for the Latin it hasn't (its
+    // accented letters too), Yeseva One's serifs for Cyrillic (no OFL
+    // blackletter has it)
     {0,
      34.0f,
      'H',
      false,
-     {{"PirataOne-Regular.ttf", 0, 0}, {"YesevaOne-Regular.ttf", 0, 0}}},
+     true,
+     {{"Beckett.ttf", 0, 0},
+      {"PirataOne-Regular.ttf", 0, 0},
+      {"YesevaOne-Regular.ttf", 0, 0}}},
     // the subtitle face: Jost, a Futura of its own
-    {1, 29.0f, 'H', false, {{"Jost.ttf", 800, 0}, {NULL, 0, 0}}},
+    {1,
+     29.0f,
+     'H',
+     false,
+     false,
+     {{"Jost.ttf", 800, 0}, {NULL, 0, 0}, {NULL, 0, 0}}},
     // Bank Gothic's capitals: Science Gothic, a revival of it
-    {0, 29.0f, 'H', true, {{"ScienceGothic.ttf", 550, 150}, {NULL, 0, 0}}},
+    {0,
+     29.0f,
+     'H',
+     true,
+     false,
+     {{"ScienceGothic.ttf", 550, 150}, {NULL, 0, 0}, {NULL, 0, 0}}},
     // the Pricedown-like face's lower case: Rubik's heaviest capitals
-    {1, 31.0f, 'O', true, {{"Rubik.ttf", 900, 0}, {NULL, 0, 0}}},
+    {1,
+     31.0f,
+     'O',
+     true,
+     false,
+     {{"Rubik.ttf", 900, 0}, {NULL, 0, 0}, {NULL, 0, 0}}},
 };
 
 // fonts.dat's widths the base fonts' advances are fitted to: the letters and
@@ -478,8 +505,11 @@ struct BaseFont {
 };
 
 struct FaceState {
-  BaseFont Fonts[2];
+  BaseFont Fonts[FONT_MAX_BASE_FONTS];
   int32 NumFonts;
+  // CellsFromFonts: each cell's character (0: none), the first code point
+  // CFont maps to it
+  uint32 CellCodepoint[256];
 };
 
 static FT_Library Library;
@@ -545,7 +575,7 @@ static void LoadBaseFonts(int32 face) {
     return;
   float capTexels = spec.Baseline - cap.CapTop;
 
-  for (int32 f = 0; f < 2 && spec.Fonts[f].File; f++) {
+  for (int32 f = 0; f < FONT_MAX_BASE_FONTS && spec.Fonts[f].File; f++) {
     char path[64];
     sprintf(path, "FONTS\\%s", spec.Fonts[f].File);
     BaseFont &font = state.Fonts[state.NumFonts];
@@ -591,6 +621,16 @@ static void LoadBaseFonts(int32 face) {
                 spec.Fonts[f].File, font.EmTexels, font.StretchX);
     state.NumFonts++;
   }
+
+  // the cells' characters, for CellsFromFonts: Latin-1's, as CFont maps them
+  // (the first code point a cell has: ASCII's before foreign_table's)
+  memset(state.CellCodepoint, 0, sizeof(state.CellCodepoint));
+  if (spec.CellsFromFonts)
+    for (uint32 cp = 0xFF; cp >= ' '; cp--) {
+      int32 c = CFont::CellForCodepoint(face, cp);
+      if (c > 0 && c < 256)
+        state.CellCodepoint[c] = cp;
+    }
 }
 
 // the first of the face's base fonts with the character
@@ -603,6 +643,21 @@ static BaseFont *FontFor(int32 face, uint32 cp, FT_UInt &index) {
       return &state.Fonts[f];
   }
   return NULL;
+}
+
+// CellsFromFonts: the character a cell is drawn from a base font as (0: the
+// cell's traced). Letters, digits and the punctuation PC's cells draw as
+// themselves: the others (BANK's ']' is the wanted star, its '(' a '[', its
+// '*' a '&') stay fonts.txd's
+static uint32 CellFromFonts(int32 face, uint8 cell) {
+  if (!FaceSpecs[face].CellsFromFonts)
+    return 0;
+  uint32 cp = Faces[face].CellCodepoint[cell];
+  if ((cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') ||
+      (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp != 0xD7 && cp != 0xF7) ||
+      (cp && strchr("!\"$%',-./:;<=>", (int)cp)))
+    return cp;
+  return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -767,8 +822,21 @@ static bool Emit(const uint8 *pBitmap, int32 w, int32 h, int32 pitch, float pxX,
   return Place(bitmap.data(), W, H, W, glyph);
 }
 
+// offsetX: texels the glyph is moved across (a cell's, centred in its width)
+static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
+                            CFontGlyph &glyph, float offsetX = 0.0f);
+
 static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
                             CFontGlyph &glyph) {
+  // a cell drawn from a base font (CellsFromFonts): its glyph centred in
+  // fonts.dat's width, so that the text's layout is PC's
+  uint32 cp = CellFromFonts(face, cell);
+  FT_UInt index;
+  if (cp && FontFor(face, cp, index))
+    return RasteriseVector(
+        face, cp, pxX, pxY, glyph,
+        (CFont::CellWidth(face, cell) - CFontGlyphs::VectorAdvance(face, cp)) *
+            0.5f);
   int32 texture = FaceSpecs[face].Texture;
   TracedCell &tc = Trace(texture, cell);
   if (tc.Empty) {
@@ -811,7 +879,7 @@ static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
 }
 
 static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
-                            CFontGlyph &glyph) {
+                            CFontGlyph &glyph, float offsetX) {
   FT_UInt index;
   BaseFont *pFont = FontFor(face, cp, index);
   if (!pFont) {
@@ -834,8 +902,8 @@ static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
     return true;
   }
   float baseline = FaceSpecs[face].Baseline;
-  glyph.Left = slot->bitmap_left / pxX;
-  glyph.Right = (slot->bitmap_left + w) / pxX;
+  glyph.Left = slot->bitmap_left / pxX + offsetX;
+  glyph.Right = (slot->bitmap_left + w) / pxX + offsetX;
   glyph.Top = baseline - slot->bitmap_top / pxY;
   glyph.Bottom = baseline + (h - slot->bitmap_top) / pxY;
   glyph.Empty = false;

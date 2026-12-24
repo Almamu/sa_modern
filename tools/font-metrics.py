@@ -32,7 +32,8 @@ import gxt  # noqa: E402  the font's codes (CFont's foreign_table)
 # FontGlyphs.cpp's FaceSpecs: name, texture (0 font2, 1 font1), baseline row, the cap height's character, upper case,
 # sub-font (CFont's SUBFONT_...), base fonts (file, weight, width)
 FACES = [
-    ("gothic", 0, 34.0, "H", False, 0, [("PirataOne-Regular.ttf", 0, 0), ("YesevaOne-Regular.ttf", 0, 0)]),
+    ("gothic", 0, 34.0, "H", False, 0,
+     [("Beckett.ttf", 0, 0), ("PirataOne-Regular.ttf", 0, 0), ("YesevaOne-Regular.ttf", 0, 0)]),
     ("standard", 1, 29.0, "H", False, 0, [("Jost.ttf", 800, 0)]),
     ("spaceage", 0, 29.0, "H", True, 2, [("ScienceGothic.ttf", 550, 150)]),
     ("heading", 1, 31.0, "O", True, 1, [("Rubik.ttf", 900, 0)]),
