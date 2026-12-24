@@ -354,23 +354,7 @@ int32 CStreamedScripts::FindStreamedScript(const char *pName) {
 }
 
 // The header's words are read straight through the program counter, `*(Int32
-// *)pc` (colour, 2026-11-13). Android's CTheScripts::ReadInt32FromScript gives
-// each read its inline's NewVar as a live range of its own (prio 32, each
-// preferring the register of the one before), so cl followed the three jumps
-// all in eax; read directly, the jumps have no live range (no colour line) and
-// take the scratch rotation's registers, eax, ecx, then esi (the program
-// counter's), and the size edx, as the original. Measured: the first three
-// jumps through the inline, or all four through CopyUnalignedInt32, bring the
-// ranges back; CopyUnalignedInt32 for some of them otherwise gives these bytes
-// too. SecuROM moved it (padding `lea ecx, [ecx]` and `lea esp, [esp]`), so
-// it's recorded dual: cl 13 is equivalent and VC10 matches Steam's 475f50. The
-// fourth jump (dead) reads through the inline as Android's does, same bytes;
-// the size through it takes eax for edx (2026-11-19), so libGTASA's rows for
-// the first three jumps and the size (inline rows only) are still unmet.
-// Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3464).
-// the direct reads of the first three jumps and the size are contradicted:
-// libGTASA's DWARF has CTheScripts::ReadInt32FromScript inlined at each of them
-// (516, 530, 544, 564), as Android's text has it
+// *)pc`
 void CStreamedScripts::ReadStreamedScriptData() {
   UInt8 *pCurrentProgramCounter;
   Int16 CurrentCommand;
@@ -445,12 +429,6 @@ bool CStreamedScripts::LoadStreamedScript(RwStream *pStream,
     return false;
   }
 
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3818).
-  // libGTASA's DWARF has `streamed_script_struct *pScript` (no location) and no
-  // pMemory, and an exact r15c splice of Android's `pScript =
-  // &ScriptStructures[StreamedScriptIndex]` form (pScript->SizeInBytes,
-  // pScript->pStreamedScriptMemory) gives libGTASA's bytes and DIE set, but
-  // under cl 13 it changes this function's bytes, which don't rule it out
   UInt8 *pMemory = new UInt8[ScriptStructures[StreamedScriptIndex].SizeInBytes];
   ScriptStructures[StreamedScriptIndex].pStreamedScriptMemory = pMemory;
   RwStreamRead(pStream, pMemory,

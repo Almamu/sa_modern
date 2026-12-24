@@ -275,16 +275,8 @@ void CEntryExitManager::SetEnabled(int32 index, bool enabled) {
   SetEntryExitFlagWithIndex(index, EEFLAG_ENABLED, enabled);
 }
 
-// Equivalent: the original has this one read of the flags as [base + index] the
-// other way round, in the SIB byte only.
 void CEntryExitManager::SetEntryExitFlagWithIndex(const int32 index,
                                                   uint32 flag, bool bSet) {
-  // Accepted as readable (maintainer, 2026-11-24; was FAKEMATCH #3464).
-  // contradicted: libGTASA's DWARF inlines CPool::GetSlot straight into this
-  // function (call_line 473, Android's mp_poolEntryExits->GetSlot(index)) with
-  // no GetEntryExit frame. The call is here because it is what makes cl emit
-  // GetEntryExit's out-of-line copy (43ef00, called from script11) in this
-  // object
   CEntryExit *p_newEntryExit = GetEntryExit(index);
 
   if (bSet)

@@ -121,10 +121,6 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   CAnimBlock *pAnimBlock;
   int32 AnimBlockIndex;
   float fMinHeightAboveTerrain, fLowestFlightHeight;
-  // Named constants (fmb, 2026-11-24; was FAKEMATCH #2351's eight unused
-  // locals): eight more symbols here turn 1289's two squares round (y's first,
-  // as in the original); 8 to 10 match. There were nine until case 1208 set and
-  // read AmmoTotal, which libGTASA's location list backs (r1 at the ammo load)
   const float NoGroundZ = SCRIPT_FIND_GROUND_Z;
   const Int32 AnimBlockNameLength = 16;
   const Int32 TextLabelLength = SCRIPT_TEXT_LABEL_LENGTH;
