@@ -1629,7 +1629,7 @@ bool CPlayerPed::FindNextWeaponLockOnTarget(CEntity *pOldTarget,
 
   CPedPool &pool = CPools::GetPedPool();
   // the ped pool is never empty, so the loops below get its last slot read
-  CPed *pPed = NULL;
+  CPed *pPed = nullptr;
   int32 i = pool.GetSize();
   while (i--) {
     pPed = pool.GetSlot(i);

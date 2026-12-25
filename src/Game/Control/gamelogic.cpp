@@ -1255,7 +1255,9 @@ void CGameLogic::RestorePedsWeapons(CPed *pPed) {
                     ->GetModelId2();
 
     if ((id == -1 || CStreaming::HasModelLoaded(id)) &&
-        (id2 == -1 || CStreaming::HasModelLoaded(id))) {
+        // PC tests id a second time where it means id2 (#5932, kept); with no
+        // first model, that read ms_aInfoForModel[-1], so then it's id2
+        (id2 == -1 || CStreaming::HasModelLoaded(id != -1 ? id : id2))) {
       pPed->GiveWeapon(SavedWeaponSlots[Slot].m_eWeaponType,
                        SavedWeaponSlots[Slot].m_nAmmoTotal, true);
     }

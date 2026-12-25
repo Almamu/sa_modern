@@ -285,7 +285,7 @@ void CAESmoothFadeThread::Service() {
   LeaveCriticalSection(&FadeRequestsLock);
 }
 
-DWORD CAESmoothFadeThread::SmoothFadeProc(LPVOID param) {
+DWORD WINAPI CAESmoothFadeThread::SmoothFadeProc(LPVOID param) {
   // the thread's parameter is the object (the DWARF's name for it)
   CAESmoothFadeThread *_this = (CAESmoothFadeThread *)param;
 
@@ -300,8 +300,8 @@ DWORD CAESmoothFadeThread::SmoothFadeProc(LPVOID param) {
 bool CAESmoothFadeThread::Initialise() {
   InitialiseRequestSlots();
 
-  m_Thread = CreateThread(nullptr, 0, (LPTHREAD_START_ROUTINE)SmoothFadeProc,
-                          this, CREATE_SUSPENDED, &m_ThreadID);
+  m_Thread = CreateThread(nullptr, 0, SmoothFadeProc, this, CREATE_SUSPENDED,
+                          &m_ThreadID);
   if (m_Thread == INVALID_HANDLE_VALUE) {
     m_bInitialised = false;
     return false;

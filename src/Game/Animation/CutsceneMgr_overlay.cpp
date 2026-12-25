@@ -801,7 +801,7 @@ void CCutsceneMgr::LoadCutsceneData_loading() {
 
   LoadCutsceneData_postload();
 
-  CObject *pCutSceneObject = NULL; // a repeat follows the object it repeats
+  CObject *pCutSceneObject = nullptr; // a repeat follows the object it repeats
 
   for (i = 0; i < ms_numLoadObjectNames; i++) {
     if (!ms_bRepeatObject[i])

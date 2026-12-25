@@ -28,7 +28,7 @@
 template <typename T, typename S> class CPool {
 public:
   using ReturnType = T;
-  typedef uint8 StorageType[sizeof(S)];
+  using StorageType = uint8[sizeof(S)];
 
 protected:
   StorageType *m_aStorage;
