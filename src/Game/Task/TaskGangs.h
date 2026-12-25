@@ -37,7 +37,10 @@ class CVehicle;
 #define GANG_LEADER_LOST_WANDER_TIME_MIN                                       \
   20000 // real name unknown: with no ped node near
 #define GANG_LEADER_LOST_WANDER_TIME_MAX 60000 // real name unknown
-#define GANG_LEADER_AT_NODE_DIST_SQR 2.0f      // real name unknown
+// how often a standing leader looks for a ped node near: 16 frames at PC's 25
+// fps (its every 16th frame, #5891)
+#define GANG_LEADER_LOST_TEST_MS (16 * 40) // real name unknown
+#define GANG_LEADER_AT_NODE_DIST_SQR 2.0f  // real name unknown
 #define GANG_SHORT_STAND_TIME                                                  \
   500 // real name unknown: the leader's, the followers' and the leaners' short
       // stand

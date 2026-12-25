@@ -180,13 +180,13 @@ CTask *CTaskComplexGangLeader::ControlSubTask(CPed *pPed) {
     m_animsReferenced = false;
   }
 
-  // #5891: PC's test is `CTimer::m_FrameCounter & 0xf == 0`, meant as
-  // `(m_FrameCounter & 0xf) == 0` (every 16th frame) but parsed as
-  // `m_FrameCounter & (0xf == 0)`: always false, so a leader with no path node
-  // near never wanders off. PC's behaviour is kept; the task type is still read
-  const bool bEvery16thFrame = false;
+  // a leader standing with no ped path node near goes for a wander, tested once
+  // every 16 of PC's 25 fps frames. PC wrote `CTimer::m_FrameCounter & 0xf ==
+  // 0`, which is `m_FrameCounter & (0xf == 0)`, always false, so such a leader
+  // never wandered off (#5891); the step is on the clock, so the rate doesn't
+  // change how soon
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_STAND_STILL &&
-      bEvery16thFrame) {
+      CTimer::IsNewStep(GANG_LEADER_LOST_TEST_MS)) {
     CNodeAddress nodeAddr = ThePaths.FindNodeClosestToCoors(
         pPed->GetPosition(), PFGRAPH_PEDS, GANG_LEADER_NODE_SEARCH_DIST, false,
         false, false, false, false);
