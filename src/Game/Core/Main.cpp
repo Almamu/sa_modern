@@ -422,9 +422,9 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                   (void *)RWRGBALONG(CTimeCycle::GetFogRed(),
-                                      CTimeCycle::GetFogGreen(),
-                                      CTimeCycle::GetFogBlue(), 255));
+                   (void *)(uintptr_t)RWRGBALONG(
+                       CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
+                       CTimeCycle::GetFogBlue(), 255));
 
   CRenderer::RenderEverythingBarRoads();
   CRenderer::RenderAlphaEdges(); // #5749: no sorted list follows here

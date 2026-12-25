@@ -602,7 +602,7 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
 
     for (int32 i = 0; i < CVehicleModelInfo::GetNumWheelUpgrades(wheelClass);
          i++) {
-      if (CVehicleModelInfo::GetWheelUpgrade(wheelClass, i) == modelId)
+      if ((uint32)CVehicleModelInfo::GetWheelUpgrade(wheelClass, i) == modelId)
         return true;
     }
   } else if (!pModelInfo->GetIsReplacementUpgrade() &&
@@ -615,7 +615,7 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
     return false;
   } else {
     for (int32 i = 0; i < VEH_UPGRADE_MAX; i++) {
-      if (pVehicleModelInfo->GetVehicleUpgrade(i) == modelId)
+      if ((uint32)pVehicleModelInfo->GetVehicleUpgrade(i) == modelId)
         return true;
     }
   }

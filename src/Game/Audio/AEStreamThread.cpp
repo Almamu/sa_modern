@@ -184,7 +184,7 @@ void CAEStreamThread::Service() {
     m_pStreamingChannel->SetNextStream(NULL);
 
   if (NextTrackID != -1 &&
-      m_pStreamingChannel->GetPlayingTrackID() == TrackID) {
+      (unsigned int)m_pStreamingChannel->GetPlayingTrackID() == TrackID) {
     if (nextTrack)
       m_pStreamingChannel->SetNextStream(nextTrack);
 

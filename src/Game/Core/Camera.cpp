@@ -1569,7 +1569,7 @@ void CIdleCam::ProcessFOVZoom(float t) {
 }
 
 void CIdleCam::ProcessIdleCamTicker() {
-  if (lastTimePadTouched == CPad::GetPad(0)->LastTimeTouched) {
+  if ((UInt32)lastTimePadTouched == CPad::GetPad(0)->LastTimeTouched) {
     idleTickerFrames += CTimer::GetTimeElapsedInMilliseconds();
   } else {
     lastTimePadTouched = CPad::GetPad(0)->LastTimeTouched;
@@ -1658,7 +1658,7 @@ void CCamera::InitCameraVehicleTweaks() {
 }
 
 void CCamera::ApplyVehicleCameraTweaks(CVehicle *pVehicle) {
-  if (pVehicle->GetModelIndex() != m_VehicleTweakLastModelId) {
+  if (pVehicle->GetModelIndex() != (uint32)m_VehicleTweakLastModelId) {
     InitCameraVehicleTweaks();
 
     CVehicleCamTweak *pTweak = m_VehicleTweaks;
@@ -1667,7 +1667,7 @@ void CCamera::ApplyVehicleCameraTweaks(CVehicle *pVehicle) {
       if (pTweak->m_ModelId < 0)
         continue;
 
-      if (pTweak->m_ModelId == pVehicle->GetModelIndex()) {
+      if ((uint32)pTweak->m_ModelId == pVehicle->GetModelIndex()) {
         m_VehicleTweakLenMod = pTweak->m_LenMod;
         m_VehicleTweakLastModelId = pTweak->m_ModelId;
         m_VehicleTweakTargetZMod = pTweak->m_TargetZMod;
@@ -2838,7 +2838,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget,
                   -1.0f, 1.0f));
         fCentreBeta = pPlayerPed->m_pAttachToEntity->GetHeading() - PI;
         break;
-      case 0:;
+      case 0:
       default:
         fCentreAlpha = CMaths::ASin(
             CLAMP(pPlayerPed->m_pAttachToEntity->GetMatrix().GetForward().z,
@@ -7532,7 +7532,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid) {
   int32 curTime = CTimer::GetTimeInMilliseconds();
 
   if (gDWLastModeForCineyCam != MODE_DW_HELI_CHASE ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     bool bIsValid = false;
 
     gbExitCam[camId] = false;
@@ -7811,7 +7811,7 @@ bool CCam::Process_DW_CamManCam(bool bCheckValid) {
   static float timeout = gTimeOutDefault;
 
   if (gDWLastModeForCineyCam != MODE_DW_CAM_MAN ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_CAM_MAN;
     gDWCineyCamStartTime = curTime;
@@ -8011,7 +8011,7 @@ bool CCam::Process_DW_BirdyCam(bool bCheckValid) {
   static float timeout = gTimeOutDefault;
 
   if (gDWLastModeForCineyCam != MODE_DW_BIRDY ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_BIRDY;
     gDWCineyCamStartTime = curTime;
@@ -8231,7 +8231,7 @@ bool CCam::Process_DW_PlaneSpotterCam(bool bCheckValid) {
   static bool gbFOVZoomPlaneSpotter;
 
   if (gDWLastModeForCineyCam != MODE_DW_PLANE_SPOTTER ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_PLANE_SPOTTER;
     gDWCineyCamStartTime = curTime;
@@ -8384,7 +8384,7 @@ bool CCam::Process_DW_PlaneCam1(bool bCheckValid) {
   }
 
   if (gDWLastModeForCineyCam != MODE_DW_PLANECAM1 ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_PLANECAM1;
     gDWCineyCamStartTime = curTime;
@@ -8524,7 +8524,7 @@ bool CCam::Process_DW_PlaneCam2(bool bCheckValid) {
   }
 
   if (gDWLastModeForCineyCam != MODE_DW_PLANECAM2 ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_PLANECAM2;
     gDWCineyCamStartTime = curTime;
@@ -8657,7 +8657,7 @@ bool CCam::Process_DW_PlaneCam3(bool bCheckValid) {
   }
 
   if (gDWLastModeForCineyCam != MODE_DW_PLANECAM3 ||
-      gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
+      (UInt32)gLastFrameProcessedDWCineyCam < CTimer::m_FrameCounter - 1) {
     gbExitCam[camId] = false;
     gDWLastModeForCineyCam = MODE_DW_PLANECAM3;
     gDWCineyCamStartTime = curTime;
@@ -11386,7 +11386,7 @@ bool CIdleCam::Process() {
     UInt32 time = CTimer::GetTimeInMilliseconds(); // whole milliseconds (#4956,
                                                    // timeSlerpStarted)
     pCam = &TheCamera.Cams[TheCamera.ActiveCam];
-    if (lastFrameProcessed < CTimer::m_FrameCounter - 1) {
+    if ((UInt32)lastFrameProcessed < CTimer::m_FrameCounter - 1) {
       g_InterestingEvents.SetActive(true);
       Reset(false);
       timeIdleCamStarted = time;
@@ -12362,8 +12362,8 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
       ModelIndex == MODEL_TRACTOR || ModelIndex == MODEL_FIRELA)
     StickAlphaOffset = 0.0f;
   else if (ModelIndex == MODEL_RCTIGER ||
-           pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-               (pVehicle->hFlagsLocal & HF_HYDRAULICS_INSTALLED)) {
+           (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+            (pVehicle->hFlagsLocal & HF_HYDRAULICS_INSTALLED))) {
     StickBetaOffset = 0.0f;
     StickAlphaOffset = 0.0f;
   } else

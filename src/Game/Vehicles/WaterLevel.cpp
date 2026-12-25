@@ -1430,7 +1430,8 @@ void CWaterLevel::RenderWater() {
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)nWaterTextureAddress);
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
+                   (void *)(intptr_t)nWaterTextureAddress);
 
   CurrentTextureShiftU += CTimer::GetTimeStep() * fTextureScrollSpeed *
                           m_CurrentFlowX * WATER_TEXTURE_SCALE;
@@ -3560,6 +3561,8 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
   case BEACHTOY_BEACHTOWEL04:
     ModelIndex = MI_BEACHTOWEL04;
     bObjectStatic = true;
+    break;
+  default:
     break;
   }
 
