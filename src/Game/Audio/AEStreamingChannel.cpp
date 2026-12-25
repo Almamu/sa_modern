@@ -607,7 +607,7 @@ void CAEStreamingChannel::Service() {
       m_trackStatus != STREAM_STATUS_PAUSED)
     return;
 
-  if (m_pCurrentStream->GetSampleRate() != m_originalFrequency)
+  if ((UInt32)m_pCurrentStream->GetSampleRate() != m_originalFrequency)
     SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
   DWORD playPos;

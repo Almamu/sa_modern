@@ -1668,8 +1668,6 @@ bool CPhysical::ApplyFriction(CPhysical *pPhysical, float fAdhesiveLimit,
     }
     return false;
   }
-
-  return false;
 }
 
 bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y) {

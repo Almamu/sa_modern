@@ -2014,7 +2014,7 @@ void CCamera::Init() {
     m_fMouseAccelVertical = 0.0015f;
   }
 
-  if (FrontEndMenuManager.m_WantsToRestartGame == TRUE) {
+  if (FrontEndMenuManager.m_WantsToRestartGame) {
     m_fTimeToFadeMusic = 0.0f;
   }
 

@@ -1826,7 +1826,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     break;
 
   case AE_BIKE:
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
@@ -1851,7 +1851,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     break;
 
   case AE_BMX:
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
@@ -1886,7 +1886,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
 
   case AE_CAR:
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     ProcessVehicleRoadNoise(VehicleParams);

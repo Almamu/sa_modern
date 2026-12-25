@@ -911,7 +911,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
   case COMMAND_SET_MENU_HEADER_ORIENTATION:
     return 0;
   case COMMAND_HAS_GAME_JUST_RETURNED_FROM_FRONTEND:
-    if (CPad::GetPad(0)->JustOutOfFrontEnd == true)
+    if (CPad::GetPad(0)->JustOutOfFrontEnd)
       LatestCmpFlagResult = TRUE;
     else
       LatestCmpFlagResult = FALSE;
