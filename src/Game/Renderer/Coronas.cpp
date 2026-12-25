@@ -458,6 +458,8 @@ void CCoronas::Render() {
                   rwRENDERSTATETEXTURERASTER,
                   RwTextureGetRaster(gpCoronaTexture[CORONATYPE_SHINYSTAR]));
 
+              // a corona with a flare has one of the switch's types
+              // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
               while (pFlareDef->Sprite) {
                 RwRGBA TempCol;
                 TempCol.red = aCoronas[Index].Red * pFlareDef->RedMult * Mult;

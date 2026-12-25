@@ -874,8 +874,10 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONMASK, (void *)0xffffffff);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONWRITEMASK, (void *)0xffffffff);
+  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONMASK,
+                   (void *)(uintptr_t)0xffffffff);
+  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONWRITEMASK,
+                   (void *)(uintptr_t)0xffffffff);
   RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
                    (void *)rwSTENCILFUNCTIONALWAYS);
   RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONKEEP);
@@ -1000,7 +1002,7 @@ void FlushStencilShadowBuffersIfFull(Int32 numIndices, Int32 numVertices) {
  * odd one out */
 // real name unknown: named from what it does (PC only) (was sub_710d50)
 bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
-  CRGBA colour = colourArg;
+  const CRGBA &colour = colourArg;
   CStencilShadowObject *pNext;
 
   ResetStencilShadowBuffers();

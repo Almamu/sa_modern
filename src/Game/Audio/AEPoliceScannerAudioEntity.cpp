@@ -251,7 +251,7 @@ Bool8 CAEPoliceScannerAudioEntity::CanWePlayNewScannerDialogue() {
   // answer below the wrap however long ago it was
   if (CTimer::GetTimeInMilliseconds() -
           (s_NextNewScannerDialogueTime - AE_PS_GAP_BETWEEN_SCANNER_DIALOGUE) <
-      AE_PS_GAP_BETWEEN_SCANNER_DIALOGUE)
+      (UInt32)AE_PS_GAP_BETWEEN_SCANNER_DIALOGUE)
     return false;
 
   if (TheCamera.m_WideScreenOn)

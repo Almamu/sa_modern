@@ -64,8 +64,9 @@ RwStream *_rpGeometryNativeWrite(RwStream *stream, const RpGeometry *geometry) {
     instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes--) {
-      instancedData->material = (RpMaterial *)_rpMaterialListFindMaterialIndex(
-          &geometry->matList, instancedData->material);
+      instancedData->material =
+          (RpMaterial *)(intptr_t)_rpMaterialListFindMaterialIndex(
+              &geometry->matList, instancedData->material);
       instancedData++;
     }
 
@@ -474,8 +475,9 @@ RwStream *_rpWorldSectorNativeWrite(RwStream *stream,
     instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes--) {
-      instancedData->material = (RpMaterial *)_rpMaterialListFindMaterialIndex(
-          &world->matList, instancedData->material);
+      instancedData->material =
+          (RpMaterial *)(intptr_t)_rpMaterialListFindMaterialIndex(
+              &world->matList, instancedData->material);
       instancedData++;
     }
 

@@ -311,6 +311,9 @@ void CColModel::MakeMultipleAlloc() {
 }
 
 CColModel &CColModel::operator=(const CColModel &cCol) {
+  // (a model copied onto itself would have its data copied over itself)
+  if (this == &cCol)
+    return *this;
   GetBoundSphere() = cCol.GetBoundSphere();
   GetBoundBox() = cCol.GetBoundBox();
 

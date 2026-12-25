@@ -172,6 +172,8 @@ static void WorldAttachAtomicSphere(RpWorld *world, RpAtomic *atomic) {
   RwInt32 nStack;
   const RwSphere *worldSphere;
   RpSector *spSect;
+  /* the walk pops the bottom entry as it ends, unused: set, not read */
+  spaStack[0] = NULL;
   RwV3d inf, sup;
 
   nStack = 0;
@@ -332,6 +334,8 @@ static RpWorld *WorldSyncCamera(RpWorld *world, RwCamera *camera) {
   RpSector *spaStack[rpWORLDMAXBSPDEPTH];
   RpSector *spSect;
   RwV3d vViewPoint;
+  /* the walk pops the bottom entry as it ends, unused: set, not read */
+  spaStack[0] = NULL;
   RwV3d inf, sup;
   const RwFrustumPlane *plpPlanes;
   RpWorldCameraExt *cameraExt;
@@ -606,6 +610,8 @@ static RwObjectHasFrame *WorldLightSync(RwObjectHasFrame *object) {
         RpSector *sect;
         RpSector *spaStack[rpWORLDMAXBSPDEPTH];
         RwInt32 nStack = 0;
+        /* the walk pops the bottom entry as it ends, unused: set, not read */
+        spaStack[0] = NULL;
         RwV3d inf, sup;
         RwReal radius;
 

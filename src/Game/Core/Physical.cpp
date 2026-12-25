@@ -238,6 +238,7 @@ void CPhysical::RemoveAndAdd() {
         pList = &rsector.GetOverlapPedPtrList();
         break;
       case ENTITY_TYPE_OBJECT:
+      default: // a physical is a vehicle, a ped or an object
         pList = &rsector.GetOverlapObjectPtrList();
         break;
       }
@@ -1096,6 +1097,7 @@ void CPhysical::Add() {
         pList = &rsector.GetOverlapPedPtrList();
         break;
       case ENTITY_TYPE_OBJECT:
+      default: // a physical is a vehicle, a ped or an object
         pList = &rsector.GetOverlapObjectPtrList();
         break;
       }
@@ -1668,8 +1670,6 @@ bool CPhysical::ApplyFriction(CPhysical *pPhysical, float fAdhesiveLimit,
     }
     return false;
   }
-
-  return false;
 }
 
 bool CPhysical::ProcessShiftSectorList(Int32 x, Int32 y) {

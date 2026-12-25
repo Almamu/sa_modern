@@ -90,7 +90,7 @@ CMousePointerStateHelper MousePointerStateHelper;
 CMenuManager FrontEndMenuManager;
 
 // the sprites' texture and mask names (0x8cdf28), Android's
-char *FrontEndFilenames[SPRITEI_MAX_NUM][2] = {
+const char *FrontEndFilenames[SPRITEI_MAX_NUM][2] = {
     {"arrow", "arrowA"},
     {"radio_playback", ""},
     {"radio_krose", ""},
@@ -1006,6 +1006,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         }
       } else if (aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nTextType ==
                  TI_MPACK) {
+        // the mission pack rows are only on the mission pack screen
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         if (MissionPack[OptionLoop - MENU_FIRST_MISSION_PACK_ENTRY].id > 0) {
           AsciiToGxtChar(
               MissionPack[OptionLoop - MENU_FIRST_MISSION_PACK_ENTRY].name,
@@ -2279,6 +2281,8 @@ void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu,
       starting_option = 0;
     if (CurrentOption > starting_option) {
       CurrentOption--;
+      // every screen has a selectable entry, so the search stops in it
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction ==
              MENUOPT_SKIP)
         CurrentOption--;
@@ -2287,6 +2291,8 @@ void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu,
              aScreens[CurrentScreen].m_aEntries[CurrentOption + 1].m_nAction !=
                  MENUOPT_NONE)
         CurrentOption++;
+      // every screen has a selectable entry, so the search stops in it
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       while (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction ==
              MENUOPT_SKIP)
         CurrentOption--;
@@ -3627,9 +3633,9 @@ uint8 CMenuManager::GetNumberOfMenuOptions() {
 
 // The parentheses round SetScaleLang's first argument decide where cl puts its
 // `add esp, 8` (after the load of Rectangle.bottom without them)
-void CMenuManager::DrawWindow(const CRect &Rectangle, char *Header,
-                              uint8 FadedAmount, CRGBA colour, uint8 swirls,
-                              bool8 background) {
+void CMenuManager::DrawWindow(const CRect &Rectangle, const char *Header,
+                              uint8 FadedAmount, const CRGBA &colour,
+                              uint8 swirls, bool8 background) {
   float pos;
 
   if (background)

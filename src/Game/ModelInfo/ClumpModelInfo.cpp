@@ -31,7 +31,7 @@ void CClumpModelInfo::DeleteRwObject() {
     }
 
     RpClumpDestroy((RpClump *)m_pRwObject);
-    m_pRwObject = NULL;
+    m_pRwObject = nullptr;
 
     RemoveTexDictionaryRef();
     if (GetAnimFileIndex() != -1)
@@ -45,7 +45,7 @@ void CClumpModelInfo::DeleteRwObject() {
 static RpAtomic *SetHierarchyForSkinAtomic(RpAtomic *pAtomic, void *data) {
   if (data) {
     RpSkinAtomicSetHAnimHierarchy(pAtomic, (RpHAnimHierarchy *)data);
-    return NULL;
+    return nullptr;
   }
 
   RpHAnimHierarchy *pHierarchy =
@@ -100,7 +100,7 @@ void CClumpModelInfo::SetClump(RpClump *pClump) {
 
   if (IsClumpSkinned(pClump)) {
     if (GetHasComplexHierarchy()) {
-      RpClumpForAllAtomics(pClump, SetHierarchyForSkinAtomic, NULL);
+      RpClumpForAllAtomics(pClump, SetHierarchyForSkinAtomic, nullptr);
       return;
     }
 
@@ -132,8 +132,8 @@ void CClumpModelInfo::SetClump(RpClump *pClump) {
 }
 
 RwObject *CClumpModelInfo::CreateInstance(RwMatrix *pMatrix) {
-  if (m_pRwObject == NULL)
-    return NULL;
+  if (m_pRwObject == nullptr)
+    return nullptr;
 
   RpClump *pClump = (RpClump *)CreateInstance();
   RwFrame *pFrame = RpClumpGetFrame(pClump);
@@ -143,8 +143,8 @@ RwObject *CClumpModelInfo::CreateInstance(RwMatrix *pMatrix) {
 }
 
 RwObject *CClumpModelInfo::CreateInstance() {
-  if (m_pRwObject == NULL)
-    return NULL;
+  if (m_pRwObject == nullptr)
+    return nullptr;
 
   AddRef();
 
@@ -258,12 +258,12 @@ RwFrame *CClumpModelInfo::FindFrameFromNameCB(RwFrame *pFrame, void *pData) {
   if (CGeneral::faststricmp(((RwObjectNameAssoc *)pData)->pName,
                             GetFrameNodeName(pFrame)) == 0) {
     ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
-    return NULL;
+    return nullptr;
   }
 
   RwFrameForAllChildren(pFrame, FindFrameFromNameCB, pData);
   if (((RwObjectNameAssoc *)pData)->pObject)
-    return NULL;
+    return nullptr;
 
   return pFrame;
 }
@@ -307,12 +307,12 @@ RwFrame *CClumpModelInfo::FindFrameFromNameWithoutIdCB(RwFrame *pFrame,
       FrameNameMatches(((RwObjectNameAssoc *)pData)->pName,
                        GetFrameNodeName(pFrame))) {
     ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
-    return NULL;
+    return nullptr;
   }
 
   RwFrameForAllChildren(pFrame, FindFrameFromNameWithoutIdCB, pData);
   if (((RwObjectNameAssoc *)pData)->pObject)
-    return NULL;
+    return nullptr;
 
   return pFrame;
 }
@@ -321,12 +321,12 @@ RwFrame *CClumpModelInfo::FindFrameFromIdCB(RwFrame *pFrame, void *pData) {
   if (((RwObjectIdAssoc *)pData)->id ==
       CVisibilityPlugins::GetFrameHierarchyId(pFrame)) {
     ((RwObjectIdAssoc *)pData)->pObject = (RwObject *)pFrame;
-    return NULL;
+    return nullptr;
   }
 
   RwFrameForAllChildren(pFrame, FindFrameFromIdCB, pData);
   if (((RwObjectIdAssoc *)pData)->pObject)
-    return NULL;
+    return nullptr;
 
   return pFrame;
 }
@@ -344,7 +344,7 @@ RwFrame *CClumpModelInfo::FillFrameArrayCB(RwFrame *pFrame, void *pData) {
 RwFrame *CClumpModelInfo::GetFrameFromId(RpClump *pClump, int32 id) {
   RwObjectIdAssoc assoc;
 
-  assoc.pObject = NULL;
+  assoc.pObject = nullptr;
   assoc.id = id;
 
   RwFrameForAllChildren(RpClumpGetFrame(pClump), FindFrameFromIdCB, &assoc);
@@ -355,7 +355,7 @@ RwFrame *CClumpModelInfo::GetFrameFromId(RpClump *pClump, int32 id) {
 RwFrame *CClumpModelInfo::GetFrameFromName(RpClump *pClump, const char *pName) {
   RwObjectNameAssoc assoc;
 
-  assoc.pObject = NULL;
+  assoc.pObject = nullptr;
   assoc.pName = pName;
 
   RwFrameForAllChildren(RpClumpGetFrame(pClump), FindFrameFromNameCB, &assoc);
@@ -370,11 +370,11 @@ void CClumpModelInfo::FillFrameArray(RpClump *pClump, RwFrame **ppFrame) {
 void CClumpModelInfo::SetFrameIds(RwObjectNameIdAssocation *pAssocArray) {
   int32 i;
 
-  for (i = 0; pAssocArray[i].pName != NULL; i++) {
+  for (i = 0; pAssocArray[i].pName != nullptr; i++) {
     if (!(pAssocArray[i].flags & VEHCOMP_NO_FRAME_ID)) {
       RwObjectNameAssoc nameAssoc;
 
-      nameAssoc.pObject = NULL;
+      nameAssoc.pObject = nullptr;
       nameAssoc.pName = pAssocArray[i].pName;
 
       RwFrameForAllChildren(RpClumpGetFrame((RpClump *)m_pRwObject),

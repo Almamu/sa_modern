@@ -72,12 +72,13 @@ static CRITICAL_SECTION PlayTimeLock;
 // Android's, with PC's DirectSound and no numBuffered
 CAEStreamingChannel::CAEStreamingChannel(IDirectSound *pDirectSound,
                                          UInt16 channelID)
-    : CAEAudioChannel(pDirectSound, channelID, 48000, 16), m_bLoopTrack(false),
-      m_pReadBuffer(NULL), m_pNextStream(NULL), m_pCurrentStream(NULL),
-      m_bNeedSwitch(false), m_trackStatus(STREAM_STATUS_STOPPED),
-      m_bInitialised(false), m_bSilenced(false), m_bNeedToFinish(false),
-      m_bEQEnabled(false), m_lStreamTime(0), m_lastSlot(0),
-      m_fEQScaleFactor(1.0f), m_lStoppingFrameCount(0), m_lastWrittenSlot(0) {
+    : CAEAudioChannel(pDirectSound, channelID, 48000, 16),
+      m_bInitialised(false), m_bLoopTrack(false), m_bNeedSwitch(false),
+      m_bSilenced(false), m_bNeedToFinish(false), m_bEQEnabled(false),
+      m_lastSlot(0), m_lastWrittenSlot(0), m_pReadBuffer(NULL),
+      m_pCurrentStream(NULL), m_pNextStream(NULL),
+      m_trackStatus(STREAM_STATUS_STOPPED), m_lStreamTime(0),
+      m_lStoppingFrameCount(0), m_fEQScaleFactor(1.0f) {
   InitializeCriticalSection(&PlayTimeLock);
 }
 
@@ -362,8 +363,9 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
     // the whole buffer from its start) change together for UpdatePlayTime
     // (PlayTimeLock)
     EnterCriticalSection(&PlayTimeLock);
-    if (m_pCurrentStream)
-      m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
+    // never NULL here: stream (checked above), or the next one FillBuffer
+    // moved on to
+    m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
     m_lastWrittenSlot = 0;
     LeaveCriticalSection(&PlayTimeLock);
     if (read != dwBytes) {
@@ -606,7 +608,7 @@ void CAEStreamingChannel::Service() {
       m_trackStatus != STREAM_STATUS_PAUSED)
     return;
 
-  if (m_pCurrentStream->GetSampleRate() != m_originalFrequency)
+  if ((UInt32)m_pCurrentStream->GetSampleRate() != m_originalFrequency)
     SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
   DWORD playPos;

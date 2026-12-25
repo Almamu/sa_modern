@@ -424,7 +424,7 @@ static void *MatFXMaterialDestructor(void *object, RwInt32 offset,
 
 static rpMatFXMaterialData *
 MatFXMaterialDataClean(rpMatFXMaterialData *materialData) {
-  RwUInt8 pass;
+  RwInt32 pass;
 
   for (pass = rpSECONDPASS; pass < rpMAXPASS; pass++) {
     switch (materialData->data[pass].flag) {
@@ -503,7 +503,7 @@ static void *MatFXMaterialCopy(void *dstObject, const void *srcObject,
   const rpMatFXMaterialData *srcMaterialData;
   RpMaterial *dstMaterial;
   rpMatFXMaterialData *dstMaterialData;
-  RwUInt8 pass;
+  RwInt32 pass;
 
   srcMaterial = (const RpMaterial *)srcObject;
   srcMaterialData = *MATFXMATERIALGETCONSTDATA(srcMaterial);
@@ -605,7 +605,7 @@ static void *MatFXMaterialCopy(void *dstObject, const void *srcObject,
 static MatFXEffectUnion *MatFXGetData(RpMaterial *material,
                                       RpMatFXMaterialFlags flags) {
   rpMatFXMaterialData *materialData;
-  RwUInt8 pass;
+  RwInt32 pass;
 
   materialData = *MATFXMATERIALGETDATA(material);
 
@@ -621,7 +621,7 @@ static MatFXEffectUnion *MatFXGetData(RpMaterial *material,
 static const MatFXEffectUnion *MatFXGetConstData(const RpMaterial *material,
                                                  RpMatFXMaterialFlags flags) {
   const rpMatFXMaterialData *materialData;
-  RwUInt8 pass;
+  RwInt32 pass;
 
   materialData = *MATFXMATERIALGETCONSTDATA(material);
 
@@ -641,7 +641,7 @@ static RwStream *MatFXMaterialStreamWrite(RwStream *stream,
                                           RwInt32 sizeInObject) {
   const RpMaterial *material;
   const rpMatFXMaterialData *materialData;
-  RwUInt8 pass;
+  RwInt32 pass;
   RwInt32 temp;
 
   material = (const RpMaterial *)object;
@@ -721,7 +721,7 @@ static RwStream *MatFXMaterialStreamRead(RwStream *stream, RwInt32 binaryLength,
   RpMaterial *material;
   rpMatFXMaterialData *materialData;
   RpMatFXMaterialFlags flags;
-  RwUInt8 pass;
+  RwInt32 pass;
 
   material = (RpMaterial *)object;
 
@@ -851,7 +851,7 @@ static RwInt32 MatFXMaterialStreamGetSize(const void *object,
   const RpMaterial *material;
   const rpMatFXMaterialData *materialData;
   RwInt32 size;
-  RwUInt8 pass;
+  RwInt32 pass;
 
   material = (const RpMaterial *)object;
   materialData = *MATFXMATERIALGETCONSTDATA(material);

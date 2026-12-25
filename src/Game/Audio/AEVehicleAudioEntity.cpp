@@ -1787,10 +1787,10 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
 
   VehicleParams.pVehicle = (CVehicle *)pObject;
   pHandlingData = VehicleParams.pVehicle->pHandling;
-  if (pHandlingData)
-    VehicleParams.pTransmission = &pHandlingData->Transmission;
-  else
-    VehicleParams.pTransmission = NULL;
+  // every vehicle has its handling (its constructor sets it): PC's test for
+  // none, which left the transmission NULL for code that reads it anyway, is
+  // gone
+  VehicleParams.pTransmission = &pHandlingData->Transmission;
   VehicleParams.nModelIndexMinusOffset = pObject->GetModelIndex() - 400;
 
   if (VehicleParams.pVehicle->GetStatus() == STATUS_SIMPLE) {
@@ -1826,7 +1826,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     break;
 
   case AE_BIKE:
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
@@ -1851,7 +1851,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     break;
 
   case AE_BMX:
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
@@ -1886,7 +1886,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
 
   case AE_CAR:
     UpdateGasPedalAudio(VehicleParams.pVehicle, VehicleParams.nBaseVehicleType);
-    if (m_bWreckedVehicle == TRUE) {
+    if (m_bWreckedVehicle) {
       break;
     }
     ProcessVehicleRoadNoise(VehicleParams);

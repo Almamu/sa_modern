@@ -117,7 +117,7 @@ enum eFireType {
   FIRETYPE_LAST_FIRETYPE,
 };
 
-typedef struct {
+struct tAnimAimOffsets {
   float fAimFromX;
   float fAimFromZ;
   float fDuckAimX;
@@ -126,7 +126,7 @@ typedef struct {
   uint16 nReloadSampleB;
   uint16 nReloadSampleCrouchedA;
   uint16 nReloadSampleCrouchedB;
-} tAnimAimOffsets;
+};
 
 // m_nFlags bits
 #define WEAPONINFO_CANAIM 0x1

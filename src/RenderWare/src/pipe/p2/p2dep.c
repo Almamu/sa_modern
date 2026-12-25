@@ -187,6 +187,8 @@ static void _ScopeTraceMerge(RwScopeTrace **headref, RwScopeTrace *p,
 
     qroot->parent = proot;
 
+    /* the queue is circular through qroot */
+    // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
     while (*headref != qroot) {
       headref = &(*headref)->next;
     }

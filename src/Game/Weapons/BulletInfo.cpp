@@ -51,7 +51,7 @@ void CBulletInfo::Initialise() {
     gaBulletInfo[i].m_bBulletActive = false;
     gaBulletInfo[i].m_eBulletType = WEAPONTYPE_PISTOL;
     gaBulletInfo[i].m_fTimeExpires = 0;
-    gaBulletInfo[i].m_pEntBulletOwner = NULL;
+    gaBulletInfo[i].m_pEntBulletOwner = nullptr;
   }
 }
 
@@ -102,7 +102,7 @@ bool CBulletInfo::AddBullet(CEntity *pEntBulletOwner, eWeaponType BulletType,
 void CBulletInfo::Update() {
   bool bHit;
   CColPoint colPoint;
-  CEntity *pHitEntity = NULL;
+  CEntity *pHitEntity = nullptr;
   CVector vecStartCoord, vecEndCoord;
   CPed *pHitPed;
 
@@ -112,7 +112,7 @@ void CBulletInfo::Update() {
     if (pBullet->m_pEntBulletOwner) {
       if (pBullet->m_pEntBulletOwner->GetType() == ENTITY_TYPE_PED &&
           !((CPed *)pBullet->m_pEntBulletOwner)->IsPointerValid())
-        pBullet->m_pEntBulletOwner = NULL;
+        pBullet->m_pEntBulletOwner = nullptr;
     }
 
     if (!pBullet->m_bBulletActive)
@@ -311,7 +311,7 @@ void CBulletInfo::Update() {
     CWorld::bIncludeDeadPeds = false;
     CWorld::bIncludeCarTyres = false;
     CWorld::bIncludeBikers = false;
-    CWorld::pIgnoreEntity = NULL;
+    CWorld::pIgnoreEntity = nullptr;
 
     if (pBullet->m_eBulletType == WEAPONTYPE_SNIPERRIFLE) {
       PlayerSniperBulletStart = pBullet->m_vecPosition;
