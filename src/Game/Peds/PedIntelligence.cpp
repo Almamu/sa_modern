@@ -1948,11 +1948,11 @@ void CDecisionMakerTypes::AddEventResponse(const int iDecisionMakerIndex,
 }
 
 void CDecisionMakerTypesFileLoader::GetPedDMName(const int index, char *pName) {
-  sprintf(pName, ms_ped_DM_Names[index]);
+  sprintf(pName, "%s", ms_ped_DM_Names[index]);
 }
 
 void CDecisionMakerTypesFileLoader::GetGrpDMName(const int index, char *pName) {
-  sprintf(pName, ms_grp_DM_Names[index]);
+  sprintf(pName, "%s", ms_grp_DM_Names[index]);
 }
 
 void CDecisionMakerTypesFileLoader::ReStart() {
