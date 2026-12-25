@@ -246,7 +246,7 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, nullptr);
 
   emu_PS2SetShinePass(tex, specular ? GL_TRUE : GL_FALSE, u, v, w, colour);
   instanceData->DrawStored();

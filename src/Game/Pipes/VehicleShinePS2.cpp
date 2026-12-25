@@ -17,8 +17,8 @@
 // env_pass_specular), the bridge that sets it up
 // (MBR/CustomCarEnvMapPipeline.cpp: CVehiclePipelinePS2::EnvMapBridgeCallBack,
 // GetEnvMapMatrix, GetEnvMapTranslation, GetCameraSpaceEnvMapLighting,
-// PreRenderUpdate) and the frames it reflects in (VehiclePipelinePS2_overlay.cpp:
-// CreateVehicleEnvMapPipeline):
+// PreRenderUpdate) and the frames it reflects in
+// (VehiclePipelinePS2_overlay.cpp: CreateVehicleEnvMapPipeline):
 //  - the environment maps' colour: 192 times the lighting multiplier times the
 //    material's shininess, at most 255; the specular map's: 96 times the
 //    multiplier times the specularity. The GS modulates the texture by it
@@ -61,10 +61,8 @@ const RwMatrix *InverseEnvMapFrame() {
     const RwV3d zAxis = {0.0f, 0.0f, 1.0f};
     memset(&frame, 0, sizeof(frame));
     RwMatrixRotate(&frame, &xAxis, ENVMAP_FRAME_X_DEGREES, rwCOMBINEREPLACE);
-    RwMatrixRotate(&frame, &yAxis, ENVMAP_FRAME_Y_DEGREES,
-                   rwCOMBINEPOSTCONCAT);
-    RwMatrixRotate(&frame, &zAxis, ENVMAP_FRAME_Z_DEGREES,
-                   rwCOMBINEPOSTCONCAT);
+    RwMatrixRotate(&frame, &yAxis, ENVMAP_FRAME_Y_DEGREES, rwCOMBINEPOSTCONCAT);
+    RwMatrixRotate(&frame, &zAxis, ENVMAP_FRAME_Z_DEGREES, rwCOMBINEPOSTCONCAT);
     RwMatrixInvert(&inverse, &frame);
     made = true;
   }
@@ -105,10 +103,10 @@ void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
   static const void *cachedMaterial;
   static RwUInt32 cachedRenderFrame = 0xFFFFFFFF;
 
-  const float spacingX =
-      ENVMAP_SECTOR_SIZE * CCustomCarEnvMapPipeline::GetFxEnvTransSclX(pMaterial);
-  const float spacingY =
-      ENVMAP_SECTOR_SIZE * CCustomCarEnvMapPipeline::GetFxEnvTransSclY(pMaterial);
+  const float spacingX = ENVMAP_SECTOR_SIZE *
+                         CCustomCarEnvMapPipeline::GetFxEnvTransSclX(pMaterial);
+  const float spacingY = ENVMAP_SECTOR_SIZE *
+                         CCustomCarEnvMapPipeline::GetFxEnvTransSclY(pMaterial);
   const RwUInt32 renderFrame = RWSRCGLOBAL(renderFrame);
   float offsetU = pAtomicData->fOffsetU;
   float offsetV;
@@ -175,9 +173,9 @@ void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
 // a vector's x, y and z through the matrix's rows, as RwV3dTransformVector
 // takes them: the matrix's column i
 void MatrixColumn(const RwMatrix *pMatrix, RwInt32 i, RwReal *out) {
-  out[0] = (&pMatrix->right.x)[i];
-  out[1] = (&pMatrix->up.x)[i];
-  out[2] = (&pMatrix->at.x)[i];
+  const RwV3d *rows[3] = {&pMatrix->right, &pMatrix->up, &pMatrix->at};
+  for (RwInt32 r = 0; r < 3; r++)
+    out[r] = i == 0 ? rows[r]->x : i == 1 ? rows[r]->y : rows[r]->z;
 }
 
 } // namespace

@@ -790,7 +790,7 @@ static void DrawShinePS2(RxD3D9ResEntryHeader *resEntryHeader,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, nullptr);
 
   RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
   RwD3D9SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
