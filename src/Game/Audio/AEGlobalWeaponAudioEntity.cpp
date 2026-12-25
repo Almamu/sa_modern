@@ -31,11 +31,11 @@ void CAEGlobalWeaponAudioEntity::UpdateParameters(CAESound *pSound,
                                                   Int16 PlayTime) {
   if (PlayTime == -1) {
     if (pSound == pFogHorn) {
-      pFogHorn = NULL;
+      pFogHorn = nullptr;
     } else {
       for (int i = 0; i < 3; i++) {
         if (pSound == pWaterfall[i]) {
-          pWaterfall[i] = NULL;
+          pWaterfall[i] = nullptr;
           break;
         }
       }

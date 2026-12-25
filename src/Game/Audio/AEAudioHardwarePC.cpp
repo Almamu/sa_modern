@@ -100,7 +100,7 @@ void CAEAudioHardware::InitialiseEAX() {
   WaveFormat.nBlockAlign = 2;
 
   if (m_pDirectSound->CreateSoundBuffer(&BufferDesc, &pDirectSoundBuffer,
-                                        NULL) < 0)
+                                        nullptr) < 0)
     return;
 
   if (pDirectSoundBuffer->QueryInterface(IID_IDirectSound3DBuffer,
@@ -115,12 +115,13 @@ void CAEAudioHardware::InitialiseEAX() {
       PropertySet = EAXPROPERTYID_EAX40_FXSlot0;
 
       if (pPropertySet->Set(EAXPROPERTYID_EAX40_Context,
-                            EAXCONTEXT_PRIMARYFXSLOTID, NULL, 0, &PropertySet,
-                            sizeof(GUID)) >= 0 &&
+                            EAXCONTEXT_PRIMARYFXSLOTID, nullptr, 0,
+                            &PropertySet, sizeof(GUID)) >= 0 &&
           pPropertySet->Set(EAXPROPERTYID_EAX40_FXSlot0, EAXREVERB_ENVIRONMENT,
-                            NULL, 0, &Environment, sizeof(Environment)) >= 0 &&
-          pPropertySet->Set(EAXPROPERTYID_EAX40_FXSlot0, EAXREVERB_ROOM, NULL,
-                            0, &Room, sizeof(Room)) >= 0)
+                            nullptr, 0, &Environment,
+                            sizeof(Environment)) >= 0 &&
+          pPropertySet->Set(EAXPROPERTYID_EAX40_FXSlot0, EAXREVERB_ROOM,
+                            nullptr, 0, &Room, sizeof(Room)) >= 0)
         m_nEAXState = 1;
 
       if (pPropertySet)
@@ -133,11 +134,11 @@ void CAEAudioHardware::InitialiseEAX() {
 
   if (pDirectSound3DBuffer)
     pDirectSound3DBuffer->Release();
-  pDirectSound3DBuffer = NULL;
+  pDirectSound3DBuffer = nullptr;
 
   if (pDirectSoundBuffer) {
     pDirectSoundBuffer->Release();
-    pDirectSoundBuffer = NULL;
+    pDirectSoundBuffer = nullptr;
   }
 }
 
@@ -153,26 +154,26 @@ void CAEAudioHardware::Terminate() {
   for (UInt32 i = 0; i < AE_NUM_PHYSICAL_CHANNELS; i++) {
     if (m_pPhysicalAudioChannels[i]) {
       delete m_pPhysicalAudioChannels[i];
-      m_pPhysicalAudioChannels[i] = NULL;
+      m_pPhysicalAudioChannels[i] = nullptr;
     }
   }
 
   if (m_pBankLoader) {
     delete m_pBankLoader;
-    m_pBankLoader = NULL;
+    m_pBankLoader = nullptr;
   }
   if (m_pTrackLoader) {
     delete m_pTrackLoader;
-    m_pTrackLoader = NULL;
+    m_pTrackLoader = nullptr;
   }
 
   if (m_pDirectSound3DListener)
     m_pDirectSound3DListener->Release();
-  m_pDirectSound3DListener = NULL;
+  m_pDirectSound3DListener = nullptr;
 
   if (m_pDirectSound)
     m_pDirectSound->Release();
-  m_pDirectSound = NULL;
+  m_pDirectSound = nullptr;
 }
 
 void CAEAudioHardware::Service() {
@@ -764,7 +765,7 @@ Bool8 CAEAudioHardware::Initialise() {
   if (!m_pTrackLoader->Initialise())
     return false;
 
-  CoInitialize(NULL);
+  CoInitialize(nullptr);
 
 #if defined(GTASA_PORT_NO_EAX)
   // a build without Creative's EAX.DLL (the IDE projects' Normal|x64: it has no
@@ -773,7 +774,7 @@ Bool8 CAEAudioHardware::Initialise() {
   // there
   HRESULT hr = DirectSoundCreate8(NULL, &m_pDirectSound, NULL);
 #else
-  HRESULT hr = EAXDirectSoundCreate8(NULL, &m_pDirectSound, NULL);
+  HRESULT hr = EAXDirectSoundCreate8(nullptr, &m_pDirectSound, nullptr);
 #endif
   if (FAILED(hr))
     return false;
@@ -850,7 +851,7 @@ Bool8 CAEAudioHardware::Initialise() {
 Bool8 CAEAudioHardware::InitialisePrimaryBuffer(UInt16 nChannels,
                                                 UInt32 nSamplesPerSec,
                                                 UInt32 wBitsPerSample) {
-  IDirectSoundBuffer *pPrimaryBuffer = NULL;
+  IDirectSoundBuffer *pPrimaryBuffer = nullptr;
   DSBUFFERDESC desc;
   WAVEFORMATEX format;
 
@@ -861,9 +862,10 @@ Bool8 CAEAudioHardware::InitialisePrimaryBuffer(UInt16 nChannels,
   desc.dwSize = sizeof(desc);
   desc.dwFlags = DSBCAPS_PRIMARYBUFFER | DSBCAPS_CTRL3D;
   desc.dwBufferBytes = 0;
-  desc.lpwfxFormat = NULL;
+  desc.lpwfxFormat = nullptr;
 
-  if (FAILED(m_pDirectSound->CreateSoundBuffer(&desc, &pPrimaryBuffer, NULL)))
+  if (FAILED(
+          m_pDirectSound->CreateSoundBuffer(&desc, &pPrimaryBuffer, nullptr)))
     return false;
 
   memset(&format, 0, sizeof(format));
@@ -893,7 +895,7 @@ Bool8 CAEAudioHardware::InitialisePrimaryBuffer(UInt16 nChannels,
 
   if (pPrimaryBuffer)
     pPrimaryBuffer->Release();
-  pPrimaryBuffer = NULL;
+  pPrimaryBuffer = nullptr;
 
   InitialiseEAX();
 

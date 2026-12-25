@@ -72,7 +72,7 @@ bool cBuoyancy::ProcessBuoyancy(CPhysical *pPhysical, float fBouyConst,
 
   if (CWaterLevel::GetWaterLevel(
           vec.x, vec.y, vec.z, &fWaterLevel,
-          pPhysical->m_nPhysicalFlags.bForceFullWaterCheck, NULL)) {
+          pPhysical->m_nPhysicalFlags.bForceFullWaterCheck, nullptr)) {
     mat = pPhysical->GetMatrix();
 
     PreCalcSetup(pPhysical, fBouyConst);
@@ -274,7 +274,7 @@ void cBuoyancy::FindWaterLevel(const CVector &ShipPos,
   vecGlobalPos.y += Pos.y;
 
   CWaterLevel::GetWaterLevel(vecGlobalPos.x, vecGlobalPos.y, Pos.z,
-                             &pWaterLevelLocation->z, true, NULL);
+                             &pWaterLevelLocation->z, true, nullptr);
   pWaterLevelLocation->z -= vecGlobalPos.z + ShipPos.z;
 
   if (pWaterLevelLocation->z > MaxLimits.z) {
@@ -420,7 +420,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle *pVehicle, float fBouyConst,
 
   if (CWaterLevel::GetWaterLevel(
           vec.x, vec.y, vec.z, &fWaterLevel,
-          pVehicle->m_nPhysicalFlags.bForceFullWaterCheck, NULL)) {
+          pVehicle->m_nPhysicalFlags.bForceFullWaterCheck, nullptr)) {
     mat = pVehicle->GetMatrix();
 
     PreCalcSetup(pVehicle, fBouyConst);
@@ -597,7 +597,7 @@ void cBuoyancy::AddSplashParticles(CPhysical *pPhysical, CVector pos1,
                                         FX_LIGHT_MULT_LIMIT, false);
 
         pPed->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_SWIM_WAKE, 0.0f,
-                                             1.0f, NULL, 0, 0, 0);
+                                             1.0f, nullptr, 0, 0, 0);
       }
     }
 

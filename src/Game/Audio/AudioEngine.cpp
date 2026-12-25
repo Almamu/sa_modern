@@ -68,7 +68,7 @@ void CAudioEngine::Service() {
                              0.0f, 1.0f);
 
   TrackPlayTime = AEAudioHardware.GetTrackPlayTime();
-  AEAudioHardware.GetChannelPlayTimes(m_nAudioStreamClientHandle, NULL);
+  AEAudioHardware.GetChannelPlayTimes(m_nAudioStreamClientHandle, nullptr);
 
   if (m_bPlayingMissionCompleteTrack &&
       TrackPlayTime == STREAM_STATUS_STARVED) {
@@ -174,7 +174,7 @@ void CAudioEngine::Reset() {
   AESoundManager.Service();
 
   if (IsRadioOn()) {
-    AERadioTrackManager.StopRadio(NULL, true);
+    AERadioTrackManager.StopRadio(nullptr, true);
 
     while (IsRadioOn()) {
       AERadioTrackManager.Service(AEAudioHardware.GetTrackPlayTime());
@@ -257,7 +257,7 @@ void CAudioEngine::Shutdown() {
   if (!CAEAudioEntity::m_pAudioEventVolumes)
     return;
   if (IsRadioOn())
-    AERadioTrackManager.StopRadio(NULL, true);
+    AERadioTrackManager.StopRadio(nullptr, true);
   // (fix) PC waited here for the ambience track to stop whatever the window's
   // state, but the stream thread that stops it does nothing while the game is
   // in the background (CAEStreamThread::MainLoop tests IsForeground). A game
@@ -292,7 +292,7 @@ void CAudioEngine::Shutdown() {
   AEAudioHardware.Terminate();
 
   delete[] CAEAudioEntity::m_pAudioEventVolumes;
-  CAEAudioEntity::m_pAudioEventVolumes = NULL;
+  CAEAudioEntity::m_pAudioEventVolumes = nullptr;
 
   AEUserRadioTrackManager.Shutdown();
 }

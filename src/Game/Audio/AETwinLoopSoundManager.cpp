@@ -23,8 +23,8 @@ void CAETwinLoopSoundEntity::Initialise(Int16 BankSlotID, Int16 FirstSoundID,
 
   m_nFirstLength = -1;
   m_nSecondLength = -1;
-  m_pFirstSoundPtr = NULL;
-  m_pSecondSoundPtr = NULL;
+  m_pFirstSoundPtr = nullptr;
+  m_pSecondSoundPtr = nullptr;
 
   m_StartPercentFirst = StartPercentFirst;
   m_StartPercentSecond = StartPercentSecond;
@@ -43,12 +43,12 @@ void CAETwinLoopSoundEntity::StopSound() {
 void CAETwinLoopSoundEntity::StopSoundAndForget() {
   if (m_pFirstSoundPtr) {
     m_pFirstSoundPtr->StopSoundAndForget();
-    m_pFirstSoundPtr = NULL;
+    m_pFirstSoundPtr = nullptr;
   }
 
   if (m_pSecondSoundPtr) {
     m_pSecondSoundPtr->StopSoundAndForget();
-    m_pSecondSoundPtr = NULL;
+    m_pSecondSoundPtr = nullptr;
   }
 
   m_bCurrentlyInUse = false;
@@ -116,8 +116,8 @@ CAETwinLoopSoundEntity::CAETwinLoopSoundEntity(
 
   m_nFirstLength = -1;
   m_nSecondLength = -1;
-  m_pFirstSoundPtr = NULL;
-  m_pSecondSoundPtr = NULL;
+  m_pFirstSoundPtr = nullptr;
+  m_pSecondSoundPtr = nullptr;
 
   m_StartPercentFirst = StartPercentFirst;
   m_StartPercentSecond = StartPercentSecond;
@@ -217,9 +217,9 @@ void CAETwinLoopSoundEntity::UpdateParameters(CAESound *pSound,
                                               Int16 PlayPosition) {
   if (PlayPosition == -1) {
     if (pSound == m_pFirstSoundPtr)
-      m_pFirstSoundPtr = NULL;
+      m_pFirstSoundPtr = nullptr;
     if (pSound == m_pSecondSoundPtr)
-      m_pSecondSoundPtr = NULL;
+      m_pSecondSoundPtr = nullptr;
   }
 
   if (pSound == m_pFirstSoundPtr) {
