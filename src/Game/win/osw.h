@@ -67,3 +67,10 @@ void diPadInit();
 void ReenumeratePads();
 // CPad's shake on the pads' motors, once a frame (CPad::UpdatePads)
 void ProcessPadShake();
+// The second player's pad (#5954): sa.ini's [Controls] Player2Pad (0 none, 1
+// the first pad, 2 the second), whether it's the first pad and a two-player
+// game is on (CPad::UpdatePads then doesn't read it for the first player), and
+// its reading into CPad 1, once a frame
+int GetPlayer2Pad();
+bool PlayerTwoTakesFirstPad();
+void CapturePlayerTwoPad();

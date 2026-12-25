@@ -167,6 +167,7 @@ Int32 CTheScripts::StoreVehicleIndex;
 Bool8 CTheScripts::bUsingAMultiScriptFile;
 multi_script_struct CTheScripts::MultiScriptArray[NUM_MULTI_SCRIPTS];
 UInt32 CTheScripts::MainScriptSize;
+Int32 CTheScripts::MainScriptCodeDelta;
 UInt32 CTheScripts::LargestMissionScriptSize;
 Int16 CTheScripts::NumberOfMissionScripts;
 Int16 CTheScripts::NumberOfExclusiveMissionScripts;
@@ -3358,6 +3359,7 @@ void CTheScripts::Init() {
   LargestNumberOfMissionScriptLocalVariables = 0;
 
   ReadMultiScriptFileOffsetsFromScript();
+  FindMainScriptCodeDelta();
 
   if (!CGame::bMissionPackGame) {
     StreamedScripts.ReadStreamedScriptData();
@@ -4127,4 +4129,52 @@ void CTheScripts::Process() {
       pPed->GetPedIntelligence()->RecordEventForScript(CEventTypes::EVENT_NONE,
                                                        0);
   }
+}
+
+// Not PC's (#5954, script.h): the main section's code start of the main.scm
+// just read, found as ReadMultiScriptFileOffsetsFromScript finds the missions'
+// segment, by following the header's GOTOs, one at the start of each segment.
+// A header that isn't six such GOTOs forward within the main script keeps 1.0's
+// layout (no shift)
+void CTheScripts::FindMainScriptCodeDelta() {
+  UInt32 Offset = 0;
+  MainScriptCodeDelta = 0;
+  for (Int32 Segment = 0; Segment < NUM_MAIN_SCRIPT_HEADER_SEGMENTS;
+       Segment++) {
+    if (Offset + 7 > SIZE_MAIN_SCRIPT || ScriptSpace[Offset] != 0x02 ||
+        ScriptSpace[Offset + 1] != 0x00 || ScriptSpace[Offset + 2] != 0x01)
+      return;
+    Int32 JumpTo;
+    memcpy(&JumpTo, &ScriptSpace[Offset + 3], sizeof(JumpTo));
+    if (JumpTo <= (Int32)Offset || JumpTo >= SIZE_MAIN_SCRIPT)
+      return;
+    Offset = JumpTo;
+  }
+  MainScriptCodeDelta = (Int32)Offset - MAIN_SCRIPT_CODE_START_1_0;
+}
+
+// a saved offset into ScriptSpace as the loaded main.scm has it: only the main
+// section's code moves (the globals and the header before it, and the mission
+// area at SIZE_MAIN_SCRIPT, stay)
+UInt32 CTheScripts::SavedScriptOffsetToLoaded(UInt32 Offset) {
+  if (MainScriptCodeDelta != 0 && Offset >= MAIN_SCRIPT_CODE_START_1_0 &&
+      Offset < SIZE_MAIN_SCRIPT)
+    return Offset + MainScriptCodeDelta;
+  return Offset;
+}
+
+// and back, for Save
+UInt32 CTheScripts::LoadedScriptOffsetToSaved(UInt32 Offset) {
+  if (MainScriptCodeDelta != 0 &&
+      Offset >= (UInt32)(MAIN_SCRIPT_CODE_START_1_0 + MainScriptCodeDelta) &&
+      Offset < SIZE_MAIN_SCRIPT)
+    return Offset - MainScriptCodeDelta;
+  return Offset;
+}
+
+UInt8 *CTheScripts::LoadedScriptPointerToSaved(UInt8 *pPointer) {
+  if (pPointer < ScriptSpace || pPointer >= ScriptSpace + SIZE_SCRIPT_SPACE)
+    return pPointer;
+  return ScriptSpace +
+         LoadedScriptOffsetToSaved((UInt32)(pPointer - ScriptSpace));
 }

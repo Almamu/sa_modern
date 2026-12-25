@@ -4,6 +4,7 @@
 // or unplugged, and playing CPad's shake on the pad's motors. Neither is PC's:
 // PC finds its pads once, in WinMain, and never plays the shake.
 #include "../../../port/linux/platform/pads.h"
+#include "../Control/gamelogic.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Pad.h"
 #include "../Core/controllerconfig.h"
@@ -13,6 +14,7 @@
 #include "win.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -86,6 +88,136 @@ void ReenumeratePads() {
                                          (PSGLOBAL(pJoy2Device) != nullptr));
 }
 
+// ---- the second player's pad (#5954) ----
+
+bool ReadRegistryNumber(
+    const char *name,
+    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
+LONG WriteRegistryString(const char *name,
+                         const char *value); // osw.cpp's (osw_linux.cpp's)
+
+// sa.ini's [Controls] Player2Pad, read once: which pad the second player of
+// the PlayStation 2's two-player games plays with. 2 (the default): the second
+// pad found (pJoy2Device); 1: the first (pJoy1Device), which then leaves the
+// first player to the keyboard and mouse while a two-player game is on; 0:
+// none. A sa.ini without it gets "2" written, so the choice is there to find
+int GetPlayer2Pad() {
+  static int Chosen = -1;
+  if (Chosen < 0) {
+    int32 value = 2;
+    if (!ReadRegistryNumber("Player2Pad", &value)) {
+      WriteRegistryString("Player2Pad", "2");
+      value = 2;
+    }
+    Chosen = value >= 0 && value <= 2 ? value : 2;
+  }
+  return Chosen;
+}
+
+// the DirectInput pad (0 or 1, diPadEnum's order) the second player has, or -1
+static int PlayerTwoDevice() {
+  int Chosen = GetPlayer2Pad();
+  return Chosen == 0 ? -1 : Chosen - 1;
+}
+
+bool PlayerTwoTakesFirstPad() {
+  return PlayerTwoDevice() == 0 && CGameLogic::IsCoopGameGoingOn();
+}
+
+// Not PC's, which read only the first pad (CapturePad(0)) and gave CPad 1 no
+// input at all, so the PlayStation 2's two-player games couldn't be played:
+// their pickup (CPickup::Update's PICKUP_2P) waits for a press on CPad 1, and
+// the second player's ped (CPlayerPed::GetPadFromPlayer) reads it. Once a
+// frame from CPad::UpdatePads, the second player's pad is read into CPad 1 as
+// CapturePad reads the first into CPad 0: the sticks past the same dead zone,
+// with the joypad's inversions, the POV hat as the left stick, and the buttons
+// through the joypad's bindings (CControllerConfigManager::
+// AffectPadTwoFromJoyButtons). Its own button states, not ControlsManager's
+// m_OldJoyState and m_NewJoyState, which are the first pad's. When it's the
+// first pad (Player2Pad 1) outside a two-player game, it drives both CPads,
+// so that a press on it starts one. As the PlayStation 2 does (CPad::Update's
+// bPadNotConnected), a second pad that goes away while a two-player game is
+// on pauses the game: the menu opens
+void CapturePlayerTwoPad() {
+  static bool WasThere = false;
+  int Device = PlayerTwoDevice();
+  LPDIRECTINPUTDEVICE8A pad = nullptr;
+  if (Device == 0)
+    pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  else if (Device == 1)
+    pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device);
+
+  DIJOYSTATE2 state;
+  bool There = false;
+  if (pad) {
+    HRESULT hr = pad->Poll();
+    if (FAILED(hr)) {
+      hr = pad->Acquire();
+      while (hr == DIERR_INPUTLOST)
+        hr = pad->Acquire();
+      if (SUCCEEDED(hr))
+        hr = pad->Poll();
+    }
+    There = SUCCEEDED(hr) &&
+            SUCCEEDED(pad->GetDeviceState(sizeof(DIJOYSTATE2), &state));
+  }
+
+  if (!There) {
+    if (WasThere && CGameLogic::IsCoopGameGoingOn() &&
+        !FrontEndMenuManager.m_bMenuActive) {
+      PortLogInfo("pads: the second player's pad went away: the game pauses\n");
+      FrontEndMenuManager.m_bWantsToOpenMenu = true;
+    }
+    WasThere = false;
+    return;
+  }
+  WasThere = true;
+
+  CControllerState &To = CPad::GetPad(1)->PCTempJoyState;
+  float X1 = state.lX * 0.0005f, Y1 = state.lY * 0.0005f, X2 = 0.0f, Y2 = 0.0f;
+  if (LOWORD(state.rgdwPOV[0]) != 0xffff) {
+    float angle = state.rgdwPOV[0] * 0.01f * 0.017453292f;
+    X1 = sinf(angle);
+    Y1 = -cosf(angle);
+  }
+  if (AllValidWinJoys.JoyStickNum[Device].bZRotPresent &&
+      AllValidWinJoys.JoyStickNum[Device].bZAxisPresent) {
+    X2 = state.lZ * 0.0005f;
+    Y2 = state.lRz * 0.0005f;
+  }
+  if (fabs(X1) > 0.3f) {
+    if (FrontEndMenuManager.m_PrefsJoyLeftXInvert)
+      X1 = -X1;
+    (FrontEndMenuManager.m_PrefsJoyLeftAxisInvert ? To.LeftStickY
+                                                  : To.LeftStickX) =
+        (Int16)(X1 * PAD_STICK_RANGE);
+  }
+  if (fabs(Y1) > 0.3f) {
+    if (FrontEndMenuManager.m_PrefsJoyLeftYInvert)
+      Y1 = -Y1;
+    (FrontEndMenuManager.m_PrefsJoyLeftAxisInvert ? To.LeftStickX
+                                                  : To.LeftStickY) =
+        (Int16)(Y1 * PAD_STICK_RANGE);
+  }
+  if (fabs(X2) > 0.3f) {
+    if (FrontEndMenuManager.m_PrefsJoyRightXInvert)
+      X2 = -X2;
+    (FrontEndMenuManager.m_PrefsJoyRightAxisInvert ? To.RightStickY
+                                                   : To.RightStickX) =
+        (Int16)(X2 * PAD_STICK_RANGE);
+  }
+  if (fabs(Y2) > 0.3f) {
+    if (FrontEndMenuManager.m_PrefsJoyRightYInvert)
+      Y2 = -Y2;
+    (FrontEndMenuManager.m_PrefsJoyRightAxisInvert ? To.RightStickX
+                                                   : To.RightStickY) =
+        (Int16)(Y2 * PAD_STICK_RANGE);
+  }
+
+  if (!FrontEndMenuManager.m_bMenuActive)
+    ControlsManager.AffectPadTwoFromJoyButtons(state, To);
+}
+
 // ---- the shake ----
 
 // PC's CPad keeps the PlayStation 2's shake: StartShake (a car's crash, a gun's
@@ -102,6 +234,14 @@ void ReenumeratePads() {
 // comes while one plays compares with what's left of it. The motors stop when
 // it's over, and while the menu is open. CPad 0 shakes the first pad, CPad 1
 // the second, as they're read (diPadEnum's order)
+// the pad CPad i's shake plays on: CPad 1's is the second player's pad
+// (#5954: the first, with Player2Pad 1 while a two-player game is on)
+static int ShakeDevice(int i) {
+  if (i == 1)
+    return PlayerTwoDevice() < 0 ? 1 : PlayerTwoDevice();
+  return PlayerTwoTakesFirstPad() ? -1 : 0;
+}
+
 void ProcessPadShake() {
   static RwUInt32 lastTime;
   static Int16 left[2]; // ShakeDur after the last count down: one above it is a
@@ -121,7 +261,8 @@ void ProcessPadShake() {
     if (pad->ShakeDur > 0 && pad->ShakeFreq && !menu) {
       if (pad->ShakeFreq != playing[i] || pad->ShakeDur > left[i]) {
         unsigned short strength = (unsigned short)(pad->ShakeFreq * 257);
-        PortPadRumble(i, strength, strength, (unsigned)pad->ShakeDur);
+        PortPadRumble(ShakeDevice(i), strength, strength,
+                      (unsigned)pad->ShakeDur);
         playing[i] = pad->ShakeFreq;
       }
       Int32 remaining = (Int32)pad->ShakeDur - (Int32)elapsed;
@@ -131,7 +272,7 @@ void ProcessPadShake() {
         continue;
     }
     if (playing[i]) {
-      PortPadRumble(i, 0, 0, 0);
+      PortPadRumble(ShakeDevice(i), 0, 0, 0);
       playing[i] = 0;
     }
     left[i] = 0;

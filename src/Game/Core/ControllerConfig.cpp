@@ -978,6 +978,56 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(
   }
 }
 
+// Not PC's (#5954): what AffectControllerStateOn_ButtonDown does for the
+// joypad's buttons (HandlePadButtonDown's loop over the first 16), for the
+// second player's pad: his own ped's state picks the driving or on-foot
+// bindings, the camera's mode the first-person ones, and the state written is
+// CPad 1's. PC read no second pad: CPad 1 was never given any input, so the
+// PlayStation 2's two-player games couldn't be played (their pickup waits for
+// a press on it, and player 2 couldn't move)
+void CControllerConfigManager::AffectPadTwoFromJoyButtons(
+    const DIJOYSTATE2 &JoyState, CControllerState &ControllerToUpdate) {
+  bool PlayerDriving = false;
+  CPlayerPed *pPlayerPed = FindPlayerPed(1);
+  if (pPlayerPed && FindPlayerVehicle(1) &&
+      pPlayerPed->GetPedState() == PED_DRIVING &&
+      CPad::GetPad(1)->DisablePlayerControls == 0)
+    PlayerDriving = true;
+
+  Int16 Mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
+  bool InFirstPersonMode =
+      Mode == CCam::MODE_1STPERSON || Mode == CCam::MODE_SNIPER ||
+      Mode == CCam::MODE_ROCKETLAUNCHER ||
+      Mode == CCam::MODE_ROCKETLAUNCHER_HS ||
+      Mode == CCam::MODE_M16_1STPERSON || Mode == CCam::MODE_CAMERA;
+
+  for (Int32 ButtonNum = 0; ButtonNum < JOYBUTTON_SIXTEEN; ButtonNum++) {
+    if (!(JoyState.rgbButtons[ButtonNum] & 0x80))
+      continue;
+    RwInt32 ButtonPress = ButtonNum + 1;
+    if (PlayerDriving) {
+      AffectControllerStateOn_ButtonDown_Driving(ButtonPress, JOY_STICK,
+                                                 ControllerToUpdate);
+      AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(
+          ButtonPress, JOY_STICK, ControllerToUpdate);
+    } else {
+      AffectControllerStateOn_ButtonDown_FirstAndThirdPersonOnly(
+          ButtonPress, JOY_STICK, ControllerToUpdate);
+      if (InFirstPersonMode) {
+        AffectControllerStateOn_ButtonDown_FirstPersonOnly(
+            ButtonPress, JOY_STICK, ControllerToUpdate);
+      } else {
+        AffectControllerStateOn_ButtonDown_ThirdPersonOnly(
+            ButtonPress, JOY_STICK, ControllerToUpdate);
+        AffectControllerStateOn_ButtonDown_VehicleAndThirdPersonOnly(
+            ButtonPress, JOY_STICK, ControllerToUpdate);
+      }
+    }
+    AffectControllerStateOn_ButtonDown_AllStates(ButtonPress, JOY_STICK,
+                                                 ControllerToUpdate);
+  }
+}
+
 void CControllerConfigManager::AffectControllerStateOn_ButtonDown_Driving(
     RwInt32 ButtonPress, eControllerType ControllerType,
     CControllerState &ControllerToUpdate) {

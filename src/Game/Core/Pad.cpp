@@ -1962,7 +1962,13 @@ void CPad::UpdatePads() {
   // bLastLock belong to mobile's touch-widget and pointer-lock code ahead of
   // the pad updates (Android's text), which PC doesn't have (rvn, 2026-11-21)
   Pads[0].UpdateMouse();
-  CapturePad(0);
+  // #5954: the first pad is the second player's while a two-player game is on
+  // with Player2Pad 1 (PadDevices.cpp); PC read it for the first player always
+  if (!PlayerTwoTakesFirstPad())
+    CapturePad(0);
+  // not PC's (#5954): the second player's pad, into CPad 1 (PC gave it no
+  // input, so the two-player games couldn't be played)
+  CapturePlayerTwoPad();
   // the shake on the pads' motors (win/PadDevices.cpp, #4427 pad1): PC set it
   // and never played it
   ProcessPadShake();

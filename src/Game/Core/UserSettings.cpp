@@ -422,6 +422,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Controls", "InvertPadLeftAxis", "0 or 1"},
     {"Controls", "InvertPadRightAxis", "0 or 1"},
     {"Controls", "Vibration", "1 the pad shakes, 0 it doesn't"},
+    {"Controls", "Player2Pad",
+     "The second player's pad in the two-player games: 2 the second pad, 1 "
+     "the first (the first player then has the keyboard and mouse), 0 none"},
 #define BINDING(name) {"Bindings", #name, NULL}
     BINDING(PED_FIREWEAPON),
     BINDING(PED_FIREWEAPON_ALT),
@@ -1347,6 +1350,8 @@ const NamedKey NamedKeys[] = {
     {"MouseSmoothing", "Controls", "MouseSmoothing", false, NamedKey::NUMBER, 0,
      50, "0"},
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
+    {"Player2Pad", "Controls", "Player2Pad", false, NamedKey::NUMBER, 0, 2,
+     "2"}, // #5954
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1,
      "1"}, // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1,
