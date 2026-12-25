@@ -37,6 +37,10 @@
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../VU/CustomGrassPipe/PlantSurfPropMgr.h"
+// Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for PS2 Visuals'
+// depth test (D3DRS_ZFUNC, Render)
+#include <d3d9.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -268,6 +272,19 @@ void CPlantMgr::UpdateAmbientColor() {
   vecAmbientColor.x = CTimeCycle::GetAmbientRed();
   vecAmbientColor.y = CTimeCycle::GetAmbientGreen();
   vecAmbientColor.z = CTimeCycle::GetAmbientBlue();
+
+  // PS2 Visuals (#5791): the PS2's, the time cycle's ambient times 1.0 with no
+  // floor (its UpdateAmbientColor), which Render adds to the plants' colour.
+  // PC's below (2.5 times, + 64) is never used
+  if (GetPS2Visuals()) {
+    m_AmbientColor.red = (uint8)CMaths::Min(vecAmbientColor.x * 255.0f, 255.0f);
+    m_AmbientColor.green =
+        (uint8)CMaths::Min(vecAmbientColor.y * 255.0f, 255.0f);
+    m_AmbientColor.blue =
+        (uint8)CMaths::Min(vecAmbientColor.z * 255.0f, 255.0f);
+    return;
+  }
+
   vecAmbientColor *= 2.5f;
 
   // Android's sums: cl 13 compiles each `(uint16)(c * 255.0f) + 64` to the
@@ -291,6 +308,13 @@ void CPlantMgr::UpdateAmbientColor() {
 float CPlantMgr::CalculateWindBending() {
   static uint32 RandomSeed = CGeneral::GetRandomNumber();
   float bending = 0.0f;
+
+  // PS2 Visuals (#5791): the PS2's, a sine wave whose size grows with the
+  // wind, with none of PC's steps and gusts (its CalculateWindBending)
+  if (GetPS2Visuals())
+    return (0.005f + 0.01f * CWeather::Wind) *
+           CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) *
+                       (6.28f / 4096.0f));
 
   if (CWeather::Wind < 0.5f) {
     if (CWeather::Wind < 0.2f)
@@ -327,12 +351,57 @@ static bool _IsLocTriVisible(CPlantLocTri *pLocTri) {
   return false;
 }
 
+// PS2 Visuals (#5791): a colour channel plus the ambient's, at most 255
+static uint8 AddClamped(uint8 a, uint8 b) {
+  const int32 sum = a + b;
+  return (uint8)(sum > 255 ? 255 : sum);
+}
+
+// PS2 Visuals (#5791): the model sets the PS2 draws. Its CPlantMgr::Initialise
+// loads grass0_ to grass3_ into two tables, grass2_ over grass0_ and grass3_
+// over grass1_ (slots 2 and 3 share slots 0 and 1's), and gives the renderer
+// slots 0, 1, 3 and one past the table's end: so sets 0 to 2 draw grass2_,
+// grass3_ and grass3_ (set 3 isn't used by plants.dat). PC's models of those
+// are all the same 8 blades, which the PS2 draws as 8 quads
+// (CPlantMgr::Initialise has them, PC_PlantModelsTab2 and 3). PC gives every
+// set grass0_, whose 32 vertices are one strip of 15 blades
+static void SelectPlantModels(bool8 bPS2Visuals) {
+  RpAtomic **pPCModels = CPlantMgr::PC_PlantModelSlotTab[0];
+  const bool8 bPS2Models = bPS2Visuals && CPlantMgr::PC_PlantModelsTab2[0] &&
+                           CPlantMgr::PC_PlantModelsTab3[0];
+  CGrassRenderer::SetPlantModelsTab(PPPLANTBUF_MODEL_SET0,
+                                    bPS2Models ? CPlantMgr::PC_PlantModelsTab2
+                                               : pPCModels);
+  CGrassRenderer::SetPlantModelsTab(PPPLANTBUF_MODEL_SET1,
+                                    bPS2Models ? CPlantMgr::PC_PlantModelsTab3
+                                               : pPCModels);
+  CGrassRenderer::SetPlantModelsTab(PPPLANTBUF_MODEL_SET2,
+                                    bPS2Models ? CPlantMgr::PC_PlantModelsTab3
+                                               : pPCModels);
+  CGrassRenderer::SetPlantModelsTab(PPPLANTBUF_MODEL_SET3,
+                                    bPS2Models ? CPlantMgr::PC_PlantModelsTab3
+                                               : pPCModels);
+}
+
 // The light is scaled by 255 in each term, which cl factors out: written as one
 // product of the sum, it schedules the third colour's shr after the store of
 // the second
 void CPlantMgr::Render() {
   if (g_fx.GetFxQuality() == FX_QUALITY_LOW)
     return;
+
+  const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
+  SelectPlantModels(bPS2Visuals);
+  RwUInt32 cullMode = rwCULLMODECULLBACK; // the driver writes a RwUInt32
+  if (bPS2Visuals) {
+    // PS2 Visuals: the GS draws every triangle, whichever way it faces, so
+    // the PS2's plants show both sides of their blades; and the depth test
+    // strictly less, for the two draws of CGrassRenderer::DrawTriPlants' alpha
+    // test
+    RwRenderStateGet(rwRENDERSTATECULLMODE, &cullMode);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
+  }
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
@@ -394,6 +463,15 @@ void CPlantMgr::Render() {
             plant.color.red = (uint32)plant.color.red * light >> 8;
             plant.color.green = (uint32)plant.color.green * light >> 8;
             plant.color.blue = (uint32)plant.color.blue * light >> 8;
+            // PS2 Visuals (#5791): plus the ambient colour, at most 255
+            // (UpdateAmbientColor), as the PS2's
+            if (bPS2Visuals) {
+              plant.color.red = AddClamped(plant.color.red, m_AmbientColor.red);
+              plant.color.green =
+                  AddClamped(plant.color.green, m_AmbientColor.green);
+              plant.color.blue =
+                  AddClamped(plant.color.blue, m_AmbientColor.blue);
+            }
 
             plant.intensity = pPlantData->m_nIntensity;
             plant.intensity_var = pPlantData->m_nIntensityVar;
@@ -419,6 +497,10 @@ void CPlantMgr::Render() {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
                    (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  if (bPS2Visuals) {
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)(uintptr_t)cullMode);
+    RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+  }
 }
 
 static float _CalcDistanceSqrToEntity(CEntity *pEntity, const CVector &pos) {

@@ -105,6 +105,60 @@ static RpAtomic *copyAtomicGeometry(RpAtomic *pAtomic) {
   return pAtomic;
 }
 
+// PS2 Visuals (#5791): the PS2's grass meshes (its InstanceGrassMesh) take the
+// first 32 indices of the model's first mesh, a strip in the file, as 8 strips
+// of 4 vertices each: 8 quads, apart from each other. grass1_ to grass3_ are
+// laid out for that (as one strip, they'd join the quads with triangles of
+// their own). Here as 16 triangles, each quad's two in the strip's facing; the
+// copy is prelit and textured, as copyAtomicGeometry's
+#define GRASS_PS2_MESH_VERTICES 32 // the PS2's numGrassModelVertices
+#define GRASS_PS2_QUAD_VERTICES 4
+
+static bool8 copyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
+  RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
+  const RpMeshHeader *pHeader = pGeometry->mesh;
+  if (!pHeader || pHeader->numMeshes == 0)
+    return false;
+  const RpMesh *pMesh = (const RpMesh *)(pHeader + 1);
+  if (pMesh->numIndices < GRASS_PS2_MESH_VERTICES)
+    return false;
+
+  const int32 numVertices = pGeometry->numVertices;
+  const int32 numQuads = GRASS_PS2_MESH_VERTICES / GRASS_PS2_QUAD_VERTICES;
+  for (int32 i = 0; i < GRASS_PS2_MESH_VERTICES; i++)
+    if (pMesh->indices[i] >= numVertices)
+      return false;
+
+  RpGeometry *pNewGeometry = RpGeometryCreate(
+      numVertices, numQuads * 2, rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT);
+  if (!pNewGeometry)
+    return false;
+  memcpy(pNewGeometry->morphTarget->verts, pGeometry->morphTarget->verts,
+         numVertices * sizeof(RwV3d));
+  memcpy(pNewGeometry->texCoords[0], pGeometry->texCoords[0],
+         numVertices * sizeof(RwTexCoords));
+
+  RpTriangle *pNewTri = pNewGeometry->triangles;
+  for (int32 q = 0; q < numQuads; q++) {
+    const RxVertexIndex *pQuad = pMesh->indices + q * GRASS_PS2_QUAD_VERTICES;
+    RpGeometryTriangleSetVertexIndices(pNewGeometry, pNewTri, pQuad[0],
+                                       pQuad[1], pQuad[2]);
+    RpGeometryTriangleSetMaterial(pNewGeometry, pNewTri, pMesh->material);
+    pNewTri++;
+    RpGeometryTriangleSetVertexIndices(pNewGeometry, pNewTri, pQuad[1],
+                                       pQuad[3], pQuad[2]);
+    RpGeometryTriangleSetMaterial(pNewGeometry, pNewTri, pMesh->material);
+    pNewTri++;
+  }
+
+  RpGeometryUnlock(pNewGeometry);
+  pNewGeometry->flags |= rpGEOMETRYPOSITIONS;
+  RpAtomicSetGeometry(pAtomic, pNewGeometry, rpATOMICSAMEBOUNDINGSPHERE);
+  RpGeometryDestroy(pNewGeometry); // the atomic's reference keeps it
+
+  return true;
+}
+
 static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
   if (!(RpGeometryGetFlags(pGeometry) & rpGEOMETRYPRELIT))
     return false;
@@ -127,7 +181,11 @@ static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
 // CPlantMgr::Initialise passes ppAtomics and ppNames in ecx and eax. The
 // geometry keeps its prelit colours (set to white here) and drops its normals
 // and lighting, as the mask the original clears (0x30) says.
-static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames) {
+// PS2 Visuals (#5791): bPS2Quads makes the PS2's 8 quads of each model
+// (copyAtomicGeometryPS2Quads), and a model that doesn't load or doesn't fit
+// fails the set, where PC's would crash
+static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames,
+                               bool8 bPS2Quads = false) {
   char path[128];
   RwRGBA color = {0, 0, 0, 50};
 
@@ -135,10 +193,21 @@ static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames) {
     sprintf(path, "models\\grass\\%s", ppNames[i]);
 
     RpClump *pClump = ReadGrassClump(path);
+    if (bPS2Quads && !pClump)
+      return false;
     RpAtomic *pAtomic = GetFirstAtomic(pClump);
+    if (bPS2Quads && !pAtomic) {
+      RpClumpDestroy(pClump);
+      return false;
+    }
 
     SetFilterModeOnAtomicsTextures(pAtomic, rwFILTERMIPLINEAR);
-    copyAtomicGeometry(pAtomic);
+    if (!bPS2Quads)
+      copyAtomicGeometry(pAtomic);
+    else if (!copyAtomicGeometryPS2Quads(pAtomic)) {
+      RpClumpDestroy(pClump);
+      return false;
+    }
 
     RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
     RpGeometryLock(pGeometry, rpGEOMETRYLOCKALL);
@@ -447,6 +516,30 @@ bool8 CPlantMgr::Initialise() {
   PC_PlantModelSlotTab[1] = PC_PlantModelsTab1;
   PC_PlantModelSlotTab[2] = PC_PlantModelsTab0;
   PC_PlantModelSlotTab[3] = PC_PlantModelsTab1;
+
+  // PS2 Visuals (#5791): the sets the PS2 draws, grass2_ and grass3_ as its 8
+  // quads (CPlantMgr::Render's SelectPlantModels). If they don't load, PC's
+  // sets stay
+  const char *grass2[NUM_PLANT_MODELS_PER_SET] = {
+      "grass2_1.dff", "grass2_2.dff", "grass2_3.dff", "grass2_4.dff"};
+  const char *grass3[NUM_PLANT_MODELS_PER_SET] = {
+      "grass3_1.dff", "grass3_2.dff", "grass3_3.dff", "grass3_4.dff"};
+  if (!loadGrassModelSet(PC_PlantModelsTab2, grass2, true) ||
+      !loadGrassModelSet(PC_PlantModelsTab3, grass3, true)) {
+    for (int32 i = 0; i < NUM_PLANT_MODELS_PER_SET * 2; i++) {
+      RpAtomic *&pAtomic =
+          i < NUM_PLANT_MODELS_PER_SET
+              ? PC_PlantModelsTab2[i]
+              : PC_PlantModelsTab3[i - NUM_PLANT_MODELS_PER_SET];
+      if (!pAtomic)
+        continue;
+      RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
+      RpAtomicSetFrame(pAtomic, nullptr);
+      RwFrameDestroy(pFrame);
+      RpAtomicDestroy(pAtomic);
+      pAtomic = nullptr;
+    }
+  }
 
   CGrassRenderer::SetPlantModelsTab(0, PC_PlantModelSlotTab[0]);
   CGrassRenderer::SetPlantModelsTab(1, PC_PlantModelSlotTab[0]);
