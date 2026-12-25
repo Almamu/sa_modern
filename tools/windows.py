@@ -101,6 +101,7 @@ class Options:
         self.forced = []
         self.unsigned_char = False
         self.warnings = True
+        self.warning_level = "/W1"
         self.extra = []
 
 
@@ -126,7 +127,7 @@ class Toolchain:
 
     def command(self, source, target, options):
         line = [self.tools["cl"], "/nologo", "/c", "/O2", "/MT", "/Z7", "/EHsc", "/Gy", "/GF", "/fp:precise",
-                "/W1" if options.warnings else "/w", "/TP" if options.cpp else "/TC"]
+                options.warning_level if options.warnings else "/w", "/TP" if options.cpp else "/TC"]
         if options.unsigned_char:
             line.append("/J")
         line += [f"/D{define}" for define in options.defines]
@@ -192,8 +193,17 @@ def unit_options(toolchain, unit, extra_includes):
     options.includes = [path_of(folder) for folder in project.split_list(settings.get("AdditionalIncludeDirectories",
                                                                                          ""))] + extra_includes
     options.forced = [path_of(path) for path in project.split_list(settings.get("ForcedIncludeFiles", ""))]
-    if settings.get("WarningLevel") == "TurnOffAllWarnings":
+    # the project's warnings (#5854): its level (Level4: /W4), the ones it turns off (/wd) and the ones that are
+    # errors (/we), as MSBuild passes them
+    level = settings.get("WarningLevel", "Level1")
+    if level == "TurnOffAllWarnings":
         options.warnings = False
+    elif level.startswith("Level"):
+        options.warning_level = "/W" + level[len("Level"):]
+    for number in project.split_list(settings.get("DisableSpecificWarnings", "")):
+        options.extra.append(f"/wd{number}")
+    for number in project.split_list(settings.get("TreatSpecificWarningsAsErrors", "")):
+        options.extra.append(f"/we{number}")
     # the project's LanguageStandard (stdcpp17: /std:c++17) and ConformanceMode (false: /permissive), as MSBuild's
     if cpp and settings.get("LanguageStandard", "").startswith("stdcpp"):
         options.extra.append("/std:c++" + settings["LanguageStandard"][len("stdcpp"):])

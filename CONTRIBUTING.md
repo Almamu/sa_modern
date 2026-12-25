@@ -99,6 +99,24 @@ python3 tools/format.py            # formats src/ and port/ in place, or only th
 python3 tools/format.py --check    # the `format` job of gates: fails on a file that isn't formatted
 ```
 
+**Static analysis** (#5854). The `static-analysis` job of gates builds the x86-64 port with its warnings as errors
+(`-DGTASA_PORT_WERROR=ON`: `-Wall -Wextra -Wimplicit-fallthrough`, without `-Wmissing-braces`, `-Wunused-parameter` and
+`-Wmissing-field-initializers`, port/linux/CMakeLists.txt's `GTASA_WARNINGS`) and runs clang-tidy with the
+repository's `.clang-tidy` over what it compiled; the Windows exes are built at `/W4` with a list of warnings as
+errors (`ide/vs2025`'s projects). Both tools are pinned to 21.1.8, the nix shell's clang:
+
+```sh
+nix-shell nix/linux-port-shell.nix --arg x64 true --arg tidy true --run \
+  'cmake -S port/linux -B build/linux64 -DGTASA_PORT_ARCH=x86_64 -DGTASA_PORT_WERROR=ON && cmake --build build/linux64'
+nix-shell nix/linux-port-shell.nix --arg x64 true --arg tidy true --run 'python3 tools/tidy.py -p build/linux64'
+```
+
+A finding is fixed, not silenced: a bug the game's own files reach that a player can see or feel is reported as an
+issue and PC's behaviour kept, written out, with a comment naming the issue; one that only crashes or reads garbage is
+fixed and called out in the pull request. Where the code is right and a check can't see it (a path through data
+it can't follow), say why on the line above a `// NOLINTNEXTLINE(<check>)`. `.clang-tidy` lists what's left out
+and why; saved structures keep their layout (no enum size or member type changes, docs/saves.md).
+
 clang-format sorts the `#include`s of each block, a block being the lines between blank lines or comments. Where the
 order matters, give those includes a block of their own, with a blank line or a comment saying why, rather than
 turning the sort off: `<windows.h>` ahead of the other Windows headers, `<initguid.h>` ahead of the headers whose
