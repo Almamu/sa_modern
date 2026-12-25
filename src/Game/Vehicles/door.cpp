@@ -104,15 +104,21 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
 
   float fSin = CMaths::Sin(m_fAngle);
   float fCos = CMaths::Cos(m_fAngle);
-  // 0 for a door on DOOR_AXIS_Y (the aircraft canopies), which PC read
-  // uninitialised: no push from the motion (#5917)
   float fAngVel = 0.0f;
 
+  // PC had no DOOR_AXIS_Y case, so a door on Y (the Hunter's, Hydra's,
+  // Rustler's, Cropduster's and Shamal's canopies) read fAngVel uninitialised
+  // (#5917): it turns about Y as CMatrix::RotateY does, like the other two
   switch (m_nAxis) {
   case DOOR_AXIS_Z:
     vecDirn = CVector(fCos * vecDirn.x - fSin * vecDirn.y,
                       fSin * vecDirn.x + fCos * vecDirn.y, vecDirn.z);
     fAngVel = CrossProduct(vecAcceleration, vecDirn).z;
+    break;
+  case DOOR_AXIS_Y:
+    vecDirn = CVector(fCos * vecDirn.x + fSin * vecDirn.z, vecDirn.y,
+                      fCos * vecDirn.z - fSin * vecDirn.x);
+    fAngVel = CrossProduct(vecAcceleration, vecDirn).y;
     break;
   case DOOR_AXIS_X:
     vecDirn = CVector(vecDirn.x, fCos * vecDirn.y - fSin * vecDirn.z,
@@ -259,10 +265,14 @@ bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
     break;
   }
 
-  float fAngVel = 0.0f; // as in Process: 0 on DOOR_AXIS_Y (#5917)
+  // PC had no DOOR_AXIS_Y case here either (#5917): see Process
+  float fAngVel = 0.0f;
   switch (m_nAxis) {
   case DOOR_AXIS_Z:
     fAngVel = CrossProduct(vecAcceleration, vecDirection).z;
+    break;
+  case DOOR_AXIS_Y:
+    fAngVel = CrossProduct(vecAcceleration, vecDirection).y;
     break;
   case DOOR_AXIS_X:
     fAngVel = CrossProduct(vecAcceleration, vecDirection).x;
