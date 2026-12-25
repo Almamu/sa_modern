@@ -64,6 +64,12 @@ enum {
 #define GRASS_CLOSE_ALPHA_DIST 3.0f        // real name unknown
 #define GRASS_FAR_ALPHA_DIST 60.0f         // real name unknown
 #define GRASS_FAR_FADE_DIST 20.0f          // real name unknown
+// PS2 Visuals (#5791): the PS2's alpha distances (its CPlantMgr::Initialise's
+// SetPlantAlphaDistances(5, 78)). Its grass program fades each plant by
+// (far^2 - d^2) / (far^2 - close^2), clamped to 0-1 (PC_PlantsMgr.dsm,
+// GRASS_FADE): from 5 m out, gone at 78 m
+#define GRASS_PS2_CLOSE_ALPHA_DIST 5.0f
+#define GRASS_PS2_FAR_ALPHA_DIST 78.0f
 // #5777: how fast the plants thin out past PC's far distance with the grass
 // drawn further (DrawTriPlants): as the square, a plant's share of the screen,
 // the number of plants a pixel shows stays about PC's at its far distance. A

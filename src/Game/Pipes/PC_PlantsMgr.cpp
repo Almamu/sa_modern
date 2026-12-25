@@ -201,8 +201,12 @@ static void SetupRanges() {
   CPlantMgr::ms_fColEntityRange = CMaths::Max(
       PLANTMGR_COLENTITY_RANGE,
       CPlantMgr::ms_fLocTriRange + PLANTMGR_COLENTITY_MARGIN); // #5824
-  CGrassRenderer::SetCloseFarAlphaDist(GRASS_CLOSE_ALPHA_DIST,
-                                       GRASS_FAR_ALPHA_DIST * scale);
+  if (GetPS2Visuals()) // #5791: the PS2's 5 m and 78 m (DrawTriPlants)
+    CGrassRenderer::SetCloseFarAlphaDist(GRASS_PS2_CLOSE_ALPHA_DIST,
+                                         GRASS_PS2_FAR_ALPHA_DIST * scale);
+  else
+    CGrassRenderer::SetCloseFarAlphaDist(GRASS_CLOSE_ALPHA_DIST,
+                                         GRASS_FAR_ALPHA_DIST * scale);
   CGrassRenderer::SetFarFadeDist(GRASS_FAR_FADE_DIST * scale);
   CGrassRenderer::SetThinDist(scale > 1.0f ? GRASS_FAR_ALPHA_DIST : 0.0f);
 }

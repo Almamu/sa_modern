@@ -1065,7 +1065,9 @@ void CRenderer::RenderEverythingBarRoads() {
 
   // a stricter alpha test outdoors, and a looser one below with the micro uzi
   // (one-off references, no names known)
-  if (CGame::currArea == AREA_MAIN_MAP)
+  // PS2 Visuals (#5791): the PS2 keeps the alpha test as it was outdoors too,
+  // softer edges on cut-out foliage and fences
+  if (CGame::currArea == AREA_MAIN_MAP && !GetPS2Visuals())
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
 
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
