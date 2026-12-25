@@ -12,7 +12,8 @@
 //  viewer at infinity), and that light's
 //    ambient and diffuse (SHADERFLAG_PCSPECULAR).
 //  - PS2 Visuals' car effect passes (#5791, SHADERFLAG_PS2SHINE: both env map
-//  bits), which reuse the env map's uniforms.
+//  bits), which reuse the env map's uniforms, and its building colour
+//  (SHADERFLAG_PS2BUILDING), which reuses two of them.
 // The shader lines are RQES2ShaderBuilder.cpp's, under the same flags;
 // EmuShader::Select (ImplShader.cpp) sets the uniforms from here.
 #include "../rq/RQShader.h"
@@ -84,6 +85,31 @@ void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
 
 void emu_PS2ResetShinePass() { curShaderStateFlags &= ~SHADERFLAG_PS2SHINE; }
 
+// PS2 Visuals (#5791): the PS2's building colour in the env map's uniforms
+// (never drawn with an env map: the PS2's is a pass of its own): PCEnvU the
+// ambient term and the colour's largest value, PCEnvV the material's colour
+// (RQES2ShaderBuilder.cpp's PS2BUILDING lines)
+void emu_PS2SetBuilding(const float *ambient, const float *matColour,
+                        float limit) {
+  curShaderStateFlags |= SHADERFLAG_PS2BUILDING;
+  for (int i = 0; i < 3; i++)
+    envU[i] = ambient[i];
+  envU[3] = limit;
+  for (int i = 0; i < 4; i++)
+    envV[i] = matColour[i];
+}
+
+void emu_PS2ResetBuilding() {
+  curShaderStateFlags &= ~SHADERFLAG_PS2BUILDING;
+  // the env map's defaults back (D3D9's identity transform)
+  const float u[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+  const float v[4] = {0.0f, 1.0f, 0.0f, 0.0f};
+  for (int i = 0; i < 4; i++) {
+    envU[i] = u[i];
+    envV[i] = v[i];
+  }
+}
+
 void emu_PCSetSpecular(const float *directionToLight, const float *color,
                        float lightAmbient, float lightDiffuse, float power) {
   curShaderStateFlags |= SHADERFLAG_PCSPECULAR;
@@ -100,6 +126,11 @@ void emu_PCSetSpecular(const float *directionToLight, const float *color,
 void emu_PCResetSpecular() { curShaderStateFlags &= ~SHADERFLAG_PCSPECULAR; }
 
 void emu_PCApplyShaderConstants(RQShader *shader, unsigned int programFlags) {
+  if (programFlags & SHADERFLAG_PS2BUILDING) {
+    shader->SetVectorConstant(SCV_PCEnvU, envU, 4);
+    shader->SetVectorConstant(SCV_PCEnvV, envV, 4);
+  }
+
   if (programFlags & SHADERFLAG_PCENVMAPS) {
     shader->SetVectorConstant(SCV_PCEnvU, envU, 4);
     shader->SetVectorConstant(SCV_PCEnvV, envV, 4);

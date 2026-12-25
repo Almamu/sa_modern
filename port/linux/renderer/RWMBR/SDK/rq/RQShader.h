@@ -69,6 +69,12 @@
 #define SHADERFLAG_TEXMATRIX                                                   \
   0x2000000 // texture coordinates through the texture matrix
 #define SHADERFLAG_GAMMA 0x4000000 // brighten the output by half (emu_GammaSet)
+// PS2 Visuals (#5791): GAMMA's bit, which nothing on PC sets, for the PS2's
+// building colour (src/Game/Pipes/BuildingLightingPS2.h,
+// gl2toes2/ImplPCPipes.cpp's emu_PS2SetBuilding): unlit, the vertex colour kept
+// under 230/255, times the material's colour (PCEnvV), plus the ambient term
+// (PCEnvU.xyz), at most PCEnvU.w, and the texture times it (up to 2)
+#define SHADERFLAG_PS2BUILDING SHADERFLAG_GAMMA
 // PC: PC's custom pipelines' D3D9 texture stage 1 and their specular light
 // (#4451, gl2toes2/ImplPCPipes.cpp)
 #define SHADERFLAG_PCENVMAP                                                    \
