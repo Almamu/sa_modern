@@ -1274,12 +1274,6 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
 
   RenderOrderedList(m_alphaReallyDrawLastList);
 
-  // #5749: this list's translucent texels (RenderEntity defers them as the
-  // sorted list's) in this frame, under this list's fog. Left for the next
-  // frame's RenderAlphaEdges, they were drawn a frame late, fogged, through
-  // pointers to entities that may have gone by then
-  CRenderer::RenderAlphaEdges();
-
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 }
 

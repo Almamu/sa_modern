@@ -13,17 +13,22 @@ rows, under the PS2 Visuals row (#5855, off by default). A draft for the user to
   disassembly: `m_CurrentColours + 0x48`, the PS2's fog start). The issue's row had it backwards. PC fogs no particle
   here: the fog is already off by `g_fx.Render` (RenderReallyDrawLastObjects turns it off). So the change is that smoke
   and dust fade into the fog in those weathers.
-- **Dirt texture generation** (`CCarFXRenderer::InitialiseDirtTexture`): a second set of 16 textures, picked under PS2
-  Visuals. Each is the grunge brightened by 64 a channel (clamped), blended toward white by (15 - level) / 15, from the
-  PS2's own code (FileLoader_overlay.cpp, 16 palettes). PC's level i is i / 16 grunge and the rest white. The PS2's and
-  PC's `vehiclegrunge256` have the same colours (mean 231.9 both: the PS2's PAL4 palette against PC's 888 pixels), so
-  the +64 is a deliberate lighter dirt, not a texture difference.
-- **Fix, both styles (#5749):** `RenderEntity` defers a near draw-last entity's translucent texels to
-  `CRenderer::RenderAlphaEdges`, but the draw-last list comes after the frame's last `RenderAlphaEdges`. So those texels
-  were drawn in the next frame, fogged, through entity pointers kept over a frame. `RenderReallyDrawLastObjects` now
-  draws them itself.
+- **Fix, both styles (#5749), split out as #5952:** a near draw-last entity's translucent texels were drawn in the
+  next frame. That's what left the near polytunnels' plastic fogged under PS2 Visuals, so this row's look needs #5952.
 
 **Decided, not ported:**
+- **Dirt texture generation: nothing to change.** The PS2's code builds 16 palettes from the grunge brightened by 64,
+  and the first push ported that (levels blended toward white by (15 - level) / 15). The user saw the PS2 Visuals car
+  almost clean where PCSX2's had as much grime as PC's. Rechecked in the running game:
+  - The palette in memory (`gDirtTexture`'s raster, 0x12EBB50 in that session) is the code's: banks of
+    [lighter 0-7, darker 0-7, lighter 8-15, darker 8-15], darkest entry 0x40, the brightened black.
+  - But the GS's CLUT offset (TEX0.CSA = dirt level) on that 8-bit texture doesn't give the slices that layout
+    suggests. PCSX2's sill darkens smoothly with the level: 0, 4, 8, 12 and 15 measured, no odd/even steps.
+  - It darkens as much as PC's: the sill's mean at level 8 / level 0 is 0.935 on the PS2 and 0.942 on PC, and at
+    level 15 / level 0 it's 0.893 against 0.892.
+  So the PS2 shows PC's dirt, and the port keeps PC's textures. The dirt level was read back as the one set (15) on
+  both sides.
+
 - **MatFX env-map blend, env UV generation, bump-map pass:** nothing the PS2 shows uses RenderWare's generic MatFX.
   `CAtomicModelInfo::SetAtomic` / `SetAtomicPipeCB` on the PS2 give every atomic that isn't a building, vehicle or CCPC
   one `SetDefaultAtomicPipeline` (no MatFX; skinned ones keep theirs, and no ped has MatFX). PC's generic-MatFX objects
