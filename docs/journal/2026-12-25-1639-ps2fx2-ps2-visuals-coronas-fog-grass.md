@@ -19,8 +19,6 @@ The rest of #5791's "Post effects, shadows, coronas, clouds and water" section, 
   (far^2 - d^2) / (far^2 - close^2) clamped to 0-1, d its own 3D distance; a triangle goes once all of it is past
   the far distance. PC's near limit (1 m) stays: "Grass near cull" is another row.
 - **Water** (`FindWaveMultiplierFromDistToCam`): the waves scale by max(0, 1 - (d / 48)^2), d across the ground.
-- **Bright lights** (`CBrightLights::RegisterOne`): culled and faded by the true distance, not divided by the LOD
-  multiplier.
 - **Renderer:** the main map's alpha test ref 140 isn't set.
 - **Physical:** `GetLightingFromCol` takes the ambient after the brightness setting.
 
@@ -41,7 +39,11 @@ The rest of #5791's "Post effects, shadows, coronas, clouds and water" section, 
   write is `false` (CutsceneMgr_overlay.cpp); the decompilation is whole (no asm left). So `CreateCutsceneObject` never
   gives an object a `CCutsceneShadow`, `StoreCutsceneShadow` is never reached, and every cutscene ped gets
   `StoreVisiblePedShadow`, the round blob. "Shadows: cutscene shadow store parameters" changes nothing a PS2 shows: not
-  done, and asked of the user (on PC a cutscene ped has a real-time shadow at Visual FX Quality Very High).
+  done. The user's decision (2026-12-25): match the PS2 only where its look was deliberate; a lower-quality result is
+  most likely the PS2's hardware, so PS2 Visuals keeps PC's real-time cutscene shadows, and both shadow rows stay
+  unported ("not ported: hardware limitation" in #5791).
+- **Bright lights: draw distance, not ported** under the same rule: the PS2's fixed 60 m only cuts the range, where
+  PC's follows the Draw Distance. It was in the first push and is reverted.
 - **The world filter does nothing visible.** PCSX2 frames with `gWorldFilterEnabled` (0x6685DC) 1 and 0, the same
   camera: 570 of 327,680 pixels differ, a one-pixel fringe along the sky's edges (the sky is drawn over itself
   stretched by one pixel of 640, Z-tested to the far plane the pre-pass writes) and CJ's breathing. At PC's
@@ -65,5 +67,9 @@ The rest of #5791's "Post effects, shadows, coronas, clouds and water" section, 
 - The ambient row shows only with the brightness lowered (at the default 256 both ambients are equal), and then mixed
   with #5855's time cycle, so it has no picture of its own.
 
-**Next.** The user's answer on the cutscene shadows. The other sections of #5791 (vehicles, buildings, grass textures,
+- **1:1 PS2 references** (the user's follow-up): PCSX2's Vulkan renderer at 3x internal resolution (2048x1536 from the
+  PAL frame), brought to 1440x1080; the port's columns at 1440x1080 from the camera position and forward the PS2 had
+  just before its shot (read back over PINE), FOV 70 in both.
+
+**Next.** The other sections of #5791 (vehicles, buildings, grass textures,
 particles).
