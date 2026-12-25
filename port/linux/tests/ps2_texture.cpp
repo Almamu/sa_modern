@@ -17,6 +17,9 @@
 #include <string>
 #include <vector>
 
+// the compat header's rename: the test reads the disc's file itself
+#undef fopen
+
 namespace {
 
 int failures = 0;

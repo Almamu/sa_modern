@@ -209,7 +209,9 @@ void Search() {
     // a known folder that isn't there isn't worth a line: only the one sa.ini
     // names, or one that's there but wrong
     if (given || Exists(Join(folder, "SYSTEM.CNF"))) {
-      status = folder + ": " + why;
+      status = folder;
+      status += ": ";
+      status += why;
       PortLogWarn("PS2 disc: %s isn't used: %s\n", folder.c_str(), why.c_str());
     }
   }
