@@ -24,23 +24,23 @@
 // Pools.h's inlines, which read them all, would decide it. Android has none on
 // them; the `= NULL`s stand for what the PC binary shows and neither binary can
 // spell out.
-CPtrNodeSingleLinkPool *CPools::ms_pPtrNodeSingleLinkPool = NULL;
-CPtrNodeDoubleLinkPool *CPools::ms_pPtrNodeDoubleLinkPool = NULL;
-CEntryInfoNodePool *CPools::ms_pEntryInfoNodePool = NULL;
-CPedPool *CPools::ms_pPedPool = NULL;
-CVehiclePool *CPools::ms_pVehiclePool = NULL;
-CBuildingPool *CPools::ms_pBuildingPool = NULL;
-CObjectPool *CPools::ms_pObjectPool = NULL;
-CDummyPool *CPools::ms_pDummyPool = NULL;
-CColModelPool *CPools::ms_pColModelPool = NULL;
-CTaskPool *CPools::ms_pTaskPool = NULL;
-CEventPool *CPools::ms_pEventPool = NULL;
-CPointRoutePool *CPools::ms_pPointRoutePool = NULL;
-CPatrolRoutePool *CPools::ms_pPatrolRoutePool = NULL;
-CNodeRoutePool *CPools::ms_pNodeRoutePool = NULL;
-CTaskAllocatorPool *CPools::ms_pTaskAllocatorPool = NULL;
-CPedIntelligencePool *CPools::ms_pPedIntelligencePool = NULL;
-CPedAttractorPool *CPools::ms_pPedAttractorPool = NULL;
+CPtrNodeSingleLinkPool *CPools::ms_pPtrNodeSingleLinkPool = nullptr;
+CPtrNodeDoubleLinkPool *CPools::ms_pPtrNodeDoubleLinkPool = nullptr;
+CEntryInfoNodePool *CPools::ms_pEntryInfoNodePool = nullptr;
+CPedPool *CPools::ms_pPedPool = nullptr;
+CVehiclePool *CPools::ms_pVehiclePool = nullptr;
+CBuildingPool *CPools::ms_pBuildingPool = nullptr;
+CObjectPool *CPools::ms_pObjectPool = nullptr;
+CDummyPool *CPools::ms_pDummyPool = nullptr;
+CColModelPool *CPools::ms_pColModelPool = nullptr;
+CTaskPool *CPools::ms_pTaskPool = nullptr;
+CEventPool *CPools::ms_pEventPool = nullptr;
+CPointRoutePool *CPools::ms_pPointRoutePool = nullptr;
+CPatrolRoutePool *CPools::ms_pPatrolRoutePool = nullptr;
+CNodeRoutePool *CPools::ms_pNodeRoutePool = nullptr;
+CTaskAllocatorPool *CPools::ms_pTaskAllocatorPool = nullptr;
+CPedIntelligencePool *CPools::ms_pPedIntelligencePool = nullptr;
+CPedAttractorPool *CPools::ms_pPedAttractorPool = nullptr;
 
 // In Android's order: with Initialise first, cl writes the CPool copies class
 // by class in Initialise's order, as the original's object has them
@@ -145,9 +145,9 @@ void CPools::MakeSureSlotInObjectPoolIsEmpty(Int32 Slot) {
       memcpy((void *)pNewObject, (void *)pOldObject,
              CObjectPool::GetStorageSize());
       CWorld::Add(pNewObject);
-      pOldObject->m_pRwObject = NULL;
+      pOldObject->m_pRwObject = nullptr;
       delete pOldObject;
-      pNewObject->pReferences = NULL;
+      pNewObject->pReferences = nullptr;
     }
   }
 }

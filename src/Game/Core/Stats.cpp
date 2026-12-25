@@ -1034,7 +1034,7 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
   int32 inum1, inum2;
   float fnum1, fnum2;
 
-  if (TEXT == NULL)
+  if (TEXT == nullptr)
     return;
 
   gString2[0] = '\0';
@@ -1050,7 +1050,7 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
     break;
   }
   default:
-    if (NumberPtr2 != NULL) {
+    if (NumberPtr2 != nullptr) {
       switch (bNumberIsFloat) {
       case NUMBER_IS_INT:
         inum1 = *(Int32 *)NumberPtr;
@@ -1071,7 +1071,7 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
                 GxtCharToAscii(TheText.Get("FEST_OO"), 0), fnum2);
         break;
       }
-    } else if (NumberPtr != NULL) {
+    } else if (NumberPtr != nullptr) {
       switch (bNumberIsFloat) {
       case NUMBER_IS_INT:
         inum1 = *(Int32 *)NumberPtr;
@@ -1383,7 +1383,7 @@ void CStats::LoadStatUpdateConditions() {
   TotalNumStatMessages = 0;
   c = 0;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine != '#' && *pLine != '\0') {
       sscanf(pLine, "%d %79s %8s %f %7s", &num, name, cond, &value, textid);
 
@@ -1417,7 +1417,7 @@ void CStats::LoadActionReactionStats() {
   CFileMgr::SetDir("");
   fid = CFileMgr::OpenFile("DATA\\AR_STATS.DAT", "rb");
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
     sscanf(pLine, "%d %79s %f", &num, name, &value);
@@ -1766,7 +1766,7 @@ static TweakFloat DRIVING_FAST_STAT_SPEED = 0.8f;
 static TweakFloat DRIVING_FAST_STAT_RATE = 1.5f;
 
 void CStats::UpdateStatsWhenDriving(CVehicle *pVehicle) {
-  CAutomobile *pCar = NULL;
+  CAutomobile *pCar = nullptr;
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
     pCar = (CAutomobile *)pVehicle;
 

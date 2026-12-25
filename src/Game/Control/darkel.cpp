@@ -270,7 +270,7 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit,
   pStartMessage = pArgStartMessage;
 
   if (pStartMessage == (GxtChar *)TheText.Get("PAGE_00")) {
-    pStartMessage = NULL;
+    pStartMessage = nullptr;
     bProperKillFrenzy = true;
   } else {
     bProperKillFrenzy = false;
@@ -622,7 +622,7 @@ void CDarkel::Update() {
 }
 
 void CDarkel::ResetOnPlayerDeath() {
-  CHud::SetHelpMessage(NULL, true, false, false);
+  CHud::SetHelpMessage(nullptr, true, false, false);
 
   if (Status == DARKSTAT_FRENZYONGOING || Status == DARKSTAT_2PFRENZYONGOING) {
     Status = DARKSTAT_FRENZYFAILED;

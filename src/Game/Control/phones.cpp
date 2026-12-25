@@ -69,7 +69,7 @@ void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData) {
     CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject,
                                  ANIM_STD_PED, ANIM_STD_PHONE_TALK, 8.0f);
 
-  pCallBackPed = NULL;
+  pCallBackPed = nullptr;
 }
 
 void PhonePutDownCB(CAnimBlendAssociation *pAnim, void *pData) {
@@ -210,9 +210,9 @@ void CPhoneInfo::Initialise() {
   Int32 i;
 
   bDisplayingPhoneMessage = false;
-  pPhoneDisplayingMessages = NULL;
+  pPhoneDisplayingMessages = nullptr;
   bPickingUpPhone = false;
-  pCallBackPed = NULL;
+  pCallBackPed = nullptr;
 
   nNumPhones = 0;
   nNumScriptPhones = 0;
@@ -276,7 +276,7 @@ void CPhoneInfo::Update() {
     TheCamera.SetWideScreenOff();
 
     bDisplayingPhoneMessage = false;
-    pPhoneDisplayingMessages = NULL;
+    pPhoneDisplayingMessages = nullptr;
 
     pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject,
                                            ANIM_STD_PHONE_TALK);

@@ -470,7 +470,7 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
       iTargetDoor =
           CCarEnterExit::ComputeTargetDoorToEnterAsPassenger(*pVehicle, iSeat);
     pPed->GetPedIntelligence()->FlushImmediately(false);
-    CTaskSimpleCarSetPedInAsPassenger task(pVehicle, iTargetDoor, NULL);
+    CTaskSimpleCarSetPedInAsPassenger task(pVehicle, iTargetDoor, nullptr);
     task.SetIsWarpingPedIntoCar();
     task.ProcessPed(pPed);
     return 0;
@@ -480,7 +480,7 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     LatestCmpFlagResult = FALSE;
     if (ScriptParams[1] < pVehicle->m_nMaxPassengers) {
-      if (pVehicle->pPassengers[ScriptParams[1]] == NULL)
+      if (pVehicle->pPassengers[ScriptParams[1]] == nullptr)
         LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -1097,7 +1097,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     }
     ScriptParams[0] = CPickups::GenerateNewOne(
         CVector(NewX, NewY, NewZ), MI_PICKUP_REVENUE, PICKUP_ASSET_REVENUE,
-        ScriptParams[3], ScriptParams[4], false, NULL);
+        ScriptParams[3], ScriptParams[4], false, nullptr);
     StoreParameters(1);
     return 0;
   case COMMAND_IS_CHAR_IN_ANY_BOAT:

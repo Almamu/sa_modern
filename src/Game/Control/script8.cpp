@@ -215,8 +215,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
 
       CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, origin,
                              CVector(0.0f, 0.0f, 0.0f), 5.0f, 1.0f, 0.8f, 0.0f,
-                             CPointLights::FOGEFF_OFF, false, NULL);
-      g_fx.TriggerGunshot(NULL, origin, shotDir, true);
+                             CPointLights::FOGEFF_OFF, false, nullptr);
+      g_fx.TriggerGunshot(nullptr, origin, shotDir, true);
     }
     return 0;
   case COMMAND_GET_PROGRESS_PERCENTAGE:
@@ -708,7 +708,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     if (iPedID != -1) {
       pPed = CPools::GetPedPool().GetAt(iPedID);
       g_ikChainMan.LookAt("COMMAND_TASK_LOOK_AT_CHAR", pPed, pOtherPed, iTime,
-                          BONETAG_HEAD, NULL, false, LOOK_AT_DEFAULT_SPEED,
+                          BONETAG_HEAD, nullptr, false, LOOK_AT_DEFAULT_SPEED,
                           LOOK_AT_DEFAULT_BLEND_TIME, 6, true);
     } else {
       RwV3d offset = {0.0f, 0.0f, 0.0f};
@@ -740,7 +740,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     if (iPedID != -1) {
       pPed = CPools::GetPedPool().GetAt(iPedID);
       g_ikChainMan.LookAt("COMMAND_TASK_LOOK_AT_VEHICLE", pPed, pVehicle, iTime,
-                          -1, NULL, false, LOOK_AT_DEFAULT_SPEED,
+                          -1, nullptr, false, LOOK_AT_DEFAULT_SPEED,
                           LOOK_AT_DEFAULT_BLEND_TIME, 6, true);
     } else {
       RwV3d offset = {0.0f, 0.0f, 0.0f};
@@ -957,7 +957,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     const int iPedID = ScriptParams[0];
     const int iVehicleID = ScriptParams[1];
 
-    pVehicle = NULL;
+    pVehicle = nullptr;
     if (iVehicleID >= 0)
       pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
 
@@ -993,7 +993,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     const float fSpeed = *(float *)&ScriptParams[2];
     const int iDrivingStyle = ScriptParams[3];
 
-    pVehicle = NULL;
+    pVehicle = nullptr;
     if (iVehicleID >= 0)
       pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
 
@@ -1308,7 +1308,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CVector vTarget(x, y, z);
     const int iMoveState = ScriptParams[4];
     const int iVehicleID = ScriptParams[5];
-    pVehicle = NULL;
+    pVehicle = nullptr;
     if (iVehicleID >= 0)
       pVehicle = CPools::GetVehiclePool().GetAt(iVehicleID);
     pTask = new CTaskComplexGoToPointAnyMeans(
@@ -1636,7 +1636,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
       pPed->SetCharCreatedBy(MISSION_CHAR);
       pPed->m_nPedFlags.bAllowMedicsToReviveMe = false;
       const C2dEffect &effect = CScripted2dEffects::ms_effects[iAttractorID];
-      CPedAttractorPedPlacer::PlacePedAtEffect(effect, NULL, pPed, 0.01f);
+      CPedAttractorPedPlacer::PlacePedAtEffect(effect, nullptr, pPed, 0.01f);
       TempCoors = pPed->GetPosition();
       CTheScripts::ClearSpaceForMissionEntity(TempCoors, pPed);
       if (IsThisAMissionScript)
@@ -1669,7 +1669,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
             false);
         break;
       }
-      CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, NULL);
+      CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, nullptr);
       CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
       CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
       // -1 when the table is full: PC wrote the record before the array (#4427,
@@ -1841,7 +1841,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
       CPed *pLeader =
           CPedGroups::ms_groups[iGroupID].GetGroupMembership()->GetLeader();
       if (pLeader) {
-        CVehicle *pVeh = NULL;
+        CVehicle *pVeh = nullptr;
         if (pLeader->m_nPedFlags.bInVehicle && pLeader->m_pMyVehicle) {
           pVeh = pLeader->m_pMyVehicle;
         } else {
@@ -1856,7 +1856,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
           bool bHasSpareSeat = false;
           int i;
           for (i = 0; i < pVeh->m_nMaxPassengers; i++) {
-            if (pVeh->pPassengers[i] == NULL) {
+            if (pVeh->pPassengers[i] == nullptr) {
               bHasSpareSeat = true;
               break;
             }
@@ -1877,7 +1877,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
               if (!pPed->m_nPedFlags.bHasGroupDriveTask) {
                 pPed->m_nPedFlags.bHasGroupDriveTask = true;
                 CTaskComplexSequence taskSequence;
-                taskSequence.AddTask(new CTaskSimpleCarDrive(pVeh, NULL, true));
+                taskSequence.AddTask(
+                    new CTaskSimpleCarDrive(pVeh, nullptr, true));
                 const CTask *pTaskDefault = CPedGroups::ms_groups[iGroupID]
                                                 .GetGroupIntelligence()
                                                 ->GetTaskDefault(pPed);
@@ -1950,8 +1951,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     const int iPedID = ScriptParams[0];
     const int iTargetPedID = ScriptParams[1];
     pSecondPed = CPools::GetPedPool().GetAt(iTargetPedID);
-    pTask = new CTaskSimpleGunControl(pSecondPed, NULL, NULL, FTASK_AIM, 1,
-                                      ScriptParams[2]);
+    pTask = new CTaskSimpleGunControl(pSecondPed, nullptr, nullptr, FTASK_AIM,
+                                      1, ScriptParams[2]);
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
   }

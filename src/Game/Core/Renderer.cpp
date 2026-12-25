@@ -461,14 +461,14 @@ static void CheckFadeInCut() {
 static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
   if (GetFogSetting(ChosenFogFadeInMs, "FogFadeInMs", FOG_FADE_IN_MS_DEFAULT,
                     FOG_FADE_IN_MS_MAX) == 0)
-    return NULL;
+    return nullptr;
   EntityFadeIn *pFadeIn;
   int32 index, reference;
   if (pEntity->GetIsTypeBuilding()) {
     CBuildingPool &pool = CPools::GetBuildingPool();
     if (!pool.IsValidPtr((CBuilding *)pEntity))
-      return NULL;
-    if (gaBuildingFadeIns == NULL)
+      return nullptr;
+    if (gaBuildingFadeIns == nullptr)
       gaBuildingFadeIns = new EntityFadeIn[pool.GetSize()]();
     index = pool.GetJustIndex((CBuilding *)pEntity);
     reference = pool.GetReference(index);
@@ -476,8 +476,8 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
   } else if (pEntity->GetIsTypeObject()) {
     CObjectPool &pool = CPools::GetObjectPool();
     if (!pool.IsValidPtr((CObject *)pEntity))
-      return NULL;
-    if (gaObjectFadeIns == NULL)
+      return nullptr;
+    if (gaObjectFadeIns == nullptr)
       gaObjectFadeIns = new EntityFadeIn[pool.GetSize()]();
     index = pool.GetJustIndex((CObject *)pEntity);
     reference = pool.GetReference(index);
@@ -485,14 +485,14 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
   } else if (pEntity->GetIsTypeDummy()) {
     CDummyPool &pool = CPools::GetDummyPool();
     if (!pool.IsValidPtr((CDummy *)pEntity))
-      return NULL;
-    if (gaDummyFadeIns == NULL)
+      return nullptr;
+    if (gaDummyFadeIns == nullptr)
       gaDummyFadeIns = new EntityFadeIn[pool.GetSize()]();
     index = pool.GetJustIndex((CDummy *)pEntity);
     reference = pool.GetReference(index);
     pFadeIn = &gaDummyFadeIns[index];
   } else
-    return NULL;
+    return nullptr;
   if (pFadeIn->reference != reference) {
     memset(pFadeIn, 0, sizeof(*pFadeIn));
     pFadeIn->reference = (uint8)reference;
@@ -519,7 +519,7 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
 void CRenderer::TakeEntityFadeIn(CEntity *pFrom, CEntity *pTo) {
   EntityFadeIn *pFrom_ = FindEntityFadeIn(pFrom);
   EntityFadeIn *pTo_ = FindEntityFadeIn(pTo);
-  if (pFrom_ == NULL || pTo_ == NULL)
+  if (pFrom_ == nullptr || pTo_ == nullptr)
     return;
   uint8 reference = pTo_->reference;
   *pTo_ = *pFrom_;
@@ -530,7 +530,7 @@ void CRenderer::TakeEntityFadeIn(CEntity *pFrom, CEntity *pTo) {
 // its model not loaded
 void CRenderer::MarkEntityOutOfRange(CEntity *pEntity) {
   EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
-  if (pFadeIn == NULL)
+  if (pFadeIn == nullptr)
     return;
   pFadeIn->outTime = CTimer::GetTimeInMilliseconds();
   pFadeIn->outFrame = CTimer::m_FrameCounter;
@@ -545,7 +545,7 @@ void CRenderer::MarkEntityOutOfRange(CEntity *pEntity) {
 // its LOD's place, so the LOD stays drawn, opaque, behind it until it's whole
 int32 CRenderer::UpdateEntityFadeIn(CEntity *pEntity) {
   EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
-  if (pFadeIn == NULL)
+  if (pFadeIn == nullptr)
     return MI_ALPHA_OPAQUE;
   if (pFadeIn->bDrawn && pFadeIn->drawnFrame == CTimer::m_FrameCounter)
     return pFadeIn->alpha;
@@ -588,7 +588,7 @@ int32 CRenderer::UpdateEntityFadeIn(CEntity *pEntity) {
 // frame; MI_ALPHA_OPAQUE when it has none
 int32 CRenderer::GetEntityFadeInAlpha(CEntity *pEntity) {
   EntityFadeIn *pFadeIn = FindEntityFadeIn(pEntity);
-  if (pFadeIn == NULL || !pFadeIn->bDrawn ||
+  if (pFadeIn == nullptr || !pFadeIn->bDrawn ||
       pFadeIn->drawnFrame != CTimer::m_FrameCounter)
     return MI_ALPHA_OPAQUE;
   return pFadeIn->alpha;
@@ -854,7 +854,7 @@ static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
       format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
       format == rwRASTERFORMAT8888) {
     *(bool *)pData = true;
-    return NULL;
+    return nullptr;
   }
   return pMaterial;
 }
@@ -881,7 +881,7 @@ static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
         pEntity->GetIsTypeObject()))
     return false;
   RwObject *pRwObject = pEntity->GetRwObject();
-  if (pRwObject == NULL || RwObjectGetType(pRwObject) != rpATOMIC ||
+  if (pRwObject == nullptr || RwObjectGetType(pRwObject) != rpATOMIC ||
       pEntity->m_nFlags.bHasRoadsignText || CTagManager::IsTag(pEntity) ||
       pEntity->GetModelIndex() == MODEL_JELLYFISH ||
       pEntity->GetModelIndex() == MODEL_JELLYFISH01 ||
@@ -1162,7 +1162,7 @@ void CRenderer::RenderFirstPersonVehicle() {
     RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 
     if (bDontDrawWindows == true)
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
   }
 }
 
@@ -1225,8 +1225,8 @@ bool CEntity::SetupLighting() {
     ActivateDirectional();
     // libGTASA's rows put the call alone on LightMult's line (1028:24) and the
     // product in the argument (1029:49)
-    float LightMult =
-        CPointLights::GenerateLightsAffectingObject(&GetPosition(), NULL, this);
+    float LightMult = CPointLights::GenerateLightsAffectingObject(
+        &GetPosition(), nullptr, this);
     SetLightColoursForPedsCarsAndObjects(LightMult * 0.5f);
     return true;
   }
@@ -1348,7 +1348,7 @@ void CRenderer::ScanWorld() {
   RwFrame *pFrame = RwCameraGetFrame((RwCamera *)TheCamera);
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
 
-  m_pFirstPersonVehicle = NULL;
+  m_pFirstPersonVehicle = nullptr;
 
   CVisibilityPlugins::InitAlphaEntityList();
 
@@ -1492,7 +1492,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
       return ENTITY_INVISIBLE;
   }
 
-  if (pLod == NULL) {
+  if (pLod == nullptr) {
     float lodDistUnscaled =
         CMaths::Min(pModelInfo->GetLodDistanceUnscaled(), lodDist);
     if (lodDistUnscaled > 150.0f)
@@ -1505,7 +1505,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
   // #5782: with DrawDistanceToFog, a fade over FogFadePercent of the range
   fadeDist = GetMapEntityFadeLength(lodDist, fadeDist);
 
-  if (pRwObject == NULL) {
+  if (pRwObject == nullptr) {
     // #5782: not loaded, so it fades in once it is (FogFadeInMs)
     MarkEntityOutOfRange(pEntity);
     if (pLod && pLod->GetNumLodChildren() > 1 &&
@@ -1514,9 +1514,9 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
       return ENTITY_STREAM_MODEL;
     }
   } else if (dist + fadeDist - LOD_FADE_LENGTH < lodDist) {
-    if (pEntity->GetRwObject() == NULL) {
+    if (pEntity->GetRwObject() == nullptr) {
       pEntity->CreateRwObject();
-      if (pEntity->GetRwObject() == NULL)
+      if (pEntity->GetRwObject() == nullptr)
         return ENTITY_INVISIBLE;
     }
     if (!pEntity->m_nFlags.bIsVisible)
@@ -1552,9 +1552,9 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
     return ENTITY_INVISIBLE;
 
   if (pRwObject && dist - LOD_FADE_LENGTH < lodDist) {
-    if (pEntity->GetRwObject() == NULL) {
+    if (pEntity->GetRwObject() == nullptr) {
       pEntity->CreateRwObject();
-      if (pEntity->GetRwObject() == NULL)
+      if (pEntity->GetRwObject() == nullptr)
         return ENTITY_INVISIBLE;
     }
     if (!pEntity->m_nFlags.bIsVisible)
@@ -1586,7 +1586,7 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
 
   if (dist - (LOD_FADE_LENGTH + (LOD_FADE_LENGTH + 10.0f)) < lodDist &&
       doStream && pEntity->m_nFlags.bIsVisible) {
-    if (pEntity->GetRwObject() == NULL)
+    if (pEntity->GetRwObject() == nullptr)
       pEntity->CreateRwObject();
     return ENTITY_STREAM_MODEL;
   }
@@ -1614,7 +1614,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
       return ENTITY_INVISIBLE;
   }
 
-  if (pAtomicModelInfo == NULL) {
+  if (pAtomicModelInfo == nullptr) {
     if (pModelInfo->GetModelType() != MI_TYPE_CLUMP &&
         pModelInfo->GetModelType() != MI_TYPE_WEAPON) {
       if (FindPlayerVehicle() == pEntity) {
@@ -1648,7 +1648,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
         }
       }
 
-      if (pEntity->GetRwObject() == NULL)
+      if (pEntity->GetRwObject() == nullptr)
         return ENTITY_INVISIBLE;
       if (!pEntity->m_nFlags.bIsVisible &&
           !(CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE &&
@@ -1684,7 +1684,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
         pModelInfo->SetAlpha(MI_ALPHA_OPAQUE);
     }
   } else if (pEntity->m_nFlags.bDontStream) {
-    if (pEntity->GetRwObject() == NULL)
+    if (pEntity->GetRwObject() == nullptr)
       return ENTITY_INVISIBLE;
     if (!pEntity->m_nFlags.bIsVisible &&
         !(CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE &&
@@ -1775,7 +1775,7 @@ CRenderer::SetupBigBuildingVisibility(CEntity *pEntity, float &dist) {
       AddToLodRenderList(pEntity, dist);
     else
       pEntity->ResetLodRenderedCounter();
-    if (pEntity->GetRwObject() == NULL)
+    if (pEntity->GetRwObject() == nullptr)
       pEntity->CreateRwObject();
     return ENTITY_STREAM_MODEL;
   }
@@ -1815,11 +1815,11 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY) {
     ppPtrList[3] = &pRSector->GetOverlapPedPtrList();
     ppPtrList[4] = &pSector->GetOverlapDummyPtrList();
   } else {
-    ppPtrList[0] = NULL;
+    ppPtrList[0] = nullptr;
     ppPtrList[1] = &pRSector->GetOverlapObjectPtrList();
     ppPtrList[2] = &pRSector->GetOverlapVehiclePtrList();
     ppPtrList[3] = &pRSector->GetOverlapPedPtrList();
-    ppPtrList[4] = NULL;
+    ppPtrList[4] = nullptr;
   }
 }
 
@@ -2003,7 +2003,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
 
   CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
   while (i--) {
-    if (*ppPtrListArray != NULL) {
+    if (*ppPtrListArray != nullptr) {
       pNode = (*ppPtrListArray)->GetHeadPtr();
       while (pNode) {
         CEntity *pEntity = (CEntity *)pNode->GetPtr();
@@ -2201,7 +2201,7 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags) {
 
   CWorld::AdvanceCurrentScanCode();
 
-  if (pMatrix == NULL) {
+  if (pMatrix == nullptr) {
     RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
     pMatrix = RwFrameGetMatrix(pFrame);
   }
@@ -2309,7 +2309,7 @@ int32 CRenderer::GetObjectsInFrustum(CEntity **pEntityList, float farPlane,
   // arm; Android's `RwMatrix *pMatrix2 = pMatrix;` adds [+a,+d0)
   RwMatrix *pMatrix2;
 
-  if (pMatrix == NULL) {
+  if (pMatrix == nullptr) {
     RwFrame *pFrame = RwCameraGetFrame(TheCamera.m_pRwCamera);
     pMatrix2 = RwFrameGetMatrix(pFrame);
   } else
@@ -2416,7 +2416,7 @@ void CRenderer::ProcessLodRenderLists() {
     if (pEntity) {
       if (!pEntity->m_nFlags.bIsVisible) {
         pEntity->ResetLodRenderedCounter();
-        pDoRenderList->pEntity = NULL;
+        pDoRenderList->pEntity = nullptr;
       }
     }
     pDoRenderList++;
@@ -2432,7 +2432,7 @@ void CRenderer::ProcessLodRenderLists() {
             pEntity->GetNumLodChildrenRendered() ==
                 pEntity->GetNumLodChildren()) {
           pEntity->ResetLodRenderedCounter();
-          pDoRenderList->pEntity = NULL;
+          pDoRenderList->pEntity = nullptr;
           bAction = true;
           pDoRenderList++;
           continue;
@@ -2446,10 +2446,10 @@ void CRenderer::ProcessLodRenderLists() {
           if (!IsMapEntityOpaque(pEntity, pModelInfo) &&
               pLod->CanLodChildRender() && pLod->m_nFlags.bDisplayedSuperLowLOD)
             pLod->ResetLodRenderedCounter();
-          if (pEntity->GetRwObject() == NULL) {
+          if (pEntity->GetRwObject() == nullptr) {
             if (pLod->m_nFlags.bDisplayedSuperLowLOD)
               pLod->SetLodChildCannotRender();
-            pDoRenderList->pEntity = NULL;
+            pDoRenderList->pEntity = nullptr;
             pEntity->ResetLodRenderedCounter();
             CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
           }
@@ -2466,7 +2466,7 @@ void CRenderer::ProcessLodRenderLists() {
       if (pEntity->GetNumLodChildrenRendered() > 0) {
         pEntity->m_nFlags.bDisplayedSuperLowLOD = false;
         pEntity->ResetLodRenderedCounter();
-        pDoRenderList->pEntity = NULL;
+        pDoRenderList->pEntity = nullptr;
       }
     }
     pDoRenderList++;

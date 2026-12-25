@@ -291,8 +291,8 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors,
 
   C = 0;
   while (C < PEDPATH_NUM_DIST_BUCKETS) {
-    aDistList[C].pNext = NULL;
-    aDistList[C].pPrevious = NULL;
+    aDistList[C].pNext = nullptr;
+    aDistList[C].pPrevious = nullptr;
     C++;
   }
 
@@ -303,7 +303,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors,
 
   aDistList[0].pNext = pTargetNode;
   aNodes[TargetX][TargetY].DistanceToTarget = 0;
-  aNodes[TargetX][TargetY].pNext = NULL;
+  aNodes[TargetX][TargetY].pNext = nullptr;
   aNodes[TargetX][TargetY].pPrevious = &aDistList[0];
 
   CurrentDist = 0;
@@ -352,7 +352,7 @@ UInt8 CPedPath::CalcPedRoute(UInt8 Flag, CVector StartCoors,
     *pNumNodesGiven = 0;
 
     while (pCurrentNode != pTargetNode && *pNumNodesGiven < NumNodesRequested) {
-      pNextNode = NULL;
+      pNextNode = nullptr;
       if (pCurrentNode->X > 0 &&
           (pCurrentNode - PEDPATH_GRID_SIZE)->DistanceToTarget +
                   PEDPATH_STEP_DIST ==

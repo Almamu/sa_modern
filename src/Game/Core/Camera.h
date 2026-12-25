@@ -17,7 +17,7 @@ class CVector;
 class CCamPathSplines {
 public:
   float *m_arr_PathData;
-  CCamPathSplines() { m_arr_PathData = NULL; }
+  CCamPathSplines() { m_arr_PathData = nullptr; }
   ~CCamPathSplines() {}
 };
 // CCamera::m_arrPathArray's splines: the field of view, the roll (up), the
@@ -1050,7 +1050,7 @@ public:
   void CalculateMirroredMatrix(CVector MirrorNormal, float MirrorV,
                                CMatrix *pMat, CMatrix *pResult);
   CCamera();
-  ~CCamera();
+  ~CCamera() override;
   // From the DWARF (Camera.h:744-1071): declared in the original, with no PC
   // function known to be them. Not SetToSphereMap, as PC's CCamera has no
   // m_sphereMapRadius
