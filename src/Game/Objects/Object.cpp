@@ -51,7 +51,7 @@
 
 #include "../Control/garages.h"
 
-typedef const float TweakFloat;
+using TweakFloat = const float;
 
 static TweakFloat BOMB_TAIL_FORCEMULT = -0.05f;
 static TweakFloat BOMB_TAIL_DAMPMULT = 0.2f;
@@ -77,14 +77,14 @@ bool CObject::bAircraftCarrierSamSiteDisabled = true;
 // CPool's New, Delete and IsValidPtr copies, as the original's 5a1d10-5a1df0 do
 // (#3751)
 CObject::CObject() {
-  m_pRelatedDummy = NULL;
+  m_pRelatedDummy = nullptr;
   Init();
 
   ObjectCreatedBy = UNUSED_OBJECT;
 }
 
 CObject::CObject(int32 nModelIndex, bool CreateRWObject) {
-  m_pRelatedDummy = NULL;
+  m_pRelatedDummy = nullptr;
   if (CreateRWObject)
     SetModelIndex(nModelIndex);
   else
@@ -180,7 +180,7 @@ CObject *CObject::Create(int32 nModelIndex, bool CreateRWObject) {
   CObject *pObject = new CObject(nModelIndex, false);
   CPools::GetObjectPool().SetCanDealWithNoMemory(false);
 
-  if (pObject == NULL) {
+  if (pObject == nullptr) {
     TryToFreeUpTempObjects(NUM_TEMP_OBJECTS_TO_FREE);
     g_waterCreatureMan.TryToFreeUpWaterCreatures(NUM_TEMP_OBJECTS_TO_FREE);
     pObject = new CObject(nModelIndex, false);
@@ -194,7 +194,7 @@ CObject *CObject::Create(CDummyObject *pDummy) {
   CObject *pObject = new CObject(pDummy);
   CPools::GetObjectPool().SetCanDealWithNoMemory(false);
 
-  if (pObject == NULL) {
+  if (pObject == nullptr) {
     TryToFreeUpTempObjects(NUM_TEMP_OBJECTS_TO_FREE);
     g_waterCreatureMan.TryToFreeUpWaterCreatures(NUM_TEMP_OBJECTS_TO_FREE);
     pObject = new CObject(pDummy);
@@ -281,7 +281,7 @@ void CObject::Init() {
   m_Garage = -1;
   LastDamagedWeaponType = -1;
 
-  m_pFire = NULL;
+  m_pFire = nullptr;
 
   if (m_nModelIndex == MI_BUOY)
     m_nPhysicalFlags.bForceFullWaterCheck = true;
@@ -309,10 +309,10 @@ void CObject::Init() {
   SetAreaCode(AREA_EVERYWHERE);
   m_nObjectFlags.bCanBeTargettedByPlayer = false;
   m_remapTxdIndex = -1;
-  m_pRemapTexture = NULL;
+  m_pRemapTexture = nullptr;
   SetNeverGoStatic(false);
 
-  m_pControlListNode = NULL;
+  m_pControlListNode = nullptr;
   if (GetModelIndex() == MI_SAMSITE || m_nModelIndex == MI_SAMSITE2 ||
       m_nModelIndex == MI_TRAINCROSSING || m_nModelIndex == miTraincross1 ||
       m_nModelIndex == miMagnoCrane03 || m_nModelIndex == miTwrCraneM02 ||
@@ -366,7 +366,7 @@ void CObject::ProcessControl() {
     bIsAnimated = true;
 
   if (GetDamageImpulseMagnitude() > 0.0f && m_nObjectFlags.bLandedOnMovingCol &&
-      m_pAttachToEntity == NULL && !IsMIMagnet(GetModelIndex()) &&
+      m_pAttachToEntity == nullptr && !IsMIMagnet(GetModelIndex()) &&
       !m_nPhysicalFlags.bDoorPhysics && !m_nPhysicalFlags.bHangingPhysics &&
       GetDamageEntity() &&
       (GetDamageEntity()->GetModelIndex() == MODEL_DUMPER ||
@@ -385,7 +385,7 @@ void CObject::ProcessControl() {
       CVector vecSpeed = pCar->GetSpeed(vecOffset) - m_vecMoveSpeed;
       if (vecSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_SPEED &&
           m_vecTurnSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_ROTSPEED) {
-        AttachEntityToEntity(pCar, (CVector *)NULL, (RtQuat *)NULL);
+        AttachEntityToEntity(pCar, (CVector *)nullptr, (RtQuat *)nullptr);
         SetElasticity(0.2f);
       }
     }
@@ -622,7 +622,7 @@ void CObject::GetLightingFromCollisionBelow() {
 
   if (CWorld::ProcessVerticalLine(GetPosition(), -1000.0f, TestColPoint,
                                   pTestEntity, true, false, false, false, true,
-                                  false, NULL)) {
+                                  false, nullptr)) {
     m_storedCollisionLighting = TestColPoint.GetLightingB();
   }
 }
@@ -642,7 +642,7 @@ void CObject::PreRender() {
   // ME (#3296): libGTASA's function-local static `scale` (980) belongs to
   // mobile's shadow block for models 1265 and 1230 here (Android's text), which
   // PC's PreRender doesn't have (rvn, 2026-11-21)
-  if (m_pAttachToEntity == NULL)
+  if (m_pAttachToEntity == nullptr)
     m_lightingFromCollision =
         CColTriangle::CalculateLighting(m_storedCollisionLighting, 0.5f);
 
@@ -711,7 +711,7 @@ void CObject::Render() {
   // around it. Its lighting is SpawnFlyingComponent's bLightObject
   // (Automobile.cpp).
   bool bCarPart = false;
-  void *savedCullMode = NULL;
+  void *savedCullMode = nullptr;
 
   if (m_nParentModelIndex != -1 && ObjectCreatedBy == TEMP_OBJECT &&
       m_nObjectFlags.bParentIsACar) {
@@ -735,7 +735,7 @@ void CObject::Render() {
   CEntity::Render();
 
   if (bCarPart) {
-    CVehicleModelInfo::ResetEditableMaterials(NULL);
+    CVehicleModelInfo::ResetEditableMaterials(nullptr);
     RwRenderStateSet(rwRENDERSTATECULLMODE, savedCullMode);
   }
 }
@@ -815,7 +815,7 @@ void CObject::SpecialEntityPreCollisionStuff(
   } else if (pPhysical->GetIsTypeObject()) {
     CObject *pOtherObject = (CObject *)pPhysical;
     if (pOtherObject->m_pObjectInfo->m_fUprootLimit > 0.0f &&
-        pOtherObject->m_pAttachToEntity == NULL &&
+        pOtherObject->m_pAttachToEntity == nullptr &&
         !(pOtherObject->m_nPhysicalFlags.bInfiniteMass &&
           !pOtherObject->m_nPhysicalFlags.bInfiniteMassFixed) &&
         m_fMass < pOtherObject->m_fMass * 10.0f) {
@@ -915,7 +915,7 @@ void CObject::SetIsStatic(bool bIsStatic) {
 
 void CObject::ProcessSamSiteBehaviour() {
   float DeltaRot;
-  CPhysical *pPotentialTarget = NULL;
+  CPhysical *pPotentialTarget = nullptr;
 
   if (m_nObjectFlags.bHasBeenShattered)
     return;
@@ -941,11 +941,11 @@ void CObject::ProcessSamSiteBehaviour() {
 
   if (pPotentialTarget &&
       pPotentialTarget->GetPosition().z < this->GetPosition().z - 2.0f)
-    pPotentialTarget = NULL;
+    pPotentialTarget = nullptr;
 
   if (pPotentialTarget &&
       pPotentialTarget->GetPosition().y > SAMSITE_MAX_TARGET_Y)
-    pPotentialTarget = NULL;
+    pPotentialTarget = nullptr;
 
   if (pPotentialTarget) {
     float DeltaX = pPotentialTarget->GetPosition().x - GetPosition().x;
@@ -1066,7 +1066,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal,
       pEntityResponsible->GetIsTypeVehicle())
     WeaponUsed = WEAPONTYPE_RUNOVERBYCAR;
 
-  if (!CanPhysicalBeDamaged(WeaponUsed, NULL))
+  if (!CanPhysicalBeDamaged(WeaponUsed, nullptr))
     return;
 
   m_fHealth -= fImpulse * m_pObjectInfo->m_fCollisionDamageMultiplier;
@@ -1084,9 +1084,9 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal,
 
   if (GetModelIndex() == miImySmashWall) {
     CPed *pPedResponsible;
-    CVehicle *pVehicleResponsible = NULL;
+    CVehicle *pVehicleResponsible = nullptr;
 
-    if (pEntityResponsible == NULL)
+    if (pEntityResponsible == nullptr)
       return;
 
     if (pEntityResponsible->GetIsTypePed()) {
@@ -1101,7 +1101,7 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal,
     else
       return;
 
-    if (pVehicleResponsible == NULL ||
+    if (pVehicleResponsible == nullptr ||
         pVehicleResponsible->GetModelIndex() != MODEL_SWATVAN)
       return;
   }
@@ -1216,20 +1216,20 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal,
         m_pObjectInfo->m_fxMode == OBJECT_FX_ON_DESTROY))) {
     FxSystem_c *pFxSys;
     if (m_pObjectInfo->m_fxOffset.x < OBJECT_FX_AT_HIT_POINT_BELOW) {
-      if (colPos == NULL)
+      if (colPos == nullptr)
         return;
 
       RwMatrix mat;
       g_fx.CreateMatFromVec(&mat, colPos, colNormal);
-      pFxSys =
-          g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &mat, NULL, false);
+      pFxSys = g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &mat, nullptr,
+                                      false);
     } else {
       CVector fxPos;
       CMatrix objMat(GetMatrix());
       fxPos = Multiply3x3(objMat, CVector(m_pObjectInfo->m_fxOffset));
       fxPos += GetPosition();
-      pFxSys = g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &fxPos, NULL,
-                                      false);
+      pFxSys = g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &fxPos,
+                                      nullptr, false);
     }
 
     if (pFxSys)
@@ -1280,8 +1280,8 @@ void CObject::Explode() {
     fxPos = Multiply3x3(objMat, CVector(m_pObjectInfo->m_fxOffset));
     fxPos += GetPosition();
 
-    pFxSys =
-        g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &fxPos, NULL, false);
+    pFxSys = g_fxMan.CreateFxSystem(m_pObjectInfo->m_pFxSysBP, &fxPos, nullptr,
+                                    false);
     if (pFxSys)
       pFxSys->PlayAndKill();
   }
@@ -1491,7 +1491,7 @@ CPhysical *CObject::GetObjectCarriedWithRope() {
   Int32 RopeIndex = CRopes::FindRope((u_native)this);
   // none when the rope wasn't made (#4427, see CRopes::RegisterRope)
   if (RopeIndex < 0)
-    return NULL;
+    return nullptr;
 
   return CRopes::aRopes[RopeIndex].m_pWinchCarriedObject;
 }
@@ -1530,7 +1530,7 @@ void CObject::RemoveFromControlCodeList() {
   if (m_pControlListNode) {
     m_pControlListNode->Remove(CWorld::GetObjectsWithControlCodePtrList());
     delete m_pControlListNode;
-    m_pControlListNode = NULL;
+    m_pControlListNode = nullptr;
   }
 }
 

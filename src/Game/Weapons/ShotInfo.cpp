@@ -30,7 +30,7 @@ void CShotInfo::Initialise() {
     gaShotInfo[i].m_vecShotPosition = CVector(0.0f, 0.0f, 0.0f);
     gaShotInfo[i].m_vecShotVelocity = CVector(0.0f, 0.0f, 0.0f);
     gaShotInfo[i].m_fShotRadius = 1.0f;
-    gaShotInfo[i].m_pEntShotOwner = NULL;
+    gaShotInfo[i].m_pEntShotOwner = nullptr;
     gaShotInfo[i].m_fTimeExpires = 0;
   }
 
@@ -119,7 +119,7 @@ void CShotInfo::Update() {
     if (pShotInfo->m_pEntShotOwner &&
         pShotInfo->m_pEntShotOwner->GetType() == ENTITY_TYPE_PED &&
         !((CPed *)pShotInfo->m_pEntShotOwner)->IsPointerValid())
-      pShotInfo->m_pEntShotOwner = NULL;
+      pShotInfo->m_pEntShotOwner = nullptr;
 
     if (!pShotInfo->m_bShotActive)
       continue;

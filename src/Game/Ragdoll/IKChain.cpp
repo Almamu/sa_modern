@@ -54,7 +54,7 @@ bool8 IKChain_c::Init(char *idString, int32 slotId, CPed *pPed,
 
   REGREF(m_pPed, (CEntity **)&m_pPed);
 
-  m_ppBoneNodes = NULL;
+  m_ppBoneNodes = nullptr;
   SetupBones(effectorBoneTag, effectorVec, pivotBoneTag, frameData);
 
   m_blend = 0.0f;
@@ -81,7 +81,7 @@ void IKChain_c::Exit() {
     g_boneNodeMan.ReturnBoneNode(m_ppBoneNodes[i]);
 
   delete[] m_ppBoneNodes;
-  m_ppBoneNodes = NULL;
+  m_ppBoneNodes = nullptr;
 }
 
 void IKChain_c::Update(float deltaTime) {
@@ -243,7 +243,7 @@ BoneNode_c *IKChain_c::GetBoneNodeFromTag(int32 boneTag) {
       return m_ppBoneNodes[i];
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void IKChain_c::SetupBones(int32 effectorBoneTag, RwV3d effectorVec,
@@ -411,7 +411,7 @@ IKChain_c *IKChainManager_c::AddIKChain(char *idString, int32 slotId,
     m_ikChainPool.AddItem(pIKChain);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void IKChainManager_c::RemoveIKChain(IKChain_c *pIKChain) {
@@ -545,8 +545,8 @@ CEntity *IKChainManager_c::GetLookAtEntity(CPed *pPed) {
   CTaskSimpleIKManager *pIKManagerTask =
       (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-  if (pIKManagerTask == NULL)
-    return NULL;
+  if (pIKManagerTask == nullptr)
+    return nullptr;
 
   CTaskSimpleIKLookAt *pTaskIKLookAt =
       (CTaskSimpleIKLookAt *)pIKManagerTask->GetTaskAtSlot(IK_SLOT_LOOK_AT);
@@ -554,7 +554,7 @@ CEntity *IKChainManager_c::GetLookAtEntity(CPed *pPed) {
     return pTaskIKLookAt->GetLookAtEntity();
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void IKChainManager_c::GetLookAtOffset(CPed *pPed, CVector *pOffset) {
@@ -629,7 +629,7 @@ bool8 IKChainManager_c::IsArmPointing(int32 armId, CPed *pPed) {
   CTaskSimpleIKPointArm *pTaskIKArm =
       (CTaskSimpleIKPointArm *)pIKManagerTask->GetTaskAtSlot(armId +
                                                              IK_SLOT_POINT_ARM);
-  return pTaskIKArm != NULL;
+  return pTaskIKArm != nullptr;
 }
 
 void IKChainManager_c::AbortPointArm(int32 armId, CPed *pPed, int32 blendTime) {
@@ -647,7 +647,7 @@ bool8 IKChainManager_c::IsFacingTarget(CPed *pPed, int32 slotId) {
   CTaskSimpleIKManager *pIKManagerTask =
       (CTaskSimpleIKManager *)pPed->GetPedIntelligence()->GetTaskSecondaryIK();
 
-  if (pIKManagerTask == NULL)
+  if (pIKManagerTask == nullptr)
     return false;
 
   CTaskSimpleIKChain *pTaskIKChain = pIKManagerTask->GetTaskAtSlot(slotId);

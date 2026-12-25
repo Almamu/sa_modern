@@ -39,7 +39,7 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrame(RpClump *pClump,
                                               const char *pName) {
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
-  pFrameDataFound = NULL;
+  pFrameDataFound = nullptr;
 
   if (IsClumpSkinned(pClump))
     pAnimBlendClump->ForAllFrames(FrameFindByNameCBskin, (void *)pName);
@@ -70,7 +70,7 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump,
                                                          uint32 key) {
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
-  pFrameDataFound = NULL;
+  pFrameDataFound = nullptr;
 
   if (IsClumpSkinned(pClump))
     pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBskin,
@@ -90,7 +90,7 @@ static void FrameFindByBoneCB(AnimBlendFrameData *pFrameData, void *pData) {
 AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag) {
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
-  pFrameDataFound = NULL;
+  pFrameDataFound = nullptr;
 
   pAnimBlendClump->ForAllFrames(FrameFindByBoneCB, (void *)(u_native)boneTag);
 
@@ -161,7 +161,7 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump) {
     pFrameDataArray[i].bonePosition = BonePositions[i];
   }
 
-  pAnimBlendClump->ForAllFrames(FrameInitCBskin, NULL);
+  pAnimBlendClump->ForAllFrames(FrameInitCBskin, nullptr);
 
   pAnimBlendClump->GetFrameDataArray()[0].Flags |=
       ANIMFRAME_VELOCITY_EXTRACTION;
@@ -206,7 +206,7 @@ static void RpAnimBlendClumpInitNonSkinned(RpClump *pClump) {
   RwFrameForAllChildren(pFrame, FrameForAllChildrenFillFrameArrayCBnonskin,
                         &pFrameDataArray);
 
-  pAnimBlendClump->ForAllFrames(FrameInitCBnonskin, NULL);
+  pAnimBlendClump->ForAllFrames(FrameInitCBnonskin, nullptr);
 
   pAnimBlendClump->GetFrameDataArray()[0].Flags |=
       ANIMFRAME_VELOCITY_EXTRACTION;
@@ -281,12 +281,12 @@ CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump,
   uint32 hashKey = CKeyGen::GetUppercaseKey(pName);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (ANIMBLENDASSOC_FROM_LINK(pList)->GetAnimHashKey() == hashKey)
       return ANIMBLENDASSOC_FROM_LINK(pList);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump,
@@ -294,12 +294,12 @@ CAnimBlendAssociation *RpAnimBlendClumpGetAssociation(RpClump *pClump,
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if ((uint32)ANIMBLENDASSOC_FROM_LINK(pList)->GetAnimId() == id)
       return ANIMBLENDASSOC_FROM_LINK(pList);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *
@@ -308,23 +308,23 @@ RpAnimBlendClumpGetAssociation(RpClump *pClump, bool bStopFunctionConfusion,
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (ANIMBLENDASSOC_FROM_LINK(pList)->GetAnimHierarchy() == pHierarchy)
       return ANIMBLENDASSOC_FROM_LINK(pList);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(
     RpClump *pClump, CAnimBlendAssociation **pp2ndAnim, float *pBlendVal2nd) {
   float HighestVal = 0.0f, HighestVal2nd = 0.0f;
-  CAnimBlendAssociation *pHighestAnim = NULL, *pHighestAnim2nd = NULL;
+  CAnimBlendAssociation *pHighestAnim = nullptr, *pHighestAnim2nd = nullptr;
 
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL)) {
       if (ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() > HighestVal) {
         pHighestAnim2nd = pHighestAnim;
@@ -351,12 +351,12 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation(
 CAnimBlendAssociation *
 RpAnimBlendClumpGetMainPartialAssociation(RpClump *pClump) {
   float HighestVal = 0.0f;
-  CAnimBlendAssociation *pHighestAnim = NULL;
+  CAnimBlendAssociation *pHighestAnim = nullptr;
 
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL) &&
         ANIMBLENDASSOC_FROM_LINK(pList)->GetBlendAmount() > HighestVal) {
       pHighestAnim = ANIMBLENDASSOC_FROM_LINK(pList);
@@ -374,7 +374,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump,
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (!ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL)) {
       if (Counter == N)
         return ANIMBLENDASSOC_FROM_LINK(pList);
@@ -382,7 +382,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump,
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *
@@ -392,7 +392,7 @@ RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, Int32 N) {
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 
   ListLink *pList = &pAnimBlendClump->m_list;
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     if (ANIMBLENDASSOC_FROM_LINK(pList)->IsFlagSet(ABA_FLAG_ISPARTIAL)) {
       if (Counter == N)
         return ANIMBLENDASSOC_FROM_LINK(pList);
@@ -400,7 +400,7 @@ RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, Int32 N) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump,
@@ -415,7 +415,7 @@ CAnimBlendAssociation *RpAnimBlendClumpGetFirstAssociation(RpClump *pClump,
     pList = pList->pNext;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *
@@ -425,7 +425,7 @@ RpAnimBlendGetNextAssociation(CAnimBlendAssociation *pAssociation) {
   if (pNextLink)
     return ANIMBLENDASSOC_FROM_LINK(pNextLink);
 
-  return NULL;
+  return nullptr;
 }
 
 CAnimBlendAssociation *
@@ -440,7 +440,7 @@ RpAnimBlendGetNextAssociation(CAnimBlendAssociation *pAssociation,
     pList = pList->pNext;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void RpAnimBlendClumpPauseAllAnimations(RpClump *pClump) {
@@ -501,8 +501,8 @@ CAnimBlendAssociation *RpAnimBlendClumpExtractAssociations(RpClump *pClump) {
   ListLink *pList = pAnimBlendClump->m_list.pNext;
   CAnimBlendAssociation *pAssoc = ANIMBLENDASSOC_FROM_LINK(pList);
 
-  pAnimBlendClump->m_list.pNext = NULL;
-  pList->pPrev = NULL;
+  pAnimBlendClump->m_list.pNext = nullptr;
+  pList->pPrev = nullptr;
 
   return pAssoc;
 }

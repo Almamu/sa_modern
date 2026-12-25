@@ -66,12 +66,12 @@ void CAnimManager::UncompressAnimation(CAnimBlendHierarchy *pAnim) {
     }
   } else {
     pLink = ms_animCache.Insert(pAnim);
-    if (pLink == NULL) {
+    if (pLink == nullptr) {
       CLink<CAnimBlendHierarchy *> *pOldLink =
           ms_animCache.GetLast()->GetPrevious();
       pOldLink->item->RemoveUncompressedData();
       ms_animCache.Remove(pOldLink);
-      pOldLink->item->SetLinkPtr(NULL);
+      pOldLink->item->SetLinkPtr(nullptr);
       pLink = ms_animCache.Insert(pAnim);
     }
     pAnim->SetLinkPtr(pLink);
@@ -83,7 +83,7 @@ void CAnimManager::RemoveFromUncompressedCache(CAnimBlendHierarchy *pAnim) {
   CLink<CAnimBlendHierarchy *> *pLink = pAnim->GetLinkPtr();
   if (pLink) {
     ms_animCache.Remove(pLink);
-    pAnim->SetLinkPtr(NULL);
+    pAnim->SetLinkPtr(nullptr);
   }
 }
 
@@ -98,12 +98,12 @@ CAnimBlock *CAnimManager::GetAnimationBlock(const char *pName) {
     if (!_stricmp(ms_aAnimBlocks[i].m_name, pName))
       return &ms_aAnimBlocks[i];
   }
-  return NULL;
+  return nullptr;
 }
 
 int32 CAnimManager::GetAnimationBlockIndex(const char *pName) {
   CAnimBlock *pAnimBlock = GetAnimationBlock(pName);
-  if (pAnimBlock == NULL)
+  if (pAnimBlock == nullptr)
     return -1;
 
   return (int32)(pAnimBlock - ms_aAnimBlocks);
@@ -136,7 +136,7 @@ CAnimBlendHierarchy *CAnimManager::GetAnimation(uint32 hashKey,
       return pAnim;
     pAnim++;
   }
-  return NULL;
+  return nullptr;
 }
 
 const char *CAnimManager::GetAnimGroupName(AssocGroupId groupId) {
@@ -172,7 +172,7 @@ CAnimBlendAssociation *CAnimManager::AddAnimation(RpClump *pClump,
 
   if (pAssociation->IsFlagSet(ABA_FLAG_ISSYNCRONISED)) {
     ListLink *pList = pAnimBlendClump->GetList();
-    while ((pList = pList->pNext) != NULL) {
+    while ((pList = pList->pNext) != nullptr) {
       pSyncAnim = ANIMBLENDASSOC_FROM_LINK(pList);
       if (pSyncAnim->IsFlagSet(ABA_FLAG_ISSYNCRONISED))
         break;
@@ -207,7 +207,7 @@ CAnimBlendAssociation *CAnimManager::AddAnimation(RpClump *pClump,
 
   if (pAssociation->IsFlagSet(ABA_FLAG_ISSYNCRONISED)) {
     ListLink *pList = pAnimBlendClump->GetList();
-    while ((pList = pList->pNext) != NULL) {
+    while ((pList = pList->pNext) != nullptr) {
       pSyncAnim = ANIMBLENDASSOC_FROM_LINK(pList);
       if (pSyncAnim->IsFlagSet(ABA_FLAG_ISSYNCRONISED))
         break;
@@ -252,12 +252,12 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump,
                                                     int32 flags, float delta) {
   int32 numAnims = 0;
   CAnimBlendAssociation *pAnim;
-  CAnimBlendAssociation *pNewAnim = NULL;
+  CAnimBlendAssociation *pNewAnim = nullptr;
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
   bool isPartial = (flags & ABA_FLAG_ISPARTIAL) != 0;
 
   ListLink *pList = pAnimBlendClump->GetList();
-  while ((pList = pList->pNext) != NULL) {
+  while ((pList = pList->pNext) != nullptr) {
     pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
 
     if (pAnim->GetAnimHierarchy() && pAnim->GetAnimHierarchy() == pHier) {
@@ -280,7 +280,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump,
     }
   }
 
-  if (pNewAnim == NULL) {
+  if (pNewAnim == nullptr) {
     pNewAnim = new CAnimBlendAssociation(pClump, pHier);
     pNewAnim->SetFlags(flags);
     pNewAnim->ReferenceAnimBlock();
@@ -310,8 +310,8 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump,
                                                     float delta) {
   int32 numAnims = 0;
   CAnimBlendAssociation *pAnim;
-  CAnimBlendAssociation *pNewAnim = NULL;
-  CAnimBlendAssociation *pSyncAnim = NULL;
+  CAnimBlendAssociation *pNewAnim = nullptr;
+  CAnimBlendAssociation *pSyncAnim = nullptr;
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
   bool isSync =
       GetAnimAssociation(groupId, animId)->IsFlagSet(ABA_FLAG_ISSYNCRONISED);
@@ -321,7 +321,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump,
       GetAnimAssociation(groupId, animId)->IsFlagSet(ABA_FLAG_FACIAL);
 
   ListLink *pList;
-  for (pList = pAnimBlendClump->GetList()->pNext; pList != NULL;
+  for (pList = pAnimBlendClump->GetList()->pNext; pList != nullptr;
        pList = pList->pNext) {
     pAnim = ANIMBLENDASSOC_FROM_LINK(pList);
 
@@ -354,7 +354,7 @@ CAnimBlendAssociation *CAnimManager::BlendAnimation(RpClump *pClump,
     }
   }
 
-  if (pNewAnim == NULL) {
+  if (pNewAnim == nullptr) {
     pNewAnim = AddAnimationAndSync(pClump, pSyncAnim, groupId, animId);
 
     if (numAnims == 0 && !isPartial) {
@@ -424,14 +424,14 @@ void CAnimManager::CreateAnimAssocGroups() {
   for (int32 i = 0; i < ms_numAnimAssocDefinitions; i++) {
     CAnimBlock *pAnimBlock =
         GetAnimationBlock(ms_aAnimAssocDefinitions[i].pBlockName);
-    if (pAnimBlock == NULL || !pAnimBlock->m_loaded)
+    if (pAnimBlock == nullptr || !pAnimBlock->m_loaded)
       continue;
 
     if (ms_aAnimAssocGroups[i].IsCreated())
       continue;
 
     CBaseModelInfo *pModelInfo;
-    RpClump *pClump = NULL;
+    RpClump *pClump = nullptr;
     int32 modelId = ms_aAnimAssocDefinitions[i].associatedClumpId;
     if (modelId != -1) {
       pModelInfo = CModelInfo::GetModelInfo(modelId);
@@ -458,16 +458,16 @@ void CAnimManager::CreateAnimAssocGroups() {
 
     if (pClump) {
       if (IsClumpSkinned(pClump))
-        RpClumpForAllAtomics(pClump, AtomicRemoveAnimFromSkinCB, NULL);
+        RpClumpForAllAtomics(pClump, AtomicRemoveAnimFromSkinCB, nullptr);
       RpClumpDestroy(pClump);
     }
   }
 }
 
-typedef struct {
+struct IFFBlockHeader {
   char tag[4];
   int32 size;
-} IFFBlockHeader;
+};
 
 // the old format's INFO block: the animation count (an int32), then the block's
 // name. Real name unknown
@@ -480,7 +480,7 @@ typedef struct {
 
 int32 CAnimManager::RegisterAnimBlock(const char *pName) {
   CAnimBlock *pAnimBlock = GetAnimationBlock(pName);
-  if (pAnimBlock == NULL) {
+  if (pAnimBlock == nullptr) {
     pAnimBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
     pAnimBlock->SetName(pName);
     pAnimBlock->m_numAnims = 0;
@@ -551,7 +551,7 @@ void CAnimManager::LoadAnimFile(
       int32 iNumNodes;
       int32 iAllocSize;
       int32 iFlags;
-      uint8 *pPreAlloc = NULL;
+      uint8 *pPreAlloc = nullptr;
 
       enum { CANIMBLEN_FLAG_NONE, CANIMBLEN_FLAG_COMPRESSED };
 
@@ -754,14 +754,14 @@ void CAnimManager::LoadAnimFile(
         if (!strncmp(block.tag, "KRTS", 4)) {
           hasScaleAndTranslation = true;
           pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, true,
-                                 bLoadThisAnimCompressed, NULL);
+                                 bLoadThisAnimCompressed, nullptr);
         } else if (!strncmp(block.tag, "KRT0", 4)) {
           hasTranslation = true;
           pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, true,
-                                 bLoadThisAnimCompressed, NULL);
+                                 bLoadThisAnimCompressed, nullptr);
         } else if (!strncmp(block.tag, "KR00", 4)) {
           pAnimSeq->SetNumFrames(pIFFAnimData->NFrames, false,
-                                 bLoadThisAnimCompressed, NULL);
+                                 bLoadThisAnimCompressed, nullptr);
         }
 
         for (int32 keyframe = 0; keyframe < pAnimSeq->GetNumKeyFrames();
@@ -859,9 +859,9 @@ void CAnimManager::LoadAnimFile(const char *pShortName) {
 
   pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, pFilename);
 
-  LoadAnimFile(pStream, true, NULL);
+  LoadAnimFile(pStream, true, nullptr);
 
-  RwStreamClose(pStream, NULL);
+  RwStreamClose(pStream, nullptr);
 }
 
 void CAnimManager::RemoveLastAnimFile() {
