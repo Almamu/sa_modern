@@ -28,7 +28,7 @@ static RwIm2DVertex *ToGLVertices(const RwIm2DVertex *vertices,
         glVertices, (numVertices + 256) * sizeof(RwIm2DVertex));
     // out of memory: the old buffer is kept, and the call draws nothing
     if (!grown)
-      return NULL;
+      return nullptr;
     glVertices = grown;
     glVerticesSize = numVertices + 256;
   }

@@ -1113,7 +1113,7 @@ HRESULT videoPlayerEvent() {
         break;
       }
 
-      mediaEvent->SetNotifyWindow(NULL, 0, 0);
+      mediaEvent->SetNotifyWindow(0, 0, 0);
     }
   }
 
