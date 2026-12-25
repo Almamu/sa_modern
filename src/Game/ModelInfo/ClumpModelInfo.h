@@ -5,7 +5,7 @@
 #include "BaseModelInfo.h"
 
 struct RwObjectNameIdAssocation {
-  char *pName;
+  const char *pName;
   int32 hierId;
   uint32 flags;
 };

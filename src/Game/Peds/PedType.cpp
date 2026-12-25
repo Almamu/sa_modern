@@ -10,7 +10,7 @@
 #include "../Core/Camera.h"
 #include "../Vehicles/handlingMgr.h"
 
-char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE] = {
+const char *aPedTypeNames[PEDTYPE_LAST_PEDTYPE] = {
     "PLAYER1",   "PLAYER2",  "PLAYER_NETWORK", "PLAYER_UNUSED", "CIVMALE",
     "CIVFEMALE", "COP",      "GANG1",          "GANG2",         "GANG3",
     "GANG4",     "GANG5",    "GANG6",          "GANG7",         "GANG8",

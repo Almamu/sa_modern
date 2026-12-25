@@ -1294,7 +1294,7 @@ protected:
 
 public:
   CTaskSimpleIKChain() {}
-  CTaskSimpleIKChain(char *, int32, RwV3d, int32, CEntity *, int32, RwV3d,
+  CTaskSimpleIKChain(const char *, int32, RwV3d, int32, CEntity *, int32, RwV3d,
                      float, int32, int32);
   ~CTaskSimpleIKChain() override;
   CTask *Clone() const override;
@@ -1311,15 +1311,15 @@ class CTaskSimpleIKLookAt : public CTaskSimpleIKChain {
 public:
   bool8 m_useTorso;
   int8 m_priority;
-  CTaskSimpleIKLookAt(char *, CEntity *, int32, int32, RwV3d, bool8, float,
-                      int32, int32);
+  CTaskSimpleIKLookAt(const char *, CEntity *, int32, int32, RwV3d, bool8,
+                      float, int32, int32);
   ~CTaskSimpleIKLookAt() override;
   CTask *Clone() const override;
   int GetTaskType() const override {
     return CTaskTypes::TASK_SIMPLE_IK_LOOK_AT;
   }
   bool8 CreateIKChain(CPed *pPed) override;
-  void UpdateLookAtInfo(char *idString, CPed *pPed, CEntity *pEntity,
+  void UpdateLookAtInfo(const char *idString, CPed *pPed, CEntity *pEntity,
                         int32 time, int32 offsetBoneTag, RwV3d offsetPos,
                         bool8 useTorso, float speed, int32 blendTime,
                         int32 priority);
@@ -1331,15 +1331,17 @@ class CTaskSimpleIKPointArm : public CTaskSimpleIKChain {
   int32 m_armId;
 
 public:
-  CTaskSimpleIKPointArm(char *, int32, CEntity *, int32, RwV3d, float, int32);
+  CTaskSimpleIKPointArm(const char *, int32, CEntity *, int32, RwV3d, float,
+                        int32);
   ~CTaskSimpleIKPointArm() override;
   CTask *Clone() const override;
   int GetTaskType() const override {
     return CTaskTypes::TASK_SIMPLE_IK_POINT_R_ARM;
   }
   bool8 CreateIKChain(CPed *pPed) override;
-  void UpdatePointArmInfo(char *idString, CEntity *pEntity, int32 offsetBoneTag,
-                          RwV3d offsetPos, float speed, int32 blendTime);
+  void UpdatePointArmInfo(const char *idString, CEntity *pEntity,
+                          int32 offsetBoneTag, RwV3d offsetPos, float speed,
+                          int32 blendTime);
   CEntity *GetPointAtEntity();
 };
 

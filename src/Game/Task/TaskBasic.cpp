@@ -2736,10 +2736,11 @@ CTaskSimpleIKChain *CTaskSimpleIKManager::GetTaskAtSlot(int32 slotID) {
   return m_pIKChainTasks[slotID];
 }
 
-CTaskSimpleIKChain::CTaskSimpleIKChain(char *idString, int32 effectorBoneTag,
-                                       RwV3d effectorVec, int32 pivotBoneTag,
-                                       CEntity *pEntity, int32 offsetBoneTag,
-                                       RwV3d offsetPos, float speed, int32 time,
+CTaskSimpleIKChain::CTaskSimpleIKChain(const char *idString,
+                                       int32 effectorBoneTag, RwV3d effectorVec,
+                                       int32 pivotBoneTag, CEntity *pEntity,
+                                       int32 offsetBoneTag, RwV3d offsetPos,
+                                       float speed, int32 time,
                                        int32 blendTime) {
   m_pIKChain = nullptr;
   m_time = time;
@@ -2876,7 +2877,7 @@ bool CTaskSimpleIKChain::ProcessPed(CPed *pPed) {
   return false;
 }
 
-CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(char *idString, CEntity *pEntity,
+CTaskSimpleIKLookAt::CTaskSimpleIKLookAt(const char *idString, CEntity *pEntity,
                                          int32 time, int32 offsetBoneTag,
                                          RwV3d offsetPos, bool8 useTorso,
                                          float speed, int32 blendTime,
@@ -2930,7 +2931,7 @@ bool8 CTaskSimpleIKLookAt::CreateIKChain(CPed *pPed) {
   return true;
 }
 
-void CTaskSimpleIKLookAt::UpdateLookAtInfo(char *idString, CPed *pPed,
+void CTaskSimpleIKLookAt::UpdateLookAtInfo(const char *idString, CPed *pPed,
                                            CEntity *pEntity, int32 time,
                                            int32 offsetBoneTag, RwV3d offsetPos,
                                            bool8 useTorso, float speed,
@@ -2966,7 +2967,7 @@ CEntity *CTaskSimpleIKLookAt::GetLookAtEntity() { return m_pEntity; }
 
 CVector CTaskSimpleIKLookAt::GetLookAtOffset() { return CVector(m_offsetPos); }
 
-CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(char *idString, int32 armId,
+CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(const char *idString, int32 armId,
                                              CEntity *pEntity,
                                              int32 offsetBoneTag,
                                              RwV3d offsetPos, float speed,
@@ -3026,7 +3027,8 @@ bool8 CTaskSimpleIKPointArm::CreateIKChain(CPed *pPed) {
   return true;
 }
 
-void CTaskSimpleIKPointArm::UpdatePointArmInfo(char *idString, CEntity *pEntity,
+void CTaskSimpleIKPointArm::UpdatePointArmInfo(const char *idString,
+                                               CEntity *pEntity,
                                                int32 offsetBoneTag,
                                                RwV3d offsetPos, float speed,
                                                int32 blendTime) {

@@ -136,9 +136,9 @@ const float CNearbyFireScanner::ms_fPotentialWalkIntoFireRange = 4.0f;
 int CPedAcquaintanceScanner::ms_iAcquaintanceScanPeriod = 500;
 int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodDefinite = 3000;
 int CPedAcquaintanceScanner::ms_iAcquaintanceLatencyPeriodMaybe = 200;
-char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {
+const char *CDecisionMakerTypesFileLoader::ms_ped_DM_Names[5] = {
     "m_empty.ped", "m_norm.ped", "m_tough.ped", "m_weak.ped", "m_steal.ped"};
-char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
+const char *CDecisionMakerTypesFileLoader::ms_grp_DM_Names[1] = {"MISSION.grp"};
 int CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
 float LIGHT_AI_LEVEL_MAX = 0.3f;
 float LIGHT_AI_SCALE_RANGE = 30.0f;

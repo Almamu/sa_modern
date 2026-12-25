@@ -36,7 +36,7 @@ const float CTaskComplexWalkAlongsidePed::ms_fTargetSlowDownDist = 5.0f;
 // beyond it. Android's TaskPartner.cpp has 39 of their 39 values as literals
 // too, and no name is known for them, so they stay numbers (#4452).
 
-CTaskComplexPartner::CTaskComplexPartner(char *idString, CPed *pPartner,
+CTaskComplexPartner::CTaskComplexPartner(const char *idString, CPed *pPartner,
                                          bool8 isLeader, float meetDist,
                                          bool8 fineTune, int32 numLoops,
                                          CVector targetPos)
@@ -389,8 +389,9 @@ void CTaskComplexPartner::RemoveStreamedAnims() {
   }
 }
 
-CTaskComplexPartnerDeal::CTaskComplexPartnerDeal(char *idString, CPed *pPartner,
-                                                 bool8 isLeader, float meetDist,
+CTaskComplexPartnerDeal::CTaskComplexPartnerDeal(const char *idString,
+                                                 CPed *pPartner, bool8 isLeader,
+                                                 float meetDist,
                                                  CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, true, 1,
                           targetPos) {
@@ -454,7 +455,7 @@ CTask *CTaskComplexPartnerDeal::GetPartnerSequence() {
 }
 
 CTaskComplexPartnerGreet::CTaskComplexPartnerGreet(
-    char *idString, CPed *pPartner, bool8 isLeader, float meetDist,
+    const char *idString, CPed *pPartner, bool8 isLeader, float meetDist,
     int32 subType, CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, true, 1,
                           targetPos) {
@@ -559,11 +560,9 @@ CTask *CTaskComplexPartnerGreet::GetPartnerSequence() {
   return pTaskSeq;
 }
 
-CTaskComplexPartnerChat::CTaskComplexPartnerChat(char *idString, CPed *pPartner,
-                                                 bool8 isLeader, float meetDist,
-                                                 int32 numLoops, bool8 useAudio,
-                                                 bool8 defaultToNonAudio,
-                                                 CVector targetPos)
+CTaskComplexPartnerChat::CTaskComplexPartnerChat(
+    const char *idString, CPed *pPartner, bool8 isLeader, float meetDist,
+    int32 numLoops, bool8 useAudio, bool8 defaultToNonAudio, CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, false,
                           numLoops, targetPos) {
   // The call, not the constant, as in CTaskComplexPartnerDeal's constructor (U,
@@ -779,7 +778,7 @@ CTask *CTaskComplexChat::ControlSubTask(CPed *pPed) {
 }
 
 CTaskComplexPartnerShove::CTaskComplexPartnerShove(
-    char *idString, CPed *pPartner, bool8 isLeader, float meetDist,
+    const char *idString, CPed *pPartner, bool8 isLeader, float meetDist,
     int32 numLoops, CVector targetPos)
     : CTaskComplexPartner(idString, pPartner, isLeader, meetDist, false,
                           numLoops, targetPos) {
