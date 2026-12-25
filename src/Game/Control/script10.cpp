@@ -854,7 +854,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     TIDYREF(pVehicle->AutoPilot.pTargetEntity,
             &pVehicle->AutoPilot.pTargetEntity);
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-    REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
+    if (pTargetEntity) // both target params -1: PC registered through NULL
+      REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
     // PC turns the engine on before it stores the height
     pVehicle->SetEngineOn(true);
     ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
@@ -1043,7 +1044,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     TIDYREF(pVehicle->AutoPilot.pTargetEntity,
             &pVehicle->AutoPilot.pTargetEntity);
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-    REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
+    if (pTargetEntity) // both target params -1: PC registered through NULL
+      REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
     ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
     pVehicle->AutoPilot.CruiseSpeed = 100;
     return 0;
@@ -1060,7 +1062,8 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     TIDYREF(pVehicle->AutoPilot.pTargetEntity,
             &pVehicle->AutoPilot.pTargetEntity);
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-    REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
+    if (pTargetEntity) // both target params -1: PC registered through NULL
+      REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
     ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
     pVehicle->AutoPilot.CruiseSpeed = 100;
     return 0;
@@ -1893,7 +1896,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     TIDYREF(pVehicle->AutoPilot.pTargetEntity,
             &pVehicle->AutoPilot.pTargetEntity);
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
-    REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
+    if (pTargetEntity) // both target params -1: PC registered through NULL
+      REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
     ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
     pVehicle->AutoPilot.CruiseSpeed = 100;
     pVehicle->AutoPilot.HooverDistFromTarget = fDistance;
@@ -2226,7 +2230,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
         if (pTrailer->m_pTowingVehicle != nullptr)
           LatestCmpFlagResult = TRUE;
       }
-    } else {
+    } else if (pVehicle) { // neither given: PC read through NULL
       if (pVehicle->GetVehicleTowedByThisOne() != nullptr)
         LatestCmpFlagResult = TRUE;
     }
@@ -2248,7 +2252,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
         pTrailer->BreakTowLink();
       else
         pTrailer->BreakTowLink();
-    } else {
+    } else if (pVehicle) { // neither given: PC read through NULL
       pTrailer = pVehicle->GetVehicleTowedByThisOne();
       if (pTrailer)
         pTrailer->BreakTowLink();

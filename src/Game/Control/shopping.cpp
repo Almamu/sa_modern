@@ -399,7 +399,9 @@ void CShopping::AddPriceModifier(uint32 key, int32 price) {
     }
   }
 
-  if (i == ms_numPriceModifiers) {
+  // a 21st modifier is dropped, where PC wrote past the array
+  if (i == ms_numPriceModifiers &&
+      ms_numPriceModifiers < SHOPPING_MAX_PRICE_MODIFIERS) {
     ms_priceModifiers[ms_numPriceModifiers].key = key;
     ms_priceModifiers[ms_numPriceModifiers].price = price;
     ms_numPriceModifiers++;
@@ -421,6 +423,8 @@ void CShopping::RemovePriceModifier(const char *pName, const char *pSection) {
 void CShopping::RemovePriceModifier(uint32 key) {
   int32 i;
 
+  // ms_numPriceModifiers stays within the array (AddPriceModifier's bound)
+  // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
   for (i = 0; i < ms_numPriceModifiers; i++) {
     if (key == ms_priceModifiers[i].key)
       break;
@@ -431,6 +435,7 @@ void CShopping::RemovePriceModifier(uint32 key) {
     if (ms_numPriceModifiers > 0)
       ms_priceModifiers[i] = ms_priceModifiers[ms_numPriceModifiers];
   }
+  // NOLINTEND(clang-analyzer-security.ArrayBound)
 }
 
 int32 CShopping::FindItem(uint32 key) {
@@ -444,6 +449,9 @@ int32 CShopping::FindItem(uint32 key) {
 
 int32 CShopping::GetPrice(uint32 key) {
   int32 item = FindItem(key);
+  // a key the loaded shop doesn't price: PC read before ms_prices
+  if (item < 0)
+    return 0;
   int32 level = CTheZones::GetLevelPlayerIsIn();
   int32 price = ms_prices[item].price;
 
@@ -661,6 +669,9 @@ static void BuyCarMod(uint32 modelId) {
 
 void CShopping::Buy(uint32 key, int32 extraInfo) {
   int32 index = FindItem(key);
+  // a key the loaded shop doesn't sell: PC read before ms_prices
+  if (index < 0)
+    return;
   int32 keyIndex = GetItemIndex(ms_prices[index].key);
   CPlayerPed *pPlayer = CWorld::Players[CWorld::PlayerInFocus].pPed;
   CPedClothesDesc *pOldClothes = pPlayer->GetPlayerData()->m_pClothes;

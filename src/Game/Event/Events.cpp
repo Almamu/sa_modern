@@ -2158,7 +2158,7 @@ void CEventDamage::ComputeDamageAnim(CPed *pPed, bool bAtGenerateEventStage) {
   }
   if (m_bFallDown && bDoFallForce) {
     m_nAnimId = (AnimationId)(ANIM_STD_HIGHIMPACT_FRONT + m_iPedHitDir);
-    if (fApplyForceMult > 0.0f) {
+    if (fApplyForceMult > 0.0f && m_pInflictor) {
       CVector2D vec2DPedDist(
           m_pInflictor->GetPosition().x - pPed->GetPosition().x,
           m_pInflictor->GetPosition().y - pPed->GetPosition().y);

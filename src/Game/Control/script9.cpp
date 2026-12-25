@@ -618,6 +618,7 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
   // types 0-2 are tubes, 3-8 tori (drawn more transparent). PC's tube is (255,
   // 0, 0, 32), where Android's COLMISSIONTUBE has an alpha of 100
   switch (CheckpointType) {
+  default: // the scripts use types 0-8; PC left the colour unset past them
   case CHECKPOINT_TUBE:
   case CHECKPOINT_ENDTUBE:
   case CHECKPOINT_EMPTYTUBE:

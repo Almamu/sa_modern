@@ -88,6 +88,8 @@ void FurnitureManager_c::LoadFurniture() {
       sscanf(pLine, "%31s %63s %d %d %d %d %d %d %d", tag, subGroupString,
              &minW, &minD, &maxW, &maxD, &onWindow, &isTall, &isStealable);
       subGroupId = GetSubGroupId(subGroupString);
+      if (groupId < 0) // before any known GROUP: PC wrote before m_groups
+        continue;
       m_groups[groupId].AddSubGroup(subGroupId, minW, minD, maxW, maxD,
                                     onWindow, isTall, isStealable);
     } else if (strcmp(tag, "ITEM:") == 0) {
@@ -98,7 +100,7 @@ void FurnitureManager_c::LoadFurniture() {
              &statusMax, &maxAngle);
 
       int32 modelIndex;
-      if (CModelInfo::GetModelInfo(filename, &modelIndex)) {
+      if (groupId >= 0 && CModelInfo::GetModelInfo(filename, &modelIndex)) {
         m_groups[groupId].AddFurniture(subGroupId, modelIndex, id, statusMin,
                                        statusMax, maxAngle);
       } else {

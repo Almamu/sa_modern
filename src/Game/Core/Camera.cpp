@@ -7519,7 +7519,7 @@ bool CCam::Process_DW_HeliChaseCam(bool bCheckValid) {
   if (!CamTargetEntity || !CamTargetEntity->GetIsTypeVehicle())
     return false;
 
-  int32 camId = MODE_DW_HELI_CHASE - MODE_DW_HELI_CHASE;
+  int32 camId = 0; // a mode's camera id is its mode - MODE_DW_HELI_CHASE
 
   CEntity *pEntity;
   CVehicle *pVehicle;
@@ -14073,14 +14073,12 @@ void CCamera::CamControl() {
 
   if ((m_bTargetJustBeenOnTrain == true) ||
       (ReqMode == CCam::MODE_PED_DEAD_BABY) ||
-      (ReqMode == CCam::MODE_PED_DEAD_BABY) ||
       (ReqMode == CCam::MODE_PLAYER_FALLEN_WATER) ||
       (ReqMode == CCam::MODE_SYPHON_CRIM_IN_FRONT) ||
       (ReqMode == CCam::MODE_SYPHON) || (ReqMode == CCam::MODE_SNIPER) ||
       (ReqMode == CCam::MODE_SPECIAL_FIXED_FOR_SYPHON) ||
       (ReqMode == CCam::MODE_ROCKETLAUNCHER) ||
       (ReqMode == CCam::MODE_ROCKETLAUNCHER_HS) ||
-      (ReqMode == CCam::MODE_PLAYER_FALLEN_WATER) ||
       (ReqMode == CCam::MODE_ARRESTCAM_ONE) ||
       (ReqMode == CCam::MODE_ARRESTCAM_TWO) ||
       (ReqMode == CCam::MODE_M16_1STPERSON) ||

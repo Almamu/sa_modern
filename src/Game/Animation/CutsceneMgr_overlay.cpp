@@ -801,13 +801,13 @@ void CCutsceneMgr::LoadCutsceneData_loading() {
 
   LoadCutsceneData_postload();
 
-  CObject *pCutSceneObject;
+  CObject *pCutSceneObject = NULL; // a repeat follows the object it repeats
 
   for (i = 0; i < ms_numLoadObjectNames; i++) {
     if (!ms_bRepeatObject[i])
       pCutSceneObject = CreateCutsceneObject(ms_iModelIndex[i]);
 
-    if (ms_cLoadAnimName[i][0] != '\0')
+    if (ms_cLoadAnimName[i][0] != '\0' && pCutSceneObject)
       SetCutsceneAnim(ms_cLoadAnimName[i], pCutSceneObject);
   }
 

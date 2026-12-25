@@ -135,7 +135,7 @@ static_assert(sizeof(CRunningScriptSerialize) == 0xe0,
               "CRunningScript is 0xe0 bytes in PC's saves");
 
 inline void CopyToMatrixSerialize(CMatrixSerialize *pTo, const CMatrix &From) {
-  memcpy(pTo, &From, offsetof(CMatrixSerialize, m_pRwMat));
+  memcpy(pTo, (const void *)&From, offsetof(CMatrixSerialize, m_pRwMat));
   pTo->m_pRwMat = 0;
   pTo->m_owner = 0;
 }

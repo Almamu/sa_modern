@@ -772,6 +772,8 @@ void Render2dStuff() {
   // the slant...) as they stand here. It's printed below now, after the HUD, so
   // it gets them as they stand here, not as the HUD's last text left them (a
   // dark, outlined, opaque price over a property for sale, from #5573 on)
+  // a copy: the settings change before it's used
+  // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
   const CFontDetails PickUpTextFont = CFont::GetDetails();
 
   // the cutscene borders: PC left them out with its Widescreen row on, whose
@@ -874,6 +876,8 @@ void Render2dStuff() {
   // this function's text, all drawn here at the end; it's now over that text.
   // It gets the font settings PC printed it with (above), and the settings the
   // HUD left are back for what follows
+  // a copy: the settings change before it's used
+  // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
   const CFontDetails HudFont = CFont::GetDetails();
   CFont::SetDetails(PickUpTextFont);
   CPickups::RenderPickUpText();
