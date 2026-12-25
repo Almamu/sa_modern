@@ -14,6 +14,10 @@ class CVehicleModelInfo;
 
 class CCarFXRenderer {
   static RwTexture *ms_aDirtTextures[NUM_DIRT_TEXTURES];
+  // #5791, PS2 Visuals: the PS2's dirt levels (InitialiseDirtTexture)
+  static RwTexture *ms_aDirtTexturesPS2[NUM_DIRT_TEXTURES];
+
+  static RwTexture *GetDirtTexture(UInt32 dirtLevel);
 
 public:
   static RwBool Initialise();

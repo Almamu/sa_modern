@@ -7,6 +7,8 @@
 #include "../ModelInfo/VehicleModelInfo.h"
 
 #include "../Clothes/ClothesBuilder.h"
+#include "../FrontEnd/Frontend.h"
+#include "../Maths/Maths.h"
 #include "../Renderer/clouds.h"
 #include "../RwStuff/PipelinePlugin.h"
 #include "../RwStuff/TxdStore.h"
@@ -18,6 +20,14 @@
 // m_aDirtMaterials), left as the block has it
 
 RwTexture *CCarFXRenderer::ms_aDirtTextures[NUM_DIRT_TEXTURES];
+RwTexture *CCarFXRenderer::ms_aDirtTexturesPS2[NUM_DIRT_TEXTURES];
+
+// #5791, PS2 Visuals: the dirt texture of a level, the PS2's under PS2 Visuals
+RwTexture *CCarFXRenderer::GetDirtTexture(UInt32 dirtLevel) {
+  if (GetPS2Visuals() && ms_aDirtTexturesPS2[dirtLevel])
+    return ms_aDirtTexturesPS2[dirtLevel];
+  return ms_aDirtTextures[dirtLevel];
+}
 
 RwBool CCarFXRenderer::Initialise() {
   if (!CCustomCarEnvMapPipeline::CreatePipe())
@@ -31,6 +41,10 @@ void CCarFXRenderer::Shutdown() {
     if (ms_aDirtTextures[i]) {
       RwTextureDestroy(ms_aDirtTextures[i]);
       ms_aDirtTextures[i] = nullptr;
+    }
+    if (ms_aDirtTexturesPS2[i]) {
+      RwTextureDestroy(ms_aDirtTexturesPS2[i]);
+      ms_aDirtTexturesPS2[i] = nullptr;
     }
   }
 
@@ -135,6 +149,33 @@ RwBool CCarFXRenderer::InitialiseDirtTexture() {
     RwRasterUnlock(pDirtRaster);
   }
 
+  // #5791, PS2 Visuals: the PS2's dirt levels (its InitialiseDirtTexture,
+  // FileLoader_overlay.cpp's, which rebuilds the texture as 16 palettes the
+  // vehicle pipeline picks by the dirt level). The grunge is first brightened
+  // by 64 a channel (clamped), then level i is that blended toward white by (15
+  // - i) / 15: level 0 is white, level 15 the brightened grunge. PC's level i
+  // is i / 16 of the grunge and the rest white, so its dirtiest is darker. The
+  // PS2's and PC's vehiclegrunge256 have the same colours (both average 232).
+  for (int32 i = 0; i < NUM_DIRT_TEXTURES; i++) {
+    ms_aDirtTexturesPS2[i] = CClothesBuilder::CopyTexture(pDirtTex);
+    RwTextureSetName(ms_aDirtTexturesPS2[i], "vehiclegrunge256");
+
+    RwRaster *pDirtRaster = RwTextureGetRaster(ms_aDirtTexturesPS2[i]);
+    RwUInt8 *pPixelData = RwRasterLock(pDirtRaster, 0, rwRASTERLOCKREADWRITE);
+    const float toWhite =
+        float(NUM_DIRT_TEXTURES - 1 - i) / float(NUM_DIRT_TEXTURES - 1);
+
+    for (int32 j = 0; j < drWidth * drHeight; j++) {
+      RwUInt8 *pPixel = pPixelData + j * drDepth;
+      for (int32 c = 0; c < 3; c++) { // the alpha (+ 3) is left as it is
+        const float brightened = MIN(255.0f, float(pPixel[c]) + 64.0f);
+        pPixel[c] = (RwUInt8)(brightened + toWhite * (255.0f - brightened));
+      }
+    }
+
+    RwRasterUnlock(pDirtRaster);
+  }
+
   CTxdStore::PopCurrentTxd();
 
   return TRUE;
@@ -148,7 +189,7 @@ RpMaterial *CCarFXRenderer::MaterialRemapDirtCB(RpMaterial *pMaterial,
 
   if (pTexture) {
     if (rwstrcmp(RwTextureGetName(pTexture), "vehiclegrunge256") == 0) {
-      RpMaterialSetTexture(pMaterial, ms_aDirtTextures[dirtLevel]);
+      RpMaterialSetTexture(pMaterial, GetDirtTexture(dirtLevel));
     }
   }
 
@@ -172,6 +213,6 @@ void CCarFXRenderer::RemapDirt(CVehicleModelInfo *pModelInfo,
     if (pMaterial == nullptr)
       break;
 
-    RpMaterialSetTexture(pMaterial, ms_aDirtTextures[dirtLevel]);
+    RpMaterialSetTexture(pMaterial, GetDirtTexture(dirtLevel));
   }
 }
