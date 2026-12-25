@@ -256,9 +256,9 @@ void CEntryExitManager::SetEntryExitFlag(const char *pName, uint32 flag,
   int32 iSize = mp_poolEntryExits->GetSize();
 
   for (int32 i = 0; i < iSize; i++) {
-    if (!mp_poolEntryExits->GetIsFree(i)) {
-      CEntryExit *p_newEntryExit = mp_poolEntryExits->GetSlot(i);
-
+    // GetSlot is null for a free slot (the analyzer couldn't tie a GetIsFree
+    // test to it)
+    if (CEntryExit *p_newEntryExit = mp_poolEntryExits->GetSlot(i)) {
       if (strnicmp(p_newEntryExit->cTitle, pName, ENTRYEXIT_TITLE_LENGTH) ==
           0) {
         if (bSet)

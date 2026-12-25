@@ -55,6 +55,9 @@ public:
   }
   // libGTASA's DWARF declares this (Route.h:93); no libGTASA unit defines it
   bool Insert(int, const CVector &);
+  // the callers index within the route (0 to m_iRouteSize - 1, which Add keeps
+  // under MAX_NUM_ROUTE_ELEMENTS); the analyzer can't follow the size
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   const CVector &Get(const int i) const { return m_routePoints[i]; }
   int GetSize() const { return m_iRouteSize; }
   // libGTASA's DWARF declares this (Route.h:128); no libGTASA unit defines it
@@ -131,6 +134,9 @@ public:
     }
     return false;
   }
+  // the callers index within the route (0 to m_iRouteSize - 1, which Add keeps
+  // under MAX_NUM_ROUTE_ELEMENTS); the analyzer can't follow the size
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   const CVector &Get(const int i) const { return m_routePoints[i]; }
   const CAnimNameDescriptor &GetAnim(const int i) const { return m_anims[i]; }
   int GetSize() const { return m_iRouteSize; }

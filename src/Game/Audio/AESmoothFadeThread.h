@@ -72,7 +72,7 @@ public:
 
 private:
   void InitialiseRequestSlots();
-  static DWORD SmoothFadeProc(LPVOID param);
+  static DWORD WINAPI SmoothFadeProc(LPVOID param);
   void Service();
 };
 

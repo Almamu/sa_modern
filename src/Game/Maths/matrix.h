@@ -89,6 +89,8 @@ public:
   void Scale(float sx, float sy, float sz) {
     for (int32 i = 0; i < 12; i += 4) {
       (&xx)[i + 0] *= sx;
+      // the rows are consecutive members, as written
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       (&xx)[i + 1] *= sy;
       (&xx)[i + 2] *= sz;
     }
@@ -99,6 +101,8 @@ public:
   void ScaleAll(float s) {
     for (int32 i = 0; i < 4; i++) {
       for (int32 j = 0; j < 3; j++)
+        // the rows are consecutive members, as written
+        // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
         (&xx)[i * 4 + j] *= s;
     }
   }

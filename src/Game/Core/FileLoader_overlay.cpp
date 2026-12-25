@@ -1173,7 +1173,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
 
 // Android has it here too, between AddBuildingInstancesToWorld and
 // MatchAllModelStrings, as the exe does (5b5360)
-void CObjectData::Initialise(char *pFilename, bool bReload) {
+void CObjectData::Initialise(const char *pFilename, bool bReload) {
   UInt32 loop;
   Bool8 bFound;
 

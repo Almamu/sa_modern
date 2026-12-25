@@ -3455,7 +3455,7 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent,
                                false, false);
     pEventKnockOffBike = &event;
   }
-  if (pEventKnockOffBike == NULL) // only those two events come here
+  if (pEventKnockOffBike == nullptr) // only those two events come here
     return;
 
   CVehicle *pVehicle = (CVehicle *)pEventKnockOffBike->GetVehicle();
@@ -3577,7 +3577,7 @@ void CEventHandler::ComputeGunAimedAtResponse(CEvent *pEvent,
   }
   // the event affects a ped only while its aggressor exists (AffectsPed); one
   // cleared since gets no response, where PC dereferenced it in most of them
-  if (pAggressorPed == NULL)
+  if (pAggressorPed == nullptr)
     return;
 
   if (pTaskActive) {
