@@ -484,6 +484,7 @@ bool CPickup::Update(CPlayerPed *pPlayerPed, CVehicle *pPlayerVehicle,
 
           pObject->UpdateRwMatrix();
           pObject->UpdateRwFrame();
+          [[fallthrough]];
         case PICKUP_MINE_ARMED: {
           bMineExplodes = false;
           // A fix of PC's own (#4427, wrapA): PC tests only `now >
@@ -1342,7 +1343,7 @@ void CPickups::DoMineEffects(CEntity *pEntity) {
 }
 
 void CPickups::RenderPickUpText() {
-  Int16 Index;
+  Int32 Index;
   char *StringToPrint;
   CPickupMessage *pPickUpMsg;
 

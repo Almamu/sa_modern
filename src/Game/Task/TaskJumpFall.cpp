@@ -1071,9 +1071,12 @@ bool CTaskSimpleInAir::ProcessPed(CPed *pPed) {
         }
       }
     } else {
-      if (pPed->GetMatrix().GetTranslate().z - colPt.GetPosition().z <
+      // the standing test first: a ped that started standing never filled
+      // colPt, which PC read (the result didn't matter then)
+      if (pPed->GetIsStanding() ||
+          pPed->GetMatrix().GetTranslate().z - colPt.GetPosition().z <
               IN_AIR_LAND_HEIGHT ||
-          pPed->GetIsStanding() || pPed->m_pAttachToEntity) {
+          pPed->m_pAttachToEntity) {
         if (m_pAnim && m_bIsFallingToDeath) {
           m_pAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
           m_pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
@@ -1185,8 +1188,6 @@ bool CTaskSimpleLand::ProcessPed(CPed *pPed) {
     return true;
   }
 
-  // Line 1387: the m_pAnim test first (its load at column 5, the && at 19:
-  // `m_pAnim==NULL`)
   if (m_pAnim == NULL && !m_bDontPlayAnim) {
     m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
                                            ANIM_STD_PED, m_animID, 100.0f);
@@ -1202,7 +1203,9 @@ bool CTaskSimpleLand::ProcessPed(CPed *pPed) {
 
     pPed->m_nPedFlags.bIsLanding = true;
 
-    if (pPed->IsPlayer()) {
+    // with no anim to play (m_bDontPlayAnim) there's no speed to set: PC
+    // dereferenced the NULL m_pAnim
+    if (pPed->IsPlayer() && m_pAnim) {
       CPad *pPad = ((CPlayerPed *)pPed)->GetPadFromPlayer();
       if (pPed->GetMoveState() == PEDMOVE_SPRINT && pPad->GetSprint())
         m_pAnim->SetSpeed(LAND_SPRINT_ANIM_SPEED);
@@ -1995,7 +1998,8 @@ bool CTaskSimpleClimb::ProcessPed(CPed *pPed) {
     // The offsets go through vecDiff: the DWARF has no other locals for them
     // (vecDiff is declared on the line before the switch, 2532); which
     // components the original used is unconfirmed
-    CVector vecDiff;
+    CVector vecDiff(0.0f, 0.0f,
+                    0.0f); // every height past CLIMB_NOT_READY sets it
     switch (m_nHeightForPos) {
     // the original's lookup tables (.data.rel.ro): hanging while grabbing and
     // pulling up, at the edge while standing up or vaulting, the stand-up and

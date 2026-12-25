@@ -15,11 +15,11 @@ class FxPrim_c;
 class FxPrtMult_c;
 class Particle_c;
 
-typedef void (*particleCB)(Particle_c *, int32, void **);
+using particleCB = void (*)(Particle_c *, int32, void **);
 
-typedef struct {
+struct FxName32_t {
   char txt[32];
-} FxName32_t;
+};
 
 class FxBox_c {
 public:

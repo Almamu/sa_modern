@@ -1718,6 +1718,8 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed,
     case WEAPONTYPE_M4:
       nHitTyreChance = 10;
       break;
+    default:
+      break;
     }
 
     if (((CPed *)pInflictor)->IsPlayer())
@@ -2092,7 +2094,7 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating,
           pNewPassenger->GetPedType() <= PEDTYPE_GANG10) &&
         !(pNewPassenger->GetPedType() == PEDTYPE_CRIMINAL &&
           CarRating >= CARRATING_GANG1 && CarRating <= CARRATING_GANG10)) {
-      if (pDriver && pDriver->GetModelIndex() == iModelIndex) {
+      if (pDriver && pDriver->GetModelIndex() == (uint32)iModelIndex) {
         RemovePassenger(pNewPassenger);
         CPopulation::RemovePed(pNewPassenger);
         pNewPassenger = NULL;
@@ -2101,7 +2103,7 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating,
         for (k = 0; k < seat_num; k++) {
           CPed *pk = pPassengers[k];
           if (pk && pNewPassenger && pk != pNewPassenger &&
-              pk->GetModelIndex() == iModelIndex) {
+              pk->GetModelIndex() == (uint32)iModelIndex) {
             RemovePassenger(pNewPassenger);
             CPopulation::RemovePed(pNewPassenger);
             pNewPassenger = NULL;
@@ -2131,7 +2133,8 @@ bool CVehicle::IsPassenger(int iModelIndex) const {
   int i;
 
   for (i = 0; i < MAX_PASSENGERS; i++) {
-    if (pPassengers[i] && pPassengers[i]->GetModelIndex() == iModelIndex)
+    if (pPassengers[i] &&
+        pPassengers[i]->GetModelIndex() == (uint32)iModelIndex)
       return true;
   }
   return false;
@@ -2144,7 +2147,7 @@ bool CVehicle::IsDriver(const CPed *pPed) const {
 }
 
 bool CVehicle::IsDriver(int iModelIndex) const {
-  if (pDriver && pDriver->GetModelIndex() == iModelIndex)
+  if (pDriver && pDriver->GetModelIndex() == (uint32)iModelIndex)
     return true;
   return false;
 }
@@ -3106,6 +3109,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
                    GetMatrix().GetRight() + vecCOM);
     break;
   }
+  default:
+    break;
   }
 
   CVector vecSpeedDampForce(0.0f, 0.0f, 0.0f);
@@ -3412,7 +3417,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel,
           m_fElasticity = ROTOR_COL_ELASTICITY;
 
           CVector vecRotorTipVel, vecRotorColPos;
-          for (int16 i = 0; i < nNoOfCollisions; i++) {
+          for (int32 i = 0; i < nNoOfCollisions; i++) {
             vecRotorColPos = CWorld::m_aTempColPts[i].GetPosition();
 
             fUnwantedVertOffset =
@@ -3520,8 +3525,10 @@ void CVehicle::SetComponentVisibility(RwFrame *pFrame, uint32 flag) {
   if (flag == VEHICLE_ATOMIC_DAMAGED)
     m_nVehicleFlags.bIsDamaged = true;
 
-  RwFrameForAllObjects(pFrame, SetVehicleAtomicVisibilityCB, (void *)flag);
-  RwFrameForAllChildren(pFrame, SetVehicleAtomicVisibilityCB, (void *)flag);
+  RwFrameForAllObjects(pFrame, SetVehicleAtomicVisibilityCB,
+                       (void *)(uintptr_t)flag);
+  RwFrameForAllChildren(pFrame, SetVehicleAtomicVisibilityCB,
+                        (void *)(uintptr_t)flag);
 }
 
 void CVehicle::SetComponentRotation(RwFrame *pFrame, int32 nAxis, float fAngle,
@@ -4140,7 +4147,7 @@ void CVehicle::SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha) {
   RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
   uint32 flags = RpGeometryGetFlags(pGeom);
   RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
-  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)nAlpha);
+  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
 }
 
 void CVehicle::UpdateClumpAlpha() {
@@ -5419,7 +5426,7 @@ RpAtomic *RemoveUpgradeCB(RpAtomic *pAtomic, void *data) {
     CAtomicModelInfo *pUpgradeInfo =
         (CAtomicModelInfo *)CVisibilityPlugins::GetModelInfo(pAtomic);
     int32 upgrade = pUpgradeInfo->GetUpgradeId();
-    if ((uint32)(u_native)data == upgrade &&
+    if ((uint32)(u_native)data == (uint32)upgrade &&
         !pUpgradeInfo->GetIsReplacementUpgrade()) {
       CBaseModelInfo *pModel = CVisibilityPlugins::GetModelInfo(pAtomic);
       RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
@@ -5595,7 +5602,7 @@ void CVehicle::AddUpgrade(int32 modelId, int32 upgrade) {
 
 void CVehicle::RemoveUpgrade(int32 upgrade) {
   RpClumpForAllAtomics((RpClump *)m_pRwObject, RemoveUpgradeCB,
-                       (void *)upgrade);
+                       (void *)(intptr_t)upgrade);
 }
 
 int32 CVehicle::GetUpgrade(int32 upgrade) {
@@ -5790,8 +5797,11 @@ void CVehicle::UpdateWinch() {
 }
 
 void CVehicle::RemoveWinch() {
-  // the original passes this + 29 vehicles, not the winch's rope ID
-  Int32 RopeIndex = CRopes::FindRope((u_native)(this + VEHICLE_ROPE_ID_OFFSET));
+  // PC passes this + 29 vehicles (29 * sizeof(CVehicle) bytes on), not the
+  // winch's rope ID (this + 29 bytes, UpdateWinch's), so it finds no rope;
+  // nothing calls this
+  Int32 RopeIndex = CRopes::FindRope((u_native)this +
+                                     VEHICLE_ROPE_ID_OFFSET * sizeof(CVehicle));
   if (RopeIndex >= 0)
     CRopes::aRopes[RopeIndex].Remove();
   WinchType = WINCHTYPE_NONE;
@@ -6323,6 +6333,8 @@ void CVehicle::SelectPlaneWeapon(bool bFireGun, eOrdnanceType iFireOrdnance) {
       break;
     case ORDNANCE_TYPE_SECONDARY:
       m_SelectedWeapon = SELECTEDWEAPON_HSMISSILES;
+      break;
+    default:
       break;
     }
     break;

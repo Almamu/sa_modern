@@ -2032,6 +2032,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
         case ENTITY_INVISIBLE:
           if (!CGlass::IsObjectGlass(pEntity))
             break;
+          [[fallthrough]];
         case ENTITY_OFFSCREEN:
           pEntity->m_nFlags.bOffscreen = true;
           if (pEntity->m_nFlags.bHasPreRenderEffects) {
@@ -2127,6 +2128,8 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY) {
       case ENTITY_VISIBLE:
         AddEntityToRenderList(pEntity, distance + 0.01f);
         pEntity->m_nFlags.bOffscreen = false;
+        break;
+      default:
         break;
       }
     }

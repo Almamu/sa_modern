@@ -764,9 +764,12 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(
     if (SoundID == -1)
       continue;
 
-    fSurfaceImpulseMagnitude =
-        fImpulseMagnitude *
-        gCollisionLookup[OtherSurface][AE_COLLISION_SURFACE_HARDNESS] / 100.0f;
+    // every surface type is below AE_SURFACE_TYPE_LAST, the table's size
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    int OtherHardness =
+        gCollisionLookup[OtherSurface][AE_COLLISION_SURFACE_HARDNESS];
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
+    fSurfaceImpulseMagnitude = fImpulseMagnitude * OtherHardness / 100.0f;
     if (Surface == AE_SURFACE_TYPE_BMX && OtherSurface == SURFACE_TYPE_PED)
       fSurfaceImpulseMagnitude *= 10.0f;
 
@@ -963,6 +966,10 @@ void CAECollisionAudioEntity::ReportCollision(
   int CollisionIndex;
   CVector vEntityPositions[2];
   CEntity *pEntity, *pOtherEntity;
+
+  // both entities are read below (PC crashed on a missing one)
+  if (!pEntityA || !pEntityB)
+    return;
 
   if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS,
                                          SND_BANK_SLOT_COLLISIONS))

@@ -51,7 +51,7 @@ Furniture_c *FurnitureSubGroup_c::GetFurniture(int16 refId, uint8 rating) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 int32 FurnitureSubGroup_c::GetRandomId(uint8 rating) {
@@ -131,7 +131,7 @@ Furniture_c *FurnitureGroup_c::GetFurniture(int32 subGroupId, int16 refId,
     pSubGroup = (FurnitureSubGroup_c *)m_subGroupList.GetNext(pSubGroup);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 int32 FurnitureGroup_c::GetRandomId(int32 subGroupId, uint8 rating) {

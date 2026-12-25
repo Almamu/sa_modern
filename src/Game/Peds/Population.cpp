@@ -457,7 +457,7 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre) {
 void CPopulation::ManageAllPopulation() {
   CVector vecCentre = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
 
-  CObject *pObjHeld = NULL;
+  CObject *pObjHeld = nullptr;
   CTask *pTask = FindPlayerPed(0)->GetPedIntelligence()->GetTaskHold(false);
   if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) {
     if (((CTaskSimpleHoldEntity *)pTask)
@@ -563,7 +563,7 @@ void CPopulation::RemovePedsIfThePoolGetsFull() {
       CPed *pNearestPed;
 
       NearestDist = 10000000.0f;
-      pNearestPed = NULL;
+      pNearestPed = nullptr;
       i = pool.GetSize();
       while (i--) {
         pPed = pool.GetSlot(i);
@@ -687,8 +687,8 @@ bool CPopulation::TestRoomForDummyObject(CObject *pObject) {
   Center = pObject->GetRelatedDummy()->GetBoundCentre();
   Radius = CModelInfo::GetColModel(pObject->GetModelIndex()).GetBoundRadius();
 
-  CWorld::FindObjectsKindaColliding(Center, Radius, false, &Num, 2, NULL, false,
-                                    true, true, false, false);
+  CWorld::FindObjectsKindaColliding(Center, Radius, false, &Num, 2, nullptr,
+                                    false, true, true, false, false);
 
   if (Num)
     return false;
@@ -740,7 +740,7 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy) {
           pEntity3->SetScanCode(CWorld::GetCurrentScanCode());
           nNoOfCollisions = CCollision::ProcessColModels(
               pDummy->GetMatrix(), cCol, pEntity3->GetMatrix(),
-              pEntity3->GetColModel(), aTempColPoints, NULL, NULL, false);
+              pEntity3->GetColModel(), aTempColPoints, nullptr, nullptr, false);
           if (nNoOfCollisions > 0)
             return false;
         }
@@ -780,7 +780,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
   float GroundZ;
   Int32 NumPedsInGroup, PedInGroup;
   float MaxNumPeds;
-  CPed *pFirstPed = NULL, *pThisPed;
+  CPed *pFirstPed = nullptr, *pThisPed;
   bool FoundGround;
   CPlayerInfo *pPlayer = &CWorld::Players[CWorld::PlayerInFocus];
   bool bMorePedsNeeded = false; // the DWARF has const_value 0 for both flags
@@ -878,7 +878,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
         PlayerPos.x, PlayerPos.y, fMinR, fMaxR, fMinRClose, fMaxRClose,
         &vecResult, &FromNode, &ToNode, &fFraction,
         NewPedType == PEDTYPE_COP && FindPlayerWanted()->m_WantedLevel > 0,
-        NULL);
+        nullptr);
 
     if (!bResult)
       return bMorePedsNeeded;
@@ -961,14 +961,14 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
           }
         }
 
-        if (!CPedPlacement::IsPositionClearForPed(vecResult, -1.0f, -1, NULL,
+        if (!CPedPlacement::IsPositionClearForPed(vecResult, -1.0f, -1, nullptr,
                                                   true, true, true))
           return bMorePedsNeeded;
 
         if (PedInGroup + 1 < NumPedsInGroup) {
           GroundZ = 0.7f + CWorld::FindGroundZFor3DCoord(
                                vecResult.x, vecResult.y, vecResult.z + 2.0f,
-                               &FoundGround, NULL);
+                               &FoundGround, nullptr);
           if (!FoundGround)
             return bMorePedsNeeded;
           vecResult.z = MAX(vecResult.z, GroundZ);
@@ -1010,11 +1010,11 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
           if (IsSunbather(NewPedOccupation) &&
               (CGeneral::GetRandomNumber() & 3)) {
             CColPoint colPoint;
-            CEntity *pColEntity = NULL;
+            CEntity *pColEntity = nullptr;
             CWorld::ProcessVerticalLine(vecResult + CVector(0.0f, 0.0f, 2.0f),
                                         vecResult.z - 2.0f, colPoint,
                                         pColEntity, true, false, false, false,
-                                        false, false, NULL);
+                                        false, false, nullptr);
             if (pColEntity) {
               if (g_surfaceInfos.IsBeach(colPoint.GetSurfaceTypeB()) ||
                   colPoint.GetSurfaceTypeB() == SURFACE_TYPE_CONCRETE_BEACH ||
@@ -1023,7 +1023,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
                 if (CTaskComplexSunbathe::CanSunbathe() ||
                     CCheat::IsCheatActive(CCheat::BEACHPARTY_CHEAT)) {
                   bIsSunbather = true;
-                  CEntity *hitPeds[2] = {NULL, NULL};
+                  CEntity *hitPeds[2] = {nullptr, nullptr};
                   int NumHitPeds = 2;
                   if (CPedPlacement::IsPositionClearForPed(vecResult, 3.0f,
                                                            NumHitPeds, hitPeds,
@@ -1047,9 +1047,10 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
             CVector pos = pThisPed->GetPosition();
             CColPoint TestColPoint;
             CEntity *TestEntity;
-            if (CWorld::ProcessVerticalLine(
-                    pos + CVector(0.0f, 0.0f, 10.0f), -10.0f, TestColPoint,
-                    TestEntity, true, false, false, false, true, false, NULL))
+            if (CWorld::ProcessVerticalLine(pos + CVector(0.0f, 0.0f, 10.0f),
+                                            -10.0f, TestColPoint, TestEntity,
+                                            true, false, false, false, true,
+                                            false, nullptr))
               if (DotProduct(TestColPoint.GetNormal(),
                              CVector(0.0f, 0.0f, 1.0f)) > 0.95f) {
                 const float fHeading =
@@ -1058,7 +1059,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
                 pThisPed->m_fCurrentHeading = fHeading;
                 pThisPed->SetHeading(fHeading);
 
-                CObject *pTowel = NULL;
+                CObject *pTowel = nullptr;
                 if (bCreateBeachToys) {
                   pos.z = TestColPoint.GetPosition().z + 0.04f;
                   pTowel =
@@ -1113,8 +1114,8 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
                   pTaskSecond);
             }
           } else {
-            CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(pThisPed,
-                                                                      0, NULL);
+            CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(
+                pThisPed, 0, nullptr);
           }
         }
 
@@ -1138,7 +1139,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
                           const CVector &vecPosition, bool bGiveDefaultTask) {
   CPed *pPed;
   Int32 RandomInt;
-  eWeaponType weaponType;
+  eWeaponType weaponType = WEAPONTYPE_UNARMED;
 
   switch (PedType) {
   case PEDTYPE_CIVMALE:
@@ -1240,7 +1241,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
     break;
   default:
     // the player types: PC goes on with pPed unset; no caller passes them
-    return NULL;
+    return nullptr;
   }
 
   pPed->SetPosition(vecPosition);
@@ -1272,7 +1273,7 @@ CPed *CPopulation::AddPed(ePedType PedType, UInt32 PedOcc,
     }
 
     if (CCheat::IsCheatActive(CCheat::MAYHEM_CHEAT)) {
-      CPed *pClosest = NULL;
+      CPed *pClosest = nullptr;
       float closestDist;
 
       CPedPool &pool = CPools::GetPedPool();
@@ -1311,21 +1312,21 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos,
   if (TheCamera.IsSphereVisible(vPedPos, fRadius)) {
     if ((vPedPos - FindPlayerPed()->GetPosition()).Magnitude2D() <
         POP_PED_CREATION_MIN_DIST * PedCreationDistMultiplier())
-      return NULL;
+      return nullptr;
   }
 
   bool bFoundGround;
-  const float fGroundZ =
-      1.0f + CWorld::FindGroundZFor3DCoord(
-                 vPedPos.x, vPedPos.y, vPedPos.z + 1.0f, &bFoundGround, NULL);
+  const float fGroundZ = 1.0f + CWorld::FindGroundZFor3DCoord(
+                                    vPedPos.x, vPedPos.y, vPedPos.z + 1.0f,
+                                    &bFoundGround, nullptr);
   if (!bFoundGround)
-    return NULL;
+    return nullptr;
 
   const float z = MAX(vPedPos.z, fGroundZ);
 
   const int iOccupation = MODEL_MALE01;
   if (!CModelInfo::GetModelInfo(iOccupation)->GetRwObject())
-    return NULL;
+    return nullptr;
 
   CPed *pPed = AddPed(PEDTYPE_CIVMALE, iOccupation,
                       CVector(vPedPos.x, vPedPos.y, z), false);
@@ -1339,14 +1340,14 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos,
   pPed->m_pMyAccidentVehicle = pVehicle;
   REGREF(pVehicle, (CEntity **)&pPed->m_pMyAccidentVehicle);
 
-  CEntity *pCollidingObjects[3] = {NULL, NULL, NULL};
+  CEntity *pCollidingObjects[3] = {nullptr, nullptr, nullptr};
   if (!CPedPlacement::IsPositionClearForPed(
           vPedPos, fRadius, 3, pCollidingObjects, true, true, true)) {
     for (int i = 0; i < 3; i++) {
       CEntity *pHit = pCollidingObjects[i];
       if (pHit && pHit != pVehicle && pHit != pPed) {
         RemovePed(pPed);
-        return NULL;
+        return nullptr;
       }
     }
   }
@@ -1354,10 +1355,10 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos,
   CColPoint colPoints[MAX_COLLISION_POINTS];
   if (CCollision::ProcessColModels(
           pVehicle->GetMatrix(), pVehicle->GetColModel(), pPed->GetMatrix(),
-          CModelInfo::GetColModel(pPed->GetModelIndex()), colPoints, NULL, NULL,
-          false)) {
+          CModelInfo::GetColModel(pPed->GetModelIndex()), colPoints, nullptr,
+          nullptr, false)) {
     RemovePed(pPed);
-    return NULL;
+    return nullptr;
   }
 
   CVisibilityPlugins::SetClumpAlpha((RpClump *)pPed->GetRwObject(), 0);
@@ -1424,7 +1425,7 @@ bool CPopulation::PedMICanBeCreatedAtAttractor(Int32 MI) {
 }
 
 bool CPopulation::PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain) {
-  if (pBrain == NULL)
+  if (pBrain == nullptr)
     return true;
 
   ePedType PedType =
@@ -1624,14 +1625,14 @@ void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation,
   }
 
   iPedMaleOccupation = ChooseCivilianOccupation(
-      bFirstIsMale, bSecondIsMale, -1, -1, -1, false, true, false, NULL);
+      bFirstIsMale, bSecondIsMale, -1, -1, -1, false, true, false, nullptr);
 
   if (iPedMaleOccupation >= 0) {
     iPedFemaleOccupation = ChooseCivilianOccupation(
         bSecondIsMale, bFirstIsMale, -1, iPedMaleOccupation,
         ((CPedModelInfo *)CModelInfo::GetModelInfo(iPedMaleOccupation))
             ->GetDefaultPedStats(),
-        false, true, false, NULL);
+        false, true, false, nullptr);
   }
 
   if (iPedFemaleOccupation < 0) {
@@ -1718,11 +1719,11 @@ bool CPopulation::IsSecurityGuard(const ePedType pedType) { return false; }
 
 bool CPopulation::IsSkateable(const CVector &vPos) {
   CColPoint colPoint;
-  CEntity *pColEntity = NULL;
+  CEntity *pColEntity = nullptr;
 
   CWorld::ProcessVerticalLine(vPos + CVector(0.0f, 0.0f, 2.0f), vPos.z - 2.0f,
                               colPoint, pColEntity, true, false, false, false,
-                              false, false, NULL);
+                              false, false, nullptr);
   if (pColEntity) {
     return g_surfaceInfos.IsSkateable(colPoint.GetSurfaceTypeB());
   }
@@ -1824,8 +1825,8 @@ void CPopulation::CreateWaitingCoppers(CVector SpawnCoors,
         if (Num == 0) {
           bool bGround;
           PedCoors.z =
-              1.0f + CWorld::FindGroundZFor3DCoord(PedCoors.x, PedCoors.y,
-                                                   PedCoors.z, &bGround, NULL);
+              1.0f + CWorld::FindGroundZFor3DCoord(
+                         PedCoors.x, PedCoors.y, PedCoors.z, &bGround, nullptr);
           if (bGround) {
             CCopPed *pPed = new CCopPed(COPTYPE_NORMAL);
             pPed->SetPosition(PedCoors);
@@ -1926,7 +1927,7 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
       break;
     case MODEL_STREAKC:
       NewPedOccupation = ChooseCivilianOccupation(false, false, -1, -1, -1,
-                                                  false, true, false, NULL);
+                                                  false, true, false, nullptr);
       if (NewPedOccupation == -1)
         NewPedOccupation = defaultPed;
       NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
@@ -2225,7 +2226,7 @@ void CPopulation::PlaceMallPedsAsStationaryGroup(const CVector &vCentrePos,
     return;
 
   const int iOccupation = ChooseCivilianOccupation(false, false, -1, -1, -1,
-                                                   false, true, false, NULL);
+                                                   false, true, false, nullptr);
   const ePedType pedType =
       ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))
           ->GetDefaultPedType();
@@ -2267,13 +2268,13 @@ __forceinline void CPopulation::PlaceCouple(const ePedType malePedType,
 
   if (!CPedPlacement::IsPositionClearForPed(
           vManPos, CModelInfo::GetColModel(iMaleOccupation).GetBoundRadius(),
-          -1, NULL, true, true, true))
+          -1, nullptr, true, true, true))
     return;
 
   bool bFoundGround;
-  const float fGroundZ =
-      1.0f + CWorld::FindGroundZFor3DCoord(
-                 vManPos.x, vManPos.y, vManPos.z + 1.0f, &bFoundGround, NULL);
+  const float fGroundZ = 1.0f + CWorld::FindGroundZFor3DCoord(
+                                    vManPos.x, vManPos.y, vManPos.z + 1.0f,
+                                    &bFoundGround, nullptr);
   if (!bFoundGround)
     return;
 
@@ -2324,9 +2325,10 @@ __forceinline void CPopulation::PlaceCouple(const ePedType malePedType,
     CVector vWomanPos =
         pManPed->GetPosition() + CVector(vOffset2D.x, vOffset2D.y, 0.0f);
     bool bFoundGround;
-    const float fGroundZ = 1.0f + CWorld::FindGroundZFor3DCoord(
-                                      vWomanPos.x, vWomanPos.y,
-                                      vWomanPos.z + 1.0f, &bFoundGround, NULL);
+    const float fGroundZ =
+        1.0f + CWorld::FindGroundZFor3DCoord(vWomanPos.x, vWomanPos.y,
+                                             vWomanPos.z + 1.0f, &bFoundGround,
+                                             nullptr);
     // PC tests for no ground first
     if (!bFoundGround) {
       RemovePed(pManPed);
@@ -2338,7 +2340,7 @@ __forceinline void CPopulation::PlaceCouple(const ePedType malePedType,
       const float z = MAX(vWomanPos.z, fGroundZ);
       pWomanPed->SetPosition(vWomanPos.x, vWomanPos.y, z);
 
-      CEntity *pHitObjects[3] = {NULL, NULL, NULL};
+      CEntity *pHitObjects[3] = {nullptr, nullptr, nullptr};
       CPedPlacement::IsPositionClearForPed(
           vWomanPos,
           CModelInfo::GetColModel(iFemaleOccupation).GetBoundRadius(), 3,
@@ -2756,8 +2758,8 @@ float CPopulation::FindPedMultiplierMotorway() {
 
 // #5778: a group holds every vehicle model (population.h), so AddMember never
 // drops one
-typedef char LoadedCarGroupHoldsEveryVehicle
-    [MAX_LOADED_CAR_GROUP_MEMBERS >= NUM_VEHICLE_MODEL_INFOS ? 1 : -1];
+static_assert(MAX_LOADED_CAR_GROUP_MEMBERS >= NUM_VEHICLE_MODEL_INFOS,
+              "a loaded car group holds every vehicle model");
 
 void CLoadedCarGroup::Clear() { memset(aMembers, 0xff, sizeof(aMembers)); }
 
@@ -2939,6 +2941,8 @@ Int32 CLoadedCarGroup::PickVariedCar() {
   }
   // the float sum's rounding: the last that could be picked
   for (C = Num - 1; C >= 0; C--) {
+    // C runs from Num - 1 down to 0, inside aWeights
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     if (aWeights[C] > 0.0f)
       return aMembers[C];
   }

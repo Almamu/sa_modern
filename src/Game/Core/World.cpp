@@ -2663,7 +2663,7 @@ void CWorld::FindNearestObjectOfTypeSectorList(Int32 ModelIndex, CPtrList &list,
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
       pEntity->SetScanCode(GetCurrentScanCode());
 
-      if (pEntity->GetModelIndex() == ModelIndex || ModelIndex < 0) {
+      if (pEntity->GetModelIndex() == (uint32)ModelIndex || ModelIndex < 0) {
         CVector Diff = Coors - pEntity->GetPosition();
 
         if (Dist2D)

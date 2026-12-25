@@ -9,8 +9,8 @@ CAEStreamTransformer AEStreamTransformer;
 // (4dc620)
 CAEDataStream::CAEDataStream(int ID, char *file, int start, int size,
                              bool encrypted)
-    : m_bInitialised(false), m_pFileName(file), m_ID(ID), m_start(start),
-      m_size(size), m_cur(0), m_cRefs(1), m_bEncrypted(encrypted) {}
+    : m_pFileName(file), m_bInitialised(false), m_cur(0), m_start(start),
+      m_size(size), m_ID(ID), m_bEncrypted(encrypted), m_cRefs(1) {}
 
 // Second, as libGTASA defines it (AEDataStream.cpp:31): it inlines Close,
 // defined later, so it waits a round and comes out after ISequentialStream(),

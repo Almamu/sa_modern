@@ -1538,7 +1538,8 @@ void CTrain::ProcessControl() {
             }
           }
         } else if (CTimer::GetTimeInMilliseconds() - m_StopAtStationTimer <
-                   iStopAtStationDuration + TRAIN_DOORS_CLOSED_TIME) {
+                   (unsigned int)(iStopAtStationDuration +
+                                  TRAIN_DOORS_CLOSED_TIME)) {
           DesiredSpeed = 0.0f;
           if (m_nTrainFlags.bAtStation) {
             CTrain *train = this;
@@ -1549,7 +1550,8 @@ void CTrain::ProcessControl() {
             }
           }
         } else if (CTimer::GetTimeInMilliseconds() - m_StopAtStationTimer <
-                   iStopAtStationDuration + TRAIN_STATION_LEAVE_TIME) {
+                   (unsigned int)(iStopAtStationDuration +
+                                  TRAIN_STATION_LEAVE_TIME)) {
           if (m_nTrainFlags.bAtStation) {
             CTrain *train = this;
             while (train) {
