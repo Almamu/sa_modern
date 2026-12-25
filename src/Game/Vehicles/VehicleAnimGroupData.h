@@ -108,7 +108,8 @@ public:
   }
   ~CVehicleAnimGroup() {}
   CVehicleAnimGroup &operator=(const CVehicleAnimGroup &src) {
-    From(src);
+    if (this != &src)
+      From(src);
     return *this;
   }
   void From(const CVehicleAnimGroup &src) {

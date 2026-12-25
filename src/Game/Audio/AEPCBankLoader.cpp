@@ -326,6 +326,10 @@ void *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID,
 
   short Bank = m_pBankSlotData[BankSlotID].Bank;
 
+  // a bank's sound IDs are below its slot's table size
+  if (SoundID >= SFX_BANK_MAX_SOUNDS)
+    return NULL;
+
   if (Bank == -1 ||
       (m_pBankSlotData[BankSlotID].NumSounds != -1 &&
        m_pBankSlotData[BankSlotID].NumSounds <= SoundID) ||
@@ -452,6 +456,12 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
   }
 
   CFileMgr::Read(hFile, (char *)&m_nBankSlotCount, sizeof(m_nBankSlotCount));
+
+  // BankSlot.dat has its slots (a file with none would index slot -1 below)
+  if (m_nBankSlotCount <= 0) {
+    CFileMgr::CloseFile(hFile);
+    return false;
+  }
 
   m_pBankSlotData = new tBankSlot[m_nBankSlotCount];
 

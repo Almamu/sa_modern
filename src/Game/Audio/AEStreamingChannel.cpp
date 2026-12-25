@@ -363,8 +363,9 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
     // the whole buffer from its start) change together for UpdatePlayTime
     // (PlayTimeLock)
     EnterCriticalSection(&PlayTimeLock);
-    if (m_pCurrentStream)
-      m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
+    // never NULL here: stream (checked above), or the next one FillBuffer
+    // moved on to
+    m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
     m_lastWrittenSlot = 0;
     LeaveCriticalSection(&PlayTimeLock);
     if (read != dwBytes) {

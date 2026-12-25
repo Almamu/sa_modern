@@ -273,6 +273,8 @@ RwTexture *RwTextureSetName(RwTexture *texture, const RwChar *name) {
 }
 
 RwTexture *RwTextureSetMaskName(RwTexture *texture, const RwChar *maskName) {
+  /* rwstrncpyChecked stops at the source's end */
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   rwstrncpyChecked(texture->mask, maskName, rwTEXTUREBASENAMELENGTH);
 
   return texture;
@@ -755,6 +757,8 @@ RwBool PalettizeMipmaps(RwRGBA *MipPalette, RwImage *sourceImage,
 
     if (mipLevel == totalMipLevels) {
       memcpy(MipPalette, mipArray[0]->palette,
+             /* a palette is a 4- or 8-bit image's */
+             // NOLINTNEXTLINE(clang-analyzer-core.BitwiseShift)
              (1 << mipArray[0]->depth) * sizeof(RwRGBA));
 
       return TRUE;

@@ -721,6 +721,9 @@ RwMatrix *RwMatrixScale(RwMatrix *matrix, const RwV3d *scale,
     break;
   }
 
+  if (matrix == NULL) /* an unknown combine op (PC set the flags of NULL) */
+    return NULL;
+
   rwMatrixSetFlags(matrix,
                    rwMatrixGetFlags(matrix) &
                        ~(rwMATRIXTYPEORTHONORMAL | rwMATRIXINTERNALIDENTITY));
@@ -759,6 +762,9 @@ RwMatrix *RwMatrixTranslate(RwMatrix *matrix, const RwV3d *translation,
     matrix = NULL;
     break;
   }
+
+  if (matrix == NULL) /* an unknown combine op (PC set the flags of NULL) */
+    return NULL;
 
   rwMatrixSetFlags(matrix,
                    rwMatrixGetFlags(matrix) & ~rwMATRIXINTERNALIDENTITY);

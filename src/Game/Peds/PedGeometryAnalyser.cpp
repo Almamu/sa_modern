@@ -431,7 +431,7 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
       vCentre += corners[k];
     vCentre *= 0.25f;
 
-    CEntity *pHitEntity1 = NULL;
+    CEntity *pHitEntity1 = nullptr;
     int iPath1Block = iPath1Size;
     bool bIsPath1Clear = true;
     {
@@ -477,13 +477,13 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
               break;
             }
           } else
-            pHitEntity1 = NULL;
+            pHitEntity1 = nullptr;
         }
         v0 = v1;
       }
     }
 
-    CEntity *pHitEntity2 = NULL;
+    CEntity *pHitEntity2 = nullptr;
     int iPath2Block = iPath2Size;
     bool bIsPath2Clear = true;
     {
@@ -527,7 +527,7 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
               break;
             }
           } else
-            pHitEntity2 = NULL;
+            pHitEntity2 = nullptr;
         }
         v0 = v1;
       }
@@ -621,7 +621,7 @@ bool CPedGeometryAnalyser::IsInAir(const CPed &ped) {
     CEntity *pEntity;
     bool bGetGround =
         CWorld::ProcessVerticalLine(vecStart, fEndZ, colPoint, pEntity, true,
-                                    true, false, true, false, false, NULL);
+                                    true, false, true, false, false, nullptr);
     if (!bGetGround && !bIsJumping) {
       vecStart.z -= 1.0f;
       if (CWorld::TestSphereAgainstWorld(vecStart, 0.15f, (CEntity *)&ped, true,
@@ -660,7 +660,7 @@ bool CPedGeometryAnalyser::ComputeEntityBoundingBoxCornersUncached(
     bool is_tall = ((colModel.GetBoundBox().m_vecMax.z -
                      colModel.GetBoundBox().m_vecMin.z) > ms_EntityIsTall);
 
-    if (entity.GetType() != ENTITY_TYPE_OBJECT || pColData == NULL ||
+    if (entity.GetType() != ENTITY_TYPE_OBJECT || pColData == nullptr ||
         !is_tall || (!pColData->m_nNoOfBoxes && !pColData->m_nNoOfSpheres)) {
       bbmin = colModel.GetBoundBox().m_vecMin;
       bbmax = colModel.GetBoundBox().m_vecMax;
@@ -922,23 +922,23 @@ int CPedGeometryAnalyser::IsWanderPathClear(const CVector &vStart,
   for (i = 1; i < iNoOfSamples; i++) {
     const CVector v = vStart + w * (float)i;
     float fWaterZ;
-    if (CWaterLevel::GetWaterLevel(v.x, v.y, v.z, &fWaterZ, false, NULL)) {
+    if (CWaterLevel::GetWaterLevel(v.x, v.y, v.z, &fWaterZ, false, nullptr)) {
       const CVector vWaterPos(v.x, v.y, fWaterZ);
       const float fEndZ = vStart.z > vEnd.z ? vStart.z : vEnd.z;
       CColPoint colPoint;
-      CEntity *pHitEntity = NULL;
+      CEntity *pHitEntity = nullptr;
       if (!CWorld::ProcessVerticalLine(vWaterPos, fEndZ, colPoint, pHitEntity,
                                        true, false, false, false, false, false,
-                                       NULL))
+                                       nullptr))
         return WANDER_PATH_BLOCKED_WATER;
     }
   }
 
   CColPoint colPoint;
-  CEntity *pHitEntity = NULL;
+  CEntity *pHitEntity = nullptr;
   if (!CWorld::ProcessVerticalLine(vStart, vStart.z - 5.0f, colPoint,
                                    pHitEntity, true, false, false, false, false,
-                                   false, NULL))
+                                   false, nullptr))
     return WANDER_PATH_BLOCKED_SHARP_DROP;
 
   float z = colPoint.GetPosition().z + 0.5f;
@@ -947,7 +947,7 @@ int CPedGeometryAnalyser::IsWanderPathClear(const CVector &vStart,
     v1.z = z;
     if (!CWorld::ProcessVerticalLine(v1, v1.z - 2.0f, colPoint, pHitEntity,
                                      true, false, false, false, false, false,
-                                     NULL))
+                                     nullptr))
       return WANDER_PATH_BLOCKED_SHARP_DROP;
     if (CMaths::Abs(colPoint.GetPosition().z - z) > 1.0f)
       return WANDER_PATH_BLOCKED_SHARP_DROP;
@@ -1006,7 +1006,7 @@ bool CPedGeometryAnalyser::CanPedJumpObstacle(const CPed &ped,
     CVector vLandTestPos = vecTestAheadPos * 3.0f + vecWaistPos;
     bool bGroundFound = false;
     const float fGroundZ = CWorld::FindGroundZFor3DCoord(
-        vLandTestPos.x, vLandTestPos.y, vLandTestPos.z, &bGroundFound, NULL);
+        vLandTestPos.x, vLandTestPos.y, vLandTestPos.z, &bGroundFound, nullptr);
     const float fDiff = vLandTestPos.z - fGroundZ;
     if (bGroundFound && fDiff < 3.0f)
       return true;
@@ -1016,7 +1016,7 @@ bool CPedGeometryAnalyser::CanPedJumpObstacle(const CPed &ped,
 }
 
 const CPed *CPedGeometryAnalyser::GetNearestPed(const CVector &vPos) {
-  CPed *pNearestPed = NULL;
+  CPed *pNearestPed = nullptr;
   float fNearestDist2 = FLT_MAX;
   CPedPool &pool = CPools::GetPedPool();
   int32 i = pool.GetSize();

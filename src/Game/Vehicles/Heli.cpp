@@ -665,6 +665,8 @@ void CHeli::ProcessFlyingCarStuff() {
 }
 
 void CHeli::PreRender() {
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::PreRender();
 
   CVehicleModelInfo *pModelInfo =
@@ -828,6 +830,8 @@ void CHeli::Render() {
     }
   }
 
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CEntity::Render();
 }
 
@@ -1001,7 +1005,7 @@ void CHeli::AddHeliSearchLight(const CVector &vecSource, const CVector &vecDest,
 }
 
 void CHeli::RenderAllHeliSearchLights() {
-  UInt8 loop;
+  UInt32 loop;
 
   for (loop = 0; loop < NumberOfSearchLights; loop++) {
     SearchLightCone(

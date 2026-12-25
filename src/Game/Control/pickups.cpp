@@ -1342,7 +1342,7 @@ void CPickups::DoMineEffects(CEntity *pEntity) {
 }
 
 void CPickups::RenderPickUpText() {
-  Int16 Index;
+  Int32 Index;
   char *StringToPrint;
   CPickupMessage *pPickUpMsg;
 

@@ -984,6 +984,8 @@ void CPlane::PreRender() {
       (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
   CColModel &colModel = GetColModel();
 
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::PreRender();
 
   if (GetModelIndex() == MODEL_VORTEX)
@@ -1539,6 +1541,8 @@ void CPlane::Render() {
       DontUseSmallerRemovalRange,
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::Render();
 }
 

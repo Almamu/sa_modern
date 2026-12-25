@@ -268,7 +268,9 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
 
   RwV3d prtUp, prtRight, prtAt;
   RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
-  RwRaster *pNewRaster;
+  // an animated texture id out of 1-4 keeps the raster: unset on the first
+  // particle on PC
+  RwRaster *pNewRaster = pRaster;
 
   if (m_particleList.GetNumItems() == 0) {
     return;
@@ -618,7 +620,9 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
 
   RwV3d prtUp, prtRight, prtAt;
   RwRaster *pRaster = RwTextureGetRaster(m_texturePtr);
-  RwRaster *pNewRaster;
+  // an animated texture id out of 1-4 keeps the raster: unset on the first
+  // particle on PC
+  RwRaster *pNewRaster = pRaster;
 
   if (m_particleList.GetNumItems() == 0) {
     return;

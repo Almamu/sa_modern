@@ -221,7 +221,7 @@ Bool8 CAEAmbienceTrackManager::Initialise(int HardwareClientHandle) {
 
 Bool8 CAESoundManager::Initialise() {
   UInt16 AvailableChannels;
-  Int16 i;
+  Int32 i;
 
   AvailableChannels = AEAudioHardware.GetNumAvailableChannels();
   if (AvailableChannels <= 10)
