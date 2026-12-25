@@ -8,7 +8,7 @@
 
 uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask) {
   // no task has no category (PC went on to dereference it)
-  if (pTask == NULL)
+  if (pTask == nullptr)
     return 0;
   uint8 iTaskCategory = TASK_CATEGORY_ANY;
 

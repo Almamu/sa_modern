@@ -748,7 +748,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
           true, false, false);
       return true;
     }
-    if (m_pAnim == NULL) {
+    if (m_pAnim == nullptr) {
       // currAnimId is -1, none of the anims below
     } else if (currAnimId == m_animOffset)
       m_pAnim->SetBlendDelta(-8.0f);
