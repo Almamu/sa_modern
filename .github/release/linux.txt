@@ -95,9 +95,9 @@ Text: every glyph is drawn at the size it's shown, sharp at any resolution. The 
 font are traced from your models/fonts.txd when the game starts, so they look as they always did,
 but for the zone names' blackletter, drawn from Beckett (Aaron Beck's freeware font, the one PC's
 was made from: licences/Beckett-COPYRIGHT.txt); any other character (Cyrillic, Greek, Polish...) is
-drawn from the fonts in fonts/ (Jost, Science Gothic, Rubik, Pirata One and Yeseva One: SIL Open Font
-License, licences/) with FreeType (FreeType License, licences/FreeType-FTL.txt). Keep fonts/ beside
-data/.
+drawn from the fonts in fonts/ (Cloister Black, Dieter Steffmann's freeware, licences/CloisterBlack-
+NOTICE.txt; Jost, Science Gothic, Rubik, Pirata One and Yeseva One: SIL Open Font License, licences/)
+with FreeType (FreeType License, licences/FreeType-FTL.txt). Keep fonts/ beside data/.
 
 This build is the project's own work under the GNU GPL, version 3 or later (LICENSE.txt). The game,
 its data and RenderWare belong to their owners; this is an unofficial fan project.

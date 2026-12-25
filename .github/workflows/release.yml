@@ -381,7 +381,7 @@ jobs:
             esac
             for f in data/script/main.scm data/script/script.img data/gta.dat data/handling.cfg data/maps/interior/gen_int5.ide \
                 models/effects.fxp models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
-                fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt \
+                fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt \
                 stream.ini audio/CONFIG/AudioEventHistory.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
             done

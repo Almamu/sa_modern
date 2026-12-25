@@ -8,12 +8,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
 #include <unordered_map>
 #include <vector>
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_MULTIPLE_MASTERS_H
+#include FT_OUTLINE_H
 
 #include "../../../port/linux/platform/portlog.h"
 #include "../Core/FileMgr.h"
@@ -29,10 +31,13 @@ struct FontFileSpec {
   const char *File;
   float Weight; // 0: the font's default
   float Width;  // 0: the font's default
+  // only its ASCII is drawn: Beckett's few other characters are broken (its Í
+  // is another glyph, its ý and Ł empty)
+  bool8 AsciiOnly;
 };
 
 // a face's base fonts, at most
-#define FONT_MAX_BASE_FONTS 3
+#define FONT_MAX_BASE_FONTS 4
 
 struct FontFaceSpec {
   int32 Texture; // CFont::Sprite's: 0 font2, 1 font1
@@ -41,47 +46,36 @@ struct FontFaceSpec {
   float Baseline;
   char CapChar;    // the character both heights are measured on
   bool8 UpperCase; // the sub-font draws a-z as A-Z: so do its base fonts
-  // the cells of letters, digits and plain punctuation are drawn from the base
-  // fonts too (the first with the character), at fonts.dat's widths: BANK's,
-  // from Beckett, the face PC's bitmap was made from
+  // the cells of letters, digits and plain punctuation are drawn from the
+  // first base font, at fonts.dat's widths, and the accented letters composed
+  // of its letter and its accent: BANK's, from Beckett, the face PC's bitmap
+  // was made from
   bool8 CellsFromFonts;
   FontFileSpec Fonts[FONT_MAX_BASE_FONTS];
 };
 
 static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
     // the blackletter: Beckett (Aaron Beck's), the font PC's bitmap was made
-    // from, for every character it has; Pirata One for the Latin it hasn't (its
-    // accented letters too), Yeseva One's serifs for Cyrillic (no OFL
-    // blackletter has it)
+    // from, for ASCII and PC's accented letters; Cloister Black (Dieter
+    // Steffmann's, the closest in shape with more of Latin), then Pirata One
+    // for
+    // the Latin they haven't, Yeseva One's serifs for Cyrillic (no blackletter
+    // found has it)
     {0,
      34.0f,
      'H',
      false,
      true,
-     {{"Beckett.ttf", 0, 0},
-      {"PirataOne-Regular.ttf", 0, 0},
-      {"YesevaOne-Regular.ttf", 0, 0}}},
+     {{"Beckett.ttf", 0, 0, true},
+      {"CloisterBlack.ttf", 0, 0, false},
+      {"PirataOne-Regular.ttf", 0, 0, false},
+      {"YesevaOne-Regular.ttf", 0, 0, false}}},
     // the subtitle face: Jost, a Futura of its own
-    {1,
-     29.0f,
-     'H',
-     false,
-     false,
-     {{"Jost.ttf", 800, 0}, {NULL, 0, 0}, {NULL, 0, 0}}},
+    {1, 29.0f, 'H', false, false, {{"Jost.ttf", 800, 0, false}}},
     // Bank Gothic's capitals: Science Gothic, a revival of it
-    {0,
-     29.0f,
-     'H',
-     true,
-     false,
-     {{"ScienceGothic.ttf", 550, 150}, {NULL, 0, 0}, {NULL, 0, 0}}},
+    {0, 29.0f, 'H', true, false, {{"ScienceGothic.ttf", 550, 150, false}}},
     // the Pricedown-like face's lower case: Rubik's heaviest capitals
-    {1,
-     31.0f,
-     'O',
-     true,
-     false,
-     {{"Rubik.ttf", 900, 0}, {NULL, 0, 0}, {NULL, 0, 0}}},
+    {1, 31.0f, 'O', true, false, {{"Rubik.ttf", 900, 0, false}}},
 };
 
 // fonts.dat's widths the base fonts' advances are fitted to: the letters and
@@ -483,8 +477,8 @@ static TracedCell &Trace(int32 texture, uint8 cell) {
 }
 
 // whether a point of the cell, in texels, is the traced glyph's
-static bool TracedInk(int32 texture, uint8 cell, const TracedCell &tc, float u,
-                      float v) {
+static bool TracedInk(int32 /*texture*/, uint8 /*cell*/, const TracedCell &tc,
+                      float u, float v) {
   if (SampleCell(tc, u, v) <= tc.Cut)
     return false;
   int32 gx = (int32)(u * FONT_TRACE_GRID), gy = (int32)(v * FONT_TRACE_GRID);
@@ -499,6 +493,7 @@ static bool TracedInk(int32 texture, uint8 cell, const TracedCell &tc, float u,
 
 struct BaseFont {
   const char *File; // FontFileSpec's
+  bool8 AsciiOnly;  // FontFileSpec's
   FT_Face Face;
   std::vector<uint8> Data; // FreeType reads the face from it
   float EmTexels;          // the em, in texels down
@@ -582,6 +577,7 @@ static void LoadBaseFonts(int32 face) {
     sprintf(path, "FONTS\\%s", spec.Fonts[f].File);
     BaseFont &font = state.Fonts[state.NumFonts];
     font.File = spec.Fonts[f].File;
+    font.AsciiOnly = spec.Fonts[f].AsciiOnly;
     font.Data = ReadGameFile(path);
     if (font.Data.empty() ||
         FT_New_Memory_Face(Library, font.Data.data(), (FT_Long)font.Data.size(),
@@ -642,6 +638,8 @@ static BaseFont *FontFor(int32 face, uint32 cp, FT_UInt &index) {
   FaceState &state = Faces[face];
   cp = FaceCase(face, cp);
   for (int32 f = 0; f < state.NumFonts; f++) {
+    if (state.Fonts[f].AsciiOnly && cp >= 0x80)
+      continue;
     index = FT_Get_Char_Index(state.Fonts[f].Face, cp);
     if (index)
       return &state.Fonts[f];
@@ -658,10 +656,53 @@ static uint32 CellFromFonts(int32 face, uint8 cell) {
     return 0;
   uint32 cp = Faces[face].CellCodepoint[cell];
   if ((cp >= '0' && cp <= '9') || (cp >= 'A' && cp <= 'Z') ||
-      (cp >= 'a' && cp <= 'z') || (cp >= 0xC0 && cp != 0xD7 && cp != 0xF7) ||
-      (cp && strchr("!\"$%',-./:;<=>", (int)cp)))
+      (cp >= 'a' && cp <= 'z') || (cp && strchr("!\"$%',-./:;<=>", (int)cp)))
     return cp;
   return 0;
+}
+
+// PC's accented letters (CellsFromFonts): composed of the first base font's
+// letter and an accent of its own, sized and placed as PC's
+enum {
+  MARK_NONE,
+  MARK_GRAVE,
+  MARK_ACUTE, // the grave mirrored: Beckett has no acute
+  MARK_CIRCUMFLEX,
+  MARK_TILDE,
+  MARK_DIAERESIS, // two of its periods: Beckett has no diaeresis
+  MARK_CEDILLA    // PC's, traced: Beckett has none
+};
+
+// Latin-1's letters 0xC0 to 0xFF: their letter and accent (0: none)
+static const char Latin1Letters[64] = {
+    'A', 'A', 'A', 'A', 'A', 0,   0,   'C', 'E', 'E', 'E', 'E', 'I',
+    'I', 'I', 'I', 0,   'N', 'O', 'O', 'O', 'O', 'O', 0,   0,   'U',
+    'U', 'U', 'U', 'Y', 0,   0,   'a', 'a', 'a', 'a', 'a', 0,   0,
+    'c', 'e', 'e', 'e', 'e', 'i', 'i', 'i', 'i', 0,   'n', 'o', 'o',
+    'o', 'o', 'o', 0,   0,   'u', 'u', 'u', 'u', 'y', 0,   'y'};
+static const uint8 Latin1Marks[32] = {
+    MARK_GRAVE,      MARK_ACUTE, MARK_CIRCUMFLEX, MARK_TILDE,
+    MARK_DIAERESIS,  MARK_NONE,  MARK_NONE,       MARK_CEDILLA,
+    MARK_GRAVE,      MARK_ACUTE, MARK_CIRCUMFLEX, MARK_DIAERESIS,
+    MARK_GRAVE,      MARK_ACUTE, MARK_CIRCUMFLEX, MARK_DIAERESIS,
+    MARK_NONE,       MARK_TILDE, MARK_GRAVE,      MARK_ACUTE,
+    MARK_CIRCUMFLEX, MARK_TILDE, MARK_DIAERESIS,  MARK_NONE,
+    MARK_NONE,       MARK_GRAVE, MARK_ACUTE,      MARK_CIRCUMFLEX,
+    MARK_DIAERESIS,  MARK_ACUTE, MARK_NONE,       MARK_NONE};
+
+// the cell's letter and accent, when it's composed (0: it isn't)
+static uint32 CellComposed(int32 face, uint8 cell, int32 &mark) {
+  if (!FaceSpecs[face].CellsFromFonts)
+    return 0;
+  uint32 cp = Faces[face].CellCodepoint[cell];
+  if (cp < 0xC0 || cp > 0xFF)
+    return 0;
+  uint32 letter = (uint8)Latin1Letters[cp - 0xC0];
+  // ÿ's diaeresis is the last of the lower case's marks, as Ý's acute
+  mark = cp == 0xFF ? MARK_DIAERESIS : Latin1Marks[(cp - 0xC0) & 31];
+  if (!letter || mark == MARK_NONE || CFont::CellForCodepoint(face, letter) < 0)
+    return 0;
+  return letter;
 }
 
 // ---------------------------------------------------------------------------
@@ -830,6 +871,295 @@ static bool Emit(const uint8 *pBitmap, int32 w, int32 h, int32 pitch, float pxX,
 static bool RasteriseVector(int32 face, uint32 cp, float pxX, float pxY,
                             CFontGlyph &glyph, float offsetX = 0.0f);
 
+// PC's accent of a composed cell: its box in texels from the cell's corner,
+// the accented cell's ink above its letter's top (the islands wholly above it,
+// or else the rows above it). False when there's none
+static bool PcMarkBox(int32 texture, uint8 cell, uint8 letterCell,
+                      float box[4]) {
+  const TracedCell &acc = Trace(texture, cell);
+  const TracedCell &let = Trace(texture, letterCell);
+  if (acc.Empty || let.Empty || acc.SrcW != let.SrcW)
+    return false;
+  float peak = Textures[texture].Peak, k = acc.PixelsPerTexel;
+  int32 w = acc.SrcW, h = acc.SrcH < let.SrcH ? acc.SrcH : let.SrcH;
+  int32 top = h;
+  for (int32 j = 0; j < h && top == h; j++)
+    for (int32 i = 0; i < w; i++)
+      if (let.Src[(size_t)j * w + i] > 0.5f * peak) {
+        top = j;
+        break;
+      }
+  // the islands (8-connected) of the accented cell's ink
+  std::vector<int32> label((size_t)w * h, 0), stack;
+  std::vector<uint8> keep((size_t)w * h, 0);
+  int32 labels = 0;
+  bool any = false;
+  for (int32 start = 0; start < w * h; start++) {
+    if (acc.Src[start] <= 0.3f * peak || label[start])
+      continue;
+    std::vector<int32> members;
+    int32 bottom = 0;
+    label[start] = ++labels;
+    stack.push_back(start);
+    while (!stack.empty()) {
+      int32 n = stack.back();
+      stack.pop_back();
+      members.push_back(n);
+      int32 x = n % w, y = n / w;
+      if (y > bottom)
+        bottom = y;
+      for (int32 dy = -1; dy <= 1; dy++)
+        for (int32 dx = -1; dx <= 1; dx++) {
+          int32 nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h)
+            continue;
+          int32 m = ny * w + nx;
+          if (acc.Src[m] > 0.3f * peak && !label[m]) {
+            label[m] = labels;
+            stack.push_back(m);
+          }
+        }
+    }
+    if (bottom < top + k) {
+      for (int32 n : members)
+        keep[n] = 1;
+      any = true;
+    }
+  }
+  if (!any)
+    for (int32 j = 0; j < top; j++)
+      for (int32 i = 0; i < w; i++)
+        if (acc.Src[(size_t)j * w + i] > 0.3f * peak)
+          keep[(size_t)j * w + i] = any = true;
+  if (!any)
+    return false;
+  int32 x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (int32 pass = 0; pass < 2 && x1 < 0; pass++)
+    for (int32 n = 0; n < w * h; n++)
+      if (keep[n] && (pass || acc.Src[n] > 0.5f * peak)) {
+        int32 x = n % w, y = n / w;
+        x0 = x < x0 ? x : x0;
+        y0 = y < y0 ? y : y0;
+        x1 = x > x1 ? x : x1;
+        y1 = y > y1 ? y : y1;
+      }
+  box[0] = x0 / k;
+  box[1] = y0 / k;
+  box[2] = (x1 + 1) / k;
+  box[3] = (y1 + 1) / k;
+  return true;
+}
+
+// a composed glyph's pixels: a canvas round the cell, in pixels from its
+// corner (OriginX, OriginY: the canvas's corner)
+struct ComposeCanvas {
+  int32 OriginX, OriginY, W, H;
+  std::vector<uint8> Pixels, Layer;
+};
+
+// the font's glyph (its outline, at the font's size) into the canvas, by max;
+// the outline is moved and scaled (in pixels, y up from the canvas's bottom)
+static void ComposeOutline(ComposeCanvas &canvas, FT_Outline &outline) {
+  std::fill(canvas.Layer.begin(), canvas.Layer.end(), 0);
+  FT_Bitmap bitmap;
+  memset(&bitmap, 0, sizeof(bitmap));
+  bitmap.rows = canvas.H;
+  bitmap.width = canvas.W;
+  bitmap.pitch = canvas.W;
+  bitmap.buffer = canvas.Layer.data();
+  bitmap.num_grays = 256;
+  bitmap.pixel_mode = FT_PIXEL_MODE_GRAY;
+  FT_Outline_Get_Bitmap(Library, &outline, &bitmap);
+}
+
+static void ComposeMerge(ComposeCanvas &canvas) {
+  for (size_t n = 0; n < canvas.Pixels.size(); n++)
+    if (canvas.Layer[n] > canvas.Pixels[n])
+      canvas.Pixels[n] = canvas.Layer[n];
+}
+
+// an accent glyph of the font, its ink box filling the box (canvas pixels, y
+// down), mirrored across for MARK_ACUTE
+static void ComposeMark(ComposeCanvas &canvas, BaseFont &font, uint32 cp,
+                        float x0, float y0, float x1, float y1, bool mirror) {
+  FT_UInt index = FT_Get_Char_Index(font.Face, cp);
+  if (!index || FT_Load_Glyph(font.Face, index, FT_LOAD_NO_HINTING) ||
+      font.Face->glyph->format != FT_GLYPH_FORMAT_OUTLINE)
+    return;
+  FT_Outline &outline = font.Face->glyph->outline;
+  FT_BBox cbox;
+  FT_Outline_Get_CBox(&outline, &cbox);
+  if (cbox.xMax <= cbox.xMin || cbox.yMax <= cbox.yMin)
+    return;
+  FT_Outline_Translate(&outline, -cbox.xMin, -cbox.yMax);
+  FT_Matrix m;
+  float sx = (x1 - x0) * 64.0f / (float)(cbox.xMax - cbox.xMin);
+  float sy = (y1 - y0) * 64.0f / (float)(cbox.yMax - cbox.yMin);
+  m.xx = (FT_Fixed)((mirror ? -sx : sx) * 65536.0f);
+  m.xy = 0;
+  m.yx = 0;
+  m.yy = (FT_Fixed)(sy * 65536.0f);
+  FT_Outline_Transform(&outline, &m);
+  FT_Outline_Translate(&outline, (FT_Pos)((mirror ? x1 : x0) * 64.0f),
+                       (FT_Pos)((canvas.H - y0) * 64.0f));
+  ComposeOutline(canvas, outline);
+  ComposeMerge(canvas);
+}
+
+// a composed cell (CellComposed): the first base font's letter centred in
+// fonts.dat's width, as an ASCII cell, and its accent, PC's size and height,
+// centred over the letter's body; the cedilla PC's, traced
+static bool RasteriseComposed(int32 face, uint8 cell, uint32 letter, int32 mark,
+                              float pxX, float pxY, CFontGlyph &glyph) {
+  const FontFaceSpec &spec = FaceSpecs[face];
+  int32 texture = spec.Texture;
+  BaseFont &font = Faces[face].Fonts[0];
+  float box[4];
+  // the letter's top is measured on its cell, an i's on a u's (its dot aside)
+  int32 letterCell =
+      CFont::CellForCodepoint(face, letter == 'i' ? 'u' : letter);
+  if (letterCell < 0 || (mark != MARK_CEDILLA &&
+                         !PcMarkBox(texture, cell, (uint8)letterCell, box)))
+    return false;
+
+  ComposeCanvas canvas;
+  canvas.OriginX = (int32)floorf(-12.0f * pxX);
+  canvas.OriginY = (int32)floorf(-4.0f * pxY);
+  canvas.W = (int32)ceilf(56.0f * pxX);
+  canvas.H = (int32)ceilf(48.0f * pxY);
+  canvas.Pixels.assign((size_t)canvas.W * canvas.H, 0);
+  canvas.Layer.assign((size_t)canvas.W * canvas.H, 0);
+
+  // the letter, at its size and place as RasteriseVector draws it (its
+  // advance first: VectorAdvance loads the glyph unscaled)
+  float offsetX = (CFont::CellWidth(face, cell) -
+                   CFontGlyphs::VectorAdvance(face, letter)) *
+                  0.5f;
+  float emW = font.EmTexels * font.StretchX * pxX, emH = font.EmTexels * pxY;
+  FT_Set_Char_Size(font.Face, (FT_F26Dot6)(emW * 64.0f),
+                   (FT_F26Dot6)(emH * 64.0f), 72, 72);
+  FT_UInt index = FT_Get_Char_Index(font.Face, letter);
+  if (!index || FT_Load_Glyph(font.Face, index, FT_LOAD_NO_HINTING) ||
+      font.Face->glyph->format != FT_GLYPH_FORMAT_OUTLINE)
+    return false;
+  FT_Outline_Translate(
+      &font.Face->glyph->outline,
+      (FT_Pos)((offsetX * pxX - canvas.OriginX) * 64.0f),
+      (FT_Pos)((canvas.H - (spec.Baseline * pxY - canvas.OriginY)) * 64.0f));
+  ComposeOutline(canvas, font.Face->glyph->outline);
+  // an i loses its dot, above the x-height (Beckett's x's top)
+  if (letter == 'i') {
+    float top, advance;
+    if (OutlineMetrics(font.Face, 'x', top, advance)) {
+      float xTop =
+          spec.Baseline - top / font.Face->units_per_EM * font.EmTexels - 0.6f;
+      int32 rows = (int32)(xTop * pxY) - canvas.OriginY;
+      for (int32 j = 0; j < rows && j < canvas.H; j++)
+        memset(&canvas.Layer[(size_t)j * canvas.W], 0, canvas.W);
+    }
+  }
+  ComposeMerge(canvas);
+
+  if (mark == MARK_CEDILLA) {
+    // PC's cedilla: the accented cell's traced ink below the baseline
+    TracedCell &tc = Trace(texture, cell);
+    int32 sx = (int32)ceilf(8.0f / pxX), sy = (int32)ceilf(8.0f / pxY);
+    sx = sx < 2 ? 2 : (sx > 16 ? 16 : sx);
+    sy = sy < 2 ? 2 : (sy > 16 ? 16 : sy);
+    int32 j0 = (int32)floorf((spec.Baseline + 1.0f) * pxY) - canvas.OriginY;
+    int32 j1 = (int32)ceilf(tc.InkBottom * pxY) - canvas.OriginY;
+    int32 i0 = (int32)floorf(tc.InkLeft * pxX) - canvas.OriginX;
+    int32 i1 = (int32)ceilf(tc.InkRight * pxX) - canvas.OriginX;
+    for (int32 j = j0 < 0 ? 0 : j0; j < j1 && j < canvas.H; j++)
+      for (int32 i = i0 < 0 ? 0 : i0; i < i1 && i < canvas.W; i++) {
+        int32 hits = 0;
+        for (int32 b = 0; b < sy; b++) {
+          float v = (canvas.OriginY + j + (b + 0.5f) / sy) / pxY;
+          if (v < spec.Baseline + 1.0f)
+            continue;
+          for (int32 a = 0; a < sx; a++)
+            hits += TracedInk(texture, cell, tc,
+                              (canvas.OriginX + i + (a + 0.5f) / sx) / pxX, v);
+        }
+        uint8 c = (uint8)(hits * 255.0f / (sx * sy) + 0.5f);
+        uint8 &pixel = canvas.Pixels[(size_t)j * canvas.W + i];
+        if (c > pixel)
+          pixel = c;
+      }
+  } else {
+    // the accent centred over the letter's body: its ink between the
+    // x-height and a little above the baseline (a capital's swashes aside)
+    int32 j0 = (int32)(22.0f * pxY) - canvas.OriginY;
+    int32 j1 = (int32)(31.0f * pxY) - canvas.OriginY;
+    int32 left = canvas.W, right = -1;
+    for (int32 j = j0 < 0 ? 0 : j0; j < j1 && j < canvas.H; j++)
+      for (int32 i = 0; i < canvas.W; i++)
+        if (canvas.Pixels[(size_t)j * canvas.W + i] > 127) {
+          left = i < left ? i : left;
+          right = i > right ? i : right;
+        }
+    float centre = right >= left
+                       ? (left + right + 1) * 0.5f
+                       : ((box[0] + box[2]) * 0.5f * pxX - canvas.OriginX);
+    float halfW = (box[2] - box[0]) * pxX * 0.5f;
+    float x0 = centre - halfW, x1 = centre + halfW;
+    float y0 = box[1] * pxY - canvas.OriginY,
+          y1 = box[3] * pxY - canvas.OriginY;
+    switch (mark) {
+    case MARK_GRAVE:
+      ComposeMark(canvas, font, '`', x0, y0, x1, y1, false);
+      break;
+    case MARK_ACUTE:
+      ComposeMark(canvas, font, '`', x0, y0, x1, y1, true);
+      break;
+    case MARK_CIRCUMFLEX:
+      ComposeMark(canvas, font, '^', x0, y0, x1, y1, false);
+      break;
+    case MARK_TILDE:
+      ComposeMark(canvas, font, '~', x0, y0, x1, y1, false);
+      break;
+    case MARK_DIAERESIS: {
+      // two periods, each a third of the box's width
+      float dot = (x1 - x0) / 3.0f;
+      ComposeMark(canvas, font, '.', x0, y0, x0 + dot, y1, false);
+      ComposeMark(canvas, font, '.', x1 - dot, y0, x1, y1, false);
+      break;
+    }
+    default:
+      break;
+    }
+  }
+
+  // the canvas's ink, as the glyph
+  int32 cx0 = canvas.W, cy0 = canvas.H, cx1 = -1, cy1 = -1;
+  for (int32 j = 0; j < canvas.H; j++)
+    for (int32 i = 0; i < canvas.W; i++)
+      if (canvas.Pixels[(size_t)j * canvas.W + i]) {
+        cx0 = i < cx0 ? i : cx0;
+        cy0 = j < cy0 ? j : cy0;
+        cx1 = i > cx1 ? i : cx1;
+        cy1 = j > cy1 ? j : cy1;
+      }
+  if (cx1 < 0) {
+    glyph.Empty = true;
+    return true;
+  }
+  int32 w = cx1 - cx0 + 1, h = cy1 - cy0 + 1;
+  float peak = Textures[texture].Peak;
+  std::vector<uint8> bitmap((size_t)w * h);
+  for (int32 j = 0; j < h; j++)
+    for (int32 i = 0; i < w; i++)
+      bitmap[(size_t)j * w + i] =
+          (uint8)(canvas.Pixels[(size_t)(cy0 + j) * canvas.W + cx0 + i] * peak +
+                  0.5f);
+  glyph.Left = (canvas.OriginX + cx0) / pxX;
+  glyph.Right = (canvas.OriginX + cx1 + 1) / pxX;
+  glyph.Top = (canvas.OriginY + cy0) / pxY;
+  glyph.Bottom = (canvas.OriginY + cy1 + 1) / pxY;
+  glyph.Empty = false;
+  return Emit(bitmap.data(), w, h, w, pxX, pxY, peak, glyph);
+}
+
 static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
                             CFontGlyph &glyph) {
   // a cell drawn from a base font (CellsFromFonts): its glyph centred in
@@ -841,6 +1171,10 @@ static bool RasteriseTraced(int32 face, uint8 cell, float pxX, float pxY,
         face, cp, pxX, pxY, glyph,
         (CFont::CellWidth(face, cell) - CFontGlyphs::VectorAdvance(face, cp)) *
             0.5f);
+  int32 mark;
+  uint32 letter = CellComposed(face, cell, mark);
+  if (letter && RasteriseComposed(face, cell, letter, mark, pxX, pxY, glyph))
+    return true;
   int32 texture = FaceSpecs[face].Texture;
   TracedCell &tc = Trace(texture, cell);
   if (tc.Empty) {
