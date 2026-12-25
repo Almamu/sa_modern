@@ -124,7 +124,7 @@ void CWorld::ResetLineTestOptions() {
   bIncludeDeadPeds = false;
   bIncludeCarTyres = false;
   bIncludeBikers = false;
-  pIgnoreEntity = NULL;
+  pIgnoreEntity = nullptr;
   fWeaponSpreadRate = 0.0f;
 }
 
@@ -137,7 +137,7 @@ void CWorld::Initialise() {
   bForceProcessControl = false;
   bProcessCutsceneOnly = false;
   bSecondShift = false;
-  pIgnoreEntity = NULL;
+  pIgnoreEntity = nullptr;
   fWeaponSpreadRate = 0.0f;
   CIplStore::Initialise();
 }
@@ -617,7 +617,7 @@ bool CWorld::ProcessLineOfSight(const CVector &vecStart, const CVector &vecEnd,
   AdvanceCurrentScanCode();
 
   ms_iProcessLineNumCrossings = 0;
-  refEntityPtr = NULL;
+  refEntityPtr = nullptr;
   // PC's own (#4843): the walk below takes the ends to sector numbers with an
   // int conversion, 0x80000000 for a coordinate that's not a number or beyond
   // the int's range, and then walks some 2^31 sectors from it to the other end,
@@ -1006,7 +1006,7 @@ bool CWorld::ProcessLineOfSightSectorList(
         (pEntity8->GetUsesCollision() || bProcessDeadPeds || bProcessBikers)) {
       if (!(bIgnoreSomeObjectsForCamera &&
             CameraToIgnoreThisObject(pEntity8))) {
-        CColModel *pColModel = NULL;
+        CColModel *pColModel = nullptr;
         float fStoredRatio;
 
         pEntity8->SetScanCode(GetCurrentScanCode());
@@ -1028,7 +1028,8 @@ bool CWorld::ProcessLineOfSightSectorList(
           pColModel = &pEntity8->GetColModel();
 
         CCollisionData *pColData;
-        if (pColModel && (pColData = pColModel->GetCollisionData()) != NULL) {
+        if (pColModel &&
+            (pColData = pColModel->GetCollisionData()) != nullptr) {
           float fConeRadius = 0.0f;
           // Weapon spread makes the shot a cone: the model grows by the cone's
           // radius at the entity's distance while the line is tested, and
@@ -1107,7 +1108,7 @@ bool CWorld::ProcessLineOfSightSectorList(
     }
   }
 
-  TempCol.m_pColData = NULL;
+  TempCol.m_pColData = nullptr;
 
   if (fRatio < fCollisionRatio) {
     fCollisionRatio = fRatio;
@@ -1394,7 +1395,7 @@ void CWorld::TriggerExplosionSectorList(
                 LocalStrength = MIN(
                     2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
                 ((CObject *)pPhysical)
-                    ->ObjectDamage(LocalStrength * 300.0f, NULL, NULL,
+                    ->ObjectDamage(LocalStrength * 300.0f, nullptr, nullptr,
                                    pExplosionOwner, WEAPONTYPE_EXPLOSION);
               }
             } else if (pPhysical->GetUsesCollision()) {
@@ -1420,7 +1421,7 @@ void CWorld::TriggerExplosionSectorList(
                   pVehicle->pDriver) {
                 CEventKnockOffBike event(
                     pVehicle, pVehicle->m_vecMoveSpeed, vecForce, 0.0f, 0.0f,
-                    WEAPONTYPE_EXPLOSION, 0, 0, NULL, true, false);
+                    WEAPONTYPE_EXPLOSION, 0, 0, nullptr, true, false);
                 pVehicle->pDriver->GetPedIntelligence()->AddEvent(event, false);
 
                 int32 dir =
@@ -1528,7 +1529,7 @@ void CWorld::TriggerExplosionSectorList(
                   event.m_pedDamageResponse.SetDamageCalculated();
                 pPed->GetPedIntelligence()->AddEvent(event, false);
               } else {
-                if (pPed->m_pAttachToEntity == NULL) {
+                if (pPed->m_pAttachToEntity == nullptr) {
                   if (fForce > pPed->m_fMass * 0.25f)
                     fForce = pPed->m_fMass * 0.25f;
 
@@ -1596,7 +1597,7 @@ void CWorld::TriggerExplosionSectorList(
               }
 
               ((CObject *)pPhysical)
-                  ->ObjectDamage(LocalStrength * 300.0f, NULL, NULL,
+                  ->ObjectDamage(LocalStrength * 300.0f, nullptr, nullptr,
                                  pExplosionOwner, WEAPONTYPE_EXPLOSION);
             }
           }
@@ -2606,7 +2607,7 @@ CEntity *CWorld::FindNearestObjectOfType(Int32 ModelIndex, const CVector &Coors,
 
   AdvanceCurrentScanCode();
 
-  CEntity *pResult = NULL;
+  CEntity *pResult = nullptr;
   float NearestDist = Range;
 
   for (int32 y = nBottom; y <= nTop; y++) {
@@ -2663,7 +2664,7 @@ void CWorld::FindNearestObjectOfTypeSectorList(Int32 ModelIndex, CPtrList &list,
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
       pEntity->SetScanCode(GetCurrentScanCode());
 
-      if (pEntity->GetModelIndex() == ModelIndex || ModelIndex < 0) {
+      if (pEntity->GetModelIndex() == (uint32)ModelIndex || ModelIndex < 0) {
         CVector Diff = Coors - pEntity->GetPosition();
 
         if (Dist2D)
@@ -2692,7 +2693,7 @@ float CWorld::FindGroundZForCoord(float x, float y) {
 
   ReturnValue = ProcessVerticalLine(TestCoors, WORLD_LINE_TEST_BOTTOM_Z,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, true, false, NULL);
+                                    false, false, true, false, nullptr);
 
   if (ReturnValue == false)
     return WORLD_DEFAULT_GROUND_Z;
@@ -2713,19 +2714,21 @@ float CWorld::FindGroundZFor3DCoord(float x, float y, float z, bool *pBool,
 
   ReturnValue = ProcessVerticalLine(TestCoors, WORLD_LINE_TEST_BOTTOM_Z,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, false, false, NULL);
+                                    false, false, false, false, nullptr);
 
   if (ReturnValue == false) {
     if (pBool)
       *pBool = false;
     if (ppEnt)
-      *ppEnt = NULL;
+      *ppEnt = nullptr;
     return 0.0f;
   } else {
     if (pBool)
       *pBool = true;
     if (ppEnt)
       *ppEnt = TestEntity;
+    // set by the line test that hit
+    // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.UndefReturn)
     return TestColPoint.GetPosition().z;
   }
 }
@@ -2744,10 +2747,10 @@ float CWorld::FindRoofZFor3DCoord(float x, float y, float z, bool *pBool) {
 
   ReturnValue = ProcessVerticalLine(TestCoors, WORLD_LINE_TEST_TOP_Z,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, true, false, NULL);
+                                    false, false, true, false, nullptr);
 
   if (ReturnValue == false) {
-    if (pBool == NULL)
+    if (pBool == nullptr)
       printf("THERE IS NO MAP BELOW THE FOLLOWING COORS:%f %f %f. "
              "(FindGroundZFor3DCoord)\n",
              TestCoors.x, TestCoors.y, TestCoors.z);
@@ -2774,7 +2777,7 @@ float CWorld::FindLowestZForCoord(float x, float y) {
 
   ReturnValue = ProcessVerticalLine(TestCoors, WORLD_LINE_TEST_TOP_Z,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, true, false, NULL);
+                                    false, false, true, false, nullptr);
 
   if (ReturnValue == false)
     return WORLD_DEFAULT_GROUND_Z;
@@ -2793,7 +2796,7 @@ void CWorld::RemoveReferencesToDeletedObject(CEntity *pToBeDeletedEntity) {
       pPed->RemoveRefsToEntity(pToBeDeletedEntity);
 
       if (pPed->m_pGroundPhysical == pToBeDeletedEntity)
-        pPed->m_pGroundPhysical = NULL;
+        pPed->m_pGroundPhysical = nullptr;
     }
   }
 
@@ -2900,12 +2903,12 @@ void CWorld::SetWorldOnFire(float CenterX, float CenterY, float CenterZ,
                             float Radius, CEntity *pCulprit) {
   CVector pos(CenterX, CenterY, CenterZ);
 
-  CEntity *colEntity = TestSphereAgainstWorld(pos, Radius, NULL, true, false,
+  CEntity *colEntity = TestSphereAgainstWorld(pos, Radius, nullptr, true, false,
                                               false, true, false, false);
 
   if (colEntity) {
     if (gFireManager.GetNumFiresInRange(&pos, 2.0f) == 0) {
-      gFireManager.StartFire(pos, FIRE_DEFAULT_SIZE, true, NULL, 7000,
+      gFireManager.StartFire(pos, FIRE_DEFAULT_SIZE, true, nullptr, 7000,
                              FIRE_DEFAULT_GENERATIONS, true);
     }
   }
@@ -2932,10 +2935,12 @@ int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal,
       vecHitNormal = ppResults[i]->GetMatrix().GetForward();
 
       nOldAlpha = CTagManager::GetAlpha(ppResults[i]);
-      // original bug: nAlpha is never set when bFadeUp is false (ShotInfo.cpp,
-      // the only caller here, passes true)
+      // the only caller (ShotInfo.cpp) passes bFadeUp true; PC left nAlpha
+      // unset otherwise, the tag's alpha stays as it is now
       if (bFadeUp)
         nAlpha = MIN(255, nOldAlpha + SPRAY_ALPHA_CHANGE);
+      else
+        nAlpha = nOldAlpha;
 
       if (nOldAlpha < 255 && nAlpha == 255)
         bFinishedTaggingThisFrame = true;
@@ -3075,8 +3080,8 @@ void CWorld::RepositionOneObject(CEntity *pEntity) {
 
     pEntity->GetMatrix().tz =
         FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
-                              pEntity->GetMatrix().tz + ObjectHeight, NULL,
-                              NULL) -
+                              pEntity->GetMatrix().tz + ObjectHeight, nullptr,
+                              nullptr) -
         CModelInfo::GetColModel(pEntity->GetModelIndex())
             .GetBoundBox()
             .m_vecMin.z;
@@ -3126,8 +3131,8 @@ void CWorld::RepositionOneObject(CEntity *pEntity) {
 
       pEntity->GetMatrix().tz =
           FindGroundZFor3DCoord(vecBestPos.x, vecBestPos.y,
-                                pEntity->GetMatrix().tz + ObjectHeight, NULL,
-                                NULL) -
+                                pEntity->GetMatrix().tz + ObjectHeight, nullptr,
+                                nullptr) -
           CModelInfo::GetColModel(pEntity->GetModelIndex())
               .GetBoundBox()
               .m_vecMin.z;
@@ -3143,7 +3148,7 @@ void CWorld::RepositionOneObject(CEntity *pEntity) {
     float fWaterLevel = 0.0f;
 
     FindGroundZFor3DCoord(pEntity->GetMatrix().tx, pEntity->GetMatrix().ty,
-                          pEntity->GetMatrix().tz + 2.0f, &bOnGround, NULL);
+                          pEntity->GetMatrix().tz + 2.0f, &bOnGround, nullptr);
 
     fWaterLevel = 6.0f;
 
@@ -3188,7 +3193,7 @@ CEntity *CWorld::TestSphereAgainstWorld(CVector Coors, float Radius,
                                         bool bCheckVehicles, bool bCheckPeds,
                                         bool bCheckObjects, bool bCheckDummies,
                                         bool bCamIgnoreCertainObjects) {
-  CEntity *pColEnt = NULL;
+  CEntity *pColEnt = nullptr;
   int32 nLeft = SECTOR_FROM_COORD(Coors.x - Radius);
   int32 nBottom = SECTOR_FROM_COORD(Coors.y - Radius);
   int32 nRight = SECTOR_FROM_COORD(Coors.x + Radius);
@@ -3293,7 +3298,7 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
         if (Distance < pEntity->GetBoundRadius() + Radius) {
           NumCols = CCollision::ProcessColModels(
               OurMat, OurColModel, pEntity->GetMatrix(), pEntity->GetColModel(),
-              gaTempSphereColPoints, NULL, NULL, false);
+              gaTempSphereColPoints, nullptr, nullptr, false);
           // PC only: the second test is never true, as one member can't be both
           if (NumCols ||
               (pEntity->GetIsTypeVehicle() &&
@@ -3303,7 +3308,7 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
                    VEHICLE_TYPE_PLANE &&
                Radius + pEntity->GetColModel().GetBoundBox().m_vecMax.x >
                    Distance)) {
-            OurColModel.m_pColData = NULL;
+            OurColModel.m_pColData = nullptr;
             return pEntity;
           }
         }
@@ -3311,8 +3316,8 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
     }
   }
 
-  OurColModel.m_pColData = NULL;
-  return NULL;
+  OurColModel.m_pColData = nullptr;
+  return nullptr;
 }
 
 // The differences of z are in parentheses in all three tests: without them cl
@@ -3326,7 +3331,7 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(
   CPtrNode *pNode = list.GetHeadPtr();
   CColLine LocalLine = Line;
   bool KeepUsingThisEntity = false;
-  CEntity *pEntity9 = NULL;
+  CEntity *pEntity9 = nullptr;
   int Sign = -1;
 
   if ((LocalLine.m_vecEnd.z - LocalLine.m_vecStart.z) >= 0.0f)
@@ -3348,7 +3353,7 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(
       fCollisionRatio = 1.0f;
       if (CCollision::ProcessVerticalLine(
               LocalLine, pEntity9->GetMatrix(), pEntity9->GetColModel(),
-              colPoint, fCollisionRatio, bSeeThroughStuff, false, NULL)) {
+              colPoint, fCollisionRatio, bSeeThroughStuff, false, nullptr)) {
         if (FilledColPointIndex < MAX_COLLISION_POINTS) {
           LocalLine.m_vecStart = colPoint.GetPosition();
           if (Sign == 1) {
@@ -3586,7 +3591,7 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius,
                 if (pVehicle->pDriver) {
                   CPopulation::RemovePed(pVehicle->pDriver);
                   TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
-                  pVehicle->pDriver = NULL;
+                  pVehicle->pDriver = nullptr;
                 }
 
                 for (int i = 0; i < pVehicle->m_nMaxPassengers; i++) {
@@ -3655,7 +3660,7 @@ void CWorld::ClearCarsFromArea(float MinX, float MinY, float MinZ, float MaxX,
             if (pVehicle->pDriver) {
               CPopulation::RemovePed(pVehicle->pDriver);
               TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
-              pVehicle->pDriver = NULL;
+              pVehicle->pDriver = nullptr;
             }
 
             for (int i = 0; i < pVehicle->m_nMaxPassengers; i++) {
@@ -3879,7 +3884,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
 
       CPedGroup *pPedGroup = CPedGroups::GetPedsGroup(pPed);
       CPed *pLeader =
-          pPedGroup ? pPedGroup->GetGroupMembership()->GetLeader() : NULL;
+          pPedGroup ? pPedGroup->GetGroupMembership()->GetLeader() : nullptr;
 
       if (pPed != FindPlayerPed() && pLeader != FindPlayerPed()) {
         if (pPed->GetPosition().x > MinX && pPed->GetPosition().x < MaxX &&
@@ -3889,13 +3894,13 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
               (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()
                   ->FindTaskActiveByType(
                       CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
-          CPed *pObjectivePed = pTaskKill ? pTaskKill->GetTargetPed() : NULL;
+          CPed *pObjectivePed = pTaskKill ? pTaskKill->GetTargetPed() : nullptr;
 
           CTaskComplexDestroyCar *pTaskDestroy =
               (CTaskComplexDestroyCar *)pPed->GetPedIntelligence()
                   ->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_DESTROY_CAR);
           CVehicle *pObjectiveVehicle =
-              pTaskDestroy ? pTaskDestroy->GetTargetVehicle() : NULL;
+              pTaskDestroy ? pTaskDestroy->GetTargetVehicle() : nullptr;
 
           if (pObjectivePed == FindPlayerPed() ||
               (pObjectiveVehicle && pObjectiveVehicle == FindPlayerVehicle())) {
@@ -4003,7 +4008,7 @@ Int32 CWorld::FindPlayerSlotWithVehiclePointer(CEntity *pVehicle) {
 
 CVehicle *CWorld::FindUnsuspectingTargetCar(CVector Coors,
                                             CVector AimTowardsCoors) {
-  CVehicle *pCar = NULL;
+  CVehicle *pCar = nullptr;
   float ClosestDist = 9999.9f;
 
   CVehiclePool &VehPool = CPools::GetVehiclePool();
@@ -4037,7 +4042,7 @@ CVehicle *CWorld::FindUnsuspectingTargetCar(CVector Coors,
 // wandering
 CPed *CWorld::FindUnsuspectingTargetPed(CVector Coors,
                                         CVector AimTowardsCoors) {
-  CPed *pClosestPed = NULL;
+  CPed *pClosestPed = nullptr;
   float ClosestDist = 9999.9f;
 
   CPedPool &PedPool = CPools::GetPedPool();

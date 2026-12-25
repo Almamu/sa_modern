@@ -1520,7 +1520,7 @@ RwBool _rwD3D9RWSetRenderState(RwRenderState state, void *param) {
     break;
 
   case rwRENDERSTATEALPHATESTFUNCTION:
-    if (value != _RwD3D9StateCache.alphaTestFunction) {
+    if (value != (RwUInt32)_RwD3D9StateCache.alphaTestFunction) {
       _RwD3D9StateCache.alphaTestFunction = value;
       _RwD3D9StateCache.alphaTestEnable = (value != rwALPHATESTFUNCTIONALWAYS);
 

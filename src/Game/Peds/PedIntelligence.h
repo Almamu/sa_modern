@@ -835,8 +835,8 @@ inline int CDecisionMakerTypes::GetEventIndex(const int iEventType) const {
 
 class CDecisionMakerTypesFileLoader {
 public:
-  static char *ms_ped_DM_Names[];
-  static char *ms_grp_DM_Names[];
+  static const char *ms_ped_DM_Names[];
+  static const char *ms_grp_DM_Names[];
   CDecisionMakerTypesFileLoader();
   ~CDecisionMakerTypesFileLoader();
   static void LoadDefaultDecisionMaker();
@@ -991,9 +991,9 @@ public:
   }
   CTask *GetTaskEventResponse() const {
     CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_TEMP);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
     return p;
   }
@@ -1004,7 +1004,7 @@ public:
   }
   CTask *GetNonTempTaskEventResponse() const {
     CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
     return p;
   }

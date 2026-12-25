@@ -157,6 +157,8 @@ static float GlyphWidth(const CFontSize &size, int32 face, bool8 proportional,
     return CFontGlyphs::VectorAdvance(face, Glyph & ~FONT_GLYPH_VECTOR);
   if (Glyph == '?')
     Glyph = 0;
+  // Style is one of the font's styles
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   return size.x[Glyph];
 }
 
@@ -227,7 +229,7 @@ void CFont::LoadFontValues() {
   CFileMgr::SetDir("");
   s_native fid = CFileMgr::OpenFile("DATA\\FONTS.DAT", "rb");
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == 0)
       continue;
 
@@ -328,7 +330,10 @@ static void PrintCharFromTexture(float x, float y, uint8 Character) {
 
   Width = CFont::GetRenderedCharacterWidth(Character) / FONT_GLYPH_SIZE;
 
-  if (RenderState.ExtraFont == true && Character == FONT_REPLACEMENT_SPACE_CHAR)
+  // PC's == true: only the standard sub-font's (HEADING's); the letters-only
+  // one never maps a character to that cell
+  if (RenderState.ExtraFont == SUBFONT_STANDARD &&
+      Character == FONT_REPLACEMENT_SPACE_CHAR)
     Character = 0;
 
   Texy = Character >> 4;
@@ -579,7 +584,7 @@ void CFont::RenderFontBuffer() {
     PS2Symbol = FO_PS2_NONE;
 
     while (*pBufferPosn == '~' && !PS2Symbol) {
-      pBufferPosn = ParseToken(pBufferPosn, rgba, RenderState.Shadow, NULL);
+      pBufferPosn = ParseToken(pBufferPosn, rgba, RenderState.Shadow, nullptr);
 
       if (!RenderState.Shadow)
         RenderState.Colour = rgba;
@@ -750,7 +755,7 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
     if (*pCharacterStart == '~') {
       CRGBA colour = Details.Color;
       const char *pTokenEnd =
-          ParseToken(pCharacterStart, colour, RenderState.Shadow, NULL);
+          ParseToken(pCharacterStart, colour, RenderState.Shadow, nullptr);
 
       if (!Details.Shadow && !PS2Symbol) {
         Details.Color.red = colour.red;
@@ -808,8 +813,8 @@ void CFont::PrintString(float x, float y, char *pCharacters) {
         TextBox.left -= 1.0f;
         TextBox.right += 1.0f;
 
-        FrontEndMenuManager.DrawWindow(TextBox, NULL, 0, Details.BGColor, false,
-                                       true);
+        FrontEndMenuManager.DrawWindow(TextBox, nullptr, 0, Details.BGColor,
+                                       false, true);
       } else
         CSprite2d::DrawRect(TextBox, Details.BGColor);
 
@@ -1258,6 +1263,8 @@ void CFont::FilterOutTokensFromString(char *String) {
   while (*pCharacters != '\0') {
     if (*pCharacters == '~') {
       pCharacters++;
+      // a ~ starts a tag that ends with a ~
+      // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
       while (*pCharacters != '~')
         pCharacters++;
     } else
@@ -1367,7 +1374,7 @@ void CFont::SetSlantRefPoint(float x, float y) {
 
 void CFont::SetSlant(float angle) { Details.Slope = angle; }
 
-void CFont::SetColor(CRGBA Color) {
+void CFont::SetColor(const CRGBA &Color) {
   Details.Color = Color;
 
   if (Details.AlphaFade < 255.0f) {
@@ -1403,7 +1410,7 @@ void CFont::SetRightJustifyWrap(float Wrap) { Details.RightJustifyWrap = Wrap; }
 
 void CFont::SetAlphaFade(float Alpha) { Details.AlphaFade = Alpha; }
 
-void CFont::SetDropColor(CRGBA Color) {
+void CFont::SetDropColor(const CRGBA &Color) {
   Details.DropColor = Color;
 
   if (Details.AlphaFade < 255.0f) {
@@ -1433,7 +1440,7 @@ void CFont::SetBackground(bool8 bground, bool8 outline) {
   Details.BackgroundOutline = outline;
 }
 
-void CFont::SetBackgroundColor(CRGBA Color) { Details.BGColor = Color; }
+void CFont::SetBackgroundColor(const CRGBA &Color) { Details.BGColor = Color; }
 
 void CFont::SetJustify(bool8 justify) { Details.Justify = justify; }
 

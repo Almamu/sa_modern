@@ -101,7 +101,7 @@ float CPointLights::GenerateLightsAffectingObject(const CVector *pCoors,
                                                   CEntity *pEntity) {
   float Range, DeltaX, DeltaY, DeltaZ, Distance, Multiplier;
   float LightMult, DistScaled, RDistance, DirX, DirY, DirZ, DotPr;
-  Int16 Light;
+  Int32 Light;
 
   LightMult = 1.0f;
 
@@ -196,7 +196,7 @@ float CPointLights::GetLightMultiplier(const CVector *pCoors) {
   float Distance, DistScaled;
   float lightMult = 1.0f;
   float lightTotal = 0.0f;
-  Int16 Light;
+  Int32 Light;
 
   for (Light = 0; Light < NumLights; Light++) {
     if (aLights[Light].Type != PLTYPE_ONLYFOGEFFECT_ALWAYS &&
@@ -337,7 +337,7 @@ void CPointLights::RenderFogEffect() {
                           WorldCoors,
                           WorldCoors.z - POINTLIGHT_GROUND_TEST_DEPTH,
                           TestColPoint, TestEntity, true, false, false, false,
-                          true, false, NULL)) {
+                          true, false, nullptr)) {
                     WorldCoors.z = TestColPoint.GetPosition().z + 1.3f;
 
                     RelX = LoopX - aLights[Light].Coors.x;
@@ -470,7 +470,7 @@ bool CPointLights::ProcessVerticalLineUsingCache(CVector Coors,
 
   if (CWorld::ProcessVerticalLine(Coors, Coors.z - POINTLIGHT_GROUND_TEST_DEPTH,
                                   TestColPoint, TestEntity, true, false, false,
-                                  false, true, false, NULL)) {
+                                  false, true, false, nullptr)) {
     aCachedMapReads[NextCachedValue] = Coors;
     aCachedMapReadResults[NextCachedValue] = TestColPoint.GetPosition().z;
     NextCachedValue = (NextCachedValue + 1) % NUM_CACHED_MAP_READS;

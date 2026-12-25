@@ -92,7 +92,7 @@ bool CFileMgr::SetDirMyDocuments() {
 int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
                          int32 bufferSize, const char *pReadString) {
   FILE *fp = fopen(pFilename, pReadString);
-  if (fp == NULL)
+  if (fp == nullptr)
     return -1;
 
   int32 total = 0;
@@ -125,7 +125,7 @@ int32 CFileMgr::Read(s_native id, char *pData, int32 size) {
   return (int32)fread(pData, 1, size, HANDLE_FILE(id));
 }
 
-int32 CFileMgr::Write(s_native id, char *pData, int32 size) {
+int32 CFileMgr::Write(s_native id, const char *pData, int32 size) {
   return (int32)fwrite(pData, 1, size, HANDLE_FILE(id));
 }
 
@@ -157,7 +157,7 @@ int CFileMgr::GetErrorReadWrite(s_native FileHandle) {
 
 int32 CFileMgr::GetCdError() { return 0; }
 
-const char *CFileMgr::GetCdErrorString(int32 err) { return NULL; }
+const char *CFileMgr::GetCdErrorString(int32 err) { return nullptr; }
 
 bool CFileMgr::GetCdFile(const char *pFilename, uint32 &posn, uint32 &size) {
   return false;

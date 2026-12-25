@@ -273,6 +273,8 @@ RwTexture *RwTextureSetName(RwTexture *texture, const RwChar *name) {
 }
 
 RwTexture *RwTextureSetMaskName(RwTexture *texture, const RwChar *maskName) {
+  /* rwstrncpyChecked stops at the source's end */
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   rwstrncpyChecked(texture->mask, maskName, rwTEXTUREBASENAMELENGTH);
 
   return texture;
@@ -755,7 +757,9 @@ RwBool PalettizeMipmaps(RwRGBA *MipPalette, RwImage *sourceImage,
 
     if (mipLevel == totalMipLevels) {
       memcpy(MipPalette, mipArray[0]->palette,
-             (1 << mipArray[0]->depth) * sizeof(RwRGBA));
+             /* a palette is a 4- or 8-bit image's */
+             // NOLINTNEXTLINE(clang-analyzer-core.BitwiseShift)
+             ((size_t)1 << mipArray[0]->depth) * sizeof(RwRGBA));
 
       return TRUE;
     }
@@ -816,7 +820,7 @@ static RwBool PalettizeImage(RwImage **image, RwInt32 depth) {
   RwImageAllocatePixels(palImage);
   RwPalQuantMatchImage(palImage->cpPixels, palImage->stride, palImage->depth,
                        FALSE, &palQuant, *image);
-  memcpy(palImage->palette, palette, sizeof(RwRGBA) * (1UL << depth));
+  memcpy(palImage->palette, palette, sizeof(RwRGBA) * ((size_t)1 << depth));
 
   RwImageDestroy(*image);
   *image = palImage;

@@ -140,7 +140,7 @@ CBoat::CBoat(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
 
   m_nPhysicalFlags.bIsInWater = true;
   m_BlowUpTimer = 0.0f;
-  pEntityThatSetUsOnFire = NULL;
+  pEntityThatSetUsOnFire = nullptr;
 
   m_nNumWakeCoords = 0;
   for (uint16 i = 0; i < NUM_BOAT_WAKE_POINTS; i++)
@@ -155,19 +155,19 @@ CBoat::CBoat(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
 
   m_VehicleAudioEntity.Initialise(this);
 
-  m_fxSysProp[0] = m_fxSysProp[1] = NULL;
+  m_fxSysProp[0] = m_fxSysProp[1] = nullptr;
 }
 
 CBoat::~CBoat() {
   if (m_fxSysEngFire) {
     m_fxSysEngFire->Kill();
-    m_fxSysEngFire = NULL;
+    m_fxSysEngFire = nullptr;
   }
 
   for (int32 i = 0; i < 2; i++) {
     if (m_fxSysProp[i]) {
       m_fxSysProp[i]->Kill();
-      m_fxSysProp[i] = NULL;
+      m_fxSysProp[i] = nullptr;
     }
   }
 
@@ -186,7 +186,7 @@ void CBoat::PreRender() {
 
   CMatrix matrix;
   CVector posn;
-  RpAtomic *pRotorAtomic = NULL;
+  RpAtomic *pRotorAtomic = nullptr;
   RpAtomic **ppAtomicData = &pRotorAtomic;
 
   SetComponentRotation(m_aBoatNodes[BOAT_RUDDER], ROT_AXIS_Z, -m_fSteerAngle,
@@ -215,7 +215,7 @@ void CBoat::PreRender() {
       SetComponentRotation(m_aBoatNodes[nCompStatic], ROT_AXIS_Y,
                            2.0f * fRotationDirn * m_fPropellerAngle, true);
 
-      pRotorAtomic = NULL;
+      pRotorAtomic = nullptr;
       RwFrameForAllObjects(m_aBoatNodes[nCompStatic], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
@@ -226,7 +226,7 @@ void CBoat::PreRender() {
       SetComponentRotation(m_aBoatNodes[nCompMoving], ROT_AXIS_Y,
                            -fRotationDirn * m_fPropellerAngle, true);
 
-      pRotorAtomic = NULL;
+      pRotorAtomic = nullptr;
       RwFrameForAllObjects(m_aBoatNodes[nCompMoving], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
@@ -283,7 +283,7 @@ void CBoat::PreRender() {
     RwV3d propPos;
     RwMatrix *pParentMat = GetRwMatrix();
 
-    if (m_fxSysProp[i] == NULL && pParentMat) {
+    if (m_fxSysProp[i] == nullptr && pParentMat) {
       if (m_aBoatNodes[i * 2 + BOAT_STATIC_PROP]) {
         CVector offset(0.0f, 0.0f, 0.0f);
 
@@ -331,7 +331,7 @@ void CBoat::PreRender() {
 void CBoat::SetupModelNodes() {
 
   for (int32 i = 0; i < MAX_BOAT_NODES; i++)
-    m_aBoatNodes[i] = NULL;
+    m_aBoatNodes[i] = nullptr;
   CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aBoatNodes);
 }
 
@@ -533,7 +533,7 @@ void CBoat::ProcessControl() {
       DamagePosition.z += 1.0f;
 
       if (m_nHealth < VEHICLE_HEALTH_ON_FIRE) {
-        if (m_fxSysEngFire == NULL) {
+        if (m_fxSysEngFire == nullptr) {
           RwMatrix *pParentMat = GetRwMatrix();
           if (pParentMat) {
             m_fxSysEngFire = g_fxMan.CreateFxSystem("fire_car", &DamagePosition,
@@ -558,7 +558,7 @@ void CBoat::ProcessControl() {
 
     if (m_fxSysEngFire) {
       m_fxSysEngFire->Kill();
-      m_fxSysEngFire = NULL;
+      m_fxSysEngFire = nullptr;
     }
   }
 
@@ -910,17 +910,17 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   CDarkel::RegisterCarBlownUpByPlayer(this, 0);
 
   if (m_aBoatNodes[BOAT_MOVING]) {
-    RpAtomic *pCurrentAtomic = NULL;
+    RpAtomic *pCurrentAtomic = nullptr;
     RpAtomic **ppAtomicData = &pCurrentAtomic;
 
     RwFrameForAllObjects(m_aBoatNodes[BOAT_MOVING], GetBoatAtomicObjectCB,
                          ppAtomicData);
-    if (pCurrentAtomic == NULL)
+    if (pCurrentAtomic == nullptr)
       return;
 
     CObject *pComponent = new CObject();
 
-    if (pComponent == NULL)
+    if (pComponent == nullptr)
       return;
 
     pComponent->SetModelIndexNoCreate(MODELID_CAR_WHEEL);
@@ -934,7 +934,7 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
     *RwFrameGetMatrix(pFrame) = *pMatrix;
     RpAtomicSetFrame(pCurrentAtomic, pFrame);
 
-    CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, NULL);
+    CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, nullptr);
 
     pComponent->AttachToRwObject((RwObject *)pCurrentAtomic, true);
     pComponent->m_nFlags.bDontStream = true;
@@ -970,7 +970,7 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
 
     CWorld::Add(pComponent);
 
-    pCurrentAtomic = NULL;
+    pCurrentAtomic = nullptr;
     RwFrameForAllObjects(m_aBoatNodes[BOAT_MOVING], GetBoatAtomicObjectCB,
                          ppAtomicData);
     if (pCurrentAtomic)
@@ -1001,15 +1001,15 @@ bool CBoat::IsSectorAffectedByWake(CVector2D CentreCoords, float SemiSize,
   CBoat *pBoat;
   float fRadius;
 
-  if (apFrameWakeGeneratingBoats[0] == NULL)
+  if (apFrameWakeGeneratingBoats[0] == nullptr)
     return false;
 
   for (int16 i = 0; i < MAX_WAKE_GENERATING_BOATS; i++) {
     pBoat = apFrameWakeGeneratingBoats[i];
-    if (pBoat == NULL)
+    if (pBoat == nullptr)
       break;
 
-    for (int16 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
+    for (int32 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
       fRadius = fShapeLength * j +
                 fShapeTime * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]);
       if (CMaths::Abs(pBoat->m_vecWakeCoords[j].x - CentreCoords.x) <
@@ -1161,7 +1161,7 @@ float CBoat::IsVertexAffectedByWake(CVector Coords, CBoat *pBoat,
     return 0.0f;
   }
 
-  for (int16 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
+  for (int32 j = 0; j < pBoat->m_nNumWakeCoords; j++) {
     fRadius = fShapeLength * j +
               fShapeTime * (WAKE_LIFETIME - pBoat->m_fWakePtCounters[j]);
     fRadiusSqr = fRadius * fRadius;

@@ -37,7 +37,7 @@ void CSkidmarks::Init() {
   CTxdStore::PushCurrentTxd();
   CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"));
 
-  gpSkidTex = RwTextureRead("particleskid", NULL);
+  gpSkidTex = RwTextureRead("particleskid", nullptr);
 
   CTxdStore::PopCurrentTxd();
 
@@ -59,7 +59,7 @@ void CSkidmarks::Init() {
 
 void CSkidmarks::Shutdown() {
   RwTextureDestroy(gpSkidTex);
-  gpSkidTex = NULL;
+  gpSkidTex = nullptr;
 }
 
 void CSkidmarks::Clear() {
@@ -218,7 +218,7 @@ void CSkidmarks::Render() {
       LittleTest();
 
       if (RwIm3DTransform(TempVertexBuffer.m_3d, pSkidmark->NumPoints * 2 + 2,
-                          NULL, rwIM3D_VERTEXUV)) {
+                          nullptr, rwIM3D_VERTEXUV)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, SkidmarkIndexList,
                                      pSkidmark->NumPoints *
                                          SKIDMARK_INDICES_PER_POINT);

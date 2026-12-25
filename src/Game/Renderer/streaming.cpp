@@ -266,10 +266,10 @@ void CStreaming::LoadStandIn(int32 index) {
     CAtomicModelInfo *pModelInfo =
         CModelInfo::GetModelInfo(index)->AsAtomicModelInfoPtr();
     RpAtomic *pAtomic = MissingAssetsCreateAtomic(index);
-    if (pAtomic == NULL)
+    if (pAtomic == nullptr)
       return;
     // as CFileLoader::SetRelatedModelInfoCB sets up a model's atomic
-    CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, NULL);
+    CVisibilityPlugins::SetAtomicRenderCallback(pAtomic, nullptr);
     pModelInfo->SetAtomic(pAtomic);
     CVisibilityPlugins::SetModelInfoIndex(pAtomic, index);
     pModelInfo->SetAlpha(255);
@@ -336,9 +336,11 @@ void CStreaming::ClearLoadFailures(int32 index) { gLoadFailures[index] = 0; }
 // For a conversion that failed: true if the file may be requested again (as PC
 // always did), false once it's given up
 bool CStreaming::RequestAgainAfterFailure(int32 index) {
-  if (gLoadFailures[index] != STREAMING_GIVEN_UP &&
-      ++gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
-    return true;
+  if (gLoadFailures[index] != STREAMING_GIVEN_UP) {
+    ++gLoadFailures[index];
+    if (gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
+      return true;
+  }
   GiveUpOnModel(index, "its data didn't load (a corrupt or truncated entry?)");
   return false;
 }
@@ -408,13 +410,13 @@ void CStreamingInfo::RemoveFromList() {
 
 CStreamingInfo *CStreamingInfo::GetNext() {
   if (m_nextIndex == -1)
-    return NULL;
+    return nullptr;
   return &ms_pArrayBase[m_nextIndex];
 }
 
 CStreamingInfo *CStreamingInfo::GetPrev() {
   if (m_prevIndex == -1)
-    return NULL;
+    return nullptr;
   return &ms_pArrayBase[m_prevIndex];
 }
 
@@ -1171,7 +1173,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary());
 
       if (pModelInfo->GetRwModelType() == rpATOMIC) {
-        RtDict *pUVDict = NULL;
+        RtDict *pUVDict = nullptr;
         RwChunkHeaderInfo chunkHeader;
 
         RwStreamReadChunkHeaderInfo(pStream, &chunkHeader);
@@ -1280,7 +1282,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       RwStreamClose(pStream, &memInfo);
       return false;
     }
-    CAnimManager::LoadAnimFile(pStream, true, NULL);
+    CAnimManager::LoadAnimFile(pStream, true, nullptr);
     CAnimManager::CreateAnimAssocGroups();
   } else if (index >= RESOURCE_ID_RRR && index < RESOURCE_ID_SCM) {
     CVehicleRecording::Load(pStream, index - RESOURCE_ID_RRR,
@@ -1698,6 +1700,8 @@ void CStreaming::RequestModelStream(int32 ch) {
            !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP)))) {
     RemoveModel(index);
     ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
+    // the loop above sets size for each file it takes
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     index = GetNextFileOnCd(startPosn + size, true);
     if (index == -1)
       return;
@@ -1714,6 +1718,8 @@ void CStreaming::RequestModelStream(int32 ch) {
   // LoadCdDirectory and FitStreamingBuffer size the buffer for every entry they
   // see, so only a size they didn't (RequestFile's, RequestSpecialModel's) can
   // get here
+  // the loop above sets size for each file it takes
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
   if (size > (uint32)ms_streamingBufferSize * 2) {
     char why[96];
     snprintf(why, sizeof(why),
@@ -1907,7 +1913,7 @@ void CStreaming::AllocateStreamingBuffer(int32 sectors) {
 void CStreaming::FitStreamingBuffer(const char *pImageName) {
   int32 largest;
 
-  if (ms_pStreamingBuffer[0] == NULL)
+  if (ms_pStreamingBuffer[0] == nullptr)
     return; // before Init2: LoadCdDirectory counts it
   largest = LargestEntryInImage(pImageName);
   if (largest <= ms_streamingBufferSize * 2)
@@ -2366,8 +2372,8 @@ void CStreaming::LoadScene(const CVector &posn) {
 
   if (CGame::currArea == AREA_MAIN_MAP) {
     if (bLoadVehiclesWhenLoadingScene &&
-        CTheZones::GetZoneInfo(&posn, NULL) !=
-            CTheZones::GetZoneInfo(&playerCoors, NULL)) {
+        CTheZones::GetZoneInfo(&posn, nullptr) !=
+            CTheZones::GetZoneInfo(&playerCoors, nullptr)) {
       for (int32 i = 0; i < 5; i++)
         LoadZoneVehicle(posn);
     }
@@ -2604,10 +2610,10 @@ static bool EntityOwnsActiveEscalator(CEntity *pEntity) {
 
 CLink<CEntity *> *CStreaming::AddEntity(CEntity *pEntity) {
   if (pEntity->GetIsTypePed() || pEntity->GetIsTypeVehicle())
-    return NULL;
+    return nullptr;
 
   CLink<CEntity *> *pLink = ms_rwObjectInstances.Insert(pEntity);
-  if (pLink == NULL) {
+  if (pLink == nullptr) {
     CLink<CEntity *> *pLastLink = ms_rwObjectInstances.GetLast()->GetPrevious();
     while (pLastLink != ms_rwObjectInstances.GetFirst()) {
       // never an escalator's owner with its steps out: deleting its RwObject
@@ -2691,7 +2697,7 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly,
           dist > farPlane + pEntity->GetBoundRadius()) {
         if (ms_aInfoForModel[index].InList() &&
             !ms_aInfoForModel[index].IsFlagSet(ignoreFlags)) {
-          if (pPlayerPed == NULL || pPlayerPed->m_nPedFlags.bInVehicle ||
+          if (pPlayerPed == nullptr || pPlayerPed->m_nPedFlags.bInVehicle ||
               pPlayerPed->m_pEntityStandingOn != pEntity) {
             pEntity->DeleteRwObject();
             if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0) {
@@ -3202,6 +3208,8 @@ void CStreaming::IHaveUsedStreamingMemory() {}
 // the other flag first in each function (the columns rule the same order out);
 // plain m_flags reads don't (unconfirmed which).
 void CStreaming::SetModelIsDeletable(int32 index) {
+  // the index is a model's, from the list
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   ms_aInfoForModel[index].ClearFlag(STRFLAG_DONTDELETE);
   if (!ms_aInfoForModel[index].IsFlagSet(STRFLAG_MISSION_REQUIRED)) {
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
@@ -3285,7 +3293,7 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName,
   uint32 oldHashKey = pModelInfo->GetHashKey();
   pModelInfo->SetModelName(pName);
 
-  CBaseModelInfo *pOtherModelInfo = NULL;
+  CBaseModelInfo *pOtherModelInfo = nullptr;
   for (int32 i = 0; i < 1000; i++) {
     if (CModelInfo::GetModelInfo(i) &&
         CModelInfo::GetModelInfo(i)->GetHashKey() == oldHashKey)
@@ -3966,7 +3974,7 @@ void CStreaming::SetMissionDoesntRequireSpecialChar(int32 index) {
 void CStreaming::LoadInitialVehicles() {}
 
 void CStreaming::LoadZoneVehicle(const CVector &posn) {
-  if (CPopCycle::m_pCurrZoneInfo == NULL)
+  if (CPopCycle::m_pCurrZoneInfo == nullptr)
     return;
   int32 CarModel;
 

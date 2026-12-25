@@ -77,11 +77,13 @@ public:
   // the play time's fraction of a millisecond, in 1/65536 (UpdatePlayTime,
   // #4956): in the tail padding, so the structure's size is PC's
   UInt16 m_nPlayTimeFraction;
-  CAESound() { m_pPhysicalEntity = NULL; }
+  CAESound() { m_pPhysicalEntity = nullptr; }
   CAESound(Int16, Int16, CAEAudioEntity *, CVector, float, float, float, float,
            UInt8, UInt16, float);
   CAESound(CAESound &);
   ~CAESound();
+  // PC's signature (a non-const source)
+  // NOLINTNEXTLINE(misc-unconventional-assign-operator)
   CAESound &operator=(CAESound &CS);
   void Initialise(Int16 BankSlotID, Int16 SoundID, CAEAudioEntity *pAudioEntity,
                   CVector Position, float Volume, float RollOffFactor,

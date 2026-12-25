@@ -7,12 +7,12 @@
 // subscripts of the rotations' temporaries (tmp and mat, each explained where
 // it's declared), and 0 and 1 for the unit matrix
 
-CMatrix::CMatrix(const CMatrix &m) : m_pRwMat(NULL), m_owner(false) {
+CMatrix::CMatrix(const CMatrix &m) : m_pRwMat(nullptr), m_owner(false) {
   *this = m;
 }
 
 CMatrix::CMatrix(RwMatrix *pRwMat, bool owner) {
-  m_pRwMat = NULL;
+  m_pRwMat = nullptr;
   Attach(pRwMat, owner);
 }
 
@@ -40,7 +40,7 @@ void CMatrix::AttachRW(RwMatrix *pRwMat, bool owner) {
 void CMatrix::Detach() {
   if (m_pRwMat && m_owner)
     RwMatrixDestroy(m_pRwMat);
-  m_pRwMat = NULL;
+  m_pRwMat = nullptr;
 }
 
 void CMatrix::UpdateMatrix(RwMatrix *pMatrix) {
@@ -75,7 +75,7 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const {
 }
 
 void CMatrix::CopyOnlyMatrix(const CMatrix &m) {
-  memcpy((void *)this, &m, sizeof(RwMatrix));
+  memcpy((void *)this, (const void *)&m, sizeof(RwMatrix));
 }
 
 CMatrix &CMatrix::operator+=(const CMatrix &m) {
@@ -602,7 +602,8 @@ void CMatrix::UpdateRW() const {
 CMatrix &CMatrix::operator=(const CMatrix &m) {
   // the 16 floats, keeping this matrix's own RwMatrix pointer and owner flag
   // (UpdateRW copies them into it)
-  memcpy((void *)this, &m, sizeof(RwMatrix));
+  if (this != &m)
+    memcpy((void *)this, (const void *)&m, sizeof(RwMatrix));
   UpdateRW();
   return *this;
 }

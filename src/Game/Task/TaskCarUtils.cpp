@@ -184,7 +184,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle,
   CVehicleModelInfo *pModelInfo =
       (CVehicleModelInfo *)CModelInfo::GetModelInfo(vehicle.GetModelIndex());
   CColPoint TestColPoint;
-  CEntity *TestEntity = NULL;
+  CEntity *TestEntity = nullptr;
   TestColPoint.SetPosition(0.0f, 0.0f, 0.0f);
   float Length, ZCeiling, ZFloor;
 
@@ -271,7 +271,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle,
   // test, 152-249 bytes off (#713)
   bool bHit = CWorld::ProcessVerticalLine(ExitPoint, CAR_EXIT_TEST_HEIGHT,
                                           TestColPoint, TestEntity, true, false,
-                                          false, true, false, false, NULL);
+                                          false, true, false, false, nullptr);
   ZCeiling = TestColPoint.GetPosition().z;
   if (bHit && ZCeiling > ExitPoint.z &&
       ExitPoint.z + CAR_EXIT_MIN_HEADROOM > ZCeiling)
@@ -286,7 +286,7 @@ bool CCarEnterExit::IsRoomForPedToLeaveCar(const CVehicle &vehicle,
   } else {
     bHit = CWorld::ProcessVerticalLine(ExitPoint, -CAR_EXIT_TEST_HEIGHT,
                                        TestColPoint, TestEntity, true, false,
-                                       false, true, false, false, NULL);
+                                       false, true, false, false, nullptr);
     ZFloor = TestColPoint.GetPosition().z;
     if (!bHit)
       return false;
@@ -583,7 +583,7 @@ bool CCarEnterExit::IsCarSlowJackRequired(const CVehicle &vehicle,
 
 CPed *CCarEnterExit::ComputeQuickJackedPed(const CVehicle &vehicle,
                                            const int iTargetDoor) {
-  CPed *pPed = NULL;
+  CPed *pPed = nullptr;
   switch (iTargetDoor) {
   case CAR_DOOR_LF:
     pPed = vehicle.pDriver;
@@ -597,7 +597,7 @@ CPed *CCarEnterExit::ComputeQuickJackedPed(const CVehicle &vehicle,
 
 CPed *CCarEnterExit::ComputeSlowJackedPed(const CVehicle &vehicle,
                                           const int iTargetDoor) {
-  CPed *pPed = NULL;
+  CPed *pPed = nullptr;
   if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE ||
        vehicle.UsesTandemSeating())) {
     switch (iTargetDoor) {
@@ -1423,7 +1423,7 @@ bool CCarEnterExit::IsClearToDriveAway(const CVehicle &vehicle) {
   vDir *= (fLength * 0.5f + CLEAR_TO_DRIVE_AWAY_DISTANCE);
 
   CColPoint colPoint;
-  CEntity *pColEntity = NULL;
+  CEntity *pColEntity = nullptr;
   if (CWorld::ProcessLineOfSight(vCentre + vDir, vCentre, colPoint, pColEntity,
                                  true, true, false, false, false, true, true,
                                  false) &&
@@ -1462,7 +1462,7 @@ CVector CTaskUtilityLineUpPedWithCar::GetLocalPositionToOpenCarDoor(
   // left unset for the animations no case names (ANIM_VEH_GETOUT_WINDOW, the
   // jump outs), as in the original, where that reads whatever is on the stack
   int iOffsetType;
-  if (pAnim == NULL)
+  if (pAnim == nullptr)
     iOffsetType = CVehicleAnimGroup::ANIM_OFFSET_GET_IN_FRONT_DOOR;
   else {
     switch (pAnim->GetAnimId()) {
@@ -1662,7 +1662,7 @@ void CCarEnterExit::QuitEnteringCar(CPed *pPed, CVehicle *pVehicle,
 bool CCarEnterExit::SetPedInCarDirect(CPed *pPed, CVehicle *pVehicle,
                                       const int iTargetDoor, bool bDriver) {
   if (bDriver) {
-    CTaskSimpleCarSetPedInAsDriver task(pVehicle, NULL);
+    CTaskSimpleCarSetPedInAsDriver task(pVehicle, nullptr);
     task.SetIsWarpingPedIntoCar();
     task.ProcessPed(pPed);
 
@@ -1674,7 +1674,7 @@ bool CCarEnterExit::SetPedInCarDirect(CPed *pPed, CVehicle *pVehicle,
   } else {
     const int passengerIndex =
         ComputePassengerIndexFromCarDoor(*pVehicle, iTargetDoor);
-    CTaskSimpleCarSetPedInAsPassenger task(pVehicle, iTargetDoor, NULL);
+    CTaskSimpleCarSetPedInAsPassenger task(pVehicle, iTargetDoor, nullptr);
     task.SetIsWarpingPedIntoCar();
     task.ProcessPed(pPed);
 
@@ -1739,7 +1739,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
     if ((!bRequireDoorNotBeingUsed ||
          !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RF)) &&
         (!bRequireDoorNotBlocked ||
-         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, NULL)))
+         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, nullptr)))
       bFreeDoor = true;
     if (bFreeDoor) {
       vDoorPos = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_RF);
@@ -1756,7 +1756,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
         (!bRequireDoorNotBeingUsed ||
          !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_LR)) &&
         (!bRequireDoorNotBlocked ||
-         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_LR, NULL))) {
+         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_LR, nullptr))) {
       vDoorPositionBackLeft = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_LR);
       v2DToBackLeft.x = vDoorPositionBackLeft.x - ped.GetPosition().x;
       v2DToBackLeft.y = vDoorPositionBackLeft.y - ped.GetPosition().y;
@@ -1770,7 +1770,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
         (!bRequireDoorNotBeingUsed ||
          !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RR)) &&
         (!bRequireDoorNotBlocked ||
-         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, NULL))) {
+         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, nullptr))) {
       vDoorPositionBackRight = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_RR);
       v2DToBackRight.x = vDoorPositionBackRight.x - ped.GetPosition().x;
       v2DToBackRight.y = vDoorPositionBackRight.y - ped.GetPosition().y;
@@ -1781,7 +1781,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
         (!bRequireDoorNotBeingUsed ||
          !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RF)) &&
         (!bRequireDoorNotBlocked ||
-         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, NULL))) {
+         IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RF, nullptr))) {
       vDoorPositionFrontRight = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_RF);
       v2DToFrontRight.x = vDoorPositionFrontRight.x - ped.GetPosition().x;
       v2DToFrontRight.y = vDoorPositionFrontRight.y - ped.GetPosition().y;
@@ -1799,7 +1799,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
           (!bRequireDoorNotBeingUsed ||
            !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_LR)) &&
           (!bRequireDoorNotBlocked ||
-           IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_LR, NULL))) {
+           IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_LR, nullptr))) {
         vDoorPositionBackLeft = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_LR);
         v2DToBackLeft.x = vDoorPositionBackLeft.x - ped.GetPosition().x;
         v2DToBackLeft.y = vDoorPositionBackLeft.y - ped.GetPosition().y;
@@ -1814,7 +1814,7 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
           (!bRequireDoorNotBeingUsed ||
            !(vehicle.m_nGettingInFlags & CAR_DOOR_FLAG_RR)) &&
           (!bRequireDoorNotBlocked ||
-           IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, NULL))) {
+           IsRoomForPedToLeaveCar(vehicle, CAR_DOOR_RR, nullptr))) {
         vDoorPositionBackRight = GetPositionToOpenCarDoor(vehicle, CAR_DOOR_RR);
         v2DToBackRight.x = vDoorPositionBackRight.x - ped.GetPosition().x;
         v2DToBackRight.y = vDoorPositionBackRight.y - ped.GetPosition().y;
@@ -1844,9 +1844,9 @@ bool CCarEnterExit::GetNearestCarPassengerDoor(
 bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle,
                                       CVector &vDoorPos, int &iDoor) {
   CVector *pvecJackingDriverDoor =
-      vehicle.pDriver ? &ms_vecPedQuickDraggedOutCarAnimOffset : NULL;
+      vehicle.pDriver ? &ms_vecPedQuickDraggedOutCarAnimOffset : nullptr;
   CVector *pvecJackingPassengerDoor =
-      vehicle.pPassengers[0] ? &ms_vecPedQuickDraggedOutCarAnimOffset : NULL;
+      vehicle.pPassengers[0] ? &ms_vecPedQuickDraggedOutCarAnimOffset : nullptr;
 
   const CVector vecDoorPositionLeft =
       GetPositionToOpenCarDoor(vehicle, CAR_DOOR_LF);
@@ -1856,8 +1856,8 @@ bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle,
   if ((vehicle.GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
        vehicle.GetVehicleType() != VEHICLE_TYPE_BMX) ||
       vehicle.GetVehicleType() == VEHICLE_TYPE_QUADBIKE) {
-    pvecJackingDriverDoor = NULL;
-    pvecJackingPassengerDoor = NULL;
+    pvecJackingDriverDoor = nullptr;
+    pvecJackingPassengerDoor = nullptr;
 
     if (ped.GetPedIntelligence()->GetTaskActive()->GetTaskType() !=
             CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER &&
@@ -1893,8 +1893,8 @@ bool CCarEnterExit::GetNearestCarDoor(const CPed &ped, const CVehicle &vehicle,
     }
   } else if (vehicle.m_nVehicleFlags.bIsBus ||
              vehicle.m_nVehicleFlags.bLowVehicle) {
-    pvecJackingDriverDoor = NULL;
-    pvecJackingPassengerDoor = NULL;
+    pvecJackingDriverDoor = nullptr;
+    pvecJackingPassengerDoor = nullptr;
   }
 
   CVector2D vec2DToLeft;

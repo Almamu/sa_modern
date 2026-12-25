@@ -59,7 +59,7 @@ int KeyIndex(const std::string &section, const std::string &key) {
 
 const UserSettingsKey *FindSchemaKey(const char *section, const char *key) {
   int i = KeyIndex(section, key);
-  return i < NUM_USER_SETTINGS_KEYS ? &UserSettingsKeys[i] : NULL;
+  return i < NUM_USER_SETTINGS_KEYS ? &UserSettingsKeys[i] : nullptr;
 }
 
 } // namespace
@@ -230,11 +230,11 @@ const int NUM_USER_SETTINGS_SECTIONS =
 // each section's description, above its header in a new file
 static const char *const SectionDescriptions[] = {
     // Display
-    NULL,
+    nullptr,
     // Audio
-    NULL,
+    nullptr,
     // Controls
-    NULL,
+    nullptr,
     // Bindings
     "; Each action's controls, in the order the menu lists them, separated by "
     "commas: Key:<key> and Key2:<key> (the\n"
@@ -253,7 +253,7 @@ static const char *const SectionDescriptions[] = {
     "; DpadUp, DpadRight, DpadDown, DpadLeft, or 1 to 16 (another joypad's "
     "button numbers, PC's JOY1 to JOY16).",
     // Game
-    NULL,
+    nullptr,
     // Port
     "; What the game keeps for itself between starts (not settings).",
 };
@@ -541,11 +541,11 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Kilobytes of the buffer the world's models are read into, 0 (the "
      "default: PC's, as big as the largest file) to"
      " 65536; never less than the largest file"},
-    {"Port", "RendererNote", NULL},
-    {"Port", "RendererStarting", NULL},
-    {"Port", "CrashReportShown", NULL},
-    {"Port", "ImportedVideoMode", NULL},
-    {"Port", "WindowRect", NULL},
+    {"Port", "RendererNote", nullptr},
+    {"Port", "RendererStarting", nullptr},
+    {"Port", "CrashReportShown", nullptr},
+    {"Port", "ImportedVideoMode", nullptr},
+    {"Port", "WindowRect", nullptr},
 };
 const int NUM_USER_SETTINGS_KEYS =
     sizeof(UserSettingsKeys) / sizeof(UserSettingsKeys[0]);
@@ -643,7 +643,7 @@ std::string FloatText(float value) {
   char text[64];
   for (int digits = 6; digits <= 9; digits++) {
     sprintf(text, "%.*g", digits, (double)value);
-    if ((float)strtod(text, NULL) == value)
+    if ((float)strtod(text, nullptr) == value)
       break;
   }
   return text;
@@ -667,7 +667,7 @@ bool ParseFloat(const std::string &text, float *value) {
   char *end;
   double number = strtod(text.c_str(), &end);
   // a number, not NaN or an infinity
-  if (*end != '\0' || number - number != 0.0)
+  if (*end != '\0' || !isfinite(number))
     return false;
   *value = (float)number;
   return true;
@@ -1159,7 +1159,7 @@ const int SET_FILE_VERSION = 6;
 // PCSave.cpp's TopLineEmptyFile
 const char SET_FILE_EMPTY[] = "THIS FILE IS NOT VALID YET";
 
-bool IsFiniteNumber(float value) { return value - value == 0.0f; }
+bool IsFiniteNumber(float value) { return isfinite(value); }
 
 } // namespace
 
@@ -1287,18 +1287,19 @@ struct NamedKey {
 };
 
 const NamedKey NamedKeys[] = {
-    {"Renderer", "Display", "Renderer", false, NamedKey::TEXT, 0, 0, NULL},
+    {"Renderer", "Display", "Renderer", false, NamedKey::TEXT, 0, 0, nullptr},
     {"Adapter", "Display", "Display", false, NamedKey::NUMBER, 0, 63,
-     NULL}, // the Windows exes'
+     nullptr}, // the Windows exes'
     {"Display", "Display", "Display", false, NamedKey::NUMBER, 0, 63,
-     NULL}, // the ports'
-    {"VideoMode", "Display", "Resolution", false, NamedKey::TEXT, 0, 0, NULL},
+     nullptr}, // the ports'
+    {"VideoMode", "Display", "Resolution", false, NamedKey::TEXT, 0, 0,
+     nullptr},
     {"WindowMode", "Display", "WindowMode", false, NamedKey::TEXT, 0, 0,
      "fullscreen"}, // #5808
     {"SkipDeviceWindow", "Display", "SkipDeviceWindow", false, NamedKey::BOOL,
      0, 1, "0"},
     {"FrameLimit", "Display", "FrameLimit", false, NamedKey::NUMBER, 0, 1000,
-     NULL},
+     nullptr},
     {"AllowTearing", "Display", "VerticalSync", true, NamedKey::BOOL, 0, 1,
      "1"},
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
@@ -1383,13 +1384,14 @@ const NamedKey NamedKeys[] = {
      1, "1"}, // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER,
      0, 65536, "0"},
-    {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0, NULL},
+    {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0,
+     nullptr},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0,
-     0, NULL},
+     0, nullptr},
     {"CrashReportShown", "Port", "CrashReportShown", false, NamedKey::TEXT, 0,
-     0, NULL},
+     0, nullptr},
     {"WindowRect", "Port", "WindowRect", false, NamedKey::TEXT, 0, 0,
-     NULL}, // #5808: the window's place
+     nullptr}, // #5808: the window's place
 };
 
 const NamedKey *FindNamed(const char *name) {
@@ -1397,7 +1399,7 @@ const NamedKey *FindNamed(const char *name) {
     if (strcmp(NamedKeys[i].name, name) == 0)
       return &NamedKeys[i];
   }
-  return NULL;
+  return nullptr;
 }
 
 // a 0/1 value's opposite, as the registry's AllowTearing is VerticalSync's: "1"
@@ -1509,8 +1511,11 @@ bool ReadWholeFile(const std::string &path, std::string *text, bool *missing) {
   char buffer[4096];
   size_t length;
   text->clear();
-  while ((length = fread(buffer, 1, sizeof(buffer), file)) > 0)
+  // a short read is the end (or an error): stop there
+  do {
+    length = fread(buffer, 1, sizeof(buffer), file);
     text->append(buffer, length);
+  } while (length == sizeof(buffer));
   fclose(file);
   return true;
 }
@@ -1520,7 +1525,7 @@ void LoadDocument() {
   std::string text;
   bool missing;
   if (ReadWholeFile(path, &text, &missing)) {
-    if (memchr(text.data(), 0, text.size())) {
+    if (text.find('\0') != std::string::npos) {
       // not a text file (a disk's damage, another program's file): kept aside
       // as sa.ini.bad, and the defaults
       std::string aside = path + ".bad";
@@ -1589,7 +1594,7 @@ void Load() {
   std::string logFile;
   bool logged =
       TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";
-  PortLogSetFile(logged ? FolderPath("gta_sa.log").c_str() : NULL);
+  PortLogSetFile(logged ? FolderPath("gta_sa.log").c_str() : nullptr);
 }
 
 } // namespace

@@ -160,7 +160,7 @@ void CRope::CreateHookObjectForRope() {
   m_pWinchHookObject->SetIsStatic(false);
   m_pWinchHookObject->SetNeverGoStatic(true);
   CWorld::Add(m_pWinchHookObject);
-  m_pWinchCarriedObject = NULL;
+  m_pWinchCarriedObject = nullptr;
   m_WinchDisabled = 0;
 }
 
@@ -242,7 +242,7 @@ void CRope::Remove() {
   if (m_pWinchHookObject) {
     CWorld::Remove(m_pWinchHookObject);
     delete m_pWinchHookObject;
-    m_pWinchHookObject = NULL;
+    m_pWinchHookObject = nullptr;
   }
 }
 
@@ -250,7 +250,7 @@ void CRope::ReleasePickedUpObject() {
   if (m_pWinchCarriedObject) {
     m_pWinchCarriedObject->SetNeverGoStatic(false);
     m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = false;
-    m_pWinchCarriedObject = NULL;
+    m_pWinchCarriedObject = nullptr;
   }
   m_pWinchHookObject->SetUsesCollision(true);
   m_WinchDisabled = 60;
@@ -273,8 +273,8 @@ void CRope::Render() {
       RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
       RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
       RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
-      if (RwIm3DTransform(TempVertexBuffer.m_3d, ROPE_NUM_POINTS, NULL, 0)) {
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+      if (RwIm3DTransform(TempVertexBuffer.m_3d, ROPE_NUM_POINTS, nullptr, 0)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, RopeIndices,
                                      2 * (ROPE_NUM_POINTS - 1));
         RwIm3DEnd();
@@ -285,7 +285,7 @@ void CRope::Render() {
                            aCoors[0].z);
         RwIm3DVertexSetRGBA(&TempVertexBuffer.m_3d[1], 0, 0, 0, 128);
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[1], 709.32f, 916.2f, 53.0f);
-        if (RwIm3DTransform(TempVertexBuffer.m_3d, 2, NULL, 0)) {
+        if (RwIm3DTransform(TempVertexBuffer.m_3d, 2, nullptr, 0)) {
           RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, RopeIndices, 2);
           RwIm3DEnd();
         }
@@ -383,8 +383,8 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors,
       aRopes[C].bWeightInRope = false;
       aRopes[C].bSitOnGround = bArgSitOnGround;
       aRopes[C].GroundHeight = 0.0f;
-      aRopes[C].m_pWinchHookObject = NULL;
-      aRopes[C].m_pWinchCarriedObject = NULL;
+      aRopes[C].m_pWinchHookObject = nullptr;
+      aRopes[C].m_pWinchCarriedObject = nullptr;
       if (pArgConnectedTo && pArgConnectedTo->GetIsTypeVehicle())
         aRopes[C].m_fWinchHeight = 0.9f;
       else
@@ -472,8 +472,8 @@ void CRope::Update() {
       aCoors[0] += aSpeeds[0] * CTimer::GetTimeStep();
     }
     if (bSitOnGround && (CTimer::m_FrameCounter & 7) == 2)
-      GroundHeight = CWorld::FindGroundZFor3DCoord(aCoors[0].x, aCoors[0].y,
-                                                   aCoors[0].z, NULL, NULL);
+      GroundHeight = CWorld::FindGroundZFor3DCoord(
+          aCoors[0].x, aCoors[0].y, aCoors[0].z, nullptr, nullptr);
     if (bSitOnGround && m_pWinchCarriedObject &&
         (m_pWinchCarriedObject->GetIsTypeVehicle() ||
          m_pWinchCarriedObject->GetModelIndex() == MI_OBJECTFORMAGNOCRANE1 ||
@@ -794,9 +794,10 @@ void CRope::Update() {
                       m_pWinchCarriedObject->GetMatrix() *
                       CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pPed)));
                   m_pWinchHookObject->SetUsesCollision(false);
-                  // original bug: GapZ reads RoofCoors, which nothing sets on
-                  // this path
-                  GapZ = EndOfRopeCoors.z - RoofCoors.z;
+                  // PC read RoofCoors here, which nothing sets on this path
+                  // (a car's from the search above, or garbage): the ped's
+                  // position now
+                  GapZ = EndOfRopeCoors.z - PickUpCoors.z;
                   if (GapZ > 0.0f) {
                     m_fWinchHeight -= GapZ / m_RopeLength;
                     m_fWinchHeight -= m_SegmentLength / m_RopeLength;
@@ -924,7 +925,7 @@ int CRopes::CreateRopeForSwatPed(const CVector &Coors) {
   int iRopeID = RopeNum + 100;
 
   // RegisterRope gives true or false (#4427, see there)
-  if (RegisterRope(iRopeID, ROPETYPE_OTHER, Coors, true, 0, false, NULL,
+  if (RegisterRope(iRopeID, ROPETYPE_OTHER, Coors, true, 0, false, nullptr,
                    4000)) {
     RopeNum = (RopeNum + 1) % 256;
   } else {

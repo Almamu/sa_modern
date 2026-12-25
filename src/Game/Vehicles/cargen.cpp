@@ -225,6 +225,7 @@ void CCarGenerator::DoInternalProcessing() {
       pNewVehicle = new CPlane(CarModelToUse, PARKED_VEHICLE);
       break;
     case VEHICLE_TYPE_BOAT:
+    default: // the models tested above are boats, helis and planes
       pNewVehicle = new CBoat(CarModelToUse, PARKED_VEHICLE);
       break;
     }
@@ -243,7 +244,7 @@ void CCarGenerator::DoInternalProcessing() {
       TestCoors.z += 1.0f;
     ZFound = CWorld::ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint,
                                          TestEntity, true, false, false, false,
-                                         false, false, NULL);
+                                         false, false, nullptr);
     if (!ZFound)
       return;
 
@@ -376,7 +377,7 @@ void CCarGenerator::DoInternalProcessing() {
       pPed->AttachPedToEntity(pNewVehicle, vecHotDogPedOffset, 3, 0.0f,
                               WEAPONTYPE_UNARMED);
       CTheScripts::ScriptsForBrains.CheckIfNewEntityNeedsScript(
-          pPed, CScriptsForBrains::PED_STREAMED, NULL);
+          pPed, CScriptsForBrains::PED_STREAMED, nullptr);
     }
   }
 
@@ -676,8 +677,8 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers() {
     // written like the first puts it, as a continuation line can; Android's two
     // ifs lay the first return out inline (79 bytes off), where the original's
     // falls into the shared return
-    if (GetZ() >= WORLD_INTERIOR_MIN_Z && CGame::currArea == AREA_MAIN_MAP ||
-        GetZ() < WORLD_INTERIOR_MIN_Z && CGame::currArea != AREA_MAIN_MAP)
+    if ((GetZ() >= WORLD_INTERIOR_MIN_Z && CGame::currArea == AREA_MAIN_MAP) ||
+        (GetZ() < WORLD_INTERIOR_MIN_Z && CGame::currArea != AREA_MAIN_MAP))
       return false;
 
     if (Distance <

@@ -22,7 +22,7 @@ COnscreenTimer CUserDisplay::OnscnTimer;
 CCurrentVehicle CUserDisplay::CurrentVehicle;
 
 void CPlaceName::Init() {
-  pNavZone = NULL;
+  pNavZone = nullptr;
   Timer = 0;
 }
 
@@ -50,7 +50,7 @@ GxtChar *CPlaceName::GetForMap(float x, float y) {
 
 void CPlaceName::ProcessAfterFrontEndShutDown() {
   CHud::m_ZoneState = CHud::ZONE_OFF;
-  CHud::m_pLastZoneName = NULL;
+  CHud::m_pLastZoneName = nullptr;
   Timer = PLACE_NAME_TIMER_FRAMES;
 }
 
@@ -65,11 +65,11 @@ void CPlaceName::Display() {
   if (pNavZone)
     DisplayName = pNavZone->GetTranslatedName();
   else
-    DisplayName = NULL;
+    DisplayName = nullptr;
   CHud::SetZoneName((char *)DisplayName, false);
 }
 
-void CCurrentVehicle::Init() { pCurrentVehicle = NULL; }
+void CCurrentVehicle::Init() { pCurrentVehicle = nullptr; }
 
 // libGTASA's DWARF declares AsciiDisplayName, DisplayName and pModelInfo at
 // function scope (250, 251, 253; pModelInfo has no location), ahead of the test
@@ -91,7 +91,7 @@ void CCurrentVehicle::Display() {
     DisplayName = (GxtChar *)TheText.Get(AsciiDisplayName);
     CHud::SetVehicleName((char *)DisplayName);
   } else
-    CHud::SetVehicleName(NULL);
+    CHud::SetVehicleName(nullptr);
 }
 
 void CUserDisplay::Init() {
@@ -141,7 +141,7 @@ void CCurrentVehicle::Process() {
   if (pLocalPlayer->pPed->m_nPedFlags.bInVehicle)
     pCurrentVehicle = pLocalPlayer->pPed->m_pMyVehicle;
   else
-    pCurrentVehicle = NULL;
+    pCurrentVehicle = nullptr;
   Display();
 }
 

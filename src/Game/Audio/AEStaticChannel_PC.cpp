@@ -25,11 +25,11 @@ CAEStaticChannel::~CAEStaticChannel() {
 
   if (m_pDirectSoundBuffer)
     m_pDirectSoundBuffer->Release();
-  m_pDirectSoundBuffer = NULL;
+  m_pDirectSoundBuffer = nullptr;
 
   if (m_pDirectSound3DBuffer)
     m_pDirectSound3DBuffer->Release();
-  m_pDirectSound3DBuffer = NULL;
+  m_pDirectSound3DBuffer = nullptr;
 }
 
 // Android's statement order, with the bool written as an if/else
@@ -65,11 +65,11 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
 
   if (m_pDirectSoundBuffer)
     m_pDirectSoundBuffer->Release();
-  m_pDirectSoundBuffer = NULL;
+  m_pDirectSoundBuffer = nullptr;
 
   if (m_pDirectSound3DBuffer)
     m_pDirectSound3DBuffer->Release();
-  m_pDirectSound3DBuffer = NULL;
+  m_pDirectSound3DBuffer = nullptr;
 
   m_dwLoopStart = 0;
   m_dwLoopEnd = 0;
@@ -117,16 +117,17 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
   m_WaveFormat.wBitsPerSample = 16;
   m_WaveFormat.nBlockAlign = 2;
   m_WaveFormat.wFormatTag = WAVE_FORMAT_PCM;
-  if (m_pDirectSound->CreateSoundBuffer(&desc, &m_pDirectSoundBuffer, NULL) < 0)
+  if (m_pDirectSound->CreateSoundBuffer(&desc, &m_pDirectSoundBuffer, nullptr) <
+      0)
     return false;
 
   g_numSoundChannelsUsed++;
 
   if (m_pDirectSoundBuffer->Lock(0, m_dwBufSize, &pAudioPtr, &dwAudioBytes,
-                                 NULL, NULL, DSBLOCK_ENTIREBUFFER) < 0) {
+                                 nullptr, nullptr, DSBLOCK_ENTIREBUFFER) < 0) {
     if (m_pDirectSoundBuffer)
       m_pDirectSoundBuffer->Release();
-    m_pDirectSoundBuffer = NULL;
+    m_pDirectSoundBuffer = nullptr;
 
     return false;
   }
@@ -145,7 +146,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
     m_preLoopSlots = m_dwLoopStart / m_dwLoopLength + 1;
     m_plOffset = m_dwTotalBufferBytes - m_preLoopSlots * m_dwLoopLength;
 
-    for (UInt16 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
+    for (UInt32 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
       memcpy((void *)((u_native)pAudioPtr + c * m_dwLoopLength),
              (void *)((u_native)m_pAudioData + m_dwLoopStart), m_dwLoopLength);
 
@@ -153,7 +154,7 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
     m_bNeedData = true;
   }
 
-  m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, NULL, 0);
+  m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, nullptr, 0);
   m_pDirectSoundBuffer->SetCurrentPosition(offset);
   m_pDirectSoundBuffer->QueryInterface(IID_IDirectSound3DBuffer,
                                        (void **)&m_pDirectSound3DBuffer);
@@ -197,11 +198,11 @@ void CAEStaticChannel::Stop() {
 
   if (m_pDirectSoundBuffer)
     m_pDirectSoundBuffer->Release();
-  m_pDirectSoundBuffer = NULL;
+  m_pDirectSoundBuffer = nullptr;
 
   if (m_pDirectSound3DBuffer)
     m_pDirectSound3DBuffer->Release();
-  m_pDirectSound3DBuffer = NULL;
+  m_pDirectSound3DBuffer = nullptr;
 
   m_bPaused = false;
 }
@@ -230,14 +231,14 @@ void CAEStaticChannel::Service() {
       if (CTimer::GetTimeInMilliseconds() - m_dwPlayStartTime >
           m_dwPreLoopTime) {
         m_pDirectSoundBuffer->Lock(m_plOffset, m_dwLoopLength, &pAudioPtr,
-                                   &dwAudioBytes, NULL, NULL, 0);
+                                   &dwAudioBytes, nullptr, nullptr, 0);
 
         for (int c = 0; c < m_preLoopSlots; c++)
           memcpy((void *)((u_native)pAudioPtr + c * m_dwLoopLength),
                  (void *)((u_native)m_pAudioData + m_dwLoopStart),
                  m_dwLoopLength);
 
-        m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, NULL, 0);
+        m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, nullptr, 0);
         m_bNeedData = false;
       }
     }
@@ -250,7 +251,7 @@ void CAEStaticChannel::Service() {
 
       if (m_pDirectSoundBuffer)
         m_pDirectSoundBuffer->Release();
-      m_pDirectSoundBuffer = NULL;
+      m_pDirectSoundBuffer = nullptr;
     }
   } else
     m_dwBufferStatus = 0;

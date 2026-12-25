@@ -54,8 +54,8 @@ public:
   COctTreeBase();
   void Init(int32 numColours);
   void IncludeAlpha() { includeAlpha = true; }
-  virtual bool InsertTree(UInt8 r, UInt8 g, UInt8 b);
+  bool InsertTree(UInt8 r, UInt8 g, UInt8 b) override;
   bool Insert(UInt8 r, UInt8 g, UInt8 b);
-  virtual void FillPalette(UInt8 *pPalette);
+  void FillPalette(UInt8 *pPalette) override;
   void ReduceBranches(Int32 num);
 };

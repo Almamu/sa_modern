@@ -169,7 +169,7 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
   m_PassengersMode = EReadyToDisembark;
   m_NumPassengersOnTrain = CGeneral::GetRandomNumber() & 3;
   m_NumPassengersToBoard = (CGeneral::GetRandomNumber() & 3) + 1;
-  m_pRandomPedForTrain = NULL;
+  m_pRandomPedForTrain = nullptr;
 
   m_nMaxPassengers = 5;
   m_nDoorTimer = CTimer::GetTimeInMilliseconds();
@@ -200,8 +200,8 @@ CTrain::CTrain(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
 
   m_nFlags.bTunnelTransition = true;
 
-  pLinkedToForward = NULL;
-  pLinkedToBackward = NULL;
+  pLinkedToForward = nullptr;
+  pLinkedToBackward = nullptr;
 
   SetStatus(STATUS_TRAIN_MOVING);
   AutoPilot.CruiseSpeed = AutoPilot.ActualSpeed = 0;
@@ -215,7 +215,7 @@ void CTrain::SetModelIndex(uint32 index) {
   CVehicle::SetModelIndex(index);
 
   for (int32 i = 0; i < MAX_TRAIN_NODES; i++)
-    m_aTrainNodes[i] = NULL;
+    m_aTrainNodes[i] = nullptr;
   CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aTrainNodes);
 }
 
@@ -227,7 +227,7 @@ bool CTrain::IsInTunnel() {
 
   if (CWorld::ProcessVerticalLine(GetPosition(), GetPosition().z + 100.0f,
                                   TestColPoint, TestEntity, true, false, false,
-                                  false, false, false, NULL))
+                                  false, false, false, nullptr))
     return true;
   return false;
 }
@@ -246,7 +246,7 @@ void CTrain::PreRender() {
 
 void CTrain::Render() { CVehicle::Render(); }
 
-void CTrain::ReadAndInterpretTrackFile(char *pFileName,
+void CTrain::ReadAndInterpretTrackFile(const char *pFileName,
                                        CTrainNode **ppTrackNodes,
                                        Int32 *pNumTrackNodes,
                                        float *pTotalLengthOfTrack,
@@ -260,7 +260,7 @@ void CTrain::ReadAndInterpretTrackFile(char *pFileName,
   UInt8 *pFileBuffer;
 
   NumStations = 0;
-  if (*ppTrackNodes == NULL) {
+  if (*ppTrackNodes == nullptr) {
     pFileBuffer = new UInt8[TRAIN_TRACK_FILE_BUFFER_SIZE];
     CFileMgr::LoadFile(pFileName, pFileBuffer, TRAIN_TRACK_FILE_BUFFER_SIZE,
                        "rb");
@@ -323,7 +323,7 @@ void CTrain::Shutdown() {
   for (Int32 C = 0; C < TTYPE_NUMBEROFTHEM; C++) {
     if (pTrackNodes[C])
       delete[] pTrackNodes[C];
-    pTrackNodes[C] = NULL;
+    pTrackNodes[C] = nullptr;
   }
 }
 
@@ -366,7 +366,7 @@ void CTrain::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio,
   else
     index = TRAIN_DOORRHS;
 
-  if (m_aTrainNodes[index] == NULL)
+  if (m_aTrainNodes[index] == nullptr)
     return;
 
   CMatrix matrix(RwFrameGetMatrix(m_aTrainNodes[index]), false);
@@ -581,7 +581,7 @@ void CTrain::RemoveRandomPassenger() {
     if (m_pRandomPedForTrain->m_nPedFlags.bInVehicle)
       return;
     CLEAN_UP_REFERENCE(m_pRandomPedForTrain, (CEntity **)&m_pRandomPedForTrain);
-    m_pRandomPedForTrain = NULL;
+    m_pRandomPedForTrain = nullptr;
   }
 
   int iCarRating = CGeneral::GetRandomNumberInRange(0, 12);
@@ -592,7 +592,7 @@ void CTrain::RemoveRandomPassenger() {
 
   CPed *pPed =
       CPopulation::AddPedInCar(this, iSide == 0, iCarRating, 0, false, false);
-  if (pPed == NULL)
+  if (pPed == nullptr)
     return;
 
   pPed->m_nPedFlags.bJustGotOffTrain = true;
@@ -630,7 +630,7 @@ void CTrain::RemoveMissionTrains() {
 void CTrain::RemoveOneMissionTrain(CTrain *pEngine) {
   CTrain *pThisCar, *pNextCar;
 
-  if (pEngine == NULL)
+  if (pEngine == nullptr)
     return;
 
   pThisCar = pEngine;
@@ -691,7 +691,7 @@ void CTrain::ReleaseMissionTrains() {
 }
 
 void CTrain::ReleaseOneMissionTrain(CTrain *pEngine) {
-  if (pEngine == NULL)
+  if (pEngine == nullptr)
     return;
 
   while (pEngine) {
@@ -732,8 +732,8 @@ CTrain *CTrain::FindCarriage(CTrain *pEngine, UInt8 CarriageNumber) {
 
   while (CurrentCarriageNumber < CarriageNumber) {
     pTrain = pTrain->pLinkedToBackward;
-    if (pTrain == NULL)
-      return NULL;
+    if (pTrain == nullptr)
+      return nullptr;
     CurrentCarriageNumber++;
   }
   return pTrain;
@@ -839,7 +839,8 @@ void CTrain::DoTrainGenerationAndRemoval() {
                 !(CCullZones::FindTunnelAttributesForCoors(TrackCoors) &
                   ATTRZONE_TUNNEL)) {
               GenTrain_Direction = CGeneral::GetRandomNumber() & 1;
-              Int32 PreviousNode;
+              // the node itself if the loop doesn't step (PC read it unset)
+              Int32 PreviousNode = GenTrain_GenerationNode;
               while (Dist < TRAIN_CREATE_DISTANCE) {
                 PreviousNode = GenTrain_GenerationNode;
                 if (GenTrain_Direction) {
@@ -935,7 +936,7 @@ void CTrain::DoTrainGenerationAndRemoval() {
                 .Magnitude2D() > TRAIN_CREATE_MIN_DIST) {
           CTrain *pEngine;
           CreateMissionTrain(CVector(0.0f, 0.0f, 0.0f), GenTrain_Direction,
-                             GenTrain_TrainConfig, &pEngine, NULL,
+                             GenTrain_TrainConfig, &pEngine, nullptr,
                              GenTrain_GenerationNode, GenTrain_Track, false);
           Int32 NewSpeed;
           if (GenTrain_Track == TTYPE_MAIN) {
@@ -1052,7 +1053,7 @@ void CTrain::FindPositionOnTrackFromCoors() {
 
 CTrain *CTrain::FindNearestTrain(CVector Coors, bool bOnlyEngine) {
   CVehiclePool &VehiclePool = CPools::GetVehiclePool();
-  CVehicle *pResult = NULL, *pVeh;
+  CVehicle *pResult = nullptr, *pVeh;
   float NearestDist = 10000000.0f;
   Int32 i = VehiclePool.GetSize();
 
@@ -1187,7 +1188,7 @@ uint8 CTrainNode::GetLightingFromCollision() {
   TestCoors.z = (CoorZ / 8.0f) + 1.0f;
   ReturnValue = CWorld::ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint,
                                             TestEntity, true, false, false,
-                                            false, false, false, NULL);
+                                            false, false, false, nullptr);
   if (ReturnValue) {
     lighting = TestColPoint.GetLightingB();
     bLightingHasBeenCalculated = true;
@@ -1200,21 +1201,21 @@ void CTrain::InitTrains() {
   bDisableRandomTrains = false;
   GenTrain_Status = TGEN_NOTRAINPENDING;
 
-  if (pTrackNodes[TTYPE_MAIN] == NULL)
+  if (pTrackNodes[TTYPE_MAIN] == nullptr)
     ReadAndInterpretTrackFile("data\\paths\\tracks.dat",
                               &pTrackNodes[TTYPE_MAIN],
                               &NumTrackNodes[TTYPE_MAIN],
                               &TotalLengthOfTrack[TTYPE_MAIN], TTYPE_MAIN);
-  if (pTrackNodes[TTYPE_SF] == NULL)
+  if (pTrackNodes[TTYPE_SF] == nullptr)
     ReadAndInterpretTrackFile("data\\paths\\tracks3.dat",
                               &pTrackNodes[TTYPE_SF], &NumTrackNodes[TTYPE_SF],
                               &TotalLengthOfTrack[TTYPE_SF], TTYPE_SF);
-  if (pTrackNodes[TTYPE_DOCKS] == NULL)
+  if (pTrackNodes[TTYPE_DOCKS] == nullptr)
     ReadAndInterpretTrackFile("data\\paths\\tracks2.dat",
                               &pTrackNodes[TTYPE_DOCKS],
                               &NumTrackNodes[TTYPE_DOCKS],
                               &TotalLengthOfTrack[TTYPE_DOCKS], TTYPE_DOCKS);
-  if (pTrackNodes[TTYPE_PARRALLEL_STRETCH] == NULL)
+  if (pTrackNodes[TTYPE_PARRALLEL_STRETCH] == nullptr)
     ReadAndInterpretTrackFile(
         "data\\paths\\tracks4.dat", &pTrackNodes[TTYPE_PARRALLEL_STRETCH],
         &NumTrackNodes[TTYPE_PARRALLEL_STRETCH],
@@ -1239,7 +1240,7 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
     Node = FindClosestTrackNode(StartCoors, &TrackType);
   float TrackDist = pTrackNodes[TrackType][Node].GetLengthFromStart();
 
-  CTrain *pNewTrain, *pPreviousTrain = NULL;
+  CTrain *pNewTrain, *pPreviousTrain = nullptr;
   pTrainConfig = TrainConfigs[TrainConfig];
   while (pTrainConfig[CarriageIndex]) {
     pNewTrain = new CTrain(pTrainConfig[CarriageIndex], PERMANENT_VEHICLE);
@@ -1286,7 +1287,7 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
 
     pTrainsToBeAdded[NumTrainsToBeAdded++] = pNewTrain;
 
-    if (pPreviousTrain == NULL) {
+    if (pPreviousTrain == nullptr) {
       pNewTrain->m_nTrainFlags.bEngine = true;
       if (ppEngine)
         *ppEngine = pNewTrain;
@@ -1302,7 +1303,7 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
     pNewTrain->pLinkedToForward = pPreviousTrain;
     if (pPreviousTrain)
       REGREF(pPreviousTrain, (CEntity **)&pNewTrain->pLinkedToForward);
-    pNewTrain->pLinkedToBackward = NULL;
+    pNewTrain->pLinkedToBackward = nullptr;
 
     if (pPreviousTrain) {
       pPreviousTrain->pLinkedToBackward = pNewTrain;
@@ -1319,6 +1320,8 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
     CWorld::Add(pTrainsToBeAdded[C]);
   }
 
+  // every train config has its engine, which the loop above set
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   if ((*ppEngine)->GetModelIndex() != MODEL_TRAM) {
     CPopulation::AddPedInCar(*ppEngine, true, -1, 0, false, false);
     if (*ppEngine && (*ppEngine)->pDriver)
@@ -1375,12 +1378,12 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
         m_pRandomPedForTrain->m_nPedFlags.bInVehicle &&
         m_pRandomPedForTrain->m_pMyVehicle == this)
       CPopulation::RemovePed(m_pRandomPedForTrain);
-    m_pRandomPedForTrain = NULL;
+    m_pRandomPedForTrain = nullptr;
   }
 
   float fRightPlaneDist = -DotProduct(GetPosition(), GetMatrix().GetRight());
 
-  CPed *pClosestFreePed = NULL;
+  CPed *pClosestFreePed = nullptr;
   float fClosestDistSqr = 999999.0f;
   CVector vDiff;
   CPedPool &pool = CPools::GetPedPool();
@@ -1388,7 +1391,7 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
 
   while (k--) {
     CPed *pPed = pool.GetSlot(k);
-    if (pPed == NULL || pPed->GetCharCreatedBy() != RANDOM_CHAR ||
+    if (pPed == nullptr || pPed->GetCharCreatedBy() != RANDOM_CHAR ||
         CPedGroups::GetPedsGroup(pPed) || pPed->GetPlayerData())
       continue;
     if (pPed->GetPedType() == PEDTYPE_COP)
@@ -1538,7 +1541,8 @@ void CTrain::ProcessControl() {
             }
           }
         } else if (CTimer::GetTimeInMilliseconds() - m_StopAtStationTimer <
-                   iStopAtStationDuration + TRAIN_DOORS_CLOSED_TIME) {
+                   (unsigned int)(iStopAtStationDuration +
+                                  TRAIN_DOORS_CLOSED_TIME)) {
           DesiredSpeed = 0.0f;
           if (m_nTrainFlags.bAtStation) {
             CTrain *train = this;
@@ -1549,7 +1553,8 @@ void CTrain::ProcessControl() {
             }
           }
         } else if (CTimer::GetTimeInMilliseconds() - m_StopAtStationTimer <
-                   iStopAtStationDuration + TRAIN_STATION_LEAVE_TIME) {
+                   (unsigned int)(iStopAtStationDuration +
+                                  TRAIN_STATION_LEAVE_TIME)) {
           if (m_nTrainFlags.bAtStation) {
             CTrain *train = this;
             while (train) {

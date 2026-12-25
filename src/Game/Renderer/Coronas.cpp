@@ -128,8 +128,8 @@ void CCoronas::RenderOutGeometryBufferForReflections() {
   if (TempBufferIndicesStored) {
     LittleTest();
 
-    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                        rwIM3D_VERTEXUV)) {
+    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                        nullptr, rwIM3D_VERTEXUV)) {
       RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList,
                                    TempBufferIndicesStored);
       RwIm3DEnd();
@@ -165,7 +165,7 @@ void CCoronas::Shutdown() {
   for (int32 i = 0; i < NUM_CORONA_TEXTURES; i++) {
     if (gpCoronaTexture[i]) {
       RwTextureDestroy(gpCoronaTexture[i]);
-      gpCoronaTexture[i] = NULL;
+      gpCoronaTexture[i] = nullptr;
     }
   }
 }
@@ -458,6 +458,8 @@ void CCoronas::Render() {
                   rwRENDERSTATETEXTURERASTER,
                   RwTextureGetRaster(gpCoronaTexture[CORONATYPE_SHINYSTAR]));
 
+              // a corona with a flare has one of the switch's types
+              // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
               while (pFlareDef->Sprite) {
                 RwRGBA TempCol;
                 TempCol.red = aCoronas[Index].Red * pFlareDef->RedMult * Mult;
@@ -595,7 +597,8 @@ void CCoronas::RenderReflections() {
           if (((CTimer::m_FrameCounter + Index) & 15) == 0) {
             if (CWorld::ProcessVerticalLine(
                     Coordinates, CORONA_GROUND_TEST_DEPTH, TestColPoint,
-                    TestEntity, true, false, false, false, true, false, NULL)) {
+                    TestEntity, true, false, false, false, true, false,
+                    nullptr)) {
               aCoronas[Index].HeightAboveGround =
                   Coordinates.z - TestColPoint.GetPosition().z;
             }
@@ -603,7 +606,7 @@ void CCoronas::RenderReflections() {
         } else {
           if (CWorld::ProcessVerticalLine(Coordinates, CORONA_GROUND_TEST_DEPTH,
                                           TestColPoint, TestEntity, true, false,
-                                          false, false, true, false, NULL)) {
+                                          false, false, true, false, nullptr)) {
             aCoronas[Index].HeightAboveGround =
                 Coordinates.z - TestColPoint.GetPosition().z;
             aCoronas[Index].bHasValidHeightAboveGround = true;
@@ -874,8 +877,8 @@ void CCoronas::RenderSunReflection() {
           rwRENDERSTATETEXTURERASTER,
           RwTextureGetRaster(gpCoronaTexture[CORONATYPE_HEADLIGHTLINE]));
 
-      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                          rwIM3D_VERTEXUV)) {
+      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                          nullptr, rwIM3D_VERTEXUV)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST,
                                      TempBufferRenderIndexList,
                                      TempBufferIndicesStored);
@@ -1003,7 +1006,7 @@ void CCoronas::RegisterCorona(u_native ID, CEntity *pAttachedToEntity, UInt8 R,
     REGREF(pAttachedToEntity, &aCoronas[Index].pEntityAttachedTo);
   } else {
     aCoronas[Index].bIsAttachedToEntity = false;
-    aCoronas[Index].pEntityAttachedTo = NULL;
+    aCoronas[Index].pEntityAttachedTo = nullptr;
   }
 }
 
@@ -1040,7 +1043,7 @@ void CCoronas::DoSunAndMoon() {
   if (CGame::CanSeeOutSideFromCurrArea()) {
     if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.1f) {
       RegisterCorona(
-          SPECIALCORONA_SUNCORE, NULL, CTimeCycle::GetSunCoreRed(),
+          SPECIALCORONA_SUNCORE, nullptr, CTimeCycle::GetSunCoreRed(),
           CTimeCycle::GetSunCoreGreen(), CTimeCycle::GetSunCoreBlue(), 255,
           SunOffset, CTimeCycle::GetSunSize() * SUN_CORE_SIZE_MULT,
           SUN_CORONA_RANGE, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, CORREFL_NONE,
@@ -1051,7 +1054,7 @@ void CCoronas::DoSunAndMoon() {
               0.0f &&
           !CGame::currArea) {
         RegisterCorona(
-            SPECIALCORONA_SUNCORONA, NULL, CTimeCycle::GetSunCoronaRed(),
+            SPECIALCORONA_SUNCORONA, nullptr, CTimeCycle::GetSunCoronaRed(),
             CTimeCycle::GetSunCoronaGreen(), CTimeCycle::GetSunCoronaBlue(),
             255, SunOffset, CTimeCycle::GetSunSize() * SUN_CORONA_SIZE_MULT,
             SUN_CORONA_RANGE, CORONATYPE_SHINYSTAR, FLARETYPE_SUN, CORREFL_NONE,
@@ -1359,7 +1362,7 @@ void CEntity::ProcessLightsForEntity() {
         CCoronas::RegisterCorona(
             // the ports (#4427, ubG): PC's low bits of __ftol2's 64-bit integer
             // (dma.h's ClFtol); a negative ColourMult wraps the colours
-            (u_native)this + C, NULL,
+            (u_native)this + C, nullptr,
             (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.red),
             (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.green),
             (UInt8)ClFtol(ColourMult * pEffect->attr.l.m_colour.blue),
@@ -1375,7 +1378,7 @@ void CEntity::ProcessLightsForEntity() {
             bFogDims);
       } else if (ApplyOffVersion) {
         CCoronas::RegisterCorona(
-            (u_native)this + C, NULL, 0, 0, 0, 255, Pos,
+            (u_native)this + C, nullptr, 0, 0, 0, 255, Pos,
             pEffect->attr.l.m_coronaSize, CoronaRange,
             pEffect->attr.l.m_pCoronaTex, pEffect->attr.l.m_lensFlareType,
             pEffect->attr.l.m_reflectionType,
@@ -1403,13 +1406,13 @@ void CEntity::ProcessLightsForEntity() {
                 ColourMultL * pEffect->attr.l.m_colour.blue,
                 (pEffect->attr.l.m_flags >> LIGHT_FLAG_FOG_SHIFT) &
                     LIGHT_FLAG_FOG_MASK,
-                true, NULL);
+                true, nullptr);
             bFogEffectDone = true;
           } else {
             CPointLights::AddLight(CPointLights::PLTYPE_ANTILIGHT, Pos,
                                    CVector(0.0f, 0.0f, 0.0f),
                                    pEffect->attr.l.m_size, 0.0f, 0.0f, 0.0f,
-                                   CPointLights::FOGEFF_OFF, true, NULL);
+                                   CPointLights::FOGEFF_OFF, true, nullptr);
           }
         }
 
@@ -1420,7 +1423,7 @@ void CEntity::ProcessLightsForEntity() {
                                    pEffect->attr.l.m_colour.red / 256.0f,
                                    pEffect->attr.l.m_colour.green / 256.0f,
                                    pEffect->attr.l.m_colour.blue / 256.0f,
-                                   CPointLights::FOGEFF_ALWAYS, true, NULL);
+                                   CPointLights::FOGEFF_ALWAYS, true, nullptr);
           } else if ((pEffect->attr.l.m_flags & LIGHT_FLAG_FOG_ON) &&
                      ApplyOnVersion && pEffect->attr.l.m_size == 0.0f) {
             CPointLights::AddLight(CPointLights::PLTYPE_ONLYFOGEFFECT, Pos,
@@ -1428,7 +1431,7 @@ void CEntity::ProcessLightsForEntity() {
                                    pEffect->attr.l.m_colour.red / 256.0f,
                                    pEffect->attr.l.m_colour.green / 256.0f,
                                    pEffect->attr.l.m_colour.blue / 256.0f,
-                                   CPointLights::FOGEFF_ON, true, NULL);
+                                   CPointLights::FOGEFF_ON, true, nullptr);
           }
         }
       }
@@ -1513,7 +1516,7 @@ void CEntity::ProcessLightsForEntity() {
 
           CCoronas::RegisterCorona(
               (u_native)this + C + ENTITY_LIGHT_SUN_GLARE_CORONA_ID_OFFSET,
-              NULL, ColourR, ColourG, ColourB, 255, Pos,
+              nullptr, ColourR, ColourG, ColourB, 255, Pos,
               CWeather::SunGlare * 0.5f * CMaths::Sqrt(DistToPoint),
               120.0f * RangeScale, CCoronas::CORONATYPE_SHINYSTAR,
               CCoronas::FLARETYPE_NONE, CCoronas::CORREFL_NONE,

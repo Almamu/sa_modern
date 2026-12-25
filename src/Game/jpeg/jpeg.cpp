@@ -207,7 +207,7 @@ bool8 JPegDecompressToRaster(RwRaster *pRaster, jpeg_source_mgr &src_mgr) {
   }
 
   RwRasterUnlock(pRaster);
-  pDst = NULL;
+  pDst = nullptr;
 
   if (success)
     jpeg_finish_decompress(&cinfo);
@@ -240,7 +240,7 @@ void JPegCompressScreenToBuffer(RwCamera *pCamera, char **buffer,
 bool8 JPegDecompressToVramFromBuffer(RwRaster *pRaster, char **buffer) {
   jpeg_source_mgr src_mgr;
 
-  if (buffer == NULL)
+  if (buffer == nullptr)
     return false;
 
   gBufferId = 0;

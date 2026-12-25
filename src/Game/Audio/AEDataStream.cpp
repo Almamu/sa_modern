@@ -9,8 +9,8 @@ CAEStreamTransformer AEStreamTransformer;
 // (4dc620)
 CAEDataStream::CAEDataStream(int ID, char *file, int start, int size,
                              bool encrypted)
-    : m_bInitialised(false), m_pFileName(file), m_ID(ID), m_start(start),
-      m_size(size), m_cur(0), m_cRefs(1), m_bEncrypted(encrypted) {}
+    : m_pFileName(file), m_bInitialised(false), m_cur(0), m_start(start),
+      m_size(size), m_ID(ID), m_bEncrypted(encrypted), m_cRefs(1) {}
 
 // Second, as libGTASA defines it (AEDataStream.cpp:31): it inlines Close,
 // defined later, so it waits a round and comes out after ISequentialStream(),
@@ -23,7 +23,7 @@ CAEDataStream::~CAEDataStream() {
 
   if (m_pFileName) {
     delete[] m_pFileName;
-    m_pFileName = NULL;
+    m_pFileName = nullptr;
   }
 }
 
@@ -32,7 +32,7 @@ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize) {
 
   DWORD toRead = MIN((DWORD)destSize, m_cur - m_size - m_start);
 
-  if (!ReadFile(m_File, dest, toRead, &dwBytes, NULL))
+  if (!ReadFile(m_File, dest, toRead, &dwBytes, nullptr))
     GetLastError();
 
   if (m_bEncrypted)
@@ -44,7 +44,7 @@ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize) {
 }
 
 long CAEDataStream::GetCurrentPosition() {
-  return SetFilePointer(m_File, 0, NULL, FILE_CURRENT) - m_start;
+  return SetFilePointer(m_File, 0, nullptr, FILE_CURRENT) - m_start;
 }
 
 int CAEDataStream::Seek(long pos, int whence) {
@@ -58,7 +58,7 @@ int CAEDataStream::Seek(long pos, int whence) {
     break;
   }
 
-  m_cur = SetFilePointer(m_File, pos, NULL, whence);
+  m_cur = SetFilePointer(m_File, pos, nullptr, whence);
 
   return m_cur - m_start;
 }
@@ -74,8 +74,8 @@ bool CAEDataStream::Initialise() {
 
   bool ret = false;
 
-  m_File = CreateFileA(m_pFileName, GENERIC_READ, FILE_SHARE_READ, NULL,
-                       OPEN_EXISTING, 0, NULL);
+  m_File = CreateFileA(m_pFileName, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                       OPEN_EXISTING, 0, nullptr);
 
   if (m_File != INVALID_HANDLE_VALUE) {
     Seek(0, FILE_BEGIN);
@@ -84,7 +84,7 @@ bool CAEDataStream::Initialise() {
   }
 
   if (m_size == 0)
-    m_size = GetFileSize(m_File, NULL);
+    m_size = GetFileSize(m_File, nullptr);
 
   return ret;
 }
@@ -107,10 +107,10 @@ HRESULT CAEDataStream::Seek(LARGE_INTEGER dlibMove, DWORD dwOrigin,
 }
 
 HRESULT CAEDataStream::Stat(STATSTG *pstatstg, DWORD grfStatFlag) {
-  if (pstatstg == NULL || grfStatFlag != STATFLAG_NONAME)
+  if (pstatstg == nullptr || grfStatFlag != STATFLAG_NONAME)
     return E_INVALIDARG;
 
-  DWORD size = GetFileSize(m_File, NULL);
+  DWORD size = GetFileSize(m_File, nullptr);
 
   if (size == INVALID_FILE_SIZE)
     return HRESULT_FROM_WIN32(GetLastError());

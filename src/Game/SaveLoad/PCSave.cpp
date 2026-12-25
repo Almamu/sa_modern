@@ -175,7 +175,7 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
   char SaveDateTime[SAVE_SLOT_DATE_LENGTH];
   char LoadFileName[SAVE_FILE_NAME_LENGTH];
   char LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];
-  char *MonthName = NULL;
+  char *MonthName = nullptr;
   char *TempCorruptedMessage; // the original's DWARF names it
   int SavedErrorCode = ErrorCode;
 
@@ -235,7 +235,7 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
     }
     // (fix) a month outside 1-12 (a save whose header is damaged but whose
     // checksum holds) left MonthName NULL for sprintf's %s
-    if (MonthName == NULL)
+    if (MonthName == nullptr)
       MonthName = (char *)"";
     sprintf(SaveDateTime, "%02d %s %04d %02d:%02d:%02d", SaveTime.wDay,
             MonthName, SaveTime.wYear, SaveTime.wHour, SaveTime.wMinute,

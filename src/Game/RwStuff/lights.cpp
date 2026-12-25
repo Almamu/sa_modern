@@ -95,14 +95,14 @@ RpWorld *LightsDestroy(RpWorld *world) {
     if (pAmbient) {
       RpWorldRemoveLight(world, pAmbient);
       RpLightDestroy(pAmbient);
-      pAmbient = NULL;
+      pAmbient = nullptr;
     }
 
     if (pDirect) {
       RpWorldRemoveLight(world, pDirect);
       RwFrameDestroy(RpLightGetFrame(pDirect));
       RpLightDestroy(pDirect);
-      pDirect = NULL;
+      pDirect = nullptr;
     }
 
     for (ExtraDirNum = 0; ExtraDirNum < NUM_EXTRA_DIRECTIONALS; ExtraDirNum++) {
@@ -110,7 +110,7 @@ RpWorld *LightsDestroy(RpWorld *world) {
         RpWorldRemoveLight(world, pExtraDirectionals[ExtraDirNum]);
         RwFrameDestroy(RpLightGetFrame(pExtraDirectionals[ExtraDirNum]));
         RpLightDestroy(pExtraDirectionals[ExtraDirNum]);
-        pExtraDirectionals[ExtraDirNum] = NULL;
+        pExtraDirectionals[ExtraDirNum] = nullptr;
       }
     }
   }

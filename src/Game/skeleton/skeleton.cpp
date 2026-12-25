@@ -23,7 +23,7 @@
 #define PRESET_VIEW_LINE_LENGTH 1024 // real name unknown
 #define PRESET_VIEW_NUM_VALUES 7     // real name unknown
 
-typedef struct PresetView PresetView;
+using PresetView = struct PresetView;
 
 struct PresetView {
   RwV3d pos;           // 0x0
@@ -41,7 +41,7 @@ static RwV3d Zaxis = {0.0f, 0.0f, 1.0f};
 
 static RwChar ViewsFileName[] = "./views.txt";
 
-static PresetView *PresetViews = NULL;
+static PresetView *PresetViews = nullptr;
 static RwInt32 NumPresetViews = 0;
 static RwInt32 CurrentPresetView = -1;
 
@@ -161,15 +161,15 @@ RwBool RsInitialize() {
   RsGlobal.quit = FALSE;
 
   RsGlobal.keyboard.inputDeviceType = rsKEYBOARD;
-  RsGlobal.keyboard.inputEventHandler = NULL;
+  RsGlobal.keyboard.inputEventHandler = nullptr;
   RsGlobal.keyboard.used = FALSE;
 
   RsGlobal.mouse.inputDeviceType = rsMOUSE;
-  RsGlobal.mouse.inputEventHandler = NULL;
+  RsGlobal.mouse.inputEventHandler = nullptr;
   RsGlobal.mouse.used = FALSE;
 
   RsGlobal.pad.inputDeviceType = rsPAD;
-  RsGlobal.pad.inputEventHandler = NULL;
+  RsGlobal.pad.inputEventHandler = nullptr;
   RsGlobal.pad.used = FALSE;
 
   result = psInitialize();
@@ -237,6 +237,8 @@ RwBool RsSetPresetView(RwCamera *camera, RwInt32 viewNum) {
   while (--count > 0 && view)
     view = view->next;
 
+  if (!view) // (NumPresetViews counts the list: not reached)
+    return FALSE;
   RwFrameSetIdentity(frame);
   RwFrameRotate(frame, &Xaxis, -view->el, rwCOMBINEREPLACE);
   RwFrameRotate(frame, &Yaxis, view->az, rwCOMBINEPOSTCONCAT);
@@ -299,7 +301,7 @@ RwBool RsDestroyPresetViews() {
     }
   }
 
-  PresetViews = NULL;
+  PresetViews = nullptr;
   NumPresetViews = 0;
 
   return TRUE;
@@ -349,7 +351,7 @@ RwChar *RsGetPresetViewDescription() {
   RwInt32 count;
 
   if (!NumPresetViews || CurrentPresetView == -1) {
-    return NULL;
+    return nullptr;
   }
 
   view = PresetViews;
@@ -359,7 +361,7 @@ RwChar *RsGetPresetViewDescription() {
     view = view->next;
   }
 
-  return view->description;
+  return view ? view->description : nullptr;
 }
 
 RwImage *RsGrabScreen(RwCamera *camera) { return psGrabScreen(camera); }
@@ -440,14 +442,14 @@ RwBool RsRwInitialize(void *displayID) {
   if (!RwEngineInit(psGetMemoryFunctions(), 0, RS_RESOURCE_ARENA_SIZE))
     return FALSE;
 
-  RsEventHandler(rsINITDEBUG, NULL);
+  RsEventHandler(rsINITDEBUG, nullptr);
 
   psInstallFileSystem();
 
-  if (RsEventHandler(rsPLUGINATTACH, NULL) == rsEVENTERROR)
+  if (RsEventHandler(rsPLUGINATTACH, nullptr) == rsEVENTERROR)
     return FALSE;
 
-  if (RsEventHandler(rsINPUTDEVICEATTACH, NULL) == rsEVENTERROR)
+  if (RsEventHandler(rsINPUTDEVICEATTACH, nullptr) == rsEVENTERROR)
     return FALSE;
 
   openParams.displayID = displayID;
@@ -469,7 +471,7 @@ RwBool RsRwInitialize(void *displayID) {
     return FALSE;
   }
 
-  RsEventHandler(rsREGISTERIMAGELOADER, NULL);
+  RsEventHandler(rsREGISTERIMAGELOADER, nullptr);
 
   psNativeTextureSupport();
 

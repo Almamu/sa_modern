@@ -50,7 +50,7 @@ public:
   ES2TextureContainer() : ES2ResourceContainer(0) {}
 
 protected:
-  virtual void DeleteResource(GLuint id) { glDeleteTextures(1, &id); }
+  void DeleteResource(GLuint id) override { glDeleteTextures(1, &id); }
 };
 
 // A pool of freed GL objects for reuse: an exact size match first, else one at
@@ -132,7 +132,7 @@ public:
       : RQTexture(GetES2TargetFormat(forTarget), w, h, false), texID(0) {
     target = forTarget;
   }
-  virtual ~ES2Texture() {
+  ~ES2Texture() override {
     for (unsigned int i = 0; i < 8; i++) {
       if (boundTextures[i] == texID && boundTextures[i])
         BindTexture(0, i, true);
@@ -146,7 +146,7 @@ public:
     else
       es2TexPool.PutResource(texID, GetTextureSize(width, height, format));
   }
-  virtual void UploadMip(unsigned int mipLevel, const void *data) {
+  void UploadMip(unsigned int mipLevel, const void *data) override {
     unsigned int mipsize = GetMipSize(mipLevel);
     // The pixels go into the queue when they fit; else the queue gets the
     // caller's pointer and is flushed, so the render thread has read them
@@ -196,7 +196,7 @@ public:
       renderQueue->Flush();
     }
   }
-  virtual void Select(unsigned int slot) {
+  void Select(unsigned int slot) override {
     selected[slot] = this;
     renderQueue->QueueCommand(rqSelectTexture);
     {
@@ -257,7 +257,7 @@ RQTexture *RQTexture::RQ_BACKEND_MEMBER(Create)(RQTextureFormat f,
 void RQTexture::RQ_BACKEND_MEMBER(Delete)(RQTexture *toDelete) {
   for (unsigned int i = 0; i < 4; i++) {
     if (selected[i] == toDelete)
-      selected[i] = NULL;
+      selected[i] = nullptr;
   }
   renderQueue->QueueCommand(rqDeleteTexture);
   {
@@ -424,7 +424,7 @@ bool UploadRingOn() {
     return false;
   glGenBuffers(1, &ring.buffer);
   glBindBuffer(GL_PIXEL_UNPACK_BUFFER, ring.buffer);
-  glBufferData(GL_PIXEL_UNPACK_BUFFER, kUploadPartSize * kUploadParts, NULL,
+  glBufferData(GL_PIXEL_UNPACK_BUFFER, kUploadPartSize * kUploadParts, nullptr,
                GL_STREAM_DRAW);
   glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
   ring.on = true;
@@ -450,7 +450,7 @@ bool UploadRingCopy(const void *data, unsigned size, const void *&at) {
                               100000000ull) == GL_TIMEOUT_EXPIRED)
         ;
       glDeleteSync(fence);
-      ring.fences[ring.part] = NULL;
+      ring.fences[ring.part] = nullptr;
     }
   }
   unsigned offset = ring.part * kUploadPartSize + ring.offset;
@@ -642,11 +642,11 @@ void RQRenderTarget::RQ_BACKEND_MEMBER(Delete)(RQRenderTarget *toDelete) {
   if (selected == toDelete) {
     renderQueue->QueueCommand(rqTargetSelect);
     {
-      const ES2RenderTarget *send = NULL;
+      const ES2RenderTarget *send = nullptr;
       renderQueue->QueueData(&send, sizeof(send));
     }
     renderQueue->ApplyQueued();
-    selected = NULL;
+    selected = nullptr;
   }
   renderQueue->QueueCommand(rqTargetDelete);
   {
@@ -676,15 +676,15 @@ static void TargetTextureStorage(ES2RenderTarget *target, unsigned int width,
                                  unsigned int height) {
   if (targetsHighPrecision) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16_EXT, width, height, 0, GL_RGBA,
-                 GL_UNSIGNED_SHORT, NULL);
+                 GL_UNSIGNED_SHORT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A,
                     target->GetColorType() == TCT_RGB_565 ? GL_ONE : GL_ALPHA);
   } else if (target->GetColorType() == TCT_RGB_565)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, width, height, 0, GL_RGB,
-                 GL_UNSIGNED_BYTE, NULL);
+                 GL_UNSIGNED_BYTE, nullptr);
   else
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA,
-                 GL_UNSIGNED_BYTE, NULL);
+                 GL_UNSIGNED_BYTE, nullptr);
 }
 
 void ES2TargetsSetHighPrecision(bool on) {
@@ -844,7 +844,7 @@ void RQ_Command_rqTargetSelect(char *&qData) {
     // the scene back buffer's whole while Render Scale's is bound (#5816)
     int x = 0, y = 0;
     unsigned int width = OS_ScreenGetWidth(), height = OS_ScreenGetHeight();
-    ScaleRect(NULL, x, y, width, height);
+    ScaleRect(nullptr, x, y, width, height);
     glViewport(0, 0, width, height);
   } else {
     glBindFramebuffer(GL_FRAMEBUFFER, target->frameBuffer);
@@ -914,7 +914,7 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
     dstY = (float)target->imageHeight / target->GetHeight();
   }
   float srcX, srcY;
-  TargetScale(NULL, srcX, srcY);
+  TargetScale(nullptr, srcX, srcY);
   int scaled[8];
   for (int i = 0; i < 8; i++)
     scaled[i] = (int)floorf(

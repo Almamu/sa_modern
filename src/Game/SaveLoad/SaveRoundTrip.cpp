@@ -168,11 +168,12 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   char path[SAVE_FILE_NAME_LENGTH + 32];
   snprintf(path, sizeof(path), "%s/report.txt", pOutFolder);
   FILE *report = fopen(path, "w");
-  if (report == NULL) {
+  if (report == nullptr) {
     fprintf(stderr, "save round trip: can't write %s\n", path);
     return 2;
   }
-  setvbuf(report, NULL, _IONBF, 0); // what was done before a crash stays in it
+  setvbuf(report, nullptr, _IONBF,
+          0); // what was done before a crash stays in it
   int failed = 0;
 
   // the world's pools, empty: blocks that test an index against a pool's size
@@ -188,7 +189,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   // (stdio, not CFileMgr: its sizes go through RenderWare's file interface,
   // which isn't started)
   FILE *file = fopen(pSaveFile, "rb");
-  if (file == NULL) {
+  if (file == nullptr) {
     fprintf(report, "can't open %s\n", pSaveFile);
     fclose(report);
     return 2;
@@ -197,7 +198,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   int32 size = (int32)ftell(file);
   fseek(file, 0, SEEK_SET);
   uint8 *pSave = new uint8[size > 0 ? size : 1];
-  int32 got = (int32)fread(pSave, 1, size, file);
+  int32 got = size > 0 ? (int32)fread(pSave, 1, size, file) : 0;
   fclose(file);
   UInt32 sum = 0;
   for (int32 i = 0; i < size - SAVE_CHECKSUM_SIZE; i++)
@@ -238,7 +239,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
     bool readFailed = ms_bFailed;
     UInt32 read = ms_WorkBufferPos;
     delete[] ms_WorkBuffer;
-    ms_WorkBuffer = NULL;
+    ms_WorkBuffer = nullptr;
     // the last block is followed by the padding to the file's size, not by a
     // tag: whatever GenericSave's work buffer held (PC's save loop), which
     // nothing reads

@@ -75,7 +75,7 @@ void COnscreenTimerEntry::Process() {
       ClockIndex = 0;
       ClockTextKey[0] = 0;
       Clock = false;
-    } else if (OldTimeInSeconds < SecsToStartBeeping) {
+    } else if ((UInt32)OldTimeInSeconds < SecsToStartBeeping) {
       if (TheCamera.m_WideScreenOn == false)
         AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_TIMER_COUNT,
                                              0.0f, 1.0f);

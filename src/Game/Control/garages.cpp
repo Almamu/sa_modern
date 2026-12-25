@@ -127,7 +127,7 @@ void CGarages::Shutdown() {
 }
 
 void CGarages::Init_AfterRestart() {
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     aGarages[Garage].Type = aGarages[Garage].OriginalType;
     aGarages[Garage].InitDoorsAtStart();
     aGarages[Garage].m_DoorAudioEntity.Reset();
@@ -154,8 +154,8 @@ void CGarages::Update() {
 
   bCamShouldBeOutside = false;
   pOldToGarageWeAreIn = TheCamera.pToGarageWeAreIn;
-  TheCamera.pToGarageWeAreIn = NULL;
-  TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = NULL;
+  TheCamera.pToGarageWeAreIn = nullptr;
+  TheCamera.pToGarageWeAreInForHackAvoidFirstPerson = nullptr;
   for (Index = 0; Index < MAX_NUM_GARAGES; Index++) {
     if (aGarages[Index].Type != CGarage::GARAGE_NONE) {
       aGarages[Index].Update(Index);
@@ -310,7 +310,7 @@ bool CGarage::SlideDoorOpen() {
   if (Openness >= 1.0f) {
     Openness = 1.0f;
 
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
+    CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
     FindDoorsWithGarage(&pDoor1, &pDoor2);
     if (pDoor1)
       m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENED,
@@ -318,7 +318,7 @@ bool CGarage::SlideDoorOpen() {
     return true;
   }
 
-  CObject *pDoor1 = NULL, *pDoor2 = NULL;
+  CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
   FindDoorsWithGarage(&pDoor1, &pDoor2);
   if (pDoor1)
     m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_OPENING,
@@ -337,7 +337,7 @@ bool CGarage::SlideDoorClosed() {
   if (Openness <= 0.0f) {
     Openness = 0.0f;
 
-    CObject *pDoor1 = NULL, *pDoor2 = NULL;
+    CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
     FindDoorsWithGarage(&pDoor1, &pDoor2);
     if (pDoor1)
       m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSED,
@@ -345,7 +345,7 @@ bool CGarage::SlideDoorClosed() {
     return true;
   }
 
-  CObject *pDoor1 = NULL, *pDoor2 = NULL;
+  CObject *pDoor1 = nullptr, *pDoor2 = nullptr;
   FindDoorsWithGarage(&pDoor1, &pDoor2);
   if (pDoor1)
     m_DoorAudioEntity.AddAudioEvent(AUDIO_EVENT_GARAGE_DOOR_CLOSING,
@@ -361,7 +361,7 @@ bool CGarage::SlideDoorClosed() {
 Int16 CGarages::FindGarageIndex(char *pName) {
   Int16 C;
 
-  for (C = 0; C < NumGarages; C++) {
+  for (C = 0; (UInt32)C < NumGarages; C++) {
     if (!stricmp(pName, aGarages[C].Name))
       return C;
   }
@@ -397,7 +397,10 @@ void CGarages::ChangeGarageType(Int16 NumGarage, UInt8 NewType,
 
 void CGarage::Update(Int32 MyIndex) {
   UInt8 NewCol1, NewCol2, NewCol3, NewCol4;
-  bool bChangedColour, bInHeightRange, bChargeMoney, bDone, bPlayerWasWanted;
+  // bChangedColour starts false: the respray's message reads it even with no
+  // car or bike to respray, where PC read it uninitialised
+  bool bChangedColour = false, bInHeightRange, bChargeMoney, bDone,
+       bPlayerWasWanted;
   float DistanceSqr;
 
   if (Type != GARAGE_CRUSHER) {
@@ -876,7 +879,7 @@ void CGarage::Update(Int32 MyIndex) {
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE) {
         if ((CTimer::m_FrameCounter & GARAGE_CLOSE_CHECK_FRAME_MASK) == 0) {
-          if (pCarToCollect == NULL || !IsEntityTouching3D(pCarToCollect)) {
+          if (pCarToCollect == nullptr || !IsEntityTouching3D(pCarToCollect)) {
             SetState(GSTATE_CLOSING);
             Flags.bClosingEmpty = true;
           }
@@ -907,7 +910,7 @@ void CGarage::Update(Int32 MyIndex) {
           if (pCarToCollect) {
             SetState(GSTATE_MISSIONCOMPLETED);
             DestroyVehicleAndDriverAndPassengers(pCarToCollect);
-            pCarToCollect = NULL;
+            pCarToCollect = nullptr;
           } else {
             SetState(GSTATE_CLOSED);
           }
@@ -983,7 +986,7 @@ void CGarage::Update(Int32 MyIndex) {
                         (FindPlayerCoors().y - (MinY + MaxY) * 0.5f);
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE ||
-          pCarToCollect == NULL) {
+          pCarToCollect == nullptr) {
         SetState(GSTATE_CLOSING);
         Flags.bClosingEmpty = true;
       } else if (pCarToCollect == FindPlayerVehicle()) {
@@ -1007,7 +1010,7 @@ void CGarage::Update(Int32 MyIndex) {
             SetState(GSTATE_MISSIONCOMPLETED);
             TimeOfNextEvent =
                 CTimer::GetTimeInMilliseconds() + GARAGE_REOPEN_DELAY;
-            pCarToCollect = NULL;
+            pCarToCollect = nullptr;
           } else {
             SetState(GSTATE_CLOSED);
           }
@@ -1330,7 +1333,7 @@ void CGarage::Update(Int32 MyIndex) {
         if ((CTimer::m_FrameCounter & GARAGE_CLOSE_CHECK_FRAME_MASK) == 0) {
           if (!RightModTypeForThisGarage(FindPlayerVehicle()) ||
               !IsEntityTouching3D(FindPlayerVehicle())) {
-            if (!IsAnyOtherCarTouchingGarage(NULL)) {
+            if (!IsAnyOtherCarTouchingGarage(nullptr)) {
               SetState(GSTATE_CLOSING);
               Flags.bClosingEmpty = true;
             }
@@ -1372,7 +1375,7 @@ void CGarage::Update(Int32 MyIndex) {
                         (FindPlayerCoors().y - (MinY + MaxY) * 0.5f);
 
       if (DistanceSqr > GARAGE_CLOSE_DISTANCE * GARAGE_CLOSE_DISTANCE &&
-          !IsAnyOtherCarTouchingGarage(NULL)) {
+          !IsAnyOtherCarTouchingGarage(nullptr)) {
         SetState(GSTATE_CLOSING);
       }
       break;
@@ -1470,7 +1473,7 @@ bool CGarage::IsEntityEntirelyInside3D(CEntity *pEntity, float Margin) {
       pEntity->GetPosition().z > CeilingZ + Margin)
     return false;
 
-  Int16 ColSphere;
+  Int32 ColSphere;
   CColModel *pColModel = &pEntity->GetColModel();
   CCollisionData *pColData = pColModel->GetCollisionData();
   CVector Center;
@@ -1495,7 +1498,7 @@ bool CGarage::IsEntityEntirelyOutside(CEntity *pEntity, float Margin) {
       pEntity->GetPosition().y < MaxY + Margin)
     return false;
 
-  Int16 ColSphere;
+  Int32 ColSphere;
   CColModel *pColModel = &pEntity->GetColModel();
   CCollisionData *pColData = pColModel->GetCollisionData();
   CVector Center;
@@ -1859,7 +1862,7 @@ void CGarage::BuildRotatedDoorMatrix(CEntity *pDoor, float RotationAmount) {
 // and the cracked exe (deps/game/gta_sa.exe) starts this function with a jmp
 // into .HOODLUM, so it is one of the moved ones: the inlined strcmp's first
 // `cmp al, bl` is 38 D8 here, where cl gives 3A C3: nothing else differs
-void CGarages::TriggerMessage(char *pMessageID, Int16 NumberInString,
+void CGarages::TriggerMessage(const char *pMessageID, Int16 NumberInString,
                               UInt16 Duration, Int16 NumberInString2) {
   // PC: `now >= MessageStartTime && now <= MessageEndTime`, as PrintMessages
   // (#4427)
@@ -1885,8 +1888,8 @@ void CGarages::TriggerMessage(char *pMessageID, Int16 NumberInString,
 
 void CGarages::SetTargetCarForMissionGarage(Int16 NumGarage,
                                             CAutomobile *pCar) {
-  if (pCar == NULL) {
-    aGarages[NumGarage].pCarToCollect = NULL;
+  if (pCar == nullptr) {
+    aGarages[NumGarage].pCarToCollect = nullptr;
   } else {
     aGarages[NumGarage].pCarToCollect = pCar;
     REGREF((CEntity *)pCar, (CEntity **)&aGarages[NumGarage].pCarToCollect);
@@ -2046,7 +2049,7 @@ CVehicle *CStoredCar::RestoreCar() {
   if (CStreaming::HasModelLoaded(ModelIndex)) {
     for (int32 i = 0; i < NUM_VEHICLE_UPGRADES; i++) {
       if (CarMods[i] != -1 && !CStreaming::HasVehicleUpgradeLoaded(CarMods[i]))
-        return NULL;
+        return nullptr;
     }
 
     CVehicleModelInfo::SetComponentsToUse(Comp1, Comp2);
@@ -2112,7 +2115,7 @@ CVehicle *CStoredCar::RestoreCar() {
     pNewVehicle->GetMatrix().xz = 0.0f;
     pNewVehicle->GetMatrix().yz = 0.0f;
     pNewVehicle->GetMatrix().zz = 1.0f;
-    pNewVehicle->pDriver = NULL;
+    pNewVehicle->pDriver = nullptr;
     pNewVehicle->m_VehicleAudioEntity.m_VehicleAudioSetting.RadioStation =
         RadioStation;
     pNewVehicle->hFlagsLocal = FlagsLocal;
@@ -2170,7 +2173,7 @@ CVehicle *CStoredCar::RestoreCar() {
     return pNewVehicle;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars,
@@ -2575,7 +2578,7 @@ void CGarage::CenterCarInGarage(CVehicle *pVehicle) {
 }
 
 void CGarage::FindDoorsWithGarage(CObject **ppDoor1, CObject **ppDoor2) {
-  *ppDoor1 = *ppDoor2 = NULL;
+  *ppDoor1 = *ppDoor2 = nullptr;
 
   Int8 OurIndex = this - CGarages::aGarages;
 
@@ -2605,7 +2608,7 @@ void CGarage::FindDoorsWithGarage(CObject **ppDoor1, CObject **ppDoor2) {
         // The null test comes first: line 5229's load is at the condition's
         // start, its || 16 columns on (17 here: the exact spelling is
         // unconfirmed).
-        else if (*ppDoor2 == NULL || Dist < Dist2) {
+        else if (*ppDoor2 == nullptr || Dist < Dist2) {
           *ppDoor2 = pObj;
           Dist2 = Dist;
         }
@@ -2825,7 +2828,7 @@ Int32 CGarages::FindGarageForObject(CObject *pObject) {
   float ClosestDist = 99999.9f;
   Int32 ClosestGarage = -1;
 
-  for (Int32 G = 0; G < NumGarages; G++) {
+  for (Int32 G = 0; (UInt32)G < NumGarages; G++) {
     if (aGarages[G].IsPointInsideGarage(pObject->GetPosition(),
                                         GARAGE_DOOR_SEARCH_MARGIN)) {
       CVector GarageCenter =
@@ -2850,7 +2853,7 @@ void CGarages::StoreCarInNearestImpoundingGarage(CVehicle *pVeh) {
   Int32 ClosestGarage = -1;
   float ClosestDist = 99999.9f;
 
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     switch (aGarages[Garage].Type) {
     case CGarage::GARAGE_POLICE_IMPOUND_LA:
     case CGarage::GARAGE_POLICE_IMPOUND_SF:
@@ -2945,7 +2948,7 @@ bool CGarages::IsModelIndexADoor(Int32 MI) {
 }
 
 void CGarages::AllRespraysCloseOrOpen(bool bOpen) {
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     if (aGarages[Garage].Type == CGarage::GARAGE_RESPRAY) {
       if (bOpen)
         aGarages[Garage].State = CGarage::GSTATE_OPEN;

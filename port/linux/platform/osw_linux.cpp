@@ -128,7 +128,7 @@ void CGamma::init() {
   // PC D3D9: GetDeviceCaps' D3DCAPS2_FULLSCREENGAMMA and
   // D3DCAPS2_CANCALIBRATEGAMMA, and RwD3D9GetCaps' DeclTypes without
   // D3DDTCAPS_DEC3N: RWMBR has no packed normals to drop
-  int count = RwD3D9GetCurrentD3DDevice() != NULL ? 1 : 0;
+  int count = RwD3D9GetCurrentD3DDevice() != nullptr ? 1 : 0;
 
   if (!count) {
     m_bCanSetGamma = count;
@@ -213,7 +213,7 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   char data[16] = "";
 
   *value = 0;
-  if (ReadRegistryValue(name, data, NULL, sizeof(data) - 1) != 0)
+  if (ReadRegistryValue(name, data, nullptr, sizeof(data) - 1) != 0)
     return false;
   *value = atoi(data);
   return true;
@@ -406,20 +406,20 @@ RwUInt32 psTimer() { return GetTickCount(); }
 // buffer, as D3D9's X8R8G8B8, #4579); the null renderer has none (NULL, as
 // before: the gallery's JPegCompressScreen and RwGrabScreen need an image)
 RwImage *psGrabScreen(RwCamera *camera) {
-  RwRaster *raster = camera ? RwCameraGetRaster(camera) : NULL;
+  RwRaster *raster = camera ? RwCameraGetRaster(camera) : nullptr;
   RwImage *image;
 
-  if (raster == NULL || RwRasterGetWidth(raster) <= 0 ||
+  if (raster == nullptr || RwRasterGetWidth(raster) <= 0 ||
       RwRasterGetHeight(raster) <= 0)
-    return NULL;
+    return nullptr;
   image =
       RwImageCreate(RwRasterGetWidth(raster), RwRasterGetHeight(raster), 32);
-  if (image == NULL)
-    return NULL;
+  if (image == nullptr)
+    return nullptr;
   RwImageAllocatePixels(image);
   if (!RwImageSetFromRaster(image, raster)) {
     RwImageDestroy(image);
-    return NULL;
+    return nullptr;
   }
   return image;
 }
@@ -525,10 +525,10 @@ RwBool psInitialize() {
   PsGlobal.lastMousePos.y = 0.0f;
   PsGlobal.lastMousePos.x = 0.0f;
   PsGlobal.fullScreen = FALSE;
-  PsGlobal.pDirectInput = NULL;
-  PsGlobal.pMouseDevice = NULL;
-  PsGlobal.pJoy1Device = NULL;
-  PsGlobal.pJoy2Device = NULL;
+  PsGlobal.pDirectInput = nullptr;
+  PsGlobal.pMouseDevice = nullptr;
+  PsGlobal.pJoy1Device = nullptr;
+  PsGlobal.pJoy2Device = nullptr;
   RsGlobal.ps = &PsGlobal;
 
   CFileMgr::Initialise();
@@ -552,7 +552,7 @@ static RwBool FreeVideoModeList() {
     for (RwInt32 i = 0; i < numModes; i++)
       RwFree(arrayOfVideomode[i]);
     RwFree(arrayOfVideomode);
-    arrayOfVideomode = NULL;
+    arrayOfVideomode = nullptr;
   }
   return TRUE;
 }
@@ -578,7 +578,7 @@ extern "C" char **GetVideoModeStringArray_() {
       rwsprintf(text, "%lu X %lu X %lu", (unsigned long)vm.width,
                 (unsigned long)vm.height, (unsigned long)vm.depth);
     } else
-      arrayOfVideomode[i] = NULL;
+      arrayOfVideomode[i] = nullptr;
   }
   return arrayOfVideomode;
 }
@@ -832,7 +832,7 @@ const char *DeviceWindowReason(const PortSelectionDialog &dialog,
     return "Shown as $GTASA_PORT_SELECT=show asked.";
   if (PortWindowStartWindowRequested())
     return "Shown as Shift or a pad's Back was held at the start.";
-  return NULL;
+  return nullptr;
 }
 
 } // namespace
@@ -903,7 +903,7 @@ bool PortSelectDevice() {
   // Frontend_PC.cpp): the saved choices without the window, unless
   // DeviceWindowReason has a reason to show it
   dialog.skipNextTime = GetSkipDeviceWindow() != 0;
-  const char *reason = NULL;
+  const char *reason = nullptr;
   if (dialog.skipNextTime && dialog.numRenderers > 1)
     reason = DeviceWindowReason(dialog, display, saved, rendererCrashed,
                                 crashReported);
@@ -1113,7 +1113,7 @@ HRESULT videoPlayerEvent() {
         break;
       }
 
-      mediaEvent->SetNotifyWindow(NULL, 0, 0);
+      mediaEvent->SetNotifyWindow(0, 0, 0);
     }
   }
 
@@ -1142,31 +1142,31 @@ void ReleaseVideoPlayer() {
     mediaEvent->Release();
   }
 
-  mediaEvent = NULL;
+  mediaEvent = nullptr;
 
   if (videoFilter) {
     videoFilter->Release();
   }
 
-  videoFilter = NULL;
+  videoFilter = nullptr;
 
   if (mediaControl) {
     mediaControl->Release();
   }
 
-  mediaControl = NULL;
+  mediaControl = nullptr;
 
   if (videoWindow) {
     videoWindow->Release();
   }
 
-  videoWindow = NULL;
+  videoWindow = nullptr;
 
   if (graphBuilder) {
     graphBuilder->Release();
   }
 
-  graphBuilder = NULL;
+  graphBuilder = nullptr;
 }
 
 void StopVideoPlayer() {
@@ -1195,13 +1195,13 @@ void CreateVideoPlayer(int cmdShow, const char *file) {
 
   MultiByteToWideChar(CP_ACP, 0, file, -1, wideFile, 255);
 
-  hr = CoInitialize(NULL);
+  hr = CoInitialize(nullptr);
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC,
+  hr = CoCreateInstance(CLSID_FilterGraph, nullptr, CLSCTX_INPROC,
                         IID_IGraphBuilder, (void **)&graphBuilder);
 
   if (FAILED(hr)) {
@@ -1210,7 +1210,7 @@ void CreateVideoPlayer(int cmdShow, const char *file) {
 
   // osw.cpp calls RenderFile through a slot table of its own
   // (IGraphBuilderSlots), for the original's vtable offset
-  hr = ((IGraphBuilder *)graphBuilder)->RenderFile(wideFile, NULL);
+  hr = ((IGraphBuilder *)graphBuilder)->RenderFile(wideFile, nullptr);
 
   if (FAILED(hr)) {
     return;
@@ -1344,8 +1344,8 @@ HRESULT unused_DiCreate8() {
   HRESULT hr;
 
   if (!PSGLOBAL(pDirectInput)) {
-    hr = DirectInput8Create(NULL, DIRECTINPUT_VERSION, IID_IDirectInput8A,
-                            &PSGLOBAL(pDirectInput), NULL);
+    hr = DirectInput8Create(nullptr, DIRECTINPUT_VERSION, IID_IDirectInput8A,
+                            &PSGLOBAL(pDirectInput), nullptr);
 
     if (FAILED(hr)) {
       return hr;
@@ -1366,7 +1366,7 @@ long DInput_InitMouseDevice(bool exclusive) {
   }
 
   hr = PSDINPUT->CreateDevice(
-      GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), NULL);
+      GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), nullptr);
 
   if (FAILED(hr)) {
     return hr;
@@ -1391,7 +1391,7 @@ long DInput_InitMouseDevice(bool exclusive) {
 
 int CapturePad(unsigned int padID) {
   DIJOYSTATE2 state;
-  LPDIRECTINPUTDEVICE8A *pad = NULL;
+  LPDIRECTINPUTDEVICE8A *pad = nullptr;
   HRESULT hr;
 
   if (padID == 0) {
@@ -1606,7 +1606,7 @@ void DIReleaseMouse() {
   if (PSMOUSE) {
     PSMOUSE->Unacquire();
     PSMOUSE->Release();
-    PSGLOBAL(pMouseDevice) = NULL;
+    PSGLOBAL(pMouseDevice) = nullptr;
   }
 }
 
@@ -1616,7 +1616,7 @@ RwInt32 nPadsEnumerated; // real name unknown: named from its use in diPadEnum
                          // (was unk_c92468)
 
 BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
-  LPDIRECTINPUTDEVICE8A *pad = NULL;
+  LPDIRECTINPUTDEVICE8A *pad = nullptr;
 
   if (nPadsEnumerated == 0) {
     pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
@@ -1627,7 +1627,7 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
   if (!pad)
     return DIENUM_STOP;
 
-  if (!PSDINPUT->CreateDevice(instance->guidInstance, pad, NULL)) {
+  if (!PSDINPUT->CreateDevice(instance->guidInstance, pad, nullptr)) {
     if ((*pad)->SetDataFormat(&c_dfDIJoystick2)) {
       (*pad)->Release();
       return DIENUM_CONTINUE;
@@ -1650,7 +1650,7 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
 HRESULT initPads() {
   HRESULT hr;
 
-  hr = PSDINPUT->EnumDevices(DI8DEVCLASS_GAMECTRL, diPadEnum, NULL,
+  hr = PSDINPUT->EnumDevices(DI8DEVCLASS_GAMECTRL, diPadEnum, nullptr,
                              DIEDFL_ATTACHEDONLY);
 
   if (hr) {
@@ -1715,7 +1715,7 @@ void diPadInit() {
 // ---- hot-plug: ReenumeratePads (win/PadDevices.cpp, shared with the Windows
 // exes) ----
 
-char *getDvdGamePath() { return NULL; }
+char *getDvdGamePath() { return nullptr; }
 
 extern "C" void gtaTranslateShiftKey(RsKeyCodes *ck, int down) {
   (void)down;
@@ -1999,7 +1999,7 @@ static __attribute__((noinline)) void *CrashTestWorker(void *) {
   PortLogInfo(
       "crash test: writing through a null pointer on a worker thread\n");
   *crashTestNull = 1;
-  return NULL;
+  return nullptr;
 }
 
 static void CrashTest(const char *which) {
@@ -2007,7 +2007,7 @@ static void CrashTest(const char *which) {
     CrashTestOnMainThread();
   else if (strcmp(which, "worker") == 0) {
     pthread_t thread;
-    if (pthread_create(&thread, NULL, CrashTestWorker, NULL) == 0)
+    if (pthread_create(&thread, nullptr, CrashTestWorker, nullptr) == 0)
       pthread_detach(thread);
   } else
     PortLogInfo(
@@ -2050,8 +2050,8 @@ int main(int argc, char **argv) {
   bool8 firstRun = true;
   RwV2d pos;
   uint32 lastState = ~0u;
-  bool trace = getenv("GTASA_PORT_TRACE") != NULL;
-  bool rateTrace = portRateTrace = getenv("GTASA_PORT_RATE") != NULL;
+  bool trace = getenv("GTASA_PORT_TRACE") != nullptr;
+  bool rateTrace = portRateTrace = getenv("GTASA_PORT_RATE") != nullptr;
   int cmdShow = 1; // WinMain's (SW_SHOWNORMAL): CreateVideoPlayer takes it and
                    // doesn't use it
 
@@ -2086,7 +2086,7 @@ int main(int argc, char **argv) {
                                       GTASA_REVISION,
                                       PortUserDirectory(),
                                       GtasamfLog,
-                                      NULL,
+                                      nullptr,
                                       GtasamfRwTable(),
                                       GtasamfGameTable()};
     gtasamf_embed_start(&gtasamfHost);
@@ -2105,7 +2105,7 @@ int main(int argc, char **argv) {
   // the selection window shown after it (DeviceWindowReason)
   crashReported = PortCrashNotice();
 
-  if (RsEventHandler(rsINITIALIZE, NULL) == rsEVENTERROR)
+  if (RsEventHandler(rsINITIALIZE, nullptr) == rsEVENTERROR)
     return 1;
 
   for (int i = 1; i < argc; i++)
@@ -2115,7 +2115,7 @@ int main(int argc, char **argv) {
   // macOS, which has one renderer): EXIT ends the game here, as PC's dialog's
   // does in psSelectDevice
   if (!PortSelectDevice()) {
-    RsEventHandler(rsTERMINATE, NULL);
+    RsEventHandler(rsTERMINATE, nullptr);
     return 0;
   }
 
@@ -2129,7 +2129,7 @@ int main(int argc, char **argv) {
   // window): said, and out (#4745)
   if (!PSGLOBAL(hWnd)) {
     PortRendererStartFailed(PortWindowLastError());
-    RsEventHandler(rsTERMINATE, NULL);
+    RsEventHandler(rsTERMINATE, nullptr);
     return 1;
   }
   // the window class's WM_SETCURSOR: no system cursor over the window (the
@@ -2149,7 +2149,7 @@ int main(int argc, char **argv) {
   if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(hWnd))) {
     PortWindowDestroy();
     PortRendererStartFailed(PortRenderFailure());
-    RsEventHandler(rsTERMINATE, NULL);
+    RsEventHandler(rsTERMINATE, nullptr);
     return 1;
   }
   PortRendererStarted();
@@ -2206,7 +2206,7 @@ int main(int argc, char **argv) {
         PortLogInfo("game state %u\n", (unsigned)(lastState = gGameState));
       if (crashTest && gGameState == GS_PLAYING_GAME) {
         CrashTest(crashTest);
-        crashTest = NULL;
+        crashTest = nullptr;
       }
       switch (gGameState) {
       case GS_START_UP:
@@ -2286,7 +2286,7 @@ int main(int argc, char **argv) {
         break;
       case GS_FRONTEND:
         if (!windowMinimised)
-          RsEventHandler(rsFRONTENDIDLE, NULL);
+          RsEventHandler(rsFRONTENDIDLE, nullptr);
         // a test run (no input): $GTASA_PORT_PLAY leaves the menu at once, as
         // "start game" does. The menu also ends the user pause its opening
         // started (CMenuManager's exit, Frontend.cpp), or the game's timer
@@ -2386,9 +2386,9 @@ int main(int argc, char **argv) {
     AudioEngine.Shutdown();
   FreeVideoModeList();
   SaveWindowRect();
-  RsEventHandler(rsRWTERMINATE, NULL);
+  RsEventHandler(rsRWTERMINATE, nullptr);
   PortWindowDestroy();
-  RsEventHandler(rsTERMINATE, NULL);
+  RsEventHandler(rsTERMINATE, nullptr);
   gtasamf_embed_stop();
   PortWindowShutdown();
   CMemoryMgr::Shutdown();

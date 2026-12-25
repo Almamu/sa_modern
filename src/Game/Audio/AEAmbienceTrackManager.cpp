@@ -390,17 +390,17 @@ void CAEAmbienceTrackManager::UpdateAmbienceTrackAndVolume() {
     if (AudioEngine.IsRadioOn() == false)
       AudioEngine.StartRadio(m_nAmbienceRadioStation, BASS_CUT);
     else if (AudioEngine.GetCurrentRadioStationID() != m_nAmbienceRadioStation)
-      AudioEngine.StopRadio(NULL, false);
+      AudioEngine.StopRadio(nullptr, false);
     return;
   } else if (AmbienceRadioStationLastFrame >= 0) {
     if (AudioEngine.IsRadioOn())
-      AudioEngine.StopRadio(NULL, false);
+      AudioEngine.StopRadio(nullptr, false);
     return;
   }
 
   if (AudioEngine.IsRadioOn()) {
     if (m_bOverrideRadio) {
-      AudioEngine.StopRadio(NULL, false);
+      AudioEngine.StopRadio(nullptr, false);
       AudioEngine.ReportFrontendAudioEvent(
           AUDIO_EVENT_FRONTEND_RADIO_RETUNE_STOP, 0.0f, 1.0f);
     }

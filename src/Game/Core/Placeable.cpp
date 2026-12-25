@@ -33,7 +33,7 @@ void CMatrixLinkList::Init(int32 size) {
 
 void CMatrixLinkList::Shutdown() {
   delete[] m_pStore;
-  m_pStore = NULL;
+  m_pStore = nullptr;
 }
 
 CMatrixLink *CMatrixLinkList::AddToList1() {
@@ -43,7 +43,7 @@ CMatrixLink *CMatrixLinkList::AddToList1() {
     m_firstLink1.Insert(pNewLink);
     return pNewLink;
   }
-  return NULL;
+  return nullptr;
 }
 
 CMatrixLink *CMatrixLinkList::AddToList2() {
@@ -53,7 +53,7 @@ CMatrixLink *CMatrixLinkList::AddToList2() {
     m_firstLink2.Insert(pNewLink);
     return pNewLink;
   }
-  return NULL;
+  return nullptr;
 }
 
 void CMatrixLinkList::MoveToList1(CMatrixLink *pLink) {
@@ -224,7 +224,7 @@ void CSimpleTransform::UpdateMatrix(CMatrix *pMatrix) const {
 
 int32 numMatrices;
 
-CPlaceable::CPlaceable() { m_pMat = NULL; }
+CPlaceable::CPlaceable() { m_pMat = nullptr; }
 
 void CSimpleTransform::Invert(const CSimpleTransform &orig) {
   float c = CMaths::Cos(orig.m_heading);
@@ -345,7 +345,7 @@ void CPlaceable::AllocateMatrix() {
 void CPlaceable::RemoveMatrix() {
   CMatrixLink *pLink = (CMatrixLink *)m_pMat;
   m_transform = CSimpleTransform(*m_pMat);
-  m_pMat = NULL;
-  pLink->pPlaceable = NULL;
+  m_pMat = nullptr;
+  pLink->pPlaceable = nullptr;
   gMatrixList.MoveToFreeList(pLink);
 }

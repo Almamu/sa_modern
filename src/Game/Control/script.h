@@ -1001,7 +1001,8 @@ public:
   static void AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress);
   static void UseSwitchJumpTable(Int32 *pJumpAddress);
   static bool CheckScriptVersion(int32 nFileID, char *strFileName);
-  static bool CheckStreamedScriptVersion(RwStream *pStream, char *strFileName);
+  static bool CheckStreamedScriptVersion(RwStream *pStream,
+                                         const char *strFileName);
   static void AddToWaitingForScriptBrainArray(CEntity *pEntity,
                                               Int16 ScriptBrainToLoad);
   static void RemoveFromWaitingForScriptBrainArray(CEntity *pEntity,

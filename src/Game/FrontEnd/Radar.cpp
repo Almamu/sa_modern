@@ -179,7 +179,7 @@ void CRadar::DrawRadarMask() {
   CVector2D radarPt;
   int32 i, j;
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
@@ -345,7 +345,7 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position,
   // 56) left pText unset, and PC printed whatever its slot held (the one it
   // shares with y_position). No stock script puts them in the legend; such an
   // entry now has its icon and no name
-  char *pText = NULL;
+  char *pText = nullptr;
   switch (legend_list_num) {
   case RADAR_SPRITE_MAP_HERE:
     pText = TheText.Get("LG_01");
@@ -558,6 +558,8 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position,
   } else {
     static UInt32 LastFlash = 0;
     static UInt8 WhichToDisplay = 0;
+    // this branch is the negative (arrow) legend entries
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     CRGBA thisBlipColour = ArrowBlipColour[-legend_list_num];
 
     if (GETTIMEINMILLISECONDS() - LastFlash > LEGEND_ARROW_SHAPE_TIME) {
@@ -747,7 +749,7 @@ void CRadar::CalculateCachedSinCos() {
 
 int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
                            UInt32 nColour, eBlipDisplay DispFlag,
-                           Char *pScriptName) {
+                           const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The trace
@@ -775,7 +777,7 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
     ms_RadarTrace[Index].nBlipDisplayFlag = DispFlag;
     ms_RadarTrace[Index].nBlipSprite = RADAR_SPRITE_NONE;
     ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
-    ms_RadarTrace[Index].pEntryExit = NULL;
+    ms_RadarTrace[Index].pEntryExit = nullptr;
     return GetNewUniqueBlipIndex(Index);
   }
   return -1;
@@ -783,7 +785,7 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
 
 int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
                                      UInt32 nColour, eBlipDisplay DispFlag,
-                                     Char *pScriptName) {
+                                     const Char *pScriptName) {
   Int32 UniqueIndex, ActualIndex;
 
   UniqueIndex =
@@ -791,13 +793,16 @@ int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
   if (UniqueIndex == -1)
     return -1;
   ActualIndex = GetActualBlipArrayIndex(UniqueIndex);
+  // (-1 for a blip that's gone: PC wrote before the array)
+  if (ActualIndex == -1)
+    return -1;
   ms_RadarTrace[ActualIndex].bShortRange = true;
   return UniqueIndex;
 }
 
 int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
                             UInt32 nColour, eBlipDisplay DispFlag,
-                            Char *pScriptName) {
+                            const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
@@ -823,7 +828,7 @@ int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
     ms_RadarTrace[Index].nBlipDisplayFlag = DispFlag;
     ms_RadarTrace[Index].nBlipSprite = RADAR_SPRITE_NONE;
     ms_RadarTrace[Index].nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
-    ms_RadarTrace[Index].pEntryExit = NULL;
+    ms_RadarTrace[Index].pEntryExit = nullptr;
     return GetNewUniqueBlipIndex(Index);
   }
   return -1;
@@ -1030,7 +1035,7 @@ void CRadar::ShowRadarTrace(float fXPos, float fYPos, UInt32 Size, UInt8 R,
     LimitToMap(&fXPos, &fYPos);
   }
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   CSprite2d::DrawRect(CRect(fXPos - Size - 1.0f, fYPos - Size - 1.0f,
                             fXPos + Size + 1.0f, fYPos + Size + 1.0f),
                       CRGBA(0, 0, 0, A));
@@ -1048,7 +1053,7 @@ void CRadar::ShowRadarTraceWithHeight(float fXPos, float fYPos, UInt32 Size,
     LimitToMap(&fXPos, &fYPos);
   }
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   switch (h) {
   case BLIP_HEIGHER_THAN_PLAYER:
@@ -1158,7 +1163,7 @@ UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness,
 
 void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos,
                                      float fYPos, float angle, UInt32 Width,
-                                     UInt32 Height, CRGBA colour) {
+                                     UInt32 Height, const CRGBA &colour) {
   if (FrontEndMenuManager.DisplayingMap) {
     fXPos = MAP_SCREEN_X(fXPos);
     fYPos = HUD_MULT_Y * fYPos;
@@ -1513,7 +1518,7 @@ void CRadar::DrawAreaOnRadar(const CRect &rect, const CRGBA &rgba,
   }
 
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   CSprite2d::SetVertices(num, (float *)sc, (float *)tc, rgba);
   if (num > 2)
     RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, num);
@@ -1622,9 +1627,12 @@ void CRadar::Draw3dMarkers() {
           else
             pEntity = pPed;
         } else
-          pEntity = NULL;
-        if (ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_BOTH ||
-            ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_MARKERONLY) {
+          pEntity = nullptr;
+        // (a blip on a ped that's gone has no marker: PC read through NULL)
+        if (pEntity &&
+            (ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_BOTH ||
+             ms_RadarTrace[nTrace].nBlipDisplayFlag ==
+                 BLIPDISPLAY_MARKERONLY)) {
           float fArrowSize = 1.2f;
           CVector vecPos = pEntity->GetPosition();
           vecPos.z += 2.7f;
@@ -1704,7 +1712,7 @@ void CRadar::DrawRadarSprite(UInt16 SpriteID, float fXPos, float fYPos,
 }
 
 void CRadar::DrawRadarSection(int32 x, int32 y) {
-  RwTexture *pTexture = NULL;
+  RwTexture *pTexture = nullptr;
   CVector2D pt[8];
   GetTextureCorners(x, y, pt);
 
@@ -1717,10 +1725,10 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
     if (gRadarTextures[tex] == -1)
       return;
     RwTexDictionary *pTxd = CTxdStore::GetTxd(gRadarTextures[tex]);
-    if (pTxd == NULL)
+    if (pTxd == nullptr)
       return;
     pTexture = GetFirstTexture(pTxd);
-    if (pTexture == NULL)
+    if (pTexture == nullptr)
       return;
   }
 
@@ -1742,11 +1750,11 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
   }
 
   if (bOffMap) {
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
     CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
                            CRGBA(111, 137, 170, 255));
   } else if (CTheScripts::bPlayerIsOffTheMap) {
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
     CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
                            CRGBA(204, 204, 204, 255));
   } else {
@@ -2074,15 +2082,15 @@ void CRadar::DrawCoordBlip(int32 BlipIndex, bool8 bDrawSpriteBlip) {
 // runway.
 void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip) {
   CPed *pPed;
-  CEntity *pEntity = NULL;
+  CEntity *pEntity = nullptr;
   CVector2D radarPt;
   CVector2D screenPt;
   float AlphaMult;
   int32 ActualSearchlightIndex;
-  script_searchlight_struct *pSearchLight = NULL;
+  script_searchlight_struct *pSearchLight = nullptr;
   bool8 bAirStrip = false;
   int32 ActualPickupIndex;
-  CPickup *pPickup = NULL;
+  CPickup *pPickup = nullptr;
   CVector WorldPosition;
 
   switch (ms_RadarTrace[BlipIndex].BlipType) {
@@ -2465,7 +2473,7 @@ void CRadar::ClearActualBlip(int32 ActualIndex) {
     SetRadarMarkerState(ActualIndex, false);
     ms_RadarTrace[ActualIndex].fBlipMarkerScale = 1.0f;
     ms_RadarTrace[ActualIndex].nBlipScale = 1;
-    ms_RadarTrace[ActualIndex].pEntryExit = NULL;
+    ms_RadarTrace[ActualIndex].pEntryExit = nullptr;
     ms_RadarTrace[ActualIndex].nBlipSprite = RADAR_SPRITE_NONE;
     ms_RadarTrace[ActualIndex].bBright = true;
     ms_RadarTrace[ActualIndex].bTrackingBlip = false;

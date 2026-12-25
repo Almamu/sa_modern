@@ -143,12 +143,12 @@ int32 CGame::currArea = 0;
 char
     CGame::aDatFile[32]; // #4452: the level's .dat file name, as Android has it
 extern "C" CAutomobile *gpCar;
-CAutomobile *gpCar = NULL;
+CAutomobile *gpCar = nullptr;
 extern "C" CBoat *gpBoat;
-CBoat *gpBoat = NULL;
+CBoat *gpBoat = nullptr;
 int32 gameTxdSlot;
-RwMatrix *CGame::m_pWorkingMatrix1 = NULL;
-RwMatrix *CGame::m_pWorkingMatrix2 = NULL;
+RwMatrix *CGame::m_pWorkingMatrix1 = nullptr;
+RwMatrix *CGame::m_pWorkingMatrix2 = nullptr;
 
 static int32 gNumMemMoved;
 
@@ -184,8 +184,8 @@ void CGame::ShutdownRenderWare() {
 
   RpWorldDestroy(Scene.world);
   CameraDestroy(Scene.camera);
-  Scene.world = NULL;
-  Scene.camera = NULL;
+  Scene.world = nullptr;
+  Scene.camera = nullptr;
 
   D3DPoolsShutdown();
 
@@ -231,7 +231,7 @@ bool CGame::Initialise(const char *pDatFile) {
 
   InitStencilShadows();
 
-  LoadingScreen("Loading the Game", "Start script", NULL);
+  LoadingScreen("Loading the Game", "Start script", nullptr);
 
   CTheScripts::StartTestScript();
   CTheScripts::Process();
@@ -728,7 +728,7 @@ bool MoveMem(void **ppMem) {
 bool MoveColModelMemory(CColModel &colModel, bool bQuit) {
   CCollisionData *pColData = colModel.GetCollisionData();
 
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   if (colModel.m_useSingleAlloc) {
@@ -804,14 +804,14 @@ RpGeometry *MoveGeometryMemory(RpGeometry *pGeom) {
     pNewGeom->morphTarget->parentGeom = pNewGeom;
     return pNewGeom;
   }
-  return NULL;
+  return nullptr;
 }
 
 bool TidyUpModelInfo2(CEntity *pEntity, bool bQuit) {
   CAtomicModelInfo *pModelInfo =
       CModelInfo::GetModelInfo(pEntity->GetModelIndex())
           ->AsAtomicModelInfoPtr();
-  if (pModelInfo == NULL)
+  if (pModelInfo == nullptr)
     return false;
 
   RpAtomic *pLodAtomic;
@@ -886,7 +886,7 @@ bool CGame::Shutdown() {
     if (CWorld::Players[C].pPed) {
       CWorld::Remove(CWorld::Players[C].pPed);
       delete CWorld::Players[C].pPed;
-      CWorld::Players[C].pPed = NULL;
+      CWorld::Players[C].pPed = nullptr;
     }
     CWorld::Players[C].Clear();
   }

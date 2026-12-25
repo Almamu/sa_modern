@@ -3,7 +3,7 @@
 CPool<CQuadTreeNode, CQuadTreeNode> *CQuadTreeNode::ms_pQuadTreeNodePool;
 
 void CQuadTreeNode::InitPool() {
-  if (ms_pQuadTreeNodePool == NULL)
+  if (ms_pQuadTreeNodePool == nullptr)
     ms_pQuadTreeNodePool = new CPool<CQuadTreeNode, CQuadTreeNode>(
         NUM_QUADTREE_NODES, "QuadTreeNodes");
 }
@@ -19,7 +19,7 @@ void CQuadTreeNode::operator delete(void *pVoid) {
 CQuadTreeNode::CQuadTreeNode(const CRect &bb, Int32 Depth)
     : m_rect(bb), m_Depth(Depth) {
   for (Int32 i = 0; i < NUM_CHILDREN; i++)
-    mp_Children[i] = NULL;
+    mp_Children[i] = nullptr;
 }
 
 CQuadTreeNode::~CQuadTreeNode() {

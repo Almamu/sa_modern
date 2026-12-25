@@ -47,7 +47,7 @@ char CGenericGameStorage::ms_ValidSaveName[MAX_PATH] = {0};
 bool JustLoadedDontFadeInYet = false;
 bool StillToFadeOut = false;
 uint32 TimeStartedCountingForFade = 0;
-uint8 *CGenericGameStorage::ms_WorkBuffer = NULL;
+uint8 *CGenericGameStorage::ms_WorkBuffer = nullptr;
 uint32 CGenericGameStorage::ms_WorkBufferPos = 0;
 s_native CGenericGameStorage::ms_FileHandle = 0;
 UInt32 CGenericGameStorage::ms_FilePos = 0;
@@ -84,7 +84,7 @@ int32 CGenericGameStorage::GetNumberOfSaves() { return (int32)SaveList.size(); }
 
 CSaveSlotInfo *CGenericGameStorage::GetSaveInList(int32 Entry) {
   if (Entry < 0 || Entry >= (int32)SaveList.size())
-    return NULL;
+    return nullptr;
   return &SaveList[Entry];
 }
 
@@ -93,7 +93,7 @@ CSaveSlotInfo *CGenericGameStorage::FindSaveSlot(int32 Slot) {
     if (SaveList[i].Slot == Slot)
       return &SaveList[i];
   }
-  return NULL;
+  return nullptr;
 }
 
 int CGenericGameStorage::GetSlot(int32 i) {

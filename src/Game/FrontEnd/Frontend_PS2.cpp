@@ -675,19 +675,19 @@ static const struct {
   const char *pKeyName; // with the keyboard, or NULL
 } PS2Buttons[] = {
     {'x', JOYBUTTON_TWO, PAD_GLYPH_FACE_A, "ENTER"},
-    {'o', JOYBUTTON_ONE, PAD_GLYPH_FACE_B, NULL},
-    {'q', JOYBUTTON_THREE, PAD_GLYPH_FACE_X, NULL},
+    {'o', JOYBUTTON_ONE, PAD_GLYPH_FACE_B, nullptr},
+    {'q', JOYBUTTON_THREE, PAD_GLYPH_FACE_X, nullptr},
     {'t', JOYBUTTON_FOUR, PAD_GLYPH_FACE_Y, "ESC"},
-    {'m', JOYBUTTON_FIVE, PAD_GLYPH_LTRIGGER, NULL},
-    {'v', JOYBUTTON_SIX, PAD_GLYPH_RTRIGGER, NULL},
-    {'k', JOYBUTTON_SEVEN, PAD_GLYPH_LSHOULDER, NULL},
-    {'j', JOYBUTTON_EIGHT, PAD_GLYPH_RSHOULDER, NULL},
-    {'a', JOYBUTTON_TEN, PAD_GLYPH_LSTICK_PRESS, NULL},
-    {'c', JOYBUTTON_ELEVEN, PAD_GLYPH_RSTICK_PRESS, NULL},
-    {'u', JOYBUTTON_THIRTEEN, PAD_GLYPH_DPAD_UP, NULL},
-    {'>', JOYBUTTON_FOURTEEN, PAD_GLYPH_DPAD_RIGHT, NULL},
-    {'d', JOYBUTTON_FIFTHTEEN, PAD_GLYPH_DPAD_DOWN, NULL},
-    {'<', JOYBUTTON_SIXTEEN, PAD_GLYPH_DPAD_LEFT, NULL},
+    {'m', JOYBUTTON_FIVE, PAD_GLYPH_LTRIGGER, nullptr},
+    {'v', JOYBUTTON_SIX, PAD_GLYPH_RTRIGGER, nullptr},
+    {'k', JOYBUTTON_SEVEN, PAD_GLYPH_LSHOULDER, nullptr},
+    {'j', JOYBUTTON_EIGHT, PAD_GLYPH_RSHOULDER, nullptr},
+    {'a', JOYBUTTON_TEN, PAD_GLYPH_LSTICK_PRESS, nullptr},
+    {'c', JOYBUTTON_ELEVEN, PAD_GLYPH_RSTICK_PRESS, nullptr},
+    {'u', JOYBUTTON_THIRTEEN, PAD_GLYPH_DPAD_UP, nullptr},
+    {'>', JOYBUTTON_FOURTEEN, PAD_GLYPH_DPAD_RIGHT, nullptr},
+    {'d', JOYBUTTON_FIFTHTEEN, PAD_GLYPH_DPAD_DOWN, nullptr},
+    {'<', JOYBUTTON_SIXTEEN, PAD_GLYPH_DPAD_LEFT, nullptr},
 };
 
 // the glyph token for a PS2 button on the pad in use, false when the glyphs
@@ -864,7 +864,7 @@ static char *PS2HelperString(const char *pKey, bool bPad = false) {
   CMessages::InsertPlayerControlKeysInString(buffer);
   // $GTASA_PS2_MENU_TRACE: each prompt as it's made, when it changes, with its
   // mode and the bytes past ASCII
-  static const bool trace = getenv("GTASA_PS2_MENU_TRACE") != NULL;
+  static const bool trace = getenv("GTASA_PS2_MENU_TRACE") != nullptr;
   if (trace) {
     static char last[16][512];
     const Int32 slot = (Int32)(((uintptr_t)pKey >> 3) % 16);
@@ -1069,7 +1069,7 @@ void CMenuManager::PS2PrintController() {
       {"FEC_ATT", "FEC_FWE", "FEC_DUW", "FEC_FWE"},
       {"FEC_RUN", "FEC_RN2", "FEC_SWF", "FEC_RN2"},
       {"FEC_PAU"},
-      {NULL},
+      {nullptr},
   };
   static const char *const InVehicle[19][4] = {
       {"FEC_LL", "FEC_RL"},
@@ -1131,7 +1131,7 @@ void CMenuManager::PS2PrintController() {
   const float scaleY = StretchY(0.7f);
   const float glyphWidth = CPadGlyphs::Width(scaleY);
   for (Int32 i = 0; i < 18; i++) {
-    const char *pKey = NULL;
+    const char *pKey = nullptr;
     if (Texts[i].glyph == PAD_GLYPH_LSTICK ||
         Texts[i].glyph == PAD_GLYPH_RSTICK) {
       uint8 page = ControllerPage % 4;

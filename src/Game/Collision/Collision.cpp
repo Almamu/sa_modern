@@ -173,7 +173,7 @@ void CCollision::CalculateTrianglePlanes(CCollisionData *pColData) {
     ms_colModelCache.GetFirst()->Insert(pLink);
   } else {
     pLink = ms_colModelCache.Insert(pColData);
-    if (pLink == NULL) {
+    if (pLink == nullptr) {
       CLink<CCollisionData *> *pOldLink =
           ms_colModelCache.GetLast()->GetPrevious();
       pOldLink->item->RemoveTrianglePlanes();
@@ -192,7 +192,7 @@ void CCollision::RemoveTrianglePlanes(CColModel *pModel) {
 }
 
 void CCollision::RemoveTrianglePlanes(CCollisionData *pColData) {
-  if (pColData->m_pTrianglePlaneArray == NULL)
+  if (pColData->m_pTrianglePlaneArray == nullptr)
     return;
   CLink<CCollisionData *> *pLink = pColData->GetLinkPtr();
   ms_colModelCache.Remove(pLink);
@@ -268,6 +268,8 @@ void CalculateColPointInsideBox(const CBox &box, const CVector &vec,
 // order in the y test (radius first); without them cl loads y first whichever
 // way round the sum is written
 bool CCollision::TestSphereBox(const CSphere &sphere, const CBox &box) {
+  // callers pass spheres they set
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
   if ((sphere.m_vecCentre.x + sphere.m_fRadius) < box.m_vecMin.x ||
       (sphere.m_vecCentre.x - sphere.m_fRadius) > box.m_vecMax.x)
     return false;
@@ -740,6 +742,8 @@ bool CCollision::ProcessSphereTriangle(const CColSphere &sphere,
     break;
   }
 
+  // the switch covers every edge case the tests above leave
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   float fFinalDistanceSqr = CMaths::Sqr(fFinalDistance);
 
   if (fFinalDistance < sphere.m_fRadius && fFinalDistanceSqr < fDistanceSqr) {
@@ -1363,6 +1367,8 @@ bool CCollision::TestLineTriangle(const CColLine &line,
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -1482,6 +1488,8 @@ bool CCollision::ProcessLineTriangle(
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex3A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex3B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -1532,7 +1540,7 @@ bool CCollision::TestLineOfSight(const CColLine &line, const CMatrix &mat,
                                  CColModel &colModel, bool bSeeThroughStuff,
                                  bool bShootThroughStuff) {
   CCollisionData *pColData = colModel.GetCollisionData();
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   static CMatrix matTransform;
@@ -1598,7 +1606,7 @@ bool CCollision::ProcessLineOfSight(const CColLine &line, const CMatrix &mat,
                                     bool bShootThroughStuff) {
   static CMatrix matTransform;
   CCollisionData *pColData = colModel.GetCollisionData();
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   Invert(mat, matTransform);
@@ -1650,7 +1658,7 @@ bool CCollision::ProcessLineOfSight(const CColLine &line, const CMatrix &mat,
     if (ProcessLineTriangle(
             lineTransform, pColData->m_pTriCompressedVectorArray,
             pColData->m_pTriangleArray[i], pColData->m_pTrianglePlaneArray[i],
-            colPoint, fRatio, NULL))
+            colPoint, fRatio, nullptr))
       ms_iProcessLineNumCrossings++;
   }
 
@@ -1781,6 +1789,8 @@ bool CCollision::ProcessVerticalLineTriangle(
       break;
     }
 
+    // the plane's axis is one of the switch's six
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (((fVertex2A - fVertex1A) * (fInterB - fVertex1B) -
          (fVertex2B - fVertex1B) * (fInterA - fVertex1A)) < 0.0f)
       return false;
@@ -1823,7 +1833,7 @@ bool CCollision::ProcessVerticalLine(const CColLine &Line, const CMatrix &mat,
                                      bool bShootThroughStuff,
                                      CStoredCollPoly *pStoredPoly) {
   CCollisionData *pColData = colModel.GetCollisionData();
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   static CStoredCollPoly TempStoredPoly;
@@ -2077,7 +2087,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
   bool bCollided = false;
   int32 i, j;
 
-  if (pColDataA == NULL || pColDataB == NULL)
+  if (pColDataA == nullptr || pColDataB == nullptr)
     return 0;
 
   matAB = Invert(matB, matAB);
@@ -2442,7 +2452,7 @@ int32 CCollision::ProcessColModels(const CMatrix &matA, CColModel &colModelA,
                 pColDataB->m_pTriangleArray[aTriangleIndicesB[i]],
                 pColDataB->m_pTrianglePlaneArray[aTriangleIndicesB[i]],
                 aLineColPoints[aLineIndicesA[j]], aLineRatios[aLineIndicesA[j]],
-                NULL))
+                nullptr))
           aCollided[j] = true;
       }
 
@@ -2669,7 +2679,7 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox,
   CColSphere sph;
   bool bCollided = false;
 
-  static CEntity *gpLastSittingOnEntity = NULL;
+  static CEntity *gpLastSittingOnEntity = nullptr;
   static int32 gFramesSittingOnTimeOut = 0;
   static int32 gFramesToConsiderSittingOnStillTrue = 30;
 
@@ -2709,7 +2719,7 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox,
             }
           } else {
             if (gFramesSittingOnTimeOut-- == 0)
-              gpLastSittingOnEntity = NULL;
+              gpLastSittingOnEntity = nullptr;
           }
         } else {
           gpLastSittingOnEntity = pEntity;
@@ -2849,12 +2859,12 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB) {
 
   CEntity *pOldIgnore = CWorld::pIgnoreEntity;
 
-  if (pOldIgnore == NULL) {
+  if (pOldIgnore == nullptr) {
     CPed *pPlayer = FindPlayerPed(0);
 
     CTask *pTask = pPlayer->GetPedIntelligence()->FindTaskActiveByType(
         CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
-    if (pTask == NULL)
+    if (pTask == nullptr)
       pTask = pPlayer->GetPedIntelligence()->FindTaskActiveByType(
           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
     if (pTask) {
@@ -2864,7 +2874,7 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB) {
   }
 
   CVector playerVel;
-  CVector *pPlayerVel = NULL;
+  CVector *pPlayerVel = nullptr;
   if (FindPlayerVehicle(0)) {
     playerVel = FindPlayerSpeed(0);
     pPlayerVel = &playerVel;
@@ -2926,7 +2936,7 @@ void ResetMadeInvisibleObjects() {
       gpMadeInvisibleEntities[i]->SetIsVisible(true);
       TIDYREF(gpMadeInvisibleEntities[i],
               (CEntity **)&gpMadeInvisibleEntities[i]);
-      gpMadeInvisibleEntities[i] = NULL;
+      gpMadeInvisibleEntities[i] = nullptr;
     }
   }
   gNumEntitiesSetInvisible = 0;
@@ -3267,7 +3277,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
   CColModel &colModel = pEntity->GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   {
@@ -3290,7 +3300,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
         pCache[*pNumCacheEntries].AddNewEnt(pEntity);
         bCollided = true;
       } else
-        pCache[*pNumCacheEntries].AddNewEnt(NULL);
+        pCache[*pNumCacheEntries].AddNewEnt(nullptr);
       pCache[(*pNumCacheEntries)++].AddNewSph(i);
     }
   }
@@ -3323,7 +3333,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
                   pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                   bCollided = true;
                 } else
-                  pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                  pCache[*pNumCacheEntries].AddNewEnt(nullptr);
                 pCache[(*pNumCacheEntries)++].AddNewTri(i);
               }
               if (bTryDoubleSided &&
@@ -3336,7 +3346,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
                   pCache[*pNumCacheEntries].AddNewEnt(pEntity);
                   bCollided = true;
                 } else
-                  pCache[*pNumCacheEntries].AddNewEnt(NULL);
+                  pCache[*pNumCacheEntries].AddNewEnt(nullptr);
                 pCache[(*pNumCacheEntries)++].AddNewTri(COL_CACHE_TRI_BACK - i);
               }
             }
@@ -3354,7 +3364,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
               pCache[*pNumCacheEntries].AddNewEnt(pEntity);
               bCollided = true;
             } else
-              pCache[*pNumCacheEntries].AddNewEnt(NULL);
+              pCache[*pNumCacheEntries].AddNewEnt(nullptr);
             pCache[(*pNumCacheEntries)++].AddNewTri(i);
           }
           if (bTryDoubleSided &&
@@ -3367,7 +3377,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
               pCache[*pNumCacheEntries].AddNewEnt(pEntity);
               bCollided = true;
             } else
-              pCache[*pNumCacheEntries].AddNewEnt(NULL);
+              pCache[*pNumCacheEntries].AddNewEnt(nullptr);
             pCache[(*pNumCacheEntries)++].AddNewTri(COL_CACHE_TRI_BACK - i);
           }
         }
@@ -3384,7 +3394,7 @@ bool CCollision::SphereCastVsEntity(CColSphere *pA, CColSphere *pB,
         pCache[*pNumCacheEntries].AddNewEnt(pEntity);
         bCollided = true;
       } else
-        pCache[*pNumCacheEntries].AddNewEnt(NULL);
+        pCache[*pNumCacheEntries].AddNewEnt(nullptr);
       pCache[(*pNumCacheEntries)++].AddNewBox(i);
     }
   }
@@ -3411,7 +3421,7 @@ bool CCollision::SphereVsEntity(CColSphere *pA, CEntity *pEntity) {
   CColModel &colModel = pEntity->GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
-  if (pColData == NULL)
+  if (pColData == nullptr)
     return false;
 
   for (int32 i = pColData->GetNoOfSpheres() - 1; i >= 0; i--) {
@@ -3494,7 +3504,7 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
       pMat = &pNewEntity->GetMatrix();
       pColModel = &pNewEntity->GetColModel();
       pColData = pColModel->GetCollisionData();
-      if (pColData == NULL)
+      if (pColData == nullptr)
         continue;
 
       pVertices = pColData->m_pTriCompressedVectorArray;
@@ -3519,40 +3529,48 @@ bool CCollision::SphereCastVsCaches(CColSphere *pA, CVector *pVel,
       // a triangle hit from behind (SphereCastVsEntity's double-sided test) is
       // stored as 0xffff - its index, and tested from behind again
       if (triId < COL_CACHE_TRI_FRONT_END) {
+        // the cache list starts with an entity's entry, which sets these
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         CColTriangle *pTriangle = &pTriangles[triId];
         CColTrianglePlane *pPlane = &pPlanes[triId];
         if (SphereCastVersusVsPoly(&sphA, &sphB, pTriangle, pPlane,
                                    pVertices)) {
           pWrite[(*pNumWrite)++].AddNewTri(triId);
-          pWrite[*pNumWrite].AddNewEnt(NULL);
+          pWrite[*pNumWrite].AddNewEnt(nullptr);
         }
       } else {
         triId = COL_CACHE_TRI_BACK - triId;
+        // the cache list starts with an entity's entry, which sets these
+        // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
         CColTriangle *pTriangle = &pTriangles[triId];
         CColTrianglePlane *pPlane = &pPlanes[triId];
         if (SphereCastVersusVsPoly(&sphB, &sphA, pTriangle, pPlane,
                                    pVertices)) {
           pWrite[(*pNumWrite)++].AddNewTri(COL_CACHE_TRI_BACK - triId);
-          pWrite[*pNumWrite].AddNewEnt(NULL);
+          pWrite[*pNumWrite].AddNewEnt(nullptr);
         }
       }
       break;
     }
     case COL_CACHE_TYPE_SPHERE: {
       uint16 sphId = pT->sphId;
+      // the cache list starts with an entity's entry, which sets these
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
       CColSphere &colSphere = pColData->GetSphere(sphId);
       if (SphereCastVsSphere(&sphA, &sphB, &colSphere)) {
         pWrite[(*pNumWrite)++].AddNewSph(sphId);
-        pWrite[*pNumWrite].AddNewEnt(NULL);
+        pWrite[*pNumWrite].AddNewEnt(nullptr);
       }
       break;
     }
     case COL_CACHE_TYPE_BOX: {
       uint16 boxId = pT->boxId;
+      // the cache list starts with an entity's entry, which sets these
+      // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
       CColBox *pBox = &pColData->m_pBoxArray[boxId];
       if (SphereCastVsBBox(&sphA, &sphB, pBox)) {
         pWrite[(*pNumWrite)++].AddNewBox(boxId);
-        pWrite[*pNumWrite].AddNewEnt(NULL);
+        pWrite[*pNumWrite].AddNewEnt(nullptr);
       }
       break;
     }

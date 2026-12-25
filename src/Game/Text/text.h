@@ -49,7 +49,7 @@ public:
   UInt32 Count;
 
   CKeyArray() {
-    pBuffer = NULL;
+    pBuffer = nullptr;
     Count = 0;
   }
   ~CKeyArray() { Unload(); }
@@ -68,7 +68,7 @@ public:
   Int32 Count;
 
   CData() {
-    pBuffer = NULL;
+    pBuffer = nullptr;
     Count = 0;
   }
   ~CData() { Unload(); }

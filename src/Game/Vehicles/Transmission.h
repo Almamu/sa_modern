@@ -2,11 +2,11 @@
 
 #include "../Core/dma.h"
 
-typedef struct {
+using tGearRatio = struct {
   float fMaxVelocity;
   float fChangeUpVelocity;
   float fChangeDownVelocity;
-} tGearRatio;
+};
 
 // cTransmission::m_GearRatio's size: reverse (gear 0) and up to five forward
 // gears. Real name unknown: Android has the literal

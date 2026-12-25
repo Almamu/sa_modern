@@ -113,7 +113,7 @@ bool8 CKeyArray::Load(const UInt32 Bytes, s_native FileId,
 void CKeyArray::Unload() {
   if (pBuffer) {
     delete[] pBuffer;
-    pBuffer = NULL;
+    pBuffer = nullptr;
   }
 
   Count = 0;
@@ -132,9 +132,9 @@ char *CKeyArray::Search(const Char *pSearchKey, Bool8 *bFoundTheText) {
   UInt32 hash_key = CKeyGen::GetUppercaseKey(pSearchKey);
   CKeyEntry *pFound = BinarySearch(hash_key, pBuffer, 0, Count - 1);
 
-  if (pFound == NULL) {
+  if (pFound == nullptr) {
     *bFoundTheText = false;
-    return NULL;
+    return nullptr;
   }
 
   *bFoundTheText = true;
@@ -157,7 +157,7 @@ CKeyEntry *CKeyArray::BinarySearch(const UInt32 hash_key, CKeyEntry *pBuffer,
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool8 CData::Load(const UInt32 Bytes, s_native FileId, UInt32 *pNumCharsRead,
@@ -187,7 +187,7 @@ bool8 CData::Load(const UInt32 Bytes, s_native FileId, UInt32 *pNumCharsRead,
 void CData::Unload() {
   if (pBuffer) {
     delete[] pBuffer;
-    pBuffer = NULL;
+    pBuffer = nullptr;
   }
 
   Count = 0;
@@ -200,7 +200,8 @@ void CData::Unload() {
 // unused here
 void CMissionTextOffsets::Load(const UInt32 Bytes, s_native FileId,
                                UInt32 *pNumCharsRead, int32 ActualFileSize) {
-  UInt16 loop, loop2;
+  UInt32 loop;
+  UInt16 loop2;
   UInt32 NumOfEntries, check_value;
   Char CharacterFromFile;
 
@@ -307,7 +308,7 @@ void TextCopy(char *pOutStr, const char *pInStr) {
 bool8 CText::ReadChunkHeader(ChunkHeader *pHead, s_native FileId,
                              UInt32 *pNumCharsRead, bool8 LoadFromMemoryCard) {
   Char CharacterFromFile;
-  UInt16 loop;
+  UInt32 loop;
   Int32 SizeRead;
 
   for (loop = 0; loop < sizeof(ChunkHeader); loop++) {
@@ -325,10 +326,10 @@ bool8 CText::ReadChunkHeader(ChunkHeader *pHead, s_native FileId,
 }
 
 void CText::Load(bool8 bKeepMissionText) {
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   Char Filename[18];
   Bool8 bReadKeyChunk, bReadTextChunk;
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   UInt16 TempUInt16;
@@ -451,8 +452,8 @@ static void CopyBigMessagesOutOfMissionText(char *pMissionText,
 
       for (Int32 Which = 0; Which < 2; Which++) {
         char *pText = *ppText[Which];
-        if (pText != NULL && pMissionText != NULL && pText >= pMissionText &&
-            pText < pMissionText + MissionTextSize) {
+        if (pText != nullptr && pMissionText != nullptr &&
+            pText >= pMissionText && pText < pMissionText + MissionTextSize) {
           CMessages::GxtStringCopy(KeptBigMessageText[Row][Slot][Which], pText,
                                    MAX_MESSAGE_LENGTH);
           *ppText[Which] = KeptBigMessageText[Row][Slot][Which];
@@ -465,10 +466,10 @@ static void CopyBigMessagesOutOfMissionText(char *pMissionText,
 void CText::LoadMissionPackText() {
   // Found, MissionTextIndexToLoad and ReadTextDataFromMemoryCard are unused:
   // libGTASA's DWARF (1249, 1252, 1257; const 0, -1, 0)
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   Bool8 bReadKeyChunk, bReadTextChunk;
   Char Filename[50];
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   UInt16 TempUInt16;
@@ -555,14 +556,14 @@ void CText::LoadMissionText(char *pMissionTextStem) {
   if (CGame::bMissionPackGame)
     return;
 
-  ChunkHeader Head;
+  ChunkHeader Head = {}; // (a header that isn't read is an empty one)
   UInt16 loop;
   Bool8 Found;
   Bool8 bReadKeyChunk, bReadTextChunk;
   Char Filename[18];
   UInt16 string_length1, string_length2;
   Int16 MissionTextIndexToLoad;
-  UInt16 IgnoreLoop;
+  UInt32 IgnoreLoop;
   UInt32 NumOfCharactersRead;
   Char CharacterFromFile;
   Char CheckName[10];
@@ -582,9 +583,10 @@ void CText::LoadMissionText(char *pMissionTextStem) {
 
   Found = false;
   loop = 0;
-  string_length1 = strlen(pMissionTextStem);
+  string_length1 = (UInt16)strlen(pMissionTextStem);
   while (loop < MissionTextOffsets.NumberOfEntries && Found == false) {
-    string_length2 = strlen(MissionTextOffsets.OffsetEntries[loop].KeyStem);
+    string_length2 =
+        (UInt16)strlen(MissionTextOffsets.OffsetEntries[loop].KeyStem);
     if (string_length1 == string_length2 &&
         strncmp(MissionTextOffsets.OffsetEntries[loop].KeyStem,
                 pMissionTextStem, string_length1) == 0) {

@@ -172,14 +172,14 @@ CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
   }
 
   m_nDamageControlWaveCounter = 0;
-  m_GunflashFxPtrs = NULL;
+  m_GunflashFxPtrs = nullptr;
   m_FiringRateMultiplier = 16; // in 16ths: the normal rate (Heli.cpp's too)
   m_FireMissilePressedTime = 0;
-  m_pLastMissileTarget = NULL;
+  m_pLastMissileTarget = nullptr;
 
   for (int32 i = 0; i < HARRIER_NUM_NOZZLES; i++)
-    m_fxSysNozzle[i] = NULL;
-  m_fxSysFire = NULL;
+    m_fxSysNozzle[i] = nullptr;
+  m_fxSysFire = nullptr;
 
   if (GetModelIndex() == MODEL_HYDRA)
     m_nSuspensionHydraulics = HARRIER_NOZZLE_ROTATE_LIMIT;
@@ -197,19 +197,19 @@ CPlane::~CPlane() {
     }
 
     delete[] m_GunflashFxPtrs;
-    m_GunflashFxPtrs = NULL;
+    m_GunflashFxPtrs = nullptr;
   }
 
   for (int32 i = 0; i < HARRIER_NUM_NOZZLES; i++) {
     if (m_fxSysNozzle[i]) {
       m_fxSysNozzle[i]->Kill();
-      m_fxSysNozzle[i] = NULL;
+      m_fxSysNozzle[i] = nullptr;
     }
   }
 
   if (m_fxSysFire) {
     m_fxSysFire->Kill();
-    m_fxSysFire = NULL;
+    m_fxSysFire = nullptr;
   }
 
   m_VehicleAudioEntity.Terminate();
@@ -241,7 +241,7 @@ void CPlane::ProcessControl() {
 
   if (m_fxActive) {
     if (!m_nVehicleFlags.bEngineOn || m_nVehicleFlags.bIsDrowning ||
-        pDriver == NULL)
+        pDriver == nullptr)
       m_fxActive = false;
   }
 
@@ -290,7 +290,7 @@ void CPlane::ProcessControl() {
 
     if (m_fireTime <= 0 || m_nVehicleFlags.bIsDrowning) {
       m_fxSysFire->Kill();
-      m_fxSysFire = NULL;
+      m_fxSysFire = nullptr;
     }
   }
 }
@@ -936,7 +936,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType,
 
       if (m_fxSysFire) {
         m_fxSysFire->Kill();
-        m_fxSysFire = NULL;
+        m_fxSysFire = nullptr;
       }
 
       RwMatrix *pParentMat = GetRwMatrix();
@@ -960,7 +960,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType,
 // The rotation of frame pFrom given to frame pTo, which keeps its position (for
 // SilentPatch's extra flaps, in PreRender)
 static void CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo) {
-  if (pFrom == NULL || pTo == NULL)
+  if (pFrom == nullptr || pTo == nullptr)
     return;
 
   RwMatrix *pToMatrix = RwFrameGetMatrix(pTo);
@@ -978,12 +978,14 @@ void CPlane::PreRender() {
   CVector posn;
   CVector vecDirn;
   float fAngle;
-  RpAtomic *pRotorAtomic = NULL;
+  RpAtomic *pRotorAtomic = nullptr;
   RpAtomic **ppAtomicData = &pRotorAtomic;
   CVehicleModelInfo *pModelInfo =
       (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
   CColModel &colModel = GetColModel();
 
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::PreRender();
 
   if (GetModelIndex() == MODEL_VORTEX)
@@ -1174,7 +1176,7 @@ void CPlane::PreRender() {
       SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y,
                            fRotationDirn * m_fPropellerAngle * 2.0f, true);
 
-      pRotorAtomic = NULL;
+      pRotorAtomic = nullptr;
       RwFrameForAllObjects(m_aCarNodes[nCompStatic], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
@@ -1185,7 +1187,7 @@ void CPlane::PreRender() {
       SetComponentRotation(m_aCarNodes[nCompMoving], ROT_AXIS_Y,
                            -fRotationDirn * m_fPropellerAngle, true);
 
-      pRotorAtomic = NULL;
+      pRotorAtomic = nullptr;
       RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
@@ -1281,7 +1283,7 @@ void CPlane::PreRender() {
       else {
         if (m_fxSysHeliDust) {
           m_fxSysHeliDust->Kill();
-          m_fxSysHeliDust = NULL;
+          m_fxSysHeliDust = nullptr;
           m_heliDustRatio = 0.0f;
         }
       }
@@ -1291,7 +1293,7 @@ void CPlane::PreRender() {
 
       for (int32 i = 0; i < HARRIER_NUM_NOZZLES; i++) {
         RwMatrix *pParentMat = GetRwMatrix();
-        if (pParentMat && m_fxSysNozzle[i] == NULL) {
+        if (pParentMat && m_fxSysNozzle[i] == nullptr) {
           CVector offset(0.0f, 0.0f, 0.0f);
           m_fxSysNozzle[i] = g_fxMan.CreateFxSystem(
               "jetthrust", (RwV3d *)&offset, pParentMat, false);
@@ -1355,13 +1357,13 @@ void CPlane::PreRender() {
       for (int32 i = 0; i < HARRIER_NUM_NOZZLES; i++) {
         if (m_fxSysNozzle[i]) {
           m_fxSysNozzle[i]->Kill();
-          m_fxSysNozzle[i] = NULL;
+          m_fxSysNozzle[i] = nullptr;
         }
       }
 
       if (m_fxSysHeliDust) {
         m_fxSysHeliDust->Kill();
-        m_fxSysHeliDust = NULL;
+        m_fxSysHeliDust = nullptr;
         m_heliDustRatio = 0.0f;
       }
     }
@@ -1539,6 +1541,8 @@ void CPlane::Render() {
       DontUseSmallerRemovalRange,
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
+  // CAutomobile's own is skipped, as PC's
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::Render();
 }
 

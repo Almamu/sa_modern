@@ -193,7 +193,7 @@ void CMemoryMgr::RegisterMalloc(void *pMem) {
 }
 
 void CMemoryMgr::RegisterFree(void *pMem) {
-  if (pMem == NULL)
+  if (pMem == nullptr)
     return;
 
   int32 size = CMemoryHeap::GetBlockSize(pMem);

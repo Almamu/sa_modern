@@ -33,7 +33,7 @@ bool CMBlur::ms_bJustInitialised;
 // real name unknown: nothing reads it, and its type is only its size; named
 // from its place after drunkColor (was 8d5d64)
 
-CMBlur::CMBlur() { pFrontBuffer = NULL; }
+CMBlur::CMBlur() { pFrontBuffer = nullptr; }
 
 // it inlines MotionBlurClose, defined below, so cl puts it after the file's
 // last function (71d7a0, a bare ret)

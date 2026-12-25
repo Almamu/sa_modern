@@ -21,14 +21,14 @@
 // unknown: Android's loader reads its banks another way
 #define BANK_CDSTREAM_CHANNEL 4 // real name unknown
 
-typedef struct {
+using tSound = struct {
   int BankOffset;
   int LoopStartOffset;
   unsigned short Frequency;
   short Headroom;
-} tSound;
+};
 
-typedef struct {
+using tBankSlot = struct {
   unsigned int SRAMAddress;
   unsigned int NumBytes;
   int LoadSemaID;
@@ -36,22 +36,22 @@ typedef struct {
   short Bank;
   short NumSounds;
   tSound Sounds[SFX_BANK_MAX_SOUNDS];
-} tBankSlot;
+};
 
-typedef struct {
+using tBankLookup = struct {
   unsigned char PackFile;
   unsigned int FileOffset;
   unsigned int NumBytes;
-} tBankLookup;
+};
 
-typedef struct {
+using tSfxPackFile = struct {
   char BaseFilename[9]; // #4452: 8 characters and the terminator, as Android
                         // has it
   unsigned int
       FileCopyLSNs[10]; // #4452: the copies' disc sectors, as Android has them
-} tSfxPackFile;
+};
 
-typedef struct {
+using tBankRequest = struct {
   tBankSlot *pBankSlot;
   UInt32 Offset;
   UInt32 NumBytes;
@@ -62,12 +62,12 @@ typedef struct {
   Int16 BankSlot;
   Int16 Sound;
   UInt8 PackFile;
-} tBankRequest;
+};
 
-typedef struct {
+using tBankHeader = struct {
   Int16 NumSounds;
   tSound Sounds[SFX_BANK_MAX_SOUNDS];
-} tBankHeader;
+};
 
 // Android's loader reads its banks another way, so what's past m_bInitialised
 // comes from this binary, with invented names.

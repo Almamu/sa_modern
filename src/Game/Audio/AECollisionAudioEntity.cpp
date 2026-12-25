@@ -350,11 +350,11 @@ void CAECollisionAudioEntity::Service() {
       if (m_CollisionSoundList[CollisionIndex].pSound)
         m_CollisionSoundList[CollisionIndex].pSound->StopSoundAndForget();
 
-      m_CollisionSoundList[CollisionIndex].pEntityA = NULL;
-      m_CollisionSoundList[CollisionIndex].pEntityB = NULL;
+      m_CollisionSoundList[CollisionIndex].pEntityA = nullptr;
+      m_CollisionSoundList[CollisionIndex].pEntityB = nullptr;
       m_CollisionSoundList[CollisionIndex].SurfaceA = AE_SURFACE_TYPE_LAST;
       m_CollisionSoundList[CollisionIndex].SurfaceB = AE_SURFACE_TYPE_LAST;
-      m_CollisionSoundList[CollisionIndex].pSound = NULL;
+      m_CollisionSoundList[CollisionIndex].pSound = nullptr;
 
       m_CollisionSoundList[CollisionIndex].SoundStatus =
           COLLISION_SOUND_INACTIVE;
@@ -372,11 +372,11 @@ void CAECollisionAudioEntity::Reset() {
       if (m_CollisionSoundList[CollisionIndex].pSound)
         m_CollisionSoundList[CollisionIndex].pSound->StopSoundAndForget();
 
-      m_CollisionSoundList[CollisionIndex].pEntityA = NULL;
-      m_CollisionSoundList[CollisionIndex].pEntityB = NULL;
+      m_CollisionSoundList[CollisionIndex].pEntityA = nullptr;
+      m_CollisionSoundList[CollisionIndex].pEntityB = nullptr;
       m_CollisionSoundList[CollisionIndex].SurfaceA = AE_SURFACE_TYPE_LAST;
       m_CollisionSoundList[CollisionIndex].SurfaceB = AE_SURFACE_TYPE_LAST;
-      m_CollisionSoundList[CollisionIndex].pSound = NULL;
+      m_CollisionSoundList[CollisionIndex].pSound = nullptr;
 
       m_CollisionSoundList[CollisionIndex].SoundStatus =
           COLLISION_SOUND_INACTIVE;
@@ -419,11 +419,11 @@ void CAECollisionAudioEntity::UpdateParameters(CAESound *pSound,
       for (int CollisionIndex = 0; CollisionIndex < COLLISION_SOUND_LIST_SIZE;
            CollisionIndex++) {
         if (m_CollisionSoundList[CollisionIndex].pSound == pSound) {
-          m_CollisionSoundList[CollisionIndex].pEntityA = NULL;
-          m_CollisionSoundList[CollisionIndex].pEntityB = NULL;
+          m_CollisionSoundList[CollisionIndex].pEntityA = nullptr;
+          m_CollisionSoundList[CollisionIndex].pEntityB = nullptr;
           m_CollisionSoundList[CollisionIndex].SurfaceA = AE_SURFACE_TYPE_LAST;
           m_CollisionSoundList[CollisionIndex].SurfaceB = AE_SURFACE_TYPE_LAST;
-          m_CollisionSoundList[CollisionIndex].pSound = NULL;
+          m_CollisionSoundList[CollisionIndex].pSound = nullptr;
 
           m_CollisionSoundList[CollisionIndex].SoundStatus =
               COLLISION_SOUND_INACTIVE;
@@ -549,7 +549,7 @@ void CAECollisionAudioEntity::AddCollisionSoundToList(
     CAESound *pSound, int SoundStatus) {
   for (int CollisionIndex = 0; CollisionIndex < COLLISION_SOUND_LIST_SIZE;
        CollisionIndex++) {
-    if (m_CollisionSoundList[CollisionIndex].pSound == NULL) {
+    if (m_CollisionSoundList[CollisionIndex].pSound == nullptr) {
       m_CollisionSoundList[CollisionIndex].pEntityA = pEntityA;
       m_CollisionSoundList[CollisionIndex].pEntityB = pEntityB;
       m_CollisionSoundList[CollisionIndex].SurfaceA = SurfaceA;
@@ -764,9 +764,12 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(
     if (SoundID == -1)
       continue;
 
-    fSurfaceImpulseMagnitude =
-        fImpulseMagnitude *
-        gCollisionLookup[OtherSurface][AE_COLLISION_SURFACE_HARDNESS] / 100.0f;
+    // every surface type is below AE_SURFACE_TYPE_LAST, the table's size
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    int OtherHardness =
+        gCollisionLookup[OtherSurface][AE_COLLISION_SURFACE_HARDNESS];
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
+    fSurfaceImpulseMagnitude = fImpulseMagnitude * OtherHardness / 100.0f;
     if (Surface == AE_SURFACE_TYPE_BMX && OtherSurface == SURFACE_TYPE_PED)
       fSurfaceImpulseMagnitude *= 10.0f;
 
@@ -963,6 +966,10 @@ void CAECollisionAudioEntity::ReportCollision(
   int CollisionIndex;
   CVector vEntityPositions[2];
   CEntity *pEntity, *pOtherEntity;
+
+  // both entities are read below (PC crashed on a missing one)
+  if (!pEntityA || !pEntityB)
+    return;
 
   if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS,
                                          SND_BANK_SLOT_COLLISIONS))

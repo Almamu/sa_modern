@@ -131,7 +131,7 @@ public:
   CEntryExit *GetEntryExitToDisplayNameOf();
 };
 
-typedef class CPool<CEntryExit, CEntryExit> CEntryExitPool;
+using CEntryExitPool = CPool<CEntryExit, CEntryExit>;
 
 // CEntryExitManager::ms_exitEnterState
 enum {

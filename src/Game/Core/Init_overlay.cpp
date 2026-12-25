@@ -204,7 +204,7 @@ RwBool Initialise3D(void *param) {
 }
 
 void GameInit() {
-  Initialise3D(NULL);
+  Initialise3D(nullptr);
   CGeneral::SetRandomSeed(RsTimer());
 }
 // peds.col's hidden version string: one character every VERSION_CHAR_SPACING
@@ -242,7 +242,7 @@ void ValidateVersion() {
     }
   }
 
-  LoadingScreen("Invalid version", NULL, NULL);
+  LoadingScreen("Invalid version", nullptr, nullptr);
   while (true)
     ;
 }
@@ -271,7 +271,7 @@ bool CGame::InitialiseRenderWare() {
 
   Scene.camera =
       CameraCreate(RsGlobal.screenWidth, RsGlobal.screenHeight, TRUE);
-  if (Scene.camera == NULL)
+  if (Scene.camera == nullptr)
     return false;
 
   TheCamera.Init();
@@ -280,15 +280,15 @@ bool CGame::InitialiseRenderWare() {
   RwCameraSetFarClipPlane(Scene.camera, 2000.0f);
   RwCameraSetNearClipPlane(Scene.camera, 0.9f);
 
-  CameraSize(Scene.camera, NULL, DEFAULT_VIEWWINDOW, DEFAULT_ASPECTRATIO);
+  CameraSize(Scene.camera, nullptr, DEFAULT_VIEWWINDOW, DEFAULT_ASPECTRATIO);
 
   bbox.sup.x = bbox.sup.y = bbox.sup.z = 10000.0f;
   bbox.inf.x = bbox.inf.y = bbox.inf.z = -10000.0f;
 
   Scene.world = RpWorldCreate(&bbox);
-  if (Scene.world == NULL) {
+  if (Scene.world == nullptr) {
     CameraDestroy(Scene.camera);
-    Scene.camera = NULL;
+    Scene.camera = nullptr;
     return false;
   }
 
@@ -467,12 +467,12 @@ void ReadPlayerCoordsFile() {
 }
 
 bool CGame::Init2(const char *pDatFile) {
-  LoadingScreen("Loading the Game", "Add Particles", NULL);
+  LoadingScreen("Loading the Game", "Add Particles", nullptr);
 
   CTheZones::PostZoneCreation();
   CEntryExitManager::PostEntryExitsCreation();
 
-  LoadingScreen("Loading the Game", "Setup paths", NULL);
+  LoadingScreen("Loading the Game", "Setup paths", nullptr);
 
   ThePaths.PreparePathData();
 
@@ -483,7 +483,7 @@ bool CGame::Init2(const char *pDatFile) {
 
   TestModelIndices();
 
-  LoadingScreen("Loading the Game", "Setup water", NULL);
+  LoadingScreen("Loading the Game", "Setup water", nullptr);
 
   CClothes::Init();
   CWaterLevel::WaterLevelInitialise();
@@ -494,65 +494,65 @@ bool CGame::Init2(const char *pDatFile) {
   if (!CCustomCarPlateMgr::Initialise())
     return false;
 
-  LoadingScreen("Loading the Game", "Setup streaming", NULL);
+  LoadingScreen("Loading the Game", "Setup streaming", nullptr);
   CStreaming::LoadInitialVehicles();
   CStreaming::LoadInitialPeds();
   CStreaming::LoadAllRequestedModels(false);
 
-  LoadingScreen("Loading the Game", "Load animations", NULL);
+  LoadingScreen("Loading the Game", "Load animations", nullptr);
   CAnimManager::LoadAnimFiles();
 
-  LoadingScreen("Loading the Game", "Setup streaming", NULL);
+  LoadingScreen("Loading the Game", "Setup streaming", nullptr);
   CStreaming::LoadInitialWeapons();
   CStreaming::LoadAllRequestedModels(false);
 
-  LoadingScreen("Loading the Game", "Ped Init", NULL);
+  LoadingScreen("Loading the Game", "Ped Init", nullptr);
   CPed::Initialise();
 
   CRenderer::Init();
 
-  LoadingScreen("Loading the Game", "Setup game variables", NULL);
+  LoadingScreen("Loading the Game", "Setup game variables", nullptr);
   CRadar::Initialise();
   CRadar::LoadTextures();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
   CWeapon::InitialiseWeapons();
 
   CRoadBlocks::Init();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
   CPopulation::Initialise();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
   CWorld::PlayerInFocus = 0;
   CCoronas::Init();
   CShadows::Init();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
   CWeaponEffects::Init();
   CSkidmarks::Init();
 
   CGlass::Init();
   CGarages::Init_AfterRestart();
 
-  LoadingScreen("Loading the Game", "Load scripts", NULL);
+  LoadingScreen("Loading the Game", "Load scripts", nullptr);
 
   CTheScripts::Init();
 
   CGangs::Initialise();
 
-  LoadingScreen("Loading the Game", "Setup game variables", NULL);
+  LoadingScreen("Loading the Game", "Setup game variables", nullptr);
 
   CClock::Initialise(CLOCK_DEFAULT_MS_PER_GAME_MINUTE);
   CHeli::InitHelis();
   CCranes::InitCranes();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
 
   CMovingThings::Init();
   CDarkel::Init();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
 
   CGridRef::Init();
   CStats::Init();
@@ -560,7 +560,7 @@ bool CGame::Init2(const char *pDatFile) {
   CClouds::Init();
   CSpecialFX::Init();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
 
   CRopes::Init();
   CWaterCannons::Init();
@@ -573,25 +573,25 @@ bool CGame::Init2(const char *pDatFile) {
 
   CInformGroupEventQueue::Init();
 
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
 
   CCredits::Init();
   CReplay::Init();
   CShopping::Init();
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
 
   return true;
 }
 
 bool CGame::Init3(const char *pDatFile) {
-  LoadingScreen("Loading the Game", "Load scene", NULL);
+  LoadingScreen("Loading the Game", "Load scene", nullptr);
 
   CPad::GetPad(0)->Clear(true, true);
   CPad::GetPad(1)->Clear(true, true);
 
   D3DPoolsSetEnabled(1);
 
-  LoadingScreen("Loading the Game", "Procedural Interiors", NULL);
+  LoadingScreen("Loading the Game", "Procedural Interiors", nullptr);
   g_interiorMan.Init();
 
   g_procObjMan.Init();
@@ -623,7 +623,7 @@ RwCamera *CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer) {
     }
   }
   CameraDestroy(camera);
-  return NULL;
+  return nullptr;
 }
 
 RpWorld *LightsCreate(RpWorld *world) {
@@ -673,7 +673,7 @@ RpWorld *LightsCreate(RpWorld *world) {
     return world;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CFont::Initialise() {
@@ -973,12 +973,12 @@ void cHandlingDataMgr::LoadHandlingData() {
 
   int veh;
   char *pLine;
-  tHandlingData *pHand = NULL;
-  tBikeHandlingData *pBikeHand = NULL;
-  tFlyingHandlingData *pFlyingHand = NULL;
-  tBoatHandlingData *pBoatHand = NULL;
+  tHandlingData *pHand = nullptr;
+  tBikeHandlingData *pBikeHand = nullptr;
+  tFlyingHandlingData *pFlyingHand = nullptr;
+  tBoatHandlingData *pBoatHand = nullptr;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (!strcmp(pLine, ";the end"))
       break;
 
@@ -1043,7 +1043,7 @@ void cHandlingDataMgr::LoadHandlingData() {
           pBikeHand->fFrontBalanceMult = atof(token);
           break;
         }
-        token = strtok(NULL, seps);
+        token = strtok(nullptr, seps);
         count++;
       } while (token);
       ConvertBikeDataToGameUnits(pBikeHand);
@@ -1125,7 +1125,7 @@ void cHandlingDataMgr::LoadHandlingData() {
           pFlyingHand->vecSpeedRes.z = atof(token);
           break;
         }
-        token = strtok(NULL, seps);
+        token = strtok(nullptr, seps);
         count++;
       } while (token);
     } else if (pLine[0] == '%') {
@@ -1185,7 +1185,7 @@ void cHandlingDataMgr::LoadHandlingData() {
           pBoatHand->Look_L_R_CamHeight = atof(token);
           break;
         }
-        token = strtok(NULL, seps);
+        token = strtok(nullptr, seps);
         count++;
       } while (token);
     } else if (pLine[0] == '^') {
@@ -1193,14 +1193,15 @@ void cHandlingDataMgr::LoadHandlingData() {
       char seps[] = " \t";
       char *token;
 
-      int index;
-      int firstGroup;
-      int secondGroup;
-      int flags;
-      int specialFlags;
-      float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT];
-      float processDoorStartTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
-      float processDoorStopTimes[CVehicleAnimGroup::MAX_DOOR_TIMES];
+      // each line gives all of these (zero for a short one, PC's were unset)
+      int index = 0;
+      int firstGroup = 0;
+      int secondGroup = 0;
+      int flags = 0;
+      int specialFlags = 0;
+      float criticalAnimTimes[CVehicleAnimGroup::MAX_INOUT] = {};
+      float processDoorStartTimes[CVehicleAnimGroup::MAX_DOOR_TIMES] = {};
+      float processDoorStopTimes[CVehicleAnimGroup::MAX_DOOR_TIMES] = {};
 
       token = strtok(pLine, seps);
       flags = 0;
@@ -1339,7 +1340,7 @@ void cHandlingDataMgr::LoadHandlingData() {
           specialFlags = atoi(token);
           break;
         }
-        token = strtok(NULL, seps);
+        token = strtok(nullptr, seps);
         count++;
       } while (token);
 
@@ -1469,7 +1470,7 @@ void cHandlingDataMgr::LoadHandlingData() {
           pHand->AnimGroup = atoi(token);
           break;
         }
-        token = strtok(NULL, seps);
+        token = strtok(nullptr, seps);
         count++;
       } while (token);
       ConvertDataToGameUnits(pHand);
@@ -1886,7 +1887,7 @@ void CPopCycle::Initialise() {
 
   m_nCurrentTimeIndex = 0;
   m_nCurrentTimeOfWeek = 0;
-  m_pCurrZoneInfo = NULL;
+  m_pCurrZoneInfo = nullptr;
   m_nCurrentZoneType = -1;
 
   CFileMgr::CloseFile(fid);
@@ -1898,7 +1899,7 @@ void CCamera::Init() {
   // chains (stored right to left)
   memset((uint8 *)this + sizeof(CPlaceable), 0,
          sizeof(CCamera) - sizeof(CPlaceable));
-  m_pRwCamera = NULL;
+  m_pRwCamera = nullptr;
 
   TheCamera.InitialiseScriptableComponents();
 
@@ -1933,9 +1934,9 @@ void CCamera::Init() {
   ClearPlayerWeaponMode();
   m_bInATunnelAndABigVehicle = false;
 
-  Cams[0].CamTargetEntity = NULL;
-  Cams[1].CamTargetEntity = NULL;
-  Cams[2].CamTargetEntity = NULL;
+  Cams[0].CamTargetEntity = nullptr;
+  Cams[1].CamTargetEntity = nullptr;
+  Cams[2].CamTargetEntity = nullptr;
   Cams[0].m_fCamBufferedHeight = 0.0f;
   Cams[0].m_fCamBufferedHeightSpeed = 0.0f;
   Cams[1].m_fCamBufferedHeight = 0.0f;
@@ -1959,8 +1960,8 @@ void CCamera::Init() {
   m_iModeObbeCamIsInForCar = NOT_IN_OBBE_MODE_YET;
   m_bIgnoreFadingStuffForMusic = false;
   m_bWaitForInterpolToFinish = false;
-  pToGarageWeAreIn = NULL;
-  pToGarageWeAreInForHackAvoidFirstPerson = NULL;
+  pToGarageWeAreIn = nullptr;
+  pToGarageWeAreInForHackAvoidFirstPerson = nullptr;
   m_bPlayerIsInGarage = false;
   m_bJustCameOutOfGarage = false;
   m_fNearClipScript = 0.9f;
@@ -1983,7 +1984,7 @@ void CCamera::Init() {
   m_nPedZoom = ZOOM_TWO;
   m_fCarZoomBase = m_fCarZoomTotal = m_fCarZoomSmoothed = 0.0f;
   m_fPedZoomBase = m_fPedZoomTotal = m_fPedZoomSmoothed = 0.0f;
-  pTargetEntity = NULL;
+  pTargetEntity = nullptr;
   if (!FindPlayerVehicle()) {
     pTargetEntity = CWorld::Players[CWorld::PlayerInFocus].pPed;
   } else {
@@ -2014,7 +2015,7 @@ void CCamera::Init() {
     m_fMouseAccelVertical = 0.0015f;
   }
 
-  if (FrontEndMenuManager.m_WantsToRestartGame == TRUE) {
+  if (FrontEndMenuManager.m_WantsToRestartGame) {
     m_fTimeToFadeMusic = 0.0f;
   }
 
@@ -2103,7 +2104,7 @@ void CAnimManager::ReadAnimAssociationDefinitions() {
   CFileMgr::SetDir("");
   fid = CFileMgr::OpenFile("DATA\\ANIMGRP.DAT", "rb");
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -2255,12 +2256,12 @@ void CStreaming::ReadIniFile() {
 
   s_native fid = CFileMgr::OpenFile("stream.ini", "r");
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
     pToken1 = strtok(pLine, " ,\t");
-    pToken2 = strtok(NULL, " ,\t");
+    pToken2 = strtok(nullptr, " ,\t");
     // stream.ini gives the memory in kilobytes. On PC, CStreaming::Init2 ran
     // after this and overwrote the memory and vehicles lines with 50 MB and 22,
     // so they never took effect; now Init2's ChooseMemoryBudget takes them
@@ -2450,7 +2451,8 @@ void CWeaponInfo::LoadWeaponData() {
         else if (nSkillLevel == WEAPONSKILL_PRO)
           WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE -
                            WEAPONTYPE_PISTOL + NUM_WEAPON_TYPES_WITH_SKILL;
-        else if (nSkillLevel == WEAPONSKILL_SPECIAL)
+        else // WEAPONSKILL_SPECIAL: weapon.dat's skill levels are 0 to 3 (PC
+             // tested it too, and left the slot unset past it)
           WeaponTypeSlot = WeaponType + WEAPONTYPE_LAST_WEAPONTYPE -
                            WEAPONTYPE_PISTOL + 2 * NUM_WEAPON_TYPES_WITH_SKILL;
       } else {
@@ -2543,6 +2545,9 @@ void CWeaponInfo::LoadWeaponData() {
           break;
       }
       nFindAnimGroup -= ANIM_ATTACK_PYTHON;
+      // weapon.dat's aim lines name the weapons' own anim groups, from
+      // ANIM_ATTACK_PYTHON on
+      // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromX = vecFireOffset.x;
       ms_aWeaponAimOffsets[nFindAnimGroup].fAimFromZ = vecFireOffset.z;
       ms_aWeaponAimOffsets[nFindAnimGroup].fDuckAimX = fRange1;
@@ -2757,7 +2762,7 @@ void CTaskSimpleFight::LoadMeleeData() {
   bool bReadingCombo = false;
   bool bReadingLevels = false;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -2880,14 +2885,10 @@ uint8 CTaskSimpleFight::GetHitLevel(const char *pString) {
     return MHIT_LEVEL_GROUND;
   else if (pString[0] == 'B')
     return MHIT_LEVEL_BEHIND;
-  // PC's compares the first character with multi-character constants where
-  // Android calls strcmp
-  else if (pString[0] == 'HL')
-    return MHIT_LEVEL_HIGH_LONG;
-  else if (pString[0] == 'LL')
-    return MHIT_LEVEL_LOW_LONG;
-  else if (pString[0] == 'GL')
-    return MHIT_LEVEL_GROUND_LONG;
+  // PC then compared the first character with the multi-character constants
+  // 'HL', 'LL' and 'GL', which a char never equals (and "HL" already reads as
+  // H above): MHIT_LEVEL_HIGH_LONG, MHIT_LEVEL_LOW_LONG and
+  // MHIT_LEVEL_GROUND_LONG are never returned (#5901)
 
   return MHIT_LEVEL_NUM;
 }

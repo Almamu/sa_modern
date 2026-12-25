@@ -30,7 +30,7 @@ void CCarFXRenderer::Shutdown() {
   for (int32 i = 0; i < NUM_DIRT_TEXTURES; i++) {
     if (ms_aDirtTextures[i]) {
       RwTextureDestroy(ms_aDirtTextures[i]);
-      ms_aDirtTextures[i] = NULL;
+      ms_aDirtTextures[i] = nullptr;
     }
   }
 
@@ -55,7 +55,7 @@ static RpAtomic *customCarPipelineSetupAtomicCB(RpAtomic *pAtomic, void *data) {
 }
 
 RpClump *CCarFXRenderer::CustomCarPipeClumpSetup(RpClump *pClump) {
-  RpClumpForAllAtomics(pClump, customCarPipelineSetupAtomicCB, NULL);
+  RpClumpForAllAtomics(pClump, customCarPipelineSetupAtomicCB, nullptr);
 
   return pClump;
 }
@@ -89,7 +89,7 @@ RwBool CCarFXRenderer::InitialiseDirtTexture() {
   CTxdStore::SetCurrentTxd(vehicleTxdId);
 
   RwTexture *pDirtTex;
-  pDirtTex = RwTextureRead("vehiclegrunge256", NULL);
+  pDirtTex = RwTextureRead("vehiclegrunge256", nullptr);
   RwTextureSetFilterMode(pDirtTex, rwFILTERLINEAR);
 
   RwRaster *pOldDirtRaster = RwTextureGetRaster(pDirtTex);
@@ -169,7 +169,7 @@ void CCarFXRenderer::RemapDirt(CVehicleModelInfo *pModelInfo,
   // 32 slots (PC's loop takes 16)
   for (int32 i = 0; i < 32; i++) {
     RpMaterial *pMaterial = pModelInfo->GetDirtMaterial(i);
-    if (pMaterial == NULL)
+    if (pMaterial == nullptr)
       break;
 
     RpMaterialSetTexture(pMaterial, ms_aDirtTextures[dirtLevel]);

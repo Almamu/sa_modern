@@ -87,12 +87,12 @@ CheatFunction CCheat::m_aCheatFunctions[NUM_CHEATS] = {
     CCheat::CloudyWeatherCheat,
     CCheat::RainyWeatherCheat,
     CCheat::FoggyWeatherCheat,
-    NULL,
+    nullptr,
     CCheat::FastTimeCheat,
     CCheat::SlowTimeCheat,
     CCheat::MayhemCheat,
     CCheat::EverybodyAttacksPlayerCheat,
-    NULL,
+    nullptr,
     CCheat::TankCheat,
     CCheat::StockCarCheat,
     CCheat::StockCar2Cheat,
@@ -103,15 +103,15 @@ CheatFunction CCheat::m_aCheatFunctions[NUM_CHEATS] = {
     CCheat::TrashmasterCheat,
     CCheat::GolfcartCheat,
     CCheat::BlowUpCarsCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
     CCheat::SuicideCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
     CCheat::PinkCarsCheat,
     CCheat::BlackCarsCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
     CCheat::FatCheat,
     CCheat::MuscleCheat,
     CCheat::SkinnyCheat,
@@ -124,39 +124,39 @@ CheatFunction CCheat::m_aCheatFunctions[NUM_CHEATS] = {
     CCheat::LoveConquersAllCheat,
     CCheat::AllCarsAreShitCheat,
     CCheat::AllCarsAreGreatCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
     CCheat::FlyboyCheat,
     CCheat::VortexCheat,
-    NULL,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
+    nullptr,
     CCheat::MidnightCheat,
     CCheat::DuskCheat,
     CCheat::StormCheat,
     CCheat::SandstormCheat,
     CCheat::PredatorCheat,
-    NULL,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
+    nullptr,
     CCheat::ParachuteCheat,
     CCheat::JetpackCheat,
     CCheat::NotWantedCheat,
     CCheat::WantedCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
     CCheat::RiotCheat,
     CCheat::FunhouseCheat,
     CCheat::AdrenalineCheat,
-    NULL,
+    nullptr,
     CCheat::DrivebyCheat,
-    NULL,
+    nullptr,
     CCheat::CountrysideInvasionCheat,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
+    nullptr,
     CCheat::StaminaCheat,
     CCheat::WeaponSkillsCheat,
     CCheat::VehicleSkillsCheat,
@@ -166,8 +166,8 @@ CheatFunction CCheat::m_aCheatFunctions[NUM_CHEATS] = {
     CCheat::DozerCheat,
     CCheat::StuntPlaneCheat,
     CCheat::MonsterTruckCheat,
-    NULL,
-    NULL,
+    nullptr,
+    nullptr,
 };
 
 // Android's values, the first 92 of them (it has more cheats)
@@ -987,14 +987,14 @@ void CCheat::EverybodyAttacksPlayerCheat() {
 }
 
 CVehicle *CCheat::VehicleCheat(int32 modelId) {
-  CVehicle *pNewVehicle = NULL;
+  CVehicle *pNewVehicle = nullptr;
 
   if (FindPlayerPed()->GetAreaCode() != AREA_MAIN_MAP) {
-    return NULL;
+    return nullptr;
   }
 
   if (CPools::GetVehiclePool().GetNoOfUsedSpaces() > CHEAT_MAX_VEHICLES) {
-    return NULL;
+    return nullptr;
   }
 
   uint32 flags = CStreaming::GetModelFlags(modelId);
@@ -1098,16 +1098,17 @@ void CCheat::BlowUpCarsCheat() {
   while (i--) {
     pVehicle = VehPool.GetSlot(i);
     if (pVehicle) {
-      pVehicle->BlowUpCar(NULL, false);
+      pVehicle->BlowUpCar(nullptr, false);
     }
   }
 }
 
 void CCheat::SuicideCheat() {
   CPedDamageResponseCalculator damageResponseCalculator(
-      NULL, CHEAT_SUICIDE_DAMAGE, WEAPONTYPE_UNARMED, PED_SPHERE_CHEST, false);
-  CEventDamage event(NULL, CTimer::GetTimeInMilliseconds(), WEAPONTYPE_UNARMED,
-                     PED_SPHERE_CHEST, 0, false, false);
+      nullptr, CHEAT_SUICIDE_DAMAGE, WEAPONTYPE_UNARMED, PED_SPHERE_CHEST,
+      false);
+  CEventDamage event(nullptr, CTimer::GetTimeInMilliseconds(),
+                     WEAPONTYPE_UNARMED, PED_SPHERE_CHEST, 0, false, false);
 
   if (event.AffectsPed(FindPlayerPed())) {
     damageResponseCalculator.ComputeDamageResponse(
@@ -1194,7 +1195,7 @@ void CCheat::BeachPartyCheat() {
     CStreaming::StreamPedsIntoRandomSlots(Array);
 
     FindPlayerPed()->GetPlayerData()->m_pClothes->SetTextureAndModel(
-        "torso", NULL, CLOTHES_TEX_SHIRT);
+        "torso", nullptr, CLOTHES_TEX_SHIRT);
     FindPlayerPed()->GetPlayerData()->m_pClothes->SetTextureAndModel(
         "shortskhaki", "shorts", CLOTHES_TEX_TROUSERS);
     FindPlayerPed()->GetPlayerData()->m_pClothes->SetTextureAndModel(
@@ -1342,8 +1343,8 @@ void CCheat::ParachuteCheat() {
 
 void CCheat::JetpackCheat() {
   if (!FindPlayerPed()->GetPedIntelligence()->GetTaskJetPack()) {
-    CTask *pTask =
-        new CTaskSimpleJetPack(NULL, CHEAT_JETPACK_CRUISE_HEIGHT, 0, NULL);
+    CTask *pTask = new CTaskSimpleJetPack(nullptr, CHEAT_JETPACK_CRUISE_HEIGHT,
+                                          0, nullptr);
     CEventScriptCommand cEvent(TASK_PRIORITY_PRIMARY, pTask, false);
     FindPlayerPed()->GetPedIntelligence()->AddEvent(cEvent, false);
   }

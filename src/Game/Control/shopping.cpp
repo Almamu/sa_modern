@@ -103,7 +103,11 @@ uint32 CShopping::GetKey(const char *pTag, int32 section) {
     key = CKeyGen::GetUppercaseKey(pTag);
   else if (section == WeaponsPrices)
     key = CWeaponInfo::FindWeaponType(pTag);
-  else if (section != CarPaintJobPrices) {
+  else if (section == CarPaintJobPrices)
+    // PC (and Android) left the key unset for paint jobs; shopping.dat has no
+    // paint-job prices, so no key came from here
+    key = -1;
+  else {
     key = -1;
     CModelInfo::GetModelInfo(pTag, (int32 *)&key);
   }
@@ -145,7 +149,7 @@ void CShopping::LoadStats() {
   ms_numBuyableItems = 0;
 
   const char *pSectionName;
-  while ((pSectionName = GetNextSection(fid)) != NULL) {
+  while ((pSectionName = GetNextSection(fid)) != nullptr) {
     int32 priceSection = GetPriceSectionFromName(pSectionName);
     char *pLine;
     char *pItem;
@@ -156,7 +160,7 @@ void CShopping::LoadStats() {
     char *pStat2Change;
     int32 stat2Change;
 
-    while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+    while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
       if (*pLine == '#' || *pLine == '\0')
         continue;
 
@@ -168,24 +172,24 @@ void CShopping::LoadStats() {
       ms_keys[ms_numBuyableItems] = GetKey(pItem, priceSection);
       ms_bHasBought[ms_numBuyableItems] = false;
 
-      strtok(NULL, " \t,");
+      strtok(nullptr, " \t,");
 
       switch (priceSection) {
       case ClothesPrices:
       case HaircutPrices:
       case TattoosPrices:
-        strtok(NULL, " \t,");
-        strtok(NULL, " \t,");
+        strtok(nullptr, " \t,");
+        strtok(nullptr, " \t,");
         break;
       case WeaponsPrices:
-        strtok(NULL, " \t,");
+        strtok(nullptr, " \t,");
         break;
       }
 
-      pStat1 = strtok(NULL, " \t,");
-      pStat1Change = strtok(NULL, " \t,");
-      pStat2 = strtok(NULL, " \t,");
-      pStat2Change = strtok(NULL, " \t,");
+      pStat1 = strtok(nullptr, " \t,");
+      pStat1Change = strtok(nullptr, " \t,");
+      pStat2 = strtok(nullptr, " \t,");
+      pStat2Change = strtok(nullptr, " \t,");
 
       ms_statModifiers[ms_numBuyableItems].stat1 = GetChangingStatIndex(pStat1);
       ms_statModifiers[ms_numBuyableItems].stat2 = GetChangingStatIndex(pStat2);
@@ -230,7 +234,7 @@ void CShopping::LoadPrices(const char *pSectionName) {
   char *pExtra1;
   char *pExtra2;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -241,27 +245,27 @@ void CShopping::LoadPrices(const char *pSectionName) {
 
     ms_prices[ms_numPrices].key = GetKey(pItem, ms_priceSectionLoaded);
 
-    pNameTag = strtok(NULL, " \t,");
+    pNameTag = strtok(nullptr, " \t,");
     strncpy(ms_prices[ms_numPrices].nameTag, pNameTag, SHOPPING_NAME_TAG_SIZE);
 
     switch (ms_priceSectionLoaded) {
     case WeaponsPrices:
-      pExtra1 = strtok(NULL, " \t,");
+      pExtra1 = strtok(nullptr, " \t,");
 
       ms_prices[ms_numPrices].weapon.ammo = atoi(pExtra1);
       break;
     case ClothesPrices:
     case HaircutPrices:
-      pExtra1 = strtok(NULL, " \t,");
-      pExtra2 = strtok(NULL, " \t,");
+      pExtra1 = strtok(nullptr, " \t,");
+      pExtra2 = strtok(nullptr, " \t,");
 
       ms_prices[ms_numPrices].clothes.modelKey =
           CKeyGen::GetUppercaseKey(pExtra1);
       ms_prices[ms_numPrices].clothes.type = atoi(pExtra2);
       break;
     case TattoosPrices:
-      pExtra1 = strtok(NULL, " \t,");
-      pExtra2 = strtok(NULL, " \t,");
+      pExtra1 = strtok(nullptr, " \t,");
+      pExtra2 = strtok(nullptr, " \t,");
 
       if (*pExtra1 == '-')
         ms_prices[ms_numPrices].tattoos.type1 = -1;
@@ -272,12 +276,12 @@ void CShopping::LoadPrices(const char *pSectionName) {
       break;
     }
 
-    strtok(NULL, " \t,");
-    strtok(NULL, " \t,");
-    strtok(NULL, " \t,");
-    strtok(NULL, " \t,");
+    strtok(nullptr, " \t,");
+    strtok(nullptr, " \t,");
+    strtok(nullptr, " \t,");
+    strtok(nullptr, " \t,");
 
-    pPrice = strtok(NULL, " \t,");
+    pPrice = strtok(nullptr, " \t,");
 
     ms_prices[ms_numPrices].price = atoi(pPrice);
 
@@ -332,7 +336,7 @@ void CShopping::LoadShop(const char *pShopName) {
   int32 key;
   char *pLine;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -342,12 +346,12 @@ void CShopping::LoadShop(const char *pShopName) {
     pToken = strtok(pLine, " \t");
 
     if (!strcmp("type", pToken)) {
-      pToken = strtok(NULL, " \t");
+      pToken = strtok(nullptr, " \t");
 
       strcpy(sectionName, pToken);
       LoadPrices(sectionName);
     } else if (!strcmp("item", pToken)) {
-      pToken = strtok(NULL, " \t");
+      pToken = strtok(nullptr, " \t");
       key = GetKey(pToken, ms_priceSectionLoaded);
 
       if (ms_priceSectionLoaded == CarModsPrices) {
@@ -395,7 +399,9 @@ void CShopping::AddPriceModifier(uint32 key, int32 price) {
     }
   }
 
-  if (i == ms_numPriceModifiers) {
+  // a 21st modifier is dropped, where PC wrote past the array
+  if (i == ms_numPriceModifiers &&
+      ms_numPriceModifiers < SHOPPING_MAX_PRICE_MODIFIERS) {
     ms_priceModifiers[ms_numPriceModifiers].key = key;
     ms_priceModifiers[ms_numPriceModifiers].price = price;
     ms_numPriceModifiers++;
@@ -417,6 +423,8 @@ void CShopping::RemovePriceModifier(const char *pName, const char *pSection) {
 void CShopping::RemovePriceModifier(uint32 key) {
   int32 i;
 
+  // ms_numPriceModifiers stays within the array (AddPriceModifier's bound)
+  // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
   for (i = 0; i < ms_numPriceModifiers; i++) {
     if (key == ms_priceModifiers[i].key)
       break;
@@ -427,6 +435,7 @@ void CShopping::RemovePriceModifier(uint32 key) {
     if (ms_numPriceModifiers > 0)
       ms_priceModifiers[i] = ms_priceModifiers[ms_numPriceModifiers];
   }
+  // NOLINTEND(clang-analyzer-security.ArrayBound)
 }
 
 int32 CShopping::FindItem(uint32 key) {
@@ -440,6 +449,9 @@ int32 CShopping::FindItem(uint32 key) {
 
 int32 CShopping::GetPrice(uint32 key) {
   int32 item = FindItem(key);
+  // a key the loaded shop doesn't price: PC read before ms_prices
+  if (item < 0)
+    return 0;
   int32 level = CTheZones::GetLevelPlayerIsIn();
   int32 price = ms_prices[item].price;
 
@@ -483,7 +495,7 @@ bool CShopping::FindSection(s_native fid, const char *pSectionName) {
   int32 inSection = 0;
   char *pLine;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -491,7 +503,7 @@ bool CShopping::FindSection(s_native fid, const char *pSectionName) {
       inSection++;
 
       pToken = strtok(pLine, seps);
-      pToken = strtok(NULL, seps);
+      pToken = strtok(nullptr, seps);
 
       if (inSection == 1 && !stricmp(pSectionName, pToken))
         return true;
@@ -511,20 +523,20 @@ bool CShopping::FindSection(s_native fid, const char *pSectionName) {
 const char *CShopping::GetNextSection(s_native fid) {
   char *pLine;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
     if (!strncmp(pLine, "section", 7)) {
       strtok(pLine, " \t");
-      return strtok(NULL, " \t");
+      return strtok(nullptr, " \t");
     }
 
     if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd')
       break;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool CShopping::FindSectionInSection(s_native fid,
@@ -590,7 +602,7 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
 
     for (int32 i = 0; i < CVehicleModelInfo::GetNumWheelUpgrades(wheelClass);
          i++) {
-      if (CVehicleModelInfo::GetWheelUpgrade(wheelClass, i) == modelId)
+      if ((uint32)CVehicleModelInfo::GetWheelUpgrade(wheelClass, i) == modelId)
         return true;
     }
   } else if (!pModelInfo->GetIsReplacementUpgrade() &&
@@ -603,7 +615,7 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
     return false;
   } else {
     for (int32 i = 0; i < VEH_UPGRADE_MAX; i++) {
-      if (pVehicleModelInfo->GetVehicleUpgrade(i) == modelId)
+      if ((uint32)pVehicleModelInfo->GetVehicleUpgrade(i) == modelId)
         return true;
     }
   }
@@ -657,6 +669,9 @@ static void BuyCarMod(uint32 modelId) {
 
 void CShopping::Buy(uint32 key, int32 extraInfo) {
   int32 index = FindItem(key);
+  // a key the loaded shop doesn't sell: PC read before ms_prices
+  if (index < 0)
+    return;
   int32 keyIndex = GetItemIndex(ms_prices[index].key);
   CPlayerPed *pPlayer = CWorld::Players[CWorld::PlayerInFocus].pPed;
   CPedClothesDesc *pOldClothes = pPlayer->GetPlayerData()->m_pClothes;

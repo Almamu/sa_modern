@@ -17,7 +17,7 @@
 // ProcessLineSegment's and bFaceFacingCamera's subscripts, a flat occluder's 4
 // corners, and the angles' degrees (360, 180), as Android has them.
 
-typedef CVector COccVector;
+using COccVector = CVector;
 
 // real name unknown: nothing in the original refers to c785f0-c785f3, between
 // aOccluders and the header constants, so it's defined first, as the

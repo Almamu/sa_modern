@@ -333,17 +333,17 @@ void CWaterLevel::WaterLevelInitialise() {
   CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"));
 
   if (!gpWaterTex) {
-    gpWaterTex = RwTextureRead("waterclear256", NULL);
+    gpWaterTex = RwTextureRead("waterclear256", nullptr);
   }
   gpWaterRaster = RwTextureGetRaster(gpWaterTex);
 
   if (!gpSeaBedTex) {
-    gpSeaBedTex = RwTextureRead("seabd32", NULL);
+    gpSeaBedTex = RwTextureRead("seabd32", nullptr);
   }
   gpSeaBedRaster = RwTextureGetRaster(gpSeaBedTex);
 
   if (!gpWaterWakeTex) {
-    gpWaterWakeTex = RwTextureRead("waterwake", NULL);
+    gpWaterWakeTex = RwTextureRead("waterwake", nullptr);
   }
   texWaterwakeRaster = RwTextureGetRaster(gpWaterWakeTex);
 
@@ -490,8 +490,6 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY,
   Int32 Index;
   bool bWaterInInterior;
 
-  // anything else than the four kinds walks the list from wherever Index is, as
-  // in the original
   switch (Value >> QUADSTRIS_TYPE_SHIFT) {
   case QUADSTRIS_EMPTY:
     return;
@@ -515,7 +513,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY,
       }
     }
     return;
-  case QUADSTRIS_INDEX:
+  default: // QUADSTRIS_INDEX: a UInt16 >> 14 is one of the four kinds
     Index = Value & QUADSTRIS_INDEX_MASK;
     break;
   }
@@ -551,17 +549,17 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY,
 void CWaterLevel::Shutdown() {
   if (gpWaterTex) {
     RwTextureDestroy(gpWaterTex);
-    gpWaterTex = NULL;
+    gpWaterTex = nullptr;
   }
 
   if (gpSeaBedTex) {
     RwTextureDestroy(gpSeaBedTex);
-    gpSeaBedTex = NULL;
+    gpSeaBedTex = nullptr;
   }
 
   if (gpWaterWakeTex) {
     RwTextureDestroy(gpWaterWakeTex);
-    gpWaterWakeTex = NULL;
+    gpWaterWakeTex = nullptr;
   }
 }
 
@@ -668,6 +666,8 @@ void CWaterLevel::AddWaterLevelQuad(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2,
                    ? (VY(0) < VY(1) ? VY(0) : VY(1))
                    : (VY(2) < VY(3) ? VY(2) : VY(3));
 
+  // water.dat's quads are rectangles: two corners at the lowest Y, two not
+  // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
   for (Int32 C = 0; C < 4; C++) {
     if (m_aVertices[Vtces[C]].m_Y == MinY) {
       Indices[OfMin] = Vtces[C];
@@ -677,6 +677,7 @@ void CWaterLevel::AddWaterLevelQuad(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2,
       OfMax++;
     }
   }
+  // NOLINTEND(clang-analyzer-security.ArrayBound)
 
   if (m_aVertices[Indices[0]].m_X > m_aVertices[Indices[1]].m_X) {
     Int16 Temp = Indices[0];
@@ -839,8 +840,6 @@ bool CWaterLevel::GetWaterLevelNoWaves(float x, float y, float z,
   UInt16 Value = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
   Int32 Index;
 
-  // as in MarkQuadsAndPolysToBeRendered, anything else than the four kinds
-  // would walk the list from wherever Index is
   switch (Value >> QUADSTRIS_TYPE_SHIFT) {
   case QUADSTRIS_EMPTY:
     return false;
@@ -854,7 +853,7 @@ bool CWaterLevel::GetWaterLevelNoWaves(float x, float y, float z,
                                     x, y, z, pWaterZ, pBigWaves, pSmallWaves))
       return true;
     return false;
-  case QUADSTRIS_INDEX:
+  default: // QUADSTRIS_INDEX, as above
     Index = Value & QUADSTRIS_INDEX_MASK;
     break;
   }
@@ -1367,7 +1366,7 @@ void CWaterLevel::RenderWater() {
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, 0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
   for (Int32 Block = 0; Block < m_NumBlocksOutsideWorldToBeRendered; Block++) {
@@ -1430,7 +1429,8 @@ void CWaterLevel::RenderWater() {
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)nWaterTextureAddress);
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
+                   (void *)(intptr_t)nWaterTextureAddress);
 
   CurrentTextureShiftU += CTimer::GetTimeStep() * fTextureScrollSpeed *
                           m_CurrentFlowX * WATER_TEXTURE_SCALE;
@@ -1884,7 +1884,9 @@ void CWaterLevel::RenderHighDetailWaterTriangle_OneLayer(
               .Magnitude2D();
       const float Amplitude = FindWaveMultiplierFromDistToCam(DistToCam);
 
-      float Shading, HighLight;
+      // HighLight is only set by the main layer's waves; the highlight layer
+      // (which no caller draws) read it uninitialised on PC
+      float Shading, HighLight = 0.0f;
 
       switch (WaterLayer) {
       case WATERLAYER_MAIN:
@@ -2839,7 +2841,7 @@ void CWaterLevel::RenderBoatWakes() {
 
   int16 LoopBoats = 0;
   while (LoopBoats < MAX_WAKE_GENERATING_BOATS &&
-         (pBoat = CBoat::apFrameWakeGeneratingBoats[LoopBoats]) != NULL) {
+         (pBoat = CBoat::apFrameWakeGeneratingBoats[LoopBoats]) != nullptr) {
     {
       vec2dDirA = CVector2D(pBoat->GetMatrix().GetForward());
 
@@ -2865,7 +2867,7 @@ void CWaterLevel::RenderBoatWakes() {
         fWakeAlphaA *= fade;
       }
 
-      for (int16 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
+      for (int32 nWakePoint = 1; nWakePoint < pBoat->m_nNumWakeCoords;
            nWakePoint++) {
         bRenderSegment = true;
         vec2dDirB.x = pBoat->m_vecWakeCoords[nWakePoint - 1].x -
@@ -3125,8 +3127,8 @@ void CWaterLevel::RenderWakeSegment(CVector2D &vecA, CVector2D &vecB,
 void CWaterLevel::RenderAndEmptyRenderBuffer() {
   if (TempBufferVerticesStored) {
     LittleTest();
-    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                        rwIM3D_VERTEXUV)) {
+    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                        nullptr, rwIM3D_VERTEXUV)) {
       RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList,
                                    TempBufferIndicesStored);
       RwIm3DEnd();
@@ -3155,7 +3157,7 @@ bool CWaterLevel::GetGroundLevel(const CVector &pos, float *groundZ,
 
   if (CWorld::ProcessVerticalLine(pos + CVector(0.0f, 0.0f, H), -H,
                                   TestColPoint, TestEntity, true, false, false,
-                                  false, true, false, NULL)) {
+                                  false, true, false, nullptr)) {
     *groundZ = TestColPoint.GetPosition().z;
 
     if (pColData) {
@@ -3198,8 +3200,8 @@ bool CWaterLevel::GetWaterDepth(const CVector &pos, float *pWaterDepth,
                                 float *pWaterZ, float *pGroundZ) {
   float waterZ, groundZ;
 
-  if (GetWaterLevelNoWaves(pos.x, pos.y, pos.z, &waterZ, NULL, NULL)) {
-    if (!GetGroundLevel(pos, &groundZ, NULL, 30.0f)) {
+  if (GetWaterLevelNoWaves(pos.x, pos.y, pos.z, &waterZ, nullptr, nullptr)) {
+    if (!GetGroundLevel(pos, &groundZ, nullptr, 30.0f)) {
       groundZ = -100.0f;
     }
 
@@ -3328,7 +3330,7 @@ void CWaterLevel::RenderWaterFog() {
     CPostEffects::DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth,
                            RsGlobal.screenHeight, m_WaterFogInsideCol.red,
                            m_WaterFogInsideCol.green, m_WaterFogInsideCol.blue,
-                           waterFogInsideAlpha, NULL);
+                           waterFogInsideAlpha, nullptr);
 
     CPostEffects::ImmediateModeRenderStatesReStore();
 
@@ -3340,7 +3342,7 @@ void CWaterLevel::RenderWaterFog() {
   CPostEffects::ImmediateModeRenderStatesSet();
 
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   Int32 n = 0;
   RwUInt32 transformFlags = rwIM3D_VERTEXXYZ;
@@ -3436,7 +3438,7 @@ void CWaterLevel::RenderWaterFog() {
             n++;
 
             if (n == maxVertices) {
-              if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, NULL,
+              if (RwIm3DTransform(TempVertexBuffer.m_3d, maxVertices, nullptr,
                                   transformFlags)) {
                 RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
                 RwIm3DEnd();
@@ -3452,7 +3454,7 @@ void CWaterLevel::RenderWaterFog() {
   }
 
   if (n > 0) {
-    if (RwIm3DTransform(TempVertexBuffer.m_3d, n, NULL, transformFlags)) {
+    if (RwIm3DTransform(TempVertexBuffer.m_3d, n, nullptr, transformFlags)) {
       RwIm3DRenderPrimitive(rwPRIMTYPETRILIST);
       RwIm3DEnd();
     }
@@ -3465,7 +3467,7 @@ void CWaterLevel::HandleBeachToysStuff() {}
 
 CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
   if (CObject::nNoTempObjects >= MAX_TEMP_OBJECTS)
-    return NULL;
+    return nullptr;
 
   UInt16 ModelIndex = MI_BEACHBALL;
   bool bObjectStatic = false;
@@ -3492,7 +3494,7 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
     }
 
     if (CObject::nNoTempObjects >= MAX_TEMP_OBJECTS_FOR_TOWELS)
-      return NULL;
+      return nullptr;
     break;
   }
   case BEACHTOY_LOUNGE_ANY: {
@@ -3559,12 +3561,14 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
     ModelIndex = MI_BEACHTOWEL04;
     bObjectStatic = true;
     break;
+  default:
+    break;
   }
 
   CObject *pComponent = new CObject(ModelIndex, true);
 
   if (!pComponent)
-    return NULL;
+    return nullptr;
 
   pComponent->SetPosition(pos);
   pComponent->UpdateRwMatrix();
