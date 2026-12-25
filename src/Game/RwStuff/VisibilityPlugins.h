@@ -152,6 +152,8 @@ private:
   static void
   RenderVehicleCB_ControlRenderMultiPassLOD(RpAtomic *pAtomic,
                                             float vehicleDistanceFromCamera);
+  // #5791: a low detail vehicle model's VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD
+  static void SetLowDetailExtraPassesFlag(RpAtomic *pAtomic);
   static RwInt32 ms_atomicPluginOffset;
   static RwInt32 ms_framePluginOffset;
   static RwInt32 ms_clumpPluginOffset;

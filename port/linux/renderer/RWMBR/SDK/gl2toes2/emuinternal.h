@@ -101,6 +101,13 @@ void emu_PCSetStageOp(int op);
 void emu_ArraysStoredAttrib(u_native arrayRef, GLuint attributeIndex,
                             GLint numComponents, GLenum type,
                             GLboolean normalize, GLsizei offset);
+// PS2 Visuals (#5791): one of the PS2's car effect passes for the next draws
+// (SHADERFLAG_PS2SHINE: the texture on unit 1, the pass's rows u, v and w,
+// its colour, specular for the specular map's kind), until
+// emu_PS2ResetShinePass (ImplPCPipes.cpp)
+void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
+                         const float *v, const float *w, float colour);
+void emu_PS2ResetShinePass();
 void emu_PCSetSpecular(const float *directionToLight, const float *color,
                        float lightAmbient, float lightDiffuse, float power);
 void emu_PCResetSpecular();

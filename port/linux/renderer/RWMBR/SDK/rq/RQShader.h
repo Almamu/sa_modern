@@ -79,6 +79,13 @@
 #define SHADERFLAG_PCSPECULAR                                                  \
   0x20000000 // a directional light's D3D9 specular, ambient and diffuse
 #define SHADERFLAG_PCENVMAPS (SHADERFLAG_PCENVMAP | SHADERFLAG_PCENVMAP2)
+// PS2 Visuals (#5791): both bits together, one of the PS2's car effect passes
+// (src/Game/Pipes/VehicleShinePS2.h, gl2toes2/ImplPCPipes.cpp's
+// emu_PS2SetShinePass): the texture at coordinates worked out from the
+// object-space normal (and the second texture coordinates), or the specular
+// map's from the light's reflection, times a colour, and nothing else (the pass
+// is added to the frame)
+#define SHADERFLAG_PS2SHINE SHADERFLAG_PCENVMAPS
 // PC: D3D9's default render callback's rules (#4602,
 // world/pipe/p2/mbr/openglpipe.cpp)
 #define SHADERFLAG_PCMATERIALCOLOR                                             \

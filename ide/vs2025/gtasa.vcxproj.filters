@@ -948,6 +948,9 @@
     <ClCompile Include="..\..\src\Game\Pipes\PC_PlantsMgr_overlay.cpp">
       <Filter>src\Game\Pipes</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Pipes\VehicleShinePS2.cpp">
+      <Filter>src\Game\Pipes</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Ragdoll\BoneNode.cpp">
       <Filter>src\Game\Ragdoll</Filter>
     </ClCompile>
@@ -2123,6 +2126,9 @@
       <Filter>src\Game\Pipes</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Pipes\PC_PlantsMgr.h">
+      <Filter>src\Game\Pipes</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Pipes\VehicleShinePS2.h">
       <Filter>src\Game\Pipes</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\precompiled.h">

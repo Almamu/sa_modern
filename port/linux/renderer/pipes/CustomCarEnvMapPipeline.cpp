@@ -10,6 +10,7 @@
 #include "Maths/Vector.h"
 #include "ModelInfo/VehicleModelInfo.h"
 #include "Pipes/MBR/CustomPipelinesCommon.h"
+#include "Pipes/VehicleShinePS2.h"
 #include "Renderer/clouds.h"
 #include "RwStuff/PipelinePlugin.h"
 #include "RwStuff/VisibilityPlugins.h"
@@ -258,6 +259,10 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // not prelit, the meshes drew black (TFACTOR 0xFF000000): RWMBR's mesh draw
   // does the same
   const RwBool lighting = PortPipeLightingEnabled();
+  // PS2 Visuals (#5791): the meshes drawn with no env map or specular light,
+  // each followed by the PS2's passes (src/Game/Pipes/VehicleShinePS2.h), as
+  // PC's pipeline (src/Game/Pipes/MBR/CustomCarEnvMapPipeline.cpp) does
+  const bool bShinePS2 = CVehicleShinePS2::IsOn() != FALSE;
 
   RwInt32 numMeshes = PortPipeGetNumMeshes(repEntry);
   for (RwInt32 mesh = 0; mesh < numMeshes; mesh++) {
@@ -277,6 +282,11 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;
     if (bScorched)
       bSpecMap = false;
+    if (bShinePS2) {
+      bEnvMap1 = false;
+      bEnvMap2 = false;
+      bSpecMap = false;
+    }
 
     if (bSpecMap && lighting) {
       CustomSpecMapPipeMaterialData *pSpecMatData =
@@ -389,6 +399,17 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     PortPipeDrawMesh(repEntry, mesh, flags);
 
     pMaterial->color = savedColor;
+
+    if (bShinePS2 && lighting) {
+      VehicleShinePS2Pass passes[2];
+      RwInt32 numPasses = CVehicleShinePS2::GetPasses(
+          atomic, pMaterial,
+          (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
+      for (RwInt32 i = 0; i < numPasses; i++)
+        PortPipeDrawMeshShinePS2(repEntry, mesh, passes[i].texture,
+                                 passes[i].specular, passes[i].u, passes[i].v,
+                                 passes[i].w, passes[i].colour);
+    }
 
     if (bEnvMap1 || bEnvMap2)
       PortPipeResetEnvMap();

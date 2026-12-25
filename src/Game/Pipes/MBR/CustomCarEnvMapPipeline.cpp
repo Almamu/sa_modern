@@ -22,6 +22,7 @@
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
 
 #include "../../RwStuff/VisibilityPlugins.h"
+#include "../VehicleShinePS2.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too, or
 // PC's own Direct3D values: the specular light's colours and range, the
@@ -577,6 +578,266 @@ static bool CalculateEnvMapTransScale(RpAtomic *pAtomic,
   return true;
 }
 
+// PS2 Visuals (#5791): the PS2's car shine, a mesh's environment map and
+// specular map each an additive pass after it (VehicleShinePS2.h), drawn here
+// through a vertex shader that works their texture coordinates out as the PS2's
+// VU1 does: D3D9's fixed function can't add the second texture coordinates to
+// the normal's, nor reflect the light. The pixels are fixed function: the
+// texture times the vertex colour, doubled (D3DTOP_MODULATE2X: the PS2's
+// colour goes to almost 2), added to the frame.
+
+/* fxc 10.1 (the Windows 10 SDK's) /T vs_2_0 /O3 of:
+     float4x4 transform : register(c0);
+     float4 rowU : register(c4);
+     float4 rowV : register(c5);
+     float4 rowW : register(c6);
+     float4 shine : register(c7);
+     float4 fog : register(c8);
+     struct Out {
+       float4 position : POSITION;
+       float4 colour : COLOR0;
+       float2 st : TEXCOORD0;
+       float fog : FOG;
+     };
+     Out main(float4 position : POSITION, float3 normal : NORMAL) {
+       Out o;
+       o.position = mul(position, transform);
+       float3 N = float3(dot(normal, rowU.xyz), dot(normal, rowV.xyz),
+   dot(normal, rowW.xyz)); float3 L = float3(rowU.w, rowV.w, rowW.w); float3 R =
+   L - 2.0 * dot(N, L) * N; float2 env = float2(dot(float4(normal, 1.0), rowU),
+   dot(float4(normal, 1.0), rowV)); o.st = lerp(env, 0.5 + 0.5 * R.xy, shine.y);
+       float lit = lerp(1.0, R.z < 0.0 ? 1.0 : 0.0, shine.y);
+       o.colour = float4(shine.xxx * lit, 1.0);
+       o.fog = saturate((fog.x - o.position.w) * fog.y);
+       return o;
+     }
+   for the environment map from the normal alone, and the specular map: c0-c3
+   the world, view and projection matrix's columns, c4-c6 the pass's u, v and w
+   (VehicleShinePS2Pass), c7 its colour / 2 and 1 for the specular map, c8 the
+   fog's end and 1 / (end - start), for D3D9's vertex fog (table fog takes the
+   depth itself) */
+static const RwUInt32 ShineVertexShaderCode[] = {
+    0xfffe0200, 0x0043fffe, 0x42415443, 0x0000001c, 0x000000df, 0xfffe0200,
+    0x00000006, 0x0000001c, 0x00008100, 0x000000d8, 0x00000094, 0x00080002,
+    0x00220001, 0x00000098, 0x00000000, 0x000000a8, 0x00040002, 0x00120001,
+    0x00000098, 0x00000000, 0x000000ad, 0x00050002, 0x00160001, 0x00000098,
+    0x00000000, 0x000000b2, 0x00060002, 0x001a0001, 0x00000098, 0x00000000,
+    0x000000b7, 0x00070002, 0x001e0001, 0x00000098, 0x00000000, 0x000000bd,
+    0x00000002, 0x00020004, 0x000000c8, 0x00000000, 0x00676f66, 0x00030001,
+    0x00040001, 0x00000001, 0x00000000, 0x55776f72, 0x776f7200, 0x6f720056,
+    0x73005777, 0x656e6968, 0x61727400, 0x6f66736e, 0xab006d72, 0x00030003,
+    0x00040004, 0x00000001, 0x00000000, 0x325f7376, 0x4d00305f, 0x6f726369,
+    0x74666f73, 0x29522820, 0x534c4820, 0x6853204c, 0x72656461, 0x6d6f4320,
+    0x656c6970, 0x30312072, 0xab00312e, 0x05000051, 0xa00f0009, 0x3f800000,
+    0x00000000, 0x3f000000, 0xbf800000, 0x0200001f, 0x80000000, 0x900f0000,
+    0x0200001f, 0x80000003, 0x900f0001, 0x03000009, 0xc0010000, 0x90e40000,
+    0xa0e40000, 0x03000009, 0xc0020000, 0x90e40000, 0xa0e40001, 0x03000009,
+    0xc0040000, 0x90e40000, 0xa0e40002, 0x03000008, 0x80010000, 0x90e40001,
+    0xa0e40004, 0x03000008, 0x80020000, 0x90e40001, 0xa0e40005, 0x03000008,
+    0x80040000, 0x90e40001, 0xa0e40006, 0x02000001, 0x80010001, 0xa0ff0004,
+    0x02000001, 0x80020001, 0xa0ff0005, 0x02000001, 0x80040001, 0xa0ff0006,
+    0x03000008, 0x80080000, 0x80e40000, 0x80e40001, 0x03000002, 0x80080000,
+    0x80ff0000, 0x80ff0000, 0x04000004, 0x80070000, 0x80ff0000, 0x81e40000,
+    0x80e40001, 0x04000004, 0x80030000, 0x80e40000, 0xa0aa0009, 0xa0aa0009,
+    0x0300000c, 0x80040000, 0x80aa0000, 0xa0550009, 0x03000002, 0x80040000,
+    0x80aa0000, 0xa0ff0009, 0x02000001, 0x80010001, 0xa0000009, 0x04000004,
+    0x80040000, 0xa0550007, 0x80aa0000, 0x80000001, 0x03000005, 0xd0070000,
+    0x80aa0000, 0xa0000007, 0x04000004, 0x800f0001, 0x90240001, 0xa0400009,
+    0xa0150009, 0x03000009, 0x80010002, 0x80e40001, 0xa0e40004, 0x03000009,
+    0x80020002, 0x80e40001, 0xa0e40005, 0x03000002, 0x80030000, 0x80e40000,
+    0x81e40002, 0x04000004, 0xe0030000, 0xa0550007, 0x80e40000, 0x80e40002,
+    0x03000009, 0x80010000, 0x90e40000, 0xa0e40003, 0x03000002, 0x80020000,
+    0x81000000, 0xa0000008, 0x02000001, 0xc0080000, 0x80000000, 0x03000005,
+    0x80010000, 0x80550000, 0xa0550008, 0x0300000b, 0x80010000, 0x80000000,
+    0xa0550009, 0x0300000a, 0xc00f0001, 0x80000000, 0xa0000009, 0x02000001,
+    0xd0080000, 0xa0000009, 0x0000ffff,
+};
+
+/* fxc 10.1 /T vs_2_0 /O3 of:
+     float4x4 transform : register(c0);
+     float4 rowU : register(c4);
+     float4 rowV : register(c5);
+     float4 rowW : register(c6);
+     float4 shine : register(c7);
+     float4 fog : register(c8);
+     struct Out {
+       float4 position : POSITION;
+       float4 colour : COLOR0;
+       float2 st : TEXCOORD0;
+       float fog : FOG;
+     };
+     Out main(float4 position : POSITION, float3 normal : NORMAL, float2 uv2 :
+   TEXCOORD1) { Out o; o.position = mul(position, transform); o.st =
+   float2(dot(float4(normal, 1.0), rowU) + dot(uv2, rowW.xy),
+                     dot(float4(normal, 1.0), rowV) + dot(uv2, rowW.zw));
+       o.colour = float4(shine.xxx, 1.0);
+       o.fog = saturate((fog.x - o.position.w) * fog.y);
+       return o;
+     }
+   for the second environment map, from the normal and the second texture
+   coordinates (the vertex declaration has them: rpGEOMETRYTEXTURED2) */
+static const RwUInt32 Shine2VertexShaderCode[] = {
+    0xfffe0200, 0x0043fffe, 0x42415443, 0x0000001c, 0x000000df, 0xfffe0200,
+    0x00000006, 0x0000001c, 0x00008100, 0x000000d8, 0x00000094, 0x00080002,
+    0x00220001, 0x00000098, 0x00000000, 0x000000a8, 0x00040002, 0x00120001,
+    0x00000098, 0x00000000, 0x000000ad, 0x00050002, 0x00160001, 0x00000098,
+    0x00000000, 0x000000b2, 0x00060002, 0x001a0001, 0x00000098, 0x00000000,
+    0x000000b7, 0x00070002, 0x001e0001, 0x00000098, 0x00000000, 0x000000bd,
+    0x00000002, 0x00020004, 0x000000c8, 0x00000000, 0x00676f66, 0x00030001,
+    0x00040001, 0x00000001, 0x00000000, 0x55776f72, 0x776f7200, 0x6f720056,
+    0x73005777, 0x656e6968, 0x61727400, 0x6f66736e, 0xab006d72, 0x00030003,
+    0x00040004, 0x00000001, 0x00000000, 0x325f7376, 0x4d00305f, 0x6f726369,
+    0x74666f73, 0x29522820, 0x534c4820, 0x6853204c, 0x72656461, 0x6d6f4320,
+    0x656c6970, 0x30312072, 0xab00312e, 0x05000051, 0xa00f0009, 0x3f800000,
+    0x00000000, 0x00000000, 0x00000000, 0x0200001f, 0x80000000, 0x900f0000,
+    0x0200001f, 0x80000003, 0x900f0001, 0x0200001f, 0x80010005, 0x900f0002,
+    0x03000009, 0xc0010000, 0x90e40000, 0xa0e40000, 0x03000009, 0xc0020000,
+    0x90e40000, 0xa0e40001, 0x03000009, 0xc0040000, 0x90e40000, 0xa0e40002,
+    0x04000004, 0x800f0000, 0x90240001, 0xa0400009, 0xa0150009, 0x03000009,
+    0x80010001, 0x80e40000, 0xa0e40004, 0x03000009, 0x80010000, 0x80e40000,
+    0xa0e40005, 0x03000005, 0x800f0002, 0x90440002, 0xa0e40006, 0x03000002,
+    0x80060000, 0x80f40002, 0x80e00002, 0x03000002, 0xe0010000, 0x80550000,
+    0x80000001, 0x03000002, 0xe0020000, 0x80aa0000, 0x80000000, 0x03000009,
+    0x80010000, 0x90e40000, 0xa0e40003, 0x03000002, 0x80020000, 0x81000000,
+    0xa0000008, 0x02000001, 0xc0080000, 0x80000000, 0x03000005, 0x80010000,
+    0x80550000, 0xa0550008, 0x0300000b, 0x80010000, 0x80000000, 0xa0550009,
+    0x0300000a, 0xc00f0001, 0x80000000, 0xa0000009, 0x02000001, 0x80030000,
+    0xa0e40009, 0x04000004, 0xd00f0000, 0xa0000007, 0x80400000, 0x80150000,
+    0x0000ffff,
+};
+
+static void *ShineVertexShader = NULL;
+static void *Shine2VertexShader = NULL;
+static RwBool ShineVertexShadersFailed = FALSE; /* the device takes no vs_2_0 */
+
+static void DestroyShineVertexShaders() {
+  if (ShineVertexShader)
+    RwD3D9DeleteVertexShader(ShineVertexShader);
+  if (Shine2VertexShader)
+    RwD3D9DeleteVertexShader(Shine2VertexShader);
+  ShineVertexShader = NULL;
+  Shine2VertexShader = NULL;
+  ShineVertexShadersFailed = FALSE;
+}
+
+static void DrawShinePS2(RxD3D9ResEntryHeader *resEntryHeader,
+                         RxD3D9InstanceData *instancedData, RpAtomic *atomic,
+                         RwUInt32 geometryFlags) {
+  VehicleShinePS2Pass passes[2];
+  RwInt32 numPasses = CVehicleShinePS2::GetPasses(
+      atomic, instancedData->material,
+      (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
+  if (numPasses == 0)
+    return;
+
+  if (!ShineVertexShader && !ShineVertexShadersFailed) {
+    if (!RwD3D9CreateVertexShader(ShineVertexShaderCode, &ShineVertexShader) ||
+        !RwD3D9CreateVertexShader(Shine2VertexShaderCode,
+                                  &Shine2VertexShader)) {
+      DestroyShineVertexShaders();
+      ShineVertexShadersFailed = TRUE;
+    }
+  }
+  if (ShineVertexShadersFailed)
+    return;
+
+  // the vertices as the fixed function places them: world, view, projection
+  D3DMATRIX world, view, projection, worldView, transform;
+  RwD3D9GetTransform(D3DTS_WORLD, &world);
+  RwD3D9GetTransform(D3DTS_VIEW, &view);
+  RwD3D9GetTransform(D3DTS_PROJECTION, &projection);
+  for (RwInt32 r = 0; r < 4; r++) {
+    for (RwInt32 c = 0; c < 4; c++) {
+      worldView.m[r][c] =
+          world.m[r][0] * view.m[0][c] + world.m[r][1] * view.m[1][c] +
+          world.m[r][2] * view.m[2][c] + world.m[r][3] * view.m[3][c];
+    }
+  }
+  for (RwInt32 r = 0; r < 4; r++) {
+    for (RwInt32 c = 0; c < 4; c++) {
+      transform.m[r][c] = worldView.m[r][0] * projection.m[0][c] +
+                          worldView.m[r][1] * projection.m[1][c] +
+                          worldView.m[r][2] * projection.m[2][c] +
+                          worldView.m[r][3] * projection.m[3][c];
+    }
+  }
+  float constants[9][4];
+  for (RwInt32 c = 0; c < 4; c++) {
+    for (RwInt32 r = 0; r < 4; r++)
+      constants[c][r] = transform.m[r][c];
+  }
+  RwUInt32 fogStart, fogEnd;
+  RwD3D9GetRenderState(D3DRS_FOGSTART, &fogStart);
+  RwD3D9GetRenderState(D3DRS_FOGEND, &fogEnd);
+  float start, end;
+  memcpy(&start, &fogStart, sizeof(start));
+  memcpy(&end, &fogEnd, sizeof(end));
+  constants[8][0] = end;
+  constants[8][1] = end > start ? 1.0f / (end - start) : 0.0f;
+  constants[8][2] = 0.0f;
+  constants[8][3] = 0.0f;
+
+  // added (ALPHA_2's Cs * FIX + Cd), fogged to black (the pass's FOGCOL 0),
+  // depth tested where the mesh is (ZTST GEQUAL: the PS2's z grows nearer) and
+  // not written
+  void *vertexAlpha, *srcBlend, *destBlend, *zWrite, *fogColour;
+  RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE, &vertexAlpha);
+  RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
+  RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
+  RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
+  RwRenderStateGet(rwRENDERSTATEFOGCOLOR, &fogColour);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, (void *)0);
+
+  RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
+  RwD3D9SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+  RwD3D9SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+  RwD3D9SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+  RwD3D9SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+  RwD3D9SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+  _rwD3D9SetPixelShader(NULL);
+
+  for (RwInt32 i = 0; i < numPasses; i++) {
+    const VehicleShinePS2Pass &pass = passes[i];
+    for (RwInt32 c = 0; c < 4; c++) {
+      constants[4][c] = pass.u[c];
+      constants[5][c] = pass.v[c];
+      constants[6][c] = pass.w[c];
+    }
+    constants[7][0] = pass.colour * 0.5f;
+    constants[7][1] = pass.specular ? 1.0f : 0.0f;
+    constants[7][2] = 0.0f;
+    constants[7][3] = 0.0f;
+
+    RwD3D9SetTexture(pass.texture, 0);
+    _rwD3D9SetVertexShader(pass.texCoords1 ? Shine2VertexShader
+                                           : ShineVertexShader);
+    RwD3D9SetVertexShaderConstant(0, constants, 9);
+
+    if (resEntryHeader->indexBuffer != NULL)
+      _rwD3D9DrawIndexedPrimitive(
+          resEntryHeader->primType, instancedData->baseIndex, 0,
+          instancedData->numVertices, instancedData->startIndex,
+          instancedData->numPrimitives);
+    else
+      _rwD3D9DrawPrimitive(resEntryHeader->primType, instancedData->baseIndex,
+                           instancedData->numPrimitives);
+  }
+
+  _rwD3D9SetVertexShader(NULL);
+  RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+  RwD3D9SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+  RwD3D9SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, vertexAlpha);
+  RwRenderStateSet(rwRENDERSTATESRCBLEND, srcBlend);
+  RwRenderStateSet(rwRENDERSTATEDESTBLEND, destBlend);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, zWrite);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, fogColour);
+}
+
 // Fix from SilentPatch (MIT, by Silent): CustomPipeRenderCB's specular light is
 // device light 8, past every light RenderWare numbers for the world (the sun
 // and the six extra directionals, 0-6). PC used 1, the index RenderWare had
@@ -613,6 +874,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   const bool bScorched = (CVisibilityPlugins::GetAtomicId(atomic) &
                           VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES) &&
                          !(RpLightGetFlags(pDirect) & rpLIGHTLIGHTATOMICS);
+
+  const bool bShinePS2 = CVehicleShinePS2::IsOn() != FALSE;
 
   _rwD3D9EnableClippingIfNeeded(atomic, type);
 
@@ -662,6 +925,13 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;
     if (bScorched)
       bSpecMap = false;
+    // PS2 Visuals (#5791): the mesh is drawn with neither, and the PS2's
+    // passes follow it (DrawShinePS2)
+    if (bShinePS2) {
+      bEnvMap1 = false;
+      bEnvMap2 = false;
+      bSpecMap = false;
+    }
 
     if (bSpecMap && lighting) {
       CustomSpecMapPipeMaterialData *pSpecMatData =
@@ -809,6 +1079,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
 
       D3D9RenderPreLit(resEntryHeader, instancedData, flags,
                        instancedData->material->texture);
+      if (bShinePS2 && lighting)
+        DrawShinePS2(resEntryHeader, instancedData, atomic, geometryFlags);
     } else {
       D3D9RenderNotLit(resEntryHeader, instancedData);
     }
@@ -881,6 +1153,8 @@ RwBool CCustomCarEnvMapPipeline::CreatePipe() {
 }
 
 void CCustomCarEnvMapPipeline::DestroyPipe() {
+  DestroyShineVertexShaders();
+
   delete m_gEnvMapPipeMatDataPool;
   m_gEnvMapPipeMatDataPool = NULL;
 

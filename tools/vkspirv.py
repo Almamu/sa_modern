@@ -97,13 +97,20 @@ def reachable():
        DETAILTEXTURE, WATER and GAMMA (no setter), TEXCOORDFIXED (RwHackNoCompressedTexCoords stays 1: every texture
        coordinate is a float) and TEXCOORDPROJECTED (every one has two components);
      - the pipeline's (PIPELINES): the bone weights, matfx's env maps and UV transform, the cars' specular light and env
-       maps, the buildings' env map (PCENVMAP);
+       maps, the buildings' env map (PCENVMAP); and PS2 Visuals' car effect passes (both env map bits), always unlit and
+       untextured;
      - the scene's, with any pipeline: the texture (or none), the alpha test, the fog, the lighting: unlit (with
        PCMATERIALCOLOR or not: _rxOpenGLRenderMeshPC sets it only unlit), or lit with the vertex colour, or with it as
        the emissive or the ambient term (COLORMATERIAL, COLORMATERIALAMBIENT), under 0 to 7 directional lights
        (ReevaluateLightingFlags; the game has pDirect and pExtraDirectionals[6]);
      - NEUTRAL's flags left out (no source reads them)."""
     out = set()
+    # PS2 Visuals' car effect passes (#5791, PCENVMAP | PCENVMAP2: RQShader.h's SHADERFLAG_PS2SHINE): drawn unlit and
+    # untextured with the global colour (glue/rwmbr_custompipes.cpp's PortPipeDrawMeshShinePS2), under the scene's
+    # alpha test and fog
+    for alpha in (0, ALPHATEST):
+        for fog in (0, FOG):
+            out.add(PCENVMAP | PCENVMAP2 | VERTEXCOLOR | alpha | fog)
     for pipeline in PIPELINES:
         for texture in (0, TEXTURE):
             for alpha in (0, ALPHATEST):
