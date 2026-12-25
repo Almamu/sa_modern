@@ -1041,11 +1041,11 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
       if (pBike->m_aRatioHistory[0] == BILLS_EXTENSION_LIMIT &&
           pBike->m_aRatioHistory[1] == BILLS_EXTENSION_LIMIT &&
           nBikeFrontWheelCounter == 0) {
-        // wheelie. PC's precedence: the crash test binds to wheel 3 only, so
-        // with wheel 2 down a crash doesn't end it (#5898)
-        if (pBike->m_aRatioHistory[2] < BILLS_EXTENSION_LIMIT ||
-            (pBike->m_aRatioHistory[3] < BILLS_EXTENSION_LIMIT &&
-             pBike->GetDamageImpulseMagnitude() == 0.0f)) {
+        // wheelie. PC's && bound to wheel 3 only, so with wheel 2 down a
+        // crash didn't end it (#5898): a crash ends it whichever wheel is down
+        if ((pBike->m_aRatioHistory[2] < BILLS_EXTENSION_LIMIT ||
+             pBike->m_aRatioHistory[3] < BILLS_EXTENSION_LIMIT) &&
+            pBike->GetDamageImpulseMagnitude() == 0.0f) {
           nBikeRearWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
           fBikeRearWheelDist += pBike->m_fTrueDistanceTravelled;
           nTempBufferCounter =
@@ -1079,10 +1079,10 @@ void CPlayerInfo::Process(Int32 PlayerNumber) {
         nTempBufferCounter = 0;
       } else if (pBike->m_aRatioHistory[2] == BILLS_EXTENSION_LIMIT &&
                  pBike->m_aRatioHistory[3] == BILLS_EXTENSION_LIMIT) {
-        // stoppie, with the wheelie's precedence (#5898)
-        if (pBike->m_aRatioHistory[0] < BILLS_EXTENSION_LIMIT ||
-            (pBike->m_aRatioHistory[1] < BILLS_EXTENSION_LIMIT &&
-             pBike->GetDamageImpulseMagnitude() == 0.0f)) {
+        // stoppie: PC's && bound to wheel 1 only, as the wheelie's (#5898)
+        if ((pBike->m_aRatioHistory[0] < BILLS_EXTENSION_LIMIT ||
+             pBike->m_aRatioHistory[1] < BILLS_EXTENSION_LIMIT) &&
+            pBike->GetDamageImpulseMagnitude() == 0.0f) {
           nBikeFrontWheelCounter += CTimer::GetTimeElapsedInMilliseconds();
           fBikeFrontWheelDist += pBike->m_fTrueDistanceTravelled;
           nTempBufferCounter =
