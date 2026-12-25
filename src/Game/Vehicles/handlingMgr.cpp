@@ -152,7 +152,7 @@ void cHandlingDataMgr::ConvertDataToGameUnits(tHandlingData *pHand) {
   do {
     if (!(fSpeed > 0.0f))
       break;
-    fSpeed -= 0.01;
+    fSpeed = (float)(fSpeed - 0.01); // in double, as PC's
     fThrust = pHand->Transmission.m_fEngineAcceleration * (1.0 - 5.0 / 6.0);
 
     if (pHand->fDragCoeff < 0.01f)

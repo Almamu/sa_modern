@@ -13521,7 +13521,7 @@ void CCamera::CamControl() {
         WellBufferMe(PedTargetCloseHeightOffset,
                      &(Cams[ActiveCam].m_fCloseInPedHeightOffset),
                      &(Cams[ActiveCam].m_fCloseInPedHeightOffsetSpeed), 0.1f,
-                     0.025, false);
+                     0.025f, false);
 
         CAttributeZone *pZoneLikeAGarage = NULL;
         if (CCullZones::CamStairsForPlayer()) {
@@ -15057,7 +15057,7 @@ void CCamera::Process() {
   CDraw::SetNearClipZ(RwCameraGetNearClipPlane(m_pRwCamera));
   CDraw::SetFarClipZ(RwCameraGetFarClipPlane(m_pRwCamera));
 
-  if (m_bJustInitalised == true || m_bJust_Switched == true) {
+  if (m_bJustInitalised || m_bJust_Switched) {
     m_PreviousCameraPosition.x = m_cameraMatrix.tx;
     m_PreviousCameraPosition.y = m_cameraMatrix.ty;
     m_PreviousCameraPosition.z = m_cameraMatrix.tz;

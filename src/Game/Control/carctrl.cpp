@@ -985,7 +985,7 @@ void CCarCtrl::GenerateOneRandomCar() {
     UInt32 Density;
     Density = MIN(ThePaths.FindNodePointer(FromNode)->Density,
                   ThePaths.FindNodePointer(ToNode)->Density);
-    if ((CGeneral::GetRandomNumber() & PF_MAX_DENSITY) <= Density) {
+    if ((UInt32)(CGeneral::GetRandomNumber() & PF_MAX_DENSITY) <= Density) {
       if (ThePaths.FindNodePointer(FromNode)->WaterNode) {
         bIsBoat = true;
         if (CarRating == CARRATING_COPS) {
