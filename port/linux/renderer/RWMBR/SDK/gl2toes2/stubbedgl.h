@@ -40,7 +40,7 @@ using GLvoid = void;
 #define GL_ALPHA_TEST 0x0BC0
 #define GL_COLOR_MATERIAL 0x0B57
 #define GL_NORMALIZE 0x0BA1
-#define GL_FRONT_AND_BACK 0x0404
+#define GL_FRONT_AND_BACK 0x0408
 #define GL_AMBIENT 0x1200
 #define GL_DIFFUSE 0x1201
 #define GL_POSITION 0x1203
