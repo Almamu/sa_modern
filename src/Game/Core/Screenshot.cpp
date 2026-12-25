@@ -304,7 +304,7 @@ void *WriterThread(void *data)
     remove(shot->path);
   }
   delete shot;
-  return nullptr;
+  return 0; // a DWORD on Windows, a void * elsewhere
 }
 
 } // namespace
