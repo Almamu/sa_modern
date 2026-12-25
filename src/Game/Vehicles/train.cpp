@@ -246,7 +246,7 @@ void CTrain::PreRender() {
 
 void CTrain::Render() { CVehicle::Render(); }
 
-void CTrain::ReadAndInterpretTrackFile(char *pFileName,
+void CTrain::ReadAndInterpretTrackFile(const char *pFileName,
                                        CTrainNode **ppTrackNodes,
                                        Int32 *pNumTrackNodes,
                                        float *pTotalLengthOfTrack,

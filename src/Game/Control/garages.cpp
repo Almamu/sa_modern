@@ -1862,7 +1862,7 @@ void CGarage::BuildRotatedDoorMatrix(CEntity *pDoor, float RotationAmount) {
 // and the cracked exe (deps/game/gta_sa.exe) starts this function with a jmp
 // into .HOODLUM, so it is one of the moved ones: the inlined strcmp's first
 // `cmp al, bl` is 38 D8 here, where cl gives 3A C3: nothing else differs
-void CGarages::TriggerMessage(char *pMessageID, Int16 NumberInString,
+void CGarages::TriggerMessage(const char *pMessageID, Int16 NumberInString,
                               UInt16 Duration, Int16 NumberInString2) {
   // PC: `now >= MessageStartTime && now <= MessageEndTime`, as PrintMessages
   // (#4427)

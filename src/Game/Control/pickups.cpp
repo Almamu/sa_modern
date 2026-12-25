@@ -1882,7 +1882,7 @@ Int32 CPickup::FindTextIndexForString(char *pString) {
   return 0;
 }
 
-char *CPickup::FindStringForTextIndex(Int32 TextIndex) {
+const char *CPickup::FindStringForTextIndex(Int32 TextIndex) {
   switch (TextIndex) {
   case 1:
     return "PROP_3";

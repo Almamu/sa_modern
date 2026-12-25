@@ -1613,7 +1613,7 @@ bool CTheScripts::CheckScriptVersion(int32 nFileID, char *strFileName) {
 }
 
 bool CTheScripts::CheckStreamedScriptVersion(RwStream *pStream,
-                                             char *strFileName) {
+                                             const char *strFileName) {
   return true;
 }
 
