@@ -720,13 +720,12 @@ static void DestroyShineVertexShaders() {
   ShineVertexShadersFailed = FALSE;
 }
 
-static void DrawShinePS2(RxD3D9ResEntryHeader *resEntryHeader,
-                         RxD3D9InstanceData *instancedData, RpAtomic *atomic,
-                         RwUInt32 geometryFlags) {
-  VehicleShinePS2Pass passes[2];
-  RwInt32 numPasses = CVehicleShinePS2::GetPasses(
-      atomic, instancedData->material,
-      (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
+// the passes' draw, also the buildings' PS2 environment map pass
+// (CustomBuildingPipeline.cpp's D3D9RenderBuildingPS2, #5791)
+void D3D9DrawShinePassesPS2(RxD3D9ResEntryHeader *resEntryHeader,
+                            RxD3D9InstanceData *instancedData,
+                            const VehicleShinePS2Pass *passes,
+                            RwInt32 numPasses) {
   if (numPasses == 0)
     return;
 
@@ -836,6 +835,16 @@ static void DrawShinePS2(RxD3D9ResEntryHeader *resEntryHeader,
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, destBlend);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, zWrite);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR, fogColour);
+}
+
+static void DrawShinePS2(RxD3D9ResEntryHeader *resEntryHeader,
+                         RxD3D9InstanceData *instancedData, RpAtomic *atomic,
+                         RwUInt32 geometryFlags) {
+  VehicleShinePS2Pass passes[2];
+  RwInt32 numPasses = CVehicleShinePS2::GetPasses(
+      atomic, instancedData->material,
+      (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
+  D3D9DrawShinePassesPS2(resEntryHeader, instancedData, passes, numPasses);
 }
 
 // Fix from SilentPatch (MIT, by Silent): CustomPipeRenderCB's specular light is

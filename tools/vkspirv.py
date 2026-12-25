@@ -77,6 +77,7 @@ PCENVMAP2 = 0x10000000
 PCSPECULAR = 0x20000000
 PCMATERIALCOLOR = 0x40000000
 COLORMATERIALAMBIENT = 0x80000000
+PS2BUILDING = 0x4000000  # GAMMA's bit (RQShader.h's SHADERFLAG_PS2BUILDING)
 # flags no source reads (RQES2ShaderBuilder.cpp tests neither): they only say how the vertices come, so a set and the
 # set without them have the same two shaders
 NEUTRAL = GLOBALCOLOR | BYTENORMALS
@@ -94,11 +95,11 @@ def reachable():
     sets each flag (#4728):
      - never set on PC: ALPHAMODULATE, ENVMAP, REFLECTION, RENDERSPHERE, COLOR2 (nothing calls their emu_ setters),
        BACKLIGHT (GetMobileEffectSetting() is 0), CAMERANORMALS (rwRASTERCAMERANORMALS is 0), ENHANCEDDETAIL,
-       DETAILTEXTURE, WATER and GAMMA (no setter), TEXCOORDFIXED (RwHackNoCompressedTexCoords stays 1: every texture
+       DETAILTEXTURE and WATER (no setter), TEXCOORDFIXED (RwHackNoCompressedTexCoords stays 1: every texture
        coordinate is a float) and TEXCOORDPROJECTED (every one has two components);
      - the pipeline's (PIPELINES): the bone weights, matfx's env maps and UV transform, the cars' specular light and env
        maps, the buildings' env map (PCENVMAP); and PS2 Visuals' car effect passes (both env map bits), always unlit and
-       untextured;
+       untextured; and its building colour (GAMMA's bit), unlit;
      - the scene's, with any pipeline: the texture (or none), the alpha test, the fog, the lighting: unlit (with
        PCMATERIALCOLOR or not: _rxOpenGLRenderMeshPC sets it only unlit), or lit with the vertex colour, or with it as
        the emissive or the ambient term (COLORMATERIAL, COLORMATERIALAMBIENT), under 0 to 7 directional lights
@@ -111,6 +112,14 @@ def reachable():
     for alpha in (0, ALPHATEST):
         for fog in (0, FOG):
             out.add(PCENVMAP | PCENVMAP2 | VERTEXCOLOR | alpha | fog)
+    # PS2 Visuals' building colour (#5791, SHADERFLAG_PS2BUILDING): unlit with the vertex colour
+    # (glue/rwmbr_custompipes.cpp's PortPipeDrawMeshPS2Building), with a texture or none and the UV transform or none,
+    # under the scene's alpha test and fog
+    for texture in (0, TEXTURE):
+        for uv in (0, TEXMATRIX):
+            for alpha in (0, ALPHATEST):
+                for fog in (0, FOG):
+                    out.add(PS2BUILDING | VERTEXCOLOR | texture | uv | alpha | fog)
     for pipeline in PIPELINES:
         for texture in (0, TEXTURE):
             for alpha in (0, ALPHATEST):

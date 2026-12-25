@@ -288,7 +288,8 @@ void EmuShader::Select(bool isNewSelection) {
   }
 
   // PC: PC's custom pipelines' (ImplPCPipes.cpp)
-  if (programFlags & (SHADERFLAG_PCENVMAPS | SHADERFLAG_PCSPECULAR))
+  if (programFlags &
+      (SHADERFLAG_PCENVMAPS | SHADERFLAG_PCSPECULAR | SHADERFLAG_PS2BUILDING))
     emu_PCApplyShaderConstants(shader, programFlags);
 
   if (programFlags & SHADERFLAG_ALPHAMODULATE) {
