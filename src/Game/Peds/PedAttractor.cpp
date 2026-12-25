@@ -208,6 +208,8 @@ void CPedAttractor::ComputeAttractHeading(const int iSlot,
         CGeneral::GetRadianAngleBetweenPoints(vDir.x, vDir.y, 0.0f, 0.0f);
     if (iSlot != 0)
       fAttractHeading += ComputeDeltaHeading();
+  } else {
+    fAttractHeading = 0.0f; // no effect (an attractor always has one)
   }
 }
 

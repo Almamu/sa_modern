@@ -64,24 +64,26 @@
 // CIPLFileBinaryHeader has pointers, so it's read into one field by field, as
 // Android's arm64 build does (its CIPLFileBinaryHeaderSerialize)
 static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo, const UInt8 *pFile) {
-  void **ppOffsets = &pTo->pMultiBuildings;
-  UInt32 Offset;
-  Int32 i;
-
   memcpy(pTo, pFile, 12 * sizeof(int16));
   pFile += 12 * sizeof(int16);
-  memcpy(&Offset, pFile, sizeof(Offset));
-  pTo->pObjectInstances = (CFileObjectInstance *)(u_native)Offset;
-  for (i = 0; i < 7; i++) {
-    memcpy(&Offset, pFile + (1 + i) * sizeof(Offset), sizeof(Offset));
-    ppOffsets[i] = (void *)(u_native)Offset;
-  }
-  memcpy(&Offset, pFile + 8 * sizeof(Offset), sizeof(Offset));
-  pTo->pCarGenerators = (CFileCarGenerator *)(u_native)Offset;
-  for (i = 0; i < 3; i++) {
-    memcpy(&Offset, pFile + (9 + i) * sizeof(Offset), sizeof(Offset));
-    (&pTo->pStuntJumps)[i] = (void *)(u_native)Offset;
-  }
+  // the twelve offsets, in the header's order
+  auto OffsetAt = [pFile](Int32 i) {
+    UInt32 Offset;
+    memcpy(&Offset, pFile + i * sizeof(Offset), sizeof(Offset));
+    return (u_native)Offset;
+  };
+  pTo->pObjectInstances = (CFileObjectInstance *)OffsetAt(0);
+  pTo->pMultiBuildings = (void *)OffsetAt(1);
+  pTo->pZones = (void *)OffsetAt(2);
+  pTo->pCullZones = (void *)OffsetAt(3);
+  pTo->pOcclusionVolumes = (void *)OffsetAt(4);
+  pTo->pEntryExits = (void *)OffsetAt(5);
+  pTo->pGarages = (void *)OffsetAt(6);
+  pTo->pPickups = (void *)OffsetAt(7);
+  pTo->pCarGenerators = (CFileCarGenerator *)OffsetAt(8);
+  pTo->pStuntJumps = (void *)OffsetAt(9);
+  pTo->pTimeCyclesMods = (void *)OffsetAt(10);
+  pTo->pPaths = (void *)OffsetAt(11);
 }
 
 // Android's definitions, with ppEntityIndexArray ahead of numEntityIndexArrays:
@@ -286,7 +288,7 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
             &p_Header->pObjectInstances[i], NULL);
         pEntity->SetIplIndex(index);
 
-        if (pEntity->GetLodIndex() != -1) {
+        if (pEntity->GetLodIndex() != -1 && pEntityArray) {
           CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
           pEntity->SetLod(pLod);
           pLod->AddLodChild();
@@ -324,7 +326,7 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
             pEntity->SetIplIndex(index);
 
-            if (pEntity->GetLodIndex() != -1) {
+            if (pEntity->GetLodIndex() != -1 && pEntityArray) {
               CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
               pEntity->SetLod(pLod);
               pLod->AddLodChild();
@@ -385,7 +387,7 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
             &p_Header->pObjectInstances[i], NULL);
         pEntity->SetIplIndex(index);
 
-        if (pEntity->GetLodIndex() != -1) {
+        if (pEntity->GetLodIndex() != -1 && pEntityArray) {
           CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
           pEntity->SetLod(pLod);
           pLod->AddLodChild();
@@ -426,7 +428,7 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
             pEntity->SetIplIndex(index);
 
-            if (pEntity->GetLodIndex() != -1) {
+            if (pEntity->GetLodIndex() != -1 && pEntityArray) {
               CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
               pEntity->SetLod(pLod);
               pLod->AddLodChild();

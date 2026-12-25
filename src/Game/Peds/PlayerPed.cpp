@@ -1628,10 +1628,8 @@ bool CPlayerPed::FindNextWeaponLockOnTarget(CEntity *pOldTarget,
   }
 
   CPedPool &pool = CPools::GetPedPool();
-  // not initialised, where Android's is NULL: with an empty ped pool the
-  // original passes pOldTarget, which shares its register, to the object and
-  // vehicle loops' TargetWeaponRangeMultiplier
-  CPed *pPed;
+  // the ped pool is never empty, so the loops below get its last slot read
+  CPed *pPed = NULL;
   int32 i = pool.GetSize();
   while (i--) {
     pPed = pool.GetSlot(i);
