@@ -241,18 +241,15 @@ void CEntity::CreateEffects() {
         CGeneral::SetRandomSeed(day + (s_native)this);
       }
 
-      int32 eeIndex = CEntryExitManager::AddOne(
+      CEntryExitManager::AddOne(
           posn.x, posn.y, posn.z, ee.prot + RADTODEG(GetHeading()), ee.wx,
           ee.wy, 0.0f, spawn.x, spawn.y, spawn.z,
           ee.spawnrot + RADTODEG(GetHeading()), ee.areacode,
           ee.flags + (ee.extraFlags << 8), ee.extracol, ee.openTime,
           ee.shutTime, 0, ee.cTitle);
-
-      if (eeIndex != -1) {
-        CEntryExit *pEE = CEntryExitManager::GetEntryExit(eeIndex);
-        if (pEE->pLink && !(pEE->pLink->flags & EEFLAG_ENABLED))
-          pEE->flags &= ~EEFLAG_ENABLED;
-      }
+      // PC then switched the new door off if the pair it had linked to was
+      // off. A door links only to an enabled pair now (LinkEntryExit, #5900),
+      // so that test could no longer pass
       break;
     }
     case ET_ESCALATOR: {
