@@ -2877,7 +2877,17 @@ void CTaskSimpleFight::LoadMeleeData() {
 // ascending order ahead of every case (a byte-indexed table for these four), so
 // PC's text isn't mobile's switch (docs/symptoms 2026-11-21-0448)
 uint8 CTaskSimpleFight::GetHitLevel(const char *pString) {
-  if (pString[0] == 'H')
+  // the long levels first. PC compared the first character with the
+  // multi-character constants 'HL', 'LL' and 'GL' after the single letters, so
+  // "HL" read as H and MHIT_LEVEL_HIGH_LONG, MHIT_LEVEL_LOW_LONG and
+  // MHIT_LEVEL_GROUND_LONG were never returned (#5901)
+  if (!strcmp(pString, "HL"))
+    return MHIT_LEVEL_HIGH_LONG;
+  else if (!strcmp(pString, "LL"))
+    return MHIT_LEVEL_LOW_LONG;
+  else if (!strcmp(pString, "GL"))
+    return MHIT_LEVEL_GROUND_LONG;
+  else if (pString[0] == 'H')
     return MHIT_LEVEL_HIGH;
   else if (pString[0] == 'L')
     return MHIT_LEVEL_LOW;
@@ -2885,10 +2895,6 @@ uint8 CTaskSimpleFight::GetHitLevel(const char *pString) {
     return MHIT_LEVEL_GROUND;
   else if (pString[0] == 'B')
     return MHIT_LEVEL_BEHIND;
-  // PC then compared the first character with the multi-character constants
-  // 'HL', 'LL' and 'GL', which a char never equals (and "HL" already reads as
-  // H above): MHIT_LEVEL_HIGH_LONG, MHIT_LEVEL_LOW_LONG and
-  // MHIT_LEVEL_GROUND_LONG are never returned (#5901)
 
   return MHIT_LEVEL_NUM;
 }
