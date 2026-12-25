@@ -350,10 +350,14 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
           AddScriptToList(&CTheScripts::pIdleScripts);
           ShutdownThisScript();
 
-          CEventAttractor event(pNearestEffect, pNearestEntity, true);
-          event.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_USE_EFFECT);
-          pPed->GetPedIntelligence()->AddEvent(event, true);
-          pPed->GetPedIntelligence()->SetEffectInUse(pNearestEffect);
+          // only for a ped (iPedID -1 searched from a point: PC sent the
+          // event through NULL)
+          if (pPed) {
+            CEventAttractor event(pNearestEffect, pNearestEntity, true);
+            event.SetResponseTaskType(CTaskTypes::TASK_COMPLEX_USE_EFFECT);
+            pPed->GetPedIntelligence()->AddEvent(event, true);
+            pPed->GetPedIntelligence()->SetEffectInUse(pNearestEffect);
+          }
           return 1;
         }
         pTask = new CTaskComplexUseEffect(pNearestEffect, pNearestEntity);

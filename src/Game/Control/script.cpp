@@ -828,7 +828,7 @@ void CRunningScript::ReadTextLabelFromScript(Char *pStringToFill,
   UInt16 ArrayBaseAddress;
   Int32 ArrayIndex;
   Int16 LengthOfString;
-  UInt8 CharLoop;
+  Int32 CharLoop;
   Int32 *pLocalVariable;
 
   ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
@@ -1086,6 +1086,9 @@ void CRunningScript::ReadParametersForNewlyStartedScript(
   Int32 ArrayIndex;
   Int32 *pLocalVariable;
 
+  // pNewScript is never NULL: START_NEW_SCRIPT and its kin wait while all the
+  // scripts run (CTheScripts::AllScriptsRunning), so there's an idle one
+  // NOLINTBEGIN(clang-analyzer-core.NullDereference)
   ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
   while (ArgType != ARGLIST_END) {
     switch (ArgType) {
@@ -1125,18 +1128,17 @@ void CRunningScript::ReadParametersForNewlyStartedScript(
     pLocals++;
     ArgType = CTheScripts::ReadInt8FromScript(PCPointer);
   }
+  // NOLINTEND(clang-analyzer-core.NullDereference)
 }
 
 // PC counts the active and idle scripts here and prints nothing
 void CTheScripts::PrintListSizes() {}
 
-// Equivalent: the protection rewrote the original: reading the uninitialised
-// VarIndex is `mov ax, [esp]` with no displacement there, where cl writes
-// [esp+0], and the byte it saved is filled with junk after the `ret`.
-// Everything else is the same.
 UInt16 CRunningScript::GetIndexOfGlobalVariable() {
   Int8 ArgType;
-  UInt16 VarIndex;
+  // 0 for an argument that is neither a global nor a global array element,
+  // which the script compiler never writes here (PC returned it unset)
+  UInt16 VarIndex = 0;
   UInt16 ArrayBaseAddress;
   Int32 ArrayIndex;
 
@@ -3605,24 +3607,27 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
           }
         }
         CTheScripts::StoreVehicleIndex = NewStoreVehicleIndex;
-        switch (pVehicle->GetVehicleCreatedBy()) {
-        case RANDOM_VEHICLE:
-          pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE);
-          CTheScripts::StoreVehicleWasRandom = TRUE;
-          CTheScripts::MissionCleanUp.AddEntityToList(
-              CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
-          break;
-        case PARKED_VEHICLE:
-          pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE);
-          CTheScripts::StoreVehicleWasRandom = TRUE;
-          CTheScripts::MissionCleanUp.AddEntityToList(
-              CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
-          break;
-        case MISSION_VEHICLE:
-        case PERMANENT_VEHICLE:
-          CTheScripts::StoreVehicleWasRandom = FALSE;
-          break;
-        }
+        // a char on foot has no car to store: PC (and Android) read its
+        // creator through NULL
+        if (pVehicle)
+          switch (pVehicle->GetVehicleCreatedBy()) {
+          case RANDOM_VEHICLE:
+            pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE);
+            CTheScripts::StoreVehicleWasRandom = TRUE;
+            CTheScripts::MissionCleanUp.AddEntityToList(
+                CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
+            break;
+          case PARKED_VEHICLE:
+            pVehicle->SetVehicleCreatedBy(MISSION_VEHICLE);
+            CTheScripts::StoreVehicleWasRandom = TRUE;
+            CTheScripts::MissionCleanUp.AddEntityToList(
+                CTheScripts::StoreVehicleIndex, CLEANUP_CAR);
+            break;
+          case MISSION_VEHICLE:
+          case PERMANENT_VEHICLE:
+            CTheScripts::StoreVehicleWasRandom = FALSE;
+            break;
+          }
       }
     }
     ScriptParams[0] = CTheScripts::StoreVehicleIndex;

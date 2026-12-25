@@ -2019,7 +2019,7 @@ void CMenuManager::DrawQuitGameScreen() {
 }
 
 void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
-  int x_pos;
+  int x_pos = 0; // (set by each column below)
   uint32 NumOptions = 0;
   int OptionToDisplay;
   int CurrentYPos = StartingYPos;
@@ -2685,7 +2685,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
   int OptionProcessing = 0;
   int CurrentYPos = StretchY(StartingYPos);
   char *ControllerActionText;
-  uint8 NumOptions;
+  uint8 NumOptions = 0; // (0 for a screen of no actions: it was unset)
 
   // rows of ControllerActionsAvailableOnFoot/InCar to list: with mouse and
   // keyboard (m_ControlMethod 0) the on-foot screen stops before the last six
@@ -2972,6 +2972,8 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
     }
 
     if (ListSelection == OptionProcessing && !bOppositeScreen) {
+      // the menu's sizes are set by every screen's switch above
+      // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
       Int16 TopBox = StartingYPos + ListSelection * NewLineSize + 1;
 
       CSprite2d::DrawRect(CRect(StretchX(260.0f), StretchY(TopBox),
@@ -3069,6 +3071,8 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
 
     OptionProcessing++;
 
+    // the menu's sizes are set by every screen's switch above
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     CurrentYPos = StretchY(StartingYPos + OptionProcessing * NewLineSize);
   }
 }
@@ -3140,6 +3144,8 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption,
       LastPressed = GETTIMEINMILLISECONDS();
 
       if (ListSelection == 0)
+        // the menu's sizes are set by every screen's switch above
+        // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
         ListSelection = max_list_items - 1;
       else if (ListSelection > 0)
         ListSelection--;
@@ -3164,6 +3170,8 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption,
       key_pressed[MENU_KEY_DOWN] = true;
       LastPressed = GETTIMEINMILLISECONDS();
 
+      // the menu's sizes are set by every screen's switch above
+      // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
       if (ListSelection == max_list_items - 1)
         ListSelection = 0;
       else if (ListSelection < max_list_items - 1)
@@ -3320,9 +3328,13 @@ void CMenuManager::DrawControllerSetupScreen() {
     break;
   }
 
-  for (uint8 i = 0; i < max_action; i++) {
+  // the menu's sizes are set by every screen's switch above
+  // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
+  for (int i = 0; i < max_action; i++) {
     if (!m_EditingControlOptions && MousePosX > StretchX(20.0f) &&
         MousePosX < StretchX(600.0f) &&
+        // the menu's sizes are set by every screen's switch above
+        // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
         MousePosY > StretchY(ypos * NewLineSize + REDEFINE_LIST_Y) &&
         MousePosY <
             StretchY(ypos * NewLineSize + NewLineSize + REDEFINE_LIST_Y)) {
@@ -3354,14 +3366,20 @@ void CMenuManager::DrawControllerSetupScreen() {
 
     switch (RedefiningControls) {
     case REDEFINE_FOOT:
-      CFont::PrintString(StretchX(40.0f),
-                         StretchY(ypos * NewLineSize + REDEFINE_LIST_Y),
-                         ControllerList[ControllerActionsAvailableOnFoot[i]]);
+      CFont::PrintString(
+          StretchX(40.0f),
+          // the menu's sizes are set by every screen's switch above
+          // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
+          StretchY(ypos * NewLineSize + REDEFINE_LIST_Y),
+          ControllerList[ControllerActionsAvailableOnFoot[i]]);
       break;
     case REDEFINE_CAR:
-      CFont::PrintString(StretchX(40.0f),
-                         StretchY(ypos * NewLineSize + REDEFINE_LIST_Y),
-                         ControllerList[ControllerActionsAvailableInCar[i]]);
+      CFont::PrintString(
+          StretchX(40.0f),
+          // the menu's sizes are set by every screen's switch above
+          // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
+          StretchY(ypos * NewLineSize + REDEFINE_LIST_Y),
+          ControllerList[ControllerActionsAvailableInCar[i]]);
       break;
     }
 

@@ -14,6 +14,8 @@ public:
     this->y = y;
   }
   CVector2D(const CVector &v) {
+    // reported for callers' vectors the analyzer can't follow
+    // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.Assign)
     x = v.x;
     y = v.y;
   }

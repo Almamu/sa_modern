@@ -356,6 +356,8 @@ static rpGeometryList *GeometryListInitialize(rpGeometryList *geomList,
 
     if (!GeometryListFindGeometry(geomList, geom, NULL)) {
       _rpGeometryAddRef(geom);
+      /* the list pointer is the previous entry's next */
+      // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
       *fppCur = geom;
       fppCur++;
       geomList->numGeoms++;

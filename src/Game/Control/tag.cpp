@@ -174,6 +174,10 @@ CEntity *CTagManager::GetNearestTag(const CVector &posn) {
     }
   }
 
+  // no tags: PC read before ms_tagDesc (nothing calls this)
+  if (nearestTag < 0)
+    return NULL;
+
   return ms_tagDesc[nearestTag].m_pEntity;
 }
 

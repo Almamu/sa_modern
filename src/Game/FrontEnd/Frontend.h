@@ -729,7 +729,7 @@ public:
   void CalculateMapLimits(float *pTop, float *pBottom, float *pLeft,
                           float *pRight);
   void DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount,
-                  CRGBA colour, uint8 swirls, bool8 background);
+                  const CRGBA &colour, uint8 swirls, bool8 background);
   void DrawFrontEnd();
   void Process();
   void UnloadTextures();

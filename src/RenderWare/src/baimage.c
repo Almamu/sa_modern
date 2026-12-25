@@ -940,6 +940,8 @@ RwImage *RwImageCopy(RwImage *destImage, const RwImage *sourceImage) {
     }
   }
 
+  /* the gamma copy's image is the one made above */
+  // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
   destImage->flags &= ~rwIMAGEGAMMACORRECTED;
   destImage->flags |= sourceImage->flags & rwIMAGEGAMMACORRECTED;
 

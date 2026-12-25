@@ -2038,7 +2038,9 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(
     }
   }
 
-  Int16 RandomSoundID[PED_SPEECH_MAX_PHRASE_TRIES][2];
+  // zeroed: the loop below fills the entries the choice reads (the lookups'
+  // ranges are never empty), which the analyzer can't follow through Int16
+  Int16 RandomSoundID[PED_SPEECH_MAX_PHRASE_TRIES][2] = {};
   Int16 nFirstTry =
       CAEAudioUtility::GetRandomNumberInRange(0, LastID - FirstID);
   Int16 nMaxTries = MIN(LastID + 1 - FirstID, PED_SPEECH_MAX_PHRASE_TRIES);

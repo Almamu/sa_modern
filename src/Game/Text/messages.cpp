@@ -532,6 +532,8 @@ void CMessages::InsertStringInString(char *pBigString, char *pSmallString) {
   CharLoop = 0;
   NewCharLoop = 0;
   while (NewCharLoop < TotalLength) {
+    // the string ends with a terminator before TotalLength
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (pBigString[CharLoop] == '~' && pBigString[CharLoop + 1] == 'a' &&
         pBigString[CharLoop + 2] == '~') {
       CharLoop += 3;

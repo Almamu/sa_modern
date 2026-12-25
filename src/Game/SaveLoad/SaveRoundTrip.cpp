@@ -197,7 +197,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   int32 size = (int32)ftell(file);
   fseek(file, 0, SEEK_SET);
   uint8 *pSave = new uint8[size > 0 ? size : 1];
-  int32 got = (int32)fread(pSave, 1, size, file);
+  int32 got = size > 0 ? (int32)fread(pSave, 1, size, file) : 0;
   fclose(file);
   UInt32 sum = 0;
   for (int32 i = 0; i < size - SAVE_CHECKSUM_SIZE; i++)
