@@ -402,8 +402,10 @@ void CEntryExitManager::DeleteOne(int32 index) {
   mp_poolEntryExits->Delete(pEntryExit);
 }
 
-int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint8 flagsSet,
-                                           uint8 flagsClear) {
+// the flag masks are 16 bits, as Android's: PC's were bytes, which cut
+// EEFLAG_ENABLED (0x4000) to 0 (#5900)
+int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint16 flagsSet,
+                                           uint16 flagsClear) {
   int32 i = mp_poolEntryExits->GetSize();
 
   while (i--) {
@@ -418,9 +420,10 @@ int32 CEntryExitManager::GetEntryExitIndex(const char *pName, uint8 flagsSet,
 }
 
 void CEntryExitManager::LinkEntryExit(CEntryExit *pEntryExit) {
-  // PC passes EEFLAG_ENABLED (0x4000) as the uint8 flagsSet, which cuts it to
-  // 0: any entry exit of that name will do, enabled or not (#5900)
-  int32 index = GetEntryExitIndex(pEntryExit->cTitle, 0, EEFLAG_LINK_TO_PAIR);
+  // an enabled entry exit of that name. PC's byte mask cut EEFLAG_ENABLED to 0,
+  // so it took the first of that name, enabled or not (#5900)
+  int32 index = GetEntryExitIndex(pEntryExit->cTitle, EEFLAG_ENABLED,
+                                  EEFLAG_LINK_TO_PAIR);
   CEntryExit *pOtherEE;
 
   if (index != -1) {
