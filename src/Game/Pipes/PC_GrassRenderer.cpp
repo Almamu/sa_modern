@@ -246,7 +246,7 @@ CPPTriPlantBuffer::CPPTriPlantBuffer() {
   m_currentIndex = 0;
   SetPlantModelsSet(PPPLANTBUF_MODEL_SET0);
   for (int32 i = 0; i < NUM_PPPLANTBUF_MODEL_SETS; i++)
-    m_pPlantModelsTab[i] = NULL;
+    m_pPlantModelsTab[i] = nullptr;
 }
 
 CPPTriPlantBuffer::~CPPTriPlantBuffer() {}
@@ -269,13 +269,14 @@ void CPPTriPlantBuffer::Flush() {
       plantModels = m_pPlantModelsTab[PPPLANTBUF_MODEL_SET3];
       break;
     default:
-      plantModels = NULL;
+      plantModels = nullptr;
       break;
     }
 
     const uint32 nextSeed = CGeneral::GetRandomNumber();
 
-    CGrassRenderer::DrawTriPlants(m_Buffer, m_currentIndex, plantModels, NULL);
+    CGrassRenderer::DrawTriPlants(m_Buffer, m_currentIndex, plantModels,
+                                  nullptr);
     m_currentIndex = 0;
 
     CGeneral::SetRandomSeed(nextSeed);
@@ -316,7 +317,7 @@ bool8 CPPTriPlantBuffer::SetPlantModelsTab(uint32 index,
 
 RpAtomic **CPPTriPlantBuffer::GetPlantModelsTab(uint32 index) {
   if (index >= NUM_PPPLANTBUF_MODEL_SETS)
-    return NULL;
+    return nullptr;
 
   RpAtomic **plantModels = m_pPlantModelsTab[index];
   return plantModels;

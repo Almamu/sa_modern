@@ -147,7 +147,7 @@ const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot) {
       "FEC_RSP", "FEC_RTS", "FEC_HRN", "FEC_SUB", "FEC_CMR", "FEC_JMP",
       "FEC_SPN", "FEC_HND", "FEC_TAR", "FEC_CRO", "FEC_ANS", "FEC_PDW",
       "FEC_TFL", "FEC_TFR", "FEC_TFU", "FEC_TFD", "FEC_LBA", "FEC_VML",
-      "FEC_LOL", "FEC_LOR", "FEC_LDU", "FEC_LUD", NULL,      NULL,
+      "FEC_LOL", "FEC_LOR", "FEC_LDU", "FEC_LUD", nullptr,   nullptr,
       "FEC_CEN",
   };
   if (!bOnFoot) {
@@ -160,7 +160,8 @@ const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot) {
       return "FEC_TSK";
     }
   }
-  return Action >= 0 && Action < NUM_OF_CLASSIC_ACTIONS ? Keys[Action] : NULL;
+  return Action >= 0 && Action < NUM_OF_CLASSIC_ACTIONS ? Keys[Action]
+                                                        : nullptr;
 }
 
 // The binding behind a row of Controller Setup's lists (a CONT_* row, not an
@@ -357,7 +358,7 @@ void CMenuManager::DisplayNoCDScreen() {
 
     if (CPad::GetPad(0)->GetEscapeJustDown()) {
       ExitToOS = true;
-      RsEventHandler(rsQUITAPP, NULL);
+      RsEventHandler(rsQUITAPP, nullptr);
     }
   }
 }
@@ -1252,7 +1253,7 @@ static const struct {
   const char
       *pText; // the same in every language, so written as it is; Off is FEM_OFF
 } AntiAliasingEntries[] = {
-    {1, false, NULL},      {1, true, "FXAA"},     {2, false, "MSAA 2X"},
+    {1, false, nullptr},   {1, true, "FXAA"},     {2, false, "MSAA 2X"},
     {4, false, "MSAA 4X"}, {8, false, "MSAA 8X"}, {4, true, "MSAA 4X + FXAA"},
 };
 #define NUM_ANTIALIASING_ENTRIES                                               \
@@ -2015,7 +2016,7 @@ void CMenuManager::DrawQuitGameScreen() {
 
   SaveSettings();
 
-  RsEventHandler(rsQUITAPP, NULL);
+  RsEventHandler(rsQUITAPP, nullptr);
 }
 
 void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
@@ -2203,7 +2204,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
       ControlsManager.SetControllerKeyAssociatedWithAction(
           (e_ControllerAction)Action, JoyButtonJustClicked, ArrayToEnter);
 
-    pControlEdit = NULL;
+    pControlEdit = nullptr;
     m_EditingControlOptions = false;
     m_KeyPressedCode = -1;
     m_bJustEnteredOption = false;
@@ -2211,7 +2212,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
     SaveSettings();
   } else if (EscapeKeyPressed) {
     m_DeleteAllNextDefine = false;
-    pControlEdit = NULL;
+    pControlEdit = nullptr;
     m_EditingControlOptions = false;
     m_KeyPressedCode = -1;
     m_bJustEnteredOption = false;
@@ -2237,7 +2238,7 @@ void CMenuManager::SaveStatsToFile() {
   else
     MissionName = TheText.Get("ITBEG");
 
-  fid = InUserFolder ? fopen("stats.html", "w") : NULL;
+  fid = InUserFolder ? fopen("stats.html", "w") : nullptr;
 
   if (fid) {
     // the text is UTF-8 (#5865)
@@ -2651,7 +2652,7 @@ bool8 CMenuManager::CheckRedefineControlInput() {
           JustExitedRedefine = true;
         }
       } else {
-        pControlEdit = NULL;
+        pControlEdit = nullptr;
         m_EditingControlOptions = false;
         m_KeyPressedCode = -1;
         m_bJustEnteredOption = false;
@@ -3271,7 +3272,7 @@ void CMenuManager::DrawControllerSetupScreen() {
   ControllerList[CONT_1RST_PERSON_LOOK_DN] = TheText.Get("FEC_LUD");
   ControllerList[CONT_1RST_PERSON_LOOK_UP] = TheText.Get("FEC_LDU");
   ControllerList[CONT_CAM_CENTRE] = TheText.Get("FEC_CEN");
-  ControllerList[NUM_OF_CLASSIC_ACTIONS] = NULL;
+  ControllerList[NUM_OF_CLASSIC_ACTIONS] = nullptr;
 
   CFont::SetFontStyle(FO_FONT_STYLE_BANK);
   CFont::SetScale(StretchX(0.9f), StretchY(1.7f));

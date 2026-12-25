@@ -7,12 +7,12 @@
 // subscripts of the rotations' temporaries (tmp and mat, each explained where
 // it's declared), and 0 and 1 for the unit matrix
 
-CMatrix::CMatrix(const CMatrix &m) : m_pRwMat(NULL), m_owner(false) {
+CMatrix::CMatrix(const CMatrix &m) : m_pRwMat(nullptr), m_owner(false) {
   *this = m;
 }
 
 CMatrix::CMatrix(RwMatrix *pRwMat, bool owner) {
-  m_pRwMat = NULL;
+  m_pRwMat = nullptr;
   Attach(pRwMat, owner);
 }
 
@@ -40,7 +40,7 @@ void CMatrix::AttachRW(RwMatrix *pRwMat, bool owner) {
 void CMatrix::Detach() {
   if (m_pRwMat && m_owner)
     RwMatrixDestroy(m_pRwMat);
-  m_pRwMat = NULL;
+  m_pRwMat = nullptr;
 }
 
 void CMatrix::UpdateMatrix(RwMatrix *pMatrix) {

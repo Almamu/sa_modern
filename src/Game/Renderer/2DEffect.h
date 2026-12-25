@@ -407,22 +407,22 @@ inline void C2dEffect::Shutdown() {
   if (m_type == ET_LIGHT) {
     if (attr.l.m_pCoronaTex) {
       RwTextureDestroy(attr.l.m_pCoronaTex);
-      attr.l.m_pCoronaTex = NULL;
+      attr.l.m_pCoronaTex = nullptr;
     }
 
     if (attr.l.m_pShadowTex) {
       RwTextureDestroy(attr.l.m_pShadowTex);
-      attr.l.m_pShadowTex = NULL;
+      attr.l.m_pShadowTex = nullptr;
     }
   } else if (m_type == ET_ROADSIGN) {
     if (attr.rs.textTabPtr) {
       CMemoryMgr::Free(attr.rs.textTabPtr);
-      attr.rs.textTabPtr = NULL;
+      attr.rs.textTabPtr = nullptr;
     }
 
     if (attr.rs.m_rsAtomic) {
       DESTROYATOMIC(attr.rs.m_rsAtomic);
-      attr.rs.m_rsAtomic = NULL;
+      attr.rs.m_rsAtomic = nullptr;
     }
   }
 }

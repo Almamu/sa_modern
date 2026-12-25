@@ -1,6 +1,6 @@
 #pragma once
 
-typedef enum {
+using tComponentGroup = enum {
   CG_BUMPER,
   CG_WHEEL,
   CG_DOOR,
@@ -9,9 +9,9 @@ typedef enum {
   CG_PANEL,
   CG_ENGINE,
   CG_MAX,
-} tComponentGroup;
+};
 
-typedef enum {
+using tComponent = enum {
   CT_ENGINE,
   CT_WHEEL_FRONT_LEFT,
   CT_WHEEL_FRONT_RIGHT,
@@ -31,4 +31,4 @@ typedef enum {
   CT_PANEL_FRONT_BUMPER,
   CT_PANEL_REAR_BUMPER,
   CT_MAX,
-} tComponent;
+};

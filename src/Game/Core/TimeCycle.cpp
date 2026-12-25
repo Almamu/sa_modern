@@ -384,14 +384,14 @@ void CTimeCycle::AddOne(CBox &bBox, Int16 farClip, Int32 index,
 void CTimeCycle::FindTimeCycleBox(CVector vec, CTimeCycleBox **ppCurrentTCB,
                                   float *pBoxStrength, bool bLOD, bool bFarClip,
                                   CTimeCycleBox *pAlreadyFoundBox) {
-  *ppCurrentTCB = NULL;
+  *ppCurrentTCB = nullptr;
   *pBoxStrength = 0.0f;
 
   for (Int32 i = 0; i < m_NumBoxes; i++) {
     CTimeCycleBox *pTestTCBox = &m_aBoxes[i];
 
     // the original tests the box's address (cmp r0, #0 at the top of the loop)
-    if (pTestTCBox == NULL)
+    if (pTestTCBox == nullptr)
       continue;
     if (bLOD && pTestTCBox->m_lodMult == 32.0f)
       continue;
@@ -538,9 +538,10 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
   int16 extraWeather;
   int32 extraSample;
 
-  FindTimeCycleBox(Coors, &currentTCBLOD, &BoxStrengthLOD, true, false, NULL);
+  FindTimeCycleBox(Coors, &currentTCBLOD, &BoxStrengthLOD, true, false,
+                   nullptr);
   FindTimeCycleBox(Coors, &currentTCBFarClip[0], &BoxStrengthFarClip[0], false,
-                   true, NULL);
+                   true, nullptr);
   if (currentTCBFarClip[0]) {
     FindTimeCycleBox(Coors, &currentTCBFarClip[1], &BoxStrengthFarClip[1],
                      false, true, currentTCBFarClip[0]);
@@ -558,9 +559,9 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
       }
     }
   } else
-    currentTCBFarClip[1] = NULL;
+    currentTCBFarClip[1] = nullptr;
 
-  FindTimeCycleBox(Coors, &currentTCB, &BoxStrength, false, false, NULL);
+  FindTimeCycleBox(Coors, &currentTCB, &BoxStrength, false, false, nullptr);
 
   // the hours first, as libGTASA's line 732 has them (the hours' convert at :26
   // before the first add at :55, then the minutes and seconds): r15c gives

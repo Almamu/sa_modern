@@ -137,8 +137,8 @@
 // to bCarIsBeingCreated at 9690cc: class K, #3296), then the header constants.
 // Nothing on PC reads gpTestCar, gpPhysicsCar, MiamiViceCycle or
 // LastTimeMiamiViceGenerated, but the original has them
-CAutomobile *gpTestCar = NULL;
-CAutomobile *gpPhysicsCar = NULL;
+CAutomobile *gpTestCar = nullptr;
+CAutomobile *gpPhysicsCar = nullptr;
 
 float CCarCtrl::CarDensityMultiplier = 1.0f;
 int32 CCarCtrl::NumRandomCars = 0;
@@ -357,7 +357,7 @@ void CCarCtrl::Init() {
   CountDownToCarsAtStart = 2;
 
   for (C = 0; C < NUM_CARS_TO_KEEP; C++) {
-    apCarsToKeep[C] = NULL;
+    apCarsToKeep[C] = nullptr;
   }
 
   for (C = 0; C < NUM_LOADED_GANG_CAR_GROUPS; C++) {
@@ -385,7 +385,7 @@ void CCarCtrl::ReInit() {
   CountDownToCarsAtStart = 2;
 
   for (C = 0; C < NUM_CARS_TO_KEEP; C++) {
-    apCarsToKeep[C] = NULL;
+    apCarsToKeep[C] = nullptr;
   }
 
   for (C = 0; C < NUM_LOADED_GANG_CAR_GROUPS; C++) {
@@ -1005,7 +1005,7 @@ void CCarCtrl::GenerateOneRandomCar() {
       Int16 Num;
       CWorld::FindObjectsKindaColliding(
           Result, bIsBoat ? CAR_GEN_BOAT_CLEAR_RADIUS : CAR_GEN_CLEAR_RADIUS,
-          true, &Num, 2, NULL, false, true, true, false, false);
+          true, &Num, 2, nullptr, false, true, true, false, false);
       if (Num == 0) {
         CLinkAddress TempNewLink;
         for (Link = 0;
@@ -1041,7 +1041,7 @@ void CCarCtrl::GenerateOneRandomCar() {
 
         if (TempLanesOurWay != 0) {
           if (CPopCycle::m_pCurrZone) {
-            CZoneInfo *pZoneInfo = CTheZones::GetZoneInfo(&Result, NULL);
+            CZoneInfo *pZoneInfo = CTheZones::GetZoneInfo(&Result, nullptr);
             Int32 ZoneType = pZoneInfo->ZonePopulationType;
             switch (ZoneType) {
             case POPCYCLE_ZONE_GOLF_CLUB:
@@ -1456,7 +1456,7 @@ void CCarCtrl::GenerateOneRandomCar() {
           if (bIsBoat) {
             float WaterZ;
             if (!CWaterLevel::GetWaterLevel(SetCoors.x, SetCoors.y, SetCoors.z,
-                                            &WaterZ, true, NULL)) {
+                                            &WaterZ, true, nullptr)) {
               delete pNewVehicle;
               return;
             } else {
@@ -1465,12 +1465,13 @@ void CCarCtrl::GenerateOneRandomCar() {
           } else {
             if (CWorld::ProcessVerticalLine(
                     SetCoors, CAR_GROUND_PROBE_HEIGHT, TestColPoint, TestEntity,
-                    true, false, false, false, true, false, NULL)) {
+                    true, false, false, false, true, false, nullptr)) {
               ClosestZ = TestColPoint.m_vecPosition.z;
             }
-            if (CWorld::ProcessVerticalLine(
-                    SetCoors, -CAR_GROUND_PROBE_HEIGHT, TestColPoint,
-                    TestEntity, true, false, false, false, true, false, NULL)) {
+            if (CWorld::ProcessVerticalLine(SetCoors, -CAR_GROUND_PROBE_HEIGHT,
+                                            TestColPoint, TestEntity, true,
+                                            false, false, false, true, false,
+                                            nullptr)) {
               if (ABS(TestColPoint.m_vecPosition.z - SetCoors.z) <
                   ABS(ClosestZ - SetCoors.z)) {
                 ClosestZ = TestColPoint.m_vecPosition.z;
@@ -1563,7 +1564,7 @@ void CCarCtrl::GenerateOneRandomCar() {
               pNewVehicle->GetPosition(),
               CModelInfo::GetColModel(pNewVehicle->GetModelIndex())
                   .GetBoundRadius(),
-              true, &Num, 2, NULL, false, true, true, false, false);
+              true, &Num, 2, nullptr, false, true, true, false, false);
           if (Num != 0 ||
               !(RelSpeed.x * RelCoors.x + RelSpeed.y * RelCoors.y < 0.0f)) {
             delete pNewVehicle;
@@ -2111,7 +2112,7 @@ void CCarCtrl::RemoveCarsIfThePoolGetsFull() {
       int32 i;
       CVehicle *pVehicle;
       float NearestDist = 10000000.0f, Dist;
-      CVehicle *pNearestVehicle = NULL;
+      CVehicle *pNearestVehicle = nullptr;
 
       for (i = pool.GetSize(); i--;) {
         pVehicle = pool.GetSlot(i);
@@ -4048,9 +4049,9 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle,
     if (IsAnyoneParking())
       return false;
 
-    CWorld::FindObjectsKindaColliding(pCandidateNode->GetCoors(),
-                                      PARKING_CLEAR_RADIUS, true, &Num, 2, NULL,
-                                      false, true, false, false, false);
+    CWorld::FindObjectsKindaColliding(
+        pCandidateNode->GetCoors(), PARKING_CLEAR_RADIUS, true, &Num, 2,
+        nullptr, false, true, false, false, false);
     if (Num)
       return false;
     return true;
@@ -4081,9 +4082,9 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle,
     if (IsAnyoneParking())
       return false;
 
-    CWorld::FindObjectsKindaColliding(pCandidateNode->GetCoors(),
-                                      PARKING_CLEAR_RADIUS, true, &Num, 2, NULL,
-                                      false, true, false, false, false);
+    CWorld::FindObjectsKindaColliding(
+        pCandidateNode->GetCoors(), PARKING_CLEAR_RADIUS, true, &Num, 2,
+        nullptr, false, true, false, false, false);
     if (Num)
       return false;
     return true;
@@ -4633,7 +4634,7 @@ bool CCarCtrl::PickNextNodeToChaseCar(CVehicle *pVehicle, float CarX,
   ThePaths.DoPathSearch(
       PFGRAPH_CARS, ThePaths.FindNodePointer(CurrNode)->GetCoors(), CurrNode,
       CVector(CarX, CarY, CarZ), NodeList, &NodesGiven, 2, &Dist,
-      NodeSearchDist, NULL, PF_HUGE_DIST, false, EmptyNodeAddress,
+      NodeSearchDist, nullptr, PF_HUGE_DIST, false, EmptyNodeAddress,
       pVehicle->GetModelIndex() == MODEL_VORTEX, false);
 
   if (CWeather::WeatherRegion == WEATHERREGION_DEFAULT ||
@@ -4826,7 +4827,7 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle *pVehicle) {
         PFGRAPH_CARS, pVehicle->GetPosition(), pVehicle->AutoPilot.NewNode,
         pVehicle->AutoPilot.TargetCoors, pVehicle->AutoPilot.aPathNodeList,
         &pVehicle->AutoPilot.NumPathNodes,
-        CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, PF_HUGE_DIST, NULL,
+        CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, nullptr, PF_HUGE_DIST, nullptr,
         PF_HUGE_DIST, pVehicle->AutoPilot.bDontGoAgainstTraffic,
         EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);
     if (pVehicle->AutoPilot.NumPathNodes < 2)
@@ -5352,7 +5353,7 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle) {
     return;
 
   SwitchBetweenPhysicsAndGhost(pVehicle);
-  pVehicle->AutoPilot.pObstructingEntity = NULL;
+  pVehicle->AutoPilot.pObstructingEntity = nullptr;
 
   switch (pVehicle->AutoPilot.Mission) {
   case CAutoPilot::MISSION_RAMCAR_FARAWAY:
@@ -5834,7 +5835,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
   case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE:
   case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE:
     SteerAICarWithPhysicsHeadingForTarget(
-        pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
+        pVehicle, nullptr, pVehicle->AutoPilot.TargetCoors.x,
         pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal,
         pHandBrake);
     break;
@@ -5899,14 +5900,14 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_1:
     SteerAICarWithPhysicsHeadingForTarget(
-        pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
+        pVehicle, nullptr, pVehicle->AutoPilot.TargetCoors.x,
         pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal, pBrakePedal,
         pHandBrake);
     break;
   case CAutoPilot::MISSION_SLOWLY_DRIVE_TOWARDS_PLAYER_2:
-    SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, FindPlayerCoors().x,
-                                          FindPlayerCoors().y, pSteerAngle,
-                                          pGasPedal, pBrakePedal, pHandBrake);
+    SteerAICarWithPhysicsHeadingForTarget(
+        pVehicle, nullptr, FindPlayerCoors().x, FindPlayerCoors().y,
+        pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
     break;
   case CAutoPilot::MISSION_BLOCKPLAYER_FORWARDANDBACK:
     SteerAICarBlockingPlayerForwardAndBack(pVehicle, pSteerAngle, pGasPedal,
@@ -6021,7 +6022,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
       if (pVehicle->RandomSeed & 1)
         Perp = -Perp;
       TargetCoors += Perp;
-      SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, TargetCoors.x,
+      SteerAICarWithPhysicsHeadingForTarget(pVehicle, nullptr, TargetCoors.x,
                                             TargetCoors.y, pSteerAngle,
                                             pGasPedal, pBrakePedal, pHandBrake);
     }
@@ -6175,7 +6176,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
         pVehicle->AutoPilot.Mission =
             CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
+            pVehicle, nullptr, pVehicle->AutoPilot.TargetCoors.x,
             pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
             pBrakePedal, pHandBrake);
         return;
@@ -6183,7 +6184,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
         pVehicle->AutoPilot.Mission =
             CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE_ACCURATE;
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
+            pVehicle, nullptr, pVehicle->AutoPilot.TargetCoors.x,
             pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
             pBrakePedal, pHandBrake);
         return;
@@ -6191,35 +6192,35 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
         pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_CLOSE;
         TargetCoors = FindPlayerCoors();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       case CAutoPilot::MISSION_APPROACHPLAYER_FARAWAY:
         pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_APPROACHPLAYER_CLOSE;
         TargetCoors = FindPlayerCoors();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       case CAutoPilot::MISSION_RAMPLAYER_FARAWAY:
         pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMPLAYER_CLOSE;
         TargetCoors = FindPlayerCoors();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       case CAutoPilot::MISSION_RAMCAR_FARAWAY:
         pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_RAMCAR_CLOSE;
         TargetCoors = pVehicle->AutoPilot.pTargetEntity->GetPosition();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       case CAutoPilot::MISSION_BLOCKCAR_FARAWAY:
         pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKCAR_CLOSE;
         TargetCoors = pVehicle->AutoPilot.pTargetEntity->GetPosition();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       case CAutoPilot::MISSION_ESCORT_LEFT_FARAWAY:
@@ -6231,7 +6232,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
                                        CAutoPilot::MISSION_ESCORT_LEFT);
         TargetCoors = pVehicle->AutoPilot.pTargetEntity->GetPosition();
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, TargetCoors.x, TargetCoors.y, pSteerAngle,
+            pVehicle, nullptr, TargetCoors.x, TargetCoors.y, pSteerAngle,
             pGasPedal, pBrakePedal, pHandBrake);
         return;
       }
@@ -6305,7 +6306,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
       pVehicle->AutoPilot.DrivingMode ==
           CAutoPilot::DRIVINGMODE_AVOIDCARS_STOPFORPEDS_OBEYLIGHTS) {
     TargetOrientation = FindAngleToWeaveThroughTraffic(
-        pVehicle, NULL, TargetOrientation, CarOrientation, 1.0f);
+        pVehicle, nullptr, TargetOrientation, CarOrientation, 1.0f);
   }
 
   AngleDiff = TargetOrientation - CarOrientation;
@@ -6523,8 +6524,8 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
           PFGRAPH_CARS, pVehicle->GetPosition(), pVehicle->AutoPilot.NewNode,
           pVehicle->AutoPilot.TargetCoors, pVehicle->AutoPilot.aPathNodeList,
           &pVehicle->AutoPilot.NumPathNodes,
-          CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, PF_HUGE_DIST, NULL,
-          PF_HUGE_DIST, pVehicle->AutoPilot.bDontGoAgainstTraffic,
+          CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, nullptr, PF_HUGE_DIST,
+          nullptr, PF_HUGE_DIST, pVehicle->AutoPilot.bDontGoAgainstTraffic,
           EmptyNodeAddress, pVehicle->GetModelIndex() == MODEL_VORTEX, false);
 
       if (pVehicle->AutoPilot.NumPathNodes > 0) {
@@ -6540,7 +6541,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
         pVehicle->AutoPilot.Mission =
             CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE;
         SteerAICarWithPhysicsHeadingForTarget(
-            pVehicle, NULL, pVehicle->AutoPilot.TargetCoors.x,
+            pVehicle, nullptr, pVehicle->AutoPilot.TargetCoors.x,
             pVehicle->AutoPilot.TargetCoors.y, pSteerAngle, pGasPedal,
             pBrakePedal, pHandBrake);
         return;
@@ -6705,7 +6706,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
   }
 
   TargetOrientation = FindAngleToWeaveThroughTraffic(
-      pVehicle, NULL, TargetOrientation, CarOrientation, 2.0f);
+      pVehicle, nullptr, TargetOrientation, CarOrientation, 2.0f);
 
   AngleDiff = TargetOrientation - CarOrientation;
 
@@ -7106,7 +7107,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
     return;
   }
 
-  if (CVehicleRecording::pPlaybackBuffer[Recording] == NULL) {
+  if (CVehicleRecording::pPlaybackBuffer[Recording] == nullptr) {
     *pSteerAngle = *pGasPedal = *pBrakePedal = 0.0f;
     *pHandBrake = false;
     pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_STOP_FOREVER;
@@ -7169,7 +7170,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
                             pVehState->CoorsY - pVehicle->GetPosition().y);
 
   TargetOrientation = FindAngleToWeaveThroughTraffic(
-      pVehicle, NULL, TargetOrientation, CarOrientation, 2.0f);
+      pVehicle, nullptr, TargetOrientation, CarOrientation, 2.0f);
   float AngleDiff = TargetOrientation - CarOrientation;
 
   while (AngleDiff < -PI)
@@ -7325,7 +7326,7 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget(
   float RealTargetY = TargetY + TargetVelY * CARCTRL_SPEED_SCALE;
 
   pVehicle->AutoPilot.DrivingMode = CAutoPilot::DRIVINGMODE_AVOIDCARS;
-  SteerAICarWithPhysicsHeadingForTarget(pVehicle, NULL, RealTargetX,
+  SteerAICarWithPhysicsHeadingForTarget(pVehicle, nullptr, RealTargetX,
                                         RealTargetY, pSteerAngle, pGasPedal,
                                         pBrakePedal, pHandBrake);
 
@@ -7369,7 +7370,7 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(
       pVehicle->AutoPilot.Mission = CAutoPilot::MISSION_BLOCKPLAYER_CLOSE;
   } else if (pVehicle->AutoPilot.Mission ==
              CAutoPilot::MISSION_BLOCKCAR_HANDBRAKESTOP) {
-    CTask *pActiveTask = NULL;
+    CTask *pActiveTask = nullptr;
 
     if (pVehicle->pDriver) {
       pActiveTask = pVehicle->pDriver->GetPedIntelligence()
@@ -7403,7 +7404,8 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(
       pVehicle->GetOutOfCarTimer = 0;
     }
 
-    if ((FindPlayerVehicle() == NULL || FindPlayerVehicle()->IsUpsideDown() ||
+    if ((FindPlayerVehicle() == nullptr ||
+         FindPlayerVehicle()->IsUpsideDown() ||
          (FindPlayerVehicle()->GetMoveSpeed().Magnitude() < 0.05f &&
           pVehicle->GetOutOfCarTimer > BLOCK_GET_OUT_TIME)) &&
         pVehicle->GetIsLawEnforcer() &&
@@ -7503,7 +7505,7 @@ void CCarCtrl::SteerAICarTowardsPointInEscort(
   CarOrientation = CGeneral::GetATanOfXY(CarDirX, CarDirY);
 
   TargetOrientation = FindAngleToWeaveThroughTraffic(
-      pCar, NULL, TargetOrientation, CarOrientation, 1.0f);
+      pCar, nullptr, TargetOrientation, CarOrientation, 1.0f);
 
   AngleDiff = TargetOrientation - CarOrientation;
 
@@ -7592,7 +7594,7 @@ void CCarCtrl::SteerAICarParkParallel(CVehicle *pCar, float *pSteerAngle,
     TargetCoors = pPathNodeNew->GetCoors();
   }
 
-  SteerAICarWithPhysicsHeadingForTarget(pCar, NULL, TargetCoors.x,
+  SteerAICarWithPhysicsHeadingForTarget(pCar, nullptr, TargetCoors.x,
                                         TargetCoors.y, pSteerAngle, pGasPedal,
                                         pBrakePedal, pHandBrake);
 
@@ -7661,7 +7663,7 @@ void CCarCtrl::SteerAICarParkPerpendicular(CVehicle *pCar, float *pSteerAngle,
     TargetCoors = pPathNodeNew->GetCoors();
   }
 
-  SteerAICarWithPhysicsHeadingForTarget(pCar, NULL, TargetCoors.x,
+  SteerAICarWithPhysicsHeadingForTarget(pCar, nullptr, TargetCoors.x,
                                         TargetCoors.y, pSteerAngle, pGasPedal,
                                         pBrakePedal, pHandBrake);
 
@@ -9085,7 +9087,7 @@ void CCarCtrl::FireHeliRocketsAtTarget(CAutomobile *pVeh, CEntity *pTarget) {
           Origin += Offset;
 
           CProjectileInfo::AddProjectile(pVeh, WEAPONTYPE_ROCKET, Origin, 1.0f,
-                                         &pVeh->m_pMat->GetForward(), NULL);
+                                         &pVeh->m_pMat->GetForward(), nullptr);
         }
       }
     }
@@ -9104,7 +9106,7 @@ void CCarCtrl::RegisterVehicleOfInterest(CVehicle *pVeh) {
   }
 
   for (C = 0; C < NUM_CARS_TO_KEEP; C++) {
-    if (apCarsToKeep[C] == NULL) {
+    if (apCarsToKeep[C] == nullptr) {
       apCarsToKeep[C] = pVeh;
       aCarsToKeepTime[C] = CTimer::GetTimeInMilliseconds();
       return;
@@ -9148,7 +9150,7 @@ void CCarCtrl::RemoveFromInterestingVehicleList(CVehicle *pVeh) {
 
   for (C = 0; C < NUM_CARS_TO_KEEP; C++) {
     if (apCarsToKeep[C] == pVeh)
-      apCarsToKeep[C] = NULL;
+      apCarsToKeep[C] = nullptr;
   }
 }
 
@@ -9156,7 +9158,7 @@ void CCarCtrl::ClearInterestingVehicleList() {
   Int16 C;
 
   for (C = 0; C < NUM_CARS_TO_KEEP; C++) {
-    apCarsToKeep[C] = NULL;
+    apCarsToKeep[C] = nullptr;
   }
 }
 
@@ -9169,7 +9171,7 @@ void CCarCtrl::PruneVehiclesOfInterest() {
         if (apCarsToKeep[C] &&
             CTimer::GetTimeInMilliseconds() - aCarsToKeepTime[C] >
                 CARS_TO_KEEP_TIME) {
-          apCarsToKeep[C] = NULL;
+          apCarsToKeep[C] = nullptr;
         }
       }
     }
@@ -9301,7 +9303,7 @@ UInt8 CCarCtrl::JoinCarWithRoadSystemGotoCoors(CVehicle *pVehicle,
   ThePaths.DoPathSearch(
       PFGRAPH_CARS, pVehicle->GetPosition(), EmptyNodeAddress, TargetCoors,
       pVehicle->AutoPilot.aPathNodeList, &pVehicle->AutoPilot.NumPathNodes,
-      CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, PF_HUGE_DIST, NULL,
+      CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, nullptr, PF_HUGE_DIST, nullptr,
       PF_HUGE_DIST, pVehicle->AutoPilot.bDontGoAgainstTraffic, EmptyNodeAddress,
       pVehicle->GetModelIndex() == MODEL_VORTEX, bBoat);
 
@@ -9525,7 +9527,7 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex,
       // Make sure we're not on water
       if (!ThePaths.FindNodePointer(FromNode)->WaterNode) {
         CWorld::FindObjectsKindaColliding(SetCoors, EMERGENCY_CAR_CLEAR_RADIUS,
-                                          true, &Num, 2, NULL, false, true,
+                                          true, &Num, 2, nullptr, false, true,
                                           true, false, false);
         if (Num == 0)
           bFoundOne = true;
@@ -9569,12 +9571,12 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex,
     ClosestZ = CAR_NO_GROUND_Z;
     if (CWorld::ProcessVerticalLine(SetCoors, CAR_GROUND_PROBE_HEIGHT,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, true, false, NULL))
+                                    false, false, true, false, nullptr))
       ClosestZ = TestColPoint.GetPosition().z;
 
     if (CWorld::ProcessVerticalLine(SetCoors, -CAR_GROUND_PROBE_HEIGHT,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, true, false, NULL)) {
+                                    false, false, true, false, nullptr)) {
       if (ABS(TestColPoint.GetPosition().z - SetCoors.z) <
           ABS(ClosestZ - SetCoors.z))
         ClosestZ = TestColPoint.GetPosition().z;
@@ -9582,7 +9584,7 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex,
 
     if (ClosestZ == CAR_NO_GROUND_Z) {
       delete pNewCar;
-      return NULL;
+      return nullptr;
     }
 
     SetCoors.z = ClosestZ + pNewCar->GetDistanceFromCentreOfMassToBaseOfModel();
@@ -9619,7 +9621,7 @@ CAutomobile *CCarCtrl::GenerateOneEmergencyServicesCar(UInt32 ModelIndex,
 
     return pNewCar;
   }
-  return NULL;
+  return nullptr;
 }
 
 // Only the bytes the protection moved differ: JoinCarWithRoadSystemGotoCoors'
@@ -9793,8 +9795,8 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh) {
         float Dist;
 
         ThePaths.DoPathSearch(
-            PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors, NULL,
-            &Temp, 0, &Dist, PF_HUGE_DIST, NULL, PF_HUGE_DIST,
+            PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors,
+            nullptr, &Temp, 0, &Dist, PF_HUGE_DIST, nullptr, PF_HUGE_DIST,
             pVeh->AutoPilot.bDontGoAgainstTraffic, pVeh->AutoPilot.OldNode,
             pVeh->GetModelIndex() == MODEL_VORTEX, false);
 
@@ -9806,8 +9808,8 @@ void CCarCtrl::ReconsiderRoute(CVehicle *pVeh) {
           ThePaths.DoPathSearch(
               PFGRAPH_CARS, pVeh->GetPosition(), BestNewNode, TargetCoors,
               pVeh->AutoPilot.aPathNodeList, &pVeh->AutoPilot.NumPathNodes,
-              CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, NULL, PF_HUGE_DIST, NULL,
-              PF_HUGE_DIST, pVeh->AutoPilot.bDontGoAgainstTraffic,
+              CAutoPilot::CAR_NUM_PATHNODES_LOOKAHEAD, nullptr, PF_HUGE_DIST,
+              nullptr, PF_HUGE_DIST, pVeh->AutoPilot.bDontGoAgainstTraffic,
               pVeh->AutoPilot.OldNode, pVeh->GetModelIndex() == MODEL_VORTEX,
               false);
 
@@ -9981,12 +9983,12 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating,
   ClosestZ = CAR_NO_GROUND_Z;
   if (CWorld::ProcessVerticalLine(copPos, CAR_GROUND_PROBE_HEIGHT, TestColPoint,
                                   pTestEntity, true, false, false, false, true,
-                                  false, NULL)) {
+                                  false, nullptr)) {
     ClosestZ = TestColPoint.GetPosition().z;
   }
   if (CWorld::ProcessVerticalLine(copPos, -CAR_GROUND_PROBE_HEIGHT,
                                   TestColPoint, pTestEntity, true, false, false,
-                                  false, true, false, NULL)) {
+                                  false, true, false, nullptr)) {
     if (ABS(TestColPoint.GetPosition().z - copPos.z) < ABS(ClosestZ - copPos.z))
       ClosestZ = TestColPoint.GetPosition().z;
   }
@@ -10013,8 +10015,8 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating,
       TheCamera.IsSphereVisible(copPos, boundRadius))
     Num = 1;
   else
-    CWorld::FindObjectsKindaColliding(copPos, boundRadius, true, &Num, 2, NULL,
-                                      false, true, true, false, false);
+    CWorld::FindObjectsKindaColliding(copPos, boundRadius, true, &Num, 2,
+                                      nullptr, false, true, true, false, false);
 
   if (Num != 0) {
     delete pNewCopCar;
@@ -10114,12 +10116,12 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating) {
       ClosestZ = CAR_NO_GROUND_Z;
       if (CWorld::ProcessVerticalLine(newPos, CAR_GROUND_PROBE_HEIGHT,
                                       TestColPoint, pTestEntity, true, false,
-                                      false, false, true, false, NULL)) {
+                                      false, false, true, false, nullptr)) {
         ClosestZ = TestColPoint.GetPosition().z;
       }
       if (CWorld::ProcessVerticalLine(newPos, -CAR_GROUND_PROBE_HEIGHT,
                                       TestColPoint, pTestEntity, true, false,
-                                      false, false, true, false, NULL)) {
+                                      false, false, true, false, nullptr)) {
         if (ABS(TestColPoint.GetPosition().z - newPos.z) <
             ABS(ClosestZ - newPos.z))
           ClosestZ = TestColPoint.GetPosition().z;
@@ -10137,7 +10139,7 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating) {
         newPos.z = ClosestZ + pNewConvoyMember->GetHeightAboveRoad();
 
         CWorld::FindObjectsKindaColliding(newPos, radiusOfLeader, true, &Num, 2,
-                                          NULL, false, true, true, false,
+                                          nullptr, false, true, true, false,
                                           false);
 
         // Android tests `if (Num)` and deletes first. The original lays the

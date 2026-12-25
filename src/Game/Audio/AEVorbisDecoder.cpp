@@ -19,8 +19,8 @@ long vorbisTellCB(void *datasource);
 
 CAEVorbisDecoder::CAEVorbisDecoder(CAEDataStream *dataStream, bool bStream)
     : CAEStreamingDecoder(dataStream), m_bInitialised(false),
-      m_bCheckLength(bStream), m_pDataStream(dataStream), m_pInfo(NULL) {
-  m_pOggFile = NULL;
+      m_bCheckLength(bStream), m_pDataStream(dataStream), m_pInfo(nullptr) {
+  m_pOggFile = nullptr;
   m_Callbacks.read_func = vorbisReadCB;
   m_Callbacks.close_func = vorbisCloseCB;
   m_Callbacks.seek_func = vorbisSeekCB;
@@ -55,7 +55,8 @@ bool CAEVorbisDecoder::Initialise() {
   bool bResult = false;
 
   m_pOggFile = new OggVorbis_File;
-  if (ov_open_callbacks(m_pDataStream, m_pOggFile, NULL, 0, m_Callbacks) == 0) {
+  if (ov_open_callbacks(m_pDataStream, m_pOggFile, nullptr, 0, m_Callbacks) ==
+      0) {
     m_pInfo = ov_info(m_pOggFile, -1);
     m_bInitialised = true;
     if (m_bCheckLength && GetStreamLengthMs() < MIN_STREAM_LENGTH_MS) {

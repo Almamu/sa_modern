@@ -24,13 +24,13 @@ enum eCutsceneStatus {
   CUTSCENE_STOPPED,
 };
 
-typedef struct {
+using tCutsceneSettings = struct {
   Int32 TrackID;
   Int32 PlayingTrackID;
   int PlayTime;
   Int32 TrackLengthMs;
   char TrackFlags;
-} tCutsceneSettings;
+};
 
 class CAECutsceneTrackManager {
   Bool8 m_bStartCutscenePlayback;

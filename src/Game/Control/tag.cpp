@@ -56,7 +56,7 @@ CTagManager::TagDesc *CTagManager::FindTagDesc(CEntity *pEntity) {
       return &ms_tagDesc[i];
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool CTagManager::IsTag(const CEntity *pEntity) {
@@ -176,7 +176,7 @@ CEntity *CTagManager::GetNearestTag(const CVector &posn) {
 
   // no tags: PC read before ms_tagDesc (nothing calls this)
   if (nearestTag < 0)
-    return NULL;
+    return nullptr;
 
   return ms_tagDesc[nearestTag].m_pEntity;
 }

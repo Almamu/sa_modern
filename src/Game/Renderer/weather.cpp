@@ -329,7 +329,7 @@ void CWeather::Update() {
   float DesiredRain, DesiredSandstorm, NewWindyness, OldWindyness;
 
   if (!(CTimer::m_FrameCounter & WEATHER_REGION_FRAME_MASK))
-    UpdateWeatherRegion(NULL);
+    UpdateWeatherRegion(nullptr);
 
   // PC only: a replay doesn't move the weather on
   if (CReplay::Mode != REPLAY_MODE_PLAYBACK) {
@@ -338,7 +338,7 @@ void CWeather::Update() {
                             60.0f;
 
     if (NewInterpolationValue < InterpolationValue) {
-      UpdateWeatherRegion(NULL);
+      UpdateWeatherRegion(nullptr);
 
       OldWeatherType = NewWeatherType;
 
@@ -914,7 +914,7 @@ void CWeather::AddRain() {
 
         if (CWorld::ProcessVerticalLine(
                 Pos + CVector(0.0f, 0.0f, 40.0f), -40.0f, TestColPoint,
-                TestEntity, true, false, false, false, true, false, NULL)) {
+                TestEntity, true, false, false, false, true, false, nullptr)) {
           Pos.z = TestColPoint.GetPosition().z + 0.1f;
 
           for (j = 0; j < Splash_Num; j++) {
@@ -1011,13 +1011,13 @@ void CWeather::RenderRainStreaks() {
   TempBufferIndicesStored = 0;
   TempBufferVerticesStored = 0;
 
-  static RwInt32 *yCoor = NULL;
-  static RwInt32 *xCoor = NULL;
-  static RwInt32 *zCoor = NULL;
-  static RwUInt8 *rainAlpha = NULL;
+  static RwInt32 *yCoor = nullptr;
+  static RwInt32 *xCoor = nullptr;
+  static RwInt32 *zCoor = nullptr;
+  static RwUInt8 *rainAlpha = nullptr;
   int32 i;
 
-  if (xCoor == NULL) {
+  if (xCoor == nullptr) {
     yCoor = new RwInt32[NUM_RAIN_STREAKS];
     xCoor = new RwInt32[NUM_RAIN_STREAKS];
     zCoor = new RwInt32[NUM_RAIN_STREAKS];
@@ -1114,10 +1114,10 @@ void CWeather::RenderRainStreaks() {
     RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
     RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
 
-    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                        rwIM3D_VERTEXXYZ)) {
+    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                        nullptr, rwIM3D_VERTEXXYZ)) {
       RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST,
                                    TempBufferRenderIndexList,
                                    TempBufferIndicesStored);

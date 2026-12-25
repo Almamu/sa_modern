@@ -492,7 +492,7 @@ void CAEFrontendAudioEntity::AddAudioEvent(tAudioEvent AudioEvent,
                                 SOUND_REQUEST_UPDATES | SOUND_PLAY_PHYSICALLY |
                                 SOUND_UNPAUSABLE | SOUND_UNDUCKABLE);
         m_pWakeupAmplifierSound = AESoundManager.RequestNewSound(&newSound);
-        m_bWakeupAmplifierEventTriggered = m_pWakeupAmplifierSound != NULL;
+        m_bWakeupAmplifierEventTriggered = m_pWakeupAmplifierSound != nullptr;
       }
     }
     break;
@@ -836,7 +836,7 @@ void CAEFrontendAudioEntity::UpdateParameters(CAESound *pSound,
     }
 
     if (pSound == m_pWakeupAmplifierSound && PlayTime == -1) {
-      m_pWakeupAmplifierSound = NULL;
+      m_pWakeupAmplifierSound = nullptr;
       m_bWakeupAmplifierEventTriggered = false;
     }
   }

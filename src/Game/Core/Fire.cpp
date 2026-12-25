@@ -52,11 +52,11 @@ void CFire::Initialise() {
   ScriptReferenceIndex = 1;
   m_vLocation = CVector(0.0f, 0.0f, 0.0f);
   m_nTimeToBurn = 0;
-  m_pEntityOnFire = NULL;
-  m_pEntityStartedFire = NULL;
+  m_pEntityOnFire = nullptr;
+  m_pEntityStartedFire = nullptr;
   m_Strength = 1.0f;
   m_bFirstGeneration = true;
-  m_fxSysPtr = NULL;
+  m_fxSysPtr = nullptr;
   m_nNumGenerationsAllowed = FIRE_DEFAULT_GENERATIONS;
   m_RemovalDist = FIRE_REMOVAL_DIST;
 }
@@ -99,7 +99,7 @@ CFire *CFireManager::GetNextFreeFire(Bool8 bCanOverwriteAnExistingFire) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 UInt16 CFireManager::GetNumOfNonScriptFires() {
@@ -118,7 +118,7 @@ CFire *CFireManager::FindNearestFire(const CVector &vSearchPosition,
                                      const bool bRequireUnattendedFire,
                                      const bool bRequireNonScriptFire) {
   float fMinDistSquared = FLT_MAX;
-  CFire *pNearestFire = NULL;
+  CFire *pNearestFire = nullptr;
   int i;
 
   for (i = 0; i < MAX_NUM_FIRES; i++) {
@@ -154,9 +154,10 @@ CFire *CFireManager::StartFire(CVector vecLocation, float fFireSize,
   float WaterZ;
 
   if (CWaterLevel::GetWaterLevelNoWaves(vecLocation.x, vecLocation.y,
-                                        vecLocation.z, &WaterZ, NULL, NULL)) {
+                                        vecLocation.z, &WaterZ, nullptr,
+                                        nullptr)) {
     if (WaterZ > vecLocation.z)
-      return NULL;
+      return nullptr;
   }
 
   CFire *pNewFire = GetNextFreeFire(false);
@@ -175,7 +176,7 @@ CFire *CFireManager::StartFire(CVector vecLocation, float fFireSize,
         ArgBurnTime *
             CGeneral::GetRandomNumberInRange(1.0f, FIRE_BURN_TIME_MAX_SCALE));
     TIDYREF(pNewFire->m_pEntityOnFire, (CEntity **)&pNewFire->m_pEntityOnFire);
-    pNewFire->m_pEntityOnFire = NULL;
+    pNewFire->m_pEntityOnFire = nullptr;
     pNewFire->m_bBeingExtinguished = false;
     TIDYREF(pNewFire->m_pEntityStartedFire,
             (CEntity **)&pNewFire->m_pEntityStartedFire);
@@ -198,7 +199,7 @@ CFire *CFireManager::StartFire(CVector vecLocation, float fFireSize,
     if (pStartedFireEntity)
       REGREF(pStartedFireEntity, &pNewFire->m_pEntityStartedFire);
 
-    pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, NULL);
+    pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, nullptr);
   }
 
   return pNewFire;
@@ -219,25 +220,25 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity,
   if (pBurningEntity->GetIsTypePed()) {
     pBurningPed = (CPed *)pBurningEntity;
     if (pBurningPed->m_pFire)
-      return NULL;
+      return nullptr;
     if (!pBurningPed->IsPedInControl())
-      return NULL;
+      return nullptr;
     if (pBurningPed->m_nPhysicalFlags.bNotDamagedByFlames)
-      return NULL;
+      return nullptr;
   } else if (pBurningEntity->GetIsTypeVehicle()) {
     pBurningVehicle = (CVehicle *)pBurningEntity;
     if (pBurningVehicle->m_pFire)
-      return NULL;
+      return nullptr;
     if (pBurningVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
         ((CAutomobile *)pBurningVehicle)->Damage.GetEngineStatus() >=
             DT_ENGINE_ON_FIRE)
-      return NULL;
+      return nullptr;
     if (pBurningVehicle->m_nPhysicalFlags.bNotDamagedByFlames)
-      return NULL;
+      return nullptr;
   } else if (pBurningEntity->GetType() == ENTITY_TYPE_OBJECT) {
     pBurningObject = (CObject *)pBurningEntity;
     if (pBurningObject->m_pFire)
-      return NULL;
+      return nullptr;
   }
 
   pNewFire = GetNextFreeFire(false);
@@ -306,7 +307,7 @@ CFire *CFireManager::StartFire(CEntity *pBurningEntity,
             ? NumGenerationsAllowed
             : gFireManager.m_nMaxGenerationsAllowed;
 
-    pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, NULL);
+    pNewFire->CreateFxSysForStrength(&pNewFire->m_vLocation, nullptr);
 
     // libGTASA's DWARF declares posFire here (716, no location), with no code
     // after it
@@ -333,7 +334,7 @@ bool CFireManager::PlentyFiresAvailable() {
 void CFire::CreateFxSysForStrength(RwV3d *vecPosition, RwMatrix *parentMat) {
   if (m_fxSysPtr) {
     m_fxSysPtr->Kill();
-    m_fxSysPtr = NULL;
+    m_fxSysPtr = nullptr;
   }
 
   if (m_Strength <= 1.0f)
@@ -358,20 +359,20 @@ void CFire::Extinguish() {
 
     if (m_fxSysPtr) {
       m_fxSysPtr->Kill();
-      m_fxSysPtr = NULL;
+      m_fxSysPtr = nullptr;
     }
 
     if (m_pEntityOnFire) {
       if (m_pEntityOnFire->GetType() == ENTITY_TYPE_PED) {
         CPed *pPed = (CPed *)m_pEntityOnFire;
-        pPed->m_pFire = NULL;
+        pPed->m_pFire = nullptr;
       } else if (m_pEntityOnFire->GetType() == ENTITY_TYPE_VEHICLE) {
         CVehicle *pVehicle = (CVehicle *)m_pEntityOnFire;
-        pVehicle->m_pFire = NULL;
+        pVehicle->m_pFire = nullptr;
       }
 
       TIDYREF(m_pEntityOnFire, (CEntity **)&m_pEntityOnFire);
-      m_pEntityOnFire = NULL;
+      m_pEntityOnFire = nullptr;
     }
   }
 }
@@ -446,7 +447,7 @@ bool CFireManager::ExtinguishPointWithWater(CVector Coors, float Radius,
           m_Fires[FireIndex].Extinguish();
         else if ((Int32)OldStrength != (Int32)m_Fires[FireIndex].m_Strength)
           m_Fires[FireIndex].CreateFxSysForStrength(
-              &m_Fires[FireIndex].m_vLocation, NULL);
+              &m_Fires[FireIndex].m_vLocation, nullptr);
 
         foundFireToExtinguish = true;
       }
@@ -579,7 +580,7 @@ void CFireManager::DestroyAllFxSystems() {
   for (Int32 i = 0; i < MAX_NUM_FIRES; i++) {
     if (m_Fires[i].m_bActive && m_Fires[i].m_fxSysPtr) {
       g_fxMan.DestroyFxSystem(m_Fires[i].m_fxSysPtr);
-      m_Fires[i].m_fxSysPtr = NULL;
+      m_Fires[i].m_fxSysPtr = nullptr;
     }
   }
 }
@@ -589,7 +590,7 @@ void CFireManager::DestroyAllFxSystems() {
 void CFireManager::RecreateFxSystems() {
   for (int32 i = 0; i < MAX_NUM_FIRES; i++) {
     if (m_Fires[i].m_bActive && !m_Fires[i].m_fxSysPtr)
-      m_Fires[i].CreateFxSysForStrength(&m_Fires[i].m_vLocation, NULL);
+      m_Fires[i].CreateFxSysForStrength(&m_Fires[i].m_vLocation, nullptr);
   }
 }
 
@@ -626,7 +627,7 @@ Int32 CFireManager::StartScriptFire(const CVector &Coors, CEntity *pEntity,
   }
 
   pNewFire = GetNextFreeFire(true);
-  if (pNewFire == NULL)
+  if (pNewFire == nullptr)
     return -1;
 
   pNewFire->m_bActive = true;
@@ -647,7 +648,7 @@ Int32 CFireManager::StartScriptFire(const CVector &Coors, CEntity *pEntity,
 
   TIDYREF(pNewFire->m_pEntityStartedFire,
           (CEntity **)&pNewFire->m_pEntityStartedFire);
-  pNewFire->m_pEntityStartedFire = NULL;
+  pNewFire->m_pEntityStartedFire = nullptr;
 
   pNewFire->m_Strength = Strength;
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page): as in
@@ -661,14 +662,14 @@ Int32 CFireManager::StartScriptFire(const CVector &Coors, CEntity *pEntity,
     if (pEntity->GetIsTypePed()) {
       ((CPed *)pEntity)->m_pFire = pNewFire;
       posFire = pEntity->GetPosition();
-      pNewFire->CreateFxSysForStrength(&posFire, NULL);
+      pNewFire->CreateFxSysForStrength(&posFire, nullptr);
     } else if (pEntity->GetIsTypeVehicle()) {
       ((CVehicle *)pEntity)->m_pFire = pNewFire;
       posFire = pEntity->GetPosition();
-      pNewFire->CreateFxSysForStrength(&posFire, NULL);
+      pNewFire->CreateFxSysForStrength(&posFire, nullptr);
     }
   } else
-    pNewFire->CreateFxSysForStrength((RwV3d *)&Coors, NULL);
+    pNewFire->CreateFxSysForStrength((RwV3d *)&Coors, nullptr);
 
   FireIndex = (Int32)(pNewFire - m_Fires);
   UniqueID =
@@ -695,7 +696,7 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors,
 
     if (CWorld::ProcessVerticalLine(TestCoors, NewFireCoors.z - MaxDownDist,
                                     TestColPoint, TestEntity, true, false,
-                                    false, false, false, false, NULL)) {
+                                    false, false, false, false, nullptr)) {
       m_aFireStatus[X][Y] = CRFRSTAT_BURNT3;
 
       TestCoors.z = TestColPoint.GetPosition().z;
@@ -703,7 +704,7 @@ bool CCreepingFire::TryToStartFireAtCoors(CVector NewFireCoors,
       // extinguishable, and reported unless a script started it, where Android
       // passes false for both
       CFire *pFire = gFireManager.StartFire(
-          TestCoors, FIRE_DEFAULT_SIZE, true, NULL, CREEPING_FIRE_BURN_TIME,
+          TestCoors, FIRE_DEFAULT_SIZE, true, nullptr, CREEPING_FIRE_BURN_TIME,
           NewNumGenerationsAllowed, !bCreatedByScript);
       if (pFire) {
         pFire->m_bFirstGeneration = false;
@@ -786,7 +787,7 @@ void CFire::ProcessFire() {
   // PC's frame at its 25 fps
   bool bFireFrame = CTimer::IsNewStep(FIRE_FRAME_MS);
 
-  if (m_pEntityOnFire == NULL ||
+  if (m_pEntityOnFire == nullptr ||
       m_pEntityOnFire->GetType() != ENTITY_TYPE_VEHICLE) {
     if (!FindPlayerVehicle() && !FindPlayerPed()->m_pFire &&
         !FindPlayerPed()->m_nPhysicalFlags.bNotDamagedByFlames &&
@@ -900,7 +901,7 @@ void CFire::ProcessFire() {
                                                   FIRE_LEVEL_BURN_TIME) > 0
                 ? m_nTimeToBurn
                 : CTimer::GetTimeInMilliseconds() + FIRE_LEVEL_BURN_TIME;
-        CreateFxSysForStrength(&m_vLocation, NULL);
+        CreateFxSysForStrength(&m_vLocation, nullptr);
         m_nNumGenerationsAllowed =
             m_nNumGenerationsAllowed <
                     gFireManager.m_Fires[RandomFire].m_nNumGenerationsAllowed
@@ -937,14 +938,14 @@ void CFire::ProcessFire() {
     CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, m_vLocation,
                            CVector(0.0f, 0.0f, 0.0f), FIRE_LIGHT_RADIUS,
                            Brightness / 512.0f, Brightness / 512.0f, 0.0f,
-                           CPointLights::FOGEFF_OFF, false, NULL);
+                           CPointLights::FOGEFF_OFF, false, nullptr);
   } else {
     if (m_Strength <= 1.0f)
       Extinguish();
     else {
       m_Strength -= 1.0f;
       m_nTimeToBurn = CTimer::GetTimeInMilliseconds() + FIRE_LEVEL_BURN_TIME;
-      CreateFxSysForStrength(&m_vLocation, NULL);
+      CreateFxSysForStrength(&m_vLocation, nullptr);
     }
   }
 }
@@ -986,14 +987,14 @@ void CFireManager::Update() {
         if (bGroundFound && Coors.z > 0.5f) {
           if (dot > FIRE_RIOT_SMOKE_DOT || CGeneral::GetRandomTrueFalse()) {
             FxSystem_c *pFxSys =
-                g_fxMan.CreateFxSystem("riot_smoke", &Coors, NULL, true);
+                g_fxMan.CreateFxSystem("riot_smoke", &Coors, nullptr, true);
             if (pFxSys)
               pFxSys->PlayAndKill();
           } else
             StartFire(Coors,
                       CGeneral::GetRandomNumberInRange(FIRE_RIOT_MIN_SIZE,
                                                        FIRE_RIOT_MAX_SIZE),
-                      true, NULL, FIRE_RIOT_BURN_TIME, FIRE_RIOT_GENERATIONS,
+                      true, nullptr, FIRE_RIOT_BURN_TIME, FIRE_RIOT_GENERATIONS,
                       true);
         }
       }
@@ -1065,7 +1066,7 @@ void CFireManager::Update() {
         CoronaCoors += ToCam * 3.5f;
 
         CCoronas::RegisterCorona(
-            (u_native)&m_Fires[BiggestFire], NULL, R2 * Random, G2 * Random,
+            (u_native)&m_Fires[BiggestFire], nullptr, R2 * Random, G2 * Random,
             B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
             CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_HEADLIGHTS,
             CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF,
@@ -1073,8 +1074,8 @@ void CFireManager::Update() {
             CORONA_DEFAULT_FADE_SPEED, false, false);
         CoronaCoors.z += 2.0f;
         CCoronas::RegisterCorona(
-            (u_native)&m_Fires[BiggestFire] + 1, NULL, R2 * Random, G2 * Random,
-            B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
+            (u_native)&m_Fires[BiggestFire] + 1, nullptr, R2 * Random,
+            G2 * Random, B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
             CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE,
             CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF,
             0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false,
@@ -1086,16 +1087,16 @@ void CFireManager::Update() {
         Right.Normalise();
         CoronaCoors += Right * 2.0f;
         CCoronas::RegisterCorona(
-            (u_native)&m_Fires[BiggestFire] + 2, NULL, R2 * Random, G2 * Random,
-            B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
+            (u_native)&m_Fires[BiggestFire] + 2, nullptr, R2 * Random,
+            G2 * Random, B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
             CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE,
             CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF,
             0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false,
             CORONA_DEFAULT_FADE_SPEED, false, false);
         CoronaCoors -= Right * 4.0f;
         CCoronas::RegisterCorona(
-            (u_native)&m_Fires[BiggestFire] + 3, NULL, R2 * Random, G2 * Random,
-            B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
+            (u_native)&m_Fires[BiggestFire] + 3, nullptr, R2 * Random,
+            G2 * Random, B2 * Random, 255, CoronaCoors, Size * 0.5f, 70.0f,
             CCoronas::CORONATYPE_HEADLIGHT, CCoronas::FLARETYPE_NONE,
             CCoronas::CORREFL_NONE, CCoronas::LOSCHECK_OFF, CCoronas::TRAIL_OFF,
             0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM, false,

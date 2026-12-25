@@ -16,10 +16,10 @@
 // (docs/symptoms/2026-11-20-1342-*). Android's have no initialisers (K, #3296).
 CColAccel::CacheState CColAccel::m_iCacheState = STATE_NONE;
 const char *CColAccel::mp_cCacheName = "MODELS\\CINFO.BIN";
-CColAccelItem *CColAccel::mp_caccColItems = NULL;
+CColAccelItem *CColAccel::mp_caccColItems = nullptr;
 int32 CColAccel::m_iNumColItems = 0;
 int32 CColAccel::m_iCachingColSize;
-CIplAccelItem *CColAccel::mp_caccIPLItems = NULL;
+CIplAccelItem *CColAccel::mp_caccIPLItems = nullptr;
 int32 CColAccel::m_iNumIPLItems = 0;
 int32 CColAccel::m_iCachingIPLSize =
     20000; // #4452: the IPL cache's starting room, Android's literal
@@ -67,20 +67,20 @@ void CColAccel::endCache() {
 
   if (mp_caccIPLItems) {
     delete[] mp_caccIPLItems;
-    mp_caccIPLItems = NULL;
+    mp_caccIPLItems = nullptr;
   }
 
   if (mp_caccColItems) {
     delete[] mp_caccColItems;
-    mp_caccColItems = NULL;
+    mp_caccColItems = nullptr;
   }
 
   delete[] m_iSectionSize;
-  m_iSectionSize = NULL;
+  m_iSectionSize = nullptr;
   delete[] m_iplDefs;
-  m_iplDefs = NULL;
+  m_iplDefs = nullptr;
   delete[] m_colBounds;
-  m_colBounds = NULL;
+  m_colBounds = nullptr;
 
   m_iCacheState = STATE_NONE;
 }

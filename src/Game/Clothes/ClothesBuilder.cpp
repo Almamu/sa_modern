@@ -34,12 +34,12 @@
 // in
 #include "../Core/ModelIds.h"
 
-typedef struct {
+using BoneIndices = struct {
   uint8 b0;
   uint8 b1;
   uint8 b2;
   uint8 b3;
-} BoneIndices;
+};
 
 const char *torsoDffName = "torso";
 const char *headDffName = "head";
@@ -113,7 +113,7 @@ RwTexture *CClothesBuilder::PutOnClothes(RwTexture *pDest, int32 txd,
 void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
                                         uint32 *pTextureKeys, float normal,
                                         float fatness, float strength) {
-  RwTexture *pTattoos = NULL;
+  RwTexture *pTattoos = nullptr;
   RwTexture *pTexture;
   RwTexDictionary *pTxd;
   // Real names unknown for the first three: torsoTxdIndex is named from its
@@ -217,31 +217,31 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
   RwTexDictionaryAddTexture(pTargetTxd, pTexture);
 
   // feet
-  pTexture = PutOnClothes(NULL, feetTxdIndex,
+  pTexture = PutOnClothes(nullptr, feetTxdIndex,
                           pTextureKeys[CLOTHES_TEX_NECKLACE], &chainTxdIndexA);
   RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_SHOES]);
   RwTexDictionaryAddTexture(pTargetTxd, pTexture);
 
   // accessories
-  pTexture = PutOnClothes(NULL, chainTxdIndexA, pTextureKeys[CLOTHES_TEX_WATCH],
-                          &chainTxdIndexB);
+  pTexture = PutOnClothes(nullptr, chainTxdIndexA,
+                          pTextureKeys[CLOTHES_TEX_WATCH], &chainTxdIndexB);
   if (pTexture) {
     RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_NECKLACE]);
     RwTexDictionaryAddTexture(pTargetTxd, pTexture);
   }
-  pTexture = PutOnClothes(NULL, chainTxdIndexB,
+  pTexture = PutOnClothes(nullptr, chainTxdIndexB,
                           pTextureKeys[CLOTHES_TEX_GLASSES], &chainTxdIndexA);
   if (pTexture) {
     RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_WATCH]);
     RwTexDictionaryAddTexture(pTargetTxd, pTexture);
   }
-  pTexture = PutOnClothes(NULL, chainTxdIndexA, pTextureKeys[CLOTHES_TEX_HAT],
-                          &chainTxdIndexB);
+  pTexture = PutOnClothes(nullptr, chainTxdIndexA,
+                          pTextureKeys[CLOTHES_TEX_HAT], &chainTxdIndexB);
   if (pTexture) {
     RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_GLASSES]);
     RwTexDictionaryAddTexture(pTargetTxd, pTexture);
   }
-  pTexture = PutOnClothes(NULL, chainTxdIndexB,
+  pTexture = PutOnClothes(nullptr, chainTxdIndexB,
                           pTextureKeys[CLOTHES_TEX_EXTRA1], &chainTxdIndexA);
   if (pTexture) {
     RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_HAT]);
@@ -393,7 +393,7 @@ RpClump *PreInstanceClump(RpClump *pClump) {
   RwFrameScale(pFrame, &vec, rwCOMBINEREPLACE);
 
   RwCameraBeginUpdate(Scene.camera);
-  RpClumpForAllAtomics(pClump, InstanceAtomicCB, NULL);
+  RpClumpForAllAtomics(pClump, InstanceAtomicCB, nullptr);
   RwCameraEndUpdate(Scene.camera);
 
   RwStream *pPreInstStream;
@@ -408,12 +408,12 @@ RpClump *PreInstanceClump(RpClump *pClump) {
   }
   RpClumpDestroy(pClump);
 
-  pClump = NULL;
+  pClump = nullptr;
   pPreInstStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &BufferData);
   if (pPreInstStream) {
-    if (RwStreamFindChunk(pPreInstStream, rwID_CLUMP, NULL, NULL))
+    if (RwStreamFindChunk(pPreInstStream, rwID_CLUMP, nullptr, nullptr))
       pClump = RpClumpStreamRead(pPreInstStream);
-    RwStreamClose(pPreInstStream, NULL);
+    RwStreamClose(pPreInstStream, nullptr);
   }
   return pClump;
 }
@@ -582,7 +582,7 @@ RpClump *CClothesBuilder::CreateSkinnedClump(
     clothesDesc.SetModel(feetDffName, CLOTHES_SHOES);
 
   ms_pOldClothesState = pOldClothesDesc;
-  if (pOldClothesDesc == NULL) {
+  if (pOldClothesDesc == nullptr) {
     ms_ratiosHaveChanged = true;
     ms_geometryHasChanged = true;
     ms_textureHasChanged = true;
@@ -611,14 +611,14 @@ RpClump *CClothesBuilder::CreateSkinnedClump(
   }
 
   if (!ms_ratiosHaveChanged && !ms_geometryHasChanged && !ms_textureHasChanged)
-    return NULL;
+    return nullptr;
 
   clothesDescCopy = clothesDesc;
   PreprocessClothesDesc(clothesDescCopy, bCutsceneVersion);
   WorkOutRatios(clothesDescCopy, normal, fatness, strength);
 
   if ((ms_textureHasChanged || ms_ratiosHaveChanged) && !bCutsceneVersion) {
-    RwTexDictionaryForAllTextures(pTxd, RemoveTexturesCB, NULL);
+    RwTexDictionaryForAllTextures(pTxd, RemoveTexturesCB, nullptr);
     ConstructTextures(pTxd, clothesDescCopy.GetTextureKeyArray(), normal,
                       fatness, strength);
   }
@@ -632,7 +632,7 @@ RpClump *CClothesBuilder::CreateSkinnedClump(
       RpMaterialSetColor(materialArray[i], &white);
       RpMaterialSetTexture(materialArray[i], pTexture);
     } else
-      materialArray[i] = NULL;
+      materialArray[i] = nullptr;
   }
 
   ConstructGeometryArray(geomArray, clothesDescCopy.GetModelKeyArray(), normal,
@@ -701,14 +701,14 @@ RpAtomic *FindAtomicFromNameCB(RpAtomic *pAtomic, void *pData) {
   if (!_stricmp(((RwObjectNameAssoc *)pData)->pName,
                 GetFrameNodeName(pFrame))) {
     ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pAtomic;
-    return NULL;
+    return nullptr;
   }
   return pAtomic;
 }
 
 RpAtomic *GetAtomicWithName(RpClump *pClump, const char *pName) {
   RwObjectNameAssoc nameAssoc;
-  nameAssoc.pObject = NULL;
+  nameAssoc.pObject = nullptr;
   nameAssoc.pName = pName;
   RpClumpForAllAtomics(pClump, FindAtomicFromNameCB, &nameAssoc);
   return (RpAtomic *)nameAssoc.pObject;
@@ -1069,7 +1069,7 @@ void CClothesBuilder::ConstructGeometryArray(RpGeometry **ppGeometry,
       StoreBoneArray(pModelInfo->GetClump(), i);
       CStreaming::RemoveModel(i + MODEL_CLOTHES01);
     } else
-      ppGeometry[i] = NULL;
+      ppGeometry[i] = nullptr;
   }
 }
 
@@ -1084,7 +1084,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
   uint8 conversionTable[CLOTHES_MAX_BONES];
 
   for (i = 0; (uint32)i < numModels; i++) {
-    if (pGeometrys[i] == NULL)
+    if (pGeometrys[i] == nullptr)
       continue;
 
     RpGeometry *pSrcGeometry = pGeometrys[i];
@@ -1105,7 +1105,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
   RpTriangle *pTri = RpGeometryGetTriangles(pGeometry);
 
   for (i = 0; (uint32)i < numModels; i++) {
-    if (pGeometrys[i] == NULL)
+    if (pGeometrys[i] == nullptr)
       continue;
 
     RpGeometry *pSrcGeometry = pGeometrys[i];
@@ -1147,7 +1147,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
   BoneIndices *pIndices = (BoneIndices *)*ppIndices;
   RwMatrixWeights *pWeights = *ppWeights;
   for (i = 0; (uint32)i < numModels; i++) {
-    if (pGeometrys[i] == NULL)
+    if (pGeometrys[i] == nullptr)
       continue;
 
     RpGeometry *pSrcGeometry = pGeometrys[i];

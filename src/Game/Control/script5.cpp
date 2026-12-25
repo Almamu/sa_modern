@@ -170,7 +170,7 @@ void CTheScripts::ScriptDebugCircle2D(float x, float y, float radiusX,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
 
   DarkLine = (CTimer::GetTimeInMilliseconds() / 64) % 16;
 
@@ -244,7 +244,7 @@ void CTheScripts::HighlightImportantArea(u_native AreaID, float X1, float Y1,
   else
     Temp.z = CentreZ;
 
-  CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, NULL, &Temp,
+  CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, nullptr, &Temp,
                                   MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY, 0);
 }
 
@@ -327,7 +327,7 @@ void CTheScripts::HighlightImportantAngledArea(u_native AreaID, float X1,
   else
     Temp.z = CentreZ;
 
-  CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, NULL, &Temp,
+  CShadows::RenderIndicatorShadow(AreaID, SHAD_TYPE_ADDITIVE, nullptr, &Temp,
                                   MaxX - Temp.x, 0.0f, 0.0f, Temp.y - MaxY, 0);
 }
 
@@ -700,7 +700,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
           pPed = (CPed *)pCurrentEnt;
 
           if (pPed->m_nPedFlags.bInVehicle)
-            pCollidingEnts[loop] = NULL;
+            pCollidingEnts[loop] = nullptr;
           break;
         }
       }
@@ -709,7 +709,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
     for (loop = 0; loop < NumberOfCollisions; loop++) {
       pCurrentEnt = pCollidingEnts[loop];
 
-      if (pCurrentEnt != pEnt && pCurrentEnt != NULL) {
+      if (pCurrentEnt != pEnt && pCurrentEnt != nullptr) {
         CColModel &colModel = pEnt->GetColModel();
         CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -720,7 +720,8 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
 
           NumOfCollisionsForCurrentEnt = CCollision::ProcessColModels(
               pEnt->GetMatrix(), colModel, pCurrentEnt->GetMatrix(),
-              pCurrentEnt->GetColModel(), aTempColPoints, NULL, NULL, false);
+              pCurrentEnt->GetColModel(), aTempColPoints, nullptr, nullptr,
+              false);
 
           if (nStoreLines > 0)
             pColData->m_nNoOfLines = nStoreLines;
@@ -735,7 +736,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
                 if (pVehicle->pDriver) {
                   CPopulation::RemovePed(pVehicle->pDriver);
                   TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
-                  pVehicle->pDriver = NULL;
+                  pVehicle->pDriver = nullptr;
                 }
 
                 for (int i = 0; i < pVehicle->m_nMaxPassengers; i++) {
@@ -780,28 +781,28 @@ void CTheScripts::DrawDebugSquare(float X1, float Y1, float X2, float Y2) {
   LinePoint1.y = Y1;
   LinePoint1.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint1, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint1.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint2.x = X2;
   LinePoint2.y = Y1;
   LinePoint2.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint2, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint2.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint3.x = X2;
   LinePoint3.y = Y2;
   LinePoint3.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint3, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint3.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint4.x = X1;
   LinePoint4.y = Y2;
   LinePoint4.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint4, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint4.z = TestColPoint.GetPosition().z + 2.0f;
 
   ScriptDebugLine3D(LinePoint1.x, LinePoint1.y, LinePoint1.z, LinePoint2.x,
@@ -828,28 +829,28 @@ void CTheScripts::DrawDebugAngledSquare(float X1, float Y1, float X2, float Y2,
   LinePoint1.y = Y1;
   LinePoint1.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint1, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint1.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint2.x = X2;
   LinePoint2.y = Y2;
   LinePoint2.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint2, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint2.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint3.x = X3;
   LinePoint3.y = Y3;
   LinePoint3.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint3, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint3.z = TestColPoint.GetPosition().z + 2.0f;
 
   LinePoint4.x = X4;
   LinePoint4.y = Y4;
   LinePoint4.z = -1000.0f;
   CWorld::ProcessVerticalLine(LinePoint4, 1000.0f, TestColPoint, TestEntity,
-                              true, false, false, false, true, false, NULL);
+                              true, false, false, false, true, false, nullptr);
   LinePoint4.z = TestColPoint.GetPosition().z + 2.0f;
 
   ScriptDebugLine3D(LinePoint1.x, LinePoint1.y, LinePoint1.z, LinePoint2.x,

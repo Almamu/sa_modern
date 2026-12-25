@@ -593,7 +593,7 @@ void CMenuSystem::DisplayGridMenu(uint8 id, bool8 selected) {
                                         MenuNumber[id]->TotalColumnsInThisMenu,
             MenuNumber[id]->y_pos + MenuNumber[id]->ColumnSize[0] *
                                         MenuNumber[id]->TotalColumnsInThisMenu),
-        NULL, colour_fade, CRGBA(0, 0, 0, 190), SWIRLS_NONE, true);
+        nullptr, colour_fade, CRGBA(0, 0, 0, 190), SWIRLS_NONE, true);
   }
 
   uint8 colour_count = 0;

@@ -80,9 +80,9 @@ CPathFind ThePaths;
 
 bool bDontBuildPaths = false;
 
-CPathInfoForObject *DetachedInfoForTileCars = NULL;
-CPathInfoForObject *DetachedInfoForTilePeds = NULL;
-CTempExternalNode *TempExternalNodes = NULL;
+CPathInfoForObject *DetachedInfoForTileCars = nullptr;
+CPathInfoForObject *DetachedInfoForTilePeds = nullptr;
+CTempExternalNode *TempExternalNodes = nullptr;
 
 // Android's. cl folds CNodeAddress's inline constructor into the file's .data
 // (8a5f44), as the original has it
@@ -134,19 +134,19 @@ void CPathFind::Init() {
   bActiveRequestForRegions = false;
 
   for (C = 0; C < NUM_PATH_MAP_AREAS + NUM_PATH_INTERIOR_AREAS; C++) {
-    pNodes[C] = NULL;
-    pLinks[C] = NULL;
-    pAdjacentNodes[C] = NULL;
-    pAdjacentNodesDist[C] = NULL;
-    pAdjacentNodesFlags[C] = NULL;
+    pNodes[C] = nullptr;
+    pLinks[C] = nullptr;
+    pAdjacentNodes[C] = nullptr;
+    pAdjacentNodesDist[C] = nullptr;
+    pAdjacentNodesFlags[C] = nullptr;
     // A fix of PC's own writes (#4427, ubF; GTA_FIXES: the wiki's Fixes page):
     // PC's pAdjacentLinks and pTNodes have 64 entries (Android's 72), so its
     // last 8 rounds write past them, which is undefined and lets an optimiser
     // end the loop at 64. On PC those writes clear pTNodes[0-7] (cleared
     // already) and NumNodes[0-7], so they're cleared by name below
     if (C < NUM_PATH_MAP_AREAS) {
-      pAdjacentLinks[C] = NULL;
-      pTNodes[C] = NULL;
+      pAdjacentLinks[C] = nullptr;
+      pTNodes[C] = nullptr;
     } else
       NumNodes[C - NUM_PATH_MAP_AREAS] = 0;
   }
@@ -170,7 +170,7 @@ void CPathFind::LoadPathFindData(Int32 Region) {
 
   LoadPathFindData(pStream, Region);
 
-  RwStreamClose(pStream, NULL);
+  RwStreamClose(pStream, nullptr);
 
   CTimer::Resume();
 }
@@ -222,7 +222,7 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region) {
     RwStreamRead(pStream, pLinks[Region],
                  NumCarPathLinks[Region] * sizeof(CCarPathLink));
   } else {
-    pLinks[Region] = NULL;
+    pLinks[Region] = nullptr;
   }
 
   if (NumAdjNodesOnList[Region]) {
@@ -247,10 +247,10 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region) {
     RwStreamRead(pStream, pAdjacentNodesFlags[Region],
                  NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES);
   } else {
-    pAdjacentNodes[Region] = NULL;
-    pAdjacentLinks[Region] = NULL;
-    pAdjacentNodesDist[Region] = NULL;
-    pAdjacentNodesFlags[Region] = NULL;
+    pAdjacentNodes[Region] = nullptr;
+    pAdjacentLinks[Region] = nullptr;
+    pAdjacentNodesDist[Region] = nullptr;
+    pAdjacentNodesFlags[Region] = nullptr;
   }
 
   for (Int32 N = 0; N < NumNodes[Region]; N++) {
@@ -284,12 +284,12 @@ void CPathFind::UnLoadPathFindData(Int32 Region) {
   if (pAdjacentNodesFlags[Region])
     CMemoryMgr::Free(pAdjacentNodesFlags[Region]);
 
-  pNodes[Region] = NULL;
-  pLinks[Region] = NULL;
-  pAdjacentNodes[Region] = NULL;
-  pAdjacentLinks[Region] = NULL;
-  pAdjacentNodesDist[Region] = NULL;
-  pAdjacentNodesFlags[Region] = NULL;
+  pNodes[Region] = nullptr;
+  pLinks[Region] = nullptr;
+  pAdjacentNodes[Region] = nullptr;
+  pAdjacentLinks[Region] = nullptr;
+  pAdjacentNodesDist[Region] = nullptr;
+  pAdjacentNodesFlags[Region] = nullptr;
 }
 
 void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors,
@@ -300,7 +300,7 @@ void CPathFind::ComputeRoute(const UInt8 GraphType, const CVector &StartCoors,
   CNodeAddress pathNodes[PF_ROUTE_MAX_NODES];
 
   DoPathSearch(GraphType, StartCoors, StartNode, TargetCoors, pathNodes,
-               &iPathSize, PF_ROUTE_MAX_NODES, NULL, PF_HUGE_DIST, NULL,
+               &iPathSize, PF_ROUTE_MAX_NODES, nullptr, PF_HUGE_DIST, nullptr,
                PF_HUGE_DIST, false, EmptyNodeAddress, false, false);
 
   int i;
@@ -386,7 +386,7 @@ void CPathFind::DoPathSearch(
   // to the same `rep stosd`, and only with it is the AddNodeToList below
   // inlined, as the original has it
   for (C = 0; C < PF_HASH_TABLE_SIZE; C++)
-    apHashTable[C] = NULL;
+    apHashTable[C] = nullptr;
 
   AddNodeToList(pTargetNode, 0);
   aNodesToBeCleared[0] = pTargetNode->Address;
@@ -620,7 +620,7 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType) {
     }
   FoundNode:
     pToDoList = pSearchNode;
-    pToDoList->SetNext(NULL);
+    pToDoList->SetNext(nullptr);
     pSearchNode->Group = CurrentColour;
 
     while (pToDoList) {
@@ -894,7 +894,7 @@ UInt8 CPathFind::GeneratePedCreationCoors(
                       GroundZ = CWorld::FindGroundZFor3DCoord(
                           Coors.x, Coors.y,
                           Coors.z + PF_PED_CREATION_GROUND_PROBE, &FoundGround,
-                          NULL);
+                          nullptr);
                       if (FoundGround) {
                         if (CMaths::Abs(GroundZ - Coors.z) >
                             PF_PED_CREATION_MAX_GROUND_DIFF) {
@@ -972,7 +972,7 @@ bool CPathFind::GeneratePedCreationCoors_Interior(float CentreX, float CentreY,
                 GroundZ = CWorld::FindGroundZFor3DCoord(
                     pResult->x, pResult->y,
                     pResult->z + PF_PED_CREATION_GROUND_PROBE, &FoundGround,
-                    NULL);
+                    nullptr);
                 if (FoundGround) {
                   if (CMaths::Abs(GroundZ - pResult->z) <
                       PF_PED_CREATION_MAX_GROUND_DIFF) {
@@ -996,8 +996,8 @@ bool CPathFind::TestCoorsCloseness(CVector Coors, UInt8 GraphType,
   float Distance;
   CNodeAddress Empty;
 
-  DoPathSearch(GraphType, PlayerCoors, Empty, Coors, NULL, &DummyResult2, 0,
-               &Distance, PF_CLOSENESS_NODE_CUTOFF, NULL, PF_CLOSENESS_DIST,
+  DoPathSearch(GraphType, PlayerCoors, Empty, Coors, nullptr, &DummyResult2, 0,
+               &Distance, PF_CLOSENESS_NODE_CUTOFF, nullptr, PF_CLOSENESS_DIST,
                false, EmptyNodeAddress, false, false);
 
   if (Distance < PF_CLOSENESS_DIST)
@@ -1667,11 +1667,11 @@ bool CPathFind::ThisNodeWillLeadIntoADeadEnd(CPathNode *pToNode,
   CPathNode *pSuccessFullCandidate;
 
   while (1) {
-    pSuccessFullCandidate = NULL;
+    pSuccessFullCandidate = nullptr;
 
     for (Int32 Neighbour = 0; Neighbour < pToNode->NumberAdjNodes;
          Neighbour++) {
-      CPathNode *pCandidate = NULL;
+      CPathNode *pCandidate = nullptr;
       CNodeAddress Candidate =
           ThePaths.pAdjacentNodes[pToNode->Address.GetRegion()]
                                  [pToNode->IndexAdjacentNodes + Neighbour];
@@ -1812,7 +1812,7 @@ void CPathFind::SwitchRoadsOffInAreaForOneRegion(
             CPathNode *pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff1;
             while (pNodeToBeSwitchedOff) {
               SwitchOffNodeAndNeighbours(pNodeToBeSwitchedOff,
-                                         &pNextNodeToBeSwitchedOff1, NULL,
+                                         &pNextNodeToBeSwitchedOff1, nullptr,
                                          SwitchRoadsOff, bBackToOriginal);
               pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff1;
             }
@@ -1820,7 +1820,7 @@ void CPathFind::SwitchRoadsOffInAreaForOneRegion(
             pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff2;
             while (pNodeToBeSwitchedOff) {
               SwitchOffNodeAndNeighbours(pNodeToBeSwitchedOff,
-                                         &pNextNodeToBeSwitchedOff2, NULL,
+                                         &pNextNodeToBeSwitchedOff2, nullptr,
                                          SwitchRoadsOff, bBackToOriginal);
               pNodeToBeSwitchedOff = pNextNodeToBeSwitchedOff2;
             }
@@ -1849,9 +1849,9 @@ void CPathFind::SwitchOffNodeAndNeighbours(CPathNode *pNode,
     pNode->SwitchedOff = bWhatToSwitchTo;
   }
 
-  *ppNextNode1 = NULL;
+  *ppNextNode1 = nullptr;
   if (ppNextNode2)
-    *ppNextNode2 = NULL;
+    *ppNextNode2 = nullptr;
 
   if (CountNeighboursToBeSwitchedOff(pNode) < PF_JUNCTION_NUM_NEIGHBOURS) {
     for (Neighbour = 0; Neighbour < pNode->NumberAdjNodes; Neighbour++) {
@@ -1873,7 +1873,7 @@ void CPathFind::SwitchOffNodeAndNeighbours(CPathNode *pNode,
 
           if (bNeedsChanged && CountNeighboursToBeSwitchedOff(pNeighbourNode) <
                                    PF_JUNCTION_NUM_NEIGHBOURS) {
-            if (*ppNextNode1 == NULL)
+            if (*ppNextNode1 == nullptr)
               *ppNextNode1 = pNeighbourNode;
             else if (ppNextNode2) // NULL along a road's chain, where a node
                                   // has one neighbour still to change
@@ -2820,16 +2820,16 @@ void CPathFind::RemoveInterior(UInt32 ID) {
       }
 
       CMemoryMgr::Free(pNodes[Slot + NUM_PATH_MAP_AREAS]);
-      pNodes[Slot + NUM_PATH_MAP_AREAS] = NULL;
+      pNodes[Slot + NUM_PATH_MAP_AREAS] = nullptr;
 
       CMemoryMgr::Free(pAdjacentNodes[Slot + NUM_PATH_MAP_AREAS]);
-      pAdjacentNodes[Slot + NUM_PATH_MAP_AREAS] = NULL;
+      pAdjacentNodes[Slot + NUM_PATH_MAP_AREAS] = nullptr;
 
       CMemoryMgr::Free(pAdjacentNodesDist[Slot + NUM_PATH_MAP_AREAS]);
-      pAdjacentNodesDist[Slot + NUM_PATH_MAP_AREAS] = NULL;
+      pAdjacentNodesDist[Slot + NUM_PATH_MAP_AREAS] = nullptr;
 
       CMemoryMgr::Free(pAdjacentNodesFlags[Slot + NUM_PATH_MAP_AREAS]);
-      pAdjacentNodesFlags[Slot + NUM_PATH_MAP_AREAS] = NULL;
+      pAdjacentNodesFlags[Slot + NUM_PATH_MAP_AREAS] = nullptr;
 
       NumNodes[Slot + NUM_PATH_MAP_AREAS] = 0;
       NumNodesCarNodes[Slot + NUM_PATH_MAP_AREAS] = 0;

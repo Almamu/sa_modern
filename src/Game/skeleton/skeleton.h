@@ -58,7 +58,7 @@ enum RsEvent {
   rsSETMEMORYFUNCS,
 };
 
-typedef RsEventStatus (*RsInputEventHandler)(RsEvent, void *);
+using RsInputEventHandler = RsEventStatus (*)(RsEvent, void *);
 
 struct RsInputDevice {
   RsInputDeviceType inputDeviceType;     // 0x0

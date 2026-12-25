@@ -137,7 +137,7 @@ void CGangWars::StartOffensiveGangWar() {
       CMessages::AddMessage(TheText.Get("GW_PROV"), GANGWAR_MESSAGE_TIME, 1,
                             true);
       CMessages::AddToPreviousBriefArray(TheText.Get("GW_PROV"), -1, -1, -1, -1,
-                                         -1, -1, NULL);
+                                         -1, -1, nullptr);
 
       TimeStarted = CTimer::GetTimeInMilliseconds();
       State = GW_CLEARINGSTREETS;
@@ -173,7 +173,7 @@ void CGangWars::StartOffensiveGangWar() {
       pZoneInfoToFightOver->RadarBlue = 0;
       pZoneInfoToFightOver->RadarAlpha = 160;
 
-      pDriveByCar = NULL;
+      pDriveByCar = nullptr;
     }
   } else {
     Provocation = 0.0f;
@@ -233,7 +233,7 @@ void CGangWars::DoStuffWhenPlayerVictorious() {
   State = GW_INACTIVE;
   CMessages::AddMessage(TheText.Get("GW_YRS"), GANGWAR_MESSAGE_TIME, 1, true);
   CMessages::AddToPreviousBriefArray(TheText.Get("GW_YRS"), -1, -1, -1, -1, -1,
-                                     -1, NULL);
+                                     -1, nullptr);
   Provocation = 0.0f;
   TellGangMembersTo(GANGWAR_TELL_WANDER); // back to wandering
   CStats::IncrementStat(RESPECT, GANGWAR_WIN_RESPECT);
@@ -301,7 +301,7 @@ void CGangWars::Update() {
         CMessages::AddMessage(TheText.Get("GW_CLR1"), GANGWAR_MESSAGE_TIME, 1,
                               true);
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_CLR1"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
         State = GW_WAIT_FOR_WAVE2;
         TimeStarted = CTimer::GetTimeInMilliseconds();
       }
@@ -327,7 +327,7 @@ void CGangWars::Update() {
         CMessages::AddMessage(TheText.Get("GW_CLR2"), GANGWAR_MESSAGE_TIME, 1,
                               true);
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_CLR2"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
         State = GW_WAIT_FOR_WAVE3;
         TimeStarted = CTimer::GetTimeInMilliseconds();
       }
@@ -377,13 +377,13 @@ void CGangWars::Update() {
                               true);
         // GW_WARN here, where Android adds GW_FLEE to the briefs
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_WARN"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
       } else if (TimeOutside > GANGWAR_FLEE_WARN_TIME &&
                  PreviousTimeOutside <= GANGWAR_FLEE_WARN_TIME) {
         CMessages::AddMessage(TheText.Get("GW_WARN"), GANGWAR_MESSAGE_TIME, 1,
                               true);
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_WARN"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
       }
     }
   }
@@ -429,7 +429,7 @@ void CGangWars::Update() {
         CMessages::AddMessage(TheText.Get("GW_NOSH"), GANGWAR_MESSAGE_TIME, 1,
                               true);
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_NOSH"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
         State2 = GW2_INACTIVE;
         MakeEnemyGainInfluenceInZone(Gang1, GANGWAR_NO_SHOW_ENEMY_INFLUENCE);
         CTheZones::FillZonesWithGangColours(false);
@@ -446,7 +446,7 @@ void CGangWars::Update() {
       CMessages::AddMessage(TheText.Get("GW_WON"), GANGWAR_MESSAGE_TIME, 1,
                             true);
       CMessages::AddToPreviousBriefArray(TheText.Get("GW_WON"), -1, -1, -1, -1,
-                                         -1, -1, NULL);
+                                         -1, -1, nullptr);
       StrengthenPlayerInfluenceInZone(GANGWAR_DEFEND_WIN_INFLUENCE);
       CTheZones::FillZonesWithGangColours(false);
       ReleasePedsInAttackWave(true, false);
@@ -458,7 +458,7 @@ void CGangWars::Update() {
         CMessages::AddMessage(TheText.Get("GW_SLOW"), GANGWAR_MESSAGE_TIME, 1,
                               true);
         CMessages::AddToPreviousBriefArray(TheText.Get("GW_SLOW"), -1, -1, -1,
-                                           -1, -1, -1, NULL);
+                                           -1, -1, -1, nullptr);
         MakeEnemyGainInfluenceInZone(Gang1,
                                      ReleasePedsInAttackWave(true, false) *
                                          GANGWAR_INFLUENCE_PER_SURVIVOR);
@@ -599,7 +599,7 @@ void CGangWars::TellGangMembersTo(Int32 ToDoWhat) {
             pPed->GetPedIntelligence()->AddEvent(event, false);
           } else if (pPed->m_nPedFlags.bInVehicle) {
             CTaskSimpleCarDrive *pTask =
-                new CTaskSimpleCarDrive(pPed->m_pMyVehicle, NULL, false);
+                new CTaskSimpleCarDrive(pPed->m_pMyVehicle, nullptr, false);
             CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
             pPed->GetPedIntelligence()->AddEvent(event, false);
           } else {
@@ -817,7 +817,7 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number) {
         if (PickStreamedInPedForThisGang(Gang, &MI)) {
           CreationCoors.z = CWorld::FindGroundZFor3DCoord(
                                 CreationCoors.x, CreationCoors.y,
-                                CreationCoors.z + 2.0f, NULL, NULL) +
+                                CreationCoors.z + 2.0f, nullptr, nullptr) +
                             GANGWAR_PED_GROUND_OFFSET;
           CPed *pPed = new CCivilianPed((ePedType)(Gang1 + PEDTYPE_GANG1), MI);
           pPed->SetPosition(CreationCoors);
@@ -866,25 +866,27 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number) {
                                                         GANGWAR_PICKUP_SCATTER);
       PickupCoors.y += CGeneral::GetRandomNumberInRange(-GANGWAR_PICKUP_SCATTER,
                                                         GANGWAR_PICKUP_SCATTER);
-      PickupCoors.z =
-          CWorld::FindGroundZFor3DCoord(PickupCoors.x, PickupCoors.y,
-                                        PickupCoors.z + 1.0f, NULL, NULL) +
-          GANGWAR_PICKUP_GROUND_OFFSET;
+      PickupCoors.z = CWorld::FindGroundZFor3DCoord(
+                          PickupCoors.x, PickupCoors.y, PickupCoors.z + 1.0f,
+                          nullptr, nullptr) +
+                      GANGWAR_PICKUP_GROUND_OFFSET;
       switch (Number) {
       case 0:
         if (Group == 0)
           CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_HEALTH,
-                                   PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, NULL);
+                                   PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false,
+                                   nullptr);
         break;
       case 1:
         if (Group == 0)
           CPickups::GenerateNewOne(PickupCoors, MI_PICKUP_BODYARMOUR,
-                                   PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, NULL);
+                                   PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false,
+                                   nullptr);
         break;
       case 2:
         CPickups::GenerateNewOne(
             PickupCoors, Group == 0 ? MI_PICKUP_HEALTH : MI_PICKUP_BODYARMOUR,
-            PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, NULL);
+            PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, nullptr);
         break;
       }
     }
@@ -936,7 +938,7 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number) {
                 WEAPONTYPE_MICRO_UZI);
 
             CTask *pTask = new CTaskSimpleGangDriveBy(
-                FindPlayerPed(), NULL, GANGWAR_DRIVEBY_ABORT_RANGE,
+                FindPlayerPed(), nullptr, GANGWAR_DRIVEBY_ABORT_RANGE,
                 GANGWAR_DRIVEBY_FREQUENCY, DRIVEBY_AI_ALL_DIRN,
                 (Passenger & 1) == 0);
             CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
@@ -1006,10 +1008,10 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity) {
             CGeneral::GetRandomNumberInRange(GANGWAR_DEFEND_RING_MIN,
                                              GANGWAR_DEFEND_RING_MAX) *
             CMaths::Cos(Enemy * TWOPI / EnemyPedsInAttack);
-        CreationCoors.z =
-            CWorld::FindGroundZFor3DCoord(CreationCoors.x, CreationCoors.y,
-                                          CreationCoors.z + 2.0f, NULL, NULL) +
-            1.0f;
+        CreationCoors.z = CWorld::FindGroundZFor3DCoord(
+                              CreationCoors.x, CreationCoors.y,
+                              CreationCoors.z + 2.0f, nullptr, nullptr) +
+                          1.0f;
 
         CPed *pPed = new CCivilianPed((ePedType)(PEDTYPE_GANG1 + Gang1), MI);
         pPed->SetPosition(CreationCoors);
@@ -1068,7 +1070,7 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity) {
     for (Int32 Car = 0; Car < NumEnemyCars; Car++) {
       CNodeAddress CarNode = ThePaths.FindNthNodeClosestToCoors(
           PointOfAttack, 0, GANGWAR_DEFEND_CAR_NODE_RANGE, false, false,
-          Car + 1, false, true, NULL);
+          Car + 1, false, true, nullptr);
       CreationCoors = ThePaths.FindNodePointer(CarNode)->GetCoors();
 
       if ((FindPlayerCoors() - CreationCoors).Magnitude2D() >
@@ -1101,12 +1103,12 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity) {
     PickupCoors.z =
         GANGWAR_PICKUP_GROUND_OFFSET +
         CWorld::FindGroundZFor3DCoord(PickupCoors.x, PickupCoors.y,
-                                      PickupCoors.z + 1.0f, NULL, NULL);
+                                      PickupCoors.z + 1.0f, nullptr, nullptr);
     CPickups::GenerateNewOne(PickupCoors,
                              (CGeneral::GetRandomNumber() & 1)
                                  ? MI_PICKUP_HEALTH
                                  : MI_PICKUP_BODYARMOUR,
-                             PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, NULL);
+                             PICKUP_ONCE_TIMEOUT_SLOW, 0, 0, false, nullptr);
 
     return true;
   }
@@ -1496,7 +1498,7 @@ void CGangWars::SetSpecificZoneToTriggerGangWar(Int32 Zone) {
 }
 
 void CGangWars::CheerVictory() {
-  CPed *pPed = NULL;
+  CPed *pPed = nullptr;
 
   // Fix from SilentPatch (MIT, by Silent): CJ cheers for the district taken,
   // with his own lines (CONTEXT_PLY_TAKE_TURF_*, mapped in

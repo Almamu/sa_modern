@@ -62,7 +62,7 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim,
       IsPedPointerValid((CPed *)pVictim) &&
       ((CPlayerPed *)pCommitedby)->GetWantedLevel() == 0) {
     CPed *pVictimPed = (CPed *)pVictim;
-    CPed *pChasingCop = NULL;
+    CPed *pChasingCop = nullptr;
     bool bFleeingFromCops = pVictimPed->m_nPedFlags.bBeingChasedByPolice;
     if (!bFleeingFromCops) {
       CEvent *pEvent = pVictimPed->GetPedIntelligence()->GetCurrentEvent();

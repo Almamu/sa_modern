@@ -70,8 +70,8 @@ class CEntitySeekPosCalculatorStandard : public CEntitySeekPosCalculator {
 public:
   CEntitySeekPosCalculatorStandard() {}
   ~CEntitySeekPosCalculatorStandard() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const {
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override {
     vSeekPos = entity.GetPosition();
   } // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorStandard; }
@@ -91,8 +91,8 @@ public:
                                             const float fAngle)
       : m_fRadius(fRadius), m_fAngle(fAngle) {}
   ~CEntitySeekPosCalculatorRadiusAngleOffset() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() {
     return eCEntitySeekPosCalculatorRadiusAngleOffset;
   }
@@ -107,8 +107,8 @@ public:
       : m_vOffset(vOffset) {}
   ~CEntitySeekPosCalculatorXYOffset() {}
   void SetOffset(CVector offset) { m_vOffset = offset; }
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorXYOffset; }
 };
 
@@ -116,8 +116,8 @@ class CEntitySeekPosCalculatorEntitySurface : public CEntitySeekPosCalculator {
 public:
   CEntitySeekPosCalculatorEntitySurface() {}
   ~CEntitySeekPosCalculatorEntitySurface() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorEntitySurface; }
 };
 
@@ -131,8 +131,8 @@ public:
   // out, which pays 2 of what the members below cost EventHandler.cpp's
   // count-fragile 4c2610 (#3750)
   ~CEntitySeekPosCalculatorVehicleId() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorVehicleId; }
 };
 
@@ -142,8 +142,8 @@ class CEntitySeekPosCalculatorDriving : public CEntitySeekPosCalculator {
 public:
   CEntitySeekPosCalculatorDriving() : m_vOffset(0.0f, 0.0f, 0.0f) {}
   ~CEntitySeekPosCalculatorDriving() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorDriving; }
 };
 
@@ -154,8 +154,8 @@ public:
   CEntitySeekPosCalculatorFixedPos() : m_vecPos(0.0f, 0.0f, 0.0f) {}
   CEntitySeekPosCalculatorFixedPos(const CVector &vecPos) : m_vecPos(vecPos) {}
   ~CEntitySeekPosCalculatorFixedPos() {}
-  virtual void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
-                                    CVector &vSeekPos) const; // vtable 0
+  void ComputeEntitySeekPos(const CPed &ped, const CEntity &entity,
+                            CVector &vSeekPos) const override; // vtable 0
   static int GetSeekType() { return eCEntitySeekPosCalculatorFixedPos; }
 };
 
@@ -179,16 +179,16 @@ public:
                          const float fFollowNodeThresholdHeightChange,
                          const bool8 bPlayTiredAnim,
                          const bool8 bFaceEntityWhenDone = true);
-  virtual ~CTaskComplexSeekEntity();
-  virtual CTask *Clone() const;
-  virtual int GetTaskType() const {
+  ~CTaskComplexSeekEntity() override;
+  CTask *Clone() const override;
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_SEEK_ENTITY;
   }
-  virtual bool MakeAbortable(CPed *pPed, const int iPriority,
-                             const CEvent *pEvent);
-  virtual CTask *CreateNextSubTask(CPed *pPed);
-  virtual CTask *CreateFirstSubTask(CPed *pPed);
-  virtual CTask *ControlSubTask(CPed *pPed);
+  bool MakeAbortable(CPed *pPed, const int iPriority,
+                     const CEvent *pEvent) override;
+  CTask *CreateNextSubTask(CPed *pPed) override;
+  CTask *CreateFirstSubTask(CPed *pPed) override;
+  CTask *ControlSubTask(CPed *pPed) override;
   // The accessors in libGTASA's DWARF order (TaskSeekEntity.h:208-238). cl 13
   // writes a class template's members out in declaration order, and
   // TaskGangs.cpp's copies (661d70-661db0) run GetEntitySeekPosCalculator,
@@ -304,8 +304,8 @@ bool CTaskComplexSeekEntity<T>::MakeAbortable(CPed *pPed, const int iPriority,
 // PC creates TASK_FINISHED's (NULL) subtask where Android leaves NULL
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::CreateNextSubTask(CPed *pPed) {
-  CTask *pNextSubTask = NULL;
-  if (m_pEntity == NULL) {
+  CTask *pNextSubTask = nullptr;
+  if (m_pEntity == nullptr) {
     pNextSubTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
   } else {
     switch (m_pSubTask->GetTaskType()) {
@@ -381,7 +381,7 @@ CTask *CTaskComplexSeekEntity<T>::CreateFirstSubTask(CPed *pPed) {
   m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
   if (m_iMaxSeekTime != -1)
     m_seekTimer.Set(CTimer::GetTimeInMilliseconds(), m_iMaxSeekTime);
-  if (m_pEntity == NULL) {
+  if (m_pEntity == nullptr) {
     pFirstSubTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_TIRED, pPed);
   } else if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle) {
     pFirstSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
@@ -420,11 +420,11 @@ template <typename T>
 CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
   CTask *pReturnTask = m_pSubTask;
   if (m_pEntity && m_pEntity->GetIsTypePed()) {
-    CVehicle *pBoatStandingOn = NULL;
+    CVehicle *pBoatStandingOn = nullptr;
     CPed *pTargetPed = (CPed *)m_pEntity;
     if (CPedGroups::AreInSameGroup(pPed, pTargetPed)) {
       if (pTargetPed->m_nPhysicalFlags.bIsInWater)
-        pBoatStandingOn = NULL;
+        pBoatStandingOn = nullptr;
       else {
         if (pTargetPed->m_pGroundPhysical &&
             pTargetPed->m_pGroundPhysical->GetIsTypeVehicle() &&
@@ -450,12 +450,13 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
           }
         }
       }
-      if (pPed->m_pAttachToEntity && pBoatStandingOn == NULL) {
+      if (pPed->m_pAttachToEntity && pBoatStandingOn == nullptr) {
         pPed->DettachPedFromEntity();
-      } else if (pPed->m_pAttachToEntity == NULL && pBoatStandingOn &&
+      } else if (pPed->m_pAttachToEntity == nullptr && pBoatStandingOn &&
                  m_pSubTask->GetTaskType() !=
                      CTaskTypes::TASK_SIMPLE_STAND_STILL &&
-                 m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+                 m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT,
+                                           nullptr)) {
         CVector v1;
         v1.FromSubtract(pBoatStandingOn->GetPosition(), pPed->GetPosition());
         CVector v1Norm = v1;
@@ -484,11 +485,11 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE ||
       m_pSubTask->GetTaskType() ==
           CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL) {
-    if (m_pEntity == NULL) {
-      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+    if (m_pEntity == nullptr) {
+      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
         pReturnTask = CreateSubTask(CTaskTypes::TASK_FINISHED, pPed);
     } else if (m_seekTimer.IsSet() && m_seekTimer.IsOutOfTime()) {
-      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
+      if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
         if (m_bPlayTiredAnim)
           pReturnTask = CreateSubTask(CTaskTypes::TASK_SIMPLE_TIRED, pPed);
         else
@@ -506,7 +507,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
         if (m_fGoToPointDistance != 0.0f &&
             f2 <
                 (m_fGoToPointDistance - 1.0f) * (m_fGoToPointDistance - 1.0f)) {
-          if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+          if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
             return CreateSubTask(
                 CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL, pPed);
         } else {
@@ -520,7 +521,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
         if (m_fGoToPointDistance != 0.0f &&
             f2 >
                 (m_fGoToPointDistance + 1.0f) * (m_fGoToPointDistance + 1.0f)) {
-          if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
+          if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
             return CreateSubTask(CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE,
                                  pPed);
         } else {
@@ -550,7 +551,7 @@ CTask *CTaskComplexSeekEntity<T>::ControlSubTask(CPed *pPed) {
 template <typename T>
 CTask *CTaskComplexSeekEntity<T>::CreateSubTask(const int iSubTaskType,
                                                 CPed *pPed) const {
-  CTask *pSubTask = NULL;
+  CTask *pSubTask = nullptr;
   switch (iSubTaskType) {
   case CTaskTypes::TASK_COMPLEX_LEAVE_CAR:
     pSubTask = new CTaskComplexLeaveCar(pPed->m_pMyVehicle, 0, 0, true, false);
@@ -594,7 +595,7 @@ CTask *CTaskComplexSeekEntity<T>::CreateSubTask(const int iSubTaskType,
     pSubTask = new CTaskSimpleCarDriveTimed(pPed->m_pMyVehicle, 2000);
     break;
   case CTaskTypes::TASK_FINISHED:
-    pSubTask = NULL;
+    pSubTask = nullptr;
     break;
   }
   return pSubTask;
@@ -607,16 +608,16 @@ CVector CTaskComplexSeekEntity<T>::ComputeSeekPos(const CPed *pPed) const {
   return vSeekPos;
 }
 
-typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculator>
-    TTaskComplexSeekEntityBase;
-typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>
-    TTaskComplexSeekEntityStandard;
-typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset>
-    TTaskComplexSeekEntityXYOffset;
-typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>
-    TTaskComplexSeekEntityRadiusAngleOffset;
-typedef class CTaskComplexSeekEntity<CEntitySeekPosCalculatorFixedPos>
-    TTaskComplexSeekEntityFixedPos;
+using TTaskComplexSeekEntityBase =
+    CTaskComplexSeekEntity<CEntitySeekPosCalculator>;
+using TTaskComplexSeekEntityStandard =
+    CTaskComplexSeekEntity<CEntitySeekPosCalculatorStandard>;
+using TTaskComplexSeekEntityXYOffset =
+    CTaskComplexSeekEntity<CEntitySeekPosCalculatorXYOffset>;
+using TTaskComplexSeekEntityRadiusAngleOffset =
+    CTaskComplexSeekEntity<CEntitySeekPosCalculatorRadiusAngleOffset>;
+using TTaskComplexSeekEntityFixedPos =
+    CTaskComplexSeekEntity<CEntitySeekPosCalculatorFixedPos>;
 
 class CFollowLeaderOffSets {
 public:
@@ -697,17 +698,17 @@ public:
                                       const float);
   CTaskComplexFollowLeaderInFormation(CPedGroup *, CPed *, const CVector &,
                                       const float);
-  virtual ~CTaskComplexFollowLeaderInFormation(); // vtable 0
-  virtual CTask *Clone() const {
+  ~CTaskComplexFollowLeaderInFormation() override; // vtable 0
+  CTask *Clone() const override {
     return new CTaskComplexFollowLeaderInFormation(
         m_pPedGroup, m_pLeader, m_vOffset, m_fMaxDistanceToLeader);
   } // vtable 2
-  virtual int GetTaskType() const {
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_FOLLOW_LEADER_IN_FORMATION;
   } // vtable 5
-  virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
-  virtual CTask *CreateFirstSubTask(CPed *pPed); // vtable 11
-  virtual CTask *ControlSubTask(CPed *pPed);     // vtable 12
+  CTask *CreateNextSubTask(CPed *pPed) override;  // vtable 10
+  CTask *CreateFirstSubTask(CPed *pPed) override; // vtable 11
+  CTask *ControlSubTask(CPed *pPed) override;     // vtable 12
   const CPed *GetLeader() const { return m_pLeader; }
 
 protected:
@@ -722,14 +723,14 @@ public:
   CTaskComplexSeekEntityAnyMeans(CEntity *pEntity,
                                  const int iPeriod = ms_iPeriod,
                                  const float fTargetRadius = ms_fTargetRadius);
-  virtual ~CTaskComplexSeekEntityAnyMeans();
-  virtual CTask *Clone() const;
-  virtual int GetTaskType() const {
+  ~CTaskComplexSeekEntityAnyMeans() override;
+  CTask *Clone() const override;
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_SEEK_ENTITY_ANY_MEANS;
   }
-  virtual CTask *CreateNextSubTask(CPed *pPed);
-  virtual CTask *CreateFirstSubTask(CPed *pPed);
-  virtual CTask *ControlSubTask(CPed *pPed);
+  CTask *CreateNextSubTask(CPed *pPed) override;
+  CTask *CreateFirstSubTask(CPed *pPed) override;
+  CTask *ControlSubTask(CPed *pPed) override;
   void SetEntitySeekPosCalculator(const T &entitySeekPosCalculator) {
     m_entitySeekPosCalculator = entitySeekPosCalculator;
   }
@@ -774,7 +775,7 @@ template <typename T> CTask *CTaskComplexSeekEntityAnyMeans<T>::Clone() const {
 
 template <typename T>
 CTask *CTaskComplexSeekEntityAnyMeans<T>::CreateNextSubTask(CPed *pPed) {
-  return NULL;
+  return nullptr;
 }
 
 template <typename T>
@@ -783,13 +784,13 @@ CTask *CTaskComplexSeekEntityAnyMeans<T>::CreateFirstSubTask(CPed *pPed) {
   ComputeSeekPos(pPed, vSeekPos);
   const float fTargetRadius = m_fTargetRadius;
   m_scanTimer.Set(CTimer::GetTimeInMilliseconds(), m_iPeriod);
-  return new CTaskComplexDriveToPoint(NULL, vSeekPos, 30.0f, 0, -1,
+  return new CTaskComplexDriveToPoint(nullptr, vSeekPos, 30.0f, 0, -1,
                                       fTargetRadius, 0);
 }
 
 template <typename T>
 CTask *CTaskComplexSeekEntityAnyMeans<T>::ControlSubTask(CPed *pPed) {
-  if (m_pEntity == NULL) {
+  if (m_pEntity == nullptr) {
     return new CTaskComplexLeaveAnyCar(0, true, false);
   }
 
@@ -810,8 +811,8 @@ void CTaskComplexSeekEntityAnyMeans<T>::ComputeSeekPos(const CPed *pPed,
   m_entitySeekPosCalculator.ComputeEntitySeekPos(*pPed, *m_pEntity, vSeekPos);
 }
 
-typedef class CTaskComplexSeekEntityAnyMeans<CEntitySeekPosCalculatorXYOffset>
-    TTaskComplexSeekEntityAnyMeansXYOffset;
+using TTaskComplexSeekEntityAnyMeansXYOffset =
+    CTaskComplexSeekEntityAnyMeans<CEntitySeekPosCalculatorXYOffset>;
 
 class CTaskComplexFollowLeaderAnyMeans : public CTaskComplex {
   CPedGroup *m_pPedGroup;
@@ -821,17 +822,17 @@ class CTaskComplexFollowLeaderAnyMeans : public CTaskComplex {
 
 public:
   CTaskComplexFollowLeaderAnyMeans(CPedGroup *, CPed *, const CVector &);
-  virtual ~CTaskComplexFollowLeaderAnyMeans(); // vtable 0
-  virtual CTask *Clone() const {
+  ~CTaskComplexFollowLeaderAnyMeans() override; // vtable 0
+  CTask *Clone() const override {
     return new CTaskComplexFollowLeaderAnyMeans(m_pPedGroup, m_pLeader,
                                                 m_vOffset);
   } // vtable 2
-  virtual int GetTaskType() const {
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_FOLLOW_LEADER_ANY_MEANS;
   } // vtable 5
-  virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
-  virtual CTask *CreateFirstSubTask(CPed *pPed); // vtable 11
-  virtual CTask *ControlSubTask(CPed *pPed);     // vtable 12
+  CTask *CreateNextSubTask(CPed *pPed) override;  // vtable 10
+  CTask *CreateFirstSubTask(CPed *pPed) override; // vtable 11
+  CTask *ControlSubTask(CPed *pPed) override;     // vtable 12
 private:
   CTask *CreateSubTask(const int iSubTaskType, const CPed *pPed) const;
 };
@@ -844,17 +845,17 @@ class CTaskComplexSeekEntityAiming : public CTaskComplex {
 public:
   CTaskComplexSeekEntityAiming(CEntity *pTargetEntity, const float fSeekRadius,
                                const float fAimRadius);
-  virtual ~CTaskComplexSeekEntityAiming(); // vtable 0
-  virtual CTask *Clone() const {
+  ~CTaskComplexSeekEntityAiming() override; // vtable 0
+  CTask *Clone() const override {
     return new CTaskComplexSeekEntityAiming(m_pTargetEntity, m_fSeekRadius,
                                             m_fAimRadius);
   } // vtable 2
-  virtual int GetTaskType() const {
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_SEEK_ENTITY_AIMING;
   } // vtable 5
-  virtual CTask *CreateNextSubTask(CPed *pPed);  // vtable 10
-  virtual CTask *CreateFirstSubTask(CPed *pPed); // vtable 11
-  virtual CTask *ControlSubTask(CPed *pPed);     // vtable 12
+  CTask *CreateNextSubTask(CPed *pPed) override;  // vtable 10
+  CTask *CreateFirstSubTask(CPed *pPed) override; // vtable 11
+  CTask *ControlSubTask(CPed *pPed) override;     // vtable 12
 };
 
 class CTaskComplexFollowPedFootsteps : public CTaskComplex {
@@ -877,19 +878,19 @@ private:
 
 public:
   CTaskComplexFollowPedFootsteps(CPed *pTargetPed);
-  virtual ~CTaskComplexFollowPedFootsteps(); // vtable 0
-  virtual CTask *Clone() const {
+  ~CTaskComplexFollowPedFootsteps() override; // vtable 0
+  CTask *Clone() const override {
     return new CTaskComplexFollowPedFootsteps(m_pTargetPed);
   } // vtable 2
-  virtual int GetTaskType() const {
+  int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_FOLLOW_PED_FOOTSTEPS;
   } // vtable 5
-  virtual bool MakeAbortable(CPed *pPed, const int iPriority,
-                             const CEvent *pEvent); // vtable 7
-  virtual CTask *CreateNextSubTask(CPed *pPed);     // vtable 10
-  virtual CTask *CreateFirstSubTask(CPed *pPed);    // vtable 11
+  bool MakeAbortable(CPed *pPed, const int iPriority,
+                     const CEvent *pEvent) override; // vtable 7
+  CTask *CreateNextSubTask(CPed *pPed) override;     // vtable 10
+  CTask *CreateFirstSubTask(CPed *pPed) override;    // vtable 11
   virtual CTask *CreateSubTask(const int iTaskType,
                                const CPed *pPed); // vtable 13
-  virtual CTask *ControlSubTask(CPed *pPed);      // vtable 12
+  CTask *ControlSubTask(CPed *pPed) override;     // vtable 12
   CPed *GetTargetPed() const { return m_pTargetPed; }
 };

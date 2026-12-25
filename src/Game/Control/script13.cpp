@@ -107,7 +107,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
-    LatestCmpFlagResult = pPed->GetPedIntelligence()->GetTaskClimb() != NULL;
+    LatestCmpFlagResult = pPed->GetPedIntelligence()->GetTaskClimb() != nullptr;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_IS_THIS_HELP_MESSAGE_BEING_DISPLAYED: {
@@ -268,7 +268,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     ReadTextLabelFromScript(ThisNode, SCRIPT_TEXT_LABEL_LENGTH);
 
     CollectParameters(1);
-    CConversations::SetUpConversationNode(ThisNode, NULL, NULL,
+    CConversations::SetUpConversationNode(ThisNode, nullptr, nullptr,
                                           -ScriptParams[0], 0, 0);
   }
     return 0;
@@ -311,7 +311,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
           if (pPed->GetCharCreatedBy() == RANDOM_CHAR &&
               !pPed->m_nFlags.bRemoveFromWorld && !pPed->m_nPedFlags.bFadeOut &&
               !IsPedDead(pPed) && !pPed->m_nPedFlags.bInVehicle) {
-            if (CPedGroups::GetPedsGroup(pPed) == NULL) {
+            if (CPedGroups::GetPedsGroup(pPed) == nullptr) {
               CharPos = pPed->GetPosition();
 
               if (CharPos.x >= vecTemp.x && CharPos.x <= vec2.x &&
@@ -440,7 +440,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
 // 2533 converts each colour int to float in a statement of its own.
 Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
   Bool8 LatestCmpFlagResult;
-  CVehicle *pVehicle = NULL;
+  CVehicle *pVehicle = nullptr;
   CPed *pPed;
   CObject *pObject;
   CVector vec;
@@ -665,7 +665,8 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
         pPed->GetPedIntelligence()->FindTaskActiveByType(
             CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)) {
       if (pPed->GetPedIntelligence()->FindTaskActiveByType(
-              CTaskTypes::TASK_COMPLEX_GO_TO_CAR_DOOR_AND_STAND_STILL) == NULL)
+              CTaskTypes::TASK_COMPLEX_GO_TO_CAR_DOOR_AND_STAND_STILL) ==
+          nullptr)
         LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -766,7 +767,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
       CPointLights::AddLight(CPointLights::PLTYPE_POINTLIGHT, vec,
                              CVector(0.0f, 0.0f, 0.0f), fRange, RedFloat,
                              GreenFloat, BlueFloat, CPointLights::FOGEFF_OFF,
-                             true, NULL);
+                             true, nullptr);
     }
     return 0;
   case COMMAND_ENABLE_BURGLARY_HOUSES:
@@ -806,7 +807,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
 
     if (ScriptParams[1]) {
       if (pPed->IsWearingGoggles()) {
-        if (pPed->GetPedIntelligence()->GetTaskPrimary() == NULL) {
+        if (pPed->GetPedIntelligence()->GetTaskPrimary() == nullptr) {
           pPed->GetPedIntelligence()->AddTaskPrimary(
               new CTaskComplexUseGoggles(), false);
           if (pPed->GetPlayerData()) {
@@ -1064,7 +1065,8 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
-    LatestCmpFlagResult = pPed->GetPedIntelligence()->GetTaskJetPack() != NULL;
+    LatestCmpFlagResult =
+        pPed->GetPedIntelligence()->GetTaskJetPack() != nullptr;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_BLOCK_VEHICLE_MODEL:
@@ -1169,7 +1171,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     {
       CPed *pPed2 = CPools::GetPedPool().GetAt(ScriptParams[1]);
-      CVehicle *pVehicle2 = NULL;
+      CVehicle *pVehicle2 = nullptr;
       LatestCmpFlagResult = FALSE;
 
       if (pPed->m_nPedFlags.bInVehicle)

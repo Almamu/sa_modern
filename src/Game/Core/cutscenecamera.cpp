@@ -222,7 +222,7 @@ void CCamera::DeleteCutSceneCamDataMemory() {
   for (SplineType = 0; SplineType < NUM_CAM_PATH_SPLINES; SplineType++) {
     if (m_arrPathArray[SplineType].m_arr_PathData) {
       delete[] m_arrPathArray[SplineType].m_arr_PathData;
-      m_arrPathArray[SplineType].m_arr_PathData = NULL;
+      m_arrPathArray[SplineType].m_arr_PathData = nullptr;
     }
   }
 }
@@ -238,7 +238,7 @@ void CCamera::LoadPathSplines(s_native fid) {
   char *pLine;
   char *pToken;
 
-  while ((pLine = CFileLoader::LoadLine(fid)) != NULL) {
+  while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
 
@@ -270,7 +270,7 @@ void CCamera::LoadPathSplines(s_native fid) {
       while (pToken) {
         *pData = atof(pToken);
         pData++;
-        pToken = strtok(NULL, ", \t");
+        pToken = strtok(nullptr, ", \t");
       }
     }
   }

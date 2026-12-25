@@ -97,11 +97,11 @@ void CAEPedAudioEntity::Initialise(CEntity *pPed) {
   m_nLastSwimSplashSoundID = 0;
   m_nLastSwimWakeTriggerTimeMs = 0;
   m_bJetPackOn = false;
-  m_pJetPackThrustSound = NULL;
+  m_pJetPackThrustSound = nullptr;
   m_fCurrentJetPackThrustVolume = AE_VOLUME_SILENT;
-  m_pJetPackGasSound = NULL;
+  m_pJetPackGasSound = nullptr;
   m_fCurrentJetPackGasVolume = AE_VOLUME_SILENT;
-  m_pWindRushSound = NULL;
+  m_pWindRushSound = nullptr;
   m_fCurrentWindRushVolume = AE_VOLUME_SILENT;
   m_fCurrentShirtFlapVolume = AE_VOLUME_SILENT;
   m_bInitialised = true;
@@ -168,22 +168,22 @@ void CAEPedAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
 
   if (pSound == m_pJetPackGasSound) {
     if (PlayTime == -1)
-      m_pJetPackGasSound = NULL;
+      m_pJetPackGasSound = nullptr;
     else if (m_pParentPed)
       pSound->SetPosition(m_pParentPed->GetPosition());
   } else if (pSound == m_pJetPackThrustSound) {
     if (PlayTime == -1)
-      m_pJetPackThrustSound = NULL;
+      m_pJetPackThrustSound = nullptr;
     else if (m_pParentPed)
       pSound->SetPosition(m_pParentPed->GetPosition());
   } else if (pSound == m_pJetPackRoarSound) {
     if (PlayTime == -1)
-      m_pJetPackRoarSound = NULL;
+      m_pJetPackRoarSound = nullptr;
     else if (m_pParentPed)
       pSound->SetPosition(m_pParentPed->GetPosition());
   } else if (pSound == m_pWindRushSound) {
     if (PlayTime == -1)
-      m_pWindRushSound = NULL;
+      m_pWindRushSound = nullptr;
   } else if (PlayTime >= 0) {
     // Delayed hits start at frequency 0 (silent) with their start time in the
     // client variable; they play from then on. The swim wake fades out once no
@@ -246,7 +246,7 @@ void CAEPedAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
 
 void CAEPedAudioEntity::Terminate() {
   m_bInitialised = false;
-  m_pParentPed = NULL;
+  m_pParentPed = nullptr;
   StopJetPackSound();
   AESoundManager.CancelSoundsOwnedByAudioEntity(this, true);
   if (m_ShirtFlapTwinLoopSound.GetCurrentlyInUse())
@@ -967,13 +967,13 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent,
               TargetSurfaceType);
       AudioEngine.ReportCollision(
           m_pParentPed, pTargetPhysical, SURFACE_TYPE_PED, TargetSurfaceType,
-          m_pParentPed->GetPosition(), NULL, 1.0f, 1.0f, true, false);
+          m_pParentPed->GetPosition(), nullptr, 1.0f, 1.0f, true, false);
       break;
     case AUDIO_EVENT_PED_HIT_GROUND_KICK:
     case AUDIO_EVENT_PED_HIT_MARTIAL_KICK:
       AudioEngine.ReportCollision(
           m_pParentPed, pTargetPhysical, SURFACE_TYPE_PED, TargetSurfaceType,
-          m_pParentPed->GetPosition(), NULL, 1.0f, 1.0f, true, false);
+          m_pParentPed->GetPosition(), nullptr, 1.0f, 1.0f, true, false);
       return;
     case AUDIO_EVENT_PED_HIT_HIGH_UNARMED:
     case AUDIO_EVENT_PED_HIT_LOW_UNARMED:
@@ -984,7 +984,7 @@ void CAEPedAudioEntity::HandlePedHit(tAudioEvent AudioEvent,
               TargetSurfaceType);
       AudioEngine.ReportCollision(
           m_pParentPed, pTargetPhysical, SURFACE_TYPE_PED, TargetSurfaceType,
-          m_pParentPed->GetPosition(), NULL, 1.0f, 1.0f, true, false);
+          m_pParentPed->GetPosition(), nullptr, 1.0f, 1.0f, true, false);
       break;
     }
   }
@@ -1240,17 +1240,17 @@ void CAEPedAudioEntity::TurnOffJetPack() {
 void CAEPedAudioEntity::StopJetPackSound() {
   if (m_pJetPackThrustSound) {
     m_pJetPackThrustSound->StopSoundAndForget();
-    m_pJetPackThrustSound = NULL;
+    m_pJetPackThrustSound = nullptr;
   }
 
   if (m_pJetPackGasSound) {
     m_pJetPackGasSound->StopSoundAndForget();
-    m_pJetPackGasSound = NULL;
+    m_pJetPackGasSound = nullptr;
   }
 
   if (m_pJetPackRoarSound) {
     m_pJetPackRoarSound->StopSoundAndForget();
-    m_pJetPackRoarSound = NULL;
+    m_pJetPackRoarSound = nullptr;
   }
 }
 

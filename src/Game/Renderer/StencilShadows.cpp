@@ -210,22 +210,22 @@ bool (*const portAreStencilShadowsEnabled)() = AreStencilShadowsEnabled;
 bool InitStencilShadows() {
   RwD3D9SetStencilClear(0);
   pFreeStencilShadowObjects = aStencilShadowObjects;
-  pStencilShadowObjects = NULL;
+  pStencilShadowObjects = nullptr;
   for (Int32 i = 0; i < MAX_STENCIL_SHADOW_OBJECTS; i++) {
     CStencilShadowObject *pObject = &aStencilShadowObjects[i];
 
-    pObject->m_pOwner = NULL;
+    pObject->m_pOwner = nullptr;
     pObject->m_nNumShadowTriangles = 0;
     pObject->m_nType = 0;
     pObject->m_nNumVertices = 0;
     pObject->m_nMaxVertices = 0;
-    pObject->m_pVertices = NULL;
+    pObject->m_pVertices = nullptr;
     if (i == 0)
-      pObject->m_pPrev = NULL;
+      pObject->m_pPrev = nullptr;
     else
       pObject->m_pPrev = &aStencilShadowObjects[i - 1];
     if (i == MAX_STENCIL_SHADOW_OBJECTS - 1)
-      pObject->m_pNext = NULL;
+      pObject->m_pNext = nullptr;
     else
       pObject->m_pNext = &aStencilShadowObjects[i + 1];
   }
@@ -474,7 +474,7 @@ static float FindBuildingShadowFloor(const CVector *pPoints, Int32 numPoints) {
   bool bFoundGround = false;
   float fGroundZ = CWorld::FindGroundZFor3DCoord(
       vecMiddle.x, vecMiddle.y, fFloorZ + STENCIL_SHADOW_FLOOR_MARGIN,
-      &bFoundGround, NULL);
+      &bFoundGround, nullptr);
   if (bFoundGround)
     fFloorZ = MIN(fFloorZ, fGroundZ);
   return fFloorZ - STENCIL_SHADOW_FLOOR_MARGIN;
@@ -489,7 +489,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
   const CVector vecStart = vecPoint - vecUnit * STENCIL_SHADOW_RAY_BACKUP;
   const CVector vecEnd = vecPoint + vecLight * STENCIL_SHADOW_BUILDING_EXTRUDE;
   CColPoint colPoint;
-  CEntity *pHitEntity = NULL;
+  CEntity *pHitEntity = nullptr;
   CEntity *pOldIgnore = CWorld::pIgnoreEntity;
   CWorld::pIgnoreEntity = pOwner;
   bool bHit = CWorld::ProcessLineOfSight(vecStart, vecEnd, colPoint, pHitEntity,
@@ -513,7 +513,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
     float fMargin = STENCIL_SHADOW_RAY_MARGIN;
     for (Int32 i = 0; i < 3; i++) {
       CColPoint nextPoint;
-      CEntity *pNextEntity = NULL;
+      CEntity *pNextEntity = nullptr;
       if (!CWorld::ProcessLineOfSight(vecFrom, vecLast, nextPoint, pNextEntity,
                                       true, false, false, false, false, true,
                                       false, false))
@@ -742,7 +742,7 @@ CStencilShadowObject *FindStencilShadowObject(CEntity *pEntity) {
     if (pObject->m_pOwner == pEntity)
       return pObject;
   }
-  return NULL;
+  return nullptr;
 }
 
 /* A definition order fitted to the original's layout: StencilShadows is PC
@@ -807,7 +807,7 @@ CStencilShadowObject *CStencilShadowObject::Init(CEntity *pEntity, UInt8 type) {
       Int32 numTriangles = pColData->m_nNoOfShadTriangles;
 
       if (numTriangles <= 0)
-        return NULL;
+        return nullptr;
       m_nNumShadowTriangles = numTriangles;
       m_nMaxVertices = numTriangles * 15;
       m_pOwner = pEntity;
@@ -821,22 +821,22 @@ CStencilShadowObject *CStencilShadowObject::Init(CEntity *pEntity, UInt8 type) {
       return this;
     }
   }
-  return NULL;
+  return nullptr;
 }
 
 void CStencilShadowObject::Shutdown() {
   TIDYREF(m_pOwner, &m_pOwner);
-  m_pOwner = NULL;
+  m_pOwner = nullptr;
   m_nType = 0;
   m_nNumVertices = 0;
   m_nMaxVertices = 0;
   if (m_pVertices) {
     CMemoryMgr::Free(m_pVertices);
-    m_pVertices = NULL;
+    m_pVertices = nullptr;
   }
   if (m_pExtrudes) {
     CMemoryMgr::Free(m_pExtrudes);
-    m_pExtrudes = NULL;
+    m_pExtrudes = nullptr;
   }
   m_nNumExtrudes = 0;
   m_bExtrudesReady = false;
@@ -870,7 +870,7 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
@@ -883,7 +883,7 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONKEEP);
   RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONKEEP);
   RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)nullptr);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONINCR);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLFRONT);
@@ -906,7 +906,7 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
   RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)1);
   RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
@@ -942,16 +942,16 @@ inline void MoveStencilShadowObject(CStencilShadowObject **ppFrom,
 
     *ppFrom = pNext;
     if (pNext)
-      pNext->m_pPrev = NULL;
+      pNext->m_pPrev = nullptr;
   } else if (!pObject->m_pNext)
-    pObject->m_pPrev->m_pNext = NULL;
+    pObject->m_pPrev->m_pNext = nullptr;
   else {
     pObject->m_pNext->m_pPrev = pObject->m_pPrev;
     pObject->m_pPrev->m_pNext = pObject->m_pNext;
   }
 
   pObject->m_pNext = *ppTo;
-  pObject->m_pPrev = NULL;
+  pObject->m_pPrev = nullptr;
   *ppTo = pObject;
   if (pObject->m_pNext)
     pObject->m_pNext->m_pPrev = pObject;
@@ -963,10 +963,10 @@ void FlushStencilShadowBuffers(bool bForce, Int32 numIndices,
   if (TempBufferIndicesStored + numIndices >= TEMPBUFFERINDEXSIZE ||
       TempBufferVerticesStored + numVertices >= TEMPBUFFERVERTSIZE || bForce) {
     if (TempBufferIndicesStored && TempBufferVerticesStored) {
-      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
       LittleTest();
-      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                          rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
+      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                          nullptr, rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST,
                                      TempBufferRenderIndexList,
                                      TempBufferIndicesStored);
@@ -983,10 +983,10 @@ void FlushStencilShadowBuffersIfFull(Int32 numIndices, Int32 numVertices) {
   if (TempBufferIndicesStored + numIndices >= TEMPBUFFERINDEXSIZE ||
       TempBufferVerticesStored + numVertices >= TEMPBUFFERVERTSIZE) {
     if (TempBufferIndicesStored && TempBufferVerticesStored) {
-      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
       LittleTest();
-      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                          rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
+      if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                          nullptr, rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST,
                                      TempBufferRenderIndexList,
                                      TempBufferIndicesStored);
@@ -1089,10 +1089,10 @@ bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
   }
 
   if (TempBufferIndicesStored && TempBufferVerticesStored) {
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
     LittleTest();
-    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored, NULL,
-                        rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
+    if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
+                        nullptr, rwIM3D_VERTEXXYZ | rwIM3D_VERTEXRGBA)) {
       RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST, TempBufferRenderIndexList,
                                    TempBufferIndicesStored);
       RwIm3DEnd();
@@ -1117,7 +1117,7 @@ CStencilShadowObject *CreateStencilShadow(CEntity *pEntity, UInt8 type,
 
   if (pObject && pObject->Init(pEntity, type))
     return pObject;
-  return NULL;
+  return nullptr;
 }
 
 void RemoveStencilShadow(CEntity *pEntity) // real name unknown: named from what
@@ -1340,10 +1340,10 @@ bool CStencilShadows__Process(const CVector &vecCentre) {
 
   nStencilShadowSlot = (nStencilShadowSlot + 1) & 3;
   CMemoryMgr::Free(pStencilShadowEdges);
-  pStencilShadowEdges = NULL;
+  pStencilShadowEdges = nullptr;
   CMemoryMgr::Free(pointIn);
-  pointIn = NULL;
+  pointIn = nullptr;
   CMemoryMgr::Free(pointOut);
-  pointOut = NULL;
+  pointOut = nullptr;
   return true;
 }
