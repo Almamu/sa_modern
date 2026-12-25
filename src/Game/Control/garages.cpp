@@ -397,7 +397,10 @@ void CGarages::ChangeGarageType(Int16 NumGarage, UInt8 NewType,
 
 void CGarage::Update(Int32 MyIndex) {
   UInt8 NewCol1, NewCol2, NewCol3, NewCol4;
-  bool bChangedColour, bInHeightRange, bChargeMoney, bDone, bPlayerWasWanted;
+  // bChangedColour starts false: the respray's message reads it even with no
+  // car or bike to respray, where PC read it uninitialised
+  bool bChangedColour = false, bInHeightRange, bChargeMoney, bDone,
+       bPlayerWasWanted;
   float DistanceSqr;
 
   if (Type != GARAGE_CRUSHER) {
