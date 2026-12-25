@@ -22,6 +22,7 @@
 #include "../Core/World.h"
 #include "../Core/player.h"
 #include "../Effects/fx.h"
+#include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/hud_colour.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
@@ -1255,7 +1256,12 @@ void CBrightLights::RegisterOne(CVector Coors, CVector Up, CVector Side,
   aBrightLights[NumBrightLights].DistToCam =
       (Coors - TheCamera.GetPosition()).Magnitude();
 
-  aBrightLights[NumBrightLights].DistToCam /= TheCamera.LODDistMultiplier;
+  // PS2 Visuals (#5791): the PS2 culls and fades the bright lights (traffic
+  // lights and the like) by their true distance; PC divides it by the camera's
+  // LOD multiplier, so they reach further zoomed in and with a longer draw
+  // distance
+  if (!GetPS2Visuals())
+    aBrightLights[NumBrightLights].DistToCam /= TheCamera.LODDistMultiplier;
 
   if (aBrightLights[NumBrightLights].DistToCam <= BRIGHTLIGHT_MAX_DIST) {
     aBrightLights[NumBrightLights].Coors = Coors;

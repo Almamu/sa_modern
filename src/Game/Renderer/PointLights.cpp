@@ -8,6 +8,7 @@
 #include "../Core/Renderer.h"
 #include "../Core/Timer.h"
 #include "../Core/World.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../RwStuff/setup.h"
 #include "Sprite.h"
@@ -263,6 +264,11 @@ void CPointLights::RenderFogEffect() {
   CColPoint TestColPoint;
   CEntity *TestEntity;
   float EFFECTSIZERADIUS;
+  // PS2 Visuals (#5791): what the PS2 adds to the colour of an always foggy
+  // light's round fog sprites (16) or a weather fog's (0). libGTASA's DWARF
+  // has this local among RenderFogEffect's
+  uint32 decreaseFogTexBanding = 0;
+  const bool8 bPS2Visuals = GetPS2Visuals();
 
   if (CCutsceneMgr::IsCutsceneRunning())
     return;
@@ -284,9 +290,11 @@ void CPointLights::RenderFogEffect() {
       if (aLights[Light].FogEffect == FOGEFF_ON) {
         OurFoggyness = CWeather::Foggyness;
         EFFECTSIZERADIUS = POINTLIGHT_FOG_RADIUS;
+        decreaseFogTexBanding = 0;
       } else {
         OurFoggyness = POINTLIGHT_FOG_ALWAYS_FOGGYNESS;
         EFFECTSIZERADIUS = POINTLIGHT_FOG_ALWAYS_RADIUS;
+        decreaseFogTexBanding = POINTLIGHT_FOG_PS2_BANDING;
       }
 
       if (OurFoggyness != 0.0f) {
@@ -430,17 +438,37 @@ void CPointLights::RenderFogEffect() {
                               CVector(LoopX, LoopY, ZVal + 1.6f), &ScreenCoors,
                               &ScaleX, &ScaleY, true, true)) {
                         const float RecipZ = 1.0f / ScreenCoors.z;
-                        CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
-                            ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
-                            FogSizes[RandomKey] * ScaleX,
-                            FogSizes[RandomKey] * ScaleY * 0.7f,
-                            I * aLights[Light].Red, I * aLights[Light].Green,
-                            I * aLights[Light].Blue, I, RecipZ,
-                            ((CTimer::GetTimeInMilliseconds() +
-                              RandomKey * 2300) &
-                             32767) *
-                                (6.28 / 32768.0),
-                            255);
+                        const float Angle = ((CTimer::GetTimeInMilliseconds() +
+                                              RandomKey * 2300) &
+                                             32767) *
+                                            (6.28 / 32768.0);
+                        if (bPS2Visuals) {
+                          // PS2 Visuals (#5791), the PS2's round fog sprite:
+                          // its half size is FogSizes times 448 * 70 / FOV in
+                          // its screen's pixels, as high as it is wide
+                          // (SPRITE_PS2_SCREEN_WIDTH), where PC squashes its
+                          // height by 0.7. Its colour is linear in I (the
+                          // sprite's intensity is 255), plus 16 for an always
+                          // foggy light; PC's is I * colour at intensity I, so
+                          // quadratic in I and much darker
+                          CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
+                              ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
+                              FogSizes[RandomKey] * ScaleX *
+                                  SPRITE_PS2_SCREEN_HEIGHT /
+                                  SPRITE_PS2_SCREEN_WIDTH,
+                              FogSizes[RandomKey] * ScaleY,
+                              decreaseFogTexBanding + I * aLights[Light].Red,
+                              decreaseFogTexBanding + I * aLights[Light].Green,
+                              decreaseFogTexBanding + I * aLights[Light].Blue,
+                              255, RecipZ, Angle, 255);
+                        } else {
+                          CSprite::RenderBufferedOneXLUSprite_Rotate_Aspect(
+                              ScreenCoors.x, ScreenCoors.y, ScreenCoors.z,
+                              FogSizes[RandomKey] * ScaleX,
+                              FogSizes[RandomKey] * ScaleY * 0.7f,
+                              I * aLights[Light].Red, I * aLights[Light].Green,
+                              I * aLights[Light].Blue, I, RecipZ, Angle, 255);
+                        }
                       }
                     }
                   }

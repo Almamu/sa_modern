@@ -8,6 +8,7 @@
 #include "../Control/cheat.h"
 #include "../Control/pickups.h"
 #include "../Effects/fx.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../Maths/Rect.h"
 #include "../Maths/matrix.h" // first, by the original's layout: CMatrix::Rotate 541e90 ahead of ColModel.h's 541eb0
@@ -940,10 +941,21 @@ void CPhysical::DettachAutoAttachedEntity() {
 
 float CPhysical::GetLightingFromCol(bool bLightForRender) const {
   float fLight = m_lightingFromCollision;
-  float fAmbientLight = (CTimeCycle::GetAmbientRed_BeforeBrightness() +
-                         CTimeCycle::GetAmbientGreen_BeforeBrightness() +
-                         CTimeCycle::GetAmbientBlue_BeforeBrightness()) *
-                        0.333333f;
+  // PS2 Visuals (#5791): the PS2 has no before-brightness ambient. Its
+  // GetLightingFromCol takes the ambient after the brightness setting, so the
+  // menu's brightness also lights peds and vehicles from the collision's
+  // lighting; PC's leaves them out of it
+  float fAmbientLight;
+  if (GetPS2Visuals())
+    fAmbientLight =
+        (CTimeCycle::GetAmbientRed() + CTimeCycle::GetAmbientGreen() +
+         CTimeCycle::GetAmbientBlue()) *
+        0.333333f;
+  else
+    fAmbientLight = (CTimeCycle::GetAmbientRed_BeforeBrightness() +
+                     CTimeCycle::GetAmbientGreen_BeforeBrightness() +
+                     CTimeCycle::GetAmbientBlue_BeforeBrightness()) *
+                    0.333333f;
   fLight += fAmbientLight;
 
   if (!bLightForRender) {

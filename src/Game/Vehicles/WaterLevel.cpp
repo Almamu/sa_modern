@@ -12,6 +12,7 @@
 #include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
@@ -1607,6 +1608,14 @@ inline float FindWaveMultiplierFromDistToCam(float DistToCam) {
                        // last quarter of DETAILEDWATERDIST
 
   DistToCam /= DETAILEDWATERDIST;
+
+  // PS2 Visuals (#5791): the PS2's water program (ImmediateModeWaterRectangles
+  // .dsm, the fade constants from PS2WaterWriteSetupPacket, its fade start 0)
+  // scales the waves by (end^2 - d^2) / end^2 clamped to 0-1, d the distance
+  // across the ground to the camera: from the camera out they shrink, gone at
+  // DETAILEDWATERDIST
+  if (GetPS2Visuals())
+    return CMaths::Max(0.0f, 1.0f - DistToCam * DistToCam);
 
   if (DistToCam > 1.0f) {
     Result = 0.0f;

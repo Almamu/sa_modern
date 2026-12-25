@@ -2,6 +2,7 @@
 
 #include "../Core/General.h"
 #include "../Effects/fx.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (850800-8508a0, #383)
@@ -111,6 +112,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
                                      RpAtomic **plantModelsTab,
                                      RwMatrix *pLTM) {
   int32 TriIdx;
+  const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
 
   // TriIdx is stepped in two places, the far test's arm and the end of the
   // body, not in Android's `for` header: libGTASA has the loop's one step
@@ -143,7 +145,15 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
     const float farFadeDist = m_farFadeDist;
     const float farFadeLimit = farDist + farFadeDist;
 
-    if (dist > farFadeLimit) {
+    // PS2 Visuals (#5791): the PS2 fades each plant by its own distance, so a
+    // triangle goes only once all of it is past the far distance
+    float triRadius = 0.0f;
+    if (bPS2Visuals)
+      triRadius = CMaths::Sqrt(CMaths::Max(
+          (*v1 - pCurrTriPlant->center).MagnitudeSqr(),
+          CMaths::Max((*v2 - pCurrTriPlant->center).MagnitudeSqr(),
+                      (*v3 - pCurrTriPlant->center).MagnitudeSqr())));
+    if (bPS2Visuals ? dist - triRadius > farDist : dist > farFadeLimit) {
       TriIdx++;
       continue;
     }
@@ -201,12 +211,31 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
       CVector diff = posPlant - m_vecCameraPos;
       const float dist = diff.Magnitude();
 
-      const float nearFadeLimit = m_closeDist - 2.0f;
-      if (dist < nearFadeLimit) {
+      // PS2 Visuals: PC's near limit from PC's close distance, 1 m (the
+      // PS2's 5 m is only where its fade starts)
+      const float nearFadeLimit =
+          (bPS2Visuals ? GRASS_CLOSE_ALPHA_DIST : m_closeDist) - 2.0f;
+      // PS2 Visuals (#5791): the PS2's alpha, by the plant's own distance:
+      // (far^2 - d^2) / (far^2 - close^2), clamped to 0-1, from the close
+      // distance out (GRASS_PS2_CLOSE_ALPHA_DIST); PC's by the triangle's
+      // centre is above
+      uint8 plantAlpha = PCcolour.alpha;
+      if (bPS2Visuals) {
+        const float fade = (farDist * farDist - dist * dist) /
+                           (farDist * farDist - m_closeDist * m_closeDist);
+        plantAlpha =
+            (uint8)(srcAlpha * CMaths::Min(1.0f, CMaths::Max(0.0f, fade)));
+      }
+      if (dist < nearFadeLimit || (bPS2Visuals && plantAlpha == 0)) {
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         continue;
+      }
+      if (plantAlpha != PCcolour.alpha) {
+        PCcolour.alpha = plantAlpha;
+        SetMaterialColourAndTexture(pAtomic, PCcolour,
+                                    pCurrTriPlant->texture_ptr);
       }
 
       RwFrameTranslate(pFrame, &posPlant, rwCOMBINEREPLACE);
