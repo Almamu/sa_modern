@@ -33,7 +33,8 @@ void DefinedState() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEBORDERCOLOR, (void *)RWRGBALONG(0, 0, 0, 255));
+  RwRenderStateSet(rwRENDERSTATEBORDERCOLOR,
+                   (void *)(uintptr_t)RWRGBALONG(0, 0, 0, 255));
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
                    (void *)(uintptr_t)RWRGBALONG(
@@ -59,7 +60,8 @@ void DefinedState2d() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEBORDERCOLOR, (void *)RWRGBALONG(0, 0, 0, 255));
+  RwRenderStateSet(rwRENDERSTATEBORDERCOLOR,
+                   (void *)(uintptr_t)RWRGBALONG(0, 0, 0, 255));
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
 
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);

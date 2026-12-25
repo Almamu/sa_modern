@@ -268,7 +268,7 @@ IDirect3DIndexBuffer9 *D3DIndexBufferPool::Find(RwInt32 numIndices) {
   for (RwInt32 i = m_nCount; i != 0;) {
     i--;
     m_apBuffers[i]->GetDesc(&desc);
-    if (desc.Size < bestSize && desc.Size >= numIndices) {
+    if (desc.Size < bestSize && desc.Size >= (UINT)numIndices) {
       bestSize = desc.Size;
       best = i;
     }

@@ -583,9 +583,10 @@ void CText::LoadMissionText(char *pMissionTextStem) {
 
   Found = false;
   loop = 0;
-  string_length1 = strlen(pMissionTextStem);
+  string_length1 = (UInt16)strlen(pMissionTextStem);
   while (loop < MissionTextOffsets.NumberOfEntries && Found == false) {
-    string_length2 = strlen(MissionTextOffsets.OffsetEntries[loop].KeyStem);
+    string_length2 =
+        (UInt16)strlen(MissionTextOffsets.OffsetEntries[loop].KeyStem);
     if (string_length1 == string_length2 &&
         strncmp(MissionTextOffsets.OffsetEntries[loop].KeyStem,
                 pMissionTextStem, string_length1) == 0) {

@@ -222,6 +222,10 @@ bool GtasamfBlipCreate(GtasamfBlip &b) {
                                            BLIPDISPLAY_BLIPONLY, NULL);
   if (b.game < 0)
     return false;
+  // not PC's: SetCoordBlip ignores its colour (every new blip is
+  // BLIP_COLOUR_DESTINATION, light yellow); scripts recolour it, and so does
+  // gtasamf
+  CRadar::ChangeBlipColour(b.game, b.colour);
   if (b.icon == 1) // a tag
     CRadar::SetBlipSprite(b.game, RADAR_SPRITE_SPRAY);
   return true;

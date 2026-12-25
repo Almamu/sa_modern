@@ -4,6 +4,19 @@ PC draws its text from two 512 x 512 bitmaps, `models/fonts.txd`'s `font1` and `
 at any resolution above PC's own, and limited to the characters of PC's five languages. sa_modern (#5865) draws every
 glyph at the size it's shown instead, from one of two sources, on every platform and renderer:
 
+- **The blackletter (BANK: zone names, "Wasted", "Busted")**: Beckett, Aaron Beck's font, the one PC's `font2` bitmap
+  was made from, as a vector font for its letters, digits and plain punctuation, the characters `fonts.txd` has
+  included. Each sits centred in its `fonts.dat` width, so the text's layout is PC's to the pixel; tracing its bitmap
+  couldn't give the blackletter's spikes and hairlines back (its edges came out lumpy). Its cells that aren't the
+  character they stand for in ASCII stay traced: `]` is the wanted star, `(` a `[`, `*` a `&`.
+  PC's accented letters (À to ü) are composed: Beckett's letter, and an accent of Beckett's own at the size and height
+  of PC's (measured on the player's `fonts.txd`: the accented cell's ink above its letter's top), centred over the
+  letter's body. Beckett has only ` ^ ~ of the accents: the acute is its grave mirrored, the diaeresis two of its
+  periods, the cedilla PC's, traced; an i loses its dot. Æ, æ, ß and ¡ are traced. Beckett's few other characters are
+  broken (its Í is another glyph, its ý and Ł empty): only its ASCII is drawn. The rest of Latin is Cloister Black's
+  (Dieter Steffmann's, the closest in shape of fourteen blackletters scored against Beckett), then Pirata One's;
+  Cyrillic is Yeseva One's.
+
 - **A character `fonts.txd` has**: its cell of the player's own `fonts.txd`, traced at run time. The cell's alpha is
   upscaled with a cubic filter (Catmull-Rom, as an image editor's bicubic), cut at the glyph's 50% edge, and cleaned of
   DXT3's specks (islands smaller than 2.5 square texels, and ones under 6 that touch the cell's edge, a neighbour's
@@ -32,7 +45,7 @@ CFont's two styles and their sub-fonts are PC's four looks:
 
 | Face (CFont) | `fonts.txd` | Used for | Base fonts |
 |---|---|---|---|
-| `FO_FONT_STYLE_BANK` | `font2`, cells 0-143 | zone names, "Wasted", the menus' titles, the wanted stars | Pirata One (Latin), Yeseva One (Cyrillic: no OFL blackletter has it) |
+| `FO_FONT_STYLE_BANK` | `font2`, cells 0-143 (the wanted star, the odd cells, Æ æ ß ¡: Beckett draws and composes the rest) | zone names, "Wasted", the menus' titles, the wanted stars | Beckett (ASCII), Cloister Black and Pirata One (the rest of Latin), Yeseva One (Cyrillic: no blackletter found has it) |
 | `FO_FONT_STYLE_STANDARD` | `font1`, cells 0-143 | subtitles, the help box, the menus' text | Jost, weight 800 |
 | `FO_FONT_STYLE_SPACEAGE` | `font2`'s sub-font, capitals | the menus' entries, vehicle names | Science Gothic, weight 550, width 150 (a revival of Bank Gothic), in upper case as the sub-font draws a-z |
 | `FO_FONT_STYLE_HEADING` | `font1`'s sub-font | money, the clock, "Mission passed" | Rubik, weight 900, in upper case |
@@ -45,10 +58,12 @@ The fonts are in `assets/fonts/`, which every release puts in the game's folder 
 | Jost | [googlefonts/Jost](https://github.com/googlefonts/Jost), as Google Fonts has it (`ofl/jost/Jost[wght].ttf`) | SIL OFL 1.1 (`licences/Jost-OFL.txt`) |
 | Science Gothic | [googlefonts/science-gothic](https://github.com/googlefonts/science-gothic) (`ofl/sciencegothic/`) | SIL OFL 1.1 (`licences/ScienceGothic-OFL.txt`) |
 | Rubik | [googlefonts/rubik](https://github.com/googlefonts/rubik) (`ofl/rubik/Rubik[wght].ttf`) | SIL OFL 1.1 (`licences/Rubik-OFL.txt`) |
+| Beckett | Aaron Beck of Audio Electric Systems (not on Google Fonts: a freeware file, `beckett.ttf`, under a shorter name) | Freeware: its only notice is "Created by Aaron Beck of Audio Electric Systems." (`licences/Beckett-COPYRIGHT.txt`) |
+| Cloister Black | Dieter Steffmann (Typographer Mediengestaltung, 2001), [dafont](https://www.dafont.com/cloister-black.font), `CloisterBlack.ttf` byte for byte | Freeware, listed as "100% Free"; its notice is its name table's copyright line (`licences/CloisterBlack-NOTICE.txt`) |
 | Pirata One | [googlefonts/pirataone](https://github.com/googlefonts/pirataone) (`ofl/pirataone/`) | SIL OFL 1.1, Reserved Font Name "Pirata" (`licences/PirataOne-OFL.txt`) |
 | Yeseva One | [alexeiva/yesevaone](https://github.com/alexeiva/yesevaone) (`ofl/yesevaone/`) | SIL OFL 1.1, Reserved Font Name "Yeseva" (`licences/YesevaOne-OFL.txt`) |
 
-The files are Google Fonts' (github.com/google/fonts), byte for byte, under shorter names; the variable fonts are set
+The OFL files are Google Fonts' (github.com/google/fonts), byte for byte, under shorter names; the variable fonts are set
 to their weight and width at run time. FreeType 2.14.3 is vendored (`thirdparty/freetype-2.14.3`,
 [docs/third-party.md](third-party.md)), under the FreeType License (`licences/FreeType-FTL.txt`).
 

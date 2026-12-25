@@ -380,8 +380,12 @@ RwBool _rwCPUGetOSName(RwChar *osName) {
   memset(&osvi, 0, sizeof(OSVERSIONINFOEX));
   osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFOEX);
 
+  /* GetVersionEx is deprecated (MSVC's C4996): RenderWare's call is kept, as
+   * crashreport.cpp's */
+#pragma warning(suppress : 4996)
   if (!(bOsVersionInfoEx = GetVersionEx((OSVERSIONINFO *)&osvi))) {
     osvi.dwOSVersionInfoSize = sizeof(OSVERSIONINFO);
+#pragma warning(suppress : 4996)
     if (!GetVersionEx((OSVERSIONINFO *)&osvi)) {
       return FALSE;
     }

@@ -330,7 +330,10 @@ static void PrintCharFromTexture(float x, float y, uint8 Character) {
 
   Width = CFont::GetRenderedCharacterWidth(Character) / FONT_GLYPH_SIZE;
 
-  if (RenderState.ExtraFont == true && Character == FONT_REPLACEMENT_SPACE_CHAR)
+  // PC's == true: only the standard sub-font's (HEADING's); the letters-only
+  // one never maps a character to that cell
+  if (RenderState.ExtraFont == SUBFONT_STANDARD &&
+      Character == FONT_REPLACEMENT_SPACE_CHAR)
     Character = 0;
 
   Texy = Character >> 4;

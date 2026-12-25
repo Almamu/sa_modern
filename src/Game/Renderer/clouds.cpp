@@ -1538,7 +1538,9 @@ void CClouds::VolumetricCloudsRender() {
       }
 
       RwRGBA color[NUM_VOLUMETRIC_CLOUD_QUADS] = {
-          {r, g, b, alpha[0]}, {r, g, b, alpha[1]}, {r, g, b, alpha[2]}};
+          {(RwUInt8)r, (RwUInt8)g, (RwUInt8)b, (RwUInt8)alpha[0]},
+          {(RwUInt8)r, (RwUInt8)g, (RwUInt8)b, (RwUInt8)alpha[1]},
+          {(RwUInt8)r, (RwUInt8)g, (RwUInt8)b, (RwUInt8)alpha[2]}};
 
       for (Int32 i = 0; i < NUM_VOLUMETRIC_CLOUD_VERTICES; i++) {
         // #5821: not a quad faded out, which PC drew with no alpha, blended

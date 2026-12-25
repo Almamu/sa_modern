@@ -848,7 +848,7 @@ void nvc(RpAtomic *pAtomic, RwBool bForce) {
     // 32 bits as PC's, as the Linux port's form has it
     // (port/linux/renderer/pipes)
     if ((((uint32)(uintptr_t)pAtomic / sizeof(RpAtomic)) & 0xF) ==
-            CCustomBuildingDNPipeline::m_bCameraChange ||
+            (size_t)CCustomBuildingDNPipeline::m_bCameraChange ||
         CCustomBuildingDNPipeline::m_AtmDNWorkingIndex || bForce ||
         fDifference > 0.3f)
       UpdateAtomicPrelitColours(pAtomic,

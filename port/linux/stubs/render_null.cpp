@@ -592,11 +592,13 @@ struct PortD3D9Device : IDirect3DDevice9 {
   // D3DSGR_CALIBRATE asks for the driver's calibrator, if there is one: there
   // isn't
   void STDMETHODCALLTYPE SetGammaRamp(UINT, DWORD,
-                                      const D3DGAMMARAMP *newRamp) {
+                                      const D3DGAMMARAMP *newRamp) override {
     ramp = *newRamp;
     PortRendererSetGammaRamp(ramp.red, ramp.green, ramp.blue);
   }
-  void STDMETHODCALLTYPE GetGammaRamp(UINT, D3DGAMMARAMP *out) { *out = ramp; }
+  void STDMETHODCALLTYPE GetGammaRamp(UINT, D3DGAMMARAMP *out) override {
+    *out = ramp;
+  }
 };
 
 PortD3D9Device d3d9Device;

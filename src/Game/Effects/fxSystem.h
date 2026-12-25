@@ -47,6 +47,9 @@ public:
   FxSphere_c();
   static void *operator new(size_t nSize, int32 allocMethod);
   static void operator delete(void *pMem);
+  // operator new's own (a constructor that throws; this one never does): the
+  // pool's memory (0) is the pool's, the rest is freed (#5854: MSVC's C4291)
+  static void operator delete(void *pMem, int32 allocMethod);
   bool8 IsCollision(FxSphere_c *sphere);
   float GetDistToPlane(FxPlane_c *plane);
 };
