@@ -867,7 +867,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     const int N = pPed->GetPedIntelligence()->GetMaxNumPedsInRange();
     CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
     LatestCmpFlagResult = FALSE;
-    for (loop = 0; loop < N; loop++) {
+    for (loop = 0; loop < (UInt32)N; loop++) {
       CEntity *pNearbyEntity = ppNearbyEntities[loop];
       if (pNearbyEntity) {
         CPed *pNearbyPed = (CPed *)pNearbyEntity;

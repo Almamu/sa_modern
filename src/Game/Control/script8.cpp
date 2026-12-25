@@ -587,14 +587,15 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
         temp_float8 = temp_float;
       }
 
-      temp_float1 -= 0.01;
-      temp_float2 -= 0.01;
-      temp_float3 += 0.01;
-      temp_float4 += 0.01;
-      temp_float5 -= 0.01;
-      temp_float6 -= 0.01;
-      temp_float7 += 0.01;
-      temp_float8 += 0.01;
+      // in double, as PC's: the 0.01 is a double constant
+      temp_float1 = (float)(temp_float1 - 0.01);
+      temp_float2 = (float)(temp_float2 - 0.01);
+      temp_float3 = (float)(temp_float3 + 0.01);
+      temp_float4 = (float)(temp_float4 + 0.01);
+      temp_float5 = (float)(temp_float5 - 0.01);
+      temp_float6 = (float)(temp_float6 - 0.01);
+      temp_float7 = (float)(temp_float7 + 0.01);
+      temp_float8 = (float)(temp_float8 + 0.01);
 
       if ((NewX >= temp_float1) && (NewX <= temp_float3) &&
           (NewX >= temp_float5) && (NewX <= temp_float7) &&

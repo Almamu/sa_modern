@@ -459,7 +459,7 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist) {
 
   while (!bDone) {
     if (Dist > 0.0f) {
-      if (PlaybackIndex[C] <
+      if ((size_t)PlaybackIndex[C] <
           PlaybackBufferSize[C] - sizeof(CVehicleStateEachFrame)) {
         pOldState =
             (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
@@ -477,7 +477,7 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist) {
         bDone = true;
       }
     } else {
-      if (PlaybackIndex[C] > sizeof(CVehicleStateEachFrame)) {
+      if ((size_t)PlaybackIndex[C] > sizeof(CVehicleStateEachFrame)) {
         pOldState =
             (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
         PlaybackIndex[C] -= sizeof(CVehicleStateEachFrame);
@@ -601,8 +601,8 @@ void CVehicleRecording::SmoothRecording(Int32 Index) {
   UInt8 *pRecording = StreamingArray[Index].pRecordingData;
 
   Int32 IndexInArray = sizeof(CVehicleStateEachFrame);
-  while (IndexInArray < StreamingArray[Index].RecordingDataSize -
-                            sizeof(CVehicleStateEachFrame)) {
+  while ((size_t)IndexInArray < StreamingArray[Index].RecordingDataSize -
+                                    sizeof(CVehicleStateEachFrame)) {
     CVehicleStateEachFrame *pOldState =
         (CVehicleStateEachFrame
              *)&pRecording[IndexInArray - sizeof(CVehicleStateEachFrame)];

@@ -2664,7 +2664,7 @@ void CWorld::FindNearestObjectOfTypeSectorList(Int32 ModelIndex, CPtrList &list,
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
       pEntity->SetScanCode(GetCurrentScanCode());
 
-      if (pEntity->GetModelIndex() == ModelIndex || ModelIndex < 0) {
+      if (pEntity->GetModelIndex() == (uint32)ModelIndex || ModelIndex < 0) {
         CVector Diff = Coors - pEntity->GetPosition();
 
         if (Dist2D)
@@ -2727,6 +2727,8 @@ float CWorld::FindGroundZFor3DCoord(float x, float y, float z, bool *pBool,
       *pBool = true;
     if (ppEnt)
       *ppEnt = TestEntity;
+    // set by the line test that hit
+    // NOLINTNEXTLINE(clang-analyzer-core.uninitialized.UndefReturn)
     return TestColPoint.GetPosition().z;
   }
 }
@@ -2933,10 +2935,12 @@ int CWorld::SprayPaintWorld(CVector &vecPos, CVector &vecHitNormal,
       vecHitNormal = ppResults[i]->GetMatrix().GetForward();
 
       nOldAlpha = CTagManager::GetAlpha(ppResults[i]);
-      // original bug: nAlpha is never set when bFadeUp is false (ShotInfo.cpp,
-      // the only caller here, passes true)
+      // the only caller (ShotInfo.cpp) passes bFadeUp true; PC left nAlpha
+      // unset otherwise, the tag's alpha stays as it is now
       if (bFadeUp)
         nAlpha = MIN(255, nOldAlpha + SPRAY_ALPHA_CHANGE);
+      else
+        nAlpha = nOldAlpha;
 
       if (nOldAlpha < 255 && nAlpha == 255)
         bFinishedTaggingThisFrame = true;

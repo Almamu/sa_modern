@@ -11,8 +11,8 @@
 #include <rpworld.h>
 #include <rwcore.h>
 
-typedef void (*PortPipeRenderCallBack)(RwResEntry *repEntry, void *object,
-                                       RwUInt8 type, RwUInt32 flags);
+using PortPipeRenderCallBack = void (*)(RwResEntry *repEntry, void *object,
+                                        RwUInt8 type, RwUInt32 flags);
 
 // a pipeline of RWMBR's atomic all-in-one node with this render callback, PC's
 // pluginId and pluginData. With texCoords1, the instanced vertices give the

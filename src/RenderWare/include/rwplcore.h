@@ -526,6 +526,9 @@ typedef char RwChar;
     (o)->y = (((a)->y) - ((b)->y));                                            \
     (o)->z = (((a)->z) - ((b)->z));                                            \
   }
+/* RenderWare's TRUE replaces one defined before it (windows.h's is 1), as it
+ * always has: said out loud, not as a redefinition (#5854: MSVC's C4005) */
+#undef TRUE
 #define TRUE !FALSE
 #define _RW_GET_FLOAT_WORD(i, d)                                               \
   do {                                                                         \
@@ -684,7 +687,8 @@ typedef struct RwRGBA RwRGBA;
 typedef struct RwChunkGroup RwChunkGroup;
 
 enum RwErrorCodeCommon {
-  E_RW_NOERROR = -2147483648,
+  /* INT_MIN: -2147483648 negates an unsigned constant in C (MSVC's C4146) */
+  E_RW_NOERROR = -2147483647 - 1,
   E_RW_BADENGINESTATE,
   E_RW_BADOPEN,
   E_RW_BADPARAM,

@@ -221,8 +221,10 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
     case 7:
     case 8:
       MouseSetUp.m_bMiddleButton = true;
+      [[fallthrough]];
     case 2:
       MouseSetUp.m_bRightButton = true;
+      [[fallthrough]];
     case 1:
       MouseSetUp.m_bLeftButton = true;
       break;

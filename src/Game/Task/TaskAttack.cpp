@@ -3628,7 +3628,9 @@ void CTaskSimpleBeHitWhileMoving::StartAnim(CPed *pPed) {
     m_pAnim->SetFlag(ABA_FLAG_ISPLAYING);
     m_pAnim->SetFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
   }
-  m_pAnim->SetFinishCallback(FinishAnimBeHitWhileMovingCB, this);
+  // the paths that play no anim leave m_pAnim NULL, which PC dereferenced
+  if (m_pAnim)
+    m_pAnim->SetFinishCallback(FinishAnimBeHitWhileMovingCB, this);
 }
 
 bool CTaskSimpleBeHitWhileMoving::ProcessPed(CPed *pPed) {
@@ -4466,7 +4468,8 @@ CTask *CTaskComplexKillPedOnFoot::ControlSubTask(CPed *pPed) {
                    !CCarEnterExit::IsVehicleHealthy(
                        *m_pTargetPed->m_pMyVehicle))
             newTaskType = CTaskTypes::TASK_COMPLEX_SIGNAL_AT_PED;
-          else if (!m_pTargetPed->m_nPedFlags.bDontDragMeOutCar) {
+          else if (!m_pTargetPed->m_nPedFlags.bDontDragMeOutCar &&
+                   m_pTargetPed->m_pMyVehicle) { // PC dereferenced NULL
             CVector2D vec2DCarSpeed = CVector2D::ConvertTo2D(
                 m_pTargetPed->m_pMyVehicle->m_vecMoveSpeed);
             if (m_pTargetPed->m_pMyVehicle->GetVehicleType() !=

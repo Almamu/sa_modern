@@ -337,6 +337,8 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
       case LOADING_TXDPARENTS:
         LoadTXDParent(pLine);
         break;
+      default:
+        break;
       }
       if (index != -1) {
         if (index > maxIndex)
@@ -399,6 +401,8 @@ void CFileLoader::ReloadPaths(const char *pFilename) {
             if (pathNode == PATH_FILE_NODES_PER_PATH)
               pathNode = -1;
           }
+          break;
+        default:
           break;
         }
       }
@@ -989,12 +993,13 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     pModel = CModelInfo::GetModelInfo(colModelName, nullptr);
     if (pModel) {
       if (pModel->DoesItOwnTheColModel()) {
-        // the new CColModel goes into an inner pColModel, so the outer one
-        // keeps what it had (as in Android)
+        // PC (as Android) put the new CColModel in an inner pColModel that hid
+        // this one, then loaded into the outer one: uninitialised, or the last
+        // model's. It's the new model's now
         if (pModel->HasColModel())
           pColModel = &pModel->GetColModel();
         else {
-          CColModel *pColModel = new CColModel;
+          pColModel = new CColModel;
           pModel->SetColModel(pColModel, true);
         }
 
@@ -1118,7 +1123,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   }
 
   // extra: the related IPLs' instances SetupRelatedIpls put after this file's
-  for (i = 0; i < gNumLoadedBuildings + extra; i++) {
+  for (i = 0; (uint32)i < gNumLoadedBuildings + extra; i++) {
     if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings) {
       if (i >= gNumLoadedBuildings)
         CColAccel::addIPLEntity(gpLoadedBuildings, gNumLoadedBuildings, i);
@@ -1297,7 +1302,7 @@ void CObjectData::Initialise(char *pFilename, bool bReload) {
       } else {
         bFound = false;
         loop = 0;
-        while (loop < nObjectIndex && !bFound) {
+        while (loop < (UInt32)nObjectIndex && !bFound) {
           if ((ms_aObjectInfo[nObjectIndex].m_fMass ==
                ms_aObjectInfo[loop].m_fMass) &&
               (ms_aObjectInfo[nObjectIndex].m_fTurnMass ==
@@ -2169,6 +2174,8 @@ void CFileLoader::LoadScene(const char *pFilename) {
         case LOADING_TIMECYCLEMODS:
           LoadTimeCyclesModifier(pLine);
           break;
+        default:
+          break;
         }
 
         // "path" sections aren't read here: the first line of one ends the
@@ -2547,6 +2554,8 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         }
         break;
       }
+      default:
+        break;
       }
     }
   }

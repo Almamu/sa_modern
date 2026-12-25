@@ -150,7 +150,7 @@ int CdStreamSync(int cid) {
     DWORD BytesRead;
 
     return GetOverlappedResult(pReadInfo->hImgFile, &gpReadInfo[cid].overlapped,
-                               &BytesRead, TRUE) == TRUE
+                               &BytesRead, TRUE) != FALSE
                ? 0
                : CDSTREAM_STATUS_READ_ERROR;
   }
@@ -328,12 +328,12 @@ DWORD WINAPI CdStreamThread(LPVOID data) {
         // it as read, and the conversion was given the buffer's stale data. A
         // read that ended at once has its count from GetOverlappedResult too
         if (ReadFile(pReadInfo->hImgFile, pReadInfo->pBuffer, bytes, NULL,
-                     (LPOVERLAPPED)&pReadInfo->overlapped) == TRUE ||
+                     (LPOVERLAPPED)&pReadInfo->overlapped) != FALSE ||
             GetLastError() == ERROR_IO_PENDING)
           pReadInfo->error =
               GetOverlappedResult(pReadInfo->hImgFile,
                                   (LPOVERLAPPED)&pReadInfo->overlapped,
-                                  &BytesTransferred, TRUE) == TRUE &&
+                                  &BytesTransferred, TRUE) != FALSE &&
                       FullRead(pReadInfo->pBuffer, BytesTransferred, bytes)
                   ? 0
                   : CDSTREAM_STATUS_READ_ERROR;

@@ -93,7 +93,7 @@ void emu_glEndInternal() {
       desc.DisableAttribute((RQVertexAttributeType)i);
   }
   renderQueue->PrepareFor(totalSize + 64);
-  RQVertexBuffer::Set(NULL, totalSize, QueueImmCPUData);
+  RQVertexBuffer::Set(nullptr, totalSize, QueueImmCPUData);
   RQSetDescription(desc);
   RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(ImmArrayMode),
                    0, Imm.VertexArray.GetNum());

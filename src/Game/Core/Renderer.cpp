@@ -1596,6 +1596,11 @@ CRenderer::VisibilityState CRenderer::SetupMapEntityVisibility(
 
 CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
                                                             float &dist) {
+  // the early returns of ENTITY_VISIBLE below (the vehicles, the peds, the
+  // draw-last ones) set no distance, and AddEntityToRenderList sorts a fading
+  // entity by it: PC left the caller's last value there. The camera distance
+  // for those now; the rest set their own below
+  dist = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude();
   CBaseModelInfo *pModelInfo =
       CModelInfo::GetModelInfo(pEntity->GetModelIndex());
   CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
@@ -1722,6 +1727,8 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
 
 CRenderer::VisibilityState
 CRenderer::SetupBigBuildingVisibility(CEntity *pEntity, float &dist) {
+  // as SetupEntityVisibility: the camera distance for the early returns
+  dist = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude();
   CLodAtomicModelInfo *pModelInfo =
       (CLodAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
   int32 otherModel;
@@ -2032,6 +2039,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
         case ENTITY_INVISIBLE:
           if (!CGlass::IsObjectGlass(pEntity))
             break;
+          [[fallthrough]];
         case ENTITY_OFFSCREEN:
           pEntity->m_nFlags.bOffscreen = true;
           if (pEntity->m_nFlags.bHasPreRenderEffects) {
@@ -2127,6 +2135,8 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY) {
       case ENTITY_VISIBLE:
         AddEntityToRenderList(pEntity, distance + 0.01f);
         pEntity->m_nFlags.bOffscreen = false;
+        break;
+      default:
         break;
       }
     }

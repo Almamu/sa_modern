@@ -58,7 +58,7 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim,
   // GOODBOY; the releases' texts, built from sa_data_files (README, "The data
   // files"), add it in each language, and SilentPatch's English text stands in
   // for it in a text without it
-  if (CrimeType == CRIME_HIT_PED && pVictim->GetIsTypePed() &&
+  if (CrimeType == CRIME_HIT_PED && pVictim && pVictim->GetIsTypePed() &&
       IsPedPointerValid((CPed *)pVictim) &&
       ((CPlayerPed *)pCommitedby)->GetWantedLevel() == 0) {
     CPed *pVictimPed = (CPed *)pVictim;

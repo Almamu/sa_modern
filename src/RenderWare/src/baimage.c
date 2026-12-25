@@ -257,7 +257,7 @@ RwImage *RwImageAllocatePixels(RwImage *image) {
   RwInt32 total;
 
   hasPalette = (image->depth == 4 || image->depth == 8);
-  paletteSize = hasPalette ? (1 << image->depth) * sizeof(RwRGBA) : 0;
+  paletteSize = hasPalette ? ((size_t)1 << image->depth) * sizeof(RwRGBA) : 0;
 
   image->stride = (((image->depth + 7) >> 3) * image->width + 3) & ~3;
   pixelsSize = image->height * image->stride;
@@ -302,7 +302,7 @@ RwImage *RwImageResize(RwImage *image, RwInt32 width, RwInt32 height) {
 
     {
       const RwUInt32 paletteSize =
-          imagePalette ? ((1 << image->depth) * sizeof(RwRGBA)) : 0;
+          imagePalette ? (((size_t)1 << image->depth) * sizeof(RwRGBA)) : 0;
 
       stride = ((width * ((image->depth + 7) >> 3)) + 3) & ~3;
       pixelsSize = stride * height;
@@ -856,7 +856,7 @@ static RwBool ImageStraightCopy(RwImage *ipDestin, const RwImage *ipSource) {
    * the destination's */
   if (ipDestin->palette && ipSource->palette && (ipSource->depth <= 8)) {
     memcpy(ipDestin->palette, ipSource->palette,
-           (1 << ipSource->depth) * sizeof(RwRGBA));
+           ((size_t)1 << ipSource->depth) * sizeof(RwRGBA));
   }
 
   nSpanLength = ((ipDestin->depth + 7) >> 3) * ipDestin->width;
@@ -967,7 +967,7 @@ RwInt32 RwImageStreamGetSize(const RwImage *image) {
       image->stride * image->height + sizeof(_rwImage) + rwCHUNKHEADERSIZE;
 
   if (image->depth <= 8) {
-    size += (1 << image->depth) * sizeof(RwRGBA);
+    size += ((size_t)1 << image->depth) * sizeof(RwRGBA);
   }
 
   return size;
@@ -1009,7 +1009,8 @@ RwImage *RwImageStreamRead(RwStream *stream) {
   }
 
   if (image->depth <= 8) {
-    RwStreamRead(stream, image->palette, (1 << image->depth) * sizeof(RwRGBA));
+    RwStreamRead(stream, image->palette,
+                 ((size_t)1 << image->depth) * sizeof(RwRGBA));
   }
 
   return image;
@@ -1037,7 +1038,8 @@ const RwImage *RwImageStreamWrite(const RwImage *image, RwStream *stream) {
   RwStreamWrite(stream, image->cpPixels, image->height * image->stride);
 
   if (image->depth <= 8) {
-    RwStreamWrite(stream, image->palette, (1 << image->depth) * sizeof(RwRGBA));
+    RwStreamWrite(stream, image->palette,
+                  ((size_t)1 << image->depth) * sizeof(RwRGBA));
   }
 
   return image;
