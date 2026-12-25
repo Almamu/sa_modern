@@ -8,7 +8,7 @@
 
 uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask) {
   // no task has no category (PC went on to dereference it)
-  if (pTask == NULL)
+  if (pTask == nullptr)
     return 0;
   uint8 iTaskCategory = TASK_CATEGORY_ANY;
 
@@ -57,7 +57,7 @@ void CTaskCategories::IsFollowPedTask(const CTask *pTask,
 
 void CTaskCategories::IsFleePedTask(const CTask *pTask, bool &bIsFleePedTask,
                                     bool &bIsFleePlayerTask) {
-  const CEntity *pFleeEntity = NULL;
+  const CEntity *pFleeEntity = nullptr;
   bIsFleePedTask = false;
   bIsFleePlayerTask = false;
 
