@@ -23,12 +23,13 @@
 bool gbInAnimCallback;
 
 CAnimBlendStaticAssociation::CAnimBlendStaticAssociation()
-    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0), m_pAnimBlendSequences(NULL),
-      m_pAnimBlendHierarchy(NULL) {}
+    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0),
+      m_pAnimBlendSequences(nullptr), m_pAnimBlendHierarchy(nullptr) {}
 
 CAnimBlendStaticAssociation::CAnimBlendStaticAssociation(
     RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy)
-    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0), m_pAnimBlendSequences(NULL) {
+    : m_animId(-1), m_animGrp(-1), m_bitsFlag(0),
+      m_pAnimBlendSequences(nullptr) {
   Init(pClump, pAnimBlendHierarchy);
 }
 
@@ -40,7 +41,7 @@ void CAnimBlendStaticAssociation::Init(
     RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy) {
   int32 i;
 
-  if (pClump == NULL) {
+  if (pClump == nullptr) {
     m_pAnimBlendHierarchy = pAnimBlendHierarchy;
     return;
   }
@@ -75,7 +76,7 @@ void CAnimBlendStaticAssociation::AllocateSequenceArray(int32 num) {
   m_pAnimBlendSequences = (CAnimBlendSequence **)CMemoryMgr::Malloc(
       num * sizeof(CAnimBlendSequence *), 0);
   for (int32 i = 0; i < num; i++)
-    m_pAnimBlendSequences[i] = NULL;
+    m_pAnimBlendSequences[i] = nullptr;
 }
 
 void CAnimBlendStaticAssociation::FreeSequenceArray() {
@@ -84,7 +85,7 @@ void CAnimBlendStaticAssociation::FreeSequenceArray() {
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation()
-    : m_animGrp(-1), m_pAnimBlendNodes(NULL), m_pAnimBlendHierarchy(NULL),
+    : m_animGrp(-1), m_pAnimBlendNodes(nullptr), m_pAnimBlendHierarchy(nullptr),
       m_fBlendAmount(1.0f), m_fBlendDelta(0.0f), m_fCurrentTime(0.0f),
       m_fSpeed(1.0f), m_fTimeStep(0.0f), m_animId(-1), m_bitsFlag(0),
       m_cbType(ABCB_NONE) {
@@ -95,28 +96,28 @@ CAnimBlendAssociation::CAnimBlendAssociation()
   // as another task's and finishes at once: a ped's named anim (a sequence's
   // next idle, say) was skipped when the block's old bytes weren't zero. A new
   // association has none
-  m_pCBData = NULL;
+  m_pCBData = nullptr;
   ClearListLink(&m_list);
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation(
     RpClump *pClump, CAnimBlendHierarchy *pAnimBlendHierarchy)
-    : m_animGrp(-1), m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f),
+    : m_animGrp(-1), m_pAnimBlendNodes(nullptr), m_fBlendAmount(1.0f),
       m_fBlendDelta(0.0f), m_fCurrentTime(0.0f), m_fSpeed(1.0f),
       m_fTimeStep(0.0f), m_animId(-1), m_bitsFlag(0), m_cbType(ABCB_NONE) {
-  m_pCBData = NULL; // a new association has no callback data (the first
-                    // constructor's comment)
+  m_pCBData = nullptr; // a new association has no callback data (the first
+                       // constructor's comment)
   ClearListLink(&m_list);
 
   Init(pClump, pAnimBlendHierarchy);
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendAssociation &assoc)
-    : m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
+    : m_pAnimBlendNodes(nullptr), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
       m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_fTimeStep(0.0f),
       m_cbType(ABCB_NONE) {
-  m_pCBData = NULL; // a new association has no callback data (the first
-                    // constructor's comment)
+  m_pCBData = nullptr; // a new association has no callback data (the first
+                       // constructor's comment)
   ClearListLink(&m_list);
 
   Init(assoc);
@@ -125,11 +126,11 @@ CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendAssociation &assoc)
 }
 
 CAnimBlendAssociation::CAnimBlendAssociation(CAnimBlendStaticAssociation &assoc)
-    : m_pAnimBlendNodes(NULL), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
+    : m_pAnimBlendNodes(nullptr), m_fBlendAmount(1.0f), m_fBlendDelta(0.0f),
       m_fCurrentTime(0.0f), m_fSpeed(1.0f), m_fTimeStep(0.0f),
       m_cbType(ABCB_NONE) {
-  m_pCBData = NULL; // a new association has no callback data (the first
-                    // constructor's comment)
+  m_pCBData = nullptr; // a new association has no callback data (the first
+                       // constructor's comment)
   ClearListLink(&m_list);
 
   Init(assoc);

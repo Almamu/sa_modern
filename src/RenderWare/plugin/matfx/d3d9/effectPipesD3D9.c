@@ -23,27 +23,27 @@
    black (0xff000000) (#4452) */
 
 /* The pixel shaders' byte code */
-const DWORD dwBumpMapPixelShader[] = {
+const RwUInt32 dwBumpMapPixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000042, 0xb00f0001, 0x00000005,
     0x800f0000, 0xb0e40000, 0xb6ff0000, 0x00000005, 0x800f0000, 0x80e40000,
     0x90e40000, 0x00000005, 0x800f0001, 0xb0e40001, 0xb0ff0001, 0x00000004,
     0x800f0000, 0x80e40001, 0x90e40000, 0x80e40000, 0x0000ffff,
 };
 
-const DWORD dwEnvMapPixelShader[] = {
+const RwUInt32 dwEnvMapPixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000042, 0xb00f0001,
     0x00000005, 0x800f0000, 0xb0e40000, 0x90e40000, 0x00000005,
     0x800f0001, 0xb0e40001, 0xb0ff0001, 0x00000004, 0x80070000,
     0x80e40001, 0xa0e40000, 0x80e40000, 0x0000ffff,
 };
 
-const DWORD dwEnvMapNoBaseTexturePixelShader[] = {
+const RwUInt32 dwEnvMapNoBaseTexturePixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000005, 0x800f0000, 0xb0e40000,
     0xb0ff0000, 0x00000004, 0x80070000, 0x80e40000, 0xa0e40000, 0x90e40000,
     0x40000001, 0x80080000, 0x90ff0000, 0x0000ffff,
 };
 
-const DWORD dwBumpEnvMapPixelShader[] = {
+const RwUInt32 dwBumpEnvMapPixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000042, 0xb00f0001, 0x00000042,
     0xb00f0002, 0x00000005, 0x800f0000, 0xb0e40000, 0xb6ff0000, 0x00000005,
     0x800f0000, 0x80e40000, 0x90e40000, 0x00000005, 0x800f0001, 0xb0e40001,
@@ -52,7 +52,7 @@ const DWORD dwBumpEnvMapPixelShader[] = {
     0x80e40001, 0xa0e40000, 0x80e40000, 0x0000ffff,
 };
 
-const DWORD dwBumpModulatedEnvMapPixelShader[] = {
+const RwUInt32 dwBumpModulatedEnvMapPixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000042, 0xb00f0001, 0x00000042,
     0xb00f0002, 0x00000005, 0x80070000, 0xb0e40000, 0xb6ff0000, 0x40000001,
     0x80080000, 0xb0ff0000, 0x00000005, 0x800f0000, 0x80e40000, 0x90e40000,
@@ -63,7 +63,7 @@ const DWORD dwBumpModulatedEnvMapPixelShader[] = {
     0x80e40000, 0x0000ffff,
 };
 
-const DWORD dwBumpModulatedEnvMapNoAlphaPixelShader[] = {
+const RwUInt32 dwBumpModulatedEnvMapNoAlphaPixelShader[] = {
     0xffff0101, 0x00000042, 0xb00f0000, 0x00000042, 0xb00f0001, 0x00000042,
     0xb00f0002, 0x00000005, 0x80070000, 0xb0e40000, 0xb6ff0000, 0x40000001,
     0x80080000, 0xb0ff0000, 0x00000005, 0x800f0000, 0x80e40000, 0x90e40000,
@@ -746,8 +746,8 @@ void _rpMatFXD3D9AtomicMatFXDualPassRender(RxD3D9ResEntryHeader *resEntryHeader,
 
     _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(intptr_t)destBlend);
   } else {
     RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
     RwD3D9SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
@@ -1148,8 +1148,8 @@ void _rpMatFXD3D9AtomicMatFXEnvRender(RxD3D9ResEntryHeader *resEntryHeader,
 
       _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(intptr_t)destBlend);
 
       RwD3D9SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
                                  D3DTTFF_DISABLE);
@@ -1746,8 +1746,8 @@ void _rpMatFXD3D9AtomicMatFXBumpMapRender(RxD3D9ResEntryHeader *resEntryHeader,
 
         _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(intptr_t)destBlend);
       }
 
       /* The streams of the next mesh */
@@ -1951,7 +1951,6 @@ static RxPipeline *D3D9MatFXWorldSectorPipelineCreate(void) {
 }
 
 RwBool _rpMatFXPipelinesCreate(void) {
-  RxPipeline *pipe;
   RxPipelineNode *node;
   const D3DCAPS9 *d3dCaps;
 
@@ -2464,8 +2463,8 @@ void _rpMatFXD3D9VertexShaderAtomicEnvRender(
 
     _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(intptr_t)destBlend);
 
     RwD3D9SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS,
                                D3DTTFF_DISABLE);
@@ -2787,8 +2786,8 @@ void _rpMatFXD3D9VertexShaderAtomicDualRender(
 
     _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(intptr_t)destBlend);
   } else {
     RwD3D9SetTexture(NULL, 1);
     RwD3D9SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);

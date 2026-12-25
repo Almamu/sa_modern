@@ -4,11 +4,12 @@
 CPCKeyboard PS2Keyboard;
 
 bool8 CPCKeyboard::GetKeyJustDown(uint16 key_code, uint8 use_mode,
-                                  char *usage) {
+                                  const char *usage) {
   return false;
 }
 
-bool8 CPCKeyboard::GetKeyDown(uint16 key_code, uint8 use_mode, char *usage) {
+bool8 CPCKeyboard::GetKeyDown(uint16 key_code, uint8 use_mode,
+                              const char *usage) {
   return false;
 }
 

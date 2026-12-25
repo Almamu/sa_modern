@@ -423,7 +423,9 @@ bool CCover::ShouldThisBuildingHaveItsCoverPointsCreated(CBuilding *pBuilding) {
 // 884
 CCoverPoint *CCover::FindAndReserveCoverPoint(CPed *pPed, CVector &TargetCoors,
                                               bool bForAttack) {
-  CVector PointCoors;
+  // a point of another type keeps the previous point's coordinates, as PC's
+  // does (unset before the first)
+  CVector PointCoors(0.0f, 0.0f, 0.0f);
   Int32 BestCoverPoint = -1;
   float ClosestDist = 99999.9f;
   float Distance_PointToPed;

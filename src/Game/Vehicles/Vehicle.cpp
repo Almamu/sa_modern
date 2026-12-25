@@ -1718,6 +1718,8 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed,
     case WEAPONTYPE_M4:
       nHitTyreChance = 10;
       break;
+    default:
+      break;
     }
 
     if (((CPed *)pInflictor)->IsPlayer())
@@ -2018,7 +2020,9 @@ void CVehicle::RemoveDriver(bool bDontTurnOffEngine) {
       m_nVehicleFlags.bEngineOn = false;
   }
 
-  if (pDriver == FindPlayerPed()) {
+  // a driver (with no player ped and no driver, PC's test was true and it
+  // gave the freebies to NULL)
+  if (pDriver && pDriver == FindPlayerPed()) {
     switch (GetModelIndex()) {
     case MODEL_COPCARLA:
     case MODEL_COPCARSF:
@@ -2092,7 +2096,7 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating,
           pNewPassenger->GetPedType() <= PEDTYPE_GANG10) &&
         !(pNewPassenger->GetPedType() == PEDTYPE_CRIMINAL &&
           CarRating >= CARRATING_GANG1 && CarRating <= CARRATING_GANG10)) {
-      if (pDriver && pDriver->GetModelIndex() == iModelIndex) {
+      if (pDriver && pDriver->GetModelIndex() == (uint32)iModelIndex) {
         RemovePassenger(pNewPassenger);
         CPopulation::RemovePed(pNewPassenger);
         pNewPassenger = nullptr;
@@ -2101,7 +2105,7 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating,
         for (k = 0; k < seat_num; k++) {
           CPed *pk = pPassengers[k];
           if (pk && pNewPassenger && pk != pNewPassenger &&
-              pk->GetModelIndex() == iModelIndex) {
+              pk->GetModelIndex() == (uint32)iModelIndex) {
             RemovePassenger(pNewPassenger);
             CPopulation::RemovePed(pNewPassenger);
             pNewPassenger = nullptr;
@@ -2131,7 +2135,8 @@ bool CVehicle::IsPassenger(int iModelIndex) const {
   int i;
 
   for (i = 0; i < MAX_PASSENGERS; i++) {
-    if (pPassengers[i] && pPassengers[i]->GetModelIndex() == iModelIndex)
+    if (pPassengers[i] &&
+        pPassengers[i]->GetModelIndex() == (uint32)iModelIndex)
       return true;
   }
   return false;
@@ -2144,7 +2149,7 @@ bool CVehicle::IsDriver(const CPed *pPed) const {
 }
 
 bool CVehicle::IsDriver(int iModelIndex) const {
-  if (pDriver && pDriver->GetModelIndex() == iModelIndex)
+  if (pDriver && pDriver->GetModelIndex() == (uint32)iModelIndex)
     return true;
   return false;
 }
@@ -3106,6 +3111,8 @@ void CVehicle::FlyingControl(eFlightModel nType, float fYawControl,
                    GetMatrix().GetRight() + vecCOM);
     break;
   }
+  default:
+    break;
   }
 
   CVector vecSpeedDampForce(0.0f, 0.0f, 0.0f);
@@ -3520,8 +3527,10 @@ void CVehicle::SetComponentVisibility(RwFrame *pFrame, uint32 flag) {
   if (flag == VEHICLE_ATOMIC_DAMAGED)
     m_nVehicleFlags.bIsDamaged = true;
 
-  RwFrameForAllObjects(pFrame, SetVehicleAtomicVisibilityCB, (void *)flag);
-  RwFrameForAllChildren(pFrame, SetVehicleAtomicVisibilityCB, (void *)flag);
+  RwFrameForAllObjects(pFrame, SetVehicleAtomicVisibilityCB,
+                       (void *)(uintptr_t)flag);
+  RwFrameForAllChildren(pFrame, SetVehicleAtomicVisibilityCB,
+                        (void *)(uintptr_t)flag);
 }
 
 void CVehicle::SetComponentRotation(RwFrame *pFrame, int32 nAxis, float fAngle,
@@ -3757,7 +3766,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
       if (GetStatus() == STATUS_PLAYER) {
         fSpeedSteerMod = pHandling->fTractionBias *
                          DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
-        if (pPad->GetHandBrake())
+        if (pPad && pPad->GetHandBrake()) // a player's driver has his pad
           fSpeedSteerMod *= 0.5f;
         fSpeedSteerMod = 1.0f - fSpeedSteerMod;
 
@@ -3881,7 +3890,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData *pBoatHandling,
       ApplyMoveForce(-fSideForce * vecFlatSide);
     }
 
-    if (GetStatus() == STATUS_PLAYER && pPad->GetHandBrake()) {
+    if (GetStatus() == STATUS_PLAYER && pPad && pPad->GetHandBrake()) {
       float fForwardSpeed =
           DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
       if (fForwardSpeed > 0.0f)
@@ -4141,7 +4150,7 @@ void CVehicle::SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha) {
   RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
   uint32 flags = RpGeometryGetFlags(pGeom);
   RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
-  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)nAlpha);
+  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
 }
 
 void CVehicle::UpdateClumpAlpha() {
@@ -5421,7 +5430,7 @@ RpAtomic *RemoveUpgradeCB(RpAtomic *pAtomic, void *data) {
     CAtomicModelInfo *pUpgradeInfo =
         (CAtomicModelInfo *)CVisibilityPlugins::GetModelInfo(pAtomic);
     int32 upgrade = pUpgradeInfo->GetUpgradeId();
-    if ((uint32)(u_native)data == upgrade &&
+    if ((uint32)(u_native)data == (uint32)upgrade &&
         !pUpgradeInfo->GetIsReplacementUpgrade()) {
       CBaseModelInfo *pModel = CVisibilityPlugins::GetModelInfo(pAtomic);
       RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
@@ -5597,7 +5606,7 @@ void CVehicle::AddUpgrade(int32 modelId, int32 upgrade) {
 
 void CVehicle::RemoveUpgrade(int32 upgrade) {
   RpClumpForAllAtomics((RpClump *)m_pRwObject, RemoveUpgradeCB,
-                       (void *)upgrade);
+                       (void *)(intptr_t)upgrade);
 }
 
 int32 CVehicle::GetUpgrade(int32 upgrade) {
@@ -6329,6 +6338,8 @@ void CVehicle::SelectPlaneWeapon(bool bFireGun, eOrdnanceType iFireOrdnance) {
     case ORDNANCE_TYPE_SECONDARY:
       m_SelectedWeapon = SELECTEDWEAPON_HSMISSILES;
       break;
+    default:
+      break;
     }
     break;
   case MODEL_TORNADO:
@@ -6483,7 +6494,10 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
       for (int i = 0; i < GetPlaneNumGuns(); i++)
         plane->m_GunflashFxPtrs[i] = nullptr;
     }
-    if (plane->m_GunflashFxPtrs) {
+    // fxIndex is one of the guns (the callers' loop), and an aircraft with
+    // a gun has guns
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    if (plane->m_GunflashFxPtrs && fxIndex < GetPlaneNumGuns()) {
       if (!plane->m_GunflashFxPtrs[fxIndex])
         plane->m_GunflashFxPtrs[fxIndex] =
             g_fxMan.CreateFxSystem("gunflash", &offset, GetRwMatrix(), false);
@@ -6493,6 +6507,7 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
         plane->m_GunflashFxPtrs[fxIndex]->Play();
       }
     }
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
   } else if (GetVehicleType() == VEHICLE_TYPE_HELI) {
     CHeli *heli = (CHeli *)this;
     if (!heli->m_GunflashFxPtrs) {
@@ -6500,7 +6515,10 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
       for (int i = 0; i < GetPlaneNumGuns(); i++)
         heli->m_GunflashFxPtrs[i] = nullptr;
     }
-    if (heli->m_GunflashFxPtrs) {
+    // fxIndex is one of the guns (the callers' loop), and an aircraft with
+    // a gun has guns
+    // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
+    if (heli->m_GunflashFxPtrs && fxIndex < GetPlaneNumGuns()) {
       if (!heli->m_GunflashFxPtrs[fxIndex])
         heli->m_GunflashFxPtrs[fxIndex] =
             g_fxMan.CreateFxSystem("gunflash", &offset, GetRwMatrix(), false);
@@ -6510,6 +6528,7 @@ void CVehicle::DoPlaneGunFireFX(CWeapon *weapon, CVector &gunOffset,
         heli->m_GunflashFxPtrs[fxIndex]->Play();
       }
     }
+    // NOLINTEND(clang-analyzer-security.ArrayBound)
   } else
     return;
 
@@ -7686,8 +7705,11 @@ float CVehicle::GetDooorAngleOpenRatio(const eDoors doorId) const {
 void CVehicle::ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId,
                                uint32 nAnimId, float fCurrTime) {
   eDoors DoorId;
-  // no default: DoorId is left as it is for any other door
+  // only the four side doors are opened by these anims: PC had no default
+  // and went on with DoorId unset for another
   switch (nDoor) {
+  default:
+    return;
   case CAR_DOOR_LF:
     DoorId = FRONT_LEFT_DOOR;
     break;
@@ -7705,10 +7727,11 @@ void CVehicle::ProcessOpenDoor(CPed *pPed, uint32 nDoor, uint32 nAnimGroupId,
   if (IsDoorMissing(DoorId))
     return;
 
-  float fTimeToBeginOpenDoor;
-  float fTimeToEndOpenDoor;
-  float fTimeToBeginCloseDoor;
-  float fTimeToEndCloseDoor;
+  // ComputeProcessDoorTimes sets the pair each anim uses
+  float fTimeToBeginOpenDoor = 0.0f;
+  float fTimeToEndOpenDoor = 0.0f;
+  float fTimeToBeginCloseDoor = 0.0f;
+  float fTimeToEndCloseDoor = 0.0f;
   float fDurationCloseDoor;
   float fTimeRatio;
 

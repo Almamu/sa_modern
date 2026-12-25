@@ -68,11 +68,11 @@ RwBool Instance(void *object, RxOpenGLMeshInstanceData *instanceData,
 
   _rxOpenGLAllInOneAtomicInstanceVertexArray(instanceData, atomic, geometry,
                                              geomFlags, numTexCoords, FALSE,
-                                             baseVertexMem, NULL, NULL);
+                                             baseVertexMem, nullptr, nullptr);
 
   emu_ArraysReset();
 
-  if (NULL != instanceData->indexData)
+  if (nullptr != instanceData->indexData)
     emu_ArraysIndices(instanceData->indexData, GL_UNSIGNED_SHORT,
                       instanceData->numIndices);
 
@@ -139,10 +139,10 @@ RxPipeline *PortPipeCreateAtomicPipe(RwUInt32 pluginId,
 
   if (pipe) {
     RxLockedPipe *lpipe = RxPipelineLock(pipe);
-    if (lpipe && RxLockedPipeAddFragment(lpipe, NULL, nodedef, NULL) &&
+    if (lpipe && RxLockedPipeAddFragment(lpipe, nullptr, nodedef, NULL) &&
         RxLockedPipeUnlock(lpipe)) {
       RxPipelineNode *allinone =
-          RxPipelineFindNodeByName(pipe, nodedef->name, NULL, NULL);
+          RxPipelineFindNodeByName(pipe, nodedef->name, nullptr, nullptr);
 
       RxOpenGLAllInOneSetInstanceCallBack(
           allinone, texCoords1 ? InstanceWithTexCoords1CB : InstanceCB);
@@ -158,7 +158,7 @@ RxPipeline *PortPipeCreateAtomicPipe(RwUInt32 pluginId,
     RxPipelineDestroy(pipe);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 RwInt32 PortPipeGetNumMeshes(RwResEntry *repEntry) {
@@ -185,10 +185,10 @@ void PortPipeDrawMesh(RwResEntry *repEntry, RwInt32 mesh, RwUInt32 flags) {
 void PortPipeSetEnvMap(RwTexture *texture, RwBool fromTexCoords1,
                        const RwReal *u, const RwReal *v, const RwReal *w,
                        RwReal coefficient, RwReal diffuseWeight, RwReal blend) {
-  RwRaster *raster = texture ? RwTextureGetRaster(texture) : NULL;
-  RQTexture *tex = raster ? RASTEREXTFROMRASTER(raster)->tex : NULL;
+  RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
+  RQTexture *tex = raster ? RASTEREXTFROMRASTER(raster)->tex : nullptr;
 
-  if (tex == NULL) {
+  if (tex == nullptr) {
     emu_PCResetEnvMap();
     return;
   }

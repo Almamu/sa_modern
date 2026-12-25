@@ -104,7 +104,9 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
 
   float fSin = CMaths::Sin(m_fAngle);
   float fCos = CMaths::Cos(m_fAngle);
-  float fAngVel;
+  // 0 for a door on DOOR_AXIS_Y (the aircraft canopies), which PC read
+  // uninitialised: no push from the motion (#5917)
+  float fAngVel = 0.0f;
 
   switch (m_nAxis) {
   case DOOR_AXIS_Z:
@@ -257,7 +259,7 @@ bool CDoor::ProcessImpact(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
     break;
   }
 
-  float fAngVel;
+  float fAngVel = 0.0f; // as in Process: 0 on DOOR_AXIS_Y (#5917)
   switch (m_nAxis) {
   case DOOR_AXIS_Z:
     fAngVel = CrossProduct(vecAcceleration, vecDirection).z;

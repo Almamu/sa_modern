@@ -1090,8 +1090,9 @@ static void rwD3D9RasterRenderQuad(RwRaster *raster, const RwRect *rect,
     }
 
     _rwD3D9RWSetRenderState(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREFILTER,
-                            (void *)(scale ? rwFILTERLINEAR : rwFILTERNEAREST));
+    _rwD3D9RWSetRenderState(
+        rwRENDERSTATETEXTUREFILTER,
+        (void *)(intptr_t)(scale ? rwFILTERLINEAR : rwFILTERNEAREST));
     _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREADDRESS,
                             (void *)rwTEXTUREADDRESSCLAMP);
     RwD3D9SetRenderState(D3DRS_ZENABLE, FALSE);
@@ -1102,15 +1103,19 @@ static void rwD3D9RasterRenderQuad(RwRaster *raster, const RwRect *rect,
     RwD3D9SetRenderState(D3DRS_ZENABLE, zEnable);
     RwD3D9SetRenderState(D3DRS_CULLMODE, cullMode);
 
-    _rwD3D9RWSetRenderState(rwRENDERSTATESRCBLEND, (void *)srcBlend);
-    _rwD3D9RWSetRenderState(rwRENDERSTATEDESTBLEND, (void *)destBlend);
+    _rwD3D9RWSetRenderState(rwRENDERSTATESRCBLEND, (void *)(intptr_t)srcBlend);
+    _rwD3D9RWSetRenderState(rwRENDERSTATEDESTBLEND,
+                            (void *)(intptr_t)destBlend);
     _rwD3D9RWSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
-                            (void *)vertexAlpha);
-    _rwD3D9RWSetRenderState(rwRENDERSTATEFOGENABLE, (void *)fog);
-    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREFILTER, (void *)textureFilter);
+                            (void *)(intptr_t)vertexAlpha);
+    _rwD3D9RWSetRenderState(rwRENDERSTATEFOGENABLE, (void *)(intptr_t)fog);
+    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREFILTER,
+                            (void *)(intptr_t)textureFilter);
     _rwD3D9RWSetRasterStage(textureRaster, 0);
-    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREADDRESSU, (void *)addressU);
-    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREADDRESSV, (void *)addressV);
+    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREADDRESSU,
+                            (void *)(intptr_t)addressU);
+    _rwD3D9RWSetRenderState(rwRENDERSTATETEXTUREADDRESSV,
+                            (void *)(intptr_t)addressV);
   }
 
   if (_RwD3D9CurrentRasterTarget->cType != rwRASTERTYPECAMERA) {
@@ -2883,13 +2888,13 @@ RwBool _rxD3D9VideoMemoryRasterListRestore(void) {
         } else {
           /* The back buffer: scaled with the display mode */
           if (_RwD3D9AdapterInformation.mode.Width != 0 &&
-              raster->width != Present.BackBufferWidth) {
+              (UINT)raster->width != Present.BackBufferWidth) {
             raster->width = (raster->width * Present.BackBufferWidth) /
                             _RwD3D9AdapterInformation.mode.Width;
           }
 
           if (_RwD3D9AdapterInformation.mode.Height != 0 &&
-              raster->height != Present.BackBufferHeight) {
+              (UINT)raster->height != Present.BackBufferHeight) {
             raster->height = (raster->height * Present.BackBufferHeight) /
                              _RwD3D9AdapterInformation.mode.Height;
           }

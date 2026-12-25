@@ -89,7 +89,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect,
   dstPixelData = parentDstRaster->cpPixels;
   if (!(parentDstRaster->privateFlags & rwRASTERPIXELLOCKEDWRITE)) {
     dstPixelData = RwRasterLock(parentDstRaster, 0, rwRASTERLOCKWRITE);
-    if (dstPixelData == NULL) {
+    if (dstPixelData == nullptr) {
       return FALSE;
     }
   }
@@ -97,7 +97,7 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect,
   srcPixelData = parentSrcRaster->cpPixels;
   if (!(parentSrcRaster->privateFlags & rwRASTERPIXELLOCKEDREAD)) {
     srcPixelData = RwRasterLock(parentSrcRaster, 0, rwRASTERLOCKREAD);
-    if (srcPixelData == NULL) {
+    if (srcPixelData == nullptr) {
       RwRasterUnlock(parentDstRaster);
       return FALSE;
     }
@@ -107,14 +107,14 @@ static RwBool OpenGLLockAndCopyRasters(RwRaster *srcRaster, RwRect *dstRect,
 
   if (rasterPaletted) {
     dstPaletteData = RwRasterLockPalette(parentDstRaster, rwRASTERLOCKWRITE);
-    if (dstPaletteData == NULL) {
+    if (dstPaletteData == nullptr) {
       RwRasterUnlock(parentDstRaster);
       RwRasterUnlock(parentSrcRaster);
       return FALSE;
     }
 
     srcPaletteData = RwRasterLockPalette(parentSrcRaster, rwRASTERLOCKREAD);
-    if (srcPaletteData == NULL) {
+    if (srcPaletteData == nullptr) {
       RwRasterUnlockPalette(parentDstRaster);
       RwRasterUnlock(parentDstRaster);
       RwRasterUnlock(parentSrcRaster);
@@ -245,7 +245,7 @@ static RwBool OpenGLCopyCameraToTexture(RwRaster *srcRaster) {
   // other destination's format must match, as the CPU copy needs
   const RwBool intoTarget =
       (parentDstRaster->cType == rwRASTERTYPECAMERATEXTURE) &&
-      (RASTEREXTFROMRASTER(parentDstRaster)->rt != NULL) &&
+      (RASTEREXTFROMRASTER(parentDstRaster)->rt != nullptr) &&
       (parentDstRaster->depth == 32) && (srcRaster->depth == 32);
   if ((!intoTarget &&
        (RwRasterGetFormat(srcRaster) &
@@ -257,7 +257,7 @@ static RwBool OpenGLCopyCameraToTexture(RwRaster *srcRaster) {
        (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) ||
       (parentDstRaster->privateFlags &
        (rwRASTERPIXELLOCKEDREAD | rwRASTERPIXELLOCKEDWRITE)) ||
-      parentDstRaster->cpPixels != NULL) {
+      parentDstRaster->cpPixels != nullptr) {
     return FALSE;
   }
 
@@ -282,12 +282,12 @@ static RwBool OpenGLCopyCameraToTexture(RwRaster *srcRaster) {
   format = GetRQFormatForRaster(parentDstRaster);
   if (intoTarget) {
     dstExt->tex = dstExt->rt->GetTexture();
-  } else if ((dstExt->tex == NULL) || (dstExt->tex->GetFormat() != format)) {
+  } else if ((dstExt->tex == nullptr) || (dstExt->tex->GetFormat() != format)) {
     void *pixels =
         calloc(1, RQTexture::GetTextureSize(parentDstRaster->width,
                                             parentDstRaster->height, format));
 
-    if (pixels == NULL) {
+    if (pixels == nullptr) {
       return FALSE;
     }
     dstExt->tex = RQTexture::Create(format, parentDstRaster->width,
@@ -526,7 +526,7 @@ RwBool _rwOpenGLRasterClearRect(void *inOut, void *rectangle, RwInt32 value) {
   switch (raster->cType) {
   case rwRASTERTYPEZBUFFER:
   case rwRASTERTYPECAMERA:
-    if (raster->cpPixels != NULL) {
+    if (raster->cpPixels != nullptr) {
       return FALSE;
     }
 
@@ -575,7 +575,7 @@ RwBool _rwOpenGLRasterClearRect(void *inOut, void *rectangle, RwInt32 value) {
     }
 
     rasterData = RwRasterLock(raster, 0, rwRASTERLOCKWRITE);
-    if (rasterData == NULL) {
+    if (rasterData == nullptr) {
       return FALSE;
     }
 

@@ -26,8 +26,8 @@ enum {
 
 // a sprite's texture and mask names (the DWARF's, hud.h:10)
 typedef struct sFilename {
-  char *pBitmapFileName;
-  char *pMaskFileName;
+  const char *pBitmapFileName;
+  const char *pMaskFileName;
 } sFilename;
 
 typedef enum {

@@ -362,7 +362,7 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
     NewZ2 = temp_float;
   }
 
-  NameLength = strlen(pNewInfoLabel);
+  NameLength = (UInt16)strlen(pNewInfoLabel);
 
   for (loop = 0; loop < NameLength; loop++) {
     if (pNewInfoLabel[loop] >= 'a' && pNewInfoLabel[loop] <= 'z')
@@ -372,7 +372,7 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
   strncpy(InfoLabel, pNewInfoLabel, 7);
   InfoLabel[7] = 0;
 
-  NameLength = strlen(pTextLabel);
+  NameLength = (UInt16)strlen(pTextLabel);
 
   for (loop = 0; loop < NameLength; loop++) {
     if (pTextLabel[loop] >= 'a' && pTextLabel[loop] <= 'z')
@@ -424,6 +424,8 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
 
     TotalNumberOfMapZones++;
     break;
+  default:
+    break;
   }
 }
 
@@ -468,6 +470,8 @@ Bool8 CTheZones::DoesPointLieWithinZoneWithGivenName(const CVector *pPoint,
       }
     }
     break;
+  default:
+    break;
   }
 
   return false;
@@ -488,6 +492,8 @@ Int16 CTheZones::FindZoneByLabelAndReturnIndex(Char *FindLabel,
       if (CurrZone->InfoLabel == FindInt)
         return FindIndex;
     }
+    break;
+  default:
     break;
   }
 

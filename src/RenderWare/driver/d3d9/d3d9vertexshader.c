@@ -1355,7 +1355,6 @@ typedef struct D3D9VSLightList {
 RwV4d *_rxD3D9VertexShaderDefaultLightingCallBack(
     void *object, RwUInt32 type, RwV4d *shaderConstantPtr,
     _rpD3D9VertexShaderDescriptor *desc) {
-  const RpGeometry *geometry;
   RwUInt32 flags;
   RwBool lighting;
 

@@ -225,6 +225,7 @@ void CCarGenerator::DoInternalProcessing() {
       pNewVehicle = new CPlane(CarModelToUse, PARKED_VEHICLE);
       break;
     case VEHICLE_TYPE_BOAT:
+    default: // the models tested above are boats, helis and planes
       pNewVehicle = new CBoat(CarModelToUse, PARKED_VEHICLE);
       break;
     }
@@ -676,8 +677,8 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers() {
     // written like the first puts it, as a continuation line can; Android's two
     // ifs lay the first return out inline (79 bytes off), where the original's
     // falls into the shared return
-    if (GetZ() >= WORLD_INTERIOR_MIN_Z && CGame::currArea == AREA_MAIN_MAP ||
-        GetZ() < WORLD_INTERIOR_MIN_Z && CGame::currArea != AREA_MAIN_MAP)
+    if ((GetZ() >= WORLD_INTERIOR_MIN_Z && CGame::currArea == AREA_MAIN_MAP) ||
+        (GetZ() < WORLD_INTERIOR_MIN_Z && CGame::currArea != AREA_MAIN_MAP))
       return false;
 
     if (Distance <

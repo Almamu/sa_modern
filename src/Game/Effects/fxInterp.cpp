@@ -9,12 +9,12 @@
 
 FxInterpInfo_c::FxInterpInfo_c() {
   m_looped = false;
-  m_times = NULL;
+  m_times = nullptr;
 }
 
 FxInterpInfo_c::~FxInterpInfo_c() {}
 
-FxInterpInfoFloat_c::FxInterpInfoFloat_c() { m_keys = NULL; }
+FxInterpInfoFloat_c::FxInterpInfoFloat_c() { m_keys = nullptr; }
 
 FxInterpInfoFloat_c::~FxInterpInfoFloat_c() {}
 
@@ -109,7 +109,7 @@ float FxInterpInfoFloat_c::GetVal(int32 attribId, float t, float dt) {
   return count;
 }
 
-FxInterpInfoU255_c::FxInterpInfoU255_c() { m_keys = NULL; }
+FxInterpInfoU255_c::FxInterpInfoU255_c() { m_keys = nullptr; }
 
 FxInterpInfoU255_c::~FxInterpInfoU255_c() {}
 
@@ -142,7 +142,7 @@ void FxInterpInfoU255_c::GetVal(float *values, float t) {
     values[v] = FX_DIV256(m_keys[v][m_numKeys - 1]);
 }
 
-FxInterpInfo32_c::FxInterpInfo32_c() { m_keys = NULL; }
+FxInterpInfo32_c::FxInterpInfo32_c() { m_keys = nullptr; }
 
 FxInterpInfo32_c::~FxInterpInfo32_c() {}
 
@@ -176,7 +176,7 @@ void FxInterpInfo32_c::GetVal(float *values, float t) {
     values[v] = m_keys[v][m_numKeys - 1] / FX_KEY32_SCALE;
 }
 
-FxInterpInfo255_c::FxInterpInfo255_c() { m_keys = NULL; }
+FxInterpInfo255_c::FxInterpInfo255_c() { m_keys = nullptr; }
 
 FxInterpInfo255_c::~FxInterpInfo255_c() {}
 

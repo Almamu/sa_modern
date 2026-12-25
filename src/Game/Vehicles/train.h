@@ -191,7 +191,7 @@ public:
   bool IsRoomForPedToLeaveCar(uint32 nDoor,
                               CVector *pvecCarJackOffset) override; // vtable 45
   bool IsInTunnel();
-  static void ReadAndInterpretTrackFile(char *pFileName,
+  static void ReadAndInterpretTrackFile(const char *pFileName,
                                         CTrainNode **ppTrackNodes,
                                         Int32 *pNumTrackNodes,
                                         float *pTotalLengthOfTrack,

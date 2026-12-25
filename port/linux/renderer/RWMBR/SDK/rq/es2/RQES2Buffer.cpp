@@ -32,7 +32,7 @@ public:
   static unsigned int safeCPUSize;
 
   ES2VertexBuffer() : size(0), bufferId(0) {}
-  ~ES2VertexBuffer() {}
+  ~ES2VertexBuffer() override {}
 
   void SetData(const void *data, unsigned int withSize) {
     size = withSize;
@@ -65,7 +65,7 @@ extern RQVertexBufferDescription activeDesc;
 // storage of its own (grown to 4/3 of what's needed) so it stays valid for
 // later draws
 void RQVertexBuffer::RQ_BACKEND_MEMBER(SetSafe)() {
-  if (ES2VertexBuffer::curCPUBuffer == NULL)
+  if (ES2VertexBuffer::curCPUBuffer == nullptr)
     return;
 
   if (ES2VertexBuffer::safeCPUSize < ES2VertexBuffer::curCPUSize) {
@@ -109,7 +109,7 @@ void RQ_Command_rqVertexBufferSelect(char *&qData) {
   ES2VertexBuffer *buff = RQ_PopFromQueue<ES2VertexBuffer *>(qData);
   if (buff) {
     glBindBuffer(GL_ARRAY_BUFFER, buff->bufferId);
-    ES2VertexBuffer::curCPUBuffer = NULL;
+    ES2VertexBuffer::curCPUBuffer = nullptr;
   } else
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
@@ -148,7 +148,7 @@ public:
 
   ES2IndexBuffer(RQIndexBufferFormat f)
       : RQIndexBuffer(f), size(0), bufferId(0) {}
-  ~ES2IndexBuffer() {}
+  ~ES2IndexBuffer() override {}
 
   void SetData(const void *data, unsigned int withSize) {
     size = withSize;
@@ -177,7 +177,7 @@ RQIndexBuffer::RQ_BACKEND_MEMBER(Create)(RQIndexBufferFormat format,
 }
 
 void RQIndexBuffer::RQ_BACKEND_MEMBER(SetSafe)() {
-  if (ES2IndexBuffer::curCPUBuffer == NULL)
+  if (ES2IndexBuffer::curCPUBuffer == nullptr)
     return;
 
   if (ES2IndexBuffer::safeCPUSize < ES2IndexBuffer::curCPUSize) {
@@ -203,7 +203,7 @@ void RQ_Command_rqIndexBufferSelect(char *&qData) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, buff->bufferId);
   else
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-  ES2IndexBuffer::curCPUBuffer = NULL;
+  ES2IndexBuffer::curCPUBuffer = nullptr;
 }
 
 void RQ_Command_rqIndexBufferUpdate(char *&qData) {
@@ -234,7 +234,7 @@ public:
   GLuint vaoId;
 
   ES2VertexState() : vaoId(0) {}
-  ~ES2VertexState() {}
+  ~ES2VertexState() override {}
 };
 
 RQVertexState *

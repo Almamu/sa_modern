@@ -460,6 +460,7 @@ CTask *CTaskComplexHitPedWithCar::CreateSubTask(const int iSubTaskType) {
   case CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP: {
     AnimationId animID;
     switch (m_iPedHitSide) {
+    default: // the four sides are all there are
     case ENTITY_SIDE_FRONT:
       animID = ANIM_STD_HIGHIMPACT_BACK;
       break;
