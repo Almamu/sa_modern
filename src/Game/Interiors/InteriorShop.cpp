@@ -147,8 +147,8 @@ void Interior_c::Shop_PlaceFixedUnits() {
     return;
   }
 
-  AddInteriorInfo(INTINFO_SHOP_COUNTER, shopKeeperX, 2.0f, 0, NULL);
-  AddInteriorInfo(INTINFO_SHOPKEEPER, shopKeeperX, 0.0f, 2, NULL);
+  AddInteriorInfo(INTINFO_SHOP_COUNTER, shopKeeperX, 2.0f, 0, nullptr);
+  AddInteriorInfo(INTINFO_SHOPKEEPER, shopKeeperX, 0.0f, 2, nullptr);
 }
 
 int32 Interior_c::Shop_GetRandomUnitType() {
@@ -174,7 +174,7 @@ void Interior_c::Shop_AddShelfInfo(int32 tileX, int32 tileY, int32 dir) {
 
   if (lastPlacement > 1) {
     if (CGeneral::GetRandomNumberInRange(0, 100) > 60) {
-      AddInteriorInfo(INTINFO_SHOP_SHELF, tileX, tileY, dir, NULL);
+      AddInteriorInfo(INTINFO_SHOP_SHELF, tileX, tileY, dir, nullptr);
       lastPlacement = 0;
     }
   }

@@ -207,7 +207,7 @@ Int16 CMessages::CutString(Int16 CharNum, char *pInString,
   Int16 Pos = 0;
   Int16 TotalLength;
 
-  TotalLength = strlen(pInString);
+  TotalLength = (Int16)strlen(pInString);
 
   while (Pos < TotalLength && NumStrings < MAX_CUT_STRINGS) {
     ppCutStrings[NumStrings] = &pInString[Pos];
@@ -532,6 +532,8 @@ void CMessages::InsertStringInString(char *pBigString, char *pSmallString) {
   CharLoop = 0;
   NewCharLoop = 0;
   while (NewCharLoop < TotalLength) {
+    // the string ends with a terminator before TotalLength
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (pBigString[CharLoop] == '~' && pBigString[CharLoop + 1] == 'a' &&
         pBigString[CharLoop + 2] == '~') {
       CharLoop += 3;

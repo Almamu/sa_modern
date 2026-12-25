@@ -6,7 +6,8 @@
 void CBug::AppendData(void *data, unsigned int size) {
   char *tmp = new char[m_buff_size + size];
   memset(tmp, 0, m_buff_size + size);
-  memcpy(tmp, m_buff, m_buff_size);
+  if (m_buff_size) // (an empty bug has no buffer yet)
+    memcpy(tmp, m_buff, m_buff_size);
   memcpy(tmp + m_buff_size, data, size);
 
   delete[] (char *)m_buff;

@@ -1959,7 +1959,7 @@ void CTaskSimpleSwim::ProcessControlAI(CPed *pPed) {
         CTaskSimpleClimb::TestForClimb(pPed, m_vecEdge, m_fEdgeHeading,
                                        m_nEdgeSurfaceType, true))
       m_nSwimState = SWIM_JUMP;
-  } else if (pPed->m_nPedFlags.bCanClimbOntoBoat &&
+  } else if (pPed->m_nPedFlags.bCanClimbOntoBoat && m_pTargetPed &&
              !m_pTargetPed->m_nPhysicalFlags.bIsInWater &&
              (m_vecTargetPos - pPed->GetPosition()).Magnitude2D() <
                  SWIM_CLIMB_ONTO_BOAT_DIST) {

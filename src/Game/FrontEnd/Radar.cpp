@@ -558,6 +558,8 @@ void CRadar::DrawLegend(Int32 x_position, Int32 y_position,
   } else {
     static UInt32 LastFlash = 0;
     static UInt8 WhichToDisplay = 0;
+    // this branch is the negative (arrow) legend entries
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     CRGBA thisBlipColour = ArrowBlipColour[-legend_list_num];
 
     if (GETTIMEINMILLISECONDS() - LastFlash > LEGEND_ARROW_SHAPE_TIME) {
@@ -747,7 +749,7 @@ void CRadar::CalculateCachedSinCos() {
 
 int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
                            UInt32 nColour, eBlipDisplay DispFlag,
-                           Char *pScriptName) {
+                           const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The trace
@@ -783,7 +785,7 @@ int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
 
 int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
                                      UInt32 nColour, eBlipDisplay DispFlag,
-                                     Char *pScriptName) {
+                                     const Char *pScriptName) {
   Int32 UniqueIndex, ActualIndex;
 
   UniqueIndex =
@@ -791,13 +793,16 @@ int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
   if (UniqueIndex == -1)
     return -1;
   ActualIndex = GetActualBlipArrayIndex(UniqueIndex);
+  // (-1 for a blip that's gone: PC wrote before the array)
+  if (ActualIndex == -1)
+    return -1;
   ms_RadarTrace[ActualIndex].bShortRange = true;
   return UniqueIndex;
 }
 
 int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
                             UInt32 nColour, eBlipDisplay DispFlag,
-                            Char *pScriptName) {
+                            const Char *pScriptName) {
   UInt32 Index = 0;
 
   // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
@@ -1158,7 +1163,7 @@ UInt32 CRadar::GetRadarTraceColour(UInt32 nColourIndex, bool8 bBrightness,
 
 void CRadar::DrawRotatingRadarSprite(CSprite2d *pSprite, float fXPos,
                                      float fYPos, float angle, UInt32 Width,
-                                     UInt32 Height, CRGBA colour) {
+                                     UInt32 Height, const CRGBA &colour) {
   if (FrontEndMenuManager.DisplayingMap) {
     fXPos = MAP_SCREEN_X(fXPos);
     fYPos = HUD_MULT_Y * fYPos;
@@ -1623,8 +1628,11 @@ void CRadar::Draw3dMarkers() {
             pEntity = pPed;
         } else
           pEntity = NULL;
-        if (ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_BOTH ||
-            ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_MARKERONLY) {
+        // (a blip on a ped that's gone has no marker: PC read through NULL)
+        if (pEntity &&
+            (ms_RadarTrace[nTrace].nBlipDisplayFlag == BLIPDISPLAY_BOTH ||
+             ms_RadarTrace[nTrace].nBlipDisplayFlag ==
+                 BLIPDISPLAY_MARKERONLY)) {
           float fArrowSize = 1.2f;
           CVector vecPos = pEntity->GetPosition();
           vecPos.z += 2.7f;

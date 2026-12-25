@@ -69,14 +69,14 @@ int32 gaUnusedFightAnims[2][17] = {
 // and no name is known for them, so they stay numbers (#4452).
 
 RwObject *SetPedAtomicVisibilityCB(RwObject *pObject, void *pData) {
-  if (pData == NULL)
+  if (pData == nullptr)
     rwObjectSetFlags(pObject, 0);
   return pObject;
 }
 
 RwFrame *RecurseFrameChildrenVisibilityCB(RwFrame *pFrame, void *pData) {
   RwFrameForAllObjects(pFrame, SetPedAtomicVisibilityCB, pData);
-  RwFrameForAllChildren(pFrame, RecurseFrameChildrenVisibilityCB, NULL);
+  RwFrameForAllChildren(pFrame, RecurseFrameChildrenVisibilityCB, nullptr);
   return pFrame;
 }
 
@@ -85,7 +85,7 @@ RwObject *CloneAtomicToFrameCB(RwObject *pObject, void *pData) {
   pCurrentAtomic = RpAtomicClone((RpAtomic *)pObject);
   RpAtomicSetFrame(pCurrentAtomic, (RwFrame *)pData);
   RpClumpAddAtomic(pNastyClump, pCurrentAtomic);
-  CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, NULL);
+  CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, nullptr);
   return pObject;
 }
 
@@ -101,7 +101,7 @@ RwFrame *RecurseFrameChildrenToCloneCB(RwFrame *pFrame, void *pData) {
 }
 
 void CPed::RemoveBodyPart(int32 index, int8 dirn) {
-  if (m_aPedFrames[index]->pFrame == NULL) {
+  if (m_aPedFrames[index]->pFrame == nullptr) {
     printf("Trying to remove ped component");
     return;
   }
@@ -185,7 +185,8 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
 
   if (nActiveTaskType == CTaskTypes::TASK_SIMPLE_FALL ||
       nActiveTaskType == CTaskTypes::TASK_SIMPLE_DIE) {
-    if (m_pNOCollisionVehicle == NULL || pVehicle->GetStatus() == STATUS_PLAYER)
+    if (m_pNOCollisionVehicle == nullptr ||
+        pVehicle->GetStatus() == STATUS_PLAYER)
       m_pNOCollisionVehicle = pVehicle;
     return;
   } else if (nActiveTaskType == CTaskTypes::TASK_SIMPLE_DEAD)
@@ -423,7 +424,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
       }
       GetPedIntelligence()->AddEvent(event, false);
 
-      if (m_pNOCollisionVehicle == NULL)
+      if (m_pNOCollisionVehicle == nullptr)
         m_pNOCollisionVehicle = pVehicle;
 
       if (nUDLR == 1)

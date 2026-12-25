@@ -1766,8 +1766,11 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed) {
     for (i = 0; i < m_pNodeRoute->GetSize(); i++) {
       CNodeAddress Node = m_pNodeRoute->Get(i);
       CVector vPos;
-      if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node))
-        ThePaths.FindNodePointer(Node)->GetCoors(vPos);
+      // a node that's empty or not loaded has no position to test (PC tested
+      // an unset one)
+      if (Node.IsEmpty() || !ThePaths.IsRegionLoaded(Node))
+        continue;
+      ThePaths.FindNodePointer(Node)->GetCoors(vPos);
       vPos.z += 1.0f;
       if (CanGoStraightThere(
               *pPed, vPos, m_vTarget,

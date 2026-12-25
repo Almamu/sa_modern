@@ -98,7 +98,7 @@ void CSprite2d::Delete() {
 
 void CSprite2d::SetRecipNearClip() {}
 
-void CSprite2d::SetTexture(char *pFilename) {
+void CSprite2d::SetTexture(const char *pFilename) {
   Delete();
 
   if (pFilename) {
@@ -106,7 +106,7 @@ void CSprite2d::SetTexture(char *pFilename) {
   }
 }
 
-void CSprite2d::SetTexture(char *pFilename, char *pMaskFilename) {
+void CSprite2d::SetTexture(const char *pFilename, const char *pMaskFilename) {
   if (pFilename && pMaskFilename)
     mpTexture = RwTextureRead(pFilename, pMaskFilename);
 }
@@ -253,8 +253,8 @@ void CSprite2d::Draw2DPolygon(float x1, float y1, float x2, float y2, float x3,
 #define BORDER_WIDTH (2.0f * HUD_MULT_X)
 
 void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value,
-                             int8 increase, bool legend, bool border, CRGBA c,
-                             CRGBA c2) {
+                             int8 increase, bool legend, bool border,
+                             const CRGBA &c, const CRGBA &c2) {
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)NULL);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
 

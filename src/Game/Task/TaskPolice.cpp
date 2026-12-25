@@ -148,19 +148,22 @@ bool CTaskSimpleArrestPed::ProcessPed(CPed *pPed) {
     }
     StartAnim(pPed);
   } else {
-    CVector vecArrestedPedTorsoPosn;
-    if (m_pArrestedPed)
+    // with the arrested ped gone there's no one to face or aim at (PC used an
+    // unset position)
+    if (m_pArrestedPed) {
+      CVector vecArrestedPedTorsoPosn;
       m_pArrestedPed->GetBonePosition(vecArrestedPedTorsoPosn, BONETAG_SPINE1,
                                       false);
 
-    pPed->m_fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(
-        vecArrestedPedTorsoPosn.x, vecArrestedPedTorsoPosn.y,
-        pPed->GetPosition().x, pPed->GetPosition().y);
-    pPed->m_fCurrentHeading = pPed->m_fDesiredHeading;
-    pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
+      pPed->m_fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(
+          vecArrestedPedTorsoPosn.x, vecArrestedPedTorsoPosn.y,
+          pPed->GetPosition().x, pPed->GetPosition().y);
+      pPed->m_fCurrentHeading = pPed->m_fDesiredHeading;
+      pPed->SetOrientation(0.0f, 0.0f, pPed->m_fCurrentHeading);
 
-    pPed->m_ik.PointGunAtPosition(vecArrestedPedTorsoPosn,
-                                  m_pAnim->GetBlendAmount());
+      pPed->m_ik.PointGunAtPosition(vecArrestedPedTorsoPosn,
+                                    m_pAnim->GetBlendAmount());
+    }
   }
 
   return false;
@@ -1247,7 +1250,8 @@ CTask *CTaskComplexKillCriminal::ControlSubTask(CPed *pPed) {
       }
     }
   } else {
-    if (!m_pCopPed->IAmDriver()) {
+    // a cop who isn't the driver has a live partner (the test above)
+    if (!m_pCopPed->IAmDriver() && pPartner) {
       newTaskType = CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT;
       if (pPartner->m_nPedFlags.bInVehicle ||
           pPartner->GetPedIntelligence()->FindTaskByType(
@@ -1685,6 +1689,8 @@ CTask *CTaskComplexCopInCar::CreateNextSubTask(CPed *pPed) {
     }
     return CreateSubTask(CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT, pPed);
   case CTaskTypes::TASK_SIMPLE_CAR_DRIVE:
+    // the cop is in his car, which isn't removed while he is
+    // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
     m_pCopVehicle->AutoPilot.Mission = CAutoPilot::MISSION_NONE;
     return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
   case CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT: {
@@ -1906,6 +1912,8 @@ CTask *CTaskComplexCopInCar::CreateSubTask(const int iSubTaskType,
         fDriveSpeed = CCarAI::FindPoliceCarSpeedForWantedLevel(m_pCopVehicle);
       }
     } else {
+      // the cop is in his car, which isn't removed while he is
+      // NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
       fDriveSpeed = m_pCopVehicle->pHandling->Transmission.m_fMaxFlatVelocity *
                     60.0f * COP_IN_CAR_NON_PLAYER_SPEED_FRACTION;
       if (m_pTargetPed->m_nPedFlags.bInVehicle)

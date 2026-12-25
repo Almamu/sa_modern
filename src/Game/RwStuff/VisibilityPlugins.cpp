@@ -626,9 +626,13 @@ float CVisibilityPlugins::GetDotProductWithCameraVector(RwMatrix *pMatrix,
     else if (atomicId & VEHICLE_ATOMIC_FRONTDOOR)
       dotProduct2 = RwV3dDotProduct(&result, RwMatrixGetUp(pCarMatrix));
 
+    // both products are set before the tests
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (dotProduct < 0.0f && dotProduct2 < 0.0f)
       dotProduct += dotProduct2;
 
+    // both products are set before the tests
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
     if (dotProduct > 0.0f && dotProduct2 > 0.0f)
       dotProduct += dotProduct2;
   }

@@ -229,13 +229,13 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream,
   // 20 bytes on both architectures (the arm64 original too, where sizeof(info)
   // is 24): the stream's 32-bit layout
   if (RwStreamRead(stream, &info, 20) != 20) {
-    return NULL;
+    return nullptr;
   }
 
   info.allPixelData = (RwUInt8 *)malloc(info.allPixelSize);
   if (info.allPixelSize !=
       RwStreamRead(stream, info.allPixelData, info.allPixelSize)) {
-    return NULL;
+    return nullptr;
   }
 
   RwRaster *raster =
@@ -263,7 +263,7 @@ RwRaster *ReadTextureDataRaster(RwUInt32 id, RwStream *stream,
     destFormat = TF_RGB_565;
   }
 
-  if (rasExt->tex == NULL) {
+  if (rasExt->tex == nullptr) {
     rasExt->tex =
         RQTexture::Create(destFormat, curWidth, curHeight, info.numLevels > 1);
     rasExt->tex->SetWrap(WM_Repeat, WM_Repeat);
@@ -357,7 +357,7 @@ RwBool d3dShouldSwap(RwUInt32 d3dformat) {
   return d3dformat == D3DFMT_A8R8G8B8 || d3dformat == D3DFMT_X8R8G8B8;
 }
 
-typedef struct _rwD3D9NativeTexture _rwD3D9NativeTexture;
+using _rwD3D9NativeTexture = struct _rwD3D9NativeTexture;
 
 struct _rwD3D9NativeTexture {
   RwInt32 id;
@@ -366,7 +366,7 @@ struct _rwD3D9NativeTexture {
   RwChar mask[32];
 };
 
-typedef struct _rwD3D9NativeRaster _rwD3D9NativeRaster;
+using _rwD3D9NativeRaster = struct _rwD3D9NativeRaster;
 
 struct _rwD3D9NativeRaster {
   RwUInt32 format;
@@ -414,7 +414,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
                             ? rwRASTERTYPETEXTURE | rwRASTERFORMATMIPMAP
                             : rwRASTERTYPETEXTURE) |
                            (hasAlpha ? rwRASTERFORMAT8888 : rwRASTERFORMAT888));
-    if (raster == NULL) {
+    if (raster == nullptr) {
       return FALSE;
     }
 
@@ -439,7 +439,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
       RwUInt32 curMip = 0;
       RwUInt8 *curData = (RwUInt8 *)malloc(maxSize);
 
-      if (rasExt->tex == NULL) {
+      if (rasExt->tex == nullptr) {
         rasExt->tex = RQTexture::Create(destFormat, raster->width,
                                         raster->height, levels > 1);
         rasExt->tex->SetWrap(WM_Repeat, WM_Repeat);
@@ -554,7 +554,7 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
   }
 
   texture = RwTextureCreate(raster);
-  if (texture == NULL) {
+  if (texture == nullptr) {
     RwRasterDestroy(raster);
     return FALSE;
   }
