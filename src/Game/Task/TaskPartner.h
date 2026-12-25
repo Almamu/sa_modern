@@ -123,8 +123,8 @@ public:
                           float meetDist, CVector targetPos);
   ~CTaskComplexPartnerDeal() override;
   CTask *Clone() const override {
-    return new CTaskComplexPartnerDeal(m_idString, m_pPartner,
-                                       m_isLeader, m_meetDist, m_targetPos);
+    return new CTaskComplexPartnerDeal(m_idString, m_pPartner, m_isLeader,
+                                       m_meetDist, m_targetPos);
   }
   int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_PARTNER_DEAL;
@@ -143,9 +143,8 @@ public:
                            float meetDist, int32 subType, CVector targetPos);
   ~CTaskComplexPartnerGreet() override;
   CTask *Clone() const override {
-    return new CTaskComplexPartnerGreet(m_idString, m_pPartner,
-                                        m_isLeader, m_meetDist, m_subType,
-                                        m_targetPos);
+    return new CTaskComplexPartnerGreet(m_idString, m_pPartner, m_isLeader,
+                                        m_meetDist, m_subType, m_targetPos);
   }
   int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_PARTNER_GREET;
@@ -170,9 +169,9 @@ public:
                           bool8 defaultToNonAudio, CVector targetPos);
   ~CTaskComplexPartnerChat() override;
   CTask *Clone() const override {
-    return new CTaskComplexPartnerChat(
-        m_idString, m_pPartner, m_isLeader, m_meetDist, m_numLoops,
-        m_useAudio, m_defaultToNonAudio, m_targetPos);
+    return new CTaskComplexPartnerChat(m_idString, m_pPartner, m_isLeader,
+                                       m_meetDist, m_numLoops, m_useAudio,
+                                       m_defaultToNonAudio, m_targetPos);
   }
   bool MakeAbortable(CPed *pPed, const int iPriority,
                      const CEvent *pEvent) override;
@@ -217,9 +216,8 @@ public:
                            float meetDist, int32 numLoops, CVector targetPos);
   ~CTaskComplexPartnerShove() override;
   CTask *Clone() const override {
-    return new CTaskComplexPartnerShove(m_idString, m_pPartner,
-                                        m_isLeader, m_meetDist, m_numLoops,
-                                        m_targetPos);
+    return new CTaskComplexPartnerShove(m_idString, m_pPartner, m_isLeader,
+                                        m_meetDist, m_numLoops, m_targetPos);
   }
   int GetTaskType() const override {
     return CTaskTypes::TASK_COMPLEX_PARTNER_SHOVE;
