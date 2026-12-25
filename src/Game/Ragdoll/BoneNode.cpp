@@ -18,7 +18,7 @@ bool8 BoneNode_c::Init(int32 boneTag, RpHAnimBlendInterpFrame *pAnimKeyFrame) {
   m_pAnimKeyFrame = pAnimKeyFrame;
   m_keyFrameQuat = pAnimKeyFrame->q;
   m_keyFrameTrans = pAnimKeyFrame->t;
-  m_parent = NULL;
+  m_parent = nullptr;
   m_childList.RemoveAll();
 
   InitLimits();

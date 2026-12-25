@@ -576,7 +576,7 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType) {
       StartNode = 0;
       EndNode = NumNodesCarNodes[Region];
       break;
-    case PFGRAPH_PEDS:
+    default: // PFGRAPH_PEDS, the only other graph
       StartNode = NumNodesCarNodes[Region];
       EndNode = NumNodes[Region];
       break;
@@ -601,7 +601,7 @@ void CPathFind::CountFloodFillGroups(UInt8 GraphType) {
         StartNode = 0;
         EndNode = NumNodesCarNodes[SearchRegion];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[SearchRegion];
         EndNode = NumNodes[SearchRegion];
         break;
@@ -669,11 +669,11 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors,
   CPathNode *pStartNode, *pAdjNode;
   CVector vecStart, vecEnd;
 
-  if (pCurrentNode) {
-    OriginalNode = *pCurrentNode;
-  }
+  // pCurrentNode is never NULL (its one caller, CTaskSimpleWander, passes its
+  // last node), and is written below: PC's tests for NULL here are gone
+  OriginalNode = *pCurrentNode;
 
-  if (pCurrentNode && !pCurrentNode->IsEmpty()) {
+  if (!pCurrentNode->IsEmpty()) {
     if (!IsRegionLoaded(*pCurrentNode)) {
       pResultNode->SetEmpty();
       *pDirectionFound = 0;
@@ -686,7 +686,7 @@ void CPathFind::FindNextNodeWandering(UInt8 GraphType, CVector CurrentCoors,
   // at depth 1 (2405) whose ->Width operand starts 32 columns before Width
   // (#1075). The re-tests of pCurrentNode are threaded away, so the near path
   // reaches the IsEmpty test below directly
-  if (!pCurrentNode || pCurrentNode->IsEmpty() ||
+  if (pCurrentNode->IsEmpty() ||
       (CurrentCoors - FindNodePointer(*pCurrentNode)->GetCoors()).Magnitude() >
           CMaths::Max(PF_WANDER_MAX_NODE_DIST,
                       FindNodePointer(*pCurrentNode)->Width / PF_COORS_SCALE))
@@ -1108,7 +1108,7 @@ void CPathFind::FindNodeClosestInRegion(
       StartNode = 0;
       EndNode = NumNodesCarNodes[Region];
       break;
-    case PFGRAPH_PEDS:
+    default: // PFGRAPH_PEDS, the only other graph
       StartNode = NumNodesCarNodes[Region];
       EndNode = NumNodes[Region];
       break;
@@ -1150,7 +1150,7 @@ CNodeAddress CPathFind::FindNodeClosestToCoors(
   Int32 Area;
   CNodeAddress ClosestNode;
   float ClosestDist = CutoffDist, DistToBorderOfRegion;
-  UInt16 Region;
+  Int32 Region;
 
   ClosestNode.SetEmpty();
 
@@ -1260,7 +1260,7 @@ CNodeAddress CPathFind::FindNthNodeClosestToCoors(
         StartNode = 0;
         EndNode = NumNodesCarNodes[Region];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[Region];
         EndNode = NumNodes[Region];
         break;
@@ -1358,7 +1358,7 @@ void CPathFind::RecordNodesClosestToCoors(
         StartNode = 0;
         EndNode = NumNodesCarNodes[Region];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[Region];
         EndNode = NumNodes[Region];
         break;
@@ -1401,7 +1401,7 @@ Int32 CPathFind::RecordNodesInCircle(
         StartNode = 0;
         EndNode = NumNodesCarNodes[Region];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[Region];
         EndNode = NumNodes[Region];
         break;
@@ -1459,7 +1459,7 @@ CNodeAddress CPathFind::FindNodeClosestToCoorsFavourDirection(
         StartNode = 0;
         EndNode = NumNodesCarNodes[Region];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[Region];
         EndNode = NumNodes[Region];
         break;
@@ -1519,7 +1519,7 @@ void CPathFind::FindNodePairClosestToCoors(
         StartNode = 0;
         EndNode = NumNodesCarNodes[Region];
         break;
-      case PFGRAPH_PEDS:
+      default: // PFGRAPH_PEDS, the only other graph
         StartNode = NumNodesCarNodes[Region];
         EndNode = NumNodes[Region];
         break;
@@ -1875,7 +1875,8 @@ void CPathFind::SwitchOffNodeAndNeighbours(CPathNode *pNode,
                                    PF_JUNCTION_NUM_NEIGHBOURS) {
             if (*ppNextNode1 == NULL)
               *ppNextNode1 = pNeighbourNode;
-            else
+            else if (ppNextNode2) // NULL along a road's chain, where a node
+                                  // has one neighbour still to change
               *ppNextNode2 = pNeighbourNode;
           }
         }
@@ -2780,7 +2781,8 @@ void CPathFind::RemoveInterior(UInt32 ID) {
                 CNodeAddress TestNode =
                     pAdjacentNodes[Region][pNode->IndexAdjacentNodes + C];
 
-                if (TestNode.GetRegion() == Slot + NUM_PATH_MAP_AREAS) {
+                if (TestNode.GetRegion() ==
+                    (UInt32)(Slot + NUM_PATH_MAP_AREAS)) {
                   // the original shifts the region pointers, not the region's
                   // adjacent nodes
                   for (Int32 Clear = C; Clear < pNode->NumberAdjNodes - 1;

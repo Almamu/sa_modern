@@ -7,9 +7,10 @@
 #include "../Vehicles/handlingMgr.h"
 
 uint8 CTaskCategories::ComputeTaskCategory(const CTask *pTask) {
-  uint8 iTaskCategory = 0;
-  if (pTask)
-    iTaskCategory = TASK_CATEGORY_ANY;
+  // no task has no category (PC went on to dereference it)
+  if (pTask == NULL)
+    return 0;
+  uint8 iTaskCategory = TASK_CATEGORY_ANY;
 
   bool bIsKillPedTask;
   bool bIsKillPlayerTask;

@@ -1904,7 +1904,8 @@ void CAERadioTrackManager::CheckForTrackConcatenation() {
 
 Int8 CAERadioTrackManager::ChooseMusicTrackIndex(Int8 Station) {
   Bool8 bDuplicateTrack;
-  Int8 i, MusicTrackIndex;
+  Int32 i;
+  Int8 MusicTrackIndex;
 
   if (Station == RS_TALK)
     return ChooseTalkRadioShow();
@@ -2246,8 +2247,9 @@ Int32 CAERadioTrackManager::ChooseDJBanterIndex(Int8 Station) {
 
 Int32 CAERadioTrackManager::ChooseDJBanterIndexFromList(
     Int8 Station, int (*DJBanterList)[2]) {
-  Bool8 bDuplicateTrack; // not initialised: with no variations the original
-                         // reads whatever is in its slot
+  // FALSE for a list with no variations, where PC read it uninitialised: the
+  // index stays -1 either way
+  Bool8 bDuplicateTrack = FALSE;
   Int32 DJBanterIndex = -1, DJBanterOffsetIndex, DJBanterStartOffset,
         NumDJBanterVariations, i;
 

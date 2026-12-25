@@ -991,9 +991,9 @@ public:
   }
   CTask *GetTaskEventResponse() const {
     CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_TEMP);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
     return p;
   }
@@ -1004,7 +1004,7 @@ public:
   }
   CTask *GetNonTempTaskEventResponse() const {
     CTask *p = m_taskManager.GetTask(TASK_PRIORITY_PHYSICAL_RESPONSE);
-    if (p == NULL)
+    if (p == nullptr)
       p = m_taskManager.GetTask(TASK_PRIORITY_EVENT_RESPONSE_NONTEMP);
     return p;
   }

@@ -98,7 +98,7 @@ void CSprite2d::Delete() {
 
 void CSprite2d::SetRecipNearClip() {}
 
-void CSprite2d::SetTexture(char *pFilename) {
+void CSprite2d::SetTexture(const char *pFilename) {
   Delete();
 
   if (pFilename) {
@@ -106,7 +106,7 @@ void CSprite2d::SetTexture(char *pFilename) {
   }
 }
 
-void CSprite2d::SetTexture(char *pFilename, char *pMaskFilename) {
+void CSprite2d::SetTexture(const char *pFilename, const char *pMaskFilename) {
   if (pFilename && pMaskFilename)
     mpTexture = RwTextureRead(pFilename, pMaskFilename);
 }

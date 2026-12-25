@@ -1584,7 +1584,7 @@ float CTaskGangHassleVehicle::GetTargetHeading(CPed *pPed) {
     dir = -right;
   else if (m_posId == HASSLE_POS_BEHIND)
     dir = forward;
-  else if (m_posId == HASSLE_POS_IN_FRONT)
+  else // HASSLE_POS_IN_FRONT
     dir = -forward;
   float heading =
       CGeneral::GetRadianAngleBetweenPoints(dir.x, dir.y, 0.0f, 0.0f);
@@ -1627,8 +1627,11 @@ CTask *CTaskGangHassleVehicle::CreateFirstSubTask(CPed *pPed) {
 // PC's: a ped moving slower than a run hassles, and the hand signal task is
 // PC's own
 CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
-  if (m_pSubTask &&
-      m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT) {
+  if (m_pSubTask == NULL) // PC went on to dereference it below
+    return NULL;
+  // the subtask's type, read once: nothing below changes the subtask
+  const int iSubTaskType = m_pSubTask->GetTaskType();
+  if (iSubTaskType != CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT) {
     if (!m_pVehicle) {
       if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
         return NULL;
@@ -1655,15 +1658,14 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
 
   if (m_timer.IsOutOfTime()) {
     if (m_beAggressive) {
-      if (m_pSubTask->GetTaskType() ==
-          CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT)
+      if (iSubTaskType == CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT)
         return m_pSubTask;
       return new CTaskComplexKillPedOnFoot(m_pDriver, -1, 0, 0, 0, 1);
     }
   }
 
   if (m_pVehicle && !m_pVehicle->pDriver && m_pDriver) {
-    if (m_pSubTask->GetTaskType() != CTaskTypes::TASK_COMPLEX_GANG_HASSLE_PED) {
+    if (iSubTaskType != CTaskTypes::TASK_COMPLEX_GANG_HASSLE_PED) {
       if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL)) {
         m_state = HVS_ATTACKING_DRIVER;
 
@@ -1681,7 +1683,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
 
   CVector pedToTarget;
   float distToTargetSq = GANG_HASSLE_VEHICLE_FAR_DIST_SQR;
-  if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY)
+  if (iSubTaskType == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY)
     distToTargetSq =
         ((CTaskComplexTrackEntity *)m_pSubTask)->GetDistToTargetSq();
 
@@ -1692,7 +1694,9 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
           GANG_HASSLE_VEHICLE_LOOK_ROLL) {
     float time = CGeneral::GetRandomNumberInRange(
         GANG_HASSLE_VEHICLE_LOOK_TIME_MIN, GANG_HASSLE_VEHICLE_LOOK_TIME_MAX);
-    CPed *pPedToLookAt = m_pVehicle->pDriver;
+    // only a kill-ped subtask carries on without the vehicle, and its distance
+    // (the far default) keeps it from here
+    CPed *pPedToLookAt = m_pVehicle ? m_pVehicle->pDriver : NULL;
     if (pPedToLookAt)
       g_ikChainMan.LookAt("TaskHassleVehicle", pPed, pPedToLookAt, (int32)time,
                           BONETAG_HEAD, NULL, true, 0.15f,
@@ -1701,9 +1705,8 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
   }
 
   if (m_pSubTask &&
-      (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY ||
-       m_pSubTask->GetTaskType() ==
-           CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE)) {
+      (iSubTaskType == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY ||
+       iSubTaskType == CTaskTypes::TASK_COMPLEX_FOLLOW_NODE_ROUTE)) {
     if (m_pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE) {
       if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, NULL))
         return CreateNextSubTask(pPed);
@@ -1726,7 +1729,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
       pPed->SetDesiredHeading(headingTarget);
       float headingActual = pPed->GetHeading();
 
-      if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY) {
+      if (iSubTaskType == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY) {
         if (distToTargetSq > m_targetRadius * m_targetRadius)
           m_state = HVS_TRACKING_VEHICLE;
         else if (CMaths::Abs(headingActual - headingTarget) <
@@ -1734,7 +1737,7 @@ CTask *CTaskGangHassleVehicle::ControlSubTask(CPed *pPed) {
           m_state = HVS_HASSLING_VEHICLE;
       }
     } else if (m_state == HVS_HASSLING_VEHICLE) {
-      if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY) {
+      if (iSubTaskType == CTaskTypes::TASK_COMPLEX_TRACK_ENTITY) {
         if (distToTargetSq >
             m_targetRadius * m_targetRadius + GANG_HASSLE_VEHICLE_RADIUS_MARGIN)
           m_state = HVS_TRACKING_VEHICLE;

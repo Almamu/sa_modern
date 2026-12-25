@@ -2468,7 +2468,7 @@ const char *ConvertBoneTag2BoneName(int32 boneTag) {
     return "Belly";
   }
 
-  return NULL;
+  return nullptr;
 }
 
 int32 ConvertPedNode2BoneTag(int32 nPedNode) {

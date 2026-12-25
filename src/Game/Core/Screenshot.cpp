@@ -231,7 +231,7 @@ bool WritePng(Shot *shot) {
   unsigned char *rows[2];
   rows[0] = (unsigned char *)calloc(rowBytes,
                                     1); // the row above, black above the first
-  rows[1] = (unsigned char *)malloc(rowBytes);
+  rows[1] = (unsigned char *)calloc(rowBytes, 1); // zeroed: ConvertRow fills it
   unsigned char *filtered = (unsigned char *)malloc(rowBytes + 1);
   const unsigned long outSize = 1 << 20;
   unsigned char *out = (unsigned char *)malloc(outSize);

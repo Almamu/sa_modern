@@ -5,7 +5,7 @@
 CAnimBlendSequence::CAnimBlendSequence() {
   m_bitsFlag = 0;
   m_iNumKeyFrames = 0;
-  m_pKeyFrames = NULL;
+  m_pKeyFrames = nullptr;
   m_boneTag = -1;
 }
 
@@ -46,7 +46,7 @@ void CAnimBlendSequence::SetNumFrames(int32 iNumKeyFrames, bool bHasTranslation,
   if (bHasTranslation) {
     SetFlag(ABS_FLAG_HASROTATION | ABS_FLAG_HASTRANSLATION);
 
-    if (pKeyMem == NULL) {
+    if (pKeyMem == nullptr) {
       if (bCompressed)
         pKeyMem = (uint8 *)CMemoryMgr::Malloc(
             iNumKeyFrames * sizeof(CCompressedAnimBlendKeyFrame), 0);
@@ -57,7 +57,7 @@ void CAnimBlendSequence::SetNumFrames(int32 iNumKeyFrames, bool bHasTranslation,
   } else {
     SetFlag(ABS_FLAG_HASROTATION);
 
-    if (pKeyMem == NULL) {
+    if (pKeyMem == nullptr) {
       if (bCompressed)
         pKeyMem = (uint8 *)CMemoryMgr::Malloc(
             iNumKeyFrames * sizeof(CCompressedAnimBlendKeyFrameNoTrans), 0);
