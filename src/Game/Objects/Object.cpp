@@ -175,6 +175,10 @@ void CObject::operator delete(void *pVoid) {
   CPools::GetObjectPool().Delete((CObject *)pVoid);
 }
 
+void CObject::operator delete(void *pVoid, int32 index) {
+  CPools::GetObjectPool().Delete((CObject *)pVoid);
+}
+
 CObject *CObject::Create(int32 nModelIndex, bool CreateRWObject) {
   CPools::GetObjectPool().SetCanDealWithNoMemory(true);
   CObject *pObject = new CObject(nModelIndex, false);

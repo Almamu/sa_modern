@@ -30,7 +30,16 @@
 // a burst before any is dropped
 #define FMTLOG_QUEUE_SIZE (1 << 18)
 #define FMTLOG_BLOCK 0
+// fmtlog's own size_t to int and uint32_t narrowings (64-bit MSVC's C4267, an
+// error in the projects' list): third-party code, left as it is
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4267)
+#endif
 #include "fmtlog.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 #include "portlog.h"
 

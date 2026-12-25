@@ -1201,7 +1201,7 @@ void CHud::DrawMissionTimers() {
       CounterOnLastFrame[i] = false;
   }
 
-  if (CUserDisplay::OnscnTimer.ClockOrCountersToDisplay == true) {
+  if (CUserDisplay::OnscnTimer.ClockOrCountersToDisplay) {
     if (CUserDisplay::OnscnTimer.TimerEntry[0].Clock == true) {
       if (!TimerOnLastFrame)
         TimerFlashTimer = 1;
@@ -1249,8 +1249,8 @@ void CHud::DrawMissionTimers() {
 
     for (UInt16 i = 0; i < NUM_ONSCREEN_COUNTERS; i++) {
       COnscreenCounterEntry &entry = CUserDisplay::OnscnTimer.CounterEntry[i];
-      if (entry.Counter == true) {
-        if (!CounterOnLastFrame[i] && entry.bFlashWhenFirstDisplayed == true)
+      if (entry.Counter) {
+        if (!CounterOnLastFrame[i] && entry.bFlashWhenFirstDisplayed)
           CounterFlashTimer[i] = 1;
 
         CounterOnLastFrame[i] = true;

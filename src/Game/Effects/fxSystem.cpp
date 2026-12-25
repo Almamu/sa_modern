@@ -36,6 +36,11 @@ void *FxSphere_c::operator new(size_t nSize, int32 allocMethod) {
 
 void FxSphere_c::operator delete(void *pMem) { CMemoryMgr::Free(pMem); }
 
+void FxSphere_c::operator delete(void *pMem, int32 allocMethod) {
+  if (allocMethod != 0)
+    CMemoryMgr::Free(pMem);
+}
+
 bool8 FxSphere_c::IsCollision(FxSphere_c *sphere) {
   RwV3d vec;
   RwV3dSub(&vec, &sphere->m_center, &m_center);

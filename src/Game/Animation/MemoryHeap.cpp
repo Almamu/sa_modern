@@ -282,7 +282,7 @@ int32 CMemoryHeap::GetSizeOfHoles() const {
   // next block first
   while (pBlock->m_pNextFreeBlock != &m_endFreeBlock &&
          pBlock != &m_endFreeBlock) {
-    size += pBlock->hb.blockSize;
+    size += (int32)pBlock->hb.blockSize;
     pBlock = pBlock->m_pNextFreeBlock;
   }
 
@@ -290,7 +290,7 @@ int32 CMemoryHeap::GetSizeOfHoles() const {
     for (int32 i = 0; i < NUM_COMMON_SIZES; i++) {
       pBlock = m_pCommonSizes[i].m_startBlock.m_pNextFreeBlock;
       while (pBlock != &m_pCommonSizes[i].m_endBlock) {
-        size += pBlock->hb.blockSize;
+        size += (int32)pBlock->hb.blockSize;
         pBlock = pBlock->m_pNextFreeBlock;
       }
     }
@@ -355,11 +355,11 @@ void CMemoryHeap::ParseHeap() const {
 void CMemoryHeap::RegisterMalloc(HeapBlockDesc *pBlock) {
   pBlock->isAllocated = true;
   pBlock->refId = m_id;
-  m_memUsed += pBlock->blockSize + sizeof(HeapBlockDesc);
+  m_memUsed += (int32)(pBlock->blockSize + sizeof(HeapBlockDesc));
 }
 
 void CMemoryHeap::RegisterFree(HeapFreeBlockDesc *pBlock) {
-  m_memUsed -= pBlock->hb.blockSize + sizeof(HeapBlockDesc);
+  m_memUsed -= (int32)(pBlock->hb.blockSize + sizeof(HeapBlockDesc));
 }
 
 void CMemoryHeap::SetDebugInfo(void *pMem, uint32 info) {
@@ -388,7 +388,7 @@ char *CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc *pNewBlock,
   memcpy(GetMemPtrFromHeapBlock(&pNewBlock->hb),
          GetMemPtrFromHeapBlock(pOldBlock), pOldBlock->blockSize);
 
-  memMoved += pOldBlock->blockSize;
+  memMoved += (uint32)pOldBlock->blockSize;
 
   Free(GetMemPtrFromHeapBlock(pOldBlock));
 
@@ -406,9 +406,10 @@ HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem) {
   pNextBlock = GetNextHeapBlock(pBlock);
 
   if (!pNextBlock->isAllocated)
-    totalSize += pNextBlock->blockSize + sizeof(HeapBlockDesc);
+    totalSize += (int32)(pNextBlock->blockSize + sizeof(HeapBlockDesc));
   if (!pBlock->m_pPrevBlock->isAllocated)
-    totalSize += pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc);
+    totalSize +=
+        (int32)(pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc));
 
   if ((size_t)totalSize == pBlock->blockSize)
     return nullptr;
@@ -459,7 +460,7 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align) {
 
     *ppMemAlign = pMemAlign;
 
-    memMoved += pBlock->blockSize;
+    memMoved += (uint32)pBlock->blockSize;
 
     Free(pMem);
 

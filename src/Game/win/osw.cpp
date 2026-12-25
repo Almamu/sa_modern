@@ -2644,10 +2644,9 @@ static char **CommandLineToArgv(char *cmdLine, int *argCount) {
 void InitialiseLanguage() {
   int systemLanguage = PRIMARYLANGID(GetSystemDefaultLCID());
   int userLanguage = PRIMARYLANGID(GetUserDefaultLCID());
-  int layoutLanguage = PRIMARYLANGID(GetKeyboardLayout(0));
-  int systemSubLanguage = SUBLANGID(GetSystemDefaultLCID());
+  // the keyboard layout's language: the HKL's low word
+  int layoutLanguage = PRIMARYLANGID((WORD)(uintptr_t)GetKeyboardLayout(0));
   int userSubLanguage = SUBLANGID(GetUserDefaultLCID());
-  int layoutSubLanguage = SUBLANGID(GetKeyboardLayout(0));
   int language;
 
   if (userLanguage == LANG_GERMAN) {
@@ -3444,6 +3443,8 @@ RwBool psInitialize() {
   }
 
   version.dwOSVersionInfoSize = sizeof(version);
+  // deprecated (MSVC's C4996): kept, as crashreport.cpp's
+#pragma warning(suppress : 4996)
   GetVersionExA(&version);
 
   windowsVersion = WINDOWS_VERSION_95;
@@ -4684,7 +4685,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           bWindowActive = TRUE;
         }
       } else {
-        if (bWindowActive == TRUE) {
+        if (bWindowActive) {
           bWindowActive = FALSE;
         }
 

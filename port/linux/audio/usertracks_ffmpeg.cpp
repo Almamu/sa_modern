@@ -306,12 +306,14 @@ struct tPortAudioFile {
           break;
         continue;
       }
-      unsigned long count = pcm.size() - pcmRead;
+      // what's left, as a size_t (Windows' unsigned long is 32 bits), cut to
+      // what the buffer has room for
+      size_t count = pcm.size() - pcmRead;
       if (count > size - total)
         count = size - total;
       memcpy((unsigned char *)buffer + total, &pcm[pcmRead], count);
       pcmRead += count;
-      total += count;
+      total += (unsigned long)count;
     }
     // whole frames only: the streaming channel's buffer is 16-bit stereo
     unsigned long whole = total - total % BYTES_PER_FRAME;
