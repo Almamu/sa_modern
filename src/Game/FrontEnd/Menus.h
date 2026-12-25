@@ -110,12 +110,12 @@ struct sMenuEntry {
   int8 m_nAlign;
 };
 
-typedef struct {
+using sMenuScreen = struct {
   char m_szTitle[MENU_TEXT_KEY_LENGTH];
   int8 m_nParentScreen;
   int8 m_nParentOption;
   sMenuEntry m_aEntries[NUM_MENU_ENTRIES];
-} sMenuScreen;
+};
 
 // what a menu entry does (sMenuEntry's m_nAction): Android's, without its
 // Russian, Japanese and Korean entries (ProcessPCMenuOptions's jump table), up

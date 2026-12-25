@@ -64,7 +64,7 @@ void ReenumeratePads() {
     if (*slots[i]) {
       (*slots[i])->Unacquire();
       (*slots[i])->Release();
-      *slots[i] = NULL;
+      *slots[i] = nullptr;
     }
   }
   nPadsEnumerated = 0;
@@ -82,8 +82,8 @@ void ReenumeratePads() {
         ControlsManager.m_NewJoyState.rgdwPOV[i] = 0xffffffff;
   CPad::GetPad(0)->Clear(false, true);
   CPad::GetPad(1)->Clear(false, true);
-  PortLogInfo("pads: %d attached\n", (PSGLOBAL(pJoy1Device) != NULL) +
-                                         (PSGLOBAL(pJoy2Device) != NULL));
+  PortLogInfo("pads: %d attached\n", (PSGLOBAL(pJoy1Device) != nullptr) +
+                                         (PSGLOBAL(pJoy2Device) != nullptr));
 }
 
 // ---- the shake ----

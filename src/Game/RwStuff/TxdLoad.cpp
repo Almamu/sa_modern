@@ -29,7 +29,7 @@
 // DoRWStuffStartOfFrame's full alpha, written as literals by Android's
 // TxdLoad.cpp too; CreateTxdImageForVideoCard's sizes are explained there
 
-typedef struct _rwStreamTexDictionary rwStreamTexDictionary;
+using rwStreamTexDictionary = struct _rwStreamTexDictionary;
 
 struct _rwStreamTexDictionary {
   RwUInt16 numTextures; // 0x0
@@ -52,7 +52,7 @@ static int32 streamPosition;
 RwTexture *destroyTexture(RwTexture *pTexture, void *data) {
   RwTextureDestroy(pTexture);
 
-  return NULL;
+  return nullptr;
 }
 
 RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
@@ -60,7 +60,7 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
   RwTexture *pTexture;
 
   if (!RwStreamFindChunk(stream, rwID_TEXTURENATIVE, &size, &version)) {
-    return NULL;
+    return nullptr;
   }
 
   float t = CTimer::GetCurrentTimeInCycles() /
@@ -68,7 +68,7 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
 
   if (!RWSRCGLOBAL(stdFunc[rwSTANDARDNATIVETEXTUREREAD])(stream, &pTexture,
                                                          size)) {
-    return NULL;
+    return nullptr;
   }
 
   if (gGameState == 8) // GameState.h's GS_INIT_PLAYING_GAME (a header this unit
@@ -84,7 +84,7 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
   // PC's returns early here, where Android's wraps the filter mode in if
   // (pTexture), and sets the anisotropy too
   if (!pTexture) {
-    return NULL;
+    return nullptr;
   }
 
   uint32 texFilterMode = RwTextureGetFilterMode(pTexture);
@@ -112,25 +112,25 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead(RwStream *pStream) {
   RwTexDictionary *texDict;
 
   if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version)) {
-    return NULL;
+    return nullptr;
   }
 
   if (RwStreamRead(pStream, &binTexDict, size) != size) {
-    return NULL;
+    return nullptr;
   }
 
   texDict = RwTexDictionaryCreate();
   if (!texDict) {
-    return NULL;
+    return nullptr;
   }
 
   while (binTexDict.numTextures--) {
     RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
 
     if (!pTexture) {
-      RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
+      RwTexDictionaryForAllTextures(texDict, destroyTexture, nullptr);
       RwTexDictionaryDestroy(texDict);
-      return NULL;
+      return nullptr;
     }
 
     RwTexDictionaryAddTexture(texDict, pTexture);
@@ -147,16 +147,16 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead1(RwStream *pStream) {
   numberTextures = 0;
 
   if (!RwStreamFindChunk(pStream, rwID_STRUCT, &size, &version)) {
-    return NULL;
+    return nullptr;
   }
 
   if (RwStreamRead(pStream, &binTexDict, size) != size) {
-    return NULL;
+    return nullptr;
   }
 
   texDict = RwTexDictionaryCreate();
   if (!texDict) {
-    return NULL;
+    return nullptr;
   }
 
   numberTextures = binTexDict.numTextures / 2;
@@ -165,9 +165,9 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead1(RwStream *pStream) {
     RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
 
     if (!pTexture) {
-      RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
+      RwTexDictionaryForAllTextures(texDict, destroyTexture, nullptr);
       RwTexDictionaryDestroy(texDict);
-      return NULL;
+      return nullptr;
     }
 
     RwTexDictionaryAddTexture(texDict, pTexture);
@@ -188,9 +188,9 @@ RwTexDictionary *RwTexDictionaryGtaStreamRead2(RwStream *pStream,
     RwTexture *pTexture = RwTextureGtaStreamRead(pStream);
 
     if (!pTexture) {
-      RwTexDictionaryForAllTextures(texDict, destroyTexture, NULL);
+      RwTexDictionaryForAllTextures(texDict, destroyTexture, nullptr);
       RwTexDictionaryDestroy(texDict);
-      return NULL;
+      return nullptr;
     }
 
     RwTexDictionaryAddTexture(texDict, pTexture);
@@ -279,7 +279,7 @@ void DealWithTxdWriteError(uint32 num, uint32 total, const char *pError) {
   }
 
   RsGlobal.quit = FALSE;
-  LoadingScreen(NULL, NULL, NULL);
+  LoadingScreen(nullptr, nullptr, nullptr);
   RsGlobal.quit = TRUE;
 }
 

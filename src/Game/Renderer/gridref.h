@@ -13,13 +13,13 @@ class CVector;
 #define GRIDREF_NUM_SQUARES 10     // real name unknown
 #define GRIDREF_NAME_LENGTH 32     // real name unknown
 
-typedef struct {
+using sgrid = struct {
   char Name[GRIDREF_NAME_LENGTH];
-} sgrid;
+};
 
-typedef struct {
+using sGridRefList = struct {
   sgrid grid[GRIDREF_NUM_SQUARES];
-} sGridRefList;
+};
 
 class CGridRef {
 public:

@@ -18,8 +18,8 @@ namespace {
 // each family's texture in models/padbtns.txd (tools/pad-glyphs.py's FAMILIES),
 // by PortPadFamily
 const char *const familyTextures[PORT_PAD_FAMILIES] = {
-    NULL,  "generic", "xbox360", "xboxone", "ps3",
-    "ps4", "ps5",     "switch",  "joycon",
+    nullptr, "generic", "xbox360", "xboxone", "ps3",
+    "ps4",   "ps5",     "switch",  "joycon",
 };
 const int TEXTURE_COLUMNS =
     8; // a family's texture: 8 x 4 cells of 64 x 64 pixels, 512 x 256
@@ -120,7 +120,7 @@ void CPadGlyphs::Initialise() {
   // the file forever)
   RwStream *pStream =
       RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, "MODELS\\PADBTNS.TXD");
-  if (pStream == NULL) {
+  if (pStream == nullptr) {
     PortLogInfo("pad glyphs: no models/padbtns.txd (the release's data files "
                 "have it): the pads' buttons are "
                 "named as PC names them\n");
@@ -128,7 +128,7 @@ void CPadGlyphs::Initialise() {
   }
   txdSlot = CTxdStore::AddTxdSlot("padbtns");
   bool read = CTxdStore::LoadTxd(txdSlot, pStream);
-  RwStreamClose(pStream, NULL);
+  RwStreamClose(pStream, nullptr);
   if (!read) {
     PortLogWarn("pad glyphs: models/padbtns.txd couldn't be read: the pads' "
                 "buttons are named as PC names them\n");
@@ -143,7 +143,7 @@ void CPadGlyphs::Initialise() {
   for (Int32 family = PORT_PAD_FAMILY_GENERIC; family < PORT_PAD_FAMILIES;
        family++) {
     familySprites[family].SetTexture((char *)familyTextures[family]);
-    if (familySprites[family].mpTexture == NULL) {
+    if (familySprites[family].mpTexture == nullptr) {
       PortLogInfo("pad glyphs: models/padbtns.txd has no texture %s\n",
                   familyTextures[family]);
       loaded = false;
@@ -270,7 +270,7 @@ float CPadGlyphs::Width(float ScaleY) {
 
 void CPadGlyphs::Draw(Int32 Glyph, const CRect &Rect, UInt8 Alpha) {
   CSprite2d &sprite = familySprites[DrawFamily()];
-  if (!loaded || sprite.mpTexture == NULL || Glyph < 0 ||
+  if (!loaded || sprite.mpTexture == nullptr || Glyph < 0 ||
       Glyph >= NUM_PAD_GLYPHS)
     return;
   // the text drawn so far first, so that it doesn't land over the glyph (it's
@@ -308,7 +308,7 @@ bool CPadGlyphs::DrawDiagram(const CRect &Rect, UInt8 Alpha) {
     break;
   }
   CSprite2d &sprite = diagramSprites[diagram];
-  if (!loaded || sprite.mpTexture == NULL)
+  if (!loaded || sprite.mpTexture == nullptr)
     return false;
   CSprite2d::RenderVertexBuffer();
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEARMIPLINEAR);

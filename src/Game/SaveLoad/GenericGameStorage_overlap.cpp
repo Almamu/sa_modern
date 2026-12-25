@@ -227,7 +227,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
 
   CCheat::ResetCheats();
 
-  if (!OpenFileForReading(NULL, 0))
+  if (!OpenFileForReading(nullptr, 0))
     return false;
 
   ms_bLoading = true;
@@ -636,7 +636,7 @@ bool CGenericGameStorage::OpenFileForReading(char *FileName,
   ms_FilePos = 0;
   ms_WorkBufferPos = ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 
-  if (ms_WorkBuffer == NULL)
+  if (ms_WorkBuffer == nullptr)
     ms_WorkBuffer = new uint8[SAVE_WORK_BUFFER_SIZE + 1];
 
   return true;
@@ -655,7 +655,7 @@ bool CGenericGameStorage::OpenFileForWriting() {
   ms_FilePos = 0;
   ms_WorkBufferPos = 0;
 
-  if (ms_WorkBuffer == NULL)
+  if (ms_WorkBuffer == nullptr)
     ms_WorkBuffer = new uint8[SAVE_WORK_BUFFER_SIZE + 1];
 
   return true;
@@ -664,7 +664,7 @@ bool CGenericGameStorage::OpenFileForWriting() {
 bool CGenericGameStorage::CloseFile() {
   if (ms_WorkBuffer) {
     delete[] ms_WorkBuffer;
-    ms_WorkBuffer = NULL;
+    ms_WorkBuffer = nullptr;
   }
 
   // (fix) PC closed ms_FileHandle again when a failed write or read had closed
@@ -747,9 +747,10 @@ static bool IsTextKey(const char *pKey) {
   return n > 0 && n < 8;
 }
 
-static_assert(sizeof(((CSimpleVariablesSaveStructure *)0)->m_MissionName) ==
-                  SAVE_MISSION_NAME_SIZE,
-              "the save's name is m_MissionName's bytes");
+static_assert(
+    sizeof(((CSimpleVariablesSaveStructure *)nullptr)->m_MissionName) ==
+        SAVE_MISSION_NAME_SIZE,
+    "the save's name is m_MissionName's bytes");
 
 void CGenericGameStorage::MakeSaveMissionName(char *pName, const char *pKey) {
   memset(pName, 0, SAVE_MISSION_NAME_SIZE);

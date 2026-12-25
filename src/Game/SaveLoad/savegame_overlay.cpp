@@ -465,7 +465,7 @@ void CPedSaveStructure::Extract(CPed *pPed) {
     pPed->m_pLastEntryExit =
         CEntryExitManager::GetEntryExitPool().GetSlot(m_lastEntryExit);
   else
-    pPed->m_pLastEntryExit = NULL;
+    pPed->m_pLastEntryExit = nullptr;
 }
 
 void CVehicleSaveStructure::Construct(CVehicle *pVehicle) {
@@ -656,13 +656,13 @@ void CGangWarsSaveStructure::Extract() {
   CGangWars::TimeStarted = m_TimeStarted;
 
   if (m_ZoneInfoToFightOver == -1)
-    CGangWars::pZoneInfoToFightOver = NULL;
+    CGangWars::pZoneInfoToFightOver = nullptr;
   else
     CGangWars::pZoneInfoToFightOver =
         &CTheZones::ZoneInfoArray[m_ZoneInfoToFightOver];
 
   if (m_ZoneToFightOver == -1)
-    CGangWars::pZoneToFightOver = NULL;
+    CGangWars::pZoneToFightOver = nullptr;
   else
     CGangWars::pZoneToFightOver =
         &CTheZones::NavigationZoneArray[m_ZoneToFightOver];
@@ -888,7 +888,7 @@ bool CPools::SaveVehiclePool() {
           PassengerFound = true;
         PassengerNumber++;
       }
-      if (pVehicle->pDriver == NULL && !PassengerFound)
+      if (pVehicle->pDriver == nullptr && !PassengerFound)
         NumVehiclesToSave++;
     }
   }
@@ -906,7 +906,7 @@ bool CPools::SaveVehiclePool() {
           PassengerFound = true;
         PassengerNumber++;
       }
-      if (pVehicle->pDriver == NULL && !PassengerFound) {
+      if (pVehicle->pDriver == nullptr && !PassengerFound) {
         PoolIndex = GetVehicleRef(pVehicle);
         ModelIndex = pVehicle->GetModelIndex();
         CGenericGameStorage::SaveDataToWorkBuffer(&PoolIndex,
@@ -1069,13 +1069,13 @@ bool CPools::LoadObjectPool() {
     if (PoolIndex < 0 ||
         (PoolIndex >> POOL_INDEX_SHIFT) >= ms_pObjectPool->GetSize() ||
         (UInt32)ModelIndex >= NUM_MODEL_INFOS ||
-        CModelInfo::GetModelInfo(ModelIndex) == NULL) {
+        CModelInfo::GetModelInfo(ModelIndex) == nullptr) {
       CGenericGameStorage::SetStorageFailed(true);
       return false;
     }
 
     if ((pNewObject = ms_pObjectPool->GetSlot(PoolIndex >> POOL_INDEX_SHIFT)) !=
-        NULL)
+        nullptr)
       CPopulation::ConvertToDummyObject(
           ms_pObjectPool->GetSlot(PoolIndex >> POOL_INDEX_SHIFT));
 
@@ -1142,7 +1142,7 @@ bool CPools::LoadPedPool() {
   int32 PedType;
   int NumOfPedToLoad;
   int NumOfPedsLoaded = 0;
-  CPed *pNewPed = NULL;
+  CPed *pNewPed = nullptr;
 
   CGenericGameStorage::LoadDataFromWorkBuffer(&NumOfPedToLoad,
                                               sizeof(NumOfPedToLoad));
@@ -1362,7 +1362,7 @@ void CSaveGarage::CopyGarageOutOfSaveGarage(CGarage *pGarage) {
   pGarage->MaxY = MaxY;
   pGarage->Openness = Openness;
   pGarage->TimeOfNextEvent = TimeOfNextEvent;
-  pGarage->pCarToCollect = NULL;
+  pGarage->pCarToCollect = nullptr;
   strcpy(pGarage->Name, Name);
   pGarage->OriginalType = OriginalType;
 }
@@ -1660,7 +1660,7 @@ void CTheScripts::Save() {
       CGenericGameStorage::SaveDataToWorkBuffer(&StackPointer,
                                                 sizeof(StackPointer));
       for (loop = 0; loop < MAX_STACK_DEPTH; loop++) {
-        if (pCurrActiveScript->PCStack[loop] == NULL)
+        if (pCurrActiveScript->PCStack[loop] == nullptr)
           StackPointer = 0;
         else
           StackPointer =
@@ -1763,7 +1763,7 @@ void CTheScripts::Load() {
     // the codes CTheScripts::Save writes (SAVED_ENTITY_*)
     switch (EntType) {
     case SAVED_ENTITY_NONE:
-      BuildingSwapArray[loop].pBuilding = NULL;
+      BuildingSwapArray[loop].pBuilding = nullptr;
       break;
     case SAVED_ENTITY_UNUSED:
       BuildingIndex--;
@@ -1775,10 +1775,10 @@ void CTheScripts::Load() {
           (UInt32)BuildingSwapArray[loop].NewModelIndex >= NUM_MODEL_INFOS ||
           (UInt32)BuildingSwapArray[loop].OldModelIndex >= NUM_MODEL_INFOS ||
           CModelInfo::GetModelInfo(BuildingSwapArray[loop].NewModelIndex) ==
-              NULL ||
+              nullptr ||
           CModelInfo::GetModelInfo(BuildingSwapArray[loop].OldModelIndex) ==
-              NULL) {
-        BuildingSwapArray[loop].pBuilding = NULL;
+              nullptr) {
+        BuildingSwapArray[loop].pBuilding = nullptr;
         break;
       }
       BuildingSwapArray[loop].pBuilding =
@@ -1802,7 +1802,7 @@ void CTheScripts::Load() {
     // the codes CTheScripts::Save writes (SAVED_ENTITY_*)
     switch (EntType) {
     case SAVED_ENTITY_NONE:
-      InvisibilitySettingArray[loop].pEntity = NULL;
+      InvisibilitySettingArray[loop].pEntity = nullptr;
       break;
     case SAVED_ENTITY_UNUSED:
       EntityIndex--;
@@ -1811,7 +1811,7 @@ void CTheScripts::Load() {
       EntityIndex--;
       // an entity past its pool is none
       if (EntityIndex >= (UInt32)CPools::GetBuildingPool().GetSize()) {
-        InvisibilitySettingArray[loop].pEntity = NULL;
+        InvisibilitySettingArray[loop].pEntity = nullptr;
         break;
       }
       InvisibilitySettingArray[loop].pEntity =
@@ -1820,7 +1820,7 @@ void CTheScripts::Load() {
     case SAVED_ENTITY_OBJECT:
       EntityIndex--;
       if (EntityIndex >= (UInt32)CPools::GetObjectPool().GetSize()) {
-        InvisibilitySettingArray[loop].pEntity = NULL;
+        InvisibilitySettingArray[loop].pEntity = nullptr;
         break;
       }
       InvisibilitySettingArray[loop].pEntity =
@@ -1829,7 +1829,7 @@ void CTheScripts::Load() {
     case SAVED_ENTITY_DUMMY:
       EntityIndex--;
       if (EntityIndex >= (UInt32)CPools::GetDummyPool().GetSize()) {
-        InvisibilitySettingArray[loop].pEntity = NULL;
+        InvisibilitySettingArray[loop].pEntity = nullptr;
         break;
       }
       InvisibilitySettingArray[loop].pEntity =
@@ -1860,9 +1860,10 @@ void CTheScripts::Load() {
         ((UInt32)ScriptAttachedAnimGroups[loop].CharModelIndex >=
              NUM_MODEL_INFOS ||
          CModelInfo::GetModelInfo(
-             ScriptAttachedAnimGroups[loop].CharModelIndex) == NULL ||
+             ScriptAttachedAnimGroups[loop].CharModelIndex) == nullptr ||
          memchr(ScriptAttachedAnimGroups[loop].AnimGroupName, '\0',
-                sizeof(ScriptAttachedAnimGroups[loop].AnimGroupName)) == NULL))
+                sizeof(ScriptAttachedAnimGroups[loop].AnimGroupName)) ==
+             nullptr))
       ScriptAttachedAnimGroups[loop].CharModelIndex = -1;
     if (ScriptAttachedAnimGroups[loop].CharModelIndex != -1)
       ScriptAttachAnimGroupToCharModel(
@@ -1900,9 +1901,10 @@ void CTheScripts::Load() {
                                                 sizeof(ScriptIndex));
     // a script past ScriptsArray, or one already started (StartNewScript then
     // finds no idle one: NULL)
-    pNewScript =
-        ScriptIndex < NUM_SCRIPTS ? StartNewScript(NULL, ScriptIndex) : NULL;
-    if (pNewScript == NULL) {
+    pNewScript = ScriptIndex < NUM_SCRIPTS
+                     ? StartNewScript(nullptr, ScriptIndex)
+                     : nullptr;
+    if (pNewScript == nullptr) {
       CGenericGameStorage::SetStorageFailed(true);
       return;
     }
@@ -1936,13 +1938,13 @@ void CTheScripts::Load() {
         pNewScript->StackDepth > MAX_STACK_DEPTH ||
         pNewScript->EndOfScriptedCutscenePC <= -(Int32)SIZE_SCRIPT_SPACE ||
         pNewScript->EndOfScriptedCutscenePC >= (Int32)SIZE_SCRIPT_SPACE ||
-        (pNewScript->BaseAddressOfThisScript != NULL &&
+        (pNewScript->BaseAddressOfThisScript != nullptr &&
          (pNewScript->BaseAddressOfThisScript < ScriptSpace ||
           pNewScript->BaseAddressOfThisScript >=
               ScriptSpace + SIZE_SCRIPT_SPACE))) {
       pNewScript->PCPointer = ScriptSpace;
       pNewScript->StackDepth = 0;
-      pNewScript->BaseAddressOfThisScript = NULL;
+      pNewScript->BaseAddressOfThisScript = nullptr;
       pNewScript->EndOfScriptedCutscenePC = 0;
       CGenericGameStorage::SetStorageFailed(true);
       return;
@@ -1957,7 +1959,7 @@ void CTheScripts::Load() {
         return;
       }
       if (StackPointer == 0)
-        pNewScript->PCStack[loop2] = NULL;
+        pNewScript->PCStack[loop2] = nullptr;
       else
         pNewScript->PCStack[loop2] = ScriptSpace + StackPointer;
     }
@@ -2128,7 +2130,7 @@ bool CPickups::Save() {
         &Serialized, 0,
         sizeof(Serialized)); // not PC's: no stack contents in the file (#5752)
     Serialized.CurrentValue = aPickUps[Pickup].CurrentValue;
-    Serialized.pObject = aPickUps[Pickup].pObject != NULL;
+    Serialized.pObject = aPickUps[Pickup].pObject != nullptr;
     memcpy(&Serialized.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
            sizeof(CPickupSerialize) -
                offsetof(CPickupSerialize, MonetaryValue));
@@ -2169,7 +2171,7 @@ bool CPickups::Load() {
     // the saved object pointer is stale: the pickup makes its object again
     if (aPickUps[Pickup].Type != PICKUP_NONE) {
       if (aPickUps[Pickup].pObject) {
-        aPickUps[Pickup].pObject = NULL;
+        aPickUps[Pickup].pObject = nullptr;
         aPickUps[Pickup].bIsPickupNearby = false;
       }
     }
@@ -2342,7 +2344,7 @@ bool CRadar::Save() {
 
   for (loop = 0; loop < NUM_RADAR_TRACES; loop++) {
     // an entry-exit pointer is saved as its pool index + 1
-    pEntryExit = NULL;
+    pEntryExit = nullptr;
     if (ms_RadarTrace[loop].pEntryExit) {
       if (CEntryExitManager::GetEntryExitPool().IsValidPtr(
               ms_RadarTrace[loop].pEntryExit)) {
@@ -2409,14 +2411,14 @@ bool CRadar::Load() {
       if (Serialized.pEntryExit &&
           (UInt32)(Serialized.pEntryExit - 1) >=
               (UInt32)CEntryExitManager::GetEntryExitPool().GetSize()) {
-        ms_RadarTrace[loop].pEntryExit = NULL;
+        ms_RadarTrace[loop].pEntryExit = nullptr;
         CGenericGameStorage::SetStorageFailed(true);
         return false;
       }
       ms_RadarTrace[loop].pEntryExit =
           Serialized.pEntryExit ? CEntryExitManager::GetEntryExitPool().GetSlot(
                                       Serialized.pEntryExit - 1)
-                                : NULL;
+                                : nullptr;
     }
   }
   return true;
@@ -2916,7 +2918,7 @@ bool CStuntJumpManager::Load() {
   }
   for (int32 i = 0; i < numJumps; i++) {
     CStuntJump *pStuntJump = mp_poolStuntJumps->New();
-    if (pStuntJump == NULL) {
+    if (pStuntJump == nullptr) {
       m_iNumJumps = i;
       CGenericGameStorage::SetStorageFailed(true);
       return false;
@@ -2998,8 +3000,8 @@ bool CEntryExitManager::Load() {
       CGenericGameStorage::LoadDataFromWorkBuffer(&index, sizeof(index));
       ms_entryExitStack[i] = index >= 0 && index < mp_poolEntryExits->GetSize()
                                  ? mp_poolEntryExits->GetSlot(index)
-                                 : NULL;
-      if (ms_entryExitStack[i] == NULL) {
+                                 : nullptr;
+      if (ms_entryExitStack[i] == nullptr) {
         ms_entryExitStackPosn = 0;
         CGenericGameStorage::SetStorageFailed(true);
         return false;
@@ -3011,7 +3013,7 @@ bool CEntryExitManager::Load() {
          index != -1) {
     CEntryExit *pEE = index >= 0 && index < mp_poolEntryExits->GetSize()
                           ? mp_poolEntryExits->GetSlot(index)
-                          : NULL;
+                          : nullptr;
     uint16 flags;
     SAVED_SIZE(flags, 2); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
@@ -3021,7 +3023,7 @@ bool CEntryExitManager::Load() {
       if (linkIndex >= 0 && linkIndex < mp_poolEntryExits->GetSize())
         pEE->pLink = mp_poolEntryExits->GetSlot(linkIndex);
       else
-        pEE->pLink = NULL;
+        pEE->pLink = nullptr;
     }
   }
 

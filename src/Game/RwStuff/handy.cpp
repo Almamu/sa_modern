@@ -73,11 +73,11 @@ void DefinedState2d() {
 
 RpAtomic *GetFirstAtomicCallback(RpAtomic *pAtomic, void *pData) {
   *(RpAtomic **)pData = pAtomic;
-  return NULL;
+  return nullptr;
 }
 
 RpAtomic *GetFirstAtomic(RpClump *pClump) {
-  RpAtomic *pAtomic = NULL;
+  RpAtomic *pAtomic = nullptr;
 
   RpClumpForAllAtomics(pClump, GetFirstAtomicCallback, &pAtomic);
   return pAtomic;
@@ -86,14 +86,14 @@ RpAtomic *GetFirstAtomic(RpClump *pClump) {
 RpAtomic *Get2DEffectAtomicCallback(RpAtomic *pAtomic, void *pData) {
   if (RpGeometryGetNum2dEffects(RpAtomicGetGeometry(pAtomic)) > 0) {
     *(RpAtomic **)pData = pAtomic;
-    return NULL;
+    return nullptr;
   }
 
   return pAtomic;
 }
 
 RpAtomic *Get2DEffectAtomic(RpClump *pClump) {
-  RpAtomic *pAtomic = NULL;
+  RpAtomic *pAtomic = nullptr;
 
   RpClumpForAllAtomics(pClump, Get2DEffectAtomicCallback, &pAtomic);
   return pAtomic;
@@ -101,11 +101,11 @@ RpAtomic *Get2DEffectAtomic(RpClump *pClump) {
 
 RwObject *GetFirstObjectCallback(RwObject *pObject, void *pData) {
   *(RwObject **)pData = pObject;
-  return NULL;
+  return nullptr;
 }
 
 RwObject *GetFirstObject(RwFrame *pFrame) {
-  RwObject *pObject = NULL;
+  RwObject *pObject = nullptr;
 
   RwFrameForAllObjects(pFrame, GetFirstObjectCallback, &pObject);
   return pObject;
@@ -113,11 +113,11 @@ RwObject *GetFirstObject(RwFrame *pFrame) {
 
 RwFrame *GetFirstFrameCallback(RwFrame *pFrame, void *pData) {
   *(RwFrame **)pData = pFrame;
-  return NULL;
+  return nullptr;
 }
 
 RwFrame *GetFirstChild(RwFrame *pFrame) {
-  RwFrame *pChild = NULL;
+  RwFrame *pChild = nullptr;
 
   RwFrameForAllChildren(pFrame, GetFirstFrameCallback, &pChild);
   return pChild;
@@ -125,11 +125,11 @@ RwFrame *GetFirstChild(RwFrame *pFrame) {
 
 RwTexture *GetFirstTextureCallback(RwTexture *pTexture, void *pData) {
   *(RwTexture **)pData = pTexture;
-  return NULL;
+  return nullptr;
 }
 
 RwTexture *GetFirstTexture(RwTexDictionary *pTxd) {
-  RwTexture *pTexture = NULL;
+  RwTexture *pTexture = nullptr;
 
   RwTexDictionaryForAllTextures(pTxd, GetFirstTextureCallback, &pTexture);
   return pTexture;
@@ -191,15 +191,15 @@ RpClump *RpClumpGetBoundingSphere(RpClump *pClump, RwSphere *pSphere,
                                   bool bUseLTM) {
   b_cbsUseLTM = bUseLTM;
 
-  if (pClump == NULL || pSphere == NULL)
-    return NULL;
+  if (pClump == nullptr || pSphere == nullptr)
+    return nullptr;
 
   pSphere->radius = 0.0f;
   pSphere->center = CVector(0.0f, 0.0f, 0.0f);
 
   float NumAtomics = RpClumpGetNumAtomics(pClump);
   if (NumAtomics < 1.0f)
-    return NULL;
+    return nullptr;
 
   CVector CenterOfSphere(0.0f, 0.0f, 0.0f);
   RpClumpForAllAtomics(pClump, cbsCalcMeanBSphereCenterCB, &CenterOfSphere);
@@ -228,11 +228,11 @@ RpClump *RpClumpGetBoundingSphere(RpClump *pClump, RwSphere *pSphere,
 // name)
 static RpAtomic *GetSkinHierarchy(RpAtomic *pAtomic, void *data) {
   *(RpHAnimHierarchy **)data = RpSkinAtomicGetHAnimHierarchy(pAtomic);
-  return NULL;
+  return nullptr;
 }
 
 RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump) {
-  RpHAnimHierarchy *pHierarchy = NULL;
+  RpHAnimHierarchy *pHierarchy = nullptr;
 
   RpClumpForAllAtomics(pClump, GetSkinHierarchy, &pHierarchy);
   return pHierarchy;
@@ -243,18 +243,18 @@ RpHAnimHierarchy *GetAnimHierarchyFromSkinClump(RpClump *pClump) {
 static RwFrame *GetChildFrameHierarchy(RwFrame *pFrame, void *data) {
   RpHAnimHierarchy *hierarchy = RpHAnimFrameGetHierarchy(pFrame);
 
-  if (hierarchy == NULL) {
+  if (hierarchy == nullptr) {
     RwFrameForAllChildren(pFrame, GetChildFrameHierarchy, data);
   } else {
     *(RpHAnimHierarchy **)data = hierarchy;
-    pFrame = NULL;
+    pFrame = nullptr;
   }
 
   return pFrame;
 }
 
 RpHAnimHierarchy *GetAnimHierarchyFromFrame(RwFrame *pFrame) {
-  RpHAnimHierarchy *pHierarchy = NULL;
+  RpHAnimHierarchy *pHierarchy = nullptr;
 
   GetChildFrameHierarchy(pFrame, &pHierarchy);
 
@@ -365,7 +365,7 @@ void SkinSetBonePositions(RpClump *pClump) {
 }
 
 void SkinGetBonePositionsToTable(RpClump *pClump, RwV3d *TransTable) {
-  if (TransTable == NULL)
+  if (TransTable == nullptr)
     return;
 
   RpAtomic *pAtomic = GETATOMICFROMCLUMP(pClump);
@@ -415,7 +415,7 @@ RpAtomic *AtomicRemoveAnimFromSkinCB(RpAtomic *pAtomic, void *data) {
     if (pHierarchy) {
       if (pHierarchy->currentAnim->pCurrentAnim)
         RtAnimAnimationDestroy(pHierarchy->currentAnim->pCurrentAnim);
-      pHierarchy->currentAnim->pCurrentAnim = NULL;
+      pHierarchy->currentAnim->pCurrentAnim = nullptr;
     }
   }
 
@@ -575,7 +575,7 @@ RwTexture *RwTexDictionaryFindHashNamedTexture(RwTexDictionary *pTxd,
     cur = rwLLLinkGetNext(cur);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 RwBool RwIm2DRenderPrimitive_BUGFIX(RwPrimitiveType primType,

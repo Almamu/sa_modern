@@ -17,7 +17,7 @@ public:
   uint32 m_owner;         // 0x44
 
   CMatrix() {
-    m_pRwMat = NULL;
+    m_pRwMat = nullptr;
     m_owner = false;
   }
   CMatrix(const CMatrix &);
@@ -27,7 +27,7 @@ public:
   // constructor's eax
   CMatrix(RwMatrix *, bool = false);
   explicit CMatrix(float s) {
-    m_pRwMat = NULL;
+    m_pRwMat = nullptr;
     m_owner = false;
     SetScale(s);
   }

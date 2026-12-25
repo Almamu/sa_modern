@@ -33,7 +33,7 @@ void CBug::SetField(int id, void *data, unsigned int size) {
 void CBug::ClearBugBuffer() {
   if (m_buff) {
     delete[] (char *)m_buff;
-    m_buff = NULL;
+    m_buff = nullptr;
     m_buff_size = 0;
   }
 }
@@ -237,7 +237,7 @@ void CBugstarInterface::RecvData(void **data, unsigned int *size) {
     if (tmp_data) {
       // original bug: scalar delete of the new[] buffer
       delete (char *)*data;
-      *data = NULL;
+      *data = nullptr;
       *size = 0;
     }
   }

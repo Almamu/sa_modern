@@ -33,10 +33,10 @@
 // at sea level. Real name unknown
 #define SPRITE_HORIZON_DIST 3000.0f // real name unknown
 
-typedef struct {
+using VertexBuffer = struct {
   RwIm3DVertex m_3d[TEMPBUFFERVERTSIZE];
   RwIm2DVertex m_2d[TEMPBUFFER2DVERTSIZE];
-} VertexBuffer;
+};
 
 extern VertexBuffer TempVertexBuffer;
 extern RwImVertexIndex TempBufferRenderIndexList[TEMPBUFFERINDEXSIZE];
