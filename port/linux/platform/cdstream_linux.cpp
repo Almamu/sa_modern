@@ -12,6 +12,7 @@
 // under a mutex and the wait is on a condition, so it can't miss the end.
 #include "platform.h"
 
+#include "Core/PS2Disc.h"
 #include "IOP/cdstream/CdStream.h"
 
 #include <errno.h>
@@ -238,7 +239,11 @@ int CdStreamOpen(const char *pFilename, bool) {
   // failed with EOVERFLOW
   if (i == MAX_CDIMAGES)
     return -1;
-  imageFiles[i] = open(ResolvePath(pFilename).c_str(), O_RDONLY);
+  // #5949: an image of the player's PS2 disc ("PS2:" names, PS2Disc.h)
+  char path[1024];
+  imageFiles[i] =
+      open(ResolvePath(PS2DiscPath(pFilename, path, sizeof(path))).c_str(),
+           O_RDONLY);
   if (imageFiles[i] < 0)
     return -1;
   strncpy(gCdImageNames[i], pFilename, sizeof(gCdImageNames[i]) - 1);

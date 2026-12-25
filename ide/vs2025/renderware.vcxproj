@@ -94,6 +94,8 @@
     <ClCompile Include="..\..\src\RenderWare\driver\common\cpuext.c" />
     <ClCompile Include="..\..\src\RenderWare\driver\common\palquant.c" />
     <ClCompile Include="..\..\src\RenderWare\driver\common\ssematml.c" />
+    <ClCompile Include="..\..\src\RenderWare\driver\sky2\skyrasdecode.c" />
+    <ClCompile Include="..\..\src\RenderWare\driver\sky2\skytexread.c" />
     <ClCompile Include="..\..\src\RenderWare\driver\d3d9\d3d92drend.c">
       <ForcedIncludeFiles>$(MSBuildProjectDirectory)\..\..\port\windows\renderer\render_set_names.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
       <PreprocessorDefinitions>GTASA_RENDER_SET_PREFIX=d3d9_;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -269,6 +271,7 @@
     <ClInclude Include="..\..\src\RenderWare\driver\common\ssematml.h" />
     <ClInclude Include="..\..\src\RenderWare\driver\common\x86matml.h" />
     <ClInclude Include="..\..\src\RenderWare\driver\common\x86matvc.h" />
+    <ClInclude Include="..\..\src\RenderWare\driver\sky2\skytexread.h" />
     <ClInclude Include="..\..\src\RenderWare\driver\d3d9\d3d92drend.h" />
     <ClInclude Include="..\..\src\RenderWare\driver\d3d9\d3d9convrt.h" />
     <ClInclude Include="..\..\src\RenderWare\driver\d3d9\d3d9device.h" />
