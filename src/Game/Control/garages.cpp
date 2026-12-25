@@ -127,7 +127,7 @@ void CGarages::Shutdown() {
 }
 
 void CGarages::Init_AfterRestart() {
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     aGarages[Garage].Type = aGarages[Garage].OriginalType;
     aGarages[Garage].InitDoorsAtStart();
     aGarages[Garage].m_DoorAudioEntity.Reset();
@@ -361,7 +361,7 @@ bool CGarage::SlideDoorClosed() {
 Int16 CGarages::FindGarageIndex(char *pName) {
   Int16 C;
 
-  for (C = 0; C < NumGarages; C++) {
+  for (C = 0; (UInt32)C < NumGarages; C++) {
     if (!stricmp(pName, aGarages[C].Name))
       return C;
   }
@@ -397,7 +397,10 @@ void CGarages::ChangeGarageType(Int16 NumGarage, UInt8 NewType,
 
 void CGarage::Update(Int32 MyIndex) {
   UInt8 NewCol1, NewCol2, NewCol3, NewCol4;
-  bool bChangedColour, bInHeightRange, bChargeMoney, bDone, bPlayerWasWanted;
+  // bChangedColour starts false: the respray's message reads it even with no
+  // car or bike to respray, where PC read it uninitialised
+  bool bChangedColour = false, bInHeightRange, bChargeMoney, bDone,
+       bPlayerWasWanted;
   float DistanceSqr;
 
   if (Type != GARAGE_CRUSHER) {
@@ -1859,7 +1862,7 @@ void CGarage::BuildRotatedDoorMatrix(CEntity *pDoor, float RotationAmount) {
 // and the cracked exe (deps/game/gta_sa.exe) starts this function with a jmp
 // into .HOODLUM, so it is one of the moved ones: the inlined strcmp's first
 // `cmp al, bl` is 38 D8 here, where cl gives 3A C3: nothing else differs
-void CGarages::TriggerMessage(char *pMessageID, Int16 NumberInString,
+void CGarages::TriggerMessage(const char *pMessageID, Int16 NumberInString,
                               UInt16 Duration, Int16 NumberInString2) {
   // PC: `now >= MessageStartTime && now <= MessageEndTime`, as PrintMessages
   // (#4427)
@@ -2825,7 +2828,7 @@ Int32 CGarages::FindGarageForObject(CObject *pObject) {
   float ClosestDist = 99999.9f;
   Int32 ClosestGarage = -1;
 
-  for (Int32 G = 0; G < NumGarages; G++) {
+  for (Int32 G = 0; (UInt32)G < NumGarages; G++) {
     if (aGarages[G].IsPointInsideGarage(pObject->GetPosition(),
                                         GARAGE_DOOR_SEARCH_MARGIN)) {
       CVector GarageCenter =
@@ -2850,7 +2853,7 @@ void CGarages::StoreCarInNearestImpoundingGarage(CVehicle *pVeh) {
   Int32 ClosestGarage = -1;
   float ClosestDist = 99999.9f;
 
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     switch (aGarages[Garage].Type) {
     case CGarage::GARAGE_POLICE_IMPOUND_LA:
     case CGarage::GARAGE_POLICE_IMPOUND_SF:
@@ -2945,7 +2948,7 @@ bool CGarages::IsModelIndexADoor(Int32 MI) {
 }
 
 void CGarages::AllRespraysCloseOrOpen(bool bOpen) {
-  for (Int32 Garage = 0; Garage < NumGarages; Garage++) {
+  for (Int32 Garage = 0; (UInt32)Garage < NumGarages; Garage++) {
     if (aGarages[Garage].Type == CGarage::GARAGE_RESPRAY) {
       if (bOpen)
         aGarages[Garage].State = CGarage::GSTATE_OPEN;

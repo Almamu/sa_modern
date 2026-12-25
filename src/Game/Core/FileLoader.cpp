@@ -188,7 +188,8 @@ bool CFileLoader::LoadAtomicFile(RwStream *pStream, uint32 index) {
     }
   }
 
-  if (pModelInfo->GetRwObject() == NULL)
+  // not an atomic model (PC tested for that above, then read through NULL)
+  if (pModelInfo == NULL || pModelInfo->GetRwObject() == NULL)
     return false;
 
   if (bIsUpgrade)

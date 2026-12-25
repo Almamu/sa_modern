@@ -33,7 +33,7 @@ HeapBlockDesc *CommonSize::Malloc() {
     return &pFreeBlock->hb;
   }
   m_count++;
-  return NULL;
+  return nullptr;
 }
 
 void CommonSize::Free(HeapFreeBlockDesc *pData) {
@@ -75,7 +75,7 @@ void HeapFreeBlockDesc::ReplaceHeapFreeBlock(HeapFreeBlockDesc *pBlock) {
   m_pPrevFreeBlock->m_pNextFreeBlock = pBlock;
 }
 
-CMemoryHeap::CMemoryHeap() : m_pHeap(NULL) {}
+CMemoryHeap::CMemoryHeap() : m_pHeap(nullptr) {}
 
 void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes) {
   m_memUsed = 0;
@@ -95,7 +95,7 @@ void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes) {
   // one free block covering the heap
   ((HeapBlockDesc *)m_pHeap)->blockSize = size - sizeof(HeapBlockDesc);
   ((HeapBlockDesc *)m_pHeap)->isAllocated = false;
-  ((HeapBlockDesc *)m_pHeap)->m_pPrevBlock = NULL;
+  ((HeapBlockDesc *)m_pHeap)->m_pPrevBlock = nullptr;
 
   m_startFreeBlock.m_pNextFreeBlock = &m_endFreeBlock;
   m_endFreeBlock.m_pPrevFreeBlock = &m_startFreeBlock;
@@ -103,7 +103,7 @@ void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes) {
   m_startFreeBlock.InsertHeapFreeBlock((HeapFreeBlockDesc *)m_pHeap);
 
   if (bIncludeCommonSizes) {
-    m_pCommonSizes = NULL;
+    m_pCommonSizes = nullptr;
     m_pCommonSizes =
         (CommonSize *)Malloc(sizeof(CommonSize) * NUM_COMMON_SIZES);
 
@@ -116,7 +116,7 @@ void CMemoryHeap::Shutdown() {
   PrintMemoryLeaks();
 
   free(m_pHeap);
-  m_pHeap = NULL;
+  m_pHeap = nullptr;
 }
 
 // Android's AppendFreeBlocks and FillInBlockData are inline; PC calls both
@@ -207,11 +207,11 @@ void *CMemoryHeap::Malloc(size_t size) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void CMemoryHeap::Free(void *pMem) {
-  if (pMem == NULL)
+  if (pMem == nullptr)
     return;
 
   HeapFreeBlockDesc *pDesc = GetHeapFreeBlockFromMemPtr(pMem);
@@ -231,7 +231,7 @@ void CMemoryHeap::Free(void *pMem) {
 }
 
 void *CMemoryHeap::Realloc(void *pMem, size_t size) {
-  if (pMem == NULL)
+  if (pMem == nullptr)
     return Malloc(size);
 
   HeapBlockDesc *pDesc = GetHeapBlockFromMemPtr(pMem);
@@ -411,7 +411,7 @@ HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem) {
     totalSize += pBlock->m_pPrevBlock->blockSize + sizeof(HeapBlockDesc);
 
   if ((size_t)totalSize == pBlock->blockSize)
-    return NULL;
+    return nullptr;
 
   pNewBlock = m_startFreeBlock.FindSmallestFreeBlock((int32)pBlock->blockSize);
   if (pNewBlock->hb.blockSize < totalSize - sizeof(HeapBlockDesc) &&
@@ -421,7 +421,7 @@ HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem) {
                sizeof(HeapBlockDesc)))
     return pNewBlock;
 
-  return NULL;
+  return nullptr;
 }
 
 void *CMemoryHeap::MoveMemory(void *pMem) {

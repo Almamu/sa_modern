@@ -679,8 +679,11 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number) {
         CPopulation::GetPedGroupPed(Gang2 + POPCYCLE_TYPEGROUPS, 0, 0),
         STRFLAG_FORCE_LOAD);
 
-  // no default here, where Android's goes with case 0
+  // Ferocity is 0 to 4 (WarFerocity is at most 2, plus the wave's number);
+  // PC has no default, which left the weapons unset past 5: Android's default
+  // goes with case 0
   switch (Ferocity) {
+  default:
   case 0:
     WaveWeaponMI = MODEL_BAT;
     WaveWeaponType = WEAPONTYPE_BASEBALLBAT;

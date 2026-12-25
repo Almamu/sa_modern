@@ -271,6 +271,7 @@ void CHeli::ProcessControl() {
 
       if (bFireSearchLightGun) {
         switch (FindPlayerPed()->GetWantedLevel()) {
+        default: // the wanted level is 0 to 6 (PC had no default)
         case 0:
         case 1:
         case 2:

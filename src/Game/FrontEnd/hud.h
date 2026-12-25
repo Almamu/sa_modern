@@ -26,8 +26,8 @@ enum {
 
 // a sprite's texture and mask names (the DWARF's, hud.h:10)
 using sFilename = struct sFilename {
-  char *pBitmapFileName;
-  char *pMaskFileName;
+  const char *pBitmapFileName;
+  const char *pMaskFileName;
 };
 
 using DRAW_FADE_STATE = enum {

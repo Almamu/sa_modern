@@ -378,7 +378,7 @@ Int32 CAEUserRadioTrackManager::GetNextTrackID() {
     do
       TrackID = CAEAudioUtility::GetRandomNumberInRange(0, m_nNumTracks - 1);
     while (m_nNumTracks > 1 &&
-           TrackID == FrontEndMenuManager.m_PrefsLastUserTrackID);
+           (uint32)TrackID == FrontEndMenuManager.m_PrefsLastUserTrackID);
     FrontEndMenuManager.m_PrefsLastUserTrackID = TrackID;
     return TrackID;
   }

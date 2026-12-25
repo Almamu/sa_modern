@@ -135,6 +135,11 @@ Int32 CPhoneInfo::GrabPhone(float CoorX, float CoorY) {
     }
   }
 
+  // no phone in range: PC went on with index -1 and wrote before ms_aPhone
+  // (nothing calls this)
+  if (nNearestPhoneIndex < 0)
+    return -1;
+
   ms_aPhone[nNearestPhoneIndex].nState = SCRIPT_DISABLED;
 
   SwapPhone = ms_aPhone[nNumScriptPhones];
@@ -368,6 +373,8 @@ void CPhoneInfo::Update() {
           ms_aPhone[i].pEntity->GetMatrix().zz = 1.0f;
         ms_aPhone[i].pEntity->UpdateRwMatrix();
         ms_aPhone[i].pEntity->UpdateRwFrame();
+        break;
+      default:
         break;
       }
 

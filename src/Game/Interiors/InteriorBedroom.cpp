@@ -15,12 +15,12 @@ void Interior_c::FurnishBedroom() {
   int32 wallId, pos, w, d;
   CEntity *pBedEntity =
       PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_BEDS, -1, 0.0f, 1, -1, -1, 0,
-                           &wallId, &pos, NULL, NULL, NULL, NULL);
+                           &wallId, &pos, nullptr, nullptr, nullptr, nullptr);
 
   if (pos > 0) {
     if (PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_TABLES, m_style, 0.0f, 1,
-                             wallId, pos - 1, 0, NULL, NULL, NULL, NULL, NULL,
-                             NULL)) {
+                             wallId, pos - 1, 0, nullptr, nullptr, nullptr,
+                             nullptr, nullptr, nullptr)) {
       int32 infoType, infoPosX, infoPosY, infoDir;
       int32 tileX, tileY;
       if (wallId == 1) {
@@ -59,7 +59,8 @@ void Interior_c::FurnishBedroom() {
   }
 
   if (PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_TABLES, m_style, 0.0f, 1, wallId,
-                           pos + 2, 0, NULL, NULL, NULL, NULL, NULL, NULL)) {
+                           pos + 2, 0, nullptr, nullptr, nullptr, nullptr,
+                           nullptr, nullptr)) {
     int32 infoType, infoPosX, infoPosY, infoDir;
     int32 tileX, tileY;
     if (wallId == 1) {
@@ -97,27 +98,31 @@ void Interior_c::FurnishBedroom() {
   }
 
   PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_WARDROBES, m_style, 0.0f, 1, -1, -1,
-                       0, NULL, NULL, NULL, NULL, NULL, NULL);
+                       0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 
   PlaceFurnitureOnWall(IT_BEDROOM, BEDROOM_DRAWERS, m_style, 0.0f, 1, -1, -1, 0,
-                       NULL, NULL, NULL, NULL, NULL, NULL);
+                       nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
 
   int32 randNum, xPos, yPos;
   randNum = CGeneral::GetRandomNumberInRange(0, 100);
   if (randNum < 25) {
     if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1,
-                             0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
+                             0, &wallId, nullptr, &xPos, &yPos, nullptr,
+                             nullptr))
       Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_HIFIS, wallId, xPos, yPos, wallId);
   } else if (randNum < 50) {
     if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1,
-                             0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
+                             0, &wallId, nullptr, &xPos, &yPos, nullptr,
+                             nullptr))
       Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_TVS, wallId, xPos, yPos, wallId);
   } else if (randNum < 75) {
     if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1,
-                             0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
+                             0, &wallId, nullptr, &xPos, &yPos, nullptr,
+                             nullptr))
       Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_HIFIS, wallId, xPos, yPos, wallId);
     if (PlaceFurnitureOnWall(IT_LOUNGE, LOUNGE_HIFI_TABLES, -1, 0.0f, 1, -1, -1,
-                             0, &wallId, NULL, &xPos, &yPos, NULL, NULL))
+                             0, &wallId, nullptr, &xPos, &yPos, nullptr,
+                             nullptr))
       Bedroom_AddTableItem(IT_LOUNGE, LOUNGE_TVS, wallId, xPos, yPos, wallId);
   }
 

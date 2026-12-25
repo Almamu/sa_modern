@@ -15,7 +15,7 @@
 // that: under /Yu, a zero-initialised global comes after the plain ones
 // (docs/symptoms/2026-11-20-1342-*). Android's have no initialisers (K, #3296).
 CColAccel::CacheState CColAccel::m_iCacheState = STATE_NONE;
-char *CColAccel::mp_cCacheName = "MODELS\\CINFO.BIN";
+const char *CColAccel::mp_cCacheName = "MODELS\\CINFO.BIN";
 CColAccelItem *CColAccel::mp_caccColItems = nullptr;
 int32 CColAccel::m_iNumColItems = 0;
 int32 CColAccel::m_iCachingColSize;

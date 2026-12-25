@@ -481,9 +481,10 @@ void CEntryExitManager::GotoEntryExit(CEntryExit *pEE) {
 void CEntryExitManager::GotoEntryExitVC(const char *pName) {
   int32 index = GetEntryExitIndex(pName, 0, EEFLAG_LINK_TO_PAIR);
 
-  if (index != -1) {
-    GotoEntryExit(mp_poolEntryExits->GetSlot(index));
-  }
+  // GetEntryExitIndex returns only a used slot's index
+  CEntryExit *pEE = index != -1 ? mp_poolEntryExits->GetSlot(index) : NULL;
+  if (pEE)
+    GotoEntryExit(pEE);
 }
 
 // initialised as the .bss needs (fitted, see the definitions at the top)

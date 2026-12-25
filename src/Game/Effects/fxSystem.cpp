@@ -67,7 +67,7 @@ int32 FxFrustumInfo_c::IsCollision(FxSphere_c *sphere) {
   return true;
 }
 
-FxSystemBP_c::FxSystemBP_c() { m_boundingSphere = NULL; }
+FxSystemBP_c::FxSystemBP_c() { m_boundingSphere = nullptr; }
 
 FxSystemBP_c::~FxSystemBP_c() {}
 
@@ -102,7 +102,7 @@ bool8 FxSystemBP_c::FreePrtFromSystem(FxSystem_c *pFxSys) {
 FxSphere_c *FxSystemBP_c::GetBoundingSphere() { return m_boundingSphere; }
 
 void FxSystemBP_c::SetBoundingSphere(RwV3d *center, float radius) {
-  if (m_boundingSphere == NULL && radius > 0.0f) {
+  if (m_boundingSphere == nullptr && radius > 0.0f) {
     m_boundingSphere = new (0) FxSphere_c;
     m_boundingSphere->m_center = *center;
     m_boundingSphere->m_radius = radius;
@@ -110,13 +110,13 @@ void FxSystemBP_c::SetBoundingSphere(RwV3d *center, float radius) {
 }
 
 FxSystem_c::FxSystem_c() {
-  m_bpPtr = NULL;
-  m_boundingSphere = NULL;
+  m_bpPtr = nullptr;
+  m_boundingSphere = nullptr;
   m_mustCreatePrts = false;
 }
 
 FxSystem_c::~FxSystem_c() {
-  m_bpPtr = NULL;
+  m_bpPtr = nullptr;
 
   if (m_boundingSphere)
     delete m_boundingSphere;
@@ -285,7 +285,7 @@ bool8 FxSystem_c::Init(FxSystemBP_c *fxSysBPPtr, RwMatrix *offsetMat,
   m_allocatedParentMat = false;
   m_createLocal = false;
   m_useZTest = true;
-  m_boundingSphere = NULL;
+  m_boundingSphere = nullptr;
 
   if (fxSysBPPtr->m_boundingSphere) {
     m_boundingSphere = new (1) FxSphere_c;
@@ -432,7 +432,7 @@ void FxSystem_c::CopyParentMatrix() {
 
 void FxSystem_c::GetCompositeMatrix(RwMatrix *compMat) {
 
-  if (m_parentMat == NULL) {
+  if (m_parentMat == nullptr) {
     *compMat = m_offsetMat;
   } else {
     RwMatrixMultiply(compMat, &m_offsetMat, m_parentMat);
@@ -539,28 +539,28 @@ bool8 FxSystem_c::GetBoundingSphereLcl(FxSphere_c *bSphere) {
 
 void FxSystem_c::SetBoundingSphere(FxSphere_c *bSphere) {
   if (bSphere) {
-    if (m_boundingSphere == NULL)
+    if (m_boundingSphere == nullptr)
       m_boundingSphere = new (1) FxSphere_c;
 
     *m_boundingSphere = *bSphere;
   } else {
     if (m_boundingSphere) {
       delete m_boundingSphere;
-      m_boundingSphere = NULL;
+      m_boundingSphere = nullptr;
     }
   }
 }
 
 void FxSystem_c::ResetBoundingSphere() {
   if (m_bpPtr->m_boundingSphere) {
-    if (m_boundingSphere == NULL)
+    if (m_boundingSphere == nullptr)
       m_boundingSphere = new (1) FxSphere_c;
 
     *m_boundingSphere = *m_bpPtr->m_boundingSphere;
   } else {
     if (m_boundingSphere) {
       delete m_boundingSphere;
-      m_boundingSphere = NULL;
+      m_boundingSphere = nullptr;
     }
   }
 }

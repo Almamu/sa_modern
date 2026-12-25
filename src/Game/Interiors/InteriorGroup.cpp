@@ -32,12 +32,12 @@
 
 void InteriorGroup_c::Init(CEntity *pEntity, int32 groupId) {
   for (int32 i = 0; i < MAX_GROUP_INTERIORS; i++) {
-    m_pInteriors[i] = NULL;
+    m_pInteriors[i] = nullptr;
   }
 
   for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++) {
-    m_pPeds[i] = NULL;
-    m_pPedsToRemove[i] = NULL;
+    m_pPeds[i] = nullptr;
+    m_pPedsToRemove[i] = nullptr;
   }
 
   m_pEntity = pEntity;
@@ -68,7 +68,7 @@ void InteriorGroup_c::Exit() {
       } else
         g_interiorMan.m_pedsAlive[i] = false;
 
-      m_pPeds[i] = NULL;
+      m_pPeds[i] = nullptr;
     }
   }
 
@@ -96,7 +96,7 @@ void InteriorGroup_c::Update() {
 
 void InteriorGroup_c::AddInterior(Interior_c *pInterior) {
   for (int32 i = 0; i < MAX_GROUP_INTERIORS; i++) {
-    if (m_pInteriors[i] == NULL) {
+    if (m_pInteriors[i] == nullptr) {
       m_pInteriors[i] = pInterior;
       m_numInteriors++;
       return;
@@ -108,7 +108,7 @@ bool8 InteriorGroup_c::RemoveInterior(Interior_c *pInterior) {
   int32 i;
   for (i = 0; i < MAX_GROUP_INTERIORS; i++) {
     if (m_pInteriors[i] == pInterior) {
-      m_pInteriors[i] = NULL;
+      m_pInteriors[i] = nullptr;
       m_numInteriors--;
       break;
     }
@@ -138,7 +138,7 @@ Interior_c *InteriorGroup_c::GetRandomInterior() {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 int32 InteriorGroup_c::GetNumInteriorInfos(int32 infoType) {
@@ -183,8 +183,8 @@ bool8 InteriorGroup_c::FindInteriorInfo(int32 infoType,
     return true;
   }
 
-  *ppInteriorInfo = NULL;
-  *ppInterior = NULL;
+  *ppInteriorInfo = nullptr;
+  *ppInterior = nullptr;
   return false;
 }
 
@@ -193,8 +193,8 @@ bool8 InteriorGroup_c::FindClosestInteriorInfo(int32 infoType, CVector pos,
                                                InteriorInfo_t **ppInteriorInfo,
                                                Interior_c **ppInterior,
                                                float *distSq) {
-  InteriorInfo_t *pClosestInfo = NULL;
-  Interior_c *pClosestInterior = NULL;
+  InteriorInfo_t *pClosestInfo = nullptr;
+  Interior_c *pClosestInterior = nullptr;
   float minDistSq = 999999.0f;
   float rangeSq = range * range;
 
@@ -235,7 +235,7 @@ CPed *InteriorGroup_c::GetPed(int32 id) { return m_pPeds[id]; }
 
 void InteriorGroup_c::MarkPedForRemoval(CPed *pPed) {
   for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++) {
-    if (m_pPedsToRemove[i] == NULL) {
+    if (m_pPedsToRemove[i] == nullptr) {
       m_pPedsToRemove[i] = pPed;
       return;
     }
@@ -642,14 +642,14 @@ void InteriorGroup_c::SetupPaths() {
       }
     }
 
-    ThePaths.CompleteNewInterior(NULL);
+    ThePaths.CompleteNewInterior(nullptr);
 
     m_pathsSetup = true;
   }
 }
 
 void InteriorGroup_c::SetupPeds() {
-  if (m_pEntryExit == NULL || !g_interiorMan.m_activePeds)
+  if (m_pEntryExit == nullptr || !g_interiorMan.m_activePeds)
     return;
 
   if (m_groupType == 0) {
@@ -809,7 +809,7 @@ void InteriorGroup_c::RemovePed(CPed *pPed) {
   for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++) {
     if (m_pPeds[i] && m_pPeds[i] == pPed) {
       CPopulation::RemovePed(pPed);
-      m_pPeds[i] = NULL;
+      m_pPeds[i] = nullptr;
       m_numPeds--;
       return;
     }
@@ -817,7 +817,7 @@ void InteriorGroup_c::RemovePed(CPed *pPed) {
 }
 
 void InteriorGroup_c::UpdatePeds() {
-  if (m_pEntryExit == NULL || !g_interiorMan.m_activePeds)
+  if (m_pEntryExit == nullptr || !g_interiorMan.m_activePeds)
     return;
 
   for (int32 i = 0; i < MAX_INTERIOR_GROUP_PEDS; i++) {
@@ -825,7 +825,7 @@ void InteriorGroup_c::UpdatePeds() {
       if (m_pPedsToRemove[i]->IsPointerValid())
         RemovePed(m_pPedsToRemove[i]);
 
-      m_pPedsToRemove[i] = NULL;
+      m_pPedsToRemove[i] = nullptr;
     }
   }
 
@@ -886,7 +886,7 @@ void InteriorGroup_c::UpdateOfficePeds() {
         if (m_pPeds[i]->IsPointerValid())
           CPopulation::RemovePed(m_pPeds[i]);
 
-        m_pPeds[i] = NULL;
+        m_pPeds[i] = nullptr;
       }
     }
 
