@@ -482,7 +482,7 @@ void CEntryExitManager::GotoEntryExitVC(const char *pName) {
   int32 index = GetEntryExitIndex(pName, 0, EEFLAG_LINK_TO_PAIR);
 
   // GetEntryExitIndex returns only a used slot's index
-  CEntryExit *pEE = index != -1 ? mp_poolEntryExits->GetSlot(index) : NULL;
+  CEntryExit *pEE = index != -1 ? mp_poolEntryExits->GetSlot(index) : nullptr;
   if (pEE)
     GotoEntryExit(pEE);
 }
