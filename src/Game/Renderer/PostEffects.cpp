@@ -2647,8 +2647,15 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
 
   ImmediateModeRenderStatesStore();
   if (filterPasses > 0) {
-    float u = m_RadiosityFilterUCorrection * onePixelX + 0.5f;
-    float v = m_RadiosityFilterVCorrection * onePixelY + 0.5f;
+    // The PS2 starts each halving m_RadiosityFilterUCorrection and
+    // VCorrection's 2 pixels in (its UV (2 x 16 + 8)): that makes up for its
+    // GS's own halving in place, which reads the buffer it writes. Here each
+    // halving reads a copy, and the 2 pixels moved the glow away from what made
+    // it, compounded over the passes: a pale square of a bright lamp beside it,
+    // up and right, that the PS2 doesn't show (PCSX2, the same camera). The
+    // halvings start at the pixel centres, as the PS2's picture has them
+    float u = 0.5f;
+    float v = 0.5f;
     for (Int32 i = 0; i < filterPasses; i++) {
       float lastX = sizeX, lastY = sizeY;
       sizeX /= 2.0f;
