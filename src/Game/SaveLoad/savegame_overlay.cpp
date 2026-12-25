@@ -3019,7 +3019,20 @@ bool CEntryExitManager::Load() {
     CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
     CGenericGameStorage::LoadDataFromWorkBuffer(&linkIndex, sizeof(linkIndex));
     if (pEE) {
-      pEE->flags = flags;
+      // the burglary-house bit is the data's (the .ipl just loaded), not the
+      // save's, and so is the switch-off that comes with it: a save holds the
+      // flags of the data it was made with, and VGHSM2's inside lost its 4096
+      // in sa_data_files (#5900). An entry the save had as a burglary house
+      // and the data no longer has was off only for that, so it's on, as
+      // AddOne makes it; one the data now has as a burglary house is off, as
+      // AddOne makes it with no burglary on
+      const uint16 dataBurglary = pEE->flags & EEFLAG_BURGLARY_HOUSE;
+      if ((flags & EEFLAG_BURGLARY_HOUSE) && !dataBurglary)
+        flags |= EEFLAG_ENABLED;
+      else if (!(flags & EEFLAG_BURGLARY_HOUSE) && dataBurglary &&
+               !ms_bBurglaryHousesEnabled)
+        flags &= ~EEFLAG_ENABLED;
+      pEE->flags = (flags & ~EEFLAG_BURGLARY_HOUSE) | dataBurglary;
       if (linkIndex >= 0 && linkIndex < mp_poolEntryExits->GetSize())
         pEE->pLink = mp_poolEntryExits->GetSlot(linkIndex);
       else
