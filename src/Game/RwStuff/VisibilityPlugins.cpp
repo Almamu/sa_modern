@@ -5,6 +5,7 @@
 #include "../Core/Game.h"
 #include "../Core/ModelIndices.h"
 #include "../Core/World.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/BaseModelInfo.h"
 #include "../ModelInfo/ClumpModelInfo.h"
@@ -1262,7 +1263,10 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+  // #5791, PS2 Visuals: the PS2's (0x292910) draws this list (the greenhouse,
+  // MI_GRASSHOUSE) with the fog off
+  RwRenderStateSet(rwRENDERSTATEFOGENABLE,
+                   (void *)(uintptr_t)(GetPS2Visuals() ? FALSE : TRUE));
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
 
   SetAmbientColours();
