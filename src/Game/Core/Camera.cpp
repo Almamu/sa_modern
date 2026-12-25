@@ -811,6 +811,15 @@ static const int NUM_CAMS_BOAT = 3;
 
 int32 SequenceOfBoatCams[4] = {MOVIECAM20, MOVIECAM3, MOVIECAM18, MOVIECAM0};
 
+// a cinema shot's camera, for IsItTimeForNewcam's test of the shot before:
+// the shot index starts at -1 (14 for the heli and the boat) before a first
+// shot, past its table, which PC read when the cinema cam was already running
+// for another vehicle; MOVIECAM0 there
+template <size_t N>
+static Int32 CinemaShotCam(const Int32 (&Sequence)[N], Int32 Shot) {
+  return Shot >= 0 && Shot < (Int32)N ? Sequence[Shot] : MOVIECAM0;
+}
+
 float fHeliMinHeightAboveWater = 1.0f;
 float fSeaplaneMinHeightAboveWater = -2.0f;
 
@@ -1586,6 +1595,8 @@ bool CIdleCam::IsItTimeForIdleCam() {
 }
 
 void CIdleCam::GetLookAtPositionOnTarget(CEntity *pTest, CVector *pVec) {
+  // the idle cam has a target while it runs (the player at least)
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   *pVec = pTest->GetPosition();
 
   if (pTest->GetIsTypePed()) {
@@ -2025,6 +2036,7 @@ void CCam::Process_1rstPersonPedOnPC(const CVector &ThisCamsTarget,
           fDefaultHeading =
               pPlayerPed->m_pAttachToEntity->GetHeading() - HALFPI;
           break;
+        default: // m_nAttachLookDirn is 0 to 3 (PC had no default)
         case 3:
           fDefaultHeading = pPlayerPed->m_pAttachToEntity->GetHeading();
           break;
@@ -3231,7 +3243,8 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget,
 bool CCam::Process_WheelCam(const CVector &ThisCamsTarget,
                             float TargetOrientation, float SpeedVar,
                             float SpeedVarDesired) {
-  CVector TempRight, TempUp, ColBoxOffset;
+  // ColBoxOffset zeroed: set for any vehicle below, and read only for one
+  CVector TempRight, TempUp, ColBoxOffset(0.0f, 0.0f, 0.0f);
   float Angle = 0.0f;
   FOV = DEFAULT_FOV;
   if (CamTargetEntity->GetIsTypePed()) {
@@ -6181,6 +6194,8 @@ void CCamera::UpdateTargetEntity() {
       }
     }
 
+    // the player's ped exists here (UpdateTargetEntity follows it)
+    // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
     if (CWorld::Players[CWorld::PlayerInFocus].pPed->GetPedState() ==
             PED_ENTER_CAR &&
         bTargetCarIsLocked == false && !PedInMidWayGettingIntoCarState &&
@@ -12910,7 +12925,8 @@ void CCamera::ProcessObbeCinemaCameraCar() {
   }
 
   if (!bDidWeProcessAnyCinemaCam ||
-      IsItTimeForNewcam(SequenceOfCarCams[OldMode], TimeForNext)) {
+      IsItTimeForNewcam(CinemaShotCam(SequenceOfCarCams, OldMode),
+                        TimeForNext)) {
     OldMode = (OldMode + gCinematicModeSwitchDir) % NUM_CAMS_CAR;
     if (OldMode < 0)
       OldMode = NUM_CAMS_CAR - 1;
@@ -14102,6 +14118,8 @@ void CCamera::CamControl() {
   } else if ((m_bObbeCinematicCarCamOn) && (CanTryObbeCam == true)) {
     CPostEffects::SpeedFXDisableForThisFrame();
 
+    // the camera's target (the player or his vehicle) is set here
+    // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
     if (pTargetEntity->GetIsTypeVehicle()) {
       int32 vehicleType = ((CVehicle *)pTargetEntity)->GetVehicleType();
 
@@ -14528,6 +14546,8 @@ void CCamera::CamControl() {
       TIDYREF(Cams[ActiveCam].CamTargetEntity,
               (CEntity **)&Cams[ActiveCam].CamTargetEntity);
       Cams[ActiveCam].CamTargetEntity = pTargetEntity;
+      // the camera's target (the player or his vehicle) is set here
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
       REGREF(Cams[ActiveCam].CamTargetEntity, &Cams[ActiveCam].CamTargetEntity);
       Cams[ActiveCam].m_cvecCamFixedModeSource = m_vecFixedModeSource;
       Cams[ActiveCam].m_cvecCamFixedModeUpOffSet = m_vecFixedModeUpOffSet;
@@ -14548,6 +14568,8 @@ void CCamera::CamControl() {
   }
 
   if (Cams[ActiveCam].Mode == CCam::MODE_FLYBY ||
+      // the camera's target (the player or his vehicle) is set here
+      // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
       (pTargetEntity->GetIsTypePed() &&
        (Cams[ActiveCam].Mode == CCam::MODE_1STPERSON ||
         Cams[ActiveCam].Mode == CCam::MODE_SNIPER ||
@@ -15116,7 +15138,8 @@ void CCamera::ProcessObbeCinemaCameraTrain() {
   }
 
   if (!bDidWeProcessAnyCinemaCam ||
-      IsItTimeForNewcam(SequenceOfTrainCams[OldMode], TimeForNext)) {
+      IsItTimeForNewcam(CinemaShotCam(SequenceOfTrainCams, OldMode),
+                        TimeForNext)) {
     OldMode = (OldMode + gCinematicModeSwitchDir) % NUM_CAMS_TRAIN;
     if (OldMode < 0)
       OldMode = NUM_CAMS_TRAIN - 1;
@@ -15162,7 +15185,8 @@ void CCamera::ProcessObbeCinemaCameraHeli() {
   }
 
   if (!bDidWeProcessAnyCinemaCam || CameraObscuredByWaterLevel() ||
-      IsItTimeForNewcam(SequenceOfHeliCams[OldMode], TimeForNext)) {
+      IsItTimeForNewcam(CinemaShotCam(SequenceOfHeliCams, OldMode),
+                        TimeForNext)) {
     OldMode = (OldMode + gCinematicModeSwitchDir) % NUM_CAMS_HELI;
     if (OldMode < 0)
       OldMode = NUM_CAMS_HELI - 1;
@@ -15212,7 +15236,8 @@ void CCamera::ProcessObbeCinemaCameraPlane() {
   }
 
   if (!bDidWeProcessAnyCinemaCam || CameraObscuredByWaterLevel() ||
-      IsItTimeForNewcam(SequenceOfPlaneCams[OldMode], TimeForNext)) {
+      IsItTimeForNewcam(CinemaShotCam(SequenceOfPlaneCams, OldMode),
+                        TimeForNext)) {
     OldMode = (OldMode + gCinematicModeSwitchDir) % NUM_CAMS_PLANE;
     if (OldMode < 0)
       OldMode = NUM_CAMS_PLANE - 1;
@@ -15262,7 +15287,8 @@ void CCamera::ProcessObbeCinemaCameraBoat() {
   }
 
   if (!bDidWeProcessAnyCinemaCam ||
-      IsItTimeForNewcam(SequenceOfBoatCams[OldMode], TimeForNext)) {
+      IsItTimeForNewcam(CinemaShotCam(SequenceOfBoatCams, OldMode),
+                        TimeForNext)) {
     OldMode = (OldMode + gCinematicModeSwitchDir) % NUM_CAMS_BOAT;
     if (OldMode < 0)
       OldMode = NUM_CAMS_BOAT - 1;

@@ -182,6 +182,8 @@ bool8 CStats::GetStatType(UInt16 index) {
 float CStats::GetStatValue(UInt16 index) {
   if (index < MAX_FLOAT_STATS)
     return StatTypesFloat[index];
+  // the int stats' IDs start at FIRST_INT_STAT, past the float ones
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   return (float)StatTypesInt[index - FIRST_INT_STAT];
 }
 
@@ -1859,6 +1861,8 @@ void CStats::UpdateStatsWhenOnMotorBike(CBike *pBike) {
 }
 
 void CStats::UpdateStatsWhenWeaponHit(int32 nWeaponType) {
+  // a skill weapon's (CWeapon::FireInstantHit tests the range first)
+  // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
   int32 nStatIndex = CWeaponInfo::GetSkillStatIndex((eWeaponType)nWeaponType);
   int32 nWeaponIndex = nStatIndex - WEAPONTYPE_PISTOL_SKILL;
   float fOldSkill = GetStatValue(nStatIndex);
@@ -1883,6 +1887,7 @@ void CStats::UpdateStatsWhenWeaponHit(int32 nWeaponType) {
     } else
       m_WeaponCounter++;
   }
+  // NOLINTEND(clang-analyzer-security.ArrayBound)
 }
 
 void CStats::UpdateStatsWhenFighting() {

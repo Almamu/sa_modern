@@ -225,6 +225,7 @@ void CCarGenerator::DoInternalProcessing() {
       pNewVehicle = new CPlane(CarModelToUse, PARKED_VEHICLE);
       break;
     case VEHICLE_TYPE_BOAT:
+    default: // the models tested above are boats, helis and planes
       pNewVehicle = new CBoat(CarModelToUse, PARKED_VEHICLE);
       break;
     }

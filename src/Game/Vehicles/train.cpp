@@ -839,7 +839,8 @@ void CTrain::DoTrainGenerationAndRemoval() {
                 !(CCullZones::FindTunnelAttributesForCoors(TrackCoors) &
                   ATTRZONE_TUNNEL)) {
               GenTrain_Direction = CGeneral::GetRandomNumber() & 1;
-              Int32 PreviousNode;
+              // the node itself if the loop doesn't step (PC read it unset)
+              Int32 PreviousNode = GenTrain_GenerationNode;
               while (Dist < TRAIN_CREATE_DISTANCE) {
                 PreviousNode = GenTrain_GenerationNode;
                 if (GenTrain_Direction) {
@@ -1319,6 +1320,8 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
     CWorld::Add(pTrainsToBeAdded[C]);
   }
 
+  // every train config has its engine, which the loop above set
+  // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
   if ((*ppEngine)->GetModelIndex() != MODEL_TRAM) {
     CPopulation::AddPedInCar(*ppEngine, true, -1, 0, false, false);
     if (*ppEngine && (*ppEngine)->pDriver)
