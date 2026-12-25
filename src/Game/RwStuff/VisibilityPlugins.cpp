@@ -26,7 +26,6 @@
 
 #include "../Control/carctrl.h"
 #include "../Core/Renderer.h"
-#include "../FrontEnd/Frontend.h"
 #include "../Peds/population.h"
 #include <stdint.h>
 
@@ -106,18 +105,6 @@ static float gAngleWithHorizontal;
 inline void CVisibilityPlugins::RenderVehicleCB_ControlRenderMultiPassLOD(
     RpAtomic *pAtomic, float vehicleDistanceFromCamera) {
   if (vehicleDistanceFromCamera < ms_vehicleLod0RenderMultiPassDist)
-    ClearAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
-  else
-    SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
-}
-
-// A vehicle's low detail model (drawn past ms_vehicleLod0Dist): PC draws it
-// with no environment or specular map. PS2 Visuals (#5791): the PS2's
-// visibility callbacks leave the flag alone there (gtasa-ps2-matching's
-// RenderVehicleReallyLowDetailCB), so a low detail model shines as its
-// materials say; cleared, for a model PC's had flagged before the switch
-void CVisibilityPlugins::SetLowDetailExtraPassesFlag(RpAtomic *pAtomic) {
-  if (GetPS2Visuals())
     ClearAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
   else
     SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
@@ -589,7 +576,7 @@ void CVisibilityPlugins::RenderFadingClump(CBaseModelInfo *pModelInfo,
 RpAtomic *
 CVisibilityPlugins::RenderVehicleReallyLowDetailCB(RpAtomic *pAtomic) {
   if (gVehicleDistanceFromCamera >= ms_vehicleLod0Dist) {
-    SetLowDetailExtraPassesFlag(pAtomic);
+    SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
     uint32 alpha = GetClumpAlpha(RpAtomicGetClump(pAtomic));
 
@@ -891,7 +878,7 @@ CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_BigVehicle(RpAtomic *pAtomic) {
 
 RpAtomic *CVisibilityPlugins::RenderVehicleLoDetailCB_Boat(RpAtomic *pAtomic) {
   if (gVehicleDistanceFromCamera >= ms_vehicleLod0Dist) {
-    SetLowDetailExtraPassesFlag(pAtomic);
+    SetAtomicFlag(pAtomic, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES_LOD);
 
     RpClump *pClump = RpAtomicGetClump(pAtomic);
     uint32 alpha = GetClumpAlpha(pClump);
@@ -1003,26 +990,16 @@ void CVisibilityPlugins::SetRenderWareCamera(RwCamera *pCamera) {
   ms_cullCompsDist = SQR(TheCamera.LODDistMultiplier * 20.0f);
   ms_cullBigCompsDist = SQR(TheCamera.LODDistMultiplier * 50.0f);
 
-  // PS2 Visuals (#5791): the PS2's vehicle distances, PC's squares not
-  // doubled (gtasa-ps2-matching's SetRenderWareCamera): the cars shine to 45 m
-  // (PC ~64 m), keep their detailed model to 70 m (PC ~99 m), and are drawn to
-  // 150 m (PC ~212 m), the big ones' detailed model to 150 m. The shine's and
-  // the detailed model's go together: on its own, the shine's would leave cars
-  // 45-64 m away dull on their detailed model (#5791's "Multipass (env/spec)
-  // distance"). The peds' distances stay PC's
-  const float vehicleScale = GetPS2Visuals() ? 1.0f : 2.0f;
   ms_vehicleLod0RenderMultiPassDist =
-      vehicleScale * SQR(TheCamera.GenerationDistMultiplier * 45.0f);
-  ms_vehicleLod0Dist =
-      vehicleScale * SQR(TheCamera.GenerationDistMultiplier * 70.0f);
+      2.0f * SQR(TheCamera.GenerationDistMultiplier * 45.0f);
+  ms_vehicleLod0Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 70.0f);
   // #5824: the vehicles' and the peds' drawn distances (past them they aren't
   // drawn) times Car and Pedestrian Spawn Distance, as the distances they're
   // made and removed at (CCarCtrl, CPopulation): 1 is PC's
-  ms_vehicleLod1Dist =
-      vehicleScale * SQR(TheCamera.GenerationDistMultiplier * 150.0f *
-                         CCarCtrl::GetCarSpawnDistScale());
+  ms_vehicleLod1Dist = 2.0f * SQR(TheCamera.GenerationDistMultiplier * 150.0f *
+                                  CCarCtrl::GetCarSpawnDistScale());
   ms_bigVehicleLod0Dist =
-      vehicleScale * SQR(TheCamera.GenerationDistMultiplier * 150.0f);
+      2.0f * SQR(TheCamera.GenerationDistMultiplier * 150.0f);
 
   ms_pedLodDist = 2.0f * SQR(TheCamera.LODDistMultiplier * 60.0f *
                              CPopulation::GetPedSpawnDistScale());
