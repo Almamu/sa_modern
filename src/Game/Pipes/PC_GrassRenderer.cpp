@@ -8,6 +8,7 @@
 // startup (850800-8508a0, #383)
 #include "../Core/Camera.h"
 #include "../Vehicles/handlingMgr.h"
+#include <stdint.h>
 
 // The file's .bss, from c02db8: the plain globals defined last to first, then
 // the header constants, then m_vecCameraPos and PPTriPlantBuffer, dynamically
@@ -211,31 +212,30 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
       CVector diff = posPlant - m_vecCameraPos;
       const float dist = diff.Magnitude();
 
-      // PS2 Visuals: PC's near limit from PC's close distance, 1 m (the
-      // PS2's 5 m is only where its fade starts)
-      const float nearFadeLimit =
-          (bPS2Visuals ? GRASS_CLOSE_ALPHA_DIST : m_closeDist) - 2.0f;
       // PS2 Visuals (#5791): the PS2's alpha, by the plant's own distance:
       // (far^2 - d^2) / (far^2 - close^2), clamped to 0-1, from the close
       // distance out (GRASS_PS2_CLOSE_ALPHA_DIST); PC's by the triangle's
-      // centre is above
+      // centre is above. The PS2 sends that byte as the vertices' alpha, which
+      // the GS takes as 0x80 = 1.0 (TFX MODULATE, then the blend's As / 0x80),
+      // so on PC it's twice that; ps2Alpha is the PS2's own byte, for its
+      // alpha test (below). PC's near limit (m_closeDist - 2, 1 m) isn't the
+      // PS2's: it draws the plants right up to the camera
       uint8 plantAlpha = PCcolour.alpha;
+      int32 ps2Alpha = 0;
       if (bPS2Visuals) {
         const float fade = (farDist * farDist - dist * dist) /
                            (farDist * farDist - m_closeDist * m_closeDist);
-        plantAlpha =
-            (uint8)(srcAlpha * CMaths::Min(1.0f, CMaths::Max(0.0f, fade)));
+        ps2Alpha =
+            (int32)(srcAlpha * CMaths::Min(1.0f, CMaths::Max(0.0f, fade)));
+        plantAlpha = (uint8)(ps2Alpha > 127 ? 255 : 2 * ps2Alpha);
       }
-      if (dist < nearFadeLimit || (bPS2Visuals && plantAlpha == 0)) {
+      if (bPS2Visuals ? plantAlpha == 0 : dist < m_closeDist - 2.0f) {
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+        if (bPS2Visuals)
+          CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
         continue;
-      }
-      if (plantAlpha != PCcolour.alpha) {
-        PCcolour.alpha = plantAlpha;
-        SetMaterialColourAndTexture(pAtomic, PCcolour,
-                                    pCurrTriPlant->texture_ptr);
       }
 
       RwFrameTranslate(pFrame, &posPlant, rwCOMBINEREPLACE);
@@ -254,14 +254,63 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
       pRwMatrix->at.z *= scaleZ;
 
       const float variationBend = pCurrTriPlant->wind_bend_var;
-      const float bending =
-          (1.0f +
-           variationBend * CGeneral::GetRandomNumberInRange(0.0f, 1.0f)) *
-          (m_windBending * pCurrTriPlant->wind_bend_scale);
+      float bending;
+      if (bPS2Visuals) {
+        // PS2 Visuals (#5791): the PS2's grass program (PC_PlantsMgr.dsm,
+        // grass_emit_plant) varies the bend by a random number from -1 to 1,
+        // where PC's goes from 0 to 1, and bends the model before it scales
+        // it, so the bend grows with the plant's width
+        bending =
+            (1.0f +
+             variationBend *
+                 (CGeneral::GetRandomNumberInRange(0.0f, 1.0f) * 2.0f - 1.0f)) *
+            (m_windBending * pCurrTriPlant->wind_bend_scale) * scaleXY;
+      } else
+        bending = (1.0f + variationBend *
+                              CGeneral::GetRandomNumberInRange(0.0f, 1.0f)) *
+                  (m_windBending * pCurrTriPlant->wind_bend_scale);
       pRwMatrix->at.x = bending;
       pRwMatrix->at.y = bending;
 
       RwMatrixUpdate(pRwMatrix);
+
+      if (bPS2Visuals) {
+        // PS2 Visuals (#5791): the PS2's colour for each plant: the
+        // triangle's (with the ambient, CPlantMgr::Render) times its
+        // intensity plus a random share of intensity_var, over 256, at most
+        // 1 (grass_place_plants), where PC's is the triangle's times the
+        // intensity alone
+        const float intensity = CMaths::Min(
+            1.0f, (pCurrTriPlant->intensity +
+                   pCurrTriPlant->intensity_var *
+                       CGeneral::GetRandomNumberInRange(0.0f, 1.0f)) /
+                      256.0f);
+        RwRGBA plantColour;
+        plantColour.red = (uint8)(pCurrTriPlant->color.red * intensity);
+        plantColour.green = (uint8)(pCurrTriPlant->color.green * intensity);
+        plantColour.blue = (uint8)(pCurrTriPlant->color.blue * intensity);
+        plantColour.alpha = plantAlpha;
+        SetMaterialColourAndTexture(pAtomic, plantColour,
+                                    pCurrTriPlant->texture_ptr);
+
+        // the PS2's alpha test (GRASS_PS2_ALPHA_TEST_REF): the texels at or
+        // above the reference first, with their depth; then the plant again
+        // without it, which draws the rest: CPlantMgr::Render has the depth
+        // test strictly less, so a texel drawn the first time, at that
+        // depth, isn't blended twice. A plant whose alpha is below the
+        // reference has no texel above it: one draw, as PC's
+        if (ps2Alpha >= GRASS_PS2_ALPHA_TEST_REF) {
+          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
+                           (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
+          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                           (void *)(uintptr_t)(2 * GRASS_PS2_ALPHA_TEST_REF));
+          RpAtomicRender(pAtomic);
+          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
+                           (void *)rwALPHATESTFUNCTIONALWAYS);
+        }
+      }
 
       RpAtomicRender(pAtomic);
     }
