@@ -361,7 +361,7 @@ RwChar *RsGetPresetViewDescription() {
     view = view->next;
   }
 
-  return view ? view->description : NULL;
+  return view ? view->description : nullptr;
 }
 
 RwImage *RsGrabScreen(RwCamera *camera) { return psGrabScreen(camera); }
