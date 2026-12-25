@@ -1311,9 +1311,8 @@ const NamedKey NamedKeys[] = {
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0,
      1, "1"},
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
-     "0"}, // #5791
-    {"PS2Disc", "Display", "PS2Disc", false, NamedKey::TEXT, 0, 0,
-     ""}, // #5949
+     "0"},                                                              // #5791
+    {"PS2Disc", "Display", "PS2Disc", false, NamedKey::TEXT, 0, 0, ""}, // #5949
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,

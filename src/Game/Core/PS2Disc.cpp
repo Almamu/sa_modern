@@ -165,8 +165,8 @@ std::string Check(const std::string &folder) {
            "differs)";
   }
   std::vector<uint8_t> directory(entries * kImgEntrySize);
-  readable = fread(directory.data(), 1, directory.size(), file) ==
-             directory.size();
+  readable =
+      fread(directory.data(), 1, directory.size(), file) == directory.size();
   fclose(file);
   Sha1 sha1;
   sha1.Add(header, sizeof(header));
@@ -186,8 +186,8 @@ void Search() {
 
   std::vector<std::string> candidates;
   char named[512] = {0};
-  bool given = UserSettingsGetNamed("PS2Disc", named, sizeof(named)) &&
-               named[0] != '\0';
+  bool given =
+      UserSettingsGetNamed("PS2Disc", named, sizeof(named)) && named[0] != '\0';
   if (given) {
     candidates.push_back(named);
   } else {
@@ -210,8 +210,7 @@ void Search() {
     // names, or one that's there but wrong
     if (given || Exists(Join(folder, "SYSTEM.CNF"))) {
       status = folder + ": " + why;
-      PortLogWarn("PS2 disc: %s isn't used: %s\n", folder.c_str(),
-                  why.c_str());
+      PortLogWarn("PS2 disc: %s isn't used: %s\n", folder.c_str(), why.c_str());
     }
   }
   if (status.empty())

@@ -410,7 +410,8 @@ void CdStreamResume() {
     if (gCdImageNames[i][0]) {
       char path[1024]; // #5949: PS2Disc.h
       gImgHandleArray[i] = CreateFileA(
-          PS2DiscPath(gCdImageNames[i], path, sizeof(path)), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+          PS2DiscPath(gCdImageNames[i], path, sizeof(path)), GENERIC_READ,
+          FILE_SHARE_READ, NULL, OPEN_EXISTING,
           streamCreateFlags | FILE_FLAG_RANDOM_ACCESS | FILE_ATTRIBUTE_READONLY,
           NULL);
     }
@@ -442,7 +443,8 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive) {
   // #5949: an image of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
   gImgHandleArray[i] = CreateFileA(
-      PS2DiscPath(pFilename, path, sizeof(path)), GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+      PS2DiscPath(pFilename, path, sizeof(path)), GENERIC_READ, FILE_SHARE_READ,
+      NULL, OPEN_EXISTING,
       streamCreateFlags | FILE_FLAG_RANDOM_ACCESS | FILE_ATTRIBUTE_READONLY,
       NULL);
 

@@ -121,10 +121,10 @@ RwBool _rwSkyNativeTextureRead(RwStream *stream, RwTexture **texture) {
   /* the renderer makes the mip levels from the top one (#5949: built when
      read; the PS2's own textures mostly have none) */
   alpha = SkyHasAlpha(image->cpPixels, header.width * header.height);
-  raster = RwRasterCreate(
-      header.width, header.height, 32,
-      rwRASTERTYPETEXTURE | (alpha ? rwRASTERFORMAT8888 : rwRASTERFORMAT888) |
-          rwRASTERFORMATMIPMAP | rwRASTERFORMATAUTOMIPMAP);
+  raster = RwRasterCreate(header.width, header.height, 32,
+                          rwRASTERTYPETEXTURE |
+                              (alpha ? rwRASTERFORMAT8888 : rwRASTERFORMAT888) |
+                              rwRASTERFORMATMIPMAP | rwRASTERFORMATAUTOMIPMAP);
   if (raster == NULL) {
     RwImageDestroy(image);
     return FALSE;

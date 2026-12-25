@@ -13,6 +13,8 @@
 #include "../skeleton/skeleton.h"
 #include <rpanisot.h>
 #include <rwcore.h>
+// #5949: the PS2's native textures
+#include "../../RenderWare/driver/sky2/skytexread.h"
 // the original's file works out Camera.h's constants at startup (8556a0, #383)
 #include "../Core/Camera.h"
 
@@ -66,8 +68,12 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
   float t = CTimer::GetCurrentTimeInCycles() /
             (float)CTimer::GetCyclesPerMillisecond();
 
-  if (!RWSRCGLOBAL(stdFunc[rwSTANDARDNATIVETEXTUREREAD])(stream, &pTexture,
-                                                         size)) {
+  // #5949: a PS2 texture (the player's own PS2 gta3.img) is read here for
+  // every renderer; the others are the renderer's own
+  if (_rwSkyNativeTextureIsNext(stream)
+          ? !_rwSkyNativeTextureRead(stream, &pTexture)
+          : !RWSRCGLOBAL(stdFunc[rwSTANDARDNATIVETEXTUREREAD])(
+                stream, &pTexture, size)) {
     return nullptr;
   }
 

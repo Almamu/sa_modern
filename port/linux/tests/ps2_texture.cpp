@@ -4,7 +4,8 @@
 // palette's CLUT order, and checks the decode gives the image back.
 //
 // With GTASA_PS2_DISC naming a disc folder (PS2Disc.h), the textures of the
-// TXDs named after it in its gta3.img ("*" for all of them) are written as PNG-less raw RGBA
+// TXDs named after it in its gta3.img ("*" for all of them) are written as
+// PNG-less raw RGBA
 // (<name>.rgba with a 8-byte width/height header) to GTASA_PS2_OUT, for
 // looking at; CI has no disc, and that part is skipped.
 #include "RenderWare/driver/sky2/skytexread.h"
@@ -68,8 +69,7 @@ void Twiddle4(uint8_t *pixels, int width, int height) {
         int index = (y & 4)
                         ? TWIDDLE4ROWS(i) ^ (((i & 1) << 6) | ((~i & 1) << 2))
                         : TWIDDLE4ROWS(i) ^ (((i & 1) << 6) | ((i & 1) << 2));
-        uint8_t byte =
-            rows[(index >> 5) * 512 + ((x + (index & 0x1F)) >> 1)];
+        uint8_t byte = rows[(index >> 5) * 512 + ((x + (index & 0x1F)) >> 1)];
         uint8_t nibble = (index & 1) ? byte >> 4 : byte & 0xF;
         if (i & 1)
           block[i >> 1] |= nibble << 4;
@@ -182,8 +182,8 @@ void Damaged() {
   header.width = 128;
   header.height = 128;
   header.depth = 8;
-  header.rasterFormat = (uint16_t)(rwRASTERTYPETEXTURE | rwRASTERFORMATPAL8 |
-                                   rwRASTERFORMAT8888);
+  header.rasterFormat =
+      (uint16_t)(rwRASTERTYPETEXTURE | rwRASTERFORMATPAL8 | rwRASTERFORMAT8888);
   header.version = 2;
   header.lsb = 0x13u << 20;
   header.sysMemSize = 0x50 + 128 * 128;
@@ -228,11 +228,11 @@ void DumpTxd(const std::vector<uint8_t> &txd, const char *outFolder) {
       q += 12 + c.size;
       memcpy(&c, &txd[q], 12);
       std::vector<uint8_t> rgba((size_t)header.width * header.height * 4);
-      bool ok = header.width > 0 && header.height > 0 &&
-                header.width <= SKYMAXRASTERSIZE &&
-                header.height <= SKYMAXRASTERSIZE &&
-                _rwSkyRasterDecodeRGBA(&header, &txd[q + 12], c.size,
-                                       rgba.data());
+      bool ok =
+          header.width > 0 && header.height > 0 &&
+          header.width <= SKYMAXRASTERSIZE &&
+          header.height <= SKYMAXRASTERSIZE &&
+          _rwSkyRasterDecodeRGBA(&header, &txd[q + 12], c.size, rgba.data());
       printf("%s: %dx%d depth %d: %s\n", name.c_str(), header.width,
              header.height, header.depth, ok ? "decoded" : "NOT DECODED");
       CHECK(ok);
@@ -275,8 +275,7 @@ void Disc(int argc, char **argv) {
       const uint8_t *entry = &directory[e * 32];
       // "*" takes every TXD of the image
       const char *name = (const char *)entry + 8;
-      bool every = strcmp(argv[a], "*") == 0 &&
-                   strstr(name, ".txd") != nullptr;
+      bool every = strcmp(argv[a], "*") == 0 && strstr(name, ".txd") != nullptr;
       if (!every && strncasecmp(name, argv[a], 24) != 0)
         continue;
       uint32_t offset;
