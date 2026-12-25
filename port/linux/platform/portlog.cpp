@@ -230,7 +230,7 @@ void Stop() {
     return;
   if (file) {
     fclose(file);
-    file = NULL;
+    file = nullptr;
   }
   pollLock.unlock();
 }
@@ -265,7 +265,7 @@ bool Running() {
     fmtlog::closeLogFile(); // its stdout: this unit writes the lines
     fmtlog::setLogLevel(fmtlog::DBG);
     fmtlog::setLogCB(TakeLine, fmtlog::DBG);
-    fmtlog::setLogQFullCB(QueueFull, NULL);
+    fmtlog::setLogQFullCB(QueueFull, nullptr);
     for (int level = 0; level < 4; level++)
       fmtlog::registerLogInfo(logIds[level], fmtlog::formatTo<fmt::string_view>,
                               kLocation, (fmtlog::LogLevel)level, "{}");
@@ -305,7 +305,7 @@ void Sleep1ms() {
   Sleep(1);
 #else
   struct timespec wait = {0, 1000000};
-  nanosleep(&wait, NULL);
+  nanosleep(&wait, nullptr);
 #endif
 }
 
@@ -391,7 +391,7 @@ extern "C" void PortLogSetFile(const char *path) {
   std::lock_guard<std::timed_mutex> lock(pollLock);
   if (file) {
     fclose(file);
-    file = NULL;
+    file = nullptr;
   }
   if (path && *path) {
     file = fopen(path, "w");
@@ -402,7 +402,7 @@ extern "C" void PortLogSetFile(const char *path) {
       WriteFile(early->data(), early->size());
   }
   delete early;
-  early = NULL;
+  early = nullptr;
 }
 
 extern "C" unsigned long PortLogDropped(void) {

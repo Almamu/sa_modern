@@ -7,7 +7,7 @@
 #include "../../../baworld.h"
 #include <string.h>
 
-typedef struct _rpOpenGLLightData _rpOpenGLLightData;
+using _rpOpenGLLightData = struct _rpOpenGLLightData;
 
 struct _rpOpenGLLightData {
   RwReal softSpotExponent;
@@ -94,7 +94,7 @@ static int openglLightGetIndex(const RpLight *light) {
 }
 
 void _rwOpenGLLightEnableIndex(RwUInt32 index, RwBool enable) {
-  if (index >= openglLightsMaxLights || openglLightStatus == NULL)
+  if (index >= openglLightsMaxLights || openglLightStatus == nullptr)
     return;
 
   if (enable && !openglLightStatus[index]) {
@@ -155,7 +155,7 @@ RwBool _rwOpenGLLightsOpen() {
   openglLightStatus =
       (RwBool *)RwMalloc(sizeof(RwBool) * openglLightsMaxLights,
                          rwID_WORLDPIPEMODULE | rwMEMHINTDUR_GLOBAL);
-  if (NULL == openglLightStatus) {
+  if (nullptr == openglLightStatus) {
     return FALSE;
   }
 
@@ -175,7 +175,7 @@ RwBool _rwOpenGLLightsOpen() {
 }
 
 RwBool _rwOpenGLLightsClose() {
-  if (NULL != openglLightStatus) {
+  if (nullptr != openglLightStatus) {
     RwUInt32 idx;
 
     for (idx = 0; idx < openglLightsMaxLights; idx++) {
@@ -186,7 +186,7 @@ RwBool _rwOpenGLLightsClose() {
     }
 
     RwFree(openglLightStatus);
-    openglLightStatus = NULL;
+    openglLightStatus = nullptr;
   }
 
   return TRUE;
@@ -565,7 +565,7 @@ RwReal RpOpenGLLightGetSoftSpotExponent(const void *const voidLight) {
 
 static void *openglLightConstructor(void *object, RwInt32 offsetInObject,
                                     RwInt32 sizeInObject) {
-  if (NULL != object) {
+  if (nullptr != object) {
     _rpOpenGLLightData *lightData;
 
     lightData = RPOPENGLLIGHTDATA(object);
@@ -581,12 +581,12 @@ static void *openglLightConstructor(void *object, RwInt32 offsetInObject,
     return object;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 static void *openglLightCopy(void *dstObject, const void *srcObject,
                              RwInt32 offsetInObject, RwInt32 sizeInObject) {
-  if ((NULL != dstObject) && (NULL != srcObject)) {
+  if ((nullptr != dstObject) && (nullptr != srcObject)) {
     const _rpOpenGLLightData *srcLightData;
 
     _rpOpenGLLightData *dstLightData;
@@ -600,14 +600,14 @@ static void *openglLightCopy(void *dstObject, const void *srcObject,
     return dstObject;
   }
 
-  return NULL;
+  return nullptr;
 }
 
 static void *openglLightDestructor(void *object, RwInt32 offsetInObject,
                                    RwInt32 sizeInObject) {
   // PC: the light's index goes back (D3D9lights.c's _rpD3D9LightDestructor;
   // every one when the last goes)
-  if (NULL != object) {
+  if (nullptr != object) {
     _rpOpenGLLightData *lightData = RPOPENGLLIGHTDATA(object);
 
     if (lightData->index >= 0) {
