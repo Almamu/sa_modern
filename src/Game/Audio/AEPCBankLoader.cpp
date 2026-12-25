@@ -328,7 +328,7 @@ void *CAEMP3BankLoader::GetSoundBuffer(UInt16 SoundID, Int16 BankSlotID,
 
   // a bank's sound IDs are below its slot's table size
   if (SoundID >= SFX_BANK_MAX_SOUNDS)
-    return NULL;
+    return nullptr;
 
   if (Bank == -1 ||
       (m_pBankSlotData[BankSlotID].NumSounds != -1 &&
