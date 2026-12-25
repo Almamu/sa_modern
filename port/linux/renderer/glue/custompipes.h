@@ -55,3 +55,13 @@ void PortPipeSetSpecular(const RwV3d *direction,
                          RwReal materialSpecular, RwReal power,
                          RwReal lightAmbient, RwReal lightDiffuse);
 void PortPipeResetSpecular();
+
+// PS2 Visuals (#5791): one of the PS2's car effect passes after the mesh
+// (src/Game/Pipes/VehicleShinePS2.h's VehicleShinePS2Pass: its texture, kind,
+// rows and colour), unlit and untextured but for the pass's texture, added to
+// the frame (blend ONE, ONE), fogged to black and not writing depth; the
+// render states and the lighting are put back after it
+void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
+                              RwTexture *texture, RwBool specular,
+                              const RwReal *u, const RwReal *v, const RwReal *w,
+                              RwReal colour);

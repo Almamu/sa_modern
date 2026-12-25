@@ -850,6 +850,27 @@ RpAtomic *CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
   pAtomic->pipeline = ObjPipeline;
   return pAtomic;
 }
+// what PS2 Visuals' car shine reads (src/Game/Pipes/VehicleShinePS2.cpp,
+// #5791): the null device registers no env map or specular map plugin, so no
+// material has either, and nothing draws the passes
+RwTexture *CCustomCarEnvMapPipeline::GetFxEnvTexture(RpMaterial *) {
+  return NULL;
+}
+float CCustomCarEnvMapPipeline::GetFxEnvShininess(RpMaterial *) { return 0.0f; }
+float CCustomCarEnvMapPipeline::GetFxEnvScaleX(RpMaterial *) { return 0.0f; }
+float CCustomCarEnvMapPipeline::GetFxEnvScaleY(RpMaterial *) { return 0.0f; }
+float CCustomCarEnvMapPipeline::GetFxEnvTransSclX(RpMaterial *) { return 0.0f; }
+float CCustomCarEnvMapPipeline::GetFxEnvTransSclY(RpMaterial *) { return 0.0f; }
+RwTexture *CCustomCarEnvMapPipeline::GetFxSpecTexture(RpMaterial *) {
+  return NULL;
+}
+float CCustomCarEnvMapPipeline::GetFxSpecSpecularity(RpMaterial *) {
+  return 0.0f;
+}
+CustomEnvMapPipeAtomicData *
+CCustomCarEnvMapPipeline::AllocEnvMapPipeAtomicData(RpAtomic *) {
+  return NULL;
+}
 
 // CustomCarEnvMapPipeline.cpp is where PC's file has it (docs/linux-port.md):
 // the horizon is drawn with the renderer

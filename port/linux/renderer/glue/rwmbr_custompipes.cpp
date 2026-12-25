@@ -212,3 +212,54 @@ void PortPipeSetSpecular(const RwV3d *direction,
 }
 
 void PortPipeResetSpecular() { emu_PCResetSpecular(); }
+
+void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
+                              RwTexture *texture, RwBool specular,
+                              const RwReal *u, const RwReal *v, const RwReal *w,
+                              RwReal colour) {
+  RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
+  RQTexture *tex = raster ? RASTEREXTFROMRASTER(raster)->tex : nullptr;
+  RxOpenGLMeshInstanceData *instanceData = GetMesh(repEntry, mesh);
+
+  if (tex == nullptr || instanceData->material == nullptr)
+    return;
+
+  void *vertexAlpha, *srcBlend, *destBlend, *zWrite, *fogColour, *baseRaster;
+  RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE, &vertexAlpha);
+  RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
+  RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
+  RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
+  RwRenderStateGet(rwRENDERSTATEFOGCOLOR, &fogColour);
+  RwRenderStateGet(rwRENDERSTATETEXTURERASTER, &baseRaster);
+
+  // unlit and untextured: the pass's shader takes only its own texture and
+  // colour (RQES2ShaderBuilder.cpp's PS2SHINE lines)
+  const RwBool lit = _rwOpenGLLightingEnabled;
+  if (lit) {
+    emu_glDisable(GL_LIGHTING);
+    _rwOpenGLLightingEnabled = FALSE;
+  }
+  emu_PCSetMaterialColor(nullptr);
+  emu_glColor4fv(_rwOpenGLOpaqueBlack);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, nullptr);
+
+  emu_PS2SetShinePass(tex, specular ? GL_TRUE : GL_FALSE, u, v, w, colour);
+  instanceData->DrawStored();
+  emu_PS2ResetShinePass();
+
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, vertexAlpha);
+  RwRenderStateSet(rwRENDERSTATESRCBLEND, srcBlend);
+  RwRenderStateSet(rwRENDERSTATEDESTBLEND, destBlend);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, zWrite);
+  RwRenderStateSet(rwRENDERSTATEFOGCOLOR, fogColour);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, baseRaster);
+  if (lit) {
+    emu_glEnable(GL_LIGHTING);
+    _rwOpenGLLightingEnabled = TRUE;
+  }
+}

@@ -11,6 +11,8 @@
 //  - one more directional light with D3D9's specular (D3DRS_SPECULARENABLE, a
 //  viewer at infinity), and that light's
 //    ambient and diffuse (SHADERFLAG_PCSPECULAR).
+//  - PS2 Visuals' car effect passes (#5791, SHADERFLAG_PS2SHINE: both env map
+//  bits), which reuse the env map's uniforms.
 // The shader lines are RQES2ShaderBuilder.cpp's, under the same flags;
 // EmuShader::Select (ImplShader.cpp) sets the uniforms from here.
 #include "../rq/RQShader.h"
@@ -57,6 +59,30 @@ void emu_PCSetEnvMap(void *texture, GLboolean fromTexCoord1, const float *u,
 void emu_PCSetStageOp(int op) { envCombine[3] = (float)op; }
 
 void emu_PCResetEnvMap() { curShaderStateFlags &= ~SHADERFLAG_PCENVMAPS; }
+
+// PS2 Visuals (#5791): the PS2's car effect pass in the env map's uniforms:
+// PCEnvU, PCEnvV and PCEnvW the pass's rows (src/Game/Pipes/VehicleShinePS2.h),
+// PCEnvCombine its colour and kind (RQES2ShaderBuilder.cpp's PS2SHINE lines)
+void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
+                         const float *v, const float *w, float colour) {
+  curShaderStateFlags |= SHADERFLAG_PS2SHINE;
+
+  RQTexture *tex = (RQTexture *)texture;
+  tex->Select(1);
+  tex->SetWrap(WM_Repeat, WM_Repeat);
+
+  for (int i = 0; i < 4; i++) {
+    envU[i] = u[i];
+    envV[i] = v[i];
+    envW[i] = w[i];
+  }
+  envCombine[0] = colour;
+  envCombine[1] = specular ? 1.0f : 0.0f;
+  envCombine[2] = 0.0f;
+  envCombine[3] = 0.0f;
+}
+
+void emu_PS2ResetShinePass() { curShaderStateFlags &= ~SHADERFLAG_PS2SHINE; }
 
 void emu_PCSetSpecular(const float *directionToLight, const float *color,
                        float lightAmbient, float lightDiffuse, float power) {

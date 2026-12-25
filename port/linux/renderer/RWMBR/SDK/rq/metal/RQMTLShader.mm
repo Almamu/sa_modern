@@ -156,6 +156,13 @@ std::vector<unsigned> ReachableFlags() {
       SHADERFLAG_VERTEXCOLOR, SHADERFLAG_COLORMATERIAL,
       SHADERFLAG_COLORMATERIAL | SHADERFLAG_COLORMATERIALAMBIENT};
   std::vector<unsigned> out;
+  // PS2 Visuals' car effect passes (#5791, SHADERFLAG_PS2SHINE): unlit and
+  // untextured with the global colour, under the alpha test or not, fog or not
+  for (unsigned alpha = 0; alpha <= SHADERFLAG_ALPHATEST;
+       alpha += SHADERFLAG_ALPHATEST) {
+    for (unsigned fog = 0; fog <= SHADERFLAG_FOG; fog += SHADERFLAG_FOG)
+      out.push_back(SHADERFLAG_PS2SHINE | SHADERFLAG_VERTEXCOLOR | alpha | fog);
+  }
   for (unsigned lights = 0; lights <= SHADERFLAG_DIRLIGHTMAX; lights++) {
     for (unsigned p = 0; p < sizeof(pipelines) / sizeof(pipelines[0]); p++) {
       for (unsigned texture = 0; texture <= SHADERFLAG_TEXTURE;
