@@ -86,8 +86,8 @@ RwUInt8 *OpenGLRasterPixelsToRGBA(RwRaster *raster, const RwUInt8 *pixels,
   RwRGBA *out = (RwRGBA *)rgba;
   RwInt32 x, y;
 
-  if (rgba == NULL) {
-    return NULL;
+  if (rgba == nullptr) {
+    return nullptr;
   }
 
   for (y = 0; y < height; y++) {
@@ -97,12 +97,12 @@ RwUInt8 *OpenGLRasterPixelsToRGBA(RwRaster *raster, const RwUInt8 *pixels,
       if (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) {
         const RwRGBA *palette = (const RwRGBA *)raster->palette;
 
-        if (palette != NULL) {
+        if (palette != nullptr) {
           *out = palette[row[x]];
         } else {
           out->red = out->green = out->blue = row[x];
         }
-        if (palette == NULL ||
+        if (palette == nullptr ||
             (format & rwRASTERFORMATPIXELFORMATMASK) == rwRASTERFORMAT888) {
           out->alpha = 0xff;
         }
@@ -184,7 +184,7 @@ static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster,
                                                    RwBool allocatePalette) {
 
   if (allocatePixels) {
-    if (raster->cpPixels == NULL) {
+    if (raster->cpPixels == nullptr) {
       if ((raster->cType & rwRASTERTYPEMASK) == rwRASTERTYPENORMAL) {
         raster->cpPixels =
             (RwUInt8 *)RwDriverMalloc(_rwOpenGLNextPowerOf2(raster->width) * 4 *
@@ -194,7 +194,7 @@ static RwBool OpenGLRasterAllocatePixelsAndPalette(RwRaster *raster,
             (RwUInt8 *)RwDriverMalloc(raster->stride * raster->height);
       }
 
-      if (raster->cpPixels == NULL) {
+      if (raster->cpPixels == nullptr) {
         RWERROR((E_RW_NOMEM, raster->stride * raster->height));
         return FALSE;
       }
@@ -211,14 +211,14 @@ RwDevice *_rwDeviceGetHandle() {
                                   1.0f,
                                   _rwOpenGLSetRenderState,
                                   _rwOpenGLGetRenderState,
-                                  NULL,
-                                  NULL,
-                                  NULL,
-                                  NULL,
-                                  NULL,
-                                  NULL,
-                                  NULL,
-                                  NULL};
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr,
+                                  nullptr};
 
   return &OpenGLDevice;
 }
@@ -361,7 +361,7 @@ RwBool _rwOpenGLCameraBeginUpdate(void *out, void *cam, RwInt32 in) {
 RwBool _rwOpenGLCameraEndUpdate(void *out, void *cameraIn, RwInt32 in) {
   RwCamera *camera = (RwCamera *)cameraIn;
 
-  dgGGlobals.curCamera = NULL;
+  dgGGlobals.curCamera = nullptr;
 
   RQRenderTarget::Select(oldTarget, false);
 
@@ -495,7 +495,7 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode) {
     if ((!raster->cpPixels) && (mipLevel == 0)) {
       _rwGlRasterExt *rasParentExt = RASTEREXTFROMRASTER(rasterParent);
 
-      if (rasterParent->cpPixels == NULL) {
+      if (rasterParent->cpPixels == nullptr) {
         RwInt32 y;
         RwUInt8 *dstPixels;
 
@@ -559,20 +559,20 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode) {
     // lock of level 0 returns; for another level it's set aside until the
     // unlock (Android's lock returned level 0's pixels at level 0's size for
     // any level)
-    if ((raster->parent == raster) && (raster->cpPixels != NULL) &&
+    if ((raster->parent == raster) && (raster->cpPixels != nullptr) &&
         (mipLevel != 0) &&
         !(raster->privateFlags &
           (rwRASTERPIXELLOCKEDREAD | rwRASTERPIXELLOCKEDWRITE)) &&
-        (RASTEREXTFROMRASTER(raster)->keptPixels == NULL)) {
+        (RASTEREXTFROMRASTER(raster)->keptPixels == nullptr)) {
       RASTEREXTFROMRASTER(raster)->keptPixels = raster->cpPixels;
-      raster->cpPixels = NULL;
+      raster->cpPixels = nullptr;
     }
 
     if (raster->parent == raster) {
       RASTEREXTFROMRASTER(raster)->lockedMipLevel = mipLevel;
     }
 
-    if ((raster->parent == raster) && (raster->cpPixels == NULL)) {
+    if ((raster->parent == raster) && (raster->cpPixels == nullptr)) {
       RwRasterFormat format;
       RwInt32 bytesPerPixel;
 
@@ -620,7 +620,7 @@ RwBool _rwOpenGLRasterLock(void *pPixels, void *rasterIn, RwInt32 accessMode) {
       }
     }
 
-    if (raster->cpPixels == NULL) {
+    if (raster->cpPixels == nullptr) {
       return TRUE;
     }
 
@@ -657,7 +657,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
 
   switch (raster->cType & rwRASTERTYPEMASK) {
   case rwRASTERTYPECAMERA:
-    if ((rasterParent->cpPixels != NULL) && (raster->cpPixels != NULL)) {
+    if ((rasterParent->cpPixels != nullptr) && (raster->cpPixels != nullptr)) {
       _rwGlRasterExt *rasParentExt = RASTEREXTFROMRASTER(rasterParent);
 
       emu_glViewport(0, 0, rasterParent->width, rasterParent->height);
@@ -674,12 +674,12 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
       emu_glLoadIdentity();
 
       if (raster != rasterParent) {
-        raster->cpPixels = NULL;
+        raster->cpPixels = nullptr;
       }
 
       if (--rasParentExt->lockRefCount == 0) {
         RwDriverFree(rasterParent->cpPixels);
-        rasterParent->cpPixels = NULL;
+        rasterParent->cpPixels = nullptr;
       }
 
       raster->privateFlags &=
@@ -690,7 +690,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
   case rwRASTERTYPENORMAL:
   case rwRASTERTYPETEXTURE:
   case rwRASTERTYPECAMERATEXTURE:
-    if ((raster->parent == raster) && (raster->cpPixels != NULL)) {
+    if ((raster->parent == raster) && (raster->cpPixels != nullptr)) {
       _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
 
       // PC: D3D9's unlock (_rwD3D9RasterUnlock): the locked level's pixels, in
@@ -713,11 +713,11 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
             OpenGLRasterPixelsToRGBA(raster, raster->cpPixels, raster->width,
                                      raster->height, raster->stride);
 
-        if ((rasExt->tex == NULL) || (rasExt->tex->GetFormat() != f) ||
+        if ((rasExt->tex == nullptr) || (rasExt->tex->GetFormat() != f) ||
             (rasExt->tex->GetWidth() != (unsigned int)raster->originalWidth) ||
             (rasExt->tex->GetHeight() !=
              (unsigned int)raster->originalHeight)) {
-          if ((rasExt->tex != NULL) && (rasExt->rt == NULL)) {
+          if ((rasExt->tex != nullptr) && (rasExt->rt == nullptr)) {
             RQTexture::Delete(rasExt->tex);
           }
           rasExt->tex = RQTexture::Create(f, raster->originalWidth,
@@ -725,7 +725,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
           rasExt->tex->SetWrap(WM_Repeat, WM_Repeat);
         }
 
-        if (rgba != NULL) {
+        if (rgba != nullptr) {
           rasExt->tex->UploadMip(level, rgba);
 
           if (makeMips && level == 0) {
@@ -740,7 +740,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
               RwUInt8 *next =
                   (RwUInt8 *)malloc((size_t)nextWidth * nextHeight * 4);
 
-              if (next == NULL) {
+              if (next == nullptr) {
                 break;
               }
               OpenGLMakeMipRGBA(next, cur, curWidth, curHeight, nextWidth,
@@ -769,7 +769,7 @@ RwBool _rwOpenGLRasterUnlock(void *inOut, void *ras, RwInt32 flags) {
           !(raster->privateFlags & rwRASTERMAINTAINCPU)) {
         RwDriverFree(raster->cpPixels);
         raster->cpPixels = rasExt->keptPixels;
-        rasExt->keptPixels = NULL;
+        rasExt->keptPixels = nullptr;
       }
       rasExt->lockedMipLevel = 0;
 
@@ -813,7 +813,7 @@ RwBool _rwOpenGLRasterLockPalette(void *pPalette, void *rasterIn,
 
   if (!(RwRasterGetFormat(raster) &
         (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) ||
-      raster->palette == NULL) {
+      raster->palette == nullptr) {
     return FALSE;
   }
 
@@ -996,9 +996,9 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags) {
 
   format = (RwRasterFormat)RwRasterGetFormat(raster);
 
-  rasExt->rt = NULL;
-  raster->cpPixels = NULL;
-  rasExt->tex = NULL;
+  rasExt->rt = nullptr;
+  raster->cpPixels = nullptr;
+  rasExt->tex = nullptr;
   rasExt->dxtFormat = 0;
   rasExt->cube = 0;
   // PC: D3D9's raster alpha (_rwD3D9PixelFormatInfo's, from the format a raster
@@ -1020,7 +1020,7 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags) {
   rasExt->filterMode = rwFILTERNAFILTERMODE;
   rasExt->lockRefCount = 0;
   rasExt->lockedMipLevel = 0;
-  rasExt->keptPixels = NULL;
+  rasExt->keptPixels = nullptr;
 
   if ((raster->width != 0) && (raster->height != 0)) {
     switch (raster->cType) {
@@ -1056,9 +1056,9 @@ RwBool _rwOpenGLRasterCreate(void *inOut, void *ras, RwInt32 flags) {
 
       if (format & (rwRASTERFORMATPAL4 | rwRASTERFORMATPAL8)) {
         raster->stride = raster->width;
-        if (raster->palette == NULL) {
+        if (raster->palette == nullptr) {
           raster->palette = (RwUInt8 *)RwDriverMalloc(256 * sizeof(RwRGBA));
-          if (raster->palette == NULL) {
+          if (raster->palette == nullptr) {
             RWERROR((E_RW_NOMEM, 256 * sizeof(RwRGBA)));
             return FALSE;
           }
@@ -1099,14 +1099,14 @@ RwBool _rwOpenGLRasterDestroy(void *inOut, void *ras, RwInt32 flags) {
 
   _rwOpenGLGetRenderState(rwRENDERSTATETEXTURERASTER, &boundRaster);
   if (boundRaster == raster) {
-    _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, NULL);
+    _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, nullptr);
   }
 
-  if ((raster->cType == rwRASTERTYPECAMERATEXTURE) && (rasExt->rt != NULL)) {
+  if ((raster->cType == rwRASTERTYPECAMERATEXTURE) && (rasExt->rt != nullptr)) {
     RQRenderTarget::Delete(rasExt->rt);
-  } else if (rasExt->tex != NULL) {
+  } else if (rasExt->tex != nullptr) {
     RQTexture::Delete(rasExt->tex);
-    rasExt->tex = NULL;
+    rasExt->tex = nullptr;
   }
 
   if (raster->parent == raster) {

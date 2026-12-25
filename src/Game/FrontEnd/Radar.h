@@ -346,13 +346,13 @@ public:
                                     bool8 bFriend);
   static int32 SetCoordBlip(eBlipType BlpType, CVector vecPosition,
                             UInt32 nColour, eBlipDisplay DispFlag,
-                            Char *pScriptName);
+                            const Char *pScriptName);
   static int32 SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
                                       UInt32 nColour, eBlipDisplay DispFlag,
-                                      Char *pScriptName);
+                                      const Char *pScriptName);
   static int32 SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
                              UInt32 nColour, eBlipDisplay DispFlag,
-                             Char *pScriptName);
+                             const Char *pScriptName);
   static void ClearBlipForEntity(eBlipType BlpType, Int32 IndexInPool);
   static void ClearBlip(int32 nIndex);
   static void ChangeBlipColour(int32 nIndex, UInt32 nNewColour);

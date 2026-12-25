@@ -422,9 +422,9 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                   (void *)RWRGBALONG(CTimeCycle::GetFogRed(),
-                                      CTimeCycle::GetFogGreen(),
-                                      CTimeCycle::GetFogBlue(), 255));
+                   (void *)(uintptr_t)RWRGBALONG(
+                       CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
+                       CTimeCycle::GetFogBlue(), 255));
 
   CRenderer::RenderEverythingBarRoads();
   CRenderer::RenderAlphaEdges(); // #5749: no sorted list follows here
@@ -492,8 +492,8 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   return camera;
 }
 
-char *GetLevelSplashScreen(int32 level) {
-  static char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
+const char *GetLevelSplashScreen(int32 level) {
+  static const char *splashScreens[4] = {NULL, "splash1", "splash2", "splash3"};
 
   return splashScreens[level];
 }

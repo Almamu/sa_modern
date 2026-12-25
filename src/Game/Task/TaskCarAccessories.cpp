@@ -133,7 +133,9 @@ bool CTaskComplexGoToCarDoorAndStandStill::MakeAbortable(CPed *pPed,
       (pEvent->GetEventType() == CEventTypes::EVENT_IN_WATER ||
        pEvent->GetEventType() == CEventTypes::EVENT_IN_AIR))
     return false;
-  return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
+  // with no subtask there is nothing to abort (PC dereferenced it)
+  return m_pSubTask == NULL ||
+         m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
 }
 
 bool CTaskComplexGoToCarDoorAndStandStill::IsVehicleInRange(
@@ -581,10 +583,9 @@ bool CTaskSimpleCarOpenDoorFromOutside::ProcessPed(CPed *pPed) {
     m_fDoorStartRatio =
         m_pTargetVehicle->GetDooorAngleOpenRatio((uint32)m_iTargetDoor);
     StartAnim(pPed);
-    // PC tests pPed, where Android doesn't
-    if (m_pTargetVehicle && m_pTargetVehicle->pDriver &&
-        m_pTargetVehicle->pDriver->IsPlayer() && m_bQuitAfterOpeningDoor &&
-        pPed && pPed->GetPedType() == PEDTYPE_COP) {
+    // PC tests pPed, where Android doesn't (m_pTargetVehicle is tested above)
+    if (m_pTargetVehicle->pDriver && m_pTargetVehicle->pDriver->IsPlayer() &&
+        m_bQuitAfterOpeningDoor && pPed && pPed->GetPedType() == PEDTYPE_COP) {
       m_pTargetVehicle->pDriver->m_nPedFlags.bCanExitCar = false;
       m_bHasSetCanPlayerExitCarFlag = true;
     }
@@ -599,6 +600,7 @@ bool CTaskSimpleCarOpenDoorFromOutside::ProcessPed(CPed *pPed) {
       m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
     eDoors DoorId;
     switch (m_iTargetDoor) {
+    default: // no other door comes here
     case CAR_DOOR_LF:
       DoorId = FRONT_LEFT_DOOR;
       break;
@@ -633,6 +635,7 @@ bool CTaskSimpleCarOpenDoorFromOutside::SetPedPosition(CPed *pPed) {
 void CTaskSimpleCarOpenDoorFromOutside::ComputeAnimID(int &animGroup,
                                                       int &animID) const {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
     animID = ANIM_VEH_OPEN_OUTSIDE_FRONT_LHS;
     break;
@@ -897,6 +900,7 @@ bool CTaskSimpleCarCloseDoorFromInside::SetPedPosition(CPed *pPed) {
 void CTaskSimpleCarCloseDoorFromInside::ComputeAnimID(int &animGroupId,
                                                       int &animId) const {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
     animId = ANIM_VEH_CLOSE_INSIDE_FRONT_LHS;
     break;
@@ -1014,16 +1018,9 @@ void CTaskSimpleCarCloseDoorFromOutside::StartAnim(const CPed *pPed) {
   m_pTargetVehicle->m_vecTurnSpeed +=
       CVector(CAR_CLOSE_DOOR_NUDGE, CAR_CLOSE_DOOR_NUDGE, CAR_CLOSE_DOOR_NUDGE);
   if (pPed->IsPlayer()) {
-    CPad *pPad;
-    switch (pPed->GetPedType()) {
-    case PEDTYPE_PLAYER1:
-      pPad = CPad::GetPad(0);
-      break;
-    case PEDTYPE_PLAYER2:
-      pPad = CPad::GetPad(1);
-      break;
-    }
-    // no default: Android sets pPad to NULL, and PC reads an unset stack slot
+    // a player is PEDTYPE_PLAYER1 or PEDTYPE_PLAYER2
+    CPad *pPad = pPed->GetPedType() == PEDTYPE_PLAYER2 ? CPad::GetPad(1)
+                                                       : CPad::GetPad(0);
     // PC clears it here, after picking the pad, and tests >= 225, not > 224
     bEngineOnFire = false;
     if (m_pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
@@ -1066,6 +1063,7 @@ void CTaskSimpleCarCloseDoorFromOutside::StartAnim(const CPed *pPed) {
 void CTaskSimpleCarCloseDoorFromOutside::ComputeAnimID(int &animGroupId,
                                                        int &animId) {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
     animId = ANIM_VEH_CLOSE_OUTSIDE_FRONT_LHS;
     break;
@@ -1165,6 +1163,7 @@ void CTaskSimpleCarGetIn::StartAnim(const CPed *pPed) {
   int animGroup;
   int animID;
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
     animID = ANIM_VEH_GETIN_FRONT_LHS;
     break;
@@ -1756,6 +1755,7 @@ void CTaskSimpleCarGetOut::ComputeAnimID(int &animGroupId, int &animId) {
   }
   if (m_bIsUpsideDown) {
     switch (m_iTargetDoor) {
+    default: // no other door comes here
     case CAR_DOOR_LF:
     case CAR_DOOR_LR:
       animId = ANIM_STD_CRAWLOUT_LHS;
@@ -1769,6 +1769,7 @@ void CTaskSimpleCarGetOut::ComputeAnimID(int &animGroupId, int &animId) {
     return;
   }
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
     animId = ANIM_VEH_GETOUT_FRONT_LHS;
     break;
@@ -1939,6 +1940,7 @@ bool CTaskSimpleCarJumpOut::SetPedPosition(CPed *pPed) {
 
 void CTaskSimpleCarJumpOut::ComputeAnimID(int &animGroupId, int &animId) {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
   case CAR_DOOR_LR:
     animId = ANIM_VEH_JUMPOUT_LHS;
@@ -2224,7 +2226,7 @@ bool CTaskSimpleCarSlowDragPedOut::ProcessPed(CPed *pPed) {
     return true;
   if (!m_pAnim) {
     StartAnim(pPed);
-    if (m_pTargetVehicle) {
+    { // m_pTargetVehicle is tested above
       CPed *pTargetPed;
       if (m_iTargetDoor == CAR_DOOR_LF)
         pTargetPed = m_pTargetVehicle->pDriver;
@@ -2260,6 +2262,7 @@ bool CTaskSimpleCarSlowDragPedOut::SetPedPosition(CPed *pPed) {
 void CTaskSimpleCarSlowDragPedOut::ComputeAnimID(int &animGroup,
                                                  int &animID) const {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
   case CAR_DOOR_LR:
     animID = ANIM_VEH_PULLOUT_LHS;
@@ -2407,6 +2410,7 @@ bool CTaskSimpleCarSlowBeDraggedOut::SetPedPosition(CPed *pPed) {
 void CTaskSimpleCarSlowBeDraggedOut::ComputeAnimID(int &animGroup,
                                                    int &animID) const {
   switch (m_iTargetDoor) {
+  default: // no other door comes here
   case CAR_DOOR_LF:
   case CAR_DOOR_LR:
     animID = ANIM_VEH_JACKED_LHS;
@@ -2597,8 +2601,9 @@ CTask *CTaskComplexCarSlowBeDraggedOut::CreateFirstSubTask(CPed *pPed) {
   if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle) {
     // Fix from SilentPatch (MIT, by Silent): a wreck's status stays
     // STATUS_WRECKED (CVehicle::RemoveDriver)
-    if (m_pTargetVehicle == NULL ||
-        m_pTargetVehicle->GetStatus() != STATUS_WRECKED)
+    // (and with no target vehicle, which PrepareVehicleForPedExit reads, there
+    // is nothing to prepare: PC dereferenced it)
+    if (m_pTargetVehicle && m_pTargetVehicle->GetStatus() != STATUS_WRECKED)
       PrepareVehicleForPedExit(pPed);
     PreparePedForVehicleExit(pPed);
     CreateTaskUtilityLineUpPedWithCar(pPed);
@@ -2735,22 +2740,18 @@ CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateNextSubTask(CPed *pPed) {
 CTask *
 CTaskComplexCarSlowBeDraggedOutAndStandUp::CreateFirstSubTask(CPed *pPed) {
   // the ped first: PC compares cmp esi, eax
+  // the ped is in its vehicle: m_pMyVehicle is set
   if (pPed == FindPlayerPed(0)) {
-    if (pPed->m_pMyVehicle)
-      pPed->m_pMyVehicle->m_VehicleAudioEntity
-          .PlayerAboutToExitVehicleAsDriver();
+    pPed->m_pMyVehicle->m_VehicleAudioEntity.PlayerAboutToExitVehicleAsDriver();
   } else {
     if (pPed->m_pMyVehicle->pDriver == pPed)
       pPed->SetRadioStation();
   }
-  if ((pPed->m_pMyVehicle &&
-       pPed->m_pMyVehicle->pHandling->AnimGroup + ANIM_VEH_STD ==
-           ANIM_VEH_COACH) ||
-      (pPed->m_pMyVehicle &&
-       pPed->m_pMyVehicle->pHandling->AnimGroup + ANIM_VEH_STD ==
-           ANIM_VEH_TANK))
+  if (pPed->m_pMyVehicle->pHandling->AnimGroup + ANIM_VEH_STD ==
+          ANIM_VEH_COACH ||
+      pPed->m_pMyVehicle->pHandling->AnimGroup + ANIM_VEH_STD == ANIM_VEH_TANK)
     return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
-  else if (pPed->m_pMyVehicle && m_iTargetDoor == CAR_DOOR_RF &&
+  else if (m_iTargetDoor == CAR_DOOR_RF &&
            pPed->m_pMyVehicle->pHandling->AnimGroup + ANIM_VEH_STD ==
                ANIM_VEH_BUS)
     return CreateSubTask(CTaskTypes::TASK_COMPLEX_LEAVE_CAR, pPed);
@@ -3064,7 +3065,9 @@ CTask *CTaskComplexGoToBoatSteeringWheel::ControlSubTask(CPed *pPed) {
   else {
     CTaskComplexGoToPointAndStandStill *p =
         (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
-    if (p->GetSubTask() &&
+    // ComputeTargetPos reads the boat, whose reference may have been cleared
+    // (PC dereferenced it)
+    if (m_pTargetVehicle && p->GetSubTask() &&
         p->GetSubTask()->GetTaskType() != CTaskTypes::TASK_SIMPLE_STAND_STILL) {
       CVector vDiff;
       ComputeTargetPos();

@@ -490,8 +490,6 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY,
   Int32 Index;
   bool bWaterInInterior;
 
-  // anything else than the four kinds walks the list from wherever Index is, as
-  // in the original
   switch (Value >> QUADSTRIS_TYPE_SHIFT) {
   case QUADSTRIS_EMPTY:
     return;
@@ -515,7 +513,7 @@ void CWaterLevel::MarkQuadsAndPolysToBeRendered(Int32 BlockX, Int32 BlockY,
       }
     }
     return;
-  case QUADSTRIS_INDEX:
+  default: // QUADSTRIS_INDEX: a UInt16 >> 14 is one of the four kinds
     Index = Value & QUADSTRIS_INDEX_MASK;
     break;
   }
@@ -668,6 +666,8 @@ void CWaterLevel::AddWaterLevelQuad(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2,
                    ? (VY(0) < VY(1) ? VY(0) : VY(1))
                    : (VY(2) < VY(3) ? VY(2) : VY(3));
 
+  // water.dat's quads are rectangles: two corners at the lowest Y, two not
+  // NOLINTBEGIN(clang-analyzer-security.ArrayBound)
   for (Int32 C = 0; C < 4; C++) {
     if (m_aVertices[Vtces[C]].m_Y == MinY) {
       Indices[OfMin] = Vtces[C];
@@ -677,6 +677,7 @@ void CWaterLevel::AddWaterLevelQuad(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2,
       OfMax++;
     }
   }
+  // NOLINTEND(clang-analyzer-security.ArrayBound)
 
   if (m_aVertices[Indices[0]].m_X > m_aVertices[Indices[1]].m_X) {
     Int16 Temp = Indices[0];
@@ -839,8 +840,6 @@ bool CWaterLevel::GetWaterLevelNoWaves(float x, float y, float z,
   UInt16 Value = m_QuadsAndTrianglesInEachBlock[BlockX][BlockY];
   Int32 Index;
 
-  // as in MarkQuadsAndPolysToBeRendered, anything else than the four kinds
-  // would walk the list from wherever Index is
   switch (Value >> QUADSTRIS_TYPE_SHIFT) {
   case QUADSTRIS_EMPTY:
     return false;
@@ -854,7 +853,7 @@ bool CWaterLevel::GetWaterLevelNoWaves(float x, float y, float z,
                                     x, y, z, pWaterZ, pBigWaves, pSmallWaves))
       return true;
     return false;
-  case QUADSTRIS_INDEX:
+  default: // QUADSTRIS_INDEX, as above
     Index = Value & QUADSTRIS_INDEX_MASK;
     break;
   }
@@ -1430,7 +1429,8 @@ void CWaterLevel::RenderWater() {
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)nWaterTextureAddress);
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
+                   (void *)(intptr_t)nWaterTextureAddress);
 
   CurrentTextureShiftU += CTimer::GetTimeStep() * fTextureScrollSpeed *
                           m_CurrentFlowX * WATER_TEXTURE_SCALE;
@@ -3560,6 +3560,8 @@ CObject *CWaterLevel::CreateBeachToy(const CVector &pos, eBeachToy beachToy) {
   case BEACHTOY_BEACHTOWEL04:
     ModelIndex = MI_BEACHTOWEL04;
     bObjectStatic = true;
+    break;
+  default:
     break;
   }
 

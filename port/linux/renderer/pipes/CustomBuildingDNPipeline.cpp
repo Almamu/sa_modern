@@ -58,7 +58,7 @@ CCustomBuildingDNPipeline::~CCustomBuildingDNPipeline() {}
 void CCustomBuildingDNPipeline::DestroyPipe() {
   if (ObjPipeline) {
     RxPipelineDestroy(ObjPipeline);
-    ObjPipeline = NULL;
+    ObjPipeline = nullptr;
   }
 }
 
@@ -191,13 +191,13 @@ void *CCustomBuildingDNPipeline::pluginExtraVertColourDestructorCB(
   RwRGBA *pTable = DNGEOMNIGHTCOLTABLE(pGeom);
   if (pTable) {
     CMemoryMgr::Free(pTable);
-    DNGEOMNIGHTCOLTABLE(pGeom) = NULL;
+    DNGEOMNIGHTCOLTABLE(pGeom) = nullptr;
   }
 
   pTable = DNGEOMDAYCOLTABLE(pGeom);
   if (pTable) {
     CMemoryMgr::Free(pTable);
-    DNGEOMDAYCOLTABLE(pGeom) = NULL;
+    DNGEOMDAYCOLTABLE(pGeom) = nullptr;
   }
 
   return object;
@@ -225,7 +225,7 @@ RwInt32 CCustomBuildingDNPipeline::pluginExtraVertColourStreamGetSizeCB(
     const void *pData, RwInt32 offset, RwInt32 size) {
   RpGeometry *pGeom = (RpGeometry *)pData;
 
-  if (pGeom == NULL)
+  if (pGeom == nullptr)
     return 0;
 
   const uint32 uiSize =
@@ -284,7 +284,7 @@ RwRGBA *GetExtraColorPtr(RpGeometry *pGeom) {
 // the out-of-line copy (0x5D6EB0) its argument in eax
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial) {
   if (!pMaterial)
-    return NULL;
+    return nullptr;
 
   rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
@@ -318,7 +318,7 @@ void CCustomBuildingDNPipeline::SetFxEnvTexture(RpMaterial *pMaterial,
 RwTexture *CCustomBuildingDNPipeline::GetFxEnvTexture(RpMaterial *pMaterial) {
   CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(pMaterial);
   if (!pData)
-    return NULL;
+    return nullptr;
 
   return pData->pEnvTexture;
 }
@@ -413,7 +413,7 @@ CCustomBuildingDNPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 
   const RpMatFXMaterialFlags effects = RpMatFXMaterialGetEffects(pMaterial);
   if (effects == rpMATFXEFFECTENVMAP)
-    SetFxEnvTexture(pMaterial, NULL);
+    SetFxEnvTexture(pMaterial, nullptr);
 
   uint32 passMask = 0;
 
@@ -431,7 +431,7 @@ CCustomBuildingDNPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 RpAtomic *CCustomBuildingDNPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
+  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, nullptr);
   // PC D3D9: RpD3D9GeometrySetUsageFlags(pGeometry,
   // rpD3D9GEOMETRYUSAGE_DYNAMICPRELIT), a dynamic vertex buffer for the prelit
   // colours nvc changes; RWMBR's arrays have no such hint
@@ -445,7 +445,7 @@ RpAtomic *CCustomBuildingDNPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
 // of the atomics each frame, chosen by their address, or them all at once when
 // the balance moved further
 void nvc(RpAtomic *pAtomic, RwBool bForce) {
-  if (pAtomic == NULL ||
+  if (pAtomic == nullptr ||
       CCustomBuildingDNPipeline::ObjPipeline != pAtomic->pipeline)
     return;
 
@@ -487,7 +487,7 @@ RwBool CCustomBuildingDNPipeline::ExtraVertColourPluginAttach() {
   ms_extraVertColourPluginOffset = RpGeometryRegisterPlugin(
       sizeof(CDNGeomExtension), rwID_EXTRAVERTCOLOURPLUGIN,
       pluginExtraVertColourConstructorCB, pluginExtraVertColourDestructorCB,
-      NULL);
+      nullptr);
   if (ms_extraVertColourPluginOffset != -1) {
     if (RpGeometryRegisterPluginStream(
             rwID_EXTRAVERTCOLOURPLUGIN, pluginExtraVertColourStreamReadCB,

@@ -18,7 +18,7 @@
 
 FxManager_c g_fxMan;
 
-FxManager_c::FxManager_c() { m_emitterParticles = NULL; }
+FxManager_c::FxManager_c() { m_emitterParticles = nullptr; }
 
 FxManager_c::~FxManager_c() {}
 
@@ -43,7 +43,7 @@ void FxManager_c::Exit() {
 
   m_fxSystemBPList.RemoveAll();
 
-  m_emitterParticles = NULL;
+  m_emitterParticles = nullptr;
   m_emitterParticleList.RemoveAll();
 
   CTxdStore::RemoveTxdSlot(m_txdIndex);
@@ -128,7 +128,7 @@ void FxManager_c::Render(RwCamera *camPtr, bool8 doHeatHaze) {
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)0);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
 
   FxSystemBP_c *fxSysBPPtr;
 
@@ -177,7 +177,7 @@ bool8 FxManager_c::ShouldCreate(FxSystemBP_c *fxSysBPPtr, RwMatrix *offsetMat,
   if (fxSysBPPtr->m_boundingSphere) {
     RwMatrix *pCompositeMat = g_fxMan.FxRwMatrixCreate();
 
-    if (parentMat == NULL)
+    if (parentMat == nullptr)
       *pCompositeMat = *offsetMat;
     else
       RwMatrixMultiply(pCompositeMat, offsetMat, parentMat);
@@ -201,11 +201,11 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
                                         RwMatrix *offsetMat,
                                         RwMatrix *parentMat,
                                         bool8 forceCreation) {
-  if (fxSysBPPtr == NULL)
-    return NULL;
+  if (fxSysBPPtr == nullptr)
+    return nullptr;
 
   if (!ShouldCreate(fxSysBPPtr, offsetMat, parentMat, forceCreation))
-    return NULL;
+    return nullptr;
 
   FxSystem_c *fxSysPtr = new FxSystem_c;
   fxSysPtr->Init(fxSysBPPtr, offsetMat, parentMat);
@@ -225,8 +225,8 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
 FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
                                         RwV3d *offsetPos, RwMatrix *parentMat,
                                         bool8 forceCreation) {
-  if (fxSysBPPtr == NULL)
-    return NULL;
+  if (fxSysBPPtr == nullptr)
+    return nullptr;
 
   RwMatrix *pFxSysMat = g_fxMan.FxRwMatrixCreate();
 
@@ -238,7 +238,7 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
 
   if (!ShouldCreate(fxSysBPPtr, pFxSysMat, parentMat, forceCreation)) {
     g_fxMan.FxRwMatrixDestroy(pFxSysMat);
-    return NULL;
+    return nullptr;
   }
 
   FxSystem_c *fxSysPtr = new FxSystem_c;
@@ -324,7 +324,7 @@ FxSystemBP_c *FxManager_c::FindFxSystemBP(const char *name) {
   char txt[128];
   sprintf(txt, "Cannot Find Fx System Blueprint - %s", name);
 
-  return NULL;
+  return nullptr;
 }
 
 void FxManager_c::ReturnParticle(FxEmitterPrt_c *prtPtr) {
@@ -337,7 +337,7 @@ Particle_c *FxManager_c::GetParticle(int8 primType) {
     return (Particle_c *)m_emitterParticleList.RemoveHead();
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void FxManager_c::SetWindData(RwV3d *dir, float *strength) {

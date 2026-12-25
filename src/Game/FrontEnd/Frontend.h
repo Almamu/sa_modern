@@ -728,7 +728,7 @@ public:
   void DrawBackground();
   void CalculateMapLimits(float *pTop, float *pBottom, float *pLeft,
                           float *pRight);
-  void DrawWindow(const CRect &Rectangle, char *Header, uint8 FadedAmount,
+  void DrawWindow(const CRect &Rectangle, const char *Header, uint8 FadedAmount,
                   const CRGBA &colour, uint8 swirls, bool8 background);
   void DrawFrontEnd();
   void Process();
@@ -780,7 +780,7 @@ public:
   void DisplayNoCDScreen();
   void SetHelperText(int helper_type);
   void ResetHelperText();
-  void DisplayHelperText(char *passedHelper);
+  void DisplayHelperText(const char *passedHelper);
   bool8 CheckHover(Int32 bleft, Int32 bright, Int32 btop, Int32 bbottom);
   void SaveStatsToFile();
   void DrawQuitGameScreen();

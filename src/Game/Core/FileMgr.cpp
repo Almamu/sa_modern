@@ -125,7 +125,7 @@ int32 CFileMgr::Read(s_native id, char *pData, int32 size) {
   return (int32)fread(pData, 1, size, HANDLE_FILE(id));
 }
 
-int32 CFileMgr::Write(s_native id, char *pData, int32 size) {
+int32 CFileMgr::Write(s_native id, const char *pData, int32 size) {
   return (int32)fwrite(pData, 1, size, HANDLE_FILE(id));
 }
 

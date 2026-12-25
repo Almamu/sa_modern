@@ -287,7 +287,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)g_blendFunctions[0]);
   }
 
-  RenderBegin(pRaster, NULL, rwIM3D_VERTEXUV);
+  RenderBegin(pRaster, nullptr, rwIM3D_VERTEXUV);
 
   RwMatrix *camMat = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
 
@@ -560,7 +560,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     if (pRaster != pNewRaster) {
       RenderEnd();
       pRaster = pNewRaster;
-      RenderBegin(pNewRaster, NULL, rwIM3D_VERTEXUV);
+      RenderBegin(pNewRaster, nullptr, rwIM3D_VERTEXUV);
     }
 
     if (renderInfo.trailId > FX_TRAIL_NONE) {
@@ -632,7 +632,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
-  RenderBegin(pRaster, NULL, rwIM3D_VERTEXUV);
+  RenderBegin(pRaster, nullptr, rwIM3D_VERTEXUV);
 
   RwMatrix *camMat = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
 
@@ -755,7 +755,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
     if (pRaster != pNewRaster) {
       RenderEnd();
       pRaster = pNewRaster;
-      RenderBegin(pRaster, NULL, rwIM3D_VERTEXUV);
+      RenderBegin(pRaster, nullptr, rwIM3D_VERTEXUV);
     }
 
     RwV3d left, right, top, bottom;
@@ -821,7 +821,7 @@ bool8 FxEmitterBP_c::UpdateParticle(float deltaTime, FxEmitterPrt_c *prtPtr) {
     float waterLevel;
     bool8 waterFound =
         CWaterLevel::GetWaterLevel(prtPtr->m_pos.x, prtPtr->m_pos.y,
-                                   prtPtr->m_pos.z, &waterLevel, true, NULL);
+                                   prtPtr->m_pos.z, &waterLevel, true, nullptr);
 
     if (movementInfo.hasFloatInfo && waterFound) {
       if (prtPtr->m_pos.z < waterLevel) {
@@ -939,7 +939,7 @@ void FxEmitter_c::AddParticle(RwV3d *pos, RwV3d *vel, float timeSince,
   pOffsetMat->pos.z = pos->z;
   RwMatrixUpdate(pOffsetMat);
 
-  if (m_fxSysPtr->m_parentMat == NULL) {
+  if (m_fxSysPtr->m_parentMat == nullptr) {
     *pCompositeMat = *pOffsetMat;
   } else {
     RwMatrixMultiply(pCompositeMat, pOffsetMat, m_fxSysPtr->m_parentMat);
@@ -977,7 +977,7 @@ void FxEmitter_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince,
   *pOffsetMat = *mat;
   RwMatrixUpdate(pOffsetMat);
 
-  if (m_fxSysPtr->m_parentMat == NULL) {
+  if (m_fxSysPtr->m_parentMat == nullptr) {
     *pCompositeMat = *pOffsetMat;
   } else {
     RwMatrixMultiply(pCompositeMat, pOffsetMat, m_fxSysPtr->m_parentMat);
@@ -1051,7 +1051,7 @@ void FxEmitter_c::CreateParticles(float currTime, float deltaTime) {
 
   RwMatrixUpdate(&m_fxSysPtr->m_offsetMat);
 
-  if (m_fxSysPtr->m_parentMat == NULL) {
+  if (m_fxSysPtr->m_parentMat == nullptr) {
     *pCompositeMat = m_fxSysPtr->m_offsetMat;
   } else {
     RwMatrixMultiply(pCompositeMat, &m_fxSysPtr->m_offsetMat,
@@ -1065,7 +1065,7 @@ void FxEmitter_c::CreateParticles(float currTime, float deltaTime) {
 
   for (int32 i = 0; i < (int32)m_particleCount; i++) {
     FxPrtMult_c fxMult;
-    CreateParticle(&emissionInfo, pWldMat, NULL,
+    CreateParticle(&emissionInfo, pWldMat, nullptr,
                    (i / m_particleCount) * deltaTime, &fxMult, 1.2f,
                    m_fxSysPtr->m_createLocal);
   }
@@ -1085,7 +1085,7 @@ FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo,
   FxEmitterPrt_c *prtPtr =
       (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
 
-  if (prtPtr == NULL && m_fxSysPtr->m_mustCreatePrts) {
+  if (prtPtr == nullptr && m_fxSysPtr->m_mustCreatePrts) {
     g_fxMan.FreeUpParticle();
     prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
   }

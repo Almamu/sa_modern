@@ -28,7 +28,7 @@ RwBool CCustomBuildingPipeline::CreatePipe() {
 void CCustomBuildingPipeline::DestroyPipe() {
   if (ObjPipeline) {
     RxPipelineDestroy(ObjPipeline);
-    ObjPipeline = NULL;
+    ObjPipeline = nullptr;
   }
 }
 
@@ -39,7 +39,7 @@ CCustomBuildingPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 
   const RpMatFXMaterialFlags effects = RpMatFXMaterialGetEffects(pMaterial);
   if (effects == rpMATFXEFFECTENVMAP)
-    SetFxEnvTexture(pMaterial, NULL);
+    SetFxEnvTexture(pMaterial, nullptr);
 
   uint32 passMask = 0;
 
@@ -57,7 +57,7 @@ CCustomBuildingPipeline::CustomPipeMaterialSetup(RpMaterial *pMaterial,
 RpAtomic *CCustomBuildingPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, NULL);
+  RpGeometryForAllMaterials(pGeometry, CustomPipeMaterialSetup, nullptr);
   pAtomic->pipeline = ObjPipeline;
   SetPipelineID(pAtomic, CUSTOM_BUILDING_PIPE_ID);
 
@@ -112,7 +112,7 @@ RxPipeline *CCustomBuildingPipeline::CreateCustomObjPipe() {
 // the material's MatFX environment map texture (its second pass's)
 static RwTexture *GetFXMatEnvTexture(RpMaterial *pMaterial) {
   if (!pMaterial)
-    return NULL;
+    return nullptr;
 
   rpMatFXMaterialData *pMaterialData = *MATFXMATERIALGETDATA(pMaterial);
 
@@ -143,7 +143,7 @@ void CCustomBuildingPipeline::SetFxEnvTexture(RpMaterial *pMaterial,
 RwTexture *CCustomBuildingPipeline::GetFxEnvTexture(RpMaterial *pMaterial) {
   CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(pMaterial);
   if (!pData)
-    return NULL;
+    return nullptr;
 
   return pData->pEnvTexture;
 }

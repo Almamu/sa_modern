@@ -81,32 +81,35 @@ void Fx_c::Reset() {
 void Fx_c::InitStaticSystems() {
   RwV3d posOrigin = {0.0f, 0.0f, 0.0f};
 
-  m_fxSysBlood = g_fxMan.CreateFxSystem("prt_blood", &posOrigin, NULL, true);
+  m_fxSysBlood = g_fxMan.CreateFxSystem("prt_blood", &posOrigin, nullptr, true);
   m_fxSysBoatSplash =
-      g_fxMan.CreateFxSystem("prt_boatsplash", &posOrigin, NULL, true);
-  m_fxSysBubble = g_fxMan.CreateFxSystem("prt_bubble", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_boatsplash", &posOrigin, nullptr, true);
+  m_fxSysBubble =
+      g_fxMan.CreateFxSystem("prt_bubble", &posOrigin, nullptr, true);
   m_fxSysDebris =
-      g_fxMan.CreateFxSystem("prt_cardebris", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_cardebris", &posOrigin, nullptr, true);
   m_fxSysSmoke =
-      g_fxMan.CreateFxSystem("prt_collisionsmoke", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_collisionsmoke", &posOrigin, nullptr, true);
   m_fxSysGunshell =
-      g_fxMan.CreateFxSystem("prt_gunshell", &posOrigin, NULL, true);
-  m_fxSysSand = g_fxMan.CreateFxSystem("prt_sand", &posOrigin, NULL, true);
-  m_fxSysSand2 = g_fxMan.CreateFxSystem("prt_sand2", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_gunshell", &posOrigin, nullptr, true);
+  m_fxSysSand = g_fxMan.CreateFxSystem("prt_sand", &posOrigin, nullptr, true);
+  m_fxSysSand2 = g_fxMan.CreateFxSystem("prt_sand2", &posOrigin, nullptr, true);
   m_fxSysSmokeHuge =
-      g_fxMan.CreateFxSystem("prt_smoke_huge", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_smoke_huge", &posOrigin, nullptr, true);
   m_fxSysSmoke2 =
-      g_fxMan.CreateFxSystem("prt_smokeII_3_expand", &posOrigin, NULL, true);
-  m_fxSysSpark = g_fxMan.CreateFxSystem("prt_spark", &posOrigin, NULL, true);
-  m_fxSysSpark2 = g_fxMan.CreateFxSystem("prt_spark_2", &posOrigin, NULL, true);
-  m_fxSysSplash = g_fxMan.CreateFxSystem("prt_splash", &posOrigin, NULL, true);
-  m_fxSysWake = g_fxMan.CreateFxSystem("prt_wake", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_smokeII_3_expand", &posOrigin, nullptr, true);
+  m_fxSysSpark = g_fxMan.CreateFxSystem("prt_spark", &posOrigin, nullptr, true);
+  m_fxSysSpark2 =
+      g_fxMan.CreateFxSystem("prt_spark_2", &posOrigin, nullptr, true);
+  m_fxSysSplash =
+      g_fxMan.CreateFxSystem("prt_splash", &posOrigin, nullptr, true);
+  m_fxSysWake = g_fxMan.CreateFxSystem("prt_wake", &posOrigin, nullptr, true);
   m_fxSysWaterSplash =
-      g_fxMan.CreateFxSystem("prt_watersplash", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_watersplash", &posOrigin, nullptr, true);
 
   m_fxSysWheelDirt =
-      g_fxMan.CreateFxSystem("prt_wheeldirt", &posOrigin, NULL, true);
-  m_fxSysGlass = g_fxMan.CreateFxSystem("prt_glass", &posOrigin, NULL, true);
+      g_fxMan.CreateFxSystem("prt_wheeldirt", &posOrigin, nullptr, true);
+  m_fxSysGlass = g_fxMan.CreateFxSystem("prt_glass", &posOrigin, nullptr, true);
 }
 
 void Fx_c::ExitStaticSystems() {
@@ -407,7 +410,7 @@ void Fx_c::AddWheelSpray(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
         return;
       }
     } else if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-               pPlayerVehicle == NULL) {
+               pPlayerVehicle == nullptr) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -486,7 +489,7 @@ void Fx_c::AddWheelGrass(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
         return;
       }
     } else if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-               pPlayerVehicle == NULL) {
+               pPlayerVehicle == nullptr) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -536,7 +539,7 @@ void Fx_c::AddWheelGravel(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
         return;
       }
     } else if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-               pPlayerVehicle == NULL) {
+               pPlayerVehicle == nullptr) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -586,7 +589,7 @@ void Fx_c::AddWheelMud(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
         return;
       }
     } else if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-               pPlayerVehicle == NULL) {
+               pPlayerVehicle == nullptr) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -633,7 +636,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
       }
 
       if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-          pPlayerVehicle == NULL) {
+          pPlayerVehicle == nullptr) {
         if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
           return;
         }
@@ -644,7 +647,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
       }
 
       if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-          pPlayerVehicle == NULL) {
+          pPlayerVehicle == nullptr) {
         if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 7) {
           return;
         }
@@ -714,7 +717,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
       }
 
       if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-          pPlayerVehicle == NULL) {
+          pPlayerVehicle == nullptr) {
         if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
           return;
         }
@@ -725,7 +728,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
       }
 
       if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
-          pPlayerVehicle == NULL) {
+          pPlayerVehicle == nullptr) {
         if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 7) {
           return;
         }
@@ -788,7 +791,7 @@ void Fx_c::TriggerWaterHydrant(CVector &pos) {
   }
 
   FxSystem_c *fxSysPtr =
-      g_fxMan.CreateFxSystem("water_hydrant", &pos, NULL, false);
+      g_fxMan.CreateFxSystem("water_hydrant", &pos, nullptr, false);
   if (fxSysPtr) {
     fxSysPtr->PlayAndKill();
   }
@@ -806,7 +809,7 @@ void Fx_c::TriggerGunshot(CEntity *pEntity, CVector &pos, CVector &dir,
 
   RwV3d offset;
   RwMatrix *pMatrix;
-  RwMatrix *pAimMat = NULL;
+  RwMatrix *pAimMat = nullptr;
 
   if (pEntity) {
     offset = pos - pEntity->GetPosition();
@@ -825,7 +828,7 @@ void Fx_c::TriggerGunshot(CEntity *pEntity, CVector &pos, CVector &dir,
     if (bDoFlash) {
       fxSysPtr = g_fxMan.CreateFxSystem("gunflash", &offset, pMatrix, false);
       if (fxSysPtr) {
-        if (pEntity == NULL) {
+        if (pEntity == nullptr) {
           fxSysPtr->CopyParentMatrix();
         }
 
@@ -835,7 +838,7 @@ void Fx_c::TriggerGunshot(CEntity *pEntity, CVector &pos, CVector &dir,
 
     fxSysPtr = g_fxMan.CreateFxSystem("gunsmoke", &offset, pMatrix, false);
     if (fxSysPtr) {
-      if (pEntity == NULL) {
+      if (pEntity == nullptr) {
         fxSysPtr->CopyParentMatrix();
       }
 
@@ -876,7 +879,7 @@ void Fx_c::TriggerWaterSplash(CVector &pos) {
   }
 
   FxSystem_c *fxSysPtr =
-      g_fxMan.CreateFxSystem("water_splash_big", &pos, NULL, false);
+      g_fxMan.CreateFxSystem("water_splash_big", &pos, nullptr, false);
   if (fxSysPtr) {
     fxSysPtr->PlayAndKill();
   }
@@ -889,7 +892,7 @@ void Fx_c::TriggerBulletSplash(CVector &pos) {
   }
 
   FxSystem_c *fxSysPtr =
-      g_fxMan.CreateFxSystem("water_splash", &pos, NULL, false);
+      g_fxMan.CreateFxSystem("water_splash", &pos, nullptr, false);
   if (fxSysPtr) {
     fxSysPtr->PlayAndKill();
   }
@@ -902,7 +905,7 @@ void Fx_c::TriggerFootSplash(CVector &pos) {
   }
 
   FxSystem_c *fxSysPtr =
-      g_fxMan.CreateFxSystem("water_splsh_sml", &pos, NULL, false);
+      g_fxMan.CreateFxSystem("water_splsh_sml", &pos, nullptr, false);
   if (fxSysPtr) {
     fxSysPtr->PlayAndKill();
   }

@@ -128,7 +128,7 @@ InteriorGroup_c *InteriorManager_c::GetPedsInteriorGroup(CPed *pPed) {
         (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool8 InteriorManager_c::IsGroupActive(int32 groupId) {
@@ -206,7 +206,7 @@ Interior_c *InteriorManager_c::GetVectorsInterior(CVector *pVector) {
         (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
-  return NULL;
+  return nullptr;
 }
 
 void InteriorManager_c::AddSameGroupEffectInfos(
@@ -256,7 +256,7 @@ Interior_c *InteriorManager_c::GetPedsInterior(CPed *pPed) {
     }
   }
 
-  return NULL;
+  return nullptr;
 }
 
 bool8 InteriorManager_c::IsInteriorEffectVisible(C2dEffect *pEffect,
@@ -376,7 +376,7 @@ int32 InteriorManager_c::GetVisibleEffects(
     uint32 modelIndex = pNearEntities[i]->GetModelIndex();
     CBaseModelInfo *pBaseModel = CModelInfo::GetModelInfo(modelIndex);
 
-    if (pNearEntities[i]->GetRwObject() == NULL)
+    if (pNearEntities[i]->GetRwObject() == nullptr)
       continue;
 
     if (!pNearEntities[i]->IsInCurrentArea())
