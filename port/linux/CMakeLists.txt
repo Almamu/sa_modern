@@ -239,12 +239,6 @@ target_compile_options(gtasa_port_flags INTERFACE -Wno-format-security)
 # versions find other warnings, so a build elsewhere only shows them
 set(GTASA_WARNINGS -Wall -Wextra -Wimplicit-fallthrough -Wno-missing-braces -Wno-unused-parameter
     -Wno-missing-field-initializers)
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  # string literals passed as char * (#5854: being made const-correct, then this goes)
-  list(APPEND GTASA_WARNINGS $<$<COMPILE_LANGUAGE:CXX>:-Wno-writable-strings>)
-elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  list(APPEND GTASA_WARNINGS $<$<COMPILE_LANGUAGE:CXX>:-Wno-write-strings>)
-endif()
 option(GTASA_PORT_WERROR "Warnings are errors (gates' static-analysis job)" OFF)
 if(GTASA_PORT_WERROR)
   list(APPEND GTASA_WARNINGS -Werror)
