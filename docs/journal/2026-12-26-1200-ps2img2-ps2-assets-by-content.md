@@ -49,3 +49,14 @@ duplicates beside PC's files, plus `PLANTS.DAT`, `ps2/` and `pc-map.txt`:
 - the scene matches the earlier captures;
 - with one IDE left out, the game stops with the message naming it;
 - the x86-64 build with warnings as errors, tidy, the null build and `ps2-tables.py --check`.
+
+**Then, the user's report:** "on grove street some effects on the pavement disappear".
+- **The effects:** they're the dark dirt patches PCSX2 draws.
+- **Where they live on the PS2:** in hubst4alpha (draw last), not in a decal model of their own. Its two roucghstonebrtb meshes lie 4 cm above the ground.
+- **Their texture:** black, with alpha 0–103 (at most 40%).
+- **Why they vanished:** PC's `CVisibilityPlugins::RenderEntity` sets an alpha-test reference of 100 for a draw-last entity in the main map that writes depth, which drops every texel. The PS2's RenderEntity (gtasa-ps2-matching) sets none.
+- **Ruled out:**
+  - the decode: the triangles and colours are all there;
+  - the texture: painted red, the decals draw.
+- **The fix (the user's choice):** with the PS2 asset set only, the reference stays 0. With PC's assets, PS2 Visuals keeps PC's 100.
+- **Checked:** Grove Street by day and by night against PCSX2: the patches now match.
