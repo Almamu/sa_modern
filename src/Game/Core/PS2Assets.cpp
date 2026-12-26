@@ -182,11 +182,11 @@ void Decide() {
   for (const PS2DiscFile &file : kPS2DiscFiles) {
     std::string taken;
     if (FindDiscFile(file, &taken)) {
-      if (file.keptAsPc)
+      if (file.keptAsPc && file.differsFromPc)
         PortLogWarn("PS2 files: %s is the PS2 disc's, where the PS2 asset "
                     "set keeps PC's (docs/ps2-files.md, #5949)\n",
                     file.pPath);
-      else
+      else if (!file.keptAsPc)
         PS2DiscChoose(file.pPath, taken.c_str());
     } else if (!file.keptAsPc) {
       if (count++ < 8)

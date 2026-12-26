@@ -283,7 +283,8 @@ def write_disc(disc):
                  "DATA/MAPS/tunnels.ipl", "DATA/MAPS/audiozon.ipl", "DATA/OBJECT.DAT", "DATA/POPCYCLE.DAT",
                  "DATA/TIMECYC.DAT", "DATA/FONTS.DAT"]:
         data = open(find(disc, *path.split("/")), "rb").read()
-        files.append((path.replace("/", "\\\\"), sha1(data), 1, 1))
+        pc = base.read(path)
+        files.append((path.replace("/", "\\\\"), sha1(data), int(pc is None or pc != data), 1))
     to_c = lambda h: ", ".join(f"0x{h[i:i + 2]}" for i in range(0, 40, 2))
     out = ["#pragma once", "",
            "// #5949: the PS2 disc's files (PAL SLES-52541 v1.03) that the asset set checks, by their SHA-1s only.",
