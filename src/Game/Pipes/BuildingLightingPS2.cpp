@@ -5,9 +5,9 @@
 #include "../Core/TimeCycle.h"
 #include "../FrontEnd/Frontend.h"
 #include "../Renderer/weather.h"
-#include <math.h>
 #include "MBR/CustomCarEnvMapPipeline.h"
 #include "MBR/CustomPipelinesCommon.h"
+#include <math.h>
 
 // The PS2's numbers, from gtasa-ps2-matching (PS2 PAL v1.03):
 //  - the colour byte over 255 for a texel's 1.0 (the GS's 128) and its largest
