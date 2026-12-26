@@ -14,11 +14,12 @@ The user, at 2560x1440 with PS2 Visuals on: "one effect is doubling what's rende
   soft that its few pixels don't show; here, halved only twice from 2560, it was sharp enough to read as a second
   picture.
 
-**Done.**
-- Each halving is exactly half. The pixel more each way is kept, but read from two more source pixels, so the scale
-  stays one half.
-- A screen over the PS2's 448 lines gets a halving more for each doubling over that (1440 lines: two, 1080: one), so the
-  glow is as soft as the PS2's.
+**Done.** Each halving is exactly half. The pixel more each way is kept, but read from two more source pixels, so the
+scale stays one half.
+
+**Decided.** A first version also halved once more per doubling of the screen over 448 lines, to make the glow as soft
+as the PS2's. The user compared both at 2560x1440 against PCSX2 (same camera) and saw no appreciable difference, so
+only the exact halves stay (2026-12-26).
 
 **Checked.** Linux x86-64, Vulkan and GL ES 2, at 2560x1440 and 1440x1080, before and after. After the change the
 measured offset is about 0 everywhere on the screen. The fog lamp is compared against PCSX2 (3x, the same camera). Metal

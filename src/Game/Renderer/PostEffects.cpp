@@ -2642,14 +2642,6 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
   PS2CopyFrame(pRasterFrontBuffer); // the frame, drawn back below
   float sizeX = SCREEN_WIDTH, sizeY = SCREEN_HEIGHT;
   RwRaster *pFrom = pRasterFrontBuffer;
-  // The PS2 halves its 448-line picture filterPasses times. A bigger screen
-  // gets a halving more for each doubling over that (1440 lines: two, 1080:
-  // one), so the glow is as soft as the PS2's for its size, not a sharper copy
-  // of the bright parts drawn back over them
-  if (filterPasses > 0)
-    for (float scale = SCREEN_HEIGHT / PS2_SCREEN_HEIGHT; scale >= 1.5f;
-         scale /= 2.0f)
-      filterPasses++;
 
   ImmediateModeRenderStatesStore();
   if (filterPasses > 0) {
