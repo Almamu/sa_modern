@@ -1,7 +1,6 @@
 #include "ClothesBuilder.h"
 #include "../Core/Directory.h"
 #include "../Core/KeyGen.h"
-#include "../Core/PS2Assets.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
@@ -275,9 +274,7 @@ void WriteRaster(RwRaster *pRaster, const char *pFilename) {
 
 void CClothesBuilder::LoadCdDirectory() {
   gPlayerImageDir.Init(PLAYER_IMG_MAX_ENTRIES, directoryBuffer);
-  char name[64]; // #5949: the PS2 asset set's is the disc's (PS2Assets.h)
-  gPlayerImageDir.ReadDirFile(
-      PS2AssetsName("MODELS\\PLAYER.IMG", name, sizeof(name)));
+  gPlayerImageDir.ReadDirFile("MODELS\\PLAYER.IMG");
 }
 
 void CClothesBuilder::RequestGeometry(int32 index, uint32 key) {

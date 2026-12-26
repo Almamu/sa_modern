@@ -33,7 +33,7 @@ int main() {
   CHECK(t.ModelToPc(15022) == 18102);
   CHECK(t.ModelFromPc(18102) == 15022);
   CHECK(t.ModelToPc(409) == 409 && t.ModelFromPc(409) == 409);
-  CHECK(t.ModelToPc(6770) == -1);   // left out of PC's form
+  CHECK(t.ModelToPc(6770) == -1);    // left out of PC's form
   CHECK(t.ModelFromPc(17971) == -1); // skipped in a PS2 game
   CHECK(t.ModelToPc(-1) == -1 && t.ModelToPc(99999) == -1);
   // every name both have goes there and back

@@ -393,7 +393,7 @@ jobs:
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
             esac
             for f in data/script/main.scm data/script/script.img data/timecyc.dat data/maps/interior/gen_int5.ide \
-                ps2/DATA/MAPS/INTERIOR/GEN_INT5.IDE \
+                ps2/DATA/MAPS/INTERIOR/GEN_INT5.IDE data/pc-map.txt \
                 data/README-data-files.txt text/american.gxt text/french.gxt text/german.gxt text/italian.gxt \
                 text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
                 fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt; do

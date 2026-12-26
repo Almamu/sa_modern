@@ -1,6 +1,8 @@
 #include "SaveTranslationCore.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // #5949: the save translation layer's tables and extension record
@@ -161,6 +163,45 @@ int32_t SaveTranslationTables::DummyToPc(int32_t index) const {
 }
 int32_t SaveTranslationTables::DummyFromPc(int32_t index) const {
   return ByIdentity(pcDummies, runDummies, index);
+}
+
+bool SaveTranslationTables::LoadPcMap(
+    const char *pText, size_t size,
+    std::unordered_map<std::string, float> *pDistances) {
+  pcModels.Clear();
+  pcIpls.Clear();
+  pcBuildings.Clear();
+  pcDummies.Clear();
+  size_t models = 0;
+  const char *p = pText, *end = pText + size;
+  while (p < end) {
+    const char *eol = (const char *)memchr(p, '\n', (size_t)(end - p));
+    if (eol == nullptr)
+      eol = end;
+    std::string line(p, (size_t)(eol - p));
+    p = eol + 1;
+    char kind[16], name[64], a[32];
+    int index;
+    float x, y, z;
+    if (line.empty() || line[0] == '#')
+      continue;
+    if (sscanf(line.c_str(), "%15s %d %63s", kind, &index, name) != 3)
+      continue;
+    if (!strcmp(kind, "model")) {
+      pcModels.Set(index, name);
+      models++;
+      if (pDistances && sscanf(line.c_str(), "%*s %*d %*s %31s", a) == 1 &&
+          strcmp(a, "-") != 0)
+        (*pDistances)[pcModels.Name(index)] = (float)atof(a);
+    } else if (!strcmp(kind, "ipl")) {
+      pcIpls.Set(index, name);
+    } else if ((!strcmp(kind, "building") || !strcmp(kind, "dummy")) &&
+               sscanf(line.c_str(), "%*s %*d %*s %f %f %f", &x, &y, &z) == 3) {
+      (kind[0] == 'b' ? pcBuildings : pcDummies)
+          .Set(index, SaveIdentity::Make(name, x, y, z));
+    }
+  }
+  return models != 0;
 }
 
 void SaveExtension::Clear() { entries.clear(); }

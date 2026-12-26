@@ -2,7 +2,8 @@
 
 // #5949: the save translation layer's tables and its extension record, with
 // nothing of the game in them, so that the tests can run them on their own
-// (port/linux/tests/save_translation.cpp). SaveTranslation.h is the game's side.
+// (port/linux/tests/save_translation.cpp). SaveTranslation.h is the game's
+// side.
 //
 // A save is always PC's form on disk. With the PS2 asset set, the running
 // game's models, IPL slots and static buildings are the PS2's: each is turned
@@ -41,8 +42,7 @@ struct SaveIdentity {
   std::string model;
   int32_t x, y, z;
 
-  static SaveIdentity Make(const std::string &model, float x, float y,
-                           float z);
+  static SaveIdentity Make(const std::string &model, float x, float y, float z);
   std::string Key() const;
 };
 
@@ -82,6 +82,12 @@ struct SaveTranslationTables {
   int32_t BuildingFromPc(int32_t index) const;
   int32_t DummyToPc(int32_t index) const;
   int32_t DummyFromPc(int32_t index) const;
+
+  // PC's side from assets/data/pc-map.txt (tools/ps2-tables.py: its model,
+  // ipl, building and dummy lines); each model's draw distance, by its name in
+  // upper case, into pDistances when given. False when it has no model
+  bool LoadPcMap(const char *pText, size_t size,
+                 std::unordered_map<std::string, float> *pDistances);
 };
 
 // the extension record: the running game's values that PC's form left out, by
