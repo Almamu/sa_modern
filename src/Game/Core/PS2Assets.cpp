@@ -5,6 +5,7 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../SaveLoad/SaveTranslationCore.h"
 #include "../skeleton/platform.h" // psFatalErrorMessage
+#include "FileMgr.h"
 #include "PS2Disc.h"
 #include "PS2DiscFiles.h"
 
@@ -91,27 +92,29 @@ std::vector<std::string> Candidates(const char *pPath) {
       start = i + 1;
     }
   }
+  // every folder of the path in any case (a copy of the disc's DATA\MAPS\LA
+  // beside PC's data\maps\LA makes two), then every name in them that's the
+  // file's in any case
+  std::vector<std::string> folders(1, folder);
   for (size_t p = 0; p < parts.size(); p++) {
-    DIR *dir = opendir(folder.empty() ? "." : folder.c_str());
-    if (dir == nullptr)
-      return found;
     std::string wanted = Upper(parts[p].c_str());
-    std::string next;
-    struct dirent *entry;
-    while ((entry = readdir(dir)) != nullptr) {
-      if (Upper(entry->d_name) != wanted)
+    std::vector<std::string> next;
+    for (const std::string &in : folders) {
+      DIR *dir = opendir(in.empty() ? "." : in.c_str());
+      if (dir == nullptr)
         continue;
-      if (p + 1 == parts.size())
-        found.push_back(folder + entry->d_name);
-      else if (next.empty())
-        next = folder + entry->d_name + "/";
+      struct dirent *entry;
+      while ((entry = readdir(dir)) != nullptr) {
+        if (Upper(entry->d_name) != wanted)
+          continue;
+        if (p + 1 == parts.size())
+          found.push_back(in + entry->d_name);
+        else
+          next.push_back(in + entry->d_name + "/");
+      }
+      closedir(dir);
     }
-    closedir(dir);
-    if (p + 1 < parts.size()) {
-      if (next.empty())
-        return found;
-      folder = next;
-    }
+    folders = next;
   }
 #endif
   return found;
@@ -223,17 +226,20 @@ const char *PS2AssetsPcMap(size_t *pSize) {
   if (!pcMapRead) {
     pcMapRead = true;
     char buffer[1024];
-    FILE *file = fopen(
+    // through CFileMgr, whose fopen is the port's (PS2Disc.cpp)
+    s_native file = CFileMgr::OpenFile(
         PS2DiscGamePath("DATA\\PC-MAP.TXT", buffer, sizeof(buffer)), "rb");
-    if (file != nullptr) {
-      char block[16384];
+    if (file > 0) {
+      static char block[16384];
       for (;;) {
-        size_t got = fread(block, 1, sizeof(block), file);
-        pcMap.append(block, got);
-        if (got < sizeof(block))
+        int32 got = CFileMgr::Read(file, block, sizeof(block));
+        if (got <= 0)
+          break;
+        pcMap.append(block, (size_t)got);
+        if (got < (int32)sizeof(block))
           break;
       }
-      fclose(file);
+      CFileMgr::CloseFile(file);
     }
   }
   *pSize = pcMap.size();
