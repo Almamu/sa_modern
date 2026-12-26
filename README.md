@@ -306,6 +306,12 @@ Each base compiles to PC 1.0's files byte for byte (`data-files.py --check` hold
 `text/originals.sha256`). `gxt.py build` on `datafiles/sources/text` alone would build only the tables in the tree, so
 the texts are built with `data-files.py --stage`.
 
+## Your PS2 disc's files
+
+With the files of your own PS2 disc (PAL SLES-52541 v1.03) copied into the game's folder, the game uses the PS2's map,
+models and textures (#5949). There's no setting, and nothing of the disc is shipped:
+[docs/ps2-files.md](docs/ps2-files.md) says what to copy and what stays PC's.
+
 ## Releases
 
 Ready-built games are published on [GitHub's Releases](https://github.com/Almamu/sa_modern/releases), one per

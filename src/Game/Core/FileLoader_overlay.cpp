@@ -2173,7 +2173,11 @@ void CFileLoader::LoadScene(const char *pFilename) {
           gTextIplStuntJumpLines.push_back(pLine);
           break;
         case LOADING_TIMECYCLEMODS:
-          LoadTimeCyclesModifier(pLine);
+          // #5949: the PS2's seabed.ipl has eight boxes PC's hasn't, shorter
+          // draw distances over the sea bed, which the PS2 asset set leaves
+          // out (PS2Assets.h)
+          if (!PS2AssetsSkipTimeCycleBoxes(pFilename))
+            LoadTimeCyclesModifier(pLine);
           break;
         default:
           break;
@@ -2887,8 +2891,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
     } else if (!strncmp("IMG", pLine, 3)) {
       pFilename = pLine + 4;
       if (strcmp(pFilename, "MODELS\\GTA_INT.IMG"))
-        CStreaming::AddImageToList(
-            PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name)), true);
+        CStreaming::AddImageToList(pFilename, true);
     } else if (!strncmp("COLFILE", pLine, 7)) {
       pFilename = pLine + 10;
       LoadingScreenLoadingFile(pFilename);
@@ -2904,19 +2907,14 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
     } else if (!strncmp("IDE", pLine, 3)) {
       pFilename = pLine + 4;
       LoadingScreenLoadingFile(pFilename);
-      // #5949: the PS2 asset set's map is the disc's (PS2Assets.h)
-      // (its PC name kept first: LoadLine's buffer holds it)
-      const char *pName = PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name));
-      if (pName != pFilename)
-        PS2AssetsAddPcObjectTypes(pFilename);
-      LoadObjectTypes(pName);
+      // #5949: the PS2 asset set's map file (PS2Assets.h)
+      LoadObjectTypes(PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name)));
     } else if (!strncmp("IPL", pLine, 3)) {
       strcpy(filename,
              PS2AssetsName(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
 
       if (!startedLoadingIPLs) {
-        // #5949: PC's draw distances where the PS2's are shorter (it reads
-        // files with LoadLine, so after the line's copy)
+        // #5949: PC's draw distances where the PS2's are shorter
         PS2AssetsApplyPcDrawDistances();
         MatchAllModelStrings();
       }
