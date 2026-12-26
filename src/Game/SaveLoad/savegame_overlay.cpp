@@ -1640,15 +1640,24 @@ void CTheScripts::Save() {
         Serialized.BaseAddressOfThisScript =
             ScriptPointerToPC(pCurrActiveScript->BaseAddressOfThisScript,
                               ScriptSpace, sizeof(ScriptSpace));
+        // the main section's addresses as 1.0's main.scm has them (#5954,
+        // script.h's MainScriptCodeDelta): the PC, the GOSUB returns, and the
+        // cutscene skip below; the base address is the script space's start
+        // (or the mission area's), which doesn't move
         Serialized.PCPointer = ScriptPointerToPC(
-            pCurrActiveScript->PCPointer, ScriptSpace, sizeof(ScriptSpace));
+            LoadedScriptPointerToSaved(pCurrActiveScript->PCPointer),
+            ScriptSpace, sizeof(ScriptSpace));
         for (loop = 0; loop < MAX_STACK_DEPTH; loop++)
-          Serialized.PCStack[loop] =
-              ScriptPointerToPC(pCurrActiveScript->PCStack[loop], ScriptSpace,
-                                sizeof(ScriptSpace));
+          Serialized.PCStack[loop] = ScriptPointerToPC(
+              LoadedScriptPointerToSaved(pCurrActiveScript->PCStack[loop]),
+              ScriptSpace, sizeof(ScriptSpace));
         memcpy(&Serialized.StackDepth, &pCurrActiveScript->StackDepth,
                sizeof(CRunningScriptSerialize) -
                    offsetof(CRunningScriptSerialize, StackDepth));
+        // UpdatePC's offset: from the script space's start when positive
+        if (Serialized.EndOfScriptedCutscenePC > 0)
+          Serialized.EndOfScriptedCutscenePC = (Int32)LoadedScriptOffsetToSaved(
+              (UInt32)Serialized.EndOfScriptedCutscenePC);
         CGenericGameStorage::SaveDataToWorkBuffer(&Serialized,
                                                   sizeof(Serialized));
       }
@@ -1656,15 +1665,16 @@ void CTheScripts::Save() {
       // offsets into ScriptSpace, which PC saves as 32 bits: the casts are to
       // the difference's own type on PC (ptrdiff_t is int there), so a 64-bit
       // port narrows it on purpose (#4468)
-      StackPointer = (Int32)(pCurrActiveScript->PCPointer - ScriptSpace);
+      StackPointer = (Int32)LoadedScriptOffsetToSaved(
+          (UInt32)(pCurrActiveScript->PCPointer - ScriptSpace));
       CGenericGameStorage::SaveDataToWorkBuffer(&StackPointer,
                                                 sizeof(StackPointer));
       for (loop = 0; loop < MAX_STACK_DEPTH; loop++) {
         if (pCurrActiveScript->PCStack[loop] == nullptr)
           StackPointer = 0;
         else
-          StackPointer =
-              (Int32)(pCurrActiveScript->PCStack[loop] - ScriptSpace);
+          StackPointer = (Int32)LoadedScriptOffsetToSaved(
+              (UInt32)(pCurrActiveScript->PCStack[loop] - ScriptSpace));
         CGenericGameStorage::SaveDataToWorkBuffer(&StackPointer,
                                                   sizeof(StackPointer));
       }
@@ -1949,6 +1959,21 @@ void CTheScripts::Load() {
       CGenericGameStorage::SetStorageFailed(true);
       return;
     }
+    // the main section's addresses, saved as 1.0's main.scm has them, as the
+    // loaded one has them (#5954, script.h's MainScriptCodeDelta); positive
+    // cutscene skips are from the script space's start
+    StackPointer = SavedScriptOffsetToLoaded(StackPointer);
+    if (pNewScript->EndOfScriptedCutscenePC > 0)
+      pNewScript->EndOfScriptedCutscenePC = (Int32)SavedScriptOffsetToLoaded(
+          (UInt32)pNewScript->EndOfScriptedCutscenePC);
+    if (StackPointer >= SIZE_SCRIPT_SPACE ||
+        pNewScript->EndOfScriptedCutscenePC >= (Int32)SIZE_SCRIPT_SPACE) {
+      pNewScript->PCPointer = ScriptSpace;
+      pNewScript->StackDepth = 0;
+      pNewScript->EndOfScriptedCutscenePC = 0;
+      CGenericGameStorage::SetStorageFailed(true);
+      return;
+    }
     pNewScript->PCPointer = ScriptSpace + StackPointer;
     for (loop2 = 0; loop2 < MAX_STACK_DEPTH; loop2++) {
       CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer,
@@ -1960,8 +1985,15 @@ void CTheScripts::Load() {
       }
       if (StackPointer == 0)
         pNewScript->PCStack[loop2] = nullptr;
-      else
+      else {
+        StackPointer = SavedScriptOffsetToLoaded(StackPointer);
+        if (StackPointer >= SIZE_SCRIPT_SPACE) {
+          pNewScript->StackDepth = 0;
+          CGenericGameStorage::SetStorageFailed(true);
+          return;
+        }
         pNewScript->PCStack[loop2] = ScriptSpace + StackPointer;
+      }
     }
   }
 

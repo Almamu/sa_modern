@@ -112,7 +112,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 
 | key | meaning | values | default | was |
 |---|---|---|---|---|
-| `ControlMethod` | Controller Setup's Configuration | `0` mouse and keyboard, `1` joypad | `0` | gta_sa.set |
+| `ControlMethod` | PC's Controller Setup > Configuration row, gone (#5954, the user's choice): read and not used, and written with the device in use so PC's file keeps its place. The control method is the device the first player used last: a pad gives the pad's camera and lock-on targeting, the keyboard or the mouse the mouse's camera and free aim, and the prompts name that device's buttons. It changes on a real input (a button, a stick past half, the mouse moved), not while the target button is held, and at most once every half second | `0`, `1` | `0` | gta_sa.set |
 | `MouseSensitivity` | Mouse Settings' Mouse Sensitivity | above `0`, up to `0.005` | `0.000625` | gta_sa.set |
 | `InvertMouse` | Mouse Settings' Invert Mouse Vertically, as the menu shows it | `0`, `1` | `1` | gta_sa.set (its opposite) |
 | `SteerWithMouse` | Steer With Mouse | `0`, `1` | `0` | gta_sa.set |
@@ -120,6 +120,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `MouseSmoothing` | milliseconds the mouse's movement is spread over (no menu row) | `0` (none) to `50` | `0` | `MouseSmoothing` |
 | `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | Joypad Settings' inversions | `0`, `1` | `0` | gta_sa.set |
 | `Vibration` | Controller Setup's Vibration | `0`, `1` | `1` | `Vibration` |
+| `StickSensitivity` | Joypad Settings' Stick Sensitivity (#5954): the first player's right stick (the camera on foot and in a vehicle, and the aim) scaled by it; above 100 the full turn comes with less tilt, the top speed stays PC's (the stick's range) | `50` to `200` (percent; the row steps by 10) | `100` (PC's) | new |
 
 ### `[Bindings]`
 
@@ -134,6 +135,14 @@ order the menu shows them, separated by commas, each one as:
   `Back`, `LS`, `RS`, `Start`, `DpadUp`, `DpadRight`, `DpadDown`, `DpadLeft` (SDL's pads give the game's `JOY1` to
   `JOY16` in that order); or `1` to `16` for another joypad's button numbers.
 
+The pad's defaults are the PlayStation 2's standard layout (#5954): PC's own joypad defaults already were, in SDL's
+PlayStation 2 adapter order (✕/A sprint and accelerate, □/X jump and brake, ○/B fire, △/Y enter and exit, R1 target and
+handbrake, L1 action and secondary fire, L2/R2 weapons and look left/right, L3 crouch and horn, R3 look behind and
+sub-missions, Select camera, the d-pad's group control, conversation and radio), and L1 also shows on Center Camera, as
+on the PS2. They're set whether or not a pad is plugged in, and a sa.ini with no `Pad:` entry at all (saved with no pad
+plugged in) gets them; any `Pad:` entry is the player's own setup, kept as it is (PC's untouched defaults gain the
+Center Camera entry).
+
 Keys: `A` to `Z`, `0` to `9`, the other characters as they are (`Space` and `Comma` by name), `Esc`, `F1` to `F12`,
 `Ins`, `Del`, `Home`, `End`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right`, `Num0` to `Num9`, `Num/`, `Num*`, `Num-`,
 `Num+`, `Num.`, `NumEnter`, `NumLock`, `ScrollLock`, `Pause`, `Backspace`, `Tab`, `CapsLock`, `Enter`, `LShift`,
@@ -147,6 +156,24 @@ PED_FIREWEAPON=Key:Num0, Key2:LCtrl, Mouse:Left, Pad:RB
 VEHICLE_ENTER_EXIT=Key2:F, Key:Enter, Pad:Y
 PED_JUMPING=Space
 ```
+
+### `[Player2]` and `[Player2Bindings]`
+
+The second player's pad in the PlayStation 2's two-player games (#5954), which Controller Setup shows with its Player row
+on 2. Every pad is the first player's, with the keyboard and the mouse. At a `2 PLAYER` pickup, the pad that presses the
+second player's Sprint button (his `PED_SPRINT` binding, PC's ✕ / A by default) becomes his until the game ends; the
+first player keeps the other pad, or the keyboard and the mouse alone when there's only one. A game a script starts
+without that press gives him the second pad, else the only one. His pad going away during a game pauses it, as on the
+PlayStation 2.
+
+| key | meaning | values | default |
+|---|---|---|---|
+| `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | his Joypad Settings' inversions | `0`, `1` | `0` |
+| `Vibration` | his Controller Setup's Vibration | `0`, `1` | `1` |
+| `StickSensitivity` | his Joypad Settings' Stick Sensitivity, as `[Controls]`' | `50` to `200` | `100` |
+
+`[Player2Bindings]` is his pad's controls, one line an action as `[Bindings]`, with `Pad:` entries only (the keys and the
+mouse are the first player's). Without it his are PC's joypad bindings.
 
 ### `[Game]`
 

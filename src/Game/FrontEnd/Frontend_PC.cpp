@@ -7,6 +7,7 @@
 // (CPad), is read there for its IL: its CPad bodies ahead of Frontend.h are
 // enough (#3751 fea). Which header gave the original's unit that IL isn't known
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
 #include "Frontend.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
@@ -384,6 +385,11 @@ void CMenuManager::SaveSettings() {
   if (!bUserFolder)
     return;
 
+  // the first player's settings in their places while the menu shows the
+  // second player's (#5954), and his kept as his
+  Int32 ShownPlayer = CPlayerPads::MenuPlayer();
+  CPlayerPads::ShowInMenu(0);
+
   CMenuSettings Settings;
   Settings.mouseAccel = CCamera::m_fMouseAccelHorzntl;
   Settings.upAndDownInverted = MousePointerStateHelper.m_bUpAndDownInverted;
@@ -407,6 +413,7 @@ void CMenuManager::SaveSettings() {
   // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554:
   // widescreen is always on)
   Settings.wideScreen = m_PrefsUseWideScreen != 0;
+  // the device in use (#5954): written in PC's place, read and not used
   Settings.controlMethod = m_ControlMethod;
   Settings.language = m_PrefsLanguage;
   Settings.hud = m_PrefsDisplayHud != 0;
@@ -444,8 +451,10 @@ void CMenuManager::SaveSettings() {
   }
 
   WriteBindingsToUserSettings();
+  CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
   UserSettingsFillDefaults();
   UserSettingsSave();
+  CPlayerPads::ShowInMenu(ShownPlayer);
 }
 
 // psSelectDevice's (osw.cpp), once RenderWare's mode list is there: sa.ini's
@@ -530,6 +539,7 @@ void CMenuManager::LoadSettings() {
   Settings.lod = m_PrefsLOD;
   Settings.subtitles = m_PrefsShowSubtitles != 0;
   Settings.wideScreen = m_PrefsUseWideScreen != 0;
+  // the device in use (#5954): written in PC's place, read and not used
   Settings.controlMethod = m_ControlMethod;
   Settings.language = m_PrefsLanguage;
   Settings.hud = m_PrefsDisplayHud != 0;
@@ -562,7 +572,11 @@ void CMenuManager::LoadSettings() {
   m_PrefsLOD = Settings.lod;
   m_PrefsShowSubtitles = Settings.subtitles;
   m_PrefsUseWideScreen = Settings.wideScreen;
-  m_ControlMethod = (Int8)Settings.controlMethod;
+  // Configuration's control method is read and not used (#5954, the user's
+  // choice): the method is the device the first player used last
+  // (CPlayerPads::UpdatePlayerOneControlMethod), the mouse and keys' until a
+  // pad is used. The file keeps its place for it
+  (void)Settings.controlMethod;
   m_PrefsLanguage = (int8)Settings.language;
   m_PrefsDisplayHud = Settings.hud;
   m_PrefsRadarMode = Settings.radarMode;
@@ -602,7 +616,8 @@ void CMenuManager::LoadSettings() {
   if (bSaved) {
     // what PC's LoadSettings did with gta_sa.set's settings
     CCamera::m_bUseMouse3rdPerson =
-        m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD;
+        m_ControlMethod ==
+        CONTROL_METHOD_MOUSE_KEYBOARD; // (#5954: the live one)
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     g_fx.SetFxQuality((FxQuality_e)Settings.fxQuality);
     gamma.setGamma(m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
@@ -1428,16 +1443,14 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     SaveSettings();
     break;
   case MENUOPT_MOUSE_STEERING:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD) {
-      CVehicle::m_bEnableMouseSteering = !CVehicle::m_bEnableMouseSteering;
-      SaveSettings();
-    }
+    // whatever device was used last (#5954): it acts when the mouse is in use
+    CVehicle::m_bEnableMouseSteering = !CVehicle::m_bEnableMouseSteering;
+    SaveSettings();
     break;
   case MENUOPT_MOUSE_FLYING:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD) {
-      CVehicle::m_bEnableMouseFlying = !CVehicle::m_bEnableMouseFlying;
-      SaveSettings();
-    }
+    // whatever device was used last (#5954): it acts when the mouse is in use
+    CVehicle::m_bEnableMouseFlying = !CVehicle::m_bEnableMouseFlying;
+    SaveSettings();
     break;
   case MENUOPT_ONOFF_FRAME:
     ChangeFrameLimit(LeftRight < 0 ? -1
@@ -1554,6 +1567,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     ChangeSubtitleSetting(SUBTITLE_SETTING_OPACITY, LeftRight < 0 ? -1 : 1);
     break;
   case MENUOPT_ONOFF_VIBRATION:
+    // the second player's (#5954), in the first player's place while the page
+    // shows his: SaveSettings keeps it as his
+    if (CPlayerPads::MenuPlayer() == 1) {
+      m_PrefsUseVibration = !m_PrefsUseVibration;
+      SaveSettings();
+      break;
+    }
     SetVibration(
         !m_PrefsUseVibration); // the pad's vibration (#5638), kept in sa.ini
     break;
@@ -1572,7 +1592,31 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     m_PrefsSavePhotosToGallery = !m_PrefsSavePhotosToGallery;
     SaveSettings();
     break;
+  // Controller Setup's Player (#5954): the page shows the other player's
+  // settings
+  case MENUOPT_PLAYER_SELECT:
+    CPlayerPads::ShowInMenu(CPlayerPads::MenuPlayer() == 1 ? 0 : 1);
+    break;
+  // Joypad Settings' Stick Sensitivity (#5954): the player shown's, kept at
+  // once
+  case MENUOPT_STICK_SENSITIVITY: {
+    Int32 &Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
+    Sensitivity +=
+        LeftRight < 0 ? -STICK_SENSITIVITY_STEP : STICK_SENSITIVITY_STEP;
+    if (Sensitivity < STICK_SENSITIVITY_LOWEST)
+      Sensitivity = STICK_SENSITIVITY_LOWEST;
+    if (Sensitivity > STICK_SENSITIVITY_HIGHEST)
+      Sensitivity = STICK_SENSITIVITY_HIGHEST;
+    SaveSettings();
+    break;
+  }
   case MENUOPT_CONTROLMETHOD:
+    // the second player's is always the joypad (#5954)
+    if (CPlayerPads::MenuPlayer() == 1) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                           1.0f);
+      break;
+    }
     if (m_ControlMethod == CONTROL_METHOD_JOYPAD) {
       m_ControlMethod = CONTROL_METHOD_MOUSE_KEYBOARD;
       CCamera::m_bUseMouse3rdPerson = true;
@@ -1710,15 +1754,26 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
       SetDisplayPageDefaults(DefaultsScreen);
       break;
     default:
-      SetDefaultPreferences(DefaultsScreen);
+      // not the first player's mouse and keys when the page shows the second
+      // player's settings (#5954, below)
+      if (DefaultsScreen != SCR_CONTROLLER_CONFIG_PC ||
+          CPlayerPads::MenuPlayer() != 1)
+        SetDefaultPreferences(DefaultsScreen);
       break;
     }
 
     switch (DefaultsScreen) {
     case SCR_CONTROLLER_CONFIG_PC:
+      // the second player's, when the page shows his (#5954): the rest of the
+      // first player's stay as they are
+      if (CPlayerPads::MenuPlayer() == 1) {
+        CPlayerPads::SetDefaultsOfMenuPlayer();
+        break;
+      }
       ControlsManager.ReinitControls();
       SetVibration(true); // Controller Setup's Vibration row (#5638): its
                           // default, on, as PC's constructor sets it
+      CPlayerPads::SetDefaultsOfMenuPlayer(); // Stick Sensitivity (#5954)
       break;
     }
     SaveSettings();
@@ -2030,10 +2085,9 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     NewLineSize = REDEFINE_LINE_SIZE_CAR;
@@ -2042,10 +2096,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS;
+    NumOptions = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     NumOptions = NUM_REDEFINE_CAR_ACTIONS;
@@ -2131,6 +2182,13 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
                                            1.0f);
       EscapeKeyPressed = true;
     }
+    // the second player's controls are his pad's only (#5954): the keyboard
+    // is the first player's
+    else if (CPlayerPads::MenuPlayer() == 1) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                           1.0f);
+      RestrictedKeyPressed = true;
+    }
     // Fix from SilentPatch (MIT, by Silent): Num5 can be bound, as the 1.01
     // patch allows. The 1.0 exe refused it here, though the key is read and
     // named like the other numpad keys (CControllerConfigManager,
@@ -2154,6 +2212,11 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
           ArrayToEnter = OPTIONAL_EXTRA_KEY;
       }
     }
+  } else if (WhereInputHasCameFrom == MOUSE && CPlayerPads::MenuPlayer() == 1) {
+    // and the mouse too (#5954)
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                         1.0f);
+    RestrictedKeyPressed = true;
   } else if (WhereInputHasCameFrom == MOUSE) {
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f,
                                          1.0f);
@@ -2671,10 +2734,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     NewLineSize = REDEFINE_LINE_SIZE_CAR;
@@ -2693,10 +2755,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
   // (the look actions, CONT_CAM_CENTRE and CONT_FIRE_ALT: the mouse does those)
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS;
+    NumOptions = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     NumOptions = NUM_REDEFINE_CAR_ACTIONS;
@@ -2809,16 +2868,10 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
         OptionToDisplay = REDEFINE_NO_ACTION;
         break;
       case CONT_LOOKLEFT:
-        if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-          OptionToDisplay = REDEFINE_NO_ACTION;
-        else
-          OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT;
+        OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT; // (#5954)
         break;
       case CONT_LOOKRIGHT:
-        if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-          OptionToDisplay = REDEFINE_NO_ACTION;
-        else
-          OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT;
+        OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT; // (#5954)
         break;
       case CONT_TURRETLEFT:
         OptionToDisplay = REDEFINE_NO_ACTION;
@@ -3018,7 +3071,11 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
         if (!bOppositeScreen)
           CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_CMP"));
       } else if (NumOfOptionsFoundWithOrder == 0) {
-        MenuIsAbleToQuit = false;
+        // the second player's pad has the moves on its sticks, unbound as
+        // PC's joypad defaults leave them, and no keys to fall back on
+        // (#5954): his page can be left with them unbound
+        if (CPlayerPads::MenuPlayer() != 1)
+          MenuIsAbleToQuit = false;
 
         if (ListSelection != OptionProcessing) {
           CFont::SetColor(CRGBA(200, 50, 50, 255));
@@ -3092,10 +3149,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption,
   if (CurrentScreen == SCR_CONTROLLER_REDEFINE) {
     switch (RedefiningControls) {
     case REDEFINE_FOOT:
-      if (!m_ControlMethod)
-        max_list_items = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-      else
-        max_list_items = NUM_REDEFINE_FOOT_ACTIONS;
+      max_list_items = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
       break;
     case REDEFINE_CAR:
       max_list_items = NUM_REDEFINE_CAR_ACTIONS;
@@ -3280,12 +3334,8 @@ void CMenuManager::DrawControllerSetupScreen() {
   CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
   CFont::SetOrientation(FO_RIGHT);
 
-  if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-    CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f),
-                       TheText.Get("FET_SCN"));
-  else
-    CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f),
-                       TheText.Get("FET_CCN"));
+  // PC named the control method at the top right (Mouse + Keys or Joypad):
+  // there is none now, the list has every device's controls (#5954)
 
   CFont::SetOrientation(FO_LEFT);
 
@@ -3296,10 +3346,9 @@ void CMenuManager::DrawControllerSetupScreen() {
     CFont::PrintString(StretchX(48.0f), StretchY(11.0f),
                        TheText.Get("FET_CFT"));
 
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     CFont::PrintString(StretchX(48.0f), StretchY(11.0f),
@@ -3319,10 +3368,7 @@ void CMenuManager::DrawControllerSetupScreen() {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      max_action = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      max_action = NUM_REDEFINE_FOOT_ACTIONS;
+    max_action = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     max_action = NUM_REDEFINE_CAR_ACTIONS;
