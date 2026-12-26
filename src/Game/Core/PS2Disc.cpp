@@ -137,8 +137,12 @@ std::string InGameFolder(const char *pPath) {
   return Join(pRoot, pPath);
 }
 
+// a name in upper case with backslashes, without the spaces gta.dat's lines
+// end with (LoadLine's)
 std::string Upper(const char *pText) {
   std::string text = pText;
+  while (!text.empty() && text[text.size() - 1] == ' ')
+    text.erase(text.size() - 1);
   for (char &c : text) {
     if (c >= 'a' && c <= 'z')
       c = (char)(c - 'a' + 'A');
@@ -227,11 +231,14 @@ const char *PS2DiscPath(const char *pName, char *pBuffer, size_t size) {
       strncmp(pName, PS2DISC_PREFIX, PS2DISC_PREFIX_LENGTH) != 0)
     return pName;
 
-  const char *pRest = pName + PS2DISC_PREFIX_LENGTH;
-  std::string path = InGameFolder(Join(kFixedFolder, pRest).c_str());
+  // the path without the spaces gta.dat's lines end with
+  std::string rest = pName + PS2DISC_PREFIX_LENGTH;
+  while (!rest.empty() && rest[rest.size() - 1] == ' ')
+    rest.erase(rest.size() - 1);
+  std::string path = InGameFolder(Join(kFixedFolder, rest.c_str()).c_str());
   if (!Exists(path)) {
-    auto found = chosen.find(Upper(pRest));
-    path = found != chosen.end() ? found->second : InGameFolder(pRest);
+    auto found = chosen.find(Upper(rest.c_str()));
+    path = found != chosen.end() ? found->second : InGameFolder(rest.c_str());
   }
   if (path.size() + 1 > size)
     return pName;
