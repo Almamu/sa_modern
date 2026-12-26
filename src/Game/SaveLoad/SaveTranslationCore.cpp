@@ -140,11 +140,15 @@ int32_t ByIdentity(const SaveIdentityTable &from, const SaveIdentityTable &to,
 
 } // namespace
 
+// a model id neither set names (none, or a number the game makes no model of)
+// is left as it is
 int32_t SaveTranslationTables::ModelToPc(int32_t index) const {
-  return ByName(runModels, pcModels, index);
+  return runModels.Name(index).empty() ? index
+                                       : ByName(runModels, pcModels, index);
 }
 int32_t SaveTranslationTables::ModelFromPc(int32_t index) const {
-  return ByName(pcModels, runModels, index);
+  return pcModels.Name(index).empty() ? index
+                                      : ByName(pcModels, runModels, index);
 }
 int32_t SaveTranslationTables::IplToPc(int32_t index) const {
   return ByName(runIpls, pcIpls, index);

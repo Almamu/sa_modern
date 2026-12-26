@@ -119,7 +119,9 @@ jobs:
       # the save format (#5854, docs/saves.md): as linux-port.yml's, on the .app's executable
       - name: The save round trip
         timeout-minutes: 5
-        run: python3 tools/save-roundtrip.py codec build/macos/gtasa-pc.app/Contents/MacOS/gtasa-pc
+        run: |
+          python3 tools/save-roundtrip.py codec build/macos/gtasa-pc.app/Contents/MacOS/gtasa-pc
+          python3 tools/save-roundtrip.py codec build/macos/gtasa-pc.app/Contents/MacOS/gtasa-pc --ps2  # #5949: as the PS2 asset set reads and writes it
 
       # with Homebrew's libraries there, and the libraries dyld loads listed: what the next step's start should do
       - name: A start with no game files, Homebrew there

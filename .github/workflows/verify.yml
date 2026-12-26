@@ -257,7 +257,9 @@ jobs:
       # same bytes (its build checked their static_asserts)
       - name: The save round trip
         timeout-minutes: 5
-        run: python tools/save-roundtrip.py codec build/windows-${{ matrix.arch }}/gta_sa.exe
+        run: |
+          python tools/save-roundtrip.py codec build/windows-${{ matrix.arch }}/gta_sa.exe
+          python tools/save-roundtrip.py codec build/windows-${{ matrix.arch }}/gta_sa.exe --ps2  # #5949: as the PS2 asset set reads and writes it
       # the exe and the DLLs it loads, for testing a branch's build (gtasamf's in-game checks run it under wine)
       - uses: actions/upload-artifact@v4
         with:
