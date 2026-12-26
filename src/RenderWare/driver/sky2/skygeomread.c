@@ -8,25 +8,25 @@
 
 /* The game's PS2 material pipelines (gtasa-ps2-matching's Game/Pipes), by the
    ID their materials' rights name */
-#define SKYPIPE_BUILDING 0x53F20081           /* BuildingPipelines_overlay.cpp */
-#define SKYPIPE_BUILDINGDN 0x53F20083         /* its day/night one */
-#define SKYPIPE_BUILDINGENVMAP 0x53F2008D     /* BuildingEnvMapPipelinePS2.cpp */
-#define SKYPIPE_BUILDINGDNENVMAP 0x53F2008F   /* its day/night one */
-#define SKYPIPE_BUILDINGUVA 0x53F20091        /* BuildingUVAPipelinePS2.cpp */
-#define SKYPIPE_BUILDINGDNUVA 0x53F20093      /* its day/night one */
-#define SKYPIPE_VEHICLE 0x53F20085            /* VehiclePipelinePS2_overlay.cpp */
-#define SKYPIPE_VEHICLEENVMAP 0x53F20087      /* its env map one */
-#define SKYPIPE_VEHICLESPECULAR 0x53F2008B    /* and specular one */
-#define SKYPIPE_CARFXSKINNED 0x53F20089       /* CarFXRenderer.cpp (the peds) */
+#define SKYPIPE_BUILDING 0x53F20081         /* BuildingPipelines_overlay.cpp */
+#define SKYPIPE_BUILDINGDN 0x53F20083       /* its day/night one */
+#define SKYPIPE_BUILDINGENVMAP 0x53F2008D   /* BuildingEnvMapPipelinePS2.cpp */
+#define SKYPIPE_BUILDINGDNENVMAP 0x53F2008F /* its day/night one */
+#define SKYPIPE_BUILDINGUVA 0x53F20091      /* BuildingUVAPipelinePS2.cpp */
+#define SKYPIPE_BUILDINGDNUVA 0x53F20093    /* its day/night one */
+#define SKYPIPE_VEHICLE 0x53F20085          /* VehiclePipelinePS2_overlay.cpp */
+#define SKYPIPE_VEHICLEENVMAP 0x53F20087    /* its env map one */
+#define SKYPIPE_VEHICLESPECULAR 0x53F2008B  /* and specular one */
+#define SKYPIPE_CARFXSKINNED 0x53F20089     /* CarFXRenderer.cpp (the peds) */
 
 /* The fixed point of a cluster: the buildings' positions (PS2BuildingBridge.h's
    BuildingFixedPosition), the cars' and the peds' (CarFXRenderer.cpp's
    CarFxFixedPosition, checked against PC's same models), the texture
    coordinates (x 4096 in every instance callback) and the normals (x 127) */
-#define SKYBUILDINGPOSITIONSCALE (1.0f / 128.0f)  /* real name unknown */
-#define SKYCARPOSITIONSCALE (1.0f / 1024.0f)      /* real name unknown */
-#define SKYTEXCOORDSCALE (1.0f / 4096.0f)         /* real name unknown */
-#define SKYNORMALSCALE (1.0f / 127.0f)            /* real name unknown */
+#define SKYBUILDINGPOSITIONSCALE (1.0f / 128.0f) /* real name unknown */
+#define SKYCARPOSITIONSCALE (1.0f / 1024.0f)     /* real name unknown */
+#define SKYTEXCOORDSCALE (1.0f / 4096.0f)        /* real name unknown */
+#define SKYNORMALSCALE (1.0f / 127.0f)           /* real name unknown */
 
 /* a geometry's vertices are indexed in 16 bits (bageomet.c's limit) */
 #define SKYMAXVERTICES 65536 /* real name unknown */
@@ -146,6 +146,8 @@ typedef struct SkyBatch SkyBatch;
 struct SkyBatch {
   SkyUnpack unpacks[SKYMAXCLUSTERS];
   RwUInt32 numUnpacks;
+  RwUInt32 numVertices; /* the batch's ITOP: its vertices (the unpacks may
+                           have more, rounded up) */
 };
 
 /* a growing array of batches */
@@ -181,6 +183,7 @@ static void SkyBatchEnd(SkyBatches *batches) {
 
   batches->batch[batches->count++] = batches->current;
   batches->current.numUnpacks = 0;
+  batches->current.numVertices = 0;
 }
 
 static void SkyAddUnpack(SkyBatches *batches, RwUInt32 code,
@@ -227,6 +230,9 @@ static void SkyParseVIF(SkyBatches *batches, const RwUInt8 *code,
     }
 
     switch (cmd) {
+    case 0x04: /* ITOP: the batch's vertex count */
+      batches->current.numVertices = imm & 0x3FF;
+      break;
     case 0x14: /* MSCAL */
     case 0x15: /* MSCALF */
     case 0x17: /* MSCNT */
@@ -268,11 +274,10 @@ static RwBool SkyParseMesh(SkyBatches *batches, const RwUInt8 *data,
 
     switch (id) {
     case skyDMAIdCnt:
-      SkyParseVIF(batches, (const RwUInt8 *)&tag[2],
-                  (const RwUInt8 *)&tag[4]);
+      /* the tag's two VIF words, then its quadwords, are one VIF stream */
       if (offset + 16 + qwc * 16 > size)
         return FALSE;
-      SkyParseVIF(batches, data + offset + 16, data + offset + 16 + qwc * 16);
+      SkyParseVIF(batches, data + offset + 8, data + offset + 16 + qwc * 16);
       offset += 16 + qwc * 16;
       break;
     case skyDMAIdRef:
@@ -290,11 +295,16 @@ static RwBool SkyParseMesh(SkyBatches *batches, const RwUInt8 *data,
       offset += 16;
       break;
     }
-    case skyDMAIdRefe:
     case skyDMAIdRet:
     case skyDMAIdEnd:
-      SkyParseVIF(batches, (const RwUInt8 *)&tag[2],
-                  (const RwUInt8 *)&tag[4]);
+      /* the last batch's program start in line, as a CNT's */
+      SkyParseVIF(batches, data + offset + 8,
+                  data + offset + 16 +
+                      (offset + 16 + qwc * 16 <= size ? qwc * 16 : 0));
+      SkyBatchEnd(batches);
+      return TRUE;
+    case skyDMAIdRefe:
+      SkyParseVIF(batches, data + offset + 8, data + offset + 16);
       SkyBatchEnd(batches);
       return TRUE;
     default:
@@ -328,6 +338,19 @@ static RwInt32 SkyComponent(const SkyUnpack *unpack, RwUInt32 vertex,
   default:
     return 0;
   }
+}
+
+static RwReal SkyFloat(const SkyUnpack *unpack, RwUInt32 vertex,
+                       RwUInt32 component) {
+  RwInt32 bits = SkyComponent(unpack, vertex, component);
+  RwReal value;
+
+  memcpy(&value, &bits, sizeof(value));
+  return value;
+}
+
+static RwBool SkySamePosition(const RwV3d *a, const RwV3d *b) {
+  return a->x == b->x && a->y == b->y && a->z == b->z;
 }
 
 static const SkyUnpack *SkyFindSlot(const SkyBatch *batch, RwUInt32 slot) {
@@ -391,7 +414,15 @@ static RwBool SkyLayoutFor(RwUInt32 pipe, SkyLayout *layout) {
     layout->weightSlot = 3;
     return TRUE;
   default:
-    return FALSE;
+    /* RenderWare's own PS2All material pipeline (a material with no rights:
+       the pool balls, the shooting range's targets, bones.dff...): float
+       positions and texture coordinates, the colours, the normals, the skin's
+       weights after them */
+    layout->positionScale = 1.0f;
+    layout->colourSlot = 2;
+    layout->normalSlot = 3;
+    layout->weightSlot = 4;
+    return TRUE;
   }
 }
 
@@ -409,6 +440,7 @@ struct SkyDecoded {
   RwUInt32 *indices;
   RpTriangle *triangles;
   RwBool hasNormals, hasColours, hasNight, hasWeights;
+  RwBool prelit; /* the geometry's flags say it has colours */
   RwUInt32 numTexCoordSets;
 };
 
@@ -492,26 +524,38 @@ static RwBool SkyDecodeBatch(SkyDecoded *decoded, const SkyBatch *batch,
   RwUInt32 first = decoded->numVertices;
   RwUInt32 count, k;
 
-  if (position == NULL || position->components < 3 || position->bits != 16)
+  if (position == NULL || position->components < 3 ||
+      (position->bits != 16 && position->bits != 32))
     return TRUE; /* nothing drawable in it */
 
   count = position->count;
+  if (batch->numVertices && batch->numVertices < count)
+    count = batch->numVertices;
   if (!SkyReserve(decoded, count, count))
     return FALSE;
 
   for (k = 0; k < count; k++) {
     RwUInt32 v = first + k;
 
-    decoded->positions[v].x =
-        (RwReal)SkyComponent(position, k, 0) * layout->positionScale;
-    decoded->positions[v].y =
-        (RwReal)SkyComponent(position, k, 1) * layout->positionScale;
-    decoded->positions[v].z =
-        (RwReal)SkyComponent(position, k, 2) * layout->positionScale;
+    if (position->bits == 32) {
+      decoded->positions[v].x = SkyFloat(position, k, 0);
+      decoded->positions[v].y = SkyFloat(position, k, 1);
+      decoded->positions[v].z = SkyFloat(position, k, 2);
+    } else {
+      decoded->positions[v].x =
+          (RwReal)SkyComponent(position, k, 0) * layout->positionScale;
+      decoded->positions[v].y =
+          (RwReal)SkyComponent(position, k, 1) * layout->positionScale;
+      decoded->positions[v].z =
+          (RwReal)SkyComponent(position, k, 2) * layout->positionScale;
+    }
 
     memset(&decoded->uv[0][v], 0, sizeof(RwTexCoords));
     memset(&decoded->uv[1][v], 0, sizeof(RwTexCoords));
-    if (texCoords && texCoords->bits == 16 && k < texCoords->count) {
+    if (texCoords && texCoords->bits == 32 && k < texCoords->count) {
+      decoded->uv[0][v].u = SkyFloat(texCoords, k, 0);
+      decoded->uv[0][v].v = SkyFloat(texCoords, k, 1);
+    } else if (texCoords && texCoords->bits == 16 && k < texCoords->count) {
       decoded->uv[0][v].u =
           (RwReal)SkyComponent(texCoords, k, 0) * SKYTEXCOORDSCALE;
       decoded->uv[0][v].v =
@@ -527,7 +571,8 @@ static RwBool SkyDecodeBatch(SkyDecoded *decoded, const SkyBatch *batch,
     decoded->day[v].red = decoded->day[v].green = decoded->day[v].blue =
         decoded->day[v].alpha = 255;
     decoded->night[v] = decoded->day[v];
-    if (colour && colour->components == 4 && k < colour->count) {
+    if (colour && decoded->prelit && colour->components == 4 &&
+        k < colour->count) {
       if (layout->dayNight && colour->bits == 16) {
         RwUInt32 r = (RwUInt32)SkyComponent(colour, k, 0);
         RwUInt32 g = (RwUInt32)SkyComponent(colour, k, 1);
@@ -557,9 +602,12 @@ static RwBool SkyDecodeBatch(SkyDecoded *decoded, const SkyBatch *batch,
     decoded->normals[v].z = 1.0f;
     if (normal && normal->bits == 8 && normal->components >= 3 &&
         k < normal->count) {
-      decoded->normals[v].x = (RwReal)SkyComponent(normal, k, 0) * SKYNORMALSCALE;
-      decoded->normals[v].y = (RwReal)SkyComponent(normal, k, 1) * SKYNORMALSCALE;
-      decoded->normals[v].z = (RwReal)SkyComponent(normal, k, 2) * SKYNORMALSCALE;
+      decoded->normals[v].x =
+          (RwReal)SkyComponent(normal, k, 0) * SKYNORMALSCALE;
+      decoded->normals[v].y =
+          (RwReal)SkyComponent(normal, k, 1) * SKYNORMALSCALE;
+      decoded->normals[v].z =
+          (RwReal)SkyComponent(normal, k, 2) * SKYNORMALSCALE;
       decoded->hasNormals = TRUE;
     }
 
@@ -593,12 +641,13 @@ static RwBool SkyDecodeBatch(SkyDecoded *decoded, const SkyBatch *batch,
     RpTriangle *triangle;
     RwUInt32 a = first + k - 2, b = first + k - 1, c = first + k;
 
-    if (position->components == 4 &&
+    if (position->bits == 16 && position->components == 4 &&
         ((RwUInt32)SkyComponent(position, k, 3) & SKYADCBIT))
       continue;
-    if (decoded->positions[a].x == decoded->positions[b].x &&
-        decoded->positions[a].y == decoded->positions[b].y &&
-        decoded->positions[a].z == decoded->positions[b].z)
+    /* a strip's join, where it has no ADC bits (RenderWare's own pipeline) */
+    if (SkySamePosition(&decoded->positions[a], &decoded->positions[b]) ||
+        SkySamePosition(&decoded->positions[b], &decoded->positions[c]) ||
+        SkySamePosition(&decoded->positions[a], &decoded->positions[c]))
       continue;
 
     if (k & 1) {
@@ -633,6 +682,27 @@ static RpGeometry *SkyGeometryFill(RpGeometry *geometry, SkyDecoded *decoded) {
 
   if (n >= SKYMAXVERTICES || geometry->numMorphTargets != 1)
     return NULL;
+
+  /* nothing decoded (no mesh in a pipeline read here): an empty geometry, so
+     the model still loads */
+  if (n == 0 || decoded->positions == NULL) {
+    geometry->numVertices = 0;
+    geometry->numTriangles = 0;
+    geometry->preLitLum = NULL;
+    geometry->triangles = NULL;
+    memset(geometry->texCoords, 0, sizeof(geometry->texCoords));
+    geometry->morphTarget[0].verts = NULL;
+    geometry->morphTarget[0].normals = NULL;
+    RpGeometrySetFlags(geometry,
+                       RpGeometryGetFlags(geometry) &
+                           ~(rpGEOMETRYNATIVEFLAGSMASK | rpGEOMETRYTRISTRIP |
+                             rpGEOMETRYPRELIT | rpGEOMETRYNORMALS));
+    if (geometry->mesh) {
+      _rpMeshHeaderDestroy(geometry->mesh);
+      geometry->mesh = NULL;
+    }
+    return RpGeometryUnlock(geometry);
+  }
 
   size = sizeof(RpMorphTarget) + n * sizeof(RwV3d);
   if (decoded->hasNormals)
@@ -690,7 +760,9 @@ static RpGeometry *SkyGeometryFill(RpGeometry *geometry, SkyDecoded *decoded) {
   }
 
   geometry->triangles = (RpTriangle *)block;
-  memcpy(block, decoded->triangles, decoded->numTriangles * sizeof(RpTriangle));
+  if (decoded->numTriangles)
+    memcpy(block, decoded->triangles,
+           decoded->numTriangles * sizeof(RpTriangle));
 
   geometry->numVertices = (RwInt32)n;
   geometry->numTriangles = (RwInt32)decoded->numTriangles;
@@ -734,6 +806,7 @@ RpGeometry *_rpSkyGeometryNativeRead(RwStream *stream, RpGeometry *geometry) {
   SkyExtraClear();
   memset(&decoded, 0, sizeof(decoded));
   decoded.numTexCoordSets = (RwUInt32)geometry->numTexCoordSets;
+  decoded.prelit = (RpGeometryGetFlags(geometry) & rpGEOMETRYPRELIT) != 0;
   if (decoded.numTexCoordSets > 2)
     decoded.numTexCoordSets = 2;
 
@@ -744,8 +817,8 @@ RpGeometry *_rpSkyGeometryNativeRead(RwStream *stream, RpGeometry *geometry) {
     RwUInt8 *data;
     SkyBatches batches;
     SkyLayout layout;
-    RwInt32 matIndex = _rpMaterialListFindMaterialIndex(&geometry->matList,
-                                                         mesh->material);
+    RwInt32 matIndex =
+        _rpMaterialListFindMaterialIndex(&geometry->matList, mesh->material);
     RwUInt32 b;
 
     if (RwStreamRead(stream, &size, sizeof(size)) != sizeof(size) ||
