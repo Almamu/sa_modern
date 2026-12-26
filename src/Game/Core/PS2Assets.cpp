@@ -37,8 +37,12 @@ const char *const kKeptMapFiles[] = {
     "OCCLU.IPL",   "TUNNELS.IPL",  "AUDIOZON.IPL", "SEABED.IPL",
 };
 
+// a name in upper case with backslashes, without the spaces gta.dat's lines
+// end with (LoadLine's)
 std::string Upper(const char *pText) {
   std::string text = pText;
+  while (!text.empty() && text[text.size() - 1] == ' ')
+    text.erase(text.size() - 1);
   for (char &c : text) {
     if (c >= 'a' && c <= 'z')
       c = (char)(c - 'a' + 'A');
