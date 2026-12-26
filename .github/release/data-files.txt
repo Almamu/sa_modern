@@ -12,6 +12,11 @@ copy of your own (each file is at the path the game has it). They work with this
 with the original 1.0 gta_sa.exe. A file you have modded yourself is replaced, but only the files
 here are; keep yours instead if you'd rather.
 
+The ps2 folder, and data/pc-map.txt: for your own PS2 disc's files, when you copy them into the game's
+folder (docs/ps2-files.md in the sources says which). ps2 has fixed copies of two of the disc's map
+files, which the game takes before the disc's. pc-map.txt has PC's names, ids, positions and draw
+distances, which the game needs once PC's files are replaced. Both are unused with PC's files.
+
 Saves: the data fixes don't change the save format; saves load as before.
 
 Sources: https://github.com/Almamu/sa_data_files (the changed files, one commit per fix on top of the

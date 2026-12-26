@@ -766,6 +766,13 @@ target_link_libraries(ps2_texture_test PRIVATE gtasa_port_flags)
 target_include_directories(ps2_texture_test PRIVATE ${ROOT}/src ${GTASA_RW_INCLUDE})
 add_test(NAME ps2_texture COMMAND ps2_texture_test)
 
+# The save translation layer's tables and extension record (#5949): models and IPL slots by name, static buildings by
+# model and position, what has no equal, and the record in a save's padding, read back only when it fits the save
+add_executable(save_translation_test tests/save_translation.cpp ${ROOT}/src/Game/SaveLoad/SaveTranslationCore.cpp)
+target_link_libraries(save_translation_test PRIVATE gtasa_port_flags)
+target_include_directories(save_translation_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME save_translation COMMAND save_translation_test)
+
 # CTimer's time helpers (#4427, docs/timers.md): each gives what the written-out comparison it replaced gave, across the
 # game clock's 2^31 and 2^32 ms
 add_executable(timer_helpers_test tests/timer_helpers.cpp)

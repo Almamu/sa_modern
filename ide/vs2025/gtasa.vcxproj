@@ -344,6 +344,8 @@
     <ClCompile Include="..\..\src\Game\Core\user.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Screenshot.cpp" />
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\PS2Assets.cpp" />
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveTranslationCore.cpp" />
     <ClCompile Include="..\..\src\Game\Core\PS2Disc.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Wanted.cpp" />
     <ClCompile Include="..\..\src\Game\Core\World.cpp">
@@ -783,6 +785,9 @@
     <ClInclude Include="..\..\src\Game\Core\Timer.h" />
     <ClInclude Include="..\..\src\Game\Core\Screenshot.h" />
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h" />
+    <ClInclude Include="..\..\src\Game\Core\PS2Assets.h" />
+    <ClInclude Include="..\..\src\Game\Core\PS2DiscFiles.h" />
+    <ClInclude Include="..\..\src\Game\SaveLoad\SaveTranslationCore.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2Disc.h" />
     <ClInclude Include="..\..\src\Game\Core\user.h" />
     <ClInclude Include="..\..\src\Game\Core\Wanted.h" />

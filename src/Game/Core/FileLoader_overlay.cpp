@@ -23,6 +23,7 @@
 #include "KeyGen.h"
 #include "ModelIds.h"
 #include "ModelIndices.h"
+#include "PS2Assets.h"
 #include "TimeCycle.h"
 #include "World.h"
 #include "zones.h"
@@ -2172,7 +2173,11 @@ void CFileLoader::LoadScene(const char *pFilename) {
           gTextIplStuntJumpLines.push_back(pLine);
           break;
         case LOADING_TIMECYCLEMODS:
-          LoadTimeCyclesModifier(pLine);
+          // #5949: the PS2's seabed.ipl has eight boxes PC's hasn't, shorter
+          // draw distances over the sea bed, which the PS2 asset set leaves
+          // out (PS2Assets.h)
+          if (!PS2AssetsSkipTimeCycleBoxes(pFilename))
+            LoadTimeCyclesModifier(pLine);
           break;
         default:
           break;
@@ -2857,6 +2862,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
   s_native fd;
   char *pLine;
   char filename[64];
+  char ps2Name[64]; // #5949: a file's name in the PS2 asset set
   char *pFilename;
   RwTexDictionary *pCurrentTxd = RwTexDictionaryGetCurrent();
   RwTexDictionary *pTxd;
@@ -2901,12 +2907,17 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
     } else if (!strncmp("IDE", pLine, 3)) {
       pFilename = pLine + 4;
       LoadingScreenLoadingFile(pFilename);
-      LoadObjectTypes(pFilename);
+      // #5949: the PS2 asset set's map file (PS2Assets.h)
+      LoadObjectTypes(PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name)));
     } else if (!strncmp("IPL", pLine, 3)) {
-      if (!startedLoadingIPLs)
-        MatchAllModelStrings();
+      strcpy(filename,
+             PS2AssetsName(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
 
-      strcpy(filename, pLine + 4);
+      if (!startedLoadingIPLs) {
+        // #5949: PC's draw distances where the PS2's are shorter
+        PS2AssetsApplyPcDrawDistances();
+        MatchAllModelStrings();
+      }
 
       if (!startedLoadingIPLs) {
         LoadingScreenLoadingFile("Object Data");

@@ -534,6 +534,12 @@
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\PS2Assets.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveTranslationCore.cpp">
+      <Filter>src\Game\SaveLoad</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\PS2Disc.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -1740,6 +1746,15 @@
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h">
       <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PS2Assets.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PS2DiscFiles.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\SaveLoad\SaveTranslationCore.h">
+      <Filter>src\Game\SaveLoad</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\PS2Disc.h">
       <Filter>src\Game\Core</Filter>
