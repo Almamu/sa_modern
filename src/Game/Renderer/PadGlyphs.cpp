@@ -47,12 +47,22 @@ Int32 txdSlot = -1;
 bool padPrompts; // a pad was used last, not the keyboard or mouse
 Int32 lastFamily = PORT_PAD_FAMILY_NONE; // the family of the pad last used
 
+// The family of the first player's pad (#5954): the first pad, but in a
+// two-player game the one the second player didn't take (PadDevices.cpp's
+// PlayerOnePad), or none when he took the only one and the first player has
+// the keyboard and the mouse alone. Outside a two-player game it's the first
+// pad's, as it always was
+Int32 PlayerOnePadFamily() {
+  Int32 pad = PlayerOnePad();
+  return pad >= 0 ? PortPadFamily(pad) : PORT_PAD_FAMILY_NONE;
+}
+
 // the family the glyphs are drawn from: the pad last used, else the first
-// pad's, else the generic set
+// player's pad's, else the generic set
 Int32 DrawFamily() {
   if (lastFamily != PORT_PAD_FAMILY_NONE)
     return lastFamily;
-  Int32 family = PortPadFamily(0);
+  Int32 family = PlayerOnePadFamily();
   return family != PORT_PAD_FAMILY_NONE ? family : PORT_PAD_FAMILY_GENERIC;
 }
 
@@ -218,7 +228,7 @@ void CPadGlyphs::UpdatePromptDevice() {
     keyboardMouse = true;
 
   if (pad) {
-    Int32 family = PortPadFamily(0);
+    Int32 family = PlayerOnePadFamily();
     bool prompts = family != PORT_PAD_FAMILY_NONE;
     if (prompts && (!padPrompts || family != lastFamily))
       PortLogInfo("pad glyphs: prompts for the pad (%s)\n",
@@ -250,11 +260,14 @@ bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
     MakeToken(glyph + NUM_PAD_GLYPHS, pToken);
     return true;
   }
-  if (!loaded || !padPrompts || PortPadFamily(0) == PORT_PAD_FAMILY_NONE)
+  // the first player's pad (#5954: in a two-player game the one he kept, or
+  // none, and then his prompts are the keys' and the mouse's)
+  if (!loaded || !padPrompts || PlayerOnePadFamily() == PORT_PAD_FAMILY_NONE)
     return false;
   Int32 glyph =
       GlyphOfJoyButton(ControlsManager.ConfigurationForAction[Action][JOY_STICK]
-                           .m_uiActionInitiator);
+                           .m_uiActionInitiator,
+                       PlayerOnePad());
   if (glyph < 0)
     glyph = StickGlyphOfAction(Action);
   if (glyph < 0)
@@ -274,7 +287,7 @@ bool CPadGlyphs::GetJoyButtonToken(Int32 JoyButton, char *pToken) {
 }
 
 bool CPadGlyphs::PadPromptsActive() {
-  return loaded && padPrompts && PortPadFamily(0) != PORT_PAD_FAMILY_NONE;
+  return loaded && padPrompts && PlayerOnePadFamily() != PORT_PAD_FAMILY_NONE;
 }
 
 void CPadGlyphs::GetGlyphToken(Int32 Glyph, char *pToken) {

@@ -2888,7 +2888,10 @@ void CControllerConfigManager::GetGxtStringOfCommandKeys(UInt16 KeyIndex,
     return;
   }
 
-  if (FrontEndMenuManager.m_ControlMethod)
+  // the joypad's names with the joypad method, but not while the first player
+  // has no pad (#5954: the second player took the only one): then he plays
+  // with the keys and the mouse, whatever the method
+  if (FrontEndMenuManager.m_ControlMethod && PlayerOnePad() >= 0)
     pRetString = GetControllerSettingTextJoystick((e_ControllerAction)KeyIndex);
   else
     pRetString = GetControllerSettingTextMouse((e_ControllerAction)KeyIndex);
