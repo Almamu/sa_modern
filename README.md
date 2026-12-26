@@ -260,45 +260,57 @@ fix that moves code in its main part can make older saves misbehave.
 
 The game's text data files are kept as files too, so that their bugs (an object's flags in an `.ide`, a placement in an
 `.ipl`, a car's colours or handling) are fixed in the data rather than in the game's code. `datafiles/sources` is
-[sa_data_files](https://github.com/Almamu/sa_data_files), pinned: every text file of PC 1.0's install (`data/`'s
-`.dat`, `.ide` and `.ipl` files, `handling.cfg`, the zones, the decision makers, `models/effects.fxp`, `stream.ini`,
-`audio/CONFIG`'s text files...), byte for byte as the base (its tag `pc-1.0`, named by `datafiles/base-commit`), and
-**each fix one commit on top of it** (one pull request each, there).
+[sa_data_files](https://github.com/Almamu/sa_data_files), pinned. Its base is every text file of PC 1.0's install
+(`data/`'s `.dat`, `.ide` and `.ipl` files, `handling.cfg`, the zones, the decision makers, `models/effects.fxp`,
+`stream.ini`, `audio/CONFIG`'s text files...), byte for byte (its tag `pc-1.0`, named by `datafiles/base-commit`), and
+**each fix is one commit on top of it** (one pull request each, there).
+
+**Only the files a fix or a feature changes are in its tree, and in the releases** (#5955). Each of them is whole.
+Every other file is the player's own, which the game reads from their folder as it is. The history keeps the base.
 
 ```sh
 git submodule update --init datafiles/sources
-python3 tools/data-files.py --check        # the base against PC 1.0's sha256s (its originals.sha256)
-python3 tools/data-files.py --stage <dir>  # the fixed files, at their paths in the game's folder
+python3 tools/data-files.py --check        # the bases against PC 1.0's sha256s, and the tree only changes
+python3 tools/data-files.py --stage <dir>  # the changed files, at their paths in the game's folder, and the texts
+python3 tools/data-files.py --diff         # each changed file against its 1.0 file (or --diff <path>...)
 python3 tools/data-files.py --fixes        # the fixes: the commits after the base
 ```
 
-`verify.yml` checks the base on each pull request. To add a fix: a pull request on sa_data_files (keep the files' CRLF
-line ends and their formatting), then move `datafiles/sources` to it here. The releases ship the fixed files in each
-archive at their paths (below): copy them over your game's, keeping your own first.
+`verify.yml` checks the bases and the tree on each pull request: every file in the tree has to differ from its 1.0
+file. To add a fix: a pull request on sa_data_files (keep the files' CRLF line ends and their formatting), then move
+`datafiles/sources` to it here. A fix to a file that isn't in the tree yet is **"base, then fix"**: a first commit
+`base: <path> from pc-1.0` adds the 1.0 file as it is (`git show pc-1.0:<path>`; `--check` holds it to that), and a
+second makes the fix. sa_data_files rebase-merges those pull requests, keeping both commits. The releases ship the
+changed files in each archive at their paths (below): copy them over your game's, keeping your own first.
 
-**The texts** (`text/american.gxt`, `french.gxt`, `german.gxt`, `italian.gxt`, `spanish.gxt`) are there as sources too, so that texts can be fixed and new
-ones added (the Good Citizen Bonus's `GOODBOY`, which the game asks for and 1.0 hasn't): `text/<language>/<TABLE>.txt`,
-one file per GXT table, one text a line (`0x<key hash> <key name> = <text>`, UTF-8; accented letters map through the
-GXT font's table). Their bases are sa_data_files' tags `pc-1.0-text` (american, spanish) and `pc-1.0-text-eu` (french, german,
-italian, from the European 1.0 release), named by `datafiles/text-base-commit`, and
-`tools/gxt.py` (ours, written from `src/Game/Text`) decompiles and compiles them:
+**The texts** (`text/american.gxt`, `french.gxt`, `german.gxt`, `italian.gxt`, `spanish.gxt`) are there as sources
+too, so that texts can be fixed and new ones added (the Good Citizen Bonus's `GOODBOY`, which the game asks for and
+1.0 hasn't). Each is in `text/<language>/<TABLE>.txt`, one file per GXT table, one text a line (`0x<key hash> <key
+name> = <text>`, UTF-8; accented letters map through the GXT font's table). Their bases are sa_data_files' tags
+`pc-1.0-text` (american, spanish) and `pc-1.0-text-eu` (french, german, italian, from the European 1.0 release), named
+by `datafiles/text-base-commit`. `tools/gxt.py` (ours, written from `src/Game/Text`) decompiles and compiles them.
+
+The tree has only the tables with fixes or new texts (today each language's `MAIN.txt`), whole. `data-files.py
+--stage` builds each language's whole `.gxt` from them and from its base's other tables. The releases ship the five
+whole files under `text/`, so every language is there, whichever release the player's copy is. A change to a table
+that isn't in the tree is "base, then fix", as above.
 
 ```sh
 python3 tools/gxt.py decompile <game>/text/american.gxt <dir>/american --names src --names scm/sources
-python3 tools/gxt.py build datafiles/sources/text <dir>  # each language with base sources -> <dir>/<language>.gxt
+python3 tools/gxt.py build <textdir> <dir>              # each language with a MAIN.txt -> <dir>/<language>.gxt
 python3 tools/gxt.py hash GOODBOY                        # a key's hash (CKeyGen::GetUppercaseKey)
 python3 -m unittest discover -s tools -p 'test_gxt.py'  # the tool's tests
 ```
 
 Each base compiles to PC 1.0's files byte for byte (`data-files.py --check` holds each to sa_data_files'
-`text/originals.sha256`), and `--stage` puts the five compiled `.gxt` files in each release under `text/`. A language
-without base sources would keep its new texts in `text/<language>/additions.txt` and not be built.
+`text/originals.sha256`). `gxt.py build` on `datafiles/sources/text` alone would build only the tables in the tree, so
+the texts are built with `data-files.py --stage`.
 
 ## Releases
 
 Ready-built games are published on [GitHub's Releases](https://github.com/Almamu/sa_modern/releases), one per
 tag `vX.Y.Z`, by `.github/workflows/release.yml`. None has any game file in it but the scripts compiled from source
-and the text data files (below): each needs your own copy of the game (1.0 for PC). Every build has the fixes of PC's own bugs and ships its debug
+and the text data files that have fixes (below): each needs your own copy of the game (1.0 for PC). Every build has the fixes of PC's own bugs and ships its debug
 information.
 
 | Asset | What it is | Debug information |
@@ -310,9 +322,10 @@ information.
 | `SHA256SUMS` | every asset's SHA-256 | |
 
 Every archive also has `data/script/main.scm` and `script.img`, the game's scripts with their fixes ([The
-scripts](#the-scripts-mainscm-and-scriptimg)), and the game's text data files with their fixes ([The data
-files](#the-data-files)) at their paths (`data/`, `models/effects.fxp`, `stream.ini`, `audio/CONFIG`), the only game
-files in them: copy them into your game's folder, keeping your own first.
+scripts](#the-scripts-mainscm-and-scriptimg)), the game's text data files that have fixes, whole, and its five
+texts ([The data files](#the-data-files)), at their paths (`data/`, `text/`), the only game files in them. Only the
+changed data files are there (#5955): every other one is your game's own. Copy them into your game's folder, keeping
+your own first.
 
 The notes list what changed since the previous tag, by `tools/release-notes.py`: the fixes (those from SilentPatch say
 so), the script fixes and data fixes the archives' files have, the ports' changes, the build's and tools', each with its pull request, and the decompilation's pull requests and
