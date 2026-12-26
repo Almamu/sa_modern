@@ -4,6 +4,7 @@
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
 #include "../Core/ModelIndices.h"
+#include "../Core/PS2Assets.h"
 #include "../Core/World.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/BaseModelInfo.h"
@@ -1222,8 +1223,15 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
     if (!pEntity->m_nFlags.bBackfaceCulled)
       RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
   } else {
-    uint32 alphaRef =
-        (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer()) ? 100 : 0;
+    // #5949: PC's reference of 100 for a draw-last entity in the main map
+    // isn't the PS2's, whose RenderEntity keeps the one in use. The PS2's own
+    // models were made for that: Grove Street's dirt decals (hubst4alpha's
+    // roucghstonebrtb, alpha up to 40%) vanished under PC's. With the PS2 asset
+    // set (PS2Assets.h) it's the PS2's
+    uint32 alphaRef = (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer() &&
+                       !PS2AssetsInUse())
+                          ? 100
+                          : 0;
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                      (void *)(uintptr_t)alphaRef);
 
