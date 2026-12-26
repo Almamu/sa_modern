@@ -5,8 +5,9 @@
 # - the code's formatting: tools/format.py --check (clang-format 21.1.8, LLVM's style, #5854);
 # - static analysis (#5854): the x86-64 port with its warnings as errors, then clang-tidy (tools/tidy.py), both 21.1.8;
 # - the scripts: scm/sources' base still compiles to the 1.0 main.scm and script.img (#5055), and datafiles/sources'
-#   base still is PC 1.0's text data files and its texts' base still compiles (tools/gxt.py) to PC 1.0's five .gxt
-#   files (tools/data-files.py --check); tools/test_gxt.py; the tools' groups, and that the scene hook
+#   base still is PC 1.0's text data files, its texts' base still compiles (tools/gxt.py) to PC 1.0's five .gxt
+#   files, and its tree has only the files and tables that differ from them (#5955; tools/data-files.py --check);
+#   tools/test_gxt.py; the tools' groups, and that the scene hook
 #   (port/linux/tools/scene-hook.patch) still applies;
 # - the save format (#5854, docs/saves.md): every build compiles src/Game/SaveLoad/SaveLayout.cpp's static_asserts of
 #   the saved structures' layouts, and each platform's job runs the save round trip (tools/save-roundtrip.py codec) on
@@ -98,7 +99,7 @@ jobs:
           git submodule update --init scm/compiler scm/sources
           python3 tools/build-scm.py --check | tee "$RUNNER_TEMP/scm.log"
           grep -qx matches "$RUNNER_TEMP/scm.log"
-      - name: The data files' base is PC 1.0's, and the texts' base compiles to PC 1.0's .gxt files
+      - name: The data files' base is PC 1.0's, the texts' base compiles to PC 1.0's .gxt files, the tree only changes
         run: |
           git submodule update --init datafiles/sources
           python3 tools/data-files.py --check | tee "$RUNNER_TEMP/data.log"

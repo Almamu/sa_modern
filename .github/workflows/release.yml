@@ -22,13 +22,14 @@
 # - macos: macos-port.yml as a reusable workflow: the universal Metal .app (signed ad hoc), and its dSYM.
 # - scm: the game's scripts compiled from source (README, "The scripts"): scm/sources' pinned commit, its fixes on the
 #   PC 1.0 base, after checking that the base still compiles to the 1.0 files. Every archive above has the fixed
-#   main.scm and script.img in data/script. The same job stages the game's text data files with their fixes
-#   (README, "The data files"): datafiles/sources' pinned commit of sa_data_files, after checking that its base still
-#   is PC 1.0's files; every archive has them at their paths in the game's folder (data/, models/effects.fxp,
-#   stream.ini, audio/CONFIG), and the texts compiled from their sources by tools/gxt.py (text/american.gxt,
-#   french.gxt, german.gxt, italian.gxt, spanish.gxt). Those and the scripts are the only game files any of them has (the user's approval,
-#   #5055), with assets/: the game files this project draws itself, at their paths in the game's folder
-#   (models/padbtns.txd, the pads' button glyphs, #5634).
+#   main.scm and script.img in data/script. The same job stages the game's text data files that have fixes (README,
+#   "The data files"): datafiles/sources' pinned commit of sa_data_files, after checking that its base still is PC
+#   1.0's files and that its tree has only changed files. Every archive has those files, whole, at their paths in the
+#   game's folder (data/...). Only the changed ones are there (#5955): every other file is the player's own, and the
+#   job fails on a staged file that is still PC 1.0's. It also has the texts, compiled whole by tools/gxt.py from their
+#   changed tables and the base's others (text/american.gxt, french.gxt, german.gxt, italian.gxt, spanish.gxt). Those
+#   and the scripts are the only game files any of them has (the user's approval, #5055), with assets/: the game files
+#   this project draws itself, at their paths in the game's folder (models/padbtns.txd, the pads' button glyphs, #5634).
 #
 # Then one job gathers the assets, named gtasa-pc-<version>-<platform>-<arch>.{zip,tar.xz} (and -debug), writes
 # SHA256SUMS and the notes, and makes the release (gh release create).
@@ -106,6 +107,15 @@ jobs:
           python3 tools/data-files.py --check | tee "$RUNNER_TEMP/data.log"
           grep -qx matches "$RUNNER_TEMP/data.log"
           python3 tools/data-files.py --stage "$RUNNER_TEMP/scm" | tee -a "$GITHUB_STEP_SUMMARY"
+          # only changed files (#5955): none of the staged data files may still be PC 1.0's (the base's originals.sha256)
+          base=$(grep -v '^#' datafiles/base-commit | head -1)
+          git -C datafiles/sources show "$base:originals.sha256" | awk '{print $1}' > "$RUNNER_TEMP/pc10.sha256"
+          (cd "$RUNNER_TEMP/scm" && find . -type f ! -path './data/script/*' ! -path './text/*' ! -name 'README*' \
+            -exec sha256sum {} +) | while read -r digest f; do
+            if grep -qx "$digest" "$RUNNER_TEMP/pc10.sha256"; then
+              echo "::error::$f is PC 1.0's file, unchanged: the releases ship only changed files (#5955)"; exit 1
+            fi
+          done
           # the pads' button glyphs (#5634): assets/ is laid out as the game's folder (models/padbtns.txd, drawn by
           # tools/pad-glyphs.py), and goes into every archive beside the data files; with it the text's base fonts
           # (fonts/, #5865) and their licences and FreeType's (licences/)
@@ -273,7 +283,7 @@ jobs:
           objcopy --strip-debug --add-gnu-debuglink=gta_sa.debug gta_sa
           mv gta_sa.debug "$RUNNER_TEMP/debug/$NAME/"
           cp "$GITHUB_WORKSPACE/.github/release/linux.txt" README.txt
-          cp -r "$GITHUB_WORKSPACE/scm-artifact/." .  # data/ (the scripts, the data files), models/, audio/, stream.ini
+          cp -r "$GITHUB_WORKSPACE/scm-artifact/." .  # data/ (the scripts, the data files with fixes), text/, models/, fonts/, licences/
           cp "$GITHUB_WORKSPACE/LICENSE" LICENSE.txt
           file gta_sa; ls -l . "$RUNNER_TEMP/debug/$NAME"
           readelf --string-dump=.gnu_debuglink gta_sa
@@ -373,17 +383,22 @@ jobs:
           for asset in $expected; do
             [ -f "dist/gtasa-pc-$VERSION-$asset" ] || { echo "::error::no gtasa-pc-$VERSION-$asset"; exit 1; }
           done
-          # every player archive has the fixed scripts and the data files, the same files
+          # every player archive has the fixed scripts, the data files with fixes (only those: #5955) and the whole
+          # texts, the same files
           for asset in windows-x86.zip windows-x64.zip macos-$mac.zip linux-x86-64.tar.xz linux-i386.tar.xz linux-aarch64.tar.xz; do
             case "$asset" in
               *.zip) list=$(unzip -Z1 "dist/gtasa-pc-$VERSION-$asset") ;;
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
             esac
-            for f in data/script/main.scm data/script/script.img data/gta.dat data/handling.cfg data/maps/interior/gen_int5.ide \
-                models/effects.fxp models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
-                fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt \
-                stream.ini audio/CONFIG/AudioEventHistory.txt; do
+            for f in data/script/main.scm data/script/script.img data/timecyc.dat data/maps/interior/gen_int5.ide \
+                data/README-data-files.txt text/american.gxt text/french.gxt text/german.gxt text/italian.gxt \
+                text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
+                fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
+            done
+            # and none of PC 1.0's files that no fix changes (the scm job's check holds every staged data file to that)
+            for f in data/gta.dat data/handling.cfg models/effects.fxp stream.ini audio/CONFIG/AudioEventHistory.txt; do
+              if grep -qE "(^|/)$f\$" <<< "$list"; then echo "::error::$f, unchanged, in gtasa-pc-$VERSION-$asset"; exit 1; fi
             done
           done
           (cd dist && sha256sum gtasa-pc-* > SHA256SUMS)
