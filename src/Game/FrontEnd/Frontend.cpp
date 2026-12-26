@@ -1403,16 +1403,14 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pExtraString = TheText.Get("FEM_ON");
         else
           pExtraString = TheText.Get("FEM_OFF");
-        if (m_ControlMethod == CONTROL_METHOD_JOYPAD)
-          CFont::SetColor(CRGBA(14, 30, 47, 255));
+        // not greyed by a control method any more (#5954)
         break;
       case MENUOPT_MOUSE_FLYING:
         if (CVehicle::m_bEnableMouseFlying)
           pExtraString = TheText.Get("FEM_ON");
         else
           pExtraString = TheText.Get("FEM_OFF");
-        if (m_ControlMethod == CONTROL_METHOD_JOYPAD)
-          CFont::SetColor(CRGBA(14, 30, 47, 255));
+        // not greyed by a control method any more (#5954)
         break;
       case MENUOPT_RESOLUTION: {
         // the mode's name, less what's in brackets and the spaces before it
@@ -2699,6 +2697,15 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu,
   case MENUOPT_YES:
   case MENUOPT_NO:
   case MENUOPT_JUMP:
+    // the second player has no mouse (#5954): Mouse Settings are the first
+    // player's
+    if (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTargetMenu ==
+            SCR_CONTROLLER_MOUSESETTINGS &&
+        CPlayerPads::MenuPlayer() == 1) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                           1.0f);
+      break;
+    }
     SwitchToNewScreen(
         aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nTargetMenu);
     break;

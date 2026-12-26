@@ -413,6 +413,7 @@ void CMenuManager::SaveSettings() {
   // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554:
   // widescreen is always on)
   Settings.wideScreen = m_PrefsUseWideScreen != 0;
+  // the device in use (#5954): written in PC's place, read and not used
   Settings.controlMethod = m_ControlMethod;
   Settings.language = m_PrefsLanguage;
   Settings.hud = m_PrefsDisplayHud != 0;
@@ -538,6 +539,7 @@ void CMenuManager::LoadSettings() {
   Settings.lod = m_PrefsLOD;
   Settings.subtitles = m_PrefsShowSubtitles != 0;
   Settings.wideScreen = m_PrefsUseWideScreen != 0;
+  // the device in use (#5954): written in PC's place, read and not used
   Settings.controlMethod = m_ControlMethod;
   Settings.language = m_PrefsLanguage;
   Settings.hud = m_PrefsDisplayHud != 0;
@@ -570,7 +572,11 @@ void CMenuManager::LoadSettings() {
   m_PrefsLOD = Settings.lod;
   m_PrefsShowSubtitles = Settings.subtitles;
   m_PrefsUseWideScreen = Settings.wideScreen;
-  m_ControlMethod = (Int8)Settings.controlMethod;
+  // Configuration's control method is read and not used (#5954, the user's
+  // choice): the method is the device the first player used last
+  // (CPlayerPads::UpdatePlayerOneControlMethod), the mouse and keys' until a
+  // pad is used. The file keeps its place for it
+  (void)Settings.controlMethod;
   m_PrefsLanguage = (int8)Settings.language;
   m_PrefsDisplayHud = Settings.hud;
   m_PrefsRadarMode = Settings.radarMode;
@@ -610,7 +616,8 @@ void CMenuManager::LoadSettings() {
   if (bSaved) {
     // what PC's LoadSettings did with gta_sa.set's settings
     CCamera::m_bUseMouse3rdPerson =
-        m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD;
+        m_ControlMethod ==
+        CONTROL_METHOD_MOUSE_KEYBOARD; // (#5954: the live one)
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     g_fx.SetFxQuality((FxQuality_e)Settings.fxQuality);
     gamma.setGamma(m_PrefsBrightness / BRIGHTNESS_GAMMA_SCALE, true);
@@ -1436,16 +1443,14 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     SaveSettings();
     break;
   case MENUOPT_MOUSE_STEERING:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD) {
-      CVehicle::m_bEnableMouseSteering = !CVehicle::m_bEnableMouseSteering;
-      SaveSettings();
-    }
+    // whatever device was used last (#5954): it acts when the mouse is in use
+    CVehicle::m_bEnableMouseSteering = !CVehicle::m_bEnableMouseSteering;
+    SaveSettings();
     break;
   case MENUOPT_MOUSE_FLYING:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD) {
-      CVehicle::m_bEnableMouseFlying = !CVehicle::m_bEnableMouseFlying;
-      SaveSettings();
-    }
+    // whatever device was used last (#5954): it acts when the mouse is in use
+    CVehicle::m_bEnableMouseFlying = !CVehicle::m_bEnableMouseFlying;
+    SaveSettings();
     break;
   case MENUOPT_ONOFF_FRAME:
     ChangeFrameLimit(LeftRight < 0 ? -1
@@ -2080,10 +2085,9 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     NewLineSize = REDEFINE_LINE_SIZE_CAR;
@@ -2092,10 +2096,7 @@ void CMenuManager::DrawContollerScreenExtraText(int StartingYPos) {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS;
+    NumOptions = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     NumOptions = NUM_REDEFINE_CAR_ACTIONS;
@@ -2733,10 +2734,9 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     NewLineSize = REDEFINE_LINE_SIZE_CAR;
@@ -2755,10 +2755,7 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
   // (the look actions, CONT_CAM_CENTRE and CONT_FIRE_ALT: the mouse does those)
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      NumOptions = NUM_REDEFINE_FOOT_ACTIONS;
+    NumOptions = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     NumOptions = NUM_REDEFINE_CAR_ACTIONS;
@@ -2871,16 +2868,10 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
         OptionToDisplay = REDEFINE_NO_ACTION;
         break;
       case CONT_LOOKLEFT:
-        if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-          OptionToDisplay = REDEFINE_NO_ACTION;
-        else
-          OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT;
+        OptionToDisplay = PED_1RST_PERSON_LOOK_LEFT; // (#5954)
         break;
       case CONT_LOOKRIGHT:
-        if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-          OptionToDisplay = REDEFINE_NO_ACTION;
-        else
-          OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT;
+        OptionToDisplay = PED_1RST_PERSON_LOOK_RIGHT; // (#5954)
         break;
       case CONT_TURRETLEFT:
         OptionToDisplay = REDEFINE_NO_ACTION;
@@ -3158,10 +3149,7 @@ void CMenuManager::RedefineScreenUserInput(bool8 *EnterMenuOption,
   if (CurrentScreen == SCR_CONTROLLER_REDEFINE) {
     switch (RedefiningControls) {
     case REDEFINE_FOOT:
-      if (!m_ControlMethod)
-        max_list_items = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-      else
-        max_list_items = NUM_REDEFINE_FOOT_ACTIONS;
+      max_list_items = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
       break;
     case REDEFINE_CAR:
       max_list_items = NUM_REDEFINE_CAR_ACTIONS;
@@ -3346,12 +3334,8 @@ void CMenuManager::DrawControllerSetupScreen() {
   CFont::SetColor(HudColour.GetRGBA(HUD_COLOUR_LIGHTBLUE));
   CFont::SetOrientation(FO_RIGHT);
 
-  if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-    CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f),
-                       TheText.Get("FET_SCN"));
-  else
-    CFont::PrintString(RsGlobal.screenWidth - StretchX(48.0f), StretchY(11.0f),
-                       TheText.Get("FET_CCN"));
+  // PC named the control method at the top right (Mouse + Keys or Joypad):
+  // there is none now, the list has every device's controls (#5954)
 
   CFont::SetOrientation(FO_LEFT);
 
@@ -3362,10 +3346,9 @@ void CMenuManager::DrawControllerSetupScreen() {
     CFont::PrintString(StretchX(48.0f), StretchY(11.0f),
                        TheText.Get("FET_CFT"));
 
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT;
-    else
-      NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
+    // every action, the joypad's look ones too (#5954: PC left them out with
+    // the mouse and keys' control method, which is gone)
+    NewLineSize = REDEFINE_LINE_SIZE_FOOT_JOYPAD;
     break;
   case REDEFINE_CAR:
     CFont::PrintString(StretchX(48.0f), StretchY(11.0f),
@@ -3385,10 +3368,7 @@ void CMenuManager::DrawControllerSetupScreen() {
 
   switch (RedefiningControls) {
   case REDEFINE_FOOT:
-    if (m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
-      max_action = NUM_REDEFINE_FOOT_ACTIONS_MOUSE;
-    else
-      max_action = NUM_REDEFINE_FOOT_ACTIONS;
+    max_action = NUM_REDEFINE_FOOT_ACTIONS; // every one (#5954)
     break;
   case REDEFINE_CAR:
     max_action = NUM_REDEFINE_CAR_ACTIONS;

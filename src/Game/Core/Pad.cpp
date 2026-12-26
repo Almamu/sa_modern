@@ -1994,6 +1994,8 @@ void CPad::UpdatePads() {
   // the prompts' button names follow the device last used: the pad's glyphs or
   // the keys' names (#5634)
   CPadGlyphs::UpdatePromptDevice();
+  // the first player's control method: the device he used last (#5954)
+  CPlayerPads::UpdatePlayerOneControlMethod();
 
   // not PC's: gtasamf's window (GtasamfUi.h) takes this frame's keyboard and
   // mouse while it's open; it then puts the old states back itself (on retail

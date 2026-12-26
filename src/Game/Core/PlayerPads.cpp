@@ -2,7 +2,10 @@
 #include "PlayerPads.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Menus.h"
+#include "../Renderer/PadGlyphs.h"
+#include "Camera.h"
 #include "Pad.h"
+#include "Timer.h"
 #include "UserSettings.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
@@ -229,4 +232,30 @@ void CPlayerPads::SwapBindings() {
   memcpy(ControlsManager.ConfigurationForAction, PlayerTwoBindings,
          sizeof(Temp));
   memcpy(PlayerTwoBindings, Temp, sizeof(Temp));
+}
+
+void CPlayerPads::UpdatePlayerOneControlMethod() {
+  static UInt32 LastChange;
+  // the menu shows the second player's settings in the first player's places
+  // (his method is the joypad's): left as it is meanwhile
+  if (ms_MenuPlayer == 1)
+    return;
+  CMenuManager &Menu = FrontEndMenuManager;
+  Int8 Want = CPadGlyphs::PadUsedLast() ? CONTROL_METHOD_JOYPAD
+                                        : CONTROL_METHOD_MOUSE_KEYBOARD;
+  if (Want == Menu.m_ControlMethod)
+    return;
+  UInt32 Now = CTimer::GetCurrentTimeInPauseMode();
+  if (LastChange != 0 && Now - LastChange < CONTROL_METHOD_HOLD_MS)
+    return;
+  // not in the middle of an aim: the lock-on or the free aim it has stays
+  // until the target button is let go
+  if (!Menu.m_bMenuActive && CPad::GetPad(0)->GetTarget())
+    return;
+  Menu.m_ControlMethod = Want;
+  CCamera::m_bUseMouse3rdPerson = Want == CONTROL_METHOD_MOUSE_KEYBOARD;
+  LastChange = Now;
+  PortLogInfo("controls: the %s\n", Want == CONTROL_METHOD_JOYPAD
+                                        ? "pad's camera and aim"
+                                        : "mouse's camera and aim");
 }

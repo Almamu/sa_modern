@@ -22,6 +22,8 @@
 #define STICK_SENSITIVITY_HIGHEST 200
 #define STICK_SENSITIVITY_STEP 10
 #define STICK_SENSITIVITY_DEFAULT 100 // PC's: the stick as it is
+// the least time between two changes of the first player's control method
+#define CONTROL_METHOD_HOLD_MS 500
 
 struct CPlayerPadSettings {
   bool8 InvertLeftX, InvertLeftY, InvertRightX, InvertRightY;
@@ -68,6 +70,17 @@ public:
   // the second player's bindings swapped with ControlsManager's (twice puts
   // them back): his pad's buttons are mapped with his own
   static void SwapBindings();
+
+  // The first player's control method, once a frame after the pads are read
+  // (CPad::UpdatePads): the device he used last (CPadGlyphs::PadUsedLast), as
+  // Configuration's row did, which is gone (the user's choice): a pad gives the
+  // pad's camera and lock-on (CCamera::m_bUseMouse3rdPerson off), a key or the
+  // mouse the mouse's camera and free aim. It changes on a real input only
+  // (a button, a stick past half, the mouse moved), not while the target or aim
+  // button is held (the aim isn't dropped: it changes once it's let go), and
+  // not within CONTROL_METHOD_HOLD_MS of the last change, so touching both
+  // doesn't flip it back and forth
+  static void UpdatePlayerOneControlMethod();
 
   // the prompts for the second player (#5954): while set, a `~k~~ACTION~`
   // token is his pad's button, from his bindings, drawn in his pad's family

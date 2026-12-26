@@ -175,15 +175,19 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
 void CControllerConfigManager::ReinitControls() {
   ControlsManager.MakeControllerActionsBlank();
   ControlsManager.InitDefaultControlConfiguration();
+  // both the mouse's and the pad's defaults (#5954: no control method)
   ControlsManager.InitDefaultControlConfigMouse(
-      MousePointerStateHelper.GetMouseSetUp(),
-      FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD);
+      MousePointerStateHelper.GetMouseSetUp(), true);
 
   if (AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort) {
     DIDEVCAPS devCaps;
     devCaps.dwSize = sizeof(DIDEVCAPS);
     ((IDirectInputDevice8 *)PSGLOBAL(pJoy1Device))->GetCapabilities(&devCaps);
     ControlsManager.InitDefaultControlConfigJoyPad(devCaps.dwButtons);
+  } else {
+    // the pad's defaults with no pad plugged in too (#5954): PC set none, so a
+    // pad plugged in later had no controls
+    ControlsManager.InitDefaultControlConfigJoyPad(JOYBUTTON_SIXTEEN);
   }
 }
 
@@ -507,6 +511,11 @@ void CControllerConfigManager::InitDefaultControlConfigJoyPad(
     case JOYBUTTON_SEVEN:
       SetControllerKeyAssociatedWithAction(PED_ANSWER_PHONE, JOYBUTTON_SEVEN,
                                            JOY_STICK);
+      // the PlayStation 2's L1 centres the camera behind the player too
+      // (CPad::GetForceCameraBehindPlayer, both fields LeftShoulder1): shown
+      // on it, as on the PS2 (#5954). PC left the action unbound on the pad
+      SetControllerKeyAssociatedWithAction(PED_CENTER_CAMERA_BEHIND_PLAYER,
+                                           JOYBUTTON_SEVEN, JOY_STICK);
       SetControllerKeyAssociatedWithAction(PED_FIREWEAPON_ALT, JOYBUTTON_SEVEN,
                                            JOY_STICK);
       SetControllerKeyAssociatedWithAction(VEHICLE_FIREWEAPON_ALT,
@@ -1197,7 +1206,9 @@ void CControllerConfigManager::
   if (GetControllerKeyAssociatedWithAction(PED_DUCK, ControllerType) ==
       ButtonPress)
     ControllerToUpdate.ShockButtonL = PAD_BUTTON_DOWN;
-  if (FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) {
+  // the pad's own (#5954: whenever a pad's button is pressed; PC took them
+  // only with Configuration's joypad method, which is gone)
+  if (ControllerType == JOY_STICK) {
     if (GetControllerKeyAssociatedWithAction(PED_CENTER_CAMERA_BEHIND_PLAYER,
                                              ControllerType) == ButtonPress)
       ControllerToUpdate.LeftShoulder1 = PAD_BUTTON_DOWN;
@@ -1294,7 +1305,8 @@ void CControllerConfigManager::
       ControllerToUpdate.RightStickX = PAD_STICK_MAX;
     }
   }
-  if (FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) {
+  // the pad's own (#5954), as above
+  if (ControllerType == JOY_STICK) {
     if (GetControllerKeyAssociatedWithAction(PED_1RST_PERSON_LOOK_UP,
                                              ControllerType) == ButtonPress) {
       if (ControllerToUpdate.RightStickY == -PAD_STICK_MAX ||
@@ -2191,15 +2203,15 @@ void CControllerConfigManager::DeleteMatching3rdPersonControls(
     if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
                               PED_ANSWER_PHONE, ControllerTypeToBeChecked)) {
       if ((Action != PED_FIREWEAPON_ALT &&
-           FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) ||
-          FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
+           ControllerTypeToBeChecked == JOY_STICK) ||
+          ControllerTypeToBeChecked != JOY_STICK)
         ClearSettingsAssociatedWithAction(PED_ANSWER_PHONE,
                                           ControllerTypeToBeChecked);
     }
     if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
                               PED_WALK, ControllerTypeToBeChecked))
       ClearSettingsAssociatedWithAction(PED_WALK, ControllerTypeToBeChecked);
-    if (FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) {
+    if (ControllerTypeToBeChecked == JOY_STICK) {
       if (KeyToBeChecked ==
           GetControllerKeyAssociatedWithAction(PED_CENTER_CAMERA_BEHIND_PLAYER,
                                                ControllerTypeToBeChecked))
@@ -2216,8 +2228,8 @@ void CControllerConfigManager::DeleteMatching1rst3rdPersonControls(
     if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
                               PED_FIREWEAPON_ALT, ControllerTypeToBeChecked)) {
       if ((Action != PED_ANSWER_PHONE &&
-           FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) ||
-          FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD)
+           ControllerTypeToBeChecked == JOY_STICK) ||
+          ControllerTypeToBeChecked != JOY_STICK)
         ClearSettingsAssociatedWithAction(PED_FIREWEAPON_ALT,
                                           ControllerTypeToBeChecked);
     }
@@ -2235,7 +2247,7 @@ void CControllerConfigManager::DeleteMatching1rst3rdPersonControls(
     if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
                               GO_BACK, ControllerTypeToBeChecked))
       ClearSettingsAssociatedWithAction(GO_BACK, ControllerTypeToBeChecked);
-    if (FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_JOYPAD) {
+    if (ControllerTypeToBeChecked == JOY_STICK) {
       if (KeyToBeChecked ==
           GetControllerKeyAssociatedWithAction(PED_1RST_PERSON_LOOK_LEFT,
                                                ControllerTypeToBeChecked))
@@ -3096,7 +3108,47 @@ int ReadBindingsFromUserSettings(
 // the controls (a first start, one made from the old files, a line taken out by
 // hand) is written whole, with the defaults in their place
 void LoadSavedControls() {
+  // The pad's defaults, the PlayStation 2's layout (#5954): kept when sa.ini
+  // has no pad control at all (saved with no pad plugged in, or made from a
+  // gta_sa.set without them), which PC's would have left with none. A pad's
+  // custom controls (any Pad: entry) are the player's and stay
+  static CControllerConfig Defaults[NUM_OF_CONTROLLER_ACTIONS];
+  if (!PSGLOBAL(pJoy1Device))
+    ControlsManager.InitDefaultControlConfigJoyPad(JOYBUTTON_SIXTEEN);
+  for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
+    Defaults[Action] =
+        ControlsManager.ConfigurationForAction[Action][JOY_STICK];
   ReadBindingsFromUserSettings(ControlsManager.ConfigurationForAction);
+  int SavedPad = 0;
+  for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
+    if (ControlsManager.ConfigurationForAction[Action][JOY_STICK]
+            .m_uiActionInitiator != NO_JOYBUTTONS)
+      SavedPad++;
+  if (SavedPad == 0) {
+    for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
+      ControlsManager.ConfigurationForAction[Action][JOY_STICK] =
+          Defaults[Action];
+    PortLogInfo("pads: no pad controls saved: the PlayStation 2's layout\n");
+  } else {
+    // PC's untouched defaults (every pad control as PC's InitDefaultControl-
+    // ConfigJoyPad sets it, the centring of the camera unbound, as PC left it):
+    // that one too, as the PlayStation 2 has it. Any other difference is the
+    // player's own setup, kept as it is
+    bool Untouched =
+        ControlsManager
+            .ConfigurationForAction[PED_CENTER_CAMERA_BEHIND_PLAYER][JOY_STICK]
+            .m_uiActionInitiator == NO_JOYBUTTONS;
+    for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS && Untouched;
+         Action++)
+      if (Action != PED_CENTER_CAMERA_BEHIND_PLAYER &&
+          ControlsManager.ConfigurationForAction[Action][JOY_STICK]
+                  .m_uiActionInitiator != Defaults[Action].m_uiActionInitiator)
+        Untouched = false;
+    if (Untouched)
+      ControlsManager
+          .ConfigurationForAction[PED_CENTER_CAMERA_BEHIND_PLAYER][JOY_STICK] =
+          Defaults[PED_CENTER_CAMERA_BEHIND_PLAYER];
+  }
   // the second player's (#5954): his bindings start from PC's joypad defaults
   CPlayerPads::Load();
   if (!UserSettingsHasMenuAndControls())

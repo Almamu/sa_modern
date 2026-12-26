@@ -4432,9 +4432,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
     diPadInit();
   }
 
+  // both the mouse's and the pad's defaults: the control method is the device
+  // used last (#5954)
   ControlsManager.InitDefaultControlConfigMouse(
-      MousePointerStateHelper.GetMouseSetUp(),
-      FrontEndMenuManager.m_ControlMethod == CONTROL_METHOD_MOUSE_KEYBOARD);
+      MousePointerStateHelper.GetMouseSetUp(), true);
 
   // the saved renderer's driver, before RenderWare starts (#4688)
   SelectSavedRenderer();

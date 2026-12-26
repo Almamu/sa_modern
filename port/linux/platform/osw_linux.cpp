@@ -2142,9 +2142,10 @@ int main(int argc, char **argv) {
     DInput_InitMouseDevice(false);
     diPadInit();
   }
+  // both the mouse's and the pad's defaults: the control method is the device
+  // used last (#5954)
   ControlsManager.InitDefaultControlConfigMouse(
-      MousePointerStateHelper.GetMouseSetUp(),
-      FrontEndMenuManager.m_ControlMethod == 0);
+      MousePointerStateHelper.GetMouseSetUp(), true);
 
   if (!RsEventHandler(rsRWINITIALIZE, PSGLOBAL(hWnd))) {
     PortWindowDestroy();
