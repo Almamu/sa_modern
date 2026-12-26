@@ -31,6 +31,7 @@ everything those import or run in turn. Besides these the Windows builds need Py
 | `format.py` | Formats `src/` and `port/` with clang-format 21.1.8 and the repository's `.clang-format` (LLVM's style, #5854); `--check` is the `format` job of gates ([CONTRIBUTING.md](../CONTRIBUTING.md#code-style)) |
 | `tidy.py` | Runs clang-tidy 21.1.8 with the repository's `.clang-tidy` over a Linux port build's units of `src/` and `port/` (#5854); the second half of the `static-analysis` job of gates ([CONTRIBUTING.md](../CONTRIBUTING.md#code-style)) |
 | `playtest.py` | Plays a Windows build under wine with scripted keys (`tools/playtest/`: the default script and the ALSA settings) |
+| `perf-dashboard.html` | Opens the performance monitor's JSONL logs and optional per-frame CSV in a browser: summary, timelines, histograms, slow frames and A/B comparison ([docs/perf-monitor.md](../docs/perf-monitor.md)) |
 | `cheat-keys.py` | Writes `src/Game/Control/CheatKeys.h` |
 | `model-ids.py` | Writes `src/Game/Core/ModelIds.h` from the game's data files |
 | `vendor-thirdparty.py` | Re-creates a library of `thirdparty/` from its release, or diffs it |

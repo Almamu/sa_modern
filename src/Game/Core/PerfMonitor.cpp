@@ -4,15 +4,17 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <psapi.h>
 #include <windows.h>
+
+/* <windows.h> ahead of the other Windows headers */
+#include <psapi.h>
 #endif
 
 #include "../Animation/CutsceneMgr.h"
 #include "../FrontEnd/Frontend.h"
 #include "../Renderer/sprite2d.h"
+#include "../skeleton/skeleton.h"
 #include "Game.h"
-#include "skeleton.h"
 
 #include <rwcore.h>
 
