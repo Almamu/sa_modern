@@ -44,8 +44,7 @@ bool8 *InvertOf(CPlayerPadSettings &Settings, int i) {
   return Fields[i];
 }
 
-Int32 ReadNumber(const char *Name, Int32 Default, Int32 Lowest,
-                 Int32 Highest) {
+Int32 ReadNumber(const char *Name, Int32 Default, Int32 Lowest, Int32 Highest) {
   int32 Value = Default;
   if (!ReadRegistryNumber(Name, &Value) || Value < Lowest || Value > Highest)
     Value = Default;
@@ -60,10 +59,9 @@ void WriteNumber(const char *Name, Int32 Value) {
 
 // PC's joypad bindings (InitDefaultControlConfigJoyPad, a pad of 16 buttons)
 // as a table of their own, the keys' and the mouse's empty
-void DefaultPlayerTwoBindings(
-    CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
-  static CControllerConfig
-      Saved[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
+void DefaultPlayerTwoBindings(CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
+  static CControllerConfig Saved[NUM_OF_CONTROLLER_ACTIONS]
+                                [MAX_WAYS_OF_CONTROL];
   memcpy(Saved, ControlsManager.ConfigurationForAction, sizeof(Saved));
   bool JustInitialised = ControlsManager.m_bJoyJustInitialised;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
@@ -87,9 +85,10 @@ void DefaultPlayerTwoBindings(
 void SwapSettingsWithMenu() {
   CMenuManager &Menu = FrontEndMenuManager;
   CPlayerPadSettings &Two = CPlayerPads::PlayerTwo;
-  bool Live[6] = {Menu.m_PrefsJoyLeftXInvert,    Menu.m_PrefsJoyLeftYInvert,
-                  Menu.m_PrefsJoyRightXInvert,   Menu.m_PrefsJoyRightYInvert,
-                  Menu.m_PrefsJoyLeftAxisInvert, Menu.m_PrefsJoyRightAxisInvert};
+  bool Live[6] = {
+      Menu.m_PrefsJoyLeftXInvert,    Menu.m_PrefsJoyLeftYInvert,
+      Menu.m_PrefsJoyRightXInvert,   Menu.m_PrefsJoyRightYInvert,
+      Menu.m_PrefsJoyLeftAxisInvert, Menu.m_PrefsJoyRightAxisInvert};
   Menu.m_PrefsJoyLeftXInvert = Two.InvertLeftX;
   Menu.m_PrefsJoyLeftYInvert = Two.InvertLeftY;
   Menu.m_PrefsJoyRightXInvert = Two.InvertRightX;
@@ -130,8 +129,7 @@ void CPlayerPads::Load() {
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
     if (!ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
       PortLogInfo("sa.ini: [Player2Bindings] %s=%s: %s; its default is used\n",
-                  UserSettingsActionNames[Action], Text.c_str(),
-                  Error.c_str());
+                  UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
       continue;
     }
     // the pad's only: a key or a mouse button is the first player's
@@ -156,10 +154,10 @@ void CPlayerPads::Save() {
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
     for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++) {
-      Initiator[Way] =
-          Way == JOY_STICK ? PlayerTwoBindings[Action][Way].m_uiActionInitiator
-          : Way == MOUSE   ? (unsigned)NO_BUTTON
-                           : (unsigned)rsNULL;
+      Initiator[Way] = Way == JOY_STICK
+                           ? PlayerTwoBindings[Action][Way].m_uiActionInitiator
+                       : Way == MOUSE ? (unsigned)NO_BUTTON
+                                      : (unsigned)rsNULL;
       Order[Way] = Way == JOY_STICK && Initiator[Way] != NO_JOYBUTTONS
                        ? (unsigned)FIRST
                        : (unsigned)NO_ORDER_SET;
