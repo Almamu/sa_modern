@@ -11,10 +11,10 @@ links to the detailed docs instead of repeating them.
   your Linux or Mac machine if needed.
 - **Other versions:** everything here is made and checked against the 1.0 files. A Steam install's files have been
   played on (a crash on the Steam version's silent radio tracks is fixed, #5676), but nothing else about the Steam
-  version is documented or checked. The release archives' data files are 1.0's, so copying them over a Steam
-  install replaces Steam's own.
+  version is documented or checked. The release archives' data files are 1.0's with their fixes, so copying them
+  over a Steam install replaces Steam's own, but only the few files a fix changes (#5955).
 - **Make a backup of your game folder first.** A release or a build replaces game files: the exe on Windows, and on
-  every platform the scripts, the data files, the texts, `models/padbtns.txd` and `stream.ini` (below).
+  every platform the scripts, the data files with fixes, the texts and `models/padbtns.txd` (below).
 
 ## Play a release (recommended)
 
@@ -36,8 +36,8 @@ Releases are at **<https://github.com/Almamu/sa_modern/releases>**, one per `vX.
 Every player archive also has the **game files sa_modern builds itself**, at their paths in the game's folder:
 
 - `data/script/main.scm` and `script.img`: the scripts compiled from source, with the script fixes;
-- `data/` (the `.dat`, `.ide` and `.ipl` files, `handling.cfg` and the rest), `models/effects.fxp`, `stream.ini` and
-  `audio/CONFIG/`: the text data files, with the data fixes;
+- `data/`: the text data files that have fixes (`timecyc.dat`, `peds.ide`...), each whole. Only those: every other
+  data file is your game's own (#5955);
 - `text/american.gxt`, `french.gxt`, `german.gxt`, `italian.gxt` and `spanish.gxt`: the texts, with their fixes and
   new texts;
 - `models/padbtns.txd`: the pads' button glyphs.
@@ -223,13 +223,14 @@ bash, git and Python 3). Set `GAME` to your game's folder (backed up first), the
 ```sh
 git submodule update --init scm/sources scm/compiler datafiles/sources
 python3 tools/build-scm.py                         # build/scm/main.scm and build/scm/script.img
-python3 tools/data-files.py --stage "$GAME"        # the data files, stream.ini, audio/CONFIG and text/*.gxt
+python3 tools/data-files.py --stage "$GAME"        # the data files with fixes and text/*.gxt
 cp build/scm/main.scm build/scm/script.img "$GAME/data/script/"
 cp -r assets/. "$GAME/"                            # models/padbtns.txd
 ```
 
-`data-files.py --stage` copies the fixed data files to their paths and compiles the five `.gxt` texts with
-`tools/gxt.py`. For the texts alone, run `python3 tools/gxt.py build datafiles/sources/text <dir>`. The
+`data-files.py --stage` copies the data files that have fixes to their paths, and compiles the five whole `.gxt`
+texts with `tools/gxt.py`, from the changed tables and the base's others. For the texts alone, stage into an empty
+folder and take its `text/`. The
 [README's scripts and data files sections](../README.md#the-scripts-mainscm-and-scriptimg) explain the sources and
 how to check them against 1.0.
 

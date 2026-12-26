@@ -1644,11 +1644,12 @@ void CTimeCycle::Initialise(bool bPalFile) {
 }
 
 // timecyc.dat's tables (Initialise's, PC's read). With PS2 Visuals (#5791)
-// they're the PlayStation 2's, timecycp.dat: PC 1.0 ships it (sa_data_files has
-// it, unchanged), and it's PS2 PAL v1.03's DATA\TIMECYCP.DAT byte for byte, the
-// file that version reads (its CTimeCycle::Initialise, which opens TIMECYCP.DAT
-// whatever bPalFile says). Its post effect alphas (127 where timecyc.dat has
-// 255) are kept as they are, as the PS2 keeps them: the PS2's colour filter
+// they're the PlayStation 2's, timecycp.dat: PC 1.0 ships it (read from the
+// player's game: no fix changes it, #5955), and it's PS2 PAL v1.03's
+// DATA\TIMECYCP.DAT byte for byte, the file that version reads (its
+// CTimeCycle::Initialise, which opens TIMECYCP.DAT whatever bPalFile says).
+// Its post effect alphas (127 where timecyc.dat has 255) are kept as they
+// are, as the PS2 keeps them: the PS2's colour filter
 // takes them as a fraction of 128 (CPostEffects::ColourFilter), where PC
 // doubles timecyc.dat's for its 255s. A game without timecycp.dat keeps
 // timecyc.dat's colours, its alphas halved for the PS2's filter
