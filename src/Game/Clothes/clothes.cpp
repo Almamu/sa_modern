@@ -3,6 +3,7 @@
 #include "../Animation/RpAnimBlend.h"
 #include "../Core/FileLoader.h"
 #include "../Core/FileMgr.h"
+#include "../Core/PS2Assets.h"
 #include "../Core/KeyGen.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
@@ -323,7 +324,9 @@ void CClothes::Init() {
   for (int32 i = 0; i < CLOTHES_MAX_TEXTURES; i++)
     gOldClothesState.SetTextureAndModel(0xffffffff, 0xffffffff, i);
   ms_numRuleTags = 0;
-  ms_clothesImageId = CStreaming::AddImageToList("MODELS\\PLAYER.IMG", false);
+  char name[64]; // #5949: the PS2 asset set's is the disc's (PS2Assets.h)
+  ms_clothesImageId = CStreaming::AddImageToList(
+      PS2AssetsName("MODELS\\PLAYER.IMG", name, sizeof(name)), false);
   LoadClothesFile();
 }
 

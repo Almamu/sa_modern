@@ -23,6 +23,7 @@
 #include "KeyGen.h"
 #include "ModelIds.h"
 #include "ModelIndices.h"
+#include "PS2Assets.h"
 #include "TimeCycle.h"
 #include "World.h"
 #include "zones.h"
@@ -2857,6 +2858,7 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
   s_native fd;
   char *pLine;
   char filename[64];
+  char ps2Name[64]; // #5949: a file's name in the PS2 asset set
   char *pFilename;
   RwTexDictionary *pCurrentTxd = RwTexDictionaryGetCurrent();
   RwTexDictionary *pTxd;
@@ -2885,7 +2887,8 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
     } else if (!strncmp("IMG", pLine, 3)) {
       pFilename = pLine + 4;
       if (strcmp(pFilename, "MODELS\\GTA_INT.IMG"))
-        CStreaming::AddImageToList(pFilename, true);
+        CStreaming::AddImageToList(
+            PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name)), true);
     } else if (!strncmp("COLFILE", pLine, 7)) {
       pFilename = pLine + 10;
       LoadingScreenLoadingFile(pFilename);
@@ -2901,12 +2904,19 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
     } else if (!strncmp("IDE", pLine, 3)) {
       pFilename = pLine + 4;
       LoadingScreenLoadingFile(pFilename);
-      LoadObjectTypes(pFilename);
+      // #5949: the PS2 asset set's map is the disc's (PS2Assets.h)
+      const char *pName = PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name));
+      LoadObjectTypes(pName);
+      if (pName != pFilename)
+        PS2AssetsAddPcObjectTypes(pFilename);
     } else if (!strncmp("IPL", pLine, 3)) {
-      if (!startedLoadingIPLs)
+      if (!startedLoadingIPLs) {
+        PS2AssetsApplyPcDrawDistances(); // #5949: PC's where the PS2's are shorter
         MatchAllModelStrings();
+      }
 
-      strcpy(filename, pLine + 4);
+      strcpy(filename,
+             PS2AssetsName(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
 
       if (!startedLoadingIPLs) {
         LoadingScreenLoadingFile("Object Data");

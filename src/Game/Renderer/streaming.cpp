@@ -30,6 +30,7 @@
 #include "../Core/Entity.h"
 #include "../Core/FileLoader.h"
 #include "../Core/FileMgr.h"
+#include "../Core/PS2Assets.h"
 #include "../Core/Game.h"
 #include "../Core/General.h"
 #include "../Core/KeyGen.h"
@@ -453,8 +454,12 @@ void CStreaming::InitImageList() {
     ms_files[i].m_lsn = 0;
   }
 
-  gGta3ImageIndex = AddImageToList("MODELS\\GTA3.IMG", true);
-  gGtaIntImageIndex = AddImageToList("MODELS\\GTA_INT.IMG", true);
+  // #5949: the PS2 asset set's are the disc's (PS2Assets.h)
+  char name[64];
+  gGta3ImageIndex = AddImageToList(
+      PS2AssetsName("MODELS\\GTA3.IMG", name, sizeof(name)), true);
+  gGtaIntImageIndex = AddImageToList(
+      PS2AssetsName("MODELS\\GTA_INT.IMG", name, sizeof(name)), true);
 }
 
 // Ours (#5713): an image the streaming can't use. The game can't go on without

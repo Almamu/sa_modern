@@ -1,5 +1,6 @@
 #include "../Core/FileLoader.h"
 #include "../Core/FileMgr.h"
+#include "../Core/PS2Assets.h"
 #include "../Core/SurfaceTable.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/color.h"
@@ -185,9 +186,17 @@ CPlantSurfProp *CPlantSurfPropMgr::AllocSurfProperties(uint16 nSurfaceType,
 // Android's is empty. PC's reads data\plants.dat: one surface's plant per line,
 // as 18 fields
 bool8 CPlantSurfPropMgr::LoadPlantsDat(const char *pFilename) {
-  CFileMgr::SetDir("DATA");
-  s_native fd = CFileMgr::OpenFile(pFilename, "r");
-  CFileMgr::SetDir("");
+  // #5949: the PS2 asset set's plants.dat is the disc's (PS2Assets.h)
+  char name[64];
+  const char *pPs2Name = PS2AssetsName("DATA\\PLANTS.DAT", name, sizeof(name));
+  s_native fd;
+  if (pPs2Name != name) {
+    CFileMgr::SetDir("DATA");
+    fd = CFileMgr::OpenFile(pFilename, "r");
+    CFileMgr::SetDir("");
+  } else {
+    fd = CFileMgr::OpenFile(pPs2Name, "r");
+  }
 
   int32 lineNum = 0;
   char *pLine;

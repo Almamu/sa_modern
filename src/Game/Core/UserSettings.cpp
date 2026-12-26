@@ -363,6 +363,10 @@ const UserSettingsKey UserSettingsKeys[] = {
      "the folder of your own PS2 disc of the game (PAL SLES-52541 v1.03, its "
      "top folder: SYSTEM.CNF, MODELS), for the PS2's models and textures; "
      "empty looks for a ps2disc folder in the user folder or the game's"},
+    {"Display", "PS2Assets",
+     "1 reads the PS2's map, models and textures from your PS2 disc (PS2Disc) "
+     "in place of PC's, with PC's script and texts; 0 (the default) is PC's. "
+     "Taken at start-up: a change needs a restart"},
     {"Display", "RenderScale",
      "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): "
      "above 1 supersampled, below 1 upscaled;"
@@ -1313,6 +1317,8 @@ const NamedKey NamedKeys[] = {
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"},                                                              // #5791
     {"PS2Disc", "Display", "PS2Disc", false, NamedKey::TEXT, 0, 0, ""}, // #5949
+    {"PS2Assets", "Display", "PS2Assets", false, NamedKey::BOOL, 0, 1,
+     "0"}, // #5949
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,

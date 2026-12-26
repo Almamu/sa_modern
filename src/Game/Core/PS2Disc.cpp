@@ -1,6 +1,7 @@
 #include "PS2Disc.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include "FileMgr.h"
 #include "UserSettings.h"
 
 #include <stdint.h>
@@ -121,6 +122,21 @@ std::string Join(const std::string &folder, const char *name) {
   return path;
 }
 
+bool IsAbsolute(const std::string &path) {
+  return (!path.empty() && (path[0] == '/' || path[0] == '\\')) ||
+         (path.size() > 1 && path[1] == ':');
+}
+
+// a folder in the game's folder, or one given relative to it, as an absolute
+// path: the game changes its current folder (CFileMgr::SetDir) between the
+// opens
+std::string InGameFolder(const std::string &path) {
+  const char *pRoot = CFileMgr::GetRootDirectory();
+  if (IsAbsolute(path) || pRoot == nullptr || pRoot[0] == '\0')
+    return path;
+  return Join(pRoot, path.c_str());
+}
+
 bool Exists(const std::string &path) {
   FILE *file = fopen(path.c_str(), "rb");
   if (file == nullptr)
@@ -189,12 +205,12 @@ void Search() {
   bool given =
       UserSettingsGetNamed("PS2Disc", named, sizeof(named)) && named[0] != '\0';
   if (given) {
-    candidates.push_back(named);
+    candidates.push_back(InGameFolder(named));
   } else {
     const char *user = InitUserDirectories();
     if (user != nullptr)
       candidates.push_back(Join(user, kDefaultFolder));
-    candidates.push_back(kDefaultFolder);
+    candidates.push_back(InGameFolder(kDefaultFolder));
   }
 
   for (const std::string &folder : candidates) {
@@ -242,7 +258,7 @@ const char *PS2DiscPath(const char *pName, char *pBuffer, size_t size) {
     return pName;
 
   const char *pRest = pName + PS2DISC_PREFIX_LENGTH;
-  std::string fixed = Join(kFixedFolder, pRest);
+  std::string fixed = Join(InGameFolder(kFixedFolder), pRest);
   std::string path;
   if (Exists(fixed))
     path = fixed;
