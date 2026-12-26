@@ -2,6 +2,9 @@
 #include "D3D9pipe.h"
 #include "d3d9device.h"
 
+/* <windows.h> for LoadLibraryA, GetProcAddress, HMODULE and SIZE_T */
+#include <windows.h>
+
 #include <string.h>
 
 /* D3DX's matrix types (D3DX's NuGet package), as d3d9device.h reaches d3d9.h */
@@ -289,8 +292,45 @@ void *_rpD3D9GetVertexShader(const _rpD3D9VertexShaderDescriptor *desc,
    PC was built with: its D3DXSHADER_SKIPVALIDATION is (1 << 1), and 9.0b's (1
    << 2) is D3DXSHADER_SKIPOPTIMIZATION there, which D3DXAssembleShader refuses
    (x64c: with 9.0b's value no vertex shader assembled, and the skinned atomics,
-   the peds and CJ, weren't drawn) */
+   the peds and CJ, weren't drawn). D3DX9_43's D3DXAssembleShader forwards to
+   D3DAssemble in d3dcompiler_43.dll, which a clean Windows 10/11 doesn't have
+   (its system d3dcompiler_47.dll has it): use d3dcompiler_47's D3DAssemble
+   first, and D3DX's only if that can't be loaded. With no d3dcompiler_43.dll
+   D3DXAssembleShader failed with ERROR_MOD_NOT_FOUND (0x8007007e) and the
+   skinned peds and CJ were invisible or stuck together on Direct3D 9. */
 #include <d3dx9shader.h>
+
+typedef HRESULT(WINAPI *rpD3D9AssembleShaderFn)(
+    const void *data, SIZE_T dataSize, const RwChar *fileName,
+    const void *defines, void *include, UINT flags, void **shader,
+    void **errorMessages);
+
+static HRESULT rpD3D9AssembleShader(const RwChar *text, UINT length,
+                                    LPD3DXBUFFER *code) {
+  static RwBool searched = FALSE;
+  static rpD3D9AssembleShaderFn assemble = NULL;
+  HRESULT result;
+
+  if (!searched) {
+    HMODULE compiler = LoadLibraryA("d3dcompiler_47.dll");
+
+    searched = TRUE;
+    if (compiler != NULL) {
+      assemble = (rpD3D9AssembleShaderFn)(void *)GetProcAddress(compiler,
+                                                                "D3DAssemble");
+    }
+  }
+
+  if (assemble != NULL) {
+    result = assemble(text, (SIZE_T)length, NULL, NULL, NULL,
+                      D3DXSHADER_SKIPVALIDATION, (void **)code, NULL);
+  } else {
+    result = D3DXAssembleShader(text, length, NULL, NULL,
+                                D3DXSHADER_SKIPVALIDATION, code, NULL);
+  }
+
+  return result;
+}
 
 /* Writes a vertex shader for the descriptor in assembly, works out where its
    constants go (dispatch) and assembles it. rpworld.lib's d3d9vertexshader.obj
@@ -1088,9 +1128,8 @@ _rpD3D9GenerateVertexShader(const _rpD3D9VertexShaderDescriptor *desc,
   }
 
   /* Assemble it */
-  if (SUCCEEDED(D3DXAssembleShader(TextArray, (UINT)(pText - TextArray), NULL,
-                                   NULL, D3DXSHADER_SKIPVALIDATION, &code,
-                                   NULL))) {
+  if (SUCCEEDED(
+          rpD3D9AssembleShader(TextArray, (UINT)(pText - TextArray), &code))) {
     const RwUInt32 *function =
         (const RwUInt32 *)code->lpVtbl->GetBufferPointer(code);
 
