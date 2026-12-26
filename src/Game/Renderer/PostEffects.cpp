@@ -2641,8 +2641,6 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
 
   PS2CopyFrame(pRasterFrontBuffer); // the frame, drawn back below
   float sizeX = SCREEN_WIDTH, sizeY = SCREEN_HEIGHT;
-  float onePixelX = SCREEN_WIDTH / PS2_SCREEN_WIDTH,
-        onePixelY = SCREEN_HEIGHT / PS2_SCREEN_HEIGHT;
   RwRaster *pFrom = pRasterFrontBuffer;
 
   ImmediateModeRenderStatesStore();
@@ -2664,10 +2662,17 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
       RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
       RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
       RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-      DrawQuadSetPixelUVs(u, v, lastX + 0.5f, v, lastX + 0.5f, lastY + 0.5f, u,
-                          lastY + 0.5f);
-      DrawQuad(0.0f, 0.0f, sizeX + onePixelX, sizeY + onePixelY, 255, 255, 255,
-               255, pFrom);
+      DrawQuadSetPixelUVs(u, v, lastX + 2.5f, v, lastX + 2.5f, lastY + 2.5f, u,
+                          lastY + 2.5f);
+      // exactly half, with a pixel more each way for the next halving's and
+      // the glow's bilinear reads at the edge. The PS2 draws its pixel more,
+      // (size + 1) x 16, from the size alone, and reads its last halving back
+      // at the size alone; here that pixel, scaled to the screen, stretched the
+      // glow away from the top left corner by 1% after two halvings: at
+      // 2560x1440 a bright building's glow stood up to 20 pixels right of it
+      // and below, a doubled image
+      DrawQuad(0.0f, 0.0f, sizeX + 1.0f, sizeY + 1.0f, 255, 255, 255, 255,
+               pFrom);
       PS2CopyFrame(ps2ScratchRaster);
       pFrom = ps2ScratchRaster;
     }
@@ -2677,7 +2682,7 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
   // the bright part, in the back buffer's corner the halvings left (the whole
   // frame with none)
   ImmediateModeRenderStatesSet();
-  float brightX = sizeX + onePixelX, brightY = sizeY + onePixelY;
+  float brightX = sizeX + 1.0f, brightY = sizeY + 1.0f;
   RwUInt8 halfLimit = (RwUInt8)((MIN(MAX(intensityLimit, 0), 255) + 1) / 2);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDINVDESTCOLOR);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
