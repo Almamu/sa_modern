@@ -23,8 +23,8 @@ bool tablesLoaded = false;
 bool testTables = false; // UseTestTables
 bool pcMapLoaded = false;
 SaveTranslationTables tables;
-SaveExtension record;     // what this save keeps (BeginSave)
-SaveExtension loaded;     // what the save being loaded kept (BeginLoad)
+SaveExtension record; // what this save keeps (BeginSave)
+SaveExtension loaded; // what the save being loaded kept (BeginLoad)
 uint32_t stamp = 0;
 int skippedCount = 0;
 
@@ -81,15 +81,16 @@ void LoadTables() {
   const char *pText = PS2AssetsPcMap(&size);
   pcMapLoaded = tables.LoadPcMap(pText, size, nullptr);
   if (!pcMapLoaded)
-    PortLogError("saves: no data\\pc-map.txt in the game's folder: what a save "
-                 "holds of the PS2's map is kept only for a game with the PS2's "
-                 "files (#5949)\n");
+    PortLogError(
+        "saves: no data\\pc-map.txt in the game's folder: what a save "
+        "holds of the PS2's map is kept only for a game with the PS2's "
+        "files (#5949)\n");
   ReadRunModels("DATA\\DEFAULT.DAT");
   ReadRunModels("DATA\\GTA.DAT");
 }
 
-// the running game's IPL slots and its text IPLs' buildings and dummies, as they
-// are now; a swapped building by the model it had (the swap's old one)
+// the running game's IPL slots and its text IPLs' buildings and dummies, as
+// they are now; a swapped building by the model it had (the swap's old one)
 void ReadRunWorld() {
   if (testTables)
     return;
@@ -115,9 +116,9 @@ void ReadRunWorld() {
     int32 model = found != swapped.end() ? found->second
                                          : (int32)pBuilding->GetModelIndex();
     const CVector &position = pBuilding->GetPosition();
-    tables.runBuildings.Set(
-        i, SaveIdentity::Make(tables.runModels.Name(model), position.x,
-                              position.y, position.z));
+    tables.runBuildings.Set(i, SaveIdentity::Make(tables.runModels.Name(model),
+                                                  position.x, position.y,
+                                                  position.z));
   }
   CDummyPool &dummies = CPools::GetDummyPool();
   for (int32 i = 0; i < dummies.GetSize(); i++) {
@@ -187,9 +188,9 @@ void BeginLoad(const char *pFilename, size_t simpleVariablesSize) {
   if (file <= 0)
     return;
   std::vector<uint8_t> data((size_t)CFileMgr::GetTotalSize(file));
-  bool read = !data.empty() && CFileMgr::Read(file, (char *)data.data(),
-                                              (int32)data.size()) ==
-                                   (int32)data.size();
+  bool read = !data.empty() &&
+              CFileMgr::Read(file, (char *)data.data(), (int32)data.size()) ==
+                  (int32)data.size();
   CFileMgr::CloseFile(file);
   const size_t tag = 5; // "BLOCK"
   if (!read || data.size() < tag + simpleVariablesSize)
@@ -260,8 +261,7 @@ int32 Resource(int32 index, bool toPc) {
 int32 ResourceToPc(int32 index) { return Resource(index, true); }
 int32 ResourceFromPc(int32 index) { return Resource(index, false); }
 
-void Keep(uint8 block, uint8 kind, int32 slot, const void *pData,
-          size_t size) {
+void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size) {
   record.Add(block, kind, slot, pData, size);
 }
 
