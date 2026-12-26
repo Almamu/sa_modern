@@ -1,4 +1,5 @@
 #include "d3d9rendst.h"
+#include "../../../Game/Core/PerfMonitor.h" /* experimental/more-performance */
 #include "../common/barwtyp.h"
 #include "d3d9raster.h"
 
@@ -52,6 +53,9 @@ extern RwReal _rwFogEndOverride;
 #define SAMPLERSTATESET(stage, type, newValue)                                 \
   {                                                                            \
     SamplerStageStateD3D[stage][type] = (newValue);                            \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountState(PERF_STATE_SAMPLER);                               \
+    }                                                                          \
     IDirect3DDevice9_SetSamplerState(_RwD3DDevice, (stage), (type),            \
                                      (newValue));                              \
   }
@@ -210,6 +214,9 @@ void _rwD3D9RenderStateFlushCache(void) {
       if (RenderStateD3D[state] != newValue) {
         RenderStateD3D[state] = newValue;
 
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountState(PERF_STATE_RENDER);
+        }
         IDirect3DDevice9_SetRenderState(_RwD3DDevice, state, newValue);
       }
 
@@ -232,6 +239,9 @@ void _rwD3D9RenderStateFlushCache(void) {
       if (TextureStageStateD3D[stage][type] != newValue) {
         TextureStageStateD3D[stage][type] = newValue;
 
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountState(PERF_STATE_TEXTURE_STAGE);
+        }
         IDirect3DDevice9_SetTextureStageState(_RwD3DDevice, stage, type,
                                               newValue);
       }
@@ -279,6 +289,9 @@ void RwD3D9SetSamplerState(RwUInt32 stage, RwUInt32 type, RwUInt32 value) {
   if (SamplerStageStateD3D[stage][type] != value) {
     SamplerStageStateD3D[stage][type] = value;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_SAMPLER);
+    }
     IDirect3DDevice9_SetSamplerState(_RwD3DDevice, stage, type, value);
   }
 }
@@ -535,6 +548,9 @@ void _rwD3D9RenderStateOpen(void) {
 
   /* Texture stages */
   for (stage = 0; stage < RWD3D9_MAX_TEXTURE_STAGES; stage++) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TEXTURE);
+    }
     IDirect3DDevice9_SetTexture(_RwD3DDevice, stage, NULL);
     _RwD3D9StateCache.stage[stage].curTexRaster = NULL;
 
@@ -682,6 +698,9 @@ void _rwD3D9RenderStateReset(void) {
 
   /* Texture stages */
   for (stage = 0; stage < RWD3D9_MAX_TEXTURE_STAGES; stage++) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TEXTURE);
+    }
     IDirect3DDevice9_SetTexture(_RwD3DDevice, stage, NULL);
     _RwD3D9StateCache.stage[stage].curTexRaster = NULL;
 
@@ -1004,6 +1023,9 @@ RwBool _rwD3D9RWSetRasterStage(RwRaster *raster, RwUInt32 stage) {
     _RwD3D9StateCache.stage[stage].curTexRaster = raster;
 
     if (raster) {
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountState(PERF_STATE_TEXTURE);
+      }
       IDirect3DDevice9_SetTexture(_RwD3DDevice, stage,
                                   (LPDIRECT3DBASETEXTURE9)rasExt->texture);
 
@@ -1012,6 +1034,9 @@ RwBool _rwD3D9RWSetRasterStage(RwRaster *raster, RwUInt32 stage) {
                                                   rasExt->palette->globalindex);
       }
     } else {
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountState(PERF_STATE_TEXTURE);
+      }
       IDirect3DDevice9_SetTexture(_RwD3DDevice, stage, NULL);
     }
   }
@@ -1029,6 +1054,9 @@ void _rwD3D9SetTextureAnisotropyOffset(RwInt32 anisotTextureOffset) {
 
 void _rwD3D9RenderStateForgetTexture(RwUInt32 stage) {
   _RwD3D9StateCache.stage[stage].curTexRaster = NULL;
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountState(PERF_STATE_TEXTURE);
+  }
   IDirect3DDevice9_SetTexture(_RwD3DDevice, stage, NULL);
 }
 
@@ -1101,6 +1129,9 @@ RwBool RwD3D9SetTexture(RwTexture *texture, RwUInt32 stage) {
     if (_RwD3D9StateCache.stage[stage].curTexRaster != NULL) {
       _RwD3D9StateCache.stage[stage].curTexRaster = NULL;
 
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountState(PERF_STATE_TEXTURE);
+      }
       IDirect3DDevice9_SetTexture(_RwD3DDevice, stage, NULL);
     }
   }

@@ -543,6 +543,9 @@
     <ClCompile Include="..\..\src\Game\Core\Debug.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\PerfMonitor.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\Directory.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -1742,6 +1745,9 @@
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Debug.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PerfMonitor.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Directory.h">

@@ -295,6 +295,7 @@
     <ClCompile Include="..\..\src\Game\Core\Crime.cpp" />
     <ClCompile Include="..\..\src\Game\Core\cutscenecamera.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Debug.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\PerfMonitor.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Directory.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Dummy.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Entity.cpp">
@@ -736,6 +737,7 @@
     <ClInclude Include="..\..\src\Game\Core\controllerconfig.h" />
     <ClInclude Include="..\..\src\Game\Core\Crime.h" />
     <ClInclude Include="..\..\src\Game\Core\Debug.h" />
+    <ClInclude Include="..\..\src\Game\Core\PerfMonitor.h" />
     <ClInclude Include="..\..\src\Game\Core\Directory.h" />
     <ClInclude Include="..\..\src\Game\Core\dma.h" />
     <ClInclude Include="..\..\src\Game\Core\Dummy.h" />

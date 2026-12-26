@@ -38,6 +38,7 @@
 #include "../Core/Game.h"
 #include "../Core/GtasamfGame.h"
 #include "../Core/GtasamfUi.h"
+#include "../Core/PerfMonitor.h" /* experimental/more-performance */
 #include "../Core/UserSettings.h"
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/loadingscreen.h"
@@ -1801,6 +1802,7 @@ static void SelectSavedRenderer() {
     PortRenderSetSelect(rendererOptions[0].name);
   }
   activeRenderer = selectedRenderer;
+  PerfMonitorSetRenderer(rendererOptions[activeRenderer].name);
 
   ReadRendererNote();
   WriteRegistryString(RENDERER_STARTING, rendererOptions[activeRenderer].name);

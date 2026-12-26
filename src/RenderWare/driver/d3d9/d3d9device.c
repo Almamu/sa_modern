@@ -3,6 +3,7 @@
 #include "d3d9rendst.h"
 
 #include "../../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include "../../../Game/Core/PerfMonitor.h" /* experimental/more-performance */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -213,6 +214,9 @@ void _rwD3D9SetDepthStencilSurface(void *surface) {
   if (CurrentDepthStencilSurface != surface) {
     CurrentDepthStencilSurface = surface;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_DEPTH_STENCIL);
+    }
     IDirect3DDevice9_SetDepthStencilSurface(_RwD3DDevice, surface);
   }
 }
@@ -221,6 +225,9 @@ RwBool _rwD3D9SetRenderTarget(RwUInt32 index, void *surface) {
   if (CurrentRenderSurface[index] != surface) {
     CurrentRenderSurface[index] = surface;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_RENDER_TARGET);
+    }
     return SUCCEEDED(
         IDirect3DDevice9_SetRenderTarget(_RwD3DDevice, index, surface));
   }
@@ -2376,6 +2383,9 @@ RwBool _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags) {
 
     IDirect3DDevice9_SetViewport(_RwD3DDevice, &viewport);
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_CLEAR);
+    }
     IDirect3DDevice9_Clear(_RwD3DDevice, 0, NULL,
                            clearFlagsConvTable[clearFlags], packedColor, 1.0f,
                            StencilClearValue);
@@ -2514,6 +2524,9 @@ RwBool _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags) {
       flags &= ~(D3DCLEAR_ZBUFFER | D3DCLEAR_STENCIL);
     }
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_CLEAR);
+    }
     IDirect3DDevice9_Clear(_RwD3DDevice, 0, NULL, flags, packedColor, 1.0f,
                            StencilClearValue);
 
@@ -2573,6 +2586,9 @@ RwBool _rwD3D9CameraClear(void *camera, void *color, RwInt32 clearFlags) {
       }
     }
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_CLEAR);
+    }
     IDirect3DDevice9_Clear(_RwD3DDevice, 0, NULL, flags, packedColor, 1.0f,
                            StencilClearValue);
 
@@ -3625,6 +3641,9 @@ RwBool RwD3D9SetRenderTarget(RwUInt32 index, RwRaster *raster) {
 
 void _rwD3D9SetFVF(RwUInt32 fvf) {
   if (_rwD3D9LastFVFUsed != fvf) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_FVF);
+    }
     if (FAILED(IDirect3DDevice9_SetFVF(_RwD3DDevice, fvf))) {
       _rwD3D9LastFVFUsed = 0xffffffff;
     } else {
@@ -3637,6 +3656,9 @@ void _rwD3D9SetFVF(RwUInt32 fvf) {
 
 void _rwD3D9SetVertexDeclaration(void *vertexDeclaration) {
   if (_rwD3D9LastVertexDeclarationUsed != vertexDeclaration) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_DECLARATION);
+    }
     if (FAILED(IDirect3DDevice9_SetVertexDeclaration(_RwD3DDevice,
                                                      vertexDeclaration))) {
       _rwD3D9LastVertexDeclarationUsed = (void *)(uintptr_t)0xffffffff;
@@ -3650,6 +3672,9 @@ void _rwD3D9SetVertexDeclaration(void *vertexDeclaration) {
 
 void _rwD3D9SetVertexShader(void *shader) {
   if (_rwD3D9LastVertexShaderUsed != shader) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_VERTEX_SHADER);
+    }
     if (FAILED(IDirect3DDevice9_SetVertexShader(_RwD3DDevice, shader))) {
       _rwD3D9LastVertexShaderUsed = (void *)(uintptr_t)0xffffffff;
     } else {
@@ -3660,6 +3685,9 @@ void _rwD3D9SetVertexShader(void *shader) {
 
 void _rwD3D9SetPixelShader(void *shader) {
   if (_rwD3D9LastPixelShaderUsed != shader) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_PIXEL_SHADER);
+    }
     if (FAILED(IDirect3DDevice9_SetPixelShader(_RwD3DDevice, shader))) {
       _rwD3D9LastPixelShaderUsed = (void *)(uintptr_t)0xffffffff;
     } else {
@@ -3677,6 +3705,9 @@ void RwD3D9SetStreamSource(RwUInt32 streamNumber, void *streamData,
     LastVertexStreamUsed[streamNumber].offset = offset;
     LastVertexStreamUsed[streamNumber].stride = stride;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_STREAM);
+    }
     IDirect3DDevice9_SetStreamSource(_RwD3DDevice, streamNumber, streamData,
                                      offset, stride);
   }
@@ -3697,6 +3728,9 @@ void _rwD3D9SetStreams(const RxD3D9VertexStream *streams, RwBool useOffsets) {
           LastVertexStreamUsed[n].offset = 0;
           LastVertexStreamUsed[n].stride = streams[n].stride;
 
+          if (PerfMonitorEnabled) {
+            PerfMonitorCountState(PERF_STATE_STREAM);
+          }
           IDirect3DDevice9_SetStreamSource(_RwD3DDevice, n, vertexBuffer, 0,
                                            streams[n].stride);
         }
@@ -3705,6 +3739,9 @@ void _rwD3D9SetStreams(const RxD3D9VertexStream *streams, RwBool useOffsets) {
         LastVertexStreamUsed[n].offset = 0;
         LastVertexStreamUsed[n].stride = 0;
 
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountState(PERF_STATE_STREAM);
+        }
         IDirect3DDevice9_SetStreamSource(_RwD3DDevice, n, NULL, 0, 0);
       }
     }
@@ -3720,6 +3757,9 @@ void _rwD3D9SetStreams(const RxD3D9VertexStream *streams, RwBool useOffsets) {
           LastVertexStreamUsed[n].offset = streams[n].offset;
           LastVertexStreamUsed[n].stride = streams[n].stride;
 
+          if (PerfMonitorEnabled) {
+            PerfMonitorCountState(PERF_STATE_STREAM);
+          }
           IDirect3DDevice9_SetStreamSource(_RwD3DDevice, n, vertexBuffer,
                                            streams[n].offset,
                                            streams[n].stride);
@@ -3729,6 +3769,9 @@ void _rwD3D9SetStreams(const RxD3D9VertexStream *streams, RwBool useOffsets) {
         LastVertexStreamUsed[n].offset = 0;
         LastVertexStreamUsed[n].stride = 0;
 
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountState(PERF_STATE_STREAM);
+        }
         IDirect3DDevice9_SetStreamSource(_RwD3DDevice, n, NULL, 0, 0);
       }
     }
@@ -3739,6 +3782,9 @@ void _rwD3D9SetIndices(void *indexBuffer) {
   if (_rwD3D9LastIndexBufferUsed != indexBuffer) {
     _rwD3D9LastIndexBufferUsed = indexBuffer;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_INDICES);
+    }
     IDirect3DDevice9_SetIndices(_RwD3DDevice, indexBuffer);
   }
 }
@@ -3752,6 +3798,9 @@ void _rwD3D9DrawIndexedPrimitiveUP(RwUInt32 primitiveType, RwUInt32 minIndex,
   RwD3D9SetStreamSource(0, NULL, 0, 0);
   _rwD3D9SetIndices(NULL);
   _rwD3D9RenderStateFlushCache();
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountDraw(primitiveCount, numVertices, primitiveCount * 3, 1, 1);
+  }
   IDirect3DDevice9_DrawIndexedPrimitiveUP(
       _RwD3DDevice, primitiveType, minIndex, numVertices, primitiveCount,
       indexData, D3DFMT_INDEX16, vertexStreamZeroData, vertexStreamZeroStride);
@@ -3763,6 +3812,9 @@ void _rwD3D9DrawPrimitiveUP(RwUInt32 primitiveType, RwUInt32 primitiveCount,
   RwD3D9SetStreamSource(0, NULL, 0, 0);
   _rwD3D9SetIndices(NULL);
   _rwD3D9RenderStateFlushCache();
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountDraw(primitiveCount, primitiveCount * 3, 0, 0, 1);
+  }
   IDirect3DDevice9_DrawPrimitiveUP(_RwD3DDevice, primitiveType, primitiveCount,
                                    vertexStreamZeroData,
                                    vertexStreamZeroStride);
@@ -3773,6 +3825,9 @@ void _rwD3D9DrawIndexedPrimitive(RwUInt32 primitiveType,
                                  RwUInt32 numVertices, RwUInt32 startIndex,
                                  RwUInt32 primitiveCount) {
   _rwD3D9RenderStateFlushCache();
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountDraw(primitiveCount, numVertices, primitiveCount * 3, 1, 0);
+  }
   IDirect3DDevice9_DrawIndexedPrimitive(_RwD3DDevice, primitiveType,
                                         baseVertexIndex, minIndex, numVertices,
                                         startIndex, primitiveCount);
@@ -3781,6 +3836,9 @@ void _rwD3D9DrawIndexedPrimitive(RwUInt32 primitiveType,
 void _rwD3D9DrawPrimitive(RwUInt32 primitiveType, RwUInt32 startVertex,
                           RwUInt32 primitiveCount) {
   _rwD3D9RenderStateFlushCache();
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountDraw(primitiveCount, primitiveCount * 3, 0, 0, 0);
+  }
   IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primitiveType, startVertex,
                                  primitiveCount);
 }
@@ -3821,6 +3879,9 @@ RwBool RwD3D9SetTransform(RwUInt32 state, const void *matrix) {
 
     memcpy(LastMatrixUsed[state], matrix, sizeof(D3DMATRIX));
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TRANSFORM);
+    }
     hr = IDirect3DDevice9_SetTransform(_RwD3DDevice, state, matrix);
 
     if (state == D3DTS_WORLD) {
@@ -3840,6 +3901,9 @@ RwBool RwD3D9SetTransform(RwUInt32 state, const void *matrix) {
 
     memcpy(LastMatrixUsed[state], &IdentityMatrix, sizeof(D3DMATRIX));
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TRANSFORM);
+    }
     hr = IDirect3DDevice9_SetTransform(_RwD3DDevice, state, &IdentityMatrix);
 
     if (state == D3DTS_WORLD) {
@@ -3894,6 +3958,9 @@ RwBool RwD3D9SetTransformWorld(const RwMatrix *matrix) {
 
     memcpy(LastMatrixUsed[D3DTS_WORLD], &d3dMatrix, sizeof(D3DMATRIX));
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TRANSFORM);
+    }
     hr = IDirect3DDevice9_SetTransform(_RwD3DDevice, D3DTS_WORLD, &d3dMatrix);
 
     LastWorldMatrixUsedIdentity = FALSE;
@@ -3902,6 +3969,9 @@ RwBool RwD3D9SetTransformWorld(const RwMatrix *matrix) {
   } else if (!LastWorldMatrixUsedIdentity) {
     memcpy(LastMatrixUsed[D3DTS_WORLD], &IdentityMatrix, sizeof(D3DMATRIX));
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_TRANSFORM);
+    }
     hr = IDirect3DDevice9_SetTransform(_RwD3DDevice, D3DTS_WORLD,
                                        &IdentityMatrix);
 
@@ -4178,6 +4248,9 @@ void RwD3D9DeleteVertexShader(void *shader) {
 void _rwD3D9SetVertexShaderConstant(RwUInt32 registerAddress,
                                     const void *constantData,
                                     RwUInt32 constantCount) {
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountState(PERF_STATE_VS_CONST);
+  }
   IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, registerAddress,
                                             (const float *)constantData,
                                             constantCount);
@@ -4195,6 +4268,9 @@ void RwD3D9DeletePixelShader(void *shader) {
 void _rwD3D9SetPixelShaderConstant(RwUInt32 registerAddress,
                                    const void *constantData,
                                    RwUInt32 constantCount) {
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountState(PERF_STATE_PS_CONST);
+  }
   IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, registerAddress,
                                            (const float *)constantData,
                                            constantCount);

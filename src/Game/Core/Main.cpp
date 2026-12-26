@@ -54,6 +54,7 @@
 #include "../Text/messages.h"
 #include "../Vehicles/Heli.h"
 #include "Debug.h"
+#include "PerfMonitor.h"
 #include "ropes.h"
 // credits.h after script.h: CHeli's and CTheScripts' search-light counts
 // (53d590/a0), then CCredits::Render (53d5b0)
@@ -246,9 +247,13 @@ void DoRWStuffEndOfFrame() {
 
   FlushObrsPrintfs();
 
+  PerfMonitorRenderOverlay();
+
+  PerfMonitorBeginPhase(PERF_PHASE_PRESENT);
   RwCameraEndUpdate(Scene.camera);
 
   RsCameraShowRaster(Scene.camera);
+  PerfMonitorEndPhase(PERF_PHASE_PRESENT);
 }
 
 RwBool PluginAttach() {
@@ -1016,6 +1021,7 @@ void DoFade() {
 }
 
 void FrontendIdle() {
+  PerfMonitorBeginFrame(1);
   CDraw::CalculateAspectRatio();
   CTimer::Update();
   CSprite2d::SetRecipNearClip();
@@ -1026,10 +1032,14 @@ void FrontendIdle() {
   if (FrontEndMenuManager.m_bWantsToOpenMenu)
     FrontEndMenuManager.m_bMenuActive = true;
 
+  PerfMonitorBeginPhase(PERF_PHASE_PROCESS);
   FrontEndMenuManager.Process();
+  PerfMonitorEndPhase(PERF_PHASE_PROCESS);
 
-  if (RsGlobal.quit)
+  if (RsGlobal.quit) {
+    PerfMonitorEndFrame();
     return;
+  }
 
   AudioEngine.Service();
 
@@ -1048,17 +1058,23 @@ void FrontendIdle() {
 
   DefinedState();
 
+  PerfMonitorBeginPhase(PERF_PHASE_MENU);
   drawMenu();
+  PerfMonitorEndPhase(PERF_PHASE_MENU);
 
   SecuromStateDisplay();
 
   DoFade();
+  PerfMonitorBeginPhase(PERF_PHASE_HUD);
   Render2dStuffAfterFade();
   RenderFontBuffer();
+  PerfMonitorEndPhase(PERF_PHASE_HUD);
   DoRWStuffEndOfFrame();
+  PerfMonitorEndFrame();
 }
 
 void Idle(void *param) {
+  PerfMonitorBeginFrame(0);
   // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
   // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
   // a clock, so PC's test below compares it with the previous frame's length:
@@ -1078,7 +1094,9 @@ void Idle(void *param) {
 
   CPointLights::InitForFrame();
 
+  PerfMonitorBeginPhase(PERF_PHASE_PROCESS);
   CGame::Process();
+  PerfMonitorEndPhase(PERF_PHASE_PROCESS);
 
   AudioEngine.Service();
 
@@ -1099,6 +1117,7 @@ void Idle(void *param) {
     pos.y = RsGlobal.screenHeight * 0.5f;
     RsMouseSetPos(&pos);
 
+    PerfMonitorBeginPhase(PERF_PHASE_SCENE);
     CRenderer::ConstructRenderList();
 
     CRenderer::PreRender();
@@ -1161,8 +1180,11 @@ void Idle(void *param) {
     // the scene at its size, and the scene ended at the swap
     if (!ScreenshotHoldsScene())
       PortRenderScaleEndScene();
+    PerfMonitorEndPhase(PERF_PHASE_SCENE);
 
+    PerfMonitorBeginPhase(PERF_PHASE_HUD);
     Render2dStuff();
+    PerfMonitorEndPhase(PERF_PHASE_HUD);
   } else {
     // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
     // screen drawn at the scene's size
@@ -1190,15 +1212,20 @@ void Idle(void *param) {
       CShadows::UpdateStaticShadows();
   }
 
+  PerfMonitorBeginPhase(PERF_PHASE_MENU);
   drawMenu();
+  PerfMonitorEndPhase(PERF_PHASE_MENU);
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
   DoFade();
 
+  PerfMonitorBeginPhase(PERF_PHASE_HUD);
   Render2dStuffAfterFade();
   CCredits::Render();
+  PerfMonitorEndPhase(PERF_PHASE_HUD);
 
   DoRWStuffEndOfFrame();
+  PerfMonitorEndFrame();
 }
 
 void DiscordPresenceProcess(); // port/linux/platform/discord_presence.cpp's:
@@ -1229,6 +1256,7 @@ RsEventStatus AppEventHandler(RsEvent event, void *param) {
   case rsTERMINATE:
     DiscordPresenceShutdown(); // the activity cleared from the player's Discord
                                // profile
+    PerfMonitorShutdown();
     CGame::FinalShutdown();
     return rsEVENTPROCESSED;
 

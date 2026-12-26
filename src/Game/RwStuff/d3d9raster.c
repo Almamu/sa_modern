@@ -1,4 +1,5 @@
 #include "RenderWare/driver/d3d9/d3d9raster.h"
+#include "../Core/PerfMonitor.h" /* experimental/more-performance */
 #include "RenderWare/driver/d3d9/d3d9convrt.h"
 #include "RenderWare/driver/d3d9/d3d9rendst.h"
 
@@ -1468,6 +1469,9 @@ static RwBool D3D9RasterClearGeneric(const RwRect *rect, RwInt32 packedColor) {
     rectClear.x2 = rectClear.x1 + rect->w;
     rectClear.y2 = rectClear.y1 + rect->h;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_CLEAR);
+    }
     IDirect3DDevice9_Clear(_RwD3DDevice, 1, &rectClear, D3DCLEAR_TARGET,
                            d3dColor, 1.0f, 0);
 
@@ -1678,6 +1682,9 @@ static RwBool D3D9RasterClearGeneric(const RwRect *rect, RwInt32 packedColor) {
     rectClear.x2 = rectClear.x1 + rect->w;
     rectClear.y2 = rectClear.y1 + rect->h;
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountState(PERF_STATE_CLEAR);
+    }
     IDirect3DDevice9_Clear(_RwD3DDevice, 1, &rectClear, D3DCLEAR_ZBUFFER, 0,
                            1.0f, 0);
 

@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sa_modern performance dashboard</title>
+<style>
+  :root {
+    --bg: #0c1117;
+    --panel: #131b24;
+    --panel2: #18232f;
+    --line: #263546;
+    --text: #e6edf5;
+    --muted: #8fa3b8;
+    --accent: #4cc3ff;
+    --good: #55d98a;
+    --warn: #e8c25a;
+    --bad: #ff6b6b;
+    --a: #4cc3ff;
+    --b: #ffb454;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  header {
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #101923, #0c1117);
+  }
+  h1 { margin: 0 0 4px; font-size: 20px; letter-spacing: .2px; }
+  h2 { margin: 0 0 10px; font-size: 15px; }
+  h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 18px 24px 40px; }
+  .row { display: grid; gap: 16px; }
+  .cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 980px) {
+    .cols-2, .cols-3 { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .drop {
+    border: 1.5px dashed #35516b;
+    border-radius: 10px;
+    padding: 14px;
+    background: var(--panel2);
+    transition: border-color .15s, background .15s;
+  }
+  .drop.over { border-color: var(--accent); background: #1b2c3d; }
+  .drop h2 { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.a { background: var(--a); }
+  .dot.b { background: var(--b); }
+  .drop p { margin: 4px 0 10px; color: var(--muted); font-size: 12px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .file-btn {
+    background: #203247;
+    color: var(--text);
+    border: 1px solid #33506b;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover, .file-btn:hover { background: #28425e; }
+  button.ghost { background: transparent; color: var(--muted); }
+  input[type=file] { display: none; }
+  .file-meta { margin-top: 8px; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .card {
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+  .card .value { font-size: 20px; font-weight: 600; margin-top: 2px; }
+  .card .delta { font-size: 12px; margin-top: 2px; color: var(--muted); }
+  .delta.good { color: var(--good); }
+  .delta.bad { color: var(--bad); }
+  .delta.neutral { color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .toolbar label { color: var(--muted); font-size: 12px; }
+  select, input[type=checkbox] { accent-color: var(--accent); }
+  select {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; font: inherit;
+  }
+  .chart-wrap { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; border-radius: 8px; background: #0d141c; }
+  #timeline { height: 340px; }
+  #histogram { height: 260px; }
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 20; display: none;
+    background: #0b1118ee; border: 1px solid #3a5670; border-radius: 6px;
+    padding: 8px 10px; font-size: 12px; white-space: nowrap;
+    box-shadow: 0 6px 20px #0008;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: right; padding: 5px 7px; border-bottom: 1px solid #1d2a39; }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  th:first-child, td:first-child { text-align: left; }
+  tbody tr:hover { background: #182635; }
+  .table-scroll { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+  .help { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  code { background: #1a2736; padding: 1px 5px; border-radius: 4px; color: #b8d8f0; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 11px; background: #1f3347; color: #b8d8f0; }
+  .muted { color: var(--muted); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
+  .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 980px) { .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>sa_modern performance dashboard</h1>
+  <div class="sub">
+    Load <code>.jsonl</code> logs and optionally their <code>.frames.csv</code>.
+    Start the game with <code>GTASA_PERF_LOG=perf.jsonl</code>,
+    <code>GTASA_PERF_LOG_FRAMES=1</code> and/or <code>GTASA_PERF_OVERLAY=1</code>.
+  </div>
+</header>
+<div class="wrap">
+  <div class="row cols-2">
+    <div class="drop" id="dropA" data-slot="A">
+      <h2><span class="dot a"></span> Run A <span class="badge" id="tagA">baseline</span></h2>
+      <p>Drop <code>*.jsonl</code> (required) and <code>*.frames.csv</code> (recommended) here.</p>
+      <div class="btns">
+        <label class="file-btn" for="fileA">Choose files</label>
+        <input id="fileA" type="file" multiple accept=".jsonl,.json,.csv,.txt">
+        <button class="ghost" id="clearA" type="button">Clear</button>
+      </div>
+      <div class="file-meta" id="metaA">No files loaded.</div>
+    </div>
+    <div class="drop" id="dropB" data-slot="B">
+      <h2><span class="dot b"></span> Run B <span class="badge" id="tagB">candidate</span></h2>
+      <p>Drop <code>*.jsonl</code> (required) and <code>*.frames.csv</code> (recommended) here.</p>
+      <div class="btns">
+        <label class="file-btn" for="fileB">Choose files</label>
+        <input id="fileB" type="file" multiple accept=".jsonl,.json,.csv,.txt">
+        <button class="ghost" id="clearB" type="button">Clear</button>
+      </div>
+      <div class="file-meta" id="metaB">No files loaded.</div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Summary</h2>
+    <div class="cards" id="cards">
+      <div class="card"><div class="label">No data</div><div class="value">—</div></div>
+    </div>
+    <div class="legend" id="legend" style="margin-top:10px"></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Timeline</h2>
+    <div class="toolbar">
+      <label>Metric
+        <select id="metric">
+          <option value="fps.avg">FPS avg</option>
+          <option value="frame_ms.avg">Frame ms avg</option>
+          <option value="frame_ms.p95">Frame ms p95</option>
+          <option value="frame_ms.p99">Frame ms p99</option>
+          <option value="frame_ms.max">Frame ms max</option>
+          <option value="work_ms">Work ms avg</option>
+          <option value="wait_ms">Wait ms avg</option>
+          <option value="phases.process">Process ms</option>
+          <option value="phases.scene">Scene ms</option>
+          <option value="phases.menu">Menu ms</option>
+          <option value="phases.hud">HUD ms</option>
+          <option value="phases.present">Present ms</option>
+          <option value="phases.other">Other ms</option>
+          <option value="draw.draw_calls">Draw calls</option>
+          <option value="draw.primitives">Primitives</option>
+          <option value="draw.vertices">Vertices</option>
+          <option value="draw.indices">Indices</option>
+          <option value="draw.up_draws">Draw*UP calls</option>
+          <option value="state.total">State changes total</option>
+          <option value="state.render">Render state sets</option>
+          <option value="state.texture_stage">Texture stage sets</option>
+          <option value="state.sampler">Sampler sets</option>
+          <option value="state.texture">Texture binds</option>
+          <option value="state.vertex_shader">Vertex shader sets</option>
+          <option value="state.pixel_shader">Pixel shader sets</option>
+          <option value="state.vs_const">VS constant sets</option>
+          <option value="state.stream">Stream source sets</option>
+          <option value="state.declaration">Vertex declaration sets</option>
+          <option value="state.render_target">Render target sets</option>
+          <option value="mem.working_set_mb">Memory MB</option>
+          <option value="render.render_scale">Render scale</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="showEvents" checked> events</label>
+      <label><input type="checkbox" id="logScale"> log scale</label>
+      <span class="muted" id="rangeInfo"></span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="timeline"></canvas>
+      <div class="tooltip" id="tip"></div>
+    </div>
+    <div class="legend" id="chartLegend"></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>Frame time histogram</h2>
+    <div class="sub" id="histNote">Load a <code>.frames.csv</code> file (start the game with <code>GTASA_PERF_LOG_FRAMES=1</code>) for per-frame data.</div>
+    <div class="chart-wrap" style="margin-top:8px">
+      <canvas id="histogram"></canvas>
+    </div>
+    <div class="legend" id="histLegend"></div>
+  </div>
+
+  <div class="split" style="margin-top:16px">
+    <div class="panel">
+      <h2>Slowest frames <span class="muted" id="slowTitleA">· Run A</span></h2>
+      <div class="table-scroll"><table id="slowA"><thead><tr>
+        <th>#</th><th>t (s)</th><th>dt ms</th><th>work ms</th><th>proc</th><th>scene</th><th>draws</th><th>verts</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>Slowest frames <span class="muted" id="slowTitleB">· Run B</span></h2>
+      <div class="table-scroll"><table id="slowB"><thead><tr>
+        <th>#</th><th>t (s)</th><th>dt ms</th><th>work ms</th><th>proc</th><th>scene</th><th>draws</th><th>verts</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="split" style="margin-top:16px">
+    <div class="panel">
+      <h2>Events</h2>
+      <div class="table-scroll"><table id="eventsTable"><thead><tr>
+        <th>t (s)</th><th>name</th><th>state</th><th>menu</th><th>cutscene</th><th>area</th><th>scale</th>
+      </tr></thead><tbody></tbody></table></div>
+    </div>
+    <div class="panel">
+      <h2>How to log</h2>
+      <div class="help">
+        <p>Start the game from a terminal (PowerShell):</p>
+        <p><code>$env:GTASA_PERF_LOG="$env:TEMP\sa_perf.jsonl"</code><br>
+        <code>$env:GTASA_PERF_LOG_FRAMES="1"</code><br>
+        <code>$env:GTASA_PERF_OVERLAY="1"</code><br>
+        <code>&amp; "C:\path\to\gta_sa.exe"</code></p>
+        <p>Run A can be the baseline build and Run B the candidate build; load both to compare. A single file works too.</p>
+        <p><code>GTASA_PERF_INTERVAL_MS</code> changes the summary interval (default 1000 ms).</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="tooltip" id="tip"></div>
+
+<script>
+"use strict";
+
+const state = { A: emptyRun("Run A"), B: emptyRun("Run B") };
+
+function emptyRun(name) {
+  return {
+    name,
+    files: [],
+    start: null,
+    samples: [],
+    events: [],
+    summary: null,
+    frames: [],
+    hasFrames: false,
+    histogram: null
+  };
+}
+
+function $(id) { return document.getElementById(id); }
+
+function getPath(obj, path) {
+  const parts = path.split(".");
+  let cur = obj;
+  for (const p of parts) {
+    if (cur === null || cur === undefined) return null;
+    cur = cur[p];
+  }
+  return cur === undefined ? null : cur;
+}
+
+function parseJsonl(text) {
+  const out = { start: null, samples: [], events: [], summary: null, errors: 0 };
+  const lines = text.split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) continue;
+    try {
+      const obj = JSON.parse(line);
+      if (!obj || typeof obj !== "object") continue;
+      if (obj.type === "start") out.start = obj;
+      else if (obj.type === "sample") out.samples.push(obj);
+      else if (obj.type === "event") out.events.push(obj);
+      else if (obj.type === "summary") out.summary = obj;
+    } catch (e) {
+      out.errors++;
+    }
+  }
+  out.samples.sort((a, b) => (a.t || 0) - (b.t || 0));
+  return out;
+}
+
+function parseFramesCsv(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const header = lines[0].split(",");
+  if (header[0].trim() !== "frame") return [];
+  const frames = [];
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",");
+    if (cols.length < header.length) continue;
+    const row = {};
+    for (let c = 0; c < header.length; c++) {
+      const key = header[c].trim();
+      const val = parseFloat(cols[c]);
+      row[key] = isNaN(val) ? 0 : val;
+    }
+    frames.push(row);
+  }
+  return frames;
+}
+
+async function loadFiles(slot, fileList) {
+  const run = state[slot];
+  for (const file of fileList) {
+    const text = await file.text();
+    const name = file.name.toLowerCase();
+    const isCsv = name.endsWith(".csv") || text.startsWith("frame,t_ms,");
+    if (isCsv) {
+      const frames = parseFramesCsv(text);
+      if (frames.length) {
+        run.frames = frames;
+        run.hasFrames = true;
+      }
+    } else {
+      const parsed = parseJsonl(text);
+      if (parsed.samples.length || parsed.start) {
+        run.start = parsed.start || run.start;
+        run.events = run.events.concat(parsed.events);
+        run.samples = run.samples.concat(parsed.samples).sort((a, b) => (a.t || 0) - (b.t || 0));
+        if (parsed.summary) run.summary = parsed.summary;
+      }
+    }
+    run.files.push(file.name);
+    if (run.files.length > 6) run.files = run.files.slice(-6);
+  }
+  run.histogram = run.hasFrames ? buildHistogram(run.frames) : null;
+  renderAll();
+}
+
+const BIN_MAX = 100; // ms; last bin catches slower frames
+function buildHistogram(frames) {
+  const bins = new Array(BIN_MAX + 1).fill(0);
+  let maxDt = 0;
+  for (const f of frames) {
+    const dt = f.dt_ms || 0;
+    if (dt > maxDt) maxDt = dt;
+    const b = Math.min(BIN_MAX, Math.floor(dt));
+    bins[b]++;
+  }
+  let total = 0;
+  for (const b of bins) total += b;
+  return { bins, maxDt, total };
+}
+
+function fmt(n, digits = 2) {
+  if (n === null || n === undefined || !isFinite(n)) return "—";
+  return Number(n).toFixed(digits);
+}
+function fmtInt(n) {
+  if (n === null || n === undefined || !isFinite(n)) return "—";
+  return Math.round(n).toLocaleString("en-US");
+}
+
+function summaryMetrics(run) {
+  let avgFps = null, avgFrame = null, p50 = null, p95 = null, p99 = null;
+  let minFps = null, maxFps = null, workMs = null, drawCalls = null, vertices = null;
+  let stateTotal = null, memPeak = null, renderScale = null, frames = null, duration = null;
+  if (run.summary) {
+    const s = run.summary;
+    avgFps = s.fps ? s.fps.avg : null;
+    minFps = s.fps ? s.fps.min : null;
+    maxFps = s.fps ? s.fps.max : null;
+    avgFrame = s.frame_ms ? s.frame_ms.avg : null;
+    p50 = s.frame_ms ? s.frame_ms.p50 : null;
+    p95 = s.frame_ms ? s.frame_ms.p95 : null;
+    p99 = s.frame_ms ? s.frame_ms.p99 : null;
+    workMs = s.work_ms;
+    frames = s.frames;
+    duration = s.duration_s;
+    drawCalls = s.draw ? s.draw.draw_calls : null;
+    vertices = s.draw ? s.draw.vertices : null;
+    stateTotal = s.state ? s.state.total : null;
+  }
+  if (run.samples.length) {
+    const last = run.samples[run.samples.length - 1];
+    if (avgFps === null && last.fps) avgFps = last.fps.avg;
+    if (avgFrame === null && last.frame_ms) avgFrame = last.frame_ms.avg;
+    if (p95 === null && last.frame_ms) p95 = last.frame_ms.p95;
+    if (minFps === null && last.fps) minFps = last.fps.min;
+    if (maxFps === null && last.fps) maxFps = last.fps.max;
+    if (drawCalls === null && last.draw) drawCalls = last.draw.draw_calls;
+    if (vertices === null && last.draw) vertices = last.draw.vertices;
+    if (stateTotal === null && last.state) stateTotal = last.state.total;
+    if (duration === null) duration = last.t;
+    if (renderScale === null && last.render) renderScale = last.render.render_scale;
+  }
+  if (run.samples.length) {
+    let mem = 0, scale = 0;
+    for (const s of run.samples) {
+      if (s.mem && s.mem.working_set_mb > mem) mem = s.mem.working_set_mb;
+      if (s.render && s.render.render_scale > scale) scale = s.render.render_scale;
+    }
+    memPeak = mem || null;
+    if (renderScale === null) renderScale = scale || null;
+  }
+  if (run.hasFrames && run.frames.length) {
+    const n = run.frames.length;
+    let sum = 0, minDt = Infinity, maxDt = 0;
+    const dts = [];
+    for (const f of run.frames) {
+      sum += f.dt_ms; dts.push(f.dt_ms);
+      if (f.dt_ms < minDt) minDt = f.dt_ms;
+      if (f.dt_ms > maxDt) maxDt = f.dt_ms;
+    }
+    dts.sort((a, b) => a - b);
+    const pick = p => dts[Math.min(n - 1, Math.max(0, Math.ceil(p * n) - 1))];
+    if (avgFrame === null) avgFrame = sum / n;
+    if (p50 === null) p50 = pick(0.5);
+    if (p95 === null) p95 = pick(0.95);
+    if (p99 === null) p99 = pick(0.99);
+    if (avgFps === null && avgFrame > 0) avgFps = 1000 / avgFrame;
+    if (minFps === null && maxDt > 0) minFps = 1000 / maxDt;
+    if (maxFps === null && minDt > 0) maxFps = 1000 / minDt;
+    if (frames === null) frames = n;
+  }
+  return { avgFps, minFps, maxFps, avgFrame, p50, p95, p99, workMs, drawCalls, vertices, stateTotal, memPeak, renderScale, frames, duration };
+}
+
+const cardDefs = [
+  { key: "avgFps", label: "Avg FPS", digits: 1, lower: false, unit: "" },
+  { key: "minFps", label: "Min FPS", digits: 1, lower: false, unit: "" },
+  { key: "avgFrame", label: "Frame ms avg", digits: 2, lower: true, unit: " ms" },
+  { key: "p95", label: "Frame ms p95", digits: 2, lower: true, unit: " ms" },
+  { key: "p99", label: "Frame ms p99", digits: 2, lower: true, unit: " ms" },
+  { key: "workMs", label: "Work ms", digits: 2, lower: true, unit: " ms" },
+  { key: "drawCalls", label: "Draw calls", digits: 1, lower: true, unit: "" },
+  { key: "vertices", label: "Vertices", digits: 0, lower: true, unit: "" },
+  { key: "stateTotal", label: "State changes", digits: 1, lower: true, unit: "" },
+  { key: "memPeak", label: "Peak RAM", digits: 0, lower: true, unit: " MB" },
+  { key: "frames", label: "Frames", digits: 0, lower: false, unit: "" },
+  { key: "duration", label: "Duration", digits: 1, lower: false, unit: " s" }
+];
+
+function renderSummary() {
+  const a = summaryMetrics(state.A);
+  const b = summaryMetrics(state.B);
+  const hasA = state.A.samples.length > 0 || state.A.hasFrames;
+  const hasB = state.B.samples.length > 0 || state.B.hasFrames;
+  const cards = $("cards");
+  if (!hasA && !hasB) {
+    cards.innerHTML = '<div class="card"><div class="label">No data</div><div class="value">—</div></div>';
+    $("legend").innerHTML = "";
+    return;
+  }
+  let html = "";
+  for (const def of cardDefs) {
+    const va = a[def.key];
+    const vb = b[def.key];
+    const primary = hasA ? va : vb;
+    const val = primary === null || primary === undefined ? "—" :
+      (def.digits === 0 ? fmtInt(primary) : fmt(primary, def.digits)) + def.unit;
+    let deltaHtml = "";
+    if (hasA && hasB && va !== null && va !== undefined && vb !== null && vb !== undefined && va !== 0) {
+      const diff = vb - va;
+      const pct = diff / Math.abs(va) * 100;
+      const better = def.lower ? diff < 0 : diff > 0;
+      const cls = Math.abs(pct) < 0.05 ? "neutral" : (better ? "good" : "bad");
+      const sign = diff > 0 ? "+" : "";
+      const dVal = def.digits === 0 ? fmtInt(vb) : fmt(vb, def.digits);
+      const arrow = Math.abs(pct) < 0.05 ? "=" : (diff > 0 ? "▲" : "▼");
+      deltaHtml = `<div class="delta ${cls}">B ${dVal}${def.unit} · ${arrow} ${sign}${pct.toFixed(1)}%</div>`;
+    } else if (hasA && hasB && va === 0 && vb !== null) {
+      deltaHtml = `<div class="delta neutral">B ${def.digits === 0 ? fmtInt(vb) : fmt(vb, def.digits)}${def.unit}</div>`;
+    }
+    html += `<div class="card"><div class="label">${def.label}</div><div class="value">${val}</div>${deltaHtml}</div>`;
+  }
+  cards.innerHTML = html;
+  let legend = "";
+  if (hasA) legend += `<span><i style="background:var(--a)"></i>Run A · ${state.A.frames.length ? state.A.frames.length : "?"} frames${state.A.summary ? " (summary)" : ""}</span>`;
+  if (hasB) legend += `<span><i style="background:var(--b)"></i>Run B · ${state.B.frames.length ? state.B.frames.length : "?"} frames${state.B.summary ? " (summary)" : ""}</span>`;
+  $("legend").innerHTML = legend;
+}
+
+function getSeries(run, metric) {
+  if (!run.samples.length) return [];
+  const pts = [];
+  for (const s of run.samples) {
+    const y = getPath(s, metric);
+    if (y !== null && y !== undefined && isFinite(y)) {
+      pts.push({ x: s.t || 0, y: Number(y), sample: s });
+    }
+  }
+  return pts;
+}
+
+let chartState = null;
+
+function setupCanvas(canvas) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(300, Math.floor(rect.width));
+  const h = Math.max(160, Math.floor(rect.height));
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+function niceTicks(min, max, count) {
+  if (!isFinite(min) || !isFinite(max)) return { min: 0, max: 1, ticks: [0, 1] };
+  if (min === max) { min -= 1; max += 1; }
+  const span = max - min;
+  const step0 = span / Math.max(1, count);
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const norm = step0 / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+  const start = Math.floor(min / step) * step;
+  const end = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = start; v <= end + step * 1e-6; v += step) ticks.push(v);
+  return { min: start, max: end, ticks };
+}
+
+function drawTimeline() {
+  const canvas = $("timeline");
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const metric = $("metric").value;
+  const logScale = $("logScale").checked;
+  const series = [
+    { slot: "A", color: "#4cc3ff", pts: getSeries(state.A, metric) },
+    { slot: "B", color: "#ffb454", pts: getSeries(state.B, metric) }
+  ].filter(s => s.pts.length > 0);
+  const legend = $("chartLegend");
+  legend.innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${s.slot} · ${metric}</span>`).join("");
+  if (!series.length) {
+    ctx.fillStyle = "#8fa3b8";
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillText("Load a JSONL log to see the timeline.", 16, 28);
+    chartState = null;
+    return;
+  }
+  let allY = [], allX = [];
+  for (const s of series) {
+    for (const p of s.pts) { allY.push(p.y); allX.push(p.x); }
+  }
+  const xMin = Math.min(...allX), xMax = Math.max(...allX);
+  let yMin = Math.min(...allY), yMax = Math.max(...allY);
+  if (logScale) {
+    yMin = Math.max(yMin, 1e-3);
+    yMax = Math.max(yMax, yMin * 1.01);
+  }
+  const pad = { left: 58, right: 18, top: 14, bottom: 34 };
+  const plotW = Math.max(50, w - pad.left - pad.right);
+  const plotH = Math.max(50, h - pad.top - pad.bottom);
+  const xTickInfo = niceTicks(xMin, xMax, 8);
+  const yTickInfo = logScale ? {
+    min: Math.log10(yMin), max: Math.log10(yMax), ticks: []
+  } : niceTicks(yMin, yMax, 6);
+  if (logScale) {
+    const lo = Math.floor(yTickInfo.min), hi = Math.ceil(yTickInfo.max);
+    for (let e = lo; e <= hi; e++) yTickInfo.ticks.push(e);
+    if (!yTickInfo.ticks.length) yTickInfo.ticks.push(yMin);
+  }
+  const xPos = x => pad.left + (x - xTickInfo.min) / Math.max(1e-9, xTickInfo.max - xTickInfo.min) * plotW;
+  const yPos = y => {
+    if (logScale) {
+      const ly = Math.log10(Math.max(1e-9, y));
+      const t = (ly - yTickInfo.min) / Math.max(1e-9, yTickInfo.max - yTickInfo.min);
+      return pad.top + plotH - Math.max(0, Math.min(1, t)) * plotH;
+    }
+    return pad.top + plotH - (y - yTickInfo.min) / Math.max(1e-9, yTickInfo.max - yTickInfo.min) * plotH;
+  };
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#1e2c3b";
+  ctx.fillStyle = "#8fa3b8";
+  for (const tv of yTickInfo.ticks) {
+    const y = yPos(logScale ? Math.pow(10, tv) : tv);
+    if (y < pad.top - 1 || y > pad.top + plotH + 1) continue;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+    const label = logScale ? Math.pow(10, tv).toLocaleString("en-US", { maximumFractionDigits: 2 }) : tv.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillText(label, pad.left - 8, y);
+  }
+  for (const tv of xTickInfo.ticks) {
+    const x = xPos(tv);
+    if (x < pad.left - 1 || x > pad.left + plotW + 1) continue;
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(tv.toFixed(tv < 10 ? 1 : 0), x, pad.top + plotH + 8);
+  }
+  // events (Run A and B)
+  if ($("showEvents").checked) {
+    const events = [];
+    if (state.A.samples.length) for (const e of state.A.events) events.push({ ...e, slot: "A", color: "#4cc3ff" });
+    if (state.B.samples.length) for (const e of state.B.events) events.push({ ...e, slot: "B", color: "#ffb454" });
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    for (const e of events) {
+      if (e.t < xTickInfo.min || e.t > xTickInfo.max) continue;
+      const x = xPos(e.t);
+      ctx.strokeStyle = e.color + "88";
+      ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // series
+  for (const s of series) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    let started = false;
+    for (const p of s.pts) {
+      const x = xPos(p.x), y = yPos(p.y);
+      if (!started) { ctx.moveTo(x, y); started = true; }
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    if (s.pts.length < 3) {
+      ctx.fillStyle = s.color;
+      for (const p of s.pts) {
+        ctx.beginPath(); ctx.arc(xPos(p.x), yPos(p.y), 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  // axes frame
+  ctx.strokeStyle = "#2c3f53";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+  chartState = { series, xPos, yPos, pad, plotW, plotH, xMin: xTickInfo.min, xMax: xTickInfo.max, metric, logScale, yMin, yMax };
+}
+
+function drawHistogram() {
+  const canvas = $("histogram");
+  const { ctx, w, h } = setupCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  const runs = [
+    { slot: "A", color: "#4cc3ff", hist: state.A.histogram },
+    { slot: "B", color: "#ffb454", hist: state.B.histogram }
+  ].filter(r => r.hist && r.hist.total > 0);
+  const note = $("histNote");
+  const legend = $("histLegend");
+  if (!runs.length) {
+    note.innerHTML = 'Load a <code>.frames.csv</code> file (start the game with <code>GTASA_PERF_LOG_FRAMES=1</code>) for per-frame data.';
+    legend.innerHTML = "";
+    ctx.fillStyle = "#8fa3b8";
+    ctx.font = "13px Segoe UI, sans-serif";
+    ctx.fillText("No per-frame CSV loaded.", 16, 28);
+    return;
+  }
+  note.textContent = "Histogram of frame time in milliseconds (1 ms bins, last bin >= 100 ms).";
+  legend.innerHTML = runs.map(r => `<span><i style="background:${r.color}"></i>${r.slot} · ${r.hist.total} frames</span>`).join("");
+  const bins = BIN_MAX + 1;
+  const maxCount = Math.max(...runs.flatMap(r => r.hist.bins));
+  const pad = { left: 52, right: 18, top: 16, bottom: 34 };
+  const plotW = Math.max(50, w - pad.left - pad.right);
+  const plotH = Math.max(50, h - pad.top - pad.bottom);
+  const xPos = b => pad.left + (b / bins) * plotW;
+  const yPos = c => pad.top + plotH - (c / Math.max(1, maxCount)) * plotH;
+  ctx.strokeStyle = "#1e2c3b";
+  ctx.fillStyle = "#8fa3b8";
+  ctx.font = "11px Segoe UI, sans-serif";
+  const yTicks = niceTicks(0, maxCount, 5);
+  for (const tv of yTicks.ticks) {
+    if (tv < 0) continue;
+    const y = pad.top + plotH - (tv / Math.max(1, maxCount)) * plotH;
+    if (y < pad.top - 1) continue;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + plotW, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    ctx.fillText(Math.round(tv).toLocaleString("en-US"), pad.left - 8, y);
+  }
+  for (let b = 0; b <= BIN_MAX; b += 10) {
+    const x = xPos(b);
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    ctx.fillText(b === BIN_MAX ? "100+" : String(b), x, pad.top + plotH + 8);
+  }
+  // target markers
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  for (const target of [16.7, 33.3]) {
+    const x = xPos(target);
+    ctx.strokeStyle = target < 20 ? "#55d98a88" : "#e8c25a88";
+    ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
+  }
+  ctx.restore();
+  const binW = plotW / bins;
+  for (const r of runs) {
+    ctx.fillStyle = r.color + "99";
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 1;
+    for (let b = 0; b < bins; b++) {
+      const c = r.hist.bins[b];
+      if (!c) continue;
+      const x = pad.left + b * binW;
+      const y = yPos(c);
+      ctx.fillRect(x, y, Math.max(1, binW - 1), pad.top + plotH - y);
+    }
+  }
+  ctx.strokeStyle = "#2c3f53";
+  ctx.strokeRect(pad.left, pad.top, plotW, plotH);
+}
+
+function renderTables() {
+  const slowA = $("slowA"), slowB = $("slowB");
+  renderSlow(slowA.querySelector("tbody"), state.A);
+  renderSlow(slowB.querySelector("tbody"), state.B);
+  $("slowTitleA").textContent = state.A.hasFrames ? `· Run A (${state.A.frames.length} frames)` : "· Run A (no frames csv)";
+  $("slowTitleB").textContent = state.B.hasFrames ? `· Run B (${state.B.frames.length} frames)` : "· Run B (no frames csv)";
+  const runs = [
+    { slot: "A", run: state.A },
+    { slot: "B", run: state.B }
+  ];
+  let rows = "";
+  for (const r of runs) {
+    for (const e of r.run.events || []) {
+      rows += `<tr><td>${fmt(e.t, 2)}</td><td>${e.name || ""}</td><td>${e.game_state ?? ""}</td><td>${e.menu ?? ""}</td><td>${e.cutscene ?? ""}</td><td>${e.area ?? ""}</td><td>${e.render_scale !== undefined ? fmt(e.render_scale, 2) : ""}</td></tr>`;
+    }
+  }
+  $("eventsTable").querySelector("tbody").innerHTML = rows || '<tr><td colspan="7" class="muted">No events.</td></tr>';
+}
+
+function renderSlow(tbody, run) {
+  if (!run.hasFrames || !run.frames.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="muted">No .frames.csv loaded.</td></tr>';
+    return;
+  }
+  const start = run.frames.length ? (run.frames[0].t_ms || 0) : 0;
+  const sorted = run.frames.slice().sort((a, b) => b.dt_ms - a.dt_ms).slice(0, 10);
+  let html = "";
+  for (const f of sorted) {
+    const t = ((f.t_ms || 0) - start) / 1000;
+    html += `<tr><td>${f.frame}</td><td>${fmt(t, 2)}</td><td>${fmt(f.dt_ms, 2)}</td><td>${fmt(f.work_ms, 2)}</td><td>${fmt(f.process_ms, 2)}</td><td>${fmt(f.scene_ms, 2)}</td><td>${fmtInt(f.draw_calls)}</td><td>${fmtInt(f.vertices)}</td></tr>`;
+  }
+  tbody.innerHTML = html;
+}
+
+function renderMeta() {
+  for (const slot of ["A", "B"]) {
+    const run = state[slot];
+    const el = $("meta" + slot);
+    if (!run.files.length) {
+      el.textContent = "No files loaded.";
+    } else {
+      const start = run.start || {};
+      const bits = run.files.join(", ");
+      const parts = [bits];
+      if (start.interval_ms) parts.push(`interval ${start.interval_ms} ms`);
+      if (run.samples.length) parts.push(`${run.samples.length} samples`);
+      if (run.hasFrames) parts.push(`${run.frames.length} frames`);
+      if (run.summary) parts.push("summary");
+      el.textContent = parts.join(" · ");
+    }
+  }
+}
+
+function renderAll() {
+  renderMeta();
+  renderSummary();
+  drawTimeline();
+  drawHistogram();
+  renderTables();
+}
+
+function wireDrop(elId, inputId, slot) {
+  const drop = $(elId);
+  const input = $(inputId);
+  input.addEventListener("change", () => {
+    if (input.files && input.files.length) loadFiles(slot, Array.from(input.files));
+    input.value = "";
+  });
+  drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", e => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      loadFiles(slot, Array.from(e.dataTransfer.files));
+    }
+  });
+}
+
+wireDrop("dropA", "fileA", "A");
+wireDrop("dropB", "fileB", "B");
+$("clearA").addEventListener("click", () => { state.A = emptyRun("Run A"); renderAll(); });
+$("clearB").addEventListener("click", () => { state.B = emptyRun("Run B"); renderAll(); });
+for (const id of ["metric", "showEvents", "logScale"]) {
+  $(id).addEventListener("change", () => { drawTimeline(); });
+}
+window.addEventListener("resize", () => { drawTimeline(); drawHistogram(); });
+
+const tip = $("tip");
+$("timeline").addEventListener("mousemove", e => {
+  if (!chartState) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  if (mx < chartState.pad.left || mx > chartState.pad.left + chartState.plotW) {
+    tip.style.display = "none";
+    return;
+  }
+  const xVal = chartState.xMin + (mx - chartState.pad.left) / chartState.plotW * (chartState.xMax - chartState.xMin);
+  let html = `<b>t = ${xVal.toFixed(2)} s</b>`;
+  let nearestX = null;
+  for (const s of chartState.series) {
+    let best = null;
+    for (const p of s.pts) {
+      if (best === null || Math.abs(p.x - xVal) < Math.abs(best.x - xVal)) best = p;
+    }
+    if (best) {
+      if (nearestX === null) nearestX = best.x;
+      html += `<br><span style="color:${s.color}">${s.slot}</span> ${chartState.metric}: <b>${fmt(best.y, chartState.metric === "draw.vertices" || chartState.metric === "draw.calls" || chartState.metric === "draw.primitives" || chartState.metric === "draw.indices" || chartState.metric === "state.total" ? 0 : 2)}</b>`;
+      if (best.sample && best.sample.frames) html += ` <span style="color:#8fa3b8">(${best.sample.frames} frames)</span>`;
+    }
+  }
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const x = Math.min(window.innerWidth - tip.offsetWidth - 10, e.clientX + 14);
+  const y = Math.min(window.innerHeight - tip.offsetHeight - 10, e.clientY + 14);
+  tip.style.left = x + "px";
+  tip.style.top = y + "px";
+});
+$("timeline").addEventListener("mouseleave", () => { tip.style.display = "none"; });
+
+renderAll();
+</script>
+</body>
+</html>
