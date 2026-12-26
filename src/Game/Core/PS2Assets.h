@@ -22,9 +22,10 @@
 // the start-up makes
 bool PS2AssetsInUse();
 
-// a file of PC's data (a name gta.dat or the code gives, "DATA\MAPS\LA\LAn.IDE",
-// "MODELS\GTA3.IMG") as the PS2 set's name for it ("PS2:..." in pBuffer) when
-// the set is in use and takes that file from the disc; else pName itself
+// a file of PC's data (a name gta.dat or the code gives,
+// "DATA\MAPS\LA\LAn.IDE", "MODELS\GTA3.IMG") as the PS2 set's name for it
+// ("PS2:..." in pBuffer) when the set is in use and takes that file from the
+// disc; else pName itself
 const char *PS2AssetsName(const char *pName, char *pBuffer, size_t size);
 
 // LoadLevel's: an IDE of PC's that the PS2 set read from the disc instead

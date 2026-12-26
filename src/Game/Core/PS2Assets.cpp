@@ -40,7 +40,7 @@ const char kMapFolder[] = "DATA\\MAPS\\";
 // byte for byte but without the PS2's eight time cycle boxes (its shorter draw
 // distances over the sea bed, which the user chose not to take)
 const char *const kKeptMapFiles[] = {
-    "OCCLUSF.IPL", "OCCLUVEG.IPL", "OCCLULA.IPL", "OCCLUINT.IPL",
+    "OCCLUSF.IPL", "OCCLUVEG.IPL", "OCCLULA.IPL",  "OCCLUINT.IPL",
     "OCCLU.IPL",   "TUNNELS.IPL",  "AUDIOZON.IPL", "SEABED.IPL",
 };
 
@@ -120,14 +120,14 @@ bool ReadDrawDistance(const char *pLine, bool animated, char *pName,
                   pDistance, &flags) == 6;
   // the short form (id, name, txd, distance, flags), else the old one with the
   // number of distances first
-  if (sscanf(pLine, "%d %20s %20s %f %d", &id, pName, txd, &distance,
-             &flags) == 5 &&
+  if (sscanf(pLine, "%d %20s %20s %f %d", &id, pName, txd, &distance, &flags) ==
+          5 &&
       distance >= 4.0f) {
     *pDistance = distance;
     return true;
   }
-  if (sscanf(pLine, "%d %20s %20s %d %f", &id, pName, txd, &count,
-             &distance) != 5)
+  if (sscanf(pLine, "%d %20s %20s %d %f", &id, pName, txd, &count, &distance) !=
+      5)
     return false;
   *pDistance = distance;
   return true;
@@ -146,8 +146,7 @@ const char *PS2AssetsName(const char *pName, char *pBuffer, size_t size) {
   size_t length = strlen(pName);
   if (PS2DISC_PREFIX_LENGTH + length + 1 > size)
     return pName;
-  memcpy(pBuffer, PS2DISC_PREFIX, PS2DISC_PREFIX_LENGTH);
-  memcpy(pBuffer + PS2DISC_PREFIX_LENGTH, pName, length + 1);
+  snprintf(pBuffer, size, "%s%s", PS2DISC_PREFIX, pName);
   return pBuffer;
 }
 

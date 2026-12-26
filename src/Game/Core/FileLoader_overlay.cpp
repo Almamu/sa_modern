@@ -2905,18 +2905,21 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
       pFilename = pLine + 4;
       LoadingScreenLoadingFile(pFilename);
       // #5949: the PS2 asset set's map is the disc's (PS2Assets.h)
+      // (its PC name kept first: LoadLine's buffer holds it)
       const char *pName = PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name));
-      LoadObjectTypes(pName);
       if (pName != pFilename)
         PS2AssetsAddPcObjectTypes(pFilename);
+      LoadObjectTypes(pName);
     } else if (!strncmp("IPL", pLine, 3)) {
-      if (!startedLoadingIPLs) {
-        PS2AssetsApplyPcDrawDistances(); // #5949: PC's where the PS2's are shorter
-        MatchAllModelStrings();
-      }
-
       strcpy(filename,
              PS2AssetsName(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
+
+      if (!startedLoadingIPLs) {
+        // #5949: PC's draw distances where the PS2's are shorter (it reads
+        // files with LoadLine, so after the line's copy)
+        PS2AssetsApplyPcDrawDistances();
+        MatchAllModelStrings();
+      }
 
       if (!startedLoadingIPLs) {
         LoadingScreenLoadingFile("Object Data");

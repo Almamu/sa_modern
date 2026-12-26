@@ -12,6 +12,10 @@ copy of your own (each file is at the path the game has it). They work with this
 with the original 1.0 gta_sa.exe. A file you have modded yourself is replaced, but only the files
 here are; keep yours instead if you'd rather.
 
+The ps2 folder: fixed copies of two files of the PlayStation 2 disc's map (PAL SLES-52541 v1.03), for
+the PS2 asset set (sa.ini's [Display] PS2Assets, which reads your own PS2 disc). The game takes them
+before the disc's. Copy the folder into your game's folder; without the PS2 asset set it's unused.
+
 Saves: the data fixes don't change the save format; saves load as before.
 
 Sources: https://github.com/Almamu/sa_data_files (the changed files, one commit per fix on top of the
