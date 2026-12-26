@@ -11,6 +11,7 @@
 #include "Pad.h"
 
 #include "../Peds/PlayerPed.h"
+#include "PlayerPads.h"
 #include "player.h"
 #include <stdio.h>
 #include <string.h>
@@ -980,11 +981,11 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(
 
 // Not PC's (#5954): what AffectControllerStateOn_ButtonDown does for the
 // joypad's buttons (HandlePadButtonDown's loop over the first 16), for the
-// second player's pad: his own ped's state picks the driving or on-foot
-// bindings, the camera's mode the first-person ones, and the state written is
-// CPad 1's. PC read no second pad: CPad 1 was never given any input, so the
-// PlayStation 2's two-player games couldn't be played (their pickup waits for
-// a press on it, and player 2 couldn't move)
+// second player's pad, with his own bindings: his own ped's state picks the
+// driving or on-foot bindings, the camera's mode the first-person ones, and the
+// state written is CPad 1's. PC read no second pad: CPad 1 was never given any
+// input, so the PlayStation 2's two-player games couldn't be played (their
+// pickup waits for a press on it, and player 2 couldn't move)
 void CControllerConfigManager::AffectPadTwoFromJoyButtons(
     const DIJOYSTATE2 &JoyState, CControllerState &ControllerToUpdate) {
   bool PlayerDriving = false;
@@ -1001,6 +1002,8 @@ void CControllerConfigManager::AffectPadTwoFromJoyButtons(
       Mode == CCam::MODE_ROCKETLAUNCHER_HS ||
       Mode == CCam::MODE_M16_1STPERSON || Mode == CCam::MODE_CAMERA;
 
+  // his own bindings (CPlayerPads), in ControlsManager's place meanwhile
+  CPlayerPads::SwapBindings();
   for (Int32 ButtonNum = 0; ButtonNum < JOYBUTTON_SIXTEEN; ButtonNum++) {
     if (!(JoyState.rgbButtons[ButtonNum] & 0x80))
       continue;
@@ -1026,6 +1029,7 @@ void CControllerConfigManager::AffectPadTwoFromJoyButtons(
     AffectControllerStateOn_ButtonDown_AllStates(ButtonPress, JOY_STICK,
                                                  ControllerToUpdate);
   }
+  CPlayerPads::SwapBindings();
 }
 
 void CControllerConfigManager::AffectControllerStateOn_ButtonDown_Driving(
@@ -2871,6 +2875,19 @@ void CControllerConfigManager::GetGxtStringOfCommandKeys(UInt16 KeyIndex,
     return;
   }
 
+  // the second player's prompt (#5954) with no glyph: his pad's button as PC
+  // names a joypad's, from his bindings
+  if (CPlayerPads::ms_bPromptsForPlayerTwo) {
+    CPlayerPads::SwapBindings();
+    pRetString = GetControllerSettingTextJoystick((e_ControllerAction)KeyIndex);
+    CPlayerPads::SwapBindings();
+    if (pRetString == nullptr)
+      pStringToFill[0] = 0;
+    else
+      CMessages::GxtStringCopy(pStringToFill, pRetString, MaximumLength);
+    return;
+  }
+
   if (FrontEndMenuManager.m_ControlMethod)
     pRetString = GetControllerSettingTextJoystick((e_ControllerAction)KeyIndex);
   else
@@ -3074,6 +3091,8 @@ int ReadBindingsFromUserSettings(
 // hand) is written whole, with the defaults in their place
 void LoadSavedControls() {
   ReadBindingsFromUserSettings(ControlsManager.ConfigurationForAction);
+  // the second player's (#5954): his bindings start from PC's joypad defaults
+  CPlayerPads::Load();
   if (!UserSettingsHasMenuAndControls())
     FrontEndMenuManager.SaveSettings();
 }

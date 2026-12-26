@@ -7,6 +7,7 @@
 // parsed them, so Pad.h is read first (#4475)
 #include "Frontend.h"
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
 #include "../Text/text.h"
 // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
 // MIN_HORIZONTAL_ACCEL first
@@ -1153,6 +1154,23 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pExtraString = TheText.Get("FEM_OFF");
         break;
       }
+      case MENUOPT_PLAYER_SELECT: {
+        // Controller Setup's Player row (#5954): whose settings the page shows
+        char playerText[8];
+        sprintf(playerText, "%d", (int)CPlayerPads::MenuPlayer() + 1);
+        AsciiToGxtChar(playerText, PrintString);
+        pExtraString = PrintString;
+        break;
+      }
+      case MENUOPT_STICK_SENSITIVITY: {
+        // Joypad Settings' Stick Sensitivity (#5954): the player shown's
+        char sensitivityText[16];
+        sprintf(sensitivityText, "%d%%",
+                (int)CPlayerPads::PlayerOneStickSensitivity);
+        AsciiToGxtChar(sensitivityText, PrintString);
+        pExtraString = PrintString;
+        break;
+      }
       case MENUOPT_ONOFF_VIBRATION:
         // Controller Setup's Vibration row (#5638): PC's own switch
         if (m_PrefsUseVibration)
@@ -1432,6 +1450,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pExtraString = TheText.Get("FET_CCN");
           break;
         }
+        // the second player's is always the joypad (#5954): greyed, as PC
+        // greys the mouse's rows with the joypad
+        if (CPlayerPads::MenuPlayer() == 1)
+          CFont::SetColor(CRGBA(14, 30, 47, 255));
         break;
       }
 
@@ -2244,6 +2266,11 @@ void CMenuManager::Process() {
     D3DPoolsReleaseTextures(1);
   }
   SwitchMenuOnAndOff();
+  // the second player's settings go back to their own places once the menu
+  // leaves Controller Setup's pages or closes (#5954)
+  if (CPlayerPads::MenuPlayer() == 1 &&
+      (!m_bMenuActive || !CPlayerPads::IsControllerScreen(CurrentScreen)))
+    CPlayerPads::ShowInMenu(0);
 }
 
 void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu,

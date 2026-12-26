@@ -9,8 +9,10 @@
 #include "../../../port/linux/platform/pads.h"
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
 #include "../Maths/Rect.h"
 #include "../RwStuff/TxdStore.h"
+#include "../win/osw.h"
 #include "../win/win.h"
 #include "sprite2d.h"
 
@@ -61,13 +63,23 @@ void MakeToken(Int32 Glyph, char *pToken) {
   pToken[3] = 0;
 }
 
-// the glyph of the first pad's joypad button (1 to 16), or -1
-Int32 GlyphOfJoyButton(Int32 JoyButton) {
+// the glyph of a pad's joypad button (1 to 16), or -1 (the first pad's, but
+// for the second player's prompts, #5954)
+Int32 GlyphOfJoyButton(Int32 JoyButton, Int32 Pad = 0) {
   if (JoyButton == NO_JOYBUTTONS)
     return -1;
   // PortPadButton's first 16 are the glyphs' first 16, in the same order
-  Int32 button = PortPadButtonOf(0, JoyButton - 1);
+  Int32 button = PortPadButtonOf(Pad, JoyButton - 1);
   return button == PORT_PAD_BUTTON_NONE ? -1 : button;
+}
+
+// The pad the second player's prompts are drawn for (#5954): his, once a
+// two-player game is on; before it (the pickup's text, which asks for his
+// start on the pad he'll use) the second pad, else the first
+Int32 PlayerTwoPromptPad() {
+  if (PlayerTwoPad() >= 0)
+    return PlayerTwoPad();
+  return PortPadFamily(1) != PORT_PAD_FAMILY_NONE ? 1 : 0;
 }
 
 // The moves that are a pad's sticks rather than its buttons: PC's joypad
@@ -221,6 +233,23 @@ void CPadGlyphs::UpdatePromptDevice() {
 }
 
 bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
+  // the second player's (#5954): his pad's button, from his bindings, drawn
+  // in his pad's family whatever the first player used last (a token past the
+  // glyphs: Draw takes it so)
+  if (CPlayerPads::ms_bPromptsForPlayerTwo) {
+    Int32 pad = PlayerTwoPromptPad();
+    if (!loaded || PortPadFamily(pad) == PORT_PAD_FAMILY_NONE)
+      return false;
+    Int32 glyph = GlyphOfJoyButton(
+        CPlayerPads::PlayerTwoBindings[Action][JOY_STICK].m_uiActionInitiator,
+        pad);
+    if (glyph < 0)
+      glyph = StickGlyphOfAction(Action);
+    if (glyph < 0)
+      return false;
+    MakeToken(glyph + NUM_PAD_GLYPHS, pToken);
+    return true;
+  }
   if (!loaded || !padPrompts || PortPadFamily(0) == PORT_PAD_FAMILY_NONE)
     return false;
   Int32 glyph =
@@ -253,8 +282,9 @@ void CPadGlyphs::GetGlyphToken(Int32 Glyph, char *pToken) {
 }
 
 Int32 CPadGlyphs::GlyphOfToken(UInt8 Character) {
+  // the second player's glyphs follow the first player's (#5954)
   if (!loaded || Character < PAD_GLYPH_TOKEN_FIRST ||
-      Character >= PAD_GLYPH_TOKEN_FIRST + NUM_PAD_GLYPHS)
+      Character >= PAD_GLYPH_TOKEN_FIRST + 2 * NUM_PAD_GLYPHS)
     return -1;
   return Character - PAD_GLYPH_TOKEN_FIRST;
 }
@@ -269,7 +299,14 @@ float CPadGlyphs::Width(float ScaleY) {
 }
 
 void CPadGlyphs::Draw(Int32 Glyph, const CRect &Rect, UInt8 Alpha) {
-  CSprite2d &sprite = familySprites[DrawFamily()];
+  Int32 family = DrawFamily();
+  // a second player's glyph (#5954): his pad's family
+  if (Glyph >= NUM_PAD_GLYPHS && Glyph < 2 * NUM_PAD_GLYPHS) {
+    Glyph -= NUM_PAD_GLYPHS;
+    Int32 two = PortPadFamily(PlayerTwoPromptPad());
+    family = two != PORT_PAD_FAMILY_NONE ? two : PORT_PAD_FAMILY_GENERIC;
+  }
+  CSprite2d &sprite = familySprites[family];
   if (!loaded || sprite.mpTexture == nullptr || Glyph < 0 ||
       Glyph >= NUM_PAD_GLYPHS)
     return;

@@ -222,8 +222,9 @@ void CIniDocument::Remove(const char *section, const char *key) {
 
 // ---- the keys ----
 
-const char *const UserSettingsSections[] = {"Display",  "Audio", "Controls",
-                                            "Bindings", "Game",  "Port"};
+const char *const UserSettingsSections[] = {
+    "Display", "Audio",           "Controls", "Bindings",
+    "Player2", "Player2Bindings", "Game",     "Port"};
 const int NUM_USER_SETTINGS_SECTIONS =
     sizeof(UserSettingsSections) / sizeof(UserSettingsSections[0]);
 
@@ -252,6 +253,12 @@ static const char *const SectionDescriptions[] = {
     "LT, RT, LB, RB, Back, LS, RS, Start,\n"
     "; DpadUp, DpadRight, DpadDown, DpadLeft, or 1 to 16 (another joypad's "
     "button numbers, PC's JOY1 to JOY16).",
+    // Player2
+    "; The second player's pad in the two-player games (#5954): the pad that "
+    "starts a game at its 2 PLAYER pickup.",
+    // Player2Bindings
+    "; The second player's pad's controls: Pad:<button> only, as in "
+    "[Bindings]; nothing after the = for none.",
     // Game
     nullptr,
     // Port
@@ -422,9 +429,9 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Controls", "InvertPadLeftAxis", "0 or 1"},
     {"Controls", "InvertPadRightAxis", "0 or 1"},
     {"Controls", "Vibration", "1 the pad shakes, 0 it doesn't"},
-    {"Controls", "Player2Pad",
-     "The second player's pad in the two-player games: 2 the second pad, 1 "
-     "the first (the first player then has the keyboard and mouse), 0 none"},
+    {"Controls", "StickSensitivity",
+     "Joypad Settings' Stick Sensitivity: the right stick's camera and aim, 50 "
+     "to 200 (percent; 100 the default, PC's)"},
 #define BINDING(name) {"Bindings", #name, NULL}
     BINDING(PED_FIREWEAPON),
     BINDING(PED_FIREWEAPON_ALT),
@@ -485,6 +492,78 @@ const UserSettingsKey UserSettingsKeys[] = {
     BINDING(TAKE_SCREEN_SHOT),
     BINDING(SHOW_MOUSE_POINTER_TOGGLE),
     BINDING(SWITCH_CAM_DEBUG_MENU),
+    // the second player's pad (#5954): Controller Setup with Player 2
+    // chosen. The keyboard and the mouse are always the first player's
+    {"Player2", "InvertPadLeftX", "0 or 1"},
+    {"Player2", "InvertPadLeftY", "0 or 1"},
+    {"Player2", "InvertPadRightX", "0 or 1"},
+    {"Player2", "InvertPadRightY", "0 or 1"},
+    {"Player2", "InvertPadLeftAxis", "0 or 1"},
+    {"Player2", "InvertPadRightAxis", "0 or 1"},
+    {"Player2", "Vibration", "1 the pad shakes, 0 it doesn't"},
+    {"Player2", "StickSensitivity",
+     "The right stick's camera and aim, 50 to 200 (percent; 100 the default)"},
+#define PLAYER2_BINDING(name) {"Player2Bindings", #name, NULL}
+    PLAYER2_BINDING(PED_FIREWEAPON),
+    PLAYER2_BINDING(PED_FIREWEAPON_ALT),
+    PLAYER2_BINDING(PED_CYCLE_WEAPON_RIGHT),
+    PLAYER2_BINDING(PED_CYCLE_WEAPON_LEFT),
+    PLAYER2_BINDING(GO_FORWARD),
+    PLAYER2_BINDING(GO_BACK),
+    PLAYER2_BINDING(GO_LEFT),
+    PLAYER2_BINDING(GO_RIGHT),
+    PLAYER2_BINDING(PED_SNIPER_ZOOM_IN),
+    PLAYER2_BINDING(PED_SNIPER_ZOOM_OUT),
+    PLAYER2_BINDING(VEHICLE_ENTER_EXIT),
+    PLAYER2_BINDING(CAMERA_CHANGE_VIEW_ALL_SITUATIONS),
+    PLAYER2_BINDING(PED_JUMPING),
+    PLAYER2_BINDING(PED_SPRINT),
+    PLAYER2_BINDING(PED_LOOKBEHIND),
+    PLAYER2_BINDING(PED_DUCK),
+    PLAYER2_BINDING(PED_ANSWER_PHONE),
+    PLAYER2_BINDING(PED_WALK),
+    PLAYER2_BINDING(VEHICLE_FIREWEAPON),
+    PLAYER2_BINDING(VEHICLE_FIREWEAPON_ALT),
+    PLAYER2_BINDING(VEHICLE_STEER_LEFT),
+    PLAYER2_BINDING(VEHICLE_STEER_RIGHT),
+    PLAYER2_BINDING(VEHICLE_STEER_UP),
+    PLAYER2_BINDING(VEHICLE_STEER_DOWN),
+    PLAYER2_BINDING(VEHICLE_ACCELERATE),
+    PLAYER2_BINDING(VEHICLE_BRAKE),
+    PLAYER2_BINDING(VEHICLE_RADIO_STATION_UP),
+    PLAYER2_BINDING(VEHICLE_RADIO_STATION_DOWN),
+    PLAYER2_BINDING(VEHICLE_RADIO_TRACK_SKIP),
+    PLAYER2_BINDING(VEHICLE_HORN),
+    PLAYER2_BINDING(TOGGLE_SUBMISSIONS),
+    PLAYER2_BINDING(VEHICLE_HANDBRAKE),
+    PLAYER2_BINDING(PED_1RST_PERSON_LOOK_LEFT),
+    PLAYER2_BINDING(PED_1RST_PERSON_LOOK_RIGHT),
+    PLAYER2_BINDING(VEHICLE_LOOKLEFT),
+    PLAYER2_BINDING(VEHICLE_LOOKRIGHT),
+    PLAYER2_BINDING(VEHICLE_LOOKBEHIND),
+    PLAYER2_BINDING(VEHICLE_MOUSELOOK),
+    PLAYER2_BINDING(VEHICLE_TURRETLEFT),
+    PLAYER2_BINDING(VEHICLE_TURRETRIGHT),
+    PLAYER2_BINDING(VEHICLE_TURRETUP),
+    PLAYER2_BINDING(VEHICLE_TURRETDOWN),
+    PLAYER2_BINDING(PED_CYCLE_TARGET_LEFT),
+    PLAYER2_BINDING(PED_CYCLE_TARGET_RIGHT),
+    PLAYER2_BINDING(PED_CENTER_CAMERA_BEHIND_PLAYER),
+    PLAYER2_BINDING(PED_LOCK_TARGET),
+    PLAYER2_BINDING(NETWORK_TALK),
+    PLAYER2_BINDING(CONVERSATION_YES),
+    PLAYER2_BINDING(CONVERSATION_NO),
+    PLAYER2_BINDING(GROUP_CONTROL_FWD),
+    PLAYER2_BINDING(GROUP_CONTROL_BWD),
+    PLAYER2_BINDING(PED_1RST_PERSON_LOOK_UP),
+    PLAYER2_BINDING(PED_1RST_PERSON_LOOK_DOWN),
+    PLAYER2_BINDING(NUM_OF_1STPERSON_ACTIONS),
+    PLAYER2_BINDING(TOGGLE_DPAD),
+    PLAYER2_BINDING(SWITCH_DEBUG_CAM_ON),
+    PLAYER2_BINDING(TAKE_SCREEN_SHOT),
+    PLAYER2_BINDING(SHOW_MOUSE_POINTER_TOGGLE),
+    PLAYER2_BINDING(SWITCH_CAM_DEBUG_MENU),
+#undef PLAYER2_BINDING
 #undef BINDING
     {"Game", "Language", "English, French, German, Italian or Spanish"},
     {"Game", "SkipIntro",
@@ -1350,8 +1429,25 @@ const NamedKey NamedKeys[] = {
     {"MouseSmoothing", "Controls", "MouseSmoothing", false, NamedKey::NUMBER, 0,
      50, "0"},
     {"Vibration", "Controls", "Vibration", false, NamedKey::BOOL, 0, 1, "1"},
-    {"Player2Pad", "Controls", "Player2Pad", false, NamedKey::NUMBER, 0, 2,
-     "2"}, // #5954
+    // #5954: each player's right stick, and the second player's pad
+    {"StickSensitivity", "Controls", "StickSensitivity", false,
+     NamedKey::NUMBER, 50, 200, "100"},
+    {"Player2InvertPadLeftX", "Player2", "InvertPadLeftX", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2InvertPadLeftY", "Player2", "InvertPadLeftY", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2InvertPadRightX", "Player2", "InvertPadRightX", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2InvertPadRightY", "Player2", "InvertPadRightY", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2InvertPadLeftAxis", "Player2", "InvertPadLeftAxis", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2InvertPadRightAxis", "Player2", "InvertPadRightAxis", false,
+     NamedKey::BOOL, 0, 1, "0"},
+    {"Player2Vibration", "Player2", "Vibration", false, NamedKey::BOOL, 0, 1,
+     "1"},
+    {"Player2StickSensitivity", "Player2", "StickSensitivity", false,
+     NamedKey::NUMBER, 50, 200, "100"},
     {"SkipIntro", "Game", "SkipIntro", false, NamedKey::BOOL, 0, 1,
      "1"}, // on by default since #5683
     {"DiscordPresence", "Game", "DiscordPresence", false, NamedKey::BOOL, 0, 1,

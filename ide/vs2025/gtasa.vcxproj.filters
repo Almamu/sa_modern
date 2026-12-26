@@ -612,6 +612,9 @@
     <ClCompile Include="..\..\src\Game\Core\Pad.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\PlayerPads.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\Physical.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -1817,6 +1820,9 @@
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Pad.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PlayerPads.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Physical.h">

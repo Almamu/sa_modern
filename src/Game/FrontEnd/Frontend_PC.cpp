@@ -7,6 +7,7 @@
 // (CPad), is read there for its IL: its CPad bodies ahead of Frontend.h are
 // enough (#3751 fea). Which header gave the original's unit that IL isn't known
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
 #include "Frontend.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
@@ -384,6 +385,11 @@ void CMenuManager::SaveSettings() {
   if (!bUserFolder)
     return;
 
+  // the first player's settings in their places while the menu shows the
+  // second player's (#5954), and his kept as his
+  Int32 ShownPlayer = CPlayerPads::MenuPlayer();
+  CPlayerPads::ShowInMenu(0);
+
   CMenuSettings Settings;
   Settings.mouseAccel = CCamera::m_fMouseAccelHorzntl;
   Settings.upAndDownInverted = MousePointerStateHelper.m_bUpAndDownInverted;
@@ -444,8 +450,10 @@ void CMenuManager::SaveSettings() {
   }
 
   WriteBindingsToUserSettings();
+  CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
   UserSettingsFillDefaults();
   UserSettingsSave();
+  CPlayerPads::ShowInMenu(ShownPlayer);
 }
 
 // psSelectDevice's (osw.cpp), once RenderWare's mode list is there: sa.ini's
@@ -1554,6 +1562,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     ChangeSubtitleSetting(SUBTITLE_SETTING_OPACITY, LeftRight < 0 ? -1 : 1);
     break;
   case MENUOPT_ONOFF_VIBRATION:
+    // the second player's (#5954), in the first player's place while the page
+    // shows his: SaveSettings keeps it as his
+    if (CPlayerPads::MenuPlayer() == 1) {
+      m_PrefsUseVibration = !m_PrefsUseVibration;
+      SaveSettings();
+      break;
+    }
     SetVibration(
         !m_PrefsUseVibration); // the pad's vibration (#5638), kept in sa.ini
     break;
@@ -1572,7 +1587,31 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     m_PrefsSavePhotosToGallery = !m_PrefsSavePhotosToGallery;
     SaveSettings();
     break;
+  // Controller Setup's Player (#5954): the page shows the other player's
+  // settings
+  case MENUOPT_PLAYER_SELECT:
+    CPlayerPads::ShowInMenu(CPlayerPads::MenuPlayer() == 1 ? 0 : 1);
+    break;
+  // Joypad Settings' Stick Sensitivity (#5954): the player shown's, kept at
+  // once
+  case MENUOPT_STICK_SENSITIVITY: {
+    Int32 &Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
+    Sensitivity +=
+        LeftRight < 0 ? -STICK_SENSITIVITY_STEP : STICK_SENSITIVITY_STEP;
+    if (Sensitivity < STICK_SENSITIVITY_LOWEST)
+      Sensitivity = STICK_SENSITIVITY_LOWEST;
+    if (Sensitivity > STICK_SENSITIVITY_HIGHEST)
+      Sensitivity = STICK_SENSITIVITY_HIGHEST;
+    SaveSettings();
+    break;
+  }
   case MENUOPT_CONTROLMETHOD:
+    // the second player's is always the joypad (#5954)
+    if (CPlayerPads::MenuPlayer() == 1) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                           1.0f);
+      break;
+    }
     if (m_ControlMethod == CONTROL_METHOD_JOYPAD) {
       m_ControlMethod = CONTROL_METHOD_MOUSE_KEYBOARD;
       CCamera::m_bUseMouse3rdPerson = true;
@@ -1710,15 +1749,26 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
       SetDisplayPageDefaults(DefaultsScreen);
       break;
     default:
-      SetDefaultPreferences(DefaultsScreen);
+      // not the first player's mouse and keys when the page shows the second
+      // player's settings (#5954, below)
+      if (DefaultsScreen != SCR_CONTROLLER_CONFIG_PC ||
+          CPlayerPads::MenuPlayer() != 1)
+        SetDefaultPreferences(DefaultsScreen);
       break;
     }
 
     switch (DefaultsScreen) {
     case SCR_CONTROLLER_CONFIG_PC:
+      // the second player's, when the page shows his (#5954): the rest of the
+      // first player's stay as they are
+      if (CPlayerPads::MenuPlayer() == 1) {
+        CPlayerPads::SetDefaultsOfMenuPlayer();
+        break;
+      }
       ControlsManager.ReinitControls();
       SetVibration(true); // Controller Setup's Vibration row (#5638): its
                           // default, on, as PC's constructor sets it
+      CPlayerPads::SetDefaultsOfMenuPlayer(); // Stick Sensitivity (#5954)
       break;
     }
     SaveSettings();
@@ -2131,6 +2181,13 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
                                            1.0f);
       EscapeKeyPressed = true;
     }
+    // the second player's controls are his pad's only (#5954): the keyboard
+    // is the first player's
+    else if (CPlayerPads::MenuPlayer() == 1) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                           1.0f);
+      RestrictedKeyPressed = true;
+    }
     // Fix from SilentPatch (MIT, by Silent): Num5 can be bound, as the 1.01
     // patch allows. The 1.0 exe refused it here, though the key is read and
     // named like the other numpad keys (CControllerConfigManager,
@@ -2154,6 +2211,11 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
           ArrayToEnter = OPTIONAL_EXTRA_KEY;
       }
     }
+  } else if (WhereInputHasCameFrom == MOUSE && CPlayerPads::MenuPlayer() == 1) {
+    // and the mouse too (#5954)
+    AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_ERROR, 0.0f,
+                                         1.0f);
+    RestrictedKeyPressed = true;
   } else if (WhereInputHasCameFrom == MOUSE) {
     AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_SELECT, 0.0f,
                                          1.0f);

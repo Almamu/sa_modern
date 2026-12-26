@@ -337,7 +337,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 25
     {"FET_CTL",
      SCR_CONTROLLER_CONFIG_PC,
-     3,
+     5, // Restore Defaults' row, under the Vibration (#5638) and Player
+        // (#5954) rows
      {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 320, 215,
@@ -491,6 +492,10 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      SCR_OPTIONS,
      0,
      {
+         // not PC's row: the player whose settings the page shows (#5954),
+         // above PC's first, in the gap PC leaves under the title
+         {MENUOPT_PLAYER_SELECT, "FEC_PLY", TI_OPTION, SCR_CONTROLLER_CONFIG_PC,
+          57, 115, MENU_ALIGN_LEFT},
          {MENUOPT_CONTROLMETHOD, "FEC_CFG", TI_OPTION, SCR_CONTROLLER_CONFIG_PC,
           57, 150, MENU_ALIGN_LEFT},
          {MENUOPT_JUMP, "FEC_RED", TI_ENTER, SCR_REDEFINE_CHOICE, 320, 195,
@@ -514,7 +519,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 37
     {"FET_CTL",
      SCR_CONTROLLER_CONFIG_PC,
-     1,
+     2, // the Player row (#5954) moved Redefine Controls down one
      {
          {MENUOPT_JUMP_CONTROLS_FOOT, "FET_CFT", TI_ENTER,
           SCR_CONTROLLER_REDEFINE, 320, 190, MENU_ALIGN_CENTRE},
@@ -528,7 +533,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 39
     {"FEC_MOU",
      SCR_CONTROLLER_CONFIG_PC,
-     2,
+     3, // and the mouse or joypad settings (#5954)
      {
          {MENUOPT_SLIDER_MS_SPD_HORIZONTAL, "FEC_MSH", TI_OPTION,
           SCR_CONTROLLER_MOUSESETTINGS, 40, 130, MENU_ALIGN_LEFT},
@@ -543,7 +548,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 40
     {"FEJ_TIT",
      SCR_CONTROLLER_CONFIG_PC,
-     2,
+     3, // and the mouse or joypad settings (#5954)
      {
          {MENUOPT_ONOFF_JOY_LEFT_X_INVERSION, "FEJ_INX", TI_OPTION,
           SCR_CONTROLLER_JOYPADSETTINGS, 40, 130, MENU_ALIGN_LEFT},
@@ -557,6 +562,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           SCR_CONTROLLER_JOYPADSETTINGS, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_JOY_RIGHT_AXIS_INVERSION, "FEJ_RNA", TI_OPTION,
           SCR_CONTROLLER_JOYPADSETTINGS, 0, 0, MENU_ALIGN_LEFT},
+         // not PC's row: the right stick's sensitivity (#5954)
+         {MENUOPT_STICK_SENSITIVITY, "FEJ_SNS", TI_OPTION,
+          SCR_CONTROLLER_JOYPADSETTINGS, 40, 330, MENU_ALIGN_LEFT},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, 0, 320, 370, MENU_ALIGN_CENTRE},
      }},
     // 41

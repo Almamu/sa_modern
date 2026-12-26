@@ -7,6 +7,8 @@
 #include "../Control/gamelogic.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
+#include "../Core/Timer.h"
 #include "../Core/controllerconfig.h"
 #include "../FrontEnd/Frontend.h"
 #include "../skeleton/skeleton.h"
@@ -90,132 +92,186 @@ void ReenumeratePads() {
 
 // ---- the second player's pad (#5954) ----
 
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
-
-// sa.ini's [Controls] Player2Pad, read once: which pad the second player of
-// the PlayStation 2's two-player games plays with. 2 (the default): the second
-// pad found (pJoy2Device); 1: the first (pJoy1Device), which then leaves the
-// first player to the keyboard and mouse while a two-player game is on; 0:
-// none. A sa.ini without it gets "2" written, so the choice is there to find
-int GetPlayer2Pad() {
-  static int Chosen = -1;
-  if (Chosen < 0) {
-    int32 value = 2;
-    if (!ReadRegistryNumber("Player2Pad", &value)) {
-      WriteRegistryString("Player2Pad", "2");
-      value = 2;
-    }
-    Chosen = value >= 0 && value <= 2 ? value : 2;
-  }
-  return Chosen;
-}
-
-// the DirectInput pad (0 or 1, diPadEnum's order) the second player has, or -1
-static int PlayerTwoDevice() {
-  int Chosen = GetPlayer2Pad();
-  return Chosen == 0 ? -1 : Chosen - 1;
-}
-
-bool PlayerTwoTakesFirstPad() {
-  return PlayerTwoDevice() == 0 && CGameLogic::IsCoopGameGoingOn();
-}
-
 // Not PC's, which read only the first pad (CapturePad(0)) and gave CPad 1 no
 // input at all, so the PlayStation 2's two-player games couldn't be played:
 // their pickup (CPickup::Update's PICKUP_2P) waits for a press on CPad 1, and
-// the second player's ped (CPlayerPed::GetPadFromPlayer) reads it. Once a
-// frame from CPad::UpdatePads, the second player's pad is read into CPad 1 as
-// CapturePad reads the first into CPad 0: the sticks past the same dead zone,
-// with the joypad's inversions, the POV hat as the left stick, and the buttons
-// through the joypad's bindings (CControllerConfigManager::
-// AffectPadTwoFromJoyButtons). Its own button states, not ControlsManager's
-// m_OldJoyState and m_NewJoyState, which are the first pad's. When it's the
-// first pad (Player2Pad 1) outside a two-player game, it drives both CPads,
-// so that a press on it starts one. As the PlayStation 2 does (CPad::Update's
-// bPadNotConnected), a second pad that goes away while a two-player game is
-// on pauses the game: the menu opens
-void CapturePlayerTwoPad() {
-  static bool WasThere = false;
-  int Device = PlayerTwoDevice();
-  LPDIRECTINPUTDEVICE8A pad = nullptr;
-  if (Device == 0)
-    pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
-  else if (Device == 1)
-    pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device);
+// the second player's ped (CPlayerPed::GetPadFromPlayer) reads it.
+//
+// Every pad is the first player's, with the keyboard and the mouse, as on PC.
+// Outside a two-player game the pads (the two DirectInput finds, diPadEnum's
+// order) are also watched for the second player's start: his Sprint button
+// (his bindings' PED_SPRINT, PC's ✕/A by default), which the pickup's text
+// asks for. A press of it is a press on CPad 1 for the pickup, and the pad
+// that pressed it last is the one the game takes: once a two-player game is
+// on, that pad is the second player's, read into CPad 1 with his settings
+// (CPlayerPads), and the first player has the other pad, or the keyboard and
+// the mouse alone. When the game ends every pad is the first player's again.
+// As the PlayStation 2 does (CPad::Update's bPadNotConnected), the second
+// player's pad going away during a game pauses it: the menu opens.
+namespace {
 
-  DIJOYSTATE2 state;
-  bool There = false;
-  if (pad) {
-    HRESULT hr = pad->Poll();
-    if (FAILED(hr)) {
-      hr = pad->Acquire();
-      while (hr == DIERR_INPUTLOST)
-        hr = pad->Acquire();
-      if (SUCCEEDED(hr))
-        hr = pad->Poll();
-    }
-    There = SUCCEEDED(hr) &&
-            SUCCEEDED(pad->GetDeviceState(sizeof(DIJOYSTATE2), &state));
+const Int32 NO_PAD = -1;
+const UInt32 START_PRESS_KEPT_MS = 5000; // a press older than this starts none
+
+Int32 ClaimedPad = NO_PAD;    // the second player's, while a game is on
+Int32 StartPressPad = NO_PAD; // the pad that pressed his start last
+UInt32 StartPressTime;
+bool StartButtonWasDown[2];
+bool ClaimedPadWasThere;
+
+LPDIRECTINPUTDEVICE8A PadDevice(Int32 Pad) {
+  if (Pad == 0)
+    return (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  if (Pad == 1)
+    return (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy2Device);
+  return nullptr;
+}
+
+// the pad's state now, as CapturePad reads it
+bool ReadPad(Int32 Pad, DIJOYSTATE2 *State) {
+  LPDIRECTINPUTDEVICE8A Device = PadDevice(Pad);
+  if (!Device)
+    return false;
+  HRESULT hr = Device->Poll();
+  if (FAILED(hr)) {
+    hr = Device->Acquire();
+    while (hr == DIERR_INPUTLOST)
+      hr = Device->Acquire();
+    if (SUCCEEDED(hr))
+      hr = Device->Poll();
   }
+  return SUCCEEDED(hr) &&
+         SUCCEEDED(Device->GetDeviceState(sizeof(DIJOYSTATE2), State));
+}
 
-  if (!There) {
-    if (WasThere && CGameLogic::IsCoopGameGoingOn() &&
-        !FrontEndMenuManager.m_bMenuActive) {
-      PortLogInfo("pads: the second player's pad went away: the game pauses\n");
-      FrontEndMenuManager.m_bWantsToOpenMenu = true;
-    }
-    WasThere = false;
-    return;
-  }
-  WasThere = true;
+// the second player's start: his Sprint button (1 to 16), from his bindings
+Int32 StartButton() {
+  return (Int32)CPlayerPads::PlayerTwoBindings[PED_SPRINT][JOY_STICK]
+      .m_uiActionInitiator;
+}
 
-  CControllerState &To = CPad::GetPad(1)->PCTempJoyState;
-  float X1 = state.lX * 0.0005f, Y1 = state.lY * 0.0005f, X2 = 0.0f, Y2 = 0.0f;
-  if (LOWORD(state.rgdwPOV[0]) != 0xffff) {
-    float angle = state.rgdwPOV[0] * 0.01f * 0.017453292f;
-    X1 = sinf(angle);
-    Y1 = -cosf(angle);
+// the sticks and the POV hat into State, as CapturePad does, with Settings'
+// inversions
+void MapSticks(const DIJOYSTATE2 &Pad, Int32 Device,
+               const CPlayerPadSettings &Settings, CControllerState &To) {
+  float X1 = Pad.lX * 0.0005f, Y1 = Pad.lY * 0.0005f, X2 = 0.0f, Y2 = 0.0f;
+  if (LOWORD(Pad.rgdwPOV[0]) != 0xffff) {
+    float Angle = Pad.rgdwPOV[0] * 0.01f * 0.017453292f;
+    X1 = sinf(Angle);
+    Y1 = -cosf(Angle);
   }
   if (AllValidWinJoys.JoyStickNum[Device].bZRotPresent &&
       AllValidWinJoys.JoyStickNum[Device].bZAxisPresent) {
-    X2 = state.lZ * 0.0005f;
-    Y2 = state.lRz * 0.0005f;
+    X2 = Pad.lZ * 0.0005f;
+    Y2 = Pad.lRz * 0.0005f;
   }
   if (fabs(X1) > 0.3f) {
-    if (FrontEndMenuManager.m_PrefsJoyLeftXInvert)
+    if (Settings.InvertLeftX)
       X1 = -X1;
-    (FrontEndMenuManager.m_PrefsJoyLeftAxisInvert ? To.LeftStickY
-                                                  : To.LeftStickX) =
+    (Settings.InvertLeftAxis ? To.LeftStickY : To.LeftStickX) =
         (Int16)(X1 * PAD_STICK_RANGE);
   }
   if (fabs(Y1) > 0.3f) {
-    if (FrontEndMenuManager.m_PrefsJoyLeftYInvert)
+    if (Settings.InvertLeftY)
       Y1 = -Y1;
-    (FrontEndMenuManager.m_PrefsJoyLeftAxisInvert ? To.LeftStickX
-                                                  : To.LeftStickY) =
+    (Settings.InvertLeftAxis ? To.LeftStickX : To.LeftStickY) =
         (Int16)(Y1 * PAD_STICK_RANGE);
   }
   if (fabs(X2) > 0.3f) {
-    if (FrontEndMenuManager.m_PrefsJoyRightXInvert)
+    if (Settings.InvertRightX)
       X2 = -X2;
-    (FrontEndMenuManager.m_PrefsJoyRightAxisInvert ? To.RightStickY
-                                                   : To.RightStickX) =
+    (Settings.InvertRightAxis ? To.RightStickY : To.RightStickX) =
         (Int16)(X2 * PAD_STICK_RANGE);
   }
   if (fabs(Y2) > 0.3f) {
-    if (FrontEndMenuManager.m_PrefsJoyRightYInvert)
+    if (Settings.InvertRightY)
       Y2 = -Y2;
-    (FrontEndMenuManager.m_PrefsJoyRightAxisInvert ? To.RightStickX
-                                                   : To.RightStickY) =
+    (Settings.InvertRightAxis ? To.RightStickX : To.RightStickY) =
         (Int16)(Y2 * PAD_STICK_RANGE);
   }
+}
 
-  if (!FrontEndMenuManager.m_bMenuActive)
-    ControlsManager.AffectPadTwoFromJoyButtons(state, To);
+} // namespace
+
+Int32 PlayerOnePad() {
+  if (ClaimedPad == NO_PAD)
+    return 0;
+  // the other pad, if there is one
+  Int32 Other = ClaimedPad == 0 ? 1 : 0;
+  return PadDevice(Other) ? Other : NO_PAD;
+}
+
+Int32 PlayerTwoPad() { return ClaimedPad; }
+
+void CapturePlayerTwoPad() {
+  bool Coop = CGameLogic::IsCoopGameGoingOn();
+  UInt32 Now = CTimer::GetTimeInMilliseconds();
+
+  if (!Coop) {
+    if (ClaimedPad != NO_PAD) {
+      PortLogInfo("pads: the two-player game is over: pad %d is the first "
+                  "player's again\n",
+                  (int)ClaimedPad + 1);
+      ClaimedPad = NO_PAD;
+      // CapturePad's states are the first pad's again
+      ControlsManager.m_bJoyJustInitialised = true;
+    }
+    // the second player's start, on any pad
+    Int32 Button = StartButton();
+    for (Int32 Pad = 0; Pad < 2; Pad++) {
+      DIJOYSTATE2 State;
+      bool Down = Button > NO_JOYBUTTONS && Button <= JOYBUTTON_SIXTEEN &&
+                  ReadPad(Pad, &State) &&
+                  (State.rgbButtons[Button - 1] & 0x80) != 0;
+      if (Down && !StartButtonWasDown[Pad] &&
+          !FrontEndMenuManager.m_bMenuActive) {
+        StartPressPad = Pad;
+        StartPressTime = Now;
+        CPad::GetPad(1)->LastTimeTouched = Now;
+      }
+      StartButtonWasDown[Pad] = Down;
+    }
+    return;
+  }
+
+  if (ClaimedPad == NO_PAD) {
+    // the pad that pressed the start, or for a game started otherwise (a
+    // script's) the second pad, else the only one
+    if (StartPressPad != NO_PAD && PadDevice(StartPressPad) &&
+        Now - StartPressTime < START_PRESS_KEPT_MS)
+      ClaimedPad = StartPressPad;
+    else
+      ClaimedPad = PadDevice(1) ? 1 : 0;
+    StartPressPad = NO_PAD;
+    ClaimedPadWasThere = true;
+    ControlsManager.m_bJoyJustInitialised = true;
+    if (PlayerOnePad() == NO_PAD)
+      PortLogInfo("pads: pad %d is the second player's; the first player has "
+                  "the keyboard and the mouse\n",
+                  (int)ClaimedPad + 1);
+    else
+      PortLogInfo("pads: pad %d is the second player's, pad %d the first's\n",
+                  (int)ClaimedPad + 1, (int)PlayerOnePad() + 1);
+  }
+
+  DIJOYSTATE2 State;
+  if (!ReadPad(ClaimedPad, &State)) {
+    if (ClaimedPadWasThere && !FrontEndMenuManager.m_bMenuActive) {
+      PortLogInfo("pads: the second player's pad went away: the game pauses\n");
+      FrontEndMenuManager.m_bWantsToOpenMenu = true;
+    }
+    ClaimedPadWasThere = false;
+    return;
+  }
+  ClaimedPadWasThere = true;
+
+  // the menu shows the second player's settings in the first player's places
+  // while it's open: the game is paused, and the pad drives nothing
+  if (FrontEndMenuManager.m_bMenuActive)
+    return;
+  CControllerState &To = CPad::GetPad(1)->PCTempJoyState;
+  MapSticks(State, ClaimedPad, CPlayerPads::PlayerTwo, To);
+  ControlsManager.AffectPadTwoFromJoyButtons(State, To);
 }
 
 // ---- the shake ----
@@ -234,12 +290,10 @@ void CapturePlayerTwoPad() {
 // comes while one plays compares with what's left of it. The motors stop when
 // it's over, and while the menu is open. CPad 0 shakes the first pad, CPad 1
 // the second, as they're read (diPadEnum's order)
-// the pad CPad i's shake plays on: CPad 1's is the second player's pad
-// (#5954: the first, with Player2Pad 1 while a two-player game is on)
+// the pad CPad i's shake plays on (#5954): CPad 1's is the second player's
+// pad (none outside a two-player game), CPad 0's the first player's
 static int ShakeDevice(int i) {
-  if (i == 1)
-    return PlayerTwoDevice() < 0 ? 1 : PlayerTwoDevice();
-  return PlayerTwoTakesFirstPad() ? -1 : 0;
+  return i == 1 ? PlayerTwoPad() : PlayerOnePad();
 }
 
 void ProcessPadShake() {
@@ -258,7 +312,10 @@ void ProcessPadShake() {
 
   for (int i = 0; i < 2; i++) {
     CPad *pad = CPad::GetPad(i);
-    if (pad->ShakeDur > 0 && pad->ShakeFreq && !menu) {
+    // the second player's own Vibration (#5954); the first player's is PC's
+    // m_PrefsUseVibration, which StartShake tests
+    bool off = i == 1 && !CPlayerPads::PlayerTwo.Vibration;
+    if (pad->ShakeDur > 0 && pad->ShakeFreq && !menu && !off) {
       if (pad->ShakeFreq != playing[i] || pad->ShakeDur > left[i]) {
         unsigned short strength = (unsigned short)(pad->ShakeFreq * 257);
         PortPadRumble(ShakeDevice(i), strength, strength,

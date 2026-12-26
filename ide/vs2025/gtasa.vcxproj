@@ -322,6 +322,7 @@
     <ClCompile Include="..\..\src\Game\Core\ModelIndices.cpp" />
     <ClCompile Include="..\..\src\Game\Core\obrstr.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Pad.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\PlayerPads.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Physical.cpp">
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\Placeable.cpp" />
@@ -761,6 +762,7 @@
     <ClInclude Include="..\..\src\Game\Core\MovieTool.h" />
     <ClInclude Include="..\..\src\Game\Core\obrstr.h" />
     <ClInclude Include="..\..\src\Game\Core\Pad.h" />
+    <ClInclude Include="..\..\src\Game\Core\PlayerPads.h" />
     <ClInclude Include="..\..\src\Game\Core\Physical.h" />
     <ClInclude Include="..\..\src\Game\Core\Placeable.h" />
     <ClInclude Include="..\..\src\Game\Core\player.h" />

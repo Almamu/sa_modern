@@ -11,6 +11,7 @@
 #include "../Core/Debug.h"
 #include "../Core/Game.h"
 #include "../Core/Pad.h"
+#include "../Core/PlayerPads.h"
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
 #include "../Core/Wanted.h"
@@ -314,7 +315,14 @@ void CHud::SetHelpMessage(const char *pString, bool bQuick, bool bPermanent,
   memset(m_LastHelpMessage, 0, sizeof(m_LastHelpMessage));
   memset(m_HelpMessage, 0, sizeof(m_HelpMessage));
   CMessages::GxtStringCopy(m_HelpMessage, (char *)pString, MAX_MESSAGE_LENGTH);
+  // the texts for the second player (#5954): his pad's buttons. The 2 PLAYER
+  // pickup's, which asks for his start on the pad he'll use, and the
+  // run-arounds' character choice, which he makes
+  CPlayerPads::ms_bPromptsForPlayerTwo =
+      pString != nullptr &&
+      (pString == TheText.Get("PU_2PLN") || pString == TheText.Get("RUN_XX"));
   CMessages::InsertPlayerControlKeysInString(m_HelpMessage);
+  CPlayerPads::ms_bPromptsForPlayerTwo = false;
 
   if (m_HelpMessageState != ZONE_OFF &&
       CMessages::GxtStringCompare(m_HelpMessage, m_HelpMessageToPrint,
@@ -2875,8 +2883,13 @@ void CHud::DrawPlayerInfo() {
     if (CWorld::Players[1].pPed)
       DrawWeaponIcon(
           CWorld::Players[1].pPed,
-          RsGlobal.screenWidth - (SCALE_HUD_X(HUD_PLAYERINFO_RIGHT_MARGIN) +
-                                  HUD_PLAYERINFO_PLAYER2_WEAPON_X_OFFSET),
+          // #5954: PC kept the PlayStation 2's 111 as pixels; on the PS2's
+          // 640-wide screen they were the HUD's units, so at any other width
+          // the icon moved off the bars it sits beside (at 2560x1440 onto
+          // them). Scaled as every other HUD place is
+          RsGlobal.screenWidth -
+              (SCALE_HUD_X(HUD_PLAYERINFO_RIGHT_MARGIN) +
+               SCALE_HUD_X(HUD_PLAYERINFO_PLAYER2_WEAPON_X_OFFSET)),
           GetYPosBasedOnHealth(CWorld::PlayerInFocus,
                                SCALE_HUD_Y(HUD_PLAYERINFO_PLAYER2_WEAPON_Y),
                                12),

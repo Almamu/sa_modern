@@ -120,7 +120,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `MouseSmoothing` | milliseconds the mouse's movement is spread over (no menu row) | `0` (none) to `50` | `0` | `MouseSmoothing` |
 | `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | Joypad Settings' inversions | `0`, `1` | `0` | gta_sa.set |
 | `Vibration` | Controller Setup's Vibration | `0`, `1` | `1` | `Vibration` |
-| `Player2Pad` | no menu row (#5954): the pad the second player plays the PlayStation 2's two-player games with (the `2 PLAYER` pickups: the five games, the run-arounds and the girlfriends' rampages). The second pad found (`2`) drives player 2 and the first stays player 1's. With one pad, `1` gives it to player 2 while a two-player game is on, and player 1 plays on the keyboard and mouse; outside a game it stays player 1's, and a press on it starts a game at the pickup. Player 2's pad uses the joypad's bindings (`[Bindings]`' joypad column) and its inversions. If player 2's pad is unplugged during a game, the game pauses (the menu opens), as on the PlayStation 2. PC read no second pad, so its two-player code couldn't be played | `0` none, `1` the first pad, `2` the second | `2` | new |
+| `StickSensitivity` | Joypad Settings' Stick Sensitivity (#5954): the first player's right stick (the camera on foot and in a vehicle, and the aim) scaled by it; above 100 the full turn comes with less tilt, the top speed stays PC's (the stick's range) | `50` to `200` (percent; the row steps by 10) | `100` (PC's) | new |
 
 ### `[Bindings]`
 
@@ -148,6 +148,24 @@ PED_FIREWEAPON=Key:Num0, Key2:LCtrl, Mouse:Left, Pad:RB
 VEHICLE_ENTER_EXIT=Key2:F, Key:Enter, Pad:Y
 PED_JUMPING=Space
 ```
+
+### `[Player2]` and `[Player2Bindings]`
+
+The second player's pad in the PlayStation 2's two-player games (#5954), which Controller Setup shows with its Player row
+on 2. Every pad is the first player's, with the keyboard and the mouse. At a `2 PLAYER` pickup, the pad that presses the
+second player's Sprint button (his `PED_SPRINT` binding, PC's ✕ / A by default) becomes his until the game ends; the
+first player keeps the other pad, or the keyboard and the mouse alone when there's only one. A game a script starts
+without that press gives him the second pad, else the only one. His pad going away during a game pauses it, as on the
+PlayStation 2.
+
+| key | meaning | values | default |
+|---|---|---|---|
+| `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | his Joypad Settings' inversions | `0`, `1` | `0` |
+| `Vibration` | his Controller Setup's Vibration | `0`, `1` | `1` |
+| `StickSensitivity` | his Joypad Settings' Stick Sensitivity, as `[Controls]`' | `50` to `200` | `100` |
+
+`[Player2Bindings]` is his pad's controls, one line an action as `[Bindings]`, with `Pad:` entries only (the keys and the
+mouse are the first player's). Without it his are PC's joypad bindings.
 
 ### `[Game]`
 

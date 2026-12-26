@@ -192,8 +192,9 @@ static const PS2Page PS2Pages[] = {
           {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 250,
            MENU_ALIGN_LEFT},
       }}},
-    // the PS2's 24: controller display (on foot or in a vehicle), Vibration and
-    // Invert Look, and PC's Controller Setup
+    // the PS2's 24: controller display (on foot or in a vehicle) and Invert
+    // Look (its Vibration is Controller Setup's, each player's: #5954), and
+    // PC's Controller Setup
     // below the controller's texts (PS2PrintController)
     {SCR_PS2_CONTROLS,
      {"FEH_CON",
@@ -202,8 +203,6 @@ static const PS2Page PS2Pages[] = {
       {
           {MENUOPT_ONOFF_CONTDISPLAY, "FEC_CDP", TI_OPTION, SCR_PS2_CONTROLS,
            57, 95, MENU_ALIGN_LEFT},
-          {MENUOPT_ONOFF_VIBRATION, "FEC_VIB", TI_OPTION, SCR_PS2_CONTROLS, 0,
-           0, MENU_ALIGN_LEFT},
           {MENUOPT_ONOFF_INVERT_CONTROLS, "FEC_ILU", TI_OPTION,
            SCR_PS2_CONTROLS, 0, 0, MENU_ALIGN_LEFT},
           {MENUOPT_JUMP, "FEO_CON", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 57, 352,
@@ -269,30 +268,19 @@ static void BuildScreensPS2() {
   SetParent(SCR_DELETEGAME, SCR_GAME, 2);
   SetParent(SCR_QUIT, SCR_GAME, 3);
   SetParent(SCR_AUDIO_MP3, SCR_AUDIO, 4);
-  SetParent(SCR_CONTROLLER_CONFIG_PC, SCR_PS2_CONTROLS, 3);
+  // the Controller page's third row since Vibration left it (#5954)
+  SetParent(SCR_CONTROLLER_CONFIG_PC, SCR_PS2_CONTROLS, 2);
   // Display's pages (#5683) go back to the Display page's rows, as PC's go back
   // to Display Setup's
   for (Int32 i = 0; i < (Int32)(sizeof(PS2SubPages) / sizeof(PS2SubPages[0]));
        i++)
     PS2Respace(PS2SubPages[i]);
 
-  // Vibration is the Controller page's own row here (the PS2's, the same
-  // switch: m_PrefsUseVibration and the registry's "Vibration"), so Controller
-  // Setup has none, as PC's before #5638: its row is taken out and Restore
-  // Defaults goes back to PC's place (the user's choice, 2026-12-14: one
-  // Vibration row in each style)
-  sMenuEntry *pEntries = aScreensPS2[SCR_CONTROLLER_CONFIG_PC].m_aEntries;
-  for (Int32 i = 0; i < NUM_MENU_ENTRIES; i++) {
-    if (pEntries[i].m_nAction != MENUOPT_ONOFF_VIBRATION)
-      continue;
-    memmove(&pEntries[i], &pEntries[i + 1],
-            (NUM_MENU_ENTRIES - 1 - i) * sizeof(sMenuEntry));
-    memset(&pEntries[NUM_MENU_ENTRIES - 1], 0, sizeof(sMenuEntry));
-    if (pEntries[i].m_nAction == MENUOPT_JUMP &&
-        pEntries[i].m_nTargetMenu == SCR_DEFAULT_CONTROLS)
-      pEntries[i].m_nY = 275;
-    break;
-  }
+  // Vibration is each player's (#5954), so it's Controller Setup's row in this
+  // style too, under its Player row: the Controller page's (the PS2's, which
+  // #5680 kept there and #5638's Controller Setup row then left out) went,
+  // so there's still one Vibration row in each style (the user's choice,
+  // 2026-12-14)
   bScreensPS2Built = true;
 }
 

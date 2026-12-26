@@ -12,6 +12,7 @@
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
+#include "PlayerPads.h"
 #include "Timer.h"
 #include "controllerconfig.h"
 #include "player.h"
@@ -1901,6 +1902,9 @@ void CPad::ClearMouseHistory() {
 
 void CPad::Update(Int16 PadNum) {
   OldState = NewState;
+  // each player's Stick Sensitivity on the pad's right stick (#5954, not PC's;
+  // 100%, the default, leaves it as PC had it)
+  CPlayerPads::ScaleRightStick(PadNum, PCTempJoyState);
   NewState = ReconcileTwoControllersInput(PCTempKeyState, PCTempJoyState);
   NewState = ReconcileTwoControllersInput(PCTempMouseState, NewState);
   PCTempJoyState.Clear();
@@ -1962,10 +1966,10 @@ void CPad::UpdatePads() {
   // bLastLock belong to mobile's touch-widget and pointer-lock code ahead of
   // the pad updates (Android's text), which PC doesn't have (rvn, 2026-11-21)
   Pads[0].UpdateMouse();
-  // #5954: the first pad is the second player's while a two-player game is on
-  // with Player2Pad 1 (PadDevices.cpp); PC read it for the first player always
-  if (!PlayerTwoTakesFirstPad())
-    CapturePad(0);
+  // #5954: the first player's pad, which is the other one (or none) while the
+  // second player has his (PadDevices.cpp); PC read the first pad always
+  if (PlayerOnePad() >= 0)
+    CapturePad(PlayerOnePad());
   // not PC's (#5954): the second player's pad, into CPad 1 (PC gave it no
   // input, so the two-player games couldn't be played)
   CapturePlayerTwoPad();
