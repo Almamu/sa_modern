@@ -45,6 +45,9 @@ CSprite2d diagramSprites[NUM_DIAGRAMS];
 Int32 txdSlot = -1;
 
 bool padPrompts; // a pad was used last, not the keyboard or mouse
+// a pad of the first player's was used last, glyphs or not (#5954: the prompts
+// name his device by what he used, not by Configuration's control method)
+bool padUsedLast;
 Int32 lastFamily = PORT_PAD_FAMILY_NONE; // the family of the pad last used
 
 // The family of the first player's pad (#5954): the first pad, but in a
@@ -228,6 +231,7 @@ void CPadGlyphs::UpdatePromptDevice() {
     keyboardMouse = true;
 
   if (pad) {
+    padUsedLast = PlayerOnePad() >= 0;
     Int32 family = PlayerOnePadFamily();
     bool prompts = family != PORT_PAD_FAMILY_NONE;
     if (prompts && (!padPrompts || family != lastFamily))
@@ -236,7 +240,10 @@ void CPadGlyphs::UpdatePromptDevice() {
     if (prompts)
       lastFamily = family;
     padPrompts = prompts;
+  } else if (keyboardMouse && padUsedLast && !padPrompts) {
+    padUsedLast = false;
   } else if (keyboardMouse && padPrompts) {
+    padUsedLast = false;
     PortLogInfo("pad glyphs: prompts for the keyboard and mouse\n");
     padPrompts = false;
   }
@@ -285,6 +292,8 @@ bool CPadGlyphs::GetJoyButtonToken(Int32 JoyButton, char *pToken) {
   MakeToken(glyph, pToken);
   return true;
 }
+
+bool CPadGlyphs::PadUsedLast() { return padUsedLast && PlayerOnePad() >= 0; }
 
 bool CPadGlyphs::PadPromptsActive() {
   return loaded && padPrompts && PlayerOnePadFamily() != PORT_PAD_FAMILY_NONE;

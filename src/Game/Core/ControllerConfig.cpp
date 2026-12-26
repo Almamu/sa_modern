@@ -2888,10 +2888,13 @@ void CControllerConfigManager::GetGxtStringOfCommandKeys(UInt16 KeyIndex,
     return;
   }
 
-  // the joypad's names with the joypad method, but not while the first player
-  // has no pad (#5954: the second player took the only one): then he plays
-  // with the keys and the mouse, whatever the method
-  if (FrontEndMenuManager.m_ControlMethod && PlayerOnePad() >= 0)
+  // The device the first player used last (#5954, the user's choice: every
+  // device is his, with no keyboard-or-controller choice): a pad with no glyph
+  // (no padbtns.txd, or a joystick SDL has no mapping for) is named as PC
+  // names a joypad's buttons, the keys and the mouse as theirs. PC chose by
+  // Configuration's control method, so with the joypad method a key's prompt
+  // said "JOY7"
+  if (CPadGlyphs::PadUsedLast())
     pRetString = GetControllerSettingTextJoystick((e_ControllerAction)KeyIndex);
   else
     pRetString = GetControllerSettingTextMouse((e_ControllerAction)KeyIndex);
