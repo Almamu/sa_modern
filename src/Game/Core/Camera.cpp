@@ -11445,6 +11445,14 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
   // gives other bytes (lds4, rvn, 2026-11-21)
   if (pPed->GetPedType() == PEDTYPE_PLAYER2)
     pPad = CPad::GetPad(1);
+  // the mouse's camera only for the first player's pad (#5954): the second
+  // player has no mouse, so with the camera on him (the two-player games'
+  // focus) his pad's right stick turns it, as on the PlayStation 2, whatever
+  // device the first player used last. PC tested CCamera::m_bUseMouse3rdPerson
+  // alone, which with the first player on the keyboard (PC's mouse and keys
+  // method) left the camera on the second player unturnable
+  const bool bMouseCam =
+      CCamera::m_bUseMouse3rdPerson && pPad == CPad::GetPad(0);
 
   CVector vecTargetCoords = ThisCamsTarget;
 
@@ -11839,7 +11847,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
   if (CMaths::Abs(fBetaSpeedAtReference) < fPedBetaSpeedMin)
     BetaSpeed = 0.0f;
 
-  if (CCamera::m_bUseMouse3rdPerson && !pPad->DisablePlayerControls) {
+  if (bMouseCam && !pPad->DisablePlayerControls) {
     StickBetaOffset = (pPad->GetAmountMouseMoved().x * -2.5f) *
                       (FOV / CAM_LOOK_RATE_FOV) * CCamera::m_fMouseAccelHorzntl;
     Beta += StickBetaOffset;
@@ -11865,7 +11873,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
 
   fTargetAlpha += CTimer::GetTimeStep() * AlphaSpeed;
 
-  if (CCamera::m_bUseMouse3rdPerson && !pPad->DisablePlayerControls) {
+  if (bMouseCam && !pPad->DisablePlayerControls) {
     StickAlphaOffset = (pPad->GetAmountMouseMoved().y * 2.5f) *
                        (FOV / CAM_LOOK_RATE_FOV) *
                        CCamera::m_fMouseAccelHorzntl;
@@ -12026,6 +12034,10 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
 
   if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_PLAYER2)
     pPad = CPad::GetPad(1);
+  // the mouse's camera only for the first player's pad (#5954), as in
+  // Process_FollowPed_SA
+  const bool bMouseCam =
+      CCamera::m_bUseMouse3rdPerson && pPad == CPad::GetPad(0);
 
   int32 nType = FOLLOW_CAR_INCAR;
 
@@ -12355,7 +12367,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
   float StickBetaOffset = -pPad->AimWeaponLeftRight(nullptr);
   float StickAlphaOffset = pPad->AimWeaponUpDown(nullptr);
 
-  if (CCamera::m_bUseMouse3rdPerson)
+  if (bMouseCam)
     StickAlphaOffset = 0.0f;
 
   float fFOVScale = FOV / CAM_LOOK_RATE_FOV;
@@ -12410,7 +12422,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
   // cleared then (above), but PC's mouse look below set them again, so moving
   // the mouse while looking back still moved the camera (up and down, as
   // SilentPatch describes it)
-  if (CCamera::m_bUseMouse3rdPerson && DirectionIsLooking == LOOKING_FORWARD &&
+  if (bMouseCam && DirectionIsLooking == LOOKING_FORWARD &&
       !pPad->DisablePlayerControls) {
     float fStickY = pPad->GetAmountMouseMoved().y * 2.0f;
     float fStickX = pPad->GetAmountMouseMoved().x * -2.0f;
