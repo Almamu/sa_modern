@@ -3,9 +3,9 @@
 // _rwSkyRasterTwiddle8 and _rwSkyRasterTwiddle4, ported here) and the 8-bit
 // palette's CLUT order, and checks the decode gives the image back.
 //
-// With GTASA_PS2_DISC naming a disc folder (PS2Disc.h), the textures of the
-// TXDs named after it in its gta3.img ("*" for all of them) are written as
-// PNG-less raw RGBA
+// With GTASA_PS2_DISC naming a folder of the disc (with its MODELS), the
+// textures of the TXDs named after it in its gta3.img ("*" for all of them) are
+// written as PNG-less raw RGBA
 // (<name>.rgba with a 8-byte width/height header) to GTASA_PS2_OUT, for
 // looking at; CI has no disc, and that part is skipped.
 #include "RenderWare/driver/sky2/skytexread.h"
