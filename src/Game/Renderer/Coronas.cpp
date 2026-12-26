@@ -1098,12 +1098,26 @@ void CCoronas::DoSunAndMoon() {
   SunOffset *= CDraw::GetFarClipZ() * SUN_DIST_FARCLIP_MULT;
   SunOffset += TheCamera.GetPosition();
 
+  // PS2 Visuals (#5791): the sun stays at the far clip, but is as big on screen
+  // as the PS2's at its own far clip. The PS2's is shorter, 450 m over Los
+  // Santos from its extra time cycle boxes (CTimeCycle::m_fPS2FarClipRatio),
+  // and with the Draw Distance this far clip can be longer still, so its sun
+  // and halo were larger than PC's (1.8 times at 18:00 in Grove Street)
+  float sunSizeScale = 1.0f;
+  if (GetPS2Visuals()) {
+    const float ps2FarClip =
+        CTimeCycle::GetFarClip() * CTimeCycle::m_fPS2FarClipRatio;
+    if (ps2FarClip > 0.0f)
+      sunSizeScale = CDraw::GetFarClipZ() / ps2FarClip;
+  }
+
   if (CGame::CanSeeOutSideFromCurrArea()) {
     if (CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue].z > -0.1f) {
       RegisterCorona(
           SPECIALCORONA_SUNCORE, nullptr, CTimeCycle::GetSunCoreRed(),
           CTimeCycle::GetSunCoreGreen(), CTimeCycle::GetSunCoreBlue(), 255,
-          SunOffset, CTimeCycle::GetSunSize() * SUN_CORE_SIZE_MULT,
+          SunOffset,
+          CTimeCycle::GetSunSize() * SUN_CORE_SIZE_MULT * sunSizeScale,
           SUN_CORONA_RANGE, CORONATYPE_SHINYSTAR, FLARETYPE_NONE, CORREFL_NONE,
           LOSCHECK_OFF, TRAIL_OFF, 0.0f, false, CORONA_DEFAULT_PULL_TOWARDS_CAM,
           false, CORONA_DEFAULT_FADE_SPEED, false, false);
@@ -1114,7 +1128,8 @@ void CCoronas::DoSunAndMoon() {
         RegisterCorona(
             SPECIALCORONA_SUNCORONA, nullptr, CTimeCycle::GetSunCoronaRed(),
             CTimeCycle::GetSunCoronaGreen(), CTimeCycle::GetSunCoronaBlue(),
-            255, SunOffset, CTimeCycle::GetSunSize() * SUN_CORONA_SIZE_MULT,
+            255, SunOffset,
+            CTimeCycle::GetSunSize() * SUN_CORONA_SIZE_MULT * sunSizeScale,
             SUN_CORONA_RANGE, CORONATYPE_SHINYSTAR, FLARETYPE_SUN, CORREFL_NONE,
             LOSCHECK_ON, TRAIL_OFF, 0.0f, false,
             CORONA_DEFAULT_PULL_TOWARDS_CAM, false, CORONA_DEFAULT_FADE_SPEED,
