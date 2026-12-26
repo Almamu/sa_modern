@@ -10,6 +10,7 @@
 #include "Pipes/MBR/CustomPipelinesCommon.h"
 #include "RwStuff/MemoryMgr.h"
 #include "RwStuff/PipelinePlugin.h"
+#include "driver/sky2/skygeomread.h" // #5949
 #include "plugin/matfx/effectPipes.h"
 #include <math.h>
 #include <string.h>
@@ -237,6 +238,30 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(
     RwStream *pStream, RwInt32 len, void *pData, RwInt32 offset, RwInt32 size) {
   RpGeometry *pGeom = (RpGeometry *)pData;
   CDNGeomExtension *pGeomExtension = DNGEOMEXTENSION(pGeom);
+
+  // #5949: a PS2 geometry (the player's own PS2 gta3.img) got its night
+  // colours with its native data; the PS2's chunk is skipped
+  if (_rpSkyGeometryIsDecoded(pGeom)) {
+    RwRGBA *pNight = _rpSkyGeometryTakeNightColours(pGeom);
+
+    if (!RwStreamSkip(pStream, len))
+      pStream = nullptr;
+    if (pNight != nullptr) {
+      const int32 count = pGeom->numVertices;
+
+      pGeomExtension->m_pNightColTable =
+          (RwRGBA *)CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0);
+      pGeomExtension->m_pDayColTable =
+          (RwRGBA *)CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0);
+      pGeomExtension->m_fCurrentDNValue = 1.0f;
+      memcpy(pGeomExtension->m_pNightColTable, pNight, count * sizeof(RwRGBA));
+      if (pGeom->preLitLum != nullptr)
+        memcpy(pGeomExtension->m_pDayColTable, pGeom->preLitLum,
+               count * sizeof(RwRGBA));
+      RwFree(pNight);
+    }
+    return pStream;
+  }
 
   uint32 trash;
   RwStreamRead(pStream, &trash, sizeof(uint32));

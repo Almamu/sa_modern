@@ -108,6 +108,9 @@
     <ClCompile Include="..\..\src\RenderWare\driver\common\ssematml.c">
       <Filter>src\RenderWare\driver\common</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\RenderWare\driver\sky2\skygeomread.c">
+      <Filter>src\RenderWare\driver\sky2</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\RenderWare\driver\sky2\skyrasdecode.c">
       <Filter>src\RenderWare\driver\sky2</Filter>
     </ClCompile>
@@ -415,6 +418,9 @@
     </ClInclude>
     <ClInclude Include="..\..\src\RenderWare\driver\common\x86matvc.h">
       <Filter>src\RenderWare\driver\common</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\RenderWare\driver\sky2\skygeomread.h">
+      <Filter>src\RenderWare\driver\sky2</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\RenderWare\driver\sky2\skytexread.h">
       <Filter>src\RenderWare\driver\sky2</Filter>
