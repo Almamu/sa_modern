@@ -205,7 +205,9 @@ jobs:
       - name: The save round trip
         if: ${{ !matrix.cross }}
         timeout-minutes: 5
-        run: python3 tools/save-roundtrip.py codec build/linux/gta_sa
+        run: |
+          python3 tools/save-roundtrip.py codec build/linux/gta_sa
+          python3 tools/save-roundtrip.py codec build/linux/gta_sa --ps2  # #5949: as the PS2 asset set reads and writes it
 
       - name: A start with no game files
         if: ${{ !matrix.cross }}

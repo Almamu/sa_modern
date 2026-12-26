@@ -1,5 +1,6 @@
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (850620-8506c0, #383)
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../Audio/AERadioTrackManager.h"
 #include "../Buildings/IplStore.h"
 #include "../Control/cheat.h"
@@ -34,6 +35,7 @@
 #include "../Text/text.h"
 #include "../Vehicles/cargen.h"
 #include "GenericGameStorage.h"
+#include "SaveTranslation.h"
 #include "pcsave.h"
 #include <new>
 #include <stdio.h>
@@ -79,6 +81,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     return false;
 
   ms_CheckSum = 0;
+  SaveTranslation::BeginSave(); // #5949: the PS2 asset set's saves
 
   for (int32 block = 0; block < BLOCK_NUMBLOCKS; block++) {
     if (!SaveDataToWorkBuffer(ms_BlockTagName, SAVE_BLOCK_TAG_LENGTH)) {
@@ -90,6 +93,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     switch (block) {
     case BLOCK_SIMPLE_VARIABLES:
       simpleVars.Construct();
+      SaveTranslation::Stamp(&simpleVars, sizeof(simpleVars)); // #5949
       ms_bFailed = !SaveDataToWorkBuffer(&simpleVars, sizeof(simpleVars));
       break;
     case BLOCK_SCRIPTS:
@@ -179,11 +183,25 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     }
   }
 
+  // #5949: with the PS2 asset set, the record of what PC's form left out goes
+  // at the padding's end, right before the checksum (SaveTranslation.h); PC's
+  // exe and builds with PC's files read no further than the last block
+  std::vector<uint8_t> extension = SaveTranslation::EndSave();
+  int32 paddingEnd = SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE;
+  if ((int32)(ms_FilePos + ms_WorkBufferPos) + (int32)extension.size() >
+      paddingEnd) {
+    if (!extension.empty())
+      PortLogWarn("saves: the PS2 map's record (%d bytes) doesn't fit the "
+                  "save's padding, and isn't kept (#5949)\n",
+                  (int)extension.size());
+    extension.clear();
+  }
+  paddingEnd -= (int32)extension.size();
+
   // PC pads a save to SAVE_FILE_SIZE, writing out whole work buffers until the
   // rest fits in this one
-  while (ms_FilePos + ms_WorkBufferPos < SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE) {
-    int diff =
-        SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE - (ms_FilePos + ms_WorkBufferPos);
+  while ((int32)(ms_FilePos + ms_WorkBufferPos) < paddingEnd) {
+    int diff = paddingEnd - (int32)(ms_FilePos + ms_WorkBufferPos);
     if (ms_WorkBufferPos + diff >= SAVE_WORK_BUFFER_SIZE) {
       ms_WorkBufferPos = SAVE_WORK_BUFFER_SIZE;
       if (!SaveWorkBuffer(false)) {
@@ -195,6 +213,13 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
       ms_WorkBufferPos += diff;
       break;
     }
+  }
+
+  if (!extension.empty() &&
+      !SaveDataToWorkBuffer(extension.data(), (int32)extension.size())) {
+    CloseFile();
+    FinishSaveFile(false, ms_ValidSaveName);
+    return false;
   }
 
   if (!SaveWorkBuffer(true)) {
@@ -229,6 +254,10 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
 
   if (!OpenFileForReading(nullptr, 0))
     return false;
+
+  // #5949: with the PS2 asset set, the record the save kept, if it has one
+  SaveTranslation::BeginLoad(ms_LoadFileName,
+                             sizeof(CSimpleVariablesSaveStructure));
 
   ms_bLoading = true;
 
@@ -354,6 +383,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
   }
 
   ms_bLoading = false;
+  SaveTranslation::EndLoad(); // #5949
 
   if (!CloseFile())
     return false;

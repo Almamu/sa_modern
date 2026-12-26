@@ -22,6 +22,10 @@ player's PC files may have been overwritten by the disc's, so the game takes PC'
 - `streams <text IPL> <buildings 0/1> <dummies 0/1>`: whether a text IPL's streamed IPLs have buildings and dummies, from
   the images: the part --check can't rebuild with no game files, so it's taken from the file as it is.
 
+**tests/saves/ps2-map.txt** (disc): the PS2's model names and ids of default.dat's IDEs, of DATA/MAPS/GENERIC and every
+id under 2000 (the pickups' and the generic objects' models: weapons, the collectables), and its IPL slots: the PS2 side of the save translation's test with no game
+files (tools/save-roundtrip.py codec --ps2).
+
 **src/Game/Core/PS2DiscFiles.h**: the disc's files the asset set checks, as SHA-1s (no content): gta_int.img's signature
 (size, entries, directory) and each map file gta.dat names, with whether PC 1.0's has other bytes.
 """
@@ -37,6 +41,7 @@ SOURCES = os.path.join(ROOT, "datafiles", "sources")
 BASE_COMMIT = os.path.join(ROOT, "datafiles", "base-commit")
 PC_MAP = os.path.join(ROOT, "assets", "data", "pc-map.txt")
 DISC_FILES = os.path.join(ROOT, "src", "Game", "Core", "PS2DiscFiles.h")
+PS2_TEST_MAP = os.path.join(ROOT, "tests", "saves", "ps2-map.txt")
 # the map files the asset set keeps as PC's (PS2Assets.cpp's kKeptMapFiles)
 KEPT = {"OCCLUSF.IPL", "OCCLUVEG.IPL", "OCCLULA.IPL", "OCCLUINT.IPL", "OCCLU.IPL", "TUNNELS.IPL", "AUDIOZON.IPL",
         "SEABED.IPL"}
@@ -285,6 +290,36 @@ def write_disc(disc):
         data = open(find(disc, *path.split("/")), "rb").read()
         pc = base.read(path)
         files.append((path.replace("/", "\\\\"), sha1(data), int(pc is None or pc != data), 1))
+    # the save translation's test table: the PS2's default and generic models, its IPL slots
+    out_map = ["# the PS2 disc's default.dat and generic models and its IPL slots (names and ids only): the save",
+               "# translation's test (tools/save-roundtrip.py codec --ps2). Written by tools/ps2-tables.py disc."]
+    def wanted(ide):
+        path = ide.replace("\\", "/").upper()
+        return not path.startswith("DATA/MAPS/") or path.startswith("DATA/MAPS/GENERIC/")
+    ides = dat_lines(base, "data/default.dat", "IDE") + dat_lines(base, "data/gta.dat", "IDE")
+    seen = {}
+    for ide in ides:
+        section = None
+        for line in lines(open(find(disc, *ide.replace("\\", "/").split("/")), "rb").read()):
+            if section is None:
+                section = line[:4]
+                continue
+            if line.startswith("end"):
+                section = None
+                continue
+            fields = line.split()
+            if section in ("objs", "tobj", "anim", "weap", "hier", "cars", "peds") and fields[0].isdigit() and (
+                    wanted(ide) or int(fields[0]) < 2000):
+                seen.setdefault(int(fields[0]), fields[1])
+    out_map += [f"model {i} {seen[i]} -" for i in sorted(seen)]
+    slots = ["generic"]
+    for image in ("GTA3.IMG", "GTA_INT.IMG"):
+        for name, _, _ in img_entries(find(disc, "MODELS", image)):
+            if name.lower().endswith(".ipl") and name[:-4].lower() not in (x.lower() for x in slots):
+                slots.append(name[:-4])
+    out_map += [f"ipl {i} {name}" for i, name in enumerate(slots)]
+    with open(PS2_TEST_MAP, "w", newline="\n") as f:
+        f.write("\n".join(out_map) + "\n")
     to_c = lambda h: ", ".join(f"0x{h[i:i + 2]}" for i in range(0, 40, 2))
     out = ["#pragma once", "",
            "// #5949: the PS2 disc's files (PAL SLES-52541 v1.03) that the asset set checks, by their SHA-1s only.",

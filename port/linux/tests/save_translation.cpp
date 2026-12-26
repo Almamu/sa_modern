@@ -35,7 +35,8 @@ int main() {
   CHECK(t.ModelToPc(409) == 409 && t.ModelFromPc(409) == 409);
   CHECK(t.ModelToPc(6770) == -1);    // left out of PC's form
   CHECK(t.ModelFromPc(17971) == -1); // skipped in a PS2 game
-  CHECK(t.ModelToPc(-1) == -1 && t.ModelToPc(99999) == -1);
+  // a number neither set names is left as it is
+  CHECK(t.ModelToPc(-1) == -1 && t.ModelToPc(99999) == 99999);
   // every name both have goes there and back
   CHECK(t.ModelFromPc(t.ModelToPc(15022)) == 15022);
 

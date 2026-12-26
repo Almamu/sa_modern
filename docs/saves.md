@@ -136,6 +136,40 @@ but not pass it, and a save made during one crashes the game that loads it. More
 hook (`$GTASA_SCENE`, `$GTASA_SAVE_SLOT`, `$GTASA_SAVE_STATE`; docs/linux-port.md, the scene hook), put them in
 `tests/saves/` and write both expectations from main's build (`codec --write`, `full --write`).
 
+## The PS2 asset set (#5949)
+
+With the player's own PS2 files in the game's folder ([ps2-files.md](ps2-files.md)), the map's model ids, IPL slots
+and the text IPLs' buildings and dummies are the PS2's, which aren't PC's numbers. The save stays PC's form on disk:
+`src/Game/SaveLoad/SaveTranslation.cpp` turns each value into PC's as it's written and back as it's read. Its tables are
+in `SaveTranslationCore.{h,cpp}`:
+
+- **Models** by name: PC's from `assets/data/pc-map.txt` (shipped as `data/pc-map.txt`), the running game's from its
+  own IDEs. A number neither set names stays as it is.
+- **IPL slots** by name.
+- **Buildings and dummies** of the text IPLs by their model and position, PC's from pc-map.txt at the pool indices PC's
+  LoadLevel gives them. Checked against PC's own pools: all 9,268 match.
+- **Streaming resources:** models and IPLs as above; nodes, car recordings and the script's as they are. Texture
+  dictionaries, collision files and animation blocks have no equal.
+
+What's translated: POOLS' mission objects, PICKUPS' models, SCRIPTS' object brains, building swaps and invisible
+entities, STREAMING, IPLS. The other blocks hold nothing of the map that differs between the sets:
+- the entry exits, garages, text-IPL car generators, tags and zones are the same in both, in the same order;
+- the vehicles', peds' and weapons' ids are the same.
+
+**What PC's map has no equal for** is left out of PC's form and noted in the output. It's kept in a record at the end
+of the padding, right before the checksum. The record is entries (block, kind, a 16-bit size, the slot, the data), then
+their size, a stamp and the tag `PS2X`. The stamp is the CRC-32 of the save's SIMPLE_VARIABLES structure, which holds
+the time of the save: a save written again by any other build leaves a record that no longer fits, and it's ignored.
+PC's exe, main's build and a game with PC's files don't read past the last block.
+
+**Checked:**
+- `codec --ps2`, in CI on every platform: PC's form turned into the PS2's and back gives main's bytes.
+- `full` on a game folder with the PS2's files: every reference save loads, and its blocks are main's but STREAMING
+  (what's loaded follows the files).
+- A save made that way loads with PC's files and in main's build: saved again, its blocks are what a PC save gives
+  through the same two cycles, but STREAMING.
+- Loaded again with the PS2's files, its record comes back whole, and STREAMING is the first save's.
+
 ## Changing the format on purpose
 
 A failing check is a broken save: put the structure or the code back. The format changes only with a decision to
