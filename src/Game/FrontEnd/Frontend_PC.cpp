@@ -3080,7 +3080,11 @@ void CMenuManager::DrawControllerBound(uint16 StartingYPos,
         if (!bOppositeScreen)
           CFont::PrintString(x_pos, CurrentYPos, TheText.Get("FEC_CMP"));
       } else if (NumOfOptionsFoundWithOrder == 0) {
-        MenuIsAbleToQuit = false;
+        // the second player's pad has the moves on its sticks, unbound as
+        // PC's joypad defaults leave them, and no keys to fall back on
+        // (#5954): his page can be left with them unbound
+        if (CPlayerPads::MenuPlayer() != 1)
+          MenuIsAbleToQuit = false;
 
         if (ListSelection != OptionProcessing) {
           CFont::SetColor(CRGBA(200, 50, 50, 255));
