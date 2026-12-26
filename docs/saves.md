@@ -136,6 +136,21 @@ but not pass it, and a save made during one crashes the game that loads it. More
 hook (`$GTASA_SCENE`, `$GTASA_SAVE_SLOT`, `$GTASA_SAVE_STATE`; docs/linux-port.md, the scene hook), put them in
 `tests/saves/` and write both expectations from main's build (`codec --write`, `full --write`).
 
+## The scripts' positions (#5954)
+
+The SCRIPTS block holds each running main-section script's position (its PC, its GOSUB returns and a positive cutscene
+skip) as an offset into main.scm. main.scm's code starts after its header, and the header's mission table has 4 bytes a
+mission, so a main.scm with more missions than 1.0's 135 (sa_scm_sources' two-player games add 16) moves all of its code.
+Saves keep 1.0's layout: `CTheScripts::FindMainScriptCodeDelta` (script.cpp) finds the loaded main.scm's code start by
+following its header's six jumps, and Save and Load (savegame_overlay.cpp) shift every main-section offset (from 1.0's
+code start, 0xdaa8, up to `SIZE_MAIN_SCRIPT`) by the difference. With 1.0's main.scm the difference is 0 and nothing
+changes. The globals, the header and the mission area at `SIZE_MAIN_SCRIPT` don't move. The block's `MainScriptSize` and
+`NumberOfMissionScripts` stay the loaded file's: no build reads them back. So a save from PC 1.0 or any build loads with
+the new scripts, and a save made with them loads in builds without the shift that have their own (1.0-layout) scripts.
+The original exe running the new main.scm doesn't shift, so it can't load older saves; the release's
+`data/script/README.txt` says so. sa_scm_sources' `tools/check-saves.py` keeps any script change to that one kind of
+growth: missions appended and code appended at the main section's end, nothing else moved.
+
 ## Changing the format on purpose
 
 A failing check is a broken save: put the structure or the code back. The format changes only with a decision to
