@@ -21,5 +21,9 @@ export can't be loaded it falls back to `D3DXAssembleShader`. On the same laptop
 `C:\Windows\System32\d3dcompiler_47.dll` returned `S_OK` for the test `vs_2_x`, `vs_2_0` and `vs_1_1` shaders
 and `IDirect3DDevice9::CreateVertexShader` accepted the bytecode. No new DLL is needed beside the exe.
 
-**Next:** build with the CI `verify` workflow, install the Windows x64 artifact in the test game folder and
-check CJ, peds and cutscenes on Direct3D 9.
+**Checked:** the CI `verify` workflow built the branch (Windows x64 and x86, format, static analysis, gates).
+The Windows x64 artifact (`7fb53dab5`) was installed in the test game folder and run on Direct3D 9 at 800x600
+windowed on the same laptop: the new game's intro cutscene drew CJ, Sweet, Ryder and the peds outside the car
+correctly, with their skins textured and no longer invisible, stacked, floating or colour-changing. The
+Windows x64 and x86 builds and `gates` passed; both macOS jobs timed out on GitHub's runners (not related to
+this Windows-only file).
