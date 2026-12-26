@@ -117,11 +117,14 @@ std::string Join(const std::string &folder, const char *name) {
   return path;
 }
 
+// the files are opened through CFileMgr, whose fopen is the port's (any case,
+// either separator); <cstdio>, which <string> brings, takes the port's rename
+// of fopen away from this file
 bool Exists(const std::string &path) {
-  FILE *file = fopen(path.c_str(), "rb");
-  if (file == nullptr)
+  s_native file = CFileMgr::OpenFile(path.c_str(), "rb");
+  if (file <= 0)
     return false;
-  fclose(file);
+  CFileMgr::CloseFile(file);
   return true;
 }
 
@@ -162,25 +165,24 @@ bool PS2DiscIsReady() {
 
 bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
                     const uint8_t sha1[20]) {
-  FILE *file = fopen(pFile, "rb");
-  if (file == nullptr)
+  s_native file = CFileMgr::OpenFile(pFile, "rb");
+  if (file <= 0)
     return false;
-  fseek(file, 0, SEEK_END);
-  long fileSize = ftell(file);
-  fseek(file, 0, SEEK_SET);
   uint8_t header[kImgHeaderSize];
   uint32_t count = 0;
-  bool same = fileSize == size &&
-              fread(header, 1, sizeof(header), file) == sizeof(header);
+  bool same = CFileMgr::GetTotalSize(file) == size &&
+              CFileMgr::Read(file, (char *)header, sizeof(header)) ==
+                  (int32)sizeof(header);
   if (same)
     memcpy(&count, header + 4, sizeof(count));
   if (!same || memcmp(header, "VER2", 4) != 0 || count != entries) {
-    fclose(file);
+    CFileMgr::CloseFile(file);
     return false;
   }
   std::vector<uint8_t> directory(entries * kImgEntrySize);
-  same = fread(directory.data(), 1, directory.size(), file) == directory.size();
-  fclose(file);
+  same = CFileMgr::Read(file, (char *)directory.data(),
+                        (int32)directory.size()) == (int32)directory.size();
+  CFileMgr::CloseFile(file);
   Sha1 hash;
   hash.Add(header, sizeof(header));
   hash.Add(directory.data(), directory.size());
@@ -190,21 +192,20 @@ bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
 }
 
 bool PS2DiscFileSha1(const char *pFile, uint8_t digest[20]) {
-  FILE *file = fopen(pFile, "rb");
-  if (file == nullptr)
+  s_native file = CFileMgr::OpenFile(pFile, "rb");
+  if (file <= 0)
     return false;
   Sha1 hash;
-  uint8_t block[16384];
+  static uint8_t block[16384];
   for (;;) {
-    size_t got = fread(block, 1, sizeof(block), file);
-    hash.Add(block, got);
-    if (got < sizeof(block))
-      break; // the end, or an error (ferror below)
+    int32 got = CFileMgr::Read(file, (char *)block, sizeof(block));
+    if (got <= 0)
+      break;
+    hash.Add(block, (size_t)got);
+    if (got < (int32)sizeof(block))
+      break;
   }
-  bool failed = ferror(file) != 0;
-  fclose(file);
-  if (failed)
-    return false;
+  CFileMgr::CloseFile(file);
   hash.Finish(digest);
   return true;
 }
