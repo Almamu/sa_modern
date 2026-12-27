@@ -1173,9 +1173,20 @@ void CPlane::PreRender() {
   // PS2 Visuals (#5791): the PS2's crossfade from the still propeller to the
   // blurred disc with the engine's speed, the disc at most 150 (gtasa-ps2-
   // matching Planes.cpp, CPlane::PreRender), where PC keeps the propeller whole
-  // and the disc hidden. Only where the disc's texture has alpha
-  // (ComponentAtomicHasTextureAlpha)
-  const bool8 bPropBlurPS2 = GetPS2Visuals();
+  // and the disc hidden. Only where every disc's texture has alpha
+  // (ComponentAtomicHasTextureAlpha). The PS2 fades every still propeller
+  // whether or not its pair has a disc: the Skimmer has static_prop and
+  // moving_prop2, one of each pair
+  bool8 bPropBlurPS2 = GetPS2Visuals();
+  for (int32 nComp : {(int32)PLANE_MOVING_PROP, (int32)PLANE_MOVING_PROP2}) {
+    if (bPropBlurPS2 && m_aCarNodes[nComp]) {
+      pRotorAtomic = nullptr;
+      RwFrameForAllObjects(m_aCarNodes[nComp], GetCurrentAtomicObjectCB,
+                           ppAtomicData);
+      if (pRotorAtomic && !ComponentAtomicHasTextureAlpha(pRotorAtomic))
+        bPropBlurPS2 = false;
+    }
+  }
   const int32 alphaPS2 =
       (int32)(255.0f * (1.0f - MIN(1.0f, 2.0f * m_fEngineSpeed / (PI / 8.0f))));
 
@@ -1183,16 +1194,8 @@ void CPlane::PreRender() {
   int32 nCompMoving = PLANE_MOVING_PROP;
   float fRotationDirn = 1.0f;
   while (true) {
-    int32 staticAlpha = alpha, movingAlpha = 0;
-    if (bPropBlurPS2 && m_aCarNodes[nCompMoving]) {
-      pRotorAtomic = nullptr;
-      RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB,
-                           ppAtomicData);
-      if (pRotorAtomic && ComponentAtomicHasTextureAlpha(pRotorAtomic)) {
-        staticAlpha = alphaPS2;
-        movingAlpha = MAX(0, 150 - alphaPS2);
-      }
-    }
+    const int32 staticAlpha = bPropBlurPS2 ? alphaPS2 : alpha;
+    const int32 movingAlpha = bPropBlurPS2 ? MAX(0, 150 - alphaPS2) : 0;
 
     if (m_aCarNodes[nCompStatic]) {
       SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y,

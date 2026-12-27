@@ -81,3 +81,7 @@ where the PS2 is cut down by its hardware.
   - the Police Maverick at 0.12 now matches PCSX2's blades, and the Dodo's propeller matches at each speed;
   - at 0.22 the disc shows where it didn't before. It's still a little fainter than PCSX2's, and the rotor's angle
     differs between the two.
+- **The Skimmer:** the PS2 fades every still propeller whether or not its pair has a disc. The Skimmer has
+  `static_prop` and `moving_prop2`, one of each pair, so its propeller stayed whole while the disc faded in. The check
+  for the disc's alpha now covers the whole plane: either every disc has alpha and every pair crossfades, or PC's
+  look is kept.
