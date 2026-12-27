@@ -16,7 +16,10 @@ The PC game on macOS (Apple Silicon and Intel), as a `.app`, next to the Linux p
   the record. Work on macOS started again on 2026-12-04 (user), after the Linux port.
 - **Libraries from Homebrew, bundled into the `.app`:** SDL2 (Homebrew's `sdl2`, which is now sdl2-compat on SDL3),
   OpenAL Soft (EFX), FFmpeg, libvorbis/libogg. They're copied into
-  `Contents/Frameworks` at build time, so players install nothing.
+  `Contents/Frameworks` at build time, so players install nothing. Homebrew has no Intel bottles any more (Intel macOS
+  is its Tier 3 since September 2026), so the x86_64 build takes the same libraries from
+  `port/macos/tools/build-deps.sh`, which builds them from the upstream tarballs Homebrew's formulas name
+  ([CI](#ci)).
 
 ### ANGLE
 
@@ -376,14 +379,30 @@ These were run on the user's Mac (M4 Pro, macOS 27.2.1) without opening a window
 
 ## CI
 
+**The x86_64 libraries (2026-12-27).** From 2026-12-11 every `build (x86_64)` failed at the 12-minute timeout of its
+Homebrew step: Homebrew stopped building bottles for Intel macOS (its warning: Tier 3 since September 2026), so
+`brew install` planned 23 source builds (the runner's own cmake and pkgconf upgraded, FFmpeg's GPL encoders, python)
+and was still bootstrapping cmake when the step ended. `port/macos/tools/build-deps.sh` now builds the libraries on
+that runner from source, at Homebrew's versions and from the tarballs its formulas name, each checked by sha256:
+SDL3 with sdl2-compat, OpenAL Soft, libogg, libvorbis, FFmpeg (LGPL: every native decoder, demuxer and parser, no
+encoders, muxers, filters, devices or network; avformat, avcodec, avutil, swscale and swresample), shaderc (with
+glslang, SPIRV-Tools and SPIRV-Headers at its DEPS revisions) and SPIRV-Cross, into `~/gtasa-macos-deps`, with
+absolute install names as Homebrew's, so `bundle-dylibs.py` bundles them the same way. The folder is cached
+(`actions/cache`, keyed on the runner, the architecture and the script's hash): a run builds it only on a miss and
+saves it at once. A pull request's cache is visible to that pull request only, so `macos-port.yml` also runs on a push
+to main that changes the script (or the workflow), which saves it in main's scope for every pull request. arm64 stays
+on Homebrew's bottles; its hang guard now kills brew's whole process group after 5 minutes (a plain `alarm` on brew
+didn't stop it: try 1 of the failed runs went on past 5 minutes and the step's own timeout ended it).
+
 `.github/workflows/macos-port.yml` (#4664): on pull requests that touch `port/**`, `src/**`, `thirdparty/**` or the
 workflow, and by hand (`workflow_dispatch`). It was manual only while macOS waited (2026-12-01 to 2026-12-04). It's separate from `verify.yml`, whose `gates` stays the one required check. No secrets, no
 game files and no SDK: RenderWare's headers are `src/RenderWare/include`'s ([renderware-headers.md](renderware-headers.md)).
 
 - `build (arm64)` on `macos-15` (GitHub has retired `macos-14`: a job on it is refused as "not supported") and
-  `build (x86_64)` on `macos-15-intel`: Homebrew's libraries, configure, build, the `.app`'s layout, load commands and
+  `build (x86_64)` on `macos-15-intel`: the libraries (Homebrew's on arm64; on x86_64 build-deps.sh's, above),
+  configure, build, the `.app`'s layout, load commands and
   signature. Then a **start with no game files**, first with Homebrew there (dyld's list of what it loads printed),
-  then with Homebrew's Cellar moved away, so only bundled libraries can load. `start-check.sh` runs it in a scratch `HOME` six ways (no data folder,
+  then with Homebrew's Cellar (and on x86_64 build-deps.sh's folder) moved away, so only bundled libraries can load. `start-check.sh` runs it in a scratch `HOME` six ways (no data folder,
   `--data` empty, `--data` missing, `$GTASA_DATA` empty, and from `/` with the chooser's test pick an empty folder or
   with no chooser): each must exit with status 1 and the data-folder message,
   and the user folder must have been made. Each start is limited to 60 s. The first run's start hung with no output until it was cancelled:
