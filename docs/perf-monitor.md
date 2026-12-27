@@ -39,7 +39,9 @@ $env:GTASA_PERF_OVERLAY = "1"      # in-game panel (optional)
   render/texture-stage/sampler sets, texture binds, vertex/pixel shader binds,
   shader constant uploads, transforms, stream sources, index buffers, vertex
   declarations, FVF sets, render-target/depth-stencil switches and clears.
-  Cull counters are wired for the culling work that follows.
+  `culled_meshes` counts per-mesh frustum culls in the D3D9 world-sector/atomic
+  renderers and `culled_entities` counts large entity boxes culled in
+  `CEntity::GetIsOnScreen`; both are per-frame averages in each sample.
 - Context: resolution, render scale, renderer name on Windows, game state,
   menu/cutscene/area flags, working set and private memory (Windows/Linux).
 - `event` lines record game/menu/cutscene/area state changes and explicit
