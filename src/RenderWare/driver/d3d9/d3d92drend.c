@@ -1,3 +1,4 @@
+#include "../../../Game/Core/PerfMonitor.h" /* experimental/more-performance */
 #include "../common/barwtyp.h"
 #include "d3d9rendst.h"
 
@@ -212,6 +213,9 @@ RwBool _rwD3D9Im2DRenderLine(RwIm2DVertex *verts, RwInt32 numVerts,
 
     rxD3D9Im2DRenderFlush();
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountDraw(1, 2, 0, 0, 0);
+    }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, D3DPT_LINELIST,
                                         CurrentBaseIndex, 1);
 
@@ -311,6 +315,9 @@ RwBool _rwD3D9Im2DRenderTriangle(RwIm2DVertex *verts, RwInt32 numVerts,
 
     rxD3D9Im2DRenderFlush();
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountDraw(1, 3, 0, 0, 0);
+    }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, D3DPT_TRIANGLELIST,
                                         CurrentBaseIndex, 1);
 
@@ -405,6 +412,9 @@ RwBool _rwD3D9Im2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *verts,
 
     rxD3D9Im2DRenderFlush();
 
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountDraw(primCount, numVerts, 0, 0, 0);
+    }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,
                                         _RwD3D9PrimConvTable[primType],
                                         CurrentBaseIndex, primCount);
@@ -508,6 +518,9 @@ RwBool _rwD3D9Im2DRenderIndexedPrimitive(RwPrimitiveType primType,
 
       rxD3D9Im2DRenderFlush();
 
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountDraw(primCount, numIndices, 0, 0, 0);
+      }
       hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,
                                           _RwD3D9PrimConvTable[primType],
                                           CurrentBaseIndex, primCount);
@@ -585,6 +598,9 @@ RwBool _rwD3D9Im2DRenderIndexedPrimitive(RwPrimitiveType primType,
 
           _rwD3D9SetIndices(IndexBuffer2D);
 
+          if (PerfMonitorEnabled) {
+            PerfMonitorCountDraw(primCount, numVerts, primCount * 3, 1, 0);
+          }
           hr = IDirect3DDevice9_DrawIndexedPrimitive(
               _RwD3DDevice, _RwD3D9PrimConvTable[primType], CurrentBaseIndex, 0,
               numVerts, IB2DOffset, primCount);

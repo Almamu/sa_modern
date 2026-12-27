@@ -3,6 +3,7 @@
 #include "d3d9rendst.h"
 #include <d3d9.h>
 
+#include "../../../Game/Core/PerfMonitor.h" /* experimental/more-performance */
 #include <string.h>
 
 /* The numbers left in this file are the Im3D vertex declarations' slots:
@@ -384,6 +385,9 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
           _rwD3D9RenderStateFlushCache();
 
+          if (PerfMonitorEnabled) {
+            PerfMonitorCountDraw(primCount, numVertices, 0, 0, 0);
+          }
           hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                               CurrentBaseIndex3D, primCount);
         }
@@ -451,6 +455,9 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
             _rwD3D9RenderStateFlushCache();
 
+            if (PerfMonitorEnabled) {
+              PerfMonitorCountDraw(primCount, numVertices, primCount * 3, 1, 0);
+            }
             hr = IDirect3DDevice9_DrawIndexedPrimitive(
                 _RwD3DDevice, primType, CurrentBaseIndex3D, 0, numVertices,
                 IB3DOffset, primCount);
@@ -517,6 +524,9 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
         _rwD3D9RenderStateFlushCache();
 
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountDraw(primCount, numVertices, 0, 0, 0);
+        }
         hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                             CurrentBaseIndex3D, primCount);
 

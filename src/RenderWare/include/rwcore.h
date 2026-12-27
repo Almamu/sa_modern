@@ -5,6 +5,7 @@
 #ifndef RWCORE_H
 #define RWCORE_H
 
+#include "../../Game/Core/PerfMonitor.h" /* experimental/more-performance */
 #include "rwplcore.h"
 
 /* the D3D9 driver's limits */
@@ -148,6 +149,9 @@
     if (_rwD3D9LastFVFUsed != (_fvf)) {                                        \
       _rwD3D9LastFVFUsed = (_fvf);                                             \
       _rwD3D9LastVertexDeclarationUsed = (void *)(uintptr_t)0xffffffff;        \
+      if (PerfMonitorEnabled) {                                                \
+        PerfMonitorCountState(PERF_STATE_FVF);                                 \
+      }                                                                        \
       IDirect3DDevice9_SetFVF(_RwD3DDevice, (_fvf));                           \
     }                                                                          \
   }                                                                            \
@@ -157,6 +161,9 @@
     if (_rwD3D9LastVertexDeclarationUsed != (void *)(_vertexDeclaration)) {    \
       _rwD3D9LastVertexDeclarationUsed = (void *)(_vertexDeclaration);         \
       _rwD3D9LastFVFUsed = 0xffffffff;                                         \
+      if (PerfMonitorEnabled) {                                                \
+        PerfMonitorCountState(PERF_STATE_DECLARATION);                         \
+      }                                                                        \
       IDirect3DDevice9_SetVertexDeclaration(                                   \
           _RwD3DDevice, (LPDIRECT3DVERTEXDECLARATION9)(_vertexDeclaration));   \
     }                                                                          \
@@ -166,6 +173,9 @@
   MACRO_START {                                                                \
     if (_rwD3D9LastVertexShaderUsed != (void *)(_shader)) {                    \
       _rwD3D9LastVertexShaderUsed = (void *)(_shader);                         \
+      if (PerfMonitorEnabled) {                                                \
+        PerfMonitorCountState(PERF_STATE_VERTEX_SHADER);                       \
+      }                                                                        \
       IDirect3DDevice9_SetVertexShader(_RwD3DDevice,                           \
                                        (LPDIRECT3DVERTEXSHADER9)(_shader));    \
     }                                                                          \
@@ -175,6 +185,9 @@
   MACRO_START {                                                                \
     if (_rwD3D9LastPixelShaderUsed != (void *)(_shader)) {                     \
       _rwD3D9LastPixelShaderUsed = (void *)(_shader);                          \
+      if (PerfMonitorEnabled) {                                                \
+        PerfMonitorCountState(PERF_STATE_PIXEL_SHADER);                        \
+      }                                                                        \
       IDirect3DDevice9_SetPixelShader(_RwD3DDevice,                            \
                                       (LPDIRECT3DPIXELSHADER9)(_shader));      \
     }                                                                          \
@@ -184,6 +197,9 @@
   MACRO_START {                                                                \
     if (_rwD3D9LastIndexBufferUsed != (void *)(_indexBuffer)) {                \
       _rwD3D9LastIndexBufferUsed = (void *)(_indexBuffer);                     \
+      if (PerfMonitorEnabled) {                                                \
+        PerfMonitorCountState(PERF_STATE_INDICES);                             \
+      }                                                                        \
       IDirect3DDevice9_SetIndices(_RwD3DDevice,                                \
                                   (LPDIRECT3DINDEXBUFFER9)(_indexBuffer));     \
     }                                                                          \
@@ -191,19 +207,35 @@
   MACRO_STOP
 #define RwD3D9SetVertexShaderConstant(_registerAddress, _constantData,         \
                                       _constantCount)                          \
-  IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, (_registerAddress),  \
-                                            (const float *)(_constantData),    \
-                                            (_constantCount))
+  MACRO_START {                                                                \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountState(PERF_STATE_VS_CONST);                              \
+    }                                                                          \
+    IDirect3DDevice9_SetVertexShaderConstantF(                                 \
+        _RwD3DDevice, (_registerAddress), (const float *)(_constantData),      \
+        (_constantCount));                                                     \
+  }                                                                            \
+  MACRO_STOP
 #define RwD3D9SetPixelShaderConstant(_registerAddress, _constantData,          \
                                      _constantCount)                           \
-  IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, (_registerAddress),   \
-                                           (const float *)(_constantData),     \
-                                           (_constantCount))
+  MACRO_START {                                                                \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountState(PERF_STATE_PS_CONST);                              \
+    }                                                                          \
+    IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, (_registerAddress), \
+                                             (const float *)(_constantData),   \
+                                             (_constantCount));                \
+  }                                                                            \
+  MACRO_STOP
 #define RwD3D9DrawIndexedPrimitive(_primitiveType, _baseVertexIndex,           \
                                    _minIndex, _numVertices, _startIndex,       \
                                    _numPrimitives)                             \
   MACRO_START {                                                                \
     _rwD3D9RenderStateFlushCache();                                            \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountDraw((_numPrimitives), (_numVertices),                   \
+                           (_numPrimitives) * 3, 1, 0);                        \
+    }                                                                          \
     IDirect3DDevice9_DrawIndexedPrimitive(                                     \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_baseVertexIndex),  \
         (_minIndex), (_numVertices), (_startIndex), (_numPrimitives));         \
@@ -212,6 +244,9 @@
 #define RwD3D9DrawPrimitive(_primitiveType, _startVertex, _numPrimitives)      \
   MACRO_START {                                                                \
     _rwD3D9RenderStateFlushCache();                                            \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountDraw((_numPrimitives), (_numPrimitives) * 3, 0, 0, 0);   \
+    }                                                                          \
     IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,                               \
                                    (D3DPRIMITIVETYPE)(_primitiveType),         \
                                    (_startVertex), (_numPrimitives));          \
@@ -224,6 +259,10 @@
     RwD3D9SetStreamSource(0, NULL, 0, 0);                                      \
     RwD3D9SetIndices(NULL);                                                    \
     _rwD3D9RenderStateFlushCache();                                            \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountDraw((_numPrimitives), (_numVertices),                   \
+                           (_numPrimitives) * 3, 1, 1);                        \
+    }                                                                          \
     IDirect3DDevice9_DrawIndexedPrimitiveUP(                                   \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_minIndex),         \
         (_numVertices), (_numPrimitives), (_indexData), D3DFMT_INDEX16,        \
@@ -235,6 +274,9 @@
   MACRO_START {                                                                \
     RwD3D9SetStreamSource(0, NULL, 0, 0);                                      \
     _rwD3D9RenderStateFlushCache();                                            \
+    if (PerfMonitorEnabled) {                                                  \
+      PerfMonitorCountDraw((_numPrimitives), (_numPrimitives) * 3, 0, 0, 1);   \
+    }                                                                          \
     IDirect3DDevice9_DrawPrimitiveUP(                                          \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_numPrimitives),    \
         (_vertexStreamZeroData), (_VertexStreamZeroStride));                   \
