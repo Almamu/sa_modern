@@ -10,6 +10,7 @@
 #include "../Collision/ColModel.h"
 #include "../Collision/ColPoint.h"
 #include "../Collision/ColSphere.h"
+#include "../Collision/ColStore.h"
 #include "../Collision/Collision.h"
 #include "../Control/carctrl.h"
 #include "../Control/garages.h"
@@ -2970,6 +2971,19 @@ void CWorld::RemoveFallenPeds() {
       // Fell through the world: random peds go, the others are put back
       if (pPed->GetPosition().z < WORLD_FALLEN_Z) {
         if (pPed->GetCharCreatedBy() == RANDOM_CHAR && !pPed->IsPlayer()) {
+          CPopulation::RemovePed(pPed);
+        } else if (pPed->m_nPedFlags.bPartOfAttackWave &&
+                   !pPed->m_nPedFlags.bInVehicle &&
+                   !CColStore::HasCollisionLoaded(pPed->GetPosition(),
+                                                  pPed->GetAreaCode())) {
+          // A fix of PC's own (#5967): a gang war's attacker is a mission
+          // char, so it isn't removed, but the map's collision is only loaded
+          // round the player and the mission's own entities, not round it. One
+          // that ran from the fight past that fell through the world, and was
+          // put back on the nearest path node with no ground there either: it
+          // fell again, over and over, out of reach of the player's weapons,
+          // and kept the wave (AttackWaveOvercome) from ever being beaten. It
+          // goes as a random ped does, its blip with it
           CPopulation::RemovePed(pPed);
         } else {
           CNodeAddress NearestNode = ThePaths.FindNodeClosestToCoors(
