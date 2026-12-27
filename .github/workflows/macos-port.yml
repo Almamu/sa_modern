@@ -7,13 +7,25 @@
 # joins the two into the universal .app's (#4665's release): release.yml calls this workflow (workflow_call) for its
 # macOS assets, gtasa-pc-universal and gtasa-pc-universal-dsym.
 #
-# verify.yml runs it on every pull request (workflow_call), as part of its `gates`, the required check; it runs by hand
-# too. It needs no secrets, no game files and no SDK: everything it compiles against is in the repository (RenderWare's
+# verify.yml runs it on every pull request (workflow_call), as part of its `gates`, the required check (as an advisory
+# job: macOS runners are often not there); it runs by hand too, and on main when the x86_64 libraries' script changes.
+#
+# The libraries: Homebrew's on arm64. On x86_64 Homebrew has no bottles any more (Intel macOS is its Tier 3 since
+# September 2026: a `brew install` there built 23 formulae from source and timed out on every run from 2026-12-11), so
+# port/macos/tools/build-deps.sh builds the same libraries from their upstream sources, cached (actions/cache) by the
+# script's hash: built only when the script changes, by its first run, and restored in seconds after that. The run on
+# main is what saves that cache where every pull request can read it (a pull request's own cache is its own). It needs no secrets, no game files and no SDK: everything it compiles against is in the repository (RenderWare's
 # headers are src/RenderWare/include's, docs/renderware-headers.md) or Homebrew's.
 name: macos-port
 
 on:
   workflow_dispatch:
+  # the x86_64 libraries' cache, saved in main's scope (see above): built again only when their script changes
+  push:
+    branches: [main]
+    paths:
+      - port/macos/tools/build-deps.sh
+      - .github/workflows/macos-port.yml
   # verify.yml's pull request check and release.yml's macOS build
   workflow_call:
     inputs:
@@ -63,24 +75,56 @@ jobs:
       - run: git submodule update --init --depth 1 thirdparty/gtasamf
 
       # the approved libraries (#4658): SDL2, OpenAL Soft, FFmpeg, libvorbis/libogg; and the Metal renderer's shader
-      # tools (#4680): shaderc (GLSL to SPIR-V) and SPIRV-Cross (SPIR-V to MSL)
-      # it normally takes 12-28 s; a hung brew once held a macOS runner for 47 minutes (#5535), so each try gets
-      # 5 minutes (perl alarm: macOS has no timeout command) and a second try before the step gives up
+      # tools (#4680): shaderc (GLSL to SPIR-V) and SPIRV-Cross (SPIR-V to MSL). pkgconf is the runner's own.
+      # arm64: Homebrew's bottles, normally 25-50 s. A hung brew once held a macOS runner for 47 minutes (#5535), so
+      # each try gets 5 minutes and a second try before the step gives up. The timer kills brew's whole process group:
+      # a plain alarm on brew didn't stop it (brew's Ruby takes SIGALRM, and what it runs goes on)
       - name: Homebrew's libraries
+        if: matrix.arch == 'arm64'
         timeout-minutes: 12
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-          HOMEBREW_NO_INSTALL_CLEANUP: 1
         run: |
           for try in 1 2; do
-            if perl -e 'alarm shift; exec @ARGV' 300 brew install sdl2 openal-soft ffmpeg libvorbis libogg pkgconf shaderc spirv-cross; then
+            if perl -e 'my $t = shift; my $pid = fork // die "fork: $!";
+                        if (!$pid) { setpgrp(0, 0); exec @ARGV or die "exec: $!" }
+                        $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; exit 124 };
+                        alarm $t; waitpid($pid, 0); exit($? >> 8)' \
+                 300 brew install sdl2 openal-soft ffmpeg libvorbis libogg shaderc spirv-cross; then
               break
             fi
             echo "::warning::brew install try $try failed or took over 5 minutes"
             [ "$try" = 2 ] && exit 1
           done
           brew list --versions sdl2 sdl2-compat sdl3 openal-soft ffmpeg libvorbis libogg pkgconf shaderc spirv-cross || true
-          sw_vers; uname -m; cmake --version | head -1; clang --version | head -1
+
+      # x86_64: build-deps.sh's libraries (see the top), restored from the cache, or built (about 25 minutes) and saved
+      # at once, so that a later step's failure doesn't lose them
+      - name: The libraries' cache
+        id: deps-cache
+        if: matrix.arch == 'x86_64'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/gtasa-macos-deps
+          key: macos-deps-${{ matrix.runner }}-${{ matrix.arch }}-${{ hashFiles('port/macos/tools/build-deps.sh') }}
+      - name: The libraries from source
+        if: matrix.arch == 'x86_64' && steps.deps-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 60
+        run: /bin/bash port/macos/tools/build-deps.sh "$HOME/gtasa-macos-deps"
+      - name: The libraries' cache, saved
+        if: matrix.arch == 'x86_64' && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/gtasa-macos-deps
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+      - name: The libraries for CMake
+        if: matrix.arch == 'x86_64'
+        run: echo "PKG_CONFIG_PATH=$HOME/gtasa-macos-deps/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: The tools
+        run: |
+          sw_vers; uname -m; cmake --version | head -1; clang --version | head -1; pkg-config --version
+          for pc in sdl2 openal vorbisfile libavformat shaderc spirv-cross-c; do
+            printf '%-12s %s\n' "$pc" "$(pkg-config --modversion "$pc" 2>/dev/null || echo "(Homebrew's keg-only, or none)")"
+          done
 
       - name: Configure
         run: cmake -S port/linux -B build/macos -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
@@ -133,10 +177,12 @@ jobs:
         run: |
           app="$PWD/build/macos/gtasa-pc.app"
           cellar=$(brew --cellar)
-          # Homebrew's packages out of the way (every library of theirs is in the Cellar), so that only the bundled
-          # libraries can load
+          deps="$HOME/gtasa-macos-deps"
+          # Homebrew's packages out of the way (every library of theirs is in the Cellar), and on x86_64 build-deps.sh's
+          # libraries too, so that only the bundled libraries can load
           sudo mv "$cellar" "$cellar.away"
-          trap 'sudo mv "$cellar.away" "$cellar"' EXIT
+          [ -d "$deps" ] && mv "$deps" "$deps.away"
+          trap 'sudo mv "$cellar.away" "$cellar"; [ -d "$deps.away" ] && mv "$deps.away" "$deps"' EXIT
           /bin/bash port/macos/tools/start-check.sh "$app"
 
       # the debug information: on macOS it stays in the objects, which the executable only points at (its debug map),
