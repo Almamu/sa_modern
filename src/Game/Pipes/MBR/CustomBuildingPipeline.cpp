@@ -672,11 +672,12 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       RwD3D9SetTextureStageState(2, D3DTSS_COLOROP, D3DTOP_DISABLE);
     }
 
+    // Leave vertex-alpha blending on for opaque meshes: the scene loops start
+    // with it enabled, alpha 1 blending is exact, and disabling/re-enabling it
+    // per atomic toggles ALPHABLENDENABLE and ALPHATESTENABLE twice each.
     if (instancedData->vertexAlpha ||
         instancedData->material->color.alpha != 0xFF)
       _rwD3D9RenderStateVertexAlphaEnable(TRUE);
-    else
-      _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
     PerfMonitorCountDrawKind(CRendererAlphaEdgesPass ? PERF_DRAW_ALPHA_EDGES
                                                      : PERF_DRAW_BUILDING);
