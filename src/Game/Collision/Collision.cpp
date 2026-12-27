@@ -1609,6 +1609,13 @@ bool CCollision::ProcessLineOfSight(const CColLine &line, const CMatrix &mat,
   if (pColData == nullptr)
     return false;
 
+  // Fix (#5791): PC never cleared the count here, so it grew all session and
+  // CWorld::ProcessLineOfSight added the running total for each model it hit
+  // instead of that model's own crossings. The parity test of
+  // CPedGeometryAnalyser::ComputeClearTarget ("is the target inside a
+  // building?") then gave random answers. The PS2 clears it here.
+  ms_iProcessLineNumCrossings = 0;
+
   Invert(mat, matTransform);
 
   CColLine lineTransform(matTransform * line.m_vecStart,
