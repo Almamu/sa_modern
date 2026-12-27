@@ -42,6 +42,10 @@ $env:GTASA_PERF_OVERLAY = "1"      # in-game panel (optional)
   `culled_meshes` counts per-mesh frustum culls in the D3D9 world-sector/atomic
   renderers and `culled_entities` counts large entity boxes culled in
   `CEntity::GetIsOnScreen`; both are per-frame averages in each sample.
+- The `summary` line also breaks draws down by category
+  (`draw_categories`: `world`, `atomic`, `building`, `car`, `im2d`, `im3d`,
+  `vs`, `alpha_edges`) and lists the twelve `D3DRENDERSTATETYPE` ids changed
+  most often per frame (`top_render_states`, as `[id, per_frame]` pairs).
 - Context: resolution, render scale, renderer name on Windows, game state,
   menu/cutscene/area flags, working set and private memory (Windows/Linux).
 - `event` lines record game/menu/cutscene/area state changes and explicit
