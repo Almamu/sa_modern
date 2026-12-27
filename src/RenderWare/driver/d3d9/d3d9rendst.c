@@ -216,6 +216,7 @@ void _rwD3D9RenderStateFlushCache(void) {
 
         if (PerfMonitorEnabled) {
           PerfMonitorCountState(PERF_STATE_RENDER);
+          PerfMonitorCountRenderStateId((RwUInt32)state);
         }
         IDirect3DDevice9_SetRenderState(_RwD3DDevice, state, newValue);
       }

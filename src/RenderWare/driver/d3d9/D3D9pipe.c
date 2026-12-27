@@ -1,4 +1,5 @@
 #include "D3D9pipe.h"
+#include "../../../Game/Core/AlphaEdgesPass.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -330,6 +331,28 @@ RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm) {
   }
 
   return TRUE;
+}
+
+static RwBool
+D3D9InstanceMayHaveTranslucentTexels(const RxD3D9InstanceData *instancedData) {
+  const RpMaterial *material = instancedData->material;
+
+  if (material == NULL) {
+    return TRUE;
+  }
+  if (instancedData->vertexAlpha || material->color.alpha != 0xFF) {
+    return TRUE;
+  }
+  if (material->texture && material->texture->raster) {
+    const RwInt32 format =
+        (RwInt32)(RwRasterGetFormat(material->texture->raster) &
+                  rwRASTERFORMATPIXELFORMATMASK);
+    if (format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888) {
+      return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 /* It inlines _rwD3D9MeshGetNumVerticesMinIndex */
@@ -685,6 +708,11 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
         instancedData++;
         continue;
       }
+      if (CRendererAlphaEdgesPass &&
+          !D3D9InstanceMayHaveTranslucentTexels(instancedData)) {
+        instancedData++;
+        continue;
+      }
 
       if ((flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2)) &&
           instancedData->material->texture &&
@@ -710,6 +738,8 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
       RwD3D9SetVertexShader(instancedData->vertexShader);
 
       /* Draw the indexed primitive */
+      PerfMonitorCountDrawKind(type == (RwUInt8)-1 ? PERF_DRAW_WORLD
+                                                   : PERF_DRAW_ATOMIC);
       if (resEntryHeader->indexBuffer != NULL) {
         RwD3D9DrawIndexedPrimitive(
             resEntryHeader->primType, instancedData->baseIndex, 0,
@@ -744,6 +774,11 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
     RwUInt32 renderFlags = 0;
 
     if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+      instancedData++;
+      continue;
+    }
+    if (CRendererAlphaEdgesPass &&
+        !D3D9InstanceMayHaveTranslucentTexels(instancedData)) {
       instancedData++;
       continue;
     }
@@ -832,6 +867,8 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
     RwD3D9SetVertexShader(instancedData->vertexShader);
 
     /* Draw the indexed primitive */
+    PerfMonitorCountDrawKind(type == (RwUInt8)-1 ? PERF_DRAW_WORLD
+                                                 : PERF_DRAW_ATOMIC);
     if (resEntryHeader->indexBuffer != NULL) {
       RwD3D9DrawIndexedPrimitive(
           resEntryHeader->primType, instancedData->baseIndex, 0,

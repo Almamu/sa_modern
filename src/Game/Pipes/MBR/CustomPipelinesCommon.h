@@ -40,6 +40,27 @@ inline void CBMATFX_SET_PASS_CFG(RpMaterial *pMAT, uint32 passMask) {
   *(uint32 *)&pMAT->surfaceProps.specular = passMask;
 }
 
+// Whether a mesh can draw a texel with alpha under 255: its prelit vertex
+// colours, its material colour, or a texture raster with an alpha format (the
+// same test as Renderer.cpp's HasTranslucentMaterialCB plus the prelit vertex
+// alpha). Used to skip fully opaque meshes in RenderAlphaEdges' second passes.
+inline bool
+D3D9MeshMayHaveTranslucentTexels(const RxD3D9InstanceData *instancedData) {
+  const RpMaterial *material = instancedData->material;
+  if (material == NULL)
+    return true;
+  if (instancedData->vertexAlpha || material->color.alpha != 0xFF)
+    return true;
+  if (material->texture && material->texture->raster) {
+    const RwInt32 format = RwRasterGetFormat(material->texture->raster) &
+                           rwRASTERFORMATPIXELFORMATMASK;
+    if (format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888)
+      return true;
+  }
+  return false;
+}
+
 // 0x5DA790 and 0x5DAAC0 (CustomPipelinesCommon.cpp)
 RwBool
 SetSurfacePropertiesWithSpecular(const RwSurfaceProperties *pSurfaceProps,

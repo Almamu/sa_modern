@@ -215,6 +215,7 @@ RwBool _rwD3D9Im2DRenderLine(RwIm2DVertex *verts, RwInt32 numVerts,
 
     if (PerfMonitorEnabled) {
       PerfMonitorCountDraw(1, 2, 0, 0, 0);
+      PerfMonitorCountDrawKind(PERF_DRAW_IM2D);
     }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, D3DPT_LINELIST,
                                         CurrentBaseIndex, 1);
@@ -317,6 +318,7 @@ RwBool _rwD3D9Im2DRenderTriangle(RwIm2DVertex *verts, RwInt32 numVerts,
 
     if (PerfMonitorEnabled) {
       PerfMonitorCountDraw(1, 3, 0, 0, 0);
+      PerfMonitorCountDrawKind(PERF_DRAW_IM2D);
     }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, D3DPT_TRIANGLELIST,
                                         CurrentBaseIndex, 1);
@@ -414,6 +416,7 @@ RwBool _rwD3D9Im2DRenderPrimitive(RwPrimitiveType primType, RwIm2DVertex *verts,
 
     if (PerfMonitorEnabled) {
       PerfMonitorCountDraw(primCount, numVerts, 0, 0, 0);
+      PerfMonitorCountDrawKind(PERF_DRAW_IM2D);
     }
     hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,
                                         _RwD3D9PrimConvTable[primType],
@@ -520,6 +523,7 @@ RwBool _rwD3D9Im2DRenderIndexedPrimitive(RwPrimitiveType primType,
 
       if (PerfMonitorEnabled) {
         PerfMonitorCountDraw(primCount, numIndices, 0, 0, 0);
+        PerfMonitorCountDrawKind(PERF_DRAW_IM2D);
       }
       hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,
                                           _RwD3D9PrimConvTable[primType],
@@ -600,6 +604,7 @@ RwBool _rwD3D9Im2DRenderIndexedPrimitive(RwPrimitiveType primType,
 
           if (PerfMonitorEnabled) {
             PerfMonitorCountDraw(primCount, numVerts, primCount * 3, 1, 0);
+            PerfMonitorCountDrawKind(PERF_DRAW_IM2D);
           }
           hr = IDirect3DDevice9_DrawIndexedPrimitive(
               _RwD3DDevice, _RwD3D9PrimConvTable[primType], CurrentBaseIndex, 0,

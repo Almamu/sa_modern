@@ -35,6 +35,18 @@ enum PerfMonitorStateCounter {
   PERF_STATE_COUNT
 };
 
+enum PerfMonitorDrawCategory {
+  PERF_DRAW_WORLD = 0,
+  PERF_DRAW_ATOMIC,
+  PERF_DRAW_BUILDING,
+  PERF_DRAW_CAR,
+  PERF_DRAW_IM2D,
+  PERF_DRAW_IM3D,
+  PERF_DRAW_VS,
+  PERF_DRAW_ALPHA_EDGES,
+  PERF_DRAW_COUNT
+};
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -50,7 +62,9 @@ void PerfMonitorShutdown(void);
 
 void PerfMonitorCountDraw(uint32_t primitives, uint32_t vertices,
                           uint32_t indices, int indexed, int up);
+void PerfMonitorCountDrawKind(int category);
 void PerfMonitorCountState(int kind);
+void PerfMonitorCountRenderStateId(uint32_t state);
 void PerfMonitorCountCulledMesh(void);
 void PerfMonitorCountCulledEntity(void);
 void PerfMonitorSetRenderer(const char *name);

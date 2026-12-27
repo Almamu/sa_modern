@@ -12,6 +12,7 @@
 // Direct3D 9 (the DirectX 9.0b SDK's)
 #include <d3d9.h>
 // the original's file works out Camera.h's constants at startup (8507e0, #383)
+#include "../../Core/AlphaEdgesPass.h"
 #include "../../Core/Camera.h"
 #include "../../Effects/fx.h"
 #include "../../ModelInfo/VehicleModelInfo.h"
@@ -906,6 +907,11 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes-- > 0) {
     RpMaterial *pMaterial = instancedData->material;
+    if (CRendererAlphaEdgesPass &&
+        !D3D9MeshMayHaveTranslucentTexels(instancedData)) {
+      instancedData++;
+      continue;
+    }
     uint32 passMask = CARFX_GET_PASS_CFG(pMaterial);
     CustomEnvMapPipeMaterialData *pEnvMatData = ENVMAPPIPEDATAPTR(pMaterial);
     bool bEnvMap1 = (passMask & CARFX_ENVMAP1_PASS_BIT) && !bNoExtraPasses;
@@ -1050,6 +1056,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     else
       _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
+    PerfMonitorCountDrawKind(CRendererAlphaEdgesPass ? PERF_DRAW_ALPHA_EDGES
+                                                     : PERF_DRAW_CAR);
     if (!noLighting) {
       if (lighting) {
         RwRGBA color;

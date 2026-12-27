@@ -50,6 +50,7 @@ struct PerfCounters {
   uint64_t vertices;
   uint64_t indices;
   uint64_t upDraws;
+  uint64_t drawKinds[PERF_DRAW_COUNT];
   uint64_t state[PERF_STATE_COUNT];
   uint64_t culledMeshes;
   uint64_t culledEntities;
@@ -217,6 +218,7 @@ PerfFrame gCurrentFrame;
 PerfAgg gInterval;
 PerfAgg gOverall;
 uint64_t gTotalFrames = 0;
+uint64_t gRenderStateIdCounts[256];
 
 uint64_t gRollingDtUs[kRolling];
 int gRollingPos = 0;
@@ -264,6 +266,9 @@ void AddCounters(PerfCounters *to, const PerfCounters *from) {
   to->vertices += from->vertices;
   to->indices += from->indices;
   to->upDraws += from->upDraws;
+  for (int i = 0; i < PERF_DRAW_COUNT; i++) {
+    to->drawKinds[i] += from->drawKinds[i];
+  }
   for (int i = 0; i < PERF_STATE_COUNT; i++) {
     to->state[i] += from->state[i];
   }
@@ -658,7 +663,41 @@ void EmitSummary() {
   WriteCountersJson(gLogFile, &gOverall.counters, gOverall.frames);
   fprintf(gLogFile, ",\"state\":");
   WriteStateJson(gLogFile, &gOverall.counters, gOverall.frames);
-  fprintf(gLogFile, ",\"renderer\":");
+  fprintf(gLogFile, ",\"draw_categories\":{");
+  static const char *kDrawCategoryNames[PERF_DRAW_COUNT] = {
+      "world", "atomic", "building", "car",
+      "im2d",  "im3d",   "vs",       "alpha_edges"};
+  for (int i = 0; i < PERF_DRAW_COUNT; i++) {
+    if (i > 0) {
+      fputc(',', gLogFile);
+    }
+    fprintf(gLogFile, "\"%s\":%.2f", kDrawCategoryNames[i],
+            AvgCount(gOverall.counters.drawKinds[i], gOverall.frames));
+  }
+  fprintf(gLogFile, "},\"top_render_states\":[");
+  bool used[256];
+  memset(used, 0, sizeof(used));
+  for (int n = 0; n < 12; n++) {
+    int best = -1;
+    for (int id = 0; id < 256; id++) {
+      if (gRenderStateIdCounts[id] == 0 || used[id]) {
+        continue;
+      }
+      if (best < 0 || gRenderStateIdCounts[id] > gRenderStateIdCounts[best]) {
+        best = id;
+      }
+    }
+    if (best < 0) {
+      break;
+    }
+    used[best] = true;
+    if (n > 0) {
+      fputc(',', gLogFile);
+    }
+    fprintf(gLogFile, "[%d,%.2f]", best,
+            AvgCount(gRenderStateIdCounts[best], gOverall.frames));
+  }
+  fprintf(gLogFile, "],\"renderer\":");
   WriteJsonString(gLogFile, gRendererName);
   fprintf(gLogFile, "}\n");
   fflush(gLogFile);
@@ -671,6 +710,7 @@ void EnsureInit() {
   gInitialised = true;
   gStartUs = NowUs();
   gLastSampleUs = gStartUs;
+  memset(gRenderStateIdCounts, 0, sizeof(gRenderStateIdCounts));
   ResetAgg(&gInterval);
   ResetAgg(&gOverall);
 
@@ -1056,11 +1096,23 @@ void PerfMonitorCountDraw(uint32_t primitives, uint32_t vertices,
   (void)indexed;
 }
 
+void PerfMonitorCountDrawKind(int category) {
+  if (PerfMonitorEnabled && category >= 0 && category < PERF_DRAW_COUNT) {
+    gCurrentFrame.counters.drawKinds[category]++;
+  }
+}
+
 void PerfMonitorCountState(int kind) {
   if (!PerfMonitorEnabled || kind < 0 || kind >= PERF_STATE_COUNT) {
     return;
   }
   gCurrentFrame.counters.state[kind]++;
+}
+
+void PerfMonitorCountRenderStateId(uint32_t state) {
+  if (PerfMonitorEnabled && state < 256) {
+    gRenderStateIdCounts[state]++;
+  }
 }
 
 void PerfMonitorCountCulledMesh(void) {

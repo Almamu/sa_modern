@@ -30,6 +30,7 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Vehicle.h"
 #include "../skeleton/skeleton.h"
+#include "AlphaEdgesPass.h"
 #include "Camera.h"
 #include "Clock.h"
 #include "Entity.h"
@@ -908,6 +909,8 @@ struct AlphaEdgesEntry {
 static AlphaEdgesEntry AlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
 static int32 NumAlphaEdges;
 
+extern "C" int CRendererAlphaEdgesPass = 0;
+
 static int AlphaEdgesFarthestFirst(const void *a, const void *b) {
   float distA = ((const AlphaEdgesEntry *)a)->dist;
   float distB = ((const AlphaEdgesEntry *)b)->dist;
@@ -945,6 +948,7 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity) {
     RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
 
   pEntity->m_nFlags.bImBeingRendered = true;
+  CRendererAlphaEdgesPass = 1;
   if (CPostEffects::IsVisionFXActive()) {
     if (CPostEffects::m_bNightVision)
       CPostEffects::NightVisionSetLights();
@@ -956,6 +960,7 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity) {
   } else {
     RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
   }
+  CRendererAlphaEdgesPass = 0;
   pEntity->m_nFlags.bImBeingRendered = false;
 
   if (!pEntity->m_nFlags.bBackfaceCulled)

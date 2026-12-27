@@ -1,5 +1,6 @@
 #include "CustomBuildingPipeline.h"
 #include "../../../RenderWare/plugin/matfx/effectPipes.h"
+#include "../../Core/AlphaEdgesPass.h"
 #include "../../RwStuff/PipelinePlugin.h"
 #include "CustomCarEnvMapPipeline.h"
 #include "CustomPipelinesCommon.h"
@@ -363,6 +364,11 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
+    if (CRendererAlphaEdgesPass &&
+        !D3D9MeshMayHaveTranslucentTexels(instancedData)) {
+      instancedData++;
+      continue;
+    }
     CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(material);
     // Android's pass mask and bool (#687, as CustomBuildingDNPipeline.cpp's
     // #800): the bool's test of bit 0 is cl's byte load and `and bl, 1`
@@ -425,6 +431,8 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     else
       _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
+    PerfMonitorCountDrawKind(CRendererAlphaEdgesPass ? PERF_DRAW_ALPHA_EDGES
+                                                     : PERF_DRAW_BUILDING);
     if (!noLighting) {
       if (lighting)
         RwD3D9SetSurfaceProperties(&instancedData->material->surfaceProps,

@@ -1364,6 +1364,7 @@ void _rxD3D9VertexShaderDefaultMeshRenderCallBack(
 
   RwD3D9SetVertexShader(instancedMesh->vertexShader);
 
+  PerfMonitorCountDrawKind(PERF_DRAW_VS);
   if (resEntryHeader->indexBuffer) {
     RwD3D9DrawIndexedPrimitive(
         resEntryHeader->primType, instancedMesh->baseIndex, 0,

@@ -387,6 +387,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
           if (PerfMonitorEnabled) {
             PerfMonitorCountDraw(primCount, numVertices, 0, 0, 0);
+            PerfMonitorCountDrawKind(PERF_DRAW_IM3D);
           }
           hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                               CurrentBaseIndex3D, primCount);
@@ -457,6 +458,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
             if (PerfMonitorEnabled) {
               PerfMonitorCountDraw(primCount, numVertices, primCount * 3, 1, 0);
+              PerfMonitorCountDrawKind(PERF_DRAW_IM3D);
             }
             hr = IDirect3DDevice9_DrawIndexedPrimitive(
                 _RwD3DDevice, primType, CurrentBaseIndex3D, 0, numVertices,
@@ -526,6 +528,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
         if (PerfMonitorEnabled) {
           PerfMonitorCountDraw(primCount, numVertices, 0, 0, 0);
+          PerfMonitorCountDrawKind(PERF_DRAW_IM3D);
         }
         hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                             CurrentBaseIndex3D, primCount);
