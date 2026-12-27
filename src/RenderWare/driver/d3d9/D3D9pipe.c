@@ -276,58 +276,81 @@ static void D3D9MeshComputeBounds(const RwV3d *vertices, RwUInt32 vertexCount,
   }
 }
 
+static RwBool D3D9MeshBBoxInFrustum(const RwBBox *bbox,
+                                    const RwCamera *camera) {
+  const RwFrustumPlane *plane = camera->frustumPlanes;
+  RwInt32 n = D3D9NUMFRUSTUMPLANES;
+
+  while (n--) {
+    RwV3d corner;
+    RwReal distance;
+
+    corner.x = plane->plane.normal.x >= 0.0f ? bbox->sup.x : bbox->inf.x;
+    corner.y = plane->plane.normal.y >= 0.0f ? bbox->sup.y : bbox->inf.y;
+    corner.z = plane->plane.normal.z >= 0.0f ? bbox->sup.z : bbox->inf.z;
+    distance =
+        RwV3dDotProduct(&corner, &plane->plane.normal) - plane->plane.distance;
+    if (distance > 0.0f) {
+      return FALSE;
+    }
+    plane++;
+  }
+  return TRUE;
+}
+
 RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm) {
   const RwCamera *camera = (const RwCamera *)RWSRCGLOBAL(curCamera);
+  RwBBox worldBBox;
+  RwV3d center;
+  RwV3d extents;
+  RwV3d worldCenter;
 
   if (camera == NULL || mesh->meshSphere.radius < 0.0f) {
     return TRUE;
   }
 
   if (ltm == NULL) {
-    const RwFrustumPlane *plane = camera->frustumPlanes;
-    RwInt32 n = D3D9NUMFRUSTUMPLANES;
-
-    while (n--) {
-      RwV3d corner;
-      RwReal distance;
-
-      corner.x = plane->plane.normal.x >= 0.0f ? mesh->meshBBox.sup.x
-                                               : mesh->meshBBox.inf.x;
-      corner.y = plane->plane.normal.y >= 0.0f ? mesh->meshBBox.sup.y
-                                               : mesh->meshBBox.inf.y;
-      corner.z = plane->plane.normal.z >= 0.0f ? mesh->meshBBox.sup.z
-                                               : mesh->meshBBox.inf.z;
-      distance = RwV3dDotProduct(&corner, &plane->plane.normal) -
-                 plane->plane.distance;
-      if (distance > 0.0f) {
-        if (PerfMonitorEnabled) {
-          PerfMonitorCountCulledMesh();
-        }
-        return FALSE;
-      }
-      plane++;
-    }
-    return TRUE;
-  }
-
-  {
-    RwSphere sphere;
-    const RwReal sx = RwV3dDotProduct(&ltm->right, &ltm->right);
-    const RwReal sy = RwV3dDotProduct(&ltm->up, &ltm->up);
-    const RwReal sz = RwV3dDotProduct(&ltm->at, &ltm->at);
-    RwReal scaleSq = sx > sy ? sx : sy;
-    if (sz > scaleSq) {
-      scaleSq = sz;
-    }
-
-    RwV3dTransformPoint(&sphere.center, &mesh->meshSphere.center, ltm);
-    sphere.radius = mesh->meshSphere.radius * sqrtf(scaleSq);
-    if (RwCameraFrustumTestSphere(camera, &sphere) == rwSPHEREOUTSIDE) {
+    if (!D3D9MeshBBoxInFrustum(&mesh->meshBBox, camera)) {
       if (PerfMonitorEnabled) {
         PerfMonitorCountCulledMesh();
       }
       return FALSE;
     }
+    return TRUE;
+  }
+
+  center.x = (mesh->meshBBox.inf.x + mesh->meshBBox.sup.x) * 0.5f;
+  center.y = (mesh->meshBBox.inf.y + mesh->meshBBox.sup.y) * 0.5f;
+  center.z = (mesh->meshBBox.inf.z + mesh->meshBBox.sup.z) * 0.5f;
+  extents.x = (mesh->meshBBox.sup.x - mesh->meshBBox.inf.x) * 0.5f;
+  extents.y = (mesh->meshBBox.sup.y - mesh->meshBBox.inf.y) * 0.5f;
+  extents.z = (mesh->meshBBox.sup.z - mesh->meshBBox.inf.z) * 0.5f;
+
+  RwV3dTransformPoint(&worldCenter, &center, ltm);
+  worldBBox.inf.x = worldCenter.x - (fabsf(ltm->right.x) * extents.x +
+                                     fabsf(ltm->up.x) * extents.y +
+                                     fabsf(ltm->at.x) * extents.z);
+  worldBBox.inf.y = worldCenter.y - (fabsf(ltm->right.y) * extents.x +
+                                     fabsf(ltm->up.y) * extents.y +
+                                     fabsf(ltm->at.y) * extents.z);
+  worldBBox.inf.z = worldCenter.z - (fabsf(ltm->right.z) * extents.x +
+                                     fabsf(ltm->up.z) * extents.y +
+                                     fabsf(ltm->at.z) * extents.z);
+  worldBBox.sup.x = worldCenter.x + (fabsf(ltm->right.x) * extents.x +
+                                     fabsf(ltm->up.x) * extents.y +
+                                     fabsf(ltm->at.x) * extents.z);
+  worldBBox.sup.y = worldCenter.y + (fabsf(ltm->right.y) * extents.x +
+                                     fabsf(ltm->up.y) * extents.y +
+                                     fabsf(ltm->at.y) * extents.z);
+  worldBBox.sup.z = worldCenter.z + (fabsf(ltm->right.z) * extents.x +
+                                     fabsf(ltm->up.z) * extents.y +
+                                     fabsf(ltm->at.z) * extents.z);
+
+  if (!D3D9MeshBBoxInFrustum(&worldBBox, camera)) {
+    if (PerfMonitorEnabled) {
+      PerfMonitorCountCulledMesh();
+    }
+    return FALSE;
   }
 
   return TRUE;
