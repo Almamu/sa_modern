@@ -182,7 +182,8 @@ RwUInt32 _rwD3D9ConvertToTriList(RxVertexIndex *indexDst,
   return numNewIndices;
 }
 
-static void D3D9MeshComputeBounds(const RwV3d *vertices, const RpMesh *mesh,
+static void D3D9MeshComputeBounds(const RwV3d *vertices, RwUInt32 vertexCount,
+                                  const RpMesh *mesh,
                                   const RpMeshHeader *meshHeader,
                                   const RxD3D9InstanceData *instancedData,
                                   RwBBox *bbox, RwSphere *sphere) {
@@ -195,6 +196,9 @@ static void D3D9MeshComputeBounds(const RwV3d *vertices, const RpMesh *mesh,
     if (meshHeader->flags & rpMESHHEADERUNINDEXED) {
       for (n = 0; n < instancedData->numVertices; n++) {
         const RwV3d *v = &vertices[instancedData->minVert + n];
+        if (instancedData->minVert + n >= vertexCount) {
+          break;
+        }
         if (!any) {
           minX = maxX = v->x;
           minY = maxY = v->y;
@@ -216,8 +220,15 @@ static void D3D9MeshComputeBounds(const RwV3d *vertices, const RpMesh *mesh,
         }
       }
     } else if (mesh->indices != NULL) {
-      for (n = 0; n < instancedData->numIndex; n++) {
-        const RwV3d *v = &vertices[mesh->indices[n]];
+      /* The source indices are the mesh's own; the instance's numIndex can be
+         larger after a strip is converted to a list. */
+      for (n = 0; n < mesh->numIndices; n++) {
+        const RwUInt32 index = mesh->indices[n];
+        const RwV3d *v;
+        if (index >= vertexCount) {
+          continue;
+        }
+        v = &vertices[index];
         if (!any) {
           minX = maxX = v->x;
           minY = maxY = v->y;
@@ -339,6 +350,7 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
   RwBool convertToTriList = FALSE;
   RwUInt32 i;
   const RwV3d *meshPositions = NULL;
+  RwUInt32 meshVertexCount = 0;
 
   if (type == rpATOMIC) {
     RpGeometry *geometry = ((RpAtomic *)object)->geometry;
@@ -346,9 +358,12 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
         (RpD3D9GeometryGetUsageFlags(geometry) &
          rpD3D9GEOMETRYUSAGE_DYNAMICPOSITIONS) == 0) {
       meshPositions = geometry->morphTarget[0].verts;
+      meshVertexCount = (RwUInt32)geometry->numVertices;
     }
   } else if (type == (RwUInt8)-1) {
-    meshPositions = ((const RpWorldSector *)object)->vertices;
+    const RpWorldSector *sector = (const RpWorldSector *)object;
+    meshPositions = sector->vertices;
+    meshVertexCount = sector->numVertices;
   }
 
   /* Get the instance data size */
@@ -537,8 +552,8 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
     /* Local bounds for per-mesh culling */
     instancedData->meshSphere.radius = -1.0f;
     if (meshPositions != NULL) {
-      D3D9MeshComputeBounds(meshPositions, mesh, meshHeader, instancedData,
-                            &instancedData->meshBBox,
+      D3D9MeshComputeBounds(meshPositions, meshVertexCount, mesh, meshHeader,
+                            instancedData, &instancedData->meshBBox,
                             &instancedData->meshSphere);
     }
 
