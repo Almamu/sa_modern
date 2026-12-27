@@ -13,7 +13,7 @@ They're in the game folder's `vector/` (every release archive has it, from `asse
 
 | File | Drawn in place of |
 |---|---|
-| `vector/map/sa-map.svg` | the radar map (the radar, the frontend map at every zoom, and the menu's small map, `frontend_pc.txd`'s `map`) |
+| `vector/map/sa-map.svg` | the radar map (hdmap's trace) (the radar, the frontend map at every zoom, and the menu's small map, `frontend_pc.txd`'s `map`) |
 | `vector/icons/blips/radar_*.svg` | `hud.txd`'s blips (`CRadar::RadarBlipSpriteFilenames`), on the radar, the map and the legend |
 | `vector/icons/hud/*.svg` | `hud.txd`'s radar disc, plane ring, crosshairs, skip icon and the `arrow` blip; the frontend's menu arrow (`fronten1_arrow`), mouse pointer and crosshair; `pcbtns.txd`'s four PS2 buttons in the text |
 | `vector/icons/weapons/*.svg` | each weapon model's icon (`ak47` for `ak47icon`...) and `hud.txd`'s fist |
@@ -48,10 +48,12 @@ which would take the last). lunasvg has no filters (blurs, drop shadows), no tex
 `src/Game/Renderer/VectorArt.cpp` (`CVectorArt`):
 
 - **The map:** read when it's first drawn with the setting on. A worker thread parses it and renders, in order:
-  - the **base level**, all 144 tiles at 128 x 128, in one render of the whole map cut into tiles (about 50 ms);
+  - the **base level**, all 144 tiles at 128 x 128, in one render of the whole map cut into tiles (about 250 ms with the
+    shipped map);
   - the **whole map** at 1024 x 1024, for the menu's small map;
   - then the **detail tiles** asked for, latest first: a tile drawn larger than 160 pixels on the screen asks for
-    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), about 15 ms each.
+    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), 7 to 15 ms each on average (30 ms at
+    worst, a 1024 tile of Los Santos).
   
   Until a detail tile is there, the tile is drawn from its nearest level there is (another detail size, the base, or
   PC's `radarNN` before the base is ready), so nothing waits. The latest 40 detail tiles drawn are kept (40 MB at 512,
@@ -70,17 +72,17 @@ which would take the last). lunasvg has no filters (blurs, drop shadows), no tex
   makes the rasters (`RwRasterCreate`, `RwRasterLock`: every renderer takes them, as the font atlas). The worker and
   the icons use separate lunasvg documents (lunasvg shares nothing between documents but a font cache, which SVGs
   without text never fill). Turning the setting off, and the game's end (`CGame::ShutdownRenderWare`), stop the
-  worker (a render in progress finishes, a fifth of a second at most), join it and free every raster.
+  worker (a render in progress finishes, a quarter of a second at most), join it and free every raster.
 
 Saves aren't touched.
 
 ## Licences
 
-- `vector/map/sa-map.svg` is an adapted work of **OpenSanAndreasMap** by OpenGameMaps, under CC BY-SA 3.0: styled
-  by the Map Styler (#5977, `osam-styler`) and with layers traced from the game's own radar map. It's under the same
-  licence (`licences/OpenSanAndreasMap-CC-BY-SA-3.0.txt`, with the credit and the legal code; the SVG's title and
-  metadata carry the credit too). The tiles the game renders from it are made on the player's computer and never
-  distributed; nothing else of the release is under that licence.
+- `vector/map/sa-map.svg` is hdmap's vector trace (#5977) of a high-resolution map image of the whole state
+  (`gtasamap.png`, 6144 px; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
+  layer order; only its hidden reference layer (a link to that image) is left out. The game draws it as it is: no
+  recolouring or post-processing of its own (the radar and the frontend map draw it as they drew PC's tiles, with
+  their own overlays, such as the frontend map's shading of the zones not yet visited).
 - The icons were drawn for sa_modern (#5977, icons v10) after the game's own art, PC's and Android's, which isn't
   shipped.
 - lunasvg and plutovg are MIT (`licences/lunasvg-LICENSE.txt`, `licences/plutovg-LICENSE.txt`); plutovg's rasteriser

@@ -236,8 +236,8 @@ public:
       Stop = true;
     }
     Wake.notify_all();
-    // a render in progress finishes first (the whole map's, the longest, is
-    // about a fifth of a second)
+    // a render in progress finishes first (the base level's, the longest, is
+    // about a quarter of a second with the shipped map)
     Thread.join();
   }
 
@@ -492,11 +492,13 @@ void MapUpdate() {
 // how large an icon is drawn, in the 640 x 448 screen's units (SCALE_HUD_Y's):
 // its raster is a power of two at least that on the screen, times a quarter
 // more for HUD Scale's larger steps
+// (VECTOR_ICON_: windows.h names ICON_SMALL)
 enum eIconKind {
-  ICON_BLIP,   // the radar's and the map's blips, 16 units
-  ICON_SMALL,  // the PS2 buttons in the text, the mouse pointer: 32
-  ICON_MEDIUM, // the radar disc, weapon icons, radio logos, menu arrow: 48
-  ICON_LARGE,  // the crosshairs: 64
+  VECTOR_ICON_BLIP,   // the radar's and the map's blips, 16 units
+  VECTOR_ICON_SMALL,  // the PS2 buttons in the text, the mouse pointer: 32
+  VECTOR_ICON_MEDIUM, // the radar disc, weapon icons, radio logos, menu arrow:
+                      // 48
+  VECTOR_ICON_LARGE,  // the crosshairs: 64
 };
 
 static const float IconUnits[] = {16.0f, 32.0f, 48.0f, 64.0f};
@@ -514,99 +516,106 @@ struct IconSpec {
 
 static const IconSpec IconSpecs[] = {
     // hud.txd's blips (CRadar::RadarBlipSpriteFilenames)
-    {"radar_centre", nullptr, "blips/radar_centre.svg", ICON_BLIP},
-    {"arrow", "hud", "hud/arrow.svg", ICON_BLIP},
-    {"radar_north", nullptr, "blips/radar_north.svg", ICON_BLIP},
-    {"radar_airyard", nullptr, "blips/radar_airYard.svg", ICON_BLIP},
-    {"radar_ammugun", nullptr, "blips/radar_ammugun.svg", ICON_BLIP},
-    {"radar_barbers", nullptr, "blips/radar_barbers.svg", ICON_BLIP},
-    {"radar_bigsmoke", nullptr, "blips/radar_BIGSMOKE.svg", ICON_BLIP},
-    {"radar_boatyard", nullptr, "blips/radar_boatyard.svg", ICON_BLIP},
-    {"radar_burgershot", nullptr, "blips/radar_burgerShot.svg", ICON_BLIP},
-    {"radar_bulldozer", nullptr, "blips/radar_bulldozer.svg", ICON_BLIP},
-    {"radar_catalinapink", nullptr, "blips/radar_CATALINAPINK.svg", ICON_BLIP},
+    {"radar_centre", nullptr, "blips/radar_centre.svg", VECTOR_ICON_BLIP},
+    {"arrow", "hud", "hud/arrow.svg", VECTOR_ICON_BLIP},
+    {"radar_north", nullptr, "blips/radar_north.svg", VECTOR_ICON_BLIP},
+    {"radar_airyard", nullptr, "blips/radar_airYard.svg", VECTOR_ICON_BLIP},
+    {"radar_ammugun", nullptr, "blips/radar_ammugun.svg", VECTOR_ICON_BLIP},
+    {"radar_barbers", nullptr, "blips/radar_barbers.svg", VECTOR_ICON_BLIP},
+    {"radar_bigsmoke", nullptr, "blips/radar_BIGSMOKE.svg", VECTOR_ICON_BLIP},
+    {"radar_boatyard", nullptr, "blips/radar_boatyard.svg", VECTOR_ICON_BLIP},
+    {"radar_burgershot", nullptr, "blips/radar_burgerShot.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_bulldozer", nullptr, "blips/radar_bulldozer.svg", VECTOR_ICON_BLIP},
+    {"radar_catalinapink", nullptr, "blips/radar_CATALINAPINK.svg",
+     VECTOR_ICON_BLIP},
     {"radar_cesarviapando", nullptr, "blips/radar_CESARVIAPANDO.svg",
-     ICON_BLIP},
-    {"radar_chicken", nullptr, "blips/radar_chicken.svg", ICON_BLIP},
-    {"radar_cj", nullptr, "blips/radar_CJ.svg", ICON_BLIP},
-    {"radar_crash1", nullptr, "blips/radar_CRASH1.svg", ICON_BLIP},
-    {"radar_diner", nullptr, "blips/radar_diner.svg", ICON_BLIP},
-    {"radar_emmetgun", nullptr, "blips/radar_emmetGun.svg", ICON_BLIP},
-    {"radar_enemyattack", nullptr, "blips/radar_enemyAttack.svg", ICON_BLIP},
-    {"radar_fire", nullptr, "blips/radar_fire.svg", ICON_BLIP},
-    {"radar_girlfriend", nullptr, "blips/radar_girlfriend.svg", ICON_BLIP},
-    {"radar_hostpital", nullptr, "blips/radar_hostpital.svg", ICON_BLIP},
+     VECTOR_ICON_BLIP},
+    {"radar_chicken", nullptr, "blips/radar_chicken.svg", VECTOR_ICON_BLIP},
+    {"radar_cj", nullptr, "blips/radar_CJ.svg", VECTOR_ICON_BLIP},
+    {"radar_crash1", nullptr, "blips/radar_CRASH1.svg", VECTOR_ICON_BLIP},
+    {"radar_diner", nullptr, "blips/radar_diner.svg", VECTOR_ICON_BLIP},
+    {"radar_emmetgun", nullptr, "blips/radar_emmetGun.svg", VECTOR_ICON_BLIP},
+    {"radar_enemyattack", nullptr, "blips/radar_enemyAttack.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_fire", nullptr, "blips/radar_fire.svg", VECTOR_ICON_BLIP},
+    {"radar_girlfriend", nullptr, "blips/radar_girlfriend.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_hostpital", nullptr, "blips/radar_hostpital.svg", VECTOR_ICON_BLIP},
     {"radar_locosyndicate", nullptr, "blips/radar_LocoSyndicate.svg",
-     ICON_BLIP},
-    {"radar_maddog", nullptr, "blips/radar_MADDOG.svg", ICON_BLIP},
-    {"radar_mafiacasino", nullptr, "blips/radar_mafiaCasino.svg", ICON_BLIP},
-    {"radar_mcstrap", nullptr, "blips/radar_MCSTRAP.svg", ICON_BLIP},
-    {"radar_modgarage", nullptr, "blips/radar_modGarage.svg", ICON_BLIP},
-    {"radar_ogloc", nullptr, "blips/radar_OGLOC.svg", ICON_BLIP},
-    {"radar_pizza", nullptr, "blips/radar_pizza.svg", ICON_BLIP},
-    {"radar_police", nullptr, "blips/radar_police.svg", ICON_BLIP},
-    {"radar_propertyg", nullptr, "blips/radar_propertyG.svg", ICON_BLIP},
-    {"radar_propertyr", nullptr, "blips/radar_propertyR.svg", ICON_BLIP},
-    {"radar_race", nullptr, "blips/radar_race.svg", ICON_BLIP},
-    {"radar_ryder", nullptr, "blips/radar_RYDER.svg", ICON_BLIP},
-    {"radar_savegame", nullptr, "blips/radar_saveGame.svg", ICON_BLIP},
-    {"radar_school", nullptr, "blips/radar_school.svg", ICON_BLIP},
-    {"radar_qmark", nullptr, "blips/radar_qmark.svg", ICON_BLIP},
-    {"radar_sweet", nullptr, "blips/radar_SWEET.svg", ICON_BLIP},
-    {"radar_tattoo", nullptr, "blips/radar_tattoo.svg", ICON_BLIP},
-    {"radar_thetruth", nullptr, "blips/radar_THETRUTH.svg", ICON_BLIP},
-    {"radar_waypoint", nullptr, "blips/radar_waypoint.svg", ICON_BLIP},
-    {"radar_torenoranch", nullptr, "blips/radar_TorenoRanch.svg", ICON_BLIP},
-    {"radar_triads", nullptr, "blips/radar_triads.svg", ICON_BLIP},
-    {"radar_triadscasino", nullptr, "blips/radar_triadsCasino.svg", ICON_BLIP},
-    {"radar_tshirt", nullptr, "blips/radar_tshirt.svg", ICON_BLIP},
-    {"radar_woozie", nullptr, "blips/radar_WOOZIE.svg", ICON_BLIP},
-    {"radar_zero", nullptr, "blips/radar_ZERO.svg", ICON_BLIP},
-    {"radar_datedisco", nullptr, "blips/radar_dateDisco.svg", ICON_BLIP},
-    {"radar_datedrink", nullptr, "blips/radar_dateDrink.svg", ICON_BLIP},
-    {"radar_datefood", nullptr, "blips/radar_dateFood.svg", ICON_BLIP},
-    {"radar_truck", nullptr, "blips/radar_truck.svg", ICON_BLIP},
-    {"radar_cash", nullptr, "blips/radar_cash.svg", ICON_BLIP},
-    {"radar_flag", nullptr, "blips/radar_Flag.svg", ICON_BLIP},
-    {"radar_gym", nullptr, "blips/radar_gym.svg", ICON_BLIP},
-    {"radar_impound", nullptr, "blips/radar_impound.svg", ICON_BLIP},
-    {"radar_runway", nullptr, "blips/radar_runway.svg", ICON_BLIP},
-    {"radar_gangb", nullptr, "blips/radar_gangB.svg", ICON_BLIP},
-    {"radar_gangp", nullptr, "blips/radar_gangP.svg", ICON_BLIP},
-    {"radar_gangy", nullptr, "blips/radar_gangY.svg", ICON_BLIP},
-    {"radar_gangn", nullptr, "blips/radar_gangN.svg", ICON_BLIP},
-    {"radar_gangg", nullptr, "blips/radar_gangG.svg", ICON_BLIP},
-    {"radar_spray", nullptr, "blips/radar_spray.svg", ICON_BLIP},
-    {"radar_light", nullptr, "blips/radar_light.svg", ICON_BLIP},
+     VECTOR_ICON_BLIP},
+    {"radar_maddog", nullptr, "blips/radar_MADDOG.svg", VECTOR_ICON_BLIP},
+    {"radar_mafiacasino", nullptr, "blips/radar_mafiaCasino.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_mcstrap", nullptr, "blips/radar_MCSTRAP.svg", VECTOR_ICON_BLIP},
+    {"radar_modgarage", nullptr, "blips/radar_modGarage.svg", VECTOR_ICON_BLIP},
+    {"radar_ogloc", nullptr, "blips/radar_OGLOC.svg", VECTOR_ICON_BLIP},
+    {"radar_pizza", nullptr, "blips/radar_pizza.svg", VECTOR_ICON_BLIP},
+    {"radar_police", nullptr, "blips/radar_police.svg", VECTOR_ICON_BLIP},
+    {"radar_propertyg", nullptr, "blips/radar_propertyG.svg", VECTOR_ICON_BLIP},
+    {"radar_propertyr", nullptr, "blips/radar_propertyR.svg", VECTOR_ICON_BLIP},
+    {"radar_race", nullptr, "blips/radar_race.svg", VECTOR_ICON_BLIP},
+    {"radar_ryder", nullptr, "blips/radar_RYDER.svg", VECTOR_ICON_BLIP},
+    {"radar_savegame", nullptr, "blips/radar_saveGame.svg", VECTOR_ICON_BLIP},
+    {"radar_school", nullptr, "blips/radar_school.svg", VECTOR_ICON_BLIP},
+    {"radar_qmark", nullptr, "blips/radar_qmark.svg", VECTOR_ICON_BLIP},
+    {"radar_sweet", nullptr, "blips/radar_SWEET.svg", VECTOR_ICON_BLIP},
+    {"radar_tattoo", nullptr, "blips/radar_tattoo.svg", VECTOR_ICON_BLIP},
+    {"radar_thetruth", nullptr, "blips/radar_THETRUTH.svg", VECTOR_ICON_BLIP},
+    {"radar_waypoint", nullptr, "blips/radar_waypoint.svg", VECTOR_ICON_BLIP},
+    {"radar_torenoranch", nullptr, "blips/radar_TorenoRanch.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_triads", nullptr, "blips/radar_triads.svg", VECTOR_ICON_BLIP},
+    {"radar_triadscasino", nullptr, "blips/radar_triadsCasino.svg",
+     VECTOR_ICON_BLIP},
+    {"radar_tshirt", nullptr, "blips/radar_tshirt.svg", VECTOR_ICON_BLIP},
+    {"radar_woozie", nullptr, "blips/radar_WOOZIE.svg", VECTOR_ICON_BLIP},
+    {"radar_zero", nullptr, "blips/radar_ZERO.svg", VECTOR_ICON_BLIP},
+    {"radar_datedisco", nullptr, "blips/radar_dateDisco.svg", VECTOR_ICON_BLIP},
+    {"radar_datedrink", nullptr, "blips/radar_dateDrink.svg", VECTOR_ICON_BLIP},
+    {"radar_datefood", nullptr, "blips/radar_dateFood.svg", VECTOR_ICON_BLIP},
+    {"radar_truck", nullptr, "blips/radar_truck.svg", VECTOR_ICON_BLIP},
+    {"radar_cash", nullptr, "blips/radar_cash.svg", VECTOR_ICON_BLIP},
+    {"radar_flag", nullptr, "blips/radar_Flag.svg", VECTOR_ICON_BLIP},
+    {"radar_gym", nullptr, "blips/radar_gym.svg", VECTOR_ICON_BLIP},
+    {"radar_impound", nullptr, "blips/radar_impound.svg", VECTOR_ICON_BLIP},
+    {"radar_runway", nullptr, "blips/radar_runway.svg", VECTOR_ICON_BLIP},
+    {"radar_gangb", nullptr, "blips/radar_gangB.svg", VECTOR_ICON_BLIP},
+    {"radar_gangp", nullptr, "blips/radar_gangP.svg", VECTOR_ICON_BLIP},
+    {"radar_gangy", nullptr, "blips/radar_gangY.svg", VECTOR_ICON_BLIP},
+    {"radar_gangn", nullptr, "blips/radar_gangN.svg", VECTOR_ICON_BLIP},
+    {"radar_gangg", nullptr, "blips/radar_gangG.svg", VECTOR_ICON_BLIP},
+    {"radar_spray", nullptr, "blips/radar_spray.svg", VECTOR_ICON_BLIP},
+    {"radar_light", nullptr, "blips/radar_light.svg", VECTOR_ICON_BLIP},
     // hud.txd's HUD sprites (Init_overlay's WeaponFilenames)
-    {"fist", "hud", "weapons/fist.svg", ICON_MEDIUM},
-    {"sitem16", "hud", "hud/siteM16.svg", ICON_LARGE},
-    {"siterocket", "hud", "hud/siterocket.svg", ICON_LARGE},
-    {"radardisc", "hud", "hud/radardisc.svg", ICON_MEDIUM},
-    {"radarringplane", "hud", "hud/radarRingPlane.svg", ICON_MEDIUM},
-    {"skipicon", "hud", "hud/skipicon.svg", ICON_SMALL},
+    {"fist", "hud", "weapons/fist.svg", VECTOR_ICON_MEDIUM},
+    {"sitem16", "hud", "hud/siteM16.svg", VECTOR_ICON_LARGE},
+    {"siterocket", "hud", "hud/siterocket.svg", VECTOR_ICON_LARGE},
+    {"radardisc", "hud", "hud/radardisc.svg", VECTOR_ICON_MEDIUM},
+    {"radarringplane", "hud", "hud/radarRingPlane.svg", VECTOR_ICON_MEDIUM},
+    {"skipicon", "hud", "hud/skipicon.svg", VECTOR_ICON_SMALL},
     // the PS2 buttons in the text (CFont's PS2Sprite, ps2btns: pcbtns.txd)
-    {"up", "ps2btns", "hud/pcbtns_up.svg", ICON_SMALL},
-    {"down", "ps2btns", "hud/pcbtns_down.svg", ICON_SMALL},
-    {"left", "ps2btns", "hud/pcbtns_left.svg", ICON_SMALL},
-    {"right", "ps2btns", "hud/pcbtns_right.svg", ICON_SMALL},
+    {"up", "ps2btns", "hud/pcbtns_up.svg", VECTOR_ICON_SMALL},
+    {"down", "ps2btns", "hud/pcbtns_down.svg", VECTOR_ICON_SMALL},
+    {"left", "ps2btns", "hud/pcbtns_left.svg", VECTOR_ICON_SMALL},
+    {"right", "ps2btns", "hud/pcbtns_right.svg", VECTOR_ICON_SMALL},
     // the frontend's (CMenuManager's FrontEndFilenames)
-    {"arrow", "frontend1", "hud/fronten1_arrow.svg", ICON_MEDIUM},
-    {"radio_playback", nullptr, "radio/radio_playback.svg", ICON_MEDIUM},
-    {"radio_krose", nullptr, "radio/radio_krose.svg", ICON_MEDIUM},
-    {"radio_kdst", nullptr, "radio/radio_KDST.svg", ICON_MEDIUM},
-    {"radio_bounce", nullptr, "radio/radio_bounce.svg", ICON_MEDIUM},
-    {"radio_sfur", nullptr, "radio/radio_SFUR.svg", ICON_MEDIUM},
-    {"radio_rls", nullptr, "radio/radio_RLS.svg", ICON_MEDIUM},
-    {"radio_radiox", nullptr, "radio/radio_RADIOX.svg", ICON_MEDIUM},
-    {"radio_csr", nullptr, "radio/radio_csr.svg", ICON_MEDIUM},
-    {"radio_kjah", nullptr, "radio/radio_kjah.svg", ICON_MEDIUM},
+    {"arrow", "frontend1", "hud/fronten1_arrow.svg", VECTOR_ICON_MEDIUM},
+    {"radio_playback", nullptr, "radio/radio_playback.svg", VECTOR_ICON_MEDIUM},
+    {"radio_krose", nullptr, "radio/radio_krose.svg", VECTOR_ICON_MEDIUM},
+    {"radio_kdst", nullptr, "radio/radio_KDST.svg", VECTOR_ICON_MEDIUM},
+    {"radio_bounce", nullptr, "radio/radio_bounce.svg", VECTOR_ICON_MEDIUM},
+    {"radio_sfur", nullptr, "radio/radio_SFUR.svg", VECTOR_ICON_MEDIUM},
+    {"radio_rls", nullptr, "radio/radio_RLS.svg", VECTOR_ICON_MEDIUM},
+    {"radio_radiox", nullptr, "radio/radio_RADIOX.svg", VECTOR_ICON_MEDIUM},
+    {"radio_csr", nullptr, "radio/radio_csr.svg", VECTOR_ICON_MEDIUM},
+    {"radio_kjah", nullptr, "radio/radio_kjah.svg", VECTOR_ICON_MEDIUM},
     {"radio_mastersounds", nullptr, "radio/radio_mastersounds.svg",
-     ICON_MEDIUM},
-    {"radio_wctr", nullptr, "radio/radio_WCTR.svg", ICON_MEDIUM},
-    {"radio_tplayer", nullptr, "radio/radio_TPLAYER.svg", ICON_MEDIUM},
-    {"mouse", "frontend_pc", "hud/mouse.svg", ICON_SMALL},
-    {"crosshair", "frontend_pc", "hud/crosshair.svg", ICON_SMALL},
+     VECTOR_ICON_MEDIUM},
+    {"radio_wctr", nullptr, "radio/radio_WCTR.svg", VECTOR_ICON_MEDIUM},
+    {"radio_tplayer", nullptr, "radio/radio_TPLAYER.svg", VECTOR_ICON_MEDIUM},
+    {"mouse", "frontend_pc", "hud/mouse.svg", VECTOR_ICON_SMALL},
+    {"crosshair", "frontend_pc", "hud/crosshair.svg", VECTOR_ICON_SMALL},
 };
 
 // the weapon models' icons ("<model>icon" in the model's own txd: CHud's
@@ -654,7 +663,7 @@ void IconsBuild() {
     Icon icon;
     icon.File = std::string("icons/weapons/") + model + ".svg";
     icon.Txd = nullptr;
-    icon.Kind = ICON_MEDIUM;
+    icon.Kind = VECTOR_ICON_MEDIUM;
     Icons.ByName.emplace(std::string(model) + "icon", icon);
   }
 }

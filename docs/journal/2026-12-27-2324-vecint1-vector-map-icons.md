@@ -1,10 +1,12 @@
 # 2026-12-27: the radar map and the icons from SVG files (vecint1, #5977)
 
 The user's goal: "start the work of integrating these SVGs in place of the game's original radar files". Two sets:
-the map of the whole state that osamui1/vec1 made in the Map Styler (OpenSanAndreasMap, CC BY-SA 3.0, plus layers
-traced from the game's radar tiles, styled by the user; `osam-styler/export/sa-map.svg`), and icons v10 (blips, HUD
-sprites, weapons, radio logos; `icons-v10/svg/`). The user will hand-edit the map, so the game takes the SVG itself,
-not a bitmap baked from it.
+a vector map of the whole state, and icons v10 (blips, HUD sprites, weapons, radio logos; `icons-v10/svg/`). The user
+will hand-edit the map, so the game takes the SVG itself, not a bitmap baked from it. Two candidate maps were made:
+osamui1/vec1's styled OpenSanAndreasMap export and hdmap1's trace of a 6144 px map image (`hdmap/svg/gtasamap.svg`,
+5787 filled outlines, 14 colours). **The user chose hdmap's, kept as it is** ("do not use our style, keep the SVG's",
+2026-12-28): it ships with only its hidden reference layer (a link to the image) taken out, and the game draws it with
+no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre format.
 
 **Decided** (the design was reported before the code and confirmed, 2026-12-27):
 - One setting for the map and every icon (the user's choice): Display > Graphics > **Vector Map and Icons**, after PS2
@@ -13,10 +15,12 @@ not a bitmap baked from it.
   the icons have 114); resvg would need Rust on every platform. Before choosing, both sets were rendered with it in
   scratch and compared with Inkscape's renders: the same, hidden layers skipped, the CRASH1 filter, gradients, `<use>`
   and the map's even-odd fills and caps and joins all right.
-- **No disk cache.** A lunasvg render walks the whole document whatever the output size: a tile of the map costs 11-15
-  ms at 256 to 1024 px, and the whole map at 4096 px only 207 ms (one-off timings in scratch, not a measurement). So
-  the base level is one render of the whole map cut into tiles (about 50 ms), the detail tiles 15 ms each on a worker
-  thread, and the user's edits show at the next start without a cache to invalidate.
+- **No disk cache.** A lunasvg render walks the whole document whatever the output size, so a whole-map render costs
+  little more than a tile. One-off timings in scratch (not a measurement), the shipped map (hdmap's) / the styler's:
+  parse 42 / 30 ms; the base level (one 1514 px render of the whole map, cut into tiles) 255 / 77 ms; the whole map at
+  1024 px 146 / 53 ms; a tile at 256, 512 and 1024 px 7.3, 9.4 and 15.0 ms on average (worst 10.5, 17.5, 30.4) /
+  11.5, 11.9, 20.2. All of it on the worker thread: no change of sizes or threads was needed for the bigger fills,
+  and the user's edits show at the next start without a cache to invalidate.
 - The map in CRadar's own 12 x 12 tiles: a base level of 128 x 128 tiles always there (the zoomed-out map and the
   fallback), detail tiles of 256/512/1024 (512 at most on 32-bit x86) asked for by their size on the screen, the
   latest 40 kept. A texel of gutter round each tile so the bilinear filter leaves no seams. The worker never touches
@@ -27,9 +31,9 @@ not a bitmap baked from it.
 - The shipped SVGs (`assets/vector/`, every archive's `vector/`) are the sources with their reference layers taken
   out (those hold PC's and Android's bitmaps, and the map's links the game's radar tiles); a copy in the user folder's
   `vector/` wins, so the user's hand-edited map needs no rebuild.
-- Licences: the map is an adapted work of OpenSanAndreasMap, CC BY-SA 3.0, `licences/OpenSanAndreasMap-CC-BY-SA-3.0.txt`
-  with the credit (OpenGameMaps' LEGAL file's own words) and the legal code; the rasters are made on the player's
-  machine. lunasvg's, plutovg's and plutovg's FreeType licence files ship too; release.yml's archive check lists them.
+- Licences: hdmap's trace isn't derived from OpenSanAndreasMap, so no CC BY-SA file ships (it did while the styler's
+  map was the candidate); the source image's credit is to come from the user (a placeholder in the docs and release
+  notes). lunasvg's, plutovg's and plutovg's FreeType licence files ship; release.yml's archive check lists them.
 
 **Done:**
 - `thirdparty/lunasvg-3.5.0` (`tools/vendor-thirdparty.py` checks it), CMake's `gtasa_lunasvg`,
@@ -49,7 +53,7 @@ not a bitmap baked from it.
   the layer itself or nothing: the race trophy and the map's you-are-here arrow came out black. The game renames the
   later ones before parsing (`FirstIdsWin`); every icon then matches Inkscape's render (RMSE under 1.5% at 128 px,
   but for fronten1_arrow, whose test render was stretched to a square). The source files could be fixed in icons v10.
-- The Map Styler's SVG is 6000 mm wide: lunasvg's `width()` is in pixels (22677), so the game scales the document's
+- Both maps' SVGs are 6000 mm wide: lunasvg's `width()` is in pixels (22677), so the game scales the document's
   width to 6000 m rather than assuming the viewBox's units.
 - PC's frontend map tiles are stretched to the screen's aspect (StretchX and StretchY differ at 16:9); the vector tiles
   follow the same rectangles.
