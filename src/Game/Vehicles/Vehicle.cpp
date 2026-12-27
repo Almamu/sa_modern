@@ -7261,8 +7261,13 @@ void CVehicle::DoHeadLightReflectionTwin(CMatrix &matVehicle) {
   frontX *= lengthR;
   frontY *= lengthR;
 
-  float lightWidth = lightPosFront.x * 4.0f, lightDepth = lightWidth * 2.0f,
-        lightShift = lightDepth + 1.0f;
+  // Fix (#5948): the light pool's size from how far the headlights are from
+  // the middle, either side, as DoHeadLightReflectionSingle has it. The Dune's
+  // headlights dummy is the only one on the left (x -0.82, on PC and the PS2):
+  // the pool's width, length and shift came out negative and it lay under the
+  // truck, 2.5 m behind its middle
+  float lightWidth = CMaths::Abs(lightPosFront.x) * 4.0f,
+        lightDepth = lightWidth * 2.0f, lightShift = lightDepth + 1.0f;
   RwTexture *pTexture = gpShadowHeadLightsTex;
 
   groundPos.x += (lightPosFront.y + lightShift) * frontX;
