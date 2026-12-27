@@ -1238,7 +1238,10 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
 
     // #5749: a draw-last entity's translucent texels after the whole list
     // (CRenderer::RenderAlphaEdges)
-    if (!CRenderer::RenderOpaqueTexelsFirst(pEntity, alphaRef, dist))
+    // #5988: with PS2 Visuals, the PS2's alpha test (half alpha and more with
+    // its depth, the fainter texels without)
+    if (!CRenderer::RenderOpaqueTexelsFirst(pEntity, alphaRef, dist) &&
+        !CRenderer::RenderWithPS2AlphaTest(pEntity, alphaRef))
       CRenderer::RenderOneNonRoad(pEntity);
   }
 

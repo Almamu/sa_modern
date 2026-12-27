@@ -51,6 +51,7 @@
 #include "ModelIndices.h"
 #include "Physical.h"
 #include "PtrList.h"
+#include "Renderer.h"
 #include "TimeCycle.h"
 #include "Timer.h"
 #include "World.h"
@@ -895,8 +896,16 @@ void CEntity::Render() {
   }
 
   m_nFlags.bImBeingRendered = true;
-  if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-    RpAtomicRender((RpAtomic *)m_pRwObject);
+  // #5988: with PS2 Visuals, an atomic with the PS2's alpha test when
+  // CRenderer::RenderWithPS2AlphaTest draws this entity; a building's, dummy's
+  // or object's clump with its translucent atomics last
+  if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
+    if (CRenderer::IsDrawingPS2AlphaTest())
+      CRenderer::RenderAtomicPS2Alpha((RpAtomic *)m_pRwObject);
+    else
+      RpAtomicRender((RpAtomic *)m_pRwObject);
+  } else if (GetIsTypeBuilding() || GetIsTypeDummy() || GetIsTypeObject())
+    CRenderer::RenderClumpOpaqueFirst((RpClump *)m_pRwObject);
   else
     RpClumpRender((RpClump *)m_pRwObject);
 

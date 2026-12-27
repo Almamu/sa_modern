@@ -1058,6 +1058,169 @@ void CRenderer::RenderAlphaEdges() {
   NumAlphaEdges = 0;
 }
 
+// #5988: PS2 Visuals' alpha test, the PS2's. Its RenderWare driver sets the
+// GS's TEST_1 once (basky.c: 0x140B, alpha GEQUAL 0x40 with AFAIL FB_ONLY) and
+// the game never changes it: a texel of half alpha and more (0x40 of the GS's
+// 0x80) is drawn with its depth, a fainter one is still drawn, blended, but
+// without its depth. PC's has one reference for both, so with the PS2's
+// reference kept (no 140 in RenderEverythingBarRoads, #5943) a faint texel
+// wrote its depth too, and what was drawn after it behind it was cut out:
+// CsSweetHall's soft shadow (sweetshadows, andydark3), drawn before the walls
+// in its clump, cut holes in them in sweet2a, Drive-Thru's first shot. So an
+// entity with a translucent material draws each of its atomics twice, as the
+// GS does in one: its texels over PS2_ALPHA_DEPTH_REF with their depth, then
+// the fainter ones, down to PC's reference, without it, with the depth test
+// strictly less, so a texel the first pass drew isn't blended again (as
+// RenderAlphaEdges' passes). Real names unknown: new
+#define PS2_ALPHA_DEPTH_REF 127 // GREATER than 127: the GS's GEQUAL 0x40
+static bool bDrawingPS2AlphaTest;
+static RwUInt32 PS2AlphaFaintRef; // PC's reference, for the fainter texels
+
+static bool AtomicHasTranslucentMaterial(RpAtomic *pAtomic) {
+  bool hasTranslucent = false;
+  RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
+                            HasTranslucentMaterialCB, &hasTranslucent);
+  return hasTranslucent;
+}
+
+static RpAtomic *ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic, void *pData) {
+  if (AtomicHasTranslucentMaterial(pAtomic)) {
+    *(bool *)pData = true;
+    return nullptr;
+  }
+  return pAtomic;
+}
+
+// an entity of RenderEverythingBarRoads' loops drawn so: with PS2 Visuals, a
+// building, a dummy or an object (an atomic, or a clump as a cutscene's
+// objects are) that writes its depth and has a translucent material. Not a
+// tag, a road sign with its text or a jellyfish, which set their own alpha
+// test, nor while a mirror is drawn (DrawsAlphaEdgesLast's reason)
+static bool DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
+  if (!GetPS2Visuals() || alphaRef >= PS2_ALPHA_DEPTH_REF ||
+      CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE)
+    return false;
+  if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
+        pEntity->GetIsTypeObject()))
+    return false;
+  RwObject *pRwObject = pEntity->GetRwObject();
+  if (pRwObject == nullptr || pEntity->m_nFlags.bHasRoadsignText ||
+      CTagManager::IsTag(pEntity) ||
+      pEntity->GetModelIndex() == MODEL_JELLYFISH ||
+      pEntity->GetModelIndex() == MODEL_JELLYFISH01 ||
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDontWriteZBuffer())
+    return false;
+
+  if (RwObjectGetType(pRwObject) == rpATOMIC)
+    return AtomicHasTranslucentMaterial((RpAtomic *)pRwObject);
+  bool hasTranslucent = false;
+  RpClumpForAllAtomics((RpClump *)pRwObject, ClumpHasTranslucentMaterialCB,
+                       &hasTranslucent);
+  return hasTranslucent;
+}
+
+// for RenderEverythingBarRoads' loops: an entity drawn with the PS2's alpha
+// test (CEntity::Render then draws each atomic through RenderAtomicPS2Alpha);
+// false (nothing drawn) for any other
+bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
+  if (!DrawsPS2AlphaTest(pEntity, alphaRef))
+    return false;
+
+  bDrawingPS2AlphaTest = true;
+  PS2AlphaFaintRef = alphaRef;
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)PS2_ALPHA_DEPTH_REF);
+  RenderOneNonRoad(pEntity);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)alphaRef);
+  bDrawingPS2AlphaTest = false;
+  return true;
+}
+
+bool CRenderer::IsDrawingPS2AlphaTest() { return bDrawingPS2AlphaTest; }
+
+// an atomic drawn as the GS draws it: its texels over depthRef with their
+// depth, then (with a translucent material) the fainter ones down to faintRef
+// without it, with the depth test strictly less, so a texel the first draw left
+// isn't blended again
+static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
+                                       RwUInt32 faintRef) {
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)depthRef);
+  RpAtomicRender(pAtomic);
+  if (!AtomicHasTranslucentMaterial(pAtomic))
+    return;
+
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)faintRef);
+  RpAtomicRender(pAtomic);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)depthRef);
+  RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+}
+
+// one atomic with the PS2's alpha test, one after the other, so in a clump an
+// atomic's faint texels are drawn before the next atomic, as on the PS2
+void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
+  RenderAtomicTwoAlphaPasses(pAtomic, PS2_ALPHA_DEPTH_REF, PS2AlphaFaintRef);
+}
+
+// #5988: a building's, dummy's or object's clump (CEntity::Render):
+// RpClumpRender's loop twice, the atomics with no translucent material first,
+// then the others. In the file's order, a clump's translucent atomic drawn
+// before an opaque one behind it blended with what was behind both and, from
+// its depth, hid the opaque one: CsSweetHall draws its soft shadow
+// (sweetshadows) before its walls, and from the porch, after sweet2a's camera
+// change, the shadow's dark texels (over the alpha test's reference, so
+// written with their depth on PC and on the PS2 alike) showed the sky through
+// the hallway's wall, with PS2 Visuals off too. A vehicle's own alpha atomics
+// already wait for its opaque ones (CVisibilityPlugins' alpha list).
+//
+// Drawn last, a translucent atomic's faint texels have nothing of their clump
+// left to hide, so they're drawn too, without their depth: PC's main-map
+// reference of 140 cut the shadow's soft edge into hard, speckled dark
+// patches round the hallway's lamp (with PS2 Visuals, RenderAtomicPS2Alpha's
+// two draws already do that). Not when the clump writes no depth, whose first
+// draw leaves no depth to keep the second from blending its texels again, nor
+// while a mirror is drawn (DrawsAlphaEdgesLast's reason). Real names unknown:
+// new
+#define CLUMP_FAINT_REF 2 // DefinedState's reference
+struct ClumpPassInfo {
+  bool translucent; // the pass: the atomics with a translucent material
+  bool faintTexels; // the second pass draws the faint texels after the others
+  RwUInt32 alphaRef;
+};
+
+static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
+  ClumpPassInfo *pPass = (ClumpPassInfo *)pData;
+  if ((RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) &&
+      AtomicHasTranslucentMaterial(pAtomic) == pPass->translucent) {
+    RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
+    if (bDrawingPS2AlphaTest)
+      CRenderer::RenderAtomicPS2Alpha(pAtomic);
+    else if (pPass->faintTexels)
+      RenderAtomicTwoAlphaPasses(pAtomic, pPass->alphaRef, CLUMP_FAINT_REF);
+    else
+      RpAtomicRender(pAtomic);
+  }
+  return pAtomic;
+}
+
+void CRenderer::RenderClumpOpaqueFirst(RpClump *pClump) {
+  RwUInt32 alphaRef = 0, zWrite = TRUE; // the driver writes RwUInt32s
+  RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+  RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
+  ClumpPassInfo pass = {false, false, alphaRef};
+  RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
+  pass.translucent = true;
+  pass.faintTexels = zWrite && alphaRef > CLUMP_FAINT_REF &&
+                     CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE;
+  RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
+}
+
 void CRenderer::RenderEverythingBarRoads() {
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
@@ -1126,6 +1289,9 @@ void CRenderer::RenderEverythingBarRoads() {
             pEntity, alphaRef,
             (ms_vecCameraPosition - pEntity->GetPosition()).Magnitude()))
       continue;
+    // #5988: with PS2 Visuals, the PS2's alpha test
+    if (RenderWithPS2AlphaTest(pEntity, alphaRef))
+      continue;
 
     RenderOneNonRoad(pEntity);
   }
@@ -1135,8 +1301,12 @@ void CRenderer::RenderEverythingBarRoads() {
   Scene.camera->zShift += gfLodZShift;
   RwCameraBeginUpdate(Scene.camera);
 
-  for (int32 i = 0; i < ms_nNoOfVisibleLods; i++)
-    RenderOneNonRoad(ms_aVisibleLodPtrs[i]);
+  RwUInt32 lodAlphaRef = 0; // the driver writes a RwUInt32
+  RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &lodAlphaRef);
+  for (int32 i = 0; i < ms_nNoOfVisibleLods; i++) {
+    if (!RenderWithPS2AlphaTest(ms_aVisibleLodPtrs[i], lodAlphaRef))
+      RenderOneNonRoad(ms_aVisibleLodPtrs[i]);
+  }
 
   RwCameraEndUpdate(Scene.camera);
   Scene.camera->zShift = oldZShift;
