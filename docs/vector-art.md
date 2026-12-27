@@ -40,7 +40,8 @@ The files are rendered by [lunasvg](https://github.com/sammycage/lunasvg) 3.5.0 
 fill rules) and strokes (caps, joins, dashes), linear and radial gradients, `<use>`, groups, opacity, clip paths and
 masks. Hidden layers (`display:none`, Inkscape's hidden layers) aren't drawn: the shipped icons' reference layers (the
 PC and Android bitmaps they were traced against) are left out of the release, and a copy of your own may keep them.
-lunasvg has no filters (blurs, drop shadows), no text without a font (the game loads none), and no external images.
+An id given twice names its first element, as in Inkscape and browsers (the game renames the later ones before lunasvg,
+which would take the last). lunasvg has no filters (blurs, drop shadows), no text without a font (the game loads none), and no external images.
 
 ## How it's drawn
 

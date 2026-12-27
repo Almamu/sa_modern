@@ -17,6 +17,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -95,6 +96,39 @@ std::string ReadVectorFile(const char *pRelative) {
     CFileMgr::CloseFile(fid);
   }
   return data;
+}
+
+// an id given twice (invalid SVG, but Inkscape keeps it: a layer named as the
+// group in <defs> it draws with <use>, as icons v10 has many) names its first
+// element in Inkscape, browsers and resvg, and its last in lunasvg, whose <use>
+// then draws the layer itself, or nothing. Later ones are renamed here
+// ("<id>-dup<n>") before parsing, so that every reference finds the first
+std::string FirstIdsWin(std::string svg) {
+  std::unordered_set<std::string> seen;
+  int32 renamed = 0;
+  size_t at = 0;
+  while ((at = svg.find("id=", at)) != std::string::npos) {
+    size_t value = at + 3;
+    bool attribute = at > 0 && isspace((unsigned char)svg[at - 1]) &&
+                     value < svg.size() &&
+                     (svg[value] == '"' || svg[value] == '\'');
+    if (!attribute) {
+      at = value;
+      continue;
+    }
+    char quote = svg[value];
+    size_t end = svg.find(quote, value + 1);
+    if (end == std::string::npos)
+      break;
+    std::string id = svg.substr(value + 1, end - value - 1);
+    if (!seen.insert(id).second) {
+      std::string unique = id + "-dup" + std::to_string(++renamed);
+      svg.replace(value + 1, id.size(), unique);
+      end = value + 1 + unique.size();
+    }
+    at = end;
+  }
+  return svg;
 }
 
 // lunasvg's premultiplied ARGB (B, G, R, A in memory) to RenderWare's 8888
@@ -270,6 +304,7 @@ private:
   }
 
   void Run() {
+    Svg = FirstIdsWin(std::move(Svg));
     Document = lunasvg::Document::loadFromData(Svg.data(), Svg.size());
     Svg.clear();
     Svg.shrink_to_fit();
@@ -640,8 +675,10 @@ void IconsFree() {
 RwRaster *IconRender(Icon &icon, int32 size) {
   std::string svg = ReadVectorFile(icon.File.c_str());
   std::unique_ptr<lunasvg::Document> document;
-  if (!svg.empty())
+  if (!svg.empty()) {
+    svg = FirstIdsWin(std::move(svg));
     document = lunasvg::Document::loadFromData(svg.data(), svg.size());
+  }
   if (!document || document->width() <= 0.0f || document->height() <= 0.0f) {
     PortLogWarn("vector art: vector/%s %s: PC's sprite is drawn\n",
                 icon.File.c_str(),

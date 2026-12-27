@@ -44,6 +44,11 @@ not a bitmap baked from it.
 - `CSprite2d::SetVertices`' UV overload takes the corners as left/right at the rectangle's first y, then left at the
   second y before right (its third pair is the fourth vertex's): the first try had the frontend map's tiles sheared
   along their diagonals.
+- 61 of icons v10's files give an id twice (a layer named as the `<defs>` group it draws with `<use>`: `frame`,
+  `petals`, `trophy`...). Inkscape, browsers and resvg take the first element, lunasvg the last, so its `<use>` drew
+  the layer itself or nothing: the race trophy and the map's you-are-here arrow came out black. The game renames the
+  later ones before parsing (`FirstIdsWin`); every icon then matches Inkscape's render (RMSE under 1.5% at 128 px,
+  but for fronten1_arrow, whose test render was stretched to a square). The source files could be fixed in icons v10.
 - The Map Styler's SVG is 6000 mm wide: lunasvg's `width()` is in pixels (22677), so the game scales the document's
   width to 6000 m rather than assuming the viewBox's units.
 - PC's frontend map tiles are stretched to the screen's aspect (StretchX and StretchY differ at 16:9); the vector tiles
