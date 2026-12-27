@@ -341,8 +341,10 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
   const RwV3d *meshPositions = NULL;
 
   if (type == rpATOMIC) {
-    const RpGeometry *geometry = ((const RpAtomic *)object)->geometry;
-    if (geometry->numMorphTargets == 1) {
+    RpGeometry *geometry = ((RpAtomic *)object)->geometry;
+    if (geometry->numMorphTargets == 1 &&
+        (RpD3D9GeometryGetUsageFlags(geometry) &
+         rpD3D9GEOMETRYUSAGE_DYNAMICPOSITIONS) == 0) {
       meshPositions = geometry->morphTarget[0].verts;
     }
   } else if (type == (RwUInt8)-1) {
