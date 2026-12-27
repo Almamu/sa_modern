@@ -117,9 +117,11 @@ fi
 step FFmpeg
 fetch ffmpeg https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz \
   1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
-autotools_build ffmpeg --cc=clang --cxx=clang++ --enable-shared --disable-static --disable-programs --disable-doc --disable-avdevice --disable-avfilter \
-  --disable-network --disable-encoders --disable-muxers --disable-autodetect --enable-pthreads --enable-zlib \
-  --enable-bzlib --enable-iconv
+# nothing found on its own (--disable-autodetect): the system's zlib and bzip2 (compressed QuickTime headers, some
+# demuxers) asked for by name; not iconv (only subtitles' character sets: macOS's libiconv didn't link)
+autotools_build ffmpeg --cc=clang --cxx=clang++ --enable-shared --disable-static --disable-programs --disable-doc \
+  --disable-avdevice --disable-avfilter --disable-network --disable-encoders --disable-muxers --disable-autodetect \
+  --enable-pthreads --enable-zlib --enable-bzlib
 
 step shaderc
 fetch shaderc https://github.com/google/shaderc/archive/refs/tags/v2026.5.tar.gz \
