@@ -309,7 +309,8 @@ CVector vecRCBaronGunPos(0.0f, 0.45f, 0.0f);
 void CPlane::ProcessControlInputs(uint8 CtrlNum) {
   float fSpeed = DotProduct(m_vecMoveSpeed, GetMatrix().GetForward());
 
-  if (CCamera::m_bUseMouse3rdPerson && CVehicle::m_bEnableMouseFlying) {
+  if (CCamera::UseMouseFor(CPad::GetPad(CtrlNum)) &&
+      CVehicle::m_bEnableMouseFlying) {
     if (CPad::GetPad(CtrlNum)->GetAmountMouseMoved().x != 0.0f ||
         CPad::GetPad(CtrlNum)->GetAmountMouseMoved().y != 0.0f ||
         ((CMaths::Abs(m_fRollControl) > 0.0f ||

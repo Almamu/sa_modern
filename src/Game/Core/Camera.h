@@ -498,6 +498,13 @@ public:
   static float
       m_f3rdPersonCHairMultY; // a static here, where Android's is a member
   static bool m_bUseMouse3rdPerson;
+  // Not PC's (#5954): m_bUseMouse3rdPerson for a pad or a ped. The mouse's
+  // camera, aim and steering are the first player's only: the second player
+  // (CPad 1, PEDTYPE_PLAYER2) has a pad and no mouse, so his take the pad's
+  // path whatever device the first player used last, as on the PlayStation 2
+  static bool UseMouseFor(const class CPad *pPad);
+  static bool UseMouseForPed(const class CPed *pPed);
+  static bool UseMouseForTarget(const class CEntity *pTarget);
   bool m_bAboveGroundTrainNodesLoaded; // 0x18: Init
   bool m_bBelowGroundTrainNodesLoaded; // 0x19
   bool m_bCamDirectlyBehind;           // 0x1a

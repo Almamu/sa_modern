@@ -430,7 +430,8 @@ void CHeli::ProcessControlInputs(uint8 CtrlNum) {
 
   m_fThrottleControl = (pPad->GetAccelerate() - pPad->GetBrake()) / 255.0f;
 
-  if (CCamera::m_bUseMouse3rdPerson && CVehicle::m_bEnableMouseFlying) {
+  if (CCamera::UseMouseFor(CPad::GetPad(CtrlNum)) &&
+      CVehicle::m_bEnableMouseFlying) {
     if (CPad::GetPad(CtrlNum)->GetAmountMouseMoved().x != 0.0f ||
         CPad::GetPad(CtrlNum)->GetAmountMouseMoved().y != 0.0f ||
         ((CMaths::Abs(m_fRollControl) > 0.0f ||

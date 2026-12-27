@@ -391,7 +391,7 @@ bool CTaskSimpleFight::ProcessPed(CPed *pPed) {
   if (m_pTargetEntity) {
     CVector vecDir = m_pTargetEntity->GetPosition() - pPed->GetPosition();
     pPed->m_fDesiredHeading = CMaths::ATan2(-vecDir.x, vecDir.y);
-  } else if (pPed->IsPlayer() && CCamera::m_bUseMouse3rdPerson &&
+  } else if (pPed->IsPlayer() && CCamera::UseMouseForPed(pPed) &&
              ((CPlayerPed *)pPed)->GetPadFromPlayer()->GetTarget()) {
     CVector vecCamFwd = TheCamera.Cams[0].Front;
     pPed->m_fDesiredHeading = CMaths::ATan2(-vecCamFwd.x, vecCamFwd.y);

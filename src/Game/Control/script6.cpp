@@ -656,7 +656,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
           LatestCmpFlagResult = TRUE;
       }
     }
-    if (TheCamera.m_bUseMouse3rdPerson &&
+    if (CCamera::UseMouseForPed(pPlayer->pPed) &&
         pPlayer->pPed->GetPadFromPlayer()->GetTarget()) {
       if (pPlayer->pPed->m_pMouseLockOnRecruitPed &&
           pPlayer->pPed->m_pMouseLockOnRecruitPed == pPed)

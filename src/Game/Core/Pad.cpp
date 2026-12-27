@@ -1433,7 +1433,7 @@ Int16 CPad::SniperModeLookLeftRight(CPed *pPed) {
     OtherStick = NewState.RightStickX;
   }
 
-  if (!CCamera::m_bUseMouse3rdPerson) {
+  if (!CCamera::UseMouseFor(this)) {
     if (bSniperAllowMovement) {
       if (pPed && pPed->m_pAttachToEntity) {
         if (CMaths::Abs(OtherStick) > CMaths::Abs(Stick))
@@ -1467,7 +1467,7 @@ Int16 CPad::SniperModeLookUpDown(CPed *pPed) {
     OtherStick = NewState.RightStickY;
   }
 
-  if (!CCamera::m_bUseMouse3rdPerson) {
+  if (!CCamera::UseMouseFor(this)) {
     if (bSniperAllowMovement) {
       if (pPed && pPed->m_pAttachToEntity) {
         if (CMaths::Abs(OtherStick) > CMaths::Abs(Stick))
@@ -1498,7 +1498,7 @@ Int16 CPad::SniperModeMoveLeftRight(CPed *pPed) {
   if (DisablePlayerControls)
     return 0;
   Int16 Stick = 0;
-  if (bSniperAllowMovement || CCamera::m_bUseMouse3rdPerson) {
+  if (bSniperAllowMovement || CCamera::UseMouseFor(this)) {
     if (pPed && pPed->m_pAttachToEntity)
       Stick = 0;
     else if (bSniperAimWithRightStick)
@@ -1514,7 +1514,7 @@ Int16 CPad::SniperModeMoveUpDown(CPed *pPed) {
   if (DisablePlayerControls)
     return 0;
   Int16 Stick = 0;
-  if (bSniperAllowMovement || CCamera::m_bUseMouse3rdPerson) {
+  if (bSniperAllowMovement || CCamera::UseMouseFor(this)) {
     if (pPed && pPed->m_pAttachToEntity)
       Stick = 0;
     else if (bSniperAimWithRightStick)
@@ -1571,7 +1571,7 @@ Int16 CPad::AimWeaponLeftRight(CPed *pPed) {
   Int16 RightStick = NewState.RightStickX;
   Int16 LeftStick = NewState.LeftStickX;
 
-  if (!CCamera::m_bUseMouse3rdPerson && pPed &&
+  if (!CCamera::UseMouseFor(this) && pPed &&
       (pPed->m_pAttachToEntity ||
        (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
         pPed->m_pMyVehicle->pDriver != pPed))) {
@@ -1591,7 +1591,7 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed) {
   Int16 RightStick = NewState.RightStickY;
   Int16 LeftStick = NewState.LeftStickY;
 
-  if (!CCamera::m_bUseMouse3rdPerson && pPed &&
+  if (!CCamera::UseMouseFor(this) && pPed &&
       (pPed->m_pAttachToEntity ||
        (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
         pPed->m_pMyVehicle->pDriver != pPed))) {

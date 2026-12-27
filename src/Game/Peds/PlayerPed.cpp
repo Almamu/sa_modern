@@ -1186,7 +1186,7 @@ void CPlayerPed::ProcessAnimGroups() {
   if ((!(GetPlayerData()->m_fFPSMoveHeading > -(50.0f * PI / 180.0f)) ||
        !(GetPlayerData()->m_fFPSMoveHeading < 50.0f * PI / 180.0f)) &&
       TheCamera.Cams[TheCamera.ActiveCam].Using3rdPersonMouseCam() &&
-      CanStrafeOrMouseControl()) {
+      CCamera::UseMouseForPed(this) && CanStrafeOrMouseControl()) {
     // aiming with the mouse: the motion group stays as it is
   } else {
     int32 weaponType = WEAPONTYPE_UNARMED;
@@ -1833,7 +1833,7 @@ void CPlayerPed::Clear3rdPersonMouseTarget() {
 void CPlayerPed::Compute3rdPersonMouseTarget(bool bUseCrosshair) {
   CPed *pTarget = nullptr;
 
-  if (CCamera::m_bUseMouse3rdPerson) {
+  if (CCamera::UseMouseForPed(this)) {
     const float fRange = CWeaponInfo::GetWeaponInfo(
                              GetWeapon()->GetWeaponType(), GetWeaponSkill())
                              ->GetTargetRange();
@@ -2272,7 +2272,7 @@ CPed *CPlayerPed::FindPedToAttack() {
 
 void CPlayerPed::ProcessGroupBehaviour(CPad *pPad) {
   CEntity *pTargetEnt = GetWeaponLockOnTarget();
-  if (CCamera::m_bUseMouse3rdPerson && pTargetEnt == nullptr)
+  if (CCamera::UseMouseForPed(this) && pTargetEnt == nullptr)
     pTargetEnt = m_pMouseLockOnRecruitPed;
 
   // ME (#3296): libGTASA's bIsMember, bHasGangMember, NumInGroup, nCurMember
@@ -2504,7 +2504,7 @@ void CPlayerPed::PlayerWantsToAttack() {
       pGroupIntelligence->ReportAllBarScriptTasksFinished();
 
       pTargetEnt = GetWeaponLockOnTarget();
-      if (CCamera::m_bUseMouse3rdPerson && pTargetEnt == nullptr)
+      if (CCamera::UseMouseForPed(this) && pTargetEnt == nullptr)
         pTargetEnt = m_pMouseLockOnRecruitPed;
 
       if (pTargetEnt) {
