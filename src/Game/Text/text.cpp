@@ -275,14 +275,20 @@ char *GxtCharToAscii(char *pInString, UInt8 amount_to_shift) {
   return aStr;
 }
 
+// (fix, #5982) PC put a space in place of every byte from 127 (DEL) up, its
+// font's codes: with the text in UTF-8 (#5865) that blanked every character
+// outside ASCII, a Russian text's whole month in the save list's dates
+// (C_PcSave::CheckSlot, its only caller, which shows it and saves nothing of
+// it). DEL alone is replaced now, and UTF-8's bytes are kept. PC's loop also
+// wrote its terminator one past aStr's end with a string of 256 or more
 char *GxtCharToAsciiForSaveLoad(char *pInString) {
   char *pU = pInString;
   static char aStr[GXT_ASCII_STRING_LENGTH];
   Int32 I = 0;
 
-  while (pU && I <= GXT_ASCII_STRING_LENGTH - 1 && *pU != 0) {
-    if (*pU >= 127 || *pU == '/' || *pU == '*' ||
-        *pU == '?') // DEL and above, and what a file name can't hold
+  while (pU && I < GXT_ASCII_STRING_LENGTH - 1 && *pU != 0) {
+    if (*pU == 127 || *pU == '/' || *pU == '*' ||
+        *pU == '?') // DEL, and what a file name can't hold
       aStr[I] = ' ';
     else
       aStr[I] = *pU;
