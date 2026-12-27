@@ -2462,6 +2462,12 @@ float CHud::DrawFadeState(DRAW_FADE_STATE flag, RwBool change) {
 
 void CHud::DrawCrossHairs() {
   CPlayerPed *pPlayerPed = CWorld::Players[CWorld::PlayerInFocus].pPed;
+  // not PC's (#5954): the two-player camera on one player alone shows his aim
+  if (CGameLogic::IsCoopGameGoingOn() &&
+      (CGameLogic::n2PlayerPedInFocus == 0 ||
+       CGameLogic::n2PlayerPedInFocus == 1) &&
+      CWorld::Players[CGameLogic::n2PlayerPedInFocus].pPed)
+    pPlayerPed = CWorld::Players[CGameLogic::n2PlayerPedInFocus].pPed;
 
   bool bOrig1stPersonMode = false;
   bool bExtraCrossHairMode = false;

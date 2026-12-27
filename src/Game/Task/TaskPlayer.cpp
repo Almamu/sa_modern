@@ -601,7 +601,9 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
                   PLAYER_LOCKON_BREAK_AIM_STICK ||
               CMaths::Abs(pPad->AimWeaponUpDown(pPlayerPed)) >
                   PLAYER_LOCKON_BREAK_AIM_STICK) &&
-             !CGameLogic::IsCoopGameGoingOn()) ||
+             // not PC's (#5954): PC's test is no two-player game; the camera
+             // on this player alone breaks the lock as with one player
+             CCamera::AimCameraIsPeds(pPlayerPed)) ||
             !pPlayerPed->GetWeaponLockOnTarget() ||
             CCamera::UseMouseForPed(pPlayerPed) ||
             (pPlayerPed->GetWeaponLockOnTarget() &&

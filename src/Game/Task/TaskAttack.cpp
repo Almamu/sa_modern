@@ -2120,7 +2120,8 @@ bool CTaskSimpleUseGun::ProcessPed(CPed *pPed) {
         } else
           vecTempTarget = m_pTargetEntity->GetPosition();
       } else if (pPed->IsPlayer() &&
-                 TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON)
+                 TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON &&
+                 CCamera::AimCameraIsPeds(pPed)) // not PC's (#5954)
         TheCamera.Find3rdPersonCamTargetVector(
             ATTACK_CAM_TARGET_RANGE,
             pPed->GetPosition() + CVector(0.0f, 0.0f, ATTACK_GUN_HEIGHT),
@@ -2804,7 +2805,8 @@ void CTaskSimpleUseGun::AimGun(CPed *pPed) {
     if (pPed->GetPlayerData() && pPed->GetPlayerData()->m_bFreeAiming &&
         m_vecCoords.x == 0.0f && m_vecCoords.y == 0.0f &&
         (TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON ||
-         TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_ATTACHED)) {
+         TheCamera.Cams[0].Mode == CCam::MODE_AIMWEAPON_ATTACHED) &&
+        CCamera::AimCameraIsPeds(pPed)) { // not PC's (#5954)
       CVector vecStart, vecTarget;
       TheCamera.Find3rdPersonCamTargetVector(
           ATTACK_CAM_TARGET_RANGE,

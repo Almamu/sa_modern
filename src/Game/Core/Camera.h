@@ -505,6 +505,10 @@ public:
   static bool UseMouseFor(const class CPad *pPad);
   static bool UseMouseForPed(const class CPed *pPed);
   static bool UseMouseForTarget(const class CEntity *pTarget);
+  // Not PC's (#5954): the aim's own camera in a two-player game, for the
+  // player the camera follows alone (Camera.cpp)
+  static bool AimCameraIsPeds(const class CPed *pPed);
+  class CPlayerPed *TwoPlayerAimingPed();
   bool m_bAboveGroundTrainNodesLoaded; // 0x18: Init
   bool m_bBelowGroundTrainNodesLoaded; // 0x19
   bool m_bCamDirectlyBehind;           // 0x1a
