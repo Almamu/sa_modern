@@ -65,3 +65,14 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
                               RwTexture *texture, RwBool specular,
                               const RwReal *u, const RwReal *v, const RwReal *w,
                               RwReal colour);
+
+// PS2 Visuals (#5791): one mesh with the PS2's building colour
+// (src/Game/Pipes/BuildingLightingPS2.h's BuildingPS2Mesh: the ambient term,
+// the material's colour, the colour's largest value), unlit, with its texture,
+// the PS2's blending (vertexAlpha) and the MatFX UV transform (uvTransform,
+// NULL for none)
+void PortPipeDrawMeshPS2Building(RwResEntry *repEntry, RwInt32 mesh,
+                                 RwUInt32 flags, const RwReal *ambient,
+                                 const RwReal *matColour, RwReal limit,
+                                 RwBool vertexAlpha,
+                                 const RwMatrix *uvTransform);

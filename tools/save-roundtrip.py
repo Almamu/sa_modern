@@ -11,7 +11,12 @@ PC's exe, every sa_modern release and every platform.
   full   (the game's files and a build with the scene hook, port/linux/tools/scene-hook.patch) each save loaded by the
          game as the load menu does and saved again at once ($GTASA_SAVE_AFTER_LOAD): every block compared with
          tests/saves/full.txt (or --write). The blocks with the save's time or that follow the machine's streaming
-         are left out (MASKED below).
+         are left out (MASKED below). The expectations are written on a folder with the release's data files and
+         scripts: a folder's file that differs from those (tools/data-files.py --stage, build/scm) is warned about
+         first, as blocks that follow it differ for that alone (#5973: ENTRYEXIT with PC 1.0's gen_intb.ipl).
+         --ps2 (#5949): each block read and written as a game with the PS2 asset set does it, PC's form turned into the
+         PS2's (assets/data/pc-map.txt and tests/saves/ps2-map.txt) and back: the same bytes are wanted.
+         full on a game folder with the player's PS2 files copied in (docs/ps2-files.md) runs the PS2 asset set.
   generate (the game's files and a hooked build) the reference saves, tests/saves/*.b, made by the build from a new
          game (never a player's save): REFERENCE_SAVES. The expectations are then written again from main's build.
 
@@ -37,6 +42,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVES = os.path.join(ROOT, "tests", "saves")
 CODEC_EXPECTED = os.path.join(SAVES, "roundtrip.txt")
 FULL_EXPECTED = os.path.join(SAVES, "full.txt")
+# the PS2 asset set's tables (#5949, tools/ps2-tables.py): PC's map and the disc's, for codec --ps2
+PC_MAP = os.path.join(ROOT, "assets", "data", "pc-map.txt")
+PS2_MAP = os.path.join(SAVES, "ps2-map.txt")
 
 # eBlocks' names (GenericGameStorage.h), for the reports
 BLOCKS = ["SIMPLE_VARIABLES", "SCRIPTS", "POOLS", "GARAGES", "GAMELOGIC", "PATHS", "PICKUPS", "PHONEINFO", "RESTART",
@@ -185,6 +193,11 @@ def codec(args):
             env = scratch_env(os.path.join(tmp, "run-" + save))
             if sys.platform == "win32":
                 env = dict(os.environ, **env)
+            if args.ps2:
+                # #5949: the blocks as a game with the PS2 asset set reads and writes them: PC's form turned into the
+                # PS2's (tests/saves/ps2-map.txt, the disc's default and generic models and IPL slots) and back, which
+                # must give main's bytes too
+                env["GTASA_SAVE_TRANSLATION_TABLES"] = "%s;%s" % (PC_MAP, PS2_MAP)
             r = subprocess.run([exe, "--save-roundtrip", os.path.join(SAVES, save), out], env=env, cwd=tmp,
                                timeout=120, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             report = os.path.join(out, "report.txt")
@@ -244,10 +257,60 @@ def run_game(exe, game, run, env, ready_word, timeout):
     return found, p.returncode
 
 
+def find_in_game(game, rel):
+    """rel in the game's folder, as the game finds it: each name ignoring case where it isn't there as it's spelt"""
+    path = game
+    for part in rel.split(os.sep):
+        there = os.path.join(path, part)
+        if not os.path.exists(there) and os.path.isdir(path):
+            there = next((os.path.join(path, f) for f in sorted(os.listdir(path)) if f.lower() == part.lower()), there)
+        path = there
+    return path
+
+
+def release_files_differing(game):
+    """the game folder's files that full.txt's expectations take from the release, where they differ from it (#5973):
+    the data files with sa_data_files' fixes (tools/data-files.py --stage; the ENTRYEXIT block follows the entry exits'
+    flags in data/maps/interior/gen_intb.ipl) and, when it's been built, build/scm's main.scm and script.img (SCRIPTS).
+    None when the data files' submodule isn't checked out"""
+    if not os.path.isdir(os.path.join(ROOT, "datafiles", "sources", "data")):
+        return None
+    differing = []
+    with tempfile.TemporaryDirectory(prefix="save-full-data-") as staged:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "data-files.py"), "--stage", staged],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            return None
+        wanted = {}
+        for top, _, files in os.walk(os.path.join(staged, "data")):
+            for f in files:
+                path = os.path.join(top, f)
+                wanted[os.path.relpath(path, staged)] = open(path, "rb").read()
+    wanted.pop(os.path.join("data", "README-data-files.txt"), None)
+    for name in ("main.scm", "script.img"):
+        built = os.path.join(ROOT, "build", "scm", name)
+        if os.path.exists(built):
+            wanted[os.path.join("data", "script", name)] = open(built, "rb").read()
+    for rel, data in sorted(wanted.items()):
+        path = find_in_game(game, rel)
+        if not os.path.exists(path) or open(path, "rb").read() != data:
+            differing.append(rel)
+    return differing
+
+
 def full(args):
     exe, game = os.path.abspath(args.exe), os.path.abspath(args.game)
     results = {}
     failed = 0
+    # the expectations are written on a folder with the release's data files and scripts; with others, some blocks
+    # differ for that alone (ENTRYEXIT with PC 1.0's gen_intb.ipl, #5973)
+    differing = release_files_differing(game)
+    if differing is None:
+        print("::warning::datafiles/sources isn't checked out: the game folder's data files aren't checked against the "
+              "release's")
+    for rel in differing or []:
+        print("::warning::%s isn't the release's (tools/data-files.py --stage, build/scm): blocks that follow it will "
+              "differ from main's" % rel)
     work = tempfile.mkdtemp(prefix="save-full-")
     try:
         for save in reference_saves():
@@ -328,6 +391,8 @@ def main():
     a.add_argument("--write", action="store_true", help="write the expectations instead of comparing (main's build)")
     a.add_argument("--timeout", type=float, default=600, help="seconds a game run may take (full, generate)")
     a.add_argument("--keep", action="store_true", help="keep the runs' folders (full)")
+    a.add_argument("--ps2", action="store_true",
+                   help="codec: as a game with the PS2 asset set (#5949), PC's form turned into the PS2's and back")
     a.add_argument("--out", help="where generate puts the saves (default tests/saves)")
     args = a.parse_args()
     if args.mode in ("full", "generate") and not args.game:

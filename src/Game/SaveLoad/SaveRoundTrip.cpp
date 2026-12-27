@@ -39,9 +39,11 @@
 #include "../Renderer/specialfx.h"
 #include "../Vehicles/cargen.h"
 #include "GenericGameStorage.h"
+#include "SaveTranslation.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <string>
 
 // the blocks loaded and saved with no game files (eBlocks): the others need the
 // world's pools and models, main.scm, the streaming's files or the IPLs' data
@@ -179,6 +181,41 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   // the world's pools, empty: blocks that test an index against a pool's size
   // (CTheCarGenerators::Load, the radar's blips) have one to test
   CPools::Initialise();
+
+  // #5949: $GTASA_SAVE_TRANSLATION_TABLES "<pc-map.txt>;<ps2-map.txt>": the
+  // blocks read and written as a game with the PS2 asset set reads and writes
+  // them (SaveTranslation.h), PC's form turned into the PS2's and back, which
+  // must give the save's bytes again (tools/save-roundtrip.py codec --ps2)
+  if (const char *pTables = getenv("GTASA_SAVE_TRANSLATION_TABLES")) {
+    std::string pcFile = pTables, ps2File;
+    size_t split = pcFile.find(';');
+    if (split != std::string::npos) {
+      ps2File = pcFile.substr(split + 1);
+      pcFile.resize(split);
+    }
+    auto readAll = [](const std::string &name) {
+      std::string text;
+      FILE *tableFile = fopen(name.c_str(), "rb");
+      if (tableFile != nullptr) {
+        char block[16384];
+        for (;;) {
+          size_t got = fread(block, 1, sizeof(block), tableFile);
+          text.append(block, got);
+          if (got < sizeof(block))
+            break;
+        }
+        fclose(tableFile);
+      }
+      return text;
+    };
+    std::string pcText = readAll(pcFile), ps2Text = readAll(ps2File);
+    bool used = SaveTranslation::UseTestTables(pcText.c_str(), pcText.size(),
+                                               ps2Text.c_str(), ps2Text.size());
+    fprintf(report, "translation: %s\n",
+            used ? "PC's form as the PS2's and back" : "tables not read");
+    if (!used)
+      failed++;
+  }
 
   int misplaced = CSaveLayoutCheck::CheckBits();
   fprintf(report, "bit-fields: %s\n", misplaced ? "misplaced" : "ok");

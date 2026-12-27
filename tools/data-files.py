@@ -21,6 +21,12 @@ other tables at its base. Run `git submodule update --init datafiles/sources` fi
 A fix to a file (or a table) that isn't in the tree is "base, then fix": a commit whose subject starts with "base: "
 adds the base's file as it is, and the next commit makes the fix (sa_data_files rebase-merges those pull requests).
 
+The ps2 set (#5949): ps2/ holds the files of the player's own PS2 disc (PAL SLES-52541 v1.03) that the PS2 asset set
+needed fixed, each whole, at its path on the disc (ps2/DATA/MAPS/INTERIOR/GEN_INTB.IPL); the game takes such a file
+before the disc's. Their base is the disc itself, which isn't in the repository: ps2/originals.sha256 lists the sha256
+of every text file of the disc's DATA folder. Each one is "base, then fix" too: its "base: " commit adds the disc's
+file, whose sha256 has to be the listed one.
+
 - --check:
   - The base still is PC 1.0's files. At datafiles/base-commit, the sha256 of every file its originals.sha256 lists has
     to be the one listed there, and every file of the base but the repository's own (README.md, .gitattributes,
@@ -31,7 +37,9 @@ adds the base's file as it is, and the next commit makes the fix (sa_data_files 
     commit's text/originals.sha256 (PC 1.0's .gxt files). The checked-out commit's texts have to compile.
   - The tree has only changes. Each of the checked-out commit's files that is in the base has to differ from the
     base's file, and each text table from its language's base's. A file the base hasn't is a new one.
-  - Each "base: " commit only adds files (or tables) as they are in their base.
+  - Each "base: " commit only adds files (or tables) as they are in their base. A ps2/ file's base is the file its
+    "base: " commit added, which has to have ps2/originals.sha256's sha256 (the disc's); each ps2/ file in the tree
+    has to have one, and differ from it.
   Cheap: git's objects only, no game file, no checkout of the base.
 - --stage DIR: copies the checked-out commit's files (the fixed ones, the only ones in its tree), each at its own path
   under DIR as it is in the game's folder (DIR/data/maps/..., DIR/data/timecyc.dat). It also copies the release's readme,
@@ -67,6 +75,8 @@ TEXT_MANIFEST = f"{TEXT}/originals.sha256"
 BASE_PREFIX = "base: "  # a "base, then fix" pull request's first commit
 # the repository's own files, not the game's, and the texts' sources
 OWN = {"README.md", ".gitattributes", "originals.sha256", ".gitmodules", ".github", TEXT}
+PS2 = "ps2"  # the PS2 disc's files that the PS2 asset set needed fixed (#5949): their base is the disc
+PS2_MANIFEST = f"{PS2}/originals.sha256"  # the sha256 of each of the disc's text files, as ps2/<its path>
 
 
 def git(*args, check=True):
@@ -197,7 +207,8 @@ def ls_tree(rev, *paths):
 
 def tree_files(rev):
     """The game's files in rev's tree: {path: blob sha}."""
-    return {path: blob for path, blob in ls_tree(rev).items() if path.split("/", 1)[0] not in OWN}
+    return {path: blob for path, blob in ls_tree(rev).items()
+            if path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST}
 
 
 def text_tables(rev):
@@ -206,10 +217,45 @@ def text_tables(rev):
             if path != TEXT_MANIFEST and path.endswith(".txt") and path.count("/") == 2}
 
 
+def ps2_manifest(rev="HEAD"):
+    """{ps2/<path>: sha256} of rev's ps2/originals.sha256: the disc's files."""
+    result = git("show", f"{rev}:{PS2_MANIFEST}", check=False)
+    listed = {}
+    for line in result.stdout.decode().splitlines() if not result.returncode else []:
+        if line.strip() and not line.startswith("#"):
+            digest, path = line.split(None, 1)
+            listed[path.strip().lstrip("*")] = digest
+    return listed
+
+
+_ps2_bases = None
+
+
+def ps2_bases():
+    """{ps2/<path>: (the "base: " commit that added it, its blob sha)}, from the history after the base."""
+    global _ps2_bases
+    if _ps2_bases is None:
+        _ps2_bases = {}
+        out = git("log", "--reverse", "--format=%H%x00%s", f"{base_commit()}..HEAD").stdout.decode()
+        for line in out.splitlines():
+            sha, subject = line.split("\0", 1)
+            if not subject.startswith(BASE_PREFIX):
+                continue
+            status = git("diff-tree", "-r", "-z", "--no-commit-id", "--root", sha).stdout.split(b"\0")
+            for meta, path in zip(status[0::2], status[1::2]):
+                fields, path = meta.decode().split(), path.decode()
+                if path.startswith(f"{PS2}/") and path != PS2_MANIFEST and fields[4] == "A":
+                    _ps2_bases.setdefault(path, (sha, fields[3]))
+    return _ps2_bases
+
+
 def base_of(path):
-    """The commit a game file or a text table is based on (None for a language without a base)."""
+    """The commit a game file or a text table is based on (None for a language without a base, or a ps2/ file without
+    its "base: " commit)."""
     if path.split("/", 1)[0] == TEXT:
         return language_bases().get(path.split("/")[1])
+    if path.split("/", 1)[0] == PS2:
+        return ps2_bases().get(path, (None, None))[0]
     return base_commit()
 
 
@@ -223,7 +269,7 @@ def shipped(path):
     """Whether path is a game file or a text table (not the repository's own: the README, the manifests)."""
     if path.startswith(f"{TEXT}/"):
         return path != TEXT_MANIFEST and path.endswith(".txt") and path.count("/") == 2
-    return path.split("/", 1)[0] not in OWN
+    return path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST
 
 
 def check_tree():
@@ -236,7 +282,9 @@ def check_tree():
             errors.append(f"{path}: {path.split('/')[1]} has no texts' base (datafiles/text-base-commit)")
             continue
         base = base_blob(path)
-        if base is None:
+        if base is None and path.split("/", 1)[0] == PS2:
+            errors.append(f"{path}: no \"{BASE_PREFIX}\" commit adds the disc's file first (the ps2 set is base, then fix)")
+        elif base is None:
             new.append(path)
         elif base == blob:
             errors.append(f"{path}: unchanged from its base, so it isn't shipped: remove it from the tree")
@@ -252,7 +300,14 @@ def check_tree():
             fields, path = meta.decode().split(), path.decode()
             if not shipped(path):
                 continue  # the repository's own files (the README says where the file came from)
-            if fields[4] != "A" or fields[3] != base_blob(path):
+            if path.split("/", 1)[0] == PS2:
+                # the disc's file, as ps2/originals.sha256 lists it
+                listed = ps2_manifest().get(path)
+                data = git("cat-file", "blob", fields[3]).stdout if fields[3].strip("0") else b""
+                if fields[4] != "A" or listed is None or hashlib.sha256(data).hexdigest() != listed:
+                    errors.append(f"{sha[:9]} ({subject}): {path} isn't the PS2 disc's file (ps2/originals.sha256) "
+                                  "added as it is")
+            elif fields[4] != "A" or fields[3] != base_blob(path):
                 errors.append(f"{sha[:9]} ({subject}): {path} isn't its base's file added as it is")
     if not errors:
         extra = f", {len(new)} new ({', '.join(new)})" if new else ""

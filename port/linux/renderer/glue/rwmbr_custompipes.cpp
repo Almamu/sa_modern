@@ -263,3 +263,58 @@ void PortPipeDrawMeshShinePS2(RwResEntry *repEntry, RwInt32 mesh,
     _rwOpenGLLightingEnabled = TRUE;
   }
 }
+
+void PortPipeDrawMeshPS2Building(RwResEntry *repEntry, RwInt32 mesh,
+                                 RwUInt32 flags, const RwReal *ambient,
+                                 const RwReal *matColour, RwReal limit,
+                                 RwBool vertexAlpha,
+                                 const RwMatrix *uvTransform) {
+  RxOpenGLMeshInstanceData *instanceData = GetMesh(repEntry, mesh);
+  if (instanceData->material == nullptr)
+    return;
+
+  // the texture as _rxOpenGLRenderMeshPC sets it
+  RwRaster *raster = nullptr;
+  RwTexture *texture = instanceData->material->texture;
+  if ((flags & (rxGEOMETRY_TEXTURED | rpGEOMETRYTEXTURED2)) && texture) {
+    raster = RwTextureGetRaster(texture);
+    if (raster->privateFlags & rwRASTERSKIPRENDER)
+      return;
+  }
+
+  // unlit: the colour is the shader's (RQES2ShaderBuilder.cpp's PS2BUILDING
+  // lines), from the vertex colour
+  const RwBool lit = _rwOpenGLLightingEnabled;
+  if (lit) {
+    emu_glDisable(GL_LIGHTING);
+    _rwOpenGLLightingEnabled = FALSE;
+  }
+  if (_rwOpenGLColorMaterialEnabled) {
+    emu_glDisable(GL_COLOR_MATERIAL);
+    _rwOpenGLColorMaterialEnabled = FALSE;
+  }
+  emu_PCSetMaterialColor(nullptr);
+
+  _rwOpenGLSetRenderState(rwRENDERSTATEVERTEXALPHAENABLE,
+                          (void *)(intptr_t)vertexAlpha);
+  if (raster) {
+    _rwOpenGLSetRenderStateNoExtras(rwRENDERSTATETEXTURERASTER, (void *)raster);
+    _rwOpenGLSetRenderState(rwRENDERSTATETEXTUREFILTER,
+                            (void *)RwTextureGetFilterMode(texture));
+  } else {
+    _rwOpenGLSetRenderState(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  }
+
+  if (uvTransform)
+    emu_SetTextureMatrixEnabled((float *)uvTransform, TRUE);
+  emu_PS2SetBuilding(ambient, matColour, limit);
+  instanceData->DrawStored();
+  emu_PS2ResetBuilding();
+  if (uvTransform)
+    emu_SetTextureMatrixEnabled(nullptr, FALSE);
+
+  if (lit) {
+    emu_glEnable(GL_LIGHTING);
+    _rwOpenGLLightingEnabled = TRUE;
+  }
+}

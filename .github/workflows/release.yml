@@ -110,10 +110,12 @@ jobs:
           # only changed files (#5955): none of the staged data files may still be PC 1.0's (the base's originals.sha256)
           base=$(grep -v '^#' datafiles/base-commit | head -1)
           git -C datafiles/sources show "$base:originals.sha256" | awk '{print $1}' > "$RUNNER_TEMP/pc10.sha256"
+          # and none of the ps2 set's may still be the PS2 disc's (#5949: ps2/originals.sha256)
+          git -C datafiles/sources show "HEAD:ps2/originals.sha256" 2>/dev/null | awk '{print $1}' >> "$RUNNER_TEMP/pc10.sha256" || true
           (cd "$RUNNER_TEMP/scm" && find . -type f ! -path './data/script/*' ! -path './text/*' ! -name 'README*' \
             -exec sha256sum {} +) | while read -r digest f; do
             if grep -qx "$digest" "$RUNNER_TEMP/pc10.sha256"; then
-              echo "::error::$f is PC 1.0's file, unchanged: the releases ship only changed files (#5955)"; exit 1
+              echo "::error::$f is PC 1.0's (or the PS2 disc's) file, unchanged: the releases ship only changed files (#5955)"; exit 1
             fi
           done
           # the pads' button glyphs (#5634): assets/ is laid out as the game's folder (models/padbtns.txd, drawn by
@@ -391,6 +393,7 @@ jobs:
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
             esac
             for f in data/script/main.scm data/script/script.img data/timecyc.dat data/maps/interior/gen_int5.ide \
+                ps2/DATA/MAPS/INTERIOR/GEN_INT5.IDE data/pc-map.txt \
                 data/README-data-files.txt text/american.gxt text/french.gxt text/german.gxt text/italian.gxt \
                 text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
                 fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt; do

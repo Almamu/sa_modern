@@ -1,7 +1,9 @@
 #include "fxEmitter.h"
 #include "../Core/Camera.h"
 #include "../Core/General.h"
+#include "../Core/TimeCycle.h"
 #include "../Core/Timer.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../Maths/Vector.h"
 #include "../Renderer/Sprite.h"
@@ -287,6 +289,21 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)g_blendFunctions[0]);
   }
 
+  // #5791, PS2 Visuals: the PS2's Render fogs a particle only when its blend
+  // isn't additive (SRCALPHA, ONE), the particle isn't flat (a flat one goes
+  // to the sprite buffer's corner mode, which takes the global fog, off here)
+  // and the time cycle's fog starts before the camera (a negative fog start:
+  // the foggy weathers): AddPS2SpriteCorners' useFog and its fog start test
+  // (0x3C49A0). PC draws every particle here unfogged: the fog is off since
+  // RenderReallyDrawLastObjects.
+  const bool8 ps2Fog = GetPS2Visuals() && CTimeCycle::GetFogStart() < 0.0f &&
+                       !(g_blendFunctions[m_srcBlendId] == rwBLENDSRCALPHA &&
+                         g_blendFunctions[m_dstBlendId] == rwBLENDONE);
+  RwUInt32 savedFog = FALSE; // the driver writes a RwUInt32
+  bool8 ps2FogOn = false;
+  if (ps2Fog)
+    RwRenderStateGet(rwRENDERSTATEFOGENABLE, &savedFog);
+
   RenderBegin(pRaster, nullptr, rwIM3D_VERTEXUV);
 
   RwMatrix *camMat = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
@@ -311,6 +328,13 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     m_fxInfoMan.ProcessRenderInfo(
         prtPtr->m_fxSysPtr->m_currTime, prtPtr->m_currLife / prtPtr->m_life,
         0.0f, prtPtr->m_fxSysPtr->m_bpPtr->m_length, false, &renderInfo);
+
+    if (ps2Fog && ps2FogOn != !renderInfo.isFlat) {
+      RenderEnd();
+      ps2FogOn = !renderInfo.isFlat;
+      RwRenderStateSet(rwRENDERSTATEFOGENABLE,
+                       (void *)(uintptr_t)(ps2FogOn ? TRUE : savedFog));
+    }
 
     // A fix of PC's own frame-rate dependence (#4956): a particle with a smoke
     // trail (an explosion's debris) leaves one smoke particle each frame it's
@@ -603,6 +627,9 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
   }
 
   RenderEnd();
+
+  if (ps2Fog)
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)(uintptr_t)savedFog);
 }
 
 // The size update is Android's with brackets round the product. Each bracket is

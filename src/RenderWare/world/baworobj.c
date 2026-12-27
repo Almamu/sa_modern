@@ -19,6 +19,8 @@
 /* The material's rights callbacks (names from the asm's labels; Android has no
  * material rights), shaped as the atomic's are */
 #include "bamateri.h"
+/* #5949: the PS2's native geometry */
+#include "../driver/sky2/skygeomread.h"
 
 /* RenderWare's (not in the DWARF) */
 /* a camera's list of world sectors in its frustum grows by this many when full
@@ -741,7 +743,11 @@ static RwStream *readGeometryNative(RwStream *stream, RwInt32 binaryLength,
                                     RwInt32 sizeInObject) {
   RpGeometry *geometry = (RpGeometry *)object;
 
-  if (!_rpGeometryNativeRead(stream, geometry)) {
+  /* #5949: a PS2 geometry (the player's own PS2 gta3.img) is decoded here for
+     every renderer; the others are the renderer's own */
+  if (_rpSkyGeometryNativeIsNext(stream)
+          ? !_rpSkyGeometryNativeRead(stream, geometry)
+          : !_rpGeometryNativeRead(stream, geometry)) {
     return NULL;
   }
 
