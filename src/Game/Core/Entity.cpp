@@ -896,15 +896,16 @@ void CEntity::Render() {
   }
 
   m_nFlags.bImBeingRendered = true;
-  // #5988: with PS2 Visuals, an atomic at a time with the PS2's alpha test
-  // when CRenderer::RenderWithPS2AlphaTest draws this entity
-  if (CRenderer::IsDrawingPS2AlphaTest()) {
-    if (RwObjectGetType(m_pRwObject) == rpATOMIC)
+  // #5988: with PS2 Visuals, an atomic with the PS2's alpha test when
+  // CRenderer::RenderWithPS2AlphaTest draws this entity; a building's, dummy's
+  // or object's clump with its translucent atomics last
+  if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
+    if (CRenderer::IsDrawingPS2AlphaTest())
       CRenderer::RenderAtomicPS2Alpha((RpAtomic *)m_pRwObject);
     else
-      CRenderer::RenderClumpPS2Alpha((RpClump *)m_pRwObject);
-  } else if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-    RpAtomicRender((RpAtomic *)m_pRwObject);
+      RpAtomicRender((RpAtomic *)m_pRwObject);
+  } else if (GetIsTypeBuilding() || GetIsTypeDummy() || GetIsTypeObject())
+    CRenderer::RenderClumpOpaqueFirst((RpClump *)m_pRwObject);
   else
     RpClumpRender((RpClump *)m_pRwObject);
 

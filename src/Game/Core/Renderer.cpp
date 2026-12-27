@@ -1157,17 +1157,40 @@ void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
 }
 
-// RpClumpRender's loop, each atomic through RenderAtomicPS2Alpha
-static RpAtomic *RenderClumpAtomicPS2AlphaCB(RpAtomic *pAtomic, void *) {
-  if (RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) {
+// #5988: a building's, dummy's or object's clump (CEntity::Render):
+// RpClumpRender's loop twice, the atomics with no translucent material first,
+// then the others, each through RenderAtomicPS2Alpha while
+// RenderWithPS2AlphaTest draws it. In the file's order, a clump's translucent
+// atomic drawn before an opaque one behind it blended with what was behind both
+// and, from its depth, hid the opaque one: CsSweetHall draws its soft shadow
+// (sweetshadows) before its walls, and from the porch, after sweet2a's camera
+// change, the shadow's dark texels (over the alpha test's reference, so written
+// with their depth on PC and on the PS2 alike) showed the sky through the
+// hallway's wall, with PS2 Visuals off too. A vehicle's own alpha atomics
+// already wait for its opaque ones (CVisibilityPlugins' alpha list). Real names
+// unknown: new
+struct ClumpPassInfo {
+  bool translucent; // the pass: the atomics with a translucent material
+};
+
+static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
+  if ((RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) &&
+      AtomicHasTranslucentMaterial(pAtomic) ==
+          ((ClumpPassInfo *)pData)->translucent) {
     RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
-    CRenderer::RenderAtomicPS2Alpha(pAtomic);
+    if (bDrawingPS2AlphaTest)
+      CRenderer::RenderAtomicPS2Alpha(pAtomic);
+    else
+      RpAtomicRender(pAtomic);
   }
   return pAtomic;
 }
 
-void CRenderer::RenderClumpPS2Alpha(RpClump *pClump) {
-  RpClumpForAllAtomics(pClump, RenderClumpAtomicPS2AlphaCB, nullptr);
+void CRenderer::RenderClumpOpaqueFirst(RpClump *pClump) {
+  ClumpPassInfo pass = {false};
+  RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
+  pass.translucent = true;
+  RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
 }
 
 void CRenderer::RenderEverythingBarRoads() {

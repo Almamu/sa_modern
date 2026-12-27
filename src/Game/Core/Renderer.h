@@ -121,7 +121,7 @@ public:
   static bool RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef);
   static bool IsDrawingPS2AlphaTest();
   static void RenderAtomicPS2Alpha(RpAtomic *pAtomic);
-  static void RenderClumpPS2Alpha(RpClump *pClump);
+  static void RenderClumpOpaqueFirst(RpClump *pClump); // #5988, new
   static void RenderFadingInUnderwaterEntities();
   static void RenderFirstPersonVehicle();
   static void RenderOneRoad(CEntity *pEntity);
