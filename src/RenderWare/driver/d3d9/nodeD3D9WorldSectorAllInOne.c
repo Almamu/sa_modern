@@ -540,6 +540,11 @@ _rxD3D9VertexShaderWorldSectorAllInOneNode(RxPipelineNode *self,
           const RpMaterial *material = instancedData->material;
           const RwRGBA *color = &material->color;
 
+          if (!_rwD3D9MeshVisible(instancedData, NULL)) {
+            instancedData++;
+            continue;
+          }
+
           if (color->alpha != 0xff || instancedData->vertexAlpha) {
             _rwD3D9RenderStateVertexAlphaEnable(TRUE);
           } else {

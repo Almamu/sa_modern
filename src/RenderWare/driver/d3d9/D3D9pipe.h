@@ -50,3 +50,4 @@ void _rwD3D9MeshGetNumVerticesMinIndex(const RxVertexIndex *indices,
                                        RwUInt32 *numVertices,
                                        RwUInt32 *minVertex);
 void _rwD3D9SortTriListIndices(RxVertexIndex *indices, RwUInt32 numIndices);
+RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm);

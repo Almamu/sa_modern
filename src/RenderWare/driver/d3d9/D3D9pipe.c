@@ -1,5 +1,6 @@
 #include "D3D9pipe.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -180,6 +181,145 @@ RwUInt32 _rwD3D9ConvertToTriList(RxVertexIndex *indexDst,
   return numNewIndices;
 }
 
+static void D3D9MeshComputeBounds(const RwV3d *vertices, const RpMesh *mesh,
+                                  const RpMeshHeader *meshHeader,
+                                  const RxD3D9InstanceData *instancedData,
+                                  RwBBox *bbox, RwSphere *sphere) {
+  RwBool any = FALSE;
+  RwReal minX = 0.0f, minY = 0.0f, minZ = 0.0f;
+  RwReal maxX = 0.0f, maxY = 0.0f, maxZ = 0.0f;
+  RwUInt32 n;
+
+  if (vertices != NULL) {
+    if (meshHeader->flags & rpMESHHEADERUNINDEXED) {
+      for (n = 0; n < instancedData->numVertices; n++) {
+        const RwV3d *v = &vertices[instancedData->minVert + n];
+        if (!any) {
+          minX = maxX = v->x;
+          minY = maxY = v->y;
+          minZ = maxZ = v->z;
+          any = TRUE;
+        } else {
+          if (v->x < minX)
+            minX = v->x;
+          if (v->x > maxX)
+            maxX = v->x;
+          if (v->y < minY)
+            minY = v->y;
+          if (v->y > maxY)
+            maxY = v->y;
+          if (v->z < minZ)
+            minZ = v->z;
+          if (v->z > maxZ)
+            maxZ = v->z;
+        }
+      }
+    } else if (mesh->indices != NULL) {
+      for (n = 0; n < instancedData->numIndex; n++) {
+        const RwV3d *v = &vertices[mesh->indices[n]];
+        if (!any) {
+          minX = maxX = v->x;
+          minY = maxY = v->y;
+          minZ = maxZ = v->z;
+          any = TRUE;
+        } else {
+          if (v->x < minX)
+            minX = v->x;
+          if (v->x > maxX)
+            maxX = v->x;
+          if (v->y < minY)
+            minY = v->y;
+          if (v->y > maxY)
+            maxY = v->y;
+          if (v->z < minZ)
+            minZ = v->z;
+          if (v->z > maxZ)
+            maxZ = v->z;
+        }
+      }
+    }
+  }
+
+  if (!any) {
+    sphere->radius = -1.0f;
+    return;
+  }
+
+  bbox->inf.x = minX;
+  bbox->inf.y = minY;
+  bbox->inf.z = minZ;
+  bbox->sup.x = maxX;
+  bbox->sup.y = maxY;
+  bbox->sup.z = maxZ;
+
+  sphere->center.x = (minX + maxX) * 0.5f;
+  sphere->center.y = (minY + maxY) * 0.5f;
+  sphere->center.z = (minZ + maxZ) * 0.5f;
+  {
+    const RwReal dx = (maxX - minX) * 0.5f;
+    const RwReal dy = (maxY - minY) * 0.5f;
+    const RwReal dz = (maxZ - minZ) * 0.5f;
+    sphere->radius = sqrtf(dx * dx + dy * dy + dz * dz);
+  }
+}
+
+RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm) {
+  const RwCamera *camera = (const RwCamera *)RWSRCGLOBAL(curCamera);
+
+  if (camera == NULL || mesh->meshSphere.radius < 0.0f) {
+    return TRUE;
+  }
+
+  if (ltm == NULL) {
+    const RwFrustumPlane *plane = camera->frustumPlanes;
+    RwInt32 n = rwCAMERANUMFRUSTUMPLANES;
+
+    while (n--) {
+      RwV3d corner;
+      RwReal distance;
+
+      corner.x = plane->plane.normal.x >= 0.0f ? mesh->meshBBox.sup.x
+                                               : mesh->meshBBox.inf.x;
+      corner.y = plane->plane.normal.y >= 0.0f ? mesh->meshBBox.sup.y
+                                               : mesh->meshBBox.inf.y;
+      corner.z = plane->plane.normal.z >= 0.0f ? mesh->meshBBox.sup.z
+                                               : mesh->meshBBox.inf.z;
+      distance = RwV3dDotProduct(&corner, &plane->plane.normal) -
+                 plane->plane.distance;
+      if (distance > 0.0f) {
+        if (PerfMonitorEnabled) {
+          PerfMonitorCountCulledMesh();
+        }
+        return FALSE;
+      }
+      plane++;
+    }
+    return TRUE;
+  }
+
+  {
+    RwSphere sphere;
+    const RwReal sx = RwV3dDotProduct(&ltm->right, &ltm->right);
+    const RwReal sy = RwV3dDotProduct(&ltm->up, &ltm->up);
+    const RwReal sz = RwV3dDotProduct(&ltm->at, &ltm->at);
+    RwReal scaleSq = sx > sy ? sx : sy;
+    if (sz > scaleSq) {
+      scaleSq = sz;
+    }
+
+    RwV3dTransformPoint(&sphere.center, &mesh->meshSphere.center, ltm);
+    sphere.radius = mesh->meshSphere.radius * sqrtf(scaleSq);
+    if (RwCameraFrustumTestSphere(camera, &sphere) == rwSPHEREOUTSIDE) {
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountCulledMesh();
+      }
+      return FALSE;
+    }
+  }
+
+  return TRUE;
+}
+
 /* It inlines _rwD3D9MeshGetNumVerticesMinIndex */
 RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
                             RwResEntry **resEntryPoint,
@@ -197,6 +337,16 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
   RwUInt32 size;
   RwBool convertToTriList = FALSE;
   RwUInt32 i;
+  const RwV3d *meshPositions = NULL;
+
+  if (type == rpATOMIC) {
+    const RpGeometry *geometry = ((const RpAtomic *)object)->geometry;
+    if (geometry->numMorphTargets == 1) {
+      meshPositions = geometry->morphTarget[0].verts;
+    }
+  } else if (type == (RwUInt8)-1) {
+    meshPositions = ((const RpWorldSector *)object)->vertices;
+  }
 
   /* Get the instance data size */
   size = sizeof(RxD3D9ResEntryHeader) +
@@ -381,6 +531,14 @@ RwResEntry *_rxD3D9Instance(void *object, void *owner, RwUInt8 type,
       break;
     }
 
+    /* Local bounds for per-mesh culling */
+    instancedData->meshSphere.radius = -1.0f;
+    if (meshPositions != NULL) {
+      D3D9MeshComputeBounds(meshPositions, mesh, meshHeader, instancedData,
+                            &instancedData->meshBBox,
+                            &instancedData->meshSphere);
+    }
+
     /* Base index */
     instancedData->baseIndex = 0;
 
@@ -447,6 +605,11 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
   RwBool lighting;
   RwBool vertexAlphaBlend;
   RwUInt32 lastRenderFlags;
+  const RwMatrix *ltm = NULL;
+
+  if (type == rpATOMIC) {
+    ltm = RwFrameGetLTM(RpAtomicGetFrame((RpAtomic *)object));
+  }
 
   /* Set clipping */
   RwD3D9SetPixelShader(NULL);
@@ -500,6 +663,11 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
 
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes--) {
+      if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+        instancedData++;
+        continue;
+      }
+
       if ((flags & (rxGEOMETRY_TEXTURED | rxGEOMETRY_TEXTURED2)) &&
           instancedData->material->texture &&
           _rwD3D9TextureHasAlpha(instancedData->material->texture)) {
@@ -556,6 +724,11 @@ void _rxD3D9DefaultRenderCallback(RwResEntry *repEntry, void *object,
     const RpMaterial *material = instancedData->material;
     const RwRGBA *matcolor = &(material->color);
     RwUInt32 renderFlags = 0;
+
+    if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+      instancedData++;
+      continue;
+    }
 
     if ((0xFF != matcolor->alpha) || instancedData->vertexAlpha) {
       if (!vertexAlphaBlend) {

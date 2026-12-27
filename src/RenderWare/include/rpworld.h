@@ -809,6 +809,11 @@ struct RxD3D9InstanceData {
   RwUInt32 numVertices;
   RwUInt32 startIndex;
   RwUInt32 numPrimitives;
+  /* experimental/more-performance: local-space bounds of this mesh, for
+     per-mesh frustum culling (radius < 0 means don't cull, e.g. skinned or
+     morphing meshes) */
+  RwBBox meshBBox;
+  RwSphere meshSphere;
 };
 
 struct RxD3D9ResEntryHeader {

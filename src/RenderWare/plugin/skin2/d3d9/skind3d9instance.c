@@ -163,6 +163,9 @@ RwResEntry *_rxD3D9SkinInstance(RpAtomic *atomic, void *owner,
     /* Vertex alpha */
     instancedData->vertexAlpha = FALSE;
 
+    /* Skinned meshes may deform outside their bind-pose bounds */
+    instancedData->meshSphere.radius = -1.0f;
+
     /* Set the index buffer */
     if (indexBuffer) {
       instancedData->numIndex = numIndices;

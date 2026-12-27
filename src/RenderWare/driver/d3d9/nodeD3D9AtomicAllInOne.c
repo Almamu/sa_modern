@@ -918,6 +918,7 @@ _rxD3D9VertexShaderAtomicAllInOneNode(RxPipelineNode *self,
   RwUInt8 lastOffsetMaterialColor = ALLINONENOOFFSET;
   RwUInt8 lastOffsetMorphingCoef = ALLINONENOOFFSET;
   RwUInt8 lastOffsetFogRange = ALLINONENOOFFSET;
+  const RwMatrix *ltm;
 
   privateData = (_rxD3D9VertexShaderInstanceNodeData *)self->privateData;
   atomic = (RpAtomic *)RxPipelineNodeParamGetData(params);
@@ -1093,10 +1094,16 @@ _rxD3D9VertexShaderAtomicAllInOneNode(RxPipelineNode *self,
         lastMaterialColor =
             *((const RwUInt32 *)&instancedData->material->color);
 
+        ltm = RwFrameGetLTM(RpAtomicGetFrame(atomic));
         numMeshes = resEntryHeader->numMeshes;
         while (numMeshes--) {
           const RpMaterial *material = instancedData->material;
           const RwRGBA *color = &material->color;
+
+          if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+            instancedData++;
+            continue;
+          }
 
           if (color->alpha != 0xff || instancedData->vertexAlpha) {
             _rwD3D9RenderStateVertexAlphaEnable(TRUE);
