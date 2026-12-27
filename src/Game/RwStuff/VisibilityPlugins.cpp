@@ -4,7 +4,9 @@
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
 #include "../Core/ModelIndices.h"
+#include "../Core/PS2Assets.h"
 #include "../Core/World.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/BaseModelInfo.h"
 #include "../ModelInfo/ClumpModelInfo.h"
@@ -1222,8 +1224,15 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
     if (!pEntity->m_nFlags.bBackfaceCulled)
       RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
   } else {
-    uint32 alphaRef =
-        (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer()) ? 100 : 0;
+    // #5949: PC's reference of 100 for a draw-last entity in the main map
+    // isn't the PS2's, whose RenderEntity keeps the one in use. The PS2's own
+    // models were made for that: Grove Street's dirt decals (hubst4alpha's
+    // roucghstonebrtb, alpha up to 40%) vanished under PC's. With the PS2 asset
+    // set (PS2Assets.h) it's the PS2's
+    uint32 alphaRef = (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer() &&
+                       !PS2AssetsInUse())
+                          ? 100
+                          : 0;
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                      (void *)(uintptr_t)alphaRef);
 
@@ -1262,7 +1271,10 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+  // #5791, PS2 Visuals: the PS2's (0x292910) draws this list (the greenhouse,
+  // MI_GRASSHOUSE) with the fog off
+  RwRenderStateSet(rwRENDERSTATEFOGENABLE,
+                   (void *)(uintptr_t)(GetPS2Visuals() ? FALSE : TRUE));
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
 
   SetAmbientColours();

@@ -31,7 +31,7 @@ from a Developer Command Prompt does the same.
 
 | Library | Version, from | What for |
 |---|---|---|
-| D3DX9 | Microsoft.DXSDK.D3DX 9.29.952.8 (nuget.org, signed by Microsoft): the June 2010 DirectX SDK's headers, `d3dx9.lib` and `D3DX9_43.dll`, x86 and x64 | RenderWare's D3D9 driver assembles its vertex shaders with `D3DXAssembleShader` |
+| D3DX9 | Microsoft.DXSDK.D3DX 9.29.952.8 (nuget.org, signed by Microsoft): the June 2010 DirectX SDK's headers, `d3dx9.lib` and `D3DX9_43.dll`, x86 and x64 | RenderWare's D3D9 driver's matrix maths and its fallback shader assembler (`D3DXAssembleShader`; the assembler is Windows' `d3dcompiler_47.dll`'s `D3DAssemble` when present) |
 | OpenAL Soft | 1.25.2, openal-soft.org's Windows binaries (LGPL-2.1-or-later): headers, `OpenAL32.lib`, `soft_oal.dll` copied as `OpenAL32.dll` | the audio device: `port/linux/audio/dsound_openal.cpp`, DirectSound 8 and EAX 4.0's reverb on OpenAL Soft and EFX |
 | SDL2 | 2.32.10, libsdl.org's development package for Visual C++ (zlib licence): headers, `SDL2.lib`, `SDL2.dll`, x86 and x64 | the pads: SDL's game controllers (`port/linux/platform/pads_sdl2.cpp`, the ports' too), `SDL2.dll` delay-loaded |
 | FFmpeg, x64 | 8.1.3, nuget.org's libFFmpeg-lite.lgpl2.native 8.1.3 (a MinGW build, LGPL-2.1-or-later, shared; with MinGW's `libwinpthread-1.dll`) | the user tracks' decoders (`port/linux/audio/usertracks_ffmpeg.cpp`: .mp3, .wma, .aac, .m4a...) |

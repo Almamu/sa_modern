@@ -5,6 +5,8 @@
 #include "d3d9/skind3d9.h"
 #include "d3d9/skind3d9plain.h"
 #include "skin.h"
+/* #5949: the PS2's native geometry */
+#include "../../driver/sky2/skygeomread.h"
 
 /* The numbers left in this file: `+ 15` and `& ~15` align the matrices to 16
    bytes (for the SSE skinning), a bone index is a byte of the packed indices
@@ -447,12 +449,89 @@ static RwStream *SkinGeometryWrite(RwStream *stream, RwInt32 binaryLength,
   return stream;
 }
 
+/* #5949: a PS2 geometry's skin (the player's own PS2 gta3.img): the PS2's
+   native chunk (gtasa-ps2-matching's rpskinapi.c, _rpSkinGeometryNativeRead:
+   the platform, the counts, the used bones, the bones' matrices, the platform
+   data and the split data), with the vertices' weights and bones from the
+   geometry's native data (skygeomread.c). The PS2 remaps a split skin's bone
+   indices: they're turned back, and the split data, which is for the PS2's own
+   meshes, is dropped */
+static RwStream *SkinGeometryReadPS2(RwStream *stream, RwInt32 binaryLength,
+                                     RpGeometry *geometry) {
+  RwUInt32 size, version, platform, skinInfo;
+  RwUInt32 numBones, numUsedBones, maxWeights, numVertices;
+  RwUInt32 platformData[4];
+  RwMatrixWeights *weights;
+  RwUInt32 *indices;
+  RpSkin *skin;
+
+  if (!RwStreamFindChunk(stream, rwID_STRUCT, &size, &version) ||
+      !RwStreamReadInt32(stream, (RwInt32 *)&platform, sizeof(platform)) ||
+      !RwStreamReadInt32(stream, (RwInt32 *)&skinInfo, sizeof(skinInfo)) ||
+      size < 2 * sizeof(RwUInt32))
+    return NULL;
+
+  if (platform != rwPLATFORM_SKY2 ||
+      !_rpSkyGeometryTakeSkinWeights(geometry, &weights, &indices))
+    return RwStreamSkip(stream, size - 2 * sizeof(RwUInt32));
+
+  numBones = skinInfo & 0xFF;
+  numUsedBones = (skinInfo >> 8) & 0xFF;
+  maxWeights = (skinInfo >> 16) & 0xFF;
+  numVertices = RpGeometryGetNumVertices(geometry);
+
+  skin = SkinCreate(numVertices, numBones, numUsedBones ? numUsedBones : 1,
+                    maxWeights ? maxWeights : rpSKINMAXWEIGHTS, weights,
+                    indices, NULL);
+  RwFree(weights);
+  if (!skin) {
+    RwFree(indices);
+    return NULL;
+  }
+
+  if (RwStreamRead(stream, skin->boneData.usedBoneList, numUsedBones) !=
+          numUsedBones ||
+      !RwStreamReadReal(stream, (RwReal *)skin->boneData.invBoneToSkinMat,
+                        sizeof(RwMatrix) * numBones) ||
+      !RwStreamReadInt32(stream, (RwInt32 *)platformData,
+                         sizeof(platformData)) ||
+      !_rpSkinSplitDataStreamRead(stream, skin)) {
+    RwFree(indices);
+    RpSkinGeometrySetSkin(geometry, skin);
+    return NULL;
+  }
+  skin->vertexMaps.maxWeights = maxWeights ? maxWeights : rpSKINMAXWEIGHTS;
+
+  if (skin->skinSplitData.numMeshes > 0) {
+    RwUInt8 *bytes = (RwUInt8 *)skin->vertexMaps.matrixIndices;
+    RwUInt32 i, bone;
+
+    for (i = 0; i < numVertices * 4; i++) {
+      for (bone = 0; bone < numBones; bone++) {
+        if (skin->skinSplitData.matrixRemapIndices[bone] == bytes[i]) {
+          bytes[i] = (RwUInt8)bone;
+          break;
+        }
+      }
+    }
+    _rpSkinSplitDataDestroy(skin);
+  }
+
+  RwFree(indices);
+  RpSkinGeometrySetSkin(geometry, skin);
+  return stream;
+}
+
 static RwStream *SkinGeometryRead(RwStream *stream, RwInt32 binaryLength,
                                   void *object, RwInt32 offsetInObject,
                                   RwInt32 sizeInObject) {
   RpGeometry *geometry;
 
   geometry = (RpGeometry *)object;
+
+  /* #5949: the PS2's (above) */
+  if (_rpSkyGeometryIsDecoded(geometry))
+    return SkinGeometryReadPS2(stream, binaryLength, geometry);
 
   if (!(RpGeometryGetFlags(geometry) & rpGEOMETRYNATIVE)) {
     RwUInt32 skinInfo;

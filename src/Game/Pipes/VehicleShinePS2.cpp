@@ -170,6 +170,23 @@ void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
   result->y = offsetV;
 }
 
+// The environment map's shininess. Some of PC 1.0's vehicle models lost the
+// env map pipeline's material data the PS2's keep (sadler, sandking, supergt,
+// uranus, artict1, cargobob, tugstair, utiltr1, and a material or so of bus,
+// fbiranch, rancher, rnchlure and utility: 218 MatFX env map materials with
+// no rwID_CUSTOMENVMAPMATPLUGIN chunk), so theirs is the pipeline's default,
+// 1.0 (SetCustomEnvMapPipeMaterialDataDefaults). PC's second environment map
+// never reads it, but the PS2's passes do: at 1.0 the map was added at 1.5x,
+// and a red Sadler looked orange and glaring (#5791). No model's own data goes
+// above 0.5, on PC or on the PS2, so 1.0 means none: those get the PS2's
+// models' value for their paint, 0.08 (its Sadler's, and most of the others')
+#define DEFAULT_SHININESS 1.0f
+#define MISSING_SHININESS_PS2 0.08f
+float EnvMapShininess(RpMaterial *pMaterial) {
+  float shininess = CCustomCarEnvMapPipeline::GetFxEnvShininess(pMaterial);
+  return shininess >= DEFAULT_SHININESS ? MISSING_SHININESS_PS2 : shininess;
+}
+
 // a vector's x, y and z through the matrix's rows, as RwV3dTransformVector
 // takes them: the matrix's column i
 void MatrixColumn(const RwMatrix *pMatrix, RwInt32 i, RwReal *out) {
@@ -280,8 +297,7 @@ RwInt32 CVehicleShinePS2::GetPasses(RpAtomic *pAtomic, RpMaterial *pMaterial,
       pass.specular = FALSE;
       pass.texCoords1 = envMap2 ? TRUE : FALSE;
       pass.colour =
-          PassColour(ENVMAP_COLOUR * lightingMult *
-                     CCustomCarEnvMapPipeline::GetFxEnvShininess(pMaterial));
+          PassColour(ENVMAP_COLOUR * lightingMult * EnvMapShininess(pMaterial));
       numPasses++;
     }
   }

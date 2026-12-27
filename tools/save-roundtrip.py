@@ -12,6 +12,9 @@ PC's exe, every sa_modern release and every platform.
          game as the load menu does and saved again at once ($GTASA_SAVE_AFTER_LOAD): every block compared with
          tests/saves/full.txt (or --write). The blocks with the save's time or that follow the machine's streaming
          are left out (MASKED below).
+         --ps2 (#5949): each block read and written as a game with the PS2 asset set does it, PC's form turned into the
+         PS2's (assets/data/pc-map.txt and tests/saves/ps2-map.txt) and back: the same bytes are wanted.
+         full on a game folder with the player's PS2 files copied in (docs/ps2-files.md) runs the PS2 asset set.
   generate (the game's files and a hooked build) the reference saves, tests/saves/*.b, made by the build from a new
          game (never a player's save): REFERENCE_SAVES. The expectations are then written again from main's build.
 
@@ -37,6 +40,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVES = os.path.join(ROOT, "tests", "saves")
 CODEC_EXPECTED = os.path.join(SAVES, "roundtrip.txt")
 FULL_EXPECTED = os.path.join(SAVES, "full.txt")
+# the PS2 asset set's tables (#5949, tools/ps2-tables.py): PC's map and the disc's, for codec --ps2
+PC_MAP = os.path.join(ROOT, "assets", "data", "pc-map.txt")
+PS2_MAP = os.path.join(SAVES, "ps2-map.txt")
 
 # eBlocks' names (GenericGameStorage.h), for the reports
 BLOCKS = ["SIMPLE_VARIABLES", "SCRIPTS", "POOLS", "GARAGES", "GAMELOGIC", "PATHS", "PICKUPS", "PHONEINFO", "RESTART",
@@ -185,6 +191,11 @@ def codec(args):
             env = scratch_env(os.path.join(tmp, "run-" + save))
             if sys.platform == "win32":
                 env = dict(os.environ, **env)
+            if args.ps2:
+                # #5949: the blocks as a game with the PS2 asset set reads and writes them: PC's form turned into the
+                # PS2's (tests/saves/ps2-map.txt, the disc's default and generic models and IPL slots) and back, which
+                # must give main's bytes too
+                env["GTASA_SAVE_TRANSLATION_TABLES"] = "%s;%s" % (PC_MAP, PS2_MAP)
             r = subprocess.run([exe, "--save-roundtrip", os.path.join(SAVES, save), out], env=env, cwd=tmp,
                                timeout=120, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             report = os.path.join(out, "report.txt")
@@ -328,6 +339,8 @@ def main():
     a.add_argument("--write", action="store_true", help="write the expectations instead of comparing (main's build)")
     a.add_argument("--timeout", type=float, default=600, help="seconds a game run may take (full, generate)")
     a.add_argument("--keep", action="store_true", help="keep the runs' folders (full)")
+    a.add_argument("--ps2", action="store_true",
+                   help="codec: as a game with the PS2 asset set (#5949), PC's form turned into the PS2's and back")
     a.add_argument("--out", help="where generate puts the saves (default tests/saves)")
     args = a.parse_args()
     if args.mode in ("full", "generate") and not args.game:

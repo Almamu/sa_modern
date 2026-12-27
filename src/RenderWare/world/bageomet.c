@@ -908,6 +908,8 @@ const RpGeometry *RpGeometryStreamWrite(const RpGeometry *geometry,
 
 /* bamateri.c's */
 #include "bamateri.h"
+/* #5949: the PS2's native geometry */
+#include "../driver/sky2/skygeomread.h"
 
 RpGeometry *RpGeometryStreamRead(RwStream *stream) {
   RpGeometry *geometry;
@@ -1067,9 +1069,12 @@ RpGeometry *RpGeometryStreamRead(RwStream *stream) {
   }
 
   if (!_rwPluginRegistryReadDataChunks(&geometryTKList, stream, geometry)) {
+    _rpSkyGeometryReadDone(geometry); /* #5949 */
     RpGeometryDestroy(geometry);
     return NULL;
   }
+  /* #5949: what a PS2 geometry's plugins didn't take of its native data */
+  _rpSkyGeometryReadDone(geometry);
 
   if (!RpGeometryUnlock(geometry)) {
     RpGeometryDestroy(geometry);

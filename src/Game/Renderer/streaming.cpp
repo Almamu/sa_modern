@@ -63,6 +63,7 @@
 #include "../Peds/PopCycle.h"
 #include "../Peds/copped.h"
 #include "../Peds/population.h"
+#include "../Pipes/PC_PlantsMgr.h"
 #include "../RwStuff/ClumpLoad.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "../RwStuff/TxdStore.h"
@@ -2384,6 +2385,13 @@ void CStreaming::LoadScene(const CVector &posn) {
   InstanceLoadedModels(posn);
   ClearFlagForAll(STRFLAG_LOADSCENE);
   bLoadingScene = false;
+  // #5791: the plants (grass) for the new place at once, as the PS2's LoadScene
+  // does (2c4488 calls CPlantMgr::PreUpdateOnceForNewCameraPos, as the
+  // cutscenes' overlay does on PC too). PC left it out, so after a teleport, a
+  // load or an entry/exit the grass came in over the next frames: the
+  // collision cache's full update is every 32 frames and a frame looks at an
+  // eighth of the triangles
+  CPlantMgr::PreUpdateOnceForNewCameraPos(posn);
 
   if (CWorld::Players[0].pPed)
     CPopulation::ManageAllPopulation();

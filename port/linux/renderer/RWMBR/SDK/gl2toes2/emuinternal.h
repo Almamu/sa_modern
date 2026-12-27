@@ -108,6 +108,12 @@ void emu_ArraysStoredAttrib(u_native arrayRef, GLuint attributeIndex,
 void emu_PS2SetShinePass(void *texture, GLboolean specular, const float *u,
                          const float *v, const float *w, float colour);
 void emu_PS2ResetShinePass();
+// PS2 Visuals (#5791): the PS2's building colour for the next draws
+// (SHADERFLAG_PS2BUILDING: the ambient term, the material's colour and the
+// colour's largest value), until emu_PS2ResetBuilding (ImplPCPipes.cpp)
+void emu_PS2SetBuilding(const float *ambient, const float *matColour,
+                        float limit);
+void emu_PS2ResetBuilding();
 void emu_PCSetSpecular(const float *directionToLight, const float *color,
                        float lightAmbient, float lightDiffuse, float power);
 void emu_PCResetSpecular();
