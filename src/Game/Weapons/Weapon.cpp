@@ -2542,7 +2542,19 @@ void CWeapon::Update(CPed *pOwnerPed) {
     StopWeaponEffect();
     break;
   default:
-    StopWeaponEffect();
+    // A fix of PC's own frame-rate dependence (#5978). PC stops the effect
+    // here, on the frame after Fire's last one set the weapon READY. At PC's
+    // 25 fps the flamethrower, spray can and extinguisher fire on every frame
+    // while the trigger is held, so this only comes once it's released.
+    // Faster, CTaskSimpleUseGun fires them every second frame, and the effect
+    // was killed on each frame without a shot and made again by the next: the
+    // flamethrower's stream never built up and showed nothing (from about 50
+    // fps). An area weapon's effect now goes once its last shot (m_nTimer,
+    // IsAreaEffectShotDue) is more than two 25 fps frames old, about when the
+    // trigger's release ends it at 25 fps
+    if (!IsAreaEffectWeapon(m_eWeaponType) ||
+        CTimer::GetTimeSince(m_nTimer) > 2 * AREA_WEAPON_SHOT_INTERVAL_MS)
+      StopWeaponEffect();
     break;
 
   case WEAPONSTATE_FIRING:
