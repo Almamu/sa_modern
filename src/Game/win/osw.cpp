@@ -4323,6 +4323,17 @@ static void GTASAMF_CDECL GtasamfLog(void *, gtasamf_i32 level,
   PortLog(portLevel, "gtasamf: %s\n", line);
 }
 
+// Not PC's: WinMain's end before its loop (the device selection's EXIT, a
+// restart for another renderer, a renderer that didn't start, #5968): gtasamf
+// stopped here, as at the loop's end. Its atexit stop isn't enough: it runs
+// after the statics gtasamf made while it started (its mods' session and its
+// UI) are destroyed, and the stop then deletes the mod manager a second time
+// (the STL's unique_ptr keeps its pointer once destroyed)
+static int EndBeforeLoop(int code) {
+  gtasamf_embed_stop();
+  return code;
+}
+
 // What isn't the obvious text here (ch2, 2026-11-13): InitApplication takes the
 // instance in esi (see there), which put instance, argc, the loop counters, the
 // constant 1 and SystemParametersInfoA in the original's registers; `rect` is
@@ -4376,7 +4387,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
 
   // not PC's: gtasamf, the modding framework, is built into the game (no ASI
   // loader): started before the game's own initialisation, stopped at the end
-  // (and by atexit on the early returns). It never stops the game. Its log
+  // (EndBeforeLoop on the early returns). It never stops the game. Its log
   // lines go to the ports' log too (GtasamfLog)
   {
     gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host),
@@ -4392,7 +4403,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   }
 
   if (RsEventHandler(rsINITIALIZE, NULL) == rsEVENTERROR) {
-    return FALSE;
+    return EndBeforeLoop(FALSE);
   }
 
   // not PC's: the last start's crash report, said once (#5619), before any
@@ -4400,7 +4411,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   crashReported = CrashReportNotice(InitUserDirectories());
 
   if (!InitApplication(instance)) {
-    return FALSE;
+    return EndBeforeLoop(FALSE);
   }
 
   char *commandLine = GetCommandLineA();
@@ -4414,7 +4425,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   PSGLOBAL(hWnd) = InitInstance(instance);
 
   if (!PSGLOBAL(hWnd)) {
-    return FALSE;
+    return EndBeforeLoop(FALSE);
   }
 
   PSGLOBAL(hInstance) = instance;
@@ -4446,7 +4457,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
     // message
     RendererStartFailed();
     RsEventHandler(rsTERMINATE, NULL);
-    return FALSE;
+    return EndBeforeLoop(FALSE);
   }
   RendererStarted();
 
