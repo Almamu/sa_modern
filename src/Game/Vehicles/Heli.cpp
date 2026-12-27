@@ -796,6 +796,7 @@ void CHeli::Render() {
   // bytes: cl 13 loads it (sta, rvn, 2026-11-21)
   int ROTOR_MOVING_MAX_ALPHA = 255;
 
+  bool8 bBlurDisc = false;
   {
     int32 alpha1 = ROTOR_MOVING_MAX_ALPHA, alpha2 = 0;
     RpAtomic *pRotorAtomic = nullptr;
@@ -854,11 +855,26 @@ void CHeli::Render() {
       if (pRotorAtomic)
         SetComponentAtomicAlpha(pRotorAtomic, alpha2);
     }
+    bBlurDisc = alpha2 > 0;
   }
 
   // CAutomobile's own is skipped, as PC's
-  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-  CEntity::Render();
+  if (bBlurDisc) {
+    // PS2 Visuals (#5791): the blurred disc's faint texels (its texture's
+    // alpha is mostly below 40) would go under the alpha test's reference of
+    // 100 for a draw-last entity (CVisibilityPlugins::RenderEntity); the PS2
+    // keeps the one in use. While the disc shows, the heli draws with none
+    RwUInt32 alphaRef = 0; // the driver writes a RwUInt32
+    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    CEntity::Render();
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(uintptr_t)alphaRef);
+  } else {
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    CEntity::Render();
+  }
 }
 
 void CHeli::Fix() {

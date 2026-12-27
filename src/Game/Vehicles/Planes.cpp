@@ -1558,14 +1558,47 @@ void CPlane::PreRender() {
   }
 }
 
+static RpMaterial *MaterialAlphaCB(RpMaterial *pMaterial, void *pData) {
+  if (RpMaterialGetColor(pMaterial)->alpha != 0)
+    *(bool8 *)pData = true;
+  return pMaterial;
+}
+
+// PS2 Visuals (#5791): whether PreRender left a blurred propeller disc showing
+static bool8 PropBlurDiscShowing(RwFrame *pFrame) {
+  RpAtomic *pAtomic = nullptr;
+  bool8 bShowing = false;
+  if (pFrame) {
+    RwFrameForAllObjects(pFrame, GetCurrentAtomicObjectCB, &pAtomic);
+    if (pAtomic)
+      RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), MaterialAlphaCB,
+                                &bShowing);
+  }
+  return bShowing;
+}
+
 void CPlane::Render() {
   CCarCtrl::KeepSeenEntity(
       DontUseSmallerRemovalRange,
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
   // CAutomobile's own is skipped, as PC's
-  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-  CVehicle::Render();
+  if (GetPS2Visuals() &&
+      (PropBlurDiscShowing(m_aCarNodes[PLANE_MOVING_PROP]) ||
+       PropBlurDiscShowing(m_aCarNodes[PLANE_MOVING_PROP2]))) {
+    // as CHeli::Render's disc: the plane draws with no alpha test while its
+    // blurred propeller shows
+    RwUInt32 alphaRef = 0; // the driver writes a RwUInt32
+    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    CVehicle::Render();
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(uintptr_t)alphaRef);
+  } else {
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+    CVehicle::Render();
+  }
 }
 
 void CPlane::IsAlreadyFlying() {
