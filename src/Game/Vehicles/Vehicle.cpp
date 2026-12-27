@@ -4153,6 +4153,31 @@ void CVehicle::SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha) {
   RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
 }
 
+static RpMaterial *TextureAlphaCB(RpMaterial *pMaterial, void *pData) {
+  RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+  if (pTexture && RwTextureGetRaster(pTexture)) {
+    const RwInt32 format = RwRasterGetFormat(RwTextureGetRaster(pTexture)) &
+                           rwRASTERFORMATPIXELFORMATMASK;
+    if (format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888)
+      *(bool8 *)pData = true;
+  }
+  return pMaterial;
+}
+
+// PS2 Visuals (#5791): the PS2's heli rotors and plane propellers fade from the
+// still blades to the blurred disc (Heli.cpp, Planes.cpp). The disc needs its
+// texture's alpha. PC's maverick.txd and skimmer.txd have
+// cargobobrotorblack128 as DXT1 with no alpha (PC's other copies, and the
+// PS2's, have it), so their disc would draw as a grey square: those keep PC's
+// still blades
+bool8 CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
+  bool8 bAlpha = false;
+  RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), TextureAlphaCB,
+                            &bAlpha);
+  return bAlpha;
+}
+
 void CVehicle::UpdateClumpAlpha() {
   int32 alpha = CVisibilityPlugins::GetClumpAlpha((RpClump *)GetRwObject());
 

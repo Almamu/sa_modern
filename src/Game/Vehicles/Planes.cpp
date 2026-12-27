@@ -26,6 +26,7 @@
 #include "../Effects/fxSystem.h"
 #include "../Effects/fxUtils.h"
 #include "../Event/Events.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Quaternion.h"
 #include "../Maths/Vector2D.h"
 #include "../ModelInfo/ModelInfo.h"
@@ -1169,10 +1170,30 @@ void CPlane::PreRender() {
     }
   }
 
+  // PS2 Visuals (#5791): the PS2's crossfade from the still propeller to the
+  // blurred disc with the engine's speed, the disc at most 150 (gtasa-ps2-
+  // matching Planes.cpp, CPlane::PreRender), where PC keeps the propeller whole
+  // and the disc hidden. Only where the disc's texture has alpha
+  // (ComponentAtomicHasTextureAlpha)
+  const bool8 bPropBlurPS2 = GetPS2Visuals();
+  const int32 alphaPS2 =
+      (int32)(255.0f * (1.0f - MIN(1.0f, 2.0f * m_fEngineSpeed / (PI / 8.0f))));
+
   int32 nCompStatic = PLANE_STATIC_PROP;
   int32 nCompMoving = PLANE_MOVING_PROP;
   float fRotationDirn = 1.0f;
   while (true) {
+    int32 staticAlpha = alpha, movingAlpha = 0;
+    if (bPropBlurPS2 && m_aCarNodes[nCompMoving]) {
+      pRotorAtomic = nullptr;
+      RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB,
+                           ppAtomicData);
+      if (pRotorAtomic && ComponentAtomicHasTextureAlpha(pRotorAtomic)) {
+        staticAlpha = alphaPS2;
+        movingAlpha = MAX(0, 150 - alphaPS2);
+      }
+    }
+
     if (m_aCarNodes[nCompStatic]) {
       SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y,
                            fRotationDirn * m_fPropellerAngle * 2.0f, true);
@@ -1181,7 +1202,7 @@ void CPlane::PreRender() {
       RwFrameForAllObjects(m_aCarNodes[nCompStatic], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
-        SetComponentAtomicAlpha(pRotorAtomic, alpha);
+        SetComponentAtomicAlpha(pRotorAtomic, staticAlpha);
     }
 
     if (m_aCarNodes[nCompMoving]) {
@@ -1192,7 +1213,7 @@ void CPlane::PreRender() {
       RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
-        SetComponentAtomicAlpha(pRotorAtomic, 0);
+        SetComponentAtomicAlpha(pRotorAtomic, movingAlpha);
     }
 
     if (nCompStatic != PLANE_STATIC_PROP)

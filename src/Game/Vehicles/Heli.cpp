@@ -24,6 +24,7 @@
 #include "../Core/ropes.h"
 #include "../Effects/fxManager.h"
 #include "../Effects/fxSystem.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
@@ -800,6 +801,29 @@ void CHeli::Render() {
     RpAtomic *pRotorAtomic = nullptr;
     RpAtomic **ppAtomicData = &pRotorAtomic;
 
+    // PS2 Visuals (#5791): the PS2's crossfade from the still blades to the
+    // blurred disc as the rotor spins up (gtasa-ps2-matching Heli.cpp,
+    // CHeli::Render), where PC keeps the blades whole and the disc hidden. Only
+    // where the disc's texture has alpha (ComponentAtomicHasTextureAlpha)
+    if (GetPS2Visuals() && m_aCarNodes[HELI_MOVING_ROTOR]) {
+      RwFrameForAllObjects(m_aCarNodes[HELI_MOVING_ROTOR],
+                           GetCurrentAtomicObjectCB, ppAtomicData);
+      if (pRotorAtomic && ComponentAtomicHasTextureAlpha(pRotorAtomic)) {
+        const int32 movingMaxAlphaPS2 = 250; // the PS2's ROTOR_MOVING_MAX_ALPHA
+        const float fRotorSpeed = m_aWheelAngularVelocity[1];
+        alpha1 =
+            MIN(255, (int32)(255.0f *
+                             (1.5f - MIN(1.5f, 1.7f * MAX(0.0f, fRotorSpeed) /
+                                                   HELI_ROTOR_MAX_SPEED))));
+        alpha2 =
+            MIN(movingMaxAlphaPS2,
+                (int32)(movingMaxAlphaPS2 *
+                        MAX(0.0f,
+                            1.5f * fRotorSpeed / HELI_ROTOR_MAX_SPEED - 0.4f)));
+      }
+    }
+
+    pRotorAtomic = nullptr;
     if (m_aCarNodes[HELI_STATIC_ROTOR]) {
       RwFrameForAllObjects(m_aCarNodes[HELI_STATIC_ROTOR],
                            GetCurrentAtomicObjectCB, ppAtomicData);
