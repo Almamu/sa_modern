@@ -246,9 +246,15 @@ void ResetCounters(PerfCounters *counters) {
 }
 
 void ResetAgg(PerfAgg *agg) {
-  memset(agg, 0, sizeof(*agg));
+  agg->frames = 0;
+  agg->dtSumUs = 0;
   agg->dtMinUs = 0;
   agg->dtMaxUs = 0;
+  agg->workSumUs = 0;
+  for (int i = 0; i < PERF_PHASE_COUNT; i++) {
+    agg->phaseSumUs[i] = 0;
+  }
+  ResetCounters(&agg->counters);
   agg->dtSamples.clear();
 }
 
