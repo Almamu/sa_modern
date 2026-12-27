@@ -2077,29 +2077,58 @@ void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
 
-  RwIm2DVertexSetIntRGBA(&pe_vertex[0], col1.red, col1.green, col1.blue,
-                         col1.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[1], col1.red, col1.green, col1.blue,
-                         col1.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[2], col1.red, col1.green, col1.blue,
-                         col1.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[3], col1.red, col1.green, col1.blue,
-                         col1.alpha);
-  RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
-                               PE_QUAD_NUM_VERTICES, pe_index,
-                               PE_QUAD_NUM_INDICES);
+  // PC's filter is two additive quads of the front buffer, one with each
+  // colour. With source-alpha blending each adds
+  // texel.rgb * col.rgb/255 * texel.a * col.alpha/255, so while the sum
+  // (col1.rgb * col1.alpha + col2.rgb * col2.alpha) / 255 fits 8 bits per
+  // channel both quads are one quad with that premultiplied colour and
+  // full alpha (within the 8-bit rounding of one addition, unlike the two
+  // separate adds). A saturated sum (> 255, e.g. nighttime's extra
+  // multiplier on bright timecyc colours) keeps the two original quads,
+  // since one quad can't add more than the full channel range.
+  const float mergedRed =
+      ((float)col1.red * col1.alpha + (float)col2.red * col2.alpha) / 255.0f;
+  const float mergedGreen =
+      ((float)col1.green * col1.alpha + (float)col2.green * col2.alpha) /
+      255.0f;
+  const float mergedBlue =
+      ((float)col1.blue * col1.alpha + (float)col2.blue * col2.alpha) / 255.0f;
 
-  RwIm2DVertexSetIntRGBA(&pe_vertex[0], col2.red, col2.green, col2.blue,
-                         col2.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[1], col2.red, col2.green, col2.blue,
-                         col2.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[2], col2.red, col2.green, col2.blue,
-                         col2.alpha);
-  RwIm2DVertexSetIntRGBA(&pe_vertex[3], col2.red, col2.green, col2.blue,
-                         col2.alpha);
-  RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
-                               PE_QUAD_NUM_VERTICES, pe_index,
-                               PE_QUAD_NUM_INDICES);
+  if (mergedRed <= 255.0f && mergedGreen <= 255.0f && mergedBlue <= 255.0f) {
+    const RwUInt8 red = (RwUInt8)(mergedRed + 0.5f);
+    const RwUInt8 green = (RwUInt8)(mergedGreen + 0.5f);
+    const RwUInt8 blue = (RwUInt8)(mergedBlue + 0.5f);
+
+    for (Int32 i = 0; i < PE_QUAD_NUM_VERTICES; i++)
+      RwIm2DVertexSetIntRGBA(&pe_vertex[i], red, green, blue, 255);
+    RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
+                                 PE_QUAD_NUM_VERTICES, pe_index,
+                                 PE_QUAD_NUM_INDICES);
+  } else {
+    RwIm2DVertexSetIntRGBA(&pe_vertex[0], col1.red, col1.green, col1.blue,
+                           col1.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[1], col1.red, col1.green, col1.blue,
+                           col1.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[2], col1.red, col1.green, col1.blue,
+                           col1.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[3], col1.red, col1.green, col1.blue,
+                           col1.alpha);
+    RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
+                                 PE_QUAD_NUM_VERTICES, pe_index,
+                                 PE_QUAD_NUM_INDICES);
+
+    RwIm2DVertexSetIntRGBA(&pe_vertex[0], col2.red, col2.green, col2.blue,
+                           col2.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[1], col2.red, col2.green, col2.blue,
+                           col2.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[2], col2.red, col2.green, col2.blue,
+                           col2.alpha);
+    RwIm2DVertexSetIntRGBA(&pe_vertex[3], col2.red, col2.green, col2.blue,
+                           col2.alpha);
+    RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
+                                 PE_QUAD_NUM_VERTICES, pe_index,
+                                 PE_QUAD_NUM_INDICES);
+  }
 
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
