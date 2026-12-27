@@ -47,7 +47,7 @@ inline void CBMATFX_SET_PASS_CFG(RpMaterial *pMAT, uint32 passMask) {
 inline bool
 D3D9MeshMayHaveTranslucentTexels(const RxD3D9InstanceData *instancedData) {
   const RpMaterial *material = instancedData->material;
-  if (material == NULL)
+  if (material == nullptr)
     return true;
   if (instancedData->vertexAlpha || material->color.alpha != 0xFF)
     return true;

@@ -312,6 +312,9 @@ RwBool RwD3D9SetMaterial(const void *material) {
 
       LastMaterialFlags = 0;
 
+      if (PerfMonitorEnabled) {
+        PerfMonitorCountMaterialSet();
+      }
       return SUCCEEDED(IDirect3DDevice9_SetMaterial(
           _RwD3DDevice, (const D3DMATERIAL9 *)material));
     }
@@ -437,6 +440,9 @@ RwBool RwD3D9SetSurfaceProperties(const RwSurfaceProperties *surfaceProps,
 
   LastMaterial = material;
 
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountMaterialSet();
+  }
   return SUCCEEDED(IDirect3DDevice9_SetMaterial(_RwD3DDevice, &material));
 }
 

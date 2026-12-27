@@ -65,6 +65,7 @@ void PerfMonitorCountDraw(uint32_t primitives, uint32_t vertices,
 void PerfMonitorCountDrawKind(int category);
 void PerfMonitorCountState(int kind);
 void PerfMonitorCountRenderStateId(uint32_t state);
+void PerfMonitorCountMaterialSet(void);
 void PerfMonitorCountCulledMesh(void);
 void PerfMonitorCountCulledEntity(void);
 void PerfMonitorSetRenderer(const char *name);

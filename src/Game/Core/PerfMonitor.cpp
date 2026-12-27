@@ -52,6 +52,7 @@ struct PerfCounters {
   uint64_t upDraws;
   uint64_t drawKinds[PERF_DRAW_COUNT];
   uint64_t state[PERF_STATE_COUNT];
+  uint64_t materialSets;
   uint64_t culledMeshes;
   uint64_t culledEntities;
 };
@@ -272,6 +273,7 @@ void AddCounters(PerfCounters *to, const PerfCounters *from) {
   for (int i = 0; i < PERF_STATE_COUNT; i++) {
     to->state[i] += from->state[i];
   }
+  to->materialSets += from->materialSets;
   to->culledMeshes += from->culledMeshes;
   to->culledEntities += from->culledEntities;
 }
@@ -453,6 +455,20 @@ void WriteStateJson(FILE *file, const PerfCounters *c, int frames) {
       AvgCount(c->state[PERF_STATE_CLEAR], frames));
 }
 
+void WriteDrawCategoriesJson(FILE *file, const PerfCounters *c, int frames) {
+  static const char *kNames[PERF_DRAW_COUNT] = {
+      "world", "atomic", "building", "car",
+      "im2d",  "im3d",   "vs",       "alpha_edges"};
+  fputc('{', file);
+  for (int i = 0; i < PERF_DRAW_COUNT; i++) {
+    if (i > 0) {
+      fputc(',', file);
+    }
+    fprintf(file, "\"%s\":%.2f", kNames[i], AvgCount(c->drawKinds[i], frames));
+  }
+  fputc('}', file);
+}
+
 void EmitSample() {
   if (!gLogFile || gInterval.frames == 0) {
     return;
@@ -506,6 +522,10 @@ void EmitSample() {
   WriteCountersJson(gLogFile, &gInterval.counters, gInterval.frames);
   fprintf(gLogFile, ",\"state\":");
   WriteStateJson(gLogFile, &gInterval.counters, gInterval.frames);
+  fprintf(gLogFile, ",\"draw_categories\":");
+  WriteDrawCategoriesJson(gLogFile, &gInterval.counters, gInterval.frames);
+  fprintf(gLogFile, ",\"material_sets\":%.2f",
+          AvgCount(gInterval.counters.materialSets, gInterval.frames));
   fprintf(gLogFile,
           ",\"render\":{\"screen_w\":%d,\"screen_h\":%d,"
           "\"render_scale\":%.3f,\"renderer\":",
@@ -663,18 +683,11 @@ void EmitSummary() {
   WriteCountersJson(gLogFile, &gOverall.counters, gOverall.frames);
   fprintf(gLogFile, ",\"state\":");
   WriteStateJson(gLogFile, &gOverall.counters, gOverall.frames);
-  fprintf(gLogFile, ",\"draw_categories\":{");
-  static const char *kDrawCategoryNames[PERF_DRAW_COUNT] = {
-      "world", "atomic", "building", "car",
-      "im2d",  "im3d",   "vs",       "alpha_edges"};
-  for (int i = 0; i < PERF_DRAW_COUNT; i++) {
-    if (i > 0) {
-      fputc(',', gLogFile);
-    }
-    fprintf(gLogFile, "\"%s\":%.2f", kDrawCategoryNames[i],
-            AvgCount(gOverall.counters.drawKinds[i], gOverall.frames));
-  }
-  fprintf(gLogFile, "},\"top_render_states\":[");
+  fprintf(gLogFile, ",\"draw_categories\":");
+  WriteDrawCategoriesJson(gLogFile, &gOverall.counters, gOverall.frames);
+  fprintf(gLogFile, ",\"material_sets\":%.2f",
+          AvgCount(gOverall.counters.materialSets, gOverall.frames));
+  fprintf(gLogFile, ",\"top_render_states\":[");
   bool used[256];
   memset(used, 0, sizeof(used));
   for (int n = 0; n < 12; n++) {
@@ -1112,6 +1125,12 @@ void PerfMonitorCountState(int kind) {
 void PerfMonitorCountRenderStateId(uint32_t state) {
   if (PerfMonitorEnabled && state < 256) {
     gRenderStateIdCounts[state]++;
+  }
+}
+
+void PerfMonitorCountMaterialSet(void) {
+  if (PerfMonitorEnabled) {
+    gCurrentFrame.counters.materialSets++;
   }
 }
 
