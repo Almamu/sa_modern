@@ -934,10 +934,107 @@ bool CEntity::IsVisible() {
   return false;
 }
 
+static bool IsEntityBoxVisibleInCamera(const CEntity &entity,
+                                       const CCamera &camera,
+                                       const CMatrix &inverse,
+                                       const CVector &boxMin,
+                                       const CVector &boxMax) {
+  float minY = 0.0f, maxY = 0.0f;
+  float minLeft = 0.0f, minRight = 0.0f;
+  float minBottom = 0.0f, minTop = 0.0f;
+  bool first = true;
+
+  for (int32 i = 0; i < 8; i++) {
+    CVector local((i & 1) ? boxMax.x : boxMin.x, (i & 2) ? boxMax.y : boxMin.y,
+                  (i & 4) ? boxMax.z : boxMin.z);
+    CVector world = entity.TransformIntoWorldSpace(local);
+    CVector cam = inverse * world;
+
+    if (first) {
+      minY = maxY = cam.y;
+      minLeft = cam.x * camera.GetLeftFrustumNormal().x +
+                cam.y * camera.GetLeftFrustumNormal().y;
+      minRight = cam.x * camera.GetRightFrustumNormal().x +
+                 cam.y * camera.GetRightFrustumNormal().y;
+      minBottom = cam.y * camera.GetBottomFrustumNormal().y +
+                  cam.z * camera.GetBottomFrustumNormal().z;
+      minTop = cam.y * camera.GetTopFrustumNormal().y +
+               cam.z * camera.GetTopFrustumNormal().z;
+      first = false;
+      continue;
+    }
+
+    if (cam.y < minY) {
+      minY = cam.y;
+    }
+    if (cam.y > maxY) {
+      maxY = cam.y;
+    }
+
+    const float left = cam.x * camera.GetLeftFrustumNormal().x +
+                       cam.y * camera.GetLeftFrustumNormal().y;
+    const float right = cam.x * camera.GetRightFrustumNormal().x +
+                        cam.y * camera.GetRightFrustumNormal().y;
+    const float bottom = cam.y * camera.GetBottomFrustumNormal().y +
+                         cam.z * camera.GetBottomFrustumNormal().z;
+    const float top = cam.y * camera.GetTopFrustumNormal().y +
+                      cam.z * camera.GetTopFrustumNormal().z;
+
+    if (left < minLeft) {
+      minLeft = left;
+    }
+    if (right < minRight) {
+      minRight = right;
+    }
+    if (bottom < minBottom) {
+      minBottom = bottom;
+    }
+    if (top < minTop) {
+      minTop = top;
+    }
+  }
+
+  if (maxY < CDraw::GetNearClipZ() || minY > CDraw::GetFarClipZ()) {
+    return false;
+  }
+  if (minLeft > 0.0f || minRight > 0.0f || minBottom > 0.0f || minTop > 0.0f) {
+    return false;
+  }
+  return true;
+}
+
 bool CEntity::GetIsOnScreen() {
   CVector centre;
   GetBoundCentre(centre);
-  return TheCamera.IsSphereVisible(centre, GetBoundRadius());
+  const float radius = GetBoundRadius();
+
+  if (!TheCamera.IsSphereVisible(centre, radius)) {
+    return false;
+  }
+
+  if (radius < 12.0f) {
+    return true;
+  }
+
+  const CVector boxMin =
+      CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundBoxMin();
+  const CVector boxMax =
+      CModelInfo::GetBoundingBox(m_nModelIndex).GetBoundBoxMax();
+  if (boxMax.x < boxMin.x || boxMax.y < boxMin.y || boxMax.z < boxMin.z) {
+    return true;
+  }
+
+  if (IsEntityBoxVisibleInCamera(*this, TheCamera, TheCamera.GetInverseMatrix(),
+                                 boxMin, boxMax)) {
+    return true;
+  }
+  if (TheCamera.m_bMirrorActive &&
+      IsEntityBoxVisibleInCamera(*this, TheCamera,
+                                 TheCamera.GetMirrorInverseMatrix(), boxMin,
+                                 boxMax)) {
+    return true;
+  }
+  return false;
 }
 
 bool CEntity::GetIsBoundingBoxOnScreen() {
