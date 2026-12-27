@@ -31,13 +31,16 @@ struct FontFileSpec {
   const char *File;
   float Weight; // 0: the font's default
   float Width;  // 0: the font's default
-  // only its ASCII is drawn: Beckett's few other characters are broken (its Í
-  // is another glyph, its ý and Ł empty)
-  bool8 AsciiOnly;
+  // the code points it's drawn for, first to last (0, 0: all it has).
+  // Beckett's are ASCII's (its few other characters are broken: its Í is
+  // another glyph, its ý and Ł empty); SA Gothic Cyrillic's are Cyrillic's
+  // (its Latin and digits are only there to fit it to fonts.dat's widths)
+  uint32 First;
+  uint32 Last;
 };
 
 // a face's base fonts, at most
-#define FONT_MAX_BASE_FONTS 4
+#define FONT_MAX_BASE_FONTS 5
 
 struct FontFaceSpec {
   int32 Texture; // CFont::Sprite's: 0 font2, 1 font1
@@ -56,26 +59,27 @@ struct FontFaceSpec {
 
 static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
     // the blackletter: Beckett (Aaron Beck's), the font PC's bitmap was made
-    // from, for ASCII and PC's accented letters; Cloister Black (Dieter
-    // Steffmann's, the closest in shape with more of Latin), then Pirata One
-    // for
-    // the Latin they haven't, Yeseva One's serifs for Cyrillic (no blackletter
-    // found has it)
+    // from, for ASCII and PC's accented letters; SA Gothic Cyrillic (traced
+    // from MSKL's Russian fonts.txd, after the game's own letters) for the
+    // Russian alphabet; Cloister Black (Dieter Steffmann's, the closest in
+    // shape with more of Latin), then Pirata One for the Latin they haven't,
+    // Yeseva One's serifs for the rest of Cyrillic (Ukrainian, Serbian...)
     {0,
      34.0f,
      'H',
      false,
      true,
-     {{"Beckett.ttf", 0, 0, true},
-      {"CloisterBlack.ttf", 0, 0, false},
-      {"PirataOne-Regular.ttf", 0, 0, false},
-      {"YesevaOne-Regular.ttf", 0, 0, false}}},
+     {{"Beckett.ttf", 0, 0, 0, 0x7F},
+      {"SAGothicCyrillic.ttf", 0, 0, 0x400, 0x4FF},
+      {"CloisterBlack.ttf", 0, 0, 0, 0},
+      {"PirataOne-Regular.ttf", 0, 0, 0, 0},
+      {"YesevaOne-Regular.ttf", 0, 0, 0, 0}}},
     // the subtitle face: Jost, a Futura of its own
-    {1, 29.0f, 'H', false, false, {{"Jost.ttf", 800, 0, false}}},
+    {1, 29.0f, 'H', false, false, {{"Jost.ttf", 800, 0, 0, 0}}},
     // Bank Gothic's capitals: Science Gothic, a revival of it
-    {0, 29.0f, 'H', true, false, {{"ScienceGothic.ttf", 550, 150, false}}},
+    {0, 29.0f, 'H', true, false, {{"ScienceGothic.ttf", 550, 150, 0, 0}}},
     // the Pricedown-like face's lower case: Rubik's heaviest capitals
-    {1, 31.0f, 'O', true, false, {{"Rubik.ttf", 900, 0, false}}},
+    {1, 31.0f, 'O', true, false, {{"Rubik.ttf", 900, 0, 0, 0}}},
 };
 
 // fonts.dat's widths the base fonts' advances are fitted to: the letters and
@@ -493,7 +497,8 @@ static bool TracedInk(int32 /*texture*/, uint8 /*cell*/, const TracedCell &tc,
 
 struct BaseFont {
   const char *File; // FontFileSpec's
-  bool8 AsciiOnly;  // FontFileSpec's
+  uint32 First;     // FontFileSpec's
+  uint32 Last;      // FontFileSpec's
   FT_Face Face;
   std::vector<uint8> Data; // FreeType reads the face from it
   float EmTexels;          // the em, in texels down
@@ -577,7 +582,8 @@ static void LoadBaseFonts(int32 face) {
     sprintf(path, "FONTS\\%s", spec.Fonts[f].File);
     BaseFont &font = state.Fonts[state.NumFonts];
     font.File = spec.Fonts[f].File;
-    font.AsciiOnly = spec.Fonts[f].AsciiOnly;
+    font.First = spec.Fonts[f].First;
+    font.Last = spec.Fonts[f].Last;
     font.Data = ReadGameFile(path);
     if (font.Data.empty() ||
         FT_New_Memory_Face(Library, font.Data.data(), (FT_Long)font.Data.size(),
@@ -638,7 +644,8 @@ static BaseFont *FontFor(int32 face, uint32 cp, FT_UInt &index) {
   FaceState &state = Faces[face];
   cp = FaceCase(face, cp);
   for (int32 f = 0; f < state.NumFonts; f++) {
-    if (state.Fonts[f].AsciiOnly && cp >= 0x80)
+    const BaseFont &font = state.Fonts[f];
+    if (font.Last && (cp < font.First || cp > font.Last))
       continue;
     index = FT_Get_Char_Index(state.Fonts[f].Face, cp);
     if (index)
