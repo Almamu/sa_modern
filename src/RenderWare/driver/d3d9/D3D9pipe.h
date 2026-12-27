@@ -45,9 +45,15 @@ struct _rxD3D9VertexShaderInstanceNodeData {
 
 /* functions (defined in D3D9pipe.c) that other files use, not in the SDK's
  * headers */
+#ifdef __cplusplus
+extern "C" {
+#endif
 void _rwD3D9MeshGetNumVerticesMinIndex(const RxVertexIndex *indices,
                                        RwUInt32 numIndices,
                                        RwUInt32 *numVertices,
                                        RwUInt32 *minVertex);
 void _rwD3D9SortTriListIndices(RxVertexIndex *indices, RwUInt32 numIndices);
 RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm);
+#ifdef __cplusplus
+}
+#endif
