@@ -237,9 +237,11 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
     // checksum holds) left MonthName NULL for sprintf's %s
     if (MonthName == nullptr)
       MonthName = (char *)"";
-    sprintf(SaveDateTime, "%02d %s %04d %02d:%02d:%02d", SaveTime.wDay,
-            MonthName, SaveTime.wYear, SaveTime.wHour, SaveTime.wMinute,
-            SaveTime.wSecond);
+    // (fix) bounded: a month's text, a translation's, may be up to
+    // GxtCharToAsciiForSaveLoad's 255 bytes, more than the row's 70
+    snprintf(SaveDateTime, sizeof(SaveDateTime), "%02d %s %04d %02d:%02d:%02d",
+             SaveTime.wDay, MonthName, SaveTime.wYear, SaveTime.wHour,
+             SaveTime.wMinute, SaveTime.wSecond);
     AsciiToGxtChar(SaveDateTime, pSave->Date);
   }
 

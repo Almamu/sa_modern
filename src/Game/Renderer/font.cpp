@@ -425,8 +425,17 @@ void CFont::BindGlyphPage(int32 Page, bool8 Again) {
 // screen's edges. Not PC's (#5865): the glyph is drawn from the atlas at the
 // size it's drawn (FontGlyphs.h), its quad where the glyph's ink is
 void CFont::PrintChar(float x, float y, uint32 Glyph) {
-  if (y < 0.0f || RsGlobal.screenHeight < y || x < 0.0f ||
-      RsGlobal.screenWidth < x)
+  // (fix, #5982) the pen is clipped where it lands on the screen, through
+  // CSprite2d's 2D transform (the 4:3 box, HUD Scale's and Subtitle Size's
+  // anchors), as the quad is drawn. PC's tested x and y as they were, which
+  // outside the transform is the same; inside it, a subtitle below 100%
+  // Subtitle Size, centred in a box widened by 1 / Subtitle Size, has its end
+  // past the stretched screen's width while it's drawn well inside the
+  // screen, and its last characters (and their shadows first) were dropped
+  const float screenX = CSprite2d::ScreenX(x);
+  const float screenY = CSprite2d::ScreenY(y);
+  if (screenY < 0.0f || RsGlobal.screenHeight < screenY || screenX < 0.0f ||
+      RsGlobal.screenWidth < screenX)
     return;
 
   // a pad's button glyph (#5634): square, in the box PC gives its PS2 symbols
