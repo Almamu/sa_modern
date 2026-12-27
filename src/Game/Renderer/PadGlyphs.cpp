@@ -10,6 +10,7 @@
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../Core/Pad.h"
 #include "../Maths/Rect.h"
+#include "../RwStuff/TxdLoad.h"
 #include "../RwStuff/TxdStore.h"
 #include "../win/win.h"
 #include "sprite2d.h"
@@ -40,7 +41,12 @@ enum {
 const char *const diagramTextures[NUM_DIAGRAMS] = {
     "diag_playstation", "diag_xbox", "diag_switch", "diag_generic"};
 CSprite2d diagramSprites[NUM_DIAGRAMS];
-Int32 txdSlot = -1;
+// models/padbtns.txd, read on its own: not in a CTxdStore slot (#5974). A slot
+// numbers every texture dictionary after it one higher, and CStreaming::Init2
+// marks it loaded, so the flags a save's STREAMING block keeps for each
+// dictionary would no longer be PC 1.0's (an old save's on the neighbouring
+// dictionary, a new save's shifted for PC's exe and older builds)
+RwTexDictionary *glyphsTxd;
 
 bool padPrompts; // a pad was used last, not the keyboard or mouse
 Int32 lastFamily = PORT_PAD_FAMILY_NONE; // the family of the pad last used
@@ -126,19 +132,16 @@ void CPadGlyphs::Initialise() {
                 "named as PC names them\n");
     return;
   }
-  txdSlot = CTxdStore::AddTxdSlot("padbtns");
-  bool read = CTxdStore::LoadTxd(txdSlot, pStream);
+  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr))
+    glyphsTxd = RwTexDictionaryGtaStreamRead(pStream);
   RwStreamClose(pStream, nullptr);
-  if (!read) {
+  if (glyphsTxd == nullptr) {
     PortLogWarn("pad glyphs: models/padbtns.txd couldn't be read: the pads' "
                 "buttons are named as PC names them\n");
-    CTxdStore::RemoveTxdSlot(txdSlot);
-    txdSlot = -1;
     return;
   }
-  CTxdStore::AddRef(txdSlot);
   CTxdStore::PushCurrentTxd();
-  CTxdStore::SetCurrentTxd(txdSlot);
+  RwTexDictionarySetCurrent(glyphsTxd);
   loaded = true;
   for (Int32 family = PORT_PAD_FAMILY_GENERIC; family < PORT_PAD_FAMILIES;
        family++) {
@@ -161,9 +164,9 @@ void CPadGlyphs::Shutdown() {
     familySprites[family].Delete();
   for (Int32 diagram = 0; diagram < NUM_DIAGRAMS; diagram++)
     diagramSprites[diagram].Delete();
-  if (txdSlot != -1)
-    CTxdStore::RemoveTxdSlot(txdSlot);
-  txdSlot = -1;
+  if (glyphsTxd != nullptr)
+    RwTexDictionaryDestroy(glyphsTxd);
+  glyphsTxd = nullptr;
   loaded = false;
 }
 

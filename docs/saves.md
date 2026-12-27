@@ -32,7 +32,7 @@ held) up to the last 4 bytes, the sum of all the bytes before them. `GenericSave
 | 15 PLAYERINFO | `CPlayerInfo::Save` | a `CPlayerInfoSaveStructure` (0x28): money, collectables, the player's perks |
 | 16 STATS | `CStats::Save` | the float and int stats, the peds killed by type, the last mission passed, the favourite stations, the missions attempted, the stat messages shown |
 | 17 SETPIECES | `CSetPieces::Save` | the count and every `CSetPiece` (0x20) |
-| 18 STREAMING | `CStreaming::Save` | each resource's streaming flags if it's loaded |
+| 18 STREAMING | `CStreaming::Save` | each resource's streaming flags if it's loaded, by resource number (models, then texture dictionaries by `CTxdStore` slot, collision files, IPLs...) |
 | 19 PEDTYPE | `CPedType::Save` | each ped type's acquaintances |
 | 20 TAGS | `CTagManager::Save` | the count and each tag's alpha (sprayed or not) |
 | 21 IPLS | `CIplStore::Save` | which IPLs are loaded |
@@ -44,6 +44,13 @@ held) up to the last 4 bytes, the sum of all the bytes before them. `GenericSave
 | 27 USER_3DMARKERS | `C3dMarkers::SaveUser3dMarkers` | the five script markers (`user3dMarkers`, 0x1c each) |
 
 Blocks 7 (PHONEINFO), 13 (PEDGENERATORS) and 14 (AUDIOSCRIPTOBJECT) are empty on PC: only their tags are written.
+
+**STREAMING's numbers are PC 1.0's.** A resource's number is its place in PC's numbering, so a texture dictionary's is
+its `CTxdStore` slot, and the slots are handed out in turn (the fonts, the HUD, the images' and the IDEs' dictionaries).
+A slot of sa_modern's own would move every dictionary after it, and an old save's flags would land on the neighbouring
+dictionary. So sa_modern's own textures take no slot: the pads' glyphs, `models/padbtns.txd`, are read into a
+dictionary of their own (`CPadGlyphs::Initialise`, #5974). From #5634 to #5974 they had one, and a save made then has
+those dictionaries' flags one place on: minor, as the script sets the flags it needs again.
 
 **The 64-bit builds.** Some of PC's structures hold pointers, which are 8 bytes on x64 and arm64. The save code never
 writes those structures themselves there: it writes their 32-bit form (`src/Game/Core/Arch64Serialize.h`, #4421),
@@ -99,8 +106,13 @@ PC's exe and older builds show a new save's key (`INTRO1`), which the user accep
   (`$GTASA_SAVE_AFTER_LOAD`: into slot 8); all 28 blocks compared with what main's hooked build wrote
   (`tests/saves/full.txt`), with the save's time zeroed (`MASKED`). A load and a save change a few blocks
   (SIMPLE_VARIABLES' times, SCRIPTS' timers, STREAMING, ENTRYEXIT), so the comparison is with main's build, not with the
-  file, and the runs are repeatable: three runs of the same build write the same bytes. It needs the game's files, so
-  it isn't in CI: run it for a change to a Save or Load function, or to what they read.
+  file, and the runs are repeatable: three runs of the same build write the same bytes. The expectations are written
+  on a folder with the release's files: sa_data_files' data files (`tools/data-files.py --stage`), the scripts
+  compiled from source (`tools/build-scm.py`) and `assets/` (the quickstart's "The game files"). With other files some
+  blocks differ for that alone: with PC 1.0's `gen_intb.ipl`, ENTRYEXIT does (VGHSM2's flags, #5900, #5973). So `full`
+  first compares the folder's data files with the release's, and its scripts with `build/scm`'s when they've been
+  built, and warns about each one that differs. It needs the game's files, so it isn't in CI: run it for a change to a
+  Save or Load function, or to what they read.
 
 `gates` (verify.yml) runs the codec on every platform: Linux i386, x86-64 and the i386 headless build (nix), i386 and
 x86-64 from Ubuntu's packages, Windows x86 and x64, macOS arm64 and x86_64. Each compares with the same
