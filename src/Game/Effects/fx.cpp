@@ -5,6 +5,7 @@
 #include "../Core/Timer.h"
 #include "../Core/localisation.h"
 #include "../Core/player.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/PlayerPed.h"
@@ -622,6 +623,24 @@ void Fx_c::AddWheelMud(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   }
 }
 
+// PS2 Visuals (#5791): the PS2's frames for wheel sand and dust. The PS2 has no
+// quality levels here, only AddWheelSpray's distance tiers (gtasa-ps2-matching
+// fx.cpp, AddWheelSand and AddWheelDust): one frame in four beyond
+// FX_WHEEL_FAR_DIST, one in two beyond FX_WHEEL_NEAR_DIST or with the player
+// on foot, otherwise every frame. PC's Medium and up use one frame in two near
+// and one in four beyond FX_WHEEL_NEAR_DIST. Used at Medium and up; Low keeps
+// PC's thinning. The frames are FX_FRAME_COUNTER's, 25 a second as on the PS2.
+// Whether this frame's sand or dust is skipped
+static bool8 SkipWheelSandFramePS2(CVehicle *pVeh, float distSqr,
+                                   CVehicle *pPlayerVehicle) {
+  if (distSqr > FX_WHEEL_FAR_DIST * FX_WHEEL_FAR_DIST)
+    return ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) != 0;
+  if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
+      pPlayerVehicle == nullptr)
+    return ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) != 0;
+  return false;
+}
+
 void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
                         float lightMult) {
   CVehicle *pPlayerVehicle = FindPlayerVehicle();
@@ -630,7 +649,10 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+      if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
+        return;
+    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -676,7 +698,8 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
                pVeh->GetVehicleType() == VEHICLE_TYPE_QUADBIKE) {
       particlesPerMeter = 2.0f;
       fxMults.m_size *= 0.5f;
-    } else {
+    } else if (!GetPS2Visuals()) {
+      // PS2 Visuals (#5791): the PS2's cars keep the full size
       fxMults.m_size *= 0.7f;
     }
 
@@ -711,7 +734,10 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+      if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
+        return;
+    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -757,7 +783,8 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
                pVeh->GetVehicleType() == VEHICLE_TYPE_QUADBIKE) {
       particlesPerMeter = 2.0f;
       fxMults.m_size *= 0.5f;
-    } else {
+    } else if (!GetPS2Visuals()) {
+      // PS2 Visuals (#5791): the PS2's cars keep the full size
       fxMults.m_size *= 0.7f;
     }
 

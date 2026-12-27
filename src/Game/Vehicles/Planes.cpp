@@ -26,6 +26,7 @@
 #include "../Effects/fxSystem.h"
 #include "../Effects/fxUtils.h"
 #include "../Event/Events.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Maths/Quaternion.h"
 #include "../Maths/Vector2D.h"
 #include "../ModelInfo/ModelInfo.h"
@@ -1169,10 +1170,33 @@ void CPlane::PreRender() {
     }
   }
 
+  // PS2 Visuals (#5791): the PS2's crossfade from the still propeller to the
+  // blurred disc with the engine's speed, the disc at most 150 (gtasa-ps2-
+  // matching Planes.cpp, CPlane::PreRender), where PC keeps the propeller whole
+  // and the disc hidden. Only where every disc's texture has alpha
+  // (ComponentAtomicHasTextureAlpha). The PS2 fades every still propeller
+  // whether or not its pair has a disc: the Skimmer has static_prop and
+  // moving_prop2, one of each pair
+  bool8 bPropBlurPS2 = GetPS2Visuals();
+  for (int32 nComp : {(int32)PLANE_MOVING_PROP, (int32)PLANE_MOVING_PROP2}) {
+    if (bPropBlurPS2 && m_aCarNodes[nComp]) {
+      pRotorAtomic = nullptr;
+      RwFrameForAllObjects(m_aCarNodes[nComp], GetCurrentAtomicObjectCB,
+                           ppAtomicData);
+      if (pRotorAtomic && !ComponentAtomicHasTextureAlpha(pRotorAtomic))
+        bPropBlurPS2 = false;
+    }
+  }
+  const int32 alphaPS2 =
+      (int32)(255.0f * (1.0f - MIN(1.0f, 2.0f * m_fEngineSpeed / (PI / 8.0f))));
+
   int32 nCompStatic = PLANE_STATIC_PROP;
   int32 nCompMoving = PLANE_MOVING_PROP;
   float fRotationDirn = 1.0f;
   while (true) {
+    const int32 staticAlpha = bPropBlurPS2 ? alphaPS2 : alpha;
+    const int32 movingAlpha = bPropBlurPS2 ? MAX(0, 150 - alphaPS2) : 0;
+
     if (m_aCarNodes[nCompStatic]) {
       SetComponentRotation(m_aCarNodes[nCompStatic], ROT_AXIS_Y,
                            fRotationDirn * m_fPropellerAngle * 2.0f, true);
@@ -1181,7 +1205,7 @@ void CPlane::PreRender() {
       RwFrameForAllObjects(m_aCarNodes[nCompStatic], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
-        SetComponentAtomicAlpha(pRotorAtomic, alpha);
+        SetComponentAtomicAlpha(pRotorAtomic, staticAlpha);
     }
 
     if (m_aCarNodes[nCompMoving]) {
@@ -1192,7 +1216,7 @@ void CPlane::PreRender() {
       RwFrameForAllObjects(m_aCarNodes[nCompMoving], GetCurrentAtomicObjectCB,
                            ppAtomicData);
       if (pRotorAtomic)
-        SetComponentAtomicAlpha(pRotorAtomic, 0);
+        SetComponentAtomicAlpha(pRotorAtomic, movingAlpha);
     }
 
     if (nCompStatic != PLANE_STATIC_PROP)
@@ -1537,12 +1561,39 @@ void CPlane::PreRender() {
   }
 }
 
+// whether a material's alpha is neither 0 nor 255 (pData: a bool8)
+static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
+  const RwUInt8 alpha = RpMaterialGetColor(pMaterial)->alpha;
+  if (alpha != 0 && alpha != 255)
+    *(bool8 *)pData = true;
+  return pMaterial;
+}
+
+// PS2 Visuals (#5791): whether PreRender left a propeller part see-through:
+// the still propeller fading out or the blurred disc fading in
+static bool8 PropSeeThrough(RwFrame *pFrame) {
+  RpAtomic *pAtomic = nullptr;
+  bool8 bSeeThrough = false;
+  if (pFrame) {
+    RwFrameForAllObjects(pFrame, GetCurrentAtomicObjectCB, &pAtomic);
+    if (pAtomic)
+      RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
+                                MaterialSeeThroughCB, &bSeeThrough);
+  }
+  return bSeeThrough;
+}
+
 void CPlane::Render() {
   CCarCtrl::KeepSeenEntity(
       DontUseSmallerRemovalRange,
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
   // CAutomobile's own is skipped, as PC's
+  if (GetPS2Visuals() && (PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP2]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP2])))
+    BlurCrossfadeRenderStates();
   // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::Render();
 }

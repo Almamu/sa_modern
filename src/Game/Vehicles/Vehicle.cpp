@@ -786,8 +786,18 @@ void CVehicle::SetupRender() {
   CVehicleModelInfo::SetEditableMaterials((RpClump *)GetRwObject());
 }
 
+// BlurCrossfadeRenderStates' state (below)
+static bool8 bBlurCrossfadeStates = false;
+static RwUInt32 blurCrossfadeSavedAlphaRef = 0; // the driver writes a RwUInt32
+
 void CVehicle::ResetAfterRender() {
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+
+  if (bBlurCrossfadeStates) { // PS2 Visuals (#5791): BlurCrossfadeRenderStates
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(uintptr_t)blurCrossfadeSavedAlphaRef);
+    bBlurCrossfadeStates = false;
+  }
 
   CVehicleModelInfo::ResetEditableMaterials((RpClump *)GetRwObject());
 
@@ -4151,6 +4161,47 @@ void CVehicle::SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha) {
   uint32 flags = RpGeometryGetFlags(pGeom);
   RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
   RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
+}
+
+static RpMaterial *TextureAlphaCB(RpMaterial *pMaterial, void *pData) {
+  RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+  if (pTexture && RwTextureGetRaster(pTexture)) {
+    const RwInt32 format = RwRasterGetFormat(RwTextureGetRaster(pTexture)) &
+                           rwRASTERFORMATPIXELFORMATMASK;
+    if (format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+        format == rwRASTERFORMAT8888)
+      *(bool8 *)pData = true;
+  }
+  return pMaterial;
+}
+
+// PS2 Visuals (#5791): the PS2's heli rotors and plane propellers fade from the
+// still blades to the blurred disc (Heli.cpp, Planes.cpp). The disc needs its
+// texture's alpha. PC's maverick.txd and skimmer.txd have
+// cargobobrotorblack128 as DXT1 with no alpha (PC's other copies, and the
+// PS2's, have it), so their disc would draw as a grey square: those keep PC's
+// still blades
+bool8 CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
+  bool8 bAlpha = false;
+  RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), TextureAlphaCB,
+                            &bAlpha);
+  return bAlpha;
+}
+
+// PS2 Visuals (#5791), while a rotor or propeller crossfades (CHeli::Render,
+// CPlane::Render): no alpha test. The see-through blades' and the blurred
+// disc's texels (the disc's texture's alpha is mostly under 40 of 255) went
+// under the reference of 100 that CVisibilityPlugins::RenderEntity sets for a
+// draw-last entity in the main map, where the PS2 keeps the one in use. They
+// are alpha atomics, drawn after the vehicle's Render by RenderOneNonRoad's
+// RenderAlphaAtomics, so the reference stays off until ResetAfterRender
+void CVehicle::BlurCrossfadeRenderStates() {
+  if (bBlurCrossfadeStates)
+    return;
+  RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   &blurCrossfadeSavedAlphaRef);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  bBlurCrossfadeStates = true;
 }
 
 void CVehicle::UpdateClumpAlpha() {

@@ -796,6 +796,13 @@ public:
   void SetRopeHeightForHeli(float RopeHeight);
   int GetPlaneNumGuns();
   static void SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha);
+  // PS2 Visuals (#5791): whether a component's textures carry alpha, as the
+  // blurred rotor and propeller discs' must to fade in (Vehicle.cpp)
+  static bool8 ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic);
+  // PS2 Visuals (#5791): no alpha test for this vehicle's draw, its alpha
+  // atomics included, while its rotor or propeller crossfades;
+  // ResetAfterRender puts the reference back (Vehicle.cpp)
+  static void BlurCrossfadeRenderStates();
   // libGTASA's DWARF declares this (Vehicle.h:671); no libGTASA unit defines
   // it: a payment (#3499)
   static void HeliDustGenerate(CEntity *, float, float, int32);
