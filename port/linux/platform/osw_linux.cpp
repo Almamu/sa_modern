@@ -2046,6 +2046,21 @@ static void GTASAMF_CDECL GtasamfLog(void *, gtasamf_i32 level,
   PortLog(portLevel, "gtasamf: %s\n", line);
 }
 
+// The game's end before its loop (EXIT or the close button in the selection
+// window, no window or renderer for the chosen one, #5968): gtasamf and SDL
+// stopped here, as at the loop's end. gtasamf's atexit stop isn't enough: exit
+// destroys the statics gtasamf made while it started (its mods' session, its
+// UI) before it runs that stop, and the stop then stops and deletes the freed
+// mod manager again. clang 23 drops the destructor's store of null into the
+// unique_ptr (the object's life is over), so the stop finds it still set:
+// glibc's double free, a SIGABRT on every EXIT. SDL_Quit (PortWindowShutdown)
+// after it, as at the end
+static int EndBeforeLoop(int code) {
+  gtasamf_embed_stop();
+  PortWindowShutdown();
+  return code;
+}
+
 int main(int argc, char **argv) {
   bool8 firstRun = true;
   RwV2d pos;
@@ -2076,9 +2091,10 @@ int main(int argc, char **argv) {
     return 1;
 
   // gtasamf, the modding framework, built into the game: started before the
-  // game's own initialisation, stopped at the end (and by atexit on the early
-  // returns). Its log goes in the user folder, and its lines to the ports' log
-  // too (GtasamfLog). It never stops the game.
+  // game's own initialisation, stopped at the end (EndBeforeLoop on the early
+  // returns; its atexit stop then has nothing left to do). Its log goes in the
+  // user folder, and its lines to the ports' log too (GtasamfLog). It never
+  // stops the game.
   {
     gtasamf_embed_host gtasamfHost = {sizeof(gtasamf_embed_host),
                                       "sa_modern",
@@ -2099,14 +2115,16 @@ int main(int argc, char **argv) {
   PortHangWatchdogStart(DescribeGameForHang);
   const char *crashTest = getenv("GTASA_PORT_CRASH_TEST");
 
-  if (!PortWindowInitialise())
+  if (!PortWindowInitialise()) {
+    gtasamf_embed_stop(); // as EndBeforeLoop, with no SDL to quit
     return 1;
+  }
   // the last start's crash report, said once (#5619), before any window; and
   // the selection window shown after it (DeviceWindowReason)
   crashReported = PortCrashNotice();
 
   if (RsEventHandler(rsINITIALIZE, nullptr) == rsEVENTERROR)
-    return 1;
+    return EndBeforeLoop(1);
 
   for (int i = 1; i < argc; i++)
     RsEventHandler(rsPREINITCOMMANDLINE, argv[i]);
@@ -2116,7 +2134,7 @@ int main(int argc, char **argv) {
   // does in psSelectDevice
   if (!PortSelectDevice()) {
     RsEventHandler(rsTERMINATE, nullptr);
-    return 0;
+    return EndBeforeLoop(0);
   }
 
   // the Display Mode (#5808) and the window's place from before, which the
@@ -2130,7 +2148,7 @@ int main(int argc, char **argv) {
   if (!PSGLOBAL(hWnd)) {
     PortRendererStartFailed(PortWindowLastError());
     RsEventHandler(rsTERMINATE, nullptr);
-    return 1;
+    return EndBeforeLoop(1);
   }
   // the window class's WM_SETCURSOR: no system cursor over the window (the
   // menus draw their own)
@@ -2150,7 +2168,7 @@ int main(int argc, char **argv) {
     PortWindowDestroy();
     PortRendererStartFailed(PortRenderFailure());
     RsEventHandler(rsTERMINATE, nullptr);
-    return 1;
+    return EndBeforeLoop(1);
   }
   PortRendererStarted();
 
