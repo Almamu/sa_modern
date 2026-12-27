@@ -13,14 +13,15 @@ glyph at the size it's shown instead, from one of two sources, on every platform
   of PC's (measured on the player's `fonts.txd`: the accented cell's ink above its letter's top), centred over the
   letter's body. Beckett has only ` ^ ~ of the accents: the acute is its grave mirrored, the diaeresis two of its
   periods, the cedilla PC's, traced; an i loses its dot. Æ, æ, ß and ¡ are traced. Beckett's few other characters are
-  broken (its Í is another glyph, its ý and Ł empty): only its ASCII is drawn. Russian, Ukrainian, Belarusian, Serbian
-  and Macedonian Cyrillic are SA Gothic Cyrillic's, a blackletter traced by iamkovshevoy (#5984) from MSKL's Russian
-  `fonts.txd`, whose letters were drawn after the game's own (its 1.1 adds І Ї Є Ґ, Ђ Ј Љ Њ Ћ Џ, Ў, Ѓ Ќ Ѕ, put
-  together from its other letters); only its Cyrillic is drawn, its Latin and digits (traced from the same sheet, so
-  their advances are `fonts.dat`'s to the texel) only fit its size and widths. The rest of Latin is Cloister Black's
-  (Dieter Steffmann's, the closest in shape of fourteen blackletters scored against Beckett), then Pirata One's; the
-  rest of Cyrillic is Yeseva One's. HEADING's Cyrillic is SA Title Cyrillic's, traced the same way from the heading
-  sub-font of MSKL's `font1` (the same letters), then Rubik's.
+  broken (its Í is another glyph, its ý and Ł empty): only its ASCII is drawn. The Cyrillic of Russian, Ukrainian,
+  Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz, Tajik, Uzbek and Mongolian is SA Gothic Cyrillic's, a
+  blackletter traced by iamkovshevoy (#5984) from MSKL's Russian `fonts.txd`, whose letters were drawn after the
+  game's own (1.1 and 1.2 add І Ї Є Ґ, Ђ Ј Љ Њ Ћ Џ, Ў, Ѓ Ќ Ѕ, Ә Ғ Қ Ң Ө Ұ Ү Һ, Ӣ Ӯ Ҳ Ҷ, Ѐ Ѝ, put together from its
+  other letters); only its Cyrillic is drawn, its Latin and digits (traced from the same sheet, so their advances are
+  `fonts.dat`'s to the texel) only fit its size and widths. The rest of Latin is Cloister Black's (Dieter Steffmann's,
+  the closest in shape of fourteen blackletters scored against Beckett), then Pirata One's; the rest of Cyrillic is
+  Yeseva One's. HEADING's Cyrillic is SA Title Cyrillic's, traced the same way from the heading sub-font of MSKL's
+  `font1` (the same letters), then Rubik's.
 
 - **A character `fonts.txd` has**: its cell of the player's own `fonts.txd`, traced at run time. The cell's alpha is
   upscaled with a cubic filter (Catmull-Rom, as an image editor's bicubic), cut at the glyph's 50% edge, and cleaned of
@@ -50,10 +51,10 @@ CFont's two styles and their sub-fonts are PC's four looks:
 
 | Face (CFont) | `fonts.txd` | Used for | Base fonts |
 |---|---|---|---|
-| `FO_FONT_STYLE_BANK` | `font2`, cells 0-143 (the wanted star, the odd cells, Æ æ ß ¡: Beckett draws and composes the rest) | zone names, "Wasted", the menus' titles, the wanted stars | Beckett (ASCII), SA Gothic Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Macedonian), Cloister Black and Pirata One (the rest of Latin), Yeseva One (the rest of Cyrillic) |
-| `FO_FONT_STYLE_STANDARD` | `font1`, cells 0-143 | subtitles, the help box, the menus' text | Jost, weight 800 |
+| `FO_FONT_STYLE_BANK` | `font2`, cells 0-143 (the wanted star, the odd cells, Æ æ ß ¡: Beckett draws and composes the rest) | zone names, "Wasted", the menus' titles, the wanted stars | Beckett (ASCII), SA Gothic Cyrillic (Russian to Mongolian Cyrillic), Cloister Black and Pirata One (the rest of Latin), Yeseva One (the rest of Cyrillic) |
+| `FO_FONT_STYLE_STANDARD` | `font1`, cells 0-143 | subtitles, the help box, the menus' text | Jost, weight 800; JostCyrillic (the Cyrillic and signs Jost hasn't) |
 | `FO_FONT_STYLE_SPACEAGE` | `font2`'s sub-font, capitals | the menus' entries, vehicle names | Science Gothic, weight 550, width 150 (a revival of Bank Gothic), in upper case as the sub-font draws a-z |
-| `FO_FONT_STYLE_HEADING` | `font1`'s sub-font | money, the clock, "Mission passed", the mission titles | SA Title Cyrillic (Russian, Ukrainian, Belarusian, Serbian, Macedonian), then Rubik, weight 900, in upper case |
+| `FO_FONT_STYLE_HEADING` | `font1`'s sub-font | money, the clock, "Mission passed", the mission titles | SA Title Cyrillic (Russian to Mongolian Cyrillic), then Rubik, weight 900, in upper case |
 
 The fonts are in `assets/fonts/`, which every release puts in the game's folder as `fonts/`, with their licences in
 `licences/`:
@@ -61,12 +62,13 @@ The fonts are in `assets/fonts/`, which every release puts in the game's folder 
 | Font | Source | Licence |
 |---|---|---|
 | Jost | [googlefonts/Jost](https://github.com/googlefonts/Jost), as Google Fonts has it (`ofl/jost/Jost[wght].ttf`) | SIL OFL 1.1 (`licences/Jost-OFL.txt`) |
+| JostCyrillic | iamkovshevoy's modified Jost ([#5984](https://github.com/Almamu/sa_modern/issues/5984)): Jost 3.710 at weight 800 (no variations, no layout tables), its other glyphs and advances Jost's, with 49 characters added: Ђ Є Ѕ І Ї Ј Љ Њ Ћ Џ Ґ, Kazakh, Kyrgyz, Tajik, Uzbek and Mongolian letters, № ₴ ₸; `JostCyrillic.ttf` (given as `Jost.ttf`) | SIL OFL 1.1, Copyright 2020 The Jost Project Authors, no Reserved Font Name (`licences/JostCyrillic-OFL.txt`) |
 | Science Gothic | [googlefonts/science-gothic](https://github.com/googlefonts/science-gothic) (`ofl/sciencegothic/`) | SIL OFL 1.1 (`licences/ScienceGothic-OFL.txt`) |
 | Rubik | [googlefonts/rubik](https://github.com/googlefonts/rubik) (`ofl/rubik/Rubik[wght].ttf`) | SIL OFL 1.1 (`licences/Rubik-OFL.txt`) |
 | Beckett | Aaron Beck of Audio Electric Systems (not on Google Fonts: a freeware file, `beckett.ttf`, under a shorter name) | Freeware: its only notice is "Created by Aaron Beck of Audio Electric Systems." (`licences/Beckett-COPYRIGHT.txt`) |
 | Cloister Black | Dieter Steffmann (Typographer Mediengestaltung, 2001), [dafont](https://www.dafont.com/cloister-black.font), `CloisterBlack.ttf` byte for byte | Freeware, listed as "100% Free"; its notice is its name table's copyright line (`licences/CloisterBlack-NOTICE.txt`) |
-| SA Gothic Cyrillic | traced by iamkovshevoy ([#5984](https://github.com/Almamu/sa_modern/issues/5984)) from the `font2` sheet of MSKL REMADE 1.05's `fonts.txd`, Danil "Masakovske" Masufranov's Russian localisation ([vk.com/msklocalisations](https://vk.com/msklocalisations)), some letters added or redrawn; `SAGothicCyrillic.ttf` 1.1 as given | CC BY-NC-SA 4.0, as MSKL's: not for commercial use (`licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt`, with the licence's text) |
-| SA Title Cyrillic | traced by iamkovshevoy ([#5984](https://github.com/Almamu/sa_modern/issues/5984)) from the heading sub-font of the `font1` sheet of MSKL REMADE 1.05's `fonts.txd`, Ё and the other Cyrillic put together from its letters; `SATitleCyrillic.ttf` 1.1 as given | CC BY-NC-SA 4.0, as MSKL's: not for commercial use (`licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt`, with the licence's text) |
+| SA Gothic Cyrillic | traced by iamkovshevoy ([#5984](https://github.com/Almamu/sa_modern/issues/5984)) from the `font2` sheet of MSKL REMADE 1.05's `fonts.txd`, Danil "Masakovske" Masufranov's Russian localisation ([vk.com/msklocalisations](https://vk.com/msklocalisations)), some letters added or redrawn; `SAGothicCyrillic.ttf` 1.2 as given | CC BY-NC-SA 4.0, as MSKL's: not for commercial use (`licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt`, with the licence's text) |
+| SA Title Cyrillic | traced by iamkovshevoy ([#5984](https://github.com/Almamu/sa_modern/issues/5984)) from the heading sub-font of the `font1` sheet of MSKL REMADE 1.05's `fonts.txd`, Ё and the other Cyrillic put together from its letters; `SATitleCyrillic.ttf` 1.2 as given | CC BY-NC-SA 4.0, as MSKL's: not for commercial use (`licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt`, with the licence's text) |
 | Pirata One | [googlefonts/pirataone](https://github.com/googlefonts/pirataone) (`ofl/pirataone/`) | SIL OFL 1.1, Reserved Font Name "Pirata" (`licences/PirataOne-OFL.txt`) |
 | Yeseva One | [alexeiva/yesevaone](https://github.com/alexeiva/yesevaone) (`ofl/yesevaone/`) | SIL OFL 1.1, Reserved Font Name "Yeseva" (`licences/YesevaOne-OFL.txt`) |
 

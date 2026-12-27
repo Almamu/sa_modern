@@ -93,7 +93,7 @@ for commercial use: licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt), and the miss
 from SA Title Cyrillic (traced by iamkovshevoy from MSKL too; the same licence:
 licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt); any other character (the rest of
 Cyrillic, Greek, Polish...) is drawn from the fonts in fonts/ (Cloister Black, Dieter Steffmann's freeware, licences/CloisterBlack-
-NOTICE.txt; Jost, Science Gothic, Rubik, Pirata One and Yeseva One: SIL Open Font License, licences/)
+NOTICE.txt; Jost and JostCyrillic (Jost with more Cyrillic, by iamkovshevoy), Science Gothic, Rubik, Pirata One and Yeseva One: SIL Open Font License, licences/)
 with FreeType (FreeType License, licences/FreeType-FTL.txt). Keep fonts/ beside data/.
 
 This build is the project's own work under the GNU GPL, version 3 or later (LICENSE.txt). The game,

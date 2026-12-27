@@ -35,7 +35,7 @@ FACES = [
     ("gothic", 0, 34.0, "H", False, 0,
      [("Beckett.ttf", 0, 0), ("SAGothicCyrillic.ttf", 0, 0), ("CloisterBlack.ttf", 0, 0),
       ("PirataOne-Regular.ttf", 0, 0), ("YesevaOne-Regular.ttf", 0, 0)]),
-    ("standard", 1, 29.0, "H", False, 0, [("Jost.ttf", 800, 0)]),
+    ("standard", 1, 29.0, "H", False, 0, [("Jost.ttf", 800, 0), ("JostCyrillic.ttf", 0, 0)]),
     ("spaceage", 0, 29.0, "H", True, 2, [("ScienceGothic.ttf", 550, 150)]),
     ("heading", 1, 31.0, "O", True, 1, [("SATitleCyrillic.ttf", 0, 0), ("Rubik.ttf", 900, 0)]),
 ]

@@ -1,14 +1,15 @@
-SA Title Cyrillic 1.1 (SATitleCyrillic.ttf)
+SA Title Cyrillic 1.2 (SATitleCyrillic.ttf)
 
-Russian, Ukrainian, Belarusian, Serbian and Macedonian Cyrillic in the game's Pricedown-like heading style, for the
-mission titles and "Mission passed".
+The Cyrillic of Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz,
+Tajik, Uzbek and Mongolian, in the game's Pricedown-like heading style, for the mission titles and "Mission passed".
 Upper and lower case are the same letters, as in the game's own sub-font.
 
 Source: the font1 sheet (its heading sub-font) of the fonts.txd of MSKL REMADE 1.05, a Russian localisation of GTA
         San Andreas by Danil "Masakovske" Masufranov (https://vk.com/msklocalisations, https://discord.gg/nJqBa62GJx),
         whose letters are based on the game's own font.
 Font:   traced from that sheet into outlines, with Ё added (composed from E and two dots) and, in 1.1,
-        І Ї Є Ґ, Ђ Ј Љ Њ Ћ Џ, Ў, Ѓ Ќ Ѕ put together from parts of its other letters, by iamkovshevoy
+        І Ї Є Ґ, Ђ Ј Љ Њ Ћ Џ, Ў, Ѓ Ќ Ѕ and, in 1.2, Ә Ғ Қ Ң Ө Ұ Ү Һ, Ӣ Ӯ Ҳ Ҷ, Ѐ Ѝ, put together
+        from parts of its other letters, by iamkovshevoy
         (https://github.com/iamkovshevoy), who offered it to sa_modern in issue #5984
         (https://github.com/Almamu/sa_modern/issues/5984). sa_modern ships the file as it was given, unmodified.
 Use:    sa_modern draws only its Cyrillic letters, before Rubik; its Latin letters and digits are only there to fit

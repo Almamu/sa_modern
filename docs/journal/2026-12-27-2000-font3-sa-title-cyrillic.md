@@ -22,3 +22,16 @@
 
 **Decided** (the user's standing call): fan fonts may ship whatever their licence. The reporter hadn't tried the 1.1
 letters in-game and asked for native speakers to check them; the pull request asks for that.
+
+**Then** (the same day, the reporter's next update):
+- Both SA fonts are 1.2: Ә Ғ Қ Ң Ө Ұ Ү Һ, Ӣ Ӯ Ҳ Ҷ and Ѐ Ѝ added (Bulgarian, Kazakh, Kyrgyz, Tajik, Uzbek, Mongolian), all
+  inside U+0400-04FF; the earlier glyphs and every advance unchanged but the blackletter's Х (a speck taken off).
+- The subtitle face (STANDARD) gets `JostCyrillic.ttf` behind Jost: iamkovshevoy's Jost 800 with the 49 characters
+  Jost hasn't added (Ђ Є Ѕ І Ї Ј Љ Њ Ћ Џ Ґ, the Central Asian letters, № ₴ ₸). Google's Jost lacks even Ukrainian's
+  І Ї Є Ґ, so a Ukrainian subtitle lost letters. It's a second base font, not a replacement: Jost stays Google's file
+  byte for byte (variable, with its layout tables), and the modified file only draws what Jost hasn't. Its other
+  glyphs and advances are Jost's at 800 to the unit (compared with an 800 instance), so its em and stretch fit the
+  same (28.57 texels, 1.080) and a word mixing both doesn't show the seam. SIL OFL 1.1 with no Reserved Font Name,
+  so the modified font may keep Jost's name; its licence is `licences/JostCyrillic-OFL.txt`.
+- The reporter's other subtitle font (SA Subtitle Cyrillic, traced after the game's own Futura-like bitmap, CC BY-NC-SA)
+  is left out: Jost is the subtitle face the user approved.

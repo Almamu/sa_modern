@@ -61,8 +61,8 @@ struct FontFaceSpec {
 static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
     // the blackletter: Beckett (Aaron Beck's), the font PC's bitmap was made
     // from, for ASCII and PC's accented letters; SA Gothic Cyrillic (traced
-    // from MSKL's Russian fonts.txd, after the game's own letters) for Russian,
-    // Ukrainian, Belarusian, Serbian and Macedonian; Cloister Black (Dieter
+    // from MSKL's Russian fonts.txd, after the game's own letters) for most of
+    // Cyrillic (Russian to Mongolian); Cloister Black (Dieter
     // Steffmann's, the closest in shape with more of Latin), then Pirata One
     // for the Latin they haven't, Yeseva One's serifs for the rest of Cyrillic
     {0,
@@ -75,14 +75,20 @@ static const FontFaceSpec FaceSpecs[NUM_FONT_FACES] = {
       {"CloisterBlack.ttf", 0, 0, 0, 0},
       {"PirataOne-Regular.ttf", 0, 0, 0, 0},
       {"YesevaOne-Regular.ttf", 0, 0, 0, 0}}},
-    // the subtitle face: Jost, a Futura of its own
-    {1, 29.0f, 'H', false, false, {{"Jost.ttf", 800, 0, 0, 0}}},
+    // the subtitle face: Jost, a Futura of its own; then Jost's weight 800 with
+    // the Cyrillic it hasn't (Ukrainian, Serbian, Central Asian) and № ₴ ₸
+    // added, iamkovshevoy's (#5984): its other glyphs are Jost's at 800
+    {1,
+     29.0f,
+     'H',
+     false,
+     false,
+     {{"Jost.ttf", 800, 0, 0, 0}, {"JostCyrillic.ttf", 0, 0, 0, 0}}},
     // Bank Gothic's capitals: Science Gothic, a revival of it
     {0, 29.0f, 'H', true, false, {{"ScienceGothic.ttf", 550, 150, 0, 0}}},
     // the Pricedown-like face's lower case: SA Title Cyrillic (traced from
-    // MSKL's Russian fonts.txd, after the game's own letters) for Russian,
-    // Ukrainian, Belarusian, Serbian and Macedonian, Rubik's heaviest capitals
-    // for the rest
+    // MSKL's Russian fonts.txd, after the game's own letters) for most of
+    // Cyrillic (Russian to Mongolian), Rubik's heaviest capitals for the rest
     {1,
      31.0f,
      'O',
