@@ -285,9 +285,11 @@ static RwBool D3D9MeshBBoxInFrustum(const RwBBox *bbox,
     RwV3d corner;
     RwReal distance;
 
-    corner.x = plane->plane.normal.x >= 0.0f ? bbox->sup.x : bbox->inf.x;
-    corner.y = plane->plane.normal.y >= 0.0f ? bbox->sup.y : bbox->inf.y;
-    corner.z = plane->plane.normal.z >= 0.0f ? bbox->sup.z : bbox->inf.z;
+    /* The corner nearest the plane along its outward normal: only when that
+       corner is outside can the whole box be rejected. */
+    corner.x = plane->plane.normal.x >= 0.0f ? bbox->inf.x : bbox->sup.x;
+    corner.y = plane->plane.normal.y >= 0.0f ? bbox->inf.y : bbox->sup.y;
+    corner.z = plane->plane.normal.z >= 0.0f ? bbox->inf.z : bbox->sup.z;
     distance =
         RwV3dDotProduct(&corner, &plane->plane.normal) - plane->plane.distance;
     if (distance > 0.0f) {

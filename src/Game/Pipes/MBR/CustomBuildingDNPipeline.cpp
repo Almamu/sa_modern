@@ -469,6 +469,8 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     if (instancedData->vertexAlpha ||
         instancedData->material->color.alpha != 0xFF)
       _rwD3D9RenderStateVertexAlphaEnable(TRUE);
+    else
+      _rwD3D9RenderStateVertexAlphaEnable(FALSE);
 
     PerfMonitorCountDrawKind(CRendererAlphaEdgesPass ? PERF_DRAW_ALPHA_EDGES
                                                      : PERF_DRAW_BUILDING);
