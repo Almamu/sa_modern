@@ -32,6 +32,7 @@
 // RenderWare's D3D9 driver, not in the SDK's headers
 // (_rwD3D9LightDirectionalEnable is the SDK's rpworld.h's): its render state
 // cache, and AmbientSaturated (d3d9device.h, which d3d9rendst.h reads)
+#include "../../../RenderWare/driver/d3d9/D3D9pipe.h"
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
@@ -368,6 +369,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // object's argument slot, which the original reuses (#800, as
   // CustomBuildingPipeline.cpp's #687)
   RpAtomic *atomic = (RpAtomic *)object;
+  const RwMatrix *ltm = RwFrameGetLTM(RpAtomicGetFrame(atomic));
   _rwD3D9EnableClippingIfNeeded(atomic, type);
 
   RwD3D9GetRenderState(D3DRS_LIGHTING, &lighting);
@@ -397,6 +399,10 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
+    if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+      instancedData++;
+      continue;
+    }
     if (CRendererAlphaEdgesPass &&
         !D3D9MeshMayHaveTranslucentTexels(instancedData)) {
       instancedData++;

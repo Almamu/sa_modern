@@ -20,6 +20,7 @@
 #include "../../RwStuff/lights.h"
 
 // RenderWare's D3D9 driver; not in the SDK's headers
+#include "../../../RenderWare/driver/d3d9/D3D9pipe.h"
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
 
 #include "../../RwStuff/VisibilityPlugins.h"
@@ -866,6 +867,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   RwUInt32 lighting = FALSE;
   float fLightingMult = m_EnvMapLightingMult * 1.85f;
   RpAtomic *atomic = (RpAtomic *)object;
+  const RwMatrix *ltm = RwFrameGetLTM(RpAtomicGetFrame(atomic));
   const RwUInt32 geometryFlags =
       RpGeometryGetFlags(RpAtomicGetGeometry(atomic));
   const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(atomic) &
@@ -916,6 +918,10 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes-- > 0) {
     RpMaterial *pMaterial = instancedData->material;
+    if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+      instancedData++;
+      continue;
+    }
     if (CRendererAlphaEdgesPass &&
         !D3D9MeshMayHaveTranslucentTexels(instancedData)) {
       instancedData++;

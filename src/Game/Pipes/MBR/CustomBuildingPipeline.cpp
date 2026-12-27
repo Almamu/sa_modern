@@ -13,6 +13,7 @@
 #include <d3d9.h>
 
 // RenderWare's D3D9 driver; not in the SDK's headers
+#include "../../../RenderWare/driver/d3d9/D3D9pipe.h"
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
@@ -576,6 +577,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // lifetimes (frame log) but leaves object's argument slot to itself, so the
   // mesh loop's temporaries need a slot of their own (sub esp, 8 for push ecx)
   RpAtomic *atomic = (RpAtomic *)object;
+  const RwMatrix *ltm = RwFrameGetLTM(RpAtomicGetFrame(atomic));
   _rwD3D9EnableClippingIfNeeded(atomic, type);
 
   RwD3D9GetRenderState(D3DRS_LIGHTING, &lighting);
@@ -605,6 +607,10 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   numMeshes = resEntryHeader->numMeshes;
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
+    if (!_rwD3D9MeshVisible(instancedData, ltm)) {
+      instancedData++;
+      continue;
+    }
     if (CRendererAlphaEdgesPass &&
         !D3D9MeshMayHaveTranslucentTexels(instancedData)) {
       instancedData++;
