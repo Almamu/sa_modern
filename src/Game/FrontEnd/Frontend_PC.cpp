@@ -34,6 +34,7 @@
 #include "../Pipes/PC_PlantsMgr.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/Streaming.h"
+#include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
 #include "../SaveLoad/GenericGameStorage.h"
@@ -1020,6 +1021,37 @@ void SetPS2Visuals(bool8 on) {
                                     // again
 }
 
+// Display > Graphics' "Vector Map and Icons" row (#5977, the user's choice,
+// 2026-12-27: one setting for the map and all the icons): not PC's. On, the
+// radar map, the frontend map, the blips, the HUD's sprites, the weapon icons
+// and the radio logos are drawn from vector/'s SVG files (CVectorArt,
+// VectorArt.h); off, the default while it's a draft, PC's textures. Read where
+// each is drawn, so a change shows at once; turning it off frees what it made.
+// Kept in sa.ini ([Display] VectorArt), 1 on, anything else or none off; a
+// sa.ini without it gets "0" written
+static int8 ChosenVectorArt = -1; // sa.ini's, read once
+
+bool8 GetVectorArt() {
+  if (ChosenVectorArt < 0) {
+    int32 value;
+    ChosenVectorArt = 0;
+    if (!ReadRegistryNumber("VectorArt", &value))
+      WriteRegistryString("VectorArt", "0");
+    else if (value == 1)
+      ChosenVectorArt = 1;
+  }
+  return ChosenVectorArt != 0;
+}
+
+// the row's toggle, and Graphics' defaults (off)
+void SetVectorArt(bool8 on) {
+  bool8 was = GetVectorArt();
+  ChosenVectorArt = on ? 1 : 0;
+  WriteRegistryString("VectorArt", on ? "1" : "0");
+  if (was && !on)
+    CVectorArt::Shutdown(); // the worker stopped, the rasters freed
+}
+
 // Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the
 // default: the HUD in the 4:3 box in the middle, #5554) or Widescreen (1: each
 // element at the screen's own edge, at its 4:3 shape), and HUD Scale, 50% to
@@ -1366,6 +1398,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     CSettings__SetCurrentVideoMode(m_PrefsResolution);
     SetSmoothGradients(true);
     SetPS2Visuals(false);          // #5791: PC's
+    SetVectorArt(false);           // #5977: PC's
     CRenderer::SetDrawToFog(true); // #5783
     SetRenderScale(1.0f); // #5816 (no row leads here since #5817; kept with the
                           // page's others)
@@ -1467,6 +1500,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     break;
   case MENUOPT_ONOFF_PS2_VISUALS:
     SetPS2Visuals(!GetPS2Visuals()); // #5791: kept in sa.ini, used at once
+    break;
+  case MENUOPT_ONOFF_VECTOR_ART:
+    SetVectorArt(!GetVectorArt()); // #5977: kept in sa.ini, used at once
     break;
   case MENUOPT_ONOFF_DRAW_TO_FOG:
     CRenderer::SetDrawToFog(

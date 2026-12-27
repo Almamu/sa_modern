@@ -366,6 +366,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"
      " so far), 0 (the default) is PC's"},
+    {"Display", "VectorArt",
+     "Display > Graphics' Vector Map and Icons: 1 draws the radar map and the "
+     "icons from vector/'s SVG files, 0 (the default) is PC's textures"},
     {"Display", "RenderScale",
      "The 3D scene's resolution over the screen's, 0.5 to 4 (1 the default): "
      "above 1 supersampled, below 1 upscaled;"
@@ -1390,6 +1393,8 @@ const NamedKey NamedKeys[] = {
      1, "1"},
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5791
+    {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
+     "0"}, // #5977
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,

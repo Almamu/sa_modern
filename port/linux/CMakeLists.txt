@@ -286,6 +286,27 @@ target_include_directories(gtasa_freetype SYSTEM PUBLIC ${ROOT}/thirdparty/freet
 target_compile_definitions(gtasa_port_flags INTERFACE ${FREETYPE_DEFINITIONS})
 target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${ROOT}/thirdparty/freetype-config ${FREETYPE_DIR}/include)
 target_link_libraries(gtasa_port_flags INTERFACE gtasa_freetype)
+# The vector map and icons (#5977, docs/vector-art.md): lunasvg and its plutovg, vendored (thirdparty/lunasvg-3.5.0,
+# docs/third-party.md), a library of their own without the game's forced header and flags
+set(LUNASVG_DIR ${ROOT}/thirdparty/lunasvg-3.5.0)
+file(GLOB LUNASVG_SOURCES ${LUNASVG_DIR}/source/*.cpp ${LUNASVG_DIR}/plutovg/source/*.c)
+add_library(gtasa_lunasvg STATIC ${LUNASVG_SOURCES})
+target_compile_options(gtasa_lunasvg PRIVATE ${GTASA_ARCH_OPTIONS} ${GTASA_ARCH_COMPILE_OPTIONS}
+                       $<$<COMPILE_LANGUAGE:C>:-std=gnu99> $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+if(GTASA_PORT_SANITIZE)
+  target_compile_options(gtasa_lunasvg PRIVATE ${GTASA_SANITIZE_OPTIONS} -fno-omit-frame-pointer)
+endif()
+if(GTASA_PORT_TSAN)
+  target_compile_options(gtasa_lunasvg PRIVATE -fsanitize=thread -fno-omit-frame-pointer)
+endif()
+target_compile_definitions(gtasa_lunasvg PRIVATE LUNASVG_BUILD PLUTOVG_BUILD LUNASVG_DISABLE_LOAD_SYSTEM_FONTS
+                           PLUTOVG_DISABLE_FONT_FACE_CACHE_LOAD)
+target_compile_definitions(gtasa_lunasvg PUBLIC LUNASVG_BUILD_STATIC PLUTOVG_BUILD_STATIC)
+target_include_directories(gtasa_lunasvg PRIVATE ${LUNASVG_DIR}/source ${LUNASVG_DIR}/plutovg/source)
+target_include_directories(gtasa_lunasvg SYSTEM PUBLIC ${LUNASVG_DIR}/include ${LUNASVG_DIR}/plutovg/include)
+target_compile_definitions(gtasa_port_flags INTERFACE LUNASVG_BUILD_STATIC)
+target_include_directories(gtasa_port_flags SYSTEM INTERFACE ${LUNASVG_DIR}/include)
+target_link_libraries(gtasa_port_flags INTERFACE gtasa_lunasvg)
 
 # cl looks for a quoted include in the folders of every file open, RenderWare's rpplugin.h among them: here it's the
 # source's own folder
