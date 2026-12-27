@@ -4591,7 +4591,10 @@ bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors,
 }
 
 bool CCam::Using3rdPersonMouseCam() {
-  if (Mode == MODE_FOLLOWPED &&
+  // not PC's (#5954): in a two-player game, the camera following the first
+  // player alone is FollowPed's too (Process_Cam_TwoPlayer's case 0)
+  if ((Mode == MODE_FOLLOWPED ||
+       (Mode == MODE_TWOPLAYER && CGameLogic::n2PlayerPedInFocus == 0)) &&
       CCamera::UseMouseForPed((CPed *)CamTargetEntity))
     return true;
   return false;
@@ -13939,7 +13942,14 @@ void CCamera::CamControl() {
         ReqMode = m_ModeForTwoPlayersSeparateCars;
         pTargetEntity = CWorld::Players[0].pPed->m_pMyVehicle;
       }
-    } else {
+    } else if (!(CGameLogic::n2PlayerPedInFocus == 0 &&
+                 !CWorld::Players[0].pPed->m_nPedFlags.bInVehicle &&
+                 PlayerWeaponMode.Mode != CCam::MODE_NONE &&
+                 ReqMode == PlayerWeaponMode.Mode &&
+                 UseMouseForPed(CWorld::Players[0].pPed))) {
+      // not PC's (#5954): with the camera following the first player alone,
+      // his mouse's aim keeps its own camera (the aim's, with its crosshair),
+      // as with one player; the shared camera has no mouse aim
       ReqMode = m_ModeForTwoPlayersNotBothInCar;
     }
   }
@@ -14197,8 +14207,13 @@ void CCamera::CamControl() {
           ((CPed *)pTargetEntity)->GetPedIntelligence()->GetTaskJetPack())
         bIsUsingJetPack = true;
 
+      // not PC's (#5954): the two-player camera following the first player
+      // alone is his FollowPed (Process_Cam_TwoPlayer's case 0)
       if (ReqMode == CCam::MODE_AIMWEAPON &&
-          Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED && !bIsUsingJetPack) {
+          (Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED ||
+           (Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER &&
+            CGameLogic::n2PlayerPedInFocus == 0)) &&
+          !bIsUsingJetPack) {
         float fTargetBeta = 0.0f;
         if (((CPed *)pTargetEntity)->GetWeaponLockOnTarget()) {
           CVector vecAimDelta =
@@ -14236,7 +14251,16 @@ void CCamera::CamControl() {
          ReqMode != CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING) ||
         (Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING &&
          ReqMode != CCam::MODE_TWOPLAYER)) {
-      NeedToDoAJumpCutForGameCam = true;
+      // not PC's (#5954): between the first player's own two-player camera
+      // and his mouse's aim, as between FollowPed and the aim with one player
+      // (the aim's own test above decides)
+      if (!(CGameLogic::n2PlayerPedInFocus == 0 &&
+            UseMouseForPed(CWorld::Players[0].pPed) &&
+            ((Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER &&
+              ReqMode == CCam::MODE_AIMWEAPON) ||
+             (Cams[ActiveCam].Mode == CCam::MODE_AIMWEAPON &&
+              ReqMode == CCam::MODE_TWOPLAYER))))
+        NeedToDoAJumpCutForGameCam = true;
     }
 
     if (ReqMode == CCam::MODE_TOPDOWN) {
@@ -15340,8 +15364,19 @@ void CCamera::ProcessObbeCinemaCameraBoat() {
   bDidWeProcessAnyCinemaCam = true;
 }
 
+// In a two-player game the mouse aims only while the camera follows the first
+// player alone (his camera button, n2PlayerPedInFocus 0): the shared camera
+// shows both and can't turn with one player's mouse, so there the first player
+// aims as the pad does, the lock-on with the aim button and the next target
+// with the target buttons, the mouse's buttons and the keys as buttons only
+static bool MouseCameraIsTheFirstPlayers() {
+  return !CGameLogic::IsCoopGameGoingOn() ||
+         CGameLogic::n2PlayerPedInFocus == 0;
+}
+
 bool CCamera::UseMouseFor(const CPad *pPad) {
-  return m_bUseMouse3rdPerson && pPad == CPad::GetPad(0);
+  return m_bUseMouse3rdPerson && pPad == CPad::GetPad(0) &&
+         MouseCameraIsTheFirstPlayers();
 }
 
 // the camera's target: the first player's ped, or a car he drives, takes the
@@ -15355,5 +15390,6 @@ bool CCamera::UseMouseForTarget(const CEntity *pTarget) {
 
 bool CCamera::UseMouseForPed(const CPed *pPed) {
   return m_bUseMouse3rdPerson &&
-         (pPed == nullptr || pPed->GetPedType() != PEDTYPE_PLAYER2);
+         (pPed == nullptr || pPed->GetPedType() != PEDTYPE_PLAYER2) &&
+         MouseCameraIsTheFirstPlayers();
 }
