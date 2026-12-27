@@ -176,8 +176,8 @@ uint64_t NowUs() {
 double UsToMs(uint64_t us) { return (double)us / 1000.0; }
 
 const char *LowerEq(const char *value, const char *literal) {
-  if (value == NULL || literal == NULL) {
-    return NULL;
+  if (value == nullptr || literal == nullptr) {
+    return nullptr;
   }
   while (*value && *literal) {
     char a = *value++;
@@ -186,23 +186,23 @@ const char *LowerEq(const char *value, const char *literal) {
       a = (char)(a - 'A' + 'a');
     }
     if (a != b) {
-      return NULL;
+      return nullptr;
     }
   }
-  return (*value == '\0' && *literal == '\0') ? value : NULL;
+  return (*value == '\0' && *literal == '\0') ? value : nullptr;
 }
 
 bool EnvBool(const char *name) {
   const char *v = getenv(name);
-  if (v == NULL || *v == '\0' || strcmp(v, "0") == 0) {
+  if (v == nullptr || *v == '\0' || strcmp(v, "0") == 0) {
     return false;
   }
-  return LowerEq(v, "false") == NULL && LowerEq(v, "off") == NULL &&
-         LowerEq(v, "no") == NULL;
+  return LowerEq(v, "false") == nullptr && LowerEq(v, "off") == nullptr &&
+         LowerEq(v, "no") == nullptr;
 }
 
-FILE *gLogFile = NULL;
-FILE *gFramesFile = NULL;
+FILE *gLogFile = nullptr;
+FILE *gFramesFile = nullptr;
 bool gOverlay = false;
 bool gInitialised = false;
 bool gShutdown = false;
@@ -231,8 +231,8 @@ char gRendererName[32] = "unknown";
 uint64_t gMemWorkingSetKB = 0;
 uint64_t gMemPrivateKB = 0;
 
-RwRaster *gOverlayFont = NULL;
-RwTexture *gOverlayFontTexture = NULL;
+RwRaster *gOverlayFont = nullptr;
+RwTexture *gOverlayFontTexture = nullptr;
 bool gOverlayInitTried = false;
 
 static const int kOverlayMaxVerts = 4096;
@@ -296,7 +296,7 @@ void AddFrame(PerfAgg *agg, const PerfFrame *frame) {
 void UpdateMemory() {
 #ifdef _WIN32
   static BOOL(WINAPI * getProcessMemoryInfo)(HANDLE, PROCESS_MEMORY_COUNTERS *,
-                                             DWORD) = NULL;
+                                             DWORD) = nullptr;
   static bool tried = false;
   if (!tried) {
     tried = true;
@@ -677,7 +677,7 @@ void EnsureInit() {
   const char *logPath = getenv("GTASA_PERF_LOG");
   const char *intervalEnv = getenv("GTASA_PERF_INTERVAL_MS");
   if (intervalEnv && *intervalEnv) {
-    long ms = strtol(intervalEnv, NULL, 10);
+    long ms = strtol(intervalEnv, nullptr, 10);
     if (ms < 100) {
       ms = 100;
     }
@@ -693,7 +693,7 @@ void EnsureInit() {
   if (logPath && *logPath) {
     if (LowerEq(logPath, "1") || LowerEq(logPath, "true") ||
         LowerEq(logPath, "on")) {
-      time_t now = time(NULL);
+      time_t now = time(nullptr);
       struct tm *tm = localtime(&now);
       if (tm) {
         strftime(generated, sizeof(generated), "perf_%Y%m%d_%H%M%S.jsonl", tm);
@@ -747,7 +747,7 @@ void OverlayInit() {
   RwUInt8 *pixels = RwRasterLock(gOverlayFont, 0, rwRASTERLOCKWRITE);
   if (!pixels) {
     RwRasterDestroy(gOverlayFont);
-    gOverlayFont = NULL;
+    gOverlayFont = nullptr;
     gOverlay = false;
     return;
   }
@@ -1140,7 +1140,7 @@ void PerfMonitorRenderOverlay(void) {
   double renderScale = PortRenderScale();
   double memMb = (double)gMemWorkingSetKB / 1024.0;
 
-  OverlaySetState(NULL);
+  OverlaySetState(nullptr);
   OverlayRect((float)panelX, (float)panelY, (float)panelW, (float)panelH,
               0xB4000000);
   OverlayRect((float)panelX, (float)panelY, (float)panelW, (float)scale,
@@ -1282,12 +1282,12 @@ void PerfMonitorShutdown(void) {
     EmitSample();
     EmitSummary();
     fclose(gLogFile);
-    gLogFile = NULL;
+    gLogFile = nullptr;
   }
   if (gFramesFile) {
     fflush(gFramesFile);
     fclose(gFramesFile);
-    gFramesFile = NULL;
+    gFramesFile = nullptr;
   }
   PerfMonitorEnabled = 0;
 }
