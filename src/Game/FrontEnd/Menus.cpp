@@ -337,7 +337,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 25
     {"FET_CTL",
      SCR_CONTROLLER_CONFIG_PC,
-     3,
+     5, // Restore Defaults' row, under the Vibration (#5638) and Player
+        // (#5954) rows
      {
          {MENU_SUBTITLE, "FED_RDP", TI_STRING, 0, 0, 0, 0},
          {MENUOPT_JUMP, "FEM_NO", TI_ENTER, SCR_CONTROLLER_CONFIG_PC, 320, 215,
@@ -491,12 +492,20 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      SCR_OPTIONS,
      0,
      {
-         {MENUOPT_CONTROLMETHOD, "FEC_CFG", TI_OPTION, SCR_CONTROLLER_CONFIG_PC,
+         // not PC's row: the player whose settings the page shows (#5954),
+         // in the place of PC's Configuration row (the control method), which
+         // is gone (the user's choice: the method is the device used last)
+         {MENUOPT_PLAYER_SELECT, "FEC_PLY", TI_OPTION, SCR_CONTROLLER_CONFIG_PC,
           57, 150, MENU_ALIGN_LEFT},
          {MENUOPT_JUMP, "FEC_RED", TI_ENTER, SCR_REDEFINE_CHOICE, 320, 195,
           MENU_ALIGN_CENTRE},
-         {MENUOPT_JUMP_MOUSEJOYPAD, "FEC_CFG", TI_MOUSEJOYPAD,
-          SCR_CONTROLLER_CONFIG_PC, 0, 0, MENU_ALIGN_CENTRE},
+         // PC's one row went to the mouse's or the joypad's settings by the
+         // control method; both are rows of their own now (#5954), with the
+         // pages' own titles
+         {MENUOPT_JUMP, "FEC_MOU", TI_ENTER, SCR_CONTROLLER_MOUSESETTINGS, 0, 0,
+          MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FEJ_TIT", TI_ENTER, SCR_CONTROLLER_JOYPADSETTINGS, 0,
+          0, MENU_ALIGN_CENTRE},
          // not PC's row: the pad's vibration (#5638; the user's choice,
          // 2026-12-11), PC's own m_PrefsUseVibration.
          // Its label is PC's own FEC_VIB ("Vibration" in all five languages),
@@ -506,15 +515,15 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          // Defaults, in the gap PC leaves there; Restore Defaults and Back move
          // down a row to keep PC's spacing
          {MENUOPT_ONOFF_VIBRATION, "FEC_VIB", TI_OPTION,
-          SCR_CONTROLLER_CONFIG_PC, 57, 255, MENU_ALIGN_LEFT},
-         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_CONTROLS, 320, 300,
+          SCR_CONTROLLER_CONFIG_PC, 57, 290, MENU_ALIGN_LEFT},
+         {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_CONTROLS, 320, 330,
           MENU_ALIGN_CENTRE},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, 0, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 37
     {"FET_CTL",
      SCR_CONTROLLER_CONFIG_PC,
-     1,
+     1, // Redefine Controls, under the Player row (#5954)
      {
          {MENUOPT_JUMP_CONTROLS_FOOT, "FET_CFT", TI_ENTER,
           SCR_CONTROLLER_REDEFINE, 320, 190, MENU_ALIGN_CENTRE},
@@ -528,7 +537,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 39
     {"FEC_MOU",
      SCR_CONTROLLER_CONFIG_PC,
-     2,
+     2, // the Mouse Settings row (#5954)
      {
          {MENUOPT_SLIDER_MS_SPD_HORIZONTAL, "FEC_MSH", TI_OPTION,
           SCR_CONTROLLER_MOUSESETTINGS, 40, 130, MENU_ALIGN_LEFT},
@@ -543,7 +552,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 40
     {"FEJ_TIT",
      SCR_CONTROLLER_CONFIG_PC,
-     2,
+     3, // the Joypad Settings row (#5954)
      {
          {MENUOPT_ONOFF_JOY_LEFT_X_INVERSION, "FEJ_INX", TI_OPTION,
           SCR_CONTROLLER_JOYPADSETTINGS, 40, 130, MENU_ALIGN_LEFT},
@@ -557,6 +566,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           SCR_CONTROLLER_JOYPADSETTINGS, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_JOY_RIGHT_AXIS_INVERSION, "FEJ_RNA", TI_OPTION,
           SCR_CONTROLLER_JOYPADSETTINGS, 0, 0, MENU_ALIGN_LEFT},
+         // not PC's row: the right stick's sensitivity (#5954)
+         {MENUOPT_STICK_SENSITIVITY, "FEJ_SNS", TI_OPTION,
+          SCR_CONTROLLER_JOYPADSETTINGS, 40, 330, MENU_ALIGN_LEFT},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, 0, 320, 370, MENU_ALIGN_CENTRE},
      }},
     // 41

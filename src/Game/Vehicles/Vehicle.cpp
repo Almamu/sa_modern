@@ -6471,7 +6471,7 @@ CEntity *CVehicle::GetPlaneWeaponFiringStatus(bool &bFireGun,
       bFireGun = true;
 
     if (GetModelIndex() == MODEL_RCBARON && bDisableRemoteDetonation &&
-        CCamera::m_bUseMouse3rdPerson && pad->GetCarGunFired() == 1)
+        CCamera::UseMouseFor(pad) && pad->GetCarGunFired() == 1)
       bFireGun = true;
     iFireOrdnance = ORDNANCE_TYPE_NONE;
     break;

@@ -676,12 +676,15 @@ bool CWeapon::FireInstantHit(CEntity *pEntity, CVector *pStartPosn,
                          false, false);
     }
   } else if (pThisPed && pThisPed->IsPlayer() &&
-             (TheCamera.Cams[TheCamera.ActiveCam].Mode ==
-                  CCam::MODE_AIMWEAPON ||
-              TheCamera.Cams[TheCamera.ActiveCam].Mode ==
-                  CCam::MODE_AIMWEAPON_FROMCAR ||
-              TheCamera.Cams[TheCamera.ActiveCam].Mode ==
-                  CCam::MODE_AIMWEAPON_ATTACHED ||
+             // not PC's (#5954): the aim's camera is one player's, in a
+             // two-player game the one it follows alone
+             (((TheCamera.Cams[TheCamera.ActiveCam].Mode ==
+                    CCam::MODE_AIMWEAPON ||
+                TheCamera.Cams[TheCamera.ActiveCam].Mode ==
+                    CCam::MODE_AIMWEAPON_FROMCAR ||
+                TheCamera.Cams[TheCamera.ActiveCam].Mode ==
+                    CCam::MODE_AIMWEAPON_ATTACHED) &&
+               CCamera::AimCameraIsPeds(pThisPed)) ||
               TheCamera.Cams[TheCamera.ActiveCam].Mode ==
                   CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING)) {
     CVector vecStartPos;

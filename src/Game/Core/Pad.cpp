@@ -12,6 +12,7 @@
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
+#include "PlayerPads.h"
 #include "Timer.h"
 #include "controllerconfig.h"
 #include "player.h"
@@ -1432,7 +1433,7 @@ Int16 CPad::SniperModeLookLeftRight(CPed *pPed) {
     OtherStick = NewState.RightStickX;
   }
 
-  if (!CCamera::m_bUseMouse3rdPerson) {
+  if (!CCamera::UseMouseFor(this)) {
     if (bSniperAllowMovement) {
       if (pPed && pPed->m_pAttachToEntity) {
         if (CMaths::Abs(OtherStick) > CMaths::Abs(Stick))
@@ -1466,7 +1467,7 @@ Int16 CPad::SniperModeLookUpDown(CPed *pPed) {
     OtherStick = NewState.RightStickY;
   }
 
-  if (!CCamera::m_bUseMouse3rdPerson) {
+  if (!CCamera::UseMouseFor(this)) {
     if (bSniperAllowMovement) {
       if (pPed && pPed->m_pAttachToEntity) {
         if (CMaths::Abs(OtherStick) > CMaths::Abs(Stick))
@@ -1497,7 +1498,7 @@ Int16 CPad::SniperModeMoveLeftRight(CPed *pPed) {
   if (DisablePlayerControls)
     return 0;
   Int16 Stick = 0;
-  if (bSniperAllowMovement || CCamera::m_bUseMouse3rdPerson) {
+  if (bSniperAllowMovement || CCamera::UseMouseFor(this)) {
     if (pPed && pPed->m_pAttachToEntity)
       Stick = 0;
     else if (bSniperAimWithRightStick)
@@ -1513,7 +1514,7 @@ Int16 CPad::SniperModeMoveUpDown(CPed *pPed) {
   if (DisablePlayerControls)
     return 0;
   Int16 Stick = 0;
-  if (bSniperAllowMovement || CCamera::m_bUseMouse3rdPerson) {
+  if (bSniperAllowMovement || CCamera::UseMouseFor(this)) {
     if (pPed && pPed->m_pAttachToEntity)
       Stick = 0;
     else if (bSniperAimWithRightStick)
@@ -1570,7 +1571,7 @@ Int16 CPad::AimWeaponLeftRight(CPed *pPed) {
   Int16 RightStick = NewState.RightStickX;
   Int16 LeftStick = NewState.LeftStickX;
 
-  if (!CCamera::m_bUseMouse3rdPerson && pPed &&
+  if (!CCamera::UseMouseFor(this) && pPed &&
       (pPed->m_pAttachToEntity ||
        (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
         pPed->m_pMyVehicle->pDriver != pPed))) {
@@ -1590,7 +1591,7 @@ Int16 CPad::AimWeaponUpDown(CPed *pPed) {
   Int16 RightStick = NewState.RightStickY;
   Int16 LeftStick = NewState.LeftStickY;
 
-  if (!CCamera::m_bUseMouse3rdPerson && pPed &&
+  if (!CCamera::UseMouseFor(this) && pPed &&
       (pPed->m_pAttachToEntity ||
        (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle &&
         pPed->m_pMyVehicle->pDriver != pPed))) {
@@ -1901,6 +1902,9 @@ void CPad::ClearMouseHistory() {
 
 void CPad::Update(Int16 PadNum) {
   OldState = NewState;
+  // each player's Stick Sensitivity on the pad's right stick (#5954, not PC's;
+  // 100%, the default, leaves it as PC had it)
+  CPlayerPads::ScaleRightStick(PadNum, PCTempJoyState);
   NewState = ReconcileTwoControllersInput(PCTempKeyState, PCTempJoyState);
   NewState = ReconcileTwoControllersInput(PCTempMouseState, NewState);
   PCTempJoyState.Clear();
@@ -1962,7 +1966,13 @@ void CPad::UpdatePads() {
   // bLastLock belong to mobile's touch-widget and pointer-lock code ahead of
   // the pad updates (Android's text), which PC doesn't have (rvn, 2026-11-21)
   Pads[0].UpdateMouse();
-  CapturePad(0);
+  // #5954: the first player's pad, which is the other one (or none) while the
+  // second player has his (PadDevices.cpp); PC read the first pad always
+  if (PlayerOnePad() >= 0)
+    CapturePad(PlayerOnePad());
+  // not PC's (#5954): the second player's pad, into CPad 1 (PC gave it no
+  // input, so the two-player games couldn't be played)
+  CapturePlayerTwoPad();
   // the shake on the pads' motors (win/PadDevices.cpp, #4427 pad1): PC set it
   // and never played it
   ProcessPadShake();
@@ -1984,6 +1994,8 @@ void CPad::UpdatePads() {
   // the prompts' button names follow the device last used: the pad's glyphs or
   // the keys' names (#5634)
   CPadGlyphs::UpdatePromptDevice();
+  // the first player's control method: the device he used last (#5954)
+  CPlayerPads::UpdatePlayerOneControlMethod();
 
   // not PC's: gtasamf's window (GtasamfUi.h) takes this frame's keyboard and
   // mouse while it's open; it then puts the old states back itself (on retail

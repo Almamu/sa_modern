@@ -191,7 +191,8 @@ float HudWideScreenScale(); // Draw.cpp: the screen's width over a 4:3 one's, at
 #define HUD_PLAYERINFO_PLAYER2_HEALTH_Y                                        \
   (HUD_PLAYERINFO_PLAYER2_BREATH_Y + HUD_PLAYERINFO_BAR_HEIGHT + 6.0f)
 #define HUD_PLAYERINFO_PLAYER2_WEAPON_Y 138.0f
-#define HUD_PLAYERINFO_PLAYER2_WEAPON_X_OFFSET 111.0f // in pixels, unscaled
+#define HUD_PLAYERINFO_PLAYER2_WEAPON_X_OFFSET                                 \
+  111.0f // in the HUD's 640-wide units (PC used it as pixels, #5954)
 // the wanted stars, right to left from HUD_PLAYERINFO_WANTED_X
 #define HUD_PLAYERINFO_WANTED_X 29.0f
 #define HUD_PLAYERINFO_WANTED_Y 114.0f

@@ -226,7 +226,8 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
 
   if (pPad->WeaponJustDown(pPlayerPed) &&
       (pPlayerPed->GetWeaponLockOnTarget() ||
-       (CCamera::m_bUseMouse3rdPerson && pPlayerPed->m_pMouseLockOnRecruitPed)))
+       (CCamera::UseMouseForPed(pPlayerPed) &&
+        pPlayerPed->m_pMouseLockOnRecruitPed)))
     pPlayerPed->PlayerHasJustAttackedSomeone();
 
   if (!pPlayerPed->m_pFire &&
@@ -287,7 +288,8 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
           pPlayerPed->GetWeaponLockOnTarget()->GetIsTypePed())
         pTargetPed = (CPed *)pPlayerPed->GetWeaponLockOnTarget();
       if (!pPlayerPed->GetWeaponLockOnTarget() &&
-          CCamera::m_bUseMouse3rdPerson && pPlayerPed->m_pMouseLockOnRecruitPed)
+          CCamera::UseMouseForPed(pPlayerPed) &&
+          pPlayerPed->m_pMouseLockOnRecruitPed)
         pTargetPed = pPlayerPed->m_pMouseLockOnRecruitPed;
 
       if (pTargetPed && pPad->GetTarget() &&
@@ -583,7 +585,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
     if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM) &&
         !pPlayerPed->GetPlayerData()->m_bFreeAiming) {
       if (!pPlayerPed->GetWeaponLockOnTarget()) {
-        if (!CCamera::m_bUseMouse3rdPerson) {
+        if (!CCamera::UseMouseForPed(pPlayerPed)) {
           // ME (#3296): libGTASA's nTargeting holds mobile's
           // CPad::GetEnterTargeting() (touch and joypad lock-on widgets); PC
           // tests the target press and the camera's byte here (lds9,
@@ -599,9 +601,11 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
                   PLAYER_LOCKON_BREAK_AIM_STICK ||
               CMaths::Abs(pPad->AimWeaponUpDown(pPlayerPed)) >
                   PLAYER_LOCKON_BREAK_AIM_STICK) &&
-             !CGameLogic::IsCoopGameGoingOn()) ||
+             // not PC's (#5954): PC's test is no two-player game; the camera
+             // on this player alone breaks the lock as with one player
+             CCamera::AimCameraIsPeds(pPlayerPed)) ||
             !pPlayerPed->GetWeaponLockOnTarget() ||
-            CCamera::m_bUseMouse3rdPerson == true ||
+            CCamera::UseMouseForPed(pPlayerPed) ||
             (pPlayerPed->GetWeaponLockOnTarget() &&
              pPlayerPed->GetWeaponLockOnTarget()->GetIsTypePed() &&
              (!CPlayerPed::PedCanBeTargettedVehicleWise(
@@ -670,7 +674,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
                pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_CANAIM) &&
                (pPad->ShiftTargetLeftJustDown() ||
                 pPad->ShiftTargetRightJustDown()) &&
-               !CCamera::m_bUseMouse3rdPerson) {
+               !CCamera::UseMouseForPed(pPlayerPed)) {
       if (pPlayerPed->GetWeaponLockOnTarget()) {
         if (pPad->ShiftTargetLeftJustDown())
           pPlayerPed->FindNextWeaponLockOnTarget(
@@ -684,7 +688,7 @@ void CTaskSimplePlayerOnFoot::ProcessPlayerWeapon(CPlayerPed *pPlayerPed) {
     } else if (!pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_ONLYFREEAIM) ||
                pPlayerPed->GetWeaponLockOnTarget() ||
                pPlayerPed->GetPlayerData()->m_bFreeAiming) {
-      if (CCamera::m_bUseMouse3rdPerson &&
+      if (CCamera::UseMouseForPed(pPlayerPed) &&
           pPlayerPed->GetPlayerData()->m_bFreeAiming) {
         bool bUseCrosshair = true;
         if (pWeaponInfo->GetWeaponFireType() == FIRETYPE_MELEE)
@@ -961,7 +965,7 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed) {
   }
   // PC's mouse aiming where Android tests for a keyboard
   else if (pPlayerPed->GetWeaponLockOnTarget() ||
-           (CCamera::m_bUseMouse3rdPerson && pPad->GetTarget())) {
+           (CCamera::UseMouseForPed(pPlayerPed) && pPad->GetTarget())) {
     moveBlendRatio = vec2dStickVector.Magnitude();
     if (moveBlendRatio > 0.0f) {
       if (moveBlendRatio > 1.0f)
@@ -983,7 +987,7 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed *pPlayerPed) {
   }
 
   if (pPlayerPed->GetWeaponLockOnTarget() ||
-      (CCamera::m_bUseMouse3rdPerson && pPad->GetTarget())) {
+      (CCamera::UseMouseForPed(pPlayerPed) && pPad->GetTarget())) {
     diff =
         vec2dStickVector.y - pPlayerPed->GetPlayerData()->m_vecFightMovement.y;
     if (CMaths::Abs(diff) > maxAccel) {
@@ -1641,7 +1645,7 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed) {
       m_fDiveSurfaceSpeed = 0.0f;
     break;
   case SWIM_UNDERWATER:
-    if (CCamera::m_bUseMouse3rdPerson) {
+    if (CCamera::UseMouseForPed(pPlayerPed)) {
       CVector vecCamFront = TheCamera.Cams[TheCamera.ActiveCam].Front;
       if (TheCamera.GetLookDirection() != LOOKING_FORWARD) {
         vecCamFront *= -1.0f;
@@ -1773,7 +1777,7 @@ void CTaskSimpleSwim::ProcessControlInput(CPlayerPed *pPlayerPed) {
       }
     }
 
-    if (CCamera::m_bUseMouse3rdPerson) {
+    if (CCamera::UseMouseForPed(pPlayerPed)) {
       pPlayerPed->m_fDesiredHeading =
           CMaths::ATan2(-TheCamera.Cams[TheCamera.ActiveCam].Front.x,
                         TheCamera.Cams[TheCamera.ActiveCam].Front.y);

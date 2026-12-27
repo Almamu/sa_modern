@@ -241,6 +241,11 @@ enum {
   // Display > Graphics' PS2 Visuals row, On or Off (sa.ini's PS2Visuals,
   // GetPS2Visuals; #5791), not PC's
   MENUOPT_ONOFF_PS2_VISUALS,
+  // Controller Setup's Player row, 1 or 2, whose settings the page shows
+  // (CPlayerPads::ShowInMenu; #5954), and Joypad Settings' Stick Sensitivity,
+  // 50% to 200% (CPlayerPads; #5954), not PC's
+  MENUOPT_PLAYER_SELECT,
+  MENUOPT_STICK_SENSITIVITY,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

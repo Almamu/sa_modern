@@ -297,6 +297,10 @@ int TranslateKey(const SDL_Keysym &key) {
 // go of the left button. And "savemenu" opens the Save page in play, as a save
 // point does (COMMAND_ACTIVATE_SAVE_MENU)
 SDL_Joystick *testPad;
+// #5954: $GTASA_PORT_TEST_PAD_COUNT=2 attaches a second test pad, after the
+// first, driven by "axis2 <n> <value>" and "button2 <n> <0|1>": the second
+// player's pad of the two-player games
+SDL_Joystick *testPad2;
 bool testMouseLeft;
 bool testSaveMenu;
 int testPadFile = -1;
@@ -349,6 +353,19 @@ void AttachTestPad() {
     PortLogInfo("test pad: %s\n", SDL_GetError());
 }
 
+void AttachSecondTestPad() {
+  SDL_VirtualJoystickDesc desc;
+  memset(&desc, 0, sizeof(desc));
+  desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+  desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+  desc.naxes = SDL_CONTROLLER_AXIS_MAX;
+  desc.nbuttons = SDL_CONTROLLER_BUTTON_DPAD_RIGHT + 1;
+  desc.name = "GTASA_PORT_TEST_PAD2";
+  int device = SDL_JoystickAttachVirtualEx(&desc);
+  if (device < 0 || !(testPad2 = SDL_JoystickOpen(device)))
+    PortLogInfo("test pad 2: %s\n", SDL_GetError());
+}
+
 void DetachTestPad() {
   if (!testPad)
     return;
@@ -377,6 +394,9 @@ void StartTestPads() {
     }
   }
   AttachTestPad();
+  if (const char *count = getenv("GTASA_PORT_TEST_PAD_COUNT"))
+    if (atoi(count) >= 2)
+      AttachSecondTestPad();
   testPadFile = open(path, O_RDONLY | O_NONBLOCK);
   if (testPadFile < 0)
     PortLogInfo("test pad: %s: %s\n", path, strerror(errno));
@@ -439,6 +459,10 @@ void ReadTestPad() {
         SDL_JoystickSetVirtualAxis(testPad, which, (Sint16)value);
       else if (fields == 3 && !strcmp(what, "button") && testPad)
         SDL_JoystickSetVirtualButton(testPad, which, (Uint8)value);
+      else if (fields == 3 && !strcmp(what, "axis2") && testPad2)
+        SDL_JoystickSetVirtualAxis(testPad2, which, (Sint16)value);
+      else if (fields == 3 && !strcmp(what, "button2") && testPad2)
+        SDL_JoystickSetVirtualButton(testPad2, which, (Uint8)value);
       else if (fields >= 1 && !strcmp(what, "screenshot"))
         RequestScreenshot(line.c_str() + strlen("screenshot "));
       else if (fields >= 1 && !strcmp(what, "key"))

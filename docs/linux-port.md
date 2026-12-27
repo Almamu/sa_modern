@@ -1845,6 +1845,8 @@ sensitivity and inversion, the pad's axes and its default buttons, and the menu'
   plugs in another virtual joystick of an SDL type (`unknown`, `gamecontroller`, `wheel`, `arcadestick`,
   `flightstick`, `dancepad`, `guitar`, `drumkit`, `arcadepad`, `throttle`) with 19 buttons, an axis and a hat, as the
   keyboard interface above has, and `$GTASA_PORT_TEST_PAD_EXTRA=unknown,...` attaches such joysticks at start;
+  `$GTASA_PORT_TEST_PAD_COUNT=2` attaches a second test pad after the first, driven by `axis2` and `button2` lines
+  (the two-player games' second pad, #5954);
   `$GTASA_PORT_TEST_PAD_FAMILY` (`xbox360`, `xboxone`, `ps3`, `ps4`, `ps5`, `switch`, `joycon`) takes the test pads
   for that family of pad, which SDL never gives a virtual one, so the prompts show its glyphs (#5680). The
   test pads get SDL's background joystick events (`SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`): SDL drops a pad's

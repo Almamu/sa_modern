@@ -2732,7 +2732,8 @@ void CBike::ProcessControlInputs(uint8 CtrlNum) {
   else
     SetIsHandbrakeOn(CPad::GetPad(CtrlNum)->GetHandBrake());
 
-  if (CCamera::m_bUseMouse3rdPerson && CVehicle::m_bEnableMouseSteering) {
+  if (CCamera::UseMouseFor(CPad::GetPad(CtrlNum)) &&
+      CVehicle::m_bEnableMouseSteering) {
     if (CPad::GetPad(CtrlNum)->GetAmountMouseMoved().x != 0.0f ||
         CPad::GetPad(CtrlNum)->GetAmountMouseMoved().y != 0.0f ||
         (CMaths::Abs(fSteer) > 0.0f && CVehicle::m_nLastControlInput == 2 &&

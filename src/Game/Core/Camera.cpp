@@ -2611,7 +2611,7 @@ void CCam::Process_M16_1stPerson(const CVector &ThisCamsTarget,
     CVector TargetCoors = ThisCamsTarget;
 
     if (ResetStatics) {
-      if (!CCamera::m_bUseMouse3rdPerson ||
+      if (!CCamera::UseMouseForPed((CPed *)CamTargetEntity) ||
           ((CPed *)CamTargetEntity)->GetWeaponLockOnTarget() ||
           bAttachedToEntity) {
         if (bAttachedToEntity)
@@ -3071,7 +3071,7 @@ void CCam::Process_Rocket(const CVector &ThisCamsTarget,
 
     if (ResetStatics) {
       // with the mouse and no lock-on target, keep the angles
-      if (CCamera::m_bUseMouse3rdPerson &&
+      if (CCamera::UseMouseForPed((CPed *)CamTargetEntity) &&
           !((CPed *)CamTargetEntity)->HasWeaponLockOnTarget()) {
         m_fInitialPlayerOrientation = Beta;
       } else {
@@ -4591,7 +4591,11 @@ bool CCam::RotCamIfInFrontCar(const CVector &TargetCoors,
 }
 
 bool CCam::Using3rdPersonMouseCam() {
-  if (CCamera::m_bUseMouse3rdPerson && Mode == MODE_FOLLOWPED)
+  // not PC's (#5954): in a two-player game, the camera following the first
+  // player alone is FollowPed's too (Process_Cam_TwoPlayer's case 0)
+  if ((Mode == MODE_FOLLOWPED ||
+       (Mode == MODE_TWOPLAYER && CGameLogic::n2PlayerPedInFocus == 0)) &&
+      CCamera::UseMouseForPed((CPed *)CamTargetEntity))
     return true;
   return false;
 }
@@ -6165,6 +6169,10 @@ void CCamera::UpdateTargetEntity() {
                  ->GetTaskType() == CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY)) {
       TIDYREF(pTargetEntity, (CEntity **)&pTargetEntity);
       pTargetEntity = FindPlayerPed();
+      // not PC's (#5954): the two-player camera on one player alone while he
+      // aims follows him (CamControl's co-op block gives him the aim's camera)
+      if (CPlayerPed *pAiming = TwoPlayerAimingPed())
+        pTargetEntity = pAiming;
       REGREF(pTargetEntity, &pTargetEntity);
 
       if (FindPlayerPed()->GetPedState() == PED_ENTER_CAR ||
@@ -10945,7 +10953,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget,
     AlphaSpeed = 0.0f;
     BetaSpeed = 0.0f;
 
-    if (!CCamera::m_bUseMouse3rdPerson || pPed->GetWeaponLockOnTarget()) {
+    if (!CCamera::UseMouseForPed(pPed) || pPed->GetWeaponLockOnTarget()) {
       Alpha = AIMWEAPON_SETTINGS[nAimType][AIMWEAPON_SET_ALPHA];
 
       if (pPed->m_nPedFlags.bInVehicle && pPed->m_pMyVehicle) {
@@ -11129,7 +11137,7 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget,
 
     AlphaSpeed = 0.0f;
     BetaSpeed = 0.0f;
-  } else if (CCamera::m_bUseMouse3rdPerson &&
+  } else if (CCamera::UseMouseForPed(pPed) &&
              !CPad::GetPad(0)->DisablePlayerControls && bMouseMoved) {
     RwV2d vecMouseMovement = CPad::GetPad(0)->GetAmountMouseMoved();
     float fFOVScale = FOV * 0.0125f;
@@ -11146,8 +11154,10 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget,
     Beta += fStickX;
     Alpha += fStickY;
   } else {
-    fStickX = -CPad::GetPad(0)->AimWeaponLeftRight(pPed);
-    fStickY = CPad::GetPad(0)->AimWeaponUpDown(pPed);
+    // not PC's (#5954): the second player aims with his own pad's stick
+    CPad *pAimPad = CPad::GetPad(pPed->GetPedType() == PEDTYPE_PLAYER2 ? 1 : 0);
+    fStickX = -pAimPad->AimWeaponLeftRight(pPed);
+    fStickY = pAimPad->AimWeaponUpDown(pPed);
 
     static float AIM_WEAPON_STICK_RATE_UP = 0.5f;
     static float AIM_WEAPON_STICK_RATE_DOWN = 0.8f;
@@ -11445,6 +11455,13 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
   // gives other bytes (lds4, rvn, 2026-11-21)
   if (pPed->GetPedType() == PEDTYPE_PLAYER2)
     pPad = CPad::GetPad(1);
+  // the mouse's camera only for the first player's pad (#5954): the second
+  // player has no mouse, so with the camera on him (the two-player games'
+  // focus) his pad's right stick turns it, as on the PlayStation 2, whatever
+  // device the first player used last. PC tested CCamera::m_bUseMouse3rdPerson
+  // alone, which with the first player on the keyboard (PC's mouse and keys
+  // method) left the camera on the second player unturnable
+  const bool bMouseCam = CCamera::UseMouseFor(pPad);
 
   CVector vecTargetCoords = ThisCamsTarget;
 
@@ -11839,7 +11856,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
   if (CMaths::Abs(fBetaSpeedAtReference) < fPedBetaSpeedMin)
     BetaSpeed = 0.0f;
 
-  if (CCamera::m_bUseMouse3rdPerson && !pPad->DisablePlayerControls) {
+  if (bMouseCam && !pPad->DisablePlayerControls) {
     StickBetaOffset = (pPad->GetAmountMouseMoved().x * -2.5f) *
                       (FOV / CAM_LOOK_RATE_FOV) * CCamera::m_fMouseAccelHorzntl;
     Beta += StickBetaOffset;
@@ -11865,7 +11882,7 @@ void CCam::Process_FollowPed_SA(const CVector &ThisCamsTarget,
 
   fTargetAlpha += CTimer::GetTimeStep() * AlphaSpeed;
 
-  if (CCamera::m_bUseMouse3rdPerson && !pPad->DisablePlayerControls) {
+  if (bMouseCam && !pPad->DisablePlayerControls) {
     StickAlphaOffset = (pPad->GetAmountMouseMoved().y * 2.5f) *
                        (FOV / CAM_LOOK_RATE_FOV) *
                        CCamera::m_fMouseAccelHorzntl;
@@ -12026,6 +12043,9 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
 
   if (pVehicle->pDriver && pVehicle->pDriver->GetPedType() == PEDTYPE_PLAYER2)
     pPad = CPad::GetPad(1);
+  // the mouse's camera only for the first player's pad (#5954), as in
+  // Process_FollowPed_SA
+  const bool bMouseCam = CCamera::UseMouseFor(pPad);
 
   int32 nType = FOLLOW_CAR_INCAR;
 
@@ -12355,7 +12375,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
   float StickBetaOffset = -pPad->AimWeaponLeftRight(nullptr);
   float StickAlphaOffset = pPad->AimWeaponUpDown(nullptr);
 
-  if (CCamera::m_bUseMouse3rdPerson)
+  if (bMouseCam)
     StickAlphaOffset = 0.0f;
 
   float fFOVScale = FOV / CAM_LOOK_RATE_FOV;
@@ -12410,7 +12430,7 @@ void CCam::Process_FollowCar_SA(const CVector &ThisCamsTarget,
   // cleared then (above), but PC's mouse look below set them again, so moving
   // the mouse while looking back still moved the camera (up and down, as
   // SilentPatch describes it)
-  if (CCamera::m_bUseMouse3rdPerson && DirectionIsLooking == LOOKING_FORWARD &&
+  if (bMouseCam && DirectionIsLooking == LOOKING_FORWARD &&
       !pPad->DisablePlayerControls) {
     float fStickY = pPad->GetAmountMouseMoved().y * 2.0f;
     float fStickX = pPad->GetAmountMouseMoved().x * -2.0f;
@@ -13926,6 +13946,12 @@ void CCamera::CamControl() {
         ReqMode = m_ModeForTwoPlayersSeparateCars;
         pTargetEntity = CWorld::Players[0].pPed->m_pMyVehicle;
       }
+    } else if (CPlayerPed *pAiming = TwoPlayerAimingPed()) {
+      // not PC's (#5954): with the camera following one player alone, his aim
+      // has its own camera (the aim's, with its crosshair), as with one
+      // player; the shared camera keeps the lock-on
+      ReqMode = CCam::MODE_AIMWEAPON;
+      pTargetEntity = pAiming;
     } else {
       ReqMode = m_ModeForTwoPlayersNotBothInCar;
     }
@@ -14018,7 +14044,8 @@ void CCamera::CamControl() {
           (ReqMode == CCam::MODE_SYPHON_CRIM_IN_FRONT) ||
           (ReqMode == CCam::MODE_SPECIAL_FIXED_FOR_SYPHON) ||
           (ReqMode == CCam::MODE_CAM_ON_A_STRING) ||
-          (ReqMode == CCam::MODE_BEHINDCAR) || (m_bUseMouse3rdPerson))) {
+          (ReqMode == CCam::MODE_BEHINDCAR) ||
+          UseMouseForTarget(pTargetEntity))) {
       SetCameraDirectlyBehindForFollowPed_CamOnAString();
     }
 
@@ -14183,8 +14210,13 @@ void CCamera::CamControl() {
           ((CPed *)pTargetEntity)->GetPedIntelligence()->GetTaskJetPack())
         bIsUsingJetPack = true;
 
+      // not PC's (#5954): the two-player camera following the first player
+      // alone is his FollowPed (Process_Cam_TwoPlayer's case 0)
       if (ReqMode == CCam::MODE_AIMWEAPON &&
-          Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED && !bIsUsingJetPack) {
+          (Cams[ActiveCam].Mode == CCam::MODE_FOLLOWPED ||
+           (Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER &&
+            CGameLogic::n2PlayerPedInFocus < 2)) &&
+          !bIsUsingJetPack) {
         float fTargetBeta = 0.0f;
         if (((CPed *)pTargetEntity)->GetWeaponLockOnTarget()) {
           CVector vecAimDelta =
@@ -14208,7 +14240,7 @@ void CCamera::CamControl() {
                  1.5f * (TheCamera.m_fPedZoomSmoothed + 2.0f))
           NeedToDoAJumpCutForGameCam = true;
 
-        if (TheCamera.m_bUseMouse3rdPerson)
+        if (UseMouseForTarget(pTargetEntity))
           NeedToDoAJumpCutForGameCam = false;
       } else
         NeedToDoAJumpCutForGameCam = true;
@@ -14222,7 +14254,15 @@ void CCamera::CamControl() {
          ReqMode != CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING) ||
         (Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING &&
          ReqMode != CCam::MODE_TWOPLAYER)) {
-      NeedToDoAJumpCutForGameCam = true;
+      // not PC's (#5954): between a player's own two-player camera and his
+      // aim, as between FollowPed and the aim with one player (the aim's own
+      // test above decides)
+      if (!(CGameLogic::n2PlayerPedInFocus < 2 &&
+            ((Cams[ActiveCam].Mode == CCam::MODE_TWOPLAYER &&
+              ReqMode == CCam::MODE_AIMWEAPON) ||
+             (Cams[ActiveCam].Mode == CCam::MODE_AIMWEAPON &&
+              ReqMode == CCam::MODE_TWOPLAYER))))
+        NeedToDoAJumpCutForGameCam = true;
     }
 
     if (ReqMode == CCam::MODE_TOPDOWN) {
@@ -14290,7 +14330,7 @@ void CCamera::CamControl() {
                   DEGTORAD(MAX_ANGLE_BEFORE_AIMWEAPON_JUMPCUT) ||
               !((CPed *)pTargetEntity)->GetIsStanding())
             JumpCutForSyphons = true;
-          if (TheCamera.m_bUseMouse3rdPerson) {
+          if (UseMouseForTarget(pTargetEntity)) {
             JumpCutForSyphons = false;
             m_bJustCameOutOfGarage = true;
           }
@@ -14421,7 +14461,7 @@ void CCamera::CamControl() {
                 (ReqMode == CCam::MODE_1STPERSON) ||
                 (ReqMode == CCam::MODE_SYPHON_CRIM_IN_FRONT) ||
                 (ReqMode == CCam::MODE_SPECIAL_FIXED_FOR_SYPHON) ||
-                (m_bUseMouse3rdPerson))) {
+                UseMouseForTarget(pTargetEntity))) {
             SetCameraDirectlyBehindForFollowPed_CamOnAString();
           }
         }
@@ -15324,4 +15364,60 @@ void CCamera::ProcessObbeCinemaCameraBoat() {
   m_iModeObbeCamIsInForCar = OldMode;
 
   bDidWeProcessAnyCinemaCam = true;
+}
+
+// In a two-player game the mouse aims only while the camera follows the first
+// player alone (his camera button, n2PlayerPedInFocus 0): the shared camera
+// shows both and can't turn with one player's mouse, so there the first player
+// aims as the pad does, the lock-on with the aim button and the next target
+// with the target buttons, the mouse's buttons and the keys as buttons only
+static bool MouseCameraIsTheFirstPlayers() {
+  return !CGameLogic::IsCoopGameGoingOn() ||
+         CGameLogic::n2PlayerPedInFocus == 0;
+}
+
+// a two-player game's camera on this player alone (n2PlayerPedInFocus his
+// slot), or no two-player game: his aim has the aim's own camera, as with one
+// player; the shared camera (2) keeps the lock-on aim
+bool CCamera::AimCameraIsPeds(const CPed *pPed) {
+  if (!CGameLogic::IsCoopGameGoingOn())
+    return true;
+  Int32 focus = CGameLogic::n2PlayerPedInFocus;
+  return (focus == 0 || focus == 1) && pPed == CWorld::Players[focus].pPed;
+}
+
+// the player the two-player camera follows alone while he aims a gun on foot
+// (his aim button held, a lock-on target or the free aim), or nullptr
+CPlayerPed *CCamera::TwoPlayerAimingPed() {
+  Int32 focus = CGameLogic::n2PlayerPedInFocus;
+  if (!CGameLogic::IsCoopGameGoingOn() || (focus != 0 && focus != 1))
+    return nullptr;
+  CPlayerPed *pPed = CWorld::Players[focus].pPed;
+  if (pPed == nullptr || pPed->m_nPedFlags.bInVehicle ||
+      Using1stPersonWeaponMode() ||
+      pPed->GetPedIntelligence()->GetTaskUseGun() == nullptr ||
+      !pPed->GetPadFromPlayer()->GetTarget() ||
+      !(pPed->GetWeaponLockOnTarget() || pPed->GetPlayerData()->m_bFreeAiming))
+    return nullptr;
+  return pPed;
+}
+
+bool CCamera::UseMouseFor(const CPad *pPad) {
+  return m_bUseMouse3rdPerson && pPad == CPad::GetPad(0) &&
+         MouseCameraIsTheFirstPlayers();
+}
+
+// the camera's target: the first player's ped, or a car he drives, takes the
+// mouse's path; the second player's, or a car he drives, takes the pad's
+bool CCamera::UseMouseForTarget(const CEntity *pTarget) {
+  if (pTarget && pTarget->GetIsTypeVehicle())
+    pTarget = ((const CVehicle *)pTarget)->pDriver;
+  return UseMouseForPed(
+      pTarget && pTarget->GetIsTypePed() ? (const CPed *)pTarget : nullptr);
+}
+
+bool CCamera::UseMouseForPed(const CPed *pPed) {
+  return m_bUseMouse3rdPerson &&
+         (pPed == nullptr || pPed->GetPedType() != PEDTYPE_PLAYER2) &&
+         MouseCameraIsTheFirstPlayers();
 }

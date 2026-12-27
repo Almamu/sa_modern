@@ -3131,7 +3131,7 @@ void CTaskSimpleJetPack::ProcessControlInput(CPlayerPed *pPlayerPed) {
   float moveBlendRatio =
       vec2DStickVector.Magnitude() / PLAYER_STICK_PER_MOVE_BLEND;
 
-  if (CCamera::m_bUseMouse3rdPerson && !pPlayerPed->GetIsStanding()) {
+  if (CCamera::UseMouseForPed(pPlayerPed) && !pPlayerPed->GetIsStanding()) {
     vec2DStickVector = vec2DStickVector / PAD_STICK_RANGE;
 
     CVector vecCamFront = TheCamera.Cams[TheCamera.ActiveCam].Front;
@@ -3211,7 +3211,7 @@ void CTaskSimpleJetPack::ProcessControlInput(CPlayerPed *pPlayerPed) {
   // but with the mouse camera this branch was always taken in the air, so the
   // keyboard had no way to hover. Holding look behind (next and previous
   // weapon, Q and E by default) now hovers there too
-  if (CCamera::m_bUseMouse3rdPerson && !pPlayerPed->GetIsStanding() &&
+  if (CCamera::UseMouseForPed(pPlayerPed) && !pPlayerPed->GetIsStanding() &&
       !pPad->GetLookBehindForCar()) {
     m_nThrustStop = 0;
     if (pPad->GetBrake())
