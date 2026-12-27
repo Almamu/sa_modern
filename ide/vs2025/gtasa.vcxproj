@@ -478,6 +478,7 @@
     <ClCompile Include="..\..\src\Game\Renderer\font.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\PadGlyphs.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\FontGlyphs.cpp" />
+    <ClCompile Include="..\..\src\Game\Renderer\VectorArt.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\glass.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\gridref.cpp" />
     <ClCompile Include="..\..\src\Game\Renderer\lightning.cpp" />
@@ -907,6 +908,7 @@
     <ClInclude Include="..\..\src\Game\Renderer\font.h" />
     <ClInclude Include="..\..\src\Game\Renderer\PadGlyphs.h" />
     <ClInclude Include="..\..\src\Game\Renderer\FontGlyphs.h" />
+    <ClInclude Include="..\..\src\Game\Renderer\VectorArt.h" />
     <ClInclude Include="..\..\src\Game\Renderer\glass.h" />
     <ClInclude Include="..\..\src\Game\Renderer\gridref.h" />
     <ClInclude Include="..\..\src\Game\Renderer\HierarchyIds.h" />
