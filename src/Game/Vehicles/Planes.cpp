@@ -1558,23 +1558,26 @@ void CPlane::PreRender() {
   }
 }
 
-static RpMaterial *MaterialAlphaCB(RpMaterial *pMaterial, void *pData) {
-  if (RpMaterialGetColor(pMaterial)->alpha != 0)
+// whether a material's alpha is neither 0 nor 255 (pData: a bool8)
+static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
+  const RwUInt8 alpha = RpMaterialGetColor(pMaterial)->alpha;
+  if (alpha != 0 && alpha != 255)
     *(bool8 *)pData = true;
   return pMaterial;
 }
 
-// PS2 Visuals (#5791): whether PreRender left a blurred propeller disc showing
-static bool8 PropBlurDiscShowing(RwFrame *pFrame) {
+// PS2 Visuals (#5791): whether PreRender left a propeller part see-through:
+// the still propeller fading out or the blurred disc fading in
+static bool8 PropSeeThrough(RwFrame *pFrame) {
   RpAtomic *pAtomic = nullptr;
-  bool8 bShowing = false;
+  bool8 bSeeThrough = false;
   if (pFrame) {
     RwFrameForAllObjects(pFrame, GetCurrentAtomicObjectCB, &pAtomic);
     if (pAtomic)
-      RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), MaterialAlphaCB,
-                                &bShowing);
+      RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
+                                MaterialSeeThroughCB, &bSeeThrough);
   }
-  return bShowing;
+  return bSeeThrough;
 }
 
 void CPlane::Render() {
@@ -1583,22 +1586,13 @@ void CPlane::Render() {
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
   // CAutomobile's own is skipped, as PC's
-  if (GetPS2Visuals() &&
-      (PropBlurDiscShowing(m_aCarNodes[PLANE_MOVING_PROP]) ||
-       PropBlurDiscShowing(m_aCarNodes[PLANE_MOVING_PROP2]))) {
-    // as CHeli::Render's disc: the plane draws with no alpha test while its
-    // blurred propeller shows
-    RwUInt32 alphaRef = 0; // the driver writes a RwUInt32
-    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
-    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-    CVehicle::Render();
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)alphaRef);
-  } else {
-    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-    CVehicle::Render();
-  }
+  if (GetPS2Visuals() && (PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP2]) ||
+                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP2])))
+    BlurCrossfadeRenderStates();
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+  CVehicle::Render();
 }
 
 void CPlane::IsAlreadyFlying() {

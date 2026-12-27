@@ -67,3 +67,17 @@ where the PS2 is cut down by its hardware.
   - Windows x64 and x86 (D3D9) with `tools/windows.py` on the laptop. Build only.
 
   No shader or renderer change, so `windowsrender.py` and the SPIR-V table are untouched.
+
+**Then (the user's review):** the crossfade faded the blades out too far, and the disc hardly showed at 0.22.
+- **The alpha maths** matched the PS2's: measured in PCSX2, a Dodo blade at the crossfade's 151 covers 62% (151/255 is
+  59%), so the PS2's vehicle pipeline maps a material alpha of 255 to 1.0.
+- **The cause:** the blades and the disc are alpha atomics. `RenderOneNonRoad` draws them in `RenderAlphaAtomics`
+  after the vehicle's `Render`, where the alpha test's reference of 100 had already come back, so their faint texels
+  were cut.
+- **The fix:** `CVehicle::BlurCrossfadeRenderStates` turns the test off from `Render` until `ResetAfterRender`, while
+  anything crossfades (a heli's blades below 255 or its disc above 0; a plane's see-through propeller parts).
+- **Checked:**
+  - back-face culling plays no part: vehicles already draw with none (`SetupRender`);
+  - the Police Maverick at 0.12 now matches PCSX2's blades, and the Dodo's propeller matches at each speed;
+  - at 0.22 the disc shows where it didn't before. It's still a little fainter than PCSX2's, and the rotor's angle
+    differs between the two.

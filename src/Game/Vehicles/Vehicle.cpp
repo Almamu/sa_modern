@@ -786,8 +786,18 @@ void CVehicle::SetupRender() {
   CVehicleModelInfo::SetEditableMaterials((RpClump *)GetRwObject());
 }
 
+// BlurCrossfadeRenderStates' state (below)
+static bool8 bBlurCrossfadeStates = false;
+static RwUInt32 blurCrossfadeSavedAlphaRef = 0; // the driver writes a RwUInt32
+
 void CVehicle::ResetAfterRender() {
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+
+  if (bBlurCrossfadeStates) { // PS2 Visuals (#5791): BlurCrossfadeRenderStates
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                     (void *)(uintptr_t)blurCrossfadeSavedAlphaRef);
+    bBlurCrossfadeStates = false;
+  }
 
   CVehicleModelInfo::ResetEditableMaterials((RpClump *)GetRwObject());
 
@@ -4176,6 +4186,22 @@ bool8 CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
   RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), TextureAlphaCB,
                             &bAlpha);
   return bAlpha;
+}
+
+// PS2 Visuals (#5791), while a rotor or propeller crossfades (CHeli::Render,
+// CPlane::Render): no alpha test. The see-through blades' and the blurred
+// disc's texels (the disc's texture's alpha is mostly under 40 of 255) went
+// under the reference of 100 that CVisibilityPlugins::RenderEntity sets for a
+// draw-last entity in the main map, where the PS2 keeps the one in use. They
+// are alpha atomics, drawn after the vehicle's Render by RenderOneNonRoad's
+// RenderAlphaAtomics, so the reference stays off until ResetAfterRender
+void CVehicle::BlurCrossfadeRenderStates() {
+  if (bBlurCrossfadeStates)
+    return;
+  RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   &blurCrossfadeSavedAlphaRef);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  bBlurCrossfadeStates = true;
 }
 
 void CVehicle::UpdateClumpAlpha() {

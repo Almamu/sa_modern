@@ -855,26 +855,14 @@ void CHeli::Render() {
       if (pRotorAtomic)
         SetComponentAtomicAlpha(pRotorAtomic, alpha2);
     }
-    bBlurDisc = alpha2 > 0;
+    bBlurDisc = alpha1 < 255 || alpha2 > 0;
   }
 
   // CAutomobile's own is skipped, as PC's
-  if (bBlurDisc) {
-    // PS2 Visuals (#5791): the blurred disc's faint texels (its texture's
-    // alpha is mostly below 40) would go under the alpha test's reference of
-    // 100 for a draw-last entity (CVisibilityPlugins::RenderEntity); the PS2
-    // keeps the one in use. While the disc shows, the heli draws with none
-    RwUInt32 alphaRef = 0; // the driver writes a RwUInt32
-    RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
-    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-    CEntity::Render();
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)alphaRef);
-  } else {
-    // NOLINTNEXTLINE(bugprone-parent-virtual-call)
-    CEntity::Render();
-  }
+  if (bBlurDisc)
+    BlurCrossfadeRenderStates();
+  // NOLINTNEXTLINE(bugprone-parent-virtual-call)
+  CEntity::Render();
 }
 
 void CHeli::Fix() {
