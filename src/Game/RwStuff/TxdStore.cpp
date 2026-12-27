@@ -9,6 +9,7 @@
 
 #define rwID_TXDPARENTPLUGIN 0x0253F2F5
 
+#include "../FrontEnd/Frontend.h"
 #include "../Renderer/MissingAssets.h"
 #include "../skeleton/platform.h" // psFatalErrorMessage (#5711)
 #include "TxdLoad.h"
@@ -157,6 +158,66 @@ bool CTxdStore::LoadTxd(int32 index, const char *pFilename) {
   return bResult;
 }
 
+// PS2 Visuals (#5791): PC's maverick.txd and skimmer.txd hold the blurred
+// rotor's cargobobrotorblack128 as DXT1 with no alpha, where PC's 9 other
+// copies (polmav.txd's among them, the same picture) and the PS2's have it. PC
+// never shows that disc, but the PS2 Visuals crossfade (CHeli::Render,
+// CPlane::PreRender) would draw it as a grey square. With PS2 Visuals on when
+// either loads, its copy is swapped for polmav.txd's, read from the image (PC's
+// own file, nothing shipped). A copy that has alpha (the PS2's files) is kept
+static const char *const aRotorBlurTxds[] = {"maverick", "skimmer"};
+#define ROTOR_BLUR_TEXTURE "cargobobrotorblack128"
+#define ROTOR_BLUR_DONOR_TXD "polmav"
+
+static bool RasterHasAlpha(RwRaster *pRaster) {
+  const RwInt32 format =
+      RwRasterGetFormat(pRaster) & rwRASTERFORMATPIXELFORMATMASK;
+  return format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
+         format == rwRASTERFORMAT8888;
+}
+
+static void GiveRotorBlurAlpha(int32 index, RwTexDictionary *pTxd) {
+  if (!GetPS2Visuals() || pTxd == nullptr)
+    return;
+  bool bRotorTxd = false;
+  for (const char *pName : aRotorBlurTxds)
+    if (CTxdStore::FindTxdSlot(pName) == index)
+      bRotorTxd = true;
+  if (!bRotorTxd)
+    return;
+
+  RwTexture *pTexture =
+      RwTexDictionaryFindNamedTexture(pTxd, ROTOR_BLUR_TEXTURE);
+  if (pTexture == nullptr || RwTextureGetRaster(pTexture) == nullptr ||
+      RasterHasAlpha(RwTextureGetRaster(pTexture)))
+    return;
+
+  const int32 donorSlot = CTxdStore::FindTxdSlot(ROTOR_BLUR_DONOR_TXD);
+  if (donorSlot == -1)
+    return;
+  RwStream *pStream =
+      CStreaming::OpenResourceStream(donorSlot + RESOURCE_ID_TXD);
+  if (pStream == nullptr)
+    return;
+  RwTexDictionary *pDonorTxd = nullptr;
+  if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr))
+    pDonorTxd = RwTexDictionaryGtaStreamRead(pStream);
+  RwStreamClose(pStream, nullptr);
+  if (pDonorTxd == nullptr)
+    return;
+
+  RwTexture *pDonor =
+      RwTexDictionaryFindNamedTexture(pDonorTxd, ROTOR_BLUR_TEXTURE);
+  if (pDonor && RwTextureGetRaster(pDonor) &&
+      RasterHasAlpha(RwTextureGetRaster(pDonor))) {
+    RwTexDictionaryRemoveTexture(pDonor);
+    RwTexDictionaryRemoveTexture(pTexture);
+    RwTextureDestroy(pTexture);
+    RwTexDictionaryAddTexture(pTxd, pDonor);
+  }
+  RwTexDictionaryDestroy(pDonorTxd);
+}
+
 void CTxdStore::SetupTxdParent(int32 index) {
   TxdDef *pTxdDef = ms_pTxdPool->GetSlot(index);
 
@@ -174,8 +235,10 @@ bool CTxdStore::LoadTxd(int32 index, RwStream *pStream) {
   if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr)) {
     pTxdDef->pTxd = RwTexDictionaryGtaStreamRead(pStream);
 
-    if (pTxdDef->pTxd)
+    if (pTxdDef->pTxd) {
+      GiveRotorBlurAlpha(index, pTxdDef->pTxd); // #5791
       SetupTxdParent(index);
+    }
 
     return pTxdDef->pTxd != nullptr;
   }
@@ -200,8 +263,10 @@ bool CTxdStore::FinishLoadTxd(int32 index, RwStream *pStream) {
 
   pTxdDef->pTxd = RwTexDictionaryGtaStreamRead2(pStream, pTxdDef->pTxd);
 
-  if (pTxdDef->pTxd)
+  if (pTxdDef->pTxd) {
+    GiveRotorBlurAlpha(index, pTxdDef->pTxd); // #5791
     SetupTxdParent(index);
+  }
 
   return pTxdDef->pTxd != nullptr;
 }
