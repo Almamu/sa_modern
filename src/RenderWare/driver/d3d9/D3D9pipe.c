@@ -24,6 +24,7 @@ static const D3DPRIMITIVETYPE _RwD3D9PrimConvTable[] = {
 
 /* The numbers left in this file are a triangle list's 3 indices a triangle and
    the texture factor's opaque black (0xff000000) (#4452) */
+#define D3D9NUMFRUSTUMPLANES 6 /* rwCAMERANUMFRUSTUMPLANES, bacamera.h */
 
 /* index is an RxVertexIndex: its zero extension at each use is the original's
  * mov ax / and eax, 0FFFFh in the loop */
@@ -272,7 +273,7 @@ RwBool _rwD3D9MeshVisible(const RxD3D9InstanceData *mesh, const RwMatrix *ltm) {
 
   if (ltm == NULL) {
     const RwFrustumPlane *plane = camera->frustumPlanes;
-    RwInt32 n = rwCAMERANUMFRUSTUMPLANES;
+    RwInt32 n = D3D9NUMFRUSTUMPLANES;
 
     while (n--) {
       RwV3d corner;

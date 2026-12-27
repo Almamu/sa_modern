@@ -49,6 +49,7 @@
 #include "General.h"
 #include "ModelIds.h"
 #include "ModelIndices.h"
+#include "PerfMonitor.h"
 #include "Physical.h"
 #include "PtrList.h"
 #include "TimeCycle.h"
@@ -1033,6 +1034,9 @@ bool CEntity::GetIsOnScreen() {
                                  TheCamera.GetMirrorInverseMatrix(), boxMin,
                                  boxMax)) {
     return true;
+  }
+  if (PerfMonitorEnabled) {
+    PerfMonitorCountCulledEntity();
   }
   return false;
 }
