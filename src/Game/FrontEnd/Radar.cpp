@@ -1800,10 +1800,12 @@ void CRadar::DrawRadarSectionMap(int32 x, int32 y, CRect Pos) {
           : CVectorArt::MapTile(x, y, Pos.right - Pos.left, &u0, &v0, &u1, &v1);
   if (pVectorRaster) {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pVectorRaster);
+    // the corners' UVs in SetVertices' order: the rectangle's left and right
+    // at its first y, then left and right at its second
     CSprite2d::SetVertices(Pos, CRGBA(255, 255, 255, 255),
                            CRGBA(255, 255, 255, 255), CRGBA(255, 255, 255, 255),
-                           CRGBA(255, 255, 255, 255), u0, v0, u1, v0, u1, v1,
-                           u0, v1);
+                           CRGBA(255, 255, 255, 255), u0, v0, u1, v0, u0, v1,
+                           u1, v1);
     RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
   } else if (!ClipRadarTileCoords(xTemp, yTemp)) {
     tex = x + y * RADAR_NUM_TILES;

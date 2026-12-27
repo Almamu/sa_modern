@@ -577,16 +577,16 @@ static const IconSpec IconSpecs[] = {
 // the weapon models' icons ("<model>icon" in the model's own txd: CHud's
 // DrawWeaponIcon), by model name
 static const char *WeaponIconModels[] = {
-    "ak47",       "bat",        "bomb",        "brassknuckle", "camera",
-    "cellphone",  "chnsaw",     "chromegun",   "colt45",       "cuntgun",
-    "desert_eagle", "fire_ex",  "flame",       "flowera",      "flowerb",
-    "golfclub",   "grenade",    "gun_cane",    "gun_dildo1",   "gun_dildo2",
-    "gun_para",   "gun_vibe1",  "gun_vibe2",   "heatseek",     "irgoggles",
-    "jetpack",    "katana",     "knifecur",    "m4",           "micro_uzi",
-    "minigun",    "molotov",    "mp5lng",      "nitestick",    "nvgoggles",
-    "poolcue",    "rocketla",   "satchel",     "sawnoff",      "shotgspa",
-    "shovel",     "silenced",   "skateboard",  "sniper",       "spraycan",
-    "teargas",    "tec9",
+    "ak47",         "bat",       "bomb",       "brassknuckle", "camera",
+    "cellphone",    "chnsaw",    "chromegun",  "colt45",       "cuntgun",
+    "desert_eagle", "fire_ex",   "flame",      "flowera",      "flowerb",
+    "golfclub",     "grenade",   "gun_cane",   "gun_dildo1",   "gun_dildo2",
+    "gun_para",     "gun_vibe1", "gun_vibe2",  "heatseek",     "irgoggles",
+    "jetpack",      "katana",    "knifecur",   "m4",           "micro_uzi",
+    "minigun",      "molotov",   "mp5lng",     "nitestick",    "nvgoggles",
+    "poolcue",      "rocketla",  "satchel",    "sawnoff",      "shotgspa",
+    "shovel",       "silenced",  "skateboard", "sniper",       "spraycan",
+    "teargas",      "tec9",
 };
 
 struct Icon {
@@ -728,10 +728,10 @@ RwRaster *CVectorArt::MapTile(int32 x, int32 y, float Pixels, float *pU0,
       // another detail level of the tile, the largest there is
       for (int32 other = MAP_DETAIL_MOST; other >= MAP_DETAIL_LEAST;
            other /= 2) {
-        auto near = Map.Details.find(TileKey(x, y, other));
-        if (near != Map.Details.end()) {
-          near->second.LastDrawn = CTimer::m_FrameCounter;
-          pRaster = near->second.pRaster;
+        auto nearby = Map.Details.find(TileKey(x, y, other));
+        if (nearby != Map.Details.end()) {
+          nearby->second.LastDrawn = CTimer::m_FrameCounter;
+          pRaster = nearby->second.pRaster;
           size = other;
           break;
         }
@@ -773,8 +773,8 @@ RwRaster *CVectorArt::SpriteRaster(RwTexture *pTexture) {
 
   // the rasters follow the screen's height (a new resolution renders them
   // again, each when it's next drawn)
-  int32 size = NextPowerOfTwo(SCALE_HUD_Y(IconUnits[icon->Kind]) * 1.25f, 32,
-                              512);
+  int32 size =
+      NextPowerOfTwo(SCALE_HUD_Y(IconUnits[icon->Kind]) * 1.25f, 32, 512);
   if (icon->pRaster && icon->Size == size)
     return icon->pRaster;
   if (icon->pRaster) {

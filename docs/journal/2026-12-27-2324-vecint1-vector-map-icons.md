@@ -1,0 +1,56 @@
+# 2026-12-27: the radar map and the icons from SVG files (vecint1, #5977)
+
+The user's goal: "start the work of integrating these SVGs in place of the game's original radar files". Two sets:
+the map of the whole state that osamui1/vec1 made in the Map Styler (OpenSanAndreasMap, CC BY-SA 3.0, plus layers
+traced from the game's radar tiles, styled by the user; `osam-styler/export/sa-map.svg`), and icons v10 (blips, HUD
+sprites, weapons, radio logos; `icons-v10/svg/`). The user will hand-edit the map, so the game takes the SVG itself,
+not a bitmap baked from it.
+
+**Decided** (the design was reported before the code and confirmed, 2026-12-27):
+- One setting for the map and every icon (the user's choice): Display > Graphics > **Vector Map and Icons**, after PS2
+  Visuals, `[Display] VectorArt`, off while it's a draft (a look change: the user tests it first).
+- **lunasvg 3.5.0** (MIT, with plutovg 1.3.1) as the renderer, vendored byte for byte. nanosvg was out (no `<use>`, and
+  the icons have 114); resvg would need Rust on every platform. Before choosing, both sets were rendered with it in
+  scratch and compared with Inkscape's renders: the same, hidden layers skipped, the CRASH1 filter, gradients, `<use>`
+  and the map's even-odd fills and caps and joins all right.
+- **No disk cache.** A lunasvg render walks the whole document whatever the output size: a tile of the map costs 11-15
+  ms at 256 to 1024 px, and the whole map at 4096 px only 207 ms (one-off timings in scratch, not a measurement). So
+  the base level is one render of the whole map cut into tiles (about 50 ms), the detail tiles 15 ms each on a worker
+  thread, and the user's edits show at the next start without a cache to invalidate.
+- The map in CRadar's own 12 x 12 tiles: a base level of 128 x 128 tiles always there (the zoomed-out map and the
+  fallback), detail tiles of 256/512/1024 (512 at most on 32-bit x86) asked for by their size on the screen, the
+  latest 40 kept. A texel of gutter round each tile so the bilinear filter leaves no seams. The worker never touches
+  RenderWare: the main thread makes the rasters.
+- The icons replace a sprite's raster where it's drawn (`CSprite2d::SetRenderState`, the weapon icon, the rocket
+  crosshair) by its texture's name (and dictionary, for names two share), so PC's textures are never swapped out or
+  freed and turning the setting off draws them again at once.
+- The shipped SVGs (`assets/vector/`, every archive's `vector/`) are the sources with their reference layers taken
+  out (those hold PC's and Android's bitmaps, and the map's links the game's radar tiles); a copy in the user folder's
+  `vector/` wins, so the user's hand-edited map needs no rebuild.
+- Licences: the map is an adapted work of OpenSanAndreasMap, CC BY-SA 3.0, `licences/OpenSanAndreasMap-CC-BY-SA-3.0.txt`
+  with the credit (OpenGameMaps' LEGAL file's own words) and the legal code; the rasters are made on the player's
+  machine. lunasvg's, plutovg's and plutovg's FreeType licence files ship too; release.yml's archive check lists them.
+
+**Done:**
+- `thirdparty/lunasvg-3.5.0` (`tools/vendor-thirdparty.py` checks it), CMake's `gtasa_lunasvg`,
+  `ide/vs2025/lunasvg.vcxproj` in the solution and referenced by gtasa.vcxproj, `tools/project.py`'s list.
+- `src/Game/Renderer/VectorArt.{h,cpp}` (`CVectorArt`), its uses in `Radar.cpp` (DrawRadarSection,
+  DrawRadarSectionMap), `Frontend.cpp` (the menu's small map), `hud.cpp`, `sprite2d.cpp`, `Game.cpp` (shut down at the
+  end), and the setting (`Frontend_PC.cpp`, `Menus.cpp`, `UserSettings.cpp`). The row's label FED_VEC in five
+  languages is sa_data_files#33.
+- `docs/vector-art.md`, `docs/settings.md`, `docs/third-party.md`, the release notes' line.
+
+**Learned:**
+- `CSprite2d::SetVertices`' UV overload takes the corners as left/right at the rectangle's first y, then left at the
+  second y before right (its third pair is the fourth vertex's): the first try had the frontend map's tiles sheared
+  along their diagonals.
+- The Map Styler's SVG is 6000 mm wide: lunasvg's `width()` is in pixels (22677), so the game scales the document's
+  width to 6000 m rather than assuming the viewBox's units.
+- PC's frontend map tiles are stretched to the screen's aspect (StretchX and StretchY differ at 16:9); the vector tiles
+  follow the same rectangles.
+
+**Checked:** see the pull request: headless i386 port (GL ES 2 on Xvfb, llvmpipe) with the scene hook and an
+evidence hook of its own (not committed), scratch HOME, XDG folders and GTASA_USER_DIR (the SVGs in its `vector/`,
+which tests the user-folder copy), no input devices, before and after at 2560x1440 and 3840x2160.
+
+**Next:** the user tests the draft and edits the map; the default (on or off) is theirs to decide.
