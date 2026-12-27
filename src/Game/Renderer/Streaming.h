@@ -158,6 +158,10 @@ public:
   };
   static void Init();
   static void Init2();
+  // a file stream at a resource's start in its image, for reading one outside
+  // the streaming (CTxdStore's rotor blur texture, #5791); nullptr when it has
+  // no place in an image
+  static RwStream *OpenResourceStream(int32 index);
   static void ReadIniFile();
   static void ReInit();
   static void Update();

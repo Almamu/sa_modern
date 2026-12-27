@@ -205,6 +205,20 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 #define STREAMING_GIVEN_UP 0xff       // real name unknown
 static uint8 gLoadFailures[NUM_RESOURCE_IDS];
 
+RwStream *CStreaming::OpenResourceStream(int32 index) {
+  CStreamingInfo &info = ms_aInfoForModel[index];
+  if (info.m_cdSize == 0 || info.m_image >= NUM_STREAMING_FILES ||
+      ms_files[info.m_image].m_name[0] == '\0')
+    return nullptr;
+  RwStream *pStream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD,
+                                   ms_files[info.m_image].m_name);
+  if (pStream && !RwStreamSkip(pStream, info.m_cdPosn * CDSTREAM_SECTOR_SIZE)) {
+    RwStreamClose(pStream, nullptr);
+    return nullptr;
+  }
+  return pStream;
+}
+
 // A file for the load errors' messages: its kind and slot, and where it is: its
 // image's name and its sector
 void CStreaming::DescribeFile(int32 index, char *pText, int32 size) {
