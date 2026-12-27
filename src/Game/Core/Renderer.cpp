@@ -1139,9 +1139,14 @@ bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
 
 bool CRenderer::IsDrawingPS2AlphaTest() { return bDrawingPS2AlphaTest; }
 
-// one atomic as the GS draws it: one after the other, so in a clump an
-// atomic's faint texels are drawn before the next atomic, as on the PS2
-void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
+// an atomic drawn as the GS draws it: its texels over depthRef with their
+// depth, then (with a translucent material) the fainter ones down to faintRef
+// without it, with the depth test strictly less, so a texel the first draw left
+// isn't blended again
+static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
+                                       RwUInt32 faintRef) {
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                   (void *)(uintptr_t)depthRef);
   RpAtomicRender(pAtomic);
   if (!AtomicHasTranslucentMaterial(pAtomic))
     return;
@@ -1149,37 +1154,55 @@ void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)PS2AlphaFaintRef);
+                   (void *)(uintptr_t)faintRef);
   RpAtomicRender(pAtomic);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)PS2_ALPHA_DEPTH_REF);
+                   (void *)(uintptr_t)depthRef);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
 }
 
+// one atomic with the PS2's alpha test, one after the other, so in a clump an
+// atomic's faint texels are drawn before the next atomic, as on the PS2
+void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
+  RenderAtomicTwoAlphaPasses(pAtomic, PS2_ALPHA_DEPTH_REF, PS2AlphaFaintRef);
+}
+
 // #5988: a building's, dummy's or object's clump (CEntity::Render):
 // RpClumpRender's loop twice, the atomics with no translucent material first,
-// then the others, each through RenderAtomicPS2Alpha while
-// RenderWithPS2AlphaTest draws it. In the file's order, a clump's translucent
-// atomic drawn before an opaque one behind it blended with what was behind both
-// and, from its depth, hid the opaque one: CsSweetHall draws its soft shadow
+// then the others. In the file's order, a clump's translucent atomic drawn
+// before an opaque one behind it blended with what was behind both and, from
+// its depth, hid the opaque one: CsSweetHall draws its soft shadow
 // (sweetshadows) before its walls, and from the porch, after sweet2a's camera
-// change, the shadow's dark texels (over the alpha test's reference, so written
-// with their depth on PC and on the PS2 alike) showed the sky through the
-// hallway's wall, with PS2 Visuals off too. A vehicle's own alpha atomics
-// already wait for its opaque ones (CVisibilityPlugins' alpha list). Real names
-// unknown: new
+// change, the shadow's dark texels (over the alpha test's reference, so
+// written with their depth on PC and on the PS2 alike) showed the sky through
+// the hallway's wall, with PS2 Visuals off too. A vehicle's own alpha atomics
+// already wait for its opaque ones (CVisibilityPlugins' alpha list).
+//
+// Drawn last, a translucent atomic's faint texels have nothing of their clump
+// left to hide, so they're drawn too, without their depth: PC's main-map
+// reference of 140 cut the shadow's soft edge into hard, speckled dark
+// patches round the hallway's lamp (with PS2 Visuals, RenderAtomicPS2Alpha's
+// two draws already do that). Not when the clump writes no depth, whose first
+// draw leaves no depth to keep the second from blending its texels again, nor
+// while a mirror is drawn (DrawsAlphaEdgesLast's reason). Real names unknown:
+// new
+#define CLUMP_FAINT_REF 2 // DefinedState's reference
 struct ClumpPassInfo {
   bool translucent; // the pass: the atomics with a translucent material
+  bool faintTexels; // the second pass draws the faint texels after the others
+  RwUInt32 alphaRef;
 };
 
 static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
+  ClumpPassInfo *pPass = (ClumpPassInfo *)pData;
   if ((RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) &&
-      AtomicHasTranslucentMaterial(pAtomic) ==
-          ((ClumpPassInfo *)pData)->translucent) {
+      AtomicHasTranslucentMaterial(pAtomic) == pPass->translucent) {
     RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
     if (bDrawingPS2AlphaTest)
       CRenderer::RenderAtomicPS2Alpha(pAtomic);
+    else if (pPass->faintTexels)
+      RenderAtomicTwoAlphaPasses(pAtomic, pPass->alphaRef, CLUMP_FAINT_REF);
     else
       RpAtomicRender(pAtomic);
   }
@@ -1187,9 +1210,14 @@ static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
 }
 
 void CRenderer::RenderClumpOpaqueFirst(RpClump *pClump) {
-  ClumpPassInfo pass = {false};
+  RwUInt32 alphaRef = 0, zWrite = TRUE; // the driver writes RwUInt32s
+  RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+  RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
+  ClumpPassInfo pass = {false, false, alphaRef};
   RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
   pass.translucent = true;
+  pass.faintTexels = zWrite && alphaRef > CLUMP_FAINT_REF &&
+                     CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE;
   RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
 }
 
