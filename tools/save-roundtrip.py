@@ -11,7 +11,9 @@ PC's exe, every sa_modern release and every platform.
   full   (the game's files and a build with the scene hook, port/linux/tools/scene-hook.patch) each save loaded by the
          game as the load menu does and saved again at once ($GTASA_SAVE_AFTER_LOAD): every block compared with
          tests/saves/full.txt (or --write). The blocks with the save's time or that follow the machine's streaming
-         are left out (MASKED below).
+         are left out (MASKED below). The expectations are written on a folder with the release's data files and
+         scripts: a folder's file that differs from those (tools/data-files.py --stage, build/scm) is warned about
+         first, as blocks that follow it differ for that alone (#5973: ENTRYEXIT with PC 1.0's gen_intb.ipl).
          --ps2 (#5949): each block read and written as a game with the PS2 asset set does it, PC's form turned into the
          PS2's (assets/data/pc-map.txt and tests/saves/ps2-map.txt) and back: the same bytes are wanted.
          full on a game folder with the player's PS2 files copied in (docs/ps2-files.md) runs the PS2 asset set.
@@ -255,10 +257,60 @@ def run_game(exe, game, run, env, ready_word, timeout):
     return found, p.returncode
 
 
+def find_in_game(game, rel):
+    """rel in the game's folder, as the game finds it: each name ignoring case where it isn't there as it's spelt"""
+    path = game
+    for part in rel.split(os.sep):
+        there = os.path.join(path, part)
+        if not os.path.exists(there) and os.path.isdir(path):
+            there = next((os.path.join(path, f) for f in sorted(os.listdir(path)) if f.lower() == part.lower()), there)
+        path = there
+    return path
+
+
+def release_files_differing(game):
+    """the game folder's files that full.txt's expectations take from the release, where they differ from it (#5973):
+    the data files with sa_data_files' fixes (tools/data-files.py --stage; the ENTRYEXIT block follows the entry exits'
+    flags in data/maps/interior/gen_intb.ipl) and, when it's been built, build/scm's main.scm and script.img (SCRIPTS).
+    None when the data files' submodule isn't checked out"""
+    if not os.path.isdir(os.path.join(ROOT, "datafiles", "sources", "data")):
+        return None
+    differing = []
+    with tempfile.TemporaryDirectory(prefix="save-full-data-") as staged:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "data-files.py"), "--stage", staged],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            return None
+        wanted = {}
+        for top, _, files in os.walk(os.path.join(staged, "data")):
+            for f in files:
+                path = os.path.join(top, f)
+                wanted[os.path.relpath(path, staged)] = open(path, "rb").read()
+    wanted.pop(os.path.join("data", "README-data-files.txt"), None)
+    for name in ("main.scm", "script.img"):
+        built = os.path.join(ROOT, "build", "scm", name)
+        if os.path.exists(built):
+            wanted[os.path.join("data", "script", name)] = open(built, "rb").read()
+    for rel, data in sorted(wanted.items()):
+        path = find_in_game(game, rel)
+        if not os.path.exists(path) or open(path, "rb").read() != data:
+            differing.append(rel)
+    return differing
+
+
 def full(args):
     exe, game = os.path.abspath(args.exe), os.path.abspath(args.game)
     results = {}
     failed = 0
+    # the expectations are written on a folder with the release's data files and scripts; with others, some blocks
+    # differ for that alone (ENTRYEXIT with PC 1.0's gen_intb.ipl, #5973)
+    differing = release_files_differing(game)
+    if differing is None:
+        print("::warning::datafiles/sources isn't checked out: the game folder's data files aren't checked against the "
+              "release's")
+    for rel in differing or []:
+        print("::warning::%s isn't the release's (tools/data-files.py --stage, build/scm): blocks that follow it will "
+              "differ from main's" % rel)
     work = tempfile.mkdtemp(prefix="save-full-")
     try:
         for save in reference_saves():
