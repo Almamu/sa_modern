@@ -51,8 +51,11 @@ struct MTLSlice {
 };
 
 // the buffer indices: each vertex attribute at its VAT_ index (0..7), the
-// uniforms' block at 16 in both stages
+// instance data's matrices after them (perf1, #6005: RQ_INSTANCE_LOCATION's
+// four attributes, a step an instance), the uniforms' block at 16 in both
+// stages
 enum {
+  MTL_INSTANCE_BUFFER = VAT_MAX,
   MTL_UNIFORM_BUFFER = 16,
 };
 

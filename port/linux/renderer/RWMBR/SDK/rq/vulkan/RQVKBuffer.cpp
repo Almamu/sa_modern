@@ -155,15 +155,36 @@ struct ConstantSlice {
   VKSlice slice;
 };
 ConstantSlice constantSlices[VAT_MAX];
-// PC (perf1): the vertex buffers bound in the command buffer (BindForDraw)
-VkBuffer boundBuffers[VAT_MAX];
-VkDeviceSize boundOffsets[VAT_MAX];
+// PC (perf1): the vertex buffers bound in the command buffer (BindForDraw),
+// and the instance data's binding after them (#6005)
+VkBuffer boundBuffers[VAT_MAX + 1];
+VkDeviceSize boundOffsets[VAT_MAX + 1];
+
+// perf1 (#6005): the instance data (rqInstanceData): its matrices, kept here
+// (the queue's bytes are released after the command), and their copy in this
+// frame's ring, made at the first draw that reads them
+std::vector<float> instanceMatrices;
+unsigned int instanceCount;
+VKSlice instanceSlice;
+unsigned instanceSliceFrame = ~0u;
 
 // the draw's vertex bindings and pipeline; false if it can't be drawn
 bool BindForDraw(VkPrimitiveTopology topology) {
   VKShader *shader = VKShader::activeShader;
   if (!shader)
     return false;
+  // perf1 (#6005): an instanced shader's matrices, in this frame's ring
+  const bool instanced = (shader->attributeMask >> RQ_INSTANCE_LOCATION) != 0;
+  if (instanced) {
+    if (!instanceCount)
+      return false;
+    if (instanceSliceFrame != vkFrameSerial || !instanceSlice.buffer) {
+      instanceSlice = vk::Allocate(instanceCount * RQ_INSTANCE_STRIDE, 16);
+      memcpy(instanceSlice.mapped, instanceMatrices.data(),
+             instanceCount * RQ_INSTANCE_STRIDE);
+      instanceSliceFrame = vkFrameSerial;
+    }
+  }
   vk::PrepareTextures(shader);
   vk::BeginRendering();
   uint32_t strides[VAT_MAX];
@@ -239,6 +260,13 @@ bool BindForDraw(VkPrimitiveTopology topology) {
     memset(boundBuffers, 0, sizeof(boundBuffers));
     memset(boundOffsets, 0, sizeof(boundOffsets));
     vk::vertexBindingsValid = true;
+  }
+  if (instanced && (boundBuffers[VAT_MAX] != instanceSlice.buffer ||
+                    boundOffsets[VAT_MAX] != instanceSlice.offset)) {
+    boundBuffers[VAT_MAX] = instanceSlice.buffer;
+    boundOffsets[VAT_MAX] = instanceSlice.offset;
+    vkCmdBindVertexBuffers(cmd, VAT_MAX, 1, &instanceSlice.buffer,
+                           &instanceSlice.offset);
   }
   for (unsigned i = 0; i < VAT_MAX;) {
     if (!buffers[i] ||
@@ -470,11 +498,15 @@ VkPrimitiveTopology TopologyFromRQ(RQDrawMode mode) {
 
 } // namespace
 
-void RQ_Command_rqDrawIndexed(char *&qData) {
+namespace {
+
+// rqDrawIndexed's draw, instances times (rqDrawIndexedInstanced's: 1 for
+// rqDrawIndexed)
+void DrawIndexed(char *&qData, unsigned int instances) {
   RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
   unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
   u_native off = (u_native)RQ_PopFromQueue<char *>(qData);
-  if (!count)
+  if (!count || !instances)
     return;
   // RQES2Buffer.cpp's quads: every quad from the same place, count bytes past
   // the offset (Android's bug, kept)
@@ -503,9 +535,30 @@ void RQ_Command_rqDrawIndexed(char *&qData) {
                        VK_INDEX_TYPE_UINT16);
   if (mode == RDM_Quads) {
     for (unsigned int i = 0; i < count; i += 4)
-      vkCmdDrawIndexed(cmd, 4, 1, 0, 0, 0);
+      vkCmdDrawIndexed(cmd, 4, instances, 0, 0, 0);
   } else
-    vkCmdDrawIndexed(cmd, count, 1, 0, 0, 0);
+    vkCmdDrawIndexed(cmd, count, instances, 0, 0, 0);
+}
+
+} // namespace
+
+void RQ_Command_rqDrawIndexed(char *&qData) { DrawIndexed(qData, 1); }
+
+// perf1 (#6005): the instance data, for the instanced draws after it
+void RQ_Command_rqInstanceData(char *&qData) {
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  const float *matrices =
+      (const float *)RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
+  instanceMatrices.assign(matrices, matrices + count * 16);
+  instanceCount = count;
+  instanceSliceFrame = ~0u;
+}
+
+// perf1 (#6005): rqDrawIndexed's draw at each of the instance data's matrices
+// (a SHADERFLAG_INSTANCED shader's, which BindForDraw binds at
+// kInstanceBinding, RQVKState.cpp)
+void RQ_Command_rqDrawIndexedInstanced(char *&qData) {
+  DrawIndexed(qData, instanceCount);
 }
 
 void RQ_Command_rqDrawNonIndexed(char *&qData) {

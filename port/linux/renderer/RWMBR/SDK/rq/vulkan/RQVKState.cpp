@@ -137,9 +137,22 @@ struct PipelineState {
   VkBlendFactor src, dst, srcAlpha, dstAlpha;
   VkColorComponentFlags colorWriteMask;
   bool alphaToCoverage; // #5749: with more than one sample only
+  // perf1 (#6005): a SHADERFLAG_INSTANCED shader's, which reads its object
+  // matrix per instance (RQ_INSTANCE_LOCATION's four attributes, from the
+  // instance data's binding: kInstanceBinding)
+  bool instanced;
   VkFormat formats[VAT_MAX];
   uint32_t strides[VAT_MAX];
 };
+
+// perf1 (#6005): the instance data's binding, after the VAT_ attributes' own
+const uint32_t kInstanceBinding = VAT_MAX;
+
+// whether a shader's attributes are an instanced one's (PipelineState's
+// instanced)
+bool ReadsInstances(unsigned attributeMask) {
+  return (attributeMask >> RQ_INSTANCE_LOCATION) != 0;
+}
 
 // the pipelines' map's key: the shader's (its modules', RQVKShader.cpp's id),
 // then the state
@@ -160,6 +173,7 @@ std::string PipelineKey(unsigned shaderId, const PipelineState &st) {
   }
   key.push_back((char)st.colorWriteMask);
   key.push_back((char)st.alphaToCoverage);
+  key.push_back((char)st.instanced);
   for (int i = 0; i < VAT_MAX; i++) {
     key.append((const char *)&st.formats[i], sizeof(st.formats[i]));
     if (st.formats[i] != VK_FORMAT_UNDEFINED)
@@ -210,8 +224,8 @@ DrawPipelineEntry &DrawPipelineSlot(unsigned shaderId,
 // (MakeLibrary, #5785)
 struct PipelineParts {
   VkPipelineShaderStageCreateInfo stages[2];
-  VkVertexInputBindingDescription bindings[VAT_MAX];
-  VkVertexInputAttributeDescription attributes[VAT_MAX];
+  VkVertexInputBindingDescription bindings[VAT_MAX + 1];
+  VkVertexInputAttributeDescription attributes[VAT_MAX + RQ_INSTANCE_COLUMNS];
   VkPipelineVertexInputStateCreateInfo input;
   VkPipelineInputAssemblyStateCreateInfo assembly;
   VkPipelineViewportStateCreateInfo viewport;
@@ -277,8 +291,23 @@ void FillParts(PipelineParts &p, VkShaderModule vertexModule,
     p.attributes[count].offset = 0;
     count++;
   }
+  // perf1 (#6005): the instance data's matrices, a column an attribute
+  uint32_t bindingCount = count;
+  if (st.instanced) {
+    p.bindings[bindingCount].binding = kInstanceBinding;
+    p.bindings[bindingCount].stride = RQ_INSTANCE_STRIDE;
+    p.bindings[bindingCount].inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+    bindingCount++;
+    for (uint32_t c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+      p.attributes[count].location = RQ_INSTANCE_LOCATION + c;
+      p.attributes[count].binding = kInstanceBinding;
+      p.attributes[count].format = VK_FORMAT_R32G32B32A32_SFLOAT;
+      p.attributes[count].offset = c * 16;
+      count++;
+    }
+  }
   p.input.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-  p.input.vertexBindingDescriptionCount = count;
+  p.input.vertexBindingDescriptionCount = bindingCount;
   p.input.pVertexBindingDescriptions = p.bindings;
   p.input.vertexAttributeDescriptionCount = count;
   p.input.pVertexAttributeDescriptions = p.attributes;
@@ -379,6 +408,7 @@ std::string LibraryKey(LibraryPart part, VkShaderModule vertexModule,
   switch (part) {
   case LIBRARY_INPUT:
     key.append((const char *)&st.topology, sizeof(st.topology));
+    key.push_back((char)st.instanced);
     for (int i = 0; i < VAT_MAX; i++) {
       key.append((const char *)&st.formats[i], sizeof(st.formats[i]));
       if (st.formats[i] != VK_FORMAT_UNDEFINED)
@@ -663,6 +693,7 @@ bool ParseEntry(const char *line, PipelineEntry &entry) {
   entry.st.dstAlpha = (VkBlendFactor)dstAlpha;
   entry.st.colorWriteMask = mask & 0xf;
   entry.st.alphaToCoverage = (mask & 0x10) != 0;
+  entry.st.instanced = false; // the shader's (Warm)
   for (int i = 0; i < VAT_MAX; i++) {
     int format;
     unsigned stride;
@@ -763,6 +794,9 @@ void Warm(const WarmShader *shader, const PipelineEntry &entry, bool targetsNow,
           std::vector<WarmJob> &jobs) {
   WarmJob job;
   job.st = entry.st;
+  // perf1 (#6005): the shader's, whichever set's entry this is (an instanced
+  // set takes its set's without the bit too: WarmShaderNow)
+  job.st.instanced = ReadsInstances(shader->attributeMask);
   // PC (#5785): an entry of more than one sample is a draw into the back
   // buffer, made with the back buffer's samples now (PC's Antialiasing, which
   // may have changed since: the shaders' prebuild runs before the video mode,
@@ -915,6 +949,15 @@ void WarmShaderNow(const WarmShader *shader, bool targetsNow) {
     for (std::multimap<unsigned, PipelineEntry>::iterator i = range.first;
          i != range.second; ++i)
       Warm(shader, i->second, targetsNow, jobs);
+    // perf1 (#6005): an instanced set is drawn in the states of its set
+    // without the bit (the same meshes, grouped), so it's warmed with those
+    // pipelines too, before its first draw
+    if (shader->flags & SHADERFLAG_INSTANCED) {
+      range = entriesByFlags.equal_range(shader->flags & ~SHADERFLAG_INSTANCED);
+      for (std::multimap<unsigned, PipelineEntry>::iterator i = range.first;
+           i != range.second; ++i)
+        Warm(shader, i->second, targetsNow, jobs);
+    }
   } else {
     using ByModules =
         std::multimap<std::pair<unsigned long long, unsigned long long>,
@@ -1130,6 +1173,7 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology,
   st.dstAlpha = state.dstAlpha;
   st.colorWriteMask = state.colorWriteMask;
   st.alphaToCoverage = state.alphaToCoverage;
+  st.instanced = ReadsInstances(shader->attributeMask);
   for (int i = 0; i < VAT_MAX; i++) {
     st.formats[i] = formats[i];
     st.strides[i] = formats[i] == VK_FORMAT_UNDEFINED ? 0 : strides[i];

@@ -2916,6 +2916,9 @@ void RQ_Command_rqInit(char *&qData) {
   RQCaps[RQC_RenderRGBA8] = true;
   RQCaps[RQC_Aniso] = vk::features.samplerAnisotropy != VK_FALSE;
   RQCaps[RQC_VertexState] = false;
+  // perf1 (#6005): instanced draws, an instance-rate binding (Vulkan 1.0's
+  // core; every device has the 16 attributes RQ_INSTANCE_LOCATION's need)
+  RQCaps[RQC_Instancing] = true;
   // as many bones as RQES2Misc.cpp's at its most (128): 384 vectors in the
   // uniforms' block
   RQMaxBones = 128;

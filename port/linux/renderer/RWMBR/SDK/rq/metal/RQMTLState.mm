@@ -151,6 +151,21 @@ id<MTLRenderPipelineState> MakePipeline(MTLRQShader *shader,
       vertex.layouts[i].stepRate = 1;
     }
   }
+  // perf1 (#6005): a SHADERFLAG_INSTANCED shader's object matrix, its columns
+  // from the instance data's buffer, a step an instance (RQMTLBuffer.mm)
+  if (shader->attributeMask >> RQ_INSTANCE_LOCATION) {
+    for (unsigned c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+      vertex.attributes[RQ_INSTANCE_LOCATION + c].format =
+          MTLVertexFormatFloat4;
+      vertex.attributes[RQ_INSTANCE_LOCATION + c].offset = c * 16;
+      vertex.attributes[RQ_INSTANCE_LOCATION + c].bufferIndex =
+          MTL_INSTANCE_BUFFER;
+    }
+    vertex.layouts[MTL_INSTANCE_BUFFER].stride = RQ_INSTANCE_STRIDE;
+    vertex.layouts[MTL_INSTANCE_BUFFER].stepFunction =
+        MTLVertexStepFunctionPerInstance;
+    vertex.layouts[MTL_INSTANCE_BUFFER].stepRate = 1;
+  }
   descriptor.vertexDescriptor = vertex;
   descriptor.rasterSampleCount = samples;
   descriptor.alphaToCoverageEnabled = state.alphaToCoverage && samples > 1;

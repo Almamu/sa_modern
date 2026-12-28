@@ -71,6 +71,10 @@ enum RQCapability {
   RQC_IsMali,
   RQC_SlowGPU,
   RQC_PS3,
+  // PC (perf1, #6005): rqInstanceData and rqDrawIndexedInstanced draw (the
+  // backend has instanced draws, or GL ES 2's loop of single draws, and the
+  // vertex attributes for RQ_INSTANCE_LOCATION's four)
+  RQC_Instancing,
   RQC_MAXCAP,
 };
 
@@ -93,6 +97,16 @@ enum RQVertexAttributeType {
   VAT_TexCoord1,
   VAT_MAX,
 };
+
+// PC (perf1, #6005): a SHADERFLAG_INSTANCED shader's object matrix, four
+// per-instance vec4 attributes (its columns, InstanceMatrix0-3) at the
+// locations after the VAT_ ones, from the instance data's 64 bytes an instance
+// (rqInstanceData)
+#define RQ_INSTANCE_LOCATION VAT_MAX
+#define RQ_INSTANCE_COLUMNS 4
+#define RQ_INSTANCE_STRIDE 64
+// the most an rqInstanceData holds (64 KB of matrices)
+#define RQ_INSTANCE_MAX 1024
 
 enum RQVertexAttributeFormat {
   VAF_Float,

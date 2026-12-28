@@ -1,5 +1,6 @@
 #include "../rq/RQBuffer.h"
 #include "../rq/RQEnums.h"
+#include "../rq/RQMatrix.h"
 #include "emuinternal.h"
 #include "emushader.h"
 #include "stubbedgl.h"
@@ -15,6 +16,10 @@ void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
                    void *indexOffset);
 void RQDrawNonIndexed(RQShader *withShader, RQDrawMode mode,
                       unsigned int offset, unsigned int count);
+// perf1 (#6005): rq/RQDraw.cpp's instancing
+void RQInstanceData(const float *matrices, unsigned int count);
+void RQDrawIndexedInstanced(RQShader *withShader, RQDrawMode mode,
+                            unsigned int count, void *indexOffset);
 
 struct ArrayState;
 
@@ -141,10 +146,12 @@ struct ArrayState {
   ArrayState(const ArrayState &other, GLboolean isCPU, GLboolean claimCPUPtr);
   void Reset() { memset((void *)this, 0, sizeof(ArrayState)); }
   bool SetupVertexState(ArrayState *indexRef, bool separateIndices);
-  void SetupDrawState();
-  void Draw(GLenum mode);
+  void SetupDrawState(bool instanced = false);
+  void Draw(GLenum mode, bool stored = false);
   void DrawWithIndex(ArrayState *indexRef, GLenum mode, GLuint indexOffset,
                      GLuint withIndexCount);
+  void DrawIndexed(GLenum mode, GLuint count, u_native offset, bool instanced);
+  void DrawEachInstance(GLenum mode);
 };
 
 ArrayState staticState;
@@ -320,7 +327,7 @@ void emu_ArraysUnlock(u_native arrayRef) {
 }
 
 void emu_ArraysDrawStored(u_native arrayRef, GLenum mode) {
-  ((ArrayState *)arrayRef)->Draw(mode);
+  ((ArrayState *)arrayRef)->Draw(mode, true);
 }
 
 void emu_ArraysDrawStoredSeparate(u_native indexRef, u_native vertexRef,
@@ -451,42 +458,167 @@ ArrayState::~ArrayState() {
   }
 }
 
-void ArrayState::Draw(GLenum mode) {
+// ---- perf1 (#6005): instance sets ----
+//
+// While a set is given (emu_InstancesSet), each stored array's indexed draw is
+// drawn once at each of its object matrices, with one instanced draw
+// (rqDrawIndexedInstanced, a SHADERFLAG_INSTANCED shader) in place of the
+// object matrix's draw: the set's data is queued once, at its first such draw
+// (rqInstanceData), for every draw after it. A stored array drawn without
+// indices is drawn at each matrix in turn as the object matrix. Other draws
+// (the immediate arrays') are as they were
+namespace {
+
+const float *instanceMatrices;
+unsigned int instanceCount;
+bool instanceQueued;
+
+// $GTASA_PORT_INSTANCE_TEST (emu_InstanceTestArm): 1, an armed draw is one
+// instance at the object matrix; 2, two at it where the draw doesn't blend and
+// writes depth (with blending, the second would blend again)
+int instanceTest = -1;
+bool instanceTestArmed;
+bool instanceTestTwo;
+
+bool InstancesActive() { return instanceCount != 0 || instanceTestArmed; }
+
+// the test's set for this draw, from the object matrix as it is now
+void InstanceTestSet(float *matrices) {
+  const unsigned int count = instanceTestTwo && !emu_InternalGetBlend() ? 2 : 1;
+  for (unsigned int i = 0; i < count; i++)
+    memcpy(matrices + i * 16, GetCurrentObjectMatrix()->arr,
+           16 * sizeof(float));
+  emu_InstancesSet(matrices, count);
+}
+
+// the queued set, before an instanced draw
+void QueueInstances() {
+  if (!instanceQueued) {
+    RQInstanceData(instanceMatrices, instanceCount);
+    instanceQueued = true;
+  }
+}
+
+} // namespace
+
+bool emu_InstancesSupported() { return RQHasCap(RQC_Instancing); }
+
+void emu_InstancesSet(const float *matrices, unsigned int count) {
+  if (!emu_InstancesSupported() || count > RQ_INSTANCE_MAX)
+    count = 0;
+  instanceMatrices = count ? matrices : nullptr;
+  instanceCount = count;
+  instanceQueued = false;
+}
+
+void emu_InstancesClear() { emu_InstancesSet(nullptr, 0); }
+
+int emu_InstanceTestMode() {
+  if (instanceTest < 0) {
+    const char *setting = getenv("GTASA_PORT_INSTANCE_TEST");
+    instanceTest = setting ? atoi(setting) : 0;
+  }
+  return instanceTest;
+}
+
+void emu_InstanceTestArm(GLboolean allowTwo) {
+  if (emu_InstanceTestMode() <= 0 || !emu_InstancesSupported())
+    return;
+  instanceTestArmed = true;
+  instanceTestTwo = emu_InstanceTestMode() >= 2 && allowTwo;
+}
+
+void emu_InstanceTestDisarm() {
+  instanceTestArmed = false;
+  instanceTestTwo = false;
+}
+
+void ArrayState::Draw(GLenum mode, bool stored) {
   // nothing is drawn while arrays are being gathered into a shared resource
   if (sharingGPUResource)
     return;
+  // perf1 (#6005): a stored array's draw under an instance set (above)
+  const bool sets = stored && InstancesActive();
+  float testMatrices[2 * 16];
+  if (sets && instanceTestArmed)
+    InstanceTestSet(testMatrices);
+  const bool instanced = sets && instanceCount != 0;
   SetupVertexState(this, indexCount != 0);
-  SetupDrawState();
-  if (indexCount) {
-    if (GPUresource)
-      RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    indexCount, (void *)indexGPUOffset);
-    else
-      RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    indexCount, nullptr);
-  } else
+  if (indexCount)
+    DrawIndexed(mode, indexCount, GPUresource ? indexGPUOffset : 0, instanced);
+  else if (instanced)
+    DrawEachInstance(mode);
+  else {
+    SetupDrawState();
     RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), 0,
                      vertexCount);
+  }
+  if (sets && instanceTestArmed)
+    emu_InstancesClear();
 }
 
 void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode,
                                GLuint indexOffset, GLuint withIndexCount) {
   if (sharingGPUResource)
     return;
+  // perf1 (#6005): under an instance set (above): only stored arrays come here
+  // (emu_ArraysDrawStoredSeparate)
+  const bool sets = InstancesActive();
+  float testMatrices[2 * 16];
+  if (sets && instanceTestArmed)
+    InstanceTestSet(testMatrices);
+  const bool instanced = sets && instanceCount != 0;
   SetupVertexState(indexRef, true);
 
-  SetupDrawState();
   if (indexRef) {
     if (indexRef->GPUresource)
-      RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    withIndexCount,
-                    (void *)(indexRef->indexGPUOffset + indexOffset * 2));
+      DrawIndexed(mode, withIndexCount,
+                  indexRef->indexGPUOffset + indexOffset * 2, instanced);
     else
-      RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
-                    withIndexCount, (void *)(uintptr_t)(indexOffset * 2));
-  } else
+      DrawIndexed(mode, withIndexCount, indexOffset * 2, instanced);
+  } else if (instanced)
+    DrawEachInstance(mode);
+  else {
+    SetupDrawState();
     RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), 0,
                      vertexCount);
+  }
+  if (sets && instanceTestArmed)
+    emu_InstancesClear();
+}
+
+// perf1 (#6005): the indexed draw of Draw and DrawWithIndex, at the instance
+// set's matrices when instanced
+void ArrayState::DrawIndexed(GLenum mode, GLuint count, u_native offset,
+                             bool instanced) {
+  SetupDrawState(instanced);
+  if (instanced) {
+    QueueInstances();
+    RQDrawIndexedInstanced(EmuShader::curSelectedShader, GLDrawModeToRQ(mode),
+                           count, (void *)offset);
+    // the draws that set no flags of their own (EmuImmRendering.cpp's) never
+    // take the instanced shader
+    curShaderStateFlags &= ~SHADERFLAG_INSTANCED;
+  } else
+    RQDrawIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), count,
+                  (void *)offset);
+}
+
+// perf1 (#6005): a draw without indices under an instance set: at each of its
+// matrices in turn as the object matrix
+void ArrayState::DrawEachInstance(GLenum mode) {
+  RQMatrix *objectMatrix = GetCurrentObjectMatrix();
+  float kept[16];
+  memcpy(kept, objectMatrix->arr, sizeof(kept));
+  for (unsigned int i = 0; i < instanceCount; i++) {
+    memcpy(objectMatrix->arr, instanceMatrices + i * 16, sizeof(kept));
+    objectMatrix->dirty = true;
+    SetupDrawState();
+    RQDrawNonIndexed(EmuShader::curSelectedShader, GLDrawModeToRQ(mode), 0,
+                     vertexCount);
+  }
+  memcpy(objectMatrix->arr, kept, sizeof(kept));
+  objectMatrix->dirty = true;
 }
 
 bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices) {
@@ -513,7 +645,12 @@ bool ArrayState::SetupVertexState(ArrayState *indexRef, bool separateIndices) {
   return false; // vertex states (RQVertexState) aren't used
 }
 
-void ArrayState::SetupDrawState() {
+void ArrayState::SetupDrawState(bool instanced) {
+  // perf1 (#6005): the object matrix from the instance data
+  if (instanced)
+    curShaderStateFlags |= SHADERFLAG_INSTANCED;
+  else
+    curShaderStateFlags &= ~SHADERFLAG_INSTANCED;
   if (desc.attributes[VAT_TexCoord].enabled &&
       desc.attributes[VAT_TexCoord].count == 4)
     curShaderStateFlags |= SHADERFLAG_TEXCOORDPROJECTED;

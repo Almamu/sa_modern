@@ -1014,6 +1014,9 @@ void RQ_Command_rqInit(char *&qData) {
   RQCaps[RQC_RenderRGBA8] = true;
   RQCaps[RQC_Aniso] = true;
   RQCaps[RQC_VertexState] = false;
+  // perf1 (#6005): instanced draws, a vertex buffer stepped per instance
+  // (RQMTLBuffer.mm's rqDrawIndexedInstanced)
+  RQCaps[RQC_Instancing] = true;
   // as many bones as RQES2Misc.cpp's at its most (128): 384 vectors in the
   // uniforms' block
   RQMaxBones = 128;

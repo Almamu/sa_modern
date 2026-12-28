@@ -97,6 +97,16 @@ enum RQCommand {
   // scene's while it's open) through the swap's pass, read and given to the
   // writer
   rqScreenshot,
+  // PC (perf1, #6005): instancing (RQDraw.cpp's RQInstanceData and
+  // RQDrawIndexedInstanced). rqInstanceData's data is a count and that many
+  // object matrices (RQMatrix's 16 floats each, as SetMatrixConstant's
+  // SCM_ObjectMatrix takes them), which the backend copies where its draws read
+  // them (the queue's bytes are released after the command); each
+  // rqDrawIndexedInstanced after it, with rqDrawIndexed's data, draws once at
+  // each of those matrices with a SHADERFLAG_INSTANCED shader, which reads them
+  // as per-instance attributes (RQ_INSTANCE_LOCATION)
+  rqInstanceData,
+  rqDrawIndexedInstanced,
   RQC_MAX,
 };
 

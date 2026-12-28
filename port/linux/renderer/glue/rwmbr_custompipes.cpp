@@ -318,3 +318,13 @@ void PortPipeDrawMeshPS2Building(RwResEntry *repEntry, RwInt32 mesh,
     _rwOpenGLLightingEnabled = TRUE;
   }
 }
+
+void PortPipeInstanceTestArm() {
+  if (emu_InstanceTestMode() <= 0)
+    return;
+  void *zWrite = nullptr;
+  RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
+  emu_InstanceTestArm(zWrite ? GL_TRUE : GL_FALSE);
+}
+
+void PortPipeInstanceTestDisarm() { emu_InstanceTestDisarm(); }

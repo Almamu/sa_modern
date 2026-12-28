@@ -12,6 +12,10 @@ void ES2InitTextures();
 // defined in RQES2Texture.cpp
 void ES2BindActiveTextures();
 
+// perf1 (#6005): defined in RQES2Buffer.cpp, called by rqInit: whether the
+// context has instanced draws (rqDrawIndexedInstanced's)
+void ES2InitInstancing();
+
 // defined in ../RenderQueue.cpp (PC: was RQES2Misc.cpp)
 extern int RQMaxBones;
 

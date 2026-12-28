@@ -91,7 +91,8 @@ void OutputShaderCode(const char *source) {
 namespace {
 
 // a change to how a program is linked (ES2Shader::Build's glBindAttribLocation)
-// that doesn't change its sources
+// that doesn't change its sources. perf1's InstanceMatrix0-3 (#6005) aren't
+// in it: only the SHADERFLAG_INSTANCED sources, new ones, have them
 const char kProgramCacheVersion[] = "rq-es2-programs-1 Position TexCoord0 "
                                     "Normal GlobalColor BoneWeight BoneIndices "
                                     "Color2 TexCoord1";
@@ -388,6 +389,13 @@ bool ES2Shader::Build(const char *pCode, const char *vCode) {
   glBindAttribLocation(fullProgram, VAT_Color2, "Color2");
   glBindAttribLocation(fullProgram, VAT_TexCoord1,
                        "TexCoord1"); // PC: (gl2toes2/ImplPCPipes.cpp)
+  // perf1 (#6005): SHADERFLAG_INSTANCED's object matrix (RQEnums.h's
+  // RQ_INSTANCE_LOCATION); nothing in a program without them
+  for (int i = 0; i < RQ_INSTANCE_COLUMNS; i++) {
+    char name[32];
+    snprintf(name, sizeof(name), "InstanceMatrix%d", i);
+    glBindAttribLocation(fullProgram, RQ_INSTANCE_LOCATION + i, name);
+  }
   glLinkProgram(fullProgram);
 
   {

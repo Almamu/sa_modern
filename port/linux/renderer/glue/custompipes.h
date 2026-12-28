@@ -76,3 +76,11 @@ void PortPipeDrawMeshPS2Building(RwResEntry *repEntry, RwInt32 mesh,
                                  const RwReal *matColour, RwReal limit,
                                  RwBool vertexAlpha,
                                  const RwMatrix *uvTransform);
+
+// perf1 (#6005): $GTASA_PORT_INSTANCE_TEST's test of the instanced draws
+// (gl2toes2's emu_InstanceTestArm): from the arm to the disarm, the building
+// pipelines' mesh draws go through rqDrawIndexedInstanced, one instance at the
+// object matrix (1), or two at it where the draw doesn't blend and writes depth
+// (2), which must draw what they did. Nothing without the variable
+void PortPipeInstanceTestArm();
+void PortPipeInstanceTestDisarm();

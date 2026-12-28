@@ -84,7 +84,8 @@ void BuildPixelSource(unsigned int flags) {
     PXL("uniform mediump float AlphaTestRef;");
   // PC: no water detail shader (item 8): PC's CWaterLevel draws its water
   // through RenderWare's Im3D, with no emu_SetWater (Android's WaterLevel.cpp
-  // calls it), so SHADERFLAG_WATER is never set
+  // calls it), so SHADERFLAG_WATER is never set (perf1, #6005: its bit is
+  // SHADERFLAG_INSTANCED, BuildVertexSource's)
 
   PXL("void main()");
   PXL("{");
@@ -217,7 +218,14 @@ void BuildVertexSource(unsigned int flags) {
   VTX("precision highp float;");
   VTX("uniform mat4 ProjMatrix;");
   VTX("uniform mat4 ViewMatrix;");
-  VTX("uniform mat4 ObjMatrix;");
+  // perf1 (#6005): instanced, the object matrix's columns are per-instance
+  // attributes (RQShader.h's SHADERFLAG_INSTANCED), made ObjMatrix again at
+  // main's start, so the body is the same
+  if (flags & SHADERFLAG_INSTANCED) {
+    for (int i = 0; i < RQ_INSTANCE_COLUMNS; i++)
+      VTX("attribute vec4 InstanceMatrix%d;", i);
+  } else
+    VTX("uniform mat4 ObjMatrix;");
   if (flags & SHADERFLAG_LIGHTING) {
     VTX("uniform lowp vec3 AmbientLightColor;");
     VTX("uniform lowp vec4 MaterialEmissive;");
@@ -256,9 +264,11 @@ void BuildVertexSource(unsigned int flags) {
       VTX("varying mediump vec3 Out_Refl;")
     VTX("uniform lowp float EnvMapCoefficient;");
   }
-  if (flags & (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_CAMERANORMALS |
-               SHADERFLAG_FOG | SHADERFLAG_WATER | SHADERFLAG_RENDERSPHERE |
-               SHADERFLAG_REFLECTION))
+  // perf1 (#6005): Android's list had SHADERFLAG_WATER too, whose bit is
+  // SHADERFLAG_INSTANCED's (PC never set it)
+  if (flags &
+      (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_CAMERANORMALS |
+       SHADERFLAG_FOG | SHADERFLAG_RENDERSPHERE | SHADERFLAG_REFLECTION))
     VTX("uniform vec3 CameraPosition;");
   if (flags & SHADERFLAG_FOG) {
     VTX("varying mediump float Out_FogAmt;");
@@ -304,6 +314,9 @@ void BuildVertexSource(unsigned int flags) {
 
   VTX("void main() {");
   {
+    if (flags & SHADERFLAG_INSTANCED)
+      VTX("\tmat4 ObjMatrix = mat4(InstanceMatrix0, InstanceMatrix1, "
+          "InstanceMatrix2, InstanceMatrix3);");
     if (flags & SHADERFLAG_SKIN) {
       VTX("\tivec4 BlendIndexArray = ivec4(BoneIndices);");
       VTX("\tmat4 BoneToLocal;");
