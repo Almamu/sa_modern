@@ -397,7 +397,9 @@ jobs:
                 data/README-data-files.txt text/american.gxt text/french.gxt text/german.gxt text/italian.gxt \
                 text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
                 fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt \
-                fonts/SAGothicCyrillic.ttf licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt; do
+                fonts/SAGothicCyrillic.ttf licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt \
+                fonts/SATitleCyrillic.ttf licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt \
+                fonts/JostCyrillic.ttf licences/JostCyrillic-OFL.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
             done
             # and none of PC 1.0's files that no fix changes (the scm job's check holds every staged data file to that)
