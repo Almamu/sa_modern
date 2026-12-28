@@ -1025,25 +1025,26 @@ void SetPS2Visuals(bool8 on) {
 // 2026-12-27: one setting for the map and all the icons): not PC's. On, the
 // radar map, the frontend map, the blips, the HUD's sprites, the weapon icons
 // and the radio logos are drawn from vector/'s SVG files (CVectorArt,
-// VectorArt.h); off, the default while it's a draft, PC's textures. Read where
-// each is drawn, so a change shows at once; turning it off frees what it made.
-// Kept in sa.ini ([Display] VectorArt), 1 on, anything else or none off; a
-// sa.ini without it gets "0" written
+// VectorArt.h), the default (the user's choice, 2026-12-28); off, PC's
+// textures. Without vector/'s files (or with a broken one) each is drawn from
+// PC's texture as before. Read where each is drawn, so a change shows at once;
+// turning it off frees what it made. Kept in sa.ini ([Display] VectorArt), 0
+// off, anything else or none on; a sa.ini without it gets "1" written
 static int8 ChosenVectorArt = -1; // sa.ini's, read once
 
 bool8 GetVectorArt() {
   if (ChosenVectorArt < 0) {
     int32 value;
-    ChosenVectorArt = 0;
+    ChosenVectorArt = 1;
     if (!ReadRegistryNumber("VectorArt", &value))
-      WriteRegistryString("VectorArt", "0");
-    else if (value == 1)
-      ChosenVectorArt = 1;
+      WriteRegistryString("VectorArt", "1");
+    else if (value == 0)
+      ChosenVectorArt = 0;
   }
   return ChosenVectorArt != 0;
 }
 
-// the row's toggle, and Graphics' defaults (off)
+// the row's toggle, and Graphics' defaults (on)
 void SetVectorArt(bool8 on) {
   bool8 was = GetVectorArt();
   ChosenVectorArt = on ? 1 : 0;
@@ -1398,7 +1399,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     CSettings__SetCurrentVideoMode(m_PrefsResolution);
     SetSmoothGradients(true);
     SetPS2Visuals(false);          // #5791: PC's
-    SetVectorArt(false);           // #5977: PC's
+    SetVectorArt(true);            // #5977: on, the default
     CRenderer::SetDrawToFog(true); // #5783
     SetRenderScale(1.0f); // #5816 (no row leads here since #5817; kept with the
                           // page's others)

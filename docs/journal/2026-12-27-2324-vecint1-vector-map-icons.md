@@ -10,7 +10,8 @@ no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre 
 
 **Decided** (the design was reported before the code and confirmed, 2026-12-27):
 - One setting for the map and every icon (the user's choice): Display > Graphics > **Vector Map and Icons**, after PS2
-  Visuals, `[Display] VectorArt`, off while it's a draft (a look change: the user tests it first).
+  Visuals, `[Display] VectorArt`. Off while it was a draft; **on by default** once the user had tried it (the user,
+  2026-12-28). A game folder without `vector/` draws PC's art, as with it off.
 - **lunasvg 3.5.0** (MIT, with plutovg 1.3.1) as the renderer, vendored byte for byte. nanosvg was out (no `<use>`, and
   the icons have 114); resvg would need Rust on every platform. Before choosing, both sets were rendered with it in
   scratch and compared with Inkscape's renders: the same, hidden layers skipped, the CRASH1 filter, gradients, `<use>`
@@ -67,4 +68,4 @@ no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre 
 evidence hook of its own (not committed), scratch HOME, XDG folders and GTASA_USER_DIR (the SVGs in its `vector/`,
 which tests the user-folder copy), no input devices, before and after at 2560x1440 and 3840x2160.
 
-**Next:** the user tests the draft and edits the map; the default (on or off) is theirs to decide.
+**Next:** the user edits the map (an optimised SVG is planned).

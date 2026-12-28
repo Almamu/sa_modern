@@ -1,7 +1,7 @@
 // Not PC's (#5977, docs/vector-art.md): the radar map and the icons drawn from
 // SVG files at the size they're shown, in place of PC's bitmaps, when
-// Display > Graphics' "Vector Map and Icons" is on (GetVectorArt). Off, nothing
-// here is used and PC's textures are drawn as they always were.
+// Display > Graphics' "Vector Map and Icons" is on (GetVectorArt, the default).
+// Off, nothing here is used and PC's textures are drawn as they always were.
 //
 // - The map: vector/map/sa-map.svg, a 6000 x 6000 viewBox in game metres
 //   (x = game x + 3000, y = 3000 - game y). CRadar's 12 x 12 tiles (500 m

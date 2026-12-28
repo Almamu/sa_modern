@@ -4,8 +4,10 @@ PC draws its radar map from 144 bitmaps of 128 x 128 (`radar00`-`radar143` in `g
 HUD sprites, weapon icons and radio logos from small bitmaps (`hud.txd`, the frontend's TXDs, each weapon model's
 `<model>icon`). At today's resolutions they're stretched: the map is blurred at the radar's range and very blurred
 in the frontend map, and the icons are soft. With **Display > Graphics > Vector Map and Icons** (`[Display] VectorArt`
-in `sa.ini`) all of them are drawn from SVG files instead, at the size they're shown. Off (the default while it's a
-draft), nothing here is used: PC's textures are drawn as they always were.
+in `sa.ini`, on by default) all of them are drawn from SVG files instead, at the size they're shown. Off, nothing here
+is used: PC's textures are drawn as they always were. Without `vector/`'s files (a game folder the release's archive
+wasn't copied into), or with a file that can't be read, each map tile and icon is drawn from PC's texture, as with the
+setting off.
 
 ## The files
 
