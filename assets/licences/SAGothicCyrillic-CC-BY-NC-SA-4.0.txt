@@ -1,11 +1,14 @@
-SA Gothic Cyrillic (SAGothicCyrillic.ttf)
+SA Gothic Cyrillic 1.2 (SAGothicCyrillic.ttf)
 
-A blackletter with the Russian alphabet (А-Я, Ё, а-я, ё), for the zone names, the titles and "Wasted" / "Busted".
+A blackletter with the Cyrillic of Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh, Kyrgyz,
+Tajik, Uzbek and Mongolian, for the zone names, the titles and "Wasted" / "Busted".
 
 Source: the font2 sheet of the fonts.txd of MSKL REMADE 1.05, a Russian localisation of GTA San Andreas by
         Danil "Masakovske" Masufranov (https://vk.com/msklocalisations, https://discord.gg/nJqBa62GJx), whose letters
         are based on the game's own font.
-Font:   traced from that sheet into outlines, with some letters added or redrawn (Ё and Й among them), by
+Font:   traced from that sheet into outlines, with some letters added or redrawn (Ё and Й among them) and, in 1.1,
+        І Ї Є Ґ, Ђ Ј Љ Њ Ћ Џ, Ў, Ѓ Ќ Ѕ and, in 1.2, Ә Ғ Қ Ң Ө Ұ Ү Һ, Ӣ Ӯ Ҳ Ҷ, Ѐ Ѝ,
+        put together from parts of its other letters, by
         iamkovshevoy (https://github.com/iamkovshevoy), who offered it to sa_modern in issue #5984
         (https://github.com/Almamu/sa_modern/issues/5984). sa_modern ships the file as it was given, unmodified.
 Use:    sa_modern draws only its Cyrillic letters, after Beckett and before Yeseva One; its Latin letters and digits

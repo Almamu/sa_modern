@@ -399,6 +399,8 @@ jobs:
                 text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
                 fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt \
                 fonts/SAGothicCyrillic.ttf licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt \
+                fonts/SATitleCyrillic.ttf licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt \
+                fonts/JostCyrillic.ttf licences/JostCyrillic-OFL.txt \
                 vector/map/sa-map.svg vector/icons/blips/radar_CJ.svg \
                 vector/icons/weapons/ak47.svg licences/lunasvg-LICENSE.txt licences/plutovg-LICENSE.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
