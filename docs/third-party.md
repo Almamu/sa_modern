@@ -65,6 +65,15 @@ The folder's `VENDOR.md` gives the release and its sha256; the files are byte fo
 |---|---|---|---|
 | FreeType 2.14.3 | `thirdparty/freetype-2.14.3` | savannah.gnu.org's `freetype-2.14.3.tar.xz`: the TrueType driver, sfnt and the smooth renderer | FreeType License (`docs/FTL.TXT`; or GPLv2) |
 
+The vector map and icons (#5977, [docs/vector-art.md](vector-art.md)): lunasvg, an SVG renderer, and plutovg, the 2D
+rasteriser it bundles, compiled from these files as a static library by the ports' CMake and
+`ide/vs2025/lunasvg.vcxproj`. The folder's `VENDOR.md` gives the release and its sha256; the files are byte for byte
+upstream's, and `tools/vendor-thirdparty.py` checks them against the tarball.
+
+| Library | Folder | Upstream | Licence |
+|---|---|---|---|
+| lunasvg 3.5.0, with plutovg 1.3.1 | `thirdparty/lunasvg-3.5.0` | sammycage/lunasvg `v3.5.0`, GitHub's tag archive (plutovg in its `plutovg/`) | MIT, both; plutovg's `plutovg-ft-*` files under the FreeType License (`plutovg/source/FTL.TXT`) |
+
 ## Header-only libraries for every port and the Windows exes
 
 The ports' log (`port/linux/platform/portlog.cpp`, #5733, [docs/linux-port.md](linux-port.md#the-log)): fmtlog's

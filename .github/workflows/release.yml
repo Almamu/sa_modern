@@ -120,7 +120,8 @@ jobs:
           done
           # the pads' button glyphs (#5634): assets/ is laid out as the game's folder (models/padbtns.txd, drawn by
           # tools/pad-glyphs.py), and goes into every archive beside the data files; with it the text's base fonts
-          # (fonts/, #5865) and their licences and FreeType's (licences/)
+          # (fonts/, #5865) and their licences and FreeType's (licences/), and the vector map and icons (vector/, #5977)
+          # with lunasvg's and plutovg's licences
           cp -r assets/. "$RUNNER_TEMP/scm/"
           ls "$RUNNER_TEMP/scm"
       - uses: actions/upload-artifact@v4
@@ -399,7 +400,9 @@ jobs:
                 fonts/Beckett.ttf licences/Beckett-COPYRIGHT.txt fonts/CloisterBlack.ttf licences/CloisterBlack-NOTICE.txt \
                 fonts/SAGothicCyrillic.ttf licences/SAGothicCyrillic-CC-BY-NC-SA-4.0.txt \
                 fonts/SATitleCyrillic.ttf licences/SATitleCyrillic-CC-BY-NC-SA-4.0.txt \
-                fonts/JostCyrillic.ttf licences/JostCyrillic-OFL.txt; do
+                fonts/JostCyrillic.ttf licences/JostCyrillic-OFL.txt \
+                vector/map/sa-map.svg vector/icons/blips/radar_CJ.svg \
+                vector/icons/weapons/ak47.svg licences/lunasvg-LICENSE.txt licences/plutovg-LICENSE.txt; do
               grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
             done
             # and none of PC 1.0's files that no fix changes (the scm job's check holds every staged data file to that)

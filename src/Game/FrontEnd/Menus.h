@@ -241,6 +241,9 @@ enum {
   // Display > Graphics' PS2 Visuals row, On or Off (sa.ini's PS2Visuals,
   // GetPS2Visuals; #5791), not PC's
   MENUOPT_ONOFF_PS2_VISUALS,
+  // Display > Graphics' Vector Map and Icons row, On or Off (sa.ini's
+  // VectorArt, GetVectorArt; #5977), not PC's
+  MENUOPT_ONOFF_VECTOR_ART,
   // Controller Setup's Player row, 1 or 2, whose settings the page shows
   // (CPlayerPads::ShowInMenu; #5954), and Joypad Settings' Stick Sensitivity,
   // 50% to 200% (CPlayerPads; #5954), not PC's

@@ -392,6 +392,13 @@ void ScreenshotShowSaved() {
   // the menu)
   if (!show || FrontEndMenuManager.m_bMenuActive || CHud::HelpMessageShown())
     return;
+  // the font has no '_' (it draws as a space), but CFont only wraps at a real
+  // space, so the whole name was one word, wider than the help box, and ran
+  // past its right edge (#5995). The shown copy has spaces, which look the
+  // same and wrap; the file keeps its name
+  for (char *p = name; *p != '\0'; p++)
+    if (*p == '_')
+      *p = ' ';
   char text[256], gxtName[64];
   AsciiToGxtChar(name, gxtName);
   snprintf(text, sizeof(text), "%s %s", TheText.Get("FEC_SSV"), gxtName);

@@ -9,6 +9,7 @@
 #include "../RwStuff/setup.h"
 #include "../skeleton/skeleton.h"
 #include "Sprite.h"
+#include "VectorArt.h"
 #include "font.h"
 // the original's file works out Camera.h's constants at startup (855340, #383)
 #include "../Core/Camera.h"
@@ -538,7 +539,10 @@ void CSprite2d::SetRenderState() {
   if (mpTexture == nullptr)
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
   else
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(mpTexture));
+    // the sprite's vector icon with Vector Map and Icons on (#5977), else its
+    // texture's raster, as PC
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                     CVectorArt::SpriteRaster(mpTexture));
 }
 
 void CSprite2d::DrawRect(const CRect &Rectangle, const CRGBA &rgba) {
