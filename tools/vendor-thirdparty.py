@@ -90,6 +90,23 @@ RELEASES = {
     "769dee37a6375e2c4784c936c7191aaa755e669ef9ed311c412153305878ba56": (
         "fmtlog-2.3.0", "https://github.com/MengRao/fmtlog/archive/refs/tags/v2.3.0.tar.gz",
         "LICENSE fmtlog.h fmtlog-inl.h"),
+    # the vector map and icons (#5977): lunasvg's SVG renderer and the plutovg it bundles, their sources and headers
+    # and licences (MIT both; plutovg's ft-* files are FreeType's rasteriser and stroker, FTL.TXT), GitHub's tag archive
+    "1abf1472ee6c4d19797916e8cc3c2e4b628e0d81178ffac60bdb0d457e32c690": (
+        "lunasvg-3.5.0", "https://github.com/sammycage/lunasvg/archive/refs/tags/v3.5.0.tar.gz",
+        "LICENSE include/lunasvg.h source/graphics.cpp source/graphics.h source/lunasvg.cpp source/svgelement.cpp "
+        "source/svgelement.h source/svggeometryelement.cpp source/svggeometryelement.h source/svglayoutstate.cpp "
+        "source/svglayoutstate.h source/svgpaintelement.cpp source/svgpaintelement.h source/svgparser.cpp "
+        "source/svgparserutils.h source/svgproperty.cpp source/svgproperty.h source/svgrenderstate.cpp "
+        "source/svgrenderstate.h source/svgtextelement.cpp source/svgtextelement.h plutovg/LICENSE "
+        "plutovg/include/plutovg.h plutovg/source/FTL.TXT plutovg/source/plutovg-blend.c "
+        "plutovg/source/plutovg-canvas.c plutovg/source/plutovg-font.c plutovg/source/plutovg-ft-math.c "
+        "plutovg/source/plutovg-ft-math.h plutovg/source/plutovg-ft-raster.c plutovg/source/plutovg-ft-raster.h "
+        "plutovg/source/plutovg-ft-stroker.c plutovg/source/plutovg-ft-stroker.h plutovg/source/plutovg-ft-types.h "
+        "plutovg/source/plutovg-matrix.c plutovg/source/plutovg-paint.c plutovg/source/plutovg-path.c "
+        "plutovg/source/plutovg-private.h plutovg/source/plutovg-rasterize.c "
+        "plutovg/source/plutovg-stb-image-write.h plutovg/source/plutovg-stb-image.h "
+        "plutovg/source/plutovg-stb-truetype.h plutovg/source/plutovg-surface.c plutovg/source/plutovg-utils.h"),
     # the vector fonts (#5865): FreeType's TrueType driver (variable fonts too), its sfnt module and the anti-aliased
     # renderer, the files they compile and include with thirdparty/freetype-config/'s options and module list, and the
     # licence (the FreeType Licence, or GPLv2: docs/FTL.TXT, docs/GPLv2.TXT)

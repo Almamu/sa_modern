@@ -401,6 +401,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          // one switch of the whole picture's style
          {MENUOPT_ONOFF_PS2_VISUALS, "FED_PSV", TI_OPTION, SCR_DISPLAY_ADVANCED,
           0, 0, MENU_ALIGN_LEFT},
+         // Vector Map and Icons (#5977): the radar map and the icons from SVG
+         {MENUOPT_ONOFF_VECTOR_ART, "FED_VEC", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360,
           MENU_ALIGN_CENTRE},
      }},

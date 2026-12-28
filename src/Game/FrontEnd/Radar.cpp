@@ -37,6 +37,7 @@
 #include "../Renderer/specialfx.h"
 
 #include "../Core/ModelIds.h"
+#include "../Renderer/VectorArt.h"
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
@@ -1720,7 +1721,17 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
   Int32 yTemp = y;
   bool bOffMap = ClipRadarTileCoords(xTemp, yTemp);
 
-  if (!bOffMap && !CTheScripts::bPlayerIsOffTheMap) {
+  // Vector Map and Icons (#5977): the tile from the vector map, at about the
+  // size it's drawn (500 m over the radar's range), with the UVs of its
+  // corners in it; PC's radarNN when there's none yet
+  RwRaster *pVectorRaster = nullptr;
+  float vectorU0 = 0.0f, vectorV0 = 0.0f, vectorU1 = 1.0f, vectorV1 = 1.0f;
+  if (!bOffMap && !CTheScripts::bPlayerIsOffTheMap)
+    pVectorRaster = CVectorArt::MapTile(
+        x, y, RADAR_TILE_SIZE / m_radarRange * 0.5f * SCALE_HUD_Y(RADAR_HEIGHT),
+        &vectorU0, &vectorV0, &vectorU1, &vectorV1);
+
+  if (!bOffMap && !CTheScripts::bPlayerIsOffTheMap && !pVectorRaster) {
     int32 tex = x + y * RADAR_NUM_TILES;
     if (gRadarTextures[tex] == -1)
       return;
@@ -1747,6 +1758,10 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
     TransformRadarPointToRealWorldSpace(pt[i], cliprd[i]);
     TransformRealWorldToTexCoordSpace(tc[i], pt[i], x, y);
     TransformRadarPointToScreenSpace(sc[i], cliprd[i]);
+    if (pVectorRaster) {
+      tc[i].x = vectorU0 + tc[i].x * (vectorU1 - vectorU0);
+      tc[i].y = vectorV0 + tc[i].y * (vectorV1 - vectorV0);
+    }
   }
 
   if (bOffMap) {
@@ -1758,7 +1773,9 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
     CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
                            CRGBA(204, 204, 204, 255));
   } else {
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(pTexture));
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
+                     pVectorRaster ? pVectorRaster
+                                   : RwTextureGetRaster(pTexture));
     CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
                            CRGBA(255, 255, 255, 255));
   }
@@ -1774,7 +1791,23 @@ void CRadar::DrawRadarSectionMap(int32 x, int32 y, CRect Pos) {
 
   Int32 xTemp = x;
   Int32 yTemp = y;
-  if (!ClipRadarTileCoords(xTemp, yTemp)) {
+  // Vector Map and Icons (#5977): the tile from the vector map, at the size
+  // it's drawn; PC's radarNN when there's none yet
+  float u0, v0, u1, v1;
+  RwRaster *pVectorRaster =
+      ClipRadarTileCoords(xTemp, yTemp)
+          ? nullptr
+          : CVectorArt::MapTile(x, y, Pos.right - Pos.left, &u0, &v0, &u1, &v1);
+  if (pVectorRaster) {
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pVectorRaster);
+    // the corners' UVs in SetVertices' order: the rectangle's left and right
+    // at its first y, then left and right at its second
+    CSprite2d::SetVertices(Pos, CRGBA(255, 255, 255, 255),
+                           CRGBA(255, 255, 255, 255), CRGBA(255, 255, 255, 255),
+                           CRGBA(255, 255, 255, 255), u0, v0, u1, v0, u0, v1,
+                           u1, v1);
+    RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
+  } else if (!ClipRadarTileCoords(xTemp, yTemp)) {
     tex = x + y * RADAR_NUM_TILES;
     if (gRadarTextures[tex] != -1) {
       pTxd = CTxdStore::GetTxd(gRadarTextures[tex]);
