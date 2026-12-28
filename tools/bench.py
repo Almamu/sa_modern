@@ -11,9 +11,12 @@ settings, several runs of each, the median frame time and its spread.
     python3 tools/bench.py shots --bin <hooked gta_sa> --out <dir>           # each scene's frame at a fixed state
     python3 tools/bench.py compare <shots dir A> <shots dir B>              # pixels that differ, and diff.png
 
-`shots` makes the same game state at the same frame in any build: the hook's clock stepped exactly 20 ms a frame
+`shots` makes nearly the same game state at the same frame in any build: the hook's clock stepped exactly 20 ms a frame
 ($GTASA_SCENE_STEP_MS), its repeatable switch, no traffic, no address randomisation (setarch -R); the frame 60 frames
-after ready ($GTASA_SCENE_SHOT_AT). Two builds that draw the same give the same pixels: `compare` exits 1 if any differ.
+after ready ($GTASA_SCENE_SHOT_AT), grabbed with RwGrabScreen. The frames line up (the same frame numbers in every run),
+but what moves by rand() still differs from run to run in the OpenAL build (the trees' sway in the wind, the birds,
+CJ's idle; about 3,000-10,000 pixels of 3.7 million at Grove Street, two runs of one build): compare a change's shots
+with main's against two runs of main's, and look at where the pixels differ (`diff.png`).
 
 The build must have the scene hook (port/linux/tools/scene-hook.patch, applied in a worktree of its own and built
 there; never committed to src/), which this tool drives:

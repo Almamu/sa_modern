@@ -2329,8 +2329,9 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   For comparing two builds' pictures (`bench.py shots`, `compare`): `$GTASA_SCENE_STEP_MS` steps the game's clock
   exactly that many milliseconds a frame (CTimer::Update) whatever the real time, and `$GTASA_SCENE_SHOT_AT` writes the
   last frame drawn (RwGrabScreen) into `$GTASA_SCENE_SHOT_PATH` that many frames after ready, then writes "shot
-  done"; with `$GTASA_SCENE_REPEATABLE` and `setarch -R` the same frame of any build shows the same game
-  state.
+  done"; with `$GTASA_SCENE_REPEATABLE` and `setarch -R` the same frame of any build shows the same scene, but
+  what moves by `rand()` (the trees' wind, birds, CJ's idle) still differs a little from run to run in the OpenAL
+  build.
   `$GTASA_SAVE_SLOT` saves after that (the new game's mission failed first: a save made on a mission crashes the game
   that loads it, below), `$GTASA_LOAD_SLOT` loads a slot from the main menu as its load screen does, and reports the
   player's position and area, the clock and the money 4 s of game time into the game. The load is asked a frame after the
