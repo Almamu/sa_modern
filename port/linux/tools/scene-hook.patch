@@ -24,6 +24,33 @@ index 5fd3fed5a..d1a228d3f 100644
    pthread_mutex_unlock(&lock);
    return 1;
  }
+diff --git a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
+index b2492b6bb..e46b917e0 100644
+--- a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
++++ b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
+@@ -1,6 +1,9 @@
+ #include "RQShader.h"
+ #include "RenderQueue.h"
+ 
++// the scene hook's benchmark: the commands queued, by RQCommand
++unsigned long long gBenchCommands[64];
++
+ void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
+                    void *indexOffset) {
+   withShader->Select();
+diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
+index 195421ae4..2631f664d 100644
+--- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
++++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
+@@ -172,6 +172,8 @@ struct RenderQueue {
+     Reserve(RQ_FREE_AFTER_APPLY);
+   }
+   void QueueCommand(RQCommand cmd) {
++    extern unsigned long long gBenchCommands[64]; // scene hook's benchmark
++    gBenchCommands[(unsigned)cmd & 63]++;
+     curQueueingCommand = cmd;
+     *(RQCommand *)mainWorkPointer = cmd;
+     mainWorkPointer += sizeof(RQCommand);
 diff --git a/port/linux/stubs/audio_null.cpp b/port/linux/stubs/audio_null.cpp
 index 865cf3107..cacb031d5 100644
 --- a/port/linux/stubs/audio_null.cpp
@@ -76,19 +103,21 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index d8d218741..c376c7be2 100644
+index d8d218741..bec10b46b 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
-@@ -115,6 +115,8 @@
+@@ -115,7 +115,10 @@
  #include "ropes.h"
  #include "user.h"
  #include "zones.h"
 +#include <stdio.h> // the scene hook's
 +#include <stdlib.h>
  #include <string.h>
++#include <time.h>
  #include <vector>
  
-@@ -497,6 +499,22 @@ void CGame::InitialiseWhenRestarting() {
+ #include "../Renderer/StencilShadows.h"
+@@ -497,6 +500,22 @@ void CGame::InitialiseWhenRestarting() {
  
      if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
        CTrain::InitTrains();
@@ -111,7 +140,7 @@ index d8d218741..c376c7be2 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -536,6 +554,47 @@ void CGame::InitialiseWhenRestarting() {
+@@ -536,6 +555,48 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -120,6 +149,7 @@ index d8d218741..c376c7be2 100644
 +#include "../Control/commands.h"
 +#include "../SaveLoad/pcsave.h"
 +#include "Stats.h"
++#include "Wanted.h"
 +#include <stdio.h>
 +#include <stdlib.h>
 +#include <windows.h> // GetTickCount, for the frame rate
@@ -159,7 +189,7 @@ index d8d218741..c376c7be2 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -551,6 +610,13 @@ void CGame::Process() {
+@@ -551,6 +612,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -173,7 +203,7 @@ index d8d218741..c376c7be2 100644
  
    CCutsceneMgr::Update();
  
-@@ -600,6 +666,8 @@ void CGame::Process() {
+@@ -600,6 +668,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -182,7 +212,7 @@ index d8d218741..c376c7be2 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -707,6 +775,561 @@ void CGame::Process() {
+@@ -707,6 +777,683 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -501,9 +531,19 @@ index d8d218741..c376c7be2 100644
 +    }
 +    CClock::SetGameClock((uint8)v[6], (uint8)v[7], 0);
 +    CWeather::ForceWeatherNow((Int16)v[8]);
-+    CPopulation::PedDensityMultiplier = 0.0f;
++    // $GTASA_SCENE_TRAFFIC (tools/bench): the streets' peds and cars kept, at
++    // the game's own densities, for the benchmark's busy scenes
++    static int traffic = getenv("GTASA_SCENE_TRAFFIC") ? 1 : 0;
++    if (!traffic) {
++      CPopulation::PedDensityMultiplier = 0.0f;
++      CCarCtrl::CarDensityMultiplier = 0.0f;
++    }
 +    CWorld::Players[0].Score = CWorld::Players[0].DisplayScore = 4464;
-+    CCarCtrl::CarDensityMultiplier = 0.0f;
++    // no wanted level (tools/bench): a new game's player in San Fierro or Las
++    // Venturas, still locked, gets four stars, and the police killed him in
++    // the measured part (the hospital far away, the scene's models unloaded)
++    CWanted::SetMaximumWantedLevel(0);
++    FindPlayerWanted()->CheatWantedLevel(0);
 +    FrontEndMenuManager.m_PrefsFrameLimiter = false; // for the frame rate
 +    // $GTASA_SCENE_FPS: the real frame rate held at most this from applied, by
 +    // waiting here (another machine's rate on a fast one: the rain's haze and
@@ -557,9 +597,23 @@ index d8d218741..c376c7be2 100644
 +    // down to the frame it was grabbed at (#4791: grove-hud's radar was missing
 +    // in the slower builds and drawn in the faster ones)
 +    CHud::m_ItemToFlash = -1;
-+    TheCamera.SetCamPositionForFixedMode(CVector(v[0], v[1], v[2]),
++    // $GTASA_SCENE_MOVE "vx vy vz" (tools/bench): the camera and where it
++    // looks moved at that many m/s of game time from applied (a fly-over),
++    // the player with it so the world streams around it; the same path at
++    // every frame rate
++    CVector move(0.0f, 0.0f, 0.0f);
++    if (const char *moveText = getenv("GTASA_SCENE_MOVE")) {
++      float mv[3] = {0, 0, 0};
++      if (sscanf(moveText, "%f %f %f", &mv[0], &mv[1], &mv[2]) == 3) {
++        float secs = (CTimer::m_snTimeInMilliseconds - appliedTime) / 1000.0f;
++        move = CVector(mv[0], mv[1], mv[2]) * secs;
++        FindPlayerPed()->Teleport(
++            CVector(v[9], v[10], v[11]) + CVector(move.x, move.y, 0.0f), false);
++      }
++    }
++    TheCamera.SetCamPositionForFixedMode(CVector(v[0], v[1], v[2]) + move,
 +                                         CVector(0.0f, 0.0f, 0.0f));
-+    TheCamera.TakeControlNoEntity(CVector(v[3], v[4], v[5]),
++    TheCamera.TakeControlNoEntity(CVector(v[3], v[4], v[5]) + move,
 +                                  CCamera::TRANS_JUMP_CUT, 1);
 +    static int frames = -1;
 +    if (frames < 0) {
@@ -674,6 +728,104 @@ index d8d218741..c376c7be2 100644
 +              TheCamera.GetPosition().x, TheCamera.GetPosition().y,
 +              TheCamera.GetPosition().z);
 +    }
++    // $GTASA_SCENE_SHOT_AT (tools/bench.py shots): that many frames after
++    // ready, the last frame drawn (RwGrabScreen: the back buffer, read through
++    // the camera raster in the frame's order, so the same frame in every
++    // build) into $GTASA_SCENE_SHOT_PATH, and "shot done" in the ready file 30
++    // frames later
++    if (const char *shotAt = getenv("GTASA_SCENE_SHOT_AT")) {
++      int at = readyAt >= 0 ? (int)CTimer::m_FrameCounter - readyAt : -1;
++      if (at == atoi(shotAt) && getenv("GTASA_SCENE_SHOT_PATH"))
++        RwGrabScreen(Scene.camera, (RwChar *)getenv("GTASA_SCENE_SHOT_PATH"));
++      if (at == atoi(shotAt) + 30) {
++        const char *ready = getenv("GTASA_SCENE_READY");
++        FILE *file = ready ? fopen(ready, "w") : NULL;
++        if (file) {
++          fprintf(file, "shot done %d\n", (int)CTimer::m_FrameCounter);
++          fclose(file);
++        }
++      }
++    }
++    // $GTASA_SCENE_BENCH (tools/bench): from ready, a line a frame for
++    // $GTASA_SCENE_BENCH_FRAMES frames (default 2000), or $GTASA_SCENE_BENCH_MS
++    // ms of game time, into that file: the frame's wall time and its phases
++    // (Main.cpp's Idle stamps of the last frame), the main thread's CPU time,
++    // its waits on the render queue and the CD stream, and the commands queued;
++    // then "bench done" in $GTASA_SCENE_READY
++#if defined(PLATFORM_LINUX)
++    if (const char *benchPath = getenv("GTASA_SCENE_BENCH")) {
++      extern unsigned long long portRateQueueWait, portRateCdWait,
++          portRateCdBytes;
++      extern unsigned portRateCdReads;
++      extern unsigned long long gBenchStamp[8];
++      extern unsigned long long gBenchCommands[64];
++      static FILE *bench = NULL;
++      static int benchLeft = -1, benchMs;
++      static uint32 benchStartMs;
++      static unsigned long long lastStart, lastStamp1, lastCpu, lastQueue,
++          lastCd, lastCdBytes, lastCommands[64];
++      static unsigned lastCdReads;
++      if (readyAt >= 0 && benchLeft == -1) {
++        const char *f = getenv("GTASA_SCENE_BENCH_FRAMES");
++        const char *m = getenv("GTASA_SCENE_BENCH_MS");
++        benchLeft = f ? atoi(f) : m ? 1000000000 : 2000;
++        benchMs = m ? atoi(m) : 0;
++        benchStartMs = CTimer::m_snTimeInMilliseconds;
++        bench = fopen(benchPath, "w");
++        if (bench)
++          fprintf(bench, "# frame wall_ms timer_ms process_ms audio_ms "
++                         "prerender_ms scene_ms other_ms present_ms loop_ms "
++                         "cpu_ms queuewait_ms cdwait_ms cdreads cdkb "
++                         "vehicles peds commands[64]\n");
++      }
++      struct timespec cpuNow;
++      clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpuNow);
++      unsigned long long cpu = cpuNow.tv_sec * 1000000000ull + cpuNow.tv_nsec;
++      unsigned long long *t = gBenchStamp;
++      if (bench && benchLeft > 0 && lastStart) {
++        // the last frame: stamps 0 and 1 kept from its hook (this frame's
++        // have replaced them), 2 to 7 still its own; its length to this
++        // frame's stamp 0 (the main loop's limit and messages after 7)
++        unsigned long long s0 = lastStart, s1 = lastStamp1;
++        fprintf(bench,
++                "%d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f "
++                "%.3f %u %.0f %d %d",
++                (int)CTimer::m_FrameCounter - 1, (t[0] - s0) / 1e6,
++                (s1 - s0) / 1e6, (t[2] - s1) / 1e6, (t[3] - t[2]) / 1e6,
++                (t[4] - t[3]) / 1e6, (t[5] - t[4]) / 1e6, (t[6] - t[5]) / 1e6,
++                (t[7] - t[6]) / 1e6, (t[0] - t[7]) / 1e6, (cpu - lastCpu) / 1e6,
++                (portRateQueueWait - lastQueue) / 1e6,
++                (portRateCdWait - lastCd) / 1e6, portRateCdReads - lastCdReads,
++                (portRateCdBytes - lastCdBytes) / 1024.0,
++                (int)(CCarCtrl::NumRandomCars + CCarCtrl::NumParkedCars),
++                (int)CPopulation::ms_nTotalPeds);
++        for (int i = 0; i < 64; i++)
++          fprintf(bench, " %llu", gBenchCommands[i] - lastCommands[i]);
++        fprintf(bench, "\n");
++        if (--benchLeft == 0 ||
++            (benchMs > 0 && CTimer::m_snTimeInMilliseconds - benchStartMs >=
++                                (uint32)benchMs)) {
++          benchLeft = 0;
++          fclose(bench);
++          bench = NULL;
++          const char *ready = getenv("GTASA_SCENE_READY");
++          FILE *file = ready ? fopen(ready, "w") : NULL;
++          if (file) {
++            fprintf(file, "bench done %d\n", (int)CTimer::m_FrameCounter);
++            fclose(file);
++          }
++        }
++      }
++      lastStart = t[0];
++      lastStamp1 = t[1];
++      lastCpu = cpu;
++      lastQueue = portRateQueueWait;
++      lastCd = portRateCdWait;
++      lastCdReads = portRateCdReads;
++      lastCdBytes = portRateCdBytes;
++      memcpy(lastCommands, gBenchCommands, sizeof(lastCommands));
++    }
++#endif
 +    // $GTASA_SCENE_MODES "WxH,WxH,...": resolution changes in play after ready,
 +    // each as the menu's resolution entry makes it (Frontend_PC.cpp:
 +    // m_PrefsResolution, CSettings__SetCurrentVideoMode,
@@ -770,6 +922,97 @@ index fccae18e8..cb85c4872 100644
    if (m_bForceProcLevel)
      m_eProcLevel = m_eProcLevelToForce;
  }
+diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
+index 4a38600e3..eb7dfb496 100644
+--- a/src/Game/Core/Main.cpp
++++ b/src/Game/Core/Main.cpp
+@@ -1058,7 +1058,19 @@ void FrontendIdle() {
+   DoRWStuffEndOfFrame();
+ }
+ 
++// ---- scene hook's benchmark (port/linux/tools/scene-hook.patch): the
++// phases' times of Idle's last frame, CLOCK_MONOTONIC ns, read by
++// CGame::Process's hook ($GTASA_SCENE_BENCH) ----
++#if defined(PLATFORM_LINUX)
++unsigned long long PortNanoseconds();
++unsigned long long gBenchStamp[8];
++#define BENCH_STAMP(i) (gBenchStamp[i] = PortNanoseconds())
++#else
++#define BENCH_STAMP(i) ((void)0)
++#endif
++
+ void Idle(void *param) {
++  BENCH_STAMP(0);
+   // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
+   // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
+   // a clock, so PC's test below compares it with the previous frame's length:
+@@ -1078,11 +1090,14 @@ void Idle(void *param) {
+ 
+   CPointLights::InitForFrame();
+ 
++  BENCH_STAMP(1);
+   CGame::Process();
++  BENCH_STAMP(2);
+ 
+   AudioEngine.Service();
+ 
+   SetLightsWithTimeOfDayColour(Scene.world);
++  BENCH_STAMP(3);
+ 
+   if (param == nullptr)
+     return;
+@@ -1107,6 +1122,7 @@ void Idle(void *param) {
+     g_realTimeShadowMan.Update();
+ 
+     CMirrors::BeforeMainRender();
++    BENCH_STAMP(4);
+ 
+     // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
+     // its clear to the motion blur at the setting's scale times the screen's
+@@ -1163,6 +1179,7 @@ void Idle(void *param) {
+       PortRenderScaleEndScene();
+ 
+     Render2dStuff();
++    BENCH_STAMP(5);
+   } else {
+     // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
+     // screen drawn at the scene's size
+@@ -1198,7 +1215,9 @@ void Idle(void *param) {
+   Render2dStuffAfterFade();
+   CCredits::Render();
+ 
++  BENCH_STAMP(6);
+   DoRWStuffEndOfFrame();
++  BENCH_STAMP(7);
+ }
+ 
+ void DiscordPresenceProcess(); // port/linux/platform/discord_presence.cpp's:
+diff --git a/src/Game/Core/Timer.cpp b/src/Game/Core/Timer.cpp
+index 43454ff15..dd8bad45d 100644
+--- a/src/Game/Core/Timer.cpp
++++ b/src/Game/Core/Timer.cpp
+@@ -2,6 +2,7 @@
+ #include "../Maths/Maths.h"
+ #include "../Renderer/specialfx.h"
+ #include "../skeleton/skeleton.h"
++#include <stdlib.h>
+ #include <windows.h>
+ 
+ // The numbers left bare in this file (#4452) are the milliseconds a second (the
+@@ -122,6 +123,13 @@ void CTimer::Update() {
+   m_snPreviousTimeInMillisecondsNonClipped = m_snTimeInMillisecondsNonClipped;
+ 
+   uint64 time = timerDef.GetTime();
++  // scene hook (tools/bench.py shots): $GTASA_SCENE_STEP_MS, every frame that
++  // many milliseconds of the game's clock whatever the real time, so two
++  // builds reach the same state at the same frame
++  static double stepMs =
++      getenv("GTASA_SCENE_STEP_MS") ? atof(getenv("GTASA_SCENE_STEP_MS")) : 0.0;
++  if (stepMs > 0.0 && oldTimerValue != 0)
++    time = oldTimerValue + (uint64)(stepMs * timerDef.millisecondRatio);
+ 
+   // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
+   // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
 index 6a1052e6e..4c7466aa9 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
@@ -937,7 +1180,7 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 84ea02534..95f6937fc 100644
+index 5f29f0cb9..6600acb6b 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -472,6 +472,16 @@ char *InitUserDirectories() {
@@ -982,7 +1225,7 @@ index 84ea02534..95f6937fc 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4642,6 +4661,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4653,6 +4672,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
