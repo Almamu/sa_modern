@@ -103,7 +103,7 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index d8d218741..a79c40881 100644
+index d8d218741..bec10b46b 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
 @@ -115,7 +115,10 @@
@@ -212,7 +212,7 @@ index d8d218741..a79c40881 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -707,6 +777,685 @@ void CGame::Process() {
+@@ -707,6 +777,683 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -728,16 +728,15 @@ index d8d218741..a79c40881 100644
 +              TheCamera.GetPosition().x, TheCamera.GetPosition().y,
 +              TheCamera.GetPosition().z);
 +    }
-+    // $GTASA_SCENE_SHOT_AT (tools/bench.py shots): the frame grabbed that many
-+    // frames after ready into $GTASA_SCENE_SHOT_PATH (the window's screenshot),
-+    // and "shot done" in the ready file 30 frames later
-+#if defined(PLATFORM_LINUX)
++    // $GTASA_SCENE_SHOT_AT (tools/bench.py shots): that many frames after
++    // ready, the last frame drawn (RwGrabScreen: the back buffer, read through
++    // the camera raster in the frame's order, so the same frame in every
++    // build) into $GTASA_SCENE_SHOT_PATH, and "shot done" in the ready file 30
++    // frames later
 +    if (const char *shotAt = getenv("GTASA_SCENE_SHOT_AT")) {
-+      extern void RequestScreenshot(const char *path) __attribute__((weak));
 +      int at = readyAt >= 0 ? (int)CTimer::m_FrameCounter - readyAt : -1;
-+      if (at == atoi(shotAt) && RequestScreenshot &&
-+          getenv("GTASA_SCENE_SHOT_PATH"))
-+        RequestScreenshot(getenv("GTASA_SCENE_SHOT_PATH"));
++      if (at == atoi(shotAt) && getenv("GTASA_SCENE_SHOT_PATH"))
++        RwGrabScreen(Scene.camera, (RwChar *)getenv("GTASA_SCENE_SHOT_PATH"));
 +      if (at == atoi(shotAt) + 30) {
 +        const char *ready = getenv("GTASA_SCENE_READY");
 +        FILE *file = ready ? fopen(ready, "w") : NULL;
@@ -747,7 +746,6 @@ index d8d218741..a79c40881 100644
 +        }
 +      }
 +    }
-+#endif
 +    // $GTASA_SCENE_BENCH (tools/bench): from ready, a line a frame for
 +    // $GTASA_SCENE_BENCH_FRAMES frames (default 2000), or $GTASA_SCENE_BENCH_MS
 +    // ms of game time, into that file: the frame's wall time and its phases

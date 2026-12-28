@@ -215,7 +215,7 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
         # hook's repeatable switch, no traffic, no address randomisation (setarch -R below)
         env.update(GTASA_SCENE=scene_spec(scene), GTASA_SCENE_READY=ready, GTASA_SCENE_REPEATABLE="1",
                    GTASA_SCENE_STEP_MS=str(SHOT_STEP_MS), GTASA_SCENE_SHOT_AT=str(SHOT_AT),
-                   GTASA_SCENE_SHOT_PATH=os.path.join(run_dir, "shot.ppm"))
+                   GTASA_SCENE_SHOT_PATH=os.path.join(run_dir, "shot.bmp"))
     else:
         env.update(GTASA_SCENE=scene_spec(scene), GTASA_SCENE_READY=ready, GTASA_SCENE_BENCH=frames,
                    GTASA_SCENE_BENCH_MS=str(int(args.secs * 1000)), GTASA_PORT_RATE="1")
@@ -292,7 +292,7 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
         if shot:
             while g.poll() is None and time.time() - t0 < args.timeout:
                 if os.path.exists(ready) and open(ready).read().startswith("shot done"):
-                    result["ok"] = os.path.exists(os.path.join(run_dir, "shot.ppm"))
+                    result["ok"] = os.path.exists(os.path.join(run_dir, "shot.bmp"))
                     break
                 time.sleep(0.25)
             if not result["ok"]:
@@ -466,7 +466,7 @@ SHOT_AT = 60
 
 
 def shots(args):
-    """each scene once with the same game state at the same frame (shot.ppm), for comparing builds' output"""
+    """each scene once with the same game state at the same frame (shot.bmp), for comparing builds' output"""
     args.bin = os.path.abspath(args.bin)
     args.data = os.path.abspath(args.data)
     args.cold_cache, args.perf = True, False
@@ -486,8 +486,8 @@ def compare(args):
     """the shots of two builds compared: the pixels that differ, and a picture of the difference (x8)"""
     worst = 0
     for name in sorted(os.listdir(args.a)):
-        a = os.path.join(args.a, name, "shot.ppm")
-        b = os.path.join(args.b, name, "shot.ppm")
+        a = os.path.join(args.a, name, "shot.bmp")
+        b = os.path.join(args.b, name, "shot.bmp")
         if not (os.path.exists(a) and os.path.exists(b)):
             continue
         r = subprocess.run(["magick", "compare", "-metric", "AE", a, b, os.path.join(args.b, name, "diff.png")],
