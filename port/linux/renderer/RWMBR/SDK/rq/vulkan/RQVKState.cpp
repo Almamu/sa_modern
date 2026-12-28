@@ -1079,9 +1079,24 @@ void WarmStop() {
                 warm.count, warmJobsQueued, warm.ns / 1e6);
 }
 
+bool vertexBindingsValid;
+
+// PC (perf1): the descriptors PrepareDraw pushed last in the command buffer:
+// a draw whose uniforms and textures are the same pushes nothing
+struct PushedDescriptors {
+  bool valid;
+  bool hasUniforms;
+  unsigned samplerMask;
+  VkDescriptorBufferInfo uniforms;
+  VkDescriptorImageInfo images[3];
+};
+PushedDescriptors pushed;
+
 void InvalidateState() {
   dynamicDirty = true;
   boundPipeline = VK_NULL_HANDLE;
+  vertexBindingsValid = false;
+  pushed.valid = false;
 }
 
 // PC (#5785): the keys of draws left out until their pipelines are made (noted
@@ -1240,9 +1255,32 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology,
     write.pImageInfo = &images[slot];
     writes[numWrites++] = write;
   }
-  if (numWrites)
+  // PC (perf1): pushed only when they differ from the last push (push
+  // descriptors stay bound across draws and pipelines of the one layout until
+  // InvalidateState, after the passes that push their own)
+  bool hasUniforms = !shader->block.empty();
+  bool same = pushed.valid && pushed.hasUniforms == hasUniforms &&
+              pushed.samplerMask == (shader->samplerMask & 7u);
+  if (same && hasUniforms)
+    same = pushed.uniforms.buffer == uniforms.buffer &&
+           pushed.uniforms.offset == uniforms.offset &&
+           pushed.uniforms.range == uniforms.range;
+  for (unsigned slot = 0; same && slot < 3; slot++)
+    if (shader->samplerMask & (1u << slot))
+      same = pushed.images[slot].sampler == images[slot].sampler &&
+             pushed.images[slot].imageView == images[slot].imageView &&
+             pushed.images[slot].imageLayout == images[slot].imageLayout;
+  if (numWrites && !same) {
     cmdPushDescriptorSet(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout,
                          0, numWrites, writes);
+    pushed.valid = true;
+    pushed.hasUniforms = hasUniforms;
+    pushed.samplerMask = shader->samplerMask & 7u;
+    pushed.uniforms = uniforms;
+    for (unsigned slot = 0; slot < 3; slot++)
+      if (shader->samplerMask & (1u << slot))
+        pushed.images[slot] = images[slot];
+  }
   return true;
 }
 
