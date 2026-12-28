@@ -487,6 +487,7 @@ void MTLRQShader::SetVectorConstant(RQShaderVectorConstantID which,
       memcmp(binding.value, val, numVals * sizeof(float)) != 0) {
     memcpy(binding.value, val, numVals * sizeof(float));
     binding.isDirty = true;
+    anyDirty |= vectorOffsets[which] != -1;
   }
   binding.numVals = numVals;
 }
@@ -497,6 +498,7 @@ void MTLRQShader::SetMatrixConstant(RQShaderMatrixConstantID which,
   if (memcmp(binding.value, val, sizeof(binding.value)) != 0) {
     memcpy(binding.value, val, sizeof(binding.value));
     binding.isDirty = true;
+    anyDirty |= matrixOffsets[which] != -1;
   }
 }
 
@@ -505,8 +507,14 @@ void MTLRQShader::SetColorAttribute(const float *val) {
   colorAttributeDirty = true;
 }
 
+// PC (perf1): the shader of the last rqSelectShader queued (the main
+// thread's): a select of it again with nothing of it changed is left out, as
+// RQVKShader.cpp's (which says why); a delete forgets it
+static MTLRQShader *lastQueued;
+
 void MTLRQShader::SetBonesConstant(int boneCount, const float *val) {
   renderQueue->PrepareFor(boneCount * 4 * sizeof(float) + 64);
+  lastQueued = this;
   renderQueue->QueueCommand(rqSelectShader);
   {
     const RQShader *send = this;
@@ -526,6 +534,9 @@ void MTLRQShader::SetBonesConstant(int boneCount, const float *val) {
 }
 
 void MTLRQShader::Select() {
+  if (lastQueued == this && !anyDirty && !colorAttributeDirty)
+    return;
+  lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
   {
@@ -555,6 +566,7 @@ void MTLRQShader::Select() {
     renderQueue->QueueDataAligned(binding.value, sizeof(binding.value));
     binding.isDirty = false;
   }
+  anyDirty = false; // what's left dirty the shader hasn't: never sent
   if (colorAttributeDirty) {
     const unsigned int send = RQCT_Attribute, index = 0;
     renderQueue->QueueData(&send, sizeof(send));
@@ -595,6 +607,8 @@ RQShader *RQCreateShader(const char *pSource, const char *vSource,
 }
 
 void RQDeleteShader(RQShader *toDelete) {
+  if (lastQueued == toDelete)
+    lastQueued = NULL;
   renderQueue->QueueCommand(rqDeleteShader);
   {
     const RQShader *send = toDelete;

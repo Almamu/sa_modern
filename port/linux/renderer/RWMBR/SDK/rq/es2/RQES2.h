@@ -171,6 +171,9 @@ public:
   GLuint fullProgram;
   GLuint flags;
   static ES2Shader *activeShader;
+  // PC (perf1): a binding the program has (or may have) was made dirty since
+  // the last select queued (Select, as VKShader's)
+  bool anyDirty = true;
 
   bool CheckCompile(GLuint shader, GLuint shaderType, const char *source);
   void InitializeAfterCompile();

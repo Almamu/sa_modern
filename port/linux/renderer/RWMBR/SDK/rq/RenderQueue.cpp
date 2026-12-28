@@ -103,6 +103,7 @@ RenderQueue::RenderQueue() : multiThread(true) {
   mainPointer = queueStart;
   mainWorkPointer = queueStart;
   releasePointer = queueStart;
+  knownRelease = queueStart;
   pinnedVertex = nullptr;
   pinnedIndex = nullptr;
   spaceWanted = false;
@@ -244,6 +245,7 @@ void RenderQueue::ReserveSlow(unsigned int size) {
   }
   while (true) {
     char *release = __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE);
+    knownRelease = release; // PC (perf1): Reserve's copy, current
     char *at = mainWorkPointer;
     if (RoomAt(at, size, release, false))
       return;
@@ -285,6 +287,9 @@ void RenderQueue::Flush() {
     __atomic_store_n(&flushQueue, true, __ATOMIC_SEQ_CST);
     PortRenderQueueWake();
     OS_SemaphoreWait(GraphicsFlushSemaphore);
+    // PC (perf1): the queue's thread started the queue over (Reset), so
+    // Reserve's copy of releasePointer, from before, is behind the ring's start
+    knownRelease = __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE);
     if (rateTrace) {
       unsigned long long waited = RQ_Nanoseconds() - start;
       rateFlushes++;
@@ -292,8 +297,10 @@ void RenderQueue::Flush() {
       portRateQueueFlushes++;
       portRateQueueWait += waited;
     }
-  } else
+  } else {
     Reset();
+    knownRelease = releasePointer;
+  }
 }
 
 void RenderQueue::Finish() {
