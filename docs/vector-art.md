@@ -78,11 +78,13 @@ Saves aren't touched.
 
 ## Licences
 
-- `vector/map/sa-map.svg` is hdmap's vector trace (#5977) of a high-resolution map image of the whole state
-  (`gtasamap.png`, 6144 px; 6387 filled outlines, hdmap's optimised file `gtasamap-opt.svg`; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
-  layer order; only its hidden reference layer (a link to that image) is left out. The game draws it as it is: no
-  recolouring or post-processing of its own (the radar and the frontend map draw it as they drew PC's tiles, with
-  their own overlays, such as the frontend map's shading of the zones not yet visited).
+- `vector/map/sa-map.svg`: the map is a vectorized trace (hdmap1, #5977) of a higher-resolution render of San
+  Andreas' radar map from a fan mod whose author we haven't been able to identify. If it's yours, please open an issue
+  so we can credit you properly. The render (`gtasamap.png`, 6144 px) isn't shipped; the trace (6387 filled outlines,
+  hdmap's optimised `gtasamap-opt.svg`) ships as it is, with its own 14 colours, shapes and layer order, less its
+  hidden reference layer (a link to the render). The game draws it with no recolouring or post-processing of its own
+  (the radar and the frontend map draw it as they drew PC's tiles, with their own overlays, such as the frontend map's
+  shading of the zones not yet visited).
 - The icons were drawn for sa_modern (#5977, icons v10) after the game's own art, PC's and Android's, which isn't
   shipped.
 - lunasvg and plutovg are MIT (`licences/lunasvg-LICENSE.txt`, `licences/plutovg-LICENSE.txt`); plutovg's rasteriser

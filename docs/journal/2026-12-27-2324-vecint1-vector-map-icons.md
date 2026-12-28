@@ -37,8 +37,8 @@ no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre 
   out (those hold PC's and Android's bitmaps, and the map's links the game's radar tiles); a copy in the user folder's
   `vector/` wins, so the user's hand-edited map needs no rebuild.
 - Licences: hdmap's trace isn't derived from OpenSanAndreasMap, so no CC BY-SA file ships (it did while the styler's
-  map was the candidate); the source image's credit is to come from the user (a placeholder in the docs and release
-  notes). lunasvg's, plutovg's and plutovg's FreeType licence files ship; release.yml's archive check lists them.
+  map was the candidate). The render it traces comes from a fan mod whose author is unknown (the user, 2026-12-28):
+  the docs and the release notes say so and ask the author to open an issue to be credited. lunasvg's, plutovg's and plutovg's FreeType licence files ship; release.yml's archive check lists them.
 
 **Done:**
 - `thirdparty/lunasvg-3.5.0` (`tools/vendor-thirdparty.py` checks it), CMake's `gtasa_lunasvg`,
