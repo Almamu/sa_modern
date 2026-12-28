@@ -20,7 +20,9 @@ no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre 
   rebuilt without road spikes: 9.0 MB, 6387 paths): parse 92 ms; the base level (one 1514 px render of the whole map,
   cut into tiles) 305 ms; the whole map at 1024 px 194 ms; a tile at 256, 512 and 1024 px 19.8, 24.2 and 37.0 ms on
   average (worst 27.2, 39.7, 76.8). Its first build (2.4 MB): 255 ms base, 7.3-15.0 ms a tile; the styler's map: 77 ms
-  base, 11.5-20.2 ms a tile. All of it on the worker thread, with the nearest level drawn meanwhile: the frontend map at
+  base, 11.5-20.2 ms a tile. The file shipped in the end is hdmap's optimised one (`gtasamap-opt.svg`, 5.7 MB, the
+  same 6387 paths; its render at 2048 px differs from v2's by 0.06% RMSE): parse 65 ms, base 283 ms, whole map 191 ms,
+  tiles 20.0, 20.8 and 31.8 ms on average (worst 36.6, 37.2, 80.9). All of it on the worker thread, with the nearest level drawn meanwhile: the frontend map at
   its closest zoom (about 20 tiles) is sharp within a second. One worker was kept; a second (its own document, 92 ms
   and the memory of another parse) could halve that if the user finds it slow. The user's edits show at the next start
   without a cache to invalidate.

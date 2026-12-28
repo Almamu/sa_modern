@@ -52,8 +52,8 @@ which would take the last). lunasvg has no filters (blurs, drop shadows), no tex
     shipped map);
   - the **whole map** at 1024 x 1024, for the menu's small map;
   - then the **detail tiles** asked for, latest first: a tile drawn larger than 160 pixels on the screen asks for
-    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), 20 to 37 ms each on average with the
-    shipped map (77 ms at worst, a 1024 tile of Los Santos).
+    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), 20 to 32 ms each on average with the
+    shipped map (81 ms at worst, a 1024 tile of Los Santos).
   
   Until a detail tile is there, the tile is drawn from its nearest level there is (another detail size, the base, or
   PC's `radarNN` before the base is ready), so nothing waits. The latest 40 detail tiles drawn are kept (40 MB at 512,
@@ -79,7 +79,7 @@ Saves aren't touched.
 ## Licences
 
 - `vector/map/sa-map.svg` is hdmap's vector trace (#5977) of a high-resolution map image of the whole state
-  (`gtasamap.png`, 6144 px; 6387 filled outlines; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
+  (`gtasamap.png`, 6144 px; 6387 filled outlines, hdmap's optimised file `gtasamap-opt.svg`; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
   layer order; only its hidden reference layer (a link to that image) is left out. The game draws it as it is: no
   recolouring or post-processing of its own (the radar and the frontend map draw it as they drew PC's tiles, with
   their own overlays, such as the frontend map's shading of the zones not yet visited).
