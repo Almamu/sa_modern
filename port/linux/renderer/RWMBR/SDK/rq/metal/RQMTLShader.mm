@@ -505,8 +505,14 @@ void MTLRQShader::SetColorAttribute(const float *val) {
   colorAttributeDirty = true;
 }
 
+// PC (perf1): the shader of the last rqSelectShader queued (the main
+// thread's): a select of it again with nothing of it changed is left out, as
+// RQVKShader.cpp's (which says why); a delete forgets it
+static MTLRQShader *lastQueued;
+
 void MTLRQShader::SetBonesConstant(int boneCount, const float *val) {
   renderQueue->PrepareFor(boneCount * 4 * sizeof(float) + 64);
+  lastQueued = this;
   renderQueue->QueueCommand(rqSelectShader);
   {
     const RQShader *send = this;
@@ -526,6 +532,16 @@ void MTLRQShader::SetBonesConstant(int boneCount, const float *val) {
 }
 
 void MTLRQShader::Select() {
+  if (lastQueued == this) {
+    bool changed = colorAttributeDirty;
+    for (unsigned int i = 0; i < SCV_MAX && !changed; i++)
+      changed = vBindings[i].isDirty && vectorOffsets[i] != -1;
+    for (unsigned int i = 0; i < SCM_MAX && !changed; i++)
+      changed = mBindings[i].isDirty && matrixOffsets[i] != -1;
+    if (!changed)
+      return;
+  }
+  lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
   {
@@ -595,6 +611,8 @@ RQShader *RQCreateShader(const char *pSource, const char *vSource,
 }
 
 void RQDeleteShader(RQShader *toDelete) {
+  if (lastQueued == toDelete)
+    lastQueued = NULL;
   renderQueue->QueueCommand(rqDeleteShader);
   {
     const RQShader *send = toDelete;

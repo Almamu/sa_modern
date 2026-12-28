@@ -433,8 +433,14 @@ void ES2Shader::SetMatrixConstant(RQShaderMatrixConstantID id,
   mBindings[id].Set((const RQMatrix *)val);
 }
 
+// PC (perf1): the shader of the last rqSelectShader queued (the main
+// thread's): a select of it again with nothing of it changed is left out, as
+// RQVKShader.cpp's (which says why); a delete forgets it
+static ES2Shader *lastQueued;
+
 void ES2Shader::SetBonesConstant(int boneCount, const float *val) {
   renderQueue->PrepareFor(boneCount * 4 * sizeof(float) + 64);
+  lastQueued = this;
   renderQueue->QueueCommand(rqSelectShader);
   {
     const RQShader *send = this;
@@ -462,6 +468,17 @@ void ES2Shader::SetActive() {
 }
 
 void ES2Shader::Select() {
+  if (lastQueued == this) {
+    // what Apply below would queue: a dirty binding the program has
+    bool changed = aBindings[0].isDirty;
+    for (unsigned int i = 0; i < SCV_MAX && !changed; i++)
+      changed = vBindings[i].isDirty && vBindings[i].uniformID != -1;
+    for (unsigned int i = 0; i < SCM_MAX && !changed; i++)
+      changed = mBindings[i].isDirty && mBindings[i].uniformID != -1;
+    if (!changed)
+      return;
+  }
+  lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
   {
@@ -510,6 +527,8 @@ RQShader *RQCreateShader(const char *pSource, const char *vSource,
 }
 
 void RQDeleteShader(RQShader *toDelete) {
+  if (lastQueued == toDelete)
+    lastQueued = nullptr;
   renderQueue->QueueCommand(rqDeleteShader);
   {
     const RQShader *send = toDelete;
