@@ -689,6 +689,42 @@ static void WaitForFrameLimit() {
   next += period;
 }
 
+// The menus' frame limit (#6000, not PC's; osw_linux.cpp's says why): the
+// main menu and the pause menu at 120 fps at most where the player's limit is
+// higher or off, by Sleep alone (no spin), without changing the flip or play's
+// frames
+#define MENU_FRAME_LIMIT 120
+
+static void WaitForMenuFrameLimit() {
+  static LARGE_INTEGER frequency;
+  static LONGLONG next;
+  LARGE_INTEGER now;
+  int32 limit = FrameLimitInUse();
+
+  if (!FrontEndMenuManager.m_bMenuActive ||
+      (limit > 0 && limit <= MENU_FRAME_LIMIT)) {
+    next = 0;
+    return;
+  }
+  if (frequency.QuadPart == 0) {
+    QueryPerformanceFrequency(&frequency);
+    // Sleep to the millisecond, not the scheduler's 15.6 ms. Left on, as
+    // WaitForFrameLimit leaves its own: since Windows 10 2004 the resolution
+    // is the process's alone, and the game sleeps or waits every frame anyway
+    timeBeginPeriod(1);
+  }
+  LONGLONG period = frequency.QuadPart / MENU_FRAME_LIMIT;
+  QueryPerformanceCounter(&now);
+  if (next == 0 || now.QuadPart - next > period)
+    next = now.QuadPart;
+  else if (next > now.QuadPart) {
+    LONGLONG ms = (next - now.QuadPart) * 1000 / frequency.QuadPart;
+    if (ms > 0)
+      Sleep((DWORD)ms);
+  }
+  next += period;
+}
+
 // The port renderers' flag for a present that doesn't tear and doesn't wait for
 // the refresh, given with rwRASTERFLIPWAITVSYNC (the ports' platform.h has it):
 // Vulkan's MAILBOX where the driver has it. RenderWare's D3D9 driver doesn't
@@ -4650,6 +4686,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           GetWindowPlacement((HWND)PSGLOBAL(hWnd), &placement);
 
           if (placement.showCmd != SW_SHOWMINIMIZED) {
+            WaitForMenuFrameLimit(); // #6000
             RsEventHandler(rsFRONTENDIDLE, NULL);
           }
 
@@ -4683,6 +4720,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           if (bRWInitialised) // the frame limit (#4932)
           {
             WaitForFrameLimit();
+            WaitForMenuFrameLimit(); // the pause menu's (#6000)
             RsEventHandler(rsIDLE, (void *)TRUE);
             // SilentPatch's fix: the cursor held in the window, but free in the
             // menu, which has its own

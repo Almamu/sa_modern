@@ -24,6 +24,7 @@
 #include <rwcore.h>
 #include <rwplcore.h>
 
+#include <errno.h>
 #include <execinfo.h>
 #include <math.h>
 #include <pthread.h>
@@ -327,6 +328,39 @@ static void WaitForFrameLimit() {
       break;
     if (left >= 2000000)
       usleep((useconds_t)((left - 1000000) / 1000));
+  }
+  next += period;
+}
+
+// The menus' frame limit (#6000, not PC's): the main menu (GS_FRONTEND, which
+// WaitForFrameLimit never held) and the pause menu at 120 fps at most, so a
+// static screen doesn't keep the GPU at full load. The player's own limit
+// stays where it's lower (WaitForFrameLimit keeps it). Only a sleep, never a
+// spin: a menu frame a little late costs nothing. It changes neither the flip
+// (PlayFlipFlags follows FrameLimitInUse alone, so opening the menu never makes
+// Vulkan's swapchain again) nor play's frames: out of the menu it waits for
+// nothing, and its count starts again at the menu's next frame
+#define MENU_FRAME_LIMIT 120
+
+static void WaitForMenuFrameLimit() {
+  static unsigned long long next;
+  int32 limit = FrameLimitInUse();
+
+  if (!FrontEndMenuManager.m_bMenuActive ||
+      (limit > 0 && limit <= MENU_FRAME_LIMIT)) {
+    next = 0;
+    return;
+  }
+  unsigned long long period = 1000000000ull / MENU_FRAME_LIMIT;
+  unsigned long long now = PortNanoseconds();
+  if (next == 0 || (long long)(now - next) > (long long)period)
+    next = now;
+  else if (next > now) {
+    struct timespec wait;
+    wait.tv_sec = (time_t)((next - now) / 1000000000ull);
+    wait.tv_nsec = (long)((next - now) % 1000000000ull);
+    while (nanosleep(&wait, &wait) == -1 && errno == EINTR) {
+    }
   }
   next += period;
 }
@@ -2304,8 +2338,10 @@ int main(int argc, char **argv) {
         CLoadingScreen::DoPCTitleFadeOut();
         break;
       case GS_FRONTEND:
-        if (!windowMinimised)
+        if (!windowMinimised) {
+          WaitForMenuFrameLimit(); // #6000
           RsEventHandler(rsFRONTENDIDLE, nullptr);
+        }
         // a test run (no input): $GTASA_PORT_PLAY leaves the menu at once, as
         // "start game" does. The menu also ends the user pause its opening
         // started (CMenuManager's exit, Frontend.cpp), or the game's timer
@@ -2339,6 +2375,7 @@ int main(int argc, char **argv) {
       case GS_PLAYING_GAME: {
         if (bRWInitialised) { // the frame limit (#4932)
           WaitForFrameLimit();
+          WaitForMenuFrameLimit(); // the pause menu's (#6000)
           RsEventHandler(rsIDLE, (void *)TRUE);
         }
         if (rateTrace)
