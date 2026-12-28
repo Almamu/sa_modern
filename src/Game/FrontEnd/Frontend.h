@@ -878,6 +878,12 @@ bool8 UseMenuStyleTable();
 // again)
 bool8 GetPS2Visuals();
 void SetPS2Visuals(bool8 on);
+// Display > Graphics' Vector Map and Icons (#5977, docs/vector-art.md): not
+// PC's. On, the radar map, the blips, the HUD's sprites, the weapon icons and
+// the radio logos are drawn from SVG files (CVectorArt) in place of PC's
+// textures. Kept in sa.ini ([Display] VectorArt); a change is used at once
+bool8 GetVectorArt();
+void SetVectorArt(bool8 on);
 
 extern CMenuManager FrontEndMenuManager;
 // sa.ini's resolution (#5664) as its number in RenderWare's mode list, -1 for
