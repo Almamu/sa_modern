@@ -422,6 +422,8 @@ void ES2Shader::SetVectorConstant(RQShaderVectorConstantID id, const float *val,
     vBindings[id].Set4((const RQVector *)val);
     break;
   }
+  // PC (perf1): what Select's Apply would send (Select)
+  anyDirty |= vBindings[id].isDirty && vBindings[id].uniformID != -1;
 }
 
 void ES2Shader::SetColorAttribute(const float *val) {
@@ -431,6 +433,7 @@ void ES2Shader::SetColorAttribute(const float *val) {
 void ES2Shader::SetMatrixConstant(RQShaderMatrixConstantID id,
                                   const float *val) {
   mBindings[id].Set((const RQMatrix *)val);
+  anyDirty |= mBindings[id].isDirty && mBindings[id].uniformID != -1;
 }
 
 // PC (perf1): the shader of the last rqSelectShader queued (the main
@@ -468,16 +471,8 @@ void ES2Shader::SetActive() {
 }
 
 void ES2Shader::Select() {
-  if (lastQueued == this) {
-    // what Apply below would queue: a dirty binding the program has
-    bool changed = aBindings[0].isDirty;
-    for (unsigned int i = 0; i < SCV_MAX && !changed; i++)
-      changed = vBindings[i].isDirty && vBindings[i].uniformID != -1;
-    for (unsigned int i = 0; i < SCM_MAX && !changed; i++)
-      changed = mBindings[i].isDirty && mBindings[i].uniformID != -1;
-    if (!changed)
-      return;
-  }
+  if (lastQueued == this && !anyDirty && !aBindings[0].isDirty)
+    return;
   lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
@@ -495,6 +490,7 @@ void ES2Shader::Select() {
   }
   for (unsigned int i = 0; i < 1; i++)
     aBindings[i].Apply(i);
+  anyDirty = false; // what's left dirty the program hasn't: never sent
   {
     const unsigned int send = RQCT_MAX;
     renderQueue->QueueData(&send, sizeof(send));

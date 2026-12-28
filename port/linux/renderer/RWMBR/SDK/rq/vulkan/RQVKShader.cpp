@@ -173,6 +173,7 @@ void VKShader::SetVectorConstant(RQShaderVectorConstantID id, const float *val,
       memcmp(binding.value, val, numVals * sizeof(float)) != 0) {
     memcpy(binding.value, val, numVals * sizeof(float));
     binding.isDirty = true;
+    anyDirty |= vectorOffsets[id] != -1;
   }
   binding.numVals = numVals;
 }
@@ -185,6 +186,7 @@ void VKShader::SetMatrixConstant(RQShaderMatrixConstantID id,
   if (memcmp(binding.value, val, sizeof(binding.value)) != 0) {
     memcpy(binding.value, val, sizeof(binding.value));
     binding.isDirty = true;
+    anyDirty |= matrixOffsets[id] != -1;
   }
 }
 
@@ -222,15 +224,10 @@ void VKShader::SetBonesConstant(int boneCount, const float *val) {
 }
 
 void VKShader::Select() {
-  if (lastQueued == this) {
-    bool changed = colorAttributeDirty;
-    for (unsigned int i = 0; i < SCV_MAX && !changed; i++)
-      changed = vBindings[i].isDirty && vectorOffsets[i] != -1;
-    for (unsigned int i = 0; i < SCM_MAX && !changed; i++)
-      changed = mBindings[i].isDirty && matrixOffsets[i] != -1;
-    if (!changed)
-      return;
-  }
+  // (anyDirty counts a binding whose offset isn't known yet, -2, as the loops
+  // below send it)
+  if (lastQueued == this && !anyDirty && !colorAttributeDirty)
+    return;
   lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
@@ -261,6 +258,8 @@ void VKShader::Select() {
     renderQueue->QueueDataAligned(binding.value, sizeof(binding.value));
     binding.isDirty = false;
   }
+  // what's left dirty is what the shader hasn't (an offset of -1): never sent
+  anyDirty = false;
   if (colorAttributeDirty) {
     const unsigned int send = RQCT_Attribute, index = 0;
     renderQueue->QueueData(&send, sizeof(send));

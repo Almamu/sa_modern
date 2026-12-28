@@ -487,6 +487,7 @@ void MTLRQShader::SetVectorConstant(RQShaderVectorConstantID which,
       memcmp(binding.value, val, numVals * sizeof(float)) != 0) {
     memcpy(binding.value, val, numVals * sizeof(float));
     binding.isDirty = true;
+    anyDirty |= vectorOffsets[which] != -1;
   }
   binding.numVals = numVals;
 }
@@ -497,6 +498,7 @@ void MTLRQShader::SetMatrixConstant(RQShaderMatrixConstantID which,
   if (memcmp(binding.value, val, sizeof(binding.value)) != 0) {
     memcpy(binding.value, val, sizeof(binding.value));
     binding.isDirty = true;
+    anyDirty |= matrixOffsets[which] != -1;
   }
 }
 
@@ -532,15 +534,8 @@ void MTLRQShader::SetBonesConstant(int boneCount, const float *val) {
 }
 
 void MTLRQShader::Select() {
-  if (lastQueued == this) {
-    bool changed = colorAttributeDirty;
-    for (unsigned int i = 0; i < SCV_MAX && !changed; i++)
-      changed = vBindings[i].isDirty && vectorOffsets[i] != -1;
-    for (unsigned int i = 0; i < SCM_MAX && !changed; i++)
-      changed = mBindings[i].isDirty && matrixOffsets[i] != -1;
-    if (!changed)
-      return;
-  }
+  if (lastQueued == this && !anyDirty && !colorAttributeDirty)
+    return;
   lastQueued = this;
   renderQueue->PrepareFor(1024);
   renderQueue->QueueCommand(rqSelectShader);
@@ -571,6 +566,7 @@ void MTLRQShader::Select() {
     renderQueue->QueueDataAligned(binding.value, sizeof(binding.value));
     binding.isDirty = false;
   }
+  anyDirty = false; // what's left dirty the shader hasn't: never sent
   if (colorAttributeDirty) {
     const unsigned int send = RQCT_Attribute, index = 0;
     renderQueue->QueueData(&send, sizeof(send));
