@@ -1,8 +1,13 @@
 # 2026-12-28: prelit-only world models get the building pipeline the PS2 gives them (#5993)
 
 **Done**
-- `CCustomBuildingRenderer::SetupPrelitOnlyAtomic` (`src/Game/Pipes/CustomBuildingRenderer.cpp`). It's called before `IsCBPCPipelineAttached` in `CAtomicModelInfo::SetAtomic`, `CDamageAtomicModelInfo::SetDamagedAtomic` and `CClumpModelInfo::SetClump`'s atomic callback. An atomic that has prelight, no night colours and no pipeline id, of a model in `PrelitOnlyModels.h`, gets the building pipeline's id (`CUSTOM_BUILDING_PIPE_ID`). From then on it's a building atomic everywhere: `AtomicSetup` gives it `CCustomBuildingPipeline`, `CEntity::CreateRwObject` and `CObject`'s constructor no longer set `bLightObject`, and clones copy the id.
-- `tools/prelit-models.py` writes `src/Game/Pipes/PrelitOnlyModels.h` (533 models) from PC 1.0's and the PS2 disc's `gta3.img` and `gta_int.img`. Both images are only read. The header is committed and in `.clang-format-ignore`. `--check` and `--list` are there too.
+- `CCustomBuildingRenderer::SetupPrelitOnlyAtomic` (`src/Game/Pipes/CustomBuildingRenderer.cpp`). It's called before `IsCBPCPipelineAttached` in `CAtomicModelInfo::SetAtomic`, `CDamageAtomicModelInfo::SetDamagedAtomic` and `CClumpModelInfo::SetClump`'s atomic callback. An atomic that has prelight, no night colours and no pipeline id, of a model listed in `data/prelit_buildings.dat`, gets the building pipeline's id (`CUSTOM_BUILDING_PIPE_ID`). From then on it's a building atomic everywhere: `AtomicSetup` gives it `CCustomBuildingPipeline`, `CEntity::CreateRwObject` and `CObject`'s constructor no longer set `bLightObject`, and clones copy the id.
+- **The list is a data file** (the user's review of #6001): `data/prelit_buildings.dat`, 533 models, is a new file in sa_data_files (sa_data_files#34), and the releases ship it as `data/prelit_buildings.dat`.
+  - Its header says what it is, where it comes from (the PS2 PAL v1.03 DFFs' building pipeline) and how it's written.
+  - Format: one model name per line, in any case; `#` or `;` starts a comment.
+  - `CCustomBuildingRenderer::LoadPrelitOnlyModels` reads it once, from `Initialise` (`CGame::InitialiseEssentialsAfterRW`, before any IDE or DFF is loaded), into a set of model keys (`CKeyGen::GetUppercaseKey`).
+  - Without the file, a log line says so, nothing is listed, and every model is drawn as PC had it.
+- `tools/prelit-models.py` writes the file from PC 1.0's and the PS2 disc's `gta3.img` and `gta_int.img`, both read only (`--check`, `--list`). `data-files.py --check` lists it as the tree's one new file, and `--stage` ships it like the others.
 
 **Learned**
 - **How PC picks a world model's pipeline.** It looks only at the DFF (`IsCBPCPipelineAttached`): night vertex colours (0x253F2F9), or the pipeline plugin's id (0x253F2F3). PC 1.0's DFFs barely use the plugin: 310 atomics of 18,181 in both images have it. Everything else is chosen by the night colours.
@@ -23,6 +28,7 @@
 
 **Decided**
 - A list from the PS2's own data rather than a rule on PC's data. A rule would turn the models the PS2 lights black or flat.
+- The list is data, not code (the user, reviewing #6001): it lives with the other data files in sa_data_files, and a game without it falls back to PC's look.
 - The id is set at the model info's setup, so every path that asks `IsCBPCPipelineAttached` agrees, the way a DFF with the plugin would.
 - Draft PR, because it changes how several hundred models look in normal play.
 
