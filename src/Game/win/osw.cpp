@@ -708,7 +708,10 @@ static void WaitForMenuFrameLimit() {
   }
   if (frequency.QuadPart == 0) {
     QueryPerformanceFrequency(&frequency);
-    timeBeginPeriod(1); // Sleep to the millisecond, not the scheduler's 15.6 ms
+    // Sleep to the millisecond, not the scheduler's 15.6 ms. Left on, as
+    // WaitForFrameLimit leaves its own: since Windows 10 2004 the resolution
+    // is the process's alone, and the game sleeps or waits every frame anyway
+    timeBeginPeriod(1);
   }
   LONGLONG period = frequency.QuadPart / MENU_FRAME_LIMIT;
   QueryPerformanceCounter(&now);
