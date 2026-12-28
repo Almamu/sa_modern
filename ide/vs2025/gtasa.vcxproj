@@ -878,6 +878,7 @@
     <ClInclude Include="..\..\src\Game\Pipes\MBR\CustomPipelinesCommon.h" />
     <ClInclude Include="..\..\src\Game\Pipes\PC_GrassRenderer.h" />
     <ClInclude Include="..\..\src\Game\Pipes\PC_PlantsMgr.h" />
+    <ClInclude Include="..\..\src\Game\Pipes\PrelitOnlyModels.h" />
     <ClInclude Include="..\..\src\Game\Pipes\BuildingLightingPS2.h" />
     <ClInclude Include="..\..\src\Game\Pipes\VehicleShinePS2.h" />
     <ClInclude Include="..\..\src\Game\precompiled.h" />

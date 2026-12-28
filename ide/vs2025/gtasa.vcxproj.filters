@@ -2164,6 +2164,9 @@
     <ClInclude Include="..\..\src\Game\Pipes\PC_PlantsMgr.h">
       <Filter>src\Game\Pipes</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Pipes\PrelitOnlyModels.h">
+      <Filter>src\Game\Pipes</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Pipes\BuildingLightingPS2.h">
       <Filter>src\Game\Pipes</Filter>
     </ClInclude>

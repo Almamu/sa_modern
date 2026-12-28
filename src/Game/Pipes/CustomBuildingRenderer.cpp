@@ -1,8 +1,11 @@
 #include "CustomBuildingRenderer.h"
 #include "../Core/Clock.h"
+#include "../Core/KeyGen.h"
 #include "../RwStuff/PipelinePlugin.h"
 #include "MBR/CustomBuildingPipeline.h"
+#include "PrelitOnlyModels.h"
 #include <rpskin.h>
+#include <stdlib.h>
 
 // The numbers left bare in this file (#4452): none counted. Named since: the
 // day and night balance's times (CustomBuildingRenderer.h)
@@ -70,6 +73,55 @@ RwBool CCustomBuildingRenderer::IsCBPCPipelineAttached(RpAtomic *pAtomic) {
     return TRUE;
 
   return FALSE;
+}
+
+static int CompareModelKeys(const void *a, const void *b) {
+  const uint32 keyA = *(const uint32 *)a, keyB = *(const uint32 *)b;
+  return keyA < keyB ? -1 : keyA > keyB ? 1 : 0;
+}
+
+// #5993: whether a model (its CBaseModelInfo::GetHashKey) is one of
+// PrelitOnlyModels.h's, their keys sorted at the first call. Real name
+// unknown: new
+static bool IsPrelitOnlyModel(uint32 modelKey) {
+  static const size_t NUM_MODELS =
+      sizeof(PrelitOnlyModels) / sizeof(PrelitOnlyModels[0]);
+  static uint32 keys[NUM_MODELS];
+  static bool keysMade;
+  if (!keysMade) {
+    for (size_t i = 0; i < NUM_MODELS; i++)
+      keys[i] = CKeyGen::GetUppercaseKey(PrelitOnlyModels[i]);
+    qsort(keys, NUM_MODELS, sizeof(keys[0]), CompareModelKeys);
+    keysMade = true;
+  }
+  return bsearch(&modelKey, keys, NUM_MODELS, sizeof(keys[0]),
+                 CompareModelKeys) != nullptr;
+}
+
+// #5993: PC picks a building's pipeline from its DFF (IsCBPCPipelineAttached
+// above): night vertex colours, or the pipeline plugin's id. A few hundred of
+// PC 1.0's world models have prelight, day colours only, and no pipeline
+// plugin, so they got RenderWare's default pipeline, and CEntity's
+// CreateRwObject and CObject's constructor lit them as objects (bLightObject):
+// in sweet2a, Sweet's fake entrance (sweet_faux_ent, black prelight) showed
+// beige where the PS2 shows it black. The PS2's DFFs give those atomics a
+// building pipeline (their right-to-render plugin), so an atomic of one of
+// those models (PrelitOnlyModels.h, from both games' images) that has
+// prelight, no night colours and no pipeline id is given the building
+// pipeline's id here, before the model info's IsCBPCPipelineAttached: it's
+// drawn with its prelight as every other building is, not lit as an object.
+// The models the PS2 also lights (a held cigarette, the parachute pack...)
+// aren't listed and stay as PC had them. Real name unknown: new
+void CCustomBuildingRenderer::SetupPrelitOnlyAtomic(RpAtomic *pAtomic,
+                                                    uint32 modelKey) {
+  RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
+  if (GetPipelineID(pAtomic) != 0 ||
+      !(RpGeometryGetFlags(pGeom) & rpGEOMETRYPRELIT) ||
+      CCustomBuildingDNPipeline::GetExtraVertColourPtr(pGeom))
+    return;
+
+  if (IsPrelitOnlyModel(modelKey))
+    SetPipelineID(pAtomic, CUSTOM_BUILDING_PIPE_ID);
 }
 
 void CCustomBuildingRenderer::UpdateDayNightBalanceParam() {
