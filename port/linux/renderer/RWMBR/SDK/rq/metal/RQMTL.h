@@ -184,6 +184,9 @@ public:
   MTLMatrixBinding mBindings[SCM_MAX];
   static float colorAttribute[4];
   static bool colorAttributeDirty;
+  // PC (perf1): a binding the shader has (or may have) was made dirty since
+  // the last select queued (Select, as VKShader's)
+  bool anyDirty = true;
   // the render queue's
   id<MTLFunction> vertexFunction, pixelFunction;
   unsigned shaderId = 0; // the pipelines' key

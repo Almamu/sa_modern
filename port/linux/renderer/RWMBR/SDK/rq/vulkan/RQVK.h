@@ -333,6 +333,9 @@ public:
   // the main thread's
   VKVectorBinding vBindings[SCV_MAX];
   VKMatrixBinding mBindings[SCM_MAX];
+  // PC (perf1): a binding the shader has was made dirty since the last select
+  // queued (Select leaves out a select of the same shader without one)
+  bool anyDirty = true;
   static float colorAttribute[4];
   static bool colorAttributeDirty;
   // the render queue's
