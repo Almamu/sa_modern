@@ -48,6 +48,31 @@ struct EmuTypeBuffer {
     num = newNum;
     return ret;
   }
+  // PC (perf1): room for count more values of N Ts at once, as count calls of
+  // AddN would make it (the type taken from the first, the same growth when
+  // it's short), returned for the caller to fill: an Im3D draw's vertices go
+  // in with one call per array instead of one per vertex
+  template <typename T, RQVertexAttributeFormat F, int N>
+  T *Reserve(int count) {
+    if (typeSize == 0) {
+      typeSize = sizeof(T) * N;
+      type = F;
+      elementsPerType = N;
+    }
+    int newNum = num + typeSize * count;
+    if (allocated < newNum) {
+      allocated = newNum * 3 / 2;
+      char *newAlloc = (char *)malloc(allocated);
+      if (data) {
+        memcpy(newAlloc, data, num);
+        free(data);
+      }
+      data = newAlloc;
+    }
+    T *ret = (T *)(data + num);
+    num = newNum;
+    return ret;
+  }
   template <typename T, RQVertexAttributeFormat F> void Add1(T x) {
     if (typeSize == 0) {
       typeSize = sizeof(T);

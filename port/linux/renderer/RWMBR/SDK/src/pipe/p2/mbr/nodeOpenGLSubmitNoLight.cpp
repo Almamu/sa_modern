@@ -1,6 +1,7 @@
 #include "nodeOpenGLSubmitNoLight.h"
 #include "../../../../driver/mbr/barstate.h"
 #include "../../../../gl2toes2/emuinternal.h"
+#include "../../../../gl2toes2/emutypebuffer.h"
 #include "../../../plcore/baerr.h"
 #include "../../../plcore/rwdbgerr.h"
 #include "../baim3d.h"
@@ -8,21 +9,55 @@
 
 #include <string.h>
 
-using rwOpenGLColorXFn = void (*)(const GLubyte *);
-
 static rwIm3DPool *openGLImmPool;
 
-// PC: the vertices are PC's RwIm3DVertex (RxObjSpace3DVertex: objVertex,
-// objNormal, a D3DCOLOR, u, v), whose colour is B, G, R, A in memory where
-// RWMBR's RwRGBA is R, G, B, A: it goes to the emulator with red and blue
-// swapped
-static void openGLColorFromD3D(const GLubyte *color) {
-  const GLubyte swapped[4] = {color[2], color[1], color[0], color[3]};
-
-  emu_glColor4ubv(swapped);
-}
-
 static GLenum openGLPrimConvTbl[7];
+
+// PC (perf1): a draw's vertices added to the glBegin/glEnd arrays at once:
+// count of them, vertices[indices[i]] (vertices[i] without indices), their
+// colours, texture coordinates if uv, positions. The same values, in the same
+// order and types, as Android's calls of glColorXFn (emu_glColor4ubv),
+// emu_glTexCoord2fv and emu_glVertex3fv for each vertex
+// (one call per array per vertex through a function pointer, and a growth
+// test in each: about 6% of a frame's CPU at Grove Street with 50 cars, most
+// of it the cars' stencil shadow volumes). Called just after emu_glBegin, with
+// the arrays empty
+static void openGLAddVertices(const RwIm3DVertex *vertices,
+                              const RwImVertexIndex *indices, RwUInt32 count,
+                              RwBool uv) {
+  GLubyte *colours =
+      GetImmediateColorArray()->Reserve<unsigned char, VAF_UByte, 4>(
+          (int)count);
+  GLfloat *uvs =
+      uv ? GetImmediateTexCoordArray()->Reserve<float, VAF_Float, 2>((int)count)
+         : nullptr;
+  GLfloat *positions =
+      GetImmediateVertexArray()->Reserve<float, VAF_Float, 3>((int)count);
+
+  for (RwUInt32 i = 0; i < count; i++) {
+    const RwIm3DVertex *vert = &vertices[indices ? indices[i] : i];
+    // PC: the vertices are PC's RwIm3DVertex (RxObjSpace3DVertex: objVertex,
+    // objNormal, a D3DCOLOR, u, v), whose colour is B, G, R, A in memory where
+    // RWMBR's RwRGBA is R, G, B, A: red and blue swapped (was glColorXFn,
+    // openGLColorFromD3D)
+    const GLubyte *colour = (const GLubyte *)&vert->color;
+
+    colours[0] = colour[2];
+    colours[1] = colour[1];
+    colours[2] = colour[0];
+    colours[3] = colour[3];
+    colours += 4;
+    if (uvs) {
+      uvs[0] = vert->u;
+      uvs[1] = vert->v;
+      uvs += 2;
+    }
+    positions[0] = vert->objVertex.x;
+    positions[1] = vert->objVertex.y;
+    positions[2] = vert->objVertex.z;
+    positions += 3;
+  }
+}
 
 static RwBool openGLImmInstanceNode(RxPipelineNodeInstance *self,
                                     const RxPipelineNodeParam *params);
@@ -86,7 +121,6 @@ static RwBool openGLSubmitNoLightNode(RxPipelineNodeInstance *self,
   const _rwIm3DPoolStash *stash;
   RwIm3DVertex *vertices;
   RwBool popModelMatrix;
-  rwOpenGLColorXFn glColorXFn;
 
   popModelMatrix = FALSE;
 
@@ -108,9 +142,6 @@ static RwBool openGLSubmitNoLightNode(RxPipelineNodeInstance *self,
 
   emu_glMatrixMode(GL_MODELVIEW);
 
-  glColorXFn =
-      openGLColorFromD3D; // PC: PC's colour order (was emu_glColor4ubv)
-
   if (stash->ltm != nullptr) {
     popModelMatrix = !(stash->ltm->flags & rwMATRIXINTERNALIDENTITY);
 
@@ -119,236 +150,34 @@ static RwBool openGLSubmitNoLightNode(RxPipelineNodeInstance *self,
     }
   }
 
-  if (stash->indices != nullptr) {
-    RwImVertexIndex *indices = stash->indices;
-
-    emu_glBegin(openGLPrimConvTbl[stash->primType]);
-
-    switch (stash->primType) {
-    case rwPRIMTYPEPOLYLINE:
-    case rwPRIMTYPETRISTRIP:
-    case rwPRIMTYPETRIFAN: {
-      RwUInt16 numVertices;
-
-      numVertices = stash->numIndices;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numVertices--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[*indices++];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-        }
-      } else {
-        while (numVertices--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[*indices++];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-        }
-      }
-      break;
-    }
-    case rwPRIMTYPETRILIST: {
-      RwUInt16 numTriangles;
-
-      numTriangles = stash->numIndices / 3;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numTriangles--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[indices[0]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[1]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[2]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          indices += 3;
-        }
-      } else {
-        while (numTriangles--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[indices[0]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[1]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[2]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          indices += 3;
-        }
-      }
-      break;
-    }
-    case rwPRIMTYPELINELIST: {
-      RwUInt16 numLines;
-
-      numLines = stash->numIndices / 2;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numLines--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[indices[0]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[1]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glTexCoord2fv((const GLfloat *)&vert->u);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          indices += 2;
-        }
-      } else {
-        while (numLines--) {
-          RwIm3DVertex *vert;
-
-          vert = &vertices[indices[0]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          vert = &vertices[indices[1]];
-
-          glColorXFn((const GLubyte *)&vert->color);
-          emu_glVertex3fv((const GLfloat *)&vert->objVertex);
-
-          indices += 2;
-        }
-      }
-      break;
-    }
-    default: {
-      RWERROR((E_RX_INVALIDPRIMTYPE));
-      break;
-    }
-    }
-  } else {
-    emu_glBegin(openGLPrimConvTbl[stash->primType]);
+  // Android's loops per primitive type (a call per array per vertex, below
+  // openGLAddVertices), with their RwUInt16 counts: a strip, fan or polyline
+  // takes every vertex, a list whole triangles or lines
+  emu_glBegin(openGLPrimConvTbl[stash->primType]);
+  {
+    RwUInt32 total = stash->indices != nullptr ? stash->numIndices
+                                               : openGLImmPool->numElements;
+    RwUInt32 count = 0;
 
     switch (stash->primType) {
     case rwPRIMTYPEPOLYLINE:
     case rwPRIMTYPETRISTRIP:
-    case rwPRIMTYPETRIFAN: {
-      RwUInt16 numVertices;
-
-      numVertices = openGLImmPool->numElements;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numVertices--) {
-          glColorXFn((const GLubyte *)&vertices->color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices->u);
-          emu_glVertex3fv((const GLfloat *)&vertices->objVertex);
-          vertices++;
-        }
-      } else {
-        while (numVertices--) {
-          glColorXFn((const GLubyte *)&vertices->color);
-          emu_glVertex3fv((const GLfloat *)&vertices->objVertex);
-          vertices++;
-        }
-      }
+    case rwPRIMTYPETRIFAN:
+      count = (RwUInt16)total;
       break;
-    }
-    case rwPRIMTYPETRILIST: {
-      RwUInt16 numTriangles;
-
-      numTriangles = openGLImmPool->numElements / 3;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numTriangles--) {
-          glColorXFn((const GLubyte *)&vertices[0].color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices[0].u);
-          emu_glVertex3fv((const GLfloat *)&vertices[0].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[1].color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices[1].u);
-          emu_glVertex3fv((const GLfloat *)&vertices[1].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[2].color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices[2].u);
-          emu_glVertex3fv((const GLfloat *)&vertices[2].objVertex);
-          vertices += 3;
-        }
-      } else {
-        while (numTriangles--) {
-          glColorXFn((const GLubyte *)&vertices[0].color);
-          emu_glVertex3fv((const GLfloat *)&vertices[0].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[1].color);
-          emu_glVertex3fv((const GLfloat *)&vertices[1].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[2].color);
-          emu_glVertex3fv((const GLfloat *)&vertices[2].objVertex);
-          vertices += 3;
-        }
-      }
+    case rwPRIMTYPETRILIST:
+      count = (RwUInt32)(RwUInt16)(total / 3) * 3;
       break;
-    }
-    case rwPRIMTYPELINELIST: {
-      RwUInt16 numLines;
-
-      numLines = openGLImmPool->numElements / 2;
-
-      if (stash->flags & rwIM3D_VERTEXUV) {
-        while (numLines--) {
-          glColorXFn((const GLubyte *)&vertices[0].color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices[0].u);
-          emu_glVertex3fv((const GLfloat *)&vertices[0].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[1].color);
-          emu_glTexCoord2fv((const GLfloat *)&vertices[1].u);
-          emu_glVertex3fv((const GLfloat *)&vertices[1].objVertex);
-          vertices += 2;
-        }
-      } else {
-        while (numLines--) {
-          glColorXFn((const GLubyte *)&vertices[0].color);
-          emu_glVertex3fv((const GLfloat *)&vertices[0].objVertex);
-
-          glColorXFn((const GLubyte *)&vertices[1].color);
-          emu_glVertex3fv((const GLfloat *)&vertices[1].objVertex);
-          vertices += 2;
-        }
-      }
+    case rwPRIMTYPELINELIST:
+      count = (RwUInt32)(RwUInt16)(total / 2) * 2;
       break;
-    }
-    default: {
+    default:
       RWERROR((E_RX_INVALIDPRIMTYPE));
       break;
     }
-    }
+    if (count > 0)
+      openGLAddVertices(vertices, stash->indices, count,
+                        (stash->flags & rwIM3D_VERTEXUV) != 0);
   }
 
   emu_glEnd();
