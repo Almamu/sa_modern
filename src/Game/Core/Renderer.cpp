@@ -1139,6 +1139,46 @@ bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
 
 bool CRenderer::IsDrawingPS2AlphaTest() { return bDrawingPS2AlphaTest; }
 
+// perf1, not PC's: the renderers' word on a raster's texels (RWMBR's
+// bawines2.cpp: every texel uploaded has alpha 128 or more; D3D9's: FALSE, it
+// doesn't look), and the second alpha pass's mesh skip (RWMBR's: a mesh that
+// can't draw a texel under 128 left out while it's on; D3D9's: nothing)
+extern "C" RwBool PortRasterAlphaOpaque(RwRaster *raster);
+extern "C" void PortSetFaintAlphaPass(RwBool on);
+
+static RpMaterial *MaterialCanBeFaintCB(RpMaterial *pMaterial, void *pData) {
+  RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
+  if (RpMaterialGetColor(pMaterial)->alpha != 255 ||
+      (pTexture && !PortRasterAlphaOpaque(RwTextureGetRaster(pTexture)))) {
+    *(bool *)pData = true;
+    return nullptr;
+  }
+  return pMaterial;
+}
+
+// perf1, not PC's: what of an atomic can draw a texel fainter than 128 in
+// RenderAtomicTwoAlphaPasses' second pass, which draws only those (the depth
+// test strictly less keeps the rest out, behind the first pass's depth). A
+// texel's alpha there is the texture's times the material colour's times the
+// prelit colour's (the day and night colours are in the prelit ones,
+// UpdateAtomicPrelitColours; a fading entity's alpha is set on its materials
+// while it's drawn), and a filtered or mipmapped sample of texels all at 128 or
+// more stays there. With a prelit alpha under 255 anywhere, any mesh can be
+// faint; else only a material with a colour alpha under 255 or a texture with a
+// texel under 128 at some level (or one the renderer can't vouch for)
+static bool GeometryPrelitOpaque(RpGeometry *pGeometry) {
+  if (!(RpGeometryGetFlags(pGeometry) & rpGEOMETRYPRELIT))
+    return true;
+  const RwRGBA *pColours = RpGeometryGetPreLightColors(pGeometry);
+  if (pColours == nullptr)
+    return false;
+  const RwInt32 numVertices = RpGeometryGetNumVertices(pGeometry);
+  for (RwInt32 i = 0; i < numVertices; i++)
+    if (pColours[i].alpha != 255)
+      return false;
+  return true;
+}
+
 // an atomic drawn as the GS draws it: its texels over depthRef with their
 // depth, then (with a translucent material) the fainter ones down to faintRef
 // without it, with the depth test strictly less, so a texel the first draw left
@@ -1150,12 +1190,33 @@ static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
   RpAtomicRender(pAtomic);
   if (!AtomicHasTranslucentMaterial(pAtomic))
     return;
+  // perf1: with a first pass's reference of 127 or less (PS2 Visuals'
+  // PS2_ALPHA_DEPTH_REF; a clump's faint pass at the area's reference may be
+  // higher) and no prelit alpha under 255, the meshes that can't draw a texel
+  // under 128 draw nothing in the second pass: the renderer leaves them out
+  // (PortSetFaintAlphaPass), and the whole pass when no mesh can. About two in
+  // three of the second pass's meshes in perf1's scenes (an atomic with one
+  // translucent material drew its opaque ones again), the pass 7-11% of a
+  // frame's CPU with PS2 Visuals
+  bool skipOpaqueMeshes = false;
+  if (depthRef <= 127 && GeometryPrelitOpaque(RpAtomicGetGeometry(pAtomic))) {
+    bool faint = false;
+    RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
+                              MaterialCanBeFaintCB, &faint);
+    if (!faint)
+      return;
+    skipOpaqueMeshes = true;
+  }
 
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)faintRef);
+  if (skipOpaqueMeshes)
+    PortSetFaintAlphaPass(TRUE);
   RpAtomicRender(pAtomic);
+  if (skipOpaqueMeshes)
+    PortSetFaintAlphaPass(FALSE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)depthRef);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);

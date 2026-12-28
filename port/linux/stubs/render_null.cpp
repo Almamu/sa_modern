@@ -930,4 +930,7 @@ void RwD3D9SetRenderState(RwUInt32, RwUInt32) {}
 #ifndef GTASA_PORT_GLES2
 extern "C" void PortRenderScaleBeginScene(void) {}
 extern "C" void PortRenderScaleEndScene(void) {}
+// perf1: RWMBR's (bawines2.cpp); the null device's rasters have no pixels
+extern "C" RwBool PortRasterAlphaOpaque(RwRaster *) { return FALSE; }
+extern "C" void PortSetFaintAlphaPass(RwBool) {}
 #endif

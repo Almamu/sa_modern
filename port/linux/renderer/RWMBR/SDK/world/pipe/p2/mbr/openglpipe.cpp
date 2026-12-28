@@ -1,6 +1,8 @@
 #include "openglpipe.h"
+#include "../../../../driver/mbr/baintogl.h"
 #include "../../../../driver/mbr/barstate.h"
 #include "../../../../gl2toes2/emuinternal.h"
+#include "../../../../rq/RQTexture.h"
 #include "../../../../src/pipe/p2/p2stdcls.h"
 #include "../../../../src/plcore/balibtyp.h"
 #include "../../../../src/plcore/baresour.h"
@@ -143,6 +145,20 @@ void RxOpenGLMeshInstanceData::DrawStored() {
   if (skipNonblendRender && !emu_InternalGetBlend())
     return;
 
+  // perf1: in PS2 Visuals' second alpha pass, a mesh whose material colour's
+  // alpha is 255 and whose texture has no texel under 128 (RQTexture's record
+  // of its uploads; the atomic's prelit alphas are all 255, or the game
+  // doesn't ask) draws nothing: with the depth test strictly less, the first
+  // pass's depth keeps every fragment of it out
+  if (skipOpaqueAlphaRender && _rwOpenGLDepthFuncLess && material &&
+      RpMaterialGetColor(material)->alpha == 255) {
+    RwTexture *texture = RpMaterialGetTexture(material);
+    RwRaster *raster = texture ? RwTextureGetRaster(texture) : nullptr;
+    if (texture == nullptr || (raster && RASTEREXTFROMRASTER(raster)->tex &&
+                               RASTEREXTFROMRASTER(raster)->tex->AlphaOpaque()))
+      return;
+  }
+
   if (vertexBufferRef) {
     if (indexBufferRef)
       emu_ArraysDrawStoredSeparate(indexBufferRef, vertexBufferRef, primType,
@@ -156,6 +172,7 @@ void RxOpenGLMeshInstanceData::DrawStored() {
 
 bool skipBlendRender;
 bool skipNonblendRender;
+bool skipOpaqueAlphaRender; // perf1 (openglpipe.h)
 
 void _rpSkipBlendRender(bool doSkip) { skipBlendRender = doSkip; }
 

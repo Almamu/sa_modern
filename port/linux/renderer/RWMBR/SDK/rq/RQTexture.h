@@ -56,6 +56,14 @@ protected:
   RQMipMode mipMode;
   RQAnisoMode anisoMode;
   RQRenderTarget *target;
+  // PC (perf1): what the texels uploaded say of their alpha, for the PS2
+  // Visuals' second alpha pass (Renderer.cpp's RenderAtomicTwoAlphaPasses,
+  // through PortRasterAlphaOpaque): 1 every texel of every level uploaded has
+  // alpha 128 or more, so no texel, nor any filtered or mipmapped sample, can
+  // be fainter; -1 some texel is under it, or what was uploaded can't be told;
+  // 0 nothing uploaded yet (a render target's texture, a copy of the back
+  // buffer)
+  signed char alphaState;
   static RQTexture *selected[4];
   RQTexture(RQTextureFormat f, unsigned int w, unsigned int h, bool mips)
       : width(w), height(h), hasMips(mips), format(f), target(nullptr) {
@@ -66,7 +74,11 @@ protected:
     yWrap = WM_Clamp;
     mipMode = MM_None;
     anisoMode = AM_Normal;
+    alphaState = 0;
   }
+  // PC (perf1): an upload's alpha into alphaState: the backends' UploadMip
+  // call it first (level 0 starts the record again: new pixels)
+  void NoteUploadAlpha(unsigned int mipLevel, const void *data);
 
 public:
   virtual ~RQTexture() {} // vtable 0
@@ -77,6 +89,8 @@ public:
   // PC (#5816, Render Scale's copies): the render target whose texture this is,
   // NULL for a texture
   RQRenderTarget *GetTarget() const { return target; }
+  // PC (perf1): every texel uploaded has alpha 128 or more (alphaState)
+  bool AlphaOpaque() const { return alphaState > 0; }
   RQWrapMode GetWrapX() const;
   RQWrapMode GetWrapY() const;
   RQMipMode GetMipMode() const;

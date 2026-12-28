@@ -17,6 +17,11 @@ extern "C" RwReal _rwFogEndOverride; // Main.cpp's (the Windows exe links D3D9's
 #include "../../src/plcore/baimmedi.h"
 #include "../../src/texdb/batexdb.h"
 
+// perf1: the depth test is on with D3DCMP_LESS, the last function queued
+// (RxOpenGLMeshInstanceData::DrawStored's skip of a faint pass's opaque mesh,
+// openglpipe.h)
+bool _rwOpenGLDepthFuncLess;
+
 // OpenGL constants the emulation takes (not in stubbedgl.h yet)
 #define GL_ALPHA_TEST 0x0BC0
 #define GL_BLEND 0x0BE2
@@ -562,6 +567,7 @@ RwBool _rwOpenGLSetRenderState(RwRenderState state, void *param) {
       } else {
         EMU_QUEUE1(rqDepthFunc, unsigned int, RDF_Always);
       }
+      _rwOpenGLDepthFuncLess = false;
 
       _rwOpenGLIm2DSetVertexFuncs(RenderState.depthTestOn,
                                   RenderState.depthWriteOn,
@@ -881,6 +887,7 @@ void _rwOpenGLSetInitialRenderState() {
   emu_glEnable(GL_DEPTH_TEST);
   EMU_QUEUE1(rqEnableDepthWrite, unsigned int, 1);
   EMU_QUEUE1(rqDepthFunc, unsigned int, RDF_LEqual);
+  _rwOpenGLDepthFuncLess = false;
 
   EMU_QUEUE2(rqBlendFunc, unsigned int, RBF_SrcAlpha, unsigned int,
              RBF_InvSrcAlpha);
@@ -937,8 +944,10 @@ RwUInt32 RwOpenGLGetStencilClear() { return RenderState.stencilClearVal; }
 // D3DCMP_LESSEQUAL, RenderWare's, back. With the test off it's kept for when
 // it's on again (rwRENDERSTATEZTESTENABLE sets LEqual)
 void RwOpenGLSetDepthFunction(RwUInt32 d3dCmpFunc) {
-  if (d3dCmpFunc >= 1 && d3dCmpFunc <= 8 && RenderState.depthTestOn)
+  if (d3dCmpFunc >= 1 && d3dCmpFunc <= 8 && RenderState.depthTestOn) {
     EMU_QUEUE1(rqDepthFunc, unsigned int, (RQDepthFunc)(d3dCmpFunc - 1));
+    _rwOpenGLDepthFuncLess = d3dCmpFunc == 2; // D3DCMP_LESS
+  }
 }
 
 // #5749: alpha to coverage (render_null.cpp's RwD3D9SetRenderState, NVIDIA's

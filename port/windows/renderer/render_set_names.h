@@ -55,6 +55,8 @@
 #define GetExtraColorPtr GTASA_RENDER_SET_NAME(GetExtraColorPtr)
 #define nvc GTASA_RENDER_SET_NAME(nvc)
 #define nvcClump GTASA_RENDER_SET_NAME(nvcClump)
+#define PortRasterAlphaOpaque GTASA_RENDER_SET_NAME(PortRasterAlphaOpaque)
+#define PortSetFaintAlphaPass GTASA_RENDER_SET_NAME(PortSetFaintAlphaPass)
 #define PortRenderScaleBeginScene GTASA_RENDER_SET_NAME(PortRenderScaleBeginScene)
 #define PortRenderScaleEndScene GTASA_RENDER_SET_NAME(PortRenderScaleEndScene)
 #define RenderHorizon GTASA_RENDER_SET_NAME(RenderHorizon)

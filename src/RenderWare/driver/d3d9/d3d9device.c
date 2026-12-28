@@ -1999,6 +1999,18 @@ static RwReal D3D9FitScale(RwReal wanted, RwUInt32 width, RwUInt32 height,
   return scale;
 }
 
+/* perf1, not PC's: RWMBR's (bawines2.cpp) says whether every texel of a raster
+   has alpha 128 or more, for PS2 Visuals' second alpha pass. This driver
+   doesn't look at its textures' texels: FALSE, the pass drawn as before */
+RwBool PortRasterAlphaOpaque(RwRaster *raster) {
+  (void)raster;
+  return FALSE;
+}
+
+/* perf1: RWMBR's leaves out a faint pass's meshes that can't be faint; with
+   PortRasterAlphaOpaque FALSE here, there are none to leave out */
+void PortSetFaintAlphaPass(RwBool on) { (void)on; }
+
 void PortRenderScaleBeginScene(void) {
   D3DSURFACE_DESC desc, sceneDesc;
   RwUInt32 width, height;
