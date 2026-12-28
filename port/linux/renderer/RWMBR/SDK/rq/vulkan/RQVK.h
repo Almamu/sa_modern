@@ -272,6 +272,9 @@ void TargetSize(VKRenderTarget *target, unsigned &width, unsigned &height);
 // the state's (RQVKState.cpp): marks the dynamic state to be set again on a new
 // command buffer
 void InvalidateState();
+// PC (perf1): whether BindForDraw's record of the bound vertex buffers holds
+// for the command buffer; InvalidateState clears it
+extern bool vertexBindingsValid;
 // GL's viewport and scissor (GL's numbers: RQVK.h), and what glClear reads of
 // the state
 void SetViewport(int x, int y, int width, int height);

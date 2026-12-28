@@ -125,16 +125,39 @@ VkFormat AttributeFormat(const RQVertexAttributeDescription &attr,
     return VK_FORMAT_UNDEFINED;
   }
   if (count == 3) {
-    VkFormatProperties properties;
-    vkGetPhysicalDeviceFormatProperties(vk::physicalDevice, format,
-                                        &properties);
-    if (!(properties.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT))
+    // PC (perf1): the device's answer kept, by format (asked once each, not at
+    // every draw's attribute: these formats are all below 128)
+    static signed char vertexBufferUsable[128];
+    bool usable = true;
+    if ((unsigned)format < 128 && vertexBufferUsable[format] != 0)
+      usable = vertexBufferUsable[format] > 0;
+    else {
+      VkFormatProperties properties;
+      vkGetPhysicalDeviceFormatProperties(vk::physicalDevice, format,
+                                          &properties);
+      usable = (properties.bufferFeatures &
+                VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) != 0;
+      if ((unsigned)format < 128)
+        vertexBufferUsable[format] = usable ? 1 : -1;
+    }
+    if (!usable)
       // the four-component format of the same kind: vulkan_core.h has R8G8B8_*
       // 14 before R8G8B8A8_*, and R16G16B16_* 7 before R16G16B16A16_*
       format = (VkFormat)(format + (componentSize == 1 ? 14 : 7));
   }
   return format;
 }
+
+// PC (perf1): a disabled attribute's value in this frame's ring (BindForDraw)
+struct ConstantSlice {
+  unsigned frame;
+  float value[4];
+  VKSlice slice;
+};
+ConstantSlice constantSlices[VAT_MAX];
+// PC (perf1): the vertex buffers bound in the command buffer (BindForDraw)
+VkBuffer boundBuffers[VAT_MAX];
+VkDeviceSize boundOffsets[VAT_MAX];
 
 // the draw's vertex bindings and pipeline; false if it can't be drawn
 bool BindForDraw(VkPrimitiveTopology topology) {
@@ -182,22 +205,53 @@ bool BindForDraw(VkPrimitiveTopology topology) {
       buffers[i] = buffer;
       offsets[i] = base + attr.offset;
     } else {
-      // GL's current value of a disabled attribute
+      // GL's current value of a disabled attribute. PC (perf1): the 16 bytes
+      // are kept for the frame while the value is the same (was a slice of the
+      // frame's ring for every draw), so the draws after bind the same buffer
+      // and offset, as cpuCopy's are kept
       static const float defaults[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-      VKSlice slice = vk::Allocate(16, 16);
-      memcpy(slice.mapped, i == VAT_Color ? vkConstantColor : defaults, 16);
+      const float *value = i == VAT_Color ? vkConstantColor : defaults;
+      ConstantSlice &kept = constantSlices[i];
+      if (kept.frame != vkFrameSerial || !kept.slice.buffer ||
+          memcmp(kept.value, value, sizeof(kept.value)) != 0) {
+        kept.slice = vk::Allocate(16, 16);
+        memcpy(kept.slice.mapped, value, 16);
+        memcpy(kept.value, value, sizeof(kept.value));
+        kept.frame = vkFrameSerial;
+      }
       formats[i] = VK_FORMAT_R32G32B32A32_SFLOAT;
       strides[i] = 0;
-      buffers[i] = slice.buffer;
-      offsets[i] = slice.offset;
+      buffers[i] = kept.slice.buffer;
+      offsets[i] = kept.slice.offset;
     }
   }
   if (!vk::PrepareDraw(shader, topology, strides, formats))
     return false;
+  // PC (perf1): only the bindings that changed since the last draw in this
+  // command buffer (vk::vertexBindingsValid, cleared with the rest of the
+  // state's by InvalidateState), each run of them in one call (was a call for
+  // every binding at every draw)
   VkCommandBuffer cmd = vk::Cmd();
-  for (unsigned i = 0; i < VAT_MAX; i++) {
-    if (buffers[i])
-      vkCmdBindVertexBuffers(cmd, i, 1, &buffers[i], &offsets[i]);
+  if (!vk::vertexBindingsValid) {
+    memset(boundBuffers, 0, sizeof(boundBuffers));
+    memset(boundOffsets, 0, sizeof(boundOffsets));
+    vk::vertexBindingsValid = true;
+  }
+  for (unsigned i = 0; i < VAT_MAX;) {
+    if (!buffers[i] ||
+        (buffers[i] == boundBuffers[i] && offsets[i] == boundOffsets[i])) {
+      i++;
+      continue;
+    }
+    unsigned first = i;
+    while (i < VAT_MAX && buffers[i] &&
+           (buffers[i] != boundBuffers[i] || offsets[i] != boundOffsets[i])) {
+      boundBuffers[i] = buffers[i];
+      boundOffsets[i] = offsets[i];
+      i++;
+    }
+    vkCmdBindVertexBuffers(cmd, first, i - first, &buffers[first],
+                           &offsets[first]);
   }
   return true;
 }
