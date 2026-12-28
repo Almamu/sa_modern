@@ -71,8 +71,11 @@ std::string ReadVectorFile(const char *pRelative) {
     if (FILE *f = fopen(path.c_str(), "rb")) {
       char buffer[65536];
       size_t got;
-      while ((got = fread(buffer, 1, sizeof(buffer), f)) > 0)
+      // a short read is the end (or an error): no read after it
+      do {
+        got = fread(buffer, 1, sizeof(buffer), f);
         data.append(buffer, got);
+      } while (got == sizeof(buffer));
       fclose(f);
       if (!data.empty()) {
         PortLogInfo("vector art: %s from the user folder\n", pRelative);
