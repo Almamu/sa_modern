@@ -10,7 +10,6 @@ port/windows/renderer/rq_backends.h
 src/Game/Control/CheatKeys.h
 src/Game/Core/ModelIds.h
 src/Game/Core/PS2DiscFiles.h
-src/Game/Pipes/PrelitOnlyModels.h
 src/Game/SaveLoad/SaveLayout.cpp
 # Third-party code, kept as its authors wrote it:
 thirdparty/**

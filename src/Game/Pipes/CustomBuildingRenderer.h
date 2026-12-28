@@ -34,6 +34,7 @@ public:
 
 private:
   static void UpdateDayNightBalanceParam();
+  static void LoadPrelitOnlyModels();
 };
 
 inline float cbrGetDayNightBalanceParam() {

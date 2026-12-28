@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes src/Game/Pipes/PrelitOnlyModels.h, the world models PC 1.0's DFFs lost the building pipeline of (#5993).
+"""Writes sa_data_files' data/prelit_buildings.dat, the world models PC 1.0's DFFs lost the building pipeline of (#5993).
 
 usage: prelit-models.py --pc DIR --ps2 DIR [--check] [--list]
 
@@ -18,8 +18,10 @@ default (lit) pipeline (a held cigarette, the parachute pack, the shooting range
 lit. --pc is a PC 1.0 game folder (models/gta3.img and gta_int.img), --ps2 the PS2 disc's top folder (PAL SLES-52541
 v1.03: MODELS/GTA3.IMG and GTA_INT.IMG); both are only read. --list prints the models with what each image has.
 
-The header is committed, so building never needs this tool or either game's files. --check writes nothing and fails
-if the committed header isn't what it would write.
+The file is in datafiles/sources (sa_data_files, a new file of its own: no PC 1.0 file has the list), shipped in
+every release as data/prelit_buildings.dat, and the game reads it at start-up
+(CCustomBuildingRenderer::LoadPrelitOnlyModels; without it every model is drawn as PC had it). --check writes nothing
+and fails if the file isn't what it would write.
 """
 import argparse
 import difflib
@@ -28,7 +30,7 @@ import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEADER = os.path.join(ROOT, "src", "Game", "Pipes", "PrelitOnlyModels.h")
+LIST = os.path.join(ROOT, "datafiles", "sources", "data", "prelit_buildings.dat")
 PS2_BUILDING_PIPES = {0x53F20080, 0x53F20082, 0x53F2008C, 0x53F2008E, 0x53F20090}
 PDS_PLUGIN = 0x131
 GEOMETRY_PRELIT = 0x08
@@ -120,28 +122,32 @@ def models(pc, ps2):
     return found
 
 
-def header(found):
+def listing(found):
     lines = [
-        "// Written by tools/prelit-models.py (#5993): don't edit, run the tool again.",
-        "//",
-        "// PC 1.0's world models with an atomic that has prelight but no night colours and no",
-        "// pipeline plugin, which the PS2 draws with a building pipeline (its DFFs' right-to-render",
-        "// plugin), in name order. CCustomBuildingRenderer::SetupPrelitOnlyAtomic gives such an",
-        "// atomic of these models the building pipeline's id. Real name unknown: new",
-        "#pragma once",
-        "",
-        "static const char *const PrelitOnlyModels[] = {",
+        "# prelit_buildings.dat: the world models whose prelight-only atomics are drawn with the building pipeline",
+        "# (sa_modern#5993).",
+        "#",
+        "# PC picks a world model's pipeline from its DFF: night vertex colours, or the pipeline plugin's id. These",
+        "# models have atomics with prelight (day colours only) and neither, so PC drew them with RenderWare's default",
+        "# pipeline and lit them as objects (Sweet's fake entrance, sweet_faux_ent, beige in sweet2a). The PS2's DFFs",
+        "# (PAL SLES-52541 v1.03) mark the same atomics with a building pipeline, their right-to-render plugin's",
+        "# 0x53F20080, 82, 8C, 8E or 90, so the PS2 draws them with their prelight. sa_modern gives such an atomic of",
+        "# a model listed here the building pipeline (CCustomBuildingRenderer::SetupPrelitOnlyAtomic). The models the",
+        "# PS2 draws with its default, lit pipeline aren't listed. Without this file every model is drawn as PC had it.",
+        "#",
+        "# Written by sa_modern's tools/prelit-models.py --pc <PC 1.0 folder> --ps2 <the PS2 disc's top folder>, from",
+        "# both games' gta3.img and gta_int.img; --list shows what each image has for every model. One model name a",
+        "# line, in any case; '#' or ';' starts a comment.",
     ]
-    lines += [f'    "{name}",' for name in sorted(found)]
-    lines += ["};", ""]
-    return "\n".join(lines)
+    lines += sorted(found)
+    return "\r\n".join(lines) + "\r\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--pc", required=True, help="a PC 1.0 game folder")
     parser.add_argument("--ps2", required=True, help="the PS2 disc's top folder (PAL SLES-52541 v1.03)")
-    parser.add_argument("--check", action="store_true", help="fail if the committed header isn't up to date")
+    parser.add_argument("--check", action="store_true", help="fail if the file isn't up to date")
     parser.add_argument("--list", action="store_true", help="print the models with what each image has")
     args = parser.parse_args()
     found = models(args.pc, args.ps2)
@@ -149,17 +155,18 @@ def main():
         for name in sorted(found):
             img, flags, ps2_pipe = found[name]
             print(f"{name}\t{img}\tflags {flags:#x}\tPS2 pipeline {ps2_pipe:#x}")
-    text = header(found)
+    text = listing(found)
     if args.check:
-        current = open(HEADER, encoding="utf-8").read() if os.path.exists(HEADER) else ""
+        current = open(LIST, encoding="latin-1", newline="").read() if os.path.exists(LIST) else ""
         if current != text:
-            sys.stdout.writelines(difflib.unified_diff(current.splitlines(True), text.splitlines(True), HEADER, "new"))
-            sys.exit(f"{HEADER} isn't what tools/prelit-models.py writes")
-        print(f"{HEADER}: up to date ({len(found)} models)")
+            sys.stdout.writelines(difflib.unified_diff(current.splitlines(True), text.splitlines(True), LIST, "new"))
+            sys.exit(f"{LIST} isn't what tools/prelit-models.py writes")
+        print(f"{LIST}: up to date ({len(found)} models)")
         return
-    with open(HEADER, "w", encoding="utf-8", newline="\n") as f:
+    os.makedirs(os.path.dirname(LIST), exist_ok=True)
+    with open(LIST, "w", encoding="latin-1", newline="") as f:
         f.write(text)
-    print(f"{HEADER}: {len(found)} models")
+    print(f"{LIST}: {len(found)} models")
 
 
 if __name__ == "__main__":
