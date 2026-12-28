@@ -13,6 +13,8 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
 #include "../Pipes/CarFXRenderer.h"
+#include "../Pipes/MBR/CustomBuildingDNPipeline.h"
+#include "../Pipes/MBR/CustomBuildingPipeline.h"
 #include "../Renderer/Draw.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/Shadows.h"
@@ -23,6 +25,7 @@
 #include "../Renderer/specialfx.h"
 #include "../Renderer/worldscan.h"
 #include "../Renderer/zonecull.h"
+#include "../RwStuff/PipelinePlugin.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/lights.h"
 #include "../RwStuff/setup.h"
@@ -42,6 +45,7 @@
 #include "TimeCycle.h"
 #include "World.h"
 #include "player.h"
+#include <rpmatfx.h>
 #include <rpworld.h>
 #include <rwcore.h>
 
@@ -1282,6 +1286,213 @@ void CRenderer::RenderClumpOpaqueFirst(RpClump *pClump) {
   RpClumpForAllAtomics(pClump, RenderClumpAtomicPassCB, &pass);
 }
 
+// ---- perf1 (#6005), not PC's: repeated models drawn as instances ----
+//
+// RenderEverythingBarRoads' loop draws one entity after the other, and a
+// frame of the city has 300-470 entities that are copies of 13-20 models
+// drawn 8 times or more each, every one of them each of its meshes' draws. On
+// the ports' renderers (RWMBR's: PortInstancingSupported) the copies of a model
+// whose draws would be the same but for the object matrix are drawn as one:
+// the first copy in the list is drawn with every copy's matrix
+// (PortInstancesSet: each of its meshes' draws drawn at all of them, gl2toes2's
+// instance sets), and the others' atomics aren't drawn (CEntity::Render, under
+// IsInstanceDrawn), everything else of theirs (the streaming's use, their
+// effects) as before, at their place in the list. Only where nothing but the
+// matrix can differ, so the pixels are the same:
+//  - the entity: a building, a dummy or an object drawn as one atomic by
+//  CEntity::Render alone (DrawsAlphaEdgesLast's list), with the default
+//  render callback, in one of the building pipelines, its frame's matrix not
+//  the identity;
+//  - its lighting: nothing of SetupLighting's (no bLightObject, not scorched),
+//  so the scene's lights as they are for every entity; the building
+//  pipelines' day and night colours are its geometry's (nvc), the same for
+//  every copy;
+//  - no fade: the model's alpha and the entity's fade in at 255 (a fading
+//  entity is in the sorted lists anyway);
+//  - opaque: no translucent material and no prelit alpha under 255, so no
+//  draw blends (whose result depends on what was drawn before it) and neither
+//  RenderOpaqueTexelsFirst's nor the PS2 alpha test's two passes apply; no
+//  MatFX effect (PS2 Visuals' env map pass takes the atomic's matrix);
+//  - the same geometry (its materials and textures), pipeline and backface
+//  culling.
+// The copies are drawn earlier than their place, which only an equal depth
+// could show (the depth test passes a later draw at the same depth); copies at
+// one place are the same mesh. Real names unknown: new
+extern "C" RwBool PortInstancingSupported(void);
+extern "C" void PortInstancesSet(const RwReal *matrices, RwUInt32 count);
+extern "C" void PortInstancesClear(void);
+
+#define INSTANCE_MIN_COPIES 2    // a group of fewer is drawn as it was
+#define INSTANCE_MAX_COPIES 1024 // a set's most (RWMBR's RQ_INSTANCE_MAX)
+
+struct InstanceCandidate {
+  RpGeometry *pGeometry;
+  uint32 pipelineId;
+  int32 backfaceCulled;
+  int32 index; // in ms_aVisibleEntityPtrs
+};
+
+enum InstanceRole : uint8 {
+  INSTANCE_NONE,
+  INSTANCE_FIRST, // drawn with its group's matrices
+  INSTANCE_COPY,  // drawn by its group's first
+};
+
+static uint8 gaInstanceRole[MAX_VISIBLE_ENTITY_PTRS];
+static int32 gaInstanceGroupStart[MAX_VISIBLE_ENTITY_PTRS];
+static int32 gaInstanceGroupCount[MAX_VISIBLE_ENTITY_PTRS];
+static RwReal gaInstanceMatrices[MAX_VISIBLE_ENTITY_PTRS][16];
+static InstanceCandidate gaInstanceCandidates[MAX_VISIBLE_ENTITY_PTRS];
+static bool gbInstanceDrawn;
+
+static RpMaterial *HasMatFXCB(RpMaterial *pMaterial, void *pData) {
+  if (RpMatFXMaterialGetEffects(pMaterial) != rpMATFXEFFECTNULL) {
+    *(bool *)pData = true;
+    return nullptr;
+  }
+  return pMaterial;
+}
+
+// the entity's atomic, if it can be drawn as a copy of its model (above)
+static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
+  if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
+        pEntity->GetIsTypeObject()))
+    return nullptr;
+  RwObject *pRwObject = pEntity->GetRwObject();
+  if (pRwObject == nullptr || RwObjectGetType(pRwObject) != rpATOMIC ||
+      pEntity->m_nFlags.bHasRoadsignText || pEntity->m_nFlags.bLightObject ||
+      CTagManager::IsTag(pEntity) ||
+      pEntity->GetModelIndex() == MODEL_JELLYFISH ||
+      pEntity->GetModelIndex() == MODEL_JELLYFISH01)
+    return nullptr;
+  CBaseModelInfo *pModelInfo =
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  if (pModelInfo->GetDontWriteZBuffer() || pModelInfo->GetDrawAdditive() ||
+      pModelInfo->GetAlpha() != 255 ||
+      CRenderer::GetEntityFadeInAlpha(pEntity) != 255)
+    return nullptr;
+  if (pEntity->GetIsTypeObject()) {
+    CObject *pObject = (CObject *)pEntity;
+    if (pObject->m_nObjectFlags.bDoPreRenderButDontRender ||
+        pObject->m_nParentModelIndex != -1 ||
+        pObject->m_nPhysicalFlags.bRenderScorched)
+      return nullptr;
+  }
+  RpAtomic *pAtomic = (RpAtomic *)pRwObject;
+  if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) ||
+      RpAtomicGetRenderCallBack(pAtomic) != AtomicDefaultRenderCallBack)
+    return nullptr;
+  const uint32 pipelineId = GetPipelineID(pAtomic);
+  if (pipelineId != CUSTOM_BUILDING_PIPE_ID &&
+      pipelineId != CUSTOM_BUILDING_DN_PIPE_ID)
+    return nullptr;
+  if (rwMatrixTestFlags(RwFrameGetLTM(RpAtomicGetFrame(pAtomic)),
+                        rwMATRIXINTERNALIDENTITY))
+    return nullptr;
+  RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
+  bool other =
+      AtomicHasTranslucentMaterial(pAtomic) || !GeometryPrelitOpaque(pGeometry);
+  if (!other)
+    RpGeometryForAllMaterials(pGeometry, HasMatFXCB, &other);
+  return other ? nullptr : pAtomic;
+}
+
+static int InstanceCandidateOrder(const void *a, const void *b) {
+  const InstanceCandidate *pA = (const InstanceCandidate *)a;
+  const InstanceCandidate *pB = (const InstanceCandidate *)b;
+  if (pA->pGeometry != pB->pGeometry)
+    return (uintptr_t)pA->pGeometry < (uintptr_t)pB->pGeometry ? -1 : 1;
+  if (pA->pipelineId != pB->pipelineId)
+    return pA->pipelineId < pB->pipelineId ? -1 : 1;
+  if (pA->backfaceCulled != pB->backfaceCulled)
+    return pA->backfaceCulled < pB->backfaceCulled ? -1 : 1;
+  return pA->index - pB->index;
+}
+
+static bool SameInstanceKey(const InstanceCandidate &a,
+                            const InstanceCandidate &b) {
+  return a.pGeometry == b.pGeometry && a.pipelineId == b.pipelineId &&
+         a.backfaceCulled == b.backfaceCulled;
+}
+
+// the frame's groups of RenderEverythingBarRoads' list (above)
+void CRenderer::GroupInstances() {
+  memset(gaInstanceRole, INSTANCE_NONE, ms_nNoOfVisibleEntities);
+  if (!PortInstancingSupported())
+    return;
+
+  int32 numCandidates = 0;
+  for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
+    CEntity *pEntity = ms_aVisibleEntityPtrs[i];
+    RpAtomic *pAtomic = InstanceableAtomic(pEntity);
+    if (pAtomic == nullptr)
+      continue;
+    InstanceCandidate &candidate = gaInstanceCandidates[numCandidates++];
+    candidate.pGeometry = RpAtomicGetGeometry(pAtomic);
+    candidate.pipelineId = GetPipelineID(pAtomic);
+    candidate.backfaceCulled = pEntity->m_nFlags.bBackfaceCulled ? 1 : 0;
+    candidate.index = i;
+  }
+  qsort(gaInstanceCandidates, numCandidates, sizeof(InstanceCandidate),
+        InstanceCandidateOrder);
+
+  int32 numMatrices = 0;
+  for (int32 first = 0; first < numCandidates;) {
+    int32 end = first + 1;
+    while (
+        end < numCandidates && end - first < INSTANCE_MAX_COPIES &&
+        SameInstanceKey(gaInstanceCandidates[first], gaInstanceCandidates[end]))
+      end++;
+    if (end - first >= INSTANCE_MIN_COPIES) {
+      // the list's order within the group: its first is drawn at its place
+      const int32 leader = gaInstanceCandidates[first].index;
+      gaInstanceRole[leader] = INSTANCE_FIRST;
+      gaInstanceGroupStart[leader] = numMatrices;
+      gaInstanceGroupCount[leader] = end - first;
+      for (int32 c = first; c < end; c++) {
+        const int32 index = gaInstanceCandidates[c].index;
+        if (c != first)
+          gaInstanceRole[index] = INSTANCE_COPY;
+        // the object matrix as RWMBR's atomic node loads it
+        // (emu_glPushAndLoadMatrix: the RwMatrix with its fourth row 0, 0, 0,
+        // 1)
+        RpAtomic *pAtomic =
+            (RpAtomic *)ms_aVisibleEntityPtrs[index]->GetRwObject();
+        RwReal *pMatrix = gaInstanceMatrices[numMatrices++];
+        memcpy(pMatrix, RwFrameGetLTM(RpAtomicGetFrame(pAtomic)),
+               15 * sizeof(RwReal));
+        pMatrix[3] = pMatrix[7] = pMatrix[11] = 0.0f;
+        pMatrix[15] = 1.0f;
+      }
+    }
+    first = end;
+  }
+}
+
+bool CRenderer::IsInstanceDrawn() { return gbInstanceDrawn; }
+
+// RenderOneNonRoad for RenderEverythingBarRoads' list's entity i: a group's
+// first with its group's matrices, a copy without its atomic (above)
+void CRenderer::RenderOneNonRoadOrInstances(int32 i) {
+  CEntity *pEntity = ms_aVisibleEntityPtrs[i];
+  switch (gaInstanceRole[i]) {
+  case INSTANCE_FIRST:
+    PortInstancesSet(gaInstanceMatrices[gaInstanceGroupStart[i]],
+                     gaInstanceGroupCount[i]);
+    RenderOneNonRoad(pEntity);
+    PortInstancesClear();
+    break;
+  case INSTANCE_COPY:
+    gbInstanceDrawn = true;
+    RenderOneNonRoad(pEntity);
+    gbInstanceDrawn = false;
+    break;
+  default:
+    RenderOneNonRoad(pEntity);
+    break;
+  }
+}
+
 void CRenderer::RenderEverythingBarRoads() {
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
@@ -1293,6 +1504,9 @@ void CRenderer::RenderEverythingBarRoads() {
   // softer edges on cut-out foliage and fences
   if (CGame::currArea == AREA_MAIN_MAP && !GetPS2Visuals())
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
+
+  // perf1 (#6005): the copies of a model drawn as instances (above)
+  GroupInstances();
 
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
     CEntity *pEntity = ms_aVisibleEntityPtrs[i];
@@ -1354,7 +1568,7 @@ void CRenderer::RenderEverythingBarRoads() {
     if (RenderWithPS2AlphaTest(pEntity, alphaRef))
       continue;
 
-    RenderOneNonRoad(pEntity);
+    RenderOneNonRoadOrInstances(i);
   }
 
   float oldZShift = Scene.camera->zShift;

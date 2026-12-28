@@ -2011,6 +2011,18 @@ RwBool PortRasterAlphaOpaque(RwRaster *raster) {
    PortRasterAlphaOpaque FALSE here, there are none to leave out */
 void PortSetFaintAlphaPass(RwBool on) { (void)on; }
 
+/* perf1 (#6005): RWMBR's draws the game's copies of a model as instances
+   (Renderer.cpp's CRenderer::GroupInstances); D3D9's doesn't, so the game draws
+   each as before */
+RwBool PortInstancingSupported(void) { return FALSE; }
+
+void PortInstancesSet(const RwReal *matrices, RwUInt32 count) {
+  (void)matrices;
+  (void)count;
+}
+
+void PortInstancesClear(void) {}
+
 void PortRenderScaleBeginScene(void) {
   D3DSURFACE_DESC desc, sceneDesc;
   RwUInt32 width, height;

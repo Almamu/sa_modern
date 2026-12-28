@@ -933,4 +933,8 @@ extern "C" void PortRenderScaleEndScene(void) {}
 // perf1: RWMBR's (bawines2.cpp); the null device's rasters have no pixels
 extern "C" RwBool PortRasterAlphaOpaque(RwRaster *) { return FALSE; }
 extern "C" void PortSetFaintAlphaPass(RwBool) {}
+// perf1 (#6005): RWMBR's (bawines2.cpp); the null device draws nothing
+extern "C" RwBool PortInstancingSupported(void) { return FALSE; }
+extern "C" void PortInstancesSet(const RwReal *, RwUInt32) {}
+extern "C" void PortInstancesClear(void) {}
 #endif

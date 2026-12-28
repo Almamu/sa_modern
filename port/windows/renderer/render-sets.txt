@@ -52,6 +52,9 @@ rename nvc
 rename nvcClump
 rename PortRasterAlphaOpaque
 rename PortSetFaintAlphaPass
+rename PortInstancingSupported
+rename PortInstancesSet
+rename PortInstancesClear
 rename PortRenderScaleBeginScene
 rename PortRenderScaleEndScene
 rename RenderHorizon
@@ -223,6 +226,9 @@ function ?UpdateDNWorkingIndex@@YAXI@Z ?UpdateDNWorkingIndex@@YAXI@Z
 function ?UsesThisPipeline@CCustomBuildingDNPipeline@@SAHPAURpAtomic@@@Z ?UsesThisPipeline@CCustomBuildingDNPipeline@@SAHPEAURpAtomic@@@Z
 function _PortRasterAlphaOpaque PortRasterAlphaOpaque
 function _PortSetFaintAlphaPass PortSetFaintAlphaPass
+function _PortInstancingSupported PortInstancingSupported
+function _PortInstancesSet PortInstancesSet
+function _PortInstancesClear PortInstancesClear
 function _PortRenderScaleBeginScene PortRenderScaleBeginScene
 function _PortRenderScaleEndScene PortRenderScaleEndScene
 # `shared X86 X64`: data of a renamed class that both sets use and the game sets, kept once, the D3D9 set's (RWMBR's

@@ -1124,6 +1124,11 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   `emu_InstancesSet` to `emu_InstancesClear` every stored array's indexed draw is instanced (one without indices is drawn
   at each matrix in turn). `tools/vkspirv.py`'s `instanced()` adds the instanced sets of the buildings' pipelines and the
   default one's to the Windows exe's SPIR-V table and the Metal backend's background compile.
+  The game's caller (#6005's step 2, `CRenderer::GroupInstances`): the fully opaque copies of a model in
+  `RenderEverythingBarRoads`' list (same geometry, building pipeline and culling; no lights of their own, no fade, no
+  translucent material, no MatFX) are drawn as one set at the first copy's place (`PortInstancesSet`; D3D9's says it
+  can't, so it draws them one by one). It's always on where the renderer can; `$GTASA_PORT_INSTANCING=0` turns it off,
+  a debug aid only (not a setting), for checking that the groups change nothing.
   `$GTASA_PORT_INSTANCE_TEST=1` draws every mesh of the building pipelines as one instance through it,
   `$GTASA_PORT_INSTANCE_TEST=2` as two at the same matrix where it neither blends nor leaves depth unwritten: both must
   draw what the plain draws do.
