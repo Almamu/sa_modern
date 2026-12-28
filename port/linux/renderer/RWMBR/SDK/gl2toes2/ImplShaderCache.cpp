@@ -74,9 +74,10 @@ const char kListHeader[] = "gtasa-pc shader flags 2";
 // at most this many sets, the compiled-in ones included: Android's scache.txt's
 // MAX_REGISTERED_SHADERS above. A play of the whole game meets a few hundred
 const size_t kListMax = MAX_REGISTERED_SHADERS;
-// the bits no PC draw sets (RQES2ShaderBuilder.cpp: no detail textures, no
-// water shader; GAMMA's bit is PS2 Visuals' SHADERFLAG_PS2BUILDING, #5791)
-const unsigned int kNeverSet = SHADERFLAG_DETAILTEXTURE | SHADERFLAG_WATER;
+// the bits no PC draw sets (RQES2ShaderBuilder.cpp: no detail textures;
+// GAMMA's bit is PS2 Visuals' SHADERFLAG_PS2BUILDING, #5791, and WATER's
+// SHADERFLAG_INSTANCED, perf1's #6005)
+const unsigned int kNeverSet = SHADERFLAG_DETAILTEXTURE;
 bool listLoaded;
 std::vector<unsigned int>
     listFlags; // sorted: the compiled-in sets and the file's

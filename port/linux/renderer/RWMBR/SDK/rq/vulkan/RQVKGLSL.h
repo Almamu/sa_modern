@@ -27,7 +27,8 @@ struct VKGLSL {
   std::vector<VKUniform>
       uniforms;           // both stages', in one std140 block (binding 0)
   unsigned blockSize;     // the block's end, unpadded
-  unsigned attributeMask; // the VAT_ locations the vertex shader reads
+  unsigned attributeMask; // the VAT_ locations the vertex shader reads (and
+                          // RQ_INSTANCE_LOCATION's, perf1's #6005)
   unsigned samplerMask;   // the texture slots the pixel shader samples
 };
 

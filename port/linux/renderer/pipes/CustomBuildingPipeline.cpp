@@ -72,6 +72,8 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // RWMBR's mesh draw does the same
   RwInt32 numMeshes = PortPipeGetNumMeshes(repEntry);
 
+  // perf1 (#6005): $GTASA_PORT_INSTANCE_TEST's test of the instanced draws
+  PortPipeInstanceTestArm();
   for (RwInt32 mesh = 0; mesh < numMeshes; mesh++) {
     RpMaterial *material = PortPipeGetMeshMaterial(repEntry, mesh);
     CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(material);
@@ -126,6 +128,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     if (envMap)
       PortPipeResetEnvMap();
   }
+  PortPipeInstanceTestDisarm();
 }
 
 RxPipeline *CCustomBuildingPipeline::CreateCustomObjPipe() {

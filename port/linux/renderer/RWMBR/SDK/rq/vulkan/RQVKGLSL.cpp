@@ -238,6 +238,14 @@ void TranslateGLSL(const char *pCode, const char *vCode, VKGLSL &out) {
       for (int a = 0; a < VAT_MAX; a++)
         if (d.name == attributeNames[a])
           location = a;
+      // perf1 (#6005): SHADERFLAG_INSTANCED's object matrix, its columns
+      // InstanceMatrix0-3 at RQ_INSTANCE_LOCATION's
+      for (int c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+        char name[32];
+        snprintf(name, sizeof(name), "InstanceMatrix%d", c);
+        if (d.name == name)
+          location = RQ_INSTANCE_LOCATION + c;
+      }
       if (location < 0) {
         PortLogInfo("renderer: Vulkan: attribute %s has no location\n",
                     d.name.c_str());

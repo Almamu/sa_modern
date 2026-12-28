@@ -47,6 +47,16 @@ void RQ_Command_rqInit(char *&qData) {
 
   RQCaps[RQC_VertexState] = false;
 
+  // perf1 (#6005): instancing (RQES2Buffer.cpp's rqDrawIndexedInstanced), with
+  // the vertex attributes for SHADERFLAG_INSTANCED's object matrix (GL ES 2.0
+  // promises 8, GL ES 3.0 16): instanced draws with GL ES 3.0 or GL 3.3, else
+  // a draw for each instance
+  GLint maxAttributes = 8;
+  glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &maxAttributes);
+  RQCaps[RQC_Instancing] =
+      maxAttributes >= RQ_INSTANCE_LOCATION + RQ_INSTANCE_COLUMNS;
+  ES2InitInstancing();
+
   GLint maxUniforms = 128;
   glGetIntegerv(GL_MAX_VERTEX_UNIFORM_VECTORS, &maxUniforms);
   // PC: 48 vectors kept for the rest (Android's 32): the shaders have up to 7

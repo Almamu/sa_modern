@@ -2,6 +2,8 @@
 #include "RQES2.h"
 #include <stdlib.h>
 
+#include <vector>
+
 bool invalidateActiveAttribs;
 
 GLenum RQVertexAttrFormatToGL(RQVertexAttributeFormat f) {
@@ -296,6 +298,67 @@ void RQ_Command_rqSetVertexDescription(char *&qData) {
   invalidateActiveAttribs = false;
 }
 
+namespace {
+
+// perf1 (#6005): the instance data's (rqInstanceData): its matrices, kept here
+// (the queue's bytes are released after the command), and the buffer the
+// instanced draws read them from, filled at the first draw after the data
+std::vector<float> instanceMatrices;
+unsigned int instanceCount;
+bool instanceUploaded;
+GLuint instanceBuffer;
+// GL ES 3.0's or GL 3.3's instanced draws (ES2InitInstancing), else a draw for
+// each instance, the matrix's columns as the attributes' current values
+bool instancedDraws;
+
+// glDrawElements of rqDrawIndexed's mode, at instances matrices (0: no
+// instancing)
+void DrawElements(RQDrawMode mode, unsigned int count, GLvoid *offset,
+                  unsigned int instances) {
+  GLenum glMode = GL_TRIANGLES;
+  switch (mode) {
+  case RDM_Tris:
+    glMode = GL_TRIANGLES;
+    break;
+  case RDM_TriStrip:
+    glMode = GL_TRIANGLE_STRIP;
+    break;
+  case RDM_TriFan:
+    glMode = GL_TRIANGLE_FAN;
+    break;
+  case RDM_Quads:
+    // original bug: every quad is drawn from the same place, count bytes past
+    // offset, instead of quad i's indices
+    for (unsigned int i = 0; i < count; i += 4) {
+      if (instances)
+        glDrawElementsInstanced(GL_TRIANGLE_FAN, 4, GL_UNSIGNED_SHORT,
+                                (char *)offset + count, instances);
+      else
+        glDrawElements(GL_TRIANGLE_FAN, 4, GL_UNSIGNED_SHORT,
+                       (char *)offset + count);
+    }
+    return;
+  case RDM_Lines:
+    glMode = GL_LINES;
+    break;
+  case RDM_LineStrip:
+    glMode = GL_LINE_STRIP;
+    break;
+  }
+  if (instances)
+    glDrawElementsInstanced(glMode, count, GL_UNSIGNED_SHORT, offset,
+                            instances);
+  else
+    glDrawElements(glMode, count, GL_UNSIGNED_SHORT, offset);
+}
+
+} // namespace
+
+void ES2InitInstancing() {
+  instancedDraws = (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_3) &&
+                   glDrawElementsInstanced && glVertexAttribDivisor;
+}
+
 void RQ_Command_rqDrawIndexed(char *&qData) {
   RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
   unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
@@ -318,29 +381,70 @@ void RQ_Command_rqDrawIndexed(char *&qData) {
     }
   }
 
-  switch (mode) {
-  case RDM_Tris:
-    glDrawElements(GL_TRIANGLES, count, GL_UNSIGNED_SHORT, offset);
-    break;
-  case RDM_TriStrip:
-    glDrawElements(GL_TRIANGLE_STRIP, count, GL_UNSIGNED_SHORT, offset);
-    break;
-  case RDM_TriFan:
-    glDrawElements(GL_TRIANGLE_FAN, count, GL_UNSIGNED_SHORT, offset);
-    break;
-  case RDM_Quads:
-    // original bug: every quad is drawn from the same place, count bytes past
-    // offset, instead of quad i's indices
-    for (unsigned int i = 0; i < count; i += 4)
-      glDrawElements(GL_TRIANGLE_FAN, 4, GL_UNSIGNED_SHORT,
-                     (char *)offset + count);
-    break;
-  case RDM_Lines:
-    glDrawElements(GL_LINES, count, GL_UNSIGNED_SHORT, offset);
-    break;
-  case RDM_LineStrip:
-    glDrawElements(GL_LINE_STRIP, count, GL_UNSIGNED_SHORT, offset);
-    break;
+  DrawElements(mode, count, offset, 0);
+}
+
+// perf1 (#6005): the instance data, for the instanced draws after it
+void RQ_Command_rqInstanceData(char *&qData) {
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  const float *matrices =
+      (const float *)RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
+  instanceMatrices.assign(matrices, matrices + count * 16);
+  instanceCount = count;
+  instanceUploaded = false;
+}
+
+// perf1 (#6005): rqDrawIndexed's draw at each of the instance data's matrices,
+// which SHADERFLAG_INSTANCED's shader reads at RQ_INSTANCE_LOCATION's four
+// attributes: per instance (a divisor of 1) from instanceBuffer, or, without
+// instanced draws, as their current values in a draw for each
+void RQ_Command_rqDrawIndexedInstanced(char *&qData) {
+  RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  u_native off = (u_native)RQ_PopFromQueue<char *>(qData);
+  GLvoid *offset = (char *)ES2IndexBuffer::curCPUBuffer + off;
+  if (!instanceCount)
+    return;
+
+  ES2BindActiveTextures();
+
+  if (!instancedDraws) {
+    for (unsigned int i = 0; i < instanceCount; i++) {
+      for (int c = 0; c < RQ_INSTANCE_COLUMNS; c++)
+        glVertexAttrib4fv(RQ_INSTANCE_LOCATION + c,
+                          &instanceMatrices[i * 16 + c * 4]);
+      DrawElements(mode, count, offset, 0);
+    }
+    return;
+  }
+
+  // the attributes' pointers are taken from the buffer bound when they're set,
+  // so the vertices' buffer is bound again after
+  GLint bound = 0;
+  glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &bound);
+  if (!instanceBuffer)
+    glGenBuffers(1, &instanceBuffer);
+  glBindBuffer(GL_ARRAY_BUFFER, instanceBuffer);
+  if (!instanceUploaded) {
+    glBufferData(GL_ARRAY_BUFFER, instanceCount * RQ_INSTANCE_STRIDE,
+                 instanceMatrices.data(), GL_STREAM_DRAW);
+    instanceUploaded = true;
+  }
+  for (int c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+    glEnableVertexAttribArray(RQ_INSTANCE_LOCATION + c);
+    glVertexAttribPointer(RQ_INSTANCE_LOCATION + c, 4, GL_FLOAT, GL_FALSE,
+                          RQ_INSTANCE_STRIDE,
+                          (const GLvoid *)(uintptr_t)(c * 16));
+    glVertexAttribDivisor(RQ_INSTANCE_LOCATION + c, 1);
+  }
+  glBindBuffer(GL_ARRAY_BUFFER, (GLuint)bound);
+
+  DrawElements(mode, count, offset, instanceCount);
+
+  // the other draws' shaders don't read them
+  for (int c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+    glVertexAttribDivisor(RQ_INSTANCE_LOCATION + c, 0);
+    glDisableVertexAttribArray(RQ_INSTANCE_LOCATION + c);
   }
 }
 
