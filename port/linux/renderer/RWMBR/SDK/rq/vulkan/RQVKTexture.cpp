@@ -366,6 +366,7 @@ void TexturesShutdown() {}
 // ---- the main thread's (RQES2Texture.cpp's) ----
 
 void VKTexture::UploadMip(unsigned int mipLevel, const void *data) {
+  NoteUploadAlpha(mipLevel, data); // PC (perf1)
   unsigned int mipsize = GetMipSize(mipLevel);
   // the pixels go into the queue when they fit; else the queue gets the
   // caller's pointer and is flushed, so the render thread has read them before

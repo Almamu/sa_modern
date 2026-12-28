@@ -2,10 +2,12 @@
 #include "../../../../glue/renderer_glue.h"
 #include "../../os/mbr/ostypes.h"
 #include "../../rq/RQRenderTarget.h"
+#include "../../rq/RQTexture.h"
 #include "../../rq/RenderQueue.h"
 #include "../../src/baraster.h"
 #include "../../src/plcore/badevice.h"
 #include "../../src/plcore/batype.h"
+#include "../../world/pipe/p2/mbr/openglpipe.h"
 #include "../common/barwtyp.h"
 #include "baintogl.h"
 
@@ -177,6 +179,27 @@ RwBool _rwOpenGLSystem(RwInt32 request, void *pOut, void *pInOut, RwInt32 nIn) {
 // mode's: the backend takes them at the scene's scale. The swap ends a scene
 // that's still open
 static bool sceneOpen;
+
+// PC (perf1), not PC's: whether every texel of the raster's texture, at every
+// level uploaded, has alpha 128 or more (RQTexture::AlphaOpaque, from its
+// uploads), so neither a texel nor a filtered sample of it can be fainter. The
+// game's PS2 Visuals then leaves out an atomic's second alpha pass, which would
+// draw nothing (Renderer.cpp's RenderAtomicTwoAlphaPasses). False when it can't
+// be told (no texture yet, a render target's, a format that isn't PC's)
+// PC (perf1), not PC's: the game's PS2 Visuals' second alpha pass of an atomic
+// whose prelit alphas are all 255 (Renderer.cpp's RenderAtomicTwoAlphaPasses):
+// while it's on, a mesh that can't draw a texel under 128 is left out
+// (RxOpenGLMeshInstanceData::DrawStored)
+extern "C" void PortSetFaintAlphaPass(RwBool on) {
+  skipOpaqueAlphaRender = on != FALSE;
+}
+
+extern "C" RwBool PortRasterAlphaOpaque(RwRaster *raster) {
+  if (raster == nullptr)
+    return FALSE;
+  _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
+  return rasExt->tex && rasExt->tex->AlphaOpaque() ? TRUE : FALSE;
+}
 
 extern "C" void PortRenderScaleBeginScene(void) {
   if (sceneOpen || !renderQueue)

@@ -147,6 +147,7 @@ public:
       es2TexPool.PutResource(texID, GetTextureSize(width, height, format));
   }
   void UploadMip(unsigned int mipLevel, const void *data) override {
+    NoteUploadAlpha(mipLevel, data); // PC (perf1)
     unsigned int mipsize = GetMipSize(mipLevel);
     // The pixels go into the queue when they fit; else the queue gets the
     // caller's pointer and is flushed, so the render thread has read them

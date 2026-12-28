@@ -86,6 +86,13 @@ void _rpSkipBlendRender(bool doSkip);
 
 void _rpSkipNonblendRender(bool doSkip);
 
+// perf1, not PC's: PS2 Visuals' faint alpha pass (PortSetFaintAlphaPass,
+// Renderer.cpp's RenderAtomicTwoAlphaPasses): a mesh that can't draw a texel
+// under alpha 128 is left out while the depth test is strictly less
+// (_rwOpenGLDepthFuncLess, barstate.cpp)
+extern bool skipOpaqueAlphaRender;
+extern bool _rwOpenGLDepthFuncLess;
+
 RwBool _rxOpenGLReinstance(void *object, const RpMeshHeader *meshHeader,
                            RxOpenGLMeshInstanceData *instanceData,
                            const RwBool instanceDLandVA,

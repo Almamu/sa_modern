@@ -12,6 +12,108 @@ void *ConvertDXTToRaw16(const void *src, RQTextureFormat format, unsigned int w,
                         unsigned int h);
 
 RQTexture *RQTexture::selected[4];
+
+namespace {
+
+// PC (perf1): whether every texel of a mip has alpha 128 or more, by its
+// format's layout (as the backends read it: RQVKTexture.cpp's VkFormats, GL's
+// UNSIGNED_SHORT_4_4_4_4 and _5_5_5_1 with alpha in the low bits); false for a
+// format whose alpha can't be told (Android's ATC, PVRTC, ETC1)
+bool MipAlphaOpaque(RQTextureFormat format, const unsigned char *data, int w,
+                    int h) {
+  const unsigned pixels = (unsigned)w * (unsigned)h;
+  const unsigned blocks = (unsigned)((w + 3) / 4) * (unsigned)((h + 3) / 4);
+  switch (format) {
+  case TF_RGB_888:
+  case TF_RGB_565:
+  case TF_L_8:
+  case TF_DXT1: // BC1 without alpha: a 3-colour block's fourth index is black
+    return true;
+  case TF_RGBA_8888:
+    for (unsigned i = 0; i < pixels; i++)
+      if (data[i * 4 + 3] < 128)
+        return false;
+    return true;
+  case TF_LA_88:
+    for (unsigned i = 0; i < pixels; i++)
+      if (data[i * 2 + 1] < 128)
+        return false;
+    return true;
+  case TF_RGBA_4444: // 8 of 15 is 136
+    for (unsigned i = 0; i < pixels; i++) {
+      unsigned short v;
+      memcpy(&v, data + i * 2, 2);
+      if ((v & 0xf) < 8)
+        return false;
+    }
+    return true;
+  case TF_RGBA_5551:
+    for (unsigned i = 0; i < pixels; i++) {
+      unsigned short v;
+      memcpy(&v, data + i * 2, 2);
+      if (!(v & 1))
+        return false;
+    }
+    return true;
+  case TF_DXT1A: // a 3-colour block (colour 0 <= colour 1): index 3 is clear
+    for (unsigned b = 0; b < blocks; b++) {
+      const unsigned char *block = data + b * 8;
+      unsigned c0 = block[0] | block[1] << 8, c1 = block[2] | block[3] << 8;
+      if (c0 > c1)
+        continue;
+      for (int i = 0; i < 4; i++)
+        for (int t = 0; t < 4; t++)
+          if (((block[4 + i] >> (t * 2)) & 3) == 3)
+            return false;
+    }
+    return true;
+  case TF_DXT3: // 4-bit alphas, 8 of 15 is 136
+    for (unsigned b = 0; b < blocks; b++)
+      for (int i = 0; i < 8; i++) {
+        unsigned char a = data[b * 16 + i];
+        if ((a & 0xf) < 8 || (a >> 4) < 8)
+          return false;
+      }
+    return true;
+  case TF_DXT5: // two alphas and 3-bit indices into them and their blends
+    for (unsigned b = 0; b < blocks; b++) {
+      const unsigned char *block = data + b * 16;
+      unsigned a0 = block[0], a1 = block[1];
+      unsigned values[8] = {a0, a1};
+      if (a0 > a1)
+        for (unsigned i = 1; i < 7; i++)
+          values[i + 1] = ((7 - i) * a0 + i * a1) / 7;
+      else {
+        for (unsigned i = 1; i < 5; i++)
+          values[i + 1] = ((5 - i) * a0 + i * a1) / 5;
+        values[6] = 0;
+        values[7] = 255;
+      }
+      unsigned long long bits = 0;
+      for (int i = 0; i < 6; i++)
+        bits |= (unsigned long long)block[2 + i] << (i * 8);
+      for (int t = 0; t < 16; t++)
+        if (values[(bits >> (t * 3)) & 7] < 128)
+          return false;
+    }
+    return true;
+  default:
+    return false;
+  }
+}
+
+} // namespace
+
+void RQTexture::NoteUploadAlpha(unsigned int mipLevel, const void *data) {
+  int w = 0, h = 0;
+  GetMipDimensions(mipLevel, w, h);
+  bool opaque = data && w > 0 && h > 0 &&
+                MipAlphaOpaque(format, (const unsigned char *)data, w, h);
+  if (mipLevel == 0)
+    alphaState = opaque ? 1 : -1;
+  else if (!opaque)
+    alphaState = -1;
+}
 RQRenderTarget *RQRenderTarget::selected;
 
 void RQTexture::SetAniso(RQAnisoMode withAniso) {
