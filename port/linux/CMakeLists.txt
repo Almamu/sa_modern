@@ -15,6 +15,13 @@
 # shared, its Apple-only parts under __APPLE__ (PLATFORM_MACOS), and port/macos/ has the bundle's own files.
 #   cmake -S port/linux -B build/macos && cmake --build build/macos     (build/macos/gtasa-pc.app)
 cmake_minimum_required(VERSION 3.16)
+# An optimised build unless another is asked for: CMake's own default, an empty CMAKE_BUILD_TYPE, compiles with no -O at
+# all, so a build configured without one (the README's line, test and launch scripts) played on unoptimised code. Set before project() so the cache gets it; -DCMAKE_BUILD_TYPE=Debug (or any type) still wins, and a
+# multi-config generator (Xcode, Ninja Multi-Config) picks its configuration at build time
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo CACHE STRING "The build type: Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+  message(STATUS "No CMAKE_BUILD_TYPE given: building RelWithDebInfo (-O2 -g); -DCMAKE_BUILD_TYPE=Debug for an unoptimised build")
+endif()
 project(gtasa-linux C CXX)
 
 get_filename_component(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
