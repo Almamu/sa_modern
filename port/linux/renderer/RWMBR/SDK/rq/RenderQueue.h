@@ -143,6 +143,8 @@ struct RenderQueue {
   // (rqVertexBufferCPU, rqIndexBufferCPU) before it: their draws read them from
   // the queue until SetSafe copies them out (pinnedVertex, pinnedIndex)
   char *releasePointer;
+  // PC (perf1): the main thread's last look at releasePointer (Reserve)
+  char *knownRelease;
   char *pinnedVertex;
   char *pinnedIndex;
   // the main thread's wait for room (Reserve): how much, where, and whether it
@@ -214,9 +216,20 @@ struct RenderQueue {
   // the main thread's: size bytes free from mainWorkPointer, before the end
   // (RQ_WRAP and the queue's start when they aren't); it waits for the queue's
   // thread when they aren't released yet
+  //
+  // PC (perf1): against the main thread's copy of releasePointer first
+  // (knownRelease), read again only when that copy doesn't show the room. The
+  // queue's thread stores releasePointer after every command it runs, so a
+  // load of it here, at every command the main thread queued, missed the cache
+  // most of the time (RoomAt was 3% of a frame's CPU at Grove Street). The
+  // copy only lags: the queue's thread frees more than it says, never less, so
+  // what it shows free is free (wrapping, a release before at shows the room
+  // to the end, which is more than one after at did)
   void Reserve(unsigned int size) {
-    if (!RoomAt(mainWorkPointer, size,
-                __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE), false))
+    if (RoomAt(mainWorkPointer, size, knownRelease, false))
+      return;
+    knownRelease = __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE);
+    if (!RoomAt(mainWorkPointer, size, knownRelease, false))
       ReserveSlow(size);
   }
   // whether size bytes at at are free while the queue's thread needs what's
