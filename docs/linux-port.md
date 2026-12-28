@@ -324,7 +324,7 @@ To try it:
 ```sh
 nix-shell nix/linux-port-shell.nix             # NixOS: the i686 toolchain and libraries; elsewhere, Dependencies
 cmake -S port/linux -B build/linux             # -DGTASA_PORT_WINDOW=headless for no SDL2
-cmake --build build/linux -- -k
+cmake --build build/linux -- -k                # RelWithDebInfo (-O2 -g) unless -DCMAKE_BUILD_TYPE says otherwise
 python3 port/linux/tools/compile-report.py build/linux
 GTASA_HEADLESS_FRAMES=3000 GTASA_PORT_TRACE=1 build/linux/gta_sa --data <the game's folder>   # GTASA_PORT_PLAY=1: into a game
 # (a shell whose PKG_CONFIG_PATH already lists x86-64 libraries, devenv's for one, can make pkg-config find a 64-bit

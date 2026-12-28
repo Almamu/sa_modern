@@ -84,6 +84,9 @@ void CAtomicModelInfo::SetAtomic(RpAtomic *pAtomic) {
   if (GetAnimFileIndex() != -1)
     CAnimManager::AddAnimBlockRef(GetAnimFileIndex());
 
+  // #5993: a prelit-only atomic the PS2 draws with a building pipeline gets its
+  // id first (PC had none and lit it as an object)
+  CCustomBuildingRenderer::SetupPrelitOnlyAtomic(pAtomic, GetHashKey());
   if (CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic)) {
     CCustomBuildingRenderer::AtomicSetup(pAtomic);
   } else if (CCarFXRenderer::IsCCPCPipelineAttached(pAtomic)) {
@@ -266,6 +269,8 @@ void CDamageAtomicModelInfo::Init() {
 void CDamageAtomicModelInfo::SetDamagedAtomic(RpAtomic *pAtomic) {
   m_pDamageAtomic = pAtomic;
 
+  // #5993: as SetAtomic
+  CCustomBuildingRenderer::SetupPrelitOnlyAtomic(pAtomic, GetHashKey());
   if (CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic)) {
     CCustomBuildingRenderer::AtomicSetup(pAtomic);
   } else if (CCarFXRenderer::IsCCPCPipelineAttached(pAtomic)) {

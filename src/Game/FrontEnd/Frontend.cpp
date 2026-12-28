@@ -36,6 +36,7 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Maths/Rect.h"
 #include "../Peds/PlayerPed.h"
 #include "../Renderer/Streaming.h"
+#include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
 #include "../RwStuff/MemoryMgr.h"
@@ -1328,6 +1329,10 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                                       // (#5791)
         pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
         break;
+      case MENUOPT_ONOFF_VECTOR_ART: // Display > Graphics' Vector Map and
+                                     // Icons row (#5977)
+        pExtraString = TheText.Get(GetVectorArt() ? "FEM_ON" : "FEM_OFF");
+        break;
       case MENUOPT_ONOFF_SMOOTH_GRADIENTS: {
         if (GetSmoothGradients())
           pExtraString = TheText.Get("FEM_ON");
@@ -1997,12 +2002,21 @@ void CMenuManager::PrintMap() {
         CRect(StretchX(MAP_OFFSET_X - 140.0f), StretchY(MAP_OFFSET_Y - 140.0f),
               StretchX(MAP_OFFSET_X + 140.0f), StretchY(MAP_OFFSET_Y + 140.0f)),
         CRGBA(111, 137, 170, 255));
-    FrontEndSprites[SPRITEI_MAP].Draw(
-        CRect(StretchX(MAP_OFFSET_X - NEW_MAP_SCALE),
-              StretchY(MAP_OFFSET_Y - NEW_MAP_SCALE),
-              StretchX(MAP_OFFSET_X + NEW_MAP_SCALE),
-              StretchY(MAP_OFFSET_Y + NEW_MAP_SCALE)),
-        CRGBA(255, 255, 255, 255));
+    CRect MapRect(StretchX(MAP_OFFSET_X - NEW_MAP_SCALE),
+                  StretchY(MAP_OFFSET_Y - NEW_MAP_SCALE),
+                  StretchX(MAP_OFFSET_X + NEW_MAP_SCALE),
+                  StretchY(MAP_OFFSET_Y + NEW_MAP_SCALE));
+    // Vector Map and Icons (#5977): the whole vector map in place of
+    // frontend_pc's "map" (PC's, while it isn't rendered yet)
+    if (RwRaster *pWholeMap = CVectorArt::WholeMap()) {
+      CSprite2d::SetVertices(
+          MapRect, CRGBA(255, 255, 255, 255), CRGBA(255, 255, 255, 255),
+          CRGBA(255, 255, 255, 255), CRGBA(255, 255, 255, 255));
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pWholeMap);
+      RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+    } else
+      FrontEndSprites[SPRITEI_MAP].Draw(MapRect, CRGBA(255, 255, 255, 255));
   }
 
   if (status || !InOptionsMenu) {

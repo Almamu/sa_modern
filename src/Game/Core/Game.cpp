@@ -60,6 +60,7 @@
 #include "../Renderer/RealTimeShadow.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
+#include "../Renderer/VectorArt.h"
 #include "../Renderer/birds.h"
 #include "../Renderer/clouds.h"
 #include "../Renderer/color.h"
@@ -170,6 +171,7 @@ void CGame::ShutdownRenderWare() {
   CLoadingScreen::Shutdown(false);
   CHud::Shutdown();
   CFont::Shutdown();
+  CVectorArt::Shutdown(); // #5977: its worker joined, its rasters freed
 
   for (i = 0; i < WORLD_MAX_PLAYERS; i++)
     CWorld::Players[i].DeletePlayerSkin();

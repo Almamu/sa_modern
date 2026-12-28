@@ -21,3 +21,9 @@ own (`data/script/README.txt`). They include the PlayStation 2's two-player game
 scripts can't load saves made before them (and the builds' saves stay in 1.0's layout, so older builds load them). Every archive also has the game's text data files with the data fixes above (`data/`'s
 `.dat`, `.ide` and `.ipl` files, `handling.cfg` and the rest, `models/effects.fxp`, `stream.ini`, `audio/CONFIG`), each
 at its path in the game's folder: copy them over your game's after keeping your own (`data/README-data-files.txt`).
+
+Every archive also has `vector/`: the radar map and the icons as SVG files, drawn with Display > Graphics' **Vector Map
+and Icons** (#5977). The map is a vectorized trace (hdmap1, #5977) of a higher-resolution render of San Andreas' radar
+map from a fan mod whose author we haven't been able to identify. If it's yours, please open an issue so we can credit
+you properly. A copy in your user folder's `vector/` (the same layout) is drawn in place of the archive's, so a map or
+icon you've edited needs no rebuild.

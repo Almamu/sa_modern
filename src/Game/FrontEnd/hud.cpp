@@ -48,6 +48,7 @@ int IsInRange10To15(int n) // real name unknown: named from what it does;
 #include "../Peds/PlayerPed.h"
 #include "../Peds/PopCycle.h"
 #include "../Renderer/Sprite.h"
+#include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
 #include "../RwStuff/TxdStore.h"
@@ -2236,8 +2237,9 @@ void CHud::DrawWeaponIcon(CPed *pPed, Int32 x, Int32 y, float fAlpha) {
 
       if (pTexture) {
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+        // the weapon's vector icon with Vector Map and Icons on (#5977)
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                         RwTextureGetRaster(pTexture));
+                         CVectorArt::SpriteRaster(pTexture));
 
         CSprite::RenderOneXLUSprite(
             x + SCALE_HUD_X(HUD_PLAYERINFO_WEAPON_ICON_WIDTH) * 0.5f,
@@ -2683,8 +2685,9 @@ void CHud::DrawCrossHairs() {
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
         RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
                          (void *)rwTEXTUREADDRESSCLAMP);
+        // the crosshair's vector icon with Vector Map and Icons on (#5977)
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                         RwTextureGetRaster(pTexture));
+                         CVectorArt::SpriteRaster(pTexture));
 
         CSprite::RenderOneXLUSprite(
             RsGlobal.screenWidth / 2 - fSizex * 0.5f - fOffsetx,
