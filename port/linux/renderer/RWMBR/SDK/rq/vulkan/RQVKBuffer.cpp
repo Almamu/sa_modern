@@ -212,7 +212,10 @@ bool BindForDraw(VkPrimitiveTopology topology) {
       static const float defaults[4] = {0.0f, 0.0f, 0.0f, 1.0f};
       const float *value = i == VAT_Color ? vkConstantColor : defaults;
       ConstantSlice &kept = constantSlices[i];
+      // the bytes the slice holds compared on purpose: a value bitwise the same
+      // binds the same 16 bytes (-0.0 against 0.0 only takes a new slice)
       if (kept.frame != vkFrameSerial || !kept.slice.buffer ||
+          // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
           memcmp(kept.value, value, sizeof(kept.value)) != 0) {
         kept.slice = vk::Allocate(16, 16);
         memcpy(kept.slice.mapped, value, 16);
