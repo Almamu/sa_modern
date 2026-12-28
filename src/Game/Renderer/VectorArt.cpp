@@ -240,7 +240,7 @@ public:
     }
     Wake.notify_all();
     // a render in progress finishes first (the base level's, the longest, is
-    // about a quarter of a second with the shipped map)
+    // about a third of a second with the shipped map)
     Thread.join();
   }
 

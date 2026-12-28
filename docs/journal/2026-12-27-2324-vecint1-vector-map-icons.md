@@ -16,11 +16,14 @@ no recolouring of its own. The code takes any SVG in the 6000 x 6000 game-metre 
   scratch and compared with Inkscape's renders: the same, hidden layers skipped, the CRASH1 filter, gradients, `<use>`
   and the map's even-odd fills and caps and joins all right.
 - **No disk cache.** A lunasvg render walks the whole document whatever the output size, so a whole-map render costs
-  little more than a tile. One-off timings in scratch (not a measurement), the shipped map (hdmap's) / the styler's:
-  parse 42 / 30 ms; the base level (one 1514 px render of the whole map, cut into tiles) 255 / 77 ms; the whole map at
-  1024 px 146 / 53 ms; a tile at 256, 512 and 1024 px 7.3, 9.4 and 15.0 ms on average (worst 10.5, 17.5, 30.4) /
-  11.5, 11.9, 20.2. All of it on the worker thread: no change of sizes or threads was needed for the bigger fills,
-  and the user's edits show at the next start without a cache to invalidate.
+  little more than a tile. One-off timings in scratch (not a measurement), one core. The shipped map (hdmap's,
+  rebuilt without road spikes: 9.0 MB, 6387 paths): parse 92 ms; the base level (one 1514 px render of the whole map,
+  cut into tiles) 305 ms; the whole map at 1024 px 194 ms; a tile at 256, 512 and 1024 px 19.8, 24.2 and 37.0 ms on
+  average (worst 27.2, 39.7, 76.8). Its first build (2.4 MB): 255 ms base, 7.3-15.0 ms a tile; the styler's map: 77 ms
+  base, 11.5-20.2 ms a tile. All of it on the worker thread, with the nearest level drawn meanwhile: the frontend map at
+  its closest zoom (about 20 tiles) is sharp within a second. One worker was kept; a second (its own document, 92 ms
+  and the memory of another parse) could halve that if the user finds it slow. The user's edits show at the next start
+  without a cache to invalidate.
 - The map in CRadar's own 12 x 12 tiles: a base level of 128 x 128 tiles always there (the zoomed-out map and the
   fallback), detail tiles of 256/512/1024 (512 at most on 32-bit x86) asked for by their size on the screen, the
   latest 40 kept. A texel of gutter round each tile so the bilinear filter leaves no seams. The worker never touches

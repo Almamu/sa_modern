@@ -48,12 +48,12 @@ which would take the last). lunasvg has no filters (blurs, drop shadows), no tex
 `src/Game/Renderer/VectorArt.cpp` (`CVectorArt`):
 
 - **The map:** read when it's first drawn with the setting on. A worker thread parses it and renders, in order:
-  - the **base level**, all 144 tiles at 128 x 128, in one render of the whole map cut into tiles (about 250 ms with the
+  - the **base level**, all 144 tiles at 128 x 128, in one render of the whole map cut into tiles (about 300 ms with the
     shipped map);
   - the **whole map** at 1024 x 1024, for the menu's small map;
   - then the **detail tiles** asked for, latest first: a tile drawn larger than 160 pixels on the screen asks for
-    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), 7 to 15 ms each on average (30 ms at
-    worst, a 1024 tile of Los Santos).
+    itself at a power of two at least that size (256, 512 or 1024; 512 at most on 32-bit x86), 20 to 37 ms each on average with the
+    shipped map (77 ms at worst, a 1024 tile of Los Santos).
   
   Until a detail tile is there, the tile is drawn from its nearest level there is (another detail size, the base, or
   PC's `radarNN` before the base is ready), so nothing waits. The latest 40 detail tiles drawn are kept (40 MB at 512,
@@ -72,14 +72,14 @@ which would take the last). lunasvg has no filters (blurs, drop shadows), no tex
   makes the rasters (`RwRasterCreate`, `RwRasterLock`: every renderer takes them, as the font atlas). The worker and
   the icons use separate lunasvg documents (lunasvg shares nothing between documents but a font cache, which SVGs
   without text never fill). Turning the setting off, and the game's end (`CGame::ShutdownRenderWare`), stop the
-  worker (a render in progress finishes, a quarter of a second at most), join it and free every raster.
+  worker (a render in progress finishes, about a third of a second at most), join it and free every raster.
 
 Saves aren't touched.
 
 ## Licences
 
 - `vector/map/sa-map.svg` is hdmap's vector trace (#5977) of a high-resolution map image of the whole state
-  (`gtasamap.png`, 6144 px; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
+  (`gtasamap.png`, 6144 px; 6387 filled outlines; its source: @MAP-SOURCE-CREDIT@), shipped as traced, with its own 14 colours, shapes and
   layer order; only its hidden reference layer (a link to that image) is left out. The game draws it as it is: no
   recolouring or post-processing of its own (the radar and the frontend map draw it as they drew PC's tiles, with
   their own overlays, such as the frontend map's shading of the zones not yet visited).
