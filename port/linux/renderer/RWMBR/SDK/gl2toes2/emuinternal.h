@@ -128,14 +128,18 @@ void emu_glLightf(GLenum light, GLenum pname, GLfloat param); // EmuLighting.cpp
 void emu_glLightfv(GLenum lightId, GLenum pname,
                    const GLfloat *params); // EmuLighting.cpp
 void emu_glMaterialfv(GLenum face, GLenum pname,
-                      const GLfloat *params);         // EmuLighting.cpp
-GLboolean emu_glIsEnabled(GLenum cap);                // EmuRenderState.cpp
-void emu_glColor4fv(const GLfloat *v);                // EmuImmRendering.cpp
-void emu_glBegin(GLenum mode);                        // EmuImmRendering.cpp
-void emu_glEnd();                                     // EmuImmRendering.cpp
-void emu_glColor4ubv(const GLubyte *v);               // EmuImmRendering.cpp
-void emu_glTexCoord2fv(const GLfloat *v);             // EmuImmRendering.cpp
-void emu_glVertex3fv(const GLfloat *v);               // EmuImmRendering.cpp
+                      const GLfloat *params); // EmuLighting.cpp
+GLboolean emu_glIsEnabled(GLenum cap);        // EmuRenderState.cpp
+void emu_glColor4fv(const GLfloat *v);        // EmuImmRendering.cpp
+void emu_glBegin(GLenum mode);                // EmuImmRendering.cpp
+void emu_glEnd();                             // EmuImmRendering.cpp
+void emu_glColor4ubv(const GLubyte *v);       // EmuImmRendering.cpp
+void emu_glTexCoord2fv(const GLfloat *v);     // EmuImmRendering.cpp
+void emu_glVertex3fv(const GLfloat *v);       // EmuImmRendering.cpp
+struct EmuTypeBuffer;
+EmuTypeBuffer *GetImmediateVertexArray();             // EmuImmRendering.cpp
+EmuTypeBuffer *GetImmediateColorArray();              // EmuImmRendering.cpp
+EmuTypeBuffer *GetImmediateTexCoordArray();           // EmuImmRendering.cpp
 void emu_glVertex3f(GLfloat x, GLfloat y, GLfloat z); // EmuImmRendering.cpp
 void emu_glTexCoord2f(GLfloat s, GLfloat t);          // EmuImmRendering.cpp
 void emu_CustomShaderSet(GLvoid *withShader);         // EmuCustomShader.cpp
