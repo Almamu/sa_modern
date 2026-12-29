@@ -29,6 +29,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "rq_vulkan", "rq_vulkan.vcxp
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "rq_d3d11", "rq_d3d11.vcxproj", "{93D57FB4-ED4B-5944-8FF0-713E6AB48CD4}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "rq_d3d12", "rq_d3d12.vcxproj", "{494710DB-20D4-5D77-AD4D-E6F22B13758A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Normal|Win32 = Normal|Win32
@@ -79,6 +81,10 @@ Global
 		{93D57FB4-ED4B-5944-8FF0-713E6AB48CD4}.Normal|Win32.Build.0 = Normal|Win32
 		{93D57FB4-ED4B-5944-8FF0-713E6AB48CD4}.Normal|x64.ActiveCfg = Normal|x64
 		{93D57FB4-ED4B-5944-8FF0-713E6AB48CD4}.Normal|x64.Build.0 = Normal|x64
+		{494710DB-20D4-5D77-AD4D-E6F22B13758A}.Normal|Win32.ActiveCfg = Normal|Win32
+		{494710DB-20D4-5D77-AD4D-E6F22B13758A}.Normal|Win32.Build.0 = Normal|Win32
+		{494710DB-20D4-5D77-AD4D-E6F22B13758A}.Normal|x64.ActiveCfg = Normal|x64
+		{494710DB-20D4-5D77-AD4D-E6F22B13758A}.Normal|x64.Build.0 = Normal|x64
 		{A74D4046-A2C2-5D8F-AECF-D0709F708FF8}.Normal|Win32.ActiveCfg = Normal|Win32
 		{A74D4046-A2C2-5D8F-AECF-D0709F708FF8}.Normal|Win32.Build.0 = Normal|Win32
 		{A74D4046-A2C2-5D8F-AECF-D0709F708FF8}.Normal|x64.ActiveCfg = Normal|x64
