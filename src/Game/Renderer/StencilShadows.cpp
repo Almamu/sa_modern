@@ -1008,15 +1008,70 @@ void ShutdownStencilShadows() // real name unknown: named from what it does (PC
   }
 }
 
+// #6013: SetStencilShadowFade's entity and fraction, and the volumes
+// RenderStencilShadowVolumes leaves out or draws alone
+static CEntity *pStencilShadowFadedEntity;
+static float fStencilShadowFade = 1.0f;
+static CEntity *pStencilShadowVolumesSkip;
+static CEntity *pStencilShadowVolumesOnly;
+
+void SetStencilShadowFade(CEntity *pEntity, float fade) {
+  pStencilShadowFadedEntity = pEntity;
+  fStencilShadowFade = fade;
+}
+
+static void RenderStencilShadowPass(float fade);
+
 /* Renders the shadows: the volumes into the stencil buffer, front faces
    counting up and back faces down, then a darkening rectangle over the screen
    wherever the count isn't zero */
-bool RenderStencilShadows() // real name unknown: named from what it does (PC
-                            // only) (was sub_7113b0)
-{
+// real name unknown: named from what it does (PC only) (was sub_7113b0). #6013:
+// PC draws every volume and then darkens where any is, once; an entity that's
+// fading (SetStencilShadowFade) is left out of that and drawn after it, alone,
+// on a cleared stencil, darkened by its fraction
+bool RenderStencilShadows() {
   if (!AreStencilShadowsEnabled())
     return false;
 
+  CEntity *pFaded = pStencilShadowFadedEntity;
+  if (!pFaded || fStencilShadowFade >= 1.0f ||
+      !FindStencilShadowObject(pFaded)) {
+    RenderStencilShadowPass(1.0f);
+    return true;
+  }
+
+  pStencilShadowVolumesSkip = pFaded;
+  RenderStencilShadowPass(1.0f);
+  pStencilShadowVolumesSkip = nullptr;
+
+  if (fStencilShadowFade > 0.0f) {
+    // the stencil cleared by a rect that leaves the colour as it is
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+    RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
+                     (void *)rwSTENCILFUNCTIONALWAYS);
+    RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONZERO);
+    RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONZERO);
+    RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONZERO);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+    CSprite2d::InitPerFrame();
+    CSprite2d::DrawRect(CRect(0.0f, 0.0f, (float)RsGlobal.screenWidth,
+                              (float)RsGlobal.screenHeight),
+                        CRGBA(0, 0, 0, 128));
+    RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
+
+    pStencilShadowVolumesOnly = pFaded;
+    RenderStencilShadowPass(fStencilShadowFade);
+    pStencilShadowVolumesOnly = nullptr;
+  }
+  return true;
+}
+
+static void RenderStencilShadowPass(float fade) {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
@@ -1070,6 +1125,7 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   CRGBA colour(0, 0, 0, 50);
 
   colour.alpha = (colour.alpha * CTimeCycle::GetShadowStrength()) >> 8;
+  colour.alpha = (UInt8)(colour.alpha * fade);
   CSprite2d::DrawRect(CRect(0.0f, 0.0f, (float)RsGlobal.screenWidth,
                             (float)RsGlobal.screenHeight),
                       colour);
@@ -1079,7 +1135,6 @@ bool RenderStencilShadows() // real name unknown: named from what it does (PC
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
-  return true;
 }
 
 /* Moves pObject from the list ppFrom heads to the head of ppTo's */
@@ -1165,6 +1220,12 @@ bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
     Int32 q;
 
     pNext = pObject->m_pNext;
+    // #6013: the faded entity's volumes in a pass of their own
+    if (pStencilShadowVolumesOnly
+            ? pObject->m_pOwner != pStencilShadowVolumesOnly
+            : pObject->m_pOwner == pStencilShadowVolumesSkip &&
+                  pStencilShadowVolumesSkip)
+      continue;
     pShadowVertices = pObject->m_pVertices;
     numQuads = pObject->m_nNumVertices / 6;
     i = 0;
