@@ -748,6 +748,7 @@ bool Open() {
     return false;
   if (!MakeRootSignature())
     return Fail("the root signature can't be made");
+  PipelineCacheInit();
   if (!MakeSwapChain())
     return false;
   FindSampleCounts();
@@ -1159,6 +1160,7 @@ void Present() {
                 stats.ringBytes / 1024);
     memset(&stats, 0, sizeof(stats));
   }
+  PipelineCacheSave(frameNumber, false);
   frameNumber++;
   int windowWidth, windowHeight;
   PortWindowGetDrawableSize(&windowWidth, &windowHeight);
@@ -1257,12 +1259,16 @@ void RQ_Command_rqInit(char *&qData) {
   RQCaps[RQC_RenderRGBA8] = true;
   RQCaps[RQC_Aniso] = true;
   RQCaps[RQC_VertexState] = false;
-  // perf1 (#6005)'s instanced draws: #6019's step 5
-  RQCaps[RQC_Instancing] = false;
+  // perf1 (#6005): instanced draws, the object matrix's columns a
+  // per-instance input slot (RQD3D12State.cpp's input layout)
+  RQCaps[RQC_Instancing] = true;
   RQMaxBones = 128;
 }
 
-void RQ_Command_rqShutdown(char *&qData) { d12::SubmitAndWait(); }
+void RQ_Command_rqShutdown(char *&qData) {
+  d12::SubmitAndWait();
+  d12::PipelineCacheSave(0, true);
+}
 
 const char *RQGetVendor() { return "Direct3D 12"; }
 const char *RQGetRenderer() { return d12::adapterName; }

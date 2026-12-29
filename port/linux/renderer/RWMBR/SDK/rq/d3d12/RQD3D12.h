@@ -145,6 +145,10 @@ void SetScissor(bool enabled, int x, int y, int width, int height);
 bool ClearRect(int &x, int &y, int &width, int &height);
 bool DepthWriteEnabled();
 uint32_t StencilWriteMask();
+// the pipeline states on disk (RQD3D12State.cpp): loaded as the device opens,
+// saved when they've grown (at most every 300 frames, or forced)
+void PipelineCacheInit();
+void PipelineCacheSave(int frame, bool force);
 // a new command list: the state set on it again at the next draw
 void InvalidateState();
 

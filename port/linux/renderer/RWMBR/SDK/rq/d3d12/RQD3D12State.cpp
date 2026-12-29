@@ -7,12 +7,15 @@
 // scissor and the stencil reference are set on the command list when they
 // change. Every pipeline state has the one root signature (RQD3D12.h), whose
 // arguments are set only when they differ from the bound ones.
+#include <direct.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include <map>
 #include <string>
 
+#include "../../../../../platform/platform.h"
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "RQD3D12.h"
 
@@ -69,6 +72,26 @@ struct PipelineState {
 
 std::map<std::string, ID3D12PipelineState *> pipelines;
 
+// the pipeline states on disk (ID3D12PipelineLibrary, where the driver has
+// it): the cache folder's d3d12/pipelines.bin, loaded as the device opens and
+// saved when it has grown (at the swap, at most every 300 frames) and at the
+// end, as rq/vulkan's pipeline cache (RQVKCache.cpp). A pipeline state is
+// stored under the hash of its key; one the library has is loaded rather than
+// compiled. A library of another driver or GPU is dropped and made again
+ID3D12PipelineLibrary *library;
+std::vector<char> libraryData; // the loaded blob, which the library reads
+bool libraryGrew;
+std::string libraryPath;
+
+void PipelineName(const std::string &key, wchar_t name[17]) {
+  unsigned long long hash = 14695981039346656037ull;
+  for (size_t i = 0; i < key.size(); i++)
+    hash = (hash ^ (unsigned char)key[i]) * 1099511628211ull;
+  for (int i = 15; i >= 0; i--, hash >>= 4)
+    name[i] = L"0123456789abcdef"[hash & 15];
+  name[16] = 0;
+}
+
 // #5827's cache of the pipeline states the draws found lately, by the hash of
 // their shader and state (rq/vulkan's DrawPipelineSlot)
 struct DrawPipelineEntry {
@@ -104,7 +127,8 @@ struct Bound {
 Bound bound;
 
 ID3D12PipelineState *MakePipeline(const D12Shader *shader,
-                                  const PipelineState &st) {
+                                  const PipelineState &st,
+                                  const std::string &key) {
   D3D12_INPUT_ELEMENT_DESC elements[d12::SCALE_COUNT];
   UINT count = 0;
   for (unsigned i = 0; i < VAT_MAX; i++) {
@@ -187,9 +211,18 @@ ID3D12PipelineState *MakePipeline(const D12Shader *shader,
       st.hasDepth ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_UNKNOWN;
   desc.SampleDesc.Count = st.samples;
   ID3D12PipelineState *pipeline = nullptr;
+  wchar_t name[17];
+  PipelineName(key, name);
+  if (library &&
+      SUCCEEDED(library->LoadGraphicsPipeline(
+          name, &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline)))
+    return pipeline;
   unsigned long long start = RQ_Nanoseconds();
   HRESULT result = d12::device->CreateGraphicsPipelineState(
       &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline);
+  if (SUCCEEDED(result) && library &&
+      SUCCEEDED(library->StorePipeline(name, pipeline)))
+    libraryGrew = true;
   d12::stats.pipelines++;
   if (FAILED(result)) {
     PortLogWarn("renderer: Direct3D 12: the pipeline state of the shader of "
@@ -378,6 +411,70 @@ bool MakeRootSignature() {
   return SUCCEEDED(result);
 }
 
+void PipelineCacheInit() {
+  ID3D12Device1 *device1 = nullptr;
+  if (FAILED(
+          device->QueryInterface(__uuidof(ID3D12Device1), (void **)&device1)))
+    return;
+  const char *folder = PortCacheDirectory();
+  if (folder && *folder) {
+    std::string d3d12Folder = std::string(folder) + "/d3d12";
+    _mkdir(folder);
+    _mkdir(d3d12Folder.c_str());
+    libraryPath = d3d12Folder + "/pipelines.bin";
+    if (FILE *file = fopen(libraryPath.c_str(), "rb")) {
+      fseek(file, 0, SEEK_END);
+      long size = ftell(file);
+      fseek(file, 0, SEEK_SET);
+      if (size > 0) {
+        libraryData.resize(size);
+        if (fread(&libraryData[0], 1, size, file) != (size_t)size)
+          libraryData.clear();
+      }
+      fclose(file);
+    }
+  }
+  HRESULT result =
+      libraryData.empty()
+          ? E_FAIL
+          : device1->CreatePipelineLibrary(&libraryData[0], libraryData.size(),
+                                           __uuidof(ID3D12PipelineLibrary),
+                                           (void **)&library);
+  if (FAILED(result)) {
+    // none yet, or another driver's: an empty one
+    libraryData.clear();
+    library = nullptr;
+    if (FAILED(device1->CreatePipelineLibrary(
+            nullptr, 0, __uuidof(ID3D12PipelineLibrary), (void **)&library)))
+      library = nullptr;
+  }
+  device1->Release();
+  if (statsEnabled)
+    PortLogInfo("d3d12stats: pipeline library %s (%u bytes)\n",
+                library ? "open" : "not supported",
+                (unsigned)libraryData.size());
+}
+
+void PipelineCacheSave(int frame, bool force) {
+  if (!library || !libraryGrew || libraryPath.empty() ||
+      (!force && frame % 300 != 0))
+    return;
+  SIZE_T size = library->GetSerializedSize();
+  std::vector<char> blob(size);
+  if (!size || FAILED(library->Serialize(&blob[0], size)))
+    return;
+  std::string temporary = libraryPath + ".new";
+  if (FILE *file = fopen(temporary.c_str(), "wb")) {
+    bool written = fwrite(&blob[0], 1, size, file) == size;
+    fclose(file);
+    if (written) {
+      remove(libraryPath.c_str());
+      rename(temporary.c_str(), libraryPath.c_str());
+    }
+  }
+  libraryGrew = false;
+}
+
 void InvalidateState() {
   dynamicDirty = true;
   memset(&bound, 0, sizeof(bound));
@@ -451,7 +548,8 @@ bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
         pipelines.find(key);
     if (found == pipelines.end())
       found =
-          pipelines.insert(std::make_pair(key, MakePipeline(shader, st))).first;
+          pipelines.insert(std::make_pair(key, MakePipeline(shader, st, key)))
+              .first;
     pipeline = found->second;
     if (!pipeline)
       return false;
