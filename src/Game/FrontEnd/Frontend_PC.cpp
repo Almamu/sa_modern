@@ -990,6 +990,119 @@ bool8 IsRestartNeeded() {
           GetMenuRenderer() != MenuGetRendererInUse());
 }
 
+static void SetSmoothGradients(bool8 on); // below
+
+// Display > Graphics' Graphics Preset row (#6026; the user's table,
+// 2026-12-29): every row of Graphics and View Distance at once, and nothing
+// else (not Screen's, not Visual Style's look). Medium is PC 1.0 at Visual FX
+// Very High with PC's other defaults, "Medium (Original)", and a new sa.ini's.
+// PC's lower FX levels are Low and Very Low; above Medium is the port's own. No
+// key of its own: the row shows the preset the settings are, or Custom
+struct GraphicsPresetValues {
+  int8 Shadow, Particle, Vegetation, Reflection, Cloud, Anisotropy;
+  bool8 MipMap;
+  int8 AntiAliasing; // the level: 1 none, 2, 4, 8
+  bool8 Fxaa, SmoothGradients;
+  float Lod;
+  bool8 DrawToFog;
+  float Grass, CarSpawn, PedSpawn; // Grass 0: PC's (the row's Off)
+};
+
+static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
+    // Very Low: PC at Visual FX Low, with no shadows and PC's shortest draw
+    // distance
+    {SHADOW_QUALITY_DISABLED, PARTICLE_QUALITY_VERY_LOW, VEGETATION_QUALITY_OFF,
+     REFLECTION_QUALITY_VERY_LOW, CLOUD_QUALITY_VERY_LOW,
+     TEXTURE_ANISOTROPY_OFF, true, 1, false, false, LOD_MIN, false, 0.0f, 1.0f,
+     1.0f},
+    // Low: PC at Visual FX Medium
+    {SHADOW_QUALITY_LOW, PARTICLE_QUALITY_LOW, VEGETATION_QUALITY_LOW,
+     REFLECTION_QUALITY_LOW, CLOUD_QUALITY_LOW, TEXTURE_ANISOTROPY_OFF, true, 1,
+     false, false, 1.0f, false, 0.0f, 1.0f, 1.0f},
+    // Medium (Original): PC at Visual FX Very High and its other defaults
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 1, false, false, LOD_DEFAULT, false, 0.0f, 1.0f, 1.0f},
+    // High: PC's menu at its most (its slider's 1.8, 4X), and the port's
+    // additions that keep the look
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 4, false, true, LOD_PC_MAX, true, 1.0f, 1.0f, 1.0f},
+    // Ultra: further. Shadow Quality's shadow map (#6039) isn't in yet
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 4, true, true, 2.8f, true, 2.0f, 1.5f, 1.5f},
+    // Max: every row at its most
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f, 3.0f},
+};
+
+static bool8 SameSetting(float a, float b) { return ABS(a - b) < 0.01f; }
+
+// the preset the settings are, or GRAPHICS_PRESET_CUSTOM. Texture Filtering's
+// 16 where the card's most is 16 counts as its most
+int32 GetGraphicsPreset() {
+  const CMenuManager &Menu = FrontEndMenuManager;
+  for (int32 i = 0; i < NUM_GRAPHICS_PRESETS; i++) {
+    const GraphicsPresetValues &p = GraphicsPresets[i];
+    if (GetShadowQuality() == p.Shadow && GetParticleQuality() == p.Particle &&
+        GetVegetationQuality() == p.Vegetation &&
+        GetReflectionQuality() == p.Reflection &&
+        GetCloudQuality() == p.Cloud &&
+        (GetTextureAnisotropy() == p.Anisotropy ||
+         (p.Anisotropy == TEXTURE_ANISOTROPY_MAX &&
+          TextureAnisotropyShown() >= 16)) &&
+        (Menu.m_PrefsMipMap != 0) == (p.MipMap != 0) &&
+        (Menu.m_PrefsAntiAliasing & ~ANTIALIASING_FXAA_LEVEL) ==
+            p.AntiAliasing &&
+        (GetFxaaSetting() != 0) == (p.Fxaa != 0) &&
+        (GetSmoothGradients() != 0) == (p.SmoothGradients != 0) &&
+        SameSetting(Menu.m_PrefsLOD, p.Lod) &&
+        CRenderer::GetDrawToFog() == (p.DrawToFog != 0) &&
+        SameSetting(CPlantMgr::GetGrassDistanceSetting(), p.Grass) &&
+        SameSetting(CCarCtrl::GetCarSpawnDistanceSetting(), p.CarSpawn) &&
+        SameSetting(CPopulation::GetPedSpawnDistanceSetting(), p.PedSpawn))
+      return i;
+  }
+  return GRAPHICS_PRESET_CUSTOM;
+}
+
+// the row's choice not applied yet (left and right; Enter or a click applies
+// it, as Anti Aliasing's), or -1
+int32 GraphicsPresetShown = -1;
+
+// every row of the preset's but Anti Aliasing, which the row applies with
+// the device (ProcessPCMenuOptions), and Mip Mapping, which only the start-up
+// menu changes, as its row (every preset has it on)
+static void ApplyGraphicsPresetRows(int32 Preset) {
+  CMenuManager &Menu = FrontEndMenuManager;
+  const GraphicsPresetValues &p = GraphicsPresets[Preset];
+  SetShadowQuality(p.Shadow);
+  SetParticleQuality(p.Particle);
+  SetVegetationQuality(p.Vegetation);
+  SetReflectionQuality(p.Reflection);
+  SetCloudQuality(p.Cloud);
+  SetTextureAnisotropy(p.Anisotropy);
+  if (Menu.m_MainMenu && (Menu.m_PrefsMipMap != 0) != (p.MipMap != 0)) {
+    Menu.m_PrefsMipMap = p.MipMap;
+    RwTextureSetMipmapping(Menu.m_PrefsMipMap);
+  }
+  SetSmoothGradients(p.SmoothGradients);
+  Menu.m_PrefsLOD = p.Lod;
+  CRenderer::SetLodDistanceScale(Menu.m_PrefsLOD);
+  CRenderer::SetDrawToFog(p.DrawToFog != 0);
+  CPlantMgr::SetGrassDistanceSetting(p.Grass);
+  CCarCtrl::SetCarSpawnDistanceSetting(p.CarSpawn);
+  CPopulation::SetPedSpawnDistanceSetting(p.PedSpawn);
+}
+
+// the preset's Anti Aliasing, as the row's entry (the level, with FXAA's bit)
+static int32 GraphicsPresetAntiAliasing(int32 Preset) {
+  return GraphicsPresets[Preset].AntiAliasing |
+         (GraphicsPresets[Preset].Fxaa ? ANTIALIASING_FXAA_LEVEL : 0);
+}
+
 // the row's text (Frontend.cpp's DrawStandardMenus): the display's number and
 // name, at most MaxLength characters
 const char *GetMenuDisplayText() {
@@ -1011,18 +1124,19 @@ const char *GetMenuDisplayText() {
 // user's choice, 2026-12-10); off is PC's 8-bit frame, unchanged. The renderers
 // read it at every swap (the ports' rwmbr_os.cpp, the D3D9 driver's
 // d3d9device.c), so a change shows at the next frame. Kept in sa.ini ([Display]
-// SmoothGradients, #5664), 0 off, anything else or none on; a sa.ini without it
-// gets "1" written, so the choice is there to find
+// SmoothGradients, #5664), 0 off, anything else on; a sa.ini without it gets
+// "0" written (#6026: a new sa.ini is the Medium preset's, PC's 8-bit frame; it
+// was "1" before), so the choice is there to find
 static int8 ChosenSmoothGradients = -1; // sa.ini's, read once
 
 bool8 GetSmoothGradients() {
   if (ChosenSmoothGradients < 0) {
     int32 value;
-    ChosenSmoothGradients = 1;
+    ChosenSmoothGradients = 0;
     if (!ReadRegistryNumber("SmoothGradients", &value))
-      WriteRegistryString("SmoothGradients", "1");
-    else if (value == 0)
-      ChosenSmoothGradients = 0;
+      WriteRegistryString("SmoothGradients", "0");
+    else if (value != 0)
+      ChosenSmoothGradients = 1;
   }
   return ChosenSmoothGradients != 0;
 }
@@ -1588,6 +1702,33 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
   case MENUOPT_DISPLAY_MONITOR:
     ChangeMenuDisplay(
         LeftRight < 0 ? -1 : 1); // Enter steps on as the right arrow does
+    break;
+  case MENUOPT_GRAPHICS_PRESET: // #6026: left and right choose, Enter applies
+    if (!EnterMenuOption) {
+      int32 Shown =
+          GraphicsPresetShown >= 0 ? GraphicsPresetShown : GetGraphicsPreset();
+      if (Shown == GRAPHICS_PRESET_CUSTOM) // from Custom: Medium's either side
+        Shown = LeftRight < 0 ? GRAPHICS_PRESET_MEDIUM + 1
+                              : GRAPHICS_PRESET_MEDIUM - 1;
+      GraphicsPresetShown =
+          (Shown + (LeftRight < 0 ? -1 : 1) + NUM_GRAPHICS_PRESETS) %
+          NUM_GRAPHICS_PRESETS;
+    } else if (GraphicsPresetShown >= 0) {
+      const int32 Preset = GraphicsPresetShown;
+      GraphicsPresetShown = -1;
+      ApplyGraphicsPresetRows(Preset);
+      if (GraphicsPresetAntiAliasing(Preset) != AntiAliasingInUse()) {
+        // as the Anti Aliasing row's Enter: FXAA first, as the renderers read
+        // it with the level
+        m_PrefsAntiAliasingDisp = GraphicsPresetAntiAliasing(Preset);
+        SetFxaaSetting(GraphicsPresets[Preset].Fxaa);
+        m_PrefsAntiAliasing = GraphicsPresets[Preset].AntiAliasing;
+        RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
+        CSettings__SetCurrentVideoMode(m_PrefsResolution);
+      }
+      SaveSettings();
+      ResetHelperText();
+    }
     break;
   case MENUOPT_RENDERER: // #6026: for the next start, as Monitor
     ChangeMenuRenderer(LeftRight < 0 ? -1 : 1);

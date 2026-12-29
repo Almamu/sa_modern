@@ -175,7 +175,7 @@ bool CRenderer::GetDrawToFog() {
     ChosenDrawToFog =
         UserSettingsGetNamed("DrawDistanceToFog", value, sizeof(value))
             ? atoi(value)
-            : 1;
+            : 0; // #6026: the Medium preset's, PC's (1 before)
   }
   return ChosenDrawToFog != 0;
 }

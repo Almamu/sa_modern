@@ -173,7 +173,7 @@ float CPlantMgr::GetGrassDistanceSetting() {
     ChosenGrassDistance = ClampGrassDistance(
         UserSettingsGetNamed("GrassDistance", value, sizeof(value))
             ? (float)atof(value)
-            : 1.0f);
+            : 0.0f); // #6026: the Medium preset's, PC's (1 before)
   }
   return ChosenGrassDistance;
 }
