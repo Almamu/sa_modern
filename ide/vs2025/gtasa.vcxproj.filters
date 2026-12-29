@@ -2308,6 +2308,9 @@
     <ClInclude Include="..\..\src\Game\Renderer\sprite2d.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\ShadowQuality.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\StencilShadows.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>

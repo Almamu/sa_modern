@@ -17,6 +17,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
 #include "../Weapons/WeaponInfo.h"
+#include "ShadowQuality.h"
 #include "Shadows.h"
 #include "StencilShadows.h"
 #include "color.h"
@@ -1236,8 +1237,11 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical) {
   if (pPhysical->GetIsTypePed())
     isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
-      (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer)) {
+  // #6025: Visual FX decides at Shadow Quality Medium (Original), as on PC;
+  // below it there are no real-time shadows
+  if (ShadowsFollowVisualFx() &&
+      (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
+       (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer))) {
     if (pPhysical->m_pRealTimeShadow)
       pPhysical->m_pRealTimeShadow->m_usedThisFrame = true;
     else
