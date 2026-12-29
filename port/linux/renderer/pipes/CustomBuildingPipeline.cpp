@@ -70,6 +70,9 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
                                                  RwUInt32 flags) {
   // PC D3D9: unlit and not prelit, the meshes drew black (TFACTOR 0xFF000000):
   // RWMBR's mesh draw does the same
+  // #6025: the shadow map's caster pass draws the meshes alone
+  if (PortPipeDrawShadowCasters(repEntry, flags))
+    return;
   RwInt32 numMeshes = PortPipeGetNumMeshes(repEntry);
 
   // perf1 (#6005): $GTASA_PORT_INSTANCE_TEST's test of the instanced draws

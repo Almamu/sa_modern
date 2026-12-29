@@ -44,6 +44,7 @@
 #include "../Renderer/Coronas.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/RealTimeShadow.h"
+#include "../Renderer/ShadowMap.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/birds.h"
 #include "../Renderer/clouds.h"
@@ -1105,6 +1106,8 @@ void Idle(void *param) {
     CWorld::ProcessPedsAfterPreRender();
 
     g_realTimeShadowMan.Update();
+    // #6025: Shadow Quality High's map, after the real-time shadows' cameras
+    CShadowMap::Update();
 
     CMirrors::BeforeMainRender();
 
@@ -1135,6 +1138,9 @@ void Idle(void *param) {
     RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
     Scene.camera->fogPlane = CTimeCycle::GetFogStart();
 
+    // #6025: the mirror's and the scene's meshes receive the shadow map
+    CShadowMap::BeginReceivers();
+
     CMirrors::RenderMirrorBuffer();
 
     // #5781: the scene is drawn as far as the farthest thing in it reaches,
@@ -1144,6 +1150,7 @@ void Idle(void *param) {
 
     CVisibilityPlugins::RenderWeaponPedsForPC();
     CVisibilityPlugins::ResetWeaponPedsForPC();
+    CShadowMap::EndReceivers(); // #6025
 
     RenderEffects();
     // #5781: after the effects, which depth-test against the scene, so they

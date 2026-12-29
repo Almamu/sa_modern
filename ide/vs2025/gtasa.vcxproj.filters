@@ -1053,6 +1053,9 @@
     <ClCompile Include="..\..\src\Game\Renderer\RealTimeShadow.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\ShadowMap.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\rubbish.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
@@ -2312,6 +2315,9 @@
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\GraphicsQuality.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\ShadowMap.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\ShadowQuality.h">

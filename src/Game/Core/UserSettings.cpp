@@ -363,7 +363,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Display > Graphics' Shadow Quality: 0 disabled, 1 very low (blobs: PC's "
      "FX low), 2 low (vehicles' stencil shadows: FX medium), 3 medium-low "
      "(the player's real-time shadow: FX high), 4 medium (every ped's: FX very "
-     "high, the default)"},
+     "high, the default), 5 high (the shadow map), 6 very high (the map with a "
+     "finer near part and softer edges); high and very high are medium on "
+     "Direct3D"},
     {"Display", "ParticleQuality",
      "Display > Graphics' Particle Quality: 0 very low (PC's FX low), 1 low "
      "(FX "
@@ -1039,8 +1041,8 @@ int GraphicsQualityRead(const CIniDocument &document,
     return GRAPHICS_QUALITY_READ;
   }
   // a sa.ini from before: Visual FX Quality's, and the old ShadowQuality (0
-  // disabled, 1 blobs, 2 as Visual FX decides; #6039's drafts' 3 and 4, the
-  // shadow map, aren't this build's)
+  // disabled, 1 blobs, 2 as Visual FX decides, #6039's 3 and 4 the shadow
+  // map, High and Very High here)
   int result = GRAPHICS_QUALITY_NEW;
   if (ReadInt(document, "Display", "VisualFXQuality", 0,
               USER_SETTINGS_NUM_FX_QUALITIES - 1, &number, &present)) {
@@ -1049,9 +1051,12 @@ int GraphicsQualityRead(const CIniDocument &document,
   }
   std::string text;
   long old;
-  if (document.Get("Display", "ShadowQuality", &text) && ParseInt(text, &old) &&
-      (old == 0 || old == 1))
-    quality->shadow = (int)old; // Disabled, or the blobs (Very Low)
+  if (document.Get("Display", "ShadowQuality", &text) && ParseInt(text, &old)) {
+    if (old == 0 || old == 1)
+      quality->shadow = (int)old; // Disabled, or the blobs (Very Low)
+    else if (old == 3 || old == 4)
+      quality->shadow = (int)old + 2; // the map: High, Very High
+  }
   return result;
 }
 
@@ -1514,7 +1519,7 @@ const NamedKey NamedKeys[] = {
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
-    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 4,
+    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 6,
      nullptr}, // #6025; #6026: GraphicsQualityRead's, with the others
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816

@@ -608,6 +608,13 @@ static void TestGraphicsQuality() {
   old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=1\n");
   GraphicsQualityRead(old, &quality);
   CHECK(quality.shadow == 1 && quality.particle == 2);
+  // #6039's shadow map (its 3 and 4) is High and Very High (5 and 6)
+  old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=3\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 5);
+  old.Parse("[Display]\nVisualFXQuality=3\nShadowQuality=4\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 6);
   old.Parse("[Display]\nVisualFXQuality=1\n");
   GraphicsQualityRead(old, &quality);
   CHECK(Same(quality, 2, 1, 1, 1, 1, 1));

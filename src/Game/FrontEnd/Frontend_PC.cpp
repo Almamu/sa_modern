@@ -1029,12 +1029,12 @@ static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
     {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
      REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
      true, 4, false, true, LOD_PC_MAX, true, 1.0f, 1.0f, 1.0f},
-    // Ultra: further. Shadow Quality's shadow map (#6039) isn't in yet
-    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+    // Ultra: further, with Shadow Quality's shadow map (#6025)
+    {SHADOW_QUALITY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
      REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
      true, 4, true, true, 2.8f, true, 2.0f, 1.5f, 1.5f},
-    // Max: every row at its most
-    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+    // Max: every row at its most, the shadow map's near cascade too
+    {SHADOW_QUALITY_VERY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
      REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
      true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f, 3.0f},
 };
