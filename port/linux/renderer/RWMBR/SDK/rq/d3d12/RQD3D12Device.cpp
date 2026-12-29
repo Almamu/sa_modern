@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <vector>
 
+#include "../../../../../../../src/Game/Core/Screenshot.h" // F12's screenshots (#5829): the writer
 #include "../../../../../platform/platform.h"
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
@@ -399,14 +400,15 @@ void UpdateGammaTable() {
   Cmd()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 }
 
-// the swap's pass into the window's buffer (rq/vulkan's Present's)
-void DrawPresentPass(D12Resource &target, UINT index) {
+// the swap's pass into a target of that size (the window's buffer, or F12's
+// image), its view rtv (rq/vulkan's Present's)
+void DrawPresentPass(D12Resource &target, D3D12_CPU_DESCRIPTOR_HANDLE rtv,
+                     UINT swapWidth, UINT swapHeight) {
   UpdateGammaTable();
   Transition(backColor, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   Transition(gammaImage, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
   FlushBarriers();
-  D3D12_CPU_DESCRIPTOR_HANDLE rtv = CpuDescriptor(HEAP_RTV, swapViews[index]);
   static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
   list->ClearRenderTargetView(rtv, black, 0, nullptr);
   list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
@@ -451,8 +453,6 @@ void DrawPresentPass(D12Resource &target, UINT index) {
   list->DrawInstanced(3, 1, 0, 0);
   InvalidateState();
   TargetChanged();
-  Transition(target, D3D12_RESOURCE_STATE_PRESENT);
-  FlushBarriers();
 }
 
 // the adapter Open takes: $GTASA_PORT_D3D12_ADAPTER's index, else the first
@@ -872,6 +872,29 @@ void DestroyResource(D12Resource &resource) {
 
 D12Resource *BackColor() { return &backColor; }
 
+void Screenshot() {
+  Cmd();
+  if (!presentTried)
+    MakePresentPipeline();
+  if (!presentPipeline || !backColor.resource)
+    return;
+  const unsigned width = backColor.width, height = backColor.height;
+  D12Resource shot;
+  D3D12_CLEAR_VALUE clear = {};
+  clear.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  if (!CreateTexture(shot, width, height, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, 1, &clear))
+    return;
+  shot.rtv = AllocateDescriptor(HEAP_RTV);
+  device->CreateRenderTargetView(shot.resource, nullptr,
+                                 CpuDescriptor(HEAP_RTV, shot.rtv));
+  DrawPresentPass(shot, CpuDescriptor(HEAP_RTV, shot.rtv), width, height);
+  std::vector<unsigned char> pixels((size_t)width * height * 4);
+  ReadBack(shot, 0, 0, width, height, &pixels[0]);
+  DestroyResource(shot);
+  PortScreenshotSave(&pixels[0], width, height, 0, nullptr);
+}
+
 unsigned NearestSampler() {
   if (nearestSampler == ~0u) {
     nearestSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_POINT);
@@ -975,9 +998,12 @@ void Present() {
     target.state = D3D12_RESOURCE_STATE_PRESENT;
     if (!presentTried)
       MakePresentPipeline();
-    if (presentPipeline)
-      DrawPresentPass(target, index);
-    else {
+    if (presentPipeline) {
+      DrawPresentPass(target, CpuDescriptor(HEAP_RTV, swapViews[index]),
+                      swapWidth, swapHeight);
+      Transition(target, D3D12_RESOURCE_STATE_PRESENT);
+      FlushBarriers();
+    } else {
       // no swap's pass: the back buffer copied into the window's buffer, its
       // corner (upside down: the back buffer keeps GL's rows)
       Transition(backColor, D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -1074,10 +1100,14 @@ void RQ_Command_rqReadPixels(char *&qData) {
     d12::ReadBack(*color, x, y, width, height, dst);
 }
 
-// Render Scale (#5816) and F12's screenshot (#5829): #6019's step 4
+// Render Scale (#5816): #6019's step 4
 void RQ_Command_rqSceneBegin(char *&qData) { RQ_PopFromQueue<float>(qData); }
 void RQ_Command_rqSceneEnd(char *&qData) {}
-void RQ_Command_rqScreenshot(char *&qData) {}
+
+// F12's screenshot (#5829): the back buffer as it is drawn through the swap's
+// pass (the gamma ramp, the right way up) at its own size, read back and given
+// to the screenshot's writer
+void RQ_Command_rqScreenshot(char *&qData) { d12::Screenshot(); }
 
 // defined in rq/RenderQueue.cpp: $GTASA_PORT_RATE's time in the swap
 extern unsigned long long rqRateSwap;

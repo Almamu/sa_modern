@@ -154,6 +154,10 @@ ID3D12PipelineState *UtilityPipeline(const char *vertexSource,
                                      const char *pixelSource,
                                      DXGI_FORMAT format, UINT8 writeMask);
 
+// F12's screenshot (#5829): the back buffer through the swap's pass, to the
+// screenshot's writer
+void Screenshot();
+
 // the samplers' slots of the passes: nearest and bilinear, clamped
 unsigned NearestSampler();
 unsigned LinearSampler();
