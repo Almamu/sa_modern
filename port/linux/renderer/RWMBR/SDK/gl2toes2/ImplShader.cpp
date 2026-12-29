@@ -5,6 +5,7 @@
 
 #include "../rq/RQMatrix.h"
 #include "../rq/RQShader.h"
+#include "../rq/RQTexture.h"
 #include "../rq/RQVector.h"
 #include "../rq/RenderQueue.h"
 #include "../src/plcore/bacolor.h"
@@ -60,6 +61,51 @@ extern "C" float
 extern float colorInterp;  // EmuCustomShader.cpp
 extern RQVector waterVars; // the game
 extern RwRGBAReal DirectionalLightColourFromDay; // Code/RwStuff/lights.cpp
+
+// #6025 (Shadow Quality High): the shadow map's state (emu_ShadowMapSet...):
+// off, its caster pass (every draw a SHADERFLAG_SHADOWCASTER one), or its
+// receivers (every stored mesh's draw a SHADERFLAG_SHADOWMAP one, the map on
+// unit 2); and whether the draw being set up is a stored mesh's (an atomic's
+// or a world sector's, ImplArrays.cpp), not Im2D's or Im3D's
+enum EmuShadowMapMode { ESM_Off, ESM_Casters, ESM_Receivers };
+static EmuShadowMapMode shadowMapMode;
+static float shadowMapMatrix[16];
+static float shadowMapParams[4];
+static float shadowMapLight[4];
+bool emuDrawIsStoredMesh;
+
+void emu_ShadowMapSetCasters(GLboolean on) {
+  shadowMapMode = on ? ESM_Casters : ESM_Off;
+}
+
+void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
+                               const float *params, const float *light) {
+  if (!map) {
+    shadowMapMode = ESM_Off;
+    return;
+  }
+  memcpy(shadowMapMatrix, matrix, sizeof(shadowMapMatrix));
+  memcpy(shadowMapParams, params, sizeof(shadowMapParams));
+  memcpy(shadowMapLight, light, sizeof(shadowMapLight));
+  map->Select(2);
+  shadowMapMode = ESM_Receivers;
+}
+
+GLboolean emu_ShadowMapCasting() { return shadowMapMode == ESM_Casters; }
+
+// the current view and projection's product (column-major, GL's), the map's
+// clip space from the world while its camera is the current one
+void emu_ShadowMapCurrentMatrix(float *out) {
+  const float *proj = GetCurrentProjectionMatrix()->arr;
+  const float *view = GetCurrentViewMatrix()->arr;
+  for (int c = 0; c < 4; c++)
+    for (int r = 0; r < 4; r++) {
+      float sum = 0.0f;
+      for (int k = 0; k < 4; k++)
+        sum += proj[k * 4 + r] * view[c * 4 + k];
+      out[c * 4 + r] = sum;
+    }
+}
 
 EmuShader *EmuShader::ShaderCloset[256];
 RQShader *EmuShader::curSelectedShader;
@@ -150,12 +196,11 @@ void EmuShader::EvaluateRenderFlags() {
       SHADERFLAG_BACKLIGHT)
     curShaderStateFlags &= ~SHADERFLAG_BACKLIGHT;
 
+  // #6025: Android's tests took ENHANCEDDETAIL and DETAILTEXTURE off here too
+  // (without a texture, and DETAILTEXTURE with an env map); nothing on PC sets
+  // them, and their bits are the shadow map's, set at the end
   if (!(curShaderStateFlags & SHADERFLAG_TEXTURE))
-    curShaderStateFlags &=
-        ~(SHADERFLAG_ENHANCEDDETAIL | SHADERFLAG_DETAILTEXTURE |
-          SHADERFLAG_TEXCOORDFIXED);
-  if (curShaderStateFlags & (SHADERFLAG_ENVMAP | SHADERFLAG_REFLECTION))
-    curShaderStateFlags &= ~SHADERFLAG_DETAILTEXTURE;
+    curShaderStateFlags &= ~SHADERFLAG_TEXCOORDFIXED;
 
   if ((curShaderStateFlags & SHADERFLAG_ALPHAMODULATE) &&
       !emu_InternalGetBlend())
@@ -182,11 +227,28 @@ void EmuShader::EvaluateRenderFlags() {
         ~(SHADERFLAG_COLORMATERIAL | SHADERFLAG_COLORMATERIALAMBIENT);
   }
 
+  // #6025: Android's list had ENHANCEDDETAIL and DETAILTEXTURE (the shadow
+  // map's bits now, below)
   if (curShaderStateFlags & SHADERFLAG_RENDERSPHERE)
     curShaderStateFlags &= ~(SHADERFLAG_ALPHAMODULATE | SHADERFLAG_ENVMAP |
-                             SHADERFLAG_CAMERANORMALS |
-                             SHADERFLAG_ENHANCEDDETAIL | SHADERFLAG_BACKLIGHT |
-                             SHADERFLAG_DETAILTEXTURE | SHADERFLAG_REFLECTION);
+                             SHADERFLAG_CAMERANORMALS | SHADERFLAG_BACKLIGHT |
+                             SHADERFLAG_REFLECTION);
+
+  // #6025 (Shadow Quality High): the shadow map's. In its caster pass a draw
+  // keeps only how its vertices are placed (the bones, the instance matrix,
+  // and the flags no source reads) and, with the alpha test, the texture for
+  // its alpha; the receivers are the stored meshes drawn while the map is on
+  curShaderStateFlags &= ~(SHADERFLAG_SHADOWCASTER | SHADERFLAG_SHADOWMAP);
+  if (shadowMapMode == ESM_Casters) {
+    unsigned int keep =
+        curShaderStateFlags & (SHADERFLAG_SKIN | SHADERFLAG_INSTANCED |
+                               SHADERFLAG_GLOBALCOLOR | SHADERFLAG_BYTENORMALS);
+    if ((curShaderStateFlags & (SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST)) ==
+        (SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST))
+      keep |= SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST;
+    curShaderStateFlags = keep | SHADERFLAG_SHADOWCASTER;
+  } else if (shadowMapMode == ESM_Receivers && emuDrawIsStoredMesh)
+    curShaderStateFlags |= SHADERFLAG_SHADOWMAP;
 }
 
 void EmuShader::ReevaluateLightingFlags(bool hasNormals) {
@@ -305,8 +367,13 @@ void EmuShader::Select(bool isNewSelection) {
     shader->SetVectorConstant(SCV_AlphaTestRef, &ref, 1);
   }
 
-  if (programFlags & SHADERFLAG_DETAILTEXTURE)
-    shader->SetVectorConstant(SCV_DetailTilingFactor, &detailTilingFactor, 1);
+  // #6025: DETAILTEXTURE's SCV_DetailTilingFactor was set here (its bit is
+  // SHADERFLAG_SHADOWCASTER's, which has no uniforms of its own)
+  if (programFlags & SHADERFLAG_SHADOWMAP) {
+    shader->SetMatrixConstant(SCM_ShadowMatrix, shadowMapMatrix);
+    shader->SetVectorConstant(SCV_ShadowParams, shadowMapParams, 4);
+    shader->SetVectorConstant(SCV_ShadowLight, shadowMapLight, 4);
+  }
 
   if (programFlags & SHADERFLAG_FOG) {
     if (isNewSelection || emu_DistanceFogIsDirty()) {

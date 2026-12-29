@@ -223,6 +223,58 @@ extern "C" void PortInstancesSet(const RwReal *matrices, RwUInt32 count) {
 
 extern "C" void PortInstancesClear(void) { emu_InstancesClear(); }
 
+// #6025 (Shadow Quality High), not PC's: the game's shadow map
+// (src/Game/Renderer/ShadowMap.cpp). Whether the renderer draws it (every RQ
+// backend: the shaders are RQES2ShaderBuilder.cpp's SHADERFLAG_SHADOWCASTER and
+// SHADERFLAG_SHADOWMAP; $GTASA_PORT_SHADOWMAP=0 turns it off, a debug aid);
+// the map's camera texture made an RGBA8 target with a 24-bit depth (a camera
+// texture is PC's 565 with a low-accuracy depth); its caster pass, between its
+// camera's begin and end, every draw writing its depth, with the map's matrix
+// (the world to the map's clip space, GL's) given back; and its receivers, the
+// stored meshes drawn from the begin to the end (the scene and its mirror),
+// with the matrix, ShadowParams and ShadowLight (RQShader.h)
+extern "C" RwBool PortShadowMapSupported(void) {
+  static int off = -1;
+  if (off < 0) {
+    const char *setting = getenv("GTASA_PORT_SHADOWMAP");
+    off = setting && atoi(setting) == 0 ? 1 : 0;
+  }
+  return !off && renderQueue ? TRUE : FALSE;
+}
+
+extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
+  if (!raster || raster->cType != rwRASTERTYPECAMERATEXTURE)
+    return FALSE;
+  _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
+  if (rasExt->rt)
+    RQRenderTarget::Delete(rasExt->rt);
+  rasExt->rt = RQRenderTarget::Create(raster->width, raster->height,
+                                      TCT_RGBA_8888, TDT_HighAcc);
+  rasExt->tex = rasExt->rt ? rasExt->rt->GetTexture() : nullptr;
+  return rasExt->rt ? TRUE : FALSE;
+}
+
+extern "C" void PortShadowMapBeginCasters(RwReal *matrix) {
+  emu_ShadowMapCurrentMatrix(matrix);
+  emu_ShadowMapSetCasters(GL_TRUE);
+}
+
+extern "C" void PortShadowMapEndCasters(void) {
+  emu_ShadowMapSetCasters(GL_FALSE);
+}
+
+extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
+                                            const RwReal *params,
+                                            const RwReal *light) {
+  _rwGlRasterExt *rasExt = map ? RASTEREXTFROMRASTER(map) : nullptr;
+  if (rasExt && rasExt->tex)
+    emu_ShadowMapSetReceivers(rasExt->tex, matrix, params, light);
+}
+
+extern "C" void PortShadowMapEndReceivers(void) {
+  emu_ShadowMapSetReceivers(nullptr, nullptr, nullptr, nullptr);
+}
+
 extern "C" void PortRenderScaleBeginScene(void) {
   if (sceneOpen || !renderQueue)
     return;

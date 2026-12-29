@@ -183,8 +183,16 @@ extern unsigned int curEmulatorStateFlags; // ImplState.cpp
 #define EMUFLAG_INBEGINEND 0x40000000 // between emu_glBegin and emu_glEnd
 RQVertexAttributeFormat GLTypeToRQ(GLenum type); // EmuImmRendering.cpp
 RQMatrix *GetCurrentObjectMatrix();              // EmuMatrices.cpp
-RQMatrix *GetCurrentViewMatrix();                // EmuMatrices.cpp
-RQMatrix *GetCurrentProjectionMatrix();          // EmuMatrices.cpp
+// #6025 (Shadow Quality High): the shadow map's caster pass and receivers
+// (ImplShader.cpp; bawines2.cpp's PortShadowMap...)
+class RQTexture;
+void emu_ShadowMapSetCasters(GLboolean on);
+void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
+                               const float *params, const float *light);
+GLboolean emu_ShadowMapCasting();
+void emu_ShadowMapCurrentMatrix(float *out);
+RQMatrix *GetCurrentViewMatrix();       // EmuMatrices.cpp
+RQMatrix *GetCurrentProjectionMatrix(); // EmuMatrices.cpp
 
 // Queues a render queue command with one value: the DWARF has the value as a
 // `const` local `send` in a block of its own wherever this is used. The macro's

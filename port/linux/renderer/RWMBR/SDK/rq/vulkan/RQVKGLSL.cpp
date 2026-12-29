@@ -3,12 +3,12 @@
 // same feature flags, and the post effects' fixed ones) as Vulkan GLSL 4.50:
 // the uniforms of both stages become one std140 block (binding 0, which the
 // draw pushes from the frame's ring), the samplers the texture units' bindings
-// (Diffuse unit 0, EnvMap unit 1, as ES2Shader::InitializeAfterCompile sets
-// them), the attributes the VAT_ locations (ES2Shader::Build's
-// glBindAttribLocation), the varyings matched by name, and gl_Position's depth
-// GL's -w..w mapped to Vulkan's 0..w. Moved out of RQVKShader.cpp for #4724:
-// tools/vkspirv.py's host program compiles this file too, so the SPIR-V the
-// Windows exe carries is of the same sources.
+// (Diffuse unit 0, EnvMap unit 1, ShadowMap unit 2, as
+// ES2Shader::InitializeAfterCompile sets them), the attributes the VAT_
+// locations (ES2Shader::Build's glBindAttribLocation), the varyings matched by
+// name, and gl_Position's depth GL's -w..w mapped to Vulkan's 0..w. Moved out
+// of RQVKShader.cpp for #4724: tools/vkspirv.py's host program compiles this
+// file too, so the SPIR-V the Windows exe carries is of the same sources.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -169,7 +169,10 @@ void Std140(const std::string &type, unsigned arraySize, unsigned &align,
   }
 }
 
-int SamplerSlot(const std::string &name) { return name == "EnvMap" ? 1 : 0; }
+// #6025: the shadow map (SHADERFLAG_SHADOWMAP) on unit 2
+int SamplerSlot(const std::string &name) {
+  return name == "EnvMap" ? 1 : name == "ShadowMap" ? 2 : 0;
+}
 
 } // namespace
 

@@ -206,7 +206,8 @@ static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData) {
 // camera draws only the ped's own clump. The weapon is placed on its bone as
 // CVisibilityPlugins::RenderWeaponPedsForPC places it, and drawn when
 // CPed::Render would draw it
-static void RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
+// #6025: and Shadow Quality High's map's casters (ShadowMap.cpp)
+void RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
   bool bRenderWeapon =
       !pPed->GetPlayerData() || pPed->GetPlayerData()->m_bRenderWeapon;
   if (pPed->m_pWeaponClump && bRenderWeapon &&

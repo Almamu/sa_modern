@@ -28,7 +28,82 @@ static ShaderCreator vertexSrc;
     vertexSrc.AppendLine(buffer);                                              \
   }
 
+// #6025 (Shadow Quality High): the caster pass's pixel stage
+// (SHADERFLAG_SHADOWCASTER): the light space depth, 0 to 1, as three base-255
+// digits in red, green and blue, each a whole number of 255ths, so 8-bit and
+// Smooth Gradients' 16-bit targets keep it exactly; alpha 1, so the draw's
+// blend (source alpha) leaves it as it is. The texture's alpha is tested where
+// the draw has the alpha test (fences, cables, leaves); nothing else of the
+// colour matters
+static void BuildShadowCasterPixelSource(unsigned int flags) {
+  PXL("precision mediump float;");
+  const bool cutout =
+      (flags & SHADERFLAG_TEXTURE) && (flags & SHADERFLAG_ALPHATEST);
+  if (cutout) {
+    PXL("uniform sampler2D Diffuse;");
+    PXL("varying mediump vec2 Out_Tex0;");
+    PXL("uniform mediump float AlphaTestRef;");
+  }
+  PXL("varying highp float Out_ShadowDepth;");
+  PXL("void main()");
+  PXL("{");
+  if (cutout)
+    PXL("if (texture2D(Diffuse, Out_Tex0).a < AlphaTestRef) { discard; }");
+  PXL("highp float sD = clamp(Out_ShadowDepth, 0.0, 1.0);");
+  PXL("highp vec3 sE = floor(sD * vec3(255.0, 65025.0, 16581375.0));");
+  PXL("sE.yz -= sE.xy * 255.0;");
+  PXL("gl_FragColor = vec4(sE / 255.0, 1.0);");
+  PXL("}");
+}
+
+// #6025: a receiver's (SHADERFLAG_SHADOWMAP) darkening of fcolor, before the
+// fog. The map's 4x4 texels around the point give a 3x3 kernel of bilinear
+// comparisons (weights 1 - f, 1, 1, f along each axis, over 9); each texel's
+// depth is read at its centre, so the linear filter returns it as it is. The
+// shadow fades out over the map's last 15% (the box's edge) and on surfaces
+// turned away from the light (lit by nothing there already), and a pre-lit
+// colour already as dark as a shadow (the baked lighting has it) is darkened
+// less
+static void BuildShadowReceiverPixel(unsigned int flags) {
+  PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
+  PXL("highp vec2 sB = floor(sT);");
+  PXL("highp vec2 sF = sT - sB;");
+  PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
+  PXL("highp float sInv = 1.0 / ShadowParams.z;");
+  PXL("vec4 sWX = vec4(1.0 - sF.x, 1.0, 1.0, sF.x);");
+  PXL("vec4 sWY = vec4(1.0 - sF.y, 1.0, 1.0, sF.y);");
+  PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
+  PXL("float sLit = 0.0;");
+  static const char *const axis[4] = {"x", "y", "z", "w"};
+  for (int j = 0; j < 4; j++) {
+    PXL("vec4 sR%d;", j);
+    for (int i = 0; i < 4; i++)
+      PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + vec2(%.1f, "
+          "%.1f)) * sInv).xyz, sDec));",
+          j, axis[i], i - 0.5, j - 0.5);
+    PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
+  }
+  PXL("vec2 sEdge = abs(Out_ShadowPos.xy * 2.0 - 1.0);");
+  PXL("float sAmount = (1.0 - sLit / 9.0) * (1.0 - smoothstep(0.85, 1.0, "
+      "max(sEdge.x, sEdge.y)));");
+  PXL("sAmount *= smoothstep(0.0, 0.15, Out_ShadowFacing);");
+  if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING)) {
+    // PS2 Visuals' building colour comes halved (BuildPixelSource)
+    PXL("float sBright = dot(Out_Color.xyz, vec3(0.299, 0.587, 0.114))%s;",
+        (flags & SHADERFLAG_PS2BUILDING) ? " * 2.0" : "");
+    // ShadowLight.w: the scene's lit level, 1 by day and lower at night and
+    // indoors, where the pre-lit colours are all darker
+    PXL("sAmount *= smoothstep(0.1 * ShadowLight.w, 0.4 * ShadowLight.w, "
+        "sBright);");
+  }
+  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount;");
+}
+
 void BuildPixelSource(unsigned int flags) {
+  if (flags & SHADERFLAG_SHADOWCASTER) {
+    BuildShadowCasterPixelSource(flags);
+    return;
+  }
   PXL("precision mediump float;");
   if (flags & SHADERFLAG_TEXTURE) {
     PXL("uniform sampler2D Diffuse;");
@@ -82,6 +157,14 @@ void BuildPixelSource(unsigned int flags) {
     PXL("uniform lowp vec4 PCMaterialColor;");
   if (flags & SHADERFLAG_ALPHATEST)
     PXL("uniform mediump float AlphaTestRef;");
+  // #6025: the shadow map's (BuildShadowReceiverPixel)
+  if (flags & SHADERFLAG_SHADOWMAP) {
+    PXL("uniform highp sampler2D ShadowMap;");
+    PXL("uniform highp vec4 ShadowParams;");
+    PXL("uniform highp vec4 ShadowLight;");
+    PXL("varying highp vec3 Out_ShadowPos;");
+    PXL("varying mediump float Out_ShadowFacing;");
+  }
   // PC: no water detail shader (item 8): PC's CWaterLevel draws its water
   // through RenderWare's Im3D, with no emu_SetWater (Android's WaterLevel.cpp
   // calls it), so SHADERFLAG_WATER is never set (perf1, #6005: its bit is
@@ -179,6 +262,8 @@ void BuildPixelSource(unsigned int flags) {
   }
   if (flags & SHADERFLAG_PCSPECULAR)
     PXL("fcolor.xyz += Out_PCSpec;");
+  if (flags & SHADERFLAG_SHADOWMAP)
+    BuildShadowReceiverPixel(flags);
   if (!RQHasCap(RQC_LowMemory) && (flags & SHADERFLAG_FOG))
     // PC: table fog is per pixel (D3DRS_FOGTABLEMODE): the factor is clamped
     // here, on the interpolated depth
@@ -305,6 +390,16 @@ void BuildVertexSource(unsigned int flags) {
     VTX("uniform vec4 PCEnvU;");
     VTX("uniform vec4 PCEnvV;");
   }
+  // #6025: the shadow map's caster depth and receiver position
+  if (flags & SHADERFLAG_SHADOWCASTER)
+    VTX("varying highp float Out_ShadowDepth;");
+  if (flags & SHADERFLAG_SHADOWMAP) {
+    VTX("uniform mat4 ShadowMatrix;");
+    VTX("uniform vec4 ShadowParams;");
+    VTX("uniform vec4 ShadowLight;");
+    VTX("varying highp vec3 Out_ShadowPos;");
+    VTX("varying mediump float Out_ShadowFacing;");
+  }
   if (flags & SHADERFLAG_PCSPECULAR) {
     VTX("uniform vec3 PCSpecDirection;");
     VTX("uniform vec3 PCSpecColor;");
@@ -347,6 +442,27 @@ void BuildVertexSource(unsigned int flags) {
     } else {
       VTX("\tvec4 ViewPos = ViewMatrix * WorldPos;");
       VTX("\tgl_Position = ProjMatrix * ViewPos;");
+    }
+    // #6025: GL's depth (the Vulkan GLSL's remap is after main's last line),
+    // 0 to 1, of the map's orthographic projection
+    if (flags & SHADERFLAG_SHADOWCASTER)
+      VTX("Out_ShadowDepth = gl_Position.z / gl_Position.w * 0.5 + 0.5;");
+    // #6025: the receiver's point in the map (0 to 1 in x, y and depth),
+    // moved along its world normal by ShadowParams.y (none without normals:
+    // the attribute is 0 then), and how much it faces the light (1 without
+    // normals)
+    if (flags & SHADERFLAG_SHADOWMAP) {
+      if (flags & SHADERFLAG_SKIN)
+        VTX("vec3 sN = mat3(ObjMatrix) * (Normal * mat3(BoneToLocal));")
+      else
+        VTX("vec3 sN = (ObjMatrix * vec4(Normal, 0.0)).xyz;")
+      VTX("float sLen = length(sN);");
+      VTX("vec3 sUnit = sLen > 0.0001 ? sN / sLen : vec3(0.0);");
+      VTX("Out_ShadowFacing = sLen > 0.0001 ? dot(sUnit, ShadowLight.xyz) : "
+          "1.0;");
+      VTX("vec4 sP = ShadowMatrix * vec4(WorldPos.xyz + sUnit * "
+          "ShadowParams.y, 1.0);");
+      VTX("Out_ShadowPos = sP.xyz / sP.w * 0.5 + 0.5;");
     }
 
     if (flags & SHADERFLAG_LIGHTING) {

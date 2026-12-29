@@ -1,0 +1,32 @@
+#pragma once
+
+#include "../Maths/Vector.h"
+
+// Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h). One
+// 4096x4096 map of the sun's light (the moon's at night, a near-vertical one
+// indoors), about 100 m around the camera and shifted towards where it looks,
+// a box of a fixed size snapped to the map's texels so it doesn't shimmer as
+// the camera moves. Peds (with their weapons), vehicles (with who's in them),
+// objects and the buildings PC gives a collision shadow mesh (cables,
+// overhead structures: the ones PC's stencil shadows were for) cast into it;
+// the baked world, trees and props without a shadow mesh, and the poles (which
+// keep their projected textures) don't. Everything 3D drawn in the scene and
+// its mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
+// Im3D (water, sky, clouds, coronas, particles, decals, light pools, HUD).
+// Real names unknown: new
+class CShadowMap {
+public:
+  // after the real-time shadows' update: the light, the box and the casters'
+  // pass, when Shadow Quality is High and the renderer draws the map; else off
+  static void Update();
+  // around the scene's draws (the mirror's buffer, RenderScene and the peds'
+  // weapons): the stored meshes drawn between them receive the map
+  static void BeginReceivers();
+  static void EndReceivers();
+  // whether this frame's map is drawn (Update's), and whether a point is in
+  // its range (inside the box, short of where its shadows fade): the stencil,
+  // real-time and blob shadows it stands for aren't drawn there
+  static bool IsOn();
+  static bool Covers(const CVector &point);
+  static void Shutdown();
+};

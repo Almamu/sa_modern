@@ -14,9 +14,8 @@ void emu_TexturingSetTrilinear(GLboolean enabled) {
 // rwRASTERENHANCEDDETAIL (0 in rwmbr_pc.h), and nothing is set
 void emu_TexturingSetEnhancedDetail(GLboolean with) {}
 
-GLboolean emu_TexturingGetEnhancedDetail() {
-  return (curShaderStateFlags & SHADERFLAG_ENHANCEDDETAIL) != 0;
-}
+// #6025: never on (its bit is SHADERFLAG_SHADOWMAP's)
+GLboolean emu_TexturingGetEnhancedDetail() { return GL_FALSE; }
 
 // PC: no detail textures (item 8): they're the texture database's, which PC's
 // RenderWare doesn't have; barstate.cpp only ever passes NULL here, and nothing

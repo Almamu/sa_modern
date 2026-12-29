@@ -9,6 +9,7 @@
 #include "../Core/Physical.h"
 #include "../Core/PtrList.h"
 #include "RealTimeShadow.h"
+#include "ShadowMap.h"
 #include "ShadowQuality.h"
 #include "Sprite.h"
 #include "pointlights.h"
@@ -486,6 +487,10 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle,
     return;
   if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
     return;
+  // #6025: Shadow Quality High's map has the vehicle's shadow in its range
+  // (last frame's box: the blobs are stored before the map is drawn)
+  if (CShadowMap::Covers(pVehicle->GetPosition()))
+    return;
 
   RwTexture *pShadowTexture = gpShadowCarTex;
 
@@ -791,6 +796,10 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
                                        float ShadowFrontX, float ShadowFrontY,
                                        float ShadowSideX, float ShadowSideY) {
   if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
+  // #6025: Shadow Quality High's map has the ped's (or the object's) shadow in
+  // its range
+  if (CShadowMap::Covers(pPed->GetPosition()))
     return;
 
   CVector ShadowPos;

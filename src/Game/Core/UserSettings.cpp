@@ -358,7 +358,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
     {"Display", "ShadowQuality",
      "Display > Graphics' Shadow Quality: 0 disabled, 1 low (blobs), 2 medium "
-     "(the original, the default: as Visual FX Quality decides)"},
+     "(the original, the default: as Visual FX Quality decides), 3 high (the "
+     "shadow map; medium on Direct3D 9)"},
     {"Display", "Antialiasing",
      "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics "
      "card has them"},
@@ -1399,7 +1400,7 @@ const NamedKey NamedKeys[] = {
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
-    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 2,
+    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 3,
      "2"}, // #6025
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816

@@ -13,10 +13,17 @@
 //   Medium (Original): PC's, following Visual FX Quality exactly as PC did:
 //     the stencil shadows at FX medium and up, the player's real-time shadow
 //     at high, every ped's at very high, blobs otherwise. The default.
+//   High: the sun's (or the moon's) shadow map around the camera
+//     (ShadowMap.cpp, the ports' renderers): peds, vehicles, objects and the
+//     buildings PC gave a collision shadow mesh cast into it, everything 3D
+//     receives it. Within its range no stencil, real-time or blob shadows;
+//     the blobs beyond it, the poles' shadows and the light pools stay. A
+//     renderer that can't draw it (D3D9) draws Medium's.
 enum eShadowQuality {
   SHADOW_QUALITY_DISABLED,
   SHADOW_QUALITY_LOW,
   SHADOW_QUALITY_MEDIUM, // PC's (the original)
+  SHADOW_QUALITY_HIGH,   // the shadow map (#6025)
   NUM_SHADOW_QUALITIES,
 };
 
@@ -25,10 +32,16 @@ enum eShadowQuality {
 int GetShadowQuality();
 void SetShadowQuality(int quality);
 
+// ShadowMap.cpp: whether the renderer draws the shadow map (High's; D3D9's
+// doesn't)
+bool IsShadowMapSupported();
+
 // whether PC's Visual FX tests decide the stencil and real-time shadows
-// (Medium); below it neither is drawn
+// (Medium, and High where the renderer can't draw the map); below it neither
+// is drawn, and at High the shadow map stands for them
 inline bool ShadowsFollowVisualFx() {
-  return GetShadowQuality() >= SHADOW_QUALITY_MEDIUM;
+  return GetShadowQuality() == SHADOW_QUALITY_MEDIUM ||
+         (GetShadowQuality() == SHADOW_QUALITY_HIGH && !IsShadowMapSupported());
 }
 
 // whether the shadows of things are drawn at all (not Disabled)

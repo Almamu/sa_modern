@@ -1056,9 +1056,9 @@ void SetVectorArt(bool8 on) {
 
 // Display > Graphics' "Shadow Quality" row (#6025, ShadowQuality.h): not PC's.
 // Kept in sa.ini ([Display] ShadowQuality), 0 Disabled, 1 Low, 2 Medium
-// (Original), PC's and the default; a sa.ini without it (or with a value out
-// of range, UserSettings.cpp) gets "2" written. Read where each shadow is
-// stored, so a change shows at once
+// (Original), PC's and the default, 3 High (the shadow map, ShadowMap.cpp); a
+// sa.ini without it (or with a value out of range, UserSettings.cpp) gets "2"
+// written. Read where each shadow is stored, so a change shows at once
 static int8 ChosenShadowQuality = -1; // sa.ini's, read once
 
 int GetShadowQuality() {

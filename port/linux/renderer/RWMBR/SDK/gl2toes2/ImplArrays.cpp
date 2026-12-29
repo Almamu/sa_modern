@@ -533,10 +533,15 @@ void emu_InstanceTestDisarm() {
   instanceTestTwo = false;
 }
 
+// #6025: ImplShader.cpp's: the draw being set up is a stored mesh's (an
+// atomic's or a world sector's), which receives the shadow map
+extern bool emuDrawIsStoredMesh;
+
 void ArrayState::Draw(GLenum mode, bool stored) {
   // nothing is drawn while arrays are being gathered into a shared resource
   if (sharingGPUResource)
     return;
+  emuDrawIsStoredMesh = stored;
   // perf1 (#6005): a stored array's draw under an instance set (above)
   const bool sets = stored && InstancesActive();
   float testMatrices[2 * 16];
@@ -555,12 +560,14 @@ void ArrayState::Draw(GLenum mode, bool stored) {
   }
   if (sets && instanceTestArmed)
     emu_InstancesClear();
+  emuDrawIsStoredMesh = false;
 }
 
 void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode,
                                GLuint indexOffset, GLuint withIndexCount) {
   if (sharingGPUResource)
     return;
+  emuDrawIsStoredMesh = true; // #6025
   // perf1 (#6005): under an instance set (above): only stored arrays come here
   // (emu_ArraysDrawStoredSeparate)
   const bool sets = InstancesActive();
@@ -585,6 +592,7 @@ void ArrayState::DrawWithIndex(ArrayState *indexRef, GLenum mode,
   }
   if (sets && instanceTestArmed)
     emu_InstancesClear();
+  emuDrawIsStoredMesh = false;
 }
 
 // perf1 (#6005): the indexed draw of Draw and DrawWithIndex, at the instance
