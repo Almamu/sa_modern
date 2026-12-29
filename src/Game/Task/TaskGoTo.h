@@ -708,7 +708,7 @@ public:
     CTask *p = new CTaskComplexAvoidOtherPedWhileWandering(
         m_pOtherPed, m_vTarget, m_iMoveState);
     if (m_bMovingTarget)
-      ((CTaskComplexAvoidOtherPedWhileWandering *)p)->SetMovingTarget();
+      AsTask<CTaskComplexAvoidOtherPedWhileWandering>(p)->SetMovingTarget();
     return p;
   }
   int GetTaskType() const override {

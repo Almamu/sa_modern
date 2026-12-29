@@ -1921,6 +1921,9 @@
     <ClInclude Include="..\..\src\Game\Core\Timer.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\TypeCheck.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\user.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>

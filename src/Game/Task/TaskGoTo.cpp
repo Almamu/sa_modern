@@ -249,8 +249,8 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed) {
       pPed->SetMoveState((eMoveState)m_iMoveState);
       if (pPed->IsPlayer()) {
         if (CPad::GetPad(0)->DisablePlayerControls) {
-          ((CPlayerPed *)pPed)->SetPlayerMoveBlendRatio(nullptr);
-          ((CPlayerPed *)pPed)->SetRealMoveAnim();
+          AsPlayerPed(pPed)->SetPlayerMoveBlendRatio(nullptr);
+          AsPlayerPed(pPed)->SetRealMoveAnim();
         } else {
           // starts false and is set where every test passes: libGTASA's DWARF
           // has bCanSprint const 0 (r15c gives that for this form; Android's `=
@@ -275,15 +275,16 @@ bool CTaskSimpleGoToPoint::ProcessPed(CPed *pPed) {
               bCanSprint = true;
           }
           if (bCanSprint &&
-              ((CPlayerPed *)pPed)->ControlButtonSprint(SPRINT_ON_FOOT) >= 1.0f)
+              AsPlayerPed(pPed)->ControlButtonSprint(SPRINT_ON_FOOT) >= 1.0f)
             pPed->SetMoveState(PEDMOVE_SPRINT);
           else if (pPed->GetMoveState() == PEDMOVE_SPRINT)
             pPed->SetMoveState(PEDMOVE_RUN);
           if (m_bSlowSmoothlyApproachTarget)
-            ((CPlayerPed *)pPed)->SetPlayerMoveBlendRatio(&m_vTarget);
+            static_cast<CPlayerPed *>(pPed)->SetPlayerMoveBlendRatio(
+                &m_vTarget);
           else
-            ((CPlayerPed *)pPed)->SetPlayerMoveBlendRatio(nullptr);
-          ((CPlayerPed *)pPed)->SetRealMoveAnim();
+            static_cast<CPlayerPed *>(pPed)->SetPlayerMoveBlendRatio(nullptr);
+          static_cast<CPlayerPed *>(pPed)->SetRealMoveAnim();
         }
       } else
         pPed->SetMoveAnim();
@@ -451,7 +452,7 @@ CTask *CTaskComplexGoToPointAndStandStill::CreateNextSubTask(CPed *pPed) {
     break;
   case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
     m_bWasSuccessful =
-        ((CTaskSimpleGoToPoint *)m_pSubTask)->WasTaskSuccessful();
+        AsTask<CTaskSimpleGoToPoint>(m_pSubTask)->WasTaskSuccessful();
     p = CreateSubTask(CTaskTypes::TASK_SIMPLE_STAND_STILL, pPed);
     break;
   }
@@ -491,7 +492,7 @@ CTask *CTaskComplexGoToPointAndStandStill::CreateSubTask(int iSubTaskType,
         new CTaskSimpleGoToPoint(m_iMoveState, m_vTarget, m_fTargetRadius,
                                  false, m_bMustOverShootTarget);
     {
-      CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)pSubTask;
+      CTaskSimpleGoToPoint *p = AsTask<CTaskSimpleGoToPoint>(pSubTask);
       if (m_bTrackingEntity)
         p->SetDontCompleteThisFrame();
       if (m_iMoveState == PEDMOVE_RUN)
@@ -550,7 +551,7 @@ CTask *CTaskComplexGoToPointAndStandStill::ControlSubTask(CPed *pPed) {
     if (m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr))
       return CreateFirstSubTask(pPed);
   } else if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT) {
-    CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
+    CTaskSimpleGoToPoint *p = AsTask<CTaskSimpleGoToPoint>(m_pSubTask);
     if (m_iMoveState == PEDMOVE_RUN)
       SelectMoveState(p, pPed, m_fSlowDownDistance, GOTO_NEVER_SPRINT_DIST);
     else if (m_iMoveState == PEDMOVE_SPRINT)
@@ -633,7 +634,7 @@ CTaskComplexGoToPointAiming::CTaskComplexGoToPointAiming(
 }
 
 CTaskComplexGoToPointAiming::~CTaskComplexGoToPointAiming() {
-  TIDYREF(m_pAimEntity, (CEntity **)&m_pAimEntity);
+  TIDYREF(m_pAimEntity, &m_pAimEntity);
 }
 
 CTask *CTaskComplexGoToPointAiming::CreateNextSubTask(CPed *pPed) {
@@ -714,7 +715,7 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed) {
   else {
     switch (m_pSubTask->GetTaskType()) {
     case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
-      ((CTaskComplexGoToPointAndStandStill *)m_pSubTask)
+      AsTask<CTaskComplexGoToPointAndStandStill>(m_pSubTask)
           ->SetTarget(m_vecMovePos);
       if (pWeaponInfo->IsWeaponFlagSet(WEAPONINFO_AIMWITHARM)) {
         if (!pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
@@ -731,12 +732,12 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed) {
               CTimer::IsNewStep(GOTO_SHOOTING_FIRE_CHANCE_STEP_MS) &&
               (CGeneral::GetRandomNumber() & GOTO_SHOOTING_FIRE_CHANCE_MASK) ==
                   0)
-            ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()
-                 ->GetTaskSecondaryAttack())
+            AsTask<CTaskSimpleUseGun>(
+                pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
                 ->ControlGun(pPed, m_pAimEntity, GCOMMAND_FIRE);
           else
-            ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()
-                 ->GetTaskSecondaryAttack())
+            AsTask<CTaskSimpleUseGun>(
+                pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
                 ->ControlGun(pPed, m_pAimEntity, GCOMMAND_AIM);
         } else
           pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->MakeAbortable(
@@ -755,8 +756,8 @@ CTask *CTaskComplexGoToPointAiming::ControlSubTask(CPed *pPed) {
           vecGunStrafe /= CMaths::Sqrt(fStrafeRange);
         else
           vecGunStrafe = CVector2D(0.0f, 0.0f);
-        ((CTaskSimpleUseGun *)pPed->GetPedIntelligence()
-             ->GetTaskSecondaryAttack())
+        AsTask<CTaskSimpleUseGun>(
+            pPed->GetPedIntelligence()->GetTaskSecondaryAttack())
             ->ControlGunMove(&vecGunStrafe);
       }
       break;
@@ -838,7 +839,7 @@ CTask *CTaskComplexGoToPointAndStandStillAndAchieveHeading::ControlSubTask(
   if (m_bNewTarget)
     return CreateFirstSubTask(pPed);
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT) {
-    CTaskSimpleGoToPoint *p = (CTaskSimpleGoToPoint *)m_pSubTask;
+    CTaskSimpleGoToPoint *p = AsTask<CTaskSimpleGoToPoint>(m_pSubTask);
     p->SetMoveState(m_iMoveState);
   }
   return m_pSubTask;
@@ -902,10 +903,10 @@ bool CTaskComplexFollowPointRoute::MakeAbortable(CPed *pPed,
     switch (pEvent->GetEventType()) {
     case CEventTypes::EVENT_POTENTIAL_WALK_INTO_VEHICLE:
       pVehicle =
-          ((const CEventPotentialWalkIntoVehicle *)pEvent)->GetThreatVehicle();
+          AsEvent<CEventPotentialWalkIntoVehicle>(pEvent)->GetThreatVehicle();
       break;
     case CEventTypes::EVENT_VEHICLE_COLLISION:
-      pVehicle = ((const CEventVehicleCollision *)pEvent)->GetVehicle();
+      pVehicle = AsEvent<CEventVehicleCollision>(pEvent)->GetVehicle();
       break;
     default:
       pVehicle = nullptr;
@@ -914,14 +915,13 @@ bool CTaskComplexFollowPointRoute::MakeAbortable(CPed *pPed,
     switch (m_pSubTask->GetTaskType()) {
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE:
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-      gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
+      gotoTask = AsTask<CTaskSimpleGoTo>(m_pSubTask);
       break;
     }
     if (gotoTask && pVehicle &&
-        ((CVehicle *)pVehicle)->m_vecMoveSpeed.MagnitudeSqr() <
-            g_VehicleAtRestSqr &&
+        pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
         CPedGeometryAnalyser::IsEntityBlockingTarget(
-            (CEntity *)pVehicle, gotoTask->GetTarget(),
+            const_cast<CVehicle *>(pVehicle), gotoTask->GetTarget(),
             gotoTask->GetTargetRadius()))
       gotoTask->SetTargetRadius(
           (pPed->GetPosition() - pVehicle->GetPosition()).Magnitude2D());
@@ -993,9 +993,8 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType,
         m_pRoute->Get(m_iProgress), CTaskSimpleGoTo::ms_fTargetRadius, nullptr);
     if (m_bSlowingDown && m_pSubTask &&
         m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT)
-      ((CTaskSimpleGoTo *)p)
-          ->SetTargetSideFlags(
-              ((CTaskSimpleGoTo *)m_pSubTask)->GetTargetSideFlags());
+      AsTask<CTaskSimpleGoTo>(p)->SetTargetSideFlags(
+          AsTask<CTaskSimpleGoTo>(m_pSubTask)->GetTargetSideFlags());
     break;
   case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL: {
     float fSlowDownDistance = m_fSlowDownDistance;
@@ -1014,7 +1013,7 @@ CTask *CTaskComplexFollowPointRoute::CreateSubTask(const int iTaskType,
     bool bStopExactly = false;
     if (GetParent() &&
         GetParent()->GetTaskType() == CTaskTypes::TASK_COMPLEX_WALK_ROUND_CAR &&
-        ((CTaskComplexWalkRoundCar *)GetParent())->GoingForDoor())
+        AsTask<CTaskComplexWalkRoundCar>(GetParent())->GoingForDoor())
       bStopExactly = true;
     p = new CTaskComplexGoToPointAndStandStill(
         m_iMoveState, m_pRoute->Get(m_iProgress), m_fTargetRadius,
@@ -1276,15 +1275,15 @@ CTask *CTaskComplexFollowPointRoute::ControlSubTask(CPed *pPed) {
       r = CalcBlendRatio(pPed, true);
       if (r < 0.0f)
         r = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
-      ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+      AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
     } else if (m_bSpeedingUp && m_pSubTask->GetTaskType() ==
                                     CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE) {
       r = CalcBlendRatio(pPed, false);
       if (r >= 0.0f)
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
       else {
         m_bSpeedingUp = false;
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)
             ->SetMoveRatio(
                 CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState));
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
@@ -1300,10 +1299,10 @@ CTask *CTaskComplexFollowPointRoute::ControlSubTask(CPed *pPed) {
             CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE) {
           CTask *gtpf =
               CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE, pPed);
-          ((CTaskSimpleGoToPointFine *)gtpf)->SetMoveRatio(r);
+          AsTask<CTaskSimpleGoToPointFine>(gtpf)->SetMoveRatio(r);
           return gtpf;
         }
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
       }
     }
   }
@@ -1363,10 +1362,10 @@ bool CTaskComplexFollowNodeRoute::MakeAbortable(CPed *pPed, const int iPriority,
     switch (pEvent->GetEventType()) {
     case CEventTypes::EVENT_POTENTIAL_WALK_INTO_VEHICLE:
       pVehicle =
-          ((const CEventPotentialWalkIntoVehicle *)pEvent)->GetThreatVehicle();
+          AsEvent<CEventPotentialWalkIntoVehicle>(pEvent)->GetThreatVehicle();
       break;
     case CEventTypes::EVENT_VEHICLE_COLLISION:
-      pVehicle = ((const CEventVehicleCollision *)pEvent)->GetVehicle();
+      pVehicle = AsEvent<CEventVehicleCollision>(pEvent)->GetVehicle();
       break;
     default:
       pVehicle = nullptr;
@@ -1375,14 +1374,13 @@ bool CTaskComplexFollowNodeRoute::MakeAbortable(CPed *pPed, const int iPriority,
     switch (m_pSubTask->GetTaskType()) {
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE:
     case CTaskTypes::TASK_SIMPLE_GO_TO_POINT:
-      gotoTask = (CTaskSimpleGoTo *)m_pSubTask;
+      gotoTask = AsTask<CTaskSimpleGoTo>(m_pSubTask);
       break;
     }
     if (gotoTask && pVehicle &&
-        ((CVehicle *)pVehicle)->m_vecMoveSpeed.MagnitudeSqr() <
-            g_VehicleAtRestSqr &&
+        pVehicle->m_vecMoveSpeed.MagnitudeSqr() < g_VehicleAtRestSqr &&
         CPedGeometryAnalyser::IsEntityBlockingTarget(
-            (CEntity *)pVehicle, gotoTask->GetTarget(),
+            const_cast<CVehicle *>(pVehicle), gotoTask->GetTarget(),
             gotoTask->GetTargetRadius()))
       gotoTask->SetTargetRadius(
           (pPed->GetPosition() - pVehicle->GetPosition()).Magnitude2D());
@@ -1615,15 +1613,15 @@ CTask *CTaskComplexFollowNodeRoute::ControlSubTask(CPed *pPed) {
       r = CalcBlendRatio(pPed, true);
       if (r < 0.0f)
         r = CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState);
-      ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+      AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
     } else if (m_bSpeedingUp && m_pSubTask->GetTaskType() ==
                                     CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE) {
       r = CalcBlendRatio(pPed, false);
       if (r >= 0.0f)
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
       else {
         m_bSpeedingUp = false;
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)
             ->SetMoveRatio(
                 CTaskSimpleGoToPointFine::BaseRatio((eMoveState)m_iMoveState));
         return CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT, pPed);
@@ -1641,10 +1639,10 @@ CTask *CTaskComplexFollowNodeRoute::ControlSubTask(CPed *pPed) {
             CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE) {
           CTask *gtpf =
               CreateSubTask(CTaskTypes::TASK_SIMPLE_GO_TO_POINT_FINE, pPed);
-          ((CTaskSimpleGoToPointFine *)gtpf)->SetMoveRatio(r);
+          AsTask<CTaskSimpleGoToPointFine>(gtpf)->SetMoveRatio(r);
           return gtpf;
         }
-        ((CTaskSimpleGoToPointFine *)m_pSubTask)->SetMoveRatio(r);
+        AsTask<CTaskSimpleGoToPointFine>(m_pSubTask)->SetMoveRatio(r);
       }
     }
   }
@@ -1762,7 +1760,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed) {
         m_pNodeRoute->SetSize(0);
     }
   }
-  if (!g_interiorMan.GetPedsInteriorGroup((CPed *)pPed)) {
+  if (!g_interiorMan.GetPedsInteriorGroup(pPed)) {
     for (i = 0; i < m_pNodeRoute->GetSize(); i++) {
       CNodeAddress Node = m_pNodeRoute->Get(i);
       CVector vPos;
@@ -1782,7 +1780,7 @@ void CTaskComplexFollowNodeRoute::ComputePathNodes(const CPed *pPed) {
   } else if (m_pNodeRoute->GetSize() != 0) {
     const CNodeAddress &Node = m_pNodeRoute->Get(0);
     if (!Node.IsEmpty() && ThePaths.IsRegionLoaded(Node)) {
-      Interior_c *pInterior1 = g_interiorMan.GetPedsInterior((CPed *)pPed);
+      Interior_c *pInterior1 = g_interiorMan.GetPedsInterior(pPed);
       CVector vPos;
       ThePaths.FindNodePointer(Node)->GetCoors(vPos);
       vPos.z += 1.0f;
@@ -1857,7 +1855,7 @@ CTask *CTaskComplexWander::ControlSubTask(CPed *pPed) {
     CVector vTargetPos;
     ComputeTargetPos(pPed, vTargetPos, m_NextNode);
     CTaskSimpleGoToPoint *pTaskSimpleGoToPoint =
-        (CTaskSimpleGoToPoint *)m_pSubTask;
+        AsTask<CTaskSimpleGoToPoint>(m_pSubTask);
     pTaskSimpleGoToPoint->SetTarget(vTargetPos,
                                     CTaskSimpleGoTo::ms_fTargetRadius, false);
     pReturnTask = m_pSubTask;
@@ -1867,7 +1865,7 @@ CTask *CTaskComplexWander::ControlSubTask(CPed *pPed) {
   }
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_GO_TO_POINT) {
     CTaskSimpleGoToPoint *pTaskSimpleGoToPoint =
-        (CTaskSimpleGoToPoint *)m_pSubTask;
+        AsTask<CTaskSimpleGoToPoint>(m_pSubTask);
     pTaskSimpleGoToPoint->SetMoveState(m_iMoveState);
     if (m_iMoveState <= PEDMOVE_WALK)
       pPed->Say(CONTEXT_GLOBAL_CHAT, 0, WANDER_CHAT_SAY_PROBABILITY, false,
@@ -2246,13 +2244,13 @@ CTaskComplexAvoidOtherPedWhileWandering::
       m_vDetourTarget(vTarget), m_iMoveState(iMoveState), m_bDoingIK(false),
       m_bWantsToQuit(false), m_bMovingTarget(false) {
   if (m_pOtherPed)
-    REGREF(m_pOtherPed, (CEntity **)&m_pOtherPed);
+    REGREF(m_pOtherPed, &m_pOtherPed);
 }
 
 CTaskComplexAvoidOtherPedWhileWandering::
     ~CTaskComplexAvoidOtherPedWhileWandering() {
   if (m_pOtherPed)
-    CLEAN_UP_REFERENCE(m_pOtherPed, (CEntity **)&m_pOtherPed);
+    CLEAN_UP_REFERENCE(m_pOtherPed, &m_pOtherPed);
 }
 
 void CTaskComplexAvoidOtherPedWhileWandering::QuitIK(CPed *pPed) {
@@ -2370,9 +2368,9 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(
              COL_LIGHTING_FULL);
   int i;
   for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-    CPed *pPed = (CPed *)ppNearbyPeds[i];
+    CPed *pPed = static_cast<CPed *>(ppNearbyPeds[i]);
     if (pPed != m_pOtherPed && !CPedGroups::AreInSameGroup(&ped, pPed)) {
-      nearbyPeds[i] = (CPed *)ppNearbyPeds[i];
+      nearbyPeds[i] = static_cast<CPed *>(ppNearbyPeds[i]);
     } else {
       nearbyPeds[i] = nullptr;
     }
@@ -2515,8 +2513,9 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed) {
     m_Timer.Set(CTimer::GetTimeInMilliseconds(), ms_iPeriod);
     if (m_bMovingTarget) {
       CTaskComplexGangFollower *pTaskGangFollower =
-          (CTaskComplexGangFollower *)pPed->GetPedIntelligence()
-              ->FindTaskByType(CTaskTypes::TASK_COMPLEX_GANG_FOLLOWER);
+          AsTask<CTaskComplexGangFollower>(
+              pPed->GetPedIntelligence()->FindTaskByType(
+                  CTaskTypes::TASK_COMPLEX_GANG_FOLLOWER));
       if (pTaskGangFollower) {
         CPed *pLeader = pTaskGangFollower->GetLeader();
         if (pLeader) {
@@ -2528,7 +2527,7 @@ CTask *CTaskComplexAvoidOtherPedWhileWandering::ControlSubTask(CPed *pPed) {
     }
     bool must_avoid = ComputeDetourTarget(*pPed);
     if (must_avoid) {
-      ((CTaskSimpleGoToPoint *)m_pSubTask)
+      AsTask<CTaskSimpleGoToPoint>(m_pSubTask)
           ->SetTarget(m_vDetourTarget, CTaskSimpleGoTo::ms_fTargetRadius,
                       false);
       return m_pSubTask;
@@ -2761,7 +2760,7 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed) {
     CEntity *pEntity = ppEntitiesInRange[i];
     i++;
     if (pEntity) {
-      CPed *pOtherPed = (CPed *)pEntity;
+      CPed *pOtherPed = static_cast<CPed *>(pEntity);
       if (g_surfaceInfos.IsPavement(
               pOtherPed->m_LastMaterialToHaveBeenStandingOn) &&
           pOtherPed->GetPedIntelligence()->GetTaskActive() &&
@@ -2815,7 +2814,7 @@ bool CTaskComplexWanderStandard::LookForGangMembers(CPed *pPed) {
     CEntity *pEntity = ppEntitiesInRange[i];
     i++;
     if (pEntity) {
-      CPed *pOtherPed = (CPed *)pEntity;
+      CPed *pOtherPed = static_cast<CPed *>(pEntity);
       CVector v1;
       v1.FromSubtract(vPedPos, vTargetPos);
       CVector v2;
@@ -2860,11 +2859,10 @@ bool CTaskComplexWanderStandard::WillChat(const CPed &ped,
 void CTaskComplexWanderStandard::SetNextMinScanTime(CPed *pPed) {
   CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
   if (pTaskActive && pTaskActive->GetTaskType() == GetTaskType()) {
-    CTaskComplexWander *pTaskWander = (CTaskComplexWander *)pTaskActive;
+    CTaskComplexWander *pTaskWander = AsTask<CTaskComplexWander>(pTaskActive);
     if (pTaskWander->GetWanderType() == GetWanderType()) {
-      CTaskComplexWanderStandard *p =
-          (CTaskComplexWanderStandard *)pPed->GetPedIntelligence()
-              ->GetTaskActive();
+      CTaskComplexWanderStandard *p = AsTask<CTaskComplexWanderStandard>(
+          pPed->GetPedIntelligence()->GetTaskActive());
       p->m_iMinNextScanTime =
           CTimer::GetTimeInMilliseconds() + ms_iScanFreeTime;
     }
@@ -2880,7 +2878,7 @@ bool CTaskComplexWanderStandard::LookForSexyCars(CPed *pPed) {
     CEntity *pEntity = ppEntitiesInRange[i];
     i++;
     if (pEntity && pEntity != pPed->m_pMyVehicle) {
-      CVehicle *pVehicle = (CVehicle *)pEntity;
+      CVehicle *pVehicle = static_cast<CVehicle *>(pEntity);
       // an expensive car in good shape
       if (pVehicle->pHandling->nMonetaryValue > WANDER_SEXY_CAR_MIN_VALUE &&
           pVehicle->m_nHealth > WANDER_SEXY_CAR_MIN_HEALTH) {
@@ -2918,13 +2916,13 @@ bool CTaskComplexWanderCop::ShouldPursuePlayer(CPed *pPed) const {
   return FindPlayerWanted()->m_WantedLevel > 0 &&
          !(m_pSubTask && m_pSubTask->GetTaskType() ==
                              CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT) &&
-         FindPlayerWanted()->CanCopJoinPursuit((CCopPed *)pPed);
+         FindPlayerWanted()->CanCopJoinPursuit(AsCopPed(pPed));
 }
 
 CTask *CTaskComplexWanderCop::CreateFirstSubTask(CPed *pPed) {
   if (pPed->GetPedType() != PEDTYPE_COP)
     return CTaskComplexWander::CreateFirstSubTask(pPed);
-  else if (((CCopPed *)pPed)->m_bRoadBlockCop)
+  else if (AsCopPed(pPed)->m_bRoadBlockCop)
     return new CTaskSimpleStandStill(WANDER_COP_ROADBLOCK_STAND_TIME, true,
                                      false, 8.0f);
   else if (ShouldPursuePlayer(pPed))
@@ -2938,7 +2936,7 @@ CTask *CTaskComplexWanderCop::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexWanderCop::CreateNextSubTask(CPed *pPed) {
   if (pPed->GetPedType() != PEDTYPE_COP)
     return CTaskComplexWander::CreateNextSubTask(pPed);
-  if (((CCopPed *)pPed)->m_bRoadBlockCop)
+  if (AsCopPed(pPed)->m_bRoadBlockCop)
     return nullptr;
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_POLICE_PURSUIT) {
     m_pursuitWaitTimer.Set(CTimer::GetTimeInMilliseconds(),
@@ -3000,7 +2998,7 @@ bool CTaskComplexWanderCop::LookForCriminals(CPed *pPed) {
     CEntity *pEntity = ppEntitiesInRange[i];
     i++;
     if (pEntity) {
-      CPed *pOtherPed = (CPed *)pEntity;
+      CPed *pOtherPed = static_cast<CPed *>(pEntity);
       // the last ped chased is skipped only if it's a criminal: a gang member
       // can be chased again
       if ((CPedType::IsGangType(pOtherPed->GetPedType()) ||
@@ -3059,7 +3057,7 @@ void CTaskComplexWanderCriminal::LookForCarsToSteal(CPed *pPed) {
     CEntity *pEntity = ppEntitiesInRange[i];
     i++;
     if (pEntity) {
-      CVehicle *pVehicle = (CVehicle *)pEntity;
+      CVehicle *pVehicle = static_cast<CVehicle *>(pEntity);
       if (CCarEnterExit::IsVehicleStealable(*pVehicle, *pPed)) {
         CVector vDiff;
         vDiff.FromSubtract(pPed->GetPosition(), pVehicle->GetPosition());
@@ -3107,13 +3105,13 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed) {
     // no punters while a cop is about
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
       pEntity = pPedAI->GetNearbyPeds()[i];
-      pNearbyPed = (CPed *)pEntity;
+      pNearbyPed = static_cast<CPed *>(pEntity);
       if (pNearbyPed && pNearbyPed->GetPedType() == PEDTYPE_COP)
         return;
     }
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
       pEntity = pPedAI->GetNearbyPeds()[i];
-      pNearbyPed = (CPed *)pEntity;
+      pNearbyPed = static_cast<CPed *>(pEntity);
       if (pNearbyPed && pNearbyPed->GetPlayerData() &&
           pNearbyPed->m_pMyVehicle &&
           pNearbyPed->GetPlayerData()->m_pLastProstituteShagged != pPed) {
@@ -3210,12 +3208,12 @@ CTaskComplexGoToPointAnyMeans::CTaskComplexGoToPointAnyMeans(
       m_fTargetRadius(fTargetRadius), m_pTargetVehicle(pTargetVehicle),
       m_iDesiredCarModel(iDesiredCarModel) {
   if (m_pTargetVehicle)
-    REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+    REGREF(m_pTargetVehicle, &m_pTargetVehicle);
 }
 
 CTaskComplexGoToPointAnyMeans::~CTaskComplexGoToPointAnyMeans() {
   if (m_pTargetVehicle)
-    CLEAN_UP_REFERENCE(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+    CLEAN_UP_REFERENCE(m_pTargetVehicle, &m_pTargetVehicle);
 }
 
 CTask *CTaskComplexGoToPointAnyMeans::CreateNextSubTask(CPed *pPed) {
@@ -3299,7 +3297,7 @@ CTask *CTaskComplexGoToPointAnyMeans::ControlSubTask(CPed *pPed) {
           m_pTargetVehicle = pNearestVehicle;
           pReturnTask =
               CreateSubTask(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER, pPed);
-          REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+          REGREF(m_pTargetVehicle, &m_pTargetVehicle);
         }
       }
     }
@@ -3384,12 +3382,12 @@ CTask *CTaskComplexTurnToFaceEntityOrCoord::ControlSubTask(CPed *pPed) {
   if (m_bFacingEntity) {
     if (m_pEntity) {
       const float fTargetHeading = ComputeTargetHeading(pPed);
-      ((CTaskSimpleAchieveHeading *)m_pSubTask)
+      AsTask<CTaskSimpleAchieveHeading>(m_pSubTask)
           ->SetHeading(fTargetHeading, m_fHeadingChangeRateFrac,
                        m_fHeadingTolerance, false);
     } else {
       // the entity is gone: stop turning
-      ((CTaskSimpleAchieveHeading *)m_pSubTask)
+      AsTask<CTaskSimpleAchieveHeading>(m_pSubTask)
           ->SetHeading(pPed->GetCurrentHeading(), m_fHeadingChangeRateFrac,
                        m_fHeadingTolerance, false);
     }
@@ -3657,7 +3655,7 @@ CTaskComplexGotoDoorAndOpen::CTaskComplexGotoDoorAndOpen(CObject *pDoor)
     : m_pDoor(pDoor), m_bDoor(true), m_bOpenedDoor(false),
       m_bDoorWasLocked(false), m_bPlayerControlDisabled(false) {
   if (m_pDoor)
-    REGREF(m_pDoor, (CEntity **)&m_pDoor);
+    REGREF(m_pDoor, &m_pDoor);
 }
 
 // the door offsets, in .data rather than folded into literals: static, as no
@@ -3673,7 +3671,7 @@ CTaskComplexGotoDoorAndOpen::CTaskComplexGotoDoorAndOpen(const CVector &target1,
       m_bOpenedDoor(false), m_bPlayerControlDisabled(false) {}
 
 CTaskComplexGotoDoorAndOpen::~CTaskComplexGotoDoorAndOpen() {
-  TIDYREF(m_pDoor, (CEntity **)&m_pDoor);
+  TIDYREF(m_pDoor, &m_pDoor);
   // PC gives the player's controls back here, which Android doesn't
   if (m_bPlayerControlDisabled)
     CPad::GetPad(0)->EnableControlsPedCode();
@@ -3726,12 +3724,11 @@ CTask *CTaskComplexGotoDoorAndOpen::CreateFirstSubTask(CPed *pPed) {
       m_pDoor->m_nPhysicalFlags.bInfiniteMass = false;
     }
 
-    CAnimBlendAssociation *pSprint = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_RUNFAST);
+    CAnimBlendAssociation *pSprint =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_STD_RUNFAST);
     if (pSprint)
-      CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                   pPed->m_motionAnimGroup, ANIM_STD_WALK,
-                                   1000.0f);
+      CAnimManager::BlendAnimation(pPed->GetRwClump(), pPed->m_motionAnimGroup,
+                                   ANIM_STD_WALK, 1000.0f);
 
     CTask *p = new CTaskSimpleGoToPoint(PEDMOVE_WALK, m_target1,
                                         GOTO_DOOR_TARGET1_RADIUS, false, false);
@@ -3796,7 +3793,7 @@ CTask *CTaskComplexUseEntryExit::CreateNextSubTask(CPed *pPed) {
     CEntity *pDoor =
         CEntryExitManager::FindNearestDoor(*m_pEE, ENTRYEXIT_DOOR_RANGE);
     if (pDoor)
-      return new CTaskComplexGotoDoorAndOpen((CObject *)pDoor);
+      return new CTaskComplexGotoDoorAndOpen(static_cast<CObject *>(pDoor));
     UseEntryExit(pPed);
   } else {
     UseEntryExit(pPed);
@@ -3935,7 +3932,7 @@ CTaskComplexInvestigateDisturbance::CTaskComplexInvestigateDisturbance(
 }
 
 CTaskComplexInvestigateDisturbance::~CTaskComplexInvestigateDisturbance() {
-  TIDYREF(m_pSourceEntity, (CEntity **)&m_pSourceEntity);
+  TIDYREF(m_pSourceEntity, &m_pSourceEntity);
 }
 
 bool CTaskComplexInvestigateDisturbance::MakeAbortable(CPed *pPed,
@@ -3978,8 +3975,8 @@ CTask *CTaskComplexInvestigateDisturbance::CreateNextSubTask(CPed *pPed) {
               ms_fFollowNodeThresholdHeightChange,
           true, true);
       CEntitySeekPosCalculatorFixedPos seekPosCalculator(m_vTargetPos);
-      ((TTaskComplexSeekEntityFixedPos *)p)
-          ->SetEntitySeekPosCalculator(seekPosCalculator);
+      AsTask<TTaskComplexSeekEntityFixedPos>(p)->SetEntitySeekPosCalculator(
+          seekPosCalculator);
     } else {
       p = new CTaskComplexGoToPointAndStandStill(
           PEDMOVE_WALK, m_vTargetPos,
@@ -4023,7 +4020,7 @@ CTask *CTaskComplexInvestigateDisturbance::CreateFirstSubTask(CPed *pPed) {
   if (DotProduct(vecToTarget, pPed->GetMatrix().GetForward()) <
       INVESTIGATE_LOOK_AT_MAX_DOT)
     g_ikChainMan.LookAt("TaskInvDisturb", pPed, nullptr, GOTO_IK_LOOK_TIME, -1,
-                        (RwV3d *)&m_vTargetPos, false, LOOK_AT_DEFAULT_SPEED,
+                        &m_vTargetPos, false, LOOK_AT_DEFAULT_SPEED,
                         LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
                         false);
   else
@@ -4053,7 +4050,7 @@ CTask *CTaskComplexFollowNodeRouteShooting::CreateNextSubTask(CPed *pPed) {
   if (!pNextSubTask) {
     CTask *p = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
     if (p && p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN) {
-      CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+      CTaskSimpleUseGun *pTaskUseGun = AsTask<CTaskSimpleUseGun>(p);
       pTaskUseGun->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr);
     }
   }
@@ -4081,7 +4078,7 @@ CTask *CTaskComplexFollowNodeRouteShooting::ControlSubTask(CPed *pPed) {
         }
       }
     } else if (p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN) {
-      CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+      CTaskSimpleUseGun *pTaskUseGun = AsTask<CTaskSimpleUseGun>(p);
       if (m_gunTimer.IsOutOfTime()) {
         if (pTaskUseGun->GetCurrentCommand() == GCOMMAND_FIREBURST) {
           m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), ms_iShootRecoverTime);

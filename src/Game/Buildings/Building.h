@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Core/Entity.h"
 #include "../Core/dma.h"
 #include <stddef.h>
@@ -26,3 +28,16 @@ public:
 // Building.cpp's: whether a building pointer points at a live building in its
 // pool
 bool IsBuildingPointerValid(CBuilding *pBuilding);
+
+// The entity as the building its type says it is (#6074), for the cast after
+// a test of GetIsTypeBuilding(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CBuilding *) cast at each use)
+inline CBuilding *AsBuilding(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeBuilding());
+  return static_cast<CBuilding *>(p);
+}
+inline const CBuilding *AsBuilding(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeBuilding());
+  return static_cast<const CBuilding *>(p);
+}

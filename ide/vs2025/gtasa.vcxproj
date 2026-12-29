@@ -790,6 +790,7 @@
     <ClInclude Include="..\..\src\Game\Core\SurfaceTable.h" />
     <ClInclude Include="..\..\src\Game\Core\TimeCycle.h" />
     <ClInclude Include="..\..\src\Game\Core\Timer.h" />
+    <ClInclude Include="..\..\src\Game\Core\TypeCheck.h" />
     <ClInclude Include="..\..\src\Game\Core\Screenshot.h" />
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2Assets.h" />

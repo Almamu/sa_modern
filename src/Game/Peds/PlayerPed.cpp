@@ -259,7 +259,7 @@ void CPlayerPed::SetInitialState(bool bReplay) {
     GetPlayerData()->SetInitialState();
 }
 
-CPad *CPlayerPed::GetPadFromPlayer() {
+CPad *CPlayerPed::GetPadFromPlayer() const {
   if (m_nPedType == PEDTYPE_PLAYER1)
     return CPad::GetPad(0);
   if (m_nPedType == PEDTYPE_PLAYER2)
