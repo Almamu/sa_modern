@@ -745,15 +745,15 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
         D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
     return;
   // a 565 target's alpha stays as it is (GL_RGB's: its view reads 1)
-  const bool rgb = texture->isTarget && texture->GetTarget()->GetColorType() ==
-                                            TCT_RGB_565;
+  const bool rgb =
+      texture->isTarget && texture->GetTarget()->GetColorType() == TCT_RGB_565;
   static ID3D12PipelineState *pipelines[2];
   static bool tried[2];
   if (!tried[rgb]) {
     tried[rgb] = true;
-    pipelines[rgb] = d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
-                                          DXGI_FORMAT_R8G8B8A8_UNORM,
-                                          rgb ? 0x7 : 0xf);
+    pipelines[rgb] =
+        d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
+                             DXGI_FORMAT_R8G8B8A8_UNORM, rgb ? 0x7 : 0xf);
     if (!pipelines[rgb])
       PortLogWarn("renderer: Direct3D 12: no copy shaders: the camera's "
                   "copies of the back buffer are left out\n");
@@ -799,8 +799,8 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
     corners.uv[i][1] = v / backHeight;
     corners.uv[i][2] = corners.uv[i][3] = 0.0f;
   }
-  D12Slice slice = d12::Allocate(sizeof(corners),
-                                 D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+  D12Slice slice = d12::Allocate(
+      sizeof(corners), D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
   memcpy(slice.mapped, &corners, sizeof(corners));
   d12::Transition(*back, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
   d12::Transition(image, D3D12_RESOURCE_STATE_RENDER_TARGET);
