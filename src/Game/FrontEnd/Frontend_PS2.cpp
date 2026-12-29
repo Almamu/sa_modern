@@ -226,15 +226,36 @@ static const int8 PS2SubPages[] = {
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as
 // the Display page's were, then Restore Defaults and Back below them (PC's are
 // 30 apart from 127, with Back at 360, where the PS2's tabs are). Restore
-// Defaults' question is PC's
+// Defaults' question is PC's. (fix, #6026) A page whose rows would reach the
+// tabs (RenderHeadingOptionsMenu's first row at 383) has them closer together,
+// so its last row ends at PS2_PAGE_LAST_ROW_Y: with 25 apart, Graphics' nine
+// rows put Back at 370, drawn over the tabs
+#define PS2_PAGE_FIRST_ROW_Y 130 // the first row's
+#define PS2_PAGE_ROW_SPACING 25  // between two rows
+#define PS2_PAGE_GAP 15          // above Restore Defaults and Back
+#define PS2_PAGE_LAST_ROW_Y 358  // the last row's, at most: clear of the tabs
 static void PS2Respace(int8 Screen) {
   sMenuEntry *pEntries = aScreensPS2[Screen].m_aEntries;
-  int16 y = 130;
-  bool8 bGap = false;
   if (pEntries[0].m_nAction == MENU_SUBTITLE)
     return; // a Restore Defaults question: PC's places
-  for (Int32 i = 0;
-       i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++) {
+  Int32 count = 0;
+  bool8 bHasCentred = false;
+  while (count < NUM_MENU_ENTRIES &&
+         pEntries[count].m_nAction != MENUOPT_NONE) {
+    if (pEntries[count].m_nAlign != MENU_ALIGN_LEFT)
+      bHasCentred = true;
+    count++;
+  }
+  if (count == 0)
+    return;
+  const Int32 gap = bHasCentred ? PS2_PAGE_GAP : 0;
+  Int32 spacing = PS2_PAGE_ROW_SPACING;
+  if (count > 1 &&
+      PS2_PAGE_FIRST_ROW_Y + (count - 1) * spacing + gap > PS2_PAGE_LAST_ROW_Y)
+    spacing = (PS2_PAGE_LAST_ROW_Y - PS2_PAGE_FIRST_ROW_Y - gap) / (count - 1);
+  int16 y = PS2_PAGE_FIRST_ROW_Y;
+  bool8 bGap = false;
+  for (Int32 i = 0; i < count; i++) {
     // the page's own rows (left-aligned, Language's jump among them), then the
     // centred Back (and Restore Defaults where a page has one: not Screen and
     // Graphics since #5817)
@@ -243,12 +264,12 @@ static void PS2Respace(int8 Screen) {
       pEntries[i].m_nY = y;
     } else {
       if (!bGap)
-        y += 15;
+        y += gap;
       bGap = true;
       pEntries[i].m_nX = 320;
       pEntries[i].m_nY = y;
     }
-    y += 25;
+    y += spacing;
   }
 }
 
