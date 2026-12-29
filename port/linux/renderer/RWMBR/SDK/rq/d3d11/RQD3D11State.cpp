@@ -432,11 +432,9 @@ bool PrepareDraw(D11Shader *shader, const DXGI_FORMAT *formats,
   }
   // the shader's uniforms (copied into the frame's ring when they've changed)
   if (!shader->block.empty()) {
-    if (shader->blockDirty || shader->blockFrame != FrameSerial() ||
-        !shader->blockSlice.buffer) {
+    if (shader->blockDirty || !SliceCurrent(shader->blockSlice)) {
       shader->blockSlice =
           Constants(D11Data(shader->block), (UINT)shader->block.size());
-      shader->blockFrame = FrameSerial();
       shader->blockDirty = false;
     }
     if (shader->blockSlice.buffer != boundBlock ||

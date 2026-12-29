@@ -77,6 +77,7 @@ struct Ring {
       }
       at = 0;
       map = D3D11_MAP_WRITE_DISCARD;
+      ringGeneration++;
     }
     D3D11_MAPPED_SUBRESOURCE mapped;
     if (FAILED(context->Map(buffer, 0, map, 0, &mapped)))
@@ -86,11 +87,14 @@ struct Ring {
     head = at + bytes;
     slice.buffer = buffer;
     slice.offset = at;
+    slice.generation = ringGeneration;
     return slice;
   }
 };
 
 Ring geometry, constants;
+// the rings' discards so far (D11Slice's generation)
+unsigned ringGeneration = 1;
 
 // a texture of the back buffer's set: its colour (sampled, copied and read),
 // its multisampled image (drawn into when PC's Antialiasing has samples, then
@@ -492,6 +496,10 @@ D11Slice Constants(const void *data, UINT size) {
     data = D11Data(padded);
   }
   return constants.Write(data, bytes, 256);
+}
+
+bool SliceCurrent(const D11Slice &slice) {
+  return slice.buffer && slice.generation == ringGeneration;
 }
 
 ID3D11Texture2D *BackColor() { return back.color; }
