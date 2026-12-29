@@ -78,6 +78,7 @@
 #include "../Renderer/HierarchyIds.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/RealTimeShadow.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/specialfx.h"
@@ -3684,10 +3685,14 @@ void CPed::PreRenderAfterTest() {
         enteringCar = true;
     }
 
+    // #6025: Visual FX decides at Shadow Quality Medium (Original), as on PC;
+    // below it the ped has its blob (Low) or nothing (Disabled,
+    // StoreShadowForPedObject)
     bool8 shouldUseRealTimeShadow =
-        g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
-        (g_fx.GetFxQuality() == FX_QUALITY_HIGH &&
-         GetPedType() == PEDTYPE_PLAYER1);
+        ShadowsFollowVisualFx() &&
+        (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
+         (g_fx.GetFxQuality() == FX_QUALITY_HIGH &&
+          GetPedType() == PEDTYPE_PLAYER1));
     bool8 realTimeShadowFailed = false;
 
     if (shouldUseRealTimeShadow) {

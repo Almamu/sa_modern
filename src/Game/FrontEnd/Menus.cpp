@@ -380,7 +380,8 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // resolution; Back 30 lower for it. Since #5824 the first row leads to the
     // Draw Distance page (FED_DDP), which has
     // PC's Draw Distance slider (this row before) and the spawn distances (the
-    // user's layout, 2026-12-23)
+    // user's layout, 2026-12-23). Shadow Quality (#6025) is under Visual FX
+    // Quality, which decided the shadows on PC; Back 30 lower again for it
     {"FED_GFX",
      SCR_DISPLAY,
      1,
@@ -389,6 +390,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           MENU_ALIGN_LEFT},
          {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0,
           MENU_ALIGN_LEFT},
+         // Shadow Quality (#6025): the shadows of things, apart from Visual FX
+         {MENUOPT_SHADOW_QUALITY, "FED_SHQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
+          0, MENU_ALIGN_LEFT},
          {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
           0, MENU_ALIGN_LEFT},
          {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
@@ -404,7 +408,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          // Vector Map and Icons (#5977): the radar map and the icons from SVG
          {MENUOPT_ONOFF_VECTOR_ART, "FED_VEC", TI_OPTION, SCR_DISPLAY_ADVANCED,
           0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360,
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 390,
           MENU_ALIGN_CENTRE},
      }},
     // 28

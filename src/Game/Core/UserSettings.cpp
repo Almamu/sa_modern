@@ -356,6 +356,9 @@ const UserSettingsKey UserSettingsKeys[] = {
      "bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
     {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
+    {"Display", "ShadowQuality",
+     "Display > Graphics' Shadow Quality: 0 disabled, 1 low (blobs), 2 medium "
+     "(the original, the default: as Visual FX Quality decides)"},
     {"Display", "Antialiasing",
      "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics "
      "card has them"},
@@ -1396,6 +1399,8 @@ const NamedKey NamedKeys[] = {
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
+    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 2,
+     "2"}, // #6025
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,

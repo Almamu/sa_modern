@@ -35,6 +35,7 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Maths/Maths.h"
 #include "../Maths/Rect.h"
 #include "../Peds/PlayerPed.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
@@ -1328,6 +1329,20 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_ONOFF_PS2_VISUALS: // Display > Graphics' PS2 Visuals row
                                       // (#5791)
         pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
+        break;
+      case MENUOPT_SHADOW_QUALITY: // Display > Graphics' Shadow Quality row
+                                   // (#6025): Medium is PC's, said so
+        switch (GetShadowQuality()) {
+        case SHADOW_QUALITY_DISABLED:
+          pExtraString = TheText.Get("FED_SHD");
+          break;
+        case SHADOW_QUALITY_LOW:
+          pExtraString = TheText.Get("FED_FXL");
+          break;
+        default:
+          pExtraString = TheText.Get("FED_SHO");
+          break;
+        }
         break;
       case MENUOPT_ONOFF_VECTOR_ART: // Display > Graphics' Vector Map and
                                      // Icons row (#5977)

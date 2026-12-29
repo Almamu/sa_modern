@@ -32,6 +32,7 @@
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/Coronas.h"
 #include "../Renderer/CustomRoadsignMgr.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/fluff.h"
@@ -775,7 +776,9 @@ void CEntity::PreRender() {
                                                255, PointLeft, PointRight);
         }
       } else if (m_nModelIndex == MI_BEACHBALL) {
-        if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f) {
+        // #6025: not at Shadow Quality Disabled
+        if (AreObjectShadowsEnabled() &&
+            (TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f) {
           CVector Temp = GetPosition();
           CShadows::StoreShadowToBeRendered(
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
@@ -788,7 +791,9 @@ void CEntity::PreRender() {
                  m_nModelIndex == MI_CRANE_MAGNET ||
                  m_nModelIndex == MI_MINI_MAGNET ||
                  m_nModelIndex == MI_CRANE_HARNESS) {
-        if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f) {
+        // #6025: not at Shadow Quality Disabled
+        if (AreObjectShadowsEnabled() &&
+            (TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f) {
           CVector Temp = GetPosition();
           CShadows::StoreShadowToBeRendered(
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f,

@@ -33,6 +33,7 @@
 #include "../Peds/population.h"
 #include "../Pipes/PC_PlantsMgr.h"
 #include "../Renderer/PostEffects.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
@@ -1053,6 +1054,33 @@ void SetVectorArt(bool8 on) {
     CVectorArt::Shutdown(); // the worker stopped, the rasters freed
 }
 
+// Display > Graphics' "Shadow Quality" row (#6025, ShadowQuality.h): not PC's.
+// Kept in sa.ini ([Display] ShadowQuality), 0 Disabled, 1 Low, 2 Medium
+// (Original), PC's and the default; a sa.ini without it (or with a value out
+// of range, UserSettings.cpp) gets "2" written. Read where each shadow is
+// stored, so a change shows at once
+static int8 ChosenShadowQuality = -1; // sa.ini's, read once
+
+int GetShadowQuality() {
+  if (ChosenShadowQuality < 0) {
+    int32 value;
+    ChosenShadowQuality = SHADOW_QUALITY_MEDIUM;
+    if (!ReadRegistryNumber("ShadowQuality", &value))
+      WriteRegistryString("ShadowQuality", "2");
+    else if (value >= SHADOW_QUALITY_DISABLED && value < NUM_SHADOW_QUALITIES)
+      ChosenShadowQuality = (int8)value;
+  }
+  return ChosenShadowQuality;
+}
+
+// the row's change, and Graphics' defaults (Medium)
+void SetShadowQuality(int quality) {
+  char text[4];
+  ChosenShadowQuality = (int8)quality;
+  snprintf(text, sizeof(text), "%d", quality);
+  WriteRegistryString("ShadowQuality", text);
+}
+
 // Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the
 // default: the HUD in the 4:3 box in the middle, #5554) or Widescreen (1: each
 // element at the screen's own edge, at its 4:3 shape), and HUD Scale, 50% to
@@ -1389,6 +1417,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     break;
   case SCR_DISPLAY_ADVANCED:
     g_fx.SetFxQuality(FX_QUALITY_HIGH);
+    SetShadowQuality(SHADOW_QUALITY_MEDIUM); // #6025: PC's
     m_PrefsLOD = LOD_DEFAULT;
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     m_PrefsMipMap = true;
@@ -1756,6 +1785,12 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     else if (g_fx.GetFxQuality() == FX_QUALITY_LOW)
       g_fx.SetFxQuality(FX_QUALITY_MEDIUM);
     SaveSettings();
+    break;
+  case MENUOPT_SHADOW_QUALITY: // #6025: the next one, or the one before,
+                               // wrapping as Visual FX Quality's
+    SetShadowQuality(
+        (GetShadowQuality() + (LeftRight < 0 ? -1 : 1) + NUM_SHADOW_QUALITIES) %
+        NUM_SHADOW_QUALITIES);
     break;
   case MENUOPT_PLAY_MODE:
     m_PrefsPlayMode += LeftRight;
