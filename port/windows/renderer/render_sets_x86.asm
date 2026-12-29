@@ -105,6 +105,9 @@ EXTERN ?pluginSpecMatDestructorCB@d3d9_CCustomCarEnvMapPipeline@@CAPAXPAXHH@Z:PR
 EXTERN ?pluginSpecMatStreamGetSizeCB@d3d9_CCustomCarEnvMapPipeline@@CAHPBXHH@Z:PROC
 EXTERN ?pluginSpecMatStreamReadCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z:PROC
 EXTERN ?pluginSpecMatStreamWriteCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z:PROC
+EXTERN _d3d9_PortInstancesClear:PROC
+EXTERN _d3d9_PortInstancesSet:PROC
+EXTERN _d3d9_PortInstancingSupported:PROC
 EXTERN _d3d9_PortRasterAlphaOpaque:PROC
 EXTERN _d3d9_PortRenderScaleBeginScene:PROC
 EXTERN _d3d9_PortRenderScaleEndScene:PROC
@@ -256,6 +259,9 @@ EXTERN ?pluginSpecMatDestructorCB@mbr_CCustomCarEnvMapPipeline@@CAPAXPAXHH@Z:PRO
 EXTERN ?pluginSpecMatStreamGetSizeCB@mbr_CCustomCarEnvMapPipeline@@CAHPBXHH@Z:PROC
 EXTERN ?pluginSpecMatStreamReadCB@mbr_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z:PROC
 EXTERN ?pluginSpecMatStreamWriteCB@mbr_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z:PROC
+EXTERN _mbr_PortInstancesClear:PROC
+EXTERN _mbr_PortInstancesSet:PROC
+EXTERN _mbr_PortInstancingSupported:PROC
 EXTERN _mbr_PortRasterAlphaOpaque:PROC
 EXTERN _mbr_PortRenderScaleBeginScene:PROC
 EXTERN _mbr_PortRenderScaleEndScene:PROC
@@ -407,6 +413,9 @@ PUBLIC ?pluginSpecMatDestructorCB@CCustomCarEnvMapPipeline@@CAPAXPAXHH@Z
 PUBLIC ?pluginSpecMatStreamGetSizeCB@CCustomCarEnvMapPipeline@@CAHPBXHH@Z
 PUBLIC ?pluginSpecMatStreamReadCB@CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z
 PUBLIC ?pluginSpecMatStreamWriteCB@CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z
+PUBLIC _PortInstancesClear
+PUBLIC _PortInstancesSet
+PUBLIC _PortInstancingSupported
 PUBLIC _PortRasterAlphaOpaque
 PUBLIC _PortRenderScaleBeginScene
 PUBLIC _PortRenderScaleEndScene
@@ -565,6 +574,9 @@ _PortRenderSetSlots LABEL dword
 	dd ?pluginSpecMatStreamGetSizeCB@d3d9_CCustomCarEnvMapPipeline@@CAHPBXHH@Z
 	dd ?pluginSpecMatStreamReadCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z
 	dd ?pluginSpecMatStreamWriteCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z
+	dd _d3d9_PortInstancesClear
+	dd _d3d9_PortInstancesSet
+	dd _d3d9_PortInstancingSupported
 	dd _d3d9_PortRasterAlphaOpaque
 	dd _d3d9_PortRenderScaleBeginScene
 	dd _d3d9_PortRenderScaleEndScene
@@ -720,6 +732,9 @@ _PortRenderSet_d3d9 LABEL dword
 	dd ?pluginSpecMatStreamGetSizeCB@d3d9_CCustomCarEnvMapPipeline@@CAHPBXHH@Z
 	dd ?pluginSpecMatStreamReadCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z
 	dd ?pluginSpecMatStreamWriteCB@d3d9_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z
+	dd _d3d9_PortInstancesClear
+	dd _d3d9_PortInstancesSet
+	dd _d3d9_PortInstancingSupported
 	dd _d3d9_PortRasterAlphaOpaque
 	dd _d3d9_PortRenderScaleBeginScene
 	dd _d3d9_PortRenderScaleEndScene
@@ -873,6 +888,9 @@ _PortRenderSet_mbr LABEL dword
 	dd ?pluginSpecMatStreamGetSizeCB@mbr_CCustomCarEnvMapPipeline@@CAHPBXHH@Z
 	dd ?pluginSpecMatStreamReadCB@mbr_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPAXHH@Z
 	dd ?pluginSpecMatStreamWriteCB@mbr_CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z
+	dd _mbr_PortInstancesClear
+	dd _mbr_PortInstancesSet
+	dd _mbr_PortInstancingSupported
 	dd _mbr_PortRasterAlphaOpaque
 	dd _mbr_PortRenderScaleBeginScene
 	dd _mbr_PortRenderScaleEndScene
@@ -1327,208 +1345,220 @@ ALIGN 16
 	jmp dword ptr [_PortRenderSetSlots + 396]
 ?pluginSpecMatStreamWriteCB@CCustomCarEnvMapPipeline@@CAPAURwStream@@PAU2@HPBXHH@Z ENDP
 ALIGN 16
-_PortRasterAlphaOpaque PROC
+_PortInstancesClear PROC
 	jmp dword ptr [_PortRenderSetSlots + 400]
+_PortInstancesClear ENDP
+ALIGN 16
+_PortInstancesSet PROC
+	jmp dword ptr [_PortRenderSetSlots + 404]
+_PortInstancesSet ENDP
+ALIGN 16
+_PortInstancingSupported PROC
+	jmp dword ptr [_PortRenderSetSlots + 408]
+_PortInstancingSupported ENDP
+ALIGN 16
+_PortRasterAlphaOpaque PROC
+	jmp dword ptr [_PortRenderSetSlots + 412]
 _PortRasterAlphaOpaque ENDP
 ALIGN 16
 _PortRenderScaleBeginScene PROC
-	jmp dword ptr [_PortRenderSetSlots + 404]
+	jmp dword ptr [_PortRenderSetSlots + 416]
 _PortRenderScaleBeginScene ENDP
 ALIGN 16
 _PortRenderScaleEndScene PROC
-	jmp dword ptr [_PortRenderSetSlots + 408]
+	jmp dword ptr [_PortRenderSetSlots + 420]
 _PortRenderScaleEndScene ENDP
 ALIGN 16
 _PortSetFaintAlphaPass PROC
-	jmp dword ptr [_PortRenderSetSlots + 412]
+	jmp dword ptr [_PortRenderSetSlots + 424]
 _PortSetFaintAlphaPass ENDP
 ALIGN 16
 _RpAnisotGetMaxSupportedMaxAnisotropy PROC
-	jmp dword ptr [_PortRenderSetSlots + 416]
+	jmp dword ptr [_PortRenderSetSlots + 428]
 _RpAnisotGetMaxSupportedMaxAnisotropy ENDP
 ALIGN 16
 _RpAnisotPluginAttach PROC
-	jmp dword ptr [_PortRenderSetSlots + 420]
+	jmp dword ptr [_PortRenderSetSlots + 432]
 _RpAnisotPluginAttach ENDP
 ALIGN 16
 _RpAnisotTextureGetMaxAnisotropy PROC
-	jmp dword ptr [_PortRenderSetSlots + 424]
+	jmp dword ptr [_PortRenderSetSlots + 436]
 _RpAnisotTextureGetMaxAnisotropy ENDP
 ALIGN 16
 _RpAnisotTextureSetMaxAnisotropy PROC
-	jmp dword ptr [_PortRenderSetSlots + 428]
+	jmp dword ptr [_PortRenderSetSlots + 440]
 _RpAnisotTextureSetMaxAnisotropy ENDP
 ALIGN 16
 _RwD3D9ChangeMultiSamplingLevels PROC
-	jmp dword ptr [_PortRenderSetSlots + 432]
+	jmp dword ptr [_PortRenderSetSlots + 444]
 _RwD3D9ChangeMultiSamplingLevels ENDP
 ALIGN 16
 _RwD3D9ChangeVideoMode PROC
-	jmp dword ptr [_PortRenderSetSlots + 436]
+	jmp dword ptr [_PortRenderSetSlots + 448]
 _RwD3D9ChangeVideoMode ENDP
 ALIGN 16
 _RwD3D9DeviceSupportsDXTTexture PROC
-	jmp dword ptr [_PortRenderSetSlots + 440]
+	jmp dword ptr [_PortRenderSetSlots + 452]
 _RwD3D9DeviceSupportsDXTTexture ENDP
 ALIGN 16
 _RwD3D9EngineGetMaxMultiSamplingLevels PROC
-	jmp dword ptr [_PortRenderSetSlots + 444]
+	jmp dword ptr [_PortRenderSetSlots + 456]
 _RwD3D9EngineGetMaxMultiSamplingLevels ENDP
 ALIGN 16
 _RwD3D9EngineSetMultiSamplingLevels PROC
-	jmp dword ptr [_PortRenderSetSlots + 448]
+	jmp dword ptr [_PortRenderSetSlots + 460]
 _RwD3D9EngineSetMultiSamplingLevels ENDP
 ALIGN 16
 _RwD3D9EngineSetRefreshRate PROC
-	jmp dword ptr [_PortRenderSetSlots + 452]
+	jmp dword ptr [_PortRenderSetSlots + 464]
 _RwD3D9EngineSetRefreshRate ENDP
 ALIGN 16
 _RwD3D9GetCurrentD3DDevice PROC
-	jmp dword ptr [_PortRenderSetSlots + 456]
+	jmp dword ptr [_PortRenderSetSlots + 468]
 _RwD3D9GetCurrentD3DDevice ENDP
 ALIGN 16
 _RwD3D9SetRenderState PROC
-	jmp dword ptr [_PortRenderSetSlots + 460]
+	jmp dword ptr [_PortRenderSetSlots + 472]
 _RwD3D9SetRenderState ENDP
 ALIGN 16
 _RwD3D9SetStencilClear PROC
-	jmp dword ptr [_PortRenderSetSlots + 464]
+	jmp dword ptr [_PortRenderSetSlots + 476]
 _RwD3D9SetStencilClear ENDP
 ALIGN 16
 _RxNodeDefinitionGetD3D9AtomicAllInOne PROC
-	jmp dword ptr [_PortRenderSetSlots + 468]
+	jmp dword ptr [_PortRenderSetSlots + 480]
 _RxNodeDefinitionGetD3D9AtomicAllInOne ENDP
 ALIGN 16
 _RxNodeDefinitionGetD3D9ImmInstance PROC
-	jmp dword ptr [_PortRenderSetSlots + 472]
+	jmp dword ptr [_PortRenderSetSlots + 484]
 _RxNodeDefinitionGetD3D9ImmInstance ENDP
 ALIGN 16
 _RxNodeDefinitionGetD3D9SubmitNoLight PROC
-	jmp dword ptr [_PortRenderSetSlots + 476]
+	jmp dword ptr [_PortRenderSetSlots + 488]
 _RxNodeDefinitionGetD3D9SubmitNoLight ENDP
 ALIGN 16
 _RxNodeDefinitionGetD3D9WorldSectorAllInOne PROC
-	jmp dword ptr [_PortRenderSetSlots + 480]
+	jmp dword ptr [_PortRenderSetSlots + 492]
 _RxNodeDefinitionGetD3D9WorldSectorAllInOne ENDP
 ALIGN 16
 __rpD3D9LightPluginAttach PROC
-	jmp dword ptr [_PortRenderSetSlots + 484]
+	jmp dword ptr [_PortRenderSetSlots + 496]
 __rpD3D9LightPluginAttach ENDP
 ALIGN 16
 __rpD3D9VertexShaderCacheOpen PROC
-	jmp dword ptr [_PortRenderSetSlots + 488]
+	jmp dword ptr [_PortRenderSetSlots + 500]
 __rpD3D9VertexShaderCacheOpen ENDP
 ALIGN 16
 __rpD3D9VertexShaderCachePurge PROC
-	jmp dword ptr [_PortRenderSetSlots + 492]
+	jmp dword ptr [_PortRenderSetSlots + 504]
 __rpD3D9VertexShaderCachePurge ENDP
 ALIGN 16
 __rpGeometryNativeRead PROC
-	jmp dword ptr [_PortRenderSetSlots + 496]
+	jmp dword ptr [_PortRenderSetSlots + 508]
 __rpGeometryNativeRead ENDP
 ALIGN 16
 __rpGeometryNativeSize PROC
-	jmp dword ptr [_PortRenderSetSlots + 500]
+	jmp dword ptr [_PortRenderSetSlots + 512]
 __rpGeometryNativeSize ENDP
 ALIGN 16
 __rpGeometryNativeWrite PROC
-	jmp dword ptr [_PortRenderSetSlots + 504]
+	jmp dword ptr [_PortRenderSetSlots + 516]
 __rpGeometryNativeWrite ENDP
 ALIGN 16
 __rpMatFXPipelineAtomicSetup PROC
-	jmp dword ptr [_PortRenderSetSlots + 508]
+	jmp dword ptr [_PortRenderSetSlots + 520]
 __rpMatFXPipelineAtomicSetup ENDP
 ALIGN 16
 __rpMatFXPipelineWorldSectorSetup PROC
-	jmp dword ptr [_PortRenderSetSlots + 512]
+	jmp dword ptr [_PortRenderSetSlots + 524]
 __rpMatFXPipelineWorldSectorSetup ENDP
 ALIGN 16
 __rpMatFXPipelinesCreate PROC
-	jmp dword ptr [_PortRenderSetSlots + 516]
+	jmp dword ptr [_PortRenderSetSlots + 528]
 __rpMatFXPipelinesCreate ENDP
 ALIGN 16
 __rpMatFXPipelinesDestroy PROC
-	jmp dword ptr [_PortRenderSetSlots + 520]
+	jmp dword ptr [_PortRenderSetSlots + 532]
 __rpMatFXPipelinesDestroy ENDP
 ALIGN 16
 __rpMatFXSetupBumpMapTexture PROC
-	jmp dword ptr [_PortRenderSetSlots + 524]
+	jmp dword ptr [_PortRenderSetSlots + 536]
 __rpMatFXSetupBumpMapTexture ENDP
 ALIGN 16
 __rpMatFXSetupDualRenderState PROC
-	jmp dword ptr [_PortRenderSetSlots + 528]
+	jmp dword ptr [_PortRenderSetSlots + 540]
 __rpMatFXSetupDualRenderState ENDP
 ALIGN 16
 __rpSkinD3D9CreatePlainPipe PROC
-	jmp dword ptr [_PortRenderSetSlots + 532]
+	jmp dword ptr [_PortRenderSetSlots + 544]
 __rpSkinD3D9CreatePlainPipe ENDP
 ALIGN 16
 __rpSkinDeinitialize PROC
-	jmp dword ptr [_PortRenderSetSlots + 536]
+	jmp dword ptr [_PortRenderSetSlots + 548]
 __rpSkinDeinitialize ENDP
 ALIGN 16
 __rpSkinGeometryNativeRead PROC
-	jmp dword ptr [_PortRenderSetSlots + 540]
+	jmp dword ptr [_PortRenderSetSlots + 552]
 __rpSkinGeometryNativeRead ENDP
 ALIGN 16
 __rpSkinGeometryNativeSize PROC
-	jmp dword ptr [_PortRenderSetSlots + 544]
+	jmp dword ptr [_PortRenderSetSlots + 556]
 __rpSkinGeometryNativeSize ENDP
 ALIGN 16
 __rpSkinGeometryNativeWrite PROC
-	jmp dword ptr [_PortRenderSetSlots + 548]
+	jmp dword ptr [_PortRenderSetSlots + 560]
 __rpSkinGeometryNativeWrite ENDP
 ALIGN 16
 __rpSkinInitialize PROC
-	jmp dword ptr [_PortRenderSetSlots + 552]
+	jmp dword ptr [_PortRenderSetSlots + 564]
 __rpSkinInitialize ENDP
 ALIGN 16
 __rpSkinPipelinesDestroy PROC
-	jmp dword ptr [_PortRenderSetSlots + 556]
+	jmp dword ptr [_PortRenderSetSlots + 568]
 __rpSkinPipelinesDestroy ENDP
 ALIGN 16
 __rpWorldSectorNativeRead PROC
-	jmp dword ptr [_PortRenderSetSlots + 560]
+	jmp dword ptr [_PortRenderSetSlots + 572]
 __rpWorldSectorNativeRead ENDP
 ALIGN 16
 __rpWorldSectorNativeSize PROC
-	jmp dword ptr [_PortRenderSetSlots + 564]
+	jmp dword ptr [_PortRenderSetSlots + 576]
 __rpWorldSectorNativeSize ENDP
 ALIGN 16
 __rpWorldSectorNativeWrite PROC
-	jmp dword ptr [_PortRenderSetSlots + 568]
+	jmp dword ptr [_PortRenderSetSlots + 580]
 __rpWorldSectorNativeWrite ENDP
 ALIGN 16
 __rwD3D9DeviceGetRestoreCallback PROC
-	jmp dword ptr [_PortRenderSetSlots + 572]
+	jmp dword ptr [_PortRenderSetSlots + 584]
 __rwD3D9DeviceGetRestoreCallback ENDP
 ALIGN 16
 __rwD3D9DeviceSetRestoreCallback PROC
-	jmp dword ptr [_PortRenderSetSlots + 576]
+	jmp dword ptr [_PortRenderSetSlots + 588]
 __rwD3D9DeviceSetRestoreCallback ENDP
 ALIGN 16
 __rwD3D9Im3DRenderClose PROC
-	jmp dword ptr [_PortRenderSetSlots + 580]
+	jmp dword ptr [_PortRenderSetSlots + 592]
 __rwD3D9Im3DRenderClose ENDP
 ALIGN 16
 __rwD3D9Im3DRenderOpen PROC
-	jmp dword ptr [_PortRenderSetSlots + 584]
+	jmp dword ptr [_PortRenderSetSlots + 596]
 __rwD3D9Im3DRenderOpen ENDP
 ALIGN 16
 __rwD3D9LightsClose PROC
-	jmp dword ptr [_PortRenderSetSlots + 588]
+	jmp dword ptr [_PortRenderSetSlots + 600]
 __rwD3D9LightsClose ENDP
 ALIGN 16
 __rwD3D9LightsOpen PROC
-	jmp dword ptr [_PortRenderSetSlots + 592]
+	jmp dword ptr [_PortRenderSetSlots + 604]
 __rwD3D9LightsOpen ENDP
 ALIGN 16
 __rwDeviceGetHandle PROC
-	jmp dword ptr [_PortRenderSetSlots + 596]
+	jmp dword ptr [_PortRenderSetSlots + 608]
 __rwDeviceGetHandle ENDP
 ALIGN 16
 __rwDeviceRegisterPlugin PROC
-	jmp dword ptr [_PortRenderSetSlots + 600]
+	jmp dword ptr [_PortRenderSetSlots + 612]
 __rwDeviceRegisterPlugin ENDP
 
 END

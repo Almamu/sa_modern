@@ -120,6 +120,12 @@ public:
   // #5988: PS2 Visuals' alpha test, the PS2's (real names unknown, new)
   static bool RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef);
   static bool IsDrawingPS2AlphaTest();
+  // perf1 (#6005), not PC's: RenderEverythingBarRoads' copies of a model drawn
+  // as instances (Renderer.cpp): the groups, an entity's draw, and whether
+  // CEntity::Render leaves out the atomic of a copy its group's first draws
+  static void GroupInstances();
+  static void RenderOneNonRoadOrInstances(int32 i);
+  static bool IsInstanceDrawn();
   static void RenderAtomicPS2Alpha(RpAtomic *pAtomic);
   static void RenderClumpOpaqueFirst(RpClump *pClump); // #5988, new
   static void RenderFadingInUnderwaterEntities();
