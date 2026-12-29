@@ -190,7 +190,7 @@ bool D11Shader::Build(const char *pCode, const char *vCode) {
 // sent when they've changed ----
 
 void D11Shader::SetVectorConstant(RQShaderVectorConstantID which,
-                                    const float *val, int numVals) {
+                                  const float *val, int numVals) {
   D11VectorBinding &binding = vBindings[which];
   if (binding.numVals != (unsigned)numVals ||
       memcmp(binding.value, val, numVals * sizeof(float)) != 0) {
@@ -202,7 +202,7 @@ void D11Shader::SetVectorConstant(RQShaderVectorConstantID which,
 }
 
 void D11Shader::SetMatrixConstant(RQShaderMatrixConstantID which,
-                                    const float *val) {
+                                  const float *val) {
   D11MatrixBinding &binding = mBindings[which];
   if (memcmp(binding.value, val, sizeof(binding.value)) != 0) {
     memcpy(binding.value, val, sizeof(binding.value));
@@ -335,9 +335,10 @@ void RQ_Command_rqBuildShader(char *&qData) {
   shad->flags = flags; // before Build: a function that can't be made names its
                        // shader's flags
   if (!shad->Build(p, v))
-    PortLogWarn("renderer: Direct3D 11: shader of flags 0x%x not built: its draws "
-                "are skipped\n",
-                flags);
+    PortLogWarn(
+        "renderer: Direct3D 11: shader of flags 0x%x not built: its draws "
+        "are skipped\n",
+        flags);
   free((void *)p);
   free((void *)v);
 }

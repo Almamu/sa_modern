@@ -111,11 +111,11 @@ DXGI_FORMAT AttributeFormat(const RQVertexAttributeDescription &attr,
       DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT,
       DXGI_FORMAT_R32G32B32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT};
   static const DXGI_FORMAT bytes[4] = {
-      DXGI_FORMAT_R8_SNORM, DXGI_FORMAT_R8G8_SNORM,
-      DXGI_FORMAT_R8G8B8A8_SNORM, DXGI_FORMAT_R8G8B8A8_SNORM};
+      DXGI_FORMAT_R8_SNORM, DXGI_FORMAT_R8G8_SNORM, DXGI_FORMAT_R8G8B8A8_SNORM,
+      DXGI_FORMAT_R8G8B8A8_SNORM};
   static const DXGI_FORMAT ubytes[4] = {
-      DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8G8_UNORM,
-      DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM};
+      DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM,
+      DXGI_FORMAT_R8G8B8A8_UNORM};
   static const DXGI_FORMAT shorts[4] = {
       DXGI_FORMAT_R16_SNORM, DXGI_FORMAT_R16G16_SNORM,
       DXGI_FORMAT_R16G16B16A16_SNORM, DXGI_FORMAT_R16G16B16A16_SNORM};
@@ -405,9 +405,9 @@ void RQ_Command_rqIndexBufferUpdate(char *&qData) {
     Widen(buff->Format(), dataPtr, size, buff->indices);
     D11Release(buff->buffer);
     if (!buff->indices.empty())
-      buff->buffer = MakeBuffer(D11Data(buff->indices),
-                                (unsigned)buff->indices.size() * 2,
-                                D3D11_BIND_INDEX_BUFFER);
+      buff->buffer =
+          MakeBuffer(D11Data(buff->indices), (unsigned)buff->indices.size() * 2,
+                     D3D11_BIND_INDEX_BUFFER);
   }
 }
 
@@ -512,9 +512,9 @@ void DrawIndexed(char *&qData, unsigned int instances) {
             widened);
       indices = D11Data(widened);
     } else
-      indices = (const unsigned short *)((const char *)D11IndexBuffer::
-                                             curCPUBuffer +
-                                         (off & ~(u_native)1));
+      indices =
+          (const unsigned short *)((const char *)D11IndexBuffer::curCPUBuffer +
+                                   (off & ~(u_native)1));
   } else
     return;
   unsigned drawCount = first;
@@ -605,8 +605,7 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
       return;
     D11Slice slice =
         d11::Geometry(D11Data(list), (UINT)list.size() * sizeof(unsigned));
-    if (!slice.buffer ||
-        !BindForDraw(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST))
+    if (!slice.buffer || !BindForDraw(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST))
       return;
     BindIndices(slice.buffer, DXGI_FORMAT_R32_UINT, slice.offset);
     d11::context->DrawIndexed((UINT)list.size(), 0, 0);

@@ -172,8 +172,7 @@ ID3D11BlendState *BlendState(bool multisampled) {
   // a 565 target's alpha stays 1, as GL_RGB's samples it (RQD3D11Texture.cpp
   // clears it so): draws don't write it
   unsigned mask = state.colorWriteMask;
-  if (d11::currentTarget &&
-      d11::currentTarget->GetColorType() == TCT_RGB_565)
+  if (d11::currentTarget && d11::currentTarget->GetColorType() == TCT_RGB_565)
     mask &= 7;
   Append(key, mask);
   const bool coverage = state.alphaToCoverage && multisampled;
@@ -338,10 +337,9 @@ ID3D11InputLayout *InputLayout(D11Shader *shader, const DXGI_FORMAT *formats,
       element.InstanceDataStepRate = 1;
     }
   ID3D11InputLayout *layout = nullptr;
-  if (count && FAILED(d11::device->CreateInputLayout(elements, count,
-                                                     shader->vertexCode,
-                                                     shader->vertexCodeSize,
-                                                     &layout)))
+  if (count &&
+      FAILED(d11::device->CreateInputLayout(elements, count, shader->vertexCode,
+                                            shader->vertexCodeSize, &layout)))
     PortLogWarn("renderer: Direct3D 11: no input layout for shader flags "
                 "0x%08x\n",
                 shader->flags);

@@ -454,7 +454,8 @@ void Clear(bool color, bool depth, bool stencil, const float rgba[4],
     desc.RenderTarget[0].RenderTargetWriteMask = (UINT8)blendKey;
     device->CreateBlendState(&desc, &blend);
   }
-  unsigned depthKey = (quadDepth ? 1 : 0) | (quadStencil ? stencilMask << 1 : 0);
+  unsigned depthKey =
+      (quadDepth ? 1 : 0) | (quadStencil ? stencilMask << 1 : 0);
   ID3D11DepthStencilState *&depthState = clearDepths[depthKey];
   if (!depthState) {
     D3D11_DEPTH_STENCIL_DESC desc = {};
@@ -471,8 +472,8 @@ void Clear(bool color, bool depth, bool stencil, const float rgba[4],
     desc.BackFace = desc.FrontFace;
     device->CreateDepthStencilState(&desc, &depthState);
   }
-  const float block[8] = {colour[0], colour[1], colour[2], colour[3],
-                          depthValue, 0.0f, 0.0f, 0.0f};
+  const float block[8] = {colour[0],  colour[1], colour[2], colour[3],
+                          depthValue, 0.0f,      0.0f,      0.0f};
   D11Slice slice = Constants(block, sizeof(block));
   UINT first = slice.offset / 16, count = 16;
   context->VSSetConstantBuffers1(dx::DX_UNIFORM_REGISTER, 1, &slice.buffer,
@@ -480,8 +481,8 @@ void Clear(bool color, bool depth, bool stencil, const float rgba[4],
   context->PSSetConstantBuffers1(dx::DX_UNIFORM_REGISTER, 1, &slice.buffer,
                                  &first, &count);
   BindTarget();
-  D3D11_VIEWPORT viewport = {(float)x, (float)y, (float)width, (float)height,
-                             0.0f, 1.0f};
+  D3D11_VIEWPORT viewport = {(float)x,      (float)y, (float)width,
+                             (float)height, 0.0f,     1.0f};
   context->RSSetViewports(1, &viewport);
   D3D11_RECT rect = {x, y, x + width, y + height};
   context->RSSetScissorRects(1, &rect);
@@ -603,8 +604,8 @@ RQRenderTarget *RQRenderTarget::RQ_BACKEND_MEMBER(Create)(
 RQRenderTarget *RQRenderTarget::RQ_BACKEND_MEMBER(Create)(
     unsigned int width, unsigned int height, RQTargetColorType colorType,
     RQRenderTarget *sharedDepth) {
-  D11RenderTarget *ret = new D11RenderTarget(
-      width, height, colorType, (D11RenderTarget *)sharedDepth);
+  D11RenderTarget *ret = new D11RenderTarget(width, height, colorType,
+                                             (D11RenderTarget *)sharedDepth);
   renderQueue->QueueCommand(rqTargetCreate);
   {
     const D11RenderTarget *send = ret;
@@ -660,9 +661,9 @@ void RQ_Command_rqCleanup(char *&qData) {}
 
 void RQ_Command_rqInitTexture(char *&qData) {
   D11Texture *tex = RQ_PopFromQueue<D11Texture *>(qData);
-  tex->dxgiFormat = TextureFormat(tex->GetFormat(), tex->GetWidth(),
-                                  tex->GetHeight(), tex->conversion,
-                                  tex->blockBytes);
+  tex->dxgiFormat =
+      TextureFormat(tex->GetFormat(), tex->GetWidth(), tex->GetHeight(),
+                    tex->conversion, tex->blockBytes);
   if (tex->conversion == CONVERT_UNSUPPORTED)
     PortLogWarn("renderer: Direct3D 11: texture format %d isn't PC's: black\n",
                 (int)tex->GetFormat());
@@ -783,8 +784,8 @@ static void MakeTargetColour(D11RenderTarget *target) {
 // a target's colour cleared to transparent black (a 565 one's alpha to 1),
 // and its own depth to 1 and stencil to 0
 static void ClearTarget(D11RenderTarget *target, bool depth) {
-  const float black[4] = {
-      0.0f, 0.0f, 0.0f, target->GetColorType() == TCT_RGB_565 ? 1.0f : 0.0f};
+  const float black[4] = {0.0f, 0.0f, 0.0f,
+                          target->GetColorType() == TCT_RGB_565 ? 1.0f : 0.0f};
   if (target->Texture()->targetView)
     d11::context->ClearRenderTargetView(target->Texture()->targetView, black);
   if (depth && target->depthView)
@@ -870,8 +871,8 @@ void RescaleTarget(D11RenderTarget *target, unsigned width, unsigned height) {
 
 // Render Scale (#5816): a rectangle of the game's numbers in a target of
 // another size (TargetScale's)
-static void ScaleRect(D11RenderTarget *target, int &x, int &y,
-                      unsigned &width, unsigned &height) {
+static void ScaleRect(D11RenderTarget *target, int &x, int &y, unsigned &width,
+                      unsigned &height) {
   float sx, sy;
   d11::TargetScale(target, sx, sy);
   if (sx == 1.0f && sy == 1.0f)
@@ -1073,9 +1074,8 @@ void RQ_Command_rqTargetScissor(char *&qData) {
   if (x + y + width + height == 0)
     d11::SetScissor(false, 0, 0, 0, 0);
   else {
-    int targetHeight = d11::currentTarget
-                           ? (int)d11::currentTarget->GetHeight()
-                           : (int)OS_ScreenGetHeight();
+    int targetHeight = d11::currentTarget ? (int)d11::currentTarget->GetHeight()
+                                          : (int)OS_ScreenGetHeight();
     y = targetHeight - (int)(y + height);
     ScaleRect(d11::currentTarget, x, y, width, height);
     d11::SetScissor(true, x, y, width, height);

@@ -119,7 +119,7 @@ IDXGIFactory2 *factory;
 IDXGISwapChain1 *swapChain;
 ID3D11RenderTargetView *swapTarget;
 UINT swapWidth, swapHeight;
-bool tearing;  // DXGI_FEATURE_PRESENT_ALLOW_TEARING
+bool tearing;   // DXGI_FEATURE_PRESENT_ALLOW_TEARING
 bool flipModel; // FLIP_DISCARD (Windows 10), else FLIP_SEQUENTIAL
 HMODULE d3d11;
 BackSet back, scene;
@@ -187,13 +187,14 @@ bool MakeBackSet(BackSet &set, unsigned width, unsigned height,
   set.height = height;
   set.samples = samples;
   set.format = ColourFormat();
-  set.color = MakeTexture(width, height, set.format, 1,
-                          D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+  set.color =
+      MakeTexture(width, height, set.format, 1,
+                  D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
   if (samples > 1)
     set.multisampled = MakeTexture(width, height, set.format, samples,
                                    D3D11_BIND_RENDER_TARGET);
-  set.depth = MakeTexture(width, height, DXGI_FORMAT_D24_UNORM_S8_UINT,
-                          samples, D3D11_BIND_DEPTH_STENCIL);
+  set.depth = MakeTexture(width, height, DXGI_FORMAT_D24_UNORM_S8_UINT, samples,
+                          D3D11_BIND_DEPTH_STENCIL);
   if (!set.color || (samples > 1 && !set.multisampled) || !set.depth) {
     set.Release();
     return false;
@@ -208,9 +209,8 @@ bool MakeBackSet(BackSet &set, unsigned width, unsigned height,
   context->ClearRenderTargetView(set.colorTarget, black);
   if (set.multisampledTarget)
     context->ClearRenderTargetView(set.multisampledTarget, black);
-  context->ClearDepthStencilView(set.depthView,
-                                 D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f,
-                                 0);
+  context->ClearDepthStencilView(
+      set.depthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
   set.unresolved = false;
   return true;
 }
@@ -331,7 +331,8 @@ ID3D11PixelShader *PresentPass(bool &fxaa, ID3D11ShaderResourceView *&table) {
   UpdateGammaTable();
   table = gammaView;
   if (smooth) {
-    ID3D11PixelShader *&pass = fxaa ? presentSmoothFxaaPixel : presentSmoothPixel;
+    ID3D11PixelShader *&pass =
+        fxaa ? presentSmoothFxaaPixel : presentSmoothPixel;
     if (!pass)
       pass = PixelShader(fxaa ? vk::presentSmoothFxaaPixel
                               : vk::presentSmoothPixel);
@@ -562,7 +563,8 @@ ID3D11VertexShader *VertexShader(const std::string &source) {
   size_t bytes = 0;
   const void *code = dx::FindDXBC(vk::SPIRVKey(source, true), &bytes);
   ID3D11VertexShader *shader = nullptr;
-  if (!code || FAILED(device->CreateVertexShader(code, bytes, nullptr, &shader)))
+  if (!code ||
+      FAILED(device->CreateVertexShader(code, bytes, nullptr, &shader)))
     PortLogWarn("renderer: Direct3D 11: a vertex shader of the backend's own "
                 "isn't in the DXBC table (tools/dxbc.py)\n");
   return shader;
@@ -600,11 +602,12 @@ void SceneBegin(float wanted) {
   }
   // a colour and a resolve of 8 (16-bit: 16) bytes, depth and stencil of 4,
   // a GPU's own memory's half
-  float scale = scaleFailed ? 1.0f
-                            : PortRendererFitRenderScale(
-                                  wanted, width, height, LargestTexture(),
-                                  samples, highPrecision ? 8.0 : 4.0, 4.0,
-                                  0.0, 0.0, "Direct3D 11");
+  float scale =
+      scaleFailed
+          ? 1.0f
+          : PortRendererFitRenderScale(wanted, width, height, LargestTexture(),
+                                       samples, highPrecision ? 8.0 : 4.0, 4.0,
+                                       0.0, 0.0, "Direct3D 11");
   frameScale = scale;
   if (scale == 1.0f) {
     scene.Release();
@@ -658,9 +661,8 @@ void SceneEnd() {
   }
   // the video mode's depth and stencil cleared for the HUD (the frame's clear
   // was the scene's)
-  context->ClearDepthStencilView(back.depthView,
-                                 D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f,
-                                 0);
+  context->ClearDepthStencilView(
+      back.depthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
   if (!currentTarget)
     SetViewport(0, 0, back.width, back.height);
   TargetChanged();
@@ -715,9 +717,9 @@ bool Open() {
     return Fail("no window to draw on");
   d3d11 = LoadLibraryA("d3d11.dll");
   PFN_D3D11_CREATE_DEVICE create =
-      d3d11 ? (PFN_D3D11_CREATE_DEVICE)GetProcAddress(d3d11,
-                                                      "D3D11CreateDevice")
-            : nullptr;
+      d3d11
+          ? (PFN_D3D11_CREATE_DEVICE)GetProcAddress(d3d11, "D3D11CreateDevice")
+          : nullptr;
   if (!create)
     return Fail("no d3d11.dll (Direct3D 11)");
   // $GTASA_PORT_D3D11_DEBUG: the debug layer (the Windows SDK's, or the
@@ -730,13 +732,13 @@ bool Open() {
   ID3D11DeviceContext *immediate = nullptr;
   // the default adapter: the one Windows' graphics settings (and NVIDIA's
   // Optimus profiles) give the game
-  HRESULT result = create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
-                          levels, 2, D3D11_SDK_VERSION, &device, &featureLevel,
-                          &immediate);
+  HRESULT result =
+      create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels, 2,
+             D3D11_SDK_VERSION, &device, &featureLevel, &immediate);
   if (result == E_INVALIDARG) // the 11.0 runtime, which hasn't got 11_1
-    result = create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags,
-                    levels + 1, 1, D3D11_SDK_VERSION, &device, &featureLevel,
-                    &immediate);
+    result =
+        create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, flags, levels + 1, 1,
+               D3D11_SDK_VERSION, &device, &featureLevel, &immediate);
   if (FAILED(result))
     return Fail("no Direct3D 11 device of feature level 11_0 (0x%08lx)",
                 (unsigned long)result);
@@ -791,9 +793,8 @@ bool Open() {
   desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
   desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
   desc.Flags = tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
-  result =
-      factory->CreateSwapChainForHwnd(device, window, &desc, nullptr, nullptr,
-                                      &swapChain);
+  result = factory->CreateSwapChainForHwnd(device, window, &desc, nullptr,
+                                           nullptr, &swapChain);
   flipModel = SUCCEEDED(result);
   if (FAILED(result)) {
     // Windows 8's flip model

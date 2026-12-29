@@ -24,7 +24,7 @@ Releases are at **<https://github.com/Almamu/sa_modern/releases>**, one per `vX.
 
 | Asset | For |
 |---|---|
-| `gtasa-pc-<version>-windows-x86.zip` | Windows 10 or later, 32-bit or 64-bit: `gta_sa.exe` (Direct3D 9, OpenGL and Vulkan), `gta_sa.pdb`, `gta_sa.symbols.txt` and the DLLs it loads (`D3DX9_43.dll`, OpenAL Soft's `OpenAL32.dll`, FFmpeg's and `SDL2.dll`, their licences in `licences/`) |
+| `gtasa-pc-<version>-windows-x86.zip` | Windows 10 or later, 32-bit or 64-bit: `gta_sa.exe` (Direct3D 9, Direct3D 11, OpenGL and Vulkan), `gta_sa.pdb`, `gta_sa.symbols.txt` and the DLLs it loads (`D3DX9_43.dll`, OpenAL Soft's `OpenAL32.dll`, FFmpeg's and `SDL2.dll`, their licences in `licences/`) |
 | `gtasa-pc-<version>-windows-x64.zip` | the same for 64-bit Windows 10 or later |
 | `gtasa-pc-<version>-linux-x86-64.tar.xz` | Linux x86-64: `gta_sa` (OpenGL ES 2 and Vulkan), built on Ubuntu 24.04. It loads its libraries from the system: the archive's `README.txt` lists the packages |
 | `gtasa-pc-<version>-linux-i386.tar.xz` | Linux, 32-bit: the same. It needs 32-bit libraries and your GPU's 32-bit driver |
