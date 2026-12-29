@@ -243,6 +243,27 @@ void Submit() {
   recording = false;
 }
 
+// what's recorded of the frame so far sent to the GPU, the frame recording on
+// in the same allocator (its fence is signalled by Submit, at the frame's end):
+// the swap sends the scene before it waits for a swap chain buffer, so the GPU
+// draws it meanwhile
+void SubmitSoFar() {
+  if (!recording)
+    return;
+  Frame &frame = frames[frameIndex];
+  FlushBarriers();
+  Check(list->Close(), "ID3D12GraphicsCommandList::Close");
+  ID3D12CommandList *lists[1] = {list};
+  queue->ExecuteCommandLists(1, lists);
+  Check(list->Reset(frame.allocator, nullptr),
+        "ID3D12GraphicsCommandList::Reset");
+  ID3D12DescriptorHeap *shaderHeaps[2] = {heaps[HEAP_SRV].heap,
+                                          heaps[HEAP_SAMPLER].heap};
+  list->SetDescriptorHeaps(2, shaderHeaps);
+  InvalidateState();
+  TargetChanged();
+}
+
 bool MakeHeap(HeapKind kind, unsigned capacity) {
   static const D3D12_DESCRIPTOR_HEAP_TYPE types[HEAP_COUNT] = {
       D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
@@ -1413,6 +1434,11 @@ void Present() {
   // back yet) it waited for good, and the render queue's thread with it on the
   // frame's fence (the laptop's HD 630, two starts of three). Without a free
   // buffer this frame isn't shown
+  // The scene drawn so far goes to the GPU first: it was submitted only with
+  // the swap's pass, after the wait, so the GPU drew nothing of this frame
+  // until the frame before was on screen
+  if (present && latencyWaitable)
+    SubmitSoFar();
   if (present && !pacing.BeforePass())
     present = false;
   if (present) {
