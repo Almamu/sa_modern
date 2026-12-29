@@ -2463,3 +2463,51 @@ void MenuGetDisplayName(int32 Display, char *pName, int32 Size) {
 void MenuSetDisplay(int32 Display) {
   PortSettingsSetInt(SETTINGS_SECTION, "Display", Display);
 }
+
+// The menu's Renderer row (#6026, Frontend_PC.cpp): the renderers this build
+// has (the start-up window's), the one in use, the saved choice for the next
+// start (sa.ini's [Display] Renderer), a renderer's name, and the row's choice
+static int MenuRendererOption(int32 Renderer) {
+  int32 n = 0;
+  for (int i = 0;
+       i < (int)(sizeof(rendererOptions) / sizeof(rendererOptions[0])); i++) {
+    if (PortRenderBackendLinked(rendererOptions[i].backend) && n++ == Renderer)
+      return i;
+  }
+  return -1;
+}
+
+static int32 MenuRendererNamed(const char *name) {
+  for (int32 r = 0; MenuRendererOption(r) >= 0; r++) {
+    if (strcmp(rendererOptions[MenuRendererOption(r)].backend, name) == 0)
+      return r;
+  }
+  return -1;
+}
+
+int32 MenuGetNumRenderers() {
+  int32 n = 0;
+  while (MenuRendererOption(n) >= 0)
+    n++;
+  return n;
+}
+
+int32 MenuGetRendererInUse() { return MenuRendererNamed(PortRenderSelected()); }
+
+int32 MenuGetSavedRenderer() {
+  char saved[32] = "";
+  PortSettingsGetString(SETTINGS_SECTION, "Renderer", saved, sizeof(saved));
+  return MenuRendererNamed(saved);
+}
+
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size) {
+  int i = MenuRendererOption(Renderer);
+  snprintf(pName, Size, "%s", i >= 0 ? rendererOptions[i].label : "");
+}
+
+void MenuSetRenderer(int32 Renderer) {
+  int i = MenuRendererOption(Renderer);
+  if (i >= 0)
+    PortSettingsSetString(SETTINGS_SECTION, "Renderer",
+                          rendererOptions[i].backend);
+}

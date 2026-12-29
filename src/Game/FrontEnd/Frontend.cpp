@@ -35,6 +35,7 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Maths/Maths.h"
 #include "../Maths/Rect.h"
 #include "../Peds/PlayerPed.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
@@ -504,7 +505,8 @@ void CMenuManager::DrawBackground() {
   case SCR_DISPLAY_OTHER:
   case SCR_DISPLAY_HUD: // Display's HUD page, and Interface's Subtitles page
   case SCR_DISPLAY_SUBTITLES:
-  case SCR_DISPLAY_DRAW_DISTANCE: // and Graphics' Draw Distance page (#5824)
+  case SCR_DISPLAY_DRAW_DISTANCE: // View Distance (#5824, #6026)
+  case SCR_DISPLAY_LOOK:          // and Visual Style (#6026)
     backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
     break;
   default:
@@ -751,6 +753,7 @@ bool8 GetFramePacing();
 bool8 GetSkipDeviceWindow();
 const char *GetWindowModeTextKey();
 const char *GetMenuDisplayText();
+const char *GetMenuRendererText(); // Display > Screen's Renderer row (#6026)
 float GetRenderScale();
 bool8 GetSmoothGradients(); // Frontend_PC.cpp's: Display Setup > Advanced's
                             // Smooth Gradients row
@@ -1224,6 +1227,49 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get((char *)GetWindowModeTextKey());
         break;
       }
+      case MENUOPT_RENDERER: // #6026: the renderer's name, as the start-up
+                             // window lists it: no GXT key
+        AsciiToGxtChar(GetMenuRendererText(), PrintString);
+        pExtraString = PrintString;
+        break;
+      // #6026: Visual FX Quality's split settings (GraphicsQuality.h). PC's FX
+      // levels are Medium and below; only the graphics preset row says
+      // "(Original)"
+      case MENUOPT_PARTICLE_QUALITY:
+      case MENUOPT_REFLECTION_QUALITY:
+      case MENUOPT_CLOUD_QUALITY: {
+        static const char *const Levels[] = {"FED_FVL", "FED_FXL", "FED_FXM"};
+        const int8 Action =
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction;
+        const int Level =
+            Action == MENUOPT_PARTICLE_QUALITY     ? GetParticleQuality()
+            : Action == MENUOPT_REFLECTION_QUALITY ? GetReflectionQuality()
+                                                   : GetCloudQuality();
+        pExtraString = TheText.Get((char *)Levels[Level]);
+        break;
+      }
+      case MENUOPT_VEGETATION_QUALITY: {
+        static const char *const Levels[] = {"FEM_OFF", "FED_FXL", "FED_FXM"};
+        pExtraString = TheText.Get((char *)Levels[GetVegetationQuality()]);
+        break;
+      }
+      case MENUOPT_TEXTURE_FILTERING: {
+        // Off, or the anisotropy's samples ("16X"; the card's most for its
+        // default). Greyed where the renderer has no anisotropic filtering
+        // (only Direct3D 9 has), as PC's greyed rows
+        const int Level = TextureAnisotropyShown();
+        if (Level <= 1)
+          pExtraString = TheText.Get((char *)"FEM_OFF");
+        else {
+          char Text[16];
+          sprintf(Text, "%dX", Level);
+          AsciiToGxtChar(Text, PrintString);
+          pExtraString = PrintString;
+        }
+        if (!IsTextureAnisotropyAvailable())
+          CFont::SetColor(CRGBA(14, 30, 47, 255));
+        break;
+      }
       case MENUOPT_DISPLAY_MONITOR: {
         // the display's number and name (the start-up window's), as they are:
         // no GXT key
@@ -1693,10 +1739,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       case MENUOPT_SLIDER_LOD:
         y_pos = SLIDER_Y;
+        // #6026: twice as long as PC's, from LOD_SLIDER_X (the five
+        // languages' row names end before it), with twice the segments
         xbound = DisplaySlider(
-            StretchX(SLIDER_X), StretchY(y_pos), StretchY(SLIDER_START_HEIGHT),
-            StretchY(SLIDER_END_HEIGHT), StretchX(SLIDER_LENGTH),
-            LodSliderPosition(m_PrefsLOD), StretchX(SLIDER_SEGMENT_WIDTH));
+            StretchX(LOD_SLIDER_X), StretchY(y_pos),
+            StretchY(SLIDER_START_HEIGHT), StretchY(SLIDER_END_HEIGHT),
+            StretchX(LOD_SLIDER_LENGTH), LodSliderPosition(m_PrefsLOD),
+            StretchX(SLIDER_SEGMENT_WIDTH), LOD_SLIDER_SEGMENTS);
         if (OptionLoop == CurrentOption && OptionHighlighted) {
           if (CheckHover(0, xbound - StretchX(SLIDER_SEGMENT_WIDTH),
                          StretchY(y_pos),
@@ -1706,7 +1755,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                               StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                               StretchY(y_pos + SLIDER_HOVER_HEIGHT))) {
             MouseInBounds = LOD_UP_MENU_ITEM;
-            if (MousePosX < StretchX(SLIDER_X) || MousePosY < StretchY(y_pos) ||
+            if (MousePosX < StretchX(LOD_SLIDER_X) ||
+                MousePosY < StretchY(y_pos) ||
                 MousePosY > StretchY(y_pos + SLIDER_HOVER_HEIGHT))
               MouseInBounds = NO_SELECTION;
           } else
@@ -1765,12 +1815,15 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
   case SCR_DISPLAY_OTHER:
   case SCR_DISPLAY_HUD: // Display's HUD page, and Interface's Subtitles page
   case SCR_DISPLAY_SUBTITLES:
-  case SCR_DISPLAY_DRAW_DISTANCE: // and Graphics' Draw Distance page (#5824)
+  case SCR_DISPLAY_DRAW_DISTANCE: // View Distance (#5824, #6026)
+  case SCR_DISPLAY_LOOK:          // and Visual Style (#6026)
     // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's
     // helper text (Frontend_PS2.cpp), but its Display pages' apply and defaults
     // messages (#5683), which are PC's rows' own
-    if (!PS2IsPage(CurrentScreen) &&
-        (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))
+    if ((!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) ||
+                                       CurrentHelperMessage != HELPER_NONE)) ||
+        CurrentHelperMessage ==
+            HELPER_RESTART) // #6026: on the Display page too
       DisplayHelperText(nullptr);
     break;
   }
@@ -2236,8 +2289,9 @@ float LodSliderPosition(float lod) {
 
 Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY,
                                   float StartHeight, float EndHeight,
-                                  float Length, float Value, int seg_size) {
-  int32 SEGMENTS_IN_SLIDER = 16;
+                                  float Length, float Value, int seg_size,
+                                  int Segments) {
+  int32 SEGMENTS_IN_SLIDER = Segments;
   int32 SLIDER_BAR_WIDTH = seg_size;
 
   Int32 Segment;
@@ -2950,6 +3004,16 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen) {
     } else
       m_nSaveListTop = 0;
     UpdateSaveListRows();
+  }
+
+  // #6026 (the user's request, 2026-12-29): leaving Display > Screen with a
+  // setting the game reads only at the start (Renderer, Monitor) changed from
+  // the one in use, the restart notice, once (Frontend_PC.cpp's
+  // IsRestartNeeded); nothing while the rows change
+  if (PreviousScreen == SCR_DISPLAY_SCREEN &&
+      CurrentScreen != SCR_DISPLAY_SCREEN && IsRestartNeeded()) {
+    SetHelperText(HELPER_RESTART);
+    DefaultsFadeCounter = HELPER_RESTART_FADE_START;
   }
 
   if (PreviousScreen == SCR_AUDIO) {

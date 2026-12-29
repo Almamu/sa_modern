@@ -185,11 +185,16 @@ static const PS2Page PS2Pages[] = {
            MENU_ALIGN_LEFT},
           {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 57, 160,
            MENU_ALIGN_LEFT},
-          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 57, 190,
+          // #6026: View Distance and Visual Style
+          {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 57,
+           190, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_STY", TI_ENTER, SCR_DISPLAY_LOOK, 57, 220,
            MENU_ALIGN_LEFT},
-          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 57, 220,
+          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 57, 250,
+           MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 57, 280,
            MENU_ALIGN_LEFT}, // HUD (not PC's)
-          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 250,
+          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 310,
            MENU_ALIGN_LEFT},
       }}},
     // the PS2's 24: controller display (on foot or in a vehicle) and Invert
@@ -217,11 +222,12 @@ static bool8 bScreensPS2Built;
 // Display's pages and their Restore Defaults (#5683): PC's screens, drawn as
 // the Display tab's page (PS2IsSubPage)
 static const int8 PS2SubPages[] = {
-    SCR_DISPLAY_SCREEN,       SCR_DISPLAY_ADVANCED,  SCR_DISPLAY_INTERFACE,
-    SCR_DISPLAY_OTHER,        SCR_DEFAULT_DISPLAY,   SCR_DEFAULT_GRAPHICS,
-    SCR_DEFAULT_INTERFACE,    SCR_DEFAULT_OTHER,     SCR_DISPLAY_HUD,
-    SCR_DEFAULT_HUD,          SCR_DISPLAY_SUBTITLES, SCR_DEFAULT_SUBTITLES,
-    SCR_DISPLAY_DRAW_DISTANCE}; // Graphics' Draw Distance page (#5824)
+    SCR_DISPLAY_SCREEN,        SCR_DISPLAY_ADVANCED,  SCR_DISPLAY_INTERFACE,
+    SCR_DISPLAY_OTHER,         SCR_DEFAULT_DISPLAY,   SCR_DEFAULT_GRAPHICS,
+    SCR_DEFAULT_INTERFACE,     SCR_DEFAULT_OTHER,     SCR_DISPLAY_HUD,
+    SCR_DEFAULT_HUD,           SCR_DISPLAY_SUBTITLES, SCR_DEFAULT_SUBTITLES,
+    SCR_DISPLAY_DRAW_DISTANCE, // View Distance (#5824, #6026)
+    SCR_DISPLAY_LOOK};         // Visual Style (#6026)
 
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as
 // the Display page's were, then Restore Defaults below them (PC's are 30 apart
