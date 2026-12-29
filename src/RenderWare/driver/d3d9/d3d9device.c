@@ -2040,6 +2040,37 @@ void PortInstancesSet(const RwReal *matrices, RwUInt32 count) {
 
 void PortInstancesClear(void) {}
 
+/* #6025 (Shadow Quality High and Very High): RWMBR's draws the game's
+   shadow map (src/Game/Renderer/ShadowMap.cpp); D3D9's doesn't, so High and
+   Very High draw Medium's shadows */
+RwBool PortShadowMapSupported(void) { return FALSE; }
+
+RwBool PortShadowMapRasterSetup(RwRaster *raster) {
+  (void)raster;
+  return FALSE;
+}
+
+void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                               RwInt32 viewportSize) {
+  (void)matrix;
+  (void)viewportX;
+  (void)viewportSize;
+}
+
+void PortShadowMapEndCasters(void) {}
+
+void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
+                                 const RwReal *params, const RwReal *light,
+                                 const RwReal *cascade) {
+  (void)map;
+  (void)matrix;
+  (void)params;
+  (void)light;
+  (void)cascade;
+}
+
+void PortShadowMapEndReceivers(void) {}
+
 void PortRenderScaleBeginScene(void) {
   D3DSURFACE_DESC desc, sceneDesc;
   RwUInt32 width, height;

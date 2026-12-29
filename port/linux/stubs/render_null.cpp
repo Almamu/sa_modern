@@ -940,4 +940,13 @@ extern "C" void PortSetFaintAlphaPass(RwBool) {}
 extern "C" RwBool PortInstancingSupported(void) { return FALSE; }
 extern "C" void PortInstancesSet(const RwReal *, RwUInt32) {}
 extern "C" void PortInstancesClear(void) {}
+// #6025: RWMBR's (bawines2.cpp); the null device draws nothing
+extern "C" RwBool PortShadowMapSupported(void) { return FALSE; }
+extern "C" RwBool PortShadowMapRasterSetup(RwRaster *) { return FALSE; }
+extern "C" void PortShadowMapBeginCasters(RwReal *, RwInt32, RwInt32) {}
+extern "C" void PortShadowMapEndCasters(void) {}
+extern "C" void PortShadowMapBeginReceivers(RwRaster *, const RwReal *,
+                                            const RwReal *, const RwReal *,
+                                            const RwReal *) {}
+extern "C" void PortShadowMapEndReceivers(void) {}
 #endif

@@ -143,7 +143,7 @@ struct CGraphicsQuality {
   int cloud;      // eCloudQuality
   int anisotropy; // 0 the card's maximum, 1 none, 2, 4, 8 or 16
 };
-#define USER_SETTINGS_NUM_SHADOW_QUALITIES 5
+#define USER_SETTINGS_NUM_SHADOW_QUALITIES 7
 #define USER_SETTINGS_SHADOW_QUALITY_MEDIUM 4
 #define USER_SETTINGS_NUM_PARTICLE_QUALITIES 3
 #define USER_SETTINGS_NUM_VEGETATION_QUALITIES 3
