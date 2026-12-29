@@ -46,10 +46,8 @@ LIST = os.path.join(FOLDER, "render-sets.txt")
 VULKAN_HEADERS = os.path.join(ROOT, "thirdparty", "vulkan-headers-1.4.357", "vulkan")
 SETS = (("d3d9", "d3d9_"), ("mbr", "mbr_"))
 # the renderers as osw.cpp's dialog names them (its rendererOptions), and the render queue backend each selects
-# (Direct3D 11's "d3d11" and 12's "d3d12", with their sets' prefixes d3d11_ and d3d12_, join these when their backends
-# do: #6018, #6019)
-RENDERERS = (("opengl", "gles2"), ("vulkan", "vulkan"), ("d3d12", "d3d12"))
-BACKENDS = (("gles2", "gles2_"), ("vulkan", "vk_"), ("d3d12", "d3d12_"))
+RENDERERS = (("d3d11", "d3d11"), ("d3d12", "d3d12"), ("opengl", "gles2"), ("vulkan", "vulkan"))
+BACKENDS = (("gles2", "gles2_"), ("vulkan", "vk_"), ("d3d11", "d3d11_"), ("d3d12", "d3d12_"))
 
 
 def read_list():
