@@ -114,6 +114,14 @@ UInt16 CFireManager::GetNumOfNonScriptFires() {
   return TotalNonScriptFires;
 }
 
+int32 CFireManager::GetNumOfFires() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_NUM_FIRES; i++)
+    if (m_Fires[i].m_bActive)
+      count++;
+  return count;
+}
+
 CFire *CFireManager::FindNearestFire(const CVector &vSearchPosition,
                                      const bool bRequireUnattendedFire,
                                      const bool bRequireNonScriptFire) {

@@ -35,4 +35,6 @@ public:
   static bool IsOn();
   static bool Covers(const CVector &point);
   static void Shutdown();
+  // #6075: the casters the last frame's passes drew (the performance overlay's)
+  static int32 GetNumCasters();
 };

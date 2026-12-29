@@ -252,6 +252,9 @@ enum {
   // 50% to 200% (CPlayerPads; #5954), not PC's
   MENUOPT_PLAYER_SELECT,
   MENUOPT_STICK_SENSITIVITY,
+  // Display > Other's Performance Overlay row, Off, Simple or Detailed
+  // (sa.ini's PerfOverlay, CPerfOverlay; #6075), not PC's
+  MENUOPT_PERF_OVERLAY,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

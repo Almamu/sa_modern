@@ -107,6 +107,10 @@ enum RQCommand {
   // as per-instance attributes (RQ_INSTANCE_LOCATION)
   rqInstanceData,
   rqDrawIndexedInstanced,
+  // PC (#6075): a GPU timestamp of the performance overlay's (an RQGpuMark),
+  // queued only while it's shown; the backends that time the shadow map's
+  // passes (GL ES 2, Vulkan) write it, the others skip it
+  rqGpuMark,
   RQC_MAX,
 };
 
@@ -270,6 +274,37 @@ template <typename T> inline T RQMax(T a, T b) { return a > b ? a : b; }
 
 // defined in RenderQueue.cpp (PC: was es2/RQES2Misc.cpp)
 extern "C" bool RQCaps[RQC_MAXCAP];
+
+// PC (#6075): the performance overlay's figures (platform/renderer_stats.h,
+// bawines2.cpp's PortRendererGetStats), defined in RenderQueue.cpp. Totals
+// since the start. rqStatsWanted is set while the overlay is shown: the main
+// thread's waits and the queue's thread's sleeps are timed, and the backends
+// write their GPU timestamps, only then
+extern bool rqStatsWanted;
+// the main thread's: the draws queued (RQDraw.cpp), and the copies the next
+// instanced draw makes (RQInstanceData's count)
+extern unsigned long long rqStatDraws, rqStatTriangles, rqStatInstancedDraws,
+    rqStatInstances;
+extern unsigned rqStatNextInstances;
+void RQStatsDraw(RQDrawMode mode, unsigned int count, bool instanced);
+// the main thread's waits on the queue's thread, and that thread's sleeps and
+// (rqRateSwap, the backends' swaps') its time in the swap
+extern unsigned long long rqStatMainWaitNs, rqStatIdleNs, rqRateSwap;
+// the queue's thread's (a backend's): a pipeline a draw looked for in its
+// cache, and whether it was there
+extern unsigned long long rqStatPipelineLookups, rqStatPipelineMisses;
+void RQStatsPipelineLookup(bool found);
+// a backend's (any thread): a frame's GPU time, read from its timestamps once
+// the frame was done, and the shadow map's caster passes' time in it
+extern unsigned rqStatGpuFrames, rqStatGpuShadowFrames;
+extern unsigned long long rqStatGpuFrameNs, rqStatGpuShadowNs;
+void RQStatsGpuFrame(unsigned long long frameNs);
+void RQStatsGpuShadow(unsigned long long shadowNs);
+// rqGpuMark's data: which mark
+enum RQGpuMark {
+  RQGM_ShadowBegin, // a caster pass of the shadow map begins
+  RQGM_ShadowEnd,   // and ends
+};
 
 inline bool RQIsPowerOf2(unsigned int val) { return (val & (val - 1)) == 0; }
 

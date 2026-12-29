@@ -75,6 +75,10 @@ public:
   // Renderer.cpp has their comment
   static float GetLightRangeScale();
   static float GetFogVisibility(float dist);
+  // #6075: the render lists' entries, for the performance overlay
+  static int32 GetNoOfVisibleEntities() { return ms_nNoOfVisibleEntities; }
+  static int32 GetNoOfVisibleLods() { return ms_nNoOfVisibleLods; }
+  static int32 GetNoOfInVisibleEntities() { return ms_nNoOfInVisibleEntities; }
 
 protected:
   static int32 ms_nNoOfVisibleEntities;

@@ -138,4 +138,5 @@
 #define RQ_Command_rqInstanceData RQ_BACKEND_NAME(RQ_Command_rqInstanceData)
 #define RQ_Command_rqDrawIndexedInstanced                                      \
   RQ_BACKEND_NAME(RQ_Command_rqDrawIndexedInstanced)
+#define RQ_Command_rqGpuMark RQ_BACKEND_NAME(RQ_Command_rqGpuMark)
 #endif

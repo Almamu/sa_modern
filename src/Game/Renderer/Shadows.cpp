@@ -224,6 +224,35 @@ void CShadows::Shutdown() {
   RwTextureDestroy(gpPostShadowTex);
 }
 
+// #6075: the performance overlay's (Shadows.h)
+static int32 NumStoredLastFrame;
+
+int32 CShadows::GetNumStoredLastFrame() { return NumStoredLastFrame; }
+
+int32 CShadows::GetNumStaticShadows() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_STATIC_SHADOWS; i++)
+    if (aStaticShadows[i].pFirstBunch)
+      count++;
+  return count;
+}
+
+int32 CShadows::GetNumPermanentShadows() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_PERMANENT_SHADOWS; i++)
+    if (aPermanentShadows[i].Type != SHAD_TYPE_NONE)
+      count++;
+  return count;
+}
+
+int32 CShadows::GetNumPolyBunchesUsed() {
+  int32 free = 0;
+  for (CPolyBunch *pBunch = pEmptyBunchList; pBunch && free < MAX_POLYBUNCHES;
+       pBunch = pBunch->pNext)
+    free++;
+  return MAX_POLYBUNCHES - free;
+}
+
 void CShadows::AddPermanentShadow(UInt8 Type, RwTexture *pTexture,
                                   CVector *pCoors, float ForwardX,
                                   float ForwardY, float SideX, float SideY,
@@ -1206,6 +1235,7 @@ void CShadows::RenderStoredShadows() {
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
 
+  NumStoredLastFrame = ShadowsStoredToBeRendered; // #6075
   ShadowsStoredToBeRendered = 0;
 }
 

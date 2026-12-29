@@ -66,6 +66,17 @@ public:
   GetAlphaUnderwaterList() {
     return m_alphaUnderwaterEntityList;
   }
+  // #6075: the performance overlay's: the scene's alpha lists' entries now
+  // (they're filled while the scene is drawn, and emptied as the next frame's
+  // render list is made) and their sizes
+  enum {
+    ALPHA_LIST_ENTITIES,   // m_alphaEntityList
+    ALPHA_LIST_UNDERWATER, // m_alphaUnderwaterEntityList
+    ALPHA_LIST_BOATS,      // m_alphaBoatAtomicList
+    ALPHA_LIST_DRAW_LAST,  // m_alphaReallyDrawLastList
+    NUM_ALPHA_LISTS,
+  };
+  static void GetAlphaListUse(int32 list, int32 *pUsed, int32 *pSize);
   static void SetModelInfoIndex(RpAtomic *pAtomic, int32 index);
   static int32 GetModelInfoIndex(RpAtomic *pAtomic);
   static CBaseModelInfo *GetModelInfo(RpAtomic *pAtomic);

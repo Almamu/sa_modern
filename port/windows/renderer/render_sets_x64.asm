@@ -109,6 +109,8 @@ EXTERN d3d9_PortInstancingSupported:PROC
 EXTERN d3d9_PortRasterAlphaOpaque:PROC
 EXTERN d3d9_PortRenderScaleBeginScene:PROC
 EXTERN d3d9_PortRenderScaleEndScene:PROC
+EXTERN d3d9_PortRendererGetStats:PROC
+EXTERN d3d9_PortRendererStatsWanted:PROC
 EXTERN d3d9_PortSetFaintAlphaPass:PROC
 EXTERN d3d9_PortShadowMapBeginCasters:PROC
 EXTERN d3d9_PortShadowMapBeginReceivers:PROC
@@ -269,6 +271,8 @@ EXTERN mbr_PortInstancingSupported:PROC
 EXTERN mbr_PortRasterAlphaOpaque:PROC
 EXTERN mbr_PortRenderScaleBeginScene:PROC
 EXTERN mbr_PortRenderScaleEndScene:PROC
+EXTERN mbr_PortRendererGetStats:PROC
+EXTERN mbr_PortRendererStatsWanted:PROC
 EXTERN mbr_PortSetFaintAlphaPass:PROC
 EXTERN mbr_PortShadowMapBeginCasters:PROC
 EXTERN mbr_PortShadowMapBeginReceivers:PROC
@@ -429,6 +433,8 @@ PUBLIC PortInstancingSupported
 PUBLIC PortRasterAlphaOpaque
 PUBLIC PortRenderScaleBeginScene
 PUBLIC PortRenderScaleEndScene
+PUBLIC PortRendererGetStats
+PUBLIC PortRendererStatsWanted
 PUBLIC PortSetFaintAlphaPass
 PUBLIC PortShadowMapBeginCasters
 PUBLIC PortShadowMapBeginReceivers
@@ -596,6 +602,8 @@ PortRenderSetSlots LABEL qword
 	dq d3d9_PortRasterAlphaOpaque
 	dq d3d9_PortRenderScaleBeginScene
 	dq d3d9_PortRenderScaleEndScene
+	dq d3d9_PortRendererGetStats
+	dq d3d9_PortRendererStatsWanted
 	dq d3d9_PortSetFaintAlphaPass
 	dq d3d9_PortShadowMapBeginCasters
 	dq d3d9_PortShadowMapBeginReceivers
@@ -760,6 +768,8 @@ PortRenderSet_d3d9 LABEL qword
 	dq d3d9_PortRasterAlphaOpaque
 	dq d3d9_PortRenderScaleBeginScene
 	dq d3d9_PortRenderScaleEndScene
+	dq d3d9_PortRendererGetStats
+	dq d3d9_PortRendererStatsWanted
 	dq d3d9_PortSetFaintAlphaPass
 	dq d3d9_PortShadowMapBeginCasters
 	dq d3d9_PortShadowMapBeginReceivers
@@ -922,6 +932,8 @@ PortRenderSet_mbr LABEL qword
 	dq mbr_PortRasterAlphaOpaque
 	dq mbr_PortRenderScaleBeginScene
 	dq mbr_PortRenderScaleEndScene
+	dq mbr_PortRendererGetStats
+	dq mbr_PortRendererStatsWanted
 	dq mbr_PortSetFaintAlphaPass
 	dq mbr_PortShadowMapBeginCasters
 	dq mbr_PortShadowMapBeginReceivers
@@ -1403,220 +1415,228 @@ PortRenderScaleEndScene PROC
 	jmp qword ptr [PortRenderSetSlots + 840]
 PortRenderScaleEndScene ENDP
 ALIGN 16
-PortSetFaintAlphaPass PROC
+PortRendererGetStats PROC
 	jmp qword ptr [PortRenderSetSlots + 848]
+PortRendererGetStats ENDP
+ALIGN 16
+PortRendererStatsWanted PROC
+	jmp qword ptr [PortRenderSetSlots + 856]
+PortRendererStatsWanted ENDP
+ALIGN 16
+PortSetFaintAlphaPass PROC
+	jmp qword ptr [PortRenderSetSlots + 864]
 PortSetFaintAlphaPass ENDP
 ALIGN 16
 PortShadowMapBeginCasters PROC
-	jmp qword ptr [PortRenderSetSlots + 856]
+	jmp qword ptr [PortRenderSetSlots + 872]
 PortShadowMapBeginCasters ENDP
 ALIGN 16
 PortShadowMapBeginReceivers PROC
-	jmp qword ptr [PortRenderSetSlots + 864]
+	jmp qword ptr [PortRenderSetSlots + 880]
 PortShadowMapBeginReceivers ENDP
 ALIGN 16
 PortShadowMapEndCasters PROC
-	jmp qword ptr [PortRenderSetSlots + 872]
+	jmp qword ptr [PortRenderSetSlots + 888]
 PortShadowMapEndCasters ENDP
 ALIGN 16
 PortShadowMapEndReceivers PROC
-	jmp qword ptr [PortRenderSetSlots + 880]
+	jmp qword ptr [PortRenderSetSlots + 896]
 PortShadowMapEndReceivers ENDP
 ALIGN 16
 PortShadowMapRasterSetup PROC
-	jmp qword ptr [PortRenderSetSlots + 888]
+	jmp qword ptr [PortRenderSetSlots + 904]
 PortShadowMapRasterSetup ENDP
 ALIGN 16
 PortShadowMapSupported PROC
-	jmp qword ptr [PortRenderSetSlots + 896]
+	jmp qword ptr [PortRenderSetSlots + 912]
 PortShadowMapSupported ENDP
 ALIGN 16
 RpAnisotGetMaxSupportedMaxAnisotropy PROC
-	jmp qword ptr [PortRenderSetSlots + 904]
+	jmp qword ptr [PortRenderSetSlots + 920]
 RpAnisotGetMaxSupportedMaxAnisotropy ENDP
 ALIGN 16
 RpAnisotPluginAttach PROC
-	jmp qword ptr [PortRenderSetSlots + 912]
+	jmp qword ptr [PortRenderSetSlots + 928]
 RpAnisotPluginAttach ENDP
 ALIGN 16
 RpAnisotTextureGetMaxAnisotropy PROC
-	jmp qword ptr [PortRenderSetSlots + 920]
+	jmp qword ptr [PortRenderSetSlots + 936]
 RpAnisotTextureGetMaxAnisotropy ENDP
 ALIGN 16
 RpAnisotTextureSetMaxAnisotropy PROC
-	jmp qword ptr [PortRenderSetSlots + 928]
+	jmp qword ptr [PortRenderSetSlots + 944]
 RpAnisotTextureSetMaxAnisotropy ENDP
 ALIGN 16
 RwD3D9ChangeMultiSamplingLevels PROC
-	jmp qword ptr [PortRenderSetSlots + 936]
+	jmp qword ptr [PortRenderSetSlots + 952]
 RwD3D9ChangeMultiSamplingLevels ENDP
 ALIGN 16
 RwD3D9ChangeVideoMode PROC
-	jmp qword ptr [PortRenderSetSlots + 944]
+	jmp qword ptr [PortRenderSetSlots + 960]
 RwD3D9ChangeVideoMode ENDP
 ALIGN 16
 RwD3D9DeviceSupportsDXTTexture PROC
-	jmp qword ptr [PortRenderSetSlots + 952]
+	jmp qword ptr [PortRenderSetSlots + 968]
 RwD3D9DeviceSupportsDXTTexture ENDP
 ALIGN 16
 RwD3D9EngineGetMaxMultiSamplingLevels PROC
-	jmp qword ptr [PortRenderSetSlots + 960]
+	jmp qword ptr [PortRenderSetSlots + 976]
 RwD3D9EngineGetMaxMultiSamplingLevels ENDP
 ALIGN 16
 RwD3D9EngineSetMultiSamplingLevels PROC
-	jmp qword ptr [PortRenderSetSlots + 968]
+	jmp qword ptr [PortRenderSetSlots + 984]
 RwD3D9EngineSetMultiSamplingLevels ENDP
 ALIGN 16
 RwD3D9EngineSetRefreshRate PROC
-	jmp qword ptr [PortRenderSetSlots + 976]
+	jmp qword ptr [PortRenderSetSlots + 992]
 RwD3D9EngineSetRefreshRate ENDP
 ALIGN 16
 RwD3D9GetCurrentD3DDevice PROC
-	jmp qword ptr [PortRenderSetSlots + 984]
+	jmp qword ptr [PortRenderSetSlots + 1000]
 RwD3D9GetCurrentD3DDevice ENDP
 ALIGN 16
 RwD3D9SetRenderState PROC
-	jmp qword ptr [PortRenderSetSlots + 992]
+	jmp qword ptr [PortRenderSetSlots + 1008]
 RwD3D9SetRenderState ENDP
 ALIGN 16
 RwD3D9SetStencilClear PROC
-	jmp qword ptr [PortRenderSetSlots + 1000]
+	jmp qword ptr [PortRenderSetSlots + 1016]
 RwD3D9SetStencilClear ENDP
 ALIGN 16
 RxNodeDefinitionGetD3D9AtomicAllInOne PROC
-	jmp qword ptr [PortRenderSetSlots + 1008]
+	jmp qword ptr [PortRenderSetSlots + 1024]
 RxNodeDefinitionGetD3D9AtomicAllInOne ENDP
 ALIGN 16
 RxNodeDefinitionGetD3D9ImmInstance PROC
-	jmp qword ptr [PortRenderSetSlots + 1016]
+	jmp qword ptr [PortRenderSetSlots + 1032]
 RxNodeDefinitionGetD3D9ImmInstance ENDP
 ALIGN 16
 RxNodeDefinitionGetD3D9SubmitNoLight PROC
-	jmp qword ptr [PortRenderSetSlots + 1024]
+	jmp qword ptr [PortRenderSetSlots + 1040]
 RxNodeDefinitionGetD3D9SubmitNoLight ENDP
 ALIGN 16
 RxNodeDefinitionGetD3D9WorldSectorAllInOne PROC
-	jmp qword ptr [PortRenderSetSlots + 1032]
+	jmp qword ptr [PortRenderSetSlots + 1048]
 RxNodeDefinitionGetD3D9WorldSectorAllInOne ENDP
 ALIGN 16
 _rpD3D9LightPluginAttach PROC
-	jmp qword ptr [PortRenderSetSlots + 1040]
+	jmp qword ptr [PortRenderSetSlots + 1056]
 _rpD3D9LightPluginAttach ENDP
 ALIGN 16
 _rpD3D9VertexShaderCacheOpen PROC
-	jmp qword ptr [PortRenderSetSlots + 1048]
+	jmp qword ptr [PortRenderSetSlots + 1064]
 _rpD3D9VertexShaderCacheOpen ENDP
 ALIGN 16
 _rpD3D9VertexShaderCachePurge PROC
-	jmp qword ptr [PortRenderSetSlots + 1056]
+	jmp qword ptr [PortRenderSetSlots + 1072]
 _rpD3D9VertexShaderCachePurge ENDP
 ALIGN 16
 _rpGeometryNativeRead PROC
-	jmp qword ptr [PortRenderSetSlots + 1064]
+	jmp qword ptr [PortRenderSetSlots + 1080]
 _rpGeometryNativeRead ENDP
 ALIGN 16
 _rpGeometryNativeSize PROC
-	jmp qword ptr [PortRenderSetSlots + 1072]
+	jmp qword ptr [PortRenderSetSlots + 1088]
 _rpGeometryNativeSize ENDP
 ALIGN 16
 _rpGeometryNativeWrite PROC
-	jmp qword ptr [PortRenderSetSlots + 1080]
+	jmp qword ptr [PortRenderSetSlots + 1096]
 _rpGeometryNativeWrite ENDP
 ALIGN 16
 _rpMatFXPipelineAtomicSetup PROC
-	jmp qword ptr [PortRenderSetSlots + 1088]
+	jmp qword ptr [PortRenderSetSlots + 1104]
 _rpMatFXPipelineAtomicSetup ENDP
 ALIGN 16
 _rpMatFXPipelineWorldSectorSetup PROC
-	jmp qword ptr [PortRenderSetSlots + 1096]
+	jmp qword ptr [PortRenderSetSlots + 1112]
 _rpMatFXPipelineWorldSectorSetup ENDP
 ALIGN 16
 _rpMatFXPipelinesCreate PROC
-	jmp qword ptr [PortRenderSetSlots + 1104]
+	jmp qword ptr [PortRenderSetSlots + 1120]
 _rpMatFXPipelinesCreate ENDP
 ALIGN 16
 _rpMatFXPipelinesDestroy PROC
-	jmp qword ptr [PortRenderSetSlots + 1112]
+	jmp qword ptr [PortRenderSetSlots + 1128]
 _rpMatFXPipelinesDestroy ENDP
 ALIGN 16
 _rpMatFXSetupBumpMapTexture PROC
-	jmp qword ptr [PortRenderSetSlots + 1120]
+	jmp qword ptr [PortRenderSetSlots + 1136]
 _rpMatFXSetupBumpMapTexture ENDP
 ALIGN 16
 _rpMatFXSetupDualRenderState PROC
-	jmp qword ptr [PortRenderSetSlots + 1128]
+	jmp qword ptr [PortRenderSetSlots + 1144]
 _rpMatFXSetupDualRenderState ENDP
 ALIGN 16
 _rpSkinD3D9CreatePlainPipe PROC
-	jmp qword ptr [PortRenderSetSlots + 1136]
+	jmp qword ptr [PortRenderSetSlots + 1152]
 _rpSkinD3D9CreatePlainPipe ENDP
 ALIGN 16
 _rpSkinDeinitialize PROC
-	jmp qword ptr [PortRenderSetSlots + 1144]
+	jmp qword ptr [PortRenderSetSlots + 1160]
 _rpSkinDeinitialize ENDP
 ALIGN 16
 _rpSkinGeometryNativeRead PROC
-	jmp qword ptr [PortRenderSetSlots + 1152]
+	jmp qword ptr [PortRenderSetSlots + 1168]
 _rpSkinGeometryNativeRead ENDP
 ALIGN 16
 _rpSkinGeometryNativeSize PROC
-	jmp qword ptr [PortRenderSetSlots + 1160]
+	jmp qword ptr [PortRenderSetSlots + 1176]
 _rpSkinGeometryNativeSize ENDP
 ALIGN 16
 _rpSkinGeometryNativeWrite PROC
-	jmp qword ptr [PortRenderSetSlots + 1168]
+	jmp qword ptr [PortRenderSetSlots + 1184]
 _rpSkinGeometryNativeWrite ENDP
 ALIGN 16
 _rpSkinInitialize PROC
-	jmp qword ptr [PortRenderSetSlots + 1176]
+	jmp qword ptr [PortRenderSetSlots + 1192]
 _rpSkinInitialize ENDP
 ALIGN 16
 _rpSkinPipelinesDestroy PROC
-	jmp qword ptr [PortRenderSetSlots + 1184]
+	jmp qword ptr [PortRenderSetSlots + 1200]
 _rpSkinPipelinesDestroy ENDP
 ALIGN 16
 _rpWorldSectorNativeRead PROC
-	jmp qword ptr [PortRenderSetSlots + 1192]
+	jmp qword ptr [PortRenderSetSlots + 1208]
 _rpWorldSectorNativeRead ENDP
 ALIGN 16
 _rpWorldSectorNativeSize PROC
-	jmp qword ptr [PortRenderSetSlots + 1200]
+	jmp qword ptr [PortRenderSetSlots + 1216]
 _rpWorldSectorNativeSize ENDP
 ALIGN 16
 _rpWorldSectorNativeWrite PROC
-	jmp qword ptr [PortRenderSetSlots + 1208]
+	jmp qword ptr [PortRenderSetSlots + 1224]
 _rpWorldSectorNativeWrite ENDP
 ALIGN 16
 _rwD3D9DeviceGetRestoreCallback PROC
-	jmp qword ptr [PortRenderSetSlots + 1216]
+	jmp qword ptr [PortRenderSetSlots + 1232]
 _rwD3D9DeviceGetRestoreCallback ENDP
 ALIGN 16
 _rwD3D9DeviceSetRestoreCallback PROC
-	jmp qword ptr [PortRenderSetSlots + 1224]
+	jmp qword ptr [PortRenderSetSlots + 1240]
 _rwD3D9DeviceSetRestoreCallback ENDP
 ALIGN 16
 _rwD3D9Im3DRenderClose PROC
-	jmp qword ptr [PortRenderSetSlots + 1232]
+	jmp qword ptr [PortRenderSetSlots + 1248]
 _rwD3D9Im3DRenderClose ENDP
 ALIGN 16
 _rwD3D9Im3DRenderOpen PROC
-	jmp qword ptr [PortRenderSetSlots + 1240]
+	jmp qword ptr [PortRenderSetSlots + 1256]
 _rwD3D9Im3DRenderOpen ENDP
 ALIGN 16
 _rwD3D9LightsClose PROC
-	jmp qword ptr [PortRenderSetSlots + 1248]
+	jmp qword ptr [PortRenderSetSlots + 1264]
 _rwD3D9LightsClose ENDP
 ALIGN 16
 _rwD3D9LightsOpen PROC
-	jmp qword ptr [PortRenderSetSlots + 1256]
+	jmp qword ptr [PortRenderSetSlots + 1272]
 _rwD3D9LightsOpen ENDP
 ALIGN 16
 _rwDeviceGetHandle PROC
-	jmp qword ptr [PortRenderSetSlots + 1264]
+	jmp qword ptr [PortRenderSetSlots + 1280]
 _rwDeviceGetHandle ENDP
 ALIGN 16
 _rwDeviceRegisterPlugin PROC
-	jmp qword ptr [PortRenderSetSlots + 1272]
+	jmp qword ptr [PortRenderSetSlots + 1288]
 _rwDeviceRegisterPlugin ENDP
 
 END

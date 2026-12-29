@@ -53,6 +53,9 @@ bool statsEnabled;
 namespace {
 
 const unsigned FRAMES = 2;
+// #6075: the shadow map's caster passes a frame the overlay times (Very High's
+// two cascades)
+const unsigned TIMER_SHADOW_PASSES = 2;
 const VkDeviceSize CHUNK_SIZE = 8 << 20;
 
 struct Frame {
@@ -68,6 +71,11 @@ struct Frame {
   VkDeviceSize used;
   std::vector<DeferredBase *> deletes;
   bool submitted;
+  // #6075: the performance overlay's timestamps written in the frame (its
+  // queries of timerPool, TimerQueryBase's): its start, its end, and the shadow
+  // map's caster passes' marks
+  bool timed;
+  unsigned shadowMarks;
 };
 
 bool trace;
@@ -344,6 +352,82 @@ void BeginCommandBuffer(Frame &frame) {
   InvalidateState();
 }
 
+// ---- #6075: the performance overlay's GPU times ----
+//
+// While the overlay is shown (rqStatsWanted), each frame writes a timestamp at
+// the start of its command buffer and one at its end, and the shadow map's
+// caster passes one at each of their ends (rqGpuMark). The frame's slot is
+// read when it comes round again, after its fence: the results are there, so
+// nothing waits. A queue family without timestamps times nothing.
+
+const unsigned TIMER_QUERIES = 2 + 2 * TIMER_SHADOW_PASSES; // a frame's
+VkQueryPool timerPool;
+bool timerTried;
+
+unsigned TimerQueryBase() { return frameIndex * TIMER_QUERIES; }
+
+bool TimerReady() {
+  if (!timerTried) {
+    timerTried = true;
+    uint32_t count = 0;
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count, nullptr);
+    std::vector<VkQueueFamilyProperties> families(count);
+    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &count,
+                                             Data(families));
+    if (queueFamily < count && families[queueFamily].timestampValidBits &&
+        properties.limits.timestampPeriod > 0.0f) {
+      VkQueryPoolCreateInfo info = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+      info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+      info.queryCount = FRAMES * TIMER_QUERIES;
+      if (vkCreateQueryPool(device, &info, nullptr, &timerPool) != VK_SUCCESS)
+        timerPool = VK_NULL_HANDLE;
+    }
+  }
+  return timerPool != VK_NULL_HANDLE;
+}
+
+// the frame in this slot, done (its fence waited for): its times published
+void TimerRead(Frame &frame) {
+  if (!frame.timed)
+    return;
+  frame.timed = false;
+  uint64_t stamps[TIMER_QUERIES];
+  unsigned count = 2 + frame.shadowMarks;
+  if (vkGetQueryPoolResults(device, timerPool, TimerQueryBase(), count,
+                            sizeof(stamps), stamps, sizeof(uint64_t),
+                            VK_QUERY_RESULT_64_BIT) != VK_SUCCESS)
+    return;
+  double period = properties.limits.timestampPeriod;
+  if (stamps[1] > stamps[0])
+    RQStatsGpuFrame((unsigned long long)((stamps[1] - stamps[0]) * period));
+  if (frame.shadowMarks >= 2) {
+    unsigned long long shadow = 0;
+    for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
+      if (stamps[3 + i] > stamps[2 + i])
+        shadow +=
+            (unsigned long long)((stamps[3 + i] - stamps[2 + i]) * period);
+    RQStatsGpuShadow(shadow);
+  }
+}
+
+// the frame's first timestamp, its queries reset first (outside a rendering)
+void TimerBegin(Frame &frame) {
+  frame.shadowMarks = 0;
+  frame.timed =
+      __atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) && TimerReady();
+  if (!frame.timed)
+    return;
+  vkCmdResetQueryPool(frame.cmd, timerPool, TimerQueryBase(), TIMER_QUERIES);
+  vkCmdWriteTimestamp(frame.cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, timerPool,
+                      TimerQueryBase());
+}
+
+void TimerEnd(Frame &frame) {
+  if (frame.timed)
+    vkCmdWriteTimestamp(frame.cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                        timerPool, TimerQueryBase() + 1);
+}
+
 void BeginFrame() {
   Frame &frame = frames[frameIndex];
   if (frame.submitted) {
@@ -354,11 +438,31 @@ void BeginFrame() {
     Check(vkResetFences(device, 1, &frame.fence), "vkResetFences");
     frame.submitted = false;
   }
+  TimerRead(frame); // #6075
   RunDeletes(frame);
   frame.chunk = 0;
   frame.used = 0;
   vkFrameSerial++;
   BeginCommandBuffer(frame);
+  TimerBegin(frame); // #6075
+}
+
+// #6075: a shadow map caster pass's mark (rqGpuMark), at most
+// TIMER_SHADOW_PASSES passes a frame
+void TimerShadowMark(RQGpuMark mark) {
+  Cmd();
+  Frame &frame = frames[frameIndex];
+  if (!frame.timed)
+    return;
+  bool begin = mark == RQGM_ShadowBegin;
+  if ((frame.shadowMarks % 2 == 0) != begin ||
+      frame.shadowMarks >= 2 * TIMER_SHADOW_PASSES)
+    return;
+  vkCmdWriteTimestamp(frame.cmd,
+                      begin ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+                            : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                      timerPool, TimerQueryBase() + 2 + frame.shadowMarks);
+  frame.shadowMarks++;
 }
 
 VkSampler MakeSampler(VkFilter filter) {
@@ -1189,6 +1293,7 @@ void Present() {
                          VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0,
                          nullptr, 1, &toPresent);
   }
+  TimerEnd(frame); // #6075
   Check(vkEndCommandBuffer(cmd), "vkEndCommandBuffer");
   VkPipelineStageFlags waitStage =
       VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
@@ -2926,6 +3031,10 @@ void RQ_Command_rqInit(char *&qData) {
 
 void RQ_Command_rqShutdown(char *&qData) {
   vkDeviceWaitIdle(vk::device);
+  if (vk::timerPool) { // #6075
+    vkDestroyQueryPool(vk::device, vk::timerPool, nullptr);
+    vk::timerPool = VK_NULL_HANDLE;
+  }
   vk::WarmStop(); // before the save: the thread's pipelines are in the cache
                   // too
   vk::CacheSave(0, true);
@@ -3004,3 +3113,8 @@ void RQ_Command_rqSwapBuffers(char *&qData) {
 void OS_ScreenSwapBuffers() { vk::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
+
+// #6075: the performance overlay's GPU mark
+void RQ_Command_rqGpuMark(char *&qData) {
+  vk::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
+}

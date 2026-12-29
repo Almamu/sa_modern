@@ -11,6 +11,7 @@
 #include "Pad.h"
 
 #include "../Peds/PlayerPed.h"
+#include "PerfOverlay.h" // the performance overlay's key (#6075)
 #include "PlayerPads.h"
 #include "player.h"
 #include <stdio.h>
@@ -3096,6 +3097,8 @@ void WriteBindingsToUserSettings() {
   }
   // #6048: the pad's controls written are the ones set, none included
   UserSettingsSet("Controls", "PadBindingsSaved", "1");
+  // #6075: and the performance overlay's key, which isn't an action
+  CPerfOverlay::WriteBinding();
 }
 
 // Whether sa.ini's pad controls are the ones the menu set (#6048): every
@@ -3186,6 +3189,7 @@ void LoadSavedControls() {
   }
   // the second player's (#5954): his bindings start from PC's joypad defaults
   CPlayerPads::Load();
+  CPerfOverlay::LoadBinding(); // #6075: its key, F9 written when there's none
   if (!UserSettingsHasMenuAndControls())
     FrontEndMenuManager.SaveSettings();
 }

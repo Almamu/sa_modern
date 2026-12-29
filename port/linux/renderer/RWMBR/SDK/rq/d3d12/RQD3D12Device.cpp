@@ -68,6 +68,7 @@ struct Frame {
   size_t chunk;
   UINT64 used;
   std::vector<DeferredBase *> deletes;
+  bool timed; // #6075: the overlay's timestamps were written in it
 };
 
 // d3d12.dll's and dxgi.dll's entries, looked up at the start
@@ -213,9 +214,89 @@ void RunDeletes(Frame &frame) {
   frame.deletes.clear();
 }
 
+// ---- #6075: the performance overlay's GPU times ----
+//
+// While the overlay is shown (rqStatsWanted), each frame writes a timestamp at
+// the start of its command list and one before it's submitted, resolved into
+// the frame's slot of a read-back buffer. The slot is read when the frame comes
+// round again, after its fence: nothing waits.
+
+ID3D12QueryHeap *timerHeap;
+ID3D12Resource *timerReadback;
+const UINT64 *timerStamps; // timerReadback, mapped
+UINT64 timerFrequency;
+bool timerTried;
+
+bool TimerReady() {
+  if (!timerTried) {
+    timerTried = true;
+    D3D12_QUERY_HEAP_DESC desc = {};
+    desc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+    desc.Count = FRAMES * 2;
+    D3D12_HEAP_PROPERTIES heap = {};
+    heap.Type = D3D12_HEAP_TYPE_READBACK;
+    D3D12_RESOURCE_DESC buffer = {};
+    buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    buffer.Width = FRAMES * 2 * sizeof(UINT64);
+    buffer.Height = 1;
+    buffer.DepthOrArraySize = 1;
+    buffer.MipLevels = 1;
+    buffer.SampleDesc.Count = 1;
+    buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    void *mapped = nullptr;
+    if (FAILED(queue->GetTimestampFrequency(&timerFrequency)) ||
+        !timerFrequency ||
+        FAILED(device->CreateQueryHeap(&desc, __uuidof(ID3D12QueryHeap),
+                                       (void **)&timerHeap)) ||
+        FAILED(device->CreateCommittedResource(
+            &heap, D3D12_HEAP_FLAG_NONE, &buffer,
+            D3D12_RESOURCE_STATE_COPY_DEST, nullptr, __uuidof(ID3D12Resource),
+            (void **)&timerReadback)) ||
+        FAILED(timerReadback->Map(0, nullptr, &mapped))) {
+      if (timerReadback)
+        timerReadback->Release();
+      if (timerHeap)
+        timerHeap->Release();
+      timerReadback = nullptr;
+      timerHeap = nullptr;
+    } else
+      timerStamps = (const UINT64 *)mapped;
+  }
+  return timerHeap != nullptr;
+}
+
+// the frame in this slot, done (its fence waited for): its time published
+void TimerRead(Frame &frame) {
+  if (!frame.timed)
+    return;
+  frame.timed = false;
+  UINT64 begin = timerStamps[frameIndex * 2],
+         end = timerStamps[frameIndex * 2 + 1];
+  if (end > begin)
+    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
+                                         (double)timerFrequency));
+}
+
+void TimerBegin(Frame &frame) {
+  frame.timed =
+      __atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) && TimerReady();
+  if (frame.timed)
+    list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2);
+}
+
+void TimerEnd(Frame &frame) {
+  if (!frame.timed)
+    return;
+  list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2 + 1);
+  list->ResolveQueryData(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2,
+                         2, timerReadback,
+                         (UINT64)frameIndex * 2 * sizeof(UINT64));
+}
+
 void BeginFrame() {
   Frame &frame = frames[frameIndex];
   WaitFor(frame.fenceValue);
+  TimerRead(frame); // #6075
   RunDeletes(frame);
   frame.chunk = 0;
   frame.used = 0;
@@ -228,6 +309,7 @@ void BeginFrame() {
   recording = true;
   InvalidateState();
   TargetChanged();
+  TimerBegin(frame); // #6075
 }
 
 // the frame's commands closed and run; the frame's fence value signalled after
@@ -1047,6 +1129,8 @@ void SubmitAndWait() {
   // the same frame records on: its ring's data so far is done with, and its
   // deletes can run
   RunDeletes(frames[frameIndex]);
+  // #6075: its timestamps weren't resolved: the frame is timed again from here
+  frames[frameIndex].timed = false;
   BeginFrame();
 }
 
@@ -1475,6 +1559,7 @@ void Present() {
       FlushBarriers();
     }
   }
+  TimerEnd(frames[frameIndex]); // #6075
   Submit();
   if (present) {
     // vsync; else Vulkan's MAILBOX where the window is composed (a flip-model
@@ -1543,6 +1628,12 @@ void RQ_Command_rqInit(char *&qData) {
 
 void RQ_Command_rqShutdown(char *&qData) {
   d12::SubmitAndWait();
+  if (d12::timerHeap) { // #6075
+    d12::timerReadback->Release();
+    d12::timerHeap->Release();
+    d12::timerReadback = nullptr;
+    d12::timerHeap = nullptr;
+  }
   // the warm-up's states in the library before it's saved
   d12::WarmStop();
   d12::PipelineCacheSave(0, true);
@@ -1625,3 +1716,9 @@ void RQ_Command_rqSwapBuffers(char *&qData) {
 void OS_ScreenSwapBuffers() { d12::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
+
+// #6075: the performance overlay's GPU mark: Direct3D 12 has no shadow map
+// yet, so only its frames are timed
+void RQ_Command_rqGpuMark(char *&qData) {
+  RQ_PopFromQueue<unsigned int>(qData);
+}

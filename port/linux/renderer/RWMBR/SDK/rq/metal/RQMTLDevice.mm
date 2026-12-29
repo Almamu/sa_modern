@@ -523,7 +523,14 @@ void Present() {
     }
     unsigned serial = frameSerial;
     dispatch_semaphore_t semaphore = framesInFlight;
+    // #6075: the performance overlay's GPU time, the frame's command buffer's
+    // own (GPUStartTime and GPUEndTime, in seconds), while it's shown
+    const bool timed = __atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED);
     [cmd addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
+      if (timed && buffer.GPUEndTime > buffer.GPUStartTime)
+        RQStatsGpuFrame(
+            (unsigned long long)((buffer.GPUEndTime - buffer.GPUStartTime) *
+                                 1e9));
       finishedSerial.store(serial);
       dispatch_semaphore_signal(semaphore);
     }];
@@ -1095,3 +1102,9 @@ void RQ_Command_rqSwapBuffers(char *&qData) {
 void OS_ScreenSwapBuffers() { mtl::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
+
+// #6075: the performance overlay's GPU mark: Metal times the frame's command
+// buffer only, not the shadow map's passes in it
+void RQ_Command_rqGpuMark(char *&qData) {
+  RQ_PopFromQueue<unsigned int>(qData);
+}

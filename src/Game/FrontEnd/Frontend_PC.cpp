@@ -22,6 +22,7 @@
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
+#include "../Core/PerfOverlay.h" // Display > Other's Performance Overlay (#6075)
 #include "../Core/Renderer.h"
 #include "../Core/Stats.h"
 #include "../Core/TimeCycle.h" // PS2 Visuals' colours (#5791)
@@ -1452,6 +1453,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     CStreaming::SetTrafficVariety(false);   // #5807: PC's
     CCarCtrl::SetKeepTrafficSetting(false); // #5851: PC's
     m_PrefsSavePhotosToGallery = true;
+    CPerfOverlay::SetLevel(PERF_OVERLAY_OFF); // #6075
     break;
   case SCR_DISPLAY_SUBTITLES:
     m_PrefsShowSubtitles = false; // PC's Display Setup default (Interface's row
@@ -1577,6 +1579,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     CCarCtrl::SetKeepTrafficSetting(
         !CCarCtrl::GetKeepTrafficSetting()); // #5851: kept in sa.ini, used at
                                              // once
+    break;
+  case MENUOPT_PERF_OVERLAY: // #6075: the next level, or the one before,
+                             // kept in sa.ini, shown from the next frame
+    CPerfOverlay::SetLevel((CPerfOverlay::GetLevel() +
+                            (LeftRight < 0 ? -1 : 1) +
+                            NUM_PERF_OVERLAY_LEVELS) %
+                           NUM_PERF_OVERLAY_LEVELS);
     break;
   // Display's HUD page: kept in sa.ini at once, and drawn so from the next
   // frame

@@ -51,7 +51,7 @@ alone keeps its number as `[Port] ImportedVideoMode` until the first start finds
 
 The menu's places (#5683): Options > Display Setup (the PlayStation 2 style's Display tab) leads to five pages,
 **Screen** (Resolution, Display Mode, Monitor, Vertical Sync, Frame Limiter, Frame Pacing, Start-up Window), **Graphics** (Draw Distance, Visual FX Quality, Shadow Quality, ..., PS2 Visuals, then Vector Map and Icons, last), **Interface** (Brightness, Subtitles, Menu Style, Language), **HUD** (HUD Mode, Radar Mode,
-Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos). Every page has its own Restore
+Legend, HUD Aspect, HUD Scale) and **Other** (Discord Presence, Skip Intro, Store Gallery Photos, Performance Overlay). Every page has its own Restore
 Defaults but Screen and Graphics, which have none since #5817 (the user's request). Interface's Subtitles leads to the **Subtitles** page (Subtitles, Size, Colour, Background, Opacity).
 
 | key | meaning | values | default | was |
@@ -96,6 +96,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `SubtitleColour` | Subtitles' Colour: the subtitles' text (highlighted words keep their colours; the black shadow stays) | `0` white (PC's), `1` yellow, `2` cyan, `3` green, `4` orange, `5` pink | `0` | new |
 | `SubtitleBackground` | Subtitles' Background: a box behind the subtitles | `0` none (PC's), `1` black, `2` grey, `3` dark blue | `0` | new |
 | `SubtitleOpacity` | Subtitles' Opacity: the background box's | `25`, `50`, `75`, `100` (percent) | `75` | new |
+| `PerfOverlay` | Other's Performance Overlay (#6075): a panel of the frame's times and the game's limits on the right of the screen during play (not in the menus), in the game's font, placed and sized as the HUD is (HUD Aspect, HUD Scale), the same on every renderer. `[Bindings]`' `PERF_OVERLAY` key (F9) cycles it, and it's kept. **Simple**: the frame rate; the frame's time (averaged over a quarter of a second, the text's refresh) and the slowest frame of the last second; a graph of the last 120 frames (green to 60 fps, yellow to 30, red slower; lines at 60 and 30); the main thread's time for the frame (Idle's work to the swap, less its waits on the render queue's thread), the render queue's thread's (the time it wasn't asleep or in the swap; Direct3D 9 has none) and the GPU's, from the renderer's timestamps, read a frame or more later and never waited for (Vulkan and Direct3D 12 time the frame's command buffer; Direct3D 9 and 11, OpenGL and GL ES from the frame's first command to its last, so a frame the CPU holds back counts its wait too; Metal the frame's command buffer; "-" where the device has no timestamps). **Detailed**: and the streaming (the memory budget and the requests; the memory used, evictions and waits come with #6066's streaming figures, "-" until then), the process's memory (resident; the address space used of 4 GB on the 32-bit builds), the renderer (its name, draws a frame, triangles a frame, instanced draws and their copies, the shadow map's casters and its time on the main thread and the GPU (GL and Vulkan), and the pipelines made at a draw a second and how many draws found theirs in the cache: Vulkan and Direct3D 12), and a second column of the pools and lists: each one's entries now, the most since the level was chosen, and its size, the most in yellow from 80% of the size and red from 95%. The lists are the frame's: the scene's render lists and alpha lists, the shadows stored for the frame's draw. Off costs nothing: nothing is timed or counted but the draws, and the GPU writes no timestamps | `off`, `simple`, `detailed` | `off` | new |
 
 ### `[Audio]`
 
@@ -153,6 +154,11 @@ Keys: `A` to `Z`, `0` to `9`, the other characters as they are (`Space` and `Com
 `RShift`, `Shift`, `LCtrl`, `RCtrl`, `LAlt`, `RAlt`, `LWin`, `RWin`, `Menu`; `#<code>` for any other code the game
 keeps (a lower-case letter, a Latin-1 character such as `#233`). Nothing after the `=` unbinds the action. A line that
 can't be read (an unknown name, a device given twice) keeps the action's default controls, and a missing line too.
+
+`PERF_OVERLAY` (#6075) isn't one of the game's actions: it's the key that cycles the performance overlay (`[Display]
+PerfOverlay`), Off, Simple, Detailed. Only its `Key:` and `Key2:` are taken (a mouse or pad button would be the
+game's), it has no row in the Controls menu, and it's F9 when the line is missing (written then): a key PC's Controls
+menu never lets an action take.
 
 ```ini
 [Bindings]

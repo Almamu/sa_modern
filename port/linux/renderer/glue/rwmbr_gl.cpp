@@ -449,15 +449,156 @@ void PortRendererReadPixels(int x, int y, int width, int height, void *pixels) {
 extern unsigned long long rqRateSwap;
 unsigned long long RQ_Nanoseconds();
 
+// defined in rq/RenderQueue.cpp (#6075): the performance overlay's
+extern bool rqStatsWanted;
+void RQStatsGpuFrame(unsigned long long frameNs);
+void RQStatsGpuShadow(unsigned long long shadowNs);
+
 namespace {
 
+// ---- #6075: the performance overlay's GPU times ----
+//
+// While the overlay is shown (rqStatsWanted), each frame writes a timestamp
+// after the last frame's swap and one before its own, and the shadow map's
+// caster passes one at each of their ends (rqGpuMark): desktop GL 3.3's
+// glQueryCounter, or GL ES's EXT_disjoint_timer_query. They're kept in a ring
+// of TIMER_FRAMES and read TIMER_FRAMES - 1 frames later, if the GPU has got
+// there (GL_QUERY_RESULT_AVAILABLE); else that frame's time is left out, so
+// nothing waits. A context with neither times nothing.
+
+typedef void(GLAD_API_PTR *GenQueriesFn)(GLsizei, GLuint *);
+typedef void(GLAD_API_PTR *QueryCounterFn)(GLuint, GLenum);
+typedef void(GLAD_API_PTR *GetQueryObjectivFn)(GLuint, GLenum, GLint *);
+typedef void(GLAD_API_PTR *GetQueryObjectui64vFn)(GLuint, GLenum, GLuint64 *);
+
+const unsigned TIMER_FRAMES = 4;
+const unsigned TIMER_SHADOW_PASSES = 2; // Very High's two cascades
+const unsigned TIMER_QUERIES = 2 + 2 * TIMER_SHADOW_PASSES;
+const GLenum TIMER_TIMESTAMP = 0x8E28;        // GL_TIMESTAMP(_EXT)
+const GLenum TIMER_RESULT = 0x8866;           // GL_QUERY_RESULT(_EXT)
+const GLenum TIMER_RESULT_AVAILABLE = 0x8867; // GL_QUERY_RESULT_AVAILABLE(_EXT)
+const GLenum TIMER_GPU_DISJOINT = 0x8FBB;     // GL_GPU_DISJOINT_EXT
+
+struct TimerFrame {
+  GLuint queries[TIMER_QUERIES];
+  unsigned shadowMarks;
+  bool issued;
+};
+TimerFrame timerFrames[TIMER_FRAMES];
+unsigned timerNext;
+bool timerTried, timerOpen, timerDisjointExt;
+QueryCounterFn timerCounter;
+GetQueryObjectivFn timerGetInt;
+GetQueryObjectui64vFn timerGet64;
+
+bool TimerReady() {
+  if (timerTried)
+    return timerCounter != nullptr;
+  timerTried = true;
+  const char *suffix = nullptr;
+  const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+  if (GLAD_GL_VERSION_3_3)
+    suffix = "";
+  else if (extensions && strstr(extensions, "GL_EXT_disjoint_timer_query")) {
+    suffix = "EXT";
+    timerDisjointExt = true;
+  }
+  if (!suffix)
+    return false;
+  char name[64];
+  snprintf(name, sizeof(name), "glGenQueries%s", suffix);
+  GenQueriesFn gen = (GenQueriesFn)PortWindowGLGetProcAddress(name);
+  snprintf(name, sizeof(name), "glQueryCounter%s", suffix);
+  timerCounter = (QueryCounterFn)PortWindowGLGetProcAddress(name);
+  snprintf(name, sizeof(name), "glGetQueryObjectiv%s", suffix);
+  timerGetInt = (GetQueryObjectivFn)PortWindowGLGetProcAddress(name);
+  snprintf(name, sizeof(name), "glGetQueryObjectui64v%s", suffix);
+  timerGet64 = (GetQueryObjectui64vFn)PortWindowGLGetProcAddress(name);
+  if (!gen || !timerCounter || !timerGetInt || !timerGet64) {
+    timerCounter = nullptr;
+    return false;
+  }
+  for (unsigned i = 0; i < TIMER_FRAMES; i++)
+    gen(TIMER_QUERIES, timerFrames[i].queries);
+  return true;
+}
+
+// the ring's oldest frame, if the GPU is done with it
+void TimerRead(TimerFrame &frame) {
+  if (!frame.issued)
+    return;
+  frame.issued = false;
+  unsigned count = 2 + frame.shadowMarks;
+  // the frame's end (query 1) is the one written last
+  GLint available = 0;
+  timerGetInt(frame.queries[1], TIMER_RESULT_AVAILABLE, &available);
+  if (!available)
+    return;
+  GLuint64 stamps[TIMER_QUERIES];
+  for (unsigned i = 0; i < count; i++)
+    timerGet64(frame.queries[i], TIMER_RESULT, &stamps[i]);
+  if (timerDisjointExt) {
+    GLint disjoint = 0;
+    glGetIntegerv(TIMER_GPU_DISJOINT, &disjoint);
+    if (disjoint)
+      return;
+  }
+  if (stamps[1] > stamps[0])
+    RQStatsGpuFrame(stamps[1] - stamps[0]);
+  if (frame.shadowMarks >= 2) {
+    unsigned long long shadow = 0;
+    for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
+      if (stamps[3 + i] > stamps[2 + i])
+        shadow += stamps[3 + i] - stamps[2 + i];
+    RQStatsGpuShadow(shadow);
+  }
+}
+
+// the frame's end before its swap, and the next frame's start after it
+void TimerBeforeSwap() {
+  if (!timerOpen)
+    return;
+  TimerFrame &frame = timerFrames[timerNext];
+  timerCounter(frame.queries[1], TIMER_TIMESTAMP);
+  frame.issued = true;
+  timerOpen = false;
+  timerNext = (timerNext + 1) % TIMER_FRAMES;
+}
+
+void TimerAfterSwap() {
+  if (!__atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) || !TimerReady())
+    return;
+  TimerFrame &next = timerFrames[timerNext];
+  TimerRead(next);
+  next.issued = false;
+  next.shadowMarks = 0;
+  timerCounter(next.queries[0], TIMER_TIMESTAMP);
+  timerOpen = true;
+}
+
 void Swap() {
+  TimerBeforeSwap(); // #6075
   unsigned long long start = RQ_Nanoseconds();
   PortWindowSwap(PortRendererSwapVsync());
   rqRateSwap += RQ_Nanoseconds() - start;
+  TimerAfterSwap(); // #6075
 }
 
 } // namespace
+
+// #6075: a shadow map caster pass's mark (rqGpuMark, RQES2Misc.cpp's), at most
+// TIMER_SHADOW_PASSES passes a frame
+void PortRendererGpuMark(int mark) {
+  if (!timerOpen)
+    return;
+  TimerFrame &frame = timerFrames[timerNext];
+  bool begin = mark == 0; // RQGM_ShadowBegin
+  if ((frame.shadowMarks % 2 == 0) != begin ||
+      frame.shadowMarks >= 2 * TIMER_SHADOW_PASSES)
+    return;
+  timerCounter(frame.queries[2 + frame.shadowMarks], TIMER_TIMESTAMP);
+  frame.shadowMarks++;
+}
 
 // ---- PC's gamma ramp (rwmbr_os.cpp's table) ----
 //

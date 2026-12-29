@@ -344,6 +344,7 @@
     <ClCompile Include="..\..\src\Game\Core\Timer.cpp" />
     <ClCompile Include="..\..\src\Game\Core\user.cpp" />
     <ClCompile Include="..\..\src\Game\Core\Screenshot.cpp" />
+    <ClCompile Include="..\..\src\Game\Core\PerfOverlay.cpp" />
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp" />
     <ClCompile Include="..\..\src\Game\Core\PS2Assets.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\SaveTranslation.cpp" />
@@ -790,6 +791,7 @@
     <ClInclude Include="..\..\src\Game\Core\TimeCycle.h" />
     <ClInclude Include="..\..\src\Game\Core\Timer.h" />
     <ClInclude Include="..\..\src\Game\Core\Screenshot.h" />
+    <ClInclude Include="..\..\src\Game\Core\PerfOverlay.h" />
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2Assets.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2DiscFiles.h" />
@@ -1023,6 +1025,7 @@
     <ClInclude Include="..\..\src\Game\win\osw.h" />
     <ClInclude Include="..\..\port\linux\platform\pads.h" />
     <ClInclude Include="..\..\port\linux\platform\portlog.h" />
+    <ClInclude Include="..\..\port\linux\platform\renderer_stats.h" />
     <ClInclude Include="..\..\src\Game\win\protCheck.h" />
     <ClInclude Include="..\..\src\Game\win\win.h" />
   </ItemGroup>

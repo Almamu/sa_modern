@@ -68,6 +68,8 @@
 #define PortShadowMapEndReceivers GTASA_RENDER_SET_NAME(PortShadowMapEndReceivers)
 #define PortRenderScaleBeginScene GTASA_RENDER_SET_NAME(PortRenderScaleBeginScene)
 #define PortRenderScaleEndScene GTASA_RENDER_SET_NAME(PortRenderScaleEndScene)
+#define PortRendererGetStats GTASA_RENDER_SET_NAME(PortRendererGetStats)
+#define PortRendererStatsWanted GTASA_RENDER_SET_NAME(PortRendererStatsWanted)
 #define RenderHorizon GTASA_RENDER_SET_NAME(RenderHorizon)
 #define RpAnisotGetMaxSupportedMaxAnisotropy GTASA_RENDER_SET_NAME(RpAnisotGetMaxSupportedMaxAnisotropy)
 #define RpAnisotPluginAttach GTASA_RENDER_SET_NAME(RpAnisotPluginAttach)
