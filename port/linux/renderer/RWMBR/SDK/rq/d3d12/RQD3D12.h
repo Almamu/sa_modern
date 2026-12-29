@@ -65,8 +65,8 @@ extern IDXGIFactory2 *factory;
 extern DXGI_ADAPTER_DESC1 adapterDesc;
 extern char adapterName[128];
 extern D3D_FEATURE_LEVEL featureLevel;
-// the GPU's memory is the host's (an integrated GPU: D3D12_FEATURE_ARCHITECTURE's
-// UMA), and cache-coherently so
+// the GPU's memory is the host's (an integrated GPU:
+// D3D12_FEATURE_ARCHITECTURE's UMA), and cache-coherently so
 extern bool uma, cacheCoherentUma;
 
 // the frame's command list, begun when the first command needs it
@@ -146,6 +146,37 @@ void InvalidateState();
 void Present();
 const char *ResultText(HRESULT result);
 
+// the root signature every pipeline state is made with (RQD3D12State.cpp):
+// the shared shader layout's (#6018: tools/dxbc.py), parameter 0 the uniforms'
+// block (b0, a root constant buffer view in the frame's ring), 1 the vertex
+// attributes' scales (b1, root constants: an integer attribute read through a
+// normalized format, then scaled back), 2-4 the texture slots' views (t1-t3)
+// and 5-7 their samplers (s1-s3), a descriptor table of one each
+enum {
+  ROOT_UNIFORMS,
+  ROOT_SCALES,
+  ROOT_TEXTURES,
+  ROOT_SAMPLERS = ROOT_TEXTURES + 3,
+  ROOT_COUNT = ROOT_SAMPLERS + 3,
+};
+// RQAttribScale's floats: one for each vertex input location (the VAT_
+// attributes and the instance matrices' four columns)
+const unsigned SCALE_COUNT = 12;
+extern ID3D12RootSignature *rootSignature;
+bool MakeRootSignature();
+// d3d12.dll's D3D12SerializeRootSignature (RQD3D12Device.cpp)
+extern PFN_D3D12_SERIALIZE_ROOT_SIGNATURE serializeRootSignature;
+// a shader stage's SM 5.0 bytecode in the Direct3D backends' table, by its
+// SPIR-V's key (RQD3D12Shader.cpp), or false
+bool ShaderBytecode(uint64_t key, const void *&code, size_t &size);
+
+// the textures the draws sample (RQD3D12Texture.cpp): in their state for it,
+// and the views and samplers of the slots (a black texture's for an empty one)
+void PrepareTextures(unsigned samplerMask);
+D3D12_GPU_DESCRIPTOR_HANDLE TextureView(unsigned slot);
+D3D12_GPU_DESCRIPTOR_HANDLE TextureSampler(unsigned slot);
+void TexturesInit();
+
 // $GTASA_PORT_D3D12_STATS: a line a frame on stderr with the frame's time and
 // these counters
 struct Stats {
@@ -158,6 +189,76 @@ extern Stats stats;
 extern bool statsEnabled;
 
 } // namespace d12
+
+class D12Shader;
+
+namespace d12 {
+// before a draw (RQD3D12State.cpp): the pipeline state for the shader, the
+// input layout (each VAT_ location's format, DXGI_FORMAT_UNKNOWN for none; the
+// instance matrices when instanced) and the topology type, bound with the root
+// arguments and the dynamic state; false if it can't be drawn
+bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
+                 const DXGI_FORMAT *formats, bool instanced,
+                 const float *scales);
+// the topology on the command list, when it isn't already
+void SetTopology(D3D12_PRIMITIVE_TOPOLOGY topology);
+} // namespace d12
+
+// a shader (RQD3D12Shader.cpp): the ES2 builder's GLSL as Vulkan GLSL
+// (rq/vulkan/RQVKGLSL.cpp), its stages' bytecode from the shared table under
+// their SPIR-V keys, and its uniforms' std140 block, which is the HLSL's b0
+// (SPIRV-Cross keeps the block's offsets)
+class D12Shader : public RQShader {
+public:
+  struct VectorBinding {
+    float value[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    unsigned numVals = 4;
+    bool isDirty = true;
+  };
+  struct MatrixBinding {
+    float value[16] = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                       0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f};
+    bool isDirty = true;
+  };
+  // the main thread's
+  VectorBinding vBindings[SCV_MAX];
+  MatrixBinding mBindings[SCM_MAX];
+  bool anyDirty = true;
+  static float colorAttribute[4];
+  static bool colorAttributeDirty;
+  // the render queue's
+  D3D12_SHADER_BYTECODE vertex = {}, pixel = {};
+  unsigned id = 0; // the pipeline states' key
+  int vectorOffsets[SCV_MAX];
+  int vectorSizes[SCV_MAX];
+  int matrixOffsets[SCM_MAX];
+  int matrixSizes[SCM_MAX]; // 9 or 16
+  int bonesOffset = -1;
+  unsigned bonesCapacity = 0;
+  std::vector<unsigned char> block; // the uniforms' std140 block
+  bool blockDirty = true;
+  D3D12_GPU_VIRTUAL_ADDRESS blockAddress = 0;
+  unsigned blockFrame = ~0u;
+  unsigned attributeMask = 0; // the input locations the vertex shader reads
+  unsigned samplerMask = 0;   // the texture slots the pixel shader samples
+  unsigned flags = 0;
+
+  D12Shader();
+  ~D12Shader() override;
+  bool Build(const char *pCode, const char *vCode);
+  void SetVectorConstant(RQShaderVectorConstantID id, const float *val,
+                         int numVals) override;
+  void SetMatrixConstant(RQShaderMatrixConstantID id,
+                         const float *val) override;
+  void SetBonesConstant(int boneCount, const float *val) override;
+  void SetColorAttribute(const float *val) override;
+  void Select() override;
+  static D12Shader *activeShader;
+};
+
+// GL's constant colour attribute (glVertexAttrib4fv(VAT_Color)): a disabled
+// VAT_Color reads it
+extern float d12ConstantColor[4];
 
 // the frame's counter (RQD3D12Device.cpp), for what's valid within one frame's
 // ring

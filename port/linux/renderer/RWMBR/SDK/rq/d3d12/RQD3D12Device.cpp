@@ -21,6 +21,7 @@
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../vulkan/RQVKGLSL.h"
 #include "RQD3D12.h"
 
 unsigned d12FrameSerial = 1;
@@ -41,6 +42,7 @@ char adapterName[128];
 D3D_FEATURE_LEVEL featureLevel;
 bool uma, cacheCoherentUma;
 D12RenderTarget *currentTarget;
+PFN_D3D12_SERIALIZE_ROOT_SIGNATURE serializeRootSignature;
 Stats stats;
 bool statsEnabled;
 
@@ -82,7 +84,7 @@ ID3D12GraphicsCommandList *list;
 bool recording;
 std::vector<D3D12_RESOURCE_BARRIER> pendingBarriers;
 bool trace;
-bool opening;     // Open runs: a failure is the start's (Fail)
+bool opening; // Open runs: a failure is the start's (Fail)
 char openFailure[512];
 
 // the descriptor heaps (HeapKind's): a heap, its descriptors' size, its free
@@ -106,6 +108,18 @@ ID3D12Resource *swapBuffers[SWAP_BUFFERS];
 D12Resource backColor, backDepth;
 int frameNumber;
 
+// the swap's pass (rq/vulkan's): the back buffer drawn to the window's buffer,
+// the right way up, scaled with its aspect kept, through PC's gamma ramp
+// (rwmbr_os.cpp's table); its pipeline state (NULL: the table hasn't its
+// shaders, and the back buffer is copied instead), the buffers' views, the
+// ramp's texture and the samplers
+ID3D12PipelineState *presentPipeline;
+bool presentTried;
+unsigned swapViews[SWAP_BUFFERS] = {~0u, ~0u, ~0u};
+D12Resource gammaImage;
+unsigned gammaSeen = ~0u;
+unsigned nearestSampler = ~0u, linearSampler = ~0u;
+
 // what's said of a failed call while Open runs (#4745): the backend doesn't
 // start, and the game says why; once it runs, the game can't go on without it
 bool Fail(const char *format, ...) {
@@ -126,7 +140,8 @@ bool Check(HRESULT result, const char *what) {
     PortLogError("renderer: Direct3D 12: %s failed: %s\n", what,
                  ResultText(result));
     // a lost device (a driver reset, a removed GPU) can't be drawn on again
-    if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET)
+    if (result == DXGI_ERROR_DEVICE_REMOVED ||
+        result == DXGI_ERROR_DEVICE_RESET)
       PortLogError("renderer: Direct3D 12: the device was removed: %s\n",
                    ResultText(device->GetDeviceRemovedReason()));
     return false;
@@ -158,7 +173,8 @@ void BeginFrame() {
   frame.chunk = 0;
   frame.used = 0;
   Check(frame.allocator->Reset(), "ID3D12CommandAllocator::Reset");
-  Check(list->Reset(frame.allocator, nullptr), "ID3D12GraphicsCommandList::Reset");
+  Check(list->Reset(frame.allocator, nullptr),
+        "ID3D12GraphicsCommandList::Reset");
   ID3D12DescriptorHeap *shaderHeaps[2] = {heaps[HEAP_SRV].heap,
                                           heaps[HEAP_SAMPLER].heap};
   list->SetDescriptorHeaps(2, shaderHeaps);
@@ -182,8 +198,9 @@ void Submit() {
 
 bool MakeHeap(HeapKind kind, unsigned capacity) {
   static const D3D12_DESCRIPTOR_HEAP_TYPE types[HEAP_COUNT] = {
-      D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
-      D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_DESCRIPTOR_HEAP_TYPE_DSV};
+      D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
+      D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER, D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
+      D3D12_DESCRIPTOR_HEAP_TYPE_DSV};
   D3D12_DESCRIPTOR_HEAP_DESC desc = {};
   desc.Type = types[kind];
   desc.NumDescriptors = capacity;
@@ -294,8 +311,8 @@ bool MakeSwapChain() {
                                                nullptr, &made),
                "IDXGIFactory2::CreateSwapChainForHwnd"))
       return false;
-    HRESULT result = made->QueryInterface(__uuidof(IDXGISwapChain3),
-                                          (void **)&swapChain);
+    HRESULT result =
+        made->QueryInterface(__uuidof(IDXGISwapChain3), (void **)&swapChain);
     made->Release();
     if (!Check(result, "IDXGISwapChain3"))
       return false;
@@ -307,15 +324,172 @@ bool MakeSwapChain() {
     swapChain->SetMaximumFrameLatency(1);
     latencyWaitable = swapChain->GetFrameLatencyWaitableObject();
   }
-  for (UINT i = 0; i < SWAP_BUFFERS; i++)
+  for (UINT i = 0; i < SWAP_BUFFERS; i++) {
     if (!Check(swapChain->GetBuffer(i, __uuidof(ID3D12Resource),
                                     (void **)&swapBuffers[i]),
                "IDXGISwapChain::GetBuffer"))
       return false;
+    if (swapViews[i] == ~0u)
+      swapViews[i] = AllocateDescriptor(HEAP_RTV);
+    device->CreateRenderTargetView(swapBuffers[i], nullptr,
+                                   CpuDescriptor(HEAP_RTV, swapViews[i]));
+  }
   swapWidth = width;
   swapHeight = height;
   swapStale = false;
   return true;
+}
+
+// the swap's pass's pipeline state, made the first time; none when the shader
+// table lacks its shaders (the back buffer is copied then)
+void MakePresentPipeline() {
+  presentTried = true;
+  const void *vertexCode, *pixelCode;
+  size_t vertexSize, pixelSize;
+  if (!ShaderBytecode(vk::SPIRVKey(vk::presentVertex, true), vertexCode,
+                      vertexSize) ||
+      !ShaderBytecode(vk::SPIRVKey(vk::presentPixel, false), pixelCode,
+                      pixelSize)) {
+    PortLogWarn("renderer: Direct3D 12: no shaders for the swap's pass: the "
+                "back buffer is copied to the window as it is\n");
+    return;
+  }
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
+  desc.pRootSignature = rootSignature;
+  desc.VS.pShaderBytecode = vertexCode;
+  desc.VS.BytecodeLength = vertexSize;
+  desc.PS.pShaderBytecode = pixelCode;
+  desc.PS.BytecodeLength = pixelSize;
+  desc.BlendState.RenderTarget[0].RenderTargetWriteMask = 0xf;
+  desc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;
+  desc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ZERO;
+  desc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
+  desc.BlendState.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
+  desc.BlendState.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
+  desc.BlendState.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
+  desc.SampleMask = 0xffffffff;
+  desc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+  desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+  desc.RasterizerState.DepthClipEnable = TRUE;
+  desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+  desc.NumRenderTargets = 1;
+  desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+  desc.SampleDesc.Count = 1;
+  Check(device->CreateGraphicsPipelineState(
+            &desc, __uuidof(ID3D12PipelineState), (void **)&presentPipeline),
+        "CreateGraphicsPipelineState (the swap's pass)");
+}
+
+unsigned MakeSampler(D3D12_FILTER filter) {
+  D3D12_SAMPLER_DESC desc = {};
+  desc.Filter = filter;
+  desc.AddressU = desc.AddressV = desc.AddressW =
+      D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+  desc.MaxLOD = 0.0f;
+  unsigned slot = AllocateDescriptor(HEAP_SAMPLER);
+  device->CreateSampler(&desc, CpuDescriptor(HEAP_SAMPLER, slot));
+  return slot;
+}
+
+// the gamma ramp's table into its texture when it has changed (the identity's
+// when it's the identity), as rq/vulkan's UpdateGammaTable
+void UpdateGammaTable() {
+  if (!gammaImage.resource) {
+    if (!CreateTexture(gammaImage, 256, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                       D3D12_RESOURCE_FLAG_NONE))
+      return;
+    gammaImage.srv = AllocateDescriptor(HEAP_SRV);
+    device->CreateShaderResourceView(gammaImage.resource, nullptr,
+                                     CpuDescriptor(HEAP_SRV, gammaImage.srv));
+  }
+  unsigned char table[256 * 3];
+  bool identity;
+  unsigned version = PortRendererGetGammaRamp(table, &identity);
+  if (version == gammaSeen)
+    return;
+  gammaSeen = version;
+  D12Slice slice = Allocate(256 * 4, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  unsigned char *texels = (unsigned char *)slice.mapped;
+  for (int i = 0; i < 256; i++) {
+    for (int c = 0; c < 3; c++)
+      texels[i * 4 + c] = identity ? (unsigned char)i : table[i * 3 + c];
+    texels[i * 4 + 3] = 255;
+  }
+  D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+  dst.pResource = gammaImage.resource;
+  dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  src.pResource = slice.buffer;
+  src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  src.PlacedFootprint.Offset = slice.offset;
+  src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  src.PlacedFootprint.Footprint.Width = 256;
+  src.PlacedFootprint.Footprint.Height = 1;
+  src.PlacedFootprint.Footprint.Depth = 1;
+  src.PlacedFootprint.Footprint.RowPitch = 256 * 4;
+  Transition(gammaImage, D3D12_RESOURCE_STATE_COPY_DEST);
+  FlushBarriers();
+  Cmd()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+}
+
+// the swap's pass into the window's buffer (rq/vulkan's Present's)
+void DrawPresentPass(D12Resource &target, UINT index) {
+  UpdateGammaTable();
+  Transition(backColor, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  Transition(gammaImage, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  Transition(target, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  FlushBarriers();
+  D3D12_CPU_DESCRIPTOR_HANDLE rtv = CpuDescriptor(HEAP_RTV, swapViews[index]);
+  static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  list->ClearRenderTargetView(rtv, black, 0, nullptr);
+  list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+  // the largest rectangle of the back buffer's aspect, centred
+  // (rwmbr_gl.cpp's)
+  int width = swapWidth, height = swapHeight;
+  if ((long long)swapWidth * backColor.height >
+      (long long)swapHeight * backColor.width)
+    width = (int)((long long)swapHeight * backColor.width / backColor.height);
+  else
+    height = (int)((long long)swapWidth * backColor.height / backColor.width);
+  D3D12_VIEWPORT viewport = {(float)((swapWidth - width) / 2),
+                             (float)((swapHeight - height) / 2),
+                             (float)width,
+                             (float)height,
+                             0.0f,
+                             1.0f};
+  D3D12_RECT scissor = {0, 0, (LONG)swapWidth, (LONG)swapHeight};
+  list->RSSetViewports(1, &viewport);
+  list->RSSetScissorRects(1, &scissor);
+  list->SetGraphicsRootSignature(rootSignature);
+  list->SetPipelineState(presentPipeline);
+  if (nearestSampler == ~0u) {
+    nearestSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_POINT);
+    linearSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_LINEAR);
+  }
+  bool same = (unsigned)width == backColor.width &&
+              (unsigned)height == backColor.height;
+  list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES,
+                                       GpuDescriptor(HEAP_SRV, backColor.srv));
+  list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES + 1,
+                                       GpuDescriptor(HEAP_SRV, gammaImage.srv));
+  list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES + 2,
+                                       GpuDescriptor(HEAP_SRV, gammaImage.srv));
+  list->SetGraphicsRootDescriptorTable(
+      ROOT_SAMPLERS,
+      GpuDescriptor(HEAP_SAMPLER, same ? nearestSampler : linearSampler));
+  list->SetGraphicsRootDescriptorTable(
+      ROOT_SAMPLERS + 1, GpuDescriptor(HEAP_SAMPLER, nearestSampler));
+  list->SetGraphicsRootDescriptorTable(
+      ROOT_SAMPLERS + 2, GpuDescriptor(HEAP_SAMPLER, nearestSampler));
+  float ones[SCALE_COUNT];
+  for (unsigned i = 0; i < SCALE_COUNT; i++)
+    ones[i] = 1.0f;
+  list->SetGraphicsRoot32BitConstants(ROOT_SCALES, SCALE_COUNT, ones, 0);
+  list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+  list->DrawInstanced(3, 1, 0, 0);
+  InvalidateState();
+  TargetChanged();
+  Transition(target, D3D12_RESOURCE_STATE_PRESENT);
+  FlushBarriers();
 }
 
 // the adapter Open takes: $GTASA_PORT_D3D12_ADAPTER's index, else the first
@@ -323,15 +497,15 @@ bool MakeSwapChain() {
 IDXGIAdapter1 *FindAdapter() {
   const char *wanted = getenv("GTASA_PORT_D3D12_ADAPTER");
   IDXGIAdapter1 *adapter = nullptr;
-  for (UINT i = 0;
-       factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND; i++) {
+  for (UINT i = 0; factory->EnumAdapters1(i, &adapter) != DXGI_ERROR_NOT_FOUND;
+       i++) {
     DXGI_ADAPTER_DESC1 desc;
     adapter->GetDesc1(&desc);
-    bool take = wanted ? (UINT)atoi(wanted) == i
-                       : !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) &&
-                             SUCCEEDED(createDevice(adapter, D3D_FEATURE_LEVEL_11_0,
-                                                    __uuidof(ID3D12Device),
-                                                    nullptr));
+    bool take =
+        wanted ? (UINT)atoi(wanted) == i
+               : !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) &&
+                     SUCCEEDED(createDevice(adapter, D3D_FEATURE_LEVEL_11_0,
+                                            __uuidof(ID3D12Device), nullptr));
     if (trace)
       PortLogInfo("renderer: Direct3D 12: adapter %u: %ls%s\n", i,
                   desc.Description, take ? " (taken)" : "");
@@ -351,12 +525,16 @@ bool Open() {
   HMODULE dxgi = LoadLibraryA("dxgi.dll");
   if (!d3d12 || !dxgi)
     return Fail("this Windows has no Direct3D 12 (d3d12.dll, dxgi.dll)");
-  createDevice =
-      (PFN_D3D12_CREATE_DEVICE)(void *)GetProcAddress(d3d12, "D3D12CreateDevice");
+  createDevice = (PFN_D3D12_CREATE_DEVICE)(void *)GetProcAddress(
+      d3d12, "D3D12CreateDevice");
   getDebugInterface = (PFN_D3D12_GET_DEBUG_INTERFACE)(void *)GetProcAddress(
       d3d12, "D3D12GetDebugInterface");
-  createFactory2 = (CreateFactory2)(void *)GetProcAddress(dxgi, "CreateDXGIFactory2");
-  if (!createDevice || !createFactory2)
+  createFactory2 =
+      (CreateFactory2)(void *)GetProcAddress(dxgi, "CreateDXGIFactory2");
+  serializeRootSignature =
+      (PFN_D3D12_SERIALIZE_ROOT_SIGNATURE)(void *)GetProcAddress(
+          d3d12, "D3D12SerializeRootSignature");
+  if (!createDevice || !createFactory2 || !serializeRootSignature)
     return Fail("d3d12.dll or dxgi.dll lacks D3D12CreateDevice or "
                 "CreateDXGIFactory2");
   // $GTASA_PORT_D3D12_DEBUG=1: the debug layer, =2 with the GPU's validation
@@ -366,9 +544,8 @@ bool Open() {
     if (SUCCEEDED(getDebugInterface(__uuidof(ID3D12Debug), (void **)&layer))) {
       layer->EnableDebugLayer();
       ID3D12Debug1 *layer1 = nullptr;
-      if (atoi(debug) > 1 &&
-          SUCCEEDED(layer->QueryInterface(__uuidof(ID3D12Debug1),
-                                          (void **)&layer1))) {
+      if (atoi(debug) > 1 && SUCCEEDED(layer->QueryInterface(
+                                 __uuidof(ID3D12Debug1), (void **)&layer1))) {
         layer1->SetEnableGPUBasedValidation(TRUE);
         layer1->Release();
       }
@@ -404,9 +581,8 @@ bool Open() {
                                             &levelData, sizeof(levelData))))
     featureLevel = levelData.MaxSupportedFeatureLevel;
   D3D12_FEATURE_DATA_ARCHITECTURE architecture = {};
-  if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_ARCHITECTURE,
-                                            &architecture,
-                                            sizeof(architecture)))) {
+  if (SUCCEEDED(device->CheckFeatureSupport(
+          D3D12_FEATURE_ARCHITECTURE, &architecture, sizeof(architecture)))) {
     uma = architecture.UMA != FALSE;
     cacheCoherentUma = architecture.CacheCoherentUMA != FALSE;
   }
@@ -426,27 +602,25 @@ bool Open() {
 
   D3D12_COMMAND_QUEUE_DESC queueDesc = {};
   queueDesc.Type = D3D12_COMMAND_LIST_TYPE_DIRECT;
-  if (!Check(device->CreateCommandQueue(&queueDesc, __uuidof(ID3D12CommandQueue),
-                                        (void **)&queue),
+  if (!Check(device->CreateCommandQueue(
+                 &queueDesc, __uuidof(ID3D12CommandQueue), (void **)&queue),
              "CreateCommandQueue") ||
-      !Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, __uuidof(ID3D12Fence),
-                                 (void **)&fence),
+      !Check(device->CreateFence(0, D3D12_FENCE_FLAG_NONE,
+                                 __uuidof(ID3D12Fence), (void **)&fence),
              "CreateFence"))
     return false;
   fenceEvent = CreateEventA(nullptr, FALSE, FALSE, nullptr);
   for (unsigned i = 0; i < FRAMES; i++) {
-    if (!Check(device->CreateCommandAllocator(
-                   D3D12_COMMAND_LIST_TYPE_DIRECT,
-                   __uuidof(ID3D12CommandAllocator),
-                   (void **)&frames[i].allocator),
+    if (!Check(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,
+                                              __uuidof(ID3D12CommandAllocator),
+                                              (void **)&frames[i].allocator),
                "CreateCommandAllocator"))
       return false;
     frames[i].fenceValue = 0;
   }
-  if (!Check(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT,
-                                       frames[0].allocator, nullptr,
-                                       __uuidof(ID3D12GraphicsCommandList),
-                                       (void **)&list),
+  if (!Check(device->CreateCommandList(
+                 0, D3D12_COMMAND_LIST_TYPE_DIRECT, frames[0].allocator,
+                 nullptr, __uuidof(ID3D12GraphicsCommandList), (void **)&list),
              "CreateCommandList"))
     return false;
   list->Close();
@@ -455,9 +629,12 @@ bool Open() {
   if (!MakeHeap(HEAP_SRV, 65536) || !MakeHeap(HEAP_SAMPLER, 2048) ||
       !MakeHeap(HEAP_RTV, 1024) || !MakeHeap(HEAP_DSV, 256))
     return false;
+  if (!MakeRootSignature())
+    return Fail("the root signature can't be made");
   if (!MakeSwapChain())
     return false;
   MakeBackBuffer();
+  TexturesInit();
   SubmitAndWait();
   if (openFailure[0])
     return false;
@@ -722,23 +899,31 @@ void Present() {
     D12Resource target;
     target.resource = swapBuffers[index];
     target.state = D3D12_RESOURCE_STATE_PRESENT;
-    // Step 1 of #6019: the back buffer copied into the window's buffer, its
-    // top-left corner (the swap's pass, which turns it the right way up,
-    // scales it and puts it through the gamma ramp as rq/vulkan's does, is
-    // step 2's, with the shaders)
-    Transition(backColor, D3D12_RESOURCE_STATE_COPY_SOURCE);
-    Transition(target, D3D12_RESOURCE_STATE_COPY_DEST);
-    FlushBarriers();
-    D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
-    dst.pResource = target.resource;
-    dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    src.pResource = backColor.resource;
-    src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    D3D12_BOX box = {0, 0, 0, std::min(backColor.width, swapWidth),
-                     std::min(backColor.height, swapHeight), 1};
-    list->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
-    Transition(target, D3D12_RESOURCE_STATE_PRESENT);
-    FlushBarriers();
+    if (!presentTried)
+      MakePresentPipeline();
+    if (presentPipeline)
+      DrawPresentPass(target, index);
+    else {
+      // no swap's pass: the back buffer copied into the window's buffer, its
+      // corner (upside down: the back buffer keeps GL's rows)
+      Transition(backColor, D3D12_RESOURCE_STATE_COPY_SOURCE);
+      Transition(target, D3D12_RESOURCE_STATE_COPY_DEST);
+      FlushBarriers();
+      D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+      dst.pResource = target.resource;
+      dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+      src.pResource = backColor.resource;
+      src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+      D3D12_BOX box = {0,
+                       0,
+                       0,
+                       (std::min)(backColor.width, swapWidth),
+                       (std::min)(backColor.height, swapHeight),
+                       1};
+      list->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
+      Transition(target, D3D12_RESOURCE_STATE_PRESENT);
+      FlushBarriers();
+    }
   }
   Submit();
   if (present) {
@@ -750,7 +935,8 @@ void Present() {
                      ? DXGI_PRESENT_ALLOW_TEARING
                      : 0;
     HRESULT result = swapChain->Present(vsync ? 1 : 0, flags);
-    if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET)
+    if (result == DXGI_ERROR_DEVICE_REMOVED ||
+        result == DXGI_ERROR_DEVICE_RESET)
       Check(result, "IDXGISwapChain::Present");
     else if (FAILED(result))
       swapStale = true;
@@ -795,9 +981,7 @@ void RQ_Command_rqInit(char *&qData) {
   RQMaxBones = 128;
 }
 
-void RQ_Command_rqShutdown(char *&qData) {
-  d12::SubmitAndWait();
-}
+void RQ_Command_rqShutdown(char *&qData) { d12::SubmitAndWait(); }
 
 const char *RQGetVendor() { return "Direct3D 12"; }
 const char *RQGetRenderer() { return d12::adapterName; }

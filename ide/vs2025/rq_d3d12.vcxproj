@@ -80,6 +80,7 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Device.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Shader.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12State.cpp" />
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Table.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Texture.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\RQBackendTable.cpp" />
   </ItemGroup>

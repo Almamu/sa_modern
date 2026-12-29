@@ -5,12 +5,22 @@
 // GL's would; client-side (CPU) vertices and indices, which point into the
 // render queue, are copied into the frame's ring at the draw.
 //
-// Step 1 of #6019: the buffers are made and filled (each a buffer of the upload
-// heap, written in place); the draws are step 2's, with the shaders and the
-// pipeline states, and the buffers then come from large buffers of the GPU's
-// own memory.
+// Each attribute is its own input slot at the buffer and offset GL's
+// glVertexAttribPointer would have; one the shader reads that's disabled reads
+// GL's current value (VAT_Color's glVertexAttrib4fv, else 0, 0, 0, 1) through a
+// view of no stride. Direct3D's input assembler doesn't turn integers into
+// floats as GL's unnormalized attributes do: such an attribute is read through
+// the normalized format of its type and scaled back by the vertex shader
+// (RQAttribScale, b1: the shared shader layout's, #6018). Direct3D has no
+// triangle fans: RDM_TriFan and RDM_Quads are drawn as triangle lists, their
+// indices made in the frame's ring (as rq/metal's are).
+//
+// For now each buffer is a buffer of the upload heap, written in place (#6019:
+// buffers suballocated from the GPU's own memory come later).
 #include <stdlib.h>
 #include <string.h>
+
+#include <vector>
 
 #include "RQD3D12.h"
 
@@ -81,6 +91,8 @@ unsigned D12VertexBuffer::cpuSerial;
 class D12IndexBuffer : public RQIndexBuffer {
 public:
   D12Buffer buffer;
+  // the indices' copy, which a fan's draw makes its list of
+  std::vector<unsigned char> shadow;
   static const void *curCPUBuffer;
   static unsigned int curCPUSize;
   static void *safeCPUBuffer;
@@ -106,8 +118,304 @@ RQVertexBufferDescription activeDesc;
 // for the client-side vertices
 D12VertexBuffer *attributeBuffers[VAT_MAX];
 
-// perf1 (#6005): the instance data (rqInstanceData)'s count
+// the client-side vertices' copy in this frame's ring
+unsigned cpuCopySerial = ~0u, cpuCopyFrame = ~0u;
+D12Slice cpuCopy;
+
+// perf1 (#6005): the instance data (rqInstanceData): its matrices, kept here
+// (the queue's bytes are released after the command), and their copy in this
+// frame's ring, made at the first draw that reads them
+std::vector<float> instanceMatrices;
 unsigned int instanceCount;
+D12Slice instanceSlice;
+unsigned instanceSliceFrame = ~0u;
+
+// a disabled attribute's value in this frame's ring
+struct ConstantSlice {
+  unsigned frame = ~0u;
+  float value[4];
+  D12Slice slice;
+};
+ConstantSlice constantSlices[VAT_MAX];
+
+// the vertex buffer views bound (InvalidateState's new command list forgets
+// them: d12FrameSerial's change)
+D3D12_VERTEX_BUFFER_VIEW boundViews[VAT_MAX + 1];
+unsigned boundFrame = ~0u;
+D3D12_INDEX_BUFFER_VIEW boundIndices;
+
+// GL's glVertexAttribPointer formats as DXGI's, and the scale the shader
+// multiplies them by: three 8- or 16-bit components are read as four (the
+// fourth isn't read: the shader's input has three), integers through their
+// normalized formats
+DXGI_FORMAT AttributeFormat(const RQVertexAttributeDescription &attr,
+                            unsigned &componentSize, float &scale) {
+  static const DXGI_FORMAT floats[4] = {
+      DXGI_FORMAT_R32_FLOAT, DXGI_FORMAT_R32G32_FLOAT,
+      DXGI_FORMAT_R32G32B32_FLOAT, DXGI_FORMAT_R32G32B32A32_FLOAT};
+  static const DXGI_FORMAT bytes[4] = {
+      DXGI_FORMAT_R8_SNORM, DXGI_FORMAT_R8G8_SNORM, DXGI_FORMAT_R8G8B8A8_SNORM,
+      DXGI_FORMAT_R8G8B8A8_SNORM};
+  static const DXGI_FORMAT ubytes[4] = {
+      DXGI_FORMAT_R8_UNORM, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8G8B8A8_UNORM,
+      DXGI_FORMAT_R8G8B8A8_UNORM};
+  static const DXGI_FORMAT shorts[4] = {
+      DXGI_FORMAT_R16_SNORM, DXGI_FORMAT_R16G16_SNORM,
+      DXGI_FORMAT_R16G16B16A16_SNORM, DXGI_FORMAT_R16G16B16A16_SNORM};
+  static const DXGI_FORMAT ushorts[4] = {
+      DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16G16_UNORM,
+      DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM};
+  unsigned count = attr.count;
+  scale = 1.0f;
+  if (count < 1 || count > 4)
+    return DXGI_FORMAT_UNKNOWN;
+  switch (attr.format) {
+  case VAF_Float:
+    componentSize = 4;
+    return floats[count - 1];
+  case VAF_Byte:
+    componentSize = 1;
+    scale = attr.normalized ? 1.0f : 127.0f;
+    return bytes[count - 1];
+  case VAF_UByte:
+    componentSize = 1;
+    scale = attr.normalized ? 1.0f : 255.0f;
+    return ubytes[count - 1];
+  case VAF_Short:
+    componentSize = 2;
+    scale = attr.normalized ? 1.0f : 32767.0f;
+    return shorts[count - 1];
+  case VAF_UShort:
+    componentSize = 2;
+    scale = attr.normalized ? 1.0f : 65535.0f;
+    return ushorts[count - 1];
+  default:
+    return DXGI_FORMAT_UNKNOWN;
+  }
+}
+
+// the draw's vertex buffers and pipeline state; false if it can't be drawn
+bool BindForDraw(D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
+                 D3D12_PRIMITIVE_TOPOLOGY topology) {
+  D12Shader *shader = D12Shader::activeShader;
+  if (!shader)
+    return false;
+  const bool instanced = (shader->attributeMask >> RQ_INSTANCE_LOCATION) != 0;
+  if (instanced) {
+    if (!instanceCount)
+      return false;
+    if (instanceSliceFrame != d12FrameSerial) {
+      instanceSlice = d12::Allocate(instanceCount * RQ_INSTANCE_STRIDE, 16);
+      memcpy(instanceSlice.mapped, &instanceMatrices[0],
+             instanceCount * RQ_INSTANCE_STRIDE);
+      instanceSliceFrame = d12FrameSerial;
+    }
+  }
+  DXGI_FORMAT formats[VAT_MAX];
+  D3D12_VERTEX_BUFFER_VIEW views[VAT_MAX + 1];
+  float scales[d12::SCALE_COUNT];
+  for (unsigned i = 0; i < d12::SCALE_COUNT; i++)
+    scales[i] = 1.0f;
+  for (unsigned i = 0; i < VAT_MAX; i++) {
+    formats[i] = DXGI_FORMAT_UNKNOWN;
+    views[i].BufferLocation = 0;
+    views[i].SizeInBytes = 0;
+    views[i].StrideInBytes = 0;
+    if (!(shader->attributeMask & (1u << i)))
+      continue;
+    const RQVertexAttributeDescription &attr = activeDesc.attributes[i];
+    D3D12_GPU_VIRTUAL_ADDRESS base = 0;
+    UINT64 end = 0;
+    unsigned componentSize = 4;
+    float scale = 1.0f;
+    DXGI_FORMAT format = attr.enabled
+                             ? AttributeFormat(attr, componentSize, scale)
+                             : DXGI_FORMAT_UNKNOWN;
+    if (format != DXGI_FORMAT_UNKNOWN) {
+      if (attributeBuffers[i]) {
+        base = attributeBuffers[i]->buffer.gpu;
+        end = attributeBuffers[i]->buffer.size + 4;
+      } else if (D12VertexBuffer::curCPUBuffer) {
+        if (cpuCopySerial != D12VertexBuffer::cpuSerial ||
+            cpuCopyFrame != d12FrameSerial) {
+          cpuCopy = d12::Allocate(D12VertexBuffer::curCPUSize + 16, 16);
+          memcpy(cpuCopy.mapped, D12VertexBuffer::curCPUBuffer,
+                 D12VertexBuffer::curCPUSize);
+          memset((char *)cpuCopy.mapped + D12VertexBuffer::curCPUSize, 0, 16);
+          cpuCopySerial = D12VertexBuffer::cpuSerial;
+          cpuCopyFrame = d12FrameSerial;
+        }
+        base = cpuCopy.gpu;
+        end = D12VertexBuffer::curCPUSize + 16;
+      }
+    }
+    if (base && attr.offset < end) {
+      formats[i] = format;
+      scales[i] = scale;
+      views[i].BufferLocation = base + attr.offset;
+      views[i].SizeInBytes = (UINT)(end - attr.offset);
+      views[i].StrideInBytes =
+          attr.stride ? attr.stride : attr.count * componentSize;
+    } else {
+      // GL's current value of a disabled attribute, kept for the frame while
+      // it's the same
+      static const float defaults[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+      const float *value = i == VAT_Color ? d12ConstantColor : defaults;
+      ConstantSlice &kept = constantSlices[i];
+      // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
+      if (kept.frame != d12FrameSerial ||
+          memcmp(kept.value, value, sizeof(kept.value)) != 0) {
+        kept.slice = d12::Allocate(16, 16);
+        memcpy(kept.slice.mapped, value, 16);
+        memcpy(kept.value, value, sizeof(kept.value));
+        kept.frame = d12FrameSerial;
+      }
+      formats[i] = DXGI_FORMAT_R32G32B32A32_FLOAT;
+      views[i].BufferLocation = kept.slice.gpu;
+      views[i].SizeInBytes = 16;
+      views[i].StrideInBytes = 0;
+    }
+  }
+  if (!d12::PrepareDraw(shader, type, formats, instanced, scales))
+    return false;
+  ID3D12GraphicsCommandList *cmd = d12::Cmd();
+  if (boundFrame != d12FrameSerial) {
+    memset(boundViews, 0, sizeof(boundViews));
+    memset(&boundIndices, 0, sizeof(boundIndices));
+    boundFrame = d12FrameSerial;
+  }
+  views[VAT_MAX].BufferLocation = 0;
+  views[VAT_MAX].SizeInBytes = 0;
+  views[VAT_MAX].StrideInBytes = 0;
+  if (instanced) {
+    views[VAT_MAX].BufferLocation = instanceSlice.gpu;
+    views[VAT_MAX].SizeInBytes = instanceCount * RQ_INSTANCE_STRIDE;
+    views[VAT_MAX].StrideInBytes = RQ_INSTANCE_STRIDE;
+  }
+  // only the views that changed, each run of them in one call
+  for (unsigned i = 0; i <= VAT_MAX;) {
+    if (!views[i].BufferLocation ||
+        memcmp(&views[i], &boundViews[i], sizeof(views[i])) == 0) {
+      i++;
+      continue;
+    }
+    unsigned first = i;
+    while (i <= VAT_MAX && views[i].BufferLocation &&
+           memcmp(&views[i], &boundViews[i], sizeof(views[i])) != 0) {
+      boundViews[i] = views[i];
+      i++;
+    }
+    cmd->IASetVertexBuffers(first, i - first, &views[first]);
+  }
+  d12::SetTopology(topology);
+  return true;
+}
+
+void BindIndices(D3D12_GPU_VIRTUAL_ADDRESS address, UINT size) {
+  D3D12_INDEX_BUFFER_VIEW view = {address, size, DXGI_FORMAT_R16_UINT};
+  if (memcmp(&view, &boundIndices, sizeof(view)) != 0) {
+    d12::Cmd()->IASetIndexBuffer(&view);
+    boundIndices = view;
+  }
+}
+
+void TopologyFromRQ(RQDrawMode mode, D3D12_PRIMITIVE_TOPOLOGY_TYPE &type,
+                    D3D12_PRIMITIVE_TOPOLOGY &topology) {
+  type = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+  switch (mode) {
+  case RDM_TriStrip:
+    topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP;
+    return;
+  case RDM_Lines:
+    type = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
+    topology = D3D_PRIMITIVE_TOPOLOGY_LINELIST;
+    return;
+  case RDM_LineStrip:
+    type = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
+    topology = D3D_PRIMITIVE_TOPOLOGY_LINESTRIP;
+    return;
+  default: // the lists, and the fans and quads as lists
+    topology = D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST;
+    return;
+  }
+}
+
+// a fan's list indices (0, i, i + 1), of the fan's own indices or of its
+// vertices from first, in the frame's ring; the count of them
+UINT FanIndices(const unsigned short *indices, unsigned first, unsigned count,
+                D12Slice &slice) {
+  if (count < 3)
+    return 0;
+  UINT listCount = (count - 2) * 3;
+  slice = d12::Allocate(listCount * 2 + 4, 4);
+  unsigned short *out = (unsigned short *)slice.mapped;
+  for (unsigned i = 1; i + 1 < count; i++) {
+    *out++ = indices ? indices[0] : (unsigned short)first;
+    *out++ = indices ? indices[i] : (unsigned short)(first + i);
+    *out++ = indices ? indices[i + 1] : (unsigned short)(first + i + 1);
+  }
+  return listCount;
+}
+
+// rqDrawIndexed's draw, instances times (rqDrawIndexedInstanced's: 1 for
+// rqDrawIndexed)
+void DrawIndexed(char *&qData, unsigned int instances) {
+  RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  u_native off = (u_native)RQ_PopFromQueue<char *>(qData);
+  if (!count || !instances)
+    return;
+  // the indices as the CPU sees them: the buffer's copy, or the client's
+  const unsigned char *cpu = nullptr;
+  D3D12_GPU_VIRTUAL_ADDRESS gpu = 0;
+  UINT64 size = 0;
+  if (curIndexBuffer && !D12IndexBuffer::curCPUBuffer) {
+    if (!curIndexBuffer->buffer.resource)
+      return;
+    gpu = curIndexBuffer->buffer.gpu;
+    size = curIndexBuffer->buffer.size;
+    cpu = curIndexBuffer->shadow.empty() ? nullptr : &curIndexBuffer->shadow[0];
+  } else if (D12IndexBuffer::curCPUBuffer) {
+    cpu = (const unsigned char *)D12IndexBuffer::curCPUBuffer;
+    size = D12IndexBuffer::curCPUSize;
+  } else
+    return;
+  D3D12_PRIMITIVE_TOPOLOGY_TYPE type;
+  D3D12_PRIMITIVE_TOPOLOGY topology;
+  TopologyFromRQ(mode, type, topology);
+  if (!BindForDraw(type, topology))
+    return;
+  ID3D12GraphicsCommandList *cmd = d12::Cmd();
+  if (mode == RDM_TriFan || mode == RDM_Quads) {
+    // RQES2Buffer.cpp's quads: every quad from the same place, count bytes
+    // past the offset (Android's bug, kept): one fan of four, count / 4 times
+    UINT64 at = off + (mode == RDM_Quads ? count : 0);
+    unsigned fan = mode == RDM_Quads ? 4 : count;
+    if (!cpu || at + fan * 2 > size)
+      return;
+    D12Slice slice;
+    UINT listCount =
+        FanIndices((const unsigned short *)(cpu + at), 0, fan, slice);
+    if (!listCount)
+      return;
+    BindIndices(slice.gpu, listCount * 2);
+    unsigned times = mode == RDM_Quads ? (count + 3) / 4 : 1;
+    for (unsigned i = 0; i < times; i++)
+      cmd->DrawIndexedInstanced(listCount, instances, 0, 0, 0);
+    return;
+  }
+  if (gpu) {
+    if (off + (UINT64)count * 2 > size)
+      return;
+    BindIndices(gpu + (off & ~(u_native)1),
+                (UINT)(size - (off & ~(u_native)1)));
+  } else {
+    D12Slice slice = d12::Allocate(count * 2 + 4, 4);
+    memcpy(slice.mapped, cpu + off, count * 2);
+    BindIndices(slice.gpu, count * 2);
+  }
+  cmd->DrawIndexedInstanced(count, instances, 0, 0, 0);
+}
 
 } // namespace
 
@@ -222,6 +530,8 @@ void RQ_Command_rqIndexBufferUpdate(char *&qData) {
     const void *dataPtr = RQ_GetDataQueue(qData, size);
     DestroyBuffer(buff->buffer);
     CreateStaticBuffer(buff->buffer, dataPtr, size);
+    buff->shadow.assign((const unsigned char *)dataPtr,
+                        (const unsigned char *)dataPtr + size);
   }
 }
 
@@ -290,26 +600,49 @@ void RQ_Command_rqSetVertexDescription(char *&qData) {
   activeDesc = desc;
 }
 
-// the draws: #6019's step 2
-void RQ_Command_rqDrawIndexed(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
-  RQ_PopFromQueue<unsigned int>(qData);
-  RQ_PopFromQueue<char *>(qData);
-}
+void RQ_Command_rqDrawIndexed(char *&qData) { DrawIndexed(qData, 1); }
 
 // perf1 (#6005): the instance data, for the instanced draws after it
 void RQ_Command_rqInstanceData(char *&qData) {
   unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
-  RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
+  const float *matrices =
+      (const float *)RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
+  instanceMatrices.assign(matrices, matrices + count * 16);
   instanceCount = count;
+  instanceSliceFrame = ~0u;
 }
 
+// perf1 (#6005): rqDrawIndexed's draw at each of the instance data's matrices
 void RQ_Command_rqDrawIndexedInstanced(char *&qData) {
-  RQ_Command_rqDrawIndexed(qData);
+  DrawIndexed(qData, instanceCount);
 }
 
 void RQ_Command_rqDrawNonIndexed(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
-  RQ_PopFromQueue<unsigned int>(qData);
-  RQ_PopFromQueue<unsigned int>(qData);
+  RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int first = RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  if (!count)
+    return;
+  D3D12_PRIMITIVE_TOPOLOGY_TYPE type;
+  D3D12_PRIMITIVE_TOPOLOGY topology;
+  TopologyFromRQ(mode, type, topology);
+  if (!BindForDraw(type, topology))
+    return;
+  ID3D12GraphicsCommandList *cmd = d12::Cmd();
+  if (mode == RDM_TriFan) {
+    D12Slice slice;
+    UINT listCount = FanIndices(nullptr, 0, count, slice);
+    if (!listCount)
+      return;
+    BindIndices(slice.gpu, listCount * 2);
+    cmd->DrawIndexedInstanced(listCount, 1, 0, first, 0);
+  } else if (mode == RDM_Quads) {
+    // each quad a fan of four of its own
+    D12Slice slice;
+    UINT listCount = FanIndices(nullptr, 0, 4, slice);
+    BindIndices(slice.gpu, listCount * 2);
+    for (unsigned int i = 0; i + 4 <= count; i += 4)
+      cmd->DrawIndexedInstanced(listCount, 1, 0, first + i, 0);
+  } else
+    cmd->DrawInstanced(count, 1, first, 0);
 }

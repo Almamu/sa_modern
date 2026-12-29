@@ -36,6 +36,9 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12State.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Table.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\d3d12\RQD3D12Texture.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\d3d12</Filter>
     </ClCompile>

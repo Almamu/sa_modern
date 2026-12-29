@@ -1,14 +1,23 @@
 // PC: the Direct3D 12 backend's render states (#6019), after
 // rq/vulkan/RQVKState.cpp (rq/es2/RQES2State.cpp's commands): GL's state kept
-// as GL has it, in Direct3D 12's terms. What a pipeline state object holds
-// (the blend, depth, stencil, culling, winding and depth bias: Direct3D 12 has
-// none of them as dynamic state) is its key at a draw (#6019's step 2); the
-// viewport, the scissor and the stencil reference are set on the command list
-// when they change.
+// as GL has it, in Direct3D 12's terms, and at each draw the pipeline state for
+// the shader, the input layout, the topology type, the target's formats and
+// what Direct3D 12 has no dynamic state for (the blend, depth, stencil,
+// culling, winding and depth bias), made once, then cached; the viewport, the
+// scissor and the stencil reference are set on the command list when they
+// change. Every pipeline state has the one root signature (RQD3D12.h), whose
+// arguments are set only when they differ from the bound ones.
 #include <stdlib.h>
 #include <string.h>
 
+#include <map>
+#include <string>
+
+#include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "RQD3D12.h"
+
+// defined in rq/RenderQueue.cpp
+unsigned long long RQ_Nanoseconds();
 
 namespace {
 
@@ -42,6 +51,189 @@ struct GLState {
 GLState state;
 // the viewport, scissor and stencil reference to set on the command list
 bool dynamicDirty = true;
+
+// what a pipeline state is made of apart from its shader: its key, compared and
+// hashed byte for byte (cleared before it's filled)
+struct PipelineState {
+  unsigned char topologyType; // D3D12_PRIMITIVE_TOPOLOGY_TYPE
+  unsigned char
+      formats[d12::SCALE_COUNT - 4]; // each VAT_ location's DXGI_FORMAT
+  unsigned char instanced;
+  unsigned char colorFormat, hasDepth, samples;
+  unsigned char blend, src, dst, srcAlpha, dstAlpha, writeMask, alphaToCoverage;
+  unsigned char depthTest, depthWrite, depthOp;
+  unsigned char stencil, stencilOp, fail, depthFail, pass, stencilRead,
+      stencilWrite;
+  unsigned char cull, frontCCW, depthBias;
+};
+
+std::map<std::string, ID3D12PipelineState *> pipelines;
+
+// #5827's cache of the pipeline states the draws found lately, by the hash of
+// their shader and state (rq/vulkan's DrawPipelineSlot)
+struct DrawPipelineEntry {
+  unsigned shaderId;
+  PipelineState st;
+  ID3D12PipelineState *pipeline; // NULL: empty
+};
+const unsigned kDrawPipelineSlots = 64;
+DrawPipelineEntry drawPipelines[kDrawPipelineSlots];
+
+DrawPipelineEntry &DrawPipelineSlot(unsigned shaderId,
+                                    const PipelineState &st) {
+  unsigned hash = 2166136261u;
+  const unsigned char *bytes = (const unsigned char *)&shaderId;
+  for (size_t i = 0; i < sizeof(shaderId); i++)
+    hash = (hash ^ bytes[i]) * 16777619u;
+  bytes = (const unsigned char *)&st;
+  for (size_t i = 0; i < sizeof(st); i++)
+    hash = (hash ^ bytes[i]) * 16777619u;
+  return drawPipelines[hash % kDrawPipelineSlots];
+}
+
+// the command list's bound state (InvalidateState forgets it)
+struct Bound {
+  bool rootSignature;
+  ID3D12PipelineState *pipeline;
+  D3D12_PRIMITIVE_TOPOLOGY topology;
+  D3D12_GPU_VIRTUAL_ADDRESS uniforms;
+  float scales[d12::SCALE_COUNT];
+  bool scalesValid;
+  UINT64 views[3], samplers[3];
+};
+Bound bound;
+
+ID3D12PipelineState *MakePipeline(const D12Shader *shader,
+                                  const PipelineState &st) {
+  D3D12_INPUT_ELEMENT_DESC elements[d12::SCALE_COUNT];
+  UINT count = 0;
+  for (unsigned i = 0; i < VAT_MAX; i++) {
+    if (st.formats[i] == DXGI_FORMAT_UNKNOWN)
+      continue;
+    D3D12_INPUT_ELEMENT_DESC &e = elements[count++];
+    e.SemanticName = "TEXCOORD"; // SPIRV-Cross's: TEXCOORD<location>
+    e.SemanticIndex = i;
+    e.Format = (DXGI_FORMAT)st.formats[i];
+    e.InputSlot = i;
+    e.AlignedByteOffset = 0;
+    e.InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA;
+    e.InstanceDataStepRate = 0;
+  }
+  if (st.instanced)
+    // perf1 (#6005): the object matrix's columns, an instance's 64 bytes
+    for (unsigned c = 0; c < RQ_INSTANCE_COLUMNS; c++) {
+      D3D12_INPUT_ELEMENT_DESC &e = elements[count++];
+      e.SemanticName = "TEXCOORD";
+      e.SemanticIndex = RQ_INSTANCE_LOCATION + c;
+      e.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
+      e.InputSlot = RQ_INSTANCE_LOCATION;
+      e.AlignedByteOffset = c * 16;
+      e.InputSlotClass = D3D12_INPUT_CLASSIFICATION_PER_INSTANCE_DATA;
+      e.InstanceDataStepRate = 1;
+    }
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
+  desc.pRootSignature = d12::rootSignature;
+  desc.VS = shader->vertex;
+  desc.PS = shader->pixel;
+  desc.BlendState.AlphaToCoverageEnable = st.alphaToCoverage;
+  D3D12_RENDER_TARGET_BLEND_DESC &blend = desc.BlendState.RenderTarget[0];
+  blend.BlendEnable = st.blend;
+  blend.SrcBlend = (D3D12_BLEND)(st.blend ? st.src : D3D12_BLEND_ONE);
+  blend.DestBlend = (D3D12_BLEND)(st.blend ? st.dst : D3D12_BLEND_ZERO);
+  blend.BlendOp = D3D12_BLEND_OP_ADD;
+  blend.SrcBlendAlpha = (D3D12_BLEND)(st.blend ? st.srcAlpha : D3D12_BLEND_ONE);
+  blend.DestBlendAlpha =
+      (D3D12_BLEND)(st.blend ? st.dstAlpha : D3D12_BLEND_ZERO);
+  blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+  blend.LogicOp = D3D12_LOGIC_OP_NOOP;
+  blend.RenderTargetWriteMask = st.writeMask;
+  desc.SampleMask = 0xffffffff;
+  D3D12_RASTERIZER_DESC &raster = desc.RasterizerState;
+  raster.FillMode = D3D12_FILL_MODE_SOLID;
+  raster.CullMode = (D3D12_CULL_MODE)st.cull;
+  raster.FrontCounterClockwise = st.frontCCW;
+  // glPolygonOffset(-0.15625, -0.015625) (RQES2Misc.cpp's rqInit): the factor
+  // is the slope's; the units, a sixty-fourth of the depth's smallest step, is
+  // nothing in Direct3D's whole steps (as in Vulkan's)
+  raster.DepthBias = 0;
+  raster.SlopeScaledDepthBias = st.depthBias ? -0.15625f : 0.0f;
+  raster.DepthBiasClamp = 0.0f;
+  raster.DepthClipEnable = TRUE;
+  D3D12_DEPTH_STENCIL_DESC &depth = desc.DepthStencilState;
+  depth.DepthEnable = st.hasDepth && st.depthTest;
+  depth.DepthWriteMask =
+      st.depthWrite ? D3D12_DEPTH_WRITE_MASK_ALL : D3D12_DEPTH_WRITE_MASK_ZERO;
+  depth.DepthFunc = (D3D12_COMPARISON_FUNC)st.depthOp;
+  // GL's depth test off writes no depth either
+  if (!depth.DepthEnable) {
+    depth.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    depth.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+  }
+  depth.StencilEnable = st.hasDepth && st.stencil;
+  depth.StencilReadMask = st.stencilRead;
+  depth.StencilWriteMask = st.stencilWrite;
+  depth.FrontFace.StencilFailOp = (D3D12_STENCIL_OP)st.fail;
+  depth.FrontFace.StencilDepthFailOp = (D3D12_STENCIL_OP)st.depthFail;
+  depth.FrontFace.StencilPassOp = (D3D12_STENCIL_OP)st.pass;
+  depth.FrontFace.StencilFunc = (D3D12_COMPARISON_FUNC)st.stencilOp;
+  depth.BackFace = depth.FrontFace;
+  desc.InputLayout.pInputElementDescs = elements;
+  desc.InputLayout.NumElements = count;
+  desc.IBStripCutValue = D3D12_INDEX_BUFFER_STRIP_CUT_VALUE_DISABLED;
+  desc.PrimitiveTopologyType = (D3D12_PRIMITIVE_TOPOLOGY_TYPE)st.topologyType;
+  desc.NumRenderTargets = 1;
+  desc.RTVFormats[0] = (DXGI_FORMAT)st.colorFormat;
+  desc.DSVFormat =
+      st.hasDepth ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_UNKNOWN;
+  desc.SampleDesc.Count = st.samples;
+  ID3D12PipelineState *pipeline = nullptr;
+  unsigned long long start = RQ_Nanoseconds();
+  HRESULT result = d12::device->CreateGraphicsPipelineState(
+      &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline);
+  d12::stats.pipelines++;
+  if (FAILED(result)) {
+    PortLogWarn("renderer: Direct3D 12: the pipeline state of the shader of "
+                "flags 0x%08x can't be made (%s): its draws are skipped\n",
+                shader->flags, d12::ResultText(result));
+    return nullptr;
+  }
+  if (d12::statsEnabled)
+    PortLogInfo("d3d12stats: pipeline state of flags 0x%08x made at its draw "
+                "(%.2f ms)\n",
+                shader->flags, (RQ_Nanoseconds() - start) / 1e6);
+  return pipeline;
+}
+
+void SetDynamicState(ID3D12GraphicsCommandList *cmd) {
+  unsigned width, height;
+  d12::TargetSize(d12::currentTarget, width, height);
+  D3D12_VIEWPORT viewport = {(float)state.viewport[0],
+                             (float)state.viewport[1],
+                             (float)state.viewport[2],
+                             (float)state.viewport[3],
+                             0.0f,
+                             1.0f};
+  cmd->RSSetViewports(1, &viewport);
+  // the scissor's rectangle, or the target's when it's off, inside the target
+  int x0 = 0, y0 = 0, x1 = width, y1 = height;
+  if (state.scissor) {
+    x0 = state.scissorRect[0] > 0 ? state.scissorRect[0] : 0;
+    y0 = state.scissorRect[1] > 0 ? state.scissorRect[1] : 0;
+    x1 = state.scissorRect[0] + state.scissorRect[2];
+    y1 = state.scissorRect[1] + state.scissorRect[3];
+    if (x1 > (int)width)
+      x1 = width;
+    if (y1 > (int)height)
+      y1 = height;
+    if (x1 < x0)
+      x1 = x0;
+    if (y1 < y0)
+      y1 = y0;
+  }
+  D3D12_RECT scissor = {x0, y0, x1, y1};
+  cmd->RSSetScissorRects(1, &scissor);
+  cmd->OMSetStencilRef(state.stencilRef & 0xff);
+}
 
 D3D12_BLEND FactorFromRQ(RQBlendFactor factor) {
   switch (factor) {
@@ -134,7 +326,203 @@ D3D12_STENCIL_OP StencilOpFromRQ(RQStencilOp op) {
 
 namespace d12 {
 
-void InvalidateState() { dynamicDirty = true; }
+ID3D12RootSignature *rootSignature;
+
+bool MakeRootSignature() {
+  D3D12_DESCRIPTOR_RANGE ranges[6];
+  D3D12_ROOT_PARAMETER params[ROOT_COUNT] = {};
+  params[ROOT_UNIFORMS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
+  params[ROOT_UNIFORMS].Descriptor.ShaderRegister = 0;
+  params[ROOT_UNIFORMS].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  params[ROOT_SCALES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  params[ROOT_SCALES].Constants.ShaderRegister = 1;
+  params[ROOT_SCALES].Constants.Num32BitValues = SCALE_COUNT;
+  params[ROOT_SCALES].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  for (unsigned i = 0; i < 6; i++) {
+    // t1-t3 and s1-s3: a texture unit's binding is its unit + 1 (#6018)
+    D3D12_DESCRIPTOR_RANGE &range = ranges[i];
+    range.RangeType = i < 3 ? D3D12_DESCRIPTOR_RANGE_TYPE_SRV
+                            : D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
+    range.NumDescriptors = 1;
+    range.BaseShaderRegister = 1 + i % 3;
+    range.RegisterSpace = 0;
+    range.OffsetInDescriptorsFromTableStart = 0;
+    D3D12_ROOT_PARAMETER &param = params[ROOT_TEXTURES + i];
+    param.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+    param.DescriptorTable.NumDescriptorRanges = 1;
+    param.DescriptorTable.pDescriptorRanges = &range;
+    param.ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
+  }
+  D3D12_ROOT_SIGNATURE_DESC desc = {};
+  desc.NumParameters = ROOT_COUNT;
+  desc.pParameters = params;
+  desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT |
+               D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS |
+               D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
+               D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
+  ID3DBlob *blob = nullptr, *error = nullptr;
+  HRESULT result = serializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1,
+                                          &blob, &error);
+  if (FAILED(result)) {
+    PortLogError("renderer: Direct3D 12: the root signature: %s\n",
+                 error ? (const char *)error->GetBufferPointer()
+                       : ResultText(result));
+    if (error)
+      error->Release();
+    return false;
+  }
+  result = device->CreateRootSignature(
+      0, blob->GetBufferPointer(), blob->GetBufferSize(),
+      __uuidof(ID3D12RootSignature), (void **)&rootSignature);
+  blob->Release();
+  return SUCCEEDED(result);
+}
+
+void InvalidateState() {
+  dynamicDirty = true;
+  memset(&bound, 0, sizeof(bound));
+  bound.topology = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
+}
+
+bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
+                 const DXGI_FORMAT *formats, bool instanced,
+                 const float *scales) {
+  if (!shader || !shader->vertex.pShaderBytecode || state.viewport[2] <= 0 ||
+      state.viewport[3] <= 0)
+    return false;
+  // GL's culling of both faces draws nothing, which Direct3D can't ask for
+  bool culling = state.cullMode != RCM_None && !state.cullDisabled;
+  if (culling && state.cullMode == RCM_All)
+    return false;
+  D12Resource *color = TargetColor(currentTarget);
+  D12Resource *depthResource = TargetDepth(currentTarget);
+  if (!color->resource)
+    return false;
+  PipelineState st;
+  memset(&st, 0, sizeof(st));
+  st.topologyType = (unsigned char)type;
+  for (unsigned i = 0; i < VAT_MAX; i++)
+    st.formats[i] = (unsigned char)formats[i];
+  st.instanced = instanced;
+  st.colorFormat = (unsigned char)color->format;
+  st.hasDepth = depthResource != nullptr;
+  st.samples = (unsigned char)color->samples;
+  st.blend = state.blend;
+  if (state.blend) {
+    st.src = (unsigned char)state.src;
+    st.dst = (unsigned char)state.dst;
+    st.srcAlpha = (unsigned char)state.srcAlpha;
+    st.dstAlpha = (unsigned char)state.dstAlpha;
+  }
+  st.writeMask = state.colorWriteMask;
+  st.alphaToCoverage = state.alphaToCoverage && color->samples > 1;
+  st.depthTest = state.depthTest;
+  st.depthWrite = state.depthWrite;
+  st.depthOp = (unsigned char)state.depthOp;
+  st.stencil = state.stencil;
+  if (state.stencil) {
+    st.stencilOp = (unsigned char)state.stencilOp;
+    st.fail = (unsigned char)state.fail;
+    st.depthFail = (unsigned char)state.depthFail;
+    st.pass = (unsigned char)state.pass;
+    st.stencilRead = (unsigned char)state.stencilMask;
+    st.stencilWrite = (unsigned char)state.stencilWriteMask;
+  }
+  st.cull =
+      (unsigned char)(!culling                      ? D3D12_CULL_MODE_NONE
+                      : state.cullMode == RCM_Front ? D3D12_CULL_MODE_FRONT
+                                                    : D3D12_CULL_MODE_BACK);
+  // GL's counter-clockwise front faces are clockwise ones here, as in
+  // rq/vulkan's (the images keep GL's rows: RQD3D12.h)
+  st.frontCCW = state.winding != WO_CCW;
+  st.depthBias = state.depthBias;
+
+  DrawPipelineEntry &cached = DrawPipelineSlot(shader->id, st);
+  ID3D12PipelineState *pipeline;
+  // a state cache: the bytes compared on purpose
+  // NOLINTNEXTLINE(bugprone-suspicious-memory-comparison)
+  if (cached.pipeline && cached.shaderId == shader->id &&
+      memcmp(&cached.st, &st, sizeof(st)) == 0)
+    pipeline = cached.pipeline;
+  else {
+    std::string key((const char *)&shader->id, sizeof(shader->id));
+    key.append((const char *)&st, sizeof(st));
+    std::map<std::string, ID3D12PipelineState *>::iterator found =
+        pipelines.find(key);
+    if (found == pipelines.end())
+      found =
+          pipelines.insert(std::make_pair(key, MakePipeline(shader, st))).first;
+    pipeline = found->second;
+    if (!pipeline)
+      return false;
+    cached.shaderId = shader->id;
+    memcpy(&cached.st, &st, sizeof(st));
+    cached.pipeline = pipeline;
+  }
+
+  PrepareTextures(shader->samplerMask);
+  BindTarget();
+  ID3D12GraphicsCommandList *cmd = Cmd();
+  if (!bound.rootSignature) {
+    cmd->SetGraphicsRootSignature(rootSignature);
+    bound.rootSignature = true;
+  }
+  if (pipeline != bound.pipeline) {
+    cmd->SetPipelineState(pipeline);
+    bound.pipeline = pipeline;
+  }
+  if (dynamicDirty) {
+    SetDynamicState(cmd);
+    dynamicDirty = false;
+  }
+  // the shader's uniforms (copied into the frame's ring when they've changed)
+  if (!shader->block.empty()) {
+    if (shader->blockDirty || shader->blockFrame != d12FrameSerial) {
+      D12Slice slice = Allocate(shader->block.size(),
+                                D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+      memcpy(slice.mapped, &shader->block[0], shader->block.size());
+      shader->blockAddress = slice.gpu;
+      shader->blockFrame = d12FrameSerial;
+      shader->blockDirty = false;
+    }
+    if (bound.uniforms != shader->blockAddress) {
+      cmd->SetGraphicsRootConstantBufferView(ROOT_UNIFORMS,
+                                             shader->blockAddress);
+      bound.uniforms = shader->blockAddress;
+    }
+  }
+  if (!bound.scalesValid ||
+      memcmp(bound.scales, scales, sizeof(bound.scales)) != 0) {
+    cmd->SetGraphicsRoot32BitConstants(ROOT_SCALES, SCALE_COUNT, scales, 0);
+    memcpy(bound.scales, scales, sizeof(bound.scales));
+    bound.scalesValid = true;
+  }
+  // the textures' tables, every slot bound (a black texture's in an empty
+  // one): the root signature's tables are read whether the shader samples
+  // them or not
+  for (unsigned slot = 0; slot < 3; slot++) {
+    D3D12_GPU_DESCRIPTOR_HANDLE view = TextureView(slot);
+    D3D12_GPU_DESCRIPTOR_HANDLE sampler = TextureSampler(slot);
+    if (bound.views[slot] != view.ptr) {
+      cmd->SetGraphicsRootDescriptorTable(ROOT_TEXTURES + slot, view);
+      bound.views[slot] = view.ptr;
+    }
+    if (bound.samplers[slot] != sampler.ptr) {
+      cmd->SetGraphicsRootDescriptorTable(ROOT_SAMPLERS + slot, sampler);
+      bound.samplers[slot] = sampler.ptr;
+    }
+  }
+  stats.draws++;
+  return true;
+}
+
+// the topology on the command list, when it isn't already
+void SetTopology(D3D12_PRIMITIVE_TOPOLOGY topology) {
+  if (bound.topology != topology) {
+    Cmd()->IASetPrimitiveTopology(topology);
+    bound.topology = topology;
+  }
+}
 
 // ---- what the target commands (RQD3D12Texture.cpp) set of GL's state ----
 

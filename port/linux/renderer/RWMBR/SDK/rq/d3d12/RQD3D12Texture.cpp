@@ -2,16 +2,17 @@
 // rq/vulkan/RQVKTexture.cpp (rq/es2/RQES2Texture.cpp's commands). PC's formats:
 // 8888 as it is, 888 widened to 8888, 565 as DXGI's B5G6R5 (red in the top
 // bits, as GL's) where the device samples it, 5551 and 4444 widened (DXGI's
-// have alpha in the top bits), luminance through the view's swizzle, DXT1/1A/3/5
-// as BC1, BC2 and BC3 (decompressed by RWMBR's DXTTextureSwizzler where the top
-// level isn't whole blocks, which Direct3D 12 needs). Each texture's view is a
-// slot of the shader-visible heap for its life (RQD3D12.h). A render target's
-// texture is its colour, with a depth and stencil of its own or shared; the
-// back buffer (RQD3D12Device.cpp) is the NULL target.
+// have alpha in the top bits), luminance through the view's swizzle,
+// DXT1/1A/3/5 as BC1, BC2 and BC3 (decompressed by RWMBR's DXTTextureSwizzler
+// where the top level isn't whole blocks, which Direct3D 12 needs). Each
+// texture's view is a slot of the shader-visible heap for its life (RQD3D12.h).
+// A render target's texture is its colour, with a depth and stencil of its own
+// or shared; the back buffer (RQD3D12Device.cpp) is the NULL target.
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <map>
 #include <vector>
 
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
@@ -82,6 +83,10 @@ enum {
 };
 
 D12Texture *slotTextures[3];
+// GL's texture 0 (RQES2Texture.cpp's unbound unit): black
+D12Resource blackImage;
+// each sampler state's slot of the shader-visible sampler heap
+std::map<unsigned, unsigned> samplers;
 // the target bound for the draws (BindTarget), NULL with bound false
 bool targetBound;
 
@@ -140,8 +145,9 @@ DXGI_FORMAT TextureFormat(const D12Texture *tex, int &conversion,
       conversion = CONVERT_DXT;
       return DXGI_FORMAT_R8G8B8A8_UNORM;
     }
-    static const DXGI_FORMAT bc[4] = {DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC1_UNORM,
-                                      DXGI_FORMAT_BC2_UNORM, DXGI_FORMAT_BC3_UNORM};
+    static const DXGI_FORMAT bc[4] = {
+        DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC1_UNORM, DXGI_FORMAT_BC2_UNORM,
+        DXGI_FORMAT_BC3_UNORM};
     return bc[tex->GetFormat() - TF_DXT1];
   }
   default:
@@ -242,6 +248,46 @@ void MakeView(D12Resource &image, UINT mapping) {
       image.resource, &view, d12::CpuDescriptor(d12::HEAP_SRV, image.srv));
 }
 
+// the texture's sampler state (GL's texture parameters), its slot made the
+// first time it's wanted (rq/vulkan's Sampler)
+unsigned Sampler(RQWrapMode wrapS, RQWrapMode wrapT, RQMipMode mip,
+                 RQAnisoMode aniso) {
+  unsigned key = wrapS | wrapT << 1 | mip << 2 | aniso << 4;
+  std::map<unsigned, unsigned>::iterator found = samplers.find(key);
+  if (found != samplers.end())
+    return found->second;
+  D3D12_SAMPLER_DESC desc = {};
+  // GL_LINEAR (the base level only), GL_LINEAR_MIPMAP_NEAREST or
+  // GL_LINEAR_MIPMAP_LINEAR; RQES2Texture.cpp's anisotropy: 2, or 4 for
+  // AM_High
+  desc.Filter = mip == MM_LinearLinear ? D3D12_FILTER_MIN_MAG_MIP_LINEAR
+                                       : D3D12_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+  if (RQHasCap(RQC_Aniso)) {
+    desc.Filter = D3D12_FILTER_ANISOTROPIC;
+    desc.MaxAnisotropy = aniso == AM_High ? 4 : 2;
+  }
+  desc.AddressU = wrapS == WM_Repeat ? D3D12_TEXTURE_ADDRESS_MODE_WRAP
+                                     : D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+  desc.AddressV = wrapT == WM_Repeat ? D3D12_TEXTURE_ADDRESS_MODE_WRAP
+                                     : D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+  desc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
+  desc.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;
+  desc.MinLOD = 0.0f;
+  desc.MaxLOD = mip == MM_None ? 0.0f : D3D12_FLOAT32_MAX;
+  unsigned slot = d12::AllocateDescriptor(d12::HEAP_SAMPLER);
+  d12::device->CreateSampler(&desc,
+                             d12::CpuDescriptor(d12::HEAP_SAMPLER, slot));
+  samplers[key] = slot;
+  return slot;
+}
+
+// what a slot's draws read: its texture, or the black one
+const D12Resource *SlotImage(unsigned slot) {
+  D12Texture *tex = slotTextures[slot];
+  return tex && tex->image.resource && tex->image.srv != ~0u ? &tex->image
+                                                             : &blackImage;
+}
+
 } // namespace
 
 D12Texture::~D12Texture() {
@@ -273,6 +319,61 @@ void TargetSize(D12RenderTarget *target, unsigned &width, unsigned &height) {
 }
 
 void TargetChanged() { targetBound = false; }
+
+void PrepareTextures(unsigned samplerMask) {
+  for (unsigned slot = 0; slot < 3; slot++) {
+    D12Texture *tex = slotTextures[slot];
+    if (!(samplerMask & (1u << slot)) || !tex || !tex->image.resource)
+      continue;
+    // a render target drawn to (or a texture copied into), then sampled
+    Transition(tex->image, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
+                               D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    // the selected target sampled while it's drawn to: GL's undefined
+    // feedback loop, which Direct3D 12 can't bind; its colour goes back to
+    // being drawn to at BindTarget
+    if (tex->isTarget && tex->GetTarget() == (RQRenderTarget *)currentTarget)
+      targetBound = false;
+  }
+}
+
+D3D12_GPU_DESCRIPTOR_HANDLE TextureView(unsigned slot) {
+  return GpuDescriptor(HEAP_SRV, SlotImage(slot)->srv);
+}
+
+D3D12_GPU_DESCRIPTOR_HANDLE TextureSampler(unsigned slot) {
+  D12Texture *tex = slotTextures[slot];
+  return GpuDescriptor(
+      HEAP_SAMPLER, tex && SlotImage(slot) == &tex->image
+                        ? Sampler(tex->wrapS, tex->wrapT, tex->mip, tex->aniso)
+                        : Sampler(WM_Clamp, WM_Clamp, MM_None, AM_Normal));
+}
+
+// the black texture: a pixel copied in
+void TexturesInit() {
+  if (!CreateTexture(blackImage, 1, 1, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                     D3D12_RESOURCE_FLAG_NONE))
+    return;
+  MakeView(blackImage, D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING);
+  D12Slice slice = Allocate(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT,
+                            D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  static const unsigned char black[4] = {0, 0, 0, 255};
+  memcpy(slice.mapped, black, sizeof(black));
+  D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+  dst.pResource = blackImage.resource;
+  dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  src.pResource = slice.buffer;
+  src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  src.PlacedFootprint.Offset = slice.offset;
+  src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  src.PlacedFootprint.Footprint.Width = 1;
+  src.PlacedFootprint.Footprint.Height = 1;
+  src.PlacedFootprint.Footprint.Depth = 1;
+  src.PlacedFootprint.Footprint.RowPitch = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
+  FlushBarriers();
+  Cmd()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+  Transition(blackImage, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
+                             D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+}
 
 void BindTarget() {
   D12Resource *color = TargetColor(currentTarget);
@@ -501,8 +602,7 @@ void RQ_Command_rqTextureMip(char *&qData) {
   UINT64 rowBytes, total;
   d12::device->GetCopyableFootprints(&desc, level, 1, 0, &footprint, &rows,
                                      &rowBytes, &total);
-  D12Slice slice =
-      d12::Allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  D12Slice slice = d12::Allocate(total, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
   // the source's rows (of blocks, for BC) into the footprint's pitch
   size_t sourceRow = pixels.size() / rows;
   for (UINT row = 0; row < rows; row++)
