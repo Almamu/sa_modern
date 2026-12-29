@@ -68,9 +68,11 @@ const char *const vectorNames[SCV_MAX] = {"AmbientLightColor",
                                           "DirLight7DiffuseColor",
                                           "DirLight7Direction",
                                           "PCMaterialColor",
-                                          "AlphaTestRef"};
-const char *const matrixNames[SCM_MAX] = {"ProjMatrix", "ViewMatrix",
-                                          "ObjMatrix", "NormalMatrix"};
+                                          "AlphaTestRef",
+                                          "ShadowParams",
+                                          "ShadowLight"};
+const char *const matrixNames[SCM_MAX] = {
+    "ProjMatrix", "ViewMatrix", "ObjMatrix", "NormalMatrix", "ShadowMatrix"};
 
 // each pair of stages' id (the pipeline states' key), by their keys
 std::map<std::pair<uint64_t, uint64_t>, unsigned> pairIds;
