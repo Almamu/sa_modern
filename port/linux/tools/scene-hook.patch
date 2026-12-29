@@ -39,10 +39,10 @@ index b2492b6bb..e46b917e0 100644
                     void *indexOffset) {
    withShader->Select();
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-index 195421ae4..2631f664d 100644
+index 1b822001a..07aa88e4e 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-@@ -172,6 +172,8 @@ struct RenderQueue {
+@@ -174,6 +174,8 @@ struct RenderQueue {
      Reserve(RQ_FREE_AFTER_APPLY);
    }
    void QueueCommand(RQCommand cmd) {
@@ -51,6 +51,33 @@ index 195421ae4..2631f664d 100644
      curQueueingCommand = cmd;
      *(RQCommand *)mainWorkPointer = cmd;
      mainWorkPointer += sizeof(RQCommand);
+diff --git a/port/linux/renderer/glue/rwmbr_gl.cpp b/port/linux/renderer/glue/rwmbr_gl.cpp
+index 9506259dd..58fe8f91e 100644
+--- a/port/linux/renderer/glue/rwmbr_gl.cpp
++++ b/port/linux/renderer/glue/rwmbr_gl.cpp
+@@ -363,7 +363,7 @@ void PortRendererBindBackBuffer() {
+     const char *version = (const char *)glGetString(GL_VERSION);
+     if (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_0)
+       blitFramebuffer = glBlitFramebuffer;
+-    if (getenv("GTASA_PORT_TRACE"))
++    if (getenv("GTASA_PORT_TRACE") || getenv("GTASA_SCENE")) // scene hook
+       PortLogInfo("renderer: %s, %s, %s\n", version ? version : "?",
+                   glGetString(GL_RENDERER),
+                   blitFramebuffer ? "back buffer scaled to the window"
+diff --git a/port/linux/renderer/glue/rwmbr_os.cpp b/port/linux/renderer/glue/rwmbr_os.cpp
+index 8bd5e7e61..cd7aed067 100644
+--- a/port/linux/renderer/glue/rwmbr_os.cpp
++++ b/port/linux/renderer/glue/rwmbr_os.cpp
+@@ -969,6 +969,9 @@ void PortRendererSetDescription(const char *format, ...) {
+   va_start(args, format);
+   vsnprintf(rendererDescription, sizeof(rendererDescription), format, args);
+   va_end(args);
++  // the scene hook: the GPU each run is on, for tools/bench.py
++  if (getenv("GTASA_SCENE"))
++    PortLogInfo("scene: renderer %s\n", rendererDescription);
+ }
+ 
+ const char *PortRendererDescription() { return rendererDescription; }
 diff --git a/port/linux/stubs/audio_null.cpp b/port/linux/stubs/audio_null.cpp
 index 865cf3107..cacb031d5 100644
 --- a/port/linux/stubs/audio_null.cpp
@@ -103,10 +130,10 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index d8d218741..bec10b46b 100644
+index 86dd843f0..61864cf4e 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
-@@ -115,7 +115,10 @@
+@@ -116,7 +116,10 @@
  #include "ropes.h"
  #include "user.h"
  #include "zones.h"
@@ -117,7 +144,7 @@ index d8d218741..bec10b46b 100644
  #include <vector>
  
  #include "../Renderer/StencilShadows.h"
-@@ -497,6 +500,22 @@ void CGame::InitialiseWhenRestarting() {
+@@ -499,6 +502,22 @@ void CGame::InitialiseWhenRestarting() {
  
      if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
        CTrain::InitTrains();
@@ -140,7 +167,7 @@ index d8d218741..bec10b46b 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -536,6 +555,48 @@ void CGame::InitialiseWhenRestarting() {
+@@ -538,6 +557,55 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -153,6 +180,13 @@ index d8d218741..bec10b46b 100644
 +#include <stdio.h>
 +#include <stdlib.h>
 +#include <windows.h> // GetTickCount, for the frame rate
++#if defined(_WIN32)
++#include <intrin.h> // __rdtsc, the bench's CPU time
++// d3d9device.c's: D3D9's device calls, counted with $GTASA_SCENE_D3D9_COUNT
++extern "C" unsigned long long gBenchD3D9[64];
++extern "C" void BenchD3D9Check(void);
++extern "C" void BenchD3D9Rehook(void);
++#endif
 +RwBool RwGrabScreen(RwCamera *camera,
 +                    RwChar *filename); // Main.cpp: the front buffer to a BMP
 +                                       // ($GTASA_SCENE_SHOT)
@@ -189,7 +223,7 @@ index d8d218741..bec10b46b 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -551,6 +612,13 @@ void CGame::Process() {
+@@ -553,6 +621,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -203,7 +237,7 @@ index d8d218741..bec10b46b 100644
  
    CCutsceneMgr::Update();
  
-@@ -600,6 +668,8 @@ void CGame::Process() {
+@@ -602,6 +677,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -212,7 +246,7 @@ index d8d218741..bec10b46b 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -707,6 +777,683 @@ void CGame::Process() {
+@@ -709,6 +786,725 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -752,11 +786,22 @@ index d8d218741..bec10b46b 100644
 +    // (Main.cpp's Idle stamps of the last frame), the main thread's CPU time,
 +    // its waits on the render queue and the CD stream, and the commands queued;
 +    // then "bench done" in $GTASA_SCENE_READY
-+#if defined(PLATFORM_LINUX)
++#if defined(PLATFORM_LINUX) || defined(_WIN32)
 +    if (const char *benchPath = getenv("GTASA_SCENE_BENCH")) {
++#if defined(PLATFORM_LINUX)
 +      extern unsigned long long portRateQueueWait, portRateCdWait,
 +          portRateCdBytes;
 +      extern unsigned portRateCdReads;
++#else
++      // the Windows exes: PC's CdStream has no wait counters (0), and the
++      // render queue's (RWMBR's renderers) are window_win32.cpp's. D3D9's
++      // device calls a frame follow the render queue's 64 commands
++      // (d3d9device.c's gBenchD3D9, $GTASA_SCENE_D3D9_COUNT)
++      extern unsigned long long portRateQueueWait;
++      static unsigned long long portRateCdWait, portRateCdBytes;
++      static unsigned portRateCdReads;
++      static unsigned long long lastD3D9[64];
++#endif
 +      extern unsigned long long gBenchStamp[8];
 +      extern unsigned long long gBenchCommands[64];
 +      static FILE *bench = NULL;
@@ -772,15 +817,39 @@ index d8d218741..bec10b46b 100644
 +        benchMs = m ? atoi(m) : 0;
 +        benchStartMs = CTimer::m_snTimeInMilliseconds;
 +        bench = fopen(benchPath, "w");
++#if defined(_WIN32)
++        if (getenv("GTASA_SCENE_D3D9_COUNT"))
++          BenchD3D9Check();
++#endif
 +        if (bench)
 +          fprintf(bench, "# frame wall_ms timer_ms process_ms audio_ms "
 +                         "prerender_ms scene_ms other_ms present_ms loop_ms "
 +                         "cpu_ms queuewait_ms cdwait_ms cdreads cdkb "
 +                         "vehicles peds commands[64]\n");
 +      }
++#if defined(_WIN32)
++      BenchD3D9Rehook();
++#endif
++#if defined(PLATFORM_LINUX)
 +      struct timespec cpuNow;
 +      clock_gettime(CLOCK_THREAD_CPUTIME_ID, &cpuNow);
 +      unsigned long long cpu = cpuNow.tv_sec * 1000000000ull + cpuNow.tv_nsec;
++#else
++      // the main thread's CPU time: its TSC cycles (QueryThreadCycleTime),
++      // in ns by the TSC's rate against QueryPerformanceCounter's since the
++      // first frame here (GetThreadTimes only moves at the clock's tick)
++      extern unsigned long long RQ_Nanoseconds();
++      static unsigned long long tscStart, nsStart;
++      ULONG64 cycles = 0;
++      QueryThreadCycleTime(GetCurrentThread(), &cycles);
++      unsigned long long tscNow = __rdtsc(), nsNow = RQ_Nanoseconds();
++      if (!tscStart)
++        tscStart = tscNow, nsStart = nsNow;
++      double tscPerNs = nsNow > nsStart + 1000000
++                            ? (double)(tscNow - tscStart) / (nsNow - nsStart)
++                            : 2.8;
++      unsigned long long cpu = (unsigned long long)(cycles / tscPerNs);
++#endif
 +      unsigned long long *t = gBenchStamp;
 +      if (bench && benchLeft > 0 && lastStart) {
 +        // the last frame: stamps 0 and 1 kept from its hook (this frame's
@@ -801,6 +870,10 @@ index d8d218741..bec10b46b 100644
 +                (int)CPopulation::ms_nTotalPeds);
 +        for (int i = 0; i < 64; i++)
 +          fprintf(bench, " %llu", gBenchCommands[i] - lastCommands[i]);
++#if defined(_WIN32)
++        for (int i = 0; i < 64; i++)
++          fprintf(bench, " %llu", gBenchD3D9[i] - lastD3D9[i]);
++#endif
 +        fprintf(bench, "\n");
 +        if (--benchLeft == 0 ||
 +            (benchMs > 0 && CTimer::m_snTimeInMilliseconds - benchStartMs >=
@@ -824,6 +897,9 @@ index d8d218741..bec10b46b 100644
 +      lastCdReads = portRateCdReads;
 +      lastCdBytes = portRateCdBytes;
 +      memcpy(lastCommands, gBenchCommands, sizeof(lastCommands));
++#if defined(_WIN32)
++      memcpy(lastD3D9, gBenchD3D9, sizeof(lastD3D9));
++#endif
 +    }
 +#endif
 +    // $GTASA_SCENE_MODES "WxH,WxH,...": resolution changes in play after ready,
@@ -923,10 +999,10 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 4a38600e3..eb7dfb496 100644
+index 4a38600e3..98af1820d 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
-@@ -1058,7 +1058,19 @@ void FrontendIdle() {
+@@ -1058,7 +1058,24 @@ void FrontendIdle() {
    DoRWStuffEndOfFrame();
  }
  
@@ -937,6 +1013,11 @@ index 4a38600e3..eb7dfb496 100644
 +unsigned long long PortNanoseconds();
 +unsigned long long gBenchStamp[8];
 +#define BENCH_STAMP(i) (gBenchStamp[i] = PortNanoseconds())
++#elif defined(_WIN32)
++// the Windows exes': RWMBR's QueryPerformanceCounter clock (RenderQueue.cpp)
++unsigned long long RQ_Nanoseconds();
++unsigned long long gBenchStamp[8];
++#define BENCH_STAMP(i) (gBenchStamp[i] = RQ_Nanoseconds())
 +#else
 +#define BENCH_STAMP(i) ((void)0)
 +#endif
@@ -946,7 +1027,7 @@ index 4a38600e3..eb7dfb496 100644
    // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
    // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
    // a clock, so PC's test below compares it with the previous frame's length:
-@@ -1078,11 +1090,14 @@ void Idle(void *param) {
+@@ -1078,11 +1095,14 @@ void Idle(void *param) {
  
    CPointLights::InitForFrame();
  
@@ -961,7 +1042,7 @@ index 4a38600e3..eb7dfb496 100644
  
    if (param == nullptr)
      return;
-@@ -1107,6 +1122,7 @@ void Idle(void *param) {
+@@ -1107,6 +1127,7 @@ void Idle(void *param) {
      g_realTimeShadowMan.Update();
  
      CMirrors::BeforeMainRender();
@@ -969,7 +1050,7 @@ index 4a38600e3..eb7dfb496 100644
  
      // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
      // its clear to the motion blur at the setting's scale times the screen's
-@@ -1163,6 +1179,7 @@ void Idle(void *param) {
+@@ -1163,6 +1184,7 @@ void Idle(void *param) {
        PortRenderScaleEndScene();
  
      Render2dStuff();
@@ -977,7 +1058,7 @@ index 4a38600e3..eb7dfb496 100644
    } else {
      // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
      // screen drawn at the scene's size
-@@ -1198,7 +1215,9 @@ void Idle(void *param) {
+@@ -1198,7 +1220,9 @@ void Idle(void *param) {
    Render2dStuffAfterFade();
    CCredits::Render();
  
@@ -1014,7 +1095,7 @@ index 43454ff15..dd8bad45d 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 6a1052e6e..4c7466aa9 100644
+index 859dac110..c541849d5 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1028,7 +1109,7 @@ index 6a1052e6e..4c7466aa9 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2256,6 +2259,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2270,6 +2273,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1180,7 +1261,7 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 5f29f0cb9..6600acb6b 100644
+index 8dfd50ff3..fabd82c4d 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -472,6 +472,16 @@ char *InitUserDirectories() {
@@ -1200,7 +1281,7 @@ index 5f29f0cb9..6600acb6b 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1454,7 +1464,13 @@ static RwInt32 RendererIndex(const char *name) {
+@@ -1490,7 +1500,13 @@ static RwInt32 RendererIndex(const char *name) {
  // renderer in the place of the saved one, which the dialog's OK saves as usual.
  // Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1215,7 +1296,7 @@ index 5f29f0cb9..6600acb6b 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2104,6 +2120,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2140,6 +2156,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1225,7 +1306,7 @@ index 5f29f0cb9..6600acb6b 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4653,6 +4672,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4690,6 +4709,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
@@ -1245,3 +1326,468 @@ index 5f29f0cb9..6600acb6b 100644
            if (FrontEndMenuManager.m_bMenuActive &&
                !FrontEndMenuManager.WantsToLoad) {
              break;
+diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
+index 4344aa517..a341d4511 100644
+--- a/src/RenderWare/driver/d3d9/d3d9device.c
++++ b/src/RenderWare/driver/d3d9/d3d9device.c
+@@ -325,6 +325,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,
+   return TRUE;
+ }
+ 
++#if defined(_WIN32)
++/* ---- scene hook's benchmark (port/linux/tools/scene-hook.patch): D3D9's
++   device calls counted ($GTASA_SCENE_D3D9_COUNT), read a frame by
++   CGame::Process's hook ($GTASA_SCENE_BENCH) after the render queue's 64
++   commands. The device's table of methods (d3d9.dll's, one for every device of
++   its class) gets counting stand-ins for the calls RenderWare and the game
++   make a frame; each remembers what it set last, so a call that sets what is
++   already set is counted as repeated too (none after a Reset until set again).
++   gBenchD3D9's entries, as tools/bench.py names them: ----
++    0 DrawIndexedPrimitive  1 DrawPrimitive  2 DrawPrimitiveUP
++    3 DrawIndexedPrimitiveUP  4 primitives drawn  5 SetRenderState
++    6 its repeats  7 SetTexture  8 its repeats  9 SetSamplerState
++   10 its repeats  11 SetTextureStageState  12 its repeats
++   13 SetStreamSource  14 its repeats  15 SetIndices  16 its repeats
++   17 SetVertexDeclaration  18 its repeats  19 SetFVF  20 its repeats
++   21 SetVertexShader  22 its repeats  23 SetPixelShader  24 its repeats
++   25 SetVertexShaderConstantF  26 its float4s  27 its repeats (whole call)
++   28 SetPixelShaderConstantF  29 its float4s  30 its repeats
++   31 SetTransform  32 its repeats  33 SetMaterial  34 its repeats
++   35 SetLight  36 LightEnable  37 Clear  38 SetRenderTarget
++   39 SetDepthStencilSurface  40 BeginScene  41 Present  42 StretchRect
++   43 SetViewport  44 SetScissorRect  45 SetClipPlane  46 other Set*
++   (SetVertexShaderConstantI/B, SetPixelShaderConstantI/B)  47 stand-ins
++   put back in the table (BenchD3D9Rehook) */
++unsigned long long gBenchD3D9[64];
++
++#define BENCH_STATES 256
++#define BENCH_SAMPLERS 261 /* D3DVERTEXTEXTURESAMPLER3 + 1 */
++static IDirect3DDevice9Vtbl BenchReal, *BenchHooked;
++static DWORD BenchRS[BENCH_STATES];
++static unsigned char BenchRSKnown[BENCH_STATES];
++static IDirect3DBaseTexture9 *BenchTex[BENCH_SAMPLERS];
++static unsigned char BenchTexKnown[BENCH_SAMPLERS];
++static DWORD BenchSS[BENCH_SAMPLERS][16];
++static unsigned char BenchSSKnown[BENCH_SAMPLERS][16];
++static DWORD BenchTSS[8][33];
++static unsigned char BenchTSSKnown[8][33];
++static struct {
++  IDirect3DVertexBuffer9 *vb;
++  UINT offset, stride;
++  unsigned char known;
++} BenchStream[16];
++static IDirect3DIndexBuffer9 *BenchIB;
++static IDirect3DVertexDeclaration9 *BenchDecl;
++static DWORD BenchFVF;
++static IDirect3DVertexShader9 *BenchVS;
++static IDirect3DPixelShader9 *BenchPS;
++static unsigned char BenchIBKnown, BenchDeclKnown, BenchFVFKnown, BenchVSKnown,
++    BenchPSKnown;
++static float BenchVSC[256][4], BenchPSC[224][4];
++static unsigned char BenchVSCKnown[256], BenchPSCKnown[224];
++static D3DMATRIX BenchXform[MAX_TRANSFORMS];
++static unsigned char BenchXformKnown[MAX_TRANSFORMS];
++static D3DMATERIAL9 BenchMat;
++static unsigned char BenchMatKnown;
++
++static void BenchForget(void) {
++  memset(BenchRSKnown, 0, sizeof(BenchRSKnown));
++  memset(BenchTexKnown, 0, sizeof(BenchTexKnown));
++  memset(BenchSSKnown, 0, sizeof(BenchSSKnown));
++  memset(BenchTSSKnown, 0, sizeof(BenchTSSKnown));
++  memset(BenchStream, 0, sizeof(BenchStream));
++  BenchIBKnown = BenchDeclKnown = BenchFVFKnown = BenchVSKnown = BenchPSKnown =
++      0;
++  memset(BenchVSCKnown, 0, sizeof(BenchVSCKnown));
++  memset(BenchPSCKnown, 0, sizeof(BenchPSCKnown));
++  memset(BenchXformKnown, 0, sizeof(BenchXformKnown));
++  BenchMatKnown = 0;
++}
++
++static HRESULT STDMETHODCALLTYPE BenchDIP(IDirect3DDevice9 *d,
++                                          D3DPRIMITIVETYPE t, INT b, UINT mi,
++                                          UINT n, UINT s, UINT c) {
++  gBenchD3D9[0]++;
++  gBenchD3D9[4] += c;
++  return BenchReal.DrawIndexedPrimitive(d, t, b, mi, n, s, c);
++}
++static HRESULT STDMETHODCALLTYPE BenchDP(IDirect3DDevice9 *d,
++                                         D3DPRIMITIVETYPE t, UINT s, UINT c) {
++  gBenchD3D9[1]++;
++  gBenchD3D9[4] += c;
++  return BenchReal.DrawPrimitive(d, t, s, c);
++}
++static HRESULT STDMETHODCALLTYPE BenchDPUP(IDirect3DDevice9 *d,
++                                           D3DPRIMITIVETYPE t, UINT c,
++                                           CONST void *v, UINT st) {
++  gBenchD3D9[2]++;
++  gBenchD3D9[4] += c;
++  return BenchReal.DrawPrimitiveUP(d, t, c, v, st);
++}
++static HRESULT STDMETHODCALLTYPE BenchDIPUP(IDirect3DDevice9 *d,
++                                            D3DPRIMITIVETYPE t, UINT mi, UINT n,
++                                            UINT c, CONST void *i,
++                                            D3DFORMAT f, CONST void *v,
++                                            UINT st) {
++  gBenchD3D9[3]++;
++  gBenchD3D9[4] += c;
++  return BenchReal.DrawIndexedPrimitiveUP(d, t, mi, n, c, i, f, v, st);
++}
++static HRESULT STDMETHODCALLTYPE BenchRSet(IDirect3DDevice9 *d,
++                                           D3DRENDERSTATETYPE s, DWORD v) {
++  gBenchD3D9[5]++;
++  if ((unsigned)s < BENCH_STATES) {
++    if (BenchRSKnown[s] && BenchRS[s] == v)
++      gBenchD3D9[6]++;
++    BenchRS[s] = v, BenchRSKnown[s] = 1;
++  }
++  return BenchReal.SetRenderState(d, s, v);
++}
++static HRESULT STDMETHODCALLTYPE BenchTexSet(IDirect3DDevice9 *d, DWORD st,
++                                             IDirect3DBaseTexture9 *t) {
++  gBenchD3D9[7]++;
++  if (st < BENCH_SAMPLERS) {
++    if (BenchTexKnown[st] && BenchTex[st] == t)
++      gBenchD3D9[8]++;
++    BenchTex[st] = t, BenchTexKnown[st] = 1;
++  }
++  return BenchReal.SetTexture(d, st, t);
++}
++static HRESULT STDMETHODCALLTYPE BenchSSSet(IDirect3DDevice9 *d, DWORD sm,
++                                            D3DSAMPLERSTATETYPE ty, DWORD v) {
++  gBenchD3D9[9]++;
++  if (sm < BENCH_SAMPLERS && (unsigned)ty < 16) {
++    if (BenchSSKnown[sm][ty] && BenchSS[sm][ty] == v)
++      gBenchD3D9[10]++;
++    BenchSS[sm][ty] = v, BenchSSKnown[sm][ty] = 1;
++  }
++  return BenchReal.SetSamplerState(d, sm, ty, v);
++}
++static HRESULT STDMETHODCALLTYPE BenchTSSSet(IDirect3DDevice9 *d, DWORD st,
++                                             D3DTEXTURESTAGESTATETYPE ty,
++                                             DWORD v) {
++  gBenchD3D9[11]++;
++  if (st < 8 && (unsigned)ty < 33) {
++    if (BenchTSSKnown[st][ty] && BenchTSS[st][ty] == v)
++      gBenchD3D9[12]++;
++    BenchTSS[st][ty] = v, BenchTSSKnown[st][ty] = 1;
++  }
++  return BenchReal.SetTextureStageState(d, st, ty, v);
++}
++static HRESULT STDMETHODCALLTYPE BenchStreamSet(IDirect3DDevice9 *d, UINT n,
++                                                IDirect3DVertexBuffer9 *vb,
++                                                UINT o, UINT s) {
++  gBenchD3D9[13]++;
++  if (n < 16) {
++    if (BenchStream[n].known && BenchStream[n].vb == vb &&
++        BenchStream[n].offset == o && BenchStream[n].stride == s)
++      gBenchD3D9[14]++;
++    BenchStream[n].vb = vb, BenchStream[n].offset = o,
++    BenchStream[n].stride = s, BenchStream[n].known = 1;
++  }
++  return BenchReal.SetStreamSource(d, n, vb, o, s);
++}
++static HRESULT STDMETHODCALLTYPE BenchIndicesSet(IDirect3DDevice9 *d,
++                                                 IDirect3DIndexBuffer9 *ib) {
++  gBenchD3D9[15]++;
++  if (BenchIBKnown && BenchIB == ib)
++    gBenchD3D9[16]++;
++  BenchIB = ib, BenchIBKnown = 1;
++  return BenchReal.SetIndices(d, ib);
++}
++static HRESULT STDMETHODCALLTYPE BenchDeclSet(
++    IDirect3DDevice9 *d, IDirect3DVertexDeclaration9 *v) {
++  gBenchD3D9[17]++;
++  if (BenchDeclKnown && BenchDecl == v)
++    gBenchD3D9[18]++;
++  BenchDecl = v, BenchDeclKnown = 1, BenchFVFKnown = 0;
++  return BenchReal.SetVertexDeclaration(d, v);
++}
++static HRESULT STDMETHODCALLTYPE BenchFVFSet(IDirect3DDevice9 *d, DWORD f) {
++  gBenchD3D9[19]++;
++  if (BenchFVFKnown && BenchFVF == f)
++    gBenchD3D9[20]++;
++  BenchFVF = f, BenchFVFKnown = 1, BenchDeclKnown = 0;
++  return BenchReal.SetFVF(d, f);
++}
++static HRESULT STDMETHODCALLTYPE BenchVSSet(IDirect3DDevice9 *d,
++                                            IDirect3DVertexShader9 *s) {
++  gBenchD3D9[21]++;
++  if (BenchVSKnown && BenchVS == s)
++    gBenchD3D9[22]++;
++  BenchVS = s, BenchVSKnown = 1;
++  return BenchReal.SetVertexShader(d, s);
++}
++static HRESULT STDMETHODCALLTYPE BenchPSSet(IDirect3DDevice9 *d,
++                                            IDirect3DPixelShader9 *s) {
++  gBenchD3D9[23]++;
++  if (BenchPSKnown && BenchPS == s)
++    gBenchD3D9[24]++;
++  BenchPS = s, BenchPSKnown = 1;
++  return BenchReal.SetPixelShader(d, s);
++}
++static int BenchConstants(float (*shadow)[4], unsigned char *known,
++                          UINT limit, UINT start, CONST float *data,
++                          UINT count) {
++  int same = 1;
++  UINT i;
++  for (i = 0; i < count; i++) {
++    UINT r = start + i;
++    if (r >= limit) {
++      same = 0;
++      continue;
++    }
++    if (!known[r] || memcmp(shadow[r], data + 4 * i, 16) != 0)
++      same = 0;
++    memcpy(shadow[r], data + 4 * i, 16);
++    known[r] = 1;
++  }
++  return same;
++}
++static HRESULT STDMETHODCALLTYPE BenchVSCSet(IDirect3DDevice9 *d, UINT r,
++                                             CONST float *f, UINT n) {
++  gBenchD3D9[25]++;
++  gBenchD3D9[26] += n;
++  if (BenchConstants(BenchVSC, BenchVSCKnown, 256, r, f, n))
++    gBenchD3D9[27]++;
++  return BenchReal.SetVertexShaderConstantF(d, r, f, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchPSCSet(IDirect3DDevice9 *d, UINT r,
++                                             CONST float *f, UINT n) {
++  gBenchD3D9[28]++;
++  gBenchD3D9[29] += n;
++  if (BenchConstants(BenchPSC, BenchPSCKnown, 224, r, f, n))
++    gBenchD3D9[30]++;
++  return BenchReal.SetPixelShaderConstantF(d, r, f, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchXformSet(IDirect3DDevice9 *d,
++                                               D3DTRANSFORMSTATETYPE s,
++                                               CONST D3DMATRIX *m) {
++  gBenchD3D9[31]++;
++  if ((unsigned)s < MAX_TRANSFORMS && m) {
++    if (BenchXformKnown[s] && memcmp(&BenchXform[s], m, sizeof(*m)) == 0)
++      gBenchD3D9[32]++;
++    BenchXform[s] = *m, BenchXformKnown[s] = 1;
++  }
++  return BenchReal.SetTransform(d, s, m);
++}
++static HRESULT STDMETHODCALLTYPE BenchMatSet(IDirect3DDevice9 *d,
++                                             CONST D3DMATERIAL9 *m) {
++  gBenchD3D9[33]++;
++  if (m) {
++    if (BenchMatKnown && memcmp(&BenchMat, m, sizeof(*m)) == 0)
++      gBenchD3D9[34]++;
++    BenchMat = *m, BenchMatKnown = 1;
++  }
++  return BenchReal.SetMaterial(d, m);
++}
++static HRESULT STDMETHODCALLTYPE BenchLightSet(IDirect3DDevice9 *d, DWORD i,
++                                               CONST D3DLIGHT9 *l) {
++  gBenchD3D9[35]++;
++  return BenchReal.SetLight(d, i, l);
++}
++static HRESULT STDMETHODCALLTYPE BenchLightEnable(IDirect3DDevice9 *d, DWORD i,
++                                                  BOOL e) {
++  gBenchD3D9[36]++;
++  return BenchReal.LightEnable(d, i, e);
++}
++static HRESULT STDMETHODCALLTYPE BenchClear(IDirect3DDevice9 *d, DWORD n,
++                                            CONST D3DRECT *r, DWORD f,
++                                            D3DCOLOR c, float z, DWORD s) {
++  gBenchD3D9[37]++;
++  return BenchReal.Clear(d, n, r, f, c, z, s);
++}
++static HRESULT STDMETHODCALLTYPE BenchRTSet(IDirect3DDevice9 *d, DWORD i,
++                                            IDirect3DSurface9 *s) {
++  gBenchD3D9[38]++;
++  return BenchReal.SetRenderTarget(d, i, s);
++}
++static HRESULT STDMETHODCALLTYPE BenchDSSet(IDirect3DDevice9 *d,
++                                            IDirect3DSurface9 *s) {
++  gBenchD3D9[39]++;
++  return BenchReal.SetDepthStencilSurface(d, s);
++}
++static HRESULT STDMETHODCALLTYPE BenchBegin(IDirect3DDevice9 *d) {
++  gBenchD3D9[40]++;
++  return BenchReal.BeginScene(d);
++}
++static HRESULT STDMETHODCALLTYPE BenchPresent(IDirect3DDevice9 *d,
++                                              CONST RECT *a, CONST RECT *b,
++                                              HWND w, CONST RGNDATA *r) {
++  gBenchD3D9[41]++;
++  return BenchReal.Present(d, a, b, w, r);
++}
++static HRESULT STDMETHODCALLTYPE BenchStretch(IDirect3DDevice9 *d,
++                                              IDirect3DSurface9 *s,
++                                              CONST RECT *a,
++                                              IDirect3DSurface9 *t,
++                                              CONST RECT *b,
++                                              D3DTEXTUREFILTERTYPE f) {
++  gBenchD3D9[42]++;
++  return BenchReal.StretchRect(d, s, a, t, b, f);
++}
++static HRESULT STDMETHODCALLTYPE BenchViewport(IDirect3DDevice9 *d,
++                                               CONST D3DVIEWPORT9 *v) {
++  gBenchD3D9[43]++;
++  return BenchReal.SetViewport(d, v);
++}
++static HRESULT STDMETHODCALLTYPE BenchScissor(IDirect3DDevice9 *d,
++                                              CONST RECT *r) {
++  gBenchD3D9[44]++;
++  return BenchReal.SetScissorRect(d, r);
++}
++static HRESULT STDMETHODCALLTYPE BenchClip(IDirect3DDevice9 *d, DWORD i,
++                                           CONST float *p) {
++  gBenchD3D9[45]++;
++  return BenchReal.SetClipPlane(d, i, p);
++}
++static HRESULT STDMETHODCALLTYPE BenchVSCI(IDirect3DDevice9 *d, UINT r,
++                                           CONST int *v, UINT n) {
++  gBenchD3D9[46]++;
++  return BenchReal.SetVertexShaderConstantI(d, r, v, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchVSCB(IDirect3DDevice9 *d, UINT r,
++                                           CONST BOOL *v, UINT n) {
++  gBenchD3D9[46]++;
++  return BenchReal.SetVertexShaderConstantB(d, r, v, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchPSCI(IDirect3DDevice9 *d, UINT r,
++                                           CONST int *v, UINT n) {
++  gBenchD3D9[46]++;
++  return BenchReal.SetPixelShaderConstantI(d, r, v, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchPSCB(IDirect3DDevice9 *d, UINT r,
++                                           CONST BOOL *v, UINT n) {
++  gBenchD3D9[46]++;
++  return BenchReal.SetPixelShaderConstantB(d, r, v, n);
++}
++static HRESULT STDMETHODCALLTYPE BenchReset(IDirect3DDevice9 *d,
++                                            D3DPRESENT_PARAMETERS *p) {
++  BenchForget();
++  return BenchReal.Reset(d, p);
++}
++
++#define BENCH_STANDINS(X) \
++  X(DrawIndexedPrimitive, BenchDIP) \
++  X(DrawPrimitive, BenchDP) \
++  X(DrawPrimitiveUP, BenchDPUP) \
++  X(DrawIndexedPrimitiveUP, BenchDIPUP) \
++  X(SetRenderState, BenchRSet) \
++  X(SetTexture, BenchTexSet) \
++  X(SetSamplerState, BenchSSSet) \
++  X(SetTextureStageState, BenchTSSSet) \
++  X(SetStreamSource, BenchStreamSet) \
++  X(SetIndices, BenchIndicesSet) \
++  X(SetVertexDeclaration, BenchDeclSet) \
++  X(SetFVF, BenchFVFSet) \
++  X(SetVertexShader, BenchVSSet) \
++  X(SetPixelShader, BenchPSSet) \
++  X(SetVertexShaderConstantF, BenchVSCSet) \
++  X(SetPixelShaderConstantF, BenchPSCSet) \
++  X(SetTransform, BenchXformSet) \
++  X(SetMaterial, BenchMatSet) \
++  X(SetLight, BenchLightSet) \
++  X(LightEnable, BenchLightEnable) \
++  X(Clear, BenchClear) \
++  X(SetRenderTarget, BenchRTSet) \
++  X(SetDepthStencilSurface, BenchDSSet) \
++  X(BeginScene, BenchBegin) \
++  X(Present, BenchPresent) \
++  X(StretchRect, BenchStretch) \
++  X(SetViewport, BenchViewport) \
++  X(SetScissorRect, BenchScissor) \
++  X(SetClipPlane, BenchClip) \
++  X(SetVertexShaderConstantI, BenchVSCI) \
++  X(SetVertexShaderConstantB, BenchVSCB) \
++  X(SetPixelShaderConstantI, BenchPSCI) \
++  X(SetPixelShaderConstantB, BenchPSCB) \
++  X(Reset, BenchReset)
++
++/* the stand-ins put in the table; again (again 1) where d3d9.dll has put its
++   own back (its per-device table is rewritten as the device's state changes),
++   taking those as the real ones. Returns how many were put back */
++static int BenchApply(IDirect3DDevice9Vtbl *table, int again) {
++  int restored = 0;
++#define BENCH_PUT(method, standin)                                             \
++  if (table->method != standin) {                                              \
++    if (again)                                                                 \
++      BenchReal.method = table->method, restored++;                            \
++    table->method = standin;                                                   \
++  }
++  BENCH_STANDINS(BENCH_PUT)
++#undef BENCH_PUT
++  return restored;
++}
++
++/* the device's table given the counting stand-ins (a device made again with
++   another table: the last one's put back first, and this one's taken) */
++static void BenchHookDevice(IDirect3DDevice9 *device) {
++  IDirect3DDevice9Vtbl *table;
++  DWORD old;
++  BenchForget();
++  if (device == NULL || !getenv("GTASA_SCENE_D3D9_COUNT") ||
++      device->lpVtbl == BenchHooked)
++    return;
++  if (BenchHooked && VirtualProtect(BenchHooked, sizeof(*BenchHooked),
++                                    PAGE_EXECUTE_READWRITE, &old)) {
++    *BenchHooked = BenchReal;
++    VirtualProtect(BenchHooked, sizeof(*BenchHooked), old, &old);
++  }
++  table = device->lpVtbl;
++  BenchHooked = table;
++  BenchReal = *table;
++  if (!VirtualProtect(table, sizeof(*table), PAGE_EXECUTE_READWRITE, &old))
++    return;
++  BenchApply(table, 0);
++  VirtualProtect(table, sizeof(*table), old, &old);
++  PortLogInfo("scene: D3D9's device calls counted ($GTASA_SCENE_D3D9_COUNT): "
++              "device %p, table %p\n",
++              (void *)device, (void *)table);
++}
++/* the stand-ins put back where d3d9.dll put its own, a frame (CGame::Process's
++   hook), counted in gBenchD3D9[47] */
++void BenchD3D9Rehook(void) {
++  DWORD old;
++  if (_RwD3DDevice == NULL || _RwD3DDevice->lpVtbl != BenchHooked)
++    return;
++  if (VirtualProtect(BenchHooked, sizeof(*BenchHooked), PAGE_EXECUTE_READWRITE,
++                     &old)) {
++    gBenchD3D9[47] += BenchApply(BenchHooked, 1);
++    VirtualProtect(BenchHooked, sizeof(*BenchHooked), old, &old);
++  }
++}
++
++/* a check of the stand-ins, from CGame::Process's hook at the bench's start */
++void BenchD3D9Check(void) {
++  if (_RwD3DDevice == NULL)
++    return;
++  PortLogInfo("scene: D3D9 device %p, table %p, DrawIndexedPrimitive %p "
++              "(stand-in %p), SetRenderState %p (stand-in %p), counted %llu\n",
++              (void *)_RwD3DDevice, (void *)_RwD3DDevice->lpVtbl,
++              (void *)_RwD3DDevice->lpVtbl->DrawIndexedPrimitive,
++              (void *)BenchDIP, (void *)_RwD3DDevice->lpVtbl->SetRenderState,
++              (void *)BenchRSet, gBenchD3D9[5]);
++}
++#else
++#define BenchHookDevice(device) ((void)0)
++#endif
++
+ static RwBool D3D9DeviceSystemStart(void *out __RWUNUSED__,
+                                     void *inOut __RWUNUSED__,
+                                     RwInt32 in __RWUNUSED__) {
+@@ -373,6 +811,15 @@ static RwBool D3D9DeviceSystemStart(void *out __RWUNUSED__,
+                                      behaviorFlags, &Present, &_RwD3DDevice))) {
+     return FALSE;
+   }
++  BenchHookDevice(_RwD3DDevice); /* the scene hook's benchmark */
++  {
++    /* the scene hook: the adapter the device is on, for tools/bench.py */
++    D3DADAPTER_IDENTIFIER9 id;
++    if (SUCCEEDED(IDirect3D9_GetAdapterIdentifier(
++            _RwDirect3DObject, _RwD3DAdapterIndex, 0, &id)))
++      PortLogInfo("scene: D3D9 adapter %u: %s (driver %s)\n",
++                  (unsigned)_RwD3DAdapterIndex, id.Description, id.Driver);
++  }
+ 
+   if (WindowHandle != NULL) {
+     RECT rect;
