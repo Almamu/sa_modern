@@ -2516,6 +2516,22 @@ void CPostEffects::PS2Grain(int32 strengthMask, bool update) {
   ImmediateModeRenderStatesReStore();
 }
 
+// ps2ScratchRaster at the front buffer's (pFront's) size, made or remade when
+// needed; false when it can't be made
+static bool8 PS2MakeScratchRaster(RwRaster *pFront) {
+  if (ps2ScratchRaster &&
+      (RwRasterGetWidth(ps2ScratchRaster) != RwRasterGetWidth(pFront) ||
+       RwRasterGetHeight(ps2ScratchRaster) != RwRasterGetHeight(pFront))) {
+    RwRasterDestroy(ps2ScratchRaster);
+    ps2ScratchRaster = nullptr;
+  }
+  if (!ps2ScratchRaster) {
+    RwRect rect = {0, 0, RwRasterGetWidth(pFront), RwRasterGetHeight(pFront)};
+    ps2ScratchRaster = CPostEffects::RasterCreatePostEffects(rect);
+  }
+  return ps2ScratchRaster != nullptr;
+}
+
 // "PostFX: speed blur alpha" and "speed blur geometry". The PS2's (0x00519Dxx):
 // the frame copied, then drawn back over itself fxLoop times at m_SpeedFXAlpha
 // 48 (PC's 36), in whole pixels of 640x448: looking ahead, as 20 strips 32
@@ -2599,13 +2615,57 @@ void CPostEffects::PS2SpeedFX(float speed) {
 
   PS2CopyFrame(pRasterFrontBuffer);
   ImmediateModeRenderStatesStore();
+
+  // #6016: the PS2's passes draw back a copy of its 640x448 picture, so each
+  // ghost is as soft as a 640x448 picture scaled up. Drawn from the full
+  // resolution copy, each ghost was a sharp copy of the picture: the same
+  // shake stood out far more (with the effect off the picture had 1.6 times
+  // the PS2's fine detail; PCSX2 and the port at the same speed and road). The
+  // passes are drawn from a 640x448 copy here: the frame halved (bilinear, two
+  // by two pixels) while it stays at least twice that, then brought to 640x448
+  // in the back buffer's corner (a pixel more each way for the bilinear reads
+  // at its edges) and copied into ps2ScratchRaster, and the frame drawn back
+  // over the corner from the copy
+  RwRaster *pFrom = pRasterFrontBuffer;
+  float uvScaleX = SCREEN_WIDTH / PS2_SCREEN_WIDTH;
+  float uvScaleY = SCREEN_HEIGHT / PS2_SCREEN_HEIGHT;
+  if (SCREEN_WIDTH > PS2_SCREEN_WIDTH && SCREEN_HEIGHT > PS2_SCREEN_HEIGHT &&
+      PS2MakeScratchRaster(pRasterFrontBuffer)) {
+    float sizeX = SCREEN_WIDTH, sizeY = SCREEN_HEIGHT;
+    for (bool8 bLast = false; !bLast;) {
+      bLast =
+          sizeX / 2.0f < PS2_SCREEN_WIDTH || sizeY / 2.0f < PS2_SCREEN_HEIGHT;
+      float toX = bLast ? PS2_SCREEN_WIDTH : sizeX / 2.0f;
+      float toY = bLast ? PS2_SCREEN_HEIGHT : sizeY / 2.0f;
+      float uMax = sizeX * (toX + 1.0f) / toX,
+            vMax = sizeY * (toY + 1.0f) / toY;
+      ImmediateModeRenderStatesSet(); // again after each copy's camera update
+      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      DrawQuadSetPixelUVs(0.0f, 0.0f, uMax, 0.0f, uMax, vMax, 0.0f, vMax);
+      DrawQuad(0.0f, 0.0f, toX + 1.0f, toY + 1.0f, 255, 255, 255, 255, pFrom);
+      PS2CopyFrame(ps2ScratchRaster);
+      pFrom = ps2ScratchRaster;
+      sizeX = toX;
+      sizeY = toY;
+    }
+    ImmediateModeRenderStatesSet();
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+    DrawQuadSetPixelUVs(0.0f, 0.0f, SCREEN_WIDTH, 0.0f, SCREEN_WIDTH,
+                        SCREEN_HEIGHT, 0.0f, SCREEN_HEIGHT);
+    DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 255, 255, 255, 255,
+             pRasterFrontBuffer);
+    uvScaleX = uvScaleY = 1.0f;
+  }
   ImmediateModeRenderStatesSet();
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
 
-  // the PS2's pixels to the screen's, and to the copy's pixel centres (half a
-  // pixel in, as pe_vertex's UVs)
+  // the PS2's pixels to the screen's (the copy's are uvScaleX and uvScaleY, to
+  // its pixel centres: half a pixel in, as pe_vertex's UVs)
   float sx = SCREEN_WIDTH / PS2_SCREEN_WIDTH;
-  float sy = SCREEN_HEIGHT / PS2_SCREEN_HEIGHT;
   Int32 fv1uShift = shift, fv2uShift = shift, fv1vShift = shift,
         fv2vShift = shift;
   for (Int32 i = 0; i < fxLoop; i++) {
@@ -2641,13 +2701,13 @@ void CPostEffects::PS2SpeedFX(float speed) {
       }
       float v1 = fV1Rand + fv1vShift;
       float v2 = fV2Rand + (PS2_SCREEN_HEIGHT - fv2vShift);
-      u1 = u1 * sx + 0.5f;
-      u2 = u2 * sx + 0.5f;
-      v1 = v1 * sy + 0.5f;
-      v2 = v2 * sy + 0.5f;
+      u1 = u1 * uvScaleX + 0.5f;
+      u2 = u2 * uvScaleX + 0.5f;
+      v1 = v1 * uvScaleY + 0.5f;
+      v2 = v2 * uvScaleY + 0.5f;
       DrawQuadSetPixelUVs(u1, v1, u2, v1, u2, v2, u1, v2);
       DrawQuad(x * sx, 0.0f, stripWidth * sx, SCREEN_HEIGHT, 255, 255, 255,
-               PS2_SPEED_FX_ALPHA, pRasterFrontBuffer);
+               PS2_SPEED_FX_ALPHA, pFrom);
     }
     fv1uShift += shift;
     fv1vShift += shift;
@@ -2675,22 +2735,8 @@ void CPostEffects::PS2SpeedFX(float speed) {
 // as the darkness filter's
 void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
                                 Int32 renderPasses, Int32 intensity) {
-  if (!pRasterFrontBuffer)
+  if (!pRasterFrontBuffer || !PS2MakeScratchRaster(pRasterFrontBuffer))
     return;
-  if (ps2ScratchRaster && (RwRasterGetWidth(ps2ScratchRaster) !=
-                               RwRasterGetWidth(pRasterFrontBuffer) ||
-                           RwRasterGetHeight(ps2ScratchRaster) !=
-                               RwRasterGetHeight(pRasterFrontBuffer))) {
-    RwRasterDestroy(ps2ScratchRaster);
-    ps2ScratchRaster = nullptr;
-  }
-  if (!ps2ScratchRaster) {
-    RwRect rect = {0, 0, RwRasterGetWidth(pRasterFrontBuffer),
-                   RwRasterGetHeight(pRasterFrontBuffer)};
-    ps2ScratchRaster = RasterCreatePostEffects(rect);
-    if (!ps2ScratchRaster)
-      return;
-  }
 
   PS2CopyFrame(pRasterFrontBuffer); // the frame, drawn back below
   float sizeX = SCREEN_WIDTH, sizeY = SCREEN_HEIGHT;

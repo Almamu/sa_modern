@@ -41,3 +41,27 @@ looks fine, but the motion across frames doesn't. On an NRG-500 at top speed the
   and at quarter speed, for PS2 Visuals and for PC. Also the still frame against PCSX2. All in the wiki's `images/6016/`.
 
 **Next.** The user tests the draft: whether the smooth movement reads right, or the PS2's hard 25 Hz hops are wanted.
+
+## Later the same day: at the real top speed, and soft ghosts
+
+- **Why the first tests showed no shake.** The user tested and found it still too strong. On the LV Strip both versions
+  topped out at 0.91, below the shake bands. That's cull.ipl's speed-cap zones (flag 0x4000,
+  `ATTRZONE_EXTRAAIRRESISTANCE`): `CCullZones::DoExtraAirResistanceForPlayer` multiplies the player vehicle's drag by
+  `CVehicle::m_fAirResistanceMult` in `CPhysical::ApplyAirResistance`. The PS2 has the same function, at 0x3078D0. The
+  zones cover city streets: the Strip, LV's grid, LS downtown, SF downtown.
+- **Measured with the zones off on both sides** (test-only switches: an env var in the scratch tree, and the function
+  made to return false in PCSX2 through PINE). The same inputs give an NRG-500 at 1.12 on the PS2 and on the port, both
+  in the top band. The effect's amount and its frame-to-frame change match:
+  - the fine detail left by the blur: 0.56 PS2, 0.55 port;
+  - the frame-to-frame change it adds: +3% PS2, +4% port at 30 fps.
+
+  The one difference: without the effect the port's picture has about 1.6 times the PS2's fine detail. The PS2's ghost
+  copies are soft 640x448 pictures, the port's were sharp full-resolution copies, so the same shake stood out more.
+- **Done (the user: "try it").** `PS2SpeedFX` draws its passes from a 640x448 copy of the frame. The frame is halved
+  (bilinear, 2x2) while it stays at least twice that, brought to 640x448 in the back buffer's corner with a pixel more
+  each way, copied into `ps2ScratchRaster`, and then drawn back over the corner from Render's copy.
+  `PS2MakeScratchRaster` now makes the scratch for radiosity and the speed blur both.
+  - A still frame at speed 1.0 still matches PCSX2: 5.95 against 6.04.
+  - At top speed the effect no longer adds frame-to-frame change beyond the picture's own: relative change 1.15 against
+    1.16 with the effect off at 30 fps (1.21 before), and 0.74 at 140 fps (0.81 before).
+  - PC's look is unchanged.
