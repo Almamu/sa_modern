@@ -92,7 +92,15 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   is no conservative rasterisation in the GL ES 2 path, and widening thin geometry in the vertex stage needs to know
   which meshes are wires. So it's left as at High.
 
-**Numbers:** below (tools/bench.py, `--first-run`, High against Very High).
+**Numbers** (tools/bench.py, `--runs 1 --first-run 0..2`, High then Very High in each round; Vulkan, RX 5700 XT,
+2560x1440, the user's sa.ini: Visual FX Very High, MSAA 4x + FXAA, PS2 Visuals on, Smooth Gradients on; f85faece1).
+Each figure is the median frame of the rounds, High against Very High:
+- grove: 6.53 against 6.33 ms (the GPU 70% busy at High: the main thread is the limit, so no cost shows);
+- ls-downtown: 5.16 against 6.21 ms (+1.05 ms; GPU 97-99% busy);
+- forest: 5.33 against 6.97 ms (+1.64 ms; GPU 99% busy; two rounds, the third kept waiting on other sessions' load).
+
+The main thread costs the same (the second caster pass's scan is cheap). The GPU pays for the second 4096x4096 caster
+pass and the receivers' reads. The first bench round of the 16-read kernel cost +2.2 ms at ls-downtown.
 
 **Open question:** why do digits in Vulkan's map that aren't whole 255ths exist at all? The caster writes each
 digit as a whole number of 255ths. An RGBA8 or R16G16B16A16_UNORM target holds those exactly, and the receivers read
@@ -103,6 +111,10 @@ with PS2 Visuals on: a lattice of lines across the plaza that slides with the bo
 - an encode where `floor` of the scaled depth disagrees between digits (a middle digit of 255 or -1).
 
 The exact read hides it, so nothing shows now. But it's the next thing to look at if Vulkan's shadows ever band.
+
+**Known limitation (the user accepted it):** wires thinner than a texel, even in the near map, drop out of their
+shadows in places. Possible later steps, not done: a higher-resolution map (a finer or third cascade), or keeping the
+cables' stencil shadows at High and Very High.
 
 **Not done:**
 - A higher resolution far cascade: it doesn't help near CJ, and the atlas already holds 128 MiB of colour.
