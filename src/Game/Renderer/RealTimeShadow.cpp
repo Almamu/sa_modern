@@ -3,18 +3,23 @@
 #include "../Core/Camera.h"
 #include "../Core/Physical.h"
 #include "../Core/TimeCycle.h"
+#include "../Core/Timer.h"
 #include "../Core/World.h"
 #include "../Effects/fx.h"
 #include "../Maths/Maths.h"
+#include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PedIK.h"
 #include "../Peds/PedIntelligence.h"
+#include "../Peds/PlayerPed.h"
 #include "../RwStuff/handy.h"
 #include "../Task/TaskJumpFall.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
 #include "../Weapons/WeaponInfo.h"
+#include "ShadowQuality.h"
 #include "Shadows.h"
+#include "StencilShadows.h"
 #include "color.h"
 #include <rphanim.h>
 #include <stdlib.h>
@@ -314,6 +319,85 @@ RwCamera *CShadowCamera::Update(RpAtomic *pAtomic) {
     RpGeometrySetFlags(pGeometry, oldFlags);
 
     InvertRaster();
+
+    RwCameraEndUpdate(m_pShadowCamera);
+  }
+
+  return m_pShadowCamera;
+}
+
+RwCamera *CShadowCamera::SetAxes(const CVector &right, const CVector &up,
+                                 const CVector &at) {
+  RwFrame *camFrame = RwCameraGetFrame(m_pShadowCamera);
+  RwMatrix *camMatrix = RwFrameGetMatrix(camFrame);
+
+  camMatrix->right = right;
+  camMatrix->up = up;
+  camMatrix->at = at;
+
+  RwMatrixUpdate(camMatrix);
+  RwFrameUpdateObjects(camFrame);
+
+  return m_pShadowCamera;
+}
+
+// #6013: the bike first, as black as the rider; where it's still fading in,
+// the picture is taken that far back to white (only the bike is in it yet);
+// then the rider in black over it without the depth test, so all of him is
+// in the shadow wherever the bike is in front of him. InvertRaster then makes
+// the rider white and the bike bikeFade grey, as the shadow's strength scales
+// them
+RwCamera *CShadowCamera::UpdateRiddenBike(RpClump *pPedClump, CPed *pPed,
+                                          RpClump *pBikeClump, float bikeFade) {
+  RwRGBA bgColor;
+  bgColor.red = 255;
+  bgColor.green = 255;
+  bgColor.blue = 255;
+  bgColor.alpha = 0;
+
+  RwCameraClear(m_pShadowCamera, &bgColor, rwCAMERACLEARIMAGE | rwCAMERACLEARZ);
+
+  if (RwCameraBeginUpdate(m_pShadowCamera)) {
+    // the bike's atomics as a ped's weapon's: those drawn now, without
+    // textures or lighting
+    RpClumpForAllAtomics(pBikeClump, ShCamWeaponRenderCB, nullptr);
+
+    if (bikeFade < 1.0f) {
+      RwRaster *camRas = RwCameraGetRaster(m_pShadowCamera);
+      const RwReal size = (RwReal)RwRasterGetWidth(camRas);
+      const RwReal recipZ = 1.0f / RwCameraGetNearClipPlane(m_pShadowCamera);
+      const RwUInt8 alpha = (RwUInt8)((1.0f - bikeFade) * 255.0f);
+      RwIm2DVertex vx[4];
+      const RwReal corners[4][2] = {
+          {0.0f, 0.0f}, {0.0f, size}, {size, 0.0f}, {size, size}};
+      for (int32 i = 0; i < 4; i++) {
+        RwIm2DVertexSetScreenX(&vx[i], corners[i][0]);
+        RwIm2DVertexSetScreenY(&vx[i], corners[i][1]);
+        RwIm2DVertexSetScreenZ(&vx[i], RwIm2DGetNearScreenZ());
+        RwIm2DVertexSetRecipCameraZ(&vx[i], recipZ);
+        RwIm2DVertexSetIntRGBA(&vx[i], 255, 255, 255, alpha);
+      }
+      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
+      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+      RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRISTRIP, vx, 4);
+    }
+
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+
+    RpGeometry *pGeometry = RpAtomicGetGeometry(GetFirstAtomic(pPedClump));
+    RwUInt32 flags, oldFlags;
+    flags = oldFlags = RpGeometryGetFlags(pGeometry);
+    flags &= ~(rpGEOMETRYTEXTURED | rpGEOMETRYPRELIT | rpGEOMETRYLIGHT |
+               rpGEOMETRYMODULATEMATERIALCOLOR | rpGEOMETRYTEXTURED2);
+    RpGeometrySetFlags(pGeometry, flags);
+    RpClumpForAllAtomics(pPedClump, ShCamStdClumpRenderCB, nullptr);
+    RenderPedWeaponAndJetPackForShadow(pPed);
+    RpGeometrySetFlags(pGeometry, oldFlags);
+
+    InvertRaster(); // turns the depth test back on
 
     RwCameraEndUpdate(m_pShadowCamera);
   }
@@ -680,6 +764,87 @@ CRealTimeShadow::CRealTimeShadow() {
   m_bGradientDistDisappear = false;
   m_usedThisFrame = false;
   m_fadeVal = 0;
+  m_pRiddenBike = nullptr;
+  m_fRiddenBikeFade = 0.0f;
+  m_fRiddenBikeRiderOffset = 0.0f;
+  m_RiddenBikeWorldSphere.center.x = 0.0f;
+  m_RiddenBikeWorldSphere.center.y = 0.0f;
+  m_RiddenBikeWorldSphere.center.z = 0.0f;
+  m_RiddenBikeWorldSphere.radius = 0.0f;
+}
+
+bool CRealTimeShadow::CreateRiddenBikeCameras() {
+  if (!m_RiddenBikeCamera.Create(REALTIME_SHADOW_CAMERA_RES + 1) ||
+      !m_RiddenBikeResampleCamera.Create(REALTIME_SHADOW_RESAMPLE_RES + 1)) {
+    m_RiddenBikeCamera.Destroy();
+    m_RiddenBikeResampleCamera.Destroy();
+    return false;
+  }
+  return true;
+}
+
+void CRealTimeShadow::SetRiddenBike(CVehicle *pBike) {
+  if (m_pRiddenBike == pBike)
+    return;
+  if (m_pRiddenBike)
+    m_pRiddenBike->CleanUpOldReference((CEntity **)&m_pRiddenBike);
+  m_pRiddenBike = pBike;
+  if (m_pRiddenBike)
+    m_pRiddenBike->RegisterReference((CEntity **)&m_pRiddenBike);
+  m_fRiddenBikeFade = 0.0f;
+}
+
+// #6013: the sphere round the rider (his clump's, as Update places it) and the
+// bike (its collision's), of the fixed radius; false when they don't fit in it
+// (the rider has walked off). Also how far PC's projection of the rider alone
+// puts his shadow beyond a true projection: 0.2728 (cos 45 * 1.8 - 1) times
+// his view window less his centre's height (the bike's lowest point taken as
+// the ground)
+bool CRealTimeShadow::UpdateRiddenBikeSphere() {
+  if (!m_pRiddenBike || !m_pRiddenBike->GetRwObject() || !m_pPhysical ||
+      m_rpObjectType != rpCLUMP)
+    return false;
+
+  RwSphere rider;
+  rider.radius = m_ClumpBoundingSphere.radius;
+  RwV3dTransformPoints(
+      &rider.center, &m_ClumpBoundingSphere.center, 1,
+      RwFrameGetMatrix(RpClumpGetFrame((RpClump *)m_pPhysical->GetRwObject())));
+
+  CColModel &colModel = m_pRiddenBike->GetColModel();
+  CVector bikeCentre =
+      m_pRiddenBike->GetMatrix() * colModel.GetBoundSphere().m_vecCentre;
+  float bikeRadius = colModel.GetBoundRadius();
+
+  CVector riderCentre(rider.center);
+  CVector between = bikeCentre - riderCentre;
+  float dist = between.Magnitude();
+  CVector centre;
+  float radius;
+  if (dist + bikeRadius <= rider.radius) {
+    centre = riderCentre;
+    radius = rider.radius;
+  } else if (dist + rider.radius <= bikeRadius) {
+    centre = bikeCentre;
+    radius = bikeRadius;
+  } else {
+    radius = (dist + rider.radius + bikeRadius) * 0.5f;
+    centre = riderCentre + between * ((radius - rider.radius) / dist);
+  }
+
+  const float fixedRadius = RIDDEN_BIKE_SHADOW_SCALE * rider.radius;
+  if (radius > fixedRadius)
+    return false;
+
+  m_RiddenBikeWorldSphere.center = centre;
+  m_RiddenBikeWorldSphere.radius = fixedRadius;
+
+  const float groundZ =
+      m_pRiddenBike->GetPosition().z + colModel.GetBoundBoxMin().z;
+  const float height = MAX(rider.center.z - groundZ, 0.0f);
+  m_fRiddenBikeRiderOffset =
+      (RIDDEN_BIKE_SHADOW_SLOPE - 1.0f) * (1.1f * rider.radius - height);
+  return true;
 }
 
 CRealTimeShadow::~CRealTimeShadow() { Destroy(); }
@@ -780,6 +945,7 @@ RwFrame *CRealTimeShadow::SetLightProperties(float Azimuth, float Elevation,
 void CRealTimeShadow::Destroy() {
   m_ShadowCamera.Destroy();
   m_ResampleCamera.Destroy();
+  SetRiddenBike(nullptr);
 
   m_pPhysical = nullptr;
   m_rpObjectType = -1;
@@ -793,7 +959,9 @@ void CRealTimeShadow::Destroy() {
   }
 }
 
-CShadowCamera *CRealTimeShadow::GetShadowCamera() { return &m_ShadowCamera; }
+CShadowCamera *CRealTimeShadow::GetShadowCamera() {
+  return IsRiddenBikeShadow() ? &m_RiddenBikeCamera : &m_ShadowCamera;
+}
 
 RwTexture *CRealTimeShadow::Update() {
   switch (m_rpObjectType) {
@@ -811,6 +979,39 @@ RwTexture *CRealTimeShadow::Update() {
     RwV3dTransformPoints(&m_ClumpWorldBoundingSphere.center,
                          &m_ClumpBoundingSphere.center, 1, matrix);
   } break;
+  }
+
+  // #6013: the rider and the bike he rides, in the cameras of their own
+  if (IsRiddenBikeShadow()) {
+    const CVector &toSun =
+        CTimeCycle::m_VectorToSun[CTimeCycle::m_CurrentStoredValue];
+    CVector along(-toSun.x, -toSun.y, 0.0f); // the light's way, level
+    along.Normalise();
+    // the slope's angle: sin and cos of atan(1 / RIDDEN_BIKE_SHADOW_SLOPE)
+    const float len = CMaths::Sqrt(1.0f + RIDDEN_BIKE_SHADOW_SLOPE *
+                                              RIDDEN_BIKE_SHADOW_SLOPE);
+    const float sinE = 1.0f / len;
+    const float cosE = RIDDEN_BIKE_SHADOW_SLOPE / len;
+    CVector at(along.x * cosE, along.y * cosE, -sinE);
+    CVector right(along.y, -along.x, 0.0f); // as SetLight's camera's
+    CVector up = CrossProduct(at, right);
+
+    m_RiddenBikeCamera.SetFrustum(1.1f * m_RiddenBikeWorldSphere.radius);
+    m_RiddenBikeCamera.SetAxes(right, up, at);
+    m_RiddenBikeCamera.SetCenter(&m_RiddenBikeWorldSphere.center);
+    m_RiddenBikeCamera.UpdateRiddenBike(
+        (RpClump *)m_pPhysical->GetRwObject(), (CPed *)m_pPhysical,
+        (RpClump *)m_pRiddenBike->GetRwObject(), m_fRiddenBikeFade);
+
+    RwRaster *raster = m_RiddenBikeResampleCamera.RasterResample(
+        m_RiddenBikeCamera.GetRwRenderRaster());
+    if (m_nNumBlurPass > 0)
+      raster = g_realTimeShadowMan.m_IPCameraMBRiddenBike.RasterBlur(
+          raster, m_nNumBlurPass);
+    if (m_bGradientDistDisappear)
+      g_realTimeShadowMan.m_IPCameraGradient.RasterGradient(raster);
+
+    return GetShadowRwTexture();
   }
 
   m_ShadowCamera.SetCenter(&m_ClumpWorldBoundingSphere.center);
@@ -844,6 +1045,8 @@ RwTexture *CRealTimeShadow::Update() {
 }
 
 RwTexture *CRealTimeShadow::GetShadowRwTexture() {
+  if (IsRiddenBikeShadow())
+    return m_RiddenBikeResampleCamera.GetRwRenderTexture();
   if (m_bAAResample)
     return m_ResampleCamera.GetRwRenderTexture();
 
@@ -851,7 +1054,9 @@ RwTexture *CRealTimeShadow::GetShadowRwTexture() {
 }
 
 void CRealTimeShadow::DrawBorderAroundTexture(const RwRGBA &borderColor) {
-  if (m_bAAResample)
+  if (IsRiddenBikeShadow())
+    m_RiddenBikeResampleCamera.DrawOutlineBorder(borderColor);
+  else if (m_bAAResample)
     m_ResampleCamera.DrawOutlineBorder(borderColor);
   else
     m_ShadowCamera.DrawOutlineBorder(borderColor);
@@ -938,6 +1143,14 @@ void CRealTimeShadowManager::Init() {
   m_IPCameraGradient.Create(REALTIME_SHADOW_RESAMPLE_RES);
 
   m_IPCameraGradient.MakeGradientRaster();
+
+  // #6013: the player's shadow (always the first) can take in his bike
+  if (!m_pRealTimeShadows[0]->CreateRiddenBikeCameras() ||
+      !m_IPCameraMBRiddenBike.Create(REALTIME_SHADOW_RESAMPLE_RES + 1)) {
+    m_pRealTimeShadows[0]->m_RiddenBikeCamera.Destroy();
+    m_pRealTimeShadows[0]->m_RiddenBikeResampleCamera.Destroy();
+    m_IPCameraMBRiddenBike.Destroy();
+  }
   m_initialised = true;
 }
 
@@ -950,6 +1163,8 @@ void CRealTimeShadowManager::Exit() {
 
     m_IPCameraMB.Destroy();
     m_IPCameraGradient.Destroy();
+    m_IPCameraMBRiddenBike.Destroy();
+    SetStencilShadowFade(nullptr, 1.0f);
     m_initialised = false;
   }
 }
@@ -959,6 +1174,9 @@ void CRealTimeShadowManager::Update() {
     ReInit();
     m_needReinit = false;
   }
+
+  if (m_initialised)
+    UpdateRiddenBike();
 
   for (int32 i = 0; i < MAX_NUM_REALTIME_SHADOWS; i++) {
     if (m_pRealTimeShadows[i]->m_pPhysical) {
@@ -1005,6 +1223,11 @@ void CRealTimeShadowManager::ReInit() {
 
   m_IPCameraMB.ReInitRasters();
   m_IPCameraGradient.ReInitRasters();
+  if (m_IPCameraMBRiddenBike.GetRwCamera()) {
+    m_pRealTimeShadows[0]->m_RiddenBikeCamera.ReInitRasters();
+    m_pRealTimeShadows[0]->m_RiddenBikeResampleCamera.ReInitRasters();
+    m_IPCameraMBRiddenBike.ReInitRasters();
+  }
 
   m_IPCameraGradient.MakeGradientRaster();
 }
@@ -1014,8 +1237,11 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical) {
   if (pPhysical->GetIsTypePed())
     isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
-      (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer)) {
+  // #6025: Visual FX decides at Shadow Quality Medium (Original), as on PC;
+  // below it there are no real-time shadows
+  if (ShadowsFollowVisualFx() &&
+      (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
+       (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer))) {
     if (pPhysical->m_pRealTimeShadow)
       pPhysical->m_pRealTimeShadow->m_usedThisFrame = true;
     else
@@ -1067,4 +1293,54 @@ void CRealTimeShadowManager::ReturnRealTimeShadow(
     pRealTimeShadow->m_pPhysical->m_pRealTimeShadow = nullptr;
     pRealTimeShadow->m_pPhysical = nullptr;
   }
+}
+
+// #6013: the bike the player rides is drawn into his real-time shadow, and its
+// stencil shadow left out, so the two are one shadow of one darkness attached
+// at the wheels. PC draws the rider's real-time shadow (about strength / 255
+// dark, a point p m up landing 1.27 p out at any time of day) beside the
+// bike's stencil shadow (50 / 256 of the strength, along the time cycle's
+// shadow front): a dark rider floating off a faint bike. Only the player on a
+// bike (not a BMX or a quad), seated as its driver, with his real-time shadow
+// drawn (Visual FX high or very high); everything else is PC's. The swap
+// crossfades: the bike's part of the rider's shadow fades in over
+// RIDDEN_BIKE_SHADOW_FADE_TIME as its stencil shadow fades out, once he's on
+// it, and back when he gets off; the rider's part keeps its darkness and, at
+// first, PC's projection of him
+void CRealTimeShadowManager::UpdateRiddenBike() {
+  CRealTimeShadow *pShadow = m_pRealTimeShadows[0];
+  CPed *pPlayer = FindPlayerPed();
+  const bool bOwnShadow = pPlayer && pShadow->m_pPhysical == pPlayer &&
+                          pShadow->m_RiddenBikeCamera.GetRwCamera() &&
+                          m_IPCameraMBRiddenBike.GetRwCamera();
+
+  CVehicle *pSeatedBike = nullptr;
+  if (bOwnShadow && pShadow->m_usedThisFrame &&
+      pPlayer->m_nPedFlags.bInVehicle) {
+    CVehicle *pVehicle = pPlayer->m_pMyVehicle;
+    if (pVehicle && pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE &&
+        pVehicle->pDriver == pPlayer)
+      pSeatedBike = pVehicle;
+  }
+
+  if (!bOwnShadow) {
+    if (pShadow->m_pRiddenBike)
+      pShadow->SetRiddenBike(nullptr);
+  } else {
+    if (pSeatedBike && pSeatedBike != pShadow->m_pRiddenBike)
+      pShadow->SetRiddenBike(pSeatedBike);
+
+    const float step =
+        CTimer::GetTimeStepInSeconds() / RIDDEN_BIKE_SHADOW_FADE_TIME;
+    float fade = pShadow->m_fRiddenBikeFade;
+    fade = pSeatedBike ? MIN(fade + step, 1.0f) : MAX(fade - step, 0.0f);
+    pShadow->m_fRiddenBikeFade = fade;
+
+    if (pShadow->m_pRiddenBike &&
+        (fade <= 0.0f || !pShadow->UpdateRiddenBikeSphere()))
+      pShadow->SetRiddenBike(nullptr);
+  }
+
+  SetStencilShadowFade(pShadow->m_pRiddenBike,
+                       1.0f - pShadow->m_fRiddenBikeFade);
 }

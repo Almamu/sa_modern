@@ -7,10 +7,11 @@
 //
 // FLAGS lists shader flag sets, one hexadecimal number a line. Each set's two
 // stages, the post effects' four custom shaders (EmuRenderTarget.cpp's, flags
-// 0xffffffff as EmuShader gives them) and the swap's pass (RQVKDevice.cpp's,
-// flags 0) are written into the folder OUT as <key>.vert and <key>.frag (the
-// key is RQVKGLSL.cpp's SPIRVKey, the table's), once each, and OUT/manifest.tsv
-// lists flags, stage and key a line.
+// 0xffffffff as EmuShader gives them), the swap's pass (RQVKDevice.cpp's,
+// flags 0) and the Direct3D backends' own draws (flags 0) are written into the
+// folder OUT as <key>.vert and <key>.frag (the key is RQVKGLSL.cpp's SPIRVKey,
+// the table's), once each, and OUT/manifest.tsv lists flags, stage and key a
+// line.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,6 +131,11 @@ int main(int argc, char **argv) {
   Write(0, vk::presentSmoothPixel, false); // Smooth Gradients' (#5614)
   Write(0, vk::presentSmoothFxaaPixel, false);
   Write(0, vk::scalePixel, false); // Render Scale's filter (#5816)
+  // the Direct3D backends' own draws (#6018: tools/dxbc.py's table)
+  Write(0, vk::clearVertex, true);
+  Write(0, vk::clearPixel, false);
+  Write(0, vk::copyVertex, true);
+  Write(0, vk::copyPixel, false);
   fclose(manifest);
   return 0;
 }
