@@ -46,4 +46,19 @@ which the flip model does as it shows the frame.
   shown frame stayed for.
 
 **Checked on the laptop** (grove, 1920x1080, Vertical Sync on, the 120 Hz panel; the test-only build above):
-see the pull request's table.
+
+| GPU, renderer, limit | Frame Pacing off | on |
+|---|---|---|
+| GTX 1050, D3D12, 60 | 60 fps; 85% of frames for 2 refreshes, 15% for 1 or 3; 1 queued | 60 fps; 100% for 2; 0 queued |
+| GTX 1050, D3D11, 60 | 60 fps; 98% for 2; 1 queued | 60 fps; 100% for 2; 0 queued |
+| GTX 1050, D3D11 / D3D12, 120 | 120 fps, frame time sd 0.30 / 0.03 ms | 119.7 fps, sd 0.46 ms (Vulkan paced: 1.17 ms) |
+| HD 630, D3D11, 60 | 47.6 fps | 47.7 fps |
+| HD 630, D3D12, 60 | 40.0 fps (47.9 with #6052) | 30.0 fps (47.9 with #6052) |
+
+- **First version:** timed presents at lag 0 only. It halved the HD 630, which can't keep 60: 24 and 20 fps, frames of
+  5 and 6 refreshes, because a frame started only once the last was shown and the CPU and GPU took turns. Those misses
+  are later than the glue's `KeepLag` counts (it takes them as hitches), so timed frames keep their own count and wait
+  at lag 1 after four misses in 64.
+- **D3D12's 30 fps** came from a bug of #6041's, fixed in its own pull request from main (#6052): the whole frame's
+  command list was submitted only after the wait for a free buffer, so the GPU started nothing of a frame until the
+  last one was shown.
