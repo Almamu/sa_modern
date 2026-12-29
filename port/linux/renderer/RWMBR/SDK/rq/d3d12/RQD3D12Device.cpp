@@ -1375,8 +1375,8 @@ void Present() {
                                       back.color.height * 4);
     ReadBack(back.color, 0, 0, back.color.width, back.color.height, &pixels[0]);
     PortRendererWriteScreenshot(shotName, frameNumber, "back buffer",
-                                (int)back.color.width,
-                                (int)back.color.height, &pixels[0]);
+                                (int)back.color.width, (int)back.color.height,
+                                &pixels[0]);
   }
   if (statsEnabled) {
     PortLogInfo("d3d12stats: frame %d: %u draws, %u barriers, %u pipelines, "
