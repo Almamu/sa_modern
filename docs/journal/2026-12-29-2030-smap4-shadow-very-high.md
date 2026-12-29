@@ -46,8 +46,7 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   - **Precision:** every value in this block is highp.
 - **The user asked whether fewer reads would do.** A 4x4 block with a cubic B-spline (16 reads) came first. The 3x3
   block with a quadratic B-spline looks the same in 4x crops (a lamp post's edge, a bridge's edge, the fronds near
-  CJ, the wires) and reads 9 texels, so it replaced it. The first bench round put the 16-read version 1.0 ms (grove)
-  and 2.2 ms (ls-downtown) over High.
+  CJ, the wires) and reads 9 texels, so it replaced it.
 - **First version, replaced after the user's test:** a cheap PCSS. A 16-read blocker search (the 2x2 texels at the
   point and a 12-tap Vogel disk) was followed by 8 bilinear taps on a disk as wide as the caster's height, turned per
   pixel by a fixed screen noise, with early outs (no blocker lit, all blocked dark).
@@ -93,8 +92,7 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   which meshes are wires. So it's left as at High.
 
 **Numbers:** to follow. The bench rounds of the evening ran while other sessions loaded the machine (a permuter, a
-load of 30 to 65), so none are published. The first round of the 16-read kernel suggested the order of magnitude:
-about +1 to +2 ms a frame where the GPU is the limit, at 2560x1440. That's why the 9-read kernel replaced it.
+load of 30 to 65), so none are published.
 
 **Open question:** why do digits in Vulkan's map that aren't whole 255ths exist at all? The caster writes each
 digit as a whole number of 255ths. An RGBA8 or R16G16B16A16_UNORM target holds those exactly, and the receivers read
