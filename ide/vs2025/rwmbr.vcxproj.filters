@@ -48,6 +48,12 @@
     <Filter Include="port\linux\renderer\RWMBR\SDK\rq\es2">
       <UniqueIdentifier>{E8127DD3-6530-5EDD-BC5C-BDD05C95C47D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="port\linux\renderer\RWMBR\SDK\rq\dx">
+      <UniqueIdentifier>{5C227583-0971-5344-9603-A20CC9952D17}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="port\linux\renderer\RWMBR\SDK\rq\vulkan">
+      <UniqueIdentifier>{3D8FF110-6F70-56D4-9DB1-B44DF8B6F970}</UniqueIdentifier>
+    </Filter>
     <Filter Include="port\linux\renderer\RWMBR\SDK\src">
       <UniqueIdentifier>{2FEC0B69-C846-5CAC-8112-4E92AFEDDF59}</UniqueIdentifier>
     </Filter>
@@ -151,6 +157,15 @@
     </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\es2\RQES2ShaderBuilder.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\es2</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\dx\RQDXBC.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\dx</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKGLSL.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\vulkan</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\port\windows\renderer\dx_dxbc_table.cpp">
+      <Filter>port\windows\renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\gl2toes2\EmuBufferReading.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\gl2toes2</Filter>

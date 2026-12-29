@@ -160,8 +160,8 @@ the same structure (device, shaders, state, buffers, textures), the same GL stat
   nothing and `RQ_BACKEND_MEMBER(Create)` is `Create`). There's no selection window ([Start-up](#start-up)). The driver's other units compile against the Khronos headers
   in `thirdparty/khronos` with no GL library: the one GL call outside `rq/es2`, `DXTTextureSwizzler.cpp`'s upload
   wrapper, is left out (`GTASA_PORT_NO_GL`).
-- **Shaders:** the ES2 builder's GLSL, turned into Vulkan GLSL by `rq/vulkan/RQVKGLSL.cpp` (compiled into the set as it
-  is), compiled to SPIR-V by shaderc and to MSL by SPIRV-Cross (Homebrew's `shaderc`, `spirv-cross`), which Metal
+- **Shaders:** the ES2 builder's GLSL, turned into Vulkan GLSL by `rq/vulkan/RQVKGLSL.cpp` (the driver's common code
+  since #6018), compiled to SPIR-V by shaderc and to MSL by SPIRV-Cross (Homebrew's `shaderc`, `spirv-cross`), which Metal
   compiles at run time. Xcode's offline `metal` compiler isn't needed. SPIRV-Cross's bindings: the uniforms' block at
   buffer 16 in both stages, the three texture units at texture and sampler 0-2, each attribute its own vertex buffer
   at its `VAT_` index. A new shader takes 50-60 ms on the M4 Pro the first time (shaderc, SPIRV-Cross and Metal's
