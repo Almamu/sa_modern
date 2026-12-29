@@ -115,6 +115,8 @@ void PortWindowGetDisplayName(int, char *name, unsigned size) {
 }
 void PortWindowUseVulkan(bool) {}
 void PortWindowUseMetal(bool) {}
+void PortWindowUseNative(bool) {}
+void *PortWindowNativeHandle() { return nullptr; }
 void *PortWindowMetalLayer() { return NULL; }
 const char *PortWindowLastError() { return "the headless build has no window"; }
 int PortTakeTestModeRequest() { return -1; }

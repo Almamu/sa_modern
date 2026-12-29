@@ -1263,7 +1263,7 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 8dfd50ff3..fabd82c4d 100644
+index 2e7492d85..55d350d83 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -472,6 +472,16 @@ char *InitUserDirectories() {
@@ -1283,9 +1283,9 @@ index 8dfd50ff3..fabd82c4d 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1490,7 +1500,13 @@ static RwInt32 RendererIndex(const char *name) {
- // renderer in the place of the saved one, which the dialog's OK saves as usual.
- // Any other value is no choice
+@@ -1493,7 +1503,13 @@ static RwInt32 RendererIndex(const char *name) {
+ // this start's renderer in the place of the saved one, which the dialog's OK
+ // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
 -  DWORD length = GetEnvironmentVariableA("GTASA_RENDERER", name, size);
 +  // scene hook: $GTASA_SCENE_RENDERER, the renderer for this run (d3d9, opengl,
@@ -1298,7 +1298,7 @@ index 8dfd50ff3..fabd82c4d 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2140,6 +2156,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2159,6 +2175,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1308,7 +1308,7 @@ index 8dfd50ff3..fabd82c4d 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4690,6 +4709,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4709,6 +4728,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  

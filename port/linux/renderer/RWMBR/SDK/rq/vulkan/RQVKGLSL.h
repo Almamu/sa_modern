@@ -1,6 +1,9 @@
 // PC: the Vulkan backend's shader sources (#4687, #4724), apart from Vulkan
 // itself: the ES2 builder's GLSL ES turned into Vulkan GLSL 4.50
 // (RQVKGLSL.cpp), the swap's pass's sources, and the key of a source's SPIR-V.
+// Common code since #6018 (the driver's units, outside the backends' sets):
+// Vulkan's, Metal's and the Windows exes' Direct3D backends' (rq/dx/RQDXBC.h:
+// their DXBC is looked up by SPIRVKey too).
 // Nothing here includes vulkan.h, so tools/vkspirv.py's host program
 // (port/windows/tools/spirv-sources.cpp) makes the same sources at build time,
 // for the SPIR-V table the Windows exes and the Linux builds look their shaders
