@@ -30,22 +30,34 @@ new text). `ShadowQuality=0` to `3` mean what they did.
 - **Thin casters:** at 0.78 cm a texel, a leaflet or a wire is several texels wide. The casters' cut-out textures are
   sampled near mip 0 there, so their alpha doesn't fade under the 128/255 test as it does on minified mips. No caster
   change was needed.
-- **The soft edges** (`RQES2ShaderBuilder.cpp`'s `BuildShadowSoftPixel`) are a cheap PCSS:
-  - **Search:** a blocker search of 16 reads: the 2x2 texels at the point, so no thin caster or thin gap is missed,
-    and a 12-tap Vogel disk two texels wider than the widest penumbra.
-  - **Filter:** then 8 bilinear comparisons on a Vogel disk. Its radius is 0.3% of the blockers' height over the
-    point: a texel at least, so a contact shadow stays sharp, and 2.5 cm at most, so slim parts don't blur away. Taps
-    towards the rim weigh less.
-  - **Noise:** both disks turn per pixel by a fixed interleaved-gradient noise of the screen position, never per frame.
-  - **Slope bias:** each tap gets one from the receiver's slope across the light (the derivatives' normal that High
-    already computes), so a tap compares against the surface's own depth where it reads. Without it the disks made
-    acne on the road.
-  - **Early outs:** no blocker found means lit. All 16 blocked means in shadow. One blocker found by a single rim tap
-    with none at the point also means lit: those were lone fringe texels of cut-outs, and they drew a dotted outline
-    around shadows.
+- **The soft edges** (`RQES2ShaderBuilder.cpp`'s `BuildShadowSoftPixel`):
+  - **Reads:** each cascade reads the 4x4 texels around the point (16 reads).
+  - **Weights:** the comparisons are weighed two ways: a bilinear comparison of the middle 2x2 (sharp, High's look),
+    and a cubic B-spline over all 16 (soft: a smooth falloff about three texels wide, about 2.5 cm in the near
+    cascade).
+  - **Height:** the blocked texels' mean depth gives the caster's height over the point. The soft weighing takes over
+    as it rises (all of it at 6 m), so a shadow is sharp where it touches its caster and softer further out.
+  - **One falloff:** both weighings come from the same reads, so the edge is one continuous falloff. There's no noise,
+    no blocker search and no early outs.
+  - **Slope bias:** each comparison gets one for its distance from the point, from the receiver's slope across the
+    light (the derivatives' normal High already computes). Without it, wider kernels made acne on the road.
   - **Cascades:** the two are mixed over a band at the near box's edge (from 0.42 to 0.48 of its width).
   - **Biases:** normal offset 2 cm, depth bias 6 cm near and 8 cm far (High's are 4 cm and 12 cm).
-  - **Precision:** every value in this block is highp. That alone didn't fix GL ES (below).
+  - **Precision:** every value in this block is highp.
+- **First version, replaced after the user's test:** a cheap PCSS. A 16-read blocker search (the 2x2 texels at the
+  point and a 12-tap Vogel disk) was followed by 8 bilinear taps on a disk as wide as the caster's height, turned per
+  pixel by a fixed screen noise, with early outs (no blocker lit, all blocked dark).
+  - The user found "a second border, both inside and outside the shadows". It was a dotted line at the search
+    radius on each side of an edge.
+  - The cause: the search's 12 taps are sparse, so on one pixel they found a blocker within the filter's reach, and on
+    its neighbour they missed it and took the early out. One pixel got the filter's value and the next exactly 1
+    (or 0), and that drew a ring of dots.
+  - In the far cascade it was worse: the widest penumbra (2.5 cm) was under a texel (3.1 cm), so `clamp(r, 1.0,
+    wide)` had its bounds crossed and its result undefined.
+  - Wider weights at the rim and a wider search moved the ring but didn't remove it. Reading a fixed block and
+    weighing it twice does.
+  - The cost: the wires' shadows, under a texel thick even in the near map, are dashed again (the PCSS's turned
+    disks had smeared them into lines). The fronds stay whole.
 - **The menu, sa.ini and docs:** the row cycles through five values. UserSettings' range is 0-4, and its comment and
   docs/settings.md describe Very High. D3D9, D3D11 and D3D12 draw Medium at High and Very High alike
   (`IsShadowMapChosen`).
@@ -58,6 +70,10 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   the light than the receivers there, where Vulkan's matched. The cause wasn't found: the viewports were right (logged),
   and so was the near map's content at 20 cm resolution. A 6 cm near bias covers it in every scene tried. If it shows
   again somewhere, the next lead is the GL caster pass's vertex positions.
+- **GL ES, at High too:** at Grove Street at noon, Mesa's GL ES draws large straight-edged dark regions (the plaza's
+  right side, the road on the left) that Vulkan doesn't. High shows them as well, so this isn't Very High's, and
+  turning instancing off ($GTASA_PORT_INSTANCING=0) doesn't change them. Either the GL map has casters Vulkan's
+  hasn't, or the other way round (Vulkan skips a draw whose flags its SPIR-V table lacks). Not investigated further.
 
 **Numbers:** below (tools/bench.py, `--first-run`, High against Very High).
 

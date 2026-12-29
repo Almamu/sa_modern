@@ -1150,10 +1150,12 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
     square: `PortShadowMapBeginCasters`' viewport arguments, so no backend needs a fourth texture unit. The boxes share
     the light's axes and depth, so the receiver gets the near map's coordinates from the far one's with one more
     uniform, `ShadowCascade` (the scale, the near box's corner and its depth bias; x is 0 at High, which keeps its
-    PCF). The receiver's PCF there is a cheap PCSS: a blocker search of 16 reads (the 2x2 texels at the point and a
-    12-tap Vogel disk), then 8 bilinear comparisons on a Vogel disk as wide as the casters' height makes the sun's
-    penumbra (2.5 cm at most), turned per pixel by a fixed screen noise. Each tap gets a slope bias from the
-    receiver's derivatives. The two cascades are mixed over a band at the near box's edge.
+    PCF). The receiver reads the 4x4 texels around the point in each cascade (16 reads) and weighs their comparisons
+    two ways: a bilinear comparison of the middle 2x2 (sharp) and a cubic B-spline over all 16 (soft, about three
+    texels wide). The blocked texels' mean depth gives the caster's height over the point, and the soft weighing takes
+    over as it rises (all of it at 6 m), so a contact shadow stays sharp. Both come from the same reads, so the edge is
+    one continuous falloff with no noise and no early outs. Each comparison gets a slope bias from the receiver's
+    derivatives. The two cascades are mixed over a band at the near box's edge.
 
 ### Vulkan
 
