@@ -1,5 +1,6 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../../gl2toes2/emuinternal.h"
 #include "../../os/mbr/ostypes.h"
 #include "../../rq/RQRenderTarget.h"
 #include "../../rq/RQTexture.h"
@@ -10,6 +11,7 @@
 #include "../../world/pipe/p2/mbr/openglpipe.h"
 #include "../common/barwtyp.h"
 #include "baintogl.h"
+#include <stdlib.h>
 
 extern "C" int PortSmoothGradients(
     void); // Frontend_PC.cpp's: Display Setup > Advanced's Smooth Gradients row
@@ -200,6 +202,26 @@ extern "C" RwBool PortRasterAlphaOpaque(RwRaster *raster) {
   _rwGlRasterExt *rasExt = RASTEREXTFROMRASTER(raster);
   return rasExt->tex && rasExt->tex->AlphaOpaque() ? TRUE : FALSE;
 }
+
+// perf1 (#6005), not PC's: the game's copies of a model drawn as instances
+// (Renderer.cpp's CRenderer::GroupInstances): whether the render queue draws
+// them, and from the set to the clear, every stored mesh draw at each of the
+// matrices (gl2toes2's emu_InstancesSet). $GTASA_PORT_INSTANCING=0 draws
+// every copy by itself, a debug aid (docs/linux-port.md)
+extern "C" RwBool PortInstancingSupported(void) {
+  static int off = -1;
+  if (off < 0) {
+    const char *setting = getenv("GTASA_PORT_INSTANCING");
+    off = setting && atoi(setting) == 0 ? 1 : 0;
+  }
+  return !off && renderQueue && emu_InstancesSupported() ? TRUE : FALSE;
+}
+
+extern "C" void PortInstancesSet(const RwReal *matrices, RwUInt32 count) {
+  emu_InstancesSet(matrices, count);
+}
+
+extern "C" void PortInstancesClear(void) { emu_InstancesClear(); }
 
 extern "C" void PortRenderScaleBeginScene(void) {
   if (sceneOpen || !renderQueue)
