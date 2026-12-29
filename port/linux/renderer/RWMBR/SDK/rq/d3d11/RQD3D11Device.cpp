@@ -42,6 +42,9 @@ D11RenderTarget *currentTarget;
 
 namespace {
 
+// the rings' discards so far (D11Slice's generation)
+unsigned ringGeneration = 1;
+
 // a dynamic buffer the frames' data goes into: written from its head on with
 // D3D11_MAP_WRITE_NO_OVERWRITE (what the GPU reads is before it), and
 // discarded when it's full (the driver gives a fresh one while the GPU reads
@@ -93,8 +96,6 @@ struct Ring {
 };
 
 Ring geometry, constants;
-// the rings' discards so far (D11Slice's generation)
-unsigned ringGeneration = 1;
 
 // a texture of the back buffer's set: its colour (sampled, copied and read),
 // its multisampled image (drawn into when PC's Antialiasing has samples, then
