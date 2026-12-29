@@ -11,9 +11,11 @@
 - **Mip Mapping** only changes from the start-up menu, as its own row does. Every preset has it on.
 
 **Medium (Original)** is PC 1.0 at Visual FX Very High with PC's other defaults: Draw Distance 1.2, no antialiasing,
-mip mapping on, and Smooth Gradients, Draw Into Fog and Grass Distance at PC's (off). **A new sa.ini starts at it**,
-the user's choice: the defaults of `SmoothGradients`, `DrawDistanceToFog` and `GrassDistance` are now 0. An existing
-sa.ini keeps its values, and shows Custom when they match no preset (the old defaults don't).
+mip mapping on, and Draw Into Fog and Grass Distance at PC's (off). The one deliberate exception is Smooth Gradients,
+which is on at Medium and above (the user's choice, 2026-12-30) and off only at Low and Very Low. **A new sa.ini starts
+at it**, also the user's choice: the defaults of `DrawDistanceToFog` and `GrassDistance` are now 0, and
+`SmoothGradients` stays 1. An existing sa.ini keeps its values, and shows Custom when they match no preset (the old
+defaults don't, because of Draw Into Fog and Grass Distance).
 
 - **Low and Very Low** are PC at Visual FX Medium and Low; Very Low also has no shadows and the shortest draw
   distance.
@@ -24,8 +26,8 @@ sa.ini keeps its values, and shows Custom when they match no preset (the old def
 - The numbers above Medium are first guesses. tools/bench.py should measure them (#6005), which this work doesn't.
 
 **Checked.**
-- **Medium against main at the same settings:** Grove Street with main at FX Very High and the PC values above, and
-  this branch with a new sa.ini. Not a pixel differs on the ground, in the shadows, the grass or the sky.
+- **Medium against main at the same settings:** Grove Street with main at FX Very High, Smooth Gradients on and the PC
+  values above, and this branch with a new sa.ini. Not a pixel differs on the ground, in the shadows, the grass or the sky.
 - **Menu shots** in both styles (a scratch hook opens the page, never committed): Medium (Original) on a new sa.ini,
   Custom after a change, and High chosen and applied.
 - `ctest -R user_settings`.

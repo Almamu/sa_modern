@@ -1019,10 +1019,11 @@ static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
     {SHADOW_QUALITY_LOW, PARTICLE_QUALITY_LOW, VEGETATION_QUALITY_LOW,
      REFLECTION_QUALITY_LOW, CLOUD_QUALITY_LOW, TEXTURE_ANISOTROPY_OFF, true, 1,
      false, false, 1.0f, false, 0.0f, 1.0f, 1.0f},
-    // Medium (Original): PC at Visual FX Very High and its other defaults
+    // Medium (Original): PC at Visual FX Very High and its other defaults,
+    // but for Smooth Gradients, on (the user's one exception, 2026-12-30)
     {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
      REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
-     true, 1, false, false, LOD_DEFAULT, false, 0.0f, 1.0f, 1.0f},
+     true, 1, false, true, LOD_DEFAULT, false, 0.0f, 1.0f, 1.0f},
     // High: PC's menu at its most (its slider's 1.8, 4X), and the port's
     // additions that keep the look
     {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
@@ -1125,18 +1126,18 @@ const char *GetMenuDisplayText() {
 // read it at every swap (the ports' rwmbr_os.cpp, the D3D9 driver's
 // d3d9device.c), so a change shows at the next frame. Kept in sa.ini ([Display]
 // SmoothGradients, #5664), 0 off, anything else on; a sa.ini without it gets
-// "0" written (#6026: a new sa.ini is the Medium preset's, PC's 8-bit frame; it
-// was "1" before), so the choice is there to find
+// "1" written (the Medium preset's too: #6026's one exception to PC's look, the
+// user's choice), so the choice is there to find
 static int8 ChosenSmoothGradients = -1; // sa.ini's, read once
 
 bool8 GetSmoothGradients() {
   if (ChosenSmoothGradients < 0) {
     int32 value;
-    ChosenSmoothGradients = 0;
+    ChosenSmoothGradients = 1;
     if (!ReadRegistryNumber("SmoothGradients", &value))
-      WriteRegistryString("SmoothGradients", "0");
-    else if (value != 0)
-      ChosenSmoothGradients = 1;
+      WriteRegistryString("SmoothGradients", "1");
+    else if (value == 0)
+      ChosenSmoothGradients = 0;
   }
   return ChosenSmoothGradients != 0;
 }

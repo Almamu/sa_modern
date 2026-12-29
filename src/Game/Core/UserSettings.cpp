@@ -389,8 +389,8 @@ const UserSettingsKey UserSettingsKeys[] = {
      "card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients",
-     "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame (the "
-     "default)"},
+     "1 smooths the colour bands in gradients (the default), 0 is PC's 8-bit "
+     "frame"},
     {"Display", "PS2Visuals",
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"
@@ -1507,7 +1507,7 @@ const NamedKey NamedKeys[] = {
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0,
-     1, "0"}, // #6026: the Medium preset's (PC's); "1" before
+     1, "1"}, // on at the Medium preset too (#6026)
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
