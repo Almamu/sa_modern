@@ -2445,6 +2445,26 @@ void CControllerConfigManager::DeleteMatchingActionInitiators(
                                        ControllerTypeToBeChecked);
       DeleteMatching1rst3rdPersonControls(Action, KeyToBeChecked,
                                           ControllerTypeToBeChecked);
+      // A fix of PC's own bug (#6047): PC cleared the third-person groups for
+      // the sniper's zoom too, though a third-person action (the weapon
+      // cycling, jump, sprint...) bound to the same control leaves the
+      // zoom alone, so the result hung on the order they were bound in:
+      // the mouse wheel put on the weapons and then on the zoom lost the
+      // weapons. PC's own defaults share them (the wheel on both, the pad's
+      // zoom on the jump and sprint buttons): the zoom is read only in the
+      // first-person aim (AffectControllerStateOn_ButtonDown_FirstPersonOnly),
+      // the third-person actions only out of it (..._ThirdPersonOnly). The
+      // zoom now clears only what clears it: the walk left and right
+      if (Action == PED_SNIPER_ZOOM_IN || Action == PED_SNIPER_ZOOM_OUT) {
+        if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
+                                  GO_LEFT, ControllerTypeToBeChecked))
+          ClearSettingsAssociatedWithAction(GO_LEFT, ControllerTypeToBeChecked);
+        if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
+                                  GO_RIGHT, ControllerTypeToBeChecked))
+          ClearSettingsAssociatedWithAction(GO_RIGHT,
+                                            ControllerTypeToBeChecked);
+        break;
+      }
       DeleteMatching3rdPersonControls(Action, KeyToBeChecked,
                                       ControllerTypeToBeChecked);
       DeleteMatchingVehicle_3rdPersonControls(Action, KeyToBeChecked,
