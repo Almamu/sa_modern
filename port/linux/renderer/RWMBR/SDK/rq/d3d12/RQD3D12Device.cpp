@@ -1365,6 +1365,19 @@ void Present() {
   Cmd();
   // a frame whose scene wasn't ended: the scene filtered in first
   SceneEnd();
+  // the test's shot ($GTASA_PORT_SCREENSHOT, a test pad's "screenshot"): the
+  // back buffer, as Direct3D 11's
+  char shotName[1024];
+  if (PortRendererScreenshotName(frameNumber, shotName, sizeof(shotName)) &&
+      back.color.resource) {
+    ResolveBack();
+    std::vector<unsigned char> pixels((size_t)back.color.width *
+                                      back.color.height * 4);
+    ReadBack(back.color, 0, 0, back.color.width, back.color.height, &pixels[0]);
+    PortRendererWriteScreenshot(shotName, frameNumber, "back buffer",
+                                (int)back.color.width,
+                                (int)back.color.height, &pixels[0]);
+  }
   if (statsEnabled) {
     PortLogInfo("d3d12stats: frame %d: %u draws, %u barriers, %u pipelines, "
                 "%llu KiB of ring\n",
