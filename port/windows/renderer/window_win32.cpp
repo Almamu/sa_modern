@@ -316,6 +316,9 @@ void PortWindowSetHandle(void *handle) {
         (WNDPROC)SetWindowLongPtrA(window, GWLP_WNDPROC, (LONG_PTR)WindowProc);
 }
 
+// the game's window, for the Direct3D backends' swap chains (#6018, #6019)
+void *PortWindowNativeHandle() { return window; }
+
 // From render_null.cpp's PortRenderBackendSelect, before the mode is set: the
 // full-screen window of Vulkan or of GL (CoverMonitor)
 void PortWindowUseVulkan(bool vulkan) { vulkanWindow = vulkan; }
