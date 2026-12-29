@@ -480,10 +480,8 @@ void DrawPresentPass(D12Resource &target, UINT index) {
       ROOT_SAMPLERS + 1, GpuDescriptor(HEAP_SAMPLER, nearestSampler));
   list->SetGraphicsRootDescriptorTable(
       ROOT_SAMPLERS + 2, GpuDescriptor(HEAP_SAMPLER, nearestSampler));
-  float ones[SCALE_COUNT];
-  for (unsigned i = 0; i < SCALE_COUNT; i++)
-    ones[i] = 1.0f;
-  list->SetGraphicsRoot32BitConstants(ROOT_SCALES, SCALE_COUNT, ones, 0);
+  const float unscaled[SCALE_COUNT] = {};
+  list->SetGraphicsRoot32BitConstants(ROOT_SCALES, SCALE_COUNT, unscaled, 0);
   list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   list->DrawInstanced(3, 1, 0, 0);
   InvalidateState();

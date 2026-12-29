@@ -166,7 +166,7 @@ DXGI_FORMAT AttributeFormat(const RQVertexAttributeDescription &attr,
       DXGI_FORMAT_R16_UNORM, DXGI_FORMAT_R16G16_UNORM,
       DXGI_FORMAT_R16G16B16A16_UNORM, DXGI_FORMAT_R16G16B16A16_UNORM};
   unsigned count = attr.count;
-  scale = 1.0f;
+  scale = 0.0f; // as it is (the shader's rule: 0 reads the input unscaled)
   if (count < 1 || count > 4)
     return DXGI_FORMAT_UNKNOWN;
   switch (attr.format) {
@@ -175,19 +175,19 @@ DXGI_FORMAT AttributeFormat(const RQVertexAttributeDescription &attr,
     return floats[count - 1];
   case VAF_Byte:
     componentSize = 1;
-    scale = attr.normalized ? 1.0f : 127.0f;
+    scale = attr.normalized ? 0.0f : 127.0f;
     return bytes[count - 1];
   case VAF_UByte:
     componentSize = 1;
-    scale = attr.normalized ? 1.0f : 255.0f;
+    scale = attr.normalized ? 0.0f : 255.0f;
     return ubytes[count - 1];
   case VAF_Short:
     componentSize = 2;
-    scale = attr.normalized ? 1.0f : 32767.0f;
+    scale = attr.normalized ? 0.0f : 32767.0f;
     return shorts[count - 1];
   case VAF_UShort:
     componentSize = 2;
-    scale = attr.normalized ? 1.0f : 65535.0f;
+    scale = attr.normalized ? 0.0f : 65535.0f;
     return ushorts[count - 1];
   default:
     return DXGI_FORMAT_UNKNOWN;
@@ -215,7 +215,7 @@ bool BindForDraw(D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
   D3D12_VERTEX_BUFFER_VIEW views[VAT_MAX + 1];
   float scales[d12::SCALE_COUNT];
   for (unsigned i = 0; i < d12::SCALE_COUNT; i++)
-    scales[i] = 1.0f;
+    scales[i] = 0.0f;
   for (unsigned i = 0; i < VAT_MAX; i++) {
     formats[i] = DXGI_FORMAT_UNKNOWN;
     views[i].BufferLocation = 0;
@@ -227,7 +227,7 @@ bool BindForDraw(D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
     D3D12_GPU_VIRTUAL_ADDRESS base = 0;
     UINT64 end = 0;
     unsigned componentSize = 4;
-    float scale = 1.0f;
+    float scale = 0.0f;
     DXGI_FORMAT format = attr.enabled
                              ? AttributeFormat(attr, componentSize, scale)
                              : DXGI_FORMAT_UNKNOWN;
