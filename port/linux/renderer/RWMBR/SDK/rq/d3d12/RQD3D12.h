@@ -142,6 +142,11 @@ uint32_t StencilWriteMask();
 // a new command list: the state set on it again at the next draw
 void InvalidateState();
 
+// a rectangle of an RGBA8 resource read back into pixels (rows of width * 4
+// bytes), its first row first; the GPU waited for
+void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
+              unsigned height, void *pixels);
+
 // the swap (RQD3D12Device.cpp)
 void Present();
 const char *ResultText(HRESULT result);

@@ -869,6 +869,67 @@ void DestroyResource(D12Resource &resource) {
 }
 
 D12Resource *BackColor() { return &backColor; }
+
+// a rectangle of an RGBA8 resource read back into pixels, its first row first:
+// copied into a buffer of the readback heap, then waited for
+void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
+              unsigned height, void *pixels) {
+  if (x >= image.width || y >= image.height || image.samples > 1)
+    return;
+  if (x + width > image.width)
+    width = image.width - x;
+  if (y + height > image.height)
+    height = image.height - y;
+  if (!width || !height || image.format != DXGI_FORMAT_R8G8B8A8_UNORM)
+    return;
+  UINT pitch = (width * 4 + D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1) &
+               ~(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT - 1);
+  D3D12_HEAP_PROPERTIES heap = {};
+  heap.Type = D3D12_HEAP_TYPE_READBACK;
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  desc.Width = (UINT64)pitch * height;
+  desc.Height = 1;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  ID3D12Resource *buffer = nullptr;
+  if (!Check(device->CreateCommittedResource(
+                 &heap, D3D12_HEAP_FLAG_NONE, &desc,
+                 D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                 __uuidof(ID3D12Resource), (void **)&buffer),
+             "CreateCommittedResource (a read-back)"))
+    return;
+  D3D12_RESOURCE_STATES state = image.state;
+  Transition(image, D3D12_RESOURCE_STATE_COPY_SOURCE);
+  FlushBarriers();
+  D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+  dst.pResource = buffer;
+  dst.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  dst.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  dst.PlacedFootprint.Footprint.Width = width;
+  dst.PlacedFootprint.Footprint.Height = height;
+  dst.PlacedFootprint.Footprint.Depth = 1;
+  dst.PlacedFootprint.Footprint.RowPitch = pitch;
+  src.pResource = image.resource;
+  src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  D3D12_BOX box = {x, y, 0, x + width, y + height, 1};
+  list->CopyTextureRegion(&dst, 0, 0, 0, &src, &box);
+  // back as it was, for what's recorded after
+  Transition(image, state);
+  SubmitAndWait();
+  void *mapped = nullptr;
+  D3D12_RANGE range = {0, (SIZE_T)desc.Width};
+  if (SUCCEEDED(buffer->Map(0, &range, &mapped))) {
+    for (unsigned row = 0; row < height; row++)
+      memcpy((char *)pixels + (size_t)row * width * 4,
+             (const char *)mapped + (size_t)row * pitch, (size_t)width * 4);
+    D3D12_RANGE none = {0, 0};
+    buffer->Unmap(0, &none);
+  }
+  buffer->Release();
+}
 D12Resource *BackDepth() { return &backDepth; }
 
 void Present() {
@@ -984,14 +1045,18 @@ void RQ_Command_rqShutdown(char *&qData) { d12::SubmitAndWait(); }
 const char *RQGetVendor() { return "Direct3D 12"; }
 const char *RQGetRenderer() { return d12::adapterName; }
 
+// GL's glReadPixels on the selected target: its first row is the bottom one,
+// which is the resource's first row here (RQD3D12.h)
 void RQ_Command_rqReadPixels(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
-  RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int x = RQ_PopFromQueue<unsigned int>(qData);
+  unsigned int y = RQ_PopFromQueue<unsigned int>(qData);
   unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
   unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
   void *dst = RQ_PopFromQueue<void *>(qData);
-  // #6019's step 3 reads the target back; black until then
   memset(dst, 0, (size_t)width * height * 4);
+  D12Resource *color = d12::TargetColor(d12::currentTarget);
+  if (color->resource)
+    d12::ReadBack(*color, x, y, width, height, dst);
 }
 
 // Render Scale (#5816) and F12's screenshot (#5829): #6019's step 4
