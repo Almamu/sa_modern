@@ -71,4 +71,7 @@ void D3D9DrawShinePassesPS2(RxD3D9ResEntryHeader *resEntryHeader,
 RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
                              RxD3D9InstanceData *instancedData,
                              RpAtomic *atomic, RwUInt32 flags);
+// after a render callback's meshes, any of them drawn by D3D9RenderBuildingPS2:
+// the fixed function's NULL vertex shader back, which that leaves bound
+void D3D9EndBuildingPS2();
 void D3D9DestroyBuildingPS2();

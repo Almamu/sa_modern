@@ -394,6 +394,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   RwD3D9SetVertexDeclaration(resEntryHeader->vertexDeclaration);
 
   numMeshes = resEntryHeader->numMeshes;
+  RwBool drewPS2 = FALSE; // a mesh drawn by D3D9RenderBuildingPS2
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
     CustomEnvMapPipeMaterialData *pEnvMatData = ENVMAPPIPEDATAPTR(material);
@@ -464,6 +465,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     // map pass, in place of PC's draw and env map stage
     if (!noLighting &&
         D3D9RenderBuildingPS2(resEntryHeader, instancedData, atomic, flags)) {
+      drewPS2 = TRUE;
       instancedData++;
       continue;
     }
@@ -481,6 +483,9 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
 
     instancedData++;
   }
+
+  if (drewPS2)
+    D3D9EndBuildingPS2();
 
   RwD3D9SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   RwD3D9SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
