@@ -42,6 +42,7 @@ const Renderer renderers[] = {
     {"d3d9", PortRenderSet_d3d9, NULL},
     {"opengl", PortRenderSet_mbr, "gles2"},
     {"vulkan", PortRenderSet_mbr, "vulkan"},
+    {"d3d12", PortRenderSet_mbr, "d3d12"},
 };
 const Renderer *selected;
 

@@ -28,9 +28,6 @@ unsigned d12FrameSerial = 1;
 
 // defined in rq/RenderQueue.cpp
 unsigned long long RQ_Nanoseconds();
-// the window layer's (port/windows/renderer/window_win32.cpp): the game's
-// window
-void *PortWindowNativeHandle();
 
 namespace d12 {
 
@@ -895,10 +892,10 @@ void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
   desc.SampleDesc.Count = 1;
   desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
   ID3D12Resource *buffer = nullptr;
-  if (!Check(device->CreateCommittedResource(
-                 &heap, D3D12_HEAP_FLAG_NONE, &desc,
-                 D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                 __uuidof(ID3D12Resource), (void **)&buffer),
+  if (!Check(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+                                             D3D12_RESOURCE_STATE_COPY_DEST,
+                                             nullptr, __uuidof(ID3D12Resource),
+                                             (void **)&buffer),
              "CreateCommittedResource (a read-back)"))
     return;
   D3D12_RESOURCE_STATES state = image.state;
