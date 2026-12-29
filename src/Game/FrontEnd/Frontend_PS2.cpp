@@ -224,15 +224,26 @@ static const int8 PS2SubPages[] = {
     SCR_DISPLAY_DRAW_DISTANCE}; // Graphics' Draw Distance page (#5824)
 
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as
-// the Display page's were, then Restore Defaults and Back below them (PC's are
-// 30 apart from 127, with Back at 360, where the PS2's tabs are). Restore
-// Defaults' question is PC's
+// the Display page's were, then Restore Defaults below them (PC's are 30 apart
+// from 127, with Back at 360, where the PS2's tabs are). Restore Defaults'
+// question is PC's. (#6026; the user's choice, 2026-12-29, as the PS2's own
+// pages) No Back row: Escape, the pad's Triangle (Y) and the mouse's right
+// button go back, as the page's helper says. Graphics' nine rows put Back at
+// 370, over the tabs drawn at 383
 static void PS2Respace(int8 Screen) {
   sMenuEntry *pEntries = aScreensPS2[Screen].m_aEntries;
   int16 y = 130;
   bool8 bGap = false;
   if (pEntries[0].m_nAction == MENU_SUBTITLE)
     return; // a Restore Defaults question: PC's places
+  for (Int32 i = 0; i < NUM_MENU_ENTRIES;) {
+    if (pEntries[i].m_nAction == MENUOPT_BACK) {
+      memmove(&pEntries[i], &pEntries[i + 1],
+              (NUM_MENU_ENTRIES - 1 - i) * sizeof(sMenuEntry));
+      memset(&pEntries[NUM_MENU_ENTRIES - 1], 0, sizeof(sMenuEntry));
+    } else
+      i++;
+  }
   for (Int32 i = 0;
        i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++) {
     // the page's own rows (left-aligned, Language's jump among them), then the
@@ -487,6 +498,14 @@ bool8 CMenuManager::PS2UserInput() {
   if (bSubPage) {
     MousePosX = lastX;
     MousePosY = lastY;
+    // (#6026) the right button goes back, as Escape: this style's pages have
+    // no Back row to click (PS2Respace)
+    if (CPad::GetPad(0)->GetRightMouseButtonJustDown()) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f,
+                                           1.0f);
+      SwitchToNewScreen(SCREEN_GO_BACK);
+      return true;
+    }
     return false;
   }
 

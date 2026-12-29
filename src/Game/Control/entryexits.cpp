@@ -162,10 +162,25 @@ void CEntryExitManager::Update() {
                    CReplay::Mode == REPLAY_MODE_PLAYBACK || ms_bDisabled;
 
   if (ms_exitEnterState == EE_DOING_NOTHING) {
+    // #6067: PC placed an entry exit's cone (a door that can be entered, the
+    // burglary houses' too) only within ENTRYEXIT_MARKER_RANGE (40 m) of the
+    // camera, out of a square ENTRYEXIT_MARKER_AHEAD_DIST ahead of it, whatever
+    // the Draw Distance setting: at 4.0 (#5729) the houses are drawn hundreds
+    // of metres out and their doors still marked only at 40 m. Above PC's 1.8
+    // both scale with the setting, as the map's lights' ranges do
+    // (CRenderer::GetLightRangeScale, #5777: 89 m at 4.0); at 1.8 and below
+    // they're PC's. A cone past PC's range grows in over the range's last
+    // ENTRYEXIT_MARKER_GROW_DIST rather than popping in, and only
+    // ENTRYEXIT_MARKER_FAR_MAX of them are placed, so they don't take the 3D
+    // markers' slots from a mission's
+    float rangeScale = CRenderer::GetLightRangeScale();
+    float markerRange = ENTRYEXIT_MARKER_RANGE * rangeScale;
+    int32 numFarMarkers = 0;
     CPtrListSingleLink Found;
     CRect rect(TheCamera.GetPosition() + ENTRYEXIT_MARKER_AHEAD_DIST *
+                                             rangeScale *
                                              TheCamera.GetMatrix().GetForward(),
-               ENTRYEXIT_MARKER_SEARCH_RANGE);
+               ENTRYEXIT_MARKER_SEARCH_RANGE * rangeScale);
 
     mp_QuadTree->GetAllMatching(rect, Found);
 
@@ -188,13 +203,27 @@ void CEntryExitManager::Update() {
                                      pEntryExit->shutTime)) {
           CVector camToEE = posn - TheCamera.GetPosition();
           camToEE.z = 0.0f;
-          if (camToEE.MagnitudeSqr() <
-              ENTRYEXIT_MARKER_RANGE * ENTRYEXIT_MARKER_RANGE) {
+          float distSqr = camToEE.MagnitudeSqr();
+          float size = ENTRYEXIT_MARKER_SIZE;
+          bool place = distSqr < markerRange * markerRange;
+          if (place &&
+              distSqr >= ENTRYEXIT_MARKER_RANGE * ENTRYEXIT_MARKER_RANGE) {
+            // #6067: past PC's range
+            place = numFarMarkers < ENTRYEXIT_MARKER_FAR_MAX;
+            numFarMarkers++;
+            // (over less than ENTRYEXIT_MARKER_GROW_DIST where the range is
+            // less past PC's, so it's whole at PC's range)
+            float grow = CMaths::Min(ENTRYEXIT_MARKER_GROW_DIST,
+                                     markerRange - ENTRYEXIT_MARKER_RANGE);
+            size *=
+                CMaths::Min(1.0f, (markerRange - CMaths::Sqrt(distSqr)) / grow);
+          }
+          if (place) {
             posn.z += ENTRYEXIT_MARKER_Z_OFFSET;
-            C3dMarkers::PlaceMarkerCone(
-                (u_native)pEntryExit, posn, ENTRYEXIT_MARKER_SIZE, 255, 255, 0,
-                255, ENTRYEXIT_MARKER_PERIOD, ENTRYEXIT_MARKER_PULSE_FRACTION,
-                ENTRYEXIT_MARKER_ROTATE_RATE, 0);
+            C3dMarkers::PlaceMarkerCone((u_native)pEntryExit, posn, size, 255,
+                                        255, 0, 255, ENTRYEXIT_MARKER_PERIOD,
+                                        ENTRYEXIT_MARKER_PULSE_FRACTION,
+                                        ENTRYEXIT_MARKER_ROTATE_RATE, 0);
           }
         }
       }
