@@ -123,6 +123,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | Joypad Settings' inversions | `0`, `1` | `0` | gta_sa.set |
 | `Vibration` | Controller Setup's Vibration | `0`, `1` | `1` | `Vibration` |
 | `StickSensitivity` | Joypad Settings' Stick Sensitivity (#5954): the first player's right stick (the camera on foot and in a vehicle, and the aim) scaled by it; above 100 the full turn comes with less tilt, the top speed stays PC's (the stick's range) | `50` to `200` (percent; the row steps by 10) | `100` (PC's) | new |
+| `PadBindingsSaved` | no menu row (#6048): written as `1` with `[Bindings]`, saying its `Pad:` entries are the ones set, so a pad control deleted in the menu stays deleted, every one of them included. A sa.ini without it (from before #6048) and with no `Pad:` entry at all gets the pad's defaults, as below | `0`, `1` | `1` (written with the controls) | new |
 
 ### `[Bindings]`
 
@@ -141,9 +142,10 @@ The pad's defaults are the PlayStation 2's standard layout (#5954): PC's own joy
 PlayStation 2 adapter order (✕/A sprint and accelerate, □/X jump and brake, ○/B fire, △/Y enter and exit, R1 target and
 handbrake, L1 action and secondary fire, L2/R2 weapons and look left/right, L3 crouch and horn, R3 look behind and
 sub-missions, Select camera, the d-pad's group control, conversation and radio), and L1 also shows on Center Camera, as
-on the PS2. They're set whether or not a pad is plugged in, and a sa.ini with no `Pad:` entry at all (saved with no pad
-plugged in) gets them; any `Pad:` entry is the player's own setup, kept as it is (PC's untouched defaults gain the
-Center Camera entry).
+on the PS2. They're set whether or not a pad is plugged in. A sa.ini from before #6048 (no `PadBindingsSaved=1` in `[Controls]`)
+with no `Pad:` entry at all (saved with no pad plugged in) gets them; any `Pad:` entry is the player's own setup, kept
+as it is (PC's untouched defaults gain the Center Camera entry). A sa.ini written since keeps its `Pad:` entries as
+they are, none at all included: a pad control deleted in the menu stays deleted.
 
 Keys: `A` to `Z`, `0` to `9`, the other characters as they are (`Space` and `Comma` by name), `Esc`, `F1` to `F12`,
 `Ins`, `Del`, `Home`, `End`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right`, `Num0` to `Num9`, `Num/`, `Num*`, `Num-`,

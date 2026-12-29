@@ -367,4 +367,5 @@ extern CControllerConfigManager ControlsManager;
 void WriteBindingsToUserSettings();
 int ReadBindingsFromUserSettings(
     CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]);
+bool PadBindingsAreSaved();
 void LoadSavedControls();

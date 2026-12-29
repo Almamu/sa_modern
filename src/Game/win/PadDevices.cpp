@@ -27,8 +27,8 @@
 // What WinMain does after diPadInit, for the joypad's bindings: sa.ini's
 // (#5664; gta_sa.set's before), as LoadSavedControls reads them. Only the
 // JOY_STICK column is taken from the file (the keys and the mouse stay as they
-// are now); a file with no joypad binding at all (saved while no pad was
-// plugged in) leaves InitDefaultControlConfigJoyPad's defaults.
+// are now); a file from before #6048 with no joypad binding at all (saved while
+// no pad was plugged in) leaves InitDefaultControlConfigJoyPad's defaults.
 static void ReloadSavedPadBindings() {
   static CControllerConfig now[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
   memcpy(now, ControlsManager.ConfigurationForAction, sizeof(now));
@@ -42,7 +42,9 @@ static void ReloadSavedPadBindings() {
             .m_uiActionInitiator != NO_JOYBUTTONS)
       saved++;
   }
-  if (!loaded || !saved) {
+  // a sa.ini written since #6048 keeps its pad controls deleted, every one
+  // included (PadBindingsAreSaved)
+  if (!loaded || (!saved && !PadBindingsAreSaved())) {
     memcpy(ControlsManager.ConfigurationForAction, now, sizeof(now));
   } else {
     for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -53,7 +55,7 @@ static void ReloadSavedPadBindings() {
       }
     }
   }
-  PortLogInfo("pads: %s\n", saved && loaded
+  PortLogInfo("pads: %s\n", loaded && (saved || PadBindingsAreSaved())
                                 ? "the joypad bindings saved in sa.ini"
                                 : "the default joypad bindings");
 }
