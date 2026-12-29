@@ -341,40 +341,11 @@ bool MakeSwapChain() {
 // table lacks its shaders (the back buffer is copied then)
 void MakePresentPipeline() {
   presentTried = true;
-  const void *vertexCode, *pixelCode;
-  size_t vertexSize, pixelSize;
-  if (!ShaderBytecode(vk::SPIRVKey(vk::presentVertex, true), vertexCode,
-                      vertexSize) ||
-      !ShaderBytecode(vk::SPIRVKey(vk::presentPixel, false), pixelCode,
-                      pixelSize)) {
+  presentPipeline = UtilityPipeline(vk::presentVertex, vk::presentPixel,
+                                    DXGI_FORMAT_R8G8B8A8_UNORM, 0xf);
+  if (!presentPipeline)
     PortLogWarn("renderer: Direct3D 12: no shaders for the swap's pass: the "
                 "back buffer is copied to the window as it is\n");
-    return;
-  }
-  D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
-  desc.pRootSignature = rootSignature;
-  desc.VS.pShaderBytecode = vertexCode;
-  desc.VS.BytecodeLength = vertexSize;
-  desc.PS.pShaderBytecode = pixelCode;
-  desc.PS.BytecodeLength = pixelSize;
-  desc.BlendState.RenderTarget[0].RenderTargetWriteMask = 0xf;
-  desc.BlendState.RenderTarget[0].SrcBlend = D3D12_BLEND_ONE;
-  desc.BlendState.RenderTarget[0].DestBlend = D3D12_BLEND_ZERO;
-  desc.BlendState.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-  desc.BlendState.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-  desc.BlendState.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_ZERO;
-  desc.BlendState.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-  desc.SampleMask = 0xffffffff;
-  desc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
-  desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
-  desc.RasterizerState.DepthClipEnable = TRUE;
-  desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-  desc.NumRenderTargets = 1;
-  desc.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
-  desc.SampleDesc.Count = 1;
-  Check(device->CreateGraphicsPipelineState(
-            &desc, __uuidof(ID3D12PipelineState), (void **)&presentPipeline),
-        "CreateGraphicsPipelineState (the swap's pass)");
 }
 
 unsigned MakeSampler(D3D12_FILTER filter) {
@@ -458,10 +429,7 @@ void DrawPresentPass(D12Resource &target, UINT index) {
   list->RSSetScissorRects(1, &scissor);
   list->SetGraphicsRootSignature(rootSignature);
   list->SetPipelineState(presentPipeline);
-  if (nearestSampler == ~0u) {
-    nearestSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_POINT);
-    linearSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_LINEAR);
-  }
+  NearestSampler();
   bool same = (unsigned)width == backColor.width &&
               (unsigned)height == backColor.height;
   list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES,
@@ -638,6 +606,43 @@ bool Open() {
 }
 
 } // namespace
+
+ID3D12PipelineState *UtilityPipeline(const char *vertexSource,
+                                     const char *pixelSource,
+                                     DXGI_FORMAT format, UINT8 writeMask) {
+  const void *vertexCode, *pixelCode;
+  size_t vertexSize, pixelSize;
+  if (!ShaderBytecode(vk::SPIRVKey(vertexSource, true), vertexCode,
+                      vertexSize) ||
+      !ShaderBytecode(vk::SPIRVKey(pixelSource, false), pixelCode, pixelSize))
+    return nullptr;
+  D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
+  desc.pRootSignature = rootSignature;
+  desc.VS.pShaderBytecode = vertexCode;
+  desc.VS.BytecodeLength = vertexSize;
+  desc.PS.pShaderBytecode = pixelCode;
+  desc.PS.BytecodeLength = pixelSize;
+  D3D12_RENDER_TARGET_BLEND_DESC &blend = desc.BlendState.RenderTarget[0];
+  blend.RenderTargetWriteMask = writeMask;
+  blend.SrcBlend = blend.SrcBlendAlpha = D3D12_BLEND_ONE;
+  blend.DestBlend = blend.DestBlendAlpha = D3D12_BLEND_ZERO;
+  blend.BlendOp = blend.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+  blend.LogicOp = D3D12_LOGIC_OP_NOOP;
+  desc.SampleMask = 0xffffffff;
+  desc.RasterizerState.FillMode = D3D12_FILL_MODE_SOLID;
+  desc.RasterizerState.CullMode = D3D12_CULL_MODE_NONE;
+  desc.RasterizerState.DepthClipEnable = TRUE;
+  desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+  desc.NumRenderTargets = 1;
+  desc.RTVFormats[0] = format;
+  desc.SampleDesc.Count = 1;
+  ID3D12PipelineState *pipeline = nullptr;
+  if (!Check(device->CreateGraphicsPipelineState(
+                 &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline),
+             "CreateGraphicsPipelineState (a utility pass)"))
+    return nullptr;
+  return pipeline;
+}
 
 const char *ResultText(HRESULT result) {
   static char text[32];
@@ -866,6 +871,19 @@ void DestroyResource(D12Resource &resource) {
 }
 
 D12Resource *BackColor() { return &backColor; }
+
+unsigned NearestSampler() {
+  if (nearestSampler == ~0u) {
+    nearestSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_POINT);
+    linearSampler = MakeSampler(D3D12_FILTER_MIN_MAG_MIP_LINEAR);
+  }
+  return nearestSampler;
+}
+
+unsigned LinearSampler() {
+  NearestSampler();
+  return linearSampler;
+}
 
 // a rectangle of an RGBA8 resource read back into pixels, its first row first:
 // copied into a buffer of the readback heap, then waited for

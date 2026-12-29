@@ -19,6 +19,7 @@
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
 #include "../RQVector.h"
+#include "../vulkan/RQVKGLSL.h"
 #include "RQD3D12.h"
 
 // defined in DXTTextureSwizzler.cpp
@@ -528,10 +529,15 @@ void RQ_Command_rqInitTexture(char *&qData) {
   if (tex->conversion == CONVERT_UNSUPPORTED)
     PortLogWarn("renderer: Direct3D 12: texture format %d isn't PC's: black\n",
                 (int)tex->GetFormat());
+  // an RGBA8 texture can be drawn to: the camera's copy of the back buffer
+  // into it (rqTextureFromBackBuffer), as Direct3D 11's
   if (!d12::CreateTexture(
           tex->image, tex->GetWidth(), tex->GetHeight(),
           tex->HasMips() ? MipCount(tex->GetWidth(), tex->GetHeight()) : 1,
-          format, D3D12_RESOURCE_FLAG_NONE))
+          format,
+          format == DXGI_FORMAT_R8G8B8A8_UNORM
+              ? D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET
+              : D3D12_RESOURCE_FLAG_NONE))
     return;
   MakeView(tex->image, mapping);
 }
@@ -695,13 +701,143 @@ void RQ_Command_rqTargetDelete(char *&qData) {
   delete target;
 }
 
-// the camera's copy of the back buffer into a texture (basprigl.cpp,
-// glBlitFramebuffer's rectangles): a scaled, flipped blit, which Direct3D 12
-// draws: #6019's step 3
+// one axis of a blit's two rectangles clipped to their images' sizes
+// (0..srcSize and 0..dstSize), as glBlitFramebuffer's: a cut from one cuts the
+// matching length from the other, in their ratio. Either rectangle may run
+// backwards (a flip). False when nothing is left (rq/vulkan's)
+static bool ClipBlit(int32_t &s0, int32_t &s1, int32_t &d0, int32_t &d1,
+                     int32_t srcSize, int32_t dstSize) {
+  if (s0 == s1 || d0 == d1)
+    return false;
+  for (int pass = 0; pass < 2; pass++) {
+    int32_t &a0 = pass ? d0 : s0, &a1 = pass ? d1 : s1, &b0 = pass ? s0 : d0,
+            &b1 = pass ? s1 : d1;
+    const int32_t size = pass ? dstSize : srcSize;
+    const double scale = (double)(b1 - b0) / (double)(a1 - a0);
+    const int32_t lo0 = a0, lo1 = a1, from0 = b0;
+    int32_t c0 = RQMax(0, RQMin(lo0, size)), c1 = RQMax(0, RQMin(lo1, size));
+    if (c0 == c1)
+      return false;
+    b0 = from0 + (int32_t)floor((c0 - lo0) * scale + 0.5);
+    b1 = from0 + (int32_t)floor((c1 - lo0) * scale + 0.5);
+    a0 = c0;
+    a1 = c1;
+    if (b0 == b1)
+      return false;
+  }
+  return true;
+}
+
+// the camera's copy of the back buffer into a texture (basprigl.cpp),
+// glBlitFramebuffer's rectangles: the back buffer's and the texture's top
+// mip's, either upside down by its corners' order. Direct3D 12 has no blit: a
+// strip of the rectangle's four corners is drawn into the texture with the
+// shared copy shaders (RQVKGLSL.h's copyVertex and copyPixel, #6018), the back
+// buffer sampled at their matching points, as Direct3D 11's
 void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
-  RQ_PopFromQueue<D12Texture *>(qData);
+  D12Texture *texture = RQ_PopFromQueue<D12Texture *>(qData);
+  int rect[8];
   for (int i = 0; i < 8; i++)
-    RQ_PopFromQueue<int>(qData);
+    rect[i] = RQ_PopFromQueue<int>(qData);
+  D12Resource &image = texture->image;
+  if (!image.resource || image.format != DXGI_FORMAT_R8G8B8A8_UNORM ||
+      !(image.resource->GetDesc().Flags &
+        D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
+    return;
+  // a 565 target's alpha stays as it is (GL_RGB's: its view reads 1)
+  const bool rgb = texture->isTarget && texture->GetTarget()->GetColorType() ==
+                                            TCT_RGB_565;
+  static ID3D12PipelineState *pipelines[2];
+  static bool tried[2];
+  if (!tried[rgb]) {
+    tried[rgb] = true;
+    pipelines[rgb] = d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
+                                          DXGI_FORMAT_R8G8B8A8_UNORM,
+                                          rgb ? 0x7 : 0xf);
+    if (!pipelines[rgb])
+      PortLogWarn("renderer: Direct3D 12: no copy shaders: the camera's "
+                  "copies of the back buffer are left out\n");
+  }
+  if (!pipelines[rgb])
+    return;
+  if (image.rtv == ~0u) {
+    image.rtv = d12::AllocateDescriptor(d12::HEAP_RTV);
+    D3D12_RENDER_TARGET_VIEW_DESC view = {};
+    view.Format = image.format;
+    view.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+    d12::device->CreateRenderTargetView(
+        image.resource, &view, d12::CpuDescriptor(d12::HEAP_RTV, image.rtv));
+  }
+  D12Resource *back = d12::BackColor();
+  const unsigned backWidth = back->width, backHeight = back->height;
+  const unsigned dstWidth = image.width, dstHeight = image.height;
+  const float dstX = (float)dstWidth / texture->GetWidth(),
+              dstY = (float)dstHeight / texture->GetHeight();
+  int32_t sx0 = rect[0], sy0 = rect[1], sx1 = rect[2], sy1 = rect[3];
+  int32_t dx0 = (int32_t)floorf(rect[4] * dstX + 0.5f),
+          dy0 = (int32_t)floorf(rect[5] * dstY + 0.5f),
+          dx1 = (int32_t)floorf(rect[6] * dstX + 0.5f),
+          dy1 = (int32_t)floorf(rect[7] * dstY + 0.5f);
+  if (!ClipBlit(sx0, sx1, dx0, dx1, (int32_t)backWidth, (int32_t)dstWidth) ||
+      !ClipBlit(sy0, sy1, dy0, dy1, (int32_t)backHeight, (int32_t)dstHeight))
+    return;
+  // the corners in a strip's order, each a texture row as a row (the shader
+  // flips y as every vertex shader of the table does: RQDXBC.h), each sampled
+  // at the back buffer's matching point
+  struct {
+    float position[4][4];
+    float uv[4][4];
+  } corners;
+  for (int i = 0; i < 4; i++) {
+    float x = (float)((i & 1) ? dx1 : dx0), y = (float)((i & 2) ? dy1 : dy0);
+    float u = (float)((i & 1) ? sx1 : sx0), v = (float)((i & 2) ? sy1 : sy0);
+    corners.position[i][0] = x / dstWidth * 2.0f - 1.0f;
+    corners.position[i][1] = -(1.0f - y / dstHeight * 2.0f);
+    corners.position[i][2] = 0.0f;
+    corners.position[i][3] = 1.0f;
+    corners.uv[i][0] = u / backWidth;
+    corners.uv[i][1] = v / backHeight;
+    corners.uv[i][2] = corners.uv[i][3] = 0.0f;
+  }
+  D12Slice slice = d12::Allocate(sizeof(corners),
+                                 D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT);
+  memcpy(slice.mapped, &corners, sizeof(corners));
+  d12::Transition(*back, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+  d12::Transition(image, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  d12::FlushBarriers();
+  ID3D12GraphicsCommandList *cmd = d12::Cmd();
+  D3D12_CPU_DESCRIPTOR_HANDLE rtv =
+      d12::CpuDescriptor(d12::HEAP_RTV, image.rtv);
+  cmd->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+  D3D12_VIEWPORT viewport = {0.0f, 0.0f, (float)dstWidth, (float)dstHeight,
+                             0.0f, 1.0f};
+  D3D12_RECT scissor = {0, 0, (LONG)dstWidth, (LONG)dstHeight};
+  cmd->RSSetViewports(1, &viewport);
+  cmd->RSSetScissorRects(1, &scissor);
+  cmd->SetGraphicsRootSignature(d12::rootSignature);
+  cmd->SetPipelineState(pipelines[rgb]);
+  cmd->SetGraphicsRootConstantBufferView(d12::ROOT_UNIFORMS, slice.gpu);
+  const bool same = (sx1 - sx0) == (dx1 - dx0) && (sy1 - sy0) == (dy1 - dy0);
+  cmd->SetGraphicsRootDescriptorTable(
+      d12::ROOT_TEXTURES, d12::GpuDescriptor(d12::HEAP_SRV, back->srv));
+  cmd->SetGraphicsRootDescriptorTable(
+      d12::ROOT_SAMPLERS,
+      d12::GpuDescriptor(d12::HEAP_SAMPLER,
+                         same ? d12::NearestSampler() : d12::LinearSampler()));
+  for (unsigned slot = 1; slot < 3; slot++) {
+    cmd->SetGraphicsRootDescriptorTable(d12::ROOT_TEXTURES + slot,
+                                        d12::TextureView(slot));
+    cmd->SetGraphicsRootDescriptorTable(d12::ROOT_SAMPLERS + slot,
+                                        d12::TextureSampler(slot));
+  }
+  const float unscaled[d12::SCALE_COUNT] = {};
+  cmd->SetGraphicsRoot32BitConstants(d12::ROOT_SCALES, d12::SCALE_COUNT,
+                                     unscaled, 0);
+  cmd->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+  cmd->DrawInstanced(4, 1, 0, 0);
+  // the draws after it set their state again
+  d12::InvalidateState();
+  d12::TargetChanged();
 }
 
 void RQ_Command_rqTargetViewport(char *&qData) {

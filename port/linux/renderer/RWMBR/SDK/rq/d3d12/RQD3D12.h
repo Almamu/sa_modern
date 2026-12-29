@@ -147,6 +147,17 @@ void InvalidateState();
 void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
               unsigned height, void *pixels);
 
+// a pass of two of RQVKGLSL.h's shader sources (the swap's, the camera's
+// copy) into one target of that format with no depth, blending nothing, with
+// the root signature; NULL if the table lacks them
+ID3D12PipelineState *UtilityPipeline(const char *vertexSource,
+                                     const char *pixelSource,
+                                     DXGI_FORMAT format, UINT8 writeMask);
+
+// the samplers' slots of the passes: nearest and bilinear, clamped
+unsigned NearestSampler();
+unsigned LinearSampler();
+
 // the swap (RQD3D12Device.cpp)
 void Present();
 const char *ResultText(HRESULT result);
