@@ -76,7 +76,7 @@ Ultra and Max go past what PC had.
 
 | row | Very Low | Low | **Medium (Original)** | High | Ultra | Max |
 |---|---|---|---|---|---|---|
-| Shadow Quality | Disabled | Low | Medium | Medium | Medium¹ | Medium¹ |
+| Shadow Quality | Disabled | Low | Medium | Medium | High¹ | Very High¹ |
 | Particle Quality | Very Low | Low | Medium | Medium² | Medium² | Medium² |
 | Vegetation | Off | Low | Medium | Medium | Medium | Medium |
 | Reflections | Very Low | Low | Medium | Medium² | Medium² | Medium² |
@@ -90,7 +90,7 @@ Ultra and Max go past what PC had.
 | Grass Distance | Off | Off | Off | 100% | 200% | 300% |
 | Car / Pedestrian Spawn Distance | 100% | 100% | 100% | 100% | 150% | 300% |
 
-¹ High and Very High once Shadow Quality has the shadow map (#6039). ³ Medium's one exception to PC's look (the user's
+¹ The shadow map (#6025); a renderer that can't draw it (Direct3D) draws Medium's. ³ Medium's one exception to PC's look (the user's
 choice, 2026-12-30): PC drew an 8-bit frame, with colour bands in the sky and in gradients. ² High once its level above Medium is in (#6026's
 last step).
 

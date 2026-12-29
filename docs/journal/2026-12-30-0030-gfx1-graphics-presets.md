@@ -21,8 +21,8 @@ defaults don't, because of Draw Into Fog and Grass Distance).
   distance.
 - **High** is PC's menu at its most (its slider's 1.8, MSAA 4X) plus the port's additions that keep the look.
 - **Ultra and Max** go further.
-- Until #6039's shadow map and #6026's last step land, High, Ultra and Max use Medium for Shadow, Particle and
-  Reflection Quality.
+- Ultra and Max take Shadow Quality's shadow map (#6039): High and Very High. Until #6026's last step lands, High,
+  Ultra and Max use Medium for Particle and Reflection Quality.
 - The numbers above Medium are first guesses. tools/bench.py should measure them (#6005), which this work doesn't.
 
 **Checked.**
