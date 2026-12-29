@@ -39,6 +39,9 @@ public:
   static bool PluginAttach();
   static int32 AddTxdSlot(const char *pName);
   static void RemoveTxdSlot(int32 index);
+  // not PC's (#6026, GraphicsQuality.cpp's walk of the loaded TXDs): the
+  // slots' count
+  static int32 GetNumSlots() { return ms_pTxdPool->GetSize(); }
   static bool IsValidSlot(int32 index) {
     return ms_pTxdPool->GetSlot(index) != nullptr;
   }

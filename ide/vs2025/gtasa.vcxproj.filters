@@ -981,6 +981,9 @@
     <ClCompile Include="..\..\src\Game\Renderer\birds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\GraphicsQuality.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\clouds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
@@ -2309,6 +2312,9 @@
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\sprite2d.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\GraphicsQuality.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\ShadowMap.h">

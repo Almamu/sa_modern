@@ -355,12 +355,37 @@ const UserSettingsKey UserSettingsKeys[] = {
      "1 (the default) draws the soft edges of see-through textures (plants, "
      "bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
-    {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
+    {"Display", "VisualFXQuality",
+     "PC's Visual FX Quality, 0 low, 1 medium, 2 high, 3 very high: read once "
+     "into the settings below when they aren't there, and kept for the builds "
+     "from before"},
     {"Display", "ShadowQuality",
-     "Display > Graphics' Shadow Quality: 0 disabled, 1 low (blobs), 2 medium "
-     "(the original, the default: as Visual FX Quality decides), 3 high (the "
-     "shadow map), 4 very high (the shadow map with a finer near part and "
-     "softer edges; high and very high are medium on Direct3D)"},
+     "Display > Graphics' Shadow Quality: 0 disabled, 1 very low (blobs: PC's "
+     "FX low), 2 low (vehicles' stencil shadows: FX medium), 3 medium-low "
+     "(the player's real-time shadow: FX high), 4 medium (every ped's: FX very "
+     "high, the default), 5 high (the shadow map), 6 very high (the map with a "
+     "finer near part and softer edges); high and very high are medium on "
+     "Direct3D"},
+    {"Display", "ParticleQuality",
+     "Display > Graphics' Particle Quality: 0 very low (PC's FX low), 1 low "
+     "(FX "
+     "medium), 2 medium (FX high and very high, the default)"},
+    {"Display", "VegetationQuality",
+     "Display > Graphics' Vegetation: 0 off (no grass: PC's FX low), 1 low "
+     "(half its range: FX medium), 2 medium (FX high and very high, the "
+     "default)"},
+    {"Display", "ReflectionQuality",
+     "Display > Graphics' Reflections: 0 very low (512x256 mirrors: PC's FX "
+     "low), 1 low (1024x512: FX medium), 2 medium (and the cars' LODs' "
+     "specular: FX high and very high, the default)"},
+    {"Display", "CloudQuality",
+     "Display > Graphics' Cloud Quality: 0 very low (half the volumetric "
+     "clouds: PC's FX low), 1 low (66%: FX medium), 2 medium (all: FX high and "
+     "very high, the default)"},
+    {"Display", "Anisotropy",
+     "Display > Graphics' Texture Filtering: 0 the graphics card's most (PC's "
+     "at FX high and very high, the default), 1 none (FX low and medium), 2, "
+     "4, 8 or 16"},
     {"Display", "Antialiasing",
      "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics "
      "card has them"},
@@ -956,6 +981,92 @@ bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings) {
   return present;
 }
 
+// ---- #6026: Visual FX Quality's split ----
+
+// each FX level's settings (the user's levels, 2026-12-29): PC's FX Very High
+// is Medium, and its lower levels the levels below, where they differ
+void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality) {
+  static const CGraphicsQuality Levels[USER_SETTINGS_NUM_FX_QUALITIES] = {
+      // shadow, particle, vegetation, reflection, cloud, anisotropy
+      {1, 0, 0, 0, 0, 1}, // Low
+      {2, 1, 1, 1, 1, 1}, // Medium
+      {3, 2, 2, 2, 2, 0}, // High (PC's default)
+      {4, 2, 2, 2, 2, 0}, // Very High
+  };
+  if (fxQuality < 0 || fxQuality >= USER_SETTINGS_NUM_FX_QUALITIES)
+    fxQuality = USER_SETTINGS_NUM_FX_QUALITIES - 1;
+  *quality = Levels[fxQuality];
+}
+
+int GraphicsQualityToFx(const CGraphicsQuality &quality) {
+  if (quality.particle <= 0)
+    return 0;
+  if (quality.particle == 1)
+    return 1;
+  return quality.shadow >= USER_SETTINGS_SHADOW_QUALITY_MEDIUM ? 3 : 2;
+}
+
+int GraphicsQualityRead(const CIniDocument &document,
+                        CGraphicsQuality *quality) {
+  bool present = false;
+  int number;
+  GraphicsQualityFromFx(USER_SETTINGS_NUM_FX_QUALITIES - 1, quality); // Medium
+  if (document.Has("Display", "ParticleQuality")) {
+    if (ReadInt(document, "Display", "ShadowQuality", 0,
+                USER_SETTINGS_NUM_SHADOW_QUALITIES - 1, &number, &present))
+      quality->shadow = number;
+    if (ReadInt(document, "Display", "ParticleQuality", 0,
+                USER_SETTINGS_NUM_PARTICLE_QUALITIES - 1, &number, &present))
+      quality->particle = number;
+    if (ReadInt(document, "Display", "VegetationQuality", 0,
+                USER_SETTINGS_NUM_VEGETATION_QUALITIES - 1, &number, &present))
+      quality->vegetation = number;
+    if (ReadInt(document, "Display", "ReflectionQuality", 0,
+                USER_SETTINGS_NUM_REFLECTION_QUALITIES - 1, &number, &present))
+      quality->reflection = number;
+    if (ReadInt(document, "Display", "CloudQuality", 0,
+                USER_SETTINGS_NUM_CLOUD_QUALITIES - 1, &number, &present))
+      quality->cloud = number;
+    if (ReadInt(document, "Display", "Anisotropy", 0, 16, &number, &present)) {
+      if (number == 0 || number == 1 || number == 2 || number == 4 ||
+          number == 8 || number == 16)
+        quality->anisotropy = number;
+      else
+        SayUnread("Display", "Anisotropy", IntText(number),
+                  "0, 1, 2, 4, 8 or 16");
+    }
+    return GRAPHICS_QUALITY_READ;
+  }
+  // a sa.ini from before: Visual FX Quality's, and the old ShadowQuality (0
+  // disabled, 1 blobs, 2 as Visual FX decides, #6039's 3 and 4 the shadow
+  // map, High and Very High here)
+  int result = GRAPHICS_QUALITY_NEW;
+  if (ReadInt(document, "Display", "VisualFXQuality", 0,
+              USER_SETTINGS_NUM_FX_QUALITIES - 1, &number, &present)) {
+    GraphicsQualityFromFx(number, quality);
+    result = GRAPHICS_QUALITY_FROM_FX;
+  }
+  std::string text;
+  long old;
+  if (document.Get("Display", "ShadowQuality", &text) && ParseInt(text, &old)) {
+    if (old == 0 || old == 1)
+      quality->shadow = (int)old; // Disabled, or the blobs (Very Low)
+    else if (old == 3 || old == 4)
+      quality->shadow = (int)old + 2; // the map: High, Very High
+  }
+  return result;
+}
+
+void GraphicsQualityWrite(const CGraphicsQuality &quality,
+                          CIniDocument &document) {
+  document.Set("Display", "ShadowQuality", IntText(quality.shadow));
+  document.Set("Display", "ParticleQuality", IntText(quality.particle));
+  document.Set("Display", "VegetationQuality", IntText(quality.vegetation));
+  document.Set("Display", "ReflectionQuality", IntText(quality.reflection));
+  document.Set("Display", "CloudQuality", IntText(quality.cloud));
+  document.Set("Display", "Anisotropy", IntText(quality.anisotropy));
+}
+
 // ---- the controls ----
 
 namespace {
@@ -1405,8 +1516,8 @@ const NamedKey NamedKeys[] = {
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
-    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 4,
-     "2"}, // #6025
+    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 6,
+     nullptr}, // #6025; #6026: GraphicsQualityRead's, with the others
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,

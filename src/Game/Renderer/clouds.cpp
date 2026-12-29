@@ -15,6 +15,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "Coronas.h"
 #include "Draw.h"
+#include "GraphicsQuality.h"
 #include "PostEffects.h"
 #include "Sprite.h"
 #include "specialfx.h"
@@ -1242,12 +1243,13 @@ void CClouds::VolumetricCloudsRender() {
       FindPlayerPed()->GetAreaCode() != AREA_MAIN_MAP)
     return;
 
-  FxQuality_e fxq = g_fx.GetFxQuality();
+  // #6026: Cloud Quality's levels in place of PC's Visual FX ones
+  const int cloudQuality = GetCloudQuality();
 
   m_fVolumetricCloudDensity = 1.0f;
-  if (fxq == FX_QUALITY_MEDIUM)
+  if (cloudQuality == CLOUD_QUALITY_LOW)
     m_fVolumetricCloudDensity = 0.66f;
-  if (fxq == FX_QUALITY_LOW)
+  if (cloudQuality == CLOUD_QUALITY_VERY_LOW)
     m_fVolumetricCloudDensity = 0.5f;
 
   m_VolumetricCloudsUsedNum = m_fVolumetricCloudDensity * NUM_VOLUMETRIC_CLOUDS;

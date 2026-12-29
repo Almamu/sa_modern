@@ -1331,13 +1331,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
         break;
       case MENUOPT_SHADOW_QUALITY: // Display > Graphics' Shadow Quality row
-                                   // (#6025): Medium is PC's, said so
+                                   // (#6025; #6026's levels)
         switch (GetShadowQuality()) {
         case SHADOW_QUALITY_DISABLED:
           pExtraString = TheText.Get("FED_SHD");
           break;
+        case SHADOW_QUALITY_VERY_LOW:
+          pExtraString = TheText.Get("FED_FVL");
+          break;
         case SHADOW_QUALITY_LOW:
           pExtraString = TheText.Get("FED_FXL");
+          break;
+        case SHADOW_QUALITY_MEDIUM_LOW:
+          pExtraString = TheText.Get("FED_FML");
           break;
         case SHADOW_QUALITY_HIGH: // Visual FX Quality's "High"
           pExtraString = TheText.Get("FED_FXH");
@@ -1346,7 +1352,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pExtraString = TheText.Get("FED_FXV");
           break;
         default:
-          pExtraString = TheText.Get("FED_SHO");
+          pExtraString = TheText.Get("FED_FXM");
           break;
         }
         break;
@@ -3590,7 +3596,7 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault) {
     break;
   case SCR_DISPLAY:
   case SCR_DISPLAY_ADVANCED:
-    g_fx.SetFxQuality(FX_QUALITY_HIGH);
+    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH); // #6026: Medium's
     m_PrefsBrightness = BRIGHTNESS_DEFAULT;
     gamma.setGamma(GAMMA_DEFAULT, true);
     m_PrefsLOD = LOD_DEFAULT;

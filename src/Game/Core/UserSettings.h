@@ -130,6 +130,45 @@ void MenuSettingsWrite(const CMenuSettings &settings, CIniDocument &document);
 // stderr. True if any of them was there (a file the menu saved)
 bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings);
 
+// ---- #6026: Visual FX Quality split into its own settings ([Display]
+// ShadowQuality, ParticleQuality, VegetationQuality, ReflectionQuality,
+// CloudQuality, Anisotropy; GraphicsQuality.h and ShadowQuality.h have their
+// levels) ----
+
+struct CGraphicsQuality {
+  int shadow;     // eShadowQuality
+  int particle;   // eParticleQuality
+  int vegetation; // eVegetationQuality
+  int reflection; // eReflectionQuality
+  int cloud;      // eCloudQuality
+  int anisotropy; // 0 the card's maximum, 1 none, 2, 4, 8 or 16
+};
+#define USER_SETTINGS_NUM_SHADOW_QUALITIES 7
+#define USER_SETTINGS_SHADOW_QUALITY_MEDIUM 4
+#define USER_SETTINGS_NUM_PARTICLE_QUALITIES 3
+#define USER_SETTINGS_NUM_VEGETATION_QUALITIES 3
+#define USER_SETTINGS_NUM_REFLECTION_QUALITIES 3
+#define USER_SETTINGS_NUM_CLOUD_QUALITIES 3
+
+// an FX level's settings (0 Low to 3 Very High): Very High's are Medium's
+void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality);
+// the FX level the settings are closest to (sa.ini's VisualFXQuality, kept
+// for the builds from before)
+int GraphicsQualityToFx(const CGraphicsQuality &quality);
+// the document's settings: its own (each that's readable; Medium's for one
+// that isn't), or, a sa.ini from before #6026 without them, Visual FX
+// Quality's, with the old ShadowQuality's Disabled (0) and blobs (1) kept; or
+// with neither, Medium's (a new sa.ini)
+enum {
+  GRAPHICS_QUALITY_READ,
+  GRAPHICS_QUALITY_FROM_FX,
+  GRAPHICS_QUALITY_NEW,
+};
+int GraphicsQualityRead(const CIniDocument &document,
+                        CGraphicsQuality *quality);
+void GraphicsQualityWrite(const CGraphicsQuality &quality,
+                          CIniDocument &document);
+
 // the frame limits Display Setup's Frame Limiter cycles through
 // (Frontend_PC.cpp's FrameLimits), 0 for none
 extern const int UserSettingsFrameLimits[];

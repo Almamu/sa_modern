@@ -5,6 +5,7 @@
 #include "../Core/Timer.h"
 #include "../Maths/Rect.h"
 #include "../skeleton/skeleton.h"
+#include "GraphicsQuality.h"
 #include "PostEffects.h"
 #include "Shadows.h"
 #include "Sprite.h"
@@ -2622,7 +2623,8 @@ void CMirrors::CreateBuffer() {
 
     bool bBuffersAllocated = false;
 
-    if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    // #6026: Reflections' Low and up, PC's at Visual FX Medium and up
+    if (GetReflectionQuality() >= REFLECTION_QUALITY_LOW) {
       pBuffer = RwRasterCreate(MIRROR_BUFFER_WIDTH, MIRROR_BUFFER_HEIGHT, depth,
                                rwRASTERTYPECAMERATEXTURE);
       if (pBuffer) {
