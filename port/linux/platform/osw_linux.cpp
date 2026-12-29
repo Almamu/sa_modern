@@ -2478,8 +2478,11 @@ static int MenuRendererOption(int32 Renderer) {
 }
 
 static int32 MenuRendererNamed(const char *name) {
-  for (int32 r = 0; MenuRendererOption(r) >= 0; r++) {
-    if (strcmp(rendererOptions[MenuRendererOption(r)].backend, name) == 0)
+  for (int32 r = 0;; r++) {
+    const int i = MenuRendererOption(r);
+    if (i < 0)
+      break;
+    if (strcmp(rendererOptions[i].backend, name) == 0)
       return r;
   }
   return -1;
