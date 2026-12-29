@@ -3074,6 +3074,18 @@ void WriteBindingsToUserSettings() {
     UserSettingsSet("Bindings", UserSettingsActionNames[Action],
                     FormatBindings(Initiator, Order));
   }
+  // #6048: the pad's controls written are the ones set, none included
+  UserSettingsSet("Controls", "PadBindingsSaved", "1");
+}
+
+// Whether sa.ini's pad controls are the ones the menu set (#6048): every
+// sa.ini written since has PadBindingsSaved=1, and a pad control deleted there
+// stays deleted, all of them included. A file from before (no PadBindingsSaved)
+// with no Pad: entry at all was saved with no pad plugged in, or made from a
+// gta_sa.set without them, and gets the pad's defaults
+bool PadBindingsAreSaved() {
+  std::string Text;
+  return UserSettingsGet("Controls", "PadBindingsSaved", &Text) && Text == "1";
 }
 
 // sa.ini's bindings into Config: each action whose line is there and readable
@@ -3108,10 +3120,12 @@ int ReadBindingsFromUserSettings(
 // the controls (a first start, one made from the old files, a line taken out by
 // hand) is written whole, with the defaults in their place
 void LoadSavedControls() {
-  // The pad's defaults, the PlayStation 2's layout (#5954): kept when sa.ini
-  // has no pad control at all (saved with no pad plugged in, or made from a
-  // gta_sa.set without them), which PC's would have left with none. A pad's
-  // custom controls (any Pad: entry) are the player's and stay
+  // The pad's defaults, the PlayStation 2's layout (#5954): kept when a sa.ini
+  // from before #6048 has no pad control at all (saved with no pad plugged in,
+  // or made from a gta_sa.set without them), which PC's would have left with
+  // none. A pad's custom controls (any Pad: entry) are the player's and stay,
+  // and so does every pad control deleted in a sa.ini written since
+  // (PadBindingsAreSaved): it brought them all back at the next start (#6048)
   static CControllerConfig Defaults[NUM_OF_CONTROLLER_ACTIONS];
   if (!PSGLOBAL(pJoy1Device))
     ControlsManager.InitDefaultControlConfigJoyPad(JOYBUTTON_SIXTEEN);
@@ -3124,12 +3138,13 @@ void LoadSavedControls() {
     if (ControlsManager.ConfigurationForAction[Action][JOY_STICK]
             .m_uiActionInitiator != NO_JOYBUTTONS)
       SavedPad++;
-  if (SavedPad == 0) {
+  const bool PlayersOwn = PadBindingsAreSaved();
+  if (!PlayersOwn && SavedPad == 0) {
     for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
       ControlsManager.ConfigurationForAction[Action][JOY_STICK] =
           Defaults[Action];
     PortLogInfo("pads: no pad controls saved: the PlayStation 2's layout\n");
-  } else {
+  } else if (!PlayersOwn) {
     // PC's untouched defaults (every pad control as PC's InitDefaultControl-
     // ConfigJoyPad sets it, the centring of the camera unbound, as PC left it):
     // that one too, as the PlayStation 2 has it. Any other difference is the

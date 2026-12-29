@@ -439,6 +439,10 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Controls", "StickSensitivity",
      "Joypad Settings' Stick Sensitivity: the right stick's camera and aim, 50 "
      "to 200 (percent; 100 the default, PC's)"},
+    {"Controls", "PadBindingsSaved",
+     "1: [Bindings]' Pad: entries are the ones set, kept even with none at "
+     "all; 0 (a file from before): with no Pad: entry at all, the pad gets "
+     "its default controls"},
 #define BINDING(name) {"Bindings", #name, NULL}
     BINDING(PED_FIREWEAPON),
     BINDING(PED_FIREWEAPON_ALT),
