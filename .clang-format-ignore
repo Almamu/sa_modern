@@ -3,6 +3,7 @@
 #
 # Written by the tools, which CI compares byte for byte with what they write:
 port/windows/renderer/vk_spirv_table.cpp
+port/windows/renderer/dx_dxbc_table.cpp
 port/windows/renderer/vk_win32.cpp
 port/windows/renderer/render_sets.cpp
 port/windows/renderer/render_set_names.h

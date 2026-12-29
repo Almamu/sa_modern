@@ -1385,19 +1385,22 @@ void MenuSetDisplay(int32 Display) { WriteRegistryDword("Adapter", Display); }
 // list in the device selection dialog (gta_sa.rc's NONMATCHING resource 104,
 // control 1003), saved as sa.ini's Renderer beside the adapter's Display
 // (#5664; the registry's "Renderer" and "Adapter" before). Windows offers D3D9,
-// OpenGL and Vulkan. The clang-built exe links RWMBR's renderer beside
-// RenderWare's D3D9 driver (tools/modernrender.py, #4688), whose
-// PortRenderSetLinked says which it has and PortRenderSetSelect picks one
-// before RwEngineInit (GTASA_RENDER_SETS); any other build has D3D9 only (the
-// forms below)
+// Direct3D 11 (#6018) and 12 (#6019), OpenGL and Vulkan. The clang-built exe
+// links RWMBR's renderer beside RenderWare's D3D9 driver
+// (tools/modernrender.py, #4688), whose PortRenderSetLinked says which it has
+// and PortRenderSetSelect picks one before RwEngineInit (GTASA_RENDER_SETS);
+// any other build has D3D9 only (the forms below)
 static const struct {
   const char
       *name; // the registry's value, and the renderer's for PortRenderSetSelect
   const char *label;
+  // listed when this build hasn't got it, as "(not in this build)": the first
+  // three. Direct3D 11 and 12 are listed only in a build that has them
+  RwBool listedMissing;
 } rendererOptions[] = {
-    {"d3d9", "Direct3D 9"},
-    {"opengl", "OpenGL"},
-    {"vulkan", "Vulkan"},
+    {"d3d9", "Direct3D 9", TRUE},    {"d3d11", "Direct3D 11", FALSE},
+    {"d3d12", "Direct3D 12", FALSE}, {"opengl", "OpenGL", TRUE},
+    {"vulkan", "Vulkan", TRUE},
 };
 
 #if defined(GTASA_RENDER_SETS)
@@ -1475,7 +1478,7 @@ static void ReadRegistryString(const char *name, char *value, DWORD size) {
   value[size - 1] = '\0';
 }
 
-// the renderer named (d3d9, opengl or vulkan), or -1
+// the renderer named (d3d9, d3d11, d3d12, opengl or vulkan), or -1
 static RwInt32 RendererIndex(const char *name) {
   for (RwInt32 i = 0;
        i < (RwInt32)(sizeof(rendererOptions) / sizeof(rendererOptions[0]));
@@ -1486,9 +1489,9 @@ static RwInt32 RendererIndex(const char *name) {
   return -1;
 }
 
-// $GTASA_RENDERER (d3d9, opengl or vulkan), as the Linux port's: this start's
-// renderer in the place of the saved one, which the dialog's OK saves as usual.
-// Any other value is no choice
+// $GTASA_RENDERER (d3d9, d3d11, d3d12, opengl or vulkan), as the Linux port's:
+// this start's renderer in the place of the saved one, which the dialog's OK
+// saves as usual. Any other value is no choice
 static RwBool RendererFromEnvironment(char *name, DWORD size) {
   DWORD length = GetEnvironmentVariableA("GTASA_RENDERER", name, size);
 
@@ -1976,12 +1979,28 @@ static RwInt32 RestartedMode() {
   return -1;
 }
 
+// the list's item of the option (its CB_SETITEMDATA): the list leaves out what
+// this build hasn't got of Direct3D 11 and 12, so items aren't options
+static void RendererSelectItem(HWND hWndRenderer, RwInt32 option) {
+  RwInt32 count = (RwInt32)SendMessageA(hWndRenderer, CB_GETCOUNT, 0, 0);
+
+  for (RwInt32 item = 0; item < count; item++) {
+    if ((RwInt32)SendMessageA(hWndRenderer, CB_GETITEMDATA, item, 0) ==
+        option) {
+      SendMessageA(hWndRenderer, CB_SETCURSEL, item, 0);
+      return;
+    }
+  }
+}
+
 static void RendererList(HWND hWndRenderer) {
   for (RwInt32 i = 0;
        i < (RwInt32)(sizeof(rendererOptions) / sizeof(rendererOptions[0]));
        i++) {
     RwChar text[64];
 
+    if (!RENDERER_AVAILABLE(i) && !rendererOptions[i].listedMissing)
+      continue;
     rwsprintf(text, "%s%s", rendererOptions[i].label,
               RENDERER_AVAILABLE(i) ? "" : " (not in this build)");
     RwInt32 index =
@@ -1989,7 +2008,7 @@ static void RendererList(HWND hWndRenderer) {
     SendMessageA(hWndRenderer, CB_SETITEMDATA, index, i);
   }
 
-  SendMessageA(hWndRenderer, CB_SETCURSEL, selectedRenderer, 0);
+  RendererSelectItem(hWndRenderer, selectedRenderer);
 }
 
 // the list's choice: one this build hasn't got goes back to the one before
@@ -2005,7 +2024,7 @@ static void RendererChanged(HWND hWndRenderer) {
     selectedRenderer = option;
   } else {
     MessageBeep(MB_ICONEXCLAMATION);
-    SendMessageA(hWndRenderer, CB_SETCURSEL, selectedRenderer, 0);
+    RendererSelectItem(hWndRenderer, selectedRenderer);
   }
 }
 

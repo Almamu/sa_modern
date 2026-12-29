@@ -9,6 +9,8 @@ class CPed;
 class CPhysical;
 class CRealTimeShadow;
 class CShadowCamera;
+class CVector;
+class CVehicle;
 
 class CShadowCamera {
   RwCamera *m_pShadowCamera;
@@ -25,6 +27,13 @@ public:
   RwCamera *SetCenter(RwV3d *center);
   RwCamera *Update(RpClump *pClump, CPed *pPed = nullptr);
   RwCamera *Update(RpAtomic *pAtomic);
+  // #6013: the camera's axes set as given (the ridden bike's shadow looks
+  // down the light's way, not along the horizon as SetLight leaves it), and
+  // the rider and his bike drawn into it, the bike as dark as bikeFade (0 none,
+  // 1 the rider's own darkness)
+  RwCamera *SetAxes(const CVector &right, const CVector &up, const CVector &at);
+  RwCamera *UpdateRiddenBike(RpClump *pPedClump, CPed *pPed,
+                             RpClump *pBikeClump, float bikeFade);
   RwRaster *ShadowRasterRender(RwV2d *_vx);
   RwRaster *GetRwRenderRaster();
   RwTexture *GetRwRenderTexture();
@@ -65,9 +74,31 @@ private:
   // directly
   friend class CShadows;
 
+  // #6013: the bike the player rides, drawn into his shadow (the player's
+  // shadow only, m_pRealTimeShadows[0]), and how far it has faded in (0 to 1:
+  // the bike's stencil shadow is drawn at 1 minus it). While it's above 0 the
+  // shadow is drawn by the cameras below, with the sphere round the rider and
+  // the bike, of RIDDEN_BIKE_SHADOW_SCALE times the rider's radius
+  CVehicle *m_pRiddenBike;
+  float m_fRiddenBikeFade;
+  // how far PC's projection of the rider alone puts his shadow out from
+  // where a true projection does (its constant term, the light's way, in m)
+  float m_fRiddenBikeRiderOffset;
+  RwSphere m_RiddenBikeWorldSphere;
+  CShadowCamera m_RiddenBikeCamera;
+  CShadowCamera m_RiddenBikeResampleCamera;
+
 public:
   CRealTimeShadow();
   ~CRealTimeShadow();
+  bool CreateRiddenBikeCameras();
+  void SetRiddenBike(CVehicle *pBike);
+  bool UpdateRiddenBikeSphere();
+  bool IsRiddenBikeShadow() const {
+    return m_pRiddenBike != nullptr && m_fRiddenBikeFade > 0.0f;
+  }
+  float GetRiddenBikeFade() const { return m_fRiddenBikeFade; }
+  float GetRiddenBikeRiderOffset() const { return m_fRiddenBikeRiderOffset; }
   bool Create(bool bResampleRaster, int NumBlurPass,
               bool bGradientDistDisappear);
   bool SetShadowedObject(CPhysical *pPhysical);
@@ -80,7 +111,8 @@ public:
   void DrawBorderAroundTexture(const RwRGBA &borderColor);
   RwSphere *GetClumpBoundingSphere();
   RwSphere *GetClumpWorldBoundingSphere() {
-    return &m_ClumpWorldBoundingSphere;
+    return IsRiddenBikeShadow() ? &m_RiddenBikeWorldSphere
+                                : &m_ClumpWorldBoundingSphere;
   }
   CShadowCamera *GetShadowCamera();
 };
@@ -97,6 +129,18 @@ public:
 // frame, up to the most. Real names unknown
 #define REALTIME_SHADOW_FADE_STEP 3  // real name unknown
 #define REALTIME_SHADOW_FADE_MAX 100 // real name unknown
+// #6013: the ridden bike's shadow. Its sphere is this many times the rider's
+// radius, and its cameras this many times the size (one power of two up), so
+// a texel covers as much ground as in the rider's own shadow; it fades in and
+// out over this many seconds of game time. Its camera looks down the light's
+// way at the slope PC's projection of a ped gives (a point p m up lands
+// 1.2728 p out: sqrt 2 * 0.9, CastShadowEntityXYZ's tilt and scale), so the
+// rider's part matches his own shadow, and its ground is 0.9 as wide across
+// the light as the picture at first, as PC's is, and as wide at the end
+#define RIDDEN_BIKE_SHADOW_SCALE 2
+#define RIDDEN_BIKE_SHADOW_FADE_TIME 0.4f
+#define RIDDEN_BIKE_SHADOW_SLOPE 1.2728f
+#define RIDDEN_BIKE_SHADOW_RIDER_WIDTH 0.9f
 
 class CRealTimeShadowManager {
 public:
@@ -105,6 +149,8 @@ public:
   CRealTimeShadow *m_pRealTimeShadows[MAX_NUM_REALTIME_SHADOWS];
   CShadowCamera m_IPCameraMB;
   CShadowCamera m_IPCameraGradient;
+  // #6013: the ridden bike's shadow's blur, of its resample camera's size
+  CShadowCamera m_IPCameraMBRiddenBike;
 
 private:
 public:
@@ -117,6 +163,7 @@ public:
   void DoShadowThisFrame(CPhysical *pPhysical);
   CRealTimeShadow *GetRealTimeShadow(CPhysical *pPhysical);
   void ReturnRealTimeShadow(CRealTimeShadow *pRealTimeShadow);
+  void UpdateRiddenBike();
 };
 
 // defined in RealTimeShadow.cpp

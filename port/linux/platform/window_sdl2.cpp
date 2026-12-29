@@ -1074,6 +1074,9 @@ void PortWindowGetDisplayName(int display, char *name, unsigned size) {
 void PortWindowUseVulkan(bool vulkan) { vulkanWindow = vulkan; }
 
 void PortWindowUseMetal(bool metal) { metalWindow = metal; }
+// the Direct3D backends' (#6018), which only the Windows exes have
+void PortWindowUseNative(bool) {}
+void *PortWindowNativeHandle() { return nullptr; }
 
 void *PortWindowMetalLayer() {
 #if defined(__APPLE__)
