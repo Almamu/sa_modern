@@ -317,16 +317,15 @@ void EmuShader::Select(bool isNewSelection) {
     }
   }
 
-  if (programFlags & SHADERFLAG_WATER)
-    shader->SetVectorConstant(SCV_WaterSpecs, waterVars.arr, 3);
+  // perf1 (#6005): Android set SCV_WaterSpecs here under SHADERFLAG_WATER,
+  // whose bit is SHADERFLAG_INSTANCED's (PC never set it)
 
   if (programFlags & SHADERFLAG_COLOR2)
     shader->SetVectorConstant(SCV_ColorInterp, &colorInterp, 1);
 
   if (programFlags &
       (SHADERFLAG_ENVMAP | SHADERFLAG_SKIN | SHADERFLAG_CAMERANORMALS |
-       SHADERFLAG_FOG | SHADERFLAG_WATER | SHADERFLAG_RENDERSPHERE |
-       SHADERFLAG_REFLECTION)) {
+       SHADERFLAG_FOG | SHADERFLAG_RENDERSPHERE | SHADERFLAG_REFLECTION)) {
     if (emu_CameraPositionIsDirty() || isNewSelection) {
       shader->SetVectorConstant(SCV_CameraPosition, emu_GetCameraPosition(), 3);
       emu_CameraPositionSetDirty(GL_FALSE);

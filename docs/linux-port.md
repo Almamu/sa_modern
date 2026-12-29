@@ -1099,7 +1099,8 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   (radeonsi and RADV, RX 5700). The Metal backend compiles every set in the background itself (#5171) and is left out.
   `$GTASA_PORT_SHADER_PREBUILD=0` turns the list and the build off. A damaged or huge list costs no more than a missing
   one (fuzzA's fuzzing, #4427): each line carries a check of its set, a line that fails it or names a bit no PC draw
-  sets (a detail texture, the water shader, the 2D gamma boost) is dropped, the list holds at most 1,200 sets
+  sets (a detail texture; the water shader's and the 2D gamma boost's bits are SHADERFLAG_INSTANCED's and PS2 Visuals'
+  now) is dropped, the list holds at most 1,200 sets
   (`scache.txt`'s cap), and a list with dropped lines is written again without them.
 - **GL's program binaries** (#4427, pipeA; `rq/es2/RQES2Shader.cpp`): with GL ES 3.0's `glGetProgramBinary` (or
   `GL_OES_get_program_binary`) and at least one binary format, each linked program's binary is kept in the cache
@@ -1110,6 +1111,27 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   radeonsi it saves about what Mesa's own shader cache does (the start's 114 sets: 204 ms from source with both caches
   cold, 42 ms from the binaries with Mesa's cache cold, 43 ms from Mesa's cache without the binaries); it's for a
   driver whose own cache is missing, off or evicted.
+- **Instanced draws** (perf1, #6005): the render queue can draw a mesh at several object matrices in one draw.
+  `rqInstanceData` carries the matrices (at most 1,024, copied by the backend: the queue's bytes are released after the
+  command), and each `rqDrawIndexedInstanced` after it is `rqDrawIndexed`'s draw at every one of them. The shader is
+  the set's with `SHADERFLAG_INSTANCED` (the water shader's bit, which nothing on PC sets, as PS2 Visuals' building
+  colour took the 2D gamma boost's), whose object matrix is four per-instance attributes after the `VAT_` ones
+  (`InstanceMatrix0-3`, its columns) and the rest of it the same, so a draw of one instance draws what the plain one
+  does. The backends: Vulkan, an instance-rate binding from the frame's ring, the flag in the pipeline's key, and an
+  instanced set's pipelines warmed with its plain set's list entries; GL ES 2, `glVertexAttribDivisor` and
+  `glDrawElementsInstanced` with GL ES 3.0 or GL 3.3, else a draw for each instance with the matrix as the attributes'
+  current values; Metal, a vertex buffer stepped per instance. In the emulator (`gl2toes2/ImplArrays.cpp`), from
+  `emu_InstancesSet` to `emu_InstancesClear` every stored array's indexed draw is instanced (one without indices is drawn
+  at each matrix in turn). `tools/vkspirv.py`'s `instanced()` adds the instanced sets of the buildings' pipelines and the
+  default one's to the Windows exe's SPIR-V table and the Metal backend's background compile.
+  The game's caller (#6005's step 2, `CRenderer::GroupInstances`): the fully opaque copies of a model in
+  `RenderEverythingBarRoads`' list (same geometry, building pipeline and culling; no lights of their own, no fade, no
+  translucent material, no MatFX) are drawn as one set at the first copy's place (`PortInstancesSet`; D3D9's says it
+  can't, so it draws them one by one). It's always on where the renderer can; `$GTASA_PORT_INSTANCING=0` turns it off,
+  a debug aid only (not a setting), for checking that the groups change nothing.
+  `$GTASA_PORT_INSTANCE_TEST=1` draws every mesh of the building pipelines as one instance through it,
+  `$GTASA_PORT_INSTANCE_TEST=2` as two at the same matrix where it neither blends nor leaves depth unwritten: both must
+  draw what the plain draws do.
 
 ### Vulkan
 
@@ -2345,6 +2367,12 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   menu opens (#5153), or on its first frame with `GTASA_PORT_PLAY` or `$GTASA_SCENE`, which leave the menu at the end
   of that frame (before hookA, #4956, such a run never loaded the slot and played a new game; its report said day 1,
   money 0).
+- **Riding and getting on** (shad2, #6013): `$GTASA_SCENE_WARP` puts the player in the scene's car as its driver
+  (WARP_CHAR_INTO_CAR) and holds it still, his controls taken; `$GTASA_SCENE_RIDE <m/s>` drives it straight ahead
+  instead, the camera following; `$GTASA_SCENE_MOUNT "enter leave"` tells him, that many frames after ready, to get on
+  the scene's car (TASK_ENTER_CAR_AS_DRIVER) and then off it (TASK_LEAVE_ANY_CAR). `$GTASA_SCENE_SHOT_EVERY` and
+  `$GTASA_SCENE_SHOT_COUNT` grab COUNT frames from `$GTASA_SCENE_SHOT_AT`, EVERY frames apart, into
+  `$GTASA_SCENE_SHOT_PATH` as a printf pattern (`f%03d.bmp`), "shot done" 30 frames after the last.
 - **A mission from a save** (#4956, hookA: the frame-rate agents' mission-level comparisons): `$GTASA_START_MISSION`,
   with `$GTASA_LOAD_SLOT`, starts a mission as its trigger in main.scm does, once the save is in play (its report made)
   and the trigger's own tests pass: `$ONMISSION` 0 and no mission script running, the player playing and

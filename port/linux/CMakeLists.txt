@@ -457,18 +457,20 @@ if(GL_BACKEND_FOUND OR METAL_FOUND)
   list(REMOVE_ITEM RQ_GLES2_SOURCES ${RQ_DIR}/es2/RQES2ShaderBuilder.cpp)
   list(APPEND RQ_GLES2_SOURCES ${RENDERER_DIR}/glue/rwmbr_gl.cpp)
   file(GLOB RQ_VULKAN_SOURCES ${RQ_DIR}/vulkan/*.cpp)
+  # rq/vulkan's GLSL translator (RQVKGLSL.cpp: the Vulkan GLSL, SPIRVKey, the std140 block) is every backend's but GL
+  # ES 2's (Vulkan, Metal, and the Windows exes' Direct3D ones, #6018): common code, outside the sets
+  list(REMOVE_ITEM RQ_VULKAN_SOURCES ${RQ_DIR}/vulkan/RQVKGLSL.cpp)
   list(APPEND RQ_VULKAN_SOURCES ${ROOT}/port/windows/renderer/vk_spirv_table.cpp)
   file(GLOB RENDERER_SOURCES ${RENDERER_DIR}/RWMBR/SDK/driver/mbr/*.cpp ${RQ_DIR}/*.cpp
-       ${RQ_DIR}/es2/RQES2ShaderBuilder.cpp ${RENDERER_DIR}/RWMBR/SDK/gl2toes2/*.cpp
+       ${RQ_DIR}/es2/RQES2ShaderBuilder.cpp ${RQ_DIR}/vulkan/RQVKGLSL.cpp ${RENDERER_DIR}/RWMBR/SDK/gl2toes2/*.cpp
        ${RENDERER_DIR}/RWMBR/SDK/world/pipe/p2/mbr/*.cpp ${RENDERER_DIR}/RWMBR/SDK/src/pipe/p2/mbr/*.cpp
        ${RENDERER_DIR}/RWMBR/SDK/plugin/skin2/mbr/*.cpp ${RENDERER_DIR}/RWMBR/SDK/plugin/matfx/mbr/*.cpp
        ${RENDERER_DIR}/glue/*.cpp)
   list(REMOVE_ITEM RENDERER_SOURCES ${RQ_DIR}/RQBackendTable.cpp ${RQ_DIR}/RQBackend.cpp ${RQ_GLES2_SOURCES})
   if(METAL_FOUND)
-    # macOS: Metal's set alone (rq/metal's Objective-C++, with rq/vulkan's GLSL translator), linked as it is: no
-    # symbol is renamed (RQBackend.h's RQ_SINGLE_BACKEND), so no objcopy is needed for Mach-O
+    # macOS: Metal's set alone (rq/metal's Objective-C++; rq/vulkan's GLSL translator is the common code's), linked as
+    # it is: no symbol is renamed (RQBackend.h's RQ_SINGLE_BACKEND), so no objcopy is needed for Mach-O
     file(GLOB RQ_METAL_SOURCES ${RQ_DIR}/metal/*.mm)
-    list(APPEND RQ_METAL_SOURCES ${RQ_DIR}/vulkan/RQVKGLSL.cpp)
     # (Metal's units are only built on a Mac, where nothing checks their warnings yet)
     set_source_files_properties(${RQ_METAL_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
     set_property(SOURCE ${RQ_DIR}/metal/RQMTLDevice.mm ${RQ_DIR}/metal/RQMTLShader.mm ${RQ_DIR}/metal/RQMTLState.mm

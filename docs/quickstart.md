@@ -184,7 +184,8 @@ and leave out `-DGTASA_PORT_ARCH` (i386 is the default).
   The build itself doesn't link GL (GLAD loads it, #5745).
 - The Vulkan renderer's shaders are a committed SPIR-V table (`port/windows/renderer/vk_spirv_table.cpp`), so no
   Vulkan SDK, glslc or shaderc is needed to build. Run `tools/vkspirv.py` only after changing the shader builders
-  (`nix-shell nix/ci-shell.nix --run 'python3 tools/vkspirv.py'`, [ide/README.md](../ide/README.md)).
+  (`nix-shell nix/ci-shell.nix --run 'python3 tools/vkspirv.py'`, [ide/README.md](../ide/README.md)), and
+  `tools/dxbc.py` after it for the Windows exes' Direct3D table (`dx_dxbc_table.cpp`, #6018).
 - 64-bit or 32-bit: x86-64 needs no 32-bit libraries or drivers, which distributions are dropping. i386 is the
   port's original target.
 - Run it: `build/linux64/gta_sa --data "/path/to/GTA San Andreas"` (or `build/linux/gta_sa` for i386).

@@ -64,7 +64,9 @@ bool RQHasBackend(const char *name);
 bool RQSelectBackend(const char *name);
 bool RQBackendWantsVulkanWindow();
 bool RQBackendWantsMetalWindow();
+bool RQBackendWantsNativeWindow();
 const char *RQSelectedBackend();
+const char *RQSelectedBackendLabel();
 #endif
 
 bool PortRenderBackendLinked(const char *name) {
@@ -81,6 +83,7 @@ bool PortRenderBackendSelect(const char *name) {
     return false;
   PortWindowUseVulkan(RQBackendWantsVulkanWindow());
   PortWindowUseMetal(RQBackendWantsMetalWindow());
+  PortWindowUseNative(RQBackendWantsNativeWindow());
   return true;
 #else
   return false;
@@ -433,9 +436,9 @@ RwBool System(RwInt32 request, void *out, void *inOut, RwInt32 in) {
   case rwDEVICESYSTEMGETSUBSYSTEMINFO:
 #if defined(GTASA_PORT_GLES2) && defined(_WIN32)
     // the device selection dialog's first list (osw.cpp): the renderer's API,
-    // as the third list names it, not "OpenGL" under Vulkan (#4686)
-    strcpy(((RwSubSystemInfo *)out)->name,
-           strcmp(RQSelectedBackend(), "vulkan") == 0 ? "Vulkan" : "OpenGL");
+    // as the third list names it, not "OpenGL" under Vulkan (#4686) or
+    // Direct3D (#6018)
+    strcpy(((RwSubSystemInfo *)out)->name, RQSelectedBackendLabel());
 #elif defined(GTASA_PORT_GLES2)
     strcpy(((RwSubSystemInfo *)out)->name, "SDL2 GL ES 2");
 #else
@@ -933,4 +936,8 @@ extern "C" void PortRenderScaleEndScene(void) {}
 // perf1: RWMBR's (bawines2.cpp); the null device's rasters have no pixels
 extern "C" RwBool PortRasterAlphaOpaque(RwRaster *) { return FALSE; }
 extern "C" void PortSetFaintAlphaPass(RwBool) {}
+// perf1 (#6005): RWMBR's (bawines2.cpp); the null device draws nothing
+extern "C" RwBool PortInstancingSupported(void) { return FALSE; }
+extern "C" void PortInstancesSet(const RwReal *, RwUInt32) {}
+extern "C" void PortInstancesClear(void) {}
 #endif

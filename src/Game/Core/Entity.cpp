@@ -899,10 +899,12 @@ void CEntity::Render() {
   // #5988: with PS2 Visuals, an atomic with the PS2's alpha test when
   // CRenderer::RenderWithPS2AlphaTest draws this entity; a building's, dummy's
   // or object's clump with its translucent atomics last
+  // perf1 (#6005), not PC's: a copy of a model its group's first draws as an
+  // instance (CRenderer::GroupInstances) leaves out its atomic
   if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
     if (CRenderer::IsDrawingPS2AlphaTest())
       CRenderer::RenderAtomicPS2Alpha((RpAtomic *)m_pRwObject);
-    else
+    else if (!CRenderer::IsInstanceDrawn())
       RpAtomicRender((RpAtomic *)m_pRwObject);
   } else if (GetIsTypeBuilding() || GetIsTypeDummy() || GetIsTypeObject())
     CRenderer::RenderClumpOpaqueFirst((RpClump *)m_pRwObject);

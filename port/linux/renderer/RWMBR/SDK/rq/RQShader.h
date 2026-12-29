@@ -55,6 +55,15 @@
   0x40000 // four-component texture coordinates (the shader divides by w)
 #define SHADERFLAG_WATER                                                       \
   0x80000 // the water's detail texture and alpha blend (WaterSpecs)
+// perf1 (#6005): WATER's bit, which nothing on PC sets (PC's CWaterLevel draws
+// through Im3D: no emu_SetWater, RQES2ShaderBuilder.cpp), as PS2BUILDING takes
+// GAMMA's: the object matrix from four per-instance attributes
+// (RQ_INSTANCE_LOCATION, InstanceMatrix0-3: its columns) in place of the
+// ObjMatrix uniform, for rqDrawIndexedInstanced (gl2toes2's instance sets,
+// ImplArrays.cpp). The normals turn by its 3x3, as by ObjMatrix's; the rest of
+// the shader is the set's without the bit, so a draw of one instance is the
+// same as the draw without it
+#define SHADERFLAG_INSTANCED SHADERFLAG_WATER
 #define SHADERFLAG_COLOR2                                                      \
   0x100000 // a second vertex colour, mixed in by ColorInterp
 #define SHADERFLAG_GLOBALCOLOR                                                 \

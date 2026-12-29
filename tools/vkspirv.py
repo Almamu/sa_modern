@@ -12,12 +12,12 @@ compiled here, keyed by the same hash of the source (SPIRVKey). The Windows exe 
 differs between distributions), and compile a source the table lacks with shaderc loaded at run time, if it's there.
 
 The flag sets are reachable()'s (#4728): every set the port's renderer can ask for, derived from what sets each flag
-(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 2,300 sets; and
-port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none is), widened by expand()
-along the flags that change with the scene (--merge adds a log's: $GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan
-build writes, or the Windows exe's vulkan/missing-shaders.txt). The post effects' four custom shaders and the swap's
-pass are always in. The 2,857 modules (16 MiB) are packed by pack(), an LZ77 over whole words that RQVKDevice.cpp
-unpacks at the first lookup, into about 0.75 MiB.
+(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 2,700 sets (436 of them
+instanced: instanced()); and port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none
+is), widened by expand() along the flags that change with the scene (--merge adds a log's:
+$GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan build writes, or the Windows exe's vulkan/missing-shaders.txt). The
+post effects' four custom shaders and the swap's pass are always in. The 3,517 modules (20 MiB) are packed by pack(),
+an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 0.95 MiB.
 
 How: port/windows/tools/spirv-sources.cpp, built with the host's C++ compiler ($GTASA_HOST_CXX, else host_compilers()'s)
 together with RQES2ShaderBuilder.cpp and RQVKGLSL.cpp, writes each set's sources; the host's glslc (shaderc's:
@@ -78,9 +78,18 @@ PCSPECULAR = 0x20000000
 PCMATERIALCOLOR = 0x40000000
 COLORMATERIALAMBIENT = 0x80000000
 PS2BUILDING = 0x4000000  # GAMMA's bit (RQShader.h's SHADERFLAG_PS2BUILDING)
+INSTANCED = 0x80000  # WATER's bit (RQShader.h's SHADERFLAG_INSTANCED, perf1's #6005)
 # flags no source reads (RQES2ShaderBuilder.cpp tests neither): they only say how the vertices come, so a set and the
 # set without them have the same two shaders
 NEUTRAL = GLOBALCOLOR | BYTENORMALS
+
+# the scene's flags (reachable()'s, instanced()'s): what a mesh of any pipeline is drawn with
+SCENE = TEXTURE | ALPHATEST | FOG | VERTEXCOLOR | PCMATERIALCOLOR | LIGHTING | COLORMATERIAL | COLORMATERIALAMBIENT | \
+    DIRLIGHTS
+# instanced()'s pipelines (perf1, #6005): the buildings' (pipes/CustomBuildingPipeline.cpp and
+# CustomBuildingDNPipeline.cpp: the default draw, the env map, PS2 Visuals' building colour with its UV transform or
+# none, and its env map pass) and the default atomic one's
+INSTANCED_PIPELINES = [0, PCENVMAP, PS2BUILDING, PS2BUILDING | TEXMATRIX, PCENVMAP | PCENVMAP2]
 
 # reachable()'s pipelines: the flags a draw's pipeline sets, whatever the scene's state
 PIPELINES = [
@@ -95,7 +104,7 @@ def reachable():
     sets each flag (#4728):
      - never set on PC: ALPHAMODULATE, ENVMAP, REFLECTION, RENDERSPHERE, COLOR2 (nothing calls their emu_ setters),
        BACKLIGHT (GetMobileEffectSetting() is 0), CAMERANORMALS (rwRASTERCAMERANORMALS is 0), ENHANCEDDETAIL,
-       DETAILTEXTURE and WATER (no setter), TEXCOORDFIXED (RwHackNoCompressedTexCoords stays 1: every texture
+       DETAILTEXTURE and WATER (no setter: its bit is INSTANCED's), TEXCOORDFIXED (RwHackNoCompressedTexCoords stays 1: every texture
        coordinate is a float) and TEXCOORDPROJECTED (every one has two components);
      - the pipeline's (PIPELINES): the bone weights, matfx's env maps and UV transform, the cars' specular light and env
        maps, the buildings' env map (PCENVMAP); and PS2 Visuals' car effect passes (both env map bits), always unlit and
@@ -104,6 +113,7 @@ def reachable():
        PCMATERIALCOLOR or not: _rxOpenGLRenderMeshPC sets it only unlit), or lit with the vertex colour, or with it as
        the emissive or the ambient term (COLORMATERIAL, COLORMATERIALAMBIENT), under 0 to 7 directional lights
        (ReevaluateLightingFlags; the game has pDirect and pExtraDirectionals[6]);
+     - INSTANCED (WATER's bit, perf1's #6005: instanced()'s), with the buildings' pipelines and the default one's;
      - NEUTRAL's flags left out (no source reads them)."""
     out = set()
     # PS2 Visuals' car effect passes (#5791, PCENVMAP | PCENVMAP2: RQShader.h's SHADERFLAG_PS2SHINE): drawn unlit and
@@ -130,7 +140,14 @@ def reachable():
                     for colour in (VERTEXCOLOR, COLORMATERIAL, COLORMATERIAL | COLORMATERIALAMBIENT):
                         for lights in range(DIRLIGHTMAX + 1):
                             out.add(base | LIGHTING | colour | (lights << DIRLIGHTSHIFT))
-    return out
+    return out | instanced(out)
+
+
+def instanced(sets):
+    """perf1 (#6005): the sets with SHADERFLAG_INSTANCED (its object matrix per instance: gl2toes2's instance sets,
+    ImplArrays.cpp) of those whose pipeline is a building's or the default one's (INSTANCED_PIPELINES). Only their
+    vertex shaders differ from the sets without it."""
+    return {flags | INSTANCED for flags in sets if flags & ~SCENE in INSTANCED_PIPELINES}
 
 
 def expand(flags):
@@ -438,11 +455,27 @@ def shown(path):
 def table(out=None, gl_include=None, quiet=False):
     """Writes the table (out, else port/windows/renderer/vk_spirv_table.cpp): (its path, a line saying what's in it),
     or (None, why there's none) when the host has no glslc or C++ compiler."""
+    sets, spirv = modules(gl_include)
+    if sets is None:
+        return None, spirv
+    out = out or TABLE
+    packed = write_table(out, spirv)
+    size = sum(len(data) for data in spirv.values())
+    summary = (f"{len(sets)} flag sets ({len(reachable())} reachable, {len(listed())} listed), {len(spirv)} SPIR-V "
+               f"modules ({size / 1024:.0f} KiB, {packed * 4 / 1024:.0f} KiB packed)")
+    if not quiet:
+        print(f"vkspirv.py: {summary} in {shown(out)}")
+    return out, summary
+
+
+def modules(gl_include=None):
+    """(the flag sets, {key: SPIR-V bytes}) of every source the table is made of, each <key>.vert or .frag of the
+    sources' folder; or (None, why there are none) when the host has no glslc or C++ compiler. tools/dxbc.py's
+    Direct3D table (#6018) is made from the same modules."""
     glslc = find_glslc()
     if not glslc:
         return None, "no glslc (shaderc's: $GTASA_GLSLC, the Vulkan SDK's, or nix-shell nix/ci-shell.nix)"
     os.makedirs(OUTPUT, exist_ok=True)
-    out = out or TABLE
     exe = generator(gl_include, OUTPUT)
     if not exe:
         return None, "no C++ compiler for the host that builds port/windows/tools/spirv-sources.cpp ($GTASA_HOST_CXX)"
@@ -466,13 +499,7 @@ def table(out=None, gl_include=None, quiet=False):
             name = failure.split(":", 1)[0]
             report.append(f"shader flags {', '.join(sorted(set(by_key.get(name, ['?']))))}: {failure}")
         sys.exit("vkspirv.py: shaders that don't compile:\n" + "\n".join(report))
-    packed = write_table(out, spirv)
-    size = sum(len(data) for data in spirv.values())
-    summary = (f"{len(sets)} flag sets ({len(reachable())} reachable, {len(listed())} listed), {len(spirv)} SPIR-V "
-               f"modules ({size / 1024:.0f} KiB, {packed * 4 / 1024:.0f} KiB packed)")
-    if not quiet:
-        print(f"vkspirv.py: {summary} in {shown(out)}")
-    return out, summary
+    return sets, spirv
 
 
 def main():

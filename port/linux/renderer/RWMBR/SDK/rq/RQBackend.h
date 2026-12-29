@@ -113,6 +113,12 @@ struct RQBackend {
                      // else for GL
   bool metalWindow;  // a window with a Metal layer (RQ_BACKEND_METAL_WINDOW:
                      // macOS's, rq/metal, #4680)
+  bool nativeWindow; // a plain window, which the backend presents to by its
+                     // own API (RQ_BACKEND_NATIVE_WINDOW: the Windows exes'
+                     // Direct3D 11 and 12, a DXGI swap chain on its HWND,
+                     // #6018): neither GL's nor Vulkan's
+  const char *label; // the API, as the player reads it (RQ_BACKEND_LABEL:
+                     // "OpenGL", "Vulkan", "Metal", "Direct3D 11"...)
   RQCommandFunction commands[RQC_MAX];
 #define RQBACKEND_ENTRY(field, ret, function, params, args) ret(*field) params;
   RQBACKEND_ENTRIES
@@ -139,3 +145,8 @@ bool RQBackendWantsVulkanWindow();
 // whether it draws on a window with a Metal layer (SDL_WINDOW_METAL,
 // SDL_Metal_CreateView: the macOS port's)
 bool RQBackendWantsMetalWindow();
+// whether it draws on a plain window by its own API (the Direct3D backends,
+// #6018: PortWindowUseNative, PortWindowNativeHandle)
+bool RQBackendWantsNativeWindow();
+// the selected backend's API as the player reads it (RQBackend's label)
+const char *RQSelectedBackendLabel();

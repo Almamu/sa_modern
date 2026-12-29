@@ -25,7 +25,7 @@ index 5fd3fed5a..d1a228d3f 100644
    return 1;
  }
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-index b2492b6bb..e46b917e0 100644
+index 5f60e1250..67f54e665 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 @@ -1,6 +1,9 @@
@@ -39,10 +39,10 @@ index b2492b6bb..e46b917e0 100644
                     void *indexOffset) {
    withShader->Select();
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-index 1b822001a..07aa88e4e 100644
+index fc8bde1df..9063510b3 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-@@ -174,6 +174,8 @@ struct RenderQueue {
+@@ -184,6 +184,8 @@ struct RenderQueue {
      Reserve(RQ_FREE_AFTER_APPLY);
    }
    void QueueCommand(RQCommand cmd) {
@@ -130,7 +130,7 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index 86dd843f0..61864cf4e 100644
+index 86dd843f0..e3da335af 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
 @@ -116,7 +116,10 @@
@@ -246,7 +246,7 @@ index 86dd843f0..61864cf4e 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -709,6 +786,725 @@ void CGame::Process() {
+@@ -709,6 +786,808 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -550,6 +550,24 @@ index 86dd843f0..61864cf4e 100644
 +          car->SetHeading(v[17] * 3.14159265f / 180.0f);
 +          car->m_colour1 = (uint8)v[18];
 +          car->m_colour2 = (uint8)v[19];
++          // $GTASA_SCENE_WARP: the player warped into the scene's car as its
++          // driver (WARP_CHAR_INTO_CAR), for a scene of him riding or driving
++          if (getenv("GTASA_SCENE_WARP")) {
++            static CRunningScript warp;
++            static UInt8 warpCode[16];
++            UInt16 op = COMMAND_WARP_CHAR_INTO_CAR;
++            Int32 args[2] = {CPools::GetPedRef(FindPlayerPed()),
++                             CPools::GetVehicleRef(car)};
++            warp.Init();
++            strcpy(warp.ScriptName, "scenewp");
++            memcpy(&warpCode[0], &op, 2);
++            warpCode[2] = ARGLIST_VALUE;
++            memcpy(&warpCode[3], &args[0], 4);
++            warpCode[7] = ARGLIST_VALUE;
++            memcpy(&warpCode[8], &args[1], 4);
++            warp.BaseAddressOfThisScript = warp.PCPointer = warpCode;
++            warp.ProcessOneCommand();
++          }
 +        }
 +      }
 +      CStreaming::LoadScene(cam);
@@ -631,11 +649,31 @@ index 86dd843f0..61864cf4e 100644
 +    // down to the frame it was grabbed at (#4791: grove-hud's radar was missing
 +    // in the slower builds and drawn in the faster ones)
 +    CHud::m_ItemToFlash = -1;
++    // $GTASA_SCENE_WARP: the player's controls taken (the bike braked and
++    // held, as a script's SET_PLAYER_CONTROL off does) and the car kept still
++    if ((getenv("GTASA_SCENE_WARP") || getenv("GTASA_SCENE_MOUNT")) && car &&
++        FindPlayerPed()->m_pMyVehicle == car &&
++        FindPlayerPed()->m_nPedFlags.bInVehicle) {
++      if (!getenv("GTASA_SCENE_RIDE"))
++        CPad::GetPad(0)->DisablePlayerControls |= DISABLE_CONTROLS_SCRIPT;
++      // $GTASA_SCENE_RIDE: the car driven straight ahead at that many m/s
++      // instead, the camera following it
++      const char *ride = getenv("GTASA_SCENE_RIDE");
++      float rideSpeed = ride ? (float)atof(ride) / 50.0f : 0.0f;
++      CVector fwd = car->GetMatrix().GetForward();
++      car->SetMoveSpeed(
++          CVector(fwd.x * rideSpeed, fwd.y * rideSpeed, car->m_vecMoveSpeed.z));
++      car->SetTurnSpeed(CVector(0.0f, 0.0f, 0.0f));
++    }
 +    // $GTASA_SCENE_MOVE "vx vy vz" (tools/bench): the camera and where it
 +    // looks moved at that many m/s of game time from applied (a fly-over),
 +    // the player with it so the world streams around it; the same path at
 +    // every frame rate
 +    CVector move(0.0f, 0.0f, 0.0f);
++    if (getenv("GTASA_SCENE_RIDE") && car &&
++        FindPlayerPed()->m_pMyVehicle == car)
++      move = CVector(car->GetPosition().x - v[14], car->GetPosition().y - v[15],
++                     0.0f);
 +    if (const char *moveText = getenv("GTASA_SCENE_MOVE")) {
 +      float mv[3] = {0, 0, 0};
 +      if (sscanf(moveText, "%f %f %f", &mv[0], &mv[1], &mv[2]) == 3) {
@@ -767,11 +805,56 @@ index 86dd843f0..61864cf4e 100644
 +    // the camera raster in the frame's order, so the same frame in every
 +    // build) into $GTASA_SCENE_SHOT_PATH, and "shot done" in the ready file 30
 +    // frames later
++    // $GTASA_SCENE_MOUNT "enter leave": that many frames after ready, the
++    // player told to get on the scene's car (TASK_ENTER_CAR_AS_DRIVER) and
++    // then off it (TASK_LEAVE_ANY_CAR)
++    if (const char *mount = getenv("GTASA_SCENE_MOUNT")) {
++      int enterAt = -1, leaveAt = -1;
++      sscanf(mount, "%d %d", &enterAt, &leaveAt);
++      int at = readyAt >= 0 ? (int)CTimer::m_FrameCounter - readyAt : -1;
++      if (car && at >= 0 && (at == enterAt || at == leaveAt)) {
++        static CRunningScript task;
++        static UInt8 taskCode[24];
++        UInt16 op = at == enterAt ? COMMAND_TASK_ENTER_CAR_AS_DRIVER
++                                  : COMMAND_TASK_LEAVE_ANY_CAR;
++        Int32 args[3] = {CPools::GetPedRef(FindPlayerPed()),
++                         CPools::GetVehicleRef(car), -2};
++        int nargs = at == enterAt ? 3 : 1;
++        task.Init();
++        strcpy(task.ScriptName, "scenemt");
++        memcpy(&taskCode[0], &op, 2);
++        for (int a = 0; a < nargs; a++) {
++          taskCode[2 + a * 5] = ARGLIST_VALUE;
++          memcpy(&taskCode[3 + a * 5], &args[a], 4);
++        }
++        task.BaseAddressOfThisScript = task.PCPointer = taskCode;
++        task.ProcessOneCommand();
++        fprintf(stderr, "scene: %s at %d\n", at == enterAt ? "enter" : "leave",
++                at);
++      }
++    }
++    // $GTASA_SCENE_SHOT_EVERY / $GTASA_SCENE_SHOT_COUNT: COUNT frames from
++    // SHOT_AT, EVERY frames apart, into SHOT_PATH as a printf pattern (%03d)
 +    if (const char *shotAt = getenv("GTASA_SCENE_SHOT_AT")) {
 +      int at = readyAt >= 0 ? (int)CTimer::m_FrameCounter - readyAt : -1;
-+      if (at == atoi(shotAt) && getenv("GTASA_SCENE_SHOT_PATH"))
++      int every = getenv("GTASA_SCENE_SHOT_EVERY")
++                      ? atoi(getenv("GTASA_SCENE_SHOT_EVERY"))
++                      : 1;
++      int count = getenv("GTASA_SCENE_SHOT_COUNT")
++                      ? atoi(getenv("GTASA_SCENE_SHOT_COUNT"))
++                      : 1;
++      int first = atoi(shotAt), last = first + every * (count - 1);
++      if (getenv("GTASA_SCENE_SHOT_COUNT") && at >= first && at <= last &&
++          (at - first) % every == 0) {
++        char path[512];
++        snprintf(path, sizeof(path), getenv("GTASA_SCENE_SHOT_PATH"),
++                 (at - first) / every);
++        RwGrabScreen(Scene.camera, (RwChar *)path);
++      }
++      if (!getenv("GTASA_SCENE_SHOT_COUNT") && at == first &&
++          getenv("GTASA_SCENE_SHOT_PATH"))
 +        RwGrabScreen(Scene.camera, (RwChar *)getenv("GTASA_SCENE_SHOT_PATH"));
-+      if (at == atoi(shotAt) + 30) {
++      if (at == last + 30) {
 +        const char *ready = getenv("GTASA_SCENE_READY");
 +        FILE *file = ready ? fopen(ready, "w") : NULL;
 +        if (file) {
@@ -1261,7 +1344,7 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 8dfd50ff3..fabd82c4d 100644
+index 2e7492d85..55d350d83 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -472,6 +472,16 @@ char *InitUserDirectories() {
@@ -1281,9 +1364,9 @@ index 8dfd50ff3..fabd82c4d 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1490,7 +1500,13 @@ static RwInt32 RendererIndex(const char *name) {
- // renderer in the place of the saved one, which the dialog's OK saves as usual.
- // Any other value is no choice
+@@ -1493,7 +1503,13 @@ static RwInt32 RendererIndex(const char *name) {
+ // this start's renderer in the place of the saved one, which the dialog's OK
+ // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
 -  DWORD length = GetEnvironmentVariableA("GTASA_RENDERER", name, size);
 +  // scene hook: $GTASA_SCENE_RENDERER, the renderer for this run (d3d9, opengl,
@@ -1296,7 +1379,7 @@ index 8dfd50ff3..fabd82c4d 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2140,6 +2156,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2159,6 +2175,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1306,7 +1389,7 @@ index 8dfd50ff3..fabd82c4d 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4690,6 +4709,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4709,6 +4728,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
@@ -1327,7 +1410,7 @@ index 8dfd50ff3..fabd82c4d 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 4344aa517..a341d4511 100644
+index 4161172e7..50c1f5484 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
 @@ -325,6 +325,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,

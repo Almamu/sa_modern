@@ -67,6 +67,13 @@ MTLRQVertexBuffer *attributeBuffers[VAT_MAX];
 // the client-side vertices' copy in this frame's ring
 unsigned cpuCopySerial = ~0u, cpuCopyFrame = ~0u;
 MTLSlice cpuCopy;
+// perf1 (#6005): the instance data (rqInstanceData): its matrices, kept here
+// (the queue's bytes are released after the command), and their copy in this
+// frame's ring, made at the first draw that reads them
+std::vector<float> instanceMatrices;
+unsigned int instanceCount;
+MTLSlice instanceSlice;
+unsigned instanceSliceFrame = ~0u;
 
 // GL's glVertexAttribPointer formats as Metal's vertex formats
 MTLVertexFormat AttributeFormat(const RQVertexAttributeDescription &attr,
@@ -177,6 +184,19 @@ id<MTLRenderCommandEncoder> BindForDraw() {
       offsets[i] = slice.offset;
     }
   }
+  // perf1 (#6005): an instanced shader's matrices (MTL_INSTANCE_BUFFER, a step
+  // an instance: RQMTLState.mm's MakePipeline)
+  const bool instanced = (shader->attributeMask >> RQ_INSTANCE_LOCATION) != 0;
+  if (instanced) {
+    if (!instanceCount)
+      return nil;
+    if (instanceSliceFrame != mtl::FrameSerial() || !instanceSlice.buffer) {
+      instanceSlice = mtl::Allocate(instanceCount * RQ_INSTANCE_STRIDE, 16);
+      memcpy(instanceSlice.mapped, MTLData(instanceMatrices),
+             instanceCount * RQ_INSTANCE_STRIDE);
+      instanceSliceFrame = mtl::FrameSerial();
+    }
+  }
   id<MTLRenderCommandEncoder> encoder = mtl::Render();
   if (!mtl::PrepareDraw(shader, encoder, strides, formats, constant))
     return nil;
@@ -184,6 +204,10 @@ id<MTLRenderCommandEncoder> BindForDraw() {
     if (buffers[i])
       [encoder setVertexBuffer:buffers[i] offset:offsets[i] atIndex:i];
   }
+  if (instanced)
+    [encoder setVertexBuffer:instanceSlice.buffer
+                      offset:instanceSlice.offset
+                     atIndex:MTL_INSTANCE_BUFFER];
   return encoder;
 }
 
@@ -390,7 +414,11 @@ void RQ_Command_rqSetVertexDescription(char *&qData) {
   activeDesc = desc;
 }
 
-void RQ_Command_rqDrawIndexed(char *&qData) {
+namespace {
+
+// rqDrawIndexed's draw, at instances matrices of the instance data
+// (rqDrawIndexedInstanced's), or none (rqDrawIndexed's: 0)
+void DrawIndexed(char *&qData, unsigned int instances) {
   RQDrawMode mode = (RQDrawMode)RQ_PopFromQueue<unsigned int>(qData);
   unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
   u_native off = (u_native)RQ_PopFromQueue<char *>(qData);
@@ -441,12 +469,46 @@ void RQ_Command_rqDrawIndexed(char *&qData) {
   if (!encoder)
     return;
   MTLPrimitiveType primitive = PrimitiveFromRQ(mode);
-  [encoder drawIndexedPrimitives:primitive
-                      indexCount:drawCount
-                       indexType:type
-                     indexBuffer:slice.buffer ? slice.buffer : indexBuffer
-               indexBufferOffset:slice.buffer ? slice.offset : off
-                   instanceCount:mode == RDM_Quads ? (count + 3) / 4 : 1];
+  if (!instances) {
+    [encoder drawIndexedPrimitives:primitive
+                        indexCount:drawCount
+                         indexType:type
+                       indexBuffer:slice.buffer ? slice.buffer : indexBuffer
+                 indexBufferOffset:slice.buffer ? slice.offset : off
+                     instanceCount:mode == RDM_Quads ? (count + 3) / 4 : 1];
+    return;
+  }
+  // perf1 (#6005): each of the quads, as the instances above, drawn at every
+  // matrix
+  const unsigned int draws = mode == RDM_Quads ? (count + 3) / 4 : 1;
+  for (unsigned int i = 0; i < draws; i++)
+    [encoder drawIndexedPrimitives:primitive
+                        indexCount:drawCount
+                         indexType:type
+                       indexBuffer:slice.buffer ? slice.buffer : indexBuffer
+                 indexBufferOffset:slice.buffer ? slice.offset : off
+                     instanceCount:instances];
+}
+
+} // namespace
+
+void RQ_Command_rqDrawIndexed(char *&qData) { DrawIndexed(qData, 0); }
+
+// perf1 (#6005): the instance data, for the instanced draws after it
+void RQ_Command_rqInstanceData(char *&qData) {
+  unsigned int count = RQ_PopFromQueue<unsigned int>(qData);
+  const float *matrices =
+      (const float *)RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
+  instanceMatrices.assign(matrices, matrices + count * 16);
+  instanceCount = count;
+  instanceSliceFrame = ~0u;
+}
+
+// perf1 (#6005): rqDrawIndexed's draw at each of the instance data's matrices
+// (a SHADERFLAG_INSTANCED shader's)
+void RQ_Command_rqDrawIndexedInstanced(char *&qData) {
+  // with no instance data, BindForDraw draws nothing
+  DrawIndexed(qData, instanceCount);
 }
 
 void RQ_Command_rqDrawNonIndexed(char *&qData) {

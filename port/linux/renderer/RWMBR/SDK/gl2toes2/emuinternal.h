@@ -114,6 +114,21 @@ void emu_PS2ResetShinePass();
 void emu_PS2SetBuilding(const float *ambient, const float *matColour,
                         float limit);
 void emu_PS2ResetBuilding();
+// perf1 (#6005): instance sets (ImplArrays.cpp). From emu_InstancesSet to
+// emu_InstancesClear, each stored array's draw is drawn once at each of count
+// object matrices (RQMatrix's 16 floats each, which stay the caller's until
+// the clear), in one instanced draw where it has indices, in place of the
+// object matrix's; none without the render queue's RQC_Instancing
+// (emu_InstancesSupported) or with more than RQ_INSTANCE_MAX
+bool emu_InstancesSupported();
+void emu_InstancesSet(const float *matrices, unsigned int count);
+void emu_InstancesClear();
+// $GTASA_PORT_INSTANCE_TEST's (ImplArrays.cpp): until the disarm, each stored
+// array's draw is drawn as one instance at its object matrix (1), or two
+// where allowTwo and it doesn't blend (2); 0 when the variable isn't set
+int emu_InstanceTestMode();
+void emu_InstanceTestArm(GLboolean allowTwo);
+void emu_InstanceTestDisarm();
 void emu_PCSetSpecular(const float *directionToLight, const float *color,
                        float lightAmbient, float lightDiffuse, float power);
 void emu_PCResetSpecular();

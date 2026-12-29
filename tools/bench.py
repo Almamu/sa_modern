@@ -6,6 +6,10 @@ settings, several runs of each, the median frame time and its spread.
         [--renderer vulkan|gles2] [--size 2560x1440] [--settings user|default|<sa.ini>] [--set Key=Value ...]
         [--secs 20] [--perf] [--shot] [--label NAME]
     python3 tools/bench.py report <dir> [<dir> ...]     # the tables of runs made before (a before and an after)
+
+A small change is best measured with the two builds in turn, one run a scene each, into their own folders
+(`--runs 1 --first-run N` for round N, A then B, several rounds): the machine drifts by a few percent over hours, and
+runs made hours apart showed it as a gain or a loss.
     python3 tools/bench.py scenes                       # the scenes and their GTASA_SCENE specs
     python3 tools/bench.py menu --bin <gta_sa> --out <dir> [--refresh 240]   # the menus' frame rate (any build)
     python3 tools/bench.py shots --bin <hooked gta_sa> --out <dir>           # each scene's frame at a fixed state
@@ -331,7 +335,7 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
             if not result["ok"]:
                 result["error"] = "no shot"
             return result
-        busy, state, started, last_check, perf = [], "", False, 0, None
+        busy, state, started, last_check, perf, running = [], "", False, 0, None, []
         gpu = gpu_busy_files()
         while g.poll() is None and time.time() - t0 < args.timeout:
             state = open(ready).read() if os.path.exists(ready) else ""
@@ -351,6 +355,11 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
                 last_check = time.time()
                 if other_games():
                     result["collided"] = True
+                # the threads running machine-wide (other sandboxes' builds and games don't show in ps)
+                try:
+                    running.append(int(open("/proc/loadavg").read().split()[3].split("/")[0]))
+                except (OSError, ValueError, IndexError):
+                    pass
             if started:
                 for f in gpu:
                     try:
@@ -367,6 +376,11 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
             except subprocess.TimeoutExpired:
                 perf.kill()
         result["gpu_busy"] = busy
+        # this run's own threads are about 5 (the main thread, the render queue's, audio, the CD stream, sway):
+        # more than --max-load beyond that for most of the run is someone else's work
+        if running and statistics.median(running) > args.max_load + 6 and not wait_quiet.trial:
+            result["collided"] = True
+            result["running_median"] = statistics.median(running)
         if not state.startswith("bench done"):
             result["error"] = "no bench (ready file: %r)" % state.strip()
             return result
@@ -503,6 +517,10 @@ def shots(args):
     args.bin = os.path.abspath(args.bin)
     args.data = os.path.abspath(args.data)
     args.cold_cache, args.perf = True, False
+    # the streaming's per-frame budget is wall-clock time (StreamingBudgetMs): PC's one batch a frame instead, so the
+    # same models are in at the same frame
+    if not any(kv.startswith("StreamingBudgetMs=") for kv in args.set):
+        args.set.append("StreamingBudgetMs=0")
     os.makedirs(args.out, exist_ok=True)
     for name in (args.scenes.split(",") if args.scenes else list(SCENES)):
         run_dir = os.path.join(args.out, name)
@@ -629,7 +647,7 @@ def run(args):
                     keep_cache(args, os.path.join(args.out, "warm"))
                 cooldown(args)
     for name in scenes:
-        for i in range(args.start_run, args.start_run + args.runs):
+        for i in range(args.first_run, args.first_run + args.runs):
             run_dir = os.path.join(args.out, "%s-%d" % (name, i))
             # Windows: a run is never made again (a hung window is left on the PC's screen otherwise)
             for attempt in range(1 if args.trial or args.ssh else 4):
@@ -641,7 +659,8 @@ def run(args):
                 if r.get("busy"):
                     sys.exit("bench.py: %s" % r["error"])
                 if r["ok"] and others and not args.trial:
-                    print("  %s-%d: another game started during the run, again" % (name, i), flush=True)
+                    print("  %s-%d: another game or a build ran during the run (%s running threads), again" % (
+                        name, i, r.get("running_median", "-")), flush=True)
                     continue
                 if not r["ok"]:
                     print("  %s-%d: %s" % (name, i, r.get("error")), flush=True)
@@ -868,6 +887,8 @@ def main():
     r.add_argument("--out", required=True)
     r.add_argument("--scenes", default="")
     r.add_argument("--runs", type=int, default=3)
+    r.add_argument("--first-run", type=int, default=0,
+                   help="the first run's number: runs of two builds made in turn (A B A B) into their folders add up")
     r.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl"),
                    help="d3d9 and opengl: Windows (--ssh)")
     r.add_argument("--size", default="2560x1440")
@@ -883,7 +904,6 @@ def main():
     r.add_argument("--cold-cache", action="store_true", help="no shader cache kept between runs")
     r.add_argument("--warm", action="store_true", help="an unmeasured run first, to fill the shader caches")
     r.add_argument("--label", default="")
-    r.add_argument("--start-run", type=int, default=0, help="the first run's number (more runs added to --out)")
     r.add_argument("--cooldown", type=float, default=0, help="seconds between runs (a laptop's heat)")
     r.add_argument("--ssh", default="", help="USER@HOST: the runs on that Windows PC (the module's docstring)")
     r.add_argument("--ssh-key", default="", help="the ssh key for --ssh")

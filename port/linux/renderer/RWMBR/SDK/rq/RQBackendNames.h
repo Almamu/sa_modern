@@ -135,4 +135,7 @@
 #define RQ_Command_rqSceneBegin RQ_BACKEND_NAME(RQ_Command_rqSceneBegin)
 #define RQ_Command_rqSceneEnd RQ_BACKEND_NAME(RQ_Command_rqSceneEnd)
 #define RQ_Command_rqScreenshot RQ_BACKEND_NAME(RQ_Command_rqScreenshot)
+#define RQ_Command_rqInstanceData RQ_BACKEND_NAME(RQ_Command_rqInstanceData)
+#define RQ_Command_rqDrawIndexedInstanced                                      \
+  RQ_BACKEND_NAME(RQ_Command_rqDrawIndexedInstanced)
 #endif

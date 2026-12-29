@@ -77,6 +77,16 @@ bool RQBackendWantsMetalWindow() {
   return rqBackend.metalWindow;
 }
 
+bool RQBackendWantsNativeWindow() {
+  Need();
+  return rqBackend.nativeWindow;
+}
+
+const char *RQSelectedBackendLabel() {
+  Need();
+  return rqBackend.label ? rqBackend.label : "?";
+}
+
 const char *RQSelectedBackend() {
   Need();
   return selected->name;

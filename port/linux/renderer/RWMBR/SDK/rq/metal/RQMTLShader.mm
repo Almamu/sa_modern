@@ -198,6 +198,25 @@ std::vector<unsigned> ReachableFlags() {
       }
     }
   }
+  // perf1 (#6005): vkspirv.py's instanced(): SHADERFLAG_INSTANCED with the
+  // buildings' pipelines and the default one's, after the rest
+  static const unsigned scene =
+      SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST | SHADERFLAG_FOG |
+      SHADERFLAG_VERTEXCOLOR | SHADERFLAG_PCMATERIALCOLOR |
+      SHADERFLAG_LIGHTING | SHADERFLAG_COLORMATERIAL |
+      SHADERFLAG_COLORMATERIALAMBIENT | SHADERFLAG_DIRLIGHTS;
+  static const unsigned instanced[] = {
+      0, SHADERFLAG_PCENVMAP, SHADERFLAG_PS2BUILDING,
+      SHADERFLAG_PS2BUILDING | SHADERFLAG_TEXMATRIX, SHADERFLAG_PS2SHINE};
+  const size_t plain = out.size();
+  for (size_t i = 0; i < plain; i++) {
+    for (unsigned p = 0; p < sizeof(instanced) / sizeof(instanced[0]); p++) {
+      if ((out[i] & ~scene) == instanced[p]) {
+        out.push_back(out[i] | SHADERFLAG_INSTANCED);
+        break;
+      }
+    }
+  }
   return out;
 }
 
