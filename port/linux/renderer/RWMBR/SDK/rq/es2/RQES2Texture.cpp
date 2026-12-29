@@ -675,7 +675,8 @@ static OSArray<ES2RenderTarget *> liveTargets;
 // the target's texture's storage (bound) at its size, 16 or 8 bits a channel
 static void TargetTextureStorage(ES2RenderTarget *target, unsigned int width,
                                  unsigned int height) {
-  if (targetsHighPrecision) {
+  // #6025: the shadow map's data target stays RGBA8 (RQRenderTarget.h)
+  if (targetsHighPrecision && target->GetColorType() != TCT_RGBA_8888_DATA) {
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16_EXT, width, height, 0, GL_RGBA,
                  GL_UNSIGNED_SHORT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A,

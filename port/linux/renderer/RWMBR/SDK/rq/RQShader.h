@@ -29,6 +29,19 @@
 #define SHADERFLAG_FOG 0x400 // distance fog (emu_DistanceFogSetEnabled)
 #define SHADERFLAG_ENHANCEDDETAIL                                              \
   0x800 // sharper texture sampling (emu_TexturingSetEnhancedDetail)
+// #6025 (Shadow Quality High): ENHANCEDDETAIL's bit, which nothing on PC sets
+// (emu_TexturingSetEnhancedDetail does nothing, EmuTextureUsage.cpp; WATER's,
+// the other one nothing set, is INSTANCED's since #6005): a draw that receives
+// the shadow map (gl2toes2's emu_ShadowMapSetReceive: an atomic's or a world
+// sector's mesh, never Im2D or Im3D). The vertex stage takes the world
+// position (moved along the normal, ShadowParams.y) into the map's space
+// (ShadowMatrix); the pixel stage compares it with the map (texture unit 2,
+// ShadowMap) in a bilinear PCF (2x2 near, 1 far; at Very High, ShadowCascade,
+// a soft PCF over its two cascades) and darkens the colour before
+// the fog by ShadowParams.x, less on a surface facing away from the light
+// (ShadowLight) or a pre-lit colour that's already dark, and not at all near
+// the map's edge
+#define SHADERFLAG_SHADOWMAP SHADERFLAG_ENHANCEDDETAIL
 #define SHADERFLAG_BACKLIGHT                                                   \
   0x1000 // a back light opposite the first directional light
          // (emu_LightingSetBackLight)
@@ -49,6 +62,15 @@
 #define SHADERFLAG_DETAILTEXTURE                                               \
   0x10000 // a detail texture in the environment map's slot
           // (emu_TextureSetDetailTexture)
+// #6025 (Shadow Quality High): DETAILTEXTURE's bit, which nothing on PC sets
+// (emu_TextureSetDetailTexture does nothing, EmuTextureUsage.cpp), as
+// PS2BUILDING takes GAMMA's: the shadow map's caster pass (gl2toes2's
+// emu_ShadowMapSetCasters). The vertex stage is the draw's own (the object
+// matrix, the bones, the instance matrix); the pixel stage writes the light
+// space depth packed into the colour's three channels (alpha 1), after the
+// alpha test of the texture's alpha where the draw has one. No lighting, env
+// map, colour or fog
+#define SHADERFLAG_SHADOWCASTER SHADERFLAG_DETAILTEXTURE
 #define SHADERFLAG_TEXCOORDFIXED                                               \
   0x20000 // fixed-point texture coordinates (the shader divides by 512)
 #define SHADERFLAG_TEXCOORDPROJECTED                                           \
@@ -157,6 +179,15 @@ enum RQShaderVectorConstantID {
   SCV_DirLight7Direction,
   SCV_PCMaterialColor,
   SCV_AlphaTestRef,
+  // #6025: SHADERFLAG_SHADOWMAP's: the darkness, the normal offset, the map's
+  // size in texels and the depth bias; the direction to the light (xyz) and
+  // the scene's lit level (w: 1 by day, less at night and indoors)
+  SCV_ShadowParams,
+  SCV_ShadowLight,
+  // Shadow Quality Very High's near cascade (#6025): how many times finer it
+  // is than the far one (0: none, High's), where its corner is in the far
+  // one's coordinates, and its depth bias
+  SCV_ShadowCascade,
   SCV_MAX,
 };
 
@@ -165,6 +196,7 @@ enum RQShaderMatrixConstantID {
   SCM_ViewMatrix,
   SCM_ObjectMatrix,
   SCM_NormalMatrix,
+  SCM_ShadowMatrix, // #6025: world space to the shadow map's clip space
   SCM_MAX,
 };
 

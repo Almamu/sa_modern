@@ -1391,6 +1391,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         case SHADOW_QUALITY_MEDIUM_LOW:
           pExtraString = TheText.Get("FED_FML");
           break;
+        case SHADOW_QUALITY_HIGH: // Visual FX Quality's "High"
+          pExtraString = TheText.Get("FED_FXH");
+          break;
+        case SHADOW_QUALITY_VERY_HIGH: // and its "Very High"
+          pExtraString = TheText.Get("FED_FXV");
+          break;
         default:
           pExtraString = TheText.Get("FED_FXM");
           break;

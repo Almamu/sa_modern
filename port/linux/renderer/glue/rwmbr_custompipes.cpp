@@ -182,6 +182,15 @@ void PortPipeDrawMesh(RwResEntry *repEntry, RwInt32 mesh, RwUInt32 flags) {
   _rxOpenGLRenderMeshPC(GetMesh(repEntry, mesh), flags, FALSE);
 }
 
+RwBool PortPipeDrawShadowCasters(RwResEntry *repEntry, RwUInt32 flags) {
+  if (!emu_ShadowMapCasting())
+    return FALSE;
+  RwInt32 numMeshes = PortPipeGetNumMeshes(repEntry);
+  for (RwInt32 mesh = 0; mesh < numMeshes; mesh++)
+    _rxOpenGLRenderMeshPC(GetMesh(repEntry, mesh), flags, FALSE);
+  return TRUE;
+}
+
 void PortPipeSetEnvMap(RwTexture *texture, RwBool fromTexCoords1,
                        const RwReal *u, const RwReal *v, const RwReal *w,
                        RwReal coefficient, RwReal diffuseWeight, RwReal blend) {

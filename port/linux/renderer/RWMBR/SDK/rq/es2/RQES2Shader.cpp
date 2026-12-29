@@ -246,11 +246,16 @@ void ES2Shader::InitializeAfterCompile() {
   slot = glGetUniformLocation(fullProgram, "EnvMap");
   if (slot != -1)
     glUniform1i(slot, 1);
+  // #6025: SHADERFLAG_SHADOWMAP's map, on unit 2
+  slot = glGetUniformLocation(fullProgram, "ShadowMap");
+  if (slot != -1)
+    glUniform1i(slot, 2);
 
   mBindings[SCM_ProjectionMatrix].Setup(fullProgram, "ProjMatrix");
   mBindings[SCM_ViewMatrix].Setup(fullProgram, "ViewMatrix");
   mBindings[SCM_ObjectMatrix].Setup(fullProgram, "ObjMatrix");
   mBindings[SCM_NormalMatrix].Setup(fullProgram, "NormalMatrix");
+  mBindings[SCM_ShadowMatrix].Setup(fullProgram, "ShadowMatrix"); // #6025
   vBindings[SCV_AmbientLightColor].Setup(fullProgram, "AmbientLightColor");
   vBindings[SCV_DirLightDiffuseColor].Setup(fullProgram,
                                             "DirLightDiffuseColor");
@@ -301,6 +306,10 @@ void ES2Shader::InitializeAfterCompile() {
   vBindings[SCV_DirLight7Direction].Setup(fullProgram, "DirLight7Direction");
   vBindings[SCV_PCMaterialColor].Setup(fullProgram, "PCMaterialColor");
   vBindings[SCV_AlphaTestRef].Setup(fullProgram, "AlphaTestRef");
+  // #6025: SHADERFLAG_SHADOWMAP's
+  vBindings[SCV_ShadowParams].Setup(fullProgram, "ShadowParams");
+  vBindings[SCV_ShadowLight].Setup(fullProgram, "ShadowLight");
+  vBindings[SCV_ShadowCascade].Setup(fullProgram, "ShadowCascade");
   bonesLocation = glGetUniformLocation(fullProgram, "Bones");
 }
 
