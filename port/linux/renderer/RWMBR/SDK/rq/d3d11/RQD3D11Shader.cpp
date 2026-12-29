@@ -73,10 +73,10 @@ const char *const vectorNames[SCV_MAX] = {"AmbientLightColor",
                                           "DirLight7Direction",
                                           "PCMaterialColor",
                                           "AlphaTestRef",
-                                          "ShadowParams", "ShadowLight"};
-const char *const matrixNames[SCM_MAX] = {"ProjMatrix", "ViewMatrix",
-                                          "ObjMatrix", "NormalMatrix",
-                                          "ShadowMatrix"};
+                                          "ShadowParams",
+                                          "ShadowLight"};
+const char *const matrixNames[SCM_MAX] = {
+    "ProjMatrix", "ViewMatrix", "ObjMatrix", "NormalMatrix", "ShadowMatrix"};
 
 // the shaders made, by their key: shared by every RQShader of the same
 // source. Never released: the backend's whole life
