@@ -27,6 +27,7 @@
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../dx/RQDXPacing.h"
 #include "RQD3D11.h"
 
 // defined in rq/RenderQueue.cpp
@@ -126,6 +127,11 @@ ID3D11RenderTargetView *swapTarget;
 UINT swapWidth, swapHeight;
 bool tearing;   // DXGI_FEATURE_PRESENT_ALLOW_TEARING
 bool flipModel; // FLIP_DISCARD (Windows 10), else FLIP_SEQUENTIAL
+UINT swapFlags; // the swap chain's flags, which ResizeBuffers takes again
+// Frame Pacing (#5588, ../dx/RQDXPacing.h) on the swap chain's frame-latency
+// object (FLIP_DISCARD's, with a frame queued at most), which the swap also
+// waits for before it draws into the swap chain's buffer
+dx::FramePacing pacing;
 HMODULE d3d11;
 BackSet back, scene;
 bool sceneActive;
@@ -396,9 +402,8 @@ void SizeSwapChain() {
     return;
   context->OMSetRenderTargets(0, nullptr, nullptr);
   D11Release(swapTarget);
-  if (FAILED(swapChain->ResizeBuffers(
-          0, width, height, DXGI_FORMAT_UNKNOWN,
-          tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0)))
+  if (FAILED(swapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN,
+                                      swapFlags)))
     return;
   ID3D11Texture2D *buffer = nullptr;
   if (SUCCEEDED(swapChain->GetBuffer(0, __uuidof(ID3D11Texture2D),
@@ -431,7 +436,11 @@ void Present() {
   frameNumber++;
   Resolve(back);
   UnbindResources();
-  if (swapTarget && back.colorView) {
+  // a buffer of the swap chain free to draw into (the frame-latency object,
+  // at most a second, or already: Frame Pacing's wait after the last
+  // present); none, and the frame isn't shown
+  bool present = pacing.BeforePass();
+  if (present && swapTarget && back.colorView) {
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     context->ClearRenderTargetView(swapTarget, black);
     bool fxaa;
@@ -457,19 +466,28 @@ void Present() {
   // the flip's vsync, and the mailbox the frame limit above the refresh asks
   // for: the flip model's interval 0 without tearing shows the newest frame
   // at each refresh (DWM's), with tearing (where DXGI allows it) as soon as
-  // it's done
-  UINT interval = PortRendererSwapVsync() ? 1 : 0;
-  UINT flags = 0;
-  if (!interval && tearing && !PortRendererSwapMailbox())
-    flags = DXGI_PRESENT_ALLOW_TEARING;
-  PortWaitNote("the GPU: IDXGISwapChain::Present");
-  HRESULT result = swapChain->Present(interval, flags);
-  PortWaitNote(NULL);
-  if (result == DXGI_ERROR_DEVICE_REMOVED || result == DXGI_ERROR_DEVICE_RESET)
-    PortLogError("renderer: Direct3D 11: the device was lost (0x%08lx, "
-                 "reason 0x%08lx)\n",
-                 (unsigned long)result,
-                 (unsigned long)device->GetDeviceRemovedReason());
+  // it's done; a paced swap below the refresh shows each frame for its whole
+  // number of refreshes (Frame Pacing, ../dx/RQDXPacing.h)
+  if (present) {
+    bool vsync = PortRendererSwapVsync();
+    UINT interval =
+        vsync ? pacing.Interval((void *)PortWindowNativeHandle()) : 0;
+    UINT flags = 0;
+    if (!vsync && tearing && !PortRendererSwapMailbox())
+      flags = DXGI_PRESENT_ALLOW_TEARING;
+    PortWaitNote("the GPU: IDXGISwapChain::Present");
+    HRESULT result = swapChain->Present(interval, flags);
+    PortWaitNote(NULL);
+    if (result == DXGI_ERROR_DEVICE_REMOVED ||
+        result == DXGI_ERROR_DEVICE_RESET)
+      PortLogError("renderer: Direct3D 11: the device was lost (0x%08lx, "
+                   "reason 0x%08lx)\n",
+                   (unsigned long)result,
+                   (unsigned long)device->GetDeviceRemovedReason());
+    present = SUCCEEDED(result);
+  }
+  // Frame Pacing (#5588): a paced swap waits until its frame is on screen
+  pacing.AfterPresent(present);
   // the flip model unbinds the swap chain's buffer
   TargetChanged();
   frameSerial++;
@@ -806,14 +824,18 @@ bool Open() {
   desc.Scaling = DXGI_SCALING_STRETCH;
   desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
   desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
-  desc.Flags = tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0;
+  // the frame-latency object: the swap waits for a free buffer, and Frame
+  // Pacing for each frame on screen (Windows 8.1's, as FLIP_DISCARD's 10)
+  swapFlags = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT |
+              (tearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0);
+  desc.Flags = swapFlags;
   result = factory->CreateSwapChainForHwnd(device, window, &desc, nullptr,
                                            nullptr, &swapChain);
   flipModel = SUCCEEDED(result);
   if (FAILED(result)) {
     // Windows 8's flip model
     desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
-    desc.Flags = 0;
+    desc.Flags = swapFlags = 0;
     tearing = false;
     result = factory->CreateSwapChainForHwnd(device, window, &desc, nullptr,
                                              nullptr, &swapChain);
@@ -823,6 +845,17 @@ bool Open() {
   // the window layer's: no alt-enter, no DXGI full screen
   factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER |
                                              DXGI_MWA_NO_WINDOW_CHANGES);
+  // a frame queued at most, and its object (Frame Pacing's)
+  HANDLE waitable = nullptr;
+  IDXGISwapChain2 *swapChain2 = nullptr;
+  if ((swapFlags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT) &&
+      SUCCEEDED(swapChain->QueryInterface(__uuidof(IDXGISwapChain2),
+                                          (void **)&swapChain2))) {
+    swapChain2->SetMaximumFrameLatency(1);
+    waitable = swapChain2->GetFrameLatencyWaitableObject();
+    swapChain2->Release();
+  }
+  pacing.Attach(waitable, "Direct3D 11");
   PortLogInfo("renderer: Direct3D 11, %s (feature level %u_%u)\n", name,
               (unsigned)featureLevel >> 12,
               ((unsigned)featureLevel >> 8) & 0xf);

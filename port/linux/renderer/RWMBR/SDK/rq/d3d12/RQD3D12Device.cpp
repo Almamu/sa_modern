@@ -24,6 +24,7 @@
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
+#include "../dx/RQDXPacing.h"
 #include "../vulkan/RQVKGLSL.h"
 #include "RQD3D12.h"
 
@@ -100,7 +101,8 @@ Heap heaps[HEAP_COUNT];
 
 IDXGISwapChain3 *swapChain;
 HANDLE latencyWaitable;
-bool tearing; // DXGI_FEATURE_PRESENT_ALLOW_TEARING
+dx::FramePacing pacing; // Frame Pacing (#5588) on latencyWaitable
+bool tearing;           // DXGI_FEATURE_PRESENT_ALLOW_TEARING
 UINT swapWidth, swapHeight;
 bool swapStale;
 ID3D12Resource *swapBuffers[SWAP_BUFFERS];
@@ -495,6 +497,9 @@ bool MakeSwapChain() {
     swapChain->SetMaximumFrameLatency(1);
     latencyWaitable = swapChain->GetFrameLatencyWaitableObject();
   }
+  // made or resized: Frame Pacing starts again (three timeouts turned it off
+  // until the next swap chain)
+  pacing.Attach(latencyWaitable, "Direct3D 12");
   for (UINT i = 0; i < SWAP_BUFFERS; i++) {
     if (!Check(swapChain->GetBuffer(i, __uuidof(ID3D12Resource),
                                     (void **)&swapBuffers[i]),
@@ -1422,30 +1427,20 @@ void Present() {
   ResolveBack();
   bool present = swapChain && swapBuffers[0];
   // a buffer of the swap chain free to draw to: the frame-latency object (the
-  // swap chain's FRAME_LATENCY_WAITABLE_OBJECT) waited for, at most a second.
-  // Without the wait the GPU's queue itself waited for the buffer, and as the
-  // window was being set up at the start (no buffer given back yet) it waited
-  // for good, and the render queue's thread with it on the frame's fence (the
-  // laptop's HD 630, two starts of three). Without a free buffer this frame
-  // isn't shown
+  // swap chain's FRAME_LATENCY_WAITABLE_OBJECT) waited for, at most a second
+  // (or already, by Frame Pacing's wait after the last present: ../dx's
+  // FramePacing). Without the wait the GPU's queue itself waited for the
+  // buffer, and as the window was being set up at the start (no buffer given
+  // back yet) it waited for good, and the render queue's thread with it on the
+  // frame's fence (the laptop's HD 630, two starts of three). Without a free
+  // buffer this frame isn't shown
   // The scene drawn so far goes to the GPU first: it was submitted only with
   // the swap's pass, after the wait, so the GPU drew nothing of this frame
   // until the frame before was on screen
   if (present && latencyWaitable)
     SubmitSoFar();
-  if (present && latencyWaitable) {
-    PortWaitNote("a swap chain buffer (the frame-latency object)");
-    DWORD waited = WaitForSingleObjectEx(latencyWaitable, 1000, FALSE);
-    PortWaitNote(nullptr);
-    if (waited != WAIT_OBJECT_0) {
-      present = false;
-      static bool said;
-      if (!said)
-        PortLogWarn("renderer: Direct3D 12: no swap chain buffer came free "
-                    "within a second: a frame isn't shown\n");
-      said = true;
-    }
-  }
+  if (present && !pacing.BeforePass())
+    present = false;
   if (present) {
     UINT index = swapChain->GetCurrentBackBufferIndex();
     D12Resource target;
@@ -1485,17 +1480,24 @@ void Present() {
     // vsync; else Vulkan's MAILBOX where the window is composed (a flip-model
     // present of interval 0 keeps the latest frame, and doesn't tear), else
     // IMMEDIATE's tearing where DXGI allows it (osw.cpp's swap flags)
+    // (osw.cpp's swap flags); a paced swap below the refresh shows each frame
+    // for its whole number of refreshes (Frame Pacing, ../dx/RQDXPacing.h)
     bool vsync = PortRendererSwapVsync();
     UINT flags = !vsync && !PortRendererSwapMailbox() && tearing
                      ? DXGI_PRESENT_ALLOW_TEARING
                      : 0;
-    HRESULT result = swapChain->Present(vsync ? 1 : 0, flags);
+    UINT interval = vsync ? pacing.Interval(PortWindowNativeHandle()) : 0;
+    HRESULT result = swapChain->Present(interval, flags);
     if (result == DXGI_ERROR_DEVICE_REMOVED ||
         result == DXGI_ERROR_DEVICE_RESET)
       Check(result, "IDXGISwapChain::Present");
-    else if (FAILED(result))
+    else if (FAILED(result)) {
       swapStale = true;
+      present = false;
+    }
   }
+  // Frame Pacing (#5588): a paced swap waits until its frame is on screen
+  pacing.AfterPresent(present);
   d12FrameSerial++;
   frameIndex = (frameIndex + 1) % FRAMES;
   // the game's next frame: Smooth Gradients' targets (#5614), and the back
