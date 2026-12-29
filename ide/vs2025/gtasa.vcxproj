@@ -1047,7 +1047,7 @@
     <CopyFileToFolders Include="..\..\build\windows-libs\ffmpeg-x64\bin\libwinpthread-1.dll" />
     <CopyFileToFolders Include="..\..\build\windows-libs\sdl2\bin\x64\SDL2.dll" />
   </ItemGroup>
-  <!-- the renderers (#4688): PC's D3D9 set (its units above, d3d9_), RWMBR's (rwmbr, rq_gles2, rq_vulkan, rq_d3d11: mbr_), and the
+  <!-- the renderers (#4688): PC's D3D9 set (its units above, d3d9_), RWMBR's (rwmbr, rq_gles2, rq_vulkan, rq_d3d11, rq_d3d12: mbr_), and the
        dispatcher of the names both define (port/windows/renderer, written by tools/windowsrender.py) -->
   <ItemGroup>
     <ClCompile Include="..\..\port\windows\renderer\render_sets.cpp">
@@ -1097,6 +1097,9 @@
     </ProjectReference>
     <ProjectReference Include="rq_d3d11.vcxproj">
       <Project>{93D57FB4-ED4B-5944-8FF0-713E6AB48CD4}</Project>
+    </ProjectReference>
+    <ProjectReference Include="rq_d3d12.vcxproj">
+      <Project>{494710DB-20D4-5D77-AD4D-E6F22B13758A}</Project>
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
