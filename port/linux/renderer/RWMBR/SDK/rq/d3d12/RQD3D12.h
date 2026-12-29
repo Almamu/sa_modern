@@ -121,6 +121,12 @@ void DestroyResource(D12Resource &resource); // deferred
 // in colour, depth and stencil (PC's D24S8)
 D12Resource *BackColor();
 D12Resource *BackDepth();
+// what the draws into the back buffer go to: the multisampled back buffer with
+// PC's Antialiasing (then unresolved), else BackColor; and BackColor brought
+// up to date with it, which whatever reads the back buffer calls first
+D12Resource *BackDraw();
+void BackDrawn(); // a draw or clear into it: its resolve is stale
+void ResolveBack();
 // the selected render target: NULL for the back buffer
 extern D12RenderTarget *currentTarget;
 D12Resource *TargetColor(D12RenderTarget *target);

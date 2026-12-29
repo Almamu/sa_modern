@@ -104,6 +104,10 @@ bool swapStale;
 ID3D12Resource *swapBuffers[SWAP_BUFFERS];
 
 D12Resource backColor, backDepth;
+// PC's Antialiasing: the multisampled back buffer the draws go to, and whether
+// it's been drawn to since its last resolve into backColor (MakeBackBuffer)
+D12Resource backMultisampled;
+bool backUnresolved;
 int frameNumber;
 
 // the swap's pass (rq/vulkan's): the back buffer drawn to the window's buffer,
@@ -113,6 +117,18 @@ int frameNumber;
 // ramp's texture and the samplers
 ID3D12PipelineState *presentPipeline;
 bool presentTried;
+// the port's FXAA (docs/linux-port.md#antialiasing): its pass, made the first
+// time it's on
+ID3D12PipelineState *presentFxaaPipeline;
+bool presentFxaaTried;
+// Smooth Gradients (#5614, ../../../../glue/smooth_glsl.h): the swap's pass
+// with the ramp read at 16 bits and the dither (without and with FXAA, made
+// when first wanted) and its table. The 16-bit targets are #6019's later step:
+// for now the dither alone, as rq/vulkan's on a device without them
+ID3D12PipelineState *presentSmoothPipelines[2];
+bool presentSmoothTried[2];
+D12Resource smoothImage;
+unsigned smoothSeen = ~0u;
 unsigned swapViews[SWAP_BUFFERS] = {~0u, ~0u, ~0u};
 D12Resource gammaImage;
 unsigned gammaSeen = ~0u;
@@ -216,53 +232,106 @@ bool MakeHeap(HeapKind kind, unsigned capacity) {
   return true;
 }
 
-// the back buffer's resources at the game's video mode, cleared to black, and
-// their views
+// the sample counts the back buffer's colour and depth can both have (a bit a
+// count: 1, 2, 4, 8), for the menu's Antialiasing (PortRendererSetSampleCounts)
+unsigned sampleCounts = 1;
+
+void FindSampleCounts() {
+  sampleCounts = 1;
+  for (UINT count = 2; count <= 8; count *= 2) {
+    bool both = true;
+    static const DXGI_FORMAT formats[2] = {DXGI_FORMAT_R8G8B8A8_UNORM,
+                                           DXGI_FORMAT_D24_UNORM_S8_UINT};
+    for (int i = 0; i < 2; i++) {
+      D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS levels = {};
+      levels.Format = formats[i];
+      levels.SampleCount = count;
+      both = both &&
+             SUCCEEDED(device->CheckFeatureSupport(
+                 D3D12_FEATURE_MULTISAMPLE_QUALITY_LEVELS, &levels,
+                 sizeof(levels))) &&
+             levels.NumQualityLevels > 0;
+    }
+    if (both)
+      sampleCounts |= count;
+  }
+  PortRendererSetSampleCounts(sampleCounts);
+}
+
+// the count of samples the back buffer takes: PC's Antialiasing's, or the
+// largest the device has below it
+unsigned WantedSamples() {
+  unsigned samples = PortRendererSamples();
+  while (samples > 1 && !(sampleCounts & samples))
+    samples >>= 1;
+  return samples ? samples : 1;
+}
+
+// a render target's colour or depth of that size and count of samples, with
+// its views, cleared
+bool MakeColour(D12Resource &image, unsigned width, unsigned height,
+                unsigned samples, bool view) {
+  D3D12_CLEAR_VALUE clear = {};
+  clear.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  clear.Color[3] = 1.0f;
+  if (!CreateTexture(image, width, height, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, samples, &clear))
+    return false;
+  image.rtv = AllocateDescriptor(HEAP_RTV);
+  device->CreateRenderTargetView(image.resource, nullptr,
+                                 CpuDescriptor(HEAP_RTV, image.rtv));
+  if (view) {
+    image.srv = AllocateDescriptor(HEAP_SRV);
+    device->CreateShaderResourceView(image.resource, nullptr,
+                                     CpuDescriptor(HEAP_SRV, image.srv));
+  }
+  static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+  Cmd()->ClearRenderTargetView(CpuDescriptor(HEAP_RTV, image.rtv), black, 0,
+                               nullptr);
+  return true;
+}
+
+// the back buffer's resources at the game's video mode and PC's Antialiasing,
+// cleared to black: with more than one sample the draws go to backMultisampled
+// (and a multisampled depth), and backColor is its resolve, made when
+// something reads it (ResolveBack: the swap, the camera's copies, a read of
+// its pixels), as D3D9's StretchRect resolves a multisampled surface
 void MakeBackBuffer() {
   unsigned width = OS_ScreenGetWidth(), height = OS_ScreenGetHeight();
   if (width == 0 || height == 0) {
     width = 640;
     height = 480;
   }
+  const unsigned samples = WantedSamples();
   if (backColor.resource && backColor.width == width &&
-      backColor.height == height)
+      backColor.height == height && backDepth.samples == samples)
     return;
   DestroyResource(backColor);
+  DestroyResource(backMultisampled);
   DestroyResource(backDepth);
-  D3D12_CLEAR_VALUE clear = {};
-  clear.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-  clear.Color[3] = 1.0f;
-  if (!CreateTexture(backColor, width, height, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
-                     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, 1, &clear))
+  backUnresolved = false;
+  if (!MakeColour(backColor, width, height, 1, true))
     return;
-  backColor.rtv = AllocateDescriptor(HEAP_RTV);
-  device->CreateRenderTargetView(backColor.resource, nullptr,
-                                 CpuDescriptor(HEAP_RTV, backColor.rtv));
-  backColor.srv = AllocateDescriptor(HEAP_SRV);
-  device->CreateShaderResourceView(backColor.resource, nullptr,
-                                   CpuDescriptor(HEAP_SRV, backColor.srv));
+  if (samples > 1 &&
+      !MakeColour(backMultisampled, width, height, samples, false))
+    return;
   D3D12_CLEAR_VALUE depthClear = {};
   depthClear.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
   depthClear.DepthStencil.Depth = 1.0f;
   if (!CreateTexture(backDepth, width, height, 1, DXGI_FORMAT_D24_UNORM_S8_UINT,
                      D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL |
                          D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE,
-                     1, &depthClear))
+                     samples, &depthClear))
     return;
-  backDepth.rtv = ~0u;
   backDepth.dsv = AllocateDescriptor(HEAP_DSV);
   device->CreateDepthStencilView(backDepth.resource, nullptr,
                                  CpuDescriptor(HEAP_DSV, backDepth.dsv));
-  // cleared, as rq/vulkan's back buffer is
-  Transition(backColor, D3D12_RESOURCE_STATE_RENDER_TARGET);
-  Transition(backDepth, D3D12_RESOURCE_STATE_DEPTH_WRITE);
-  FlushBarriers();
-  static const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-  Cmd()->ClearRenderTargetView(CpuDescriptor(HEAP_RTV, backColor.rtv), black, 0,
-                               nullptr);
   Cmd()->ClearDepthStencilView(
       CpuDescriptor(HEAP_DSV, backDepth.dsv),
       D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
+  if (samples > 1)
+    PortLogInfo("renderer: Direct3D 12: the back buffer has %u samples\n",
+                samples);
   TargetChanged();
 }
 
@@ -349,6 +418,82 @@ void MakePresentPipeline() {
                 "back buffer is copied to the window as it is\n");
 }
 
+// Smooth Gradients' 16-bit ramp (PortRendererGetGammaRamp16's 256x2 RGBA8)
+// into its texture when it has changed, made the first time
+void UpdateSmoothTable() {
+  if (!smoothImage.resource) {
+    if (!CreateTexture(smoothImage, 256, 2, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                       D3D12_RESOURCE_FLAG_NONE))
+      return;
+    smoothImage.srv = AllocateDescriptor(HEAP_SRV);
+    device->CreateShaderResourceView(smoothImage.resource, nullptr,
+                                     CpuDescriptor(HEAP_SRV, smoothImage.srv));
+  }
+  unsigned char texels[256 * 2 * 4];
+  unsigned version = PortRendererGetGammaRamp16(texels);
+  if (version == smoothSeen)
+    return;
+  smoothSeen = version;
+  D12Slice slice =
+      Allocate(sizeof(texels), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  memcpy(slice.mapped, texels, sizeof(texels));
+  D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+  dst.pResource = smoothImage.resource;
+  dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  src.pResource = slice.buffer;
+  src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  src.PlacedFootprint.Offset = slice.offset;
+  src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  src.PlacedFootprint.Footprint.Width = 256;
+  src.PlacedFootprint.Footprint.Height = 2;
+  src.PlacedFootprint.Footprint.Depth = 1;
+  src.PlacedFootprint.Footprint.RowPitch = 256 * 4;
+  Transition(smoothImage, D3D12_RESOURCE_STATE_COPY_DEST);
+  FlushBarriers();
+  Cmd()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+}
+
+// the swap's pass for the settings now: Smooth Gradients' and FXAA's where
+// they're on and can be made; smooth says whether it reads the 16-bit table
+ID3D12PipelineState *PresentPipeline(bool &fxaa, bool &smooth) {
+  fxaa = false;
+  smooth = false;
+  if (PortRendererSmoothGradients()) {
+    const int f = PortRendererFxaa() ? 1 : 0;
+    if (!presentSmoothTried[f]) {
+      presentSmoothTried[f] = true;
+      presentSmoothPipelines[f] = UtilityPipeline(
+          vk::presentVertex,
+          f ? vk::presentSmoothFxaaPixel : vk::presentSmoothPixel,
+          DXGI_FORMAT_R8G8B8A8_UNORM, 0xf);
+      if (!presentSmoothPipelines[f])
+        PortLogWarn("renderer: Direct3D 12: the smooth gradients pass can't "
+                    "be made: the 8-bit pass\n");
+    }
+    if (presentSmoothPipelines[f]) {
+      fxaa = f != 0;
+      smooth = true;
+      return presentSmoothPipelines[f];
+    }
+  }
+  if (PortRendererFxaa()) {
+    if (!presentFxaaTried) {
+      presentFxaaTried = true;
+      presentFxaaPipeline =
+          UtilityPipeline(vk::presentVertex, vk::presentFxaaPixel,
+                          DXGI_FORMAT_R8G8B8A8_UNORM, 0xf);
+      if (!presentFxaaPipeline)
+        PortLogWarn("renderer: Direct3D 12: the FXAA pass can't be made: no "
+                    "FXAA\n");
+    }
+    if (presentFxaaPipeline) {
+      fxaa = true;
+      return presentFxaaPipeline;
+    }
+  }
+  return presentPipeline;
+}
+
 unsigned MakeSampler(D3D12_FILTER filter) {
   D3D12_SAMPLER_DESC desc = {};
   desc.Filter = filter;
@@ -430,19 +575,28 @@ void DrawPresentPass(D12Resource &target, D3D12_CPU_DESCRIPTOR_HANDLE rtv,
   list->RSSetViewports(1, &viewport);
   list->RSSetScissorRects(1, &scissor);
   list->SetGraphicsRootSignature(rootSignature);
-  list->SetPipelineState(presentPipeline);
+  bool fxaa, smooth;
+  list->SetPipelineState(PresentPipeline(fxaa, smooth));
+  D12Resource &table = smooth ? smoothImage : gammaImage;
+  if (smooth) {
+    UpdateSmoothTable();
+    Transition(smoothImage, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    FlushBarriers();
+  }
   NearestSampler();
   bool same = (unsigned)width == backColor.width &&
               (unsigned)height == backColor.height;
   list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES,
                                        GpuDescriptor(HEAP_SRV, backColor.srv));
   list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES + 1,
-                                       GpuDescriptor(HEAP_SRV, gammaImage.srv));
+                                       GpuDescriptor(HEAP_SRV, table.srv));
   list->SetGraphicsRootDescriptorTable(ROOT_TEXTURES + 2,
-                                       GpuDescriptor(HEAP_SRV, gammaImage.srv));
+                                       GpuDescriptor(HEAP_SRV, table.srv));
   list->SetGraphicsRootDescriptorTable(
       ROOT_SAMPLERS,
-      GpuDescriptor(HEAP_SAMPLER, same ? nearestSampler : linearSampler));
+      // FXAA's taps are bilinear
+      GpuDescriptor(HEAP_SAMPLER,
+                    same && !fxaa ? nearestSampler : linearSampler));
   list->SetGraphicsRootDescriptorTable(
       ROOT_SAMPLERS + 1, GpuDescriptor(HEAP_SAMPLER, nearestSampler));
   list->SetGraphicsRootDescriptorTable(
@@ -596,6 +750,9 @@ bool Open() {
     return Fail("the root signature can't be made");
   if (!MakeSwapChain())
     return false;
+  FindSampleCounts();
+  PortRendererSetSmoothGradientsSupport(
+      false, "Direct3D 12's 16-bit targets aren't made yet (#6019)");
   MakeBackBuffer();
   TexturesInit();
   SubmitAndWait();
@@ -872,12 +1029,35 @@ void DestroyResource(D12Resource &resource) {
 
 D12Resource *BackColor() { return &backColor; }
 
+D12Resource *BackDraw() {
+  return backMultisampled.resource ? &backMultisampled : &backColor;
+}
+
+void BackDrawn() {
+  if (backMultisampled.resource)
+    backUnresolved = true;
+}
+
+void ResolveBack() {
+  if (!backMultisampled.resource || !backUnresolved)
+    return;
+  Transition(backMultisampled, D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+  Transition(backColor, D3D12_RESOURCE_STATE_RESOLVE_DEST);
+  FlushBarriers();
+  list->ResolveSubresource(backColor.resource, 0, backMultisampled.resource, 0,
+                           DXGI_FORMAT_R8G8B8A8_UNORM);
+  backUnresolved = false;
+  // drawn to again after this: the target bound again
+  TargetChanged();
+}
+
 void Screenshot() {
   Cmd();
   if (!presentTried)
     MakePresentPipeline();
   if (!presentPipeline || !backColor.resource)
     return;
+  ResolveBack();
   const unsigned width = backColor.width, height = backColor.height;
   D12Resource shot;
   D3D12_CLEAR_VALUE clear = {};
@@ -990,6 +1170,7 @@ void Present() {
     if (!MakeSwapChain())
       swapStale = true;
   }
+  ResolveBack();
   bool present = swapChain && swapBuffers[0];
   if (present) {
     UINT index = swapChain->GetCurrentBackBufferIndex();
@@ -1095,7 +1276,10 @@ void RQ_Command_rqReadPixels(char *&qData) {
   unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
   void *dst = RQ_PopFromQueue<void *>(qData);
   memset(dst, 0, (size_t)width * height * 4);
-  D12Resource *color = d12::TargetColor(d12::currentTarget);
+  if (!d12::currentTarget)
+    d12::ResolveBack();
+  D12Resource *color = d12::currentTarget ? d12::TargetColor(d12::currentTarget)
+                                          : d12::BackColor();
   if (color->resource)
     d12::ReadBack(*color, x, y, width, height, dst);
 }

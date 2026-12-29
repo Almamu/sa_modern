@@ -302,7 +302,7 @@ D12Texture::~D12Texture() {
 namespace d12 {
 
 D12Resource *TargetColor(D12RenderTarget *target) {
-  return target ? &target->Texture()->image : BackColor();
+  return target ? &target->Texture()->image : BackDraw();
 }
 
 D12Resource *TargetDepth(D12RenderTarget *target) {
@@ -378,6 +378,8 @@ void TexturesInit() {
 
 void BindTarget() {
   D12Resource *color = TargetColor(currentTarget);
+  if (!currentTarget)
+    BackDrawn();
   D12Resource *depth = TargetDepth(currentTarget);
   Transition(*color, D3D12_RESOURCE_STATE_RENDER_TARGET);
   if (depth)
@@ -768,6 +770,7 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
     d12::device->CreateRenderTargetView(
         image.resource, &view, d12::CpuDescriptor(d12::HEAP_RTV, image.rtv));
   }
+  d12::ResolveBack();
   D12Resource *back = d12::BackColor();
   const unsigned backWidth = back->width, backHeight = back->height;
   const unsigned dstWidth = image.width, dstHeight = image.height;
