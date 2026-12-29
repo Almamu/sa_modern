@@ -1144,17 +1144,19 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   alone (`PortPipeDrawShadowCasters`) and a see-through material casts nothing. `tools/vkspirv.py`'s `shadow_map()`
   adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped
   sampler) and an RGBA8 target with a depth. `$GTASA_PORT_SHADOWMAP=0` turns it off (High draws Medium then), a debug
-  aid only.
+  aid only. The receivers round each packed digit to a whole 255th: with Smooth Gradients the target is 16-bit, and
+  Mesa's GL ES samples it a little off (#6039's GL ES dark regions).
   - **Very High** (`ShadowQuality=4`) holds two cascades in one 8192x4096 raster: High's map on the left and a near one
     on the right, 4096x4096 over a 32 m box ahead of the camera (0.78 cm a texel). Each caster pass draws into its
     square: `PortShadowMapBeginCasters`' viewport arguments, so no backend needs a fourth texture unit. The boxes share
     the light's axes and depth, so the receiver gets the near map's coordinates from the far one's with one more
     uniform, `ShadowCascade` (the scale, the near box's corner and its depth bias; x is 0 at High, which keeps its
-    PCF). The receiver reads the 4x4 texels around the point in each cascade (16 reads) and weighs their comparisons
-    two ways: a bilinear comparison of the middle 2x2 (sharp) and a cubic B-spline over all 16 (soft, about three
-    texels wide). The blocked texels' mean depth gives the caster's height over the point, and the soft weighing takes
-    over as it rises (all of it at 6 m), so a contact shadow stays sharp. Both come from the same reads, so the edge is
-    one continuous falloff with no noise and no early outs. Each comparison gets a slope bias from the receiver's
+    PCF). The receiver reads the 3x3 texels around the point's nearest in each cascade (9 reads, as High's near
+    kernel) and weighs their comparisons two ways: a bilinear comparison of the 2x2 around the point (sharp) and a
+    quadratic B-spline over all 9 (soft, about three texels wide). The blocked texels' mean depth gives the caster's
+    height over the point, and the soft weighing takes over as it rises (all of it at 6 m), so a contact shadow stays
+    sharp. Both come from the same reads, so the edge is one continuous falloff with no noise and no early outs. Each
+    comparison gets a slope bias from the receiver's
     derivatives. The two cascades are mixed over a band at the near box's edge.
 
 ### Vulkan

@@ -31,10 +31,10 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   sampled near mip 0 there, so their alpha doesn't fade under the 128/255 test as it does on minified mips. No caster
   change was needed.
 - **The soft edges** (`RQES2ShaderBuilder.cpp`'s `BuildShadowSoftPixel`):
-  - **Reads:** each cascade reads the 4x4 texels around the point (16 reads).
-  - **Weights:** the comparisons are weighed two ways: a bilinear comparison of the middle 2x2 (sharp, High's look),
-    and a cubic B-spline over all 16 (soft: a smooth falloff about three texels wide, about 2.5 cm in the near
-    cascade).
+  - **Reads:** each cascade reads the 3x3 texels around the point's nearest (9 reads, as many as High's near kernel).
+  - **Weights:** the comparisons are weighed two ways: a bilinear comparison of the 2x2 around the point (sharp,
+    High's look), and a quadratic B-spline over all 9 (soft: a smooth falloff about three texels wide, about 2.5 cm in
+    the near cascade).
   - **Height:** the blocked texels' mean depth gives the caster's height over the point. The soft weighing takes over
     as it rises (all of it at 6 m), so a shadow is sharp where it touches its caster and softer further out.
   - **One falloff:** both weighings come from the same reads, so the edge is one continuous falloff. There's no noise,
@@ -42,8 +42,12 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   - **Slope bias:** each comparison gets one for its distance from the point, from the receiver's slope across the
     light (the derivatives' normal High already computes). Without it, wider kernels made acne on the road.
   - **Cascades:** the two are mixed over a band at the near box's edge (from 0.42 to 0.48 of its width).
-  - **Biases:** normal offset 2 cm, depth bias 6 cm near and 8 cm far (High's are 4 cm and 12 cm).
+  - **Biases:** normal offset 2 cm, depth bias 3 cm near and 8 cm far (High's are 4 cm and 12 cm).
   - **Precision:** every value in this block is highp.
+- **The user asked whether fewer reads would do.** A 4x4 block with a cubic B-spline (16 reads) came first. The 3x3
+  block with a quadratic B-spline looks the same in 4x crops (a lamp post's edge, a bridge's edge, the fronds near
+  CJ, the wires) and reads 9 texels, so it replaced it. The first bench round put the 16-read version 1.0 ms (grove)
+  and 2.2 ms (ls-downtown) over High.
 - **First version, replaced after the user's test:** a cheap PCSS. A 16-read blocker search (the 2x2 texels at the
   point and a 12-tap Vogel disk) was followed by 8 bilinear taps on a disk as wide as the caster's height, turned per
   pixel by a fixed screen noise, with early outs (no blocker lit, all blocked dark).
@@ -65,15 +69,22 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   branch), so the SPIR-V table packs to 3.0 MiB (was 2.0 MiB).
 
 **Found on the way:**
-- **GL ES:** with a 3 cm near depth bias, Mesa's GL ES (radeonsi) put the near cascade's ground in shadow beyond about
-  8 m from the camera, while Vulkan was clean. A single-tap check showed the GL map's ground a few centimetres closer to
-  the light than the receivers there, where Vulkan's matched. The cause wasn't found: the viewports were right (logged),
-  and so was the near map's content at 20 cm resolution. A 6 cm near bias covers it in every scene tried. If it shows
-  again somewhere, the next lead is the GL caster pass's vertex positions.
-- **GL ES, at High too:** at Grove Street at noon, Mesa's GL ES draws large straight-edged dark regions (the plaza's
-  right side, the road on the left) that Vulkan doesn't. High shows them as well, so this isn't Very High's, and
-  turning instancing off ($GTASA_PORT_INSTANCING=0) doesn't change them. Either the GL map has casters Vulkan's
-  hasn't, or the other way round (Vulkan skips a draw whose flags its SPIR-V table lacks). Not investigated further.
+- **GL ES, High too: large straight-edged dark regions** (Grove Street at noon: the plaza's right side and the road
+  on the left; also #6039's first GL ES evidence at High).
+  - The cause was Smooth Gradients' 16-bit targets. On Mesa's GL ES (radeonsi) the map's RGBA16 texture comes back from
+    the sampler a little off, as if through a half float. The depth's top base-255 digit alone is then off by up to
+    1/2000, which is 30 cm of depth, so whole regions of ground fell under their own depth. With SmoothGradients=0 the
+    regions went away.
+  - Vulkan's 16-bit targets read back exactly.
+  - Fix, at High and Very High alike: the receivers round each digit to a whole 255th before putting the depth back
+    together (`floor(255 * texel + 0.5)`). It's exact for any error under half a 255th, and costs three ALU operations
+    a read.
+  - The near cascade's GL ES trouble ("in shadow beyond about 8 m" with a 3 cm bias) was the same thing: with the
+    rounding, the near depth bias went back to 3 cm.
+- **Wires:** the overhead wires are thinner than a texel even in the near map (0.78 cm), so they rasterise into
+  dashes. Keeping them continuous would need a conservative dilation in the caster pass. That isn't cheap here: there
+  is no conservative rasterisation in the GL ES 2 path, and widening thin geometry in the vertex stage needs to know
+  which meshes are wires. So it's left as at High.
 
 **Numbers:** below (tools/bench.py, `--first-run`, High against Very High).
 

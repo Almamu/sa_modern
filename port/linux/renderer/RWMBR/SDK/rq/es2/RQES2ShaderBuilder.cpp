@@ -63,18 +63,20 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 // a palm leaf's slim parts and a wire stay a few texels wide), with a smaller
 // depth bias (ShadowCascade.w). A point takes the near one inside its box,
 // both mixed over a band at its edge, the far one beyond.
-// Each cascade reads the 4x4 texels around the point (16 reads) and weighs
-// their comparisons two ways: a bilinear comparison of the middle 2x2 (sharp,
-// High's look) and a cubic B-spline over all 16 (soft: a smooth falloff about
-// three texels wide, 2.5 cm in the near cascade). The blocked texels' mean
-// depth says how high the caster is over the point, and the soft weighing takes
-// over as it rises (SHADOW_SOFT_HEIGHT metres for all of it), so a shadow is
-// sharp where it touches its caster and softer further out, as the sun's is.
-// Both weighings come from the same reads, so the edge is one continuous
-// falloff: no blocker search that could disagree with the filter, no noise, no
-// early outs (the user's test of an earlier PCSS here found a second border
-// inside and outside the shadows, where its search's sparse disk and the filter
-// disagreed). Each comparison gets a slope bias for its distance from the point
+// Each cascade reads the 3x3 texels around the point's nearest (9 reads, as
+// High's near kernel) and weighs their comparisons two ways: a bilinear
+// comparison of the 2x2 around the point (sharp, High's look) and a quadratic
+// B-spline over all 9 (soft: a smooth falloff about three texels wide, 2.5 cm
+// in the near cascade). The blocked texels' mean depth says how high the
+// caster is over the point, and the soft weighing takes over as it rises
+// (SHADOW_SOFT_HEIGHT metres for all of it), so a shadow is sharp where it
+// touches its caster and softer further out, as the sun's is. Both weighings
+// come from the same reads, so the edge is one continuous falloff: no blocker
+// search that could disagree with the filter, no noise, no early outs (the
+// user's test of an earlier PCSS here found a second border inside and outside
+// the shadows, where its search's sparse disk and the filter disagreed; a 4x4
+// block with a cubic B-spline looked the same as this 3x3 one at 16 reads).
+// Each comparison gets a slope bias for its distance from the point
 static const float SHADOW_FAR_TEXEL = 128.0f / 4096.0f; // ShadowMap.cpp's
                                                         // MAP_HALF * 2 / size
 static const float SHADOW_DEPTH_RANGE = 600.0f;         // and MAP_DEPTH * 2
@@ -83,7 +85,8 @@ static const float SHADOW_SOFT_HEIGHT = 6.0f; // a caster's height over the
 
 // the depth at a texel of Very High's map (its centre, in the two squares'
 // texels)
-#define SHADOW_DEPTH_AT(t) "dot(texture2D(ShadowMap, (" t ") * sAt).xyz, sDec)"
+#define SHADOW_DEPTH_AT(t)                                                     \
+  "dot(floor(255.0 * texture2D(ShadowMap, (" t ") * sAt).xyz + 0.5), sDec)"
 
 static void BuildShadowSoftPixel() {
   // every value highp: a GL ES driver that runs mediump at 16 bits (Mesa's
@@ -117,41 +120,39 @@ static void BuildShadowSoftPixel() {
   PXL("z = Out_ShadowPos.z - ShadowCascade.w;");
   PXL("}");
   PXL("highp float zs = sSlope * texel;");
-  // the 4x4 block's first texel (its index), and the point's place between the
-  // middle two along each axis
+  // the nearest texel (its index), the 3x3 block's first, and the point's
+  // offset from the nearest texel's centre (-0.5 to 0.5) along each axis
   PXL("highp vec2 c = t - 0.5;");
-  PXL("highp vec2 f = c - floor(c);");
-  PXL("highp vec2 b = floor(c) - 1.0;");
-  // the cubic B-spline's weights of the four texels along each axis
-  PXL("highp vec2 g = 1.0 - f;");
-  PXL("highp vec4 wx = vec4(g.x * g.x * g.x, ((3.0 * f.x - 6.0) * f.x) * f.x "
-      "+ 4.0, ((-3.0 * f.x + 3.0) * f.x + 3.0) * f.x + 1.0, f.x * f.x * f.x) "
-      "/ 6.0;");
-  PXL("highp vec4 wy = vec4(g.y * g.y * g.y, ((3.0 * f.y - 6.0) * f.y) * f.y "
-      "+ 4.0, ((-3.0 * f.y + 3.0) * f.y + 3.0) * f.y + 1.0, f.y * f.y * f.y) "
-      "/ 6.0;");
-  PXL("highp vec4 bx = vec4(0.0, g.x, f.x, 0.0);");
-  PXL("highp vec4 by = vec4(0.0, g.y, f.y, 0.0);");
+  PXL("highp vec2 m = floor(c + 0.5);");
+  PXL("highp vec2 q = c - m;");
+  PXL("highp vec2 b = m - 1.0;");
+  // the quadratic B-spline's weights of the three texels along each axis, and
+  // the bilinear comparison's (the 2x2 around the point is in the block)
+  PXL("highp vec3 wx = vec3(0.5 * (0.5 - q.x) * (0.5 - q.x), 0.75 - q.x * q.x, "
+      "0.5 * (0.5 + q.x) * (0.5 + q.x));");
+  PXL("highp vec3 wy = vec3(0.5 * (0.5 - q.y) * (0.5 - q.y), 0.75 - q.y * q.y, "
+      "0.5 * (0.5 + q.y) * (0.5 + q.y));");
+  PXL("highp vec3 bx = vec3(max(-q.x, 0.0), 1.0 - abs(q.x), max(q.x, 0.0));");
+  PXL("highp vec3 by = vec3(max(-q.y, 0.0), 1.0 - abs(q.y), max(q.y, 0.0));");
   PXL("highp float soft = 0.0;");
   PXL("highp float sharp = 0.0;");
   PXL("highp float sum = 0.0;");
   PXL("highp float n = 0.0;");
-  static const char *const axis[4] = {"x", "y", "z", "w"};
-  for (int j = 0; j < 4; j++)
-    for (int i = 0; i < 4; i++) {
+  static const char *const axis[3] = {"x", "y", "z"};
+  for (int j = 0; j < 3; j++)
+    for (int i = 0; i < 3; i++) {
       PXL("{");
       PXL("highp float d = " SHADOW_DEPTH_AT("b + vec2(%d.5, %d.5)") ";", i, j);
       // the texel's distance from the point, a texel more for the map's own
       // rasterisation
-      PXL("highp float l = step(z - zs * (length(vec2(%d.0, %d.0) - f) + "
+      PXL("highp float l = step(z - zs * (length(vec2(%d.0, %d.0) - q) + "
           "1.0), d);",
           i - 1, j - 1);
+      PXL("highp float w = 1.0 - l;");
       PXL("soft += wx.%s * wy.%s * l;", axis[i], axis[j]);
-      if (i == 1 || i == 2)
-        if (j == 1 || j == 2)
-          PXL("sharp += bx.%s * by.%s * l;", axis[i], axis[j]);
-      PXL("sum += d * (1.0 - l);");
-      PXL("n += 1.0 - l;");
+      PXL("sharp += bx.%s * by.%s * l;", axis[i], axis[j]);
+      PXL("sum += d * w;");
+      PXL("n += w;");
       PXL("}");
     }
   // how high the casters are over the point, and so how soft the edge is
@@ -214,7 +215,12 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   // at the point, four reads
   PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
   PXL("highp float sInv = 1.0 / ShadowParams.z;");
-  PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
+  // the depth's three base-255 digits (BuildShadowCasterPixelSource) are
+  // read back as whole 255ths, rounded: a 16-bit target sampled through a
+  // half-float path (Smooth Gradients' targets on Mesa's GL ES) comes back a
+  // little off, and the top digit's error alone is up to 30 cm of depth (it
+  // put large straight-edged parts of Grove Street in shadow at High)
+  PXL("highp vec3 sDec = vec3(1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);");
   PXL("float sLit;");
   PXL("if (ShadowCascade.x > 0.0) {");
   BuildShadowSoftPixel();
@@ -229,8 +235,9 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   for (int j = 0; j < 3; j++) {
     PXL("vec3 sR%d;", j);
     for (int i = 0; i < 3; i++)
-      PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + vec2(%.1f, "
-          "%.1f)) * sInv).xyz, sDec));",
+      PXL("sR%d.%s = step(sZ, dot(floor(255.0 * texture2D(ShadowMap, (sB + "
+          "vec2(%.1f, "
+          "%.1f)) * sInv).xyz + 0.5), sDec));",
           j, axis[i], i + 0.5, j + 0.5);
     PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
   }
@@ -239,11 +246,15 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
-  PXL("vec4 sQ = vec4(step(sZ, dot(texture2D(ShadowMap, (sB + vec2(0.5, 0.5)) "
-      "* sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + vec2(1.5, "
-      "0.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + "
-      "vec2(0.5, 1.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, "
-      "(sB + vec2(1.5, 1.5)) * sInv).xyz, sDec)));");
+  PXL("vec4 sQ = vec4(step(sZ, dot(floor(255.0 * texture2D(ShadowMap, (sB + "
+      "vec2(0.5, 0.5)) "
+      "* sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
+      "texture2D(ShadowMap, (sB + vec2(1.5, "
+      "0.5)) * sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
+      "texture2D(ShadowMap, (sB + "
+      "vec2(0.5, 1.5)) * sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
+      "texture2D(ShadowMap, "
+      "(sB + vec2(1.5, 1.5)) * sInv).xyz + 0.5), sDec)));");
   PXL("vec2 sRow = mix(sQ.xz, sQ.yw, sF.x);");
   PXL("sLit = mix(sRow.x, sRow.y, sF.y);");
   PXL("}");

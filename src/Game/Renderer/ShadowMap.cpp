@@ -82,7 +82,7 @@ const float NEAR_HALF = 16.0f; // the near box's half width, metres
 const float NEAR_AHEAD = 0.5f; // how far ahead of the camera its centre is,
                                // of its half width (CJ is in it)
 const float NEAR_NORMAL_OFFSET = 0.02f; // Very High's normal offset, metres
-const float NEAR_DEPTH_BIAS = 0.06f;    // the near cascade's depth bias
+const float NEAR_DEPTH_BIAS = 0.03f;    // the near cascade's depth bias
 const float FAR_DEPTH_BIAS = 0.08f;     // and the far one's at Very High
 
 RwCamera *pCamera;
