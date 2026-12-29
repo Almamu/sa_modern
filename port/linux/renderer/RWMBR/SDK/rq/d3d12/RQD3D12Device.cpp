@@ -951,6 +951,26 @@ void Present() {
       swapStale = true;
   }
   bool present = swapChain && swapBuffers[0];
+  // a buffer of the swap chain free to draw to: the frame-latency object (the
+  // swap chain's FRAME_LATENCY_WAITABLE_OBJECT) waited for, at most a second.
+  // Without the wait the GPU's queue itself waited for the buffer, and as the
+  // window was being set up at the start (no buffer given back yet) it waited
+  // for good, and the render queue's thread with it on the frame's fence (the
+  // laptop's HD 630, two starts of three). Without a free buffer this frame
+  // isn't shown
+  if (present && latencyWaitable) {
+    PortWaitNote("a swap chain buffer (the frame-latency object)");
+    DWORD waited = WaitForSingleObjectEx(latencyWaitable, 1000, FALSE);
+    PortWaitNote(nullptr);
+    if (waited != WAIT_OBJECT_0) {
+      present = false;
+      static bool said;
+      if (!said)
+        PortLogWarn("renderer: Direct3D 12: no swap chain buffer came free "
+                    "within a second: a frame isn't shown\n");
+      said = true;
+    }
+  }
   if (present) {
     UINT index = swapChain->GetCurrentBackBufferIndex();
     D12Resource target;
