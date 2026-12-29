@@ -40,6 +40,7 @@ struct Renderer
 };
 const Renderer renderers[] = {
     {"d3d9", PortRenderSet_d3d9, NULL},
+    {"d3d11", PortRenderSet_mbr, "d3d11"},
     {"opengl", PortRenderSet_mbr, "gles2"},
     {"vulkan", PortRenderSet_mbr, "vulkan"},
 };

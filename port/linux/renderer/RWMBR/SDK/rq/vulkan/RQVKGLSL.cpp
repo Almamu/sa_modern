@@ -370,6 +370,45 @@ extern const char presentSmoothFxaaPixel[] =
     "vec2(textureSize(scene, 0))), gl_FragCoord.xy), 1.0);\n"
     "}\n";
 
+// the Direct3D backends' own draws (#6018, RQVKGLSL.h)
+extern const char clearVertex[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform ClearBlock { vec4 color; vec4 depth; "
+    "} block;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);\n"
+    "    gl_Position = vec4(p * 2.0 - 1.0, block.depth.x, 1.0);\n"
+    "}\n";
+extern const char clearPixel[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform ClearBlock { vec4 color; vec4 depth; "
+    "} block;\n"
+    "layout(location = 0) out vec4 color;\n"
+    "void main()\n"
+    "{\n"
+    "    color = block.color;\n"
+    "}\n";
+extern const char copyVertex[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform CopyBlock { vec4 position[4]; vec4 "
+    "uv[4]; } block;\n"
+    "layout(location = 0) out vec2 uv;\n"
+    "void main()\n"
+    "{\n"
+    "    gl_Position = block.position[gl_VertexIndex];\n"
+    "    uv = block.uv[gl_VertexIndex].xy;\n"
+    "}\n";
+extern const char copyPixel[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 1) uniform sampler2D scene;\n"
+    "layout(location = 0) in vec2 uv;\n"
+    "layout(location = 0) out vec4 color;\n"
+    "void main()\n"
+    "{\n"
+    "    color = texture(scene, uv);\n"
+    "}\n";
+
 // Render Scale's filter (#5816, ../../../../glue/scale_glsl.h): the scene back
 // buffer into the video mode's one, drawn with presentVertex; its block is the
 // scene's size over the output's (xy) and the scene's size in texels (zw)

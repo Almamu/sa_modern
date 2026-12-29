@@ -17,7 +17,7 @@ instanced: instanced(); half of them Shadow Quality High's receivers, #6025: sha
 port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none is), widened by expand()
 along the flags that change with the scene (--merge adds a log's: $GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan
 build writes, or the Windows exe's vulkan/missing-shaders.txt). The post effects' four custom shaders and the swap's
-pass are always in. The 7,035 modules (50 MiB) are packed by pack(),
+pass are always in. The 7,039 modules (50 MiB) are packed by pack(),
 an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 2 MiB.
 
 How: port/windows/tools/spirv-sources.cpp, built with the host's C++ compiler ($GTASA_HOST_CXX, else host_compilers()'s)

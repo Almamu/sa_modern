@@ -2,6 +2,7 @@
 #include "../../../../glue/renderer_glue.h"
 #include "../../gl2toes2/emuinternal.h"
 #include "../../os/mbr/ostypes.h"
+#include "../../rq/RQBackend.h"
 #include "../../rq/RQRenderTarget.h"
 #include "../../rq/RQTexture.h"
 #include "../../rq/RenderQueue.h"
@@ -239,7 +240,9 @@ extern "C" RwBool PortShadowMapSupported(void) {
     const char *setting = getenv("GTASA_PORT_SHADOWMAP");
     off = setting && atoi(setting) == 0 ? 1 : 0;
   }
-  return !off && renderQueue ? TRUE : FALSE;
+  // the Direct3D backends (#6018, #6027) have unit 2 and the tables' sets, but
+  // haven't been tried with the map yet: Medium's shadows there for now
+  return !off && renderQueue && !RQBackendWantsNativeWindow() ? TRUE : FALSE;
 }
 
 extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
