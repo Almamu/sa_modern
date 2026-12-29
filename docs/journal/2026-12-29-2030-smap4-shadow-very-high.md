@@ -92,15 +92,9 @@ new text). `ShadowQuality=0` to `3` mean what they did.
   is no conservative rasterisation in the GL ES 2 path, and widening thin geometry in the vertex stage needs to know
   which meshes are wires. So it's left as at High.
 
-**Numbers** (tools/bench.py, `--runs 1 --first-run 0..2`, High then Very High in each round; Vulkan, RX 5700 XT,
-2560x1440, the user's sa.ini: Visual FX Very High, MSAA 4x + FXAA, PS2 Visuals on, Smooth Gradients on; f85faece1).
-Each figure is the median frame of the rounds, High against Very High:
-- grove: 6.53 against 6.33 ms (the GPU 70% busy at High: the main thread is the limit, so no cost shows);
-- ls-downtown: 5.16 against 6.21 ms (+1.05 ms; GPU 97-99% busy);
-- forest: 5.33 against 6.97 ms (+1.64 ms; GPU 99% busy; two rounds, the third kept waiting on other sessions' load).
-
-The main thread costs the same (the second caster pass's scan is cheap). The GPU pays for the second 4096x4096 caster
-pass and the receivers' reads. The first bench round of the 16-read kernel cost +2.2 ms at ls-downtown.
+**Numbers:** to follow. The bench rounds of the evening ran while other sessions loaded the machine (a permuter, a
+load of 30 to 65), so none are published. The first round of the 16-read kernel suggested the order of magnitude:
+about +1 to +2 ms a frame where the GPU is the limit, at 2560x1440. That's why the 9-read kernel replaced it.
 
 **Open question:** why do digits in Vulkan's map that aren't whole 255ths exist at all? The caster writes each
 digit as a whole number of 255ths. An RGBA8 or R16G16B16A16_UNORM target holds those exactly, and the receivers read
