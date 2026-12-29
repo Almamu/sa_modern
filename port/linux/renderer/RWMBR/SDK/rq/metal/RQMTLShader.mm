@@ -93,9 +93,12 @@ const char *const vectorNames[SCV_MAX] = {"AmbientLightColor",
                                           "DirLight7DiffuseColor",
                                           "DirLight7Direction",
                                           "PCMaterialColor",
-                                          "AlphaTestRef"};
-const char *const matrixNames[SCM_MAX] = {"ProjMatrix", "ViewMatrix",
-                                          "ObjMatrix", "NormalMatrix"};
+                                          "AlphaTestRef",
+                                          "ShadowParams",
+                                          "ShadowLight",
+                                          "ShadowCascade"};
+const char *const matrixNames[SCM_MAX] = {
+    "ProjMatrix", "ViewMatrix", "ObjMatrix", "NormalMatrix", "ShadowMatrix"};
 
 // the functions by their Vulkan GLSL, the render queue's thread's and the
 // background compile's (functionsMutex). Never destroyed: the background's

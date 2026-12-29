@@ -12,12 +12,13 @@ compiled here, keyed by the same hash of the source (SPIRVKey). The Windows exe 
 differs between distributions), and compile a source the table lacks with shaderc loaded at run time, if it's there.
 
 The flag sets are reachable()'s (#4728): every set the port's renderer can ask for, derived from what sets each flag
-(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 2,700 sets (436 of them
-instanced: instanced()); and port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none
-is), widened by expand() along the flags that change with the scene (--merge adds a log's:
-$GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan build writes, or the Windows exe's vulkan/missing-shaders.txt). The
-post effects' four custom shaders and the swap's pass are always in. The 3,517 modules (20 MiB) are packed by pack(),
-an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 0.95 MiB.
+(which flags nothing on PC sets, which a pipeline sets, which follow the scene's state), about 5,500 sets (872 of them
+instanced: instanced(); half of them Shadow Quality High's receivers, #6025: shadow_map()); and
+port/windows/renderer/vulkan-shaders.txt's, sets met outside that model (empty while none is), widened by expand()
+along the flags that change with the scene (--merge adds a log's: $GTASA_PORT_VULKAN_SHADER_LOG, which every Vulkan
+build writes, or the Windows exe's vulkan/missing-shaders.txt). The post effects' four custom shaders and the swap's
+pass are always in. The 7,039 modules (50 MiB) are packed by pack(),
+an LZ77 over whole words that RQVKDevice.cpp unpacks at the first lookup, into about 2 MiB.
 
 How: port/windows/tools/spirv-sources.cpp, built with the host's C++ compiler ($GTASA_HOST_CXX, else host_compilers()'s)
 together with RQES2ShaderBuilder.cpp and RQVKGLSL.cpp, writes each set's sources; the host's glslc (shaderc's:
@@ -79,6 +80,9 @@ PCMATERIALCOLOR = 0x40000000
 COLORMATERIALAMBIENT = 0x80000000
 PS2BUILDING = 0x4000000  # GAMMA's bit (RQShader.h's SHADERFLAG_PS2BUILDING)
 INSTANCED = 0x80000  # WATER's bit (RQShader.h's SHADERFLAG_INSTANCED, perf1's #6005)
+SHADOWCASTER = 0x10000  # DETAILTEXTURE's bit (RQShader.h's SHADERFLAG_SHADOWCASTER, #6025)
+SHADOWMAP = 0x800  # ENHANCEDDETAIL's bit (RQShader.h's SHADERFLAG_SHADOWMAP, #6025)
+TEXCOORDFIXED = 0x20000  # fixed-point texture coordinates (a cut-out caster's, #6025)
 # flags no source reads (RQES2ShaderBuilder.cpp tests neither): they only say how the vertices come, so a set and the
 # set without them have the same two shaders
 NEUTRAL = GLOBALCOLOR | BYTENORMALS
@@ -114,6 +118,8 @@ def reachable():
        the emissive or the ambient term (COLORMATERIAL, COLORMATERIALAMBIENT), under 0 to 7 directional lights
        (ReevaluateLightingFlags; the game has pDirect and pExtraDirectionals[6]);
      - INSTANCED (WATER's bit, perf1's #6005: instanced()'s), with the buildings' pipelines and the default one's;
+     - Shadow Quality High's (#6025, shadow_map()'s): every set above as a receiver of the shadow map, and the
+       shadow map's caster pass's few;
      - NEUTRAL's flags left out (no source reads them)."""
     out = set()
     # PS2 Visuals' car effect passes (#5791, PCENVMAP | PCENVMAP2: RQShader.h's SHADERFLAG_PS2SHINE): drawn unlit and
@@ -140,7 +146,20 @@ def reachable():
                     for colour in (VERTEXCOLOR, COLORMATERIAL, COLORMATERIAL | COLORMATERIALAMBIENT):
                         for lights in range(DIRLIGHTMAX + 1):
                             out.add(base | LIGHTING | colour | (lights << DIRLIGHTSHIFT))
-    return out | instanced(out)
+    out |= instanced(out)
+    return out | shadow_map(out)
+
+
+def shadow_map(sets):
+    """#6025 (Shadow Quality High): SHADOWMAP (ENHANCEDDETAIL's bit) on each set, gl2toes2's receivers (any stored
+    mesh's draw while the map is on: EmuShader::EvaluateRenderFlags); and the caster pass's sets, SHADOWCASTER
+    (DETAILTEXTURE's bit) with the draw's bones or instance matrix and, with the alpha test, its texture (and its
+    texture coordinates' form: the bushes' are fixed-point): nothing else is kept in that pass."""
+    out = {flags | SHADOWMAP for flags in sets}
+    for cutout in (0, TEXTURE | ALPHATEST, TEXTURE | ALPHATEST | TEXCOORDFIXED):
+        for placed in (0, SKIN3WEIGHTS, SKIN4WEIGHTS, INSTANCED):
+            out.add(SHADOWCASTER | cutout | placed)
+    return out
 
 
 def instanced(sets):
@@ -157,6 +176,8 @@ def expand(flags):
     are on)."""
     out = set()
     flags &= ~NEUTRAL
+    if flags & SHADOWCASTER:  # the caster pass keeps no fog or lighting (#6025)
+        return {flags}
     for fog in (0, FOG):
         for alpha in (0, ALPHATEST):
             base = (flags & ~(FOG | ALPHATEST)) | fog | alpha

@@ -31,6 +31,11 @@ RwBool PortPipeGetMeshVertexAlpha(RwResEntry *repEntry, RwInt32 mesh);
 // callback
 RwBool PortPipeLightingEnabled();
 
+// #6025 (Shadow Quality High): in the shadow map's caster pass, every mesh
+// drawn as it is (only its depth and its texture's alpha count) and TRUE, so
+// the pipeline sets up none of its passes; FALSE otherwise, drawing nothing
+RwBool PortPipeDrawShadowCasters(RwResEntry *repEntry, RwUInt32 flags);
+
 // draws one mesh as RWMBR's default render callback does (its material, alpha
 // and texture), with whatever env map and specular are set
 void PortPipeDrawMesh(RwResEntry *repEntry, RwInt32 mesh, RwUInt32 flags);
