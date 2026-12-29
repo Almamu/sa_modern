@@ -459,25 +459,37 @@ RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
   BuildingPS2Mesh mesh;
   CBuildingLightingPS2::GetMesh(material, texture != NULL, &mesh);
 
-  // the vertices as the fixed function places them: world, view, projection
-  D3DMATRIX world, view, projection, worldView, transform;
+  // the vertices as the fixed function places them: world, view, projection.
+  // The product is made again only when one of the three changed: an atomic's
+  // meshes share it (perfwin1, #6005), and the same three give the same bits
+  static D3DMATRIX lastWorld, lastView, lastProjection, transform;
+  static RwBool transformKnown = FALSE;
+  D3DMATRIX world, view, projection, worldView;
   RwD3D9GetTransform(D3DTS_WORLD, &world);
   RwD3D9GetTransform(D3DTS_VIEW, &view);
   RwD3D9GetTransform(D3DTS_PROJECTION, &projection);
-  for (RwInt32 r = 0; r < 4; r++) {
-    for (RwInt32 c = 0; c < 4; c++) {
-      worldView.m[r][c] =
-          world.m[r][0] * view.m[0][c] + world.m[r][1] * view.m[1][c] +
-          world.m[r][2] * view.m[2][c] + world.m[r][3] * view.m[3][c];
+  if (!transformKnown || memcmp(&world, &lastWorld, sizeof(world)) != 0 ||
+      memcmp(&view, &lastView, sizeof(view)) != 0 ||
+      memcmp(&projection, &lastProjection, sizeof(projection)) != 0) {
+    for (RwInt32 r = 0; r < 4; r++) {
+      for (RwInt32 c = 0; c < 4; c++) {
+        worldView.m[r][c] =
+            world.m[r][0] * view.m[0][c] + world.m[r][1] * view.m[1][c] +
+            world.m[r][2] * view.m[2][c] + world.m[r][3] * view.m[3][c];
+      }
     }
-  }
-  for (RwInt32 r = 0; r < 4; r++) {
-    for (RwInt32 c = 0; c < 4; c++) {
-      transform.m[r][c] = worldView.m[r][0] * projection.m[0][c] +
-                          worldView.m[r][1] * projection.m[1][c] +
-                          worldView.m[r][2] * projection.m[2][c] +
-                          worldView.m[r][3] * projection.m[3][c];
+    for (RwInt32 r = 0; r < 4; r++) {
+      for (RwInt32 c = 0; c < 4; c++) {
+        transform.m[r][c] = worldView.m[r][0] * projection.m[0][c] +
+                            worldView.m[r][1] * projection.m[1][c] +
+                            worldView.m[r][2] * projection.m[2][c] +
+                            worldView.m[r][3] * projection.m[3][c];
+      }
     }
+    lastWorld = world;
+    lastView = view;
+    lastProjection = projection;
+    transformKnown = TRUE;
   }
   float constants[10][4];
   memset(constants, 0, sizeof(constants));
