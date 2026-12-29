@@ -47,6 +47,12 @@ class CVector2D;
   1.0f // real name unknown: PlaceMarkerCone's fPulseFrac
 #define ENTRYEXIT_MARKER_ROTATE_RATE                                           \
   5 // real name unknown: PlaceMarkerCone's nRotRate
+// new (#6067): with the Draw Distance setting above PC's most, a cone past
+// ENTRYEXIT_MARKER_RANGE grows from nothing at the edge of its range to its
+// whole size over this, and at most this many of them are placed in a frame
+// (C3dMarkers has MAX_NUM_3DMARKERS for every marker, the mission's too)
+#define ENTRYEXIT_MARKER_GROW_DIST 15.0f
+#define ENTRYEXIT_MARKER_FAR_MAX 16
 
 // an entry exit's area and its transition
 #define ENTRYEXIT_RAISE_Z                                                      \
