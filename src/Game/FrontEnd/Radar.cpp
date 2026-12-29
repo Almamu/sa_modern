@@ -1208,6 +1208,22 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos) {
     float new_dir2 = FindPlayerHeading(0) + PI;
     float xa = fXPos + CMaths::Cos(new_dir2 + HALFPI) * MAP_HERE_DISTANCE;
     float ya = fYPos - CMaths::Sin(new_dir2 + HALFPI) * MAP_HERE_DISTANCE;
+    // PC's sprite sits MAP_HERE_DISTANCE behind the player, the tip of its
+    // long petal on him. Vector Map and Icons' arrow (#5977) reads as a
+    // compass star whose middle, where its petals meet, is the place: there it
+    // sat about 24 units (on the 640 x 448 screen) behind the player, more
+    // metres the further the map zooms out (#6036). That arrow is drawn with
+    // the petals' meeting point (MAP_HERE_PIVOT) on the player and turned about
+    // it: its middle that far ahead, along the long petal ((sin, cos) of the
+    // angle in DrawRotatingRadarSprite's corners). PC's sprite stays as it was
+    RwTexture *pHereTexture = RadarBlipSprites[RADAR_SPRITE_MAP_HERE].mpTexture;
+    bool bPivotOnPlayer =
+        pHereTexture && CVectorArt::SpriteRaster(pHereTexture) !=
+                            RwTextureGetRaster(pHereTexture);
+    if (bPivotOnPlayer) {
+      xa = fXPos + CMaths::Sin(new_dir2) * MAP_HERE_PIVOT * MAP_HERE_HALF_SIZE;
+      ya = fYPos + CMaths::Cos(new_dir2) * MAP_HERE_PIVOT * MAP_HERE_HALF_SIZE;
+    }
     DrawRotatingRadarSprite(&RadarBlipSprites[RADAR_SPRITE_MAP_HERE], xa, ya,
                             new_dir2, SCALE_HUD_X(MAP_HERE_HALF_SIZE),
                             SCALE_HUD_Y(MAP_HERE_HALF_SIZE),
