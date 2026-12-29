@@ -1,5 +1,5 @@
 # tools/bench.py's run on Windows (--ssh): one scene's run of the hooked exe in the logged-in user's session
-param([string]$dir, [string]$exe, [string]$cache = "", [int]$secs = 20, [int]$loadTimeout = 120, [int]$markTimeout = 90, [string]$wpr = "")
+param([string]$dir, [string]$exe, [string]$cache = "", [int]$secs = 20, [int]$loadTimeout = 120, [int]$markTimeout = 90, [string]$wpr = "", [string]$done = "bench done")
 $ErrorActionPreference = "Continue"
 $own = Split-Path -Parent $PSCommandPath
 function Say($text) { Write-Output "bench-run: $text" }
@@ -74,7 +74,7 @@ while ($true) {
     # -wpr: Windows' own CPU profile (sampled stacks, context switches) of the measured part, into that .etl
     if ($wpr) { wpr -cancel 2>$null | Out-Null; wpr -start CPU -filemode | Out-Null }
   }
-  if ($state -match "^bench done") { $result = "ok"; break }
+  if ($state.StartsWith($done)) { $result = "ok"; break }  # -done: "shot done" for bench.py shots
   $limit = if ($phase -eq "applied") { $loadTimeout } elseif ($phase -eq "ready") { $markTimeout } else { $secs + $markTimeout }
   if (((Get-Date) - $since).TotalSeconds -gt $limit) { $result = "timeout waiting for $phase"; break }
   if ($phase -eq "done" -and $game) {

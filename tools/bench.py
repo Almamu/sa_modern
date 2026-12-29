@@ -57,7 +57,8 @@ adapter` or `scene: renderer` line says which one a run used (Vulkan picks its o
 (the hook's stand-ins in the device's method table: draws, state sets and how many set what was already set),
 which `report` shows; it costs some CPU, so count in runs of their own. `--wpr` records Windows' own CPU profile
 (wpr's CPU profile: sampled stacks and context switches) of the measured part into the run's cpu.etl on the PC, for
-xperf or WPA.
+xperf or WPA. `shots --ssh` (with --remote and --label) takes the scenes' shots there for `compare`. The CD stream's
+repeatable reads are the Linux port's, so compare a change's shots with two runs of main's.
 """
 import argparse
 import contextlib
@@ -515,6 +516,8 @@ SHOT_AT = 60
 
 def shots(args):
     """each scene once with the same game state at the same frame (shot.bmp), for comparing builds' output"""
+    if args.ssh:
+        return shots_windows(args)
     args.bin = os.path.abspath(args.bin)
     args.data = os.path.abspath(args.data)
     args.cold_cache, args.perf = True, False
@@ -777,7 +780,7 @@ def windows_setup(args):
         sys.exit("bench.py: scp: %s" % r.stderr.strip())
 
 
-def one_run_windows(args, name, scene, run_dir):
+def one_run_windows(args, name, scene, run_dir, shot=False):
     """a scene's run on the Windows PC (the module's docstring): its frames.txt and log.txt in run_dir"""
     shutil.rmtree(run_dir, ignore_errors=True)
     os.makedirs(run_dir)
@@ -788,7 +791,11 @@ def one_run_windows(args, name, scene, run_dir):
                GTASA_SCENE_USERDIR=rdir + "\\user", GTASA_USER_DIR=rdir + "\\user",  # the caches' too
                GTASA_SCENE_RENDERER=args.renderer,
                GTASA_PORT_LOG=rdir + "\\log.txt", ALSOFT_DRIVERS="null")
-    if scene.get("traffic"):
+    if shot:
+        del env["GTASA_SCENE_BENCH"], env["GTASA_SCENE_BENCH_MS"]
+        env.update(GTASA_SCENE_REPEATABLE="1", GTASA_SCENE_STEP_MS=str(SHOT_STEP_MS), GTASA_SCENE_SHOT_AT=str(SHOT_AT),
+                   GTASA_SCENE_SHOT_PATH=rdir + "\\shot.bmp")
+    elif scene.get("traffic"):
         env["GTASA_SCENE_TRAFFIC"] = "1"
     if scene.get("move"):
         env["GTASA_SCENE_MOVE"] = "%g %g %g" % scene["move"]
@@ -810,7 +817,8 @@ def one_run_windows(args, name, scene, run_dir):
         out = remote(args, 'powershell -NoProfile -ExecutionPolicy Bypass -File "%s\\bench-run.ps1" -dir "%s" '
                            '-exe "%s" -cache "%s" -secs %d -loadTimeout %d%s' % (
                                args.remote, rdir, args.bin, cache, int(args.secs), int(args.load_timeout),
-                               ' -wpr "%s\\cpu.etl"' % rdir if args.wpr else ""),
+                               (' -wpr "%s\\cpu.etl"' % rdir if args.wpr else "") +
+                               (' -done "shot done"' if shot else "")),
                      timeout=args.load_timeout + 2 * 90 + args.secs + 120)
     except subprocess.TimeoutExpired:
         result["error"] = "the run script didn't end"
@@ -832,15 +840,33 @@ def one_run_windows(args, name, scene, run_dir):
             result.setdefault("pc", []).append(word)
         elif word.startswith("gpuname "):
             result.setdefault("gpu_names", []).append(word[len("gpuname "):])
-    for f in ("frames.txt", "log.txt", "ready"):
+    for f in ("shot.bmp",) if shot else ("frames.txt", "log.txt", "ready"):
         scp(args, ["%s:%s/%s" % (args.ssh, scp_path(rdir), f)], os.path.join(run_dir, f))
     result["gpu_busy"] = gpu
-    if not any(l.endswith("result ok") for l in lines) or not os.path.exists(os.path.join(run_dir, "frames.txt")):
+    if not any(l.endswith("result ok") for l in lines) or not os.path.exists(
+            os.path.join(run_dir, "shot.bmp" if shot else "frames.txt")):
         result["error"] = "; ".join(l[len("bench-run: "):] for l in lines if " result " in l or " state " in l) or \
             out.stderr.strip()[-300:]
         return result
     result["ok"] = True
     return result
+
+
+def shots_windows(args):
+    """shots on the Windows PC (--ssh): the same switches as here but the address randomisation's, which Windows
+    keeps; the CD stream's repeatable reads are the Linux port's, so compare a change's shots with two of main's"""
+    if not any(kv.startswith("StreamingBudgetMs=") for kv in args.set):
+        args.set.append("StreamingBudgetMs=0")
+    args.cold_cache, args.wpr, args.secs = True, False, 10
+    windows_setup(args)
+    os.makedirs(args.out, exist_ok=True)
+    for name in (args.scenes.split(",") if args.scenes else list(SCENES)):
+        run_dir = os.path.join(args.out, name)
+        r = one_run_windows(args, name, SCENES[name], run_dir, shot=True)
+        if r.get("busy"):
+            sys.exit("bench.py: %s" % r["error"])
+        print("  %s: %s" % (name, "shot" if r["ok"] else r.get("error")), flush=True)
+        cooldown(args)
 
 
 def scene_rows(results):
@@ -961,13 +987,19 @@ def main():
     sh.add_argument("--data", default=GAME)
     sh.add_argument("--out", required=True)
     sh.add_argument("--scenes", default="")
-    sh.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2"))
+    sh.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl"))
     sh.add_argument("--size", default="2560x1440")
     sh.add_argument("--refresh", type=int, default=60)
     sh.add_argument("--settings", default="user")
     sh.add_argument("--set", action="append", default=[])
     sh.add_argument("--env", action="append", default=[])
     sh.add_argument("--timeout", type=float, default=600)
+    sh.add_argument("--ssh", default="")
+    sh.add_argument("--ssh-key", default="")
+    sh.add_argument("--remote", default="")
+    sh.add_argument("--label", default="")
+    sh.add_argument("--load-timeout", type=float, default=120)
+    sh.add_argument("--cooldown", type=float, default=0)
     cp = sub.add_parser("compare", help="two shots folders compared, pixel for pixel")
     cp.add_argument("a")
     cp.add_argument("b")
@@ -984,6 +1016,8 @@ def main():
         wait_quiet.trial = args.trial
         menu(args)
     elif args.what == "shots":
+        if args.ssh:
+            windows_arguments(args)
         shots(args)
     elif args.what == "compare":
         sys.exit(1 if compare(args) else 0)
