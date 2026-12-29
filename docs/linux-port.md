@@ -2360,6 +2360,13 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   on the render queue's thread and the CD stream (`$GTASA_PORT_RATE`'s counters), the cars and peds, and the render
   queue's commands of each type. The hook also holds the wanted level at 0: a new game's player in the still-locked
   San Fierro or Las Venturas got four stars and was killed by the police, and the hospital far off unloaded the scene.
+  The Windows exes write the same lines (perfwin1, `bench.py run --ssh`): the stamps by QueryPerformanceCounter, the
+  main thread's CPU by QueryThreadCycleTime (its TSC cycles at the TSC's rate), the CD stream's waits 0 (PC's
+  CdStream has no counters), and after the render queue's 64 commands D3D9's device calls of 47 kinds
+  (`$GTASA_SCENE_D3D9_COUNT`: draws and primitives, each Set* call and how many of them set what was already set,
+  from counting stand-ins put in the device's table of methods, which d3d9.dll keeps per device and rewrites, so the
+  hook puts them back a frame; they cost CPU, so count in runs of their own). A run's log names the GPU it's on
+  (`scene: D3D9 adapter`, `scene: renderer`, OpenGL's `renderer:` line).
   For comparing two builds' pictures (`bench.py shots`, `compare`): `$GTASA_SCENE_STEP_MS` steps the game's clock
   exactly that many milliseconds a frame (CTimer::Update) whatever the real time, and `$GTASA_SCENE_SHOT_AT` writes the
   last frame drawn (RwGrabScreen) into `$GTASA_SCENE_SHOT_PATH` that many frames after ready, then writes "shot
