@@ -9,6 +9,7 @@
 #include "../Core/Physical.h"
 #include "../Core/PtrList.h"
 #include "RealTimeShadow.h"
+#include "ShadowQuality.h"
 #include "Sprite.h"
 #include "pointlights.h"
 #include "specialfx.h"
@@ -483,6 +484,8 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle,
                                      VEH_SHD_TYPE VehicleShadowType) {
   if (AreStencilShadowsEnabled())
     return;
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
 
   RwTexture *pShadowTexture = gpShadowCarTex;
 
@@ -787,6 +790,9 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
                                        float ShadowDisplacementY,
                                        float ShadowFrontX, float ShadowFrontY,
                                        float ShadowSideX, float ShadowSideY) {
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
+
   CVector ShadowPos;
   ((CPed *)pPed)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
   float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) *
@@ -907,6 +913,8 @@ void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY,
                                   float ShiftUp, float Length, float Width,
                                   UInt32 Number) {
   if (AreStencilShadowsEnabled())
+    return;
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
     return;
 
   if (CTimeCycle::GetPoleShadowStrength() == 0)

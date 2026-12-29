@@ -46,6 +46,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/handlingMgr.h"
 #include "../skeleton/skeleton.h"
+#include "ShadowQuality.h"
 #include "Sprite.h"
 #include "color.h"
 #include "sprite2d.h"
@@ -185,11 +186,12 @@ inline bool IsStencilShadowCasterHidden(CEntity *pEntity) {
 }
 
 // real name unknown: named from what it does (PC only): medium effects quality
-// or better and a 32-bit raster (was sub_70f9b0)
+// or better and a 32-bit raster (was sub_70f9b0). #6025: and Shadow Quality at
+// Medium (Original), where Visual FX decides as on PC; below it, none
 inline bool AreStencilShadowsEnabled() {
   bool bEnabled = false;
 
-  if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM &&
+  if (ShadowsFollowVisualFx() && g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM &&
       RwRasterGetDepth(RwCameraGetRaster(Scene.camera)) >=
           STENCIL_SHADOW_MIN_RASTER_DEPTH)
     bEnabled = true;
