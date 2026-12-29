@@ -82,7 +82,9 @@ it's there (from a European copy), else the US GTAtitles.mpg.
 
 Debug information: gta_sa.pdb, with types, statics and line numbers. Keep it next to gta_sa.exe and
 Visual Studio, x64dbg or WinDbg find it on their own; IDA asks for it when the exe is loaded.
-gta_sa.symbols.txt lists every function's and variable's address, for a modding framework.
+gta_sa.symbols.txt lists every function's and variable's address, including the PDB's private data symbols, for a
+modding framework. gta_sa.layouts.txt lists class sizes, bases and field offsets from the same PDB, for tools that
+change game objects without recompiling the game.
 
 Text: every glyph is drawn at the size it's shown, sharp at any resolution. The characters of PC's own
 font are traced from your models/fonts.txd when the game starts, so they look as they always did,

@@ -37,6 +37,7 @@ names with a `$`, cl's string and float constants (`??_C@`, `__real@`), and the 
 Anything wrong (no map, an exe or map it can't read, nothing found) ends it with an error, and the build that ran
 it says the symbols file wasn't written.
 """
+import ctypes
 import hashlib
 import shutil
 import subprocess
@@ -178,6 +179,123 @@ def elf_symbols(data):
     return arch, base, kind == 3, found
 
 
+class _SYMBOL_INFOW(ctypes.Structure):
+    _fields_ = [
+        ("SizeOfStruct", ctypes.c_ulong),
+        ("TypeIndex", ctypes.c_ulong),
+        ("Reserved", ctypes.c_ulonglong * 2),
+        ("info", ctypes.c_ulong),
+        ("Size", ctypes.c_ulong),
+        ("ModBase", ctypes.c_ulonglong),
+        ("Flags", ctypes.c_ulong),
+        ("Value", ctypes.c_ulonglong),
+        ("Address", ctypes.c_ulonglong),
+        ("Register", ctypes.c_ulong),
+        ("Scope", ctypes.c_ulong),
+        ("Tag", ctypes.c_ulong),
+        ("NameLen", ctypes.c_ulong),
+        ("MaxNameLen", ctypes.c_ulong),
+        ("Name", ctypes.c_wchar * 1),
+    ]
+
+
+def pdb_symbols(exe, base, quiet=True):
+    """Extra symbols from the PDB next to a Windows exe: public symbols (decorated) and private/static data symbols
+    (the debugger's readable names). Returns {address: [names]} or {} when the PDB is missing or unreadable; the map
+    remains the authoritative source for names it already has."""
+    pdb = os.path.splitext(exe)[0] + ".pdb"
+    if os.name != "nt" or not os.path.isfile(pdb):
+        return {}
+    # dbghelp's Windows Debug Help library takes the load from the exe and its PDB; two passes are needed because
+    # SYMOPT_PUBLICS_ONLY lists every public symbol with its linker-decorated name, while the default view lists
+    # private/static data under the PDB's readable names and may hide a public alias at the same address.
+    symopt_debug = 0x80000000
+    symopt_publics_only = 0x00004000
+    symopt_include_32bit_modules = 0x00002000
+    symtag_data = 7
+    symtag_public_symbol = 10
+    try:
+        dbghelp = ctypes.WinDLL("dbghelp", use_last_error=True)
+        kernel32 = ctypes.windll.kernel32
+        dbghelp.SymSetOptions.argtypes = [ctypes.c_ulong]
+        dbghelp.SymSetOptions.restype = ctypes.c_ulong
+        dbghelp.SymInitializeW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_int]
+        dbghelp.SymInitializeW.restype = ctypes.c_int
+        dbghelp.SymCleanup.argtypes = [ctypes.c_void_p]
+        dbghelp.SymCleanup.restype = ctypes.c_int
+        dbghelp.SymLoadModuleExW.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p,
+                                             ctypes.c_ulonglong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_ulong]
+        dbghelp.SymLoadModuleExW.restype = ctypes.c_ulonglong
+        dbghelp.SymEnumSymbolsW.argtypes = [ctypes.c_void_p, ctypes.c_ulonglong, ctypes.c_wchar_p, ctypes.c_void_p,
+                                            ctypes.c_void_p]
+        dbghelp.SymEnumSymbolsW.restype = ctypes.c_int
+        hprocess = kernel32.GetCurrentProcess()
+        callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.POINTER(_SYMBOL_INFOW), ctypes.c_ulong,
+                                           ctypes.c_void_p)
+
+        def symbol_name(symbol, address):
+            if not symbol.NameLen:
+                return ""
+            return ctypes.wstring_at(address + _SYMBOL_INFOW.Name.offset, symbol.NameLen).rstrip("\x00")
+
+        def wanted_pdb(name, is_public):
+            if not name or "`" in name or "\n" in name or "\r" in name or "\t" in name or name.startswith("<"):
+                return False
+            if PLACEHOLDER.match(name) or LITERAL.match(name) or LINKER.search(name):
+                return False
+            if is_public:
+                return "$" not in name or name.startswith("?")
+            if "$" in name or "::__l" in name or "<lambda" in name:
+                return False
+            return wanted(name)
+
+        def pass_symbols(extra_options, wanted_tag, is_public):
+            result = {}
+            if not dbghelp.SymInitializeW(hprocess, None, 0):
+                raise Failure("dbghelp could not initialise")
+            try:
+                dbghelp.SymSetOptions(symopt_debug | symopt_include_32bit_modules | extra_options)
+                if not dbghelp.SymLoadModuleExW(hprocess, None, exe, None, base, 0, None,
+                                                symopt_debug | symopt_include_32bit_modules | extra_options):
+                    raise Failure("dbghelp could not load %s" % exe)
+
+                @callback_type
+                def on_symbol(symbol_ptr, _size, _context):
+                    symbol = symbol_ptr.contents
+                    if symbol.Tag != wanted_tag:
+                        return 1
+                    address = ctypes.cast(symbol_ptr, ctypes.c_void_p).value
+                    name = symbol_name(symbol, address)
+                    if wanted_pdb(name, is_public):
+                        result.setdefault(symbol.Address, [])
+                        if name not in result[symbol.Address]:
+                            result[symbol.Address].append(name)
+                    return 1
+
+                if not dbghelp.SymEnumSymbolsW(hprocess, base, "*", ctypes.cast(on_symbol, ctypes.c_void_p), None):
+                    raise Failure("dbghelp could not enumerate %s" % exe)
+            finally:
+                dbghelp.SymCleanup(hprocess)
+            return result
+
+        merged = {}
+        for address, names in pass_symbols(0, symtag_data, False).items():
+            merged.setdefault(address, [])
+            for name in names:
+                if name not in merged[address]:
+                    merged[address].append(name)
+        for address, names in pass_symbols(symopt_publics_only, symtag_public_symbol, True).items():
+            merged.setdefault(address, [])
+            for name in names:
+                if name not in merged[address]:
+                    merged[address].append(name)
+        return merged
+    except (OSError, AttributeError, ValueError, Failure) as e:
+        if not quiet:
+            print("%s: the PDB's extra symbols weren't added: %s" % (os.path.basename(exe), e))
+        return {}
+
+
 def write(exe, map_path=None, output=None, demangle=True, quiet=False):
     """Writes exe's symbols file; returns its path. Raises Failure with the reason when it can't."""
     if not os.path.exists(exe):
@@ -201,6 +319,17 @@ def write(exe, map_path=None, output=None, demangle=True, quiet=False):
         if "Preferred load address" not in head:
             raise Failure(f"{map_path} isn't a map of LINK's or lld-link's")
         found = msvc_map_symbols(map_path)
+        extras = pdb_symbols(exe, base)
+        known = {name for names in found.values() for name in names}
+        added = 0
+        for address, names in extras.items():
+            for name in names:
+                if name not in known:
+                    add(found, address, name)
+                    known.add(name)
+                    added += 1
+        if not quiet and added:
+            print(f"{os.path.basename(exe)}: {added} extra symbols from its PDB")
     if not found:
         raise Failure(f"no symbols found for {exe}")
     readable = {}

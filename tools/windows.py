@@ -36,6 +36,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import layouts  # noqa: E402
 import linksymbols  # noqa: E402
 import project  # noqa: E402
 import windows_libs  # noqa: E402
@@ -351,6 +352,10 @@ def build(args):
         shutil.copy2(source, output)
     if not linksymbols.run(exe):
         return 1
+    if not layouts.run(exe, exe[:-4] + ".symbols.txt"):
+        print("warning: the layouts file wasn't written; the symbols file is still usable")
+        if arch == "x64":
+            return 1
     return 0
 
 

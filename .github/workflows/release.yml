@@ -174,6 +174,7 @@ jobs:
           dir="$RUNNER_TEMP/$NAME"
           mkdir -p "$dir/licences"
           cp "$out/gta_sa.exe" "$out/gta_sa.pdb" "$out/gta_sa.symbols.txt" "$out"/*.dll "$dir/"
+          if [ -f "$out/gta_sa.layouts.txt" ]; then cp "$out/gta_sa.layouts.txt" "$dir/"; fi
           cp "$libs/openal-soft/COPYING" "$dir/licences/OpenAL-Soft-COPYING.txt"
           cp "$libs/openal-soft/LICENSE-pffft" "$dir/licences/OpenAL-Soft-LICENSE-pffft.txt"
           # FFmpeg's package (libFFmpeg-lite.lgpl2.native) has no licence file: FFmpeg 8.1.3's and those of the MinGW

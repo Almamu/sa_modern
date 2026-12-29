@@ -22,7 +22,8 @@ everything those import or run in turn. Besides these the Windows builds need Py
 | `dxbc.py` | The Direct3D 11 and 12 renderers' committed DXBC table for the Windows exes (`port/windows/renderer/dx_dxbc_table.cpp`, #6018): `vkspirv.py`'s modules through SPIRV-Cross's HLSL and Microsoft's pinned `d3dcompiler_47.dll` (`port/windows/tools/dxbc-compile.c`, under wine off Windows) |
 | `project.py` | Reads the Visual Studio projects, `ide/vs2025/*.vcxproj`: every unit and its settings (`--units`) |
 | `libsource.py` | zlib, libpng and libjpeg from their releases in `thirdparty/`; writes the patched copies in `thirdparty/prepared/` (`--check`) |
-| `linksymbols.py` | Each build's symbols file next to its exe, `address name` lines from its own map or ELF (`build/windows-*/gta_sa.symbols.txt`, the Linux port's `gta_sa.symbols.txt`) (#4750) |
+| `linksymbols.py` | Each build's symbols file next to its exe, `address name` lines from its own map, plus the PDB public/private data symbols on Windows, or ELF (`build/windows-*/gta_sa.symbols.txt`, the Linux port's `gta_sa.symbols.txt`) (#4750) |
+| `layouts.py` | Each Windows build's object layout file next to its exe, `class`/`base`/`field` records from `gta_sa.pdb` through dbghelp (`build/windows-*/gta_sa.layouts.txt`) |
 
 ## Working on the code
 
