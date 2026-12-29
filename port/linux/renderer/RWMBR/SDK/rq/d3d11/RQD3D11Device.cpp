@@ -809,11 +809,12 @@ bool Open() {
   // the window layer's: no alt-enter, no DXGI full screen
   factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER |
                                              DXGI_MWA_NO_WINDOW_CHANGES);
-  PortLogInfo("renderer: Direct3D 11, %s (feature level %x_%x)\n", name,
-              (featureLevel >> 12) & 0xf, (featureLevel >> 8) & 0xf);
+  PortLogInfo("renderer: Direct3D 11, %s (feature level %u_%u)\n", name,
+              (unsigned)featureLevel >> 12,
+              ((unsigned)featureLevel >> 8) & 0xf);
   PortRendererSetDescription(
-      "Direct3D 11, %s (feature level %x_%x, %s%s)", name,
-      (featureLevel >> 12) & 0xf, (featureLevel >> 8) & 0xf,
+      "Direct3D 11, %s (feature level %u_%u, %s%s)", name,
+      (unsigned)featureLevel >> 12, ((unsigned)featureLevel >> 8) & 0xf,
       desc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ? "flip discard"
                                                        : "flip sequential",
       tearing ? ", tearing" : "");
