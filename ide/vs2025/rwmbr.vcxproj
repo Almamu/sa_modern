@@ -98,6 +98,7 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\RenderQueue.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\es2\RQES2ShaderBuilder.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\dx\RQDXBC.cpp" />
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\dx\RQDXPacing.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKGLSL.cpp" />
     <ClCompile Include="..\..\port\windows\renderer\dx_dxbc_table.cpp" />
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\gl2toes2\EmuBufferReading.cpp" />
