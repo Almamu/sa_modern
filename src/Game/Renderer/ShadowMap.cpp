@@ -8,19 +8,23 @@
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
-#include "../Core/ModelIndices.h"
 #include "../Core/TimeCycle.h"
 #include "../Core/World.h"
+#include "../Core/player.h"
 #include "../Maths/Maths.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Objects/Object.h"
 #include "../Peds/Ped.h"
+#include "../Peds/PlayerPed.h"
 #include "../Vehicles/Vehicle.h"
 #include "PostEffects.h"
 #include "RealTimeShadow.h"
 #include "ShadowQuality.h"
 
 #include <rpworld.h>
+#include <stdlib.h>
+#include <string.h>
+
 #include <rwcore.h>
 
 // RWMBR's (bawines2.cpp), D3D9's (d3d9device.c), the null device's
@@ -33,6 +37,10 @@ extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                             const RwReal *params,
                                             const RwReal *light);
 extern "C" void PortShadowMapEndReceivers(void);
+// RWMBR's (bawines2.cpp, perf1 #6005): the copies of a model as instances
+extern "C" RwBool PortInstancingSupported(void);
+extern "C" void PortInstancesSet(const RwReal *matrices, RwUInt32 count);
+extern "C" void PortInstancesClear(void);
 
 namespace {
 
@@ -51,6 +59,11 @@ const float CASTER_HEIGHT = 40.0f;    // the tallest caster's reach, for the
                                       // scan towards the light
 const float CASTER_REACH_MAX = 80.0f; // and the most that adds to the scan
 const uint8 CASTER_ALPHA_REF = 100;   // the cut-outs' alpha test in the pass
+const int32 MAX_STATIC_CASTERS = 4096; // the world's casters gathered at once
+const int32 MAX_INSTANCES = 1024;      // a set's most (RWMBR's RQ_INSTANCE_MAX)
+const float INDOOR_CUT_HEIGHT =
+    1.3f; // indoors, what casts: up to this over
+          // the player's centre (about 1.8 m over the floor)
 const float LIT_LEVEL_NIGHT = 0.3f;   // the lit level at night
 const float LIT_LEVEL_INDOORS = 0.5f; // and indoors
 
@@ -102,7 +115,7 @@ float FindLight(CVector &toLight, float &litLevel) {
     return 0.0f;
   float darkness = CTimeCycle::GetShadowStrength() / 255.0f * DARKNESS;
   if (CGame::currArea != 0) {
-    toLight = CVector(0.5f, 0.3f, 1.0f);
+    toLight = CVector(0.05f, 0.03f, 1.0f);
     toLight.Normalise();
     litLevel = LIT_LEVEL_INDOORS;
     return darkness;
@@ -170,16 +183,6 @@ bool InBox(const CVector &centre, float radius) {
          CMaths::Abs(DotProduct(d, vecAt)) < MAP_DEPTH;
 }
 
-// the models CEntity::PreRender gives a pole's projected shadow
-// (StoreShadowForPole: the street lights and traffic lights), which they keep
-bool IsPoleShadowModel(int32 model) {
-  return model == MI_TRAFFICLIGHTS || model == MI_TRAFFICLIGHTS_MIAMI ||
-         model == MI_TRAFFICLIGHTS_TWOVERTICAL ||
-         model == MI_TRAFFICLIGHTS_VEGAS || model == miLamppost1 ||
-         model == miLamppost2 || model == miLamppost3 ||
-         model == miDoublestreetlight1;
-}
-
 RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
   if (RpAtomicGetFlags(atomic) & rpATOMICRENDER)
     AtomicDefaultRenderCallBack(atomic);
@@ -208,26 +211,69 @@ void RenderCasterPed(CPed *pPed) {
   RenderPedWeaponAndJetPackForShadow(pPed);
 }
 
-// what in a sector's lists casts: the dynamic things, and the buildings and
-// objects PC's stencil shadows were for (a collision shadow mesh). Each is
-// drawn once (the scan code), in the current area, inside the box
-void RenderCasterList(CPtrNode *pNode, bool bShadowMeshOnly) {
+// the world's casters drawn as one atomic each (buildings, dummies, objects:
+// the trees and props among them), gathered by the scan and drawn by geometry,
+// the copies of a model as instances where the renderer draws them
+// (PortInstancesSet, as CRenderer::GroupInstances does for the scene)
+struct StaticCaster {
+  RpGeometry *pGeometry;
+  RpAtomic *pAtomic;
+};
+StaticCaster aStaticCasters[MAX_STATIC_CASTERS];
+int32 numStaticCasters;
+RwReal aInstanceMatrices[MAX_INSTANCES][16];
+
+int CompareStaticCasters(const void *a, const void *b) {
+  const uintptr_t ga = (uintptr_t)((const StaticCaster *)a)->pGeometry;
+  const uintptr_t gb = (uintptr_t)((const StaticCaster *)b)->pGeometry;
+  return ga < gb ? -1 : (ga > gb ? 1 : 0);
+}
+
+void RenderStaticCasters() {
+  qsort(aStaticCasters, numStaticCasters, sizeof(StaticCaster),
+        CompareStaticCasters);
+  const bool instancing = PortInstancingSupported() != FALSE;
+  for (int32 first = 0; first < numStaticCasters;) {
+    int32 end = first + 1;
+    while (end < numStaticCasters && end - first < MAX_INSTANCES &&
+           aStaticCasters[end].pGeometry == aStaticCasters[first].pGeometry)
+      end++;
+    if (instancing && end - first >= 2) {
+      // the object matrix as RWMBR's atomic node loads it (Renderer.cpp's
+      // GroupInstances)
+      for (int32 c = first; c < end; c++) {
+        RwReal *pMatrix = aInstanceMatrices[c - first];
+        memcpy(pMatrix,
+               RwFrameGetLTM(RpAtomicGetFrame(aStaticCasters[c].pAtomic)),
+               15 * sizeof(RwReal));
+        pMatrix[3] = pMatrix[7] = pMatrix[11] = 0.0f;
+        pMatrix[15] = 1.0f;
+      }
+      PortInstancesSet(aInstanceMatrices[0], end - first);
+      AtomicDefaultRenderCallBack(aStaticCasters[first].pAtomic);
+      PortInstancesClear();
+    } else {
+      for (int32 c = first; c < end; c++)
+        AtomicDefaultRenderCallBack(aStaticCasters[c].pAtomic);
+    }
+    first = end;
+  }
+  numStaticCasters = 0;
+}
+
+// what in a sector's lists casts: everything drawn of the world but its LODs
+// (#6025's review: the user found a world where only some things cast looks
+// wrong). Each is drawn once (the scan code), in the current area, inside the
+// box; the dynamic things at once, the world's single atomics gathered for
+// RenderStaticCasters
+void RenderCasterList(CPtrNode *pNode) {
   for (; pNode; pNode = pNode->GetNextPtr()) {
     CEntity *pEntity = (CEntity *)pNode->GetPtr();
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
-        !pEntity->IsInCurrentArea() || pEntity->m_nFlags.bIsProcObject ||
-        IsPoleShadowModel(pEntity->m_nModelIndex))
+        !pEntity->IsInCurrentArea() || pEntity->m_nFlags.bIsBIGBuilding)
       continue;
-    if (bShadowMeshOnly) {
-      CColModel *pColModel = &pEntity->GetColModel();
-      if (!pColModel || !pColModel->GetCollisionData() ||
-          !pColModel->GetCollisionData()->m_hasShadowTris ||
-          CModelInfo::GetModelInfo(pEntity->m_nModelIndex)->GetModelType() !=
-              MI_TYPE_ATOMIC)
-        continue;
-    }
     if (pEntity->GetIsTypeObject()) {
       CObject *pObject = (CObject *)pEntity;
       if (pObject->m_nObjectFlags.bHasExploded ||
@@ -243,6 +289,18 @@ void RenderCasterList(CPtrNode *pNode, bool bShadowMeshOnly) {
       continue;
     }
     pEntity->SetScanCode(CWorld::GetCurrentScanCode());
+    RwObject *object = pEntity->GetRwObject();
+    if (!pEntity->GetIsTypeVehicle() && RwObjectGetType(object) == rpATOMIC) {
+      RpAtomic *pAtomic = (RpAtomic *)object;
+      if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER))
+        continue;
+      if (numStaticCasters == MAX_STATIC_CASTERS)
+        RenderStaticCasters();
+      aStaticCasters[numStaticCasters].pGeometry = RpAtomicGetGeometry(pAtomic);
+      aStaticCasters[numStaticCasters].pAtomic = pAtomic;
+      numStaticCasters++;
+      continue;
+    }
     RenderCasterObject(pEntity);
     if (pEntity->GetIsTypeVehicle()) {
       CVehicle *pVehicle = (CVehicle *)pEntity;
@@ -277,14 +335,15 @@ void RenderCasters(const CVector &toLight) {
   for (int32 y = top; y <= bottom; y++) {
     for (int32 x = left; x <= right; x++) {
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
-      RenderCasterList(repeat.GetOverlapVehiclePtrList().GetHeadPtr(), false);
-      RenderCasterList(repeat.GetOverlapPedPtrList().GetHeadPtr(), false);
-      RenderCasterList(repeat.GetOverlapObjectPtrList().GetHeadPtr(), false);
-      RenderCasterList(
-          CWorld::GetSector(x, y).GetOverlapBuildingPtrList().GetHeadPtr(),
-          true);
+      CSector &sector = CWorld::GetSector(x, y);
+      RenderCasterList(repeat.GetOverlapVehiclePtrList().GetHeadPtr());
+      RenderCasterList(repeat.GetOverlapPedPtrList().GetHeadPtr());
+      RenderCasterList(repeat.GetOverlapObjectPtrList().GetHeadPtr());
+      RenderCasterList(sector.GetOverlapBuildingPtrList().GetHeadPtr());
+      RenderCasterList(sector.GetOverlapDummyPtrList().GetHeadPtr());
     }
   }
+  RenderStaticCasters();
 }
 
 } // namespace
@@ -303,6 +362,18 @@ void CShadowMap::Update() {
   if (!pCamera && !CreateCamera())
     return;
   PlaceBox(toLight);
+
+  // indoors the light comes from the ceiling: what's more than
+  // INDOOR_CUT_HEIGHT over the player (the ceiling, the floor above, the roof)
+  // is in front of the map's near plane, so it doesn't put the room in shadow
+  float nearClip = 1.0f;
+  if (CGame::currArea != 0 && FindPlayerPed()) {
+    CVector cut = FindPlayerPed()->GetPosition();
+    cut.z += INDOOR_CUT_HEIGHT;
+    const CVector camPos = vecCentre - vecAt * MAP_DEPTH;
+    nearClip = CMaths::Max(1.0f, DotProduct(cut - camPos, vecAt));
+  }
+  RwCameraSetNearClipPlane(pCamera, nearClip);
 
   RwRGBA white = {255, 255, 255, 255};
   RwCameraClear(pCamera, &white, rwCAMERACLEARIMAGE | rwCAMERACLEARZ);

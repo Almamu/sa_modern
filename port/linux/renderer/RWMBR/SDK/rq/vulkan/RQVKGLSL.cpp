@@ -111,6 +111,13 @@ Parsed Parse(const char *source) {
       end = header.size();
     std::string statement = Trim(StripPrecision(header.substr(at, end - at)));
     at = end + 1;
+    // #6025: GLSL ES's extension directives (the shadow map receiver's
+    // GL_OES_standard_derivatives, built into Vulkan GLSL) are dropped
+    while (statement.compare(0, 10, "#extension") == 0) {
+      size_t line = statement.find('\n');
+      statement = line == std::string::npos ? std::string()
+                                            : Trim(statement.substr(line + 1));
+    }
     if (statement.empty() || statement.compare(0, 9, "precision") == 0)
       continue;
     std::vector<std::string> tokens;

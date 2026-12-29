@@ -57,20 +57,29 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 }
 
 // #6025: a receiver's (SHADERFLAG_SHADOWMAP) darkening of fcolor, before the
-// fog. The map's 4x4 texels around the point give a 3x3 kernel of bilinear
-// comparisons (weights 1 - f, 1, 1, f along each axis, over 9); each texel's
-// depth is read at its centre, so the linear filter returns it as it is. The
-// shadow fades out over the map's last 15% (the box's edge) and on surfaces
-// turned away from the light (lit by nothing there already), and a pre-lit
-// colour already as dark as a shadow (the baked lighting has it) is darkened
-// less
+// fog. The map's 3x3 texels around the point give a 2x2 kernel of bilinear
+// comparisons (below); each texel's depth is read at its centre, so the linear
+// filter returns it as it is. The shadow fades out over the map's last 15% (the
+// box's edge) and on surfaces turned away from the light (lit by nothing there
+// already), and a pre-lit colour already as dark as a shadow (the baked
+// lighting has it) is darkened less
 static void BuildShadowReceiverPixel(unsigned int flags) {
   // what of a shadow would show here: none past the box's edge, on a surface
   // turned from the light or on a pre-lit colour as dark as a shadow, and
   // there the map isn't read at all (most of a city view is beyond the box)
   PXL("vec2 sEdge = abs(Out_ShadowPos.xy * 2.0 - 1.0);");
   PXL("float sAmount = (1.0 - smoothstep(0.85, 1.0, max(sEdge.x, sEdge.y))) * "
-      "smoothstep(0.0, 0.15, Out_ShadowFacing);");
+      "smoothstep(0.1, 0.3, Out_ShadowFacing);");
+  // a surface the light grazes (a wall under a high sun, a building without
+  // normals, Out_ShadowFacing 1 then) can't hold a shadow without acne: its
+  // slope in the map's space (the map's depth runs 6 times its width,
+  // ShadowMap.cpp's MAP_DEPTH * 2 over MAP_HALF * 2) from the derivatives
+  PXL("highp vec3 sDx = dFdx(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 6.0);");
+  PXL("highp vec3 sDy = dFdy(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 6.0);");
+  PXL("highp vec3 sGeo = cross(sDx, sDy);");
+  PXL("sAmount *= smoothstep(0.02, 0.1, abs(sGeo.z) * "
+      "inversesqrt(max(dot(sGeo, "
+      "sGeo), 1e-20)));");
   if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING)) {
     // PS2 Visuals' building colour comes halved (BuildPixelSource)
     PXL("float sBright = dot(Out_Color.xyz, vec3(0.299, 0.587, 0.114))%s;",
@@ -84,26 +93,52 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   // chest) lighter: its own lighting shades it already
   if (flags & SHADERFLAG_SKIN)
     PXL("sAmount *= 0.6;");
-  PXL("if (sAmount > 0.0) {");
+  // nor where the alpha test will throw the pixel away (foliage, grass,
+  // fences: most of a forest's pixels)
+  if (flags & SHADERFLAG_ALPHATEST)
+    PXL("if (sAmount > 0.0 && fcolor.a >= AlphaTestRef) {")
+  else
+    PXL("if (sAmount > 0.0) {");
+  // a 2x2 kernel of bilinear comparisons, half a texel either side of the
+  // point: 3x3 texels, weights 1 - f, 1, f along each axis, over 4 (nine
+  // reads; the 3x3 kernel's sixteen cost 1.7 ms a frame in a forest). Past
+  // 30 metres from the camera (Out_ShadowPos.w, the view depth),
+  // where a texel is under a pixel, one bilinear comparison: the 2x2 texels
+  // at the point, four reads
+  PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
+  PXL("highp float sInv = 1.0 / ShadowParams.z;");
+  PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
+  PXL("float sLit;");
+  PXL("if (Out_ShadowPos.w < %.1f) {", 30.0);
+  PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 1.0;");
+  PXL("highp vec2 sB = floor(sT);");
+  PXL("highp vec2 sF = sT - sB;");
+  PXL("vec3 sWX = vec3(1.0 - sF.x, 1.0, sF.x);");
+  PXL("vec3 sWY = vec3(1.0 - sF.y, 1.0, sF.y);");
+  PXL("sLit = 0.0;");
+  static const char *const axis[3] = {"x", "y", "z"};
+  for (int j = 0; j < 3; j++) {
+    PXL("vec3 sR%d;", j);
+    for (int i = 0; i < 3; i++)
+      PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + vec2(%.1f, "
+          "%.1f)) * sInv).xyz, sDec));",
+          j, axis[i], i + 0.5, j + 0.5);
+    PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
+  }
+  PXL("sLit *= 0.25;");
+  PXL("} else {");
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
-  PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
-  PXL("highp float sInv = 1.0 / ShadowParams.z;");
-  PXL("vec4 sWX = vec4(1.0 - sF.x, 1.0, 1.0, sF.x);");
-  PXL("vec4 sWY = vec4(1.0 - sF.y, 1.0, 1.0, sF.y);");
-  PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
-  PXL("float sLit = 0.0;");
-  static const char *const axis[4] = {"x", "y", "z", "w"};
-  for (int j = 0; j < 4; j++) {
-    PXL("vec4 sR%d;", j);
-    for (int i = 0; i < 4; i++)
-      PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + vec2(%.1f, "
-          "%.1f)) * sInv).xyz, sDec));",
-          j, axis[i], i - 0.5, j - 0.5);
-    PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
-  }
-  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount * (1.0 - sLit / 9.0);");
+  PXL("vec4 sQ = vec4(step(sZ, dot(texture2D(ShadowMap, (sB + vec2(0.5, 0.5)) "
+      "* sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + vec2(1.5, "
+      "0.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + "
+      "vec2(0.5, 1.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, "
+      "(sB + vec2(1.5, 1.5)) * sInv).xyz, sDec)));");
+  PXL("vec2 sRow = mix(sQ.xz, sQ.yw, sF.x);");
+  PXL("sLit = mix(sRow.x, sRow.y, sF.y);");
+  PXL("}");
+  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount * (1.0 - sLit);");
   PXL("}");
 }
 
@@ -112,6 +147,10 @@ void BuildPixelSource(unsigned int flags) {
     BuildShadowCasterPixelSource(flags);
     return;
   }
+  // #6025: the receiver's surface slope from the screen-space derivatives
+  // (BuildShadowReceiverPixel); every desktop GPU's GL ES 2 has them
+  if (flags & SHADERFLAG_SHADOWMAP)
+    PXL("#extension GL_OES_standard_derivatives : enable\n");
   PXL("precision mediump float;");
   if (flags & SHADERFLAG_TEXTURE) {
     PXL("uniform sampler2D Diffuse;");
@@ -170,7 +209,7 @@ void BuildPixelSource(unsigned int flags) {
     PXL("uniform highp sampler2D ShadowMap;");
     PXL("uniform highp vec4 ShadowParams;");
     PXL("uniform highp vec4 ShadowLight;");
-    PXL("varying highp vec3 Out_ShadowPos;");
+    PXL("varying highp vec4 Out_ShadowPos;");
     PXL("varying mediump float Out_ShadowFacing;");
   }
   // PC: no water detail shader (item 8): PC's CWaterLevel draws its water
@@ -405,7 +444,7 @@ void BuildVertexSource(unsigned int flags) {
     VTX("uniform mat4 ShadowMatrix;");
     VTX("uniform vec4 ShadowParams;");
     VTX("uniform vec4 ShadowLight;");
-    VTX("varying highp vec3 Out_ShadowPos;");
+    VTX("varying highp vec4 Out_ShadowPos;");
     VTX("varying mediump float Out_ShadowFacing;");
   }
   if (flags & SHADERFLAG_PCSPECULAR) {
@@ -470,7 +509,7 @@ void BuildVertexSource(unsigned int flags) {
           "1.0;");
       VTX("vec4 sP = ShadowMatrix * vec4(WorldPos.xyz + sUnit * "
           "ShadowParams.y, 1.0);");
-      VTX("Out_ShadowPos = sP.xyz / sP.w * 0.5 + 0.5;");
+      VTX("Out_ShadowPos = vec4(sP.xyz / sP.w * 0.5 + 0.5, gl_Position.w);");
     }
 
     if (flags & SHADERFLAG_LIGHTING) {

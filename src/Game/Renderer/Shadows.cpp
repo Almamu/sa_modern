@@ -933,6 +933,9 @@ void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY,
     return;
   if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
     return;
+  // #6025: Shadow Quality High's map has the pole in it, casting for real
+  if (CShadowMap::Covers(pPole->GetPosition()))
+    return;
 
   if (CTimeCycle::GetPoleShadowStrength() == 0)
     return;
