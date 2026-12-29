@@ -5,6 +5,7 @@
 #include <windows.h>
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "../../../../../platform/platform.h"
@@ -95,6 +96,8 @@ unsigned FramePacing::Interval(void *window) {
   if (slots < 2 || slots > 4 || fabs(ratio - slots) >= 0.02 * ratio)
     return 1;
   timed = true;
+  timedSlot = slots * 1000000000ull / refresh;
+  timedRefresh = 1000000000ull / refresh;
   return slots;
 }
 
@@ -104,7 +107,7 @@ void FramePacing::AfterPresent(bool presented) {
   bool seen = false;
   unsigned long long seenAt = 0;
   if (presented && waitable) {
-    if (PortRendererSwapLag() > 0 && !timed) {
+    if (PortRendererSwapLag() > 0 || (timed && timedHold > 0)) {
       // lag 1: the frame before, which the wait before the pass waited for
       seen = beforeSeen;
       seenAt = beforeAt;
@@ -124,7 +127,35 @@ void FramePacing::AfterPresent(bool presented) {
       }
     }
   }
-  PortRendererPresentShown(seen, seen && timed, seenAt);
+  // a timed frame shown at its slot (within half a refresh of it, from the
+  // frame before's showing) was kept by the display; one shown later missed
+  // it. A machine that can't draw a frame within its slot waits at lag 1 for
+  // the next timed frames, where a frame is drawn while the last one waits
+  // (the HD 630 at 60 fps on 120 Hz gave frames of 5 and 6 refreshes, 20 fps,
+  // at lag 0): four misses in 64 frames, held for 1024 timed frames, then lag
+  // 0 is tried again, as the glue's KeepLag does for untimed swaps (whose
+  // count leaves out frames this late, a hitch's)
+  bool kept =
+      seen && timed &&
+      (lastSeenAt == 0 || seenAt - lastSeenAt <= timedSlot + timedRefresh / 2);
+  if (timed) {
+    if (timedHold > 0)
+      timedHold--;
+    else if (seen && lastSeenAt != 0) {
+      timedFrames++;
+      if (!kept && ++timedMisses >= 4) {
+        timedHold = 1024;
+        timedFrames = timedMisses = 0;
+        if (getenv("GTASA_PORT_TRACE"))
+          PortLogInfo("renderer: %s: timed frames missed their slot: one "
+                      "frame queued for the next 1024\n",
+                      api);
+      } else if (timedFrames >= 64)
+        timedFrames = timedMisses = 0;
+    }
+  }
+  lastSeenAt = seen ? seenAt : 0;
+  PortRendererPresentShown(seen, kept, seenAt);
 }
 
 } // namespace dx

@@ -21,7 +21,8 @@
 //   60 Hz, 72 at 144) presents with that many refreshes a frame
 //   (IDXGISwapChain::Present's sync interval, 2 to 4), so its frames land
 //   evenly on the display's own clock, as Vulkan's timed presents do (timed:
-//   the main thread's timer only bounds the limit).
+//   the main thread's timer only bounds the limit). Where timed frames miss
+//   their slot (four in 64), the next 1024 wait at lag 1, as the glue's lag.
 // Three paced waits in a row that don't come back within 100 ms turn the pacing
 // off until the next swap chain, as on Vulkan.
 #pragma once
@@ -51,6 +52,10 @@ private:
   bool beforeSeen = false; // the wait before the pass came back, and when
   unsigned long long beforeAt = 0;
   bool timed = false; // this swap presents with Interval's refreshes a frame
+  unsigned long long timedSlot = 0, timedRefresh = 0; // its slot and refresh
+  unsigned long long lastSeenAt = 0; // the last paced frame seen, 0 none
+  unsigned timedFrames = 0, timedMisses = 0; // timed frames at lag 0, missed
+  unsigned timedHold = 0;                    // timed frames left at lag 1
   unsigned timeouts = 0;
 };
 
