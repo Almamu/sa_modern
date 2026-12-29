@@ -215,6 +215,9 @@ bool CPostEffects::m_bColorEnable = true;
 // grain coming in, new noise, the speed blur's shake)
 #define PS2_FRAMES_PER_TIME_STEP 0.5f
 #define PS2_FRAME_MS 40
+// the speed blur's shake is drawn again on each new 40 ms of the game clock
+// (#6016): PC's frame at its 25 fps
+#define SPEED_FX_SHAKE_FRAME_MS 40
 
 static RwRaster *ps2GrainRaster;   // PS2Grain's texture, made the first time
 static RwRaster *ps2ScratchRaster; // PS2Radiosity's, the front buffer's size,
@@ -1937,13 +1940,38 @@ void CPostEffects::SpeedFX(float speed) {
   float fV1Rand = 0.0f;
   float fU2Rand = 0.0f;
   float fV2Rand = 0.0f;
+  // A fix of PC's own frame-rate dependence (#6016: the wiki's Fixes page). PC
+  // draws the shake again every frame, so it jumped 25 times a second at 25
+  // fps and 140 at 140, where the eye takes six of them as one: a shimmer, far
+  // weaker than the shake at PC's own frame rate. Here a new shake is drawn on
+  // each new SPEED_FX_SHAKE_FRAME_MS of the game clock (or when its range
+  // changes), and the picture goes over to it through those 40 ms from the
+  // last one, as smoothly as the rest of the picture moves. At 25 fps each
+  // frame shows one of PC's draws, a frame late
+  static float shakeFromU, shakeFromV; // the last two draws, 0 to 1 of the
+  static float shakeToU, shakeToV;     // range
+  static Int32 lastShake = -1;         // and their speedFXShake
+  static UInt32 lastShakeTime;         // and the last one's time
   if (speedFXShake > 0) {
     float fShakeTweak = 250.0f;
     float fShakeRange = speedFXShake / fShakeTweak;
     float fShakeRangeU = fShakeRange * ms_imf.fFrontBufferU2;
     float fShakeRangeV = fShakeRange * ms_imf.fFrontBufferV2;
-    fU1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeU);
-    fV1Rand = CGeneral::GetRandomNumberInRange(0.0f, fShakeRangeV);
+    if (speedFXShake != lastShake ||
+        CTimer::IsNewStepSince(CTimer::GetTimeInMilliseconds(), lastShakeTime,
+                               SPEED_FX_SHAKE_FRAME_MS)) {
+      shakeFromU = shakeToU;
+      shakeFromV = shakeToV;
+      shakeToU = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+      shakeToV = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
+      lastShake = speedFXShake;
+      lastShakeTime = CTimer::GetTimeInMilliseconds();
+    }
+    float phase = MIN((CTimer::GetTimeInMilliseconds() - lastShakeTime) /
+                          (float)SPEED_FX_SHAKE_FRAME_MS,
+                      1.0f);
+    fU1Rand = (shakeFromU + (shakeToU - shakeFromU) * phase) * fShakeRangeU;
+    fV1Rand = (shakeFromV + (shakeToV - shakeFromV) * phase) * fShakeRangeV;
     fU2Rand = fU1Rand;
     fV2Rand = fV1Rand;
   }
