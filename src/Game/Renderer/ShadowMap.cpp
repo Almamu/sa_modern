@@ -8,6 +8,7 @@
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
+#include "../Core/ModelIndices.h"
 #include "../Core/TimeCycle.h"
 #include "../Core/World.h"
 #include "../Maths/Maths.h"
@@ -168,6 +169,16 @@ bool InBox(const CVector &centre, float radius) {
          CMaths::Abs(DotProduct(d, vecAt)) < MAP_DEPTH;
 }
 
+// the models CEntity::PreRender gives a pole's projected shadow
+// (StoreShadowForPole: the street lights and traffic lights), which they keep
+bool IsPoleShadowModel(int32 model) {
+  return model == MI_TRAFFICLIGHTS || model == MI_TRAFFICLIGHTS_MIAMI ||
+         model == MI_TRAFFICLIGHTS_TWOVERTICAL ||
+         model == MI_TRAFFICLIGHTS_VEGAS || model == miLamppost1 ||
+         model == miLamppost2 || model == miLamppost3 ||
+         model == miDoublestreetlight1;
+}
+
 RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
   if (RpAtomicGetFlags(atomic) & rpATOMICRENDER)
     AtomicDefaultRenderCallBack(atomic);
@@ -205,7 +216,8 @@ void RenderCasterList(CPtrNode *pNode, bool bShadowMeshOnly) {
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
-        !pEntity->IsInCurrentArea() || pEntity->m_nFlags.bIsProcObject)
+        !pEntity->IsInCurrentArea() || pEntity->m_nFlags.bIsProcObject ||
+        IsPoleShadowModel(pEntity->m_nModelIndex))
       continue;
     if (bShadowMeshOnly) {
       CColModel *pColModel = &pEntity->GetColModel();

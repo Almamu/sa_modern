@@ -1132,6 +1132,18 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   `$GTASA_PORT_INSTANCE_TEST=1` draws every mesh of the building pipelines as one instance through it,
   `$GTASA_PORT_INSTANCE_TEST=2` as two at the same matrix where it neither blends nor leaves depth unwritten: both must
   draw what the plain draws do.
+- **Shadow Quality High's shadow map** (#6025, `src/Game/Renderer/ShadowMap.cpp`, docs/settings.md's `ShadowQuality`):
+  the game draws its casters into a 4096x4096 camera texture (`PortShadowMapRasterSetup` makes it an RGBA8 target with
+  a 24-bit depth) between `PortShadowMapBeginCasters` and `PortShadowMapEndCasters`, and the scene's stored meshes
+  receive it between `PortShadowMapBeginReceivers` and `PortShadowMapEndReceivers` (bawines2.cpp). Two shader flags
+  take the bits nothing on PC sets: `SHADERFLAG_SHADOWCASTER` (DETAILTEXTURE's: the draw's vertex stage, the texture's
+  alpha tested, the light-space depth packed into red, green and blue) and `SHADERFLAG_SHADOWMAP` (ENHANCEDDETAIL's: the
+  world position in the map, a 3x3 bilinear PCF of the packed depth on texture unit 2, `ShadowMatrix`, `ShadowParams`
+  and `ShadowLight`), set by `EmuShader::EvaluateRenderFlags`. In the caster pass the custom pipelines draw their meshes
+  alone (`PortPipeDrawShadowCasters`) and a see-through material casts nothing. `tools/vkspirv.py`'s `shadow_map()`
+  adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped
+  sampler) and an RGBA8 target with a depth. `$GTASA_PORT_SHADOWMAP=0` turns it off (High draws Medium then), a debug
+  aid only.
 
 ### Vulkan
 

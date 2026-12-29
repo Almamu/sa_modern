@@ -65,6 +65,22 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 // colour already as dark as a shadow (the baked lighting has it) is darkened
 // less
 static void BuildShadowReceiverPixel(unsigned int flags) {
+  // what of a shadow would show here: none past the box's edge, on a surface
+  // turned from the light or on a pre-lit colour as dark as a shadow, and
+  // there the map isn't read at all (most of a city view is beyond the box)
+  PXL("vec2 sEdge = abs(Out_ShadowPos.xy * 2.0 - 1.0);");
+  PXL("float sAmount = (1.0 - smoothstep(0.85, 1.0, max(sEdge.x, sEdge.y))) * "
+      "smoothstep(0.0, 0.15, Out_ShadowFacing);");
+  if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING)) {
+    // PS2 Visuals' building colour comes halved (BuildPixelSource)
+    PXL("float sBright = dot(Out_Color.xyz, vec3(0.299, 0.587, 0.114))%s;",
+        (flags & SHADERFLAG_PS2BUILDING) ? " * 2.0" : "");
+    // ShadowLight.w: the scene's lit level, 1 by day and lower at night and
+    // indoors, where the pre-lit colours are all darker
+    PXL("sAmount *= smoothstep(0.1 * ShadowLight.w, 0.4 * ShadowLight.w, "
+        "sBright);");
+  }
+  PXL("if (sAmount > 0.0) {");
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
@@ -83,20 +99,8 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
           j, axis[i], i - 0.5, j - 0.5);
     PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
   }
-  PXL("vec2 sEdge = abs(Out_ShadowPos.xy * 2.0 - 1.0);");
-  PXL("float sAmount = (1.0 - sLit / 9.0) * (1.0 - smoothstep(0.85, 1.0, "
-      "max(sEdge.x, sEdge.y)));");
-  PXL("sAmount *= smoothstep(0.0, 0.15, Out_ShadowFacing);");
-  if ((flags & SHADERFLAG_VERTEXCOLOR) || (flags & SHADERFLAG_LIGHTING)) {
-    // PS2 Visuals' building colour comes halved (BuildPixelSource)
-    PXL("float sBright = dot(Out_Color.xyz, vec3(0.299, 0.587, 0.114))%s;",
-        (flags & SHADERFLAG_PS2BUILDING) ? " * 2.0" : "");
-    // ShadowLight.w: the scene's lit level, 1 by day and lower at night and
-    // indoors, where the pre-lit colours are all darker
-    PXL("sAmount *= smoothstep(0.1 * ShadowLight.w, 0.4 * ShadowLight.w, "
-        "sBright);");
-  }
-  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount;");
+  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount * (1.0 - sLit / 9.0);");
+  PXL("}");
 }
 
 void BuildPixelSource(unsigned int flags) {
