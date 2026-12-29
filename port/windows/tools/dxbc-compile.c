@@ -36,7 +36,7 @@ typedef unsigned int UINT;
 #define FILE_SHARE_READ 1ul
 #define OPEN_EXISTING 3ul
 #define CREATE_ALWAYS 2ul
-#define STD_OUTPUT_HANDLE ((DWORD)-11)
+#define STD_OUTPUT_HANDLE ((DWORD) - 11)
 #define MEM_COMMIT 0x1000ul
 #define MEM_RESERVE 0x2000ul
 #define MEM_RELEASE 0x8000ul
@@ -73,9 +73,9 @@ struct Blob {
 };
 
 typedef HRESULT(WINAPI *CompileFunction)(const void *, size_t, const char *,
-                                          const void *, void *, const char *,
-                                          const char *, UINT, UINT, Blob **,
-                                          Blob **);
+                                         const void *, void *, const char *,
+                                         const char *, UINT, UINT, Blob **,
+                                         Blob **);
 typedef HRESULT(WINAPI *StripFunction)(const void *, size_t, UINT, Blob **);
 
 /* d3dcompiler.h's flags */
@@ -120,8 +120,8 @@ static char *ReadAll(const char *path, DWORD *size) {
 }
 
 static int WriteAll(const char *path, const void *data, size_t size) {
-  HANDLE file = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0,
-                            NULL);
+  HANDLE file =
+      CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
   DWORD written = 0;
   int ok;
   if (file == INVALID_HANDLE_VALUE)
@@ -190,8 +190,8 @@ void start(void) {
     dll[slash + i] = '\0';
   }
   compiler = LoadLibraryA(dll);
-  compile = compiler ? (CompileFunction)GetProcAddress(compiler, "D3DCompile")
-                     : NULL;
+  compile =
+      compiler ? (CompileFunction)GetProcAddress(compiler, "D3DCompile") : NULL;
   strip = compiler ? (StripFunction)GetProcAddress(compiler, "D3DStripShader")
                    : NULL;
   if (!compile || !strip) {
@@ -224,18 +224,17 @@ void start(void) {
       failed = 1;
       continue;
     }
-    result = compile(hlsl, hlslSize, source, NULL, NULL, "main", profile,
-                     D3DCOMPILE_OPTIMIZATION_LEVEL3 |
-                         D3DCOMPILE_IEEE_STRICTNESS,
-                     0, &code, &errors);
+    result =
+        compile(hlsl, hlslSize, source, NULL, NULL, "main", profile,
+                D3DCOMPILE_OPTIMIZATION_LEVEL3 | D3DCOMPILE_IEEE_STRICTNESS, 0,
+                &code, &errors);
     VirtualFree(hlsl, 0, MEM_RELEASE);
     if (result >= 0 && code)
-      result = strip(code->vtbl->GetBufferPointer(code),
-                     code->vtbl->GetBufferSize(code),
-                     D3DCOMPILER_STRIP_REFLECTION_DATA |
-                         D3DCOMPILER_STRIP_DEBUG_INFO |
-                         D3DCOMPILER_STRIP_PRIVATE_DATA,
-                     &stripped);
+      result = strip(
+          code->vtbl->GetBufferPointer(code), code->vtbl->GetBufferSize(code),
+          D3DCOMPILER_STRIP_REFLECTION_DATA | D3DCOMPILER_STRIP_DEBUG_INFO |
+              D3DCOMPILER_STRIP_PRIVATE_DATA,
+          &stripped);
     if (result < 0 || !stripped ||
         !WriteAll(target, stripped->vtbl->GetBufferPointer(stripped),
                   stripped->vtbl->GetBufferSize(stripped))) {

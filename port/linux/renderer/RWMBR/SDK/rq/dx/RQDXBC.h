@@ -4,8 +4,8 @@
 // tools/dxbc.py into port/windows/renderer/dx_dxbc_table.cpp from the same
 // Vulkan GLSL (../vulkan/RQVKGLSL.h's TranslateGLSL, through glslc's SPIR-V and
 // SPIRV-Cross's HLSL), and looked up by that GLSL's key (vk::SPIRVKey). Not
-// Android's. Common code (rwmbr.vcxproj), outside the backends' sets: rq/dx is what
-// the Direct3D backends share.
+// Android's. Common code (rwmbr.vcxproj), outside the backends' sets: rq/dx is
+// what the Direct3D backends share.
 //
 // The shaders' interface, which a backend binds:
 // - DX_UNIFORM_REGISTER (b0): the uniforms, one constant buffer for both
@@ -51,9 +51,9 @@ struct DXAttribScale {
   float scale[DX_ATTRIB_SCALES];
 };
 
-// the scale an attribute of this format is read with (DX_ATTRIB_SCALE_REGISTER):
-// 0 for floats and normalised ones, else the largest value of its UNORM or
-// SNORM format (255, 127, 65535, 32767)
+// the scale an attribute of this format is read with
+// (DX_ATTRIB_SCALE_REGISTER): 0 for floats and normalised ones, else the
+// largest value of its UNORM or SNORM format (255, 127, 65535, 32767)
 inline float DXAttributeScale(RQVertexAttributeFormat format, bool normalized) {
   if (normalized)
     return 0.0f;
