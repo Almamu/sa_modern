@@ -15,11 +15,17 @@
 // triangle fans: RDM_TriFan and RDM_Quads are drawn as triangle lists, their
 // indices made in the frame's ring (as rq/metal's are).
 //
-// For now each buffer is a buffer of the upload heap, written in place (#6019:
-// buffers suballocated from the GPU's own memory come later).
+// The buffers are suballocated (#6019) from pages of 4 MiB, a committed
+// buffer each (a larger buffer has a page of its own): of the GPU's own memory
+// (the default heap), each buffer's data copied in through the frame's ring
+// with the page's barriers around it, or on a GPU whose memory is the host's
+// (cache-coherent UMA: the integrated ones) of the upload heap, written in
+// place. A buffer's range goes back to its page once the frames that may draw
+// from it are done.
 #include <stdlib.h>
 #include <string.h>
 
+#include <map>
 #include <vector>
 
 #include "RQD3D12.h"
@@ -28,46 +34,180 @@ float d12ConstantColor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
 
 namespace {
 
-// a buffer's memory: a resource of the upload heap, mapped while it's filled
-struct D12Buffer {
-  ID3D12Resource *resource = nullptr;
-  D3D12_GPU_VIRTUAL_ADDRESS gpu = 0;
-  UINT64 size = 0;
-};
+const UINT64 PAGE_SIZE = 4 << 20;
+// a buffer's place in its page: a constant buffer's alignment, which covers
+// every vertex and index format's
+const UINT64 BUFFER_ALIGNMENT = 256;
 
-bool CreateStaticBuffer(D12Buffer &buffer, const void *data, UINT64 size) {
+// a page of the buffers' memory, and its free ranges (offset to size), merged
+// with their neighbours as they're given back
+struct Page {
+  D12Resource memory; // the buffer, and its state (the default heap's)
+  D3D12_GPU_VIRTUAL_ADDRESS gpu = 0;
+  void *mapped = nullptr; // the upload heap's, mapped for its life
+  UINT64 size = 0;
+  bool own = false; // a larger buffer's alone: released when it's given back
+  std::map<UINT64, UINT64> free;
+};
+std::vector<Page *> pages;
+
+// the vertex and index buffers' state of a default-heap page
+const D3D12_RESOURCE_STATES READ_STATE =
+    D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER |
+    D3D12_RESOURCE_STATE_INDEX_BUFFER;
+
+bool HostMemory() { return d12::uma && d12::cacheCoherentUma; }
+
+Page *MakePage(UINT64 size, bool own) {
   D3D12_HEAP_PROPERTIES heap = {};
-  heap.Type = D3D12_HEAP_TYPE_UPLOAD;
+  heap.Type = HostMemory() ? D3D12_HEAP_TYPE_UPLOAD : D3D12_HEAP_TYPE_DEFAULT;
   D3D12_RESOURCE_DESC desc = {};
   desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-  // 4 bytes past the end: a three-component attribute read as four
-  // (RQD3D12.h) stays inside it
-  desc.Width = (size + 4 + 15) & ~(UINT64)15;
+  desc.Width = size;
   desc.Height = 1;
   desc.DepthOrArraySize = 1;
   desc.MipLevels = 1;
   desc.SampleDesc.Count = 1;
   desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  const D3D12_RESOURCE_STATES state = HostMemory()
+                                          ? D3D12_RESOURCE_STATE_GENERIC_READ
+                                          : D3D12_RESOURCE_STATE_COMMON;
+  Page *page = new Page;
   if (FAILED(d12::device->CreateCommittedResource(
-          &heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_GENERIC_READ,
-          nullptr, __uuidof(ID3D12Resource), (void **)&buffer.resource))) {
-    buffer.resource = nullptr;
+          &heap, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
+          __uuidof(ID3D12Resource), (void **)&page->memory.resource))) {
+    delete page;
+    return nullptr;
+  }
+  page->memory.state = state;
+  if (HostMemory()) {
+    D3D12_RANGE none = {0, 0};
+    if (FAILED(page->memory.resource->Map(0, &none, &page->mapped))) {
+      page->memory.resource->Release();
+      delete page;
+      return nullptr;
+    }
+  }
+  page->gpu = page->memory.resource->GetGPUVirtualAddress();
+  page->size = size;
+  page->own = own;
+  page->free[0] = size;
+  pages.push_back(page);
+  return page;
+}
+
+// a range of bytes in a page, the first free one that fits
+bool Suballocate(UINT64 bytes, Page *&page, UINT64 &offset) {
+  if (bytes > PAGE_SIZE / 2) {
+    page = MakePage(bytes, true);
+    offset = 0;
+    if (page)
+      page->free.clear();
+    return page != nullptr;
+  }
+  for (size_t i = 0; i <= pages.size(); i++) {
+    if (i == pages.size() && !MakePage(PAGE_SIZE, false))
+      return false;
+    Page *candidate = pages[i];
+    if (candidate->own)
+      continue;
+    for (std::map<UINT64, UINT64>::iterator range = candidate->free.begin();
+         range != candidate->free.end(); ++range) {
+      if (range->second < bytes)
+        continue;
+      page = candidate;
+      offset = range->first;
+      UINT64 left = range->second - bytes;
+      candidate->free.erase(range);
+      if (left)
+        candidate->free[offset + bytes] = left;
+      return true;
+    }
+  }
+  return false;
+}
+
+// a range given back to its page (once the frames that may read it are done)
+void GiveBack(Page *page, UINT64 offset, UINT64 bytes) {
+  if (page->own) {
+    for (size_t i = 0; i < pages.size(); i++)
+      if (pages[i] == page) {
+        pages.erase(pages.begin() + i);
+        break;
+      }
+    d12::DestroyResource(page->memory);
+    delete page;
+    return;
+  }
+  std::map<UINT64, UINT64>::iterator next = page->free.lower_bound(offset);
+  if (next != page->free.end() && offset + bytes == next->first) {
+    bytes += next->second;
+    page->free.erase(next);
+  }
+  std::map<UINT64, UINT64>::iterator after = page->free.lower_bound(offset);
+  if (after != page->free.begin()) {
+    std::map<UINT64, UINT64>::iterator before = after;
+    --before;
+    if (before->first + before->second == offset) {
+      before->second += bytes;
+      return;
+    }
+  }
+  page->free[offset] = bytes;
+}
+
+// a buffer's memory: its range of a page
+struct D12Buffer {
+  ID3D12Resource *resource = nullptr; // its page's, NULL for none
+  D3D12_GPU_VIRTUAL_ADDRESS gpu = 0;
+  UINT64 size = 0;
+  Page *page = nullptr;
+  UINT64 offset = 0, bytes = 0;
+};
+
+bool CreateStaticBuffer(D12Buffer &buffer, const void *data, UINT64 size) {
+  // 4 bytes past the end: a three-component attribute read as four
+  // (RQD3D12.h) stays inside it
+  const UINT64 bytes =
+      (size + 4 + BUFFER_ALIGNMENT - 1) & ~(BUFFER_ALIGNMENT - 1);
+  Page *page;
+  UINT64 offset;
+  if (!Suballocate(bytes, page, offset)) {
+    buffer = D12Buffer();
     return false;
   }
-  void *mapped = nullptr;
-  D3D12_RANGE none = {0, 0};
-  if (SUCCEEDED(buffer.resource->Map(0, &none, &mapped))) {
-    memcpy(mapped, data, (size_t)size);
-    memset((char *)mapped + size, 0, (size_t)(desc.Width - size));
-    buffer.resource->Unmap(0, nullptr);
+  if (page->mapped) {
+    memcpy((char *)page->mapped + offset, data, (size_t)size);
+    memset((char *)page->mapped + offset + size, 0, (size_t)(bytes - size));
+  } else {
+    // through the frame's ring, in the frame's commands: the page's earlier
+    // draws read the ranges they had before it (GL's order)
+    D12Slice slice = d12::Allocate(bytes, 16);
+    memcpy(slice.mapped, data, (size_t)size);
+    memset((char *)slice.mapped + size, 0, (size_t)(bytes - size));
+    d12::Transition(page->memory, D3D12_RESOURCE_STATE_COPY_DEST);
+    d12::FlushBarriers();
+    d12::Cmd()->CopyBufferRegion(page->memory.resource, offset, slice.buffer,
+                                 slice.offset, bytes);
+    // the draws' state again, recorded with the next draw's barriers (a run
+    // of buffers made together has none between them)
+    d12::Transition(page->memory, READ_STATE);
   }
-  buffer.gpu = buffer.resource->GetGPUVirtualAddress();
+  buffer.resource = page->memory.resource;
+  buffer.gpu = page->gpu + offset;
   buffer.size = size;
+  buffer.page = page;
+  buffer.offset = offset;
+  buffer.bytes = bytes;
   return true;
 }
 
 void DestroyBuffer(D12Buffer &buffer) {
-  d12::Release(buffer.resource);
+  if (buffer.page) {
+    Page *page = buffer.page;
+    UINT64 offset = buffer.offset, bytes = buffer.bytes;
+    d12::Defer([page, offset, bytes]() { GiveBack(page, offset, bytes); });
+  }
   buffer = D12Buffer();
 }
 

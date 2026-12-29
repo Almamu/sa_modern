@@ -7,12 +7,30 @@
 // scissor and the stencil reference are set on the command list when they
 // change. Every pipeline state has the one root signature (RQD3D12.h), whose
 // arguments are set only when they differ from the bound ones.
+//
+// The warm-up (#6019, as rq/vulkan's #5785 for its pipelines): every pipeline
+// state a draw made is listed in the cache folder's d3d12/pipelines.txt, by
+// its shader's stages (their SPIR-V keys) and its state; at the next start a
+// shader's listed states are made by a thread of their own as the shader is
+// built (from the pipeline library where it has them), with the back buffer's
+// samples and the targets' format as they are then, so a draw finds its state
+// made instead of compiling it. A state the thread hasn't made yet is made at
+// its draw, as before.
+#include <direct.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include <condition_variable>
 #include <map>
+#include <mutex>
+#include <set>
 #include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 
+#include "../../../../../platform/platform.h"
 #include "../../../../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "RQD3D12.h"
 
@@ -69,6 +87,29 @@ struct PipelineState {
 
 std::map<std::string, ID3D12PipelineState *> pipelines;
 
+// the pipeline states on disk (ID3D12PipelineLibrary, where the driver has
+// it): the cache folder's d3d12/pipelines.bin, loaded as the device opens and
+// saved when it has grown (at the swap, at most every 300 frames) and at the
+// end, as rq/vulkan's pipeline cache (RQVKCache.cpp). A pipeline state is
+// stored under the hash of its key; one the library has is loaded rather than
+// compiled. A library of another driver or GPU is dropped and made again
+ID3D12PipelineLibrary *library;
+std::vector<char> libraryData; // the loaded blob, which the library reads
+bool libraryGrew;
+std::string libraryPath;
+// the library's calls, from the render queue's thread and the warm-up's (two
+// loads of one state at once aren't allowed), and libraryGrew
+std::mutex libraryMutex;
+
+void PipelineName(const std::string &key, wchar_t name[17]) {
+  unsigned long long hash = 14695981039346656037ull;
+  for (size_t i = 0; i < key.size(); i++)
+    hash = (hash ^ (unsigned char)key[i]) * 1099511628211ull;
+  for (int i = 15; i >= 0; i--, hash >>= 4)
+    name[i] = L"0123456789abcdef"[hash & 15];
+  name[16] = 0;
+}
+
 // #5827's cache of the pipeline states the draws found lately, by the hash of
 // their shader and state (rq/vulkan's DrawPipelineSlot)
 struct DrawPipelineEntry {
@@ -103,8 +144,12 @@ struct Bound {
 };
 Bound bound;
 
-ID3D12PipelineState *MakePipeline(const D12Shader *shader,
-                                  const PipelineState &st) {
+// a pipeline state of the stages and state, from the library where it has it
+// (warm: the warm-up's thread's, which doesn't count it in the stats)
+ID3D12PipelineState *MakePipeline(const D3D12_SHADER_BYTECODE &vertex,
+                                  const D3D12_SHADER_BYTECODE &pixel,
+                                  unsigned flags, const PipelineState &st,
+                                  const std::string &key, bool warm) {
   D3D12_INPUT_ELEMENT_DESC elements[d12::SCALE_COUNT];
   UINT count = 0;
   for (unsigned i = 0; i < VAT_MAX; i++) {
@@ -133,8 +178,8 @@ ID3D12PipelineState *MakePipeline(const D12Shader *shader,
     }
   D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {};
   desc.pRootSignature = d12::rootSignature;
-  desc.VS = shader->vertex;
-  desc.PS = shader->pixel;
+  desc.VS = vertex;
+  desc.PS = pixel;
   desc.BlendState.AlphaToCoverageEnable = st.alphaToCoverage;
   D3D12_RENDER_TARGET_BLEND_DESC &blend = desc.BlendState.RenderTarget[0];
   blend.BlendEnable = st.blend;
@@ -187,21 +232,282 @@ ID3D12PipelineState *MakePipeline(const D12Shader *shader,
       st.hasDepth ? DXGI_FORMAT_D24_UNORM_S8_UINT : DXGI_FORMAT_UNKNOWN;
   desc.SampleDesc.Count = st.samples;
   ID3D12PipelineState *pipeline = nullptr;
+  wchar_t name[17];
+  PipelineName(key, name);
+  if (library) {
+    std::lock_guard<std::mutex> lock(libraryMutex);
+    if (SUCCEEDED(library->LoadGraphicsPipeline(
+            name, &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline)))
+      return pipeline;
+  }
   unsigned long long start = RQ_Nanoseconds();
   HRESULT result = d12::device->CreateGraphicsPipelineState(
       &desc, __uuidof(ID3D12PipelineState), (void **)&pipeline);
-  d12::stats.pipelines++;
+  if (SUCCEEDED(result) && library) {
+    std::lock_guard<std::mutex> lock(libraryMutex);
+    if (SUCCEEDED(library->StorePipeline(name, pipeline)))
+      libraryGrew = true;
+  }
+  if (!warm)
+    d12::stats.pipelines++;
   if (FAILED(result)) {
     PortLogWarn("renderer: Direct3D 12: the pipeline state of the shader of "
                 "flags 0x%08x can't be made (%s): its draws are skipped\n",
-                shader->flags, d12::ResultText(result));
+                flags, d12::ResultText(result));
     return nullptr;
   }
-  if (d12::statsEnabled)
+  if (d12::statsEnabled && !warm)
     PortLogInfo("d3d12stats: pipeline state of flags 0x%08x made at its draw "
                 "(%.2f ms)\n",
-                shader->flags, (RQ_Nanoseconds() - start) / 1e6);
+                flags, (RQ_Nanoseconds() - start) / 1e6);
   return pipeline;
+}
+
+// ---- the warm-up's list and thread ----
+
+// a list line: the stages' SPIR-V keys and the state's bytes in hex
+std::string ListLine(uint64_t vertexKey, uint64_t pixelKey,
+                     const PipelineState &st) {
+  char text[64 + 2 * sizeof(PipelineState)];
+  int at =
+      snprintf(text, sizeof(text), "%016llx %016llx ",
+               (unsigned long long)vertexKey, (unsigned long long)pixelKey);
+  const unsigned char *bytes = (const unsigned char *)&st;
+  for (size_t i = 0; i < sizeof(st); i++)
+    at += snprintf(text + at, sizeof(text) - at, "%02x", bytes[i]);
+  return text;
+}
+
+bool OneOf(unsigned value, const unsigned *values, size_t count) {
+  for (size_t i = 0; i < count; i++)
+    if (value == values[i])
+      return true;
+  return false;
+}
+
+// a line of the list, with only the values a draw makes (a damaged or edited
+// line's go nowhere near the driver), or false
+bool ParseLine(const char *line, uint64_t &vertexKey, uint64_t &pixelKey,
+               PipelineState &st) {
+  unsigned long long v, p;
+  int used = 0;
+  if (sscanf(line, "%16llx %16llx %n", &v, &p, &used) != 2 || !used)
+    return false;
+  line += used;
+  if (strlen(line) != 2 * sizeof(PipelineState))
+    return false;
+  unsigned char *bytes = (unsigned char *)&st;
+  for (size_t i = 0; i < sizeof(st); i++) {
+    unsigned byte;
+    if (sscanf(line + 2 * i, "%2x", &byte) != 1)
+      return false;
+    bytes[i] = (unsigned char)byte;
+  }
+  vertexKey = v;
+  pixelKey = p;
+  // RQD3D12Buffer.cpp's attribute formats (and a disabled one's)
+  static const unsigned attributes[] = {DXGI_FORMAT_UNKNOWN,
+                                        DXGI_FORMAT_R32_FLOAT,
+                                        DXGI_FORMAT_R32G32_FLOAT,
+                                        DXGI_FORMAT_R32G32B32_FLOAT,
+                                        DXGI_FORMAT_R32G32B32A32_FLOAT,
+                                        DXGI_FORMAT_R8_SNORM,
+                                        DXGI_FORMAT_R8G8_SNORM,
+                                        DXGI_FORMAT_R8G8B8A8_SNORM,
+                                        DXGI_FORMAT_R8_UNORM,
+                                        DXGI_FORMAT_R8G8_UNORM,
+                                        DXGI_FORMAT_R8G8B8A8_UNORM,
+                                        DXGI_FORMAT_R16_SNORM,
+                                        DXGI_FORMAT_R16G16_SNORM,
+                                        DXGI_FORMAT_R16G16B16A16_SNORM,
+                                        DXGI_FORMAT_R16_UNORM,
+                                        DXGI_FORMAT_R16G16_UNORM,
+                                        DXGI_FORMAT_R16G16B16A16_UNORM};
+  for (size_t i = 0; i < sizeof(st.formats); i++)
+    if (!OneOf(st.formats[i], attributes,
+               sizeof(attributes) / sizeof(attributes[0])))
+      return false;
+  static const unsigned colours[] = {DXGI_FORMAT_R8G8B8A8_UNORM,
+                                     DXGI_FORMAT_R16G16B16A16_UNORM};
+  static const unsigned samples[] = {1, 2, 4, 8};
+  const unsigned char flags[] = {
+      st.instanced,  st.hasDepth, st.blend,    st.alphaToCoverage, st.depthTest,
+      st.depthWrite, st.stencil,  st.frontCCW, st.depthBias};
+  for (size_t i = 0; i < sizeof(flags); i++)
+    if (flags[i] > 1)
+      return false;
+  // the key leaves a disabled blend's factors and a disabled stencil's
+  // operations at 0
+  const unsigned char factors[] = {st.src, st.dst, st.srcAlpha, st.dstAlpha};
+  for (size_t i = 0; i < sizeof(factors); i++)
+    if (st.blend ? factors[i] < D3D12_BLEND_ZERO ||
+                       factors[i] > D3D12_BLEND_INV_DEST_COLOR
+                 : factors[i] != 0)
+      return false;
+  const unsigned char ops[] = {st.stencilOp, st.fail, st.depthFail, st.pass};
+  for (size_t i = 0; i < sizeof(ops); i++)
+    if (st.stencil ? ops[i] < 1 || ops[i] > 8 : ops[i] != 0)
+      return false;
+  return st.topologyType >= D3D12_PRIMITIVE_TOPOLOGY_TYPE_POINT &&
+         st.topologyType <= D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE &&
+         OneOf(st.colorFormat, colours, 2) && OneOf(st.samples, samples, 4) &&
+         st.writeMask <= 0xf && st.depthOp >= D3D12_COMPARISON_FUNC_NEVER &&
+         st.depthOp <= D3D12_COMPARISON_FUNC_ALWAYS &&
+         st.cull >= D3D12_CULL_MODE_NONE && st.cull <= D3D12_CULL_MODE_BACK;
+}
+
+// the list as read at the start, by the stages' keys, and every line now
+// (what's saved)
+std::multimap<std::pair<uint64_t, uint64_t>, PipelineState> listed;
+std::set<std::string> listLines;
+bool listGrew;
+std::string listPath;
+// a list longer than this isn't the game's (it has some hundreds)
+const size_t LIST_LIMIT = 8192;
+
+void ReadList() {
+  FILE *file = fopen(listPath.c_str(), "r");
+  if (!file)
+    return;
+  char line[256];
+  while (fgets(line, sizeof(line), file) && listLines.size() < LIST_LIMIT) {
+    line[strcspn(line, "\r\n")] = 0;
+    uint64_t vertexKey, pixelKey;
+    PipelineState st;
+    memset(&st, 0, sizeof(st));
+    if (!ParseLine(line, vertexKey, pixelKey, st))
+      continue;
+    if (listLines.insert(line).second)
+      listed.insert(std::make_pair(std::make_pair(vertexKey, pixelKey), st));
+  }
+  fclose(file);
+}
+
+// a state a draw made, listed for the next start's warm-up
+void ListPipeline(const D12Shader *shader, const PipelineState &st) {
+  if (listPath.empty() || listLines.size() >= LIST_LIMIT)
+    return;
+  if (listLines.insert(ListLine(shader->vertexKey, shader->pixelKey, st))
+          .second)
+    listGrew = true;
+}
+
+struct WarmJob {
+  std::string key;
+  D3D12_SHADER_BYTECODE vertex, pixel; // the table's, which never goes
+  unsigned flags;
+  PipelineState st;
+};
+// the jobs (the last queued first: a shader built in play comes before the
+// start's that are left), the states made, and the thread
+struct WarmShared {
+  std::mutex mutex;
+  std::condition_variable wake;
+  std::vector<WarmJob> jobs;
+  std::vector<std::pair<std::string, ID3D12PipelineState *>> made;
+  bool stop = false;
+  unsigned count = 0;
+  unsigned long long ns = 0;
+};
+WarmShared &warm = *new WarmShared;
+std::thread *warmThread;
+// the render queue's thread's: the keys queued once each, and every shader
+// built (for WarmTargetsChanged)
+std::set<std::string> warmQueued;
+struct WarmShader {
+  unsigned id, flags;
+  uint64_t vertexKey, pixelKey;
+  D3D12_SHADER_BYTECODE vertex, pixel;
+};
+std::map<unsigned, WarmShader> warmShaders;
+
+void WarmThread() {
+  std::unique_lock<std::mutex> lock(warm.mutex);
+  while (true) {
+    while (!warm.stop && warm.jobs.empty())
+      warm.wake.wait(lock);
+    if (warm.stop)
+      return;
+    WarmJob job = warm.jobs.back();
+    warm.jobs.pop_back();
+    lock.unlock();
+    unsigned long long start = RQ_Nanoseconds();
+    ID3D12PipelineState *pipeline =
+        MakePipeline(job.vertex, job.pixel, job.flags, job.st, job.key, true);
+    unsigned long long took = RQ_Nanoseconds() - start;
+    lock.lock();
+    warm.count++;
+    warm.ns += took;
+    if (pipeline)
+      warm.made.push_back(std::make_pair(job.key, pipeline));
+    if (warm.jobs.empty() && d12::statsEnabled)
+      PortLogInfo("d3d12stats: the warm-up has made %u pipeline states "
+                  "(%.1f ms)\n",
+                  warm.count, warm.ns / 1e6);
+  }
+}
+
+std::string PipelineKey(unsigned shaderId, const PipelineState &st) {
+  std::string key((const char *)&shaderId, sizeof(shaderId));
+  key.append((const char *)&st, sizeof(st));
+  return key;
+}
+
+// a shader's listed states for the targets as they are now: a back buffer's
+// entry (more than one sample) with the back buffer's samples, every entry
+// in the targets' format
+void WarmShaderNow(const WarmShader &shader) {
+  typedef std::multimap<std::pair<uint64_t, uint64_t>, PipelineState> List;
+  std::pair<List::iterator, List::iterator> range =
+      listed.equal_range(std::make_pair(shader.vertexKey, shader.pixelKey));
+  std::vector<WarmJob> jobs;
+  for (List::iterator i = range.first; i != range.second; ++i) {
+    WarmJob job;
+    job.st = i->second;
+    if (job.st.samples > 1) {
+      D12Resource *depth = d12::BackDepth();
+      job.st.samples = (unsigned char)(depth->samples ? depth->samples : 1);
+      if (job.st.samples == 1)
+        job.st.alphaToCoverage = 0;
+    }
+    job.st.colorFormat = (unsigned char)d12::ColourFormat();
+    job.key = PipelineKey(shader.id, job.st);
+    if (pipelines.count(job.key) || !warmQueued.insert(job.key).second)
+      continue;
+    job.vertex = shader.vertex;
+    job.pixel = shader.pixel;
+    job.flags = shader.flags;
+    jobs.push_back(job);
+  }
+  if (jobs.empty())
+    return;
+  std::lock_guard<std::mutex> lock(warm.mutex);
+  for (size_t i = jobs.size(); i-- > 0;)
+    warm.jobs.push_back(jobs[i]);
+  if (!warmThread)
+    warmThread = new std::thread(WarmThread);
+  warm.wake.notify_one();
+}
+
+// the thread's states into the map (a state a draw made meanwhile kept)
+void WarmDrain() {
+  std::vector<std::pair<std::string, ID3D12PipelineState *>> made;
+  {
+    std::lock_guard<std::mutex> lock(warm.mutex);
+    if (warm.made.empty())
+      return;
+    made.swap(warm.made);
+  }
+  for (size_t i = 0; i < made.size(); i++) {
+    std::map<std::string, ID3D12PipelineState *>::iterator found =
+        pipelines.find(made[i].first);
+    if (found == pipelines.end())
+      pipelines.insert(made[i]);
+    else if (!found->second)
+      found->second = made[i].second;
+    else
+      made[i].second->Release();
+  }
 }
 
 void SetDynamicState(ID3D12GraphicsCommandList *cmd) {
@@ -378,6 +684,131 @@ bool MakeRootSignature() {
   return SUCCEEDED(result);
 }
 
+void PipelineCacheInit() {
+  ID3D12Device1 *device1 = nullptr;
+  if (FAILED(
+          device->QueryInterface(__uuidof(ID3D12Device1), (void **)&device1)))
+    return;
+  const char *folder = PortCacheDirectory();
+  if (folder && *folder) {
+    std::string d3d12Folder = std::string(folder) + "/d3d12";
+    _mkdir(folder);
+    _mkdir(d3d12Folder.c_str());
+    libraryPath = d3d12Folder + "/pipelines.bin";
+    if (FILE *file = fopen(libraryPath.c_str(), "rb")) {
+      fseek(file, 0, SEEK_END);
+      long size = ftell(file);
+      fseek(file, 0, SEEK_SET);
+      if (size > 0) {
+        libraryData.resize(size);
+        if (fread(&libraryData[0], 1, size, file) != (size_t)size)
+          libraryData.clear();
+      }
+      fclose(file);
+    }
+  }
+  HRESULT result =
+      libraryData.empty()
+          ? E_FAIL
+          : device1->CreatePipelineLibrary(&libraryData[0], libraryData.size(),
+                                           __uuidof(ID3D12PipelineLibrary),
+                                           (void **)&library);
+  if (!libraryPath.empty()) {
+    listPath =
+        libraryPath.substr(0, libraryPath.size() - strlen("pipelines.bin")) +
+        "pipelines.txt";
+    ReadList();
+  }
+  if (FAILED(result)) {
+    // none yet, or another driver's: an empty one
+    libraryData.clear();
+    library = nullptr;
+    if (FAILED(device1->CreatePipelineLibrary(
+            nullptr, 0, __uuidof(ID3D12PipelineLibrary), (void **)&library)))
+      library = nullptr;
+  }
+  device1->Release();
+  if (statsEnabled)
+    PortLogInfo("d3d12stats: pipeline library %s (%u bytes)\n",
+                library ? "open" : "not supported",
+                (unsigned)libraryData.size());
+}
+
+// a file written whole under a temporary name, then put in place
+static void WriteWhole(const std::string &path, const char *data, size_t size) {
+  std::string temporary = path + ".new";
+  if (FILE *file = fopen(temporary.c_str(), "wb")) {
+    bool written = fwrite(data, 1, size, file) == size;
+    fclose(file);
+    if (written) {
+      remove(path.c_str());
+      rename(temporary.c_str(), path.c_str());
+    }
+  }
+}
+
+void PipelineCacheSave(int frame, bool force) {
+  if (!force && frame % 300 != 0)
+    return;
+  WarmDrain();
+  if (listGrew && !listPath.empty()) {
+    std::string text;
+    for (std::set<std::string>::const_iterator i = listLines.begin();
+         i != listLines.end(); ++i)
+      text += *i + "\n";
+    WriteWhole(listPath, text.data(), text.size());
+    listGrew = false;
+  }
+  std::vector<char> blob;
+  {
+    std::lock_guard<std::mutex> lock(libraryMutex);
+    if (!library || !libraryGrew || libraryPath.empty())
+      return;
+    SIZE_T size = library->GetSerializedSize();
+    blob.resize(size);
+    if (!size || FAILED(library->Serialize(&blob[0], size)))
+      return;
+    libraryGrew = false;
+  }
+  WriteWhole(libraryPath, &blob[0], blob.size());
+}
+
+void WarmPipelines(D12Shader *shader) {
+  if (!shader->vertex.pShaderBytecode || !shader->pixel.pShaderBytecode)
+    return;
+  WarmShader &record = warmShaders[shader->id];
+  record.id = shader->id;
+  record.flags = shader->flags;
+  record.vertexKey = shader->vertexKey;
+  record.pixelKey = shader->pixelKey;
+  record.vertex = shader->vertex;
+  record.pixel = shader->pixel;
+  if (!listed.empty())
+    WarmShaderNow(record);
+}
+
+void WarmTargetsChanged() {
+  if (listed.empty())
+    return;
+  for (std::map<unsigned, WarmShader>::const_iterator i = warmShaders.begin();
+       i != warmShaders.end(); ++i)
+    WarmShaderNow(i->second);
+}
+
+void WarmStop() {
+  if (!warmThread)
+    return;
+  {
+    std::lock_guard<std::mutex> lock(warm.mutex);
+    warm.stop = true;
+  }
+  warm.wake.notify_one();
+  warmThread->join();
+  delete warmThread;
+  warmThread = nullptr;
+  WarmDrain();
+}
+
 void InvalidateState() {
   dynamicDirty = true;
   memset(&bound, 0, sizeof(bound));
@@ -445,13 +876,24 @@ bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
       memcmp(&cached.st, &st, sizeof(st)) == 0)
     pipeline = cached.pipeline;
   else {
-    std::string key((const char *)&shader->id, sizeof(shader->id));
-    key.append((const char *)&st, sizeof(st));
+    std::string key = PipelineKey(shader->id, st);
     std::map<std::string, ID3D12PipelineState *>::iterator found =
         pipelines.find(key);
-    if (found == pipelines.end())
-      found =
-          pipelines.insert(std::make_pair(key, MakePipeline(shader, st))).first;
+    if (found == pipelines.end()) {
+      // the warm-up's thread may have made it
+      WarmDrain();
+      found = pipelines.find(key);
+    }
+    if (found == pipelines.end()) {
+      found = pipelines
+                  .insert(std::make_pair(
+                      key, MakePipeline(shader->vertex, shader->pixel,
+                                        shader->flags, st, key, false)))
+                  .first;
+      // listed for the next start's warm-up
+      if (found->second)
+        ListPipeline(shader, st);
+    }
     pipeline = found->second;
     if (!pipeline)
       return false;
