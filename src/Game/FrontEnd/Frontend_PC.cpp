@@ -410,7 +410,9 @@ void CMenuManager::SaveSettings() {
   // is kept, as gta_sa.set had it
   Settings.antiAliasing =
       m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL ? 1 : m_PrefsAntiAliasing;
-  Settings.fxQuality = g_fx.GetFxQuality();
+  // #6026: the FX level the split settings are closest to, kept for the builds
+  // from before (GraphicsQuality.h)
+  Settings.fxQuality = GraphicsQualityToFx();
   Settings.lod = m_PrefsLOD;
   Settings.subtitles = m_PrefsShowSubtitles != 0;
   // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554:
@@ -645,8 +647,8 @@ void CMenuManager::LoadSettings() {
   // #6026: Visual FX Quality's split settings, sa.ini's or, from a sa.ini
   // from before, Visual FX Quality's; a new sa.ini's are Medium's, PC's FX
   // Very High
-  if (LoadGraphicsQuality())
-    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH);
+  LoadGraphicsQuality();
+  g_fx.SetFxQuality((FxQuality_e)GraphicsQualityToFx());
 
   // the Antialiasing row's value (#5683): the level, with FXAA's bit when the
   // port's FXAA setting is on
@@ -933,14 +935,59 @@ int32 GetMenuDisplay() {
 
 // the next display (step 1) or the one before (-1), wrapping; kept at once, as
 // the registry's rows are
+// the registry's rows are. #6026: no helper text while the row changes; the
+// restart notice comes on leaving the page (IsRestartNeeded)
 static void ChangeMenuDisplay(int32 Step) {
   const int32 Count = MenuGetNumDisplays();
   ChosenDisplay = (GetMenuDisplay() + Step + Count) % Count;
   MenuSetDisplay(ChosenDisplay);
-  if (ChosenDisplay != MenuGetDisplayInUse())
-    FrontEndMenuManager.SetHelperText(HELPER_DISPLAY_NEXT_START);
-  else
-    FrontEndMenuManager.ResetHelperText();
+}
+
+// Display > Screen's Renderer row (#6026; the user's layout, 2026-12-29): not
+// PC's. The renderer the start-up window (osw.cpp's DialogFunc, osw_linux.cpp's
+// PortSelectDevice) chooses and saves as sa.ini's [Display] Renderer, for the
+// next start: RenderWare's driver is picked before the menu. The platform layer
+// lists the ones this build has
+int32 MenuGetNumRenderers();
+int32 MenuGetRendererInUse();
+int32 MenuGetSavedRenderer();
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size);
+void MenuSetRenderer(int32 Renderer);
+static int32 ChosenRenderer = -1; // sa.ini's, read once
+
+int32 GetMenuRenderer() {
+  if (ChosenRenderer < 0)
+    ChosenRenderer = MenuGetSavedRenderer();
+  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
+    ChosenRenderer = MenuGetRendererInUse();
+  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
+    ChosenRenderer = 0;
+  return ChosenRenderer;
+}
+
+static void ChangeMenuRenderer(int32 Step) {
+  const int32 Count = MenuGetNumRenderers();
+  if (Count < 1)
+    return;
+  ChosenRenderer = (GetMenuRenderer() + Step + Count) % Count;
+  MenuSetRenderer(ChosenRenderer);
+}
+
+const char *GetMenuRendererText() {
+  static char Text[32];
+  MenuGetRendererName(GetMenuRenderer(), Text, sizeof(Text));
+  return Text;
+}
+
+// #6026 (the user's request, 2026-12-29): whether a setting the game reads only
+// at the start (Screen's Renderer and Monitor) was changed from the one in
+// use, so that leaving the page says a restart is needed (HELPER_RESTART).
+// Every other row of Display's pages is used at once, the graphics presets'
+// among them
+bool8 IsRestartNeeded() {
+  return GetMenuDisplay() != MenuGetDisplayInUse() ||
+         (MenuGetNumRenderers() > 1 &&
+          GetMenuRenderer() != MenuGetRendererInUse());
 }
 
 // the row's text (Frontend.cpp's DrawStandardMenus): the display's number and
@@ -1541,6 +1588,35 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
   case MENUOPT_DISPLAY_MONITOR:
     ChangeMenuDisplay(
         LeftRight < 0 ? -1 : 1); // Enter steps on as the right arrow does
+    break;
+  case MENUOPT_RENDERER: // #6026: for the next start, as Monitor
+    ChangeMenuRenderer(LeftRight < 0 ? -1 : 1);
+    break;
+  // #6026: Visual FX Quality's split settings (GraphicsQuality.h), the next
+  // level or the one before, wrapping as Visual FX Quality's did; used at once
+  case MENUOPT_PARTICLE_QUALITY:
+    SetParticleQuality((GetParticleQuality() + (LeftRight < 0 ? -1 : 1) +
+                        NUM_PARTICLE_QUALITIES) %
+                       NUM_PARTICLE_QUALITIES);
+    break;
+  case MENUOPT_VEGETATION_QUALITY:
+    SetVegetationQuality((GetVegetationQuality() + (LeftRight < 0 ? -1 : 1) +
+                          NUM_VEGETATION_QUALITIES) %
+                         NUM_VEGETATION_QUALITIES);
+    break;
+  case MENUOPT_REFLECTION_QUALITY:
+    SetReflectionQuality((GetReflectionQuality() + (LeftRight < 0 ? -1 : 1) +
+                          NUM_REFLECTION_QUALITIES) %
+                         NUM_REFLECTION_QUALITIES);
+    break;
+  case MENUOPT_CLOUD_QUALITY:
+    SetCloudQuality(
+        (GetCloudQuality() + (LeftRight < 0 ? -1 : 1) + NUM_CLOUD_QUALITIES) %
+        NUM_CLOUD_QUALITIES);
+    break;
+  case MENUOPT_TEXTURE_FILTERING:
+    SetTextureAnisotropy(
+        NextTextureAnisotropy(GetTextureAnisotropy(), LeftRight < 0 ? -1 : 1));
     break;
   case MENUOPT_WINDOW_MODE:
     // Full Screen, Borderless, Windowed (#5808), wrapping; Enter steps on as
@@ -2658,6 +2734,27 @@ void CMenuManager::DisplayHelperText(const char *passedHelper) {
       CFont::PrintStringFromBottom(
           StretchX(HELPER_TEXT_X),
           RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
+      break;
+    }
+    case HELPER_RESTART: {
+      // not PC's (#6026): FED_RST, sa_data_files' in each language, with its
+      // English standing in for a text without it, as FET_STF's does. Above
+      // the PS2 menu style's tabs and helpers (RenderHeadingOptionsMenu's 383),
+      // in the middle; PC's helper text's place otherwise
+      static char RestartText[] =
+          "A RESTART IS REQUIRED FOR ALL THE CHANGES TO TAKE EFFECT";
+      pHelperString = TheText.Get("FED_RST");
+      if (pHelperString[0] == '\0')
+        pHelperString = RestartText;
+      if (GetMenuStylePS2()) {
+        CFont::SetOrientation(FO_CENTRE);
+        CFont::PrintString(StretchX(DEFAULT_HUD_WIDTH / 2.0f),
+                           StretchY(PS2_RESTART_NOTICE_Y), pHelperString);
+      } else
+        CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X),
+                                     RsGlobal.screenHeight -
+                                         StretchY(HELPER_TEXT_BOTTOM),
+                                     pHelperString);
       break;
     }
     case HELPER_APPLY:
@@ -3809,7 +3906,8 @@ void CMenuManager::UserInput() {
         CurrentScreen == SCR_DISPLAY_OTHER ||
         CurrentScreen == SCR_DISPLAY_HUD ||
         CurrentScreen == SCR_DISPLAY_SUBTITLES ||
-        CurrentScreen == SCR_DISPLAY_DRAW_DISTANCE) {
+        CurrentScreen == SCR_DISPLAY_DRAW_DISTANCE ||
+        CurrentScreen == SCR_DISPLAY_LOOK) {
       switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction) {
       case MENUOPT_BACK:
       case MENUOPT_JUMP:

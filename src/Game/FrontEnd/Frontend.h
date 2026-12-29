@@ -65,7 +65,10 @@ enum {
   HELPER_SAVE_STATS_FAILED,  // not PC's: stats.html couldn't be written
                              // (FET_STF, sa_data_files' text)
   HELPER_DISPLAY_NEXT_START, // not PC's: the Screen page's Monitor row (#5683):
-                             // the display is opened at the start
+                             // the display is opened at the start (unused
+                             // since #6026: HELPER_RESTART says it)
+  HELPER_RESTART, // not PC's (#6026): leaving Display > Screen with a setting
+                  // read only at the start changed (FED_RST)
 };
 
 // RedefiningControls: which controls the redefine screen edits (Android's)
@@ -246,8 +249,14 @@ enum {
 // (LOD_EXTRA_NUM_STEPS of them); its first LOD_NUM_STEPS / (LOD_NUM_STEPS +
 // LOD_EXTRA_NUM_STEPS) is PC's range, in PC's steps
 #define LOD_MAX 4.0f
-#define LOD_EXTRA_STEP 0.2f
-#define LOD_EXTRA_NUM_STEPS 11.0f
+// #6026 (the user's request, 2026-12-29): steps of 0.05 past 1.8 (0.2 before),
+// for a finer choice, on a longer slider (LOD_SLIDER_*: from where the five
+// languages' row names have ended, German's and French's last, to PC's end)
+#define LOD_EXTRA_STEP 0.05f
+#define LOD_EXTRA_NUM_STEPS 44.0f
+#define LOD_SLIDER_X 432.0f                 // SLIDER_X less the extra length
+#define LOD_SLIDER_LENGTH 168.0f            // 1.68 times SLIDER_LENGTH
+#define LOD_SLIDER_SEGMENTS 27              // DisplaySlider's 16, as much more
 float LodSliderPosition(float lod);         // #5729: Frontend.cpp
 #define MOUSE_ACCEL_SLIDER_POSITIONS 16     // the fix's own (#5525)
 #define MOUSE_ACCEL_STEPS_PER_DOUBLING 3.0f // the fix's own (#5525)
@@ -437,8 +446,11 @@ float LodSliderPosition(float lod);         // #5729: Frontend.cpp
 #define HELPER_TEXT_X 610.0f     // real name unknown
 #define HELPER_TEXT_BOTTOM 10.0f // real name unknown
 #define HELPER_FADE_START 300    // real name unknown
-#define HELPER_FADE_STEP 2       // real name unknown
-#define HELPER_FADE_TIME 10      // real name unknown
+// #6026: the restart notice's, held longer (it's said once, on leaving the
+// page)
+#define HELPER_RESTART_FADE_START 900
+#define HELPER_FADE_STEP 2  // real name unknown
+#define HELPER_FADE_TIME 10 // real name unknown
 // the helper text's fade takes a step once a frame that starts a new
 // HELPER_FADE_FRAME_MS of the pause-mode clock
 // (#4956): every frame at PC's 25 fps, whose frames are longer than
@@ -714,8 +726,10 @@ public:
   void PrintStats();
   void PrintMap();
   void PrintBrief();
+  // Segments: PC's 16, or more for a longer slider (#6026's Draw Distance)
   Int32 DisplaySlider(float ScreenX, float ScreenY, float StartHeight,
-                      float EndHeight, float Length, float Value, int seg_size);
+                      float EndHeight, float Length, float Value, int seg_size,
+                      int Segments = 16);
   void JumpToGenericMessageScreen(int8 NewScreen, const char *HeadingText,
                                   const char *ErrorText);
   void SwitchMenuOnAndOff();
@@ -867,6 +881,11 @@ public:
 // The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in
 // sa.ini as [Display] MenuStyle
 bool8 GetMenuStylePS2();
+// Frontend_PC.cpp (#6026): a setting read only at the start (Display > Screen's
+// Renderer or Monitor) differs from the one in use
+bool8 IsRestartNeeded();
+// the restart notice's line in the PlayStation 2 menu style, above its tabs
+#define PS2_RESTART_NOTICE_Y 358.0f
 void SetMenuStylePS2(bool8 bPS2);
 // aScreens set to the style's table (the PS2 one built the first time): whether
 // it's the PS2's

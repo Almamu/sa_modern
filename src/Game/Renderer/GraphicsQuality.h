@@ -65,6 +65,13 @@ int GetTextureAnisotropy();
 void SetTextureAnisotropy(int anisotropy);
 // the anisotropy a texture is given: none (1) to the card's maximum
 int TextureAnisotropyLevel();
+// the Texture Filtering row's (#6026): the level it shows (1 off, else the
+// samples; the default, the card's most, as 16 where the card says nothing),
+// the next or the one before (step 1 or -1, wrapping), and whether the
+// renderer has anisotropic filtering at all (Direct3D 9)
+int TextureAnisotropyShown();
+int NextTextureAnisotropy(int anisotropy, int step);
+bool IsTextureAnisotropyAvailable();
 
 // CMenuManager::LoadSettings: sa.ini's settings, or (a sa.ini from before
 // #6026) Visual FX Quality's, written in their place. True if there were no

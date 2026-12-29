@@ -115,6 +115,40 @@ int TextureAnisotropyLevel() {
   return Chosen.anisotropy;
 }
 
+// the row's levels: off, 2, 4 and 8 samples below the card's most, then its
+// most (TEXTURE_ANISOTROPY_MAX, PC's at FX High and Very High)
+static const int AnisotropyLevels[] = {TEXTURE_ANISOTROPY_OFF, 2, 4, 8,
+                                       TEXTURE_ANISOTROPY_MAX};
+#define NUM_ANISOTROPY_LEVELS                                                  \
+  ((int)(sizeof(AnisotropyLevels) / sizeof(AnisotropyLevels[0])))
+
+static int MaxAnisotropyShown() {
+  int maximum = AnisoAvailable ? RpAnisotGetMaxSupportedMaxAnisotropy() : 16;
+  return maximum > 1 ? maximum : 16;
+}
+
+int TextureAnisotropyShown() {
+  if (Chosen.anisotropy == TEXTURE_ANISOTROPY_MAX ||
+      Chosen.anisotropy > MaxAnisotropyShown())
+    return MaxAnisotropyShown();
+  return Chosen.anisotropy;
+}
+
+int NextTextureAnisotropy(int anisotropy, int step) {
+  const int maximum = MaxAnisotropyShown();
+  int i = NUM_ANISOTROPY_LEVELS - 1; // the most, or a value past it
+  for (int j = 0; j < NUM_ANISOTROPY_LEVELS - 1; j++)
+    if (AnisotropyLevels[j] == anisotropy && anisotropy < maximum)
+      i = j;
+  do // past a level the card hasn't (8 where its most is 4)
+    i = (i + step + NUM_ANISOTROPY_LEVELS) % NUM_ANISOTROPY_LEVELS;
+  while (AnisotropyLevels[i] != TEXTURE_ANISOTROPY_MAX &&
+         AnisotropyLevels[i] >= maximum);
+  return AnisotropyLevels[i];
+}
+
+bool IsTextureAnisotropyAvailable() { return AnisoAvailable; }
+
 bool LoadGraphicsQuality() {
   int result = GraphicsQualityRead(UserSettings(), &Chosen);
   if (result != GRAPHICS_QUALITY_READ)
