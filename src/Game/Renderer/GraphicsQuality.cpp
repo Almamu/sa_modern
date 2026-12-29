@@ -13,12 +13,10 @@
 extern bool AnisoAvailable; // TxdLoad.cpp's: the card has anisotropy
 
 // the settings in use: Medium's until LoadGraphicsQuality reads sa.ini's
-static CGraphicsQuality Chosen = {SHADOW_QUALITY_MEDIUM,
-                                  PARTICLE_QUALITY_MEDIUM,
-                                  VEGETATION_QUALITY_MEDIUM,
-                                  REFLECTION_QUALITY_MEDIUM,
-                                  CLOUD_QUALITY_MEDIUM,
-                                  TEXTURE_ANISOTROPY_MAX};
+static CGraphicsQuality Chosen = {
+    SHADOW_QUALITY_MEDIUM,     PARTICLE_QUALITY_MEDIUM,
+    VEGETATION_QUALITY_MEDIUM, REFLECTION_QUALITY_MEDIUM,
+    CLOUD_QUALITY_MEDIUM,      TEXTURE_ANISOTROPY_MAX};
 
 static_assert(NUM_SHADOW_QUALITIES == USER_SETTINGS_NUM_SHADOW_QUALITIES &&
                   SHADOW_QUALITY_MEDIUM == USER_SETTINGS_SHADOW_QUALITY_MEDIUM,
@@ -111,7 +109,8 @@ void SetTextureAnisotropy(int anisotropy) {
 
 int TextureAnisotropyLevel() {
   int maximum = AnisoAvailable ? RpAnisotGetMaxSupportedMaxAnisotropy() : 1;
-  if (Chosen.anisotropy == TEXTURE_ANISOTROPY_MAX || Chosen.anisotropy > maximum)
+  if (Chosen.anisotropy == TEXTURE_ANISOTROPY_MAX ||
+      Chosen.anisotropy > maximum)
     return maximum;
   return Chosen.anisotropy;
 }

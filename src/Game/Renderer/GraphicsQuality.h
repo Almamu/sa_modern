@@ -1,11 +1,11 @@
 #pragma once
 
 // Not PC's (#6026): PC's Visual FX Quality (g_fx's FxQuality_e) split into one
-// setting for each thing it decided, each kept in sa.ini's [Display]. The user's
-// levels (2026-12-29): Medium is PC at FX Very High, and PC's lower FX levels
-// are the levels below it, where they differ; above Medium is the port's own.
-// Shadow Quality (ShadowQuality.h) is one of them. A sa.ini from before has
-// VisualFXQuality only: LoadGraphicsQuality takes them from it, once
+// setting for each thing it decided, each kept in sa.ini's [Display]. The
+// user's levels (2026-12-29): Medium is PC at FX Very High, and PC's lower FX
+// levels are the levels below it, where they differ; above Medium is the port's
+// own. Shadow Quality (ShadowQuality.h) is one of them. A sa.ini from before
+// has VisualFXQuality only: LoadGraphicsQuality takes them from it, once
 // (UserSettings.cpp's GraphicsQualityRead). The settings show at once.
 
 // Particle Quality ([Display] ParticleQuality): FxManager_c::CreateFxSystem's
