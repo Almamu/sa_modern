@@ -14,8 +14,8 @@ Style, Interface, HUD and Other. Both menu styles use the same tables (Menus.cpp
     "16X" where the card says nothing). It is greyed where the renderer has no anisotropic filtering: only Direct3D 9
     has any.
   - Only the coming preset row says "(Original)". These rows show plain levels.
-- **View Distance** is Graphics' Draw Distance page, moved up to Display. The **Draw Distance slider** is twice PC's
-  length (from x 400, where the five languages' names have ended) with 32 segments, and past 1.8 it steps 0.05 where it
+- **View Distance** is Graphics' Draw Distance page, moved up to Display. The **Draw Distance slider** is 1.68 times PC's
+  length (from x 432, clear of the longest names, German's and French's) with 27 segments, and past 1.8 it steps 0.05 where it
   stepped 0.2 (60 steps in all, 27 before). The page's other rows are values, not sliders.
 - **Visual Style** holds PS2 Visuals and Vector Map and Icons, the look's choices, which no preset will set.
 

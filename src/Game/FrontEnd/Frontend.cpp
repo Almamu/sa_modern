@@ -1739,8 +1739,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       case MENUOPT_SLIDER_LOD:
         y_pos = SLIDER_Y;
-        // #6026: twice as long as PC's, from LOD_SLIDER_X (the five
-        // languages' row names end before it), with twice the segments
+        // #6026: 1.68 times PC's, from LOD_SLIDER_X (the five languages'
+        // row names end before it), with as many more segments
         xbound = DisplaySlider(
             StretchX(LOD_SLIDER_X), StretchY(y_pos),
             StretchY(SLIDER_START_HEIGHT), StretchY(SLIDER_END_HEIGHT),
