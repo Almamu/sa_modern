@@ -96,6 +96,7 @@ float SmoothStep(float from, float to, float x) {
 }
 
 float FindLight(CVector &toLight, float &litLevel) {
+  toLight = CVector(0.0f, 0.0f, 1.0f);
   litLevel = 1.0f;
   if (CPostEffects::m_bNightVision || CPostEffects::m_bInfraredVision)
     return 0.0f;
