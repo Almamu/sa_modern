@@ -265,6 +265,8 @@ def pdb_symbols(exe, base, quiet=True):
                     if symbol.Tag != wanted_tag:
                         return 1
                     address = ctypes.cast(symbol_ptr, ctypes.c_void_p).value
+                    if symbol.Address < base:
+                        return 1
                     name = symbol_name(symbol, address)
                     if wanted_pdb(name, is_public):
                         result.setdefault(symbol.Address, [])
