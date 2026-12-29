@@ -625,6 +625,11 @@ static void TestGraphicsQuality() {
   CHECK(Value(document, "Display", "ShadowQuality") == "3");
   CHECK(GraphicsQualityRead(document, &quality) == GRAPHICS_QUALITY_READ);
   CHECK(Same(quality, 3, 1, 0, 2, 1, 8));
+  // #6026's last step: Particle Quality and Reflections have High (3)
+  document.Parse("[Display]\nParticleQuality=3\nReflectionQuality=3\n");
+  GraphicsQualityRead(document, &quality);
+  CHECK(quality.particle == 3 && quality.reflection == 3);
+  CHECK(GraphicsQualityToFx(quality) == 3);
   // an unreadable value is Medium's
   document.Parse("[Display]\nParticleQuality=9\nAnisotropy=3\nShadowQuality="
                  "7\nCloudQuality=0\n");

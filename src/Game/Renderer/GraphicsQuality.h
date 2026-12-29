@@ -15,6 +15,8 @@ enum eParticleQuality {
   PARTICLE_QUALITY_VERY_LOW, // FX Low: rate 0.5, half the particles skipped
   PARTICLE_QUALITY_LOW,      // FX Medium: rate 0.75, a quarter skipped
   PARTICLE_QUALITY_MEDIUM,   // FX High and Very High: all of them
+  PARTICLE_QUALITY_HIGH,     // the port's: and the wheels' dust and sand on
+                             // every frame (Fx_c::AddWheelSand/AddWheelDust)
   NUM_PARTICLE_QUALITIES,
 };
 
@@ -34,6 +36,7 @@ enum eReflectionQuality {
   REFLECTION_QUALITY_VERY_LOW, // FX Low: a 512x256 mirror buffer
   REFLECTION_QUALITY_LOW,      // FX Medium: 1024x512
   REFLECTION_QUALITY_MEDIUM,   // FX High and Very High: and the LODs' specular
+  REFLECTION_QUALITY_HIGH,     // the port's: a 2048x1024 mirror buffer
   NUM_REFLECTION_QUALITIES,
 };
 

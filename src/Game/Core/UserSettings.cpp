@@ -367,7 +367,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "ParticleQuality",
      "Display > Graphics' Particle Quality: 0 very low (PC's FX low), 1 low "
      "(FX "
-     "medium), 2 medium (FX high and very high, the default)"},
+     "medium), 2 medium (FX high and very high, the default), 3 high (the "
+     "wheels' dust and sand on every frame)"},
     {"Display", "VegetationQuality",
      "Display > Graphics' Vegetation: 0 off (no grass: PC's FX low), 1 low "
      "(half its range: FX medium), 2 medium (FX high and very high, the "
@@ -375,7 +376,8 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "ReflectionQuality",
      "Display > Graphics' Reflections: 0 very low (512x256 mirrors: PC's FX "
      "low), 1 low (1024x512: FX medium), 2 medium (and the cars' LODs' "
-     "specular: FX high and very high, the default)"},
+     "specular: FX high and very high, the default), 3 high (2048x1024 "
+     "mirrors)"},
     {"Display", "CloudQuality",
      "Display > Graphics' Cloud Quality: 0 very low (half the volumetric "
      "clouds: PC's FX low), 1 low (66%: FX medium), 2 medium (all: FX high and "
