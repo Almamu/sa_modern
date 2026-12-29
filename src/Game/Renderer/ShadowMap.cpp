@@ -386,11 +386,20 @@ void CShadowMap::Update() {
   if (!RwCameraBeginUpdate(pCamera))
     return;
 
-  void *fog, *cull, *alphaFunction, *alphaRef;
+  void *fog, *cull, *alphaFunction, *alphaRef, *address;
   RwRenderStateGet(rwRENDERSTATEFOGENABLE, &fog);
   RwRenderStateGet(rwRENDERSTATECULLMODE, &cull);
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTION, &alphaFunction);
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaRef);
+  RwRenderStateGet(rwRENDERSTATETEXTUREADDRESS, &address);
+  // the casters' textures repeat, as in the scene's draws: RWMBR's renderers
+  // take a texture's addressing from this state when its raster is set, not
+  // from the texture, and what's drawn before the map leaves it clamped. A
+  // texture that tiles (the redwoods' sm_pinetreebit crowns, whose coordinates
+  // run past 1) read only its transparent edge clamped, and its cut-outs cast
+  // nothing. No raster set first, so the first caster's is set again with it
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
@@ -404,6 +413,7 @@ void CShadowMap::Update() {
   RenderCasters(toLight);
   PortShadowMapEndCasters();
 
+  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, address);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, alphaFunction);
   RwRenderStateSet(rwRENDERSTATECULLMODE, cull);
