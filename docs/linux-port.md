@@ -552,7 +552,8 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   FIFO_RELAXED): the game can run up to the swapchain's images ahead of the display, so what's shown is a few refreshes
   old, more so when the display is a little slower than the limit (59.94 Hz at 60, [above](#allow-tearing)'s table's
   "up to 3 frames"). With Frame Pacing on, where the Vulkan device has `VK_KHR_present_id` and `VK_KHR_present_wait`
-  (RADV, NVIDIA's and others; not lavapipe), such a frame waits until the one before it is on screen:
+  (RADV, NVIDIA's and others; not lavapipe), or on the Windows exes' Direct3D 11 and 12 (DXGI's frame-latency object,
+  [docs/direct3d.md](direct3d.md#frame-pacing-both)), such a frame waits until the one before it is on screen:
   - the Vulkan backend gives each present an id (`RQVKDevice.cpp`'s `Present`) and, for a paced swap, waits on the
     render queue's thread with `vkWaitForPresentKHR` until it's shown (the swapchain stays that thread's alone);
   - `WaitForFrameLimit` (`osw_linux.cpp`, and `osw.cpp` for the Windows builds with RWMBR's renderers) waits for that

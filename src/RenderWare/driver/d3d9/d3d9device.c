@@ -605,6 +605,20 @@ static RwBool D3D9System(RwInt32 request, void *out, void *inOut, RwInt32 in) {
   return FALSE;
 }
 
+/* What the vertex shaders' float constants were last set to
+   (_rwD3D9SetVertexShaderConstant's, perfwin1, #6005): 70-75% of the calls a
+   frame set registers to what they already hold (the PS2 Visuals building
+   path's 10 for every mesh of an atomic, the skin's matrices), and each one
+   costs the driver an upload at the next draw. D3D9ClearCacheShaders forgets
+   them, as it does the other caches: at the device's start and before a Reset
+   (D3D9DeviceReleaseVideoMemory), and when the device is handed out
+   (RwD3D9GetCurrentD3DDevice), as its user may set constants itself */
+#define VERTEX_SHADER_CONSTANTS                                                \
+  256 /* vs_2_0's and vs_3_0's float registers                                 \
+       */
+static RwReal VertexShaderConstants[VERTEX_SHADER_CONSTANTS][4];
+static RwUInt8 VertexShaderConstantKnown[VERTEX_SHADER_CONSTANTS];
+
 static void D3D9ClearCacheShaders(void) {
   RwUInt32 n;
 
@@ -613,6 +627,9 @@ static void D3D9ClearCacheShaders(void) {
   _rwD3D9LastVertexShaderUsed = (void *)(uintptr_t)0xffffffff;
   _rwD3D9LastPixelShaderUsed = (void *)(uintptr_t)0xffffffff;
   _rwD3D9LastIndexBufferUsed = (void *)(uintptr_t)0xffffffff;
+
+  /* perfwin1 (#6005): the vertex shaders' constants as unknown */
+  memset(VertexShaderConstantKnown, 0, sizeof(VertexShaderConstantKnown));
 
   for (n = 0; n < MAX_VERTEX_STREAMS; n++) {
     LastVertexStreamUsed[n].vertexBuffer = (void *)(uintptr_t)0xffffffff;
@@ -4226,9 +4243,46 @@ void RwD3D9DeleteVertexShader(void *shader) {
 void _rwD3D9SetVertexShaderConstant(RwUInt32 registerAddress,
                                     const void *constantData,
                                     RwUInt32 constantCount) {
-  IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, registerAddress,
-                                            (const float *)constantData,
-                                            constantCount);
+  const RwReal(*data)[4] = (const RwReal(*)[4])constantData;
+  RwUInt32 first, last, n;
+
+  if (registerAddress >= VERTEX_SHADER_CONSTANTS ||
+      constantCount > VERTEX_SHADER_CONSTANTS - registerAddress) {
+    IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, registerAddress,
+                                              (const float *)constantData,
+                                              constantCount);
+    return;
+  }
+
+  /* only the registers from the first that changes to the last: the others
+     already hold their values */
+  for (first = 0; first < constantCount; first++) {
+    if (!VertexShaderConstantKnown[registerAddress + first] ||
+        memcmp(VertexShaderConstants[registerAddress + first], data[first],
+               sizeof(data[first])) != 0)
+      break;
+  }
+  if (first == constantCount)
+    return;
+  for (last = constantCount - 1; last > first; last--) {
+    if (!VertexShaderConstantKnown[registerAddress + last] ||
+        memcmp(VertexShaderConstants[registerAddress + last], data[last],
+               sizeof(data[last])) != 0)
+      break;
+  }
+
+  if (SUCCEEDED(IDirect3DDevice9_SetVertexShaderConstantF(
+          _RwD3DDevice, registerAddress + first, (const float *)data[first],
+          last - first + 1))) {
+    for (n = first; n <= last; n++) {
+      memcpy(VertexShaderConstants[registerAddress + n], data[n],
+             sizeof(data[n]));
+      VertexShaderConstantKnown[registerAddress + n] = TRUE;
+    }
+  } else {
+    for (n = first; n <= last; n++)
+      VertexShaderConstantKnown[registerAddress + n] = FALSE;
+  }
 }
 
 RwBool RwD3D9CreatePixelShader(const RwUInt32 *function, void **shader) {

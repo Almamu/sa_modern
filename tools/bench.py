@@ -41,7 +41,7 @@ instance is running and is made again if one started during it.
 
 sway comes from $SWAY or PATH (nix: `nix-build '<nixpkgs>' -A sway`); perf from PATH.
 
-**Windows** (`run --ssh USER@HOST --remote C:\\folder --bin C:\\folder\\game\\gta_sa.exe --renderer d3d9|opengl|vulkan`):
+**Windows** (`run --ssh USER@HOST --remote C:\\folder --bin C:\\folder\\game\\gta_sa.exe --renderer d3d9|d3d11|d3d12|opengl|vulkan`):
 the same scenes on a Windows PC over ssh, the hooked Windows exe (tools/windows.py of a tree with the hook applied)
 in a game folder of its own on that PC. Each run's sa.ini and environment go to `<remote>\\runs\\<label>\\<run>`, and
 a PowerShell script of this tool's (WIN_RUN_PS1, copied to `<remote>` with its launcher) starts the exe as a
@@ -938,7 +938,7 @@ def main():
     r.add_argument("--runs", type=int, default=3)
     r.add_argument("--first-run", type=int, default=0,
                    help="the first run's number: runs of two builds made in turn (A B A B) into their folders add up")
-    r.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl"),
+    r.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl", "d3d11", "d3d12"),
                    help="d3d9 and opengl: Windows (--ssh)")
     r.add_argument("--size", default="2560x1440")
     r.add_argument("--refresh", type=int, default=60, help="the headless display's refresh rate (Hz)")
@@ -987,7 +987,7 @@ def main():
     sh.add_argument("--data", default=GAME)
     sh.add_argument("--out", required=True)
     sh.add_argument("--scenes", default="")
-    sh.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl"))
+    sh.add_argument("--renderer", default="vulkan", choices=("vulkan", "gles2", "d3d9", "opengl", "d3d11", "d3d12"))
     sh.add_argument("--size", default="2560x1440")
     sh.add_argument("--refresh", type=int, default=60)
     sh.add_argument("--settings", default="user")

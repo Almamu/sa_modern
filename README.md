@@ -2,7 +2,7 @@
 
 *Grand Theft Auto: San Andreas* 1.0 for PC, from its decompiled source, as a modern game: Windows (32-bit and 64-bit),
 Linux (i386, x86-64, aarch64) and macOS (Apple Silicon and Intel), with PC's own code and visuals, the fixes of PC's
-own bugs, and Direct3D 11, OpenGL and Vulkan renderers beside PC's Direct3D 9 (Metal on macOS).
+own bugs, and Direct3D 11, Direct3D 12, OpenGL and Vulkan renderers beside PC's Direct3D 9 (Metal on macOS).
 
 This repository doesn't contain the game: you need your own copy (1.0 for PC) to play what it builds.
 
@@ -43,8 +43,8 @@ against its sha256); the Linux and macOS ports, the system's or Homebrew's packa
 | macOS | CMake with Homebrew's libraries: [docs/macos-port.md](docs/macos-port.md#building) | `build/macos/gtasa-pc.app` |
 
 **Windows, from the command line.** `tools/windows.py` builds what the releases ship: ide/vs2025's units compiled by
-Visual Studio's MSVC with the Windows SDK and linked into an exe with four renderers chosen at every start (Direct3D
-9, Direct3D 11, OpenGL and Vulkan: [docs/direct3d.md](docs/direct3d.md)), its PDB and symbols file, and the DLLs it loads next to it (D3DX9_43, OpenAL Soft's OpenAL32,
+Visual Studio's MSVC with the Windows SDK and linked into an exe with five renderers chosen at every start (Direct3D
+9, Direct3D 11, Direct3D 12, OpenGL and Vulkan: [docs/direct3d.md](docs/direct3d.md)), its PDB and symbols file, and the DLLs it loads next to it (D3DX9_43, OpenAL Soft's OpenAL32,
 FFmpeg's and SDL2). It finds Visual Studio by itself (or run it from a Developer Command Prompt), and fetches
 `build/windows-libs/` first. Vulkan's shaders come from the committed SPIR-V table
 (`port/windows/renderer/vk_spirv_table.cpp`, made by `tools/vkspirv.py`), so no Vulkan SDK or glslc is needed; only a
@@ -55,8 +55,8 @@ script works, where PC's system code page turned letters outside it into '?'.
 
 **Windows, in Visual Studio.** Open `ide/vs2025/gtasa.sln` (Visual Studio 2019 to 2026), configuration Normal, Win32
 or x64: the game built by Visual Studio's own compiler with the same libraries (downloaded into `build/windows-libs/`
-the first time, or by `python tools/windows_libs.py`) and the same four renderers as the release, Direct3D 9, Direct3D 11, OpenGL
-and Vulkan ([ide/README.md](ide/README.md)). The exe and its DLLs go in `build/ide/vs2025/<platform>/`.
+the first time, or by `python tools/windows_libs.py`) and the same five renderers as the release, Direct3D 9, Direct3D 11, Direct3D 12,
+OpenGL and Vulkan ([ide/README.md](ide/README.md)). The exe and its DLLs go in `build/ide/vs2025/<platform>/`.
 
 **Windows: pads.** The Windows exes read pads through SDL2's game controllers, as the Linux and macOS ports do
 (#5638): any pad SDL knows (Xbox through XInput, DualShock 4, DualSense, Switch Pro and the thousands in SDL's
@@ -321,7 +321,7 @@ information.
 
 | Asset | What it is | Debug information |
 |---|---|---|
-| `gtasa-pc-<version>-windows-x86.zip` | the 32-bit exe (`tools/windows.py --arch x86`, on a Windows runner with its Visual Studio's MSVC and Windows SDK): Direct3D 9, Direct3D 11, OpenGL and Vulkan, with the DLLs it loads: `D3DX9_43.dll`, OpenAL Soft, FFmpeg and SDL2 (their licences in `licences/`) | `gta_sa.pdb` in the zip |
+| `gtasa-pc-<version>-windows-x86.zip` | the 32-bit exe (`tools/windows.py --arch x86`, on a Windows runner with its Visual Studio's MSVC and Windows SDK): Direct3D 9, Direct3D 11, Direct3D 12, OpenGL and Vulkan, with the DLLs it loads: `D3DX9_43.dll`, OpenAL Soft, FFmpeg and SDL2 (their licences in `licences/`) | `gta_sa.pdb` in the zip |
 | `gtasa-pc-<version>-windows-x64.zip` | the 64-bit exe (`tools/windows.py --arch x64`), the same way | `gta_sa.pdb` in the zip |
 | `gtasa-pc-<version>-linux-{x86-64,i386,aarch64}.tar.xz` | the Linux port (SDL2, GL ES 2 and Vulkan, OpenAL, FFmpeg), built from Ubuntu 24.04's packages and loading them from the system (its `README.txt` lists them); aarch64 is built and started on GitHub's arm64 runner only, untested on real hardware | `gtasa-pc-<version>-linux-<arch>-debug.tar.xz`: `gta_sa.debug` |
 | `gtasa-pc-<version>-macos-universal.zip` | the universal (arm64 and x86_64) Metal `gtasa-pc.app` from `macos-port.yml`, signed ad hoc and not notarised (#4665) | `gtasa-pc-<version>-macos-universal-debug.zip`: `gtasa-pc.app.dSYM` |

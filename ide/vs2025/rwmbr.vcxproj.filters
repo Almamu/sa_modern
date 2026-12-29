@@ -161,6 +161,9 @@
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\dx\RQDXBC.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\dx</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\dx\RQDXPacing.cpp">
+      <Filter>port\linux\renderer\RWMBR\SDK\rq\dx</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\port\linux\renderer\RWMBR\SDK\rq\vulkan\RQVKGLSL.cpp">
       <Filter>port\linux\renderer\RWMBR\SDK\rq\vulkan</Filter>
     </ClCompile>

@@ -942,7 +942,14 @@ void psMouseSetPos(RwV2d *pos) {
   point.y = (LONG)pos->y;
 
   ClientToScreen((HWND)PSGLOBAL(hWnd), &point);
-  SetCursorPos(point.x, point.y);
+  // PC put the cursor there whether or not it had moved: Idle re-centres it
+  // every frame of play, and SetCursorPos goes through win32k and the
+  // compositor each time (perfwin1, #6005: 7-8% of the main thread on the GTX
+  // 1050 laptop, about 0.7 ms a frame). A cursor already where it's wanted is
+  // left alone; one that moved (or a failed GetCursorPos) is put back as before
+  POINT current;
+  if (!GetCursorPos(&current) || current.x != point.x || current.y != point.y)
+    SetCursorPos(point.x, point.y);
 
   lastPos.x = (LONG)pos->x;
   lastPos.y = (LONG)pos->y;

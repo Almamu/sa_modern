@@ -63,7 +63,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `SkipDeviceWindow` | Screen's Start-up Window (Show or Skip), and the device selection window's "Don't ask again" box (Windows and Linux; macOS has no window): the start takes the saved `Display`, `Resolution` and `Renderer` without the window. It comes back, with the box still checked, after a crash (the renderer didn't finish starting, or a new crash report), when what was saved isn't there (the display, the mode, the renderer, or the renderer didn't start), and when Shift or a pad's Back (Select) is held as the game starts (Shift: Windows, and Linux on X11/XWayland; on SDL's Wayland driver only the pad) | `0` show the window, `1` skip it | `0` | new |
 | `FrameLimit` | Screen's Frame Limiter; the menus (the main menu and the pause menu) are held at 120 fps at most whatever it says, or at it where it's lower (#6000) | `25`, `30`, `60`, `90`, `120`, `140`, `300`, `0` (none) | `30` | gta_sa.set's on/off (on is 30) and the registry's `FrameLimit` |
 | `VerticalSync` | Screen's Vertical Sync | `1` waits for the refresh (no tearing), `0` doesn't | `1` | registry/settings.ini `AllowTearing` (its opposite: `1` was off) |
-| `FramePacing` | Screen's Frame Pacing (#5683): a frame starts once the last one is shown (Vulkan's present wait) | `0`, `1` | `0` | `FramePacing` |
+| `FramePacing` | Screen's Frame Pacing (#5683): a frame starts once the last one is shown (Vulkan's present wait; Direct3D 11's and 12's frame-latency object, docs/direct3d.md) | `0`, `1` | `0` | `FramePacing` |
 | `Brightness` | Interface's Brightness | `0` to `384` | `256` | gta_sa.set |
 | `DrawDistance` | Graphics > Draw Distance's Draw Distance (#5824: Graphics' row before): how far each thing of the map is drawn, as a scale on its own range from the game's data (a lamp post's, a house's, a detailed building's before its low-detail stand-in, its LOD, takes over), and so how far detailed models reach. #5729: PC's slider stopped at 1.8; past it the slider goes on in steps of 0.2, and the near sector scan reaches 300 m × the value / 1.8. With `DrawDistanceToFog` on it still counts: each thing is drawn to whichever is further, its own range × this or the point where the fog hides it, so it decides how far the detailed models (in place of their LODs) and the things whose own range reaches past the fog point are drawn; nothing is drawn less far with the fog row on | `0.925` to `4.0` | `1.2` | gta_sa.set |
 | `CarSpawnDistance` | Graphics > Draw Distance's Car Spawn Distance (#5824): how far out the traffic and the parked cars appear and go, as a scale on PC's distances (cars made 160 m away on screen and 38 m off it, removed past 170 m, or 45 m off screen; drawn to 212 m; parked cars within 160 m), all of which it scales together (1 to 3), with the road walk that finds the places and the paths loaded round the player; the number of cars goes up with its square (PC's 12, or 20 on a big road, and the zone's count; 45 random cars at most), to 70, so the roads hold as many cars per metre as on PC up to about 1.9; further out they're sparser, as the vehicle and ped pools stay PC's (the saves hold their handles). It goes only as far as the time cycle's far clip lets the cars be seen (in fog it stays PC's), and a car on its physics past PC's range where the map's collision isn't loaded is removed. Costs frame time: the cars' AI, physics and drawing (pull request #5824 has the measurements). Not the Draw Distance setting, which PC's cars never followed | `1.0` to `3.0` (the row steps by 0.25 and shows percent) | `1.00` | new |
@@ -123,6 +123,7 @@ Defaults but Screen and Graphics, which have none since #5817 (the user's reques
 | `InvertPadLeftX`, `InvertPadLeftY`, `InvertPadRightX`, `InvertPadRightY`, `InvertPadLeftAxis`, `InvertPadRightAxis` | Joypad Settings' inversions | `0`, `1` | `0` | gta_sa.set |
 | `Vibration` | Controller Setup's Vibration | `0`, `1` | `1` | `Vibration` |
 | `StickSensitivity` | Joypad Settings' Stick Sensitivity (#5954): the first player's right stick (the camera on foot and in a vehicle, and the aim) scaled by it; above 100 the full turn comes with less tilt, the top speed stays PC's (the stick's range) | `50` to `200` (percent; the row steps by 10) | `100` (PC's) | new |
+| `PadBindingsSaved` | no menu row (#6048): written as `1` with `[Bindings]`, saying its `Pad:` entries are the ones set, so a pad control deleted in the menu stays deleted, every one of them included. A sa.ini without it (from before #6048) and with no `Pad:` entry at all gets the pad's defaults, as below | `0`, `1` | `1` (written with the controls) | new |
 
 ### `[Bindings]`
 
@@ -141,9 +142,10 @@ The pad's defaults are the PlayStation 2's standard layout (#5954): PC's own joy
 PlayStation 2 adapter order (✕/A sprint and accelerate, □/X jump and brake, ○/B fire, △/Y enter and exit, R1 target and
 handbrake, L1 action and secondary fire, L2/R2 weapons and look left/right, L3 crouch and horn, R3 look behind and
 sub-missions, Select camera, the d-pad's group control, conversation and radio), and L1 also shows on Center Camera, as
-on the PS2. They're set whether or not a pad is plugged in, and a sa.ini with no `Pad:` entry at all (saved with no pad
-plugged in) gets them; any `Pad:` entry is the player's own setup, kept as it is (PC's untouched defaults gain the
-Center Camera entry).
+on the PS2. They're set whether or not a pad is plugged in. A sa.ini from before #6048 (no `PadBindingsSaved=1` in `[Controls]`)
+with no `Pad:` entry at all (saved with no pad plugged in) gets them; any `Pad:` entry is the player's own setup, kept
+as it is (PC's untouched defaults gain the Center Camera entry). A sa.ini written since keeps its `Pad:` entries as
+they are, none at all included: a pad control deleted in the menu stays deleted.
 
 Keys: `A` to `Z`, `0` to `9`, the other characters as they are (`Space` and `Comma` by name), `Esc`, `F1` to `F12`,
 `Ins`, `Del`, `Home`, `End`, `PgUp`, `PgDn`, `Up`, `Down`, `Left`, `Right`, `Num0` to `Num9`, `Num/`, `Num*`, `Num-`,
