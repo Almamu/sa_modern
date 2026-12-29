@@ -1201,8 +1201,8 @@ index 5f29f0cb9..6600acb6b 100644
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
 @@ -1454,7 +1464,13 @@ static RwInt32 RendererIndex(const char *name) {
- // renderer in the place of the saved one, which the dialog's OK saves as usual.
- // Any other value is no choice
+ // this start's renderer in the place of the saved one, which the dialog's OK
+ // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
 -  DWORD length = GetEnvironmentVariableA("GTASA_RENDERER", name, size);
 +  // scene hook: $GTASA_SCENE_RENDERER, the renderer for this run (d3d9, opengl,

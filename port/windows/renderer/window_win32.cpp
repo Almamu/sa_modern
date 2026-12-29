@@ -102,6 +102,8 @@ bool fullScreen;         // that mode is a full-screen one
 bool displayChanged; // the display is in that mode's (ChangeDisplaySettingsEx),
                      // not the desktop's
 int refreshRate;     // RwD3D9EngineSetRefreshRate's (0: the display's choice)
+bool nativeWindow;   // the selected backend presents by its own API: the
+                     // Direct3D ones' DXGI (PortWindowUseNative, #6018)
 bool vulkanWindow;   // the selected backend is Vulkan's (PortWindowUseVulkan),
                      // not GL's
 int hiddenRows; // the full-screen GL window's rows above the monitor's top edge
@@ -224,6 +226,9 @@ bool Exclusive() {
 // - Vulkan asks for it: VK_EXT_full_screen_exclusive, its exclusive mode
 // disallowed (PortWindowVulkanSwapchainNext).
 //   The window is the monitor's size.
+// - Direct3D 11 and 12 (#6018) present through DXGI's flip model, DWM's own
+//   (composed, or its independent flip): never DXGI's exclusive full screen.
+//   The window is the monitor's size, as Vulkan's.
 // - GL can't ask, so its window isn't the monitor's size: it starts one row
 // above the monitor's top edge. The row is
 //   off the screen and the drawable is the rest (PortWindowGetDrawableSize),
@@ -239,7 +244,7 @@ void CoverMonitor() {
   GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY),
                   &monitor);
   SetWindowLongA(window, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-  hiddenRows = Exclusive() || vulkanWindow ? 0 : 1;
+  hiddenRows = Exclusive() || vulkanWindow || nativeWindow ? 0 : 1;
   SetWindowPos(window, HWND_TOP, monitor.rcMonitor.left,
                monitor.rcMonitor.top - hiddenRows,
                monitor.rcMonitor.right - monitor.rcMonitor.left,
@@ -253,6 +258,8 @@ void CoverMonitor() {
       how = "GL: a row above it, for DWM";
     else if (vulkanWindow && !Exclusive())
       how = "Vulkan: exclusive disallowed";
+    else if (nativeWindow)
+      how = "Direct3D: DXGI's flip model";
     PortLogInfo("renderer: full-screen window %ld,%ld %ldx%ld on a %ldx%ld "
                 "monitor (%s)\n",
                 rect.left, rect.top, rect.right - rect.left,
@@ -322,6 +329,11 @@ void *PortWindowNativeHandle() { return window; }
 // From render_null.cpp's PortRenderBackendSelect, before the mode is set: the
 // full-screen window of Vulkan or of GL (CoverMonitor)
 void PortWindowUseVulkan(bool vulkan) { vulkanWindow = vulkan; }
+// From render_sets.cpp's PortRenderSetSelect too: the Direct3D backends'
+// window (#6018), which they make their DXGI swap chain on: PC's window, its
+// HWND
+void PortWindowUseNative(bool native) { nativeWindow = native; }
+void *PortWindowNativeHandle() { return window; }
 // macOS's Metal window (#4680): none here
 void PortWindowUseMetal(bool) {}
 void *PortWindowMetalLayer() { return NULL; }
