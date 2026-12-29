@@ -795,9 +795,10 @@ bool Open() {
               allow;
     factory5->Release();
   }
-  PortLogInfo("renderer: Direct3D 12: %s, feature level %x_%x%s%s\n",
-              adapterName, (featureLevel >> 12) & 15, (featureLevel >> 8) & 15,
-              uma ? ", UMA" : "", tearing ? ", tearing" : "");
+  PortLogInfo("renderer: Direct3D 12: %s, feature level %u_%u%s%s\n",
+              adapterName, (unsigned)(featureLevel >> 12) & 15u,
+              (unsigned)(featureLevel >> 8) & 15u, uma ? ", UMA" : "",
+              tearing ? ", tearing" : "");
   PortRendererSetDescription("Direct3D 12 (%s)", adapterName);
 
   D3D12_COMMAND_QUEUE_DESC queueDesc = {};
