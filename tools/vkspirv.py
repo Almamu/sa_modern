@@ -455,11 +455,27 @@ def shown(path):
 def table(out=None, gl_include=None, quiet=False):
     """Writes the table (out, else port/windows/renderer/vk_spirv_table.cpp): (its path, a line saying what's in it),
     or (None, why there's none) when the host has no glslc or C++ compiler."""
+    sets, spirv = modules(gl_include)
+    if sets is None:
+        return None, spirv
+    out = out or TABLE
+    packed = write_table(out, spirv)
+    size = sum(len(data) for data in spirv.values())
+    summary = (f"{len(sets)} flag sets ({len(reachable())} reachable, {len(listed())} listed), {len(spirv)} SPIR-V "
+               f"modules ({size / 1024:.0f} KiB, {packed * 4 / 1024:.0f} KiB packed)")
+    if not quiet:
+        print(f"vkspirv.py: {summary} in {shown(out)}")
+    return out, summary
+
+
+def modules(gl_include=None):
+    """(the flag sets, {key: SPIR-V bytes}) of every source the table is made of, each <key>.vert or .frag of the
+    sources' folder; or (None, why there are none) when the host has no glslc or C++ compiler. tools/dxbc.py's
+    Direct3D table (#6018) is made from the same modules."""
     glslc = find_glslc()
     if not glslc:
         return None, "no glslc (shaderc's: $GTASA_GLSLC, the Vulkan SDK's, or nix-shell nix/ci-shell.nix)"
     os.makedirs(OUTPUT, exist_ok=True)
-    out = out or TABLE
     exe = generator(gl_include, OUTPUT)
     if not exe:
         return None, "no C++ compiler for the host that builds port/windows/tools/spirv-sources.cpp ($GTASA_HOST_CXX)"
@@ -483,13 +499,7 @@ def table(out=None, gl_include=None, quiet=False):
             name = failure.split(":", 1)[0]
             report.append(f"shader flags {', '.join(sorted(set(by_key.get(name, ['?']))))}: {failure}")
         sys.exit("vkspirv.py: shaders that don't compile:\n" + "\n".join(report))
-    packed = write_table(out, spirv)
-    size = sum(len(data) for data in spirv.values())
-    summary = (f"{len(sets)} flag sets ({len(reachable())} reachable, {len(listed())} listed), {len(spirv)} SPIR-V "
-               f"modules ({size / 1024:.0f} KiB, {packed * 4 / 1024:.0f} KiB packed)")
-    if not quiet:
-        print(f"vkspirv.py: {summary} in {shown(out)}")
-    return out, summary
+    return sets, spirv
 
 
 def main():

@@ -33,7 +33,8 @@ From the committed headers:
   imported, so a start on D3D9 or OpenGL never loads it;
 - rq_backends.h: the render queue backends linked in (rq/RQBackend.cpp's GTASA_RQ_BACKENDS).
 
-Vulkan's SPIR-V table, vk_spirv_table.cpp, is tools/vkspirv.py's (glslc's), committed beside these.
+Vulkan's SPIR-V table, vk_spirv_table.cpp, is tools/vkspirv.py's (glslc's), and the Direct3D renderers' DXBC table,
+dx_dxbc_table.cpp, tools/dxbc.py's (#6018), both committed beside these.
 """
 import os
 import re

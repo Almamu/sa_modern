@@ -190,8 +190,9 @@ jobs:
             --run 'python3 tools/tidy.py -p build/linux --jobs "$(nproc)"' | tee "$RUNNER_TEMP/tidy.log"
 
   # the Windows exes' renderer sources that are committed rather than made at build time (port/windows/renderer):
-  # what tools/windowsrender.py writes, and the Vulkan renderer's SPIR-V table, tools/vkspirv.py's (glslc, which Visual
-  # Studio hasn't got), so the solution and tools/windows.py need neither
+  # what tools/windowsrender.py writes, the Vulkan renderer's SPIR-V table, tools/vkspirv.py's (glslc, which Visual
+  # Studio hasn't got), and the Direct3D renderers' DXBC table, tools/dxbc.py's (#6018: SPIRV-Cross, and Microsoft's
+  # pinned d3dcompiler_47.dll under wine), so the solution and tools/windows.py need none of them
   spirv:
     needs: changes
     if: needs.changes.outputs.build == 'true'
@@ -209,6 +210,19 @@ jobs:
           nix-shell nix/ci-shell.nix --run 'python3 tools/vkspirv.py --out "$RUNNER_TEMP/vk_spirv_table.cpp"'
           if ! cmp -s "$RUNNER_TEMP/vk_spirv_table.cpp" port/windows/renderer/vk_spirv_table.cpp; then
             echo "::error::port/windows/renderer/vk_spirv_table.cpp isn't current: nix-shell nix/ci-shell.nix --run 'python3 tools/vkspirv.py --out port/windows/renderer/vk_spirv_table.cpp'"
+            exit 1
+          fi
+      # the Windows SDK's NuGet package that d3dcompiler_47.dll comes from (tools/dxbc.py checks its sha256 either way)
+      - uses: actions/cache@v4
+        with:
+          path: build/dxbc/downloads
+          key: dxbc-sdk-${{ hashFiles('tools/dxbc.py') }}
+          restore-keys: dxbc-sdk-
+      - name: The DXBC table
+        run: |
+          nix-shell nix/ci-shell.nix --run 'python3 tools/dxbc.py --out "$RUNNER_TEMP/dx_dxbc_table.cpp"'
+          if ! cmp -s "$RUNNER_TEMP/dx_dxbc_table.cpp" port/windows/renderer/dx_dxbc_table.cpp; then
+            echo "::error::port/windows/renderer/dx_dxbc_table.cpp isn't current: nix-shell nix/ci-shell.nix --run 'python3 tools/dxbc.py'"
             exit 1
           fi
 
