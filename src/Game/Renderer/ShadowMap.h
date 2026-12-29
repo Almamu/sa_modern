@@ -14,11 +14,16 @@
 // model are drawn as instances. Everything 3D drawn in the scene and its
 // mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
 // Im3D (water, sky, clouds, coronas, particles, decals, light pools, HUD).
+// Very High adds a near cascade: a second 4096x4096 map beside the first in
+// one raster, over a 32 m box ahead of the camera (four times finer), drawn
+// with the same casters, and the receivers soften the edges with the
+// casters' height over them (#6025's review).
 // Real names unknown: new
 class CShadowMap {
 public:
   // after the real-time shadows' update: the light, the box and the casters'
-  // pass, when Shadow Quality is High and the renderer draws the map; else off
+  // pass (passes, at Very High), when Shadow Quality is High or Very High and
+  // the renderer draws the map; else off
   static void Update();
   // around the scene's draws (the mirror's buffer, RenderScene and the peds'
   // weapons): the stored meshes drawn between them receive the map

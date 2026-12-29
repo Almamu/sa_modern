@@ -72,6 +72,7 @@ static EmuShadowMapMode shadowMapMode;
 static float shadowMapMatrix[16];
 static float shadowMapParams[4];
 static float shadowMapLight[4];
+static float shadowMapCascade[4];
 bool emuDrawIsStoredMesh;
 
 void emu_ShadowMapSetCasters(GLboolean on) {
@@ -79,7 +80,8 @@ void emu_ShadowMapSetCasters(GLboolean on) {
 }
 
 void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
-                               const float *params, const float *light) {
+                               const float *params, const float *light,
+                               const float *cascade) {
   if (!map) {
     shadowMapMode = ESM_Off;
     return;
@@ -87,6 +89,7 @@ void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
   memcpy(shadowMapMatrix, matrix, sizeof(shadowMapMatrix));
   memcpy(shadowMapParams, params, sizeof(shadowMapParams));
   memcpy(shadowMapLight, light, sizeof(shadowMapLight));
+  memcpy(shadowMapCascade, cascade, sizeof(shadowMapCascade));
   map->Select(2);
   shadowMapMode = ESM_Receivers;
 }
@@ -377,6 +380,7 @@ void EmuShader::Select(bool isNewSelection) {
     shader->SetMatrixConstant(SCM_ShadowMatrix, shadowMapMatrix);
     shader->SetVectorConstant(SCV_ShadowParams, shadowMapParams, 4);
     shader->SetVectorConstant(SCV_ShadowLight, shadowMapLight, 4);
+    shader->SetVectorConstant(SCV_ShadowCascade, shadowMapCascade, 4);
   }
 
   if (programFlags & SHADERFLAG_FOG) {

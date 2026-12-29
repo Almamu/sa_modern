@@ -31,11 +31,13 @@
 // (render_null.cpp)
 extern "C" RwBool PortShadowMapSupported(void);
 extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster);
-extern "C" void PortShadowMapBeginCasters(RwReal *matrix);
+extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                                          RwInt32 viewportSize);
 extern "C" void PortShadowMapEndCasters(void);
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                             const RwReal *params,
-                                            const RwReal *light);
+                                            const RwReal *light,
+                                            const RwReal *cascade);
 extern "C" void PortShadowMapEndReceivers(void);
 // RWMBR's (bawines2.cpp, perf1 #6005): the copies of a model as instances
 extern "C" RwBool PortInstancingSupported(void);
@@ -70,33 +72,80 @@ const float INDOOR_CUT_HEIGHT =
           // the player's centre (about 1.8 m over the floor)
 const float LIT_LEVEL_NIGHT = 0.3f;   // the lit level at night
 const float LIT_LEVEL_INDOORS = 0.5f; // and indoors
+// Very High's near cascade (#6025's review: a palm leaf's slim parts were
+// lost from its shadow near CJ): a second map as large as the first, beside
+// it in one raster, over a box four times smaller (0.78 cm a texel), ahead of
+// the camera; with smaller biases than High's. The receivers soften the
+// edges with the casters' height (RQES2ShaderBuilder.cpp's
+// BuildShadowSoftPixel)
+const float NEAR_HALF = 16.0f; // the near box's half width, metres
+const float NEAR_AHEAD = 0.5f; // how far ahead of the camera its centre is,
+                               // of its half width (CJ is in it)
+const float NEAR_NORMAL_OFFSET = 0.02f; // Very High's normal offset, metres
+const float NEAR_DEPTH_BIAS = 0.06f;    // the near cascade's depth bias
+const float FAR_DEPTH_BIAS = 0.08f;     // and the far one's at Very High
 
 RwCamera *pCamera;
-RwRaster *pRaster;
+RwCamera *pNearCamera; // Very High's
+RwRaster *pRaster;     // its two maps side by side at Very High
+bool bCascades;        // whether the raster holds two (Very High's)
 bool bOn;
 bool bReceiving;
 CVector vecCentre, vecRight, vecUp, vecAt; // the box and the light's axes
+CVector vecNearCentre;                     // Very High's near box
+CVector vecBoxCentre; // the box being drawn (the far or the near one)
+float fBoxHalf;       // and its half width
 float aMatrix[16];
+float aNearMatrix[16];
 float aParams[4];
 float aLight[4];
+float aCascade[4];
 
-bool CreateCamera() {
-  pCamera = RwCameraCreate();
-  if (!pCamera)
-    return false;
-  RwCameraSetFrame(pCamera, RwFrameCreate());
-  pRaster = RwRasterCreate(MAP_SIZE, MAP_SIZE, 0, rwRASTERTYPECAMERATEXTURE);
-  if (!RwCameraGetFrame(pCamera) || !pRaster ||
-      !PortShadowMapRasterSetup(pRaster)) {
+RwCamera *CreateMapCamera(float half) {
+  RwCamera *camera = RwCameraCreate();
+  if (!camera)
+    return nullptr;
+  RwCameraSetFrame(camera, RwFrameCreate());
+  RwCameraSetRaster(camera, pRaster);
+  RwCameraSetProjection(camera, rwPARALLEL);
+  RwCameraSetNearClipPlane(camera, 1.0f);
+  RwCameraSetFarClipPlane(camera, 2.0f * MAP_DEPTH);
+  RwV2d window = {half, half};
+  RwCameraSetViewWindow(camera, &window);
+  return camera;
+}
+
+void DestroyMapCamera(RwCamera *&camera) {
+  if (!camera)
+    return;
+  RwFrame *frame = RwCameraGetFrame(camera);
+  RwCameraSetRaster(camera, nullptr);
+  if (frame) {
+    RwCameraSetFrame(camera, nullptr);
+    RwFrameDestroy(frame);
+  }
+  RwCameraDestroy(camera);
+  camera = nullptr;
+}
+
+// the map's raster and cameras: one square map, or at Very High two side by
+// side (the far one left, the near one right)
+bool CreateCamera(bool cascades) {
+  bCascades = cascades;
+  pRaster = RwRasterCreate(cascades ? 2 * MAP_SIZE : MAP_SIZE, MAP_SIZE, 0,
+                           rwRASTERTYPECAMERATEXTURE);
+  if (!pRaster || !PortShadowMapRasterSetup(pRaster)) {
     CShadowMap::Shutdown();
     return false;
   }
-  RwCameraSetRaster(pCamera, pRaster);
-  RwCameraSetProjection(pCamera, rwPARALLEL);
-  RwCameraSetNearClipPlane(pCamera, 1.0f);
-  RwCameraSetFarClipPlane(pCamera, 2.0f * MAP_DEPTH);
-  RwV2d window = {MAP_HALF, MAP_HALF};
-  RwCameraSetViewWindow(pCamera, &window);
+  pCamera = CreateMapCamera(MAP_HALF);
+  if (cascades)
+    pNearCamera = CreateMapCamera(NEAR_HALF);
+  if (!pCamera || !RwCameraGetFrame(pCamera) ||
+      (cascades && (!pNearCamera || !RwCameraGetFrame(pNearCamera)))) {
+    CShadowMap::Shutdown();
+    return false;
+  }
   return true;
 }
 
@@ -146,8 +195,38 @@ float FindLight(CVector &toLight, float &litLevel) {
   return darkness * SmoothStep(0.02f, 0.12f, fade);
 }
 
-// the light's axes and the box's centre, ahead of the camera, snapped to the
-// map's texels across the light (along it, the depth needs no snapping)
+// a box's centre, so far ahead of the camera, snapped to its map's texels
+// across the light (along it, the depth needs no snapping), and its camera
+// placed there. The near box's centre is as deep along the light as the far
+// one's (depthAlong), so the two maps' depths are the same
+CVector PlaceMapCamera(RwCamera *camera, float half, float ahead,
+                       const float *depthAlong) {
+  CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
+  front.z = 0.0f;
+  float flat = front.Magnitude();
+  CVector centre = TheCamera.GetPosition();
+  if (flat > 0.0001f)
+    centre += front * (half * ahead / flat);
+
+  const float texel = 2.0f * half / MAP_SIZE;
+  float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
+  float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
+  float a = depthAlong ? *depthAlong : DotProduct(centre, vecAt);
+  CVector snapped = vecRight * r + vecUp * u + vecAt * a;
+
+  RwFrame *frame = RwCameraGetFrame(camera);
+  RwMatrix *m = RwFrameGetMatrix(frame);
+  m->right = *(RwV3d *)&vecRight;
+  m->up = *(RwV3d *)&vecUp;
+  m->at = *(RwV3d *)&vecAt;
+  CVector pos = snapped - vecAt * MAP_DEPTH;
+  m->pos = *(RwV3d *)&pos;
+  RwMatrixUpdate(m);
+  RwFrameUpdateObjects(frame);
+  return snapped;
+}
+
+// the light's axes and the boxes' centres
 void PlaceBox(const CVector &toLight) {
   vecAt = CVector(-toLight.x, -toLight.y, -toLight.z);
   vecRight = CrossProduct(CVector(0.0f, 1.0f, 0.0f), vecAt);
@@ -155,35 +234,19 @@ void PlaceBox(const CVector &toLight) {
   vecUp = CrossProduct(vecAt, vecRight);
   vecUp.Normalise();
 
-  CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
-  front.z = 0.0f;
-  float flat = front.Magnitude();
-  CVector centre = TheCamera.GetPosition();
-  if (flat > 0.0001f)
-    centre += front * (MAP_HALF * MAP_AHEAD / flat);
-
-  const float texel = 2.0f * MAP_HALF / MAP_SIZE;
-  float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
-  float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
-  float a = DotProduct(centre, vecAt);
-  vecCentre = vecRight * r + vecUp * u + vecAt * a;
-
-  RwFrame *frame = RwCameraGetFrame(pCamera);
-  RwMatrix *m = RwFrameGetMatrix(frame);
-  m->right = *(RwV3d *)&vecRight;
-  m->up = *(RwV3d *)&vecUp;
-  m->at = *(RwV3d *)&vecAt;
-  CVector pos = vecCentre - vecAt * MAP_DEPTH;
-  m->pos = *(RwV3d *)&pos;
-  RwMatrixUpdate(m);
-  RwFrameUpdateObjects(frame);
+  vecCentre = PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, nullptr);
+  if (pNearCamera) {
+    const float along = DotProduct(vecCentre, vecAt);
+    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD, &along);
+  }
 }
 
-// whether a sphere's shadow can fall in the box: across the light, inside it
+// whether a sphere's shadow can fall in the box being drawn: across the
+// light, inside it
 bool InBox(const CVector &centre, float radius) {
-  CVector d = centre - vecCentre;
-  return CMaths::Abs(DotProduct(d, vecRight)) < MAP_HALF + radius &&
-         CMaths::Abs(DotProduct(d, vecUp)) < MAP_HALF + radius &&
+  CVector d = centre - vecBoxCentre;
+  return CMaths::Abs(DotProduct(d, vecRight)) < fBoxHalf + radius &&
+         CMaths::Abs(DotProduct(d, vecUp)) < fBoxHalf + radius &&
          CMaths::Abs(DotProduct(d, vecAt)) < MAP_DEPTH;
 }
 
@@ -325,13 +388,13 @@ void RenderCasters(const CVector &toLight) {
   float flat = CMaths::Sqrt(toLight.x * toLight.x + toLight.y * toLight.y);
   if (toLight.z > 0.0001f && CASTER_HEIGHT * flat / toLight.z < reach)
     reach = CASTER_HEIGHT * flat / toLight.z;
-  const float side = MAP_HALF * 1.42f; // the box's corners, at any turn
+  const float side = fBoxHalf * 1.42f; // the box's corners, at any turn
   float towardsX = flat > 0.0001f ? toLight.x / flat * reach : 0.0f;
   float towardsY = flat > 0.0001f ? toLight.y / flat * reach : 0.0f;
-  float minX = vecCentre.x - side + CMaths::Min(towardsX, 0.0f);
-  float maxX = vecCentre.x + side + CMaths::Max(towardsX, 0.0f);
-  float minY = vecCentre.y - side + CMaths::Min(towardsY, 0.0f);
-  float maxY = vecCentre.y + side + CMaths::Max(towardsY, 0.0f);
+  float minX = vecBoxCentre.x - side + CMaths::Min(towardsX, 0.0f);
+  float maxX = vecBoxCentre.x + side + CMaths::Max(towardsX, 0.0f);
+  float minY = vecBoxCentre.y - side + CMaths::Min(towardsY, 0.0f);
+  float maxY = vecBoxCentre.y + side + CMaths::Max(towardsY, 0.0f);
   int32 left = MAX((int32)SECTOR_FROM_COORD(minX), 0);
   int32 top = MAX((int32)SECTOR_FROM_COORD(minY), 0);
   int32 right = MIN((int32)SECTOR_FROM_COORD(maxX), NUM_SECTORS_X - 1);
@@ -352,20 +415,38 @@ void RenderCasters(const CVector &toLight) {
   RenderStaticCasters();
 }
 
+// a box's caster pass: its camera on the raster (its square of it, at Very
+// High), the casters drawn with its matrix kept
+bool RenderMap(RwCamera *camera, const CVector &centre, float half,
+               int32 viewportX, float *matrix, const CVector &toLight) {
+  if (!RwCameraBeginUpdate(camera))
+    return false;
+  vecBoxCentre = centre;
+  fBoxHalf = half;
+  PortShadowMapBeginCasters(matrix, viewportX, bCascades ? MAP_SIZE : 0);
+  RenderCasters(toLight);
+  PortShadowMapEndCasters();
+  RwCameraEndUpdate(camera);
+  return true;
+}
+
 } // namespace
 
 bool IsShadowMapSupported() { return PortShadowMapSupported() != FALSE; }
 
 void CShadowMap::Update() {
   bOn = false;
-  if (GetShadowQuality() != SHADOW_QUALITY_HIGH || !IsShadowMapSupported())
+  if (!IsShadowMapChosen() || !IsShadowMapSupported())
     return;
+  const bool cascades = GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
   CVector toLight;
   float litLevel;
   float darkness = FindLight(toLight, litLevel);
   if (darkness <= 0.001f)
     return;
-  if (!pCamera && !CreateCamera())
+  if (pCamera && bCascades != cascades)
+    Shutdown();
+  if (!pCamera && !CreateCamera(cascades))
     return;
   PlaceBox(toLight);
 
@@ -380,11 +461,12 @@ void CShadowMap::Update() {
     nearClip = CMaths::Max(1.0f, DotProduct(cut - camPos, vecAt));
   }
   RwCameraSetNearClipPlane(pCamera, nearClip);
+  if (pNearCamera)
+    RwCameraSetNearClipPlane(pNearCamera, nearClip);
 
+  // the whole raster (both maps at Very High)
   RwRGBA white = {255, 255, 255, 255};
   RwCameraClear(pCamera, &white, rwCAMERACLEARIMAGE | rwCAMERACLEARZ);
-  if (!RwCameraBeginUpdate(pCamera))
-    return;
 
   void *fog, *cull, *alphaFunction, *alphaRef, *address;
   RwRenderStateGet(rwRENDERSTATEFOGENABLE, &fog);
@@ -409,32 +491,55 @@ void CShadowMap::Update() {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 
-  PortShadowMapBeginCasters(aMatrix);
-  RenderCasters(toLight);
-  PortShadowMapEndCasters();
+  bool drawn = RenderMap(pCamera, vecCentre, MAP_HALF, 0, aMatrix, toLight);
+  if (drawn && cascades)
+    drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_SIZE,
+                      aNearMatrix, toLight);
 
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, address);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, alphaFunction);
   RwRenderStateSet(rwRENDERSTATECULLMODE, cull);
   RwRenderStateSet(rwRENDERSTATEFOGENABLE, fog);
-  RwCameraEndUpdate(pCamera);
+  if (!drawn)
+    return;
 
   aParams[0] = darkness;
-  aParams[1] = NORMAL_OFFSET;
+  aParams[1] = cascades ? NEAR_NORMAL_OFFSET : NORMAL_OFFSET;
   aParams[2] = (float)MAP_SIZE;
-  aParams[3] = DEPTH_BIAS / (2.0f * MAP_DEPTH);
+  aParams[3] = (cascades ? FAR_DEPTH_BIAS : DEPTH_BIAS) / (2.0f * MAP_DEPTH);
   aLight[0] = toLight.x;
   aLight[1] = toLight.y;
   aLight[2] = toLight.z;
   aLight[3] = litLevel;
+  aCascade[0] = aCascade[1] = aCascade[2] = aCascade[3] = 0.0f;
+  if (cascades) {
+    // the near map's coordinates from the far one's: the boxes share the
+    // light's axes and depth, so near = (far - corner) * scale. The corner
+    // from where both matrices put one point (the near box's centre), which
+    // keeps each camera's half-texel shift
+    const float scale = MAP_HALF / NEAR_HALF;
+    const CVector &p = vecNearCentre;
+    float farU = 0.5f + 0.5f * (aMatrix[0] * p.x + aMatrix[4] * p.y +
+                                aMatrix[8] * p.z + aMatrix[12]);
+    float farV = 0.5f + 0.5f * (aMatrix[1] * p.x + aMatrix[5] * p.y +
+                                aMatrix[9] * p.z + aMatrix[13]);
+    float nearU = 0.5f + 0.5f * (aNearMatrix[0] * p.x + aNearMatrix[4] * p.y +
+                                 aNearMatrix[8] * p.z + aNearMatrix[12]);
+    float nearV = 0.5f + 0.5f * (aNearMatrix[1] * p.x + aNearMatrix[5] * p.y +
+                                 aNearMatrix[9] * p.z + aNearMatrix[13]);
+    aCascade[0] = scale;
+    aCascade[1] = farU - nearU / scale;
+    aCascade[2] = farV - nearV / scale;
+    aCascade[3] = NEAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
+  }
   bOn = true;
 }
 
 void CShadowMap::BeginReceivers() {
   if (!bOn || bReceiving)
     return;
-  PortShadowMapBeginReceivers(pRaster, aMatrix, aParams, aLight);
+  PortShadowMapBeginReceivers(pRaster, aMatrix, aParams, aLight, aCascade);
   bReceiving = true;
 }
 
@@ -459,16 +564,8 @@ bool CShadowMap::Covers(const CVector &point) {
 void CShadowMap::Shutdown() {
   bOn = false;
   EndReceivers();
-  if (pCamera) {
-    RwFrame *frame = RwCameraGetFrame(pCamera);
-    RwCameraSetRaster(pCamera, nullptr);
-    if (frame) {
-      RwCameraSetFrame(pCamera, nullptr);
-      RwFrameDestroy(frame);
-    }
-    RwCameraDestroy(pCamera);
-    pCamera = nullptr;
-  }
+  DestroyMapCamera(pNearCamera);
+  DestroyMapCamera(pCamera);
   if (pRaster) {
     RwRasterDestroy(pRaster);
     pRaster = nullptr;

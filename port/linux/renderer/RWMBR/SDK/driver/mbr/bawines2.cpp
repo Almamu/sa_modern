@@ -233,7 +233,10 @@ extern "C" void PortInstancesClear(void) { emu_InstancesClear(); }
 // camera's begin and end, every draw writing its depth, with the map's matrix
 // (the world to the map's clip space, GL's) given back; and its receivers, the
 // stored meshes drawn from the begin to the end (the scene and its mirror),
-// with the matrix, ShadowParams and ShadowLight (RQShader.h)
+// with the matrix, ShadowParams, ShadowLight and ShadowCascade (RQShader.h).
+// Very High's map holds two cascades side by side, each a square as tall as
+// the raster: each caster pass draws into its own (viewportX, viewportSize;
+// a size of 0 leaves the camera's whole raster)
 extern "C" RwBool PortShadowMapSupported(void) {
   static int off = -1;
   if (off < 0) {
@@ -257,7 +260,10 @@ extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
   return rasExt->rt ? TRUE : FALSE;
 }
 
-extern "C" void PortShadowMapBeginCasters(RwReal *matrix) {
+extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                                          RwInt32 viewportSize) {
+  if (viewportSize > 0)
+    RQRenderTarget::Viewport(viewportX, 0, viewportSize, viewportSize);
   emu_ShadowMapCurrentMatrix(matrix);
   emu_ShadowMapSetCasters(GL_TRUE);
 }
@@ -268,14 +274,15 @@ extern "C" void PortShadowMapEndCasters(void) {
 
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                             const RwReal *params,
-                                            const RwReal *light) {
+                                            const RwReal *light,
+                                            const RwReal *cascade) {
   _rwGlRasterExt *rasExt = map ? RASTEREXTFROMRASTER(map) : nullptr;
   if (rasExt && rasExt->tex)
-    emu_ShadowMapSetReceivers(rasExt->tex, matrix, params, light);
+    emu_ShadowMapSetReceivers(rasExt->tex, matrix, params, light, cascade);
 }
 
 extern "C" void PortShadowMapEndReceivers(void) {
-  emu_ShadowMapSetReceivers(nullptr, nullptr, nullptr, nullptr);
+  emu_ShadowMapSetReceivers(nullptr, nullptr, nullptr, nullptr, nullptr);
 }
 
 extern "C" void PortRenderScaleBeginScene(void) {

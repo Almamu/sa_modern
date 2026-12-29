@@ -56,6 +56,136 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
   PXL("}");
 }
 
+// #6025: Shadow Quality Very High's comparison (ShadowCascade.x over 0; High's
+// is the bilinear one in BuildShadowReceiverPixel). Its map is two squares
+// side by side: the far cascade, High's 128 m box, and the near one,
+// ShadowCascade.x times finer (32 m ahead of the camera: 0.78 cm a texel, so
+// a palm leaf's slim parts and a wire stay a texel or more wide), with a
+// smaller depth bias (ShadowCascade.w). A point takes the near one inside its
+// box, both mixed over a band at its edge, the far one beyond.
+// The edge is a cheap PCSS: a blocker search (the 2x2 texels at the point, so
+// no thin caster or thin gap is missed, and 12 taps of a Vogel disk a little
+// wider than the widest penumbra), then 8 bilinear
+// comparisons on a Vogel disk as wide as the blockers' height over the point
+// makes the sun's penumbra (SHADOW_SOFT_K of it, a texel at least, so a shadow
+// is sharp where it touches its caster), up to SHADOW_SOFT_MAX metres. The
+// disks turn per pixel by a fixed noise of the screen position, never per
+// frame, so the edges don't crawl while nothing moves. A point with no blocker
+// found is lit, and one with all 16 blocked is in shadow, after the search's
+// 16 reads; an edge takes 32 more. The penumbra is kept narrow (the user's
+// review: a palm leaf's slim parts mustn't blur away), and so the search is
+// dense enough that it rarely misses a blocker the 8 taps would reach
+static const float SHADOW_FAR_TEXEL = 128.0f / 4096.0f; // ShadowMap.cpp's
+                                                        // MAP_HALF * 2 / size
+static const float SHADOW_DEPTH_RANGE = 600.0f;         // and MAP_DEPTH * 2
+static const float SHADOW_SOFT_K = 0.003f;   // the penumbra's radius a metre
+static const float SHADOW_SOFT_MAX = 0.025f; // and its widest, metres
+
+// the depth at a texel of Very High's map (its centre, in the two squares'
+// texels)
+#define SHADOW_DEPTH_AT(t) "dot(texture2D(ShadowMap, (" t ") * sAt).xyz, sDec)"
+
+// the depth at a texel of Very High's map (its centre, in the two squares'
+// texels)
+#define SHADOW_DEPTH_AT(t) "dot(texture2D(ShadowMap, (" t ") * sAt).xyz, sDec)"
+
+static void BuildShadowSoftPixel() {
+  // every value highp: a GL ES driver that runs mediump at 16 bits (Mesa's
+  // radeonsi does) put whole regions of the near cascade in shadow
+  PXL("highp vec2 sNear = (Out_ShadowPos.xy - ShadowCascade.yz) * "
+      "ShadowCascade.x;");
+  PXL("highp float sNoise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, "
+      "vec2(0.06711056, 0.00583715))));");
+  PXL("highp vec2 sNE = abs(sNear - 0.5);");
+  // the near one's weight: 1 inside, to 0 over the band at its edge
+  PXL("highp float sNW = 1.0 - smoothstep(0.42, 0.48, max(sNE.x, sNE.y));");
+  PXL("highp vec2 sAt = vec2(0.5, 1.0) * sInv;");
+  PXL("highp float sA = sNoise * 6.2831853;");
+  PXL("highp vec2 sDir = vec2(cos(sA), sin(sA));");
+  // the golden angle's turn, a tap to the next
+  PXL("highp mat2 sTurn = mat2(-0.7373688, 0.6754903, -0.6754903, "
+      "-0.7373688);");
+  // the receiver's slope across the light (its normal in the map's space,
+  // sGeo, from the derivatives: BuildShadowReceiverPixel's): how much its
+  // depth changes a metre across, so a tap so far from the point compares
+  // with the surface's depth there, not the point's (no acne from the disks)
+  PXL("highp float sSlope = min(length(sGeo.xy) / max(abs(sGeo.z), 1e-30), "
+      "4.0) / "
+      "%.1f;",
+      SHADOW_DEPTH_RANGE);
+  PXL("sLit = 0.0;");
+  // the far cascade (k 0), then the near one (k 1): t, the point in the two
+  // squares' texels; texel, a texel's width in metres; z, the point's depth
+  // less the bias
+  PXL("for (int k = 0; k < 2; k++) {");
+  PXL("highp float sW = k == 0 ? 1.0 - sNW : sNW;");
+  PXL("if (sW > 0.0) {");
+  PXL("highp vec2 t = Out_ShadowPos.xy * ShadowParams.z;");
+  PXL("highp float texel = %.6f;", SHADOW_FAR_TEXEL);
+  PXL("highp float z = sZ;");
+  PXL("if (k == 1) {");
+  PXL("t = sNear * ShadowParams.z + vec2(ShadowParams.z, 0.0);");
+  PXL("texel /= ShadowCascade.x;");
+  PXL("z = Out_ShadowPos.z - ShadowCascade.w;");
+  PXL("}");
+  PXL("highp float wide = %.6f / texel;", SHADOW_SOFT_MAX);
+  // the depth bias a texel across
+  PXL("highp float zs = sSlope * texel;");
+  PXL("highp float sum = 0.0;");
+  PXL("highp float n = 0.0;");
+  PXL("highp vec2 c = floor(t - 0.5) + 0.5;");
+  PXL("for (int i = 0; i < 4; i++) {");
+  PXL("highp float d = " SHADOW_DEPTH_AT(
+      "c + vec2(mod(float(i), 2.0), floor(float(i) * 0.5))") ";");
+  PXL("if (d < z - zs) { sum += d; n += 1.0; }");
+  PXL("}");
+  PXL("highp float nc = n;");
+  PXL("highp vec2 v = sDir;");
+  PXL("for (int i = 0; i < 12; i++) {");
+  // two texels past the widest disk the comparisons reach (its radius less
+  // half a texel, and the bilinear one's texel), so a blocker they'd reach is
+  // found, and no point is lit for want of a search tap on it
+  PXL("highp float o = (wide + 2.0) * sqrt((float(i) + 0.5) / 12.0);");
+  PXL("highp float d = " SHADOW_DEPTH_AT("floor(t + v * o) + 0.5") ";");
+  PXL("if (d < z - zs * (o + 1.0)) { sum += d; n += 1.0; }");
+  PXL("v = sTurn * v;");
+  PXL("}");
+  // lit with no blocker found, or with one found by a single tap of the
+  // disk and none at the point: a lone texel of a cut-out's fringe (a palm
+  // leaf's semi-transparent edge, which passes the caster pass's alpha test
+  // here and there) would otherwise show as a dotted outline around the
+  // shadow, where the search's rim first reaches it
+  PXL("highp float lit = n < 0.5 || (n < 1.5 && nc < 0.5) ? 1.0 : 0.0;");
+  PXL("if (lit < 0.5 && n < 15.5) {");
+  PXL("highp float r = clamp((z - sum / n) * %.1f * %.4f / texel, 1.0, wide);",
+      SHADOW_DEPTH_RANGE, SHADOW_SOFT_K);
+  // each tap a bilinear comparison of the 2x2 texels around it; the disk's
+  // radius less the half texel the bilinear one spreads by
+  PXL("v = vec2(-sDir.y, sDir.x) * max(r - 0.5, 0.5);");
+  PXL("for (int i = 0; i < 8; i++) {");
+  PXL("highp float o = sqrt((float(i) + 0.5) / 8.0);");
+  PXL("highp vec2 p = t + v * o - 0.5;");
+  PXL("highp vec2 b = floor(p) + 0.5;");
+  PXL("highp vec2 f = p + 0.5 - b;");
+  PXL("highp float zt = z - zs * (o * length(v) + 2.0);");
+  PXL("highp vec4 q = vec4(step(zt, " SHADOW_DEPTH_AT(
+      "b") "), step(zt, " SHADOW_DEPTH_AT("b + vec2(1.0, 0.0)") "),");
+  PXL("step(zt, " SHADOW_DEPTH_AT(
+      "b + vec2(0.0, 1.0)") "), step(zt, " SHADOW_DEPTH_AT("b + vec2(1.0, "
+                                                           "1.0)") "));");
+  PXL("highp vec2 row = mix(q.xz, q.yw, f.x);");
+  // weighed less towards the disk's rim (1 at the point to 0.25 at the
+  // rim; they add up to 5), so the penumbra's outer fringe fades out smoothly
+  // instead of showing the few taps that reach it
+  PXL("lit += mix(row.x, row.y, f.y) * (1.0 - 0.75 * o * o) * 0.2;");
+  PXL("v = sTurn * v;");
+  PXL("}");
+  PXL("}");
+  PXL("sLit += sW * lit;");
+  PXL("}");
+  PXL("}");
+}
+
 // #6025: a receiver's (SHADERFLAG_SHADOWMAP) darkening of fcolor, before the
 // fog. The map's 3x3 texels around the point give a 2x2 kernel of bilinear
 // comparisons (below); each texel's depth is read at its centre, so the linear
@@ -109,7 +239,9 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   PXL("highp float sInv = 1.0 / ShadowParams.z;");
   PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
   PXL("float sLit;");
-  PXL("if (Out_ShadowPos.w < %.1f) {", 30.0);
+  PXL("if (ShadowCascade.x > 0.0) {");
+  BuildShadowSoftPixel();
+  PXL("} else if (Out_ShadowPos.w < %.1f) {", 30.0);
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 1.0;");
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
@@ -209,6 +341,7 @@ void BuildPixelSource(unsigned int flags) {
     PXL("uniform highp sampler2D ShadowMap;");
     PXL("uniform highp vec4 ShadowParams;");
     PXL("uniform highp vec4 ShadowLight;");
+    PXL("uniform highp vec4 ShadowCascade;");
     PXL("varying highp vec4 Out_ShadowPos;");
     PXL("varying mediump float Out_ShadowFacing;");
   }

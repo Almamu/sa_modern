@@ -309,6 +309,7 @@ void ES2Shader::InitializeAfterCompile() {
   // #6025: SHADERFLAG_SHADOWMAP's
   vBindings[SCV_ShadowParams].Setup(fullProgram, "ShadowParams");
   vBindings[SCV_ShadowLight].Setup(fullProgram, "ShadowLight");
+  vBindings[SCV_ShadowCascade].Setup(fullProgram, "ShadowCascade");
   bonesLocation = glGetUniformLocation(fullProgram, "Bones");
 }
 

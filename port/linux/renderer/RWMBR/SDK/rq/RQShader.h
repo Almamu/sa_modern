@@ -36,7 +36,8 @@
 // sector's mesh, never Im2D or Im3D). The vertex stage takes the world
 // position (moved along the normal, ShadowParams.y) into the map's space
 // (ShadowMatrix); the pixel stage compares it with the map (texture unit 2,
-// ShadowMap) in a bilinear PCF (2x2 near, 1 far) and darkens the colour before
+// ShadowMap) in a bilinear PCF (2x2 near, 1 far; at Very High, ShadowCascade,
+// a soft PCF over its two cascades) and darkens the colour before
 // the fog by ShadowParams.x, less on a surface facing away from the light
 // (ShadowLight) or a pre-lit colour that's already dark, and not at all near
 // the map's edge
@@ -183,6 +184,10 @@ enum RQShaderVectorConstantID {
   // the scene's lit level (w: 1 by day, less at night and indoors)
   SCV_ShadowParams,
   SCV_ShadowLight,
+  // Shadow Quality Very High's near cascade (#6025): how many times finer it
+  // is than the far one (0: none, High's), where its corner is in the far
+  // one's coordinates, and its depth bias
+  SCV_ShadowCascade,
   SCV_MAX,
 };
 

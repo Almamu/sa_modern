@@ -1145,6 +1145,15 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped
   sampler) and an RGBA8 target with a depth. `$GTASA_PORT_SHADOWMAP=0` turns it off (High draws Medium then), a debug
   aid only.
+  - **Very High** (`ShadowQuality=4`) holds two cascades in one 8192x4096 raster: High's map on the left and a near one
+    on the right, 4096x4096 over a 32 m box ahead of the camera (0.78 cm a texel). Each caster pass draws into its
+    square: `PortShadowMapBeginCasters`' viewport arguments, so no backend needs a fourth texture unit. The boxes share
+    the light's axes and depth, so the receiver gets the near map's coordinates from the far one's with one more
+    uniform, `ShadowCascade` (the scale, the near box's corner and its depth bias; x is 0 at High, which keeps its
+    PCF). The receiver's PCF there is a cheap PCSS: a blocker search of 16 reads (the 2x2 texels at the point and a
+    12-tap Vogel disk), then 8 bilinear comparisons on a Vogel disk as wide as the casters' height makes the sun's
+    penumbra (2.5 cm at most), turned per pixel by a fixed screen noise. Each tap gets a slope bias from the
+    receiver's derivatives. The two cascades are mixed over a band at the near box's edge.
 
 ### Vulkan
 
