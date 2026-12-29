@@ -189,11 +189,12 @@
     }                                                                          \
   }                                                                            \
   MACRO_STOP
+/* perfwin1 (#6005): through the function, as without d3d9.h, which leaves out
+   the constants that are already set (d3d9device.c) */
 #define RwD3D9SetVertexShaderConstant(_registerAddress, _constantData,         \
                                       _constantCount)                          \
-  IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, (_registerAddress),  \
-                                            (const float *)(_constantData),    \
-                                            (_constantCount))
+  _rwD3D9SetVertexShaderConstant(_registerAddress, _constantData,              \
+                                 _constantCount)
 #define RwD3D9SetPixelShaderConstant(_registerAddress, _constantData,          \
                                      _constantCount)                           \
   IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, (_registerAddress),   \
