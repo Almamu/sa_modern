@@ -44,24 +44,25 @@ extern "C" void PortInstancesClear(void);
 
 namespace {
 
-const int32 MAP_SIZE = 4096;          // texels a side
-const float MAP_HALF = 50.0f;         // the box's half width, metres
-const float MAP_AHEAD = 0.5f;         // how far ahead of the camera its centre
-                                      // is, of the half width
-const float MAP_DEPTH = 300.0f;       // the box's depth each side of its centre
-const float MAP_COVERED = 0.85f;      // where the shadows start to fade (of the
-                                      // half width; the receiver's 0.85)
-const float DARKNESS = 0.75f;         // the darkness at full shadow strength
-const float NORMAL_OFFSET = 0.04f;    // the receivers' normal offset, metres
-const float DEPTH_BIAS = 0.12f;       // the receivers' depth bias, metres
-const float MOON_MIN_SIN = 0.342f;    // the moon kept at 20 degrees or more
-const float CASTER_HEIGHT = 40.0f;    // the tallest caster's reach, for the
-                                      // scan towards the light
-const float CASTER_REACH_MAX = 80.0f; // and the most that adds to the scan
-const uint8 CASTER_ALPHA_REF = 0; // the cut-outs' alpha test in the pass: any
-                                  // alpha at all (as the game's own faded and
-                                  // sorted draws test it; the pine crowns'
-                                  // textures hold 1/255 to 3/255)
+const int32 MAP_SIZE = 4096;       // texels a side
+const float MAP_HALF = 64.0f;      // the box's half width, metres (a tall
+                                   // tree's crown, 60 m up, casts 50 m away)
+const float MAP_AHEAD = 0.5f;      // how far ahead of the camera its centre
+                                   // is, of the half width
+const float MAP_DEPTH = 300.0f;    // the box's depth each side of its centre
+const float MAP_COVERED = 0.85f;   // where the shadows start to fade (of the
+                                   // half width; the receiver's 0.85)
+const float DARKNESS = 0.75f;      // the darkness at full shadow strength
+const float NORMAL_OFFSET = 0.04f; // the receivers' normal offset, metres
+const float DEPTH_BIAS = 0.12f;    // the receivers' depth bias, metres
+const float MOON_MIN_SIN = 0.342f; // the moon kept at 20 degrees or more
+const float CASTER_HEIGHT = 80.0f; // the tallest caster's reach, for the
+                                   // scan towards the light
+const float CASTER_REACH_MAX = 120.0f; // and the most that adds to the scan
+const uint8 CASTER_ALPHA_REF = 128;    // the cut-outs' alpha test in the pass:
+                                       // half (a DXT1 cut-out's edge; texels
+                                       // fainter than half, glass and the soft
+                                       // fringes, cast nothing)
 const int32 MAX_STATIC_CASTERS = 4096; // the world's casters gathered at once
 const int32 MAX_INSTANCES = 1024;      // a set's most (RWMBR's RQ_INSTANCE_MAX)
 const float INDOOR_CUT_HEIGHT =
@@ -395,7 +396,7 @@ void CShadowMap::Update() {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATER);
+                   (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 

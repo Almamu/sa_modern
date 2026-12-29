@@ -4,7 +4,7 @@
 
 // Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h). One
 // 4096x4096 map of the sun's light (the moon's at night, a near-vertical one
-// indoors, cut over the player so the ceiling doesn't cast), about 100 m
+// indoors, cut over the player so the ceiling doesn't cast), about 128 m
 // around the camera and shifted towards where it looks, a box of a fixed size
 // snapped to the map's texels so it doesn't shimmer as the camera moves.
 // Everything drawn of the world casts into it but its LODs: peds (with their

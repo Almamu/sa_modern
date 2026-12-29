@@ -72,10 +72,10 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
       "smoothstep(0.1, 0.3, Out_ShadowFacing);");
   // a surface the light grazes (a wall under a high sun, a building without
   // normals, Out_ShadowFacing 1 then) can't hold a shadow without acne: its
-  // slope in the map's space (the map's depth runs 6 times its width,
+  // slope in the map's space (the map's depth runs 4.7 times its width,
   // ShadowMap.cpp's MAP_DEPTH * 2 over MAP_HALF * 2) from the derivatives
-  PXL("highp vec3 sDx = dFdx(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 6.0);");
-  PXL("highp vec3 sDy = dFdy(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 6.0);");
+  PXL("highp vec3 sDx = dFdx(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 4.7);");
+  PXL("highp vec3 sDy = dFdy(Out_ShadowPos.xyz) * vec3(1.0, 1.0, 4.7);");
   PXL("highp vec3 sGeo = cross(sDx, sDy);");
   PXL("sAmount *= smoothstep(0.02, 0.1, abs(sGeo.z) * "
       "inversesqrt(max(dot(sGeo, "
