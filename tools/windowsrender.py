@@ -45,6 +45,8 @@ LIST = os.path.join(FOLDER, "render-sets.txt")
 VULKAN_HEADERS = os.path.join(ROOT, "thirdparty", "vulkan-headers-1.4.357", "vulkan")
 SETS = (("d3d9", "d3d9_"), ("mbr", "mbr_"))
 # the renderers as osw.cpp's dialog names them (its rendererOptions), and the render queue backend each selects
+# (Direct3D 11's "d3d11" and 12's "d3d12", with their sets' prefixes d3d11_ and d3d12_, join these when their backends
+# do: #6018, #6019)
 RENDERERS = (("opengl", "gles2"), ("vulkan", "vulkan"))
 BACKENDS = (("gles2", "gles2_"), ("vulkan", "vk_"))
 
@@ -150,7 +152,8 @@ def selection(count, shared, renames):
            'extern "C" void *PortRenderSetSlots[SLOTS];']
     cpp += [f'extern "C" void *const PortRenderSet_{set_name}[SLOTS];' for set_name, _ in SETS]
     cpp += ["bool RQSelectBackend(const char *name);", "bool RQBackendWantsVulkanWindow();",
-            "void PortWindowUseVulkan(bool vulkan);", "const char *PortRendererFailure();",
+            "bool RQBackendWantsNativeWindow();", "void PortWindowUseVulkan(bool vulkan);",
+            "void PortWindowUseNative(bool native);", "const char *PortRendererFailure();",
             "", "namespace {", "struct Renderer", "{",
             "    const char *name;  // osw.cpp's (its rendererOptions)", "    void *const *row;",
             "    const char *backend;  // the render queue's, for RWMBR's", "};", "const Renderer renderers[] = {",
@@ -160,7 +163,7 @@ def selection(count, shared, renames):
             "    for (unsigned i = 0; i < sizeof(renderers) / sizeof(renderers[0]); i++)",
             "        if (name && strcmp(renderers[i].name, name) == 0)", "            return &renderers[i];",
             "    return NULL;", "}", "}  // namespace", "",
-            "// whether this exe has the renderer osw.cpp names (d3d9, opengl, vulkan)",
+            "// whether this exe has the renderer osw.cpp names (d3d9, d3d11, d3d12, opengl, vulkan)",
             'extern "C" int PortRenderSetLinked(const char *name) { return Find(name) != NULL; }', "",
             "// before RwEngineInit: the renderer's set is the one RenderWare's device and the game's D3D9 calls go to",
             'extern "C" int PortRenderSetSelect(const char *name)', "{",
@@ -172,8 +175,10 @@ def selection(count, shared, renames):
             "    }",
             "    const Renderer *renderer = Find(name);", "    if (!renderer)", "        return 0;",
             "    if (renderer->backend && !RQSelectBackend(renderer->backend))", "        return 0;",
-            "    // the window layer's full-screen window is Vulkan's or GL's (window_win32.cpp's CoverMonitor, #4766)",
-            "    if (renderer->backend)", "        PortWindowUseVulkan(RQBackendWantsVulkanWindow());",
+            "    // the window layer's full-screen window is Vulkan's, Direct3D's (#6018) or GL's (window_win32.cpp's",
+            "    // CoverMonitor, #4766)",
+            "    if (renderer->backend) {", "        PortWindowUseVulkan(RQBackendWantsVulkanWindow());",
+            "        PortWindowUseNative(RQBackendWantsNativeWindow());", "    }",
             "    memcpy(PortRenderSetSlots, renderer->row, sizeof(PortRenderSetSlots));",
             "    selected = renderer;", '    if (getenv("GTASA_PORT_TRACE"))',
             f'        PortLogInfo("renderer: %s ({count} functions dispatched)\\n", name);',
