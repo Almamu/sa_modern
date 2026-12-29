@@ -926,6 +926,7 @@
     <ClInclude Include="..\..\src\Game\Renderer\specialfx.h" />
     <ClInclude Include="..\..\src\Game\Renderer\Sprite.h" />
     <ClInclude Include="..\..\src\Game\Renderer\sprite2d.h" />
+    <ClInclude Include="..\..\src\Game\Renderer\ShadowQuality.h" />
     <ClInclude Include="..\..\src\Game\Renderer\StencilShadows.h" />
     <ClInclude Include="..\..\src\Game\Renderer\Streaming.h" />
     <ClInclude Include="..\..\src\Game\Renderer\watercannon.h" />

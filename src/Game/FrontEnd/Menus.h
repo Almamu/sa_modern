@@ -244,6 +244,9 @@ enum {
   // Display > Graphics' Vector Map and Icons row, On or Off (sa.ini's
   // VectorArt, GetVectorArt; #5977), not PC's
   MENUOPT_ONOFF_VECTOR_ART,
+  // Display > Graphics' Shadow Quality row, Disabled, Low or Medium (Original)
+  // (sa.ini's ShadowQuality, GetShadowQuality; #6025), not PC's
+  MENUOPT_SHADOW_QUALITY,
   // Controller Setup's Player row, 1 or 2, whose settings the page shows
   // (CPlayerPads::ShowInMenu; #5954), and Joypad Settings' Stick Sensitivity,
   // 50% to 200% (CPlayerPads; #5954), not PC's

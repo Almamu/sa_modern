@@ -2348,6 +2348,13 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   on the render queue's thread and the CD stream (`$GTASA_PORT_RATE`'s counters), the cars and peds, and the render
   queue's commands of each type. The hook also holds the wanted level at 0: a new game's player in the still-locked
   San Fierro or Las Venturas got four stars and was killed by the police, and the hospital far off unloaded the scene.
+  The Windows exes write the same lines (perfwin1, `bench.py run --ssh`): the stamps by QueryPerformanceCounter, the
+  main thread's CPU by QueryThreadCycleTime (its TSC cycles at the TSC's rate), the CD stream's waits 0 (PC's
+  CdStream has no counters), and after the render queue's 64 commands D3D9's device calls of 47 kinds
+  (`$GTASA_SCENE_D3D9_COUNT`: draws and primitives, each Set* call and how many of them set what was already set,
+  from counting stand-ins put in the device's table of methods, which d3d9.dll keeps per device and rewrites, so the
+  hook puts them back a frame; they cost CPU, so count in runs of their own). A run's log names the GPU it's on
+  (`scene: D3D9 adapter`, `scene: renderer`, OpenGL's `renderer:` line).
   For comparing two builds' pictures (`bench.py shots`, `compare`): `$GTASA_SCENE_STEP_MS` steps the game's clock
   exactly that many milliseconds a frame (CTimer::Update) whatever the real time, and `$GTASA_SCENE_SHOT_AT` writes the
   last frame drawn (RwGrabScreen) into `$GTASA_SCENE_SHOT_PATH` that many frames after ready, then writes "shot
@@ -2360,6 +2367,12 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   menu opens (#5153), or on its first frame with `GTASA_PORT_PLAY` or `$GTASA_SCENE`, which leave the menu at the end
   of that frame (before hookA, #4956, such a run never loaded the slot and played a new game; its report said day 1,
   money 0).
+- **Riding and getting on** (shad2, #6013): `$GTASA_SCENE_WARP` puts the player in the scene's car as its driver
+  (WARP_CHAR_INTO_CAR) and holds it still, his controls taken; `$GTASA_SCENE_RIDE <m/s>` drives it straight ahead
+  instead, the camera following; `$GTASA_SCENE_MOUNT "enter leave"` tells him, that many frames after ready, to get on
+  the scene's car (TASK_ENTER_CAR_AS_DRIVER) and then off it (TASK_LEAVE_ANY_CAR). `$GTASA_SCENE_SHOT_EVERY` and
+  `$GTASA_SCENE_SHOT_COUNT` grab COUNT frames from `$GTASA_SCENE_SHOT_AT`, EVERY frames apart, into
+  `$GTASA_SCENE_SHOT_PATH` as a printf pattern (`f%03d.bmp`), "shot done" 30 frames after the last.
 - **A mission from a save** (#4956, hookA: the frame-rate agents' mission-level comparisons): `$GTASA_START_MISSION`,
   with `$GTASA_LOAD_SLOT`, starts a mission as its trigger in main.scm does, once the save is in play (its report made)
   and the trigger's own tests pass: `$ONMISSION` 0 and no mission script running, the player playing and

@@ -42,6 +42,9 @@ D11RenderTarget *currentTarget;
 
 namespace {
 
+// the rings' discards so far (D11Slice's generation)
+unsigned ringGeneration = 1;
+
 // a dynamic buffer the frames' data goes into: written from its head on with
 // D3D11_MAP_WRITE_NO_OVERWRITE (what the GPU reads is before it), and
 // discarded when it's full (the driver gives a fresh one while the GPU reads
@@ -77,6 +80,7 @@ struct Ring {
       }
       at = 0;
       map = D3D11_MAP_WRITE_DISCARD;
+      ringGeneration++;
     }
     D3D11_MAPPED_SUBRESOURCE mapped;
     if (FAILED(context->Map(buffer, 0, map, 0, &mapped)))
@@ -86,6 +90,7 @@ struct Ring {
     head = at + bytes;
     slice.buffer = buffer;
     slice.offset = at;
+    slice.generation = ringGeneration;
     return slice;
   }
 };
@@ -363,6 +368,9 @@ void FullScreenPass(ID3D11RenderTargetView *target, float x, float y,
 
 void BindPresentResources(ID3D11ShaderResourceView *scene, bool linear,
                           ID3D11ShaderResourceView *table) {
+  // the back buffer out of the output first: Direct3D won't bind a texture
+  // for sampling while it's a target, and leaves the slot empty
+  context->OMSetRenderTargets(0, nullptr, nullptr);
   ID3D11ShaderResourceView *views[2] = {scene, table};
   ID3D11SamplerState *samplers[2] = {linear ? linearSampler : nearestSampler,
                                      nearestSampler};
@@ -489,6 +497,10 @@ D11Slice Constants(const void *data, UINT size) {
     data = D11Data(padded);
   }
   return constants.Write(data, bytes, 256);
+}
+
+bool SliceCurrent(const D11Slice &slice) {
+  return slice.buffer && slice.generation == ringGeneration;
 }
 
 ID3D11Texture2D *BackColor() { return back.color; }
@@ -652,6 +664,8 @@ void SceneEnd() {
     context->PSSetConstantBuffers1(dx::DX_UNIFORM_REGISTER, 1, &slice.buffer,
                                    &first, &count);
     ID3D11ShaderResourceView *view = scene.colorView;
+    // the scene out of the output first (BindPresentResources')
+    context->OMSetRenderTargets(0, nullptr, nullptr);
     context->PSSetShaderResources(dx::DX_TEXTURE_REGISTER, 1, &view);
     context->PSSetSamplers(dx::DX_TEXTURE_REGISTER, 1, &linearSampler);
     FullScreenPass(BackTarget(), 0.0f, 0.0f, (float)back.width,
@@ -809,11 +823,12 @@ bool Open() {
   // the window layer's: no alt-enter, no DXGI full screen
   factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER |
                                              DXGI_MWA_NO_WINDOW_CHANGES);
-  PortLogInfo("renderer: Direct3D 11, %s (feature level %x_%x)\n", name,
-              (featureLevel >> 12) & 0xf, (featureLevel >> 8) & 0xf);
+  PortLogInfo("renderer: Direct3D 11, %s (feature level %u_%u)\n", name,
+              (unsigned)featureLevel >> 12,
+              ((unsigned)featureLevel >> 8) & 0xf);
   PortRendererSetDescription(
-      "Direct3D 11, %s (feature level %x_%x, %s%s)", name,
-      (featureLevel >> 12) & 0xf, (featureLevel >> 8) & 0xf,
+      "Direct3D 11, %s (feature level %u_%u, %s%s)", name,
+      (unsigned)featureLevel >> 12, ((unsigned)featureLevel >> 8) & 0xf,
       desc.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ? "flip discard"
                                                        : "flip sequential",
       tearing ? ", tearing" : "");

@@ -84,7 +84,7 @@ RQVertexBufferDescription activeDesc;
 // for the client-side vertices
 D11VertexBuffer *attributeBuffers[VAT_MAX];
 // the client-side vertices' copy in this frame's ring
-unsigned cpuCopySerial = ~0u, cpuCopyFrame = ~0u;
+unsigned cpuCopySerial = ~0u;
 D11Slice cpuCopy;
 // perf1 (#6005): the instance data (rqInstanceData): its matrices, kept here
 // (the queue's bytes are released after the command), and their copy in this
@@ -92,7 +92,7 @@ D11Slice cpuCopy;
 std::vector<float> instanceMatrices;
 unsigned int instanceCount;
 D11Slice instanceSlice;
-unsigned instanceSliceFrame = ~0u;
+bool instanceSliceStale = true;
 // what's bound to the slots
 ID3D11Buffer *boundBuffers[VAT_MAX + 1];
 UINT boundStrides[VAT_MAX + 1], boundOffsets[VAT_MAX + 1];
@@ -184,11 +184,10 @@ bool BindForDraw(D3D11_PRIMITIVE_TOPOLOGY topology) {
         buffer = attributeBuffers[i]->buffer;
       } else if (D11VertexBuffer::curCPUBuffer) {
         if (cpuCopySerial != D11VertexBuffer::cpuSerial ||
-            cpuCopyFrame != d11::FrameSerial() || !cpuCopy.buffer) {
+            !d11::SliceCurrent(cpuCopy)) {
           cpuCopy = d11::Geometry(D11VertexBuffer::curCPUBuffer,
                                   D11VertexBuffer::curCPUSize);
           cpuCopySerial = D11VertexBuffer::cpuSerial;
-          cpuCopyFrame = d11::FrameSerial();
         }
         buffer = cpuCopy.buffer;
         base = cpuCopy.offset;
@@ -215,10 +214,10 @@ bool BindForDraw(D3D11_PRIMITIVE_TOPOLOGY topology) {
   if (instanced) {
     if (!instanceCount)
       return false;
-    if (instanceSliceFrame != d11::FrameSerial() || !instanceSlice.buffer) {
+    if (instanceSliceStale || !d11::SliceCurrent(instanceSlice)) {
       instanceSlice = d11::Geometry(D11Data(instanceMatrices),
                                     instanceCount * RQ_INSTANCE_STRIDE);
-      instanceSliceFrame = d11::FrameSerial();
+      instanceSliceStale = false;
     }
   }
   if (!d11::PrepareDraw(shader, formats, scales, instanced))
@@ -568,7 +567,7 @@ void RQ_Command_rqInstanceData(char *&qData) {
       (const float *)RQ_GetDataQueue(qData, count * RQ_INSTANCE_STRIDE);
   instanceMatrices.assign(matrices, matrices + count * 16);
   instanceCount = count;
-  instanceSliceFrame = ~0u;
+  instanceSliceStale = true;
 }
 
 // perf1 (#6005): rqDrawIndexed's draw at each of the instance data's matrices

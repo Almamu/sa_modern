@@ -51,9 +51,13 @@ template <typename T> inline void D11Release(T *&object) {
 
 // a piece of one of the frame's rings (RQD3D11Device.cpp): where the data of
 // the commands goes (vertices and indices in one, the uniforms in the other)
+// A slice stays what was written into it until its ring is discarded (when
+// it's full, the driver gives the ring a fresh buffer under the same
+// pointer): a slice kept for later draws is checked with d11::SliceCurrent
 struct D11Slice {
   ID3D11Buffer *buffer = nullptr;
   UINT offset = 0;
+  unsigned generation = 0; // the rings' discards when it was written
 };
 
 // the vertex input slots: each attribute at its VAT_ index (0..7), the
@@ -80,6 +84,9 @@ extern bool trace;
 // bytes, VSSetConstantBuffers1's units)
 D11Slice Geometry(const void *data, UINT size);
 D11Slice Constants(const void *data, UINT size);
+// whether a slice still holds what was written into it (no ring discarded
+// since)
+bool SliceCurrent(const D11Slice &slice);
 // the back buffer (RQD3D11Device.cpp): BackColor is what's sampled, read and
 // copied from, the resolve of BackTarget's multisampled image when PC's
 // Antialiasing has more than one sample (resolved before it's read: Resolve);
@@ -200,8 +207,7 @@ public:
   unsigned bonesCapacity = 0;
   std::vector<unsigned char> block; // the uniforms' std140 block
   bool blockDirty = true;
-  D11Slice blockSlice; // the block in the uniforms ring
-  unsigned blockFrame = ~0u;
+  D11Slice blockSlice;        // the block in the uniforms ring
   unsigned attributeMask = 0; // the VAT_ locations the vertex shader reads
   unsigned samplerMask = 0;   // the texture units the shaders sample
   unsigned flags = 0;
