@@ -101,7 +101,7 @@ float FindLight(CVector &toLight, float &litLevel) {
     return 0.0f;
   float darkness = CTimeCycle::GetShadowStrength() / 255.0f * DARKNESS;
   if (CGame::currArea != 0) {
-    toLight = CVector(0.25f, 0.15f, 1.0f);
+    toLight = CVector(0.5f, 0.3f, 1.0f);
     toLight.Normalise();
     litLevel = LIT_LEVEL_INDOORS;
     return darkness;

@@ -80,6 +80,10 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
     PXL("sAmount *= smoothstep(0.1 * ShadowLight.w, 0.4 * ShadowLight.w, "
         "sBright);");
   }
+  // a ped's shadow on itself (the head's on the shoulders, an arm's on the
+  // chest) lighter: its own lighting shades it already
+  if (flags & SHADERFLAG_SKIN)
+    PXL("sAmount *= 0.6;");
   PXL("if (sAmount > 0.0) {");
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
   PXL("highp vec2 sB = floor(sT);");
