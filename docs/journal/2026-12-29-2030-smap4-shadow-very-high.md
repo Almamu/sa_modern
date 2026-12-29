@@ -94,6 +94,16 @@ new text). `ShadowQuality=0` to `3` mean what they did.
 
 **Numbers:** below (tools/bench.py, `--first-run`, High against Very High).
 
+**Open question:** why do digits in Vulkan's map that aren't whole 255ths exist at all? The caster writes each
+digit as a whole number of 255ths. An RGBA8 or R16G16B16A16_UNORM target holds those exactly, and the receivers read
+texel centres. Yet rounding the top digit back to a whole 255th changed the result on Vulkan, at Grove Street at 18:00
+with PS2 Visuals on: a lattice of lines across the plaza that slides with the box. Leads not followed yet:
+- a caster drawn with a blend that isn't source-alpha (PS2 Visuals' second alpha pass, say), mixing two depths;
+- Smooth Gradients' dither reaching the caster pass;
+- an encode where `floor` of the scaled depth disagrees between digits (a middle digit of 255 or -1).
+
+The exact read hides it, so nothing shows now. But it's the next thing to look at if Vulkan's shadows ever band.
+
 **Not done:**
 - A higher resolution far cascade: it doesn't help near CJ, and the atlas already holds 128 MiB of colour.
 - Windows and macOS runs: CI builds them. Metal's shaders come from the same builder; nobody has tried them yet.
