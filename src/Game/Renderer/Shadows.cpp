@@ -883,6 +883,14 @@ void CShadows::StoreRealTimeShadow(CPhysical *pPhysical,
     CalcPedShadowValues(dir, &ShadowFrontX, &ShadowFrontY, &ShadowSideX,
                         &ShadowSideY, &ShadowDisplacementX,
                         &ShadowDisplacementY);
+    // #6013: the rider and his bike's shadow is round their sphere's centre,
+    // and RIDDEN_BIKE_SHADOW_SCALE times as big
+    float Scale = 1.5f;
+    if (pRealTimeShadow->IsRiddenBikeShadow()) {
+      ShadowPos.x = pRealTimeShadow->GetClumpWorldBoundingSphere()->center.x;
+      ShadowPos.y = pRealTimeShadow->GetClumpWorldBoundingSphere()->center.y;
+      Scale *= RIDDEN_BIKE_SHADOW_SCALE;
+    }
     ShadowPos.x -= ShadowDisplacementX * 2.5f;
     ShadowPos.y -= ShadowDisplacementY * 2.5f;
 
@@ -890,8 +898,8 @@ void CShadows::StoreRealTimeShadow(CPhysical *pPhysical,
     // peds and 2.25 for vehicles (Android's text); PC scales every real-time
     // shadow by 1.5 (rvn2, 2026-11-21)
     StoreShadowToBeRendered(
-        SHAD_TYPE_MASKCOLOR, pTexture, &ShadowPos, ShadowFrontX * 1.5f,
-        ShadowFrontY * 1.5f, ShadowSideX * 1.5f, ShadowSideY * 1.5f,
+        SHAD_TYPE_MASKCOLOR, pTexture, &ShadowPos, ShadowFrontX * Scale,
+        ShadowFrontY * Scale, ShadowSideX * Scale, ShadowSideY * Scale,
         ShadowStrength, ShadowStrength, ShadowStrength, ShadowStrength, 4.0f,
         false, 1.0f, pRealTimeShadow, false);
   }
@@ -2189,8 +2197,11 @@ void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
   RwMatrix shadowMatrix =
       *RwFrameGetMatrix(RwCameraGetFrame(shadowCamera->GetRwCamera()));
 
+  // #6013: the ridden bike's camera already looks down the light's way
+  const bool bRiddenBike = pRealTimeShadow->IsRiddenBikeShadow();
   const RwV3d Xaxis = {1.0f, 0.0f, 0.0f};
-  RwMatrixRotate(&shadowMatrix, &Xaxis, -45.0f, rwCOMBINEPRECONCAT);
+  if (!bRiddenBike)
+    RwMatrixRotate(&shadowMatrix, &Xaxis, -45.0f, rwCOMBINEPRECONCAT);
 
   ProjectionParam param;
 
@@ -2204,12 +2215,27 @@ void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
   RwV3d scl;
   scl.x = scl.y = -0.5f / (radius * 0.9f);
   scl.z = 1.0f / (radius * 0.8f);
-  RwMatrixScale(&param.invShdMatrix, &scl, rwCOMBINEPOSTCONCAT);
-
   RwV3d tr;
   tr.x = 0.5f;
   tr.y = 0.0f;
   tr.z = 0.0f;
+  if (bRiddenBike) {
+    // #6013: the camera's own picture laid on the ground: a true projection
+    // down its axis. While the bike fades in, the rider keeps PC's look of
+    // him (0.9 as wide across the light, and his offset the light's way),
+    // going to the true projection as it ends
+    const float fade = pRealTimeShadow->GetRiddenBikeFade();
+    const float width = RIDDEN_BIKE_SHADOW_RIDER_WIDTH +
+                        (1.0f - RIDDEN_BIKE_SHADOW_RIDER_WIDTH) * fade;
+    const float sinE = 1.0f / CMaths::Sqrt(1.0f + RIDDEN_BIKE_SHADOW_SLOPE *
+                                                      RIDDEN_BIKE_SHADOW_SLOPE);
+    const float offset =
+        pRealTimeShadow->GetRiddenBikeRiderOffset() * (1.0f - fade);
+    scl.x = -0.5f / (radius * width);
+    scl.y = -0.5f / radius;
+    tr.y = 0.5f - sinE * offset * 0.5f / radius;
+  }
+  RwMatrixScale(&param.invShdMatrix, &scl, rwCOMBINEPOSTCONCAT);
   RwMatrixTranslate(&param.invShdMatrix, &tr, rwCOMBINEPOSTCONCAT);
 
   param.fade = FALSE;
@@ -2227,10 +2253,14 @@ void CShadows::CastShadowEntityXYZ(CEntity *pEntity, CVector *pShadowPos,
     RwSphere *pCollSphereWorld = pRealTimeShadow->GetClumpWorldBoundingSphere();
 
     CVector center = pCollSphereWorld->center;
-    center += CVector(ForwardX * -1.1f, ForwardY * -1.1f, -0.5f);
+    // #6013: the ridden bike's forward vector is RIDDEN_BIKE_SHADOW_SCALE times
+    // a ped's; its sphere as much bigger
+    const float collScale = bRiddenBike ? RIDDEN_BIKE_SHADOW_SCALE : 1.0f;
+    center += CVector(ForwardX * -1.1f / collScale,
+                      ForwardY * -1.1f / collScale, -0.5f);
 
     RwV3dTransformPoints(&collSphereObj.center, &center, 1, &invLTMmatrix);
-    collSphereObj.radius = MAX_COLL_DIST;
+    collSphereObj.radius = MAX_COLL_DIST * collScale;
   }
 
   CColSphere collSphereObj2;
