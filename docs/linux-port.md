@@ -1144,8 +1144,8 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   alone (`PortPipeDrawShadowCasters`) and a see-through material casts nothing. `tools/vkspirv.py`'s `shadow_map()`
   adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped
   sampler) and an RGBA8 target with a depth. `$GTASA_PORT_SHADOWMAP=0` turns it off (High draws Medium then), a debug
-  aid only. The receivers round each packed digit to a whole 255th: with Smooth Gradients the target is 16-bit, and
-  Mesa's GL ES samples it a little off (#6039's GL ES dark regions).
+  aid only. Its target is `TCT_RGBA_8888_DATA`: GL ES keeps it 8-bit under Smooth Gradients, since Mesa's GL ES
+  samples a 16-bit target a little off, and the packed depth with it (#6039's GL ES dark regions).
   - **Very High** (`ShadowQuality=4`) holds two cascades in one 8192x4096 raster: High's map on the left and a near one
     on the right, 4096x4096 over a 32 m box ahead of the camera (0.78 cm a texel). Each caster pass draws into its
     square: `PortShadowMapBeginCasters`' viewport arguments, so no backend needs a fourth texture unit. The boxes share

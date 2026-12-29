@@ -76,11 +76,17 @@ new text). `ShadowQuality=0` to `3` mean what they did.
     1/2000, which is 30 cm of depth, so whole regions of ground fell under their own depth. With SmoothGradients=0 the
     regions went away.
   - Vulkan's 16-bit targets read back exactly.
-  - Fix, at High and Very High alike: the receivers round each digit to a whole 255th before putting the depth back
-    together (`floor(255 * texel + 0.5)`). It's exact for any error under half a 255th, and costs three ALU operations
-    a read.
-  - The near cascade's GL ES trouble ("in shadow beyond about 8 m" with a 3 cm bias) was the same thing: with the
-    rounding, the near depth bias went back to 3 cm.
+  - Fix, at High and Very High alike: the map's render target is a new colour type, `TCT_RGBA_8888_DATA`
+    (RQRenderTarget.h). GL ES keeps it RGBA8 whatever Smooth Gradients says, and every other backend treats it as
+    `TCT_RGBA_8888`.
+  - **First try, replaced:** the receivers rounded each digit to a whole 255th (`floor(255 * texel + 0.5)`). That
+    fixed GL ES, but the user then saw "a repeated line shadow that moves with the camera" at Very High on Vulkan
+    (Grove Street at 18:00, PS2 Visuals on): a lattice of thin lines across the plaza. High had it too. Bisected on
+    the drive scene, rounding only the top digit was enough to cause it, so Vulkan's map holds digits that aren't
+    whole 255ths there (not understood). Reading the map back exactly, as before, and keeping GL ES's map 8-bit avoids
+    both.
+  - The near cascade's GL ES trouble ("in shadow beyond about 8 m" with a 3 cm bias) was the same 16-bit target, so
+    the near depth bias went back to 3 cm.
 - **Wires:** the overhead wires are thinner than a texel even in the near map (0.78 cm), so they rasterise into
   dashes. Keeping them continuous would need a conservative dilation in the caster pass. That isn't cheap here: there
   is no conservative rasterisation in the GL ES 2 path, and widening thin geometry in the vertex stage needs to know

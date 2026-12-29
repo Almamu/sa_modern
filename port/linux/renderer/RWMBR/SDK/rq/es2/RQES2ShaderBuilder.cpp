@@ -85,8 +85,7 @@ static const float SHADOW_SOFT_HEIGHT = 6.0f; // a caster's height over the
 
 // the depth at a texel of Very High's map (its centre, in the two squares'
 // texels)
-#define SHADOW_DEPTH_AT(t)                                                     \
-  "dot(floor(255.0 * texture2D(ShadowMap, (" t ") * sAt).xyz + 0.5), sDec)"
+#define SHADOW_DEPTH_AT(t) "dot(texture2D(ShadowMap, (" t ") * sAt).xyz, sDec)"
 
 static void BuildShadowSoftPixel() {
   // every value highp: a GL ES driver that runs mediump at 16 bits (Mesa's
@@ -215,12 +214,7 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   // at the point, four reads
   PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
   PXL("highp float sInv = 1.0 / ShadowParams.z;");
-  // the depth's three base-255 digits (BuildShadowCasterPixelSource) are
-  // read back as whole 255ths, rounded: a 16-bit target sampled through a
-  // half-float path (Smooth Gradients' targets on Mesa's GL ES) comes back a
-  // little off, and the top digit's error alone is up to 30 cm of depth (it
-  // put large straight-edged parts of Grove Street in shadow at High)
-  PXL("highp vec3 sDec = vec3(1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);");
+  PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
   PXL("float sLit;");
   PXL("if (ShadowCascade.x > 0.0) {");
   BuildShadowSoftPixel();
@@ -235,9 +229,9 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   for (int j = 0; j < 3; j++) {
     PXL("vec3 sR%d;", j);
     for (int i = 0; i < 3; i++)
-      PXL("sR%d.%s = step(sZ, dot(floor(255.0 * texture2D(ShadowMap, (sB + "
+      PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + "
           "vec2(%.1f, "
-          "%.1f)) * sInv).xyz + 0.5), sDec));",
+          "%.1f)) * sInv).xyz, sDec));",
           j, axis[i], i + 0.5, j + 0.5);
     PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
   }
@@ -246,15 +240,11 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
-  PXL("vec4 sQ = vec4(step(sZ, dot(floor(255.0 * texture2D(ShadowMap, (sB + "
-      "vec2(0.5, 0.5)) "
-      "* sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
-      "texture2D(ShadowMap, (sB + vec2(1.5, "
-      "0.5)) * sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
-      "texture2D(ShadowMap, (sB + "
-      "vec2(0.5, 1.5)) * sInv).xyz + 0.5), sDec)), step(sZ, dot(floor(255.0 * "
-      "texture2D(ShadowMap, "
-      "(sB + vec2(1.5, 1.5)) * sInv).xyz + 0.5), sDec)));");
+  PXL("vec4 sQ = vec4(step(sZ, dot(texture2D(ShadowMap, (sB + vec2(0.5, 0.5)) "
+      "* sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + vec2(1.5, "
+      "0.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + "
+      "vec2(0.5, 1.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, "
+      "(sB + vec2(1.5, 1.5)) * sInv).xyz, sDec)));");
   PXL("vec2 sRow = mix(sQ.xz, sQ.yw, sF.x);");
   PXL("sLit = mix(sRow.x, sRow.y, sF.y);");
   PXL("}");

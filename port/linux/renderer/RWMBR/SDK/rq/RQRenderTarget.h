@@ -12,6 +12,11 @@ class RQTexture;
 enum RQTargetColorType {
   TCT_RGB_565,
   TCT_RGBA_8888,
+  // #6025: RGBA8 that holds data, not colour (the shadow map's packed depth):
+  // never made 16-bit by Smooth Gradients (a 16-bit target, sampled, came back
+  // a little off on Mesa's GL ES, and the packed depth with it), and treated
+  // as TCT_RGBA_8888 everywhere else
+  TCT_RGBA_8888_DATA,
 };
 
 enum RQTargetDepthType {

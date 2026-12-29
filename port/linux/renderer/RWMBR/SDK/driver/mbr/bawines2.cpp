@@ -255,7 +255,7 @@ extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
   if (rasExt->rt)
     RQRenderTarget::Delete(rasExt->rt);
   rasExt->rt = RQRenderTarget::Create(raster->width, raster->height,
-                                      TCT_RGBA_8888, TDT_HighAcc);
+                                      TCT_RGBA_8888_DATA, TDT_HighAcc);
   rasExt->tex = rasExt->rt ? rasExt->rt->GetTexture() : nullptr;
   return rasExt->rt ? TRUE : FALSE;
 }
