@@ -50,7 +50,7 @@ which the flip model does as it shows the frame.
 | GPU, renderer, limit | Frame Pacing off | on |
 |---|---|---|
 | GTX 1050, D3D12, 60 | 60 fps; 85% of frames for 2 refreshes, 15% for 1 or 3; 1 queued | 60 fps; 100% for 2; 0 queued |
-| GTX 1050, D3D11, 60 | 60 fps; 98% for 2; 1 queued | 60 fps; 100% for 2; 0 queued |
+| GTX 1050, D3D11, 60 | 60 fps; over 99.5% for 2 (a 3-and-1 pair now and then); 1 queued | 60 fps; 100% for 2; 0 queued |
 | GTX 1050, D3D11 / D3D12, 120 | 120 fps, frame time sd 0.30 / 0.03 ms | 119.7 fps, sd 0.46 ms (Vulkan paced: 1.17 ms) |
 | HD 630, D3D11, 60 | 47.6 fps | 47.7 fps |
 | HD 630, D3D12, 60 | 40.0 fps (47.9 with #6052) | 30.0 fps (47.9 with #6052) |
