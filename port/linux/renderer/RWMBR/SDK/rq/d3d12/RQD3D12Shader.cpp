@@ -124,7 +124,6 @@ bool D12Shader::Build(const char *pCode, const char *vCode) {
     vectorOffsets[i] = -1;
   for (int i = 0; i < SCM_MAX; i++)
     matrixOffsets[i] = -1;
-  uint64_t vertexKey, pixelKey;
   if (!Stage(glsl.vertex, true, flags, vertex, vertexKey) ||
       !Stage(glsl.pixel, false, flags, pixel, pixelKey)) {
     vertex.pShaderBytecode = pixel.pShaderBytecode = nullptr;
@@ -299,6 +298,9 @@ void RQ_Command_rqBuildShader(char *&qData) {
     PortLogWarn("renderer: Direct3D 12: shader of flags 0x%x not built: its "
                 "draws are skipped\n",
                 flags);
+  else
+    d12::WarmPipelines(shad); // the list's pipeline states of it, made by the
+                              // warm-up's thread
   free((void *)p);
   free((void *)v);
 }

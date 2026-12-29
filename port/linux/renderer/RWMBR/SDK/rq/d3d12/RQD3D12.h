@@ -127,6 +127,24 @@ D12Resource *BackDepth();
 D12Resource *BackDraw();
 void BackDrawn(); // a draw or clear into it: its resolve is stale
 void ResolveBack();
+// the targets' colour format: RGBA16_UNORM with Smooth Gradients' 16-bit
+// targets (#5614), else RGBA8; and the render targets' colours made again in it
+// (RQD3D12Texture.cpp) when the setting changes
+DXGI_FORMAT ColourFormat();
+void TargetsSetFormat(DXGI_FORMAT format);
+// Render Scale (#5816, docs/linux-port.md#render-scale): the 3D scene drawn
+// into a back buffer of the scale from rqSceneBegin to rqSceneEnd, then
+// filtered into the video mode's (RQD3D12Device.cpp, as Direct3D 11's)
+void SceneBegin(float scale);
+void SceneEnd();
+bool SceneActive();
+float SceneFrameScale(); // this frame's scene's scale, 1 without one
+unsigned LargestTexture();
+// the scale of a target's image over the game's numbers for it (the scene back
+// buffer's for the back buffer while it's drawn; a render target made at the
+// scene's scale, RescaleTarget), 1 for none
+void TargetScale(D12RenderTarget *target, float &x, float &y);
+void RescaleTarget(D12RenderTarget *target, unsigned width, unsigned height);
 // the selected render target: NULL for the back buffer
 extern D12RenderTarget *currentTarget;
 D12Resource *TargetColor(D12RenderTarget *target);
@@ -152,17 +170,20 @@ void PipelineCacheSave(int frame, bool force);
 // a new command list: the state set on it again at the next draw
 void InvalidateState();
 
-// a rectangle of an RGBA8 resource read back into pixels (rows of width * 4
-// bytes), its first row first; the GPU waited for
+// a rectangle of an RGBA8 or RGBA16_UNORM resource read back into pixels (rows
+// of width * 4 bytes, 8 bits a channel), its first row first; the GPU waited
+// for
 void ReadBack(D12Resource &image, unsigned x, unsigned y, unsigned width,
               unsigned height, void *pixels);
 
 // a pass of two of RQVKGLSL.h's shader sources (the swap's, the camera's
-// copy) into one target of that format with no depth, blending nothing, with
-// the root signature; NULL if the table lacks them
+// copy, Render Scale's filter) into one target of that format and count of
+// samples with no depth, blending nothing, with the root signature; NULL if
+// the table lacks them
 ID3D12PipelineState *UtilityPipeline(const char *vertexSource,
                                      const char *pixelSource,
-                                     DXGI_FORMAT format, UINT8 writeMask);
+                                     DXGI_FORMAT format, UINT8 writeMask,
+                                     unsigned samples = 1);
 
 // F12's screenshot (#5829): the back buffer through the swap's pass, to the
 // screenshot's writer
@@ -232,6 +253,13 @@ bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
                  const float *scales);
 // the topology on the command list, when it isn't already
 void SetTopology(D3D12_PRIMITIVE_TOPOLOGY topology);
+// the pipeline states' warm-up (RQD3D12State.cpp): the list's states of a
+// shader just built, made by a thread of their own for the targets as they
+// are; all of them again when the back buffer's samples or the targets' format
+// change; the thread stopped (at the end, before the library is saved)
+void WarmPipelines(D12Shader *shader);
+void WarmTargetsChanged();
+void WarmStop();
 } // namespace d12
 
 // a shader (RQD3D12Shader.cpp): the ES2 builder's GLSL as Vulkan GLSL
@@ -259,6 +287,9 @@ public:
   // the render queue's
   D3D12_SHADER_BYTECODE vertex = {}, pixel = {};
   unsigned id = 0; // the pipeline states' key
+  // its stages' SPIR-V keys (their bytecode's in the table): the pipeline
+  // list's, which outlives the process (RQD3D12State.cpp's warm-up)
+  uint64_t vertexKey = 0, pixelKey = 0;
   int vectorOffsets[SCV_MAX];
   int vectorSizes[SCV_MAX];
   int matrixOffsets[SCM_MAX];

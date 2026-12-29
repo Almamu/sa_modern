@@ -630,14 +630,21 @@ void RQ_Command_rqTextureMip(char *&qData) {
   d12::Cmd()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 }
 
-// the target's colour in PC's 8 bits (Smooth Gradients' 16 are #6019's step 4)
-// and its depth, cleared, as rq/vulkan's
-static void MakeTarget(D12RenderTarget *target) {
+// the render targets made and not deleted: made again in the targets' format
+// when Smooth Gradients changes (d12::TargetsSetFormat)
+static std::vector<D12RenderTarget *> liveTargets;
+
+// the target's colour at its image's size in the targets' format
+// (d12::ColourFormat: RGBA16_UNORM with Smooth Gradients' 16-bit targets,
+// #5614, else RGBA8), with its views, cleared to transparent black (a 565
+// one's alpha to 1), as rq/vulkan's
+static void MakeTargetColour(D12RenderTarget *target) {
   D12Texture *texture = target->Texture();
+  d12::DestroyResource(texture->image);
   D3D12_CLEAR_VALUE clear = {};
-  clear.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+  clear.Format = d12::ColourFormat();
   if (!d12::CreateTexture(texture->image, target->imageWidth,
-                          target->imageHeight, 1, DXGI_FORMAT_R8G8B8A8_UNORM,
+                          target->imageHeight, 1, clear.Format,
                           D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, 1, &clear))
     return;
   // GL_RGB's texture (RQES2Texture.cpp's 565 target) samples an alpha of 1
@@ -653,6 +660,11 @@ static void MakeTarget(D12RenderTarget *target) {
   d12::Cmd()->ClearRenderTargetView(
       d12::CpuDescriptor(d12::HEAP_RTV, texture->image.rtv), transparent, 0,
       nullptr);
+}
+
+// the target's own depth and stencil at its image's size, cleared
+static void MakeTargetDepth(D12RenderTarget *target) {
+  d12::DestroyResource(target->depth);
   if (target->GetSharedDepth() || target->GetDepthType() == TDT_None)
     return;
   D3D12_CLEAR_VALUE depthClear = {};
@@ -675,7 +687,69 @@ static void MakeTarget(D12RenderTarget *target) {
 
 void RQ_Command_rqTargetCreate(char *&qData) {
   D12RenderTarget *target = RQ_PopFromQueue<D12RenderTarget *>(qData);
-  MakeTarget(target);
+  MakeTargetColour(target);
+  MakeTargetDepth(target);
+  liveTargets.push_back(target);
+}
+
+namespace d12 {
+
+void TargetsSetFormat(DXGI_FORMAT format) {
+  for (size_t i = 0; i < liveTargets.size(); i++) {
+    D12Texture *texture = liveTargets[i]->Texture();
+    if (!texture->image.resource || texture->image.format != format)
+      MakeTargetColour(liveTargets[i]);
+  }
+  TargetChanged();
+}
+
+void TargetScale(D12RenderTarget *target, float &x, float &y) {
+  x = y = 1.0f;
+  if (!target) {
+    // the scene back buffer's (#5816); the video mode's is its own size
+    if (SceneActive()) {
+      unsigned width, height;
+      TargetSize(nullptr, width, height);
+      x = (float)width / OS_ScreenGetWidth();
+      y = (float)height / OS_ScreenGetHeight();
+    }
+    return;
+  }
+  if (target->imageWidth != target->GetWidth() ||
+      target->imageHeight != target->GetHeight()) {
+    x = (float)target->imageWidth / target->GetWidth();
+    y = (float)target->imageHeight / target->GetHeight();
+  }
+}
+
+void RescaleTarget(D12RenderTarget *target, unsigned width, unsigned height) {
+  if (target->imageWidth == width && target->imageHeight == height)
+    return;
+  target->imageWidth = width;
+  target->imageHeight = height;
+  MakeTargetColour(target);
+  MakeTargetDepth(target);
+  if (target == currentTarget)
+    SetViewport(0, 0, width, height);
+  TargetChanged();
+}
+
+} // namespace d12
+
+// Render Scale (#5816): a rectangle of the game's numbers in a target of
+// another size (TargetScale's)
+static void ScaleRect(D12RenderTarget *target, int &x, int &y, unsigned &width,
+                      unsigned &height) {
+  float sx, sy;
+  d12::TargetScale(target, sx, sy);
+  if (sx == 1.0f && sy == 1.0f)
+    return;
+  int x1 = (int)floorf((x + (int)width) * sx + 0.5f),
+      y1 = (int)floorf((y + (int)height) * sy + 0.5f);
+  x = (int)floorf(x * sx + 0.5f);
+  y = (int)floorf(y * sy + 0.5f);
+  width = x1 > x ? (unsigned)(x1 - x) : 0;
+  height = y1 > y ? (unsigned)(y1 - y) : 0;
 }
 
 void RQ_Command_rqTargetSelect(char *&qData) {
@@ -683,8 +757,11 @@ void RQ_Command_rqTargetSelect(char *&qData) {
   d12::currentTarget = target;
   unsigned width, height;
   d12::TargetSize(target, width, height);
-  // RQES2Texture.cpp's: the back buffer's viewport is the video mode's
-  if (!target)
+  // RQES2Texture.cpp's: the back buffer's viewport is the video mode's (Render
+  // Scale's scene back buffer's whole, #5816)
+  if (!target && d12::SceneActive())
+    d12::SetViewport(0, 0, width, height);
+  else if (!target)
     d12::SetViewport(0, 0, OS_ScreenGetWidth(), OS_ScreenGetHeight());
   else
     d12::SetViewport(0, 0, width, height);
@@ -693,6 +770,11 @@ void RQ_Command_rqTargetSelect(char *&qData) {
 
 void RQ_Command_rqTargetDelete(char *&qData) {
   D12RenderTarget *target = RQ_PopFromQueue<D12RenderTarget *>(qData);
+  for (size_t i = 0; i < liveTargets.size(); i++)
+    if (liveTargets[i] == target) {
+      liveTargets.erase(liveTargets.begin() + i);
+      break;
+    }
   if (target == d12::currentTarget) {
     d12::currentTarget = nullptr;
     d12::TargetChanged();
@@ -741,26 +823,49 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
   int rect[8];
   for (int i = 0; i < 8; i++)
     rect[i] = RQ_PopFromQueue<int>(qData);
+  // Render Scale (#5816): a render target that copies the scene (CPostEffects'
+  // front buffer) is made at the frame's scale (as far as the device's
+  // largest texture allows), so the post effects keep the scene's pixels; the
+  // copy's rectangles are the game's numbers in each image's own scale (as
+  // Direct3D 11's)
+  if (texture->isTarget) {
+    D12RenderTarget *target = (D12RenderTarget *)texture->GetTarget();
+    float scale = d12::SceneFrameScale();
+    const float largest = (float)d12::LargestTexture();
+    if (target->GetWidth() * scale > largest)
+      scale = largest / target->GetWidth();
+    if (target->GetHeight() * scale > largest)
+      scale = largest / target->GetHeight();
+    unsigned width = target->GetWidth(), height = target->GetHeight();
+    if (d12::SceneFrameScale() != 1.0f)
+      PortRendererScaledSize(scale < 1.0f ? 1.0f : scale, target->GetWidth(),
+                             target->GetHeight(), width, height);
+    d12::RescaleTarget(target, width, height);
+  }
   D12Resource &image = texture->image;
-  if (!image.resource || image.format != DXGI_FORMAT_R8G8B8A8_UNORM ||
+  // an RGBA8 texture, or a render target's colour (16 bits with Smooth
+  // Gradients', #5614)
+  const bool wide = image.format == DXGI_FORMAT_R16G16B16A16_UNORM;
+  if (!image.resource ||
+      (image.format != DXGI_FORMAT_R8G8B8A8_UNORM && !wide) ||
       !(image.resource->GetDesc().Flags &
         D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET))
     return;
   // a 565 target's alpha stays as it is (GL_RGB's: its view reads 1)
   const bool rgb =
       texture->isTarget && texture->GetTarget()->GetColorType() == TCT_RGB_565;
-  static ID3D12PipelineState *pipelines[2];
-  static bool tried[2];
-  if (!tried[rgb]) {
-    tried[rgb] = true;
-    pipelines[rgb] =
-        d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
-                             DXGI_FORMAT_R8G8B8A8_UNORM, rgb ? 0x7 : 0xf);
-    if (!pipelines[rgb])
+  static ID3D12PipelineState *pipelines[2][2];
+  static bool tried[2][2];
+  if (!tried[wide][rgb]) {
+    tried[wide][rgb] = true;
+    pipelines[wide][rgb] = d12::UtilityPipeline(vk::copyVertex, vk::copyPixel,
+                                                image.format, rgb ? 0x7 : 0xf);
+    if (!pipelines[wide][rgb])
       PortLogWarn("renderer: Direct3D 12: no copy shaders: the camera's "
                   "copies of the back buffer are left out\n");
   }
-  if (!pipelines[rgb])
+  ID3D12PipelineState *pipeline = pipelines[wide][rgb];
+  if (!pipeline)
     return;
   if (image.rtv == ~0u) {
     image.rtv = d12::AllocateDescriptor(d12::HEAP_RTV);
@@ -774,9 +879,14 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
   D12Resource *back = d12::BackColor();
   const unsigned backWidth = back->width, backHeight = back->height;
   const unsigned dstWidth = image.width, dstHeight = image.height;
+  float srcX, srcY;
+  d12::TargetScale(nullptr, srcX, srcY);
   const float dstX = (float)dstWidth / texture->GetWidth(),
               dstY = (float)dstHeight / texture->GetHeight();
-  int32_t sx0 = rect[0], sy0 = rect[1], sx1 = rect[2], sy1 = rect[3];
+  int32_t sx0 = (int32_t)floorf(rect[0] * srcX + 0.5f),
+          sy0 = (int32_t)floorf(rect[1] * srcY + 0.5f),
+          sx1 = (int32_t)floorf(rect[2] * srcX + 0.5f),
+          sy1 = (int32_t)floorf(rect[3] * srcY + 0.5f);
   int32_t dx0 = (int32_t)floorf(rect[4] * dstX + 0.5f),
           dy0 = (int32_t)floorf(rect[5] * dstY + 0.5f),
           dx1 = (int32_t)floorf(rect[6] * dstX + 0.5f),
@@ -818,7 +928,7 @@ void RQ_Command_rqTextureFromBackBuffer(char *&qData) {
   cmd->RSSetViewports(1, &viewport);
   cmd->RSSetScissorRects(1, &scissor);
   cmd->SetGraphicsRootSignature(d12::rootSignature);
-  cmd->SetPipelineState(pipelines[rgb]);
+  cmd->SetPipelineState(pipeline);
   cmd->SetGraphicsRootConstantBufferView(d12::ROOT_UNIFORMS, slice.gpu);
   const bool same = (sx1 - sx0) == (dx1 - dx0) && (sy1 - sy0) == (dy1 - dy0);
   cmd->SetGraphicsRootDescriptorTable(
@@ -848,6 +958,7 @@ void RQ_Command_rqTargetViewport(char *&qData) {
   int y = RQ_PopFromQueue<int>(qData);
   unsigned int width = RQ_PopFromQueue<unsigned int>(qData);
   unsigned int height = RQ_PopFromQueue<unsigned int>(qData);
+  ScaleRect(d12::currentTarget, x, y, width, height);
   d12::SetViewport(x, y, width, height);
 }
 
@@ -863,7 +974,9 @@ void RQ_Command_rqTargetScissor(char *&qData) {
   else {
     int targetHeight = d12::currentTarget ? (int)d12::currentTarget->GetHeight()
                                           : (int)OS_ScreenGetHeight();
-    d12::SetScissor(true, x, targetHeight - (int)(y + height), width, height);
+    y = targetHeight - (int)(y + height);
+    ScaleRect(d12::currentTarget, x, y, width, height);
+    d12::SetScissor(true, x, y, width, height);
   }
 }
 
