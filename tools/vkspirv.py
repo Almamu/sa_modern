@@ -82,6 +82,7 @@ PS2BUILDING = 0x4000000  # GAMMA's bit (RQShader.h's SHADERFLAG_PS2BUILDING)
 INSTANCED = 0x80000  # WATER's bit (RQShader.h's SHADERFLAG_INSTANCED, perf1's #6005)
 SHADOWCASTER = 0x10000  # DETAILTEXTURE's bit (RQShader.h's SHADERFLAG_SHADOWCASTER, #6025)
 SHADOWMAP = 0x800  # ENHANCEDDETAIL's bit (RQShader.h's SHADERFLAG_SHADOWMAP, #6025)
+TEXCOORDFIXED = 0x20000  # fixed-point texture coordinates (a cut-out caster's, #6025)
 # flags no source reads (RQES2ShaderBuilder.cpp tests neither): they only say how the vertices come, so a set and the
 # set without them have the same two shaders
 NEUTRAL = GLOBALCOLOR | BYTENORMALS
@@ -152,10 +153,10 @@ def reachable():
 def shadow_map(sets):
     """#6025 (Shadow Quality High): SHADOWMAP (ENHANCEDDETAIL's bit) on each set, gl2toes2's receivers (any stored
     mesh's draw while the map is on: EmuShader::EvaluateRenderFlags); and the caster pass's sets, SHADOWCASTER
-    (DETAILTEXTURE's bit) with the draw's bones or instance matrix and, with the alpha test, its texture: nothing else
-    is kept in that pass."""
+    (DETAILTEXTURE's bit) with the draw's bones or instance matrix and, with the alpha test, its texture (and its
+    texture coordinates' form: the bushes' are fixed-point): nothing else is kept in that pass."""
     out = {flags | SHADOWMAP for flags in sets}
-    for cutout in (0, TEXTURE | ALPHATEST):
+    for cutout in (0, TEXTURE | ALPHATEST, TEXTURE | ALPHATEST | TEXCOORDFIXED):
         for placed in (0, SKIN3WEIGHTS, SKIN4WEIGHTS, INSTANCED):
             out.add(SHADOWCASTER | cutout | placed)
     return out

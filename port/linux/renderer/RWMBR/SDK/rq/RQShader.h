@@ -36,9 +36,10 @@
 // sector's mesh, never Im2D or Im3D). The vertex stage takes the world
 // position (moved along the normal, ShadowParams.y) into the map's space
 // (ShadowMatrix); the pixel stage compares it with the map (texture unit 2,
-// ShadowMap) in a 3x3 bilinear PCF and darkens the colour before the fog by
-// ShadowParams.x, less on a surface facing away from the light (ShadowLight)
-// or a pre-lit colour that's already dark, and not at all near the map's edge
+// ShadowMap) in a bilinear PCF (2x2 near, 1 far) and darkens the colour before
+// the fog by ShadowParams.x, less on a surface facing away from the light
+// (ShadowLight) or a pre-lit colour that's already dark, and not at all near
+// the map's edge
 #define SHADERFLAG_SHADOWMAP SHADERFLAG_ENHANCEDDETAIL
 #define SHADERFLAG_BACKLIGHT                                                   \
   0x1000 // a back light opposite the first directional light

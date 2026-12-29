@@ -14,11 +14,11 @@
 //     the stencil shadows at FX medium and up, the player's real-time shadow
 //     at high, every ped's at very high, blobs otherwise. The default.
 //   High: the sun's (or the moon's) shadow map around the camera
-//     (ShadowMap.cpp, the ports' renderers): peds, vehicles, objects and the
-//     buildings PC gave a collision shadow mesh cast into it, everything 3D
-//     receives it. Within its range no stencil, real-time or blob shadows;
-//     the blobs beyond it, the poles' shadows and the light pools stay. A
-//     renderer that can't draw it (D3D9) draws Medium's.
+//     (ShadowMap.cpp, the ports' renderers): the whole world but its LODs
+//     casts into it (peds, vehicles, objects, buildings, trees and props),
+//     everything 3D receives it. Within its range no stencil, real-time,
+//     blob or pole shadows; the blobs and pole shadows beyond it and the
+//     light pools stay. A renderer that can't draw it (D3D9) draws Medium's.
 enum eShadowQuality {
   SHADOW_QUALITY_DISABLED,
   SHADOW_QUALITY_LOW,

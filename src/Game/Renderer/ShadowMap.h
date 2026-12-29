@@ -4,14 +4,15 @@
 
 // Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h). One
 // 4096x4096 map of the sun's light (the moon's at night, a near-vertical one
-// indoors), about 100 m around the camera and shifted towards where it looks,
-// a box of a fixed size snapped to the map's texels so it doesn't shimmer as
-// the camera moves. Peds (with their weapons), vehicles (with who's in them),
-// objects and the buildings PC gives a collision shadow mesh (cables,
-// overhead structures: the ones PC's stencil shadows were for) cast into it;
-// the baked world, trees and props without a shadow mesh, and the poles (which
-// keep their projected textures) don't. Everything 3D drawn in the scene and
-// its mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
+// indoors, cut over the player so the ceiling doesn't cast), about 100 m
+// around the camera and shifted towards where it looks, a box of a fixed size
+// snapped to the map's texels so it doesn't shimmer as the camera moves.
+// Everything drawn of the world casts into it but its LODs: peds (with their
+// weapons), vehicles (with who's in them), objects, buildings and dummies, the
+// trees and props among them (their cut-outs alpha-tested), and the poles,
+// whose projected shadows stand down in its range; the world's copies of a
+// model are drawn as instances. Everything 3D drawn in the scene and its
+// mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
 // Im3D (water, sky, clouds, coronas, particles, decals, light pools, HUD).
 // Real names unknown: new
 class CShadowMap {

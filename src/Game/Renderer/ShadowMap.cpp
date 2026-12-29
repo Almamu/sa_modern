@@ -58,7 +58,10 @@ const float MOON_MIN_SIN = 0.342f;    // the moon kept at 20 degrees or more
 const float CASTER_HEIGHT = 40.0f;    // the tallest caster's reach, for the
                                       // scan towards the light
 const float CASTER_REACH_MAX = 80.0f; // and the most that adds to the scan
-const uint8 CASTER_ALPHA_REF = 100;   // the cut-outs' alpha test in the pass
+const uint8 CASTER_ALPHA_REF = 0; // the cut-outs' alpha test in the pass: any
+                                  // alpha at all (as the game's own faded and
+                                  // sorted draws test it; the pine crowns'
+                                  // textures hold 1/255 to 3/255)
 const int32 MAX_STATIC_CASTERS = 4096; // the world's casters gathered at once
 const int32 MAX_INSTANCES = 1024;      // a set's most (RWMBR's RQ_INSTANCE_MAX)
 const float INDOOR_CUT_HEIGHT =
@@ -262,6 +265,8 @@ void RenderStaticCasters() {
 }
 
 // what in a sector's lists casts: everything drawn of the world but its LODs
+// (an entity that stands in for others far away: GetNumLodChildren; a
+// big building without them, a tall tree, casts)
 // (#6025's review: the user found a world where only some things cast looks
 // wrong). Each is drawn once (the scan code), in the current area, inside the
 // box; the dynamic things at once, the world's single atomics gathered for
@@ -272,7 +277,7 @@ void RenderCasterList(CPtrNode *pNode) {
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
-        !pEntity->IsInCurrentArea() || pEntity->m_nFlags.bIsBIGBuilding)
+        !pEntity->IsInCurrentArea() || pEntity->GetNumLodChildren() > 0)
       continue;
     if (pEntity->GetIsTypeObject()) {
       CObject *pObject = (CObject *)pEntity;
@@ -390,7 +395,7 @@ void CShadowMap::Update() {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
+                   (void *)rwALPHATESTFUNCTIONGREATER);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 

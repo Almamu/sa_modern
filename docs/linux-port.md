@@ -1138,7 +1138,7 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   receive it between `PortShadowMapBeginReceivers` and `PortShadowMapEndReceivers` (bawines2.cpp). Two shader flags
   take the bits nothing on PC sets: `SHADERFLAG_SHADOWCASTER` (DETAILTEXTURE's: the draw's vertex stage, the texture's
   alpha tested, the light-space depth packed into red, green and blue) and `SHADERFLAG_SHADOWMAP` (ENHANCEDDETAIL's: the
-  world position in the map, a 3x3 bilinear PCF of the packed depth on texture unit 2, `ShadowMatrix`, `ShadowParams`
+  world position in the map, a bilinear PCF of the packed depth on texture unit 2 (a 2x2 kernel within 30 m, one tap beyond; a grazing surface kept out by its slope from the derivatives), `ShadowMatrix`, `ShadowParams`
   and `ShadowLight`), set by `EmuShader::EvaluateRenderFlags`. In the caster pass the custom pipelines draw their meshes
   alone (`PortPipeDrawShadowCasters`) and a see-through material casts nothing. `tools/vkspirv.py`'s `shadow_map()`
   adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped

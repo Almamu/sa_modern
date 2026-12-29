@@ -237,7 +237,9 @@ void EmuShader::EvaluateRenderFlags() {
   // #6025 (Shadow Quality High): the shadow map's. In its caster pass a draw
   // keeps only how its vertices are placed (the bones, the instance matrix,
   // and the flags no source reads) and, with the alpha test, the texture for
-  // its alpha; the receivers are the stored meshes drawn while the map is on
+  // its alpha, with how its texture coordinates come (the fixed-point ones of
+  // the bushes' meshes); the receivers are the stored meshes drawn while the
+  // map is on
   curShaderStateFlags &= ~(SHADERFLAG_SHADOWCASTER | SHADERFLAG_SHADOWMAP);
   if (shadowMapMode == ESM_Casters) {
     unsigned int keep =
@@ -245,7 +247,9 @@ void EmuShader::EvaluateRenderFlags() {
                                SHADERFLAG_GLOBALCOLOR | SHADERFLAG_BYTENORMALS);
     if ((curShaderStateFlags & (SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST)) ==
         (SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST))
-      keep |= SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST;
+      keep |= curShaderStateFlags &
+              (SHADERFLAG_TEXTURE | SHADERFLAG_ALPHATEST |
+               SHADERFLAG_TEXCOORDFIXED | SHADERFLAG_TEXCOORDPROJECTED);
     curShaderStateFlags = keep | SHADERFLAG_SHADOWCASTER;
   } else if (shadowMapMode == ESM_Receivers && emuDrawIsStoredMesh)
     curShaderStateFlags |= SHADERFLAG_SHADOWMAP;
