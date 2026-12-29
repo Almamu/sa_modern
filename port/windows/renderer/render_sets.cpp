@@ -26,7 +26,9 @@ extern "C" void *const PortRenderSet_d3d9[SLOTS];
 extern "C" void *const PortRenderSet_mbr[SLOTS];
 bool RQSelectBackend(const char *name);
 bool RQBackendWantsVulkanWindow();
+bool RQBackendWantsNativeWindow();
 void PortWindowUseVulkan(bool vulkan);
+void PortWindowUseNative(bool native);
 const char *PortRendererFailure();
 
 namespace {
@@ -52,7 +54,7 @@ const Renderer *Find(const char *name)
 }
 }  // namespace
 
-// whether this exe has the renderer osw.cpp names (d3d9, opengl, vulkan)
+// whether this exe has the renderer osw.cpp names (d3d9, d3d11, d3d12, opengl, vulkan)
 extern "C" int PortRenderSetLinked(const char *name) { return Find(name) != NULL; }
 
 // before RwEngineInit: the renderer's set is the one RenderWare's device and the game's D3D9 calls go to
@@ -72,9 +74,12 @@ extern "C" int PortRenderSetSelect(const char *name)
         return 0;
     if (renderer->backend && !RQSelectBackend(renderer->backend))
         return 0;
-    // the window layer's full-screen window is Vulkan's or GL's (window_win32.cpp's CoverMonitor, #4766)
-    if (renderer->backend)
+    // the window layer's full-screen window is Vulkan's, Direct3D's (#6018) or GL's (window_win32.cpp's
+    // CoverMonitor, #4766)
+    if (renderer->backend) {
         PortWindowUseVulkan(RQBackendWantsVulkanWindow());
+        PortWindowUseNative(RQBackendWantsNativeWindow());
+    }
     memcpy(PortRenderSetSlots, renderer->row, sizeof(PortRenderSetSlots));
     selected = renderer;
     if (getenv("GTASA_PORT_TRACE"))

@@ -342,6 +342,12 @@ void PortWindowUseVulkan(bool vulkan);
 // SDL_Metal_CreateView), NULL in other windows
 void PortWindowUseMetal(bool metal);
 void *PortWindowMetalLayer();
+// before PortWindowCreate: a plain window that the backend presents to by its
+// own API (the Windows exes' Direct3D backends, #6018: a DXGI swap chain), and
+// the window's native handle (an HWND on Windows; NULL where there's none, or
+// no window yet)
+void PortWindowUseNative(bool native);
+void *PortWindowNativeHandle();
 // why the last PortWindowCreate failed: each of SDL's GL paths tried and its
 // error, or SDL's error for a Vulkan window; "" if it didn't
 const char *PortWindowLastError();
