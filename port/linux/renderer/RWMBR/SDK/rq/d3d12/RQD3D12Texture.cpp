@@ -401,13 +401,17 @@ void D12Texture::UploadMip(unsigned int mipLevel, const void *data) {
   unsigned int mipsize = GetMipSize(mipLevel);
   // the pixels go into the queue when they fit; else the queue gets the
   // caller's pointer and is flushed, so the render thread has read them before
-  // this returns (ES2Texture::UploadMip's)
+  // this returns (ES2Texture::UploadMip's). The room is asked for before the
+  // command is begun, as rq/vulkan's: HasFree may have to wrap the queue, which
+  // it can't with a command's bytes queued and not yet applied (it aborted with
+  // "the render queue overran its reservation" once the 3D scene streamed in)
   const D12Texture *send = this;
+  const bool fits = renderQueue->HasFree(mipsize + 64);
   renderQueue->QueueCommand(rqTextureMip);
   renderQueue->QueueData(&send, sizeof(send));
   renderQueue->QueueData(&mipLevel, sizeof(mipLevel));
   renderQueue->QueueData(&mipsize, sizeof(mipsize));
-  if (renderQueue->HasFree(mipsize + 64)) {
+  if (fits) {
     unsigned int padded = (mipsize + 3) & ~3;
     renderQueue->QueueData(&padded, sizeof(padded));
     renderQueue->QueueDataAligned(data, mipsize);
