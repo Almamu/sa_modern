@@ -48,6 +48,25 @@ It's written after `rq/metal`, the other renderer with a state-object API, and d
 `$GTASA_PORT_D3D11_DEBUG` turns the Direct3D debug layer on (the Windows SDK's, or Windows' Graphics Tools feature);
 `$GTASA_PORT_TRACE` and `$GTASA_PORT_LOG` work as for the other renderers.
 
+## Frame Pacing (both)
+
+Screen's Frame Pacing (`[Display] FramePacing`, #5588, [docs/linux-port.md](linux-port.md#frame-pacing)) works on
+Direct3D 11 and 12 as on Vulkan (`rq/dx/RQDXPacing.h`). Each swap chain is made with DXGI's frame-latency waitable
+object and a frame latency of 1: DXGI signals the object each time a present leaves its queue, which the flip model
+does as it shows the frame. So:
+
+- with the setting on and Vertical Sync on (and no mailbox), each swap waits after its present, at most 100 ms, until
+  its frame is shown (Vulkan's `vkWaitForPresentKHR`), and the game's next frame starts then. At lag 1 (a machine whose
+  frames miss their refresh) the wait is the one before the swap's pass, for the frame before;
+- a frame limit of the refresh over 2 to 4 (30 or 60 at 120 Hz, 30 at 60 Hz) presents each frame with that sync
+  interval, so frames land evenly on the display's own refreshes (Vulkan's timed presents, `VK_EXT_present_timing`);
+- three waits in a row that don't come back turn it off until the swap chain is made again, and the log says so;
+- without the setting, every swap still waits for a free buffer of the swap chain before its pass (at most a second),
+  so at most one frame is queued ahead of the display. Direct3D 11's swap chain didn't have the object before (DXGI's
+  default of three frames queued).
+
+The refresh is the window's monitor's (`EnumDisplaySettings`), read at most once a second.
+
 ## Direct3D 12
 
 `Renderer=d3d12`, "Direct3D 12" in the device selection window (#6019): `port/linux/renderer/RWMBR/SDK/rq/d3d12`,
@@ -88,7 +107,6 @@ rows (GL's, turned the right way up only by the swap). What's its own:
   window shows at the next refresh.
 - **The GPU** is DXGI's first adapter that has Direct3D 12 at feature level 11_0, the one Windows' graphics settings
   (and NVIDIA's Optimus profile for `gta_sa.exe`) put first.
-- **Not yet:** Frame Pacing (#5588). The setting does nothing on Direct3D 12 for now, as on Direct3D 11.
 
 Its environment variables, beside `$GTASA_PORT_TRACE` and `$GTASA_PORT_LOG`:
 
