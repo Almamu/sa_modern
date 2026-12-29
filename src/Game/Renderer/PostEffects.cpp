@@ -2495,12 +2495,18 @@ void CPostEffects::PS2Grain(int32 strengthMask, bool update) {
 // (none sideways), with its own shake of -speedFXShake to speedFXShake pixels
 // at each corner (the edge strips' not past the screen's sides); looking left
 // or right, one quad stretched sideways from the side looked to. The shake's
-// numbers are new once a PS2 frame. PC's zooms both ways by shift/400 of the
-// screen a pass, with one shake of 0 to speedFXShake/250 of it for every pass
+// numbers are new once a PS2 frame: in each 40 ms of the game clock (#6016:
+// "40 ms since the last ones" gave new numbers every other frame at 30 fps, 15
+// a second, and every third at 60, 20 a second, where the PS2 has 25). PC's
+// zooms both ways by shift/400 of the screen a pass, with one shake of 0 to
+// speedFXShake/250 of it for every pass. Against the PS2 itself (PCSX2, its
+// SpeedFX(1.0) at the same camera, #6016) the ghosts and the shake are as
+// strong, at 1440x1080 and 2560x1440 and at 30 and 140 fps
 void CPostEffects::PS2SpeedFX(float speed) {
-  static Int32 shakes[NUM_FX_SPEED_VARS]
-                     [4]; // the passes' corner shakes (fU1Rand, fV1Rand,
-                          // fU2Rand, fV2Rand)
+  // the passes' corner shakes (fU1Rand, fV1Rand, fU2Rand, fV2Rand): the PS2
+  // frame's before last and its last
+  static float shakesFrom[NUM_FX_SPEED_VARS][4];
+  static float shakesTo[NUM_FX_SPEED_VARS][4];
   static Int32 shakeRange = -1;
   static UInt32 shakeTime;
 
@@ -2538,16 +2544,30 @@ void CPostEffects::PS2SpeedFX(float speed) {
     fxLoop = NUM_FX_SPEED_VARS;
 
   if (speedFXShake != shakeRange ||
-      CTimer::GetTimeInMilliseconds() - shakeTime >= PS2_FRAME_MS) {
+      CTimer::IsNewStepSince(CTimer::GetTimeInMilliseconds(), shakeTime,
+                             PS2_FRAME_MS)) {
     for (Int32 i = 0; i < NUM_FX_SPEED_VARS; i++)
-      for (Int32 j = 0; j < 4; j++)
-        shakes[i][j] =
-            speedFXShake > 0
-                ? CGeneral::GetRandomNumberInRange(-speedFXShake, speedFXShake)
-                : 0;
+      for (Int32 j = 0; j < 4; j++) {
+        shakesFrom[i][j] = shakesTo[i][j];
+        shakesTo[i][j] =
+            (float)(speedFXShake > 0 ? CGeneral::GetRandomNumberInRange(
+                                           -speedFXShake, speedFXShake)
+                                     : 0);
+      }
     shakeRange = speedFXShake;
     shakeTime = CTimer::GetTimeInMilliseconds();
   }
+  // #6016: the PS2 shows each frame's shake for its whole 40 ms, but
+  // everything else in its picture jumps on with it. At a high frame rate the
+  // world moves on smoothly and the shake's 25 jumps a second were the only
+  // judder in the picture: at an NRG-500's top speed the horizon's ghosts
+  // hopped up and down over a smooth road. Here the shake goes over to each PS2
+  // frame's numbers through the 40 ms from the last's, as smoothly as the rest
+  // of the picture. At 25 fps each frame shows a PS2 frame's numbers as the
+  // PS2 does, a frame after they were drawn
+  float shakePhase =
+      MIN((CTimer::GetTimeInMilliseconds() - shakeTime) / (float)PS2_FRAME_MS,
+          1.0f);
 
   PS2CopyFrame(pRasterFrontBuffer);
   ImmediateModeRenderStatesStore();
@@ -2561,8 +2581,12 @@ void CPostEffects::PS2SpeedFX(float speed) {
   Int32 fv1uShift = shift, fv2uShift = shift, fv1vShift = shift,
         fv2vShift = shift;
   for (Int32 i = 0; i < fxLoop; i++) {
-    Int32 fU1Rand = shakes[i][0], fV1Rand = shakes[i][1],
-          fU2Rand = shakes[i][2], fV2Rand = shakes[i][3];
+    float shake[4];
+    for (Int32 j = 0; j < 4; j++)
+      shake[j] =
+          shakesFrom[i][j] + (shakesTo[i][j] - shakesFrom[i][j]) * shakePhase;
+    float fU1Rand = shake[0], fV1Rand = shake[1], fU2Rand = shake[2],
+          fV2Rand = shake[3];
     if (bLeftView) {
       fv1uShift = 0;
       fU1Rand = fU2Rand = 0;
@@ -2583,8 +2607,9 @@ void CPostEffects::PS2SpeedFX(float speed) {
         u1 = fU1Rand + fv1uShift;
         u2 = fU2Rand + (PS2_SCREEN_WIDTH - fv2uShift);
       } else {
-        u1 = x + (j == 0 ? MAX(fU1Rand, 0) : fU1Rand);
-        u2 = x + stripWidth + (j == numStrips - 1 ? MIN(fU2Rand, 0) : fU2Rand);
+        u1 = x + (j == 0 ? MAX(fU1Rand, 0.0f) : fU1Rand);
+        u2 = x + stripWidth +
+             (j == numStrips - 1 ? MIN(fU2Rand, 0.0f) : fU2Rand);
       }
       float v1 = fV1Rand + fv1vShift;
       float v2 = fV2Rand + (PS2_SCREEN_HEIGHT - fv2vShift);
