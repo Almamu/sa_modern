@@ -69,6 +69,13 @@ parallel. Then:
   `tools/vkspirv.py` with shaderc's glslc and committed, so Visual Studio needs no glslc. After a change to the
   shader builders, make it again (`nix-shell nix/ci-shell.nix --run 'python3 tools/vkspirv.py'`); CI's spirv job
   checks it's current.
+- **The Direct3D renderers' shaders** (#6018, Direct3D 11's and 12's): their DXBC (shader model 5.0) is looked up in
+  `port/windows/renderer/dx_dxbc_table.cpp` (`rq/dx/RQDXBC.h`), by the same key as the SPIR-V. `tools/dxbc.py` makes
+  it from the same modules: SPIRV-Cross's HLSL of each, compiled by Microsoft's `d3dcompiler_47.dll` of a pinned
+  Windows SDK (its NuGet package, checked by sha256), under wine on Linux, so every host makes the same bytes. It's
+  committed, so Visual Studio needs no shader compiler. After a change to the shader builders, make both tables again
+  (`nix-shell nix/ci-shell.nix --run 'python3 tools/dxbc.py'`, about 30 s once the SPIR-V is cached); CI's spirv job
+  checks it's current.
 - **The resources** (`src/Game/win/gta_sa.rc`: the icon and the device dialog) by rc.
 - **The link**: the project's libraries (`d3d9`, `dinput8`, `ddraw` on x86, `dxguid`, `strmiids`, `winmm`, `ws2_32`,
   `d3dx9`, `OpenAL32`, FFmpeg's four, `SDL2`) and MSBuild's default ones, the static C runtime, `d3d9.dll`,
