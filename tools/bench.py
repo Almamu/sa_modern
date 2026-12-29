@@ -65,6 +65,7 @@ import fcntl
 import glob
 import json
 import os
+import re
 import shutil
 import signal
 import statistics
@@ -715,6 +716,28 @@ def one_run_any(args, name, scene, run_dir):
 WIN_RUN_PS1 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench-run.ps1")
 
 
+WIN_PATH = re.compile(r"^[A-Za-z]:\\[^'\"`$%;&|<>\r\n]+$")  # X:\..., nothing PowerShell or cmd would read
+WIN_NAME = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def windows_arguments(args):
+    """--ssh's paths: --remote (the runs' folder, which each run's folder is under and cleared in) and --bin absolute
+    X:\\... paths, not a drive's root, and --label a plain name, so nothing reaches the PC's PowerShell but a path"""
+    if not args.remote or not args.label:
+        sys.exit("bench.py: --ssh needs --remote and --label")
+    for what, path in (("--remote", args.remote), ("--bin", args.bin)):
+        if not WIN_PATH.match(path) or ".." in path.split("\\"):
+            sys.exit("bench.py: %s must be an absolute X:\\... path without quotes or .. (%r)" % (what, path))
+    if len(args.remote.rstrip("\\")) <= 2:
+        sys.exit("bench.py: --remote can't be a drive's root (%r)" % args.remote)
+    args.remote = args.remote.rstrip("\\")
+    if not WIN_NAME.match(args.label):
+        sys.exit("bench.py: --label must be letters, digits, '.', '_' or '-' with --ssh (%r)" % args.label)
+    for name in (args.scenes.split(",") if args.scenes else []):
+        if name not in SCENES:
+            sys.exit("bench.py: no scene %r" % name)
+
+
 def ssh_command(args):
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=20"]
     if args.ssh_key:
@@ -953,8 +976,8 @@ def main():
     sub.add_parser("scenes")
     args = p.parse_args()
     if args.what == "run":
-        if args.ssh and not (args.remote and args.label):
-            sys.exit("bench.py: --ssh needs --remote and --label")
+        if args.ssh:
+            windows_arguments(args)
         wait_quiet.trial = args.trial
         run(args)
     elif args.what == "menu":

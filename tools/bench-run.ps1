@@ -3,6 +3,10 @@ param([string]$dir, [string]$exe, [string]$cache = "", [int]$secs = 20, [int]$lo
 $ErrorActionPreference = "Continue"
 $own = Split-Path -Parent $PSCommandPath
 function Say($text) { Write-Output "bench-run: $text" }
+# the run's folder must be under this script's own (bench.py's --remote): nothing else is made or cleared
+if (-not $dir.StartsWith($own + "\", [StringComparison]::OrdinalIgnoreCase) -or $dir.Contains("..")) {
+  Say "result refused: $dir isn't under $own"; exit 2
+}
 # a game already running: ours (its exe in this tool's folder, a run left behind) is stopped; anyone else's means
 # someone is playing, and nothing runs
 foreach ($p in Get-Process | Where-Object { $_.Name -like "gta_sa*" }) {
