@@ -363,6 +363,9 @@ void FullScreenPass(ID3D11RenderTargetView *target, float x, float y,
 
 void BindPresentResources(ID3D11ShaderResourceView *scene, bool linear,
                           ID3D11ShaderResourceView *table) {
+  // the back buffer out of the output first: Direct3D won't bind a texture
+  // for sampling while it's a target, and leaves the slot empty
+  context->OMSetRenderTargets(0, nullptr, nullptr);
   ID3D11ShaderResourceView *views[2] = {scene, table};
   ID3D11SamplerState *samplers[2] = {linear ? linearSampler : nearestSampler,
                                      nearestSampler};
@@ -652,6 +655,8 @@ void SceneEnd() {
     context->PSSetConstantBuffers1(dx::DX_UNIFORM_REGISTER, 1, &slice.buffer,
                                    &first, &count);
     ID3D11ShaderResourceView *view = scene.colorView;
+    // the scene out of the output first (BindPresentResources')
+    context->OMSetRenderTargets(0, nullptr, nullptr);
     context->PSSetShaderResources(dx::DX_TEXTURE_REGISTER, 1, &view);
     context->PSSetSamplers(dx::DX_TEXTURE_REGISTER, 1, &linearSampler);
     FullScreenPass(BackTarget(), 0.0f, 0.0f, (float)back.width,
