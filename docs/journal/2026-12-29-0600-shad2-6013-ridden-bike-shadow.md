@@ -48,3 +48,14 @@ high (the player's shadow, so the change).
 - A draft for the user to test: it changes how a ridden bike's shadow looks.
 - The bike's part takes the rider's darkness, not the stencil shadow's 16 %: one shadow can't be two darknesses, and
   the rider's is what the player sees before and after getting on.
+
+**Follow-up (the user's test of #6024): other shadows darkened during the crossfade**
+- In the getting-on and getting-off video the overhead cables' shadows went darker for the 0.4 s of the crossfade and
+  back. Measured on the cables' area at Grove Street (mean grey of a 300 x 160 box, x 1000): 494 throughout before;
+  483 at the fade's start, back to 494 at its end, after.
+- Cause: the second stencil pass (the fading bike alone) was meant to start on a cleared stencil, cleared by a rect
+  that writes no colour and zero to the stencil. On the ports that left the stencil as the first pass had counted it,
+  so the bike's pass darkened every other stencil shadow again by its fraction.
+- Fix: the stencil is cleared with `RwCameraClear(Scene.camera, ..., rwCAMERACLEARSTENCIL)` (only the stencil: D3D9's
+  `_rwD3D9CameraClear` and RWMBR's camera clear both take it). The cables' area is now 494 in every frame on Vulkan
+  and 493 on GL ES 2, through getting on and off, and the bike's own shadow still crossfades.

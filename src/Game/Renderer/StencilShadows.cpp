@@ -1045,24 +1045,11 @@ bool RenderStencilShadows() {
   pStencilShadowVolumesSkip = nullptr;
 
   if (fStencilShadowFade > 0.0f) {
-    // the stencil cleared by a rect that leaves the colour as it is
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
-                     (void *)rwSTENCILFUNCTIONALWAYS);
-    RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONZERO);
-    RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONZERO);
-    RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONZERO);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-    CSprite2d::InitPerFrame();
-    CSprite2d::DrawRect(CRect(0.0f, 0.0f, (float)RsGlobal.screenWidth,
-                              (float)RsGlobal.screenHeight),
-                        CRGBA(0, 0, 0, 128));
-    RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
+    // the stencil cleared (only the stencil: the colour and depth stay). A
+    // rect that writes no colour and zero to the stencil didn't clear it on
+    // the ports, so the other shadows were darkened again by this pass
+    RwRGBA clearColour = {0, 0, 0, 0};
+    RwCameraClear(Scene.camera, &clearColour, rwCAMERACLEARSTENCIL);
 
     pStencilShadowVolumesOnly = pFaded;
     RenderStencilShadowPass(fStencilShadowFade);
