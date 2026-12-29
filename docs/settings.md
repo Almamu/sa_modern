@@ -70,7 +70,8 @@ Triangle (Y) or the right mouse button goes back.
 Distance at once, and nothing else (not Screen's, not Visual Style's PS2 Visuals or Vector Map and Icons). Left and
 right choose a preset, and Enter or a click applies it, as Anti Aliasing's row does. It has no key of its own: the row
 shows the preset the settings are, or **Custom** when they're none of them. **Medium (Original)** is PC 1.0 at Visual FX
-Very High with PC's other defaults, and a new sa.ini starts at it. PC's lower FX levels are Low and Very Low; High,
+Very High with PC's other defaults, but for one deliberate exception: Smooth Gradients is on (the user's choice). A new
+sa.ini starts at it. PC's lower FX levels are Low and Very Low; High,
 Ultra and Max go past what PC had.
 
 | row | Very Low | Low | **Medium (Original)** | High | Ultra | Max |
@@ -83,13 +84,14 @@ Ultra and Max go past what PC had.
 | Texture Filtering | Off | Off | the card's most | the card's most | the card's most | the card's most |
 | Mip Mapping | On | On | On | On | On | On |
 | Anti Aliasing | Off | Off | Off | MSAA 4X | MSAA 4X + FXAA | MSAA 8X |
-| Smooth Gradients | Off | Off | Off | On | On | On |
+| Smooth Gradients | Off | Off | **On**³ | On | On | On |
 | Draw Distance | 0.925 | 1.0 | 1.2 | 1.8 | 2.8 | 4.0 |
 | Draw Into Fog | Off | Off | Off | On | On | On |
 | Grass Distance | Off | Off | Off | 100% | 200% | 300% |
 | Car / Pedestrian Spawn Distance | 100% | 100% | 100% | 100% | 150% | 300% |
 
-¹ High and Very High once Shadow Quality has the shadow map (#6039).
+¹ High and Very High once Shadow Quality has the shadow map (#6039). ³ Medium's one exception to PC's look (the user's
+choice, 2026-12-30): PC drew an 8-bit frame, with colour bands in the sky and in gradients.
 
 **What needs a restart** (#6026). Every row of Display's pages is used at once, except two that the game reads only at
 the start: Screen's **Renderer** (RenderWare's driver is picked before the menu) and **Monitor** (the display is opened
@@ -128,7 +130,7 @@ place below (the streaming's, the fog's, `LogFile`...) are read at the start too
 | `Anisotropy` | Graphics' Texture Filtering (#6026), used at once (on the textures loaded already too): the textures' anisotropic filtering. `0` the graphics card's most (PC at Visual FX high and very high); `1` none (FX low and medium); `2`, `4`, `8`, `16` that many, at most the card's. Where the renderer has anisotropic filtering: Direct3D 9 does; the Linux and macOS renderers have none so far, as with PC's Visual FX | `0`, `1`, `2`, `4`, `8`, `16` | `0` | new |
 | `Antialiasing` | Graphics' Anti Aliasing's multisampling: the row's entries Off, FXAA, MSAA 2X, 4X, 8X and 4X + FXAA set it and `FXAA` (#5683); a level with no entry shows as the one below it | `1` none, `2` to `4` (PC's), `8`, `16` (as far as the card has them) | `1` | gta_sa.set |
 | `FXAA` | Graphics' Anti Aliasing's FXAA (its FXAA entries) | `0`, `1` | `0` | `FXAA` |
-| `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `0` (#6026: the Medium preset's; `1` before) | `SmoothGradients` |
+| `SmoothGradients` | Graphics' Smooth Gradients | `1` on, `0` PC's 8-bit frame | `1` (on at the Medium preset too: #6026's one exception to PC's look) | `SmoothGradients` |
 | `PS2Visuals` | Visual Style's PS2 Visuals (#5791), used at once: `1` takes the PlayStation 2's (PAL v1.03's) look where it differs from PC's, a group of #5791's rows at a time. So far: the time cycle's colours are `timecycp.dat`'s (the PS2's file, which PC 1.0 ships too), and the post effects are the PS2's: the colour filter on every frame with its maths (the frame times colour 1 / 128, plus the frame half a pixel over times colour 2 / 128 at alpha / 128), each effect seeing the ones before it, night vision's and infrared's PS2 tints and passes, the PS2's brightening grain (64x64, masks 16 and 24, new at 25 a second), its speed blur (alpha 48, strips stretched down, whole-pixel shake), underwater ripple (no green, 0.63 of the frame), CCTV lines (a quarter black), radiosity on with a real bright pass, and its stream.ini's `pe_` values. Works on every renderer (D3D9, Vulkan, GL ES 2, Metal) | `0` (PC's), `1` | `0` | new |
 | `VectorArt` | Visual Style's Vector Map and Icons (#5977), used at once: `1` draws the radar map (the radar, the frontend map and the menu's small map) and the icons (blips, the HUD's sprites, the weapon icons, the radio logos) from `vector/`'s SVG files at the size they're shown, in place of PC's bitmaps; a copy in the user folder's `vector/` is drawn in place of the game folder's. Without `vector/`'s files each is drawn from PC's texture. Turning it off frees what it made. [vector-art.md](vector-art.md) | `0` (PC's), `1` | `1` | new |
 | `RenderScale` | Screen's Render Scale (#5816): the 3D scene and its post effects are drawn at this times the screen's size, then filtered to it (each pixel the average of the scene's pixels under it above 1, so a factor such as 1.5 is as exact as 2; bilinear below 1), and the HUD, the menus and the text are drawn over it at the screen's size, so they stay sharp. Above 1 is supersampling (smoother edges, fences and wires; costs frame time and video memory, about the scale squared), below 1 is cheaper and softer. A scale the graphics card can't have (its largest image side, or more than half its video memory) keeps the scale with fewer Anti Aliasing samples first, then the largest step that fits, said in the log. Changes show at the next frame. [linux-port.md](linux-port.md#render-scale) | `0.5` to `4.0` (the row steps by 0.25 and shows percent) | `1.00` | new |
