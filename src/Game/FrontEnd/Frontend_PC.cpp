@@ -32,6 +32,7 @@
 #include "../Maths/Maths.h"
 #include "../Peds/population.h"
 #include "../Pipes/PC_PlantsMgr.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
@@ -641,6 +642,12 @@ void CMenuManager::LoadSettings() {
       LoadedLanguage = false;
   }
 
+  // #6026: Visual FX Quality's split settings, sa.ini's or, from a sa.ini
+  // from before, Visual FX Quality's; a new sa.ini's are Medium's, PC's FX
+  // Very High
+  if (LoadGraphicsQuality())
+    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH);
+
   // the Antialiasing row's value (#5683): the level, with FXAA's bit when the
   // port's FXAA setting is on
   m_PrefsAntiAliasingDisp = AntiAliasingInUse();
@@ -1054,32 +1061,8 @@ void SetVectorArt(bool8 on) {
     CVectorArt::Shutdown(); // the worker stopped, the rasters freed
 }
 
-// Display > Graphics' "Shadow Quality" row (#6025, ShadowQuality.h): not PC's.
-// Kept in sa.ini ([Display] ShadowQuality), 0 Disabled, 1 Low, 2 Medium
-// (Original), PC's and the default; a sa.ini without it (or with a value out
-// of range, UserSettings.cpp) gets "2" written. Read where each shadow is
-// stored, so a change shows at once
-static int8 ChosenShadowQuality = -1; // sa.ini's, read once
-
-int GetShadowQuality() {
-  if (ChosenShadowQuality < 0) {
-    int32 value;
-    ChosenShadowQuality = SHADOW_QUALITY_MEDIUM;
-    if (!ReadRegistryNumber("ShadowQuality", &value))
-      WriteRegistryString("ShadowQuality", "2");
-    else if (value >= SHADOW_QUALITY_DISABLED && value < NUM_SHADOW_QUALITIES)
-      ChosenShadowQuality = (int8)value;
-  }
-  return ChosenShadowQuality;
-}
-
-// the row's change, and Graphics' defaults (Medium)
-void SetShadowQuality(int quality) {
-  char text[4];
-  ChosenShadowQuality = (int8)quality;
-  snprintf(text, sizeof(text), "%d", quality);
-  WriteRegistryString("ShadowQuality", text);
-}
+// Display > Graphics' "Shadow Quality" row (#6025) and Visual FX Quality's
+// other settings (#6026): GraphicsQuality.cpp keeps them in sa.ini
 
 // Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the
 // default: the HUD in the 4:3 box in the middle, #5554) or Widescreen (1: each
@@ -1416,8 +1399,10 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     SetWindowMode(WINDOW_MODE_FULL_SCREEN); // Display Mode (#5808): PC's
     break;
   case SCR_DISPLAY_ADVANCED:
-    g_fx.SetFxQuality(FX_QUALITY_HIGH);
-    SetShadowQuality(SHADOW_QUALITY_MEDIUM); // #6025: PC's
+    // #6026: Medium, PC's Visual FX Very High (the user's levels,
+    // 2026-12-29)
+    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH);
+    SetGraphicsQualityFromFx(FX_QUALITY_VERY_HIGH);
     m_PrefsLOD = LOD_DEFAULT;
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     m_PrefsMipMap = true;
@@ -1784,6 +1769,9 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
       g_fx.SetFxQuality(FX_QUALITY_HIGH);
     else if (g_fx.GetFxQuality() == FX_QUALITY_LOW)
       g_fx.SetFxQuality(FX_QUALITY_MEDIUM);
+    // #6026: the row sets each of its split settings to the level's, as PC's
+    // decided them all
+    SetGraphicsQualityFromFx(g_fx.GetFxQuality());
     SaveSettings();
     break;
   case MENUOPT_SHADOW_QUALITY: // #6025: the next one, or the one before,

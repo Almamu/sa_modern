@@ -1237,11 +1237,10 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical) {
   if (pPhysical->GetIsTypePed())
     isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-  // #6025: Visual FX decides at Shadow Quality Medium (Original), as on PC;
-  // below it there are no real-time shadows
-  if (ShadowsFollowVisualFx() &&
-      (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
-       (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer))) {
+  // #6026: Shadow Quality's (ShadowQuality.h) in place of PC's Visual FX
+  // test: everyone at FX Very High (Medium), the player at FX High
+  // (Medium-Low)
+  if (IsRealTimeShadowWanted(isPlayer)) {
     if (pPhysical->m_pRealTimeShadow)
       pPhysical->m_pRealTimeShadow->m_usedThisFrame = true;
     else

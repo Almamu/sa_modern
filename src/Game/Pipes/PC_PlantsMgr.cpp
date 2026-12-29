@@ -4,6 +4,7 @@
 #include "../Collision/ColSphere.h"
 #include "../Collision/ColTriangle.h"
 #include "../Collision/Collision.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "MBR/CustomBuildingDNPipeline.h"
 #include "PC_GrassRenderer.h"
 // AtomicModelInfo.h after the Collision headers: the original's layout places
@@ -387,7 +388,8 @@ static void SelectPlantModels(bool8 bPS2Visuals) {
 // product of the sum, it schedules the third colour's shr after the store of
 // the second
 void CPlantMgr::Render() {
-  if (g_fx.GetFxQuality() == FX_QUALITY_LOW)
+  // #6026: Vegetation's Off, PC's at Visual FX Low
+  if (GetVegetationQuality() == VEGETATION_QUALITY_OFF)
     return;
 
   const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
