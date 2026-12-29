@@ -130,10 +130,10 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index 86dd843f0..e3da335af 100644
+index 3f24c9548..ea6f12fc3 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
-@@ -116,7 +116,10 @@
+@@ -117,7 +117,10 @@
  #include "ropes.h"
  #include "user.h"
  #include "zones.h"
@@ -144,7 +144,7 @@ index 86dd843f0..e3da335af 100644
  #include <vector>
  
  #include "../Renderer/StencilShadows.h"
-@@ -499,6 +502,22 @@ void CGame::InitialiseWhenRestarting() {
+@@ -500,6 +503,22 @@ void CGame::InitialiseWhenRestarting() {
  
      if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
        CTrain::InitTrains();
@@ -167,7 +167,7 @@ index 86dd843f0..e3da335af 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -538,6 +557,55 @@ void CGame::InitialiseWhenRestarting() {
+@@ -539,6 +558,55 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -223,7 +223,7 @@ index 86dd843f0..e3da335af 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -553,6 +621,13 @@ void CGame::Process() {
+@@ -554,6 +622,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -237,7 +237,7 @@ index 86dd843f0..e3da335af 100644
  
    CCutsceneMgr::Update();
  
-@@ -602,6 +677,8 @@ void CGame::Process() {
+@@ -603,6 +678,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -246,7 +246,7 @@ index 86dd843f0..e3da335af 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -709,6 +786,808 @@ void CGame::Process() {
+@@ -710,6 +787,808 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -1082,10 +1082,10 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 4a38600e3..98af1820d 100644
+index 336035531..ed8c14146 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
-@@ -1058,7 +1058,24 @@ void FrontendIdle() {
+@@ -1059,7 +1059,24 @@ void FrontendIdle() {
    DoRWStuffEndOfFrame();
  }
  
@@ -1110,7 +1110,7 @@ index 4a38600e3..98af1820d 100644
    // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
    // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
    // a clock, so PC's test below compares it with the previous frame's length:
-@@ -1078,11 +1095,14 @@ void Idle(void *param) {
+@@ -1079,11 +1096,14 @@ void Idle(void *param) {
  
    CPointLights::InitForFrame();
  
@@ -1125,15 +1125,15 @@ index 4a38600e3..98af1820d 100644
  
    if (param == nullptr)
      return;
-@@ -1107,6 +1127,7 @@ void Idle(void *param) {
-     g_realTimeShadowMan.Update();
+@@ -1110,6 +1130,7 @@ void Idle(void *param) {
+     CShadowMap::Update();
  
      CMirrors::BeforeMainRender();
 +    BENCH_STAMP(4);
  
      // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
      // its clear to the motion blur at the setting's scale times the screen's
-@@ -1163,6 +1184,7 @@ void Idle(void *param) {
+@@ -1170,6 +1191,7 @@ void Idle(void *param) {
        PortRenderScaleEndScene();
  
      Render2dStuff();
@@ -1141,7 +1141,7 @@ index 4a38600e3..98af1820d 100644
    } else {
      // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
      // screen drawn at the scene's size
-@@ -1198,7 +1220,9 @@ void Idle(void *param) {
+@@ -1205,7 +1227,9 @@ void Idle(void *param) {
    Render2dStuffAfterFade();
    CCredits::Render();
  
@@ -1178,7 +1178,7 @@ index 43454ff15..dd8bad45d 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 859dac110..c541849d5 100644
+index 23faa0b7b..07c720778 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1192,7 +1192,7 @@ index 859dac110..c541849d5 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2270,6 +2273,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2288,6 +2291,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1279,7 +1279,7 @@ index 423b050d6..63adef12c 100644
      int32 value;
  
 diff --git a/src/Game/Renderer/PostEffects.cpp b/src/Game/Renderer/PostEffects.cpp
-index c0469f033..552c05e60 100644
+index 24dce64e2..5ecb36ce3 100644
 --- a/src/Game/Renderer/PostEffects.cpp
 +++ b/src/Game/Renderer/PostEffects.cpp
 @@ -26,6 +26,7 @@
@@ -1290,7 +1290,7 @@ index c0469f033..552c05e60 100644
  #include <time.h>
  // the original's file works out Camera.h and handlingMgr.h's constants at
  // startup (854750-8547f0, #383)
-@@ -648,6 +649,30 @@ void CPostEffects::ScriptDarknessFilterSwitch(bool n, Int32 alpha) {
+@@ -651,6 +652,30 @@ void CPostEffects::ScriptDarknessFilterSwitch(bool n, Int32 alpha) {
  void CPostEffects::ScriptCCTVSwitch(bool n) { m_bCCTV = n; }
  
  void CPostEffects::Render() {
@@ -1410,7 +1410,7 @@ index 2e7492d85..55d350d83 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 4161172e7..50c1f5484 100644
+index 290ad4ed0..15d88f846 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
 @@ -325,6 +325,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,

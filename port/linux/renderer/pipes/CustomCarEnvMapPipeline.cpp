@@ -243,6 +243,10 @@ static bool CalculateEnvMapTransScale(RpAtomic *pAtomic,
 void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
                                                   void *object, RwUInt8 type,
                                                   RwUInt32 flags) {
+  // #6025: the shadow map's caster pass draws the meshes alone, with none of
+  // the env maps, the specular light or the paint colours
+  if (PortPipeDrawShadowCasters(repEntry, flags))
+    return;
   float fLightingMult = m_EnvMapLightingMult * 1.85f;
   RpAtomic *atomic = (RpAtomic *)object;
   const RwUInt32 geometryFlags =

@@ -58,6 +58,7 @@
 #include "../Renderer/PlayerSkin.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/RealTimeShadow.h"
+#include "../Renderer/ShadowMap.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
@@ -904,6 +905,7 @@ bool CGame::Shutdown() {
   g_ikChainMan.Exit();
 
   g_realTimeShadowMan.Exit();
+  CShadowMap::Shutdown(); // #6025: Shadow Quality High's
 
   CModelInfo::ShutDown();
   CAnimManager::Shutdown();

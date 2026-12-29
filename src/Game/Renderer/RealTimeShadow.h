@@ -12,6 +12,10 @@ class CShadowCamera;
 class CVector;
 class CVehicle;
 
+// RealTimeShadow.cpp's (SilentPatch's fix): a ped's weapon and jetpack drawn
+// into a shadow, untextured and unlit; the shadow map's casters too (#6025)
+void RenderPedWeaponAndJetPackForShadow(CPed *pPed);
+
 class CShadowCamera {
   RwCamera *m_pShadowCamera;
   RwTexture *m_pShadowTexture;
