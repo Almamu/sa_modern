@@ -717,6 +717,12 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_CREATE_CHAR_AS_PASSENGER:
     CollectParameters(4);
+    // a model outside the model table makes no ped, and gives -1 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[2])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[1],
                                                    &ScriptParams[2]);

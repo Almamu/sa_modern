@@ -898,7 +898,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     TempVec = CVector(NewX, NewY, NewZ);
     LatestCmpFlagResult = FALSE;
-    if (CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0],
+    // a model outside the model table makes no car and fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0],
                                                         TempVec)) {
       LatestCmpFlagResult = TRUE;
     }
@@ -1338,6 +1340,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     pClosestObj = nullptr;
     ClosestDist = Radius * 2.0f;
     ModelIndex = ScriptParams[4];
+    // a model id outside UsedObjectArray does nothing (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
@@ -1574,9 +1579,19 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_MODEL_IN_CDIMAGE:
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table fails the test
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
     }
     LatestCmpFlagResult = FALSE;
     if (CStreaming::IsObjectInCdImage(ModelIndex)) {
@@ -1634,9 +1649,23 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_GET_MODEL_DIMENSIONS: {
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table gives 0 for the
+    // six (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      for (int32 loop = 0; loop < 6; loop++)
+        ScriptParams[loop] = 0;
+      StoreParameters(6);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      for (int32 loop = 0; loop < 6; loop++)
+        ScriptParams[loop] = 0;
+      StoreParameters(6);
+      return 0;
     }
     CColModel &ColMod = CModelInfo::GetColModel(ModelIndex);
     TempVec = ColMod.GetBoundBox().m_vecMin;
@@ -1776,6 +1805,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     TempCoors = CVector(NewX, NewY, NewZ);
     fRadius = *(float *)&ScriptParams[3];
     ModelIndex = ScriptParams[4];
+    // a model id outside UsedObjectArray fails the test (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
@@ -2317,7 +2351,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_BOAT:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsBoatModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsBoatModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -2325,7 +2361,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_PLANE:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsPlaneModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsPlaneModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -2333,7 +2371,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_HELI:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsHeliModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsHeliModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);

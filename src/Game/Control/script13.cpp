@@ -496,6 +496,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     // nothing (#6158, #6161)
     if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
+    // a model outside the model table does nothing (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[1]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
     {
       int32 modelID = ScriptParams[1];
@@ -551,6 +554,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     pObject = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     {
       int32 ModelIndex = ScriptParams[1];
+      // a model id outside UsedObjectArray fails the test (#6173)
+      if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+        UpdateCompareFlag(false);
+        return 0;
+      }
       if (ModelIndex < 0) {
         int32 ArrayIndex = -ModelIndex;
 
@@ -718,6 +726,12 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_CAR_MODEL_VALUE:
     CollectParameters(1);
+    // a model outside the model table gives 0 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     {
       CVehicleModelInfo *pModelInfo =
           AsVehicleModelInfo(CModelInfo::GetModelInfo(ScriptParams[0]));
@@ -1010,7 +1024,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_CAR:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsCarModel(ScriptParams[0]))
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsCarModel(ScriptParams[0]))
       LatestCmpFlagResult = TRUE;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;

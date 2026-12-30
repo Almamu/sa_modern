@@ -1628,8 +1628,11 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(4);
     const int iAttractorID = CTheScripts::GetActualScriptThingIndex(
         ScriptParams[2], SCRIPT_THING_2D_EFFECT);
+    // and a model outside the model table makes no ped either, and gives -1
+    // (#6173)
     if (iAttractorID >= 0 &&
-        iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS) {
+        iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS &&
+        CModelInfo::IsModelIndexValid(ScriptParams[1])) {
       GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[0],
                                                      &ScriptParams[1]);
       if (ScriptParams[0] == PEDTYPE_COP)
