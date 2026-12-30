@@ -226,9 +226,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)->SetTaxiLight(true);
+      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(true);
     else
-      ((CAutomobile *)pVehicle)->SetTaxiLight(false);
+      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(false);
     return 0;
   case COMMAND_PRINT_BIG_Q:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
@@ -245,8 +245,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
         CGarages::SetTargetCarForMissionGarage(GarageIndex, nullptr);
       } else {
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        CGarages::SetTargetCarForMissionGarage(GarageIndex,
-                                               (CAutomobile *)pVehicle);
+        CGarages::SetTargetCarForMissionGarage(
+            GarageIndex, static_cast<CAutomobile *>(pVehicle));
       }
     }
     return 0;
@@ -528,11 +528,11 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour =
-          false;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bShouldNotChangeColour = false;
     else
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour =
-          true;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bShouldNotChangeColour = true;
     return 0;
   case COMMAND_UNLOAD_SPECIAL_CHARACTER:
     CollectParameters(1);
@@ -758,8 +758,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand) {
       if (pVehicle->m_nPhysicalFlags.bIsInWater)
         LatestCmpFlagResult = true;
       else if (pVehicle->GetModelIndex() == MODEL_VORTEX) {
-        if (((CAutomobile *)pVehicle)->m_aWheelRatios[0] < 1.0f) {
-          if (g_surfaceInfos.IsShallowWater(((CAutomobile *)pVehicle)
+        if (static_cast<CAutomobile *>(pVehicle)->m_aWheelRatios[0] < 1.0f) {
+          if (g_surfaceInfos.IsShallowWater(static_cast<CAutomobile *>(pVehicle)
                                                 ->m_aWheelColPoints[0]
                                                 .GetSurfaceTypeB()))
             LatestCmpFlagResult = true;

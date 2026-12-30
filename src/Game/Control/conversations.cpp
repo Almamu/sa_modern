@@ -316,7 +316,7 @@ bool CConversationForPed::IsPlayerInPositionForConversation(
 
 void CConversations::StartSettingUpConversation(CPed *pPed) {
   m_pSettingUpConversationPed = pPed;
-  REGREF(m_pSettingUpConversationPed, (CEntity **)&m_pSettingUpConversationPed);
+  REGREF(m_pSettingUpConversationPed, &m_pSettingUpConversationPed);
   m_SettingUpConversationNumNodes = 0;
   m_bSettingUpConversation = true;
 }
@@ -393,7 +393,7 @@ void CConversations::DoneSettingUpConversation(bool bSuppressSubtitles) {
   pConv->m_FirstNode = m_aTempNodes[0].m_FinalSlot;
   pConv->m_CurrentNode = pConv->m_FirstNode;
   pConv->m_pPed = m_pSettingUpConversationPed;
-  REGREF(pConv->m_pPed, (CEntity **)&pConv->m_pPed);
+  REGREF(pConv->m_pPed, &pConv->m_pPed);
   pConv->m_LastChange = CTimer::GetTimeInMilliseconds();
   pConv->m_LastTimeWeWereCloseEnough = 0;
   pConv->m_bEnabled = true;
@@ -546,7 +546,7 @@ void CPedToPlayerConversations::Update() {
 
   if (FindPlayerVehicle()) {
     pLastVehicle = FindPlayerVehicle();
-    REGREF(pLastVehicle, (CEntity **)&pLastVehicle);
+    REGREF(pLastVehicle, &pLastVehicle);
   }
 
   // a random ped opens on a topic (m_Topic: 0 car, 1 clothes, 2 hair, 3
@@ -599,8 +599,8 @@ void CPedToPlayerConversations::Update() {
                 if (pLastVehicle &&
                     (pLastVehicle->GetPosition() - pPed->GetPosition())
                             .Magnitude2D() < P2P_CAR_RANGE) {
-                  switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                               pLastVehicle->GetModelIndex()))
+                  switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(
+                                                 pLastVehicle->GetModelIndex()))
                               ->GetVehicleList()) {
                   case 2:
                   case 3:
@@ -830,7 +830,7 @@ void CPedToPlayerConversations::Update() {
               if (bConversationStarted) {
                 m_State = P2PSTATE_PEDHASOPENED;
                 m_pPed = pPed;
-                REGREF(m_pPed, (CEntity **)&m_pPed);
+                REGREF(m_pPed, &m_pPed);
                 m_StartTime = m_TimeOfLastPlayerConversation =
                     CTimer::GetTimeInMilliseconds();
                 pPed->DisablePedSpeech(false);

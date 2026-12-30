@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "Automobile.h"
 
 class CColModel;
@@ -201,3 +204,16 @@ public:
   // CRenderer::PreRender calls it with nothing in ecx
   static void SpecialHeliPreRender();
 };
+
+// The vehicle as the helicopter its type says it is (#6074), for the cast after
+// a test of GetVehicleType() == VEHICLE_TYPE_HELI: a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CHeli *) cast at each use)
+inline CHeli *AsHeli(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_HELI);
+  return static_cast<CHeli *>(p);
+}
+inline const CHeli *AsHeli(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_HELI);
+  return static_cast<const CHeli *>(p);
+}

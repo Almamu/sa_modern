@@ -188,7 +188,7 @@ void CEntryExitManager::Update() {
     CEntryExit *pEntryExit;
 
     while (pLinkNode) {
-      pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+      pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
       if ((pEntryExit->flags & EEFLAG_ENABLED) &&
           ((pEntryExit->pLink && pEntryExit->areacode == CGame::currArea) ||
            (pEntryExit->pLink == nullptr &&
@@ -252,7 +252,7 @@ void CEntryExitManager::Update() {
     bool bInEntryExit = false;
 
     while (pLinkNode) {
-      pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+      pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
       if (pEntryExit->IsInArea(Pos3D) && (pEntryExit->flags & EEFLAG_ENABLED)) {
         bInEntryExit = true;
         if (!bDisabled && pEntryExit->TransitionStarted(pPlayerPed)) {
@@ -683,7 +683,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed) {
                       ms_spawnPoint->spawnz);
   CVector vec = spawn - posn;
 
-  if (!((CPlayerPed *)pPed)->CanPlayerStartMission())
+  if (!static_cast<CPlayerPed *>(pPed)->CanPlayerStartMission())
     return false;
 
   flags |= EEFLAG_IN_USE;
@@ -709,7 +709,8 @@ bool CEntryExit::TransitionStarted(CPed *pPed) {
         CEntryExitManager::FindNearestDoor(*this, ENTRYEXIT_DOOR_RANGE);
 
     if (pDoor) {
-      CTask *pTask = new CTaskComplexGotoDoorAndOpen((CObject *)pDoor);
+      CTask *pTask =
+          new CTaskComplexGotoDoorAndOpen(static_cast<CObject *>(pDoor));
       CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
       pPed->GetPedIntelligence()->AddEvent(event, false);
       ms_pDoor = pDoor;
@@ -850,7 +851,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
   pPed->m_nPedFlags.bCanExitCar = true;
   CPad::GetPad(0)->EnableControlsPedCode();
 
-  CClothes::RebuildPlayerIfNeeded((CPlayerPed *)pPed);
+  CClothes::RebuildPlayerIfNeeded(static_cast<CPlayerPed *>(pPed));
 
   if (flags & EEFLAG_NO_TELEPORT) {
     ms_spawnPoint->flags &= ~EEFLAG_IN_USE;
@@ -949,8 +950,8 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
     CEntryExitManager::DeleteOne(index);
   }
 
-  ((CTaskComplexFacial *)pPed->GetPedIntelligence()
-       ->GetTaskSecondaryFacialComplex())
+  AsTask<CTaskComplexFacial>(
+      pPed->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
       ->StopAll();
 
   CGame::TidyUpMemory(true, true);
@@ -1038,9 +1039,9 @@ void CEntryExit::GenerateAmbientPeds(const CVector &spawn) {
 void CEntryExit::ProcessStealableObjects(CPed *pPed) {
   CEntity *pHoldEntity = pPed->GetEntityThatThisPedIsHolding();
   if (pHoldEntity && pHoldEntity->GetIsTypeObject()) {
-    if (((CObject *)pHoldEntity)->m_nObjectFlags.bIsStealable) {
-      if (((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
-          ((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT) {
+    if (AsObject(pHoldEntity)->m_nObjectFlags.bIsStealable) {
+      if (AsObject(pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
+          AsObject(pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT) {
         if (ms_spawnPoint->areacode == AREA_MAIN_MAP) {
           g_interiorMan.SetStealableObjectStolen(pHoldEntity, true);
         } else {
@@ -1203,7 +1204,7 @@ int32 CEntryExitManager::FindNearestEntryExit(const CVector2D &pos, float range,
   CEntryExit *pClosest = nullptr;
 
   while (pLinkNode) {
-    pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+    pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
     pLinkNode = pLinkNode->GetNextPtr();
 
     int32 areaCode = pEntryExit->areacode;
@@ -1246,7 +1247,7 @@ CEntity *CEntryExitManager::FindNearestDoor(const CEntryExit &entryExit,
   while (numNearEntities--) {
     CEntity *pEntity = pNearEntities[numNearEntities];
 
-    if (((CPhysical *)pEntity)->m_nPhysicalFlags.bDoorPhysics) {
+    if (static_cast<CPhysical *>(pEntity)->m_nPhysicalFlags.bDoorPhysics) {
       CVector diff = centre - pEntity->GetPosition();
       float distance = diff.Magnitude();
 
@@ -1262,7 +1263,7 @@ CEntity *CEntryExitManager::FindNearestDoor(const CEntryExit &entryExit,
 
 void CEntryExitManager::SetAreaCodeForVisibleObjects() {
   // 256 bytes in on PC (c8e1c8), where Android's text has &PC_Scratch[256]
-  CEntity **pSprEntities = (CEntity **)&PC_Scratch[64];
+  CEntity **pSprEntities = reinterpret_cast<CEntity **>(&PC_Scratch[64]);
   int32 num = CRenderer::GetObjectsInFrustum(
       pSprEntities, ENTRYEXIT_VISIBLE_OBJECTS_RANGE, nullptr);
   CEntity *pPlayer = FindPlayerPed();

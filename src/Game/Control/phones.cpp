@@ -34,7 +34,7 @@ static bool bPickingUpPhone;
 static CPed *pCallBackPed;
 
 void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData) {
-  CPhone *pPhone = (CPhone *)pData;
+  CPhone *pPhone = static_cast<CPhone *>(pData);
   uint16 TotalPhoneMessageTime = 0;
 
   for (uint16 Message = 0; Message < NUM_PHONE_MESSAGES; Message++) {
@@ -61,19 +61,19 @@ void PhonePickUpCB(CAnimBlendAssociation *pAnim, void *pData) {
   // Android calls SetMoveState here, and the original has the store itself
   // where everything else calls it (0x5dec00)
   pCallBackPed->m_eMoveState = PEDMOVE_STILL;
-  CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject,
+  CAnimManager::BlendAnimation(pCallBackPed->GetRwClump(),
                                pCallBackPed->m_motionAnimGroup, ANIM_STD_IDLE,
                                8.0f);
 
   if (pAnim->GetBlendAmount() > 0.5f && pCallBackPed)
-    CAnimManager::BlendAnimation((RpClump *)pCallBackPed->m_pRwObject,
-                                 ANIM_STD_PED, ANIM_STD_PHONE_TALK, 8.0f);
+    CAnimManager::BlendAnimation(pCallBackPed->GetRwClump(), ANIM_STD_PED,
+                                 ANIM_STD_PHONE_TALK, 8.0f);
 
   pCallBackPed = nullptr;
 }
 
 void PhonePutDownCB(CAnimBlendAssociation *pAnim, void *pData) {
-  CPed *pPed = (CPed *)pData;
+  CPed *pPed = static_cast<CPed *>(pData);
 
   pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
   pAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
@@ -278,12 +278,11 @@ void CPhoneInfo::Update() {
     bDisplayingPhoneMessage = false;
     pPhoneDisplayingMessages = nullptr;
 
-    pAnim = RpAnimBlendClumpGetAssociation((RpClump *)pPlayerPed->m_pRwObject,
+    pAnim = RpAnimBlendClumpGetAssociation(pPlayerPed->GetRwClump(),
                                            ANIM_STD_PHONE_TALK);
     if (pAnim && pAnim->GetBlendAmount() > 0.5f) {
-      pAnim =
-          CAnimManager::BlendAnimation((RpClump *)pPlayerPed->m_pRwObject,
-                                       ANIM_STD_PED, ANIM_STD_PHONE_OUT, 8.0f);
+      pAnim = CAnimManager::BlendAnimation(
+          pPlayerPed->GetRwClump(), ANIM_STD_PED, ANIM_STD_PHONE_OUT, 8.0f);
       pAnim->ClearFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
       pAnim->SetFinishCallback(PhonePutDownCB, pPlayerPed);
     } else {
@@ -345,9 +344,9 @@ void CPhoneInfo::Update() {
               CPad::GetPad(0)->DisableControlsPhones();
               TheCamera.SetWideScreenOn();
               pPlayer->MakePlayerSafe(true, PLAYER_SAFE_EXTINGUISH_RANGE);
-              pAnim = CAnimManager::BlendAnimation(
-                  (RpClump *)pPlayerPed->m_pRwObject, ANIM_STD_PED,
-                  ANIM_STD_PHONE_IN, 4.0f);
+              pAnim = CAnimManager::BlendAnimation(pPlayerPed->GetRwClump(),
+                                                   ANIM_STD_PED,
+                                                   ANIM_STD_PHONE_IN, 4.0f);
               pAnim->SetFinishCallback(PhonePickUpCB, &ms_aPhone[i]);
               pCallBackPed = pPlayerPed;
               bPickingUpPhone = true;

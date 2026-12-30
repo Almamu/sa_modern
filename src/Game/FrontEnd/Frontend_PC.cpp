@@ -1027,18 +1027,17 @@ static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
      true, 1, false, true, LOD_DEFAULT, false, 0.0f, 1.0f, 1.0f},
     // High: PC's menu at its most (its slider's 1.8, 4X), and the port's
     // additions that keep the look
-    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
-     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
      true, 4, false, true, LOD_PC_MAX, true, 1.0f, 1.0f, 1.0f},
     // Ultra: further, with Shadow Quality's shadow map (#6025)
-    {SHADOW_QUALITY_HIGH, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
-     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+    {SHADOW_QUALITY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
      true, 4, true, true, 2.8f, true, 2.0f, 1.5f, 1.5f},
     // Max: every row at its most, the shadow map's near cascade too
-    {SHADOW_QUALITY_VERY_HIGH, PARTICLE_QUALITY_MEDIUM,
-     VEGETATION_QUALITY_MEDIUM, REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM,
-     TEXTURE_ANISOTROPY_MAX, true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f,
-     3.0f},
+    {SHADOW_QUALITY_VERY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f, 3.0f},
 };
 
 static bool8 SameSetting(float a, float b) { return ABS(a - b) < 0.01f; }
@@ -1824,6 +1823,30 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
                                GRASS_DISTANCE_LOWEST, GRASS_DISTANCE_HIGHEST,
                                GRASS_DISTANCE_STEP);
     CPlantMgr::SetGrassDistanceSetting(next);
+    break;
+  }
+  // Streaming Memory (#6066): Auto, 512 MB, 1 GB, 2 GB, 4 GB, round; the
+  // 32-bit builds have Auto and 512 MB only (their address space). A value
+  // sa.ini has that isn't one of them steps to the next. Used at once
+  case MENUOPT_STREAMING_MEMORY: {
+    static const int32 Choices[] = {0, 512, 1024, 2048, 4096};
+    const int32 NumChoices = sizeof(void *) == 8 ? 5 : 2;
+    const int32 Now = CStreaming::GetMemoryChoice();
+    int32 Index = -1;
+    for (int32 C = 0; C < NumChoices; C++)
+      if (Choices[C] == Now)
+        Index = C;
+    if (Index < 0) { // not one of the row's: the next above or below it
+      Index = LeftRight < 0 ? NumChoices : 0;
+      for (int32 C = 1; C < NumChoices; C++)
+        if (LeftRight < 0 ? Choices[C] < Now : Choices[C] > Now) {
+          Index = LeftRight < 0 ? C + 1 : C - 1;
+          if (LeftRight > 0)
+            break;
+        }
+    }
+    CStreaming::SetMemoryChoice(
+        Choices[(Index + (LeftRight < 0 ? -1 : 1) + NumChoices) % NumChoices]);
     break;
   }
   case MENUOPT_PED_SPAWN_DISTANCE:

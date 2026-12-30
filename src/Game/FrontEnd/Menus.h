@@ -269,6 +269,10 @@ enum {
   // Display > Graphics' Graphics Preset row (#6026, Frontend_PC.cpp's
   // GraphicsPresets), not PC's
   MENUOPT_GRAPHICS_PRESET,
+  // Display > View Distance's Streaming Memory row, Auto, 512 MB, 1 GB, 2 GB or
+  // 4 GB (sa.ini's StreamingMemory, CStreaming::GetMemoryChoice; #6066), not
+  // PC's
+  MENUOPT_STREAMING_MEMORY,
   // Display > Other's Performance Overlay row, Off, Simple or Detailed
   // (sa.ini's PerfOverlay, CPerfOverlay; #6075), not PC's
   MENUOPT_PERF_OVERLAY,

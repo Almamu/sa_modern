@@ -107,7 +107,7 @@ void CPedPath::AddBlockadeSectorList(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -181,7 +181,7 @@ void CPedPath::AddBuildingBlockadeSectorList(
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
