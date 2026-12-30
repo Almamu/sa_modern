@@ -4007,14 +4007,13 @@ CTask *CTaskComplexEnterAnyCarAsDriver::CreateFirstSubTask(CPed *pPed) {
     return new CTaskComplexEnterCarAsDriver(pNearestVehicle);
   else {
     pNearestVehicle = nullptr;
-    CEntity **ppVehicles = pPed->GetPedIntelligence()->GetNearbyVehicles();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     float fDist2 = FLT_MAX;
     int i;
     const int N = CEntityScanner::MAX_NUM_ENTITIES;
     for (i = 0; i < N; i++) {
-      CEntity *p = ppVehicles[i];
-      if (p) {
-        CVehicle *pVehicle = static_cast<CVehicle *>(p);
+      CVehicle *pVehicle = pIntelligence->GetNearbyVehicle(i);
+      if (pVehicle) {
         CVector vDiff;
         vDiff.FromSubtract(pPed->GetPosition(), pVehicle->GetPosition());
         const float f2 = vDiff.MagnitudeSqr();

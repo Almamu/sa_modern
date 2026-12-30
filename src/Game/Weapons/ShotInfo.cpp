@@ -156,7 +156,6 @@ void CShotInfo::Update() {
       nNumNearbyPeds = CEntityScanner::MAX_NUM_ENTITIES;
       CPedIntelligence *pOwnerIntelligence =
           static_cast<CPed *>(pShotInfo->m_pEntShotOwner)->GetPedIntelligence();
-      CEntity **ppNearbyPeds = pOwnerIntelligence->GetNearbyPeds();
 
       while (nNumNearbyPeds > 0) {
         // PC reads the scanner's array from one past its end, its closest ped
@@ -164,7 +163,7 @@ void CShotInfo::Update() {
         if (nNumNearbyPeds == CEntityScanner::MAX_NUM_ENTITIES)
           pThisPed = pOwnerIntelligence->GetClosestPedInRange();
         else
-          pThisPed = static_cast<CPed *>(ppNearbyPeds[nNumNearbyPeds]);
+          pThisPed = pOwnerIntelligence->GetNearbyPed(nNumNearbyPeds);
         nNumNearbyPeds--;
 
         if (!pThisPed || !pThisPed->IsPointerValid() ||
