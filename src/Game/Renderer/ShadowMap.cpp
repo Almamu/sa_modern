@@ -78,11 +78,8 @@ const uint8 CASTER_ALPHA_REF = 128;    // the cut-outs' alpha test in the pass:
                                        // fringes, cast nothing)
 const int32 MAX_STATIC_CASTERS = 4096; // the world's casters gathered at once
 const int32 MAX_INSTANCES = 1024;      // a set's most (RWMBR's RQ_INSTANCE_MAX)
-const float INDOOR_CUT_HEIGHT =
-    1.3f; // indoors, what casts: up to this over
-          // the player's centre (about 1.8 m over the floor)
-const float LIT_LEVEL_NIGHT = 0.3f;   // the lit level at night
-const float LIT_LEVEL_INDOORS = 0.5f; // and indoors
+const float LIT_LEVEL_NIGHT = 0.3f;    // the lit level at night
+const float LIT_LEVEL_INDOORS = 0.5f;  // and indoors
 // Very High's near cascade (#6025's review: a palm leaf's slim parts were
 // lost from its shadow near CJ): a second map as large as the first, beside
 // it in one raster, over a box four times smaller (0.78 cm a texel), ahead of
@@ -457,6 +454,29 @@ void RenderCasters(const CVector &toLight) {
   RenderStaticCasters();
 }
 
+// indoors only the player casts, with his weapon and jetpack, and the vehicle
+// he's in (#6025's review in Madd Dogg's mansion: the furniture's, the walls'
+// and the other peds' shadows clashed with the interiors' baked shading and
+// looked wrong). Was: everything below a cut 1.3 m over the player's centre
+// (the map's near plane), so the ceiling and the floors above cast nothing
+bool IsPlayerCaster(CEntity *pEntity) {
+  CPlayerPed *pPlayer = FindPlayerPed();
+  return pPlayer && (pEntity == pPlayer || (pPlayer->m_nPedFlags.bInVehicle &&
+                                            pEntity == pPlayer->m_pMyVehicle));
+}
+
+void RenderInteriorCasters() {
+  CPlayerPed *pPlayer = FindPlayerPed();
+  if (!pPlayer)
+    return;
+  CWorld::AdvanceCurrentScanCode();
+  CVehicle *pVehicle =
+      pPlayer->m_nPedFlags.bInVehicle ? pPlayer->m_pMyVehicle : nullptr;
+  if (pVehicle && pVehicle->GetRwObject() && pVehicle->GetIsVisible())
+    RenderCasterObject(pVehicle);
+  RenderCasterPed(pPlayer);
+}
+
 // a box's caster pass: its camera on the raster (its square of it, at Very
 // High), the casters drawn with its matrix kept
 bool RenderMap(RwCamera *camera, const CVector &centre, float half,
@@ -466,7 +486,10 @@ bool RenderMap(RwCamera *camera, const CVector &centre, float half,
   vecBoxCentre = centre;
   fBoxHalf = half;
   PortShadowMapBeginCasters(matrix, viewportX, bCascades ? MAP_SIZE : 0);
-  RenderCasters(toLight);
+  if (CGame::currArea != 0)
+    RenderInteriorCasters();
+  else
+    RenderCasters(toLight);
   PortShadowMapEndCasters();
   RwCameraEndUpdate(camera);
   return true;
@@ -491,20 +514,6 @@ void CShadowMap::Update() {
   if (!pCamera && !CreateCamera(cascades))
     return;
   PlaceBox(toLight);
-
-  // indoors the light comes from the ceiling: what's more than
-  // INDOOR_CUT_HEIGHT over the player (the ceiling, the floor above, the roof)
-  // is in front of the map's near plane, so it doesn't put the room in shadow
-  float nearClip = 1.0f;
-  if (CGame::currArea != 0 && FindPlayerPed()) {
-    CVector cut = FindPlayerPed()->GetPosition();
-    cut.z += INDOOR_CUT_HEIGHT;
-    const CVector camPos = vecCentre - vecAt * MAP_DEPTH;
-    nearClip = CMaths::Max(1.0f, DotProduct(cut - camPos, vecAt));
-  }
-  RwCameraSetNearClipPlane(pCamera, nearClip);
-  if (pNearCamera)
-    RwCameraSetNearClipPlane(pNearCamera, nearClip);
 
   // the whole raster (both maps at Very High)
   RwRGBA white = {255, 255, 255, 255};
@@ -594,8 +603,10 @@ void CShadowMap::EndReceivers() {
 
 bool CShadowMap::IsOn() { return bOn; }
 
-bool CShadowMap::Covers(const CVector &point) {
+bool CShadowMap::Covers(const CVector &point, CEntity *pEntity) {
   if (!bOn)
+    return false;
+  if (CGame::currArea != 0 && !IsPlayerCaster(pEntity))
     return false;
   CVector d = point - vecCentre;
   const float covered = MAP_HALF * MAP_COVERED;
