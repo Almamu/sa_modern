@@ -459,84 +459,64 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
     pString = TheText.Get(TextLabel);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = -1;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = -1;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    // a line past this frame's full list isn't drawn (#6141)
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = -1;
+      pLine->NumberToInsert2 = -1;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
   case COMMAND_SET_TEXT_SCALE:
     CollectParameters(2);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextXScale = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextYScale = *(float *)&ScriptParams[1];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextXScale = *(float *)&ScriptParams[0];
+      pLine->ScriptTextYScale = *(float *)&ScriptParams[1];
+    }
     return 0;
   case COMMAND_SET_TEXT_COLOUR:
     CollectParameters(4);
     tempRGBA = CRGBA(ScriptParams[0], ScriptParams[1], ScriptParams[2],
                      ScriptParams[3]);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextColor = tempRGBA;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextColor = tempRGBA;
     return 0;
   case COMMAND_SET_TEXT_JUSTIFY:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextJustify = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextJustify = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextJustify = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_CENTRE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextCentre = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextCentre = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextCentre = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_WRAPX:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextWrapX = *(float *)&ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextWrapX = *(float *)&ScriptParams[0];
     return 0;
   case COMMAND_SET_TEXT_CENTRE_SIZE:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextCentreSize = *(float *)&ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextCentreSize = *(float *)&ScriptParams[0];
     return 0;
   case COMMAND_SET_TEXT_BACKGROUND:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBackgrnd = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBackgrnd = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextBackgrnd = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_PROPORTIONAL:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextProportional = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextProportional = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextProportional = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_FONT:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextFontStyle = ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextFontStyle = ScriptParams[0];
     return 0;
   case COMMAND_ROTATE_OBJECT:
     CollectParameters(4);
@@ -1373,28 +1353,25 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
     Height = *(float *)&ScriptParams[4] * 0.5f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .eWindowType = WINDOW_SPRITE_NO_ROTATION;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptSpriteIndex = ScriptParams[0] - 1;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinY = (CentreY - Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxY = (CentreY + Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectRotation = 0.0f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectColour = CRGBA(ScriptParams[5], ScriptParams[6],
-                                  ScriptParams[7], ScriptParams[8]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .pTitle[0] = '\0';
-    CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    // a sprite past this frame's full list isn't drawn (#6141)
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame()) {
+      pRect->eWindowType = WINDOW_SPRITE_NO_ROTATION;
+      pRect->ScriptSpriteIndex = ScriptParams[0] - 1;
+      pRect->ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMinY =
+          (CentreY - Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMaxY =
+          (CentreY + Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectRotation = 0.0f;
+      pRect->ScriptRectColour = CRGBA(ScriptParams[5], ScriptParams[6],
+                                      ScriptParams[7], ScriptParams[8]);
+      pRect->pTitle[0] = '\0';
+      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    }
     return 0;
   case COMMAND_DRAW_RECT:
     CollectParameters(8);
@@ -1402,28 +1379,25 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     CentreY = *(float *)&ScriptParams[1];
     Width = *(float *)&ScriptParams[2] * 0.5f;
     Height = *(float *)&ScriptParams[3] * 0.5f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .eWindowType = WINDOW_SOLID_COLOUR;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptSpriteIndex = -1;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinY = (CentreY - Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxY = (CentreY + Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectRotation = 0.0f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectColour = CRGBA(ScriptParams[4], ScriptParams[5],
-                                  ScriptParams[6], ScriptParams[7]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .pTitle[0] = '\0';
-    CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    // a rectangle past this frame's full list isn't drawn (#6141)
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame()) {
+      pRect->eWindowType = WINDOW_SOLID_COLOUR;
+      pRect->ScriptSpriteIndex = -1;
+      pRect->ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMinY =
+          (CentreY - Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMaxY =
+          (CentreY + Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectRotation = 0.0f;
+      pRect->ScriptRectColour = CRGBA(ScriptParams[4], ScriptParams[5],
+                                      ScriptParams[6], ScriptParams[7]);
+      pRect->pTitle[0] = '\0';
+      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    }
     return 0;
   case COMMAND_LOAD_SPRITE:
     CollectParameters(1);
@@ -2013,34 +1987,21 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_TEXT_DRAW_BEFORE_FADE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBeforeFade = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBeforeFade = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextBeforeFade = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_GET_COLLECTABLE1S_COLLECTED:
     return 0;
   case COMMAND_SET_SPRITES_DRAW_BEFORE_FADE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectBeforeFade = true;
-    else
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectBeforeFade = false;
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame())
+      pRect->ScriptRectBeforeFade = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_RIGHT_JUSTIFY:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextRightJustify = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextRightJustify = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextRightJustify = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_PRINT_HELP:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);

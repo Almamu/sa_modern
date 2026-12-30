@@ -1575,45 +1575,24 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       fPosYTop = fPosYTop * HUD_MULT_Y;
       fPosYBottom = fPosYBottom * HUD_MULT_Y;
 
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .eWindowType = WINDOW_HEADER_NO_TEXT;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptSpriteIndex = -1;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectMinX = fPosXTop;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectMinY = fPosYTop;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectMaxX = fPosXBottom;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectMaxY = fPosYBottom;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectRotation = 0.0f;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectColour = CRGBA(0, 0, 0, 190);
-      strcpy(CTheScripts::IntroRectangles
-                 [CTheScripts::NumberOfIntroRectanglesThisFrame]
-                     .pTitle,
-             pTitle);
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .pMessage[0] = 0;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .nAlignment = FO_LEFT;
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .nSwirl = nSwirl;
+      // a window past this frame's full list isn't drawn (#6141)
+      if (intro_script_rectangle *pRect =
+              CTheScripts::GetIntroRectangleThisFrame()) {
+        pRect->eWindowType = WINDOW_HEADER_NO_TEXT;
+        pRect->ScriptSpriteIndex = -1;
+        pRect->ScriptRectMinX = fPosXTop;
+        pRect->ScriptRectMinY = fPosYTop;
+        pRect->ScriptRectMaxX = fPosXBottom;
+        pRect->ScriptRectMaxY = fPosYBottom;
+        pRect->ScriptRectRotation = 0.0f;
+        pRect->ScriptRectColour = CRGBA(0, 0, 0, 190);
+        strcpy(pRect->pTitle, pTitle);
+        pRect->pMessage[0] = 0;
+        pRect->nAlignment = FO_LEFT;
+        pRect->nSwirl = nSwirl;
 
-      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+        CTheScripts::NumberOfIntroRectanglesThisFrame++;
+      }
     }
     return 0;
   case COMMAND_CLEAR_ALL_QUEUED_DIALOGUE:

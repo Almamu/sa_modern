@@ -1250,6 +1250,25 @@ void CRunningScript::Init() {
   ThisMustBeTheOnlyMissionRunning = false;
 }
 
+// PC's text, rectangle and sprite commands wrote at the frame's counters with
+// no test against the lists' sizes, so a script that drew more than 96 text
+// lines or 128 rectangles in one frame wrote past them, into the variables
+// after them in .bss (#6141). The lists are drawn and cleared each frame, so
+// once one is full, what the script adds to it that frame isn't drawn: these
+// return nullptr, and the counters stop at the lists' sizes. Not functions of
+// PC's: real names unknown, named from their use in the script commands
+intro_text_line *CTheScripts::GetIntroTextLineThisFrame() {
+  if (NumberOfIntroTextLinesThisFrame >= NUM_INTRO_TEXT_LINES)
+    return nullptr;
+  return &IntroTextLines[NumberOfIntroTextLinesThisFrame];
+}
+
+intro_script_rectangle *CTheScripts::GetIntroRectangleThisFrame() {
+  if (NumberOfIntroRectanglesThisFrame >= NUM_INTRO_RECTANGLES)
+    return nullptr;
+  return &IntroRectangles[NumberOfIntroRectanglesThisFrame];
+}
+
 // Widescreen (#5554): whether this frame's opaque script sprites and rectangles
 // drawn in this pass (bBeforeFade's) cover the whole 640 x 448 screen between
 // them, as a minigame's own full-screen picture does: the arcade games' tiled
