@@ -1683,6 +1683,14 @@ void CTheScripts::Save() {
         EntityIndex = CPools::GetObjectPool().GetJustIndex_NoFreeAssert(
                           (CObject *)InvisibilitySettingArray[loop].pEntity) +
                       1;
+        // #6062: an object above PC's pool (a map object the script found,
+        // made by the population, never one it made) is none: no build makes
+        // it again at its slot as a game loads, so the setting was lost there
+        // anyway, and PC's exe would read its slot past its pool
+        if (EntityIndex > NUM_OBJECTS_SAVED) {
+          EntType = SAVED_ENTITY_NONE;
+          EntityIndex = 0;
+        }
       } else if (InvisibilitySettingArray[loop].pEntity->GetIsTypeDummy()) {
         EntType = SAVED_ENTITY_DUMMY;
         EntityIndex = CPools::GetDummyPool().GetJustIndex_NoFreeAssert(
@@ -2658,6 +2666,44 @@ bool CRadar::Save() {
       memcpy(&Serialized.nBlipSprite, &ms_RadarTrace[loop].nBlipSprite,
              sizeof(sRadarTraceSerialize) -
                  offsetof(sRadarTraceSerialize, nBlipSprite));
+      // #6062: a blip on a ped, vehicle or object above PC's pool (the
+      // population's: a recruit, a gang war's ped, a projectile; never one a
+      // script made) is written as a cleared one, as ClearActualBlip leaves
+      // it. No build makes such an entity again at its slot as a game loads
+      // (peds and vehicles aren't saved, and only the mission objects are),
+      // so the blip showed nothing after a load before either, and PC's exe
+      // would read the slot past its pool every frame
+      Int32 SavedSlots = 0;
+      switch (Serialized.BlipType) {
+      case BLIPTYPE_CAR:
+        SavedSlots = CPools::GetVehiclePool().GetSavedSize();
+        break;
+      case BLIPTYPE_CHAR:
+        SavedSlots = CPools::GetPedPool().GetSavedSize();
+        break;
+      case BLIPTYPE_OBJECT:
+        SavedSlots = CPools::GetObjectPool().GetSavedSize();
+        break;
+      default:
+        break;
+      }
+      if (SavedSlots > 0 &&
+          (Serialized.PoolIndex >> POOL_INDEX_SHIFT) >= SavedSlots) {
+        Serialized.PoolIndex = 0;
+        Serialized.fBlipMarkerScale = 1.0f;
+        Serialized.nBlipScale = 1;
+        Serialized.pEntryExit = 0;
+        Serialized.nBlipSprite = RADAR_SPRITE_NONE;
+        Serialized.bBright = true;
+        Serialized.bTrackingBlip = false;
+        Serialized.bShortRange = false;
+        Serialized.bFriendly = false;
+        Serialized.bBlipRemain = false;
+        Serialized.bBlipFade = false;
+        Serialized.nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
+        Serialized.nBlipDisplayFlag = BLIPDISPLAY_NEITHER;
+        Serialized.BlipType = BLIPTYPE_UNUSED;
+      }
       CGenericGameStorage::SaveDataToWorkBuffer(&Serialized,
                                                 sizeof(Serialized));
     }

@@ -210,8 +210,16 @@ void CCarGenerator::DoInternalProcessing() {
   // count and next time left as they are, so it makes its car on a later pass
   // once a slot is free: a mission's generator still makes the cars it was
   // switched on for
-  if (CPools::GetVehiclePool().GetNoOfFreeSpaces() == 0)
+  // #6062: the generator's car is named by its handle in the save
+  // (LatestCarID, an Int16 of CARGENERATORS), so it's made in the slots a save
+  // can name, PC's 110 (CPools::IsMakingSaved), and the generator waits while
+  // they're all taken, as it waited for a full pool: a handle past PC's pool
+  // is one PC's exe reads past its pool, and one past slot 127 doesn't fit the
+  // Int16
+  if (!CPools::GetVehiclePool().HasFreeSlotInSavedRange())
     return;
+  const bool bWasMakingSaved = CPools::IsMakingSaved();
+  CPools::SetMakingSaved(true);
 
   if (CModelInfo::IsBoatModel(CarModelToUse) ||
       CarModelToUse == MODEL_SKIMMER || CarModelToUse == MODEL_SEASPAR ||
@@ -245,8 +253,10 @@ void CCarGenerator::DoInternalProcessing() {
     ZFound = CWorld::ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint,
                                          TestEntity, true, false, false, false,
                                          false, false, nullptr);
-    if (!ZFound)
+    if (!ZFound) {
+      CPools::SetMakingSaved(bWasMakingSaved);
       return;
+    }
 
     NewZ = TestColPoint.GetPosition().z;
 
@@ -305,6 +315,7 @@ void CCarGenerator::DoInternalProcessing() {
     pNewVehicle->m_nVehicleFlags.bLightsOn = false;
     pNewVehicle->SetCollisionLighting(TestColPoint.GetLightingB());
   }
+  CPools::SetMakingSaved(bWasMakingSaved);
 
   pNewVehicle->SetIsStatic(false);
   pNewVehicle->m_nVehicleFlags.bEngineOn = false;

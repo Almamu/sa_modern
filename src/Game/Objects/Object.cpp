@@ -120,7 +120,13 @@ CObject::CObject(CDummyObject *pDummy) {
       m_nFlags.bLightObject = true;
   }
 }
+// #6062: an object the scripts make takes only a slot a save can name, as the
+// save holds the mission objects by their slots (CPools::SaveObjectPool) and
+// the scripts' variables their handles: with those taken it's NULL, PC's full
+// pool (CObject::Create then frees temporary objects among them)
 void *CObject::operator new(size_t nSize) {
+  if (CPools::IsMakingSaved())
+    return CPools::GetObjectPool().NewInSavedRange();
   return CPools::GetObjectPool().New();
 }
 
@@ -1397,10 +1403,13 @@ void CObject::TryToFreeUpTempObjects(int32 num) {
   // fails too and returns NULL, and its callers, the scripts' object creation
   // among them, use it without a test. When the first pass (PC's) frees fewer
   // than asked, a second one frees temporary objects in view too
+  // #6062: for the scripts' objects, those in the slots a save can name, the
+  // only ones they can take (CObject::operator new)
   CObjectPool &pObjPool = CPools::GetObjectPool();
 
   for (int32 pass = 0; pass < 2 && num > 0; pass++) {
-    int32 i = pObjPool.GetSize();
+    int32 i =
+        CPools::IsMakingSaved() ? pObjPool.GetSavedSize() : pObjPool.GetSize();
 
     while (i && num > 0) {
       i--;

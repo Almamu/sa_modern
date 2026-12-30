@@ -110,7 +110,8 @@ CVector CWorld::SnookerTableMin(2495.8525f, -1671.4099f, 12.9f);
 
 CColPoint gaTempSphereColPoints[MAX_COLLISION_POINTS];
 
-static UInt32 MIs[NUM_VEHICLES]; // one per vehicle pool slot
+static UInt32 MIs[NUM_VEHICLES_MOST]; // one per vehicle pool slot (#6062: the
+                                      // biggest pool's)
 
 // The float literals left bare in this file are tuning (forces, speeds,
 // distances, times, scales) and arithmetic, most used once with no meaning

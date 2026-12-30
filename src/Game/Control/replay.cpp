@@ -209,8 +209,8 @@ Int32 aStoredNumGang[NUM_GANGS];
 // CReplay::StoreStuffInMem for RestoreStuffFromMem (was unk_97fa68)
 Int32 StoredNumDealers, StoredTotalCarPassengerPeds, StoredTotalCivPeds,
     StoredTotalGangPeds, StoredTotalPeds, StoredTotalMissionPeds;
-int32 CReplay::m_PedPoolConversion[NUM_PEDS];
-int32 CReplay::m_VehiclePoolConversion[NUM_VEHICLES];
+int32 CReplay::m_PedPoolConversion[NUM_PEDS_MOST];
+int32 CReplay::m_VehiclePoolConversion[NUM_VEHICLES_MOST + 1];
 // real name unknown: named from its use: what the replay camera looks at (was
 // unk_97f678) real name unknown: named from its use: what the replay camera
 // looks at (was unk_97f674) real name unknown: named from its use: what the
@@ -2050,22 +2050,26 @@ void CReplay::RestoreStuffFromMem() {
 
 // Equivalent: the only difference is base and index swapped in the flag read
 // (45ef43), rewritten bytes in a function that's moved in the cracked exe.
+// #6062: the free slots over the pools' sizes (sa.ini's), where PC had its
+// literals, and the recorded slots over every slot a packet can hold, so a
+// replay recorded with bigger pools plays what fits
 void CReplay::InitialisePedPoolConversionTable() {
   int32 i;
-  for (i = 0; i < NUM_PEDS; i++)
+  for (i = 0; i < NUM_PEDS_MOST; i++)
     m_PedPoolConversion[i] = -1;
 
   CPedPool &PedPool = CPools::GetPedPool();
+  const int32 nPeds = PedPool.GetSize();
   int32 Recorded = 0;
-  for (i = 0; i < NUM_PEDS; i++) {
+  for (i = 0; i < nPeds; i++) {
     CPed *pPed = PedPool.GetSlot(i);
     if (pPed == nullptr) {
       while (!IsThisPedUsedInRecording(Recorded)) {
-        if (++Recorded >= NUM_PEDS)
+        if (++Recorded >= NUM_PEDS_MOST)
           return;
       }
       m_PedPoolConversion[Recorded++] = i;
-      if (Recorded >= NUM_PEDS)
+      if (Recorded >= NUM_PEDS_MOST)
         return;
     }
   }
@@ -2073,16 +2077,17 @@ void CReplay::InitialisePedPoolConversionTable() {
 
 void CReplay::InitialiseVehiclePoolConversionTable() {
   int32 i;
-  for (i = 0; i < NUM_VEHICLES; i++)
+  for (i = 0; i < NUM_VEHICLES_MOST + 1; i++)
     m_VehiclePoolConversion[i] = -1;
 
   CVehiclePool &VehiclePool = CPools::GetVehiclePool();
+  const int32 nVehicles = VehiclePool.GetSize();
   int32 Recorded = 0;
-  for (i = 0; i < NUM_VEHICLES; i++) {
+  for (i = 0; i < nVehicles; i++) {
     CVehicle *pVehicle = VehiclePool.GetSlot(i);
     if (pVehicle == nullptr) {
       while (!IsThisVehicleUsedInRecording(Recorded)) {
-        if (++Recorded == NUM_VEHICLES)
+        if (++Recorded == NUM_VEHICLES_MOST + 1)
           return;
       }
       m_VehiclePoolConversion[Recorded++] = i;

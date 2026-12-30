@@ -823,6 +823,13 @@ target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
 
+# CPool's two ranges (#6062, docs/saves.md): PC's New slot for slot with no saved range, the slots above it first for
+# New and only within it for NewInSavedRange, and GetAt's bound
+add_executable(pool_ranges_test tests/pool_ranges.cpp)
+target_link_libraries(pool_ranges_test PRIVATE gtasa_port_flags)
+target_include_directories(pool_ranges_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME pool_ranges COMMAND pool_ranges_test)
+
 # CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
 # links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
 add_executable(link_list_test tests/link_list.cpp)
@@ -836,6 +843,13 @@ add_executable(fx_mem_test tests/fx_mem.cpp ${ROOT}/src/Game/Effects/fxMem.cpp)
 target_link_libraries(fx_mem_test PRIVATE gtasa_port_flags)
 target_include_directories(fx_mem_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
 add_test(NAME fx_mem COMMAND fx_mem_test)
+
+# CStore's blocks (#6064): a store takes every item past its size in blocks, each item where it was given out, found
+# by its number and its number by it
+add_executable(store_test tests/store.cpp)
+target_link_libraries(store_test PRIVATE gtasa_port_flags)
+target_include_directories(store_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME store COMMAND store_test)
 
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes

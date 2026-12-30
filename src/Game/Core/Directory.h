@@ -27,6 +27,11 @@ public:
   ~CDirectory();
   void Init(int32 size, void *pBuffer);
   void AddItem(const CDirectory::DirectoryInfo &dirInfo);
+
+private:
+  void Grow(); // new (#6064): AddItem's, when it's full
+
+public:
   void ReadDirFile(const char *pFilename);
   bool WriteDirFile(const char *pFilename);
   bool FindItem(const char *pFilename, uint32 &posn, uint32 &size);

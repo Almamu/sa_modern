@@ -4,6 +4,8 @@
 #include "../Core/dma.h"
 #include <rwcore.h>
 
+#include <deque>
+
 class FxSystemBP_c;
 
 // CObjectData::ms_aObjectInfo's size: the five built-in entries, then
@@ -61,7 +63,10 @@ class CObject;
 
 class CObjectData {
 public:
-  static CObjectInfo ms_aObjectInfo[NUM_OBJECT_INFOS];
+  // #6064: NUM_OBJECT_INFOS at first (PC's whole table), one more for each of
+  // object.dat's distinct entries past them (Initialise); a deque, so the
+  // objects' m_pObjectInfo stay where they point as it grows
+  static std::deque<CObjectInfo> ms_aObjectInfo;
   static void Initialise(const char *pFilename, bool bReload);
   static void SetObjectData(int32 nModelIndex, CObject &obj);
 };

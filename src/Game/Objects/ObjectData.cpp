@@ -4,7 +4,7 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "Object.h"
 
-CObjectInfo CObjectData::ms_aObjectInfo[NUM_OBJECT_INFOS];
+std::deque<CObjectInfo> CObjectData::ms_aObjectInfo(NUM_OBJECT_INFOS); // #6064
 
 void CObjectData::SetObjectData(int32 nModelIndex, CObject &obj) {
   if (CModelInfo::GetModelInfo(nModelIndex)->IsDynamic()) {

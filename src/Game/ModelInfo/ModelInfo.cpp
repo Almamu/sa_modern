@@ -12,6 +12,8 @@
 #include "VehicleModelInfo.h"
 #include "WeaponModelInfo.h"
 
+#include <algorithm>
+
 static CStore<CAtomicModelInfo, NUM_ATOMIC_MODEL_INFOS> ms_atomicModelStore;
 static CStore<CDamageAtomicModelInfo, NUM_DAMAGE_ATOMIC_MODEL_INFOS>
     ms_damageAtomicModelStore;
@@ -29,6 +31,48 @@ CStore<C2dEffect, NUM_2DEFFECTS> ms_2dEffectStore;
 
 CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[NUM_MODEL_INFOS];
 int32 CModelInfo::ms_lastPositionSearched = 0;
+std::unordered_map<uint32, std::vector<int32>> CModelInfo::ms_idsByKey;
+std::unordered_map<const CBaseModelInfo *, int32> CModelInfo::ms_idOfModel;
+
+// New (#6064): ModelInfo.h has the name index's comment
+void CModelInfo::AddToNameIndex(uint32 key, int32 index) {
+  std::vector<int32> &ids = ms_idsByKey[key];
+  ids.insert(std::lower_bound(ids.begin(), ids.end(), index), index);
+}
+
+void CModelInfo::RemoveFromNameIndex(uint32 key, int32 index) {
+  auto found = ms_idsByKey.find(key);
+  if (found == ms_idsByKey.end())
+    return;
+  std::vector<int32> &ids = found->second;
+  auto at = std::lower_bound(ids.begin(), ids.end(), index);
+  if (at != ids.end() && *at == index)
+    ids.erase(at);
+  if (ids.empty())
+    ms_idsByKey.erase(found);
+}
+
+void CModelInfo::SetModelInfo(int32 index, CBaseModelInfo *pModelInfo) {
+  CBaseModelInfo *pOld = ms_modelInfoPtrs[index];
+  if (pOld) {
+    RemoveFromNameIndex(pOld->GetHashKey(), index);
+    ms_idOfModel.erase(pOld);
+  }
+  ms_modelInfoPtrs[index] = pModelInfo;
+  if (pModelInfo) {
+    AddToNameIndex(pModelInfo->GetHashKey(), index);
+    ms_idOfModel[pModelInfo] = index;
+  }
+}
+
+// a model's new name (CBaseModelInfo::SetModelName), for a model in the table
+void CModelInfo::NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey) {
+  auto found = ms_idOfModel.find(pModelInfo);
+  if (found == ms_idOfModel.end())
+    return;
+  RemoveFromNameIndex(oldKey, found->second);
+  AddToNameIndex(pModelInfo->GetHashKey(), found->second);
+}
 
 // Android's
 void CModelInfo::Initialise() {
@@ -36,6 +80,8 @@ void CModelInfo::Initialise() {
 
   for (i = 0; i < NUM_MODEL_INFOS; i++)
     ms_modelInfoPtrs[i] = nullptr;
+  ms_idsByKey.clear(); // #6064
+  ms_idOfModel.clear();
 
   ms_atomicModelStore.Init();
   ms_damageAtomicModelStore.Init();
@@ -122,55 +168,38 @@ void CModelInfo::ShutDown() {
   ms_2dEffectStore.SetItemsUsed(0);
 }
 
+// #6064: PC walked ms_modelInfoPtrs from the last id found to the end, then
+// back from it to 0: the first id at or after it with the name, or else the
+// last before it. The name index's ids are in order, so the same id is found
+// there
 CBaseModelInfo *CModelInfo::GetModelInfo(const char *pName, int32 *pIndex) {
   uint32 hashKey = CKeyGen::GetUppercaseKey(pName);
 
-  CBaseModelInfo *pModel;
+  auto found = ms_idsByKey.find(hashKey);
+  if (found == ms_idsByKey.end())
+    return nullptr;
 
-  for (int32 i = ms_lastPositionSearched; i < NUM_MODEL_INFOS; i++) {
-    pModel = ms_modelInfoPtrs[i];
+  const std::vector<int32> &ids = found->second;
+  auto at = std::lower_bound(ids.begin(), ids.end(), ms_lastPositionSearched);
+  int32 i = at != ids.end() ? *at : ids.back();
+  if (pIndex)
+    *pIndex = i;
 
-    if (pModel && pModel->GetHashKey() == hashKey) {
-      if (pIndex)
-        *pIndex = i;
-
-      ms_lastPositionSearched = i;
-      return pModel;
-    }
-  }
-
-  // ms_lastPositionSearched is always an index the loop above returned
-  for (int32 i = MIN(ms_lastPositionSearched, NUM_MODEL_INFOS - 1); i >= 0;
-       i--) {
-    pModel = ms_modelInfoPtrs[i];
-
-    if (pModel && pModel->GetHashKey() == hashKey) {
-      if (pIndex)
-        *pIndex = i;
-
-      ms_lastPositionSearched = i;
-      return pModel;
-    }
-  }
-
-  return nullptr;
+  ms_lastPositionSearched = i;
+  return ms_modelInfoPtrs[i];
 }
 
+// #6064: the first id with the key, as PC's walk from 0 found
 CBaseModelInfo *CModelInfo::GetModelInfoFromHashKey(uint32 key, int32 *pIndex) {
-  CBaseModelInfo *pModel;
+  auto found = ms_idsByKey.find(key);
+  if (found == ms_idsByKey.end())
+    return nullptr;
 
-  for (int32 i = 0; i < NUM_MODEL_INFOS; i++) {
-    pModel = ms_modelInfoPtrs[i];
+  int32 i = found->second.front();
+  if (pIndex)
+    *pIndex = i;
 
-    if (pModel && pModel->GetHashKey() == key) {
-      if (pIndex)
-        *pIndex = i;
-
-      return pModel;
-    }
-  }
-
-  return nullptr;
+  return ms_modelInfoPtrs[i];
 }
 
 CBaseModelInfo *CModelInfo::GetModelInfoUInt16(const char *pName,
@@ -187,16 +216,18 @@ CBaseModelInfo *CModelInfo::GetModelInfoUInt16(const char *pName,
 CBaseModelInfo *CModelInfo::GetModelInfo(const char *pName, int32 start,
                                          int32 end) {
   uint32 hashKey = CKeyGen::GetUppercaseKey(pName);
-  CBaseModelInfo *pModel;
 
-  for (int32 i = start; i <= end; i++) {
-    pModel = ms_modelInfoPtrs[i];
+  // #6064: the first id from start with the name, as PC's walk found
+  auto found = ms_idsByKey.find(hashKey);
+  if (found == ms_idsByKey.end())
+    return nullptr;
 
-    if (pModel && pModel->GetHashKey() == hashKey)
-      return pModel;
-  }
+  const std::vector<int32> &ids = found->second;
+  auto at = std::lower_bound(ids.begin(), ids.end(), start);
+  if (at == ids.end() || *at > end)
+    return nullptr;
 
-  return nullptr;
+  return ms_modelInfoPtrs[*at];
 }
 
 CStore<C2dEffect, NUM_2DEFFECTS> &CModelInfo::Get2dEffectStore() {

@@ -5,6 +5,9 @@
 #include "../Templates/Store.h"
 #include "BaseModelInfo.h" // GetColModel's and GetBoundingBox's bodies in the class need CBaseModelInfo
 
+#include <unordered_map>
+#include <vector>
+
 class C2dEffect;
 class CAtomicModelInfo;
 class CBaseModelInfo;
@@ -33,7 +36,9 @@ class CWeaponModelInfo;
 #define NUM_MODEL_INFOS 20000
 
 // the model info stores' sizes (ModelInfo.cpp). Real names unknown: Android has
-// the literals
+// the literals. #6064: each is its store's first block, and a store takes
+// another block of its size when it's full (CStore), so the .ide files' models
+// are only bounded by their ids (CFileLoader::IsModelIdLoadable)
 #define NUM_ATOMIC_MODEL_INFOS 14000     // real name unknown
 #define NUM_DAMAGE_ATOMIC_MODEL_INFOS 70 // real name unknown
 #define NUM_LOD_ATOMIC_MODEL_INFOS 1     // real name unknown
@@ -54,6 +59,14 @@ class CWeaponModelInfo;
 class CModelInfo {
   static CBaseModelInfo *ms_modelInfoPtrs[NUM_MODEL_INFOS];
   static int32 ms_lastPositionSearched;
+  // new (#6064): the name index, each name's hash key to the ids that have it
+  // (in order), and each model info's id, kept by SetModelInfo and
+  // SetModelName (NoteModelName). The lookups by name find in it the id PC's
+  // walks through ms_modelInfoPtrs found
+  static std::unordered_map<uint32, std::vector<int32>> ms_idsByKey;
+  static std::unordered_map<const CBaseModelInfo *, int32> ms_idOfModel;
+  static void AddToNameIndex(uint32 key, int32 index);
+  static void RemoveFromNameIndex(uint32 key, int32 index);
 
 public:
   static void Initialise();
@@ -78,9 +91,9 @@ public:
   // libGTASA's DWARF declares this (ModelInfo.h:75); no libGTASA unit defines
   // it
   static void ConstructMloClumps();
-  static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo) {
-    ms_modelInfoPtrs[index] = pModelInfo;
-  }
+  // #6064: out of line, as it keeps the name index (ModelInfo.cpp)
+  static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo);
+  static void NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey);
   // libGTASA's DWARF declares this (ModelInfo.h:103 private); no libGTASA unit
   // defines it
 private:
