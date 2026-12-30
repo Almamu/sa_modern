@@ -9,7 +9,7 @@ void CQuadTreeNode::InitPool() {
     // #6062: sa.ini's size, its range checked there (UserSettings.cpp)
     char value[16];
     int32 nSize = NUM_QUADTREE_NODES_DEFAULT;
-    if (UserSettingsGetNamed("PoolQuadTreeNodes", value, sizeof(value)))
+    if (CUserSettings::GetNamed("PoolQuadTreeNodes", value, sizeof(value)))
       nSize = atoi(value);
     ms_pQuadTreeNodePool =
         new CPool<CQuadTreeNode, CQuadTreeNode>(nSize, "QuadTreeNodes");

@@ -3097,11 +3097,11 @@ void WriteBindingsToUserSettings() {
       Order[Way] =
           ControlsManager.ConfigurationForAction[Action][Way].m_uiSetOrder;
     }
-    UserSettingsSet("Bindings", UserSettingsActionNames[Action],
-                    FormatBindings(Initiator, Order));
+    CUserSettings::Set("Bindings", CUserSettings::ms_apActionNames[Action],
+                       CUserSettings::FormatBindings(Initiator, Order));
   }
   // #6048: the pad's controls written are the ones set, none included
-  UserSettingsSet("Controls", "PadBindingsSaved", "1");
+  CUserSettings::Set("Controls", "PadBindingsSaved", "1");
   // #6075: and the performance overlay's key, which isn't an action
   CPerfOverlay::WriteBinding();
 }
@@ -3113,7 +3113,8 @@ void WriteBindingsToUserSettings() {
 // gta_sa.set without them, and gets the pad's defaults
 bool PadBindingsAreSaved() {
   std::string Text;
-  return UserSettingsGet("Controls", "PadBindingsSaved", &Text) && Text == "1";
+  return CUserSettings::Get("Controls", "PadBindingsSaved", &Text) &&
+         Text == "1";
 }
 
 // sa.ini's bindings into Config: each action whose line is there and readable
@@ -3124,14 +3125,15 @@ int ReadBindingsFromUserSettings(
   int Read = 0;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     std::string Text, Error;
-    if (!UserSettingsGet("Bindings", UserSettingsActionNames[Action], &Text))
+    if (!CUserSettings::Get("Bindings", CUserSettings::ms_apActionNames[Action],
+                            &Text))
       continue;
     Read++;
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
-    if (!ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
+    if (!CUserSettings::ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
       PortLogInfo(
           "sa.ini: [Bindings] %s=%s: %s; its default controls are used\n",
-          UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
+          CUserSettings::ms_apActionNames[Action], Text.c_str(), Error.c_str());
       continue;
     }
     for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++) {
@@ -3195,6 +3197,6 @@ void LoadSavedControls() {
   // the second player's (#5954): his bindings start from PC's joypad defaults
   CPlayerPads::Load();
   CPerfOverlay::LoadBinding(); // #6075: its key, F9 written when there's none
-  if (!UserSettingsHasMenuAndControls())
+  if (!CUserSettings::HasMenuAndControls())
     FrontEndMenuManager.SaveSettings();
 }

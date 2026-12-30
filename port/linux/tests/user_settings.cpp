@@ -26,7 +26,7 @@ static std::string userFolder;
 char *InitUserDirectories() { return (char *)userFolder.c_str(); }
 
 static std::vector<CLegacySetting> legacySettings;
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   *settings = legacySettings;
 }
 
@@ -63,7 +63,7 @@ static void TestDocument() {
   CHECK(document.UnreadLines().size() == 1 && document.UnreadLines()[0] == 6);
 
   // a known key goes before the unknown one and after the keys before it in
-  // UserSettingsKeys; a value changed in place keeps its line
+  // CUserSettings::ms_aKeys; a value changed in place keeps its line
   document.Set("Audio", "RadioVolume", "20");
   document.Set("Audio", "SfxVolume", "11");
   document.Set("Display", "Resolution", "800x600x32");
@@ -103,9 +103,9 @@ static void TestBindings() {
   const unsigned keys[4] = {'Z', 1049 /* rsLCTRL */, 1 /* left */,
                             2 /* JOYBUTTON_TWO, A */};
   const unsigned places[4] = {2, 1, 4, 3};
-  std::string line = FormatBindings(keys, places);
+  std::string line = CUserSettings::FormatBindings(keys, places);
   CHECK(line == "Key2:LCtrl, Key:Z, Pad:A, Mouse:Left");
-  CHECK(ParseBindings(line.c_str(), initiator, order, &error));
+  CHECK(CUserSettings::ParseBindings(line.c_str(), initiator, order, &error));
   for (int i = 0; i < 4; i++)
     CHECK(initiator[i] == keys[i] && order[i] == places[i]);
 
@@ -113,8 +113,8 @@ static void TestBindings() {
   const unsigned none[4] = {USER_SETTINGS_KEY_NONE, USER_SETTINGS_KEY_NONE, 0,
                             0};
   const unsigned noPlaces[4] = {0, 0, 0, 0};
-  CHECK(FormatBindings(none, noPlaces) == "");
-  CHECK(ParseBindings("", initiator, order, &error));
+  CHECK(CUserSettings::FormatBindings(none, noPlaces) == "");
+  CHECK(CUserSettings::ParseBindings("", initiator, order, &error));
   CHECK(initiator[0] == USER_SETTINGS_KEY_NONE &&
         initiator[1] == USER_SETTINGS_KEY_NONE && initiator[2] == 0 &&
         initiator[3] == 0 && order[0] == 0 && order[3] == 0);
@@ -123,8 +123,8 @@ static void TestBindings() {
   for (unsigned key = 0; key < USER_SETTINGS_KEY_NONE; key++) {
     const unsigned one[4] = {key, USER_SETTINGS_KEY_NONE, 0, 0};
     const unsigned first[4] = {1, 0, 0, 0};
-    std::string text = FormatBindings(one, first);
-    if (!ParseBindings(text.c_str(), initiator, order, &error) ||
+    std::string text = CUserSettings::FormatBindings(one, first);
+    if (!CUserSettings::ParseBindings(text.c_str(), initiator, order, &error) ||
         initiator[0] != key || order[0] != 1) {
       fprintf(stderr, "key %u: \"%s\" (%s)\n", key, text.c_str(),
               error.c_str());
@@ -138,31 +138,35 @@ static void TestBindings() {
     const unsigned first[4] = {0, 0,
                                button <= USER_SETTINGS_MOUSE_HIGHEST ? 1u : 0u,
                                button <= USER_SETTINGS_MOUSE_HIGHEST ? 2u : 1u};
-    std::string text = FormatBindings(one, first);
-    CHECK(ParseBindings(text.c_str(), initiator, order, &error));
+    std::string text = CUserSettings::FormatBindings(one, first);
+    CHECK(CUserSettings::ParseBindings(text.c_str(), initiator, order, &error));
     CHECK(initiator[3] == button && initiator[2] == one[2] &&
           order[2] == first[2] && order[3] == first[3]);
   }
 
   // hand-written forms: a bare key (the first key, then the second), lower
   // case, numbers, spaces
-  CHECK(ParseBindings(" w ,Up,  pad:3 , mouse:#2", initiator, order, &error));
+  CHECK(CUserSettings::ParseBindings(" w ,Up,  pad:3 , mouse:#2", initiator,
+                                     order, &error));
   CHECK(initiator[0] == 'W' && order[0] == 1 &&
         initiator[1] == 1019 /* rsUP */ && order[1] == 2 && initiator[3] == 3 &&
         order[3] == 3 && initiator[2] == 2 && order[2] == 4);
-  CHECK(ParseBindings("Key:#233", initiator, order, &error) &&
+  CHECK(CUserSettings::ParseBindings("Key:#233", initiator, order, &error) &&
         initiator[0] == 233);
 
   // what isn't one leaves the arrays as they were
   initiator[0] = 77;
-  CHECK(!ParseBindings("Key:Nope", initiator, order, &error) &&
+  CHECK(!CUserSettings::ParseBindings("Key:Nope", initiator, order, &error) &&
         initiator[0] == 77);
-  CHECK(!ParseBindings("Key:A, Key:B", initiator, order, &error));
-  CHECK(!ParseBindings("Mouse:Left, Mouse:Right", initiator, order, &error));
-  CHECK(!ParseBindings("A, B, C", initiator, order, &error)); // a third key
-  CHECK(!ParseBindings("Joy:1", initiator, order, &error));
-  CHECK(!ParseBindings("Pad:17", initiator, order, &error));
-  CHECK(!ParseBindings("Mouse:8", initiator, order, &error));
+  CHECK(
+      !CUserSettings::ParseBindings("Key:A, Key:B", initiator, order, &error));
+  CHECK(!CUserSettings::ParseBindings("Mouse:Left, Mouse:Right", initiator,
+                                      order, &error));
+  CHECK(!CUserSettings::ParseBindings("A, B, C", initiator, order,
+                                      &error)); // a third key
+  CHECK(!CUserSettings::ParseBindings("Joy:1", initiator, order, &error));
+  CHECK(!CUserSettings::ParseBindings("Pad:17", initiator, order, &error));
+  CHECK(!CUserSettings::ParseBindings("Mouse:8", initiator, order, &error));
 }
 
 // ---- a gta_sa.set as PC's SaveSettings writes one ----
@@ -302,7 +306,7 @@ static void TestSetFile() {
   CMenuSettings menu = SampleMenu();
   std::vector<unsigned char> bytes = SampleSetFile(menu, false, 7, 0x1d, -1);
   CSetFile file;
-  ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
   CHECK(file.exists && file.controlsValid && file.menuValid);
   CHECK(SameMenu(file.menu, menu));
   CHECK(!file.frameLimiter && file.resolution == 7);
@@ -314,23 +318,24 @@ static void TestSetFile() {
   // a wrong check byte: the controls are taken (ControlsManager.LoadSettings
   // doesn't look at it), the settings not
   bytes = SampleSetFile(menu, false, 7, 0x1c, -1);
-  ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
   CHECK(file.controlsValid && !file.menuValid);
   // a value PC can't write (#4427): a bool of 2, a NaN
   bytes = SampleSetFile(menu, false, 7, 0x1d, -1);
   bytes[4 + 4 * USER_SETTINGS_NUM_ACTIONS * 12 + 4] = 2;
-  ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
   CHECK(file.controlsValid && !file.menuValid);
   // a wrong action number: nothing
   bytes = SampleSetFile(menu, false, 7, 0x1d, 30);
-  ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
   CHECK(!file.controlsValid && !file.menuValid);
   // short, or PC's empty file
   bytes = SampleSetFile(menu, false, 7, 0x1d, -1);
-  ReadSetFile(&bytes[0], bytes.size() - 3, &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size() - 3, &file);
   CHECK(file.controlsValid && !file.menuValid);
   const char empty[] = "THIS FILE IS NOT VALID YET\0\0\0\0\0";
-  ReadSetFile((const unsigned char *)empty, sizeof(empty), &file);
+  CUserSettings::ReadSetFile((const unsigned char *)empty, sizeof(empty),
+                             &file);
   CHECK(file.exists && !file.controlsValid && !file.menuValid);
 }
 
@@ -338,21 +343,21 @@ static void TestMenuSettings() {
   CMenuSettings menu = SampleMenu();
   CIniDocument document;
   document.AddSkeleton();
-  MenuSettingsWrite(menu, document);
+  CUserSettings::WriteMenuSettings(menu, document);
   CHECK(Value(document, "Controls", "InvertMouse") ==
         "0"); // upAndDownInverted's opposite, as the menu shows it
   CHECK(Value(document, "Game", "Language") == "Spanish");
   CHECK(Value(document, "Controls", "MouseSensitivity") == "0.0031");
   CMenuSettings back;
   memset(&back, 0, sizeof(back));
-  CHECK(MenuSettingsRead(document, &back));
+  CHECK(CUserSettings::ReadMenuSettings(document, &back));
   CHECK(SameMenu(back, menu));
 
   // nothing there: nothing changed
   CIniDocument none;
   none.AddSkeleton();
   CMenuSettings kept = SampleMenu();
-  CHECK(!MenuSettingsRead(none, &kept));
+  CHECK(!CUserSettings::ReadMenuSettings(none, &kept));
   CHECK(SameMenu(kept, menu));
 
   // what can't be read keeps the value it had; the rest is read
@@ -368,7 +373,7 @@ static void TestMenuSettings() {
   partly.musicVolume = 2;
   partly.lod = 1.0f;
   partly.hud = true;
-  CHECK(MenuSettingsRead(document, &partly));
+  CHECK(CUserSettings::ReadMenuSettings(document, &partly));
   CHECK(partly.sfxVolume == 1 && partly.musicVolume == 2 &&
         partly.lod == 1.0f && partly.hud);
   CHECK(partly.radioStation == 3 && partly.language == 1);
@@ -399,9 +404,9 @@ static void TestImport() {
   // number kept for psSelectDevice
   std::vector<unsigned char> bytes = SampleSetFile(menu, false, 7, 0x1d, -1);
   CSetFile file;
-  ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
   CIniDocument document;
-  UserSettingsImport(legacy, file, &document);
+  CUserSettings::Import(legacy, file, &document);
   CHECK(Value(document, "Display", "Renderer") == "vulkan");
   CHECK(Value(document, "Display", "Display") == "1");
   CHECK(Value(document, "Display", "FrameLimit") == "60");
@@ -422,7 +427,8 @@ static void TestImport() {
         "Key:D, Mouse:WheelUp");
   CMenuSettings back;
   memset(&back, 0, sizeof(back));
-  CHECK(MenuSettingsRead(document, &back) && SameMenu(back, menu));
+  CHECK(CUserSettings::ReadMenuSettings(document, &back) &&
+        SameMenu(back, menu));
 
   // the Frame Limiter on is 30, whatever the registry's; a saved size (the
   // ports' VideoMode) instead of the number
@@ -431,8 +437,8 @@ static void TestImport() {
   size.value = "1024x768x32";
   legacy.push_back(size);
   bytes = SampleSetFile(menu, true, 7, 0x1d, -1);
-  ReadSetFile(&bytes[0], bytes.size(), &file);
-  UserSettingsImport(legacy, file, &document);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::Import(legacy, file, &document);
   CHECK(Value(document, "Display", "FrameLimit") == "30");
   CHECK(Value(document, "Display", "Resolution") == "1024x768x32");
   CHECK(!document.Has("Port", "ImportedVideoMode"));
@@ -440,15 +446,15 @@ static void TestImport() {
   // the Frame Limiter off with a limit that isn't one: none
   legacy[2].value = "45";
   bytes = SampleSetFile(menu, false, 7, 0x1d, -1);
-  ReadSetFile(&bytes[0], bytes.size(), &file);
-  UserSettingsImport(legacy, file, &document);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::Import(legacy, file, &document);
   CHECK(Value(document, "Display", "FrameLimit") == "0");
 
   // damaged settings: the controls, the defaults (no frame limit, so the Frame
   // Limiter's default) and Playback FM
   bytes = SampleSetFile(menu, false, 7, 0x1c, -1);
-  ReadSetFile(&bytes[0], bytes.size(), &file);
-  UserSettingsImport(legacy, file, &document);
+  CUserSettings::ReadSetFile(&bytes[0], bytes.size(), &file);
+  CUserSettings::Import(legacy, file, &document);
   CHECK(document.Has("Bindings", "PED_FIREWEAPON") &&
         !document.Has("Display", "Brightness"));
   CHECK(!document.Has("Display", "FrameLimit") &&
@@ -456,7 +462,7 @@ static void TestImport() {
 
   // no gta_sa.set at all: the registry's settings only
   memset(&file, 0, sizeof(file));
-  UserSettingsImport(legacy, file, &document);
+  CUserSettings::Import(legacy, file, &document);
   CHECK(!document.Has("Bindings", "PED_FIREWEAPON") &&
         !document.Has("Audio", "RadioStation"));
   CHECK(Value(document, "Display", "Renderer") == "vulkan");
@@ -508,24 +514,24 @@ static void TestFile() {
       SampleSetFile(SampleMenu(), false, 7, 0x1d, -1);
   WriteFile(userFolder + "/gta_sa.set",
             std::string((const char *)&bytes[0], bytes.size()));
-  UserSettingsSetFolder(nullptr);
+  CUserSettings::SetFolder(nullptr);
   char value[64];
-  CHECK(UserSettingsGetNamed("SkipIntro", value, sizeof(value)) &&
+  CHECK(CUserSettings::GetNamed("SkipIntro", value, sizeof(value)) &&
         strcmp(value, "1") == 0);
   CHECK(ReadFile(path) == "<none>"); // a read alone writes nothing
-  UserSettingsSetNamed("AllowTearing", "1");
+  CUserSettings::SetNamed("AllowTearing", "1");
   std::string written = ReadFile(path);
   CHECK(written.find("VerticalSync=0\n") != std::string::npos);
   CHECK(written.find("SkipIntro=1\n") != std::string::npos);
   CHECK(written.find("RadioStation=7\n") != std::string::npos);
   CHECK(ReadFile(path + ".new") == "<none>");
-  CHECK(UserSettingsGetNamed("AllowTearing", value, sizeof(value)) &&
+  CHECK(CUserSettings::GetNamed("AllowTearing", value, sizeof(value)) &&
         strcmp(value, "1") == 0);
 
   // the next start reads sa.ini only: the old files' changes aren't seen
   legacySettings[0].value = "0";
-  UserSettingsSetFolder(nullptr);
-  CHECK(UserSettingsGetNamed("SkipIntro", value, sizeof(value)) &&
+  CUserSettings::SetFolder(nullptr);
+  CHECK(CUserSettings::GetNamed("SkipIntro", value, sizeof(value)) &&
         strcmp(value, "1") == 0);
 
   // hand edits: a comment, a key of the user's, a value the setting doesn't
@@ -534,14 +540,14 @@ static void TestFile() {
       path,
       "; mine\n[Game]\nSkipIntro = "
       "0\nMine=yes\n[Display]\nFXAA=maybe\nVerticalSync=1\ngarbage\x01\x02\n");
-  UserSettingsSetFolder(nullptr);
-  CHECK(UserSettingsGetNamed("SkipIntro", value, sizeof(value)) &&
+  CUserSettings::SetFolder(nullptr);
+  CHECK(CUserSettings::GetNamed("SkipIntro", value, sizeof(value)) &&
         strcmp(value, "0") == 0);
-  CHECK(!UserSettingsGetNamed(
+  CHECK(!CUserSettings::GetNamed(
       "FXAA", value, sizeof(value))); // taken as missing: the caller's default
-  CHECK(UserSettingsGetNamed("AllowTearing", value, sizeof(value)) &&
+  CHECK(CUserSettings::GetNamed("AllowTearing", value, sizeof(value)) &&
         strcmp(value, "0") == 0);
-  UserSettingsSetNamed("FramePacing", "1");
+  CUserSettings::SetNamed("FramePacing", "1");
   written = ReadFile(path);
   CHECK(written.find("; mine\n[Game]\nSkipIntro = 0\nMine=yes\n") == 0);
   CHECK(written.find("garbage\x01\x02\n") != std::string::npos);
@@ -549,20 +555,20 @@ static void TestFile() {
 
   // a binary file in sa.ini's place: kept aside as sa.ini.bad, and the defaults
   WriteFile(path, std::string("\x00\xff\xfe[\x01=\n\x7f", 8));
-  UserSettingsSetFolder(nullptr);
-  CHECK(!UserSettingsGetNamed("SkipIntro", value, sizeof(value)));
+  CUserSettings::SetFolder(nullptr);
+  CHECK(!CUserSettings::GetNamed("SkipIntro", value, sizeof(value)));
   CHECK(ReadFile(path + ".bad") == std::string("\x00\xff\xfe[\x01=\n\x7f", 8));
-  UserSettingsSetNamed("SkipIntro", "1");
-  UserSettingsSetFolder(nullptr);
-  CHECK(UserSettingsGetNamed("SkipIntro", value, sizeof(value)) &&
+  CUserSettings::SetNamed("SkipIntro", "1");
+  CUserSettings::SetFolder(nullptr);
+  CHECK(CUserSettings::GetNamed("SkipIntro", value, sizeof(value)) &&
         strcmp(value, "1") == 0);
 
   // a folder that can't be written: false, and the old file as it was
   std::string before = ReadFile(path);
   chmod(folder, 0555);
-  UserSettingsSetFolder(nullptr);
-  UserSettingsSet("Game", "SkipIntro", "0");
-  bool saved = UserSettingsSave();
+  CUserSettings::SetFolder(nullptr);
+  CUserSettings::Set("Game", "SkipIntro", "0");
+  bool saved = CUserSettings::Save();
   chmod(folder, 0755);
   if (geteuid() != 0) {
     CHECK(!saved);
@@ -594,53 +600,57 @@ static void TestGraphicsQuality() {
     CIniDocument document;
     document.Parse("[Display]\nVisualFXQuality=" + std::to_string(fx) +
                    "\nShadowQuality=2\n");
-    CHECK(GraphicsQualityRead(document, &quality) == GRAPHICS_QUALITY_FROM_FX);
+    CHECK(CUserSettings::ReadGraphicsQuality(document, &quality) ==
+          GRAPHICS_QUALITY_FROM_FX);
     const int *e = expected[fx];
     CHECK(Same(quality, e[0], e[1], e[2], e[3], e[4], e[5]));
-    CHECK(GraphicsQualityToFx(quality) == fx); // and back, exactly
+    CHECK(CUserSettings::GraphicsQualityToFx(quality) ==
+          fx); // and back, exactly
   }
   // the old ShadowQuality's Disabled and blobs are kept; without the key, as
   // Visual FX decides
   CIniDocument old;
   old.Parse("[Display]\nVisualFXQuality=3\nShadowQuality=0\n");
-  GraphicsQualityRead(old, &quality);
+  CUserSettings::ReadGraphicsQuality(old, &quality);
   CHECK(quality.shadow == 0 && quality.particle == 2);
   old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=1\n");
-  GraphicsQualityRead(old, &quality);
+  CUserSettings::ReadGraphicsQuality(old, &quality);
   CHECK(quality.shadow == 1 && quality.particle == 2);
   // #6039's shadow map (its 3 and 4) is High and Very High (5 and 6)
   old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=3\n");
-  GraphicsQualityRead(old, &quality);
+  CUserSettings::ReadGraphicsQuality(old, &quality);
   CHECK(quality.shadow == 5);
   old.Parse("[Display]\nVisualFXQuality=3\nShadowQuality=4\n");
-  GraphicsQualityRead(old, &quality);
+  CUserSettings::ReadGraphicsQuality(old, &quality);
   CHECK(quality.shadow == 6);
   old.Parse("[Display]\nVisualFXQuality=1\n");
-  GraphicsQualityRead(old, &quality);
+  CUserSettings::ReadGraphicsQuality(old, &quality);
   CHECK(Same(quality, 2, 1, 1, 1, 1, 1));
   // a new sa.ini: Medium's
   CIniDocument fresh;
   fresh.Parse("[Audio]\nSfxVolume=10\n");
-  CHECK(GraphicsQualityRead(fresh, &quality) == GRAPHICS_QUALITY_NEW);
+  CHECK(CUserSettings::ReadGraphicsQuality(fresh, &quality) ==
+        GRAPHICS_QUALITY_NEW);
   CHECK(Same(quality, 4, 2, 2, 2, 2, 0));
   // written, read back as they are, whatever VisualFXQuality says; the new
   // ShadowQuality scale isn't taken for the old one
   CIniDocument document;
   document.Parse("[Display]\nVisualFXQuality=0\n");
   CGraphicsQuality chosen = {3, 1, 0, 2, 1, 8};
-  GraphicsQualityWrite(chosen, document);
+  CUserSettings::WriteGraphicsQuality(chosen, document);
   CHECK(Value(document, "Display", "ShadowQuality") == "3");
-  CHECK(GraphicsQualityRead(document, &quality) == GRAPHICS_QUALITY_READ);
+  CHECK(CUserSettings::ReadGraphicsQuality(document, &quality) ==
+        GRAPHICS_QUALITY_READ);
   CHECK(Same(quality, 3, 1, 0, 2, 1, 8));
   // #6026's last step: Particle Quality and Reflections have High (3)
   document.Parse("[Display]\nParticleQuality=3\nReflectionQuality=3\n");
-  GraphicsQualityRead(document, &quality);
+  CUserSettings::ReadGraphicsQuality(document, &quality);
   CHECK(quality.particle == 3 && quality.reflection == 3);
-  CHECK(GraphicsQualityToFx(quality) == 3);
+  CHECK(CUserSettings::GraphicsQualityToFx(quality) == 3);
   // an unreadable value is Medium's
   document.Parse("[Display]\nParticleQuality=9\nAnisotropy=3\nShadowQuality="
                  "7\nCloudQuality=0\n");
-  GraphicsQualityRead(document, &quality);
+  CUserSettings::ReadGraphicsQuality(document, &quality);
   CHECK(Same(quality, 4, 2, 2, 2, 0, 0));
 }
 
@@ -657,26 +667,26 @@ static void TestUpgrade() {
     CIniDocument document;
     document.Parse(std::string("[Game]\nStreamingMemoryMB=") + cases[i].old +
                    "\nStreamingVehicleModels=100\n");
-    CHECK(UserSettingsUpgrade(document));
+    CHECK(CUserSettings::Upgrade(document));
     CHECK(Value(document, "Game", "StreamingMemory") == cases[i].now);
     CHECK(Value(document, "Game", "StreamingMemoryMB") == "<none>");
     CHECK(Value(document, "Game", "StreamingVehicleModels") == "auto");
     // once: nothing more to change, and a 512 chosen since stays
     document.Set("Game", "StreamingMemory", "512");
-    CHECK(!UserSettingsUpgrade(document));
+    CHECK(!CUserSettings::Upgrade(document));
     CHECK(Value(document, "Game", "StreamingMemory") == "512");
   }
   // another vehicle count is kept; a StreamingMemory already there wins
   CIniDocument document;
   document.Parse("[Game]\nStreamingMemory=2048\nStreamingMemoryMB=256\n"
                  "StreamingVehicleModels=150\n");
-  CHECK(UserSettingsUpgrade(document));
+  CHECK(CUserSettings::Upgrade(document));
   CHECK(Value(document, "Game", "StreamingMemory") == "2048");
   CHECK(Value(document, "Game", "StreamingVehicleModels") == "150");
   // a new sa.ini has nothing to change
   CIniDocument fresh;
   fresh.Parse("[Game]\nStreamingVehicleModels=100\n");
-  CHECK(!UserSettingsUpgrade(fresh));
+  CHECK(!CUserSettings::Upgrade(fresh));
   CHECK(Value(fresh, "Game", "StreamingVehicleModels") == "100");
 }
 

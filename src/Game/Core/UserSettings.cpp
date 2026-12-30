@@ -25,9 +25,7 @@
 
 char *InitUserDirectories(); // osw.cpp's (osw_linux.cpp's): the user folder
 
-namespace {
-
-bool SameText(const std::string &a, const char *b) {
+bool CUserSettings::SameText(const std::string &a, const char *b) {
   size_t length = strlen(b);
   if (a.size() != length)
     return false;
@@ -38,7 +36,7 @@ bool SameText(const std::string &a, const char *b) {
   return true;
 }
 
-std::string Trim(const std::string &text) {
+std::string CUserSettings::Trim(const std::string &text) {
   size_t first = text.find_first_not_of(" \t\r\n");
   if (first == std::string::npos)
     return "";
@@ -46,23 +44,23 @@ std::string Trim(const std::string &text) {
   return text.substr(first, last - first + 1);
 }
 
-// the key's place in UserSettingsKeys, or NUM_USER_SETTINGS_KEYS (after every
+// the key's place in ms_aKeys, or NUM_KEYS (after every
 // key) for one the game doesn't write
-int KeyIndex(const std::string &section, const std::string &key) {
-  for (int i = 0; i < NUM_USER_SETTINGS_KEYS; i++) {
-    if (SameText(section, UserSettingsKeys[i].section) &&
-        SameText(key, UserSettingsKeys[i].key))
+int CUserSettings::KeyIndex(const std::string &section,
+                            const std::string &key) {
+  for (int i = 0; i < NUM_KEYS; i++) {
+    if (SameText(section, ms_aKeys[i].section) &&
+        SameText(key, ms_aKeys[i].key))
       return i;
   }
-  return NUM_USER_SETTINGS_KEYS;
+  return NUM_KEYS;
 }
 
-const UserSettingsKey *FindSchemaKey(const char *section, const char *key) {
+const CUserSettings::KeyInfo *CUserSettings::FindSchemaKey(const char *section,
+                                                           const char *key) {
   int i = KeyIndex(section, key);
-  return i < NUM_USER_SETTINGS_KEYS ? &UserSettingsKeys[i] : nullptr;
+  return i < NUM_KEYS ? &ms_aKeys[i] : nullptr;
 }
-
-} // namespace
 
 // ---- the text file ----
 
@@ -86,16 +84,16 @@ void CIniDocument::Parse(const std::string &text) {
       line.text.erase(line.text.size() - 1);
     line.header = false;
     number++;
-    std::string trimmed = Trim(line.text);
+    std::string trimmed = CUserSettings::Trim(line.text);
     if (!trimmed.empty() && trimmed[0] == '[' &&
         trimmed.find(']') != std::string::npos) {
-      section = Trim(trimmed.substr(1, trimmed.find(']') - 1));
+      section = CUserSettings::Trim(trimmed.substr(1, trimmed.find(']') - 1));
       line.header = true;
     } else if (!trimmed.empty() && trimmed[0] != ';' && trimmed[0] != '#') {
       size_t equals = trimmed.find('=');
       if (equals != std::string::npos && equals > 0) {
-        line.key = Trim(trimmed.substr(0, equals));
-        line.value = Trim(trimmed.substr(equals + 1));
+        line.key = CUserSettings::Trim(trimmed.substr(0, equals));
+        line.value = CUserSettings::Trim(trimmed.substr(equals + 1));
       } else {
         unread.push_back(number);
       }
@@ -122,8 +120,9 @@ std::string CIniDocument::Write() const {
 
 int CIniDocument::FindKey(const char *section, const char *key) const {
   for (size_t i = 0; i < lines.size(); i++) {
-    if (!lines[i].key.empty() && SameText(lines[i].section, section) &&
-        SameText(lines[i].key, key))
+    if (!lines[i].key.empty() &&
+        CUserSettings::SameText(lines[i].section, section) &&
+        CUserSettings::SameText(lines[i].key, key))
       return (int)i;
   }
   return -1;
@@ -131,7 +130,7 @@ int CIniDocument::FindKey(const char *section, const char *key) const {
 
 int CIniDocument::FindSection(const char *section) const {
   for (size_t i = 0; i < lines.size(); i++) {
-    if (lines[i].header && SameText(lines[i].section, section))
+    if (lines[i].header && CUserSettings::SameText(lines[i].section, section))
       return (int)i;
   }
   return -1;
@@ -164,7 +163,8 @@ void CIniDocument::Set(const char *section, const char *key,
   int header = FindSection(section);
   if (header < 0) {
     // a section the file doesn't have: at the end, after a blank line
-    if (!lines.empty() && !Trim(lines[lines.size() - 1].text).empty()) {
+    if (!lines.empty() &&
+        !CUserSettings::Trim(lines[lines.size() - 1].text).empty()) {
       Line blank;
       blank.header = false;
       blank.section = lines[lines.size() - 1].section;
@@ -178,19 +178,20 @@ void CIniDocument::Set(const char *section, const char *key,
     header = (int)lines.size() - 1;
   }
 
-  // after the last key of the section that comes before it in UserSettingsKeys
-  // (a key the game doesn't write comes after them all), else right after the
-  // header
-  int mine = KeyIndex(section, key);
+  // after the last key of the section that comes before it in
+  // CUserSettings::ms_aKeys (a key the game doesn't write comes after them
+  // all), else right after the header
+  int mine = CUserSettings::KeyIndex(section, key);
   size_t at = header + 1;
   for (size_t j = header + 1; j < lines.size() && !lines[j].header; j++) {
     if (!lines[j].key.empty() &&
-        KeyIndex(lines[j].section, lines[j].key) <= mine)
+        CUserSettings::KeyIndex(lines[j].section, lines[j].key) <= mine)
       at = j + 1;
   }
 
   std::vector<Line> added;
-  const UserSettingsKey *schema = FindSchemaKey(section, key);
+  const CUserSettings::KeyInfo *schema =
+      CUserSettings::FindSchemaKey(section, key);
   if (schema && schema->comment) {
     Line comment;
     comment.text = std::string("; ") + schema->comment;
@@ -214,7 +215,8 @@ void CIniDocument::Remove(const char *section, const char *key) {
     return;
   lines.erase(lines.begin() + i);
   // its comment, if it's the one the game puts there
-  const UserSettingsKey *schema = FindSchemaKey(section, key);
+  const CUserSettings::KeyInfo *schema =
+      CUserSettings::FindSchemaKey(section, key);
   if (i > 0 && schema && schema->comment &&
       lines[i - 1].text == std::string("; ") + schema->comment)
     lines.erase(lines.begin() + i - 1);
@@ -222,11 +224,11 @@ void CIniDocument::Remove(const char *section, const char *key) {
 
 // ---- the keys ----
 
-const char *const UserSettingsSections[] = {
+const char *const CUserSettings::ms_apSections[] = {
     "Display", "Audio",           "Controls", "Bindings",
     "Player2", "Player2Bindings", "Game",     "Port"};
-const int NUM_USER_SETTINGS_SECTIONS =
-    sizeof(UserSettingsSections) / sizeof(UserSettingsSections[0]);
+const int CUserSettings::NUM_SECTIONS =
+    sizeof(ms_apSections) / sizeof(ms_apSections[0]);
 
 // each section's description, above its header in a new file
 static const char *const SectionDescriptions[] = {
@@ -277,19 +279,19 @@ void CIniDocument::AddSkeleton() {
       "registry (settings.ini on Linux and macOS)\n"
       "; when there was no sa.ini; those are no longer read.";
   std::string text = top;
-  for (int i = 0; i < NUM_USER_SETTINGS_SECTIONS; i++) {
+  for (int i = 0; i < CUserSettings::NUM_SECTIONS; i++) {
     text += "\n\n";
     if (SectionDescriptions[i]) {
       text += SectionDescriptions[i];
       text += "\n";
     }
-    text += std::string("[") + UserSettingsSections[i] + "]";
+    text += std::string("[") + CUserSettings::ms_apSections[i] + "]";
   }
   text += "\n";
   Parse(text);
 }
 
-const UserSettingsKey UserSettingsKeys[] = {
+const CUserSettings::KeyInfo CUserSettings::ms_aKeys[] = {
     {"Display", "Renderer",
      "The renderer: d3d9, opengl or vulkan on Windows; gles2 or vulkan on "
      "Linux; metal on macOS"},
@@ -697,11 +699,10 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Port", "ImportedVideoMode", nullptr},
     {"Port", "WindowRect", nullptr},
 };
-const int NUM_USER_SETTINGS_KEYS =
-    sizeof(UserSettingsKeys) / sizeof(UserSettingsKeys[0]);
+const int CUserSettings::NUM_KEYS = sizeof(ms_aKeys) / sizeof(ms_aKeys[0]);
 
-// the [Bindings] keys: the action names, from UserSettingsKeys
-const char *const UserSettingsActionNames[USER_SETTINGS_NUM_ACTIONS] = {
+// the [Bindings] keys: the action names, from ms_aKeys
+const char *const CUserSettings::ms_apActionNames[USER_SETTINGS_NUM_ACTIONS] = {
     "PED_FIREWEAPON",
     "PED_FIREWEAPON_ALT",
     "PED_CYCLE_WEAPON_RIGHT",
@@ -763,13 +764,14 @@ const char *const UserSettingsActionNames[USER_SETTINGS_NUM_ACTIONS] = {
     "SWITCH_CAM_DEBUG_MENU",
 };
 
-const int UserSettingsFrameLimits[] = {25, 30, 60, 90, 120, 140, 300, 0};
-const int NUM_USER_SETTINGS_FRAME_LIMITS =
-    sizeof(UserSettingsFrameLimits) / sizeof(UserSettingsFrameLimits[0]);
+const int CUserSettings::ms_anFrameLimits[] = {25,  30,  60,  90,
+                                               120, 140, 300, 0};
+const int CUserSettings::NUM_FRAME_LIMITS =
+    sizeof(ms_anFrameLimits) / sizeof(ms_anFrameLimits[0]);
 
-bool IsUserSettingsFrameLimit(int limit) {
-  for (int i = 0; i < NUM_USER_SETTINGS_FRAME_LIMITS; i++) {
-    if (UserSettingsFrameLimits[i] == limit)
+bool CUserSettings::IsFrameLimit(int limit) {
+  for (int i = 0; i < NUM_FRAME_LIMITS; i++) {
+    if (ms_anFrameLimits[i] == limit)
       return true;
   }
   return false;
@@ -777,19 +779,17 @@ bool IsUserSettingsFrameLimit(int limit) {
 
 // ---- values as text ----
 
-namespace {
-
 const char *const LanguageNames[USER_SETTINGS_NUM_LANGUAGES] = {
     "English", "French", "German", "Italian", "Spanish"};
 
-std::string IntText(long value) {
+std::string CUserSettings::IntText(long value) {
   char text[32];
   sprintf(text, "%ld", value);
   return text;
 }
 
 // the shortest text that reads back as the same float
-std::string FloatText(float value) {
+std::string CUserSettings::FloatText(float value) {
   char text[64];
   for (int digits = 6; digits <= 9; digits++) {
     sprintf(text, "%.*g", digits, (double)value);
@@ -799,7 +799,7 @@ std::string FloatText(float value) {
   return text;
 }
 
-bool ParseInt(const std::string &text, long *value) {
+bool CUserSettings::ParseInt(const std::string &text, long *value) {
   if (text.empty())
     return false;
   char *end;
@@ -811,7 +811,7 @@ bool ParseInt(const std::string &text, long *value) {
   return true;
 }
 
-bool ParseFloat(const std::string &text, float *value) {
+bool CUserSettings::ParseFloat(const std::string &text, float *value) {
   if (text.empty())
     return false;
   char *end;
@@ -823,16 +823,17 @@ bool ParseFloat(const std::string &text, float *value) {
   return true;
 }
 
-void SayUnread(const char *section, const char *key, const std::string &value,
-               const char *what) {
+void CUserSettings::SayUnread(const char *section, const char *key,
+                              const std::string &value, const char *what) {
   PortLogWarn("sa.ini: [%s] %s=%s isn't %s; the default is used\n", section,
               key, value.c_str(), what);
 }
 
 // A key of the menu's: an integer from lowest to highest, a bool (0 or 1), a
 // float in a range, or a name
-bool ReadInt(const CIniDocument &document, const char *section, const char *key,
-             long lowest, long highest, int *value, bool *present) {
+bool CUserSettings::ReadInt(const CIniDocument &document, const char *section,
+                            const char *key, long lowest, long highest,
+                            int *value, bool *present) {
   std::string text;
   if (!document.Get(section, key, &text))
     return false;
@@ -848,16 +849,16 @@ bool ReadInt(const CIniDocument &document, const char *section, const char *key,
   return true;
 }
 
-void ReadBool(const CIniDocument &document, const char *section,
-              const char *key, bool *value, bool *present) {
+void CUserSettings::ReadBool(const CIniDocument &document, const char *section,
+                             const char *key, bool *value, bool *present) {
   int number;
   if (ReadInt(document, section, key, 0, 1, &number, present))
     *value = number != 0;
 }
 
-void ReadFloat(const CIniDocument &document, const char *section,
-               const char *key, float lowest, float highest, float *value,
-               bool *present) {
+void CUserSettings::ReadFloat(const CIniDocument &document, const char *section,
+                              const char *key, float lowest, float highest,
+                              float *value, bool *present) {
   std::string text;
   if (!document.Get(section, key, &text))
     return;
@@ -878,9 +879,8 @@ const char *const JoyInvertKeys[6] = {
     "InvertPadLeftX",  "InvertPadLeftY",    "InvertPadRightX",
     "InvertPadRightY", "InvertPadLeftAxis", "InvertPadRightAxis"};
 
-} // namespace
-
-void MenuSettingsWrite(const CMenuSettings &settings, CIniDocument &document) {
+void CUserSettings::WriteMenuSettings(const CMenuSettings &settings,
+                                      CIniDocument &document) {
   document.Set("Display", "Brightness", IntText(settings.brightness));
   document.Set("Display", "DrawDistance", FloatText(settings.lod));
   document.Set("Display", "VisualFXQuality", IntText(settings.fxQuality));
@@ -914,7 +914,8 @@ void MenuSettingsWrite(const CMenuSettings &settings, CIniDocument &document) {
   document.Set("Game", "SavePhotosToGallery", IntText(settings.savePhotos));
 }
 
-bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings) {
+bool CUserSettings::ReadMenuSettings(const CIniDocument &document,
+                                     CMenuSettings *settings) {
   bool present = false;
   int number;
 
@@ -1015,7 +1016,8 @@ bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings) {
 
 // each FX level's settings (the user's levels, 2026-12-29): PC's FX Very High
 // is Medium, and its lower levels the levels below, where they differ
-void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality) {
+void CUserSettings::GraphicsQualityFromFx(int fxQuality,
+                                          CGraphicsQuality *quality) {
   static const CGraphicsQuality Levels[USER_SETTINGS_NUM_FX_QUALITIES] = {
       // shadow, particle, vegetation, reflection, cloud, anisotropy
       {1, 0, 0, 0, 0, 1}, // Low
@@ -1028,7 +1030,7 @@ void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality) {
   *quality = Levels[fxQuality];
 }
 
-int GraphicsQualityToFx(const CGraphicsQuality &quality) {
+int CUserSettings::GraphicsQualityToFx(const CGraphicsQuality &quality) {
   if (quality.particle <= 0)
     return 0;
   if (quality.particle == 1)
@@ -1036,8 +1038,8 @@ int GraphicsQualityToFx(const CGraphicsQuality &quality) {
   return quality.shadow >= USER_SETTINGS_SHADOW_QUALITY_MEDIUM ? 3 : 2;
 }
 
-int GraphicsQualityRead(const CIniDocument &document,
-                        CGraphicsQuality *quality) {
+int CUserSettings::ReadGraphicsQuality(const CIniDocument &document,
+                                       CGraphicsQuality *quality) {
   bool present = false;
   int number;
   GraphicsQualityFromFx(USER_SETTINGS_NUM_FX_QUALITIES - 1, quality); // Medium
@@ -1087,8 +1089,8 @@ int GraphicsQualityRead(const CIniDocument &document,
   return result;
 }
 
-void GraphicsQualityWrite(const CGraphicsQuality &quality,
-                          CIniDocument &document) {
+void CUserSettings::WriteGraphicsQuality(const CGraphicsQuality &quality,
+                                         CIniDocument &document) {
   document.Set("Display", "ShadowQuality", IntText(quality.shadow));
   document.Set("Display", "ParticleQuality", IntText(quality.particle));
   document.Set("Display", "VegetationQuality", IntText(quality.vegetation));
@@ -1098,8 +1100,6 @@ void GraphicsQualityWrite(const CGraphicsQuality &quality,
 }
 
 // ---- the controls ----
-
-namespace {
 
 enum {
   WAY_KEYBOARD,
@@ -1136,7 +1136,7 @@ const char *const PadNames[USER_SETTINGS_JOY_HIGHEST] = {
     "B",    "A",  "X",  "Y",     "LT",     "RT",        "LB",       "RB",
     "Back", "LS", "RS", "Start", "DpadUp", "DpadRight", "DpadDown", "DpadLeft"};
 
-bool IsBound(int way, unsigned initiator) {
+bool CUserSettings::IsBound(int way, unsigned initiator) {
   switch (way) {
   case WAY_KEYBOARD:
   case WAY_KEYBOARD2:
@@ -1146,12 +1146,12 @@ bool IsBound(int way, unsigned initiator) {
   }
 }
 
-unsigned Unbound(int way) {
+unsigned CUserSettings::Unbound(int way) {
   return way == WAY_KEYBOARD || way == WAY_KEYBOARD2 ? USER_SETTINGS_KEY_NONE
                                                      : 0;
 }
 
-std::string KeyName(unsigned key) {
+std::string CUserSettings::KeyName(unsigned key) {
   char text[16];
   if (key == ' ')
     return "Space";
@@ -1170,7 +1170,7 @@ std::string KeyName(unsigned key) {
   return text;
 }
 
-std::string BindingName(int way, unsigned initiator) {
+std::string CUserSettings::BindingName(int way, unsigned initiator) {
   char text[16];
   switch (way) {
   case WAY_KEYBOARD:
@@ -1189,7 +1189,7 @@ std::string BindingName(int way, unsigned initiator) {
   return text;
 }
 
-bool ParseKey(const std::string &name, unsigned *key) {
+bool CUserSettings::ParseKey(const std::string &name, unsigned *key) {
   if (name.size() == 1 && (unsigned char)name[0] > ' ' &&
       (unsigned char)name[0] < 127) {
     // a letter as the game keeps it, in capitals
@@ -1221,8 +1221,9 @@ bool ParseKey(const std::string &name, unsigned *key) {
   return false;
 }
 
-bool ParseButton(const std::string &name, const char *const *names,
-                 unsigned highest, unsigned *button) {
+bool CUserSettings::ParseButton(const std::string &name,
+                                const char *const *names, unsigned highest,
+                                unsigned *button) {
   for (unsigned i = 0; i < highest; i++) {
     if (SameText(name, names[i])) {
       *button = i + 1;
@@ -1239,10 +1240,9 @@ bool ParseButton(const std::string &name, const char *const *names,
   return false;
 }
 
-} // namespace
-
-std::string FormatBindings(const unsigned initiator[USER_SETTINGS_NUM_WAYS],
-                           const unsigned order[USER_SETTINGS_NUM_WAYS]) {
+std::string
+CUserSettings::FormatBindings(const unsigned initiator[USER_SETTINGS_NUM_WAYS],
+                              const unsigned order[USER_SETTINGS_NUM_WAYS]) {
   // the bindings by their order (one with none, which the game never makes,
   // after them)
   std::string text;
@@ -1264,8 +1264,10 @@ std::string FormatBindings(const unsigned initiator[USER_SETTINGS_NUM_WAYS],
   return text;
 }
 
-bool ParseBindings(const char *text, unsigned initiator[USER_SETTINGS_NUM_WAYS],
-                   unsigned order[USER_SETTINGS_NUM_WAYS], std::string *error) {
+bool CUserSettings::ParseBindings(const char *text,
+                                  unsigned initiator[USER_SETTINGS_NUM_WAYS],
+                                  unsigned order[USER_SETTINGS_NUM_WAYS],
+                                  std::string *error) {
   unsigned newInitiator[USER_SETTINGS_NUM_WAYS];
   unsigned newOrder[USER_SETTINGS_NUM_WAYS];
   for (int way = 0; way < USER_SETTINGS_NUM_WAYS; way++) {
@@ -1341,11 +1343,9 @@ bool ParseBindings(const char *text, unsigned initiator[USER_SETTINGS_NUM_WAYS],
 
 // ---- gta_sa.set ----
 
-namespace {
-
 // a reader of the file's fields in order, as CFileMgr::Read reads them; past
 // the end, `whole` is false
-struct SetFileReader {
+struct CUserSettings::SetFileReader {
   const unsigned char *data;
   size_t size, at;
   bool whole;
@@ -1395,11 +1395,10 @@ const int SET_FILE_VERSION = 6;
 // PCSave.cpp's TopLineEmptyFile
 const char SET_FILE_EMPTY[] = "THIS FILE IS NOT VALID YET";
 
-bool IsFiniteNumber(float value) { return isfinite(value); }
+bool CUserSettings::IsFiniteNumber(float value) { return isfinite(value); }
 
-} // namespace
-
-void ReadSetFile(const unsigned char *data, size_t size, CSetFile *file) {
+void CUserSettings::ReadSetFile(const unsigned char *data, size_t size,
+                                CSetFile *file) {
   memset(file, 0, sizeof(*file));
   file->exists = true;
   if (size >= sizeof(SET_FILE_EMPTY) - 1 &&
@@ -1501,9 +1500,7 @@ void ReadSetFile(const unsigned char *data, size_t size, CSetFile *file) {
 
 // ---- the import ----
 
-namespace {
-
-struct NamedKey {
+struct CUserSettings::NamedKey {
   const char *name; // the registry's (settings.ini's) name
   const char *section;
   const char *key;
@@ -1522,7 +1519,7 @@ struct NamedKey {
   const char *byDefault;
 };
 
-const NamedKey NamedKeys[] = {
+const CUserSettings::NamedKey CUserSettings::ms_aNamedKeys[] = {
     {"Renderer", "Display", "Renderer", false, NamedKey::TEXT, 0, 0, nullptr},
     {"Adapter", "Display", "Display", false, NamedKey::NUMBER, 0, 63,
      nullptr}, // the Windows exes'
@@ -1547,7 +1544,7 @@ const NamedKey NamedKeys[] = {
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
     {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 6,
-     nullptr}, // #6025; #6026: GraphicsQualityRead's, with the others
+     nullptr}, // #6025; #6026: ReadGraphicsQuality's, with the others
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,
@@ -1620,7 +1617,7 @@ const NamedKey NamedKeys[] = {
      "1"}, // #5704
     // #5708, #6066: `auto` or megabytes, checked by
     // CStreamingBudget::ParseChoice (StreamingBudget.h's ranges). It replaced
-    // StreamingMemoryMB (UserSettingsUpgrade)
+    // StreamingMemoryMB (Upgrade)
     {"StreamingMemory", "Game", "StreamingMemory", false, NamedKey::TEXT, 0, 0,
      "auto"},
     // #5778, #6066: `auto` (from the budget) or 22 (PC's,
@@ -1668,10 +1665,11 @@ const NamedKey NamedKeys[] = {
      nullptr}, // #5808: the window's place
 };
 
-const NamedKey *FindNamed(const char *name) {
-  for (size_t i = 0; i < sizeof(NamedKeys) / sizeof(NamedKeys[0]); i++) {
-    if (strcmp(NamedKeys[i].name, name) == 0)
-      return &NamedKeys[i];
+const CUserSettings::NamedKey *CUserSettings::FindNamed(const char *name) {
+  for (size_t i = 0; i < sizeof(ms_aNamedKeys) / sizeof(ms_aNamedKeys[0]);
+       i++) {
+    if (strcmp(ms_aNamedKeys[i].name, name) == 0)
+      return &ms_aNamedKeys[i];
   }
   return nullptr;
 }
@@ -1679,29 +1677,27 @@ const NamedKey *FindNamed(const char *name) {
 // a 0/1 value's opposite, as the registry's AllowTearing is VerticalSync's: "1"
 // for "0", "0" for anything else (both ways, a value that isn't 1 is the
 // default: AllowTearing's "anything else is vertical sync on")
-std::string Inverted(const std::string &value) {
+std::string CUserSettings::Inverted(const std::string &value) {
   return value == "1" ? "0" : value == "0" ? "1" : value;
 }
 
-} // namespace
-
-void UserSettingsNamedKey(const char *name, const char **section,
-                          const char **key, bool *inverted) {
+void CUserSettings::GetNamedKey(const char *name, const char **section,
+                                const char **key, bool *inverted) {
   const NamedKey *named = FindNamed(name);
   *section = named ? named->section : "Port";
   *key = named ? named->key : name;
   *inverted = named ? named->inverted : false;
 }
 
-void UserSettingsImport(const std::vector<CLegacySetting> &legacy,
-                        const CSetFile &setFile, CIniDocument *document) {
+void CUserSettings::Import(const std::vector<CLegacySetting> &legacy,
+                           const CSetFile &setFile, CIniDocument *document) {
   document->AddSkeleton();
 
   std::string legacyFrameLimit;
   for (size_t i = 0; i < legacy.size(); i++) {
     const char *section, *key;
     bool inverted;
-    UserSettingsNamedKey(legacy[i].name.c_str(), &section, &key, &inverted);
+    GetNamedKey(legacy[i].name.c_str(), &section, &key, &inverted);
     if (legacy[i].name == "FrameLimit")
       legacyFrameLimit = legacy[i].value;
     // AllowTearing: "1" allows tearing (VerticalSync 0); anything else was
@@ -1714,19 +1710,19 @@ void UserSettingsImport(const std::vector<CLegacySetting> &legacy,
   if (setFile.controlsValid) {
     for (int action = 0; action < USER_SETTINGS_NUM_ACTIONS; action++)
       document->Set(
-          "Bindings", UserSettingsActionNames[action],
+          "Bindings", ms_apActionNames[action],
           FormatBindings(setFile.initiator[action], setFile.order[action]));
   }
 
   if (setFile.menuValid) {
-    MenuSettingsWrite(setFile.menu, *document);
+    WriteMenuSettings(setFile.menu, *document);
     // the frame limit as GetFrameLimit gave it: gta_sa.set's Frame Limiter on
     // is 30, off the registry's limit
     long limit = 0;
     if (setFile.frameLimiter)
       limit = 30;
     else if (ParseInt(legacyFrameLimit, &limit) &&
-             (!IsUserSettingsFrameLimit((int)limit) || limit == 30))
+             (!IsFrameLimit((int)limit) || limit == 30))
       limit = 0;
     document->Set("Display", "FrameLimit", IntText(limit));
     // the menu's resolution, a number in the mode list: its size is known once
@@ -1747,27 +1743,25 @@ void UserSettingsImport(const std::vector<CLegacySetting> &legacy,
 
 // ---- sa.ini itself ----
 
-namespace {
-
-bool loaded;
-bool changed;
-bool saidUnwritable;
+bool CUserSettings::ms_bLoaded;
+bool CUserSettings::ms_bChanged;
+bool CUserSettings::ms_bSaidUnwritable;
 // as functions' statics, so that a use from another unit's static
 // initialisation finds them made
-std::string &FolderForTests() {
+std::string &CUserSettings::GetFolderForTests() {
   static std::string folder;
   return folder;
 }
 
-CIniDocument &TheDocument() {
+CIniDocument &CUserSettings::GetStoredDocument() {
   static CIniDocument document;
   return document;
 }
 
-std::string FolderPath(const char *name) {
-  std::string folder = FolderForTests().empty()
+std::string CUserSettings::GetFolderPath(const char *name) {
+  std::string folder = GetFolderForTests().empty()
                            ? std::string(InitUserDirectories())
-                           : FolderForTests();
+                           : GetFolderForTests();
 #ifdef _WIN32
   return folder + "\\" + name;
 #else
@@ -1775,7 +1769,8 @@ std::string FolderPath(const char *name) {
 #endif
 }
 
-bool ReadWholeFile(const std::string &path, std::string *text, bool *missing) {
+bool CUserSettings::ReadWholeFile(const std::string &path, std::string *text,
+                                  bool *missing) {
   *missing = false;
   FILE *file = fopen(path.c_str(), "rb");
   if (!file) {
@@ -1794,8 +1789,8 @@ bool ReadWholeFile(const std::string &path, std::string *text, bool *missing) {
   return true;
 }
 
-void LoadDocument() {
-  std::string path = UserSettingsPath();
+void CUserSettings::LoadDocument() {
+  std::string path = GetPath();
   std::string text;
   bool missing;
   if (ReadWholeFile(path, &text, &missing)) {
@@ -1808,12 +1803,12 @@ void LoadDocument() {
       PortLogWarn("sa.ini: the user folder's sa.ini isn't a text file; %s, and "
                   "the defaults are used\n",
                   kept ? "it's kept as sa.ini.bad" : "it's left as it is");
-      TheDocument().AddSkeleton();
-      changed = true;
+      GetStoredDocument().AddSkeleton();
+      ms_bChanged = true;
       return;
     }
-    TheDocument().Parse(text);
-    const std::vector<int> &unread = TheDocument().UnreadLines();
+    GetStoredDocument().Parse(text);
+    const std::vector<int> &unread = GetStoredDocument().UnreadLines();
     for (size_t i = 0; i < unread.size(); i++)
       PortLogWarn("sa.ini: line %d isn't a setting (key=value), a section or a "
                   "comment; it's kept as it is\n",
@@ -1825,22 +1820,22 @@ void LoadDocument() {
     PortLogWarn("sa.ini: the user folder's sa.ini can't be read (%s); the "
                 "defaults are used\n",
                 strerror(errno));
-    TheDocument().AddSkeleton();
+    GetStoredDocument().AddSkeleton();
     return;
   }
 
   // the first start with sa.ini: what gta_sa.set and the registry
   // (settings.ini) kept
   std::vector<CLegacySetting> legacy;
-  LegacySettingsRead(&legacy);
+  ReadLegacySettings(&legacy);
   CSetFile setFile;
   std::string setText;
   memset(&setFile, 0, sizeof(setFile));
-  if (ReadWholeFile(FolderPath("gta_sa.set"), &setText, &missing))
+  if (ReadWholeFile(GetFolderPath("gta_sa.set"), &setText, &missing))
     ReadSetFile((const unsigned char *)setText.data(), setText.size(),
                 &setFile);
-  UserSettingsImport(legacy, setFile, &TheDocument());
-  changed = true;
+  Import(legacy, setFile, &GetStoredDocument());
+  ms_bChanged = true;
   PortLogInfo(
       "sa.ini: none in the user folder; made from %s and %u values of the %s\n",
       !setFile.exists     ? "no gta_sa.set"
@@ -1857,8 +1852,6 @@ void LoadDocument() {
   );
 }
 
-} // namespace
-
 // #6066: the keys a sa.ini from before keeps that are read differently now,
 // once. [Game] StreamingMemoryMB (#5708: 50 to 1024 megabytes, 512 by default,
 // which every sa.ini since got written) becomes StreamingMemory: 512, the old
@@ -1866,7 +1859,7 @@ void LoadDocument() {
 // bigger one the nearest of the menu's 1024, 2048 and 4096. In the same file
 // StreamingVehicleModels' 100, the old default, becomes `auto` (it follows the
 // budget); another count is kept. True if it changed the document
-bool UserSettingsUpgrade(CIniDocument &document) {
+bool CUserSettings::Upgrade(CIniDocument &document) {
   std::string text;
   if (!document.Get("Game", "StreamingMemoryMB", &text))
     return false;
@@ -1886,75 +1879,72 @@ bool UserSettingsUpgrade(CIniDocument &document) {
   return true;
 }
 
-namespace {
-
 // sa.ini read, then the ports' log file (#5733): [Game] LogFile=1 writes
 // gta_sa.log next to it, from the start's first lines (kept in memory until
 // now, 64 KB at most); 0, the default, drops those and writes none
-void Load() {
-  if (loaded)
+void CUserSettings::Load() {
+  if (ms_bLoaded)
     return;
-  loaded = true;
+  ms_bLoaded = true;
   LoadDocument();
-  if (UserSettingsUpgrade(TheDocument()))
-    changed = true;
+  if (Upgrade(GetStoredDocument()))
+    ms_bChanged = true;
   std::string logFile;
   bool logged =
-      TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";
-  PortLogSetFile(logged ? FolderPath("gta_sa.log").c_str() : nullptr);
+      GetStoredDocument().Get("Game", "LogFile", &logFile) && logFile == "1";
+  PortLogSetFile(logged ? GetFolderPath("gta_sa.log").c_str() : nullptr);
 }
 
-} // namespace
+std::string CUserSettings::GetPath() { return GetFolderPath("sa.ini"); }
 
-std::string UserSettingsPath() { return FolderPath("sa.ini"); }
-
-void UserSettingsSetFolder(const char *folder) {
-  FolderForTests() = folder ? folder : "";
-  loaded = false;
-  changed = false;
-  TheDocument() = CIniDocument();
+void CUserSettings::SetFolder(const char *folder) {
+  GetFolderForTests() = folder ? folder : "";
+  ms_bLoaded = false;
+  ms_bChanged = false;
+  GetStoredDocument() = CIniDocument();
 }
 
-CIniDocument &UserSettings() {
+CIniDocument &CUserSettings::GetDocument() {
   Load();
-  return TheDocument();
+  return GetStoredDocument();
 }
 
-bool UserSettingsGet(const char *section, const char *key, std::string *value) {
-  return UserSettings().Get(section, key, value);
+bool CUserSettings::Get(const char *section, const char *key,
+                        std::string *value) {
+  return GetDocument().Get(section, key, value);
 }
 
-void UserSettingsSet(const char *section, const char *key,
-                     const std::string &value) {
+void CUserSettings::Set(const char *section, const char *key,
+                        const std::string &value) {
   std::string now;
-  if (UserSettings().Get(section, key, &now) && now == value)
+  if (GetDocument().Get(section, key, &now) && now == value)
     return;
-  TheDocument().Set(section, key, value);
-  changed = true;
+  GetStoredDocument().Set(section, key, value);
+  ms_bChanged = true;
 }
 
-void UserSettingsRemove(const char *section, const char *key) {
-  if (!UserSettings().Has(section, key))
+void CUserSettings::Remove(const char *section, const char *key) {
+  if (!GetDocument().Has(section, key))
     return;
-  TheDocument().Remove(section, key);
-  changed = true;
+  GetStoredDocument().Remove(section, key);
+  ms_bChanged = true;
 }
 
-void UserSettingsMarkChanged() {
+void CUserSettings::MarkChanged() {
   Load();
-  changed = true;
+  ms_bChanged = true;
 }
 
-bool UserSettingsSave() {
+bool CUserSettings::Save() {
   Load();
-  if (!changed)
+  if (!ms_bChanged)
     return true;
 
   // to sa.ini.new, then over sa.ini: a crash or a full disk while writing
   // leaves the old file whole
-  std::string path = UserSettingsPath();
+  std::string path = GetPath();
   std::string temporary = path + ".new";
-  std::string text = TheDocument().Write();
+  std::string text = GetStoredDocument().Write();
   FILE *file = fopen(temporary.c_str(), "wb");
   bool written = file &&
                  fwrite(text.data(), 1, text.size(), file) == text.size() &&
@@ -1977,33 +1967,33 @@ bool UserSettingsSave() {
   if (!written) {
     if (file)
       remove(temporary.c_str());
-    if (!saidUnwritable)
+    if (!ms_bSaidUnwritable)
       PortLogWarn("sa.ini: the user folder's sa.ini can't be written; the "
                   "settings aren't kept\n");
-    saidUnwritable = true;
+    ms_bSaidUnwritable = true;
     return false;
   }
-  changed = false;
+  ms_bChanged = false;
   return true;
 }
 
-bool UserSettingsHasMenuAndControls() {
-  CIniDocument &settings = UserSettings();
-  for (int i = 0; i < NUM_USER_SETTINGS_KEYS; i++) {
-    const char *section = UserSettingsKeys[i].section;
+bool CUserSettings::HasMenuAndControls() {
+  CIniDocument &settings = GetDocument();
+  for (int i = 0; i < NUM_KEYS; i++) {
+    const char *section = ms_aKeys[i].section;
     if ((strcmp(section, "Audio") == 0 || strcmp(section, "Bindings") == 0) &&
-        !settings.Has(section, UserSettingsKeys[i].key))
+        !settings.Has(section, ms_aKeys[i].key))
       return false;
   }
   return true;
 }
 
-bool UserSettingsGetNamed(const char *name, char *value, unsigned size) {
+bool CUserSettings::GetNamed(const char *name, char *value, unsigned size) {
   const char *section, *key;
   bool inverted;
-  UserSettingsNamedKey(name, &section, &key, &inverted);
+  GetNamedKey(name, &section, &key, &inverted);
   std::string text;
-  if (size == 0 || !UserSettingsGet(section, key, &text))
+  if (size == 0 || !Get(section, key, &text))
     return false;
 
   // a value the setting doesn't take is said (once a start) and taken as
@@ -2037,22 +2027,23 @@ bool UserSettingsGetNamed(const char *name, char *value, unsigned size) {
   return true;
 }
 
-void UserSettingsFillDefaults() {
-  for (size_t i = 0; i < sizeof(NamedKeys) / sizeof(NamedKeys[0]); i++) {
-    if (NamedKeys[i].byDefault &&
-        !UserSettings().Has(NamedKeys[i].section, NamedKeys[i].key))
-      UserSettingsSet(NamedKeys[i].section, NamedKeys[i].key,
-                      NamedKeys[i].byDefault);
+void CUserSettings::FillDefaults() {
+  for (size_t i = 0; i < sizeof(ms_aNamedKeys) / sizeof(ms_aNamedKeys[0]);
+       i++) {
+    if (ms_aNamedKeys[i].byDefault &&
+        !GetDocument().Has(ms_aNamedKeys[i].section, ms_aNamedKeys[i].key))
+      Set(ms_aNamedKeys[i].section, ms_aNamedKeys[i].key,
+          ms_aNamedKeys[i].byDefault);
   }
 }
 
-void UserSettingsSetNamed(const char *name, const char *value) {
+void CUserSettings::SetNamed(const char *name, const char *value) {
   const char *section, *key;
   bool inverted;
-  UserSettingsNamedKey(name, &section, &key, &inverted);
+  GetNamedKey(name, &section, &key, &inverted);
   // AllowTearing's "1" is VerticalSync 0, anything else 1
-  UserSettingsSet(section, key,
-                  inverted ? std::string(strcmp(value, "1") == 0 ? "0" : "1")
-                           : std::string(value));
-  UserSettingsSave();
+  Set(section, key,
+      inverted ? std::string(strcmp(value, "1") == 0 ? "0" : "1")
+               : std::string(value));
+  Save();
 }

@@ -829,11 +829,12 @@ int32 CIplStore::ms_nChosenKeepCurrentIpls = -1;
 
 bool CIplStore::GetKeepCurrentIpls() {
   if (ms_nChosenKeepCurrentIpls < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's NamedKeys)
+    // and says on stderr when it can't take one
     char value[16];
     ms_nChosenKeepCurrentIpls =
-        UserSettingsGetNamed("StreamingKeepCurrentIpls", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingKeepCurrentIpls", value,
+                                sizeof(value))
             ? atoi(value)
             : 1;
   }

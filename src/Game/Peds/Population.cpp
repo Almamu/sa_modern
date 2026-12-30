@@ -2114,7 +2114,7 @@ float CPopulation::GetPedSpawnDistanceSetting() {
   if (ChosenPedSpawnDist < 0.0f) {
     char value[32];
     ChosenPedSpawnDist = ClampPedSpawnDist(
-        UserSettingsGetNamed("PedSpawnDistance", value, sizeof(value))
+        CUserSettings::GetNamed("PedSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
@@ -2125,7 +2125,7 @@ void CPopulation::SetPedSpawnDistanceSetting(float Scale) {
   char text[16];
   ChosenPedSpawnDist = ClampPedSpawnDist(Scale);
   sprintf(text, "%.2f", ChosenPedSpawnDist);
-  UserSettingsSetNamed("PedSpawnDistance", text);
+  CUserSettings::SetNamed("PedSpawnDistance", text);
 }
 
 float CPopulation::GetPedSpawnDistScale() {

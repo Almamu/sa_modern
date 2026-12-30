@@ -1669,7 +1669,7 @@ void CStreaming::HintNextFilesOnCd(uint32 posn) {
   if (ms_nChosenStreamingPrefetch < 0) {
     char value[16];
     ms_nChosenStreamingPrefetch =
-        UserSettingsGetNamed("StreamingPrefetch", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingPrefetch", value, sizeof(value))
             ? atoi(value)
             : 8;
   }
@@ -1899,7 +1899,7 @@ uint32 CStreaming::LargestEntryInImage(const char *pImageName) {
 void CStreaming::AllocateStreamingBuffer(int32 sectors) {
   char value[16];
   int32 kilobytes =
-      UserSettingsGetNamed("StreamingBufferKB", value, sizeof(value))
+      CUserSettings::GetNamed("StreamingBufferKB", value, sizeof(value))
           ? atoi(value)
           : 0;
 
@@ -2000,7 +2000,7 @@ void CStreaming::ReadMemoryChoice() {
   bool wide = CStreamingBudget::IsWide();
   CStreamingBudget::ms_bMemoryChoiceRead = true;
   CStreamingBudget::ms_nMemoryChoice = 0;
-  if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
+  if (CUserSettings::GetNamed("StreamingMemory", value, sizeof(value))) {
     CStreamingBudget::ms_nMemoryChoice =
         CStreamingBudget::ParseChoice(value, wide, &valid);
     if (!valid)
@@ -2132,7 +2132,7 @@ void CStreaming::SetMemoryChoice(int32 megabytes) {
     strcpy(value, "auto");
   else
     sprintf(value, "%d", (int)megabytes);
-  UserSettingsSetNamed("StreamingMemory", value);
+  CUserSettings::SetNamed("StreamingMemory", value);
   // in the main menu before the first load: Init2 sizes the budget from it
   if (!ms_bIsInitialised)
     return;
@@ -2179,7 +2179,7 @@ void CStreaming::ChooseVehicleModelLimit() {
   char value[16];
   bool valid = true;
   CStreamingBudget::ms_nVehicleChoice = 0;
-  if (UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))) {
+  if (CUserSettings::GetNamed("StreamingVehicleModels", value, sizeof(value))) {
     CStreamingBudget::ms_nVehicleChoice =
         CStreamingBudget::ParseVehicles(value, &valid);
     if (!valid)
@@ -2198,7 +2198,7 @@ void CStreaming::ChooseVehicleModelLimit() {
     desiredNumVehiclesLoaded = NUM_VEHICLE_MODEL_INFOS;
 
   ms_bTrafficVariety =
-      UserSettingsGetNamed("TrafficVariety", value, sizeof(value)) &&
+      CUserSettings::GetNamed("TrafficVariety", value, sizeof(value)) &&
       atoi(value) == 1;
 }
 
@@ -2238,7 +2238,7 @@ bool CStreaming::ms_bTrafficVariety;
 // next-car countdown, at most 14 s, runs out first when it's switched on)
 void CStreaming::SetTrafficVariety(bool bOn) {
   ms_bTrafficVariety = bOn;
-  UserSettingsSetNamed("TrafficVariety", bOn ? "1" : "0");
+  CUserSettings::SetNamed("TrafficVariety", bOn ? "1" : "0");
 }
 
 // returns the frames until the next call
@@ -2293,12 +2293,12 @@ int32 CStreaming::ms_nChosenStreamingBudget = -1;
 
 int32 CStreaming::GetStreamingBudget() {
   if (ms_nChosenStreamingBudget < 0) {
-    // UserSettingsGetNamed checks the value (0 to 50: UserSettings.cpp's
+    // CUserSettings::GetNamed checks the value (0 to 50: UserSettings.cpp's
     // NamedKeys, whose default the menu's save writes when the key isn't there)
     // and says on stderr when it can't take one
     char value[16];
     ms_nChosenStreamingBudget =
-        UserSettingsGetNamed("StreamingBudgetMs", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingBudgetMs", value, sizeof(value))
             ? atoi(value)
             : 3;
   }

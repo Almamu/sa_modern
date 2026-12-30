@@ -172,7 +172,7 @@ float CPlantMgr::GetGrassDistanceSetting() {
   if (ChosenGrassDistance < 0.0f) {
     char value[32];
     ChosenGrassDistance = ClampGrassDistance(
-        UserSettingsGetNamed("GrassDistance", value, sizeof(value))
+        CUserSettings::GetNamed("GrassDistance", value, sizeof(value))
             ? (float)atof(value)
             : 0.0f); // #6026: the Medium preset's, PC's (1 before)
   }
@@ -183,7 +183,7 @@ void CPlantMgr::SetGrassDistanceSetting(float Scale) {
   char text[16];
   ChosenGrassDistance = ClampGrassDistance(Scale);
   sprintf(text, "%.2f", ChosenGrassDistance);
-  UserSettingsSetNamed("GrassDistance", text);
+  CUserSettings::SetNamed("GrassDistance", text);
 }
 
 float CPlantMgr::GetRangeScale() {

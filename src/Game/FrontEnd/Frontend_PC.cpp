@@ -435,14 +435,14 @@ void CMenuManager::SaveSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  MenuSettingsWrite(Settings, UserSettings());
-  UserSettingsMarkChanged();
+  CUserSettings::WriteMenuSettings(Settings, CUserSettings::GetDocument());
+  CUserSettings::MarkChanged();
 
   // the Frame Limiter's limit (gta_sa.set kept PC's on/off,
   // m_PrefsFrameLimiter, and the registry the others)
   char Limit[16];
   sprintf(Limit, "%d", (int)GetFrameLimit());
-  UserSettingsSet("Display", "FrameLimit", Limit);
+  CUserSettings::Set("Display", "FrameLimit", Limit);
 
   // the resolution as its size (gta_sa.set kept its number in RenderWare's mode
   // list, which another display or renderer numbers differently):
@@ -453,14 +453,14 @@ void CMenuManager::SaveSettings() {
     char Size[48];
     sprintf(Size, "%dx%dx%d", (int)VideoMode.width, (int)VideoMode.height,
             (int)VideoMode.depth);
-    UserSettingsSet("Display", "Resolution", Size);
-    UserSettingsRemove("Port", "ImportedVideoMode");
+    CUserSettings::Set("Display", "Resolution", Size);
+    CUserSettings::Remove("Port", "ImportedVideoMode");
   }
 
   WriteBindingsToUserSettings();
   CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
-  UserSettingsFillDefaults();
-  UserSettingsSave();
+  CUserSettings::FillDefaults();
+  CUserSettings::Save();
   CPlayerPads::ShowInMenu(ShownPlayer);
 }
 
@@ -472,7 +472,7 @@ void CMenuManager::SaveSettings() {
 RwInt32 SavedResolutionMode() {
   std::string Text;
   int Width, Height, Depth;
-  if (!UserSettingsGet("Display", "Resolution", &Text))
+  if (!CUserSettings::Get("Display", "Resolution", &Text))
     return -1;
   if (sscanf(Text.c_str(), "%dx%dx%d", &Width, &Height, &Depth) != 3) {
     PortLogWarn("sa.ini: [Display] Resolution=%s isn't "
@@ -561,7 +561,8 @@ void CMenuManager::LoadSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  bool bSaved = MenuSettingsRead(UserSettings(), &Settings);
+  bool bSaved =
+      CUserSettings::ReadMenuSettings(CUserSettings::GetDocument(), &Settings);
 
   CCamera::m_fMouseAccelHorzntl = Settings.mouseAccel;
   MousePointerStateHelper.m_bUpAndDownInverted = Settings.upAndDownInverted;
@@ -601,7 +602,7 @@ void CMenuManager::LoadSettings() {
   // the Frame Limiter: PC's on/off is the limit 30 (GetFrameLimit)
   int32 Limit;
   if (ReadRegistryNumber("FrameLimit", &Limit)) {
-    if (!IsUserSettingsFrameLimit(Limit)) {
+    if (!CUserSettings::IsFrameLimit(Limit)) {
       PortLogWarn("sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, "
                   "140, 300 or 0; the default "
                   "is used\n",
@@ -616,7 +617,7 @@ void CMenuManager::LoadSettings() {
   // SavedResolutionMode)
   int32 ImportedMode;
   std::string ImportedText;
-  if (UserSettingsGet("Port", "ImportedVideoMode", &ImportedText) &&
+  if (CUserSettings::Get("Port", "ImportedVideoMode", &ImportedText) &&
       (ImportedMode = atoi(ImportedText.c_str())) > 0)
     m_PrefsResolutionDisp = ImportedMode;
 
