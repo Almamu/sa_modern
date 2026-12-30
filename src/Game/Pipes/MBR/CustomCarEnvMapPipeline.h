@@ -83,7 +83,11 @@ struct CustomSpecMapPipeMaterialData {
 // PC's 22 reaches it. With all 212 vehicle models loaded at Draw Distance 4 the
 // two held 12277 and 7209 (vlim1's measurements on #5705)
 #define NUM_ENVMAP_PIPE_MATERIAL_DATA 16384 // real name unknown; #5778: PC 4096
-#define NUM_ENVMAP_PIPE_ATOMIC_DATA 1024    // real name unknown
+// #6063: the atomics' environment map data (PC's 1024), one for each
+// environment-mapped vehicle atomic once it's drawn, kept until the atomic is
+// destroyed. Full, New() gives nothing and the atomic's shine doesn't move
+// with it (its callers' null checks)
+#define NUM_ENVMAP_PIPE_ATOMIC_DATA 4096 // real name unknown
 #define NUM_SPECMAP_PIPE_MATERIAL_DATA                                         \
   16384 // real name unknown; #5778: PC 4096
 
