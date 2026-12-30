@@ -41,6 +41,17 @@ using BoneIndices = struct {
   uint8 b3;
 };
 
+// A skin's per-vertex bone indices (an RwUInt32 each, read as BoneIndices'
+// four bytes) and weights, which the builder rewrites in place: RpSkin hands
+// them out const. Real names unknown (were casts at each use, #6074)
+static BoneIndices *GetSkinBoneIndices(RpSkin *pSkin) {
+  return reinterpret_cast<BoneIndices *>(
+      const_cast<RwUInt32 *>(RpSkinGetVertexBoneIndices(pSkin)));
+}
+static RwMatrixWeights *GetSkinBoneWeights(RpSkin *pSkin) {
+  return const_cast<RwMatrixWeights *>(RpSkinGetVertexBoneWeights(pSkin));
+}
+
 const char *torsoDffName = "torso";
 const char *headDffName = "head";
 const char *handsDffName = "hands";
@@ -280,7 +291,7 @@ void CClothesBuilder::LoadCdDirectory() {
 void CClothesBuilder::RequestGeometry(int32 index, uint32 key) {
   uint32 posn, size;
   CClumpModelInfo *pModelInfo =
-      (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+      static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(index));
 
   pModelInfo->SetHasComplexHierarchy(true);
   // key takes the appended key on a line of its own, as the original's line
@@ -398,7 +409,8 @@ RpClump *PreInstanceClump(RpClump *pClump) {
 
   RwStream *pPreInstStream;
   RwMemory BufferData;
-  BufferData.start = (RwUInt8 *)CStreaming::GetStreamingBuffer();
+  BufferData.start =
+      reinterpret_cast<RwUInt8 *>(CStreaming::GetStreamingBuffer());
   BufferData.length = CStreaming::GetStreamingBufferSize();
   pPreInstStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMAPPEND, &BufferData);
   if (pPreInstStream) {
@@ -651,9 +663,9 @@ RpClump *CClothesBuilder::CreateSkinnedClump(
 
   int32 numVerts = pGeometry->numVertices;
   int32 numBones = RpSkinGetNumBones(pBoneSkin);
-  RpSkin *pSkin =
-      RpSkinCreate(numVerts, numBones, pWeights, pIndices,
-                   (RwMatrix *)RpSkinGetSkinToBoneMatrices(pBoneSkin));
+  RpSkin *pSkin = RpSkinCreate(
+      numVerts, numBones, pWeights, pIndices,
+      const_cast<RwMatrix *>(RpSkinGetSkinToBoneMatrices(pBoneSkin)));
   RpSkinGeometrySetSkin(pGeometry, pSkin);
   DestroySkinArrays(pWeights, pIndices);
 
@@ -698,9 +710,10 @@ void CClothesBuilder::ReleaseGeometry(int32 num) {
 
 RpAtomic *FindAtomicFromNameCB(RpAtomic *pAtomic, void *pData) {
   RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
-  if (!_stricmp(((RwObjectNameAssoc *)pData)->pName,
+  if (!_stricmp(static_cast<RwObjectNameAssoc *>(pData)->pName,
                 GetFrameNodeName(pFrame))) {
-    ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pAtomic;
+    static_cast<RwObjectNameAssoc *>(pData)->pObject =
+        reinterpret_cast<RwObject *>(pAtomic);
     return nullptr;
   }
   return pAtomic;
@@ -711,7 +724,7 @@ RpAtomic *GetAtomicWithName(RpClump *pClump, const char *pName) {
   nameAssoc.pObject = nullptr;
   nameAssoc.pName = pName;
   RpClumpForAllAtomics(pClump, FindAtomicFromNameCB, &nameAssoc);
-  return (RpAtomic *)nameAssoc.pObject;
+  return reinterpret_cast<RpAtomic *>(nameAssoc.pObject);
 }
 
 void AddBoneWeight(float *pWeights, uint8 *pIndices, float weight,
@@ -773,8 +786,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
     mtNormals[i] = pMT->normals;
     mtTexCoords[i] = RpGeometryGetVertexTexCoords(morphTargets[i],
                                                   rwTEXTURECOORDINATEINDEX0);
-    mtBoneIndices[i] = (BoneIndices *)RpSkinGetVertexBoneIndices(pSkin);
-    mtVertexWeights[i] = (RwMatrixWeights *)RpSkinGetVertexBoneWeights(pSkin);
+    mtBoneIndices[i] = GetSkinBoneIndices(pSkin);
+    mtVertexWeights[i] = GetSkinBoneWeights(pSkin);
   }
 
   RpGeometryLock(morphTargets[0], rpGEOMETRYLOCKALL);
@@ -835,8 +848,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
                   mtBoneIndices[2]->b3);
 
     for (int32 j = 0; j < 4; j++) {
-      ((uint8 *)mtBoneIndices[0])[j] = boneIndices[j];
-      ((RwReal *)mtVertexWeights[0])[j] = boneWeights[j];
+      reinterpret_cast<uint8 *>(mtBoneIndices[0])[j] = boneIndices[j];
+      reinterpret_cast<RwReal *>(mtVertexWeights[0])[j] = boneWeights[j];
     }
 
     if (boneWeights[4] != 0.0f) {
@@ -895,8 +908,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
     mtNormals[i] = pMT->normals;
     mtTexCoords[i] = RpGeometryGetVertexTexCoords(morphTargets[i],
                                                   rwTEXTURECOORDINATEINDEX0);
-    mtBoneIndices[i] = (BoneIndices *)RpSkinGetVertexBoneIndices(pSkin);
-    mtVertexWeights[i] = (RwMatrixWeights *)RpSkinGetVertexBoneWeights(pSkin);
+    mtBoneIndices[i] = GetSkinBoneIndices(pSkin);
+    mtVertexWeights[i] = GetSkinBoneWeights(pSkin);
   }
 
   RpGeometryLock(morphTargets[0], rpGEOMETRYLOCKALL);
@@ -937,8 +950,8 @@ RpGeometry *CClothesBuilder::BlendGeometry(RpClump *pClump, const char *pName1,
                   mtBoneIndices[1]->b3);
 
     for (int32 j = 0; j < 4; j++) {
-      ((uint8 *)mtBoneIndices[0])[j] = boneIndices[j];
-      ((RwReal *)mtVertexWeights[0])[j] = boneWeights[j];
+      reinterpret_cast<uint8 *>(mtBoneIndices[0])[j] = boneIndices[j];
+      reinterpret_cast<RwReal *>(mtVertexWeights[0])[j] = boneWeights[j];
     }
 
     if (boneWeights[4] != 0.0f) {
@@ -988,8 +1001,8 @@ RpGeometry *CClothesBuilder::CopyGeometry(RpClump *pClump, const char *pName1,
     mtNormals[i] = pMT->normals;
     mtTexCoords[i] = RpGeometryGetVertexTexCoords(morphTargets[i],
                                                   rwTEXTURECOORDINATEINDEX0);
-    mtBoneIndices[i] = (BoneIndices *)RpSkinGetVertexBoneIndices(pSkin);
-    mtVertexWeights[i] = (RwMatrixWeights *)RpSkinGetVertexBoneWeights(pSkin);
+    mtBoneIndices[i] = GetSkinBoneIndices(pSkin);
+    mtVertexWeights[i] = GetSkinBoneWeights(pSkin);
   }
 
   RpGeometryLock(morphTargets[0], rpGEOMETRYLOCKALL);
@@ -1005,8 +1018,10 @@ RpGeometry *CClothesBuilder::CopyGeometry(RpClump *pClump, const char *pName1,
     // the columns give 28- and 30-character left-hand sides: the extra
     // parentheses
     for (int32 j = 0; j < 4; j++) {
-      ((uint8 *)mtBoneIndices[0])[j] = ((uint8 *)mtBoneIndices[1])[j];
-      ((RwReal *)mtVertexWeights[0])[j] = ((RwReal *)mtVertexWeights[1])[j];
+      reinterpret_cast<uint8 *>(mtBoneIndices[0])[j] =
+          reinterpret_cast<uint8 *>(mtBoneIndices[1])[j];
+      reinterpret_cast<RwReal *>(mtVertexWeights[0])[j] =
+          reinterpret_cast<RwReal *>(mtVertexWeights[1])[j];
     }
     mtVerts[0]++;
     mtVerts[1]++;
@@ -1029,8 +1044,8 @@ RpGeometry *CClothesBuilder::CopyGeometry(RpClump *pClump, const char *pName1,
     mtNormals[i] = pMT->normals;
     mtTexCoords[i] = RpGeometryGetVertexTexCoords(morphTargets[i],
                                                   rwTEXTURECOORDINATEINDEX0);
-    mtBoneIndices[i] = (BoneIndices *)RpSkinGetVertexBoneIndices(pSkin);
-    mtVertexWeights[i] = (RwMatrixWeights *)RpSkinGetVertexBoneWeights(pSkin);
+    mtBoneIndices[i] = GetSkinBoneIndices(pSkin);
+    mtVertexWeights[i] = GetSkinBoneWeights(pSkin);
   }
   for (int32 i = 0; i < RpGeometryGetNumVertices(morphTargets[0]); i++) {
     mtVerts[0]++;
@@ -1062,8 +1077,8 @@ void CClothesBuilder::ConstructGeometryArray(RpGeometry **ppGeometry,
         RequestGeometry(i + (MODEL_CLOTHES01 + 1), pModelKeys[i + 1]);
         CStreaming::LoadRequestedModels();
       }
-      CClumpModelInfo *pModelInfo =
-          (CClumpModelInfo *)CModelInfo::GetModelInfo(i + MODEL_CLOTHES01);
+      CClumpModelInfo *pModelInfo = static_cast<CClumpModelInfo *>(
+          CModelInfo::GetModelInfo(i + MODEL_CLOTHES01));
       ppGeometry[i] = BlendGeometry(pModelInfo->GetClump(), "normal", "fat",
                                     "ripped", normal, fatness, strength);
       StoreBoneArray(pModelInfo->GetClump(), i);
@@ -1144,7 +1159,7 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
   *ppWeights = new RwMatrixWeights[numVerts];
   *ppIndices = new uint32[numVerts];
 
-  BoneIndices *pIndices = (BoneIndices *)*ppIndices;
+  BoneIndices *pIndices = reinterpret_cast<BoneIndices *>(*ppIndices);
   RwMatrixWeights *pWeights = *ppWeights;
   for (i = 0; (uint32)i < numModels; i++) {
     if (pGeometrys[i] == nullptr)
@@ -1156,8 +1171,8 @@ void CClothesBuilder::ConstructGeometryAndSkinArrays(
 
     BuildBoneIndexConversionTable(conversionTable, pBoneHier, i);
     for (j = 0; j < numSrcVerts; j++) {
-      BoneIndices *pSrc =
-          (BoneIndices *)&RpSkinGetVertexBoneIndices(pSrcSkin)[j];
+      const BoneIndices *pSrc = reinterpret_cast<const BoneIndices *>(
+          &RpSkinGetVertexBoneIndices(pSrcSkin)[j]);
       // bone indices are below the table's size, the node count
       // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
       pIndices->b0 = conversionTable[pSrc->b0];
@@ -1218,10 +1233,10 @@ void CClothesBuilder::PlaceTextureOnTopOfTexture(RwTexture *pDest,
   RwRaster *pDestRaster = RwTextureGetRaster(pDest);
   int32 i;
 
-  uint32 *pSrcPixels =
-      (uint32 *)RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREADWRITE);
-  uint32 *pDestPixels =
-      (uint32 *)RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE);
+  uint32 *pSrcPixels = reinterpret_cast<uint32 *>(
+      RwRasterLock(pSrcRaster, 0, rwRASTERLOCKREADWRITE));
+  uint32 *pDestPixels = reinterpret_cast<uint32 *>(
+      RwRasterLock(pDestRaster, 0, rwRASTERLOCKREADWRITE));
 
   for (i = 0; i < RwRasterGetWidth(pSrcRaster) * RwRasterGetHeight(pSrcRaster);
        i++) {
@@ -1244,7 +1259,8 @@ void CClothesBuilder::ReducePaletteSize(RwTexture *pTex, int32 size) {
 
   uint8 *pPixels = RwRasterLock(pRaster, 0, rwRASTERLOCKREAD);
   uint8 *pPixels2 = pPixels;
-  RwRGBA *pPalette = (RwRGBA *)RwRasterLockPalette(pRaster, rwRASTERLOCKREAD);
+  RwRGBA *pPalette = reinterpret_cast<RwRGBA *>(
+      RwRasterLockPalette(pRaster, rwRASTERLOCKREAD));
 
   InitPaletteOctTree(CLOTHES_PALETTE_SIZE);
   for (i = 0; i < RwRasterGetHeight(pRaster) * RwRasterGetStride(pRaster);
@@ -1254,7 +1270,7 @@ void CClothesBuilder::ReducePaletteSize(RwTexture *pTex, int32 size) {
   }
   ReducePaletteOctTree(CLOTHES_PALETTE_SIZE - size);
 
-  RwRGBA *pTempPalette = (RwRGBA *)PC_Scratch;
+  RwRGBA *pTempPalette = reinterpret_cast<RwRGBA *>(PC_Scratch);
   FillPalette(pTempPalette);
   for (i = 0; i < RwRasterGetHeight(pRaster) * RwRasterGetStride(pRaster);
        i++) {
@@ -1457,7 +1473,7 @@ void CClothesBuilder::AddColour(RwRGBA *pRGBA) {
 }
 
 void CClothesBuilder::FillPalette(RwRGBA *pRGBA) {
-  gOctTree.FillPalette((uint8 *)pRGBA);
+  gOctTree.FillPalette(reinterpret_cast<uint8 *>(pRGBA));
 }
 
 int32 CClothesBuilder::FindNearestColour(RwRGBA *pRGBA) {

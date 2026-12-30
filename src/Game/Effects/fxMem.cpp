@@ -17,7 +17,7 @@ bool8 FxMemoryPool_c::Init() {
   m_nUsedBefore = 0;
   m_nSizeBefore = 0;
 
-  m_pMem = (uint8 *)CMemoryMgr::Malloc(m_size, 0);
+  m_pMem = static_cast<uint8 *>(CMemoryMgr::Malloc(m_size, 0));
   m_pFirstMem = m_pMem;
   m_firstSize = m_size;
 
@@ -70,7 +70,7 @@ uint8 *FxMemoryPool_c::GetMem(s_native numBytes, int32 alignment) {
 // cleared as Init clears the first, to give out from next
 bool8 FxMemoryPool_c::AddChunk(uint32 minSize) {
   uint32 size = minSize > FX_MEM_CHUNK_SIZE ? minSize : FX_MEM_CHUNK_SIZE;
-  uint8 *pChunk = (uint8 *)CMemoryMgr::Malloc(size, 0);
+  uint8 *pChunk = static_cast<uint8 *>(CMemoryMgr::Malloc(size, 0));
   if (pChunk == nullptr) {
     PortLogError("effects: the memory pool can't take %u bytes more\n",
                  (unsigned)size);

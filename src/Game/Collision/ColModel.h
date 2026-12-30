@@ -110,10 +110,13 @@ public:
   CLink<CCollisionData *> *GetLinkPtr();
   // the count and the sections come right before the triangles here
   int32 GetNoOfColModelSections() {
-    return m_useColModelSections ? ((int32 *)m_pTriangleArray)[-1] : 0;
+    return m_useColModelSections
+               ? reinterpret_cast<int32 *>(m_pTriangleArray)[-1]
+               : 0;
   }
   const CColModelSection &GetColModelSection(int32 i) {
-    return ((const CColModelSection *)((int32 *)m_pTriangleArray - 1))[-1 - i];
+    return reinterpret_cast<const CColModelSection *>(
+        reinterpret_cast<int32 *>(m_pTriangleArray) - 1)[-1 - i];
   }
 };
 

@@ -41,7 +41,8 @@ static void ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
   for (UInt32 k = 0; k < Keys.Count; k++) {
     u_native offset = (u_native)Keys.pBuffer[k].pData;
     if (offset <= (u_native)Data.Count)
-      Keys.pBuffer[k].pData = (char *)(u_native)pOffsets[offset];
+      Keys.pBuffer[k].pData =
+          reinterpret_cast<char *>(static_cast<u_native>(pOffsets[offset]));
   }
   delete[] pOffsets;
   delete[] Data.pBuffer;
@@ -99,10 +100,12 @@ bool8 CKeyArray::Load(const UInt32 Bytes, s_native FileId,
   pBuffer = new CKeyEntry[Count];
 
   for (C = 0; (UInt32)C < Count; C++) {
-    if (CFileMgr::Read(FileId, (char *)Entry, sizeof(Entry)) != sizeof(Entry))
+    if (CFileMgr::Read(FileId, reinterpret_cast<char *>(Entry),
+                       sizeof(Entry)) != sizeof(Entry))
       return false;
 
-    pBuffer[C].pData = (char *)(u_native)Entry[0];
+    pBuffer[C].pData =
+        reinterpret_cast<char *>(static_cast<u_native>(Entry[0]));
     pBuffer[C].TextHashKey = Entry[1];
     *pNumCharsRead += sizeof(Entry);
   }
@@ -124,7 +127,8 @@ void CKeyArray::Update(char *pDataBuffer) {
 
   CKeyEntry *p;
   for (p = pBuffer; I < Count; I++, p++) {
-    p->pData = (char *)((u_native)p->pData + (u_native)pDataBuffer);
+    // pData holds the entry's offset into the data until here
+    p->pData = pDataBuffer + reinterpret_cast<u_native>(p->pData);
   }
 }
 
@@ -217,7 +221,7 @@ void CMissionTextOffsets::Load(const UInt32 Bytes, s_native FileId,
       pDest++;
     }
 
-    pDest = (char *)&check_value;
+    pDest = reinterpret_cast<char *>(&check_value);
     for (loop2 = 0; loop2 < 4; loop2++) // check_value's 4 bytes
     {
       CFileMgr::Read(FileId, pDest, 1);
@@ -324,7 +328,7 @@ bool8 CText::ReadChunkHeader(ChunkHeader *pHead, s_native FileId,
     if (SizeRead != 1)
       return false;
 
-    ((char *)pHead)[loop] = CharacterFromFile;
+    reinterpret_cast<char *>(pHead)[loop] = CharacterFromFile;
     (*pNumCharsRead)++;
   }
 
@@ -380,8 +384,8 @@ void CText::Load(bool8 bKeepMissionText) {
     FileId = CFileMgr::OpenFile(Filename, "rb");
   }
 
-  CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16));
-  CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16));
+  CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16), sizeof(UInt16));
+  CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16), sizeof(UInt16));
   // the characters' size (#5865): UTF-8, or PC's bytes, converted below
   bTextIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
 
@@ -503,14 +507,14 @@ void CText::LoadMissionPackText() {
     return;
   }
 
-  if (CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16)) !=
-      sizeof(UInt16)) {
+  if (CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16),
+                     sizeof(UInt16)) != sizeof(UInt16)) {
     bMissionTextIsLoaded = false;
     return;
   }
 
-  if (CFileMgr::Read(FileId, (char *)&TempUInt16, sizeof(UInt16)) !=
-      sizeof(UInt16)) {
+  if (CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16),
+                     sizeof(UInt16)) != sizeof(UInt16)) {
     bMissionTextIsLoaded = false;
     return;
   }

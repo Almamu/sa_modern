@@ -475,10 +475,10 @@ CMatrix Invert(const CMatrix &m) {
 }
 
 RwMatrix *CMatrix::CopyToRwMatrix(RwMatrix *pMatrix) const {
-  pMatrix->right = *(const RwV3d *)&xx;
-  pMatrix->up = *(const RwV3d *)&xy;
-  pMatrix->at = *(const RwV3d *)&xz;
-  pMatrix->pos = *(const RwV3d *)&tx;
+  pMatrix->right = GetRight();
+  pMatrix->up = GetForward();
+  pMatrix->at = GetUp();
+  pMatrix->pos = GetTranslate();
   RwMatrixUpdate(pMatrix);
   return pMatrix;
 }

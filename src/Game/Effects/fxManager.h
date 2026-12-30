@@ -36,10 +36,10 @@ class FxManager_c {
   // the wind's direction and strength are the manager's
   friend class FxInfoWind_c;
 
-  List_c m_fxSystemBPList;
-  List_c m_fxSystemList;
+  TList_c<FxSystemBP_c> m_fxSystemBPList;
+  TList_c<FxSystem_c> m_fxSystemList;
   FxEmitterPrt_c *m_emitterParticles;
-  List_c m_emitterParticleList;
+  TList_c<Particle_c> m_emitterParticleList;
   // #6063: the particles in the blocks taken so far (FX_MAX_EMITTER_PARTICLES)
   int32 m_nNumEmitterParticles;
   int32 m_txdIndex;

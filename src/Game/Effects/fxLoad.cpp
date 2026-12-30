@@ -78,8 +78,8 @@ bool8 FxSystemBP_c::Load(const char *filename, s_native fileId, int32 version) {
   sscanf(lineBuff, "%31s %d", charBuff, &intVar);
   m_numFxPrimBPs = intVar;
 
-  m_fxPrimBPPtrs = (FxPrimBP_c **)g_fxMan.m_fxMemPool.GetMem(
-      m_numFxPrimBPs * sizeof(FxPrimBP_c *), FX_MEM_ALIGN);
+  m_fxPrimBPPtrs = g_fxMan.m_fxMemPool.GetMemArray<FxPrimBP_c *>(m_numFxPrimBPs,
+                                                                 FX_MEM_ALIGN);
 
   FxName32_t textureInfo[FX_MAX_PRIMS][FX_NUM_PRIM_TEXTURES];
 
@@ -88,19 +88,18 @@ bool8 FxSystemBP_c::Load(const char *filename, s_native fileId, int32 version) {
     sscanf(lineBuff, "%31s", charBuff);
 
     if (strcmp(charBuff, "FX_PRIM_EMITTER_DATA:") == 0) {
-      m_fxPrimBPPtrs[i] = new FxEmitterBP_c;
-      ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])->m_hasFlatFxInfo = false;
-      ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])->m_hasHeatHazeFxInfo = false;
+      FxEmitterBP_c *pEmitterBP = new FxEmitterBP_c;
+      m_fxPrimBPPtrs[i] = pEmitterBP;
+      pEmitterBP->m_hasFlatFxInfo = false;
+      pEmitterBP->m_hasHeatHazeFxInfo = false;
 
       ReadLine(fileId, lineBuff, FX_LINE_LENGTH);
       m_fxPrimBPPtrs[i]->Load(fileId, version, textureInfo[i]);
 
-      ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])->m_hasFlatFxInfo =
-          ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])
-              ->IsFxInfoPresent(FX_INFO_FLAT_DATA);
-      ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])->m_hasHeatHazeFxInfo =
-          ((FxEmitterBP_c *)m_fxPrimBPPtrs[i])
-              ->IsFxInfoPresent(FX_INFO_HEATHAZE_DATA);
+      pEmitterBP->m_hasFlatFxInfo =
+          pEmitterBP->IsFxInfoPresent(FX_INFO_FLAT_DATA);
+      pEmitterBP->m_hasHeatHazeFxInfo =
+          pEmitterBP->IsFxInfoPresent(FX_INFO_HEATHAZE_DATA);
     }
   }
 
@@ -168,8 +167,8 @@ void FxInfoManager_c::Load(s_native fileId, int32 version) {
   m_movementOffset = -1;
   m_renderOffset = -1;
 
-  m_fxInfoPtrs = (FxInfo_c **)g_fxMan.m_fxMemPool.GetMem(
-      m_numFxInfos * sizeof(FxInfo_c *), FX_MEM_ALIGN);
+  m_fxInfoPtrs =
+      g_fxMan.m_fxMemPool.GetMemArray<FxInfo_c *>(m_numFxInfos, FX_MEM_ALIGN);
 
   for (i = 0; i < m_numFxInfos; i++) {
     int32 timeMode = 1;
@@ -463,11 +462,9 @@ void FxInterpInfoFloat_c::Load(s_native fileId) {
     m_numKeys = intVar;
 
     if (i == 0)
-      m_times =
-          (uint16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(uint16), 2);
+      m_times = g_fxMan.m_fxMemPool.GetMemArray<uint16>(m_numKeys, 2);
 
-    m_keys[i] = (float *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(float),
-                                                    FX_MEM_ALIGN);
+    m_keys[i] = g_fxMan.m_fxMemPool.GetMemArray<float>(m_numKeys, FX_MEM_ALIGN);
 
     for (int32 j = 0; j < m_numKeys; j++) {
       ReadLine(fileId, lineBuff, FX_LINE_LENGTH);
@@ -505,11 +502,9 @@ void FxInterpInfoU255_c::Load(s_native fileId) {
     m_numKeys = intVar;
 
     if (i == 0)
-      m_times =
-          (uint16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(uint16), 2);
+      m_times = g_fxMan.m_fxMemPool.GetMemArray<uint16>(m_numKeys, 2);
 
-    m_keys[i] =
-        (uint16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(uint16), 2);
+    m_keys[i] = g_fxMan.m_fxMemPool.GetMemArray<uint16>(m_numKeys, 2);
 
     for (int32 j = 0; j < m_numKeys; j++) {
       ReadLine(fileId, lineBuff, FX_LINE_LENGTH);
@@ -548,11 +543,9 @@ void FxInterpInfo32_c::Load(s_native fileId) {
     m_numKeys = intVar;
 
     if (i == 0)
-      m_times =
-          (uint16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(uint16), 2);
+      m_times = g_fxMan.m_fxMemPool.GetMemArray<uint16>(m_numKeys, 2);
 
-    m_keys[i] =
-        (int16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(int16), 2);
+    m_keys[i] = g_fxMan.m_fxMemPool.GetMemArray<int16>(m_numKeys, 2);
 
     for (int32 j = 0; j < m_numKeys; j++) {
       ReadLine(fileId, lineBuff, FX_LINE_LENGTH);
@@ -591,11 +584,9 @@ void FxInterpInfo255_c::Load(s_native fileId) {
     m_numKeys = intVar;
 
     if (i == 0)
-      m_times =
-          (uint16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(uint16), 2);
+      m_times = g_fxMan.m_fxMemPool.GetMemArray<uint16>(m_numKeys, 2);
 
-    m_keys[i] =
-        (int16 *)g_fxMan.m_fxMemPool.GetMem(m_numKeys * sizeof(int16), 2);
+    m_keys[i] = g_fxMan.m_fxMemPool.GetMemArray<int16>(m_numKeys, 2);
 
     for (int32 j = 0; j < m_numKeys; j++) {
       ReadLine(fileId, lineBuff, FX_LINE_LENGTH);
@@ -656,8 +647,8 @@ bool8 FxPrimBP_c::Load(s_native fileId, int32 version,
       matTemp[9] == 0.0f && matTemp[10] == 0.0f && matTemp[11] == 0.0f) {
     m_matVals_i16 = nullptr;
   } else {
-    m_matVals_i16 = (int16 *)g_fxMan.m_fxMemPool.GetMem(
-        FX_NUM_MATRIX_VALUES * sizeof(int16), 2);
+    m_matVals_i16 =
+        g_fxMan.m_fxMemPool.GetMemArray<int16>(FX_NUM_MATRIX_VALUES, 2);
 
     for (int32 i = 0; i < FX_NUM_MATRIX_VALUES; i++)
       m_matVals_i16[i] = matTemp[i] * FX_MATRIX_SCALE;

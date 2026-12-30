@@ -364,7 +364,7 @@ void CClothes::ConstructPedModel(uint32 modelId, CPedClothesDesc &clothesDesc,
   CTimer::Suspend();
 
   CPedModelInfo *pPedModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(modelId);
+      AsPedModelInfo(CModelInfo::GetModelInfo(modelId));
   CClumpModelInfo *pBonesModelInfo = pPedModelInfo;
   RpClump *pBonesClump = pBonesModelInfo->GetClump();
   RwTexDictionary *pTxd =
@@ -395,7 +395,7 @@ void CClothes::RebuildCutscenePlayer(CPlayerPed *pPlayer, int32 modelId) {
 
 void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay) {
   CAnimBlendAssociation *pAnims =
-      RpAnimBlendClumpExtractAssociations((RpClump *)pPlayer->GetRwObject());
+      RpAnimBlendClumpExtractAssociations(pPlayer->GetRwClump());
 
   CTask *pTask = pPlayer->GetPedIntelligence()->GetTaskSecondaryIK();
   if (pTask)
@@ -411,7 +411,7 @@ void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay) {
   // matrices of the frame before, so the old clump's last ones are kept for the
   // new one: the same skeleton, in the same place
   RpHAnimHierarchy *pOldHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)pPlayer->GetRwObject());
+      GetAnimHierarchyFromSkinClump(pPlayer->GetRwClump());
   int32 numLastMatrices = pOldHierarchy ? pOldHierarchy->numNodes : 0;
   RwMatrix *pLastMatrices = nullptr;
   if (numLastMatrices > 0) {
@@ -434,12 +434,12 @@ void CClothes::RebuildPlayer(CPlayerPed *pPlayer, bool bForReplay) {
                     *pPlayer->GetPlayerData()->m_pClothes, &gOldClothesState,
                     false);
   pPlayer->Dress();
-  RpAnimBlendClumpGiveAssociations((RpClump *)pPlayer->GetRwObject(), pAnims);
+  RpAnimBlendClumpGiveAssociations(pPlayer->GetRwClump(), pAnims);
   gOldClothesState = *pPlayer->GetPlayerData()->m_pClothes;
 
   if (pLastMatrices) {
     RpHAnimHierarchy *pNewHierarchy =
-        GetAnimHierarchyFromSkinClump((RpClump *)pPlayer->GetRwObject());
+        GetAnimHierarchyFromSkinClump(pPlayer->GetRwClump());
     if (pNewHierarchy && pNewHierarchy->numNodes == numLastMatrices)
       memcpy(RpHAnimHierarchyGetMatrixArray(pNewHierarchy), pLastMatrices,
              numLastMatrices * sizeof(RwMatrix));
