@@ -30,26 +30,26 @@
 #include "../../../port/linux/platform/renderer_stats.h"
 #include "../Buildings/Building.h" // the pools' types, for their sizes
 #include "../Collision/ColModel.h"
+#include "../Effects/fxManager.h"
+#include "../FrontEnd/Frontend.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/copped.h"
-#include "../Effects/fxManager.h"
-#include "../FrontEnd/Frontend.h"
-#include "../RwStuff/VisibilityPlugins.h"
 #include "../Renderer/Coronas.h"
 #include "../Renderer/ShadowMap.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
+#include "../RwStuff/VisibilityPlugins.h"
 #include "../Text/text.h"
 #include "../Weapons/explosion.h"
 #include "../skeleton/skeleton.h"
 #include "Dummy.h"
 #include "EntryInfoNode.h"
 #include "Fire.h"
-#include "PtrList.h"
 #include "Pools.h"
+#include "PtrList.h"
 #include "Renderer.h"
 #include "UserSettings.h"
 #include "controllerconfig.h"
@@ -246,18 +246,18 @@ void CountRows() {
 void ReadMemory() {
 #if defined(_WIN32)
   PROCESS_MEMORY_COUNTERS counters;
-  if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters,
-                              sizeof(counters)))
+  if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
     ResidentMB = (double)counters.WorkingSetSize / 1048576.0;
-  if (sizeof(void *) == 4) {
-    MEMORYSTATUSEX status;
-    status.dwLength = sizeof(status);
-    if (GlobalMemoryStatusEx(&status)) {
-      AddressSizeMB = (double)status.ullTotalVirtual / 1048576.0;
-      AddressUsedMB =
-          (double)(status.ullTotalVirtual - status.ullAvailVirtual) / 1048576.0;
-    }
+#if defined(_M_IX86)
+  // the 32-bit exe's address space
+  MEMORYSTATUSEX status;
+  status.dwLength = sizeof(status);
+  if (GlobalMemoryStatusEx(&status)) {
+    AddressSizeMB = (double)status.ullTotalVirtual / 1048576.0;
+    AddressUsedMB =
+        (double)(status.ullTotalVirtual - status.ullAvailVirtual) / 1048576.0;
   }
+#endif
 #elif defined(__APPLE__)
   mach_task_basic_info_data_t info;
   mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
@@ -272,10 +272,12 @@ void ReadMemory() {
     if (fscanf(statm, "%lu %lu", &size, &resident) == 2) {
       const double page = (double)sysconf(_SC_PAGESIZE) / 1048576.0;
       ResidentMB = resident * page;
-      if (sizeof(void *) == 4) {
-        AddressUsedMB = size * page;
-        AddressSizeMB = 4096.0; // a 32-bit process on a 64-bit kernel
-      }
+#if defined(__i386__)
+      AddressUsedMB = size * page;
+      AddressSizeMB = 4096.0; // a 32-bit process on a 64-bit kernel
+#else
+      (void)size;
+#endif
     }
     fclose(statm);
   }
@@ -299,9 +301,8 @@ void MakeFigures(unsigned long long now) {
   for (int32 i = 0; i < SLOWEST_WINDOWS; i++)
     if (SlowestOfWindow[i] > f.slowestMs)
       f.slowestMs = SlowestOfWindow[i];
-  f.mainMs = Current.mainFrames
-                 ? (float)(Current.mainMs / Current.mainFrames)
-                 : -1.0f;
+  f.mainMs =
+      Current.mainFrames ? (float)(Current.mainMs / Current.mainFrames) : -1.0f;
   if (stats.hasRenderThread) {
     const double asleep = Since(stats.renderIdleNs, before.renderIdleNs) / 1e6 +
                           Since(stats.renderSwapNs, before.renderSwapNs) / 1e6;
@@ -319,10 +320,9 @@ void MakeFigures(unsigned long long now) {
   f.casters = (float)CShadowMap::GetNumCasters();
   f.shadowCpuMs =
       CShadowMap::IsOn() ? (float)(Current.shadowCpuMs / frames) : -1.0f;
-  f.shadowGpuMs =
-      CShadowMap::IsOn() && stats.gpuShadowFrames
-          ? (float)(stats.gpuShadowNs / 1e6)
-          : -1.0f;
+  f.shadowGpuMs = CShadowMap::IsOn() && stats.gpuShadowFrames
+                      ? (float)(stats.gpuShadowNs / 1e6)
+                      : -1.0f;
   if (stats.hasPipelines) {
     const unsigned long long lookups =
         Since(stats.pipelineLookups, before.pipelineLookups);
@@ -354,6 +354,8 @@ void StartWindow(unsigned long long now) {
 // the text's scale, and the graph's height and its top (50 ms)
 const float MARGIN = 8.0f;
 const float COLUMN_WIDTH = 152.0f;
+const float POOLS_WIDTH = 190.0f; // the second column's
+const float NUMBER_WIDTH = 34.0f; // its numbers' columns
 const float COLUMN_GAP = 6.0f;
 const float PADDING = 3.0f;
 const float LINE_HEIGHT = 7.0f;
@@ -517,8 +519,8 @@ void DrawGraph(float left, float right, float top) {
 void DrawPools(Column &c) {
   Heading(c, "POV_POL");
   // the columns' headings: used, peak, size
-  const float peakX = c.right - SCALE_HUD_X(28.0f);
-  const float usedX = c.right - SCALE_HUD_X(56.0f);
+  const float peakX = c.right - SCALE_HUD_X(NUMBER_WIDTH);
+  const float usedX = c.right - SCALE_HUD_X(2.0f * NUMBER_WIDTH);
   Print(usedX, c.y, TheText.Get("POV_USE"), LABEL, true);
   Print(peakX, c.y, TheText.Get("POV_PEA"), LABEL, true);
   Print(c.right, c.y, TheText.Get("POV_MAX"), LABEL, true);
@@ -526,13 +528,12 @@ void DrawPools(Column &c) {
   for (int32 i = 0; i < NUM_ROWS; i++) {
     const Use &row = Rows[i];
     // yellow from 80% of the size, red from 95% (or full)
-    const CRGBA &colour = row.size && row.peak * 100 >= row.size * 95 ? FULL
-                          : row.size && row.peak * 100 >= row.size * 80
-                              ? WARN
-                              : VALUE;
-    const CRGBA &now = row.size && row.used * 100 >= row.size * 95 ? FULL
+    const CRGBA &colour = row.size && row.peak * 100 >= row.size * 95   ? FULL
+                          : row.size && row.peak * 100 >= row.size * 80 ? WARN
+                                                                        : VALUE;
+    const CRGBA &now = row.size && row.used * 100 >= row.size * 95   ? FULL
                        : row.size && row.used * 100 >= row.size * 80 ? WARN
-                                                                      : VALUE;
+                                                                     : VALUE;
     Print(c.left, c.y, TheText.Get(RowLabels[i]), LABEL, false);
     char text[32];
     snprintf(text, sizeof(text), "%d", (int)row.used);
@@ -599,10 +600,13 @@ void DrawMain(Column &c, bool detailed) {
   if (f.shadowCpuMs >= 0.0f) {
     Count(text, sizeof(text), f.casters);
     Row(c, "POV_SHC", nullptr, text);
-    char cpu[24], gpu[24];
-    Ms(cpu, sizeof(cpu), f.shadowCpuMs);
-    Ms(gpu, sizeof(gpu), f.shadowGpuMs);
-    snprintf(text, sizeof(text), "CPU %s, GPU %s", cpu, gpu);
+    // the main thread's time and the GPU's: "4.8 / 1.2 ms"
+    char gpu[24];
+    if (f.shadowGpuMs < 0.0f)
+      snprintf(gpu, sizeof(gpu), "-");
+    else
+      snprintf(gpu, sizeof(gpu), "%.1f", f.shadowGpuMs);
+    snprintf(text, sizeof(text), "%.1f / %s ms", f.shadowCpuMs, gpu);
     Row(c, "POV_SHT", nullptr, text);
   } else
     Row(c, "POV_SHC", nullptr, "-");
@@ -670,8 +674,7 @@ void CPerfOverlay::LoadBinding() {
   }
   unsigned initiator[USER_SETTINGS_NUM_WAYS], order[USER_SETTINGS_NUM_WAYS];
   if (!ParseBindings(text.c_str(), initiator, order, &error)) {
-    fprintf(stderr,
-            "sa.ini: [Bindings] PERF_OVERLAY=%s: %s; F9 is used\n",
+    fprintf(stderr, "sa.ini: [Bindings] PERF_OVERLAY=%s: %s; F9 is used\n",
             text.c_str(), error.c_str());
     return;
   }
@@ -683,12 +686,11 @@ void CPerfOverlay::LoadBinding() {
 }
 
 void CPerfOverlay::WriteBinding() {
-  unsigned initiator[USER_SETTINGS_NUM_WAYS] = {
-      BindingKeys[0], BindingKeys[1], 0, 0};
-  unsigned order[USER_SETTINGS_NUM_WAYS] = {BindingOrder[0], BindingOrder[1],
-                                            0, 0};
-  UserSettingsSet("Bindings", "PERF_OVERLAY",
-                  FormatBindings(initiator, order));
+  unsigned initiator[USER_SETTINGS_NUM_WAYS] = {BindingKeys[0], BindingKeys[1],
+                                                0, 0};
+  unsigned order[USER_SETTINGS_NUM_WAYS] = {BindingOrder[0], BindingOrder[1], 0,
+                                            0};
+  UserSettingsSet("Bindings", "PERF_OVERLAY", FormatBindings(initiator, order));
 }
 
 void CPerfOverlay::BeginFrame() {
@@ -803,8 +805,8 @@ void CPerfOverlay::Draw() {
   Column main;
   main.right = HUD_RIGHT_X(MARGIN) - padding;
   main.left = HUD_RIGHT_X(MARGIN + COLUMN_WIDTH) + padding;
-  const int32 lines =
-      (detailed ? DETAILED_LINES : SIMPLE_LINES) - (AddressSizeMB > 0.0 ? 0 : 1);
+  const int32 lines = (detailed ? DETAILED_LINES : SIMPLE_LINES) -
+                      (AddressSizeMB > 0.0 ? 0 : 1);
   const float mainHeight =
       LinesHeight(lines, detailed ? 3 : 0) + SCALE_HUD_Y(GRAPH_HEIGHT + 2.0f);
   const float mainTop = middle - mainHeight / 2;
@@ -819,9 +821,9 @@ void CPerfOverlay::Draw() {
   if (detailed) {
     const float edge = MARGIN + COLUMN_WIDTH + COLUMN_GAP;
     pools.right = HUD_RIGHT_X(edge) - padding;
-    pools.left = HUD_RIGHT_X(edge + COLUMN_WIDTH) + padding;
+    pools.left = HUD_RIGHT_X(edge + POOLS_WIDTH) + padding;
     pools.y = poolsTop + SCALE_HUD_Y(PADDING);
-    AddQuad(HUD_RIGHT_X(edge + COLUMN_WIDTH), poolsTop, HUD_RIGHT_X(edge),
+    AddQuad(HUD_RIGHT_X(edge + POOLS_WIDTH), poolsTop, HUD_RIGHT_X(edge),
             poolsTop + poolsHeight, BACKGROUND);
   }
 
