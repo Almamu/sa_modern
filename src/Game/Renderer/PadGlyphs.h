@@ -85,7 +85,7 @@ public:
   // The glyph token for a joypad button (1 to 16, as the bindings count them)
   // of the first pad, while it's a game controller and whatever was used last:
   // Controller Setup's joypad column. False when there's none
-  static bool GetJoyButtonToken(Int32 JoyButton, char *pToken);
+  static bool GetJoyButtonToken(int32 JoyButton, char *pToken);
 
   // A glyph's width at a text's ScaleY: square on the screen, as high as PC's
   // PS2 symbols (CFont's BUTTON_SPRITE_TOP to _BOTTOM). Widescreen's centred 2D
@@ -105,15 +105,15 @@ public:
   // The PlayStation 2 menu style's Controller page's picture (#5680): a pad of
   // the family last used (else the first pad's, else a generic one) drawn in
   // RECT, with callouts to its texts. False when padbtns.txd has no diagrams
-  static bool DrawDiagram(const CRect &Rect, UInt8 Alpha);
+  static bool DrawDiagram(const CRect &Rect, uint8 Alpha);
   // The joypad button (1 to 16, as the bindings count them) the first pad has
   // at a glyph's button, or NO_JOYBUTTONS; with no game controller, the one a
   // game controller has there (the PS2 style's Controller page, #5680)
-  static Int32 JoyButtonOfGlyph(Int32 Glyph);
-  static void GetGlyphToken(Int32 Glyph, char *pToken);
+  static int32 JoyButtonOfGlyph(int32 Glyph);
+  static void GetGlyphToken(int32 Glyph, char *pToken);
   // the glyph of a glyph token's middle character, or -1 when it isn't one
-  static Int32 GlyphOfToken(UInt8 Character);
+  static int32 GlyphOfToken(uint8 Character);
   // a glyph drawn in RECT, at that alpha, from the family last used
   // (CFont::PrintChar)
-  static void Draw(Int32 Glyph, const CRect &Rect, UInt8 Alpha);
+  static void Draw(int32 Glyph, const CRect &Rect, uint8 Alpha);
 };

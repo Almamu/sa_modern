@@ -26,10 +26,10 @@
 #define CONTROL_METHOD_HOLD_MS 500
 
 struct CPlayerPadSettings {
-  bool8 InvertLeftX, InvertLeftY, InvertRightX, InvertRightY;
-  bool8 InvertLeftAxis, InvertRightAxis;
-  bool8 Vibration;
-  Int32 StickSensitivity;
+  bool InvertLeftX, InvertLeftY, InvertRightX, InvertRightY;
+  bool InvertLeftAxis, InvertRightAxis;
+  bool Vibration;
+  int32 StickSensitivity;
 };
 
 class CPlayerPads {
@@ -37,7 +37,7 @@ public:
   // the second player's settings, and the first player's Stick Sensitivity
   // (the rest of the first player's are PC's own)
   static CPlayerPadSettings PlayerTwo;
-  static Int32 PlayerOneStickSensitivity;
+  static int32 PlayerOneStickSensitivity;
   // the second player's bindings, a whole table as ControlsManager's, of which
   // only the joypad column is used (the keys' and the mouse's are always
   // empty)
@@ -56,17 +56,17 @@ public:
   // change them, and back when the first is chosen again, the menu leaves
   // Controller Setup's pages or closes. The keyboard's and the mouse's
   // bindings are put away meanwhile, and the joypad is the control method
-  static void ShowInMenu(Int32 Player);
-  static Int32 MenuPlayer() { return ms_MenuPlayer; }
+  static void ShowInMenu(int32 Player);
+  static int32 MenuPlayer() { return ms_MenuPlayer; }
   // whether the menu's screen is one of Controller Setup's, where its player
   // stays chosen (CMenuManager::Process lets it go elsewhere)
-  static bool IsControllerScreen(Int32 Screen);
+  static bool IsControllerScreen(int32 Screen);
   // the defaults of the player shown (Controller Setup's Restore Defaults)
   static void SetDefaultsOfMenuPlayer();
 
   // A pad's Stick Sensitivity (CPad 0 the first player's, 1 the second's)
   // applied to its right stick, before CPad::Update takes the state
-  static void ScaleRightStick(Int32 PadNum, CControllerState &State);
+  static void ScaleRightStick(int32 PadNum, CControllerState &State);
   // the second player's bindings swapped with ControlsManager's (twice puts
   // them back): his pad's buttons are mapped with his own
   static void SwapBindings();
@@ -87,5 +87,5 @@ public:
   static bool ms_bPromptsForPlayerTwo;
 
 private:
-  static Int32 ms_MenuPlayer;
+  static int32 ms_MenuPlayer;
 };

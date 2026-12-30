@@ -237,10 +237,10 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   uint8 *pSave = new uint8[size > 0 ? size : 1];
   int32 got = size > 0 ? (int32)fread(pSave, 1, size, file) : 0;
   fclose(file);
-  UInt32 sum = 0;
+  uint32 sum = 0;
   for (int32 i = 0; i < size - SAVE_CHECKSUM_SIZE; i++)
     sum += pSave[i];
-  UInt32 stored = 0;
+  uint32 stored = 0;
   if (size >= SAVE_CHECKSUM_SIZE)
     memcpy(&stored, &pSave[size - SAVE_CHECKSUM_SIZE], sizeof(stored));
   int32 starts[BLOCK_NUMBLOCKS + 1];
@@ -274,14 +274,14 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
     LoadOrSaveBlock(block, true);
     ms_bLoading = false;
     bool readFailed = ms_bFailed;
-    UInt32 read = ms_WorkBufferPos;
+    uint32 read = ms_WorkBufferPos;
     delete[] ms_WorkBuffer;
     ms_WorkBuffer = nullptr;
     // the last block is followed by the padding to the file's size, not by a
     // tag: whatever GenericSave's work buffer held (PC's save loop), which
     // nothing reads
-    bool whole = read == (UInt32)length ||
-                 (block == BLOCK_NUMBLOCKS - 1 && read <= (UInt32)length);
+    bool whole = read == (uint32)length ||
+                 (block == BLOCK_NUMBLOCKS - 1 && read <= (uint32)length);
 
     // written again by its Save, as GenericSave writes it
     snprintf(path, sizeof(path), "%s/block-%02d.bin", pOutFolder, block);
@@ -296,7 +296,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
       SaveWorkBuffer(false);
     }
     bool writeFailed = ms_FileHandle == 0 || ms_bFailed;
-    UInt32 written = ms_FilePos;
+    uint32 written = ms_FilePos;
     CloseFile();
 
     fprintf(report, "read %u%s%s, written %u%s\n", read,
