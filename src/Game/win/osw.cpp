@@ -1014,84 +1014,6 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
   return TRUE;
 }
 
-// Ours (#6143, skeleton/platform.h): PC's threads and critical sections,
-// the same calls
-namespace {
-// what a thread starts with, freed by the thread as it starts: the handle
-// (PsThread) may be closed before then
-struct PsThreadStart {
-  PsThreadFunction function;
-  void *data;
-};
-
-DWORD WINAPI PsThreadMain(LPVOID parameter) {
-  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
-  delete static_cast<PsThreadStart *>(parameter);
-  return start.function(start.data);
-}
-} // namespace
-
-PsThread *psThreadCreate(PsThreadFunction function, void *data,
-                         RwBool suspended) {
-  PsThreadStart *start = new PsThreadStart{function, data};
-  DWORD id;
-  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
-                               suspended ? CREATE_SUSPENDED : 0, &id);
-  if (thread == nullptr) {
-    delete start;
-    return nullptr;
-  }
-  return reinterpret_cast<PsThread *>(thread);
-}
-
-void psThreadResume(PsThread *thread) {
-  ResumeThread(reinterpret_cast<HANDLE>(thread));
-}
-
-void psThreadSuspend(PsThread *thread) {
-  SuspendThread(reinterpret_cast<HANDLE>(thread));
-}
-
-RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
-  if (thread == nullptr)
-    return TRUE;
-  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
-                             milliseconds == PS_THREAD_WAIT_FOREVER
-                                 ? INFINITE
-                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
-}
-
-RwBool psThreadTerminate(PsThread *thread) {
-  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
-}
-
-void psThreadClose(PsThread *thread) {
-  CloseHandle(reinterpret_cast<HANDLE>(thread));
-}
-
-void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
-
-PsMutex *psMutexCreate() {
-  CRITICAL_SECTION *section = new CRITICAL_SECTION;
-  InitializeCriticalSection(section);
-  return reinterpret_cast<PsMutex *>(section);
-}
-
-void psMutexLock(PsMutex *mutex) {
-  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-}
-
-void psMutexUnlock(PsMutex *mutex) {
-  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-}
-
-void psMutexDestroy(PsMutex *mutex) {
-  if (mutex == nullptr)
-    return;
-  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
-}
-
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
   OutputDebugStringA("\n");
@@ -1325,6 +1247,84 @@ RwBool checkDirectSound() {
   sound->Release();
 
   return result;
+}
+
+// Ours (#6143, skeleton/platform.h): PC's threads and critical sections,
+// the same calls
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
 }
 
 void psTerminate() {}
