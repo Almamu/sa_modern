@@ -354,10 +354,10 @@ Particle_c *FxManager_c::GetParticle(int8 primType) {
 // New (#6063): another FX_NUM_EMITTER_PARTICLES particles, the first block
 // m_emitterParticles, from the effects' memory pool as PC's were; false at
 // FX_MAX_EMITTER_PARTICLES, said once in the log
-bool8 FxManager_c::AddEmitterParticles() {
+bool FxManager_c::AddEmitterParticles() {
   if (m_nNumEmitterParticles + FX_NUM_EMITTER_PARTICLES >
       FX_MAX_EMITTER_PARTICLES) {
-    static bool8 bSaid = false;
+    static bool bSaid = false;
     if (!bSaid) {
       PortLogWarn("effects: all %d particles are in use; no more are made\n",
                   m_nNumEmitterParticles);

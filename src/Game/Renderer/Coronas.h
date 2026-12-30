@@ -45,7 +45,7 @@ public:
   UInt8 bHasValidHeightAboveGround : 1;
   UInt8 WhiteCore : 1;
   UInt8 bIsAttachedToEntity : 1;
-  UInt8 FogDims : 1; // new (#5777): a map light's, dimmed by the fog when its
+  uint8 FogDims : 1; // new (#5777): a map light's, dimmed by the fog when its
                      // range is past PC's (Render)
   CEntity *pEntityAttachedTo; // 0x38
   void Update();
@@ -223,6 +223,13 @@ public:
   static void DoSunAndMoon();
   // libGTASA's DWARF declares this (Coronas.h:142); no libGTASA unit defines it
   static Int32 NumFreeCoronas();
+
+private:
+  // sa_modern's, not PC's (Coronas.cpp): the sun's reflection's fog
+  static float SunReflectionFogLeft(float x, float y, float z);
+  static void SetSunReflectionVertex(RwIm3DVertex *pVertex, float x, float y,
+                                     float z, uint8 Red, uint8 Green,
+                                     uint8 Blue);
 };
 
 // defined in Coronas.cpp

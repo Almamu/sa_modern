@@ -1563,8 +1563,8 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode) {
           // A fix of PC's own frame-rate dependence (#4956): a burning heli's
           // or plane's smoke, one particle every other frame in PC, every other
           // 25 fps frame of the game clock here (fx.h)
-          if (FxParticlesThisFrame(BURNING_SMOKE_PUFFS_PER_FRAME, RandomSeed) >
-                  0 &&
+          if (Fx_c::FxParticlesThisFrame(BURNING_SMOKE_PUFFS_PER_FRAME,
+                                         RandomSeed) > 0 &&
               (FX_FRAME_COUNTER % 2) == 0) {
             CVector pos = GetPosition();
             CVector vel;

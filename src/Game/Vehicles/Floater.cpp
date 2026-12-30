@@ -540,7 +540,8 @@ void cBuoyancy::AddSplashParticles(CPhysical *pPhysical, CVector pos1,
     // through the water, so many a 25 fps frame here, shared out by the game
     // clock; and the wading wake below, one a frame in PC, as many a second as
     // at 25 fps
-    numParticles = FxParticlesThisFrame(numParticles, pPhysical->RandomSeed);
+    numParticles =
+        Fx_c::FxParticlesThisFrame(numParticles, pPhysical->RandomSeed);
 
     CVector vel;
     const float constA = 120.0f;
@@ -589,8 +590,8 @@ void cBuoyancy::AddSplashParticles(CPhysical *pPhysical, CVector pos1,
           pos.z += 0.5f;
         }
 
-        for (int32 wakes = FxParticlesThisFrame(WADE_WAKES_PER_FRAME,
-                                                pPhysical->RandomSeed);
+        for (int32 wakes = Fx_c::FxParticlesThisFrame(WADE_WAKES_PER_FRAME,
+                                                      pPhysical->RandomSeed);
              wakes > 0; wakes--)
           g_fx.m_fxSysWake->AddParticle(&pos, &velWake, 0.0f, &fxMultsWake,
                                         angle, FX_LIGHT_MULT_FULL,

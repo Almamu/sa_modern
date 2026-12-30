@@ -278,8 +278,8 @@ void CPlane::ProcessControl() {
     FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, 0.1f);
     // A fix of PC's own frame-rate dependence (#4956): a burning plane's smoke
     // trail, two particles a frame in PC, comes as often as at 25 fps (fx.h)
-    for (int32 puffs =
-             FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed);
+    for (int32 puffs = Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME,
+                                                  RandomSeed);
          puffs > 0; puffs--) {
       g_fx.m_fxSysSmokeHuge->AddParticle(pFirePos, &vel, 0.0f, &fxMults,
                                          FX_NO_ZROT, FX_LIGHT_MULT_FULL,
@@ -684,7 +684,8 @@ void CPlane::ProcessFlyingCarStuff() {
       // smoke, one particle a frame in PC (or one frame in eight, slow), as
       // often as at 25 fps
       if (fDamageRatio > 0.0f && !m_nVehicleFlags.bIsDrowning &&
-          FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0 &&
+          Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) >
+              0 &&
           (fDamageControlSpeed > 0.3f ||
            (CGeneral::GetRandomNumber() & 7) == 0)) {
         CVector camToVeh = GetPosition() - TheCamera.GetPosition();
@@ -1526,7 +1527,7 @@ void CPlane::PreRender() {
   // and the stunt plane's smoke, one particle a frame in PC, as often as at 25
   // fps
   if (m_fxActive &&
-      FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0) {
+      Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0) {
     if (GetModelIndex() == MODEL_CROPDUST) {
       FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.4f, 1.0f, 1.0f, 0.2f);
       CVector cropSprayOffset(0.0f, -0.5f, -0.5f);

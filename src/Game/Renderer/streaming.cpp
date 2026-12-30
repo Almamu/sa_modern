@@ -205,7 +205,7 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 // conversion fails, so nothing changes. Real names unknown
 #define STREAMING_MAX_LOAD_FAILURES 5 // real name unknown
 #define STREAMING_GIVEN_UP 0xff       // real name unknown
-static uint8 gLoadFailures[NUM_RESOURCE_IDS];
+uint8 CStreaming::ms_anLoadFailures[NUM_RESOURCE_IDS];
 
 RwStream *CStreaming::OpenResourceStream(int32 index) {
   CStreamingInfo &info = ms_aInfoForModel[index];
@@ -296,17 +296,17 @@ void CStreaming::LoadStandIn(int32 index) {
 }
 
 bool CStreaming::IsModelGivenUp(int32 index) {
-  return gLoadFailures[index] == STREAMING_GIVEN_UP;
+  return ms_anLoadFailures[index] == STREAMING_GIVEN_UP;
 }
 
 void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   char file[160];
 
-  if (gLoadFailures[index] == STREAMING_GIVEN_UP)
+  if (ms_anLoadFailures[index] == STREAMING_GIVEN_UP)
     return;
   DescribeFile(index, file, sizeof(file));
   PortLogWarn("streaming: gave up on %s: %s\n", file, pWhy);
-  gLoadFailures[index] = STREAMING_GIVEN_UP;
+  ms_anLoadFailures[index] = STREAMING_GIVEN_UP;
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
     RemoveModel(index);
 
@@ -348,14 +348,16 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   }
 }
 
-void CStreaming::ClearLoadFailures(int32 index) { gLoadFailures[index] = 0; }
+void CStreaming::ClearLoadFailures(int32 index) {
+  ms_anLoadFailures[index] = 0;
+}
 
 // For a conversion that failed: true if the file may be requested again (as PC
 // always did), false once it's given up
 bool CStreaming::RequestAgainAfterFailure(int32 index) {
-  if (gLoadFailures[index] != STREAMING_GIVEN_UP) {
-    ++gLoadFailures[index];
-    if (gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
+  if (ms_anLoadFailures[index] != STREAMING_GIVEN_UP) {
+    ++ms_anLoadFailures[index];
+    if (ms_anLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
       return true;
   }
   GiveUpOnModel(index, "its data didn't load (a corrupt or truncated entry?)");
@@ -978,7 +980,7 @@ bool CStreaming::IsObjectInCdImage(int32 index) {
 void CStreaming::RequestModel(int32 index, int32 flags) {
   // Fix (#5711, #5712): a file the streaming gave up on isn't requested again
   // (Load failures, above); its stand-in, if it has one, is loaded instead
-  if (gLoadFailures[index] == STREAMING_GIVEN_UP) {
+  if (ms_anLoadFailures[index] == STREAMING_GIVEN_UP) {
     if (HasStandIn(index))
       LoadStandIn(index);
     return;

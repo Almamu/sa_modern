@@ -65,8 +65,6 @@ extern "C" UInt16 foreign_table[128] = {
 static char fontBuffer[FONT_BUFFER_SIZE];
 static char *pFontBufferPosn;
 
-static int32 ScriptFace(int32 Style);
-
 void AsciiToGxtChar(const Char *aStr, char *pOutput) {
   while (*aStr)
     *pOutput++ = *aStr++;
@@ -149,7 +147,7 @@ void MakeLowerCase(char *pString) {
 
 // A glyph's width at a ScaleX of 1: fonts.dat's for a cell, the base font's
 // advance (fitted to fonts.dat's widths) for a character no cell has (#5865)
-static float GlyphWidth(const CFontSize &size, int32 face, bool8 proportional,
+float CFont::GlyphWidth(const CFontSize &size, int32 face, bool proportional,
                         uint32 Glyph) {
   if (!proportional)
     return size.NonProportionalWidth;
@@ -172,7 +170,7 @@ float CFont::GetRenderedCharacterWidth(uint32 Glyph) {
 // measures use. PC read it at the frame's counter, past the list once it was
 // full (#6141); the frame's last line is read then. Not a function of PC's:
 // real name unknown, named from its use in GetCharacterSizeFromScript
-static const intro_text_line &ScriptTextLineThisFrame() {
+const intro_text_line &CFont::ScriptTextLineThisFrame() {
   if (const intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
     return *pLine;
   return CTheScripts::IntroTextLines[NUM_INTRO_TEXT_LINES - 1];
@@ -308,7 +306,7 @@ void CFont::InitPerFrame() {
 
 // a glyph's atlas key: PC drew a sub-font's replacement space (cell 208) from
 // the texture's cell 0 (#5865: HEADING's '!' is font1's cell 0)
-static uint32 TracedKey(uint32 Glyph, uint8 ExtraFont) {
+uint32 CFont::TracedKey(uint32 Glyph, uint8 ExtraFont) {
   if (ExtraFont && Glyph == FONT_REPLACEMENT_SPACE_CHAR)
     return 0;
   return Glyph;
@@ -317,9 +315,9 @@ static uint32 TracedKey(uint32 Glyph, uint8 ExtraFont) {
 // PC's PrintChar's drawing of a cell from fonts.txd's texture, stretched: what
 // draws the cells when the tracer can't read fonts.txd (a mod's texture in a
 // format it hasn't), with the texture bound (#5865)
-static void PrintCharFromTexture(float x, float y, uint8 Character) {
+void CFont::PrintCharFromTexture(float x, float y, uint8 Character) {
   CFontRenderState &RenderState = CFont::RenderState;
-  bool8 CharacterIsSpace;
+  bool CharacterIsSpace;
   float Texx, Texy;
   float Width;
 
@@ -395,13 +393,13 @@ static void PrintCharFromTexture(float x, float y, uint8 Character) {
 // FONT_BOUND_TEXTURE: the style's fonts.txd texture (#5865)
 #define FONT_BOUND_NONE -1
 #define FONT_BOUND_TEXTURE -2
-static int32 BoundPage = FONT_BOUND_NONE;
+int32 CFont::ms_nBoundPage = FONT_BOUND_NONE;
 
 // the edge's outline the string being queued is (RenderString), in HUD units
-static float EdgeOutline;
+float CFont::ms_fEdgeOutline;
 
 // an outline's size on the screen, in pixels across and down
-static void OutlinePixels(const CFontRenderState &State, float &x, float &y) {
+void CFont::OutlinePixels(const CFontRenderState &State, float &x, float &y) {
   x = State.Outline > 0.0f
           ? SCALE_HUD_X(State.Outline) * CSprite2d::ms_fScreenXScale
           : 0.0f;
@@ -411,11 +409,11 @@ static void OutlinePixels(const CFontRenderState &State, float &x, float &y) {
 }
 
 void CFont::BindGlyphPage(int32 Page, bool8 Again) {
-  if (Page == BoundPage && !Again)
+  if (Page == ms_nBoundPage && !Again)
     return;
-  if (Page != BoundPage)
+  if (Page != ms_nBoundPage)
     CSprite2d::RenderVertexBuffer();
-  BoundPage = Page;
+  ms_nBoundPage = Page;
   if (Page == FONT_BOUND_TEXTURE)
     Sprite[RenderState.Style].SetRenderState();
   else if (Page >= 0)
@@ -502,7 +500,7 @@ void CFont::PrintChar(float x, float y, uint32 Glyph) {
 
 // Not PC's (#5865): the glyphs of the buffer's text rasterised before any of it
 // is drawn, so that the atlas pages are sent once. False when the atlas filled
-static bool PrepareGlyphs(const char *pBuffer, const char *pEnd) {
+bool CFont::PrepareGlyphs(const char *pBuffer, const char *pEnd) {
   const char *p = pBuffer;
   while (p < pEnd) {
     const CFontRenderState *pState = (const CFontRenderState *)p;
@@ -557,7 +555,7 @@ void CFont::RenderFontBuffer() {
     PrepareGlyphs(fontBuffer, pFontBufferPosn);
   }
   CFontGlyphs::Upload();
-  BoundPage = FONT_BOUND_NONE;
+  ms_nBoundPage = FONT_BOUND_NONE;
 
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
 
@@ -644,14 +642,14 @@ void CFont::RenderFontBuffer() {
     // page back
     if (PS2Symbol) {
       PS2Symbol = FO_PS2_NONE;
-      BindGlyphPage(BoundPage, true);
+      BindGlyphPage(ms_nBoundPage, true);
     }
   }
 
   CSprite::FlushSpriteBuffer();
 
   CSprite2d::RenderVertexBuffer();
-  BoundPage = FONT_BOUND_NONE;
+  ms_nBoundPage = FONT_BOUND_NONE;
 
   pFontBufferPosn = fontBuffer;
 }
@@ -708,9 +706,9 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
     // tracer can't read
     if (CFontGlyphs::CanTrace(
             CFontGlyphs::TextureOf(FaceOf(Details.Style, Details.ExtraFont)))) {
-      EdgeOutline = edgeAmount;
+      ms_fEdgeOutline = edgeAmount;
       RenderString(x, y, pCharacterStart, pCharacterEnd, PixelsToAdd);
-      EdgeOutline = 0.0f;
+      ms_fEdgeOutline = 0.0f;
     } else {
       RenderString(x + SCALE_HUD_X(edgeAmount), y - SCALE_HUD_Y(edgeAmount),
                    pCharacterStart, pCharacterEnd, PixelsToAdd);
@@ -757,7 +755,7 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
   pFontRenderState->Style = Details.Style;
   pFontRenderState->Shadow = Details.Shadow;
   pFontRenderState->EdgeAmount = Details.EdgeSpace;
-  pFontRenderState->Outline = EdgeOutline;
+  pFontRenderState->Outline = ms_fEdgeOutline;
 
   pFontBufferPosn = (char *)((CFontRenderState *)pFontBufferPosn + 1);
 
@@ -1496,7 +1494,7 @@ int32 CFont::FaceOf(int32 Style, uint8 ExtraFont) {
 }
 
 // a script text's style's face (SetFontStyle's styles)
-static int32 ScriptFace(int32 Style) {
+int32 CFont::ScriptFace(int32 Style) {
   switch (Style) {
   case FO_FONT_STYLE_SPACEAGE:
     return FONT_FACE_SPACEAGE;
@@ -1510,7 +1508,7 @@ static int32 ScriptFace(int32 Style) {
 }
 
 // a face's sub-font, as SetFontStyle sets it
-static uint8 FaceExtraFont(int32 face) {
+uint8 CFont::FaceExtraFont(int32 face) {
   switch (face) {
   case FONT_FACE_SPACEAGE:
     return SUBFONT_LETTERS_ONLY;

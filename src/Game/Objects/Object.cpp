@@ -610,7 +610,7 @@ void CObject::DoBurnEffect() {
   // A fix of PC's own frame-rate dependence (#4956): a burning object's smoke,
   // so many particles a frame in PC (PreRender), so many a 25 fps frame here,
   // shared out by the game clock (fx.h)
-  numParticles = FxParticlesThisFrame(numParticles, RandomSeed);
+  numParticles = Fx_c::FxParticlesThisFrame(numParticles, RandomSeed);
 
   for (int32 i = 0; i < numParticles; i++) {
     CVector randPos;

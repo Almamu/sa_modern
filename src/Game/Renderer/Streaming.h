@@ -537,4 +537,9 @@ public:
   static Int32 ms_pedsLoaded[MAX_PEDS_LOADED];
   static bool m_bStreamHarvesterModelsThisFrame;
   static CLoadedCarGroup ms_vehiclesLoaded;
+
+private:
+  // sa_modern's, not PC's (#5711, #5712; streaming.cpp): each file's failed
+  // loads in a row, STREAMING_GIVEN_UP once given up
+  static uint8 ms_anLoadFailures[NUM_RESOURCE_IDS];
 };

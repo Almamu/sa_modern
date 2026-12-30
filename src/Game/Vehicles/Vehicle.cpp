@@ -4089,8 +4089,8 @@ void CVehicle::DoBoatSplashes(float fForceMag) {
 
       if (fForceMag > 0.15f)
         // two particles a frame in PC, as many a second as there are frames
-        for (int32 splashes =
-                 FxParticlesThisFrame(BOAT_SPLASHES_PER_FRAME, RandomSeed);
+        for (int32 splashes = Fx_c::FxParticlesThisFrame(
+                 BOAT_SPLASHES_PER_FRAME, RandomSeed);
              splashes > 0; splashes--) {
           float mult = fForceMag * 0.75f;
 
@@ -4597,7 +4597,7 @@ void CVehicle::AddWaterSplashParticles() {
     // A fix of PC's own frame-rate dependence (#4956): the rain's splashes on a
     // car, so many a triangle a frame in PC, so many a 25 fps frame here,
     // shared out by the game clock (the rain's own drops: #4799)
-    splashCount = FxParticlesThisFrame(splashCount, RandomSeed);
+    splashCount = Fx_c::FxParticlesThisFrame(splashCount, RandomSeed);
     for (int32 j = 0; j < splashCount; j++) {
       float alpha = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);
       float beta = CGeneral::GetRandomNumberInRange(0.0f, alpha);
@@ -4705,7 +4705,7 @@ void CVehicle::AddExhaustParticles() {
     // were all exhaust. Here it tries as often as PC does at 25 fps, once every
     // 40 ms of the game clock
     for (int32 puffs =
-             FxParticlesThisFrame(EXHAUST_PUFFS_PER_FRAME, RandomSeed);
+             Fx_c::FxParticlesThisFrame(EXHAUST_PUFFS_PER_FRAME, RandomSeed);
          puffs > 0; puffs--)
       if ((GetGasPedal() + 1.1f) *
               CGeneral::GetRandomNumberInRange(1.0f, 3.0f) >
@@ -4875,8 +4875,8 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState,
       // A fix of PC's own frame-rate dependence (#4956): a spinning wheel's
       // smoke, one particle a frame in PC (a burnout's Infernus gave 50 a
       // second at 25 fps, 240 at 120), as many a second as at 25 fps here
-      for (int32 puffs =
-               FxParticlesThisFrame(TYRE_SMOKE_PUFFS_PER_FRAME, RandomSeed);
+      for (int32 puffs = Fx_c::FxParticlesThisFrame(TYRE_SMOKE_PUFFS_PER_FRAME,
+                                                    RandomSeed);
            puffs > 0; puffs--) {
         FxPrtMult_c fxMults(0.9f, 0.9f, 1.0f, 0.5f, 1.0f, 1.0f, 0.5f);
         if (m_vecMoveSpeed.Magnitude() > 0.15f) {
@@ -4949,7 +4949,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState,
       // skid below 12-25 m/s gave as many a second as there were frames. Here
       // it's PC's count for a 25 fps frame's travel, shared out by the game
       // clock (fx.cpp)
-      int32 numParticles = FxParticlesThisFrameAlong(
+      int32 numParticles = Fx_c::FxParticlesThisFrameAlong(
           particlesPerMeter, m_vecMoveSpeed, RandomSeed);
       for (int32 i = 0; i < numParticles; i++) {
         fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
@@ -5000,7 +5000,7 @@ uint32 CVehicle::AddSingleWheelParticles(tWheelState nWheelState,
       // skid below 12-25 m/s gave as many a second as there were frames. Here
       // it's PC's count for a 25 fps frame's travel, shared out by the game
       // clock (fx.cpp)
-      int32 numParticles = FxParticlesThisFrameAlong(
+      int32 numParticles = Fx_c::FxParticlesThisFrameAlong(
           particlesPerMeter, m_vecMoveSpeed, RandomSeed);
       for (int32 i = 0; i < numParticles; i++) {
         fxMults.m_blue = CGeneral::GetRandomNumberInRange(0.5f, 1.0f);
