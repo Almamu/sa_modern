@@ -26,6 +26,7 @@
 #include "PS2Assets.h"
 #include "TimeCycle.h"
 #include "World.h"
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs
 #include "zones.h"
 #include <string>
 #include <vector>
@@ -2293,6 +2294,11 @@ void CFileLoader::LoadTimeCyclesModifier(const char *pLine) {
 void CStreaming::LoadCdDirectory() {
   int32 i;
 
+  // not PC's: gtasamf's resource packs (spec 008): their IDE files first,
+  // through the game's own loader (gtasamf's retail hook: the same function,
+  // before)
+  gtasamf_embed_cd_directories_begin();
+
   ms_imageOffsets[0] = 0;
   for (i = 1; i < NUM_STREAMING_IMAGES; i++)
     ms_imageOffsets[i] = -1;
@@ -2329,6 +2335,9 @@ void CStreaming::LoadCdDirectory() {
   PortLogInfo("streaming: gta3.img is %llu MB (%llu sectors)\n",
               (unsigned long long)(ms_imageSize * CDSTREAM_SECTOR_SIZE >> 20),
               (unsigned long long)ms_imageSize);
+  // not PC's: gtasamf's resource packs (spec 008): names the packs have that no
+  // archive has are added (gtasamf's retail hook: the same function, after)
+  gtasamf_embed_cd_directories_done();
 }
 
 // Android's, with PC's reads, and the unused `isValid` Android declares put to
@@ -2436,6 +2445,10 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
 
     CFileMgr::CloseFile(fid);
   }
+  // not PC's: gtasamf's resource packs (spec 008): the entries the packs have
+  // by name keep their place and are read from the pack (gtasamf's retail hook:
+  // the same function, after)
+  gtasamf_embed_cd_directory_loaded(imgIndex);
 }
 
 RwTexture *CreateCarColourTexture(uint8 r, uint8 g, uint8 b) {

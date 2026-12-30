@@ -102,6 +102,8 @@ class CStreamingInfo {
   uint32 m_letGoAt;
   static CStreamingInfo *ms_pArrayBase;
   friend class CStreaming;
+  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+                                  // (GtasamfResources.h)
 
 public:
   void Init();
@@ -162,6 +164,8 @@ class CStreaming {
   // CStreamingInfo::GetCdPosn and GetCdPosnAndSize read it directly, and
   // Android's Streaming.h makes CStreamingInfo a friend
   friend class CStreamingInfo;
+  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+                                  // (GtasamfResources.h)
 
 public:
   enum Status {

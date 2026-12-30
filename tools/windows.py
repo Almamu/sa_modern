@@ -268,7 +268,11 @@ def build(args):
         if unit.path.endswith(("src/Game/win/osw.cpp", "src/Game/Core/Main.cpp", "src/Game/Core/Pad.cpp",
                                "src/Game/Core/GtasamfUi.cpp", "src/Game/Core/Game.cpp",
                                "src/Game/Core/GtasamfGame.cpp", "src/Game/Control/gangwars.cpp",
-                               "src/Game/Core/zones.cpp")):
+                               "src/Game/Core/zones.cpp",
+                               # the resource packs (spec 008): the table, and the functions that call gtasamf
+                               "src/Game/Core/GtasamfResources.cpp", "src/Game/Core/FileLoader_overlay.cpp",
+                               "src/Game/Core/FileMgr.cpp", "src/Game/Renderer/streaming.cpp",
+                               "src/Game/IOP/cdstream/eecdstream_osw.cpp", "src/RenderWare/src/plcore/bastream.c")):
             options.includes.append(os.path.join(ROOT, "thirdparty", "gtasamf", "include"))
         # and the build's version and commit for its declared identity
         if unit.path.endswith("src/Game/win/osw.cpp"):

@@ -7,6 +7,7 @@
 #include "../../RwStuff/MemoryMgr.h"
 #include "../../skeleton/platform.h" // psFatalErrorMessage (#5711)
 #include "CdStream.h"
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -107,6 +108,14 @@ int CdStreamGetStatus(int cid) {
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
   int error;
 
+  // not PC's: a read gtasamf made for a resource pack (spec 008) answers for
+  // itself (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_status(cid, &packStatus))
+      return packStatus;
+  }
+
   if (streamingInitialized) {
     if (pReadInfo->loading)
       return CDSTREAM_STATUS_READING;
@@ -162,6 +171,14 @@ void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds) {
 int CdStreamSync(int cid) {
   CdStreamWaitCount count;
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
+
+  // not PC's: a read gtasamf made for a resource pack (spec 008) answers for
+  // itself (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_sync(cid, &packStatus))
+      return packStatus;
+  }
 
   if (streamingInitialized) {
     // Fix from SilentPatch (MIT, by Silent): the size's test and sync's set
@@ -221,6 +238,28 @@ int CdStreamWait(int cid, unsigned int microseconds) {
   if (!streamingInitialized)
     return 1; // no stream thread (only while CdStreamInit tests the drive):
               // nothing to wait on
+
+  // not PC's: a read gtasamf makes for a resource pack (spec 008) runs on its
+  // own thread; wait for it the same way, without taking its result (retail has
+  // no such wait)
+  {
+    gtasamf_i32 packBusy = gtasamf_embed_cd_busy(cid);
+    if (packBusy >= 0) {
+      LARGE_INTEGER start, now, frequency;
+      QueryPerformanceCounter(&start);
+      QueryPerformanceFrequency(&frequency);
+      while (packBusy == 1) {
+        QueryPerformanceCounter(&now);
+        if ((uint64)(now.QuadPart - start.QuadPart) * 1000000ull /
+                (uint64)frequency.QuadPart >=
+            microseconds)
+          return 0;
+        SwitchToThread();
+        packBusy = gtasamf_embed_cd_busy(cid);
+      }
+      return 1;
+    }
+  }
 
   if (!timerTried) {
     timerTried = true;
@@ -570,6 +609,12 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
 
   lastPosnRead = posn + size;
+
+  // not PC's: an entry a resource pack replaces is read from the pack's file by
+  // gtasamf (spec 008), at its recorded position (gtasamf's retail hook: the
+  // same function, before)
+  if (gtasamf_embed_cd_read(cid, pBuffer, posn, size))
+    return 1;
 
   // Ours (#5713): a position whose image isn't a slot (CdStreamOpen's -1 kept
   // as a handle) reads nothing: no handle

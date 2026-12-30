@@ -612,6 +612,9 @@
     <ClCompile Include="..\..\src\Game\Core\GtasamfGame.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\GtasamfResources.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\GtasamfUi.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -1850,6 +1853,9 @@
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\GtasamfGame.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\GtasamfResources.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\GtasamfUi.h">

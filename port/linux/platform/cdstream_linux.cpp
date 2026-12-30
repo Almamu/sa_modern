@@ -14,10 +14,12 @@
 
 #include "Core/PS2Disc.h"
 #include "IOP/cdstream/CdStream.h"
+#include "gtasamf/embed.h" // gtasamf's resource packs (spec 008)
 
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -256,6 +258,11 @@ int CdStreamOpen(const char *pFilename, bool) {
 
 int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
   lastPosnRead = posn + size;
+  // an entry a resource pack replaces is read from the pack's file by gtasamf
+  // (spec 008), at its recorded position (gtasamf's retail hook: the same
+  // function, before)
+  if (gtasamf_embed_cd_read(cid, pBuffer, posn, size))
+    return 1;
   unsigned image = posn >> CDSTREAM_IMAGE_SHIFT;
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
@@ -307,6 +314,13 @@ void CdStreamPrefetch(unsigned int posn, unsigned int size) {
 }
 
 int CdStreamGetStatus(int cid) {
+  // a read gtasamf made for a resource pack (spec 008) answers for itself
+  // (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_status(cid, &packStatus))
+      return packStatus;
+  }
   int status = 0;
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
@@ -342,6 +356,13 @@ void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds) {
 }
 
 int CdStreamSync(int cid) {
+  // a read gtasamf made for a resource pack (spec 008) answers for itself
+  // (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_sync(cid, &packStatus))
+      return packStatus;
+  }
   unsigned long long start = PortNanoseconds();
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
@@ -364,6 +385,24 @@ int CdStreamSync(int cid) {
 // CdStreamGetStatus or CdStreamSync takes it)
 int CdStreamWait(int cid, unsigned int microseconds) {
   unsigned long long start = PortNanoseconds();
+  // a read gtasamf makes for a resource pack (spec 008) runs on its own thread:
+  // wait for it the same way, without taking its result (retail has no such
+  // wait)
+  {
+    gtasamf_i32 packBusy = gtasamf_embed_cd_busy(cid);
+    if (packBusy >= 0) {
+      while (packBusy == 1) {
+        if (PortNanoseconds() - start >= microseconds * 1000ull) {
+          CountWait(start);
+          return 0;
+        }
+        sched_yield();
+        packBusy = gtasamf_embed_cd_busy(cid);
+      }
+      CountWait(start);
+      return 1;
+    }
+  }
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
   if (channel.size) {

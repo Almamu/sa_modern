@@ -2,6 +2,7 @@
 // on the game's main thread, inside gtasamf's calls; each returns 0 (or -1, or
 // nothing) when there's no such thing, and gtasamf then tells the mod so
 #include "GtasamfGame.h"
+#include "GtasamfResources.h"
 
 #include "../Control/carctrl.h"
 #include "../Control/gangwars.h"
@@ -416,6 +417,7 @@ const gtasamf_embed_game *GtasamfGameTable() {
                                            GtasamfBlipAlwaysVisible,
                                            GtasamfBlipRemove,
                                            GtasamfHelpMessage,
-                                           &gangWars};
+                                           &gangWars,
+                                           GtasamfResourcesTable()};
   return &table;
 }

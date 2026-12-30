@@ -7,6 +7,7 @@
 
 // InitUserDirectories, the PC's own, which isn't on Android
 #include "../win/osw.h"
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 
 // The ports' handles (#4849): the FILE pointer shifted right a bit. The
 // original's callers test a handle for failure with `<= 0` (LoadDecisionMaker,
@@ -111,6 +112,14 @@ int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
 }
 
 s_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString) {
+  // not PC's: a loose file a resource pack has by name opens the pack's
+  // (gtasamf, spec 008; its retail hook: the game's fopen, which this calls,
+  // before)
+  char packPath[1024];
+  if (gtasamf_embed_open_path(pFilename, pReadString, packPath,
+                              sizeof(packPath)))
+    return FILE_HANDLE(fopen(packPath, pReadString));
+
   // #5949: a file of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
   return FILE_HANDLE(
