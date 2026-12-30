@@ -391,8 +391,8 @@ CAnimBlendAssociation *RpAnimBlendClumpGetMainAssociation_N(RpClump *pClump,
 }
 
 CAnimBlendAssociation *
-RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, Int32 N) {
-  Int32 Counter = 0;
+RpAnimBlendClumpGetMainPartialAssociation_N(RpClump *pClump, int32 N) {
+  int32 Counter = 0;
 
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
 

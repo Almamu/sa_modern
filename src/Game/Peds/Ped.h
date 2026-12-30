@@ -673,6 +673,13 @@ public:
   bool DoesRenderAndPreRenderThroughVehicle() {
     return GetPedState() == PED_DRIVING;
   }
+
+private:
+  // sa_modern's, not PC's (Ped.cpp): CalculateNewVelocity's heading step
+  static bool StepPedHeading(float &fCurrentHeading, float &fAccel,
+                             float fDesiredHeading, float fHeadingChangeRate,
+                             bool bIsPlayer, float fTimeStep,
+                             float &fHeadingDiff);
 };
 
 #include "../Core/Arch64Serialize.h"

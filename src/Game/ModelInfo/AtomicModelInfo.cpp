@@ -19,7 +19,7 @@ bool CDamageAtomicModelInfo::m_bCreateDamagedVersion;
 // A translucent material as RenderWare's own mesh builder sorts it
 // (bameshop.c's SortPolygons): a raster format with alpha (1555, 4444, 8888) or
 // a material colour that isn't opaque
-static bool IsMaterialTranslucent(const RpMaterial *pMaterial) {
+bool CAtomicModelInfo::IsMaterialTranslucent(const RpMaterial *pMaterial) {
   if (pMaterial->color.alpha != 0xFF)
     return true;
   if (pMaterial->texture && pMaterial->texture->raster) {
@@ -42,7 +42,7 @@ static bool IsMaterialTranslucent(const RpMaterial *pMaterial) {
 // mesh, its floor and ramps the next three). PC draws it the same. The meshes
 // are put in the builder's order once, as the model is set up: solid ones
 // first, each group keeping its order
-static void DrawTranslucentMeshesLast(RpGeometry *pGeom) {
+void CAtomicModelInfo::DrawTranslucentMeshesLast(RpGeometry *pGeom) {
   RpMeshHeader *pHeader = pGeom->mesh;
   if (pHeader == nullptr || pHeader->numMeshes < 2 ||
       (RpGeometryGetFlags(pGeom) & rpGEOMETRYNATIVE))

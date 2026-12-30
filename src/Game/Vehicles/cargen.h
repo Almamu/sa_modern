@@ -147,6 +147,14 @@ public:
   }
   // libGTASA's DWARF declares this (cargen.h:133); no libGTASA unit defines it
   bool IsUsed(uint8);
+
+private:
+  // sa_modern's, not PC's (#5743, a fix, cargen.cpp)
+  static bool CarGeneratorBoxesOverlap2D(const CColModel &NewColModel,
+                                         const CVector &NewPos,
+                                         float NewHeading, CEntity *pOther,
+                                         const CColModel &OtherColModel,
+                                         float Margin);
 };
 
 // CTheCarGenerators::CarGeneratorArray's size. Real name unknown: Android has
