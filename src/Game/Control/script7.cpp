@@ -595,6 +595,17 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_WHEELIE_STATS:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 for each stat (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      ScriptParams[2] = 0;
+      ScriptParams[3] = 0;
+      ScriptParams[4] = 0;
+      ScriptParams[5] = 0;
+      StoreParameters(6);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ScriptParams[0] = pPlayer->nBestCarTwoWheelsTimeMs;
     *(float *)&ScriptParams[1] = pPlayer->fBestCarTwoWheelsDistM;
@@ -627,6 +638,14 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_IS_PLAYER_WEARING: {
     Char TextureName[SCRIPT_TEXT_LABEL16_LENGTH];
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, fails the test (#6158, #6161); the label is still read, so the
+    // script goes on at the right place
+    if (!CWorld::HasPlayerClothes(ScriptParams[0])) {
+      ReadTextLabelFromScript(TextureName, SCRIPT_TEXT_LABEL16_LENGTH);
+      UpdateCompareFlag(false);
+      return 0;
+    }
     int32 clothesId = ScriptParams[1];
     uint32 texKey =
         CWorld::Players[ScriptParams[0]].PlayerPedData.m_pClothes->GetTexture(
@@ -641,6 +660,9 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_CAN_DO_DRIVE_BY:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->bCanDoDriveBy = true;
@@ -920,6 +942,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_DRUNKENNESS:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->PlayerPedData.m_nDrunkenness = ScriptParams[1];
     pPlayer->PlayerPedData.m_bFadeDrunkenness = false;
@@ -1057,6 +1082,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_MAKE_PLAYER_FIRE_PROOF:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->FireProof = true;
@@ -1065,12 +1093,20 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_HEALTH:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxHealth += ScriptParams[1];
     pPlayer->pPed->m_nHealth = pPlayer->MaxHealth;
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_ARMOUR:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxArmour += ScriptParams[1];
     pPlayer->pPed->m_nArmour = pPlayer->MaxArmour;
@@ -1105,6 +1141,10 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_ENSURE_PLAYER_HAS_DRIVE_BY_WEAPON:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
       if (pPlayer->pPed->m_WeaponSlots[WEAPONSLOT_TYPE_SMG].m_eWeaponType) {

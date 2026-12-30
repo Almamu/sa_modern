@@ -376,6 +376,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_NEVER_GETS_TIRED:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->DoesNotGetTired = true;
@@ -384,6 +387,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FAST_RELOAD:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->FastReload = true;
@@ -1349,6 +1355,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_DRAW_SPRITE:
     CollectParameters(9);
+    // a sprite index outside ScriptSprites isn't drawn (#6147)
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     CentreX = *(float *)&ScriptParams[1];
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
@@ -1406,6 +1415,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       if (FileName[CharLoop] >= 'A' && FileName[CharLoop] <= 'Z')
         FileName[CharLoop] += 'a' - 'A';
     }
+    // a sprite index outside ScriptSprites loads nothing (#6147); the label
+    // is read first, so the script goes on at the right place
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     txdIndex = CTxdStore::FindTxdSlot("script");
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(txdIndex);
@@ -1720,6 +1733,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_EVERYONE_IGNORE_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
       pPlayer->pPed->GetPlayerWanted()->m_EverybodyBackOff = true;

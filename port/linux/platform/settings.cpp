@@ -7,8 +7,8 @@
 // Before sa.ini, the port kept them in settings.ini in the user folder
 // (paths.cpp): plain "name=value" lines under
 // "[GTA:San Andreas]", osw.cpp's registry key. It's read once, for sa.ini's
-// import at the first start with no sa.ini (LegacySettingsRead), and left as it
-// is.
+// import at the first start with no sa.ini (CUserSettings::ReadLegacySettings),
+// and left as it is.
 #include "platform.h"
 
 #include "../../../src/Game/Core/UserSettings.h"
@@ -22,20 +22,9 @@
 // the compat header's renames: this file works on real paths
 #undef fopen
 
-namespace {
-
-std::string Trim(const std::string &text) {
-  size_t first = text.find_first_not_of(" \t\r\n");
-  if (first == std::string::npos)
-    return "";
-  size_t last = text.find_last_not_of(" \t\r\n");
-  return text.substr(first, last - first + 1);
-}
-
-} // namespace
-
-// settings.ini's [GTA:San Andreas] values, in the file's order
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+// settings.ini's [GTA:San Andreas] values, in the file's order (Trim is
+// CUserSettings', the same as the one this file had)
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   FILE *file =
       fopen((std::string(PortUserDirectory()) + "/settings.ini").c_str(), "r");
   if (!file)
@@ -77,7 +66,7 @@ void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
 bool PortSettingsGetString(const char *section, const char *name, char *value,
                            unsigned size) {
   (void)section;
-  return UserSettingsGetNamed(name, value, size);
+  return CUserSettings::GetNamed(name, value, size);
 }
 
 bool PortSettingsGetInt(const char *section, const char *name, int *value) {
@@ -91,7 +80,7 @@ bool PortSettingsGetInt(const char *section, const char *name, int *value) {
 void PortSettingsSetString(const char *section, const char *name,
                            const char *value) {
   (void)section;
-  UserSettingsSetNamed(name, value);
+  CUserSettings::SetNamed(name, value);
 }
 
 void PortSettingsSetInt(const char *section, const char *name, int value) {

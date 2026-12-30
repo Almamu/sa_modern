@@ -555,9 +555,9 @@ static const CPS2FarClipBox PS2FarClipBoxes[] = {
 
 // A far clip box's strength at a point, as FindTimeCycleBox works it out: 1
 // inside, falling to 0 at its range outside (a third of it up and down)
-static float FarClipBoxStrength(const CVector &vec, float minX, float minY,
-                                float minZ, float maxX, float maxY, float maxZ,
-                                float range) {
+float CTimeCycle::FarClipBoxStrength(const CVector &vec, float minX, float minY,
+                                     float minZ, float maxX, float maxY,
+                                     float maxZ, float range) {
   if (vec.x < minX - range || vec.y < minY - range ||
       vec.z < minZ - range / 3.0f || vec.x > maxX + range ||
       vec.y > maxY + range || vec.z > maxZ + range / 3.0f)
@@ -578,9 +578,9 @@ static float FarClipBoxStrength(const CVector &vec, float minX, float minY,
 // its two strongest far clip boxes among PC's (the two CalcColoursForPoint
 // found) and PS2FarClipBoxes, the wider one first, each drawing the far clip
 // down to its own by its strength, as CalcColoursForPoint does
-static float PS2FarClipAt(const CVector &vec, float farClip,
-                          CTimeCycleBox *const pcBoxes[2],
-                          const float pcStrengths[2]) {
+float CTimeCycle::PS2FarClipAt(const CVector &vec, float farClip,
+                               CTimeCycleBox *const pcBoxes[2],
+                               const float pcStrengths[2]) {
   struct Candidate {
     float strength, width, farClip;
   } best[2] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
@@ -593,7 +593,7 @@ static float PS2FarClipAt(const CVector &vec, float farClip,
     best[1] = best[0];
     best[0] = c;
   };
-  for (Int32 i = 0; i < 2; i++)
+  for (int32 i = 0; i < 2; i++)
     if (pcBoxes[i])
       consider({pcStrengths[i],
                 pcBoxes[i]->m_bBox.m_vecMax.x - pcBoxes[i]->m_bBox.m_vecMin.x,
@@ -1005,7 +1005,7 @@ void CTimeCycle::CalcColoursForPoint(CVector Coors, CColourSet *pResult) {
   static float fogReductionFramesDue;
   fogReductionFramesDue +=
       FOG_REDUCTION_FRAMES_PER_TIME_STEP * CTimer::GetTimeStep();
-  Int32 fogReductionFrames = (Int32)fogReductionFramesDue;
+  int32 fogReductionFrames = (int32)fogReductionFramesDue;
   fogReductionFramesDue -= fogReductionFrames;
   if (TheCamera.m_cameraMatrix.GetForward().z < -0.9f ||
       (!CWeather::bScriptsForceRain &&

@@ -1,6 +1,7 @@
 // Not PC's (#6026): Visual FX Quality's split settings (GraphicsQuality.h) and
 // Shadow Quality (ShadowQuality.h), kept in sa.ini's [Display]
-// (UserSettings.cpp's GraphicsQualityRead and GraphicsQualityWrite)
+// (UserSettings.cpp's CUserSettings::ReadGraphicsQuality and
+// CUserSettings::WriteGraphicsQuality)
 #include "GraphicsQuality.h"
 #include "../Core/UserSettings.h"
 #include "../RwStuff/TxdStore.h"
@@ -30,8 +31,8 @@ static_assert(NUM_PARTICLE_QUALITIES == USER_SETTINGS_NUM_PARTICLE_QUALITIES &&
               "UserSettings.h's levels");
 
 static void Save() {
-  GraphicsQualityWrite(Chosen, UserSettings());
-  UserSettingsSave();
+  CUserSettings::WriteGraphicsQuality(Chosen, CUserSettings::GetDocument());
+  CUserSettings::Save();
 }
 
 // the mirror's buffer is made at its size when a mirror is next in view
@@ -150,7 +151,8 @@ int NextTextureAnisotropy(int anisotropy, int step) {
 bool IsTextureAnisotropyAvailable() { return AnisoAvailable; }
 
 bool LoadGraphicsQuality() {
-  int result = GraphicsQualityRead(UserSettings(), &Chosen);
+  int result =
+      CUserSettings::ReadGraphicsQuality(CUserSettings::GetDocument(), &Chosen);
   if (result != GRAPHICS_QUALITY_READ)
     Save(); // written in their place, once
   return result == GRAPHICS_QUALITY_NEW;
@@ -158,7 +160,7 @@ bool LoadGraphicsQuality() {
 
 void SetGraphicsQualityFromFx(int fxQuality) {
   CGraphicsQuality quality;
-  GraphicsQualityFromFx(fxQuality, &quality);
+  CUserSettings::GraphicsQualityFromFx(fxQuality, &quality);
   if (quality.reflection != Chosen.reflection)
     FreeMirrorBuffer();
   bool bAnisotropy = quality.anisotropy != Chosen.anisotropy;
@@ -168,4 +170,4 @@ void SetGraphicsQualityFromFx(int fxQuality) {
     ApplyAnisotropyToLoadedTextures();
 }
 
-int GraphicsQualityToFx() { return GraphicsQualityToFx(Chosen); }
+int GraphicsQualityToFx() { return CUserSettings::GraphicsQualityToFx(Chosen); }

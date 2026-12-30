@@ -3,6 +3,16 @@
 // (port/linux/platform/pads.h): finding the pads again when one is plugged in
 // or unplugged, and playing CPad's shake on the pad's motors. Neither is PC's:
 // PC finds its pads once, in WinMain, and never plays the shake.
+// DirectInput's pads, which controllerconfig.h no longer brings in (#6143)
+#ifndef DIRECTINPUT_VERSION
+#define DIRECTINPUT_VERSION 0x0800
+#endif
+#include <windows.h>
+
+#include <dinput.h>
+#undef MoveMemory
+#undef InsertMenu
+
 #include "../../../port/linux/platform/pads.h"
 #include "../Control/gamelogic.h"
 #include "../Core/FileMgr.h"
@@ -17,10 +27,56 @@
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
 #define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
+
+// CJoyState (Core/controllerconfig.h) is DIJOYSTATE2's layout, member by member
+// (#6143): PC held DirectInput's own struct in CControllerConfigManager
+#define JOY_STATE_SAME(member)                                                 \
+  static_assert(offsetof(CJoyState, member) ==                                 \
+                        offsetof(DIJOYSTATE2, member) &&                       \
+                    sizeof(CJoyState::member) == sizeof(DIJOYSTATE2::member),  \
+                "CJoyState's " #member " is DIJOYSTATE2's")
+static_assert(sizeof(CJoyState) == sizeof(DIJOYSTATE2),
+              "CJoyState is DIJOYSTATE2's size");
+JOY_STATE_SAME(lX);
+JOY_STATE_SAME(lY);
+JOY_STATE_SAME(lZ);
+JOY_STATE_SAME(lRx);
+JOY_STATE_SAME(lRy);
+JOY_STATE_SAME(lRz);
+JOY_STATE_SAME(rglSlider);
+JOY_STATE_SAME(rgdwPOV);
+JOY_STATE_SAME(rgbButtons);
+JOY_STATE_SAME(lVX);
+JOY_STATE_SAME(lVY);
+JOY_STATE_SAME(lVZ);
+JOY_STATE_SAME(lVRx);
+JOY_STATE_SAME(lVRy);
+JOY_STATE_SAME(lVRz);
+JOY_STATE_SAME(rglVSlider);
+JOY_STATE_SAME(lAX);
+JOY_STATE_SAME(lAY);
+JOY_STATE_SAME(lAZ);
+JOY_STATE_SAME(lARx);
+JOY_STATE_SAME(lARy);
+JOY_STATE_SAME(lARz);
+JOY_STATE_SAME(rglASlider);
+JOY_STATE_SAME(lFX);
+JOY_STATE_SAME(lFY);
+JOY_STATE_SAME(lFZ);
+JOY_STATE_SAME(lFRx);
+JOY_STATE_SAME(lFRy);
+JOY_STATE_SAME(lFRz);
+JOY_STATE_SAME(rglFSlider);
+#undef JOY_STATE_SAME
+
+void CopyJoyState(CJoyState *pTo, const DIJOYSTATE2 *pFrom) {
+  memcpy(pTo, pFrom, sizeof(*pTo));
+}
 
 // ---- hot-plug (#4641; the ports' first, the Windows exes' since pad1) ----
 
@@ -33,8 +89,8 @@ static void ReloadSavedPadBindings() {
   static CControllerConfig now[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
   memcpy(now, ControlsManager.ConfigurationForAction, sizeof(now));
 
-  bool loaded =
-      ReadBindingsFromUserSettings(ControlsManager.ConfigurationForAction) > 0;
+  bool loaded = CControllerConfigManager::ReadBindingsFromUserSettings(
+                    ControlsManager.ConfigurationForAction) > 0;
 
   int saved = 0;
   for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -44,7 +100,7 @@ static void ReloadSavedPadBindings() {
   }
   // a sa.ini written since #6048 keeps its pad controls deleted, every one
   // included (PadBindingsAreSaved)
-  if (!loaded || (!saved && !PadBindingsAreSaved())) {
+  if (!loaded || (!saved && !CControllerConfigManager::PadBindingsAreSaved())) {
     memcpy(ControlsManager.ConfigurationForAction, now, sizeof(now));
   } else {
     for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -55,9 +111,11 @@ static void ReloadSavedPadBindings() {
       }
     }
   }
-  PortLogInfo("pads: %s\n", loaded && (saved || PadBindingsAreSaved())
-                                ? "the joypad bindings saved in sa.ini"
-                                : "the default joypad bindings");
+  PortLogInfo("pads: %s\n",
+              loaded &&
+                      (saved || CControllerConfigManager::PadBindingsAreSaved())
+                  ? "the joypad bindings saved in sa.ini"
+                  : "the default joypad bindings");
 }
 
 void ReenumeratePads() {
@@ -273,7 +331,9 @@ void CapturePlayerTwoPad() {
     return;
   CControllerState &To = CPad::GetPad(1)->PCTempJoyState;
   MapSticks(State, ClaimedPad, CPlayerPads::PlayerTwo, To);
-  ControlsManager.AffectPadTwoFromJoyButtons(State, To);
+  CJoyState Joy;
+  CopyJoyState(&Joy, &State);
+  ControlsManager.AffectPadTwoFromJoyButtons(Joy, To);
 }
 
 // ---- the shake ----

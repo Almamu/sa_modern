@@ -205,7 +205,7 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 // conversion fails, so nothing changes. Real names unknown
 #define STREAMING_MAX_LOAD_FAILURES 5 // real name unknown
 #define STREAMING_GIVEN_UP 0xff       // real name unknown
-static uint8 gLoadFailures[NUM_RESOURCE_IDS];
+uint8 CStreaming::ms_anLoadFailures[NUM_RESOURCE_IDS];
 
 RwStream *CStreaming::OpenResourceStream(int32 index) {
   CStreamingInfo &info = ms_aInfoForModel[index];
@@ -296,17 +296,17 @@ void CStreaming::LoadStandIn(int32 index) {
 }
 
 bool CStreaming::IsModelGivenUp(int32 index) {
-  return gLoadFailures[index] == STREAMING_GIVEN_UP;
+  return ms_anLoadFailures[index] == STREAMING_GIVEN_UP;
 }
 
 void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   char file[160];
 
-  if (gLoadFailures[index] == STREAMING_GIVEN_UP)
+  if (ms_anLoadFailures[index] == STREAMING_GIVEN_UP)
     return;
   DescribeFile(index, file, sizeof(file));
   PortLogWarn("streaming: gave up on %s: %s\n", file, pWhy);
-  gLoadFailures[index] = STREAMING_GIVEN_UP;
+  ms_anLoadFailures[index] = STREAMING_GIVEN_UP;
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED)
     RemoveModel(index);
 
@@ -348,14 +348,16 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   }
 }
 
-void CStreaming::ClearLoadFailures(int32 index) { gLoadFailures[index] = 0; }
+void CStreaming::ClearLoadFailures(int32 index) {
+  ms_anLoadFailures[index] = 0;
+}
 
 // For a conversion that failed: true if the file may be requested again (as PC
 // always did), false once it's given up
 bool CStreaming::RequestAgainAfterFailure(int32 index) {
-  if (gLoadFailures[index] != STREAMING_GIVEN_UP) {
-    ++gLoadFailures[index];
-    if (gLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
+  if (ms_anLoadFailures[index] != STREAMING_GIVEN_UP) {
+    ++ms_anLoadFailures[index];
+    if (ms_anLoadFailures[index] < STREAMING_MAX_LOAD_FAILURES)
       return true;
   }
   GiveUpOnModel(index, "its data didn't load (a corrupt or truncated entry?)");
@@ -978,7 +980,7 @@ bool CStreaming::IsObjectInCdImage(int32 index) {
 void CStreaming::RequestModel(int32 index, int32 flags) {
   // Fix (#5711, #5712): a file the streaming gave up on isn't requested again
   // (Load failures, above); its stand-in, if it has one, is loaded instead
-  if (gLoadFailures[index] == STREAMING_GIVEN_UP) {
+  if (ms_anLoadFailures[index] == STREAMING_GIVEN_UP) {
     if (HasStandIn(index))
       LoadStandIn(index);
     return;
@@ -1669,7 +1671,7 @@ void CStreaming::HintNextFilesOnCd(uint32 posn) {
   if (ms_nChosenStreamingPrefetch < 0) {
     char value[16];
     ms_nChosenStreamingPrefetch =
-        UserSettingsGetNamed("StreamingPrefetch", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingPrefetch", value, sizeof(value))
             ? atoi(value)
             : 8;
   }
@@ -1899,7 +1901,7 @@ uint32 CStreaming::LargestEntryInImage(const char *pImageName) {
 void CStreaming::AllocateStreamingBuffer(int32 sectors) {
   char value[16];
   int32 kilobytes =
-      UserSettingsGetNamed("StreamingBufferKB", value, sizeof(value))
+      CUserSettings::GetNamed("StreamingBufferKB", value, sizeof(value))
           ? atoi(value)
           : 0;
 
@@ -2000,7 +2002,7 @@ void CStreaming::ReadMemoryChoice() {
   bool wide = CStreamingBudget::IsWide();
   CStreamingBudget::ms_bMemoryChoiceRead = true;
   CStreamingBudget::ms_nMemoryChoice = 0;
-  if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
+  if (CUserSettings::GetNamed("StreamingMemory", value, sizeof(value))) {
     CStreamingBudget::ms_nMemoryChoice =
         CStreamingBudget::ParseChoice(value, wide, &valid);
     if (!valid)
@@ -2132,7 +2134,7 @@ void CStreaming::SetMemoryChoice(int32 megabytes) {
     strcpy(value, "auto");
   else
     sprintf(value, "%d", (int)megabytes);
-  UserSettingsSetNamed("StreamingMemory", value);
+  CUserSettings::SetNamed("StreamingMemory", value);
   // in the main menu before the first load: Init2 sizes the budget from it
   if (!ms_bIsInitialised)
     return;
@@ -2179,7 +2181,7 @@ void CStreaming::ChooseVehicleModelLimit() {
   char value[16];
   bool valid = true;
   CStreamingBudget::ms_nVehicleChoice = 0;
-  if (UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))) {
+  if (CUserSettings::GetNamed("StreamingVehicleModels", value, sizeof(value))) {
     CStreamingBudget::ms_nVehicleChoice =
         CStreamingBudget::ParseVehicles(value, &valid);
     if (!valid)
@@ -2198,7 +2200,7 @@ void CStreaming::ChooseVehicleModelLimit() {
     desiredNumVehiclesLoaded = NUM_VEHICLE_MODEL_INFOS;
 
   ms_bTrafficVariety =
-      UserSettingsGetNamed("TrafficVariety", value, sizeof(value)) &&
+      CUserSettings::GetNamed("TrafficVariety", value, sizeof(value)) &&
       atoi(value) == 1;
 }
 
@@ -2238,7 +2240,7 @@ bool CStreaming::ms_bTrafficVariety;
 // next-car countdown, at most 14 s, runs out first when it's switched on)
 void CStreaming::SetTrafficVariety(bool bOn) {
   ms_bTrafficVariety = bOn;
-  UserSettingsSetNamed("TrafficVariety", bOn ? "1" : "0");
+  CUserSettings::SetNamed("TrafficVariety", bOn ? "1" : "0");
 }
 
 // returns the frames until the next call
@@ -2293,12 +2295,12 @@ int32 CStreaming::ms_nChosenStreamingBudget = -1;
 
 int32 CStreaming::GetStreamingBudget() {
   if (ms_nChosenStreamingBudget < 0) {
-    // UserSettingsGetNamed checks the value (0 to 50: UserSettings.cpp's
+    // CUserSettings::GetNamed checks the value (0 to 50: UserSettings.cpp's
     // NamedKeys, whose default the menu's save writes when the key isn't there)
     // and says on stderr when it can't take one
     char value[16];
     ms_nChosenStreamingBudget =
-        UserSettingsGetNamed("StreamingBudgetMs", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingBudgetMs", value, sizeof(value))
             ? atoi(value)
             : 3;
   }

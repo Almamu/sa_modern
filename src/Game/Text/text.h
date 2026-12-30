@@ -106,7 +106,7 @@ class CText {
   Bool8 bUsesMultipleTextChunks;
   Bool8 bTextIsLoaded;
   Bool8 bMissionTextIsLoaded;
-  Bool8 bTextIsUtf8; // #5865: the language's GXT is UTF-8 already
+  bool m_bTextIsUtf8; // #5865: the language's GXT is UTF-8 already
   Char LoadedMissionTextName[MISSION_TEXT_NAME_LENGTH];
   Char LoadedCDErrorText[CD_ERROR_TEXT_LENGTH];
   CMissionTextOffsets MissionTextOffsets;
@@ -132,6 +132,10 @@ public:
   Bool8 IsJapanese();
   bool8 IsBasicTextLoaded() { return bTextIsLoaded; }
   char *GetLoadedCDErrorText() { return LoadedCDErrorText; }
+
+private:
+  // sa_modern's, not PC's (#5865, text.cpp): a table's text as UTF-8
+  static void ConvertTableToUtf8(CKeyArray &Keys, CData &Data);
 };
 
 // defined in text.cpp

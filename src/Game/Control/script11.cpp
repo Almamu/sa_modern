@@ -172,7 +172,16 @@ void CTheScripts::ReinitialiseSwitchStatementData() {
   NumberOfEntriesInSwitchTable = 0;
 }
 
+// PC wrote each case at NumberOfEntriesInSwitchTable with no test against the
+// table's 75 entries, so a switch with more cases wrote past it (in the Linux
+// port, over ScriptParams and the statics after it) (#6147). The cases past a
+// full table are dropped: the compiler writes them in order of their values
+// and the table is searched by halves, so the 75 kept stay in order, and a
+// value whose case was dropped goes to the switch's default. No switch of PC's
+// scripts has more than 67 cases
 void CTheScripts::AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress) {
+  if (NumberOfEntriesInSwitchTable >= NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    return;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Value = NewValue;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Address = NewAddress;
   NumberOfEntriesInSwitchTable++;
@@ -188,8 +197,22 @@ void CTheScripts::UseSwitchJumpTable(Int32 *pJumpAddress) {
 
   *pJumpAddress = 0;
 
+  // a switch with no cases goes to its default (#6147): PC searched the table
+  // from entry 0 to entry 255 (NumberOfEntriesInSwitchTable - 1 as a UInt8),
+  // past the table's end
+  if (NumberOfEntriesInSwitchTable == 0) {
+    *pJumpAddress = SwitchDefaultAddress;
+    ReinitialiseSwitchStatementData();
+    return;
+  }
+
+  // never past the table, as AddToSwitchJumpTable keeps it (#6147)
+  uint16 numEntries = NumberOfEntriesInSwitchTable;
+  if (numEntries > NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    numEntries = NUM_SWITCH_JUMP_TABLE_ENTRIES;
+
   Lowest = 0;
-  Highest = NumberOfEntriesInSwitchTable - 1;
+  Highest = numEntries - 1;
   bFound = FALSE;
 
   while (!bFound && Highest - Lowest > 1) {
@@ -1135,16 +1158,23 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     }
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
-  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP:
+  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP: {
     CollectParameters(1);
-    pPlayer = &CWorld::Players[ScriptParams[0]];
+    const int32 playerIndex = ScriptParams[0];
     ReadTextLabelFromScript(ClothesTextureName, SCRIPT_TEXT_LABEL16_LENGTH);
     ReadTextLabelFromScript(ClothesModelName, SCRIPT_TEXT_LABEL16_LENGTH);
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, gives nothing and buys nothing (#6158, #6161); the labels and
+    // the body part are still read, so the script goes on at the right place
+    if (!CWorld::HasPlayerClothes(playerIndex))
+      return 0;
+    pPlayer = &CWorld::Players[playerIndex];
     pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(
         ClothesTextureName, ClothesModelName, ScriptParams[0]);
     CShopping::SetPlayerHasBought(CKeyGen::GetUppercaseKey(ClothesTextureName));
     return 0;
+  }
   case COMMAND_CLEAR_LOADED_SHOP:
     CShopping::RemoveLoadedShop();
     return 0;
@@ -1187,6 +1217,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FIRE_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerFireWeapon = FALSE;
     } else {
@@ -1766,6 +1799,12 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_IS_PLAYER_PERFORMING_WHEELIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
@@ -1779,6 +1818,12 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PERFORMING_STOPPIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
@@ -2363,6 +2408,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_DUCK_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerDuck = FALSE;
     } else {

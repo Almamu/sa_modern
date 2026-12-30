@@ -1,24 +1,9 @@
 /* PC only: the stencil shadows, which Android doesn't have, so all of this is
    written from the asm, and the names are made up unless a label gave them */
 
-// the original's file defines d3d8.h's 12 IIDs at 87275c-87281c, after its
-// plain .rdata (MAX_HORIZ_MOUSE_ACCEL and handlingMgr.h's constants) and before
-// birds.cpp's, in its .rdata's run: the DirectX 9.0b SDK's d3d8.h read under
-// INITGUID gives exactly those, in that order, and as cl writes the file's
-// plain .rdata where its last member is, ahead of the game's headers. windows.h
-// comes in ahead of <initguid.h>, or its own headers' GUIDs would be made too,
-// and its MoveMemory macro would rename CMemoryMgr's (controllerconfig.h's
-// #undef). dxguid.lib has the same GUIDs, which LINK would pull and put among
-// the libraries' data sa_modern leaves out d3d8.h, which the Windows SDK
-// doesn't have: nothing here uses it, it was only read for where the original's
-// GUIDs are
-#ifndef PLATFORM_LINUX // the Linux port defines no DirectX GUIDs
-                       // (docs/linux-port.md)
-#include <windows.h>
-
-#include <initguid.h>
-#undef MoveMemory
-#endif
+// the original's file defined d3d8.h's 12 IIDs here (87275c-87281c), which
+// nothing uses and the Windows SDK doesn't have (#6143: the GUIDs the game
+// uses are win/guids.cpp's)
 #include <rpworld.h>
 #include <rwcore.h>
 
@@ -99,8 +84,8 @@ public:
   // m_fExtrudeFloorZ); worked out for the light and position below, from point
   // m_nNextExtrude on
   float *m_pExtrudes;
-  Int32 m_nNumExtrudes;
-  Int32 m_nNextExtrude;
+  int32 m_nNumExtrudes;
+  int32 m_nNextExtrude;
   bool m_bExtrudesReady;
   float m_fExtrudeFloorZ;
   CVector m_vecExtrudeLight;
@@ -108,7 +93,7 @@ public:
   // #5948: a vehicle's shadow mesh closed where it's open, the triangles that
   // fill its holes (FindStencilShadowMeshCaps), after its own
   CColTriangle *m_pCapTriangles;
-  Int32 m_nNumCapTriangles;
+  int32 m_nNumCapTriangles;
 
   CStencilShadowObject();
   ~CStencilShadowObject();
@@ -276,45 +261,45 @@ static void AddStencilShadowEdge(CStencilShadowEdge *pEdges, UInt16 *pNumEdges,
 // triangle. A mesh whose open edges don't make simple loops (a point on two
 // holes, or triangles wound the wrong way) is left as it was. Returns the
 // number of triangles, in *ppCaps (CMemoryMgr's), or 0. sa_modern's own
-static Int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
+static int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
                                        CColTriangle **ppCaps) {
   *ppCaps = nullptr;
-  Int32 numTriangles = pColData->m_nNoOfShadTriangles;
-  Int32 numPoints = pColData->m_nNoOfShadTriangleVerts;
+  int32 numTriangles = pColData->m_nNoOfShadTriangles;
+  int32 numPoints = pColData->m_nNoOfShadTriangleVerts;
   if (numTriangles <= 0 || numPoints <= 0)
     return 0;
 
   // every edge as its triangle has it, (from << 16) | to, sorted
-  Int32 numEdges = numTriangles * 3;
-  UInt32 *pEdges = (UInt32 *)CMemoryMgr::Malloc(numEdges * sizeof(UInt32), 0);
-  for (Int32 i = 0; i < numTriangles; i++) {
+  int32 numEdges = numTriangles * 3;
+  uint32 *pEdges = (uint32 *)CMemoryMgr::Malloc(numEdges * sizeof(uint32), 0);
+  for (int32 i = 0; i < numTriangles; i++) {
     const CColTriangle &triangle = pColData->m_pShadTriangleArray[i];
-    pEdges[i * 3 + 0] = ((UInt32)triangle.m_nIndex1 << 16) | triangle.m_nIndex2;
-    pEdges[i * 3 + 1] = ((UInt32)triangle.m_nIndex2 << 16) | triangle.m_nIndex3;
-    pEdges[i * 3 + 2] = ((UInt32)triangle.m_nIndex3 << 16) | triangle.m_nIndex1;
+    pEdges[i * 3 + 0] = ((uint32)triangle.m_nIndex1 << 16) | triangle.m_nIndex2;
+    pEdges[i * 3 + 1] = ((uint32)triangle.m_nIndex2 << 16) | triangle.m_nIndex3;
+    pEdges[i * 3 + 2] = ((uint32)triangle.m_nIndex3 << 16) | triangle.m_nIndex1;
   }
   std::sort(pEdges, pEdges + numEdges);
-  auto hasEdge = [&](UInt32 edge) {
+  auto hasEdge = [&](uint32 edge) {
     return std::binary_search(pEdges, pEdges + numEdges, edge);
   };
 
   // each point's open edge out of it (the point it goes to + 1, 0 for none)
-  Int32 *pNext = (Int32 *)CMemoryMgr::Malloc(numPoints * sizeof(Int32), 0);
-  Int32 *pIncoming = (Int32 *)CMemoryMgr::Malloc(numPoints * sizeof(Int32), 0);
-  for (Int32 i = 0; i < numPoints; i++)
+  int32 *pNext = (int32 *)CMemoryMgr::Malloc(numPoints * sizeof(int32), 0);
+  int32 *pIncoming = (int32 *)CMemoryMgr::Malloc(numPoints * sizeof(int32), 0);
+  for (int32 i = 0; i < numPoints; i++)
     pNext[i] = pIncoming[i] = 0;
   bool bSimple = true;
-  Int32 numOpen = 0;
-  for (Int32 i = 0; i < numEdges && bSimple; i++) {
-    UInt32 edge = pEdges[i];
-    UInt32 from = edge >> 16, to = edge & 0xFFFF;
+  int32 numOpen = 0;
+  for (int32 i = 0; i < numEdges && bSimple; i++) {
+    uint32 edge = pEdges[i];
+    uint32 from = edge >> 16, to = edge & 0xFFFF;
     bool bTwice = (i > 0 && pEdges[i - 1] == edge) ||
                   (i + 1 < numEdges && pEdges[i + 1] == edge);
     bool bReversed = hasEdge((to << 16) | from);
     if (bReversed && !bTwice)
       continue;
-    if (bTwice || from == to || from >= (UInt32)numPoints ||
-        to >= (UInt32)numPoints || pNext[from] || pIncoming[to])
+    if (bTwice || from == to || from >= (uint32)numPoints ||
+        to >= (uint32)numPoints || pNext[from] || pIncoming[to])
       bSimple = false; // wound the wrong way, or a point on two holes
     else {
       pNext[from] = to + 1;
@@ -324,22 +309,22 @@ static Int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
   }
 
   CColTriangle *pCaps = nullptr;
-  Int32 numCaps = 0;
+  int32 numCaps = 0;
   if (bSimple && numOpen > 0) {
-    for (Int32 i = 0; i < numPoints && bSimple; i++)
+    for (int32 i = 0; i < numPoints && bSimple; i++)
       if (pNext[i] && !pIncoming[i])
         bSimple = false;
-    Int32 *pLoop = (Int32 *)CMemoryMgr::Malloc(numOpen * sizeof(Int32), 0);
+    int32 *pLoop = (int32 *)CMemoryMgr::Malloc(numOpen * sizeof(int32), 0);
     CVector *pLoopPoints =
         (CVector *)CMemoryMgr::Malloc(numOpen * sizeof(CVector), 0);
     pCaps =
         (CColTriangle *)CMemoryMgr::Malloc(numOpen * sizeof(CColTriangle), 0);
-    for (Int32 i = 0; i < numPoints && bSimple; i++) {
+    for (int32 i = 0; i < numPoints && bSimple; i++) {
       if (!pNext[i])
         continue;
       // around the hole, back to where it started
-      Int32 length = 0;
-      Int32 v = i;
+      int32 length = 0;
+      int32 v = i;
       do {
         if (length >= numOpen || !pNext[v]) {
           bSimple = false;
@@ -351,16 +336,16 @@ static Int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
         length++;
         v = pNext[v] - 1;
       } while (v != i);
-      for (Int32 k = 0; k < length; k++)
+      for (int32 k = 0; k < length; k++)
         pNext[pLoop[k]] = 0; // followed
       if (!bSimple || length < 3)
         continue;
       // the fan from loop point `start`: (start, k + 1, k), against the loop's
       // way round; the first start whose triangles all have an area
-      Int32 start = 0;
-      for (Int32 s = 0; s < length; s++) {
+      int32 start = 0;
+      for (int32 s = 0; s < length; s++) {
         bool bFlat = false;
-        for (Int32 k = 1; k < length - 1 && !bFlat; k++) {
+        for (int32 k = 1; k < length - 1 && !bFlat; k++) {
           CVector a = pLoopPoints[s];
           CVector b = pLoopPoints[(s + k) % length];
           CVector c = pLoopPoints[(s + k + 1) % length];
@@ -373,7 +358,7 @@ static Int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
           break;
         }
       }
-      for (Int32 k = 1; k < length - 1; k++)
+      for (int32 k = 1; k < length - 1; k++)
         pCaps[numCaps++].Set(pLoop[start], pLoop[(start + k + 1) % length],
                              pLoop[(start + k) % length], 0, 0);
     }
@@ -588,7 +573,7 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject,
 #define STENCIL_SHADOW_FLOOR_MARGIN                                            \
   2.0f // how far under the object's floor a point with no surface on its line
        // ends
-static Int32 nStencilShadowRaysLeft;
+static int32 nStencilShadowRaysLeft;
 
 // how far (in light vectors) a point goes to end at the object's floor, never
 // further than PC's length
@@ -603,12 +588,12 @@ static float FloorBuildingShadowPoint(const CVector &vecPoint,
 // the object's floor: STENCIL_SHADOW_FLOOR_MARGIN under the lowest point of its
 // shadow mesh, or under the ground beneath the mesh's middle if lower (wires
 // and signs, which don't reach the ground)
-static float FindBuildingShadowFloor(const CVector *pPoints, Int32 numPoints) {
+static float FindBuildingShadowFloor(const CVector *pPoints, int32 numPoints) {
   if (numPoints <= 0)
     return 0.0f;
   float fFloorZ = pPoints[0].z;
   CVector vecMiddle(0.0f, 0.0f, 0.0f);
-  for (Int32 i = 0; i < numPoints; i++) {
+  for (int32 i = 0; i < numPoints; i++) {
     fFloorZ = MIN(fFloorZ, pPoints[i].z);
     vecMiddle += pPoints[i];
   }
@@ -653,7 +638,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
     const CVector vecLast =
         colPoint.GetPosition() + vecUnit * (2.0f * STENCIL_SHADOW_RAY_MARGIN);
     float fMargin = STENCIL_SHADOW_RAY_MARGIN;
-    for (Int32 i = 0; i < 3; i++) {
+    for (int32 i = 0; i < 3; i++) {
       CColPoint nextPoint;
       CEntity *pNextEntity = nullptr;
       if (!CWorld::ProcessLineOfSight(vecFrom, vecLast, nextPoint, pNextEntity,
@@ -688,7 +673,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
 // out yet end at its floor
 static void UpdateBuildingShadowExtrudes(CStencilShadowObject *pObject,
                                          const CVector *pPoints,
-                                         Int32 numPoints,
+                                         int32 numPoints,
                                          const CVector &vecLight) {
   CEntity *pEntity = pObject->m_pOwner;
   bool bRestart = false;
@@ -719,7 +704,7 @@ static void UpdateBuildingShadowExtrudes(CStencilShadowObject *pObject,
     // look), so the shadow is there from the start; a set worked out again
     // keeps its old lengths meanwhile
     if (!pObject->m_bExtrudesReady)
-      for (Int32 i = 0; i < numPoints; i++)
+      for (int32 i = 0; i < numPoints; i++)
         pObject->m_pExtrudes[i] = FloorBuildingShadowPoint(
             pPoints[i], vecLight, pObject->m_fExtrudeFloorZ);
     pObject->m_bExtrudesReady = true;
@@ -1114,7 +1099,7 @@ static void RenderStencilShadowPass(float fade) {
   CRGBA colour(0, 0, 0, 50);
 
   colour.alpha = (colour.alpha * CTimeCycle::GetShadowStrength()) >> 8;
-  colour.alpha = (UInt8)(colour.alpha * fade);
+  colour.alpha = (uint8)(colour.alpha * fade);
   CSprite2d::DrawRect(CRect(0.0f, 0.0f, (float)RsGlobal.screenWidth,
                             (float)RsGlobal.screenHeight),
                       colour);

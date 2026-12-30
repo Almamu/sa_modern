@@ -47,14 +47,14 @@
 // other (its AddRef leaked). The fade thread's pass and every look at the
 // requests now hold this lock, taken for microseconds. It's set up with the
 // object, as SetBufferVolume is called before Initialise
-static PsMutex *FadeRequestsLock;
+PsMutex *CAESmoothFadeThread::ms_pFadeRequestsLock;
 
 CAESmoothFadeThread::CAESmoothFadeThread()
     : m_Thread(nullptr), m_bInitialised(false), m_bActive(false),
       m_numRequests(0), m_lastRequest(0) {
   m_currentTime = 0;
   m_nSmoothFades = 0;
-  FadeRequestsLock = psMutexCreate();
+  ms_pFadeRequestsLock = psMutexCreate();
 }
 
 CAESmoothFadeThread::~CAESmoothFadeThread() {}
@@ -81,13 +81,13 @@ void CAESmoothFadeThread::CancelFade(IDirectSoundBuffer *oalSource) {
   if (m_bSmoothFadesDisabled)
     return;
 
-  psMutexLock(FadeRequestsLock);
+  psMutexLock(ms_pFadeRequestsLock);
   for (int i = 0; i < MAX_SMOOTH_FADE_REQUESTS; i++) {
     if (m_fadeRequests[i].state == AE_FADE_STATE_ACTIVE &&
         m_fadeRequests[i].oalSource == oalSource)
       m_fadeRequests[i].state = AE_FADE_STATE_CANCELLED;
   }
-  psMutexUnlock(FadeRequestsLock);
+  psMutexUnlock(ms_pFadeRequestsLock);
 }
 
 // volDiff's difference is bracketed: without the brackets cl stores it right
@@ -122,7 +122,7 @@ bool CAESmoothFadeThread::RequestFade(IDirectSoundBuffer *oalSource,
     return true;
   }
 
-  psMutexLock(FadeRequestsLock);
+  psMutexLock(ms_pFadeRequestsLock);
   for (int i = 0; i < m_nSmoothFades; i++) {
     if (m_fadeRequests[i].state == AE_FADE_STATE_IDLE) {
       if (!foundSlot) {
@@ -146,7 +146,7 @@ bool CAESmoothFadeThread::RequestFade(IDirectSoundBuffer *oalSource,
 #endif
     if (m_fadeRequests[slot].state == AE_FADE_STATE_ACTIVE) {
       if (m_fadeRequests[slot].shouldStop) {
-        psMutexUnlock(FadeRequestsLock);
+        psMutexUnlock(ms_pFadeRequestsLock);
         return true;
       }
     } else {
@@ -184,13 +184,13 @@ bool CAESmoothFadeThread::RequestFade(IDirectSoundBuffer *oalSource,
     m_fadeRequests[slot].state = AE_FADE_STATE_ACTIVE;
   }
 
-  psMutexUnlock(FadeRequestsLock);
+  psMutexUnlock(ms_pFadeRequestsLock);
   return foundSlot;
 }
 
 void CAESmoothFadeThread::SetBufferVolume(IDirectSoundBuffer *oalSource,
                                           float volume) {
-  psMutexLock(FadeRequestsLock);
+  psMutexLock(ms_pFadeRequestsLock);
   if (!m_bSmoothFadesDisabled) {
     for (int i = 0; i < MAX_SMOOTH_FADE_REQUESTS; i++) {
       if (m_fadeRequests[i].state == AE_FADE_STATE_ACTIVE &&
@@ -198,7 +198,7 @@ void CAESmoothFadeThread::SetBufferVolume(IDirectSoundBuffer *oalSource,
         if (m_fadeRequests[i].shouldStop ||
             volume == m_fadeRequests[i].finishVol ||
             CMaths::Eq(m_fadeRequests[i].finishVol, volume, 0.01f)) {
-          psMutexUnlock(FadeRequestsLock);
+          psMutexUnlock(ms_pFadeRequestsLock);
           return;
         }
 
@@ -209,14 +209,14 @@ void CAESmoothFadeThread::SetBufferVolume(IDirectSoundBuffer *oalSource,
   }
 
   oalSource->SetVolume((LONG)(volume * 100.0f));
-  psMutexUnlock(FadeRequestsLock);
+  psMutexUnlock(ms_pFadeRequestsLock);
 }
 
 void CAESmoothFadeThread::Service() {
   float currentVol;
   LONG volume = 0;
 
-  psMutexLock(FadeRequestsLock);
+  psMutexLock(ms_pFadeRequestsLock);
   m_currentTime = (UInt32)CAEAudioUtility::GetCurrentTimeInMilliseconds();
 
   for (int i = 0; i < MAX_SMOOTH_FADE_REQUESTS; i++) {
@@ -282,7 +282,7 @@ void CAESmoothFadeThread::Service() {
       m_fadeRequests[i].state = AE_FADE_STATE_IDLE;
     }
   }
-  psMutexUnlock(FadeRequestsLock);
+  psMutexUnlock(ms_pFadeRequestsLock);
 }
 
 uint32 CAESmoothFadeThread::SmoothFadeProc(void *param) {

@@ -539,7 +539,7 @@ void CProjectileInfo::Update() {
           // one particle a metre of this frame's flight and at least one a
           // frame in PC, is PC's count for a 25 fps frame's flight here, shared
           // out by the game clock (fx.h)
-          int32 numParticles = FxParticlesThisFrameAlong(
+          int32 numParticles = Fx_c::FxParticlesThisFrameAlong(
               ROCKET_TRAIL_PARTICLES_PER_METRE, pProj->m_vecMoveSpeed,
               pProj->RandomSeed);
 

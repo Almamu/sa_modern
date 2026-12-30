@@ -147,6 +147,14 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_IN_INFO_ZONE:
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161); the label is still read, so the script goes on
+    // at the right place
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      ReadTextLabelFromScript(ZoneLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ReadTextLabelFromScript(ZoneLabel, SCRIPT_TEXT_LABEL_LENGTH);
     FindZoneInt = 0;
@@ -279,6 +287,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     // CardStack holds up to six decks of 52 cards (312), each card a value 1-52
     // placed at a random free position; a 0 marks the end of the shuffled decks
     CollectParameters(1);
+    // more decks than CardStack holds shuffle six (#6158)
+    ScriptParams[0] = CTheScripts::GetNumCardDecksToShuffle(ScriptParams[0]);
     for (int i = 0; i < NUM_CARDS_IN_STACK; i++)
       CTheScripts::CardStack[i] = 0;
     for (int i = 0; i < NUM_CARDS_IN_STACK; i++)

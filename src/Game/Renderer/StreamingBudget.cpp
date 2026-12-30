@@ -31,7 +31,7 @@ void CStreamingBudget::StartSecond() { ms_nLetGo = ms_nThrash = ms_nOvers = 0; }
 
 // a number of the text and nothing else after it (spaces aside); false for
 // anything else
-static bool ParseNumber(const char *pText, long *pValue) {
+bool CStreamingBudget::ParseNumber(const char *pText, long *pValue) {
   char *pEnd;
   if (pText == nullptr || *pText == '\0')
     return false;
@@ -41,7 +41,7 @@ static bool ParseNumber(const char *pText, long *pValue) {
   return pEnd != pText && *pEnd == '\0';
 }
 
-static bool IsAuto(const char *pText) {
+bool CStreamingBudget::IsAuto(const char *pText) {
   return pText && (pText[0] == 'a' || pText[0] == 'A') &&
          (pText[1] == 'u' || pText[1] == 'U') &&
          (pText[2] == 't' || pText[2] == 'T') &&

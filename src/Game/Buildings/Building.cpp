@@ -12,30 +12,10 @@
 // library asked for libcpmt before LIBCMT (a C++ header's #pragma comment(lib),
 // which cl writes ahead of /MT's), as the exe has LIBCPMT's operator new[] and
 // new (newaop.obj and newop.obj, at 821195) where LIBCMT's would be, and
-// Building.obj is that first object (#3752). The original's .rdata run of this
-// file (85839c-858634) has, ahead of its MAX_HORIZ_MOUSE_ACCEL, the _Iosb and
-// _Locbase constants (39, as <xiosbase> and <xlocale> define them), dplay.h's
-// 12 GUIDs and WinIoCtl.h's 12 GUID_DEVINTERFACE_*: with the game's headers,
-// then windows.h, <initguid.h>, WinIoCtl.h, the DirectX 9.0b SDK's dplay.h and
-// a C++ header that reads <xiosbase>, cl 13 emits the file's .rdata as the
-// original's run, all 70 in its order (it writes the last definition first).
-// windows.h comes in ahead of <initguid.h>, or its CommDlg.h's two GUIDs, which
-// the run doesn't have, would be made too, and WinIoCtl.h (which windows.h
-// reads through WinSCard.h) is read again under it. Which C++ header isn't
-// known: <ios>, <istream>, <ostream>, <iostream> and <string> all give the
-// same, and <ios> is the least of them. Uuid.lib, dxguid.lib and libcpmt's
-// string.obj have the same data, which LINK would put among the libraries'
-// sa_modern leaves out dplay.h, which the Windows SDK doesn't have: nothing
-// here uses it, it was only read for where the original's GUIDs are
-#ifndef PLATFORM_LINUX // the Linux port defines no DirectX GUIDs
-                       // (docs/linux-port.md)
-#include <windows.h>
-
-#include <initguid.h>
-
-#include <ios>
-#include <winioctl.h>
-#endif
+// Building.obj is that first object (#3752). Its .rdata's GUIDs (dplay.h's and
+// WinIoCtl.h's, which it read with windows.h, <initguid.h> and <ios>) are left
+// out: nothing uses them (#6143; the SDK's GUIDs the game uses are
+// win/guids.cpp's)
 // Pools.h after <ios>, as the original's layout has it: Building.obj's
 // CPools::GetBuildingPool copy (403df0) comes after LOCALE.H's ___dummy
 // (403de0), so the unit read Pools.h after the C++ header (#4885)

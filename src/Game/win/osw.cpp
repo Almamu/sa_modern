@@ -4,9 +4,24 @@
 #include <shlobj.h>
 // K32GetProcessMemoryInfo, kernel32's, for psGetMemoryInfo (#6066)
 #include <psapi.h>
+// _getcwd, _chdir and _mkdir, for the platform layer's folders (#6143)
+#include <direct.h>
+// _commit, for psFileCommit (#6143)
+#include <io.h>
 
 #include "../../RenderWare/driver/common/portcpu.h"
 #include <ddraw.h>
+// DirectInput 8's pads and mouse, which controllerconfig.h no longer brings in
+// (#6143)
+#ifndef DIRECTINPUT_VERSION
+#define DIRECTINPUT_VERSION 0x0800
+#endif
+#include <dinput.h>
+// windows.h's macros, which would rename what CMemoryMgr and CMenuSystem
+// declare (controllerconfig.h undid them for this unit before #6143)
+#undef MoveMemory
+#undef InsertMenu
+
 #include <dsound.h>
 #include <evcode.h>
 #include <math.h>
@@ -273,11 +288,11 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 // setting is kept since: the key the registry's name stands for, as text
 // (REG_SZ), size - 1 characters at most and a 0. PC read the registry's
 // HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas (OpenSettingsRegistryKey),
-// now read only for the import (LegacySettingsRead)
+// now read only for the import (CUserSettings::ReadLegacySettings)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size) {
   if (type)
     *type = REG_SZ;
-  return UserSettingsGetNamed(name, static_cast<char *>(data), size)
+  return CUserSettings::GetNamed(name, static_cast<char *>(data), size)
              ? ERROR_SUCCESS
              : ERROR_FILE_NOT_FOUND;
 }
@@ -305,10 +320,15 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   return true;
 }
 
+// Ours (#6143, osw.h): ReadRegistryValue's text, for the game's units
+bool ReadRegistryText(const char *name, char *value, uint32 size) {
+  return ReadRegistryValue(name, value, nullptr, size) == ERROR_SUCCESS;
+}
+
 // real name unknown: named from what it does (PC only) (was sub_744EE0)
 // (fix, #5664) into sa.ini, written at once: PC wrote the registry's value
-LONG WriteRegistryString(const char *name, const char *value) {
-  UserSettingsSetNamed(name, value);
+int32 WriteRegistryString(const char *name, const char *value) {
+  CUserSettings::SetNamed(name, value);
   return ERROR_SUCCESS;
 }
 
@@ -318,7 +338,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
   char text[16];
 
   sprintf(text, "%lu", (unsigned long)value);
-  UserSettingsSetNamed(name, text);
+  CUserSettings::SetNamed(name, text);
   return ERROR_SUCCESS;
 }
 
@@ -326,7 +346,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // (UserSettings.cpp, at the first start with no sa.ini): each one's name and
 // its value as text (a REG_DWORD's or a REG_QWORD's low half as its number).
 // The key is only read, not made, and nothing in it is changed
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   HKEY key;
 
   if (RegOpenKeyExA(HKEY_CURRENT_USER,
@@ -1015,6 +1035,104 @@ void psPathnameDestroy(RwChar *buffer) {
     RwFree(buffer);
   }
 }
+
+// Ours (#6143, skeleton/platform.h): PC's files and folders, the same calls.
+// A PsFile is the file's HANDLE, a PsFileFind a heap object holding the
+// search's
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself
+bool psFileCommit(FILE *file) { return _commit(_fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return _getcwd(buffer, (int)size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return _chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return _mkdir(path) == 0; }
 
 RwChar psPathGetSeparator() { return '\\'; }
 
@@ -2454,6 +2572,46 @@ HRESULT videoPlayerEvent() {
 
 bool IsForeground() { return ForegroundApp; }
 
+// Ours (#6143, skeleton/platform.h): cheat.cpp's test, as it was
+RwBool psWindowIsForeground() {
+  return GetForegroundWindow() == (HWND)PSGLOBAL(hWnd);
+}
+
+// Ours (#6143, skeleton/platform.h): PC's CAEUserRadioTrackManager::
+// RetrievePathFromShortcutFile, as it was. COM is started and ended around it:
+// PC started it once for the scan's thread (writeUtraxThread), whose only COM
+// was this. PC kept the path's buffer when GetPath failed; it's freed now
+RwChar *psShellLinkGetTarget(const RwChar *shortcut) {
+  IShellLinkA *pShellLink;
+  IPersistFile *pPersistFile;
+  WIN32_FIND_DATAA FindData;
+  WCHAR WidePath[MAX_PATH];
+  RwChar *pPath = nullptr;
+  HRESULT Com = CoInitialize(nullptr);
+
+  if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                 IID_IShellLinkA,
+                                 reinterpret_cast<void **>(&pShellLink)))) {
+    if (SUCCEEDED(pShellLink->QueryInterface(
+            IID_IPersistFile, reinterpret_cast<void **>(&pPersistFile)))) {
+      MultiByteToWideChar(CP_ACP, 0, shortcut, -1, WidePath, MAX_PATH);
+      if (SUCCEEDED(pPersistFile->Load(WidePath, STGM_READ))) {
+        pPath = new RwChar[MAX_PATH];
+        if (FAILED(pShellLink->GetPath(pPath, MAX_PATH, &FindData,
+                                       SLGP_SHORTPATH))) {
+          delete[] pPath;
+          pPath = nullptr;
+        }
+      }
+      pPersistFile->Release();
+    }
+    pShellLink->Release();
+  }
+  if (SUCCEEDED(Com))
+    CoUninitialize();
+  return pPath;
+}
+
 // A fix of an alt-tab skipping the cutscene (focA, the user's choice). PC
 // returns bWindowActive, which the main loop sets again only after the first
 // frame back has played, so in that frame
@@ -3204,12 +3362,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    ControlsManager.m_OldJoyState = state;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -3372,6 +3530,44 @@ HRESULT DInput8_GetMouseState(DIMOUSESTATE2 *state) {
   }
 
   return S_OK;
+}
+
+// Ours (#6143, skeleton/platform.h): what CPad, the controls and the menus
+// read from the devices on PC, the same calls
+RwBool psMouseGetState(PsMouseState *state) {
+  DIMOUSESTATE2 mouse;
+  static_assert(sizeof(PsMouseState) == sizeof(DIMOUSESTATE2),
+                "PsMouseState is DIMOUSESTATE2's layout");
+  if (DInput8_GetMouseState(&mouse) < 0)
+    return FALSE;
+  memcpy(state, &mouse, sizeof(*state));
+  return TRUE;
+}
+
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes) {
+  *buttons = *axes = 0;
+  if (!PSMOUSE)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  PSMOUSE->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *axes = caps.dwAxes;
+  return TRUE;
+}
+
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad) {
+  LPDIRECTINPUTDEVICE8A pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  *buttons = 0;
+  *gamepad = FALSE;
+  if (!pad)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  HRESULT hr = pad->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *gamepad = (caps.dwDevType & 0xff) == DI8DEVTYPE_GAMEPAD;
+  return hr == DI_OK;
 }
 
 void DIReleaseMouse() {
@@ -4786,7 +4982,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   // the saved controls (sa.ini's, #5664), over the defaults set above: PC read
   // gta_sa.set's here; then the device selection's resolution, now that the
   // controls in memory are the saved ones (psSelectDevice's resolutionToSave)
-  LoadSavedControls();
+  CControllerConfigManager::LoadSavedControls();
   savedControlsLoaded = TRUE;
   if (resolutionToSave) {
     resolutionToSave = FALSE;

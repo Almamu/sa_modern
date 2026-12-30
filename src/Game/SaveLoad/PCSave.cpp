@@ -3,6 +3,7 @@
 #include "../Renderer/font.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psFileFindFirst, psFileDelete
 #include "GenericGameStorage.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -18,7 +19,7 @@
 
 C_PcSave PcSaveHelper;
 // in .bss here, where Android initialises it to "GTASAsf"
-char DefaultPCSaveFileName[MAX_PATH];
+char DefaultPCSaveFileName[SAVE_FILE_NAME_LENGTH];
 char TopLineEmptyFile[27] = "THIS FILE IS NOT VALID YET";
 
 // The numbers left bare in this file (#4452) are Android's literals too:
@@ -49,7 +50,8 @@ Int8 C_PcSave::SaveSlot(int32 SlotNum) {
 }
 
 void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString) {
-  snprintf(pString, MAX_PATH, "%s%i%s", DefaultPCSaveFileName, SlotIndex + 1,
+  snprintf(pString, SAVE_FILE_NAME_LENGTH, "%s%i%s", DefaultPCSaveFileName,
+           SlotIndex + 1,
            ".b"); // callers' are MAX_PATH long
 }
 
@@ -57,13 +59,13 @@ void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString) {
 bool C_PcSave::DeleteSlot(int32 SlotNumber) {
   PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
-  char FileToUse[MAX_PATH];
+  char FileToUse[SAVE_FILE_NAME_LENGTH];
   s_native FileHandle = 0;
 
   snprintf(FileToUse, sizeof(FileToUse), "%s%i.b", DefaultPCSaveFileName,
            SlotNumber + 1);
 
-  DeleteFileA(FileToUse);
+  psFileDelete(FileToUse);
 
   FileHandle = CFileMgr::OpenFile(FileToUse, "rb");
   if (FileHandle) {
@@ -77,7 +79,7 @@ bool C_PcSave::DeleteSlot(int32 SlotNumber) {
 // #5738: a save file's slot from its name, GTASAsf<n>.b (any case, n from 1
 // with no leading 0, GenerateGameFilename's form): n - 1, or -1 for any other
 // name
-static int32 SaveFileSlot(const char *pName) {
+int32 C_PcSave::SaveFileSlot(const char *pName) {
   const char *pPrefix = "GTASAsf";
   while (*pPrefix) {
     if (tolower((unsigned char)*pName++) != tolower((unsigned char)*pPrefix++))
@@ -107,23 +109,23 @@ static int32 SaveFileSlot(const char *pName) {
 // and the date's text are CheckSlot's, for a save once its row is first drawn:
 // 500 saves are about 100 MB, which PC's way read each time the menu opened
 void C_PcSave::PopulateSlotInfo() {
-  char FileToOpen[MAX_PATH];
-  char Pattern[MAX_PATH];
+  char FileToOpen[SAVE_FILE_NAME_LENGTH];
+  char Pattern[SAVE_FILE_NAME_LENGTH];
   s_native FileHandle = 0;
   CSimpleVariablesSaveStructure slotData;
-  WIN32_FIND_DATAA FindData;
+  PsFileFound FindData;
 
   PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
   CGenericGameStorage::ClearSaveList();
 
   snprintf(Pattern, sizeof(Pattern), "%s*.b", DefaultPCSaveFileName);
-  HANDLE Find = FindFirstFileA(Pattern, &FindData);
-  if (Find == INVALID_HANDLE_VALUE)
+  PsFileFind *Find = psFileFindFirst(Pattern, &FindData);
+  if (Find == nullptr)
     return;
   do {
-    if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+    if (FindData.folder)
       continue;
-    int32 SlotIndex = SaveFileSlot(FindData.cFileName);
+    int32 SlotIndex = SaveFileSlot(FindData.name);
     // one save a number: a folder that matches names without case (the ports')
     // may have two spellings of one
     if (SlotIndex < 0 || CGenericGameStorage::FindSaveSlot(SlotIndex))
@@ -152,8 +154,8 @@ void C_PcSave::PopulateSlotInfo() {
       }
       CFileMgr::CloseFile(FileHandle);
     }
-  } while (FindNextFileA(Find, &FindData));
-  FindClose(Find);
+  } while (psFileFindNext(Find, &FindData));
+  psFileFindClose(Find);
 
   CGenericGameStorage::SortSaveList();
 }
@@ -171,7 +173,7 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
     return;
   pSave->bChecked = true;
 
-  char FileToOpen[MAX_PATH];
+  char FileToOpen[SAVE_FILE_NAME_LENGTH];
   char SaveDateTime[SAVE_SLOT_DATE_LENGTH];
   char LoadFileName[SAVE_FILE_NAME_LENGTH];
   char LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];

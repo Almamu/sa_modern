@@ -9,7 +9,7 @@
 #include "../Task/Task.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
-#include "../skeleton/platform.h" // psGetPerformanceCounter
+#include "../skeleton/platform.h" // psGetPerformanceCounter, psMouseGetState, psMouseGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -211,12 +211,10 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
   }
 
   if (PSGLOBAL(pMouseDevice)) {
-    DIDEVCAPS devCaps;
-    devCaps.dwSize = sizeof(DIDEVCAPS);
-    static_cast<IDirectInputDevice8A *>(PSGLOBAL(pMouseDevice))
-        ->GetCapabilities(&devCaps);
+    RwUInt32 buttons, axes;
+    psMouseGetCaps(&buttons, &axes);
 
-    switch (devCaps.dwButtons) {
+    switch (buttons) {
     case 3:
     case 4:
     case 5:
@@ -233,7 +231,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
       break;
     }
 
-    if (devCaps.dwAxes == 3) {
+    if (axes == 3) {
       MouseSetUp.m_bWheelMovedUp = true;
       MouseSetUp.m_bWheelMovedDown = true;
     }
@@ -241,12 +239,6 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
 
   return MouseSetUp;
 }
-
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
 
 // The mouse's smoothing (#5525), the fix's own; PC has none. The camera turns a
 // fixed angle for each count the mouse reports (0.31 degrees at the default
@@ -258,21 +250,18 @@ LONG WriteRegistryString(const char *name,
 // count, and the movement comes in that much later. Every count still comes
 // through, in the same total. 0 or none, PC's: each read's movement at once; a
 // user folder without it gets MouseSmoothing=0 written. Read once
-namespace {
-const int32 MAX_MOUSE_SPREADS = 128;
-struct MouseSpread {
+struct CPad::MouseSpread {
   double Start; // seconds, on psGetPerformanceCounter
   double Length;
   float X, Y;         // the read's movement
   float DoneX, DoneY; // what of it has been let out
 };
-MouseSpread aMouseSpreads[MAX_MOUSE_SPREADS];
-int32 nMouseSpreads;
-double fMouseLastRead = -1.0;
-} // namespace
+CPad::MouseSpread CPad::ms_aMouseSpreads[MAX_MOUSE_SPREADS];
+int32 CPad::ms_nMouseSpreads;
+double CPad::ms_dMouseLastRead = -1.0;
 
 // the fix's own: MouseSmoothing in seconds, 0 none
-static double MouseSmoothingSetting() {
+double CPad::MouseSmoothingSetting() {
   static double Window = -1.0;
   if (Window < 0.0) {
     int32 ms;
@@ -286,34 +275,34 @@ static double MouseSmoothingSetting() {
 // the fix's own: this read's movement (X, Y) in, what's let out this frame
 // back; bAtOnce lets everything out at once (the menus, whose pointer the
 // movement moves)
-static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
+void CPad::SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
   double Now =
       (double)psGetPerformanceCounter() / (double)psGetPerformanceFrequency();
-  double Previous = fMouseLastRead < 0.0 ? Now : fMouseLastRead;
-  fMouseLastRead = Now;
+  double Previous = ms_dMouseLastRead < 0.0 ? Now : ms_dMouseLastRead;
+  ms_dMouseLastRead = Now;
 
   double Window = MouseSmoothingSetting();
   if (Window <= 0.0 || bAtOnce) {
-    for (int32 i = 0; i < nMouseSpreads; i++) {
-      X += aMouseSpreads[i].X - aMouseSpreads[i].DoneX;
-      Y += aMouseSpreads[i].Y - aMouseSpreads[i].DoneY;
+    for (int32 i = 0; i < ms_nMouseSpreads; i++) {
+      X += ms_aMouseSpreads[i].X - ms_aMouseSpreads[i].DoneX;
+      Y += ms_aMouseSpreads[i].Y - ms_aMouseSpreads[i].DoneY;
     }
-    nMouseSpreads = 0;
+    ms_nMouseSpreads = 0;
     return;
   }
 
   if (X != 0.0f || Y != 0.0f) {
-    if (nMouseSpreads ==
+    if (ms_nMouseSpreads ==
         MAX_MOUSE_SPREADS) // full (thousands of frames a second): the oldest
                            // goes out whole
     {
-      X += aMouseSpreads[0].X - aMouseSpreads[0].DoneX;
-      Y += aMouseSpreads[0].Y - aMouseSpreads[0].DoneY;
-      memmove(&aMouseSpreads[0], &aMouseSpreads[1],
-              sizeof(aMouseSpreads[0]) * (MAX_MOUSE_SPREADS - 1));
-      nMouseSpreads--;
+      X += ms_aMouseSpreads[0].X - ms_aMouseSpreads[0].DoneX;
+      Y += ms_aMouseSpreads[0].Y - ms_aMouseSpreads[0].DoneY;
+      memmove(&ms_aMouseSpreads[0], &ms_aMouseSpreads[1],
+              sizeof(ms_aMouseSpreads[0]) * (MAX_MOUSE_SPREADS - 1));
+      ms_nMouseSpreads--;
     }
-    MouseSpread &Spread = aMouseSpreads[nMouseSpreads++];
+    MouseSpread &Spread = ms_aMouseSpreads[ms_nMouseSpreads++];
     Spread.Start = Previous;
     Spread.Length = Window > Now - Previous ? Window : Now - Previous;
     Spread.X = X;
@@ -324,8 +313,8 @@ static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
   float OutX = 0.0f;
   float OutY = 0.0f;
   int32 nKept = 0;
-  for (int32 i = 0; i < nMouseSpreads; i++) {
-    MouseSpread &Spread = aMouseSpreads[i];
+  for (int32 i = 0; i < ms_nMouseSpreads; i++) {
+    MouseSpread &Spread = ms_aMouseSpreads[i];
     double Part = (Now - Spread.Start) / Spread.Length;
     if (Part >= 1.0) // the rest of it, so the total is the read's exactly
     {
@@ -339,9 +328,9 @@ static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
     OutY += ToY - Spread.DoneY;
     Spread.DoneX = ToX;
     Spread.DoneY = ToY;
-    aMouseSpreads[nKept++] = Spread;
+    ms_aMouseSpreads[nKept++] = Spread;
   }
-  nMouseSpreads = nKept;
+  ms_nMouseSpreads = nKept;
   X = OutX;
   Y = OutY;
 }
@@ -359,8 +348,8 @@ void CPad::UpdateMouse() {
       return;
   }
 
-  DIMOUSESTATE2 state;
-  if (DInput8_GetMouseState(&state) < 0)
+  PsMouseState state;
+  if (!psMouseGetState(&state))
     return;
 
   int32 xSign = 1;
@@ -594,6 +583,15 @@ void CPad::StartShake_Train(float X, float Y) {
 void CPad::StopShaking(Int16 PadNum) {}
 
 CPad *CPad::GetPad(int32 nPadNumber) { return &Pads[nPadNumber]; }
+
+// PC's script commands took the pad's number from the script with no test
+// against Pads' two entries, so a wrong number read and wrote the memory past
+// the array (or before it) as a CPad (#6161). Those commands do nothing now for
+// a number outside the array: a test fails, a value read is 0. Not a function
+// of PC's: real name unknown, named from its use in the script commands
+bool CPad::IsPadIndexValid(int32 padIndex) {
+  return padIndex >= 0 && padIndex < MAX_PADS;
+}
 
 int16 CPad::GetSteeringLeftRight() {
   if (DisablePlayerControls)

@@ -54,15 +54,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <windows.h>
 
 static bool8 GetFxaaSetting(); // the port's FXAA setting, for the Antialiasing
                                // setting (below)
 int32 AntiAliasingInUse();     // the Antialiasing row's value in use (below)
-bool ReadRegistryNumber(const char *name,
-                        int32 *value); // osw.cpp's (osw_linux.cpp's): sa.ini's,
-                                       // by the registry's name
-LONG WriteRegistryString(const char *name, const char *value);
 
 #include "../Core/Main.h"
 
@@ -332,21 +327,14 @@ void CMenuManager::CentreMousePointer() {
   CenterOfScreen.y = RsGlobal.screenHeight * 0.5f;
 
   if (CenterOfScreen.x != 0.0f && CenterOfScreen.y != 0.0f) {
-    POINT Point;
-
-    Point.x = RsGlobal.screenWidth / 2;
-    Point.y = RsGlobal.screenHeight / 2;
-    ClientToScreen((HWND)PSGLOBAL(hWnd), &Point);
-    SetCursorPos(Point.x, Point.y);
-
-    // the original's own second POINT: it converts the halves from slots of
-    // their own (written straight into lastMousePos is 35 bytes off, through
-    // Point 8). The DWARF can't say: Android's build has no body here
-    POINT HalfScreen;
-    HalfScreen.x = RsGlobal.screenWidth / 2;
-    HalfScreen.y = RsGlobal.screenHeight / 2;
-    PSGLOBAL(lastMousePos).x = HalfScreen.x;
-    PSGLOBAL(lastMousePos).y = HalfScreen.y;
+    // PC put the cursor at the window's middle itself (ClientToScreen and
+    // SetCursorPos on the halves), then set lastMousePos to them: the platform
+    // layer's psMouseSetPos does both (#6143), and leaves a cursor that's
+    // already there where it is (#6005)
+    RwV2d HalfScreen;
+    HalfScreen.x = (RwReal)(RsGlobal.screenWidth / 2);
+    HalfScreen.y = (RwReal)(RsGlobal.screenHeight / 2);
+    psMouseSetPos(&HalfScreen);
   }
 }
 
@@ -435,14 +423,14 @@ void CMenuManager::SaveSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  MenuSettingsWrite(Settings, UserSettings());
-  UserSettingsMarkChanged();
+  CUserSettings::WriteMenuSettings(Settings, CUserSettings::GetDocument());
+  CUserSettings::MarkChanged();
 
   // the Frame Limiter's limit (gta_sa.set kept PC's on/off,
   // m_PrefsFrameLimiter, and the registry the others)
   char Limit[16];
   sprintf(Limit, "%d", (int)GetFrameLimit());
-  UserSettingsSet("Display", "FrameLimit", Limit);
+  CUserSettings::Set("Display", "FrameLimit", Limit);
 
   // the resolution as its size (gta_sa.set kept its number in RenderWare's mode
   // list, which another display or renderer numbers differently):
@@ -453,14 +441,14 @@ void CMenuManager::SaveSettings() {
     char Size[48];
     sprintf(Size, "%dx%dx%d", (int)VideoMode.width, (int)VideoMode.height,
             (int)VideoMode.depth);
-    UserSettingsSet("Display", "Resolution", Size);
-    UserSettingsRemove("Port", "ImportedVideoMode");
+    CUserSettings::Set("Display", "Resolution", Size);
+    CUserSettings::Remove("Port", "ImportedVideoMode");
   }
 
-  WriteBindingsToUserSettings();
+  CControllerConfigManager::WriteBindingsToUserSettings();
   CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
-  UserSettingsFillDefaults();
-  UserSettingsSave();
+  CUserSettings::FillDefaults();
+  CUserSettings::Save();
   CPlayerPads::ShowInMenu(ShownPlayer);
 }
 
@@ -472,7 +460,7 @@ void CMenuManager::SaveSettings() {
 RwInt32 SavedResolutionMode() {
   std::string Text;
   int Width, Height, Depth;
-  if (!UserSettingsGet("Display", "Resolution", &Text))
+  if (!CUserSettings::Get("Display", "Resolution", &Text))
     return -1;
   if (sscanf(Text.c_str(), "%dx%dx%d", &Width, &Height, &Depth) != 3) {
     PortLogWarn("sa.ini: [Display] Resolution=%s isn't "
@@ -561,7 +549,8 @@ void CMenuManager::LoadSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  bool bSaved = MenuSettingsRead(UserSettings(), &Settings);
+  bool bSaved =
+      CUserSettings::ReadMenuSettings(CUserSettings::GetDocument(), &Settings);
 
   CCamera::m_fMouseAccelHorzntl = Settings.mouseAccel;
   MousePointerStateHelper.m_bUpAndDownInverted = Settings.upAndDownInverted;
@@ -601,7 +590,7 @@ void CMenuManager::LoadSettings() {
   // the Frame Limiter: PC's on/off is the limit 30 (GetFrameLimit)
   int32 Limit;
   if (ReadRegistryNumber("FrameLimit", &Limit)) {
-    if (!IsUserSettingsFrameLimit(Limit)) {
+    if (!CUserSettings::IsFrameLimit(Limit)) {
       PortLogWarn("sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, "
                   "140, 300 or 0; the default "
                   "is used\n",
@@ -616,7 +605,7 @@ void CMenuManager::LoadSettings() {
   // SavedResolutionMode)
   int32 ImportedMode;
   std::string ImportedText;
-  if (UserSettingsGet("Port", "ImportedVideoMode", &ImportedText) &&
+  if (CUserSettings::Get("Port", "ImportedVideoMode", &ImportedText) &&
       (ImportedMode = atoi(ImportedText.c_str())) > 0)
     m_PrefsResolutionDisp = ImportedMode;
 
@@ -844,7 +833,6 @@ void SetSkipDeviceWindow(bool8 skip) {
 // default), borderless or windowed; a sa.ini without it gets "fullscreen"
 // written, so the choice is there to find
 void ApplyWindowMode(int32 Mode);
-LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
 static const char *const WindowModeNames[NUM_WINDOW_MODES] = {
     "fullscreen", "borderless", "windowed"};
 static int8 ChosenWindowMode = -1; // sa.ini's, read once
@@ -854,10 +842,9 @@ static int8 LastFullScreenMode =
 int8 GetWindowMode() {
   if (ChosenWindowMode < 0) {
     char Value[32];
-    DWORD Type;
     ChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("WindowMode", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("WindowMode", Value, sizeof(Value) - 1))
       WriteRegistryString("WindowMode",
                           WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
     else {
@@ -1337,9 +1324,8 @@ static void SetRenderScale(float scale) {
 float GetRenderScale() {
   if (ChosenRenderScale < 0.0f) {
     char Value[32];
-    DWORD Type;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("RenderScale", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("RenderScale", Value, sizeof(Value) - 1))
       SetRenderScale(1.0f);
     else
       ChosenRenderScale = ClampRenderScale((float)atof(Value));
@@ -2596,7 +2582,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
 
 void CMenuManager::SaveStatsToFile() {
   Char *StatsString;
-  char StatsDate[9]; // _strdate's "mm/dd/yy" and its terminator
+  char StatsDate[9]; // PC's _strdate's "mm/dd/yy" and its terminator
   char *MissionName;
   FILE *fid;
   bool Saved = false;
@@ -2606,7 +2592,13 @@ void CMenuManager::SaveStatsToFile() {
   // (CFileMgr::SetDirMyDocuments)
   bool InUserFolder = CFileMgr::SetDirMyDocuments();
 
-  _strdate(StatsDate);
+  // PC's _strdate (MSVC's), the local date as "mm/dd/yy": the platform layer's
+  // local time, written the same way (#6143)
+  PsLocalTime Today;
+  psGetLocalTime(&Today);
+  snprintf(StatsDate, sizeof(StatsDate), "%02u/%02u/%02u",
+           (unsigned)Today.wMonth, (unsigned)Today.wDay,
+           (unsigned)(Today.wYear % 100));
 
   if (CStats::LastMissionPassedName[0])
     MissionName = TheText.Get(CStats::LastMissionPassedName);

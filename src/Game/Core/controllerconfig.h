@@ -4,16 +4,6 @@
 #include "../skeleton/skeleton.h"
 #include "dma.h"
 #include <rwcore.h>
-#ifndef DIRECTINPUT_VERSION
-#define DIRECTINPUT_VERSION 0x0800
-#endif
-#include <windows.h>
-
-#include <dinput.h>
-// windows.h defines these as macros, which would rename what CMemoryMgr and
-// CMenuSystem declare
-#undef MoveMemory
-#undef InsertMenu
 
 class CControllerState;
 class CMouseControllerState;
@@ -221,11 +211,27 @@ public:
   }
 };
 
+// A pad's state as DirectInput's DIJOYSTATE2 has it, its layout and names
+// (0x110 bytes: win/PadDevices.cpp asserts each member's offset against it),
+// which PC held here. Ours (#6143): the game's own copy, so this header needs
+// no <dinput.h>; the platform layer copies DirectInput's state into it
+// (osw.cpp's and osw_linux.cpp's CapturePad, PadDevices.cpp's CopyJoyState).
+// Real name unknown: it's DIJOYSTATE2
+struct CJoyState {
+  int32 lX, lY, lZ, lRx, lRy, lRz, rglSlider[2];
+  uint32 rgdwPOV[4];
+  uint8 rgbButtons[128];
+  int32 lVX, lVY, lVZ, lVRx, lVRy, lVRz, rglVSlider[2];
+  int32 lAX, lAY, lAZ, lARx, lARy, lARz, rglASlider[2];
+  int32 lFX, lFY, lFZ, lFRx, lFRy, lFRz, rglFSlider[2];
+};
+static_assert(sizeof(CJoyState) == 0x110, "CJoyState is DIJOYSTATE2's size");
+
 class CControllerConfigManager {
 public:
   bool m_bJoyJustInitialised;
-  DIJOYSTATE2 m_OldJoyState; // 0x04
-  DIJOYSTATE2 m_NewJoyState; // 0x114
+  CJoyState m_OldJoyState; // 0x04: PC's DIJOYSTATE2
+  CJoyState m_NewJoyState; // 0x114: PC's DIJOYSTATE2
   char m_arrControllerActionName[NUM_OF_CONTROLLER_ACTIONS]
                                 [CONTROLLER_ACTION_NAME_LEN]; // 0x224
   bool m_arrJoyButtonState[MAX_NO_POSSIBLE_BUTTON_RESPONSES]; // 0xb5c
@@ -296,7 +302,7 @@ public:
   // Not PC's (#5954): the second player's pad's buttons, mapped with the
   // joypad's bindings into CPad 1's state (win/PadDevices.cpp's
   // CapturePlayerTwoPad)
-  void AffectPadTwoFromJoyButtons(const DIJOYSTATE2 &JoyState,
+  void AffectPadTwoFromJoyButtons(const CJoyState &JoyState,
                                   CControllerState &ControllerToUpdate);
   UInt32 GetNumOfSettingsForAction(e_ControllerAction Action);
   void GetGxtStringOfCommandKeys(UInt16 KeyIndex, char *pStringToFill,
@@ -355,17 +361,18 @@ protected:
 
 public:
   bool GetIsKeyboardKeyJustDown(RsKeyCodes RwKeyCodeToCheck);
+
+  // sa_modern's, not PC's. The controls in sa.ini (#5664;
+  // ControllerConfig.cpp): every action's bindings written into it
+  // (CMenuManager::SaveSettings), read from it into Config (how many actions it
+  // has a line for), and WinMain's read of them once the window and the pads
+  // are there, where PC read gta_sa.set's
+  static void WriteBindingsToUserSettings();
+  static bool PadBindingsAreSaved();
+  static int ReadBindingsFromUserSettings(
+      CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]);
+  static void LoadSavedControls();
 };
 
 // defined in ControllerConfig.cpp
 extern CControllerConfigManager ControlsManager;
-
-// The controls in sa.ini (#5664; ControllerConfig.cpp): every action's bindings
-// written into it (CMenuManager:: SaveSettings), read from it into Config (how
-// many actions it has a line for), and WinMain's read of them once the window
-// and the pads are there, where PC read gta_sa.set's
-void WriteBindingsToUserSettings();
-int ReadBindingsFromUserSettings(
-    CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]);
-bool PadBindingsAreSaved();
-void LoadSavedControls();

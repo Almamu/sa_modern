@@ -157,11 +157,11 @@ its own copies of another subsystem's counts.
 
 **New settings go through sa.ini**, never a new file, registry value or environment variable for players:
 
-1. add the key to `UserSettingsKeys` in Core/UserSettings.cpp (its section and the comment written above it);
-2. add its name, range and default to `NamedKeys` there (`NamedKey::BOOL`, `NUMBER` or `TEXT`), so it's checked as
-   it's read;
-3. read it with `UserSettingsGetNamed` (or `UserSettingsGet` for a whole section) into the owning class's `ms_`
-   member, and write it with `UserSettingsSetNamed`;
+1. add the key to `CUserSettings::ms_aKeys` in Core/UserSettings.cpp (its section and the comment written above it);
+2. add its name, range and default to `CUserSettings::ms_aNamedKeys` there (`NamedKey::BOOL`, `NUMBER` or `TEXT`), so
+   it's checked as it's read;
+3. read it with `CUserSettings::GetNamed` (or `CUserSettings::Get` for a whole section) into the owning class's `ms_`
+   member, and write it with `CUserSettings::SetNamed`;
 4. add its row to [docs/settings.md](settings.md).
 
 `CStreamingBudget::ms_nMemoryChoice` and the `StreamingMemory` key (#6066) are the model. An environment variable is
@@ -178,8 +178,7 @@ returns `bool`.
 
 **Free functions only where PC has them** (`FindPlayerPed`, the `As...` helpers below). New code is a static member
 of the class it belongs to, and a helper only that class's `.cpp` uses is a private static member, not a file-scope
-`static` function. Core/UserSettings's free functions (`UserSettingsGetNamed`) are a standalone unit with no game
-class, waiting to move into one (#6144); don't copy that form into the game's code.
+`static` function.
 
 ```cpp
 class CStreaming {
@@ -221,12 +220,25 @@ GlobalMemoryStatusEx(&status);     // Not, in src/Game outside win/
 ```
 
 A new platform need is a new `ps...` function in `skeleton/platform.h`, with each platform's definition, as #6066
-added `psGetMemoryInfo`. PC's own Win32 calls that are still in `src/Game` (27 files include `<windows.h>`: the
-audio threads' `CreateThread`, the user tracks' shell links) and the `getenv` reads are moving into the platform
-layer (#6143); until then the ports' Win32 subset (`port/linux/platform/win32.cpp`) serves them. Don't add new ones.
+added `psGetMemoryInfo`. #6143 moved PC's own Win32 calls and the `getenv` reads there, so `src/Game` has none left
+outside `src/Game/win/`: the test switches (`psGetEnvironment`), the clocks (`psGetPerformanceCounter`,
+`psGetLocalTime`), threads and locks (`psThreadCreate`, `psMutexCreate`, `psSleep`), files and folders
+(`psFileOpenRead`, `psFileFindFirst`, `psFileReplace`, `psFolderSetCurrent`; `skeleton/platform_files.h`'s
+`psFileCommit` and `psFileMoveOver` for a unit that reads no game header, CUserSettings), the shell's links
+(`psShellLinkGetTarget`) and the input devices' reads (`psMouseGetState`, `psPadGetCaps`). A structure the platform fills keeps the game's own copy of its
+layout (`PsLocalTime`, SYSTEMTIME's in the save; `CJoyState`, DIJOYSTATE2's), asserted against the system's in its
+platform unit.
+
+The only exceptions are device APIs, as RenderWare's Direct3D 9 driver in `src/RenderWare` is one: the DirectSound
+device units (AEAudioHardwarePC.cpp, AEAudioChannel, AEStaticChannel_PC.cpp, AEStreamingChannel.cpp,
+AESmoothFadeThread.cpp's DirectSound calls, eax.h; the ports compile them on OpenAL) and RenderWare's Direct3D 9 code
+in the game (the pipelines, d3d9raster.c, d3d9texdic.c, TexturePool.cpp, and the D3D9 render state names a few units
+set through RenderWare). `tools/check-system-calls.py`, run by gates' `format` job, fails on an operating system's
+header or function anywhere else in `src/Game`, and lists those exceptions with their reasons.
 
 **Platform code sits behind its platform's define** (`PLATFORM_LINUX`, `_WIN32`, `_WIN64`, `__APPLE__`), never a
-project-wide switch: Audio/AEUserRadioTrackManager.cpp:322's `#if defined(PLATFORM_LINUX)` for the shell links.
+project-wide switch, and lives in the platform layer: a `ps...` function's definitions in `src/Game/win/` and
+`port/linux/platform/`, not an `#ifdef` around a system call in the game's code.
 
 ## Casts
 
@@ -331,7 +343,7 @@ it's for and whether it's PC's.
 - **`auto`** only where the type is spelled on the same line or is an iterator or lambda (63 uses:
   `auto found = ms_idsByKey.find(key);`). Write the type everywhere else.
 - **The C++ standard is C++17** (`ide/vs2025`'s `stdcpp17`). The C++ library is fine in new code that isn't saved
-  or hot (`std::vector`, `std::string` in UserSettings); the game's own structures keep their fixed arrays, and saved
+  or hot (`std::vector`, `std::string` in CUserSettings); the game's own structures keep their fixed arrays, and saved
   structures keep their layout (docs/saves.md).
 - **`static_assert`** a size or a bound that code relies on (the save layouts, `NUM_SCRIPT_CHECKPOINTS` against
   `MAX_NUM_CHECKPOINTS`).

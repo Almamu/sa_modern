@@ -288,6 +288,9 @@ public:
   ~CPad() {}
   static void Initialise();
   static CPad *GetPad(int32 nPadNumber);
+  // Whether a pad's number names one of Pads' entries (#6161): the script
+  // commands that take a pad ignore one that doesn't
+  static bool IsPadIndexValid(int32 padIndex);
   static void UpdatePads();
   static void StopPadsShaking();
   static char *EditString(char *pString, Int32 MaxStringLength);
@@ -693,6 +696,17 @@ public:
   void EnableControlsScript() {
     DisablePlayerControls &= ~DISABLE_CONTROLS_SCRIPT;
   }
+
+private:
+  // sa_modern's, not PC's: Pad.cpp says more at each. The mouse's smoothing
+  // (#5525)
+  static const int32 MAX_MOUSE_SPREADS = 128;
+  struct MouseSpread;
+  static MouseSpread ms_aMouseSpreads[MAX_MOUSE_SPREADS];
+  static int32 ms_nMouseSpreads;
+  static double ms_dMouseLastRead;
+  static double MouseSmoothingSetting();
+  static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce);
 };
 
 extern CPad Pads[];

@@ -1563,8 +1563,8 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode) {
           // A fix of PC's own frame-rate dependence (#4956): a burning heli's
           // or plane's smoke, one particle every other frame in PC, every other
           // 25 fps frame of the game clock here (fx.h)
-          if (FxParticlesThisFrame(BURNING_SMOKE_PUFFS_PER_FRAME, RandomSeed) >
-                  0 &&
+          if (Fx_c::FxParticlesThisFrame(BURNING_SMOKE_PUFFS_PER_FRAME,
+                                         RandomSeed) > 0 &&
               (FX_FRAME_COUNTER % 2) == 0) {
             CVector pos = GetPosition();
             CVector vel;
@@ -2020,7 +2020,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
                 // lines when the driver has none for the vehicle's kind. Not
                 // every voice has CRASH_CAR and CRASH_BIKE lines (CJ has no
                 // CRASH_BIKE ones), and those drivers said nothing
-                Int16 nCrashSound;
+                int16 nCrashSound;
                 switch (m_VehicleAudioEntity.GetVehicleTypeForAudio()) {
                 case AE_VEHICLE_AUDIO_TYPE_CAR:
                   nCrashSound = pDriver->Say(CONTEXT_GLOBAL_CRASH_CAR, 0, 0.66f,

@@ -38,12 +38,12 @@ uint32 CGenericGameStorage::ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 // in the order they're defined here. Both together give the original's order
 // (the zero initialisers are class K, #3296)
 UInt32 CGenericGameStorage::ms_CheckSum;
-char CGenericGameStorage::ms_SaveFileNameJustSaved[MAX_PATH];
+char CGenericGameStorage::ms_SaveFileNameJustSaved[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileName[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];
 // Android's (9 slots there), which nothing reads here either
 char SlotSaveDate[NUM_SAVE_SLOTS][SAVE_SLOT_DATE_LENGTH] = {0};
-char CGenericGameStorage::ms_ValidSaveName[MAX_PATH] = {0};
+char CGenericGameStorage::ms_ValidSaveName[SAVE_FILE_NAME_LENGTH] = {0};
 bool JustLoadedDontFadeInYet = false;
 bool StillToFadeOut = false;
 uint32 TimeStartedCountingForFade = 0;
@@ -58,8 +58,8 @@ bool CGenericGameStorage::ms_bLoading = false;
 // #5738: the save list, in place of PC's ms_Slots, ms_SlotFileName and
 // ms_SlotSaveDate (eight rows each): the saves in the list's order, and the
 // number of every GTASAsf<n>.b found, in order, listed or not
-static std::vector<CSaveSlotInfo> SaveList;
-static std::vector<int32> SaveFilesFound;
+std::vector<CSaveSlotInfo> CGenericGameStorage::ms_aSaveList;
+std::vector<int32> CGenericGameStorage::ms_anSaveFilesFound;
 
 // The list's order: newest first, by the time each save was made (its own
 // m_SaveTime, which PC's saves have too, so a save copied from another machine
@@ -67,7 +67,8 @@ static std::vector<int32> SaveFilesFound;
 // nearly always the latest, and the Save page's "New save" row and the saves
 // just made are together at the top. PC's order, by slot, is the file number
 // alone: CompareSaveSlots returning `a.Slot < b.Slot`
-static bool CompareSaveSlots(const CSaveSlotInfo &a, const CSaveSlotInfo &b) {
+bool CGenericGameStorage::CompareSaveSlots(const CSaveSlotInfo &a,
+                                           const CSaveSlotInfo &b) {
   const PsLocalTime &ta = a.SaveTime, &tb = b.SaveTime;
   const uint16 fa[] = {ta.wYear,   ta.wMonth,  ta.wDay,         ta.wHour,
                        ta.wMinute, ta.wSecond, ta.wMilliseconds};
@@ -80,18 +81,20 @@ static bool CompareSaveSlots(const CSaveSlotInfo &a, const CSaveSlotInfo &b) {
   return a.Slot < b.Slot;
 }
 
-int32 CGenericGameStorage::GetNumberOfSaves() { return (int32)SaveList.size(); }
+int32 CGenericGameStorage::GetNumberOfSaves() {
+  return (int32)ms_aSaveList.size();
+}
 
 CSaveSlotInfo *CGenericGameStorage::GetSaveInList(int32 Entry) {
-  if (Entry < 0 || Entry >= (int32)SaveList.size())
+  if (Entry < 0 || Entry >= (int32)ms_aSaveList.size())
     return nullptr;
-  return &SaveList[Entry];
+  return &ms_aSaveList[Entry];
 }
 
 CSaveSlotInfo *CGenericGameStorage::FindSaveSlot(int32 Slot) {
-  for (uint32 i = 0; i < SaveList.size(); i++) {
-    if (SaveList[i].Slot == Slot)
-      return &SaveList[i];
+  for (uint32 i = 0; i < ms_aSaveList.size(); i++) {
+    if (ms_aSaveList[i].Slot == Slot)
+      return &ms_aSaveList[i];
   }
   return nullptr;
 }
@@ -106,23 +109,23 @@ int CGenericGameStorage::GetSlot(int32 i) {
 // save's number is taken again
 int32 CGenericGameStorage::GetFreeSaveSlot() {
   int32 Slot = 0;
-  for (uint32 i = 0; i < SaveFilesFound.size() && SaveFilesFound[i] <= Slot;
-       i++) {
-    if (SaveFilesFound[i] == Slot)
+  for (uint32 i = 0;
+       i < ms_anSaveFilesFound.size() && ms_anSaveFilesFound[i] <= Slot; i++) {
+    if (ms_anSaveFilesFound[i] == Slot)
       Slot++;
   }
   return Slot;
 }
 
 void CGenericGameStorage::ClearSaveList() {
-  SaveList.clear();
-  SaveFilesFound.clear();
+  ms_aSaveList.clear();
+  ms_anSaveFilesFound.clear();
 }
 
 void CGenericGameStorage::NoteSaveFile(int32 Slot) {
-  SaveFilesFound.insert(
-      std::lower_bound(SaveFilesFound.begin(), SaveFilesFound.end(), Slot),
-      Slot);
+  ms_anSaveFilesFound.insert(std::lower_bound(ms_anSaveFilesFound.begin(),
+                                              ms_anSaveFilesFound.end(), Slot),
+                             Slot);
 }
 
 CSaveSlotInfo *CGenericGameStorage::AddSaveToList(int32 Slot) {
@@ -130,12 +133,12 @@ CSaveSlotInfo *CGenericGameStorage::AddSaveToList(int32 Slot) {
   memset(&Save, 0, sizeof(Save));
   Save.Slot = Slot;
   Save.State = SLOT_FILLED;
-  SaveList.push_back(Save);
-  return &SaveList.back();
+  ms_aSaveList.push_back(Save);
+  return &ms_aSaveList.back();
 }
 
 void CGenericGameStorage::SortSaveList() {
-  std::sort(SaveList.begin(), SaveList.end(), CompareSaveSlots);
+  std::sort(ms_aSaveList.begin(), ms_aSaveList.end(), CompareSaveSlots);
 }
 
 // libGTASA's DWARF has the call to GetSlotSaveDatePC here (line 109), where

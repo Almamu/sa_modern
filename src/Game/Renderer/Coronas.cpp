@@ -494,8 +494,8 @@ void CCoronas::Render() {
               // Above 25 fps the game's random numbers are drawn from less
               // often, so what the others draw after it isn't PC's sequence
               static float FlareFlicker[MAX_NUM_CORONAS];
-              static UInt32 FlareFlickerStep[MAX_NUM_CORONAS];
-              const UInt32 FlickerStep = CTimer::GetTimeInMilliseconds() /
+              static uint32 FlareFlickerStep[MAX_NUM_CORONAS];
+              const uint32 FlickerStep = CTimer::GetTimeInMilliseconds() /
                                              CORONA_FLARE_FLICKER_FRAME_MS +
                                          1;
               if (FlareFlickerStep[Index] != FlickerStep) {
@@ -756,7 +756,7 @@ float FadeVectorLocation(CVector Location, float Range) {
 // New (#5814): how much of a point the scene's linear fog leaves, by its depth
 // from the camera: 1 nearer than the fog's start, 0 at the far clip (the fog's
 // end, with DrawBeyondFarClip too), as the drivers' table fog takes it
-static float SunReflectionFogLeft(float x, float y, float z) {
+float CCoronas::SunReflectionFogLeft(float x, float y, float z) {
   float depth = DotProduct(CVector(x, y, z) - TheCamera.GetPosition(),
                            TheCamera.GetForward());
   float fogStart = CTimeCycle::GetFogStart();
@@ -774,12 +774,12 @@ static float SunReflectionFogLeft(float x, float y, float z) {
 // there in a straight line over the fogged water: from a San Francisco roof at
 // 07:41, an orange band with a straight top in the pale fog. It now goes into
 // the fog with the water under it
-static void SetSunReflectionVertex(RwIm3DVertex *pVertex, float x, float y,
-                                   float z, UInt8 Red, UInt8 Green,
-                                   UInt8 Blue) {
+void CCoronas::SetSunReflectionVertex(RwIm3DVertex *pVertex, float x, float y,
+                                      float z, uint8 Red, uint8 Green,
+                                      uint8 Blue) {
   float left = SunReflectionFogLeft(x, y, z);
-  RwIm3DVertexSetRGBA(pVertex, (UInt8)(Red * left), (UInt8)(Green * left),
-                      (UInt8)(Blue * left), 255);
+  RwIm3DVertexSetRGBA(pVertex, (uint8)(Red * left), (uint8)(Green * left),
+                      (uint8)(Blue * left), 255);
   RwIm3DVertexSetPos(pVertex, x, y, z);
 }
 

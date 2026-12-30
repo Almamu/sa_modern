@@ -195,7 +195,7 @@ float CCarCtrl::GetCarSpawnDistanceSetting() {
   if (ChosenCarSpawnDist < 0.0f) {
     char value[32];
     ChosenCarSpawnDist = ClampCarSpawnDist(
-        UserSettingsGetNamed("CarSpawnDistance", value, sizeof(value))
+        CUserSettings::GetNamed("CarSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
@@ -206,7 +206,7 @@ void CCarCtrl::SetCarSpawnDistanceSetting(float Scale) {
   char text[16];
   ChosenCarSpawnDist = ClampCarSpawnDist(Scale);
   sprintf(text, "%.2f", ChosenCarSpawnDist);
-  UserSettingsSetNamed("CarSpawnDistance", text);
+  CUserSettings::SetNamed("CarSpawnDistance", text);
 }
 
 float CCarCtrl::GetCarSpawnDistScale() {
@@ -257,9 +257,9 @@ static Int8 ChosenKeepTraffic = -1;
 bool CCarCtrl::GetKeepTrafficSetting() {
   if (ChosenKeepTraffic < 0) {
     char value[16];
-    ChosenKeepTraffic =
-        UserSettingsGetNamed("KeepTrafficWhenTurning", value, sizeof(value)) &&
-        atoi(value) == 1;
+    ChosenKeepTraffic = CUserSettings::GetNamed("KeepTrafficWhenTurning", value,
+                                                sizeof(value)) &&
+                        atoi(value) == 1;
   }
   return ChosenKeepTraffic == 1;
 }
@@ -267,7 +267,7 @@ bool CCarCtrl::GetKeepTrafficSetting() {
 // the menu's row: kept in sa.ini, used from the next frame
 void CCarCtrl::SetKeepTrafficSetting(bool bOn) {
   ChosenKeepTraffic = bOn;
-  UserSettingsSetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
+  CUserSettings::SetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
 }
 
 // an entity seen this frame (or, for a ped within 25 m, kept on PC whether seen

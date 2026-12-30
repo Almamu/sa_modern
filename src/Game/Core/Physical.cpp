@@ -2390,8 +2390,9 @@ void CPhysical::ProcessControl() {
 // something already moving away that fast gives nothing. Impacts (a ped falling
 // or thrown, not standing) and the ped's own response are PC's
 #define PED_PUSH_REFERENCE_TIME_STEP 2.0f // PC's 25 fps frame in time steps
-static float PedPushSpeed(CPhysical *pPed, CPhysical *pPhysical, float Va,
-                          float Vb, float Ma, float Mb, float E, float Vb2) {
+float CPhysical::PedPushSpeed(CPhysical *pPed, CPhysical *pPhysical, float Va,
+                              float Vb, float Ma, float Mb, float E,
+                              float Vb2) {
   if (!pPed->GetIsTypePed() || !AsPed(pPed)->GetIsStanding() ||
       CTimer::GetTimeStep() >= PED_PUSH_REFERENCE_TIME_STEP)
     return Vb2;
@@ -3751,7 +3752,7 @@ bool CPhysical::ProcessCollisionSectorList(Int32 x, Int32 y) {
           if (nNoOfCollisions > 0 && m_nPhysicalFlags.bPoolBallPhysics &&
               pPhysical->m_nPhysicalFlags.bPoolBallPhysics &&
               CTimer::GetTimeStep() < POOL_BALL_TOUCH_REFERENCE_TIME_STEP) {
-            Int32 nKept = 0;
+            int32 nKept = 0;
             for (i = 0; i < nNoOfCollisions; i++) {
               CVector vecSpeedA =
                   GetSpeed(aColPoints[i].GetPosition() - GetPosition());

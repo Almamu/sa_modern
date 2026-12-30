@@ -136,6 +136,13 @@ public:
   static void InitPlaneGenerationAndRemoval();
   static void SwitchAmbientPlanes(bool bActive);
   static void DoPlaneGenerationAndRemoval();
+
+private:
+  // sa_modern's, not PC's (Planes.cpp): SilentPatch's extra flaps, and the
+  // PS2's see-through propellers (#5791)
+  static void CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo);
+  static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData);
+  static bool PropSeeThrough(RwFrame *pFrame);
 };
 
 // The vehicle as the plane its type says it is (#6074), for the cast after a

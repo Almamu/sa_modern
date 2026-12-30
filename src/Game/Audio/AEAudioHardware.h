@@ -8,6 +8,11 @@
 
 #include <dsound.h>
 #include <mmsystem.h>
+// windows.h's macros, which would rename CMemoryMgr::MoveMemory and
+// CMenuSystem::InsertMenu in the units that read this header (#6143:
+// controllerconfig.h, which read windows.h itself, undid them before)
+#undef MoveMemory
+#undef InsertMenu
 
 // windows.h defines this as a macro, which would rename PlaySound below
 #ifdef PlaySound

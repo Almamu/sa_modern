@@ -581,4 +581,13 @@ public:
   static void UpdateStatsOnRespawn();
   static void UpdateStatsAddToHealth(uint32 nAdd);
   static float GetFatAndMuscleModifier(eStatModAbilities nAbility);
+
+private:
+  // sa_modern's, not PC's (#4956, Stats.cpp): the counters' fractions carried
+  // to the next frame
+  static float ms_fFatCounterFraction;
+  static float ms_fDrivingCounterFraction;
+  static float ms_fFlyingCounterFraction;
+  static float ms_fBikeCounterFraction;
+  static void AddToStatCounter(uint32 &Counter, float Amount, float &Fraction);
 };

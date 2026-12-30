@@ -568,20 +568,20 @@ extern "C" {
 // read it); defined here, as the Windows exe links both drivers
 RwReal _rwFogEndOverride = 0.0f;
 }
-static int32 ChosenDrawBeyondFarClip = -1;
+int32 CRenderer::ms_nChosenDrawBeyondFarClip = -1;
 
-static bool GetDrawBeyondFarClip() {
-  if (ChosenDrawBeyondFarClip < 0) {
+bool CRenderer::GetDrawBeyondFarClip() {
+  if (ms_nChosenDrawBeyondFarClip < 0) {
     char value[16];
-    ChosenDrawBeyondFarClip =
-        UserSettingsGetNamed("DrawBeyondFarClip", value, sizeof(value))
+    ms_nChosenDrawBeyondFarClip =
+        CUserSettings::GetNamed("DrawBeyondFarClip", value, sizeof(value))
             ? atoi(value)
             : 1;
   }
-  return ChosenDrawBeyondFarClip != 0;
+  return ms_nChosenDrawBeyondFarClip != 0;
 }
 
-static void BeginFarClipBeyondFog() {
+void CRenderer::BeginFarClipBeyondFog() {
   if (!GetDrawBeyondFarClip())
     return;
   float farClip = RwCameraGetFarClipPlane(Scene.camera);
@@ -607,7 +607,7 @@ static void BeginFarClipBeyondFog() {
       rwFOGTYPELINEAR); // the drivers take the fog's planes here
 }
 
-static void EndFarClipBeyondFog() {
+void CRenderer::EndFarClipBeyondFog() {
   if (_rwFogEndOverride <= 0.0f)
     return;
   RwCameraSetFarClipPlane(Scene.camera, _rwFogEndOverride);
@@ -1159,7 +1159,7 @@ void Idle(void *param) {
 
     // #5781: the scene is drawn as far as the farthest thing in it reaches,
     // with the fog still whole at the far clip
-    BeginFarClipBeyondFog();
+    CRenderer::BeginFarClipBeyondFog();
     RenderScene();
 
     CVisibilityPlugins::RenderWeaponPedsForPC();
@@ -1169,7 +1169,7 @@ void Idle(void *param) {
     RenderEffects();
     // #5781: after the effects, which depth-test against the scene, so they
     // have the far plane its depth has
-    EndFarClipBeyondFog();
+    CRenderer::EndFarClipBeyondFog();
 
     if ((TheCamera.GetBlurType() == 0 || TheCamera.GetBlurType() == 2) &&
         TheCamera.m_ScreenReductionPercentage > 0.0f)

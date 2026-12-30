@@ -34,6 +34,7 @@
 #include "../Text/Utf8.h"
 #include "../Text/text.h"
 #include "../Vehicles/cargen.h"
+#include "../skeleton/platform.h" // psFileReplace, psFileDelete
 #include "GenericGameStorage.h"
 #include "SaveTranslation.h"
 #include "pcsave.h"
@@ -52,16 +53,15 @@
 // new save is written to a file of its own beside the slot's, which replaces it
 // only once it is whole; one cut short leaves the old save as it was. The file
 // itself is PC's, byte for byte. Our name
-static char SaveTempName[MAX_PATH + 4];
+char CGenericGameStorage::ms_aSaveTempName[SAVE_FILE_NAME_LENGTH + 4];
 
 // the slot's file replaced by the whole new one, or (whole false: the save
 // failed) the new one thrown away. Our name
-static bool FinishSaveFile(bool whole, const char *slotFileName) {
-  if (whole && MoveFileExA(SaveTempName, slotFileName,
-                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+bool CGenericGameStorage::FinishSaveFile(bool whole, const char *slotFileName) {
+  if (whole && psFileReplace(ms_aSaveTempName, slotFileName))
     return true;
 
-  DeleteFileA(SaveTempName);
+  psFileDelete(ms_aSaveTempName);
   return false;
 }
 
@@ -230,10 +230,11 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
 
   bool bCloseSuccess = CloseFile();
 
-  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+          SAVE_FILE_NAME_LENGTH - 1);
 
   // (fix) the slot's file replaced by the new save, now that it's whole
-  // (SaveTempName above)
+  // (ms_aSaveTempName above)
   if (!FinishSaveFile(bCloseSuccess, ms_ValidSaveName))
     return false;
 
@@ -554,7 +555,8 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum) {
       if (!CloseFile())
         PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
 
-      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+              SAVE_FILE_NAME_LENGTH - 1);
       ms_bFailed = true;
       return false;
     }
@@ -674,9 +676,9 @@ bool CGenericGameStorage::OpenFileForReading(char *FileName,
 
 bool CGenericGameStorage::OpenFileForWriting() {
   // (fix) PC opened the slot's own file: the save goes to a file beside it
-  // first (SaveTempName above)
-  sprintf(SaveTempName, "%s.tmp", ms_ValidSaveName);
-  ms_FileHandle = CFileMgr::OpenFile(SaveTempName, "wb");
+  // first (ms_aSaveTempName above)
+  sprintf(ms_aSaveTempName, "%s.tmp", ms_ValidSaveName);
+  ms_FileHandle = CFileMgr::OpenFile(ms_aSaveTempName, "wb");
   if (ms_FileHandle == 0) {
     PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_OPEN_ERR);
     return false;
@@ -715,7 +717,7 @@ bool CGenericGameStorage::CloseFile() {
 }
 
 bool CGenericGameStorage::CheckSlotDataValid(int SlotNumber) {
-  char fileName[MAX_PATH];
+  char fileName[SAVE_FILE_NAME_LENGTH];
 
   PcSaveHelper.GenerateGameFilename(SlotNumber, fileName);
 
@@ -737,15 +739,15 @@ static void MakeSaveNameSave(char *pName) {
 }
 
 void CGenericGameStorage::MakeValidSaveName(int SlotNumber) {
-  char BuildSaveName[MAX_PATH];
+  char BuildSaveName[SAVE_FILE_NAME_LENGTH];
 
   BuildSaveName[0] = '\0';
 
   snprintf(BuildSaveName, sizeof(BuildSaveName), "%s%i", DefaultPCSaveFileName,
            SlotNumber + 1); // (fix) bounded
 
-  if (strlen(BuildSaveName) >= MAX_PATH - 3)
-    BuildSaveName[MAX_PATH - 3] = '\0';
+  if (strlen(BuildSaveName) >= SAVE_FILE_NAME_LENGTH - 3)
+    BuildSaveName[SAVE_FILE_NAME_LENGTH - 3] = '\0';
 
   strcat(BuildSaveName, ".b");
 
@@ -766,7 +768,7 @@ char *CGenericGameStorage::GetNameOfSavedGame(int SlotNumber) {
 }
 
 // #5865: a GXT key's characters, as the tables' keys are written (gxt.py)
-static bool IsTextKey(const char *pKey) {
+bool CGenericGameStorage::IsTextKey(const char *pKey) {
   int32 n = 0;
   for (; n < 8 && pKey[n]; n++) {
     char c = pKey[n];

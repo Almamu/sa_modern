@@ -162,12 +162,22 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_CAN_PLAYER_START_MISSION:
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     LatestCmpFlagResult = pPlayer->pPed->CanPlayerStartMission() != FALSE;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_MAKE_PLAYER_SAFE_FOR_CUTSCENE:
     CollectParameters(1);
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     CPad::GetPad(ScriptParams[0])->DisableControlsCutscenes();
     pPlayer->MakePlayerSafe(true, PLAYER_SAFE_EXTINGUISH_RANGE);
@@ -208,6 +218,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_DRUNK_INPUT_DELAY:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     CPad::GetPad(ScriptParams[0])->SetDrunkInputDelay(ScriptParams[1]);
     return 0;
   case COMMAND_SET_CHAR_MONEY:
@@ -253,6 +266,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_FREE_HEALTH_CARE:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->bFreeHealthCare = true;
@@ -281,6 +297,10 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
         return 0;
       ScriptParams[0] = 65535 - ScriptParams[0];
     }
+
+    // a mission number outside MultiScriptArray launches nothing (#6158)
+    if (!CTheScripts::IsMissionScriptIndexValid(ScriptParams[0]))
+      return 0;
 
     CTimer::Suspend();
 
@@ -647,6 +667,12 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_CHAR:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
     LatestCmpFlagResult = FALSE;
@@ -666,6 +692,12 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_OBJECT:
     CollectParameters(2);
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[1]);
     LatestCmpFlagResult = FALSE;
@@ -889,6 +921,12 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_REMOTE_CONTROLLED_CAR:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives -1, no car (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pRemoteVehicle)
       ScriptParams[0] =
@@ -990,6 +1028,15 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_POSITION_OF_ANALOGUE_STICKS:
     CollectParameters(1);
+    // a pad number outside CPad's pads gives 0 for each stick (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      ScriptParams[2] = 0;
+      ScriptParams[3] = 0;
+      StoreParameters(4);
+      return 0;
+    }
     pPad = CPad::GetPad(ScriptParams[0]);
     ScriptParams[0] = pPad->NewState.LeftStickX;
     ScriptParams[1] = pPad->NewState.LeftStickY;

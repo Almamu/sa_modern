@@ -220,7 +220,12 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   return true;
 }
 
-LONG WriteRegistryString(const char *name, const char *value) {
+// osw.cpp's ReadRegistryText (#6143)
+bool ReadRegistryText(const char *name, char *value, uint32 size) {
+  return ReadRegistryValue(name, value, nullptr, size) == 0;
+}
+
+int32 WriteRegistryString(const char *name, const char *value) {
   PortSettingsSetString("GTA:San Andreas", name, value);
   return 0;
 }
@@ -518,6 +523,105 @@ void psPathnameDestroy(RwChar *buffer) {
   if (buffer)
     RwFree(buffer);
 }
+
+// Ours (#6143): osw.cpp's files and folders, on win32.cpp's forms of the same
+// calls (its ResolvePath, its case-insensitive and name-ordered searches, its
+// MoveFileExA's fsync and rename)
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself (real paths: no ResolvePath)
+bool psFileCommit(FILE *file) { return fsync(fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return rename(from, to) == 0;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+// the compat header's getcwd, chdir and mkdir (platform/paths.cpp's,
+// win32.cpp's)
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return getcwd(buffer, size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return mkdir(path, 0755) == 0; }
 
 RwChar psPathGetSeparator() { return '\\'; }
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
@@ -1485,6 +1589,15 @@ static void ActivateMovie(bool active) {
 bool IsForeground() { return ForegroundApp != FALSE; }
 bool isForegroundWindow() { return ForegroundApp != FALSE; }
 
+// Ours (#6143): the ports' SDL pads are the focused window's, so the pad
+// cheats took their presses whatever the focus, as before
+RwBool psWindowIsForeground() { return TRUE; }
+
+// Ours (#6143): no shell links here; a symbolic link in "User Tracks" stands
+// for one, and the scan follows it as a file or folder (win32.cpp's
+// FindFirstFileA and GetFileAttributesA see through it)
+RwChar *psShellLinkGetTarget(const RwChar *) { return nullptr; }
+
 // ---- DirectInput: osw.cpp's, as it is, on platform/dinput_port.cpp ----
 
 HRESULT unused_DiCreate8() {
@@ -1579,12 +1692,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    ControlsManager.m_OldJoyState = state;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -1747,6 +1860,43 @@ long DInput8_GetMouseState(DIMOUSESTATE2 *state) {
   }
 
   return S_OK;
+}
+
+// Ours (#6143): osw.cpp's, on the DirectInput stand-in
+RwBool psMouseGetState(PsMouseState *state) {
+  DIMOUSESTATE2 mouse;
+  static_assert(sizeof(PsMouseState) == sizeof(DIMOUSESTATE2),
+                "PsMouseState is DIMOUSESTATE2's layout");
+  if (DInput8_GetMouseState(&mouse) < 0)
+    return FALSE;
+  memcpy(state, &mouse, sizeof(*state));
+  return TRUE;
+}
+
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes) {
+  *buttons = *axes = 0;
+  if (!PSMOUSE)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  PSMOUSE->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *axes = caps.dwAxes;
+  return TRUE;
+}
+
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad) {
+  LPDIRECTINPUTDEVICE8A pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  *buttons = 0;
+  *gamepad = FALSE;
+  if (!pad)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  HRESULT hr = pad->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *gamepad = (caps.dwDevType & 0xff) == DI8DEVTYPE_GAMEPAD;
+  return hr == DI_OK;
 }
 
 void DIReleaseMouse() {
@@ -2332,7 +2482,7 @@ int main(int argc, char **argv) {
 
   // the saved controls (sa.ini's, #5664), over the defaults set above, as
   // osw.cpp's WinMain: PC read gta_sa.set's
-  LoadSavedControls();
+  CControllerConfigManager::LoadSavedControls();
   // the selection window's resolution, now that the controls in memory are the
   // file's (see dialogModeToSave)
   if (dialogModeToSave) {

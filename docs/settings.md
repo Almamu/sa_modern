@@ -283,10 +283,10 @@ that this list doesn't name yet goes in `[Port]` under its registry name, and is
 
 ## Where it is in the code
 
-`src/Game/Core/UserSettings.cpp` (the file, the keys, the controls' text, `gta_sa.set`'s reader and the import, with no
-game header: `port/linux/tests/user_settings.cpp` tests it, `ctest -R user_settings`); `CMenuManager::SaveSettings`
-and `LoadSettings` (Frontend_PC.cpp) for the menu's settings; `WriteBindingsToUserSettings`,
+`src/Game/Core/UserSettings.cpp`'s `CUserSettings` (the file, the keys, the controls' text, `gta_sa.set`'s reader and
+the import, with no game header: `port/linux/tests/user_settings.cpp` tests it, `ctest -R user_settings`);
+`CMenuManager::SaveSettings` and `LoadSettings` (Frontend_PC.cpp) for the menu's settings; `WriteBindingsToUserSettings`,
 `ReadBindingsFromUserSettings` and `LoadSavedControls` (ControllerConfig.cpp) for the controls; osw.cpp's
-`ReadRegistryValue`, `WriteRegistryString`, `WriteRegistryDword` and `LegacySettingsRead` (the registry, read for the
-import only) on Windows, and `port/linux/platform/settings.cpp` (`PortSettingsGet*`/`Set*`, `settings.ini` for the
+`ReadRegistryValue`, `WriteRegistryString`, `WriteRegistryDword` and `CUserSettings::ReadLegacySettings` (the registry,
+read for the import only) on Windows, and `port/linux/platform/settings.cpp` (`PortSettingsGet*`/`Set*`, `settings.ini` for the
 import) on Linux and macOS.

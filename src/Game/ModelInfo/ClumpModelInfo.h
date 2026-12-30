@@ -132,4 +132,8 @@ protected:
   static RwFrame *FindFrameFromNameWithoutIdCB(RwFrame *pFrame, void *pData);
   static RwFrame *FindFrameFromIdCB(RwFrame *pFrame, void *pData);
   static RwFrame *FillFrameArrayCB(RwFrame *pFrame, void *pData);
+
+private:
+  // sa_modern's, not PC's (ClumpModelInfo.cpp)
+  static bool FrameNameMatches(const char *pName, const char *pNodeName);
 };

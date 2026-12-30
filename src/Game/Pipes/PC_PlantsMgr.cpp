@@ -158,9 +158,9 @@ void CPlantMgr::Shutdown() {
 // ms_fColEntityRange, follows them to 540 m, and its pools are sized for that)
 // and never past the time cycle's far clip, where nothing is seen
 float CPlantMgr::ms_fColEntityRange = PLANTMGR_COLENTITY_RANGE;
-static float ChosenGrassDistance = -1.0f;
+float CPlantMgr::ms_fChosenGrassDistance = -1.0f;
 
-static float ClampGrassDistance(float Scale) {
+float CPlantMgr::ClampGrassDistance(float Scale) {
   if (!(Scale >= 0.5f * GRASS_DISTANCE_LOWEST)) // NaN too
     return 0.0f;
   return Scale < GRASS_DISTANCE_LOWEST    ? GRASS_DISTANCE_LOWEST
@@ -169,21 +169,21 @@ static float ClampGrassDistance(float Scale) {
 }
 
 float CPlantMgr::GetGrassDistanceSetting() {
-  if (ChosenGrassDistance < 0.0f) {
+  if (ms_fChosenGrassDistance < 0.0f) {
     char value[32];
-    ChosenGrassDistance = ClampGrassDistance(
-        UserSettingsGetNamed("GrassDistance", value, sizeof(value))
+    ms_fChosenGrassDistance = ClampGrassDistance(
+        CUserSettings::GetNamed("GrassDistance", value, sizeof(value))
             ? (float)atof(value)
             : 0.0f); // #6026: the Medium preset's, PC's (1 before)
   }
-  return ChosenGrassDistance;
+  return ms_fChosenGrassDistance;
 }
 
 void CPlantMgr::SetGrassDistanceSetting(float Scale) {
   char text[16];
-  ChosenGrassDistance = ClampGrassDistance(Scale);
-  sprintf(text, "%.2f", ChosenGrassDistance);
-  UserSettingsSetNamed("GrassDistance", text);
+  ms_fChosenGrassDistance = ClampGrassDistance(Scale);
+  sprintf(text, "%.2f", ms_fChosenGrassDistance);
+  CUserSettings::SetNamed("GrassDistance", text);
 }
 
 float CPlantMgr::GetRangeScale() {
@@ -201,7 +201,7 @@ float CPlantMgr::GetRangeScale() {
 
 // new (#5777): the triangles' and the grass's ranges for this update
 // (GetRangeScale)
-static void SetupRanges() {
+void CPlantMgr::SetupRanges() {
   float scale = CPlantMgr::GetRangeScale();
   CPlantMgr::ms_fLocTriRange = PLANTMGR_LOCTRI_RANGE * scale;
   CPlantMgr::ms_fColEntityRange = CMaths::Max(
@@ -354,7 +354,7 @@ static bool _IsLocTriVisible(CPlantLocTri *pLocTri) {
 }
 
 // PS2 Visuals (#5791): a colour channel plus the ambient's, at most 255
-static uint8 AddClamped(uint8 a, uint8 b) {
+uint8 CPlantMgr::AddClamped(uint8 a, uint8 b) {
   const int32 sum = a + b;
   return (uint8)(sum > 255 ? 255 : sum);
 }
@@ -367,10 +367,10 @@ static uint8 AddClamped(uint8 a, uint8 b) {
 // are all the same 8 blades, which the PS2 draws as 8 quads
 // (CPlantMgr::Initialise has them, PC_PlantModelsTab2 and 3). PC gives every
 // set grass0_, whose 32 vertices are one strip of 15 blades
-static void SelectPlantModels(bool8 bPS2Visuals) {
+void CPlantMgr::SelectPlantModels(bool bPS2Visuals) {
   RpAtomic **pPCModels = CPlantMgr::PC_PlantModelSlotTab[0];
-  const bool8 bPS2Models = bPS2Visuals && CPlantMgr::PC_PlantModelsTab2[0] &&
-                           CPlantMgr::PC_PlantModelsTab3[0];
+  const bool bPS2Models = bPS2Visuals && CPlantMgr::PC_PlantModelsTab2[0] &&
+                          CPlantMgr::PC_PlantModelsTab3[0];
   CGrassRenderer::SetPlantModelsTab(PPPLANTBUF_MODEL_SET0,
                                     bPS2Models ? CPlantMgr::PC_PlantModelsTab2
                                                : pPCModels);
@@ -730,9 +730,9 @@ bool8 CPlantMgr::_ProcessEntryCollisionDataSections(CPlantColEntEntry *pEntry,
 // new (#5777): PC's range test, written out in both callers: whether a
 // triangle's corners, its centre or the middles of its sides are within the
 // range (squared) of the camera
-static bool _IsLocTriInRange(const CVector &camPos, const CVector &v1,
-                             const CVector &v2, const CVector &v3,
-                             const CVector &centre, float rangeSqr) {
+bool CPlantMgr::_IsLocTriInRange(const CVector &camPos, const CVector &v1,
+                                 const CVector &v2, const CVector &v3,
+                                 const CVector &centre, float rangeSqr) {
   const CVector colDistV1 = camPos - v1;
   const CVector colDistV2 = camPos - v2;
   const CVector colDistV3 = camPos - v3;
@@ -753,8 +753,8 @@ static bool _IsLocTriInRange(const CVector &camPos, const CVector &v1,
 
 // new (#5777): whether a triangle is within PC's PLANTMGR_LOCTRI_RANGE, where
 // its procedural objects are made (always, when the triangles' range is PC's)
-static bool _IsLocTriInObjectRange(const CVector &camPos,
-                                   const CPlantLocTri *pLocTri) {
+bool CPlantMgr::_IsLocTriInObjectRange(const CVector &camPos,
+                                       const CPlantLocTri *pLocTri) {
   return CPlantMgr::ms_fLocTriRange <= PLANTMGR_LOCTRI_RANGE ||
          _IsLocTriInRange(camPos, pLocTri->m_V1, pLocTri->m_V2, pLocTri->m_V3,
                           pLocTri->m_Center, PLANTMGR_LOCTRI_RANGE_SQR);

@@ -1,4 +1,5 @@
 #include "AEWaveDecoder.h"
+#include "../Core/dma.h"
 #include <stdio.h>
 
 // The numbers left bare in this file (#4452): the 1000 ms a second of the

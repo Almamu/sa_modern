@@ -48,8 +48,6 @@ extern "C" RwBool PortInstancingSupported(void);
 extern "C" void PortInstancesSet(const RwReal *matrices, RwUInt32 count);
 extern "C" void PortInstancesClear(void);
 
-namespace {
-
 // smap7 (#6025, the user's test of the far rings and of a cascaded
 // prototype): the map is cascaded. Four cascades fitted to slices of the view,
 // each slice's bounding sphere (so a cascade keeps its size as the camera
@@ -89,14 +87,10 @@ const float CASTER_TOP_Z = 550.0f;
 const float RECEIVER_BOTTOM_Z = -10.0f;
 const float CASTER_REACH_MAX = 700.0f;   // towards the light, metres
 const float RECEIVER_REACH_MAX = 200.0f; // away from it
-const uint8 CASTER_ALPHA_REF = 128;     // the cut-outs' alpha test in the pass:
-                                        // half (a DXT1 cut-out's edge; texels
-                                        // fainter than half, glass and the soft
-                                        // fringes, cast nothing)
-const int32 MAX_STATIC_CASTERS = 32768; // the world's casters gathered at once
-                                        // (a far cascade's whole scan, so its
-                                        // LODs are sorted out at the end)
-const int32 MAX_INSTANCES = 1024;     // a set's most (RWMBR's RQ_INSTANCE_MAX)
+const uint8 CASTER_ALPHA_REF = 128;   // the cut-outs' alpha test in the pass:
+                                      // half (a DXT1 cut-out's edge; texels
+                                      // fainter than half, glass and the soft
+                                      // fringes, cast nothing)
 const float LIT_LEVEL_NIGHT = 0.3f;   // the lit level at night
 const float LIT_LEVEL_INDOORS = 0.5f; // and indoors
 // the near cascade (#6025's review: a palm leaf's slim parts were lost from
@@ -109,12 +103,11 @@ const float NEAR_AHEAD = 0.5f;     // how far ahead of the camera its centre is,
 const float NORMAL_OFFSET = 0.02f; // the receivers' normal offset, metres
 const float NEAR_DEPTH_BIAS = 0.03f; // the near cascade's depth bias
 const float FAR_DEPTH_BIAS = 0.08f;  // and the box's
-// the far cascades (1-3)
-const int32 NUM_FAR_CASCADES = 3;
 // High's slices' ends, metres (each at most its share of the fog's reach):
 // the box as far as the old High's single map (3 cm a texel to 64 m), then
 // two softer cascades to about 350 m, then the softest to the fog
-const float HIGH_SLICE_FAR[NUM_FAR_CASCADES] = {64.0f, 160.0f, 352.0f};
+const float HIGH_SLICE_FAR[CShadowMap::NUM_FAR_CASCADES] = {64.0f, 160.0f,
+                                                            352.0f};
 const float CSM_LAMBDA = 0.75f;  // the splits' log/linear mix
 const float CSM_NEAR_Z = 1.0f;   // the view's near end for the splits, metres
 const float FAR_DEPTH = 2000.0f; // a far cascade's depth each side of its
@@ -133,94 +126,77 @@ const float REACH_STEP = 64.0f; // the reach rounded up to it
 // ShadowNearTile), and the far cascades' least kernel spacing, in their
 // texels (in the receivers' ShadowTile0-2.w; Very High's three-quarters of a
 // texel, High's wider, its last cascade the softest)
-struct LevelLayout {
-  int32 atlasWidth, atlasHeight;
-  int32 farSize[NUM_FAR_CASCADES];
-  int32 farX[NUM_FAR_CASCADES], farY[NUM_FAR_CASCADES];
-  float farSpacing[NUM_FAR_CASCADES];
-  bool near; // the near cascade, at NEAR_X, NEAR_Y
-};
 // Very High: three squares over two (the sixth unused)
-const LevelLayout VERY_HIGH_LAYOUT = {3 * MAP_SIZE,
-                                      2 * MAP_SIZE,
-                                      {MAP_SIZE, MAP_SIZE, MAP_SIZE},
-                                      {MAP_SIZE, 2 * MAP_SIZE, 0},
-                                      {0, 0, MAP_SIZE},
-                                      {0.75f, 0.75f, 0.75f},
-                                      true};
+const CShadowMap::LevelLayout VERY_HIGH_LAYOUT = {
+    3 * MAP_SIZE,
+    2 * MAP_SIZE,
+    {MAP_SIZE, MAP_SIZE, MAP_SIZE},
+    {MAP_SIZE, 2 * MAP_SIZE, 0},
+    {0, 0, MAP_SIZE},
+    {0.75f, 0.75f, 0.75f},
+    true};
 // High: the box, cascade 1 (4096x4096 too: at 2048 its 15 cm texels with
 // a 1.5-texel kernel washed the poles', fences' and small houses' shadows
 // out past the box, and they appeared as the camera came close, the user's
 // test), then a column of cascades 2 and 3
-const LevelLayout HIGH_LAYOUT = {2 * MAP_SIZE + MAP_SIZE / 2,
-                                 MAP_SIZE,
-                                 {MAP_SIZE, MAP_SIZE / 2, MAP_SIZE / 2},
-                                 {MAP_SIZE, 2 * MAP_SIZE, 2 * MAP_SIZE},
-                                 {0, 0, MAP_SIZE / 2},
-                                 {0.75f, 1.0f, 2.0f},
-                                 false};
+const CShadowMap::LevelLayout HIGH_LAYOUT = {
+    2 * MAP_SIZE + MAP_SIZE / 2,
+    MAP_SIZE,
+    {MAP_SIZE, MAP_SIZE / 2, MAP_SIZE / 2},
+    {MAP_SIZE, 2 * MAP_SIZE, 2 * MAP_SIZE},
+    {0, 0, MAP_SIZE / 2},
+    {0.75f, 1.0f, 2.0f},
+    false};
 const int32 NEAR_X = MAP_SIZE;
 const int32 NEAR_Y = MAP_SIZE;
 
-RwCamera *pCamera;     // the box's (cascade 0)
-RwCamera *pNearCamera; // the near cascade's
-RwRaster *pRaster;     // the atlas
-bool bVeryHigh;        // the atlas's level (Very High's, else High's)
-const LevelLayout *pLayout = &HIGH_LAYOUT;
-uint32 nFrame; // High's turns
-bool bOn;
-bool bReceiving;
-CVector vecCentre, vecRight, vecUp, vecAt; // the box and the light's axes
-CVector vecNearCentre;                     // the near box
-CVector vecBoxCentre; // the box being drawn (any cascade's)
-float fBoxHalf;       // and its half width
-float fMainHalf;      // the box's (cascade 0's) half width this frame
-float aMatrix[16];
-float aNearMatrix[16];
-float aParams[4];
-float aLight[4];
-float aCascade[4];
-float fBoxDepth; // the box being drawn's depth each side of its centre
-// every cascade casts what the scene draws there (the user's test of the far
-// rings: shadows far out that flickered and stepped as the sun moved,
-// whatever the resolution; and of the cascades, flying a jetpack: a building
-// whose detailed model hadn't streamed in yet showed as its LOD without a
-// shadow near the camera, until it did). A building whose detailed model is
-// loaded casts
-// itself and its LOD doesn't (with DrawDistanceToFog the scene draws a loaded
-// model out to the fog); a LOD casts only where none of its children is
-// loaded. The rings had a loaded LOD cast in place of its children, and its
-// coarse ground, a little above or below the detailed ground drawn there,
-// shadowed it in streaks at a low sun. aCoveredLods: the LODs with a loaded
-// child this pass, sorted out at its end
-bool bFarthest; // the pass is the farthest cascade's: the buildings and
-                // the LODs alone
-const int32 MAX_COVERED_LODS = 16384;
-CEntity *aCoveredLods[MAX_COVERED_LODS];
-int32 numCoveredLods;
-// the far cascades
-struct FarCascade {
-  RwCamera *pCamera;
-  bool bValid;       // drawn, outdoors
-  float fHalf;       // its half width
-  CVector vecCentre; // its centre
-  CVector vecWanted; // its sphere's centre, unsnapped, when it was drawn
-  float aMatrix[16]; // the world to its clip space
-};
-FarCascade aFarCascades[NUM_FAR_CASCADES];
-// the receivers' (RQShader.h): each far cascade's matrix from the box's
-// coordinates to its own (ShadowRing0-2), the biases (ShadowRings: cascade
-// 1's in xy, cascade 2's in zw; ShadowRings2: cascade 3's in xy, the box's
-// depth range over its width, 1 / the atlas's height), the far cascades'
-// squares (ShadowTile0-2: x, y, size) and the near cascade's (ShadowNearTile)
-float aRings[3 * 16 + 4 + 4 + 12 + 4];
+int32 CShadowMap::ms_nCastersDrawn;
+int32 CShadowMap::ms_nCastersLastFrame;
+RwCamera *CShadowMap::ms_pCamera;
+RwCamera *CShadowMap::ms_pNearCamera;
+RwRaster *CShadowMap::ms_pRaster;
+bool CShadowMap::ms_bVeryHigh;
+const CShadowMap::LevelLayout *CShadowMap::ms_pLayout = &HIGH_LAYOUT;
+uint32 CShadowMap::ms_nFrame;
+bool CShadowMap::ms_bOn;
+bool CShadowMap::ms_bReceiving;
+CVector CShadowMap::ms_vecCentre;
+CVector CShadowMap::ms_vecRight;
+CVector CShadowMap::ms_vecUp;
+CVector CShadowMap::ms_vecAt;
+CVector CShadowMap::ms_vecNearCentre;
+CVector CShadowMap::ms_vecBoxCentre;
+float CShadowMap::ms_fBoxHalf;
+float CShadowMap::ms_fMainHalf;
+float CShadowMap::ms_aMatrix[16];
+float CShadowMap::ms_aNearMatrix[16];
+float CShadowMap::ms_aParams[4];
+float CShadowMap::ms_aLight[4];
+float CShadowMap::ms_aCascade[4];
+float CShadowMap::ms_fBoxDepth;
+bool CShadowMap::ms_bFarthest;
+CEntity *CShadowMap::ms_apCoveredLods[MAX_COVERED_LODS];
+int32 CShadowMap::ms_nCoveredLods;
+CShadowMap::FarCascade CShadowMap::ms_aFarCascades[NUM_FAR_CASCADES];
+float CShadowMap::ms_aRings[RINGS_SIZE];
+float CShadowMap::ms_aSliceFar[NUM_FAR_CASCADES + 1];
+CVector CShadowMap::ms_aSliceCentre[NUM_FAR_CASCADES + 1];
+float CShadowMap::ms_aSliceRadius[NUM_FAR_CASCADES + 1];
+CShadowMap::StaticCaster CShadowMap::ms_aStaticCasters[MAX_STATIC_CASTERS];
+int32 CShadowMap::ms_nStaticCasters;
+float CShadowMap::ms_aInstanceMatrices[MAX_INSTANCES][16];
+// the render lists' entities this frame (CRenderer::ConstructRenderList runs
+// before Update), sorted, for IsDrawnNow
+CEntity *CShadowMap::ms_apDrawn[MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS +
+                                MAX_VISIBLE_SUPERLOD_PTRS];
+int32 CShadowMap::ms_nDrawn;
 
-RwCamera *CreateMapCamera(float half, float depth) {
+RwCamera *CShadowMap::CreateMapCamera(float half, float depth) {
   RwCamera *camera = RwCameraCreate();
   if (!camera)
     return nullptr;
   RwCameraSetFrame(camera, RwFrameCreate());
-  RwCameraSetRaster(camera, pRaster);
+  RwCameraSetRaster(camera, ms_pRaster);
   RwCameraSetProjection(camera, rwPARALLEL);
   RwCameraSetNearClipPlane(camera, 1.0f);
   RwCameraSetFarClipPlane(camera, 2.0f * depth);
@@ -229,7 +205,7 @@ RwCamera *CreateMapCamera(float half, float depth) {
   return camera;
 }
 
-void DestroyMapCamera(RwCamera *&camera) {
+void CShadowMap::DestroyMapCamera(RwCamera *&camera) {
   if (!camera)
     return;
   RwFrame *frame = RwCameraGetFrame(camera);
@@ -243,29 +219,29 @@ void DestroyMapCamera(RwCamera *&camera) {
 }
 
 // the atlas and its cameras, for a level (LevelLayout)
-bool CreateCamera(bool veryHigh) {
-  bVeryHigh = veryHigh;
-  pLayout = veryHigh ? &VERY_HIGH_LAYOUT : &HIGH_LAYOUT;
-  pRaster = RwRasterCreate(pLayout->atlasWidth, pLayout->atlasHeight, 0,
-                           rwRASTERTYPECAMERATEXTURE);
-  if (!pRaster || !PortShadowMapRasterSetup(pRaster)) {
-    CShadowMap::Shutdown();
+bool CShadowMap::CreateCamera(bool veryHigh) {
+  ms_bVeryHigh = veryHigh;
+  ms_pLayout = veryHigh ? &VERY_HIGH_LAYOUT : &HIGH_LAYOUT;
+  ms_pRaster = RwRasterCreate(ms_pLayout->atlasWidth, ms_pLayout->atlasHeight,
+                              0, rwRASTERTYPECAMERATEXTURE);
+  if (!ms_pRaster || !PortShadowMapRasterSetup(ms_pRaster)) {
+    Shutdown();
     return false;
   }
-  pCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
-  if (pLayout->near)
-    pNearCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
-  bool made =
-      pCamera && RwCameraGetFrame(pCamera) &&
-      (!pLayout->near || (pNearCamera && RwCameraGetFrame(pNearCamera)));
+  ms_pCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
+  if (ms_pLayout->near)
+    ms_pNearCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
+  bool made = ms_pCamera && RwCameraGetFrame(ms_pCamera) &&
+              (!ms_pLayout->near ||
+               (ms_pNearCamera && RwCameraGetFrame(ms_pNearCamera)));
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
-    FarCascade &cascade = aFarCascades[k];
+    FarCascade &cascade = ms_aFarCascades[k];
     cascade.pCamera = CreateMapCamera(NEAR_HALF, FAR_DEPTH);
     cascade.bValid = false;
     made = made && cascade.pCamera && RwCameraGetFrame(cascade.pCamera);
   }
   if (!made) {
-    CShadowMap::Shutdown();
+    Shutdown();
     return false;
   }
   return true;
@@ -277,13 +253,13 @@ bool CreateCamera(bool veryHigh) {
 // vertical light indoors. None under night vision or infrared. Also the
 // scene's lit level, the pre-lit brightness the receivers' shadows fade
 // under (1 by day, LIT_LEVEL_NIGHT at night, LIT_LEVEL_INDOORS indoors)
-float SmoothStep(float from, float to, float x) {
+float CShadowMap::SmoothStep(float from, float to, float x) {
   float t = (x - from) / (to - from);
   t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
   return t * t * (3.0f - 2.0f * t);
 }
 
-float FindLight(CVector &toLight, float &litLevel) {
+float CShadowMap::FindLight(CVector &toLight, float &litLevel) {
   toLight = CVector(0.0f, 0.0f, 1.0f);
   litLevel = 1.0f;
   if (CPostEffects::m_bNightVision || CPostEffects::m_bInfraredVision)
@@ -328,8 +304,9 @@ float FindLight(CVector &toLight, float &litLevel) {
 // its camera placed there, depth back along the light. The near box's centre
 // is as deep along the light as the far one's (depthAlong), so the two maps'
 // depths are the same
-CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
-                       float depth, const float *depthAlong) {
+CVector CShadowMap::PlaceMapCamera(RwCamera *camera, float half, float ahead,
+                                   int32 size, float depth,
+                                   const float *depthAlong) {
   CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
   front.z = 0.0f;
   float flat = front.Magnitude();
@@ -338,17 +315,18 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
     centre += front * (half * ahead / flat);
 
   const float texel = 2.0f * half / size;
-  float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
-  float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
-  float a = depthAlong ? *depthAlong : DotProduct(centre, vecAt);
-  CVector snapped = vecRight * r + vecUp * u + vecAt * a;
+  float r =
+      CMaths::Floor(DotProduct(centre, ms_vecRight) / texel + 0.5f) * texel;
+  float u = CMaths::Floor(DotProduct(centre, ms_vecUp) / texel + 0.5f) * texel;
+  float a = depthAlong ? *depthAlong : DotProduct(centre, ms_vecAt);
+  CVector snapped = ms_vecRight * r + ms_vecUp * u + ms_vecAt * a;
 
   RwFrame *frame = RwCameraGetFrame(camera);
   RwMatrix *m = RwFrameGetMatrix(frame);
-  m->right = *(RwV3d *)&vecRight;
-  m->up = *(RwV3d *)&vecUp;
-  m->at = *(RwV3d *)&vecAt;
-  CVector pos = snapped - vecAt * depth;
+  m->right = *(RwV3d *)&ms_vecRight;
+  m->up = *(RwV3d *)&ms_vecUp;
+  m->at = *(RwV3d *)&ms_vecAt;
+  CVector pos = snapped - ms_vecAt * depth;
   m->pos = *(RwV3d *)&pos;
   RwMatrixUpdate(m);
   RwFrameUpdateObjects(frame);
@@ -365,24 +343,25 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
 // centre on the view's axis lay hundreds of metres below ground, the scan's
 // strip of sectors and the depth window missed the casters by the ground, and
 // the far shadows came and went with the camera's pitch
-CVector PlaceSphereCamera(RwCamera *camera, const CVector &centre, float half,
-                          int32 size, float depth) {
+CVector CShadowMap::PlaceSphereCamera(RwCamera *camera, const CVector &centre,
+                                      float half, int32 size, float depth) {
   const float texel = 2.0f * half / size;
-  float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
-  float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
+  float r =
+      CMaths::Floor(DotProduct(centre, ms_vecRight) / texel + 0.5f) * texel;
+  float u = CMaths::Floor(DotProduct(centre, ms_vecUp) / texel + 0.5f) * texel;
   const float height = CMaths::Min(
       CMaths::Max(TheCamera.GetPosition().z, RECEIVER_BOTTOM_Z), CASTER_TOP_Z);
-  // vecAt.z is -toLight.z, at most -0.02 (FindLight's fade)
-  float a = DotProduct(centre, vecAt) + (height - centre.z) / vecAt.z;
-  CVector snapped = vecRight * r + vecUp * u + vecAt * a;
+  // ms_vecAt.z is -toLight.z, at most -0.02 (FindLight's fade)
+  float a = DotProduct(centre, ms_vecAt) + (height - centre.z) / ms_vecAt.z;
+  CVector snapped = ms_vecRight * r + ms_vecUp * u + ms_vecAt * a;
   RwV2d window = {half, half};
   RwCameraSetViewWindow(camera, &window);
   RwFrame *frame = RwCameraGetFrame(camera);
   RwMatrix *m = RwFrameGetMatrix(frame);
-  m->right = *(RwV3d *)&vecRight;
-  m->up = *(RwV3d *)&vecUp;
-  m->at = *(RwV3d *)&vecAt;
-  CVector pos = snapped - vecAt * depth;
+  m->right = *(RwV3d *)&ms_vecRight;
+  m->up = *(RwV3d *)&ms_vecUp;
+  m->at = *(RwV3d *)&ms_vecAt;
+  CVector pos = snapped - ms_vecAt * depth;
   m->pos = *(RwV3d *)&pos;
   RwMatrixUpdate(m);
   RwFrameUpdateObjects(frame);
@@ -393,7 +372,7 @@ CVector PlaceSphereCamera(RwCamera *camera, const CVector &centre, float half,
 // fog does so they don't pop in"): the time cycle's far clip, where its fog
 // is whole (PS2 Visuals' time cycle's too), rounded up to REACH_STEP so the
 // cascades keep their size as the fog drifts; the fog hides their end
-float FogReach() {
+float CShadowMap::FogReach() {
   const float farClip = CMaths::Max(200.0f, CTimeCycle::GetFarClip());
   return -CMaths::Floor(-farClip / REACH_STEP) * REACH_STEP;
 }
@@ -404,10 +383,7 @@ float FogReach() {
 // sphere's centre on the view's axis and its radius rounded up (to a 32nd of
 // itself in whole metres) so it doesn't creep. The view's window gives its
 // width and height
-float aSliceFar[NUM_FAR_CASCADES + 1];
-CVector aSliceCentre[NUM_FAR_CASCADES + 1];
-float aSliceRadius[NUM_FAR_CASCADES + 1];
-void FitSlices() {
+void CShadowMap::FitSlices() {
   const float reach = FogReach();
   const RwV2d *window = RwCameraGetViewWindow(Scene.camera);
   const float k2 = window->x * window->x + window->y * window->y;
@@ -417,7 +393,7 @@ void FitSlices() {
   for (int32 i = 0; i <= NUM_FAR_CASCADES; i++) {
     const float f = (i + 1) / (float)(NUM_FAR_CASCADES + 1);
     float to = reach;
-    if (bVeryHigh) {
+    if (ms_bVeryHigh) {
       const float logSplit = CSM_NEAR_Z * CMaths::Pow(reach / CSM_NEAR_Z, f);
       const float linSplit = CSM_NEAR_Z + (reach - CSM_NEAR_Z) * f;
       to = CSM_LAMBDA * logSplit + (1.0f - CSM_LAMBDA) * linSplit;
@@ -429,42 +405,42 @@ void FitSlices() {
         radius, CMaths::Sqrt((c - from) * (c - from) + from * from * k2));
     const float step = CMaths::Max(1.0f, CMaths::Floor(radius / 32.0f));
     radius = -CMaths::Floor(-radius / step) * step;
-    aSliceFar[i] = to;
-    aSliceRadius[i] = radius;
-    aSliceCentre[i] = TheCamera.GetPosition() + front * c;
+    ms_aSliceFar[i] = to;
+    ms_aSliceRadius[i] = radius;
+    ms_aSliceCentre[i] = TheCamera.GetPosition() + front * c;
     from = to;
   }
 }
 
 // the light's axes, the box's (cascade 0's) sphere and the near box
-void PlaceBox(const CVector &toLight) {
-  vecAt = CVector(-toLight.x, -toLight.y, -toLight.z);
-  vecRight = CrossProduct(CVector(0.0f, 1.0f, 0.0f), vecAt);
-  vecRight.Normalise();
-  vecUp = CrossProduct(vecAt, vecRight);
-  vecUp.Normalise();
+void CShadowMap::PlaceBox(const CVector &toLight) {
+  ms_vecAt = CVector(-toLight.x, -toLight.y, -toLight.z);
+  ms_vecRight = CrossProduct(CVector(0.0f, 1.0f, 0.0f), ms_vecAt);
+  ms_vecRight.Normalise();
+  ms_vecUp = CrossProduct(ms_vecAt, ms_vecRight);
+  ms_vecUp.Normalise();
 
   FitSlices();
-  fMainHalf = aSliceRadius[0];
-  vecCentre = PlaceSphereCamera(pCamera, aSliceCentre[0], fMainHalf, MAP_SIZE,
-                                MAP_DEPTH);
-  if (pNearCamera) {
-    const float along = DotProduct(vecCentre, vecAt);
-    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD, MAP_SIZE,
-                                   MAP_DEPTH, &along);
+  ms_fMainHalf = ms_aSliceRadius[0];
+  ms_vecCentre = PlaceSphereCamera(ms_pCamera, ms_aSliceCentre[0], ms_fMainHalf,
+                                   MAP_SIZE, MAP_DEPTH);
+  if (ms_pNearCamera) {
+    const float along = DotProduct(ms_vecCentre, ms_vecAt);
+    ms_vecNearCentre = PlaceMapCamera(ms_pNearCamera, NEAR_HALF, NEAR_AHEAD,
+                                      MAP_SIZE, MAP_DEPTH, &along);
   }
 }
 
 // whether a sphere's shadow can fall in the box being drawn: across the
 // light, inside it
-bool InBox(const CVector &centre, float radius) {
-  CVector d = centre - vecBoxCentre;
-  return CMaths::Abs(DotProduct(d, vecRight)) < fBoxHalf + radius &&
-         CMaths::Abs(DotProduct(d, vecUp)) < fBoxHalf + radius &&
-         CMaths::Abs(DotProduct(d, vecAt)) < fBoxDepth;
+bool CShadowMap::InBox(const CVector &centre, float radius) {
+  CVector d = centre - ms_vecBoxCentre;
+  return CMaths::Abs(DotProduct(d, ms_vecRight)) < ms_fBoxHalf + radius &&
+         CMaths::Abs(DotProduct(d, ms_vecUp)) < ms_fBoxHalf + radius &&
+         CMaths::Abs(DotProduct(d, ms_vecAt)) < ms_fBoxDepth;
 }
 
-RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
+RpAtomic *CShadowMap::RenderCasterAtomicCB(RpAtomic *atomic, void *) {
   if (RpAtomicGetFlags(atomic) & rpATOMICRENDER)
     AtomicDefaultRenderCallBack(atomic);
   return atomic;
@@ -472,18 +448,18 @@ RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
 
 // an entity's atomics as they're drawn now, past the visibility plugins'
 // callbacks (which would sort the translucent ones into the scene's lists)
-void RenderCasterObject(CEntity *pEntity) {
+void CShadowMap::RenderCasterObject(CEntity *pEntity) {
   RwObject *object = pEntity->GetRwObject();
   if (!object)
     return;
-  CShadowMap::CountCasters(1); // #6075
+  CountCasters(1); // #6075
   if (RwObjectGetType(object) == rpATOMIC)
     RenderCasterAtomicCB((RpAtomic *)object, nullptr);
   else if (RwObjectGetType(object) == rpCLUMP)
     RpClumpForAllAtomics((RpClump *)object, RenderCasterAtomicCB, nullptr);
 }
 
-void RenderCasterPed(CPed *pPed) {
+void CShadowMap::RenderCasterPed(CPed *pPed) {
   if (!pPed || !pPed->GetRwObject() || !pPed->GetIsVisible())
     return;
   if (pPed->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -493,109 +469,90 @@ void RenderCasterPed(CPed *pPed) {
   RenderPedWeaponAndJetPackForShadow(pPed);
 }
 
-// the world's casters drawn as one atomic each (buildings, dummies, objects:
-// the trees and props among them), gathered by the scan and drawn by geometry,
-// the copies of a model as instances where the renderer draws them
-// (PortInstancesSet, as CRenderer::GroupInstances does for the scene)
-struct StaticCaster {
-  RpGeometry *pGeometry;
-  RpAtomic *pAtomic;
-  CEntity *pLodEntity; // the LOD it is, in a far pass, else null
-};
-StaticCaster aStaticCasters[MAX_STATIC_CASTERS];
-int32 numStaticCasters;
-RwReal aInstanceMatrices[MAX_INSTANCES][16];
-
-int CompareStaticCasters(const void *a, const void *b) {
+int CShadowMap::CompareStaticCasters(const void *a, const void *b) {
   const uintptr_t ga = (uintptr_t)((const StaticCaster *)a)->pGeometry;
   const uintptr_t gb = (uintptr_t)((const StaticCaster *)b)->pGeometry;
   return ga < gb ? -1 : (ga > gb ? 1 : 0);
 }
 
-int CompareEntityPointers(const void *a, const void *b) {
+int CShadowMap::CompareEntityPointers(const void *a, const void *b) {
   const uintptr_t pa = (uintptr_t)*(CEntity *const *)a;
   const uintptr_t pb = (uintptr_t)*(CEntity *const *)b;
   return pa < pb ? -1 : (pa > pb ? 1 : 0);
 }
 
-void RenderStaticCasters() {
-  // the LODs with a loaded child left out (aCoveredLods' comment)
-  if (numCoveredLods > 0) {
-    qsort(aCoveredLods, numCoveredLods, sizeof(CEntity *),
+void CShadowMap::RenderStaticCasters() {
+  // the LODs with a loaded child left out (ms_apCoveredLods' comment)
+  if (ms_nCoveredLods > 0) {
+    qsort(ms_apCoveredLods, ms_nCoveredLods, sizeof(CEntity *),
           CompareEntityPointers);
     int32 kept = 0;
-    for (int32 c = 0; c < numStaticCasters; c++) {
-      CEntity *pLod = aStaticCasters[c].pLodEntity;
-      if (pLod && bsearch(&pLod, aCoveredLods, numCoveredLods,
+    for (int32 c = 0; c < ms_nStaticCasters; c++) {
+      CEntity *pLod = ms_aStaticCasters[c].pLodEntity;
+      if (pLod && bsearch(&pLod, ms_apCoveredLods, ms_nCoveredLods,
                           sizeof(CEntity *), CompareEntityPointers))
         continue;
-      aStaticCasters[kept++] = aStaticCasters[c];
+      ms_aStaticCasters[kept++] = ms_aStaticCasters[c];
     }
-    numStaticCasters = kept;
+    ms_nStaticCasters = kept;
   }
-  CShadowMap::CountCasters(numStaticCasters); // #6075
-  qsort(aStaticCasters, numStaticCasters, sizeof(StaticCaster),
+  CountCasters(ms_nStaticCasters); // #6075
+  qsort(ms_aStaticCasters, ms_nStaticCasters, sizeof(StaticCaster),
         CompareStaticCasters);
   const bool instancing = PortInstancingSupported() != FALSE;
-  for (int32 first = 0; first < numStaticCasters;) {
+  for (int32 first = 0; first < ms_nStaticCasters;) {
     int32 end = first + 1;
-    while (end < numStaticCasters && end - first < MAX_INSTANCES &&
-           aStaticCasters[end].pGeometry == aStaticCasters[first].pGeometry)
+    while (end < ms_nStaticCasters && end - first < MAX_INSTANCES &&
+           ms_aStaticCasters[end].pGeometry ==
+               ms_aStaticCasters[first].pGeometry)
       end++;
     if (instancing && end - first >= 2) {
       // the object matrix as RWMBR's atomic node loads it (Renderer.cpp's
       // GroupInstances)
       for (int32 c = first; c < end; c++) {
-        RwReal *pMatrix = aInstanceMatrices[c - first];
+        float *pMatrix = ms_aInstanceMatrices[c - first];
         memcpy(pMatrix,
-               RwFrameGetLTM(RpAtomicGetFrame(aStaticCasters[c].pAtomic)),
-               15 * sizeof(RwReal));
+               RwFrameGetLTM(RpAtomicGetFrame(ms_aStaticCasters[c].pAtomic)),
+               15 * sizeof(float));
         pMatrix[3] = pMatrix[7] = pMatrix[11] = 0.0f;
         pMatrix[15] = 1.0f;
       }
-      PortInstancesSet(aInstanceMatrices[0], end - first);
-      AtomicDefaultRenderCallBack(aStaticCasters[first].pAtomic);
+      PortInstancesSet(ms_aInstanceMatrices[0], end - first);
+      AtomicDefaultRenderCallBack(ms_aStaticCasters[first].pAtomic);
       PortInstancesClear();
     } else {
       for (int32 c = first; c < end; c++)
-        AtomicDefaultRenderCallBack(aStaticCasters[c].pAtomic);
+        AtomicDefaultRenderCallBack(ms_aStaticCasters[c].pAtomic);
     }
     first = end;
   }
-  numStaticCasters = 0;
+  ms_nStaticCasters = 0;
 }
 
-// the render lists' entities this frame (CRenderer::ConstructRenderList runs
-// before Update), sorted, for IsDrawnNow
-const int32 MAX_DRAWN =
-    MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS + MAX_VISIBLE_SUPERLOD_PTRS;
-CEntity *aDrawn[MAX_DRAWN];
-int32 numDrawn;
-
-void GatherDrawn() {
-  numDrawn = 0;
+void CShadowMap::GatherDrawn() {
+  ms_nDrawn = 0;
   for (int32 i = 0; i < CRenderer::GetNoOfVisibleEntities(); i++)
-    aDrawn[numDrawn++] = CRenderer::GetVisibleEntity(i);
+    ms_apDrawn[ms_nDrawn++] = CRenderer::GetVisibleEntity(i);
   for (int32 i = 0; i < CRenderer::GetNoOfVisibleLods(); i++)
-    aDrawn[numDrawn++] = CRenderer::GetVisibleLod(i);
+    ms_apDrawn[ms_nDrawn++] = CRenderer::GetVisibleLod(i);
   for (int32 i = 0; i < CRenderer::GetNoOfVisibleSuperLods(); i++)
-    aDrawn[numDrawn++] = CRenderer::GetVisibleSuperLod(i);
-  qsort(aDrawn, numDrawn, sizeof(CEntity *), CompareEntityPointers);
+    ms_apDrawn[ms_nDrawn++] = CRenderer::GetVisibleSuperLod(i);
+  qsort(ms_apDrawn, ms_nDrawn, sizeof(CEntity *), CompareEntityPointers);
 }
 
-bool IsDrawnNow(CEntity *pEntity) {
-  return bsearch(&pEntity, aDrawn, numDrawn, sizeof(CEntity *),
+bool CShadowMap::IsDrawnNow(CEntity *pEntity) {
+  return bsearch(&pEntity, ms_apDrawn, ms_nDrawn, sizeof(CEntity *),
                  CompareEntityPointers) != nullptr;
 }
 
-// what in a sector's lists casts: what the scene draws (aCoveredLods'
+// what in a sector's lists casts: what the scene draws (ms_apCoveredLods'
 // comment): a LOD (an entity that stands in for others far away:
 // GetNumLodChildren) only where none of its children is loaded
 // (#6025's review: the user found a world where only some things cast looks
 // wrong). Each is drawn once (the scan code), in the current area, inside the
 // box; the dynamic things at once, the world's single atomics gathered for
 // RenderStaticCasters
-void RenderCasterList(CPtrNode *pNode) {
+void CShadowMap::RenderCasterList(CPtrNode *pNode) {
   for (; pNode; pNode = pNode->GetNextPtr()) {
     CEntity *pEntity = (CEntity *)pNode->GetPtr();
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -621,8 +578,8 @@ void RenderCasterList(CPtrNode *pNode) {
           if (lod)
             pLodEntity = pEntity; // decided at the end
         }
-      } else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
-        aCoveredLods[numCoveredLods++] = pEntity->GetLod();
+      } else if (pEntity->GetLod() && ms_nCoveredLods < MAX_COVERED_LODS)
+        ms_apCoveredLods[ms_nCoveredLods++] = pEntity->GetLod();
     }
     if (pEntity->GetIsTypeObject()) {
       CObject *pObject = (CObject *)pEntity;
@@ -644,12 +601,13 @@ void RenderCasterList(CPtrNode *pNode) {
       RpAtomic *pAtomic = (RpAtomic *)object;
       if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER))
         continue;
-      if (numStaticCasters == MAX_STATIC_CASTERS)
+      if (ms_nStaticCasters == MAX_STATIC_CASTERS)
         RenderStaticCasters();
-      aStaticCasters[numStaticCasters].pGeometry = RpAtomicGetGeometry(pAtomic);
-      aStaticCasters[numStaticCasters].pAtomic = pAtomic;
-      aStaticCasters[numStaticCasters].pLodEntity = pLodEntity;
-      numStaticCasters++;
+      ms_aStaticCasters[ms_nStaticCasters].pGeometry =
+          RpAtomicGetGeometry(pAtomic);
+      ms_aStaticCasters[ms_nStaticCasters].pAtomic = pAtomic;
+      ms_aStaticCasters[ms_nStaticCasters].pLodEntity = pLodEntity;
+      ms_nStaticCasters++;
       continue;
     }
     RenderCasterObject(pEntity);
@@ -673,7 +631,7 @@ void RenderCasterList(CPtrNode *pNode) {
 // shadow, at most 120 m (#6025's review: the towers by the LS tower lost their
 // shadows on the roofs, or had them come and go as the camera moved, and on a
 // rooftop the street below lost every shadow)
-void RenderCasters(const CVector &toLight) {
+void CShadowMap::RenderCasters(const CVector &toLight) {
   const float flat =
       CMaths::Sqrt(toLight.x * toLight.x + toLight.y * toLight.y);
   float up = 0.0f, down = 0.0f; // the strip's ends, along the light's way
@@ -684,15 +642,15 @@ void RenderCasters(const CVector &toLight) {
     // metres across per metre of height (toLight.z is 0.342 or more by night,
     // and the shadows are gone below 0.02 by day)
     const float lean = flat / CMaths::Max(toLight.z, 0.01f);
-    up = CMaths::Min(CMaths::Max(CASTER_TOP_Z - vecBoxCentre.z, 0.0f) * lean,
+    up = CMaths::Min(CMaths::Max(CASTER_TOP_Z - ms_vecBoxCentre.z, 0.0f) * lean,
                      CASTER_REACH_MAX);
-    down = CMaths::Min(CMaths::Max(vecBoxCentre.z - RECEIVER_BOTTOM_Z, 0.0f) *
-                           lean,
-                       RECEIVER_REACH_MAX);
+    down = CMaths::Min(
+        CMaths::Max(ms_vecBoxCentre.z - RECEIVER_BOTTOM_Z, 0.0f) * lean,
+        RECEIVER_REACH_MAX);
   }
-  const float side = fBoxHalf * 1.42f; // the box's corners, at any turn
-  const float fromX = vecBoxCentre.x - dirX * down;
-  const float fromY = vecBoxCentre.y - dirY * down;
+  const float side = ms_fBoxHalf * 1.42f; // the box's corners, at any turn
+  const float fromX = ms_vecBoxCentre.x - dirX * down;
+  const float fromY = ms_vecBoxCentre.y - dirY * down;
   const float length = up + down;
   const float minX = CMaths::Min(fromX, fromX + dirX * length) - side;
   const float maxX = CMaths::Max(fromX, fromX + dirX * length) + side;
@@ -740,7 +698,7 @@ void RenderCasters(const CVector &toLight) {
         continue;
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
       CSector &sector = CWorld::GetSector(x, y);
-      if (bFarthest) {
+      if (ms_bFarthest) {
         // the farthest cascade's: the buildings alone
         RenderCasterList(sector.GetOverlapBuildingPtrList().GetHeadPtr());
         continue;
@@ -753,7 +711,7 @@ void RenderCasters(const CVector &toLight) {
     }
   }
   RenderStaticCasters();
-  numCoveredLods = 0;
+  ms_nCoveredLods = 0;
 }
 
 // indoors only the player casts, with his weapon and jetpack, and the vehicle
@@ -761,13 +719,13 @@ void RenderCasters(const CVector &toLight) {
 // and the other peds' shadows clashed with the interiors' baked shading and
 // looked wrong). Was: everything below a cut 1.3 m over the player's centre
 // (the map's near plane), so the ceiling and the floors above cast nothing
-bool IsPlayerCaster(CEntity *pEntity) {
+bool CShadowMap::IsPlayerCaster(CEntity *pEntity) {
   CPlayerPed *pPlayer = FindPlayerPed();
   return pPlayer && (pEntity == pPlayer || (pPlayer->m_nPedFlags.bInVehicle &&
                                             pEntity == pPlayer->m_pMyVehicle));
 }
 
-void RenderInteriorCasters() {
+void CShadowMap::RenderInteriorCasters() {
   CPlayerPed *pPlayer = FindPlayerPed();
   if (!pPlayer)
     return;
@@ -784,16 +742,17 @@ void RenderInteriorCasters() {
 // farIndex: a far cascade (1-3, else 0). Every cascade takes what the scene
 // draws, at any size (so a thing that's drawn never shows without its
 // shadow), cascade 3 the buildings and the LODs alone
-bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
-               int32 x, int32 y, int32 size, int32 farIndex, float *matrix,
-               const CVector &toLight) {
+bool CShadowMap::RenderMap(RwCamera *camera, const CVector &centre, float half,
+                           float depth, int32 x, int32 y, int32 size,
+                           int32 farIndex, float *matrix,
+                           const CVector &toLight) {
   if (!RwCameraBeginUpdate(camera))
     return false;
-  vecBoxCentre = centre;
-  fBoxHalf = half;
-  fBoxDepth = depth;
-  bFarthest = farIndex == NUM_FAR_CASCADES;
-  numCoveredLods = 0;
+  ms_vecBoxCentre = centre;
+  ms_fBoxHalf = half;
+  ms_fBoxDepth = depth;
+  ms_bFarthest = farIndex == NUM_FAR_CASCADES;
+  ms_nCoveredLods = 0;
   PortShadowMapBeginCasters(matrix, x, y, size);
   if (CGame::currArea != 0)
     RenderInteriorCasters();
@@ -805,7 +764,7 @@ bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
 }
 
 // the far rings' matrices (smap7): 4x4, column-major (GL's, as the map's)
-void MultiplyMatrices(const float *a, const float *b, float *out) {
+void CShadowMap::MultiplyMatrices(const float *a, const float *b, float *out) {
   for (int32 c = 0; c < 4; c++)
     for (int32 r = 0; r < 4; r++) {
       float sum = 0.0f;
@@ -816,7 +775,7 @@ void MultiplyMatrices(const float *a, const float *b, float *out) {
 }
 
 // an affine matrix's inverse (the maps' are: orthographic, w 1)
-void InvertAffine(const float *m, float *out) {
+void CShadowMap::InvertAffine(const float *m, float *out) {
   const float a = m[0], b = m[4], c = m[8];
   const float d = m[1], e = m[5], f = m[9];
   const float g = m[2], h = m[6], i = m[10];
@@ -841,7 +800,7 @@ void InvertAffine(const float *m, float *out) {
 // a far cascade's matrix for the receivers: the map's coordinates (0 to 1, the
 // clip space's halved and moved) back to the world, then to the ring's clip
 // space as it was drawn, and to its coordinates
-void FarReceiverMatrix(const float *farClip, float *out) {
+void CShadowMap::FarReceiverMatrix(const float *farClip, float *out) {
   static const float toClip[16] = {2.0f,  0.0f,  0.0f,  0.0f, 0.0f, 2.0f,
                                    0.0f,  0.0f,  0.0f,  0.0f, 2.0f, 0.0f,
                                    -1.0f, -1.0f, -1.0f, 1.0f};
@@ -849,7 +808,7 @@ void FarReceiverMatrix(const float *farClip, float *out) {
                                      0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f,
                                      0.5f, 0.5f, 0.5f, 1.0f};
   float inverse[16], a[16], b[16];
-  InvertAffine(aMatrix, inverse);
+  InvertAffine(ms_aMatrix, inverse);
   MultiplyMatrices(inverse, toClip, a);
   MultiplyMatrices(farClip, a, b);
   MultiplyMatrices(fromClip, b, out);
@@ -863,28 +822,30 @@ void FarReceiverMatrix(const float *farClip, float *out) {
 // of the view out of a cascade drawn a few frames before) or changed size. A
 // cascade keeps the matrix it was drawn with, so the receivers find it where
 // it was. Indoors they're off
-bool RenderFarCascades(const CVector &toLight) {
-  nFrame++;
+bool CShadowMap::RenderFarCascades(const CVector &toLight) {
+  ms_nFrame++;
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
-    FarCascade &cascade = aFarCascades[k];
+    FarCascade &cascade = ms_aFarCascades[k];
     if (CGame::currArea != 0) {
       cascade.bValid = false;
       continue;
     }
-    const float half = aSliceRadius[k + 1];
-    const CVector &want = aSliceCentre[k + 1];
-    const bool turn = k == 2 ? (nFrame & 3) == 0 : (nFrame & 1) == (uint32)k;
-    const bool due = bVeryHigh || turn || !cascade.bValid ||
+    const float half = ms_aSliceRadius[k + 1];
+    const CVector &want = ms_aSliceCentre[k + 1];
+    const bool turn =
+        k == 2 ? (ms_nFrame & 3) == 0 : (ms_nFrame & 1) == (uint32)k;
+    const bool due = ms_bVeryHigh || turn || !cascade.bValid ||
                      half != cascade.fHalf ||
                      (want - cascade.vecWanted).Magnitude() > 0.03f * half;
     if (!due)
       continue;
     cascade.bValid = false;
-    const int32 size = pLayout->farSize[k];
+    const int32 size = ms_pLayout->farSize[k];
     const CVector centre =
         PlaceSphereCamera(cascade.pCamera, want, half, size, FAR_DEPTH);
-    if (!RenderMap(cascade.pCamera, centre, half, FAR_DEPTH, pLayout->farX[k],
-                   pLayout->farY[k], size, k + 1, cascade.aMatrix, toLight))
+    if (!RenderMap(cascade.pCamera, centre, half, FAR_DEPTH,
+                   ms_pLayout->farX[k], ms_pLayout->farY[k], size, k + 1,
+                   cascade.aMatrix, toLight))
       return false;
     cascade.vecWanted = want;
     cascade.bValid = true;
@@ -894,41 +855,36 @@ bool RenderFarCascades(const CVector &toLight) {
   return true;
 }
 
-// the receivers' far cascade matrices, biases and squares (aRings)
-void SetFarReceivers() {
-  memset(aRings, 0, sizeof(aRings));
+// the receivers' far cascade matrices, biases and squares (ms_aRings)
+void CShadowMap::SetFarReceivers() {
+  memset(ms_aRings, 0, sizeof(ms_aRings));
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
-    const FarCascade &cascade = aFarCascades[k];
-    float *tile = aRings + 56 + 4 * k;
-    tile[0] = (float)pLayout->farX[k];
-    tile[1] = (float)pLayout->farY[k];
-    tile[2] = (float)pLayout->farSize[k];
-    tile[3] = pLayout->farSpacing[k];
+    const FarCascade &cascade = ms_aFarCascades[k];
+    float *tile = ms_aRings + 56 + 4 * k;
+    tile[0] = (float)ms_pLayout->farX[k];
+    tile[1] = (float)ms_pLayout->farY[k];
+    tile[2] = (float)ms_pLayout->farSize[k];
+    tile[3] = ms_pLayout->farSpacing[k];
     if (!cascade.bValid)
       continue; // a matrix of zeroes: the cascade's edge everywhere
-    FarReceiverMatrix(cascade.aMatrix, aRings + 16 * k);
-    const float texel = 2.0f * cascade.fHalf / pLayout->farSize[k];
-    aRings[48 + 2 * k] = FAR_TEXEL_DEPTH_BIAS * texel / (2.0f * FAR_DEPTH);
-    aRings[49 + 2 * k] = FAR_TEXEL_SLOPE_BIAS * texel / (2.0f * FAR_DEPTH);
+    FarReceiverMatrix(cascade.aMatrix, ms_aRings + 16 * k);
+    const float texel = 2.0f * cascade.fHalf / ms_pLayout->farSize[k];
+    ms_aRings[48 + 2 * k] = FAR_TEXEL_DEPTH_BIAS * texel / (2.0f * FAR_DEPTH);
+    ms_aRings[49 + 2 * k] = FAR_TEXEL_SLOPE_BIAS * texel / (2.0f * FAR_DEPTH);
   }
-  aRings[54] = 2.0f * MAP_DEPTH / (2.0f * fMainHalf);
-  aRings[55] = 1.0f / (float)pLayout->atlasHeight;
-  aRings[68] = (float)NEAR_X;
-  aRings[69] = (float)NEAR_Y;
-  aRings[70] = (float)MAP_SIZE;
+  ms_aRings[54] = 2.0f * MAP_DEPTH / (2.0f * ms_fMainHalf);
+  ms_aRings[55] = 1.0f / (float)ms_pLayout->atlasHeight;
+  ms_aRings[68] = (float)NEAR_X;
+  ms_aRings[69] = (float)NEAR_Y;
+  ms_aRings[70] = (float)MAP_SIZE;
 }
 
-} // namespace
-
 bool IsShadowMapSupported() { return PortShadowMapSupported() != FALSE; }
-
-int32 CShadowMap::ms_nCastersDrawn;
-int32 CShadowMap::ms_nCastersLastFrame;
 
 void CShadowMap::Update() {
   ms_nCastersLastFrame = ms_nCastersDrawn; // #6075
   ms_nCastersDrawn = 0;
-  bOn = false;
+  ms_bOn = false;
   if (!IsShadowMapChosen() || !IsShadowMapSupported())
     return;
   CVector toLight;
@@ -937,9 +893,9 @@ void CShadowMap::Update() {
   if (darkness <= 0.001f)
     return;
   const bool veryHigh = GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
-  if (pCamera && bVeryHigh != veryHigh)
+  if (ms_pCamera && ms_bVeryHigh != veryHigh)
     Shutdown();
-  if (!pCamera && !CreateCamera(veryHigh))
+  if (!ms_pCamera && !CreateCamera(veryHigh))
     return;
   PlaceBox(toLight);
   GatherDrawn();
@@ -968,11 +924,11 @@ void CShadowMap::Update() {
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 
   // each square cleared as it's drawn
-  bool drawn = RenderMap(pCamera, vecCentre, fMainHalf, MAP_DEPTH, 0, 0,
-                         MAP_SIZE, 0, aMatrix, toLight);
-  if (drawn && pNearCamera)
-    drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_DEPTH, NEAR_X,
-                      NEAR_Y, MAP_SIZE, 0, aNearMatrix, toLight);
+  bool drawn = RenderMap(ms_pCamera, ms_vecCentre, ms_fMainHalf, MAP_DEPTH, 0,
+                         0, MAP_SIZE, 0, ms_aMatrix, toLight);
+  if (drawn && ms_pNearCamera)
+    drawn = RenderMap(ms_pNearCamera, ms_vecNearCentre, NEAR_HALF, MAP_DEPTH,
+                      NEAR_X, NEAR_Y, MAP_SIZE, 0, ms_aNearMatrix, toLight);
   if (drawn)
     drawn = RenderFarCascades(toLight);
 
@@ -984,88 +940,91 @@ void CShadowMap::Update() {
   if (!drawn)
     return;
 
-  aParams[0] = darkness;
-  aParams[1] = NORMAL_OFFSET;
-  aParams[2] = (float)pLayout->atlasWidth;
-  aParams[3] = FAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
-  aLight[0] = toLight.x;
-  aLight[1] = toLight.y;
-  aLight[2] = toLight.z;
-  aLight[3] = litLevel;
-  aCascade[0] = aCascade[1] = aCascade[2] = aCascade[3] = 0.0f;
-  if (pNearCamera) {
+  ms_aParams[0] = darkness;
+  ms_aParams[1] = NORMAL_OFFSET;
+  ms_aParams[2] = (float)ms_pLayout->atlasWidth;
+  ms_aParams[3] = FAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
+  ms_aLight[0] = toLight.x;
+  ms_aLight[1] = toLight.y;
+  ms_aLight[2] = toLight.z;
+  ms_aLight[3] = litLevel;
+  ms_aCascade[0] = ms_aCascade[1] = ms_aCascade[2] = ms_aCascade[3] = 0.0f;
+  if (ms_pNearCamera) {
     // the near map's coordinates from the far one's: the boxes share the
     // light's axes and depth, so near = (far - corner) * scale. The corner
     // from where both matrices put one point (the near box's centre), which
     // keeps each camera's half-texel shift
-    const float scale = fMainHalf / NEAR_HALF;
-    const CVector &p = vecNearCentre;
-    float farU = 0.5f + 0.5f * (aMatrix[0] * p.x + aMatrix[4] * p.y +
-                                aMatrix[8] * p.z + aMatrix[12]);
-    float farV = 0.5f + 0.5f * (aMatrix[1] * p.x + aMatrix[5] * p.y +
-                                aMatrix[9] * p.z + aMatrix[13]);
-    float nearU = 0.5f + 0.5f * (aNearMatrix[0] * p.x + aNearMatrix[4] * p.y +
-                                 aNearMatrix[8] * p.z + aNearMatrix[12]);
-    float nearV = 0.5f + 0.5f * (aNearMatrix[1] * p.x + aNearMatrix[5] * p.y +
-                                 aNearMatrix[9] * p.z + aNearMatrix[13]);
-    aCascade[0] = scale;
-    aCascade[1] = farU - nearU / scale;
-    aCascade[2] = farV - nearV / scale;
-    aCascade[3] = NEAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
+    const float scale = ms_fMainHalf / NEAR_HALF;
+    const CVector &p = ms_vecNearCentre;
+    float farU = 0.5f + 0.5f * (ms_aMatrix[0] * p.x + ms_aMatrix[4] * p.y +
+                                ms_aMatrix[8] * p.z + ms_aMatrix[12]);
+    float farV = 0.5f + 0.5f * (ms_aMatrix[1] * p.x + ms_aMatrix[5] * p.y +
+                                ms_aMatrix[9] * p.z + ms_aMatrix[13]);
+    float nearU =
+        0.5f + 0.5f * (ms_aNearMatrix[0] * p.x + ms_aNearMatrix[4] * p.y +
+                       ms_aNearMatrix[8] * p.z + ms_aNearMatrix[12]);
+    float nearV =
+        0.5f + 0.5f * (ms_aNearMatrix[1] * p.x + ms_aNearMatrix[5] * p.y +
+                       ms_aNearMatrix[9] * p.z + ms_aNearMatrix[13]);
+    ms_aCascade[0] = scale;
+    ms_aCascade[1] = farU - nearU / scale;
+    ms_aCascade[2] = farV - nearV / scale;
+    ms_aCascade[3] = NEAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
   }
   SetFarReceivers();
-  bOn = true;
+  ms_bOn = true;
 }
 
 void CShadowMap::BeginReceivers() {
-  if (!bOn || bReceiving)
+  if (!ms_bOn || ms_bReceiving)
     return;
-  PortShadowMapBeginReceivers(pRaster, aMatrix, aParams, aLight, aCascade,
-                              aRings);
-  bReceiving = true;
+  PortShadowMapBeginReceivers(ms_pRaster, ms_aMatrix, ms_aParams, ms_aLight,
+                              ms_aCascade, ms_aRings);
+  ms_bReceiving = true;
 }
 
 void CShadowMap::EndReceivers() {
-  if (!bReceiving)
+  if (!ms_bReceiving)
     return;
   PortShadowMapEndReceivers();
-  bReceiving = false;
+  ms_bReceiving = false;
 }
 
-bool CShadowMap::IsOn() { return bOn; }
+bool CShadowMap::IsOn() { return ms_bOn; }
 
 bool CShadowMap::Covers(const CVector &point, CEntity *pEntity) {
-  if (!bOn)
+  if (!ms_bOn)
     return false;
   if (CGame::currArea != 0 && !IsPlayerCaster(pEntity))
     return false;
   // inside the box or the far cascades that hold every caster (1 and 2), short
   // of where they hand over
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
-    const CVector &centre = k == 0 ? vecCentre : aFarCascades[k - 1].vecCentre;
-    const float half = k == 0 ? fMainHalf : aFarCascades[k - 1].fHalf;
-    if (k > 0 && !aFarCascades[k - 1].bValid)
+    const CVector &centre =
+        k == 0 ? ms_vecCentre : ms_aFarCascades[k - 1].vecCentre;
+    const float half = k == 0 ? ms_fMainHalf : ms_aFarCascades[k - 1].fHalf;
+    if (k > 0 && !ms_aFarCascades[k - 1].bValid)
       continue;
     CVector d = point - centre;
     const float covered = half * MAP_COVERED;
-    if (CMaths::Abs(DotProduct(d, vecRight)) < covered &&
-        CMaths::Abs(DotProduct(d, vecUp)) < covered)
+    if (CMaths::Abs(DotProduct(d, ms_vecRight)) < covered &&
+        CMaths::Abs(DotProduct(d, ms_vecUp)) < covered)
       return true;
   }
   return false;
 }
 
 void CShadowMap::Shutdown() {
-  bOn = false;
+  ms_bOn = false;
   EndReceivers();
-  DestroyMapCamera(pNearCamera);
+  DestroyMapCamera(ms_pNearCamera);
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
-    DestroyMapCamera(aFarCascades[k].pCamera);
-    aFarCascades[k].bValid = false;
+    DestroyMapCamera(ms_aFarCascades[k].pCamera);
+    ms_aFarCascades[k].bValid = false;
   }
-  DestroyMapCamera(pCamera);
-  if (pRaster) {
-    RwRasterDestroy(pRaster);
-    pRaster = nullptr;
+  DestroyMapCamera(ms_pCamera);
+  if (ms_pRaster) {
+    RwRasterDestroy(ms_pRaster);
+    ms_pRaster = nullptr;
   }
 }

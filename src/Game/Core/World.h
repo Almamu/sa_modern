@@ -119,6 +119,17 @@ public:
       bool Dist2D, Int16 *pNum, Int16 MaxNum, CEntity **ppResults);
   static bool CameraToIgnoreThisObject(CEntity *pObject);
   static Int32 FindPlayerSlotWithPedPointer(void *pPlayersPed);
+  // Whether a player index names one of Players' entries (#6158): the script
+  // commands that take a player ignore one that doesn't
+  static bool IsPlayerIndexValid(int32 index);
+  // Whether a player index names one of Players' entries and that player has a
+  // ped (#6161): player 1 has none outside two-player games, and the script
+  // commands that use the ped ignore a player without one
+  static bool HasPlayerPed(int32 index);
+  // Whether a player index names one of Players' entries and that player's
+  // clothes are allocated (#6161): its ped allocates them, and they stay after
+  // a two-player game's second ped is removed
+  static bool HasPlayerClothes(int32 index);
   static Int32 FindPlayerSlotWithRemoteVehiclePointer(void *pRemote);
   static Int32 FindPlayerSlotWithVehiclePointer(CEntity *pVehicle);
   // libGTASA's DWARF declares this (World.h:246); no libGTASA unit defines it
@@ -368,6 +379,10 @@ public:
       float BiggerMinX, float BiggerMinY, float BiggerMaxX, float BiggerMaxY);
   static CPtrListSingleLink
       ms_aLodPtrLists[NUM_LOD_SECTORS_X * NUM_LOD_SECTORS_Y];
+
+private:
+  // sa_modern's, not PC's (a fix from SilentPatch, World.cpp)
+  static bool CanVehicleBeImpounded(CVehicle *pVehicle);
 };
 
 // World.cpp (C linkage, unmangled in the original)

@@ -27,10 +27,8 @@
 
 RwBool CBuildingLightingPS2::IsOn() { return GetPS2Visuals(); }
 
-namespace {
-
 // the time cycle's ambient as the PS2's bridges give it to VU1
-RwReal AmbientChannel(float ambient) {
+RwReal CBuildingLightingPS2::AmbientChannel(float ambient) {
   float value = AMBIENT_BYTE_SCALE * ambient;
   if (value > GS_COLOUR_MAX)
     value = GS_COLOUR_MAX;
@@ -41,14 +39,12 @@ RwReal AmbientChannel(float ambient) {
 
 // the object's matrix the PS2 turns the normals by: its clump's, else the
 // atomic's own (GetBuildingEnvMapViewMatrixCached)
-const RwMatrix *ObjectMatrix(RpAtomic *pAtomic) {
+const RwMatrix *CBuildingLightingPS2::ObjectMatrix(RpAtomic *pAtomic) {
   RpClump *pClump = RpAtomicGetClump(pAtomic);
   if (pClump)
     return RwFrameGetLTM(RpClumpGetFrame(pClump));
   return RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
 }
-
-} // namespace
 
 void CBuildingLightingPS2::GetMesh(RpMaterial *pMaterial, RwBool textured,
                                    BuildingPS2Mesh *pMesh) {

@@ -893,6 +893,10 @@ public:
   // sprite commands drop what doesn't fit
   static intro_text_line *GetIntroTextLineThisFrame();
   static intro_script_rectangle *GetIntroRectangleThisFrame();
+  // Whether a sprite command's index (its first parameter less one) names one
+  // of ScriptSprites' entries (#6147): LOAD_SPRITE, DRAW_SPRITE and
+  // DRAW_SPRITE_WITH_ROTATION ignore one that doesn't
+  static bool IsScriptSpriteIndexValid(int32 spriteIndex);
   static void Init();
   static void Shutdown() { RemoveScriptTextureDictionary(); }
   static void WipeLocalVariableMemoryForMissionScript();
@@ -939,6 +943,17 @@ public:
   static void ReadObjectNamesFromScript();
   static void UpdateObjectIndices();
   static void ReadMultiScriptFileOffsetsFromScript();
+  // Whether a mission's number names one of MultiScriptArray's entries
+  // (#6158): LOAD_AND_LAUNCH_MISSION_INTERNAL launches nothing for one that
+  // doesn't
+  static bool IsMissionScriptIndexValid(int32 missionIndex);
+  // The number of decks SHUFFLE_CARD_DECKS shuffles for the script's count:
+  // at most the six CardStack holds (#6158)
+  static int32 GetNumCardDecksToShuffle(int32 numDecks);
+  // Whether a script's negative model id (-n: the n-th of main.scm's object
+  // names) names one of UsedObjectArray's entries (#6161): the model commands
+  // that take one ignore one that doesn't
+  static bool IsUsedObjectModelValid(int32 modelId);
   // Not PC's (#5954): saves hold the main section's script addresses as 1.0's
   // main.scm has them. The main section's code starts after main.scm's header,
   // whose mission table grows by 4 bytes a mission: sa_scm_sources' two-player

@@ -4,7 +4,7 @@
 #include "../ModelInfo/BaseModelInfo.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../SaveLoad/SaveTranslationCore.h"
-#include "../skeleton/platform.h" // psFatalErrorMessage
+#include "../skeleton/platform.h" // psFatalErrorMessage, psFileFindFirst
 #include "FileMgr.h"
 #include "PS2Disc.h"
 #include "PS2DiscFiles.h"
@@ -14,9 +14,6 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
-#ifndef _WIN32
-#include <dirent.h>
-#endif
 
 // #5949: the PS2 asset set (PS2Assets.h).
 
@@ -104,19 +101,21 @@ std::vector<std::string> Candidates(const char *pPath) {
     std::string wanted = Upper(parts[p].c_str());
     std::vector<std::string> next;
     for (const std::string &in : folders) {
-      DIR *dir = opendir(in.empty() ? "." : in.c_str());
-      if (dir == nullptr)
+      // the folder's every name (the platform layer's listing, in name order;
+      // #6143: it was readdir's, in the file system's order)
+      PsFileFound entry;
+      PsFileFind *find = psFileFindFirst((in + "*").c_str(), &entry);
+      if (find == nullptr)
         continue;
-      struct dirent *entry;
-      while ((entry = readdir(dir)) != nullptr) {
-        if (Upper(entry->d_name) != wanted)
+      do {
+        if (Upper(entry.name) != wanted)
           continue;
         if (p + 1 == parts.size())
-          found.push_back(in + entry->d_name);
+          found.push_back(in + entry.name);
         else
-          next.push_back(in + entry->d_name + "/");
-      }
-      closedir(dir);
+          next.push_back(in + entry.name + "/");
+      } while (psFileFindNext(find, &entry));
+      psFileFindClose(find);
     }
     folders = next;
   }
