@@ -64,8 +64,8 @@ void ReenumeratePads() {
   if (!PSDINPUT)
     return;
   LPDIRECTINPUTDEVICE8A *slots[] = {
-      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device),
-      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device)};
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device)),
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device))};
   for (int i = 0; i < 2; i++) {
     if (*slots[i]) {
       (*slots[i])->Unacquire();

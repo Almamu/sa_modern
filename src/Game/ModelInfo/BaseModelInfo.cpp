@@ -7,6 +7,12 @@
 
 CBaseModelInfo::CBaseModelInfo() : m_numRefs(0), m_txdIndex(-1) {}
 
+void CBaseModelInfo::SetModelName(const char *pName) {
+  uint32 oldKey = m_hashKey;
+  m_hashKey = CKeyGen::GetUppercaseKey(pName);
+  CModelInfo::NoteModelName(this, oldKey); // #6064
+}
+
 void CBaseModelInfo::Init() {
   m_numRefs = 0;
   m_txdIndex = -1;
@@ -110,14 +116,14 @@ C2dEffect *CBaseModelInfo::Get2dEffect(int32 i) {
   if (i >= num2dEffects)
     return RpGeometryGet2dEffect(pGeom, i - num2dEffects);
 
-  C2dEffect *pEff =
-      &CModelInfo::Get2dEffectStore().FirstElement()[m_n2dEffects + i];
+  // #6064: by number, the store's blocks apart
+  C2dEffect *pEff = &CModelInfo::Get2dEffectStore()[m_n2dEffects + i];
   return pEff;
 }
 
 void CBaseModelInfo::Add2dEffect(C2dEffect *pEffect) {
   if (m_n2dEffects < 0) {
-    m_n2dEffects = pEffect - CModelInfo::Get2dEffectStore().FirstElement();
+    m_n2dEffects = CModelInfo::Get2dEffectStore().GetIndex(pEffect); // #6064
     m_num2dEffects = 1;
   } else {
     m_num2dEffects++;

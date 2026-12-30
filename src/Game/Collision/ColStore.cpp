@@ -205,21 +205,21 @@ void CColStore::AddCollisionNeededAtPosn(const CVector &posn) {
 }
 
 void SetIfCollisionIsRequired(const CVector2D &posn, void *data) {
-  ColDef *pColDef = (ColDef *)data;
+  ColDef *pColDef = static_cast<ColDef *>(data);
 
   if ((entityAreaCode != 0 || !pColDef->interior) && pColDef->bb.IsInside(posn))
     pColDef->required = true;
 }
 
 void SetIfInteriorCollisionIsRequired(const CVector2D &posn, void *data) {
-  ColDef *pColDef = (ColDef *)data;
+  ColDef *pColDef = static_cast<ColDef *>(data);
 
   if (pColDef->interior && pColDef->bb.IsInside(posn))
     pColDef->required = true;
 }
 
 void SetIfCollisionIsRequiredReducedBB(const CVector2D &posn, void *data) {
-  ColDef *pColDef = (ColDef *)data;
+  ColDef *pColDef = static_cast<ColDef *>(data);
 
   if (pColDef->bb.DoesIntersect(posn, COLDEF_OTHER_AREA_INSET) &&
       ((entityAreaCode != AREA_MAIN_MAP && pColDef->interior) ||
@@ -343,7 +343,7 @@ void CColStore::EnsureCollisionIsInMemory(const CVector &posn) {
         CStreaming::RequestCollisionModels(i, STRFLAG_FORCE_LOAD |
                                                   STRFLAG_PRIORITY_LOAD);
         if (TheCamera.GetScreenFadeStatus() == 0)
-          FrontEndMenuManager.MessageScreen((char *)"LOADCOL", false, false);
+          FrontEndMenuManager.MessageScreen("LOADCOL", false, false);
         CTimer::Suspend();
         CStreaming::LoadAllRequestedModels(true);
         CTimer::Resume();

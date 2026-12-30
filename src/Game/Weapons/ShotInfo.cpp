@@ -118,7 +118,7 @@ void CShotInfo::Update() {
 
     if (pShotInfo->m_pEntShotOwner &&
         pShotInfo->m_pEntShotOwner->GetType() == ENTITY_TYPE_PED &&
-        !((CPed *)pShotInfo->m_pEntShotOwner)->IsPointerValid())
+        !AsPed(pShotInfo->m_pEntShotOwner)->IsPointerValid())
       pShotInfo->m_pEntShotOwner = nullptr;
 
     if (!pShotInfo->m_bShotActive)
@@ -155,8 +155,7 @@ void CShotInfo::Update() {
 
       nNumNearbyPeds = CEntityScanner::MAX_NUM_ENTITIES;
       CPedIntelligence *pOwnerIntelligence =
-          ((CPed *)pShotInfo->m_pEntShotOwner)->GetPedIntelligence();
-      CEntity **ppNearbyPeds = pOwnerIntelligence->GetNearbyPeds();
+          static_cast<CPed *>(pShotInfo->m_pEntShotOwner)->GetPedIntelligence();
 
       while (nNumNearbyPeds > 0) {
         // PC reads the scanner's array from one past its end, its closest ped
@@ -164,7 +163,7 @@ void CShotInfo::Update() {
         if (nNumNearbyPeds == CEntityScanner::MAX_NUM_ENTITIES)
           pThisPed = pOwnerIntelligence->GetClosestPedInRange();
         else
-          pThisPed = (CPed *)ppNearbyPeds[nNumNearbyPeds];
+          pThisPed = pOwnerIntelligence->GetNearbyPed(nNumNearbyPeds);
         nNumNearbyPeds--;
 
         if (!pThisPed || !pThisPed->IsPointerValid() ||
@@ -207,8 +206,7 @@ void CShotInfo::Update() {
               DotProduct(pShotInfo->m_vecShotVelocity, vecHitNormal);
           pShotInfo->m_vecShotVelocity -= fVelTowardTag * vecHitNormal;
           pShotInfo->m_vecShotVelocity *= 2.0f;
-          if (SprayResult == 2 &&
-              (CPlayerPed *)pShotInfo->m_pEntShotOwner == FindPlayerPed())
+          if (SprayResult == 2 && pShotInfo->m_pEntShotOwner == FindPlayerPed())
             AudioEngine.ReportFrontendAudioEvent(
                 AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
         }

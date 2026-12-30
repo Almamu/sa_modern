@@ -212,7 +212,8 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
   if (PSGLOBAL(pMouseDevice)) {
     DIDEVCAPS devCaps;
     devCaps.dwSize = sizeof(DIDEVCAPS);
-    ((IDirectInputDevice8A *)PSGLOBAL(pMouseDevice))->GetCapabilities(&devCaps);
+    static_cast<IDirectInputDevice8A *>(PSGLOBAL(pMouseDevice))
+        ->GetCapabilities(&devCaps);
 
     switch (devCaps.dwButtons) {
     case 3:
@@ -2022,8 +2023,8 @@ bool CPad::StartUpSkipJustUp() {
     return true;
 
   // any key: CKeyboardState is int16s only, one per key
-  const int16 *newKeys = (const int16 *)&NewKeyState;
-  const int16 *oldKeys = (const int16 *)&OldKeyState;
+  const int16 *newKeys = reinterpret_cast<const int16 *>(&NewKeyState);
+  const int16 *oldKeys = reinterpret_cast<const int16 *>(&OldKeyState);
   for (size_t i = 0; i < sizeof(CKeyboardState) / sizeof(int16); i++) {
     if (!newKeys[i] && oldKeys[i])
       return true;

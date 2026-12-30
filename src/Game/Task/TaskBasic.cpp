@@ -716,11 +716,10 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed) {
           (TimeSinceDeath - BLOOD_POOL_START_TIME) * BLOOD_POOL_GROW_RATE;
     int i;
     const int N = CEntityScanner::MAX_NUM_ENTITIES;
-    CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     for (i = 0; i < N; i++) {
-      CEntity *pNearbyEntity = ppNearbyEntities[i];
-      if (pNearbyEntity) {
-        CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+      CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+      if (pNearbyPed) {
         CVector vDiff;
         vDiff.FromSubtract(pNearbyPed->GetPosition(), pPed->GetPosition());
         if (vDiff.MagnitudeSqr() < fBloodRadius * fBloodRadius) {
@@ -1908,13 +1907,12 @@ CTaskSimpleWaitForBus::CTaskSimpleWaitForBus()
 CTaskSimpleWaitForBus::~CTaskSimpleWaitForBus() {}
 
 bool CTaskSimpleWaitForBus::ProcessPed(CPed *pPed) {
-  CEntity **pVehicles = pPed->GetPedIntelligence()->GetNearbyVehicles();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   for (i = 0; i < N; i++) {
-    CEntity *p = pVehicles[i];
-    if (p) {
-      CVehicle *pVehicle = static_cast<CVehicle *>(p);
+    CVehicle *pVehicle = pIntelligence->GetNearbyVehicle(i);
+    if (pVehicle) {
       if (pVehicle->m_nVehicleFlags.bIsBus) {
         // a bus that has (nearly) stopped, with a seat free
         CVehicle *pBus = pVehicle;

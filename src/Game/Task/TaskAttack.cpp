@@ -1226,14 +1226,15 @@ int16 CTaskSimpleFight::ChooseAttackPlayer(CPed *pPed) {
   if (bLookForTarget) {
     float fBestHeading = -1000.0f, fHeading;
     float fBestHeadingDiff = 1000.0f, fHeadingDiff;
-    CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-      if (ppClosePeds[i] && static_cast<CPed *>(ppClosePeds[i])->IsAlive() &&
-          (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
+      CPed *pClosePed = pIntelligence->GetNearbyPed(i);
+      if (pClosePed && pClosePed->IsAlive() &&
+          (pClosePed->GetPosition() - pPed->GetPosition()).MagnitudeSqr() <
               PLAYER_MELEE_SNAP_DISTANCE * PLAYER_MELEE_SNAP_DISTANCE) {
-        fHeading = CMaths::ATan2(
-            -(ppClosePeds[i]->GetPosition() - pPed->GetPosition()).x,
-            (ppClosePeds[i]->GetPosition() - pPed->GetPosition()).y);
+        fHeading =
+            CMaths::ATan2(-(pClosePed->GetPosition() - pPed->GetPosition()).x,
+                          (pClosePed->GetPosition() - pPed->GetPosition()).y);
         fHeadingDiff = fHeading - pPed->GetCurrentHeading();
         if (fHeadingDiff > PI)
           fHeadingDiff -= TWOPI;
@@ -1366,9 +1367,9 @@ bool CTaskSimpleFight::FindTargetOnGround(CPed *pPed) {
     CPed *pStoredPed = nullptr;
     float fStoredHeading = 0.0f;
     float fStoredHeadingDiff = PI;
-    CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     for (int32 i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-      pTestPed = static_cast<CPed *>(ppClosePeds[i]);
+      pTestPed = pIntelligence->GetNearbyPed(i);
       if (pTestPed == nullptr)
         continue;
 
@@ -2274,7 +2275,7 @@ void CTaskSimpleUseGun::ClearAnim(CPed *pPed) {
 
 bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt) {
   CPed *pTestPed = nullptr;
-  CEntity **ppClosePeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   int i = 0;
   if (pTargetEnt && pTargetEnt->GetIsTypePed()) {
     // only the given target: one pass of the loop
@@ -2287,8 +2288,8 @@ bool CTaskSimpleUseGun::RequirePistolWhip(CPed *pPed, CEntity *pTargetEnt) {
     return false;
 
   for (; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-    if (pTestPed == nullptr && ppClosePeds[i])
-      pTestPed = static_cast<CPed *>(ppClosePeds[i]);
+    if (pTestPed == nullptr)
+      pTestPed = pIntelligence->GetNearbyPed(i);
     if (pTestPed) {
       CVector vecHeadPos;
       pTestPed->GetBonePosition(vecHeadPos, BONETAG_HEAD, false);

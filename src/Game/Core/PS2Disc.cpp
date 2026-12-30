@@ -175,8 +175,8 @@ bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
   uint8_t header[kImgHeaderSize];
   uint32_t count = 0;
   bool same = CFileMgr::GetTotalSize(file) == size &&
-              CFileMgr::Read(file, (char *)header, sizeof(header)) ==
-                  (int32)sizeof(header);
+              CFileMgr::Read(file, reinterpret_cast<char *>(header),
+                             sizeof(header)) == (int32)sizeof(header);
   if (same)
     memcpy(&count, header + 4, sizeof(count));
   if (!same || memcmp(header, "VER2", 4) != 0 || count != entries) {
@@ -184,7 +184,7 @@ bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
     return false;
   }
   std::vector<uint8_t> directory(entries * kImgEntrySize);
-  same = CFileMgr::Read(file, (char *)directory.data(),
+  same = CFileMgr::Read(file, reinterpret_cast<char *>(directory.data()),
                         (int32)directory.size()) == (int32)directory.size();
   CFileMgr::CloseFile(file);
   Sha1 hash;
@@ -202,7 +202,8 @@ bool PS2DiscFileSha1(const char *pFile, uint8_t digest[20]) {
   Sha1 hash;
   static uint8_t block[16384];
   for (;;) {
-    int32 got = CFileMgr::Read(file, (char *)block, sizeof(block));
+    int32 got =
+        CFileMgr::Read(file, reinterpret_cast<char *>(block), sizeof(block));
     if (got <= 0)
       break;
     hash.Add(block, (size_t)got);

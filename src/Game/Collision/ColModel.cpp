@@ -88,8 +88,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfSpheres = cCol.m_nNoOfSpheres;
       if (m_pSphereArray)
         CMemoryMgr::Free(m_pSphereArray);
-      m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(
-          m_nNoOfSpheres * sizeof(CColSphere), 0);
+      m_pSphereArray = static_cast<CColSphere *>(
+          CMemoryMgr::Malloc(m_nNoOfSpheres * sizeof(CColSphere), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfSpheres; i++)
       m_pSphereArray[i] = cCol.m_pSphereArray[i];
@@ -105,8 +105,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfDisks = cCol.m_nNoOfDisks;
       if (m_pDiskArray)
         CMemoryMgr::Free(m_pDiskArray);
-      m_pDiskArray =
-          (CColDisk *)CMemoryMgr::Malloc(m_nNoOfDisks * sizeof(CColDisk), 0);
+      m_pDiskArray = static_cast<CColDisk *>(
+          CMemoryMgr::Malloc(m_nNoOfDisks * sizeof(CColDisk), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfDisks; i++)
       m_pDiskArray[i] = cCol.m_pDiskArray[i];
@@ -115,8 +115,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfLines = cCol.m_nNoOfLines;
       if (m_pLineArray)
         CMemoryMgr::Free(m_pLineArray);
-      m_pLineArray =
-          (CColLine *)CMemoryMgr::Malloc(m_nNoOfLines * sizeof(CColLine), 0);
+      m_pLineArray = static_cast<CColLine *>(
+          CMemoryMgr::Malloc(m_nNoOfLines * sizeof(CColLine), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfLines; i++)
       m_pLineArray[i] = cCol.m_pLineArray[i];
@@ -135,8 +135,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfBoxes = cCol.m_nNoOfBoxes;
       if (m_pBoxArray)
         CMemoryMgr::Free(m_pBoxArray);
-      m_pBoxArray =
-          (CColBox *)CMemoryMgr::Malloc(m_nNoOfBoxes * sizeof(CColBox), 0);
+      m_pBoxArray = static_cast<CColBox *>(
+          CMemoryMgr::Malloc(m_nNoOfBoxes * sizeof(CColBox), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfBoxes; i++)
       m_pBoxArray[i] = cCol.m_pBoxArray[i];
@@ -166,8 +166,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       CMemoryMgr::Free(m_pTriCompressedVectorArray);
 
     if (nCompressedEntries > 0) {
-      m_pTriCompressedVectorArray = (CollisionVector *)CMemoryMgr::Malloc(
-          nCompressedEntries * sizeof(CollisionVector), 0);
+      m_pTriCompressedVectorArray = static_cast<CollisionVector *>(
+          CMemoryMgr::Malloc(nCompressedEntries * sizeof(CollisionVector), 0));
       for (i = 0; i < nCompressedEntries; i++)
         m_pTriCompressedVectorArray[i] = cCol.m_pTriCompressedVectorArray[i];
     }
@@ -176,8 +176,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfTriangles = cCol.m_nNoOfTriangles;
       if (m_pTriangleArray)
         CMemoryMgr::Free(m_pTriangleArray);
-      m_pTriangleArray = (CColTriangle *)CMemoryMgr::Malloc(
-          m_nNoOfTriangles * sizeof(CColTriangle), 0);
+      m_pTriangleArray = static_cast<CColTriangle *>(
+          CMemoryMgr::Malloc(m_nNoOfTriangles * sizeof(CColTriangle), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfTriangles; i++)
       m_pTriangleArray[i] = cCol.m_pTriangleArray[i];
@@ -210,8 +210,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       CMemoryMgr::Free(m_pTriCompressedShadVectorArray);
 
     if (nCompressedEntries > 0) {
-      m_pTriCompressedShadVectorArray = (CollisionVector *)CMemoryMgr::Malloc(
-          nCompressedEntries * sizeof(CollisionVector), 0);
+      m_pTriCompressedShadVectorArray = static_cast<CollisionVector *>(
+          CMemoryMgr::Malloc(nCompressedEntries * sizeof(CollisionVector), 0));
       for (i = 0; i < nCompressedEntries; i++)
         m_pTriCompressedShadVectorArray[i] =
             cCol.m_pTriCompressedShadVectorArray[i];
@@ -221,8 +221,8 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
       m_nNoOfShadTriangles = cCol.m_nNoOfShadTriangles;
       if (m_pShadTriangleArray)
         CMemoryMgr::Free(m_pShadTriangleArray);
-      m_pShadTriangleArray = (CColTriangle *)CMemoryMgr::Malloc(
-          m_nNoOfShadTriangles * sizeof(CColTriangle), 0);
+      m_pShadTriangleArray = static_cast<CColTriangle *>(
+          CMemoryMgr::Malloc(m_nNoOfShadTriangles * sizeof(CColTriangle), 0));
     }
     for (i = 0; i < (uint32)m_nNoOfShadTriangles; i++)
       m_pShadTriangleArray[i] = cCol.m_pShadTriangleArray[i];
@@ -235,12 +235,12 @@ CCollisionData &CCollisionData::Copy(const CCollisionData &cCol) {
 
 void CCollisionData::CalculateTrianglePlanes() {
   // room for the link pointer after the planes (SetLinkPtr)
-  m_pTrianglePlaneArray = (CColTrianglePlane *)CMemoryMgr::Malloc(
+  m_pTrianglePlaneArray = static_cast<CColTrianglePlane *>(CMemoryMgr::Malloc(
       // the ports' (#4421): room for an 8-byte link pointer at an 8-byte
       // boundary too
       m_nNoOfTriangles * sizeof(CColTrianglePlane) + sizeof(CColTrianglePlane) +
           sizeof(void *),
-      0);
+      0));
 
   for (int32 i = 0; i < m_nNoOfTriangles; i++)
     m_pTrianglePlaneArray[i].Set(m_pTriCompressedVectorArray,
@@ -271,7 +271,7 @@ void CCollisionData::SetLinkPtr(CLink<CCollisionData *> *pLink) {
   // the ports' (#4421): aligned to a pointer's size, as Android's arm64 build
   // has it
   ptr = (ptr + sizeof(void *) - 1) & ~(u_native)(sizeof(void *) - 1);
-  *(CLink<CCollisionData *> **)ptr = pLink;
+  *reinterpret_cast<CLink<CCollisionData *> **>(ptr) = pLink;
 }
 
 CLink<CCollisionData *> *CCollisionData::GetLinkPtr() {
@@ -279,7 +279,7 @@ CLink<CCollisionData *> *CCollisionData::GetLinkPtr() {
   // the ports' (#4421): aligned to a pointer's size, as Android's arm64 build
   // has it
   ptr = (ptr + sizeof(void *) - 1) & ~(u_native)(sizeof(void *) - 1);
-  return *(CLink<CCollisionData *> **)ptr;
+  return *reinterpret_cast<CLink<CCollisionData *> **>(ptr);
 }
 
 // Android's frees the uncompressed data first when m_deleteUncompressed is set;
@@ -351,7 +351,7 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines,
   size = align4bytes(size);
   size += sizeof(CColTriangle) * numTriangles;
 
-  m_pColData = (CCollisionData *)CMemoryMgr::Malloc(size, 0);
+  m_pColData = static_cast<CCollisionData *>(CMemoryMgr::Malloc(size, 0));
   // Fix from SilentPatch (MIT, by Silent): the data is CMemoryMgr::Malloc's,
   // not CCollisionData's constructor's, and PC sets every field below but the
   // flags and the shadow triangles, which keep whatever the heap had. The
@@ -371,11 +371,13 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines,
   m_pColData->m_nNoOfTriangles = numTriangles;
 
   offset = sizeof(CCollisionData);
-  m_pColData->m_pSphereArray = (CColSphere *)((uint8 *)m_pColData + offset);
+  m_pColData->m_pSphereArray = reinterpret_cast<CColSphere *>(
+      reinterpret_cast<uint8 *>(m_pColData) + offset);
   offset += numSpheres * sizeof(CColSphere);
 
   if (numLines) {
-    m_pColData->m_pLineArray = (CColLine *)((uint8 *)m_pColData + offset);
+    m_pColData->m_pLineArray = reinterpret_cast<CColLine *>(
+        reinterpret_cast<uint8 *>(m_pColData) + offset);
     if (bUseDisksNotLines)
       offset += numLines * sizeof(CColDisk);
     else
@@ -385,7 +387,8 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines,
   }
 
   if (numBoxes) {
-    m_pColData->m_pBoxArray = (CColBox *)((uint8 *)m_pColData + offset);
+    m_pColData->m_pBoxArray = reinterpret_cast<CColBox *>(
+        reinterpret_cast<uint8 *>(m_pColData) + offset);
     offset += numBoxes * sizeof(CColBox);
   } else {
     m_pColData->m_pBoxArray = nullptr;
@@ -393,15 +396,16 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines,
 
   if (numVertices) {
     m_pColData->m_pTriCompressedVectorArray =
-        (CollisionVector *)((uint8 *)m_pColData + offset);
+        reinterpret_cast<CollisionVector *>(
+            reinterpret_cast<uint8 *>(m_pColData) + offset);
     offset = align4bytes(offset + numVertices * sizeof(CollisionVector));
   } else {
     m_pColData->m_pTriCompressedVectorArray = nullptr;
   }
 
   if (numTriangles)
-    m_pColData->m_pTriangleArray =
-        (CColTriangle *)((uint8 *)m_pColData + offset);
+    m_pColData->m_pTriangleArray = reinterpret_cast<CColTriangle *>(
+        reinterpret_cast<uint8 *>(m_pColData) + offset);
   else
     m_pColData->m_pTriangleArray = nullptr;
 
@@ -412,7 +416,7 @@ void CColModel::AllocateData(int32 numSpheres, int32 numBoxes, int32 numLines,
 void CColModel::AllocateData(int32 size) {
   m_useSingleAlloc = true;
 
-  m_pColData = (CCollisionData *)CMemoryMgr::Malloc(size, 0);
+  m_pColData = static_cast<CCollisionData *>(CMemoryMgr::Malloc(size, 0));
 }
 
 // without Android's freeing of the uncompressed data
@@ -455,5 +459,5 @@ void *CColModel::operator new(size_t nSize) {
 // and is at 40fbf0. One byte: lea eax, [ecx + edx] for the original's [edx +
 // ecx] (symptoms/*pool-delete-lea-operands*)
 void CColModel::operator delete(void *pVoid) {
-  CPools::GetColModelPool().Delete((CColModel *)pVoid);
+  CPools::GetColModelPool().Delete(static_cast<CColModel *>(pVoid));
 }

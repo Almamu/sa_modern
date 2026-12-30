@@ -34,7 +34,8 @@ UInt16 CTheZones::TotalNumberOfMapZones;
 eLevelName CTheZones::m_CurrLevel;
 
 GxtChar *CZone::GetTranslatedName() {
-  return (GxtChar *)TheText.Get((char *)&TextLabel);
+  return reinterpret_cast<GxtChar *>(
+      TheText.Get(reinterpret_cast<char *>(&TextLabel)));
 }
 
 void CTheZones::InitZonesPopulationSettings() {
@@ -281,8 +282,10 @@ void CTheZones::Init() {
     }
   }
 
-  strcpy((char *)&NavigationZoneArray[0].InfoLabel, "SAN_AND");
-  strcpy((char *)&NavigationZoneArray[0].TextLabel, "SAN_AND");
+  strcpy(reinterpret_cast<char *>(&NavigationZoneArray[0].InfoLabel),
+         "SAN_AND");
+  strcpy(reinterpret_cast<char *>(&NavigationZoneArray[0].TextLabel),
+         "SAN_AND");
   NavigationZoneArray[0].x1 = -3000;
   NavigationZoneArray[0].y1 = -3000;
   NavigationZoneArray[0].z1 = -3000 + 1000;
@@ -309,8 +312,8 @@ void CTheZones::Init() {
 
   TotalNumberOfMapZones = 1;
 
-  strcpy((char *)&MapZoneArray[0].InfoLabel, "THEMAP");
-  strcpy((char *)&MapZoneArray[0].TextLabel, "THEMAP");
+  strcpy(reinterpret_cast<char *>(&MapZoneArray[0].InfoLabel), "THEMAP");
+  strcpy(reinterpret_cast<char *>(&MapZoneArray[0].TextLabel), "THEMAP");
   MapZoneArray[0].x1 = -3000;
   MapZoneArray[0].y1 = -3000;
   MapZoneArray[0].z1 = -3000 + 1000;
@@ -385,9 +388,11 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
   switch (NewZoneType) {
   case ZONE_NAVIGATION:
   case ZONE_LOCAL_NAVIGATION:
-    strcpy((char *)&NavigationZoneArray[TotalNumberOfNavigationZones].InfoLabel,
+    strcpy(reinterpret_cast<char *>(
+               &NavigationZoneArray[TotalNumberOfNavigationZones].InfoLabel),
            InfoLabel);
-    strcpy((char *)&NavigationZoneArray[TotalNumberOfNavigationZones].TextLabel,
+    strcpy(reinterpret_cast<char *>(
+               &NavigationZoneArray[TotalNumberOfNavigationZones].TextLabel),
            TextLabel);
 
     NavigationZoneArray[TotalNumberOfNavigationZones].ZoneType = NewZoneType;
@@ -407,8 +412,12 @@ void CTheZones::CreateZone(Char *pNewInfoLabel, eZoneType NewZoneType,
     TotalNumberOfNavigationZones++;
     break;
   case ZONE_MAP:
-    strcpy((char *)&MapZoneArray[TotalNumberOfMapZones].InfoLabel, InfoLabel);
-    strcpy((char *)&MapZoneArray[TotalNumberOfMapZones].TextLabel, TextLabel);
+    strcpy(reinterpret_cast<char *>(
+               &MapZoneArray[TotalNumberOfMapZones].InfoLabel),
+           InfoLabel);
+    strcpy(reinterpret_cast<char *>(
+               &MapZoneArray[TotalNumberOfMapZones].TextLabel),
+           TextLabel);
 
     MapZoneArray[TotalNumberOfMapZones].ZoneType = ZONE_MAP;
 
@@ -483,7 +492,7 @@ Int16 CTheZones::FindZoneByLabelAndReturnIndex(Char *FindLabel,
   UInt64 FindInt = 0;
   UInt16 FindIndex;
 
-  strcpy((char *)&FindInt, FindLabel);
+  strcpy(reinterpret_cast<char *>(&FindInt), FindLabel);
 
   switch (ZType) {
   case ZONE_INFORMATION:

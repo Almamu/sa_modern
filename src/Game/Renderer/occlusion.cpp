@@ -12,6 +12,9 @@
 // startup (855010-8550b0, #383)
 #include "../Vehicles/handlingMgr.h"
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+#include <stdint.h>
+
 // The numbers left bare in this file (#4452) are a box occluder's geometry: its
 // 8 corners and 6 faces, the corners and faces each edge joins as
 // ProcessLineSegment's and bFaceFacingCamera's subscripts, a flat occluder's 4
@@ -24,9 +27,10 @@ using COccVector = CVector;
 // precompiled header lays out the last defined first (was the end of
 // unk_c73fb1)
 int32 occlusionUnreferencedWord;
-COccluder COcclusion::aOccluders[NUM_OCCLUDERS];
+std::vector<COccluder> COcclusion::aOccluders(NUM_OCCLUDERS); // #6064
 Int32 COcclusion::NumOccludersOnMap;
-COccluder COcclusion::aInteriorOccluders[NUM_INTERIOR_OCCLUDERS];
+std::vector<COccluder>
+    COcclusion::aInteriorOccluders(NUM_INTERIOR_OCCLUDERS); // #6064
 Int32 COcclusion::NumInteriorOccludersOnMap;
 CActiveOccluder COcclusion::aActiveOccluders[NUM_ACTIVE_OCCLUDERS];
 Int32 COcclusion::NumActiveOccluders;
@@ -173,8 +177,22 @@ void COcclusion::AddOne(float X, float Y, float Z, float ArgWidth,
   YRot *= PI / 180.0f;
   ZRot *= PI / 180.0f;
 
+  // #6064: the tables grow past PC's sizes (header), up to the Int16 lists'
+  // reach; the rest are left out, as PC left out those past its sizes
+  std::vector<COccluder> &table = bInterior ? aInteriorOccluders : aOccluders;
+  Int32 used = bInterior ? NumInteriorOccludersOnMap : NumOccludersOnMap;
+  if (used >= (Int32)table.size()) {
+    if (used < INT16_MAX)
+      table.emplace_back();
+    else {
+      PortLogWarn("occlusion: more than %d occluders; the rest are left out\n",
+                  used);
+      return;
+    }
+  }
+
   if (!bInterior) {
-    if (NumOccludersOnMap < NUM_OCCLUDERS) {
+    if (NumOccludersOnMap < (Int32)aOccluders.size()) {
       aOccluders[NumOccludersOnMap].SetCenterX(X);
       aOccluders[NumOccludersOnMap].SetCenterY(Y);
       aOccluders[NumOccludersOnMap].SetCenterZ(Z);
@@ -194,7 +212,7 @@ void COcclusion::AddOne(float X, float Y, float Z, float ArgWidth,
       NumOccludersOnMap++;
     }
   } else {
-    if (NumInteriorOccludersOnMap < NUM_INTERIOR_OCCLUDERS) {
+    if (NumInteriorOccludersOnMap < (Int32)aInteriorOccluders.size()) {
       aInteriorOccluders[NumInteriorOccludersOnMap].SetCenterX(X);
       aInteriorOccluders[NumInteriorOccludersOnMap].SetCenterY(Y);
       aInteriorOccluders[NumInteriorOccludersOnMap].SetCenterZ(Z);

@@ -5,6 +5,7 @@
 
 class CPtrListDoubleLink;
 class CPtrListSingleLink;
+class CEntity;
 class CPtrNode;
 class CPtrNodeDoubleLink;
 class CPtrNodeSingleLink;
@@ -22,6 +23,10 @@ protected:
 
 public:
   void *GetPtr() const { return m_pVoid; }
+  // The node's item as the entity it is in the world's sector and repeat
+  // sector lists (CWorld) and the other entity lists. Not in the DWARF: real
+  // name unknown, named after GetPtr (was a cast at each use, #6074)
+  CEntity *GetEntity() const { return static_cast<CEntity *>(m_pVoid); }
   CPtrNode *GetNextPtr() { return m_pNext; }
 };
 
@@ -69,7 +74,9 @@ class CPtrListSingleLink : public CPtrList {
 public:
   ~CPtrListSingleLink() { Flush(); }
   void Flush();
-  CPtrNodeSingleLink *GetHeadPtr() { return (CPtrNodeSingleLink *)m_pHead; }
+  CPtrNodeSingleLink *GetHeadPtr() {
+    return static_cast<CPtrNodeSingleLink *>(m_pHead);
+  }
   void SetHeadPtr(CPtrNodeSingleLink *);
   CPtrNodeSingleLink *Add(void *pPtr);
   void Remove(void *pPtr); // these two are defined after the lists, ahead of
@@ -82,7 +89,9 @@ public:
   // it (D2) at exit
   ~CPtrListDoubleLink() { Flush(); }
   void Flush();
-  CPtrNodeDoubleLink *GetHeadPtr() { return (CPtrNodeDoubleLink *)m_pHead; }
+  CPtrNodeDoubleLink *GetHeadPtr() {
+    return static_cast<CPtrNodeDoubleLink *>(m_pHead);
+  }
   void SetHeadPtr(CPtrNodeDoubleLink *);
   CPtrNodeDoubleLink *Add(void *pPtr);
   void Remove(void *pPtr); // these two are defined after the lists, ahead of
@@ -117,7 +126,7 @@ inline void CPtrListSingleLink::Remove(void *pPtr) {
       return;
     }
     pPrev = pNode;
-    pNode = (CPtrNodeSingleLink *)pNode->m_pNext;
+    pNode = static_cast<CPtrNodeSingleLink *>(pNode->m_pNext);
   }
 }
 
@@ -136,7 +145,7 @@ inline void CPtrListDoubleLink::Remove(void *pPtr) {
       delete pOldNode;
       return;
     }
-    pNode = (CPtrNodeDoubleLink *)pNode->m_pNext;
+    pNode = static_cast<CPtrNodeDoubleLink *>(pNode->m_pNext);
   }
 }
 
@@ -149,8 +158,9 @@ inline void CPtrNodeSingleLink::Remove(CPtrListSingleLink &list) {
   if (list.m_pHead == this)
     list.m_pHead = m_pNext;
   else {
-    for (CPtrNodeSingleLink *pPrev = (CPtrNodeSingleLink *)list.m_pHead; pPrev;
-         pPrev = (CPtrNodeSingleLink *)pPrev->m_pNext) {
+    for (CPtrNodeSingleLink *pPrev =
+             static_cast<CPtrNodeSingleLink *>(list.m_pHead);
+         pPrev; pPrev = static_cast<CPtrNodeSingleLink *>(pPrev->m_pNext)) {
       if (pPrev->m_pNext == this) {
         pPrev->m_pNext = m_pNext;
         break;
@@ -171,7 +181,7 @@ inline void CPtrNodeDoubleLink::Add(CPtrListDoubleLink &list) {
   m_pPrevious = nullptr;
   m_pNext = list.m_pHead;
   if (list.m_pHead)
-    ((CPtrNodeDoubleLink *)list.m_pHead)->m_pPrevious = this;
+    static_cast<CPtrNodeDoubleLink *>(list.m_pHead)->m_pPrevious = this;
   list.m_pHead = this;
 }
 
@@ -181,5 +191,5 @@ inline void CPtrNodeDoubleLink::Remove(CPtrListDoubleLink &list) {
   if (m_pPrevious)
     m_pPrevious->m_pNext = m_pNext;
   if (m_pNext)
-    ((CPtrNodeDoubleLink *)m_pNext)->m_pPrevious = m_pPrevious;
+    static_cast<CPtrNodeDoubleLink *>(m_pNext)->m_pPrevious = m_pPrevious;
 }

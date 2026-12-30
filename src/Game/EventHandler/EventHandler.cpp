@@ -911,8 +911,7 @@ void CEventHandler::ComputeVehicleCollisionResponse(
     CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest) {
   CEventVehicleCollision *pEventVehicleCollision =
       AsEvent<CEventVehicleCollision>(pEvent);
-  CVehicle *pVehicle =
-      const_cast<CVehicle *>(pEventVehicleCollision->GetVehicle());
+  CVehicle *pVehicle = pEventVehicleCollision->GetVehicle();
   if (pVehicle == nullptr) {
     return;
   }
@@ -1538,7 +1537,7 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
     CEvent *pEvent, CTask *pTaskActive, CTask *pTaskActiveSimplest) {
   CEventPlayerCollisionWithPed *pEventPedCollision =
       AsEvent<CEventPlayerCollisionWithPed>(pEvent);
-  const CPed *pOtherPed = pEventPedCollision->GetOtherPed();
+  CPed *pOtherPed = pEventPedCollision->GetOtherPed();
   if (pOtherPed == nullptr) {
     return;
   }
@@ -1565,18 +1564,16 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
   } else if (ePedMoveState == PEDMOVE_WALK &&
              eOtherPedMoveState == PEDMOVE_WALK) {
     if (bPedCanSeeOtherPed) {
-      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                          const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                          BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                          LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
-                          false);
+      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                          LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
+                          LOOK_AT_DEFAULT_PRIORITY, false);
       m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
     } else if (bOtherPedCanSeePed) {
-      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                          const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                          BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                          LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
-                          false);
+      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                          LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
+                          LOOK_AT_DEFAULT_PRIORITY, false);
       m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
       pPlayerPed->AnnoyPlayerPed(false);
     }
@@ -1608,10 +1605,9 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
         pPhysicalResponse = new CTaskComplexFallAndGetUp(iPedHitSide, 0);
       } else {
         m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
-        g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                            const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                            BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                            LOOK_AT_DEFAULT_BLEND_TIME,
+        g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                            LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                            LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
                             LOOK_AT_DEFAULT_PRIORITY, false);
         if (ePedMoveState == PEDMOVE_SPRINT) {
           const int iPedHitSide =
@@ -1622,18 +1618,16 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
       pPlayerPed->AnnoyPlayerPed(false);
     } else if (bPedCanSeeOtherPed) {
       m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
-      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                          const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                          BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                          LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
-                          false);
+      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                          LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
+                          LOOK_AT_DEFAULT_PRIORITY, false);
     } else if (bOtherPedCanSeePed) {
       m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
-      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                          const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                          BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                          LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
-                          false);
+      g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                          LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                          LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
+                          LOOK_AT_DEFAULT_PRIORITY, false);
       pPlayerPed->AnnoyPlayerPed(false);
     }
   } else if ((ePedMoveState == PEDMOVE_STILL ||
@@ -1648,21 +1642,20 @@ void CEventHandler::ComputePlayerCollisionWithPedResponse(
       pPhysicalResponse = new CTaskComplexHitResponse(iPedHitSide);
     }
     m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
-    g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed,
-                        const_cast<CPed *>(pOtherPed), LOOK_AT_DEFAULT_TIME,
-                        BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-                        LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
-                        false);
+    g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed,
+                        LOOK_AT_DEFAULT_TIME, BONETAG_HEAD, nullptr, true,
+                        LOOK_AT_DEFAULT_SPEED, LOOK_AT_DEFAULT_BLEND_TIME,
+                        LOOK_AT_DEFAULT_PRIORITY, false);
     pPlayerPed->AnnoyPlayerPed(false);
   } else if ((ePedMoveState == PEDMOVE_WALK || ePedMoveState == PEDMOVE_RUN ||
               ePedMoveState == PEDMOVE_SPRINT) &&
              (eOtherPedMoveState == PEDMOVE_STILL ||
               eOtherPedMoveState == PEDMOVE_NONE) &&
              bPedCanSeeOtherPed && ePedMoveState == PEDMOVE_SPRINT) {
-    g_ikChainMan.LookAt(
-        "CompPlayerCollPedResp", m_pPed, const_cast<CPed *>(pOtherPed), 1000,
-        BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
-        LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY, false);
+    g_ikChainMan.LookAt("CompPlayerCollPedResp", m_pPed, pOtherPed, 1000,
+                        BONETAG_HEAD, nullptr, true, LOOK_AT_DEFAULT_SPEED,
+                        LOOK_AT_DEFAULT_BLEND_TIME, LOOK_AT_DEFAULT_PRIORITY,
+                        false);
     m_pTaskSecondarySay = new CTaskSimpleSay(CONTEXT_GLOBAL_BUMP, -1);
   }
 
@@ -3428,7 +3421,7 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent,
   CEventKnockOffBike event;
   if (pEvent->GetEventType() == CEventTypes::EVENT_KNOCK_OFF_BIKE) {
     pEventKnockOffBike = AsEvent<CEventKnockOffBike>(pEvent);
-    CEventDamage event(const_cast<CVehicle *>(pEventKnockOffBike->GetVehicle()),
+    CEventDamage event(pEventKnockOffBike->GetVehicle(),
                        CTimer::GetTimeInMilliseconds(), WEAPONTYPE_FALL,
                        PED_SPHERE_CHEST, 2, true, false);
     if (event.AffectsPed(m_pPed)) {
@@ -3479,7 +3472,7 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent *pEvent,
   if (pEventKnockOffBike == nullptr) // only those two events come here
     return;
 
-  CVehicle *pVehicle = const_cast<CVehicle *>(pEventKnockOffBike->GetVehicle());
+  CVehicle *pVehicle = pEventKnockOffBike->GetVehicle();
   const int iDownTime = pEventKnockOffBike->GetDownTime();
   if (pVehicle == nullptr) {
     return;

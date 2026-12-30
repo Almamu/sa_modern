@@ -1411,7 +1411,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     } else {
       CPtrNode *pNode = CWorld::ms_listMovingEntityPtrs.GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
         if (pEntity->GetType() == ENTITY_TYPE_PED) {
           pPed = AsPed(pEntity);

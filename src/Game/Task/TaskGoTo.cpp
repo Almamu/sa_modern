@@ -2361,16 +2361,16 @@ void CTaskComplexAvoidOtherPedWhileWandering::ComputeSphere(
 // = NULL; if (...) pPed = ...;` gave cl's pointer walk and a counter in memory.
 void CTaskComplexAvoidOtherPedWhileWandering::ComputeAvoidSphere(
     const CPed &ped, CColSphere &sphere) {
-  CEntity **ppNearbyPeds = ped.GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = ped.GetPedIntelligence();
   CPed *nearbyPeds[CEntityScanner::MAX_NUM_ENTITIES];
   CPed *accountedPeds[CEntityScanner::MAX_NUM_ENTITIES];
   sphere.Set(ms_fPedAvoidRadius, m_pOtherPed->GetPosition(), 0, 0,
              COL_LIGHTING_FULL);
   int i;
   for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-    CPed *pPed = static_cast<CPed *>(ppNearbyPeds[i]);
+    CPed *pPed = pIntelligence->GetNearbyPed(i);
     if (pPed != m_pOtherPed && !CPedGroups::AreInSameGroup(&ped, pPed)) {
-      nearbyPeds[i] = static_cast<CPed *>(ppNearbyPeds[i]);
+      nearbyPeds[i] = pPed;
     } else {
       nearbyPeds[i] = nullptr;
     }
@@ -2753,14 +2753,13 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed *pPed) {
     return false;
 
   const CVector &vPedPos = pPed->GetPosition();
-  CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   while (i < N) {
-    CEntity *pEntity = ppEntitiesInRange[i];
+    CPed *pOtherPed = pIntelligence->GetNearbyPed(i);
     i++;
-    if (pEntity) {
-      CPed *pOtherPed = static_cast<CPed *>(pEntity);
+    if (pOtherPed) {
       if (g_surfaceInfos.IsPavement(
               pOtherPed->m_LastMaterialToHaveBeenStandingOn) &&
           pOtherPed->GetPedIntelligence()->GetTaskActive() &&
@@ -2807,14 +2806,13 @@ bool CTaskComplexWanderStandard::LookForGangMembers(CPed *pPed) {
   CVector vTargetPos;
   ComputeTargetPos(pPed, vTargetPos, m_NextNode);
   const CVector &vPedPos = pPed->GetPosition();
-  CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   while (i < N) {
-    CEntity *pEntity = ppEntitiesInRange[i];
+    CPed *pOtherPed = pIntelligence->GetNearbyPed(i);
     i++;
-    if (pEntity) {
-      CPed *pOtherPed = static_cast<CPed *>(pEntity);
+    if (pOtherPed) {
       CVector v1;
       v1.FromSubtract(vPedPos, vTargetPos);
       CVector v2;
@@ -2871,14 +2869,13 @@ void CTaskComplexWanderStandard::SetNextMinScanTime(CPed *pPed) {
 
 bool CTaskComplexWanderStandard::LookForSexyCars(CPed *pPed) {
   const CVector &vPedPos = pPed->GetPosition();
-  CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   while (i < N) {
-    CEntity *pEntity = ppEntitiesInRange[i];
+    CVehicle *pVehicle = pIntelligence->GetNearbyVehicle(i);
     i++;
-    if (pEntity && pEntity != pPed->m_pMyVehicle) {
-      CVehicle *pVehicle = static_cast<CVehicle *>(pEntity);
+    if (pVehicle && pVehicle != pPed->m_pMyVehicle) {
       // an expensive car in good shape
       if (pVehicle->pHandling->nMonetaryValue > WANDER_SEXY_CAR_MIN_VALUE &&
           pVehicle->m_nHealth > WANDER_SEXY_CAR_MIN_HEALTH) {
@@ -2991,14 +2988,13 @@ void CTaskComplexWanderCop::LookForStolenCopCars(CPed *pPed) {
 
 bool CTaskComplexWanderCop::LookForCriminals(CPed *pPed) {
   const CVector &vPedPos = pPed->GetPosition();
-  CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   while (i < N) {
-    CEntity *pEntity = ppEntitiesInRange[i];
+    CPed *pOtherPed = pIntelligence->GetNearbyPed(i);
     i++;
-    if (pEntity) {
-      CPed *pOtherPed = static_cast<CPed *>(pEntity);
+    if (pOtherPed) {
       // the last ped chased is skipped only if it's a criminal: a gang member
       // can be chased again
       if ((CPedType::IsGangType(pOtherPed->GetPedType()) ||
@@ -3048,16 +3044,15 @@ void CTaskComplexWanderCriminal::ScanForStuff(CPed *pPed) {
 }
 
 void CTaskComplexWanderCriminal::LookForCarsToSteal(CPed *pPed) {
-  CEntity **ppEntitiesInRange = pPed->GetPedIntelligence()->GetNearbyVehicles();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   CVehicle *pClosestVehicle = nullptr;
   float fMaxDistanceSquared = FLT_MAX;
   while (i < N) {
-    CEntity *pEntity = ppEntitiesInRange[i];
+    CVehicle *pVehicle = pIntelligence->GetNearbyVehicle(i);
     i++;
-    if (pEntity) {
-      CVehicle *pVehicle = static_cast<CVehicle *>(pEntity);
+    if (pVehicle) {
       if (CCarEnterExit::IsVehicleStealable(*pVehicle, *pPed)) {
         CVector vDiff;
         vDiff.FromSubtract(pPed->GetPosition(), pVehicle->GetPosition());
@@ -3100,18 +3095,15 @@ void CTaskComplexWanderProstitute::ScanForStuff(CPed *pPed) {
         CTimer::GetTimeInMilliseconds() + ms_iPunterScanFreq;
     CPedIntelligence *pPedAI = pPed->GetPedIntelligence();
     int i;
-    CEntity *pEntity;
     CPed *pNearbyPed;
     // no punters while a cop is about
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-      pEntity = pPedAI->GetNearbyPeds()[i];
-      pNearbyPed = static_cast<CPed *>(pEntity);
+      pNearbyPed = pPedAI->GetNearbyPed(i);
       if (pNearbyPed && pNearbyPed->GetPedType() == PEDTYPE_COP)
         return;
     }
     for (i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-      pEntity = pPedAI->GetNearbyPeds()[i];
-      pNearbyPed = static_cast<CPed *>(pEntity);
+      pNearbyPed = pPedAI->GetNearbyPed(i);
       if (pNearbyPed && pNearbyPed->GetPlayerData() &&
           pNearbyPed->m_pMyVehicle &&
           pNearbyPed->GetPlayerData()->m_pLastProstituteShagged != pPed) {

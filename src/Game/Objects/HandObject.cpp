@@ -12,7 +12,7 @@
 #include "../Vehicles/handlingMgr.h"
 
 CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft) {
-  RpClump *pClump = (RpClump *)pPed->GetRwObject();
+  RpClump *pClump = pPed->GetRwClump();
 
   RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
 
@@ -28,7 +28,7 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft) {
 
   SetModelIndex(modelId);
 
-  RpAnimBlendClumpInit((RpClump *)m_pRwObject);
+  RpAnimBlendClumpInit(GetRwClump());
 
   // PC takes the ped's texture by its model's hash, where Android reads it by
   // name
@@ -53,7 +53,7 @@ CHandObject::CHandObject(int32 modelId, CPed *pPed, bool bLeft) {
 
 void CHandObject::ProcessControl() {
   RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)m_pOwner->GetRwObject());
+      GetAnimHierarchyFromSkinClump(m_pOwner->GetRwClump());
 
   RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[m_boneIndex];
   // Android's `GetMatrix() = CMatrix(pMatrix, false);` as an implicit
@@ -67,7 +67,7 @@ void CHandObject::ProcessControl() {
 }
 
 void CHandObject::PreRender() {
-  RpClump *pClump = (RpClump *)m_pOwner->GetRwObject();
+  RpClump *pClump = m_pOwner->GetRwClump();
   RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
 
   m_pOwner->UpdateRpHAnim();
@@ -113,7 +113,7 @@ void CHandObject::PreRender() {
 }
 
 void CHandObject::Render() {
-  RpAtomic *pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);
+  RpAtomic *pAtomic = GetFirstAtomic(GetRwClump());
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
   RpMaterial *pMaterial = RpGeometryGetMaterial(pGeometry, 0);
 

@@ -96,7 +96,7 @@ RwBool CBuildingLightingPS2::GetEnvPass(RpAtomic *pAtomic,
   // the object's matrix times the camera's inverted, orthonormal: the normal's
   // turn into the camera's frame
   RwMatrix inverse, matrix;
-  RwCamera *camera = (RwCamera *)RWSRCGLOBAL(curCamera);
+  RwCamera *camera = static_cast<RwCamera *>(RWSRCGLOBAL(curCamera));
   RwMatrixInvert(&inverse, RwFrameGetLTM(RwCameraGetFrame(camera)));
   RwMatrixMultiply(&matrix, ObjectMatrix(pAtomic), &inverse);
   RwMatrixOrthoNormalize(&matrix, &matrix);

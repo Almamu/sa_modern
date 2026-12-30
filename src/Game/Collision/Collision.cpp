@@ -932,7 +932,7 @@ bool CCollision::TestLineBox_DW(const CColLine &line, const CBox &box) {
   // sign bit is shifted down into place one at a time, with the bits already
   // there masked out of the next difference (each mask clears the high bits the
   // earlier signs are shifted into; p[] is d's floats in order)
-  uint32 *p = (uint32 *)d;
+  uint32 *p = reinterpret_cast<uint32 *>(d);
   int32 s =
       ((((((p[0] & 0xBFFFFFFF) | p[3] >> 1) >> 1 | (p[4] & 0x9FFFFFFF)) >> 1 |
          (p[1] & 0x8FFFFFFF)) >>
@@ -2629,7 +2629,7 @@ bool CCollision::CheckCameraCollisionBuildings(int32 X, int32 Y, CColBox *pBox,
   bool bCheckFlyingStuff = pVehicle && pVehicle->m_nPhysicalFlags.bFlyer;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
@@ -2661,13 +2661,13 @@ bool CCollision::IsThisVehicleSittingOnMe(CVehicle *pVehicleMe,
                                           CVehicle *pVehicleTest) {
   if (pVehicleMe && pVehicleTest) {
     if (pVehicleTest->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-      CAutomobile *pAuto = (CAutomobile *)pVehicleTest;
+      CAutomobile *pAuto = AsAutomobile(pVehicleTest);
       for (int32 i = 0; i < MAX_WHEELS; i++) {
         if (pAuto->m_aGroundPhysicalPtrs[i] == pVehicleMe)
           return true;
       }
     } else if (pVehicleTest->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-      CBike *pBike = (CBike *)pVehicleTest;
+      CBike *pBike = AsBike(pVehicleTest);
       for (int32 i = 0; i < NUM_BIKE_WHEEL_LINES; i++) {
         if (pBike->m_aGroundPhysicalPtrs[i] == pVehicleMe)
           return true;
@@ -2691,18 +2691,19 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox,
   static int32 gFramesToConsiderSittingOnStillTrue = 30;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
       if (CWorld::pIgnoreEntity != pEntity) {
         bool bIsPossiblySittingOnMyVehicle = IsThisVehicleSittingOnMe(
-            (CVehicle *)CWorld::pIgnoreEntity, (CVehicle *)pEntity);
+            static_cast<CVehicle *>(CWorld::pIgnoreEntity),
+            static_cast<CVehicle *>(pEntity));
 
         if (!bIsPossiblySittingOnMyVehicle) {
           if (gpLastSittingOnEntity != pEntity) {
             if (pMyVel) {
-              CVehicle *pVehicle = (CVehicle *)pEntity;
+              CVehicle *pVehicle = static_cast<CVehicle *>(pEntity);
               CVector relVel = *pMyVel - pVehicle->GetMoveSpeed();
               if (relVel.MagnitudeSqr() < relVelCamCollisionVehiclesSqr) {
                 sph.Set(CModelInfo::GetModelInfo(pEntity->GetModelIndex())
@@ -2748,7 +2749,7 @@ bool CCollision::CheckCameraCollisionObjects(int32 X, int32 Y, CColBox *pBox,
   bool bCollided = false;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
@@ -2783,13 +2784,13 @@ bool CCollision::CheckCameraCollisionPeds(int32 X, int32 Y, CVector *pPos,
   norm.Normalise();
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
       if (pEntity->GetIsVisible() && CWorld::pIgnoreEntity != pEntity) {
-        CPed *pPed = (CPed *)pEntity;
+        CPed *pPed = static_cast<CPed *>(pEntity);
         if (!pPed->IsPlayer()) {
           CVector d = *pPos - pPed->GetBoundCentre();
 
@@ -2875,7 +2876,7 @@ bool CCollision::BuildCacheOfCameraCollision(CColSphere *pA, CColSphere *pB) {
       pTask = pPlayer->GetPedIntelligence()->FindTaskActiveByType(
           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
     if (pTask) {
-      CTaskComplexEnterCar *pCarEnterTask = (CTaskComplexEnterCar *)pTask;
+      CTaskComplexEnterCar *pCarEnterTask = AsTask<CTaskComplexEnterCar>(pTask);
       CWorld::pIgnoreEntity = pCarEnterTask->GetCameraAvoidVehicle();
     }
   }
@@ -2941,8 +2942,7 @@ void ResetMadeInvisibleObjects() {
   for (int32 i = 0; i < gNumEntitiesSetInvisible; i++) {
     if (gpMadeInvisibleEntities[i]) {
       gpMadeInvisibleEntities[i]->SetIsVisible(true);
-      TIDYREF(gpMadeInvisibleEntities[i],
-              (CEntity **)&gpMadeInvisibleEntities[i]);
+      TIDYREF(gpMadeInvisibleEntities[i], &gpMadeInvisibleEntities[i]);
       gpMadeInvisibleEntities[i] = nullptr;
     }
   }

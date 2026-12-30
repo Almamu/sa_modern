@@ -591,8 +591,16 @@ void CVehicle::Shutdown() {
   }
 }
 
+// #6062: a vehicle a save names (the scripts', whose handles go into their
+// variables, and a car generator's) takes a slot a save can name first
+// (Pool.h); above PC's size when those are taken, as vehicles aren't saved
+// (a car generator waits for a free one: CCarGenerator::DoInternalProcessing)
 void *CVehicle::operator new(size_t nSize) {
-  return CPools::GetVehiclePool().New();
+  CVehiclePool &pool = CPools::GetVehiclePool();
+  CVehicle *pVehicle = nullptr;
+  if (CPools::IsMakingSaved())
+    pVehicle = pool.NewInSavedRange();
+  return pVehicle ? pVehicle : pool.New();
 }
 void *CVehicle::operator new(size_t nSize, int32 index) {
   return CPools::GetVehiclePool().New(index);
@@ -1193,8 +1201,8 @@ static bool HasBurstTyre(CVehicle *pVehicle) {
 // kept for the vehicle's wheel, by its pool slot; at 25 fps every frame draws a
 // new one, as PC does
 static float BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod) {
-  static float s_afKick[NUM_VEHICLES][MAX_WHEELS];
-  static uint32 s_anKickStep[NUM_VEHICLES]
+  static float s_afKick[NUM_VEHICLES_MOST][MAX_WHEELS];
+  static uint32 s_anKickStep[NUM_VEHICLES_MOST]
                             [MAX_WHEELS]; // the step the kick was drawn in,
                                           // plus 1 (0: none yet)
   int32 nSlot = CPools::GetVehiclePool().GetJustIndex(pVehicle);
@@ -1227,8 +1235,8 @@ static float BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod) {
 #define WALL_CONTACT_FRAME_MS 40
 
 // the game time a vehicle's body was last against a wall, plus 1 (0: not yet),
-// by its pool slot
-static uint32 s_anWallContactTime[NUM_VEHICLES];
+// by its pool slot (#6062: for the biggest pool, Pools.h)
+static uint32 s_anWallContactTime[NUM_VEHICLES_MOST];
 
 // CAutomobile::ProcessControl and CBike::ProcessControl call this before
 // CPhysical::ProcessControl clears the last frame's bHasHitWall
@@ -2328,7 +2336,7 @@ bool CVehicle::CanPedStepOutCar(bool bIgnoreSpeedCheck) const {
 
 // PC's has no damping on the bike's or the ordinary car's way out (Android
 // slows them down by 0.9 before saying no)
-bool CVehicle::CanPedJumpOutCar(CPed *pPed) const {
+bool CVehicle::CanPedJumpOutCar(CPed *pPed) {
   if (GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
     if (pPassengers[0] && pPed != pPassengers[0])
       return false;
@@ -2363,16 +2371,16 @@ bool CVehicle::CanPedJumpOutCar(CPed *pPed) const {
           // 10 of 25 fps's frames of gravity, so at 25 fps nothing changes
           const float fDamp = CMaths::Pow(JUMP_OUT_SPEED_KEEP_PER_TIME_STEP,
                                           CTimer::GetTimeStep());
-          const_cast<CVehicle *>(this)->m_vecTurnSpeed *= fDamp;
+          m_vecTurnSpeed *= fDamp;
           float fTempVelMagSqr = m_vecMoveSpeed.MagnitudeSqr();
           if (0.01f * fTempVelMagSqr > PHYSICAL_GRAVITY * PHYSICAL_GRAVITY *
                                            JUMP_OUT_DAMP_TIME_STEP *
                                            JUMP_OUT_DAMP_TIME_STEP) {
-            const_cast<CVehicle *>(this)->m_vecMoveSpeed *= fDamp;
+            m_vecMoveSpeed *= fDamp;
             return false;
           }
           float fTempVelMag = CMaths::Sqrt(fTempVelMagSqr);
-          const_cast<CVehicle *>(this)->m_vecMoveSpeed *= CMaths::Max(
+          m_vecMoveSpeed *= CMaths::Max(
               0.0f, 1.0f - 0.016f * CTimer::GetTimeStep() / fTempVelMag);
         }
         return false;
@@ -3358,7 +3366,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel,
   vecHubPos = mat * vecHubPos;
 
   while (pNode) {
-    CEntity *pEntity8 = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity8 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity8 != this && pEntity8->GetUsesCollision() &&

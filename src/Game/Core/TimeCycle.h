@@ -6,6 +6,8 @@
 #include "../Renderer/color.h"
 #include "dma.h"
 
+#include <vector>
+
 class CTimeCycleBox {
 public:
   CBox m_bBox;        // 0x0
@@ -159,7 +161,9 @@ public:
   static float GetWaterGreen() { return m_CurrentColours.m_fWaterGreen; }
   static float GetWaterBlue() { return m_CurrentColours.m_fWaterBlue; }
   static float GetWaterAlpha() { return m_CurrentColours.m_fWaterAlpha; }
-  static CTimeCycleBox m_aBoxes[TIMECYCLE_MAX_BOXES];
+  // #6064: TIMECYCLE_MAX_BOXES (PC's whole table) at first, longer as the
+  // IPLs' tcyc lines need: PC's AddOne wrote past it
+  static std::vector<CTimeCycleBox> m_aBoxes;
   // PS2 Visuals (#5791): the PS2's far clip at the camera over the time
   // cycle's, at most 1. The PS2's LEVELDES/SEABED.IPL has far clip boxes that
   // PC's doesn't (CalcColoursForPoint's PS2FarClipBoxes); the sun sits at the

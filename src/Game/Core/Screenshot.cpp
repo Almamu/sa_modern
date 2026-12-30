@@ -286,7 +286,7 @@ unsigned __stdcall WriterThread(void *data)
 void *WriterThread(void *data)
 #endif
 {
-  Shot *shot = (Shot *)data;
+  Shot *shot = static_cast<Shot *>(data);
   bool ok = WritePng(shot);
   ok = fclose(shot->file) == 0 && ok;
   free(shot->pixels);

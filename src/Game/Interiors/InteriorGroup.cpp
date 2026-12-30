@@ -200,7 +200,7 @@ bool8 InteriorGroup_c::FindClosestInteriorInfo(int32 infoType, CVector pos,
 
   for (int32 j = 0; j < MAX_GROUP_INTERIORS; j++) {
     if (m_pInteriors[j]) {
-      if (m_pInteriors[j]->IsPtInside((RwV3d *)&pos, 0.0f, 0.0f, 0.0f)) {
+      if (m_pInteriors[j]->IsPtInside(&pos, 0.0f, 0.0f, 0.0f)) {
         for (int32 k = 0; k < m_pInteriors[j]->m_numInteriorInfos; k++) {
           if (infoType == -1 ||
               m_pInteriors[j]->m_interiorInfos[k].type == infoType) {
@@ -727,7 +727,7 @@ void InteriorGroup_c::SetupHousePeds() {
         pedOccupation = CStreaming::FindMIPedSlotForInterior(i);
     }
 
-    pedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(pedOccupation))
+    pedType = AsPedModelInfo(CModelInfo::GetModelInfo(pedOccupation))
                   ->GetDefaultPedType();
 
     int32 pedId = m_numPeds;
@@ -777,14 +777,14 @@ void InteriorGroup_c::SetupShopPeds() {
           CGeneral::GetRandomNumberInRange(1, 8));
     }
 
-    pedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(pedOccupation))
+    pedType = AsPedModelInfo(CModelInfo::GetModelInfo(pedOccupation))
                   ->GetDefaultPedType();
 
     int32 x, y;
     CVector pedPos(0.0f, 0.0f, 0.0f);
     Interior_c *pInterior = GetRandomInterior();
     pInterior->GetRandomTile(TILE_ROUTE, &x, &y);
-    pInterior->GetTileCentre(x, y, (RwV3d *)&pedPos);
+    pInterior->GetTileCentre(x, y, &pedPos);
     pedPos.z += 1.0f;
 
     int32 pedId = m_numPeds;
@@ -864,7 +864,7 @@ void InteriorGroup_c::UpdateOfficePeds() {
 
       pedOccupation = CStreaming::FindMIPedSlotForInterior(
           CGeneral::GetRandomNumberInRange(0, 8));
-      pedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(pedOccupation))
+      pedType = AsPedModelInfo(CModelInfo::GetModelInfo(pedOccupation))
                     ->GetDefaultPedType();
 
       int32 pedId = m_numPeds;

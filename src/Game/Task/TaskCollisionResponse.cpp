@@ -800,13 +800,12 @@ bool CTaskSimpleHurtPedWithCar::ProcessPed(CPed *pPed) {
 }
 
 CTaskComplexWalkRoundCar::CTaskComplexWalkRoundCar(
-    const int iMoveState, const CVector &vTargetPos, const CVehicle *pVehicle,
+    const int iMoveState, const CVector &vTargetPos, CVehicle *pVehicle,
     bool bGoingForDoor, const int iForceThisDirectionRoundCar)
     : CTaskComplex(), m_iMoveState(iMoveState), m_bGoingForDoor(bGoingForDoor),
       m_bNewVehicle(false),
       m_iForceThisDirectionRoundCar(iForceThisDirectionRoundCar),
-      m_vTargetPos(vTargetPos), m_pVehicle(const_cast<CVehicle *>(pVehicle)),
-      m_iEnterCarStartTime(-1) {
+      m_vTargetPos(vTargetPos), m_pVehicle(pVehicle), m_iEnterCarStartTime(-1) {
   if (m_pVehicle)
     REGREF(m_pVehicle, &m_pVehicle);
   m_pPointRoute = new CPointRoute;

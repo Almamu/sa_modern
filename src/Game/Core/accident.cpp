@@ -40,7 +40,7 @@ void CAccidentManager::ReportAccident(CPed *pInjuredPed) {
     accident.m_pInjuredPed = pInjuredPed;
     accident.m_bBeingDealtWith = false;
     accident.m_bHealed = false;
-    REGREF(pInjuredPed, (CEntity **)&accident.m_pInjuredPed);
+    REGREF(pInjuredPed, &accident.m_pInjuredPed);
   }
 }
 

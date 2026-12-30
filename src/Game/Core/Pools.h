@@ -39,13 +39,33 @@ class CVehicle;
 #define NUM_PTRNODE_SINGLES                                                    \
   200000 // real name unknown; #5729: PC 70000 (Pools.h's comment below)
 #define NUM_PTRNODE_DOUBLES 20000 // real name unknown; #5729: PC 3200
-#define NUM_ENTRYINFONODES 500    // real name unknown
-#define NUM_PEDS 140              // real name unknown
-#define NUM_VEHICLES 110          // real name unknown
+// #6062: the ped, vehicle, object and entry-info-node pools (and the ones
+// that follow the peds: PedIntelligence, the routes, the task allocators and
+// the attractors) are sized at the start from sa.ini's [Game] Pool* keys
+// (CPools::Initialise), each between PC's size and its most, and never moved.
+// PC's sizes (the _SAVED ones) are also the slots a save can name: a save holds
+// the peds', vehicles' and objects' handles, so what the scripts make takes
+// those slots first (CPool::NewInSavedRange, docs/saves.md). The most peds
+// and vehicles are the replay's: its packets hold a ped's slot in a byte, and
+// a vehicle's slot plus one (CPacketPedUpdate, CPacketVehicleUpdate)
+#define NUM_ENTRYINFONODES_SAVED 500 // real name unknown: PC's
+// each entity takes one per sector list it's in: 600 objects more than PC's
+// at Grove Street took 976 of 1000 (lim2's stress run), and a full pool is a
+// crash (CPhysical::Add's new entry made on NULL)
+#define NUM_ENTRYINFONODES_DEFAULT 4000
+#define NUM_ENTRYINFONODES_MOST 20000
+#define NUM_PEDS_SAVED 140 // real name unknown: PC's
+#define NUM_PEDS_DEFAULT 255
+#define NUM_PEDS_MOST 256
+#define NUM_VEHICLES_SAVED 110 // real name unknown: PC's
+#define NUM_VEHICLES_DEFAULT 255
+#define NUM_VEHICLES_MOST 255
 #define NUM_BUILDINGS                                                          \
   32000 // real name unknown; #5729: PC 13000; under 32767, IplDef's int16
         // firstBuilding/lastBuilding
-#define NUM_OBJECTS 350   // real name unknown
+#define NUM_OBJECTS_SAVED 350 // real name unknown: PC's
+#define NUM_OBJECTS_DEFAULT 1000
+#define NUM_OBJECTS_MOST 4000
 #define NUM_DUMMIES 16000 // real name unknown; #5729: PC 2500
 // #5778: PC's 10150 held the map's collision with about 160 to spare: the
 // models' CColModels (one per model with collision, made as the map's collision
@@ -60,14 +80,17 @@ class CVehicle;
 // let the population reach about 110 of the ped pool's 140, where PC's stayed
 // under 40): a full pool's New is NULL, and a task or event made on it a crash.
 // Neither pool is saved. PC 500 and 200
-#define NUM_TASKS 1500                // real name unknown; #5824: PC 500
-#define NUM_EVENTS 600                // real name unknown; #5824: PC 200
-#define NUM_POINTROUTES 64            // real name unknown
-#define NUM_PATROLROUTES 32           // real name unknown
-#define NUM_NODEROUTES 64             // real name unknown
-#define NUM_TASKALLOCATORS 16         // real name unknown
-#define NUM_PEDINTELLIGENCES NUM_PEDS // real name unknown: one per ped
-#define NUM_PEDATTRACTORS 64          // real name unknown
+#define NUM_TASKS 1500 // real name unknown; #5824: PC 500
+#define NUM_EVENTS 600 // real name unknown; #5824: PC 200
+// PC's; #6062: times the ped pool over PC's (CPools::Initialise), rounded up
+// to POOL_PED_SCALED_STEP: twice PC's at 255 peds. PedIntelligence has one per
+// ped, the ped pool's size
+#define NUM_POINTROUTES 64    // real name unknown
+#define NUM_PATROLROUTES 32   // real name unknown
+#define NUM_NODEROUTES 64     // real name unknown
+#define NUM_TASKALLOCATORS 16 // real name unknown
+#define NUM_PEDATTRACTORS 64  // real name unknown
+#define POOL_PED_SCALED_STEP 16
 
 // The slots sized by hand, in bytes: each is its pool's largest class's size
 // (Pools.cpp checks them under GTA_PORT). Real names unknown: libGTASA's DWARF
@@ -158,6 +181,12 @@ public:
   static CTaskAllocatorPool *ms_pTaskAllocatorPool;
   static CPedIntelligencePool *ms_pPedIntelligencePool;
   static CPedAttractorPool *ms_pPedAttractorPool;
+  // #6062: true while what's made is named by its handle in a save: the
+  // scripts' peds, vehicles and objects (CTheScripts::Process) and the car
+  // generators' cars (CCarGenerator::DoInternalProcessing, CARGENERATORS'
+  // LatestCarID). They take the slots a save can name first (CPool::
+  // NewInSavedRange)
+  static bool ms_bMakingSaved;
   // PC saves only the ped and object pools here, and stops if the peds fail.
   // Inline: the original has their copies among
   // GenericGameStorage_overlap.cpp's (5d0880, 5d0890), its one caller's (#3751)
@@ -213,6 +242,8 @@ public:
   static CPedAttractorPool &GetPedAttractorPool() {
     return *ms_pPedAttractorPool;
   }
+  static bool IsMakingSaved() { return ms_bMakingSaved; }
+  static void SetMakingSaved(bool b) { ms_bMakingSaved = b; }
   static int32 GetPedRef(CPed *pPed);
   static CPed *GetPed(int32 nRef);
   static int32 GetVehicleRef(CVehicle *pVehicle);

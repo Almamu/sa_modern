@@ -40,9 +40,16 @@ enum {
 #define NUM_POP_PED_GROUPS                                                     \
   33 // real name unknown: m_TranslationArray's rows, the ped groups before the
      // world zones
-#define MAX_PEDS_IN_PED_GROUP 21  // real name unknown
+// #6064: a group's members, PC's 21 and 23 (PC_*, the most PC's tables took
+// from a pedgrp.dat or cargrp.dat line), now up to MAX_*. The gang members'
+// load cycle and the gang cars' pick go over PC's counts, or the largest
+// group's where that's more (CPopulation::GetPedGroupSlots, GetCarGroupSlots),
+// so PC's files give PC's game
+#define PC_PEDS_IN_PED_GROUP 21   // real name unknown
+#define PC_CARS_IN_CAR_GROUP 23   // real name unknown
+#define MAX_PEDS_IN_PED_GROUP 64  // ours
 #define NUM_CAR_GROUPS 34         // real name unknown
-#define MAX_CARS_IN_CAR_GROUP 23  // real name unknown
+#define MAX_CARS_IN_CAR_GROUP 64  // ours
 #define POP_GROUP_EMPTY_SLOT 2000 // real name unknown
 // the special ped groups after the gangs': the drug dealers, the shopkeepers,
 // the office workers, and the husbands and wives of StreamPedsForInterior's
@@ -104,9 +111,10 @@ enum {
 #define POP_MIN_FREE_PED_SLOTS 8  // real name unknown
 // New (#5824): Display > Graphics > Draw Distance's Pedestrian Spawn Distance
 // (CPopulation::GetPedSpawnDistScale): its range and step (1 is PC's), and the
-// most peds the counts it scales reach, out of the ped pool's 140 (Pools.h's
-// NUM_PEDS), which the mission's, the player and RemovePedsIfThePoolGetsFull's
-// 8 free slots share
+// most peds the counts it scales reach, out of PC's ped pool's 140 (Pools.h's
+// NUM_PEDS_SAVED), which the mission's, the player and
+// RemovePedsIfThePoolGetsFull's 8 free slots share (#6062: times the pool over
+// PC's, as sa.ini sizes it: CPopulation::ScalePedCount)
 #define PED_SPAWN_DIST_LOWEST 1.0f
 #define PED_SPAWN_DIST_HIGHEST 3.0f
 #define PED_SPAWN_DIST_STEP 0.25f
@@ -232,6 +240,15 @@ public:
 private:
   static UInt16 m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
   static Int16 m_nNumCarsInGroup[NUM_CAR_GROUPS];
+  // #6064: the population.h constants' comment; LoadPedGroups and
+  // LoadCarGroups set them
+  static Int32 m_nPedGroupSlots;
+  static Int32 m_nCarGroupSlots;
+  static bool8 IsGroupLine(const char *pLine);
+
+public:
+  static Int32 GetPedGroupSlots() { return m_nPedGroupSlots; }
+  static Int32 GetCarGroupSlots() { return m_nCarGroupSlots; }
 
 public:
   static CLoadedCarGroup m_AppropriateLoadedCars;

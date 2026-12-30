@@ -54,8 +54,8 @@ public:
     m_buff_size = 0;
   }
   ~CBug() { ClearBugBuffer(); }
-  void SetField(int id, void *data, unsigned int size);
-  void AppendData(void *data, unsigned int size);
+  void SetField(int id, const void *data, unsigned int size);
+  void AppendData(const void *data, unsigned int size);
   void ClearBugBuffer();
   void *GetMessage();
   unsigned int GetMessageSize();

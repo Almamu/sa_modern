@@ -40,6 +40,7 @@
 #include "../VU/CustomGrassPipe/PlantSurfPropMgr.h"
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for PS2 Visuals'
 // depth test (D3DRS_ZFUNC, Render)
+#include "../RwStuff/RenderState.h"
 #include <d3d9.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -401,19 +402,19 @@ void CPlantMgr::Render() {
     // strictly less, for the two draws of CGrassRenderer::DrawTriPlants' alpha
     // test
     RwRenderStateGet(rwRENDERSTATECULLMODE, &cullMode);
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONALWAYS);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONALWAYS);
 
   for (int32 slot = 0; slot < NUM_PLANT_SLOTS; slot++) {
     RwTexture **ppTextures = PC_PlantSlotTextureTab[slot];
@@ -494,13 +495,13 @@ void CPlantMgr::Render() {
     CGrassRenderer::FlushTriPlantBuffer();
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATEREQUAL);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
   if (bPS2Visuals) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)(uintptr_t)cullMode);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, cullMode);
     RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
   }
 }
@@ -587,7 +588,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos,
           CPtrNode *pNode = List.GetHeadPtr();
 
           while (pNode) {
-            CEntity *pEntity = (CEntity *)pNode->GetPtr();
+            CEntity *pEntity = pNode->GetEntity();
             pNode = pNode->GetNextPtr();
 
             if (pEntity->m_nFlags.bIsProcObject)
@@ -611,7 +612,8 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos,
               // initialiser give the same DWARF and bytes
               CAtomicModelInfo *pAtomicModelInfo;
               if (pBaseModelInfo->GetModelType() == MI_TYPE_ATOMIC)
-                pAtomicModelInfo = (CAtomicModelInfo *)pBaseModelInfo;
+                pAtomicModelInfo =
+                    static_cast<CAtomicModelInfo *>(pBaseModelInfo);
               else
                 pAtomicModelInfo = nullptr;
 
@@ -1086,8 +1088,8 @@ CPlantColEntEntry *CPlantColEntEntry::AddEntry(CEntity *pEntity) {
     if (pColData->m_nNoOfTriangles > 0) {
       const int32 numTris = pColData->m_nNoOfTriangles;
       m_nNumTris = numTris;
-      m_LocTriArray = (CPlantLocTri **)CMemoryMgr::Malloc(
-          numTris * sizeof(CPlantLocTri *), 0);
+      m_LocTriArray = static_cast<CPlantLocTri **>(
+          CMemoryMgr::Malloc(numTris * sizeof(CPlantLocTri *), 0));
 
       for (int32 i = 0; i < numTris; i++)
         m_LocTriArray[i] = nullptr;

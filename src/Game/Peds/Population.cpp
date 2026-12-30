@@ -95,6 +95,8 @@ UInt16 CPopulation::m_PedGroups[NUM_PED_GROUPS][MAX_PEDS_IN_PED_GROUP];
 UInt16 CPopulation::m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
 Int16 CPopulation::m_nNumPedsInGroup[NUM_PED_GROUPS];
 Int16 CPopulation::m_nNumCarsInGroup[NUM_CAR_GROUPS];
+Int32 CPopulation::m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
+Int32 CPopulation::m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP;
 Int32 CPopulation::ms_nNumCivMale;
 Int32 CPopulation::ms_nNumCivFemale;
 Int32 CPopulation::ms_nNumCop;
@@ -730,7 +732,7 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy) {
       CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
       CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity3 = static_cast<CEntity *>(pNode->GetPtr());
+        CEntity *pEntity3 = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity3->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -2093,8 +2095,9 @@ float CPopulation::PedCreationDistMultiplier() {
 // to 3: the peds appear and go further out together, and none pops in at the
 // new edge. The counts (MaxNumberOfPedsInUse and the zone's popcycle ones,
 // CPopCycle::UpdatePercentages) go up with the square, so the streets have as
-// many people per area as on PC, to PED_SPAWN_MAX_PEDS (the ped pool's 140,
-// which stays PC's, less the mission's and the free slots kept). 1 is PC's, and
+// many people per area as on PC, to PED_SPAWN_MAX_PEDS times the ped pool over
+// PC's (#6062: 110 of PC's 140, 200 of 255, the rest the mission's and the free
+// slots kept). 1 is PC's, and
 // the default. As Car Spawn Distance, it goes only as far as what's drawn (the
 // time cycle's far clip, the near scan), and is 1 off the main map. Kept in
 // sa.ini ([Display] PedSpawnDistance); read once, set by the row at once
@@ -2162,7 +2165,8 @@ static float CountPopulationPedsInVehicles() {
 // the count, what PC would have in vehicles is those in vehicles now over Car
 // Spawn Distance squared, and the rest, the peds on foot, is times Pedestrian
 // Spawn Distance squared; the peds in vehicles are added back as they are.
-// Never below PC's count, at most PED_SPAWN_MAX_PEDS; at 1 and 1 PC's own
+// Never below PC's count, at most PED_SPAWN_MAX_PEDS times the ped pool over
+// PC's (#6062); at 1 and 1 PC's own
 float CPopulation::ScalePedCount(float Count) {
   const float PedScale = GetPedSpawnDistScale();
   const float CarScale = CCarCtrl::GetCarSpawnDistScale();
@@ -2171,9 +2175,11 @@ float CPopulation::ScalePedCount(float Count) {
   const float InVehicles = CountPopulationPedsInVehicles();
   const float OnFoot =
       CMaths::Max(0.0f, Count - InVehicles / (CarScale * CarScale));
-  return CMaths::Max(Count,
-                     CMaths::Min(OnFoot * PedScale * PedScale + InVehicles,
-                                 PED_SPAWN_MAX_PEDS));
+  const float MostPeds = PED_SPAWN_MAX_PEDS *
+                         (float)CPools::GetPedPool().GetSize() /
+                         (float)NUM_PEDS_SAVED;
+  return CMaths::Max(
+      Count, CMaths::Min(OnFoot * PedScale * PedScale + InVehicles, MostPeds));
 }
 
 bool CPopulation::IsSunbather(const Int32 iModelID) {

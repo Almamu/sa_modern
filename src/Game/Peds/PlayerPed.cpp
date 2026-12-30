@@ -2069,14 +2069,13 @@ bool CPlayerPed::CanIKReachThisTarget(CVector Target, CWeapon *pWeapon,
 }
 
 void CPlayerPed::KeepAreaAroundPlayerClear() {
-  CEntity **ppNearbyPeds = GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i;
 
   for (i = 0; i < N; i++) {
-    CEntity *pNearbyEntity = ppNearbyPeds[i];
-    if (pNearbyEntity) {
-      CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+    CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+    if (pNearbyPed) {
       if (pNearbyPed->GetCharCreatedBy() == RANDOM_CHAR &&
           !pNearbyPed->m_nPedFlags.bInVehicle && pNearbyPed->IsAlive() &&
           !CPedGroups::ms_groups[0].GetGroupMembership()->IsMember(

@@ -74,7 +74,8 @@ boolean BufferFillInputBuffer(j_decompress_ptr cinfo) {
 void BufferSkipInputData(j_decompress_ptr cinfo, long int numBytes) {}
 
 boolean HDFillInputBuffer(j_decompress_ptr cinfo) {
-  int32 bytes = CFileMgr::Read(gFileId, (char *)jpegBuffer, sizeof(jpegBuffer));
+  int32 bytes = CFileMgr::Read(gFileId, reinterpret_cast<char *>(jpegBuffer),
+                               sizeof(jpegBuffer));
 
   if (bytes <= 0)
     return FALSE;
@@ -94,7 +95,8 @@ void InitDestination(j_compress_ptr cinfo) {
 }
 
 boolean HDEmptyOutputBuffer(j_compress_ptr cinfo) {
-  CFileMgr::Write(gFileId, (char *)jpegBuffer, sizeof(jpegBuffer));
+  CFileMgr::Write(gFileId, reinterpret_cast<char *>(jpegBuffer),
+                  sizeof(jpegBuffer));
 
   cinfo->dest->next_output_byte = jpegBuffer;
   cinfo->dest->free_in_buffer = sizeof(jpegBuffer);
@@ -105,7 +107,7 @@ void HDTermDestination(j_compress_ptr cinfo) {
   int32 size = (int32)(cinfo->dest->next_output_byte - jpegBuffer);
 
   if (size > 0)
-    CFileMgr::Write(gFileId, (char *)jpegBuffer, size);
+    CFileMgr::Write(gFileId, reinterpret_cast<char *>(jpegBuffer), size);
 }
 
 void JPegCompressScreen(RwCamera *pCamera, jpeg_destination_mgr &dest_mgr) {
@@ -190,7 +192,8 @@ bool8 JPegDecompressToRaster(RwRaster *pRaster, jpeg_source_mgr &src_mgr) {
   uint8 *pBuffer;
   bool8 success = false;
 
-  pDst = (uint32 *)RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE);
+  pDst =
+      reinterpret_cast<uint32 *>(RwRasterLock(pRaster, 0, rwRASTERLOCKWRITE));
 
   while (cinfo.output_scanline < cinfo.output_height) {
     pBuffer = gJPegScanline;

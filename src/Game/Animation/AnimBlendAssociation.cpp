@@ -73,8 +73,8 @@ void CAnimBlendStaticAssociation::Init(
 }
 
 void CAnimBlendStaticAssociation::AllocateSequenceArray(int32 num) {
-  m_pAnimBlendSequences = (CAnimBlendSequence **)CMemoryMgr::Malloc(
-      num * sizeof(CAnimBlendSequence *), 0);
+  m_pAnimBlendSequences = static_cast<CAnimBlendSequence **>(
+      CMemoryMgr::Malloc(num * sizeof(CAnimBlendSequence *), 0));
   for (int32 i = 0; i < num; i++)
     m_pAnimBlendSequences[i] = nullptr;
 }
@@ -211,10 +211,10 @@ void CAnimBlendAssociation::Init(CAnimBlendStaticAssociation &assoc) {
 }
 
 void CAnimBlendAssociation::AllocateAnimBlendNodeArray(int32 num) {
-  m_pAnimBlendNodes = (CAnimBlendNode *)CMemoryMgr::MallocAlign(
+  m_pAnimBlendNodes = static_cast<CAnimBlendNode *>(CMemoryMgr::MallocAlign(
       ((num * sizeof(CAnimBlendNode) - 1) / ANIM_BLEND_ALIGNMENT + 1) *
           ANIM_BLEND_ALIGNMENT,
-      ANIM_BLEND_ALIGNMENT, 0);
+      ANIM_BLEND_ALIGNMENT, 0));
 
   for (int32 i = 0; i < num; i++)
     m_pAnimBlendNodes[i].Init();

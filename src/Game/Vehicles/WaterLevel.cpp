@@ -28,11 +28,14 @@
 #include "../skeleton/skeleton.h"
 #include "Boat.h"
 #include <rwcore.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (853f30-853fd0, #383)
 #include "handlingMgr.h"
+
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
 
 // the water block a world coordinate is in, from -3000 in blocks of 500
 // (placeholder name). Its parentheses are what ScanThroughBlocks needs (#1679),
@@ -43,7 +46,7 @@ extern "C" {
 int32 DETAILEDWATERDIST = 48;
 }
 
-CWaterVertex CWaterLevel::m_aVertices[NUM_WATER_VERTICES];
+std::vector<CWaterVertex> CWaterLevel::m_aVertices(NUM_WATER_VERTICES);
 bool CWaterLevel::m_bWaterFog = true;
 bool CWaterLevel::m_bWaterFogScript = true;
 Int32 CWaterLevel::m_WaterFogHourOfDayStart = 4;
@@ -190,11 +193,12 @@ float CWaterLevel::m_CurrentFlowX;
 Int32 CWaterLevel::m_nNumOfWaterVertices;
 Int32 CWaterLevel::m_nNumOfWaterQuads;
 Int32 CWaterLevel::m_nNumOfWaterTriangles;
-CWaterTriangle CWaterLevel::m_aTriangles[NUM_WATER_TRIANGLES];
-CWaterQuad CWaterLevel::m_aQuads[NUM_WATER_QUADS];
+std::vector<CWaterTriangle> CWaterLevel::m_aTriangles(NUM_WATER_TRIANGLES);
+std::vector<CWaterQuad> CWaterLevel::m_aQuads(NUM_WATER_QUADS);
 UInt16 CWaterLevel::m_QuadsAndTrianglesInEachBlock[NUM_WATER_BLOCKS_X]
                                                   [NUM_WATER_BLOCKS_Y];
-UInt16 CWaterLevel::m_QuadsAndTrianglesList[WATER_QUADSTRIS_LIST_SIZE];
+std::vector<UInt16>
+    CWaterLevel::m_QuadsAndTrianglesList(WATER_QUADSTRIS_LIST_SIZE);
 Int32 CWaterLevel::m_ElementsOnQuadsAndTrianglesList;
 Int32 CWaterLevel::m_NumBlocksOutsideWorldToBeRendered;
 Int16 CWaterLevel::m_BlocksToBeRenderedOutsideWorldX
@@ -456,6 +460,17 @@ void CWaterLevel::FillQuadsAndTrianglesList() {
 
 void CWaterLevel::AddToQuadsAndTrianglesList(Int32 BlockX, Int32 BlockY,
                                              Int32 Element, UInt32 Type) {
+  // #6064: room for the three entries a block's run may take, within the 14
+  // bits a block's entry holds the run's place in
+  if (m_ElementsOnQuadsAndTrianglesList + 3 > QUADSTRIS_INDEX_MASK + 1) {
+    PortLogWarn("water: the blocks' list is full (%d); a polygon is left out "
+                "of a block\n",
+                m_ElementsOnQuadsAndTrianglesList);
+    return;
+  }
+  if (m_ElementsOnQuadsAndTrianglesList + 3 >
+      (Int32)m_QuadsAndTrianglesList.size())
+    m_QuadsAndTrianglesList.resize(m_ElementsOnQuadsAndTrianglesList + 3);
   if ((m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] >>
        QUADSTRIS_TYPE_SHIFT) == QUADSTRIS_EMPTY) {
     m_QuadsAndTrianglesInEachBlock[BlockX][BlockY] =
@@ -594,6 +609,16 @@ void CWaterLevel::AddWaterLevelTriangle(Int32 X1, Int32 Y1, CRenPar P1,
   Int32 Vtx1 = AddWaterLevelVertex(X1, Y1, P1);
   Int32 Vtx2 = AddWaterLevelVertex(X2, Y2, P2);
   Int32 Vtx3 = AddWaterLevelVertex(X3, Y3, P3);
+  // #6064: no room for a vertex, or for the triangle (the 14 bits of its
+  // index): it's left out, where PC wrote past its tables
+  if (Vtx1 < 0 || Vtx2 < 0 || Vtx3 < 0 ||
+      m_nNumOfWaterTriangles > QUADSTRIS_INDEX_MASK) {
+    PortLogWarn("water: a triangle is left out (%d triangles, %d vertices)\n",
+                m_nNumOfWaterTriangles, m_nNumOfWaterVertices);
+    return;
+  }
+  if (m_nNumOfWaterTriangles >= (Int32)m_aTriangles.size())
+    m_aTriangles.emplace_back();
 
   Int32 FirstIndex, SecondIndex, ThirdIndex;
 
@@ -660,6 +685,15 @@ void CWaterLevel::AddWaterLevelQuad(Int32 X1, Int32 Y1, CRenPar P1, Int32 X2,
   Vtces[1] = AddWaterLevelVertex(X2, Y2, P2);
   Vtces[2] = AddWaterLevelVertex(X3, Y3, P3);
   Vtces[3] = AddWaterLevelVertex(X4, Y4, P4);
+  // #6064: as AddWaterLevelTriangle's
+  if (Vtces[0] < 0 || Vtces[1] < 0 || Vtces[2] < 0 || Vtces[3] < 0 ||
+      m_nNumOfWaterQuads > QUADSTRIS_INDEX_MASK) {
+    PortLogWarn("water: a quad is left out (%d quads, %d vertices)\n",
+                m_nNumOfWaterQuads, m_nNumOfWaterVertices);
+    return;
+  }
+  if (m_nNumOfWaterQuads >= (Int32)m_aQuads.size())
+    m_aQuads.emplace_back();
 
   Int32 Indices[4], OfMin = 0, OfMax = 0;
 
@@ -735,6 +769,11 @@ Int32 CWaterLevel::AddWaterLevelVertex(Int32 X, Int32 Y, CRenPar P) {
     }
   }
 
+  // #6064: past PC's NUM_WATER_VERTICES the table grows, up to an Int16 index
+  if (m_nNumOfWaterVertices > INT16_MAX)
+    return -1;
+  if (m_nNumOfWaterVertices >= (Int32)m_aVertices.size())
+    m_aVertices.emplace_back();
   m_aVertices[m_nNumOfWaterVertices].m_X = X;
   m_aVertices[m_nNumOfWaterVertices].m_Y = Y;
   m_aVertices[m_nNumOfWaterVertices].m_P = P;

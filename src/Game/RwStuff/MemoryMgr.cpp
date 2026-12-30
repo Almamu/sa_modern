@@ -118,8 +118,9 @@ void *CMemoryMgr::MallocFromScratchPad(size_t size) {
 void *CMemoryMgr::MallocAlignFromScratchPad(size_t size, size_t align) {
   void *memAddr = MallocFromScratchPad(size + align);
 
-  void *pAlignedMem = (void *)(((uintptr_t)memAddr + align) & ~(align - 1));
-  *((void **)pAlignedMem - 1) = memAddr;
+  void *pAlignedMem = reinterpret_cast<void *>(
+      (reinterpret_cast<uintptr_t>(memAddr) + align) & ~(align - 1));
+  *(static_cast<void **>(pAlignedMem) - 1) = memAddr;
 
   return pAlignedMem;
 }
@@ -131,14 +132,15 @@ void CMemoryMgr::ReleaseScratchPad() {}
 void *CMemoryMgr::MallocAlign(size_t size, size_t align, uint32) {
   void *memAddr = Malloc(size + align, 0);
 
-  void *pAlignedMem = (void *)(((uintptr_t)memAddr + align) & ~(align - 1));
-  *((void **)pAlignedMem - 1) = memAddr;
+  void *pAlignedMem = reinterpret_cast<void *>(
+      (reinterpret_cast<uintptr_t>(memAddr) + align) & ~(align - 1));
+  *(static_cast<void **>(pAlignedMem) - 1) = memAddr;
 
   return pAlignedMem;
 }
 
 void CMemoryMgr::FreeAlign(void *pMem) {
-  void *pAddr = *((void **)pMem - 1);
+  void *pAddr = *(static_cast<void **>(pMem) - 1);
 
   Free(pAddr);
 }
@@ -168,8 +170,8 @@ void CMemoryMgr::InitMemoryTracking(int32 numIds) {
   PushMemId(1);
   PushMemId(-1);
 
-  m_pMemUsedArray = (int32 *)Malloc(numIds * sizeof(int32), 0);
-  m_pBlockArray = (int32 *)Malloc(numIds * sizeof(int32), 0);
+  m_pMemUsedArray = static_cast<int32 *>(Malloc(numIds * sizeof(int32), 0));
+  m_pBlockArray = static_cast<int32 *>(Malloc(numIds * sizeof(int32), 0));
 
   PopMemId();
 
@@ -227,10 +229,13 @@ void CMemoryMgr::PopMemId() {
 void *mallocAlignPC(int32 size, int32 align) {
   void *memAddr = CMemoryMgr::Malloc(size + align, 0);
 
-  void *pAlignedMem = (void *)(((uintptr_t)memAddr + align) & ~(align - 1));
-  *((void **)pAlignedMem - 1) = memAddr;
+  void *pAlignedMem = reinterpret_cast<void *>(
+      (reinterpret_cast<uintptr_t>(memAddr) + align) & ~(align - 1));
+  *(static_cast<void **>(pAlignedMem) - 1) = memAddr;
 
   return pAlignedMem;
 }
 
-void freeAlignPC(void *pMem) { CMemoryMgr::Free(*((void **)pMem - 1)); }
+void freeAlignPC(void *pMem) {
+  CMemoryMgr::Free(*(static_cast<void **>(pMem) - 1));
+}

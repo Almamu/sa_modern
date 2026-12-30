@@ -58,7 +58,7 @@ public:
   FxSystem_c *m_fxSysWaterSplash;
   FxSystem_c *m_fxSysWheelDirt;
   FxSystem_c *m_fxSysGlass;
-  List_c m_entityFxList;
+  TList_c<FxEntitySystem_c> m_entityFxList;
 
 private:
   int32 m_randomizer;

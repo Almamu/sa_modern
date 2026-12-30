@@ -865,12 +865,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     // (PedIntelligence.cpp's form) brings out this file's copy of it (4893f0),
     // right after GetNearbyPeds' as in the header
     const int N = pPed->GetPedIntelligence()->GetMaxNumPedsInRange();
-    CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     LatestCmpFlagResult = FALSE;
     for (loop = 0; loop < (UInt32)N; loop++) {
-      CEntity *pNearbyEntity = ppNearbyEntities[loop];
-      if (pNearbyEntity) {
-        CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+      CPed *pNearbyPed = pIntelligence->GetNearbyPed(loop);
+      if (pNearbyPed) {
         if (!pNearbyPed->IsAlive()) {
           if (CPedGeometryAnalyser::CanPedTargetPed(*pPed, *pNearbyPed, true)) {
             LatestCmpFlagResult = TRUE;

@@ -91,7 +91,7 @@ public:
   CInteriorAttr *m_box;
   RwMatrix m_mat;
   float m_distSq;
-  List_c m_furnitureEntityList;
+  TList_c<FurnitureEntity_c> m_furnitureEntityList;
   uint8 m_tiles[MAX_INTERIOR_TILES][MAX_INTERIOR_TILES];
   CNodeAddress m_exitAddr;
   CNodeAddress m_doorAddr;
@@ -113,7 +113,7 @@ public:
   bool8 GetBoundingBox(FurnitureEntity_c *pFurnitureEntity, CVector *pCorner);
   void FindBoundingBox(int32 x, int32 y, int32 *minX, int32 *maxX, int32 *minY,
                        int32 *maxY, int32 *tileInfo);
-  bool8 IsPtInside(RwV3d *pos, float widthBias, float depthBias,
+  bool8 IsPtInside(const RwV3d *pos, float widthBias, float depthBias,
                    float heightBias);
 
 private:

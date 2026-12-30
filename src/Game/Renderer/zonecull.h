@@ -3,6 +3,8 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 
+#include <vector>
+
 // The attribute zones' flags (cull.ipl's flags column), as Android's zonecull.h
 // names them after the accessors and code that test them (0x20 has no user we
 // know of). Real names unknown: Android's names are its own
@@ -90,9 +92,11 @@ public:
   static Int32 CurrentFlags_Camera;
   static Int32 CurrentFlags_Player;
   static bool bMilitaryZonesDisabled;
-  static CAttributeZone aAttributeZones[NUM_ATTRIBUTE_ZONES];
-  static CAttributeZone aTunnelAttributeZones[NUM_TUNNEL_ATTRIBUTE_ZONES];
-  static CMirrorAttributeZone aMirrorAttributeZones[NUM_MIRROR_ATTRIBUTE_ZONES];
+  // #6064: PC's sizes at first (the constants above), longer as the IPLs'
+  // cull lines need: PC's Add functions wrote past them
+  static std::vector<CAttributeZone> aAttributeZones;
+  static std::vector<CAttributeZone> aTunnelAttributeZones;
+  static std::vector<CMirrorAttributeZone> aMirrorAttributeZones;
   static bool bRenderCullzones;
 
   static void Init();

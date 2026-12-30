@@ -5,6 +5,7 @@
 #include "../Collision/ColAccel.h"
 #include "../Collision/ColStore.h"
 #include "../Collision/TempColModels.h"
+#include "../Control/darkel.h"
 #include "../Control/entryexits.h"
 #include "../Control/garages.h"
 #include "../Control/pathfind.h"
@@ -56,6 +57,7 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Vehicles/train.h"
 #include <new>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 // the original's file works out Camera.h and handlingMgr.h's constants at
@@ -137,7 +139,7 @@ void CFileLoader::SaveTexDictionary(RwTexDictionary *pTxd,
 }
 
 static RwTexture *MoveTexturesCB(RwTexture *pTexture, void *pData) {
-  RwTexDictionary *pTxd = (RwTexDictionary *)pData;
+  RwTexDictionary *pTxd = static_cast<RwTexDictionary *>(pData);
   RwTexDictionaryAddTexture(pTxd, pTexture);
   return pTexture;
 }
@@ -148,7 +150,7 @@ void CFileLoader::AddTexDictionaries(RwTexDictionary *pMasterTxd,
 }
 
 RpAtomic *CFileLoader::FindRelatedModelInfoCB(RpAtomic *pAtomic, void *data) {
-  RpClump *pClump = (RpClump *)data;
+  RpClump *pClump = static_cast<RpClump *>(data);
   RwFrame *pFrame;
   RwFrame *pNewFrame;
   char objName[21];
@@ -202,8 +204,8 @@ void CFileLoader::LoadClumpFile(const char *pFilename) {
     pClump = RpClumpStreamRead(pStream);
     if (pClump) {
       RwFrame *pFrame = RpClumpGetFrame(pClump);
-      CClumpModelInfo *pModel = (CClumpModelInfo *)CModelInfo::GetModelInfo(
-          GetFrameNodeName(pFrame), nullptr);
+      CClumpModelInfo *pModel = static_cast<CClumpModelInfo *>(
+          CModelInfo::GetModelInfo(GetFrameNodeName(pFrame), nullptr));
       if (pModel)
         pModel->SetClump(pClump);
       else
@@ -293,6 +295,12 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
     } else if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd') {
       status = LOADING_NOTHING;
     } else {
+      // #6064: a model whose id has no place is left out (IsModelIdLoadable)
+      if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
+          status != LOADING_MLO &&
+          !IsModelIdLoadable(pLine, status == LOADING_VEHICLES,
+                             status == LOADING_PEDS, strFilename))
+        continue;
       // nothing reads maxIndex or minIndex
       index = -1;
       switch (status) {
@@ -352,6 +360,28 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
   }
 
   CFileMgr::CloseFile(id);
+}
+
+// New (#6064): whether an .ide line's model (its first number) has a place:
+// an id in the model info table (PC wrote past its NUM_MODEL_INFOS), a
+// vehicle's in PC's 400-611 (the tables indexed by a vehicle's id: its audio
+// settings, the vehicle store, the streaming's vehicle counts) and a ped's
+// below DARKEL_NUM_MODELS (CDarkel's kills by model). Another is left out, said
+// in the log; moving the ranges is #6065's
+bool8 CFileLoader::IsModelIdLoadable(const char *pLine, bool8 bVehicle,
+                                     bool8 bPed, const char *pFilename) {
+  int32 id = -1;
+  if (sscanf(pLine, "%d", &id) != 1)
+    return true; // the loader's own parse says what's wrong with it
+  int32 low = bVehicle ? MODEL_LANDSTAL : 0;
+  int32 high = bVehicle ? MODEL_UTILTR1 + 1
+               : bPed   ? DARKEL_NUM_MODELS
+                        : NUM_MODEL_INFOS;
+  if (id >= low && id < high)
+    return true;
+  PortLogWarn("%s: model %d is outside %d-%d; its line is left out\n",
+              pFilename, id, low, high - 1);
+  return false;
 }
 
 void CFileLoader::ReloadPaths(const char *pFilename) {
@@ -610,7 +640,8 @@ int32 CFileLoader::LoadPathHeader(const char *pLine, int32 &type) {
                       // name's (large enough) buffer
   int32 nPathIndex;
 
-  sscanf(pLine, "%d %d %83s", &type, &nPathIndex, (char *)PathName);
+  sscanf(pLine, "%d %d %83s", &type, &nPathIndex,
+         reinterpret_cast<char *>(PathName));
   return nPathIndex;
 }
 
@@ -965,8 +996,9 @@ void CFileLoader::LoadAudioZone(const char *pLine) {
 }
 
 void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
-  static uint8 tempBuffer[32768]; // the largest collision model a .col file
-                                  // holds (Android has the literal)
+  // the largest collision model a .col file holds (Android has the literal
+  // 32768). #6064: PC read a bigger one past its end; the buffer grows to it
+  static std::vector<uint8> tempBuffer(32768);
   ColTag tag;
   s_native fileId;
   CBaseModelInfo *pModel;
@@ -976,8 +1008,9 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
 
   fileId = CFileMgr::OpenFile(pFilename, "rb");
 
-  while (CFileMgr::Read(fileId, (char *)&tag, sizeof(ColTag))) {
-    switch (*(uint32 *)tag.tag) {
+  while (
+      CFileMgr::Read(fileId, reinterpret_cast<char *>(&tag), sizeof(ColTag))) {
+    switch (*reinterpret_cast<uint32 *>(tag.tag)) {
     case COL_FILE_TAG_COLL:
       iCollType = COLLTYPE1;
       break;
@@ -990,7 +1023,18 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     }
 
     CFileMgr::Read(fileId, colModelName, COL_FILE_HEADER_SIZE);
-    CFileMgr::Read(fileId, (char *)tempBuffer, tag.size - COL_FILE_HEADER_SIZE);
+    // #6064: a tag smaller than its header is a broken file: PC read its
+    // size's wrap-around
+    if (tag.size < COL_FILE_HEADER_SIZE) {
+      PortLogWarn("%s: a collision model's size (%d) is broken; the rest of "
+                  "the file is left out\n",
+                  pFilename, tag.size);
+      break;
+    }
+    if ((size_t)(tag.size - COL_FILE_HEADER_SIZE) > tempBuffer.size())
+      tempBuffer.resize(tag.size - COL_FILE_HEADER_SIZE);
+    CFileMgr::Read(fileId, reinterpret_cast<char *>(tempBuffer.data()),
+                   tag.size - COL_FILE_HEADER_SIZE);
 
     pModel = CModelInfo::GetModelInfo(colModelName, nullptr);
     if (pModel) {
@@ -1007,15 +1051,17 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
 
         switch (iCollType) {
         case COLLTYPE1:
-          LoadCollisionModel(tempBuffer, *pColModel, colModelName);
+          LoadCollisionModel(tempBuffer.data(), *pColModel, colModelName);
           break;
         case COLLTYPE2:
-          LoadCollisionModelVer2(tempBuffer, tag.size - COL_FILE_HEADER_SIZE,
-                                 *pColModel, colModelName);
+          LoadCollisionModelVer2(tempBuffer.data(),
+                                 tag.size - COL_FILE_HEADER_SIZE, *pColModel,
+                                 colModelName);
           break;
         case COLLTYPE3:
-          LoadCollisionModelVer3(tempBuffer, tag.size - COL_FILE_HEADER_SIZE,
-                                 *pColModel, colModelName);
+          LoadCollisionModelVer3(tempBuffer.data(),
+                                 tag.size - COL_FILE_HEADER_SIZE, *pColModel,
+                                 colModelName);
           break;
         }
 
@@ -1027,12 +1073,10 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
   CFileMgr::CloseFile(fileId);
 }
 
-#define MAX_LOADED_BUILDINGS                                                   \
-  4096 // real name unknown: an IPL file's instances (and its streamed IPLs') at
-       // most
-// the other way round from Android's: the precompiled header lays out the last
-// defined first, and the original has the count first (bcc0d8)
-static CEntity *gpLoadedBuildings[MAX_LOADED_BUILDINGS];
+// an IPL file's instances, then its streamed IPLs' with a LOD
+// (SetupRelatedIpls), and the file's own count. #6064: a vector, where PC's
+// array held 4096 and was written on past its end
+static std::vector<CEntity *> gpLoadedBuildings;
 static int32 gNumLoadedBuildings;
 
 bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
@@ -1045,11 +1089,11 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
 
   while (size > 8) // a tag and its size (ColTag) or more left
   {
-    tag = *(ColTag *)pBuffer;
+    tag = *reinterpret_cast<ColTag *>(pBuffer);
     pBuffer += sizeof(ColTag);
     size -= sizeof(ColTag);
 
-    switch (*(uint32 *)tag.tag) {
+    switch (*reinterpret_cast<uint32 *>(tag.tag)) {
     case COL_FILE_TAG_COLL:
       iCollType = COLLTYPE1;
       break;
@@ -1065,7 +1109,7 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
 
     memcpy(colModelName, pBuffer, COL_FILE_NAME_LENGTH);
     pBuffer += COL_FILE_NAME_LENGTH;
-    index = *(uint16 *)pBuffer;
+    index = *reinterpret_cast<uint16 *>(pBuffer);
     pBuffer += 2;
     size -= COL_FILE_HEADER_SIZE;
 
@@ -1117,8 +1161,17 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   // an instance's LOD index counts this file's instances
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
-    if (pEntity->GetLodIndex() != -1) {
-      pEntity->SetLod(gpLoadedBuildings[pEntity->GetLodIndex()]);
+    int32 lodIndex = pEntity->GetLodIndex();
+    // #6064: a LOD index past the file's instances gets none, where PC read
+    // past them
+    if (lodIndex != -1 && (lodIndex < 0 || lodIndex >= gNumLoadedBuildings)) {
+      PortLogWarn("ipl: an instance's LOD %d isn't one of its file's %d; it "
+                  "has none\n",
+                  lodIndex, gNumLoadedBuildings);
+      lodIndex = -1;
+    }
+    if (lodIndex != -1) {
+      pEntity->SetLod(gpLoadedBuildings[lodIndex]);
       pEntity->GetLod()->AddLodChild();
     } else
       pEntity->SetLod(nullptr);
@@ -1128,7 +1181,8 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   for (i = 0; (uint32)i < gNumLoadedBuildings + extra; i++) {
     if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings) {
       if (i >= gNumLoadedBuildings)
-        CColAccel::addIPLEntity(gpLoadedBuildings, gNumLoadedBuildings, i);
+        CColAccel::addIPLEntity(gpLoadedBuildings.data(), gNumLoadedBuildings,
+                                i);
 
       pEntity = gpLoadedBuildings[i];
 
@@ -1165,7 +1219,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
     }
   }
 
-  CColAccel::cacheIPLSection(gpLoadedBuildings, gNumLoadedBuildings);
+  CColAccel::cacheIPLSection(gpLoadedBuildings.data(), gNumLoadedBuildings);
 
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
@@ -1226,6 +1280,15 @@ void CObjectData::Initialise(const char *pFilename, bool bReload) {
 
     if (*pLine == '*')
       break;
+    // #6064: past PC's NUM_OBJECT_INFOS the table takes another entry, where
+    // PC wrote past it, up to the most a model's int16 m_dynamicIndex holds
+    if (nObjectIndex > INT16_MAX) {
+      PortLogWarn("%s: more than %d distinct objects; the rest are left out\n",
+                  pFilename, INT16_MAX + 1);
+      break;
+    }
+    if (nObjectIndex >= (int32)ms_aObjectInfo.size())
+      ms_aObjectInfo.emplace_back();
     memset(&ms_aObjectInfo[nObjectIndex], 0, sizeof(CObjectInfo));
 
     char name[256];
@@ -1752,7 +1815,19 @@ void CFileLoader::Load2dEffect(const char *pLine) {
   CTxdStore::PushCurrentTxd();
   CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"));
 
-  CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(id);
+  // #6064: an effect for a model that isn't there, or past the effects a
+  // model's int16 first effect and uint8 count (m_n2dEffects, m_num2dEffects)
+  // reach, is left out: PC used a null model, and wrote past the store's 100
+  CBaseModelInfo *pModelInfo =
+      id >= 0 && id < NUM_MODEL_INFOS ? CModelInfo::GetModelInfo(id) : nullptr;
+  if (pModelInfo == nullptr ||
+      CModelInfo::Get2dEffectStore().GetItemsUsed() > INT16_MAX ||
+      pModelInfo->GetNum2dEffects() == UINT8_MAX) {
+    PortLogWarn("2dfx: the effect of model %d is left out (%s)\n", id,
+                pModelInfo ? "too many effects" : "no such model");
+    CTxdStore::PopCurrentTxd();
+    return;
+  }
 
   C2dEffect *pEffect = CModelInfo::Get2dEffectStore().GetNextItem();
 
@@ -1785,7 +1860,8 @@ void CFileLoader::Load2dEffect(const char *pLine) {
     pEffect->attr.rs.flags = flags32;
 
     // the sign's four lines in one table
-    char *textTabPtr = (char *)CMemoryMgr::Malloc(ROADSIGN_TEXT_SIZE, 0);
+    char *textTabPtr =
+        static_cast<char *>(CMemoryMgr::Malloc(ROADSIGN_TEXT_SIZE, 0));
     pEffect->attr.rs.textTabPtr = textTabPtr;
     char *dstText1 = textTabPtr;
     char *dstText2 = textTabPtr + ROADSIGN_LINE_LENGTH;
@@ -2068,6 +2144,7 @@ void CFileLoader::LoadScene(const char *pFilename) {
   s_native id;
 
   gNumLoadedBuildings = 0;
+  gpLoadedBuildings.clear(); // #6064
 
   id = CFileMgr::OpenFile(pFilename, "rb");
 
@@ -2123,7 +2200,8 @@ void CFileLoader::LoadScene(const char *pFilename) {
         switch (status) {
         case LOADING_INSTANCES:
           pEntity = LoadObjectInstance(pLine);
-          gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;
+          gpLoadedBuildings.push_back(pEntity); // #6064
+          gNumLoadedBuildings++;
           break;
         case LOADING_MULTIBUILDINGS:
           break;
@@ -2201,15 +2279,15 @@ void CFileLoader::LoadScene(const char *pFilename) {
     int32 iplIndex = -1;
     if (gNumLoadedBuildings > 0) {
       iplIndex = CIplStore::GetNewIplEntityIndexArray(gNumLoadedBuildings);
-      {
+      if (iplIndex != -1) { // #6064: -1 when there's no room
         CEntity **pEntityArray = CIplStore::GetIplEntityIndexArray(iplIndex);
         for (int32 i = 0; i < gNumLoadedBuildings; i++)
           pEntityArray[i] = gpLoadedBuildings[i];
       }
     }
 
-    int32 num = CIplStore::SetupRelatedIpls(
-        pFilename, iplIndex, &gpLoadedBuildings[gNumLoadedBuildings]);
+    int32 num =
+        CIplStore::SetupRelatedIpls(pFilename, iplIndex, &gpLoadedBuildings);
     AddBuildingInstancesToWorld(num);
     CIplStore::RemoveRelatedIpls(iplIndex);
   }
@@ -2353,10 +2431,11 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
     CDirectory::DirectoryInfo info;
 
     CFileMgr::Read(fid, tag, 4); // the image's version tag, "VER2"
-    CFileMgr::Read(fid, (char *)&numEntries, sizeof(numEntries));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&numEntries),
+                   sizeof(numEntries));
 
     while (numEntries--) {
-      CFileMgr::Read(fid, (char *)&info, sizeof(info));
+      CFileMgr::Read(fid, reinterpret_cast<char *>(&info), sizeof(info));
 
       // Fix (#5712): the buffer is sized from the size the file is read with,
       // realSize when it isn't 0 (below); PC sized it from info.size alone, so
@@ -2443,7 +2522,7 @@ RwTexture *CreateCarColourTexture(uint8 r, uint8 g, uint8 b) {
   // the colour, opaque
   RwImage *pImage = RwImageCreate(2, 2, 32);
   int32 w, h, d, f;
-  uint8 *pPixels = (uint8 *)CMemoryMgr::Malloc(16, 0);
+  uint8 *pPixels = static_cast<uint8 *>(CMemoryMgr::Malloc(16, 0));
   int32 i;
 
   for (i = 0; i < 4; i++) {
@@ -2513,39 +2592,72 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         if (pToken) {
           int32 index = -1;
           CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pToken, &index);
+          // #6064: a vehicle that isn't loaded is left out, where PC used a
+          // null model
+          if (pModelInfo == nullptr ||
+              pModelInfo->GetModelType() != MI_TYPE_VEHICLE) {
+            PortLogWarn("carmods.dat: %s isn't a vehicle; its mods are left "
+                        "out\n",
+                        pToken);
+            break;
+          }
 
           i = 0;
           for (pToken = strtok(nullptr, whitespace); pToken;
                pToken = strtok(nullptr, whitespace)) {
-            CAtomicModelInfo *pUpgradeInfo =
-                (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+            CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+                CModelInfo::GetModelInfo(pToken, &index));
+            // #6064: an upgrade that isn't loaded, or past the vehicle's
+            // VEH_UPGRADE_MAX less the two below, is left out: PC used a null
+            // model and wrote past the vehicle's m_upgradeModels
+            if (pUpgradeInfo == nullptr || i >= VEH_UPGRADE_MAX - 2) {
+              PortLogWarn("carmods.dat: the upgrade %s is left out (%s)\n",
+                          pToken,
+                          pUpgradeInfo ? "too many for the vehicle"
+                                       : "no such "
+                                         "model");
+              continue;
+            }
             pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
-            ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
+            static_cast<CVehicleModelInfo *>(pModelInfo)
+                ->SetVehicleUpgrade(i++, index);
           }
 
           // every vehicle in the list can also take the hydraulics and the
           // stereo
-          CAtomicModelInfo *pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo("hydralics", &index);
+          CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo("hydralics", &index));
           pUpgradeInfo->SetupVehicleUpgradeFlags("hydralics");
-          ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
-          pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo("stereo", &index);
+          static_cast<CVehicleModelInfo *>(pModelInfo)
+              ->SetVehicleUpgrade(i++, index);
+          pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo("stereo", &index));
           pUpgradeInfo->SetupVehicleUpgradeFlags("stereo");
-          ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
+          static_cast<CVehicleModelInfo *>(pModelInfo)
+              ->SetVehicleUpgrade(i++, index);
         }
         break;
       case LOADING_LINKS: {
         int32 id1 = -1, id2 = -1;
         pToken = strtok(pLine, whitespace);
         if (pToken) {
-          CAtomicModelInfo *pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &id1);
+          CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo(pToken, &id1));
+          char *pToken2 = strtok(nullptr, whitespace);
+          CAtomicModelInfo *pUpgradeInfo2 =
+              pToken2 ? static_cast<CAtomicModelInfo *>(
+                            CModelInfo::GetModelInfo(pToken2, &id2))
+                      : nullptr;
+          // #6064: a link to a model that isn't loaded is left out, where PC
+          // used a null model
+          if (pUpgradeInfo == nullptr || pUpgradeInfo2 == nullptr) {
+            PortLogWarn("carmods.dat: the link %s %s is left out (no such "
+                        "model)\n",
+                        pToken, pToken2 ? pToken2 : "");
+            break;
+          }
           pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
-          pToken = strtok(nullptr, whitespace);
-          pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &id2);
-          pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
+          pUpgradeInfo2->SetupVehicleUpgradeFlags(pToken2);
           ms_linkedUpgrades.AddUpgradeLink(id1, id2);
         }
         break;
@@ -2557,8 +2669,14 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         strtok(pLine, whitespace);
         for (pToken = strtok(nullptr, whitespace); pToken;
              pToken = strtok(nullptr, whitespace)) {
-          CAtomicModelInfo *pWheelInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+          CAtomicModelInfo *pWheelInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo(pToken, &index));
+          if (pWheelInfo == nullptr) { // #6064: PC used a null model
+            PortLogWarn("carmods.dat: the wheel %s is left out (no such "
+                        "model)\n",
+                        pToken);
+            continue;
+          }
           pWheelInfo->SetupVehicleUpgradeFlags(pToken);
           AddWheelUpgrade(wheelClass, index);
         }
@@ -2647,7 +2765,7 @@ void CVehicleModelInfo::LoadVehicleColours() {
                    &index[7][1]);
 
       pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, nullptr);
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
 
       num = num - 1; // the values after the name, two colours per variation
       pModelInfo->m_numPossibleColours = num / 2;
@@ -2672,7 +2790,7 @@ void CVehicleModelInfo::LoadVehicleColours() {
           &index[7][1], &index[7][2], &index[7][3]);
 
       pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, nullptr);
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
 
       num = num - 1; // the values after the name, four colours per variation
       pModelInfo->m_numPossibleColours = num / NUM_VEHICLE_COLOUR_SLOTS;

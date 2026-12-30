@@ -31,13 +31,11 @@
 InteriorManager_c g_interiorMan;
 
 void InteriorManager_c::Exit() {
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
     pInteriorGroup->Exit();
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   m_interiorGroupList.RemoveAll();
@@ -54,8 +52,7 @@ void InteriorManager_c::ActivatePeds(bool8 active) { m_activePeds = active; }
 
 bool8 InteriorManager_c::GetBoundingBox(CEntity *pEntity, CVector *pCorners) {
   FurnitureEntity_c *pFurnEntity;
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
     for (int32 i = 0; i < MAX_GROUP_INTERIORS; i++) {
@@ -67,8 +64,7 @@ bool8 InteriorManager_c::GetBoundingBox(CEntity *pEntity, CVector *pCorners) {
       }
     }
 
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   return false;
@@ -115,8 +111,7 @@ void InteriorManager_c::SetEntryExitPtr(CEntryExit *pEntryExit) {
 }
 
 InteriorGroup_c *InteriorManager_c::GetPedsInteriorGroup(const CPed *pPed) {
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
     for (int32 i = 0; i < pInteriorGroup->m_numPeds; i++) {
@@ -124,23 +119,20 @@ InteriorGroup_c *InteriorManager_c::GetPedsInteriorGroup(const CPed *pPed) {
         return pInteriorGroup;
     }
 
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   return nullptr;
 }
 
 bool8 InteriorManager_c::IsGroupActive(int32 groupId) {
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
     if (pInteriorGroup->m_groupType == groupId)
       return true;
 
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   return false;
@@ -190,20 +182,18 @@ void InteriorManager_c::SetStealableObjectStolen(CEntity *pEntity,
 }
 
 Interior_c *InteriorManager_c::GetVectorsInterior(CVector *pVector) {
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
     for (int32 i = 0; i < MAX_GROUP_INTERIORS; i++) {
       if (pInteriorGroup->m_pInteriors[i]) {
-        if (pInteriorGroup->m_pInteriors[i]->IsPtInside((RwV3d *)pVector, 0.0f,
-                                                        0.0f, 0.0f))
+        if (pInteriorGroup->m_pInteriors[i]->IsPtInside(pVector, 0.0f, 0.0f,
+                                                        0.0f))
           return pInteriorGroup->m_pInteriors[i];
       }
     }
 
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   return nullptr;
@@ -236,7 +226,7 @@ void InteriorManager_c::AddSameGroupEffectInfos(
 }
 
 Interior_c *InteriorManager_c::GetInteriorFromPool() {
-  return (Interior_c *)m_interiorPool.RemoveHead();
+  return m_interiorPool.RemoveHead();
 }
 
 void InteriorManager_c::ReturnInteriorToPool(Interior_c *pInterior) {
@@ -249,8 +239,8 @@ Interior_c *InteriorManager_c::GetPedsInterior(const CPed *pPed) {
   if (pInteriorGroup) {
     for (int32 i = 0; i < MAX_GROUP_INTERIORS; i++) {
       if (pInteriorGroup->m_pInteriors[i]) {
-        if (pInteriorGroup->m_pInteriors[i]->IsPtInside(
-                (RwV3d *)&pPed->GetPosition(), 0.0f, 0.0f, 0.0f))
+        if (pInteriorGroup->m_pInteriors[i]->IsPtInside(&pPed->GetPosition(),
+                                                        0.0f, 0.0f, 0.0f))
           return pInteriorGroup->m_pInteriors[i];
       }
     }
@@ -434,12 +424,10 @@ bool InteriorManager_c::Update() {
   PruneVisibleEffects(visibleEffects, numVisible2dEffects,
                       INTERIOR_EFFECTS_KEPT_PARTS, INTERIOR_EFFECTS_KEPT_DIST);
 
-  InteriorGroup_c *pInteriorGroup =
-      (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
 
   while (pInteriorGroup) {
-    InteriorGroup_c *pNextItem =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    InteriorGroup_c *pNextItem = m_interiorGroupList.GetNext(pInteriorGroup);
 
     bool8 found = false;
     for (int32 i = 0; i < numVisible2dEffects; i++) {
@@ -465,8 +453,7 @@ bool InteriorManager_c::Update() {
     if (visibleEffects[i].culled)
       continue;
 
-    InteriorGroup_c *pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetHead();
+    InteriorGroup_c *pInteriorGroup = m_interiorGroupList.GetHead();
     bool8 found = false;
 
     while (pInteriorGroup) {
@@ -474,14 +461,13 @@ bool InteriorManager_c::Update() {
           pInteriorGroup->m_groupId ==
               visibleEffects[i].pEffects[0]->attr.i.m_group)
         found = true;
-      pInteriorGroup =
-          (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+      pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
     }
 
     if (found)
       continue;
 
-    pInteriorGroup = (InteriorGroup_c *)m_interiorGroupPool.RemoveHead();
+    pInteriorGroup = m_interiorGroupPool.RemoveHead();
     pInteriorGroup->Init(visibleEffects[i].pEntity,
                          visibleEffects[i].pEffects[0]->attr.i.m_group);
     pInteriorGroup->m_pEntryExit = m_pEntryExit;
@@ -498,7 +484,7 @@ bool InteriorManager_c::Update() {
         pInterior->m_box = &visibleEffects[i].pEffects[j]->attr.i;
         pInterior->m_areaCode = visibleEffects[i].pEntity->GetAreaCode();
         pInterior->m_pInteriorGroup = pInteriorGroup;
-        pInterior->Init((RwV3d *)&visibleEffects[i].pEffects[j]->m_posn);
+        pInterior->Init(&visibleEffects[i].pEffects[j]->m_posn);
         pInteriorGroup->AddInterior(pInterior);
         bCreatedInterior = true;
       }
@@ -509,11 +495,10 @@ bool InteriorManager_c::Update() {
     m_timeLastPickupsGenerated = CTimer::GetTimeInMilliseconds();
   }
 
-  pInteriorGroup = (InteriorGroup_c *)m_interiorGroupList.GetHead();
+  pInteriorGroup = m_interiorGroupList.GetHead();
   while (pInteriorGroup) {
     pInteriorGroup->Update();
-    pInteriorGroup =
-        (InteriorGroup_c *)m_interiorGroupList.GetNext(pInteriorGroup);
+    pInteriorGroup = m_interiorGroupList.GetNext(pInteriorGroup);
   }
 
   return bCreatedInterior;

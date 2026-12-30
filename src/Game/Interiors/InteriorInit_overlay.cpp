@@ -255,8 +255,7 @@ int32 FurnitureManager_c::GetSubGroupId(char *subGroupString) {
 bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex,
                                      int16 refId, uint8 minRating,
                                      uint8 maxRating, uint8 maxAngle) {
-  FurnitureSubGroup_c *pSubGroup =
-      (FurnitureSubGroup_c *)m_subGroupList.GetHead();
+  FurnitureSubGroup_c *pSubGroup = m_subGroupList.GetHead();
 
   while (pSubGroup) {
     if (pSubGroup->m_id == subGroupId) {
@@ -264,7 +263,7 @@ bool8 FurnitureGroup_c::AddFurniture(int32 subGroupId, uint16 modelIndex,
                               maxAngle);
     }
 
-    pSubGroup = (FurnitureSubGroup_c *)m_subGroupList.GetNext(pSubGroup);
+    pSubGroup = m_subGroupList.GetNext(pSubGroup);
   }
 
   return true;

@@ -7,8 +7,11 @@
 #include "dma.h"
 #include <stddef.h>
 
-#define NUM_QUADTREE_NODES                                                     \
-  400 // real name unknown: the node pool's size (Android has the literal)
+// the node pool's size: PC's (Android has the literal); #6062: sa.ini's [Game]
+// PoolQuadTreeNodes, NUM_QUADTREE_NODES_DEFAULT without it
+#define NUM_QUADTREE_NODES 400 // real name unknown
+#define NUM_QUADTREE_NODES_DEFAULT 600
+#define NUM_QUADTREE_NODES_MOST 4000
 
 class CQuadTreeNode {
 public:
