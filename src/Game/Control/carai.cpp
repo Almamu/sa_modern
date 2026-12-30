@@ -90,9 +90,9 @@ float CCarAI::FindSwitchDistanceFar(CVehicle *pVehicle) {
 // of them, PC's 1000/60 a time step), shared out as the clock passes them, so
 // the timer keeps the clock's time and the crew gets out after 3.0 s. At 25 and
 // 30 fps nothing changes
-UInt16 CarAIGetOutOfCarTimerAfterFrame(UInt16 timer) {
+uint16 CCarAI::GetOutOfCarTimerAfterFrame(uint16 timer) {
   if (CTimer::GetTimeStep() >= CARAI_OUT_OF_CAR_TIMER_PC_TIME_STEP)
-    return (UInt16)ClFtol(timer + CTimer::GetTimeStep() * (1000.0f / 60.0f));
+    return (uint16)ClFtol(timer + CTimer::GetTimeStep() * (1000.0f / 60.0f));
 
   Int64 now = CTimer::GetTimeInMilliseconds();
   Int64 previous = CTimer::GetPreviousTimeInMilliseconds();
@@ -101,7 +101,7 @@ UInt16 CarAIGetOutOfCarTimerAfterFrame(UInt16 timer) {
   // the timer on the one frame
   if (now < previous && previous - now > 0x80000000LL)
     now += 0x100000000LL;
-  return (UInt16)(timer +
+  return (uint16)(timer +
                   now * CARAI_OUT_OF_CAR_TIMER_MS_NUM /
                       CARAI_OUT_OF_CAR_TIMER_MS_DEN -
                   previous * CARAI_OUT_OF_CAR_TIMER_MS_NUM /
@@ -869,9 +869,9 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle) {
             FindPlayerVehicle()->GetMoveSpeed().Magnitude() <
                 CARAI_RAM_PLAYER_STOPPED_SPEED)
           // A fix of PC's own frame-rate dependence (#4956):
-          // CarAIGetOutOfCarTimerAfterFrame
+          // GetOutOfCarTimerAfterFrame
           pVehicle->GetOutOfCarTimer =
-              CarAIGetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
+              GetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
         else
           pVehicle->GetOutOfCarTimer = 0;
 
@@ -929,9 +929,9 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle) {
             FindPlayerVehicle()->GetMoveSpeed().Magnitude() <
                 CARAI_BLOCK_PLAYER_STOPPED_SPEED)
           // A fix of PC's own frame-rate dependence (#4956):
-          // CarAIGetOutOfCarTimerAfterFrame
+          // GetOutOfCarTimerAfterFrame
           pVehicle->GetOutOfCarTimer =
-              CarAIGetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
+              GetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
         else
           pVehicle->GetOutOfCarTimer = 0;
 

@@ -44,7 +44,7 @@ typedef struct {
 // Android's has no initialiser (K, #3296). The numbers left bare in this file
 // (#4452): an image name's 64 bytes, the semaphore's most count 5 and the
 // streaming thread's 64 KB stack (0x10000)
-char gCdImageNames[MAX_CDIMAGES][64];
+char gCdImageNames[MAX_CDIMAGES][CDSTREAM_IMAGE_NAME_LENGTH];
 int openStreamCount;
 static int gNumChannels;
 static HANDLE gImgHandleArray[MAX_CDIMAGES];
@@ -70,11 +70,12 @@ static int lastPosnRead = 0;
 static CRITICAL_SECTION cdStreamSyncLock;
 
 // PC measured slot 0 (an SFX pak, CdStream.h) with GetFileSize's low 32 bits
-// only, into an int32 (#5998)
+// only, into an int32 (#5998). #6065: the index unsigned, as a handle from 128
+// up is negative as an int (CdStream.h)
 Int64 GetGTA3ImgSize(int32 image) {
-  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
+  uint32 i = CdStreamGetImageIndex((uint32)image);
   LARGE_INTEGER size;
-  if (image < 0 || i >= MAX_CDIMAGES || gImgHandleArray[i] == NULL ||
+  if (image == -1 || i >= MAX_CDIMAGES || gImgHandleArray[i] == NULL ||
       !GetFileSizeEx(gImgHandleArray[i], &size))
     return 0;
   return size.QuadPart;
@@ -510,6 +511,10 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive) {
   // first image's handle, so the failed image's reads went to another one
   if (i == MAX_CDIMAGES)
     return -1;
+  // Fix (#6065): a name too long for gCdImageNames is a failure; PC's strcpy
+  // (below) wrote it past its 64 bytes, over the next image's name
+  if (strlen(pFilename) >= sizeof(gCdImageNames[i]))
+    return -1;
 
   SetLastError(0);
   // #5949: an image of the player's PS2 disc ("PS2:" names, PS2Disc.h)
@@ -536,9 +541,9 @@ int CdStreamOpen(const char *pFilename, bool bUseHardDrive) {
 }
 
 bool CdStreamClose(int32 image) {
-  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
+  uint32 i = CdStreamGetImageIndex((uint32)image); // #6065: unsigned
 
-  if (gImgHandleArray[i] == NULL)
+  if (image == -1 || i >= MAX_CDIMAGES || gImgHandleArray[i] == NULL)
     return false;
 
   SetLastError(0);

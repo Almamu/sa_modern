@@ -633,6 +633,19 @@ public:
                                CAddressInReplayBuffer *pAddress);
   static CPed *DealWithNewPedPacket(CPacketNewPed *pPacket, bool bPlayer,
                                     CPacketPlayerClothes *pClothes);
+  // sa_modern's, not PC's (#4427, replay.cpp): checks of the buffers, for
+  // TriggerPlayback and PlayReplayFromHD
+  static bool HasPlayerFrame();
+  static bool IsReplayBufferWhole(uint8 *pBuffer);
+
+private:
+  // sa_modern's, not PC's (#4956, replay.cpp): the look-around camera's time
+  // left and its frame's turn, and the playback's own clock
+  static float ms_fLookAroundCamTimeLeft;
+  static bool ms_bLookAroundCamFrameTaken;
+  static bool ms_bPlaybackClockStarted;
+  static uint32 ms_nPlaybackClockTime;
+  static uint32 ms_nPlaybackShownTime;
 };
 
 void PlayReplayFromHD();

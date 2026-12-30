@@ -178,6 +178,9 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand) {
     return 0;
   case COMMAND_SHAKE_PAD:
     CollectParameters(3);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     CPad::GetPad(ScriptParams[0])
         ->StartShake(ScriptParams[1], ScriptParams[2], 0);
     return 0;
@@ -597,8 +600,9 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_CONTROL:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
@@ -663,8 +667,9 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_STORE_WANTED_LEVEL:
     CollectParameters(1);
-    // a player index outside CWorld::Players gives 0 (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, gives 0
+    // (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ScriptParams[0] = 0;
       StoreParameters(1);
       return 0;
@@ -716,6 +721,12 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_CREATE_CHAR_AS_PASSENGER:
     CollectParameters(4);
+    // a model outside the model table makes no ped, and gives -1 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[2])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[1],
                                                    &ScriptParams[2]);

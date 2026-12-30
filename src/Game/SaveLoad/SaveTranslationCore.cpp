@@ -1,5 +1,6 @@
 #include "SaveTranslationCore.h"
 
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -211,11 +212,12 @@ bool SaveTranslationTables::LoadPcMap(
 void SaveExtension::Clear() { entries.clear(); }
 
 void SaveExtension::Add(uint8_t block, uint8_t kind, int32_t slot,
-                        const void *pData, size_t size) {
+                        const void *pData, size_t size, uint8_t priority) {
   SaveExtensionEntry entry;
   entry.block = block;
   entry.kind = kind;
   entry.slot = slot;
+  entry.priority = priority;
   entry.data.assign((const uint8_t *)pData, (const uint8_t *)pData + size);
   entries.push_back(entry);
 }
@@ -247,6 +249,45 @@ std::vector<uint8_t> SaveExtension::Encode(uint32_t stamp) const {
   const char tag[] = SAVE_EXTENSION_TAG;
   out.insert(out.end(), tag, tag + 4);
   return out;
+}
+
+// #6065: whole entries by priority, as many as fit maxSize with the trailer
+std::vector<uint8_t> SaveExtension::Encode(uint32_t stamp, size_t maxSize,
+                                           uint32_t *pDropped) const {
+  if (pDropped)
+    memset(pDropped, 0, 256 * sizeof(uint32_t));
+  if (entries.empty())
+    return std::vector<uint8_t>();
+  if (maxSize < SAVE_EXTENSION_TRAILER_SIZE) {
+    if (pDropped)
+      for (const SaveExtensionEntry &entry : entries)
+        pDropped[entry.kind]++;
+    return std::vector<uint8_t>();
+  }
+  std::vector<size_t> order(entries.size());
+  for (size_t i = 0; i < order.size(); i++)
+    order[i] = i;
+  std::stable_sort(order.begin(), order.end(), [this](size_t a, size_t b) {
+    return entries[a].priority < entries[b].priority;
+  });
+  std::vector<bool> keep(entries.size(), false);
+  size_t room = maxSize - SAVE_EXTENSION_TRAILER_SIZE;
+  for (size_t i : order) {
+    size_t cost = 8 + entries[i].data.size();
+    if (entries[i].data.size() <= 0xffff && cost <= room) {
+      keep[i] = true;
+      room -= cost;
+    } else if (pDropped) {
+      pDropped[entries[i].kind]++;
+    }
+  }
+  SaveExtension kept;
+  for (size_t i = 0; i < entries.size(); i++)
+    if (keep[i])
+      kept.entries.push_back(entries[i]);
+  if (kept.entries.empty())
+    return std::vector<uint8_t>();
+  return kept.Encode(stamp);
 }
 
 bool SaveExtension::Decode(const uint8_t *pFile, size_t size, uint32_t stamp) {

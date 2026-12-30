@@ -122,6 +122,14 @@ public:
   // Whether a player index names one of Players' entries (#6158): the script
   // commands that take a player ignore one that doesn't
   static bool IsPlayerIndexValid(int32 index);
+  // Whether a player index names one of Players' entries and that player has a
+  // ped (#6161): player 1 has none outside two-player games, and the script
+  // commands that use the ped ignore a player without one
+  static bool HasPlayerPed(int32 index);
+  // Whether a player index names one of Players' entries and that player's
+  // clothes are allocated (#6161): its ped allocates them, and they stay after
+  // a two-player game's second ped is removed
+  static bool HasPlayerClothes(int32 index);
   static Int32 FindPlayerSlotWithRemoteVehiclePointer(void *pRemote);
   static Int32 FindPlayerSlotWithVehiclePointer(CEntity *pVehicle);
   // libGTASA's DWARF declares this (World.h:246); no libGTASA unit defines it

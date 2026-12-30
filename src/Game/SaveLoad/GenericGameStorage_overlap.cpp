@@ -186,16 +186,12 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
   // #5949: with the PS2 asset set, the record of what PC's form left out goes
   // at the padding's end, right before the checksum (SaveTranslation.h); PC's
   // exe and builds with PC's files read no further than the last block
-  std::vector<uint8_t> extension = SaveTranslation::EndSave();
+  // #6065: and what's past PC's sizes, in any build; the record takes whole
+  // entries by priority, as many as the padding has room for
   int32 paddingEnd = SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE;
-  if ((int32)(ms_FilePos + ms_WorkBufferPos) + (int32)extension.size() >
-      paddingEnd) {
-    if (!extension.empty())
-      PortLogWarn("saves: the PS2 map's record (%d bytes) doesn't fit the "
-                  "save's padding, and isn't kept (#5949)\n",
-                  (int)extension.size());
-    extension.clear();
-  }
+  int32 room = paddingEnd - (int32)(ms_FilePos + ms_WorkBufferPos);
+  std::vector<uint8_t> extension =
+      SaveTranslation::EndSave(room > 0 ? (size_t)room : 0);
   paddingEnd -= (int32)extension.size();
 
   // PC pads a save to SAVE_FILE_SIZE, writing out whole work buffers until the

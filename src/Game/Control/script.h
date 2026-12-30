@@ -903,8 +903,8 @@ public:
   static void Process();
   static CRunningScript *StartNewScript(UInt8 *pStartPC);
   static CRunningScript *StartNewScript(UInt8 *pStartPC, UInt16 ScriptIndex);
-  static Bool8 AllScriptsRunning(); // GTA_FIXES only: no idle script left to
-                                    // start (said once on stderr)
+  static bool AllScriptsRunning(); // GTA_FIXES only: no idle script left to
+                                   // start (said once on stderr)
   static UInt16 GetScriptIndexFromPointer(CRunningScript *pScript);
   static void StartTestScript();
   static bool8 IsPlayerOnAMission();
@@ -950,6 +950,10 @@ public:
   // The number of decks SHUFFLE_CARD_DECKS shuffles for the script's count:
   // at most the six CardStack holds (#6158)
   static int32 GetNumCardDecksToShuffle(int32 numDecks);
+  // Whether a script's negative model id (-n: the n-th of main.scm's object
+  // names) names one of UsedObjectArray's entries (#6161): the model commands
+  // that take one ignore one that doesn't
+  static bool IsUsedObjectModelValid(int32 modelId);
   // Not PC's (#5954): saves hold the main section's script addresses as 1.0's
   // main.scm has them. The main section's code starts after main.scm's header,
   // whose mission table grows by 4 bytes a mission: sa_scm_sources' two-player
@@ -960,10 +964,9 @@ public:
   // which keeps PC's path as it was), so a save from PC 1.0 or any release
   // loads with the new script, and a save made with it loads in them
   static void FindMainScriptCodeDelta();
-  static UInt32 SavedScriptOffsetToLoaded(UInt32 Offset);
-  static UInt32 LoadedScriptOffsetToSaved(UInt32 Offset);
-  static UInt8 *LoadedScriptPointerToSaved(UInt8 *pPointer);
-  static Int32 MainScriptCodeDelta; // the loaded main.scm's code start - 1.0's
+  static uint32 SavedScriptOffsetToLoaded(uint32 Offset);
+  static uint32 LoadedScriptOffsetToSaved(uint32 Offset);
+  static uint8 *LoadedScriptPointerToSaved(uint8 *pPointer);
   static int32 GetUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse);
   static int32 GetNewUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse);
   static int32 GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse);
@@ -1051,6 +1054,13 @@ public:
                                                    Int16 ScriptBrainToLoad);
   static void ProcessWaitingForScriptBrainArray();
   static char *CurrentMissionName();
+
+private:
+  // sa_modern's, not PC's (script.cpp): the loaded main.scm's code start less
+  // 1.0's (#5954, FindMainScriptCodeDelta), and whether the script's
+  // rectangles cover the screen (DrawScriptSpritesAndRectangles)
+  static int32 ms_nMainScriptCodeDelta;
+  static bool ScriptRectanglesCoverScreen(bool8 bBeforeFade);
 };
 
 // #4452: the copies' and ReadInt32FromScript's 4 and 2 are the values' sizes in
