@@ -73,4 +73,6 @@ private:
   void HandleSwimSplash(tAudioEvent AudioEvent);
   void HandleSwimWake(tAudioEvent AudioEvent);
   void PlayShirtFlap(float fVolume, float fFrequency);
+  // sa_modern's, not PC's (AEPedAudioEntity.cpp): Service's clamps
+  static float ClampToUnit(float x);
 };

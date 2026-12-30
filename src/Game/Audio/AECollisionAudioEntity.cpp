@@ -859,8 +859,8 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(
   // BMX's or a pool ball's scrape took its loop from a float's low bits. Here
   // they are none of the three, as in Android's table (209 surfaces, the ones
   // past the data's all clear): the other surface's loop, or gravel's
-  Bool8 bInTableA = SurfaceA < NUM_SURFACE_TYPES;
-  Bool8 bInTableB = SurfaceB < NUM_SURFACE_TYPES;
+  bool bInTableA = SurfaceA < NUM_SURFACE_TYPES;
+  bool bInTableB = SurfaceB < NUM_SURFACE_TYPES;
 
   if ((bInTableA && g_surfaceInfos.IsAudioGrass(SurfaceA)) ||
       (bInTableB && g_surfaceInfos.IsAudioGrass(SurfaceB)))
