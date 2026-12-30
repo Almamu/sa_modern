@@ -961,7 +961,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType,
 
 // The rotation of frame pFrom given to frame pTo, which keeps its position (for
 // SilentPatch's extra flaps, in PreRender)
-static void CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo) {
+void CPlane::CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo) {
   if (pFrom == nullptr || pTo == nullptr)
     return;
 
@@ -1564,19 +1564,19 @@ void CPlane::PreRender() {
   }
 }
 
-// whether a material's alpha is neither 0 nor 255 (pData: a bool8)
-static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
+// whether a material's alpha is neither 0 nor 255 (pData: a bool)
+RpMaterial *CPlane::MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
   const RwUInt8 alpha = RpMaterialGetColor(pMaterial)->alpha;
   if (alpha != 0 && alpha != 255)
-    *static_cast<bool8 *>(pData) = true;
+    *static_cast<bool *>(pData) = true;
   return pMaterial;
 }
 
 // PS2 Visuals (#5791): whether PreRender left a propeller part see-through:
 // the still propeller fading out or the blurred disc fading in
-static bool8 PropSeeThrough(RwFrame *pFrame) {
+bool CPlane::PropSeeThrough(RwFrame *pFrame) {
   RpAtomic *pAtomic = nullptr;
-  bool8 bSeeThrough = false;
+  bool bSeeThrough = false;
   if (pFrame) {
     RwFrameForAllObjects(pFrame, GetCurrentAtomicObjectCB, &pAtomic);
     if (pAtomic)

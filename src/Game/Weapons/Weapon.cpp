@@ -171,7 +171,7 @@ void CWeapon::Shutdown() {
 
 // the flamethrower, the spray can and the extinguisher (FIRETYPE_AREA_EFFECT):
 // a shot and a round at most every AREA_WEAPON_SHOT_INTERVAL_MS (#4956)
-static bool IsAreaEffectWeapon(eWeaponType WeaponType) {
+bool CWeapon::IsAreaEffectWeapon(eWeaponType WeaponType) {
   return WeaponType == WEAPONTYPE_FLAMETHROWER ||
          WeaponType == WEAPONTYPE_SPRAYCAN ||
          WeaponType == WEAPONTYPE_EXTINGUISHER;

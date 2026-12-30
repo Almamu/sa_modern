@@ -133,7 +133,7 @@ public:
   void SortBasedOnUsage();
   // sa_modern's (#5807): PickRandomCar(true, false) with sa.ini's
   // TrafficVariety on (Population.cpp)
-  Int32 PickVariedCar();
+  int32 PickVariedCar();
 };
 
 class CPopulation {
@@ -242,13 +242,13 @@ private:
   static Int16 m_nNumCarsInGroup[NUM_CAR_GROUPS];
   // #6064: the population.h constants' comment; LoadPedGroups and
   // LoadCarGroups set them
-  static Int32 m_nPedGroupSlots;
-  static Int32 m_nCarGroupSlots;
-  static bool8 IsGroupLine(const char *pLine);
+  static int32 ms_nPedGroupSlots;
+  static int32 ms_nCarGroupSlots;
+  static bool IsGroupLine(const char *pLine);
 
 public:
-  static Int32 GetPedGroupSlots() { return m_nPedGroupSlots; }
-  static Int32 GetCarGroupSlots() { return m_nCarGroupSlots; }
+  static int32 GetPedGroupSlots() { return ms_nPedGroupSlots; }
+  static int32 GetCarGroupSlots() { return ms_nCarGroupSlots; }
 
 public:
   static CLoadedCarGroup m_AppropriateLoadedCars;
@@ -352,6 +352,13 @@ public:
   }
   static void SetNumCarsInGroup(Int32 CarGroup, Int32 Num);
   static bool IsCarInCarGroup(Int32 CarGroup, Int32 MI);
+
+private:
+  // sa_modern's, not PC's (Population.cpp): sa.ini's PedSpawnDistance, -1
+  // until read, and the population's peds in vehicles
+  static float ms_fChosenPedSpawnDist;
+  static float ClampPedSpawnDist(float Scale);
+  static float CountPopulationPedsInVehicles();
 };
 
 inline void CPopulation::SetNumCarsInGroup(Int32 CarGroup, Int32 Num) {

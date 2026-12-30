@@ -294,7 +294,8 @@ static const char *const aFrameNameTypos[][2] = {
     {"elevator_r", "elevator"},
 };
 
-static bool FrameNameMatches(const char *pName, const char *pNodeName) {
+bool CClumpModelInfo::FrameNameMatches(const char *pName,
+                                       const char *pNodeName) {
   if (CGeneral::faststricmp(pName, pNodeName) == 0)
     return true;
 

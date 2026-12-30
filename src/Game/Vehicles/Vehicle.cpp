@@ -721,26 +721,26 @@ static struct {
   RpMaterial *pMaterial;
   RwTexture *pTexture;
 } aPlateMaterialsSwapped[MAX_PLATE_MATERIALS_SWAPPED];
-static int32 nPlateMaterialsSwapped;
+int32 CVehicle::ms_nPlateMaterialsSwapped;
 
-static RpMaterial *SetVehiclePlateMaterialCB(RpMaterial *pMaterial,
-                                             void *pData) {
+RpMaterial *CVehicle::SetVehiclePlateMaterialCB(RpMaterial *pMaterial,
+                                                void *pData) {
   CVehicle *pVehicle = static_cast<CVehicle *>(pData);
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   char *pName;
 
   if (pTexture == nullptr || (pName = RwTextureGetName(pTexture)) == nullptr ||
-      nPlateMaterialsSwapped >= MAX_PLATE_MATERIALS_SWAPPED)
+      ms_nPlateMaterialsSwapped >= MAX_PLATE_MATERIALS_SWAPPED)
     return pMaterial;
 
   if (!_stricmp("carplate", pName) && pVehicle->GetCustomPlateTexture()) {
-    aPlateMaterialsSwapped[nPlateMaterialsSwapped].pMaterial = pMaterial;
-    aPlateMaterialsSwapped[nPlateMaterialsSwapped++].pTexture = pTexture;
+    aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped].pMaterial = pMaterial;
+    aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped++].pTexture = pTexture;
     RwTextureAddRef(pTexture);
     RpMaterialSetTexture(pMaterial, pVehicle->GetCustomPlateTexture());
   } else if (!_stricmp("carpback", pName)) {
-    aPlateMaterialsSwapped[nPlateMaterialsSwapped].pMaterial = pMaterial;
-    aPlateMaterialsSwapped[nPlateMaterialsSwapped++].pTexture = pTexture;
+    aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped].pMaterial = pMaterial;
+    aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped++].pTexture = pTexture;
     RwTextureAddRef(pTexture);
     CCustomCarPlateMgr::SetupMaterialPlatebackTexture(
         pMaterial, pVehicle->m_nCustomPlateDesign);
@@ -749,7 +749,7 @@ static RpMaterial *SetVehiclePlateMaterialCB(RpMaterial *pMaterial,
   return pMaterial;
 }
 
-static RpAtomic *SetVehiclePlateAtomicCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *CVehicle::SetVehiclePlateAtomicCB(RpAtomic *pAtomic, void *pData) {
   RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
                             SetVehiclePlateMaterialCB, pData);
   return pAtomic;
@@ -765,7 +765,7 @@ void CVehicle::SetupRender() {
   // its own plate on all of its "carplate" materials (an upgrade's too) and its
   // design on the "carpback" ones. PC put the vehicle's plate on the one plate
   // material SetCarCustomPlate found in the model, and on cars only
-  nPlateMaterialsSwapped = 0;
+  ms_nPlateMaterialsSwapped = 0;
   RpClumpForAllAtomics(GetRwClump(), SetVehiclePlateAtomicCB, this);
 
   // PC keeps txd indices where Android has names, and streams the new remap in
@@ -796,28 +796,31 @@ void CVehicle::SetupRender() {
 }
 
 // BlurCrossfadeRenderStates' state (below)
-static bool8 bBlurCrossfadeStates = false;
-static RwUInt32 blurCrossfadeSavedAlphaRef = 0; // the driver writes a RwUInt32
+bool CVehicle::ms_bBlurCrossfadeStates = false;
+RwUInt32 CVehicle::ms_nBlurCrossfadeSavedAlphaRef =
+    0; // the driver writes a RwUInt32
 
 void CVehicle::ResetAfterRender() {
   RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
-  if (bBlurCrossfadeStates) { // PS2 Visuals (#5791): BlurCrossfadeRenderStates
+  if (ms_bBlurCrossfadeStates) { // PS2 Visuals (#5791):
+                                 // BlurCrossfadeRenderStates
     RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                          blurCrossfadeSavedAlphaRef);
-    bBlurCrossfadeStates = false;
+                          ms_nBlurCrossfadeSavedAlphaRef);
+    ms_bBlurCrossfadeStates = false;
   }
 
   CVehicleModelInfo::ResetEditableMaterials(GetRwClump());
 
   // Fix from SilentPatch (MIT, by Silent): the model's plate materials get
   // their own textures back (SetupRender), the last one swapped first
-  while (nPlateMaterialsSwapped > 0) {
-    nPlateMaterialsSwapped--;
+  while (ms_nPlateMaterialsSwapped > 0) {
+    ms_nPlateMaterialsSwapped--;
     RpMaterialSetTexture(
-        aPlateMaterialsSwapped[nPlateMaterialsSwapped].pMaterial,
-        aPlateMaterialsSwapped[nPlateMaterialsSwapped].pTexture);
-    RwTextureDestroy(aPlateMaterialsSwapped[nPlateMaterialsSwapped].pTexture);
+        aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped].pMaterial,
+        aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped].pTexture);
+    RwTextureDestroy(
+        aPlateMaterialsSwapped[ms_nPlateMaterialsSwapped].pTexture);
   }
 }
 
@@ -1184,7 +1187,7 @@ float CVehicle::ProcessWheelRotation(tWheelState WheelState,
 #define BURST_TYRE_KICK_FRAME_MS 40
 
 // whether a car's or a bike's tyre is burst (the share above)
-static bool HasBurstTyre(CVehicle *pVehicle) {
+bool CVehicle::HasBurstTyre(CVehicle *pVehicle) {
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
     for (int32 i = 0; i < MAX_WHEELS; i++)
       if (AsAutomobile(pVehicle)->Damage.GetWheelStatus(i) == DT_WHEEL_BURST)
@@ -1200,7 +1203,7 @@ static bool HasBurstTyre(CVehicle *pVehicle) {
 // a burst tyre's kick (above), drawn once every BURST_TYRE_KICK_FRAME_MS and
 // kept for the vehicle's wheel, by its pool slot; at 25 fps every frame draws a
 // new one, as PC does
-static float BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod) {
+float CVehicle::BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod) {
   static float s_afKick[NUM_VEHICLES_MOST][MAX_WHEELS];
   static uint32 s_anKickStep[NUM_VEHICLES_MOST]
                             [MAX_WHEELS]; // the step the kick was drawn in,
@@ -1236,21 +1239,21 @@ static float BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod) {
 
 // the game time a vehicle's body was last against a wall, plus 1 (0: not yet),
 // by its pool slot (#6062: for the biggest pool, Pools.h)
-static uint32 s_anWallContactTime[NUM_VEHICLES_MOST];
+uint32 CVehicle::ms_anWallContactTime[NUM_VEHICLES_MOST];
 
 // CAutomobile::ProcessControl and CBike::ProcessControl call this before
 // CPhysical::ProcessControl clears the last frame's bHasHitWall
 void CVehicle::NoteBodyAgainstWall() {
   if (GetHasHitWall())
-    s_anWallContactTime[CPools::GetVehiclePool().GetJustIndex(this)] =
+    ms_anWallContactTime[CPools::GetVehiclePool().GetJustIndex(this)] =
         CTimer::GetPreviousTimeInMilliseconds() + 1;
 }
 
 // the share of a tyre's sideways speed it stops a frame (1: PC's), per time
 // step while the body is against a wall
-static float WallGripSideShare(CVehicle *pVehicle) {
+float CVehicle::WallGripSideShare(CVehicle *pVehicle) {
   uint32 nContactTime =
-      s_anWallContactTime[CPools::GetVehiclePool().GetJustIndex(pVehicle)];
+      ms_anWallContactTime[CPools::GetVehiclePool().GetJustIndex(pVehicle)];
   if (nContactTime == 0 || CTimer::GetTimeInMilliseconds() + 1 - nContactTime >
                                WALL_CONTACT_FRAME_MS)
     return 1.0f;
@@ -1872,7 +1875,7 @@ void CVehicle::InflictDamage(CEntity *pInflictor, eWeaponType WeaponUsed,
 // DelayedExplosion's count at a time of the game clock, at PC's
 // DELAYED_EXPLOSION_FRAME_COUNT a 40 ms frame (#4956): worked out whole, so the
 // difference between two frames' counts loses no fraction
-static UInt32 DelayedExplosionCountAt(UInt32 Milliseconds) {
+uint32 CVehicle::DelayedExplosionCountAt(uint32 Milliseconds) {
   return Milliseconds / DELAYED_EXPLOSION_FRAME_MS *
              DELAYED_EXPLOSION_FRAME_COUNT +
          Milliseconds % DELAYED_EXPLOSION_FRAME_MS *
@@ -4176,14 +4179,14 @@ void CVehicle::SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha) {
       reinterpret_cast<void *>(static_cast<intptr_t>(nAlpha)));
 }
 
-static RpMaterial *TextureAlphaCB(RpMaterial *pMaterial, void *pData) {
+RpMaterial *CVehicle::TextureAlphaCB(RpMaterial *pMaterial, void *pData) {
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   if (pTexture && RwTextureGetRaster(pTexture)) {
     const RwInt32 format = RwRasterGetFormat(RwTextureGetRaster(pTexture)) &
                            rwRASTERFORMATPIXELFORMATMASK;
     if (format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
         format == rwRASTERFORMAT8888)
-      *static_cast<bool8 *>(pData) = true;
+      *static_cast<bool *>(pData) = true;
   }
   return pMaterial;
 }
@@ -4194,8 +4197,8 @@ static RpMaterial *TextureAlphaCB(RpMaterial *pMaterial, void *pData) {
 // cargobobrotorblack128 as DXT1 with no alpha (PC's other copies, and the
 // PS2's, have it), so their disc would draw as a grey square: those keep PC's
 // still blades
-bool8 CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
-  bool8 bAlpha = false;
+bool CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
+  bool bAlpha = false;
   RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), TextureAlphaCB,
                             &bAlpha);
   return bAlpha;
@@ -4209,12 +4212,12 @@ bool8 CVehicle::ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic) {
 // are alpha atomics, drawn after the vehicle's Render by RenderOneNonRoad's
 // RenderAlphaAtomics, so the reference stays off until ResetAfterRender
 void CVehicle::BlurCrossfadeRenderStates() {
-  if (bBlurCrossfadeStates)
+  if (ms_bBlurCrossfadeStates)
     return;
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   &blurCrossfadeSavedAlphaRef);
+                   &ms_nBlurCrossfadeSavedAlphaRef);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
-  bBlurCrossfadeStates = true;
+  ms_bBlurCrossfadeStates = true;
 }
 
 void CVehicle::UpdateClumpAlpha() {
@@ -5086,9 +5089,9 @@ bool CVehicle::GetSpecialColModel() {
 // driving animation (low cars, trucks, the pro driving animations), and on a
 // boat that's driven standing it isn't partial (added to the standing
 // animation), so the hand doesn't reach as far for the knob
-static void KeepRadioAnimRightHandOnly(RpClump *pClump,
-                                       CAnimBlendAssociation *pAnimRadio,
-                                       bool bNotPartial) {
+void CVehicle::KeepRadioAnimRightHandOnly(RpClump *pClump,
+                                          CAnimBlendAssociation *pAnimRadio,
+                                          bool bNotPartial) {
   for (int32 i = 0; i < RPANIMBLENDCLUMPDATAPTR(pClump)->GetNumberOfBones();
        i++) {
     CAnimBlendNode *pNode = pAnimRadio->GetNode(i);
