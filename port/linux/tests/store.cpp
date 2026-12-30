@@ -39,8 +39,8 @@ int main() {
   CHECK(store.GetCapacity() == 105);
 
   for (int32 i = 0; i < 100; i++) {
-    CHECK(&store[i] == pItems[i]);       // where it was given out
-    CHECK(store[i].value == i * 3);      // with its value
+    CHECK(&store[i] == pItems[i]);  // where it was given out
+    CHECK(store[i].value == i * 3); // with its value
     CHECK(store.GetIndex(pItems[i]) == i);
   }
   Item outside;
