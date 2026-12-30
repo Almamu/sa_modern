@@ -97,6 +97,9 @@ struct SaveExtensionEntry {
   uint8_t kind;
   int32_t slot;
   std::vector<uint8_t> data;
+  // #6065: which entries are kept first when the record doesn't fit the save's
+  // padding (lower first; SaveExtension::Priority). Not written
+  uint8_t priority = 0;
 };
 
 class SaveExtension {
@@ -110,11 +113,27 @@ public:
     INVISIBLE = 5, // SCRIPTS: an invisibility setting (type, index: int32s)
     STREAMING = 6, // STREAMING: a resource's flags (uint8)
     IPL = 7,       // IPLS: a slot's loaded flag (uint8)
+    // #6065: what's past PC's sizes (the limits), in any build. Builds before
+    // #6065 decode the record but ask only for their kinds above, so these
+    // are passed over
+    PICKUP_EXTRA = 8,     // PICKUPS: a pickup past PC's 620 (CPickupSerialize)
+    PICKUP_COLLECTED = 9, // PICKUPS: a collected pickup's id past PC's 620
+                          // (int32), at its place in the list
+  };
+  // #6065: the order whole entries are kept in when the record doesn't fit
+  // (docs/saves.md, "The save record")
+  enum Priority : uint8_t {
+    PRIORITY_PS2 = 0,        // the PS2 asset set's (#5949)
+    PRIORITY_NAMES = 1,      // mod models' names, and what's kept unplaced
+    PRIORITY_CORRECTS = 2,   // what corrects PC's slots (a real colour, model)
+    PRIORITY_HARD = 3,       // extras hard to make again (garages' cars...)
+    PRIORITY_MADE_AGAIN = 4, // extras that come back by themselves (blips)
+    PRIORITY_DROPPED = 5,    // the game's dropped money and weapons
   };
 
   void Clear();
   void Add(uint8_t block, uint8_t kind, int32_t slot, const void *pData,
-           size_t size);
+           size_t size, uint8_t priority = PRIORITY_PS2);
   const SaveExtensionEntry *Find(uint8_t block, uint8_t kind,
                                  int32_t slot) const;
   const std::vector<SaveExtensionEntry> &Entries() const { return entries; }
@@ -127,6 +146,12 @@ public:
   // save written again by any other build (PC's, main's) leaves a record that
   // no longer fits it, which is then ignored
   std::vector<uint8_t> Encode(uint32_t stamp) const;
+  // #6065: the same, at most maxSize bytes in all: whole entries by priority
+  // (then in the order they were added), the rest left out and counted by kind
+  // in pDropped (256 counts) when given. Nothing (no trailer either) when
+  // there's no entry, or when not even the trailer fits
+  std::vector<uint8_t> Encode(uint32_t stamp, size_t maxSize,
+                              uint32_t *pDropped) const;
   // the record at the end of pFile (size bytes, the checksum's 4 last), if
   // there's one and it fits stamp; false (and no entries) otherwise
   bool Decode(const uint8_t *pFile, size_t size, uint32_t stamp);

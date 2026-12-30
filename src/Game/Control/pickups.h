@@ -11,7 +11,13 @@ class CObject;
 class CPlayerPed;
 class CVehicle;
 
-#define NUMPICKUPS 620
+// #6065: PC's 620 are NUMPICKUPS_SAVED, the slots PC's save form holds, taken
+// first as PC took them (GenerateNewOne); the rest only once those are all
+// taken, by anything but the scripts (whose pickups' ids the scripts' globals
+// hold, which PC reads within its 620), and saved in the record at the save's
+// end (docs/saves.md)
+#define NUMPICKUPS 2048
+#define NUMPICKUPS_SAVED 620 // real name unknown: PC's NUMPICKUPS
 #define NUMPICKUPMESSAGES 16
 #define NUMCOLLECTEDPICKUPS 20
 // what DoPickUpEffects adds to the pickup's address for its night corona's id.
@@ -163,6 +169,9 @@ public:
   static void PassTime(UInt32 MilliSeconds);
   static void AddToCollectedPickupsArray(int32 ArrayIndex);
   static int32 GetNewUniquePickupIndex(int32 ArrayIndex);
+  // Not PC's (#6065): Update's batches over PC's slots and the ones past them
+  static int32 GetBatchStart(int32 batch, int32 batches);
+  static int32 GetNextInBatch(int32 index, int32 batch, int32 batches);
   static int32 GetUniquePickupIndex(int32 ArrayIndex);
   static int32 GetActualPickupIndex(int32 Index);
   static bool Save();

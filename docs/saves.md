@@ -210,6 +210,40 @@ and a vehicle's slot plus one in a byte (`CPacketPedUpdate`, `CPacketVehicleUpda
 and 255 vehicles at most and the replay needs no change; its conversion tables are sized for those (replay.h). A
 `replay.rep` recorded with more than PC's pools, played by PC's exe, would read past its tables.
 
+## The save record (#6065)
+
+What's past PC's sizes is saved in the record at the end of the padding, the one the PS2 asset set brought (below,
+"What PC's map has no equal for"). The file stays PC's: 0x31800 bytes with PC's checksum, the sum of every byte
+before it, padding and record included. `GenericLoad` reads the 28 blocks and nothing after the last one, in PC 1.0 as
+here.
+
+- **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
+  620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them. Builds since #5949 with the PS2
+  asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still gives them their
+  entries. A second record would have needed a second trailer at the padding's end, where those builds look for
+  `PS2X`.
+- **Read and written in any build.** With nothing to keep (a stock game, nothing past PC's sizes) nothing is written,
+  so the save is main's to the byte.
+- **Room.** The record takes what the padding has after the last block: 20,209 bytes in the reference saves (new
+  games, saved by the save menu's code), and 34,187 in a new game saved by the scene hook's `$GTASA_SAVE_SLOT`. A late
+  game's running scripts take more of it: 262 bytes each (the slot, PC's 0xe0-byte structure, the PC and 8 returns).
+  When the entries don't all fit, `SaveExtension::Encode` keeps whole entries by priority (`SaveExtension::Priority`):
+  the PS2 set's first, then mod models' names and what's kept but not placed, then what corrects PC's slots, then
+  extras that are hard to make again, then those that come back by themselves (blips, pickups), and last the money
+  and weapons the game drops. The rest is left out, with one log line naming the counts by kind:
+  `saves: the record at the save's end has room for N bytes; left out: 268 of kind 8`.
+- **A save written again by another build** (PC's, a build before #6065) keeps PC's form and leaves the record out,
+  or leaves an old one whose stamp no longer fits, which is ignored. What was past PC's sizes is gone then, as it
+  never existed in those builds.
+
+**Pickups.** 2048 slots; PC's 620 (`NUMPICKUPS_SAVED`) are taken first, as PC took them, so a stock game uses PC's
+slots. A pickup goes past them only when PC's are all taken, and never one the scripts make (`CPools::IsMakingSaved`):
+the scripts' globals hold their ids, which PC reads within its 620. A script's pickup frees a money or timed pickup
+as PC did. `CPickups::Update` processes PC's slots in PC's batches, each on the frame PC gave it, and the slots past
+them in batches of their own. The PICKUPS block holds PC's 620 as before. An id in `aPickUpsCollected` past them is 0
+there (PC would read past its pickups) and kept in the record. Blips name pickups by id too; they come with the blips'
+part of #6065.
+
 ## The PS2 asset set (#5949)
 
 With the player's own PS2 files in the game's folder ([ps2-files.md](ps2-files.md)), the map's model ids, IPL slots

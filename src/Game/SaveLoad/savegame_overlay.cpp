@@ -2375,7 +2375,28 @@ bool CPickups::Save() {
   Int32 Pickup;
   UInt16 loop;
 
-  for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++) {
+  // #6065: PC's 620 in PC's form; a pickup past them in the record at the
+  // save's end (PICKUP_EXTRA), as are the collected ids that name one
+  for (Pickup = NUMPICKUPS_SAVED; Pickup < NUMPICKUPS; Pickup++) {
+    if (aPickUps[Pickup].Type == PICKUP_NONE)
+      continue;
+    CPickupSerialize Serialized;
+    memset(&Serialized, 0, sizeof(Serialized));
+    Serialized.CurrentValue = aPickUps[Pickup].CurrentValue;
+    Serialized.pObject = aPickUps[Pickup].pObject != nullptr;
+    memcpy(&Serialized.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
+           sizeof(CPickupSerialize) -
+               offsetof(CPickupSerialize, MonetaryValue));
+    bool dropped = Serialized.Type == PICKUP_MONEY ||
+                   Serialized.Type == PICKUP_ONCE_TIMEOUT ||
+                   Serialized.Type == PICKUP_ONCE_TIMEOUT_SLOW;
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                          SaveExtension::PICKUP_EXTRA, Pickup, &Serialized,
+                          sizeof(Serialized),
+                          dropped ? SaveExtension::PRIORITY_DROPPED
+                                  : SaveExtension::PRIORITY_MADE_AGAIN);
+  }
+  for (Pickup = 0; Pickup < NUMPICKUPS_SAVED; Pickup++) {
     // PC's 32-bit CPickup (Arch64Serialize.h, #4421): the object pointer as
     // whether there is one
     CPickupSerialize Serialized;
@@ -2408,9 +2429,19 @@ bool CPickups::Save() {
                                             sizeof(CollectedPickUpIndex));
   CGenericGameStorage::SaveDataToWorkBuffer(&DisplayHelpMessage,
                                             sizeof(DisplayHelpMessage));
-  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
-    CGenericGameStorage::SaveDataToWorkBuffer(&aPickUpsCollected[loop],
-                                              sizeof(aPickUpsCollected[loop]));
+  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++) {
+    Int32 Collected = aPickUpsCollected[loop];
+    // #6065: an id past PC's 620 is none in PC's form (PC would read past its
+    // pickups), and kept in the record
+    if ((Collected & 0xffff) >= NUMPICKUPS_SAVED) {
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                            SaveExtension::PICKUP_COLLECTED, loop, &Collected,
+                            sizeof(Collected),
+                            SaveExtension::PRIORITY_MADE_AGAIN);
+      Collected = 0;
+    }
+    CGenericGameStorage::SaveDataToWorkBuffer(&Collected, sizeof(Collected));
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(CollectedPickUpIndex, 2);
@@ -2425,6 +2456,25 @@ bool CPickups::Load() {
   UInt16 loop;
 
   for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++) {
+    // #6065: the slots past PC's 620 from the record (PICKUP_EXTRA), or
+    // empty
+    if (Pickup >= NUMPICKUPS_SAVED) {
+      const SaveExtensionEntry *pKept =
+          SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                                SaveExtension::PICKUP_EXTRA, Pickup);
+      aPickUps[Pickup].Type = PICKUP_NONE;
+      aPickUps[Pickup].pObject = nullptr;
+      if (pKept && pKept->data.size() == sizeof(CPickupSerialize)) {
+        CPickupSerialize Serialized;
+        memcpy(&Serialized, pKept->data.data(), sizeof(Serialized));
+        aPickUps[Pickup].CurrentValue = Serialized.CurrentValue;
+        memcpy(&aPickUps[Pickup].MonetaryValue, &Serialized.MonetaryValue,
+               sizeof(CPickupSerialize) -
+                   offsetof(CPickupSerialize, MonetaryValue));
+        aPickUps[Pickup].bIsPickupNearby = false;
+      }
+      continue;
+    }
     {
       CPickupSerialize Serialized;
       CGenericGameStorage::LoadDataFromWorkBuffer(&Serialized,
@@ -2467,9 +2517,17 @@ bool CPickups::Load() {
                                               sizeof(CollectedPickUpIndex));
   CGenericGameStorage::LoadDataFromWorkBuffer(&DisplayHelpMessage,
                                               sizeof(DisplayHelpMessage));
-  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
+  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(
         &aPickUpsCollected[loop], sizeof(aPickUpsCollected[loop]));
+    // #6065: an id past PC's 620, from the record
+    const SaveExtensionEntry *pKept =
+        SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                              SaveExtension::PICKUP_COLLECTED, loop);
+    if (pKept && pKept->data.size() == sizeof(Int32) &&
+        aPickUpsCollected[loop] == 0)
+      memcpy(&aPickUpsCollected[loop], pKept->data.data(), sizeof(Int32));
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(CollectedPickUpIndex, 2);

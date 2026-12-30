@@ -98,6 +98,44 @@ int main() {
   broken[broken.size() - 4 - SAVE_EXTENSION_TRAILER_SIZE + 1] = 0xff;
   broken[broken.size() - 4 - SAVE_EXTENSION_TRAILER_SIZE + 2] = 0xff;
   CHECK(!read.Decode(broken.data(), broken.size(), 0x12345678u));
+
+  // #6065: a record bounded by the padding's room keeps whole entries by
+  // priority, and counts what it leaves out by kind
+  {
+    SaveExtension limits;
+    uint8_t pickup[32] = {1};
+    limits.Add(6, SaveExtension::PICKUP_EXTRA, 700, pickup, sizeof(pickup),
+               SaveExtension::PRIORITY_DROPPED);
+    limits.Add(1, SaveExtension::BRAIN, 3, &model, sizeof(model),
+               SaveExtension::PRIORITY_PS2);
+    limits.Add(6, SaveExtension::PICKUP_EXTRA, 701, pickup, sizeof(pickup),
+               SaveExtension::PRIORITY_MADE_AGAIN);
+    uint32_t dropped[256];
+    // nothing to keep: no record at all, not even a trailer
+    SaveExtension none;
+    CHECK(none.Encode(1u, 1000, dropped).empty());
+    // room for all
+    std::vector<uint8_t> all = limits.Encode(7u, 1000, dropped);
+    CHECK(all == limits.Encode(7u) &&
+          dropped[SaveExtension::PICKUP_EXTRA] == 0);
+    // room for the brain (8 + 2) and one pickup (8 + 32) with the trailer:
+    // the made-again pickup is kept before the dropped one
+    std::vector<uint8_t> some =
+        limits.Encode(7u, SAVE_EXTENSION_TRAILER_SIZE + 10 + 40, dropped);
+    CHECK(dropped[SaveExtension::PICKUP_EXTRA] == 1 &&
+          dropped[SaveExtension::BRAIN] == 0);
+    std::vector<uint8_t> trimmed(0x31800, 0);
+    memcpy(&trimmed[trimmed.size() - 4 - some.size()], some.data(),
+           some.size());
+    CHECK(read.Decode(trimmed.data(), trimmed.size(), 7u));
+    CHECK(read.Entries().size() == 2 &&
+          read.Find(6, SaveExtension::PICKUP_EXTRA, 701) != nullptr &&
+          read.Find(6, SaveExtension::PICKUP_EXTRA, 700) == nullptr &&
+          read.Find(1, SaveExtension::BRAIN, 3) != nullptr);
+    // too little room for even the trailer: nothing, all counted
+    CHECK(limits.Encode(7u, 4, dropped).empty() &&
+          dropped[SaveExtension::PICKUP_EXTRA] == 2);
+  }
   // an empty record is still a record
   SaveExtension empty;
   std::vector<uint8_t> emptyRecord = empty.Encode(7u);
