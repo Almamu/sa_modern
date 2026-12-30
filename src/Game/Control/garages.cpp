@@ -543,7 +543,8 @@ void CGarage::Update(Int32 MyIndex) {
         if (FindPlayerVehicle()) {
           // original bug: a bike is sprayable too, and this writes
           // CAutomobile's m_BlowUpTimer into it
-          ((CAutomobile *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+          (static_cast<CAutomobile *>(FindPlayerVehicle()))->m_BlowUpTimer =
+              0.0f;
           FindPlayerVehicle()->m_nVehicleFlags.bDisableParticles = true;
         }
         CWorld::CallOffChaseForArea(MinX - RESPRAY_CALL_OFF_CHASE_MARGIN,
@@ -588,10 +589,10 @@ void CGarage::Update(Int32 MyIndex) {
 
               if (FindPlayerVehicle()->GetBaseVehicleType() ==
                   VEHICLE_TYPE_CAR) {
-                ((CAutomobile *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+                AsAutomobile(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
                 FindPlayerVehicle()->Fix();
               } else {
-                ((CBike *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+                AsBike(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
                 FindPlayerVehicle()->Fix();
               }
 
@@ -617,12 +618,11 @@ void CGarage::Update(Int32 MyIndex) {
 
               bChangedColour = false;
               CVehicle *pPlayerVehicle = FindPlayerVehicle();
-              if (!((CAutomobile *)pPlayerVehicle)
+              if (!static_cast<CAutomobile *>(pPlayerVehicle)
                        ->m_nAutomobileFlags.bShouldNotChangeColour &&
                   pPlayerVehicle->GetRemapIndex() < 0) {
-                CVehicleModelInfo *pVehicleModelInfo =
-                    (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                        pPlayerVehicle->GetModelIndex());
+                CVehicleModelInfo *pVehicleModelInfo = AsVehicleModelInfo(
+                    CModelInfo::GetModelInfo(pPlayerVehicle->GetModelIndex()));
                 pVehicleModelInfo->ChooseVehicleColour(NewCol1, NewCol2,
                                                        NewCol3, NewCol4, 1);
 
@@ -887,8 +887,9 @@ void CGarage::Update(Int32 MyIndex) {
       } else if (FindPlayerVehicle() != pCarToCollect && pCarToCollect) {
         if (IsEntityEntirelyInside3D(pCarToCollect, 0.0f)) {
           CEntity *pPlayerEnt;
-          pPlayerEnt = FindPlayerVehicle() ? (CEntity *)FindPlayerVehicle()
-                                           : (CEntity *)FindPlayerPed();
+          pPlayerEnt = FindPlayerVehicle()
+                           ? static_cast<CEntity *>(FindPlayerVehicle())
+                           : static_cast<CEntity *>(FindPlayerPed());
           if (IsEntityEntirelyOutside(pPlayerEnt,
                                       GARAGE_PLAYER_OUTSIDE_MARGIN)) {
             CPad::GetPad(0)->DisableControlsGarages();
@@ -1405,7 +1406,7 @@ bool CGarage::RightModTypeForThisGarage(CVehicle *pVeh) {
     return false;
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(pVeh->GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(pVeh->GetModelIndex()));
   int32 nHandlingIndex = pModelInfo->GetHandlingId();
   tHandlingData *pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
 
@@ -1440,7 +1441,7 @@ bool CGarage::IsStaticPlayerCarEntirelyInside() {
           CTaskTypes::TASK_COMPLEX_LEAVE_CAR))
     return false;
 
-  pCar = (CAutomobile *)FindPlayerVehicle();
+  pCar = AsAutomobile(FindPlayerVehicle());
 
   if (pCar->GetPosition().x < MinX || pCar->GetPosition().x > MaxX ||
       pCar->GetPosition().y < MinY || pCar->GetPosition().y > MaxY)
@@ -1892,7 +1893,7 @@ void CGarages::SetTargetCarForMissionGarage(Int16 NumGarage,
     aGarages[NumGarage].pCarToCollect = nullptr;
   } else {
     aGarages[NumGarage].pCarToCollect = pCar;
-    REGREF((CEntity *)pCar, (CEntity **)&aGarages[NumGarage].pCarToCollect);
+    REGREF(static_cast<CEntity *>(pCar), &aGarages[NumGarage].pCarToCollect);
     if (aGarages[NumGarage].GetState() == CGarage::GSTATE_MISSIONCOMPLETED)
       aGarages[NumGarage].SetState(CGarage::GSTATE_CLOSED);
   }
@@ -2054,7 +2055,7 @@ CVehicle *CStoredCar::RestoreCar() {
 
     CVehicleModelInfo::SetComponentsToUse(Comp1, Comp2);
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(ModelIndex))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(ModelIndex))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_MONSTERTRUCK:
       pNewVehicle = new CMonsterTruck(ModelIndex, RANDOM_VEHICLE);
@@ -2070,11 +2071,11 @@ CVehicle *CStoredCar::RestoreCar() {
       break;
     case VEHICLE_TYPE_BIKE:
       pNewVehicle = new CBike(ModelIndex, RANDOM_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_BMX:
       pNewVehicle = new CBmx(ModelIndex, RANDOM_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_TRAILER:
       pNewVehicle = new CTrailer(ModelIndex, RANDOM_VEHICLE);
@@ -2090,7 +2091,7 @@ CVehicle *CStoredCar::RestoreCar() {
       // CTrain::ProcessControl derails one, so it stays where it was put off
       // the tracks and collides as a derailed train does
       pNewVehicle = new CTrain(ModelIndex, RANDOM_VEHICLE);
-      ((CTrain *)pNewVehicle)->m_nTrainFlags.bDerailed = true;
+      static_cast<CTrain *>(pNewVehicle)->m_nTrainFlags.bDerailed = true;
       pNewVehicle->m_nPhysicalFlags.bInfiniteMass = false;
       pNewVehicle->m_nPhysicalFlags.bDontProcessCollisionOurSelves = false;
       break;
@@ -2334,9 +2335,9 @@ bool CGarage::RestoreCarsForThisImpoundingGarage(CStoredCar *aStoredCars) {
         pVehicle->m_nVehicleFlags.bImpounded = true;
         CWorld::Add(pVehicle);
         if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR)
-          ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+          AsAutomobile(pVehicle)->PlaceOnRoadProperly();
         else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE)
-          ((CBike *)pVehicle)->PlaceOnRoadProperly();
+          AsBike(pVehicle)->PlaceOnRoadProperly();
         aStoredCars[C].ModelIndex = 0;
       }
     }

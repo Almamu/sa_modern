@@ -869,10 +869,10 @@ void CCheat::HealthCheat() {
     if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
         FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-        ((CAutomobile *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+        AsAutomobile(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
         FindPlayerVehicle()->Fix();
       } else {
-        ((CBike *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+        AsBike(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
         FindPlayerVehicle()->Fix();
       }
     }
@@ -1007,7 +1007,7 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       CStreaming::SetModelTxdIsDeletable(modelId);
     }
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(modelId))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(modelId))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_MONSTERTRUCK:
       pNewVehicle = new CMonsterTruck(modelId, RANDOM_VEHICLE);
@@ -1023,11 +1023,11 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       break;
     case VEHICLE_TYPE_BIKE:
       pNewVehicle = new CBike(modelId, RANDOM_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_BMX:
       pNewVehicle = new CBmx(modelId, RANDOM_VEHICLE);
-      ((CBmx *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBmx *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_TRAILER:
       pNewVehicle = new CTrailer(modelId, RANDOM_VEHICLE);
@@ -1060,9 +1060,9 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       CTheScripts::ClearSpaceForMissionEntity(vecSpawnPos, pNewVehicle);
 
       if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-        ((CBike *)pNewVehicle)->PlaceOnRoadProperly();
+        AsBike(pNewVehicle)->PlaceOnRoadProperly();
       } else if (pNewVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT) {
-        ((CAutomobile *)pNewVehicle)->PlaceOnRoadProperly();
+        static_cast<CAutomobile *>(pNewVehicle)->PlaceOnRoadProperly();
       }
     }
   }

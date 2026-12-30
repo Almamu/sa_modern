@@ -272,8 +272,7 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
           if (pPed->GetCharCreatedBy() == RANDOM_CHAR &&
               !pPed->m_nFlags.bRemoveFromWorld && !pPed->m_nPedFlags.bFadeOut &&
               !IsPedDead(pPed)) {
-            if (((CPedModelInfo *)CModelInfo::GetModelInfo(
-                     pPed->GetModelIndex()))
+            if (AsPedModelInfo(CModelInfo::GetModelInfo(pPed->GetModelIndex()))
                     ->GetFlag(PED_MINFO_FLAG_BUYSDRUGS)) {
               if (!CPedGroups::GetPedsGroup(pPed)) {
                 TempVec = pPed->GetPosition();
@@ -378,7 +377,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
       float fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
       pVehicle->AutoPilot.SetMission(
           CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER);
-      ((CHeli *)pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
+      static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
+          fMinHeightAboveTerrain;
     }
     return 0;
   case COMMAND_CAN_TRIGGER_GANG_WAR_WHEN_ON_A_MISSION:
@@ -388,8 +388,8 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   case COMMAND_CONTROL_MOVABLE_VEHICLE_PART:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)
-        ->UpdateMovingCollision(*(float *)&ScriptParams[1]);
+    static_cast<CAutomobile *>(pVehicle)->UpdateMovingCollision(
+        *(float *)&ScriptParams[1]);
     return 0;
   case COMMAND_WINCH_CAN_PICK_VEHICLE_UP:
     CollectParameters(2);
@@ -405,11 +405,11 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     {
       const eDoors DoorId = (eDoors)ScriptParams[1];
       int32 PanelId = CDamageManager::GetCarNodeIndexFromDoor(DoorId);
-      if (!((CAutomobile *)pVehicle)->IsDoorMissing(DoorId)) {
-        if (((CAutomobile *)pVehicle)->m_aCarNodes[PanelId]) {
+      if (!static_cast<CAutomobile *>(pVehicle)->IsDoorMissing(DoorId)) {
+        if (static_cast<CAutomobile *>(pVehicle)->m_aCarNodes[PanelId]) {
           float fRatio = *(float *)&ScriptParams[2];
-          ((CAutomobile *)pVehicle)
-              ->OpenDoor(nullptr, PanelId, DoorId, fRatio, true);
+          static_cast<CAutomobile *>(pVehicle)->OpenDoor(nullptr, PanelId,
+                                                         DoorId, fRatio, true);
         }
       }
     }
@@ -868,9 +868,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CPlane *)pVehicle)->SetGearUp();
+      static_cast<CPlane *>(pVehicle)->SetGearUp();
     else
-      ((CPlane *)pVehicle)->SetGearDown();
+      static_cast<CPlane *>(pVehicle)->SetGearDown();
     return 0;
   case COMMAND_DISABLE_ALL_ENTRY_EXITS:
     CollectParameters(1);
@@ -922,9 +922,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
   case COMMAND_GET_VEHICLE_CLASS:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ScriptParams[0] = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                           pVehicle->GetModelIndex()))
-                          ->GetVehicleList();
+    ScriptParams[0] =
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
+            ->GetVehicleList();
     StoreParameters(1);
     return 0;
   case COMMAND_CLEAR_CONVERSATION_FOR_CHAR:
@@ -1383,7 +1383,7 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
   case COMMAND_GET_PLANE_UNDERCARRIAGE_POSITION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    *(float *)&ScriptParams[0] = ((CPlane *)pVehicle)->m_fLGearAngle;
+    *(float *)&ScriptParams[0] = static_cast<CPlane *>(pVehicle)->m_fLGearAngle;
     StoreParameters(1);
     return 0;
   case COMMAND_CAMERA_SET_VECTOR_TRACK:
@@ -1875,9 +1875,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       float life = *(float *)&ScriptParams[11];
 
       FxPrtMult_c fxMults(r, g, b, a, size, 1.0f, life);
-      g_fx.m_fxSysSmokeHuge->AddParticle(
-          (RwV3d *)&CentreVec, (RwV3d *)&TempVec, 0.0f, &fxMults, FX_NO_ZROT,
-          FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, 0);
+      g_fx.m_fxSysSmokeHuge->AddParticle(&CentreVec, &TempVec, 0.0f, &fxMults,
+                                         FX_NO_ZROT, FX_LIGHT_MULT_FULL,
+                                         FX_LIGHT_MULT_LIMIT, 0);
     }
     return 0;
   case COMMAND_IS_CHAR_STUCK_UNDER_CAR:
@@ -1895,13 +1895,15 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
 
       if (iDoor < MAX_DOORS) {
         if (fAngleRatio >= 0.0f)
-          ((CAutomobile *)pVehicle)->Door[iDoor].Open(fAngleRatio);
-        ((CAutomobile *)pVehicle)->Damage.SetDoorStatus(iDoor, nStatus);
-        ((CAutomobile *)pVehicle)->SetDoorDamage(iDoor, false);
+          static_cast<CAutomobile *>(pVehicle)->Door[iDoor].Open(fAngleRatio);
+        static_cast<CAutomobile *>(pVehicle)->Damage.SetDoorStatus(iDoor,
+                                                                   nStatus);
+        static_cast<CAutomobile *>(pVehicle)->SetDoorDamage(iDoor, false);
       } else {
         if (fAngleRatio >= 0.0f)
-          ((CAutomobile *)pVehicle)->ChassisDoor.Open(fAngleRatio);
-        ((CAutomobile *)pVehicle)->ChassisDoor.m_nDoorState = nStatus;
+          static_cast<CAutomobile *>(pVehicle)->ChassisDoor.Open(fAngleRatio);
+        static_cast<CAutomobile *>(pVehicle)->ChassisDoor.m_nDoorState =
+            nStatus;
       }
     }
     return 0;
@@ -1912,10 +1914,10 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
       const eDoors iDoor = (eDoors)ScriptParams[1];
       if (iDoor < MAX_DOORS)
         *(float *)&ScriptParams[0] =
-            ((CAutomobile *)pVehicle)->Door[iDoor].RetDoorAngle();
+            static_cast<CAutomobile *>(pVehicle)->Door[iDoor].RetDoorAngle();
       else
         *(float *)&ScriptParams[0] =
-            ((CAutomobile *)pVehicle)->ChassisDoor.RetDoorAngle();
+            static_cast<CAutomobile *>(pVehicle)->ChassisDoor.RetDoorAngle();
     }
     StoreParameters(1);
     return 0;
@@ -2088,15 +2090,15 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_START_CHAR_FACIAL_TALK:
     CollectParameters(2);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
-    ((CTaskComplexFacial *)pPed->GetPedIntelligence()
-         ->GetTaskSecondaryFacialComplex())
+    AsTask<CTaskComplexFacial>(
+        pPed->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
         ->SetRequest(CTaskSimpleFacial::FACIAL_TALKING, ScriptParams[1], -1, 0);
     return 0;
   case COMMAND_STOP_CHAR_FACIAL_TALK:
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
-    ((CTaskComplexFacial *)pPed->GetPedIntelligence()
-         ->GetTaskSecondaryFacialComplex())
+    AsTask<CTaskComplexFacial>(
+        pPed->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
         ->StopAll();
     return 0;
   case COMMAND_IS_BIG_VEHICLE:
@@ -2181,8 +2183,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-            pVehicle->GetModelIndex());
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
     int32 nHandlingIndex = pModelInfo->GetHandlingId();
     tHandlingData *pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
     bool bTemp = (pHandling->hFlags & HF_LOW_RIDER) != 0;
@@ -2193,8 +2194,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-            pVehicle->GetModelIndex());
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
     int32 nHandlingIndex = pModelInfo->GetHandlingId();
     tHandlingData *pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
     bool bTemp = (pHandling->hFlags & HF_STREET_RACER) != 0;
@@ -2328,8 +2328,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-            pVehicle->GetModelIndex());
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
     ScriptParams[0] = pModelInfo->GetNumPossibleColours();
     StoreParameters(1);
   }
@@ -2350,7 +2349,8 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_HAS_TRAIN_DERAILED:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    LatestCmpFlagResult = ((CTrain *)pVehicle)->m_nTrainFlags.bDerailed;
+    LatestCmpFlagResult =
+        static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bDerailed;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_SET_CHAR_FORCE_DIE_IN_CAR:
@@ -2435,7 +2435,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     if (pVehicle->AutoPilot.pObstructingEntity &&
         pVehicle->AutoPilot.pObstructingEntity->GetIsTypeVehicle()) {
       nVehicleIndex = CPools::GetVehiclePool().GetIndex(
-          (CVehicle *)pVehicle->AutoPilot.pObstructingEntity);
+          AsVehicle(pVehicle->AutoPilot.pObstructingEntity));
     }
     ScriptParams[0] = nVehicleIndex;
     StoreParameters(1);
@@ -2482,7 +2482,8 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   case COMMAND_GET_CAR_MOVING_COMPONENT_OFFSET: {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    float fOffset = ((CAutomobile *)pVehicle)->GetMovingCollisionOffset();
+    float fOffset =
+        static_cast<CAutomobile *>(pVehicle)->GetMovingCollisionOffset();
     ScriptParams[0] = *(Int32 *)&fOffset;
     StoreParameters(1);
   }
@@ -2597,9 +2598,8 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     if (pPed->GetPedIntelligence()->GetTaskSecondaryAttack()) {
       if (pPed->GetPedIntelligence()->GetTaskSecondaryAttack()->GetTaskType() ==
           CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) {
-        CTaskSimpleHoldEntity *pTaskHold =
-            (CTaskSimpleHoldEntity *)pPed->GetPedIntelligence()
-                ->GetTaskSecondaryAttack();
+        CTaskSimpleHoldEntity *pTaskHold = AsTask<CTaskSimpleHoldEntity>(
+            pPed->GetPedIntelligence()->GetTaskSecondaryAttack());
         pTaskHold->DropEntity(pPed, bAtSpeed);
         pTaskHold->MakeAbortable(pPed, CTask::ABORT_PRIORITY_URGENT, nullptr);
       }
@@ -2612,7 +2612,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CTheScripts::CleanUpThisObject(pObject);
     if (pObject) {
       if (pObject->GetRwObject()) {
-        RpClumpForAllAtomics((RpClump *)pObject->m_pRwObject,
+        RpClumpForAllAtomics(pObject->GetRwClump(),
                              CClumpModelInfo::SetAtomicRendererCB,
                              (void *)CVisibilityPlugins::RenderFadingClumpCB);
       }
@@ -2729,7 +2729,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
       ScriptParams[1] = -1;
     } else {
       ScriptParams[1] =
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(ScriptParams[0]))
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(ScriptParams[0]))
               ->GetVehicleList();
     }
     StoreParameters(2);
@@ -2798,7 +2798,7 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     const eDoors iDoor = (eDoors)ScriptParams[1];
-    if (((CAutomobile *)pVehicle)->Damage.GetDoorStatus(iDoor) !=
+    if (static_cast<CAutomobile *>(pVehicle)->Damage.GetDoorStatus(iDoor) !=
         DT_DOOR_INTACT)
       LatestCmpFlagResult = TRUE;
     else

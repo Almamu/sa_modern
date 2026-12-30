@@ -195,30 +195,32 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region) {
                sizeof(NumAdjNodesOnList[Region]));
 
   if (NumNodes[Region]) {
-    pNodes[Region] = (CPathNode *)CMemoryMgr::Malloc(
-        NumNodes[Region] * sizeof(CPathNode), 0);
+    pNodes[Region] = static_cast<CPathNode *>(
+        CMemoryMgr::Malloc(NumNodes[Region] * sizeof(CPathNode), 0));
     // the ports' (#4421): the file's nodes are PC's 28 bytes, their list
     // pointers 32-bit; read as such and widened node by node, as Android's
     // arm64 build does
-    CPathNodeSerialize *pFileNodes = (CPathNodeSerialize *)CMemoryMgr::Malloc(
-        NumNodes[Region] * sizeof(CPathNodeSerialize), 0);
+    CPathNodeSerialize *pFileNodes = static_cast<CPathNodeSerialize *>(
+        CMemoryMgr::Malloc(NumNodes[Region] * sizeof(CPathNodeSerialize), 0));
     RwStreamRead(pStream, pFileNodes,
                  NumNodes[Region] * sizeof(CPathNodeSerialize));
     for (Int32 i = 0; i < NumNodes[Region]; i++) {
       memcpy(&pNodes[Region][i].CoorsX, &pFileNodes[i].CoorsX,
              sizeof(CPathNodeSerialize) - 2 * sizeof(fakePtr));
-      pNodes[Region][i].SetNext((CPathNode *)(u_native)pFileNodes[i].pNext);
-      pNodes[Region][i].SetPrevious(
-          (CPathNode *)(u_native)pFileNodes[i].pPrevious);
+      pNodes[Region][i].SetNext(reinterpret_cast<CPathNode *>(
+          static_cast<u_native>(pFileNodes[i].pNext)));
+      pNodes[Region][i].SetPrevious(reinterpret_cast<CPathNode *>(
+          static_cast<u_native>(pFileNodes[i].pPrevious)));
     }
     CMemoryMgr::Free(pFileNodes);
   } else {
-    pNodes[Region] = (CPathNode *)CMemoryMgr::Malloc(sizeof(CPathNode), 0);
+    pNodes[Region] =
+        static_cast<CPathNode *>(CMemoryMgr::Malloc(sizeof(CPathNode), 0));
   }
 
   if (NumCarPathLinks[Region]) {
-    pLinks[Region] = (CCarPathLink *)CMemoryMgr::Malloc(
-        NumCarPathLinks[Region] * sizeof(CCarPathLink), 0);
+    pLinks[Region] = static_cast<CCarPathLink *>(
+        CMemoryMgr::Malloc(NumCarPathLinks[Region] * sizeof(CCarPathLink), 0));
     RwStreamRead(pStream, pLinks[Region],
                  NumCarPathLinks[Region] * sizeof(CCarPathLink));
   } else {
@@ -226,16 +228,16 @@ void CPathFind::LoadPathFindData(RwStream *pStream, Int32 Region) {
   }
 
   if (NumAdjNodesOnList[Region]) {
-    pAdjacentNodes[Region] = (CNodeAddress *)CMemoryMgr::Malloc(
+    pAdjacentNodes[Region] = static_cast<CNodeAddress *>(CMemoryMgr::Malloc(
         (NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES) *
             sizeof(CNodeAddress),
-        0);
-    pAdjacentLinks[Region] = (CLinkAddress *)CMemoryMgr::Malloc(
-        NumAdjNodesOnList[Region] * sizeof(CLinkAddress), 0);
-    pAdjacentNodesDist[Region] = (UInt8 *)CMemoryMgr::Malloc(
-        NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES, 0);
-    pAdjacentNodesFlags[Region] = (UInt8 *)CMemoryMgr::Malloc(
-        NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES, 0);
+        0));
+    pAdjacentLinks[Region] = static_cast<CLinkAddress *>(CMemoryMgr::Malloc(
+        NumAdjNodesOnList[Region] * sizeof(CLinkAddress), 0));
+    pAdjacentNodesDist[Region] = static_cast<UInt8 *>(CMemoryMgr::Malloc(
+        NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES, 0));
+    pAdjacentNodesFlags[Region] = static_cast<UInt8 *>(CMemoryMgr::Malloc(
+        NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES, 0));
 
     RwStreamRead(pStream, pAdjacentNodes[Region],
                  (NumAdjNodesOnList[Region] + PF_NUM_SPARE_ADJ_NODES) *
@@ -1061,7 +1063,7 @@ void CPathFind::AddNodeToList(CPathNode *pNode, Int32 Dist) {
   Int16 HashEntry = FindHashValue(Dist);
 
   pNode->SetNext(apHashTable[HashEntry]);
-  pNode->SetPrevious((CPathNode *)&apHashTable[HashEntry]);
+  pNode->SetPrevious(reinterpret_cast<CPathNode *>(&apHashTable[HashEntry]));
 
   if (apHashTable[HashEntry])
     apHashTable[HashEntry]->SetPrevious(pNode);
@@ -2599,8 +2601,8 @@ void CPathFind::CompleteNewInterior(CNodeAddress *pNearestExteriorNode) {
 
   InteriorID[NewInteriorSlot] = InteriorIDBeingBuilt;
 
-  pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS] =
-      (CPathNode *)CMemoryMgr::Malloc(NumNodesGiven * sizeof(CPathNode), 0);
+  pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS] = static_cast<CPathNode *>(
+      CMemoryMgr::Malloc(NumNodesGiven * sizeof(CPathNode), 0));
 
   for (Node = 0; Node < NumNodesGiven; Node++) {
     pNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS][Node].SetCoors(
@@ -2647,15 +2649,15 @@ void CPathFind::CompleteNewInterior(CNodeAddress *pNearestExteriorNode) {
   }
 
   pAdjacentNodes[NewInteriorSlot + NUM_PATH_MAP_AREAS] =
-      (CNodeAddress *)CMemoryMgr::Malloc(
+      static_cast<CNodeAddress *>(CMemoryMgr::Malloc(
           (TotalAdjacentNodes + PF_NUM_SPARE_ADJ_NODES) * sizeof(CNodeAddress),
-          0);
+          0));
   pAdjacentNodesDist[NewInteriorSlot + NUM_PATH_MAP_AREAS] =
-      (UInt8 *)CMemoryMgr::Malloc(TotalAdjacentNodes + PF_NUM_SPARE_ADJ_NODES,
-                                  0);
+      static_cast<UInt8 *>(
+          CMemoryMgr::Malloc(TotalAdjacentNodes + PF_NUM_SPARE_ADJ_NODES, 0));
   pAdjacentNodesFlags[NewInteriorSlot + NUM_PATH_MAP_AREAS] =
-      (UInt8 *)CMemoryMgr::Malloc(TotalAdjacentNodes + PF_NUM_SPARE_ADJ_NODES,
-                                  0);
+      static_cast<UInt8 *>(
+          CMemoryMgr::Malloc(TotalAdjacentNodes + PF_NUM_SPARE_ADJ_NODES, 0));
 
   CurrentAdjacentNode = 0;
   for (Node = 0; Node < NumNodesGiven; Node++) {

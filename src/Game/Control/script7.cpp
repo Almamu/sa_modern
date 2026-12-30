@@ -234,7 +234,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     // full speed
     if ((pVehicle->pHandling->mFlags & MF_IS_HELI) &&
         pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      ((CAutomobile *)pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
+      AsAutomobile(pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
     return 0;
   case COMMAND_SET_AREA_VISIBLE:
     CollectParameters(1);
@@ -338,12 +338,12 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
       Orientation += TWOPI;
     while (Orientation > TWOPI)
       Orientation -= TWOPI;
-    ((CAutomobile *)pVehicle)->SetHeliOrientation(Orientation);
+    static_cast<CAutomobile *>(pVehicle)->SetHeliOrientation(Orientation);
     return 0;
   case COMMAND_CLEAR_HELI_ORIENTATION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->ClearHeliOrientation();
+    static_cast<CAutomobile *>(pVehicle)->ClearHeliOrientation();
     return 0;
   case COMMAND_PLANE_GOTO_COORDS:
     CollectParameters(6);
@@ -353,9 +353,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    ((CAutomobile *)pVehicle)
-        ->TellPlaneToGoToCoors(NewX, NewY, NewZ, fMinHeightAboveTerrain,
-                               fLowestFlightHeight);
+    static_cast<CAutomobile *>(pVehicle)->TellPlaneToGoToCoors(
+        NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_GET_NTH_CLOSEST_CAR_NODE: {
     CollectParameters(4);
@@ -464,7 +463,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_POP_CAR_BOOT:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->PopBoot();
+    static_cast<CAutomobile *>(pVehicle)->PopBoot();
     return 0;
   case COMMAND_SHUT_PLAYER_UP:
     CollectParameters(2);
@@ -699,7 +698,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_CLOSE_ALL_CAR_DOORS:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->CloseAllDoors();
+    static_cast<CAutomobile *>(pVehicle)->CloseAllDoors();
     return 0;
   case COMMAND_GET_DISTANCE_BETWEEN_COORDS_2D: {
     CVector2D vecFirst2D, vecSecond2D, vecDiff2D;

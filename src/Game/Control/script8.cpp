@@ -235,8 +235,7 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
   case COMMAND_SET_VEHICLE_TO_FADE_IN:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    CVisibilityPlugins::SetClumpAlpha((RpClump *)pVehicle->GetRwObject(),
-                                      ScriptParams[1]);
+    CVisibilityPlugins::SetClumpAlpha(pVehicle->GetRwClump(), ScriptParams[1]);
     return 0;
   case COMMAND_REGISTER_ODDJOB_MISSION_PASSED:
     CStats::IncrementStat(MISSIONS_PASSED, 1.0f);
@@ -669,7 +668,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     const int useplayerlaunchforce = ScriptParams[1];
 
     pTask = new CTaskComplexJump(0);
-    ((CTaskComplexJump *)pTask)->SetUsePlayerLaunchForce(useplayerlaunchforce);
+    AsTask<CTaskComplexJump>(pTask)->SetUsePlayerLaunchForce(
+        useplayerlaunchforce);
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
   }
@@ -893,8 +893,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     else
       pTask = new CTaskComplexEnterCarAsPassengerTimed(pVehicle, iTargetDoor,
                                                        iTime, true);
-    ((CTaskComplexEnterCarAsPassengerTimed *)pTask)
-        ->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
+    AsTask<CTaskComplexEnterCarAsPassengerTimed>(pTask)->SetMoveState(
+        CPedIntelligence::ms_iDesiredMoveState);
     CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
@@ -914,8 +914,8 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
           pVehicle, CTaskComplexEnterCarAsDriverTimed::ms_iTime);
     else
       pTask = new CTaskComplexEnterCarAsDriverTimed(pVehicle, iTime);
-    ((CTaskComplexEnterCarAsDriverTimed *)pTask)
-        ->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
+    AsTask<CTaskComplexEnterCarAsDriverTimed>(pTask)->SetMoveState(
+        CPedIntelligence::ms_iDesiredMoveState);
     CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
@@ -1411,10 +1411,10 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     } else {
       CPtrNode *pNode = CWorld::ms_listMovingEntityPtrs.GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
         pNode = pNode->GetNextPtr();
         if (pEntity->GetType() == ENTITY_TYPE_PED) {
-          pPed = (CPed *)pEntity;
+          pPed = AsPed(pEntity);
           if (pPed->GetCharCreatedBy() == MISSION_CHAR) {
             pPed->GetPedIntelligence()->SetSeeingRange(fRange);
             pPed->GetPedIntelligence()->SetHearingRange(fRange);
@@ -1429,8 +1429,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
     LatestCmpFlagResult = FALSE;
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     if (pAnim)
       LatestCmpFlagResult = TRUE;
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -1439,8 +1438,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim) {
       if (ScriptParams[0])
@@ -1453,8 +1451,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     temp_float = 0.0f;
     if (pAnim)
       temp_float = pAnim->GetCurrentTime() / pAnim->GetTotalTime();
@@ -1465,8 +1462,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     CollectParameters(1);
     temp_float = *(float *)&ScriptParams[0];
     if (pAnim) {
@@ -1527,8 +1523,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     temp_float = 0.0f;
     if (pAnim)
       temp_float = pAnim->GetTotalTime() * 1000.0;
@@ -1669,7 +1664,8 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
             false);
         break;
       }
-      CTask *pTask = new CTaskComplexUseEffect((C2dEffect *)&effect, nullptr);
+      CTask *pTask =
+          new CTaskComplexUseEffect(const_cast<C2dEffect *>(&effect), nullptr);
       CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
       CEvent *pEvent = pPed->GetPedIntelligence()->AddEvent(event, false);
       // -1 when the table is full: PC wrote the record before the array (#4427,
@@ -1677,7 +1673,7 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
       const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
       if (iVacantSlot >= 0)
         CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(
-            pPed, CurrCommand, (CEventScriptCommand *)pEvent);
+            pPed, CurrCommand, AsEvent<CEventScriptCommand>(pEvent));
       CPopulation::ms_nTotalMissionPeds++;
       ScriptParams[0] = CPools::GetPedPool().GetIndex(pPed);
       if (IsThisAMissionScript)
@@ -1846,9 +1842,9 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
           pVeh = pLeader->m_pMyVehicle;
         } else {
           CTaskComplexEnterCarAsDriver *pTaskEnterCar =
-              (CTaskComplexEnterCarAsDriver *)pLeader->GetPedIntelligence()
-                  ->FindTaskByType(
-                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
+              AsTask<CTaskComplexEnterCarAsDriver>(
+                  pLeader->GetPedIntelligence()->FindTaskByType(
+                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER));
           if (pTaskEnterCar)
             pVeh = pTaskEnterCar->GetTargetVehicle();
         }

@@ -387,7 +387,7 @@ void CMissionCleanup::Process() {
   if (pTaskPrimary && pTaskPrimary->GetTaskType() ==
                           CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE) {
     CTaskComplexUseMobilePhone *pTaskPhone =
-        (CTaskComplexUseMobilePhone *)pTaskPrimary;
+        AsTask<CTaskComplexUseMobilePhone>(pTaskPrimary);
     pTaskPhone->Stop(CWorld::Players[0].pPed);
   }
 
@@ -594,9 +594,9 @@ Bool8 CUpsideDownCarCheck::IsCarUpsideDown(const CVehicle *pVehicleToCheck) {
   uint32 nNumWheelsOnGround = 0;
 
   if (pVehicleToCheck->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-    nNumWheelsOnGround = ((CAutomobile *)pVehicleToCheck)->nNoOfContactWheels;
+    nNumWheelsOnGround = AsAutomobile(pVehicleToCheck)->nNoOfContactWheels;
   else if (pVehicleToCheck->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-    nNumWheelsOnGround = ((CBike *)pVehicleToCheck)->nNoOfContactWheels;
+    nNumWheelsOnGround = AsBike(pVehicleToCheck)->nNoOfContactWheels;
 
   if ((pVehicleToCheck->GetMatrix().GetUp().z < UPSIDEDOWN_CAR_MAX_UP_Z &&
        nNumWheelsOnGround < MAX_WHEELS) ||
@@ -1668,10 +1668,10 @@ void CMissionCleanup::CheckIfCollisionHasLoadedForMissionObjects() {
               switch (pVehicle->GetBaseVehicleType()) {
               case VEHICLE_TYPE_CAR:
               case VEHICLE_TYPE_TRAILER:
-                ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+                static_cast<CAutomobile *>(pVehicle)->PlaceOnRoadProperly();
                 break;
               case VEHICLE_TYPE_BIKE:
-                ((CBike *)pVehicle)->PlaceOnRoadProperly();
+                AsBike(pVehicle)->PlaceOnRoadProperly();
                 break;
               }
             }
@@ -2079,7 +2079,7 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask,
         const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
         if (iVacantSlot >= 0)
           CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(
-              pPed, CurrCommand, (const CEventScriptCommand *)pEvent);
+              pPed, CurrCommand, AsEvent<CEventScriptCommand>(pEvent));
       }
     }
   } else {
