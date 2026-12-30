@@ -732,7 +732,7 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy) {
       CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
       CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity3 = static_cast<CEntity *>(pNode->GetPtr());
+        CEntity *pEntity3 = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity3->GetScanCode() != CWorld::GetCurrentScanCode() &&

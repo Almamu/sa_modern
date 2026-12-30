@@ -427,7 +427,7 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType,
 
       CPtrNode *pNode = pEntityPtrList->GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -634,7 +634,7 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList &ptrList,
   bool bEnable = false;
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetIsTypeObject()) {

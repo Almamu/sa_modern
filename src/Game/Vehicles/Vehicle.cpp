@@ -3366,7 +3366,7 @@ bool CVehicle::BladeColSectorList(CPtrList &list, CColModel &TestColModel,
   vecHubPos = mat * vecHubPos;
 
   while (pNode) {
-    CEntity *pEntity8 = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity8 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity8 != this && pEntity8->GetUsesCollision() &&
