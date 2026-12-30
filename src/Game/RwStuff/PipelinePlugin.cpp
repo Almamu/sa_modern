@@ -69,7 +69,7 @@ static RwBool PipelinePS2Rights(void *pObject, RwInt32 offset, RwInt32 size,
     break;
   }
   if (gPluginOffset != -1 && pipelineID != 0)
-    SetPipelineID((RpAtomic *)pObject, pipelineID);
+    SetPipelineID(static_cast<RpAtomic *>(pObject), pipelineID);
 
   return TRUE;
 }

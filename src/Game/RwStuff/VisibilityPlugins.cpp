@@ -29,6 +29,7 @@
 #include "../Control/carctrl.h"
 #include "../Core/Renderer.h"
 #include "../Peds/population.h"
+#include "RenderState.h"
 #include <stdint.h>
 
 // The file's own square macro, as Android's VisibilityPlugins.cpp has it (since
@@ -293,7 +294,7 @@ static void RenderOneWeapon(CPed *pPed, RwFrame *pWeaponFrame, bool bWeapon,
     pPed->SetGunFlashAlpha(bLHand);
 
     RpAtomic *pFlashAtomic =
-        (RpAtomic *)GetFirstObject(pPed->m_pWeaponFlashFrame);
+        reinterpret_cast<RpAtomic *>(GetFirstObject(pPed->m_pWeaponFlashFrame));
     if (pFlashAtomic && (RpAtomicGetFlags(pFlashAtomic) & rpATOMICRENDER))
       RpAtomicRender(pFlashAtomic);
   }
@@ -308,7 +309,7 @@ void CVisibilityPlugins::RenderWeaponForPed(CPed *pPed, bool bWeapon,
                       ? BONETAG_SPINE1
                       : BONETAG_R_HAND;
   RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
+      GetAnimHierarchyFromSkinClump(pPed->GetRwClump());
   RwFrame *pWeaponFrame = RpClumpGetFrame(pPed->m_pWeaponClump);
   RwMatrix *pWeaponMatrix = RwFrameGetMatrix(pWeaponFrame);
 
@@ -343,13 +344,13 @@ void CVisibilityPlugins::RenderWeaponForPed(CPed *pPed, bool bWeapon,
 }
 
 void CVisibilityPlugins::RenderWeaponPedsForPC() {
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)20);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 20);
 
   for (CLink<CPed *> *pLink = ms_weaponPedsForPC.GetLast()->GetPrevious();
        pLink != ms_weaponPedsForPC.GetFirst(); pLink = pLink->GetPrevious()) {
@@ -396,7 +397,7 @@ static RpAtomic *setClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data) {
 
 void CVisibilityPlugins::SetClumpForAllAtomicsFlag(RpClump *pClump, int32 id) {
   RpClumpForAllAtomics(pClump, setClumpForAllAtomicsFlagCB,
-                       (void *)(intptr_t)id);
+                       reinterpret_cast<void *>(static_cast<intptr_t>(id)));
 }
 
 void CVisibilityPlugins::ClearAtomicFlag(RpAtomic *pAtomic, uint16 flag) {
@@ -413,7 +414,7 @@ static RpAtomic *clearClumpForAllAtomicsFlagCB(RpAtomic *pAtomic, void *data) {
 void CVisibilityPlugins::ClearClumpForAllAtomicsFlag(RpClump *pClump,
                                                      int32 id) {
   RpClumpForAllAtomics(pClump, clearClumpForAllAtomicsFlagCB,
-                       (void *)(intptr_t)id);
+                       reinterpret_cast<void *>(static_cast<intptr_t>(id)));
 }
 
 int32 CVisibilityPlugins::GetAtomicId(RpAtomic *pAtomic) {
@@ -484,8 +485,7 @@ void CVisibilityPlugins::RenderAtomicWithAlpha(RpAtomic *pAtomic, int32 alpha) {
   RpGeometrySetFlags(pGeometry, oldFlags | rpGEOMETRYMODULATEMATERIALCOLOR);
 
   for (i = 0; i < RpGeometryGetNumMaterials(pGeometry); i++) {
-    RwRGBA *pColor =
-        (RwRGBA *)RpMaterialGetColor(RpGeometryGetMaterial(pGeometry, i));
+    RwRGBA *pColor = RpMaterialGetColor(RpGeometryGetMaterial(pGeometry, i));
     materialAlphas[i] = pColor->alpha;
     if (pColor->alpha > alpha)
       pColor->alpha = alpha;
@@ -494,7 +494,7 @@ void CVisibilityPlugins::RenderAtomicWithAlpha(RpAtomic *pAtomic, int32 alpha) {
   AtomicDefaultRenderCallBack(pAtomic);
 
   while (i--)
-    ((RwRGBA *)RpMaterialGetColor(RpGeometryGetMaterial(pGeometry, i)))->alpha =
+    RpMaterialGetColor(RpGeometryGetMaterial(pGeometry, i))->alpha =
         materialAlphas[i];
 
   RpGeometrySetFlags(pGeometry, oldFlags);
@@ -548,12 +548,12 @@ int32 CVisibilityPlugins::CalculateFadingAtomicAlpha(CBaseModelInfo *pModelInfo,
 void CVisibilityPlugins::SetupRenderFadingAtomic(CBaseModelInfo *pModelInfo,
                                                  int32 alpha) {
   if (pModelInfo->GetDrawAdditive())
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 }
 
 void CVisibilityPlugins::ResetRenderFadingAtomic(CBaseModelInfo *pModelInfo) {
   if (pModelInfo->GetDrawAdditive())
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 void CVisibilityPlugins::RenderFadingAtomic(CBaseModelInfo *pModelInfo,
@@ -568,7 +568,7 @@ RpAtomic *CVisibilityPlugins::RenderAtomicWithAlphaCB(RpAtomic *pAtomic,
   if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER))
     return pAtomic;
 
-  RenderAtomicWithAlpha(pAtomic, *(int32 *)pAlpha);
+  RenderAtomicWithAlpha(pAtomic, *static_cast<int32 *>(pAlpha));
   return pAtomic;
 }
 
@@ -927,7 +927,7 @@ CVisibilityPlugins::RenderVehicleHiDetailAlphaCB_Boat(RpAtomic *pAtomic) {
 }
 
 RpMaterial *SetTextureCB(RpMaterial *pMaterial, void *pData) {
-  RpMaterialSetTexture(pMaterial, (RwTexture *)pData);
+  RpMaterialSetTexture(pMaterial, static_cast<RwTexture *>(pData));
   return pMaterial;
 }
 
@@ -1033,7 +1033,8 @@ RwBool CVisibilityPlugins::DefaultVisibilityCB(RpClump *pClump) { return TRUE; }
 RwBool CVisibilityPlugins::FrustumSphereCB(RpClump *pClump) {
   RwSphere sphere;
   RwFrame *pFrame = RpClumpGetFrame(pClump);
-  CClumpModelInfo *pModel = (CClumpModelInfo *)GetFrameHierarchyId(pFrame);
+  CClumpModelInfo *pModel =
+      reinterpret_cast<CClumpModelInfo *>(GetFrameHierarchyId(pFrame));
 
   sphere.radius = pModel->GetColModel().GetBoundRadius();
   sphere.center.x = (pModel->GetColModel().GetBoundOffset()).x;
@@ -1063,7 +1064,7 @@ void CVisibilityPlugins::SetClumpModelInfo(RpClump *pClump,
   SetFrameHierarchyId(RpClumpGetFrame(pClump), (s_native)pModelInfo);
 
   if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    int32 type = ((CVehicleModelInfo *)pModelInfo)->GetVehicleClass();
+    int32 type = AsVehicleModelInfo(pModelInfo)->GetVehicleClass();
 
     if (type == VEHICLE_TYPE_TRAIN || type == VEHICLE_TYPE_FAKE_PLANE)
       CLUMPPLG(pClump, m_visibilityCB) = VehicleVisibilityCB_BigVehicle;
@@ -1073,7 +1074,8 @@ void CVisibilityPlugins::SetClumpModelInfo(RpClump *pClump,
 }
 
 CClumpModelInfo *CVisibilityPlugins::GetClumpModelInfo(RpClump *pClump) {
-  return (CClumpModelInfo *)GetFrameHierarchyId(RpClumpGetFrame(pClump));
+  return reinterpret_cast<CClumpModelInfo *>(
+      GetFrameHierarchyId(RpClumpGetFrame(pClump)));
 }
 
 RwBool CVisibilityPlugins::IsClumpVisible(RpClump *pClump) {
@@ -1204,28 +1206,28 @@ void CVisibilityPlugins::RenderAlphaAtomics() {
 }
 
 void CVisibilityPlugins::RenderBoatAlphaAtomics() {
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
   RenderOrderedList(m_alphaBoatAtomicList);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 }
 
 void CVisibilityPlugins::RenderAtomic(void *pObj, float dist) {
-  AtomicDefaultRenderCallBack((RpAtomic *)pObj);
+  AtomicDefaultRenderCallBack(static_cast<RpAtomic *>(pObj));
 }
 
 void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
   CBaseModelInfo *pModelInfo;
-  CEntity *pEntity = (CEntity *)pObj;
+  CEntity *pEntity = static_cast<CEntity *>(pObj);
 
   if (!pEntity->GetRwObject())
     return;
 
   pModelInfo = CModelInfo::GetModelInfo(pEntity->GetModelIndex());
   if (pModelInfo->GetDontWriteZBuffer())
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
 
   if (pEntity->m_nFlags.bDistanceFade) {
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
 
     bool bResetColours;
     int32 alpha = CalculateFadingAtomicAlpha(pModelInfo, pEntity, dist);
@@ -1233,21 +1235,23 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
     pEntity->m_nFlags.bImBeingRendered = true;
 
     if (!pEntity->m_nFlags.bBackfaceCulled)
-      RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+      RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
     bResetColours = pEntity->SetupLighting();
 
     if (RwObjectGetType(pEntity->GetRwObject()) == rpATOMIC)
-      RenderFadingAtomic(pModelInfo, (RpAtomic *)pEntity->GetRwObject(), alpha);
+      RenderFadingAtomic(pModelInfo,
+                         reinterpret_cast<RpAtomic *>(pEntity->GetRwObject()),
+                         alpha);
     else
-      RenderFadingClump(pModelInfo, (RpClump *)pEntity->GetRwObject(), alpha);
+      RenderFadingClump(pModelInfo, pEntity->GetRwClump(), alpha);
 
     pEntity->RemoveLighting(bResetColours);
 
     pEntity->m_nFlags.bImBeingRendered = false;
 
     if (!pEntity->m_nFlags.bBackfaceCulled)
-      RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+      RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   } else {
     // #5949: PC's reference of 100 for a draw-last entity in the main map
     // isn't the PS2's, whose RenderEntity keeps the one in use. The PS2's own
@@ -1258,8 +1262,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
                        !PS2AssetsInUse())
                           ? 100
                           : 0;
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)alphaRef);
+    RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);
 
     // #5749: a draw-last entity's translucent texels after the whole list
     // (CRenderer::RenderAlphaEdges)
@@ -1271,7 +1274,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
   }
 
   if (pModelInfo->GetDontWriteZBuffer())
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 }
 
 void CVisibilityPlugins::RenderOrderedList(CLinkList<AlphaObjectInfo> &list) {
@@ -1294,16 +1297,15 @@ void CVisibilityPlugins::RenderFadingUnderwaterEntities() {
 
 void CVisibilityPlugins::RenderReallyDrawLastObjects() {
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   // #5791, PS2 Visuals: the PS2's (0x292910) draws this list (the greenhouse,
   // MI_GRASSHOUSE) with the fog off
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE,
-                   (void *)(uintptr_t)(GetPS2Visuals() ? FALSE : TRUE));
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, GetPS2Visuals() ? FALSE : TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   SetAmbientColours();
   DeActivateDirectional();
@@ -1316,7 +1318,7 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
   // entities that may have gone by then
   CRenderer::RenderAlphaEdges();
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 }
 
 float CVisibilityPlugins::GetDistanceSquaredFromCamera(RwFrame *pFrame) {
