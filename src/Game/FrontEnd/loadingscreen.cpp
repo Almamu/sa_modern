@@ -13,6 +13,7 @@
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
+#include "../skeleton/platform.h" // psGetPerformanceCounter
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 
@@ -175,7 +176,7 @@ void CLoadingScreen::LoadSplashes() {
   int32 choice;
   char texName[20];
   int32 txdId;
-  LARGE_INTEGER seed;
+  Int64 seed;
 
   CFileMgr::SetDir("MODELS\\TXD\\");
 
@@ -190,8 +191,8 @@ void CLoadingScreen::LoadSplashes() {
   for (i = 0; i < NUM_LOADSCS_SPLASHES; i++)
     choices[i] = i;
 
-  QueryPerformanceCounter(&seed);
-  srand(seed.LowPart);
+  seed = psGetPerformanceCounter();
+  srand((uint32)seed); // the counter's low 32 bits, as PC's LowPart
 
   for (i = 0, lastChoice = NUM_LOADSCS_SPLASHES - 1; i < NUM_LOADSCS_SPLASHES;
        lastChoice--, i++) {

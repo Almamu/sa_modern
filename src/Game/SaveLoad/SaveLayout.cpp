@@ -194,24 +194,24 @@ void CSaveLayoutCheck::CheckSizesAndOffsets()
     SAVE_LAYOUT(offsetof(CSimpleVariablesSaveStructure, m_bPimpCheat), 0x136);
     SAVE_LAYOUT(sizeof(((CSimpleVariablesSaveStructure *)0)->m_bPimpCheat), 0x1);
 
-    // _SYSTEMTIME: CSimpleVariablesSaveStructure::m_SaveTime
-    SAVE_LAYOUT(sizeof(_SYSTEMTIME), 0x10);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wYear), 0x0);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wYear), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wMonth), 0x2);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wMonth), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wDayOfWeek), 0x4);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wDayOfWeek), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wDay), 0x6);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wDay), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wHour), 0x8);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wHour), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wMinute), 0xa);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wMinute), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wSecond), 0xc);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wSecond), 0x2);
-    SAVE_LAYOUT(offsetof(_SYSTEMTIME, wMilliseconds), 0xe);
-    SAVE_LAYOUT(sizeof(((_SYSTEMTIME *)0)->wMilliseconds), 0x2);
+    // PsLocalTime: CSimpleVariablesSaveStructure::m_SaveTime
+    SAVE_LAYOUT(sizeof(PsLocalTime), 0x10);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wYear), 0x0);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wYear), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wMonth), 0x2);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wMonth), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wDayOfWeek), 0x4);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wDayOfWeek), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wDay), 0x6);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wDay), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wHour), 0x8);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wHour), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wMinute), 0xa);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wMinute), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wSecond), 0xc);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wSecond), 0x2);
+    SAVE_LAYOUT(offsetof(PsLocalTime, wMilliseconds), 0xe);
+    SAVE_LAYOUT(sizeof(((PsLocalTime *)0)->wMilliseconds), 0x2);
 
     // CRunningScriptSerialize: CTheScripts::Save, each running script
     SAVE_LAYOUT(sizeof(CRunningScriptSerialize), 0xe0);

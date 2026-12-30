@@ -1,12 +1,11 @@
-#include <windows.h>
-
+#include "AEAudioUtility.h"
 #include "../Core/General.h"
 #include "../Core/Physical.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
 #include "../Maths/Maths.h"
 #include "../Peds/PlayerPed.h"
-#include "AEAudioUtility.h"
+#include "../skeleton/platform.h" // psGetPerformanceCounter
 #include "PC/SoundBanks.h"
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (84c2b0-84c350, #383)
@@ -45,7 +44,7 @@ float CAEAudioUtility::m_sfLogLookup[AE_LOG_LOOKUP_SIZE][2];
 // last defined first real name unknown: named from its use in
 // CAEAudioUtility::GetCurrentTimeInMilliseconds (was unk_b610f8)
 uint64 StartTimeInMilliseconds;
-LARGE_INTEGER Frequency;
+Int64 Frequency;
 
 Int32 CAEAudioUtility::GetRandomNumberInRange(Int32 Min, Int32 Max) {
   return CGeneral::GetRandomNumberInRange(Min, Max + 1);
@@ -136,9 +135,7 @@ float CAEAudioUtility::AudioLog10(float fRatio) {
 }
 
 uint64 CAEAudioUtility::GetCurrentTimeInMilliseconds() {
-  LARGE_INTEGER Counter;
-
-  QueryPerformanceCounter(&Counter);
+  Int64 Counter = psGetPerformanceCounter();
 
   // Fix from SilentPatch (MIT, by Silent): the audio clock keeps its precision
   // however long the PC has been up. PC divided the counter by the frequency as
@@ -149,11 +146,10 @@ uint64 CAEAudioUtility::GetCurrentTimeInMilliseconds() {
   // so the product can't overflow. With no frequency (asked before
   // CAEAudioUtility::StaticInitialise, or none given) it's 0, where whole
   // numbers would divide by zero
-  if (Frequency.QuadPart == 0)
+  if (Frequency == 0)
     return 0;
-  return (uint64)(Counter.QuadPart / Frequency.QuadPart * 1000 +
-                  Counter.QuadPart % Frequency.QuadPart * 1000 /
-                      Frequency.QuadPart) -
+  return (uint64)(Counter / Frequency * 1000 +
+                  Counter % Frequency * 1000 / Frequency) -
          StartTimeInMilliseconds;
 }
 
