@@ -198,7 +198,7 @@ public:
   // draw (RenderStoredShadows empties the list), and the static shadows,
   // permanent shadows and poly bunches in use now
   static int32 GetNumStoredLastFrame() { return ms_nStoredLastFrame; }
-  static UInt16 ms_nStoredLastFrame;
+  static uint16 ms_nStoredLastFrame;
   static int32 GetNumStaticShadows();
   static int32 GetNumPermanentShadows();
   static int32 GetNumPolyBunchesUsed();
@@ -303,6 +303,17 @@ public:
   static void AffectColourWithLighting(uint8 shadowType, uint8 lightingMult,
                                        uint8 origR, uint8 origG, uint8 origB,
                                        uint8 *r, uint8 *g, uint8 *b);
+
+private:
+  // sa_modern's, not PC's (fixes, Shadows.cpp): a static shadow given back for
+  // want of bunches, its log (#5764), and the light pools' polygons out of
+  // the light's sight (#5788)
+  static bool ms_bStaticShadowRanOutOfBunches;
+  static int32 ms_nStaticShadowShortsLogged;
+  static int32 ms_nStaticShadowShortsSinceLog;
+  static uint32 ms_nStaticShadowShortLogTime;
+  static void LogStaticShadowShort(const char *what, const CVector &posn);
+  static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow);
 };
 
 class RenderBuffer {

@@ -214,4 +214,19 @@ private:
 
   friend class CPlantColEntEntry;
   friend class CPlantLocTri;
+
+private:
+  // sa_modern's, not PC's (PC_PlantsMgr.cpp says more at each): sa.ini's
+  // GrassDistance, -1 until read, the ranges with it (#5777), and the PS2's
+  // plants (#5791)
+  static float ms_fChosenGrassDistance;
+  static float ClampGrassDistance(float Scale);
+  static void SetupRanges();
+  static uint8 AddClamped(uint8 a, uint8 b);
+  static void SelectPlantModels(bool bPS2Visuals);
+  static bool _IsLocTriInRange(const CVector &camPos, const CVector &v1,
+                               const CVector &v2, const CVector &v3,
+                               const CVector &centre, float rangeSqr);
+  static bool _IsLocTriInObjectRange(const CVector &camPos,
+                                     const CPlantLocTri *pLocTri);
 };

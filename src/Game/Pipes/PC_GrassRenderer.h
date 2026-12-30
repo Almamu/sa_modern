@@ -40,6 +40,13 @@ public:
   static void SetThinDist(float thinDist); // new (#5777): DrawTriPlants
   static void SetGlobalWindBending(float bending);
   static void SetCurrentScanCode(uint16 currScanCode);
+
+private:
+  // sa_modern's, not PC's (#5777, PC_GrassRenderer.cpp): the far fade's length,
+  // and where and how fast the plants thin out with their distance
+  static float ms_fFarFadeDist;
+  static float ms_fThinDist;
+  static float ms_fGrassThinPower;
 };
 
 // The plant model sets (CPPTriPlantBuffer's m_pPlantModelsTab), from the DWARF

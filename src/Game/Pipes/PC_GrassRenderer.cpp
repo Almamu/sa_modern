@@ -22,12 +22,12 @@ float CGrassRenderer::m_windBending;
 float CGrassRenderer::m_farDist = GRASS_DEFAULT_FAR_ALPHA_DIST;
 // new (#5777): the distance past the far one the plants fade out over, PC's
 // GRASS_FAR_FADE_DIST times CPlantMgr::GetRangeScale
-static float m_farFadeDist = GRASS_FAR_FADE_DIST;
+float CGrassRenderer::ms_fFarFadeDist = GRASS_FAR_FADE_DIST;
 // new (#5777): past this (halved below the high effects quality, as the far
 // distance), a triangle's plants thin out with its distance; 0 never (PC's).
 // DrawTriPlants has the comment
-static float m_thinDist = 0.0f;
-float gfGrassThinPower = GRASS_THIN_POWER;
+float CGrassRenderer::ms_fThinDist = 0.0f;
+float CGrassRenderer::ms_fGrassThinPower = GRASS_THIN_POWER;
 // libGTASA's DWARF has it as this file's static (PC_GrassRenderer.cpp:87, no
 // location: mobile never reads it); the exe's .data has it right after
 // m_farDist (8d1330) with 0xFFFF, so it's defined here
@@ -75,10 +75,10 @@ void CGrassRenderer::SetCloseFarAlphaDist(float closeDist, float farDist) {
 }
 
 void CGrassRenderer::SetFarFadeDist(float fadeDist) {
-  m_farFadeDist = fadeDist;
+  ms_fFarFadeDist = fadeDist;
 }
 
-void CGrassRenderer::SetThinDist(float thinDist) { m_thinDist = thinDist; }
+void CGrassRenderer::SetThinDist(float thinDist) { ms_fThinDist = thinDist; }
 
 void CGrassRenderer::SetGlobalWindBending(float bending) {
   m_windBending = bending;
@@ -146,7 +146,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
 
     // #5777: over a longer fade above PC's 1.8 Draw Distance
     // (CPlantMgr::GetRangeScale), PC's GRASS_FAR_FADE_DIST at 1.8 and below
-    const float farFadeDist = m_farFadeDist;
+    const float farFadeDist = ms_fFarFadeDist;
     const float farFadeLimit = farDist + farFadeDist;
 
     // PS2 Visuals (#5791): the PS2 fades each plant by its own distance, so a
@@ -202,10 +202,10 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
     // for little. The plants kept are the first of the triangle's seeded
     // sequence, so the same ones stay as the count goes down
     const float thinDist = GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM
-                               ? m_thinDist
-                               : m_thinDist * 0.5f;
+                               ? ms_fThinDist
+                               : ms_fThinDist * 0.5f;
     if (thinDist > 0.0f && dist > thinDist)
-      count = (int32)(count * CMaths::Pow(thinDist / dist, gfGrassThinPower) +
+      count = (int32)(count * CMaths::Pow(thinDist / dist, ms_fGrassThinPower) +
                       0.5f);
     for (int32 i = 0; i < count; i++) {
       const float s = CGeneral::GetRandomNumberInRange(0.0f, 1.0f);

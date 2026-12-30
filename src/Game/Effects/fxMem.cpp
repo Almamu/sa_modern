@@ -68,7 +68,7 @@ uint8 *FxMemoryPool_c::GetMem(s_native numBytes, int32 alignment) {
 
 // New (#6063): a chunk of FX_MEM_CHUNK_SIZE, or of minSize if that's more,
 // cleared as Init clears the first, to give out from next
-bool8 FxMemoryPool_c::AddChunk(uint32 minSize) {
+bool FxMemoryPool_c::AddChunk(uint32 minSize) {
   uint32 size = minSize > FX_MEM_CHUNK_SIZE ? minSize : FX_MEM_CHUNK_SIZE;
   uint8 *pChunk = static_cast<uint8 *>(CMemoryMgr::Malloc(size, 0));
   if (pChunk == nullptr) {

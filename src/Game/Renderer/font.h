@@ -144,6 +144,7 @@ struct CFontRenderState {
 
 class CRect;
 class CSprite2d;
+struct intro_text_line;
 
 // The DWARF's anonymous enum (font.h:161): the button icons CFont::PS2Symbol
 // selects (the `~u~`, `~x~`... tokens)
@@ -286,6 +287,21 @@ public:
   static uint32 NextGlyph(const char *&pCharacters, int32 face);
   // a character as the capitals-only sub-fonts draw it
   static uint32 UpperCaseCodepoint(uint32 Codepoint);
+
+private:
+  // sa_modern's, not PC's (font.cpp says more at each): the glyphs' widths,
+  // pages and outlines (docs/fonts.md)
+  static float GlyphWidth(const CFontSize &size, int32 face, bool proportional,
+                          uint32 Glyph);
+  static const intro_text_line &ScriptTextLineThisFrame();
+  static uint32 TracedKey(uint32 Glyph, uint8 ExtraFont);
+  static void PrintCharFromTexture(float x, float y, uint8 Character);
+  static int32 ms_nBoundPage;
+  static float ms_fEdgeOutline;
+  static void OutlinePixels(const CFontRenderState &State, float &x, float &y);
+  static bool PrepareGlyphs(const char *pBuffer, const char *pEnd);
+  static int32 ScriptFace(int32 Style);
+  static uint8 FaceExtraFont(int32 face);
 };
 
 // the thunk at 0x71a210 (labelled RenderFontBuffer, no name in Android) that

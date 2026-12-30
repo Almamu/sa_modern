@@ -27,7 +27,7 @@ class FxMemoryPool_c {
   std::vector<uint8 *> m_extraChunks;
   uint32 m_nUsedBefore;
   uint32 m_nSizeBefore;
-  bool8 AddChunk(uint32 minSize);
+  bool AddChunk(uint32 minSize);
 
 public:
   FxMemoryPool_c();
