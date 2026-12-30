@@ -1082,7 +1082,7 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 8baf6cd27..905774615 100644
+index 210f1e099..b0d441256 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
 @@ -1067,7 +1067,24 @@ void FrontendIdle() {
@@ -1179,7 +1179,7 @@ index 71b1a2cdf..1de2c64f8 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 7606d5c29..5d733d1c1 100644
+index 9da8bcf60..57b9b26e1 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1193,7 +1193,7 @@ index 7606d5c29..5d733d1c1 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2399,6 +2402,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2390,6 +2393,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1248,10 +1248,10 @@ index 7606d5c29..5d733d1c1 100644
      ProcessStreaming(m_bLoadingMap);
      UserInput();
 diff --git a/src/Game/FrontEnd/loadingscreen.cpp b/src/Game/FrontEnd/loadingscreen.cpp
-index 0b3efef25..cebc70cb3 100644
+index d7a74f607..d1b147b8f 100644
 --- a/src/Game/FrontEnd/loadingscreen.cpp
 +++ b/src/Game/FrontEnd/loadingscreen.cpp
-@@ -192,6 +192,14 @@ void CLoadingScreen::LoadSplashes() {
+@@ -191,6 +191,14 @@ void CLoadingScreen::LoadSplashes() {
      choices[i] = i;
  
    seed = psGetPerformanceCounter();
@@ -1266,8 +1266,8 @@ index 0b3efef25..cebc70cb3 100644
    srand((uint32)seed); // the counter's low 32 bits, as PC's LowPart
  
    for (i = 0, lastChoice = NUM_LOADSCS_SPLASHES - 1; i < NUM_LOADSCS_SPLASHES;
-@@ -436,6 +444,12 @@ LONG WriteRegistryString(const char *name, const char *value);
- static int SkipIntro = -1;
+@@ -430,6 +438,12 @@ void CLoadingScreen::Update() {
+ int CLoadingScreen::ms_nSkipIntro = -1;
  
  bool CLoadingScreen::SkipIntroSetting() {
 +  // scene hook: $GTASA_SCENE_NOINTRO, no movies and no title, as SkipIntro=1
@@ -1276,11 +1276,11 @@ index 0b3efef25..cebc70cb3 100644
 +  if (getenv("GTASA_SCENE_NOINTRO"))
 +    return true;
 +
-   if (SkipIntro < 0) {
+   if (ms_nSkipIntro < 0) {
      int32 value;
  
 diff --git a/src/Game/Renderer/PostEffects.cpp b/src/Game/Renderer/PostEffects.cpp
-index 24dce64e2..5ecb36ce3 100644
+index 16e7e5321..13e2fb83e 100644
 --- a/src/Game/Renderer/PostEffects.cpp
 +++ b/src/Game/Renderer/PostEffects.cpp
 @@ -26,6 +26,7 @@
@@ -1345,10 +1345,10 @@ index 4999ce59d..0f3bc86d7 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 333d3fdef..de0d2dc19 100644
+index 3c9669775..f9fcd5609 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
-@@ -475,6 +475,16 @@ char *InitUserDirectories() {
+@@ -495,6 +495,16 @@ char *InitUserDirectories() {
    static int32 gUserFolderState; // the fix's own: 0 not chosen yet, 1 one that
                                   // can be written, 2 none can
  
@@ -1365,7 +1365,7 @@ index 333d3fdef..de0d2dc19 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1609,7 +1619,13 @@ void MenuSetRenderer(int32 Renderer) {
+@@ -1803,7 +1813,13 @@ void MenuSetRenderer(int32 Renderer) {
  // this start's renderer in the place of the saved one, which the dialog's OK
  // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1380,7 +1380,7 @@ index 333d3fdef..de0d2dc19 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2275,6 +2291,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2470,6 +2486,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1390,7 +1390,7 @@ index 333d3fdef..de0d2dc19 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4839,6 +4858,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -5113,6 +5132,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
