@@ -1313,7 +1313,10 @@ bool CTheZones::Save() {
   // #6065: PC's 380 zones, 380 infos and 39 map zones in PC's form. The data's
   // zones past them aren't saved (a load keeps the data's), the infos past
   // them are, in the record at the save's end, by the name (InfoLabel) of a
-  // zone they're for (ZONE_INFO_EXTRA), and a zone of PC's 380 whose info is
+  // zone they're for (ZONE_INFO_EXTRA; after the jumps and the garages when
+  // it's short of room, as a load falls back on the data's infos for them,
+  // where a jump or a garage left out is gone), and a zone of PC's 380 whose
+  // info is
   // past them has info 0 in PC's form and its own in the record
   // (ZONE_INFO_INDEX)
   uint16 savedNavigationZones =
@@ -1355,7 +1358,7 @@ bool CTheZones::Save() {
       memcpy(kept + sizeof(UInt64), &ZoneInfoArray[loop], sizeof(CZoneInfo));
       SaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
                             SaveExtension::ZONE_INFO_EXTRA, loop, kept,
-                            sizeof(kept), SaveExtension::PRIORITY_HARD);
+                            sizeof(kept), SaveExtension::PRIORITY_MADE_AGAIN);
       break;
     }
   }
