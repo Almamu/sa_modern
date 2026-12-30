@@ -31,7 +31,7 @@ static float AE_WATER_CANNON_SPLASH_FREQUENCY = 1.0f;
 static float AE_WATER_CANNON_SPLASH_ROLL_OFF = 2.0f;
 
 void CAEWaterCannonAudioEntity::Initialise(CWaterCannon *pWaterCannon) {
-  m_pGameEntity = (CEntity *)pWaterCannon;
+  m_pGameEntity = reinterpret_cast<CEntity *>(pWaterCannon);
 
   ClearSplashInfo();
 
@@ -65,7 +65,7 @@ void CAEWaterCannonAudioEntity::UpdateParameters(CAESound *pSound,
 
 void CAEWaterCannonAudioEntity::Service() {
   Bool8 bSquirt = false;
-  CWaterCannon *pWaterCannon = (CWaterCannon *)m_pGameEntity;
+  CWaterCannon *pWaterCannon = reinterpret_cast<CWaterCannon *>(m_pGameEntity);
 
   if (!m_bInitialised)
     return;

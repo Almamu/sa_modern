@@ -254,10 +254,12 @@ bool CAEUserRadioTrackManager::readSaUtraxDat() {
   // with none, there are no tracks, as with no file, until the next scan. PC's
   // whole tracks of a scan are all taken, as before
   tUserTrackInfo *pTrackInfo =
-      size > 0 ? (tUserTrackInfo *)CMemoryMgr::Malloc(size, 0) : nullptr;
+      size > 0 ? static_cast<tUserTrackInfo *>(CMemoryMgr::Malloc(size, 0))
+               : nullptr;
   UInt32 numTracks = 0;
 
-  if (pTrackInfo && CFileMgr::Read(file, (char *)pTrackInfo, size) == size) {
+  if (pTrackInfo && CFileMgr::Read(file, reinterpret_cast<char *>(pTrackInfo),
+                                   size) == size) {
     char *pFilesPath = UserFilePath("sa-ufiles.dat");
     s_native files = CFileMgr::OpenFile(pFilesPath, "rb");
     delete[] pFilesPath;
@@ -329,10 +331,11 @@ CAEUserRadioTrackManager::RetrievePathFromShortcutFile(const char *pShortcut) {
   WCHAR WidePath[MAX_PATH];
 
   if (FAILED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
-                              IID_IShellLinkA, (void **)&pShellLink)))
+                              IID_IShellLinkA,
+                              reinterpret_cast<void **>(&pShellLink))))
     return NULL;
-  if (FAILED(pShellLink->QueryInterface(IID_IPersistFile,
-                                        (void **)&pPersistFile))) {
+  if (FAILED(pShellLink->QueryInterface(
+          IID_IPersistFile, reinterpret_cast<void **>(&pPersistFile)))) {
     pShellLink->Release();
     return NULL;
   }
@@ -578,7 +581,8 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
 
 // startUtraxThread's thread: the scan of My Documents' "User Tracks"
 DWORD WINAPI writeUtraxThread(LPVOID pParam) {
-  CAEUserRadioTrackManager *pUserTracks = (CAEUserRadioTrackManager *)pParam;
+  CAEUserRadioTrackManager *pUserTracks =
+      static_cast<CAEUserRadioTrackManager *>(pParam);
   Int32 offset = 0;
 
   CoInitialize(nullptr);
@@ -608,9 +612,11 @@ DWORD WINAPI writeUtraxThread(LPVOID pParam) {
   delete[] pFilesPath;
   if (file) {
     if (numTracks == 1)
-      CFileMgr::Write(file, (char *)tracks[0], sizeof(tUserTrackInfo));
+      CFileMgr::Write(file, reinterpret_cast<char *>(tracks[0]),
+                      sizeof(tUserTrackInfo));
     for (UInt32 i = 0; i < tracks.size(); i++)
-      CFileMgr::Write(file, (char *)tracks[i], sizeof(tUserTrackInfo));
+      CFileMgr::Write(file, reinterpret_cast<char *>(tracks[i]),
+                      sizeof(tUserTrackInfo));
     CFileMgr::CloseFile(file);
   }
   for (UInt32 i = 0; i < tracks.size(); i++)

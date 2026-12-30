@@ -453,17 +453,18 @@ void CAECollisionAudioEntity::UpdateLoopingCollisionSound(
   // the cars' relative speed: the larger of their move and turn speeds'
   // differences; against anything but a ped, the first entity's own speed
   if (SurfaceA == SURFACE_TYPE_CAR && SurfaceB == SURFACE_TYPE_CAR) {
-    fRelSpeed = CMaths::Sqrt(MAX((((CPhysical *)pEntityA)->m_vecMoveSpeed -
-                                  ((CPhysical *)pEntityB)->m_vecMoveSpeed)
-                                     .MagnitudeSqr(),
-                                 (((CPhysical *)pEntityA)->m_vecTurnSpeed -
-                                  ((CPhysical *)pEntityB)->m_vecTurnSpeed)
-                                     .MagnitudeSqr()));
+    fRelSpeed =
+        CMaths::Sqrt(MAX((static_cast<CPhysical *>(pEntityA)->m_vecMoveSpeed -
+                          static_cast<CPhysical *>(pEntityB)->m_vecMoveSpeed)
+                             .MagnitudeSqr(),
+                         (static_cast<CPhysical *>(pEntityA)->m_vecTurnSpeed -
+                          static_cast<CPhysical *>(pEntityB)->m_vecTurnSpeed)
+                             .MagnitudeSqr()));
   } else if ((SurfaceA == SURFACE_TYPE_CAR && SurfaceB != SURFACE_TYPE_PED) ||
              (SurfaceB == SURFACE_TYPE_CAR && SurfaceA != SURFACE_TYPE_PED)) {
     fRelSpeed = CMaths::Sqrt(
-        MAX(((CPhysical *)pEntityA)->m_vecMoveSpeed.MagnitudeSqr(),
-            ((CPhysical *)pEntityA)->m_vecTurnSpeed.MagnitudeSqr()));
+        MAX(static_cast<CPhysical *>(pEntityA)->m_vecMoveSpeed.MagnitudeSqr(),
+            static_cast<CPhysical *>(pEntityA)->m_vecTurnSpeed.MagnitudeSqr()));
   } else
     fRelSpeed = 0.0f;
 
@@ -666,7 +667,7 @@ void CAECollisionAudioEntity::ReportWaterSplash(CPhysical *pPhysical,
   if (pPhysical->GetIsTypePed()) {
     if (!bForceSplash)
       return;
-    if (((CPed *)pPhysical)->GetPedIntelligence()->GetTaskSwim())
+    if (AsPed(pPhysical)->GetPedIntelligence()->GetTaskSwim())
       return;
     OoshTimeMs += 166;
     fFrequencyScaling = 1.26f;
@@ -817,17 +818,18 @@ void CAECollisionAudioEntity::PlayLoopingCollisionSound(
   // the cars' relative speed: the larger of their move and turn speeds'
   // differences; against anything but a ped, the first entity's own speed
   if (SurfaceA == SURFACE_TYPE_CAR && SurfaceB == SURFACE_TYPE_CAR) {
-    fRelSpeed = CMaths::Sqrt(MAX((((CPhysical *)pEntityA)->m_vecMoveSpeed -
-                                  ((CPhysical *)pEntityB)->m_vecMoveSpeed)
-                                     .MagnitudeSqr(),
-                                 (((CPhysical *)pEntityA)->m_vecTurnSpeed -
-                                  ((CPhysical *)pEntityB)->m_vecTurnSpeed)
-                                     .MagnitudeSqr()));
+    fRelSpeed =
+        CMaths::Sqrt(MAX((static_cast<CPhysical *>(pEntityA)->m_vecMoveSpeed -
+                          static_cast<CPhysical *>(pEntityB)->m_vecMoveSpeed)
+                             .MagnitudeSqr(),
+                         (static_cast<CPhysical *>(pEntityA)->m_vecTurnSpeed -
+                          static_cast<CPhysical *>(pEntityB)->m_vecTurnSpeed)
+                             .MagnitudeSqr()));
   } else if ((SurfaceA == SURFACE_TYPE_CAR && SurfaceB != SURFACE_TYPE_PED) ||
              (SurfaceB == SURFACE_TYPE_CAR && SurfaceA != SURFACE_TYPE_PED)) {
     fRelSpeed = CMaths::Sqrt(
-        MAX(((CPhysical *)pEntityA)->m_vecMoveSpeed.MagnitudeSqr(),
-            ((CPhysical *)pEntityA)->m_vecTurnSpeed.MagnitudeSqr()));
+        MAX(static_cast<CPhysical *>(pEntityA)->m_vecMoveSpeed.MagnitudeSqr(),
+            static_cast<CPhysical *>(pEntityA)->m_vecTurnSpeed.MagnitudeSqr()));
   }
 
   if (fRelSpeed != 0.0f) {
@@ -988,7 +990,7 @@ void CAECollisionAudioEntity::ReportCollision(
     }
 
     if (pEntity->GetIsTypeVehicle()) {
-      CVehicle *pVehicle = (CVehicle *)pEntity;
+      CVehicle *pVehicle = AsVehicle(pEntity);
 
       if (pOtherEntity && pOtherEntity->GetIsTypeBuilding() && pvNormal &&
           DotProduct(*pvNormal, pVehicle->GetMatrix().GetUp()) > 0.6f &&
@@ -1055,7 +1057,7 @@ void CAECollisionAudioEntity::ReportCollision(
       else
         SurfaceB = SURFACE_TYPE_WOOD_SOLID;
     } else if (pEntity->GetIsPhysical() &&
-               ((CPhysical *)pEntity)->m_nPhysicalFlags.bPoolBallPhysics) {
+               AsPhysical(pEntity)->m_nPhysicalFlags.bPoolBallPhysics) {
       if (i == 0)
         SurfaceA = AE_SURFACE_TYPE_POOL_BALL;
       else
@@ -1120,7 +1122,7 @@ void CAECollisionAudioEntity::ReportBulletHit(CEntity *pHitEntity,
     return;
 
   if (pHitEntity && pHitEntity->GetIsTypeVehicle()) {
-    CVehicle *pVehicle = (CVehicle *)pHitEntity;
+    CVehicle *pVehicle = AsVehicle(pHitEntity);
 
     switch (pVehicle->GetVehicleType()) {
     case VEHICLE_TYPE_BMX:

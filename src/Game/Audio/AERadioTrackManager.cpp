@@ -870,7 +870,7 @@ GxtChar *CAERadioTrackManager::GetRadioStationName(Int8 Station) {
 
   if (Station > RS_POLICE_BAND) {
     GetRadioStationNameKey(Station, KeyName);
-    return (GxtChar *)TheText.Get(KeyName);
+    return reinterpret_cast<GxtChar *>(TheText.Get(KeyName));
   }
   return nullptr;
 }
@@ -917,7 +917,8 @@ void CAERadioTrackManager::DisplayRadioStationName() {
           CurrentStationID += RS_OFF;
         else if (CurrentStationID >= NUM_RADIO_STATIONS)
           CurrentStationID -= RS_OFF;
-        pStationName = (char *)GetRadioStationName(CurrentStationID);
+        pStationName =
+            reinterpret_cast<char *>(GetRadioStationName(CurrentStationID));
         CFont::SetFontStyle(FO_FONT_STYLE_SPACEAGE);
         CFont::SetJustify(false);
         CFont::SetBackground(false, false);

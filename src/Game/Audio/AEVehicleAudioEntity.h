@@ -130,6 +130,10 @@ public:
 // 0x24c bytes: what's between CPhysical and pHandling in CVehicle
 class CAEVehicleAudioEntity : public CAEAudioEntity {
 public:
+  // the vehicle this entity sounds for: Initialise is given the vehicle that
+  // owns it (#6074). real name unknown: named for what it returns (was a
+  // (CVehicle *)m_pGameEntity cast at each use)
+  CVehicle *GetVehicle() const;
   Int16 m_nStallCounter; // 0x7c
   static CPlayerPed *s_pPlayerDriver;
   // Android's is a CPlayerPed *: this keeps main's type, as other files link to

@@ -107,7 +107,8 @@ bool CAETrackLoader::LoadStreamPackTable() {
 
   dwSize = GetFileSize(file, nullptr);
 
-  m_pStreamPackTable = (tStreamPackFile *)CMemoryMgr::Malloc(dwSize, 0);
+  m_pStreamPackTable =
+      static_cast<tStreamPackFile *>(CMemoryMgr::Malloc(dwSize, 0));
 
   ReadFile(file, m_pStreamPackTable, dwSize, &dwSize, nullptr);
 
@@ -129,7 +130,8 @@ bool CAETrackLoader::LoadTrackLookupTable() {
 
   DWORD dwSize = GetFileSize(file, nullptr);
 
-  m_pTrackLookupTable = (tTrackLookup *)CMemoryMgr::Malloc(dwSize, 0);
+  m_pTrackLookupTable =
+      static_cast<tTrackLookup *>(CMemoryMgr::Malloc(dwSize, 0));
 
   ReadFile(file, m_pTrackLookupTable, dwSize, &dwRead, nullptr);
 

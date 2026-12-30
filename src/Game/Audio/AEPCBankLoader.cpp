@@ -78,7 +78,8 @@ Bool8 CAEBankLoader::LoadBankLookupFile() {
   m_nBankCount = (Int16)(dwFileSize / sizeof(tBankLookup));
   m_pBankLookupData = new tBankLookup[m_nBankCount];
 
-  dwBytesRead = CFileMgr::Read(hFile, (char *)m_pBankLookupData, dwFileSize);
+  dwBytesRead = CFileMgr::Read(
+      hFile, reinterpret_cast<char *>(m_pBankLookupData), dwFileSize);
 
   if (dwFileSize != dwBytesRead) {
     delete[] m_pBankLookupData;
@@ -110,7 +111,8 @@ Bool8 CAEBankLoader::LoadSFXPakLookupFile() {
   m_nSfxPakCount = (Int16)(dwFileSize / sizeof(tSfxPackFile));
   m_pSfxPakLookupData = new tSfxPackFile[m_nSfxPakCount];
 
-  dwBytesRead = CFileMgr::Read(hFile, (char *)m_pSfxPakLookupData, dwFileSize);
+  dwBytesRead = CFileMgr::Read(
+      hFile, reinterpret_cast<char *>(m_pSfxPakLookupData), dwFileSize);
 
   CFileMgr::CloseFile(hFile);
 
@@ -208,11 +210,11 @@ void CAEBankLoader::readAudioStreams() {
           memcpy(pRequest->pBankSlot->SRAMAddress + m_pBankBuffer,
                  pRequest->pData + sizeof(tBankHeader), pRequest->NumBytes);
           memcpy(m_pBankSlotData[pRequest->BankSlot].Sounds,
-                 ((tBankHeader *)pRequest->pData)->Sounds,
+                 reinterpret_cast<tBankHeader *>(pRequest->pData)->Sounds,
                  sizeof(tSound) * SFX_BANK_MAX_SOUNDS);
           m_pBankSlotData[pRequest->BankSlot].Bank = pRequest->Bank;
           m_pBankSlotData[pRequest->BankSlot].NumSounds =
-              ((tBankHeader *)pRequest->pData)->NumSounds;
+              reinterpret_cast<tBankHeader *>(pRequest->pData)->NumSounds;
           m_aBankSlotSounds[pRequest->BankSlot] = -1;
           CMemoryMgr::Free(pRequest->pBuffer);
           pRequest->Bank = -1;
@@ -223,13 +225,14 @@ void CAEBankLoader::readAudioStreams() {
           m_nNumRequests--;
         } else {
           memcpy(m_pBankSlotData[pRequest->BankSlot].Sounds,
-                 ((tBankHeader *)pRequest->pData)->Sounds,
+                 reinterpret_cast<tBankHeader *>(pRequest->pData)->Sounds,
                  sizeof(tSound) * SFX_BANK_MAX_SOUNDS);
           m_pBankSlotData[pRequest->BankSlot].Bank = -1;
           m_pBankSlotData[pRequest->BankSlot].NumSounds = -1;
           m_aBankSlotSounds[pRequest->BankSlot] = -1;
 
-          tBankHeader *pHeader = (tBankHeader *)pRequest->pData;
+          tBankHeader *pHeader =
+              reinterpret_cast<tBankHeader *>(pRequest->pData);
           tSound *pSound;
 
           if (pRequest->Sound < pHeader->NumSounds - 1) {
@@ -249,8 +252,8 @@ void CAEBankLoader::readAudioStreams() {
 
           CMemoryMgr::Free(pRequest->pBuffer);
           pRequest->pBuffer = CMemoryMgr::Malloc(NumSectors << 11, 0);
-          pRequest->pData =
-              (char *)pRequest->pBuffer + (pRequest->Offset - (Sector << 11));
+          pRequest->pData = static_cast<char *>(pRequest->pBuffer) +
+                            (pRequest->Offset - (Sector << 11));
           CdStreamRead(m_nStreamChannel, pRequest->pBuffer,
                        m_pPakFileHandles[pRequest->PackFile] |
                            (Sector & CDSTREAM_SECTOR_MASK),
@@ -272,8 +275,8 @@ void CAEBankLoader::readAudioStreams() {
         UInt32 Sector = pRequest->Offset >> 11;
 
         pRequest->pBuffer = CMemoryMgr::Malloc(NumSectors << 11, 0);
-        pRequest->pData =
-            (char *)pRequest->pBuffer + (pRequest->Offset - (Sector << 11));
+        pRequest->pData = static_cast<char *>(pRequest->pBuffer) +
+                          (pRequest->Offset - (Sector << 11));
         CdStreamRead(m_nStreamChannel, pRequest->pBuffer,
                      m_pPakFileHandles[pRequest->PackFile] |
                          (Sector & CDSTREAM_SECTOR_MASK),
@@ -455,7 +458,8 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
     return false;
   }
 
-  CFileMgr::Read(hFile, (char *)&m_nBankSlotCount, sizeof(m_nBankSlotCount));
+  CFileMgr::Read(hFile, reinterpret_cast<char *>(&m_nBankSlotCount),
+                 sizeof(m_nBankSlotCount));
 
   // BankSlot.dat has its slots (a file with none would index slot -1 below)
   if (m_nBankSlotCount <= 0) {
@@ -470,7 +474,8 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
     return false;
   }
 
-  dwBytesRead = CFileMgr::Read(hFile, (char *)m_pBankSlotData, dwFileSize - 2);
+  dwBytesRead = CFileMgr::Read(hFile, reinterpret_cast<char *>(m_pBankSlotData),
+                               dwFileSize - 2);
 
   if (dwFileSize - 2 != dwBytesRead) {
     CFileMgr::CloseFile(hFile);
@@ -485,7 +490,7 @@ Bool8 CAEBankLoader::LoadBankSlotFile() {
 
   m_nBankBufferSize = m_pBankSlotData[m_nBankSlotCount - 1].SRAMAddress +
                       m_pBankSlotData[m_nBankSlotCount - 1].NumBytes;
-  m_pBankBuffer = (char *)CMemoryMgr::Malloc(m_nBankBufferSize, 0);
+  m_pBankBuffer = static_cast<char *>(CMemoryMgr::Malloc(m_nBankBufferSize, 0));
 
   return true;
 }

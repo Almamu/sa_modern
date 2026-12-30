@@ -408,7 +408,7 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
             vPlayerMoveSpeed = pPlayerPed->m_pMyVehicle->GetMoveSpeed();
 
           if (pEntity->GetIsPhysical())
-            vEntityMoveSpeed = ((CPhysical *)pEntity)->GetMoveSpeed();
+            vEntityMoveSpeed = AsPhysical(pEntity)->GetMoveSpeed();
 
           CVector vFront = TheCamera.GetForward();
           vFront.Normalise();
@@ -472,7 +472,7 @@ void CAEWeatherAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
             vPlayerMoveSpeed = pPlayerPed->m_pMyVehicle->GetMoveSpeed();
 
           if (pEntity->GetIsPhysical())
-            vEntityMoveSpeed = ((CPhysical *)pEntity)->GetMoveSpeed();
+            vEntityMoveSpeed = AsPhysical(pEntity)->GetMoveSpeed();
 
           CVector vFront = TheCamera.GetForward();
           vFront.Normalise();
