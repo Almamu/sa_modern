@@ -55,8 +55,17 @@ rename PortSetFaintAlphaPass
 rename PortInstancingSupported
 rename PortInstancesSet
 rename PortInstancesClear
+rename PortShadowMapSupported
+rename PortShadowMapRasterSetup
+rename PortShadowMapBeginCasters
+rename PortShadowMapEndCasters
+rename PortShadowMapBeginReceivers
+rename PortShadowMapEndReceivers
 rename PortRenderScaleBeginScene
 rename PortRenderScaleEndScene
+rename PortRendererGetStats
+rename PortRendererStatsWanted
+rename PortRendererGetVideoMemory
 rename RenderHorizon
 rename RpAnisotGetMaxSupportedMaxAnisotropy
 rename RpAnisotPluginAttach
@@ -229,8 +238,17 @@ function _PortSetFaintAlphaPass PortSetFaintAlphaPass
 function _PortInstancingSupported PortInstancingSupported
 function _PortInstancesSet PortInstancesSet
 function _PortInstancesClear PortInstancesClear
+function _PortShadowMapSupported PortShadowMapSupported
+function _PortShadowMapRasterSetup PortShadowMapRasterSetup
+function _PortShadowMapBeginCasters PortShadowMapBeginCasters
+function _PortShadowMapEndCasters PortShadowMapEndCasters
+function _PortShadowMapBeginReceivers PortShadowMapBeginReceivers
+function _PortShadowMapEndReceivers PortShadowMapEndReceivers
 function _PortRenderScaleBeginScene PortRenderScaleBeginScene
 function _PortRenderScaleEndScene PortRenderScaleEndScene
+function _PortRendererGetStats PortRendererGetStats
+function _PortRendererStatsWanted PortRendererStatsWanted
+function _PortRendererGetVideoMemory PortRendererGetVideoMemory
 # `shared X86 X64`: data of a renamed class that both sets use and the game sets, kept once, the D3D9 set's (RWMBR's
 # units leave it out under GTASA_RENDER_SET): the plain name and RWMBR's are that copy's (/alternatename)
 shared ?m_fDNBalanceParam@CCustomBuildingDNPipeline@@0MA ?m_fDNBalanceParam@CCustomBuildingDNPipeline@@0MA

@@ -3,6 +3,16 @@
 // (port/linux/platform/pads.h): finding the pads again when one is plugged in
 // or unplugged, and playing CPad's shake on the pad's motors. Neither is PC's:
 // PC finds its pads once, in WinMain, and never plays the shake.
+// DirectInput's pads, which controllerconfig.h no longer brings in (#6143)
+#ifndef DIRECTINPUT_VERSION
+#define DIRECTINPUT_VERSION 0x0800
+#endif
+#include <windows.h>
+
+#include <dinput.h>
+#undef MoveMemory
+#undef InsertMenu
+
 #include "../../../port/linux/platform/pads.h"
 #include "../Control/gamelogic.h"
 #include "../Core/FileMgr.h"
@@ -17,18 +27,64 @@
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
 #define PSDINPUT ((LPDIRECTINPUT8A)PSGLOBAL(pDirectInput))
+
+// CJoyState (Core/controllerconfig.h) is DIJOYSTATE2's layout, member by member
+// (#6143): PC held DirectInput's own struct in CControllerConfigManager
+#define JOY_STATE_SAME(member)                                                 \
+  static_assert(offsetof(CJoyState, member) ==                                 \
+                        offsetof(DIJOYSTATE2, member) &&                       \
+                    sizeof(CJoyState::member) == sizeof(DIJOYSTATE2::member),  \
+                "CJoyState's " #member " is DIJOYSTATE2's")
+static_assert(sizeof(CJoyState) == sizeof(DIJOYSTATE2),
+              "CJoyState is DIJOYSTATE2's size");
+JOY_STATE_SAME(lX);
+JOY_STATE_SAME(lY);
+JOY_STATE_SAME(lZ);
+JOY_STATE_SAME(lRx);
+JOY_STATE_SAME(lRy);
+JOY_STATE_SAME(lRz);
+JOY_STATE_SAME(rglSlider);
+JOY_STATE_SAME(rgdwPOV);
+JOY_STATE_SAME(rgbButtons);
+JOY_STATE_SAME(lVX);
+JOY_STATE_SAME(lVY);
+JOY_STATE_SAME(lVZ);
+JOY_STATE_SAME(lVRx);
+JOY_STATE_SAME(lVRy);
+JOY_STATE_SAME(lVRz);
+JOY_STATE_SAME(rglVSlider);
+JOY_STATE_SAME(lAX);
+JOY_STATE_SAME(lAY);
+JOY_STATE_SAME(lAZ);
+JOY_STATE_SAME(lARx);
+JOY_STATE_SAME(lARy);
+JOY_STATE_SAME(lARz);
+JOY_STATE_SAME(rglASlider);
+JOY_STATE_SAME(lFX);
+JOY_STATE_SAME(lFY);
+JOY_STATE_SAME(lFZ);
+JOY_STATE_SAME(lFRx);
+JOY_STATE_SAME(lFRy);
+JOY_STATE_SAME(lFRz);
+JOY_STATE_SAME(rglFSlider);
+#undef JOY_STATE_SAME
+
+void CopyJoyState(CJoyState *pTo, const DIJOYSTATE2 *pFrom) {
+  memcpy(pTo, pFrom, sizeof(*pTo));
+}
 
 // ---- hot-plug (#4641; the ports' first, the Windows exes' since pad1) ----
 
 // What WinMain does after diPadInit, for the joypad's bindings: sa.ini's
 // (#5664; gta_sa.set's before), as LoadSavedControls reads them. Only the
 // JOY_STICK column is taken from the file (the keys and the mouse stay as they
-// are now); a file with no joypad binding at all (saved while no pad was
-// plugged in) leaves InitDefaultControlConfigJoyPad's defaults.
+// are now); a file from before #6048 with no joypad binding at all (saved while
+// no pad was plugged in) leaves InitDefaultControlConfigJoyPad's defaults.
 static void ReloadSavedPadBindings() {
   static CControllerConfig now[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
   memcpy(now, ControlsManager.ConfigurationForAction, sizeof(now));
@@ -42,7 +98,9 @@ static void ReloadSavedPadBindings() {
             .m_uiActionInitiator != NO_JOYBUTTONS)
       saved++;
   }
-  if (!loaded || !saved) {
+  // a sa.ini written since #6048 keeps its pad controls deleted, every one
+  // included (PadBindingsAreSaved)
+  if (!loaded || (!saved && !PadBindingsAreSaved())) {
     memcpy(ControlsManager.ConfigurationForAction, now, sizeof(now));
   } else {
     for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -53,7 +111,7 @@ static void ReloadSavedPadBindings() {
       }
     }
   }
-  PortLogInfo("pads: %s\n", saved && loaded
+  PortLogInfo("pads: %s\n", loaded && (saved || PadBindingsAreSaved())
                                 ? "the joypad bindings saved in sa.ini"
                                 : "the default joypad bindings");
 }
@@ -62,8 +120,8 @@ void ReenumeratePads() {
   if (!PSDINPUT)
     return;
   LPDIRECTINPUTDEVICE8A *slots[] = {
-      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device),
-      (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device)};
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device)),
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device))};
   for (int i = 0; i < 2; i++) {
     if (*slots[i]) {
       (*slots[i])->Unacquire();
@@ -110,16 +168,16 @@ void ReenumeratePads() {
 // player's pad going away during a game pauses it: the menu opens.
 namespace {
 
-const Int32 NO_PAD = -1;
-const UInt32 START_PRESS_KEPT_MS = 5000; // a press older than this starts none
+const int32 NO_PAD = -1;
+const uint32 START_PRESS_KEPT_MS = 5000; // a press older than this starts none
 
-Int32 ClaimedPad = NO_PAD;    // the second player's, while a game is on
-Int32 StartPressPad = NO_PAD; // the pad that pressed his start last
-UInt32 StartPressTime;
+int32 ClaimedPad = NO_PAD;    // the second player's, while a game is on
+int32 StartPressPad = NO_PAD; // the pad that pressed his start last
+uint32 StartPressTime;
 bool StartButtonWasDown[2];
 bool ClaimedPadWasThere;
 
-LPDIRECTINPUTDEVICE8A PadDevice(Int32 Pad) {
+LPDIRECTINPUTDEVICE8A PadDevice(int32 Pad) {
   if (Pad == 0)
     return (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
   if (Pad == 1)
@@ -128,7 +186,7 @@ LPDIRECTINPUTDEVICE8A PadDevice(Int32 Pad) {
 }
 
 // the pad's state now, as CapturePad reads it
-bool ReadPad(Int32 Pad, DIJOYSTATE2 *State) {
+bool ReadPad(int32 Pad, DIJOYSTATE2 *State) {
   LPDIRECTINPUTDEVICE8A Device = PadDevice(Pad);
   if (!Device)
     return false;
@@ -145,14 +203,14 @@ bool ReadPad(Int32 Pad, DIJOYSTATE2 *State) {
 }
 
 // the second player's start: his Sprint button (1 to 16), from his bindings
-Int32 StartButton() {
-  return (Int32)CPlayerPads::PlayerTwoBindings[PED_SPRINT][JOY_STICK]
+int32 StartButton() {
+  return (int32)CPlayerPads::PlayerTwoBindings[PED_SPRINT][JOY_STICK]
       .m_uiActionInitiator;
 }
 
 // the sticks and the POV hat into State, as CapturePad does, with Settings'
 // inversions
-void MapSticks(const DIJOYSTATE2 &Pad, Int32 Device,
+void MapSticks(const DIJOYSTATE2 &Pad, int32 Device,
                const CPlayerPadSettings &Settings, CControllerState &To) {
   float X1 = Pad.lX * 0.0005f, Y1 = Pad.lY * 0.0005f, X2 = 0.0f, Y2 = 0.0f;
   if (LOWORD(Pad.rgdwPOV[0]) != 0xffff) {
@@ -169,43 +227,43 @@ void MapSticks(const DIJOYSTATE2 &Pad, Int32 Device,
     if (Settings.InvertLeftX)
       X1 = -X1;
     (Settings.InvertLeftAxis ? To.LeftStickY : To.LeftStickX) =
-        (Int16)(X1 * PAD_STICK_RANGE);
+        (int16)(X1 * PAD_STICK_RANGE);
   }
   if (fabs(Y1) > 0.3f) {
     if (Settings.InvertLeftY)
       Y1 = -Y1;
     (Settings.InvertLeftAxis ? To.LeftStickX : To.LeftStickY) =
-        (Int16)(Y1 * PAD_STICK_RANGE);
+        (int16)(Y1 * PAD_STICK_RANGE);
   }
   if (fabs(X2) > 0.3f) {
     if (Settings.InvertRightX)
       X2 = -X2;
     (Settings.InvertRightAxis ? To.RightStickY : To.RightStickX) =
-        (Int16)(X2 * PAD_STICK_RANGE);
+        (int16)(X2 * PAD_STICK_RANGE);
   }
   if (fabs(Y2) > 0.3f) {
     if (Settings.InvertRightY)
       Y2 = -Y2;
     (Settings.InvertRightAxis ? To.RightStickX : To.RightStickY) =
-        (Int16)(Y2 * PAD_STICK_RANGE);
+        (int16)(Y2 * PAD_STICK_RANGE);
   }
 }
 
 } // namespace
 
-Int32 PlayerOnePad() {
+int32 PlayerOnePad() {
   if (ClaimedPad == NO_PAD)
     return 0;
   // the other pad, if there is one
-  Int32 Other = ClaimedPad == 0 ? 1 : 0;
+  int32 Other = ClaimedPad == 0 ? 1 : 0;
   return PadDevice(Other) ? Other : NO_PAD;
 }
 
-Int32 PlayerTwoPad() { return ClaimedPad; }
+int32 PlayerTwoPad() { return ClaimedPad; }
 
 void CapturePlayerTwoPad() {
   bool Coop = CGameLogic::IsCoopGameGoingOn();
-  UInt32 Now = CTimer::GetTimeInMilliseconds();
+  uint32 Now = CTimer::GetTimeInMilliseconds();
 
   if (!Coop) {
     if (ClaimedPad != NO_PAD) {
@@ -217,8 +275,8 @@ void CapturePlayerTwoPad() {
       ControlsManager.m_bJoyJustInitialised = true;
     }
     // the second player's start, on any pad
-    Int32 Button = StartButton();
-    for (Int32 Pad = 0; Pad < 2; Pad++) {
+    int32 Button = StartButton();
+    for (int32 Pad = 0; Pad < 2; Pad++) {
       DIJOYSTATE2 State;
       bool Down = Button > NO_JOYBUTTONS && Button <= JOYBUTTON_SIXTEEN &&
                   ReadPad(Pad, &State) &&
@@ -271,7 +329,9 @@ void CapturePlayerTwoPad() {
     return;
   CControllerState &To = CPad::GetPad(1)->PCTempJoyState;
   MapSticks(State, ClaimedPad, CPlayerPads::PlayerTwo, To);
-  ControlsManager.AffectPadTwoFromJoyButtons(State, To);
+  CJoyState Joy;
+  CopyJoyState(&Joy, &State);
+  ControlsManager.AffectPadTwoFromJoyButtons(Joy, To);
 }
 
 // ---- the shake ----
@@ -298,9 +358,9 @@ static int ShakeDevice(int i) {
 
 void ProcessPadShake() {
   static RwUInt32 lastTime;
-  static Int16 left[2]; // ShakeDur after the last count down: one above it is a
+  static int16 left[2]; // ShakeDur after the last count down: one above it is a
                         // new shake
-  static UInt8 playing[2]; // the strength the motors were started at, or 0 when
+  static uint8 playing[2]; // the strength the motors were started at, or 0 when
                            // they're still
   RwUInt32 now = RsTimer();
   RwUInt32 elapsed = lastTime ? now - lastTime : 0;
@@ -322,8 +382,8 @@ void ProcessPadShake() {
                       (unsigned)pad->ShakeDur);
         playing[i] = pad->ShakeFreq;
       }
-      Int32 remaining = (Int32)pad->ShakeDur - (Int32)elapsed;
-      pad->ShakeDur = (Int16)(remaining > 0 ? remaining : 0);
+      int32 remaining = (int32)pad->ShakeDur - (int32)elapsed;
+      pad->ShakeDur = (int16)(remaining > 0 ? remaining : 0);
       left[i] = pad->ShakeDur;
       if (pad->ShakeDur > 0)
         continue;

@@ -37,6 +37,7 @@
 #include <map>
 
 #include "../platform/platform.h"
+#include "../platform/renderer_stats.h" // #6075: the overlay's figures
 #ifdef GTASA_PORT_GLES2
 #if !defined(_WIN32)
 #include <d3d9.h>
@@ -940,4 +941,24 @@ extern "C" void PortSetFaintAlphaPass(RwBool) {}
 extern "C" RwBool PortInstancingSupported(void) { return FALSE; }
 extern "C" void PortInstancesSet(const RwReal *, RwUInt32) {}
 extern "C" void PortInstancesClear(void) {}
+// #6025: RWMBR's (bawines2.cpp); the null device draws nothing
+extern "C" RwBool PortShadowMapSupported(void) { return FALSE; }
+extern "C" RwBool PortShadowMapRasterSetup(RwRaster *) { return FALSE; }
+extern "C" void PortShadowMapBeginCasters(RwReal *, RwInt32, RwInt32) {}
+extern "C" void PortShadowMapEndCasters(void) {}
+extern "C" void PortShadowMapBeginReceivers(RwRaster *, const RwReal *,
+                                            const RwReal *, const RwReal *,
+                                            const RwReal *) {}
+extern "C" void PortShadowMapEndReceivers(void) {}
+// #6075: RWMBR's (bawines2.cpp); the null device draws nothing and times
+// nothing
+extern "C" void PortRendererGetStats(PortRendererStats *stats) {
+  memset(stats, 0, sizeof(*stats));
+  stats->renderer = "null";
+}
+extern "C" void PortRendererStatsWanted(int) {}
+extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
+                                           unsigned long long *total) {
+  *used = *total = 0;
+}
 #endif

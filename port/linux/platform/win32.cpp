@@ -34,8 +34,6 @@
 
 extern "C" const IID IID_IUnknown = {
     0x00000000, 0x0000, 0x0000, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
-extern "C" const IID IID_IStream = {
-    0x0000000C, 0x0000, 0x0000, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 // COM has nothing to start here: the audio device (audio/dsound_openal.cpp) is
 // a plain C++ object
 extern "C" HRESULT WINAPI CoInitialize(LPVOID) { return S_OK; }

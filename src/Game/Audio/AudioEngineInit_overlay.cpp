@@ -1,4 +1,3 @@
-#include <windows.h>
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (8502c0-850360, #383)
 #include "../Core/Camera.h"
@@ -12,6 +11,7 @@
 #include "../Core/Timer.h"
 #include "../FrontEnd/loadingscreen.h"
 #include "../Maths/Maths.h"
+#include "../skeleton/platform.h" // psGetPerformanceFrequency
 #include "AEAmbienceTrackManager.h"
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
@@ -274,9 +274,9 @@ void CAEAudioUtility::StaticInitialise() {
     m_sfLogLookup[1][1] = CMaths::Log10(fRatio);
   }
 
-  // PC times the audio with the performance counter
-  if (!QueryPerformanceFrequency(&Frequency))
-    GetLastError();
+  // PC times the audio with the performance counter (it asked for the error
+  // too, and dropped it)
+  Frequency = psGetPerformanceFrequency();
   StartTimeInMilliseconds = 0;
   StartTimeInMilliseconds = GetCurrentTimeInMilliseconds();
 }
@@ -474,9 +474,9 @@ Bool8 CAudioEngine::Initialise() {
   if (!hFile)
     return false;
 
-  BytesRead =
-      CFileMgr::Read(hFile, (char *)CAEAudioEntity::m_pAudioEventVolumes,
-                     AUDIO_EVENT_VOLUMES_SIZE);
+  BytesRead = CFileMgr::Read(
+      hFile, reinterpret_cast<char *>(CAEAudioEntity::m_pAudioEventVolumes),
+      AUDIO_EVENT_VOLUMES_SIZE);
   if (BytesRead != AUDIO_EVENT_VOLUMES_SIZE) {
     CFileMgr::CloseFile(hFile);
     return false;

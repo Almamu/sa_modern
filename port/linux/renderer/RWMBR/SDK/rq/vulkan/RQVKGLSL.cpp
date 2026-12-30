@@ -3,12 +3,12 @@
 // same feature flags, and the post effects' fixed ones) as Vulkan GLSL 4.50:
 // the uniforms of both stages become one std140 block (binding 0, which the
 // draw pushes from the frame's ring), the samplers the texture units' bindings
-// (Diffuse unit 0, EnvMap unit 1, as ES2Shader::InitializeAfterCompile sets
-// them), the attributes the VAT_ locations (ES2Shader::Build's
-// glBindAttribLocation), the varyings matched by name, and gl_Position's depth
-// GL's -w..w mapped to Vulkan's 0..w. Moved out of RQVKShader.cpp for #4724:
-// tools/vkspirv.py's host program compiles this file too, so the SPIR-V the
-// Windows exe carries is of the same sources.
+// (Diffuse unit 0, EnvMap unit 1, ShadowMap unit 2, as
+// ES2Shader::InitializeAfterCompile sets them), the attributes the VAT_
+// locations (ES2Shader::Build's glBindAttribLocation), the varyings matched by
+// name, and gl_Position's depth GL's -w..w mapped to Vulkan's 0..w. Moved out
+// of RQVKShader.cpp for #4724: tools/vkspirv.py's host program compiles this
+// file too, so the SPIR-V the Windows exe carries is of the same sources.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +111,13 @@ Parsed Parse(const char *source) {
       end = header.size();
     std::string statement = Trim(StripPrecision(header.substr(at, end - at)));
     at = end + 1;
+    // #6025: GLSL ES's extension directives (the shadow map receiver's
+    // GL_OES_standard_derivatives, built into Vulkan GLSL) are dropped
+    while (statement.compare(0, 10, "#extension") == 0) {
+      size_t line = statement.find('\n');
+      statement = line == std::string::npos ? std::string()
+                                            : Trim(statement.substr(line + 1));
+    }
     if (statement.empty() || statement.compare(0, 9, "precision") == 0)
       continue;
     std::vector<std::string> tokens;
@@ -169,7 +176,10 @@ void Std140(const std::string &type, unsigned arraySize, unsigned &align,
   }
 }
 
-int SamplerSlot(const std::string &name) { return name == "EnvMap" ? 1 : 0; }
+// #6025: the shadow map (SHADERFLAG_SHADOWMAP) on unit 2
+int SamplerSlot(const std::string &name) {
+  return name == "EnvMap" ? 1 : name == "ShadowMap" ? 2 : 0;
+}
 
 } // namespace
 
@@ -365,6 +375,45 @@ extern const char presentSmoothFxaaPixel[] =
     "{\n"
     "    color = vec4(PortSmoothOutput(Fxaa(uv, 1.0 / "
     "vec2(textureSize(scene, 0))), gl_FragCoord.xy), 1.0);\n"
+    "}\n";
+
+// the Direct3D backends' own draws (#6018, RQVKGLSL.h)
+extern const char clearVertex[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform ClearBlock { vec4 color; vec4 depth; "
+    "} block;\n"
+    "void main()\n"
+    "{\n"
+    "    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);\n"
+    "    gl_Position = vec4(p * 2.0 - 1.0, block.depth.x, 1.0);\n"
+    "}\n";
+extern const char clearPixel[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform ClearBlock { vec4 color; vec4 depth; "
+    "} block;\n"
+    "layout(location = 0) out vec4 color;\n"
+    "void main()\n"
+    "{\n"
+    "    color = block.color;\n"
+    "}\n";
+extern const char copyVertex[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 0) uniform CopyBlock { vec4 position[4]; vec4 "
+    "uv[4]; } block;\n"
+    "layout(location = 0) out vec2 uv;\n"
+    "void main()\n"
+    "{\n"
+    "    gl_Position = block.position[gl_VertexIndex];\n"
+    "    uv = block.uv[gl_VertexIndex].xy;\n"
+    "}\n";
+extern const char copyPixel[] =
+    "#version 450\n"
+    "layout(set = 0, binding = 1) uniform sampler2D scene;\n"
+    "layout(location = 0) in vec2 uv;\n"
+    "layout(location = 0) out vec4 color;\n"
+    "void main()\n"
+    "{\n"
+    "    color = texture(scene, uv);\n"
     "}\n";
 
 // Render Scale's filter (#5816, ../../../../glue/scale_glsl.h): the scene back

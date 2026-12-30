@@ -45,15 +45,12 @@
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/QuadBike.h"
 #include "../Vehicles/Trailer.h"
+#include "../skeleton/platform.h" // psWindowIsForeground
 #include "CheatKeys.h"
+#include "carctrl.h"
 #include "pickups.h"
 #include "script.h"
 #include <string.h>
-#ifdef _WIN32
-#include "../skeleton/skeleton.h"
-#include "../win/win.h" // PSGLOBAL: the game's window
-#include <windows.h>    // GetForegroundWindow
-#endif
 
 // Fix from SilentPatch (MIT, by Silent): the weapon cheats give the knife, the
 // chainsaw, the katana and the parachute 1 round, as they give the knuckles and
@@ -569,13 +566,11 @@ void CCheat::DoPadCheats() {
   // the menu isn't a press here
   bool takePresses = CTimer::m_FrameCounter == padCheatsFrame + 1;
   padCheatsFrame = CTimer::m_FrameCounter;
-#ifdef _WIN32
   // the Windows exes' SDL has no window of its own, so it reads the pads in the
   // background too: as PC's DISCL_FOREGROUND pads (dinput_pads.cpp), nothing is
   // taken while the game's window isn't the foreground one
-  if (GetForegroundWindow() != (HWND)PSGLOBAL(hWnd))
+  if (!psWindowIsForeground())
     takePresses = false;
-#endif
   for (int32 pad = 0; pad < MAX_CHEAT_PADS; pad++) {
     PortPadState state;
     bool isPad = PortPadFamily(pad) != PORT_PAD_FAMILY_NONE &&
@@ -869,10 +864,10 @@ void CCheat::HealthCheat() {
     if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_CAR ||
         FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-        ((CAutomobile *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+        AsAutomobile(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
         FindPlayerVehicle()->Fix();
       } else {
-        ((CBike *)FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+        AsBike(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
         FindPlayerVehicle()->Fix();
       }
     }
@@ -993,7 +988,19 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
     return nullptr;
   }
 
-  if (CPools::GetVehiclePool().GetNoOfUsedSpaces() > CHEAT_MAX_VEHICLES) {
+  // Port fix (#6090, #5824's Car Spawn Distance): PC gave up when the vehicle
+  // pool held more than CHEAT_MAX_VEHICLES (50 of its 110), a limit its own
+  // traffic and parked cars stayed under. With the setting above 1 they come
+  // from a wider ring around the player, up to 70 random cars and parked ones
+  // to 80 in the pool (CARGEN_SPAWN_MIN_FREE_SLOTS), so a player standing in a
+  // town often has more than 50 around and every vehicle cheat said "cheat
+  // activated" and made nothing. There the cheat only keeps the free slots
+  // RemoveCarsIfThePoolGetsFull keeps (CAR_POOL_MIN_FREE_SLOTS); at 1 it's PC's
+  int32 MostVehicles =
+      CCarCtrl::GetCarSpawnDistanceSetting() > 1.0f
+          ? CPools::GetVehiclePool().GetSize() - CAR_POOL_MIN_FREE_SLOTS
+          : CHEAT_MAX_VEHICLES;
+  if (CPools::GetVehiclePool().GetNoOfUsedSpaces() > MostVehicles) {
     return nullptr;
   }
 
@@ -1007,7 +1014,7 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       CStreaming::SetModelTxdIsDeletable(modelId);
     }
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(modelId))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(modelId))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_MONSTERTRUCK:
       pNewVehicle = new CMonsterTruck(modelId, RANDOM_VEHICLE);
@@ -1023,11 +1030,11 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       break;
     case VEHICLE_TYPE_BIKE:
       pNewVehicle = new CBike(modelId, RANDOM_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_BMX:
       pNewVehicle = new CBmx(modelId, RANDOM_VEHICLE);
-      ((CBmx *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBmx *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_TRAILER:
       pNewVehicle = new CTrailer(modelId, RANDOM_VEHICLE);
@@ -1060,9 +1067,9 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
       CTheScripts::ClearSpaceForMissionEntity(vecSpawnPos, pNewVehicle);
 
       if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-        ((CBike *)pNewVehicle)->PlaceOnRoadProperly();
+        AsBike(pNewVehicle)->PlaceOnRoadProperly();
       } else if (pNewVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT) {
-        ((CAutomobile *)pNewVehicle)->PlaceOnRoadProperly();
+        static_cast<CAutomobile *>(pNewVehicle)->PlaceOnRoadProperly();
       }
     }
   }

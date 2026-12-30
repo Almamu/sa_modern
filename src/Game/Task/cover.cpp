@@ -76,7 +76,7 @@ void CCover::Update() {
       if (m_aPoints[C].m_pEntity == nullptr) {
         m_aPoints[C].m_Type = COVTYPE_NONE;
         m_NumPoints--;
-      } else if (((CPhysical *)m_aPoints[C].m_pEntity)
+      } else if (static_cast<CPhysical *>(m_aPoints[C].m_pEntity)
                      ->GetMoveSpeed()
                      .Magnitude() > COVER_VEHICLE_MOVING_SPEED) {
         m_aPoints[C].m_Type = COVTYPE_NONE;
@@ -149,13 +149,14 @@ void CCover::Update() {
     CPtrNode *pNode = m_ListOfProcessedBuildings.GetHeadPtr();
     while (pNode) {
       CPtrNode *pNextNode = pNode->GetNextPtr();
-      CEntity *pBuilding = (CEntity *)pNode->GetPtr();
+      CEntity *pBuilding = pNode->GetEntity();
 
       if (!ShouldThisBuildingHaveItsCoverPointsCreated(
-              (CBuilding *)pBuilding)) {
+              static_cast<CBuilding *>(pBuilding))) {
         RemoveCoverPointsForThisEntity(pBuilding);
-        ((CPtrNodeDoubleLink *)pNode)->Remove(m_ListOfProcessedBuildings);
-        delete (CPtrNodeDoubleLink *)pNode;
+        static_cast<CPtrNodeDoubleLink *>(pNode)->Remove(
+            m_ListOfProcessedBuildings);
+        delete static_cast<CPtrNodeDoubleLink *>(pNode);
       }
       pNode = pNextNode;
     }
@@ -183,13 +184,14 @@ void CCover::Update() {
           CPtrNode *pNode = List.GetHeadPtr();
 
           while (pNode) {
-            CEntity *pEntity = (CEntity *)pNode->GetPtr();
+            CEntity *pEntity = pNode->GetEntity();
             if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
               pEntity->SetScanCode(CWorld::GetCurrentScanCode());
               if (ShouldThisBuildingHaveItsCoverPointsCreated(
-                      (CBuilding *)pEntity)) {
+                      static_cast<CBuilding *>(pEntity))) {
                 if (!m_ListOfProcessedBuildings.IsMemberOfList(pEntity)) {
-                  FindCoverPointsForThisBuilding((CBuilding *)pEntity);
+                  FindCoverPointsForThisBuilding(
+                      static_cast<CBuilding *>(pEntity));
                   CPtrNodeDoubleLink *pNewNode =
                       new CPtrNodeDoubleLink(pEntity);
                   pNewNode->Add(m_ListOfProcessedBuildings);
@@ -496,7 +498,7 @@ bool CCover::FindCoordinatesCoverPoint(CCoverPoint *pCoverPoint, CPed *pPed,
   if (bOK) {
     switch (pCoverPoint->m_Type) {
     case COVTYPE_OBJECT: {
-      CObject *pObj = (CObject *)pCoverPoint->m_pEntity;
+      CObject *pObj = static_cast<CObject *>(pCoverPoint->m_pEntity);
       if (pObj) {
         float Radius = COVER_OBJECT_MARGIN +
                        MAX(CModelInfo::GetColModel(pObj->GetModelIndex())
@@ -514,7 +516,7 @@ bool CCover::FindCoordinatesCoverPoint(CCoverPoint *pCoverPoint, CPed *pPed,
       return false;
     }
     case COVTYPE_VEHICLE: {
-      CVehicle *pVeh = (CVehicle *)pCoverPoint->m_pEntity;
+      CVehicle *pVeh = static_cast<CVehicle *>(pCoverPoint->m_pEntity);
       if (pVeh) {
         CPointList Points;
         CFormation::FindCoverPointsBehindBox(
@@ -613,7 +615,7 @@ void CCoverPoint::ReserveCoverPointForPed(CPed *pPed) {
       return;
     if (m_pPedsUsingThisCover[C] == nullptr) {
       m_pPedsUsingThisCover[C] = pPed;
-      REGREF(pPed, (CEntity **)&m_pPedsUsingThisCover[C]);
+      REGREF(pPed, &m_pPedsUsingThisCover[C]);
       return;
     }
   }
@@ -622,7 +624,7 @@ void CCoverPoint::ReserveCoverPointForPed(CPed *pPed) {
 void CCoverPoint::ReleaseCoverPointForPed(CPed *pPed) {
   for (Int32 C = 0; C < 2; C++) {
     if (m_pPedsUsingThisCover[C] == pPed) {
-      TIDYREF(m_pPedsUsingThisCover[C], (CEntity **)&m_pPedsUsingThisCover[C]);
+      TIDYREF(m_pPedsUsingThisCover[C], &m_pPedsUsingThisCover[C]);
       m_pPedsUsingThisCover[C] = nullptr;
     }
   }

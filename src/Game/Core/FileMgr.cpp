@@ -1,12 +1,13 @@
 #include "FileMgr.h"
 #include "PS2Disc.h"
-#include <direct.h>
 #include <rwcore.h>
 #include <stdio.h>
 #include <string.h>
 
 // InitUserDirectories, the PC's own, which isn't on Android
+#include "../skeleton/platform.h" // psFolderGetCurrent, psFolderSetCurrent
 #include "../win/osw.h"
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 
 // The ports' handles (#4849): the FILE pointer shifted right a bit. The
 // original's callers test a handle for failure with `<= 0` (LoadDecisionMaker,
@@ -18,7 +19,8 @@
 // into a car. A FILE is at least 4-byte aligned, so the shift loses nothing,
 // and any pointer becomes a positive number (NULL stays 0)
 #define FILE_HANDLE(fp) ((s_native)((u_native)(fp) >> 1))
-#define HANDLE_FILE(id) ((FILE *)((u_native)(id) << 1))
+#define HANDLE_FILE(id)                                                        \
+  (reinterpret_cast<FILE *>(static_cast<u_native>(id) << 1))
 
 // Android defines ms_dualLayer and ms_layerStart after the two names: the .bss
 // has them after the names, which with the precompiled header means defined
@@ -43,7 +45,7 @@ static void CopyDirName(char *pDest, const char *pName) {
 }
 
 void CFileMgr::Initialise() {
-  if (!getcwd(ms_rootDirName, FILEMGR_DIR_NAME_SIZE))
+  if (!psFolderGetCurrent(ms_rootDirName, FILEMGR_DIR_NAME_SIZE))
     ms_rootDirName[0] = '\0';
   AppendDirName(ms_rootDirName, "\\");
 }
@@ -60,7 +62,7 @@ void CFileMgr::ChangeDir(const char *pDirName) {
       AppendDirName(ms_dirName, "\\");
   }
 
-  chdir(ms_dirName);
+  psFolderSetCurrent(ms_dirName);
 }
 
 void CFileMgr::SetDir(const char *pDirName) {
@@ -71,7 +73,7 @@ void CFileMgr::SetDir(const char *pDirName) {
       AppendDirName(ms_dirName, "\\");
   }
 
-  chdir(ms_dirName);
+  psFolderSetCurrent(ms_dirName);
 }
 
 // (fix) PC didn't say whether the chdir worked. When the user's folder is
@@ -87,7 +89,7 @@ void CFileMgr::SetDir(const char *pDirName) {
 // nothing; the folder is still current when it's true
 bool CFileMgr::SetDirMyDocuments() {
   CopyDirName(ms_dirName, InitUserDirectories());
-  return chdir(ms_dirName) == 0;
+  return psFolderSetCurrent(ms_dirName);
 }
 
 int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
@@ -111,6 +113,14 @@ int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
 }
 
 s_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString) {
+  // not PC's: a loose file a resource pack has by name opens the pack's
+  // (gtasamf, spec 008; its retail hook: the game's fopen, which this calls,
+  // before)
+  char packPath[1024];
+  if (gtasamf_embed_open_path(pFilename, pReadString, packPath,
+                              sizeof(packPath)))
+    return FILE_HANDLE(fopen(packPath, pReadString));
+
   // #5949: a file of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
   return FILE_HANDLE(

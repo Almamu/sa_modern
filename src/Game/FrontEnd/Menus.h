@@ -56,9 +56,10 @@ enum {
   // not PC's: the PlayStation 2 menu style's Controller page (#5680; the PS2's
   // screen 24, FEH_CON), which PC's table leaves empty
   SCR_PS2_CONTROLS,
-  // not PC's: Display's pages (#5683; the user's layout, 2026-12-14). Display
-  // (SCR_DISPLAY) leads to Screen, Graphics (PC's Advanced screen,
-  // SCR_DISPLAY_ADVANCED), Interface and Other, each with its own Restore
+  // not PC's: Display's pages (#5683; the user's layout, 2026-12-14; #6026's,
+  // 2026-12-29). Display (SCR_DISPLAY) leads to Screen, Graphics (PC's
+  // Advanced screen, SCR_DISPLAY_ADVANCED), View Distance, Visual Style,
+  // Interface, HUD and Other; Interface, HUD and Other have their own Restore
   // Defaults (Screen's is PC's SCR_DEFAULT_DISPLAY)
   SCR_DISPLAY_SCREEN,
   SCR_DISPLAY_INTERFACE,
@@ -74,10 +75,14 @@ enum {
   // size, colour and background), and its Restore Defaults
   SCR_DISPLAY_SUBTITLES,
   SCR_DEFAULT_SUBTITLES,
-  // not PC's: Display > Graphics' Draw Distance page (#5824; the user's layout,
-  // 2026-12-23): PC's Draw Distance slider (Graphics' row before), Car Spawn
-  // Distance and Pedestrian Spawn Distance. No Restore Defaults, as Graphics
+  // not PC's: Display's View Distance page (#5824's Draw Distance page under
+  // Graphics; on Display since #6026): PC's Draw Distance slider, Draw Into
+  // Fog, Grass Distance, Car Spawn Distance and Pedestrian Spawn Distance. No
+  // Restore Defaults, as Graphics
   SCR_DISPLAY_DRAW_DISTANCE,
+  // not PC's: Display's Visual Style page (#6026): the look's choices, which
+  // no graphics preset sets (PS2 Visuals, Vector Map and Icons)
+  SCR_DISPLAY_LOOK,
   NUM_MENU_SCREENS, // real name unknown: the tables' size
 };
 
@@ -244,11 +249,33 @@ enum {
   // Display > Graphics' Vector Map and Icons row, On or Off (sa.ini's
   // VectorArt, GetVectorArt; #5977), not PC's
   MENUOPT_ONOFF_VECTOR_ART,
+  // Display > Graphics' Shadow Quality row, Disabled, Low or Medium (Original)
+  // (sa.ini's ShadowQuality, GetShadowQuality; #6025), not PC's
+  MENUOPT_SHADOW_QUALITY,
   // Controller Setup's Player row, 1 or 2, whose settings the page shows
   // (CPlayerPads::ShowInMenu; #5954), and Joypad Settings' Stick Sensitivity,
   // 50% to 200% (CPlayerPads; #5954), not PC's
   MENUOPT_PLAYER_SELECT,
   MENUOPT_STICK_SENSITIVITY,
+  // Display > Graphics' rows for Visual FX Quality's split settings (#6026,
+  // GraphicsQuality.h), and Display > Screen's Renderer row (the renderer for
+  // the next start, as the start-up window chooses it), not PC's
+  MENUOPT_PARTICLE_QUALITY,
+  MENUOPT_VEGETATION_QUALITY,
+  MENUOPT_REFLECTION_QUALITY,
+  MENUOPT_CLOUD_QUALITY,
+  MENUOPT_TEXTURE_FILTERING,
+  MENUOPT_RENDERER,
+  // Display > Graphics' Graphics Preset row (#6026, Frontend_PC.cpp's
+  // GraphicsPresets), not PC's
+  MENUOPT_GRAPHICS_PRESET,
+  // Display > View Distance's Streaming Memory row, Auto, 512 MB, 1 GB, 2 GB or
+  // 4 GB (sa.ini's StreamingMemory, CStreaming::GetMemoryChoice; #6066), not
+  // PC's
+  MENUOPT_STREAMING_MEMORY,
+  // Display > Other's Performance Overlay row, Off, Simple or Detailed
+  // (sa.ini's PerfOverlay, CPerfOverlay; #6075), not PC's
+  MENUOPT_PERF_OVERLAY,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

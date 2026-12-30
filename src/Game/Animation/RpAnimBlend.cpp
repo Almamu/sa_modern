@@ -6,23 +6,6 @@
 
 #define rwID_ANIMBLENDPLUGIN 0x253f2fb
 
-// RtAnimInterpolatorInfo as this build has it: the RW36 header has
-// animKeyFrameSize commented out
-struct AnimBlendInterpolatorInfo {
-  RwInt32 typeID;
-  RwInt32 interpKeyFrameSize;
-  RwInt32 animKeyFrameSize;
-  RtAnimKeyFrameApplyCallBack keyFrameApplyCB;
-  RtAnimKeyFrameBlendCallBack keyFrameBlendCB;
-  RtAnimKeyFrameInterpolateCallBack keyFrameInterpolateCB;
-  RtAnimKeyFrameAddCallBack keyFrameAddCB;
-  RtAnimKeyFrameMulRecipCallBack keyFrameMulRecipCB;
-  RtAnimKeyFrameStreamReadCallBack keyFrameStreamReadCB;
-  RtAnimKeyFrameStreamWriteCallBack keyFrameStreamWriteCB;
-  RtAnimKeyFrameStreamGetSizeCallBack keyFrameStreamGetSizeCB;
-  RwInt32 customDataSize;
-};
-
 RwInt32 ClumpOffset;
 
 const char *RpAnimBlendFrameGetName(RwFrame *pFrame) {
@@ -38,7 +21,7 @@ static void *AnimBlendClumpDestroy(void *object, RwInt32 offset, RwInt32 size) {
   CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(object);
 
   if (pAnimBlendClump) {
-    RpAnimBlendClumpRemoveAllAssociations((RpClump *)object);
+    RpAnimBlendClumpRemoveAllAssociations(static_cast<RpClump *>(object));
     delete pAnimBlendClump;
     RPANIMBLENDCLUMPDATAPTR(object) = nullptr;
   }
@@ -61,8 +44,9 @@ static void *AnimBlendClumpCopy(void *dst, const void *src, RwInt32 offset,
 }
 
 void RtAnimBlendKeyFrameApply(void *result, void *voidIFrame) {
-  RpHAnimBlendInterpFrame *iFrame = (RpHAnimBlendInterpFrame *)voidIFrame;
-  RwMatrix *pMatrix = (RwMatrix *)result;
+  RpHAnimBlendInterpFrame *iFrame =
+      static_cast<RpHAnimBlendInterpFrame *>(voidIFrame);
+  RwMatrix *pMatrix = static_cast<RwMatrix *>(result);
 
   RtQuatUnitConvertToMatrix(&iFrame->q, pMatrix);
 
@@ -74,7 +58,8 @@ void RtAnimBlendKeyFrameApply(void *result, void *voidIFrame) {
 void RpAnimBlendKeyFrameInterpolate(void *pVoidOut, void *pVoidIn1,
                                     void *pVoidIn2, RwReal time,
                                     void *customData) {
-  RpHAnimBlendInterpFrame *pOut = (RpHAnimBlendInterpFrame *)pVoidOut;
+  RpHAnimBlendInterpFrame *pOut =
+      static_cast<RpHAnimBlendInterpFrame *>(pVoidOut);
 
   pOut->q.real = 1.0f;
   pOut->q.imag.x = 0.0f;
@@ -93,7 +78,7 @@ RwBool RpAnimBlendPluginAttach() {
   if (ClumpOffset < 0)
     return FALSE;
 
-  AnimBlendInterpolatorInfo interpInfo;
+  RtAnimInterpolatorInfo interpInfo;
 
   interpInfo.typeID = rwID_ANIMBLENDPLUGIN;
   interpInfo.interpKeyFrameSize = sizeof(RpHAnimBlendInterpFrame);
@@ -108,7 +93,7 @@ RwBool RpAnimBlendPluginAttach() {
   interpInfo.keyFrameStreamGetSizeCB = RpHAnimKeyFrameStreamGetSize;
   interpInfo.customDataSize = 0;
 
-  RtAnimRegisterInterpolationScheme((RtAnimInterpolatorInfo *)&interpInfo);
+  RtAnimRegisterInterpolationScheme(&interpInfo);
 
   return TRUE;
 }

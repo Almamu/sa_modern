@@ -2,6 +2,8 @@
 // m_aDirtMaterials on.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include <rpworld.h>
 #include <rwcore.h>
 #include <string.h>
@@ -10,6 +12,8 @@
 #include "../Maths/Vector.h"
 #include "../Templates/Pool.h"
 #include "ClumpModelInfo.h"
+
+#include <vector>
 
 // The DWARF's anonymous enum (VehicleModelInfo.h:98), as Android's
 // VehicleModelInfo.h has it
@@ -171,6 +175,8 @@ enum VehiclePartPosn {
 #define NUM_VEHICLE_REMAPS 4 // real name unknown: m_remaps
 #define NUM_WHEEL_UPGRADE_CLASSES                                              \
   4 // real name unknown: ms_numWheelUpgrades and ms_upgradeWheels' rows
+// #6064: ms_upgradeWheels' columns and CLinkedUpgradeList's pairs at first
+// (PC's whole tables), longer as carmods.dat needs: PC wrote past them
 #define MAX_WHEEL_UPGRADES 15  // real name unknown: ms_upgradeWheels' columns
 #define MAX_LINKED_UPGRADES 30 // real name unknown: CLinkedUpgradeList's pairs
 #define VEHICLE_GAME_NAME_LENGTH                                               \
@@ -259,7 +265,8 @@ public:
     ~CVehicleStructure();
     static void *operator new(size_t nSize) { return m_pInfoPool->New(); }
     static void operator delete(void *pVoid) {
-      m_pInfoPool->Delete((CVehicleModelInfo::CVehicleStructure *)pVoid);
+      m_pInfoPool->Delete(
+          static_cast<CVehicleModelInfo::CVehicleStructure *>(pVoid));
     }
   };
 
@@ -292,7 +299,7 @@ private:
   static RwTexture *ms_pLightsTexture;
   static RwTexture *ms_pLightsOnTexture;
   static int16 ms_numWheelUpgrades[NUM_WHEEL_UPGRADE_CLASSES];
-  static int16 ms_upgradeWheels[NUM_WHEEL_UPGRADE_CLASSES][MAX_WHEEL_UPGRADES];
+  static std::vector<int16> ms_upgradeWheels[NUM_WHEEL_UPGRADE_CLASSES];
   static uint8 ms_currentCol[NUM_VEHICLE_COLOUR_SLOTS];
   static RwTexture *ms_pRemapTexture;
   static int8 ms_compsUsed[2];
@@ -314,10 +321,13 @@ private:
 public:
   class CLinkedUpgradeList {
   public:
-    int16 m_model1[MAX_LINKED_UPGRADES];
-    int16 m_model2[MAX_LINKED_UPGRADES];
+    std::vector<int16> m_model1; // #6064: MAX_LINKED_UPGRADES at first
+    std::vector<int16> m_model2;
     int32 m_number;
-    CLinkedUpgradeList() { m_number = 0; }
+    CLinkedUpgradeList()
+        : m_model1(MAX_LINKED_UPGRADES), m_model2(MAX_LINKED_UPGRADES) {
+      m_number = 0;
+    }
     void AddUpgradeLink(int16 m1, int16 m2);
     int16 FindOtherUpgrade(int16 modelId) const;
   };
@@ -542,3 +552,13 @@ public:
   static RpMaterial *SetEnvMapCoeffCB(RpMaterial *pMaterial, void *pData);
   static RwTexture *FindTextureCB(const char *pTexname);
 };
+
+// The model info as the vehicle's its type says it is (#6074), for the cast of
+// a vehicle model's info (CModelInfo::GetModelInfo of a vehicle's model index,
+// or after a test of GetModelType() == MI_TYPE_VEHICLE): a debug build tests it
+// again (Core/TypeCheck.h). real name unknown: named for what it returns, as
+// the As...Ptr virtuals (was a (CVehicleModelInfo *) cast at each use)
+inline CVehicleModelInfo *AsVehicleModelInfo(CBaseModelInfo *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetModelType() == MI_TYPE_VEHICLE);
+  return static_cast<CVehicleModelInfo *>(p);
+}

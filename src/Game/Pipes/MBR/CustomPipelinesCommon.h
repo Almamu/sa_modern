@@ -23,21 +23,23 @@
 #define ENVMAP_SHININESS_SCALE 254.0f // real name unknown
 
 inline uint32 CARFX_GET_PASS_CFG(RpMaterial *pMAT) {
-  const uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
+  const uint32 passMask =
+      *reinterpret_cast<uint32 *>(&pMAT->surfaceProps.specular);
   return passMask;
 }
 
 inline void CARFX_SET_PASS_CFG(RpMaterial *pMAT, uint32 passMask) {
-  *(uint32 *)&pMAT->surfaceProps.specular = passMask;
+  *reinterpret_cast<uint32 *>(&pMAT->surfaceProps.specular) = passMask;
 }
 
 inline uint32 CBMATFX_GET_PASS_CFG(RpMaterial *pMAT) {
-  const uint32 passMask = *(uint32 *)&pMAT->surfaceProps.specular;
+  const uint32 passMask =
+      *reinterpret_cast<uint32 *>(&pMAT->surfaceProps.specular);
   return passMask;
 }
 
 inline void CBMATFX_SET_PASS_CFG(RpMaterial *pMAT, uint32 passMask) {
-  *(uint32 *)&pMAT->surfaceProps.specular = passMask;
+  *reinterpret_cast<uint32 *>(&pMAT->surfaceProps.specular) = passMask;
 }
 
 // 0x5DA790 and 0x5DAAC0 (CustomPipelinesCommon.cpp)
@@ -71,4 +73,7 @@ void D3D9DrawShinePassesPS2(RxD3D9ResEntryHeader *resEntryHeader,
 RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
                              RxD3D9InstanceData *instancedData,
                              RpAtomic *atomic, RwUInt32 flags);
+// after a render callback's meshes, any of them drawn by D3D9RenderBuildingPS2:
+// the fixed function's NULL vertex shader back, which that leaves bound
+void D3D9EndBuildingPS2();
 void D3D9DestroyBuildingPS2();

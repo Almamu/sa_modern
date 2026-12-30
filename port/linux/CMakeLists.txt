@@ -581,8 +581,14 @@ else()
   message(STATUS "Linux port: movies null")
 endif()
 
+# the machine's memory for the streaming budget (#6066, skeleton/platform.h's psGetMemoryInfo), one unit per OS
+if(APPLE)
+  set(MEMORY_SOURCE platform/memory_macos.cpp)
+else()
+  set(MEMORY_SOURCE platform/memory_linux.cpp)
+endif()
 # the ones that read the game's headers get its flags (the precompiled header's text, /J)
-set(PLATFORM_GAME_SOURCES platform/osw_linux.cpp platform/cdstream_linux.cpp platform/aliases.cpp ${WINDOW_SOURCE}
+set(PLATFORM_GAME_SOURCES platform/osw_linux.cpp ${MEMORY_SOURCE} platform/cdstream_linux.cpp platform/aliases.cpp ${WINDOW_SOURCE}
     ${RENDER_SOURCE} platform/discord_presence.cpp)
 set(PLATFORM_SOURCES platform/win32.cpp platform/crt.c platform/paths.cpp platform/settings.cpp platform/dinput_port.cpp
     platform/dinput_pads.cpp platform/diagnostics.cpp platform/hang_watchdog.cpp platform/crash_report.cpp
@@ -694,8 +700,11 @@ message(STATUS "gtasamf: ${GTASAMF_REVISION} (thirdparty/gtasamf), embedded")
 set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY COMPILE_DEFINITIONS
              GTASA_VERSION="${GTASA_PORT_BUILD_ID}" GTASA_REVISION="${GTASA_REVISION}")
 set_property(SOURCE platform/osw_linux.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${ROOT}/thirdparty/gtasamf/include)
+set_property(SOURCE platform/cdstream_linux.cpp APPEND PROPERTY INCLUDE_DIRECTORIES ${ROOT}/thirdparty/gtasamf/include) # resource packs (spec 008)
 # its UI (spec 005): the game's menu and pads call it (Core/Main.cpp, Core/Pad.cpp, Core/GtasamfUi.cpp)
 target_include_directories(gtasa_game PRIVATE ${ROOT}/thirdparty/gtasamf/include)
+# RwStreamOpen calls gtasamf for resource packs (spec 008)
+target_include_directories(gtasa_renderware PRIVATE ${ROOT}/thirdparty/gtasamf/include)
 # dl: diagnostics.cpp opens the GL, EGL and Vulkan libraries it reports on (#4745); rq/vulkan opens shaderc and the
 # movies and user tracks open FFmpeg (#5663)
 target_link_libraries(gta_sa PRIVATE gtasa_port_flags gtasa_glad pthread m ${CMAKE_DL_LIBS})
@@ -789,6 +798,13 @@ add_executable(user_settings_test tests/user_settings.cpp ${ROOT}/src/Game/Core/
 target_link_libraries(user_settings_test PRIVATE gtasa_port_flags)
 add_test(NAME user_settings COMMAND user_settings_test)
 
+# The streaming memory budget's sizes (#6066): sa.ini's choices, Auto's start, growth and give-back on made-up machines
+add_executable(streaming_budget_test tests/streaming_budget.cpp ${ROOT}/src/Game/Renderer/StreamingBudget.cpp
+               ${MEMORY_SOURCE})
+target_link_libraries(streaming_budget_test PRIVATE gtasa_port_flags)
+target_include_directories(streaming_budget_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
+add_test(NAME streaming_budget COMMAND streaming_budget_test)
+
 # The PS2's native rasters (#5949): skyrasdecode.c as it is, each case a raster stored with the PS2's own twiddles and
 # palette order, decoded back to its image; with GTASA_PS2_DISC (a disc folder) and TXD names, the disc's are decoded too
 add_executable(ps2_texture_test tests/ps2_texture.cpp ${ROOT}/src/RenderWare/driver/sky2/skyrasdecode.c)
@@ -809,6 +825,34 @@ add_executable(timer_helpers_test tests/timer_helpers.cpp)
 target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
+
+# CPool's two ranges (#6062, docs/saves.md): PC's New slot for slot with no saved range, the slots above it first for
+# New and only within it for NewInSavedRange, and GetAt's bound
+add_executable(pool_ranges_test tests/pool_ranges.cpp)
+target_link_libraries(pool_ranges_test PRIVATE gtasa_port_flags)
+target_include_directories(pool_ranges_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME pool_ranges COMMAND pool_ranges_test)
+
+# CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
+# links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
+add_executable(link_list_test tests/link_list.cpp)
+target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
+target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME link_list COMMAND link_list_test)
+
+# The effects' memory pool's chunks (#6063): fxMem.cpp as it is, the allocator and the log stood in for; a request that
+# doesn't fit gets a new chunk, nothing given out moves, the counts take in every chunk and Reset frees the added ones
+add_executable(fx_mem_test tests/fx_mem.cpp ${ROOT}/src/Game/Effects/fxMem.cpp)
+target_link_libraries(fx_mem_test PRIVATE gtasa_port_flags)
+target_include_directories(fx_mem_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
+add_test(NAME fx_mem COMMAND fx_mem_test)
+
+# CStore's blocks (#6064): a store takes every item past its size in blocks, each item where it was given out, found
+# by its number and its number by it
+add_executable(store_test tests/store.cpp)
+target_link_libraries(store_test PRIVATE gtasa_port_flags)
+target_include_directories(store_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME store COMMAND store_test)
 
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes

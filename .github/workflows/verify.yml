@@ -155,6 +155,10 @@ jobs:
             echo "::error::code that isn't formatted: pip install clang-format==21.1.8, then python3 tools/format.py (CONTRIBUTING.md, Code style)"
             exit 1
           fi
+      # #6143: src/Game calls the operating system only through the platform layer (docs/code-style.md's "No system
+      # calls in src/Game"): no OS header or OS function outside src/Game/win/ and the allowed device units
+      - name: No system calls in src/Game
+        run: python3 tools/check-system-calls.py
 
   # static analysis (#5854, phase 4; CONTRIBUTING.md's "Code style"): the x86-64 port built with its warnings as errors
   # (GTASA_PORT_WERROR: -Wall -Wextra -Wimplicit-fallthrough, port/linux/CMakeLists.txt) by the nix shell's clang

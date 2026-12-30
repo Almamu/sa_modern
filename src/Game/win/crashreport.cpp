@@ -198,7 +198,7 @@ std::string Describe(unsigned long long address, bool exact) {
   bool named = false;
   if (symbolsReady && symFromAddr) {
     char buffer[sizeof(SYMBOL_INFO) + 512];
-    SYMBOL_INFO *symbol = (SYMBOL_INFO *)buffer;
+    SYMBOL_INFO *symbol = reinterpret_cast<SYMBOL_INFO *>(buffer);
     memset(buffer, 0, sizeof(buffer));
     symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
     symbol->MaxNameLen = 511;
@@ -399,10 +399,9 @@ void Report() {
                   : record->ExceptionInformation[0] == 8 ? "executing at the"
                                                          : "writing to the",
                   (unsigned long long)record->ExceptionInformation[1]);
-  IMAGE_NT_HEADERS *headers =
-      (IMAGE_NT_HEADERS *)((char *)GetModuleHandleA(NULL) +
-                           ((IMAGE_DOS_HEADER *)GetModuleHandleA(NULL))
-                               ->e_lfanew);
+  IMAGE_NT_HEADERS *headers = reinterpret_cast<IMAGE_NT_HEADERS *>(
+      reinterpret_cast<char *>(GetModuleHandleA(NULL)) +
+      reinterpret_cast<IMAGE_DOS_HEADER *>(GetModuleHandleA(NULL))->e_lfanew);
   time_t linked = headers->FileHeader.TimeDateStamp;
   char linkedText[32] = "?";
   struct tm *linkedTm = gmtime(&linked);
@@ -622,7 +621,8 @@ LRESULT CALLBACK NoticeButtons(int code, WPARAM wParam, LPARAM lParam) {
 // osw.cpp's: the game's registry key (HKCU\SOFTWARE\Rockstar North Ltd\GTA:San
 // Andreas)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
-LONG WriteRegistryString(const char *name, const char *value);
+int WriteRegistryString(const char *name,
+                        const char *value); // osw.h's: an int32
 
 int CrashReportsNewerThan(const char *folder, const char *shown, char *newest,
                           unsigned size) {

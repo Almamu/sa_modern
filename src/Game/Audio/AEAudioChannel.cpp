@@ -1,5 +1,6 @@
 #include "AEAudioChannel.h"
 #include "../Maths/Vector.h"
+#include "../skeleton/platform.h" // psSleep
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESmoothFadeThread.h"
@@ -173,7 +174,7 @@ void CAEAudioChannel::SetFrequencyScalingFactor(float fScalingFactor) {
 Bool8 CAEAudioChannel::Lost() {
   do {
     if (m_pDirectSoundBuffer->Restore() == DSERR_BUFFERLOST)
-      Sleep(10);
+      psSleep(10);
   } while (m_pDirectSoundBuffer->Restore() == DSERR_BUFFERLOST);
 
   return true;
@@ -203,8 +204,9 @@ Bool8 CAEAudioChannel::SetReverbAndDepth(Int8 Reverb, Int32 Depth) {
       AEAudioHardware.GetEAXState() == 1) {
     pPropertySet = nullptr;
 
-    if (m_pDirectSound3DBuffer->QueryInterface(IID_IKsPropertySet,
-                                               (void **)&pPropertySet) >= 0) {
+    if (m_pDirectSound3DBuffer->QueryInterface(
+            IID_IKsPropertySet, reinterpret_cast<void **>(&pPropertySet)) >=
+        0) {
       if (pPropertySet->Set(EAXPROPERTYID_EAX40_FXSlot0, EAXREVERB_ENVIRONMENT,
                             nullptr, 0, &aReverbEnvironments[Reverb],
                             sizeof(aReverbEnvironments[Reverb])) >= 0 &&
@@ -228,8 +230,9 @@ void CAEAudioChannel::UpdateEnvironmentWithSoundType(Bool8 bApplyEnvironment) {
       AEAudioHardware.GetEAXState() == 1) {
     pPropertySet = nullptr;
 
-    if (m_pDirectSound3DBuffer->QueryInterface(IID_IKsPropertySet,
-                                               (void **)&pPropertySet) == 0) {
+    if (m_pDirectSound3DBuffer->QueryInterface(
+            IID_IKsPropertySet, reinterpret_cast<void **>(&pPropertySet)) ==
+        0) {
       Value = EAXSOURCE_MINROOM;
       if (bApplyEnvironment)
         Value = EAXSOURCE_DEFAULTROOM;

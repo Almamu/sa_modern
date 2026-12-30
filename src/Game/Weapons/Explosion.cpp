@@ -73,6 +73,14 @@ void CExplosion::ClearAllExplosions() {
 
 void CExplosion::Shutdown() {}
 
+int32 CExplosion::GetNumActive() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_EXPLOSIONS; i++)
+    if (gaExplosion[i].m_cExplosionActive)
+      count++;
+  return count;
+}
+
 uint8 CExplosion::GetExplosionActiveCounter(UInt8 i) {
   return gaExplosion[i].m_nTriggerExplosionSfx;
 }
@@ -345,14 +353,12 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity,
   pExplosion->m_fGroundZ = 0.0f;
   pExplosion->m_DamagePercentage = 1.0f;
 
-  TIDYREF(pExplosion->m_pEntExplosionOwner,
-          (CEntity **)&pExplosion->m_pEntExplosionOwner);
+  TIDYREF(pExplosion->m_pEntExplosionOwner, &pExplosion->m_pEntExplosionOwner);
   pExplosion->m_pEntExplosionOwner = pEntExplosionOwner;
   if (pEntExplosionOwner)
     REGREF(pEntExplosionOwner, &pExplosion->m_pEntExplosionOwner);
 
-  TIDYREF(pExplosion->m_pExplodingEntity,
-          (CEntity **)&pExplosion->m_pExplodingEntity);
+  TIDYREF(pExplosion->m_pExplodingEntity, &pExplosion->m_pExplodingEntity);
   pExplosion->m_pExplodingEntity = pExplodingEntity;
   if (pExplodingEntity)
     REGREF(pExplodingEntity, &pExplosion->m_pExplodingEntity);
@@ -539,10 +545,10 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity,
                           nullptr);
 
     if (pExplosion->m_pExplodingEntity) {
-      CVehicle *pVehicle = (CVehicle *)pExplosion->m_pExplodingEntity;
-      CVehicleModelInfo *pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-              pVehicle->GetModelIndex());
+      CVehicle *pVehicle =
+          static_cast<CVehicle *>(pExplosion->m_pExplodingEntity);
+      CVehicleModelInfo *pModelInfo = AsVehicleModelInfo(
+          CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
       CVector engineOffset = pModelInfo->GetPosnOnVehicle(VEHICLE_ENGINE_POSN);
 
       FxSystem_c *fxSysPtr;
@@ -797,7 +803,7 @@ bool CExplosion::AddExplosion(CEntity *pExplodingEntity,
       }
 
       if (pEntExplosionOwner && pEntExplosionOwner->GetIsTypePed() &&
-          ((CPed *)pEntExplosionOwner)->GetPedType() == PEDTYPE_PLAYER1)
+          AsPed(pEntExplosionOwner)->GetPedType() == PEDTYPE_PLAYER1)
         CStats::IncrementStat(FIRES_STARTED, 1.0f);
     }
 

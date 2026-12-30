@@ -523,7 +523,15 @@ void Present() {
     }
     unsigned serial = frameSerial;
     dispatch_semaphore_t semaphore = framesInFlight;
+    // #6075: the performance overlay's GPU time, the frame's command buffer's
+    // own (GPUStartTime and GPUEndTime, in seconds), while it's shown
+    RQStats *stats = renderQueue ? &renderQueue->stats : nullptr;
+    const bool timed = stats && stats->Wanted();
     [cmd addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
+      if (timed && buffer.GPUEndTime > buffer.GPUStartTime)
+        stats->GpuFrame(
+            (unsigned long long)((buffer.GPUEndTime - buffer.GPUStartTime) *
+                                 1e9));
       finishedSerial.store(serial);
       dispatch_semaphore_signal(semaphore);
     }];
@@ -1095,3 +1103,21 @@ void RQ_Command_rqSwapBuffers(char *&qData) {
 void OS_ScreenSwapBuffers() { mtl::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
+
+// #6075: the GPU's memory (RQBackend.h): what the device has allocated, and
+// the working set it recommends as the total. The device's own properties:
+// nothing waits on the GPU
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total) {
+  *used = *total = 0;
+  if (!mtl::device)
+    return;
+  *used = (unsigned long long)mtl::device.currentAllocatedSize;
+  *total = (unsigned long long)mtl::device.recommendedMaxWorkingSetSize;
+}
+
+// #6075: the performance overlay's GPU mark: Metal times the frame's command
+// buffer only, not the shadow map's passes in it
+void RQ_Command_rqGpuMark(char *&qData) {
+  RQ_PopFromQueue<unsigned int>(qData);
+}

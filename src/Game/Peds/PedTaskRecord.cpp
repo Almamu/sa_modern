@@ -1,4 +1,5 @@
 #include "PedTaskRecord.h"
+#include "../Event/Events.h"
 #include "../Task/TaskBasic.h"
 #include "Ped.h"
 #include "PedGroup.h"
@@ -15,7 +16,7 @@ CPedScriptedTaskRecordData
     CPedScriptedTaskRecord::ms_scriptedTasks[MAX_NUM_SCRIPTED_TASKS];
 
 void CPedScriptedTaskRecordData::Flush() {
-  TIDYREF(m_pPed, (CEntity **)&m_pPed);
+  TIDYREF(m_pPed, &m_pPed);
 
   m_pPed = nullptr;
   m_pEvent = nullptr;
@@ -29,7 +30,7 @@ void CPedScriptedTaskRecordData::Set(CPed *pPed, const int iCommandType,
   Flush();
 
   m_pPed = pPed;
-  REGREF(m_pPed, (CEntity **)&m_pPed);
+  REGREF(m_pPed, &m_pPed);
   m_iCommandType = iCommandType;
   m_pEvent = pEvent;
   m_pTask = nullptr;
@@ -41,7 +42,7 @@ void CPedScriptedTaskRecordData::Set(CPed *pPed, const int iCommandType,
   Flush();
 
   m_pPed = pPed;
-  REGREF(m_pPed, (CEntity **)&m_pPed);
+  REGREF(m_pPed, &m_pPed);
   m_iCommandType = iCommandType;
   m_pEvent = nullptr;
   m_pTask = pTask;
@@ -53,7 +54,7 @@ void CPedScriptedTaskRecordData::SetAsAttractorScriptTask(
   Flush();
 
   m_pPed = pPed;
-  REGREF(m_pPed, (CEntity **)&m_pPed);
+  REGREF(m_pPed, &m_pPed);
   m_iCommandType = iCommandType;
   m_pEvent = nullptr;
   m_pTask = pTask;
@@ -66,7 +67,7 @@ void CPedScriptedTaskRecordData::SetAsGroupTask(CPed *pPed,
   Flush();
 
   m_pPed = pPed;
-  REGREF(m_pPed, (CEntity **)&m_pPed);
+  REGREF(m_pPed, &m_pPed);
   m_iCommandType = iCommandType;
   m_pEvent = nullptr;
   m_pTask = pTask;
@@ -151,7 +152,7 @@ void CPedScriptedTaskRecord::Process() {
     } else if (r.m_pEvent) {
       CPedIntelligence *pPedIntelligence = r.m_pPed->GetPedIntelligence();
       r.m_iStage = CPedScriptedTaskRecordData::EVENT_STAGE;
-      if (!pPedIntelligence->HasEvent((const CEvent *)r.m_pEvent))
+      if (!pPedIntelligence->HasEvent(r.m_pEvent))
         r.Flush();
     } else if (r.m_pTask) {
       if (r.m_iStage ==

@@ -27,7 +27,10 @@ enum {
 // shadows, the permanent ones (oil, blood) and the polygon bunches the static
 // shadows are cut into, with each bunch's greatest number of points. Real names
 // unknown: Android has the literals
-#define MAX_STORED_SHADOWS 48 // real name unknown
+// #6063: PC stored 48 a frame; full, StoreShadowToBeRendered leaves out the
+// rest (a ped's, a car's or a light's shadow missing that frame). Every
+// real-time shadow (MAX_NUM_REALTIME_SHADOWS) takes one too
+#define MAX_STORED_SHADOWS 512 // real name unknown
 // #5764: PC has 48 static shadows and 360 bunches. Lights' pools of light and
 // cars' headlight pools share the bunches, and a night drive through Doherty's
 // crossings needed up to 463 of them (SF downtown 330, LS downtown 176, the LV
@@ -191,6 +194,14 @@ public:
   static CStaticShadow aStaticShadows[MAX_STATIC_SHADOWS];
   static CPolyBunch *pEmptyBunchList;
   static CPermanentShadow aPermanentShadows[MAX_PERMANENT_SHADOWS];
+  // #6075: the performance overlay's: the shadows stored for the last frame's
+  // draw (RenderStoredShadows empties the list), and the static shadows,
+  // permanent shadows and poly bunches in use now
+  static int32 GetNumStoredLastFrame() { return ms_nStoredLastFrame; }
+  static UInt16 ms_nStoredLastFrame;
+  static int32 GetNumStaticShadows();
+  static int32 GetNumPermanentShadows();
+  static int32 GetNumPolyBunchesUsed();
   static void Init();
   static void Shutdown();
   static void AddPermanentShadow(UInt8 Type, RwTexture *pTexture,

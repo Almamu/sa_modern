@@ -2,11 +2,12 @@
 // Win32 directly: a reader thread and semaphores, and overlapped file reads
 // that CdStreamInit turns off when a test read fails. MemoryMgr.h before
 // windows.h, whose MoveMemory macro would rename CMemoryMgr::MoveMemory
-#include "../../Core/PS2Disc.h" // #5949
-#include "../../Core/dma.h"
-#include "../../RwStuff/MemoryMgr.h"
-#include "../../skeleton/platform.h" // psFatalErrorMessage (#5711)
-#include "CdStream.h"
+#include "../Core/PS2Disc.h" // #5949
+#include "../Core/dma.h"
+#include "../IOP/cdstream/CdStream.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../skeleton/platform.h" // psFatalErrorMessage (#5711)
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
@@ -68,7 +69,16 @@ static int lastPosnRead = 0;
 // set and the thread's clear and test can't interleave.
 static CRITICAL_SECTION cdStreamSyncLock;
 
-int32 GetGTA3ImgSize() { return GetFileSize(gImgHandleArray[0], NULL); }
+// PC measured slot 0 (an SFX pak, CdStream.h) with GetFileSize's low 32 bits
+// only, into an int32 (#5998)
+Int64 GetGTA3ImgSize(int32 image) {
+  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
+  LARGE_INTEGER size;
+  if (image < 0 || i >= MAX_CDIMAGES || gImgHandleArray[i] == NULL ||
+      !GetFileSizeEx(gImgHandleArray[i], &size))
+    return 0;
+  return size.QuadPart;
+}
 
 void CdStreamShutdown() {
   if (streamingInitialized) {
@@ -97,6 +107,14 @@ void CdStreamShutdown() {
 int CdStreamGetStatus(int cid) {
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
   int error;
+
+  // not PC's: a read gtasamf made for a resource pack (spec 008) answers for
+  // itself (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_status(cid, &packStatus))
+      return packStatus;
+  }
 
   if (streamingInitialized) {
     if (pReadInfo->loading)
@@ -128,8 +146,39 @@ int CdStreamGetLastPosn() { return lastPosnRead; }
 // `lea esi, [eax + ecx]`. The first two look like a site patched in the binary,
 // which cl can't reproduce. Wait for the channel's read to finish (the stream
 // thread posts its semaphore when sync is set) and return its error
+// Not PC's (#6066, CdStreamGetWaits): the main thread's waits in
+// CdStreamSync and CdStreamWait, and their time, counted as each one returns
+static uint64 cdStreamWaits, cdStreamWaitNanoseconds;
+
+struct CdStreamWaitCount {
+  LARGE_INTEGER start;
+  CdStreamWaitCount() { QueryPerformanceCounter(&start); }
+  ~CdStreamWaitCount() {
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    cdStreamWaits++;
+    cdStreamWaitNanoseconds += (uint64)(now.QuadPart - start.QuadPart) *
+                               1000000000ull / (uint64)frequency.QuadPart;
+  }
+};
+
+void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds) {
+  *pWaits = cdStreamWaits;
+  *pNanoseconds = cdStreamWaitNanoseconds;
+}
+
 int CdStreamSync(int cid) {
+  CdStreamWaitCount count;
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
+
+  // not PC's: a read gtasamf made for a resource pack (spec 008) answers for
+  // itself (gtasamf's retail hook: the same function, before)
+  {
+    gtasamf_i32 packStatus;
+    if (gtasamf_embed_cd_sync(cid, &packStatus))
+      return packStatus;
+  }
 
   if (streamingInitialized) {
     // Fix from SilentPatch (MIT, by Silent): the size's test and sync's set
@@ -178,6 +227,7 @@ int CdStreamSync(int cid) {
 // ms; without one, the wait polls the channel, yielding the processor, until
 // the time is up
 int CdStreamWait(int cid, unsigned int microseconds) {
+  CdStreamWaitCount count;
   static HANDLE timer;
   static bool timerTried;
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
@@ -188,6 +238,28 @@ int CdStreamWait(int cid, unsigned int microseconds) {
   if (!streamingInitialized)
     return 1; // no stream thread (only while CdStreamInit tests the drive):
               // nothing to wait on
+
+  // not PC's: a read gtasamf makes for a resource pack (spec 008) runs on its
+  // own thread; wait for it the same way, without taking its result (retail has
+  // no such wait)
+  {
+    gtasamf_i32 packBusy = gtasamf_embed_cd_busy(cid);
+    if (packBusy >= 0) {
+      LARGE_INTEGER start, now, frequency;
+      QueryPerformanceCounter(&start);
+      QueryPerformanceFrequency(&frequency);
+      while (packBusy == 1) {
+        QueryPerformanceCounter(&now);
+        if ((uint64)(now.QuadPart - start.QuadPart) * 1000000ull /
+                (uint64)frequency.QuadPart >=
+            microseconds)
+          return 0;
+        SwitchToThread();
+        packBusy = gtasamf_embed_cd_busy(cid);
+      }
+      return 1;
+    }
+  }
 
   if (!timerTried) {
     timerTried = true;
@@ -288,7 +360,7 @@ static BOOL FullRead(void *pBuffer, DWORD got, DWORD wanted) {
     return TRUE;
   if (wanted - got >= CDSTREAM_SECTOR_SIZE)
     return FALSE;
-  memset((char *)pBuffer + got, 0, wanted - got);
+  memset(static_cast<char *>(pBuffer) + got, 0, wanted - got);
   return TRUE;
 }
 
@@ -494,8 +566,8 @@ void CdStreamInitThread() {
     }
   }
 
-  gChannelRequestQ.pMem =
-      (int *)LocalAlloc(LMEM_ZEROINIT, sizeof(int) * (gNumChannels + 1));
+  gChannelRequestQ.pMem = static_cast<int *>(
+      LocalAlloc(LMEM_ZEROINIT, sizeof(int) * (gNumChannels + 1)));
   gChannelRequestQ.first = 0;
   gChannelRequestQ.last = 0;
   gChannelRequestQ.size = gNumChannels + 1;
@@ -537,6 +609,12 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
 
   lastPosnRead = posn + size;
+
+  // not PC's: an entry a resource pack replaces is read from the pack's file by
+  // gtasamf (spec 008), at its recorded position (gtasamf's retail hook: the
+  // same function, before)
+  if (gtasamf_embed_cd_read(cid, pBuffer, posn, size))
+    return 1;
 
   // Ours (#5713): a position whose image isn't a slot (CdStreamOpen's -1 kept
   // as a handle) reads nothing: no handle
@@ -627,15 +705,15 @@ void CdStreamInit(int numChannels) {
   streamCreateFlags |= FILE_FLAG_OVERLAPPED;
   streamingInitialized = FALSE;
 
-  pTempBuffer =
-      (char *)CMemoryMgr::MallocAlign(CDSTREAM_SECTOR_SIZE, BytesPerSector, 0);
+  pTempBuffer = static_cast<char *>(
+      CMemoryMgr::MallocAlign(CDSTREAM_SECTOR_SIZE, BytesPerSector, 0));
 
   SetLastError(0);
 
   openStreamCount = 0;
   gNumChannels = numChannels;
-  gpReadInfo = (CdStreamReadInfo *)LocalAlloc(
-      LMEM_ZEROINIT, sizeof(CdStreamReadInfo) * numChannels);
+  gpReadInfo = static_cast<CdStreamReadInfo *>(
+      LocalAlloc(LMEM_ZEROINIT, sizeof(CdStreamReadInfo) * numChannels));
 
   // Fix (#5711): a gta3.img that can't be opened is an error. PC went on with
   // the failure, and hung (CdStreamOpen)

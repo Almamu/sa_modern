@@ -45,7 +45,7 @@ void CEntity::RegisterReference(CEntity **ppAddress) {
 
   pRef = pReferences;
   while (pRef) {
-    if (pRef->ppReferenceAddress == (void **)ppAddress)
+    if (pRef->ppReferenceAddress == reinterpret_cast<void **>(ppAddress))
       return;
     pRef = pRef->pNext;
   }
@@ -102,7 +102,7 @@ void CEntity::RegisterReference(CEntity **ppAddress) {
     CReferences::pEmptyList = pNewRef->pNext;
     pNewRef->pNext = pReferences;
     pReferences = pNewRef;
-    pNewRef->ppReferenceAddress = (void **)ppAddress;
+    pNewRef->ppReferenceAddress = reinterpret_cast<void **>(ppAddress);
   }
 }
 
@@ -113,7 +113,7 @@ void CEntity::CleanUpOldReference(CEntity **ppAddress) {
     ppOldRef = &pReferences;
     pRef = pReferences;
     while (pRef) {
-      if (pRef->ppReferenceAddress == (void **)ppAddress) {
+      if (pRef->ppReferenceAddress == reinterpret_cast<void **>(ppAddress)) {
         *ppOldRef = pRef->pNext;
         pRef->pNext = CReferences::pEmptyList;
         CReferences::pEmptyList = pRef;

@@ -9,6 +9,7 @@
 #include "../Maths/Maths.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/PlayerPed.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/weather.h"
 #include "../Vehicles/Vehicle.h"
@@ -649,10 +650,13 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
+      // #6026: Particle Quality High, the port's: every frame, where PC's
+      // highest took one in 2 (one in 4 far off)
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -663,7 +667,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetFxQuality() == FX_QUALITY_LOW) {
+    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }
@@ -734,10 +738,13 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
+      // #6026: Particle Quality High, the port's: every frame, where PC's
+      // highest took one in 2 (one in 4 far off)
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -748,7 +755,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetFxQuality() == FX_QUALITY_LOW) {
+    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }
@@ -1016,10 +1023,9 @@ int32 FxParticlesThisFrameAlong(float particlesPerMeter,
 void Fx_c::InitEntitySystems() {}
 
 void Fx_c::ExitEntitySystems() {
-  FxEntitySystem_c *fxEntityPtr = (FxEntitySystem_c *)m_entityFxList.GetHead();
+  FxEntitySystem_c *fxEntityPtr = m_entityFxList.GetHead();
   while (fxEntityPtr) {
-    FxEntitySystem_c *fxEntityPtrNext =
-        (FxEntitySystem_c *)m_entityFxList.GetNext(fxEntityPtr);
+    FxEntitySystem_c *fxEntityPtrNext = m_entityFxList.GetNext(fxEntityPtr);
 
     m_entityFxList.RemoveItem(fxEntityPtr);
 
@@ -1048,10 +1054,9 @@ void Fx_c::CreateEntityFx(CEntity *pEntity, char *bpName, RwV3d *offsetPos,
 }
 
 void Fx_c::DestroyEntityFx(CEntity *pEntity) {
-  FxEntitySystem_c *fxEntityPtr = (FxEntitySystem_c *)m_entityFxList.GetHead();
+  FxEntitySystem_c *fxEntityPtr = m_entityFxList.GetHead();
   while (fxEntityPtr) {
-    FxEntitySystem_c *fxEntityPtrNext =
-        (FxEntitySystem_c *)m_entityFxList.GetNext(fxEntityPtr);
+    FxEntitySystem_c *fxEntityPtrNext = m_entityFxList.GetNext(fxEntityPtr);
 
     if (fxEntityPtr->pEntity == pEntity) {
       m_entityFxList.RemoveItem(fxEntityPtr);

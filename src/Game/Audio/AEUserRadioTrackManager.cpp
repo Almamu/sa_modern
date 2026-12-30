@@ -11,25 +11,12 @@
 // (84cd40) all sit between AETwinLoopSoundManager.cpp's and
 // AEVehicleAudioEntity.cpp's, where that name sorts (#3750, nam). The class and
 // its instance are named after the unit (AEUserRadioTrackManager.h).
-#include <windows.h>
-// the original's file defines ShlGuid.h's 145 GUIDs (isguids.h's three among
-// them) at 860178-860a88, after the Windows Media ones and before its strings,
-// in its .rdata's run: ShlGuid.h read under INITGUID gives exactly those, in
-// that order (cl emits the later definitions first, so it comes ahead of
-// wmsdk.h), and ShlObj.h reads it only without INITGUID, so it comes before
-// that. DirectInput's GUIDs aren't in the run (the original has them at 858634,
-// among the first objects' data), so dinput.h, which Frontend.h reads through
-// controllerconfig.h, was read before INITGUID. Uuid.lib's shguids.obj has the
-// same GUIDs, which LINK would pull and put among the libraries' data
+// the original's file defined ShlGuid.h's 145 GUIDs here (860178-860a88), for
+// its shell links: they're win/guids.cpp's now, with the shell link code in
+// osw.cpp (#6143)
 #include "../FrontEnd/Frontend.h"
-// the Linux port has no shell links or Windows Media: its decoders are
-// port/linux/audio/usertracks_ffmpeg.cpp's
-#ifndef PLATFORM_LINUX
-#include <initguid.h>
-#include <shlguid.h>
-#include <shlobj.h>
-#endif
 #include "../RwStuff/MemoryMgr.h"
+#include "../skeleton/platform.h" // psShellLinkGetTarget
 #include "AEAudioUtility.h"
 #include "AEDataStream.h"
 #include "AEStreamingDecoder.h"
@@ -77,12 +64,9 @@ void CAEUserRadioTrackManager::SetScanState(Int32 state) {
 
 // FileMgr.h isn't in the unit's precompiled header (precompiled_vtimer.h): its
 // line is where the original's run has CFileMgr::GetCurrentDirectory's copy
-// (4f2f70), after this file's first function. Parsed after windows.h, its own
-// #undef of GetCurrentDirectory runs here. A build that reads FileMgr.h before
-// windows.h (tools/modern.py's forced precompiled.h) skips that #undef, and
-// windows.h's macro would make CFileMgr::GetCurrentDirectory
-// GetCurrentDirectoryA, so the file has its own as well (it calls the A
-// functions by name; #4459)
+// (4f2f70), after this file's first function. The #undef is for windows.h's
+// GetCurrentDirectory macro, should a header bring it in (#4459; the unit
+// reads no windows.h itself since #6143)
 #undef GetCurrentDirectory
 #include "../Core/FileMgr.h"
 
@@ -108,7 +92,7 @@ void CAEUserRadioTrackManager::SetScanState(Int32 state) {
 // folder is taken once, on the game's thread, before either thread starts: by
 // InitializeUtrax, which the audio's start-up calls before it starts the stream
 // thread, or by the first scan's start
-static char gUserFilesFolder[MAX_PATH]; // the fix's own
+static char gUserFilesFolder[PS_FILE_NAME_SIZE]; // the fix's own (MAX_PATH)
 
 // the user's folder ("GTA San Andreas User Files"), without a separator at the
 // end. PC's InitUserDirectories gave "data" when the registry had no documents
@@ -130,11 +114,11 @@ static const char *UserFilesFolder() {
 
 // a new[] copy of the full path of pName in the user's folder
 static char *UserFilePath(const char *pName) {
-  char *pPath = new char[lstrlenA(UserFilesFolder()) + lstrlenA(pName) + 2];
+  char *pPath = new char[strlen(UserFilesFolder()) + strlen(pName) + 2];
 
-  lstrcpyA(pPath, UserFilesFolder());
-  lstrcatA(pPath, "\\");
-  lstrcatA(pPath, pName);
+  strcpy(pPath, UserFilesFolder());
+  strcat(pPath, "\\");
+  strcat(pPath, pName);
   return pPath;
 }
 
@@ -164,16 +148,13 @@ static bool ReplaceScanFiles(bool whole) {
   bool bReplaced = false;
 
   if (whole) {
-    DeleteFileA(pTracks);
-    bReplaced =
-        MoveFileExA(pFilesTemp, pFiles,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) &&
-        MoveFileExA(pTracksTemp, pTracks,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    psFileDelete(pTracks);
+    bReplaced = psFileReplace(pFilesTemp, pFiles) &&
+                psFileReplace(pTracksTemp, pTracks);
   }
   if (!bReplaced) {
-    DeleteFileA(pFilesTemp);
-    DeleteFileA(pTracksTemp);
+    psFileDelete(pFilesTemp);
+    psFileDelete(pTracksTemp);
   }
   delete[] pFiles;
   delete[] pFilesTemp;
@@ -200,7 +181,7 @@ void CAEUserRadioTrackManager::Shutdown() {
   // and the game waits for its thread
   if (m_nScanState == USER_TRACKS_SCAN_RUNNING) {
     gbStopScan = true;
-    WaitForSingleObject(m_hThread, USER_TRACKS_SCAN_STOP_WAIT);
+    psThreadWait(m_hThread, USER_TRACKS_SCAN_STOP_WAIT);
   }
   if (m_bTracksLoaded && m_pTrackInfo)
     CMemoryMgr::Free(m_pTrackInfo);
@@ -254,10 +235,12 @@ bool CAEUserRadioTrackManager::readSaUtraxDat() {
   // with none, there are no tracks, as with no file, until the next scan. PC's
   // whole tracks of a scan are all taken, as before
   tUserTrackInfo *pTrackInfo =
-      size > 0 ? (tUserTrackInfo *)CMemoryMgr::Malloc(size, 0) : nullptr;
+      size > 0 ? static_cast<tUserTrackInfo *>(CMemoryMgr::Malloc(size, 0))
+               : nullptr;
   UInt32 numTracks = 0;
 
-  if (pTrackInfo && CFileMgr::Read(file, (char *)pTrackInfo, size) == size) {
+  if (pTrackInfo && CFileMgr::Read(file, reinterpret_cast<char *>(pTrackInfo),
+                                   size) == size) {
     char *pFilesPath = UserFilePath("sa-ufiles.dat");
     s_native files = CFileMgr::OpenFile(pFilesPath, "rb");
     delete[] pFilesPath;
@@ -317,40 +300,9 @@ char *CAEUserRadioTrackManager::GetTrackPath(Int32 TrackID) {
 // where a shortcut goes, a new[] copy, or NULL
 char *
 CAEUserRadioTrackManager::RetrievePathFromShortcutFile(const char *pShortcut) {
-#if defined(PLATFORM_LINUX)
-  // the Linux port has no shell links: a symbolic link in "User Tracks" stands
-  // for a shortcut, and the scan follows it as a file or folder (the port's
-  // FindFirstFileA and GetFileAttributesA see through it)
-  return nullptr;
-#else
-  IShellLinkA *pShellLink;
-  IPersistFile *pPersistFile;
-  WIN32_FIND_DATAA FindData;
-  WCHAR WidePath[MAX_PATH];
-
-  if (FAILED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
-                              IID_IShellLinkA, (void **)&pShellLink)))
-    return NULL;
-  if (FAILED(pShellLink->QueryInterface(IID_IPersistFile,
-                                        (void **)&pPersistFile))) {
-    pShellLink->Release();
-    return NULL;
-  }
-  MultiByteToWideChar(CP_ACP, 0, pShortcut, -1, WidePath, MAX_PATH);
-  if (FAILED(pPersistFile->Load(WidePath, STGM_READ))) {
-    pPersistFile->Release();
-    pShellLink->Release();
-    return NULL;
-  }
-
-  char *pPath = new char[MAX_PATH];
-  HRESULT Result =
-      pShellLink->GetPath(pPath, MAX_PATH, &FindData, SLGP_SHORTPATH);
-
-  pPersistFile->Release();
-  pShellLink->Release();
-  return SUCCEEDED(Result) ? pPath : NULL;
-#endif
+  // the platform layer's (#6143): PC's IShellLink code is osw.cpp's, and the
+  // ports have no shell links
+  return psShellLinkGetTarget(pShortcut);
 }
 
 Int32 CAEUserRadioTrackManager::getAudioFileTypeByName(const char *pName) {
@@ -399,12 +351,12 @@ bool CAEUserRadioTrackManager::IsShortcutFile(const char *pName) {
 }
 
 void CAEUserRadioTrackManager::CancelScan() {
-  TerminateThread(m_hThread, 0);
+  psThreadTerminate(m_hThread);
   // (fix) nothing deleted when the user's folder isn't there: PC deleted the
   // current folder's, the game's (CFileMgr::SetDirMyDocuments)
   if (CFileMgr::SetDirMyDocuments()) {
-    DeleteFileA("sa-ufiles.dat");
-    DeleteFileA("sa-utrax.dat");
+    psFileDelete("sa-ufiles.dat");
+    psFileDelete("sa-utrax.dat");
   }
   CFileMgr::SetDir("");
   m_nScanState = USER_TRACKS_SCAN_IDLE;
@@ -489,54 +441,52 @@ CAEStreamingDecoder *CAEUserRadioTrackManager::CreateDecoder(Int32 TrackID) {
 Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
     char *pPath, std::vector<tUserTrackInfo *> *pTracks, s_native file,
     Int32 *pOffset, Int32 depth) {
-  WIN32_FIND_DATAA FindData;
+  PsFileFound FindData;
 
   if (depth >= USER_TRACKS_MAX_FOLDER_DEPTH)
     return 0;
 
-  char *pSearch = new char[lstrlenA(pPath) + 6];
+  char *pSearch = new char[strlen(pPath) + 6];
 
-  lstrcpyA(pSearch, pPath);
-  lstrcatA(pSearch, "\\*.*");
+  strcpy(pSearch, pPath);
+  strcat(pSearch, "\\*.*");
   Int32 numTracks = 0;
-  HANDLE hFind = FindFirstFileA(pSearch, &FindData);
+  PsFileFind *hFind = psFileFindFirst(pSearch, &FindData);
   delete[] pSearch;
-  if (hFind != INVALID_HANDLE_VALUE) {
+  if (hFind != nullptr) {
     do {
-      if (FindData.cFileName[0] == '.')
+      if (FindData.name[0] == '.')
         continue;
-      if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-        char *pFolder =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      if (FindData.folder) {
+        char *pFolder = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pFolder, pPath);
-        lstrcatA(pFolder, "\\");
-        lstrcatA(pFolder, FindData.cFileName);
+        strcpy(pFolder, pPath);
+        strcat(pFolder, "\\");
+        strcat(pFolder, FindData.name);
         numTracks +=
             writeSaUtraxDat(pFolder, pTracks, file, pOffset, depth + 1);
         delete[] pFolder;
-      } else if (depth == 0 && IsShortcutFile(FindData.cFileName)) {
-        char *pShortcut =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      } else if (depth == 0 && IsShortcutFile(FindData.name)) {
+        char *pShortcut = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pShortcut, pPath);
-        lstrcatA(pShortcut, "\\");
-        lstrcatA(pShortcut, FindData.cFileName);
+        strcpy(pShortcut, pPath);
+        strcat(pShortcut, "\\");
+        strcat(pShortcut, FindData.name);
         char *pTarget = RetrievePathFromShortcutFile(pShortcut);
         delete[] pShortcut;
         if (!pTarget)
           continue;
 
-        DWORD attributes = GetFileAttributesA(pTarget);
+        ePsPathType type = psPathGetType(pTarget);
 
-        if (attributes != INVALID_FILE_ATTRIBUTES) {
+        if (type != PS_PATH_NONE) {
           // the folder falls through to the delete below with the track: its
           // own delete and `continue` give other registers and the track's
           // stores the other way round
-          if (attributes & FILE_ATTRIBUTE_DIRECTORY) {
+          if (type == PS_PATH_FOLDER) {
             numTracks += writeSaUtraxDat(pTarget, pTracks, file, pOffset, 1);
           } else if (getAudioFileTypeByName(pTarget)) {
-            UInt16 length = lstrlenA(pTarget);
+            UInt16 length = static_cast<UInt16>(strlen(pTarget));
             tUserTrackInfo *pInfo = new tUserTrackInfo;
 
             pInfo->m_nPathOffset = *pOffset;
@@ -549,14 +499,13 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
           }
         }
         delete[] pTarget;
-      } else if (getAudioFileTypeByName(FindData.cFileName)) {
-        char *pFile =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      } else if (getAudioFileTypeByName(FindData.name)) {
+        char *pFile = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pFile, pPath);
-        lstrcatA(pFile, "\\");
-        lstrcatA(pFile, FindData.cFileName);
-        UInt16 length = lstrlenA(pFile);
+        strcpy(pFile, pPath);
+        strcat(pFile, "\\");
+        strcat(pFile, FindData.name);
+        UInt16 length = static_cast<UInt16>(strlen(pFile));
         tUserTrackInfo *pInfo = new tUserTrackInfo;
 
         pInfo->m_nPathOffset = *pOffset;
@@ -570,18 +519,20 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
       }
     } while (
         !gbStopScan &&
-        FindNextFileA(hFind, &FindData)); // the fix's stop (see gbStopScan)
-    FindClose(hFind);
+        psFileFindNext(hFind, &FindData)); // the fix's stop (see gbStopScan)
+    psFileFindClose(hFind);
   }
   return numTracks;
 }
 
 // startUtraxThread's thread: the scan of My Documents' "User Tracks"
-DWORD WINAPI writeUtraxThread(LPVOID pParam) {
-  CAEUserRadioTrackManager *pUserTracks = (CAEUserRadioTrackManager *)pParam;
+uint32 writeUtraxThread(void *pParam) {
+  CAEUserRadioTrackManager *pUserTracks =
+      static_cast<CAEUserRadioTrackManager *>(pParam);
   Int32 offset = 0;
 
-  CoInitialize(nullptr);
+  // PC started COM here for the shell links, which psShellLinkGetTarget does
+  // itself now (#6143)
   std::vector<tUserTrackInfo *> tracks;
 
   // this thread's files and folder by their full paths, without moving the
@@ -608,9 +559,11 @@ DWORD WINAPI writeUtraxThread(LPVOID pParam) {
   delete[] pFilesPath;
   if (file) {
     if (numTracks == 1)
-      CFileMgr::Write(file, (char *)tracks[0], sizeof(tUserTrackInfo));
+      CFileMgr::Write(file, reinterpret_cast<char *>(tracks[0]),
+                      sizeof(tUserTrackInfo));
     for (UInt32 i = 0; i < tracks.size(); i++)
-      CFileMgr::Write(file, (char *)tracks[i], sizeof(tUserTrackInfo));
+      CFileMgr::Write(file, reinterpret_cast<char *>(tracks[i]),
+                      sizeof(tUserTrackInfo));
     CFileMgr::CloseFile(file);
   }
   for (UInt32 i = 0; i < tracks.size(); i++)
@@ -620,7 +573,6 @@ DWORD WINAPI writeUtraxThread(LPVOID pParam) {
     pUserTracks->m_nScanState = USER_TRACKS_SCAN_DONE;
   } else
     pUserTracks->m_nScanState = USER_TRACKS_SCAN_FAILED;
-  CoUninitialize();
   return 0;
 }
 
@@ -633,8 +585,8 @@ bool CAEUserRadioTrackManager::startUtraxThread() {
     UserFilesFolder(); // taken here, on the game's thread, before the scan's
                        // thread reads it (see above)
     m_nScanState = USER_TRACKS_SCAN_RUNNING;
-    m_hThread =
-        CreateThread(nullptr, 0, writeUtraxThread, this, 0, &m_ThreadID);
+    // its handle is never closed, as PC never closed it
+    m_hThread = psThreadCreate(writeUtraxThread, this, FALSE);
     return false;
   case USER_TRACKS_SCAN_RUNNING:
     return false;

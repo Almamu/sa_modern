@@ -105,6 +105,11 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_CLIMBING:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     LatestCmpFlagResult = pPed->GetPedIntelligence()->GetTaskClimb() != nullptr;
@@ -184,6 +189,10 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_NEVER:
     CollectParameters(2);
+    // a player index past CWorld::Players does nothing (#6158); a negative one
+    // is the player in focus, as FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     FindPlayerPed(ScriptParams[0])->ForceGroupToNeverFollow(ScriptParams[1]);
     return 0;
   case COMMAND_IS_CHAR_ATTACHED_TO_ANY_CAR:
@@ -204,7 +213,7 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
       if (pPed->m_pAttachToEntity &&
           pPed->m_pAttachToEntity->GetType() == ENTITY_TYPE_VEHICLE) {
         nIndex = CPools::GetVehiclePool().GetIndex(
-            (CVehicle *)pPed->m_pAttachToEntity);
+            AsVehicle(pPed->m_pAttachToEntity));
       }
 
       ScriptParams[0] = nIndex;
@@ -242,6 +251,11 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_LAST_BUILDING_MODEL_SHOT_BY_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
 
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ModelIndex = ScriptParams[1];
@@ -259,6 +273,9 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_CLEAR_LAST_BUILDING_MODEL_SHOT_BY_PLAYER:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
 
     pPlayer->PlayerPedData.m_nModelIndexOfLastBuildingShot = -1;
@@ -468,6 +485,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_MODEL:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
     {
       int32 modelID = ScriptParams[1];
@@ -536,7 +556,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    ((CTrain *)pVehicle)->m_nTrainFlags.bIsForcedToSlowDown =
+    static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bIsForcedToSlowDown =
         (ScriptParams[1] != 0);
     return 0;
   case COMMAND_IS_VEHICLE_ON_ALL_WHEELS:
@@ -545,10 +565,10 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
 
     LatestCmpFlagResult = FALSE;
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE &&
-        ((CBike *)pVehicle)->nNoOfContactWheels == NUM_BIKE_WHEEL_LINES)
+        AsBike(pVehicle)->nNoOfContactWheels == NUM_BIKE_WHEEL_LINES)
       LatestCmpFlagResult = TRUE;
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-        ((CAutomobile *)pVehicle)->nNoOfContactWheels == MAX_WHEELS)
+        AsAutomobile(pVehicle)->nNoOfContactWheels == MAX_WHEELS)
       LatestCmpFlagResult = TRUE;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
@@ -589,6 +609,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_FORCE_INTERIOR_LIGHTING_FOR_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     pPed->GetPlayerData()->m_bForceInteriorLighting = (ScriptParams[1] != 0);
@@ -688,7 +711,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     {
       CVehicleModelInfo *pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(ScriptParams[0]);
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(ScriptParams[0]));
       int32 nHandlingIndex = pModelInfo->GetHandlingId();
       tHandlingData *pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
 
@@ -740,7 +763,8 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    UpdateCompareFlag(((CTrain *)pVehicle)->m_nTrainFlags.bDirection);
+    UpdateCompareFlag(
+        static_cast<CTrain *>(pVehicle)->m_nTrainFlags.bDirection);
     return 0;
   case COMMAND_SET_AIRCRAFT_CARRIER_SAM_SITE:
     CollectParameters(1);
@@ -797,12 +821,15 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    ((CAutomobile *)pVehicle)->NitrousControl(1);
+    static_cast<CAutomobile *>(pVehicle)->NitrousControl(1);
     return 0;
   case COMMAND_PLAYER_PUT_ON_GOGGLES:
     return 0;
   case COMMAND_PLAYER_TAKE_OFF_GOGGLES:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     if (ScriptParams[1]) {
@@ -948,7 +975,7 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
 
       if ((pVehicle->hFlagsLocal & HF_HYDRAULICS_INSTALLED) &&
           pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-        ((CAutomobile *)pVehicle)->m_nSuspensionHydraulics = 0;
+        AsAutomobile(pVehicle)->m_nSuspensionHydraulics = 0;
       }
     }
     return 0;
@@ -998,14 +1025,15 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    LatestCmpFlagResult = CTrain::IsNextStationAllowed((CTrain *)pVehicle);
+    LatestCmpFlagResult =
+        CTrain::IsNextStationAllowed(static_cast<CTrain *>(pVehicle));
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_SKIP_TO_NEXT_ALLOWED_STATION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    CTrain::SkipToNextAllowedStation((CTrain *)pVehicle);
+    CTrain::SkipToNextAllowedStation(static_cast<CTrain *>(pVehicle));
     return 0;
   case COMMAND_GET_STRING_WIDTH_WITH_NUMBER: {
     char TextLabel[10];
@@ -1063,6 +1091,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_USING_JETPACK:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     LatestCmpFlagResult =
@@ -1231,6 +1264,10 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_ALWAYS:
     CollectParameters(2);
+    // a player index past CWorld::Players does nothing (#6158); a negative one
+    // is the player in focus, as FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
 
     FindPlayerPed(ScriptParams[0])->ForceGroupToAlwaysFollow(ScriptParams[1]);
     return 0;

@@ -5,6 +5,7 @@
 #include "../Core/Timer.h"
 #include "../Maths/Rect.h"
 #include "../skeleton/skeleton.h"
+#include "GraphicsQuality.h"
 #include "PostEffects.h"
 #include "Shadows.h"
 #include "Sprite.h"
@@ -2616,18 +2617,26 @@ void CMirrors::BeforeMainRender() {
 #define MIRROR_BUFFER_HEIGHT 512     // real name unknown
 #define MIRROR_BUFFER_LOW_WIDTH 512  // real name unknown
 #define MIRROR_BUFFER_LOW_HEIGHT 256 // real name unknown
+// #6026: Reflections High's, the port's
+#define MIRROR_BUFFER_HIGH_WIDTH 2048
+#define MIRROR_BUFFER_HIGH_HEIGHT 1024
 void CMirrors::CreateBuffer() {
   if (pBuffer == nullptr) {
     Int32 depth = RwRasterGetDepth(RwCameraGetRaster(Scene.camera));
 
     bool bBuffersAllocated = false;
 
-    if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM) {
-      pBuffer = RwRasterCreate(MIRROR_BUFFER_WIDTH, MIRROR_BUFFER_HEIGHT, depth,
-                               rwRASTERTYPECAMERATEXTURE);
+    // #6026: Reflections' Low and up, PC's at Visual FX Medium and up; High,
+    // the port's, twice as wide and high
+    if (GetReflectionQuality() >= REFLECTION_QUALITY_LOW) {
+      const bool8 bHigh = GetReflectionQuality() >= REFLECTION_QUALITY_HIGH;
+      const Int32 Width =
+          bHigh ? MIRROR_BUFFER_HIGH_WIDTH : MIRROR_BUFFER_WIDTH;
+      const Int32 Height =
+          bHigh ? MIRROR_BUFFER_HIGH_HEIGHT : MIRROR_BUFFER_HEIGHT;
+      pBuffer = RwRasterCreate(Width, Height, depth, rwRASTERTYPECAMERATEXTURE);
       if (pBuffer) {
-        pZBuffer = RwRasterCreate(MIRROR_BUFFER_WIDTH, MIRROR_BUFFER_HEIGHT,
-                                  depth, rwRASTERTYPEZBUFFER);
+        pZBuffer = RwRasterCreate(Width, Height, depth, rwRASTERTYPEZBUFFER);
         if (pZBuffer) {
           bBuffersAllocated = true;
         } else {

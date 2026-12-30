@@ -38,12 +38,12 @@ uint32 CGenericGameStorage::ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 // in the order they're defined here. Both together give the original's order
 // (the zero initialisers are class K, #3296)
 UInt32 CGenericGameStorage::ms_CheckSum;
-char CGenericGameStorage::ms_SaveFileNameJustSaved[MAX_PATH];
+char CGenericGameStorage::ms_SaveFileNameJustSaved[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileName[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];
 // Android's (9 slots there), which nothing reads here either
 char SlotSaveDate[NUM_SAVE_SLOTS][SAVE_SLOT_DATE_LENGTH] = {0};
-char CGenericGameStorage::ms_ValidSaveName[MAX_PATH] = {0};
+char CGenericGameStorage::ms_ValidSaveName[SAVE_FILE_NAME_LENGTH] = {0};
 bool JustLoadedDontFadeInYet = false;
 bool StillToFadeOut = false;
 uint32 TimeStartedCountingForFade = 0;
@@ -68,11 +68,11 @@ static std::vector<int32> SaveFilesFound;
 // just made are together at the top. PC's order, by slot, is the file number
 // alone: CompareSaveSlots returning `a.Slot < b.Slot`
 static bool CompareSaveSlots(const CSaveSlotInfo &a, const CSaveSlotInfo &b) {
-  const SYSTEMTIME &ta = a.SaveTime, &tb = b.SaveTime;
-  const WORD fa[] = {ta.wYear,   ta.wMonth,  ta.wDay,         ta.wHour,
-                     ta.wMinute, ta.wSecond, ta.wMilliseconds};
-  const WORD fb[] = {tb.wYear,   tb.wMonth,  tb.wDay,         tb.wHour,
-                     tb.wMinute, tb.wSecond, tb.wMilliseconds};
+  const PsLocalTime &ta = a.SaveTime, &tb = b.SaveTime;
+  const uint16 fa[] = {ta.wYear,   ta.wMonth,  ta.wDay,         ta.wHour,
+                       ta.wMinute, ta.wSecond, ta.wMilliseconds};
+  const uint16 fb[] = {tb.wYear,   tb.wMonth,  tb.wDay,         tb.wHour,
+                       tb.wMinute, tb.wSecond, tb.wMilliseconds};
   for (uint32 i = 0; i < sizeof(fa) / sizeof(fa[0]); i++) {
     if (fa[i] != fb[i])
       return fa[i] > fb[i];

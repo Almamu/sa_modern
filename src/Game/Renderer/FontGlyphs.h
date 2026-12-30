@@ -36,7 +36,7 @@ struct CFontGlyph {
   float Left, Top, Right, Bottom; // texels
   float U0, V0, U1, V1;
   uint8 Page;
-  bool8 Empty; // nothing to draw (a space)
+  bool Empty; // nothing to draw (a space)
 };
 
 class CFontGlyphs {

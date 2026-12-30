@@ -234,7 +234,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     // full speed
     if ((pVehicle->pHandling->mFlags & MF_IS_HELI) &&
         pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      ((CAutomobile *)pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
+      AsAutomobile(pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
     return 0;
   case COMMAND_SET_AREA_VISIBLE:
     CollectParameters(1);
@@ -338,12 +338,12 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
       Orientation += TWOPI;
     while (Orientation > TWOPI)
       Orientation -= TWOPI;
-    ((CAutomobile *)pVehicle)->SetHeliOrientation(Orientation);
+    static_cast<CAutomobile *>(pVehicle)->SetHeliOrientation(Orientation);
     return 0;
   case COMMAND_CLEAR_HELI_ORIENTATION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->ClearHeliOrientation();
+    static_cast<CAutomobile *>(pVehicle)->ClearHeliOrientation();
     return 0;
   case COMMAND_PLANE_GOTO_COORDS:
     CollectParameters(6);
@@ -353,9 +353,8 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    ((CAutomobile *)pVehicle)
-        ->TellPlaneToGoToCoors(NewX, NewY, NewZ, fMinHeightAboveTerrain,
-                               fLowestFlightHeight);
+    static_cast<CAutomobile *>(pVehicle)->TellPlaneToGoToCoors(
+        NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_GET_NTH_CLOSEST_CAR_NODE: {
     CollectParameters(4);
@@ -464,7 +463,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_POP_CAR_BOOT:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->PopBoot();
+    static_cast<CAutomobile *>(pVehicle)->PopBoot();
     return 0;
   case COMMAND_SHUT_PLAYER_UP:
     CollectParameters(2);
@@ -596,6 +595,17 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_WHEELIE_STATS:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 for each stat (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      ScriptParams[2] = 0;
+      ScriptParams[3] = 0;
+      ScriptParams[4] = 0;
+      ScriptParams[5] = 0;
+      StoreParameters(6);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ScriptParams[0] = pPlayer->nBestCarTwoWheelsTimeMs;
     *(float *)&ScriptParams[1] = pPlayer->fBestCarTwoWheelsDistM;
@@ -628,6 +638,13 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_IS_PLAYER_WEARING: {
     Char TextureName[SCRIPT_TEXT_LABEL16_LENGTH];
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158); the label
+    // is still read, so the script goes on at the right place
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ReadTextLabelFromScript(TextureName, SCRIPT_TEXT_LABEL16_LENGTH);
+      UpdateCompareFlag(false);
+      return 0;
+    }
     int32 clothesId = ScriptParams[1];
     uint32 texKey =
         CWorld::Players[ScriptParams[0]].PlayerPedData.m_pClothes->GetTexture(
@@ -642,6 +659,9 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_CAN_DO_DRIVE_BY:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->bCanDoDriveBy = true;
@@ -699,7 +719,7 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_CLOSE_ALL_CAR_DOORS:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    ((CAutomobile *)pVehicle)->CloseAllDoors();
+    static_cast<CAutomobile *>(pVehicle)->CloseAllDoors();
     return 0;
   case COMMAND_GET_DISTANCE_BETWEEN_COORDS_2D: {
     CVector2D vecFirst2D, vecSecond2D, vecDiff2D;
@@ -921,6 +941,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_DRUNKENNESS:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->PlayerPedData.m_nDrunkenness = ScriptParams[1];
     pPlayer->PlayerPedData.m_bFadeDrunkenness = false;
@@ -1058,6 +1081,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_MAKE_PLAYER_FIRE_PROOF:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->FireProof = true;
@@ -1066,12 +1092,18 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_HEALTH:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxHealth += ScriptParams[1];
     pPlayer->pPed->m_nHealth = pPlayer->MaxHealth;
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_ARMOUR:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxArmour += ScriptParams[1];
     pPlayer->pPed->m_nArmour = pPlayer->MaxArmour;
@@ -1106,6 +1138,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_ENSURE_PLAYER_HAS_DRIVE_BY_WEAPON:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
       if (pPlayer->pPed->m_WeaponSlots[WEAPONSLOT_TYPE_SMG].m_eWeaponType) {

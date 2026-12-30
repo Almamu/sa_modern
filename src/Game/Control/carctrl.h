@@ -183,11 +183,12 @@
 // New (#5824): Display > Graphics > Draw Distance's Car Spawn Distance
 // (CCarCtrl::GetCarSpawnDistScale). The setting's range and step (1 is PC's),
 // and the most cars it lets the counts reach: the cars on the roads (random,
-// police, mission and emergency: TotalCarsOnMap), out of the vehicle pool's 110
-// (NUM_VEHICLES), which the parked cars, the trains and planes and
-// RemoveCarsIfThePoolGetsFull's 8 free slots share; and the free ped slots a
+// police, mission and emergency: TotalCarsOnMap), out of PC's vehicle pool's
+// 110 (NUM_VEHICLES_SAVED), which the parked cars, the trains and planes and
+// RemoveCarsIfThePoolGetsFull's 8 free slots share (#6062: times the pool over
+// PC's, as sa.ini sizes it: CCarCtrl::ScaleCarCount); and the free ped slots a
 // car made past PC's range needs (its driver and passengers), out of the ped
-// pool's 140
+// pool
 #define CAR_SPAWN_DIST_LOWEST 1.0f
 #define CAR_SPAWN_DIST_HIGHEST 3.0f
 #define CAR_SPAWN_DIST_STEP 0.25f

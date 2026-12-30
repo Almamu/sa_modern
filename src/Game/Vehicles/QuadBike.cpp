@@ -31,7 +31,7 @@
 CQuadBike::CQuadBike(int nModelIndex, UInt8 CreatedBy)
     : CAutomobile(nModelIndex, CreatedBy, false) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
 
   RideAnimData.m_animGroup = ANIM_QUAD_PED;
 
@@ -254,8 +254,8 @@ bool CQuadBike::ProcessAI(uint32 &nProcContFlags) {
       CPad *pPad = nullptr;
 
       if (pDriver && pDriver->IsPlayer()) {
-        ProcessControlInputs(((CPlayerPed *)pDriver)->m_nPedType);
-        pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+        ProcessControlInputs(AsPlayerPed(pDriver)->m_nPedType);
+        pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
       }
 
       float fLeanForce = 0.0f;
@@ -369,7 +369,7 @@ void CQuadBike::PreRender() {
   CAutomobile::PreRender();
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   float fDiffWheelZ;
   float fAngY;
   CMatrix matrix;
@@ -428,9 +428,9 @@ void CQuadBike::Fix() {
 
   m_nVehicleFlags.bIsDamaged = false;
 
-  RpClumpForAllAtomics((RpClump *)m_pRwObject,
-                       CVehicleModelInfo::HideAllComponentsAtomicCB,
-                       (void *)VEHICLE_ATOMIC_DAMAGED);
+  RpClumpForAllAtomics(
+      GetRwClump(), CVehicleModelInfo::HideAllComponentsAtomicCB,
+      reinterpret_cast<void *>(static_cast<intptr_t>(VEHICLE_ATOMIC_DAMAGED)));
 
   Damage.SetWheelStatus(FRONT_LEFT_WHEEL, DT_WHEEL_INTACT);
   Damage.SetWheelStatus(REAR_LEFT_WHEEL, DT_WHEEL_INTACT);

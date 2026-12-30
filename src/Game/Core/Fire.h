@@ -146,6 +146,8 @@ public:
   void Shutdown();
   CFire *GetNextFreeFire(Bool8 bCanOverwriteAnExistingFire);
   UInt16 GetNumOfNonScriptFires();
+  // #6075: the fires burning, the scripts' too (the performance overlay's)
+  int32 GetNumOfFires();
   CFire *FindNearestFire(const CVector &vSearchPosition,
                          const bool bRequireUnattendedFire,
                          const bool bRequireNonScriptFire);

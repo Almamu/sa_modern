@@ -38,6 +38,10 @@
 #include "PC/Sounds.h"
 #include "RadioStations.h"
 
+CVehicle *CAEVehicleAudioEntity::GetVehicle() const {
+  return static_cast<CVehicle *>(m_pGameEntity);
+}
+
 enum { AE_DUMMY_CRZ, AE_DUMMY_ID };
 
 enum {
@@ -1229,7 +1233,7 @@ void CAEVehicleAudioEntity::AddAudioEvent(tAudioEvent AudioEvent,
       AudioEvent == AUDIO_EVENT_BONNET_FLUBBER_FLUBBER) {
     fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_BONNET_FLUBBER_FLUBBER];
     if (pEntity) {
-      fBonnetVolume = GetFlyingMetalVolume((CPhysical *)pEntity);
+      fBonnetVolume = GetFlyingMetalVolume(static_cast<CPhysical *>(pEntity));
       ScratchSound.Initialise(
           SND_BANK_SLOT_VEHICLE_GEN, SND_GENRL_VEHICLE_GEN_HOOD_FLY, this,
           pEntity->GetPosition(), (fEventVolume + fBonnetVolume), 1.0f, 1.0f,
@@ -1256,9 +1260,9 @@ void CAEVehicleAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
   case AUDIO_EVENT_BONNET_FLUBBER_FLUBBER:
     if (pSound->GetpPhysicalEntity()) {
       fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_BONNET_FLUBBER_FLUBBER];
-      fBonnetVolume =
-          GetFlyingMetalVolume((CPhysical *)pSound->GetpPhysicalEntity()) +
-          fEventVolume;
+      fBonnetVolume = GetFlyingMetalVolume(static_cast<CPhysical *>(
+                          pSound->GetpPhysicalEntity())) +
+                      fEventVolume;
       pSound->SetEmittedVolume(fBonnetVolume);
     }
     return;
@@ -1493,7 +1497,7 @@ void CAEVehicleAudioEntity::Initialise(CEntity *pVehicle) {
   m_fFadeOut = 0.0f;
 
   m_VehicleAudioSetting = GetVehicleAudioSettings(pVehicle->GetModelIndex());
-  m_bUsesSiren = ((CVehicle *)pVehicle)->UsesSiren();
+  m_bUsesSiren = static_cast<CVehicle *>(pVehicle)->UsesSiren();
 
   switch (m_VehicleAudioSetting.RadioType) {
   case AE_RADIO_OFF:
@@ -1736,7 +1740,7 @@ void CAEVehicleAudioEntity::Service() {
     return;
   }
 
-  pVehicle = (CVehicle *)m_pGameEntity;
+  pVehicle = GetVehicle();
 
   if (m_bPlayerDriven && s_pPlayerDriver && !m_bPlayerDriverAboutToExit &&
       (s_pPlayerDriver->GetPedState() == PED_ARRESTED ||
@@ -1756,8 +1760,7 @@ void CAEVehicleAudioEntity::Service() {
     bNowPlayerDriven = FALSE;
   }
 
-  bNowPlayerAttached =
-      CAEAudioUtility::FindVehicleOfPlayer() == (CVehicle *)m_pGameEntity;
+  bNowPlayerAttached = CAEAudioUtility::FindVehicleOfPlayer() == GetVehicle();
   bNowPlayerOnlyAttached = bNowPlayerAttached && !bNowPlayerDriven;
 
   if (bNowPlayerDriven && !m_bPlayerDriven)
@@ -1778,14 +1781,14 @@ void CAEVehicleAudioEntity::Service() {
   m_bPlayerDriven = bNowPlayerDriven;
   m_bPlayerOnlyAttached = bNowPlayerOnlyAttached;
 
-  ProcessVehicle((CPhysical *)m_pGameEntity);
+  ProcessVehicle(static_cast<CPhysical *>(m_pGameEntity));
 }
 
 void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
   cVehicleParams VehicleParams;
   tHandlingData *pHandlingData;
 
-  VehicleParams.pVehicle = (CVehicle *)pObject;
+  VehicleParams.pVehicle = static_cast<CVehicle *>(pObject);
   pHandlingData = VehicleParams.pVehicle->pHandling;
   // every vehicle has its handling (its constructor sets it): PC's test for
   // none, which left the transmission NULL for code that reads it anyway, is
@@ -1847,7 +1850,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
       ProcessVehicleFlatTyre(VehicleParams);
     }
     ProcessRainOnVehicle(VehicleParams);
-    ((CBike *)pObject)->fPrevSpeed = VehicleParams.fSpeed;
+    static_cast<CBike *>(pObject)->fPrevSpeed = VehicleParams.fSpeed;
     break;
 
   case AE_BMX:
@@ -1862,7 +1865,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     } else {
       ProcessDummyBicycle(VehicleParams);
     }
-    ((CBike *)pObject)->fPrevSpeed = VehicleParams.fSpeed;
+    static_cast<CBike *>(pObject)->fPrevSpeed = VehicleParams.fSpeed;
     break;
 
   case AE_AIRCRAFT_PLANE:
@@ -1916,7 +1919,7 @@ void CAEVehicleAudioEntity::ProcessVehicle(CPhysical *pObject) {
     if (VehicleParams.pVehicle->GetModelIndex() == MODEL_COMBINE) {
       ProcessPlayerCombine(VehicleParams);
     }
-    ((CAutomobile *)pObject)->fPrevSpeed = VehicleParams.fSpeed;
+    static_cast<CAutomobile *>(pObject)->fPrevSpeed = VehicleParams.fSpeed;
     break;
   }
 }
@@ -2099,23 +2102,26 @@ void CAEVehicleAudioEntity::ProcessPlayerVehicleEngine(cVehicleParams &vp) {
   switch (vp.nBaseVehicleType) {
   case VEHICLE_TYPE_CAR:
     vp.NumDriveWheelsOnGround =
-        ((CAutomobile *)vp.pVehicle)->m_nDriveWheelsOnGround;
-    vp.NumDriveWheelsOnGroundLastFrame =
-        ((CAutomobile *)vp.pVehicle)->m_nDriveWheelsOnGroundLastFrame;
+        static_cast<CAutomobile *>(vp.pVehicle)->m_nDriveWheelsOnGround;
+    vp.NumDriveWheelsOnGroundLastFrame = static_cast<CAutomobile *>(vp.pVehicle)
+                                             ->m_nDriveWheelsOnGroundLastFrame;
     vp.p_fGasPedalAudioRevs =
-        &((CAutomobile *)vp.pVehicle)->m_fGasPedalAudioRevs;
+        &static_cast<CAutomobile *>(vp.pVehicle)->m_fGasPedalAudioRevs;
     // the cast only because Automobile.h still declares m_aWheelState as uint32
     // (Planes.cpp stores 0 in it)
-    vp.pWheelState = (tWheelState *)((CAutomobile *)vp.pVehicle)->m_aWheelState;
-    vp.fPrevSpeed = ((CAutomobile *)vp.pVehicle)->fPrevSpeed;
+    vp.pWheelState = reinterpret_cast<tWheelState *>(
+        static_cast<CAutomobile *>(vp.pVehicle)->m_aWheelState);
+    vp.fPrevSpeed = static_cast<CAutomobile *>(vp.pVehicle)->fPrevSpeed;
     break;
   case VEHICLE_TYPE_BIKE:
-    vp.NumDriveWheelsOnGround = ((CBike *)vp.pVehicle)->m_nDriveWheelsOnGround;
+    vp.NumDriveWheelsOnGround =
+        static_cast<CBike *>(vp.pVehicle)->m_nDriveWheelsOnGround;
     vp.NumDriveWheelsOnGroundLastFrame =
-        ((CBike *)vp.pVehicle)->m_nDriveWheelsOnGroundLastFrame;
-    vp.p_fGasPedalAudioRevs = &((CBike *)vp.pVehicle)->m_fGasPedalAudioRevs;
-    vp.pWheelState = ((CBike *)vp.pVehicle)->m_aWheelState;
-    vp.fPrevSpeed = ((CBike *)vp.pVehicle)->fPrevSpeed;
+        static_cast<CBike *>(vp.pVehicle)->m_nDriveWheelsOnGroundLastFrame;
+    vp.p_fGasPedalAudioRevs =
+        &static_cast<CBike *>(vp.pVehicle)->m_fGasPedalAudioRevs;
+    vp.pWheelState = static_cast<CBike *>(vp.pVehicle)->m_aWheelState;
+    vp.fPrevSpeed = static_cast<CBike *>(vp.pVehicle)->fPrevSpeed;
     break;
   default:
     return;
@@ -2853,11 +2859,11 @@ float CAEVehicleAudioEntity::GetVolumeForDummyIdle(float fRatio,
     fFadeVolume = 10.0f * CAEAudioUtility::AudioLog10(fFadeRatio);
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     fVolume -= AE_DROWNING_VOLUME_DECREASE;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_pVehicleBeingTowed) {
+  if (GetVehicle()->m_pVehicleBeingTowed) {
     fVolume += AE_TOWING_VOLUME_INCREASE;
   }
 
@@ -2889,7 +2895,7 @@ float CAEVehicleAudioEntity::GetFrequencyForDummyIdle(float fRatio,
     fFadeFreq = 1.0f;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     fFrequency *= AE_DROWNING_FREQ_FACTOR;
   }
 
@@ -2925,11 +2931,11 @@ float CAEVehicleAudioEntity::GetVolumeForDummyRev(float fRatio,
     fFadeVolume = 10.0f * CAEAudioUtility::AudioLog10(1.0f - fFadeRatio);
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     fVolume -= AE_DROWNING_VOLUME_DECREASE;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_pVehicleBeingTowed) {
+  if (GetVehicle()->m_pVehicleBeingTowed) {
     fVolume += AE_TOWING_VOLUME_INCREASE;
   }
 
@@ -2956,7 +2962,7 @@ float CAEVehicleAudioEntity::GetFrequencyForDummyRev(float fRatio,
                                                     fRevFrequencyChangeUp);
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     fFrequency *= AE_DROWNING_FREQ_FACTOR;
   }
 
@@ -3065,7 +3071,7 @@ void CAEVehicleAudioEntity::JustGotInVehicleAsDriver() {
 
   m_bPlayerDriverAboutToExit = FALSE;
 
-  s_pPlayerDriver = (CPlayerPed *)((CVehicle *)m_pGameEntity)->pDriver;
+  s_pPlayerDriver = static_cast<CPlayerPed *>(GetVehicle()->pDriver);
 
   if (m_VehicleAudioSetting.VehicleAudioType == AE_CAR ||
       m_VehicleAudioSetting.VehicleAudioType == AE_BIKE) {
@@ -3246,7 +3252,8 @@ void CAEVehicleAudioEntity::JustGotOutOfVehicleAsDriver() {
 }
 
 void CAEVehicleAudioEntity::TurnOnRadioForVehicle() {
-  s_pPlayerAttachedForRadio = (CVehicle *)((CVehicle *)m_pGameEntity)->pDriver;
+  s_pPlayerAttachedForRadio =
+      reinterpret_cast<CVehicle *>(GetVehicle()->pDriver);
   s_pVehicleAudioSettingsForRadio = &m_VehicleAudioSetting;
 
   switch (m_VehicleAudioSetting.RadioType) {
@@ -3433,10 +3440,10 @@ float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp,
       MIN(1.0, vp.fAbsSpeed / vp.pTransmission->GetGearChangeUpVel(1));
 
   if (m_VehicleAudioSetting.VehicleAudioType == AE_BIKE) {
-    LeanAngle = ((CBike *)vp.pVehicle)->RideAnimData.m_fLeanAngle;
+    LeanAngle = static_cast<CBike *>(vp.pVehicle)->RideAnimData.m_fLeanAngle;
     BikePitchAdj =
         ABS(CMaths::Sin(LeanAngle)) * AE_BIKE_ENGINE_MAX_FREQ_LEAN_INCREASE;
-    if (((CBike *)vp.pVehicle)->m_nBikeFlags.bPlayerBoost)
+    if (static_cast<CBike *>(vp.pVehicle)->m_nBikeFlags.bPlayerBoost)
       BikePitchAdj += AE_BIKE_ENGINE_FREQ_LEAN_FORWARD_INCREASE;
     BikePitchAdj *=
         MIN(1.0, vp.fAbsSpeed / vp.pTransmission->GetGearChangeUpVel(1));
@@ -3491,7 +3498,7 @@ float CAEVehicleAudioEntity::GetFreqForPlayerEngineSound(cVehicleParams &vp,
     break;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning)
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning)
     Freq *= AE_DROWNING_FREQ_FACTOR;
 
   if (m_bNitroOnLastFrame && m_CurrentNitroRatio <= 1.0f &&
@@ -3573,13 +3580,13 @@ float CAEVehicleAudioEntity::GetVolForPlayerEngineSound(cVehicleParams &vp,
     break;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     Vol -= AE_DROWNING_VOLUME_DECREASE;
   }
 
   Vol = m_VehicleAudioSetting.EngineVolumeOffset + Vol;
 
-  if (((CVehicle *)m_pGameEntity)->m_pVehicleBeingTowed) {
+  if (GetVehicle()->m_pVehicleBeingTowed) {
     Vol += AE_TOWING_VOLUME_INCREASE;
   }
 
@@ -3773,10 +3780,11 @@ void CAEVehicleAudioEntity::UpdateGasPedalAudio(CVehicle *pVehicle,
   switch (nVehicleType) {
   case VEHICLE_TYPE_CAR:
     p_fVehicleGasPedalAudioRevs =
-        &((CAutomobile *)pVehicle)->m_fGasPedalAudioRevs;
+        &static_cast<CAutomobile *>(pVehicle)->m_fGasPedalAudioRevs;
     break;
   case VEHICLE_TYPE_BIKE:
-    p_fVehicleGasPedalAudioRevs = &((CBike *)pVehicle)->m_fGasPedalAudioRevs;
+    p_fVehicleGasPedalAudioRevs =
+        &static_cast<CBike *>(pVehicle)->m_fGasPedalAudioRevs;
     break;
   default:
     return;
@@ -3812,9 +3820,10 @@ void CAEVehicleAudioEntity::ProcessVehicleFlatTyre(
     // the golf cart (model 457) has car wheels
     if (VehicleParams.pVehicle->GetModelIndex() == MODEL_CADDY) {
       for (i = 0; i < MAX_WHEELS; i++) {
-        if (((CAutomobile *)VehicleParams.pVehicle)->Damage.GetWheelStatus(i) ==
-                DT_WHEEL_BURST &&
-            ((CAutomobile *)VehicleParams.pVehicle)->m_aWheelCounts[i] > 0.0f) {
+        if (static_cast<CAutomobile *>(VehicleParams.pVehicle)
+                    ->Damage.GetWheelStatus(i) == DT_WHEEL_BURST &&
+            static_cast<CAutomobile *>(VehicleParams.pVehicle)
+                    ->m_aWheelCounts[i] > 0.0f) {
           bFlatTyre = TRUE;
           break;
         }
@@ -3823,9 +3832,10 @@ void CAEVehicleAudioEntity::ProcessVehicleFlatTyre(
     break;
   case AE_CAR:
     for (i = 0; i < MAX_WHEELS; i++) {
-      if (((CAutomobile *)VehicleParams.pVehicle)->Damage.GetWheelStatus(i) ==
-              DT_WHEEL_BURST &&
-          ((CAutomobile *)VehicleParams.pVehicle)->m_aWheelCounts[i] > 0.0f) {
+      if (static_cast<CAutomobile *>(VehicleParams.pVehicle)
+                  ->Damage.GetWheelStatus(i) == DT_WHEEL_BURST &&
+          static_cast<CAutomobile *>(VehicleParams.pVehicle)
+                  ->m_aWheelCounts[i] > 0.0f) {
         bFlatTyre = TRUE;
         break;
       }
@@ -3834,9 +3844,10 @@ void CAEVehicleAudioEntity::ProcessVehicleFlatTyre(
   case AE_BIKE:
   case AE_BMX:
     for (i = 0; i < 2; i++) {
-      if (((CBike *)VehicleParams.pVehicle)->m_nWheelStatus[i] ==
+      if (static_cast<CBike *>(VehicleParams.pVehicle)->m_nWheelStatus[i] ==
           DT_WHEEL_BURST) {
-        if (((CBike *)VehicleParams.pVehicle)->m_aWheelCounts[i] > 0.0f) {
+        if (static_cast<CBike *>(VehicleParams.pVehicle)->m_aWheelCounts[i] >
+            0.0f) {
           bFlatTyre = TRUE;
           break;
         }
@@ -3884,10 +3895,11 @@ void CAEVehicleAudioEntity::ProcessVehicleRoadNoise(
   switch (VehicleParams.nBaseVehicleType) {
   case VEHICLE_TYPE_CAR:
     NumContactWheels =
-        ((CAutomobile *)VehicleParams.pVehicle)->nNoOfContactWheels;
+        static_cast<CAutomobile *>(VehicleParams.pVehicle)->nNoOfContactWheels;
     break;
   case VEHICLE_TYPE_BIKE:
-    NumContactWheels = ((CBike *)VehicleParams.pVehicle)->nNoOfContactWheels;
+    NumContactWheels =
+        static_cast<CBike *>(VehicleParams.pVehicle)->nNoOfContactWheels;
     break;
   default:
     NumContactWheels = 4;
@@ -3978,7 +3990,7 @@ void CAEVehicleAudioEntity::ProcessReverseGear(cVehicleParams &VehicleParams) {
   if (VehicleParams.pVehicle->m_nVehicleFlags.bEngineOn) {
     if (VehicleParams.pVehicle->m_fGasPedal < 0.0f ||
         VehicleParams.pVehicle->GetCurrentGear() == 0) {
-      pAutomobile = (CAutomobile *)VehicleParams.pVehicle;
+      pAutomobile = static_cast<CAutomobile *>(VehicleParams.pVehicle);
       if (pAutomobile->m_nDriveWheelsOnGround > 0) {
         fRatio = VehicleParams.fSpeed /
                  VehicleParams.pTransmission->m_fMaxReverseVelocity;
@@ -4026,25 +4038,27 @@ void CAEVehicleAudioEntity::ProcessVehicleSkidding(
   switch (VehicleParams.nBaseVehicleType) {
   case VEHICLE_TYPE_CAR:
     NumContactWheels =
-        ((CAutomobile *)VehicleParams.pVehicle)->nNoOfContactWheels;
+        static_cast<CAutomobile *>(VehicleParams.pVehicle)->nNoOfContactWheels;
     // CAutomobile's wheel states are still declared as plain numbers
-    pWheelState =
-        (tWheelState *)((CAutomobile *)VehicleParams.pVehicle)->m_aWheelState;
-    fGasPedalAudioRevs =
-        ((CAutomobile *)VehicleParams.pVehicle)->m_fGasPedalAudioRevs;
+    pWheelState = reinterpret_cast<tWheelState *>(
+        static_cast<CAutomobile *>(VehicleParams.pVehicle)->m_aWheelState);
+    fGasPedalAudioRevs = static_cast<CAutomobile *>(VehicleParams.pVehicle)
+                             ->m_fGasPedalAudioRevs;
     TotalWheels = 4;
-    pWheelCounts = ((CAutomobile *)VehicleParams.pVehicle)->m_aWheelCounts;
+    pWheelCounts =
+        static_cast<CAutomobile *>(VehicleParams.pVehicle)->m_aWheelCounts;
     // the front wheels' skid is ignored unless a rear wheel skids
     if (pWheelState[1] == WS_SKIDDING || pWheelState[3] == WS_SKIDDING)
       IgnoreFrontWheelSkid = FALSE;
     break;
   case VEHICLE_TYPE_BIKE:
-    NumContactWheels = ((CBike *)VehicleParams.pVehicle)->nNoOfContactWheels;
-    pWheelState = ((CBike *)VehicleParams.pVehicle)->m_aWheelState;
+    NumContactWheels =
+        static_cast<CBike *>(VehicleParams.pVehicle)->nNoOfContactWheels;
+    pWheelState = static_cast<CBike *>(VehicleParams.pVehicle)->m_aWheelState;
     fGasPedalAudioRevs =
-        ((CBike *)VehicleParams.pVehicle)->m_fGasPedalAudioRevs;
+        static_cast<CBike *>(VehicleParams.pVehicle)->m_fGasPedalAudioRevs;
     TotalWheels = 2;
-    pWheelCounts = ((CBike *)VehicleParams.pVehicle)->m_aWheelCounts;
+    pWheelCounts = static_cast<CBike *>(VehicleParams.pVehicle)->m_aWheelCounts;
     if (pWheelState[1] == WS_SKIDDING)
       IgnoreFrontWheelSkid = FALSE;
     break;
@@ -4356,7 +4370,7 @@ void CAEVehicleAudioEntity::ProcessPlayerJet(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pPlane = (CPlane *)vp.pVehicle;
+  pPlane = static_cast<CPlane *>(vp.pVehicle);
   bRecording = pPlane->AutoPilot.RecordingNumber >= 0;
 
   if (!bRecording) {
@@ -4371,7 +4385,7 @@ void CAEVehicleAudioEntity::ProcessPlayerJet(cVehicleParams &vp) {
   float fRatio = CLAMP(fMaxDrive, 0.0f, 1.0f);
 
   if (!bRecording)
-    fRatio = ((CPlane *)vp.pVehicle)->m_fEngineSpeed / 0.34f;
+    fRatio = static_cast<CPlane *>(vp.pVehicle)->m_fEngineSpeed / 0.34f;
   else
     fRatio = fRatio * 0.3f + 0.7f;
 
@@ -4485,7 +4499,7 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
 
   if (!pAutomobile->m_nVehicleFlags.bEngineOn) {
     for (i = 0; i < AE_SOUND_ENGINE_MAX; i++) {
@@ -4494,7 +4508,7 @@ void CAEVehicleAudioEntity::ProcessPlayerProp(cVehicleParams &vp) {
     return;
   }
 
-  fSpinNorm = ((CPlane *)pAutomobile)->m_fEngineSpeed / 0.34f;
+  fSpinNorm = static_cast<CPlane *>(pAutomobile)->m_fEngineSpeed / 0.34f;
   fSpinNorm = CLAMP(fSpinNorm, 0.0f, 1.0f);
 
   fSpinNormVol = CAEAudioUtility::GetPiecewiseLinear(fSpinNorm, 3, fPlaneVol);
@@ -4650,7 +4664,7 @@ void CAEVehicleAudioEntity::ProcessDummyJet(cVehicleParams &vp) {
   Int16 Brake;
   Bool8 bRecording;
 
-  pPlane = (CPlane *)vp.pVehicle;
+  pPlane = static_cast<CPlane *>(vp.pVehicle);
   bRecording = pPlane->AutoPilot.RecordingNumber >= 0;
 
   Accel = vp.pVehicle->GetGasPedal() * 255.0f;
@@ -4714,7 +4728,7 @@ void CAEVehicleAudioEntity::ProcessDummyProp(cVehicleParams &vp) {
                                          SND_BANK_SLOT_PLAYER_ENGINE_P))
     return;
 
-  pPlane = (CPlane *)vp.pVehicle;
+  pPlane = static_cast<CPlane *>(vp.pVehicle);
   bRecording = pPlane->AutoPilot.RecordingNumber >= 0;
 
   if (!pPlane->m_nVehicleFlags.bEngineOn && !bRecording) {
@@ -4922,7 +4936,7 @@ void CAEVehicleAudioEntity::ProcessAIProp(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pPlane = (CPlane *)vp.pVehicle;
+  pPlane = static_cast<CPlane *>(vp.pVehicle);
   bRecording = pPlane->AutoPilot.RecordingNumber >= 0;
 
   if (!pPlane->m_nVehicleFlags.bEngineOn && !bRecording) {
@@ -5024,7 +5038,7 @@ void CAEVehicleAudioEntity::ProcessPlayerHeli(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
   // the rotor speed lives in the second wheel's angular velocity
   fSpinNorm = pAutomobile->m_aWheelAngularVelocity[1] / 0.22f;
 
@@ -5151,7 +5165,7 @@ void CAEVehicleAudioEntity::ProcessDummyHeli(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
   // the rotor speed lives in the second wheel's angular velocity
   fSpinNorm = pAutomobile->m_aWheelAngularVelocity[1] / 0.22f;
 
@@ -5283,7 +5297,7 @@ void CAEVehicleAudioEntity::ProcessAIHeli(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
   fSpinNorm = pAutomobile->m_aWheelAngularVelocity[1] / 0.22f;
 
   fSpinNorm = CLAMP(fSpinNorm, 0.0f, 1.0f);
@@ -5411,7 +5425,7 @@ void CAEVehicleAudioEntity::ProcessPlayerSeaPlane(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pSeaPlane = (CBoat *)vp.pVehicle;
+  pSeaPlane = static_cast<CBoat *>(vp.pVehicle);
   fSpinNorm = pSeaPlane->m_fEngineSpeed / 0.22f;
 
   GetAccelAndBrake(vp);
@@ -5525,7 +5539,7 @@ void CAEVehicleAudioEntity::ProcessDummySeaPlane(cVehicleParams &vp) {
                                          SND_BANK_SLOT_VEHICLE_GEN))
     return;
 
-  pSeaPlane = (CBoat *)vp.pVehicle;
+  pSeaPlane = static_cast<CBoat *>(vp.pVehicle);
   fSpinNorm = pSeaPlane->m_fEngineSpeed / 0.22f;
   if (fSpinNorm > 1.0f)
     fSpinNorm = 1.0f;
@@ -5732,8 +5746,7 @@ CVector CAEVehicleAudioEntity::GetAircraftNearPosition() {
   CVector vTailRotorPos;
 
   if (m_VehicleAudioSetting.VehicleAudioType == AE_AIRCRAFT_HELICOPTOR)
-    ((CVehicle *)m_pGameEntity)
-        ->GetComponentWorldPosition(TailRotorID, vTailRotorPos);
+    GetVehicle()->GetComponentWorldPosition(TailRotorID, vTailRotorPos);
   else
     vTailRotorPos = m_pGameEntity->GetPosition();
 
@@ -5766,7 +5779,7 @@ void CAEVehicleAudioEntity::ProcessDummyBicycle(cVehicleParams &vp) {
     return;
   }
 
-  NumContactWheels = ((CBike *)vp.pVehicle)->nNoOfContactWheels;
+  NumContactWheels = static_cast<CBike *>(vp.pVehicle)->nNoOfContactWheels;
   fRatio = MIN(ABS(vp.fSpeed / vp.pTransmission->m_fMaxVelocity), 1.0);
   fRatio = MAX(fRatio, 0.0f);
 
@@ -5778,12 +5791,12 @@ void CAEVehicleAudioEntity::ProcessDummyBicycle(cVehicleParams &vp) {
                   AE_BICYCLE_TYRE_FREQ_RANGE * fRatio +
                   AE_BICYCLE_TYRE_MAX_FREQ;
 
-  LeanAngle = ((CBike *)vp.pVehicle)->RideAnimData.m_fLeanAngle;
+  LeanAngle = static_cast<CBike *>(vp.pVehicle)->RideAnimData.m_fLeanAngle;
   FreqShift =
       ABS(CMaths::Sin(LeanAngle)) * AE_BICYCLE_TYRE_MAX_FREQ_LEAN_INCREASE;
   TyreFrequency *= 1.0f + FreqShift;
 
-  if (((CBmx *)vp.pVehicle)->m_bIsFreewheeling) {
+  if (static_cast<CBmx *>(vp.pVehicle)->m_bIsFreewheeling) {
     LinearSprocketVolume = GetBaseVolumeForBicycleTyre(fRatio);
     bFreeWheel = TRUE;
   } else {
@@ -5828,8 +5841,9 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp) {
   if (!AEAudioHardware.IsSoundBankLoaded(m_DummyEngineBank, m_DummySlot))
     return;
 
-  if (((CBmx *)vp.pVehicle)->m_fControlPedaling > 5.0f) {
-    if (s_fPrevCrankAngle * ((CBmx *)vp.pVehicle)->m_fCrankAngle < 0.0f &&
+  if (static_cast<CBmx *>(vp.pVehicle)->m_fControlPedaling > 5.0f) {
+    if (s_fPrevCrankAngle * static_cast<CBmx *>(vp.pVehicle)->m_fCrankAngle <
+            0.0f &&
         s_VolumeSprintIncrease == 0.0f) {
       s_VolumeSprintIncrease = 6.0f;
     }
@@ -5837,7 +5851,7 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp) {
 
   s_VolumeSprintIncrease = MAX(0.0f, s_VolumeSprintIncrease - 0.7f);
 
-  NumContactWheels = ((CBike *)vp.pVehicle)->nNoOfContactWheels;
+  NumContactWheels = static_cast<CBike *>(vp.pVehicle)->nNoOfContactWheels;
   fRatio = MIN(ABS(vp.fSpeed / vp.pTransmission->m_fMaxVelocity), 1.0);
   fRatio = MAX(fRatio, 0.0f);
 
@@ -5849,12 +5863,12 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp) {
                   AE_BICYCLE_TYRE_FREQ_RANGE * fRatio +
                   AE_BICYCLE_TYRE_MAX_FREQ;
 
-  LeanAngle = ((CBike *)vp.pVehicle)->RideAnimData.m_fLeanAngle;
+  LeanAngle = static_cast<CBike *>(vp.pVehicle)->RideAnimData.m_fLeanAngle;
   FreqShift =
       ABS(CMaths::Sin(LeanAngle)) * AE_BICYCLE_TYRE_MAX_FREQ_LEAN_INCREASE;
   TyreFrequency *= 1.0f + FreqShift;
 
-  if (((CBmx *)vp.pVehicle)->m_bIsFreewheeling) {
+  if (static_cast<CBmx *>(vp.pVehicle)->m_bIsFreewheeling) {
     LinearSprocketVolume = GetBaseVolumeForBicycleTyre(fRatio);
     bFreeWheel = TRUE;
   } else {
@@ -5880,7 +5894,7 @@ void CAEVehicleAudioEntity::ProcessPlayerBicycle(cVehicleParams &vp) {
                      SND_GENRL_BICYCLE_D_SPROCKET_LOOP_SLOW, TyreVolume, 1.0f);
   }
 
-  s_fPrevCrankAngle = ((CBmx *)vp.pVehicle)->m_fCrankAngle;
+  s_fPrevCrankAngle = static_cast<CBmx *>(vp.pVehicle)->m_fCrankAngle;
   s_bFreeWheelLastFrame = bFreeWheel;
 }
 
@@ -6276,7 +6290,7 @@ void CAEVehicleAudioEntity::ProcessBoatEngine(cVehicleParams &VehicleParams) {
     return;
   }
 
-  pBoat = (CBoat *)VehicleParams.pVehicle;
+  pBoat = static_cast<CBoat *>(VehicleParams.pVehicle);
 
   if (!pBoat->m_nVehicleFlags.bEngineOn || m_bWreckedVehicle) {
     StopGenericEngineSound(AE_SOUND_BOAT_ENGINE);
@@ -6409,7 +6423,7 @@ void CAEVehicleAudioEntity::ProcessBoatMovingOverWater(
   CBoat *pBoat;
   float fAbsSpeed;
 
-  pBoat = (CBoat *)VehicleParams.pVehicle;
+  pBoat = static_cast<CBoat *>(VehicleParams.pVehicle);
   fAbsSpeed = CMaths::Abs(VehicleParams.fSpeed);
 
   fRatio = MIN(fAbsSpeed, 0.75f) / 0.75f;
@@ -6484,7 +6498,7 @@ void CAEVehicleAudioEntity::ProcessDummyTrainEngine(
     fPitchOnHill = AE_TRAIN_PITCH_ON_HILL;
   }
 
-  pTrain = (CTrain *)VehicleParams.pVehicle;
+  pTrain = static_cast<CTrain *>(VehicleParams.pVehicle);
 
   if (!pTrain->m_nTrainFlags.bEngine) {
     StopGenericEngineSound(AE_SOUND_CAR_REV);
@@ -6621,7 +6635,7 @@ void CAEVehicleAudioEntity::ProcessTrainTrackSound(
     fTrackFrequencyRange = AE_TRAIN_FREQ_RANGE;
   }
 
-  pTrain = (CTrain *)VehicleParams.pVehicle;
+  pTrain = static_cast<CTrain *>(VehicleParams.pVehicle);
 
   if (!pTrain->m_nTrainFlags.bDerailed)
     fRatio = CLAMP(ABS(pTrain->LinearSpeed), 0.0f, 1.0f);
@@ -6658,7 +6672,7 @@ void CAEVehicleAudioEntity::ProcessPlayerTrainBrakes(
 
   CPad *pPad = CPad::GetPad(0);
 
-  CTrain *pTrain = (CTrain *)VehicleParams.pVehicle;
+  CTrain *pTrain = static_cast<CTrain *>(VehicleParams.pVehicle);
 
   float fLinearSpeed;
 
@@ -6844,8 +6858,8 @@ void CAEVehicleAudioEntity::ProcessDummyRCPlane(cVehicleParams &vp) {
     return;
   }
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
-  fSpinNorm = ((CPlane *)pAutomobile)->m_fEngineSpeed / 0.34f;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
+  fSpinNorm = static_cast<CPlane *>(pAutomobile)->m_fEngineSpeed / 0.34f;
 
   if (s_pPlayerDriver && m_bPlayerDriven) {
     GetAccelAndBrake(vp);
@@ -6928,7 +6942,7 @@ void CAEVehicleAudioEntity::ProcessDummyRCHeli(cVehicleParams &vp) {
     return;
   }
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
   fSpinNorm = pAutomobile->m_aWheelAngularVelocity[1] / 0.22f;
 
   if (s_pPlayerDriver && m_bPlayerDriven) {
@@ -7054,7 +7068,7 @@ void CAEVehicleAudioEntity::ProcessDummyHovercraft(cVehicleParams &vp) {
     return;
   }
 
-  pPlane = (CPlane *)vp.pVehicle;
+  pPlane = static_cast<CPlane *>(vp.pVehicle);
 
   if (!pPlane->m_nVehicleFlags.bEngineOn || m_bWreckedVehicle) {
     for (i = 0; i < AE_SOUND_ENGINE_MAX; i++)
@@ -7204,7 +7218,7 @@ void CAEVehicleAudioEntity::ProcessEngineDamage(cVehicleParams &vp) {
     bEngineFucked = FALSE;
   }
 
-  if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+  if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
     bEngineSteaming = FALSE;
     bEngineFucked = TRUE;
   }
@@ -7237,7 +7251,7 @@ void CAEVehicleAudioEntity::ProcessEngineDamage(cVehicleParams &vp) {
     fVolume = AE_MIN_FUCKED_VOL + fRatio * AE_FUCKED_VOL_RANGE;
     fFrequency = AE_MIN_FUCKED_FREQ + fRatio * AE_FUCKED_FREQ_RANGE;
 
-    if (((CVehicle *)m_pGameEntity)->m_nVehicleFlags.bIsDrowning) {
+    if (GetVehicle()->m_nVehicleFlags.bIsDrowning) {
       fVolume -= AE_DROWNING_VOLUME_DECREASE;
       fFrequency *= AE_DROWNING_FREQ_FACTOR;
     }
@@ -7261,7 +7275,7 @@ void CAEVehicleAudioEntity::ProcessNitro(cVehicleParams &vp) {
   float fRatio;
 
   if ((vp.pVehicle->hFlagsLocal & HF_NOS_INSTALLED) &&
-      ((CAutomobile *)vp.pVehicle)->m_fTyreTemp < 0.0f &&
+      static_cast<CAutomobile *>(vp.pVehicle)->m_fTyreTemp < 0.0f &&
       vp.pVehicle->m_nVehicleFlags.bEngineOn &&
       !vp.pVehicle->m_nVehicleFlags.bIsDrowning) {
     if (!m_bNitroOnLastFrame) {
@@ -7325,7 +7339,7 @@ void CAEVehicleAudioEntity::ProcessMovingParts(cVehicleParams &vp) {
   float fFrequency, fVolume;
   Int16 nModelIndex;
 
-  pAutomobile = (CAutomobile *)vp.pVehicle;
+  pAutomobile = static_cast<CAutomobile *>(vp.pVehicle);
 
   // packer, dozer, dumper, cement truck, andromada and forklift
   nModelIndex = pAutomobile->GetModelIndex();

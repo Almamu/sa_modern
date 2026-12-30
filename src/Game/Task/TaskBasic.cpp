@@ -47,6 +47,7 @@
 #include "../Peds/PedAttractor.h"
 #include "../Peds/PedGroup.h"
 #include "../Peds/PlayerPed.h"
+#include "../Peds/copped.h"
 #include "../Peds/population.h"
 #include "../Ragdoll/IKChain.h"
 #include "../Renderer/2DEffect.h"
@@ -129,7 +130,7 @@ bool CTaskSimpleStandStill::ProcessPed(CPed *pPed) {
         pPed->GetPedIntelligence()->GetTaskDuck(false)->ControlDuckMove(
             CVector2D(0.0f, 0.0f));
       else
-        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+        CAnimManager::BlendAnimation(pPed->GetRwClump(),
                                      pPed->m_motionAnimGroup, ANIM_STD_IDLE,
                                      m_fIdleBlendDelta);
       if (pPed->GetPlayerData())
@@ -145,8 +146,8 @@ bool CTaskSimpleStandStill::ProcessPed(CPed *pPed) {
     pPed->SetMoveState(PEDMOVE_STILL);
 
   if (m_bTillStopped) {
-    CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_IDLE);
+    CAnimBlendAssociation *pAnim =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_STD_IDLE);
     if (pAnim && pAnim->GetBlendAmount() > STAND_STILL_IDLE_BLENDED)
       return true;
   }
@@ -160,7 +161,7 @@ bool CTaskSimpleOnEscalator::ProcessPed(CPed *pPed) {
       (pPed->m_pEntityStandingOn->GetModelIndex() == MI_ESCALATORSTEP ||
        pPed->m_pEntityStandingOn->GetModelIndex() == MI_ESCALATORSTEP8)) {
     // face the way the step moves
-    CPhysical *pPhysical = (CPhysical *)pPed->m_pEntityStandingOn;
+    CPhysical *pPhysical = static_cast<CPhysical *>(pPed->m_pEntityStandingOn);
     float fDesiredHeading = CGeneral::GetRadianAngleBetweenPoints(
         pPhysical->m_vecMoveSpeed.x, pPhysical->m_vecMoveSpeed.y, 0.0f, 0.0f);
     pPed->SetDesiredHeading(CGeneral::LimitRadianAngle(fDesiredHeading));
@@ -209,8 +210,8 @@ bool CTaskSimpleDuckToggle::ProcessPed(CPed *pPed) {
     if (pPed->GetPedIntelligence()->GetTaskActiveSimplest() &&
         pPed->GetPedIntelligence()->GetTaskActiveSimplest()->GetTaskType() ==
             CTaskTypes::TASK_SIMPLE_DUCK)
-      pUncontrolledDuck = (CTaskSimpleDuck *)pPed->GetPedIntelligence()
-                              ->GetTaskActiveSimplest();
+      pUncontrolledDuck = AsTask<CTaskSimpleDuck>(
+          pPed->GetPedIntelligence()->GetTaskActiveSimplest());
 
     if (pPed->GetPedIntelligence()->GetTaskDuck(true) == nullptr) {
       if (pUncontrolledDuck)
@@ -332,11 +333,11 @@ bool CTaskSimpleDie::ProcessPed(CPed *pPed) {
 
 void CTaskSimpleDie::StartAnim(CPed *pPed) {
   if (m_pAnimHierarchy)
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, m_pAnimHierarchy, m_flags, m_fBlendDelta);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), m_pAnimHierarchy,
+                                           m_flags, m_fBlendDelta);
   else
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, m_animGroup, m_animID, m_fBlendDelta);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), m_animGroup,
+                                           m_animID, m_fBlendDelta);
   m_pAnim->SetFinishCallback(FinishAnimDieCB, this);
   m_pAnim->ClearFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
   if (m_fAnimSpeed > 0.0f)
@@ -349,7 +350,7 @@ void CTaskSimpleDie::StartAnim(CPed *pPed) {
 
 void CTaskSimpleDie::FinishAnimDieCB(CAnimBlendAssociation *pAnim,
                                      void *pData) {
-  CTaskSimpleDie *p = (CTaskSimpleDie *)pData;
+  CTaskSimpleDie *p = static_cast<CTaskSimpleDie *>(pData);
   p->m_bIsFinished = true;
   p->m_pAnim = nullptr;
 }
@@ -388,7 +389,7 @@ CTask *CTaskComplexDieInCar::CreateFirstSubTask(CPed *pPed) {
       pCurrentEvent->GetEventType() == CEventTypes::EVENT_DAMAGE) {
     CPed *pDriver = pPed->m_pMyVehicle->pDriver;
     if (pDriver && pDriver != pPed) {
-      CEventDamage *pClone = (CEventDamage *)pCurrentEvent->Clone();
+      CEventDamage *pClone = AsEvent<CEventDamage>(pCurrentEvent->Clone());
       pClone->m_bWitnessedFirstHand = false;
       pDriver->GetPedIntelligence()->AddEvent(*pClone, false);
       delete pClone;
@@ -397,7 +398,7 @@ CTask *CTaskComplexDieInCar::CreateFirstSubTask(CPed *pPed) {
     for (i = 0; i < pPed->m_pMyVehicle->m_nMaxPassengers; i++) {
       CPed *pPassenger = pPed->m_pMyVehicle->pPassengers[i];
       if (pPassenger && pPassenger != pPed) {
-        CEventDamage *pClone = (CEventDamage *)pCurrentEvent->Clone();
+        CEventDamage *pClone = AsEvent<CEventDamage>(pCurrentEvent->Clone());
         pClone->m_bWitnessedFirstHand = false;
         pPassenger->GetPedIntelligence()->AddEvent(*pClone, false);
         delete pClone;
@@ -645,10 +646,10 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed) {
       const int iTargetDoor =
           CCarEnterExit::ComputeTargetDoorToExit(*pPed->m_pMyVehicle, *pPed);
       if (iTargetDoor == CAR_DOOR_LF || iTargetDoor == CAR_DOOR_LR) {
-        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+        CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
                                      ANIM_STD_DEAD_IN_CAR_LHS, 4.0f);
       } else {
-        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+        CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
                                      ANIM_STD_DEAD_IN_CAR_RHS, 4.0f);
       }
     }
@@ -678,9 +679,8 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed) {
   if (!m_bFirstTime && m_bHasDrowned && pPed->GetIsStanding()) {
     pPed->SetUsesCollision(false);
     m_bHasDrowned = false;
-    CAnimBlendAssociation *pAnim =
-        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
-                                     ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
+    CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation(
+        pPed->GetRwClump(), ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
     pAnim->ClearFlag(ABA_FLAG_ISFINISHAUTOREMOVE);
     bSetSlopeAngles = true;
   } else if (pPed->GetUsesCollision() && !m_bHasDrowned &&
@@ -716,11 +716,10 @@ bool CTaskSimpleDead::ProcessPed(CPed *pPed) {
           (TimeSinceDeath - BLOOD_POOL_START_TIME) * BLOOD_POOL_GROW_RATE;
     int i;
     const int N = CEntityScanner::MAX_NUM_ENTITIES;
-    CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     for (i = 0; i < N; i++) {
-      CEntity *pNearbyEntity = ppNearbyEntities[i];
-      if (pNearbyEntity) {
-        CPed *pNearbyPed = (CPed *)pNearbyEntity;
+      CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+      if (pNearbyPed) {
         CVector vDiff;
         vDiff.FromSubtract(pNearbyPed->GetPosition(), pPed->GetPosition());
         if (vDiff.MagnitudeSqr() < fBloodRadius * fBloodRadius) {
@@ -795,19 +794,18 @@ void CTaskSimpleTired::StartAnim(CPed *pPed) {
   m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iDuration);
   if (pPed == FindPlayerPed() &&
       CClothes::GetDefaultPlayerMotionGroup() == ANIM_PLAYER_FAT_PED)
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(),
                                            ANIM_PLAYER_FAT_TIRED_PED,
                                            ANIM_STD_IDLE_TIRED, 4.0f);
   else
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_IDLE_TIRED, 4.0f);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                           ANIM_STD_IDLE_TIRED, 4.0f);
 }
 
 bool CTaskSimpleTired::MakeAbortable(CPed *pPed, const int iPriority,
                                      const CEvent *pEvent) {
-  if (m_pAnim &&
-      m_pAnim == RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                                ANIM_STD_IDLE_TIRED))
+  if (m_pAnim && m_pAnim == RpAnimBlendClumpGetAssociation(pPed->GetRwClump(),
+                                                           ANIM_STD_IDLE_TIRED))
     m_pAnim->SetBlendDelta(-4.0f);
   return true;
 }
@@ -854,18 +852,17 @@ bool CTaskSimpleSitDown::ProcessPed(CPed *pPed) {
 
 void CTaskSimpleSitDown::StartAnim(CPed *pPed) {
   if (m_sitOnStep)
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                           ANIM_ATTR_PED,
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_ATTR_PED,
                                            ANIM_ATTR_SEATSTEP_DOWN, 4.0f);
   else
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_SEAT_DOWN, 4.0f);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                           ANIM_STD_SEAT_DOWN, 4.0f);
   m_pAnim->SetFinishCallback(FinishAnimSitDownCB, this);
 }
 
 void CTaskSimpleSitDown::FinishAnimSitDownCB(CAnimBlendAssociation *pAnim,
                                              void *pData) {
-  CTaskSimpleSitDown *p = (CTaskSimpleSitDown *)pData;
+  CTaskSimpleSitDown *p = static_cast<CTaskSimpleSitDown *>(pData);
   p->m_pAnim = nullptr;
   p->m_bIsFinished = true;
 }
@@ -945,12 +942,11 @@ bool CTaskSimpleSitIdle::ProcessPed(CPed *pPed) {
 void CTaskSimpleSitIdle::StartAnim(CPed *pPed) {
   m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iDuration);
   if (m_sitOnStep)
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                           ANIM_ATTR_PED,
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_ATTR_PED,
                                            ANIM_ATTR_SEATSTEP_IDLE, 256.0f);
   else
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_SEAT_IDLE, 256.0f);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                           ANIM_STD_SEAT_IDLE, 256.0f);
   if (m_pAnim)
     m_pAnim->SetSpeed(CGeneral::GetRandomNumberInRange(
         SIT_IDLE_ANIM_MIN_SPEED, SIT_IDLE_ANIM_MAX_SPEED));
@@ -998,19 +994,18 @@ bool CTaskSimpleStandUp::ProcessPed(CPed *pPed) {
 
 void CTaskSimpleStandUp::FinishAnimStandUpCB(CAnimBlendAssociation *pAnim,
                                              void *pData) {
-  CTaskSimpleStandUp *p = (CTaskSimpleStandUp *)pData;
+  CTaskSimpleStandUp *p = static_cast<CTaskSimpleStandUp *>(pData);
   p->m_pAnim = nullptr;
   p->m_bIsFinished = true;
 }
 
 void CTaskSimpleStandUp::StartAnim(CPed *pPed) {
   if (m_sitOnStep)
-    m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                           ANIM_ATTR_PED, ANIM_ATTR_SEATSTEP_UP,
-                                           4.0f);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_ATTR_PED,
+                                           ANIM_ATTR_SEATSTEP_UP, 4.0f);
   else
-    m_pAnim = CAnimManager::BlendAnimation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_SEAT_UP, 4.0f);
+    m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                           ANIM_STD_SEAT_UP, 4.0f);
   m_pAnim->SetFinishCallback(FinishAnimStandUpCB, this);
 }
 
@@ -1271,14 +1266,14 @@ bool CTaskSimpleTurn180::ProcessPed(CPed *pPed) {
 }
 
 void CTaskSimpleTurn180::StartAnim(CPed *pPed) {
-  m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                         ANIM_STD_PED, ANIM_STD_TURN180, 4.0f);
+  m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                         ANIM_STD_TURN180, 4.0f);
   m_pAnim->SetFinishCallback(FinishAnimTurn180CB, this);
 }
 
 void CTaskSimpleTurn180::FinishAnimTurn180CB(CAnimBlendAssociation *pAnim,
                                              void *pData) {
-  CTaskSimpleTurn180 *p = (CTaskSimpleTurn180 *)pData;
+  CTaskSimpleTurn180 *p = static_cast<CTaskSimpleTurn180 *>(pData);
   p->m_bIsFinished = true;
   p->m_pAnim = nullptr;
 }
@@ -1356,7 +1351,7 @@ CTaskComplexSunbathe::CTaskComplexSunbathe(CObject *pTowel,
       m_bAborted(false) {
   m_pTowel = pTowel;
   if (m_pTowel) {
-    REGREF(m_pTowel, (CEntity **)&m_pTowel);
+    REGREF(m_pTowel, &m_pTowel);
     m_pTowel->ObjectCreatedBy = GAME_OBJECT;
   }
   m_pBeachAnimBlock = CAnimManager::GetAnimationBlock("beach");
@@ -1367,7 +1362,7 @@ CTaskComplexSunbathe::CTaskComplexSunbathe(CObject *pTowel,
 
 CTaskComplexSunbathe::~CTaskComplexSunbathe() {
   if (m_pTowel) {
-    CLEAN_UP_REFERENCE(m_pTowel, (CEntity **)&m_pTowel);
+    CLEAN_UP_REFERENCE(m_pTowel, &m_pTowel);
     m_pTowel->ObjectCreatedBy = TEMP_OBJECT;
   }
   if (m_bBeachAnimsReferenced) {
@@ -1645,7 +1640,7 @@ bool CTaskComplexUseEffect::MakeAbortable(CPed *pPed, const int iPriority,
     if (pEvent &&
         m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_GO_TO_ATTRACTOR) {
       CTaskComplexGoToAttractor *pTaskGoto =
-          (CTaskComplexGoToAttractor *)m_pSubTask;
+          AsTask<CTaskComplexGoToAttractor>(m_pSubTask);
       const CVector &vAttractPos = pTaskGoto->GetAttractPos();
       const int eventType = pEvent->GetEventType();
       if (eventType == CEventTypes::EVENT_PED_COLLISION_WITH_PED ||
@@ -1654,8 +1649,8 @@ bool CTaskComplexUseEffect::MakeAbortable(CPed *pPed, const int iPriority,
         vDiff.z = 0.0f;
         float f2 = vDiff.MagnitudeSqr();
         if (f2 < USE_EFFECT_COLLISION_RANGE * USE_EFFECT_COLLISION_RANGE) {
-          CEventPedCollisionWithPed *pEventCollision =
-              (CEventPedCollisionWithPed *)pEvent;
+          const CEventPedCollisionWithPed *pEventCollision =
+              AsEvent<CEventPedCollisionWithPed>(pEvent);
           CPed *pCollisionPed = pEventCollision->GetOtherPed();
           if (pCollisionPed) {
             vDiff.FromSubtract(pCollisionPed->GetPosition(), vAttractPos);
@@ -1682,10 +1677,10 @@ CTask *CTaskComplexUseEffect::CreateNextSubTask(CPed *pPed) {
 }
 
 CTask *CTaskComplexUseEffect::CreateFirstSubTask(CPed *pPed) {
-  TIDYREF(m_pPed, (CEntity **)&m_pPed);
+  TIDYREF(m_pPed, &m_pPed);
   m_pPed = pPed;
   if (pPed)
-    REGREF(pPed, (CEntity **)&m_pPed);
+    REGREF(pPed, &m_pPed);
   if (m_bAbort) {
     m_pAttractor = nullptr;
   } else if (m_pEntity || CScripted2dEffects::GetIndex(m_pEffect) >= 0) {
@@ -1707,7 +1702,7 @@ CTask *CTaskComplexUseEffect::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexUseEffect::ControlSubTask(CPed *pPed) {
   if (pPed->GetPedType() == PEDTYPE_COP &&
       FindPlayerWanted()->GetWantedLevel() &&
-      FindPlayerWanted()->CanCopJoinPursuit((CCopPed *)pPed) &&
+      FindPlayerWanted()->CanCopJoinPursuit(AsCopPed(pPed)) &&
       m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_URGENT, nullptr)) {
     GetPedAttractorManager()->DeRegisterPed(pPed, m_pAttractor);
     return nullptr;
@@ -1804,7 +1799,7 @@ CTask *CTaskComplexUseAttractor::CreateFirstSubTask(CPed *pPed) {
                   m_pAttractor->GetScriptName()) &&
           m_pAttractor->GetEntity()) {
         if (!m_pAttractor->GetEntity()->GetIsTypeObject() ||
-            ((CObject *)m_pAttractor->GetEntity())
+            AsObject(m_pAttractor->GetEntity())
                 ->m_nObjectFlags.bEnableDisabledAttractors)
           CTheScripts::ScriptsForBrains.StartAttractorScriptBrainWithThisName(
               m_pAttractor->GetScriptName(), pPed,
@@ -1839,7 +1834,7 @@ CTask *CTaskComplexUseAttractor::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexUseAttractor::ControlSubTask(CPed *pPed) {
   if (m_pAttractor && m_pAttractor->GetEntity() &&
       m_pAttractor->GetEntity()->GetType() == ENTITY_TYPE_OBJECT &&
-      ((CObject *)m_pAttractor->GetEntity())->m_nObjectFlags.bHasBeenShattered)
+      AsObject(m_pAttractor->GetEntity())->m_nObjectFlags.bHasBeenShattered)
     m_pSubTask->MakeAbortable(pPed, ABORT_PRIORITY_LEISURE, nullptr);
   return m_pSubTask;
 }
@@ -1879,7 +1874,7 @@ CTask *CTaskComplexWaitForBus::CreateNextSubTask(CPed *pPed) {
   switch (m_pSubTask->GetTaskType()) {
   case CTaskTypes::TASK_SIMPLE_WAIT_FOR_BUS: {
     CTaskSimpleWaitForBus *pTaskSimpleWaitForBus =
-        (CTaskSimpleWaitForBus *)m_pSubTask;
+        AsTask<CTaskSimpleWaitForBus>(m_pSubTask);
     m_pBus = pTaskSimpleWaitForBus->GetBus();
     pNextSubTask = new CTaskComplexEnterCarAsPassenger(m_pBus, 0, false);
     break;
@@ -1912,13 +1907,12 @@ CTaskSimpleWaitForBus::CTaskSimpleWaitForBus()
 CTaskSimpleWaitForBus::~CTaskSimpleWaitForBus() {}
 
 bool CTaskSimpleWaitForBus::ProcessPed(CPed *pPed) {
-  CEntity **pVehicles = pPed->GetPedIntelligence()->GetNearbyVehicles();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
   int i = 0;
   for (i = 0; i < N; i++) {
-    CEntity *p = pVehicles[i];
-    if (p) {
-      CVehicle *pVehicle = (CVehicle *)p;
+    CVehicle *pVehicle = pIntelligence->GetNearbyVehicle(i);
+    if (pVehicle) {
       if (pVehicle->m_nVehicleFlags.bIsBus) {
         // a bus that has (nearly) stopped, with a seat free
         CVehicle *pBus = pVehicle;
@@ -2105,12 +2099,12 @@ bool CTaskComplexBeInGroup::MakeAbortable(CPed *pPed, const int iPriority,
     CPedGroupIntelligence *pGroupIntelligence =
         CPedGroups::ms_groups[m_iGroupID].GetGroupIntelligence();
     if (m_pTaskMainGroup) {
-      if (CTask::IsTaskPtr((void *)m_pTaskMainGroup))
+      if (CTask::IsTaskPtr(m_pTaskMainGroup))
         pGroupIntelligence->ReportFinishedTask(pPed, *m_pTaskMainGroup);
       m_pTaskMainGroup = nullptr;
     }
     if (m_pTaskSecondaryGroup) {
-      if (CTask::IsTaskPtr((void *)m_pTaskSecondaryGroup))
+      if (CTask::IsTaskPtr(m_pTaskSecondaryGroup))
         pGroupIntelligence->ReportFinishedTask(pPed, *m_pTaskSecondaryGroup);
       m_pTaskSecondaryGroup = nullptr;
     }
@@ -2135,7 +2129,7 @@ CTask *CTaskComplexBeInGroup::CreateNextSubTask(CPed *pPed) {
 
 CTask *CTaskComplexBeInGroup::CreateFirstSubTask(CPed *pPed) {
   m_pPed = pPed;
-  REGREF(pPed, (CEntity **)&m_pPed);
+  REGREF(pPed, &m_pPed);
   CPedGroupIntelligence *pGroupIntelligence =
       CPedGroups::ms_groups[m_iGroupID].GetGroupIntelligence();
   const CTask *pTask = pGroupIntelligence->GetTaskMain(pPed);
@@ -2255,7 +2249,7 @@ void CTaskComplexUsePairedAttractor::SeekPartnership(CPed *pPed) {
                   CTaskTypes::TASK_COMPLEX_USE_PAIRED_ATTRACTOR);
           if (pPartnerTask) {
             CTaskComplexUsePairedAttractor *pPartnerTaskUsePairedAttractor =
-                (CTaskComplexUsePairedAttractor *)pPartnerTask;
+                AsTask<CTaskComplexUsePairedAttractor>(pPartnerTask);
             if (nullptr == pPartnerTaskUsePairedAttractor->m_pPartnerPed &&
                 nullptr == m_pPartnerPed) {
               m_iPartnerProgress = index;
@@ -2274,14 +2268,14 @@ void CTaskComplexUsePairedAttractor::SetPartnership(
     CPed *pPartnerPed, const bool bIsLeader,
     const CScriptedEffectPair *pCurrentEffectPair) {
   m_pPartnerPed = pPartnerPed;
-  REGREF(m_pPartnerPed, (CEntity **)&m_pPartnerPed);
+  REGREF(m_pPartnerPed, &m_pPartnerPed);
   m_bIsLeader = bIsLeader;
   m_pCurrentEffectPair = pCurrentEffectPair;
 }
 
 void CTaskComplexUsePairedAttractor::ClearPartnership() {
   if (m_pPartnerPed) {
-    CLEAN_UP_REFERENCE(m_pPartnerPed, (CEntity **)&m_pPartnerPed);
+    CLEAN_UP_REFERENCE(m_pPartnerPed, &m_pPartnerPed);
     m_pPartnerPed = nullptr;
   }
   m_bIsLeader = false;
@@ -2658,8 +2652,8 @@ CTask *CTaskSimpleIKManager::Clone() const {
 
   for (int32 i = 0; i < IK_MANAGER_NUM_SLOTS; i++) {
     if (m_pIKChainTasks[i])
-      pTask->AddIKChainTask((CTaskSimpleIKChain *)m_pIKChainTasks[i]->Clone(),
-                            i);
+      pTask->AddIKChainTask(
+          AsTask<CTaskSimpleIKChain>(m_pIKChainTasks[i]->Clone()), i);
   }
 
   return pTask;
@@ -3287,7 +3281,7 @@ CTask *CTaskComplexUseMobilePhone::CreateFirstSubTask(CPed *pPed) {
   pPed->m_nPedFlags.bUsingMobilePhone = true;
   pPed->m_nPedFlags.bDontAcceptIKLookAts = true;
   if (pPed->IsPlayer())
-    ((CPlayerPed *)pPed)->ClearWeaponTarget();
+    AsPlayerPed(pPed)->ClearWeaponTarget();
   if (pPed->m_eStoredWeapon == WEAPONTYPE_UNIDENTIFIED) {
     pPed->m_eStoredWeapon = pPed->GetWeapon()->GetWeaponType();
     pPed->SetCurrentWeapon(WEAPONTYPE_UNARMED);
@@ -3308,10 +3302,10 @@ CTask *CTaskComplexUseMobilePhone::ControlSubTask(CPed *pPed) {
   if (pPed->GetPlayerData())
     pPed->GetPlayerData()->m_bDontAllowWeaponChange = true;
   if (m_pSubTask->GetTaskType() != CTaskTypes::TASK_SIMPLE_PAUSE) {
-    CAnimBlendAssociation *pStartAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PHONE_IN);
-    CAnimBlendAssociation *pEndAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_PHONE_OUT);
+    CAnimBlendAssociation *pStartAnim =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_STD_PHONE_IN);
+    CAnimBlendAssociation *pEndAnim =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_STD_PHONE_OUT);
     if (pStartAnim) {
       if (pStartAnim->GetCurrentTime() >= PHONE_IN_MODEL_ANIM_TIME)
         pPed->AddWeaponModel(330);
@@ -3330,10 +3324,12 @@ CTask *CTaskComplexUseMobilePhone::ControlSubTask(CPed *pPed) {
     if (pPed->GetPlayerData()->m_fSprintEnergy < 0.0f)
       pPed->GetPlayerData()->m_fSprintEnergy = 0.0f;
     CTaskSimplePlayerOnFoot *pTaskPlayerOnFoot =
-        (CTaskSimplePlayerOnFoot *)pPed->GetPedIntelligence()->FindTaskByType(
-            CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT);
+        AsTask<CTaskSimplePlayerOnFoot>(
+            pPed->GetPedIntelligence()->FindTaskByType(
+                CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT));
     if (pTaskPlayerOnFoot)
-      pTaskPlayerOnFoot->PlayerControlZelda((CPlayerPed *)pPed, true);
+      pTaskPlayerOnFoot->PlayerControlZelda(static_cast<CPlayerPed *>(pPed),
+                                            true);
     pPed->GetPlayerData()->m_bPlayerSprintDisabled = false;
   }
   return pReturnTask;
@@ -3384,10 +3380,12 @@ CTask *CTaskComplexUseGoggles::ControlSubTask(CPed *pPed) {
     if (pPed->GetPlayerData()->m_fSprintEnergy < 0.0f)
       pPed->GetPlayerData()->m_fSprintEnergy = 0.0f;
     CTaskSimplePlayerOnFoot *pTaskPlayerOnFoot =
-        (CTaskSimplePlayerOnFoot *)pPed->GetPedIntelligence()->FindTaskByType(
-            CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT);
+        AsTask<CTaskSimplePlayerOnFoot>(
+            pPed->GetPedIntelligence()->FindTaskByType(
+                CTaskTypes::TASK_SIMPLE_PLAYER_ON_FOOT));
     if (pTaskPlayerOnFoot)
-      pTaskPlayerOnFoot->PlayerControlZelda((CPlayerPed *)pPed, true);
+      pTaskPlayerOnFoot->PlayerControlZelda(static_cast<CPlayerPed *>(pPed),
+                                            true);
     pPed->GetPlayerData()->m_bPlayerSprintDisabled = false;
   }
   return pReturnTask;
@@ -3403,7 +3401,7 @@ CTask *CTaskComplexInWater::CreateNextSubTask(CPed *pPed) {
   // together at the condition's start (:5, `if(`) and the GetTaskType call at
   // :17, pTaskSwim two lines down; a switch puts the compare at the keyword
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_SWIM) {
-    CTaskSimpleSwim *pTaskSwim = (CTaskSimpleSwim *)m_pSubTask;
+    CTaskSimpleSwim *pTaskSwim = AsTask<CTaskSimpleSwim>(m_pSubTask);
     if (pTaskSwim->m_pClimbEnt) {
       pPed->m_nPedFlags.bIsInTheAir = true;
       uint8 nHeight = CLIMB_GRAB;
@@ -3435,10 +3433,10 @@ CTask *CTaskComplexInWater::CreateFirstSubTask(CPed *pPed) {
     if (pPed->GetCharCreatedBy() == MISSION_CHAR &&
         pPed->GetPedIntelligence()->FindTaskByType(
             CTaskTypes::TASK_SIMPLE_GO_TO_POINT)) {
-      CVector vecTargetPos =
-          ((CTaskSimpleGoToPoint *)pPed->GetPedIntelligence()->FindTaskByType(
-               CTaskTypes::TASK_SIMPLE_GO_TO_POINT))
-              ->GetTarget();
+      CVector vecTargetPos = AsTask<CTaskSimpleGoToPoint>(
+                                 pPed->GetPedIntelligence()->FindTaskByType(
+                                     CTaskTypes::TASK_SIMPLE_GO_TO_POINT))
+                                 ->GetTarget();
       return new CTaskSimpleSwim(&vecTargetPos, nullptr);
     }
     return new CTaskSimpleRunAnim(ANIM_STD_PED, ANIM_STD_IDLE_SWIM, 8.0f,
@@ -3476,7 +3474,7 @@ bool CTaskComplexUseSequence::MakeAbortable(CPed *pPed, const int iPriority,
   // msnSan)
   if (b && m_id != -1 && pEvent &&
       pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE &&
-      ((CEventDamage *)pEvent)->HasKilledPed()) {
+      AsEvent<CEventDamage>(pEvent)->HasKilledPed()) {
     CTaskSequences::ms_taskSequence[m_id].DeRegister();
     m_id = -1;
   }
@@ -3498,7 +3496,8 @@ CTask *CTaskComplexUseSequence::CreateFirstSubTask(CPed *pPed) {
       pPed, m_iProgress1, m_iRepeatProgress);
   if (HAS_PROGRESS_FOR_TASK(m_iProgress2, p)) {
     if (p->GetTaskType() == CTaskTypes::TASK_COMPLEX_USE_SEQUENCE) {
-      CTaskComplexUseSequence *pTaskUseSequence = (CTaskComplexUseSequence *)p;
+      CTaskComplexUseSequence *pTaskUseSequence =
+          AsTask<CTaskComplexUseSequence>(p);
       pTaskUseSequence->SetProgress(m_iProgress2, -1);
     }
   }
@@ -3513,12 +3512,12 @@ CTaskSimpleWaitUntilAreaCodesMatch::CTaskSimpleWaitUntilAreaCodesMatch(
     CPed *pTargetPed)
     : CTaskSimpleStandStill(1000, true, false, 8.0f), m_pTargetPed(pTargetPed) {
   if (m_pTargetPed)
-    REGREF(m_pTargetPed, (CEntity **)&m_pTargetPed);
+    REGREF(m_pTargetPed, &m_pTargetPed);
 }
 
 CTaskSimpleWaitUntilAreaCodesMatch::~CTaskSimpleWaitUntilAreaCodesMatch() {
   if (m_pTargetPed)
-    CLEAN_UP_REFERENCE(m_pTargetPed, (CEntity **)&m_pTargetPed);
+    CLEAN_UP_REFERENCE(m_pTargetPed, &m_pTargetPed);
 }
 
 bool CTaskSimpleWaitUntilAreaCodesMatch::ProcessPed(CPed *pPed) {
@@ -3582,7 +3581,7 @@ CTask *CScriptedBrainTaskStore::SetTask(CPed *pPed, CTask *pTask) {
 
   if (iFreeSlot != -1) {
     ms_entries[iFreeSlot].m_pPed = pPed;
-    REGREF(pPed, (CEntity **)&ms_entries[iFreeSlot].m_pPed);
+    REGREF(pPed, &ms_entries[iFreeSlot].m_pPed);
     if (ms_entries[iFreeSlot].m_pTask)
       delete ms_entries[iFreeSlot].m_pTask;
     ms_entries[iFreeSlot].m_pTask = pTask;
@@ -3614,8 +3613,7 @@ void CScriptedBrainTaskStore::Clear(CTask *pTask) {
       delete ms_entries[i].m_pTask;
       ms_entries[i].m_pTask = nullptr;
       if (ms_entries[i].m_pPed) {
-        CLEAN_UP_REFERENCE(ms_entries[i].m_pPed,
-                           (CEntity **)&ms_entries[i].m_pPed);
+        CLEAN_UP_REFERENCE(ms_entries[i].m_pPed, &ms_entries[i].m_pPed);
         ms_entries[i].m_pPed = nullptr;
       }
       return;
@@ -3631,8 +3629,7 @@ void CScriptedBrainTaskStore::Clear(CPed *pPed) {
         delete ms_entries[i].m_pTask;
       ms_entries[i].m_pTask = nullptr;
       if (ms_entries[i].m_pPed) {
-        CLEAN_UP_REFERENCE(ms_entries[i].m_pPed,
-                           (CEntity **)&ms_entries[i].m_pPed);
+        CLEAN_UP_REFERENCE(ms_entries[i].m_pPed, &ms_entries[i].m_pPed);
         ms_entries[i].m_pPed = nullptr;
       }
       return;
@@ -3656,7 +3653,7 @@ bool CTaskComplexUseScriptedBrain::MakeAbortable(CPed *pPed,
                                                  const int iPriority,
                                                  const CEvent *pEvent) {
   if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND) {
-    CEventScriptCommand *pEventSC = (CEventScriptCommand *)pEvent;
+    const CEventScriptCommand *pEventSC = AsEvent<CEventScriptCommand>(pEvent);
     if (pEventSC->GetTask() && pEventSC->GetTask()->GetTaskType() ==
                                    CTaskTypes::TASK_COMPLEX_USE_EFFECT) {
       m_bIsAborting = true;

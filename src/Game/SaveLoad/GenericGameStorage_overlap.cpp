@@ -34,6 +34,7 @@
 #include "../Text/Utf8.h"
 #include "../Text/text.h"
 #include "../Vehicles/cargen.h"
+#include "../skeleton/platform.h" // psFileReplace, psFileDelete
 #include "GenericGameStorage.h"
 #include "SaveTranslation.h"
 #include "pcsave.h"
@@ -52,16 +53,15 @@
 // new save is written to a file of its own beside the slot's, which replaces it
 // only once it is whole; one cut short leaves the old save as it was. The file
 // itself is PC's, byte for byte. Our name
-static char SaveTempName[MAX_PATH + 4];
+static char SaveTempName[SAVE_FILE_NAME_LENGTH + 4];
 
 // the slot's file replaced by the whole new one, or (whole false: the save
 // failed) the new one thrown away. Our name
 static bool FinishSaveFile(bool whole, const char *slotFileName) {
-  if (whole && MoveFileExA(SaveTempName, slotFileName,
-                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+  if (whole && psFileReplace(SaveTempName, slotFileName))
     return true;
 
-  DeleteFileA(SaveTempName);
+  psFileDelete(SaveTempName);
   return false;
 }
 
@@ -230,7 +230,8 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
 
   bool bCloseSuccess = CloseFile();
 
-  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+          SAVE_FILE_NAME_LENGTH - 1);
 
   // (fix) the slot's file replaced by the new save, now that it's whole
   // (SaveTempName above)
@@ -554,7 +555,8 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum) {
       if (!CloseFile())
         PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
 
-      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+              SAVE_FILE_NAME_LENGTH - 1);
       ms_bFailed = true;
       return false;
     }
@@ -715,7 +717,7 @@ bool CGenericGameStorage::CloseFile() {
 }
 
 bool CGenericGameStorage::CheckSlotDataValid(int SlotNumber) {
-  char fileName[MAX_PATH];
+  char fileName[SAVE_FILE_NAME_LENGTH];
 
   PcSaveHelper.GenerateGameFilename(SlotNumber, fileName);
 
@@ -737,15 +739,15 @@ static void MakeSaveNameSave(char *pName) {
 }
 
 void CGenericGameStorage::MakeValidSaveName(int SlotNumber) {
-  char BuildSaveName[MAX_PATH];
+  char BuildSaveName[SAVE_FILE_NAME_LENGTH];
 
   BuildSaveName[0] = '\0';
 
   snprintf(BuildSaveName, sizeof(BuildSaveName), "%s%i", DefaultPCSaveFileName,
            SlotNumber + 1); // (fix) bounded
 
-  if (strlen(BuildSaveName) >= MAX_PATH - 3)
-    BuildSaveName[MAX_PATH - 3] = '\0';
+  if (strlen(BuildSaveName) >= SAVE_FILE_NAME_LENGTH - 3)
+    BuildSaveName[SAVE_FILE_NAME_LENGTH - 3] = '\0';
 
   strcat(BuildSaveName, ".b");
 
@@ -885,9 +887,9 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName) {
 }
 
 // the ports read and write PC's saves (#4421, #4468): the simple variables open
-// each one, with a SYSTEMTIME at 0x11e (16 bytes of WORDs; a platform layer
-// that defines its own must keep that)
-static_assert(sizeof(SYSTEMTIME) == 0x10,
-              "SYSTEMTIME is 0x10 bytes in PC's saves");
+// each one, with PC's SYSTEMTIME at 0x11e (16 bytes of 16-bit words:
+// skeleton/platform.h's PsLocalTime, osw.cpp checks it against SYSTEMTIME)
+static_assert(sizeof(PsLocalTime) == 0x10,
+              "PsLocalTime is SYSTEMTIME's 0x10 bytes in PC's saves");
 static_assert(sizeof(CSimpleVariablesSaveStructure) == 0x138,
               "CSimpleVariablesSaveStructure is 0x138 bytes in PC's saves");

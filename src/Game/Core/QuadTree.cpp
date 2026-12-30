@@ -1,11 +1,19 @@
 #include "QuadTree.h"
+#include "UserSettings.h"
+#include <stdlib.h>
 
 CPool<CQuadTreeNode, CQuadTreeNode> *CQuadTreeNode::ms_pQuadTreeNodePool;
 
 void CQuadTreeNode::InitPool() {
-  if (ms_pQuadTreeNodePool == nullptr)
-    ms_pQuadTreeNodePool = new CPool<CQuadTreeNode, CQuadTreeNode>(
-        NUM_QUADTREE_NODES, "QuadTreeNodes");
+  if (ms_pQuadTreeNodePool == nullptr) {
+    // #6062: sa.ini's size, its range checked there (UserSettings.cpp)
+    char value[16];
+    int32 nSize = NUM_QUADTREE_NODES_DEFAULT;
+    if (CUserSettings::GetNamed("PoolQuadTreeNodes", value, sizeof(value)))
+      nSize = atoi(value);
+    ms_pQuadTreeNodePool =
+        new CPool<CQuadTreeNode, CQuadTreeNode>(nSize, "QuadTreeNodes");
+  }
 }
 
 void *CQuadTreeNode::operator new(size_t nSize) {
@@ -13,7 +21,7 @@ void *CQuadTreeNode::operator new(size_t nSize) {
 }
 
 void CQuadTreeNode::operator delete(void *pVoid) {
-  ms_pQuadTreeNodePool->Delete((CQuadTreeNode *)pVoid);
+  ms_pQuadTreeNodePool->Delete(static_cast<CQuadTreeNode *>(pVoid));
 }
 
 CQuadTreeNode::CQuadTreeNode(const CRect &bb, Int32 Depth)

@@ -350,10 +350,10 @@ void BoneNode_c::CalcWldMat(RwMatrix *pParentMat) {
   thisMat.pos = m_keyFrameTrans;
   RwMatrixMultiply(&m_wldMat, &thisMat, pParentMat);
 
-  BoneNode_c *pChildNode = (BoneNode_c *)m_childList.GetHead();
+  BoneNode_c *pChildNode = m_childList.GetHead();
   while (pChildNode) {
     pChildNode->CalcWldMat(&m_wldMat);
-    pChildNode = (BoneNode_c *)m_childList.GetNext(pChildNode);
+    pChildNode = m_childList.GetNext(pChildNode);
   }
 }
 
@@ -507,7 +507,7 @@ void BoneNodeManager_c::Reset() {
 }
 
 BoneNode_c *BoneNodeManager_c::GetBoneNode() {
-  return (BoneNode_c *)m_boneNodePool.RemoveHead();
+  return m_boneNodePool.RemoveHead();
 }
 
 void BoneNodeManager_c::ReturnBoneNode(BoneNode_c *pBoneNode) {

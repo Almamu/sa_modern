@@ -171,7 +171,7 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch,
 
   {
     RpHAnimHierarchy *pHierarchy =
-        GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
+        GetAnimHierarchyFromSkinClump(m_pPed->GetRwClump());
     int32 bone = RpHAnimIDGetIndex(
         pHierarchy, m_pPed->m_aPedFrames[PED_UPPERCLAVICLER]->boneTag);
     RwMatrix *pNeckLTM = RwMatrixCreate();
@@ -191,7 +191,7 @@ bool CPedIK::PointGunInDirection(float yaw, float pitch, bool bRollPitch,
   }
 
   RpHAnimHierarchy *pHierarchy2 =
-      GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
+      GetAnimHierarchyFromSkinClump(m_pPed->GetRwClump());
   int32 nTestBone = 2;
   RwMatrix *pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy2)[nTestBone];
 
@@ -329,9 +329,9 @@ static TweakFloat IK_APPLY_ROT_ANKLE_MULT = -30.0f;
 void CPedIK::PitchForSlope() {
 
   CAnimBlendClumpData *pAnimBlendClump =
-      RPANIMBLENDCLUMPDATAPTR((RpClump *)m_pPed->m_pRwObject);
+      RPANIMBLENDCLUMPDATAPTR(m_pPed->GetRwClump());
   RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->m_pRwObject);
+      GetAnimHierarchyFromSkinClump(m_pPed->GetRwClump());
   bool bOnTheGround = false;
 
   if (m_pPed->GetPedState() == PED_DIE || m_pPed->GetPedState() == PED_DEAD ||

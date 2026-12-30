@@ -110,3 +110,9 @@ void RQ_Command_rqScreenshot(char *&qData) { PortRendererScreenshot(); }
 void RQ_Command_rqDebugMarker(char *&qData) {
   glHint(GL_GENERATE_MIPMAP_HINT, GL_DONT_CARE);
 }
+
+// #6075: the performance overlay's GPU mark (glue/rwmbr_gl.cpp's timer)
+void PortRendererGpuMark(int mark);
+void RQ_Command_rqGpuMark(char *&qData) {
+  PortRendererGpuMark((int)RQ_PopFromQueue<unsigned int>(qData));
+}

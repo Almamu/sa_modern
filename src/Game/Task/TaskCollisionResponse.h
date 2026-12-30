@@ -349,8 +349,8 @@ private:
   int m_iEnterCarStartTime;
 
 public:
-  CTaskComplexWalkRoundCar(const int, const CVector &, const CVehicle *,
-                           const bool, const int);
+  CTaskComplexWalkRoundCar(const int, const CVector &, CVehicle *, const bool,
+                           const int);
   ~CTaskComplexWalkRoundCar() override;
   CTask *Clone() const override {
     return new CTaskComplexWalkRoundCar(m_iMoveState, m_vTargetPos, m_pVehicle,

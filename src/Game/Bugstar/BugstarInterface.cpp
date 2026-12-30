@@ -3,21 +3,21 @@
 #include <stdio.h>
 #include <string.h>
 
-void CBug::AppendData(void *data, unsigned int size) {
+void CBug::AppendData(const void *data, unsigned int size) {
   char *tmp = new char[m_buff_size + size];
   memset(tmp, 0, m_buff_size + size);
   if (m_buff_size) // (an empty bug has no buffer yet)
     memcpy(tmp, m_buff, m_buff_size);
   memcpy(tmp + m_buff_size, data, size);
 
-  delete[] (char *)m_buff;
+  delete[] static_cast<char *>(m_buff);
 
   m_buff_size += size;
   m_buff = tmp;
 }
 
 // A field in the bug's buffer: its id, its data's size, then the data
-void CBug::SetField(int id, void *data, unsigned int size) {
+void CBug::SetField(int id, const void *data, unsigned int size) {
   int new_size = size + 2 * sizeof(int);
   char *tmp = new char[new_size];
 
@@ -32,7 +32,7 @@ void CBug::SetField(int id, void *data, unsigned int size) {
 
 void CBug::ClearBugBuffer() {
   if (m_buff) {
-    delete[] (char *)m_buff;
+    delete[] static_cast<char *>(m_buff);
     m_buff = nullptr;
     m_buff_size = 0;
   }
@@ -43,11 +43,11 @@ void *CBug::GetMessage() { return m_buff; }
 unsigned int CBug::GetMessageSize() { return m_buff_size; }
 
 void CBug::SetOwner(const char *val) {
-  SetField(BUG_ASSIGNED_TO, (void *)val, (uint32)strlen(val));
+  SetField(BUG_ASSIGNED_TO, val, (uint32)strlen(val));
 }
 
 void CBug::SetSeverity(const char *val) {
-  SetField(BUG_SEVERITY, (void *)val, (uint32)strlen(val));
+  SetField(BUG_SEVERITY, val, (uint32)strlen(val));
 }
 
 void CBug::SetSummary(const char *val, ...) {
@@ -62,7 +62,7 @@ void CBug::SetSummary(const char *val, ...) {
 }
 
 void CBug::SetProduct(const char *val) {
-  SetField(BUG_PRODUCT, (void *)val, (uint32)strlen(val));
+  SetField(BUG_PRODUCT, val, (uint32)strlen(val));
 }
 
 void CBug::SetPlatform(unsigned int val) {
@@ -236,7 +236,7 @@ void CBugstarInterface::RecvData(void **data, unsigned int *size) {
 
     if (tmp_data) {
       // original bug: scalar delete of the new[] buffer
-      delete (char *)*data;
+      delete static_cast<char *>(*data);
       *data = nullptr;
       *size = 0;
     }

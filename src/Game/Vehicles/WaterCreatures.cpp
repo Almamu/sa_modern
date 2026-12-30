@@ -302,11 +302,12 @@ bool8 WaterCreatureManager_c::Init() {
 }
 
 void WaterCreatureManager_c::Exit() {
-  WaterCreature_c *pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  WaterCreature_c *pCreature =
+      static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
     pCreature->Exit();
     pCreature = pNextCreature;
   }
@@ -349,8 +350,8 @@ void WaterCreatureManager_c::Update(float deltaTime) {
               WaterCreature_c *pLeader = nullptr;
 
               for (int32 i = 0; i < numToCreate; i++) {
-                WaterCreature_c *pCreature =
-                    (WaterCreature_c *)m_waterCreaturePool.RemoveHead();
+                WaterCreature_c *pCreature = static_cast<WaterCreature_c *>(
+                    m_waterCreaturePool.RemoveHead());
 
                 if (pCreature->Init(id, &creaturePos, pLeader, waterZ,
                                     waterDepth)) {
@@ -370,20 +371,21 @@ void WaterCreatureManager_c::Update(float deltaTime) {
     }
   }
 
-  WaterCreature_c *pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  WaterCreature_c *pCreature =
+      static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
     pCreature->Update(deltaTime);
     pCreature = pNextCreature;
   }
 
-  pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  pCreature = static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
     if (pCreature->m_delete)
       pCreature->Exit();
     pCreature = pNextCreature;
@@ -407,11 +409,12 @@ int32 WaterCreatureManager_c::GetRandomWaterCreatureId() {
 
 bool8 WaterCreatureManager_c::CanAddWaterCreatureAtPos(int32 id, CVector pos) {
   WaterCreatureInfo_t creatureInfo = ms_waterCreatureInfos[id];
-  WaterCreature_c *pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  WaterCreature_c *pCreature =
+      static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
 
     if (pCreature->m_id == id && pCreature->m_pLeader == nullptr) {
       CVector vec = pos - pCreature->m_pObject->GetPosition();
@@ -440,11 +443,12 @@ void WaterCreatureManager_c::TryToExitGroup(WaterCreature_c *pWaterCreature) {
     pLeader = pWaterCreature->m_pLeader;
   }
 
-  WaterCreature_c *pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  WaterCreature_c *pCreature =
+      static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
 
     if (pCreature == pLeader || pCreature->m_pLeader == pLeader) {
       pCreaturesInGroup[numCreaturesInGroup] = pCreature;
@@ -469,11 +473,12 @@ void WaterCreatureManager_c::TryToExitGroup(WaterCreature_c *pWaterCreature) {
 int32 WaterCreatureManager_c::TryToFreeUpWaterCreatures(int32 numToFree) {
   int32 numFreed = 0;
 
-  WaterCreature_c *pCreature = (WaterCreature_c *)m_waterCreatureList.GetHead();
+  WaterCreature_c *pCreature =
+      static_cast<WaterCreature_c *>(m_waterCreatureList.GetHead());
 
   while (pCreature) {
     WaterCreature_c *pNextCreature =
-        (WaterCreature_c *)m_waterCreatureList.GetNext(pCreature);
+        static_cast<WaterCreature_c *>(m_waterCreatureList.GetNext(pCreature));
 
     if (pCreature->m_pObject->m_nFlags.bOffscreen && pCreature->m_pLeader) {
       pCreature->Exit();

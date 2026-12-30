@@ -119,6 +119,9 @@ public:
       bool Dist2D, Int16 *pNum, Int16 MaxNum, CEntity **ppResults);
   static bool CameraToIgnoreThisObject(CEntity *pObject);
   static Int32 FindPlayerSlotWithPedPointer(void *pPlayersPed);
+  // Whether a player index names one of Players' entries (#6158): the script
+  // commands that take a player ignore one that doesn't
+  static bool IsPlayerIndexValid(int32 index);
   static Int32 FindPlayerSlotWithRemoteVehiclePointer(void *pRemote);
   static Int32 FindPlayerSlotWithVehiclePointer(CEntity *pVehicle);
   // libGTASA's DWARF declares this (World.h:246); no libGTASA unit defines it
@@ -315,13 +318,14 @@ public:
   static CPtrListDoubleLink ms_listObjectsWithControlCode;
   static CPtrListDoubleLink ms_listMovingEntityPtrs;
   static CEntity *TestSphereAgainstWorld(CVector Coors, float Radius,
-                                         CEntity *pException,
+                                         const CEntity *pException,
                                          bool bCheckBuildings,
                                          bool bCheckVehicles, bool bCheckPeds,
                                          bool bCheckObjects, bool bCheckDummies,
                                          bool bCamIgnoreCertainObjects);
   static CEntity *TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
-                                              float Radius, CEntity *pException,
+                                              float Radius,
+                                              const CEntity *pException,
                                               bool bCamIgnoreCertainObjects);
   static bool GetIsLineOfSightClear(const CVector &vecStart,
                                     const CVector &vecEnd, bool bCheckBuildings,

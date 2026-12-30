@@ -17,6 +17,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/Weapon.h"
 #include "../Weapons/WeaponInfo.h"
+#include "ShadowQuality.h"
 #include "Shadows.h"
 #include "StencilShadows.h"
 #include "color.h"
@@ -205,7 +206,8 @@ static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData) {
 // camera draws only the ped's own clump. The weapon is placed on its bone as
 // CVisibilityPlugins::RenderWeaponPedsForPC places it, and drawn when
 // CPed::Render would draw it
-static void RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
+// #6025: and Shadow Quality High's map's casters (ShadowMap.cpp)
+void RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
   bool bRenderWeapon =
       !pPed->GetPlayerData() || pPed->GetPlayerData()->m_bRenderWeapon;
   if (pPed->m_pWeaponClump && bRenderWeapon &&
@@ -1236,8 +1238,10 @@ void CRealTimeShadowManager::DoShadowThisFrame(CPhysical *pPhysical) {
   if (pPhysical->GetIsTypePed())
     isPlayer = ((CPed *)pPhysical)->GetPedType() == PEDTYPE_PLAYER1;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_VERY_HIGH ||
-      (g_fx.GetFxQuality() == FX_QUALITY_HIGH && isPlayer)) {
+  // #6026: Shadow Quality's (ShadowQuality.h) in place of PC's Visual FX
+  // test: everyone at FX Very High (Medium), the player at FX High
+  // (Medium-Low)
+  if (IsRealTimeShadowWanted(isPlayer)) {
     if (pPhysical->m_pRealTimeShadow)
       pPhysical->m_pRealTimeShadow->m_usedThisFrame = true;
     else

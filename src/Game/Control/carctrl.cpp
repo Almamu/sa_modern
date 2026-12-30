@@ -173,12 +173,13 @@ bool CCarCtrl::bCarIsBeingCreated = false;
 // appear and go further out together and nothing pops in or out in view at the
 // new edge; and the counts (MaxNumberOfCarsInUse, the zone's popcycle count,
 // the 45 random cars) by its square, so the roads hold as many cars per metre
-// as on PC, to CAR_SPAWN_MAX_CARS (from about 1.9, so further out the roads are
-// sparser: the vehicle and ped pools stay PC's, as the saves hold their
-// handles). 1 is PC's, and the default. The scale goes only as far as what's
-// drawn: the removal distance stays within the time cycle's far clip and the
-// near scan that lists the vehicles to draw (CRenderer::ms_fSectorScanDist), so
-// in fog the cars stay PC's. Off the main map (no random cars),
+// as on PC, to CAR_SPAWN_MAX_CARS times the vehicle pool over PC's (#6062; 70
+// with PC's pool, from about 1.9, so further out the roads were sparser; 162
+// with 255 vehicles). 1 is PC's, and the default. The scale goes only as far as
+// what's drawn: the removal distance stays within the time cycle's far clip and
+// the near scan that lists the vehicles to draw
+// (CRenderer::ms_fSectorScanDist), so in fog the cars stay PC's. Off the main
+// map (no random cars),
 // 1. Kept in sa.ini ([Display] CarSpawnDistance, a number such as 1.5); read
 // once, set by the row at once
 static float ChosenCarSpawnDist = -1.0f;
@@ -194,7 +195,7 @@ float CCarCtrl::GetCarSpawnDistanceSetting() {
   if (ChosenCarSpawnDist < 0.0f) {
     char value[32];
     ChosenCarSpawnDist = ClampCarSpawnDist(
-        UserSettingsGetNamed("CarSpawnDistance", value, sizeof(value))
+        CUserSettings::GetNamed("CarSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
@@ -205,7 +206,7 @@ void CCarCtrl::SetCarSpawnDistanceSetting(float Scale) {
   char text[16];
   ChosenCarSpawnDist = ClampCarSpawnDist(Scale);
   sprintf(text, "%.2f", ChosenCarSpawnDist);
-  UserSettingsSetNamed("CarSpawnDistance", text);
+  CUserSettings::SetNamed("CarSpawnDistance", text);
 }
 
 float CCarCtrl::GetCarSpawnDistScale() {
@@ -218,13 +219,16 @@ float CCarCtrl::GetCarSpawnDistScale() {
 }
 
 // a count of PC's for the scale: times its square, as the area within the
-// distances grows, up to CAR_SPAWN_MAX_CARS (never below PC's own)
+// distances grows, up to CAR_SPAWN_MAX_CARS times the vehicle pool over PC's
+// (#6062: sa.ini's PoolVehicles; never below PC's own)
 float CCarCtrl::ScaleCarCount(float Count) {
   const float Scale = GetCarSpawnDistScale();
   if (Scale <= 1.0f)
     return Count;
-  return CMaths::Max(Count,
-                     CMaths::Min(Count * Scale * Scale, CAR_SPAWN_MAX_CARS));
+  const float MostCars = CAR_SPAWN_MAX_CARS *
+                         (float)CPools::GetVehiclePool().GetSize() /
+                         (float)NUM_VEHICLES_SAVED;
+  return CMaths::Max(Count, CMaths::Min(Count * Scale * Scale, MostCars));
 }
 
 // Keep Traffic When Turning (#5851; not PC's): sa.ini's [Game]
@@ -253,9 +257,9 @@ static Int8 ChosenKeepTraffic = -1;
 bool CCarCtrl::GetKeepTrafficSetting() {
   if (ChosenKeepTraffic < 0) {
     char value[16];
-    ChosenKeepTraffic =
-        UserSettingsGetNamed("KeepTrafficWhenTurning", value, sizeof(value)) &&
-        atoi(value) == 1;
+    ChosenKeepTraffic = CUserSettings::GetNamed("KeepTrafficWhenTurning", value,
+                                                sizeof(value)) &&
+                        atoi(value) == 1;
   }
   return ChosenKeepTraffic == 1;
 }
@@ -263,7 +267,7 @@ bool CCarCtrl::GetKeepTrafficSetting() {
 // the menu's row: kept in sa.ini, used from the next frame
 void CCarCtrl::SetKeepTrafficSetting(bool bOn) {
   ChosenKeepTraffic = bOn;
-  UserSettingsSetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
+  CUserSettings::SetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
 }
 
 // an entity seen this frame (or, for a ped within 25 m, kept on PC whether seen
@@ -400,7 +404,7 @@ CVehicle *CCarCtrl::GetNewVehicleDependingOnCarModel(Int32 CarModel,
                                                      UInt8 CreatedBy) {
   CVehicle *pNewVehicle;
 
-  switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModel))
+  switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModel))
               ->GetVehicleClass()) {
   case VEHICLE_TYPE_BOAT:
     pNewVehicle = new CBoat(CarModel, CreatedBy);
@@ -410,11 +414,11 @@ CVehicle *CCarCtrl::GetNewVehicleDependingOnCarModel(Int32 CarModel,
     break;
   case VEHICLE_TYPE_BIKE:
     pNewVehicle = new CBike(CarModel, CreatedBy);
-    ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+    static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
     break;
   case VEHICLE_TYPE_BMX:
     pNewVehicle = new CBmx(CarModel, CreatedBy);
-    ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+    static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
     break;
   case VEHICLE_TYPE_MONSTERTRUCK:
     pNewVehicle = new CMonsterTruck(CarModel, CreatedBy);
@@ -851,8 +855,8 @@ void CCarCtrl::GenerateOneRandomCar() {
                        CPopCycle::m_NumOther_Cars)))
       return;
     // and past PC's counts, a car only while the ped pool has room for its
-    // driver and passengers and the peds on foot (Pools.h's NUM_PEDS: a full
-    // pool can't make a ped)
+    // driver and passengers and the peds on foot (a full pool can't make a
+    // ped)
     if (TotalCarsOnMap >= CCarCtrl::MaxNumberOfCarsInUse *
                               LocalCarDensityMultiplier *
                               CPopulation::FindCarMultiplierMotorway() &&
@@ -1032,7 +1036,7 @@ void CCarCtrl::GenerateOneRandomCar() {
         }
 
         if (TempLanesOurWay > 1 &&
-            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModel))
+            AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModel))
                     ->GetVehicleClass() == VEHICLE_TYPE_BMX)
           return;
         if (TempLanesOurWay <= 1 &&
@@ -1517,8 +1521,7 @@ void CCarCtrl::GenerateOneRandomCar() {
             break;
           }
 
-          CVisibilityPlugins::SetClumpAlpha(
-              (RpClump *)pNewVehicle->GetRwObject(), 0);
+          CVisibilityPlugins::SetClumpAlpha(pNewVehicle->GetRwClump(), 0);
           if (CCheat::IsCheatActive(CCheat::FUNHOUSE_CHEAT) &&
               pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
             pNewVehicle->AddVehicleUpgrade(MI_HYDRAULICS);
@@ -1571,8 +1574,8 @@ void CCarCtrl::GenerateOneRandomCar() {
             return;
           }
 
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-               pNewVehicle->GetModelIndex()))
+          AsVehicleModelInfo(
+              CModelInfo::GetModelInfo(pNewVehicle->GetModelIndex()))
               ->ChooseVehicleColour(
                   pNewVehicle->m_colour1, pNewVehicle->m_colour2,
                   pNewVehicle->m_colour3, pNewVehicle->m_colour4, 1);
@@ -1607,7 +1610,7 @@ void CCarCtrl::GenerateOneRandomCar() {
             case CARRATING_COPS:
               if (CGeneral::GetRandomNumberInRange(
                       0, CAR_RANDOM_DAMAGE_CHANCE) == 0) {
-                ((CAutomobile *)pNewVehicle)->SetRandomDamage(false);
+                AsAutomobile(pNewVehicle)->SetRandomDamage(false);
               }
               break;
             case CARRATING_POORFAMILY:
@@ -1623,7 +1626,7 @@ void CCarCtrl::GenerateOneRandomCar() {
             case CARRATING_GANG10:
               if (CGeneral::GetRandomNumberInRange(
                       0, GANG_CAR_RANDOM_DAMAGE_CHANCE) == 0) {
-                ((CAutomobile *)pNewVehicle)->SetRandomDamage(true);
+                AsAutomobile(pNewVehicle)->SetRandomDamage(true);
               }
               break;
             }
@@ -1701,8 +1704,8 @@ void CCarCtrl::GenerateOneRandomCar() {
           }
           CStreaming::PossiblyStreamCarOutAfterCreation(
               pNewVehicle->GetModelIndex());
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-               pNewVehicle->GetModelIndex()))
+          AsVehicleModelInfo(
+              CModelInfo::GetModelInfo(pNewVehicle->GetModelIndex()))
               ->IncreaseNumTimesUsed();
         }
       }
@@ -1740,7 +1743,7 @@ void CCarCtrl::SetUpDriverAndPassengersForVehicle(
   if (CModelInfo::IsCarModel(iModelID)) {
     const int iVanAnimBlockIndex = CAnimManager::GetAnimationBlockIndex("van");
     CVehicleModelInfo *pVehicleModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(iModelID);
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(iModelID));
     const int iAnimBlockIndex = pVehicleModelInfo->GetAnimFileIndex();
     if (iAnimBlockIndex == iVanAnimBlockIndex) {
       nPassengers = MIN(nPassengers, 1);
@@ -1819,10 +1822,10 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition,
     if (!bAddToMissionCleanup) {
       switch (pNewVehicle->GetBaseVehicleType()) {
       case VEHICLE_TYPE_CAR:
-        ((CAutomobile *)pNewVehicle)->PlaceOnRoadProperly();
+        AsAutomobile(pNewVehicle)->PlaceOnRoadProperly();
         break;
       case VEHICLE_TYPE_BIKE:
-        ((CBike *)pNewVehicle)->PlaceOnRoadProperly();
+        AsBike(pNewVehicle)->PlaceOnRoadProperly();
         break;
       default:
         break;
@@ -1830,7 +1833,7 @@ CVehicle *CCarCtrl::CreateCarForScript(Int32 ModelIndex, CVector vecPosition,
     }
 
     if (pNewVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN) {
-      ((CTrain *)pNewVehicle)->m_nTrainFlags.bDerailed = true;
+      AsTrain(pNewVehicle)->m_nTrainFlags.bDerailed = true;
     }
 
     CTheScripts::ClearSpaceForMissionEntity(vecPosition, pNewVehicle);
@@ -1899,15 +1902,15 @@ void CCarCtrl::SetCoordsOfScriptCar(CVehicle *pVehicle, float NewX, float NewY,
 
     switch (pVehicle->GetBaseVehicleType()) {
     case VEHICLE_TYPE_CAR:
-      ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+      AsAutomobile(pVehicle)->PlaceOnRoadProperly();
       break;
 
     case VEHICLE_TYPE_BIKE:
-      ((CBike *)pVehicle)->PlaceOnRoadProperly();
+      AsBike(pVehicle)->PlaceOnRoadProperly();
       break;
 
     case VEHICLE_TYPE_TRAILER:
-      ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+      static_cast<CAutomobile *>(pVehicle)->PlaceOnRoadProperly();
       break;
     }
 
@@ -1981,7 +1984,9 @@ int32 CCarCtrl::ChooseModel(int32 *CarRating) {
     Tries = 0;
     while (Tries < GANG_CAR_PICK_TRIES) {
       while (true) {
-        Int32 R = CGeneral::GetRandomNumberInRange(0, MAX_CARS_IN_CAR_GROUP);
+        // #6064: PC's 23 slots, or the largest group's
+        Int32 R = CGeneral::GetRandomNumberInRange(
+            0, CPopulation::GetCarGroupSlots());
         if (!CPopulation::GetCarGroupCarIsEmpty(Gang + POPCYCLE_TYPEGROUPS,
                                                 R)) {
           MI = CPopulation::GetCarGroupCar(Gang + POPCYCLE_TYPEGROUPS, R);
@@ -2174,8 +2179,7 @@ void CCarCtrl::PossiblyRemoveVehicle(CVehicle *pVehicle) {
   if (!pVehicle->m_nVehicleFlags.bIsLocked && pVehicle->CanBeDeleted() &&
       !CCranes::IsThisCarBeingTargettedByAnyCrane(pVehicle)) {
     if (pVehicle->m_nVehicleFlags.bFadeOut &&
-        CVisibilityPlugins::GetClumpAlpha((RpClump *)pVehicle->GetRwObject()) ==
-            0) {
+        CVisibilityPlugins::GetClumpAlpha(pVehicle->GetRwClump()) == 0) {
       CWorld::Remove(pVehicle);
       delete pVehicle;
       return;
@@ -2683,7 +2687,7 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle,
       CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y;
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -2749,7 +2753,7 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle,
           }
 
           if (pEntity->GetIsTypePed()) {
-            CPed *pPed = (CPed *)pEntity;
+            CPed *pPed = AsPed(pEntity);
 
             if (pVehicle == FindPlayerVehicle()) {
               if (pVehicle->m_cHorn &&
@@ -2793,7 +2797,7 @@ void CCarCtrl::SlowCarDownForCarsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity == pVehicle) {
@@ -2852,8 +2856,10 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle,
     return;
 
   OurFront.z = 0.0f;
-  HisCarDX = ((CPhysical *)pEntity)->m_vecMoveSpeed.x * CARCTRL_SPEED_SCALE;
-  HisCarDY = ((CPhysical *)pEntity)->m_vecMoveSpeed.y * CARCTRL_SPEED_SCALE;
+  HisCarDX =
+      static_cast<CPhysical *>(pEntity)->m_vecMoveSpeed.x * CARCTRL_SPEED_SCALE;
+  HisCarDY =
+      static_cast<CPhysical *>(pEntity)->m_vecMoveSpeed.y * CARCTRL_SPEED_SCALE;
 
   OurCarDX = OurFront.x * OriginalMaxSpeed;
   OurCarDY = OurFront.y * OriginalMaxSpeed;
@@ -2872,11 +2878,11 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle,
   float DeltaSpeedY = HisCarDY - OurCarDY;
 
   CollisionT = TestCollisionBetween2MovingRects_OnlyFrontBumper(
-      (CVehicle *)pEntity, pVehicle, DeltaSpeedX, DeltaSpeedY, &OurFront,
-      &HisFront);
-  CollisionT2 = TestCollisionBetween2MovingRects(pVehicle, (CVehicle *)pEntity,
-                                                 -DeltaSpeedX, -DeltaSpeedY,
-                                                 &HisFront, &OurFront);
+      static_cast<CVehicle *>(pEntity), pVehicle, DeltaSpeedX, DeltaSpeedY,
+      &OurFront, &HisFront);
+  CollisionT2 = TestCollisionBetween2MovingRects(
+      pVehicle, static_cast<CVehicle *>(pEntity), -DeltaSpeedX, -DeltaSpeedY,
+      &HisFront, &OurFront);
   CollisionT = MIN(CollisionT, CollisionT2);
 
   if (CollisionT >= 0.0f && CollisionT < CAR_COLLISION_SLOW_TIME) {
@@ -2899,7 +2905,7 @@ void CCarCtrl::SlowCarDownForOtherCar(CEntity *pEntity, CVehicle *pVehicle,
       if (CTimer::GetTimeInMilliseconds() - pVehicle->AutoPilot.LastTimeMoving >
               CAR_JAM_TIME &&
           CTimer::GetTimeInMilliseconds() -
-                  ((CVehicle *)pEntity)->AutoPilot.LastTimeMoving >
+                  AsVehicle(pEntity)->AutoPilot.LastTimeMoving >
               CAR_JAM_TIME) {
         DotPr = pVehicle->GetMatrix().GetForward().x *
                     pEntity->GetMatrix().GetForward().x +
@@ -3178,7 +3184,7 @@ void CCarCtrl::SlowCarDownForObjectsSectorList(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3349,7 +3355,7 @@ void CCarCtrl::WeaveThroughCarsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -3363,7 +3369,8 @@ void CCarCtrl::WeaveThroughCarsSectorList(CPtrList &list, CVehicle *pVehicle,
               WEAVE_MAX_Z_DIFF &&
           pEntity != pVehicle) {
         if (!(pVehicle->m_nVehicleFlags.bPartOfConvoy &&
-              ((CVehicle *)pEntity)->m_nVehicleFlags.bPartOfConvoy)) {
+              static_cast<CVehicle *>(pEntity)
+                  ->m_nVehicleFlags.bPartOfConvoy)) {
           WeaveForOtherCar(pEntity, pVehicle, pLeftAngle, pRightAngle);
         }
       }
@@ -3531,14 +3538,14 @@ void CCarCtrl::WeaveForOtherCar(CEntity *pEntity, CVehicle *pVehicle,
   if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_FOLLOWCAR_CLOSE &&
       (pEntity == pVehicle->AutoPilot.pTargetEntity ||
        (pEntity->GetIsTypeVehicle() &&
-        ((CVehicle *)pEntity)->m_nVehicleFlags.bPartOfConvoy)))
+        AsVehicle(pEntity)->m_nVehicleFlags.bPartOfConvoy)))
     return;
   if (pVehicle->AutoPilot.Mission == CAutoPilot::MISSION_KILLPED_CLOSE &&
-      pEntity->GetIsTypePed() && ((CPed *)pEntity)->m_nPedFlags.bInVehicle &&
-      ((CPed *)pEntity)->m_pMyVehicle == pVehicle->AutoPilot.pTargetEntity)
+      pEntity->GetIsTypePed() && AsPed(pEntity)->m_nPedFlags.bInVehicle &&
+      AsPed(pEntity)->m_pMyVehicle == pVehicle->AutoPilot.pTargetEntity)
     return;
 
-  pOtherCar = (CVehicle *)pEntity;
+  pOtherCar = AsVehicle(pEntity);
 
   if ((pOtherCar->AutoPilot.Mission == CAutoPilot::MISSION_ESCORT_LEFT ||
        pOtherCar->AutoPilot.Mission == CAutoPilot::MISSION_ESCORT_RIGHT ||
@@ -3768,7 +3775,7 @@ void CCarCtrl::WeaveThroughPedsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -3779,8 +3786,8 @@ void CCarCtrl::WeaveThroughPedsSectorList(CPtrList &list, CVehicle *pVehicle,
           pEntity->GetPosition().y > MinY && pEntity->GetPosition().y < MaxY &&
           ABS(pEntity->GetPosition().z - pVehicle->GetPosition().z) <
               WEAVE_PED_MAX_Z_DIFF) {
-        if (((CPed *)pEntity)->m_pEntityStandingOn != pVehicle &&
-            ((CPed *)pEntity)->m_pAttachToEntity != pVehicle) {
+        if (static_cast<CPed *>(pEntity)->m_pEntityStandingOn != pVehicle &&
+            static_cast<CPed *>(pEntity)->m_pAttachToEntity != pVehicle) {
           WeaveForPed(pEntity, pVehicle, pLeftAngle, pRightAngle);
         }
       }
@@ -3853,7 +3860,7 @@ void CCarCtrl::WeaveThroughObjectsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -3897,8 +3904,8 @@ void CCarCtrl::WeaveForObject(CEntity *pEntity, CVehicle *pVehicle,
   } else if (pEntity->GetModelIndex() == miDoublestreetlight1) {
     CenterPoint.x = 0.0f;
     CenterPoint.y = -DOUBLESTREETLIGHT1_POLE_Y;
-  } else if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(
-                  pEntity->GetModelIndex()))
+  } else if (static_cast<CAtomicModelInfo *>(
+                 CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
                  ->GetIsAnyTree()) {
     CenterPoint.x = 0.0f;
     CenterPoint.y = 0.0f;
@@ -3982,7 +3989,7 @@ bool CCarCtrl::PickNextNodeAccordingStrategy(CVehicle *pVehicle) {
         pVehicle, pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().z,
-        (CVehicle *)pVehicle->AutoPilot.pTargetEntity);
+        static_cast<CVehicle *>(pVehicle->AutoPilot.pTargetEntity));
   case CAutoPilot::MISSION_GOTOCOORDINATES:
   case CAutoPilot::MISSION_GOTOCOORDINATES_ACCURATE:
     return PickNextNodeToFollowPath(pVehicle);
@@ -4024,8 +4031,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle,
     if (pVehicle->pDriver &&
         pVehicle->pDriver->GetCharCreatedBy() == MISSION_CHAR)
       return false;
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-             pVehicle->GetModelIndex()))
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
             ->GetVehicleList() == CARRATING_BIG)
       return false;
 
@@ -4038,8 +4044,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle,
 
     if (pVehicle->IsLawEnforcementVehicle())
       return false;
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-             pVehicle->GetModelIndex()))
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
             ->GetVehicleList() == CARRATING_BIG)
       return false;
     if (pVehicle->pDriver &&
@@ -4071,8 +4076,7 @@ bool CCarCtrl::IsThisAnAppropriateNode(CVehicle *pVehicle,
 
     if (pVehicle->IsLawEnforcementVehicle())
       return false;
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-             pVehicle->GetModelIndex()))
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
             ->GetVehicleList() == CARRATING_BIG)
       return false;
     if (pVehicle->pDriver &&
@@ -5005,7 +5009,7 @@ void CCarCtrl::SwitchBetweenPhysicsAndGhost(CVehicle *pVehicle) {
       pVehicle->SetStatus(STATUS_GHOST);
       if (pVehicle->GetVehicleType() == VEHICLE_TYPE_CAR) {
         for (Int32 C = 0; C <= REAR_RIGHT_WHEEL; C++)
-          ((CAutomobile *)pVehicle)->Damage.SetWheelStatus(C, DT_WHEEL_INTACT);
+          AsAutomobile(pVehicle)->Damage.SetWheelStatus(C, DT_WHEEL_INTACT);
       }
     }
   } else if (pVehicle->GetStatus() == STATUS_GHOST) {
@@ -5013,10 +5017,10 @@ void CCarCtrl::SwitchBetweenPhysicsAndGhost(CVehicle *pVehicle) {
       pVehicle->SetStatus(STATUS_PHYSICS);
       switch (pVehicle->GetBaseVehicleType()) {
       case VEHICLE_TYPE_BIKE:
-        ((CBike *)pVehicle)->PlaceOnRoadProperly();
+        AsBike(pVehicle)->PlaceOnRoadProperly();
         break;
       case VEHICLE_TYPE_CAR:
-        ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+        AsAutomobile(pVehicle)->PlaceOnRoadProperly();
         break;
       }
     }
@@ -5630,8 +5634,8 @@ void CCarCtrl::SteerAICarWithPhysics(CVehicle *pVehicle) {
 
   if (pVehicle->GetModelIndex() == MODEL_VORTEX) // MI_VORTEX
   {
-    ((CPlane *)pVehicle)->m_fThrottleControl = GasPedal;
-    ((CPlane *)pVehicle)->m_fYawControl = SteerAngle;
+    static_cast<CPlane *>(pVehicle)->m_fThrottleControl = GasPedal;
+    static_cast<CPlane *>(pVehicle)->m_fYawControl = SteerAngle;
   }
 }
 
@@ -5726,14 +5730,14 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
   case CAutoPilot::MISSION_RAMCAR_CLOSE:
   case CAutoPilot::MISSION_KILLPED_CLOSE:
     SteerAICarWithPhysicsHeadingForTarget(
-        pVehicle, (CPhysical *)pVehicle->AutoPilot.pTargetEntity,
+        pVehicle, static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity),
         pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
         pGasPedal, pBrakePedal, pHandBrake);
     break;
   case CAutoPilot::MISSION_FOLLOWCAR_CLOSE:
     SteerAICarWithPhysicsHeadingForTarget(
-        pVehicle, (CPhysical *)pVehicle->AutoPilot.pTargetEntity,
+        pVehicle, static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity),
         pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().y, pSteerAngle,
         pGasPedal, pBrakePedal, pHandBrake);
@@ -5744,10 +5748,11 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
       if (DistToTarget < pVehicle->AutoPilot.FollowCarDistance +
                              FOLLOW_CAR_SPEED_MATCH_RANGE) {
         // match the target's speed to keep the following distance
-        float HisSpeed = ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)
-                             ->GetMoveSpeed()
-                             .Magnitude2D() *
-                         CARCTRL_SPEED_SCALE;
+        float HisSpeed =
+            static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity)
+                ->GetMoveSpeed()
+                .Magnitude2D() *
+            CARCTRL_SPEED_SCALE;
         float OurSpeed =
             pVehicle->GetMoveSpeed().Magnitude2D() * CARCTRL_SPEED_SCALE;
         float DistDiff = DistToTarget - pVehicle->AutoPilot.FollowCarDistance;
@@ -5815,8 +5820,12 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
         pVehicle, pVehicle->AutoPilot.pTargetEntity,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
-        ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)->GetMoveSpeed().x,
-        ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)->GetMoveSpeed().y,
+        static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity)
+            ->GetMoveSpeed()
+            .x,
+        static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity)
+            ->GetMoveSpeed()
+            .y,
         pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
     break;
   case CAutoPilot::MISSION_BLOCKPLAYER_HANDBRAKESTOP:
@@ -5828,8 +5837,12 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     SteerAICarWithPhysicsTryingToBlockTarget_Stop(
         pVehicle, pVehicle->AutoPilot.pTargetEntity->GetPosition().x,
         pVehicle->AutoPilot.pTargetEntity->GetPosition().y,
-        ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)->GetMoveSpeed().x,
-        ((CPhysical *)pVehicle->AutoPilot.pTargetEntity)->GetMoveSpeed().y,
+        static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity)
+            ->GetMoveSpeed()
+            .x,
+        static_cast<CPhysical *>(pVehicle->AutoPilot.pTargetEntity)
+            ->GetMoveSpeed()
+            .y,
         pSteerAngle, pGasPedal, pBrakePedal, pHandBrake);
     break;
   case CAutoPilot::MISSION_GOTOCOORDINATES_STRAIGHTLINE:
@@ -5879,10 +5892,10 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
                                                pBrakePedal, pHandBrake);
     break;
   case CAutoPilot::MISSION_HELI_FLYTOCOORS:
-    SteerAIHeliTowardsTargetCoors((CAutomobile *)pVehicle);
+    SteerAIHeliTowardsTargetCoors(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PLANE_FLYTOCOORS:
-    SteerAIPlaneTowardsTargetCoors((CAutomobile *)pVehicle);
+    SteerAIPlaneTowardsTargetCoors(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_GOTOCOORDINATES_ASTHECROWSWIMS:
     SteerAIBoatWithPhysicsHeadingForTarget(
@@ -5915,7 +5928,8 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_ESCORT_REAR:
     SteerAICarTowardsPointInEscort(
-        pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity, 0.0f,
+        pVehicle, static_cast<CVehicle *>(pVehicle->AutoPilot.pTargetEntity),
+        0.0f,
         -(CModelInfo::GetColModel(pVehicle->GetModelIndex())
               .GetBoundBoxMax()
               .y +
@@ -5928,7 +5942,8 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_ESCORT_FRONT:
     SteerAICarTowardsPointInEscort(
-        pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity, 0.0f,
+        pVehicle, static_cast<CVehicle *>(pVehicle->AutoPilot.pTargetEntity),
+        0.0f,
         CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y +
             CModelInfo::GetColModel(
                 pVehicle->AutoPilot.pTargetEntity->GetModelIndex())
@@ -5939,7 +5954,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_ESCORT_LEFT:
     SteerAICarTowardsPointInEscort(
-        pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity,
+        pVehicle, static_cast<CVehicle *>(pVehicle->AutoPilot.pTargetEntity),
         -(CModelInfo::GetColModel(pVehicle->GetModelIndex())
               .GetBoundBoxMax()
               .x +
@@ -5952,7 +5967,7 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_ESCORT_RIGHT:
     SteerAICarTowardsPointInEscort(
-        pVehicle, (CVehicle *)pVehicle->AutoPilot.pTargetEntity,
+        pVehicle, static_cast<CVehicle *>(pVehicle->AutoPilot.pTargetEntity),
         CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().x +
             CModelInfo::GetColModel(
                 pVehicle->AutoPilot.pTargetEntity->GetModelIndex())
@@ -5963,36 +5978,36 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER:
   case CAutoPilot::MISSION_PLANE_ATTACK_PLAYER_POLICE:
-    GetAIPlaneToAttackPlayer((CAutomobile *)pVehicle);
+    GetAIPlaneToAttackPlayer(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PLANE_FLYINDIRECTION:
-    GetAIPlaneToFlyInDirection((CAutomobile *)pVehicle);
+    GetAIPlaneToFlyInDirection(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PLANE_FOLLOW_ENTITY:
-    SteerAIPlaneToFollowEntity((CAutomobile *)pVehicle);
+    SteerAIPlaneToFollowEntity(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PLANE_CRASH_AND_BURN:
-    SteerAIPlaneToCrashAndBurn((CAutomobile *)pVehicle);
+    SteerAIPlaneToCrashAndBurn(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_CRASH_AND_BURN:
-    SteerAIHeliToCrashAndBurn((CAutomobile *)pVehicle);
+    SteerAIHeliToCrashAndBurn(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_ATTACK_PLAYER:
   case CAutoPilot::MISSION_HELI_ATTACK_PLAYER_FLY_AWAY:
-    GetAIHeliToAttackPlayer((CAutomobile *)pVehicle);
+    GetAIHeliToAttackPlayer(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_FLYINDIRECTION:
-    GetAIHeliToFlyInDirection((CAutomobile *)pVehicle);
+    GetAIHeliToFlyInDirection(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_FOLLOW_ENTITY:
   case CAutoPilot::MISSION_HELI_NEWS_BEHAVIOUR:
-    SteerAIHeliToFollowEntity((CAutomobile *)pVehicle);
+    SteerAIHeliToFollowEntity(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_POLICE_BEHAVIOUR:
-    SteerAIHeliAsPoliceHeli((CAutomobile *)pVehicle);
+    SteerAIHeliAsPoliceHeli(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_FLY_AWAY_FROM_PLAYER:
-    SteerAIHeliFlyingAwayFromPlayer((CAutomobile *)pVehicle);
+    SteerAIHeliFlyingAwayFromPlayer(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PARK_PERPENDICULAR:
   case CAutoPilot::MISSION_PARK_PERPENDICULAR_2:
@@ -6006,10 +6021,10 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     break;
   case CAutoPilot::MISSION_HELI_LAND:
   case CAutoPilot::MISSION_HELI_LAND_TOUCHING_DOWN:
-    SteerAIHeliToLand((CAutomobile *)pVehicle);
+    SteerAIHeliToLand(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_HELI_KEEP_ENTITY_IN_VIEW:
-    SteerAIHeliToKeepEntityInView((CAutomobile *)pVehicle);
+    SteerAIHeliToKeepEntityInView(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_DO_DRIVEBY_CLOSE:
     if (pVehicle->AutoPilot.pTargetEntity) {
@@ -6028,10 +6043,10 @@ void CCarCtrl::SteerAICarWithPhysics_OnlyMission(CVehicle *pVehicle,
     }
     break;
   case CAutoPilot::MISSION_PLANE_DOG_FIGHT_ENTITY:
-    GetAIPlaneToDoDogFight((CAutomobile *)pVehicle);
+    GetAIPlaneToDoDogFight(static_cast<CAutomobile *>(pVehicle));
     break;
   case CAutoPilot::MISSION_PLANE_DOG_FIGHT_PLAYER:
-    GetAIPlaneToDoDogFightAgainstPlayer((CAutomobile *)pVehicle);
+    GetAIPlaneToDoDogFightAgainstPlayer(static_cast<CAutomobile *>(pVehicle));
     break;
   }
 }
@@ -6403,7 +6418,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle *pVehicle,
       *pGasPedal = MIN(1.0f, SpeedDiff * 0.125f);
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX && SpeedDiff > 3.0f) {
-      CBmx *pBmx = (CBmx *)pVehicle;
+      CBmx *pBmx = AsBmx(pVehicle);
       if (pBmx->m_fControlPedaling <= 0.0f)
         pBmx->m_fControlPedaling = 10.0f;
     }
@@ -6755,7 +6770,7 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle *pVehicle,
         *pGasPedal = MIN(1.0f, SpeedDiff * 0.125f);
 
       if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX && SpeedDiff > 3.0f) {
-        CBmx *pBmx = (CBmx *)pVehicle;
+        CBmx *pBmx = AsBmx(pVehicle);
         if (pBmx->m_fControlPedaling <= 0.0f)
           pBmx->m_fControlPedaling = 15.0f;
       }
@@ -7122,8 +7137,9 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
   }
 
   CVehicleStateEachFrame *pVehState =
-      (CVehicleStateEachFrame *)&CVehicleRecording::pPlaybackBuffer
-          [Recording][CVehicleRecording::PlaybackIndex[Recording]];
+      reinterpret_cast<CVehicleStateEachFrame *>(
+          &CVehicleRecording::pPlaybackBuffer
+              [Recording][CVehicleRecording::PlaybackIndex[Recording]]);
   float Dist =
       (pVehicle->GetPosition() -
        CVector(pVehState->CoorsX, pVehState->CoorsY, pVehState->CoorsZ))
@@ -7151,8 +7167,9 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPreRecordedPath(CVehicle *pVehicle,
     // the car started at: the steering and speed below follow that frame, not
     // the one the loop moved on to
     CVehicleStateEachFrame *pVehState =
-        (CVehicleStateEachFrame *)&CVehicleRecording::pPlaybackBuffer
-            [Recording][CVehicleRecording::PlaybackIndex[Recording]];
+        reinterpret_cast<CVehicleStateEachFrame *>(
+            &CVehicleRecording::pPlaybackBuffer
+                [Recording][CVehicleRecording::PlaybackIndex[Recording]]);
     Dist = (pVehicle->GetPosition() -
             CVector(pVehState->CoorsX, pVehState->CoorsY, pVehState->CoorsZ))
                .Magnitude();
@@ -7296,7 +7313,7 @@ void CCarCtrl::SteerAICarWithPhysicsHeadingForTarget(
 
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX) {
       if (SpeedDiff > 3.0f) {
-        CBmx *pBmx = (CBmx *)pVehicle;
+        CBmx *pBmx = AsBmx(pVehicle);
         if (pBmx->m_fControlPedaling <= 0.0f) {
           pBmx->m_fControlPedaling = 10.0f;
         }
@@ -8305,7 +8322,7 @@ void CCarCtrl::PossiblyFireHSMissile(CVehicle *pPlane, CEntity *pTargetEntity) {
 }
 
 void CCarCtrl::SteerAIPlaneTowardsTargetCoors(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
   pPlane->m_FlightDirection = CGeneral::GetATanOfXY(
       pPlane->AutoPilot.TargetCoors.x - pPlane->GetPosition().x,
@@ -8314,7 +8331,7 @@ void CCarCtrl::SteerAIPlaneTowardsTargetCoors(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::GetAIPlaneToAttackPlayer(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
   CVector AimForCoors =
       FindPlayerCoors() + FindPlayerSpeed() * TIMER_STEPS_PER_SECOND;
@@ -8347,9 +8364,10 @@ void CCarCtrl::GetAIPlaneToDoDogFightAgainstPlayer(CAutomobile *pVeh) {
 
 // A switch on the diversion, where Android has an if
 void CCarCtrl::GetAIPlaneToDoDogFight(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
-  CPhysical *pTargetPhys = (CPhysical *)pVeh->AutoPilot.pTargetEntity;
+  CPhysical *pTargetPhys =
+      static_cast<CPhysical *>(pVeh->AutoPilot.pTargetEntity);
 
   CVector AimForCoors = pTargetPhys->GetPosition() +
                         pTargetPhys->m_vecMoveSpeed * TIMER_STEPS_PER_SECOND;
@@ -8400,13 +8418,13 @@ void CCarCtrl::GetAIPlaneToDoDogFight(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::GetAIPlaneToFlyInDirection(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
   FlyAIPlaneInCertainDirection(pPlane);
 }
 
 void CCarCtrl::SteerAIPlaneToFollowEntity(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
   pPlane->m_FlightDirection = CGeneral::GetATanOfXY(
       pVeh->AutoPilot.pTargetEntity->GetPosition().x - pPlane->GetPosition().x,
@@ -8417,7 +8435,7 @@ void CCarCtrl::SteerAIPlaneToFollowEntity(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::SteerAIPlaneToCrashAndBurn(CAutomobile *pVeh) {
-  CPlane *pPlane = (CPlane *)pVeh;
+  CPlane *pPlane = static_cast<CPlane *>(pVeh);
 
   pPlane->m_fPitchControl = -0.3f;
   if (pPlane->RandomSeed & 1) {
@@ -8435,7 +8453,7 @@ void CCarCtrl::SteerAIPlaneToCrashAndBurn(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::SteerAIHeliToCrashAndBurn(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   pHeli->m_fPitchControl = -0.3f;
   if (pHeli->RandomSeed & 1) {
@@ -8761,7 +8779,7 @@ void CCarCtrl::FlyAIHeliToTarget_FixedOrientation(CHeli *pHeli,
 // Read through the local, the distance's x term comes out as the original's
 // with no unused local
 void CCarCtrl::SteerAIHeliTowardsTargetCoors(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   if (pHeli->HeliRequestedOrientation >= 0.0f) {
     FlyAIHeliToTarget_FixedOrientation(pHeli, pHeli->HeliRequestedOrientation,
@@ -8788,7 +8806,7 @@ void CCarCtrl::SteerAIHeliTowardsTargetCoors(CAutomobile *pVeh) {
 // World.h (22030). FindPercDependingOnDistToLink needs none since GetPosition()
 // is the original's if/return after the class.
 void CCarCtrl::GetAIHeliToAttackPlayer(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   float FlightDirection =
       CGeneral::GetATanOfXY(FindPlayerCoors().x - pHeli->GetPosition().x,
@@ -8826,7 +8844,7 @@ void CCarCtrl::GetAIHeliToAttackPlayer(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::GetAIHeliToFlyInDirection(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   FlyAIHeliInCertainDirection(pHeli, pHeli->m_FlightDirection, 1000.0f, false);
 }
@@ -8834,7 +8852,7 @@ void CCarCtrl::GetAIHeliToFlyInDirection(CAutomobile *pVeh) {
 // PC passes true to FlyAIHeliToTarget_FixedOrientation, where Android passes
 // false
 void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   pHeli->AutoPilot.TargetCoors = pHeli->AutoPilot.pTargetEntity->GetPosition();
   if (pHeli->AutoPilot.AimAheadOfTarget) {
@@ -8877,7 +8895,7 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh) {
 
     if (Dist < 25.0f) {
       if (pVeh->AutoPilot.pTargetEntity->GetIsTypeVehicle()) {
-        CVehicle *pTargetVeh = (CVehicle *)pVeh->AutoPilot.pTargetEntity;
+        CVehicle *pTargetVeh = AsVehicle(pVeh->AutoPilot.pTargetEntity);
         if (pTargetVeh->GetStatus() == STATUS_SIMPLE ||
             pTargetVeh->GetStatus() == STATUS_PHYSICS) {
           // the line table's order (arm64 keeps it)
@@ -8887,12 +8905,13 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh) {
           pTargetVeh->SetStatus(STATUS_PHYSICS);
         }
       } else if (pVeh->AutoPilot.pTargetEntity->GetIsTypePed()) {
-        CPed *pPed = (CPed *)pVeh->AutoPilot.pTargetEntity;
+        CPed *pPed = AsPed(pVeh->AutoPilot.pTargetEntity);
 
         CTask *pTaskActive = pPed->GetPedIntelligence()->GetTaskActive();
         if (pTaskActive &&
             pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER) {
-          CTaskComplexWander *pTaskWander = (CTaskComplexWander *)pTaskActive;
+          CTaskComplexWander *pTaskWander =
+              AsTask<CTaskComplexWander>(pTaskActive);
           pTaskWander->SetMoveState(PEDMOVE_SPRINT);
         }
       }
@@ -8916,7 +8935,7 @@ void CCarCtrl::SteerAIHeliToFollowEntity(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::SteerAIHeliAsPoliceHeli(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   float FlightDirection = CGeneral::GetATanOfXY(
       pHeli->AutoPilot.pTargetEntity->GetPosition().x - pHeli->GetPosition().x,
@@ -8943,7 +8962,7 @@ void CCarCtrl::SteerAIHeliAsPoliceHeli(CAutomobile *pVeh) {
 }
 
 void CCarCtrl::SteerAIHeliFlyingAwayFromPlayer(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   float FlightDirection =
       CGeneral::GetATanOfXY(FindPlayerCoors().x - pHeli->GetPosition().x,
@@ -8955,7 +8974,7 @@ void CCarCtrl::SteerAIHeliFlyingAwayFromPlayer(CAutomobile *pVeh) {
 
 // Unlike Android's: the throttle cut first
 void CCarCtrl::SteerAIHeliToLand(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   float FlightDirection = CGeneral::GetATanOfXY(
       pHeli->AutoPilot.TargetCoors.x - pHeli->GetPosition().x,
@@ -8991,7 +9010,7 @@ void CCarCtrl::SteerAIHeliToLand(CAutomobile *pVeh) {
 // round (#1696). Unlike Android's: the yaw multiplied by -1, and the throttle
 // set to 0.3 and then added to in each arm of the height test
 void CCarCtrl::SteerAIHeliToKeepEntityInView(CAutomobile *pVeh) {
-  CHeli *pHeli = (CHeli *)pVeh;
+  CHeli *pHeli = static_cast<CHeli *>(pVeh);
 
   float FlightDirection = CGeneral::GetATanOfXY(
       pHeli->AutoPilot.pTargetEntity->GetPosition().x - pHeli->GetPosition().x,
@@ -10046,9 +10065,9 @@ bool CCarCtrl::CreatePoliceChase(CVehicle *pLeader, Int32 CarRating,
     CWorld::Add(pNewCopCar);
 
     if (pNewCopCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-      ((CBike *)pNewCopCar)->PlaceOnRoadProperly();
+      AsBike(pNewCopCar)->PlaceOnRoadProperly();
     else
-      ((CAutomobile *)pNewCopCar)->PlaceOnRoadProperly();
+      static_cast<CAutomobile *>(pNewCopCar)->PlaceOnRoadProperly();
 
     CCarAI::AddPoliceCarOccupants(pNewCopCar, true);
 
@@ -10166,9 +10185,9 @@ bool CCarCtrl::CreateConvoy(CVehicle *pLeader, Int32 CarRating) {
           CWorld::Add(pNewConvoyMember);
 
           if (pNewConvoyMember->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-            ((CBike *)pNewConvoyMember)->PlaceOnRoadProperly();
+            AsBike(pNewConvoyMember)->PlaceOnRoadProperly();
           else if (pNewConvoyMember->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-            ((CAutomobile *)pNewConvoyMember)->PlaceOnRoadProperly();
+            AsAutomobile(pNewConvoyMember)->PlaceOnRoadProperly();
 
           SetUpDriverAndPassengersForVehicle(pNewConvoyMember, CarRating, 0,
                                              true, false,

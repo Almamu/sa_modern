@@ -22,6 +22,7 @@
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
+#include "../Core/PerfOverlay.h" // Display > Other's Performance Overlay (#6075)
 #include "../Core/Renderer.h"
 #include "../Core/Stats.h"
 #include "../Core/TimeCycle.h" // PS2 Visuals' colours (#5791)
@@ -32,7 +33,9 @@
 #include "../Maths/Maths.h"
 #include "../Peds/population.h"
 #include "../Pipes/PC_PlantsMgr.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/PostEffects.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
@@ -41,6 +44,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psGetEnvironment, psDebugOutput
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 #include "../win/win.h"
@@ -50,15 +54,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <windows.h>
 
 static bool8 GetFxaaSetting(); // the port's FXAA setting, for the Antialiasing
                                // setting (below)
 int32 AntiAliasingInUse();     // the Antialiasing row's value in use (below)
-bool ReadRegistryNumber(const char *name,
-                        int32 *value); // osw.cpp's (osw_linux.cpp's): sa.ini's,
-                                       // by the registry's name
-LONG WriteRegistryString(const char *name, const char *value);
 
 #include "../Core/Main.h"
 
@@ -328,21 +327,14 @@ void CMenuManager::CentreMousePointer() {
   CenterOfScreen.y = RsGlobal.screenHeight * 0.5f;
 
   if (CenterOfScreen.x != 0.0f && CenterOfScreen.y != 0.0f) {
-    POINT Point;
-
-    Point.x = RsGlobal.screenWidth / 2;
-    Point.y = RsGlobal.screenHeight / 2;
-    ClientToScreen((HWND)PSGLOBAL(hWnd), &Point);
-    SetCursorPos(Point.x, Point.y);
-
-    // the original's own second POINT: it converts the halves from slots of
-    // their own (written straight into lastMousePos is 35 bytes off, through
-    // Point 8). The DWARF can't say: Android's build has no body here
-    POINT HalfScreen;
-    HalfScreen.x = RsGlobal.screenWidth / 2;
-    HalfScreen.y = RsGlobal.screenHeight / 2;
-    PSGLOBAL(lastMousePos).x = HalfScreen.x;
-    PSGLOBAL(lastMousePos).y = HalfScreen.y;
+    // PC put the cursor at the window's middle itself (ClientToScreen and
+    // SetCursorPos on the halves), then set lastMousePos to them: the platform
+    // layer's psMouseSetPos does both (#6143), and leaves a cursor that's
+    // already there where it is (#6005)
+    RwV2d HalfScreen;
+    HalfScreen.x = (RwReal)(RsGlobal.screenWidth / 2);
+    HalfScreen.y = (RwReal)(RsGlobal.screenHeight / 2);
+    psMouseSetPos(&HalfScreen);
   }
 }
 
@@ -408,7 +400,9 @@ void CMenuManager::SaveSettings() {
   // is kept, as gta_sa.set had it
   Settings.antiAliasing =
       m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL ? 1 : m_PrefsAntiAliasing;
-  Settings.fxQuality = g_fx.GetFxQuality();
+  // #6026: the FX level the split settings are closest to, kept for the builds
+  // from before (GraphicsQuality.h)
+  Settings.fxQuality = GraphicsQualityToFx();
   Settings.lod = m_PrefsLOD;
   Settings.subtitles = m_PrefsShowSubtitles != 0;
   // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554:
@@ -429,14 +423,14 @@ void CMenuManager::SaveSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  MenuSettingsWrite(Settings, UserSettings());
-  UserSettingsMarkChanged();
+  CUserSettings::WriteMenuSettings(Settings, CUserSettings::GetDocument());
+  CUserSettings::MarkChanged();
 
   // the Frame Limiter's limit (gta_sa.set kept PC's on/off,
   // m_PrefsFrameLimiter, and the registry the others)
   char Limit[16];
   sprintf(Limit, "%d", (int)GetFrameLimit());
-  UserSettingsSet("Display", "FrameLimit", Limit);
+  CUserSettings::Set("Display", "FrameLimit", Limit);
 
   // the resolution as its size (gta_sa.set kept its number in RenderWare's mode
   // list, which another display or renderer numbers differently):
@@ -447,14 +441,14 @@ void CMenuManager::SaveSettings() {
     char Size[48];
     sprintf(Size, "%dx%dx%d", (int)VideoMode.width, (int)VideoMode.height,
             (int)VideoMode.depth);
-    UserSettingsSet("Display", "Resolution", Size);
-    UserSettingsRemove("Port", "ImportedVideoMode");
+    CUserSettings::Set("Display", "Resolution", Size);
+    CUserSettings::Remove("Port", "ImportedVideoMode");
   }
 
   WriteBindingsToUserSettings();
   CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
-  UserSettingsFillDefaults();
-  UserSettingsSave();
+  CUserSettings::FillDefaults();
+  CUserSettings::Save();
   CPlayerPads::ShowInMenu(ShownPlayer);
 }
 
@@ -466,7 +460,7 @@ void CMenuManager::SaveSettings() {
 RwInt32 SavedResolutionMode() {
   std::string Text;
   int Width, Height, Depth;
-  if (!UserSettingsGet("Display", "Resolution", &Text))
+  if (!CUserSettings::Get("Display", "Resolution", &Text))
     return -1;
   if (sscanf(Text.c_str(), "%dx%dx%d", &Width, &Height, &Depth) != 3) {
     PortLogWarn("sa.ini: [Display] Resolution=%s isn't "
@@ -555,7 +549,8 @@ void CMenuManager::LoadSettings() {
   Settings.joyInvert[5] = m_PrefsJoyRightAxisInvert;
   Settings.legend = m_PrefsShowLegend != 0;
   Settings.lastUserTrack = m_PrefsLastUserTrackID;
-  bool bSaved = MenuSettingsRead(UserSettings(), &Settings);
+  bool bSaved =
+      CUserSettings::ReadMenuSettings(CUserSettings::GetDocument(), &Settings);
 
   CCamera::m_fMouseAccelHorzntl = Settings.mouseAccel;
   MousePointerStateHelper.m_bUpAndDownInverted = Settings.upAndDownInverted;
@@ -595,7 +590,7 @@ void CMenuManager::LoadSettings() {
   // the Frame Limiter: PC's on/off is the limit 30 (GetFrameLimit)
   int32 Limit;
   if (ReadRegistryNumber("FrameLimit", &Limit)) {
-    if (!IsUserSettingsFrameLimit(Limit)) {
+    if (!CUserSettings::IsFrameLimit(Limit)) {
       PortLogWarn("sa.ini: [Display] FrameLimit=%d isn't 25, 30, 60, 90, 120, "
                   "140, 300 or 0; the default "
                   "is used\n",
@@ -610,7 +605,7 @@ void CMenuManager::LoadSettings() {
   // SavedResolutionMode)
   int32 ImportedMode;
   std::string ImportedText;
-  if (UserSettingsGet("Port", "ImportedVideoMode", &ImportedText) &&
+  if (CUserSettings::Get("Port", "ImportedVideoMode", &ImportedText) &&
       (ImportedMode = atoi(ImportedText.c_str())) > 0)
     m_PrefsResolutionDisp = ImportedMode;
 
@@ -635,10 +630,16 @@ void CMenuManager::LoadSettings() {
       TheText.Load(false);
       bFrontEnd_ReloadObrTxtGxt = true;
       InitialiseChangedLanguageSettings(false);
-      OutputDebugString("The previously saved language is now in use");
+      psDebugOutput("The previously saved language is now in use");
     } else
       LoadedLanguage = false;
   }
+
+  // #6026: Visual FX Quality's split settings, sa.ini's or, from a sa.ini
+  // from before, Visual FX Quality's; a new sa.ini's are Medium's, PC's FX
+  // Very High
+  LoadGraphicsQuality();
+  g_fx.SetFxQuality((FxQuality_e)GraphicsQualityToFx());
 
   // the Antialiasing row's value (#5683): the level, with FXAA's bit when the
   // port's FXAA setting is on
@@ -777,7 +778,7 @@ bool8 GetFramePacing() {
       value = 0;
     }
     ChosenFramePacing = value == 1 ? 1 : 0;
-    const char *test = getenv("GTASA_PORT_FRAME_PACING");
+    const char *test = psGetEnvironment("GTASA_PORT_FRAME_PACING");
     if (test && *test)
       ChosenFramePacing = atoi(test) != 0 ? 1 : 0;
   }
@@ -832,7 +833,6 @@ void SetSkipDeviceWindow(bool8 skip) {
 // default), borderless or windowed; a sa.ini without it gets "fullscreen"
 // written, so the choice is there to find
 void ApplyWindowMode(int32 Mode);
-LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
 static const char *const WindowModeNames[NUM_WINDOW_MODES] = {
     "fullscreen", "borderless", "windowed"};
 static int8 ChosenWindowMode = -1; // sa.ini's, read once
@@ -842,10 +842,9 @@ static int8 LastFullScreenMode =
 int8 GetWindowMode() {
   if (ChosenWindowMode < 0) {
     char Value[32];
-    DWORD Type;
     ChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("WindowMode", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("WindowMode", Value, sizeof(Value) - 1))
       WriteRegistryString("WindowMode",
                           WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
     else {
@@ -925,14 +924,173 @@ int32 GetMenuDisplay() {
 
 // the next display (step 1) or the one before (-1), wrapping; kept at once, as
 // the registry's rows are
+// the registry's rows are. #6026: no helper text while the row changes; the
+// restart notice comes on leaving the page (IsRestartNeeded)
 static void ChangeMenuDisplay(int32 Step) {
   const int32 Count = MenuGetNumDisplays();
   ChosenDisplay = (GetMenuDisplay() + Step + Count) % Count;
   MenuSetDisplay(ChosenDisplay);
-  if (ChosenDisplay != MenuGetDisplayInUse())
-    FrontEndMenuManager.SetHelperText(HELPER_DISPLAY_NEXT_START);
-  else
-    FrontEndMenuManager.ResetHelperText();
+}
+
+// Display > Screen's Renderer row (#6026; the user's layout, 2026-12-29): not
+// PC's. The renderer the start-up window (osw.cpp's DialogFunc, osw_linux.cpp's
+// PortSelectDevice) chooses and saves as sa.ini's [Display] Renderer, for the
+// next start: RenderWare's driver is picked before the menu. The platform layer
+// lists the ones this build has
+int32 MenuGetNumRenderers();
+int32 MenuGetRendererInUse();
+int32 MenuGetSavedRenderer();
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size);
+void MenuSetRenderer(int32 Renderer);
+static int32 ChosenRenderer = -1; // sa.ini's, read once
+
+int32 GetMenuRenderer() {
+  if (ChosenRenderer < 0)
+    ChosenRenderer = MenuGetSavedRenderer();
+  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
+    ChosenRenderer = MenuGetRendererInUse();
+  if (ChosenRenderer < 0 || ChosenRenderer >= MenuGetNumRenderers())
+    ChosenRenderer = 0;
+  return ChosenRenderer;
+}
+
+static void ChangeMenuRenderer(int32 Step) {
+  const int32 Count = MenuGetNumRenderers();
+  if (Count < 1)
+    return;
+  ChosenRenderer = (GetMenuRenderer() + Step + Count) % Count;
+  MenuSetRenderer(ChosenRenderer);
+}
+
+const char *GetMenuRendererText() {
+  static char Text[32];
+  MenuGetRendererName(GetMenuRenderer(), Text, sizeof(Text));
+  return Text;
+}
+
+// #6026 (the user's request, 2026-12-29): whether a setting the game reads only
+// at the start (Screen's Renderer and Monitor) was changed from the one in
+// use, so that leaving the page says a restart is needed (HELPER_RESTART).
+// Every other row of Display's pages is used at once, the graphics presets'
+// among them
+bool8 IsRestartNeeded() {
+  return GetMenuDisplay() != MenuGetDisplayInUse() ||
+         (MenuGetNumRenderers() > 1 &&
+          GetMenuRenderer() != MenuGetRendererInUse());
+}
+
+static void SetSmoothGradients(bool8 on); // below
+
+// Display > Graphics' Graphics Preset row (#6026; the user's table,
+// 2026-12-29): every row of Graphics and View Distance at once, and nothing
+// else (not Screen's, not Visual Style's look). Medium is PC 1.0 at Visual FX
+// Very High with PC's other defaults, "Medium (Original)", and a new sa.ini's.
+// PC's lower FX levels are Low and Very Low; above Medium is the port's own. No
+// key of its own: the row shows the preset the settings are, or Custom
+struct GraphicsPresetValues {
+  int8 Shadow, Particle, Vegetation, Reflection, Cloud, Anisotropy;
+  bool8 MipMap;
+  int8 AntiAliasing; // the level: 1 none, 2, 4, 8
+  bool8 Fxaa, SmoothGradients;
+  float Lod;
+  bool8 DrawToFog;
+  float Grass, CarSpawn, PedSpawn; // Grass 0: PC's (the row's Off)
+};
+
+static const GraphicsPresetValues GraphicsPresets[NUM_GRAPHICS_PRESETS] = {
+    // Very Low: PC at Visual FX Low, with no shadows and PC's shortest draw
+    // distance
+    {SHADOW_QUALITY_DISABLED, PARTICLE_QUALITY_VERY_LOW, VEGETATION_QUALITY_OFF,
+     REFLECTION_QUALITY_VERY_LOW, CLOUD_QUALITY_VERY_LOW,
+     TEXTURE_ANISOTROPY_OFF, true, 1, false, false, LOD_MIN, false, 0.0f, 1.0f,
+     1.0f},
+    // Low: PC at Visual FX Medium
+    {SHADOW_QUALITY_LOW, PARTICLE_QUALITY_LOW, VEGETATION_QUALITY_LOW,
+     REFLECTION_QUALITY_LOW, CLOUD_QUALITY_LOW, TEXTURE_ANISOTROPY_OFF, true, 1,
+     false, false, 1.0f, false, 0.0f, 1.0f, 1.0f},
+    // Medium (Original): PC at Visual FX Very High and its other defaults,
+    // but for Smooth Gradients, on (the user's one exception, 2026-12-30)
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_MEDIUM, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_MEDIUM, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 1, false, true, LOD_DEFAULT, false, 0.0f, 1.0f, 1.0f},
+    // High: PC's menu at its most (its slider's 1.8, 4X), and the port's
+    // additions that keep the look
+    {SHADOW_QUALITY_MEDIUM, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 4, false, true, LOD_PC_MAX, true, 1.0f, 1.0f, 1.0f},
+    // Ultra: further, with Shadow Quality's shadow map (#6025)
+    {SHADOW_QUALITY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 4, true, true, 2.8f, true, 2.0f, 1.5f, 1.5f},
+    // Max: every row at its most, the shadow map's near cascade too
+    {SHADOW_QUALITY_VERY_HIGH, PARTICLE_QUALITY_HIGH, VEGETATION_QUALITY_MEDIUM,
+     REFLECTION_QUALITY_HIGH, CLOUD_QUALITY_MEDIUM, TEXTURE_ANISOTROPY_MAX,
+     true, 8, false, true, LOD_MAX, true, 3.0f, 3.0f, 3.0f},
+};
+
+static bool8 SameSetting(float a, float b) { return ABS(a - b) < 0.01f; }
+
+// the preset the settings are, or GRAPHICS_PRESET_CUSTOM. Texture Filtering's
+// 16 where the card's most is 16 counts as its most
+int32 GetGraphicsPreset() {
+  const CMenuManager &Menu = FrontEndMenuManager;
+  for (int32 i = 0; i < NUM_GRAPHICS_PRESETS; i++) {
+    const GraphicsPresetValues &p = GraphicsPresets[i];
+    if (GetShadowQuality() == p.Shadow && GetParticleQuality() == p.Particle &&
+        GetVegetationQuality() == p.Vegetation &&
+        GetReflectionQuality() == p.Reflection &&
+        GetCloudQuality() == p.Cloud &&
+        (GetTextureAnisotropy() == p.Anisotropy ||
+         (p.Anisotropy == TEXTURE_ANISOTROPY_MAX &&
+          TextureAnisotropyShown() >= 16)) &&
+        (Menu.m_PrefsMipMap != 0) == (p.MipMap != 0) &&
+        (Menu.m_PrefsAntiAliasing & ~ANTIALIASING_FXAA_LEVEL) ==
+            p.AntiAliasing &&
+        (GetFxaaSetting() != 0) == (p.Fxaa != 0) &&
+        (GetSmoothGradients() != 0) == (p.SmoothGradients != 0) &&
+        SameSetting(Menu.m_PrefsLOD, p.Lod) &&
+        CRenderer::GetDrawToFog() == (p.DrawToFog != 0) &&
+        SameSetting(CPlantMgr::GetGrassDistanceSetting(), p.Grass) &&
+        SameSetting(CCarCtrl::GetCarSpawnDistanceSetting(), p.CarSpawn) &&
+        SameSetting(CPopulation::GetPedSpawnDistanceSetting(), p.PedSpawn))
+      return i;
+  }
+  return GRAPHICS_PRESET_CUSTOM;
+}
+
+// the row's choice not applied yet (left and right; Enter or a click applies
+// it, as Anti Aliasing's), or -1
+int32 GraphicsPresetShown = -1;
+
+// every row of the preset's but Anti Aliasing, which the row applies with
+// the device (ProcessPCMenuOptions), and Mip Mapping, which only the start-up
+// menu changes, as its row (every preset has it on)
+static void ApplyGraphicsPresetRows(int32 Preset) {
+  CMenuManager &Menu = FrontEndMenuManager;
+  const GraphicsPresetValues &p = GraphicsPresets[Preset];
+  SetShadowQuality(p.Shadow);
+  SetParticleQuality(p.Particle);
+  SetVegetationQuality(p.Vegetation);
+  SetReflectionQuality(p.Reflection);
+  SetCloudQuality(p.Cloud);
+  SetTextureAnisotropy(p.Anisotropy);
+  if (Menu.m_MainMenu && (Menu.m_PrefsMipMap != 0) != (p.MipMap != 0)) {
+    Menu.m_PrefsMipMap = p.MipMap;
+    RwTextureSetMipmapping(Menu.m_PrefsMipMap);
+  }
+  SetSmoothGradients(p.SmoothGradients);
+  Menu.m_PrefsLOD = p.Lod;
+  CRenderer::SetLodDistanceScale(Menu.m_PrefsLOD);
+  CRenderer::SetDrawToFog(p.DrawToFog != 0);
+  CPlantMgr::SetGrassDistanceSetting(p.Grass);
+  CCarCtrl::SetCarSpawnDistanceSetting(p.CarSpawn);
+  CPopulation::SetPedSpawnDistanceSetting(p.PedSpawn);
+}
+
+// the preset's Anti Aliasing, as the row's entry (the level, with FXAA's bit)
+static int32 GraphicsPresetAntiAliasing(int32 Preset) {
+  return GraphicsPresets[Preset].AntiAliasing |
+         (GraphicsPresets[Preset].Fxaa ? ANTIALIASING_FXAA_LEVEL : 0);
 }
 
 // the row's text (Frontend.cpp's DrawStandardMenus): the display's number and
@@ -956,8 +1114,9 @@ const char *GetMenuDisplayText() {
 // user's choice, 2026-12-10); off is PC's 8-bit frame, unchanged. The renderers
 // read it at every swap (the ports' rwmbr_os.cpp, the D3D9 driver's
 // d3d9device.c), so a change shows at the next frame. Kept in sa.ini ([Display]
-// SmoothGradients, #5664), 0 off, anything else or none on; a sa.ini without it
-// gets "1" written, so the choice is there to find
+// SmoothGradients, #5664), 0 off, anything else on; a sa.ini without it gets
+// "1" written (the Medium preset's too: #6026's one exception to PC's look, the
+// user's choice), so the choice is there to find
 static int8 ChosenSmoothGradients = -1; // sa.ini's, read once
 
 bool8 GetSmoothGradients() {
@@ -976,7 +1135,7 @@ bool8 GetSmoothGradients() {
 // $GTASA_PORT_SMOOTH_GRADIENTS's 0 or 1 (a test's, as $GTASA_PORT_FXAA is),
 // which the menu doesn't show
 extern "C" int PortSmoothGradients(void) {
-  const char *test = getenv("GTASA_PORT_SMOOTH_GRADIENTS");
+  const char *test = psGetEnvironment("GTASA_PORT_SMOOTH_GRADIENTS");
   if (test && *test)
     return atoi(test) != 0;
   return GetSmoothGradients() != 0;
@@ -1052,6 +1211,9 @@ void SetVectorArt(bool8 on) {
   if (was && !on)
     CVectorArt::Shutdown(); // the worker stopped, the rasters freed
 }
+
+// Display > Graphics' "Shadow Quality" row (#6025) and Visual FX Quality's
+// other settings (#6026): GraphicsQuality.cpp keeps them in sa.ini
 
 // Display's HUD page (the user's request, 2026-12-14): HUD Aspect, 4:3 (0, the
 // default: the HUD in the 4:3 box in the middle, #5554) or Widescreen (1: each
@@ -1162,9 +1324,8 @@ static void SetRenderScale(float scale) {
 float GetRenderScale() {
   if (ChosenRenderScale < 0.0f) {
     char Value[32];
-    DWORD Type;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("RenderScale", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("RenderScale", Value, sizeof(Value) - 1))
       SetRenderScale(1.0f);
     else
       ChosenRenderScale = ClampRenderScale((float)atof(Value));
@@ -1176,7 +1337,7 @@ float GetRenderScale() {
 // $GTASA_PORT_RENDER_SCALE's (a test's, as $GTASA_PORT_FXAA is), which the menu
 // doesn't show
 extern "C" float PortRenderScale(void) {
-  const char *test = getenv("GTASA_PORT_RENDER_SCALE");
+  const char *test = psGetEnvironment("GTASA_PORT_RENDER_SCALE");
   if (test && *test)
     return ClampRenderScale((float)atof(test));
   return GetRenderScale();
@@ -1388,7 +1549,10 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     SetWindowMode(WINDOW_MODE_FULL_SCREEN); // Display Mode (#5808): PC's
     break;
   case SCR_DISPLAY_ADVANCED:
-    g_fx.SetFxQuality(FX_QUALITY_HIGH);
+    // #6026: Medium, PC's Visual FX Very High (the user's levels,
+    // 2026-12-29)
+    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH);
+    SetGraphicsQualityFromFx(FX_QUALITY_VERY_HIGH);
     m_PrefsLOD = LOD_DEFAULT;
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     m_PrefsMipMap = true;
@@ -1422,6 +1586,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     CStreaming::SetTrafficVariety(false);   // #5807: PC's
     CCarCtrl::SetKeepTrafficSetting(false); // #5851: PC's
     m_PrefsSavePhotosToGallery = true;
+    CPerfOverlay::SetLevel(PERF_OVERLAY_OFF); // #6075
     break;
   case SCR_DISPLAY_SUBTITLES:
     m_PrefsShowSubtitles = false; // PC's Display Setup default (Interface's row
@@ -1528,6 +1693,62 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     ChangeMenuDisplay(
         LeftRight < 0 ? -1 : 1); // Enter steps on as the right arrow does
     break;
+  case MENUOPT_GRAPHICS_PRESET: // #6026: left and right choose, Enter applies
+    if (!EnterMenuOption) {
+      int32 Shown =
+          GraphicsPresetShown >= 0 ? GraphicsPresetShown : GetGraphicsPreset();
+      if (Shown == GRAPHICS_PRESET_CUSTOM) // from Custom: Medium's either side
+        Shown = LeftRight < 0 ? GRAPHICS_PRESET_MEDIUM + 1
+                              : GRAPHICS_PRESET_MEDIUM - 1;
+      GraphicsPresetShown =
+          (Shown + (LeftRight < 0 ? -1 : 1) + NUM_GRAPHICS_PRESETS) %
+          NUM_GRAPHICS_PRESETS;
+    } else if (GraphicsPresetShown >= 0) {
+      const int32 Preset = GraphicsPresetShown;
+      GraphicsPresetShown = -1;
+      ApplyGraphicsPresetRows(Preset);
+      if (GraphicsPresetAntiAliasing(Preset) != AntiAliasingInUse()) {
+        // as the Anti Aliasing row's Enter: FXAA first, as the renderers read
+        // it with the level
+        m_PrefsAntiAliasingDisp = GraphicsPresetAntiAliasing(Preset);
+        SetFxaaSetting(GraphicsPresets[Preset].Fxaa);
+        m_PrefsAntiAliasing = GraphicsPresets[Preset].AntiAliasing;
+        RwD3D9ChangeMultiSamplingLevels(m_PrefsAntiAliasing);
+        CSettings__SetCurrentVideoMode(m_PrefsResolution);
+      }
+      SaveSettings();
+      ResetHelperText();
+    }
+    break;
+  case MENUOPT_RENDERER: // #6026: for the next start, as Monitor
+    ChangeMenuRenderer(LeftRight < 0 ? -1 : 1);
+    break;
+  // #6026: Visual FX Quality's split settings (GraphicsQuality.h), the next
+  // level or the one before, wrapping as Visual FX Quality's did; used at once
+  case MENUOPT_PARTICLE_QUALITY:
+    SetParticleQuality((GetParticleQuality() + (LeftRight < 0 ? -1 : 1) +
+                        NUM_PARTICLE_QUALITIES) %
+                       NUM_PARTICLE_QUALITIES);
+    break;
+  case MENUOPT_VEGETATION_QUALITY:
+    SetVegetationQuality((GetVegetationQuality() + (LeftRight < 0 ? -1 : 1) +
+                          NUM_VEGETATION_QUALITIES) %
+                         NUM_VEGETATION_QUALITIES);
+    break;
+  case MENUOPT_REFLECTION_QUALITY:
+    SetReflectionQuality((GetReflectionQuality() + (LeftRight < 0 ? -1 : 1) +
+                          NUM_REFLECTION_QUALITIES) %
+                         NUM_REFLECTION_QUALITIES);
+    break;
+  case MENUOPT_CLOUD_QUALITY:
+    SetCloudQuality(
+        (GetCloudQuality() + (LeftRight < 0 ? -1 : 1) + NUM_CLOUD_QUALITIES) %
+        NUM_CLOUD_QUALITIES);
+    break;
+  case MENUOPT_TEXTURE_FILTERING:
+    SetTextureAnisotropy(
+        NextTextureAnisotropy(GetTextureAnisotropy(), LeftRight < 0 ? -1 : 1));
+    break;
   case MENUOPT_WINDOW_MODE:
     // Full Screen, Borderless, Windowed (#5808), wrapping; Enter steps on as
     // the right arrow does. Shown at once
@@ -1547,6 +1768,13 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
     CCarCtrl::SetKeepTrafficSetting(
         !CCarCtrl::GetKeepTrafficSetting()); // #5851: kept in sa.ini, used at
                                              // once
+    break;
+  case MENUOPT_PERF_OVERLAY: // #6075: the next level, or the one before,
+                             // kept in sa.ini, shown from the next frame
+    CPerfOverlay::SetLevel((CPerfOverlay::GetLevel() +
+                            (LeftRight < 0 ? -1 : 1) +
+                            NUM_PERF_OVERLAY_LEVELS) %
+                           NUM_PERF_OVERLAY_LEVELS);
     break;
   // Display's HUD page: kept in sa.ini at once, and drawn so from the next
   // frame
@@ -1582,6 +1810,30 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
                                GRASS_DISTANCE_LOWEST, GRASS_DISTANCE_HIGHEST,
                                GRASS_DISTANCE_STEP);
     CPlantMgr::SetGrassDistanceSetting(next);
+    break;
+  }
+  // Streaming Memory (#6066): Auto, 512 MB, 1 GB, 2 GB, 4 GB, round; the
+  // 32-bit builds have Auto and 512 MB only (their address space). A value
+  // sa.ini has that isn't one of them steps to the next. Used at once
+  case MENUOPT_STREAMING_MEMORY: {
+    static const int32 Choices[] = {0, 512, 1024, 2048, 4096};
+    const int32 NumChoices = sizeof(void *) == 8 ? 5 : 2;
+    const int32 Now = CStreaming::GetMemoryChoice();
+    int32 Index = -1;
+    for (int32 C = 0; C < NumChoices; C++)
+      if (Choices[C] == Now)
+        Index = C;
+    if (Index < 0) { // not one of the row's: the next above or below it
+      Index = LeftRight < 0 ? NumChoices : 0;
+      for (int32 C = 1; C < NumChoices; C++)
+        if (LeftRight < 0 ? Choices[C] < Now : Choices[C] > Now) {
+          Index = LeftRight < 0 ? C + 1 : C - 1;
+          if (LeftRight > 0)
+            break;
+        }
+    }
+    CStreaming::SetMemoryChoice(
+        Choices[(Index + (LeftRight < 0 ? -1 : 1) + NumChoices) % NumChoices]);
     break;
   }
   case MENUOPT_PED_SPAWN_DISTANCE:
@@ -1755,7 +2007,16 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
       g_fx.SetFxQuality(FX_QUALITY_HIGH);
     else if (g_fx.GetFxQuality() == FX_QUALITY_LOW)
       g_fx.SetFxQuality(FX_QUALITY_MEDIUM);
+    // #6026: the row sets each of its split settings to the level's, as PC's
+    // decided them all
+    SetGraphicsQualityFromFx(g_fx.GetFxQuality());
     SaveSettings();
+    break;
+  case MENUOPT_SHADOW_QUALITY: // #6025: the next one, or the one before,
+                               // wrapping as Visual FX Quality's
+    SetShadowQuality(
+        (GetShadowQuality() + (LeftRight < 0 ? -1 : 1) + NUM_SHADOW_QUALITIES) %
+        NUM_SHADOW_QUALITIES);
     break;
   case MENUOPT_PLAY_MODE:
     m_PrefsPlayMode += LeftRight;
@@ -2321,7 +2582,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
 
 void CMenuManager::SaveStatsToFile() {
   Char *StatsString;
-  char StatsDate[9]; // _strdate's "mm/dd/yy" and its terminator
+  char StatsDate[9]; // PC's _strdate's "mm/dd/yy" and its terminator
   char *MissionName;
   FILE *fid;
   bool Saved = false;
@@ -2331,7 +2592,13 @@ void CMenuManager::SaveStatsToFile() {
   // (CFileMgr::SetDirMyDocuments)
   bool InUserFolder = CFileMgr::SetDirMyDocuments();
 
-  _strdate(StatsDate);
+  // PC's _strdate (MSVC's), the local date as "mm/dd/yy": the platform layer's
+  // local time, written the same way (#6143)
+  PsLocalTime Today;
+  psGetLocalTime(&Today);
+  snprintf(StatsDate, sizeof(StatsDate), "%02u/%02u/%02u",
+           (unsigned)Today.wMonth, (unsigned)Today.wDay,
+           (unsigned)(Today.wYear % 100));
 
   if (CStats::LastMissionPassedName[0])
     MissionName = TheText.Get(CStats::LastMissionPassedName);
@@ -2635,6 +2902,27 @@ void CMenuManager::DisplayHelperText(const char *passedHelper) {
       CFont::PrintStringFromBottom(
           StretchX(HELPER_TEXT_X),
           RsGlobal.screenHeight - StretchY(HELPER_TEXT_BOTTOM), pHelperString);
+      break;
+    }
+    case HELPER_RESTART: {
+      // not PC's (#6026): FED_RST, sa_data_files' in each language, with its
+      // English standing in for a text without it, as FET_STF's does. Above
+      // the PS2 menu style's tabs and helpers (RenderHeadingOptionsMenu's 383),
+      // in the middle; PC's helper text's place otherwise
+      static char RestartText[] =
+          "A RESTART IS REQUIRED FOR ALL THE CHANGES TO TAKE EFFECT";
+      pHelperString = TheText.Get("FED_RST");
+      if (pHelperString[0] == '\0')
+        pHelperString = RestartText;
+      if (GetMenuStylePS2()) {
+        CFont::SetOrientation(FO_CENTRE);
+        CFont::PrintString(StretchX(DEFAULT_HUD_WIDTH / 2.0f),
+                           StretchY(PS2_RESTART_NOTICE_Y), pHelperString);
+      } else
+        CFont::PrintStringFromBottom(StretchX(HELPER_TEXT_X),
+                                     RsGlobal.screenHeight -
+                                         StretchY(HELPER_TEXT_BOTTOM),
+                                     pHelperString);
       break;
     }
     case HELPER_APPLY:
@@ -3786,7 +4074,8 @@ void CMenuManager::UserInput() {
         CurrentScreen == SCR_DISPLAY_OTHER ||
         CurrentScreen == SCR_DISPLAY_HUD ||
         CurrentScreen == SCR_DISPLAY_SUBTITLES ||
-        CurrentScreen == SCR_DISPLAY_DRAW_DISTANCE) {
+        CurrentScreen == SCR_DISPLAY_DRAW_DISTANCE ||
+        CurrentScreen == SCR_DISPLAY_LOOK) {
       switch (aScreens[CurrentScreen].m_aEntries[CurrentOption].m_nAction) {
       case MENUOPT_BACK:
       case MENUOPT_JUMP:

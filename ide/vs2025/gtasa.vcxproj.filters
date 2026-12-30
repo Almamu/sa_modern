@@ -531,6 +531,9 @@
     <ClCompile Include="..\..\src\Game\Core\Screenshot.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\PerfOverlay.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -607,6 +610,9 @@
       <Filter>src\Game\Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\GtasamfGame.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\GtasamfResources.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\GtasamfUi.cpp">
@@ -792,9 +798,6 @@
     <ClCompile Include="..\..\src\Game\Interiors\InteriorShop.cpp">
       <Filter>src\Game\Interiors</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Game\IOP\cdstream\eecdstream_osw.cpp">
-      <Filter>src\Game\IOP\cdstream</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Game\jpeg\jpeg.cpp">
       <Filter>src\Game\jpeg</Filter>
     </ClCompile>
@@ -844,9 +847,6 @@
       <Filter>src\Game\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Network\network.cpp">
-      <Filter>src\Game\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Game\Network\NetworkPC.cpp">
       <Filter>src\Game\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Objects\BreakObject.cpp">
@@ -981,6 +981,9 @@
     <ClCompile Include="..\..\src\Game\Renderer\birds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\GraphicsQuality.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\clouds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
@@ -1050,10 +1053,16 @@
     <ClCompile Include="..\..\src\Game\Renderer\RealTimeShadow.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\ShadowMap.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\rubbish.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\MissingAssets.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\StreamingBudget.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\Shadows.cpp">
@@ -1336,6 +1345,15 @@
       <Filter>src\Game\win</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\crashreport.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\eecdstream_osw.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\guids.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\NetworkPC.cpp">
       <Filter>src\Game\win</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\osw.cpp">
@@ -1756,6 +1774,9 @@
     <ClInclude Include="..\..\src\Game\Core\Screenshot.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PerfOverlay.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
@@ -1837,6 +1858,9 @@
     <ClInclude Include="..\..\src\Game\Core\GtasamfGame.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\GtasamfResources.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\GtasamfUi.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
@@ -1913,6 +1937,9 @@
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Timer.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\TypeCheck.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\user.h">
@@ -2293,6 +2320,9 @@
     <ClInclude Include="..\..\src\Game\Renderer\MissingAssets.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\StreamingBudget.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\Shadows.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
@@ -2306,6 +2336,15 @@
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\sprite2d.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\GraphicsQuality.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\ShadowMap.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\ShadowQuality.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\StencilShadows.h">
@@ -2347,6 +2386,9 @@
     <ClInclude Include="..\..\src\Game\RwStuff\PipelinePlugin.h">
       <Filter>src\Game\RwStuff</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\RwStuff\RenderState.h">
+      <Filter>src\Game\RwStuff</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\RwStuff\RwCam.h">
       <Filter>src\Game\RwStuff</Filter>
     </ClInclude>
@@ -2375,6 +2417,9 @@
       <Filter>src\Game\SaveLoad</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\skeleton\platform.h">
+      <Filter>src\Game\skeleton</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\skeleton\platform_files.h">
       <Filter>src\Game\skeleton</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\skeleton\skeleton.h">

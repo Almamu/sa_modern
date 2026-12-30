@@ -41,8 +41,8 @@ long CAEVorbisDecoder::FillBuffer(void *pBuffer, unsigned long size) {
   unsigned long total = 0;
 
   while (total < size) {
-    long read = ov_read(m_pOggFile, (char *)pBuffer + total, size - total, 0, 2,
-                        1, &bitstream);
+    long read = ov_read(m_pOggFile, static_cast<char *>(pBuffer) + total,
+                        size - total, 0, 2, 1, &bitstream);
 
     if (read <= 0)
       break;
@@ -78,13 +78,15 @@ long CAEVorbisDecoder::GetSampleRate() {
 size_t vorbisReadCB(void *ptr, size_t size, size_t nmemb, void *datasource) {
   if (!datasource)
     return 0;
-  return ((CAEDataStream *)datasource)->FillBuffer(ptr, size * nmemb) / size;
+  return static_cast<CAEDataStream *>(datasource)
+             ->FillBuffer(ptr, size * nmemb) /
+         size;
 }
 
 int vorbisSeekCB(void *datasource, ogg_int64_t offset, int whence) {
   if (!datasource)
     return -1;
-  return ((CAEDataStream *)datasource)->Seek((long)offset, whence);
+  return static_cast<CAEDataStream *>(datasource)->Seek((long)offset, whence);
 }
 
 // PC returned nothing after the close (what Close left in eax), which C++
@@ -92,14 +94,14 @@ int vorbisSeekCB(void *datasource, ogg_int64_t offset, int whence) {
 int vorbisCloseCB(void *datasource) {
   if (!datasource)
     return -1;
-  ((CAEDataStream *)datasource)->Close();
+  static_cast<CAEDataStream *>(datasource)->Close();
   return 0;
 }
 
 long vorbisTellCB(void *datasource) {
   if (!datasource)
     return -1;
-  return ((CAEDataStream *)datasource)->GetCurrentPosition();
+  return static_cast<CAEDataStream *>(datasource)->GetCurrentPosition();
 }
 
 long CAEVorbisDecoder::GetStreamLengthMs() {

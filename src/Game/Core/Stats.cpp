@@ -1041,8 +1041,8 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
 
   switch (Type) {
   case 1: {
-    int32 n1 = *(int32 *)NumberPtr;
-    int32 n2 = *(int32 *)NumberPtr2;
+    int32 n1 = *static_cast<int32 *>(NumberPtr);
+    int32 n2 = *static_cast<int32 *>(NumberPtr2);
     if (n2 < 10)
       sprintf(gString2, "%d:0%d", n1, n2);
     else
@@ -1053,20 +1053,20 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
     if (NumberPtr2 != nullptr) {
       switch (bNumberIsFloat) {
       case NUMBER_IS_INT:
-        inum1 = *(Int32 *)NumberPtr;
-        inum2 = *(Int32 *)NumberPtr2;
+        inum1 = *static_cast<Int32 *>(NumberPtr);
+        inum2 = *static_cast<Int32 *>(NumberPtr2);
         sprintf(gString2, " %d %s %d", inum1,
                 GxtCharToAscii(TheText.Get("FEST_OO"), 0), inum2);
         break;
       case NUMBER_IS_FLOAT:
-        fnum1 = *(float *)NumberPtr;
-        fnum2 = *(float *)NumberPtr2;
+        fnum1 = *static_cast<float *>(NumberPtr);
+        fnum2 = *static_cast<float *>(NumberPtr2);
         sprintf(gString2, "%.2f %s %.2f", fnum1,
                 GxtCharToAscii(TheText.Get("FEST_OO"), 0), fnum2);
         break;
       case NUMBER_IS_CASH:
-        fnum1 = *(float *)NumberPtr;
-        fnum2 = *(float *)NumberPtr2;
+        fnum1 = *static_cast<float *>(NumberPtr);
+        fnum2 = *static_cast<float *>(NumberPtr2);
         sprintf(gString2, "$%.2f %s $%.2f", fnum1,
                 GxtCharToAscii(TheText.Get("FEST_OO"), 0), fnum2);
         break;
@@ -1074,23 +1074,23 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
     } else if (NumberPtr != nullptr) {
       switch (bNumberIsFloat) {
       case NUMBER_IS_INT:
-        inum1 = *(Int32 *)NumberPtr;
+        inum1 = *static_cast<Int32 *>(NumberPtr);
         sprintf(gString2, "%d", inum1);
         break;
       case NUMBER_IS_FLOAT:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         sprintf(gString2, "%.2f", fnum1);
         break;
       case NUMBER_IS_PERCENT:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         sprintf(gString2, "%0.2f%%", fnum1);
         break;
       case NUMBER_IS_DEGREES:
-        inum1 = *(Int32 *)NumberPtr;
+        inum1 = *static_cast<Int32 *>(NumberPtr);
         sprintf(gString2, "%d|", inum1);
         break;
       case NUMBER_IS_WEIGHT:
-        inum1 = *(Int32 *)NumberPtr;
+        inum1 = *static_cast<Int32 *>(NumberPtr);
         if (CLocalisation::Metric())
           // RV: libGTASA's row 1534 converts this argument to int (vcvt.s32.f32
           // at :43, mobile's fix of the %d), but PC's fild/fmul/fstp qword
@@ -1109,27 +1109,27 @@ void CStats::BuildStatLine(char *TEXT, void *NumberPtr, Int32 bNumberIsFloat,
           sprintf(gString2, "%dlbs", inum1);
         break;
       case NUMBER_IS_CASH:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         sprintf(gString2, "$%.2f", fnum1);
         break;
       case NUMBER_IS_METERS:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         sprintf(gString2, "%.2fm", fnum1);
         break;
       case NUMBER_IS_FEET:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         // Fix from SilentPatch (MIT, by Silent): metres to feet by a foot's
         // real length, 0.3048 m; PC took 0.3 m, which made every distance in
         // feet 1.6% too long
         sprintf(gString2, "%.2fft", fnum1 / 0.3048f);
         break;
       case NUMBER_IS_MILES:
-        fnum1 = *(float *)NumberPtr;
+        fnum1 = *static_cast<float *>(NumberPtr);
         sprintf(gString2, "%.2f %s", fnum1,
                 GxtCharToAscii(TheText.Get("ST_MILE"), 0));
         break;
       case NUMBER_IS_SECONDS:
-        inum1 = *(Int32 *)NumberPtr;
+        inum1 = *static_cast<Int32 *>(NumberPtr);
         sprintf(gString2, "%d %s", inum1,
                 GxtCharToAscii(TheText.Get("ST_SECS"), 0));
         break;
@@ -1538,7 +1538,7 @@ void CStats::UpdateSexAppealStat() {
 
   if (FindPlayerVehicle()) {
     pLastVehicle = FindPlayerVehicle();
-    REGREF(pLastVehicle, (CEntity **)&pLastVehicle);
+    REGREF(pLastVehicle, &pLastVehicle);
   }
 
   if (pLastVehicle &&
@@ -1546,8 +1546,8 @@ void CStats::UpdateSexAppealStat() {
     Added_Car = CMaths::Max(
         0.0f, CMaths::Min(1000.0f, pLastVehicle->m_nHealth * 2 - 1000.0f));
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                 pLastVehicle->GetModelIndex()))
+    switch (AsVehicleModelInfo(
+                CModelInfo::GetModelInfo(pLastVehicle->GetModelIndex()))
                 ->GetVehicleList()) {
     case 2:
     case 3:
@@ -1768,7 +1768,7 @@ static TweakFloat DRIVING_FAST_STAT_RATE = 1.5f;
 void CStats::UpdateStatsWhenDriving(CVehicle *pVehicle) {
   CAutomobile *pCar = nullptr;
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-    pCar = (CAutomobile *)pVehicle;
+    pCar = AsAutomobile(pVehicle);
 
   if (m_DrivingCounter >
       StatReactionValue[STAT_TIMELIMIT_DRIVING_SKILL] * 1000.0f) {
@@ -1803,7 +1803,7 @@ void CStats::UpdateStatsWhenFlying(CVehicle *pVehicle) {
   if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
     return;
 
-  CAutomobile *pCar = (CAutomobile *)pVehicle;
+  CAutomobile *pCar = AsAutomobile(pVehicle);
 
   if (m_FlyingCounter >
       StatReactionValue[STAT_TIMELIMIT_FLYING_SKILL] * 1000.0f) {

@@ -193,10 +193,10 @@ public:
   // other in-class bodies' as the original's do: Entity.cpp's IncreaseAlpha
   // 532900 after GetIsBackFaceCulled 5328f0, AtomicModelInfo.cpp's
   // IsVisibleFromDistance 4c4310 after SetHasBeenPreRendered 4c42f0, and
-  // streaming.cpp's SetModelName 406e30 after GetRwObject 406e20
-  void SetModelName(const char *pName) {
-    m_hashKey = CKeyGen::GetUppercaseKey(pName);
-  }
+  // streaming.cpp's SetModelName 406e30 after GetRwObject 406e20. #6064:
+  // SetModelName's body is in BaseModelInfo.cpp, as it tells CModelInfo's
+  // name index (NoteModelName)
+  void SetModelName(const char *pName);
   bool IsVisibleFromDistance(float dist) {
     return m_lodDistance * TheCamera.LODDistMultiplier > dist;
   }

@@ -292,9 +292,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CBoat *)pVehicle)->m_nBoatFlags.bLockedToXY = true;
+      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = true;
     else
-      ((CBoat *)pVehicle)->m_nBoatFlags.bLockedToXY = false;
+      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = false;
     return 0;
   case COMMAND_START_CAR_FIRE:
     CollectParameters(1);
@@ -376,6 +376,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_NEVER_GETS_TIRED:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->DoesNotGetTired = true;
@@ -384,6 +387,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FAST_RELOAD:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->FastReload = true;
@@ -459,84 +465,64 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
     pString = TheText.Get(TextLabel);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = -1;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = -1;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    // a line past this frame's full list isn't drawn (#6141)
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = -1;
+      pLine->NumberToInsert2 = -1;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
   case COMMAND_SET_TEXT_SCALE:
     CollectParameters(2);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextXScale = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextYScale = *(float *)&ScriptParams[1];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextXScale = *(float *)&ScriptParams[0];
+      pLine->ScriptTextYScale = *(float *)&ScriptParams[1];
+    }
     return 0;
   case COMMAND_SET_TEXT_COLOUR:
     CollectParameters(4);
     tempRGBA = CRGBA(ScriptParams[0], ScriptParams[1], ScriptParams[2],
                      ScriptParams[3]);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextColor = tempRGBA;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextColor = tempRGBA;
     return 0;
   case COMMAND_SET_TEXT_JUSTIFY:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextJustify = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextJustify = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextJustify = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_CENTRE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextCentre = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextCentre = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextCentre = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_WRAPX:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextWrapX = *(float *)&ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextWrapX = *(float *)&ScriptParams[0];
     return 0;
   case COMMAND_SET_TEXT_CENTRE_SIZE:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextCentreSize = *(float *)&ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextCentreSize = *(float *)&ScriptParams[0];
     return 0;
   case COMMAND_SET_TEXT_BACKGROUND:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBackgrnd = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBackgrnd = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextBackgrnd = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_PROPORTIONAL:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextProportional = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextProportional = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextProportional = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_FONT:
     CollectParameters(1);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextFontStyle = ScriptParams[0];
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextFontStyle = ScriptParams[0];
     return 0;
   case COMMAND_ROTATE_OBJECT:
     CollectParameters(4);
@@ -953,15 +939,14 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
       NewPedOccupation = CPopulation::ChooseCivilianOccupation(
           false, false, -1, -1, -1, false, false, false, nullptr);
       if (CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject())
-        NewPedType =
-            ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
-                ->GetDefaultPedType();
+        NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
+                         ->GetDefaultPedType();
       Tries++;
     }
     if (!CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject()) {
       NewPedOccupation =
           7; // ModelIds.h's MODEL_MALE01, which this file doesn't include
-      NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
+      NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
                        ->GetDefaultPedType();
     }
     pPed = new CCivilianPed(NewPedType, NewPedOccupation);
@@ -1131,9 +1116,14 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
   ReferenceIndexOfThisThing = (UInt32)Index >> SCRIPT_THING_REFERENCE_SHIFT;
 
   // a miss breaks out to the one `return -1`: the original has a single exit
-  // for every miss, and its own return for each hit
+  // for every miss, and its own return for each hit. #6138: PC took the slot
+  // from the id without testing it against the table's size, so a bad id from
+  // a script read (and its caller then wrote) past the table: a slot past the
+  // end is a miss now
   switch (ArrayToUse) {
   case SCRIPT_THING_SPHERE:
+    if (ArrayIndex >= NUM_SCRIPT_SPHERES)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSphereArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1141,6 +1131,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_EFFECT_SYSTEM:
+    if (ArrayIndex >= NUM_SCRIPT_EFFECT_SYSTEMS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptEffectSystemArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1148,6 +1140,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_SEARCHLIGHT:
+    if (ArrayIndex >= NUM_SCRIPT_SEARCHLIGHTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSearchLightArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1155,6 +1149,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_CHECKPOINT:
+    if (ArrayIndex >= NUM_SCRIPT_CHECKPOINTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptCheckpointArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1162,6 +1158,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_SEQUENCE_TASK:
+    if (ArrayIndex >= NUM_SCRIPT_SEQUENCE_TASKS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1169,6 +1167,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_FIRE:
+    if (ArrayIndex >= MAX_NUM_FIRES)
+      break;
     if (ReferenceIndexOfThisThing !=
         gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex)
       break;
@@ -1176,6 +1176,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_2D_EFFECT:
+    if (ArrayIndex >= CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         CScripted2dEffects::ScriptReferenceIndex[ArrayIndex])
       break;
@@ -1183,6 +1185,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_DECISION_MAKER:
+    if (ArrayIndex >= CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
+      break;
     if (ReferenceIndexOfThisThing !=
         CDecisionMakerTypes::GetDecisionMakerTypes()
             ->ScriptReferenceIndex[ArrayIndex])
@@ -1192,6 +1196,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_PED_GROUP:
+    if (ArrayIndex >= CPedGroups::MAX_NUM_GROUPS)
+      break;
     if (ReferenceIndexOfThisThing !=
         CPedGroups::ScriptReferenceIndex[ArrayIndex])
       break;
@@ -1210,15 +1216,21 @@ int32 CTheScripts::AddScriptSphere(UInt32 SphereId, CVector CentreCoords,
                                    float Radius) {
   UInt32 Index = 0;
 
-  // original bug: no check that a free slot was found (Index 16 writes past the
-  // array) A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The
-  // entry is read before the bound is tested, so with every sphere in use the
-  // loop reads ScriptSphereArray[NUM_SCRIPT_SPHERES], past the table. That read
-  // is undefined behaviour, which newer compilers (clang 22 and 23, gcc) may
-  // take as proof that a free slot is always found and so drop the bound. The
-  // bound first; a full table still writes at its end, as PC does
+  // A fix of PC's own bug (#4427: the wiki's Fixes page). PC read the entry
+  // before testing the bound, so with every sphere in use the loop read
+  // ScriptSphereArray[NUM_SCRIPT_SPHERES], past the table. That read is
+  // undefined behaviour, which newer compilers (clang 22 and 23, gcc) may take
+  // as proof that a free slot is always found and so drop the bound. The bound
+  // first
   while (Index < NUM_SCRIPT_SPHERES && ScriptSphereArray[Index].bUsed)
     Index++;
+
+  // #6138: PC wrote the new sphere past a full table, where no script could
+  // remove it. Nothing is made instead, and -1 is the scripts' "none":
+  // REMOVE_SPHERE leaves it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_SPHERES)
+    return -1;
+
   ScriptSphereArray[Index].bUsed = TRUE;
   ScriptSphereArray[Index].UniqueId = SphereId + Index;
   ScriptSphereArray[Index].Centre = CentreCoords;
@@ -1343,32 +1355,32 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_DRAW_SPRITE:
     CollectParameters(9);
+    // a sprite index outside ScriptSprites isn't drawn (#6147)
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     CentreX = *(float *)&ScriptParams[1];
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
     Height = *(float *)&ScriptParams[4] * 0.5f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .eWindowType = WINDOW_SPRITE_NO_ROTATION;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptSpriteIndex = ScriptParams[0] - 1;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinY = (CentreY - Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxY = (CentreY + Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectRotation = 0.0f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectColour = CRGBA(ScriptParams[5], ScriptParams[6],
-                                  ScriptParams[7], ScriptParams[8]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .pTitle[0] = '\0';
-    CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    // a sprite past this frame's full list isn't drawn (#6141)
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame()) {
+      pRect->eWindowType = WINDOW_SPRITE_NO_ROTATION;
+      pRect->ScriptSpriteIndex = ScriptParams[0] - 1;
+      pRect->ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMinY =
+          (CentreY - Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMaxY =
+          (CentreY + Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectRotation = 0.0f;
+      pRect->ScriptRectColour = CRGBA(ScriptParams[5], ScriptParams[6],
+                                      ScriptParams[7], ScriptParams[8]);
+      pRect->pTitle[0] = '\0';
+      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    }
     return 0;
   case COMMAND_DRAW_RECT:
     CollectParameters(8);
@@ -1376,28 +1388,25 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     CentreY = *(float *)&ScriptParams[1];
     Width = *(float *)&ScriptParams[2] * 0.5f;
     Height = *(float *)&ScriptParams[3] * 0.5f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .eWindowType = WINDOW_SOLID_COLOUR;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptSpriteIndex = -1;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinY = (CentreY - Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxY = (CentreY + Height) *
-                          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectRotation = 0.0f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectColour = CRGBA(ScriptParams[4], ScriptParams[5],
-                                  ScriptParams[6], ScriptParams[7]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .pTitle[0] = '\0';
-    CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    // a rectangle past this frame's full list isn't drawn (#6141)
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame()) {
+      pRect->eWindowType = WINDOW_SOLID_COLOUR;
+      pRect->ScriptSpriteIndex = -1;
+      pRect->ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMinY =
+          (CentreY - Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMaxY =
+          (CentreY + Height) *
+          (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT));
+      pRect->ScriptRectRotation = 0.0f;
+      pRect->ScriptRectColour = CRGBA(ScriptParams[4], ScriptParams[5],
+                                      ScriptParams[6], ScriptParams[7]);
+      pRect->pTitle[0] = '\0';
+      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    }
     return 0;
   case COMMAND_LOAD_SPRITE:
     CollectParameters(1);
@@ -1406,6 +1415,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       if (FileName[CharLoop] >= 'A' && FileName[CharLoop] <= 'Z')
         FileName[CharLoop] += 'a' - 'A';
     }
+    // a sprite index outside ScriptSprites loads nothing (#6147); the label
+    // is read first, so the script goes on at the right place
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     txdIndex = CTxdStore::FindTxdSlot("script");
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(txdIndex);
@@ -1451,8 +1464,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim)
       pAnim->SetSpeed(*(float *)&ScriptParams[0]);
@@ -1496,14 +1508,14 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
       if (ScriptParams[1])
-        ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = true;
+        AsAutomobile(pVehicle)->m_nAutomobileFlags.bWaterTight = true;
       else
-        ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = false;
+        AsAutomobile(pVehicle)->m_nAutomobileFlags.bWaterTight = false;
     } else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (ScriptParams[1])
-        ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = true;
+        AsBike(pVehicle)->m_nBikeFlags.bWaterTight = true;
       else
-        ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = false;
+        AsBike(pVehicle)->m_nBikeFlags.bWaterTight = false;
     }
     return 0;
   case COMMAND_SET_CHAR_CANT_BE_DRAGGED_OUT:
@@ -1660,9 +1672,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
         }
       }
       if (pClosestObj) {
-        ((CBuilding *)pClosestObj)->ReplaceWithNewModel(NewModelIndex);
-        CTheScripts::AddToBuildingSwapArray((CBuilding *)pClosestObj,
-                                            ModelIndex, NewModelIndex);
+        static_cast<CBuilding *>(pClosestObj)
+            ->ReplaceWithNewModel(NewModelIndex);
+        CTheScripts::AddToBuildingSwapArray(
+            static_cast<CBuilding *>(pClosestObj), ModelIndex, NewModelIndex);
       }
     }
     return 0;
@@ -1720,6 +1733,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_EVERYONE_IGNORE_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
       pPlayer->pPed->GetPlayerWanted()->m_EverybodyBackOff = true;
@@ -1768,7 +1784,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       RandomModel =
           CPopulation::m_AppropriateLoadedCars.PickRandomCar(false, true);
       if (RandomModel != -1) {
-        switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(RandomModel))
+        switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(RandomModel))
                     ->GetVehicleClass()) {
         case VEHICLE_TYPE_MONSTERTRUCK:
           pNewVehicle = new CMonsterTruck(RandomModel, RANDOM_VEHICLE);
@@ -1784,11 +1800,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
           break;
         case VEHICLE_TYPE_BIKE:
           pNewVehicle = new CBike(RandomModel, RANDOM_VEHICLE);
-          ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+          static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
           break;
         case VEHICLE_TYPE_BMX:
           pNewVehicle = new CBmx(RandomModel, RANDOM_VEHICLE);
-          ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+          static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
           break;
         case VEHICLE_TYPE_TRAILER:
           pNewVehicle = new CTrailer(RandomModel, RANDOM_VEHICLE);
@@ -1987,34 +2003,21 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_TEXT_DRAW_BEFORE_FADE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBeforeFade = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextBeforeFade = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextBeforeFade = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_GET_COLLECTABLE1S_COLLECTED:
     return 0;
   case COMMAND_SET_SPRITES_DRAW_BEFORE_FADE:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectBeforeFade = true;
-    else
-      CTheScripts::IntroRectangles
-          [CTheScripts::NumberOfIntroRectanglesThisFrame]
-              .ScriptRectBeforeFade = false;
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame())
+      pRect->ScriptRectBeforeFade = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_SET_TEXT_RIGHT_JUSTIFY:
     CollectParameters(1);
-    if (ScriptParams[0])
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextRightJustify = true;
-    else
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextRightJustify = false;
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+      pLine->ScriptTextRightJustify = ScriptParams[0] ? true : false;
     return 0;
   case COMMAND_PRINT_HELP:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);

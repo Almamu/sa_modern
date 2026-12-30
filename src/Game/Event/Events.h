@@ -5,6 +5,7 @@
 #include "../Core/Timer.h"
 #include "../Core/dma.h"
 #include <stddef.h>
+#include <type_traits>
 // ahead of Vehicle.h and Wanted.h, as the audio headers aren't precompiled
 // (precompiled.h): carai.cpp then parses Placeable.h before Vehicle.h's
 // AEVehicleAudioEntity.h brings in the audio headers' bodies, so
@@ -147,6 +148,19 @@ public:
   } // vtable 15
 };
 
+// The event as the class its type says it is (#6074), for the cast after a test
+// of GetEventType (or where the caller knows which event it holds): T is an
+// event class. real name unknown: named for what it returns, as AsTask (was a
+// (CEvent... *) cast at each use)
+template <class T> T *AsEvent(CEvent *pEvent) {
+  static_assert(std::is_base_of_v<CEvent, T>, "AsEvent returns an event");
+  return static_cast<T *>(pEvent);
+}
+template <class T> const T *AsEvent(const CEvent *pEvent) {
+  static_assert(std::is_base_of_v<CEvent, T>, "AsEvent returns an event");
+  return static_cast<const T *>(pEvent);
+}
+
 class CInformFriendsEvent {
   friend class CInformFriendsEventQueue;
   CPed *m_pPedToInform;
@@ -238,7 +252,8 @@ public:
   ~CEventEditableResponse() override; // vtable 0
   CEvent *Clone() const override      // vtable 4
   {
-    CEventEditableResponse *p = (CEventEditableResponse *)CloneEditable();
+    CEventEditableResponse *p =
+        AsEvent<CEventEditableResponse>(CloneEditable());
     p->m_iTaskType = m_iTaskType;
     p->m_iFacialTaskType = m_iFacialTaskType;
     p->m_bWitnessedFirstHand = m_bWitnessedFirstHand;
@@ -317,8 +332,8 @@ private:
   int8 m_iDirectionToWalkRoundCar;
 
 public:
-  CEventVehicleCollision(const uint16, const float, const CVehicle *,
-                         const CVector &, const CVector &, const int,
+  CEventVehicleCollision(const uint16, const float, CVehicle *, const CVector &,
+                         const CVector &, const int,
                          uint16 = 0); // default argument guessed from Clone
   ~CEventVehicleCollision() override; // vtable 0
   int GetEventType() const override {
@@ -335,7 +350,7 @@ public:
   bool TakesPriorityOver(const CEvent &otherEvent) const override; // vtable 11
   uint16 GetForceReaction() { return m_nForceReaction; }
   float GetDamageImpulseMagnitude() const { return m_fImpulseMagnitude; }
-  const CVehicle *GetVehicle() const { return m_pVehicle; }
+  CVehicle *GetVehicle() const { return m_pVehicle; }
   const CVector &GetNormal() const { return m_vNormal; }
   const CVector &GetPos() const;
   int GetMoveState() const { return m_iMoveState; }
@@ -357,9 +372,8 @@ protected:
   int16 m_iOtherPedMoveState;
 
 public:
-  CEventPedCollisionWithPed(const uint16, const float, const CPed *,
-                            const CVector &, const CVector &, const int,
-                            const int);
+  CEventPedCollisionWithPed(const uint16, const float, CPed *, const CVector &,
+                            const CVector &, const int, const int);
   ~CEventPedCollisionWithPed() override; // vtable 0
   int GetEventType() const override {
     return CEventTypes::EVENT_PED_COLLISION_WITH_PED;
@@ -382,9 +396,9 @@ public:
 class CEventPedCollisionWithPlayer : public CEventPedCollisionWithPed {
 public:
   CEventPedCollisionWithPlayer(const uint16 nPieceType,
-                               const float fImpulseMagnitude,
-                               const CPed *pOtherPed, const CVector &vNormal,
-                               const CVector &vPos, const int iPedMoveState,
+                               const float fImpulseMagnitude, CPed *pOtherPed,
+                               const CVector &vNormal, const CVector &vPos,
+                               const int iPedMoveState,
                                const int iOtherPedMoveState)
       : CEventPedCollisionWithPed(nPieceType, fImpulseMagnitude, pOtherPed,
                                   vNormal, vPos, iPedMoveState,
@@ -403,9 +417,9 @@ public:
 class CEventPlayerCollisionWithPed : public CEventPedCollisionWithPed {
 public:
   CEventPlayerCollisionWithPed(const uint16 nPieceType,
-                               const float fImpulseMagnitude,
-                               const CPed *pOtherPed, const CVector &vNormal,
-                               const CVector &vPos, const int iPedMoveState,
+                               const float fImpulseMagnitude, CPed *pOtherPed,
+                               const CVector &vNormal, const CVector &vPos,
+                               const int iPedMoveState,
                                const int iOtherPedMoveState)
       : CEventPedCollisionWithPed(nPieceType, fImpulseMagnitude, pOtherPed,
                                   vNormal, vPos, iPedMoveState,
@@ -434,8 +448,8 @@ private:
   CVector m_vPos;
 
 public:
-  CEventObjectCollision(const uint16, const float, const CObject *,
-                        const CVector &, const CVector &, const int);
+  CEventObjectCollision(const uint16, const float, CObject *, const CVector &,
+                        const CVector &, const int);
   ~CEventObjectCollision() override; // vtable 0
   int GetEventType() const override {
     return CEventTypes::EVENT_OBJECT_COLLISION;
@@ -470,7 +484,7 @@ protected:
   CVector m_vPos;
 
 public:
-  CEventBuildingCollision(const uint16, const float, const CBuilding *,
+  CEventBuildingCollision(const uint16, const float, CBuilding *,
                           const CVector &, const CVector &, const int);
   ~CEventBuildingCollision() override; // vtable 0
   int GetEventType() const override {
@@ -503,7 +517,7 @@ class CEventDraggedOutCar : public CEventEditableResponse {
   bool m_bWasDriver;
 
 public:
-  CEventDraggedOutCar(const CVehicle *, const CPed *, const bool);
+  CEventDraggedOutCar(CVehicle *, CPed *, const bool);
   ~CEventDraggedOutCar() override; // vtable 0
   int GetEventType() const override {
     return CEventTypes::EVENT_DRAGGED_OUT_CAR;
@@ -632,14 +646,14 @@ public:
   static float ms_fStealthKillDamage;
 
 private:
-  const CEntity *m_pInflictor;
+  CEntity *m_pInflictor;
   float m_fRawDamage;
   ePedPieceTypes m_eHitZone;
   eWeaponType m_eWeaponUsed;
   bool m_bJumpedOutOfMovingCar;
 
 public:
-  CPedDamageResponseCalculator(const CEntity *, const float, const eWeaponType,
+  CPedDamageResponseCalculator(CEntity *, const float, const eWeaponType,
                                const ePedPieceTypes, const bool);
   ~CPedDamageResponseCalculator();
   void AdjustPedDamage(CPed *pVictim);
@@ -722,7 +736,7 @@ public:
   ePedPieceTypes GetHitZone() const { return m_eHitZone; }
   void SetHitZone(ePedPieceTypes eHitZone) { m_eHitZone = eHitZone; }
   uint8 GetPedHitDir() const { return m_iPedHitDir; }
-  bool GetFallDown() { return m_bFallDown; }
+  bool GetFallDown() const { return m_bFallDown; }
   void SetIsStealthMode(const bool b) { m_bStealthMode = b; }
   bool GetIsStealthMode() const { return m_bStealthMode; }
   AssocGroupId GetAnimGroup() { return m_nAnimGroup; }
@@ -964,7 +978,7 @@ protected:
   int m_iTargetDoor;
 
 public:
-  CEventPedEnteredMyVehicle(const CPed *, const CVehicle *, const int);
+  CEventPedEnteredMyVehicle(CPed *, CVehicle *, const int);
   ~CEventPedEnteredMyVehicle() override; // vtable 0
   int GetEventType() const override {
     return CEventTypes::EVENT_PED_ENTERED_MY_VEHICLE;
@@ -1352,7 +1366,7 @@ public:
   float GetLocalSoundLevel() const override { return 60.0f; } // vtable 12
   bool IsCriminalEvent() const override;                      // vtable 7
   void ReportCriminalEvent(CPed *pPed) const override;        // vtable 8
-  const CVehicle *GetVehicle() const { return m_pVehicle; }
+  CVehicle *GetVehicle() const { return m_pVehicle; }
   int GetDownTime() const { return m_nDownTime; }
   void SetPedOutCar(CPed *pPed);
   AnimationId CalcForcesAndAnims(CPed *pPed);
@@ -1514,12 +1528,12 @@ public:
   CEventLeaderEnteredCarAsDriver(CVehicle *pVehicle) {
     m_pVehicle = pVehicle;
     if (m_pVehicle)
-      REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+      REGREF(m_pVehicle, &m_pVehicle);
   }
   ~CEventLeaderEnteredCarAsDriver() override // vtable 0
   {
     if (m_pVehicle)
-      CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+      CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_LEADER_ENTERED_CAR_AS_DRIVER;
@@ -1614,9 +1628,8 @@ public:
 
 class CEventPotentialWalkIntoBuilding : public CEventBuildingCollision {
 public:
-  CEventPotentialWalkIntoBuilding(const CBuilding *pBuilding,
-                                  const CVector &vNormal, const CVector &vPos,
-                                  const int iMoveState)
+  CEventPotentialWalkIntoBuilding(CBuilding *pBuilding, const CVector &vNormal,
+                                  const CVector &vPos, const int iMoveState)
       : CEventBuildingCollision(0, 0.0f, pBuilding, vNormal, vPos, iMoveState) {
   }
   int GetEventType() const override {
@@ -1726,14 +1739,14 @@ public:
   CEventSignalAtPed(CPed *pPed, int32 initialPause, bool8 playAnimAtEnd) {
     m_pPed = pPed;
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
     m_initialPause = initialPause;
     m_playAnimAtEnd = playAnimAtEnd;
   }
   ~CEventSignalAtPed() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_SIGNAL_AT_PED;
@@ -1755,12 +1768,12 @@ public:
     m_pVehicle = pVehicle;
     m_time = time;
     if (m_pVehicle)
-      REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+      REGREF(m_pVehicle, &m_pVehicle);
   }
   ~CEventLeanOnVehicle() override // vtable 0
   {
     if (m_pVehicle)
-      CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+      CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_LEAN_ON_CAR;
@@ -1781,13 +1794,13 @@ public:
   CEventPassObject(CPed *pPed, bool8 isPasser) {
     m_pPed = pPed;
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
     m_isPasser = isPasser;
   }
   ~CEventPassObject() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_PASS_OBJECT;
@@ -1806,12 +1819,12 @@ public:
   CPed *m_pPed;
   CEventNewGangMember(CPed *pPed) : m_pPed(pPed) {
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
   }
   ~CEventNewGangMember() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_NEW_GANG_MEMBER;
@@ -1829,12 +1842,12 @@ public:
   CPed *m_pPed;
   CEventDontJoinPlayerGroup(CPed *pPed) : m_pPed(pPed) {
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
   }
   ~CEventDontJoinPlayerGroup() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_DONT_JOIN_GROUP;
@@ -1860,12 +1873,12 @@ public:
     m_isLeader = isLeader;
     m_meetDist = meetDist;
     if (m_pPartner)
-      REGREF(m_pPartner, (CEntity **)&m_pPartner);
+      REGREF(m_pPartner, &m_pPartner);
   }
   ~CEventCreatePartnerTask() override // vtable 0
   {
     if (m_pPartner)
-      CLEAN_UP_REFERENCE(m_pPartner, (CEntity **)&m_pPartner);
+      CLEAN_UP_REFERENCE(m_pPartner, &m_pPartner);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_CREATE_PARTNER_TASK;

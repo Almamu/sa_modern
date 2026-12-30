@@ -13,6 +13,7 @@
 #include "../Renderer/specialfx.h"
 #include "../Renderer/sprite2d.h"
 #include "../Renderer/weather.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/setup.h"
 #include "../skeleton/skeleton.h"
@@ -20,6 +21,7 @@
 #include "Game.h"
 #include "GtasamfUi.h"
 #include "Pad.h"
+#include "PerfOverlay.h" // the performance overlay (#6075)
 #include "Renderer.h"
 #include "TimeCycle.h"
 #include "Timer.h"
@@ -44,6 +46,7 @@
 #include "../Renderer/Coronas.h"
 #include "../Renderer/PostEffects.h"
 #include "../Renderer/RealTimeShadow.h"
+#include "../Renderer/ShadowMap.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/birds.h"
 #include "../Renderer/clouds.h"
@@ -196,7 +199,8 @@ bool DoRWStuffStartOfFrame(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
 
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
-  RwCameraClear(Scene.camera, (RwRGBA *)&ColourTop, rwCAMERACLEARZ);
+  RwCameraClear(Scene.camera, static_cast<RwRGBA *>(&ColourTop),
+                rwCAMERACLEARZ);
 
   if (!RsCameraBeginUpdate(Scene.camera))
     return false;
@@ -227,7 +231,7 @@ bool DoRWStuffStartOfFrame_Horizon(Int16 TopRed, Int16 TopGreen, Int16 TopBlue,
   // mobile clears with); declared, it calls PC's out-of-line CRGBA::CRGBA(r, g,
   // b, a) (7170c0), and PC's function makes no such call (it clears with
   // gColourTop), so PC's source didn't have it
-  RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop,
+  RwCameraClear(Scene.camera, static_cast<RwRGBA *>(&gColourTop),
                 rwCAMERACLEARZ | rwCAMERACLEARSTENCIL);
 
   if (!RsCameraBeginUpdate(Scene.camera))
@@ -247,6 +251,9 @@ void DoRWStuffEndOfFrame() {
   FlushObrsPrintfs();
 
   RwCameraEndUpdate(Scene.camera);
+
+  // not PC's (#6075): the main thread's work for the frame ends at the swap
+  CPerfOverlay::EndMainWork();
 
   RsCameraShowRaster(Scene.camera);
 }
@@ -309,7 +316,8 @@ void Terminate3D(void *param) {
   CGame::ShutdownRenderWare();
 
   if (bGammaSaved) {
-    IDirect3DDevice9 *pDevice = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+    IDirect3DDevice9 *pDevice =
+        static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
     if (pDevice)
       pDevice->SetGammaRamp(0, D3DSGR_CALIBRATE, &savedGamma);
     bGammaSaved = false;
@@ -328,7 +336,7 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
 
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
 
-  RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop,
+  RwCameraClear(Scene.camera, static_cast<RwRGBA *>(&gColourTop),
                 rwCAMERACLEARZ | rwCAMERACLEARSTENCIL);
 
   RsCameraBeginUpdate(Scene.camera);
@@ -419,12 +427,12 @@ RwCamera *NewTileRendererCB(RwCamera *camera, RwInt32 x, RwInt32 y,
   RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
   Scene.camera->fogPlane = CTimeCycle::GetFogStart();
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
-  RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                   (void *)(uintptr_t)RWRGBALONG(
-                       CTimeCycle::GetFogRed(), CTimeCycle::GetFogGreen(),
-                       CTimeCycle::GetFogBlue(), 255));
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEFOGCOLOR,
+                        RWRGBALONG(CTimeCycle::GetFogRed(),
+                                   CTimeCycle::GetFogGreen(),
+                                   CTimeCycle::GetFogBlue(), 255));
 
   CRenderer::RenderEverythingBarRoads();
   CRenderer::RenderAlphaEdges(); // #5749: no sorted list follows here
@@ -566,7 +574,7 @@ static bool GetDrawBeyondFarClip() {
   if (ChosenDrawBeyondFarClip < 0) {
     char value[16];
     ChosenDrawBeyondFarClip =
-        UserSettingsGetNamed("DrawBeyondFarClip", value, sizeof(value))
+        CUserSettings::GetNamed("DrawBeyondFarClip", value, sizeof(value))
             ? atoi(value)
             : 1;
   }
@@ -594,9 +602,9 @@ static void BeginFarClipBeyondFog() {
   // with the other)
   RwCameraEndUpdate(Scene.camera);
   RwCameraBeginUpdate(Scene.camera);
-  RwRenderStateSet(
+  RwRenderStateSetValue(
       rwRENDERSTATEFOGTYPE,
-      (void *)rwFOGTYPELINEAR); // the drivers take the fog's planes here
+      rwFOGTYPELINEAR); // the drivers take the fog's planes here
 }
 
 static void EndFarClipBeyondFog() {
@@ -607,7 +615,7 @@ static void EndFarClipBeyondFog() {
   CSprite::ms_fDepthFarClipZ = 0.0f;
   RwCameraEndUpdate(Scene.camera);
   RwCameraBeginUpdate(Scene.camera);
-  RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
 }
 
 void RenderScene() {
@@ -618,19 +626,19 @@ void RenderScene() {
   static float gBufferFixAmount = 2.0f;
   static float smallestZUnit = 1.0f / 16777216.0f;
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 
   if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE) {
     CMovingThings::Render_BeforeClouds();
     CClouds::Render();
   }
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
 
   DoRWRenderHorizon();
 
@@ -645,9 +653,9 @@ void RenderScene() {
   CRenderer::RenderFadingInUnderwaterEntities();
 
   if (!bUnderWater) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     CWaterLevel::RenderWater();
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
   CRenderer::RenderFadingInEntities();
@@ -673,8 +681,8 @@ void RenderScene() {
     // of them was thrown away and the glow on the ground never showed
     void *alphaTestFunction;
     RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTION, &alphaTestFunction);
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                     (void *)rwALPHATESTFUNCTIONALWAYS);
+    RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                          rwALPHATESTFUNCTIONALWAYS);
     CShadows::RenderStaticShadows();
     CShadows::RenderStoredShadows();
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION, alphaTestFunction);
@@ -688,7 +696,7 @@ void RenderScene() {
 
   CPlantMgr::Render();
 
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   if (CMirrors::TypeOfMirror == CMirrors::MIRTYPE_NONE) {
     CClouds::RenderBottomFromHeight();
@@ -697,9 +705,9 @@ void RenderScene() {
   }
 
   if (bUnderWater) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     CWaterLevel::RenderWater();
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
   RenderStencilShadows();
@@ -757,14 +765,14 @@ void RenderEffects() {
 // argument's push, and the macro's brackets round the product put it where the
 // original has it
 void Render2dStuff() {
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   CPopCycle::Display();
 
@@ -1042,7 +1050,8 @@ void FrontendIdle() {
   float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
   CameraSize(Scene.camera, nullptr, ViewWindow, CDraw::GetAspectRatio());
   CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
-  RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
+  RwCameraClear(Scene.camera, static_cast<RwRGBA *>(&gColourTop),
+                rwCAMERACLEARZ);
   if (!RsCameraBeginUpdate(Scene.camera))
     return;
 
@@ -1071,6 +1080,9 @@ void Idle(void *param) {
   // the frames at the menu's frame limit on a real clock, or at once when it's
   // uncapped
 
+  // not PC's (#6075): the performance overlay's frame starts
+  CPerfOverlay::BeginFrame();
+
   CTimer::Update();
 
   CSprite2d::InitPerFrame();
@@ -1079,6 +1091,7 @@ void Idle(void *param) {
   CPointLights::InitForFrame();
 
   CGame::Process();
+  CPerfOverlay::Process(); // #6075: its key, after the pads' update
 
   AudioEngine.Service();
 
@@ -1105,6 +1118,10 @@ void Idle(void *param) {
     CWorld::ProcessPedsAfterPreRender();
 
     g_realTimeShadowMan.Update();
+    // #6025: Shadow Quality High's map, after the real-time shadows' cameras
+    CPerfOverlay::BeginShadowMap(); // #6075: its time on the main thread
+    CShadowMap::Update();
+    CPerfOverlay::EndShadowMap();
 
     CMirrors::BeforeMainRender();
 
@@ -1135,6 +1152,9 @@ void Idle(void *param) {
     RwCameraSetFarClipPlane(Scene.camera, CTimeCycle::GetFarClip());
     Scene.camera->fogPlane = CTimeCycle::GetFogStart();
 
+    // #6025: the mirror's and the scene's meshes receive the shadow map
+    CShadowMap::BeginReceivers();
+
     CMirrors::RenderMirrorBuffer();
 
     // #5781: the scene is drawn as far as the farthest thing in it reaches,
@@ -1144,6 +1164,7 @@ void Idle(void *param) {
 
     CVisibilityPlugins::RenderWeaponPedsForPC();
     CVisibilityPlugins::ResetWeaponPedsForPC();
+    CShadowMap::EndReceivers(); // #6025
 
     RenderEffects();
     // #5781: after the effects, which depth-test against the scene, so they
@@ -1173,7 +1194,8 @@ void Idle(void *param) {
                CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f)),
                CDraw::GetAspectRatio());
     CVisibilityPlugins::SetRenderWareCamera(Scene.camera);
-    RwCameraClear(Scene.camera, (RwRGBA *)&gColourTop, rwCAMERACLEARZ);
+    RwCameraClear(Scene.camera, static_cast<RwRGBA *>(&gColourTop),
+                  rwCAMERACLEARZ);
     if (!RsCameraBeginUpdate(Scene.camera))
       return;
     // A fix of PC's own (#4427, GTA_FIXES: the wiki's Fixes page). A static
@@ -1192,11 +1214,14 @@ void Idle(void *param) {
 
   drawMenu();
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   DoFade();
 
   Render2dStuffAfterFade();
   CCredits::Render();
+
+  // not PC's (#6075): the performance overlay, over everything during play
+  CPerfOverlay::Draw();
 
   DoRWStuffEndOfFrame();
 }
@@ -1213,7 +1238,8 @@ RsEventStatus AppEventHandler(RsEvent event, void *param) {
 
   case rsCAMERASIZE: {
     float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
-    CameraSize(Scene.camera, (RwRect *)param, ViewWindow, DEFAULT_ASPECTRATIO);
+    CameraSize(Scene.camera, static_cast<RwRect *>(param), ViewWindow,
+               DEFAULT_ASPECTRATIO);
     return rsEVENTPROCESSED;
   }
 

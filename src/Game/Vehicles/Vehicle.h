@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Animation/AnimManagerData.h"
 #include "../Audio/AEVehicleAudioEntity.h"
 #include "../Collision/StoredCollPoly.h"
@@ -542,7 +544,7 @@ public:
                              CVector *pVecDamagePos, CVector *pVecDamageNormal,
                              eWeaponType weaponType) {}        // vtable 56
   virtual bool CanPedStepOutCar(bool bIgnoreSpeedCheck) const; // vtable 57
-  virtual bool CanPedJumpOutCar(CPed *pPed) const;             // vtable 58
+  virtual bool CanPedJumpOutCar(CPed *pPed);                   // vtable 58
   void FlagToDestroyWhenNextProcessed() override {}            // vtable 21
   virtual bool GetTowHitchPos(CVector &vecResult, bool bGenericPosOk,
                               CVehicle *pVeh); // vtable 59
@@ -851,3 +853,16 @@ inline void CVehicle::ReduceVehicleDamage(float &fDamage) {
 // Vehicle.cpp's
 bool IsVehiclePointerValid(CVehicle *pVeh);
 void DestroyVehicleAndDriverAndPassengers(CVehicle *pVehicle);
+
+// The entity as the vehicle its type says it is (#6074), for the cast after
+// a test of GetIsTypeVehicle(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CVehicle *) cast at each use)
+inline CVehicle *AsVehicle(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeVehicle());
+  return static_cast<CVehicle *>(p);
+}
+inline const CVehicle *AsVehicle(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeVehicle());
+  return static_cast<const CVehicle *>(p);
+}

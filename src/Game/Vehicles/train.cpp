@@ -132,7 +132,7 @@ static Int32 TrainConfigs[NUM_TRAIN_CONFIGS][MAX_TRAIN_CARRIAGES] = {
 
 CTrain::CTrain(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
 
   m_vehicleType = VEHICLE_TYPE_TRAIN;
   m_baseVehicleType = VEHICLE_TYPE_TRAIN;
@@ -216,7 +216,7 @@ void CTrain::SetModelIndex(uint32 index) {
 
   for (int32 i = 0; i < MAX_TRAIN_NODES; i++)
     m_aTrainNodes[i] = nullptr;
-  CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aTrainNodes);
+  CClumpModelInfo::FillFrameArray(GetRwClump(), m_aTrainNodes);
 }
 
 bool CTrain::IsInTunnel() {
@@ -377,7 +377,8 @@ void CTrain::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio,
   if (Door[DoorID].IsClosed()) {
     RwFrameForAllObjects(m_aTrainNodes[index],
                          CVehicleModelInfo::ClearAtomicFlagCB,
-                         (void *)VEHICLE_ATOMIC_DONTCULL);
+                         reinterpret_cast<void *>(
+                             static_cast<intptr_t>(VEHICLE_ATOMIC_DONTCULL)));
     bClosedAtStart = true;
   }
 
@@ -387,7 +388,8 @@ void CTrain::OpenDoor(CPed *pPed, int32 index, eDoors DoorID, float timeRatio,
     if (Door[DoorID].RetDoorAngle() != Door[DoorID].RetAngleWhenClosed()) {
       RwFrameForAllObjects(m_aTrainNodes[index],
                            CVehicleModelInfo::SetAtomicFlagCB,
-                           (void *)VEHICLE_ATOMIC_DONTCULL);
+                           reinterpret_cast<void *>(
+                               static_cast<intptr_t>(VEHICLE_ATOMIC_DONTCULL)));
       if (pPed) {
         CEventSoundQuiet eventFootstepNoise(pPed, 60.0f, -1,
                                             CVector(0.0f, 0.0f, 0.0f));
@@ -523,7 +525,7 @@ void TrainHitStuff(CPtrList &list, CEntity *pException) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    pPhysical = (CPhysical *)pNode->GetPtr();
+    pPhysical = static_cast<CPhysical *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
     if (pPhysical != pException) {
       pPhysical->m_nPhysicalFlags.bTrainForceCol = true;
@@ -557,7 +559,8 @@ void CTrain::RemoveRandomPassenger() {
                           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER ||
                       pTaskPlayer->GetTaskType() ==
                           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)) {
-    CTaskComplexEnterCar *pTaskEnterCar = (CTaskComplexEnterCar *)pTaskPlayer;
+    CTaskComplexEnterCar *pTaskEnterCar =
+        AsTask<CTaskComplexEnterCar>(pTaskPlayer);
     if (pTaskEnterCar->GetTargetVehicle() == this)
       return;
   }
@@ -580,7 +583,7 @@ void CTrain::RemoveRandomPassenger() {
   if (m_pRandomPedForTrain) {
     if (m_pRandomPedForTrain->m_nPedFlags.bInVehicle)
       return;
-    CLEAN_UP_REFERENCE(m_pRandomPedForTrain, (CEntity **)&m_pRandomPedForTrain);
+    CLEAN_UP_REFERENCE(m_pRandomPedForTrain, &m_pRandomPedForTrain);
     m_pRandomPedForTrain = nullptr;
   }
 
@@ -598,7 +601,7 @@ void CTrain::RemoveRandomPassenger() {
   pPed->m_nPedFlags.bJustGotOffTrain = true;
   m_NumPassengersOnTrain--;
   m_pRandomPedForTrain = pPed;
-  REGREF(pPed, (CEntity **)&m_pRandomPedForTrain);
+  REGREF(pPed, &m_pRandomPedForTrain);
 
   CTaskComplexLeaveCarAndWander *pTaskLeaveCarAndWander =
       new CTaskComplexLeaveCarAndWander(this, 0, 0, true);
@@ -619,7 +622,7 @@ void CTrain::RemoveMissionTrains() {
     pVeh = VehiclePool.GetSlot(i);
     if (pVeh && pVeh->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN &&
         pVeh != FindPlayerVehicle()) {
-      if (((CTrain *)pVeh)->m_nTrainFlags.bMissionTrain) {
+      if (AsTrain(pVeh)->m_nTrainFlags.bMissionTrain) {
         CWorld::Remove(pVeh);
         delete pVeh;
       }
@@ -653,13 +656,13 @@ void CTrain::RemoveAllTrains() {
     if (pVeh && pVeh->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN) {
       bool bPartOfPlayerTrain = false;
 
-      CTrain *pTrain = (CTrain *)pVeh;
+      CTrain *pTrain = AsTrain(pVeh);
       while (pTrain) {
         if (pTrain == FindPlayerVehicle())
           bPartOfPlayerTrain = true;
         pTrain = pTrain->pLinkedToForward;
       }
-      pTrain = (CTrain *)pVeh;
+      pTrain = AsTrain(pVeh);
       while (pTrain) {
         if (pTrain == FindPlayerVehicle())
           bPartOfPlayerTrain = true;
@@ -683,7 +686,7 @@ void CTrain::ReleaseMissionTrains() {
   while (i--) {
     pVeh = VehiclePool.GetSlot(i);
     if (pVeh && pVeh->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN) {
-      pTrain = (CTrain *)pVeh;
+      pTrain = AsTrain(pVeh);
       if (pTrain != FindPlayerVehicle())
         pTrain->m_nTrainFlags.bMissionTrain = false;
     }
@@ -789,10 +792,10 @@ void CTrain::DoTrainGenerationAndRemoval() {
     while (i--) {
       pVehicle = VehPool.GetSlot(i);
       if (pVehicle && pVehicle->GetVehicleType() == VEHICLE_TYPE_TRAIN &&
-          ((CTrain *)pVehicle)->m_nTrainFlags.bEngine &&
-          !((CTrain *)pVehicle)->m_nTrainFlags.bMissionTrain) {
+          AsTrain(pVehicle)->m_nTrainFlags.bEngine &&
+          !AsTrain(pVehicle)->m_nTrainFlags.bMissionTrain) {
         bTrainPresent = true;
-        CTrain *pTrain = (CTrain *)pVehicle;
+        CTrain *pTrain = AsTrain(pVehicle);
         bAllFarAway = true;
         for (; pTrain; pTrain = pTrain->pLinkedToBackward) {
           Dist =
@@ -801,7 +804,7 @@ void CTrain::DoTrainGenerationAndRemoval() {
             bAllFarAway = false;
         }
         if (bAllFarAway) {
-          pTrain = (CTrain *)pVehicle;
+          pTrain = AsTrain(pVehicle);
           while (pTrain) {
             CTrain *pNextWagon = pTrain->pLinkedToBackward;
             CWorld::Remove(pTrain);
@@ -1062,13 +1065,13 @@ CTrain *CTrain::FindNearestTrain(CVector Coors, bool bOnlyEngine) {
     if (pVeh && pVeh->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN) {
       float Dist = (pVeh->GetPosition() - Coors).Magnitude2D();
       if (Dist < NearestDist &&
-          (!bOnlyEngine || ((CTrain *)pVeh)->m_nTrainFlags.bEngine)) {
+          (!bOnlyEngine || AsTrain(pVeh)->m_nTrainFlags.bEngine)) {
         NearestDist = Dist;
         pResult = pVeh;
       }
     }
   }
-  return (CTrain *)pResult;
+  return static_cast<CTrain *>(pResult);
 }
 
 void CTrain::SetNewTrainPosition(CTrain *pEngine, CVector NewCoors) {
@@ -1302,12 +1305,12 @@ void CTrain::CreateMissionTrain(CVector StartCoors, bool bDirection,
 
     pNewTrain->pLinkedToForward = pPreviousTrain;
     if (pPreviousTrain)
-      REGREF(pPreviousTrain, (CEntity **)&pNewTrain->pLinkedToForward);
+      REGREF(pPreviousTrain, &pNewTrain->pLinkedToForward);
     pNewTrain->pLinkedToBackward = nullptr;
 
     if (pPreviousTrain) {
       pPreviousTrain->pLinkedToBackward = pNewTrain;
-      REGREF(pNewTrain, (CEntity **)&pPreviousTrain->pLinkedToBackward);
+      REGREF(pNewTrain, &pPreviousTrain->pLinkedToBackward);
     }
 
     pNewTrain->ProcessControl();
@@ -1353,7 +1356,8 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
                           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER ||
                       pTaskPlayer->GetTaskType() ==
                           CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)) {
-    CTaskComplexEnterCar *pTaskEnterCar = (CTaskComplexEnterCar *)pTaskPlayer;
+    CTaskComplexEnterCar *pTaskEnterCar =
+        AsTask<CTaskComplexEnterCar>(pTaskPlayer);
     if (pTaskEnterCar->GetTargetVehicle() == this)
       return;
   }
@@ -1373,7 +1377,7 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
             CTaskTypes::TASK_COMPLEX_LEAVE_CAR_AND_WANDER))
       return;
 
-    TIDYREF(m_pRandomPedForTrain, (CEntity **)&m_pRandomPedForTrain);
+    TIDYREF(m_pRandomPedForTrain, &m_pRandomPedForTrain);
     if (!m_pRandomPedForTrain->m_nPedFlags.bJustGotOffTrain &&
         m_pRandomPedForTrain->m_nPedFlags.bInVehicle &&
         m_pRandomPedForTrain->m_pMyVehicle == this)
@@ -1402,8 +1406,9 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
         pPed->GetPedState() == PED_DIE_BY_STEALTH)
       continue;
     CTaskComplexEnterCarAsPassenger *pTask =
-        (CTaskComplexEnterCarAsPassenger *)pPed->GetPedIntelligence()
-            ->FindTaskByType(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+        AsTask<CTaskComplexEnterCarAsPassenger>(
+            pPed->GetPedIntelligence()->FindTaskByType(
+                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER));
     if (pTask)
       continue;
 
@@ -1466,7 +1471,7 @@ void CTrain::AddNearbyPedAsRandomPassenger() {
 
     m_NumPassengersOnTrain++;
     m_pRandomPedForTrain = pClosestFreePed;
-    REGREF(pClosestFreePed, (CEntity **)&m_pRandomPedForTrain);
+    REGREF(pClosestFreePed, &m_pRandomPedForTrain);
   }
 }
 
@@ -1501,7 +1506,7 @@ void CTrain::ProcessControl() {
     if (m_nTrainFlags.bEngine) {
       CPad *pPad = CPad::GetPad(0);
       if (pDriver && pDriver->IsPlayer())
-        pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+        pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
 
       Int32 NumWagons = FindNumCarriagesPulled();
 

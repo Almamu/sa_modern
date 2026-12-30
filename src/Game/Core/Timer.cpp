@@ -1,8 +1,8 @@
 #include "Timer.h"
 #include "../Maths/Maths.h"
 #include "../Renderer/specialfx.h"
+#include "../skeleton/platform.h" // psGetPerformanceCounter, psGetPerformanceFrequency
 #include "../skeleton/skeleton.h"
-#include <windows.h>
 
 // The numbers left bare in this file (#4452) are the milliseconds a second (the
 // performance counter's ticks a millisecond, the frame rate, GTA_FIXES' elapsed
@@ -58,17 +58,12 @@ uint32 CTimer::ms_nTimeElapsedInMillisecondsNonClipped;
 float CTimer::ms_fTimeStepOfElapsed;
 float CTimer::ms_fTimeStepNonClippedOfElapsed;
 
-uint64 GetPerformanceTime() {
-  LARGE_INTEGER counter;
-
-  QueryPerformanceCounter(&counter);
-  return counter.QuadPart;
-}
+uint64 GetPerformanceTime() { return (uint64)psGetPerformanceCounter(); }
 
 uint64 GetMillisecondTime() { return RsTimer(); }
 
 void CTimer::Initialise() {
-  LARGE_INTEGER frequency;
+  Int64 frequency;
   uint64 (*GetTime)();
 
   m_UserPause = false;
@@ -93,9 +88,11 @@ void CTimer::Initialise() {
   ms_nTimeElapsedInMilliseconds = ms_nTimeElapsedInMillisecondsNonClipped = 0;
   ms_fTimeStepOfElapsed = ms_fTimeStepNonClippedOfElapsed = -1.0f;
 
-  if (QueryPerformanceFrequency(&frequency)) {
+  frequency = psGetPerformanceFrequency();
+  if (frequency != 0) {
     GetTime = GetPerformanceTime;
-    timerDef.millisecondRatio = frequency.LowPart / 1000;
+    // the frequency's low 32 bits, as PC's LowPart
+    timerDef.millisecondRatio = (uint32)frequency / 1000;
   } else {
     GetTime = GetMillisecondTime;
     timerDef.millisecondRatio = 1;
@@ -310,6 +307,8 @@ uint32 CTimer::GetCyclesPerMillisecond() { return timerDef.millisecondRatio; }
 uint32 CTimer::GetCyclesPerFrame() {
   return timerDef.millisecondRatio * TIMER_MS_PER_STEP;
 }
+
+uint64 CTimer::GetPerformanceCycles() { return GetPerformanceTime(); }
 
 uint32 CTimer::GetCurrentTimeInCycles() {
   return (uint32)(GetPerformanceTime() - oldTimerValue);

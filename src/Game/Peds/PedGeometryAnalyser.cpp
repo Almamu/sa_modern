@@ -456,9 +456,10 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
                                             pHitEntity1, true, true, true, true,
                                             false, false, false, false);
         if (bHit) {
-          if (pHitEntity1 != &entity && pHitEntity1 != (const CEntity *)&ped) {
+          if (pHitEntity1 != &entity &&
+              pHitEntity1 != static_cast<const CEntity *>(&ped)) {
             if (pHitEntity1->GetType() == ENTITY_TYPE_PED) {
-              if (((CPed *)pHitEntity1)->GetMoveState() == PEDMOVE_STILL) {
+              if (AsPed(pHitEntity1)->GetMoveState() == PEDMOVE_STILL) {
                 bIsPath1Clear = false;
                 iPath1Block = k;
                 break;
@@ -508,9 +509,10 @@ int CPedGeometryAnalyser::ComputeRouteRoundEntityBoundingBox(
                                             pHitEntity2, true, true, true, true,
                                             false, false, false, false);
         if (bHit) {
-          if (pHitEntity2 != &entity && pHitEntity2 != (const CEntity *)&ped) {
+          if (pHitEntity2 != &entity &&
+              pHitEntity2 != static_cast<const CEntity *>(&ped)) {
             if (pHitEntity2->GetType() == ENTITY_TYPE_PED) {
-              if (((CPed *)pHitEntity2)->GetMoveState() == PEDMOVE_STILL) {
+              if (AsPed(pHitEntity2)->GetMoveState() == PEDMOVE_STILL) {
                 bIsPath2Clear = false;
                 iPath2Block = k;
                 break;
@@ -624,8 +626,8 @@ bool CPedGeometryAnalyser::IsInAir(const CPed &ped) {
                                     true, false, true, false, false, nullptr);
     if (!bGetGround && !bIsJumping) {
       vecStart.z -= 1.0f;
-      if (CWorld::TestSphereAgainstWorld(vecStart, 0.15f, (CEntity *)&ped, true,
-                                         false, false, false, false, false))
+      if (CWorld::TestSphereAgainstWorld(vecStart, 0.15f, &ped, true, false,
+                                         false, false, false, false))
         bGetGround = true;
     }
     return !bGetGround;

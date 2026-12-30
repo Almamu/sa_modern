@@ -13,6 +13,7 @@
 
 // RenderWare's D3D9 driver; not in the SDK's headers
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
+#include "../../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // vertex declaration's 5 elements (four and D3DDECL_END), the environment map's
@@ -87,7 +88,7 @@ RpAtomic *CCustomBuildingPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
 RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
                                         RxD3D9ResEntryHeader *resEntryHeader,
                                         RwBool reinstance) {
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   RpGeometry *geometry = RpAtomicGetGeometry(atomic);
   RwUInt32 geometryFlags = RpGeometryGetFlags(geometry);
   RpMorphTarget *morphTarget = &geometry->morphTarget[0];
@@ -198,7 +199,7 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
 
     resEntryHeader->useOffsets = FALSE;
 
-    instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+    instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes-- > 0) {
       instancedData->baseIndex =
@@ -208,7 +209,8 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
   } else {
     RwUInt32 numElements = 0;
     IDirect3DVertexDeclaration9 *vertexDeclaration =
-        (IDirect3DVertexDeclaration9 *)resEntryHeader->vertexDeclaration;
+        static_cast<IDirect3DVertexDeclaration9 *>(
+            resEntryHeader->vertexDeclaration);
     vertexDeclaration->GetDeclaration(declaration, &numElements);
   }
 
@@ -216,19 +218,23 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
   if (!reinstance) {
     lockFlags = rpGEOMETRYLOCKALL;
     vertexStream = &resEntryHeader->vertexStream[0];
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Lock(vertexStream->offset,
                        vertexStream->stride * resEntryHeader->totalNumVertex,
-                       (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                       reinterpret_cast<void **>(&lockedVertexBuffer),
+                       D3DLOCK_NOSYSLOCK);
   } else {
     lockFlags = geometry->lockedSinceLastInst;
     vertexStream = &resEntryHeader->vertexStream[0];
     if (lockFlags == rpGEOMETRYLOCKALL ||
         (lockFlags & vertexStream->geometryFlags)) {
-      vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+      vertexBuffer =
+          static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
       vertexBuffer->Lock(vertexStream->offset,
                          vertexStream->stride * resEntryHeader->totalNumVertex,
-                         (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                         reinterpret_cast<void **>(&lockedVertexBuffer),
+                         D3DLOCK_NOSYSLOCK);
     }
   }
 
@@ -250,7 +256,8 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
   }
 
   if (textured && (lockFlags & rpGEOMETRYLOCKTEXCOORDS)) {
-    const RwV2d *texCoord = (const RwV2d *)geometry->texCoords[0];
+    const RwV2d *texCoord =
+        reinterpret_cast<const RwV2d *>(geometry->texCoords[0]);
 
     i = 0;
     while (declaration[i].Usage != D3DDECLUSAGE_TEXCOORD ||
@@ -291,7 +298,7 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
     color = geometry->preLitLum;
     stride = resEntryHeader->vertexStream[0].stride;
     numMeshes = resEntryHeader->numMeshes;
-    instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+    instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
     do {
       instancedData->vertexAlpha = _rpD3D9VertexDeclarationInstColor(
           lockedVertexBuffer + declaration[i].Offset +
@@ -302,7 +309,8 @@ RwBool CustomBuildingPipeInstanceD3D9CB(void *object,
   }
 
   if (lockedVertexBuffer != NULL) {
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Unlock();
   }
 
@@ -316,7 +324,8 @@ static RwBool
 CustomPipeReinstanceCB(void *object, RwResEntry *resEntry,
                        RxD3D9AllInOneInstanceCallBack instanceCallback) {
   if (instanceCallback &&
-      !instanceCallback(object, (RxD3D9ResEntryHeader *)(resEntry + 1), TRUE))
+      !instanceCallback(
+          object, reinterpret_cast<RxD3D9ResEntryHeader *>(resEntry + 1), TRUE))
     return FALSE;
 
   return TRUE;
@@ -459,25 +468,37 @@ RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
   BuildingPS2Mesh mesh;
   CBuildingLightingPS2::GetMesh(material, texture != NULL, &mesh);
 
-  // the vertices as the fixed function places them: world, view, projection
-  D3DMATRIX world, view, projection, worldView, transform;
+  // the vertices as the fixed function places them: world, view, projection.
+  // The product is made again only when one of the three changed: an atomic's
+  // meshes share it (perfwin1, #6005), and the same three give the same bits
+  static D3DMATRIX lastWorld, lastView, lastProjection, transform;
+  static RwBool transformKnown = FALSE;
+  D3DMATRIX world, view, projection, worldView;
   RwD3D9GetTransform(D3DTS_WORLD, &world);
   RwD3D9GetTransform(D3DTS_VIEW, &view);
   RwD3D9GetTransform(D3DTS_PROJECTION, &projection);
-  for (RwInt32 r = 0; r < 4; r++) {
-    for (RwInt32 c = 0; c < 4; c++) {
-      worldView.m[r][c] =
-          world.m[r][0] * view.m[0][c] + world.m[r][1] * view.m[1][c] +
-          world.m[r][2] * view.m[2][c] + world.m[r][3] * view.m[3][c];
+  if (!transformKnown || memcmp(&world, &lastWorld, sizeof(world)) != 0 ||
+      memcmp(&view, &lastView, sizeof(view)) != 0 ||
+      memcmp(&projection, &lastProjection, sizeof(projection)) != 0) {
+    for (RwInt32 r = 0; r < 4; r++) {
+      for (RwInt32 c = 0; c < 4; c++) {
+        worldView.m[r][c] =
+            world.m[r][0] * view.m[0][c] + world.m[r][1] * view.m[1][c] +
+            world.m[r][2] * view.m[2][c] + world.m[r][3] * view.m[3][c];
+      }
     }
-  }
-  for (RwInt32 r = 0; r < 4; r++) {
-    for (RwInt32 c = 0; c < 4; c++) {
-      transform.m[r][c] = worldView.m[r][0] * projection.m[0][c] +
-                          worldView.m[r][1] * projection.m[1][c] +
-                          worldView.m[r][2] * projection.m[2][c] +
-                          worldView.m[r][3] * projection.m[3][c];
+    for (RwInt32 r = 0; r < 4; r++) {
+      for (RwInt32 c = 0; c < 4; c++) {
+        transform.m[r][c] = worldView.m[r][0] * projection.m[0][c] +
+                            worldView.m[r][1] * projection.m[1][c] +
+                            worldView.m[r][2] * projection.m[2][c] +
+                            worldView.m[r][3] * projection.m[3][c];
+      }
     }
+    lastWorld = world;
+    lastView = view;
+    lastProjection = projection;
+    transformKnown = TRUE;
   }
   float constants[10][4];
   memset(constants, 0, sizeof(constants));
@@ -543,7 +564,12 @@ RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
     _rwD3D9DrawPrimitive(resEntryHeader->primType, instancedData->baseIndex,
                          instancedData->numPrimitives);
 
-  _rwD3D9SetVertexShader(NULL);
+  // the shader stays bound for the atomic's next mesh drawn here (perfwin1,
+  // #6005: setting NULL after every mesh and the shader again before the next
+  // was a switch between it and the fixed function per mesh, about 9% of the
+  // main thread on Intel's HD 630). Every other draw sets its own shader (the
+  // shine passes, D3D9RenderPreLit and D3D9RenderNotLit), and the render
+  // callback sets NULL after its meshes (D3D9EndBuildingPS2), as this did
   RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
 
   // the environment map's pass after it, as the PS2's VU1 program draws it
@@ -557,6 +583,8 @@ RwBool D3D9RenderBuildingPS2(RxD3D9ResEntryHeader *resEntryHeader,
     D3D9DrawShinePassesPS2(resEntryHeader, instancedData, &pass, 1);
   return TRUE;
 }
+
+void D3D9EndBuildingPS2() { _rwD3D9SetVertexShader(NULL); }
 
 // PC's D3D9 render callback: Android's is OpenGL's, so only the name and
 // signature carry over and the body is the asm's
@@ -574,7 +602,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // (#687): passing object straight on gives C2 the same frame list and
   // lifetimes (frame log) but leaves object's argument slot to itself, so the
   // mesh loop's temporaries need a slot of their own (sub esp, 8 for push ecx)
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   _rwD3D9EnableClippingIfNeeded(atomic, type);
 
   RwD3D9GetRenderState(D3DRS_LIGHTING, &lighting);
@@ -591,8 +619,8 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     noLighting = FALSE;
   }
 
-  resEntryHeader = (RxD3D9ResEntryHeader *)(repEntry + 1);
-  instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+  resEntryHeader = reinterpret_cast<RxD3D9ResEntryHeader *>(repEntry + 1);
+  instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
 
   if (resEntryHeader->indexBuffer != NULL)
     RwD3D9SetIndices(resEntryHeader->indexBuffer);
@@ -602,6 +630,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   RwD3D9SetVertexDeclaration(resEntryHeader->vertexDeclaration);
 
   numMeshes = resEntryHeader->numMeshes;
+  RwBool drewPS2 = FALSE; // a mesh drawn by D3D9RenderBuildingPS2
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
     CustomEnvMapPipeMaterialData *pData = ENVMAPPIPEDATAPTR(material);
@@ -625,8 +654,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       // matrix (was unk_c02c70)
       static RwReal envMatrixBuilding[4][4];
 
-      RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                       (void *)rwTEXTUREADDRESSWRAP);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
 
       envMatrixBuilding[0][0] = pData->GetfEnvScaleX();
       envMatrixBuilding[1][1] = pData->GetfEnvScaleY();
@@ -670,6 +698,7 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     // map pass, in place of PC's draw and env map stage
     if (!noLighting &&
         D3D9RenderBuildingPS2(resEntryHeader, instancedData, atomic, flags)) {
+      drewPS2 = TRUE;
       instancedData++;
       continue;
     }
@@ -687,6 +716,9 @@ void CCustomBuildingPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
 
     instancedData++;
   }
+
+  if (drewPS2)
+    D3D9EndBuildingPS2();
 
   RwD3D9SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   RwD3D9SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);

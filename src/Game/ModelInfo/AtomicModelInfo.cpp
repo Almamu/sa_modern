@@ -48,7 +48,7 @@ static void DrawTranslucentMeshesLast(RpGeometry *pGeom) {
       (RpGeometryGetFlags(pGeom) & rpGEOMETRYNATIVE))
     return;
 
-  RpMesh *pMeshes = (RpMesh *)(pHeader + 1);
+  RpMesh *pMeshes = reinterpret_cast<RpMesh *>((pHeader + 1));
   RwUInt32 firstTranslucent = 0;
   for (RwUInt32 i = 0; i < pHeader->numMeshes; i++) {
     if (IsMaterialTranslucent(pMeshes[i].material))
@@ -67,12 +67,12 @@ void CAtomicModelInfo::SetAtomic(RpAtomic *pAtomic) {
   RpGeometry *pGeom;
 
   if (m_pRwObject) {
-    pGeom = RpAtomicGetGeometry((RpAtomic *)m_pRwObject);
+    pGeom = RpAtomicGetGeometry(reinterpret_cast<RpAtomic *>(m_pRwObject));
 
     m_num2dEffects -= RpGeometryGetNum2dEffects(pGeom);
   }
 
-  m_pRwObject = (RwObject *)pAtomic;
+  m_pRwObject = reinterpret_cast<RwObject *>(pAtomic);
 
   pGeom = RpAtomicGetGeometry(pAtomic);
 
@@ -103,12 +103,14 @@ void CAtomicModelInfo::Init() { CBaseModelInfo::Init(); }
 
 void CAtomicModelInfo::DeleteRwObject() {
   if (m_pRwObject) {
-    RpGeometry *pGeom = RpAtomicGetGeometry((RpAtomic *)m_pRwObject);
+    RpGeometry *pGeom =
+        RpAtomicGetGeometry(reinterpret_cast<RpAtomic *>(m_pRwObject));
 
     m_num2dEffects -= RpGeometryGetNum2dEffects(pGeom);
 
-    RwFrame *pFrame = RpAtomicGetFrame((RpAtomic *)m_pRwObject);
-    RpAtomicDestroy((RpAtomic *)m_pRwObject);
+    RwFrame *pFrame =
+        RpAtomicGetFrame(reinterpret_cast<RpAtomic *>(m_pRwObject));
+    RpAtomicDestroy(reinterpret_cast<RpAtomic *>(m_pRwObject));
     RwFrameDestroy(pFrame);
     m_pRwObject = nullptr;
 
@@ -120,7 +122,7 @@ void CAtomicModelInfo::DeleteRwObject() {
 
 RpAtomic *CAtomicModelInfo::GetAtomicFromDistance(float dist) {
   if (IsVisibleFromDistance(dist))
-    return (RpAtomic *)m_pRwObject;
+    return reinterpret_cast<RpAtomic *>(m_pRwObject);
 
   return nullptr;
 }
@@ -131,14 +133,14 @@ RwObject *CAtomicModelInfo::CreateInstance(RwMatrix *pMatrix) {
 
   AddRef();
 
-  RpAtomic *pAtomic = RpAtomicClone((RpAtomic *)m_pRwObject);
+  RpAtomic *pAtomic = RpAtomicClone(reinterpret_cast<RpAtomic *>(m_pRwObject));
   RwFrame *pFrame = RwFrameCreate();
   *RwFrameGetMatrix(pFrame) = *pMatrix;
   RpAtomicSetFrame(pAtomic, pFrame);
 
   RemoveRef();
 
-  return (RwObject *)pAtomic;
+  return reinterpret_cast<RwObject *>(pAtomic);
 }
 
 RwObject *CAtomicModelInfo::CreateInstance() {
@@ -147,13 +149,13 @@ RwObject *CAtomicModelInfo::CreateInstance() {
 
   AddRef();
 
-  RpAtomic *pAtomic = RpAtomicClone((RpAtomic *)m_pRwObject);
+  RpAtomic *pAtomic = RpAtomicClone(reinterpret_cast<RpAtomic *>(m_pRwObject));
   RwFrame *pFrame = RwFrameCreate();
   RpAtomicSetFrame(pAtomic, pFrame);
 
   RemoveRef();
 
-  return (RwObject *)pAtomic;
+  return reinterpret_cast<RwObject *>(pAtomic);
 }
 
 // The prefix tables are locals here, built on the stack after the upgrade test,
@@ -287,7 +289,7 @@ RwObject *CDamageAtomicModelInfo::CreateInstance(RwMatrix *pMatrix) {
     RwFrame *pFrame = RwFrameCreate();
     *RwFrameGetMatrix(pFrame) = *pMatrix;
     RpAtomicSetFrame(pAtomic, pFrame);
-    return (RwObject *)pAtomic;
+    return reinterpret_cast<RwObject *>(pAtomic);
   }
 
   return CAtomicModelInfo::CreateInstance(pMatrix);
@@ -301,7 +303,7 @@ RwObject *CDamageAtomicModelInfo::CreateInstance() {
     RpAtomic *pAtomic = RpAtomicClone(m_pDamageAtomic);
     RwFrame *pFrame = RwFrameCreate();
     RpAtomicSetFrame(pAtomic, pFrame);
-    return (RwObject *)pAtomic;
+    return reinterpret_cast<RwObject *>(pAtomic);
   }
 
   return CAtomicModelInfo::CreateInstance();

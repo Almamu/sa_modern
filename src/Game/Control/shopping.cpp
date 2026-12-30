@@ -109,7 +109,7 @@ uint32 CShopping::GetKey(const char *pTag, int32 section) {
     key = -1;
   else {
     key = -1;
-    CModelInfo::GetModelInfo(pTag, (int32 *)&key);
+    CModelInfo::GetModelInfo(pTag, reinterpret_cast<int32 *>(&key));
   }
 
   return key;
@@ -592,9 +592,9 @@ void CShopping::UpdateStats(int32 index, bool bIncrement) {
 // argument, which this file's aliases follow
 bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
   CVehicleModelInfo *pVehicleModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
   CAtomicModelInfo *pModelInfo =
-      (CAtomicModelInfo *)CModelInfo::GetModelInfo(modelId);
+      static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(modelId));
 
   if (pModelInfo->GetIsReplacementUpgrade() &&
       pModelInfo->GetUpgradeId() == CAR_WHEEL_RF) {
@@ -626,14 +626,14 @@ bool IsValidModForVehicle(uint32 modelId, CVehicle *pVehicle) {
 static void BuyCarMod(uint32 modelId) {
   CVehicle *pVehicle = FindPlayerVehicle();
   CVehicleModelInfo *pVehicleModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(pVehicle->GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
   CAtomicModelInfo *pModelInfo =
-      (CAtomicModelInfo *)CModelInfo::GetModelInfo(modelId);
+      static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(modelId));
 
   pVehicle->AddVehicleUpgrade(modelId);
 
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-    CAutomobile *pCar = (CAutomobile *)pVehicle;
+    CAutomobile *pCar = AsAutomobile(pVehicle);
     int32 comp;
 
     if (pModelInfo->GetIsReplacementUpgrade())
@@ -774,7 +774,7 @@ void CShopping::StoreVehicleMods() {
     gStoredVehicleMods[i] = pVehicle->m_upgrades[i];
 
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-    CAutomobile *pCar = (CAutomobile *)pVehicle;
+    CAutomobile *pCar = AsAutomobile(pVehicle);
 
     for (i = 0; i < MAX_CAR_NODES; i++) {
       switch (i) {
@@ -837,7 +837,7 @@ void CShopping::RestoreVehicleMods() {
   }
 
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-    CAutomobile *pCar = (CAutomobile *)pVehicle;
+    CAutomobile *pCar = AsAutomobile(pVehicle);
 
     for (int32 i = 0; i < MAX_CAR_NODES; i++) {
       switch (i) {

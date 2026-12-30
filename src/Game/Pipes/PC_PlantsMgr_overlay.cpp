@@ -49,7 +49,7 @@ static RwTexture *ReadGrassTexture(const char *pName, const char *pMask) {
 }
 
 static RpMaterial *setGrassMaterial(RpMaterial *pMaterial, void *pData) {
-  RwRGBA *pColor = (RwRGBA *)pData;
+  RwRGBA *pColor = static_cast<RwRGBA *>(pData);
   pMaterial->color = *pColor;
   RpMaterialSetTexture(pMaterial, tex_gras07Si);
   return pMaterial;
@@ -119,7 +119,7 @@ static bool8 copyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
   const RpMeshHeader *pHeader = pGeometry->mesh;
   if (!pHeader || pHeader->numMeshes == 0)
     return false;
-  const RpMesh *pMesh = (const RpMesh *)(pHeader + 1);
+  const RpMesh *pMesh = reinterpret_cast<const RpMesh *>(pHeader + 1);
   if (pMesh->numIndices < GRASS_PS2_MESH_VERTICES)
     return false;
 
@@ -165,10 +165,10 @@ static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
 
   RpGeometryLock(pGeometry, rpGEOMETRYLOCKALL);
 
-  uint32 *pPreLit = (uint32 *)pGeometry->preLitLum;
+  uint32 *pPreLit = reinterpret_cast<uint32 *>(pGeometry->preLitLum);
   if (pPreLit) {
     int32 numVertices = pGeometry->numVertices;
-    uint32 value = *(uint32 *)&color;
+    uint32 value = *reinterpret_cast<uint32 *>(&color);
     for (int32 i = 0; i < numVertices; i++)
       pPreLit[i] = value;
   }

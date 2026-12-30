@@ -48,6 +48,14 @@ extern const char presentPixel[];
 extern const char presentFxaaPixel[]; // with the port's FXAA
                                       // (docs/linux-port.md#antialiasing)
 extern const char scalePixel[];       // Render Scale's filter (#5816)
+// the Direct3D backends' own draws (#6018, rq/dx/RQDXBC.h): glClear of a part
+// of a target (a triangle over the viewport at the block's depth, in its
+// colour), and the camera's copy of the back buffer (a strip of the block's
+// four corners, the scene sampled at their uv)
+extern const char clearVertex[];
+extern const char clearPixel[];
+extern const char copyVertex[];
+extern const char copyPixel[];
 extern const char
     presentSmoothPixel[]; // Smooth Gradients' (#5614, smooth_glsl.h)
 extern const char presentSmoothFxaaPixel[]; // the same with the port's FXAA

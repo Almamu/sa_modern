@@ -30,7 +30,7 @@ class BoneNode_c : public ListItem_c {
   RtQuat m_keyFrameQuat;
   RwV3d m_keyFrameTrans;
   BoneNode_c *m_parent;
-  List_c m_childList;
+  TList_c<BoneNode_c> m_childList;
   RwMatrix m_wldMat;
   RwV3d m_minLimit;
   RwV3d m_maxLimit;
@@ -62,7 +62,7 @@ private:
 
 class BoneNodeManager_c {
   BoneNode_c m_boneNodes[NUM_BONE_NODES];
-  List_c m_boneNodePool;
+  TList_c<BoneNode_c> m_boneNodePool;
   static BoneInfo_t ms_boneInfos[NUM_BONE_INFOS];
 
 public:

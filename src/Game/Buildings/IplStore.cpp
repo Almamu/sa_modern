@@ -36,23 +36,13 @@
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/cargen.h"
-// the original's file defines dinput.h's 51 GUIDs at 858634-858964, ahead of
-// its MAX_HORIZ_MOUSE_ACCEL and right after Building.cpp's .rdata, in its own
-// .rdata's run: dinput.h read under INITGUID gives exactly those, in that
-// order. cl writes the last definition first and the file's plain .rdata where
-// its last member is, so they're read after the header constants
-// (handlingMgr.h's, which Vehicle.h reads): Frontend.h, which reads dinput.h
-// through controllerconfig.h, comes last. windows.h comes in ahead of
-// <initguid.h>, or its own headers' GUIDs, which the run doesn't have, would be
-// made too. dxguid.lib has the same GUIDs, which LINK would pull and put among
-// the libraries' data
-#include <windows.h>
-
-#include <initguid.h>
+// the original's file defined dinput.h's 51 GUIDs here (858634-858964):
+// they're win/guids.cpp's now (#6143)
 
 #include "../FrontEnd/Frontend.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include <stdint.h>
 #include <string.h>
 
 // The float literals left bare in this file are tuning (forces, speeds,
@@ -63,44 +53,46 @@
 // the ports' (#4421): a binary IPL's header has PC's 32-bit offsets where
 // CIPLFileBinaryHeader has pointers, so it's read into one field by field, as
 // Android's arm64 build does (its CIPLFileBinaryHeaderSerialize)
-static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo, const UInt8 *pFile) {
+void CIplStore::ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo,
+                                    const uint8 *pFile) {
   memcpy(pTo, pFile, 12 * sizeof(int16));
   pFile += 12 * sizeof(int16);
   // the twelve offsets, in the header's order
-  auto OffsetAt = [pFile](Int32 i) {
-    UInt32 Offset;
+  auto OffsetAt = [pFile](int32 i) {
+    uint32 Offset;
     memcpy(&Offset, pFile + i * sizeof(Offset), sizeof(Offset));
-    return (u_native)Offset;
+    // the offset, kept in the pointer until the IPL is loaded
+    return reinterpret_cast<void *>(static_cast<u_native>(Offset));
   };
-  pTo->pObjectInstances = (CFileObjectInstance *)OffsetAt(0);
-  pTo->pMultiBuildings = (void *)OffsetAt(1);
-  pTo->pZones = (void *)OffsetAt(2);
-  pTo->pCullZones = (void *)OffsetAt(3);
-  pTo->pOcclusionVolumes = (void *)OffsetAt(4);
-  pTo->pEntryExits = (void *)OffsetAt(5);
-  pTo->pGarages = (void *)OffsetAt(6);
-  pTo->pPickups = (void *)OffsetAt(7);
-  pTo->pCarGenerators = (CFileCarGenerator *)OffsetAt(8);
-  pTo->pStuntJumps = (void *)OffsetAt(9);
-  pTo->pTimeCyclesMods = (void *)OffsetAt(10);
-  pTo->pPaths = (void *)OffsetAt(11);
+  pTo->pObjectInstances = static_cast<CFileObjectInstance *>(OffsetAt(0));
+  pTo->pMultiBuildings = OffsetAt(1);
+  pTo->pZones = OffsetAt(2);
+  pTo->pCullZones = OffsetAt(3);
+  pTo->pOcclusionVolumes = OffsetAt(4);
+  pTo->pEntryExits = OffsetAt(5);
+  pTo->pGarages = OffsetAt(6);
+  pTo->pPickups = OffsetAt(7);
+  pTo->pCarGenerators = static_cast<CFileCarGenerator *>(OffsetAt(8));
+  pTo->pStuntJumps = OffsetAt(9);
+  pTo->pTimeCyclesMods = OffsetAt(10);
+  pTo->pPaths = OffsetAt(11);
 }
 
-// Android's definitions, with ppEntityIndexArray ahead of numEntityIndexArrays:
-// the original's .bss (8e3ef8-8e3fdc) is the plain ones reversed,
-// entityAreaCode to ms_pPool, then m_onlyBB (8e3fb4), the header constants and
-// gIplPosn. m_onlyBB's `= false` stands for that: under /Yu, a zero-initialised
-// global comes after the plain ones (docs/symptoms/2026-11-20-1342-*).
-// Android's has no initialiser (K, #3296).
+// Android's definitions (#6064: ppEntityIndexArray, numEntityIndexArrays and
+// ppEntityArrayToUpdate are CIplStore's ms_entityIndexArrays and
+// ms_pEntitiesToUpdate now, IplStore.h): the original's .bss (8e3ef8-8e3fdc) is
+// the plain ones reversed, entityAreaCode to ms_pPool, then m_onlyBB (8e3fb4),
+// the header constants and gIplPosn. m_onlyBB's `= false` stands for that:
+// under /Yu, a zero-initialised global comes after the plain ones
+// (docs/symptoms/2026-11-20-1342-*). Android's has no initialiser (K, #3296).
 CPool<IplDef, IplDef> *CIplStore::ms_pPool;
 bool CIplStore::m_onlyBB = false;
 CQuadTreeNode *CIplStore::ms_pQuadTree;
 
 static CVector gIplPosn;
 static bool gCheckIplPosn;
-static CEntity **ppEntityIndexArray[40];
-static int32 numEntityIndexArrays;
-static CEntity **ppEntityArrayToUpdate;
+std::vector<std::vector<CEntity *>> CIplStore::ms_entityIndexArrays; // #6064
+std::vector<CEntity *> *CIplStore::ms_pEntitiesToUpdate;
 static int32 entityAreaCode;
 
 void CIplStore::Initialise() {
@@ -115,8 +107,8 @@ void CIplStore::Initialise() {
 
   ms_pQuadTree = new CQuadTreeNode(worldBB, 3);
 
-  numEntityIndexArrays = 0;
-  ppEntityArrayToUpdate = nullptr;
+  ms_entityIndexArrays.clear();
+  ms_pEntitiesToUpdate = nullptr;
 }
 
 // Equivalent: one byte off, base and index swapped in the read of m_aFlags
@@ -133,10 +125,6 @@ enum {
   IPL_POOL_MATRICES,
   NUM_IPL_POOLS
 };
-static int32 IplPoolShort(const int32 *need);
-static void LogIplSkip(int32 pool, const char *what, const char *ipl,
-                       int32 count, int32 model, const CVector &posn);
-static void LogIplSkipSummary();
 
 void CIplStore::Shutdown() {
   RemoveAllIpls();
@@ -150,10 +138,7 @@ void CIplStore::Shutdown() {
   delete ms_pPool;
   ms_pPool = nullptr;
 
-  for (int32 i = 0; i < numEntityIndexArrays; i++)
-    delete[] ppEntityIndexArray[i];
-
-  numEntityIndexArrays = 0;
+  ms_entityIndexArrays.clear(); // #6064
 
   delete ms_pQuadTree;
   ms_pQuadTree = nullptr;
@@ -256,14 +241,14 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
   if (pIplDef->staticIplIndex != -1)
     pEntityArray = GetIplEntityIndexArray(pIplDef->staticIplIndex);
 
-  if (strncmp((char *)pData, "bnry", 4) == 0) {
+  if (strncmp(reinterpret_cast<char *>(pData), "bnry", 4) == 0) {
     CIPLFileBinaryHeader Header;
     ReadBinaryIplHeader(&Header, pData + 4);
     CIPLFileBinaryHeader *p_Header = &Header;
 
     if (p_Header->iNumObjectInstance > 0) {
-      p_Header->pObjectInstances =
-          (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+      p_Header->pObjectInstances = reinterpret_cast<CFileObjectInstance *>(
+          pData + (u_native)p_Header->pObjectInstances);
 
       // #5729: room for every instance, or none is loaded: PC's pools were
       // sized for PC's range, and a full one was a crash (LoadObjectInstance,
@@ -302,8 +287,8 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
     }
 
     if (p_Header->iNumCarGenerator > 0) {
-      p_Header->pCarGenerators =
-          (CFileCarGenerator *)(pData + (u_native)p_Header->pCarGenerators);
+      p_Header->pCarGenerators = reinterpret_cast<CFileCarGenerator *>(
+          pData + (u_native)p_Header->pCarGenerators);
 
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumCarGenerator; i++)
         CFileLoader::LoadCarGenerator(&p_Header->pCarGenerators[i], index);
@@ -373,29 +358,30 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
   if (pIplDef->staticIplIndex != -1)
     pEntityArray = GetIplEntityIndexArray(pIplDef->staticIplIndex);
 
-  if (strncmp((char *)pData, "bnry", 4) == 0) {
+  if (strncmp(reinterpret_cast<char *>(pData), "bnry", 4) == 0) {
     CIPLFileBinaryHeader Header;
     ReadBinaryIplHeader(&Header, pData + 4);
     CIPLFileBinaryHeader *p_Header = &Header;
 
     if (p_Header->iNumObjectInstance > 0) {
-      p_Header->pObjectInstances =
-          (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+      p_Header->pObjectInstances = reinterpret_cast<CFileObjectInstance *>(
+          pData + (u_native)p_Header->pObjectInstances);
 
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumObjectInstance; i++) {
         pEntity = CFileLoader::LoadObjectInstance(
             &p_Header->pObjectInstances[i], nullptr);
         pEntity->SetIplIndex(index);
 
-        if (pEntity->GetLodIndex() != -1 && pEntityArray) {
-          CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
+        CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
+        if (pEntity->GetLodIndex() != -1 && pEntityArray)
+          pLod = GetLodFromIndexArray(pIplDef->staticIplIndex,
+                                      pEntity->GetLodIndex(), pIplDef->name);
+        if (pLod) {
           pEntity->SetLod(pLod);
           pLod->AddLodChild();
 
-          if (ppEntityArrayToUpdate) {
-            *ppEntityArrayToUpdate = pEntity;
-            ppEntityArrayToUpdate++;
-          }
+          if (ms_pEntitiesToUpdate)
+            ms_pEntitiesToUpdate->push_back(pEntity);
         } else {
           pEntity->SetLod(nullptr);
         }
@@ -424,19 +410,21 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
           status = LOADING_NOTHING;
         } else {
           switch (status) {
-          case LOADING_INSTANCES:
+          case LOADING_INSTANCES: {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
             pEntity->SetIplIndex(index);
 
-            if (pEntity->GetLodIndex() != -1 && pEntityArray) {
-              CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
+            CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
+            if (pEntity->GetLodIndex() != -1 && pEntityArray)
+              pLod =
+                  GetLodFromIndexArray(pIplDef->staticIplIndex,
+                                       pEntity->GetLodIndex(), pIplDef->name);
+            if (pLod) {
               pEntity->SetLod(pLod);
               pLod->AddLodChild();
 
-              if (ppEntityArrayToUpdate) {
-                *ppEntityArrayToUpdate = pEntity;
-                ppEntityArrayToUpdate++;
-              }
+              if (ms_pEntitiesToUpdate)
+                ms_pEntitiesToUpdate->push_back(pEntity);
             } else {
               pEntity->SetLod(nullptr);
             }
@@ -450,6 +438,7 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
 
             pIplDef->bb += pEntity->GetBoundRect();
             break;
+          }
           default:
             break;
           }
@@ -482,7 +471,7 @@ void CIplStore::RemoveIpl(int32 index) {
   for (i = 0; i < objectPool.GetSize(); i++) {
     pEntity = objectPool.GetSlot(i);
     if (pEntity && pEntity->GetIplIndex() == index) {
-      CObject *pObject = (CObject *)pEntity;
+      CObject *pObject = static_cast<CObject *>(pEntity);
       if (pObject->GetRelatedDummy())
         CWorld::Add(pObject->GetRelatedDummy());
       CWorld::Remove(pObject);
@@ -514,13 +503,14 @@ void CIplStore::IncludeEntity(int32 index, CEntity *pEntity) {
   IplDef *pIplDef = ms_pPool->GetSlot(index);
 
   if (pEntity->GetIsTypeBuilding()) {
-    int32 index = CPools::GetBuildingPool().GetJustIndex((CBuilding *)pEntity);
+    int32 index = CPools::GetBuildingPool().GetJustIndex(AsBuilding(pEntity));
     if (index < pIplDef->firstBuilding)
       pIplDef->firstBuilding = index;
     if (index > pIplDef->lastBuilding)
       pIplDef->lastBuilding = index;
   } else if (pEntity->GetIsTypeDummy()) {
-    int32 index = CPools::GetDummyPool().GetJustIndex((CDummy *)pEntity);
+    int32 index =
+        CPools::GetDummyPool().GetJustIndex(static_cast<CDummy *>(pEntity));
     if (index < pIplDef->firstDummy)
       pIplDef->firstDummy = index;
     if (index > pIplDef->lastDummy)
@@ -560,7 +550,7 @@ int32 CIplStore::FindRelatedIplSlot(const char *pFilename) {
 }
 
 int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
-                                  CEntity **ppLoadedBuildingsArray) {
+                                  std::vector<CEntity *> *pLoadedBuildings) {
   bool bInterior = false;
   const char *pName = strrchr(pFilename, '\\');
   char name[32];
@@ -589,7 +579,8 @@ int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
 
   strcpy(&name[i], "_stream");
 
-  ppEntityArrayToUpdate = ppLoadedBuildingsArray;
+  ms_pEntitiesToUpdate = pLoadedBuildings;
+  size_t numBefore = pLoadedBuildings->size();
 
   if (CColAccel::isCacheLoading()) {
     for (int32 i = 0; i < ms_pPool->GetSize(); i++) {
@@ -620,8 +611,8 @@ int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
     CStreaming::LoadAllRequestedModels(false);
   }
 
-  int32 num = (int32)(ppEntityArrayToUpdate - ppLoadedBuildingsArray);
-  ppEntityArrayToUpdate = nullptr;
+  int32 num = (int32)(pLoadedBuildings->size() - numBefore);
+  ms_pEntitiesToUpdate = nullptr;
 
   return num;
 }
@@ -635,7 +626,7 @@ void CIplStore::RemoveRelatedIpls(int32 index) {
 }
 
 void SetIfIplIsRequired(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->interior) {
     if (entityAreaCode != AREA_MAIN_MAP &&
@@ -648,7 +639,7 @@ void SetIfIplIsRequired(const CVector2D &posn, void *data) {
 }
 
 void SetIfInteriorIplIsRequired(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->interior && pIplDef->bb.DoesIntersect(posn, -140.0f))
     pIplDef->required = true;
@@ -656,9 +647,9 @@ void SetIfInteriorIplIsRequired(const CVector2D &posn, void *data) {
 
 extern CMatrixLinkList gMatrixList; // Placeable.cpp
 
-// #5729: SetIplsRequired's further test: an IPL within gfIplLoadMargin of the
+// #5729: SetIplsRequired's further test: an IPL within ms_fIplLoadMargin of the
 // rect's centre is required too
-static float gfIplLoadMargin;
+float CIplStore::ms_fIplLoadMargin;
 
 // #5729: whether the pools an IPL's instances fill have room for more than PC's
 // range: the further IPLs load only while they have, so a full pool leaves them
@@ -670,7 +661,7 @@ static float gfIplLoadMargin;
 static const char *const IplPoolNames[NUM_IPL_POOLS] = {
     "buildings", "dummies", "PtrNode singles", "PtrNode doubles", "matrices"};
 #define NUM_MATRICES_KNOWN 16000 // Placeable.cpp's NUM_MATRICES, for the log
-static int32 IplPoolFree(int32 pool) {
+int32 CIplStore::IplPoolFree(int32 pool) {
   switch (pool) {
   case IPL_POOL_BUILDINGS:
     return CPools::GetBuildingPool().GetNoOfFreeSpaces();
@@ -684,7 +675,7 @@ static int32 IplPoolFree(int32 pool) {
     return gMatrixList.GetNumFree();
   }
 }
-static int32 IplPoolSize(int32 pool) {
+int32 CIplStore::IplPoolSize(int32 pool) {
   switch (pool) {
   case IPL_POOL_BUILDINGS:
     return CPools::GetBuildingPool().GetSize();
@@ -699,7 +690,7 @@ static int32 IplPoolSize(int32 pool) {
   }
 }
 // the first pool with less than need[pool] free, or -1
-static int32 IplPoolShort(const int32 *need) {
+int32 CIplStore::IplPoolShort(const int32 *need) {
   for (int32 pool = 0; pool < NUM_IPL_POOLS; pool++) {
     if (IplPoolFree(pool) < need[pool])
       return pool;
@@ -713,46 +704,51 @@ static int32 IplPoolShort(const int32 *need) {
 // be in it
 #define IPL_SKIP_LOG_FULL 20
 #define IPL_SKIP_LOG_MS 5000
-static int32 gIplSkips[NUM_IPL_POOLS], gIplSkipsLogged, gIplSkipsSinceLog;
-static uint32 gIplSkipLogTime;
-static void LogIplSkip(int32 pool, const char *what, const char *ipl,
-                       int32 count, int32 model, const CVector &posn) {
-  gIplSkips[pool]++;
-  if (gIplSkipsLogged < IPL_SKIP_LOG_FULL) {
-    gIplSkipsLogged++;
+int32 CIplStore::ms_anIplSkips[NUM_IPL_POOLS];
+int32 CIplStore::ms_nIplSkipsLogged;
+int32 CIplStore::ms_nIplSkipsSinceLog;
+uint32 CIplStore::ms_nIplSkipLogTime;
+void CIplStore::LogIplSkip(int32 pool, const char *what, const char *ipl,
+                           int32 count, int32 model, const CVector &posn) {
+  ms_anIplSkips[pool]++;
+  if (ms_nIplSkipsLogged < IPL_SKIP_LOG_FULL) {
+    ms_nIplSkipsLogged++;
     PortLogWarn(
         "streaming: the %s pool is full (%d of %d free): %s IPL %s skipped (%d "
         "instances; the first is "
         "model %d at %.0f %.0f %.0f)%s\n",
         IplPoolNames[pool], (int)IplPoolFree(pool), (int)IplPoolSize(pool),
         what, ipl, (int)count, (int)model, posn.x, posn.y, posn.z,
-        gIplSkipsLogged == IPL_SKIP_LOG_FULL ? "; from now on a count every 5 s"
-                                             : "");
-    gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
+        ms_nIplSkipsLogged == IPL_SKIP_LOG_FULL
+            ? "; from now on a count every 5 s"
+            : "");
+    ms_nIplSkipLogTime = CTimer::GetTimeInMilliseconds();
     return;
   }
-  gIplSkipsSinceLog++;
-  if (CTimer::GetTimeInMilliseconds() - gIplSkipLogTime >= IPL_SKIP_LOG_MS) {
+  ms_nIplSkipsSinceLog++;
+  if (CTimer::GetTimeInMilliseconds() - ms_nIplSkipLogTime >= IPL_SKIP_LOG_MS) {
     PortLogWarn("streaming: %d more IPLs skipped for a full pool in the last "
                 "%d s (the last: %s, %s)\n",
-                (int)gIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl,
+                (int)ms_nIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl,
                 IplPoolNames[pool]);
-    gIplSkipsSinceLog = 0;
-    gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
+    ms_nIplSkipsSinceLog = 0;
+    ms_nIplSkipLogTime = CTimer::GetTimeInMilliseconds();
   }
 }
 
-static void LogIplSkipSummary() {
-  if (gIplSkips[0] + gIplSkips[1] + gIplSkips[2] + gIplSkips[3] + gIplSkips[4] >
+void CIplStore::LogIplSkipSummary() {
+  if (ms_anIplSkips[0] + ms_anIplSkips[1] + ms_anIplSkips[2] +
+          ms_anIplSkips[3] + ms_anIplSkips[4] >
       0)
     PortLogWarn("streaming: IPLs skipped for a full pool: buildings %d, "
                 "dummies %d, PtrNode singles %d, PtrNode "
                 "doubles %d, matrices %d\n",
-                (int)gIplSkips[0], (int)gIplSkips[1], (int)gIplSkips[2],
-                (int)gIplSkips[3], (int)gIplSkips[4]);
+                (int)ms_anIplSkips[0], (int)ms_anIplSkips[1],
+                (int)ms_anIplSkips[2], (int)ms_anIplSkips[3],
+                (int)ms_anIplSkips[4]);
 }
 
-static bool IplRoomForFurther() {
+bool CIplStore::IplRoomForFurther() {
   static int32 sinceCheck = IPL_ROOM_CHECK_FRAMES;
   static bool room;
   if (++sinceCheck < IPL_ROOM_CHECK_FRAMES)
@@ -768,16 +764,17 @@ static bool IplRoomForFurther() {
   return room;
 }
 
-static void SetIfIplIsRequiredFar(const CRect &rect, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+void CIplStore::SetIfIplIsRequiredFar(const CRect &rect, void *data) {
+  IplDef *pIplDef = static_cast<IplDef *>(data);
   CVector2D centre((rect.left + rect.right) * 0.5f,
                    (rect.bottom + rect.top) * 0.5f);
-  if (!pIplDef->interior && pIplDef->bb.DoesIntersect(centre, gfIplLoadMargin))
+  if (!pIplDef->interior &&
+      pIplDef->bb.DoesIntersect(centre, ms_fIplLoadMargin))
     pIplDef->required = true;
 }
 
 void SetIfIplIsRequiredReducedBB(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->bb.DoesIntersect(posn, -160.0f) &&
       ((entityAreaCode != AREA_MAIN_MAP && pIplDef->interior) ||
@@ -807,9 +804,9 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode) {
     // on screen at once, 200-450 m away. It's loaded that much further out
     // (CRenderer::GetIplLoadMargin, 0 at PC's 1.8 and below without
     // DrawDistanceToFog)
-    gfIplLoadMargin = CRenderer::GetIplLoadMargin();
-    if (gfIplLoadMargin > 0.0f && IplRoomForFurther())
-      ms_pQuadTree->ForAllMatching(CRect(CVector2D(posn), gfIplLoadMargin),
+    ms_fIplLoadMargin = CRenderer::GetIplLoadMargin();
+    if (ms_fIplLoadMargin > 0.0f && IplRoomForFurther())
+      ms_pQuadTree->ForAllMatching(CRect(CVector2D(posn), ms_fIplLoadMargin),
                                    SetIfIplIsRequiredFar);
   } else
     ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequiredReducedBB);
@@ -817,19 +814,20 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode) {
 
 // #5710: sa.ini's [Game] StreamingKeepCurrentIpls, 1 (none or one it can't
 // read) or 0. Read once
-static int32 ChosenKeepCurrentIpls = -1;
+int32 CIplStore::ms_nChosenKeepCurrentIpls = -1;
 
-static bool GetKeepCurrentIpls() {
-  if (ChosenKeepCurrentIpls < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+bool CIplStore::GetKeepCurrentIpls() {
+  if (ms_nChosenKeepCurrentIpls < 0) {
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's NamedKeys)
+    // and says on stderr when it can't take one
     char value[16];
-    ChosenKeepCurrentIpls =
-        UserSettingsGetNamed("StreamingKeepCurrentIpls", value, sizeof(value))
+    ms_nChosenKeepCurrentIpls =
+        CUserSettings::GetNamed("StreamingKeepCurrentIpls", value,
+                                sizeof(value))
             ? atoi(value)
             : 1;
   }
-  return ChosenKeepCurrentIpls != 0;
+  return ms_nChosenKeepCurrentIpls != 0;
 }
 
 void CIplStore::LoadIpls(CVector posn, bool bLoadScene) {
@@ -1062,12 +1060,33 @@ void CIplStore::RemoveIplWhenFarAway(int32 index) {
   pIplDef->ignoreWhenDeleted = true;
 }
 
+// #6064: as many as there are static IPLs with instances, where PC had 40
+// (an IPL's staticIplIndex is an int16)
 int32 CIplStore::GetNewIplEntityIndexArray(int32 size) {
-  ppEntityIndexArray[numEntityIndexArrays] = new CEntity *[size];
-  numEntityIndexArrays++;
-  return numEntityIndexArrays - 1;
+  if ((int32)ms_entityIndexArrays.size() > INT16_MAX) {
+    PortLogWarn("ipl: more than %d IPL files with instances; their streamed "
+                "IPLs' LODs are left out\n",
+                INT16_MAX + 1);
+    return -1;
+  }
+  ms_entityIndexArrays.emplace_back(size);
+  return (int32)ms_entityIndexArrays.size() - 1;
 }
 
 CEntity **CIplStore::GetIplEntityIndexArray(int32 ipl) {
-  return ppEntityIndexArray[ipl];
+  return ms_entityIndexArrays[ipl].data();
+}
+
+// New (#6064): a streamed instance's LOD, the static IPL's instance lodIndex,
+// or none (said in the log) for an index past the static IPL's instances: PC
+// read past its array
+CEntity *CIplStore::GetLodFromIndexArray(int32 ipl, int32 lodIndex,
+                                         const char *pIplName) {
+  const std::vector<CEntity *> &entities = ms_entityIndexArrays[ipl];
+  if (lodIndex >= 0 && lodIndex < (int32)entities.size() && entities[lodIndex])
+    return entities[lodIndex];
+  PortLogWarn("%s: an instance's LOD %d isn't one of its IPL's %d; it has "
+              "none\n",
+              pIplName, lodIndex, (int32)entities.size());
+  return nullptr;
 }

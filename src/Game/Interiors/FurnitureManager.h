@@ -100,7 +100,7 @@ public:
 class FurnitureSubGroup_c : public ListItem_c {
 public:
   int32 m_id;
-  List_c m_furnitureList;
+  TList_c<Furniture_c> m_furnitureList;
   bool8 m_onWindowTile;
   bool8 m_isTall;
   bool8 m_isStealable;
@@ -112,7 +112,7 @@ public:
 
 class FurnitureGroup_c {
 public:
-  List_c m_subGroupList;
+  TList_c<FurnitureSubGroup_c> m_subGroupList;
   int32 Init();
   void Exit();
   bool8 AddSubGroup(int32 subGroupId, int32 minW, int32 minD, int32 maxW,
@@ -128,7 +128,7 @@ class FurnitureManager_c {
 public:
   FurnitureGroup_c m_groups[MAX_NUM_INTERIOR_TYPES];
   FurnitureEntity_c m_furnitureEntities[MAX_FURNITURE_ENTITIES];
-  List_c m_furnitureEntityPool;
+  TList_c<FurnitureEntity_c> m_furnitureEntityPool;
   int32 Init();
   void Exit();
   Furniture_c *GetFurniture(int32 groupId, int32 subGroupId, int16 refId,

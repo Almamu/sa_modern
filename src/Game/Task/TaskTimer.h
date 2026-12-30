@@ -4,10 +4,10 @@
 #include "../Core/dma.h"
 
 class CTaskTimer {
-  int m_iStartTime;
+  mutable int m_iStartTime;
   int m_iDuration;
   uint8 m_bIsActive;
-  uint8 m_bIsStopped;
+  mutable uint8 m_bIsStopped;
 
 public:
   CTaskTimer() {
@@ -29,11 +29,11 @@ public:
   bool IsSet() const { return m_bIsActive; }
   bool IsOutOfTime() const {
     if (m_bIsActive) {
-      // a stopped timer restarts when asked (const, but it writes)
+      // a stopped timer restarts when asked (const: its start time and stopped
+      // flag are mutable)
       if (m_bIsStopped) {
-        const_cast<CTaskTimer *>(this)->m_iStartTime =
-            CTimer::GetTimeInMilliseconds();
-        const_cast<CTaskTimer *>(this)->m_bIsStopped = false;
+        m_iStartTime = CTimer::GetTimeInMilliseconds();
+        m_bIsStopped = false;
       }
       // A fix of PC's own hang (#4427, GTA_FIXES: the wiki's Fixes page). PC
       // compares the end time with the clock, so in the last moments before

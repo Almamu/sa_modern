@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "Automobile.h"
 
 class CColModel;
@@ -134,3 +137,16 @@ public:
   static void SwitchAmbientPlanes(bool bActive);
   static void DoPlaneGenerationAndRemoval();
 };
+
+// The vehicle as the plane its type says it is (#6074), for the cast after a
+// test of GetVehicleType() == VEHICLE_TYPE_PLANE: a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CPlane *) cast at each use)
+inline CPlane *AsPlane(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_PLANE);
+  return static_cast<CPlane *>(p);
+}
+inline const CPlane *AsPlane(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_PLANE);
+  return static_cast<const CPlane *>(p);
+}

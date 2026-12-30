@@ -6,6 +6,7 @@
 #include "../Effects/fx.h"
 #include "../FrontEnd/loadingscreen.h"
 #include "../Maths/Rect.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
@@ -102,10 +103,13 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
   }
 
   if (AnisoAvailable) {
+    // #6026: Texture Filtering's level (GraphicsQuality.h), in place of
+    // PC's card maximum at Visual FX High and up (and nothing below, where
+    // the level is 1)
     if (RpAnisotTextureGetMaxAnisotropy(pTexture) >= 1 &&
-        g_fx.GetFxQuality() >= FX_QUALITY_HIGH) {
+        TextureAnisotropyLevel() > 1) {
       RpAnisotTextureSetMaxAnisotropy(pTexture,
-                                      RpAnisotGetMaxSupportedMaxAnisotropy());
+                                      (RwInt8)TextureAnisotropyLevel());
     }
   }
 
@@ -215,10 +219,14 @@ void ReadVideoCardCapsFile(uint32 &regRasterType32, uint32 &regRasterType24,
 
   s_native fid = CFileMgr::OpenFile("DATA\\CAPS.DAT", "rb");
   if (fid) {
-    CFileMgr::Read(fid, (char *)&regRasterType32, sizeof(regRasterType32));
-    CFileMgr::Read(fid, (char *)&regRasterType24, sizeof(regRasterType24));
-    CFileMgr::Read(fid, (char *)&regRasterType16, sizeof(regRasterType16));
-    CFileMgr::Read(fid, (char *)&regRasterType8, sizeof(regRasterType8));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&regRasterType32),
+                   sizeof(regRasterType32));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&regRasterType24),
+                   sizeof(regRasterType24));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&regRasterType16),
+                   sizeof(regRasterType16));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&regRasterType8),
+                   sizeof(regRasterType8));
     CFileMgr::CloseFile(fid);
   }
 }

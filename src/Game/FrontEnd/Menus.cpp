@@ -67,15 +67,14 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_MAIN, 0, 0, MENU_ALIGN_CENTRE},
      }},
     // 4
-    // Display Setup. Not PC's rows (#5683; the user's layout, 2026-12-14): its
-    // settings are on four pages, Screen,
-    // Graphics (PC's Advanced screen), Interface and Other, each with its
-    // Restore Defaults, and Display Setup leads to
-    // them, as Options leads to its screens. PC's rows here were Brightness,
-    // Legend, Radar Mode, HUD Mode and Subtitles
-    // (Interface's now), Store Gallery Photos (Other's), Advanced and Restore
-    // Defaults, and since #5680 Menu Style
-    // (Interface's)
+    // Display Setup. Not PC's rows (#5683; the user's layout, 2026-12-14, and
+    // #6026's, 2026-12-29): its settings are on seven pages, Screen, Graphics
+    // (PC's Advanced screen), View Distance, Visual Style, Interface, HUD and
+    // Other, and Display Setup leads to them, as Options leads to its screens.
+    // PC's rows here were Brightness, Legend, Radar Mode, HUD Mode and
+    // Subtitles (Interface's and HUD's now), Store Gallery Photos (Other's),
+    // Advanced and Restore Defaults, and since #5680 Menu Style (Interface's).
+    // Back 30 lower for each row past the fifth
     {"FEH_DIS",
      SCR_OPTIONS,
      2,
@@ -84,13 +83,19 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           MENU_ALIGN_CENTRE},
          {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 0, 0,
           MENU_ALIGN_CENTRE},
+         // #6026 (the user's layout, 2026-12-29): View Distance (Graphics'
+         // Draw Distance page before) and Visual Style
+         {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 0, 0,
+          MENU_ALIGN_CENTRE},
+         {MENUOPT_JUMP, "FED_STY", TI_ENTER, SCR_DISPLAY_LOOK, 0, 0,
+          MENU_ALIGN_CENTRE},
          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 0, 0,
           MENU_ALIGN_CENTRE},
          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 0, 0,
           MENU_ALIGN_CENTRE}, // HUD (not PC's)
          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 0, 0,
           MENU_ALIGN_CENTRE},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 320, 315,
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_OPTIONS, 320, 375,
           MENU_ALIGN_CENTRE},
      }},
     // 5
@@ -363,48 +368,45 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      }},
     // 27
     // PC's Display Setup > Advanced: since #5683 Display's Graphics page
-    // (FED_GFX; PC's title was Display's), what the
-    // picture is made of: PC's Draw Distance, Visual FX Quality, Antialiasing
-    // (its entries are FXAA and multisampling
-    // together since #5683, Frontend_PC.cpp) and Mip Mapping, and not PC's,
-    // Smooth Gradients (#5614). PC's rows here
-    // that went to the Screen page: Frame Limiter, Resolution, and Vertical
-    // Sync in PC's Widescreen row's place (#5554:
-    // widescreen is always on); Discord Presence (#5599) went to Other. #5683's
-    // Restore Defaults row here is gone
-    // since #5817, as on the Screen page (the user's request: the other Display
-    // pages keep theirs). Draw Into Fog (#5783, sa.ini's DrawDistanceToFog only
-    // before) is under Draw
-    // Distance, the setting it works with. Render Scale (#5816) is under
-    // Antialiasing, the other of the scene's
-    // resolution; Back 30 lower for it. Since #5824 the first row leads to the
-    // Draw Distance page (FED_DDP), which has
-    // PC's Draw Distance slider (this row before) and the spawn distances (the
-    // user's layout, 2026-12-23)
+    // (FED_GFX; PC's title was Display's). Since #6026 (the user's layout,
+    // 2026-12-29) the picture's quality, the rows a graphics preset sets: PC's
+    // Visual FX Quality split into its settings, Mip Mapping, Antialiasing (its
+    // entries are FXAA and multisampling together since #5683) and Smooth
+    // Gradients (#5614). No Restore Defaults since #5817
     {"FED_GFX",
      SCR_DISPLAY,
      1,
      {
-         {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 57, 127,
-          MENU_ALIGN_LEFT},
-         {MENUOPT_FX_QUALITY, "FED_FXQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0, 0,
-          MENU_ALIGN_LEFT},
-         {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
-         {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
-         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
+         // #6026 (the user's layout, 2026-12-29): the graphics preset, then the
+         // picture's quality, which the presets set: Visual FX Quality's split
+         // settings (Shadow
+         // Quality first, #6025's), Mip Mapping, Anti Aliasing and Smooth
+         // Gradients. Render Scale went to Screen, the Draw Distance page to
+         // Display (View Distance), PS2 Visuals and Vector Map and Icons to
+         // Visual Style
+         // #6026: ten rows, so 27 apart (PC's 30) for Back to stay clear of
+         // the helper text; the PS2 style places them its own way (PS2Respace)
+         {MENUOPT_GRAPHICS_PRESET, "FED_GPR", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          57, 127, MENU_ALIGN_LEFT},
+         {MENUOPT_SHADOW_QUALITY, "FED_SHQ", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          57, 154, MENU_ALIGN_LEFT},
+         {MENUOPT_PARTICLE_QUALITY, "FED_PTQ", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          57, 181, MENU_ALIGN_LEFT},
+         {MENUOPT_VEGETATION_QUALITY, "FED_VGQ", TI_OPTION,
+          SCR_DISPLAY_ADVANCED, 57, 208, MENU_ALIGN_LEFT},
+         {MENUOPT_REFLECTION_QUALITY, "FED_RFQ", TI_OPTION,
+          SCR_DISPLAY_ADVANCED, 57, 235, MENU_ALIGN_LEFT},
+         {MENUOPT_CLOUD_QUALITY, "FED_CLQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          262, MENU_ALIGN_LEFT},
+         {MENUOPT_TEXTURE_FILTERING, "FED_TXF", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          57, 289, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          316, MENU_ALIGN_LEFT},
+         {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          343, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SMOOTH_GRADIENTS, "FED_SMG", TI_OPTION,
-          SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
-         // PS2 Visuals (#5791): the PlayStation 2's look, last, as the page's
-         // one switch of the whole picture's style
-         {MENUOPT_ONOFF_PS2_VISUALS, "FED_PSV", TI_OPTION, SCR_DISPLAY_ADVANCED,
-          0, 0, MENU_ALIGN_LEFT},
-         // Vector Map and Icons (#5977): the radar map and the icons from SVG
-         {MENUOPT_ONOFF_VECTOR_ART, "FED_VEC", TI_OPTION, SCR_DISPLAY_ADVANCED,
-          0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360,
+          SCR_DISPLAY_ADVANCED, 57, 370, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 395,
           MENU_ALIGN_CENTRE},
      }},
     // 28
@@ -617,15 +619,27 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      SCR_DISPLAY,
      0,
      {
-         {MENUOPT_RESOLUTION, "FED_RES", TI_OPTION, SCR_DISPLAY_SCREEN, 57, 127,
-          MENU_ALIGN_LEFT},
-         // Display Mode (#5808; the user's request, 2026-12-23): Full Screen,
-         // Borderless or Windowed, sa.ini's
-         // WindowMode, shown at once
-         {MENUOPT_WINDOW_MODE, "FED_WMD", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
+#if !defined(__APPLE__)
+         // Renderer (#6026; the user's layout, 2026-12-29): the start-up
+         // window's choice, for the next start. macOS has one renderer, so no
+         // row there
+         {MENUOPT_RENDERER, "FED_RND", TI_OPTION, SCR_DISPLAY_SCREEN, 57, 127,
           MENU_ALIGN_LEFT},
          {MENUOPT_DISPLAY_MONITOR, "FED_MON", TI_OPTION, SCR_DISPLAY_SCREEN, 0,
           0, MENU_ALIGN_LEFT},
+#else
+         {MENUOPT_DISPLAY_MONITOR, "FED_MON", TI_OPTION, SCR_DISPLAY_SCREEN, 57,
+          127, MENU_ALIGN_LEFT},
+#endif
+         {MENUOPT_RESOLUTION, "FED_RES", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
+          MENU_ALIGN_LEFT},
+         // Display Mode (#5808; the user's request, 2026-12-23): Full Screen,
+         // Borderless or Windowed, sa.ini's WindowMode, shown at once
+         {MENUOPT_WINDOW_MODE, "FED_WMD", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
+          MENU_ALIGN_LEFT},
+         // Render Scale (#5816; Graphics' row until #6026)
+         {MENUOPT_RENDER_SCALE, "FED_RSC", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
+          MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_VSYNC, "FED_VSY", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
           MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_FRAME, "FEM_FRM", TI_OPTION, SCR_DISPLAY_SCREEN, 0, 0,
@@ -634,14 +648,12 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           0, 0, MENU_ALIGN_LEFT},
 #if !defined(__APPLE__)
          // Start-up Window (the user's request, 2026-12-15): Show or Skip the
-         // device selection window at the start, its
-         // "Don't ask again" (sa.ini's SkipDeviceWindow). macOS has no window
-         // (one renderer), so no row there. Back 30
-         // lower for each row past the fifth (Display Mode, #5808, and this
-         // one)
+         // device selection window at the start, its "Don't ask again"
+         // (sa.ini's SkipDeviceWindow). macOS has no window, so no row there.
+         // Back 30 lower for each row past the eighth
          {MENUOPT_STARTUP_WINDOW, "FED_SUW", TI_OPTION, SCR_DISPLAY_SCREEN, 0,
           0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 360,
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 390,
           MENU_ALIGN_CENTRE},
 #else
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330,
@@ -656,7 +668,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // choices, 2026-12-14)
     {"FED_IFC",
      SCR_DISPLAY,
-     2,
+     4, // Display's fifth row since #6026
      {
          {MENUOPT_SLIDER_BRIGHTNESS, "FED_BRI", TI_OPTION,
           SCR_DISPLAY_INTERFACE, 57, 127, MENU_ALIGN_LEFT},
@@ -683,7 +695,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // (Display Setup's)
     {"FED_BL4",
      SCR_DISPLAY,
-     4, // Display's fifth row since the HUD page (#5683's fourth)
+     6, // Display's seventh row since #6026 (the HUD page's fifth)
      {
          {MENUOPT_ONOFF_DISCORD, "FED_DRP", TI_OPTION, SCR_DISPLAY_OTHER, 57,
           127, MENU_ALIGN_LEFT},
@@ -697,6 +709,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_ONOFF_KEEP_TRAFFIC, "FED_KTR", TI_OPTION, SCR_DISPLAY_OTHER,
           0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0,
+          MENU_ALIGN_LEFT},
+         // Performance Overlay (#6075; the user's choice of page, 2026-12-29)
+         {MENUOPT_PERF_OVERLAY, "FED_POV", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0,
           MENU_ALIGN_LEFT},
          {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_OTHER, 320, 330,
           MENU_ALIGN_CENTRE},
@@ -745,7 +760,7 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
     // 25 lower than #5683's 290
     {"FED_HPG",
      SCR_DISPLAY,
-     3,
+     5, // Display's sixth row since #6026
      {
          {MENUOPT_HUD_MODE, "FED_HUD", TI_OPTION, SCR_DISPLAY_HUD, 57, 127,
           MENU_ALIGN_LEFT},
@@ -808,31 +823,43 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
          {MENUOPT_DEFAULT, "FEM_YES", TI_ENTER, SCR_DISPLAY_SUBTITLES, 320, 240,
           MENU_ALIGN_CENTRE},
      }},
-    // 55: Display > Graphics' Draw Distance page (FED_DDP; the user's layout,
-    // 2026-12-23): PC's Draw Distance slider
-    // (Graphics' first row before; its slider is drawn at SLIDER_Y, so it stays
-    // first), Draw Into Fog (#5783, Graphics'
-    // before: the user's choice, 2026-12-24), and not PC's, Car Spawn Distance
-    // and Pedestrian Spawn Distance (#5824:
-    // CCarCtrl::GetCarSpawnDistScale, CPopulation::GetPedSpawnDistScale) and
-    // Grass Distance (CPlantMgr::GetRangeScale).
-    // Back goes to Graphics' Draw Distance row. No Restore Defaults, as
-    // Graphics since #5817
+    // 55: Display's View Distance page (FED_DDP; #5824's Draw Distance page,
+    // Graphics' until #6026): PC's Draw Distance slider (first: it's drawn at
+    // SLIDER_Y), Draw Into Fog (#5783), Grass Distance, Car Spawn Distance,
+    // Pedestrian Spawn Distance (#5824) and Streaming Memory (#6066: how much
+    // of the world stays loaded). No Restore Defaults, as Graphics. Back 30
+    // lower for the sixth row
     {"FED_DDP",
-     SCR_DISPLAY_ADVANCED,
-     0,
+     SCR_DISPLAY,
+     2, // Display's third row (#6026; Graphics' first before)
      {
          {MENUOPT_SLIDER_LOD, "FEM_LOD", TI_OPTION, SCR_DISPLAY_DRAW_DISTANCE,
           57, 127, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_DRAW_TO_FOG, "FED_DTF", TI_OPTION,
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_GRASS_DISTANCE, "FED_GRD", TI_OPTION,
+          SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_CAR_SPAWN_DISTANCE, "FED_CSD", TI_OPTION,
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_PED_SPAWN_DISTANCE, "FED_PSD", TI_OPTION,
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_GRASS_DISTANCE, "FED_GRD", TI_OPTION,
+         {MENUOPT_STREAMING_MEMORY, "FED_SMM", TI_OPTION,
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY_ADVANCED, 320, 300,
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330,
+          MENU_ALIGN_CENTRE},
+     }},
+    // 56: Display's Visual Style page (FED_STY; #6026, the user's layout,
+    // 2026-12-29): the look's choices, which no graphics preset sets: PS2
+    // Visuals (#5791) and Vector Map and Icons (#5977), Graphics' rows before
+    {"FED_STY",
+     SCR_DISPLAY,
+     3,
+     {
+         {MENUOPT_ONOFF_PS2_VISUALS, "FED_PSV", TI_OPTION, SCR_DISPLAY_LOOK, 57,
+          127, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_VECTOR_ART, "FED_VEC", TI_OPTION, SCR_DISPLAY_LOOK, 0,
+          0, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 210,
           MENU_ALIGN_CENTRE},
      }},
 };

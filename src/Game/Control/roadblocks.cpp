@@ -86,8 +86,9 @@ void CRoadBlocks::Init() {
 
   s_native FileID = CFileMgr::OpenFile("data\\paths\\roadblox.dat", "rb");
 
-  CFileMgr::Read(FileID, (char *)&NumRoadBlocks, sizeof(NumRoadBlocks));
-  CFileMgr::Read(FileID, (char *)RoadBlockNodes,
+  CFileMgr::Read(FileID, reinterpret_cast<char *>(&NumRoadBlocks),
+                 sizeof(NumRoadBlocks));
+  CFileMgr::Read(FileID, reinterpret_cast<char *>(RoadBlockNodes),
                  MAXNUMROADBLOCKS * sizeof(CNodeAddress));
 
   CFileMgr::CloseFile(FileID);
@@ -155,18 +156,17 @@ bool CRoadBlocks::ClearSpaceForRoadBlockObject(CVector BoxMinTrans,
       pObject = ObjectsInTheWay[Obj];
       bCanDelete = false;
 
-      if (pObject->GetIsTypeVehicle() &&
-          ((CVehicle *)pObject)->CanBeDeleted()) {
-        if (((CVehicle *)pObject)->m_nVehicleFlags.bCreateRoadBlockPeds) {
+      if (pObject->GetIsTypeVehicle() && AsVehicle(pObject)->CanBeDeleted()) {
+        if (AsVehicle(pObject)->m_nVehicleFlags.bCreateRoadBlockPeds) {
           continue;
         }
 
         bCanDelete = true;
-      } else if (pObject->GetIsTypePed() && ((CPed *)pObject)->CanBeDeleted()) {
+      } else if (pObject->GetIsTypePed() && AsPed(pObject)->CanBeDeleted()) {
         bCanDelete = true;
       } else if (pObject->GetIsTypeObject() &&
-                 ((CObject *)pObject)->ObjectCreatedBy != RANDOM_OBJECT &&
-                 ((CObject *)pObject)->CanBeDeleted()) {
+                 AsObject(pObject)->ObjectCreatedBy != RANDOM_OBJECT &&
+                 AsObject(pObject)->CanBeDeleted()) {
         bCanDelete = true;
       }
 
@@ -296,7 +296,7 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle,
     pNewPed->SetOrientation(0.0f, 0.0f, -PI / 2.0f);
 
     if (pedType == PEDTYPE_COP) {
-      ((CCopPed *)pNewPed)->m_bRoadBlockCop = true;
+      static_cast<CCopPed *>(pNewPed)->m_bRoadBlockCop = true;
       pNewPed->GetPedIntelligence()->AddTaskPrimary(
           new CTaskComplexWanderCop(
               PEDMOVE_STILL,
@@ -319,9 +319,9 @@ bool CRoadBlocks::GenerateRoadBlockPedsForCar(CVehicle *pVehicle,
     }
 
     pNewPed->m_pMyVehicle = pVehicle;
-    REGREF(pVehicle, (CEntity **)&pNewPed->m_pMyVehicle);
+    REGREF(pVehicle, &pNewPed->m_pMyVehicle);
     pNewPed->m_nPedFlags.bCullExtraFarAway = true;
-    CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(), 0);
+    CVisibilityPlugins::SetClumpAlpha(pNewPed->GetRwClump(), 0);
 
     if (pedType != PEDTYPE_COP) {
       Int32 RandomInt = CGeneral::GetRandomNumberInRange(0, 100);
@@ -651,8 +651,7 @@ void CRoadBlocks::CreateRoadBlockBetween2Points(CVector Point1, CVector Point2,
         }
 
         if (pNewCar->GetMatrix().GetUp().z > ROADBLOCK_CAR_MIN_UP_Z) {
-          CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewCar->GetRwObject(),
-                                            0);
+          CVisibilityPlugins::SetClumpAlpha(pNewCar->GetRwClump(), 0);
           CWorld::Add(pNewCar);
 
           pNewCar->m_nVehicleFlags.bCreateRoadBlockPeds = true;

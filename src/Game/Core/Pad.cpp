@@ -9,6 +9,7 @@
 #include "../Task/Task.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psGetPerformanceCounter, psMouseGetState, psMouseGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -210,11 +211,10 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
   }
 
   if (PSGLOBAL(pMouseDevice)) {
-    DIDEVCAPS devCaps;
-    devCaps.dwSize = sizeof(DIDEVCAPS);
-    ((IDirectInputDevice8A *)PSGLOBAL(pMouseDevice))->GetCapabilities(&devCaps);
+    RwUInt32 buttons, axes;
+    psMouseGetCaps(&buttons, &axes);
 
-    switch (devCaps.dwButtons) {
+    switch (buttons) {
     case 3:
     case 4:
     case 5:
@@ -231,7 +231,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
       break;
     }
 
-    if (devCaps.dwAxes == 3) {
+    if (axes == 3) {
       MouseSetUp.m_bWheelMovedUp = true;
       MouseSetUp.m_bWheelMovedDown = true;
     }
@@ -239,12 +239,6 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
 
   return MouseSetUp;
 }
-
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
 
 // The mouse's smoothing (#5525), the fix's own; PC has none. The camera turns a
 // fixed angle for each count the mouse reports (0.31 degrees at the default
@@ -259,7 +253,7 @@ LONG WriteRegistryString(const char *name,
 namespace {
 const int32 MAX_MOUSE_SPREADS = 128;
 struct MouseSpread {
-  double Start; // seconds, on QueryPerformanceCounter
+  double Start; // seconds, on psGetPerformanceCounter
   double Length;
   float X, Y;         // the read's movement
   float DoneX, DoneY; // what of it has been let out
@@ -285,10 +279,8 @@ static double MouseSmoothingSetting() {
 // back; bAtOnce lets everything out at once (the menus, whose pointer the
 // movement moves)
 static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
-  LARGE_INTEGER Counter, Frequency;
-  QueryPerformanceCounter(&Counter);
-  QueryPerformanceFrequency(&Frequency);
-  double Now = (double)Counter.QuadPart / (double)Frequency.QuadPart;
+  double Now =
+      (double)psGetPerformanceCounter() / (double)psGetPerformanceFrequency();
   double Previous = fMouseLastRead < 0.0 ? Now : fMouseLastRead;
   fMouseLastRead = Now;
 
@@ -359,8 +351,8 @@ void CPad::UpdateMouse() {
       return;
   }
 
-  DIMOUSESTATE2 state;
-  if (DInput8_GetMouseState(&state) < 0)
+  PsMouseState state;
+  if (!psMouseGetState(&state))
     return;
 
   int32 xSign = 1;
@@ -2022,8 +2014,8 @@ bool CPad::StartUpSkipJustUp() {
     return true;
 
   // any key: CKeyboardState is int16s only, one per key
-  const int16 *newKeys = (const int16 *)&NewKeyState;
-  const int16 *oldKeys = (const int16 *)&OldKeyState;
+  const int16 *newKeys = reinterpret_cast<const int16 *>(&NewKeyState);
+  const int16 *oldKeys = reinterpret_cast<const int16 *>(&OldKeyState);
   for (size_t i = 0; i < sizeof(CKeyboardState) / sizeof(int16); i++) {
     if (!newKeys[i] && oldKeys[i])
       return true;

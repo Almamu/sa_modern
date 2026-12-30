@@ -25,6 +25,7 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
+#include "../Core/PerfOverlay.h" // Display > Other's Performance Overlay (#6075)
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
 #include "../Core/localisation.h"
@@ -35,6 +36,8 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Maths/Maths.h"
 #include "../Maths/Rect.h"
 #include "../Peds/PlayerPed.h"
+#include "../Renderer/GraphicsQuality.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/VectorArt.h"
 #include "../Renderer/font.h"
@@ -62,9 +65,10 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../SaveLoad/pcsave.h"
 #include "../Text/messages.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psPadGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
-#include "../win/win.h" // PSGLOBAL: PadStartJustDown's pad 0 (dinput.h comes through Frontend.h)
+#include "../win/win.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -135,7 +139,7 @@ CMenuManager::CMenuManager() {
   m_pEditTarget = nullptr;
   pControlEdit = nullptr;
   m_bActionIsCombo = false;
-  OS_Language = LANG_ENGLISH;
+  OS_Language = OS_LANGUAGE_ENGLISH;
   m_PrefsLastUserTrackID = 0;
   m_ControlMethod = 0;
   CCamera::m_bUseMouse3rdPerson = true;
@@ -503,7 +507,8 @@ void CMenuManager::DrawBackground() {
   case SCR_DISPLAY_OTHER:
   case SCR_DISPLAY_HUD: // Display's HUD page, and Interface's Subtitles page
   case SCR_DISPLAY_SUBTITLES:
-  case SCR_DISPLAY_DRAW_DISTANCE: // and Graphics' Draw Distance page (#5824)
+  case SCR_DISPLAY_DRAW_DISTANCE: // View Distance (#5824, #6026)
+  case SCR_DISPLAY_LOOK:          // and Visual Style (#6026)
     backgroundToDraw = SPRITEI_MENU_BACKGROUND7;
     break;
   default:
@@ -750,6 +755,7 @@ bool8 GetFramePacing();
 bool8 GetSkipDeviceWindow();
 const char *GetWindowModeTextKey();
 const char *GetMenuDisplayText();
+const char *GetMenuRendererText(); // Display > Screen's Renderer row (#6026)
 float GetRenderScale();
 bool8 GetSmoothGradients(); // Frontend_PC.cpp's: Display Setup > Advanced's
                             // Smooth Gradients row
@@ -1210,6 +1216,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get(
             CCarCtrl::GetKeepTrafficSetting() ? "FEM_ON" : "FEM_OFF");
         break;
+      case MENUOPT_PERF_OVERLAY: // #6075: Off, Simple or Detailed
+        pExtraString = TheText.Get(
+            CPerfOverlay::GetLevel() == PERF_OVERLAY_SIMPLE     ? "FED_OVS"
+            : CPerfOverlay::GetLevel() == PERF_OVERLAY_DETAILED ? "FED_OVD"
+                                                                : "FEM_OFF");
+        break;
       case MENUOPT_STARTUP_WINDOW: {
         // the start-up window, Show or Skip (sa_data_files' FED_SWS and
         // FED_SWK)
@@ -1221,6 +1233,71 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         // Full Screen, Borderless or Windowed (#5808; sa_data_files' FED_WMF,
         // FED_WMB, FED_WMW)
         pExtraString = TheText.Get((char *)GetWindowModeTextKey());
+        break;
+      }
+      case MENUOPT_GRAPHICS_PRESET: { // #6026: the preset the settings are,
+                                      // or the row's choice before Enter
+        static const char *const Names[NUM_GRAPHICS_PRESETS + 1] = {
+            "FED_PVL", "FED_PLO", "FED_PMD", "FED_PHI",
+            "FED_PUL", "FED_PMX", "FED_PCU"};
+        const int32 Preset = GetGraphicsPreset();
+        if (OptionLoop != CurrentOption) {
+          if (GraphicsPresetShown >= 0) // left unapplied: as Anti Aliasing's
+            SetHelperText(HELPER_ORIGINAL);
+          GraphicsPresetShown = -1;
+        } else if (GraphicsPresetShown >= 0 && GraphicsPresetShown != Preset)
+          SetHelperText(HELPER_APPLY); // as Anti Aliasing's
+        else if (CurrentHelperMessage == HELPER_APPLY &&
+                 m_PrefsAntiAliasingDisp == AntiAliasingInUse())
+          ResetHelperText();
+        pExtraString = TheText.Get(
+            (char *)
+                Names[GraphicsPresetShown >= 0 ? GraphicsPresetShown : Preset]);
+        break;
+      }
+      case MENUOPT_RENDERER: // #6026: the renderer's name, as the start-up
+                             // window lists it: no GXT key
+        AsciiToGxtChar(GetMenuRendererText(), PrintString);
+        pExtraString = PrintString;
+        break;
+      // #6026: Visual FX Quality's split settings (GraphicsQuality.h). PC's FX
+      // levels are Medium and below; only the graphics preset row says
+      // "(Original)"
+      case MENUOPT_PARTICLE_QUALITY:
+      case MENUOPT_REFLECTION_QUALITY:
+      case MENUOPT_CLOUD_QUALITY: {
+        // High is the port's (Particle and Reflections only)
+        static const char *const Levels[] = {"FED_FVL", "FED_FXL", "FED_FXM",
+                                             "FED_FXH"};
+        const int8 Action =
+            aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction;
+        const int Level =
+            Action == MENUOPT_PARTICLE_QUALITY     ? GetParticleQuality()
+            : Action == MENUOPT_REFLECTION_QUALITY ? GetReflectionQuality()
+                                                   : GetCloudQuality();
+        pExtraString = TheText.Get((char *)Levels[Level]);
+        break;
+      }
+      case MENUOPT_VEGETATION_QUALITY: {
+        static const char *const Levels[] = {"FEM_OFF", "FED_FXL", "FED_FXM"};
+        pExtraString = TheText.Get((char *)Levels[GetVegetationQuality()]);
+        break;
+      }
+      case MENUOPT_TEXTURE_FILTERING: {
+        // Off, or the anisotropy's samples ("16X"; the card's most for its
+        // default). Greyed where the renderer has no anisotropic filtering
+        // (only Direct3D 9 has), as PC's greyed rows
+        const int Level = TextureAnisotropyShown();
+        if (Level <= 1)
+          pExtraString = TheText.Get((char *)"FEM_OFF");
+        else {
+          char Text[16];
+          sprintf(Text, "%dX", Level);
+          AsciiToGxtChar(Text, PrintString);
+          pExtraString = PrintString;
+        }
+        if (!IsTextureAnisotropyAvailable())
+          CFont::SetColor(CRGBA(14, 30, 47, 255));
         break;
       }
       case MENUOPT_DISPLAY_MONITOR: {
@@ -1260,6 +1337,25 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         sprintf(spawnText, "%d%%", (int)(spawnScale * 100.0f + 0.5f));
         AsciiToGxtChar(spawnText, PrintString);
         pExtraString = PrintString;
+        break;
+      }
+      case MENUOPT_STREAMING_MEMORY: { // #6066: Auto, or the megabytes chosen
+                                       // (in gigabytes from 1 GB)
+        const int32 Megabytes = CStreaming::GetMemoryChoice();
+        if (Megabytes == 0)
+          pExtraString = TheText.Get((char *)"FED_SMA");
+        else {
+          const bool InGigabytes = Megabytes >= 1024 && Megabytes % 1024 == 0;
+          char Number[16];
+          sprintf(Number, "%d ",
+                  (int)(InGigabytes ? Megabytes / 1024 : Megabytes));
+          AsciiToGxtChar(Number, PrintString);
+          // the unit's own text: French has Mo and Go
+          strncat(PrintString,
+                  TheText.Get((char *)(InGigabytes ? "FED_SMN" : "FED_SMB")),
+                  sizeof(PrintString) - strlen(PrintString) - 1);
+          pExtraString = PrintString;
+        }
         break;
       }
       case MENUOPT_GRASS_DISTANCE: // Grass Distance (#5824): Off (PC's) or in
@@ -1328,6 +1424,32 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_ONOFF_PS2_VISUALS: // Display > Graphics' PS2 Visuals row
                                       // (#5791)
         pExtraString = TheText.Get(GetPS2Visuals() ? "FEM_ON" : "FEM_OFF");
+        break;
+      case MENUOPT_SHADOW_QUALITY: // Display > Graphics' Shadow Quality row
+                                   // (#6025; #6026's levels)
+        switch (GetShadowQuality()) {
+        case SHADOW_QUALITY_DISABLED:
+          pExtraString = TheText.Get("FED_SHD");
+          break;
+        case SHADOW_QUALITY_VERY_LOW:
+          pExtraString = TheText.Get("FED_FVL");
+          break;
+        case SHADOW_QUALITY_LOW:
+          pExtraString = TheText.Get("FED_FXL");
+          break;
+        case SHADOW_QUALITY_MEDIUM_LOW:
+          pExtraString = TheText.Get("FED_FML");
+          break;
+        case SHADOW_QUALITY_HIGH: // Visual FX Quality's "High"
+          pExtraString = TheText.Get("FED_FXH");
+          break;
+        case SHADOW_QUALITY_VERY_HIGH: // and its "Very High"
+          pExtraString = TheText.Get("FED_FXV");
+          break;
+        default:
+          pExtraString = TheText.Get("FED_FXM");
+          break;
+        }
         break;
       case MENUOPT_ONOFF_VECTOR_ART: // Display > Graphics' Vector Map and
                                      // Icons row (#5977)
@@ -1672,10 +1794,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       case MENUOPT_SLIDER_LOD:
         y_pos = SLIDER_Y;
+        // #6026: 1.52 times PC's, from LOD_SLIDER_X (the five languages'
+        // row names end before it), with as many more segments
         xbound = DisplaySlider(
-            StretchX(SLIDER_X), StretchY(y_pos), StretchY(SLIDER_START_HEIGHT),
-            StretchY(SLIDER_END_HEIGHT), StretchX(SLIDER_LENGTH),
-            LodSliderPosition(m_PrefsLOD), StretchX(SLIDER_SEGMENT_WIDTH));
+            StretchX(LOD_SLIDER_X), StretchY(y_pos),
+            StretchY(SLIDER_START_HEIGHT), StretchY(SLIDER_END_HEIGHT),
+            StretchX(LOD_SLIDER_LENGTH), LodSliderPosition(m_PrefsLOD),
+            StretchX(SLIDER_SEGMENT_WIDTH), LOD_SLIDER_SEGMENTS);
         if (OptionLoop == CurrentOption && OptionHighlighted) {
           if (CheckHover(0, xbound - StretchX(SLIDER_SEGMENT_WIDTH),
                          StretchY(y_pos),
@@ -1685,7 +1810,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                               StretchX(RsGlobal.screenWidth), StretchY(y_pos),
                               StretchY(y_pos + SLIDER_HOVER_HEIGHT))) {
             MouseInBounds = LOD_UP_MENU_ITEM;
-            if (MousePosX < StretchX(SLIDER_X) || MousePosY < StretchY(y_pos) ||
+            if (MousePosX < StretchX(LOD_SLIDER_X) ||
+                MousePosY < StretchY(y_pos) ||
                 MousePosY > StretchY(y_pos + SLIDER_HOVER_HEIGHT))
               MouseInBounds = NO_SELECTION;
           } else
@@ -1744,12 +1870,15 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
   case SCR_DISPLAY_OTHER:
   case SCR_DISPLAY_HUD: // Display's HUD page, and Interface's Subtitles page
   case SCR_DISPLAY_SUBTITLES:
-  case SCR_DISPLAY_DRAW_DISTANCE: // and Graphics' Draw Distance page (#5824)
+  case SCR_DISPLAY_DRAW_DISTANCE: // View Distance (#5824, #6026)
+  case SCR_DISPLAY_LOOK:          // and Visual Style (#6026)
     // not on the PlayStation 2 menu style's pages (#5680), which have the PS2's
     // helper text (Frontend_PS2.cpp), but its Display pages' apply and defaults
     // messages (#5683), which are PC's rows' own
-    if (!PS2IsPage(CurrentScreen) &&
-        (!PS2IsSubPage(CurrentScreen) || CurrentHelperMessage != HELPER_NONE))
+    if ((!PS2IsPage(CurrentScreen) && (!PS2IsSubPage(CurrentScreen) ||
+                                       CurrentHelperMessage != HELPER_NONE)) ||
+        CurrentHelperMessage ==
+            HELPER_RESTART) // #6026: on the Display page too
       DisplayHelperText(nullptr);
     break;
   }
@@ -2215,8 +2344,9 @@ float LodSliderPosition(float lod) {
 
 Int32 CMenuManager::DisplaySlider(float ScreenX, float ScreenY,
                                   float StartHeight, float EndHeight,
-                                  float Length, float Value, int seg_size) {
-  int32 SEGMENTS_IN_SLIDER = 16;
+                                  float Length, float Value, int seg_size,
+                                  int Segments) {
+  int32 SEGMENTS_IN_SLIDER = Segments;
   int32 SLIDER_BAR_WIDTH = seg_size;
 
   Int32 Segment;
@@ -2413,12 +2543,9 @@ static bool PadStartJustDown() {
       (ControlsManager.m_OldJoyState.rgbButtons[start] & PAD_DI_BUTTON_DOWN))
     return false;
   // pad 0, whose state CapturePad(0) put in m_NewJoyState
-  DIDEVCAPS caps;
-  caps.dwSize = sizeof(caps);
-  if (!PSGLOBAL(pJoy1Device) ||
-      ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetCapabilities(&caps) !=
-          DI_OK ||
-      (caps.dwDevType & 0xff) != DI8DEVTYPE_GAMEPAD)
+  RwUInt32 buttons;
+  RwBool gamepad;
+  if (!psPadGetCaps(&buttons, &gamepad) || !gamepad)
     return false;
   for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
     if (ControlsManager.GetControllerKeyAssociatedWithAction(
@@ -2929,6 +3056,16 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen) {
     } else
       m_nSaveListTop = 0;
     UpdateSaveListRows();
+  }
+
+  // #6026 (the user's request, 2026-12-29): leaving Display > Screen with a
+  // setting the game reads only at the start (Renderer, Monitor) changed from
+  // the one in use, the restart notice, once (Frontend_PC.cpp's
+  // IsRestartNeeded); nothing while the rows change
+  if (PreviousScreen == SCR_DISPLAY_SCREEN &&
+      CurrentScreen != SCR_DISPLAY_SCREEN && IsRestartNeeded()) {
+    SetHelperText(HELPER_RESTART);
+    DefaultsFadeCounter = HELPER_RESTART_FADE_START;
   }
 
   if (PreviousScreen == SCR_AUDIO) {
@@ -3569,7 +3706,7 @@ void CMenuManager::SetDefaultPreferences(int8 ScreenToDefault) {
     break;
   case SCR_DISPLAY:
   case SCR_DISPLAY_ADVANCED:
-    g_fx.SetFxQuality(FX_QUALITY_HIGH);
+    g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH); // #6026: Medium's
     m_PrefsBrightness = BRIGHTNESS_DEFAULT;
     gamma.setGamma(GAMMA_DEFAULT, true);
     m_PrefsLOD = LOD_DEFAULT;

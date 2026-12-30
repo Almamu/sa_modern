@@ -102,6 +102,12 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_CHAR:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives -1, no ped (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] =
         CPools::GetPedPool().GetIndex(CWorld::Players[ScriptParams[0]].pPed);
     StoreParameters(1);
@@ -111,6 +117,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_POLICE_IGNORE_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
       pPlayer->pPed->GetPlayerWanted()->m_PoliceBackOff = true;
@@ -226,9 +235,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)->SetTaxiLight(true);
+      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(true);
     else
-      ((CAutomobile *)pVehicle)->SetTaxiLight(false);
+      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(false);
     return 0;
   case COMMAND_PRINT_BIG_Q:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
@@ -245,8 +254,8 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
         CGarages::SetTargetCarForMissionGarage(GarageIndex, nullptr);
       } else {
         pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-        CGarages::SetTargetCarForMissionGarage(GarageIndex,
-                                               (CAutomobile *)pVehicle);
+        CGarages::SetTargetCarForMissionGarage(
+            GarageIndex, static_cast<CAutomobile *>(pVehicle));
       }
     }
     return 0;
@@ -401,6 +410,11 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_IN_REMOTE_MODE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     if (CWorld::Players[ScriptParams[0]].IsPlayerInRemoteMode())
       LatestCmpFlagResult = TRUE;
@@ -498,6 +512,11 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PLAYING:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     if (CWorld::Players[ScriptParams[0]].PlayerState ==
         CPlayerInfo::PLAYERSTATE_PLAYING)
@@ -528,11 +547,11 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour =
-          false;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bShouldNotChangeColour = false;
     else
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour =
-          true;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bShouldNotChangeColour = true;
     return 0;
   case COMMAND_UNLOAD_SPECIAL_CHARACTER:
     CollectParameters(1);
@@ -758,8 +777,8 @@ Int8 CRunningScript::ProcessCommands700To799(Int32 CurrCommand) {
       if (pVehicle->m_nPhysicalFlags.bIsInWater)
         LatestCmpFlagResult = true;
       else if (pVehicle->GetModelIndex() == MODEL_VORTEX) {
-        if (((CAutomobile *)pVehicle)->m_aWheelRatios[0] < 1.0f) {
-          if (g_surfaceInfos.IsShallowWater(((CAutomobile *)pVehicle)
+        if (static_cast<CAutomobile *>(pVehicle)->m_aWheelRatios[0] < 1.0f) {
+          if (g_surfaceInfos.IsShallowWater(static_cast<CAutomobile *>(pVehicle)
                                                 ->m_aWheelColPoints[0]
                                                 .GetSurfaceTypeB()))
             LatestCmpFlagResult = true;

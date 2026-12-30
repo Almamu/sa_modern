@@ -342,20 +342,20 @@ Bool8 CTheScripts::IsPedStopped(CPed *pPedToCheck) {
     if (pPedToCheck->IsPlayer()) {
       CAnimBlendAssociation *pTempAnim;
 
-      pTempAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pPedToCheck->m_pRwObject, ANIM_STD_RUNSTOP1);
+      pTempAnim = RpAnimBlendClumpGetAssociation(pPedToCheck->GetRwClump(),
+                                                 ANIM_STD_RUNSTOP1);
       if (pTempAnim)
         return FALSE;
-      pTempAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pPedToCheck->m_pRwObject, ANIM_STD_RUNSTOP2);
+      pTempAnim = RpAnimBlendClumpGetAssociation(pPedToCheck->GetRwClump(),
+                                                 ANIM_STD_RUNSTOP2);
       if (pTempAnim)
         return FALSE;
-      pTempAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pPedToCheck->m_pRwObject, ANIM_STD_JUMP_LAUNCH);
+      pTempAnim = RpAnimBlendClumpGetAssociation(pPedToCheck->GetRwClump(),
+                                                 ANIM_STD_JUMP_LAUNCH);
       if (pTempAnim)
         return FALSE;
-      pTempAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pPedToCheck->m_pRwObject, ANIM_STD_JUMP_GLIDE);
+      pTempAnim = RpAnimBlendClumpGetAssociation(pPedToCheck->GetRwClump(),
+                                                 ANIM_STD_JUMP_GLIDE);
       if (pTempAnim)
         return FALSE;
     }
@@ -427,7 +427,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed) {
             bTellPedToWander = false;
             if (pPed->m_pMyVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) {
               // send it away high over the edge of the map
-              CHeli *pHeli = (CHeli *)pPed->m_pMyVehicle;
+              CHeli *pHeli = AsHeli(pPed->m_pMyVehicle);
               pHeli->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_FLYTOCOORS);
               pHeli->AutoPilot.TargetCoors =
                   CVector(10000.0f, -10000.0f, 1000.0f);
@@ -435,7 +435,7 @@ void CTheScripts::CleanUpThisPed(CPed *pPed) {
                   1000.0f;
             } else if (pPed->m_pMyVehicle->GetVehicleType() ==
                        VEHICLE_TYPE_PLANE) {
-              CPlane *pPlane = (CPlane *)pPed->m_pMyVehicle;
+              CPlane *pPlane = AsPlane(pPed->m_pMyVehicle);
               pPlane->AutoPilot.SetMission(
                   CAutoPilot::MISSION_PLANE_FLYTOCOORS);
               pPlane->AutoPilot.TargetCoors =
@@ -468,7 +468,8 @@ void CTheScripts::CleanUpThisPed(CPed *pPed) {
             CEvent *pEvent = pPed->GetPedIntelligence()->GetEventOfType(
                 CEventTypes::EVENT_SCRIPT_COMMAND);
             if (pEvent) {
-              CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
+              CEventScriptCommand *pEventScript =
+                  AsEvent<CEventScriptCommand>(pEvent);
               CTask *pTask = pEventScript->GetTask();
               if (pTask &&
                   pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEQUENCE)
@@ -500,7 +501,8 @@ void CTheScripts::CleanUpThisPed(CPed *pPed) {
             CEvent *pEvent = pPed->GetPedIntelligence()->GetEventOfType(
                 CEventTypes::EVENT_SCRIPT_COMMAND);
             if (pEvent) {
-              CEventScriptCommand *pEventScript = (CEventScriptCommand *)pEvent;
+              CEventScriptCommand *pEventScript =
+                  AsEvent<CEventScriptCommand>(pEvent);
               CTask *pTask = pEventScript->GetTask();
               if (pTask &&
                   pTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER)
@@ -656,6 +658,25 @@ void CTheScripts::ReadMultiScriptFileOffsetsFromScript() {
         ReadInt32FromScript(pCurrentProgramCounter);
 }
 
+// PC's LOAD_AND_LAUNCH_MISSION_INTERNAL took the mission's number from the
+// script with no test against MultiScriptArray's 200 entries, so a wrong one
+// read the memory past the array (or before it) as the mission's offset in
+// main.scm, and launched whatever was there as a mission (#6158). It launches
+// nothing now for a number outside the array. Not a function of PC's: real
+// name unknown, named from its use in the command
+bool CTheScripts::IsMissionScriptIndexValid(int32 missionIndex) {
+  return missionIndex >= 0 && missionIndex < NUM_MULTI_SCRIPTS;
+}
+
+// PC's SHUFFLE_CARD_DECKS took the number of decks from the script with no
+// test, so more than six (CardStack's 312 cards) read and wrote past CardStack
+// and the shuffle's CardStackAddresses (#6158). More than six shuffle six now;
+// six or fewer (and PC's harmless 0 or less) are shuffled as PC did. Not a
+// function of PC's: real name unknown, named from its use in the command
+int32 CTheScripts::GetNumCardDecksToShuffle(int32 numDecks) {
+  return MIN(numDecks, NUM_CARDS_IN_STACK / NUM_CARDS_IN_DECK);
+}
+
 // Ahead of the DrawDebug functions for the emission order's score (#4179). The
 // evidence has it after them: libGTASA's DWARF defines it there, and PC's own
 // passes agree, with it at 486b00 right after the four DrawDebug functions and
@@ -697,7 +718,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
         // one level deeper (6071:11, 6073:29)
         switch (pCurrentEnt->GetType()) {
         case ENTITY_TYPE_PED:
-          pPed = (CPed *)pCurrentEnt;
+          pPed = AsPed(pCurrentEnt);
 
           if (pPed->m_nPedFlags.bInVehicle)
             pCollidingEnts[loop] = nullptr;
@@ -729,13 +750,13 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
           if (NumOfCollisionsForCurrentEnt > 0) {
             switch (pCurrentEnt->GetType()) {
             case 2: // ENTITY_TYPE_VEHICLE
-              pVehicle = (CVehicle *)pCurrentEnt;
+              pVehicle = static_cast<CVehicle *>(pCurrentEnt);
 
               if (!pVehicle->m_nVehicleFlags.bIsLocked &&
                   pVehicle->CanBeDeleted()) {
                 if (pVehicle->pDriver) {
                   CPopulation::RemovePed(pVehicle->pDriver);
-                  TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
+                  TIDYREF(pVehicle->pDriver, &pVehicle->pDriver);
                   pVehicle->pDriver = nullptr;
                 }
 
@@ -756,7 +777,7 @@ void CTheScripts::ClearSpaceForMissionEntity(const CVector &Coors,
               break;
 
             case ENTITY_TYPE_PED:
-              pPed = (CPed *)pCurrentEnt;
+              pPed = AsPed(pCurrentEnt);
 
               if (!pPed->IsPlayer() && pPed->CanBeDeleted())
                 CPopulation::RemovePed(pPed);

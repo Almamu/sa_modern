@@ -2,6 +2,7 @@
 
 #include "../Core/dma.h"
 #include <stddef.h>
+#include <vector>
 
 template <typename T> class CLinkList;
 
@@ -21,8 +22,16 @@ private:
 
 template <typename T> class CLinkList {
 public:
-  CLinkList() { m_pStore = nullptr; }
+  CLinkList() {
+    m_pStore = nullptr;
+    m_nGrowBy = 0;
+  }
   void Init(int32 size);
+  // new (#6063): a list made with Init(size, growBy) takes another growBy links
+  // when its free ones run out, where PC's Insert and InsertSorted failed. The
+  // links already in use stay where they are (each block is an array of its
+  // own); Shutdown frees them all
+  void Init(int32 size, int32 growBy);
   void Shutdown();
   void Clear();
   CLink<T> *Insert(const T &item);
@@ -32,15 +41,28 @@ public:
   void Remove(CLink<T> *pLink);
   CLink<T> *GetFirst() { return &m_firstLink; }
   CLink<T> *GetLast() { return &m_lastLink; }
-  // libGTASA's GetNumFree and GetNumUsed declarations are left out: no file
-  // defines them and PC has no copy of either (they pay for the bodies after
-  // the classes, #3750)
+  // libGTASA's GetNumFree and GetNumUsed (no file defined them and PC had no
+  // copy of either): the links in use and free, counted, for the performance
+  // overlay (#6075)
+  int32 GetNumUsed() const { return Count(&m_firstLink, &m_lastLink); }
+  int32 GetNumFree() const { return Count(&m_firstFreeLink, &m_lastFreeLink); }
+
 private:
+  bool8 Grow();
+  static int32 Count(const CLink<T> *pFirst, const CLink<T> *pLast) {
+    int32 count = 0;
+    for (const CLink<T> *pLink = pFirst->m_pNext; pLink && pLink != pLast;
+         pLink = pLink->m_pNext)
+      count++;
+    return count;
+  }
   CLink<T> m_firstLink;
   CLink<T> m_lastLink;
   CLink<T> m_firstFreeLink;
   CLink<T> m_lastFreeLink;
   CLink<T> *m_pStore;
+  int32 m_nGrowBy;                       // new (#6063): Init(size, growBy)'s
+  std::vector<CLink<T> *> m_extraStores; // new (#6063): the blocks Grow added
 };
 
 // The bodies are after both classes, in libGTASA's order: its DWARF defines
@@ -65,6 +87,7 @@ template <typename T> inline void CLink<T>::Remove() {
 
 template <typename T> inline void CLinkList<T>::Init(int32 size) {
   m_pStore = new CLink<T>[size];
+  m_nGrowBy = 0; // #6063
   m_firstLink.m_pNext = &m_lastLink;
   m_lastLink.m_pPrev = &m_firstLink;
   m_firstFreeLink.m_pNext = &m_lastFreeLink;
@@ -73,9 +96,28 @@ template <typename T> inline void CLinkList<T>::Init(int32 size) {
     m_firstFreeLink.Insert(&m_pStore[size]);
 }
 
+template <typename T> inline void CLinkList<T>::Init(int32 size, int32 growBy) {
+  Init(size);
+  m_nGrowBy = growBy;
+}
+
 template <typename T> inline void CLinkList<T>::Shutdown() {
   delete[] m_pStore;
   m_pStore = nullptr;
+  for (CLink<T> *pStore : m_extraStores)
+    delete[] pStore;
+  m_extraStores.clear();
+}
+
+// New (#6063): Init(size, growBy)'s growth, another block of free links
+template <typename T> inline bool8 CLinkList<T>::Grow() {
+  if (m_nGrowBy <= 0)
+    return false;
+  CLink<T> *pStore = new CLink<T>[m_nGrowBy];
+  m_extraStores.push_back(pStore);
+  for (int32 i = m_nGrowBy; i--;)
+    m_firstFreeLink.Insert(&pStore[i]);
+  return true;
 }
 
 // its copies record the local pLink (LinkList.h:128) and no GetNext
@@ -92,6 +134,8 @@ template <typename T> inline void CLinkList<T>::Clear() {
 // (CPed::Render)
 template <typename T> inline CLink<T> *CLinkList<T>::Insert(const T &item) {
   CLink<T> *pNewLink = m_firstFreeLink.m_pNext;
+  if (pNewLink == &m_lastFreeLink && Grow()) // #6063
+    pNewLink = m_firstFreeLink.m_pNext;
   if (pNewLink != &m_lastFreeLink) {
     pNewLink->item = item;
     pNewLink->Remove();
@@ -110,6 +154,8 @@ inline CLink<T> *CLinkList<T>::InsertSorted(const T &item) {
       break;
   }
   CLink<T> *pNewLink = m_firstFreeLink.m_pNext;
+  if (pNewLink == &m_lastFreeLink && Grow()) // #6063
+    pNewLink = m_firstFreeLink.m_pNext;
   if (pNewLink != &m_lastFreeLink) {
     pNewLink->item = item;
     pNewLink->Remove();
@@ -125,6 +171,8 @@ inline CLink<T> *CLinkList<T>::InsertSorted(const T &item) {
 template <typename T>
 inline CLink<T> *CLinkList<T>::InsertBefore(CLink<T> *pNext, const T &item) {
   CLink<T> *pNewLink = m_firstFreeLink.m_pNext;
+  if (pNewLink == &m_lastFreeLink && Grow()) // #6063
+    pNewLink = m_firstFreeLink.m_pNext;
   if (pNewLink != &m_lastFreeLink) {
     pNewLink->item = item;
     pNewLink->Remove();

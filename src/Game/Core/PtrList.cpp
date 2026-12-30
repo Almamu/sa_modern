@@ -14,7 +14,8 @@ void *CPtrNodeSingleLink::operator new(size_t nSize) {
 }
 
 void CPtrNodeSingleLink::operator delete(void *pVoid) {
-  CPools::GetPtrNodeSingleLinkPool().Delete((CPtrNodeSingleLink *)pVoid);
+  CPools::GetPtrNodeSingleLinkPool().Delete(
+      static_cast<CPtrNodeSingleLink *>(pVoid));
 }
 
 void *CPtrNodeDoubleLink::operator new(size_t nSize) {
@@ -22,24 +23,25 @@ void *CPtrNodeDoubleLink::operator new(size_t nSize) {
 }
 
 void CPtrNodeDoubleLink::operator delete(void *pVoid) {
-  CPools::GetPtrNodeDoubleLinkPool().Delete((CPtrNodeDoubleLink *)pVoid);
+  CPools::GetPtrNodeDoubleLinkPool().Delete(
+      static_cast<CPtrNodeDoubleLink *>(pVoid));
 }
 
 void CPtrListSingleLink::Flush() {
-  CPtrNodeSingleLink *pNode = (CPtrNodeSingleLink *)m_pHead;
+  CPtrNodeSingleLink *pNode = static_cast<CPtrNodeSingleLink *>(m_pHead);
   while (pNode) {
     CPtrNodeSingleLink *pOldNode = pNode;
-    pNode = (CPtrNodeSingleLink *)pNode->GetNextPtr();
+    pNode = static_cast<CPtrNodeSingleLink *>(pNode->GetNextPtr());
     pOldNode->Remove(*this);
     delete pOldNode;
   }
 }
 
 void CPtrListDoubleLink::Flush() {
-  CPtrNodeDoubleLink *pNode = (CPtrNodeDoubleLink *)m_pHead;
+  CPtrNodeDoubleLink *pNode = static_cast<CPtrNodeDoubleLink *>(m_pHead);
   while (pNode) {
     CPtrNodeDoubleLink *pOldNode = pNode;
-    pNode = (CPtrNodeDoubleLink *)pNode->GetNextPtr();
+    pNode = static_cast<CPtrNodeDoubleLink *>(pNode->GetNextPtr());
     pOldNode->Remove(*this);
     delete pOldNode;
   }

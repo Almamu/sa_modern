@@ -3,6 +3,7 @@
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Menus.h"
 #include "../Renderer/PadGlyphs.h"
+#include "../win/osw.h" // ReadRegistryNumber, WriteRegistryString
 #include "Camera.h"
 #include "Pad.h"
 #include "Timer.h"
@@ -13,25 +14,19 @@
 #include <string.h>
 #include <string>
 
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
-
 CPlayerPadSettings CPlayerPads::PlayerTwo = {
     false, false, false, false, false, false, true, STICK_SENSITIVITY_DEFAULT};
-Int32 CPlayerPads::PlayerOneStickSensitivity = STICK_SENSITIVITY_DEFAULT;
+int32 CPlayerPads::PlayerOneStickSensitivity = STICK_SENSITIVITY_DEFAULT;
 CControllerConfig CPlayerPads::PlayerTwoBindings[NUM_OF_CONTROLLER_ACTIONS]
                                                 [MAX_WAYS_OF_CONTROL];
 bool CPlayerPads::ms_bPromptsForPlayerTwo;
-Int32 CPlayerPads::ms_MenuPlayer;
+int32 CPlayerPads::ms_MenuPlayer;
 
 namespace {
 
 // the first player's control method while the menu shows the second player's
 // settings (his are always the joypad's)
-Int8 SavedControlMethod;
+int8 SavedControlMethod;
 
 // sa.ini's names of the second player's settings (UserSettings.cpp's
 // NamedKeys): [Player2]'s keys
@@ -40,21 +35,21 @@ const char *const PlayerTwoInvertNames[6] = {
     "Player2InvertPadRightX",   "Player2InvertPadRightY",
     "Player2InvertPadLeftAxis", "Player2InvertPadRightAxis"};
 
-bool8 *InvertOf(CPlayerPadSettings &Settings, int i) {
-  bool8 *Fields[6] = {&Settings.InvertLeftX,    &Settings.InvertLeftY,
-                      &Settings.InvertRightX,   &Settings.InvertRightY,
-                      &Settings.InvertLeftAxis, &Settings.InvertRightAxis};
+bool *InvertOf(CPlayerPadSettings &Settings, int i) {
+  bool *Fields[6] = {&Settings.InvertLeftX,    &Settings.InvertLeftY,
+                     &Settings.InvertRightX,   &Settings.InvertRightY,
+                     &Settings.InvertLeftAxis, &Settings.InvertRightAxis};
   return Fields[i];
 }
 
-Int32 ReadNumber(const char *Name, Int32 Default, Int32 Lowest, Int32 Highest) {
+int32 ReadNumber(const char *Name, int32 Default, int32 Lowest, int32 Highest) {
   int32 Value = Default;
   if (!ReadRegistryNumber(Name, &Value) || Value < Lowest || Value > Highest)
     Value = Default;
   return Value;
 }
 
-void WriteNumber(const char *Name, Int32 Value) {
+void WriteNumber(const char *Name, int32 Value) {
   char Text[16];
   sprintf(Text, "%d", (int)Value);
   WriteRegistryString(Name, Text);
@@ -80,7 +75,7 @@ void DefaultPlayerTwoBindings(CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
     for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++)
       if (Way != JOY_STICK) {
         Table[Action][Way].m_uiActionInitiator =
-            Way == MOUSE ? (UInt32)NO_BUTTON : (UInt32)rsNULL;
+            Way == MOUSE ? (uint32)NO_BUTTON : (uint32)rsNULL;
         Table[Action][Way].m_uiSetOrder = NO_ORDER_SET;
       }
 }
@@ -100,10 +95,10 @@ void SwapSettingsWithMenu() {
   Menu.m_PrefsJoyRightAxisInvert = Two.InvertRightAxis;
   for (int i = 0; i < 6; i++)
     *InvertOf(Two, i) = Live[i];
-  bool8 Vibration = Menu.m_PrefsUseVibration;
+  bool Vibration = Menu.m_PrefsUseVibration;
   Menu.m_PrefsUseVibration = Two.Vibration;
   Two.Vibration = Vibration;
-  Int32 Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
+  int32 Sensitivity = CPlayerPads::PlayerOneStickSensitivity;
   CPlayerPads::PlayerOneStickSensitivity = Two.StickSensitivity;
   Two.StickSensitivity = Sensitivity;
   CPlayerPads::SwapBindings();
@@ -126,13 +121,14 @@ void CPlayerPads::Load() {
   int Read = 0;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     std::string Text, Error;
-    if (!UserSettingsGet("Player2Bindings", UserSettingsActionNames[Action],
-                         &Text))
+    if (!CUserSettings::Get("Player2Bindings",
+                            CUserSettings::ms_apActionNames[Action], &Text))
       continue;
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
-    if (!ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
+    if (!CUserSettings::ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
       PortLogInfo("sa.ini: [Player2Bindings] %s=%s: %s; its default is used\n",
-                  UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
+                  CUserSettings::ms_apActionNames[Action], Text.c_str(),
+                  Error.c_str());
       continue;
     }
     // the pad's only: a key or a mouse button is the first player's
@@ -165,12 +161,13 @@ void CPlayerPads::Save() {
                        ? (unsigned)FIRST
                        : (unsigned)NO_ORDER_SET;
     }
-    UserSettingsSet("Player2Bindings", UserSettingsActionNames[Action],
-                    FormatBindings(Initiator, Order));
+    CUserSettings::Set("Player2Bindings",
+                       CUserSettings::ms_apActionNames[Action],
+                       CUserSettings::FormatBindings(Initiator, Order));
   }
 }
 
-void CPlayerPads::ShowInMenu(Int32 Player) {
+void CPlayerPads::ShowInMenu(int32 Player) {
   if (Player == ms_MenuPlayer)
     return;
   SwapSettingsWithMenu();
@@ -183,7 +180,7 @@ void CPlayerPads::ShowInMenu(Int32 Player) {
   ms_MenuPlayer = Player;
 }
 
-bool CPlayerPads::IsControllerScreen(Int32 Screen) {
+bool CPlayerPads::IsControllerScreen(int32 Screen) {
   return Screen == SCR_CONTROLLER_CONFIG_PC || Screen == SCR_REDEFINE_CHOICE ||
          Screen == SCR_CONTROLLER_REDEFINE ||
          Screen == SCR_CONTROLLER_JOYPADSETTINGS ||
@@ -205,8 +202,8 @@ void CPlayerPads::SetDefaultsOfMenuPlayer() {
   }
 }
 
-void CPlayerPads::ScaleRightStick(Int32 PadNum, CControllerState &State) {
-  Int32 Sensitivity =
+void CPlayerPads::ScaleRightStick(int32 PadNum, CControllerState &State) {
+  int32 Sensitivity =
       PadNum == 1 ? PlayerTwo.StickSensitivity : PlayerOneStickSensitivity;
   // the menu shows the second player's: the first player's are in his places
   // (the game is paused meanwhile)
@@ -215,14 +212,14 @@ void CPlayerPads::ScaleRightStick(Int32 PadNum, CControllerState &State) {
         PadNum == 1 ? PlayerOneStickSensitivity : PlayerTwo.StickSensitivity;
   if (Sensitivity == STICK_SENSITIVITY_DEFAULT)
     return;
-  Int16 *Axes[2] = {&State.RightStickX, &State.RightStickY};
-  for (Int16 *Axis : Axes) {
-    Int32 Value = *Axis * Sensitivity / 100;
-    if (Value > (Int32)PAD_STICK_RANGE)
-      Value = (Int32)PAD_STICK_RANGE;
-    if (Value < -(Int32)PAD_STICK_RANGE)
-      Value = -(Int32)PAD_STICK_RANGE;
-    *Axis = (Int16)Value;
+  int16 *Axes[2] = {&State.RightStickX, &State.RightStickY};
+  for (int16 *Axis : Axes) {
+    int32 Value = *Axis * Sensitivity / 100;
+    if (Value > (int32)PAD_STICK_RANGE)
+      Value = (int32)PAD_STICK_RANGE;
+    if (Value < -(int32)PAD_STICK_RANGE)
+      Value = -(int32)PAD_STICK_RANGE;
+    *Axis = (int16)Value;
   }
 }
 
@@ -235,17 +232,17 @@ void CPlayerPads::SwapBindings() {
 }
 
 void CPlayerPads::UpdatePlayerOneControlMethod() {
-  static UInt32 LastChange;
+  static uint32 LastChange;
   // the menu shows the second player's settings in the first player's places
   // (his method is the joypad's): left as it is meanwhile
   if (ms_MenuPlayer == 1)
     return;
   CMenuManager &Menu = FrontEndMenuManager;
-  Int8 Want = CPadGlyphs::PadUsedLast() ? CONTROL_METHOD_JOYPAD
+  int8 Want = CPadGlyphs::PadUsedLast() ? CONTROL_METHOD_JOYPAD
                                         : CONTROL_METHOD_MOUSE_KEYBOARD;
   if (Want == Menu.m_ControlMethod)
     return;
-  UInt32 Now = CTimer::GetCurrentTimeInPauseMode();
+  uint32 Now = CTimer::GetCurrentTimeInPauseMode();
   if (LastChange != 0 && Now - LastChange < CONTROL_METHOD_HOLD_MS)
     return;
   // not in the middle of an aim: the lock-on or the free aim it has stays

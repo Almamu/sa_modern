@@ -588,8 +588,10 @@ public:
   static __declspec(align(
       4)) uint8 Buffers[REPLAY_NUM_BUFFERS][REPLAY_BUFFER_SIZE];
   static CPlayerInfo PlayerInfo;
-  static int32 m_PedPoolConversion[NUM_PEDS];
-  static int32 m_VehiclePoolConversion[NUM_VEHICLES];
+  // #6062: by the slot a packet holds (a byte), for the biggest pools
+  // (Pools.h's _MOST): the pools' own sizes are sa.ini's
+  static int32 m_PedPoolConversion[NUM_PEDS_MOST];
+  static int32 m_VehiclePoolConversion[NUM_VEHICLES_MOST + 1];
 
   static void Init();
   static void DisableReplays();

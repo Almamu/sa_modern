@@ -1,4 +1,5 @@
 #include "AEStreamingChannel.h"
+#include "../skeleton/platform.h" // PsMutex
 #include "AEAudioUtility.h"
 #include "AESmoothFadeThread.h"
 #include "AEStreamingDecoder.h"
@@ -41,7 +42,7 @@ DSFXParamEq aBassEqParams[3][2] = {
 // minigames' beats and the radio's place in a station are read from it. The
 // reckoning, its two results and the refill's two inputs now change under this
 // lock, held for microseconds (never across a decode)
-static CRITICAL_SECTION PlayTimeLock;
+static PsMutex *PlayTimeLock; // PC's critical section (#6143)
 
 // A fix of the ports' (#4427, armB). The stream thread
 // (CAEStreamThread::Service) hands a new track to the game's thread with no
@@ -79,14 +80,15 @@ CAEStreamingChannel::CAEStreamingChannel(IDirectSound *pDirectSound,
       m_pCurrentStream(nullptr), m_pNextStream(nullptr),
       m_trackStatus(STREAM_STATUS_STOPPED), m_lStreamTime(0),
       m_lStoppingFrameCount(0), m_fEQScaleFactor(1.0f) {
-  InitializeCriticalSection(&PlayTimeLock);
+  PlayTimeLock = psMutexCreate();
 }
 
 CAEStreamingChannel::~CAEStreamingChannel() {
   Stop();
 
   if (m_pDirectSoundBuffer)
-    ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)->SetFX(0, nullptr, nullptr);
+    static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
+        ->SetFX(0, nullptr, nullptr);
 
   if (m_pSilenceBuffer)
     m_pSilenceBuffer->Release();
@@ -114,19 +116,19 @@ long CAEStreamingChannel::GetLength() {
 }
 
 long CAEStreamingChannel::UpdatePlayTime() {
-  EnterCriticalSection(&PlayTimeLock);
+  psMutexLock(PlayTimeLock);
   if (m_trackStatus != STREAM_STATUS_PLAYING &&
       m_trackStatus != STREAM_STATUS_STARTING) {
     m_lPlayTime = m_trackStatus;
     long Status = m_lPlayTime;
-    LeaveCriticalSection(&PlayTimeLock);
+    psMutexUnlock(PlayTimeLock);
     return Status;
   }
 
   if (CAEAudioUtility::GetCurrentTimeInMilliseconds() - m_timeLastUpdate <
       1000) {
     long PlayTime = GetPlayTime();
-    LeaveCriticalSection(&PlayTimeLock);
+    psMutexUnlock(PlayTimeLock);
     return PlayTime;
   }
 
@@ -160,7 +162,7 @@ long CAEStreamingChannel::UpdatePlayTime() {
   m_lPlayTime = m_lPlayTime > 0 ? m_lPlayTime : 0;
   m_timeLastUpdate = CAEAudioUtility::GetCurrentTimeInMilliseconds();
   long PlayTime = m_lPlayTime < 0 ? 0 : m_lPlayTime;
-  LeaveCriticalSection(&PlayTimeLock);
+  psMutexUnlock(PlayTimeLock);
   return PlayTime;
 }
 
@@ -169,7 +171,7 @@ long CAEStreamingChannel::UpdatePlayTime() {
 long CAEStreamingChannel::GetPlayTime() {
   if (m_trackStatus == STREAM_STATUS_STARTING ||
       m_trackStatus == STREAM_STATUS_PLAYING) {
-    EnterCriticalSection(&PlayTimeLock);
+    psMutexLock(PlayTimeLock);
     long PlayTime;
     if (CAEAudioUtility::GetCurrentTimeInMilliseconds() - m_timeLastUpdate <
         1000)
@@ -178,7 +180,7 @@ long CAEStreamingChannel::GetPlayTime() {
                                m_timeLastUpdate);
     else
       PlayTime = UpdatePlayTime();
-    LeaveCriticalSection(&PlayTimeLock);
+    psMutexUnlock(PlayTimeLock);
     return PlayTime;
   }
   return m_trackStatus;
@@ -234,19 +236,19 @@ bool CAEStreamingChannel::InitialiseEQ() {
   }
 
   DWORD results[2];
-  if (((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  if (static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
           ->SetFX(2, effects, results) < 0)
     return false;
 
   IDirectSoundFXParamEq *pParamEq;
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
       ->GetObjectInPath(GUID_All_Objects, 0, IID_IDirectSoundFXParamEq,
-                        (void **)&pParamEq);
+                        reinterpret_cast<void **>(&pParamEq));
   pParamEq->SetAllParameters(&aBassEqParams[BASS_EQ_NORMAL][0]);
   pParamEq->Release();
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
       ->GetObjectInPath(GUID_All_Objects, 1, IID_IDirectSoundFXParamEq,
-                        (void **)&pParamEq);
+                        reinterpret_cast<void **>(&pParamEq));
   pParamEq->SetAllParameters(&aBassEqParams[BASS_EQ_NORMAL][1]);
   pParamEq->Release();
 
@@ -265,7 +267,8 @@ void CAEStreamingChannel::RemoveEQ() {
     bWasPlaying = true;
   }
 
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)->SetFX(0, nullptr, nullptr);
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
+      ->SetFX(0, nullptr, nullptr);
 
   if (bWasPlaying)
     m_pDirectSoundBuffer->Play(0, 0, DSBPLAY_LOOPING);
@@ -363,20 +366,20 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
     // the stream time FillBuffer leaves and the slot it was written from (0:
     // the whole buffer from its start) change together for UpdatePlayTime
     // (PlayTimeLock)
-    EnterCriticalSection(&PlayTimeLock);
+    psMutexLock(PlayTimeLock);
     // never NULL here: stream (checked above), or the next one FillBuffer
     // moved on to
     m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
     m_lastWrittenSlot = 0;
-    LeaveCriticalSection(&PlayTimeLock);
+    psMutexUnlock(PlayTimeLock);
     if (read != dwBytes) {
-      memset((char *)pAudio + read, 0, dwBytes - read);
+      memset(static_cast<char *>(pAudio) + read, 0, dwBytes - read);
       m_bNeedToFinish = true;
     } else
       m_bNeedToFinish = false;
 
     for (unsigned int i = 0; i < dwBytes / 4; i++)
-      ((DWORD *)pAudio)[i] |= 0x10001;
+      static_cast<DWORD *>(pAudio)[i] |= 0x10001;
 
     m_pDirectSoundBuffer->Unlock(pAudio, dwBytes, nullptr, 0);
   }
@@ -391,9 +394,9 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
   // reached slot 1 and the next once-a-second read. The lowrider and dance
   // minigames' beats are read from that play time: their first arrows ran past
   // early, were judged missed, and came round again when the time jumped back
-  EnterCriticalSection(&PlayTimeLock);
+  psMutexLock(PlayTimeLock);
   m_lastWrittenSlot = 0;
-  LeaveCriticalSection(&PlayTimeLock);
+  psMutexUnlock(PlayTimeLock);
 
   SetOriginalFrequency(m_pCurrentStream->GetSampleRate());
 
@@ -463,8 +466,8 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf,
         m_pCurrentStream->SetCursor(1);
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        read += m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read),
-                                             dwSize - read);
+        read += m_pCurrentStream->FillBuffer(
+            reinterpret_cast<void *>(((uintptr_t)pBuf + read)), dwSize - read);
       }
     } else if (m_pNextStream) {
       if (m_pCurrentStream->GetSampleRate() == m_pNextStream->GetSampleRate()) {
@@ -474,12 +477,13 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf,
         m_pNextStream = nullptr;
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        read += m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read),
-                                             dwSize - read);
+        read += m_pCurrentStream->FillBuffer(
+            reinterpret_cast<void *>(((uintptr_t)pBuf + read)), dwSize - read);
       } else {
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        memset((void *)((uintptr_t)pBuf + read), 0, dwSize - read);
+        memset(reinterpret_cast<void *>(((uintptr_t)pBuf + read)), 0,
+               dwSize - read);
         read = dwSize;
         m_bSilenced = true;
       }
@@ -504,9 +508,9 @@ void CAEStreamingChannel::SetBassEQ(Int8 mode, float fScalingFactor) {
 
   for (int i = 0; i < 2; i++) {
     IDirectSoundFXParamEq *pParamEq;
-    if (((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+    if (static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
             ->GetObjectInPath(GUID_All_Objects, i, IID_IDirectSoundFXParamEq,
-                              (void **)&pParamEq) >= 0) {
+                              reinterpret_cast<void **>(&pParamEq)) >= 0) {
       DSFXParamEq params = aBassEqParams[mode][i];
       params.fGain *= fScalingFactor;
       pParamEq->SetAllParameters(&params);
@@ -656,11 +660,11 @@ void CAEStreamingChannel::Service() {
       return;
     } else if (!m_bNeedToFinish) {
       read = FillBuffer(m_pReadBuffer, STREAM_SLOT_SIZE);
-      EnterCriticalSection(&PlayTimeLock);
+      psMutexLock(PlayTimeLock);
       if (m_pCurrentStream)
         m_lStreamTime = m_pCurrentStream->GetStreamPlayTimeMs();
       m_lastWrittenSlot = playSlot;
-      LeaveCriticalSection(&PlayTimeLock);
+      psMutexUnlock(PlayTimeLock);
     } else {
       m_trackStatus = STREAM_STATUS_STARVED;
       return;
@@ -674,10 +678,10 @@ void CAEStreamingChannel::Service() {
                                  nullptr, 0) >= 0) {
     if (read > 0)
       memcpy(pAudio, m_pReadBuffer, read < dwBytes ? read : dwBytes);
-    memset((char *)pAudio + read, 0, 0x60000 - read);
+    memset(static_cast<char *>(pAudio) + read, 0, 0x60000 - read);
 
     for (unsigned int i = 0; i < dwBytes / 4; i++)
-      ((DWORD *)pAudio)[i] |= 0x10001;
+      static_cast<DWORD *>(pAudio)[i] |= 0x10001;
 
     m_pDirectSoundBuffer->Unlock(pAudio, dwBytes, nullptr, 0);
   }

@@ -87,6 +87,9 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // RWMBR's mesh draw does the same. The day and night colours are already in
   // the prelit ones (UpdateAtomicPrelitColours, from nvc), where Android's
   // shader mixes the two tables
+  // #6025: the shadow map's caster pass draws the meshes alone
+  if (PortPipeDrawShadowCasters(repEntry, flags))
+    return;
   RwInt32 numMeshes = PortPipeGetNumMeshes(repEntry);
 
   // perf1 (#6005): $GTASA_PORT_INSTANCE_TEST's test of the instanced draws

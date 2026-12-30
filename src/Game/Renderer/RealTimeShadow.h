@@ -12,6 +12,10 @@ class CShadowCamera;
 class CVector;
 class CVehicle;
 
+// RealTimeShadow.cpp's (SilentPatch's fix): a ped's weapon and jetpack drawn
+// into a shadow, untextured and unlit; the shadow map's casters too (#6025)
+void RenderPedWeaponAndJetPackForShadow(CPed *pPed);
+
 class CShadowCamera {
   RwCamera *m_pShadowCamera;
   RwTexture *m_pShadowTexture;
@@ -117,8 +121,12 @@ public:
   CShadowCamera *GetShadowCamera();
 };
 
-// CRealTimeShadowManager's shadows. Real name unknown: Android has the literal
-#define MAX_NUM_REALTIME_SHADOWS 16 // real name unknown
+// CRealTimeShadowManager's shadows. Real name unknown: Android has the literal.
+// #6063: PC's 16 (the player's and 15 others'), 40 here: each has its cameras'
+// rasters (128 x 128 and 64 x 64), made at Init, and is drawn and blurred each
+// frame it's used, so the number stays fixed; a ped or vehicle past them gets
+// no real-time shadow, as in PC
+#define MAX_NUM_REALTIME_SHADOWS 40 // real name unknown
 // CShadowCamera::Create's sizes, as powers of two: a shadow's camera (128 x
 // 128) and the resample and image-processing cameras (64 x 64); and each
 // shadow's blur passes. Real names unknown: Android has the literals

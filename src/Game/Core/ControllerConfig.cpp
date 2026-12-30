@@ -4,6 +4,7 @@
 #include "../Text/Utf8.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psPadGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -11,6 +12,7 @@
 #include "Pad.h"
 
 #include "../Peds/PlayerPed.h"
+#include "PerfOverlay.h" // the performance overlay's key (#6075)
 #include "PlayerPads.h"
 #include "player.h"
 #include <stdio.h>
@@ -74,12 +76,13 @@ void CControllerConfigManager::SaveSettings(s_native FileHandle) {
          ControlNum++) {
       ControllerAction = 0;
       while (ControllerAction < NUM_OF_CONTROLLER_ACTIONS) {
-        CFileMgr::Write(FileHandle, (char *)&ControllerAction,
+        CFileMgr::Write(FileHandle, reinterpret_cast<char *>(&ControllerAction),
                         sizeof(ControllerAction));
         CFileMgr::Write(
             FileHandle,
-            (char *)&ControlsManager
-                .ConfigurationForAction[ControllerAction][ControlNum],
+            reinterpret_cast<char *>(
+                &ControlsManager
+                     .ConfigurationForAction[ControllerAction][ControlNum]),
             sizeof(CControllerConfig));
         ControllerAction++;
       }
@@ -99,7 +102,8 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
       FileIsValid = false;
     } else {
       CFileMgr::Seek(FileHandle, 0, SEEK_SET);
-      CFileMgr::Read(FileHandle, (char *)&SettingsVersionNumber,
+      CFileMgr::Read(FileHandle,
+                     reinterpret_cast<char *>(&SettingsVersionNumber),
                      sizeof(SettingsVersionNumber));
     }
   }
@@ -113,7 +117,8 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
     while (ControlNum < MAX_WAYS_OF_CONTROL) {
       ControllerAction = 0;
       while (ControllerAction < NUM_OF_CONTROLLER_ACTIONS) {
-        CFileMgr::Read(FileHandle, (char *)&CheckControllerAction,
+        CFileMgr::Read(FileHandle,
+                       reinterpret_cast<char *>(&CheckControllerAction),
                        sizeof(CheckControllerAction));
         if (CheckControllerAction != ControllerAction)
           return false;
@@ -133,8 +138,9 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
         CFileMgr::Seek(FileHandle, sizeof(ControllerAction), SEEK_CUR);
         CFileMgr::Read(
             FileHandle,
-            (char *)&ControlsManager
-                .ConfigurationForAction[ControllerAction][ControlNum],
+            reinterpret_cast<char *>(
+                &ControlsManager
+                     .ConfigurationForAction[ControllerAction][ControlNum]),
             sizeof(CControllerConfig));
       }
     }
@@ -180,10 +186,10 @@ void CControllerConfigManager::ReinitControls() {
       MousePointerStateHelper.GetMouseSetUp(), true);
 
   if (AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort) {
-    DIDEVCAPS devCaps;
-    devCaps.dwSize = sizeof(DIDEVCAPS);
-    ((IDirectInputDevice8 *)PSGLOBAL(pJoy1Device))->GetCapabilities(&devCaps);
-    ControlsManager.InitDefaultControlConfigJoyPad(devCaps.dwButtons);
+    RwUInt32 buttons;
+    RwBool gamepad;
+    psPadGetCaps(&buttons, &gamepad);
+    ControlsManager.InitDefaultControlConfigJoyPad(buttons);
   } else {
     // the pad's defaults with no pad plugged in too (#5954): PC set none, so a
     // pad plugged in later had no controls
@@ -996,7 +1002,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(
 // input, so the PlayStation 2's two-player games couldn't be played (their
 // pickup waits for a press on it, and player 2 couldn't move)
 void CControllerConfigManager::AffectPadTwoFromJoyButtons(
-    const DIJOYSTATE2 &JoyState, CControllerState &ControllerToUpdate) {
+    const CJoyState &JoyState, CControllerState &ControllerToUpdate) {
   bool PlayerDriving = false;
   CPlayerPed *pPlayerPed = FindPlayerPed(1);
   if (pPlayerPed && FindPlayerVehicle(1) &&
@@ -2445,6 +2451,26 @@ void CControllerConfigManager::DeleteMatchingActionInitiators(
                                        ControllerTypeToBeChecked);
       DeleteMatching1rst3rdPersonControls(Action, KeyToBeChecked,
                                           ControllerTypeToBeChecked);
+      // A fix of PC's own bug (#6047): PC cleared the third-person groups for
+      // the sniper's zoom too, though a third-person action (the weapon
+      // cycling, jump, sprint...) bound to the same control leaves the
+      // zoom alone, so the result hung on the order they were bound in:
+      // the mouse wheel put on the weapons and then on the zoom lost the
+      // weapons. PC's own defaults share them (the wheel on both, the pad's
+      // zoom on the jump and sprint buttons): the zoom is read only in the
+      // first-person aim (AffectControllerStateOn_ButtonDown_FirstPersonOnly),
+      // the third-person actions only out of it (..._ThirdPersonOnly). The
+      // zoom now clears only what clears it: the walk left and right
+      if (Action == PED_SNIPER_ZOOM_IN || Action == PED_SNIPER_ZOOM_OUT) {
+        if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
+                                  GO_LEFT, ControllerTypeToBeChecked))
+          ClearSettingsAssociatedWithAction(GO_LEFT, ControllerTypeToBeChecked);
+        if (KeyToBeChecked == GetControllerKeyAssociatedWithAction(
+                                  GO_RIGHT, ControllerTypeToBeChecked))
+          ClearSettingsAssociatedWithAction(GO_RIGHT,
+                                            ControllerTypeToBeChecked);
+        break;
+      }
       DeleteMatching3rdPersonControls(Action, KeyToBeChecked,
                                       ControllerTypeToBeChecked);
       DeleteMatchingVehicle_3rdPersonControls(Action, KeyToBeChecked,
@@ -3071,9 +3097,24 @@ void WriteBindingsToUserSettings() {
       Order[Way] =
           ControlsManager.ConfigurationForAction[Action][Way].m_uiSetOrder;
     }
-    UserSettingsSet("Bindings", UserSettingsActionNames[Action],
-                    FormatBindings(Initiator, Order));
+    CUserSettings::Set("Bindings", CUserSettings::ms_apActionNames[Action],
+                       CUserSettings::FormatBindings(Initiator, Order));
   }
+  // #6048: the pad's controls written are the ones set, none included
+  CUserSettings::Set("Controls", "PadBindingsSaved", "1");
+  // #6075: and the performance overlay's key, which isn't an action
+  CPerfOverlay::WriteBinding();
+}
+
+// Whether sa.ini's pad controls are the ones the menu set (#6048): every
+// sa.ini written since has PadBindingsSaved=1, and a pad control deleted there
+// stays deleted, all of them included. A file from before (no PadBindingsSaved)
+// with no Pad: entry at all was saved with no pad plugged in, or made from a
+// gta_sa.set without them, and gets the pad's defaults
+bool PadBindingsAreSaved() {
+  std::string Text;
+  return CUserSettings::Get("Controls", "PadBindingsSaved", &Text) &&
+         Text == "1";
 }
 
 // sa.ini's bindings into Config: each action whose line is there and readable
@@ -3084,14 +3125,15 @@ int ReadBindingsFromUserSettings(
   int Read = 0;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     std::string Text, Error;
-    if (!UserSettingsGet("Bindings", UserSettingsActionNames[Action], &Text))
+    if (!CUserSettings::Get("Bindings", CUserSettings::ms_apActionNames[Action],
+                            &Text))
       continue;
     Read++;
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
-    if (!ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
+    if (!CUserSettings::ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
       PortLogInfo(
           "sa.ini: [Bindings] %s=%s: %s; its default controls are used\n",
-          UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
+          CUserSettings::ms_apActionNames[Action], Text.c_str(), Error.c_str());
       continue;
     }
     for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++) {
@@ -3108,10 +3150,12 @@ int ReadBindingsFromUserSettings(
 // the controls (a first start, one made from the old files, a line taken out by
 // hand) is written whole, with the defaults in their place
 void LoadSavedControls() {
-  // The pad's defaults, the PlayStation 2's layout (#5954): kept when sa.ini
-  // has no pad control at all (saved with no pad plugged in, or made from a
-  // gta_sa.set without them), which PC's would have left with none. A pad's
-  // custom controls (any Pad: entry) are the player's and stay
+  // The pad's defaults, the PlayStation 2's layout (#5954): kept when a sa.ini
+  // from before #6048 has no pad control at all (saved with no pad plugged in,
+  // or made from a gta_sa.set without them), which PC's would have left with
+  // none. A pad's custom controls (any Pad: entry) are the player's and stay,
+  // and so does every pad control deleted in a sa.ini written since
+  // (PadBindingsAreSaved): it brought them all back at the next start (#6048)
   static CControllerConfig Defaults[NUM_OF_CONTROLLER_ACTIONS];
   if (!PSGLOBAL(pJoy1Device))
     ControlsManager.InitDefaultControlConfigJoyPad(JOYBUTTON_SIXTEEN);
@@ -3124,12 +3168,13 @@ void LoadSavedControls() {
     if (ControlsManager.ConfigurationForAction[Action][JOY_STICK]
             .m_uiActionInitiator != NO_JOYBUTTONS)
       SavedPad++;
-  if (SavedPad == 0) {
+  const bool PlayersOwn = PadBindingsAreSaved();
+  if (!PlayersOwn && SavedPad == 0) {
     for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++)
       ControlsManager.ConfigurationForAction[Action][JOY_STICK] =
           Defaults[Action];
     PortLogInfo("pads: no pad controls saved: the PlayStation 2's layout\n");
-  } else {
+  } else if (!PlayersOwn) {
     // PC's untouched defaults (every pad control as PC's InitDefaultControl-
     // ConfigJoyPad sets it, the centring of the camera unbound, as PC left it):
     // that one too, as the PlayStation 2 has it. Any other difference is the
@@ -3151,6 +3196,7 @@ void LoadSavedControls() {
   }
   // the second player's (#5954): his bindings start from PC's joypad defaults
   CPlayerPads::Load();
-  if (!UserSettingsHasMenuAndControls())
+  CPerfOverlay::LoadBinding(); // #6075: its key, F9 written when there's none
+  if (!CUserSettings::HasMenuAndControls())
     FrontEndMenuManager.SaveSettings();
 }

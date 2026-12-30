@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
@@ -113,3 +116,18 @@ public:
                                       int16 nWakeQuadrant, bool bForceCheck);
   static void CheckForSkippingCalculations();
 };
+
+// The vehicle as the boat its type says it is (#6074), for the cast after a
+// test of GetBaseVehicleType() == VEHICLE_TYPE_BOAT: a debug build tests it
+// again (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CBoat *) cast at each use)
+inline CBoat *AsBoat(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_BOAT);
+  return static_cast<CBoat *>(p);
+}
+inline const CBoat *AsBoat(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_BOAT);
+  return static_cast<const CBoat *>(p);
+}

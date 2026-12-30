@@ -189,6 +189,8 @@ private:
   static int32 LoadClumpObject(const char *pLine);
   static int32 LoadVehicleObject(const char *pLine);
   static int32 LoadPedObject(const char *pLine);
+  static bool8 IsModelIdLoadable(const char *pLine, bool8 bVehicle, bool8 bPed,
+                                 const char *pFilename); // #6064
   // libGTASA's DWARF declares this (FileLoader.h:181), after LoadPedObject as
   // Android's header has it (its :140); no libGTASA unit defines it, nor does
   // PC, whose LoadObjectTypes has no xtra section: a payment (#3499), as

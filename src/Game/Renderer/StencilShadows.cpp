@@ -1,24 +1,9 @@
 /* PC only: the stencil shadows, which Android doesn't have, so all of this is
    written from the asm, and the names are made up unless a label gave them */
 
-// the original's file defines d3d8.h's 12 IIDs at 87275c-87281c, after its
-// plain .rdata (MAX_HORIZ_MOUSE_ACCEL and handlingMgr.h's constants) and before
-// birds.cpp's, in its .rdata's run: the DirectX 9.0b SDK's d3d8.h read under
-// INITGUID gives exactly those, in that order, and as cl writes the file's
-// plain .rdata where its last member is, ahead of the game's headers. windows.h
-// comes in ahead of <initguid.h>, or its own headers' GUIDs would be made too,
-// and its MoveMemory macro would rename CMemoryMgr's (controllerconfig.h's
-// #undef). dxguid.lib has the same GUIDs, which LINK would pull and put among
-// the libraries' data sa_modern leaves out d3d8.h, which the Windows SDK
-// doesn't have: nothing here uses it, it was only read for where the original's
-// GUIDs are
-#ifndef PLATFORM_LINUX // the Linux port defines no DirectX GUIDs
-                       // (docs/linux-port.md)
-#include <windows.h>
-
-#include <initguid.h>
-#undef MoveMemory
-#endif
+// the original's file defined d3d8.h's 12 IIDs here (87275c-87281c), which
+// nothing uses and the Windows SDK doesn't have (#6143: the GUIDs the game
+// uses are win/guids.cpp's)
 #include <rpworld.h>
 #include <rwcore.h>
 
@@ -46,6 +31,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/handlingMgr.h"
 #include "../skeleton/skeleton.h"
+#include "ShadowQuality.h"
 #include "Sprite.h"
 #include "color.h"
 #include "sprite2d.h"
@@ -185,11 +171,12 @@ inline bool IsStencilShadowCasterHidden(CEntity *pEntity) {
 }
 
 // real name unknown: named from what it does (PC only): medium effects quality
-// or better and a 32-bit raster (was sub_70f9b0)
+// or better and a 32-bit raster (was sub_70f9b0). #6026: Shadow Quality's Low
+// and up (ShadowQuality.h), PC's FX Medium and up, in place of Visual FX's test
 inline bool AreStencilShadowsEnabled() {
   bool bEnabled = false;
 
-  if (g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM &&
+  if (AreStencilShadowsWanted() &&
       RwRasterGetDepth(RwCameraGetRaster(Scene.camera)) >=
           STENCIL_SHADOW_MIN_RASTER_DEPTH)
     bEnabled = true;

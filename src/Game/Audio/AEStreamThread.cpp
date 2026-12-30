@@ -13,9 +13,9 @@
 // The numbers left bare in this file (#4452): the thread's 5 ms service period
 // and its 100 ms sleep a loop
 
-CAEStreamThread::CAEStreamThread() {}
+CAEStreamThread::CAEStreamThread() : m_thread(nullptr), m_mutex(nullptr) {}
 
-CAEStreamThread::~CAEStreamThread() { DeleteCriticalSection(&m_mutex); }
+CAEStreamThread::~CAEStreamThread() { psMutexDestroy(m_mutex); }
 
 // unlike Android's, it doesn't test for the streaming channel, and it starts
 // the thread suspended
@@ -31,10 +31,10 @@ bool CAEStreamThread::Initialise(CAEStreamingChannel *pStreamingChannel) {
   m_activeTrackID = pStreamingChannel->GetActiveTrackID();
   m_trackLengthMs = pStreamingChannel->GetLength();
 
-  m_thread =
-      CreateThread(nullptr, 0, MainLoop, this, CREATE_SUSPENDED, &m_threadID);
-  SetThreadPriority(m_thread, THREAD_PRIORITY_NORMAL);
-  InitializeCriticalSection(&m_mutex);
+  // PC set the thread's priority to THREAD_PRIORITY_NORMAL, the one it starts
+  // with
+  m_thread = psThreadCreate(MainLoop, this, TRUE);
+  m_mutex = psMutexCreate();
 
   m_pStreamingChannel = pStreamingChannel;
 
@@ -46,7 +46,7 @@ bool CAEStreamThread::Initialise(CAEStreamingChannel *pStreamingChannel) {
 
 void CAEStreamThread::Start() {
   m_bActive = true;
-  ResumeThread(m_thread);
+  psThreadResume(m_thread);
 }
 
 // unlike Android's, it doesn't close the thread
@@ -67,17 +67,19 @@ void CAEStreamThread::Stop() {
   m_bInitialised = false;
 }
 
-void CAEStreamThread::Pause() { SuspendThread(m_thread); }
+void CAEStreamThread::Pause() { psThreadSuspend(m_thread); }
 
-void CAEStreamThread::Resume() { ResumeThread(m_thread); }
+void CAEStreamThread::Resume() { psThreadResume(m_thread); }
 
-void CAEStreamThread::WaitForExit() { WaitForSingleObject(m_thread, INFINITE); }
+void CAEStreamThread::WaitForExit() {
+  psThreadWait(m_thread, PS_THREAD_WAIT_FOREVER);
+}
 
 // Android's Check is inlined here without its mutex, and the foreground flags
 // it declares are used: the stream pauses while the game is in the background,
 // and plays again when it comes back
-DWORD WINAPI CAEStreamThread::MainLoop(void *pData) {
-  CAEStreamThread *_this = (CAEStreamThread *)pData;
+uint32 CAEStreamThread::MainLoop(void *pData) {
+  CAEStreamThread *_this = static_cast<CAEStreamThread *>(pData);
   UInt32 lastTime, now;
 
   bool wasForeground = true, Foreground, wasPlaying = false;
@@ -95,7 +97,7 @@ DWORD WINAPI CAEStreamThread::MainLoop(void *pData) {
       now = (UInt32)CAEAudioUtility::GetCurrentTimeInMilliseconds();
 
       if (now - lastTime < 5)
-        Sleep(5 - (now - lastTime));
+        psSleep(5 - (now - lastTime));
     } else if (wasForeground) {
       if (_this->m_pStreamingChannel->IsBufferPlaying()) {
         _this->m_pStreamingChannel->Pause();
@@ -105,7 +107,7 @@ DWORD WINAPI CAEStreamThread::MainLoop(void *pData) {
     }
 
     wasForeground = Foreground;
-    Sleep(100);
+    psSleep(100);
   }
 
   return 0;
@@ -115,7 +117,7 @@ DWORD WINAPI CAEStreamThread::MainLoop(void *pData) {
 void CAEStreamThread::PlayTrack(unsigned int TrackID, int NextTrackID,
                                 unsigned int StartOffsetMs, char TrackFlags,
                                 bool bUserTrack, bool bUserNextTrack) {
-  EnterCriticalSection(&m_mutex);
+  psMutexLock(m_mutex);
 
   if (m_pStreamingChannel->GetPlayTime() == STREAM_STATUS_READY)
     m_pStreamingChannel->Stop();
@@ -129,7 +131,7 @@ void CAEStreamThread::PlayTrack(unsigned int TrackID, int NextTrackID,
 
   m_bNeedService = true;
 
-  LeaveCriticalSection(&m_mutex);
+  psMutexUnlock(m_mutex);
 }
 
 // unlike Android's, it decodes Ogg Vorbis or a user track, only holds the mutex
@@ -158,7 +160,7 @@ void CAEStreamThread::Service() {
     return;
   }
 
-  EnterCriticalSection(&m_mutex);
+  psMutexLock(m_mutex);
 
   TrackID = m_trackID;
   NextTrackID = m_nextTrackID;
@@ -243,7 +245,7 @@ void CAEStreamThread::Service() {
     }
   }
 
-  LeaveCriticalSection(&m_mutex);
+  psMutexUnlock(m_mutex);
 }
 
 // unlike Android's, it doesn't test for the streaming channel

@@ -66,6 +66,7 @@ struct EntityInfo {
 #include <string.h>
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second
 // pass's depth test (D3DRS_ZFUNC)
+#include "../RwStuff/RenderState.h"
 #include <d3d9.h>
 #include <stdlib.h>
 
@@ -165,26 +166,26 @@ void CRenderer::Shutdown() {}
 // PC_PlantsMgr.h's PLANTMGR_LOCTRI_RANGE (100 m, where they're made) less
 // LOD_FADE_LENGTH and a margin for the triangle's size
 #define PROC_OBJECT_FADE_DIST 70.0f
-static int32 ChosenDrawToFog = -1;
+int32 CRenderer::ms_nChosenDrawToFog = -1;
 
 bool CRenderer::GetDrawToFog() {
-  if (ChosenDrawToFog < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+  if (ms_nChosenDrawToFog < 0) {
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
-    ChosenDrawToFog =
-        UserSettingsGetNamed("DrawDistanceToFog", value, sizeof(value))
+    ms_nChosenDrawToFog =
+        CUserSettings::GetNamed("DrawDistanceToFog", value, sizeof(value))
             ? atoi(value)
-            : 1;
+            : 0; // #6026: the Medium preset's, PC's (1 before)
   }
-  return ChosenDrawToFog != 0;
+  return ms_nChosenDrawToFog != 0;
 }
 
 // new (#5783): Display > Graphics' Draw Into Fog row, and its Restore Defaults
 // (on); kept in sa.ini
 void CRenderer::SetDrawToFog(bool on) {
-  ChosenDrawToFog = on ? 1 : 0;
-  UserSettingsSetNamed("DrawDistanceToFog", on ? "1" : "0");
+  ms_nChosenDrawToFog = on ? 1 : 0;
+  CUserSettings::SetNamed("DrawDistanceToFog", on ? "1" : "0");
 }
 
 // New (#5777): the map's lights had ranges of their own that the Draw Distance
@@ -331,18 +332,18 @@ float CRenderer::GetMapEntityDrawDistance(CEntity *pEntity,
 // FOG_DRAW_PIXELS_MEASURED
 #define FOG_DRAW_PIXELS_DEFAULT 3
 #define FOG_DRAW_PIXELS_MAX 16
-static int32 ChosenFogFadeInMs = -1;
-static int32 ChosenFogFadePercent = -1;
-static int32 ChosenFogDrawPixels = -1;
+int32 CRenderer::ms_nChosenFogFadeInMs = -1;
+int32 CRenderer::ms_nChosenFogFadePercent = -1;
+int32 CRenderer::ms_nChosenFogDrawPixels = -1;
 
-// a NUMBER setting of UserSettings.cpp's NamedKeys, read once (it checks the
-// range and says on stderr when it can't take one)
-static int32 GetFogSetting(int32 &chosen, const char *name, int32 byDefault,
-                           int32 highest) {
+// a NUMBER setting of UserSettings.cpp's ms_aNamedKeys, read once (it checks
+// the range and says on stderr when it can't take one)
+int32 CRenderer::GetFogSetting(int32 &chosen, const char *name, int32 byDefault,
+                               int32 highest) {
   if (chosen < 0) {
     char value[16];
-    chosen = UserSettingsGetNamed(name, value, sizeof(value)) ? atoi(value)
-                                                              : byDefault;
+    chosen = CUserSettings::GetNamed(name, value, sizeof(value)) ? atoi(value)
+                                                                 : byDefault;
     chosen = CMaths::Min(CMaths::Max(chosen, (int32)0), highest);
   }
   return chosen;
@@ -401,7 +402,7 @@ float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist) {
   if (ms_fFogDrawDist <= 0.0f)
     return fadeDist;
   float percent =
-      (float)GetFogSetting(ChosenFogFadePercent, "FogFadePercent",
+      (float)GetFogSetting(ms_nChosenFogFadePercent, "FogFadePercent",
                            FOG_FADE_PERCENT_DEFAULT, FOG_FADE_PERCENT_MAX);
   return CMaths::Max(fadeDist, lodDist * percent / 100.0f);
 }
@@ -431,7 +432,7 @@ float CRenderer::GetMapEntityFadeLength(float lodDist, float fadeDist) {
 // not drawn for at most this long, a fade goes on where it was (an entity right
 // at its range's edge, drawn one frame and not the next, doesn't start again)
 #define FOG_FADE_IN_GAP_MS 100
-struct EntityFadeIn {
+struct CRenderer::EntityFadeIn {
   uint32 drawnFrame; // CTimer::m_FrameCounter when last drawn: alpha is that
                      // frame's
   uint32 drawnTime;  // the game clock then
@@ -440,68 +441,69 @@ struct EntityFadeIn {
   uint32 startTime;  // the game clock when the fade began
   uint8 reference;   // the pool slot's reference count when this was set
   uint8 alpha;
-  bool8 bDrawn, bOut, bFading;
+  bool bDrawn, bOut, bFading;
 };
-static EntityFadeIn *gaBuildingFadeIns;
-static EntityFadeIn *gaObjectFadeIns;
-static EntityFadeIn *gaDummyFadeIns; // #5794: the map's dummies are drawn too,
-                                     // and swap with objects
-static uint32 gnFadeInCutFrame; // the last cut's frame (CTimer::m_FrameCounter)
-static uint32 gnFadeInCutTime;  // and the game clock then
+CRenderer::EntityFadeIn *CRenderer::ms_pBuildingFadeIns;
+CRenderer::EntityFadeIn *CRenderer::ms_pObjectFadeIns;
+// #5794: the map's dummies are drawn too, and swap with objects
+CRenderer::EntityFadeIn *CRenderer::ms_pDummyFadeIns;
+// the last cut's frame (CTimer::m_FrameCounter), and the game clock then
+uint32 CRenderer::ms_nFadeInCutFrame;
+uint32 CRenderer::ms_nFadeInCutTime;
 
 // a cut this frame (SetupDrawDistances, before the scans)?
-static void CheckFadeInCut() {
+void CRenderer::CheckFadeInCut() {
   static CVector lastPosition;
   static bool bHasLast;
   if (!bHasLast || (TheCamera.GetPosition() - lastPosition).MagnitudeSqr() >
                        FOG_FADE_IN_CUT_DIST * FOG_FADE_IN_CUT_DIST) {
-    gnFadeInCutFrame = CTimer::m_FrameCounter;
-    gnFadeInCutTime = CTimer::GetTimeInMilliseconds();
+    ms_nFadeInCutFrame = CTimer::m_FrameCounter;
+    ms_nFadeInCutTime = CTimer::GetTimeInMilliseconds();
   }
   lastPosition = TheCamera.GetPosition();
   bHasLast = true;
 }
 
-static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
-  if (GetFogSetting(ChosenFogFadeInMs, "FogFadeInMs", FOG_FADE_IN_MS_DEFAULT,
-                    FOG_FADE_IN_MS_MAX) == 0)
+CRenderer::EntityFadeIn *CRenderer::FindEntityFadeIn(CEntity *pEntity) {
+  if (GetFogSetting(ms_nChosenFogFadeInMs, "FogFadeInMs",
+                    FOG_FADE_IN_MS_DEFAULT, FOG_FADE_IN_MS_MAX) == 0)
     return nullptr;
   EntityFadeIn *pFadeIn;
   int32 index, reference;
   if (pEntity->GetIsTypeBuilding()) {
     CBuildingPool &pool = CPools::GetBuildingPool();
-    if (!pool.IsValidPtr((CBuilding *)pEntity))
+    if (!pool.IsValidPtr(AsBuilding(pEntity)))
       return nullptr;
-    if (gaBuildingFadeIns == nullptr)
-      gaBuildingFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CBuilding *)pEntity);
+    if (ms_pBuildingFadeIns == nullptr)
+      ms_pBuildingFadeIns = new EntityFadeIn[pool.GetSize()]();
+    index = pool.GetJustIndex(AsBuilding(pEntity));
     reference = pool.GetReference(index);
-    pFadeIn = &gaBuildingFadeIns[index];
+    pFadeIn = &ms_pBuildingFadeIns[index];
   } else if (pEntity->GetIsTypeObject()) {
     CObjectPool &pool = CPools::GetObjectPool();
-    if (!pool.IsValidPtr((CObject *)pEntity))
+    if (!pool.IsValidPtr(AsObject(pEntity)))
       return nullptr;
-    if (gaObjectFadeIns == nullptr)
-      gaObjectFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CObject *)pEntity);
+    if (ms_pObjectFadeIns == nullptr)
+      ms_pObjectFadeIns = new EntityFadeIn[pool.GetSize()]();
+    index = pool.GetJustIndex(AsObject(pEntity));
     reference = pool.GetReference(index);
-    pFadeIn = &gaObjectFadeIns[index];
+    pFadeIn = &ms_pObjectFadeIns[index];
   } else if (pEntity->GetIsTypeDummy()) {
     CDummyPool &pool = CPools::GetDummyPool();
-    if (!pool.IsValidPtr((CDummy *)pEntity))
+    if (!pool.IsValidPtr(static_cast<CDummy *>(pEntity)))
       return nullptr;
-    if (gaDummyFadeIns == nullptr)
-      gaDummyFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CDummy *)pEntity);
+    if (ms_pDummyFadeIns == nullptr)
+      ms_pDummyFadeIns = new EntityFadeIn[pool.GetSize()]();
+    index = pool.GetJustIndex(static_cast<CDummy *>(pEntity));
     reference = pool.GetReference(index);
-    pFadeIn = &gaDummyFadeIns[index];
+    pFadeIn = &ms_pDummyFadeIns[index];
   } else
     return nullptr;
   if (pFadeIn->reference != reference) {
     memset(pFadeIn, 0, sizeof(*pFadeIn));
     pFadeIn->reference = (uint8)reference;
     // a new entity, not just after a cut: as one not loaded
-    int32 sinceCut = CTimer::GetTimeSince(gnFadeInCutTime);
+    int32 sinceCut = CTimer::GetTimeSince(ms_nFadeInCutTime);
     if (sinceCut < 0 || sinceCut > FOG_FADE_IN_RECENT_MS) {
       pFadeIn->outTime = CTimer::GetTimeInMilliseconds();
       pFadeIn->outFrame = CTimer::m_FrameCounter;
@@ -566,14 +568,14 @@ int32 CRenderer::UpdateEntityFadeIn(CEntity *pEntity) {
       sinceOut >= 0 && sinceOut <= FOG_FADE_IN_RECENT_MS &&
       (!pFadeIn->bDrawn ||
        CTimer::GetTimeDifference(pFadeIn->outTime, pFadeIn->drawnTime) >= 0) &&
-      (int32)(pFadeIn->outFrame - gnFadeInCutFrame) >= 0;
+      (int32)(pFadeIn->outFrame - ms_nFadeInCutFrame) >= 0;
   if (!bDrawnJustNow) {
     pFadeIn->bFading = bOutJustNow;
     pFadeIn->startTime = now;
   }
   int32 alpha = MI_ALPHA_OPAQUE;
   if (pFadeIn->bFading) {
-    int32 length = GetFogSetting(ChosenFogFadeInMs, "FogFadeInMs",
+    int32 length = GetFogSetting(ms_nChosenFogFadeInMs, "FogFadeInMs",
                                  FOG_FADE_IN_MS_DEFAULT, FOG_FADE_IN_MS_MAX);
     int32 since = CTimer::GetTimeSince(pFadeIn->startTime);
     if (since < 0 || since >= length)
@@ -610,7 +612,7 @@ void CRenderer::SetupDrawDistances() {
   ms_fFogDrawDist = GetDrawToFog() ? ms_fFarClipPlane : 0.0f;
   CheckFadeInCut();
   ms_fFogDrawPixels =
-      (float)GetFogSetting(ChosenFogDrawPixels, "FogDrawPixels",
+      (float)GetFogSetting(ms_nChosenFogDrawPixels, "FogDrawPixels",
                            FOG_DRAW_PIXELS_DEFAULT, FOG_DRAW_PIXELS_MAX);
   // pixels on screen per metre of radius at a metre away: half the screen's
   // height over tan(half the vertical FOV; CDraw's is the horizontal one at
@@ -691,7 +693,8 @@ void CRenderer::ConstructRenderList() {
 
   ms_vecCameraPosition = TheCamera.GetPosition();
   ms_fCameraHeading = TheCamera.GetHeading();
-  ms_fFarClipPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  ms_fFarClipPlane =
+      RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
 
   SetupDrawDistances();
   ms_fFarthestDrawn = 0.0f; // #5781
@@ -731,8 +734,8 @@ void CRenderer::PreRender() {
        pLink != CVisibilityPlugins::GetAlphaList().GetLast();
        pLink = pLink->GetNext()) {
     if (pLink->item.RenderFn == CVisibilityPlugins::RenderEntity) {
-      ((CEntity *)pLink->item.pObj)->m_nFlags.bOffscreen = false;
-      ((CEntity *)pLink->item.pObj)->PreRender();
+      static_cast<CEntity *>(pLink->item.pObj)->m_nFlags.bOffscreen = false;
+      static_cast<CEntity *>(pLink->item.pObj)->PreRender();
     }
   }
 
@@ -741,8 +744,8 @@ void CRenderer::PreRender() {
        pLink != CVisibilityPlugins::GetAlphaUnderwaterList().GetLast();
        pLink = pLink->GetNext()) {
     if (pLink->item.RenderFn == CVisibilityPlugins::RenderEntity) {
-      ((CEntity *)pLink->item.pObj)->m_nFlags.bOffscreen = false;
-      ((CEntity *)pLink->item.pObj)->PreRender();
+      static_cast<CEntity *>(pLink->item.pObj)->m_nFlags.bOffscreen = false;
+      static_cast<CEntity *>(pLink->item.pObj)->PreRender();
     }
   }
 
@@ -751,9 +754,9 @@ void CRenderer::PreRender() {
 }
 
 void CRenderer::RenderRoads() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   DeActivateDirectional();
   SetAmbientColours();
@@ -761,16 +764,17 @@ void CRenderer::RenderRoads() {
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
     CEntity *pEntity = ms_aVisibleEntityPtrs[i];
     if (pEntity->GetIsTypeBuilding() &&
-        ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
+        static_cast<CAtomicModelInfo *>(
+            CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
             ->GetWetRoadReflection())
       RenderOneRoad(pEntity);
   }
 }
 
 void CRenderer::RenderFadingInEntities() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   DeActivateDirectional();
   SetAmbientColours();
@@ -829,25 +833,25 @@ void CRenderer::RenderFadingInUnderwaterEntities() {
 #define ALPHA_EDGES_NEAR_DIST                                                  \
   40.0f // metres from the camera to an entity's bounding sphere, on the main
         // map
-static int32 ChosenFixAlphaEdges = -1;
+int32 CRenderer::ms_nChosenFixAlphaEdges = -1;
 
-static bool GetFixAlphaEdges() {
-  if (ChosenFixAlphaEdges < 0) {
+bool CRenderer::GetFixAlphaEdges() {
+  if (ms_nChosenFixAlphaEdges < 0) {
     char value[16];
-    ChosenFixAlphaEdges =
-        UserSettingsGetNamed("FixAlphaEdges", value, sizeof(value))
+    ms_nChosenFixAlphaEdges =
+        CUserSettings::GetNamed("FixAlphaEdges", value, sizeof(value))
             ? atoi(value)
             : 1;
   }
-  return ChosenFixAlphaEdges != 0;
+  return ms_nChosenFixAlphaEdges != 0;
 }
 
 // a material that can draw a texel with alpha under 255: its colour's alpha, or
 // a texture whose raster has alpha (the D3D9 driver's raster takes the TXD's
 // format: 1555 for DXT1 with alpha, 4444 for DXT3, 8888; the ports' an 8888
 // one)
-static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
-                                            void *pData) {
+RpMaterial *CRenderer::HasTranslucentMaterialCB(RpMaterial *pMaterial,
+                                                void *pData) {
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   RwInt32 format = 0;
   if (pTexture && RwTextureGetRaster(pTexture))
@@ -857,7 +861,7 @@ static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
   if (RpMaterialGetColor(pMaterial)->alpha != 255 ||
       format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
       format == rwRASTERFORMAT8888) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
@@ -868,8 +872,8 @@ static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
 // jellyfish, a road sign with its text, an object drawn only for its pre-render
 // or a car's part, which draw more than the atomic), that writes its depth and
 // has a translucent material; on the main map's reference, only near the camera
-static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
-                                float dist) {
+bool CRenderer::DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
+                                    float dist) {
   // a mirror's frame is the reflection, drawn before the scene
   // (CMirrors::RenderMirrorBuffer): its reflective floor or wall is a
   // translucent material that lets it show, drawn with its depth before what's
@@ -892,29 +896,31 @@ static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
       CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDontWriteZBuffer())
     return false;
   if (pEntity->GetIsTypeObject()) {
-    CObject *pObject = (CObject *)pEntity;
+    CObject *pObject = AsObject(pEntity);
     if (pObject->m_nObjectFlags.bDoPreRenderButDontRender ||
         pObject->m_nParentModelIndex != -1)
       return false;
   }
 
   bool hasTranslucent = false;
-  RpGeometryForAllMaterials(RpAtomicGetGeometry((RpAtomic *)pRwObject),
-                            HasTranslucentMaterialCB, &hasTranslucent);
+  RpGeometryForAllMaterials(
+      RpAtomicGetGeometry(reinterpret_cast<RpAtomic *>(pRwObject)),
+      HasTranslucentMaterialCB, &hasTranslucent);
   return hasTranslucent;
 }
 
-struct AlphaEdgesEntry {
+struct CRenderer::AlphaEdgesEntry {
   CEntity *pEntity;
   float dist;
   RwUInt32 alphaRef; // PC's reference when the loop drew it
 };
-static AlphaEdgesEntry AlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
-static int32 NumAlphaEdges;
+CRenderer::AlphaEdgesEntry
+    CRenderer::ms_aAlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
+int32 CRenderer::ms_nNumAlphaEdges;
 
-static int AlphaEdgesFarthestFirst(const void *a, const void *b) {
-  float distA = ((const AlphaEdgesEntry *)a)->dist;
-  float distB = ((const AlphaEdgesEntry *)b)->dist;
+int CRenderer::AlphaEdgesFarthestFirst(const void *a, const void *b) {
+  float distA = static_cast<const AlphaEdgesEntry *>(a)->dist;
+  float distB = static_cast<const AlphaEdgesEntry *>(b)->dist;
   return distA > distB ? -1 : (distA < distB ? 1 : 0);
 }
 
@@ -925,28 +931,28 @@ static int AlphaEdgesFarthestFirst(const void *a, const void *b) {
 // any other
 bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef,
                                         float dist) {
-  if (NumAlphaEdges >= MAX_VISIBLE_ENTITY_PTRS ||
+  if (ms_nNumAlphaEdges >= MAX_VISIBLE_ENTITY_PTRS ||
       !DrawsAlphaEdgesLast(pEntity, alphaRef, dist))
     return false;
 
-  AlphaEdgesList[NumAlphaEdges].pEntity = pEntity;
-  AlphaEdgesList[NumAlphaEdges].dist = dist;
-  AlphaEdgesList[NumAlphaEdges].alphaRef = alphaRef;
-  NumAlphaEdges++;
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)ALPHA_EDGES_OPAQUE_REF);
+  ms_aAlphaEdgesList[ms_nNumAlphaEdges].pEntity = pEntity;
+  ms_aAlphaEdgesList[ms_nNumAlphaEdges].dist = dist;
+  ms_aAlphaEdgesList[ms_nNumAlphaEdges].alphaRef = alphaRef;
+  ms_nNumAlphaEdges++;
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                        ALPHA_EDGES_OPAQUE_REF);
   RenderOneNonRoad(pEntity);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)alphaRef);
+                   reinterpret_cast<void *>((uintptr_t)alphaRef));
   return true;
 }
 
 // the second pass, for one entity: RenderOneNonRoad's lighting and culling
 // round CEntity::Render's atomic alone
-static void RenderAlphaEdgesEntity(CEntity *pEntity) {
+void CRenderer::RenderAlphaEdgesEntity(CEntity *pEntity) {
   bool resetColours = pEntity->SetupLighting();
   if (!pEntity->m_nFlags.bBackfaceCulled)
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   pEntity->m_nFlags.bImBeingRendered = true;
   if (CPostEffects::IsVisionFXActive()) {
@@ -955,15 +961,15 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity) {
     if (CPostEffects::m_bInfraredVision)
       CPostEffects::InfraredVisionSetLightsForDefaultObjects();
     CPostEffects::FilterFX_StoreAndSetDayNightBalance();
-    RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    RpAtomicRender(pEntity->GetRwAtomic());
     CPostEffects::FilterFX_RestoreDayNightBalance();
   } else {
-    RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    RpAtomicRender(pEntity->GetRwAtomic());
   }
   pEntity->m_nFlags.bImBeingRendered = false;
 
   if (!pEntity->m_nFlags.bBackfaceCulled)
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   pEntity->RemoveLighting(resetColours);
 }
 
@@ -976,7 +982,7 @@ PortRenderSetSelected(); // port/windows/renderer/render_sets.cpp
 // Antialiasing setting's 2 and up), on the ports' renderers (RWMBR's Vulkan,
 // OpenGL and Metal, which take NVIDIA's D3D9 switch for it through
 // render_null.cpp's RwD3D9SetRenderState). PC's D3D9 driver has no standard one
-static bool AlphaEdgesCoverage() {
+bool CRenderer::AlphaEdgesCoverage() {
 #if defined(GTASA_RENDER_SETS)
   if (strcmp(PortRenderSetSelected(), "d3d9") == 0)
     return false;
@@ -1006,10 +1012,10 @@ static bool AlphaEdgesCoverage() {
 // renderers take too), so a texel already drawn at that depth, by the first
 // pass or the half before, isn't blended again
 void CRenderer::RenderAlphaEdges() {
-  if (NumAlphaEdges == 0)
+  if (ms_nNumAlphaEdges == 0)
     return;
 
-  qsort(AlphaEdgesList, NumAlphaEdges, sizeof(AlphaEdgesList[0]),
+  qsort(ms_aAlphaEdgesList, ms_nNumAlphaEdges, sizeof(ms_aAlphaEdgesList[0]),
         AlphaEdgesFarthestFirst);
 
   RwUInt32 savedAlphaRef = 0; // the driver writes a RwUInt32
@@ -1023,43 +1029,47 @@ void CRenderer::RenderAlphaEdges() {
              destBlend = rwBLENDINVSRCALPHA; // the driver writes RwUInt32s
     RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
     RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
-    for (int32 i = 0; i < NumAlphaEdges; i++) {
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                       (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
-      RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
+    for (int32 i = 0; i < ms_nNumAlphaEdges; i++) {
+      RwRenderStateSet(
+          rwRENDERSTATEALPHATESTFUNCTIONREF,
+          reinterpret_cast<void *>((uintptr_t)ms_aAlphaEdgesList[i].alphaRef));
+      RenderAlphaEdgesEntity(ms_aAlphaEdgesList[i].pEntity);
     }
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(uintptr_t)srcBlend);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(uintptr_t)destBlend);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND,
+                     reinterpret_cast<void *>((uintptr_t)srcBlend));
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND,
+                     reinterpret_cast<void *>((uintptr_t)destBlend));
     RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, 0);
     RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)savedAlphaRef);
-    NumAlphaEdges = 0;
+                     reinterpret_cast<void *>((uintptr_t)savedAlphaRef));
+    ms_nNumAlphaEdges = 0;
     return;
   }
-  for (int32 i = 0; i < NumAlphaEdges; i++) {
-    RwUInt32 alphaRef = AlphaEdgesList[i].alphaRef > ALPHA_EDGES_DEPTH_REF
-                            ? AlphaEdgesList[i].alphaRef
+  for (int32 i = 0; i < ms_nNumAlphaEdges; i++) {
+    RwUInt32 alphaRef = ms_aAlphaEdgesList[i].alphaRef > ALPHA_EDGES_DEPTH_REF
+                            ? ms_aAlphaEdgesList[i].alphaRef
                             : ALPHA_EDGES_DEPTH_REF;
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)alphaRef);
-    RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+                     reinterpret_cast<void *>((uintptr_t)alphaRef));
+    RenderAlphaEdgesEntity(ms_aAlphaEdgesList[i].pEntity);
   }
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  for (int32 i = 0; i < NumAlphaEdges; i++) {
-    if (AlphaEdgesList[i].alphaRef >= ALPHA_EDGES_DEPTH_REF)
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  for (int32 i = 0; i < ms_nNumAlphaEdges; i++) {
+    if (ms_aAlphaEdgesList[i].alphaRef >= ALPHA_EDGES_DEPTH_REF)
       continue;
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
-    RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
+    RwRenderStateSet(
+        rwRENDERSTATEALPHATESTFUNCTIONREF,
+        reinterpret_cast<void *>((uintptr_t)ms_aAlphaEdgesList[i].alphaRef));
+    RenderAlphaEdgesEntity(ms_aAlphaEdgesList[i].pEntity);
   }
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)savedAlphaRef);
-  NumAlphaEdges = 0;
+                   reinterpret_cast<void *>((uintptr_t)savedAlphaRef));
+  ms_nNumAlphaEdges = 0;
 }
 
 // #5988: PS2 Visuals' alpha test, the PS2's. Its RenderWare driver sets the
@@ -1077,19 +1087,21 @@ void CRenderer::RenderAlphaEdges() {
 // strictly less, so a texel the first pass drew isn't blended again (as
 // RenderAlphaEdges' passes). Real names unknown: new
 #define PS2_ALPHA_DEPTH_REF 127 // GREATER than 127: the GS's GEQUAL 0x40
-static bool bDrawingPS2AlphaTest;
-static RwUInt32 PS2AlphaFaintRef; // PC's reference, for the fainter texels
+bool CRenderer::ms_bDrawingPS2AlphaTest;
+// PC's reference, for the fainter texels
+RwUInt32 CRenderer::ms_nPS2AlphaFaintRef;
 
-static bool AtomicHasTranslucentMaterial(RpAtomic *pAtomic) {
+bool CRenderer::AtomicHasTranslucentMaterial(RpAtomic *pAtomic) {
   bool hasTranslucent = false;
   RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic),
                             HasTranslucentMaterialCB, &hasTranslucent);
   return hasTranslucent;
 }
 
-static RpAtomic *ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *CRenderer::ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic,
+                                                   void *pData) {
   if (AtomicHasTranslucentMaterial(pAtomic)) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pAtomic;
@@ -1100,7 +1112,7 @@ static RpAtomic *ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic, void *pData) {
 // objects are) that writes its depth and has a translucent material. Not a
 // tag, a road sign with its text or a jellyfish, which set their own alpha
 // test, nor while a mirror is drawn (DrawsAlphaEdgesLast's reason)
-static bool DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
+bool CRenderer::DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
   if (!GetPS2Visuals() || alphaRef >= PS2_ALPHA_DEPTH_REF ||
       CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE)
     return false;
@@ -1116,10 +1128,11 @@ static bool DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
     return false;
 
   if (RwObjectGetType(pRwObject) == rpATOMIC)
-    return AtomicHasTranslucentMaterial((RpAtomic *)pRwObject);
+    return AtomicHasTranslucentMaterial(
+        reinterpret_cast<RpAtomic *>(pRwObject));
   bool hasTranslucent = false;
-  RpClumpForAllAtomics((RpClump *)pRwObject, ClumpHasTranslucentMaterialCB,
-                       &hasTranslucent);
+  RpClumpForAllAtomics(reinterpret_cast<RpClump *>(pRwObject),
+                       ClumpHasTranslucentMaterialCB, &hasTranslucent);
   return hasTranslucent;
 }
 
@@ -1130,18 +1143,17 @@ bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
   if (!DrawsPS2AlphaTest(pEntity, alphaRef))
     return false;
 
-  bDrawingPS2AlphaTest = true;
-  PS2AlphaFaintRef = alphaRef;
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)PS2_ALPHA_DEPTH_REF);
+  ms_bDrawingPS2AlphaTest = true;
+  ms_nPS2AlphaFaintRef = alphaRef;
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, PS2_ALPHA_DEPTH_REF);
   RenderOneNonRoad(pEntity);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)alphaRef);
-  bDrawingPS2AlphaTest = false;
+                   reinterpret_cast<void *>((uintptr_t)alphaRef));
+  ms_bDrawingPS2AlphaTest = false;
   return true;
 }
 
-bool CRenderer::IsDrawingPS2AlphaTest() { return bDrawingPS2AlphaTest; }
+bool CRenderer::IsDrawingPS2AlphaTest() { return ms_bDrawingPS2AlphaTest; }
 
 // perf1, not PC's: the renderers' word on a raster's texels (RWMBR's
 // bawines2.cpp: every texel uploaded has alpha 128 or more; D3D9's: FALSE, it
@@ -1150,11 +1162,12 @@ bool CRenderer::IsDrawingPS2AlphaTest() { return bDrawingPS2AlphaTest; }
 extern "C" RwBool PortRasterAlphaOpaque(RwRaster *raster);
 extern "C" void PortSetFaintAlphaPass(RwBool on);
 
-static RpMaterial *MaterialCanBeFaintCB(RpMaterial *pMaterial, void *pData) {
+RpMaterial *CRenderer::MaterialCanBeFaintCB(RpMaterial *pMaterial,
+                                            void *pData) {
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   if (RpMaterialGetColor(pMaterial)->alpha != 255 ||
       (pTexture && !PortRasterAlphaOpaque(RwTextureGetRaster(pTexture)))) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
@@ -1170,7 +1183,7 @@ static RpMaterial *MaterialCanBeFaintCB(RpMaterial *pMaterial, void *pData) {
 // more stays there. With a prelit alpha under 255 anywhere, any mesh can be
 // faint; else only a material with a colour alpha under 255 or a texture with a
 // texel under 128 at some level (or one the renderer can't vouch for)
-static bool GeometryPrelitOpaque(RpGeometry *pGeometry) {
+bool CRenderer::GeometryPrelitOpaque(RpGeometry *pGeometry) {
   if (!(RpGeometryGetFlags(pGeometry) & rpGEOMETRYPRELIT))
     return true;
   const RwRGBA *pColours = RpGeometryGetPreLightColors(pGeometry);
@@ -1187,10 +1200,10 @@ static bool GeometryPrelitOpaque(RpGeometry *pGeometry) {
 // depth, then (with a translucent material) the fainter ones down to faintRef
 // without it, with the depth test strictly less, so a texel the first draw left
 // isn't blended again
-static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
-                                       RwUInt32 faintRef) {
+void CRenderer::RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
+                                           RwUInt32 faintRef) {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)depthRef);
+                   reinterpret_cast<void *>((uintptr_t)depthRef));
   RpAtomicRender(pAtomic);
   if (!AtomicHasTranslucentMaterial(pAtomic))
     return;
@@ -1212,25 +1225,26 @@ static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
     skipOpaqueMeshes = true;
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)faintRef);
+                   reinterpret_cast<void *>((uintptr_t)faintRef));
   if (skipOpaqueMeshes)
     PortSetFaintAlphaPass(TRUE);
   RpAtomicRender(pAtomic);
   if (skipOpaqueMeshes)
     PortSetFaintAlphaPass(FALSE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)depthRef);
+                   reinterpret_cast<void *>((uintptr_t)depthRef));
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 }
 
 // one atomic with the PS2's alpha test, one after the other, so in a clump an
 // atomic's faint texels are drawn before the next atomic, as on the PS2
 void CRenderer::RenderAtomicPS2Alpha(RpAtomic *pAtomic) {
-  RenderAtomicTwoAlphaPasses(pAtomic, PS2_ALPHA_DEPTH_REF, PS2AlphaFaintRef);
+  RenderAtomicTwoAlphaPasses(pAtomic, PS2_ALPHA_DEPTH_REF,
+                             ms_nPS2AlphaFaintRef);
 }
 
 // #5988: a building's, dummy's or object's clump (CEntity::Render):
@@ -1259,12 +1273,12 @@ struct ClumpPassInfo {
   RwUInt32 alphaRef;
 };
 
-static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
-  ClumpPassInfo *pPass = (ClumpPassInfo *)pData;
+RpAtomic *CRenderer::RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
+  ClumpPassInfo *pPass = static_cast<ClumpPassInfo *>(pData);
   if ((RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) &&
       AtomicHasTranslucentMaterial(pAtomic) == pPass->translucent) {
     RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
-    if (bDrawingPS2AlphaTest)
+    if (ms_bDrawingPS2AlphaTest)
       CRenderer::RenderAtomicPS2Alpha(pAtomic);
     else if (pPass->faintTexels)
       RenderAtomicTwoAlphaPasses(pAtomic, pPass->alphaRef, CLUMP_FAINT_REF);
@@ -1325,7 +1339,7 @@ extern "C" void PortInstancesClear(void);
 #define INSTANCE_MIN_COPIES 2    // a group of fewer is drawn as it was
 #define INSTANCE_MAX_COPIES 1024 // a set's most (RWMBR's RQ_INSTANCE_MAX)
 
-struct InstanceCandidate {
+struct CRenderer::InstanceCandidate {
   RpGeometry *pGeometry;
   uint32 pipelineId;
   int32 backfaceCulled;
@@ -1338,23 +1352,24 @@ enum InstanceRole : uint8 {
   INSTANCE_COPY,  // drawn by its group's first
 };
 
-static uint8 gaInstanceRole[MAX_VISIBLE_ENTITY_PTRS];
-static int32 gaInstanceGroupStart[MAX_VISIBLE_ENTITY_PTRS];
-static int32 gaInstanceGroupCount[MAX_VISIBLE_ENTITY_PTRS];
-static RwReal gaInstanceMatrices[MAX_VISIBLE_ENTITY_PTRS][16];
-static InstanceCandidate gaInstanceCandidates[MAX_VISIBLE_ENTITY_PTRS];
-static bool gbInstanceDrawn;
+uint8 CRenderer::ms_anInstanceRole[MAX_VISIBLE_ENTITY_PTRS];
+int32 CRenderer::ms_anInstanceGroupStart[MAX_VISIBLE_ENTITY_PTRS];
+int32 CRenderer::ms_anInstanceGroupCount[MAX_VISIBLE_ENTITY_PTRS];
+RwReal CRenderer::ms_afInstanceMatrices[MAX_VISIBLE_ENTITY_PTRS][16];
+CRenderer::InstanceCandidate
+    CRenderer::ms_aInstanceCandidates[MAX_VISIBLE_ENTITY_PTRS];
+bool CRenderer::ms_bInstanceDrawn;
 
-static RpMaterial *HasMatFXCB(RpMaterial *pMaterial, void *pData) {
+RpMaterial *CRenderer::HasMatFXCB(RpMaterial *pMaterial, void *pData) {
   if (RpMatFXMaterialGetEffects(pMaterial) != rpMATFXEFFECTNULL) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
 }
 
 // the entity's atomic, if it can be drawn as a copy of its model (above)
-static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
+RpAtomic *CRenderer::InstanceableAtomic(CEntity *pEntity) {
   if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
         pEntity->GetIsTypeObject()))
     return nullptr;
@@ -1372,13 +1387,13 @@ static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
       CRenderer::GetEntityFadeInAlpha(pEntity) != 255)
     return nullptr;
   if (pEntity->GetIsTypeObject()) {
-    CObject *pObject = (CObject *)pEntity;
+    CObject *pObject = AsObject(pEntity);
     if (pObject->m_nObjectFlags.bDoPreRenderButDontRender ||
         pObject->m_nParentModelIndex != -1 ||
         pObject->m_nPhysicalFlags.bRenderScorched)
       return nullptr;
   }
-  RpAtomic *pAtomic = (RpAtomic *)pRwObject;
+  RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(pRwObject);
   if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) ||
       RpAtomicGetRenderCallBack(pAtomic) != AtomicDefaultRenderCallBack)
     return nullptr;
@@ -1397,9 +1412,9 @@ static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
   return other ? nullptr : pAtomic;
 }
 
-static int InstanceCandidateOrder(const void *a, const void *b) {
-  const InstanceCandidate *pA = (const InstanceCandidate *)a;
-  const InstanceCandidate *pB = (const InstanceCandidate *)b;
+int CRenderer::InstanceCandidateOrder(const void *a, const void *b) {
+  const InstanceCandidate *pA = static_cast<const InstanceCandidate *>(a);
+  const InstanceCandidate *pB = static_cast<const InstanceCandidate *>(b);
   if (pA->pGeometry != pB->pGeometry)
     return (uintptr_t)pA->pGeometry < (uintptr_t)pB->pGeometry ? -1 : 1;
   if (pA->pipelineId != pB->pipelineId)
@@ -1409,15 +1424,15 @@ static int InstanceCandidateOrder(const void *a, const void *b) {
   return pA->index - pB->index;
 }
 
-static bool SameInstanceKey(const InstanceCandidate &a,
-                            const InstanceCandidate &b) {
+bool CRenderer::SameInstanceKey(const InstanceCandidate &a,
+                                const InstanceCandidate &b) {
   return a.pGeometry == b.pGeometry && a.pipelineId == b.pipelineId &&
          a.backfaceCulled == b.backfaceCulled;
 }
 
 // the frame's groups of RenderEverythingBarRoads' list (above)
 void CRenderer::GroupInstances() {
-  memset(gaInstanceRole, INSTANCE_NONE, ms_nNoOfVisibleEntities);
+  memset(ms_anInstanceRole, INSTANCE_NONE, ms_nNoOfVisibleEntities);
   if (!PortInstancingSupported())
     return;
 
@@ -1427,38 +1442,38 @@ void CRenderer::GroupInstances() {
     RpAtomic *pAtomic = InstanceableAtomic(pEntity);
     if (pAtomic == nullptr)
       continue;
-    InstanceCandidate &candidate = gaInstanceCandidates[numCandidates++];
+    InstanceCandidate &candidate = ms_aInstanceCandidates[numCandidates++];
     candidate.pGeometry = RpAtomicGetGeometry(pAtomic);
     candidate.pipelineId = GetPipelineID(pAtomic);
     candidate.backfaceCulled = pEntity->m_nFlags.bBackfaceCulled ? 1 : 0;
     candidate.index = i;
   }
-  qsort(gaInstanceCandidates, numCandidates, sizeof(InstanceCandidate),
+  qsort(ms_aInstanceCandidates, numCandidates, sizeof(InstanceCandidate),
         InstanceCandidateOrder);
 
   int32 numMatrices = 0;
   for (int32 first = 0; first < numCandidates;) {
     int32 end = first + 1;
-    while (
-        end < numCandidates && end - first < INSTANCE_MAX_COPIES &&
-        SameInstanceKey(gaInstanceCandidates[first], gaInstanceCandidates[end]))
+    while (end < numCandidates && end - first < INSTANCE_MAX_COPIES &&
+           SameInstanceKey(ms_aInstanceCandidates[first],
+                           ms_aInstanceCandidates[end]))
       end++;
     if (end - first >= INSTANCE_MIN_COPIES) {
       // the list's order within the group: its first is drawn at its place
-      const int32 leader = gaInstanceCandidates[first].index;
-      gaInstanceRole[leader] = INSTANCE_FIRST;
-      gaInstanceGroupStart[leader] = numMatrices;
-      gaInstanceGroupCount[leader] = end - first;
+      const int32 leader = ms_aInstanceCandidates[first].index;
+      ms_anInstanceRole[leader] = INSTANCE_FIRST;
+      ms_anInstanceGroupStart[leader] = numMatrices;
+      ms_anInstanceGroupCount[leader] = end - first;
       for (int32 c = first; c < end; c++) {
-        const int32 index = gaInstanceCandidates[c].index;
+        const int32 index = ms_aInstanceCandidates[c].index;
         if (c != first)
-          gaInstanceRole[index] = INSTANCE_COPY;
+          ms_anInstanceRole[index] = INSTANCE_COPY;
         // the object matrix as RWMBR's atomic node loads it
         // (emu_glPushAndLoadMatrix: the RwMatrix with its fourth row 0, 0, 0,
         // 1)
-        RpAtomic *pAtomic =
-            (RpAtomic *)ms_aVisibleEntityPtrs[index]->GetRwObject();
-        RwReal *pMatrix = gaInstanceMatrices[numMatrices++];
+        RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(
+            ms_aVisibleEntityPtrs[index]->GetRwObject());
+        RwReal *pMatrix = ms_afInstanceMatrices[numMatrices++];
         memcpy(pMatrix, RwFrameGetLTM(RpAtomicGetFrame(pAtomic)),
                15 * sizeof(RwReal));
         pMatrix[3] = pMatrix[7] = pMatrix[11] = 0.0f;
@@ -1469,23 +1484,23 @@ void CRenderer::GroupInstances() {
   }
 }
 
-bool CRenderer::IsInstanceDrawn() { return gbInstanceDrawn; }
+bool CRenderer::IsInstanceDrawn() { return ms_bInstanceDrawn; }
 
 // RenderOneNonRoad for RenderEverythingBarRoads' list's entity i: a group's
 // first with its group's matrices, a copy without its atomic (above)
 void CRenderer::RenderOneNonRoadOrInstances(int32 i) {
   CEntity *pEntity = ms_aVisibleEntityPtrs[i];
-  switch (gaInstanceRole[i]) {
+  switch (ms_anInstanceRole[i]) {
   case INSTANCE_FIRST:
-    PortInstancesSet(gaInstanceMatrices[gaInstanceGroupStart[i]],
-                     gaInstanceGroupCount[i]);
+    PortInstancesSet(ms_afInstanceMatrices[ms_anInstanceGroupStart[i]],
+                     ms_anInstanceGroupCount[i]);
     RenderOneNonRoad(pEntity);
     PortInstancesClear();
     break;
   case INSTANCE_COPY:
-    gbInstanceDrawn = true;
+    ms_bInstanceDrawn = true;
     RenderOneNonRoad(pEntity);
-    gbInstanceDrawn = false;
+    ms_bInstanceDrawn = false;
     break;
   default:
     RenderOneNonRoad(pEntity);
@@ -1494,16 +1509,16 @@ void CRenderer::RenderOneNonRoadOrInstances(int32 i) {
 }
 
 void CRenderer::RenderEverythingBarRoads() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   // a stricter alpha test outdoors, and a looser one below with the micro uzi
   // (one-off references, no names known)
   // PS2 Visuals (#5791): the PS2 keeps the alpha test as it was outdoors too,
   // softer edges on cut-out foliage and fences
   if (CGame::currArea == AREA_MAIN_MAP && !GetPS2Visuals())
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
+    RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 140);
 
   // perf1 (#6005): the copies of a model drawn as instances (above)
   GroupInstances();
@@ -1511,14 +1526,14 @@ void CRenderer::RenderEverythingBarRoads() {
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
     CEntity *pEntity = ms_aVisibleEntityPtrs[i];
     if (pEntity->GetIsTypeBuilding() &&
-        ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
+        static_cast<CAtomicModelInfo *>(
+            CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
             ->GetWetRoadReflection())
       continue;
 
     if (pEntity->GetIsTypeVehicle() ||
         (pEntity->GetIsTypePed() &&
-         CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) !=
-             255)) {
+         CVisibilityPlugins::GetClumpAlpha(pEntity->GetRwClump()) != 255)) {
       // Android assigns bUnderwater from the flag. The optimiser threads the
       // test below only through constant stores
       // (`retarget known` from each one), and a copy of the flag leaves that
@@ -1526,7 +1541,7 @@ void CRenderer::RenderEverythingBarRoads() {
       // hasn't, so the original stores only constants
       bool bUnderwater = false;
       if (pEntity->GetIsTypeVehicle()) {
-        if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) {
+        if (AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) {
           // not from the wheel camera, from first person looking to the side,
           // or while the boat is faded
           if (!(TheCamera.Cams[TheCamera.ActiveCam].Mode ==
@@ -1535,11 +1550,10 @@ void CRenderer::RenderEverythingBarRoads() {
                      CCam::MODE_1STPERSON &&
                  TheCamera.GetLookDirection() != LOOKING_FORWARD &&
                  TheCamera.GetLookDirection() != LOOKING_BEHIND) ||
-                CVisibilityPlugins::GetClumpAlpha(
-                    (RpClump *)pEntity->GetRwObject()) != 255))
+                CVisibilityPlugins::GetClumpAlpha(pEntity->GetRwClump()) !=
+                    255))
             bUnderwater = true;
-        } else if (((CPhysical *)pEntity)
-                       ->m_nPhysicalFlags.bForceFullWaterCheck)
+        } else if (AsPhysical(pEntity)->m_nPhysicalFlags.bForceFullWaterCheck)
           bUnderwater = true;
       }
 
@@ -1594,22 +1608,22 @@ void CRenderer::RenderFirstPersonVehicle() {
     CPlayerPed *pPlayer = CWorld::Players[0].pPed;
     if (pPlayer->GetWeapon()->GetWeaponType() == WEAPONTYPE_MICRO_UZI) {
       bDontDrawWindows = true;
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)80);
+      RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 80);
     }
 
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
     RenderOneNonRoad(m_pFirstPersonVehicle);
 
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
     if (bDontDrawWindows == true)
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
   }
 }
 
@@ -1626,21 +1640,19 @@ void CRenderer::RenderOneRoad(CEntity *pEntity) {
 void CRenderer::RenderOneNonRoad(CEntity *pEntity) {
   bool ResetColours;
 
-  if (pEntity->GetIsTypePed() &&
-      ((CPed *)pEntity)->GetPedState() == PED_DRIVING)
+  if (pEntity->GetIsTypePed() && AsPed(pEntity)->GetPedState() == PED_DRIVING)
     return;
 
   ResetColours = pEntity->SetupLighting();
 
   if (pEntity->GetIsTypeVehicle()) {
-    CVisibilityPlugins::SetupVehicleVariables(
-        (RpClump *)pEntity->GetRwObject());
+    CVisibilityPlugins::SetupVehicleVariables(pEntity->GetRwClump());
     CVisibilityPlugins::InitAlphaAtomicList();
-    CVehicle *pVehicle = (CVehicle *)pEntity;
+    CVehicle *pVehicle = AsVehicle(pEntity);
     pVehicle->RenderDriverAndPassengers();
     pVehicle->SetupRender();
   } else if (!pEntity->m_nFlags.bBackfaceCulled) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
   }
 
   if (CPostEffects::IsVisionFXActive()) {
@@ -1659,9 +1671,9 @@ void CRenderer::RenderOneNonRoad(CEntity *pEntity) {
     pEntity->m_nFlags.bImBeingRendered = true;
     CVisibilityPlugins::RenderAlphaAtomics();
     pEntity->m_nFlags.bImBeingRendered = false;
-    ((CVehicle *)pEntity)->ResetAfterRender();
+    AsVehicle(pEntity)->ResetAfterRender();
   } else if (!pEntity->m_nFlags.bBackfaceCulled) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
   pEntity->RemoveLighting(ResetColours);
@@ -1783,7 +1795,7 @@ void CRenderer::ScanWorld() {
   static CVector oldCameraPosn;
   static CVector oldCameraView;
   const RwV2d *pVw = RwCameraGetViewWindow(TheCamera.m_pRwCamera);
-  float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  float farPlane = RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
   RwV3d frustumPoints[NUM_FRUSTUM_POINTS] = {
       {0.0f, 0.0f, 0.0f},
       {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -1792,7 +1804,7 @@ void CRenderer::ScanWorld() {
       {-pVw->x * farPlane, -pVw->y * farPlane, farPlane},
   };
   RwV2d frustumTri[5];
-  RwFrame *pFrame = RwCameraGetFrame((RwCamera *)TheCamera);
+  RwFrame *pFrame = RwCameraGetFrame(static_cast<RwCamera *>(TheCamera));
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
 
   m_pFirstPersonVehicle = nullptr;
@@ -2070,7 +2082,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
           int32 lastCam =
               TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking;
           if (FindPlayerVehicle()->GetBaseVehicleType() != VEHICLE_TYPE_BIKE ||
-              !((CBike *)FindPlayerVehicle())->m_nBikeFlags.bWheelieForCamera) {
+              !AsBike(FindPlayerVehicle())->m_nBikeFlags.bWheelieForCamera) {
             if (lastCam == LOOKING_FORWARD)
               return ENTITY_OFFSCREEN;
             if (pEntity->GetModelIndex() == MODEL_RHINO ||
@@ -2078,12 +2090,11 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
                 TheCamera.m_bInATunnelAndABigVehicle)
               return ENTITY_OFFSCREEN;
             if (lastCam == LOOKING_BEHIND &&
-                (((CVehicle *)pEntity)->pHandling->mFlags &
+                (AsVehicle(pEntity)->pHandling->mFlags &
                  MF_NO_1STPERSON_LOOKBEHIND))
               return ENTITY_OFFSCREEN;
             if (lastCam != LOOKING_BEHIND ||
-                ((CVehicle *)pEntity)->GetBaseVehicleType() !=
-                    VEHICLE_TYPE_BOAT ||
+                AsVehicle(pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
                 pEntity->GetModelIndex() == MODEL_REEFER ||
                 pEntity->GetModelIndex() == MODEL_TROPIC ||
                 pEntity->GetModelIndex() == MODEL_PREDATOR ||
@@ -2176,8 +2187,8 @@ CRenderer::VisibilityState
 CRenderer::SetupBigBuildingVisibility(CEntity *pEntity, float &dist) {
   // as SetupEntityVisibility: the camera distance for the early returns
   dist = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude();
-  CLodAtomicModelInfo *pModelInfo =
-      (CLodAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  CLodAtomicModelInfo *pModelInfo = static_cast<CLodAtomicModelInfo *>(
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex()));
   int32 otherModel;
   bool doStream = true;
 
@@ -2251,7 +2262,7 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY) {
 
   pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
 
-  CPtrList **ppPtrList = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrList = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   if (BlockX >= 0 && BlockY >= 0 && BlockX < NUM_SECTORS_X &&
       BlockY < NUM_SECTORS_Y) {
@@ -2274,34 +2285,34 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY) {
 // StreamingLookAheadMs, how far ahead in time, 0 to 5000 (UserSettings.cpp's
 // NamedKeys has the same default); 0 is PC's. Read once
 #define STREAMING_LOOK_AHEAD_MS 2000
-static int32 ChosenLookAhead = -1;
+int32 CRenderer::ms_nChosenLookAhead = -1;
 
-static int32 GetLookAheadMs() {
-  if (ChosenLookAhead < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+int32 CRenderer::GetLookAheadMs() {
+  if (ms_nChosenLookAhead < 0) {
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
-    ChosenLookAhead =
-        UserSettingsGetNamed("StreamingLookAheadMs", value, sizeof(value))
+    ms_nChosenLookAhead =
+        CUserSettings::GetNamed("StreamingLookAheadMs", value, sizeof(value))
             ? atoi(value)
             : STREAMING_LOOK_AHEAD_MS;
   }
-  return ChosenLookAhead;
+  return ms_nChosenLookAhead;
 }
 
 // the point RequestModelsAhead scans round: where the camera will be (real name
 // unknown: ours, #5721)
-static CVector gvecAheadPosn;
+CVector CRenderer::ms_vecAheadPosn;
 
 // RequestModelsAhead's sector callback: as ScanSectorList_RequestModels, but
 // for the map's entities within their draw range of the camera's place ahead,
 // whose models aren't loaded, with streaming's own tests (StreamingDontDelete,
 // DontStream, visible, the time of day: AddModelsToRequestList's
 // ProcessEntitiesInSectorList). Real name unknown
-static void ScanPtrList_RequestModelsAhead(CPtrList &ptrList) {
+void CRenderer::ScanPtrList_RequestModelsAhead(CPtrList &ptrList) {
   for (CPtrNode *pNode = ptrList.GetHeadPtr(); pNode;
        pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2309,13 +2320,13 @@ static void ScanPtrList_RequestModelsAhead(CPtrList &ptrList) {
         pEntity->m_nFlags.bStreamingDontDelete ||
         pEntity->m_nFlags.bDontStream || !pEntity->m_nFlags.bIsVisible)
       continue;
-    if (CRenderer::ShouldModelBeStreamed(pEntity, gvecAheadPosn,
+    if (CRenderer::ShouldModelBeStreamed(pEntity, ms_vecAheadPosn,
                                          CRenderer::ms_fSectorScanDist))
       CStreaming::RequestModel(pEntity->GetModelIndex(), 0);
   }
 }
 
-static void ScanSectorList_RequestModelsAhead(Int32 BlockX, Int32 BlockY) {
+void CRenderer::ScanSectorList_RequestModelsAhead(int32 BlockX, int32 BlockY) {
   if (BlockX < 0 || BlockY < 0 || BlockX >= NUM_SECTORS_X ||
       BlockY >= NUM_SECTORS_Y)
     return;
@@ -2369,7 +2380,7 @@ void CRenderer::RequestModelsAhead() {
   // under 10 m ahead, what ScanWorld asks for already covers it
   if (ahead.MagnitudeSqr() < 10.0f * 10.0f)
     return;
-  gvecAheadPosn = posn + ahead;
+  ms_vecAheadPosn = posn + ahead;
 
   // ScanWorld's triangle (the camera, then its frustum's four far corners at
   // its near scan's reach), moved ahead
@@ -2397,18 +2408,19 @@ void CRenderer::RequestModelsAhead() {
 
 // Streaming while flying high (#5704): sa.ini's [Game] SkyStreaming, 1 (none or
 // one it can't read) or 0. Read once
-static int32 ChosenSkyStreaming = -1;
+int32 CRenderer::ms_nChosenSkyStreaming = -1;
 
-static bool GetSkyStreaming() {
-  if (ChosenSkyStreaming < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+bool CRenderer::GetSkyStreaming() {
+  if (ms_nChosenSkyStreaming < 0) {
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
-    ChosenSkyStreaming =
-        UserSettingsGetNamed("SkyStreaming", value, sizeof(value)) ? atoi(value)
-                                                                   : 1;
+    ms_nChosenSkyStreaming =
+        CUserSettings::GetNamed("SkyStreaming", value, sizeof(value))
+            ? atoi(value)
+            : 1;
   }
-  return ChosenSkyStreaming != 0;
+  return ms_nChosenSkyStreaming != 0;
 }
 
 void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
@@ -2448,12 +2460,12 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
   while (i--) {
     if (*ppPtrListArray != nullptr) {
       pNode = (*ppPtrListArray)->GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -2494,7 +2506,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
             DiffX = ms_vecCameraPosition.x - pEntity->GetPosition().x;
             DistNotVisible = 30.0f;
             if (pEntity->GetIsTypeVehicle() &&
-                ((CVehicle *)pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
+                AsVehicle(pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
               DistNotVisible = 200.0f;
             if (DiffX > -DistNotVisible && DiffX < DistNotVisible) {
               DiffY = ms_vecCameraPosition.y - pEntity->GetPosition().y;
@@ -2516,20 +2528,20 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
 
 // #5721: sa.ini's [Game] StreamingBigBuildingsInView, 1 (none or one it can't
 // read) or 0 (PC's). Read once
-static int32 ChosenBigBuildingsInView = -1;
+int32 CRenderer::ms_nChosenBigBuildingsInView = -1;
 
-static bool GetBigBuildingsInView() {
-  if (ChosenBigBuildingsInView < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+bool CRenderer::GetBigBuildingsInView() {
+  if (ms_nChosenBigBuildingsInView < 0) {
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
-    ChosenBigBuildingsInView =
-        UserSettingsGetNamed("StreamingBigBuildingsInView", value,
-                             sizeof(value))
+    ms_nChosenBigBuildingsInView =
+        CUserSettings::GetNamed("StreamingBigBuildingsInView", value,
+                                sizeof(value))
             ? atoi(value)
             : 1;
   }
-  return ChosenBigBuildingsInView != 0;
+  return ms_nChosenBigBuildingsInView != 0;
 }
 
 void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY) {
@@ -2556,7 +2568,7 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY) {
     }
 
     for (; pNode; pNode = pNode->GetNextPtr()) {
-      CEntity *pEntity = (CEntity *)pNode->GetPtr();
+      CEntity *pEntity = pNode->GetEntity();
       if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
         continue;
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2608,7 +2620,7 @@ void CRenderer::ScanSectorList_RequestModels(Int32 BlockX, Int32 BlockY) {
 void CRenderer::ScanPtrList_RequestModels(CPtrList &ptrList) {
   CPtrNode *pNode = ptrList.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2636,7 +2648,7 @@ void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading,
 
 void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags) {
   const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
-  float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  float farPlane = RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
   RwV3d frustumPoints[NUM_FRUSTUM_POINTS] = {
       {0.0f, 0.0f, 0.0f},
       {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -2653,19 +2665,19 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags) {
     pMatrix = RwFrameGetMatrix(pFrame);
   }
 
-  ms_vecCameraPosition = *(CVector *)&pMatrix->pos;
+  ms_vecCameraPosition = *static_cast<CVector *>(&pMatrix->pos);
   ms_fFarClipPlane = SECTOR_SCAN_DIST;
   gStreamingFlags = flags;
 
   if (pMatrix->at.z <= 0.0f) {
-    *(CVector *)&frustumPoints[5] =
+    *static_cast<CVector *>(&frustumPoints[5]) =
         CVector(frustumPoints[1]) * SECTOR_SCAN_DIST / farPlane;
-    *(CVector *)&frustumPoints[6] =
+    *static_cast<CVector *>(&frustumPoints[6]) =
         CVector(frustumPoints[2]) * SECTOR_SCAN_DIST / farPlane;
   } else {
-    *(CVector *)&frustumPoints[5] =
+    *static_cast<CVector *>(&frustumPoints[5]) =
         CVector(frustumPoints[4]) * SECTOR_SCAN_DIST / farPlane;
-    *(CVector *)&frustumPoints[6] =
+    *static_cast<CVector *>(&frustumPoints[6]) =
         CVector(frustumPoints[3]) * SECTOR_SCAN_DIST / farPlane;
   }
 
@@ -2688,12 +2700,12 @@ void CRenderer::ScanSectorList_ListModels(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   while (i--) {
     if (*ppPtrListArray) {
       for (pNode = (*ppPtrListArray)->GetHeadPtr(); pNode;) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
           pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2714,7 +2726,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   while (i--) {
     if (*ppPtrListArray) {
@@ -2722,7 +2734,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY) {
       ppPtrListArray++;
 
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -2795,8 +2807,8 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn,
   if (!pEntity->IsInCurrentArea())
     return false;
 
-  CAtomicModelInfo *pModelInfo =
-      (CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  CAtomicModelInfo *pModelInfo = static_cast<CAtomicModelInfo *>(
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex()));
   CTimeInfo *pTimeInfo = pModelInfo->GetTimeInfo();
   if (pTimeInfo && !CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(),
                                              pTimeInfo->GetTimeOff()))
@@ -2828,7 +2840,8 @@ EntityInfo *CRenderer::GetLodRenderListBase() {
 }
 
 EntityInfo *CRenderer::GetLodDontRenderListBase() {
-  return (EntityInfo *)PC_Scratch + LOD_DONT_RENDER_LIST_START;
+  return reinterpret_cast<EntityInfo *>(PC_Scratch) +
+         LOD_DONT_RENDER_LIST_START;
 }
 
 void CRenderer::ResetLodRenderLists() {

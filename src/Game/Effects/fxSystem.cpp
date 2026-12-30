@@ -4,6 +4,7 @@
 #include "../Core/General.h"
 #include "../Core/KeyGen.h"
 #include "../Maths/Vector.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "fx.h"
 #include "fxEmitter.h"
@@ -181,7 +182,7 @@ void FxSystem_c::Kill() {
 
 void FxSystem_c::AttachToBone(CEntity *pEntity, int32 boneTag) {
   RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)pEntity->m_pRwObject);
+      GetAnimHierarchyFromSkinClump(pEntity->GetRwClump());
   int32 bone = RpHAnimIDGetIndex(pHierarchy, boneTag);
 
   m_parentMat = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[bone];
@@ -192,11 +193,12 @@ void FxSystem_c::AddParticle(RwV3d *pos, RwV3d *vel, float timeSince,
                              float lightMultLimit, bool8 createLocal) {
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_LOW &&
+  // #6026: Particle Quality's levels in place of PC's Visual FX ones
+  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM &&
+  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 
@@ -216,11 +218,12 @@ void FxSystem_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince,
                              float lightMultLimit, bool8 createLocal) {
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_LOW &&
+  // #6026: Particle Quality's levels in place of PC's Visual FX ones
+  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM &&
+  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 
@@ -452,18 +455,16 @@ int32 FxSystem_c::ForAllParticles(particleCB particleCB, void *userPtr) {
   int32 numParticles = 0;
 
   for (int32 i = 0; i < m_bpPtr->m_numFxPrimBPs; i++) {
-    Particle_c *prtPtr =
-        (Particle_c *)m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetHead();
+    Particle_c *prtPtr = m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetHead();
     while (prtPtr) {
       if (m_bpPtr->m_fxPrimBPPtrs[i]->m_type == 0) {
-        if (this == ((FxEmitterPrt_c *)prtPtr)->m_fxSysPtr) {
+        if (this == static_cast<FxEmitterPrt_c *>(prtPtr)->m_fxSysPtr) {
           particleCB(prtPtr, m_bpPtr->m_fxPrimBPPtrs[i]->m_type, &userPtr);
           numParticles++;
         }
       }
 
-      prtPtr = (Particle_c *)m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetNext(
-          prtPtr);
+      prtPtr = m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetNext(prtPtr);
     }
   }
 
@@ -477,23 +478,26 @@ void FxSystem_c::UpdateBoundingBoxCB(Particle_c *prtPtr, int32 type,
   // test 4 lines down, one level deeper (a braced case)
   switch (type) {
   case 0: {
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.x < ((FxBox_c *)*userPtr)->minX)
-      ((FxBox_c *)*userPtr)->minX = ((FxEmitterPrt_c *)prtPtr)->m_pos.x;
+    // type 0 is an emitter's particle, and the user data is the box
+    const FxEmitterPrt_c *pPrt = static_cast<FxEmitterPrt_c *>(prtPtr);
+    FxBox_c *pBox = static_cast<FxBox_c *>(*userPtr);
+    if (pPrt->m_pos.x < pBox->minX)
+      pBox->minX = pPrt->m_pos.x;
 
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.x > ((FxBox_c *)*userPtr)->maxX)
-      ((FxBox_c *)*userPtr)->maxX = ((FxEmitterPrt_c *)prtPtr)->m_pos.x;
+    if (pPrt->m_pos.x > pBox->maxX)
+      pBox->maxX = pPrt->m_pos.x;
 
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.y < ((FxBox_c *)*userPtr)->minY)
-      ((FxBox_c *)*userPtr)->minY = ((FxEmitterPrt_c *)prtPtr)->m_pos.y;
+    if (pPrt->m_pos.y < pBox->minY)
+      pBox->minY = pPrt->m_pos.y;
 
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.y > ((FxBox_c *)*userPtr)->maxY)
-      ((FxBox_c *)*userPtr)->maxY = ((FxEmitterPrt_c *)prtPtr)->m_pos.y;
+    if (pPrt->m_pos.y > pBox->maxY)
+      pBox->maxY = pPrt->m_pos.y;
 
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.z < ((FxBox_c *)*userPtr)->minZ)
-      ((FxBox_c *)*userPtr)->minZ = ((FxEmitterPrt_c *)prtPtr)->m_pos.z;
+    if (pPrt->m_pos.z < pBox->minZ)
+      pBox->minZ = pPrt->m_pos.z;
 
-    if (((FxEmitterPrt_c *)prtPtr)->m_pos.z > ((FxBox_c *)*userPtr)->maxZ)
-      ((FxBox_c *)*userPtr)->maxZ = ((FxEmitterPrt_c *)prtPtr)->m_pos.z;
+    if (pPrt->m_pos.z > pBox->maxZ)
+      pBox->maxZ = pPrt->m_pos.z;
     break;
   }
   }

@@ -556,9 +556,9 @@ void CGangWars::ClearTheStreets() {
     if (pPed && !pPed->IsPlayer()) {
       if (pPed->GetPedType() == PEDTYPE_CIVMALE ||
           pPed->GetPedType() == PEDTYPE_CIVFEMALE) {
-        CTaskComplexWander *p =
-            (CTaskComplexWander *)pPed->GetPedIntelligence()
-                ->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_WANDER);
+        CTaskComplexWander *p = AsTask<CTaskComplexWander>(
+            pPed->GetPedIntelligence()->FindTaskActiveByType(
+                CTaskTypes::TASK_COMPLEX_WANDER));
         if (p)
           p->SetMoveState(PEDMOVE_SPRINT);
       }
@@ -909,7 +909,7 @@ bool CGangWars::CreateAttackWave(Int32 Ferocity, Int32 Number) {
           CCarCtrl::GenerateOneEmergencyServicesCar(MI, FindPlayerCoors());
 
       if (pDriveByCar) {
-        REGREF(pDriveByCar, (CEntity **)&pDriveByCar);
+        REGREF(pDriveByCar, &pDriveByCar);
 
         CCarCtrl::JoinCarWithRoadSystemGotoCoors(pDriveByCar, FindPlayerCoors(),
                                                  false, false);
@@ -1082,8 +1082,8 @@ bool CGangWars::CreateDefendingGroup(Int32 Ferocity) {
                              CreationCenterCoors.x - CreationCoors.x, 0.0f);
           CarForward.Normalise();
 
-          CAutomobile *pNewCar = (CAutomobile *)CCarCtrl::CreateCarForScript(
-              MI, CreationCoors, false);
+          CAutomobile *pNewCar = static_cast<CAutomobile *>(
+              CCarCtrl::CreateCarForScript(MI, CreationCoors, false));
           pNewCar->GetMatrix().GetForward() = CarForward;
           pNewCar->GetMatrix().GetRight() =
               CVector(CarForward.y, -CarForward.x, 0.0f);
@@ -1509,38 +1509,50 @@ void CGangWars::CheerVictory() {
   pPed = FindPlayerPed();
 
   if (pPed) {
-    if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "CHC"))
+    if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                    "CHC"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_LAS_COLINAS, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "LFL"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "LFL"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_LOS_FLORES, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "EBE"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "EBE"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_EAST_BEACH, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "ELS"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "ELS"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_EAST_LS, 0, 1.0f, false, false, false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "JEF"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "JEF"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_JEFFERSON, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "GLN"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "GLN"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_GLEN_PARK, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "IWD"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "IWD"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_IDLEWOOD, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "GAN"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "GAN"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_GANTON, 0, 1.0f, false, false, false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "LMEX"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "LMEX"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_LITTLE_MEXICO, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "LIND"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "LIND"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_WILLOWFIELD, 0, 1.0f, false, false,
                 false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "PLS"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "PLS"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_PLAYA_DEL_SEVILLE, 0, 1.0f, false,
                 false, false);
-    else if (!strcasecmp((char *)&pZoneToFightOver->TextLabel, "SUN"))
+    else if (!strcasecmp(reinterpret_cast<char *>(&pZoneToFightOver->TextLabel),
+                         "SUN"))
       pPed->Say(CONTEXT_GLOBAL_TAKE_TURF_TEMPLE, 0, 1.0f, false, false, false);
   }
 }

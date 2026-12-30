@@ -2,9 +2,26 @@
 // SHGetFolderPathA, for the user folder when the registry's documents folder
 // can't be used (InitUserDirectories)
 #include <shlobj.h>
+// K32GetProcessMemoryInfo, kernel32's, for psGetMemoryInfo (#6066)
+#include <psapi.h>
+// _getcwd, _chdir and _mkdir, for the platform layer's folders (#6143)
+#include <direct.h>
+// _commit, for psFileCommit (#6143)
+#include <io.h>
 
 #include "../../RenderWare/driver/common/portcpu.h"
 #include <ddraw.h>
+// DirectInput 8's pads and mouse, which controllerconfig.h no longer brings in
+// (#6143)
+#ifndef DIRECTINPUT_VERSION
+#define DIRECTINPUT_VERSION 0x0800
+#endif
+#include <dinput.h>
+// windows.h's macros, which would rename what CMemoryMgr and CMenuSystem
+// declare (controllerconfig.h undid them for this unit before #6143)
+#undef MoveMemory
+#undef InsertMenu
+
 #include <dsound.h>
 #include <evcode.h>
 #include <math.h>
@@ -271,12 +288,13 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 // setting is kept since: the key the registry's name stands for, as text
 // (REG_SZ), size - 1 characters at most and a 0. PC read the registry's
 // HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas (OpenSettingsRegistryKey),
-// now read only for the import (LegacySettingsRead)
+// now read only for the import (CUserSettings::ReadLegacySettings)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size) {
   if (type)
     *type = REG_SZ;
-  return UserSettingsGetNamed(name, (char *)data, size) ? ERROR_SUCCESS
-                                                        : ERROR_FILE_NOT_FOUND;
+  return CUserSettings::GetNamed(name, static_cast<char *>(data), size)
+             ? ERROR_SUCCESS
+             : ERROR_FILE_NOT_FOUND;
 }
 
 // the fix's own (#4427): a number setting of ours (FrameLimit, AllowTearing,
@@ -302,10 +320,15 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   return true;
 }
 
+// Ours (#6143, osw.h): ReadRegistryValue's text, for the game's units
+bool ReadRegistryText(const char *name, char *value, uint32 size) {
+  return ReadRegistryValue(name, value, nullptr, size) == ERROR_SUCCESS;
+}
+
 // real name unknown: named from what it does (PC only) (was sub_744EE0)
 // (fix, #5664) into sa.ini, written at once: PC wrote the registry's value
-LONG WriteRegistryString(const char *name, const char *value) {
-  UserSettingsSetNamed(name, value);
+int32 WriteRegistryString(const char *name, const char *value) {
+  CUserSettings::SetNamed(name, value);
   return ERROR_SUCCESS;
 }
 
@@ -315,7 +338,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
   char text[16];
 
   sprintf(text, "%lu", (unsigned long)value);
-  UserSettingsSetNamed(name, text);
+  CUserSettings::SetNamed(name, text);
   return ERROR_SUCCESS;
 }
 
@@ -323,7 +346,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // (UserSettings.cpp, at the first start with no sa.ini): each one's name and
 // its value as text (a REG_DWORD's or a REG_QWORD's low half as its number).
 // The key is only read, not made, and nothing in it is changed
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   HKEY key;
 
   if (RegOpenKeyExA(HKEY_CURRENT_USER,
@@ -349,7 +372,7 @@ void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
     if (type == REG_SZ || type == REG_EXPAND_SZ) {
       data[dataSize] = 0; // the registry keeps a REG_SZ without its 0 if it was
                           // written so (#5507)
-      setting.value = (const char *)data;
+      setting.value = reinterpret_cast<const char *>(data);
     } else if ((type == REG_DWORD || type == REG_QWORD) &&
                dataSize >= sizeof(DWORD)) {
       DWORD number;
@@ -599,7 +622,7 @@ void psWarningMessage(const RwChar *message) {
 
 RwBool psCameraBeginUpdate(RwCamera *pCamera) {
   if (!RwCameraBeginUpdate(Scene.camera)) {
-    RsEventHandler(rsACTIVATE, (void *)FALSE);
+    RsEventHandler(rsACTIVATE, static_cast<void *>(FALSE));
 
     return FALSE;
   }
@@ -834,6 +857,36 @@ RwUInt32 psTimer() {
   return time;
 }
 
+// Ours (#6143, skeleton/platform.h): the game's clocks, as PC read them
+RwInt64 psGetPerformanceCounter() {
+  LARGE_INTEGER counter;
+  QueryPerformanceCounter(&counter);
+  return counter.QuadPart;
+}
+
+RwInt64 psGetPerformanceFrequency() {
+  LARGE_INTEGER frequency;
+  if (!QueryPerformanceFrequency(&frequency))
+    return 0;
+  return frequency.QuadPart;
+}
+
+// SYSTEMTIME's layout is the save's (SaveLayout.cpp checks PsLocalTime's)
+static_assert(sizeof(SYSTEMTIME) == sizeof(PsLocalTime),
+              "PsLocalTime is SYSTEMTIME's layout");
+void psGetLocalTime(PsLocalTime *time) {
+  SYSTEMTIME now;
+  GetLocalTime(&now);
+  time->wYear = now.wYear;
+  time->wMonth = now.wMonth;
+  time->wDayOfWeek = now.wDayOfWeek;
+  time->wDay = now.wDay;
+  time->wHour = now.wHour;
+  time->wMinute = now.wMinute;
+  time->wSecond = now.wSecond;
+  time->wMilliseconds = now.wMilliseconds;
+}
+
 // here, after psTimer, as the original has it (7452b0, ahead of
 // psMouseSetVisibility): cl lists a function's imports after it, so defined
 // here osw.cpp asks for GetWindowRect between MessageBoxA and ShowCursor, the
@@ -869,7 +922,8 @@ static RwImage *GrabCameraRaster(RwCamera *camera) {
 #endif
 
 RwImage *psGrabScreen(RwCamera *camera) {
-  IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+  IDirect3DDevice9 *device =
+      static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
   D3DDISPLAYMODE mode;
   IDirect3DSurface9 *surface;
   D3DLOCKED_RECT locked;
@@ -903,7 +957,7 @@ RwImage *psGrabScreen(RwCamera *camera) {
     RwUInt8 *dst = image->cpPixels;
 
     for (UINT y = 0; y < mode.Height; y++) {
-      RwUInt8 *src = (RwUInt8 *)locked.pBits;
+      RwUInt8 *src = static_cast<RwUInt8 *>(locked.pBits);
 
       for (UINT x = 0; x < mode.Width; x++) {
         dst[0] = src[2];
@@ -914,7 +968,7 @@ RwImage *psGrabScreen(RwCamera *camera) {
         src += 4;
       }
 
-      locked.pBits = (RwUInt8 *)locked.pBits + locked.Pitch;
+      locked.pBits = static_cast<RwUInt8 *>(locked.pBits) + locked.Pitch;
     }
     // Fix from SilentPatch (MIT, by Silent): the copy of the front buffer is
     // unlocked and released. PC returns with the surface still locked and never
@@ -942,7 +996,14 @@ void psMouseSetPos(RwV2d *pos) {
   point.y = (LONG)pos->y;
 
   ClientToScreen((HWND)PSGLOBAL(hWnd), &point);
-  SetCursorPos(point.x, point.y);
+  // PC put the cursor there whether or not it had moved: Idle re-centres it
+  // every frame of play, and SetCursorPos goes through win32k and the
+  // compositor each time (perfwin1, #6005: 7-8% of the main thread on the GTX
+  // 1050 laptop, about 0.7 ms a frame). A cursor already where it's wanted is
+  // left alone; one that moved (or a failed GetCursorPos) is put back as before
+  POINT current;
+  if (!GetCursorPos(&current) || current.x != point.x || current.y != point.y)
+    SetCursorPos(point.x, point.y);
 
   lastPos.x = (LONG)pos->x;
   lastPos.y = (LONG)pos->y;
@@ -955,7 +1016,8 @@ RwChar *psPathnameCreate(const RwChar *srcBuffer) {
   RwChar *dstBuffer;
   RwChar *charToConvert;
 
-  dstBuffer = (RwChar *)CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1, 0);
+  dstBuffer =
+      static_cast<RwChar *>(CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1, 0));
 
   if (dstBuffer) {
     rwstrcpy(dstBuffer, srcBuffer);
@@ -974,6 +1036,104 @@ void psPathnameDestroy(RwChar *buffer) {
   }
 }
 
+// Ours (#6143, skeleton/platform.h): PC's files and folders, the same calls.
+// A PsFile is the file's HANDLE, a PsFileFind a heap object holding the
+// search's
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself
+bool psFileCommit(FILE *file) { return _commit(_fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return _getcwd(buffer, (int)size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return _chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return _mkdir(path) == 0; }
+
 RwChar psPathGetSeparator() { return '\\'; }
 
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
@@ -981,6 +1141,32 @@ RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
 
 RwBool psNativeTextureSupport() { return RwD3D9DeviceSupportsDXTTexture(); }
+
+// Ours (#6066, skeleton/platform.h): the machine's memory, and on the x86 exe
+// its address space (large-address-aware: up to 4 GB on a 64-bit Windows)
+RwBool psGetMemoryInfo(PsMemoryInfo *info) {
+  MEMORYSTATUSEX status;
+  memset(info, 0, sizeof(*info));
+  status.dwLength = sizeof(status);
+  if (!GlobalMemoryStatusEx(&status))
+    return FALSE;
+  info->totalPhysical = (RwInt64)status.ullTotalPhys;
+  info->availablePhysical = (RwInt64)status.ullAvailPhys;
+  if (sizeof(void *) == 4) {
+    info->totalAddress = (RwInt64)status.ullTotalVirtual;
+    info->availableAddress = (RwInt64)status.ullAvailVirtual;
+  }
+  PROCESS_MEMORY_COUNTERS counters;
+  if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
+    info->processResident = (RwInt64)counters.WorkingSetSize;
+  return TRUE;
+}
+
+// Ours (#6143, skeleton/platform.h): the game's test and trace switches
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143, skeleton/platform.h)
+void psDebugOutput(const RwChar *text) { OutputDebugStringA(text); }
 
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
@@ -1023,14 +1209,17 @@ HRESULT ddrawGetAvailableVidMem(LPDWORD total, LPDWORD available) {
 
   create =
       (DirectDrawCreateExFunc)GetProcAddress(ddrawDll, "DirectDrawCreateEx");
-  hr = create ? create(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL) : E_FAIL;
+  hr = create ? create(NULL, reinterpret_cast<void **>(&ddraw),
+                       IID_IDirectDraw7, NULL)
+              : E_FAIL;
 
   if (FAILED(hr)) {
     FreeLibrary(ddrawDll);
     return hr;
   }
 #else
-  hr = DirectDrawCreateEx(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL);
+  hr = DirectDrawCreateEx(NULL, reinterpret_cast<void **>(&ddraw),
+                          IID_IDirectDraw7, NULL);
 
   if (FAILED(hr)) {
     return hr;
@@ -1075,7 +1264,8 @@ DWORD GetDirectXVersion() {
     return 0;
   }
 
-  if (FAILED(create(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL))) {
+  if (FAILED(create(NULL, reinterpret_cast<void **>(&ddraw), IID_IDirectDraw7,
+                    NULL))) {
     FreeLibrary(ddrawDll);
     OutputDebugStringA("Please check you have installed Direct X 9 correctly : "
                        "Couldn't DirectDrawCreateEx\r\n");
@@ -1213,6 +1403,84 @@ RwBool checkDirectSound() {
   return result;
 }
 
+// Ours (#6143, skeleton/platform.h): PC's threads and critical sections,
+// the same calls
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
+}
+
 void psTerminate() {}
 
 RwBool psAlwaysOnTop(RwBool alwaysOnTop) {
@@ -1321,14 +1589,15 @@ extern "C" char **GetVideoModeStringArray_() {
 
   RwInt32 numModes = RwEngineGetNumVideoModes();
 
-  arrayOfVideomode = (char **)CMemoryMgr::Calloc(numModes, sizeof(char *), 0);
+  arrayOfVideomode =
+      static_cast<char **>(CMemoryMgr::Calloc(numModes, sizeof(char *), 0));
   nVideoModeListLength = numModes;
 
   for (RwInt32 i = 0; i < numModes; i++) {
     // every full-screen mode once (IsOfferedVideoMode): PC's aspect and video
     // memory tests are gone
     if (IsOfferedVideoMode(i, vm)) {
-      char *text = (char *)CMemoryMgr::Calloc(100, 1, 0);
+      char *text = static_cast<char *>(CMemoryMgr::Calloc(100, 1, 0));
 
       arrayOfVideomode[i] = text;
       rwsprintf(text, "%lu X %lu X %lu", vm.width, vm.height, vm.depth);
@@ -1487,6 +1756,55 @@ static RwInt32 RendererIndex(const char *name) {
       return i;
   }
   return -1;
+}
+
+// The menu's Renderer row (#6026, Frontend_PC.cpp): the renderers this build
+// has, in the start-up window's order, the one in use, the saved choice (the
+// next start's: sa.ini's [Display] Renderer, as the window keeps it), a
+// renderer's name and the row's choice, saved for the next start
+static RwInt32 MenuRendererOption(int32 Renderer) {
+  int32 n = 0;
+  for (RwInt32 i = 0;
+       i < (RwInt32)(sizeof(rendererOptions) / sizeof(rendererOptions[0]));
+       i++) {
+    if (RENDERER_AVAILABLE(i) && n++ == Renderer)
+      return i;
+  }
+  return -1;
+}
+
+static int32 MenuRendererOf(RwInt32 Option) {
+  for (int32 r = 0; MenuRendererOption(r) >= 0; r++) {
+    if (MenuRendererOption(r) == Option)
+      return r;
+  }
+  return -1;
+}
+
+int32 MenuGetNumRenderers() {
+  int32 n = 0;
+  while (MenuRendererOption(n) >= 0)
+    n++;
+  return n;
+}
+
+int32 MenuGetRendererInUse() { return MenuRendererOf(activeRenderer); }
+
+int32 MenuGetSavedRenderer() {
+  char name[32] = "";
+  ReadRegistryString("Renderer", name, sizeof(name));
+  return MenuRendererOf(RendererIndex(name));
+}
+
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size) {
+  RwInt32 i = MenuRendererOption(Renderer);
+  snprintf(pName, Size, "%s", i >= 0 ? rendererOptions[i].label : "");
+}
+
+void MenuSetRenderer(int32 Renderer) {
+  RwInt32 i = MenuRendererOption(Renderer);
+  if (i >= 0)
+    WriteRegistryString("Renderer", rendererOptions[i].name);
 }
 
 // $GTASA_RENDERER (d3d9, d3d11, d3d12, opengl or vulkan), as the Linux port's:
@@ -1901,7 +2219,7 @@ static void ShowRendererNote(HWND hDlg) {
     HWND button = GetDlgItem(hDlg, buttons[i]);
 
     GetWindowRect(button, &rect);
-    MapWindowPoints(NULL, hDlg, (POINT *)&rect, 2);
+    MapWindowPoints(NULL, hDlg, reinterpret_cast<POINT *>(&rect), 2);
     SetWindowPos(button, NULL, rect.left, rect.top + shift.bottom, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER);
   }
@@ -2253,6 +2571,46 @@ HRESULT videoPlayerEvent() {
 }
 
 bool IsForeground() { return ForegroundApp; }
+
+// Ours (#6143, skeleton/platform.h): cheat.cpp's test, as it was
+RwBool psWindowIsForeground() {
+  return GetForegroundWindow() == (HWND)PSGLOBAL(hWnd);
+}
+
+// Ours (#6143, skeleton/platform.h): PC's CAEUserRadioTrackManager::
+// RetrievePathFromShortcutFile, as it was. COM is started and ended around it:
+// PC started it once for the scan's thread (writeUtraxThread), whose only COM
+// was this. PC kept the path's buffer when GetPath failed; it's freed now
+RwChar *psShellLinkGetTarget(const RwChar *shortcut) {
+  IShellLinkA *pShellLink;
+  IPersistFile *pPersistFile;
+  WIN32_FIND_DATAA FindData;
+  WCHAR WidePath[MAX_PATH];
+  RwChar *pPath = nullptr;
+  HRESULT Com = CoInitialize(nullptr);
+
+  if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                                 IID_IShellLinkA,
+                                 reinterpret_cast<void **>(&pShellLink)))) {
+    if (SUCCEEDED(pShellLink->QueryInterface(
+            IID_IPersistFile, reinterpret_cast<void **>(&pPersistFile)))) {
+      MultiByteToWideChar(CP_ACP, 0, shortcut, -1, WidePath, MAX_PATH);
+      if (SUCCEEDED(pPersistFile->Load(WidePath, STGM_READ))) {
+        pPath = new RwChar[MAX_PATH];
+        if (FAILED(pShellLink->GetPath(pPath, MAX_PATH, &FindData,
+                                       SLGP_SHORTPATH))) {
+          delete[] pPath;
+          pPath = nullptr;
+        }
+      }
+      pPersistFile->Release();
+    }
+    pShellLink->Release();
+  }
+  if (SUCCEEDED(Com))
+    CoUninitialize();
+  return pPath;
+}
 
 // A fix of an alt-tab skipping the cutscene (focA, the user's choice). PC
 // returns bWindowActive, which the main loop sets again only after the first
@@ -2661,9 +3019,9 @@ static char **CommandLineToArgv(char *cmdLine, int *argCount) {
     }
   }
 
-  res = (char *)malloc(sizeof(char *) * numArgs + len + 1);
+  res = static_cast<char *>(malloc(sizeof(char *) * numArgs + len + 1));
   str = res + sizeof(char *) * numArgs;
-  aptr = (char **)res;
+  aptr = reinterpret_cast<char **>(res);
 
   strcpy(str, cmdLine);
 
@@ -2693,7 +3051,7 @@ static char **CommandLineToArgv(char *cmdLine, int *argCount) {
 
   *argCount = numArgs;
 
-  return (char **)res;
+  return reinterpret_cast<char **>(res);
 }
 
 void InitialiseLanguage() {
@@ -2767,8 +3125,8 @@ HRESULT videoPlayerShow() {
   IBasicVideo *basicVideo = NULL;
   long videoWidth = 0, videoHeight = 0;
   if (HudWideScreenScale() > 1.0f &&
-      SUCCEEDED(graphBuilder->QueryInterface(IID_IBasicVideo,
-                                             (void **)&basicVideo))) {
+      SUCCEEDED(graphBuilder->QueryInterface(
+          IID_IBasicVideo, reinterpret_cast<void **>(&basicVideo)))) {
     if (SUCCEEDED(basicVideo->GetVideoSize(&videoWidth, &videoHeight)) &&
         videoWidth > 0 && videoHeight > 0 &&
         height * videoWidth / videoHeight < width) {
@@ -2908,7 +3266,8 @@ RwBool isAlreadyRunning() {
 }
 
 void isAnisotropySupported() {
-  AnisoAvailable = (((D3DCAPS9 *)RwD3D9GetCaps())->RasterCaps >> 17) & 1;
+  AnisoAvailable =
+      (static_cast<const D3DCAPS9 *>(RwD3D9GetCaps())->RasterCaps >> 17) & 1;
 }
 
 HRESULT unused_DiCreate8() {
@@ -2937,7 +3296,8 @@ HRESULT DInput_InitMouseDevice(bool exclusive) {
   }
 
   hr = PSDINPUT->CreateDevice(
-      GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), NULL);
+      GUID_SysMouse,
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pMouseDevice)), NULL);
 
   if (FAILED(hr)) {
     return hr;
@@ -2966,9 +3326,9 @@ int CapturePad(unsigned int padID) {
   HRESULT hr;
 
   if (padID == 0) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device));
   } else if (padID == 1) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device));
   }
 
   if (!*pad) {
@@ -3002,12 +3362,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    ControlsManager.m_OldJoyState = state;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -3172,6 +3532,44 @@ HRESULT DInput8_GetMouseState(DIMOUSESTATE2 *state) {
   return S_OK;
 }
 
+// Ours (#6143, skeleton/platform.h): what CPad, the controls and the menus
+// read from the devices on PC, the same calls
+RwBool psMouseGetState(PsMouseState *state) {
+  DIMOUSESTATE2 mouse;
+  static_assert(sizeof(PsMouseState) == sizeof(DIMOUSESTATE2),
+                "PsMouseState is DIMOUSESTATE2's layout");
+  if (DInput8_GetMouseState(&mouse) < 0)
+    return FALSE;
+  memcpy(state, &mouse, sizeof(*state));
+  return TRUE;
+}
+
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes) {
+  *buttons = *axes = 0;
+  if (!PSMOUSE)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  PSMOUSE->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *axes = caps.dwAxes;
+  return TRUE;
+}
+
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad) {
+  LPDIRECTINPUTDEVICE8A pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  *buttons = 0;
+  *gamepad = FALSE;
+  if (!pad)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  HRESULT hr = pad->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *gamepad = (caps.dwDevType & 0xff) == DI8DEVTYPE_GAMEPAD;
+  return hr == DI_OK;
+}
+
 void DIReleaseMouse() {
   if (PSMOUSE) {
     PSMOUSE->Unacquire();
@@ -3215,9 +3613,9 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
   LPDIRECTINPUTDEVICE8A *pad = NULL;
 
   if (nPadsEnumerated == 0) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device));
   } else if (nPadsEnumerated == 1) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device));
   }
 
   if (!PADDINPUT->CreateDevice(instance->guidInstance, pad, NULL)) {
@@ -3309,12 +3707,15 @@ void CGamma::init() {
   m_fCurrentGamma = -1000.0f;
   m_fRequestedGamma = 1000.0f;
 
-  IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+  IDirect3DDevice9 *device =
+      static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
   int count = 0;
 
   device->GetDeviceCaps(&caps);
 
-  D3DCAPS9 *deviceCaps = (D3DCAPS9 *)RwD3D9GetCaps();
+  // PC clears a caps bit in RenderWare's own copy, which RW hands out const
+  D3DCAPS9 *deviceCaps =
+      static_cast<D3DCAPS9 *>(const_cast<void *>(RwD3D9GetCaps()));
 
   if (deviceCaps->DeclTypes & D3DDTCAPS_DEC3N) {
     deviceCaps->DeclTypes &= ~D3DDTCAPS_DEC3N;
@@ -3345,14 +3746,15 @@ void CGamma::setGamma(float fGamma, bool bApply) {
       return;
     }
 
-    IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+    IDirect3DDevice9 *device =
+        static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
 
     if (device) {
       float exponent = 1.0f - fGamma + 0.2f;
 
       if (!bGammaSaved) {
         bGammaSaved = true;
-        ((IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice())
+        static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice())
             ->GetGammaRamp(0, &savedGamma);
       }
 
@@ -3580,37 +3982,43 @@ void CreateVideoPlayer(int cmdShow, const char *file) {
   }
 
   hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC,
-                        IID_IGraphBuilder, (void **)&graphBuilder);
+                        IID_IGraphBuilder,
+                        reinterpret_cast<void **>(&graphBuilder));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = ((IGraphBuilderSlots *)graphBuilder)->RenderFile(wideFile, NULL);
+  hr = static_cast<IGraphBuilderSlots *>(graphBuilder)
+           ->RenderFile(wideFile, NULL);
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaControl, (void **)&mediaControl);
+  hr = graphBuilder->QueryInterface(IID_IMediaControl,
+                                    reinterpret_cast<void **>(&mediaControl));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaEventEx, (void **)&mediaEvent);
+  hr = graphBuilder->QueryInterface(IID_IMediaEventEx,
+                                    reinterpret_cast<void **>(&mediaEvent));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaSeeking, (void **)&videoFilter);
+  hr = graphBuilder->QueryInterface(IID_IMediaSeeking,
+                                    reinterpret_cast<void **>(&videoFilter));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IVideoWindow, (void **)&videoWindow);
+  hr = graphBuilder->QueryInterface(IID_IVideoWindow,
+                                    reinterpret_cast<void **>(&videoWindow));
 
   if (FAILED(hr)) {
     return;
@@ -3973,7 +4381,7 @@ static void ClipCursorToGameWindow(bool clip) {
     // grabbed (on high DPI displays)
     rect.right -= 1;
     rect.bottom -= 1;
-    MapWindowPoints(window, NULL, (POINT *)&rect, 2);
+    MapWindowPoints(window, NULL, reinterpret_cast<POINT *>(&rect), 2);
     cursorClipped = ClipCursor(&rect) != FALSE;
   } else if (!clip && cursorClipped) {
     ClipCursor(NULL);
@@ -4045,7 +4453,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
                                  // as the audio does (focA)
       ForegroundApp = FALSE;
       SetTimer(window, 1, (UINT)(1000.0f / RsGlobal.maxFPS), NULL);
-      RsEventHandler(rsACTIVATE, (void *)FALSE);
+      RsEventHandler(rsACTIVATE, static_cast<void *>(FALSE));
       ClipCursorToGameWindow(
           false); // SilentPatch's fix (ClipCursorToGameWindow): Alt+Tab frees
                   // the cursor
@@ -4053,7 +4461,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
       AudioEngine.ResumeAllSounds();
       CTimer::EndWindowAway();
       ShowCursor(FALSE);
-      RsEventHandler(rsACTIVATE, (void *)TRUE);
+      RsEventHandler(rsACTIVATE, reinterpret_cast<void *>(TRUE));
       ForegroundApp = TRUE;
     }
 
@@ -4064,7 +4472,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
   case WM_ACTIVATEAPP:
     if (bGammaSaved) {
       IDirect3DDevice9 *device =
-          (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+          static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
 
       if (!wParam) {
         if (device) {
@@ -4178,10 +4586,10 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
 
   case WM_SIZING: {
     if (bRWInitialised && gGameState == GS_PLAYING_GAME) {
-      RsEventHandler(rsIDLE, (void *)TRUE);
+      RsEventHandler(rsIDLE, reinterpret_cast<void *>(TRUE));
     }
 
-    RECT *rect = (RECT *)lParam;
+    RECT *rect = reinterpret_cast<RECT *>(lParam);
     RwRect r;
     r.h = rect->bottom - rect->top;
     r.w = rect->right - rect->left;
@@ -4217,13 +4625,15 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
     // dbt.h's DBT_DEVICEREMOVECOMPLETE (0x8004) for a DBT_DEVTYP_VOLUME (2)
     // with DBTF_MEDIA (1) in its flags at 0x10, and the drives' bits in its
     // unit mask ([3]): numbers, as this file doesn't include dbt.h
-    if (wParam == 0x8004 && ((DWORD *)lParam)[1] == 2 &&
+    if (wParam == 0x8004 && reinterpret_cast<DWORD *>(lParam)[1] == 2 &&
         AEAudioHardware.m_bInitialised &&
         AEAudioHardware.IsStreamingFromDVD() &&
-        (*(BYTE *)((char *)lParam + 0x10) & 1)) {
+        (*reinterpret_cast<BYTE *>(reinterpret_cast<char *>(lParam) + 0x10) &
+         1)) {
       uint8 letter = AEAudioHardware.GetDVDDriveLetter();
 
-      if (letter >= 'A' && ((1 << (letter - 'A')) & ((DWORD *)lParam)[3])) {
+      if (letter >= 'A' &&
+          ((1 << (letter - 'A')) & reinterpret_cast<DWORD *>(lParam)[3])) {
         OutputDebugStringA("About to check CD drive...");
 
         CTimer::m_CodePause = true;
@@ -4740,7 +5150,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           {
             WaitForFrameLimit();
             WaitForMenuFrameLimit(); // the pause menu's (#6000)
-            RsEventHandler(rsIDLE, (void *)TRUE);
+            RsEventHandler(rsIDLE, reinterpret_cast<void *>(TRUE));
             // SilentPatch's fix: the cursor held in the window, but free in the
             // menu, which has its own
             ClipCursorToGameWindow(!FrontEndMenuManager.m_bMenuActive);

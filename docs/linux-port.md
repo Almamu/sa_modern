@@ -292,7 +292,8 @@ the DirectInput 8 subset PC's input code calls, which the platform layer impleme
 | `dinput_port.cpp`, `dinput_pads.cpp` | DirectInput 8 | the mouse and pad devices osw.cpp's code creates, on the window layer's and `pads.h`'s; `dinput_pads.cpp`'s pads are the Windows exes' too ([Input](#input)) |
 | `paths.cpp` | the install folder, "My Documents" | the [data and user folders](#folders) |
 | `settings.cpp` | the registry | osw.cpp's registry values by name, in `sa.ini` ([docs/settings.md](settings.md), #5664; `settings.ini` before, now read only for the import) |
-| `cdstream_linux.cpp` | `IOP/cdstream/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine) |
+| `cdstream_linux.cpp` | `win/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine); `CdStreamRead`, `CdStreamGetStatus`, `CdStreamSync` and `CdStreamWait` ask gtasamf first, as Windows' do, so the entries a resource pack replaces are read from the pack (gtasamf#18, spec 008) |
+| `memory_linux.cpp`, `memory_macos.cpp` | `win/osw.cpp`'s `psGetMemoryInfo` | the machine's memory, the game's resident set and (i386) its address space, for the streaming memory budget and the performance overlay (#6066, `skeleton/platform.h`): `/proc/meminfo` and `/proc/self/statm` on Linux, `hw.memsize`, the Mach host's statistics and the task's basic info on macOS |
 | `win32.cpp` | kernel32 | the Win32 subset (with `MultiByteToWideChar` for the movies' names): a thread procedure may be WINAPI or cdecl (`CAESmoothFadeThread::SmoothFadeProc` is cast to `LPTHREAD_START_ROUTINE`), `SuspendThread` stops a thread at its next `Sleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), game paths are resolved without case for `fopen`, `chdir`, `mkdir` and `CreateFileA`, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a file call given `INVALID_HANDLE_VALUE`, NULL, a closed handle or another kind of handle fails with `ERROR_INVALID_HANDLE` as Windows does (live handles are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/win32_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `CreateFileA` |
 | `portlog.cpp`, `portlog.h` | `fprintf(stderr, ...)` | [the log](#the-log): the port's lines formatted where they're logged and written by a thread of its own (fmtlog's queues), on stderr and, with sa.ini's `LogFile=1`, to `gta_sa.log`; the Windows exes compile it too (#5733) |
 | `hang_watchdog.cpp` | (Windows' "not responding" and a debugger) | the [hang watchdog](#if-the-game-hangs): a report of every thread's backtrace and wait when the main thread makes no progress for 10 s, or on SIGQUIT/SIGUSR1 (#4843) |
@@ -552,7 +553,8 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   FIFO_RELAXED): the game can run up to the swapchain's images ahead of the display, so what's shown is a few refreshes
   old, more so when the display is a little slower than the limit (59.94 Hz at 60, [above](#allow-tearing)'s table's
   "up to 3 frames"). With Frame Pacing on, where the Vulkan device has `VK_KHR_present_id` and `VK_KHR_present_wait`
-  (RADV, NVIDIA's and others; not lavapipe), such a frame waits until the one before it is on screen:
+  (RADV, NVIDIA's and others; not lavapipe), or on the Windows exes' Direct3D 11 and 12 (DXGI's frame-latency object,
+  [docs/direct3d.md](direct3d.md#frame-pacing-both)), such a frame waits until the one before it is on screen:
   - the Vulkan backend gives each present an id (`RQVKDevice.cpp`'s `Present`) and, for a paced swap, waits on the
     render queue's thread with `vkWaitForPresentKHR` until it's shown (the swapchain stays that thread's alone);
   - `WaitForFrameLimit` (`osw_linux.cpp`, and `osw.cpp` for the Windows builds with RWMBR's renderers) waits for that
@@ -1132,6 +1134,31 @@ Android's RWMBR driver (#4449), built when pkg-config finds SDL2 (`GTASA_PORT_RE
   `$GTASA_PORT_INSTANCE_TEST=1` draws every mesh of the building pipelines as one instance through it,
   `$GTASA_PORT_INSTANCE_TEST=2` as two at the same matrix where it neither blends nor leaves depth unwritten: both must
   draw what the plain draws do.
+- **Shadow Quality High's shadow map** (#6025, `src/Game/Renderer/ShadowMap.cpp`, docs/settings.md's `ShadowQuality`):
+  the game draws its casters into a 4096x4096 camera texture (`PortShadowMapRasterSetup` makes it an RGBA8 target with
+  a 24-bit depth) between `PortShadowMapBeginCasters` and `PortShadowMapEndCasters`, and the scene's stored meshes
+  receive it between `PortShadowMapBeginReceivers` and `PortShadowMapEndReceivers` (bawines2.cpp). Two shader flags
+  take the bits nothing on PC sets: `SHADERFLAG_SHADOWCASTER` (DETAILTEXTURE's: the draw's vertex stage, the texture's
+  alpha tested, the light-space depth packed into red, green and blue) and `SHADERFLAG_SHADOWMAP` (ENHANCEDDETAIL's: the
+  world position in the map, a bilinear PCF of the packed depth on texture unit 2 (a 2x2 kernel within 30 m, one tap beyond; a grazing surface kept out by its slope from the derivatives), `ShadowMatrix`, `ShadowParams`
+  and `ShadowLight`), set by `EmuShader::EvaluateRenderFlags`. In the caster pass the custom pipelines draw their meshes
+  alone (`PortPipeDrawShadowCasters`) and a see-through material casts nothing. `tools/vkspirv.py`'s `shadow_map()`
+  adds the sets to the SPIR-V and DXBC tables. Any RQ backend draws it: a new one needs only unit 2 (a clamped
+  sampler) and an RGBA8 target with a depth. `$GTASA_PORT_SHADOWMAP=0` turns it off (High draws Medium then), a debug
+  aid only. Its target is `TCT_RGBA_8888_DATA`: GL ES keeps it 8-bit under Smooth Gradients, since Mesa's GL ES
+  samples a 16-bit target a little off, and the packed depth with it (#6039's GL ES dark regions).
+  - **Very High** (`ShadowQuality=4`) holds two cascades in one 8192x4096 raster: High's map on the left and a near one
+    on the right, 4096x4096 over a 32 m box ahead of the camera (0.78 cm a texel). Each caster pass draws into its
+    square: `PortShadowMapBeginCasters`' viewport arguments, so no backend needs a fourth texture unit. The boxes share
+    the light's axes and depth, so the receiver gets the near map's coordinates from the far one's with one more
+    uniform, `ShadowCascade` (the scale, the near box's corner and its depth bias; x is 0 at High, which keeps its
+    PCF). The receiver reads the 3x3 texels around the point's nearest in each cascade (9 reads, as High's near
+    kernel) and weighs their comparisons two ways: a bilinear comparison of the 2x2 around the point (sharp) and a
+    quadratic B-spline over all 9 (soft, about three texels wide). The blocked texels' mean depth gives the caster's
+    height over the point, and the soft weighing takes over as it rises (all of it at 6 m), so a contact shadow stays
+    sharp. Both come from the same reads, so the edge is one continuous falloff with no noise and no early outs. Each
+    comparison gets a slope bias from the receiver's
+    derivatives. The two cascades are mixed over a band at the near box's edge.
 
 ### Vulkan
 
@@ -2348,6 +2375,13 @@ The port's runs skip the start-up selection window (`GTASA_PORT_SELECT=skip`, #4
   on the render queue's thread and the CD stream (`$GTASA_PORT_RATE`'s counters), the cars and peds, and the render
   queue's commands of each type. The hook also holds the wanted level at 0: a new game's player in the still-locked
   San Fierro or Las Venturas got four stars and was killed by the police, and the hospital far off unloaded the scene.
+  The Windows exes write the same lines (perfwin1, `bench.py run --ssh`): the stamps by QueryPerformanceCounter, the
+  main thread's CPU by QueryThreadCycleTime (its TSC cycles at the TSC's rate), the CD stream's waits 0 (PC's
+  CdStream has no counters), and after the render queue's 64 commands D3D9's device calls of 47 kinds
+  (`$GTASA_SCENE_D3D9_COUNT`: draws and primitives, each Set* call and how many of them set what was already set,
+  from counting stand-ins put in the device's table of methods, which d3d9.dll keeps per device and rewrites, so the
+  hook puts them back a frame; they cost CPU, so count in runs of their own). A run's log names the GPU it's on
+  (`scene: D3D9 adapter`, `scene: renderer`, OpenGL's `renderer:` line).
   For comparing two builds' pictures (`bench.py shots`, `compare`): `$GTASA_SCENE_STEP_MS` steps the game's clock
   exactly that many milliseconds a frame (CTimer::Update) whatever the real time, and `$GTASA_SCENE_SHOT_AT` writes the
   last frame drawn (RwGrabScreen) into `$GTASA_SCENE_SHOT_PATH` that many frames after ready, then writes "shot
@@ -3538,7 +3572,7 @@ changed in src/](#what-phase-1-changed-in-src), phase 2 StencilShadows.cpp).
 | area | units | replaced by |
 |---|---|---|
 | window, messages, registry, video modes, DirectInput devices, DirectShow movies | win/osw.cpp | `platform/` on SDL2 (see the phases) |
-| CD streaming (overlapped Win32 reads) | IOP/cdstream/eecdstream_osw.cpp | a pthread reader on the Win32 subset's files |
+| CD streaming (overlapped Win32 reads) | win/eecdstream_osw.cpp | a pthread reader on the Win32 subset's files |
 | audio device (DirectSound, EAX) | AEAudioHardwarePC, AEAudioChannel, AEStaticChannel_PC, AEStreamingChannel, AESmoothFadeThread | Android's OpenAL layer (`OALManagement`) with PC's rates and mixing |
 | user tracks | AEWMADecoder, AudioFileQT (AEUserRadioTrackManager only without FFmpeg) | `audio/usertracks_ffmpeg.cpp`'s decoders on FFmpeg, PC's player and scan as they are ([User tracks](#user-tracks)) |
 | Direct3D 9 in the game | Pipes/MBR (4), RwStuff d3d9raster.c, d3d9texdic.c, TexturePool.cpp | PC's pipelines rewritten on Android's GL emulation, PC logic kept |

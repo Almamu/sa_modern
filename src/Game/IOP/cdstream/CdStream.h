@@ -22,8 +22,11 @@
 extern char gCdImageNames[MAX_CDIMAGES][64]; // #4452: an image name's 64 bytes,
                                              // as Android has them
 
-// PC only: the first image's size
-int32 GetGTA3ImgSize();
+// PC only: gta3.img's size in bytes, from the handle CdStreamOpen gave it
+// (#5998). PC took no handle and measured slot 0, which by then is the first
+// SFX pak (audio\SFX\FEET, opened before the images), into an int32 that
+// wraps for an image of 2 GB or more (a texture pack merged into gta3.img)
+Int64 GetGTA3ImgSize(int32 image);
 void CdStreamInit(int numChannels);
 void CdStreamShutdown();
 // The image's handle (its index in a position's top 8 bits), or -1 if it can't
@@ -40,6 +43,10 @@ int CdStreamSync(int cid);
 // read's error: CdStreamGetStatus still reports it. Real name unknown: there's
 // no such function in PC or Android
 int CdStreamWait(int cid, unsigned int microseconds);
+// Not PC's (#6066): how many times the main thread waited in CdStreamSync and
+// CdStreamWait since the start, and for how long in all, in nanoseconds (the
+// performance overlay's, through CStreaming::GetStats). Real name unknown
+void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds);
 #if defined(PLATFORM_LINUX)
 // The ports' (#5705, improvement 9): a hint that the `size` sectors at `posn`
 // (an image's handle in the top 8 bits, as CdStreamRead's) will be read soon.

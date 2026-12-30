@@ -13,13 +13,13 @@
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
+#include "../skeleton/platform.h" // psGetPerformanceCounter
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 
 // The numbers left bare in this file (#4452) are Android's literals too:
 // percentages out of 100.0f, alpha out of 255 (the fades and the loading tune's
@@ -175,7 +175,7 @@ void CLoadingScreen::LoadSplashes() {
   int32 choice;
   char texName[20];
   int32 txdId;
-  LARGE_INTEGER seed;
+  Int64 seed;
 
   CFileMgr::SetDir("MODELS\\TXD\\");
 
@@ -190,8 +190,8 @@ void CLoadingScreen::LoadSplashes() {
   for (i = 0; i < NUM_LOADSCS_SPLASHES; i++)
     choices[i] = i;
 
-  QueryPerformanceCounter(&seed);
-  srand(seed.LowPart);
+  seed = psGetPerformanceCounter();
+  srand((uint32)seed); // the counter's low 32 bits, as PC's LowPart
 
   for (i = 0, lastChoice = NUM_LOADSCS_SPLASHES - 1; i < NUM_LOADSCS_SPLASHES;
        lastChoice--, i++) {
@@ -421,11 +421,6 @@ void CLoadingScreen::Update() {
     AudioEngine.ServiceLoadingTune(fLoadingTuneFadeVolume);
   }
 }
-
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name, const char *value);
 
 // #5539: sa.ini's SkipIntro ([Game], #5664; the registry's before): 1 skips
 // every start-up screen, WinMain's two movies and the title's hold after the

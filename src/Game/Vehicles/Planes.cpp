@@ -102,7 +102,7 @@ static const float NEVADA_UNDERCARRIGE_ANGLE = 75.0f * PI / 180.0f;
 CPlane::CPlane(int nModelIndex, UInt8 CreatedBy)
     : CAutomobile(nModelIndex, CreatedBy, true) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
 
   m_vehicleType = VEHICLE_TYPE_PLANE;
 
@@ -759,7 +759,7 @@ void CPlane::ProcessFlyingCarStuff() {
           m_nSuspensionHydraulics >= HARRIER_NOZZLE_SWITCH_LIMIT) {
         tFlyingHandlingData *pPlaneHandling = pFlyingHandling;
         CVehicleModelInfo *pHeliModelInfo =
-            (CVehicleModelInfo *)CModelInfo::GetModelInfo(MODEL_HUNTER);
+            AsVehicleModelInfo(CModelInfo::GetModelInfo(MODEL_HUNTER));
         pFlyingHandling =
             mod_HandlingManager.GetFlyingPointer(pHeliModelInfo->m_handlingId);
 
@@ -983,7 +983,7 @@ void CPlane::PreRender() {
   RpAtomic *pRotorAtomic = nullptr;
   RpAtomic **ppAtomicData = &pRotorAtomic;
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   CColModel &colModel = GetColModel();
 
   // CAutomobile's own is skipped, as PC's
@@ -1058,8 +1058,7 @@ void CPlane::PreRender() {
 
       // the angle is the argument itself, not fAngle (#2371): see the note
       // above PreRender
-      quat.Set((RwV3d *)&vecDirn,
-               m_fYawControl * (PLANE_RUDDER_ANGLE * PI / 180.0f));
+      quat.Set(&vecDirn, m_fYawControl * (PLANE_RUDDER_ANGLE * PI / 180.0f));
       quat.Get(matrix.GetRwMatrix());
 
       if (GetModelIndex() == MODEL_VORTEX && m_aCarNodes[PLANE_MISC_B]) {
@@ -1094,7 +1093,7 @@ void CPlane::PreRender() {
 
       // the angle is the argument itself, not fAngle (#2371): see the note
       // above PreRender
-      quat.Set((RwV3d *)&vecDirn,
+      quat.Set(&vecDirn,
                fExtendFlapAngle +
                    m_fRollControl * (PLANE_AILERON_ANGLE * PI / 180.0f));
       quat.Get(matrix.GetRwMatrix());
@@ -1121,7 +1120,7 @@ void CPlane::PreRender() {
 
         // the angle is the argument itself, not fAngle (#2371): see the note
         // above PreRender
-        quat.Set((RwV3d *)&vecDirn,
+        quat.Set(&vecDirn,
                  m_fRollControl * (PLANE_AILERON_ANGLE * PI / 180.0f) -
                      fExtendFlapAngle);
         quat.Get(matrix.GetRwMatrix());
@@ -1154,7 +1153,7 @@ void CPlane::PreRender() {
 
       fAngle = m_fPitchControl * -(PLANE_ELEVATOR_ANGLE * PI / 180.0f);
 
-      quat.Set((RwV3d *)&vecDirn, fAngle);
+      quat.Set(&vecDirn, fAngle);
       quat.Get(matrix.GetRwMatrix());
 
       if (m_aCarNodes[PLANE_ELEVATOR_L]) {
@@ -1164,7 +1163,7 @@ void CPlane::PreRender() {
         fAngle = m_fPitchControl * (PLANE_ELEVATOR_ANGLE * PI / 180.0f);
 
         vecDirn.x *= -1.0f;
-        quat.Set((RwV3d *)&vecDirn, fAngle);
+        quat.Set(&vecDirn, fAngle);
         quat.Get(matrix.GetRwMatrix());
       }
     }
@@ -1321,7 +1320,7 @@ void CPlane::PreRender() {
         if (pParentMat && m_fxSysNozzle[i] == nullptr) {
           CVector offset(0.0f, 0.0f, 0.0f);
           m_fxSysNozzle[i] = g_fxMan.CreateFxSystem(
-              "jetthrust", (RwV3d *)&offset, pParentMat, false);
+              "jetthrust", static_cast<RwV3d *>(&offset), pParentMat, false);
           if (m_fxSysNozzle[i]) {
             m_fxSysNozzle[i]->Play();
             m_fxSysNozzle[i]->SetLocalParticles(true);
@@ -1332,7 +1331,8 @@ void CPlane::PreRender() {
 
       if (m_fxSysNozzle[0]) {
         CVector offset0(0.7f, -0.45f, 0.05f);
-        CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat1;
+        CMatrix nozzleMat =
+            GetMatrix() * *reinterpret_cast<CMatrix *>(pNozzleMat1);
         // Fix from SilentPatch (MIT, by Silent; by B1ack_Wh1te): the product's
         // RwMatrix flags are cleared. CMatrix's operator* leaves them (the word
         // after the right vector) as the stack had them, and the jet system
@@ -1340,42 +1340,45 @@ void CPlane::PreRender() {
         // rwMATRIXINTERNALIDENTITY RenderWare took the nozzle's matrix for the
         // identity and drew the Hydra's thrust at the map's origin (thrusters
         // missing)
-        rwMatrixSetFlags((RwMatrix *)&nozzleMat, 0);
-        m_fxSysNozzle[0]->SetMatrix((RwMatrix *)&nozzleMat);
-        m_fxSysNozzle[0]->SetOffsetPos((RwV3d *)&offset0);
+        rwMatrixSetFlags(reinterpret_cast<RwMatrix *>(&nozzleMat), 0);
+        m_fxSysNozzle[0]->SetMatrix(reinterpret_cast<RwMatrix *>(&nozzleMat));
+        m_fxSysNozzle[0]->SetOffsetPos(static_cast<RwV3d *>(&offset0));
         m_fxSysNozzle[0]->SetConstTime(true, thrust);
       }
 
       if (m_fxSysNozzle[1]) {
         CVector offset1(-0.82f, -0.45f, 0.05f);
-        CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat1;
+        CMatrix nozzleMat =
+            GetMatrix() * *reinterpret_cast<CMatrix *>(pNozzleMat1);
         rwMatrixSetFlags(
-            (RwMatrix *)&nozzleMat,
+            reinterpret_cast<RwMatrix *>(&nozzleMat),
             0); // Fix from SilentPatch (MIT, by Silent): as nozzle 0's
-        m_fxSysNozzle[1]->SetMatrix((RwMatrix *)&nozzleMat);
-        m_fxSysNozzle[1]->SetOffsetPos((RwV3d *)&offset1);
+        m_fxSysNozzle[1]->SetMatrix(reinterpret_cast<RwMatrix *>(&nozzleMat));
+        m_fxSysNozzle[1]->SetOffsetPos(static_cast<RwV3d *>(&offset1));
         m_fxSysNozzle[1]->SetConstTime(true, thrust);
       }
 
       if (m_fxSysNozzle[2]) {
         CVector offset2(0.63f, -0.45f, 0.07f);
-        CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat2;
+        CMatrix nozzleMat =
+            GetMatrix() * *reinterpret_cast<CMatrix *>(pNozzleMat2);
         rwMatrixSetFlags(
-            (RwMatrix *)&nozzleMat,
+            reinterpret_cast<RwMatrix *>(&nozzleMat),
             0); // Fix from SilentPatch (MIT, by Silent): as nozzle 0's
-        m_fxSysNozzle[2]->SetMatrix((RwMatrix *)&nozzleMat);
-        m_fxSysNozzle[2]->SetOffsetPos((RwV3d *)&offset2);
+        m_fxSysNozzle[2]->SetMatrix(reinterpret_cast<RwMatrix *>(&nozzleMat));
+        m_fxSysNozzle[2]->SetOffsetPos(static_cast<RwV3d *>(&offset2));
         m_fxSysNozzle[2]->SetConstTime(true, thrust);
       }
 
       if (m_fxSysNozzle[3]) {
         CVector offset3(-0.75f, -0.45f, 0.07f);
-        CMatrix nozzleMat = GetMatrix() * *(CMatrix *)pNozzleMat2;
+        CMatrix nozzleMat =
+            GetMatrix() * *reinterpret_cast<CMatrix *>(pNozzleMat2);
         rwMatrixSetFlags(
-            (RwMatrix *)&nozzleMat,
+            reinterpret_cast<RwMatrix *>(&nozzleMat),
             0); // Fix from SilentPatch (MIT, by Silent): as nozzle 0's
-        m_fxSysNozzle[3]->SetMatrix((RwMatrix *)&nozzleMat);
-        m_fxSysNozzle[3]->SetOffsetPos((RwV3d *)&offset3);
+        m_fxSysNozzle[3]->SetMatrix(reinterpret_cast<RwMatrix *>(&nozzleMat));
+        m_fxSysNozzle[3]->SetOffsetPos(static_cast<RwV3d *>(&offset3));
         m_fxSysNozzle[3]->SetConstTime(true, thrust);
       }
     } else {
@@ -1530,17 +1533,17 @@ void CPlane::PreRender() {
       CVector pos = GetMatrix() * cropSprayOffset;
       CVector vel = m_vecMoveSpeed * 10.0f;
       vel.z -= 3.0f;
-      g_fx.m_fxSysSmokeHuge->AddParticle(
-          (RwV3d *)&pos, (RwV3d *)&vel, 0.0f, &fxMults, FX_NO_ZROT,
-          FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
+      g_fx.m_fxSysSmokeHuge->AddParticle(&pos, &vel, 0.0f, &fxMults, FX_NO_ZROT,
+                                         FX_LIGHT_MULT_FULL,
+                                         FX_LIGHT_MULT_LIMIT, false);
     } else if (GetModelIndex() == MODEL_STUNT) {
       FxPrtMult_c fxMults(1.0f, 0.0f, 0.0f, 0.4f, 1.0f, 1.0f, 0.3f);
       CVector smokeOffset(0.0f, -5.0f, 0.0f);
       CVector pos = GetMatrix() * smokeOffset;
       CVector vel = m_vecMoveSpeed * 10.0f;
-      g_fx.m_fxSysSmokeHuge->AddParticle(
-          (RwV3d *)&pos, (RwV3d *)&vel, 0.0f, &fxMults, FX_NO_ZROT,
-          FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT, false);
+      g_fx.m_fxSysSmokeHuge->AddParticle(&pos, &vel, 0.0f, &fxMults, FX_NO_ZROT,
+                                         FX_LIGHT_MULT_FULL,
+                                         FX_LIGHT_MULT_LIMIT, false);
     }
   }
 
@@ -1565,7 +1568,7 @@ void CPlane::PreRender() {
 static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
   const RwUInt8 alpha = RpMaterialGetColor(pMaterial)->alpha;
   if (alpha != 0 && alpha != 255)
-    *(bool8 *)pData = true;
+    *static_cast<bool8 *>(pData) = true;
   return pMaterial;
 }
 
@@ -2120,7 +2123,7 @@ void CPlane::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   Damage.FuckCarCompletely(false);
 

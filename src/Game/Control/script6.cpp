@@ -154,20 +154,28 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)
+      static_cast<CAutomobile *>(pVehicle)
           ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = true;
     else
-      ((CAutomobile *)pVehicle)
+      static_cast<CAutomobile *>(pVehicle)
           ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = false;
     return 0;
   case COMMAND_CAN_PLAYER_START_MISSION:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     LatestCmpFlagResult = pPlayer->pPed->CanPlayerStartMission() != FALSE;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
   case COMMAND_MAKE_PLAYER_SAFE_FOR_CUTSCENE:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     CPad::GetPad(ScriptParams[0])->DisableControlsCutscenes();
     pPlayer->MakePlayerSafe(true, PLAYER_SAFE_EXTINGUISH_RANGE);
@@ -253,6 +261,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_FREE_HEALTH_CARE:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->bFreeHealthCare = true;
@@ -281,6 +292,10 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
         return 0;
       ScriptParams[0] = 65535 - ScriptParams[0];
     }
+
+    // a mission number outside MultiScriptArray launches nothing (#6158)
+    if (!CTheScripts::IsMissionScriptIndexValid(ScriptParams[0]))
+      return 0;
 
     CTimer::Suspend();
 
@@ -387,9 +402,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     NewTraction = *(float *)&ScriptParams[1];
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      ((CAutomobile *)pVehicle)->m_fExtraTractionMult = NewTraction;
+      AsAutomobile(pVehicle)->m_fExtraTractionMult = NewTraction;
     else
-      ((CBike *)pVehicle)->m_fExtraTractionMult = NewTraction;
+      static_cast<CBike *>(pVehicle)->m_fExtraTractionMult = NewTraction;
     return 0;
   case COMMAND_ARE_MEASUREMENTS_IN_METRES:
     if (CLocalisation::Metric())
@@ -647,6 +662,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_CHAR:
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPed = CPools::GetPedPool().GetAt(ScriptParams[1]);
     LatestCmpFlagResult = FALSE;
@@ -666,6 +686,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_OBJECT:
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[1]);
     LatestCmpFlagResult = FALSE;
@@ -694,42 +719,44 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
       pCurrent = pNextOne;
     }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_NUMBER:
+  case COMMAND_DISPLAY_TEXT_WITH_NUMBER: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+    }
     CollectParameters(1);
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = -1;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = ScriptParams[0];
+      pLine->NumberToInsert2 = -1;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_2_NUMBERS:
+  }
+  case COMMAND_DISPLAY_TEXT_WITH_2_NUMBERS: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+    }
     CollectParameters(2);
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = ScriptParams[1];
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = ScriptParams[0];
+      pLine->NumberToInsert2 = ScriptParams[1];
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
+  }
   case COMMAND_FAIL_CURRENT_MISSION:
     CTheScripts::FailCurrentMission = 2;
     return 0;
@@ -865,12 +892,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     // (PedIntelligence.cpp's form) brings out this file's copy of it (4893f0),
     // right after GetNearbyPeds' as in the header
     const int N = pPed->GetPedIntelligence()->GetMaxNumPedsInRange();
-    CEntity **ppNearbyEntities = pPed->GetPedIntelligence()->GetNearbyPeds();
+    CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
     LatestCmpFlagResult = FALSE;
     for (loop = 0; loop < (UInt32)N; loop++) {
-      CEntity *pNearbyEntity = ppNearbyEntities[loop];
-      if (pNearbyEntity) {
-        CPed *pNearbyPed = (CPed *)pNearbyEntity;
+      CPed *pNearbyPed = pIntelligence->GetNearbyPed(loop);
+      if (pNearbyPed) {
         if (!pNearbyPed->IsAlive()) {
           if (CPedGeometryAnalyser::CanPedTargetPed(*pPed, *pNearbyPed, true)) {
             LatestCmpFlagResult = TRUE;
@@ -888,6 +914,12 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_REMOTE_CONTROLLED_CAR:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives -1, no car (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pRemoteVehicle)
       ScriptParams[0] =
@@ -1005,8 +1037,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     if (pVehicle->m_pFire)
       LatestCmpFlagResult = TRUE;
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-        ((CAutomobile *)pVehicle)->Damage.GetEngineStatus() >=
-            DT_ENGINE_ON_FIRE)
+        AsAutomobile(pVehicle)->Damage.GetEngineStatus() >= DT_ENGINE_ON_FIRE)
       LatestCmpFlagResult = TRUE;
     if (pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
       LatestCmpFlagResult = TRUE;
@@ -1020,7 +1051,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < 2; loop++) {
-          if (((CBike *)pVehicle)->m_nWheelStatus[loop] == DT_WHEEL_BURST)
+          if (AsBike(pVehicle)->m_nWheelStatus[loop] == DT_WHEEL_BURST)
             LatestCmpFlagResult = TRUE;
         }
       } else {
@@ -1030,19 +1061,18 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
           ScriptParams[1] = 0;
         else if (ScriptParams[1] == 3)
           ScriptParams[1] = 1;
-        if (((CBike *)pVehicle)->m_nWheelStatus[ScriptParams[1]] ==
-            DT_WHEEL_BURST)
+        if (AsBike(pVehicle)->m_nWheelStatus[ScriptParams[1]] == DT_WHEEL_BURST)
           LatestCmpFlagResult = TRUE;
       }
     } else {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < MAX_WHEELS; loop++) {
-          if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(loop) ==
-              DT_WHEEL_BURST)
+          if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
+                  loop) == DT_WHEEL_BURST)
             LatestCmpFlagResult = TRUE;
         }
-      } else if (((CAutomobile *)pVehicle)
-                     ->Damage.GetWheelStatus(ScriptParams[1]) == DT_WHEEL_BURST)
+      } else if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
+                     ScriptParams[1]) == DT_WHEEL_BURST)
         LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -1063,9 +1093,8 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    ((CAutomobile *)pVehicle)
-        ->TellHeliToGoToCoors(NewX, NewY, NewZ, fMinHeightAboveTerrain,
-                              fLowestFlightHeight);
+    static_cast<CAutomobile *>(pVehicle)->TellHeliToGoToCoors(
+        NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_IS_INT_VAR_EQUAL_TO_CONSTANT:
     pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);

@@ -172,7 +172,16 @@ void CTheScripts::ReinitialiseSwitchStatementData() {
   NumberOfEntriesInSwitchTable = 0;
 }
 
+// PC wrote each case at NumberOfEntriesInSwitchTable with no test against the
+// table's 75 entries, so a switch with more cases wrote past it (in the Linux
+// port, over ScriptParams and the statics after it) (#6147). The cases past a
+// full table are dropped: the compiler writes them in order of their values
+// and the table is searched by halves, so the 75 kept stay in order, and a
+// value whose case was dropped goes to the switch's default. No switch of PC's
+// scripts has more than 67 cases
 void CTheScripts::AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress) {
+  if (NumberOfEntriesInSwitchTable >= NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    return;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Value = NewValue;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Address = NewAddress;
   NumberOfEntriesInSwitchTable++;
@@ -188,8 +197,22 @@ void CTheScripts::UseSwitchJumpTable(Int32 *pJumpAddress) {
 
   *pJumpAddress = 0;
 
+  // a switch with no cases goes to its default (#6147): PC searched the table
+  // from entry 0 to entry 255 (NumberOfEntriesInSwitchTable - 1 as a UInt8),
+  // past the table's end
+  if (NumberOfEntriesInSwitchTable == 0) {
+    *pJumpAddress = SwitchDefaultAddress;
+    ReinitialiseSwitchStatementData();
+    return;
+  }
+
+  // never past the table, as AddToSwitchJumpTable keeps it (#6147)
+  uint16 numEntries = NumberOfEntriesInSwitchTable;
+  if (numEntries > NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    numEntries = NUM_SWITCH_JUMP_TABLE_ENTRIES;
+
   Lowest = 0;
-  Highest = NumberOfEntriesInSwitchTable - 1;
+  Highest = numEntries - 1;
   bFound = FALSE;
 
   while (!bFound && Highest - Lowest > 1) {
@@ -604,8 +627,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim) {
       pAnim->SetSpeed(*(float *)&ScriptParams[0]);
@@ -617,9 +639,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
     LatestCmpFlagResult = FALSE;
     if (pObj->m_pRwObject && RwObjectGetType(pObj->m_pRwObject) == rpCLUMP &&
-        RpAnimBlendClumpIsInitialized((RpClump *)pObj->m_pRwObject)) {
-      if (RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject,
-                                         AnimName)) {
+        RpAnimBlendClumpIsInitialized(pObj->GetRwClump())) {
+      if (RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName)) {
         LatestCmpFlagResult = TRUE;
       }
     }
@@ -631,8 +652,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     temp_float = 0.0f;
     if (pAnim) {
       temp_float = pAnim->GetCurrentTime();
@@ -645,8 +665,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim) {
       pAnim->SetCurrentTime(*(float *)&ScriptParams[0] * pAnim->GetTotalTime());
@@ -821,10 +840,11 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1]) {
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
     } else {
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged =
-          FALSE;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = FALSE;
     }
     return 0;
   case COMMAND_SET_HELI_REACHED_TARGET_DISTANCE:
@@ -982,7 +1002,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
                                &NumOfEntities, SCRIPT_MAX_ENTITIES_FOUND,
                                pEntityArray, false, false, false, true, false);
     for (loop = 0; loop < (UInt32)NumOfEntities; loop++) {
-      pObj = (CObject *)pEntityArray[loop];
+      pObj = static_cast<CObject *>(pEntityArray[loop]);
       if (pObj->GetIsTypeObject() && pObj->m_nObjectFlags.bIsStealable) {
         ObjPos = pObj->GetPosition();
         DiffVector = ObjPos - CVector(NewX, NewY, NewZ);
@@ -995,7 +1015,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     }
     if (pClosestObj) {
       ScriptParams[0] =
-          CPools::GetObjectPool().GetIndex((CObject *)pClosestObj);
+          CPools::GetObjectPool().GetIndex(static_cast<CObject *>(pClosestObj));
     } else {
       ScriptParams[0] = -1;
     }
@@ -1138,16 +1158,23 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     }
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
-  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP:
+  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP: {
     CollectParameters(1);
-    pPlayer = &CWorld::Players[ScriptParams[0]];
+    const int32 playerIndex = ScriptParams[0];
     ReadTextLabelFromScript(ClothesTextureName, SCRIPT_TEXT_LABEL16_LENGTH);
     ReadTextLabelFromScript(ClothesModelName, SCRIPT_TEXT_LABEL16_LENGTH);
     CollectParameters(1);
+    // a player index outside CWorld::Players gives nothing and buys nothing
+    // (#6158); the labels and the body part are still read, so the script
+    // goes on at the right place
+    if (!CWorld::IsPlayerIndexValid(playerIndex))
+      return 0;
+    pPlayer = &CWorld::Players[playerIndex];
     pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(
         ClothesTextureName, ClothesModelName, ScriptParams[0]);
     CShopping::SetPlayerHasBought(CKeyGen::GetUppercaseKey(ClothesTextureName));
     return 0;
+  }
   case COMMAND_CLEAR_LOADED_SHOP:
     CShopping::RemoveLoadedShop();
     return 0;
@@ -1769,6 +1796,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_IS_PLAYER_PERFORMING_WHEELIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
@@ -1782,6 +1814,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PERFORMING_STOPPIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
@@ -1886,33 +1923,32 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
       CEntryExitManager::SetEnabledByName(TextLabel, false);
     }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_FLOAT:
+  case COMMAND_DISPLAY_TEXT_WITH_FLOAT: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    {
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
       // Android's locals, without its aspect correction
       float x = *(float *)&ScriptParams[0];
       float y = *(float *)&ScriptParams[1];
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextAtX = x;
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextAtY = y;
+      pLine->ScriptTextAtX = x;
+      pLine->ScriptTextAtY = y;
     }
     CollectParameters(2);
     temp_float = *(float *)&ScriptParams[0];
     temp_int = (Int32)temp_float;
     fraction = temp_float - temp_int;
     fraction_int = (Int32)(fraction * CMaths::Pow(10.0f, ScriptParams[1]));
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = temp_int;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = fraction_int;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = temp_int;
+      pLine->NumberToInsert2 = fraction_int;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
+  }
   case COMMAND_DOES_GROUP_EXIST: {
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
@@ -2020,22 +2056,20 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     CTask *pTask;
 
     pTask = new CTaskComplexSequence;
-    ((CTaskComplexSequence *)pTask)
-        ->AddTask(new CTaskComplexGoToPointAndStandStill(
+    AsTask<CTaskComplexSequence>(pTask)->AddTask(
+        new CTaskComplexGoToPointAndStandStill(
             PEDMOVE_WALK, v,
             CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
             CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false,
             false));
     if (iTime > 0) {
-      ((CTaskComplexSequence *)pTask)
-          ->AddTask(new CTaskSimpleSlideToCoord(
-              v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
-              bRunInSequence, iTime));
+      AsTask<CTaskComplexSequence>(pTask)->AddTask(new CTaskSimpleSlideToCoord(
+          v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
+          bRunInSequence, iTime));
     } else {
-      ((CTaskComplexSequence *)pTask)
-          ->AddTask(new CTaskSimpleSlideToCoord(
-              v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
-              bRunInSequence, -1));
+      AsTask<CTaskComplexSequence>(pTask)->AddTask(new CTaskSimpleSlideToCoord(
+          v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
+          bRunInSequence, -1));
     }
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
@@ -2129,7 +2163,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
             CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
       }
       if (pTask) {
-        pVehicle = ((CTaskComplexEnterCar *)pTask)->GetTargetVehicle();
+        pVehicle = AsTask<CTaskComplexEnterCar>(pTask)->GetTargetVehicle();
       } else {
         pVehicle = nullptr;
       }
@@ -2259,10 +2293,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     CollectParameters(5);
     tempRGBA = CRGBA(ScriptParams[1], ScriptParams[2], ScriptParams[3],
                      ScriptParams[4]);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextDropShadowColour = tempRGBA;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextEdge = ScriptParams[0];
+    // nothing to set past this frame's full list (#6141)
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextDropShadowColour = tempRGBA;
+      pLine->ScriptTextEdge = ScriptParams[0];
+    }
     return 0;
   case COMMAND_SET_CAR_ENGINE_BROKEN:
     CollectParameters(2);
@@ -2330,9 +2365,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) {
       // a heli keeps its rotor speed in m_aWheelAngularVelocity[1]
-      ((CHeli *)pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
+      (AsHeli(pVehicle))->m_aWheelAngularVelocity[1] = 0.22f;
     } else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE) {
-      ((CPlane *)pVehicle)->m_fEngineSpeed = 0.18f;
+      AsPlane(pVehicle)->m_fEngineSpeed = 0.18f;
     }
     return 0;
   case COMMAND_DISPLAY_HUD:

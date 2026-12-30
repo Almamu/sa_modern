@@ -11,6 +11,7 @@
 #include "ModelInfo/VehicleModelInfo.h"
 #include "Pipes/MBR/CustomPipelinesCommon.h"
 #include "Pipes/VehicleShinePS2.h"
+#include "Renderer/GraphicsQuality.h"
 #include "Renderer/clouds.h"
 #include "RwStuff/PipelinePlugin.h"
 #include "RwStuff/VisibilityPlugins.h"
@@ -242,6 +243,10 @@ static bool CalculateEnvMapTransScale(RpAtomic *pAtomic,
 void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
                                                   void *object, RwUInt8 type,
                                                   RwUInt32 flags) {
+  // #6025: the shadow map's caster pass draws the meshes alone, with none of
+  // the env maps, the specular light or the paint colours
+  if (PortPipeDrawShadowCasters(repEntry, flags))
+    return;
   float fLightingMult = m_EnvMapLightingMult * 1.85f;
   RpAtomic *atomic = (RpAtomic *)object;
   const RwUInt32 geometryFlags =
@@ -276,7 +281,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     float fSpecular;
     float fPower;
 
-    if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH)
+    // #6026: Reflections' Medium, PC's at Visual FX High and up
+    if (GetReflectionQuality() >= REFLECTION_QUALITY_MEDIUM)
       bSpecMap = (passMask >> 2) & 1;
     else
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;

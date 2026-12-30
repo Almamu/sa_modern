@@ -32,6 +32,7 @@
 #include "../Renderer/2DEffect.h"
 #include "../Renderer/Coronas.h"
 #include "../Renderer/CustomRoadsignMgr.h"
+#include "../Renderer/ShadowQuality.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/fluff.h"
@@ -59,6 +60,7 @@
 // RenderWare's UV animation and MatFX plugins
 #include <rpuvanim.h>
 
+#include "../RwStuff/RenderState.h"
 #include <rpmatfx.h>
 
 CEntity::CEntity() {
@@ -330,20 +332,22 @@ void CEntity::CreateRwObject() {
       gBuildings++;
 
     if (HasFullTransform())
-      m_pMat->UpdateRwMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+      m_pMat->UpdateRwMatrix(
+          &static_cast<RwFrame *>(m_pRwObject->parent)->modelling);
     else
-      m_transform.UpdateRwMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+      m_transform.UpdateRwMatrix(
+          &static_cast<RwFrame *>(m_pRwObject->parent)->modelling);
 
     if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
       if (CTagManager::IsTag(this))
         CTagManager::ResetAlpha(this);
       if (m_pRwObject)
-        nvc((RpAtomic *)m_pRwObject, true);
+        nvc(GetRwAtomic(), true);
     } else if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-      if (((CClumpModelInfo *)pModel)->GetIsAnimated()) {
+      if (static_cast<CClumpModelInfo *>(pModel)->GetIsAnimated()) {
         if (GetIsTypeObject()) {
-          if (!((CPhysical *)this)->m_pMovingListNode)
-            ((CPhysical *)this)->AddToMovingList();
+          if (!AsPhysical(this)->m_pMovingListNode)
+            AsPhysical(this)->AddToMovingList();
           SetIsStatic(false);
         } else {
           CPtrNodeDoubleLink *pMovingListNode = new CPtrNodeDoubleLink(this);
@@ -352,11 +356,11 @@ void CEntity::CreateRwObject() {
 
         if (m_pLod && m_pLod->m_pRwObject &&
             RwObjectGetType(m_pLod->m_pRwObject) == rpCLUMP) {
-          CAnimBlendAssociation *pLodAnim = RpAnimBlendClumpGetFirstAssociation(
-              (RpClump *)m_pLod->m_pRwObject);
+          CAnimBlendAssociation *pLodAnim =
+              RpAnimBlendClumpGetFirstAssociation(m_pLod->GetRwClump());
           if (pLodAnim) {
             CAnimBlendAssociation *pAnim =
-                RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject);
+                RpAnimBlendClumpGetFirstAssociation(GetRwClump());
             if (pAnim)
               pAnim->SetCurrentTime(pLodAnim->GetCurrentTime());
           }
@@ -372,9 +376,9 @@ void CEntity::CreateRwObject() {
 
     RpAtomic *pAtomic;
     if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-      pAtomic = (RpAtomic *)m_pRwObject;
+      pAtomic = GetRwAtomic();
     else
-      pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);
+      pAtomic = GetFirstAtomic(GetRwClump());
 
     if (!CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic))
       m_nFlags.bLightObject = true;
@@ -388,18 +392,19 @@ void CEntity::AttachToRwObject(RwObject *pObj, bool bUpdateMatrix) {
   m_pRwObject = pObj;
   if (m_pRwObject) {
     if (bUpdateMatrix)
-      GetMatrix().UpdateMatrix(&((RwFrame *)m_pRwObject->parent)->modelling);
+      GetMatrix().UpdateMatrix(
+          &static_cast<RwFrame *>(m_pRwObject->parent)->modelling);
 
     // the original tests for rpATOMIC first (cmp al, 1 / je to the end), with
     // nothing to do for it
     if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
     } else if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-      CClumpModelInfo *pModel =
-          (CClumpModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      CClumpModelInfo *pModel = static_cast<CClumpModelInfo *>(
+          CModelInfo::GetModelInfo(m_nModelIndex));
       if (pModel->GetIsAnimated()) {
         if (GetIsTypeObject()) {
-          if (!((CPhysical *)this)->m_pMovingListNode)
-            ((CPhysical *)this)->AddToMovingList();
+          if (!AsPhysical(this)->m_pMovingListNode)
+            AsPhysical(this)->AddToMovingList();
           SetIsStatic(false);
         } else {
           CPtrNodeDoubleLink *pMovingListNode = new CPtrNodeDoubleLink(this);
@@ -425,7 +430,8 @@ void CEntity::DetachFromRwObject() {
 
     CBaseModelInfo *pModel = CModelInfo::GetModelInfo(m_nModelIndex);
     if (pModel->GetModelType() == MI_TYPE_CLUMP &&
-        ((CClumpModelInfo *)pModel)->GetIsAnimated() && !GetIsTypeObject())
+        static_cast<CClumpModelInfo *>(pModel)->GetIsAnimated() &&
+        !GetIsTypeObject())
       CWorld::GetMovingEntityPtrList().Remove(this);
 
     DestroyEffects();
@@ -442,12 +448,12 @@ void CEntity::DeleteRwObject() {
     // its explosion still plays
     g_fxMan.DetachFromMatrices(GetRwMatrix(), 1);
     if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
-      RpAtomic *pAtomic = (RpAtomic *)m_pRwObject;
+      RpAtomic *pAtomic = GetRwAtomic();
       RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
       RpAtomicDestroy(pAtomic);
       RwFrameDestroy(pFrame);
     } else if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-      RpClump *pClump = (RpClump *)m_pRwObject;
+      RpClump *pClump = GetRwClump();
       // A memory-safety fix of PC's own code (#4427, found by the sanitizer
       // run): effects attached to one of the clump's bones (a gang member's
       // exhale) would go on reading its matrices after they're freed here
@@ -473,7 +479,8 @@ void CEntity::DeleteRwObject() {
 
     CBaseModelInfo *pModel = CModelInfo::GetModelInfo(m_nModelIndex);
     if (pModel->GetModelType() == MI_TYPE_CLUMP &&
-        ((CClumpModelInfo *)pModel)->GetIsAnimated() && !GetIsTypeObject())
+        static_cast<CClumpModelInfo *>(pModel)->GetIsAnimated() &&
+        !GetIsTypeObject())
       CWorld::GetMovingEntityPtrList().Remove(this);
 
     DestroyEffects();
@@ -522,14 +529,15 @@ void CEntity::GetBoundCentre(CVector &centre) const {
 
 void CEntity::UpdateRwFrame() {
   if (m_pRwObject)
-    RwFrameUpdateObjects((RwFrame *)rwObjectGetParent(m_pRwObject));
+    RwFrameUpdateObjects(
+        static_cast<RwFrame *>(rwObjectGetParent(m_pRwObject)));
 }
 
 void CEntity::UpdateRpHAnim() {
-  if (IsClumpSkinned((RpClump *)m_pRwObject)) {
+  if (IsClumpSkinned(GetRwClump())) {
     if (!m_nFlags.bDontUpdateHierarchy)
       RpHAnimHierarchyUpdateMatrices(
-          GETANIMHIERARCHYFROMSKINCLUMP((RpClump *)m_pRwObject));
+          GETANIMHIERARCHYFROMSKINCLUMP(GetRwClump()));
   }
 }
 
@@ -538,16 +546,15 @@ void CEntity::UpdateAnim() {
 
   if (m_pRwObject) {
     if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-      if (RpAnimBlendClumpGetFirstAssociation((RpClump *)m_pRwObject)) {
+      if (RpAnimBlendClumpGetFirstAssociation(GetRwClump())) {
         if (GetIsTypeObject() &&
-            ((CObject *)this)->ObjectCreatedBy == CUTSCENE_OBJECT)
+            AsObject(this)->ObjectCreatedBy == CUTSCENE_OBJECT)
           RpAnimBlendClumpUpdateAnimations(
-              (RpClump *)m_pRwObject, CTimer::GetTimeStepInSecondsNonClipped(),
-              true);
+              GetRwClump(), CTimer::GetTimeStepInSecondsNonClipped(), true);
         else {
           if (!m_nFlags.bOffscreen)
             m_nFlags.bOffscreen = !GetIsOnScreen();
-          RpAnimBlendClumpUpdateAnimations((RpClump *)m_pRwObject,
+          RpAnimBlendClumpUpdateAnimations(GetRwClump(),
                                            CTimer::GetTimeStepInSeconds(),
                                            !m_nFlags.bOffscreen);
         }
@@ -557,9 +564,9 @@ void CEntity::UpdateAnim() {
 }
 
 bool CEntity::HasPreRenderEffects() {
-  if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))
+  if (static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(m_nModelIndex))
           ->GetIsAnyTree() ||
-      ((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))
+      static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(m_nModelIndex))
           ->GetIsCrane())
     return true;
 
@@ -572,7 +579,7 @@ bool CEntity::HasPreRenderEffects() {
       m_nModelIndex == MI_MINI_MAGNET || m_nModelIndex == MI_CRANE_HARNESS ||
       m_nModelIndex == miBonyrdwindsock || m_nModelIndex == MI_FLARE ||
       CGlass::IsObjectGlass(this) ||
-      (GetIsTypeObject() && ((CObject *)this)->m_nObjectFlags.bIsPickUp) ||
+      (GetIsTypeObject() && AsObject(this)->m_nObjectFlags.bIsPickUp) ||
       CTrafficLights::IsMITrafficLight(m_nModelIndex) ||
       m_nModelIndex == miLamppost1 || m_nModelIndex == miLamppost2 ||
       m_nModelIndex == miLamppost3 || m_nModelIndex == miDoublestreetlight1)
@@ -592,10 +599,10 @@ bool CEntity::DoesNotCollideWithFlyers() {
   // libGTASA: two one-line `if (...) return true;` tests (rows 995:7 and 996:7,
   // an `if (`'s column as in HasPreRenderEffects' 945:7); the ret's row is the
   // closing brace (more than one return); r15c gives its code
-  if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))
+  if (static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(m_nModelIndex))
           ->GetIsAnyTree())
     return true;
-  if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))
+  if (static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(m_nModelIndex))
           ->GetDontCollideWithFlyer())
     return true;
   return false;
@@ -659,14 +666,14 @@ void CEntity::PreRender() {
     if (pAtomicModel)
       nvc(pAtomicModel->GetAtomic(), false);
     else if (pBaseModel->GetModelType() == MI_TYPE_CLUMP)
-      nvcClump((RpClump *)pBaseModel->GetRwObject(), false);
+      nvcClump(reinterpret_cast<RpClump *>(pBaseModel->GetRwObject()), false);
   }
 
   if (!m_nFlags.bHasPreRenderEffects)
     return;
 
   if (pAtomicModel && pAtomicModel->GetIsAnyTree() &&
-      !(GetIsTypeObject() && ((CObject *)this)->m_nObjectFlags.bHasExploded)) {
+      !(GetIsTypeObject() && AsObject(this)->m_nObjectFlags.bHasExploded)) {
     float Distance =
         CMaths::Sqrt((TheCamera.GetPosition().x - GetPosition().x) *
                          (TheCamera.GetPosition().x - GetPosition().x) +
@@ -694,7 +701,7 @@ void CEntity::PreRender() {
     } else if (m_nModelIndex == MI_CARMINE ||
                m_nModelIndex == MI_NAUTICALMINE ||
                m_nModelIndex == MI_BRIEFCASE) {
-      if (((CObject *)this)->m_nObjectFlags.bIsPickUp) {
+      if (AsObject(this)->m_nObjectFlags.bIsPickUp) {
         CPickups::DoMineEffects(this);
         UpdateRwMatrix();
         UpdateRwFrame();
@@ -743,7 +750,7 @@ void CEntity::PreRender() {
                                CORONA_DEFAULT_FADE_SPEED, false, false);
     } else if (CGlass::IsObjectGlass(this)) {
       PreRenderForGlassWindow();
-    } else if (((CObject *)this)->m_nObjectFlags.bIsPickUp) {
+    } else if (static_cast<CObject *>(this)->m_nObjectFlags.bIsPickUp) {
       CPickups::DoPickUpEffects(this);
       UpdateRwMatrix();
       UpdateRwFrame();
@@ -753,7 +760,8 @@ void CEntity::PreRender() {
         CVector PointLeft, PointRight;
         PointLeft = GetPosition() - TheCamera.GetMatrix().GetRight() * 0.07f;
         PointRight = GetPosition() + TheCamera.GetMatrix().GetRight() * 0.07f;
-        if (((CPhysical *)this)->m_vecMoveSpeed.Magnitude2D() > 0.03f)
+        if (static_cast<CPhysical *>(this)->m_vecMoveSpeed.Magnitude2D() >
+            0.03f)
           CMotionBlurStreaks::RegisterStreak((s_native)this, 100, 100, 100, 255,
                                              PointLeft, PointRight);
       } else if (m_nModelIndex == MODEL_MOLOTOV) // the molotov
@@ -761,7 +769,8 @@ void CEntity::PreRender() {
         CVector PointLeft, PointRight;
         PointLeft = GetPosition() - TheCamera.GetMatrix().GetRight() * 0.07f;
         PointRight = GetPosition() + TheCamera.GetMatrix().GetRight() * 0.07f;
-        if (((CPhysical *)this)->m_vecMoveSpeed.Magnitude2D() > 0.03f) {
+        if (static_cast<CPhysical *>(this)->m_vecMoveSpeed.Magnitude2D() >
+            0.03f) {
           bool8 doStreak = true;
           float waterLevel;
           if (CWaterLevel::GetWaterLevelNoWaves(
@@ -775,7 +784,9 @@ void CEntity::PreRender() {
                                                255, PointLeft, PointRight);
         }
       } else if (m_nModelIndex == MI_BEACHBALL) {
-        if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f) {
+        // #6025: not at Shadow Quality Disabled
+        if (AreObjectShadowsEnabled() &&
+            (TheCamera.GetPosition() - GetPosition()).Magnitude() < 50.0f) {
           CVector Temp = GetPosition();
           CShadows::StoreShadowToBeRendered(
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 0.4f, 0.0f, 0.0f, -0.4f,
@@ -788,7 +799,9 @@ void CEntity::PreRender() {
                  m_nModelIndex == MI_CRANE_MAGNET ||
                  m_nModelIndex == MI_MINI_MAGNET ||
                  m_nModelIndex == MI_CRANE_HARNESS) {
-        if ((TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f) {
+        // #6025: not at Shadow Quality Disabled
+        if (AreObjectShadowsEnabled() &&
+            (TheCamera.GetPosition() - GetPosition()).Magnitude() < 110.0f) {
           CVector Temp = GetPosition();
           CShadows::StoreShadowToBeRendered(
               SHAD_TYPE_DARK, gpShadowPedTex, &Temp, 2.0f, 0.0f, 0.0f, -2.0f,
@@ -884,7 +897,7 @@ void CEntity::Render() {
 
   if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
     if (CTagManager::IsTag(this)) {
-      CTagManager::RenderTagForPC((RpAtomic *)m_pRwObject);
+      CTagManager::RenderTagForPC(GetRwAtomic());
       return;
     }
   }
@@ -892,7 +905,7 @@ void CEntity::Render() {
   uint32 currAlphaRef = 0;
   if (GetModelIndex() == MI_JELLYFISH || GetModelIndex() == MI_JELLYFISH01) {
     RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &currAlphaRef);
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
   }
 
   m_nFlags.bImBeingRendered = true;
@@ -903,13 +916,13 @@ void CEntity::Render() {
   // instance (CRenderer::GroupInstances) leaves out its atomic
   if (RwObjectGetType(m_pRwObject) == rpATOMIC) {
     if (CRenderer::IsDrawingPS2AlphaTest())
-      CRenderer::RenderAtomicPS2Alpha((RpAtomic *)m_pRwObject);
+      CRenderer::RenderAtomicPS2Alpha(GetRwAtomic());
     else if (!CRenderer::IsInstanceDrawn())
-      RpAtomicRender((RpAtomic *)m_pRwObject);
+      RpAtomicRender(GetRwAtomic());
   } else if (GetIsTypeBuilding() || GetIsTypeDummy() || GetIsTypeObject())
-    CRenderer::RenderClumpOpaqueFirst((RpClump *)m_pRwObject);
+    CRenderer::RenderClumpOpaqueFirst(GetRwClump());
   else
-    RpClumpRender((RpClump *)m_pRwObject);
+    RpClumpRender(GetRwClump());
 
   CStreaming::RenderEntity(m_pLastRenderedLink);
 
@@ -917,7 +930,7 @@ void CEntity::Render() {
 
   if (GetModelIndex() == MI_JELLYFISH || GetModelIndex() == MI_JELLYFISH01)
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)currAlphaRef);
+                     reinterpret_cast<void *>((uintptr_t)currAlphaRef));
 
   m_nFlags.bImBeingRendered = false;
 }
@@ -975,9 +988,9 @@ bool CEntity::GetIsBoundingBoxOnScreen() {
   for (int32 i = 0; i < NUM_REJECTION_PLANES; i++) {
     CVector &normal = entitySpaceNormals[i];
     // the index is the normal's sign bit, read from its bits
-    nearestCorner.x = bbExtents[*(uint32 *)&normal.x >> 31].x;
-    nearestCorner.y = bbExtents[*(uint32 *)&normal.y >> 31].y;
-    nearestCorner.z = bbExtents[*(uint32 *)&normal.z >> 31].z;
+    nearestCorner.x = bbExtents[*reinterpret_cast<uint32 *>(&normal.x) >> 31].x;
+    nearestCorner.y = bbExtents[*reinterpret_cast<uint32 *>(&normal.y) >> 31].y;
+    nearestCorner.z = bbExtents[*reinterpret_cast<uint32 *>(&normal.z) >> 31].z;
 
     nearestCorner = TransformIntoWorldSpace(nearestCorner);
 
@@ -1184,7 +1197,8 @@ void CEntity::ModifyMatrixForTreeInWind() {
       pRwMatrix->at.x = WindValue * 0.015f * CWeather::Wind;
     }
 
-    if (((CAtomicModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+    if (static_cast<CAtomicModelInfo *>(
+            CModelInfo::GetModelInfo(GetModelIndex()))
             ->GetIsPalmTree())
       pRwMatrix->at.x += CWeather::Wind * 0.03f;
 
@@ -1277,7 +1291,8 @@ static RpAtomic *SetAtomicAlpha(RpAtomic *pAtomic, void *data) {
   RpGeometry *pGeom = RpAtomicGetGeometry(pAtomic);
   uint32 flags = RpGeometryGetFlags(pGeom);
   RpGeometrySetFlags(pGeom, flags | rpGEOMETRYMODULATEMATERIALCOLOR);
-  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB, (void *)(intptr_t)nAlpha);
+  RpGeometryForAllMaterials(pGeom, SetCompAlphaCB,
+                            reinterpret_cast<void *>((intptr_t)nAlpha));
   return pAtomic;
 }
 
@@ -1286,11 +1301,13 @@ void CEntity::SetRwObjectAlpha(int32 nAlpha) {
   if (pRwObject) {
     switch (RwObjectGetType(pRwObject)) {
     case rpATOMIC:
-      SetAtomicAlpha((RpAtomic *)pRwObject, (void *)(intptr_t)nAlpha);
+      SetAtomicAlpha(reinterpret_cast<RpAtomic *>(pRwObject),
+                     reinterpret_cast<void *>((intptr_t)nAlpha));
       break;
     case rpCLUMP:
-      RpClumpForAllAtomics((RpClump *)pRwObject, SetAtomicAlpha,
-                           (void *)(intptr_t)nAlpha);
+      RpClumpForAllAtomics(reinterpret_cast<RpClump *>(pRwObject),
+                           SetAtomicAlpha,
+                           reinterpret_cast<void *>((intptr_t)nAlpha));
       break;
     }
   }
@@ -1302,15 +1319,15 @@ bool IsEntityPointerValid(CEntity *pEntity) {
 
   switch (pEntity->GetType()) {
   case ENTITY_TYPE_BUILDING:
-    return IsBuildingPointerValid((CBuilding *)pEntity);
+    return IsBuildingPointerValid(static_cast<CBuilding *>(pEntity));
   case ENTITY_TYPE_VEHICLE:
-    return IsVehiclePointerValid((CVehicle *)pEntity);
+    return IsVehiclePointerValid(static_cast<CVehicle *>(pEntity));
   case ENTITY_TYPE_PED:
-    return IsPedPointerValid((CPed *)pEntity);
+    return IsPedPointerValid(static_cast<CPed *>(pEntity));
   case ENTITY_TYPE_OBJECT:
-    return IsObjectPointerValid((CObject *)pEntity);
+    return IsObjectPointerValid(static_cast<CObject *>(pEntity));
   case ENTITY_TYPE_DUMMY:
-    return IsDummyPointerValid((CDummy *)pEntity);
+    return IsDummyPointerValid(static_cast<CDummy *>(pEntity));
   case ENTITY_TYPE_NOTINPOOLS:
     return true;
   // a case of its own, as the original's jump table starts at 0 (Android leaves
@@ -1330,8 +1347,8 @@ bool IsEntityPointerValid(CEntity *pEntity) {
 // test puts both compares on one line
 CColModel &CEntity::GetColModel() {
   if (m_info.nType == ENTITY_TYPE_VEHICLE) {
-    if (((CVehicle *)this)->m_nSpecialColModel > -1) {
-      return CVehicle::m_aSpecialColModel[((CVehicle *)this)
+    if (static_cast<CVehicle *>(this)->m_nSpecialColModel > -1) {
+      return CVehicle::m_aSpecialColModel[static_cast<CVehicle *>(this)
                                               ->m_nSpecialColModel];
     }
   }

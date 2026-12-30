@@ -220,7 +220,12 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   return true;
 }
 
-LONG WriteRegistryString(const char *name, const char *value) {
+// osw.cpp's ReadRegistryText (#6143)
+bool ReadRegistryText(const char *name, char *value, uint32 size) {
+  return ReadRegistryValue(name, value, nullptr, size) == 0;
+}
+
+int32 WriteRegistryString(const char *name, const char *value) {
   PortSettingsSetString("GTA:San Andreas", name, value);
   return 0;
 }
@@ -233,6 +238,13 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // ---- skeleton/platform.h ----
 
 void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
+
+// Ours (#6143): osw.cpp's, the CRT's getenv
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143): the ports' log stands for a debugger's output, as win32.cpp's
+// OutputDebugStringA did
+void psDebugOutput(const RwChar *text) { PortLogInfo("%s", text); }
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
 }
@@ -435,6 +447,32 @@ void psCameraShowRaster(RwCamera *camera) {
 
 RwUInt32 psTimer() { return GetTickCount(); }
 
+// Ours (#6143): osw.cpp's clocks, in nanoseconds on the monotonic clock, as
+// win32.cpp's QueryPerformanceCounter counted them
+RwInt64 psGetPerformanceCounter() {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (RwInt64)now.tv_sec * 1000000000LL + now.tv_nsec;
+}
+
+RwInt64 psGetPerformanceFrequency() { return 1000000000LL; }
+
+// Ours (#6143): the local time, as win32.cpp's GetLocalTime gave it
+void psGetLocalTime(PsLocalTime *time) {
+  struct timespec now;
+  struct tm local;
+  clock_gettime(CLOCK_REALTIME, &now);
+  localtime_r(&now.tv_sec, &local);
+  time->wYear = (RwUInt16)(local.tm_year + 1900);
+  time->wMonth = (RwUInt16)(local.tm_mon + 1);
+  time->wDayOfWeek = (RwUInt16)local.tm_wday;
+  time->wDay = (RwUInt16)local.tm_mday;
+  time->wHour = (RwUInt16)local.tm_hour;
+  time->wMinute = (RwUInt16)local.tm_min;
+  time->wSecond = (RwUInt16)local.tm_sec;
+  time->wMilliseconds = (RwUInt16)(now.tv_nsec / 1000000);
+}
+
 // PC's (osw.cpp) reads the D3D9 front buffer into a 32-bit image. Here it's the
 // camera raster's, through RenderWare (the driver's camera lock reads the back
 // buffer, as D3D9's X8R8G8B8, #4579); the null renderer has none (NULL, as
@@ -486,10 +524,189 @@ void psPathnameDestroy(RwChar *buffer) {
     RwFree(buffer);
 }
 
+// Ours (#6143): osw.cpp's files and folders, on win32.cpp's forms of the same
+// calls (its ResolvePath, its case-insensitive and name-ordered searches, its
+// MoveFileExA's fsync and rename)
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself (real paths: no ResolvePath)
+bool psFileCommit(FILE *file) { return fsync(fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return rename(from, to) == 0;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+// the compat header's getcwd, chdir and mkdir (platform/paths.cpp's,
+// win32.cpp's)
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return getcwd(buffer, size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return mkdir(path, 0755) == 0; }
+
 RwChar psPathGetSeparator() { return '\\'; }
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
 RwBool psNativeTextureSupport() { return RwD3D9DeviceSupportsDXTTexture(); }
+
+// Ours (#6143): osw.cpp's threads and locks, on win32.cpp's forms of the same
+// calls, so they keep its cooperative SuspendThread (the thread stops at its
+// next Sleep), its recursive mutexes and the hang watchdog's notes (#4843)
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
+}
+
 void psTerminate() {}
 RwBool psAlwaysOnTop(RwBool) { return TRUE; }
 
@@ -1372,6 +1589,15 @@ static void ActivateMovie(bool active) {
 bool IsForeground() { return ForegroundApp != FALSE; }
 bool isForegroundWindow() { return ForegroundApp != FALSE; }
 
+// Ours (#6143): the ports' SDL pads are the focused window's, so the pad
+// cheats took their presses whatever the focus, as before
+RwBool psWindowIsForeground() { return TRUE; }
+
+// Ours (#6143): no shell links here; a symbolic link in "User Tracks" stands
+// for one, and the scan follows it as a file or folder (win32.cpp's
+// FindFirstFileA and GetFileAttributesA see through it)
+RwChar *psShellLinkGetTarget(const RwChar *) { return nullptr; }
+
 // ---- DirectInput: osw.cpp's, as it is, on platform/dinput_port.cpp ----
 
 HRESULT unused_DiCreate8() {
@@ -1466,12 +1692,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    ControlsManager.m_OldJoyState = state;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -1634,6 +1860,43 @@ long DInput8_GetMouseState(DIMOUSESTATE2 *state) {
   }
 
   return S_OK;
+}
+
+// Ours (#6143): osw.cpp's, on the DirectInput stand-in
+RwBool psMouseGetState(PsMouseState *state) {
+  DIMOUSESTATE2 mouse;
+  static_assert(sizeof(PsMouseState) == sizeof(DIMOUSESTATE2),
+                "PsMouseState is DIMOUSESTATE2's layout");
+  if (DInput8_GetMouseState(&mouse) < 0)
+    return FALSE;
+  memcpy(state, &mouse, sizeof(*state));
+  return TRUE;
+}
+
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes) {
+  *buttons = *axes = 0;
+  if (!PSMOUSE)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  PSMOUSE->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *axes = caps.dwAxes;
+  return TRUE;
+}
+
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad) {
+  LPDIRECTINPUTDEVICE8A pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  *buttons = 0;
+  *gamepad = FALSE;
+  if (!pad)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  HRESULT hr = pad->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *gamepad = (caps.dwDevType & 0xff) == DI8DEVTYPE_GAMEPAD;
+  return hr == DI_OK;
 }
 
 void DIReleaseMouse() {
@@ -2462,4 +2725,55 @@ void MenuGetDisplayName(int32 Display, char *pName, int32 Size) {
 }
 void MenuSetDisplay(int32 Display) {
   PortSettingsSetInt(SETTINGS_SECTION, "Display", Display);
+}
+
+// The menu's Renderer row (#6026, Frontend_PC.cpp): the renderers this build
+// has (the start-up window's), the one in use, the saved choice for the next
+// start (sa.ini's [Display] Renderer), a renderer's name, and the row's choice
+static int MenuRendererOption(int32 Renderer) {
+  int32 n = 0;
+  for (int i = 0;
+       i < (int)(sizeof(rendererOptions) / sizeof(rendererOptions[0])); i++) {
+    if (PortRenderBackendLinked(rendererOptions[i].backend) && n++ == Renderer)
+      return i;
+  }
+  return -1;
+}
+
+static int32 MenuRendererNamed(const char *name) {
+  for (int32 r = 0;; r++) {
+    const int i = MenuRendererOption(r);
+    if (i < 0)
+      break;
+    if (strcmp(rendererOptions[i].backend, name) == 0)
+      return r;
+  }
+  return -1;
+}
+
+int32 MenuGetNumRenderers() {
+  int32 n = 0;
+  while (MenuRendererOption(n) >= 0)
+    n++;
+  return n;
+}
+
+int32 MenuGetRendererInUse() { return MenuRendererNamed(PortRenderSelected()); }
+
+int32 MenuGetSavedRenderer() {
+  char saved[32] = "";
+  PortSettingsGetString(SETTINGS_SECTION, "Renderer", saved, sizeof(saved));
+  return MenuRendererNamed(saved);
+}
+
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size) {
+  int i = MenuRendererOption(Renderer);
+  snprintf(pName, Size, "%s", i >= 0 ? rendererOptions[i].label : "");
+}
+
+void MenuSetRenderer(int32 Renderer) {
+  int i = MenuRendererOption(Renderer);
+  if (i >= 0)
+    PortSettingsSetString(SETTINGS_SECTION, "Renderer",
+                          rendererOptions[i].backend);
 }

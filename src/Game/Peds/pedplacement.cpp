@@ -86,7 +86,7 @@ CEntity *CPedPlacement::IsPositionClearOfCars(const CPed *pPed) {
       pPed->GetPosition(), PED_PLACEMENT_CAR_TEST_RADIUS, nullptr, false, true,
       false, false, false, false);
   if (p) {
-    CVehicle *pVehicle = (CVehicle *)p;
+    CVehicle *pVehicle = static_cast<CVehicle *>(p);
 
     // the sphere test is enough for an ordinary car; anything else, or a big
     // car, must also really collide with the ped's col model

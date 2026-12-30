@@ -3,6 +3,7 @@
 #include "d3d9rendst.h"
 
 #include "../../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include "../../../../port/linux/platform/renderer_stats.h" /* #6075: the overlay's figures */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -251,6 +252,9 @@ static void D3D9SmoothCreate(void);
 static void D3D9SmoothRelease(void);
 static void D3D9SmoothDeletePixelShader(void);
 static void D3D9SceneRelease(void);
+static void D3D9TimerRelease(void);
+static void D3D9TimerBeforePresent(void);
+static void D3D9TimerAfterPresent(void);
 
 /* rwDEVICESYSTEMOPEN, START, CLOSE and FOCUS are helpers like
    D3D9DeviceSystemStop and D3D9DeviceSystemStandards, which the SDK's object
@@ -605,6 +609,20 @@ static RwBool D3D9System(RwInt32 request, void *out, void *inOut, RwInt32 in) {
   return FALSE;
 }
 
+/* What the vertex shaders' float constants were last set to
+   (_rwD3D9SetVertexShaderConstant's, perfwin1, #6005): 70-75% of the calls a
+   frame set registers to what they already hold (the PS2 Visuals building
+   path's 10 for every mesh of an atomic, the skin's matrices), and each one
+   costs the driver an upload at the next draw. D3D9ClearCacheShaders forgets
+   them, as it does the other caches: at the device's start and before a Reset
+   (D3D9DeviceReleaseVideoMemory), and when the device is handed out
+   (RwD3D9GetCurrentD3DDevice), as its user may set constants itself */
+#define VERTEX_SHADER_CONSTANTS                                                \
+  256 /* vs_2_0's and vs_3_0's float registers                                 \
+       */
+static RwReal VertexShaderConstants[VERTEX_SHADER_CONSTANTS][4];
+static RwUInt8 VertexShaderConstantKnown[VERTEX_SHADER_CONSTANTS];
+
 static void D3D9ClearCacheShaders(void) {
   RwUInt32 n;
 
@@ -613,6 +631,9 @@ static void D3D9ClearCacheShaders(void) {
   _rwD3D9LastVertexShaderUsed = (void *)(uintptr_t)0xffffffff;
   _rwD3D9LastPixelShaderUsed = (void *)(uintptr_t)0xffffffff;
   _rwD3D9LastIndexBufferUsed = (void *)(uintptr_t)0xffffffff;
+
+  /* perfwin1 (#6005): the vertex shaders' constants as unknown */
+  memset(VertexShaderConstantKnown, 0, sizeof(VertexShaderConstantKnown));
 
   for (n = 0; n < MAX_VERTEX_STREAMS; n++) {
     LastVertexStreamUsed[n].vertexBuffer = (void *)(uintptr_t)0xffffffff;
@@ -926,6 +947,7 @@ static RwBool D3D9DeviceSystemStop(void *out __RWUNUSED__,
   D3D9SceneRelease();  /* Render Scale's (#5816) */
   D3D9SmoothRelease(); /* Smooth Gradients' (#5614) */
   D3D9SmoothDeletePixelShader();
+  D3D9TimerRelease(); /* the performance overlay's (#6075) */
 
   _rwD3D9RasterClose();
   _rwD3D9VertexBufferManagerClose();
@@ -2023,6 +2045,191 @@ void PortInstancesSet(const RwReal *matrices, RwUInt32 count) {
 
 void PortInstancesClear(void) {}
 
+/* ---- #6075: the performance overlay's figures (renderer_stats.h) ----
+
+   The draws are counted where they're made (rwcore.h's _rwD3D9CountDraw). The
+   GPU's time: while the overlay is shown, each frame is bracketed by a
+   TIMESTAMPDISJOINT query and two TIMESTAMP queries, from the last present to
+   its own, in a ring of D3D9_TIMER_FRAMES. A frame's are read
+   D3D9_TIMER_FRAMES - 1 frames later without a flush, and left out if the GPU
+   hasn't got there, so nothing waits. A device without the queries (or a lost
+   one) times nothing. Direct3D 9 has no render queue thread: the game draws on
+   the main thread */
+unsigned long long _rwD3D9StatDraws, _rwD3D9StatTriangles;
+
+#define D3D9_TIMER_FRAMES 4
+
+typedef struct D3D9TimerFrame {
+  LPDIRECT3DQUERY9 disjoint, frequency, begin, end;
+  RwBool issued;
+} D3D9TimerFrame;
+
+static D3D9TimerFrame TimerFrames[D3D9_TIMER_FRAMES];
+static RwUInt32 TimerNext;
+static RwBool TimerTried, TimerOk, TimerOpen, TimerWanted;
+static RwUInt32 TimerGpuFrames;
+static unsigned long long TimerGpuFrameNs;
+
+static void D3D9TimerRelease(void) {
+  RwUInt32 i;
+
+  for (i = 0; i < D3D9_TIMER_FRAMES; i++) {
+    D3D9TimerFrame *frame = &TimerFrames[i];
+    LPDIRECT3DQUERY9 *queries[4];
+    RwUInt32 q;
+
+    queries[0] = &frame->disjoint;
+    queries[1] = &frame->frequency;
+    queries[2] = &frame->begin;
+    queries[3] = &frame->end;
+    for (q = 0; q < 4; q++) {
+      if (*queries[q] != NULL) {
+        IDirect3DQuery9_Release(*queries[q]);
+        *queries[q] = NULL;
+      }
+    }
+    frame->issued = FALSE;
+  }
+  TimerTried = FALSE;
+  TimerOk = FALSE;
+  TimerOpen = FALSE;
+}
+
+static RwBool D3D9TimerReady(void) {
+  RwUInt32 i;
+
+  if (!TimerTried) {
+    TimerTried = TRUE;
+    TimerOk = TRUE;
+    for (i = 0; i < D3D9_TIMER_FRAMES && TimerOk; i++) {
+      D3D9TimerFrame *frame = &TimerFrames[i];
+
+      TimerOk =
+          SUCCEEDED(IDirect3DDevice9_CreateQuery(_RwD3DDevice,
+                                                 D3DQUERYTYPE_TIMESTAMPDISJOINT,
+                                                 &frame->disjoint)) &&
+          SUCCEEDED(IDirect3DDevice9_CreateQuery(
+              _RwD3DDevice, D3DQUERYTYPE_TIMESTAMPFREQ, &frame->frequency)) &&
+          SUCCEEDED(IDirect3DDevice9_CreateQuery(
+              _RwD3DDevice, D3DQUERYTYPE_TIMESTAMP, &frame->begin)) &&
+          SUCCEEDED(IDirect3DDevice9_CreateQuery(
+              _RwD3DDevice, D3DQUERYTYPE_TIMESTAMP, &frame->end));
+    }
+    if (!TimerOk) {
+      D3D9TimerRelease();
+      TimerTried = TRUE;
+    }
+  }
+  return TimerOk;
+}
+
+/* the ring's oldest frame, if the GPU is done with it */
+static void D3D9TimerRead(D3D9TimerFrame *frame) {
+  BOOL disjoint = TRUE;
+  UINT64 frequency = 0, begin = 0, end = 0;
+
+  if (!frame->issued) {
+    return;
+  }
+  frame->issued = FALSE;
+  if (IDirect3DQuery9_GetData(frame->disjoint, &disjoint, sizeof(disjoint),
+                              0) != S_OK ||
+      IDirect3DQuery9_GetData(frame->frequency, &frequency, sizeof(frequency),
+                              0) != S_OK ||
+      IDirect3DQuery9_GetData(frame->begin, &begin, sizeof(begin), 0) != S_OK ||
+      IDirect3DQuery9_GetData(frame->end, &end, sizeof(end), 0) != S_OK) {
+    return;
+  }
+  if (!disjoint && frequency != 0 && end > begin) {
+    TimerGpuFrameNs =
+        (unsigned long long)((double)(end - begin) * 1e9 / (double)frequency);
+    TimerGpuFrames++;
+  }
+}
+
+static void D3D9TimerBeforePresent(void) {
+  D3D9TimerFrame *frame;
+
+  if (!TimerOpen) {
+    return;
+  }
+  frame = &TimerFrames[TimerNext];
+  IDirect3DQuery9_Issue(frame->end, D3DISSUE_END);
+  IDirect3DQuery9_Issue(frame->frequency, D3DISSUE_END);
+  IDirect3DQuery9_Issue(frame->disjoint, D3DISSUE_END);
+  frame->issued = TRUE;
+  TimerOpen = FALSE;
+  TimerNext = (TimerNext + 1) % D3D9_TIMER_FRAMES;
+}
+
+static void D3D9TimerAfterPresent(void) {
+  D3D9TimerFrame *frame;
+
+  if (!TimerWanted || _RwD3DDevice == NULL || !D3D9TimerReady()) {
+    return;
+  }
+  frame = &TimerFrames[TimerNext];
+  D3D9TimerRead(frame);
+  IDirect3DQuery9_Issue(frame->disjoint, D3DISSUE_BEGIN);
+  IDirect3DQuery9_Issue(frame->begin, D3DISSUE_END);
+  TimerOpen = TRUE;
+}
+
+void PortRendererGetStats(PortRendererStats *stats) {
+  memset(stats, 0, sizeof(*stats));
+  stats->renderer = "Direct3D 9";
+  stats->draws = _rwD3D9StatDraws;
+  stats->triangles = _rwD3D9StatTriangles;
+  stats->gpuFrames = TimerGpuFrames;
+  stats->gpuFrameNs = TimerGpuFrameNs;
+}
+
+void PortRendererStatsWanted(int wanted) { TimerWanted = wanted != 0; }
+
+/* the GPU's memory: Direct3D 9 can't tell what's in use, and its total is
+   only approximated by the texture memory the device says is available
+   (GetAvailableTextureMem, rounded to the nearest MB, video memory and some of
+   the system's) */
+void PortRendererGetVideoMemory(unsigned long long *used,
+                                unsigned long long *total) {
+  *used = 0;
+  *total = _RwD3DDevice != NULL
+               ? (unsigned long long)IDirect3DDevice9_GetAvailableTextureMem(
+                     _RwD3DDevice)
+               : 0;
+}
+
+/* #6025 (Shadow Quality High and Very High): RWMBR's draws the game's
+   shadow map (src/Game/Renderer/ShadowMap.cpp); D3D9's doesn't, so High and
+   Very High draw Medium's shadows */
+RwBool PortShadowMapSupported(void) { return FALSE; }
+
+RwBool PortShadowMapRasterSetup(RwRaster *raster) {
+  (void)raster;
+  return FALSE;
+}
+
+void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                               RwInt32 viewportSize) {
+  (void)matrix;
+  (void)viewportX;
+  (void)viewportSize;
+}
+
+void PortShadowMapEndCasters(void) {}
+
+void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
+                                 const RwReal *params, const RwReal *light,
+                                 const RwReal *cascade) {
+  (void)map;
+  (void)matrix;
+  (void)params;
+  (void)light;
+  (void)cascade;
+}
+
+void PortShadowMapEndReceivers(void) {}
+
 void PortRenderScaleBeginScene(void) {
   D3DSURFACE_DESC desc, sceneDesc;
   RwUInt32 width, height;
@@ -2240,6 +2447,8 @@ static RwBool D3D9DeviceReleaseVideoMemory(void) {
 
   D3D9SceneRelease(); /* Render Scale's scene back buffer (#5816), made again at
                          the next scene */
+  D3D9TimerRelease(); /* the performance overlay's queries (#6075), made again
+                         at the next present */
   D3D9SmoothRelease(); /* Smooth Gradients' 16-bit target (#5614): the back
                           buffer is RW's render surface again */
 
@@ -3488,6 +3697,7 @@ RwBool _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__,
       dest.bottom = dest.top + height;
     }
 
+    D3D9TimerBeforePresent(); /* #6075 */
     hr = IDirect3DDevice9_Present(_RwD3DDevice, NULL, &dest, NULL, NULL);
 
     if (dest.left > 0 || dest.top > 0) {
@@ -3515,6 +3725,7 @@ RwBool _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__,
       }
     }
   } else {
+    D3D9TimerBeforePresent(); /* #6075 */
     hr = IDirect3DDevice9_Present(_RwD3DDevice, NULL, NULL, NULL, NULL);
   }
 
@@ -3539,6 +3750,8 @@ RwBool _rwD3D9RasterShowRaster(void *raster, void *inOut __RWUNUSED__,
     IDirect3DDevice9_Reset(_RwD3DDevice, &Present);
     D3D9RestoreVideoMemory();
   }
+
+  D3D9TimerAfterPresent(); /* #6075: the next frame's start */
 
   return SUCCEEDED(hr);
 }
@@ -3776,6 +3989,7 @@ void _rwD3D9DrawIndexedPrimitiveUP(RwUInt32 primitiveType, RwUInt32 minIndex,
   RwD3D9SetStreamSource(0, NULL, 0, 0);
   _rwD3D9SetIndices(NULL);
   _rwD3D9RenderStateFlushCache();
+  _rwD3D9CountDraw(primitiveType, primitiveCount); /* #6075 */
   IDirect3DDevice9_DrawIndexedPrimitiveUP(
       _RwD3DDevice, primitiveType, minIndex, numVertices, primitiveCount,
       indexData, D3DFMT_INDEX16, vertexStreamZeroData, vertexStreamZeroStride);
@@ -3787,6 +4001,7 @@ void _rwD3D9DrawPrimitiveUP(RwUInt32 primitiveType, RwUInt32 primitiveCount,
   RwD3D9SetStreamSource(0, NULL, 0, 0);
   _rwD3D9SetIndices(NULL);
   _rwD3D9RenderStateFlushCache();
+  _rwD3D9CountDraw(primitiveType, primitiveCount); /* #6075 */
   IDirect3DDevice9_DrawPrimitiveUP(_RwD3DDevice, primitiveType, primitiveCount,
                                    vertexStreamZeroData,
                                    vertexStreamZeroStride);
@@ -3797,6 +4012,7 @@ void _rwD3D9DrawIndexedPrimitive(RwUInt32 primitiveType,
                                  RwUInt32 numVertices, RwUInt32 startIndex,
                                  RwUInt32 primitiveCount) {
   _rwD3D9RenderStateFlushCache();
+  _rwD3D9CountDraw(primitiveType, primitiveCount); /* #6075 */
   IDirect3DDevice9_DrawIndexedPrimitive(_RwD3DDevice, primitiveType,
                                         baseVertexIndex, minIndex, numVertices,
                                         startIndex, primitiveCount);
@@ -3805,6 +4021,7 @@ void _rwD3D9DrawIndexedPrimitive(RwUInt32 primitiveType,
 void _rwD3D9DrawPrimitive(RwUInt32 primitiveType, RwUInt32 startVertex,
                           RwUInt32 primitiveCount) {
   _rwD3D9RenderStateFlushCache();
+  _rwD3D9CountDraw(primitiveType, primitiveCount); /* #6075 */
   IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primitiveType, startVertex,
                                  primitiveCount);
 }
@@ -4202,9 +4419,46 @@ void RwD3D9DeleteVertexShader(void *shader) {
 void _rwD3D9SetVertexShaderConstant(RwUInt32 registerAddress,
                                     const void *constantData,
                                     RwUInt32 constantCount) {
-  IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, registerAddress,
-                                            (const float *)constantData,
-                                            constantCount);
+  const RwReal(*data)[4] = (const RwReal(*)[4])constantData;
+  RwUInt32 first, last, n;
+
+  if (registerAddress >= VERTEX_SHADER_CONSTANTS ||
+      constantCount > VERTEX_SHADER_CONSTANTS - registerAddress) {
+    IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, registerAddress,
+                                              (const float *)constantData,
+                                              constantCount);
+    return;
+  }
+
+  /* only the registers from the first that changes to the last: the others
+     already hold their values */
+  for (first = 0; first < constantCount; first++) {
+    if (!VertexShaderConstantKnown[registerAddress + first] ||
+        memcmp(VertexShaderConstants[registerAddress + first], data[first],
+               sizeof(data[first])) != 0)
+      break;
+  }
+  if (first == constantCount)
+    return;
+  for (last = constantCount - 1; last > first; last--) {
+    if (!VertexShaderConstantKnown[registerAddress + last] ||
+        memcmp(VertexShaderConstants[registerAddress + last], data[last],
+               sizeof(data[last])) != 0)
+      break;
+  }
+
+  if (SUCCEEDED(IDirect3DDevice9_SetVertexShaderConstantF(
+          _RwD3DDevice, registerAddress + first, (const float *)data[first],
+          last - first + 1))) {
+    for (n = first; n <= last; n++) {
+      memcpy(VertexShaderConstants[registerAddress + n], data[n],
+             sizeof(data[n]));
+      VertexShaderConstantKnown[registerAddress + n] = TRUE;
+    }
+  } else {
+    for (n = first; n <= last; n++)
+      VertexShaderConstantKnown[registerAddress + n] = FALSE;
+  }
 }
 
 RwBool RwD3D9CreatePixelShader(const RwUInt32 *function, void **shader) {

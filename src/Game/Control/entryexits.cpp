@@ -162,10 +162,25 @@ void CEntryExitManager::Update() {
                    CReplay::Mode == REPLAY_MODE_PLAYBACK || ms_bDisabled;
 
   if (ms_exitEnterState == EE_DOING_NOTHING) {
+    // #6067: PC placed an entry exit's cone (a door that can be entered, the
+    // burglary houses' too) only within ENTRYEXIT_MARKER_RANGE (40 m) of the
+    // camera, out of a square ENTRYEXIT_MARKER_AHEAD_DIST ahead of it, whatever
+    // the Draw Distance setting: at 4.0 (#5729) the houses are drawn hundreds
+    // of metres out and their doors still marked only at 40 m. Above PC's 1.8
+    // both scale with the setting, as the map's lights' ranges do
+    // (CRenderer::GetLightRangeScale, #5777: 89 m at 4.0); at 1.8 and below
+    // they're PC's. A cone past PC's range grows in over the range's last
+    // ENTRYEXIT_MARKER_GROW_DIST rather than popping in, and only
+    // ENTRYEXIT_MARKER_FAR_MAX of them are placed, so they don't take the 3D
+    // markers' slots from a mission's
+    float rangeScale = CRenderer::GetLightRangeScale();
+    float markerRange = ENTRYEXIT_MARKER_RANGE * rangeScale;
+    int32 numFarMarkers = 0;
     CPtrListSingleLink Found;
     CRect rect(TheCamera.GetPosition() + ENTRYEXIT_MARKER_AHEAD_DIST *
+                                             rangeScale *
                                              TheCamera.GetMatrix().GetForward(),
-               ENTRYEXIT_MARKER_SEARCH_RANGE);
+               ENTRYEXIT_MARKER_SEARCH_RANGE * rangeScale);
 
     mp_QuadTree->GetAllMatching(rect, Found);
 
@@ -173,7 +188,7 @@ void CEntryExitManager::Update() {
     CEntryExit *pEntryExit;
 
     while (pLinkNode) {
-      pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+      pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
       if ((pEntryExit->flags & EEFLAG_ENABLED) &&
           ((pEntryExit->pLink && pEntryExit->areacode == CGame::currArea) ||
            (pEntryExit->pLink == nullptr &&
@@ -188,13 +203,27 @@ void CEntryExitManager::Update() {
                                      pEntryExit->shutTime)) {
           CVector camToEE = posn - TheCamera.GetPosition();
           camToEE.z = 0.0f;
-          if (camToEE.MagnitudeSqr() <
-              ENTRYEXIT_MARKER_RANGE * ENTRYEXIT_MARKER_RANGE) {
+          float distSqr = camToEE.MagnitudeSqr();
+          float size = ENTRYEXIT_MARKER_SIZE;
+          bool place = distSqr < markerRange * markerRange;
+          if (place &&
+              distSqr >= ENTRYEXIT_MARKER_RANGE * ENTRYEXIT_MARKER_RANGE) {
+            // #6067: past PC's range
+            place = numFarMarkers < ENTRYEXIT_MARKER_FAR_MAX;
+            numFarMarkers++;
+            // (over less than ENTRYEXIT_MARKER_GROW_DIST where the range is
+            // less past PC's, so it's whole at PC's range)
+            float grow = CMaths::Min(ENTRYEXIT_MARKER_GROW_DIST,
+                                     markerRange - ENTRYEXIT_MARKER_RANGE);
+            size *=
+                CMaths::Min(1.0f, (markerRange - CMaths::Sqrt(distSqr)) / grow);
+          }
+          if (place) {
             posn.z += ENTRYEXIT_MARKER_Z_OFFSET;
-            C3dMarkers::PlaceMarkerCone(
-                (u_native)pEntryExit, posn, ENTRYEXIT_MARKER_SIZE, 255, 255, 0,
-                255, ENTRYEXIT_MARKER_PERIOD, ENTRYEXIT_MARKER_PULSE_FRACTION,
-                ENTRYEXIT_MARKER_ROTATE_RATE, 0);
+            C3dMarkers::PlaceMarkerCone((u_native)pEntryExit, posn, size, 255,
+                                        255, 0, 255, ENTRYEXIT_MARKER_PERIOD,
+                                        ENTRYEXIT_MARKER_PULSE_FRACTION,
+                                        ENTRYEXIT_MARKER_ROTATE_RATE, 0);
           }
         }
       }
@@ -223,7 +252,7 @@ void CEntryExitManager::Update() {
     bool bInEntryExit = false;
 
     while (pLinkNode) {
-      pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+      pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
       if (pEntryExit->IsInArea(Pos3D) && (pEntryExit->flags & EEFLAG_ENABLED)) {
         bInEntryExit = true;
         if (!bDisabled && pEntryExit->TransitionStarted(pPlayerPed)) {
@@ -654,7 +683,7 @@ bool CEntryExit::TransitionStarted(CPed *pPed) {
                       ms_spawnPoint->spawnz);
   CVector vec = spawn - posn;
 
-  if (!((CPlayerPed *)pPed)->CanPlayerStartMission())
+  if (!static_cast<CPlayerPed *>(pPed)->CanPlayerStartMission())
     return false;
 
   flags |= EEFLAG_IN_USE;
@@ -680,7 +709,8 @@ bool CEntryExit::TransitionStarted(CPed *pPed) {
         CEntryExitManager::FindNearestDoor(*this, ENTRYEXIT_DOOR_RANGE);
 
     if (pDoor) {
-      CTask *pTask = new CTaskComplexGotoDoorAndOpen((CObject *)pDoor);
+      CTask *pTask =
+          new CTaskComplexGotoDoorAndOpen(static_cast<CObject *>(pDoor));
       CEventScriptCommand event(TASK_PRIORITY_PRIMARY, pTask, false);
       pPed->GetPedIntelligence()->AddEvent(event, false);
       ms_pDoor = pDoor;
@@ -821,7 +851,7 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
   pPed->m_nPedFlags.bCanExitCar = true;
   CPad::GetPad(0)->EnableControlsPedCode();
 
-  CClothes::RebuildPlayerIfNeeded((CPlayerPed *)pPed);
+  CClothes::RebuildPlayerIfNeeded(static_cast<CPlayerPed *>(pPed));
 
   if (flags & EEFLAG_NO_TELEPORT) {
     ms_spawnPoint->flags &= ~EEFLAG_IN_USE;
@@ -920,8 +950,8 @@ bool CEntryExit::TransitionFinished(CPed *pPed) {
     CEntryExitManager::DeleteOne(index);
   }
 
-  ((CTaskComplexFacial *)pPed->GetPedIntelligence()
-       ->GetTaskSecondaryFacialComplex())
+  AsTask<CTaskComplexFacial>(
+      pPed->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
       ->StopAll();
 
   CGame::TidyUpMemory(true, true);
@@ -1009,9 +1039,9 @@ void CEntryExit::GenerateAmbientPeds(const CVector &spawn) {
 void CEntryExit::ProcessStealableObjects(CPed *pPed) {
   CEntity *pHoldEntity = pPed->GetEntityThatThisPedIsHolding();
   if (pHoldEntity && pHoldEntity->GetIsTypeObject()) {
-    if (((CObject *)pHoldEntity)->m_nObjectFlags.bIsStealable) {
-      if (((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
-          ((CObject *)pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT) {
+    if (AsObject(pHoldEntity)->m_nObjectFlags.bIsStealable) {
+      if (AsObject(pHoldEntity)->ObjectCreatedBy != MISSION_OBJECT &&
+          AsObject(pHoldEntity)->ObjectCreatedBy != MISSION_BRAIN_OBJECT) {
         if (ms_spawnPoint->areacode == AREA_MAIN_MAP) {
           g_interiorMan.SetStealableObjectStolen(pHoldEntity, true);
         } else {
@@ -1174,7 +1204,7 @@ int32 CEntryExitManager::FindNearestEntryExit(const CVector2D &pos, float range,
   CEntryExit *pClosest = nullptr;
 
   while (pLinkNode) {
-    pEntryExit = (CEntryExit *)pLinkNode->GetPtr();
+    pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
     pLinkNode = pLinkNode->GetNextPtr();
 
     int32 areaCode = pEntryExit->areacode;
@@ -1217,7 +1247,7 @@ CEntity *CEntryExitManager::FindNearestDoor(const CEntryExit &entryExit,
   while (numNearEntities--) {
     CEntity *pEntity = pNearEntities[numNearEntities];
 
-    if (((CPhysical *)pEntity)->m_nPhysicalFlags.bDoorPhysics) {
+    if (static_cast<CPhysical *>(pEntity)->m_nPhysicalFlags.bDoorPhysics) {
       CVector diff = centre - pEntity->GetPosition();
       float distance = diff.Magnitude();
 
@@ -1233,7 +1263,7 @@ CEntity *CEntryExitManager::FindNearestDoor(const CEntryExit &entryExit,
 
 void CEntryExitManager::SetAreaCodeForVisibleObjects() {
   // 256 bytes in on PC (c8e1c8), where Android's text has &PC_Scratch[256]
-  CEntity **pSprEntities = (CEntity **)&PC_Scratch[64];
+  CEntity **pSprEntities = reinterpret_cast<CEntity **>(&PC_Scratch[64]);
   int32 num = CRenderer::GetObjectsInFrustum(
       pSprEntities, ENTRYEXIT_VISIBLE_OBJECTS_RANGE, nullptr);
   CEntity *pPlayer = FindPlayerPed();

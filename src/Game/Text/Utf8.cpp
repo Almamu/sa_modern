@@ -15,7 +15,7 @@ uint32 GxtCodeToUnicode(uint8 Code) {
 }
 
 uint32 Utf8Next(const char *&pString) {
-  const uint8 *p = (const uint8 *)pString;
+  const uint8 *p = reinterpret_cast<const uint8 *>(pString);
   uint32 c = p[0];
   int32 length = 0;
   uint32 cp = 0;
@@ -33,7 +33,7 @@ uint32 Utf8Next(const char *&pString) {
     length = 4;
     cp = c & 0x07;
   }
-  bool8 valid = length != 0;
+  bool valid = length != 0;
   for (int32 i = 1; valid && i < length; i++) {
     if ((p[i] & 0xC0) != 0x80)
       valid = false;
@@ -56,7 +56,7 @@ uint32 Utf8Next(const char *&pString) {
 }
 
 int32 Utf8Encode(uint32 Codepoint, char *pOut) {
-  uint8 *p = (uint8 *)pOut;
+  uint8 *p = reinterpret_cast<uint8 *>(pOut);
   if (Codepoint < 0x80) {
     p[0] = (uint8)Codepoint;
     return 1;
@@ -81,7 +81,7 @@ int32 Utf8Encode(uint32 Codepoint, char *pOut) {
 
 int32 GxtTextToUtf8(const char *pIn, char *pOut, int32 Size) {
   int32 n = 0;
-  for (const uint8 *p = (const uint8 *)pIn; *p; p++) {
+  for (const uint8 *p = reinterpret_cast<const uint8 *>(pIn); *p; p++) {
     char bytes[4];
     // a code PC's font has no character for is a space, as PC drew it
     uint32 u = GxtCodeToUnicode(*p);

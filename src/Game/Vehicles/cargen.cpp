@@ -150,7 +150,7 @@ void CCarGenerator::DoInternalProcessing() {
 
       pBaseModelInfo = CModelInfo::GetModelInfo(CarModelToUse);
 
-      if (((CVehicleModelInfo *)pBaseModelInfo)->GetVehicleList() ==
+      if (static_cast<CVehicleModelInfo *>(pBaseModelInfo)->GetVehicleList() ==
           CARRATING_BIG)
         return;
 
@@ -210,13 +210,21 @@ void CCarGenerator::DoInternalProcessing() {
   // count and next time left as they are, so it makes its car on a later pass
   // once a slot is free: a mission's generator still makes the cars it was
   // switched on for
-  if (CPools::GetVehiclePool().GetNoOfFreeSpaces() == 0)
+  // #6062: the generator's car is named by its handle in the save
+  // (LatestCarID, an Int16 of CARGENERATORS), so it's made in the slots a save
+  // can name, PC's 110 (CPools::IsMakingSaved), and the generator waits while
+  // they're all taken, as it waited for a full pool: a handle past PC's pool
+  // is one PC's exe reads past its pool, and one past slot 127 doesn't fit the
+  // Int16
+  if (!CPools::GetVehiclePool().HasFreeSlotInSavedRange())
     return;
+  const bool bWasMakingSaved = CPools::IsMakingSaved();
+  CPools::SetMakingSaved(true);
 
   if (CModelInfo::IsBoatModel(CarModelToUse) ||
       CarModelToUse == MODEL_SKIMMER || CarModelToUse == MODEL_SEASPAR ||
       CarModelToUse == MODEL_LEVIATHN) {
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModelToUse))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_HELI:
       pNewVehicle = new CHeli(CarModelToUse, PARKED_VEHICLE);
@@ -245,8 +253,10 @@ void CCarGenerator::DoInternalProcessing() {
     ZFound = CWorld::ProcessVerticalLine(TestCoors, -1000.0f, TestColPoint,
                                          TestEntity, true, false, false, false,
                                          false, false, nullptr);
-    if (!ZFound)
+    if (!ZFound) {
+      CPools::SetMakingSaved(bWasMakingSaved);
       return;
+    }
 
     NewZ = TestColPoint.GetPosition().z;
 
@@ -258,14 +268,15 @@ void CCarGenerator::DoInternalProcessing() {
       CTheCarGenerators::m_SpecialPlateHandler.Find(nIndex, str);
       if (str[0]) {
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(CarModelToUse);
-        CVehicleModelInfo *pVehicleModelInfo = (CVehicleModelInfo *)pModelInfo;
+        CVehicleModelInfo *pVehicleModelInfo =
+            static_cast<CVehicleModelInfo *>(pModelInfo);
         if (pVehicleModelInfo->CustomCarPlatingAvailable()) {
           pVehicleModelInfo->SetCustomCarPlateText(str);
         }
       }
     }
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModelToUse))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_MONSTERTRUCK:
       pNewVehicle = new CMonsterTruck(CarModelToUse, PARKED_VEHICLE);
@@ -281,11 +292,11 @@ void CCarGenerator::DoInternalProcessing() {
       break;
     case VEHICLE_TYPE_BIKE:
       pNewVehicle = new CBike(CarModelToUse, PARKED_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_BMX:
       pNewVehicle = new CBmx(CarModelToUse, PARKED_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_TRAILER:
       pNewVehicle = new CTrailer(CarModelToUse, PARKED_VEHICLE);
@@ -304,6 +315,7 @@ void CCarGenerator::DoInternalProcessing() {
     pNewVehicle->m_nVehicleFlags.bLightsOn = false;
     pNewVehicle->SetCollisionLighting(TestColPoint.GetLightingB());
   }
+  CPools::SetMakingSaved(bWasMakingSaved);
 
   pNewVehicle->SetIsStatic(false);
   pNewVehicle->m_nVehicleFlags.bEngineOn = false;
@@ -397,7 +409,7 @@ void CCarGenerator::DoInternalProcessing() {
     car_remap2 = pNewVehicle->m_colour2;
   }
 
-  CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewVehicle->GetRwObject(), 0);
+  CVisibilityPlugins::SetClumpAlpha(pNewVehicle->GetRwClump(), 0);
 
   LatestCarID = CPools::GetVehiclePool().GetIndex(pNewVehicle);
 
@@ -654,7 +666,7 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers() {
     SpawnScale = 1.0f;
 
   if (VisibleModel > 0 &&
-      ((CVehicleModelInfo *)CModelInfo::GetModelInfo(VisibleModel))
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(VisibleModel))
               ->GetVehicleClass() == VEHICLE_TYPE_BOAT &&
       Distance <
           CARGEN_BOAT_RANGE * TheCamera.GenerationDistMultiplier * SpawnScale &&

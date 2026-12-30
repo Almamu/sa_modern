@@ -47,7 +47,9 @@
 #include "../Renderer/sprite2d.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psGetEnvironment
 #include "../skeleton/skeleton.h"
+#include "../win/osw.h" // ReadRegistryNumber, WriteRegistryString
 #include "Frontend.h"
 #include "Menus.h"
 #include "hud_colour.h"
@@ -57,12 +59,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name, const char *value);
 bool PadStartJustDownForMenu(); // Frontend.cpp's: the pad's Start, as PC's
                                 // pause menu takes it (#5547)
 // Frontend_PC.cpp's: Controller Setup's lists of actions, on foot or in a
@@ -185,11 +182,16 @@ static const PS2Page PS2Pages[] = {
            MENU_ALIGN_LEFT},
           {MENUOPT_JUMP, "FED_GFX", TI_ENTER, SCR_DISPLAY_ADVANCED, 57, 160,
            MENU_ALIGN_LEFT},
-          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 57, 190,
+          // #6026: View Distance and Visual Style
+          {MENUOPT_JUMP, "FED_DDP", TI_ENTER, SCR_DISPLAY_DRAW_DISTANCE, 57,
+           190, MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_STY", TI_ENTER, SCR_DISPLAY_LOOK, 57, 220,
            MENU_ALIGN_LEFT},
-          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 57, 220,
+          {MENUOPT_JUMP, "FED_IFC", TI_ENTER, SCR_DISPLAY_INTERFACE, 57, 250,
+           MENU_ALIGN_LEFT},
+          {MENUOPT_JUMP, "FED_HPG", TI_ENTER, SCR_DISPLAY_HUD, 57, 280,
            MENU_ALIGN_LEFT}, // HUD (not PC's)
-          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 250,
+          {MENUOPT_JUMP, "FED_BL4", TI_ENTER, SCR_DISPLAY_OTHER, 57, 310,
            MENU_ALIGN_LEFT},
       }}},
     // the PS2's 24: controller display (on foot or in a vehicle) and Invert
@@ -217,22 +219,34 @@ static bool8 bScreensPS2Built;
 // Display's pages and their Restore Defaults (#5683): PC's screens, drawn as
 // the Display tab's page (PS2IsSubPage)
 static const int8 PS2SubPages[] = {
-    SCR_DISPLAY_SCREEN,       SCR_DISPLAY_ADVANCED,  SCR_DISPLAY_INTERFACE,
-    SCR_DISPLAY_OTHER,        SCR_DEFAULT_DISPLAY,   SCR_DEFAULT_GRAPHICS,
-    SCR_DEFAULT_INTERFACE,    SCR_DEFAULT_OTHER,     SCR_DISPLAY_HUD,
-    SCR_DEFAULT_HUD,          SCR_DISPLAY_SUBTITLES, SCR_DEFAULT_SUBTITLES,
-    SCR_DISPLAY_DRAW_DISTANCE}; // Graphics' Draw Distance page (#5824)
+    SCR_DISPLAY_SCREEN,        SCR_DISPLAY_ADVANCED,  SCR_DISPLAY_INTERFACE,
+    SCR_DISPLAY_OTHER,         SCR_DEFAULT_DISPLAY,   SCR_DEFAULT_GRAPHICS,
+    SCR_DEFAULT_INTERFACE,     SCR_DEFAULT_OTHER,     SCR_DISPLAY_HUD,
+    SCR_DEFAULT_HUD,           SCR_DISPLAY_SUBTITLES, SCR_DEFAULT_SUBTITLES,
+    SCR_DISPLAY_DRAW_DISTANCE, // View Distance (#5824, #6026)
+    SCR_DISPLAY_LOOK};         // Visual Style (#6026)
 
 // a Display page's rows in the PS2's places: its settings 25 apart from 130, as
-// the Display page's were, then Restore Defaults and Back below them (PC's are
-// 30 apart from 127, with Back at 360, where the PS2's tabs are). Restore
-// Defaults' question is PC's
+// the Display page's were, then Restore Defaults below them (PC's are 30 apart
+// from 127, with Back at 360, where the PS2's tabs are). Restore Defaults'
+// question is PC's. (#6026; the user's choice, 2026-12-29, as the PS2's own
+// pages) No Back row: Escape, the pad's Triangle (Y) and the mouse's right
+// button go back, as the page's helper says. Graphics' nine rows put Back at
+// 370, over the tabs drawn at 383
 static void PS2Respace(int8 Screen) {
   sMenuEntry *pEntries = aScreensPS2[Screen].m_aEntries;
   int16 y = 130;
   bool8 bGap = false;
   if (pEntries[0].m_nAction == MENU_SUBTITLE)
     return; // a Restore Defaults question: PC's places
+  for (Int32 i = 0; i < NUM_MENU_ENTRIES;) {
+    if (pEntries[i].m_nAction == MENUOPT_BACK) {
+      memmove(&pEntries[i], &pEntries[i + 1],
+              (NUM_MENU_ENTRIES - 1 - i) * sizeof(sMenuEntry));
+      memset(&pEntries[NUM_MENU_ENTRIES - 1], 0, sizeof(sMenuEntry));
+    } else
+      i++;
+  }
   for (Int32 i = 0;
        i < NUM_MENU_ENTRIES && pEntries[i].m_nAction != MENUOPT_NONE; i++) {
     // the page's own rows (left-aligned, Language's jump among them), then the
@@ -487,6 +501,14 @@ bool8 CMenuManager::PS2UserInput() {
   if (bSubPage) {
     MousePosX = lastX;
     MousePosY = lastY;
+    // (#6026) the right button goes back, as Escape: this style's pages have
+    // no Back row to click (PS2Respace)
+    if (CPad::GetPad(0)->GetRightMouseButtonJustDown()) {
+      AudioEngine.ReportFrontendAudioEvent(AUDIO_EVENT_FRONTEND_BACK, 0.0f,
+                                           1.0f);
+      SwitchToNewScreen(SCREEN_GO_BACK);
+      return true;
+    }
     return false;
   }
 
@@ -852,7 +874,7 @@ static char *PS2HelperString(const char *pKey, bool bPad = false) {
   CMessages::InsertPlayerControlKeysInString(buffer);
   // $GTASA_PS2_MENU_TRACE: each prompt as it's made, when it changes, with its
   // mode and the bytes past ASCII
-  static const bool trace = getenv("GTASA_PS2_MENU_TRACE") != nullptr;
+  static const bool trace = psGetEnvironment("GTASA_PS2_MENU_TRACE") != nullptr;
   if (trace) {
     static char last[16][512];
     const Int32 slot = (Int32)(((uintptr_t)pKey >> 3) % 16);

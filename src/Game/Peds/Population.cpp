@@ -95,6 +95,8 @@ UInt16 CPopulation::m_PedGroups[NUM_PED_GROUPS][MAX_PEDS_IN_PED_GROUP];
 UInt16 CPopulation::m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
 Int16 CPopulation::m_nNumPedsInGroup[NUM_PED_GROUPS];
 Int16 CPopulation::m_nNumCarsInGroup[NUM_CAR_GROUPS];
+Int32 CPopulation::m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
+Int32 CPopulation::m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP;
 Int32 CPopulation::ms_nNumCivMale;
 Int32 CPopulation::ms_nNumCivFemale;
 Int32 CPopulation::ms_nNumCop;
@@ -307,8 +309,7 @@ void CPopulation::ManageObject(CObject *pObj, const CVector &vecCentre) {
         } else if (pObj->GetRwObject()) {
           if (RwObjectGetType(pObj->GetRwObject()) == rpCLUMP) {
             if (pObj->m_nObjectFlags.bFadeOut) {
-              if (CVisibilityPlugins::GetClumpAlpha(
-                      (RpClump *)pObj->GetRwObject()) == 0 ||
+              if (CVisibilityPlugins::GetClumpAlpha(pObj->GetRwClump()) == 0 ||
                   !pObj->IsVisible()) {
                 CWorld::Remove(pObj);
                 delete pObj;
@@ -340,7 +341,7 @@ void CPopulation::ManageDummy(CDummy *pDummy, const CVector &vecCentre) {
     float fDistance = (pDummy->GetPosition() - vecCentre).Magnitude();
 
     if (fDistance < FindDummyDistForModel(pDummy->GetModelIndex())) {
-      ConvertToRealObject((CDummyObject *)pDummy);
+      ConvertToRealObject(static_cast<CDummyObject *>(pDummy));
     }
   }
 }
@@ -363,8 +364,7 @@ void CPopulation::ManagePed(CPed *pPed, const CVector &vecCentre) {
       }
 
       if (pPed->m_nPedFlags.bFadeOut &&
-          CVisibilityPlugins::GetClumpAlpha((RpClump *)pPed->GetRwObject()) ==
-              0) {
+          CVisibilityPlugins::GetClumpAlpha(pPed->GetRwClump()) == 0) {
         RemovePed(pPed);
       } else {
         float DiffX = pPed->GetPosition().x - vecCentre.x;
@@ -460,11 +460,11 @@ void CPopulation::ManageAllPopulation() {
   CObject *pObjHeld = nullptr;
   CTask *pTask = FindPlayerPed(0)->GetPedIntelligence()->GetTaskHold(false);
   if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) {
-    if (((CTaskSimpleHoldEntity *)pTask)
+    if (AsTask<CTaskSimpleHoldEntity>(pTask)
             ->GetEntityBeingHeld()
             ->GetIsTypeObject())
       pObjHeld =
-          (CObject *)((CTaskSimpleHoldEntity *)pTask)->GetEntityBeingHeld();
+          AsObject(AsTask<CTaskSimpleHoldEntity>(pTask)->GetEntityBeingHeld());
   }
 
   CObjectPool &objectPool = CPools::GetObjectPool();
@@ -732,7 +732,7 @@ bool CPopulation::TestSafeForRealObject(CDummyObject *pDummy) {
       CRepeatSector &rsector = CWorld::GetRepeatSector(x, y);
       CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity3 = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity3 = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity3->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -849,7 +849,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
           if (NewPedMaleOccupation == -1 || NewPedFemaleOccupation == -1)
             return bMorePedsNeeded;
           NewPedType =
-              ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedMaleOccupation))
+              AsPedModelInfo(CModelInfo::GetModelInfo(NewPedMaleOccupation))
                   ->GetDefaultPedType();
         }
       }
@@ -979,7 +979,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
             (vecResult - PlayerPos).Magnitude2D() <
                 POP_PED_CREATION_MIN_DIST * PedCreationDistMultiplier())
           bGoAhead = false;
-        else if (((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
+        else if (AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
                      ->GetDefaultPedStats() == PEDSTAT_SKATER)
           bGoAhead = IsSkateable(vecResult);
 
@@ -1122,8 +1122,7 @@ bool CPopulation::AddToPopulation(float fMinRad, float fMaxRad,
         if (PedInGroup == 0)
           pFirstPed = pThisPed;
 
-        CVisibilityPlugins::SetClumpAlpha((RpClump *)pThisPed->GetRwObject(),
-                                          0);
+        CVisibilityPlugins::SetClumpAlpha(pThisPed->GetRwClump(), 0);
         // The original's latch tests these two before the loop condition, and
         // returns.
         if (PedInGroup + 1 > NumPedsInGroup || NumPedsInGroup <= 1)
@@ -1338,7 +1337,7 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos,
   pPed->m_MoneyCarried = 0;
   pPed->m_nPedFlags.bDeadPedInFrontOfCar = true;
   pPed->m_pMyAccidentVehicle = pVehicle;
-  REGREF(pVehicle, (CEntity **)&pPed->m_pMyAccidentVehicle);
+  REGREF(pVehicle, &pPed->m_pMyAccidentVehicle);
 
   CEntity *pCollidingObjects[3] = {nullptr, nullptr, nullptr};
   if (!CPedPlacement::IsPositionClearForPed(
@@ -1361,7 +1360,7 @@ CPed *CPopulation::AddDeadPedInFrontOfCar(const CVector &vPedPos,
     return nullptr;
   }
 
-  CVisibilityPlugins::SetClumpAlpha((RpClump *)pPed->GetRwObject(), 0);
+  CVisibilityPlugins::SetClumpAlpha(pPed->GetRwClump(), 0);
   return pPed;
 }
 
@@ -1410,8 +1409,7 @@ bool8 CPopulation::ArePedStatsCompatible(int32 pedStat1, int32 pedStat2) {
 }
 
 bool CPopulation::PedMICanBeCreatedAtAttractor(Int32 MI) {
-  switch (
-      ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedType()) {
+  switch (AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetDefaultPedType()) {
   case PEDTYPE_DEALER:
   case PEDTYPE_MEDIC:
   case PEDTYPE_FIRE:
@@ -1429,7 +1427,7 @@ bool CPopulation::PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain) {
     return true;
 
   ePedType PedType =
-      ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedType();
+      AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetDefaultPedType();
 
   // the DWARF has no names for the model indices: these are the IDE files'
   // (Core/ModelIds.h)
@@ -1503,17 +1501,15 @@ bool CPopulation::PedMICanBeCreatedAtThisAttractor(Int32 MI, char *pBrain) {
     // would hold this function back for it). libGTASA inlines no IsFemale here,
     // and its row for the test (Population.cpp:2402:79) is this line's
     // `!=` when written `(CPedModelInfo*)`, without the space
-    return (
-        ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedType() !=
-        PEDTYPE_CIVFEMALE);
+    return (AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetDefaultPedType() !=
+            PEDTYPE_CIVFEMALE);
   }
 
   return true;
 }
 
 bool CPopulation::PedMICanBeCreatedInInterior(Int32 MI) {
-  switch (
-      ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetDefaultPedType()) {
+  switch (AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetDefaultPedType()) {
   case PEDTYPE_COP:
   case PEDTYPE_GANG1:
   case PEDTYPE_GANG2:
@@ -1575,13 +1571,13 @@ Int32 CPopulation::ChooseCivilianOccupation(
           MI != AvoidThisOccupation) {
         if ((CPopCycle::PedIsAcceptableInCurrentZone(MI) || CGame::currArea) &&
             (bOnlyOnFoots == false ||
-             ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))
+             AsPedModelInfo(CModelInfo::GetModelInfo(MI))
                  ->CanPedDriveCars(12))) {
           if (bMustBeMale == false || IsMale(MI)) {
             if (bMustBeFemale == false || IsFemale(MI)) {
               if (MustHaveAnimGroup < 0 ||
                   MustHaveAnimGroup ==
-                      ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))
+                      AsPedModelInfo(CModelInfo::GetModelInfo(MI))
                           ->GetMotionAnimGroup()) {
                 if (!bAtAttractor || (PedMICanBeCreatedAtAttractor(MI) &&
                                       PedMICanBeCreatedAtThisAttractor(
@@ -1589,7 +1585,7 @@ Int32 CPopulation::ChooseCivilianOccupation(
                   if (!CGame::currArea || PedMICanBeCreatedInInterior(MI)) {
                     if (compatibleWithThisPedStat > -1) {
                       if (!ArePedStatsCompatible(
-                              ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))
+                              AsPedModelInfo(CModelInfo::GetModelInfo(MI))
                                   ->GetDefaultPedStats(),
                               compatibleWithThisPedStat))
                         continue;
@@ -1630,7 +1626,7 @@ void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation,
   if (iPedMaleOccupation >= 0) {
     iPedFemaleOccupation = ChooseCivilianOccupation(
         bSecondIsMale, bFirstIsMale, -1, iPedMaleOccupation,
-        ((CPedModelInfo *)CModelInfo::GetModelInfo(iPedMaleOccupation))
+        AsPedModelInfo(CModelInfo::GetModelInfo(iPedMaleOccupation))
             ->GetDefaultPedStats(),
         false, true, false, nullptr);
   }
@@ -1642,9 +1638,9 @@ void CPopulation::ChooseCivilianCoupleOccupations(Int32 &iPedMaleOccupation,
   }
 
   CPedModelInfo *pMaleModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(iPedMaleOccupation);
+      AsPedModelInfo(CModelInfo::GetModelInfo(iPedMaleOccupation));
   CPedModelInfo *pFemaleModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(iPedFemaleOccupation);
+      AsPedModelInfo(CModelInfo::GetModelInfo(iPedFemaleOccupation));
 
   // a skater only goes with a skater
   if (pMaleModelInfo->GetDefaultPedStats() == PEDSTAT_SKATER ||
@@ -1663,7 +1659,7 @@ Int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale,
   Int32 MI;
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(pVeh->GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(pVeh->GetModelIndex()));
   Int32 VehicleList = pModelInfo->GetVehicleList();
 
   // PC has no test of VehicleList against -1 here
@@ -1676,7 +1672,7 @@ Int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale,
              CModelInfo::GetModelInfo(MI)->GetNumRefs() == Usage)) {
           if (CCheat::IsPopulationCheatActive() ||
               (CPopCycle::PedIsAcceptableInCurrentZone(MI) &&
-               ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))
+               AsPedModelInfo(CModelInfo::GetModelInfo(MI))
                    ->CanPedDriveCars(VehicleList))) {
             if (bMustBeMale && !IsMale(MI))
               continue;
@@ -1706,12 +1702,12 @@ Int32 CPopulation::ChooseCivilianOccupationForVehicle(bool bMustBeMale,
 }
 
 bool CPopulation::IsMale(const Int32 iOccupation) {
-  return ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))
+  return AsPedModelInfo(CModelInfo::GetModelInfo(iOccupation))
              ->GetDefaultPedType() == PEDTYPE_CIVMALE;
 }
 
 bool CPopulation::IsFemale(const Int32 iOccupation) {
-  return ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))
+  return AsPedModelInfo(CModelInfo::GetModelInfo(iOccupation))
              ->GetDefaultPedType() == PEDTYPE_CIVFEMALE;
 }
 
@@ -1883,8 +1879,8 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
 
   if (bDriver && DriverMI >= 0 && CStreaming::HasModelLoaded(DriverMI)) {
     NewPedOccupation = DriverMI;
-    NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(DriverMI))
-                     ->GetDefaultPedType();
+    NewPedType =
+        AsPedModelInfo(CModelInfo::GetModelInfo(DriverMI))->GetDefaultPedType();
   } else {
     // the DWARF has no enum for the vehicle model IDs: these are the IDE files'
     // (Core/ModelIds.h)
@@ -1930,7 +1926,7 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
                                                   false, true, false, nullptr);
       if (NewPedOccupation == -1)
         NewPedOccupation = defaultPed;
-      NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
+      NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
                        ->GetDefaultPedType();
       break;
     default:
@@ -1943,9 +1939,8 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
             ChooseCivilianOccupationForVehicle(bMustBeMale, pVehicle);
         if (NewPedOccupation < 0)
           NewPedOccupation = defaultPed;
-        NewPedType =
-            ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
-                ->GetDefaultPedType();
+        NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
+                         ->GetDefaultPedType();
       }
       break;
     }
@@ -1957,7 +1952,7 @@ CPed *CPopulation::AddPedInCar(CVehicle *pVehicle, bool bDriver,
   if (!assumePedIsAvailable &&
       !CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject()) {
     NewPedOccupation = defaultPed;
-    NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
+    NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
                      ->GetDefaultPedType();
   }
 
@@ -2100,8 +2095,9 @@ float CPopulation::PedCreationDistMultiplier() {
 // to 3: the peds appear and go further out together, and none pops in at the
 // new edge. The counts (MaxNumberOfPedsInUse and the zone's popcycle ones,
 // CPopCycle::UpdatePercentages) go up with the square, so the streets have as
-// many people per area as on PC, to PED_SPAWN_MAX_PEDS (the ped pool's 140,
-// which stays PC's, less the mission's and the free slots kept). 1 is PC's, and
+// many people per area as on PC, to PED_SPAWN_MAX_PEDS times the ped pool over
+// PC's (#6062: 110 of PC's 140, 200 of 255, the rest the mission's and the free
+// slots kept). 1 is PC's, and
 // the default. As Car Spawn Distance, it goes only as far as what's drawn (the
 // time cycle's far clip, the near scan), and is 1 off the main map. Kept in
 // sa.ini ([Display] PedSpawnDistance); read once, set by the row at once
@@ -2118,7 +2114,7 @@ float CPopulation::GetPedSpawnDistanceSetting() {
   if (ChosenPedSpawnDist < 0.0f) {
     char value[32];
     ChosenPedSpawnDist = ClampPedSpawnDist(
-        UserSettingsGetNamed("PedSpawnDistance", value, sizeof(value))
+        CUserSettings::GetNamed("PedSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
@@ -2129,7 +2125,7 @@ void CPopulation::SetPedSpawnDistanceSetting(float Scale) {
   char text[16];
   ChosenPedSpawnDist = ClampPedSpawnDist(Scale);
   sprintf(text, "%.2f", ChosenPedSpawnDist);
-  UserSettingsSetNamed("PedSpawnDistance", text);
+  CUserSettings::SetNamed("PedSpawnDistance", text);
 }
 
 float CPopulation::GetPedSpawnDistScale() {
@@ -2169,7 +2165,8 @@ static float CountPopulationPedsInVehicles() {
 // the count, what PC would have in vehicles is those in vehicles now over Car
 // Spawn Distance squared, and the rest, the peds on foot, is times Pedestrian
 // Spawn Distance squared; the peds in vehicles are added back as they are.
-// Never below PC's count, at most PED_SPAWN_MAX_PEDS; at 1 and 1 PC's own
+// Never below PC's count, at most PED_SPAWN_MAX_PEDS times the ped pool over
+// PC's (#6062); at 1 and 1 PC's own
 float CPopulation::ScalePedCount(float Count) {
   const float PedScale = GetPedSpawnDistScale();
   const float CarScale = CCarCtrl::GetCarSpawnDistScale();
@@ -2178,14 +2175,16 @@ float CPopulation::ScalePedCount(float Count) {
   const float InVehicles = CountPopulationPedsInVehicles();
   const float OnFoot =
       CMaths::Max(0.0f, Count - InVehicles / (CarScale * CarScale));
-  return CMaths::Max(Count,
-                     CMaths::Min(OnFoot * PedScale * PedScale + InVehicles,
-                                 PED_SPAWN_MAX_PEDS));
+  const float MostPeds = PED_SPAWN_MAX_PEDS *
+                         (float)CPools::GetPedPool().GetSize() /
+                         (float)NUM_PEDS_SAVED;
+  return CMaths::Max(
+      Count, CMaths::Min(OnFoot * PedScale * PedScale + InVehicles, MostPeds));
 }
 
 bool CPopulation::IsSunbather(const Int32 iModelID) {
   CPedModelInfo *pModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+      AsPedModelInfo(CModelInfo::GetModelInfo(iModelID));
   if (pModelInfo->GetDefaultPedStats() == PEDSTAT_BEACH_GUY ||
       pModelInfo->GetDefaultPedStats() == PEDSTAT_BEACH_GIRL) {
     return true;
@@ -2197,7 +2196,7 @@ bool CPopulation::CanSolicitPlayerOnFoot(const Int32 iModelID) { return false; }
 
 bool CPopulation::CanSolicitPlayerInCar(const Int32 iModelID) {
   CPedModelInfo *pModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+      AsPedModelInfo(CModelInfo::GetModelInfo(iModelID));
   if (pModelInfo->GetDefaultPedType() == PEDTYPE_PROSTITUTE)
     return true;
   return false;
@@ -2205,7 +2204,7 @@ bool CPopulation::CanSolicitPlayerInCar(const Int32 iModelID) {
 
 bool CPopulation::CanJeerAtStripper(const Int32 iModelID) {
   CPedModelInfo *pModelInfo =
-      (CPedModelInfo *)CModelInfo::GetModelInfo(iModelID);
+      AsPedModelInfo(CModelInfo::GetModelInfo(iModelID));
   if (pModelInfo->GetDefaultPedType() == PEDTYPE_CIVMALE)
     return true;
   return false;
@@ -2227,9 +2226,8 @@ void CPopulation::PlaceMallPedsAsStationaryGroup(const CVector &vCentrePos,
 
   const int iOccupation = ChooseCivilianOccupation(false, false, -1, -1, -1,
                                                    false, true, false, nullptr);
-  const ePedType pedType =
-      ((CPedModelInfo *)CModelInfo::GetModelInfo(iOccupation))
-          ->GetDefaultPedType();
+  const ePedType pedType = AsPedModelInfo(CModelInfo::GetModelInfo(iOccupation))
+                               ->GetDefaultPedType();
   const int iGangSize = CPedGroupPlacer::ComputeRandomisedGangSize();
   CPedGroupPlacer groupPlacer;
   groupPlacer.PlaceGroup(pedType, iGangSize, vCentrePos, 2);
@@ -2288,7 +2286,7 @@ __forceinline void CPopulation::PlaceCouple(const ePedType malePedType,
   if (!pManPed)
     return;
 
-  CVisibilityPlugins::SetClumpAlpha((RpClump *)pManPed->GetRwObject(), 0);
+  CVisibilityPlugins::SetClumpAlpha(pManPed->GetRwClump(), 0);
 
   if (!CModelInfo::GetModelInfo(iFemaleOccupation)->GetRwObject())
     return;
@@ -2355,7 +2353,7 @@ __forceinline void CPopulation::PlaceCouple(const ePedType malePedType,
         }
       }
 
-      CVisibilityPlugins::SetClumpAlpha((RpClump *)pWomanPed->GetRwObject(), 0);
+      CVisibilityPlugins::SetClumpAlpha(pWomanPed->GetRwClump(), 0);
     }
   }
 }
@@ -2579,7 +2577,7 @@ Int32 CPopulation::GeneratePedsAtAttractors(CVector Coors, float minRad,
       if (pEffect && IsCorrectTimeOfDayForEffect(pEffect)) {
         if (!(pEffect->attr.q.m_flags & 1) ||
             (pNearEntities[i]->GetIsTypeObject() &&
-             ((CObject *)pNearEntities[i])
+             AsObject(pNearEntities[i])
                  ->m_nObjectFlags.bEnableDisabledAttractors)) {
           CVector effectPos = pEffect->m_posn;
           effectPos = pNearEntities[i]->GetMatrix() * effectPos;
@@ -2652,9 +2650,8 @@ bool8 CPopulation::AddPedAtAttractor(int32 pedModelIndex, C2dEffect *pEffect,
 
   if (fClosest2 > 0.35f * 0.35f) {
     if (GetPedAttractorManager()->HasQueueTailArrivedAtSlot(pEffect, pEntity)) {
-      ePedType pedType =
-          ((CPedModelInfo *)CModelInfo::GetModelInfo(pedModelIndex))
-              ->GetDefaultPedType();
+      ePedType pedType = AsPedModelInfo(CModelInfo::GetModelInfo(pedModelIndex))
+                             ->GetDefaultPedType();
       CPed *pPed = AddPed(pedType, pedModelIndex, effectPos, false);
       if (pPed) {
         pPed->SetCharCreatedBy(RANDOM_CHAR);
@@ -2721,22 +2718,22 @@ Int32 CPopulation::PickRiotRoadBlockCar() {
   // `&&`'s column, three lines after MI's), where Android has a switch
   for (Int32 C = 0; C < MAX_LOADED_CAR_GROUP_MEMBERS; C++) {
     Int32 MI = m_AppropriateLoadedCars.GetMember(C);
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_BIG &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_MOPED &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_MOTORBIKE)
       return MI;
   }
 
   for (Int32 C = 0; C < MAX_LOADED_CAR_GROUP_MEMBERS; C++) {
     Int32 MI = m_InAppropriateLoadedCars.GetMember(C);
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_BIG &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_MOPED &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleList() !=
             CARRATING_MOTORBIKE)
       return MI;
   }
@@ -2817,25 +2814,23 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany,
     }
     NumberOfNormalCars = 0;
     for (C = 0; C < Num; C++) {
-      VehicleClass =
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))
-              ->GetVehicleList();
+      VehicleClass = AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C]))
+                         ->GetVehicleList();
       switch (VehicleClass) {
       case CARRATING_NORMAL:
       case CARRATING_POORFAMILY:
       case CARRATING_RICHFAMILY:
       case CARRATING_MOTORBIKE:
         aNormalMembers[NumberOfNormalCars] = aMembers[C];
-        TotalFreq +=
-            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))
-                ->GetVehicleFreq();
+        TotalFreq += AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C]))
+                         ->GetVehicleFreq();
         NumberOfNormalCars++;
         break;
       }
     }
   } else {
     for (C = 0; C < Num; C++) {
-      TotalFreq += ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))
+      TotalFreq += AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C]))
                        ->GetVehicleFreq();
     }
   }
@@ -2854,9 +2849,9 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany,
 
     while (
         FreqRandom >
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq()) {
+        (AsVehicleModelInfo(CModelInfo::GetModelInfo(MI)))->GetVehicleFreq()) {
       FreqRandom -=
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq();
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleFreq();
       Member++;
       if (bOnlyPickNormalCars)
         MI = aNormalMembers[Member];
@@ -2923,7 +2918,7 @@ Int32 CLoadedCarGroup::PickVariedCar() {
       continue;
     float Copies = (float)(1 + aCopies[C]);
     aWeights[C] =
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->GetVehicleFreq() /
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetVehicleFreq() /
         (Copies * Copies);
     TotalWeight += aWeights[C];
   }
@@ -2956,9 +2951,9 @@ void CLoadedCarGroup::SortBasedOnUsage() {
   while (bChangeMade) {
     bChangeMade = false;
     for (Int32 C = 0; C < Num - 1; C++) {
-      if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))
+      if (AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C]))
               ->GetNumTimesUsed() <
-          ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C + 1]))
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C + 1]))
               ->GetNumTimesUsed()) {
         Int32 Temp = aMembers[C];
         aMembers[C] = aMembers[C + 1];
@@ -2979,12 +2974,12 @@ Int32 CLoadedCarGroup::PickLeastUsedModel(Int32 MaxUsage) {
   for (Int32 C = 0; C < Num; C++) {
     if (CModelInfo::GetModelInfo(aMembers[C])->GetNumRefs() < BestRefs ||
         (CModelInfo::GetModelInfo(aMembers[C])->GetNumRefs() == BestRefs &&
-         ((CVehicleModelInfo *)CModelInfo::GetModelInfo(aMembers[C]))
+         AsVehicleModelInfo(CModelInfo::GetModelInfo(aMembers[C]))
                  ->GetNumTimesUsed() < BestUsage)) {
       MI = aMembers[C];
       BestRefs = CModelInfo::GetModelInfo(MI)->GetNumRefs();
-      BestUsage = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))
-                      ->GetNumTimesUsed();
+      BestUsage =
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(MI))->GetNumTimesUsed();
     }
   }
 

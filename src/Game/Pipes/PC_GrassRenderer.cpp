@@ -1,4 +1,5 @@
 #include "PC_GrassRenderer.h"
+#include "../Renderer/GraphicsQuality.h"
 
 #include "../Core/General.h"
 #include "../Effects/fx.h"
@@ -7,6 +8,7 @@
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (850800-8508a0, #383)
 #include "../Core/Camera.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/handlingMgr.h"
 #include <stdint.h>
 
@@ -83,7 +85,7 @@ void CGrassRenderer::SetGlobalWindBending(float bending) {
 }
 
 static RpMaterial *setMatColourAndTextureCB(RpMaterial *pMat, void *pData) {
-  RwRGBA *pCol = (RwRGBA *)pData;
+  RwRGBA *pCol = static_cast<RwRGBA *>(pData);
 
   pMat->color = *pCol;
 
@@ -135,7 +137,8 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
     const float dist = diff.Magnitude();
 
     float farDist = 0.0f;
-    if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH) {
+    // #6026: Vegetation's Medium, PC's at Visual FX High and up
+    if (GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM) {
       farDist = m_farDist;
     } else {
       farDist = m_farDist * 0.5f;
@@ -198,8 +201,9 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
     // draw, and out there a plant is a few pixels, so the full count cost a lot
     // for little. The plants kept are the first of the triangle's seeded
     // sequence, so the same ones stay as the count goes down
-    const float thinDist =
-        g_fx.GetFxQuality() >= FX_QUALITY_HIGH ? m_thinDist : m_thinDist * 0.5f;
+    const float thinDist = GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM
+                               ? m_thinDist
+                               : m_thinDist * 0.5f;
     if (thinDist > 0.0f && dist > thinDist)
       count = (int32)(count * CMaths::Pow(thinDist / dist, gfGrassThinPower) +
                       0.5f);
@@ -300,15 +304,15 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
         // depth, isn't blended twice. A plant whose alpha is below the
         // reference has no texel above it: one draw, as PC's
         if (ps2Alpha >= GRASS_PS2_ALPHA_TEST_REF) {
-          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                           (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                           (void *)(uintptr_t)(2 * GRASS_PS2_ALPHA_TEST_REF));
+          RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                                rwALPHATESTFUNCTIONGREATEREQUAL);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                                2 * GRASS_PS2_ALPHA_TEST_REF);
           RpAtomicRender(pAtomic);
-          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                           (void *)rwALPHATESTFUNCTIONALWAYS);
+          RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                                rwALPHATESTFUNCTIONALWAYS);
         }
       }
 

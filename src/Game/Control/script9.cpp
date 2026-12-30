@@ -83,16 +83,24 @@
 int32 CTheScripts::AddScriptEffectSystem(FxSystem_c *pNewFXSystem) {
   UInt32 Index = 0;
 
-  // the slot search has no found test: a full array writes past its end
-  // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The entry
-  // is read before the bound is tested, so with every slot in use the loop
-  // reads ScriptEffectSystemArray[NUM_SCRIPT_EFFECT_SYSTEMS], past the table.
-  // That read is undefined behaviour, which newer compilers (clang 22 and 23,
-  // gcc) may take as proof that a free slot is always found and so drop the
-  // bound. The bound first; a full table still writes at its end, as PC does
+  // A fix of PC's own bug (#4427: the wiki's Fixes page). PC read the entry
+  // before testing the bound, so with every slot in use the loop read
+  // ScriptEffectSystemArray[NUM_SCRIPT_EFFECT_SYSTEMS], past the table. That
+  // read is undefined behaviour, which newer compilers (clang 22 and 23, gcc)
+  // may take as proof that a free slot is always found and so drop the bound.
+  // The bound first
   while ((Index < NUM_SCRIPT_EFFECT_SYSTEMS) &&
          (ScriptEffectSystemArray[Index].bUsed)) {
     Index++;
+  }
+
+  // #6110: PC wrote the new effect system past a full table. It's killed
+  // instead (no slot would ever let the script or the mission cleanup kill it),
+  // and -1 is the scripts' "none": the effect system commands and the mission
+  // cleanup leave it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_EFFECT_SYSTEMS) {
+    pNewFXSystem->Kill();
+    return -1;
   }
 
   ScriptEffectSystemArray[Index].bUsed = TRUE;
@@ -123,13 +131,18 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY,
                                         float NewSourceRadius) {
   UInt32 Index = 0;
 
-  // as in AddScriptEffectSystem, no found test: a full array writes past its
-  // end A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
+  // A fix of PC's own bug (#4427: the wiki's Fixes page), as
   // AddScriptEffectSystem's: the bound first
   while ((Index < NUM_SCRIPT_SEARCHLIGHTS) &&
          (ScriptSearchLightArray[Index].bUsed)) {
     Index++;
   }
+
+  // #6063: PC wrote the new searchlight past a full table. -1 is the
+  // scripts' "none": the searchlight commands and the mission cleanup leave it
+  // alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_SEARCHLIGHTS)
+    return -1;
 
   ScriptSearchLightArray[Index].bUsed = TRUE;
   ScriptSearchLightArray[Index].bClipIfColliding = FALSE;
@@ -147,11 +160,11 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY,
   ScriptSearchLightArray[Index].MoveSpeed = 0.0f;
 
   TIDYREF(ScriptSearchLightArray[Index].pSearchLightTargetEntity,
-          (CEntity **)&ScriptSearchLightArray[Index].pSearchLightTargetEntity);
+          &ScriptSearchLightArray[Index].pSearchLightTargetEntity);
   ScriptSearchLightArray[Index].pSearchLightTargetEntity = nullptr;
 
   TIDYREF(ScriptSearchLightArray[Index].pSearchLightSourceEntity,
-          (CEntity **)&ScriptSearchLightArray[Index].pSearchLightSourceEntity);
+          &ScriptSearchLightArray[Index].pSearchLightSourceEntity);
   ScriptSearchLightArray[Index].pSearchLightSourceEntity = pSourceEntity;
   if (pSourceEntity) {
     REGREF(pSourceEntity,
@@ -159,13 +172,13 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY,
   }
 
   TIDYREF(ScriptSearchLightArray[Index].pSearchLightBase,
-          (CEntity **)&ScriptSearchLightArray[Index].pSearchLightBase);
+          &ScriptSearchLightArray[Index].pSearchLightBase);
   ScriptSearchLightArray[Index].pSearchLightBase = nullptr;
   TIDYREF(ScriptSearchLightArray[Index].pSearchLightHousing,
-          (CEntity **)&ScriptSearchLightArray[Index].pSearchLightHousing);
+          &ScriptSearchLightArray[Index].pSearchLightHousing);
   ScriptSearchLightArray[Index].pSearchLightHousing = nullptr;
   TIDYREF(ScriptSearchLightArray[Index].pSearchLightBulb,
-          (CEntity **)&ScriptSearchLightArray[Index].pSearchLightBulb);
+          &ScriptSearchLightArray[Index].pSearchLightBulb);
   ScriptSearchLightArray[Index].pSearchLightBulb = nullptr;
 
   NumberOfScriptSearchLights++;
@@ -194,22 +207,19 @@ void CTheScripts::RemoveScriptSearchLight(int32 ScriptSearchLightIndex) {
     ScriptSearchLightArray[ActualIndex].MoveSpeed = 0.0f;
 
     TIDYREF(ScriptSearchLightArray[ActualIndex].pSearchLightTargetEntity,
-            (CEntity **)&ScriptSearchLightArray[ActualIndex]
-                .pSearchLightTargetEntity);
+            &ScriptSearchLightArray[ActualIndex].pSearchLightTargetEntity);
     ScriptSearchLightArray[ActualIndex].pSearchLightTargetEntity = nullptr;
     TIDYREF(ScriptSearchLightArray[ActualIndex].pSearchLightSourceEntity,
-            (CEntity **)&ScriptSearchLightArray[ActualIndex]
-                .pSearchLightSourceEntity);
+            &ScriptSearchLightArray[ActualIndex].pSearchLightSourceEntity);
     ScriptSearchLightArray[ActualIndex].pSearchLightSourceEntity = nullptr;
     TIDYREF(ScriptSearchLightArray[ActualIndex].pSearchLightBase,
-            (CEntity **)&ScriptSearchLightArray[ActualIndex].pSearchLightBase);
+            &ScriptSearchLightArray[ActualIndex].pSearchLightBase);
     ScriptSearchLightArray[ActualIndex].pSearchLightBase = nullptr;
-    TIDYREF(
-        ScriptSearchLightArray[ActualIndex].pSearchLightHousing,
-        (CEntity **)&ScriptSearchLightArray[ActualIndex].pSearchLightHousing);
+    TIDYREF(ScriptSearchLightArray[ActualIndex].pSearchLightHousing,
+            &ScriptSearchLightArray[ActualIndex].pSearchLightHousing);
     ScriptSearchLightArray[ActualIndex].pSearchLightHousing = nullptr;
     TIDYREF(ScriptSearchLightArray[ActualIndex].pSearchLightBulb,
-            (CEntity **)&ScriptSearchLightArray[ActualIndex].pSearchLightBulb);
+            &ScriptSearchLightArray[ActualIndex].pSearchLightBulb);
     ScriptSearchLightArray[ActualIndex].pSearchLightBulb = nullptr;
 
     NumberOfScriptSearchLights--;
@@ -340,7 +350,7 @@ void CTheScripts::MoveSearchLightBetweenTwoPoints(int32 ScriptSearchLightIndex,
     pSearchLight->MoveSpeed = Speed;
 
     TIDYREF(pSearchLight->pSearchLightTargetEntity,
-            (CEntity **)&pSearchLight->pSearchLightTargetEntity);
+            &pSearchLight->pSearchLightTargetEntity);
     pSearchLight->pSearchLightTargetEntity = nullptr;
   }
 }
@@ -364,7 +374,7 @@ void CTheScripts::MoveSearchLightToEntity(int32 ScriptSearchLightIndex,
     pSearchLight->MoveSpeed = Speed;
 
     TIDYREF(pSearchLight->pSearchLightTargetEntity,
-            (CEntity **)&pSearchLight->pSearchLightTargetEntity);
+            &pSearchLight->pSearchLightTargetEntity);
     pSearchLight->pSearchLightTargetEntity = pNewSearchLightTargetEntity;
     REGREF(pNewSearchLightTargetEntity,
            &pSearchLight->pSearchLightTargetEntity);
@@ -390,7 +400,7 @@ void CTheScripts::MoveSearchLightToPointAndStop(int32 ScriptSearchLightIndex,
     pSearchLight->MoveSpeed = Speed;
 
     TIDYREF(pSearchLight->pSearchLightTargetEntity,
-            (CEntity **)&pSearchLight->pSearchLightTargetEntity);
+            &pSearchLight->pSearchLightTargetEntity);
     pSearchLight->pSearchLightTargetEntity = nullptr;
   }
 }
@@ -410,28 +420,26 @@ void CTheScripts::AttachSearchlightToSearchlightObject(
     pSearchLight->SearchLightSource.Set(OffsetX, OffsetY, OffsetZ);
 
     TIDYREF(pSearchLight->pSearchLightSourceEntity,
-            (CEntity **)&pSearchLight->pSearchLightSourceEntity);
+            &pSearchLight->pSearchLightSourceEntity);
     pSearchLight->pSearchLightSourceEntity = nullptr;
 
-    TIDYREF(pSearchLight->pSearchLightBase,
-            (CEntity **)&pSearchLight->pSearchLightBase);
+    TIDYREF(pSearchLight->pSearchLightBase, &pSearchLight->pSearchLightBase);
     pSearchLight->pSearchLightBase = pBaseObject;
     if (pBaseObject) {
-      REGREF(pBaseObject, (CEntity **)&pSearchLight->pSearchLightBase);
+      REGREF(pBaseObject, &pSearchLight->pSearchLightBase);
     }
 
     TIDYREF(pSearchLight->pSearchLightHousing,
-            (CEntity **)&pSearchLight->pSearchLightHousing);
+            &pSearchLight->pSearchLightHousing);
     pSearchLight->pSearchLightHousing = pHousingObject;
     if (pHousingObject) {
-      REGREF(pHousingObject, (CEntity **)&pSearchLight->pSearchLightHousing);
+      REGREF(pHousingObject, &pSearchLight->pSearchLightHousing);
     }
 
-    TIDYREF(pSearchLight->pSearchLightBulb,
-            (CEntity **)&pSearchLight->pSearchLightBulb);
+    TIDYREF(pSearchLight->pSearchLightBulb, &pSearchLight->pSearchLightBulb);
     pSearchLight->pSearchLightBulb = pBulbObject;
     if (pBulbObject) {
-      REGREF(pBulbObject, (CEntity **)&pSearchLight->pSearchLightBulb);
+      REGREF(pBulbObject, &pSearchLight->pSearchLightBulb);
     }
   }
 }
@@ -592,6 +600,10 @@ void CTheScripts::RenderAllSearchLights() {
   }
 }
 
+// #6135: each script checkpoint keeps a marker of its own (see script.h)
+static_assert(NUM_SCRIPT_CHECKPOINTS <= MAX_NUM_CHECKPOINTS,
+              "more script checkpoints than CCheckpoints holds");
+
 int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
                                        float PointAtX, float PointAtY,
                                        float PointAtZ, float Size,
@@ -600,12 +612,19 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
   CVector vecSource, vecPointAt;
   UInt8 red, green, blue, alpha;
 
-  // as in AddScriptEffectSystem, no found test: a full array writes past its
-  // end A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
+  // A fix of PC's own bug (#4427: the wiki's Fixes page), as
   // AddScriptEffectSystem's: the bound first
   while ((Index < NUM_SCRIPT_CHECKPOINTS) &&
          (ScriptCheckpointArray[Index].bUsed)) {
     Index++;
+  }
+
+  // #6135: PC wrote the new checkpoint past a full table, and placed its
+  // marker, which no script or mission cleanup could then delete. Nothing is
+  // made instead, and -1 is the scripts' "none": the checkpoint commands and
+  // the mission cleanup leave it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_CHECKPOINTS) {
+    return -1;
   }
 
   ScriptCheckpointArray[Index].bUsed = TRUE;
@@ -778,7 +797,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     } else {
       CTask *pTask = pPed->GetPedIntelligence()->GetTaskPrimary();
 
-      CTaskComplexUseSequence *pTaskSequence = (CTaskComplexUseSequence *)pTask;
+      CTaskComplexUseSequence *pTaskSequence =
+          AsTask<CTaskComplexUseSequence>(pTask);
 
       // PC has no null test here
       iProgress = pTaskSequence->GetProgress1();
@@ -1026,7 +1046,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
       PanelId = CDamageManager::GetCarNodeIndexFromDoor(DoorId);
 
       if (!pVehicle->IsDoorMissing(DoorId)) {
-        if (((CAutomobile *)pVehicle)->m_aCarNodes[PanelId]) {
+        if (static_cast<CAutomobile *>(pVehicle)->m_aCarNodes[PanelId]) {
           pVehicle->OpenDoor(nullptr, PanelId, DoorId, 1.0f, true);
         }
       }
@@ -1542,7 +1562,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
     if (pModelInfo) {
       if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE) {
-        pVehicleModelInfo = (CVehicleModelInfo *)pModelInfo;
+        pVehicleModelInfo = static_cast<CVehicleModelInfo *>(pModelInfo);
         if (pVehicleModelInfo->CustomCarPlatingAvailable()) {
           pVehicleModelInfo->SetCustomCarPlateText(CustomPlateString);
         }
@@ -1762,8 +1782,9 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     // an x offset of -1000: attach where the car already is (no offset or
     // rotation)
     if (TempCoors.x <= -999.9f) {
-      pSecondVehicle->AttachEntityToEntity(pVehicle, (CVector *)nullptr,
-                                           (RtQuat *)nullptr);
+      pSecondVehicle->AttachEntityToEntity(pVehicle,
+                                           static_cast<CVector *>(nullptr),
+                                           static_cast<RtQuat *>(nullptr));
     } else {
       pSecondVehicle->AttachEntityToEntity(pVehicle, TempCoors, TempVec);
     }
@@ -1847,7 +1868,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      ((CAutomobile *)pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
+      static_cast<CAutomobile *>(pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
     }
     return 0;
   case COMMAND_FIX_CAR_DOOR:
@@ -1858,7 +1879,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      ((CAutomobile *)pVehicle)->FixDoor(iDoorIndex, iDoor);
+      static_cast<CAutomobile *>(pVehicle)->FixDoor(iDoorIndex, iDoor);
     }
     return 0;
   case COMMAND_TASK_EVERYONE_LEAVE_CAR:
@@ -1887,6 +1908,11 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_ANYTHING:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     LatestCmpFlagResult = FALSE;
     if (pPlayer->pPed->GetWeaponLockOnTarget()) {
@@ -1922,7 +1948,8 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
       const bool bState = (ScriptParams[2] != 0);
 
       int32 iPanelIndex = CDamageManager::GetCarNodeIndexFromPanel(iPanel);
-      ((CAutomobile *)pVehicle)->PopPanel(iPanelIndex, iPanel, bState);
+      static_cast<CAutomobile *>(pVehicle)->PopPanel(iPanelIndex, iPanel,
+                                                     bState);
     }
     return 0;
   case COMMAND_FIX_CAR_PANEL:
@@ -1932,7 +1959,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
       const ePanels iPanel = (ePanels)ScriptParams[1];
 
       int32 iPanelIndex = CDamageManager::GetCarNodeIndexFromPanel(iPanel);
-      ((CAutomobile *)pVehicle)->FixPanel(iPanelIndex, iPanel);
+      static_cast<CAutomobile *>(pVehicle)->FixPanel(iPanelIndex, iPanel);
     }
     return 0;
   case COMMAND_FIX_CAR_TYRE:
@@ -1941,7 +1968,7 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     {
       const eWheels iWheel = (eWheels)ScriptParams[1];
 
-      ((CAutomobile *)pVehicle)->FixTyre(iWheel);
+      static_cast<CAutomobile *>(pVehicle)->FixTyre(iWheel);
     }
     return 0;
   case COMMAND_ATTACH_OBJECT_TO_OBJECT:
@@ -2136,12 +2163,12 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     CEntitySeekPosCalculatorRadiusAngleOffset seekPosCalculator(fSeekRadius,
                                                                 fSeekAngle);
-    ((TTaskComplexSeekEntityRadiusAngleOffset *)pTask)
+    AsTask<TTaskComplexSeekEntityRadiusAngleOffset>(pTask)
         ->SetEntitySeekPosCalculator(seekPosCalculator);
 
     // the move state a SET_NEXT_DESIRED_MOVE_STATE chose for this task, then
     // back to running for the next one
-    ((TTaskComplexSeekEntityRadiusAngleOffset *)pTask)
+    (AsTask<TTaskComplexSeekEntityRadiusAngleOffset>(pTask))
         ->SetMoveState(CPedIntelligence::ms_iDesiredMoveState);
     CPedIntelligence::ms_iDesiredMoveState = PEDMOVE_RUN;
 
@@ -2277,6 +2304,9 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   }
   case COMMAND_DISABLE_PLAYER_SPRINT:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
 
     pPlayer = &CWorld::Players[ScriptParams[0]];
 
@@ -2469,7 +2499,7 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    temp_float = ((CAutomobile *)pVehicle)->GetCarRoll();
+    temp_float = static_cast<CAutomobile *>(pVehicle)->GetCarRoll();
 
     *(float *)&ScriptParams[0] = temp_float;
     StoreParameters(1);
@@ -2742,7 +2772,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_SPEED:
     CollectParameters(2);
 
-    pTrainEngine = (CTrain *)CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    pTrainEngine =
+        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2751,7 +2782,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_CRUISE_SPEED:
     CollectParameters(2);
 
-    pTrainEngine = (CTrain *)CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    pTrainEngine =
+        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2760,7 +2792,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_GET_TRAIN_CABOOSE:
     CollectParameters(1);
 
-    pTrainEngine = (CTrain *)CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    pTrainEngine =
+        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
 
     pTrainCaboose = CTrain::FindCaboose(pTrainEngine);
 
@@ -2851,8 +2884,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
     CollectParameters(2);
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    pVehicleModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-        pVehicle->GetModelIndex());
+    pVehicleModelInfo =
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
 
     ScriptParams[0] = pVehicleModelInfo->GetVehicleUpgrade(ScriptParams[1]);
     StoreParameters(1);
@@ -2868,7 +2901,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
 
-    pUpgradeInfo = (CAtomicModelInfo *)CModelInfo::GetModelInfo(ModelIndex);
+    pUpgradeInfo =
+        static_cast<CAtomicModelInfo *>(CModelInfo::GetModelInfo(ModelIndex));
     UpgradeID = pUpgradeInfo->GetUpgradeId();
     if (pUpgradeInfo->GetIsReplacementUpgrade()) {
       switch (UpgradeID) {
@@ -3024,8 +3058,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
     CollectParameters(1);
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    pVehicleModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-        pVehicle->GetModelIndex());
+    pVehicleModelInfo =
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
 
     ScriptParams[0] = pVehicleModelInfo->GetNumRemaps();
     StoreParameters(1);
@@ -3037,8 +3071,8 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
     // unused here, but reading the model info dereferences pVehicle, which
     // drops GetAt's null check as in the original (lines 7187-7193 have no
     // code; unconfirmed: probably a check compiled out)
-    pVehicleModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-        pVehicle->GetModelIndex());
+    pVehicleModelInfo =
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()));
 
     pVehicle->SetRemap(ScriptParams[1]);
     return 0;

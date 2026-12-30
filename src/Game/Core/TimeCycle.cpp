@@ -86,7 +86,7 @@ UInt8 CTimeCycle::m_nHighLightMinIntensity[NUM_TIMECYCLE_HOURS]
 UInt8 CTimeCycle::m_nWaterFogAlpha[NUM_TIMECYCLE_HOURS][NUM_TIMECYCLE_WEATHERS];
 UInt8 CTimeCycle::m_nDirectionalMult[NUM_TIMECYCLE_HOURS]
                                     [NUM_TIMECYCLE_WEATHERS];
-CTimeCycleBox CTimeCycle::m_aBoxes[TIMECYCLE_MAX_BOXES];
+std::vector<CTimeCycleBox> CTimeCycle::m_aBoxes(TIMECYCLE_MAX_BOXES); // #6064
 UInt32 CTimeCycle::m_CurrentStoredValue;
 CVector CTimeCycle::m_VectorToSun[TIMECYCLE_NUM_STORED_VALUES];
 float CTimeCycle::m_fShadowFrontX[TIMECYCLE_NUM_STORED_VALUES];
@@ -371,6 +371,8 @@ void CTimeCycle::StopExtraColour(bool bFade) {
 
 void CTimeCycle::AddOne(CBox &bBox, Int16 farClip, Int32 index,
                         float percentage, float range, float LODMult) {
+  if (m_NumBoxes >= (Int32)m_aBoxes.size()) // #6064
+    m_aBoxes.emplace_back();
   m_aBoxes[m_NumBoxes].m_bBox = bBox;
   m_aBoxes[m_NumBoxes].m_farClip = farClip;
   m_aBoxes[m_NumBoxes].m_index = index;

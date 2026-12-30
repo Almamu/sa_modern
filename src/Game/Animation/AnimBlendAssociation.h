@@ -216,4 +216,5 @@ public:
 // the association a list link belongs to (the link follows the vtable pointer);
 // not in the DWARF (a macro: the subtraction is on its users' lines)
 #define ANIMBLENDASSOC_FROM_LINK(pLink)                                        \
-  ((CAnimBlendAssociation *)((uint8 *)(pLink) - sizeof(void *)))
+  reinterpret_cast<CAnimBlendAssociation *>(reinterpret_cast<uint8 *>(pLink) - \
+                                            sizeof(void *))

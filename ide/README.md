@@ -4,7 +4,8 @@ The Windows exes, x86 and x64, are built with Microsoft's own tools: Visual Stud
 Windows SDK. Two ways, from one set of projects:
 
 - **`tools/windows.py`**, from a command line: what the releases ship. ide/vs2025's Normal configuration (Win32 for
-  x86, x64), with the renderer choice: Direct3D 9, OpenGL and Vulkan, picked in the start-up dialog.
+  x86, x64), with the renderer choice: Direct3D 9, Direct3D 11 and 12 (`rq_d3d11`, `rq_d3d12`,
+  [docs/direct3d.md](../docs/direct3d.md)), OpenGL and Vulkan, picked in the start-up dialog.
 - **`vs2025/gtasa.sln`** in Visual Studio (2019 to 2026): the same units, built by Visual Studio itself, the same three
   renderers. Build, get `gta_sa.exe`, debug it with its PDB.
 

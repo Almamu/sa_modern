@@ -75,7 +75,7 @@ void CMatrix::UpdateRwMatrix(RwMatrix *pRwMatrix) const {
 }
 
 void CMatrix::CopyOnlyMatrix(const CMatrix &m) {
-  memcpy((void *)this, (const void *)&m, sizeof(RwMatrix));
+  memcpy(&xx, &m.xx, sizeof(RwMatrix));
 }
 
 CMatrix &CMatrix::operator+=(const CMatrix &m) {
@@ -475,10 +475,10 @@ CMatrix Invert(const CMatrix &m) {
 }
 
 RwMatrix *CMatrix::CopyToRwMatrix(RwMatrix *pMatrix) const {
-  pMatrix->right = *(const RwV3d *)&xx;
-  pMatrix->up = *(const RwV3d *)&xy;
-  pMatrix->at = *(const RwV3d *)&xz;
-  pMatrix->pos = *(const RwV3d *)&tx;
+  pMatrix->right = GetRight();
+  pMatrix->up = GetForward();
+  pMatrix->at = GetUp();
+  pMatrix->pos = GetTranslate();
   RwMatrixUpdate(pMatrix);
   return pMatrix;
 }
@@ -603,7 +603,7 @@ CMatrix &CMatrix::operator=(const CMatrix &m) {
   // the 16 floats, keeping this matrix's own RwMatrix pointer and owner flag
   // (UpdateRW copies them into it)
   if (this != &m)
-    memcpy((void *)this, (const void *)&m, sizeof(RwMatrix));
+    memcpy(&xx, &m.xx, sizeof(RwMatrix));
   UpdateRW();
   return *this;
 }

@@ -48,8 +48,8 @@ static rpGeometryList *GeometryListStreamRead(RwStream *pStream,
   geomList->numGeoms = gl;
 
   if (gl > 0) {
-    geomList->geometries =
-        (RpGeometry **)CMemoryMgr::Malloc(sizeof(RpGeometry *) * gl, 0);
+    geomList->geometries = static_cast<RpGeometry **>(
+        CMemoryMgr::Malloc(sizeof(RpGeometry *) * gl, 0));
     if (!geomList->geometries) {
       return nullptr;
     }
@@ -89,8 +89,8 @@ static rpGeometryList *GeometryListStreamRead1(RwStream *pStream,
   geomList->numGeoms = gl;
 
   if (gl > 0) {
-    geomList->geometries =
-        (RpGeometry **)CMemoryMgr::Malloc(sizeof(RpGeometry *) * gl, 0);
+    geomList->geometries = static_cast<RpGeometry **>(
+        CMemoryMgr::Malloc(sizeof(RpGeometry *) * gl, 0));
     if (!geomList->geometries) {
       return nullptr;
     }

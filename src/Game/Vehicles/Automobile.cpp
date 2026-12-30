@@ -62,6 +62,7 @@
 #include "../Renderer/weather.h"
 #include "../Renderer/zonecull.h"
 #include "../RwStuff/MemoryMgr.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/handy.h"
 #include "../Weapons/explosion.h"
@@ -227,7 +228,7 @@ static const uint8 nNumWheels = 4;
 
 RwObject *GetCurrentAtomicObjectCB(RwObject *pObject, void *data) {
   if (RpAtomicGetFlags(pObject) & rpATOMICRENDER)
-    *(RpAtomic **)data = (RpAtomic *)pObject;
+    *static_cast<RpAtomic **>(data) = reinterpret_cast<RpAtomic *>(pObject);
 
   return pObject;
 }
@@ -236,7 +237,7 @@ CAutomobile::CAutomobile(int nModelIndex, UInt8 CreatedBy,
                          UInt8 DoSuspensionLines)
     : CVehicle(CreatedBy) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
   int32 nHandlingIndex = pModelInfo->GetHandlingId();
 
   m_baseVehicleType = m_vehicleType = VEHICLE_TYPE_CAR;
@@ -513,12 +514,12 @@ void CAutomobile::SetModelIndex(uint32 index) {
 void CAutomobile::SetupModelNodes() {
   for (int32 i = 0; i < MAX_CAR_NODES; i++)
     m_aCarNodes[i] = nullptr;
-  CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aCarNodes);
+  CClumpModelInfo::FillFrameArray(GetRwClump(), m_aCarNodes);
 }
 
 void CAutomobile::SetupSuspensionLines() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CColModel &colModel = GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -529,8 +530,8 @@ void CAutomobile::SetupSuspensionLines() {
     else
       pColData->m_nNoOfLines = MAX_WHEELS;
 
-    pColData->m_pLineArray = (CColLine *)CMemoryMgr::Malloc(
-        pColData->m_nNoOfLines * sizeof(CColLine), 0);
+    pColData->m_pLineArray = static_cast<CColLine *>(
+        CMemoryMgr::Malloc(pColData->m_nNoOfLines * sizeof(CColLine), 0));
     bFirstTime = true;
   }
 
@@ -658,7 +659,7 @@ void CAutomobile::SetupSuspensionLines() {
    X)` (`test ah, 5; jp`, where CMaths::Max gives `test ah, 41h; je`) */
 void CAutomobile::HydraulicControl() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   float fWheelRad = pModelInfo->m_wheelScale * 0.5f;
   float aWheelColPts[MAX_WHEELS];
 
@@ -679,7 +680,7 @@ void CAutomobile::HydraulicControl() {
   CPlayerPed *pPlayerPed = nullptr;
   if (GetStatus() == STATUS_PLAYER) {
     if (pDriver && pDriver->IsPlayer())
-      pPlayerPed = (CPlayerPed *)pDriver;
+      pPlayerPed = AsPlayerPed(pDriver);
 
     if (CGameLogic::GameState != CGameLogic::GAMESTATE_PLAYING)
       return;
@@ -1076,7 +1077,7 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl) {
         CGameLogic::GameState != CGameLogic::GAMESTATE_PLAYING)
       return false;
 
-    pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+    pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
   }
 
   if (GetModelIndex() == MODEL_CEMENT || GetModelIndex() == MODEL_FIRELA) {
@@ -1104,7 +1105,7 @@ bool CAutomobile::UpdateMovingCollision(float fScriptControl) {
   }
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   CColModel &colModelDefault = pModelInfo->GetColModel();
   CCollisionData *pColDataDefault = colModelDefault.GetCollisionData();
 
@@ -1359,7 +1360,8 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID,
   if (Door[DoorID].IsClosed()) {
     RwFrameForAllObjects(m_aCarNodes[index],
                          CVehicleModelInfo::ClearAtomicFlagCB,
-                         (void *)VEHICLE_ATOMIC_DONTCULL);
+                         reinterpret_cast<void *>(
+                             static_cast<intptr_t>(VEHICLE_ATOMIC_DONTCULL)));
     bClosedAtStart = true;
   }
 
@@ -1369,7 +1371,8 @@ void CAutomobile::OpenDoor(CPed *pPed, int32 index, eDoors DoorID,
     if (Door[DoorID].RetDoorAngle() != Door[DoorID].RetAngleWhenClosed()) {
       RwFrameForAllObjects(m_aCarNodes[index],
                            CVehicleModelInfo::SetAtomicFlagCB,
-                           (void *)VEHICLE_ATOMIC_DONTCULL);
+                           reinterpret_cast<void *>(
+                               static_cast<intptr_t>(VEHICLE_ATOMIC_DONTCULL)));
 
       if (bPlaySoundSample) {
         m_VehicleAudioEntity.AddAudioEvent(
@@ -1620,7 +1623,7 @@ void CAutomobile::ProcessCarOnFireAndExplode(bool8 forceExplode) {
 
     if (triggerFire) {
       CVehicleModelInfo *pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
       CVector engineOffset = pModelInfo->GetPosnOnVehicle(VEHICLE_ENGINE_POSN);
       RwMatrix *pParentMat = GetRwMatrix();
 
@@ -1736,8 +1739,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
       fImpulse *= 0.333f;
 
     if (pDamageEntity && pDamageEntity->GetIsTypePed() &&
-        ((CPed *)pDamageEntity)->GetIsStanding()) {
-      CPed *pHitPed = (CPed *)pDamageEntity;
+        AsPed(pDamageEntity)->GetIsStanding()) {
+      CPed *pHitPed = AsPed(pDamageEntity);
       float fPedVelAlongCol = DotProduct(pHitPed->m_extractedVelocity.y *
                                              pHitPed->GetMatrix().GetForward(),
                                          m_vecDamageNormal);
@@ -1989,16 +1992,15 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
 
     if (fImpulse > 0.0f) {
       if (GetDamageEntity() && GetDamageEntity()->GetIsTypeVehicle() &&
-          ((CVehicle *)GetDamageEntity())->pDriver && pDriver &&
-          fImpulse > 5.0f) {
-        CVehicle *pVehicle = (CVehicle *)GetDamageEntity();
+          AsVehicle(GetDamageEntity())->pDriver && pDriver && fImpulse > 5.0f) {
+        CVehicle *pVehicle = AsVehicle(GetDamageEntity());
         CVehicle *pOtherVehicle = this;
         CVector v;
         v.FromSubtract(pVehicle->m_vecMoveSpeed, m_vecMoveSpeed);
 
         if (DotProduct(m_vecDamageNormal, v) < 0.0f) {
           pVehicle = this;
-          pOtherVehicle = (CVehicle *)GetDamageEntity();
+          pOtherVehicle = AsVehicle(GetDamageEntity());
         }
 
         CEventVehicleDamageCollision event(pVehicle, pOtherVehicle,
@@ -2012,9 +2014,8 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
         if (this->pDriver) {
           if (pEnt && pEnt->GetIsTypeVehicle()) {
             if (!(FindPlayerVehicle() == this &&
-                  ((CVehicle *)pEnt)->GetVehicleCreatedBy() ==
-                      MISSION_VEHICLE)) {
-              if (((CVehicle *)pEnt)->pDriver) {
+                  AsVehicle(pEnt)->GetVehicleCreatedBy() == MISSION_VEHICLE)) {
+              if (AsVehicle(pEnt)->pDriver) {
                 // Fix from SilentPatch (MIT, by Silent): the generic crash
                 // lines when the driver has none for the vehicle's kind. Not
                 // every voice has CRASH_CAR and CRASH_BIKE lines (CJ has no
@@ -2131,8 +2132,8 @@ void CAutomobile::TellHeliToGoToCoors(float TargetX, float TargetY,
   AutoPilot.TargetCoors.y = TargetY;
   AutoPilot.TargetCoors.z = TargetZ;
   AutoPilot.CruiseSpeed = 100;
-  ((CHeli *)this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
-  ((CHeli *)this)->m_LowestFlightHeight = LowestFlightHeight;
+  static_cast<CHeli *>(this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
+  static_cast<CHeli *>(this)->m_LowestFlightHeight = LowestFlightHeight;
   SetStatus(STATUS_PHYSICS);
 
   if (ZRot == 0.0f) {
@@ -2159,8 +2160,9 @@ void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY,
   AutoPilot.TargetCoors.y = TargetY;
   AutoPilot.TargetCoors.z = TargetZ;
   AutoPilot.CruiseSpeed = 0;
-  ((CPlane *)this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
-  ((CPlane *)this)->m_LowestFlightHeight = MAX(LowestFlightHeight, TargetZ);
+  static_cast<CPlane *>(this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
+  static_cast<CPlane *>(this)->m_LowestFlightHeight =
+      MAX(LowestFlightHeight, TargetZ);
   SetStatus(STATUS_PHYSICS);
 
   if (ZRot == 0.0f) {
@@ -2191,7 +2193,7 @@ void CAutomobile::SetBumperDamage(ePanels PanelID, bool bDontSpawnStuff) {
     return;
   }
 
-  if (!((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+  if (!AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
            ->IsCompDamageModelAvailable(index)) {
     return;
   }
@@ -2230,7 +2232,7 @@ void CAutomobile::SetPanelDamage(ePanels PanelID, bool bDontSpawnStuff) {
     return;
   }
 
-  if (!((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+  if (!AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
            ->IsCompDamageModelAvailable(index)) {
     return;
   }
@@ -2287,7 +2289,7 @@ void CAutomobile::SetDoorDamage(eDoors DoorID, bool bDontSpawnStuff) {
 
   if (DoorID == BOOT && pHandling->bNoswingBoot) {
     if (Status == DT_DOOR_SWINGING_FREE) {
-      if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+      if (AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
               ->IsCompDamageModelAvailable(index))
         Status = DT_DOOR_BASHED;
       else
@@ -2299,7 +2301,7 @@ void CAutomobile::SetDoorDamage(eDoors DoorID, bool bDontSpawnStuff) {
   }
 
   if (Status == DT_DOOR_BASHED) {
-    if (((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+    if (AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
             ->IsCompDamageModelAvailable(index)) {
       SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_DAMAGED);
     }
@@ -2333,7 +2335,8 @@ void CAutomobile::SetDoorDamage(eDoors DoorID, bool bDontSpawnStuff) {
   } else if (Status == DT_DOOR_SWINGING_FREE ||
              Status == DT_DOOR_BASHED_AND_SWINGING_FREE) {
     RwFrameForAllObjects(m_aCarNodes[index], CVehicleModelInfo::SetAtomicFlagCB,
-                         (void *)VEHICLE_ATOMIC_DONTCULL);
+                         reinterpret_cast<void *>(
+                             static_cast<intptr_t>(VEHICLE_ATOMIC_DONTCULL)));
     if (DoorID == BONNET)
       Door[DoorID].m_fAngVel = 0.2f;
   }
@@ -2389,7 +2392,7 @@ void CAutomobile::SetRandomDamage(bool bLotsOfDamage) {
     DoorID = (eDoors)door;
     index = CDamageManager::GetCarNodeIndexFromDoor(DoorID);
     if (Damage.GetDoorStatus(DoorID) == DT_DOOR_INTACT &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
             ->IsCompDamageModelAvailable(index)) {
       Damage.SetDoorStatus(DoorID, DT_DOOR_BASHED);
       SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_DAMAGED);
@@ -2410,7 +2413,7 @@ void CAutomobile::SetRandomDamage(bool bLotsOfDamage) {
     PanelID = (ePanels)panel;
     index = CDamageManager::GetCarNodeIndexFromPanel(PanelID);
     if (Damage.GetPanelStatus(PanelID) == DT_PANEL_INTACT &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
             ->IsCompDamageModelAvailable(index)) {
       Damage.SetPanelStatus(PanelID, DT_PANEL_BASHED);
       SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_DAMAGED);
@@ -2433,8 +2436,7 @@ void CAutomobile::SetTotalDamage(bool bRemoveStuff) {
         Damage.SetDoorStatus(DoorID, DT_DOOR_MISSING);
         SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_NONE);
       } else if (Damage.GetDoorStatus(DoorID) == DT_DOOR_INTACT &&
-                 ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                      GetModelIndex()))
+                 AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
                      ->IsCompDamageModelAvailable(index)) {
         Damage.SetDoorStatus(DoorID, DT_DOOR_BASHED);
         SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_DAMAGED);
@@ -2454,8 +2456,7 @@ void CAutomobile::SetTotalDamage(bool bRemoveStuff) {
         Damage.SetPanelStatus(PanelID, DT_PANEL_MISSING);
         SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_NONE);
       } else if (Damage.GetPanelStatus(PanelID) == DT_PANEL_INTACT &&
-                 ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-                      GetModelIndex()))
+                 AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
                      ->IsCompDamageModelAvailable(index)) {
         Damage.SetPanelStatus(PanelID, DT_PANEL_BASHED);
         SetComponentVisibility(m_aCarNodes[index], VEHICLE_ATOMIC_DAMAGED);
@@ -2539,7 +2540,8 @@ CPhysical *CAutomobile::SpawnFlyingComponent(int32 index, uint32 type) {
 
   CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, nullptr);
 
-  pComponent->AttachToRwObject((RwObject *)pCurrentAtomic, true);
+  pComponent->AttachToRwObject(reinterpret_cast<RwObject *>(pCurrentAtomic),
+                               true);
 
   pComponent->m_nFlags.bDontStream = true;
   pComponent->SetMass(10.0f);
@@ -2855,10 +2857,10 @@ void CAutomobile::ProcessBuoyancy() {
                                      false);
             pDriver->GetPedIntelligence()->AddEvent(event, false);
             if (pDriver->IsPlayer())
-              ((CPlayerPed *)pDriver)->HandlePlayerBreath(true, 1.0f);
+              AsPlayerPed(pDriver)->HandlePlayerBreath(true, 1.0f);
             m_nVehicleFlags.bEngineOn = false;
           } else if (pDriver->IsPlayer()) {
-            ((CPlayerPed *)pDriver)->HandlePlayerBreath(true, 1.0f);
+            AsPlayerPed(pDriver)->HandlePlayerBreath(true, 1.0f);
           } else {
             CPedDamageResponseCalculator damageResponseCalculator(
                 this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING,
@@ -2893,9 +2895,9 @@ void CAutomobile::ProcessBuoyancy() {
                                        false, false);
               pPassengers[i]->GetPedIntelligence()->AddEvent(event, false);
               if (pPassengers[i]->IsPlayer())
-                ((CPlayerPed *)pPassengers[i])->HandlePlayerBreath(true, 1.0f);
+                AsPlayerPed(pPassengers[i])->HandlePlayerBreath(true, 1.0f);
             } else if (pPassengers[i]->IsPlayer()) {
-              ((CPlayerPed *)pPassengers[i])->HandlePlayerBreath(true, 1.0f);
+              AsPlayerPed(pPassengers[i])->HandlePlayerBreath(true, 1.0f);
             } else {
               CPedDamageResponseCalculator damageResponseCalculator(
                   this, CTimer::GetTimeStep(), WEAPONTYPE_DROWNING,
@@ -3270,7 +3272,7 @@ void CAutomobile::ProcessControl() {
 
     if (GetModelIndex() == MODEL_SKIMMER) {
       CVehicleModelInfo *pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
       int32 nHandlingIndex = pModelInfo->m_handlingId;
       ProcessBoatControl(mod_HandlingManager.GetBoatPointer(nHandlingIndex),
                          GunOrientation, bHasHitWall, bGrounded);
@@ -3284,11 +3286,11 @@ void CAutomobile::ProcessControl() {
 
     if (!bPreviouslyInWater && m_nPhysicalFlags.bIsInWater) {
       if (pDriver && pDriver->IsPlayer()) {
-        ((CPlayerPed *)pDriver)->ResetPlayerBreath();
+        AsPlayerPed(pDriver)->ResetPlayerBreath();
       } else {
         for (int32 i = 0; i < m_nMaxPassengers; i++) {
           if (pPassengers[i] && pPassengers[i]->IsPlayer())
-            ((CPlayerPed *)pPassengers[i])->ResetPlayerBreath();
+            AsPlayerPed(pPassengers[i])->ResetPlayerBreath();
         }
       }
     }
@@ -3444,7 +3446,7 @@ void CAutomobile::ProcessControl() {
     if (CCheat::IsCheatActive(CCheat::STRONGGRIP_CHEAT))
       fAdhesiveScalar *= 4.0f;
     else if (GetModelIndex() == MODEL_VORTEX &&
-             ((CPlane *)this)->m_fThrottleControl == 0.0)
+             static_cast<CPlane *>(this)->m_fThrottleControl == 0.0)
       fAdhesiveScalar *= 4.0f;
 
     if (this != FindPlayerVehicle()) {
@@ -3663,7 +3665,7 @@ void CAutomobile::ProcessControl() {
                   .aScriptControl[REAR_RIGHT_WHEEL] > 0.5f))) {
       bDoDamping = true;
     } else if (GetStatus() == STATUS_PLAYER && pDriver && pDriver->IsPlayer()) {
-      CPad *pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+      CPad *pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
       if (CMaths::Abs(pPad->GetCarGunLeftRight()) > 50.0f &&
           CMaths::Abs(pPad->GetCarGunUpDown()) < 50.0f)
         bDoDamping = true;
@@ -3715,8 +3717,7 @@ void CAutomobile::ProcessControl() {
     }
   } else if (m_pVehicleBeingTowed) {
     if (m_pVehicleBeingTowed->GetStatus() != STATUS_TRAILER) {
-      m_pVehicleBeingTowed->CleanUpOldReference(
-          (CEntity **)&m_pVehicleBeingTowed);
+      m_pVehicleBeingTowed->CleanUpOldReference(&m_pVehicleBeingTowed);
       m_pVehicleBeingTowed = nullptr;
     } else if (m_pVehicleBeingTowed->m_pTowingVehicle == this) {
       RemoveFromMovingList();
@@ -3756,9 +3757,9 @@ void CAutomobile::ProcessControl() {
     // on "!=" (b.ne, then b), and the branch frequencies move forceExplode's
     // reload into the wheel count loop as in the original
     if (!(GetVehicleType() == VEHICLE_TYPE_PLANE &&
-          ((CPlane *)this)->m_fThrottleControl != 0.0f) &&
+          AsPlane(this)->m_fThrottleControl != 0.0f) &&
         !(GetVehicleType() == VEHICLE_TYPE_HELI &&
-          ((CHeli *)this)->m_fThrottleControl != 0.0f)) {
+          AsHeli(this)->m_fThrottleControl != 0.0f)) {
       if (m_nSuspensionHydraulics == 0.0f ||
           m_nSuspensionHydraulics == m_nOldSuspensionHydraulics) {
         if (!m_nPhysicalFlags.bIsInWater) {
@@ -3961,7 +3962,7 @@ bool CAutomobile::ProcessAI(uint32 &nProcContFlags) {
 
     CPad *pPad = nullptr;
     if (pDriver)
-      pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+      pPad = static_cast<CPlayerPed *>(pDriver)->GetPadFromPlayer();
 
     PruneReferences();
 
@@ -4570,7 +4571,7 @@ void CAutomobile::UpdateWheelMatrix(int32 nWheelIndex, int32 nOptionFlags) {
   CMatrix matrix;
   CVector posn, pos;
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   // RV: libGTASA declares unused CRGBA rgbaSplashWaterColor (DWARF line 6917);
   // declared, it calls PC's out-of-line CRGBA::CRGBA(r, g, b, a) (7170c0), and
   // PC's code here makes no such call, so PC's source didn't have it
@@ -5242,7 +5243,7 @@ void CAutomobile::PreRender() {
   CMatrix matrix;
   CVector posn;
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CVector aWheelDirections[MAX_WHEELS];
   CVector aWheelSpeeds[MAX_WHEELS];
   CVector aWheelOffsets[MAX_WHEELS];
@@ -5469,9 +5470,9 @@ void CAutomobile::PreRender() {
     // GetModelIndex() (its inlined copy indexes the table with the switch's
     // register)
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
-    RwFrame *pTempFrame = CClumpModelInfo::GetFrameFromId(
-        (RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
+    RwFrame *pTempFrame =
+        CClumpModelInfo::GetFrameFromId(pModelInfo->GetClump(), CAR_MISC_A);
     CVector vecMovedPos(RwFrameGetMatrix(pTempFrame)->pos);
     vecMovedPos.z += FORKLIFT_MOVE_MULT * m_nSuspensionHydraulics;
 
@@ -5601,8 +5602,8 @@ void CAutomobile::PreRender() {
   // the first two only with the engine on
   if (GetModelIndex() == MODEL_PHOENIX && m_aCarNodes[CAR_MISC_A] &&
       m_nVehicleFlags.bEngineOn) {
-    RwFrame *pModelFrame = CClumpModelInfo::GetFrameFromId(
-        (RpClump *)pModelInfo->GetRwObject(), CAR_MISC_A);
+    RwFrame *pModelFrame =
+        CClumpModelInfo::GetFrameFromId(pModelInfo->GetClump(), CAR_MISC_A);
     if (pModelFrame)
       *RwFrameGetMatrix(m_aCarNodes[CAR_MISC_A]) =
           *RwFrameGetMatrix(pModelFrame);
@@ -5653,19 +5654,25 @@ void CAutomobile::Render() {
 
   UInt32 alphaTestRef = 1;
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaTestRef);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)1);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 1);
 
   if (CCheat::IsCheatActive(CCheat::ONLYRENDERWHEELS_CHEAT)) {
-    RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_RR]));
-    RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_LR]));
+    RpAtomicRender(reinterpret_cast<RpAtomic *>(
+        GetFirstObject(m_aCarNodes[CAR_WHEEL_RR])));
+    RpAtomicRender(reinterpret_cast<RpAtomic *>(
+        GetFirstObject(m_aCarNodes[CAR_WHEEL_LR])));
 
-    RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_RF]));
-    RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_LF]));
+    RpAtomicRender(reinterpret_cast<RpAtomic *>(
+        GetFirstObject(m_aCarNodes[CAR_WHEEL_RF])));
+    RpAtomicRender(reinterpret_cast<RpAtomic *>(
+        GetFirstObject(m_aCarNodes[CAR_WHEEL_LF])));
 
     if (m_aCarNodes[CAR_WHEEL_RM])
-      RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_RM]));
+      RpAtomicRender(reinterpret_cast<RpAtomic *>(
+          GetFirstObject(m_aCarNodes[CAR_WHEEL_RM])));
     if (m_aCarNodes[CAR_WHEEL_LM])
-      RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_LM]));
+      RpAtomicRender(reinterpret_cast<RpAtomic *>(
+          GetFirstObject(m_aCarNodes[CAR_WHEEL_LM])));
   } else {
     CVehicle::Render();
   }
@@ -5703,7 +5710,8 @@ void CAutomobile::Render() {
         RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LR]),
                           &vecTempWheelOffset, rwCOMBINEPOSTCONCAT);
         RwFrameUpdateObjects(m_aCarNodes[CAR_WHEEL_LR]);
-        RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_LR]));
+        RpAtomicRender(reinterpret_cast<RpAtomic *>(
+            GetFirstObject(m_aCarNodes[CAR_WHEEL_LR])));
         vecTempWheelOffset *= -1.0f;
         RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_LR]),
                           &vecTempWheelOffset, rwCOMBINEPOSTCONCAT);
@@ -5713,7 +5721,8 @@ void CAutomobile::Render() {
         RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RR]),
                           &vecTempWheelOffset, rwCOMBINEPOSTCONCAT);
         RwFrameUpdateObjects(m_aCarNodes[CAR_WHEEL_RR]);
-        RpAtomicRender((RpAtomic *)GetFirstObject(m_aCarNodes[CAR_WHEEL_RR]));
+        RpAtomicRender(reinterpret_cast<RpAtomic *>(
+            GetFirstObject(m_aCarNodes[CAR_WHEEL_RR])));
         vecTempWheelOffset *= -1.0f;
         RwMatrixTranslate(RwFrameGetMatrix(m_aCarNodes[CAR_WHEEL_RR]),
                           &vecTempWheelOffset, rwCOMBINEPOSTCONCAT);
@@ -5721,8 +5730,7 @@ void CAutomobile::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)alphaTestRef);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaTestRef);
 
   // Fix from SilentPatch (MIT, by Silent, contributed by rx): the Rhino's
   // headlight beams, as in PreRender
@@ -5853,14 +5861,14 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity,
           m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
 
           if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject()) {
-            m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-            REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
+            m_aGroundPhysicalPtrs[i] = AsPhysical(pEntity);
+            REGREF(pEntity, &m_aGroundPhysicalPtrs[i]);
             m_aGroundOffsets[i] =
                 m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 
             if (pEntity->GetIsTypeVehicle()) {
               m_storedCollisionLighting[i] =
-                  ((CVehicle *)pEntity)->m_storedCollisionLighting[i];
+                  AsVehicle(pEntity)->m_storedCollisionLighting[i];
             }
           }
 
@@ -5912,13 +5920,13 @@ int32 CAutomobile::ProcessEntityCollision(CEntity *pEntity,
     if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0) {
       AddCollisionRecord(pEntity);
       if (!pEntity->GetIsTypeBuilding()) {
-        ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        AsPhysical(pEntity)->AddCollisionRecord(this);
       }
 
       if (nNoOfCollisions > 0) {
         if (pEntity->GetIsTypeBuilding() ||
             (pEntity->GetIsTypeObject() &&
-             ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
+             AsPhysical(pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
           SetHasHitWall(true);
         }
       }
@@ -6135,12 +6143,13 @@ void CAutomobile::ProcessControlInputs(uint8 CtrlNum) {
 
   if (GetGasPedal() > 0.0f && this->pDriver &&
       !CGameLogic::IsPlayerAllowedToGoInThisDirection(
-          (CPlayerPed *)pDriver, GetMatrix().GetForward(), 0.0f)) {
+          static_cast<CPlayerPed *>(pDriver), GetMatrix().GetForward(), 0.0f)) {
     SetGasPedal(0.0f);
   }
   if (GetGasPedal() < 0.0f && this->pDriver &&
       !CGameLogic::IsPlayerAllowedToGoInThisDirection(
-          (CPlayerPed *)pDriver, GetMatrix().GetForward() * -1.0f, 0.0f)) {
+          static_cast<CPlayerPed *>(pDriver), GetMatrix().GetForward() * -1.0f,
+          0.0f)) {
     SetGasPedal(0.0f);
   }
 
@@ -6240,7 +6249,7 @@ Bool8 CAutomobile::GetAllWheelsOffGround() const {
 
 void CAutomobile::DebugCode() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
 
   if ((FindPlayerVehicle() == this &&
        CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle == nullptr) ||
@@ -6288,7 +6297,7 @@ void CAutomobile::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   Damage.FuckCarCompletely(false);
 
@@ -6403,7 +6412,7 @@ void CAutomobile::BlowUpCarCutSceneNoExtras(bool bDontShakeCam,
   m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   if (bNoExplosion) {
     Damage.FuckCarCompletely(true);
@@ -6478,7 +6487,7 @@ void CAutomobile::RemoveRefsToVehicle(CEntity *pEntity) {
 
 bool CAutomobile::SetUpWheelColModel(CColModel *pColModel) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CColModel &colModel = GetColModel();
   CCollisionData *pColData2 = pColModel->GetCollisionData();
 
@@ -6602,16 +6611,16 @@ void CAutomobile::Fix() {
 
   m_nVehicleFlags.bIsDamaged = false;
 
-  RpClumpForAllAtomics((RpClump *)m_pRwObject,
-                       CVehicleModelInfo::HideAllComponentsAtomicCB,
-                       (void *)VEHICLE_ATOMIC_DAMAGED);
+  RpClumpForAllAtomics(
+      GetRwClump(), CVehicleModelInfo::HideAllComponentsAtomicCB,
+      reinterpret_cast<void *>(static_cast<intptr_t>(VEHICLE_ATOMIC_DAMAGED)));
 
   // Fix from SilentPatch (MIT, by Silent): the doors, bumpers, panels and misc
   // parts go back to the model's own frames. PC keeps each one's position and
   // sets its rotation to none, which bends the parts the model has turned
   // (Rumpo's front bumper, Bandito's moving part)
   RpClump *pModelClump =
-      ((CClumpModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+      static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(GetModelIndex()))
           ->GetClump();
   for (int32 i = CAR_DOOR_RF; i < MAX_CAR_NODES; i++) {
     if (m_aCarNodes[i]) {
@@ -6895,7 +6904,7 @@ bool16 CAutomobile::RcbanditCheck1CarWheels(CPtrList &list) const {
   static CMatrix matW2B;
 
   while (pNode) {
-    pCar = (CAutomobile *)pNode->GetPtr();
+    pCar = static_cast<CAutomobile *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pCar != this && pCar->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
@@ -6905,8 +6914,8 @@ bool16 CAutomobile::RcbanditCheck1CarWheels(CPtrList &list) const {
 
         if (ABS(GetPosition().x - pCar->GetPosition().x) < 10.0f &&
             ABS(GetPosition().y - pCar->GetPosition().y) < 10.0f) {
-          pModelInfo = (CVehicleModelInfo *)CModelInfo::GetModelInfo(
-              pCar->GetModelIndex());
+          pModelInfo = AsVehicleModelInfo(
+              CModelInfo::GetModelInfo(pCar->GetModelIndex()));
 
           for (i = 0; i < MAX_WHEELS; i++) {
             if (pCar->m_aRatioHistory[i] < 1.0f ||
@@ -6985,8 +6994,8 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list) {
   float DistSqr;
 
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
-    pVehicle = (CVehicle *)pEntity;
+    pEntity = pNode->GetEntity();
+    pVehicle = static_cast<CVehicle *>(pEntity);
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -6995,11 +7004,11 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list) {
       if (ABS(GetPosition().x - pVehicle->GetPosition().x) < 10.0f &&
           ABS(GetPosition().y - pVehicle->GetPosition().y) < 10.0f) {
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-          pCar = (CAutomobile *)pEntity;
+          pCar = static_cast<CAutomobile *>(pEntity);
           pBike = nullptr;
         } else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
           pCar = nullptr;
-          pBike = (CBike *)pEntity;
+          pBike = static_cast<CBike *>(pEntity);
         }
 
         if (pVehicle->m_vecMoveSpeed.x * pVehicle->m_vecMoveSpeed.x +
@@ -7252,7 +7261,7 @@ void CAutomobile::TankControl() {
              CGameLogic::GameState == CGameLogic::GAMESTATE_PLAYING) // rhino
   {
     if (pDriver && pDriver->IsPlayer()) {
-      CPad *pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+      CPad *pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
       if (pPad == nullptr)
         return;
 
@@ -7397,14 +7406,14 @@ void CAutomobile::BlowUpCarsInPath() {
         if (m_aCollisionRecordPtrs[Collision]->GetIsTypeVehicle()) {
           if (m_aCollisionRecordPtrs[Collision]->GetModelIndex() !=
               MODEL_RHINO) {
-            if (!((CVehicle *)m_aCollisionRecordPtrs[Collision])
+            if (!AsVehicle(m_aCollisionRecordPtrs[Collision])
                      ->m_nPhysicalFlags.bRenderScorched) {
               if (this == FindPlayerVehicle())
                 CCrime::ReportCrime(CRIME_CAUSE_EXPLOSION,
                                     m_aCollisionRecordPtrs[Collision],
                                     FindPlayerPed());
 
-              ((CVehicle *)m_aCollisionRecordPtrs[Collision])
+              AsVehicle(m_aCollisionRecordPtrs[Collision])
                   ->BlowUpCar(this, false);
             }
           }
@@ -7416,8 +7425,8 @@ void CAutomobile::BlowUpCarsInPath() {
 
 void CAutomobile::BoostJumpControl() {
   if (pDriver && pDriver->IsPlayer() &&
-      ((CPlayerPed *)pDriver)->GetPadFromPlayer() &&
-      ((CPlayerPed *)pDriver)->GetPadFromPlayer()->HornJustDown()) {
+      AsPlayerPed(pDriver)->GetPadFromPlayer() &&
+      AsPlayerPed(pDriver)->GetPadFromPlayer()->HornJustDown()) {
     // [0] four times
     if (m_aWheelRatios[FRONT_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT &&
         m_aWheelRatios[FRONT_LEFT_WHEEL] < BILLS_EXTENSION_LIMIT &&
@@ -7432,7 +7441,7 @@ void CAutomobile::BoostJumpControl() {
 
 void CAutomobile::DoNitroEffect(float keyframeTime) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   CVector exhaustPos = pModelInfo->GetPosnOnVehicle(VEHICLE_EXHAUST_POSN);
   CVector exhaustPos2;
   bool8 inWater1 = false;
@@ -7516,7 +7525,7 @@ void CAutomobile::StopNitroEffect() {
 void CAutomobile::NitrousControl(int8 nGiveBoosts) {
   CPad *pPad = nullptr;
   if (GetStatus() == STATUS_PLAYER && pDriver->IsPlayer())
-    pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer();
+    pPad = AsPlayerPed(pDriver)->GetPadFromPlayer();
 
   bool8 killNitroEffect = false;
 
@@ -7580,7 +7589,7 @@ void CAutomobile::TowTruckControl() {
 
   CPad *pPad;
   if (pDriver && pDriver->IsPlayer() &&
-      (pPad = ((CPlayerPed *)pDriver)->GetPadFromPlayer()) != nullptr) {
+      (pPad = AsPlayerPed(pDriver)->GetPadFromPlayer()) != nullptr) {
     if (CMaths::Abs(pPad->GetCarGunUpDown()) > 10.0f) {
       uint16 nMinHeight = 0;
       if (m_pVehicleBeingTowed)
@@ -7614,7 +7623,7 @@ void CAutomobile::TowTruckControl() {
 
         CVehicle *pVehicle;
         for (i = 0; i < nNum; i++) {
-          pVehicle = (CVehicle *)ppResults[i];
+          pVehicle = static_cast<CVehicle *>(ppResults[i]);
           if (pVehicle != this &&
               pVehicle->GetTowHitchPos(vecTowHitchPos, true, this) &&
               !pVehicle->m_nVehicleFlags.bIsLocked) {
@@ -7727,10 +7736,10 @@ bool CAutomobile::SetTowLink(CVehicle *pTractor, bool bWarpPosition) {
 
     SetStatus(STATUS_TRAILER);
     m_pTowingVehicle = pTractor;
-    REGREF(pTractor, (CEntity **)&m_pTowingVehicle);
+    REGREF(pTractor, &m_pTowingVehicle);
 
     pTractor->m_pVehicleBeingTowed = this;
-    RegisterReference((CEntity **)&pTractor->m_pVehicleBeingTowed);
+    RegisterReference(&pTractor->m_pVehicleBeingTowed);
 
     RemoveFromMovingList();
     m_pTowingVehicle->RemoveFromMovingList();
@@ -7743,7 +7752,7 @@ bool CAutomobile::SetTowLink(CVehicle *pTractor, bool bWarpPosition) {
 
       if (pTractor->GetModelIndex() == MODEL_TOWTRUCK ||
           pTractor->GetModelIndex() == MODEL_TRACTOR)
-        ((CAutomobile *)m_pTowingVehicle)->m_nSuspensionHydraulics =
+        static_cast<CAutomobile *>(m_pTowingVehicle)->m_nSuspensionHydraulics =
             TOWTRUCK_HOIST_UP_LIMIT;
 
       SetHeading(pTractor->GetHeading());
@@ -7772,10 +7781,10 @@ bool CAutomobile::BreakTowLink() {
   if (m_pTowingVehicle) {
     if (m_pTowingVehicle->m_pVehicleBeingTowed) {
       m_pTowingVehicle->m_pVehicleBeingTowed->CleanUpOldReference(
-          (CEntity **)&m_pTowingVehicle->m_pVehicleBeingTowed);
+          &m_pTowingVehicle->m_pVehicleBeingTowed);
       m_pTowingVehicle->m_pVehicleBeingTowed = nullptr;
     }
-    m_pTowingVehicle->CleanUpOldReference((CEntity **)&m_pTowingVehicle);
+    m_pTowingVehicle->CleanUpOldReference(&m_pTowingVehicle);
     m_pTowingVehicle = nullptr;
   }
 
@@ -7934,7 +7943,7 @@ void CAutomobile::PlaceOnRoadProperly() {
   SetPosition(ResultCoors);
 
   if (GetVehicleType() == VEHICLE_TYPE_PLANE) {
-    ((CPlane *)this)->m_TakeOffDirection = CGeneral::GetATanOfXY(
+    AsPlane(this)->m_TakeOffDirection = CGeneral::GetATanOfXY(
         GetMatrix().GetForward().x, GetMatrix().GetForward().y);
   }
 }
@@ -7993,7 +8002,7 @@ void CAutomobile::CloseBoot() {
 
 void CAutomobile::CloseAllDoors() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
 
   if (!IsDoorMissing(FRONT_LEFT_DOOR))
     OpenDoor(nullptr, CAR_DOOR_LF, FRONT_LEFT_DOOR, 0.0f, true);
@@ -8055,7 +8064,7 @@ void CAutomobile::DoHoverSuspensionRatios() {
 
 void CAutomobile::DoBurstAndSoftGroundRatios() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
 
   float fForwardSpeed =
       CMaths::Abs(DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()));
@@ -8252,7 +8261,9 @@ void CAutomobile::ProcessSuspension() {
             fSusForce *= HYDRAULIC_FORCE_MULT;
         } else if (GetModelIndex() == MODEL_VORTEX) {
           fSusForce *=
-              1.0f + 0.25f * CMaths::Abs(((CPlane *)this)->m_fThrottleControl);
+              1.0f +
+              0.25f *
+                  CMaths::Abs(static_cast<CPlane *>(this)->m_fThrottleControl);
         }
 
         if (CCheat::IsCheatActive(CCheat::BACKTOTHEFUTURE_CHEAT) ||
@@ -8699,7 +8710,7 @@ float CAutomobile::GetCarPitch() {
 }
 
 float CAutomobile::FindWheelWidth(bool bRear) {
-  float fWidth = ((CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex))
+  float fWidth = AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex))
                      ->GetWheelScale(!bRear) /
                  0.7f * 0.25f;
 

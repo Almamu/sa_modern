@@ -9,6 +9,8 @@
 #include "../Core/Physical.h"
 #include "../Core/PtrList.h"
 #include "RealTimeShadow.h"
+#include "ShadowMap.h"
+#include "ShadowQuality.h"
 #include "Sprite.h"
 #include "pointlights.h"
 #include "specialfx.h"
@@ -220,6 +222,33 @@ void CShadows::Shutdown() {
   RwTextureDestroy(gpHandManTex);
   RwTextureDestroy(gpCrackedGlassTex);
   RwTextureDestroy(gpPostShadowTex);
+}
+
+// #6075: the performance overlay's (Shadows.h)
+UInt16 CShadows::ms_nStoredLastFrame;
+
+int32 CShadows::GetNumStaticShadows() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_STATIC_SHADOWS; i++)
+    if (aStaticShadows[i].pFirstBunch)
+      count++;
+  return count;
+}
+
+int32 CShadows::GetNumPermanentShadows() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_PERMANENT_SHADOWS; i++)
+    if (aPermanentShadows[i].Type != SHAD_TYPE_NONE)
+      count++;
+  return count;
+}
+
+int32 CShadows::GetNumPolyBunchesUsed() {
+  int32 free = 0;
+  for (CPolyBunch *pBunch = pEmptyBunchList; pBunch && free < MAX_POLYBUNCHES;
+       pBunch = pBunch->pNext)
+    free++;
+  return MAX_POLYBUNCHES - free;
 }
 
 void CShadows::AddPermanentShadow(UInt8 Type, RwTexture *pTexture,
@@ -482,6 +511,12 @@ void CShadows::StoreShadowToBeRendered(
 void CShadows::StoreShadowForVehicle(CVehicle *pVehicle,
                                      VEH_SHD_TYPE VehicleShadowType) {
   if (AreStencilShadowsEnabled())
+    return;
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
+  // #6025: Shadow Quality High's map has the vehicle's shadow in its range
+  // (last frame's box: the blobs are stored before the map is drawn)
+  if (CShadowMap::Covers(pVehicle->GetPosition(), pVehicle))
     return;
 
   RwTexture *pShadowTexture = gpShadowCarTex;
@@ -787,6 +822,13 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
                                        float ShadowDisplacementY,
                                        float ShadowFrontX, float ShadowFrontY,
                                        float ShadowSideX, float ShadowSideY) {
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
+  // #6025: Shadow Quality High's map has the ped's (or the object's) shadow in
+  // its range
+  if (CShadowMap::Covers(pPed->GetPosition(), pPed))
+    return;
+
   CVector ShadowPos;
   ((CPed *)pPed)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
   float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) *
@@ -915,6 +957,11 @@ void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY,
                                   float ShiftUp, float Length, float Width,
                                   UInt32 Number) {
   if (AreStencilShadowsEnabled())
+    return;
+  if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
+    return;
+  // #6025: Shadow Quality High's map has the pole in it, casting for real
+  if (CShadowMap::Covers(pPole->GetPosition(), pPole))
     return;
 
   if (CTimeCycle::GetPoleShadowStrength() == 0)
@@ -1186,6 +1233,7 @@ void CShadows::RenderStoredShadows() {
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
 
+  ms_nStoredLastFrame = ShadowsStoredToBeRendered; // #6075
   ShadowsStoredToBeRendered = 0;
 }
 

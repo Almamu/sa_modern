@@ -387,7 +387,7 @@ void CMissionCleanup::Process() {
   if (pTaskPrimary && pTaskPrimary->GetTaskType() ==
                           CTaskTypes::TASK_COMPLEX_USE_MOBILE_PHONE) {
     CTaskComplexUseMobilePhone *pTaskPhone =
-        (CTaskComplexUseMobilePhone *)pTaskPrimary;
+        AsTask<CTaskComplexUseMobilePhone>(pTaskPrimary);
     pTaskPhone->Stop(CWorld::Players[0].pPed);
   }
 
@@ -594,9 +594,9 @@ Bool8 CUpsideDownCarCheck::IsCarUpsideDown(const CVehicle *pVehicleToCheck) {
   uint32 nNumWheelsOnGround = 0;
 
   if (pVehicleToCheck->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-    nNumWheelsOnGround = ((CAutomobile *)pVehicleToCheck)->nNoOfContactWheels;
+    nNumWheelsOnGround = AsAutomobile(pVehicleToCheck)->nNoOfContactWheels;
   else if (pVehicleToCheck->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
-    nNumWheelsOnGround = ((CBike *)pVehicleToCheck)->nNoOfContactWheels;
+    nNumWheelsOnGround = AsBike(pVehicleToCheck)->nNoOfContactWheels;
 
   if ((pVehicleToCheck->GetMatrix().GetUp().z < UPSIDEDOWN_CAR_MAX_UP_Z &&
        nNumWheelsOnGround < MAX_WHEELS) ||
@@ -1250,6 +1250,36 @@ void CRunningScript::Init() {
   ThisMustBeTheOnlyMissionRunning = false;
 }
 
+// PC's text, rectangle and sprite commands wrote at the frame's counters with
+// no test against the lists' sizes, so a script that drew more than 96 text
+// lines or 128 rectangles in one frame wrote past them, into the variables
+// after them in .bss (#6141). The lists are drawn and cleared each frame, so
+// once one is full, what the script adds to it that frame isn't drawn: these
+// return nullptr, and the counters stop at the lists' sizes. Not functions of
+// PC's: real names unknown, named from their use in the script commands
+intro_text_line *CTheScripts::GetIntroTextLineThisFrame() {
+  if (NumberOfIntroTextLinesThisFrame >= NUM_INTRO_TEXT_LINES)
+    return nullptr;
+  return &IntroTextLines[NumberOfIntroTextLinesThisFrame];
+}
+
+intro_script_rectangle *CTheScripts::GetIntroRectangleThisFrame() {
+  if (NumberOfIntroRectanglesThisFrame >= NUM_INTRO_RECTANGLES)
+    return nullptr;
+  return &IntroRectangles[NumberOfIntroRectanglesThisFrame];
+}
+
+// PC's LOAD_SPRITE, DRAW_SPRITE and DRAW_SPRITE_WITH_ROTATION took the sprite's
+// index from the script with no test against ScriptSprites' 128 entries, so a
+// wrong index destroyed whatever the memory past the array (or before it) held
+// as a texture, loaded one there, and drew that memory as a sprite (#6147). A
+// sprite command with an index outside the array does nothing now: no load and
+// no draw. Not a function of PC's: real name unknown, named from its use in the
+// sprite commands
+bool CTheScripts::IsScriptSpriteIndexValid(int32 spriteIndex) {
+  return spriteIndex >= 0 && spriteIndex < NUM_SCRIPT_SPRITES;
+}
+
 // Widescreen (#5554): whether this frame's opaque script sprites and rectangles
 // drawn in this pass (bBeforeFade's) cover the whole 640 x 448 screen between
 // them, as a minigame's own full-screen picture does: the arcade games' tiled
@@ -1668,10 +1698,10 @@ void CMissionCleanup::CheckIfCollisionHasLoadedForMissionObjects() {
               switch (pVehicle->GetBaseVehicleType()) {
               case VEHICLE_TYPE_CAR:
               case VEHICLE_TYPE_TRAILER:
-                ((CAutomobile *)pVehicle)->PlaceOnRoadProperly();
+                static_cast<CAutomobile *>(pVehicle)->PlaceOnRoadProperly();
                 break;
               case VEHICLE_TYPE_BIKE:
-                ((CBike *)pVehicle)->PlaceOnRoadProperly();
+                AsBike(pVehicle)->PlaceOnRoadProperly();
                 break;
               }
             }
@@ -2079,7 +2109,7 @@ void CRunningScript::GivePedScriptedTask(int32 iPedID, CTask *pTask,
         const int iVacantSlot = CPedScriptedTaskRecord::GetVacantSlot();
         if (iVacantSlot >= 0)
           CPedScriptedTaskRecord::ms_scriptedTasks[iVacantSlot].Set(
-              pPed, CurrCommand, (const CEventScriptCommand *)pEvent);
+              pPed, CurrCommand, AsEvent<CEventScriptCommand>(pEvent));
       }
     }
   } else {
@@ -2565,6 +2595,13 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand) {
   case COMMAND_CREATE_PLAYER:
     CollectParameters(4);
     PlayerIndex = ScriptParams[0];
+    // a player index outside CWorld::Players creates nothing (#6158); the
+    // index is still stored, as PC stores it, and every player command
+    // ignores it
+    if (!CWorld::IsPlayerIndexValid(PlayerIndex)) {
+      StoreParameters(1);
+      return 0;
+    }
     if (!CStreaming::HasModelLoaded(0)) {
       CStreaming::RequestSpecialModel(0, "player",
                                       STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD |
@@ -3766,6 +3803,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_ADD_SCORE:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->Score += ScriptParams[1];
     return 0;
@@ -3773,6 +3813,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     Int32 PlayerScore;
 
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     PlayerScore = CWorld::Players[ScriptParams[0]].Score;
     if (PlayerScore > ScriptParams[1])
       LatestCmpFlagResult = TRUE;
@@ -3783,6 +3828,12 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
   }
   case COMMAND_STORE_SCORE:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] = CWorld::Players[ScriptParams[0]].Score;
     StoreParameters(1);
     return 0;
@@ -3790,15 +3841,27 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(ScriptParams[1]);
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL_NO_DROP:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevelNoDrop(
         ScriptParams[1]);
     return 0;
   case COMMAND_IS_WANTED_LEVEL_GREATER:
     CollectParameters(2);
+    // a player index past CWorld::Players fails the test (#6158); a negative
+    // one is the player in focus, as FindPlayerWanted has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (FindPlayerWanted(ScriptParams[0])->m_WantedLevel > ScriptParams[1])
       LatestCmpFlagResult = TRUE;
     else
@@ -3807,6 +3870,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_CLEAR_WANTED_LEVEL:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(0);
     return 0;
   case COMMAND_SET_DEATHARREST_STATE:
@@ -3827,6 +3893,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_DEAD:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (CWorld::Players[ScriptParams[0]].PlayerState ==
         CPlayerInfo::PLAYERSTATE_HASDIED)
       LatestCmpFlagResult = TRUE;
@@ -3860,6 +3931,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PRESSING_HORN:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (CWorld::Players[ScriptParams[0]].pPed->GetPedState() == PED_DRIVING) {
       if (CPad::GetPad(ScriptParams[0])->GetHorn())
         LatestCmpFlagResult = TRUE;
@@ -4105,6 +4181,11 @@ void CTheScripts::Process() {
 
   // libGTASA's row 4061 has the `&&` at column 18: with the tab that is `while
   // (pCurrent &&`, 8 characters (` != NULL`) shorter than Android's text (rsw7)
+  // #6062: the peds, vehicles and objects the scripts make take the pools'
+  // slots a save can name first (CPools::IsMakingSaved): their handles go
+  // into the scripts' variables and the save, which PC's exe and older builds
+  // read only below PC's pool sizes
+  CPools::SetMakingSaved(true);
   while (pCurrent && !bBreakOutDueToSingleStep) {
     ScriptsUpdated++;
     pNextOne = pCurrent->pNext;
@@ -4117,6 +4198,7 @@ void CTheScripts::Process() {
     if (pCurrent && !pCurrent->bActive)
       break;
   }
+  CPools::SetMakingSaved(false);
 
   CLoadingScreen::NewChunkLoaded();
 

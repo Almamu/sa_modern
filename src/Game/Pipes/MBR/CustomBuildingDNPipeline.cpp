@@ -32,6 +32,7 @@
 // (_rwD3D9LightDirectionalEnable is the SDK's rpworld.h's): its render state
 // cache, and AmbientSaturated (d3d9device.h, which d3d9rendst.h reads)
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
+#include "../../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // vertex declaration's 5 elements (four and D3DDECL_END), the environment map's
@@ -97,7 +98,7 @@ RwBool CCustomBuildingDNPipeline::UsesThisPipeline(RpAtomic *pAtomic) {
 // node's own instance callback
 RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
                   RwBool reinstance) {
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   RpGeometry *geometry = RpAtomicGetGeometry(atomic);
   RwUInt32 geometryFlags = RpGeometryGetFlags(geometry);
   RpMorphTarget *morphTarget = &geometry->morphTarget[0];
@@ -206,7 +207,7 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
 
     resEntryHeader->useOffsets = FALSE;
 
-    instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+    instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes-- > 0) {
       instancedData->baseIndex =
@@ -216,7 +217,8 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
   } else {
     RwUInt32 numElements = 0;
     IDirect3DVertexDeclaration9 *vertexDeclaration =
-        (IDirect3DVertexDeclaration9 *)resEntryHeader->vertexDeclaration;
+        static_cast<IDirect3DVertexDeclaration9 *>(
+            resEntryHeader->vertexDeclaration);
     vertexDeclaration->GetDeclaration(declaration, &numElements);
   }
 
@@ -224,19 +226,23 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
   if (!reinstance) {
     lockFlags = rpGEOMETRYLOCKALL;
     vertexStream = &resEntryHeader->vertexStream[0];
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Lock(vertexStream->offset,
                        vertexStream->stride * resEntryHeader->totalNumVertex,
-                       (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                       reinterpret_cast<void **>(&lockedVertexBuffer),
+                       D3DLOCK_NOSYSLOCK);
   } else {
     lockFlags = geometry->lockedSinceLastInst;
     vertexStream = &resEntryHeader->vertexStream[0];
     if (lockFlags == rpGEOMETRYLOCKALL ||
         (lockFlags & vertexStream->geometryFlags)) {
-      vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+      vertexBuffer =
+          static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
       vertexBuffer->Lock(vertexStream->offset,
                          vertexStream->stride * resEntryHeader->totalNumVertex,
-                         (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                         reinterpret_cast<void **>(&lockedVertexBuffer),
+                         D3DLOCK_NOSYSLOCK);
     }
   }
 
@@ -258,7 +264,8 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
   }
 
   if (textured && (lockFlags & rpGEOMETRYLOCKTEXCOORDS)) {
-    const RwV2d *texCoord = (const RwV2d *)geometry->texCoords[0];
+    const RwV2d *texCoord =
+        reinterpret_cast<const RwV2d *>(geometry->texCoords[0]);
 
     i = 0;
     while (declaration[i].Usage != D3DDECLUSAGE_TEXCOORD ||
@@ -299,7 +306,7 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
     color = DNGEOMEXTENSION(geometry)->m_pNightColTable;
     stride = resEntryHeader->vertexStream[0].stride;
     numMeshes = resEntryHeader->numMeshes;
-    instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+    instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
     do {
       instancedData->vertexAlpha = _rpD3D9VertexDeclarationInstColor(
           lockedVertexBuffer + declaration[i].Offset +
@@ -310,7 +317,8 @@ RwBool DNInstance(void *object, RxD3D9ResEntryHeader *resEntryHeader,
   }
 
   if (lockedVertexBuffer != NULL) {
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Unlock();
   }
 
@@ -324,7 +332,8 @@ static RwBool
 CustomPipeReinstanceCB(void *object, RwResEntry *resEntry,
                        RxD3D9AllInOneInstanceCallBack instanceCallback) {
   if (instanceCallback &&
-      !instanceCallback(object, (RxD3D9ResEntryHeader *)(resEntry + 1), TRUE))
+      !instanceCallback(
+          object, reinterpret_cast<RxD3D9ResEntryHeader *>(resEntry + 1), TRUE))
     return FALSE;
 
   return TRUE;
@@ -366,7 +375,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   // (nodeD3D9AtomicAllInOne.c), and the original's frame shows it: it frees
   // object's argument slot, which the original reuses (#800, as
   // CustomBuildingPipeline.cpp's #687)
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   _rwD3D9EnableClippingIfNeeded(atomic, type);
 
   RwD3D9GetRenderState(D3DRS_LIGHTING, &lighting);
@@ -383,8 +392,8 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     noLighting = FALSE;
   }
 
-  resEntryHeader = (RxD3D9ResEntryHeader *)(repEntry + 1);
-  instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+  resEntryHeader = reinterpret_cast<RxD3D9ResEntryHeader *>(repEntry + 1);
+  instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
 
   if (resEntryHeader->indexBuffer != NULL)
     RwD3D9SetIndices(resEntryHeader->indexBuffer);
@@ -394,6 +403,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   RwD3D9SetVertexDeclaration(resEntryHeader->vertexDeclaration);
 
   numMeshes = resEntryHeader->numMeshes;
+  RwBool drewPS2 = FALSE; // a mesh drawn by D3D9RenderBuildingPS2
   while (numMeshes-- > 0) {
     RpMaterial *material = instancedData->material;
     CustomEnvMapPipeMaterialData *pEnvMatData = ENVMAPPIPEDATAPTR(material);
@@ -415,8 +425,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       // matrix (was unk_c02c28)
       static RwReal envMatrixDN[4][4];
 
-      RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                       (void *)rwTEXTUREADDRESSWRAP);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
 
       envMatrixDN[0][0] = pEnvMatData->GetfEnvScaleX();
       envMatrixDN[1][1] = pEnvMatData->GetfEnvScaleY();
@@ -464,6 +473,7 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     // map pass, in place of PC's draw and env map stage
     if (!noLighting &&
         D3D9RenderBuildingPS2(resEntryHeader, instancedData, atomic, flags)) {
+      drewPS2 = TRUE;
       instancedData++;
       continue;
     }
@@ -481,6 +491,9 @@ void CCustomBuildingDNPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
 
     instancedData++;
   }
+
+  if (drewPS2)
+    D3D9EndBuildingPS2();
 
   RwD3D9SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
   RwD3D9SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
@@ -575,7 +588,7 @@ void UpdateAtomicPrelitColours(RpAtomic *pAtomic, float fBalance) {
 
 void *CCustomBuildingDNPipeline::pluginExtraVertColourConstructorCB(
     void *object, RwInt32 offset, RwInt32 size) {
-  RpGeometry *pGeom = (RpGeometry *)object;
+  RpGeometry *pGeom = static_cast<RpGeometry *>(object);
 
   if (ms_extraVertColourPluginOffset > 0) {
     // memset, where Android stores NULL three times (#800): its expansion makes
@@ -593,7 +606,7 @@ void *CCustomBuildingDNPipeline::pluginExtraVertColourConstructorCB(
 
 void *CCustomBuildingDNPipeline::pluginExtraVertColourDestructorCB(
     void *object, RwInt32 offset, RwInt32 size) {
-  RpGeometry *pGeom = (RpGeometry *)object;
+  RpGeometry *pGeom = static_cast<RpGeometry *>(object);
 
   RwRGBA *pTable = DNGEOMNIGHTCOLTABLE(pGeom);
   if (pTable) {
@@ -615,7 +628,7 @@ void *CCustomBuildingDNPipeline::pluginExtraVertColourDestructorCB(
 RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamWriteCB(
     RwStream *pStream, RwInt32 len, const void *pData, RwInt32 offset,
     RwInt32 size) {
-  RpGeometry *pGeom = (RpGeometry *)pData;
+  const RpGeometry *pGeom = static_cast<const RpGeometry *>(pData);
   uint8 **pInfo = (uint8 **)DNGEOMNIGHTCOLTABLE(pGeom);
 
   RwStreamWrite(pStream, pInfo, sizeof(uint32));
@@ -630,7 +643,7 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamWriteCB(
 
 RwInt32 CCustomBuildingDNPipeline::pluginExtraVertColourStreamGetSizeCB(
     const void *pData, RwInt32 offset, RwInt32 size) {
-  RpGeometry *pGeom = (RpGeometry *)pData;
+  const RpGeometry *pGeom = static_cast<const RpGeometry *>(pData);
 
   if (pGeom == NULL)
     return 0;
@@ -642,7 +655,7 @@ RwInt32 CCustomBuildingDNPipeline::pluginExtraVertColourStreamGetSizeCB(
 
 RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(
     RwStream *pStream, RwInt32 len, void *pData, RwInt32 offset, RwInt32 size) {
-  RpGeometry *pGeom = (RpGeometry *)pData;
+  RpGeometry *pGeom = static_cast<RpGeometry *>(pData);
   CDNGeomExtension *pGeomExtension = DNGEOMEXTENSION(pGeom);
 
   // #5949: a PS2 geometry (the player's own PS2 gta3.img) got its night
@@ -656,9 +669,9 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(
       const int32 count = pGeom->numVertices;
 
       pGeomExtension->m_pNightColTable =
-          (RwRGBA *)CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0);
+          static_cast<RwRGBA *>(CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0));
       pGeomExtension->m_pDayColTable =
-          (RwRGBA *)CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0);
+          static_cast<RwRGBA *>(CMemoryMgr::Malloc(count * sizeof(RwRGBA), 0));
       pGeomExtension->m_fCurrentDNValue = 1.0f;
       memcpy(pGeomExtension->m_pNightColTable, pNight, count * sizeof(RwRGBA));
       if (pGeom->preLitLum != nullptr)
@@ -673,10 +686,10 @@ RwStream *CCustomBuildingDNPipeline::pluginExtraVertColourStreamReadCB(
   RwStreamRead(pStream, &trash, sizeof(uint32));
 
   if (trash) {
-    pGeomExtension->m_pNightColTable =
-        (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA), 0);
-    pGeomExtension->m_pDayColTable =
-        (RwRGBA *)CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA), 0);
+    pGeomExtension->m_pNightColTable = static_cast<RwRGBA *>(
+        CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA), 0));
+    pGeomExtension->m_pDayColTable = static_cast<RwRGBA *>(
+        CMemoryMgr::Malloc(pGeom->numVertices * sizeof(RwRGBA), 0));
     pGeomExtension->m_fCurrentDNValue = 1.0f;
     pGeomExtension->m_fCurrentAlphaValue = 1.0f;
 
@@ -919,7 +932,7 @@ void nvc(RpAtomic *pAtomic, RwBool bForce) {
 // real name unknown: named after nvc, which it calls for each atomic (was
 // sub_5d72a0)
 static RpAtomic *nvcCB(RpAtomic *pAtomic, void *pData) {
-  nvc(pAtomic, *(RwBool *)pData);
+  nvc(pAtomic, *static_cast<RwBool *>(pData));
   return pAtomic;
 }
 

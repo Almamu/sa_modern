@@ -384,6 +384,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
           _rwD3D9RenderStateFlushCache();
 
+          _rwD3D9CountDraw(primType, primCount); /* #6075 */
           hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                               CurrentBaseIndex3D, primCount);
         }
@@ -451,6 +452,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
             _rwD3D9RenderStateFlushCache();
 
+            _rwD3D9CountDraw(primType, primCount); /* #6075 */
             hr = IDirect3DDevice9_DrawIndexedPrimitive(
                 _RwD3DDevice, primType, CurrentBaseIndex3D, 0, numVertices,
                 IB3DOffset, primCount);
@@ -517,6 +519,7 @@ RwBool rxD3D9SubmitNode(RxPipelineNodeInstance *self,
 
         _rwD3D9RenderStateFlushCache();
 
+        _rwD3D9CountDraw(primType, primCount); /* #6075 */
         hr = IDirect3DDevice9_DrawPrimitive(_RwD3DDevice, primType,
                                             CurrentBaseIndex3D, primCount);
 

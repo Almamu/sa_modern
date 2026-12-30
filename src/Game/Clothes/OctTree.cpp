@@ -30,14 +30,14 @@ COctTree::~COctTree() { empty(); }
 void *COctTree::operator new(size_t nSize) { return octTreePool.New(); }
 
 void COctTree::operator delete(void *pMem) {
-  octTreePool.Delete((COctTree *)pMem);
+  octTreePool.Delete(static_cast<COctTree *>(pMem));
 }
 
 void COctTree::InitPool(void *pMem, int32 size) {
   int32 num = size / (sizeof(COctTree) + 1);
 
-  octTreePool.Init(num, (COctTree *)pMem,
-                   (UInt8 *)pMem + num * sizeof(COctTree));
+  octTreePool.Init(num, static_cast<COctTree *>(pMem),
+                   static_cast<UInt8 *>(pMem) + num * sizeof(COctTree));
   octTreePool.SetCanDealWithNoMemory(true);
 }
 

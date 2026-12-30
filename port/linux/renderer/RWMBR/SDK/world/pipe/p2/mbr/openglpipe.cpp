@@ -231,6 +231,11 @@ void _rxOpenGLRenderMeshPC(RxOpenGLMeshInstanceData *instanceData,
 
   matColor = RpMaterialGetColor(instanceData->material);
 
+  // #6025: in the shadow map's caster pass a see-through material (a car's
+  // windows, glass) casts nothing
+  if (emu_ShadowMapCasting() && matColor->alpha != 0xFF)
+    return;
+
   if (d3dDefaultCallback && !_rwOpenGLLightingEnabled &&
       0 == (flags & rxGEOMETRY_PRELIT)) {
     vertexAlphaEnabled = FALSE;

@@ -8,6 +8,7 @@
 #include "../Maths/Vector.h"
 #include "../Renderer/Sprite.h"
 #include "../Renderer/weather.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/WaterLevel.h"
 #include "fx.h"
 #include "fxManager.h"
@@ -211,7 +212,8 @@ int32 FxEmitterBP_c::Update(float deltaTime) {
     return numParticles;
   }
 
-  FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)m_particleList.GetHead();
+  FxEmitterPrt_c *prtPtr =
+      static_cast<FxEmitterPrt_c *>(m_particleList.GetHead());
   while (prtPtr) {
     if (prtPtr->m_fxSysPtr->m_killStatus == FX_KILLED)
       prtPtr->m_fxSysPtr->m_killStatus = FX_KILL;
@@ -219,7 +221,7 @@ int32 FxEmitterBP_c::Update(float deltaTime) {
     if (prtPtr->m_fxSysPtr->m_playStatus != FX_PAUSED) {
       if (UpdateParticle(deltaTime, prtPtr)) {
         FxEmitterPrt_c *nextPrtPtr =
-            (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+            static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(prtPtr));
 
         m_particleList.RemoveItem(prtPtr);
 
@@ -227,10 +229,10 @@ int32 FxEmitterBP_c::Update(float deltaTime) {
 
         prtPtr = nextPrtPtr;
       } else {
-        prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+        prtPtr = static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(prtPtr));
       }
     } else {
-      prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+      prtPtr = static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(prtPtr));
     }
   }
 
@@ -278,15 +280,15 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     return;
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)(s_native)m_alphaOn);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, m_alphaOn);
   if (m_alphaOn) {
-    RwRenderStateSet(rwRENDERSTATESRCBLEND,
-                     (void *)g_blendFunctions[m_srcBlendId]);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND,
-                     (void *)g_blendFunctions[m_dstBlendId]);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND,
+                          g_blendFunctions[m_srcBlendId]);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND,
+                          g_blendFunctions[m_dstBlendId]);
   } else {
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)g_blendFunctions[1]);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)g_blendFunctions[0]);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, g_blendFunctions[1]);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, g_blendFunctions[0]);
   }
 
   // #5791, PS2 Visuals: the PS2's Render fogs a particle only when its blend
@@ -308,7 +310,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
 
   RwMatrix *camMat = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
 
-  FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)m_particleList.GetHead();
+  FxEmitterPrt_c *prtPtr =
+      static_cast<FxEmitterPrt_c *>(m_particleList.GetHead());
   while (prtPtr) {
     RwV3d prtPos;
 
@@ -332,8 +335,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     if (ps2Fog && ps2FogOn != !renderInfo.isFlat) {
       RenderEnd();
       ps2FogOn = !renderInfo.isFlat;
-      RwRenderStateSet(rwRENDERSTATEFOGENABLE,
-                       (void *)(uintptr_t)(ps2FogOn ? TRUE : savedFog));
+      RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, ps2FogOn ? TRUE : savedFog);
     }
 
     // A fix of PC's own frame-rate dependence (#4956): a particle with a smoke
@@ -342,7 +344,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     // spreads the frames
     if (renderInfo.smokeType > -1 &&
         FxParticlesThisFrame(FX_TRAIL_SMOKE_PER_FRAME,
-                             (uint32)(prtPtr - g_fxMan.m_emitterParticles)) >
+                             prtPtr->m_nSlot) > // #6063
             0) {
       float bright = CGeneral::GetRandomNumberInRange(-renderInfo.smokeBright,
                                                       renderInfo.smokeBright) /
@@ -381,8 +383,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
 
     if (renderInfo.trailId > FX_TRAIL_NONE) {
       if (renderInfo.trailId == FX_TRAIL_CAMERA_RELATIVE) {
-        CVector vecCurrOffset =
-            CVector(prtPtr->m_pos) - *(CVector *)&camMat->pos;
+        CVector vecCurrOffset = CVector(prtPtr->m_pos) - CVector(camMat->pos);
         CVector vecPos = prtPtr->m_pos;
         CVector vecPrevOffset =
             vecPos - CVector(prtPtr->m_vel) * CTimer::GetTimeStepInSeconds();
@@ -623,13 +624,13 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
                  renderInfo.colour.red, renderInfo.colour.green,
                  renderInfo.colour.blue, renderInfo.colour.alpha);
 
-    prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+    prtPtr = static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(prtPtr));
   }
 
   RenderEnd();
 
   if (ps2Fog)
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)(uintptr_t)savedFog);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, savedFog);
 }
 
 // The size update is Android's with brackets round the product. Each bracket is
@@ -655,15 +656,16 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
     return;
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   RenderBegin(pRaster, nullptr, rwIM3D_VERTEXUV);
 
   RwMatrix *camMat = RwFrameGetMatrix(RwCameraGetFrame(camPtr));
 
-  FxEmitterPrt_c *prtPtr = (FxEmitterPrt_c *)m_particleList.GetHead();
+  FxEmitterPrt_c *prtPtr =
+      static_cast<FxEmitterPrt_c *>(m_particleList.GetHead());
   while (prtPtr) {
     RwV3d prtPos;
 
@@ -815,7 +817,7 @@ void FxEmitterBP_c::RenderHeatHaze(RwCamera *camPtr, uint32 txdHashKey,
                  renderInfo.colour.red, renderInfo.colour.green,
                  renderInfo.colour.blue, renderInfo.colour.alpha);
 
-    prtPtr = (FxEmitterPrt_c *)m_particleList.GetNext(prtPtr);
+    prtPtr = static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(prtPtr));
   }
 
   RenderEnd();
@@ -910,10 +912,12 @@ bool8 FxEmitterBP_c::IsFxInfoPresent(int32 type) {
 }
 
 bool8 FxEmitterBP_c::FreePrtFromPrim(FxSystem_c *pFxSys) {
-  FxEmitterPrt_c *pPrt = (FxEmitterPrt_c *)m_particleList.GetHead();
+  FxEmitterPrt_c *pPrt =
+      static_cast<FxEmitterPrt_c *>(m_particleList.GetHead());
 
   while (pPrt) {
-    FxEmitterPrt_c *pPrtNext = (FxEmitterPrt_c *)m_particleList.GetNext(pPrt);
+    FxEmitterPrt_c *pPrtNext =
+        static_cast<FxEmitterPrt_c *>(m_particleList.GetNext(pPrt));
 
     if (pPrt->m_fxSysPtr == pFxSys) {
       m_particleList.RemoveItem(pPrt);
@@ -1035,8 +1039,9 @@ void FxEmitter_c::CreateParticles(float currTime, float deltaTime) {
   float rateMult = m_fxSysPtr->m_rateMult_ui16 / FX_MULT_SCALE;
 
   float fadeRatio;
-  float lodStart = FX_DIV64(((FxEmitterBP_c *)m_bpPtr)->m_lodStart_ui16);
-  float lodEnd = FX_DIV64(((FxEmitterBP_c *)m_bpPtr)->m_lodEnd_ui16);
+  float lodStart =
+      FX_DIV64(static_cast<FxEmitterBP_c *>(m_bpPtr)->m_lodStart_ui16);
+  float lodEnd = FX_DIV64(static_cast<FxEmitterBP_c *>(m_bpPtr)->m_lodEnd_ui16);
 
   if (m_fxSysPtr->m_distToCam < lodStart) {
     fadeRatio = 1.0f;
@@ -1110,11 +1115,12 @@ FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo,
                                             float brightness,
                                             bool8 createLocal) {
   FxEmitterPrt_c *prtPtr =
-      (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
+      static_cast<FxEmitterPrt_c *>(g_fxMan.GetParticle(FX_PRIM_EMITTER));
 
   if (prtPtr == nullptr && m_fxSysPtr->m_mustCreatePrts) {
     g_fxMan.FreeUpParticle();
-    prtPtr = (FxEmitterPrt_c *)g_fxMan.GetParticle(FX_PRIM_EMITTER);
+    prtPtr =
+        static_cast<FxEmitterPrt_c *>(g_fxMan.GetParticle(FX_PRIM_EMITTER));
   }
 
   if (prtPtr) {
@@ -1232,7 +1238,7 @@ FxEmitterPrt_c *FxEmitter_c::CreateParticle(EmissionInfo_t *emissionInfo,
     prtPtr->m_vel.y += m_fxSysPtr->m_velAdd.y;
     prtPtr->m_vel.z += m_fxSysPtr->m_velAdd.z;
 
-    ((FxEmitterBP_c *)m_bpPtr)->UpdateParticle(timeSince, prtPtr);
+    static_cast<FxEmitterBP_c *>(m_bpPtr)->UpdateParticle(timeSince, prtPtr);
 
     m_bpPtr->m_particleList.AddItem(prtPtr);
   }

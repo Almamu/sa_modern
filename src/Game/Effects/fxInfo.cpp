@@ -275,8 +275,8 @@ void FxInfoManager_c::ProcessRenderInfo(float st, float pt, float dt, float len,
 FxInfoEmRate_c::FxInfoEmRate_c() {
   m_type = FX_INFO_EMRATE_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmRate_c::Load(s_native fileId, int32 version) {
@@ -285,20 +285,19 @@ void FxInfoEmRate_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmRate_c::GetValue(float st, float pt, float dt, float len,
                               bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float startTime = st - dt;
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
   if (useConst) {
-    ((EmissionInfo_t *)settings)->count = values[0] * dt;
+    pEmission->count = values[0] * dt;
   } else {
     if (startTime < 0.0f) {
-      ((EmissionInfo_t *)settings)->count =
-          m_interpInfo.GetVal(0, len, -startTime);
-      ((EmissionInfo_t *)settings)->count +=
-          m_interpInfo.GetVal(0, st, startTime + dt);
+      pEmission->count = m_interpInfo.GetVal(0, len, -startTime);
+      pEmission->count += m_interpInfo.GetVal(0, st, startTime + dt);
     } else {
-      ((EmissionInfo_t *)settings)->count = m_interpInfo.GetVal(0, st, dt);
+      pEmission->count = m_interpInfo.GetVal(0, st, dt);
     }
   }
 }
@@ -306,8 +305,8 @@ void FxInfoEmRate_c::GetValue(float st, float pt, float dt, float len,
 FxInfoEmSize_c::FxInfoEmSize_c() {
   m_type = FX_INFO_EMSIZE_DATA;
   m_interpInfo.m_numAttribs = 7;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmSize_c::Load(s_native fileId, int32 version) {
@@ -316,23 +315,24 @@ void FxInfoEmSize_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmSize_c::GetValue(float st, float pt, float dt, float len,
                               bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->radius = values[0];
-  ((EmissionInfo_t *)settings)->sizeMin.x = values[1];
-  ((EmissionInfo_t *)settings)->sizeMax.x = values[2];
-  ((EmissionInfo_t *)settings)->sizeMin.y = values[3];
-  ((EmissionInfo_t *)settings)->sizeMax.y = values[4];
-  ((EmissionInfo_t *)settings)->sizeMin.z = values[5];
-  ((EmissionInfo_t *)settings)->sizeMax.z = values[6];
+  pEmission->radius = values[0];
+  pEmission->sizeMin.x = values[1];
+  pEmission->sizeMax.x = values[2];
+  pEmission->sizeMin.y = values[3];
+  pEmission->sizeMax.y = values[4];
+  pEmission->sizeMin.z = values[5];
+  pEmission->sizeMax.z = values[6];
 }
 
 FxInfoEmSpeed_c::FxInfoEmSpeed_c() {
   m_type = FX_INFO_EMSPEED_DATA;
   m_interpInfo.m_numAttribs = 2;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmSpeed_c::Load(s_native fileId, int32 version) {
@@ -341,18 +341,19 @@ void FxInfoEmSpeed_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmSpeed_c::GetValue(float st, float pt, float dt, float len,
                                bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->speed.x = values[0];
-  ((EmissionInfo_t *)settings)->speed.y = values[1];
+  pEmission->speed.x = values[0];
+  pEmission->speed.y = values[1];
 }
 
 FxInfoEmDir_c::FxInfoEmDir_c() {
   m_type = FX_INFO_EMDIR_DATA;
   m_interpInfo.m_numAttribs = 3;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmDir_c::Load(s_native fileId, int32 version) {
@@ -361,19 +362,20 @@ void FxInfoEmDir_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmDir_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->dir.x = values[0];
-  ((EmissionInfo_t *)settings)->dir.y = values[1];
-  ((EmissionInfo_t *)settings)->dir.z = values[2];
+  pEmission->dir.x = values[0];
+  pEmission->dir.y = values[1];
+  pEmission->dir.z = values[2];
 }
 
 FxInfoEmAngle_c::FxInfoEmAngle_c() {
   m_type = FX_INFO_EMANGLE_DATA;
   m_interpInfo.m_numAttribs = 2;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmAngle_c::Load(s_native fileId, int32 version) {
@@ -382,18 +384,19 @@ void FxInfoEmAngle_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmAngle_c::GetValue(float st, float pt, float dt, float len,
                                bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->angle.x = values[0];
-  ((EmissionInfo_t *)settings)->angle.y = values[1];
+  pEmission->angle.x = values[0];
+  pEmission->angle.y = values[1];
 }
 
 FxInfoEmLife_c::FxInfoEmLife_c() {
   m_type = FX_INFO_EMLIFE_DATA;
   m_interpInfo.m_numAttribs = 2;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmLife_c::Load(s_native fileId, int32 version) {
@@ -402,18 +405,19 @@ void FxInfoEmLife_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmLife_c::GetValue(float st, float pt, float dt, float len,
                               bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->life.x = values[0];
-  ((EmissionInfo_t *)settings)->life.y = values[1];
+  pEmission->life.x = values[0];
+  pEmission->life.y = values[1];
 }
 
 FxInfoEmPos_c::FxInfoEmPos_c() {
   m_type = FX_INFO_EMPOS_DATA;
   m_interpInfo.m_numAttribs = 3;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmPos_c::Load(s_native fileId, int32 version) {
@@ -422,19 +426,20 @@ void FxInfoEmPos_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmPos_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->pos.x = values[0];
-  ((EmissionInfo_t *)settings)->pos.y = values[1];
-  ((EmissionInfo_t *)settings)->pos.z = values[2];
+  pEmission->pos.x = values[0];
+  pEmission->pos.y = values[1];
+  pEmission->pos.z = values[2];
 }
 
 FxInfoEmWeather_c::FxInfoEmWeather_c() {
   m_type = FX_INFO_EMWEATHER_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmWeather_c::Load(s_native fileId, int32 version) {
@@ -443,20 +448,21 @@ void FxInfoEmWeather_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmWeather_c::GetValue(float st, float pt, float dt, float len,
                                  bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->weather[0] = values[0];
-  ((EmissionInfo_t *)settings)->weather[1] = values[1];
-  ((EmissionInfo_t *)settings)->weather[2] = values[2];
-  ((EmissionInfo_t *)settings)->weather[3] = values[3];
+  pEmission->weather[0] = values[0];
+  pEmission->weather[1] = values[1];
+  pEmission->weather[2] = values[2];
+  pEmission->weather[3] = values[3];
 }
 
 FxInfoEmRotation_c::FxInfoEmRotation_c() {
   m_type = FX_INFO_EMROTATION_DATA;
   m_interpInfo.m_numAttribs = 2;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoEmRotation_c::Load(s_native fileId, int32 version) {
@@ -465,18 +471,19 @@ void FxInfoEmRotation_c::Load(s_native fileId, int32 version) {
 
 void FxInfoEmRotation_c::GetValue(float st, float pt, float dt, float len,
                                   bool8 useConst, void *settings) {
+  EmissionInfo_t *pEmission = static_cast<EmissionInfo_t *>(settings);
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, st);
 
-  ((EmissionInfo_t *)settings)->rot[0] = values[0];
-  ((EmissionInfo_t *)settings)->rot[1] = values[1];
+  pEmission->rot[0] = values[0];
+  pEmission->rot[1] = values[1];
 }
 
 FxInfoNoise_c::FxInfoNoise_c() {
   m_type = FX_INFO_NOISE_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoNoise_c::Load(s_native fileId, int32 version) {
@@ -486,6 +493,7 @@ void FxInfoNoise_c::Load(s_native fileId, int32 version) {
 // The parentheses round the randoms schedule them as the original does
 void FxInfoNoise_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -503,24 +511,21 @@ void FxInfoNoise_c::GetValue(float st, float pt, float dt, float len,
   RwV3dNormalize(&randomVec, &randomVec);
   RwV3dScale(&randomVec, &randomVec, values[0] * dt);
 
-  float origLen = RwV3dLength(&((MovementInfo_t *)settings)->vel);
+  float origLen = RwV3dLength(&pMovement->vel);
 
-  RwV3dAdd(&((MovementInfo_t *)settings)->vel,
-           &((MovementInfo_t *)settings)->vel, &randomVec);
+  RwV3dAdd(&pMovement->vel, &pMovement->vel, &randomVec);
 
-  if (RwV3dLength(&((MovementInfo_t *)settings)->vel) > 0.0f)
-    RwV3dNormalize(&((MovementInfo_t *)settings)->vel,
-                   &((MovementInfo_t *)settings)->vel);
+  if (RwV3dLength(&pMovement->vel) > 0.0f)
+    RwV3dNormalize(&pMovement->vel, &pMovement->vel);
 
-  RwV3dScale(&((MovementInfo_t *)settings)->vel,
-             &((MovementInfo_t *)settings)->vel, origLen);
+  RwV3dScale(&pMovement->vel, &pMovement->vel, origLen);
 }
 
 FxInfoForce_c::FxInfoForce_c() {
   m_type = FX_INFO_FORCE_DATA;
   m_interpInfo.m_numAttribs = 3;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoForce_c::Load(s_native fileId, int32 version) {
@@ -529,6 +534,7 @@ void FxInfoForce_c::Load(s_native fileId, int32 version) {
 
 void FxInfoForce_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -538,16 +544,16 @@ void FxInfoForce_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((MovementInfo_t *)settings)->vel.x += values[0] * dt;
-  ((MovementInfo_t *)settings)->vel.y += values[1] * dt;
-  ((MovementInfo_t *)settings)->vel.z += values[2] * dt;
+  pMovement->vel.x += values[0] * dt;
+  pMovement->vel.y += values[1] * dt;
+  pMovement->vel.z += values[2] * dt;
 }
 
 FxInfoFriction_c::FxInfoFriction_c() {
   m_type = FX_INFO_FRICTION_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoFriction_c::Load(s_native fileId, int32 version) {
@@ -556,6 +562,7 @@ void FxInfoFriction_c::Load(s_native fileId, int32 version) {
 
 void FxInfoFriction_c::GetValue(float st, float pt, float dt, float len,
                                 bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -567,15 +574,14 @@ void FxInfoFriction_c::GetValue(float st, float pt, float dt, float len,
 
   float scale = CMaths::Pow(values[0], dt * 50.0f);
 
-  RwV3dScale(&((MovementInfo_t *)settings)->vel,
-             &((MovementInfo_t *)settings)->vel, scale);
+  RwV3dScale(&pMovement->vel, &pMovement->vel, scale);
 }
 
 FxInfoAttractPt_c::FxInfoAttractPt_c() {
   m_type = FX_INFO_ATTRACTPT_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoAttractPt_c::Load(s_native fileId, int32 version) {
@@ -584,6 +590,7 @@ void FxInfoAttractPt_c::Load(s_native fileId, int32 version) {
 
 void FxInfoAttractPt_c::GetValue(float st, float pt, float dt, float len,
                                  bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -599,7 +606,7 @@ void FxInfoAttractPt_c::GetValue(float st, float pt, float dt, float len,
   attPos.y = values[1];
   attPos.z = values[2];
 
-  RwV3dSub(&prtToAtt, &attPos, &((MovementInfo_t *)settings)->pos);
+  RwV3dSub(&prtToAtt, &attPos, &pMovement->pos);
 
   float dist = RwV3dLength(&prtToAtt);
   if (dist > 0.0f)
@@ -608,16 +615,15 @@ void FxInfoAttractPt_c::GetValue(float st, float pt, float dt, float len,
   if (dist > 0.1f) {
     RwV3dScale(&prtToAtt, &prtToAtt, values[0] * dt);
 
-    RwV3dAdd(&((MovementInfo_t *)settings)->vel,
-             &((MovementInfo_t *)settings)->vel, &prtToAtt);
+    RwV3dAdd(&pMovement->vel, &pMovement->vel, &prtToAtt);
   }
 }
 
 FxInfoAttractLine_c::FxInfoAttractLine_c() {
   m_type = FX_INFO_ATTRACTLINE_DATA;
   m_interpInfo.m_numAttribs = 7;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoAttractLine_c::Load(s_native fileId, int32 version) {
@@ -626,6 +632,7 @@ void FxInfoAttractLine_c::Load(s_native fileId, int32 version) {
 
 void FxInfoAttractLine_c::GetValue(float st, float pt, float dt, float len,
                                    bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -646,11 +653,10 @@ void FxInfoAttractLine_c::GetValue(float st, float pt, float dt, float len,
   lineB.y = values[4];
   lineB.z = values[5];
 
-  FindClosestPtOnLine(&attPos, &lineA, &lineB,
-                      &((MovementInfo_t *)settings)->pos);
+  FindClosestPtOnLine(&attPos, &lineA, &lineB, &pMovement->pos);
 
   RwV3d prtToAtt;
-  RwV3dSub(&prtToAtt, &attPos, &((MovementInfo_t *)settings)->pos);
+  RwV3dSub(&prtToAtt, &attPos, &pMovement->pos);
 
   float dist = RwV3dLength(&prtToAtt);
   if (dist > 0.0f)
@@ -659,16 +665,15 @@ void FxInfoAttractLine_c::GetValue(float st, float pt, float dt, float len,
   if (dist > 0.1f) {
     RwV3dScale(&prtToAtt, &prtToAtt, values[6] * dt);
 
-    RwV3dAdd(&((MovementInfo_t *)settings)->vel,
-             &((MovementInfo_t *)settings)->vel, &prtToAtt);
+    RwV3dAdd(&pMovement->vel, &pMovement->vel, &prtToAtt);
   }
 }
 
 FxInfoGroundCollide_c::FxInfoGroundCollide_c() {
   m_type = FX_INFO_GROUNDCOLLIDE_DATA;
   m_interpInfo.m_numAttribs = 3;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoGroundCollide_c::Load(s_native fileId, int32 version) {
@@ -677,6 +682,7 @@ void FxInfoGroundCollide_c::Load(s_native fileId, int32 version) {
 
 void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len,
                                      bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -690,14 +696,13 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len,
   float groundLevel;
   RwV3d groundNormal;
 
-  testCoords.x = ((MovementInfo_t *)settings)->pos.x;
-  testCoords.y = ((MovementInfo_t *)settings)->pos.y;
-  testCoords.z = ((MovementInfo_t *)settings)->pos.z;
+  testCoords.x = pMovement->pos.x;
+  testCoords.y = pMovement->pos.y;
+  testCoords.z = pMovement->pos.z;
 
   isCollision = CWorld::ProcessVerticalLine(
-      testCoords, testCoords.z - ((MovementInfo_t *)settings)->vel.z,
-      testColPoint, testEntity, true, false, false, false, false, false,
-      nullptr);
+      testCoords, testCoords.z - pMovement->vel.z, testColPoint, testEntity,
+      true, false, false, false, false, false, nullptr);
 
   if (isCollision) {
     groundLevel = testColPoint.GetPosition().z;
@@ -706,14 +711,14 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len,
     if (groundLevel > testCoords.z)
       return;
 
-    if (((MovementInfo_t *)settings)->pos.z < groundLevel) {
+    if (pMovement->pos.z < groundLevel) {
       float values[FX_INFO_MAX_ATTRIBS];
       m_interpInfo.GetVal(values, time);
 
       RwV3d inRay;
-      inRay.x = ((MovementInfo_t *)settings)->vel.x;
-      inRay.y = ((MovementInfo_t *)settings)->vel.y;
-      inRay.z = ((MovementInfo_t *)settings)->vel.z;
+      inRay.x = pMovement->vel.x;
+      inRay.y = pMovement->vel.y;
+      inRay.z = pMovement->vel.z;
       float twoCosTheta =
           2.0f * RwV3dDotProduct(&groundNormal, &inRay) * values[0];
       float speedMult = values[1];
@@ -736,11 +741,11 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len,
       RwV3dNormalize(&inRay, &inRay);
       RwV3dScale(&inRay, &inRay, origLen);
 
-      ((MovementInfo_t *)settings)->vel.x = speedMult * inRay.x;
-      ((MovementInfo_t *)settings)->vel.y = speedMult * inRay.y;
-      ((MovementInfo_t *)settings)->vel.z = speedMult * inRay.z;
+      pMovement->vel.x = speedMult * inRay.x;
+      pMovement->vel.y = speedMult * inRay.y;
+      pMovement->vel.z = speedMult * inRay.z;
 
-      ((MovementInfo_t *)settings)->pos.z = groundLevel;
+      pMovement->pos.z = groundLevel;
     }
   }
 }
@@ -748,8 +753,8 @@ void FxInfoGroundCollide_c::GetValue(float st, float pt, float dt, float len,
 FxInfoWind_c::FxInfoWind_c() {
   m_type = FX_INFO_WIND_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoWind_c::Load(s_native fileId, int32 version) {
@@ -758,6 +763,7 @@ void FxInfoWind_c::Load(s_native fileId, int32 version) {
 
 void FxInfoWind_c::GetValue(float st, float pt, float dt, float len,
                             bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -769,16 +775,16 @@ void FxInfoWind_c::GetValue(float st, float pt, float dt, float len,
 
   float windFactor = *g_fxMan.m_windStrength * values[0] * dt;
 
-  ((MovementInfo_t *)settings)->vel.x += g_fxMan.m_windDir->x * windFactor;
-  ((MovementInfo_t *)settings)->vel.y += g_fxMan.m_windDir->y * windFactor;
-  ((MovementInfo_t *)settings)->vel.z += g_fxMan.m_windDir->z * windFactor;
+  pMovement->vel.x += g_fxMan.m_windDir->x * windFactor;
+  pMovement->vel.y += g_fxMan.m_windDir->y * windFactor;
+  pMovement->vel.z += g_fxMan.m_windDir->z * windFactor;
 }
 
 FxInfoJitter_c::FxInfoJitter_c() {
   m_type = FX_INFO_JITTER_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoJitter_c::Load(s_native fileId, int32 version) {
@@ -788,6 +794,7 @@ void FxInfoJitter_c::Load(s_native fileId, int32 version) {
 // The parentheses round the randoms schedule them as the original does
 void FxInfoJitter_c::GetValue(float st, float pt, float dt, float len,
                               bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -805,15 +812,14 @@ void FxInfoJitter_c::GetValue(float st, float pt, float dt, float len,
   RwV3dNormalize(&randomVec, &randomVec);
   RwV3dScale(&randomVec, &randomVec, values[0] * dt);
 
-  RwV3dAdd(&((MovementInfo_t *)settings)->pos,
-           &((MovementInfo_t *)settings)->pos, &randomVec);
+  RwV3dAdd(&pMovement->pos, &pMovement->pos, &randomVec);
 }
 
 FxInfoRotSpeed_c::FxInfoRotSpeed_c() {
   m_type = FX_INFO_ROTSPEED_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoRotSpeed_c::Load(s_native fileId, int32 version) {
@@ -822,6 +828,7 @@ void FxInfoRotSpeed_c::Load(s_native fileId, int32 version) {
 
 void FxInfoRotSpeed_c::GetValue(float st, float pt, float dt, float len,
                                 bool8 useConst, void *settings) {
+  MovementInfo_t *pMovement = static_cast<MovementInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -831,10 +838,10 @@ void FxInfoRotSpeed_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((MovementInfo_t *)settings)->rot[0] = values[0];
-  ((MovementInfo_t *)settings)->rot[1] = values[1];
-  ((MovementInfo_t *)settings)->rot[2] = values[2];
-  ((MovementInfo_t *)settings)->rot[3] = values[3];
+  pMovement->rot[0] = values[0];
+  pMovement->rot[1] = values[1];
+  pMovement->rot[2] = values[2];
+  pMovement->rot[3] = values[3];
 }
 
 FxInfoFloat_c::FxInfoFloat_c() {
@@ -848,7 +855,7 @@ void FxInfoFloat_c::Load(s_native fileId, int32 version) {
 
 void FxInfoFloat_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
-  ((MovementInfo_t *)settings)->hasFloatInfo = true;
+  static_cast<MovementInfo_t *>(settings)->hasFloatInfo = true;
 }
 
 FxInfoUnderwater_c::FxInfoUnderwater_c() {
@@ -862,14 +869,14 @@ void FxInfoUnderwater_c::Load(s_native fileId, int32 version) {
 
 void FxInfoUnderwater_c::GetValue(float st, float pt, float dt, float len,
                                   bool8 useConst, void *settings) {
-  ((MovementInfo_t *)settings)->hasUnderwaterInfo = true;
+  static_cast<MovementInfo_t *>(settings)->hasUnderwaterInfo = true;
 }
 
 FxInfoColour_c::FxInfoColour_c() {
   m_type = FX_INFO_COLOUR_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoColour_c::Load(s_native fileId, int32 version) {
@@ -878,6 +885,7 @@ void FxInfoColour_c::Load(s_native fileId, int32 version) {
 
 void FxInfoColour_c::GetValue(float st, float pt, float dt, float len,
                               bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -887,17 +895,17 @@ void FxInfoColour_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->colour.red = (int32)values[0];
-  ((RenderInfo_t *)settings)->colour.green = (int32)values[1];
-  ((RenderInfo_t *)settings)->colour.blue = (int32)values[2];
-  ((RenderInfo_t *)settings)->colour.alpha = (int32)values[3];
+  pRender->colour.red = (int32)values[0];
+  pRender->colour.green = (int32)values[1];
+  pRender->colour.blue = (int32)values[2];
+  pRender->colour.alpha = (int32)values[3];
 }
 
 FxInfoSize_c::FxInfoSize_c() {
   m_type = FX_INFO_SIZE_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoSize_c::Load(s_native fileId, int32 version) {
@@ -909,6 +917,7 @@ void FxInfoSize_c::Load(s_native fileId, int32 version) {
 
 void FxInfoSize_c::GetValue(float st, float pt, float dt, float len,
                             bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -918,23 +927,23 @@ void FxInfoSize_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->size.x = values[0];
-  ((RenderInfo_t *)settings)->size.y = values[1];
+  pRender->size.x = values[0];
+  pRender->size.y = values[1];
 
   if (m_interpInfo.m_numAttribs == 4) {
-    ((RenderInfo_t *)settings)->sizeBias.x = values[2];
-    ((RenderInfo_t *)settings)->sizeBias.y = values[3];
+    pRender->sizeBias.x = values[2];
+    pRender->sizeBias.y = values[3];
   } else {
-    ((RenderInfo_t *)settings)->sizeBias.x = 0.0f;
-    ((RenderInfo_t *)settings)->sizeBias.y = 0.0f;
+    pRender->sizeBias.x = 0.0f;
+    pRender->sizeBias.y = 0.0f;
   }
 }
 
 FxInfoSpriteRect_c::FxInfoSpriteRect_c() {
   m_type = FX_INFO_SPRITERECT_DATA;
   m_interpInfo.m_numAttribs = 4;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoSpriteRect_c::Load(s_native fileId, int32 version) {
@@ -943,6 +952,7 @@ void FxInfoSpriteRect_c::Load(s_native fileId, int32 version) {
 
 void FxInfoSpriteRect_c::GetValue(float st, float pt, float dt, float len,
                                   bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -952,10 +962,10 @@ void FxInfoSpriteRect_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->spriteRect.x = values[0];
-  ((RenderInfo_t *)settings)->spriteRect.y = values[1];
-  ((RenderInfo_t *)settings)->spriteRect.z = values[2];
-  ((RenderInfo_t *)settings)->spriteRect.w = values[3];
+  pRender->spriteRect.x = values[0];
+  pRender->spriteRect.y = values[1];
+  pRender->spriteRect.z = values[2];
+  pRender->spriteRect.w = values[3];
 }
 
 FxInfoHeatHaze_c::FxInfoHeatHaze_c() {
@@ -969,14 +979,14 @@ void FxInfoHeatHaze_c::Load(s_native fileId, int32 version) {
 
 void FxInfoHeatHaze_c::GetValue(float st, float pt, float dt, float len,
                                 bool8 useConst, void *settings) {
-  ((RenderInfo_t *)settings)->hasHeatHaze = true;
+  static_cast<RenderInfo_t *>(settings)->hasHeatHaze = true;
 }
 
 FxInfoTrail_c::FxInfoTrail_c() {
   m_type = FX_INFO_TRAIL_DATA;
   m_interpInfo.m_numAttribs = 2;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoTrail_c::Load(s_native fileId, int32 version) {
@@ -985,6 +995,7 @@ void FxInfoTrail_c::Load(s_native fileId, int32 version) {
 
 void FxInfoTrail_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -994,18 +1005,18 @@ void FxInfoTrail_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->trailTime = values[0];
-  ((RenderInfo_t *)settings)->trailId = FX_TRAIL;
+  pRender->trailTime = values[0];
+  pRender->trailId = FX_TRAIL;
 
   if (values[1] > 0.1f)
-    ((RenderInfo_t *)settings)->trailId = FX_TRAIL_CAMERA_RELATIVE;
+    pRender->trailId = FX_TRAIL_CAMERA_RELATIVE;
 }
 
 FxInfoFlat_c::FxInfoFlat_c() {
   m_type = FX_INFO_FLAT_DATA;
   m_interpInfo.m_numAttribs = 9;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoFlat_c::Load(s_native fileId, int32 version) {
@@ -1014,6 +1025,7 @@ void FxInfoFlat_c::Load(s_native fileId, int32 version) {
 
 void FxInfoFlat_c::GetValue(float st, float pt, float dt, float len,
                             bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1023,28 +1035,28 @@ void FxInfoFlat_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->isFlat = true;
+  pRender->isFlat = true;
 
-  ((RenderInfo_t *)settings)->flatMat.right.x = values[0];
-  ((RenderInfo_t *)settings)->flatMat.right.y = values[1];
-  ((RenderInfo_t *)settings)->flatMat.right.z = values[2];
+  pRender->flatMat.right.x = values[0];
+  pRender->flatMat.right.y = values[1];
+  pRender->flatMat.right.z = values[2];
 
-  ((RenderInfo_t *)settings)->flatMat.up.x = values[3];
-  ((RenderInfo_t *)settings)->flatMat.up.y = values[4];
-  ((RenderInfo_t *)settings)->flatMat.up.z = values[5];
+  pRender->flatMat.up.x = values[3];
+  pRender->flatMat.up.y = values[4];
+  pRender->flatMat.up.z = values[5];
 
-  ((RenderInfo_t *)settings)->flatMat.at.x = values[6];
-  ((RenderInfo_t *)settings)->flatMat.at.y = values[7];
-  ((RenderInfo_t *)settings)->flatMat.at.z = values[8];
+  pRender->flatMat.at.x = values[6];
+  pRender->flatMat.at.y = values[7];
+  pRender->flatMat.at.z = values[8];
 
-  RwMatrixUpdate(&((RenderInfo_t *)settings)->flatMat);
+  RwMatrixUpdate(&pRender->flatMat);
 }
 
 FxInfoDir_c::FxInfoDir_c() {
   m_type = FX_INFO_DIR_DATA;
   m_interpInfo.m_numAttribs = 3;
-  m_interpInfo.m_keys = (float **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(float *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<float *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoDir_c::Load(s_native fileId, int32 version) {
@@ -1053,6 +1065,7 @@ void FxInfoDir_c::Load(s_native fileId, int32 version) {
 
 void FxInfoDir_c::GetValue(float st, float pt, float dt, float len,
                            bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1062,20 +1075,20 @@ void FxInfoDir_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->hasDir = true;
-  ((RenderInfo_t *)settings)->dirVec.x = values[0];
-  ((RenderInfo_t *)settings)->dirVec.y = values[1];
-  ((RenderInfo_t *)settings)->dirVec.z = values[2];
+  pRender->hasDir = true;
+  pRender->dirVec.x = values[0];
+  pRender->dirVec.y = values[1];
+  pRender->dirVec.z = values[2];
 
-  if (RwV3dLength(&((RenderInfo_t *)settings)->dirVec) < 0.001f)
-    ((RenderInfo_t *)settings)->useVel = true;
+  if (RwV3dLength(&pRender->dirVec) < 0.001f)
+    pRender->useVel = true;
 }
 
 FxInfoAnimTexture_c::FxInfoAnimTexture_c() {
   m_type = FX_INFO_ANIMTEX_DATA;
   m_interpInfo.m_numAttribs = 1;
-  m_interpInfo.m_keys = (int16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(int16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<int16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoAnimTexture_c::Load(s_native fileId, int32 version) {
@@ -1084,6 +1097,7 @@ void FxInfoAnimTexture_c::Load(s_native fileId, int32 version) {
 
 void FxInfoAnimTexture_c::GetValue(float st, float pt, float dt, float len,
                                    bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1093,16 +1107,16 @@ void FxInfoAnimTexture_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->hasAnimTextures = true;
+  pRender->hasAnimTextures = true;
 
-  ((RenderInfo_t *)settings)->currTexId = (int8)values[0];
+  pRender->currTexId = (int8)values[0];
 }
 
 FxInfoColourRange_c::FxInfoColourRange_c() {
   m_type = FX_INFO_COLOURRANGE_DATA;
   m_interpInfo.m_numAttribs = 7;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoColourRange_c::Load(s_native fileId, int32 version) {
@@ -1111,6 +1125,7 @@ void FxInfoColourRange_c::Load(s_native fileId, int32 version) {
 
 void FxInfoColourRange_c::GetValue(float st, float pt, float dt, float len,
                                    bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1120,16 +1135,16 @@ void FxInfoColourRange_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->colour.red = (RwUInt32)values[0];
-  ((RenderInfo_t *)settings)->colour.green = (RwUInt32)values[2];
-  ((RenderInfo_t *)settings)->colour.blue = (RwUInt32)values[4];
-  ((RenderInfo_t *)settings)->colour.alpha = (RwUInt32)values[6];
+  pRender->colour.red = (RwUInt32)values[0];
+  pRender->colour.green = (RwUInt32)values[2];
+  pRender->colour.blue = (RwUInt32)values[4];
+  pRender->colour.alpha = (RwUInt32)values[6];
 
-  ((RenderInfo_t *)settings)->colour2.red = (RwUInt32)values[1];
-  ((RenderInfo_t *)settings)->colour2.green = (RwUInt32)values[3];
-  ((RenderInfo_t *)settings)->colour2.blue = (RwUInt32)values[5];
+  pRender->colour2.red = (RwUInt32)values[1];
+  pRender->colour2.green = (RwUInt32)values[3];
+  pRender->colour2.blue = (RwUInt32)values[5];
 
-  ((RenderInfo_t *)settings)->colId = FX_COLOUR_RANGE;
+  pRender->colId = FX_COLOUR_RANGE;
 }
 
 FxInfoSelfLit_c::FxInfoSelfLit_c() {
@@ -1141,14 +1156,14 @@ void FxInfoSelfLit_c::Load(s_native fileId, int32 version) {}
 
 void FxInfoSelfLit_c::GetValue(float st, float pt, float dt, float len,
                                bool8 useConst, void *settings) {
-  ((RenderInfo_t *)settings)->isSelfLit = true;
+  static_cast<RenderInfo_t *>(settings)->isSelfLit = true;
 }
 
 FxInfoColourBright_c::FxInfoColourBright_c() {
   m_type = FX_INFO_COLOURBRIGHT_DATA;
   m_interpInfo.m_numAttribs = 5;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoColourBright_c::Load(s_native fileId, int32 version) {
@@ -1157,6 +1172,7 @@ void FxInfoColourBright_c::Load(s_native fileId, int32 version) {
 
 void FxInfoColourBright_c::GetValue(float st, float pt, float dt, float len,
                                     bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1166,20 +1182,20 @@ void FxInfoColourBright_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->colour.red = (RwUInt32)values[0];
-  ((RenderInfo_t *)settings)->colour.green = (RwUInt32)values[1];
-  ((RenderInfo_t *)settings)->colour.blue = (RwUInt32)values[2];
-  ((RenderInfo_t *)settings)->colour.alpha = (RwUInt32)values[3];
-  ((RenderInfo_t *)settings)->colour2.alpha = (RwUInt32)values[4];
+  pRender->colour.red = (RwUInt32)values[0];
+  pRender->colour.green = (RwUInt32)values[1];
+  pRender->colour.blue = (RwUInt32)values[2];
+  pRender->colour.alpha = (RwUInt32)values[3];
+  pRender->colour2.alpha = (RwUInt32)values[4];
 
-  ((RenderInfo_t *)settings)->colId = FX_COLOUR_BRIGHT;
+  pRender->colId = FX_COLOUR_BRIGHT;
 }
 
 FxInfoSmoke_c::FxInfoSmoke_c() {
   m_type = FX_INFO_SMOKE_DATA;
   m_interpInfo.m_numAttribs = 8;
-  m_interpInfo.m_keys = (uint16 **)g_fxMan.m_fxMemPool.GetMem(
-      m_interpInfo.m_numAttribs * sizeof(uint16 *), FX_MEM_ALIGN);
+  m_interpInfo.m_keys = g_fxMan.m_fxMemPool.GetMemArray<uint16 *>(
+      m_interpInfo.m_numAttribs, FX_MEM_ALIGN);
 }
 
 void FxInfoSmoke_c::Load(s_native fileId, int32 version) {
@@ -1188,6 +1204,7 @@ void FxInfoSmoke_c::Load(s_native fileId, int32 version) {
 
 void FxInfoSmoke_c::GetValue(float st, float pt, float dt, float len,
                              bool8 useConst, void *settings) {
+  RenderInfo_t *pRender = static_cast<RenderInfo_t *>(settings);
   float time;
   if (m_timeModeParticle)
     time = pt;
@@ -1197,14 +1214,14 @@ void FxInfoSmoke_c::GetValue(float st, float pt, float dt, float len,
   float values[FX_INFO_MAX_ATTRIBS];
   m_interpInfo.GetVal(values, time);
 
-  ((RenderInfo_t *)settings)->smokeType = (int8)values[0];
+  pRender->smokeType = (int8)values[0];
 
-  ((RenderInfo_t *)settings)->smokeRed = values[1];
-  ((RenderInfo_t *)settings)->smokeGreen = values[2];
-  ((RenderInfo_t *)settings)->smokeBlue = values[3];
-  ((RenderInfo_t *)settings)->smokeAlpha = values[4];
+  pRender->smokeRed = values[1];
+  pRender->smokeGreen = values[2];
+  pRender->smokeBlue = values[3];
+  pRender->smokeAlpha = values[4];
 
-  ((RenderInfo_t *)settings)->smokeBright = values[5];
-  ((RenderInfo_t *)settings)->smokeSize = values[6];
-  ((RenderInfo_t *)settings)->smokeTime = values[7];
+  pRender->smokeBright = values[5];
+  pRender->smokeSize = values[6];
+  pRender->smokeTime = values[7];
 }

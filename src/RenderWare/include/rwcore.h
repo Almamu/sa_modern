@@ -139,6 +139,17 @@
         (((RwUInt32)(_addressing) << 12) & rwTEXTUREADDRESSINGVMASK)),         \
    (_tex))
 
+/* #6075: the performance overlay's counts of the D3D9 driver's draws and the
+   triangles they drew (d3d9device.c's, PortRendererGetStats): every draw call
+   to the device adds to them. A primitive type from 4 (D3DPT_TRIANGLELIST) on
+   is triangles */
+extern unsigned long long _rwD3D9StatDraws, _rwD3D9StatTriangles;
+#define _rwD3D9CountDraw(_primitiveType, _numPrimitives)                       \
+  ((void)(_rwD3D9StatDraws++,                                                  \
+          _rwD3D9StatTriangles += (RwUInt32)(_primitiveType) >= 4              \
+                                      ? (unsigned long long)(_numPrimitives)   \
+                                      : 0ull))
+
 /* the D3D9 driver's device calls. Where d3d9.h came first they're inline, on
    the driver's caches of what the device has (d3d9device.c's _rwD3D9Last*Used);
    without it, its functions of the same names with a leading _ */
@@ -189,11 +200,12 @@
     }                                                                          \
   }                                                                            \
   MACRO_STOP
+/* perfwin1 (#6005): through the function, as without d3d9.h, which leaves out
+   the constants that are already set (d3d9device.c) */
 #define RwD3D9SetVertexShaderConstant(_registerAddress, _constantData,         \
                                       _constantCount)                          \
-  IDirect3DDevice9_SetVertexShaderConstantF(_RwD3DDevice, (_registerAddress),  \
-                                            (const float *)(_constantData),    \
-                                            (_constantCount))
+  _rwD3D9SetVertexShaderConstant(_registerAddress, _constantData,              \
+                                 _constantCount)
 #define RwD3D9SetPixelShaderConstant(_registerAddress, _constantData,          \
                                      _constantCount)                           \
   IDirect3DDevice9_SetPixelShaderConstantF(_RwD3DDevice, (_registerAddress),   \
@@ -204,6 +216,7 @@
                                    _numPrimitives)                             \
   MACRO_START {                                                                \
     _rwD3D9RenderStateFlushCache();                                            \
+    _rwD3D9CountDraw(_primitiveType, _numPrimitives);                          \
     IDirect3DDevice9_DrawIndexedPrimitive(                                     \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_baseVertexIndex),  \
         (_minIndex), (_numVertices), (_startIndex), (_numPrimitives));         \
@@ -212,6 +225,7 @@
 #define RwD3D9DrawPrimitive(_primitiveType, _startVertex, _numPrimitives)      \
   MACRO_START {                                                                \
     _rwD3D9RenderStateFlushCache();                                            \
+    _rwD3D9CountDraw(_primitiveType, _numPrimitives);                          \
     IDirect3DDevice9_DrawPrimitive(_RwD3DDevice,                               \
                                    (D3DPRIMITIVETYPE)(_primitiveType),         \
                                    (_startVertex), (_numPrimitives));          \
@@ -224,6 +238,7 @@
     RwD3D9SetStreamSource(0, NULL, 0, 0);                                      \
     RwD3D9SetIndices(NULL);                                                    \
     _rwD3D9RenderStateFlushCache();                                            \
+    _rwD3D9CountDraw(_primitiveType, _numPrimitives);                          \
     IDirect3DDevice9_DrawIndexedPrimitiveUP(                                   \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_minIndex),         \
         (_numVertices), (_numPrimitives), (_indexData), D3DFMT_INDEX16,        \
@@ -235,6 +250,7 @@
   MACRO_START {                                                                \
     RwD3D9SetStreamSource(0, NULL, 0, 0);                                      \
     _rwD3D9RenderStateFlushCache();                                            \
+    _rwD3D9CountDraw(_primitiveType, _numPrimitives);                          \
     IDirect3DDevice9_DrawPrimitiveUP(                                          \
         _RwD3DDevice, (D3DPRIMITIVETYPE)(_primitiveType), (_numPrimitives),    \
         (_vertexStreamZeroData), (_VertexStreamZeroStride));                   \
