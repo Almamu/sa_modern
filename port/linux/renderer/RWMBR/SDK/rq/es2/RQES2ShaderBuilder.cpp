@@ -88,6 +88,10 @@ static const float SHADOW_MAP_WIDTH = 160.0f; // MAP_HALF * 2, metres
 static const int SHADOW_RING_SIZE = 2048;     // RING_SIZE
 static const int SHADOW_RING_X = 5120;        // the rings' column
 static const int SHADOW_RING_Y[2] = {0, 2048};
+// the rings' filter lattice, in texels (ShadowMap.cpp's RING_STEP): ring 0's
+// every second texel, ring 1's every texel, so its 4x4 cubic B-spline is
+// about as wide in metres in both (2 m and 2.6 to 3.2 m across)
+static const int SHADOW_RING_STEP[2] = {2, 1};
 static const int SHADOW_NEAR_SIZE = 4096; // NEAR_SIZE
 static const int SHADOW_NEAR_X = 7168;
 static const float SHADOW_FAR_TEXEL = SHADOW_MAP_WIDTH / SHADOW_MAP_SIZE;
@@ -188,11 +192,17 @@ static void BuildShadowSoftPixel() {
 // with only the large casters (the buildings and their LODs). A ring's
 // coordinates come from the map's through its matrix (ShadowRing0 and 1),
 // since it's drawn every few frames with its own camera; a ring that's off
-// has a matrix of zeroes, which puts every point at its edge. Each is read with
-// one bilinear comparison (four reads) and takes over from the box (and ring 1
-// from ring 0) linearly over the last 15% of the one before it, so there's no
-// seam; ring 1 fades out over its own last 15%. sRest is what of the shadow
-// the box and the rings before have left
+// has a matrix of zeroes, which puts every point at its edge. Each takes over
+// from the box (and ring 1 from ring 0) linearly over the last 15% of the one
+// before it, so there's no seam; ring 1 fades out over its own last 15%. sRest
+// is what of the shadow the box and the rings before have left.
+// A ring is filtered far more softly than the box (the user's test of #6101:
+// one bilinear comparison showed the rings' texels as stair steps along the
+// far shadows' edges): 16 comparisons on a 4x4 lattice around the point,
+// weighed by a cubic B-spline, so an edge is one smooth falloff about two
+// lattice steps either side. The lattice is SHADOW_RING_STEP texels apart, so
+// the falloff is about as wide in metres in both rings; each comparison has a
+// slope bias for its distance from the point (BuildShadowSoftPixel's)
 static void BuildShadowRingPixel(int ring) {
   PXL("if (sRest > 0.0) {");
   PXL("highp vec3 r = (ShadowRing%d * vec4(Out_ShadowPos.xyz, 1.0)).xyz;",
@@ -202,21 +212,36 @@ static void BuildShadowRingPixel(int ring) {
   PXL("if (w > 0.0) {");
   // the depth bias and the slope bias for the ring's texel, in its depth's
   // units (ShadowRings: ring 0's in xy, ring 1's in zw)
-  PXL("highp float z = min(r.z - ShadowRings.%s - ShadowRings.%s * sSlopeM, "
-      "1.0);",
-      ring ? "z" : "x", ring ? "w" : "y");
-  PXL("highp vec2 t = r.xy * %d.0 + vec2(%d.0, %d.0);", SHADOW_RING_SIZE,
-      SHADOW_RING_X, SHADOW_RING_Y[ring]);
-  PXL("t -= 0.5;");
-  PXL("highp vec2 b = floor(t);");
-  PXL("highp vec2 f = t - b;");
-  PXL("highp vec4 q;");
-  static const char *const corner[4] = {"x", "y", "z", "w"};
-  for (int c = 0; c < 4; c++)
-    PXL("q.%s = step(z, " SHADOW_DEPTH_AT("b + vec2(%d.5, %d.5)") ");",
-        corner[c], c & 1, c >> 1);
-  PXL("highp vec2 row = mix(q.xz, q.yw, f.x);");
-  PXL("sDark += sRest * w * (1.0 - mix(row.x, row.y, f.y));");
+  PXL("highp float zs = ShadowRings.%s * sSlopeM;", ring ? "w" : "y");
+  PXL("highp float z = min(r.z - ShadowRings.%s - zs, 1.0);", ring ? "z" : "x");
+  // the lattice: node n is texel n * step (its centre), c the point in nodes,
+  // m the node at or below it and q the point's offset from m (0 to 1)
+  const int step = SHADOW_RING_STEP[ring];
+  PXL("highp vec2 c = (r.xy * %d.0 - 0.5) / %d.0;", SHADOW_RING_SIZE, step);
+  PXL("highp vec2 m = floor(c);");
+  PXL("highp vec2 q = c - m;");
+  PXL("highp vec2 o = vec2(%d.5, %d.5);", SHADOW_RING_X, SHADOW_RING_Y[ring]);
+  // the cubic B-spline's weights of nodes m - 1 to m + 2 along each axis
+  PXL("highp vec2 q2 = q * q;");
+  PXL("highp vec2 q3 = q2 * q;");
+  PXL("highp vec2 a0 = (1.0 - 3.0 * q + 3.0 * q2 - q3) / 6.0;");
+  PXL("highp vec2 a1 = (4.0 - 6.0 * q2 + 3.0 * q3) / 6.0;");
+  PXL("highp vec2 a2 = (1.0 + 3.0 * q + 3.0 * q2 - 3.0 * q3) / 6.0;");
+  PXL("highp vec2 a3 = q3 / 6.0;");
+  PXL("highp vec4 wx = vec4(a0.x, a1.x, a2.x, a3.x);");
+  PXL("highp vec4 wy = vec4(a0.y, a1.y, a2.y, a3.y);");
+  PXL("highp float lit = 0.0;");
+  static const char *const axis[4] = {"x", "y", "z", "w"};
+  for (int j = 0; j < 4; j++)
+    for (int i = 0; i < 4; i++) {
+      PXL("{");
+      PXL("highp vec2 n = m + vec2(%d.0, %d.0);", i - 1, j - 1);
+      PXL("highp float d = " SHADOW_DEPTH_AT("n * %d.0 + o") ";", step);
+      PXL("lit += wx.%s * wy.%s * step(z - zs * length(n - c), d);", axis[i],
+          axis[j]);
+      PXL("}");
+    }
+  PXL("sDark += sRest * w * (1.0 - lit);");
   PXL("}");
   PXL("sRest *= 1.0 - w;");
   PXL("}");
