@@ -19,10 +19,10 @@ void CAnimBlendClumpData::SetNumberOfBones(int32 num) {
   if (m_pFrameDataArray)
     CMemoryMgr::FreeAlign(m_pFrameDataArray);
 
-  m_pFrameDataArray = (AnimBlendFrameData *)CMemoryMgr::MallocAlign(
+  m_pFrameDataArray = static_cast<AnimBlendFrameData *>(CMemoryMgr::MallocAlign(
       (((num * sizeof(AnimBlendFrameData) - 1) / ANIM_BLEND_ALIGNMENT) + 1) *
           ANIM_BLEND_ALIGNMENT,
-      ANIM_BLEND_ALIGNMENT, 0);
+      ANIM_BLEND_ALIGNMENT, 0));
   m_numBones = num;
 }
 

@@ -6,6 +6,7 @@
 class CAnimBlendAssocGroup;
 class CDirectory;
 class CEntity;
+class CCutsceneObject;
 class CObject;
 struct CutscenePEffect;
 struct CutsceneRemove;
@@ -140,7 +141,7 @@ private:
   static CutscenePEffect ms_pParticleEffects[MAX_CUTSCENE_PARTICLE_EFFECTS];
   static int32 ms_iNumParticleEffects;
   static int32 ms_numCutsceneObjs;
-  static CObject *ms_pCutsceneObjects[MAX_CUTSCENE_OBJECTS];
+  static CCutsceneObject *ms_pCutsceneObjects[MAX_CUTSCENE_OBJECTS];
   static CVector ms_cutsceneOffset;
   static CDirectory *ms_pCutsceneDir;
   static char ms_aUncompressedCutsceneAnims[MAX_UNCOMPRESSED_CUTSCENE_ANIMS]
@@ -172,7 +173,7 @@ public:
   // (CutsceneMgr.h:88) is left out: no file defines it and PC has no copy (it
   // pays for CLightFxs in specialfx.h, its home, cs2)
   static bool WasCutsceneSkipped() { return ms_wasCutsceneSkipped; }
-  static CObject *CreateCutsceneObject(int32 id);
+  static CCutsceneObject *CreateCutsceneObject(int32 id);
   static CObject *AddCutsceneHead(CObject *pPed, int32 headId);
   static void SetCutsceneAnim(const char *pName, CObject *pObject);
   static void SetCutsceneAnimToLoop(const char *pName);
@@ -193,13 +194,15 @@ public:
   static void FinishCutscene();
   static uint32 GetCutsceneTimeInMilleseconds();
   static bool HasCutsceneFinished();
-  static CObject *GetCutsceneObject(int32 i) { return ms_pCutsceneObjects[i]; }
+  static CCutsceneObject *GetCutsceneObject(int32 i) {
+    return ms_pCutsceneObjects[i];
+  }
   static bool UsesLodMultiplier() { return ms_useLodMultiplier; }
-  static void AttachObjectToBone(CObject *pObject, CObject *pParent,
-                                 int32 boneId);
-  static void AttachObjectToFrame(CObject *pObject, CEntity *pParent,
+  static void AttachObjectToBone(CCutsceneObject *pObject,
+                                 CCutsceneObject *pParent, int32 boneId);
+  static void AttachObjectToFrame(CCutsceneObject *pObject, CEntity *pParent,
                                   const char *pName);
-  static void AttachObjectToParent(CObject *pObject, CEntity *pParent);
+  static void AttachObjectToParent(CCutsceneObject *pObject, CEntity *pParent);
   static void LoadAnimationUncompressed(const char *pAnimName);
   static bool IsCutsceneSkipButtonBeingPressed();
   static void HideRequestedObjects();
