@@ -2,6 +2,8 @@
 // SHGetFolderPathA, for the user folder when the registry's documents folder
 // can't be used (InitUserDirectories)
 #include <shlobj.h>
+// K32GetProcessMemoryInfo, kernel32's, for psGetMemoryInfo (#6066)
+#include <psapi.h>
 
 #include "../../RenderWare/driver/common/portcpu.h"
 #include <ddraw.h>
@@ -988,6 +990,26 @@ RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
 
 RwBool psNativeTextureSupport() { return RwD3D9DeviceSupportsDXTTexture(); }
+
+// Ours (#6066, skeleton/platform.h): the machine's memory, and on the x86 exe
+// its address space (large-address-aware: up to 4 GB on a 64-bit Windows)
+RwBool psGetMemoryInfo(PsMemoryInfo *info) {
+  MEMORYSTATUSEX status;
+  memset(info, 0, sizeof(*info));
+  status.dwLength = sizeof(status);
+  if (!GlobalMemoryStatusEx(&status))
+    return FALSE;
+  info->totalPhysical = (RwInt64)status.ullTotalPhys;
+  info->availablePhysical = (RwInt64)status.ullAvailPhys;
+  if (sizeof(void *) == 4) {
+    info->totalAddress = (RwInt64)status.ullTotalVirtual;
+    info->availableAddress = (RwInt64)status.ullAvailVirtual;
+  }
+  PROCESS_MEMORY_COUNTERS counters;
+  if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
+    info->processResident = (RwInt64)counters.WorkingSetSize;
+  return TRUE;
+}
 
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);

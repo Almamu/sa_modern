@@ -41,6 +41,7 @@
 // `(pHandling->fSteeringLock * PI / 180.0f)`)
 
 // gpWaterRaster, the water's raster (Android gets it from gpWaterTex)
+#include "../RwStuff/RenderState.h"
 #include "WaterLevel.h"
 
 // Beyond this distance from the player an abandoned or wrecked boat stops dead
@@ -73,14 +74,14 @@ static RxObjSpace3DVertex KeepWaterOutVertices[KEEP_WATER_OUT_NUM_VERTICES];
 
 RwObject *GetBoatAtomicObjectCB(RwObject *pObject, void *data) {
   if (RpAtomicGetFlags(pObject) & rpATOMICRENDER)
-    *(RpAtomic **)data = (RpAtomic *)pObject;
+    *static_cast<RpAtomic **>(data) = reinterpret_cast<RpAtomic *>(pObject);
 
   return pObject;
 }
 
 CBoat::CBoat(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
   int32 nHandlingIndex = pModelInfo->GetHandlingId();
 
   m_baseVehicleType = m_vehicleType = VEHICLE_TYPE_BOAT;
@@ -269,7 +270,8 @@ void CBoat::PreRender() {
       SetComponentRotation(m_aBoatNodes[BOAT_MOVING], ROT_AXIS_Z, m_fScan,
                            true);
       if (CCheat::IsCheatActive(CCheat::ONLYRENDERWHEELS_CHEAT))
-        RpAtomicRender((RpAtomic *)GetFirstObject(m_aBoatNodes[BOAT_MOVING]));
+        RpAtomicRender(reinterpret_cast<RpAtomic *>(
+            GetFirstObject(m_aBoatNodes[BOAT_MOVING])));
     }
     m_fScan += CTimer::GetTimeStep() * 0.02f;
   }
@@ -332,7 +334,7 @@ void CBoat::SetupModelNodes() {
 
   for (int32 i = 0; i < MAX_BOAT_NODES; i++)
     m_aBoatNodes[i] = nullptr;
-  CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aBoatNodes);
+  CClumpModelInfo::FillFrameArray(GetRwClump(), m_aBoatNodes);
 }
 
 void CBoat::GetComponentWorldPosition(int32 component, CVector &posn) {
@@ -695,11 +697,11 @@ void CBoat::Render() {
   RwIm3DVertexSetV(&KeepWaterOutVertices[3], 1.0f);
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, gpWaterRaster);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   if (!CCheat::IsCheatActive(CCheat::ONLYRENDERWHEELS_CHEAT)) {
     RwMatrix TempMat;
@@ -743,9 +745,9 @@ void CBoat::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 static const float BOAT_STEER_SMOOTH_RATE = 0.2f;
@@ -838,7 +840,7 @@ void CBoat::DebugCode() {
   if (FindPlayerVehicle() == this && !CPad::GetPad(nPadNum)->GetStart() &&
       CPad::GetPad(0)->DPadLeftJustDown()) {
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
     uint16 nHandlingIndex = pModelInfo->GetHandlingId();
     pHandling = mod_HandlingManager.GetPointer(nHandlingIndex);
     SetupModelNodes();
@@ -890,7 +892,7 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   m_nPhysicalFlags.bRenderScorched = true;
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   m_nHealth = 0.0f;
   DelayedExplosion = 0;
@@ -937,7 +939,8 @@ void CBoat::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
 
     CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, nullptr);
 
-    pComponent->AttachToRwObject((RwObject *)pCurrentAtomic, true);
+    pComponent->AttachToRwObject(reinterpret_cast<RwObject *>(pCurrentAtomic),
+                                 true);
     pComponent->m_nFlags.bDontStream = true;
 
     pComponent->SetMass(10.0f);
@@ -1109,7 +1112,7 @@ void CBoat::FillBoatList() {
     pVehicle = VehPool.GetSlot(i);
 
     if (pVehicle && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT &&
-        ((CBoat *)pVehicle)->m_nNumWakeCoords > 0) {
+        AsBoat(pVehicle)->m_nNumWakeCoords > 0) {
       fBoatOffsetX = pVehicle->GetPosition().x - fCamX;
       fBoatOffsetY = pVehicle->GetPosition().y - fCamY;
       fBoatCamDotProd =
@@ -1118,7 +1121,7 @@ void CBoat::FillBoatList() {
           !((fBoatCamDistSqr = fBoatOffsetX * fBoatOffsetX +
                                fBoatOffsetY * fBoatOffsetY) > 6400.0f)) {
         if (nBoats < MAX_WAKE_GENERATING_BOATS) {
-          apFrameWakeGeneratingBoats[nBoats] = (CBoat *)pVehicle;
+          apFrameWakeGeneratingBoats[nBoats] = AsBoat(pVehicle);
           nBoats++;
         } else {
           int16 nClosestBoat = -1;
@@ -1141,7 +1144,8 @@ void CBoat::FillBoatList() {
 
           if (nClosestBoat != -1 && (fBoatCamDistSqr < fClosestBoatDistSqr ||
                                      pVehicle->GetStatus() == STATUS_PLAYER))
-            apFrameWakeGeneratingBoats[nClosestBoat] = (CBoat *)pVehicle;
+            apFrameWakeGeneratingBoats[nClosestBoat] =
+                static_cast<CBoat *>(pVehicle);
         }
       }
     }

@@ -2377,6 +2377,9 @@
     <ClInclude Include="..\..\src\Game\RwStuff\PipelinePlugin.h">
       <Filter>src\Game\RwStuff</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\RwStuff\RenderState.h">
+      <Filter>src\Game\RwStuff</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\RwStuff\RwCam.h">
       <Filter>src\Game\RwStuff</Filter>
     </ClInclude>

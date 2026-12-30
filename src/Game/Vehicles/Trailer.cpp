@@ -74,7 +74,7 @@ float RELINK_TRAILER_DIFF_LIMIT_Z = 1.0f;
 // edi` and `mov ecx, 4` where the original has them (38 bytes without).
 void CTrailer::SetupSuspensionLines() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   CColModel &colModel = GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
 
@@ -85,8 +85,8 @@ void CTrailer::SetupSuspensionLines() {
 
   if (pColData->m_pLineArray == nullptr) {
     pColData->m_nNoOfLines = NUM_TRAILER_LINES;
-    pColData->m_pLineArray =
-        (CColLine *)CMemoryMgr::Malloc(NUM_TRAILER_LINES * sizeof(CColLine), 0);
+    pColData->m_pLineArray = static_cast<CColLine *>(
+        CMemoryMgr::Malloc(NUM_TRAILER_LINES * sizeof(CColLine), 0));
   }
 
   CVector posn;
@@ -418,7 +418,7 @@ void CTrailer::ResetSuspension() {
 bool CTrailer::GetTowHitchPos(CVector &vecResult, bool bGenericPosOk,
                               CVehicle *pVeh) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
 
   vecResult = pModelInfo->GetPosnOnVehicle(VEHICLE_HOOKUP_POSN);
 
@@ -485,10 +485,10 @@ bool CTrailer::SetTowLink(CVehicle *pTractor, bool bWarpPosition) {
     SetStatus(STATUS_TRAILER);
 
     m_pTowingVehicle = pTractor;
-    REGREF(m_pTowingVehicle, (CEntity **)&m_pTowingVehicle);
+    REGREF(m_pTowingVehicle, &m_pTowingVehicle);
 
     pTractor->m_pVehicleBeingTowed = this;
-    RegisterReference((CEntity **)&pTractor->m_pVehicleBeingTowed);
+    RegisterReference(&pTractor->m_pVehicleBeingTowed);
 
     RemoveFromMovingList();
     pTractor->RemoveFromMovingList();
@@ -542,11 +542,11 @@ bool CTrailer::BreakTowLink() {
   if (m_pTowingVehicle) {
     if (m_pTowingVehicle->m_pVehicleBeingTowed) {
       m_pTowingVehicle->m_pVehicleBeingTowed->CleanUpOldReference(
-          (CEntity **)&m_pTowingVehicle->m_pVehicleBeingTowed);
+          &m_pTowingVehicle->m_pVehicleBeingTowed);
       m_pTowingVehicle->m_pVehicleBeingTowed = nullptr;
     }
 
-    m_pTowingVehicle->CleanUpOldReference((CEntity **)&m_pTowingVehicle);
+    m_pTowingVehicle->CleanUpOldReference(&m_pTowingVehicle);
     m_pTowingVehicle = nullptr;
   }
 
@@ -588,7 +588,7 @@ void CTrailer::ScanForTowLink() {
   CVehicle *pVehicle;
   CVector vecDiff;
   for (i = 0; i < nNum; i++) {
-    pVehicle = (CVehicle *)ppResults[i];
+    pVehicle = static_cast<CVehicle *>(ppResults[i]);
 
     if (pVehicle != this && pVehicle->GetTowBarPos(vecTowBarPos, false, this)) {
       CVector vecDiff = vecTowHitchPos - vecTowBarPos;
@@ -671,8 +671,8 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity,
           m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
 
           if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject()) {
-            m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-            REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
+            m_aGroundPhysicalPtrs[i] = AsPhysical(pEntity);
+            REGREF(pEntity, &m_aGroundPhysicalPtrs[i]);
 
             m_aGroundOffsets[i] =
                 m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
@@ -707,13 +707,13 @@ int32 CTrailer::ProcessEntityCollision(CEntity *pEntity,
       AddCollisionRecord(pEntity);
 
       if (!pEntity->GetIsTypeBuilding()) {
-        ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        AsPhysical(pEntity)->AddCollisionRecord(this);
       }
 
       if (nNoOfCollisions > 0) {
         if (pEntity->GetIsTypeBuilding() ||
             (pEntity->GetIsTypeObject() &&
-             ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
+             AsPhysical(pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
           SetHasHitWall(true);
         }
       }

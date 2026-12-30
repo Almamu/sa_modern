@@ -120,7 +120,7 @@ bool cBuoyancy::ProcessBuoyancy(CPhysical *pPhysical, float fBouyConst,
 
 void cBuoyancy::PreCalcSetup(CPhysical *pPhysical, float fBouyConst) {
   if (pPhysical->GetIsTypeVehicle()) {
-    CVehicle *pTargetVehicle = (CVehicle *)pPhysical;
+    CVehicle *pTargetVehicle = AsVehicle(pPhysical);
 
     if (pTargetVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
       bIsBoat = true;
@@ -188,7 +188,7 @@ void cBuoyancy::PreCalcSetup(CPhysical *pPhysical, float fBouyConst) {
     MinLimits.x *= 0.3f;
     MinLimits.z -= 0.1f;
   } else if (pPhysical->GetIsTypeVehicle() &&
-             ((CVehicle *)pPhysical)->GetVehicleType() == VEHICLE_TYPE_HELI) {
+             AsVehicle(pPhysical)->GetVehicleType() == VEHICLE_TYPE_HELI) {
     MinLimits.y = -MaxLimits.y;
     MaxLimits.z = MinLimits.z * -1.1f;
     MinLimits.z *= 0.85f;
@@ -571,7 +571,7 @@ void cBuoyancy::AddSplashParticles(CPhysical *pPhysical, CVector pos1,
     }
 
     if (pPhysical->GetIsTypePed()) {
-      CPed *pPed = (CPed *)pPhysical;
+      CPed *pPed = AsPed(pPhysical);
 
       CVector forward = pPhysical->GetMatrix().GetForward();
       float angle =

@@ -40,6 +40,10 @@ int CdStreamSync(int cid);
 // read's error: CdStreamGetStatus still reports it. Real name unknown: there's
 // no such function in PC or Android
 int CdStreamWait(int cid, unsigned int microseconds);
+// Not PC's (#6066): how many times the main thread waited in CdStreamSync and
+// CdStreamWait since the start, and for how long in all, in nanoseconds (the
+// performance overlay's, through CStreaming::GetStats). Real name unknown
+void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds);
 #if defined(PLATFORM_LINUX)
 // The ports' (#5705, improvement 9): a hint that the `size` sectors at `posn`
 // (an image's handle in the top 8 bits, as CdStreamRead's) will be read soon.

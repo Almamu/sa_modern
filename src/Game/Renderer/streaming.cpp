@@ -120,42 +120,6 @@ CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
 // #5778: when each vehicle model was last asked for, on the game clock, 0 for
 // never (WasVehicleJustRequested)
 static uint32 VehicleRequestedAt[RESOURCE_ID_TXD];
-// the streaming memory budget's (#6066, "The streaming memory budget", below)
-static int32 gMemoryChoice;  // 0: auto; else the megabytes chosen
-static int32 gVehicleChoice; // 0: from the budget; else the count chosen
-// what the budget is going to: ms_memoryAvailable is it, or above it while it
-// steps down
-static Int64 gMemoryTarget;
-// while MakeSpaceFor or UpdateMemoryBudget lets files go to keep within the
-// budget: RemoveModel notes when (gLetGoAt) and counts them
-static bool gBudgetEviction;
-// when the budget let each file go, on the game clock; 0 for not since it was
-// last asked for
-static uint32 gLetGoAt[NUM_RESOURCE_IDS];
-// this second's files let go for the budget, files asked for again within
-// STREAMING_BUDGET_THRASH_MS of that, and MakeSpaceFor's calls that found
-// nothing to let go
-static uint32 gBudgetLetGo, gBudgetThrash, gBudgetOvers;
-// $GTASA_STREAMING_TRACE: a line a second of the budget and those counts
-static bool gBudgetTrace;
-// the main thread's waits for a read (CdStreamSync, CdStreamWait), for
-// GetStats
-static uint64 gStreamWaits, gStreamWaitNs;
-static uint64 gBudgetLetGoTotal, gBudgetThrashTotal;
-
-static void CountStreamWait(uint32 startCycles) {
-  uint32 cycles = CTimer::GetCurrentTimeInCycles() - startCycles;
-  gStreamWaits++;
-  gStreamWaitNs += (uint64)cycles * 1000000 / CTimer::GetCyclesPerMillisecond();
-}
-
-// CdStreamSync, counted (GetStats)
-static void SyncChannel(int32 ch) {
-  uint32 start = CTimer::GetCurrentTimeInCycles();
-  CdStreamSync(ch);
-  CountStreamWait(start);
-}
-
 Int32 CStreaming::ms_currentZoneType;
 Int32 CStreaming::ms_pedsLoaded[MAX_PEDS_LOADED];
 Int32 CStreaming::ms_NextPedToLoadFromGroup[POPCYCLE_TYPEGROUPS];
@@ -780,7 +744,7 @@ int32 CStreaming::GetDiscInDrive() {
   int32 status = CdStreamGetStatus(0);
 
   if (ms_channel[0].status == STATUS_LOADING) {
-    SyncChannel(0);
+    CdStreamSync(0);
     ProcessLoadingChannel(0);
   }
 
@@ -1083,11 +1047,10 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
         ms_numPriorityRequests++;
       // #6066: asked for again soon after the budget let it go: the budget's
       // Auto was short (UpdateMemoryBudget)
-      if (gLetGoAt[index] != 0) {
-        if (CTimer::GetTimeSince(gLetGoAt[index]) >= 0 &&
-            CTimer::GetTimeSince(gLetGoAt[index]) < STREAMING_BUDGET_THRASH_MS)
-          gBudgetThrash++, gBudgetThrashTotal++;
-        gLetGoAt[index] = 0;
+      if (ms_aInfoForModel[index].GetLetGoAt() != 0) {
+        CStreamingBudget::NoteAskedAgain(
+            CTimer::GetTimeSince(ms_aInfoForModel[index].GetLetGoAt()));
+        ms_aInfoForModel[index].SetLetGoAt(0);
       }
     }
     ms_aInfoForModel[index].ClearFlags();
@@ -1101,12 +1064,11 @@ void CStreaming::RemoveModel(int32 index) {
     return;
 
   // #6066: a file the budget lets go (MakeSpaceFor, UpdateMemoryBudget)
-  if (gBudgetEviction &&
+  if (CStreamingBudget::ms_bLettingGo &&
       ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
-    gLetGoAt[index] =
-        CTimer::GetTimeInMilliseconds() ? CTimer::GetTimeInMilliseconds() : 1;
-    gBudgetLetGo++;
-    gBudgetLetGoTotal++;
+    ms_aInfoForModel[index].SetLetGoAt(
+        CTimer::GetTimeInMilliseconds() ? CTimer::GetTimeInMilliseconds() : 1);
+    CStreamingBudget::NoteLetGo();
   }
 
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
@@ -1991,8 +1953,8 @@ void CStreaming::FitStreamingBuffer(const char *pImageName) {
 // (STREAMING_BUDGET_THRASH_STARVED files read again within 5 s of the budget
 // letting them go, or nothing left to let go while over it), up to 4 GB on
 // the 64-bit builds and 1 GB on the 32-bit ones, never into the memory the OS
-// keeps (StreamingBudgetHeadroom) nor a 32-bit build's last 768 MB of address
-// space; and it gives memory back when the machine runs short;
+// keeps (CStreamingBudget::GetHeadroom) nor a 32-bit build's last 768 MB of
+// address space; and it gives memory back when the machine runs short;
 // - a number of megabytes (the menu's 512, 1024, 2048 and 4096, or any from
 // 50): a fixed budget, at most 512 on the 32-bit builds.
 // A smaller budget (the machine short of memory, or a smaller choice) is
@@ -2004,26 +1966,23 @@ void CStreaming::FitStreamingBuffer(const char *pImageName) {
 // the budget (ChooseVehicleModelLimit)
 #define STREAMING_BUDGET_TRIM_BYTES (16 * 1024 * 1024)
 
-static bool IsWideBuild() { return sizeof(void *) == 8; }
-
 // every file the images hold, as ms_memoryUsed would count them all loaded
-static Int64 StreamingDataSize() {
+Int64 CStreaming::GetImagesSize() {
   Int64 bytes = 0;
   for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
-    bytes += (Int64)CStreaming::ms_aInfoForModel[i].GetCdSize() *
-             CDSTREAM_SECTOR_SIZE;
+    bytes += (Int64)ms_aInfoForModel[i].GetCdSize() * CDSTREAM_SECTOR_SIZE;
   return bytes;
 }
 
 void CStreaming::SetMemoryBudget(Int64 budget, const char *pWhy) {
-  if (budget == gMemoryTarget)
+  if (budget == CStreamingBudget::ms_nTarget)
     return;
-  gMemoryTarget = budget;
+  CStreamingBudget::ms_nTarget = budget;
   // more is at once; less is stepped down to (UpdateMemoryBudget)
   if (budget > ms_memoryAvailable)
     ms_memoryAvailable = budget;
-  if (gVehicleChoice == 0)
-    desiredNumVehiclesLoaded = StreamingBudgetVehicleModels(budget);
+  if (CStreamingBudget::ms_nVehicleChoice == 0)
+    desiredNumVehiclesLoaded = CStreamingBudget::GetVehicleModels(budget);
   PortLogInfo("streaming: memory budget %lld MB (%s; %lld MB in use, %d "
               "vehicle models)\n",
               (long long)(budget / STREAMING_BUDGET_MB), pWhy,
@@ -2031,18 +1990,18 @@ void CStreaming::SetMemoryBudget(Int64 budget, const char *pWhy) {
               (int)desiredNumVehiclesLoaded);
 }
 
-// sa.ini's StreamingMemory into gMemoryChoice, once: at Init2, or before it
-// for the menu's row (the main menu comes before the first load)
-static bool gMemoryChoiceRead;
-
-static void ReadMemoryChoice() {
+// sa.ini's StreamingMemory into CStreamingBudget::ms_nMemoryChoice, once: at
+// Init2, or before it for the menu's row (the main menu comes before the first
+// load)
+void CStreaming::ReadMemoryChoice() {
   char value[16];
-  bool valid = true;
-  bool wide = IsWideBuild();
-  gMemoryChoiceRead = true;
-  gMemoryChoice = 0;
+  bool8 valid = true;
+  bool8 wide = CStreamingBudget::IsWide();
+  CStreamingBudget::ms_bMemoryChoiceRead = true;
+  CStreamingBudget::ms_nMemoryChoice = 0;
   if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
-    gMemoryChoice = StreamingBudgetParseChoice(value, wide, &valid);
+    CStreamingBudget::ms_nMemoryChoice =
+        CStreamingBudget::ParseChoice(value, wide, &valid);
     if (!valid)
       PortLogWarn("sa.ini: [Game] StreamingMemory=%s isn't auto or a number "
                   "of megabytes from %d to %d; auto is used\n",
@@ -2053,27 +2012,27 @@ static void ReadMemoryChoice() {
 }
 
 void CStreaming::ChooseMemoryBudget() {
-  bool wide = IsWideBuild();
+  bool8 wide = CStreamingBudget::IsWide();
   // ReadIniFile, which runs first, put stream.ini's memory line here
   Int64 streamIni = ms_memoryAvailable;
 
-  if (!gMemoryChoiceRead)
+  if (!CStreamingBudget::ms_bMemoryChoiceRead)
     ReadMemoryChoice();
-  gBudgetTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
+  CStreamingBudget::ms_bTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
 
   Int64 budget;
   Int64 most;
-  CSystemMemory memory;
-  StreamingBudgetQueryMemory(&memory);
-  if (gMemoryChoice != 0) {
-    budget = (Int64)gMemoryChoice * STREAMING_BUDGET_MB;
+  PsMemoryInfo memory;
+  psGetMemoryInfo(&memory);
+  if (CStreamingBudget::ms_nMemoryChoice != 0) {
+    budget = (Int64)CStreamingBudget::ms_nMemoryChoice * STREAMING_BUDGET_MB;
     most = (Int64)(wide ? STREAMING_BUDGET_FIXED_MOST_64
                         : STREAMING_BUDGET_FIXED_MOST_32) *
            STREAMING_BUDGET_MB;
   } else {
-    Int64 data = StreamingDataSize();
-    budget = StreamingBudgetStart(memory, data, wide);
-    most = StreamingBudgetMost(memory, 0, data, wide);
+    Int64 data = GetImagesSize();
+    budget = CStreamingBudget::GetStart(memory, data, wide);
+    most = CStreamingBudget::GetMost(memory, 0, data, wide);
     PortLogInfo("streaming: the images hold %lld MB; the machine has %lld MB "
                 "of memory, %lld MB free%s\n",
                 (long long)(data / STREAMING_BUDGET_MB),
@@ -2084,47 +2043,53 @@ void CStreaming::ChooseMemoryBudget() {
   if (streamIni > budget)
     budget = streamIni < most ? streamIni : most;
 
-  gMemoryTarget = 0;
+  CStreamingBudget::ms_nTarget = 0;
   ms_memoryAvailable = budget;
-  SetMemoryBudget(budget, gMemoryChoice != 0 ? "chosen in sa.ini" : "auto");
+  SetMemoryBudget(budget, CStreamingBudget::ms_nMemoryChoice != 0
+                              ? "chosen in sa.ini"
+                              : "auto");
 }
 
 // once a frame, from Update: the budget stepped down towards a smaller one,
-// and once a second Auto's step (StreamingBudgetStep)
+// and once a second Auto's step (CStreamingBudget::Step)
 void CStreaming::UpdateMemoryBudget() {
-  if (ms_memoryAvailable > gMemoryTarget) {
+  if (ms_memoryAvailable > CStreamingBudget::ms_nTarget) {
     Int64 step = ms_memoryUsed - STREAMING_BUDGET_TRIM_BYTES;
-    ms_memoryAvailable = step > gMemoryTarget ? step : gMemoryTarget;
-    gBudgetEviction = true;
+    ms_memoryAvailable = step > CStreamingBudget::ms_nTarget
+                             ? step
+                             : CStreamingBudget::ms_nTarget;
+    CStreamingBudget::ms_bLettingGo = true;
     while (ms_memoryUsed > ms_memoryAvailable &&
            RemoveLeastUsedModel(STRFLAG_LOADSCENE))
       ;
-    gBudgetEviction = false;
+    CStreamingBudget::ms_bLettingGo = false;
   }
 
   if (!CTimer::IsNewStep(1000))
     return;
 
-  if (gMemoryChoice == 0) {
-    CSystemMemory memory;
-    StreamingBudgetQueryMemory(&memory);
-    Int64 budget = StreamingBudgetStep(gMemoryTarget, memory, ms_memoryUsed,
-                                       StreamingDataSize(), IsWideBuild(),
-                                       gBudgetThrash, gBudgetOvers);
-    if (budget != gMemoryTarget)
-      SetMemoryBudget(budget, budget > gMemoryTarget
+  if (CStreamingBudget::ms_nMemoryChoice == 0) {
+    PsMemoryInfo memory;
+    psGetMemoryInfo(&memory);
+    Int64 budget = CStreamingBudget::Step(
+        CStreamingBudget::ms_nTarget, memory, ms_memoryUsed, GetImagesSize(),
+        CStreamingBudget::IsWide(), CStreamingBudget::ms_nThrash,
+        CStreamingBudget::ms_nOvers);
+    if (budget != CStreamingBudget::ms_nTarget)
+      SetMemoryBudget(budget, budget > CStreamingBudget::ms_nTarget
                                   ? "auto: the streaming was short of it"
                                   : "auto: the machine is short of memory");
   }
-  if (gBudgetTrace)
+  if (CStreamingBudget::ms_bTrace)
     PortLogInfo("streaming: budget %lld MB, %lld MB in use, %u let go, %u "
                 "asked for again within %d s, %u with nothing to let go, %d "
                 "requested\n",
                 (long long)(ms_memoryAvailable / STREAMING_BUDGET_MB),
-                (long long)(ms_memoryUsed / STREAMING_BUDGET_MB), gBudgetLetGo,
-                gBudgetThrash, STREAMING_BUDGET_THRASH_MS / 1000, gBudgetOvers,
+                (long long)(ms_memoryUsed / STREAMING_BUDGET_MB),
+                CStreamingBudget::ms_nLetGo, CStreamingBudget::ms_nThrash,
+                STREAMING_BUDGET_THRASH_MS / 1000, CStreamingBudget::ms_nOvers,
                 (int)ms_numModelsRequested);
-  gBudgetLetGo = gBudgetThrash = gBudgetOvers = 0;
+  CStreamingBudget::StartSecond();
 }
 
 void CStreaming::GetStats(CStreamingStats *pStats) {
@@ -2134,34 +2099,33 @@ void CStreaming::GetStats(CStreamingStats *pStats) {
       for (int32 i = 0; i < NUM_STREAMING_CHANNEL_MODELS; i++)
         if (ms_channel[ch].currentLoading[i] != -1)
           inChannels++;
-  pStats->budgetBytes = ms_memoryAvailable;
-  pStats->autoBudget = gMemoryChoice == 0;
-  pStats->usedBytes = ms_memoryUsed;
-  pStats->requestsInFlight = ms_numModelsRequested + inChannels;
-  pStats->bigModelLoading = ms_bLoadingBigModel;
-  pStats->evictionsTotal = gBudgetLetGoTotal;
-  pStats->thrashTotal = gBudgetThrashTotal;
-  pStats->waitsTotal = gStreamWaits;
-  pStats->waitNsTotal = gStreamWaitNs;
+  pStats->m_nBudgetBytes = ms_memoryAvailable;
+  pStats->m_bAutoBudget = CStreamingBudget::ms_nMemoryChoice == 0;
+  pStats->m_nUsedBytes = ms_memoryUsed;
+  pStats->m_nRequestsInFlight = ms_numModelsRequested + inChannels;
+  pStats->m_bBigModelLoading = ms_bLoadingBigModel;
+  pStats->m_nEvictionsTotal = CStreamingBudget::ms_nLetGoTotal;
+  pStats->m_nThrashTotal = CStreamingBudget::ms_nThrashTotal;
+  CdStreamGetWaits(&pStats->m_nWaitsTotal, &pStats->m_nWaitNsTotal);
 }
 
 int32 CStreaming::GetMemoryChoice() {
-  if (!gMemoryChoiceRead)
+  if (!CStreamingBudget::ms_bMemoryChoiceRead)
     ReadMemoryChoice();
-  return gMemoryChoice;
+  return CStreamingBudget::ms_nMemoryChoice;
 }
 
 void CStreaming::SetMemoryChoice(int32 megabytes) {
   char value[16];
-  bool wide = IsWideBuild();
+  bool8 wide = CStreamingBudget::IsWide();
   int32 most =
       wide ? STREAMING_BUDGET_FIXED_MOST_64 : STREAMING_BUDGET_FIXED_MOST_32;
   if (megabytes != 0 && megabytes < STREAMING_BUDGET_FIXED_LEAST)
     megabytes = STREAMING_BUDGET_FIXED_LEAST;
   if (megabytes > most)
     megabytes = most;
-  gMemoryChoice = megabytes;
-  gMemoryChoiceRead = true;
+  CStreamingBudget::ms_nMemoryChoice = megabytes;
+  CStreamingBudget::ms_bMemoryChoiceRead = true;
   if (megabytes == 0)
     strcpy(value, "auto");
   else
@@ -2178,11 +2142,11 @@ void CStreaming::SetMemoryChoice(int32 megabytes) {
   }
   // Auto from where it would start, never under what's loaded (it adapts from
   // there)
-  CSystemMemory memory;
-  StreamingBudgetQueryMemory(&memory);
-  Int64 data = StreamingDataSize();
-  Int64 budget = StreamingBudgetStart(memory, data, wide);
-  Int64 fits = StreamingBudgetMost(memory, ms_memoryUsed, data, wide);
+  PsMemoryInfo memory;
+  psGetMemoryInfo(&memory);
+  Int64 data = GetImagesSize();
+  Int64 budget = CStreamingBudget::GetStart(memory, data, wide);
+  Int64 fits = CStreamingBudget::GetMost(memory, ms_memoryUsed, data, wide);
   if (budget < ms_memoryUsed)
     budget = ms_memoryUsed < fits ? ms_memoryUsed : fits;
   SetMemoryBudget(budget, "auto, chosen in the menu");
@@ -2205,25 +2169,27 @@ void CStreaming::SetMemoryChoice(int32 megabytes) {
 // few frames, and parked cars and boats came and went. #5778 made it 100 (about
 // 22 MB of 1.0's IMG data; all 212 vehicle models are 45 MB). Now `auto` (the
 // default) ties it to the memory budget, one model per 5 MB of it
-// (StreamingBudgetVehicleModels: 102 at 512 MB, every model from 1060 MB), and
-// it follows the budget as Auto changes it; a number, 22 (PC's) to
+// (CStreamingBudget::GetVehicleModels: 102 at 512 MB, every model from 1060
+// MB), and it follows the budget as Auto changes it; a number, 22 (PC's) to
 // NUM_VEHICLE_MODEL_INFOS (every model), fixes it. stream.ini's vehicles line
 // no longer counts
 void CStreaming::ChooseVehicleModelLimit() {
   char value[16];
-  bool valid = true;
-  gVehicleChoice = 0;
+  bool8 valid = true;
+  CStreamingBudget::ms_nVehicleChoice = 0;
   if (UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))) {
-    gVehicleChoice = StreamingBudgetParseVehicles(value, &valid);
+    CStreamingBudget::ms_nVehicleChoice =
+        CStreamingBudget::ParseVehicles(value, &valid);
     if (!valid)
       PortLogWarn("sa.ini: [Game] StreamingVehicleModels=%s isn't auto or a "
                   "number from %d to %d; auto is used\n",
                   value, STREAMING_DEFAULT_VEHICLES_LOADED,
                   NUM_VEHICLE_MODEL_INFOS);
   }
-  desiredNumVehiclesLoaded = gVehicleChoice != 0
-                                 ? gVehicleChoice
-                                 : StreamingBudgetVehicleModels(gMemoryTarget);
+  desiredNumVehiclesLoaded =
+      CStreamingBudget::ms_nVehicleChoice != 0
+          ? CStreamingBudget::ms_nVehicleChoice
+          : CStreamingBudget::GetVehicleModels(CStreamingBudget::ms_nTarget);
   if (desiredNumVehiclesLoaded < STREAMING_DEFAULT_VEHICLES_LOADED)
     desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED;
   if (desiredNumVehiclesLoaded > NUM_VEHICLE_MODEL_INFOS)
@@ -2458,10 +2424,7 @@ void CStreaming::LoadRequestedModels() {
         (uint32)((uint64)(budgetCycles - spent) * 1000 / cyclesPerMs);
     if (microseconds == 0)
       break;
-    uint32 waitStart = CTimer::GetCurrentTimeInCycles();
-    bool waited = CdStreamWait(waitChannel, microseconds);
-    CountStreamWait(waitStart);
-    if (!waited) {
+    if (!CdStreamWait(waitChannel, microseconds)) {
       waitBackoffLength =
           waitBackoffLength * 2 + 1 > 31 ? 31 : waitBackoffLength * 2 + 1;
       waitBackoff = waitBackoffLength;
@@ -2502,7 +2465,7 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly) {
       ch = 0;
 
     if (ms_channel[ch].status != STATUS_IDLE) {
-      SyncChannel(ch);
+      CdStreamSync(ch);
       ms_channel[ch].loadTime = 100;
     }
 
@@ -2557,7 +2520,7 @@ void CStreaming::FlushChannels() {
     ProcessLoadingChannel(1);
 
   if (ms_channel[0].status == STATUS_LOADING) {
-    SyncChannel(0);
+    CdStreamSync(0);
     ms_channel[0].loadTime = 100;
     ProcessLoadingChannel(0);
   }
@@ -2565,7 +2528,7 @@ void CStreaming::FlushChannels() {
     ProcessLoadingChannel(0);
 
   if (ms_channel[1].status == STATUS_LOADING) {
-    SyncChannel(1);
+    CdStreamSync(1);
     ms_channel[1].loadTime = 100;
     ProcessLoadingChannel(1);
   }
@@ -2835,18 +2798,19 @@ void CStreaming::RemoveAllUnusedModels() {
 
 void CStreaming::RemoveUnusedModelsInLoadedList() {}
 
-// #6066: what this lets go counts for the memory budget's Auto (gLetGoAt), and
-// so does finding nothing to let go (the budget full of what's in use)
+// #6066: what this lets go counts for the memory budget's Auto
+// (CStreamingInfo's letGoAt), and so does finding nothing to let go (the budget
+// full of what's in use)
 void CStreaming::MakeSpaceFor(int32 bytes) {
-  gBudgetEviction = true;
+  CStreamingBudget::ms_bLettingGo = true;
   while (ms_memoryUsed >= ms_memoryAvailable - bytes) {
     if (!RemoveLeastUsedModel(STRFLAG_LOADSCENE)) {
-      gBudgetOvers++;
+      CStreamingBudget::ms_nOvers++;
       DeleteRwObjectsBehindCamera(ms_memoryAvailable - bytes);
       break;
     }
   }
-  gBudgetEviction = false;
+  CStreamingBudget::ms_bLettingGo = false;
 }
 
 #include "fluff.h"

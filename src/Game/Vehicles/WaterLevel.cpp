@@ -139,6 +139,7 @@ bool IsOnScreen(const CVector &In, float Radius, bool ClipFarPlane);
 #include "../RwStuff/handy.h"
 // LittleTest
 #include "../Core/Pad.h"
+#include "../RwStuff/RenderState.h"
 
 // The file's .bss, defined last to first of the original's (c1f950-c228f3), as
 // the precompiled header lays out the last defined first. The extern "C" names
@@ -1364,11 +1365,11 @@ void CWaterLevel::RenderWater() {
   TempBufferVerticesStored = 0;
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, gpSeaBedRaster);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   for (Int32 Block = 0; Block < m_NumBlocksOutsideWorldToBeRendered; Block++) {
     Int32 BlockX = m_BlocksToBeRenderedOutsideWorldX[Block];
@@ -1428,10 +1429,9 @@ void CWaterLevel::RenderWater() {
 
   RenderAndEmptyRenderBuffer();
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                   (void *)(intptr_t)nWaterTextureAddress);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, nWaterTextureAddress);
 
   CurrentTextureShiftU += CTimer::GetTimeStep() * fTextureScrollSpeed *
                           m_CurrentFlowX * WATER_TEXTURE_SCALE;
@@ -1487,9 +1487,9 @@ void CWaterLevel::RenderWater() {
   TempBufferVerticesStored = 0;
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, gpWaterRaster);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   for (Int32 Poly = 0; Poly < m_nNumOfWaterTriangles; Poly++) {
     if (m_aTriangles[Poly].bToBeRendered) {
@@ -3350,7 +3350,7 @@ void CWaterLevel::RenderWaterFog() {
   CPostEffects::ImmediateModeRenderStatesStore();
   CPostEffects::ImmediateModeRenderStatesSet();
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   Int32 n = 0;

@@ -150,7 +150,7 @@ void CCarGenerator::DoInternalProcessing() {
 
       pBaseModelInfo = CModelInfo::GetModelInfo(CarModelToUse);
 
-      if (((CVehicleModelInfo *)pBaseModelInfo)->GetVehicleList() ==
+      if (static_cast<CVehicleModelInfo *>(pBaseModelInfo)->GetVehicleList() ==
           CARRATING_BIG)
         return;
 
@@ -216,7 +216,7 @@ void CCarGenerator::DoInternalProcessing() {
   if (CModelInfo::IsBoatModel(CarModelToUse) ||
       CarModelToUse == MODEL_SKIMMER || CarModelToUse == MODEL_SEASPAR ||
       CarModelToUse == MODEL_LEVIATHN) {
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModelToUse))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_HELI:
       pNewVehicle = new CHeli(CarModelToUse, PARKED_VEHICLE);
@@ -258,14 +258,15 @@ void CCarGenerator::DoInternalProcessing() {
       CTheCarGenerators::m_SpecialPlateHandler.Find(nIndex, str);
       if (str[0]) {
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(CarModelToUse);
-        CVehicleModelInfo *pVehicleModelInfo = (CVehicleModelInfo *)pModelInfo;
+        CVehicleModelInfo *pVehicleModelInfo =
+            static_cast<CVehicleModelInfo *>(pModelInfo);
         if (pVehicleModelInfo->CustomCarPlatingAvailable()) {
           pVehicleModelInfo->SetCustomCarPlateText(str);
         }
       }
     }
 
-    switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(CarModelToUse))
+    switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(CarModelToUse))
                 ->GetVehicleClass()) {
     case VEHICLE_TYPE_MONSTERTRUCK:
       pNewVehicle = new CMonsterTruck(CarModelToUse, PARKED_VEHICLE);
@@ -281,11 +282,11 @@ void CCarGenerator::DoInternalProcessing() {
       break;
     case VEHICLE_TYPE_BIKE:
       pNewVehicle = new CBike(CarModelToUse, PARKED_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_BMX:
       pNewVehicle = new CBmx(CarModelToUse, PARKED_VEHICLE);
-      ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+      static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
       break;
     case VEHICLE_TYPE_TRAILER:
       pNewVehicle = new CTrailer(CarModelToUse, PARKED_VEHICLE);
@@ -397,7 +398,7 @@ void CCarGenerator::DoInternalProcessing() {
     car_remap2 = pNewVehicle->m_colour2;
   }
 
-  CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewVehicle->GetRwObject(), 0);
+  CVisibilityPlugins::SetClumpAlpha(pNewVehicle->GetRwClump(), 0);
 
   LatestCarID = CPools::GetVehiclePool().GetIndex(pNewVehicle);
 
@@ -654,7 +655,7 @@ Bool8 CCarGenerator::CheckIfWithinRangeOfAnyPlayers() {
     SpawnScale = 1.0f;
 
   if (VisibleModel > 0 &&
-      ((CVehicleModelInfo *)CModelInfo::GetModelInfo(VisibleModel))
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(VisibleModel))
               ->GetVehicleClass() == VEHICLE_TYPE_BOAT &&
       Distance <
           CARGEN_BOAT_RANGE * TheCamera.GenerationDistMultiplier * SpawnScale &&
