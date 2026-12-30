@@ -29,6 +29,9 @@ repository came from. sa_modern no longer merges it: a change wanted from it is 
   `GetTimeSince`) or a step of the clock (`IsNewStep`, `GetStepsElapsed`) uses the helpers in `Timer.h`, which stay
   right across the clock's 32-bit wrap, with any sentinel tested at the call: [docs/timers.md](docs/timers.md), which
   also says how to test one.
+- **Code follows [docs/code-style.md](docs/code-style.md).** New and changed code in `src/` and `port/` follows its
+  names, types, casts and comments, keeps state in the class that owns it (no new loose globals) and calls the
+  operating system only through the platform layer. Reviewers hold pull requests to it.
 - **Every platform builds.** A change must build on Windows x86 and x64, Linux and macOS; the `gates` check
   (`verify.yml`) builds them all.
 - **Names stay honest.** Use the original's name wherever Android's source, libGTASA's DWARF or the RenderWare SDK has
@@ -87,6 +90,9 @@ Add it to `ide/vs2025/`'s project too (`gtasa.vcxproj` for the game, `renderware
 `.filters`): the Windows exes (`tools/windows.py` and Visual Studio) compile that project's units.
 
 ## Code style
+
+[docs/code-style.md](docs/code-style.md) is the code style every change follows: names, types, where state lives,
+casts, comments and includes. This section is the formatting and static analysis that tools check.
 
 The code in `src/` and `port/` is formatted by clang-format with LLVM's style as it is: `.clang-format` is
 `BasedOnStyle: LLVM` and nothing else. `.clang-format-ignore` lists what's left as it is, the files the tools write
