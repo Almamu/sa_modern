@@ -2336,7 +2336,7 @@ bool CVehicle::CanPedStepOutCar(bool bIgnoreSpeedCheck) const {
 
 // PC's has no damping on the bike's or the ordinary car's way out (Android
 // slows them down by 0.9 before saying no)
-bool CVehicle::CanPedJumpOutCar(CPed *pPed) const {
+bool CVehicle::CanPedJumpOutCar(CPed *pPed) {
   if (GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
     if (pPassengers[0] && pPed != pPassengers[0])
       return false;
@@ -2371,16 +2371,16 @@ bool CVehicle::CanPedJumpOutCar(CPed *pPed) const {
           // 10 of 25 fps's frames of gravity, so at 25 fps nothing changes
           const float fDamp = CMaths::Pow(JUMP_OUT_SPEED_KEEP_PER_TIME_STEP,
                                           CTimer::GetTimeStep());
-          const_cast<CVehicle *>(this)->m_vecTurnSpeed *= fDamp;
+          m_vecTurnSpeed *= fDamp;
           float fTempVelMagSqr = m_vecMoveSpeed.MagnitudeSqr();
           if (0.01f * fTempVelMagSqr > PHYSICAL_GRAVITY * PHYSICAL_GRAVITY *
                                            JUMP_OUT_DAMP_TIME_STEP *
                                            JUMP_OUT_DAMP_TIME_STEP) {
-            const_cast<CVehicle *>(this)->m_vecMoveSpeed *= fDamp;
+            m_vecMoveSpeed *= fDamp;
             return false;
           }
           float fTempVelMag = CMaths::Sqrt(fTempVelMagSqr);
-          const_cast<CVehicle *>(this)->m_vecMoveSpeed *= CMaths::Max(
+          m_vecMoveSpeed *= CMaths::Max(
               0.0f, 1.0f - 0.016f * CTimer::GetTimeStep() / fTempVelMag);
         }
         return false;
