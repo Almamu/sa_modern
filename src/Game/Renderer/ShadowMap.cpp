@@ -120,18 +120,8 @@ const float RING_AHEAD[NUM_RINGS] = {0.5f, 0.35f}; // of each one's half width
 const float RING_MIN_RADIUS[NUM_RINGS] = {8.0f, 16.0f}; // the casters' bounds
 const float RING_REACH = 250.0f;     // metres ahead per unit of Draw Distance
 const float RING1_MIN_HALF = 384.0f; // ring 1's least, or none
-// ring 1's half width in whole steps, so its texels keep their size while the
-// far clip changes with the hour and the weather (else its shadows' edges
-// crawled as it was drawn again at a slightly different size)
-const float RING1_HALF_STEP = 64.0f;
-// the receivers' filter lattice in each ring, in texels
-// (RQES2ShaderBuilder.cpp's SHADOW_RING_STEP): its 4x4 cubic B-spline about as
-// wide in metres in both rings. Each ring's centre is snapped to it, so the
-// filtered edges don't crawl as the camera moves
-const int32 RING_STEP[NUM_RINGS] = {2, 1};
-const float RING_DEPTH = 2000.0f; // each side of a ring's centre
-// a ring's depth bias, in its texels, and slope bias, in its lattice's steps
-// (per step of a comparison's distance from the point): a LOD's ground and the
+const float RING_DEPTH = 2000.0f;    // each side of a ring's centre
+// a ring's depth bias and slope bias, in its texels: a LOD's ground and the
 // detailed ground it stands for are a little apart, and at a low sun one
 // shadowed the other in streaks without the larger bias (Red County's hills)
 const float RING_DEPTH_BIAS = 3.0f;
@@ -694,9 +684,7 @@ float RingHalf(int32 k) {
     return RING0_HALF;
   const float reach = CMaths::Min(RING_REACH * CRenderer::GetLodDistanceScale(),
                                   CTimeCycle::GetFarClip());
-  float half = reach / (RING_AHEAD[1] + MAP_COVERED);
-  half =
-      -CMaths::Floor(-half / RING1_HALF_STEP) * RING1_HALF_STEP; // rounded up
+  const float half = reach / (RING_AHEAD[1] + MAP_COVERED);
   return half >= RING1_MIN_HALF ? half : 0.0f;
 }
 
@@ -725,9 +713,8 @@ bool RenderRings(const CVector &toLight) {
       continue;
     RwV2d window = {half, half};
     RwCameraSetViewWindow(ring.pCamera, &window);
-    const CVector centre =
-        PlaceMapCamera(ring.pCamera, half, RING_AHEAD[k],
-                       RING_SIZE / RING_STEP[k], RING_DEPTH, nullptr);
+    const CVector centre = PlaceMapCamera(ring.pCamera, half, RING_AHEAD[k],
+                                          RING_SIZE, RING_DEPTH, nullptr);
     ring.bValid = false;
     if (!RenderMap(ring.pCamera, centre, half, RING_DEPTH, RING_X,
                    k * RING_SIZE, RING_SIZE, k, ring.aMatrix, toLight))
@@ -750,8 +737,7 @@ void SetRingReceivers() {
     RingReceiverMatrix(ring.aMatrix, aRings + 16 * k);
     const float texel = 2.0f * ring.fHalf / RING_SIZE;
     aRings[32 + 2 * k] = RING_DEPTH_BIAS * texel / (2.0f * RING_DEPTH);
-    aRings[33 + 2 * k] =
-        RING_SLOPE_BIAS * texel * RING_STEP[k] / (2.0f * RING_DEPTH);
+    aRings[33 + 2 * k] = RING_SLOPE_BIAS * texel / (2.0f * RING_DEPTH);
   }
 }
 
