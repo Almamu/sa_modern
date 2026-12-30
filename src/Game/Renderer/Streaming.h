@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include "../IOP/cdstream/CdStream.h" // CDSTREAM_IMAGE_NAME_LENGTH, MAX_CDIMAGES
 #include "../Templates/LinkList.h"
 
 class CDirectory;
@@ -41,9 +42,14 @@ enum {
 #define NUM_STREAMING_CHANNEL_MODELS 16 // real name unknown
 // the image files CStreaming can read (ms_files: gta3.img, gta_int.img and the
 // ones the data files add), and the peds it keeps streamed in for the zone
-// (ms_pedsLoaded). Real names unknown: Android has the literals
-#define NUM_STREAMING_FILES 8 // real name unknown
-#define MAX_PEDS_LOADED 8     // real name unknown
+// (ms_pedsLoaded). Real names unknown: Android has the literals. #6065: PC's
+// 8, of which the game takes 6 itself (gta3, gta_int, carrec, script,
+// cutscene and player.img), so gta.dat could add 2. 128 is Open Limit
+// Adjuster's. A file's index is CStreamingInfo::m_image (a uint8) and the top
+// byte of an extra object's position (LoadCdDirectory), so 256 at most, and
+// each one takes a CdStream image too (MAX_CDIMAGES)
+#define NUM_STREAMING_FILES 128 // real name unknown
+#define MAX_PEDS_LOADED 8       // real name unknown
 // the image start offsets and sizes CStreaming keeps (ms_imageOffsets,
 // ms_imageSizes)
 #define NUM_STREAMING_IMAGES 6 // real name unknown
@@ -140,8 +146,17 @@ public:
   void SetLetGoAt(uint32 time) { m_letGoAt = time; }
 };
 
+static_assert(NUM_STREAMING_FILES <= 256,
+              "a streaming file's index is a byte (CStreamingInfo::m_image)");
+static_assert(NUM_STREAMING_FILES < MAX_CDIMAGES,
+              "each streaming file takes one of CdStream's images");
+
 struct CStreamingFile {
-  char m_name[40]; // #4452: a streaming file's name, as Android has it
+  // #6065: a streaming file's name, its path from gta.dat's IMG line. 40 bytes
+  // in Android's and PC's (#4452), which PC filled with strcpy, so a longer
+  // path wrote past it; CdStream's length now (AddImageToList refuses a longer
+  // one)
+  char m_name[CDSTREAM_IMAGE_NAME_LENGTH];
   bool m_bRegister;
   int32 m_lsn;
 };
