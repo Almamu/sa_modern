@@ -65,8 +65,8 @@ int main() {
   uint8 *pBig = pool.GetMem(3 * FX_MEM_CHUNK_SIZE, FX_MEM_ALIGN);
   CHECK(pBig != nullptr);
   memset(pBig, 0xab, 3 * FX_MEM_CHUNK_SIZE);
-  CHECK(pool.GetUsed() >= (uint32)(numBlocks * 2) * blockSize +
-                              3 * FX_MEM_CHUNK_SIZE);
+  CHECK(pool.GetUsed() >=
+        (uint32)(numBlocks * 2) * blockSize + 3 * FX_MEM_CHUNK_SIZE);
   CHECK(pool.GetSize() >= pool.GetUsed());
   CHECK(pool.GetSize() >= FX_MEM_POOL_SIZE + 4 * FX_MEM_CHUNK_SIZE);
 
