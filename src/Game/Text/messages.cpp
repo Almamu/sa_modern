@@ -996,3 +996,39 @@ void CMessages::ClearAllMessagesDisplayedByGame(bool8 bIgnoreMissionTitle) {
   ClearPreviousBriefArray();
   CHud::GetRidOfAllHudMessages(bIgnoreMissionTitle);
 }
+
+// A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page).
+// LoadMissionPackText and LoadMissionText keep the mission title's big-message
+// rows (ClearAllMessagesDisplayedByGame(true)) and then free the mission text
+// those messages may point into: a side mission's end message ("Taxi mission
+// over", "Paramedic mission ended") is still up when the next one loads its
+// text. CMessages::Display then reads the freed block every frame until the
+// message's time is up, and InsertNumberInString and
+// InsertPlayerControlKeysInString copy it, unbounded, into their 400-byte stack
+// buffers. PC's heap mostly leaves the old text in place, so PC shows the old
+// message to its end; a heap that reuses or scribbles on freed blocks (glibc
+// with MALLOC_PERTURB_, ASan) overruns the stack. The kept messages are copied
+// out of the block before it goes, so they show what PC shows, for as long
+char CMessages::ms_aKeptBigMessageText[NUM_BIG_MESSAGE_ROWS]
+                                      [MAX_NUM_BIG_MESSAGES][2]
+                                      [MAX_MESSAGE_LENGTH];
+
+void CMessages::CopyBigMessagesOutOfMissionText(char *pMissionText,
+                                                int32 MissionTextSize) {
+  for (int32 Row = 0; Row < NUM_BIG_MESSAGE_ROWS; Row++) {
+    for (int32 Slot = 0; Slot < MAX_NUM_BIG_MESSAGES; Slot++) {
+      CQueuedMessage &Message = BIGMessages[Row][Slot];
+      char **ppText[2] = {&Message.pMessage, &Message.pShortMessage};
+
+      for (int32 Which = 0; Which < 2; Which++) {
+        char *pText = *ppText[Which];
+        if (pText != nullptr && pMissionText != nullptr &&
+            pText >= pMissionText && pText < pMissionText + MissionTextSize) {
+          GxtStringCopy(ms_aKeptBigMessageText[Row][Slot][Which], pText,
+                        MAX_MESSAGE_LENGTH);
+          *ppText[Which] = ms_aKeptBigMessageText[Row][Slot][Which];
+        }
+      }
+    }
+  }
+}

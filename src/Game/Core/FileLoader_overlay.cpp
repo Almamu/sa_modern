@@ -369,8 +369,8 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
 // settings, the vehicle store, the streaming's vehicle counts) and a ped's
 // below DARKEL_NUM_MODELS (CDarkel's kills by model). Another is left out, said
 // in the log; moving the ranges is #6065's
-bool8 CFileLoader::IsModelIdLoadable(const char *pLine, bool8 bVehicle,
-                                     bool8 bPed, const char *pFilename) {
+bool CFileLoader::IsModelIdLoadable(const char *pLine, bool bVehicle, bool bPed,
+                                    const char *pFilename) {
   int32 id = -1;
   if (sscanf(pLine, "%d", &id) != 1)
     return true; // the loader's own parse says what's wrong with it

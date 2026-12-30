@@ -361,17 +361,18 @@ protected:
 
 public:
   bool GetIsKeyboardKeyJustDown(RsKeyCodes RwKeyCodeToCheck);
+
+  // sa_modern's, not PC's. The controls in sa.ini (#5664;
+  // ControllerConfig.cpp): every action's bindings written into it
+  // (CMenuManager::SaveSettings), read from it into Config (how many actions it
+  // has a line for), and WinMain's read of them once the window and the pads
+  // are there, where PC read gta_sa.set's
+  static void WriteBindingsToUserSettings();
+  static bool PadBindingsAreSaved();
+  static int ReadBindingsFromUserSettings(
+      CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]);
+  static void LoadSavedControls();
 };
 
 // defined in ControllerConfig.cpp
 extern CControllerConfigManager ControlsManager;
-
-// The controls in sa.ini (#5664; ControllerConfig.cpp): every action's bindings
-// written into it (CMenuManager:: SaveSettings), read from it into Config (how
-// many actions it has a line for), and WinMain's read of them once the window
-// and the pads are there, where PC read gta_sa.set's
-void WriteBindingsToUserSettings();
-int ReadBindingsFromUserSettings(
-    CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]);
-bool PadBindingsAreSaved();
-void LoadSavedControls();

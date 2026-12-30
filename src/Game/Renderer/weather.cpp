@@ -991,7 +991,7 @@ void CWeather::RenderRainStreaks() {
   // nothing changes
   static float rainStreakFramesDue;
   rainStreakFramesDue += RAIN_FRAMES_PER_TIME_STEP * CTimer::GetTimeStep();
-  Int32 rainStreakFrames = (Int32)rainStreakFramesDue;
+  int32 rainStreakFrames = (int32)rainStreakFramesDue;
   rainStreakFramesDue -= rainStreakFrames;
   if (CurrentRainParticleStrength < RainStrength)
     CurrentRainParticleStrength =

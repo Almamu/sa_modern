@@ -129,4 +129,12 @@ public:
   static void ClearThisBigPrint(char *pText);
   static void ClearThisBigPrintNow(UInt32 Row);
   static void ClearAllMessagesDisplayedByGame(bool8 bIgnoreMissionTitle);
+  // sa_modern's, not PC's (#4427, a fix, messages.cpp): the big messages'
+  // text copied out of the mission text before CText frees it
+  static void CopyBigMessagesOutOfMissionText(char *pMissionText,
+                                              int32 MissionTextSize);
+
+private:
+  static char ms_aKeptBigMessageText[NUM_BIG_MESSAGE_ROWS][MAX_NUM_BIG_MESSAGES]
+                                    [2][MAX_MESSAGE_LENGTH];
 };

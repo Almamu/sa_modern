@@ -35,11 +35,11 @@ char CFileMgr::ms_dirName[FILEMGR_DIR_NAME_SIZE];
 // a folder name appended, was longer (FILEMGR_DIR_NAME_SIZE). Here every copy
 // is bounded: a name that doesn't fit is cut, and the chdir to it fails as a
 // missing folder's does
-static void AppendDirName(char *pDest, const char *pName) {
+void CFileMgr::AppendDirName(char *pDest, const char *pName) {
   strncat(pDest, pName, FILEMGR_DIR_NAME_SIZE - strlen(pDest) - 1);
 }
 
-static void CopyDirName(char *pDest, const char *pName) {
+void CFileMgr::CopyDirName(char *pDest, const char *pName) {
   strncpy(pDest, pName, FILEMGR_DIR_NAME_SIZE - 1);
   pDest[FILEMGR_DIR_NAME_SIZE - 1] = '\0';
 }

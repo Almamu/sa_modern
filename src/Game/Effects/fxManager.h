@@ -88,7 +88,7 @@ private:
                      RwMatrix *parentMat, bool8 forceCreation);
   FxSystemBP_c *LoadFxSystemBP(const char *filename, s_native fileId);
   Particle_c *GetParticle(int8 primType);
-  bool8 AddEmitterParticles(); // #6063: another block of particles
+  bool AddEmitterParticles(); // #6063: another block of particles
   void ReturnParticle(FxEmitterPrt_c *prtPtr);
   void CalcFrustumInfo(RwCamera *camPtr);
   void FreeUpParticle();
