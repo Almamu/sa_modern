@@ -1064,8 +1064,8 @@ HRESULT ddrawGetAvailableVidMem(LPDWORD total, LPDWORD available) {
     return hr;
   }
 #else
-  hr = DirectDrawCreateEx(NULL, static_cast<void **>(&ddraw), IID_IDirectDraw7,
-                          NULL);
+  hr = DirectDrawCreateEx(NULL, reinterpret_cast<void **>(&ddraw),
+                          IID_IDirectDraw7, NULL);
 
   if (FAILED(hr)) {
     return hr;
