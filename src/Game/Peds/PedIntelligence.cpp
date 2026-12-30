@@ -8,6 +8,7 @@
 // CPedStuckChecker's constructor (5ff980) is defined in this file
 // (#4335): with the constructor still in PedIntelligence.h, the line couldn't
 // move up without moving the later copies.
+#include "../Buildings/Building.h"
 #include "../EventHandler/EventHandler.h"
 #include "../Renderer/2DEffect.h"
 #include "../Task/TaskBasic.h"
@@ -18,6 +19,7 @@
 // CTaskSimpleGoTo::GetMoveState's copy (5fea20) comes ahead of
 // PedIntelligence.h's (from 5fea30)
 #include "../Task/TaskGoTo.h"
+#include "../Task/TaskJumpFall.h"
 
 #include "../Animation/AnimBlendHierarchy.h"
 #include "../Animation/AnimManager.h"
@@ -316,8 +318,8 @@ bool CPedStuckChecker::TestPedStuck(CPed *pPed, CEventGroup *pEventGroup) {
   if (m_nStuck != PED_NOT_STUCK) {
     bool bUnderWater = false;
     if (pEventGroup->GetEventOfType(CEventTypes::EVENT_IN_WATER) &&
-        ((CEventInWater *)pEventGroup->GetEventOfType(
-             CEventTypes::EVENT_IN_WATER))
+        AsEvent<CEventInWater>(
+            pEventGroup->GetEventOfType(CEventTypes::EVENT_IN_WATER))
                 ->GetBuoyancyFraction() > 1.0f)
       bUnderWater = true;
 
@@ -402,7 +404,7 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType,
           NUM_SECTORS_Y - 1);
 
   CWorld::AdvanceCurrentScanCode();
-  ((CPed &)ped).SetScanCode(CWorld::GetCurrentScanCode());
+  const_cast<CPed &>(ped).SetScanCode(CWorld::GetCurrentScanCode());
 
   int y;
   for (y = iBottom; y <= iTop; y++) {
@@ -425,14 +427,14 @@ void CEntityScanner::ScanForEntitiesInRange(const int iScanType,
 
       CPtrNode *pNode = pEntityPtrList->GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
           pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
           if (iScanType == PED_SCAN && !bIsPlayer) {
-            if (((CPed *)pEntity)->GetPedState() == PED_DEAD)
+            if (static_cast<CPed *>(pEntity)->GetPedState() == PED_DEAD)
               continue;
           }
 
@@ -496,7 +498,7 @@ void CVehicleScanner::ScanForVehiclesInRange(const CPed &ped) {
 
 CVehicle *CVehicleScanner::GetClosestVehicleInRange() const {
   CEntity *p = GetClosestEntity();
-  return (CVehicle *)p;
+  return static_cast<CVehicle *>(p);
 }
 
 void CPedScanner::ScanForPedsInRange(const CPed &ped) {
@@ -507,7 +509,7 @@ void CPedScanner::ScanForPedsInRange(const CPed &ped) {
 
 CPed *CPedScanner::GetClosestPedInRange() const {
   CEntity *p = GetClosestEntity();
-  return (CPed *)p;
+  return static_cast<CPed *>(p);
 }
 
 void CObjectScanner::ScanForObjectsInRange(const CPed &ped) {
@@ -521,7 +523,7 @@ void CObjectScanner::ScanForObjectsInRange(const CPed &ped) {
 
 CObject *CObjectScanner::GetClosestObjectInRange() const {
   CEntity *p = GetClosestEntity();
-  return (CObject *)p;
+  return static_cast<CObject *>(p);
 }
 
 // nullsub_403: where Android's file has it, between GetClosestObjectInRange and
@@ -632,13 +634,13 @@ void CAttractorScanner::ScanForAttractorsInPtrList(CPtrList &ptrList,
   bool bEnable = false;
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetIsTypeObject()) {
-      bEnable = ((CObject *)pEntity)->m_nObjectFlags.bEnableDisabledAttractors;
+      bEnable = AsObject(pEntity)->m_nObjectFlags.bEnableDisabledAttractors;
       if (!pEntity->GetIsStatic() ||
-          ((CObject *)pEntity)->m_nObjectFlags.bHasExploded)
+          AsObject(pEntity)->m_nObjectFlags.bHasExploded)
         continue;
     }
 
@@ -690,8 +692,8 @@ void CAttractorScanner::AddEffect(C2dEffect *pEffect, CEntity *pEntity,
         else
           mat.SetScale(1.0f);
 
-        const bool bIsApproachable =
-            CPedAttractorManager::IsApproachable(pEffect, mat, 0, (CPed *)&ped);
+        const bool bIsApproachable = CPedAttractorManager::IsApproachable(
+            pEffect, mat, 0, const_cast<CPed *>(&ped));
         if (bIsApproachable) {
           m_entities[iEffectType] = pEntity;
           m_effects[iEffectType] = pEffect;
@@ -749,8 +751,8 @@ CAttractorScanner::GetNearestPedNotUsingAttractor(const C2dEffect &effect) {
                   pPed->GetPedType())) {
             CMatrix identity;
             identity.SetScale(1.0f);
-            if (CPedAttractorManager::IsApproachable((C2dEffect *)&effect,
-                                                     identity, 0, pPed)) {
+            if (CPedAttractorManager::IsApproachable(
+                    const_cast<C2dEffect *>(&effect), identity, 0, pPed)) {
               // the original stores fNearestDist2 first
               fNearestDist2 = fDist2;
               pNearestPed = pPed;
@@ -842,7 +844,8 @@ void CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(
   if (iMoveState == PEDMOVE_STILL)
     return;
 
-  CTaskSimpleGoToPoint *pTaskGoTo = (CTaskSimpleGoToPoint *)pTaskActiveSimplest;
+  const CTaskSimpleGoToPoint *pTaskGoTo =
+      AsTask<CTaskSimpleGoToPoint>(pTaskActiveSimplest);
   const CVector &vTarget = pTaskGoTo->GetTarget();
 
   int i;
@@ -852,7 +855,7 @@ void CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(
   float fClosestPedDist2 = ms_fPedAvoidDistance * ms_fPedAvoidDistance;
 
   for (i = 0; i < N; i++) {
-    CPed *pClosePed = (CPed *)ppEntities[i];
+    CPed *pClosePed = static_cast<CPed *>(ppEntities[i]);
     if (pClosePed && pClosePed->IsAlive() &&
         pClosePed->m_nFlags.bUsesCollision) {
       CVector vDiff;
@@ -960,7 +963,7 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(
                           vDiff.MagnitudeSqr() <
                               fVehicleAvoidDistance * fVehicleAvoidDistance)) {
           const CVector &vTarget =
-              ((CTaskSimpleGoTo *)pTaskActiveSimplest)->GetTarget();
+              AsTask<CTaskSimpleGoTo>(pTaskActiveSimplest)->GetTarget();
           float fIntersectionLength = 0.0f;
           if (!CPedGeometryAnalyser::GetIsLineOfSightClear(
                   ped, vTarget, *pVehicle, fIntersectionLength) &&
@@ -1003,7 +1006,7 @@ void CObjectPotentialCollisionScanner::ScanForObjectPotentialCollisionEvents(
           if (vDiff.MagnitudeSqr() <
               ms_fObjectAvoidDistance * ms_fObjectAvoidDistance) {
             const CVector &vTarget =
-                ((CTaskSimpleGoTo *)pTaskActiveSimplest)->GetTarget();
+                AsTask<CTaskSimpleGoTo>(pTaskActiveSimplest)->GetTarget();
 
             float vObjCentreZ = pObject->GetBoundCentre().z;
             float fPedMinZ = ped.GetPosition().z - 1.0f;
@@ -1063,7 +1066,7 @@ void CPedAcquaintanceScanner::FindClosestAcquaintance(
     CEntity *pEntity = ppNearbyPeds[i];
     i++;
     if (pEntity) {
-      CPed *pOtherPed = (CPed *)pEntity;
+      CPed *pOtherPed = static_cast<CPed *>(pEntity);
       if (pOtherPed->IsAlive()) {
         CVector vDiff = pOtherPed->GetPosition() - ped.GetPosition();
         vDiff.Normalise();
@@ -1301,11 +1304,11 @@ bool CPedAcquaintanceScanner::IsScanPermitted(const CPed &ped) const {
     if (pEvent &&
         pEvent->GetEventType() == CEventTypes::EVENT_ACQUAINTANCE_PED_HATE) {
       CEventAcquaintancePedHate *pEventHate =
-          (CEventAcquaintancePedHate *)pEvent;
+          AsEvent<CEventAcquaintancePedHate>(pEvent);
       if (ped.GetPedIntelligence()->GetMaxNumRespectedFriendsToInform() == 0)
         bIsPermitted = false;
       else if (!pEventHate->ComputeResponseTaskOfType(
-                   (CPed *)&ped,
+                   const_cast<CPed *>(&ped),
                    CTaskTypes::TASK_SIMPLE_INFORM_RESPECTED_FRIENDS))
         bIsPermitted = false;
       else if (!ped.GetPedIntelligence()->FindRespectedFriendInInformRange())
@@ -1372,7 +1375,7 @@ void CSexyPedScanner::ScanForSexyPedEvents(const CPed &ped,
       for (int32 i = 0; i < iMaxNumPeds; i++) {
         CEntity *pEntity = ppNearbyPeds[i];
         if (pEntity) {
-          CPed *pOtherPed = (CPed *)pEntity;
+          CPed *pOtherPed = static_cast<CPed *>(pEntity);
 
           if (pOtherPed->GetPedType() == PEDTYPE_CIVFEMALE) {
             if (pOtherPed->m_pPedStats->m_nSexiness >
@@ -1427,8 +1430,8 @@ void CVehicleThreatScanner::ScanForVehicleThreatEvents(
   // IsThreat's copy (5feba0)
   int i;
   for (i = 0; i < iMaxNumVehicles; i++) {
-    if (ppNearbyVehicles[i] &&
-        vehicleThreats.IsThreat(*(CVehicle *)ppNearbyVehicles[i])) {
+    if (ppNearbyVehicles[i] && vehicleThreats.IsThreat(*static_cast<CVehicle *>(
+                                   ppNearbyVehicles[i]))) {
     }
   }
 }
@@ -2147,7 +2150,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
     switch (ped.GetDamageEntity()->GetType()) {
     case ENTITY_TYPE_VEHICLE:
       if (!m_bAlreadyHitByCar) {
-        CVehicle *pVehicle = (CVehicle *)ped.GetDamageEntity();
+        CVehicle *pVehicle = AsVehicle(ped.GetDamageEntity());
         float fVehicleSpeedSqr = pVehicle->m_vecMoveSpeed.MagnitudeSqr();
         float fMinVel;
         if (pVehicle->m_pTowingVehicle)
@@ -2227,8 +2230,8 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
           if (!ped.IsPlayer()) {
             CEventVehicleCollision event(
                 ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
-                (CVehicle *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
-                ped.m_vecDamagePos,
+                static_cast<CVehicle *>(ped.m_pDamageEntity),
+                ped.m_vecDamageNormal, ped.m_vecDamagePos,
                 ped.GetPedIntelligence()->GetMoveStateFromGoToTask());
             pEventGroup->Add(event, false);
           }
@@ -2248,20 +2251,20 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
       }
       break;
     case ENTITY_TYPE_PED: {
-      CPed *pOtherPed = (CPed *)ped.GetDamageEntity();
+      CPed *pOtherPed = static_cast<CPed *>(ped.GetDamageEntity());
       const int iOtherPedMoveState =
           pOtherPed->GetPedIntelligence()->GetMoveStateFromGoToTask();
       if (ped.IsPlayer()) {
         CEventPlayerCollisionWithPed event(
             ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
-            (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
+            static_cast<CPed *>(ped.m_pDamageEntity), ped.m_vecDamageNormal,
             ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
         pEventGroup->Add(event, false);
         pOtherPed->Say(CONTEXT_GLOBAL_BUMP, 0, 1.0f, false, false, false);
       } else if (pOtherPed->IsPlayer()) {
         CEventPedCollisionWithPlayer event(
             ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
-            (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
+            static_cast<CPed *>(ped.m_pDamageEntity), ped.m_vecDamageNormal,
             ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
         pEventGroup->Add(event, false);
         ped.GetPedIntelligence()->IncrementAngerAtPlayer(1);
@@ -2276,7 +2279,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
       } else {
         CEventPedCollisionWithPed event(
             ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
-            (CPed *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
+            static_cast<CPed *>(ped.m_pDamageEntity), ped.m_vecDamageNormal,
             ped.m_vecDamagePos, iMoveState, iOtherPedMoveState);
         pEventGroup->Add(event, false);
       }
@@ -2312,7 +2315,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
       break;
     }
     case ENTITY_TYPE_OBJECT: {
-      CObject *pDamageObj = (CObject *)ped.GetDamageEntity();
+      CObject *pDamageObj = static_cast<CObject *>(ped.GetDamageEntity());
       float fTempDamageImpuse = ped.m_fDamageImpulseMagnitude;
       if (ped.GetIsStanding() && !pDamageObj->GetIsStatic()) {
         float fPedVelAlongCol = DotProduct(ped.m_vecCurrentVelocity,
@@ -2354,7 +2357,7 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
     case ENTITY_TYPE_BUILDING: {
       CEventBuildingCollision event(
           ped.m_nDamagedPieceType, ped.m_fDamageImpulseMagnitude,
-          (CBuilding *)ped.m_pDamageEntity, ped.m_vecDamageNormal,
+          AsBuilding(ped.m_pDamageEntity), ped.m_vecDamageNormal,
           ped.m_vecDamagePos, iMoveState);
       pEventGroup->Add(event, false);
       break;
@@ -2373,15 +2376,14 @@ void CCollisionEventScanner::ScanForCollisionEvents(CPed &ped,
 
       float vol = 0.0f;
       if (ped.GetDamageEntity()->GetIsPhysical() &&
-          ((CPhysical *)ped.GetDamageEntity())->m_nPhysicalFlags.bDoorPhysics) {
+          AsPhysical(ped.GetDamageEntity())->m_nPhysicalFlags.bDoorPhysics) {
         // A fix of PC's own (#4427, wrapA): PC's tests here and below are `now
         // > last + 2000` (and + 1000), so once the game clock wraps to 0 after
         // 2^32 ms (49.7 days; it is saved with the game) a time from before the
         // wrap stays ahead of it and the player's door and bump noises stopped
         // for 49.7 days. The time since is the clock's unsigned difference,
         // PC's answer wherever PC's is right
-        if (CMaths::Abs(
-                ((CPhysical *)ped.GetDamageEntity())->m_vecTurnSpeed.z) >
+        if (CMaths::Abs(AsPhysical(ped.GetDamageEntity())->m_vecTurnSpeed.z) >
                 PLAYER_DOOR_SOUND_THRESHOLD &&
             CTimer::GetTimeInMilliseconds() - nLastDoorSoundEvent > 2000) {
           // vol first, where Android has it second: libGTASA's only row in this
@@ -2521,7 +2523,8 @@ void CEventScanner::ScanForEvents(CPed &ped) {
       CTask *pTaskActive = ped.GetPedIntelligence()->FindTaskByType(
           CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
       if (pTaskActive) {
-        pTargetPed = ((CTaskComplexKillPedOnFoot *)pTaskActive)->GetTargetPed();
+        pTargetPed =
+            AsTask<CTaskComplexKillPedOnFoot>(pTaskActive)->GetTargetPed();
         if (pTargetPed && pTargetPed->m_pEntityStandingOn &&
             ped.m_pEntityStandingOn &&
             pTargetPed->m_pEntityStandingOn->GetAreaCode() !=
@@ -2643,7 +2646,7 @@ bool CPedIntelligence::FindRespectedFriendInInformRange() {
   const int N = GetMaxNumPedsInRange();
   CEntity **ppNearbyPeds = GetNearbyPeds();
   while (i < N && i < m_iMaxNumFriendsToInform) {
-    CPed *pNextPed = (CPed *)ppNearbyPeds[i];
+    CPed *pNextPed = static_cast<CPed *>(ppNearbyPeds[i]);
     i++;
     if (pNextPed) {
       if (nRespected & CPedType::GetPedFlag(pNextPed->GetPedType())) {
@@ -2668,10 +2671,10 @@ float CPedIntelligence::CanSeeEntityWithLights(const CEntity *pTargetEnt,
                                                bool bHasSeenEnt) const {
   float fLightLevel = 1.0f;
 
-  if (!pTargetEnt->GetIsTypePed() || !((CPed *)pTargetEnt)->IsPlayer())
+  if (!pTargetEnt->GetIsTypePed() || !AsPed(pTargetEnt)->IsPlayer())
     return LIGHT_AI_LEVEL_MAX;
 
-  fLightLevel = ((CPhysical *)pTargetEnt)->GetLightingTotal();
+  fLightLevel = AsPhysical(pTargetEnt)->GetLightingTotal();
   if (fLightLevel > LIGHT_AI_LEVEL_MAX)
     return LIGHT_AI_LEVEL_MAX;
 
@@ -2744,8 +2747,8 @@ CTaskSimpleFight *CPedIntelligence::GetTaskFighting() const {
   if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
       m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() ==
           CTaskTypes::TASK_SIMPLE_FIGHT)
-    return (CTaskSimpleFight *)m_taskManager.GetTaskSecondary(
-        TASK_SECONDARY_ATTACK);
+    return AsTask<CTaskSimpleFight>(
+        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK));
   return nullptr;
 }
 
@@ -2753,8 +2756,8 @@ CTaskSimpleUseGun *CPedIntelligence::GetTaskUseGun() const {
   if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
       m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() ==
           CTaskTypes::TASK_SIMPLE_USE_GUN)
-    return (CTaskSimpleUseGun *)m_taskManager.GetTaskSecondary(
-        TASK_SECONDARY_ATTACK);
+    return AsTask<CTaskSimpleUseGun>(
+        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK));
   return nullptr;
 }
 
@@ -2762,8 +2765,8 @@ CTaskSimpleThrowProjectile *CPedIntelligence::GetTaskThrow() const {
   if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK) &&
       m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK)->GetTaskType() ==
           CTaskTypes::TASK_SIMPLE_THROW)
-    return (CTaskSimpleThrowProjectile *)m_taskManager.GetTaskSecondary(
-        TASK_SECONDARY_ATTACK);
+    return AsTask<CTaskSimpleThrowProjectile>(
+        m_taskManager.GetTaskSecondary(TASK_SECONDARY_ATTACK));
   return nullptr;
 }
 
@@ -2772,14 +2775,14 @@ CPedIntelligence::GetTaskHold(const bool bOnlyReturnSecondaryTask) const {
   if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM) &&
       m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM)
               ->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
-    return (CTaskSimpleHoldEntity *)m_taskManager.GetTaskSecondary(
-        TASK_SECONDARY_PARTIAL_ANIM);
+    return AsTask<CTaskSimpleHoldEntity>(
+        m_taskManager.GetTaskSecondary(TASK_SECONDARY_PARTIAL_ANIM));
   if (!bOnlyReturnSecondaryTask) {
     CTask *pTask = m_taskManager.GetSimplestActiveTask();
     if (pTask &&
         (pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_PICKUP_ENTITY ||
          pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_PUTDOWN_ENTITY))
-      return (CTaskSimpleHoldEntity *)pTask;
+      return AsTask<CTaskSimpleHoldEntity>(pTask);
   }
   return nullptr;
 }
@@ -2787,7 +2790,7 @@ CPedIntelligence::GetTaskHold(const bool bOnlyReturnSecondaryTask) const {
 CTaskSimpleSwim *CPedIntelligence::GetTaskSwim() const {
   if (CTask *pTask = m_taskManager.GetSimplestActiveTask()) {
     if (pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_SWIM)
-      return (CTaskSimpleSwim *)pTask;
+      return AsTask<CTaskSimpleSwim>(pTask);
   }
   return nullptr;
 }
@@ -2797,12 +2800,12 @@ CPedIntelligence::GetTaskDuck(bool bSecondaryVersionOnly) const {
   if (m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK) &&
       m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK)->GetTaskType() ==
           CTaskTypes::TASK_SIMPLE_DUCK)
-    return (CTaskSimpleDuck *)m_taskManager.GetTaskSecondary(
-        TASK_SECONDARY_DUCK);
+    return AsTask<CTaskSimpleDuck>(
+        m_taskManager.GetTaskSecondary(TASK_SECONDARY_DUCK));
   if (!bSecondaryVersionOnly) {
     CTask *pTask = m_taskManager.GetSimplestActiveTask();
     if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_DUCK)
-      return (CTaskSimpleDuck *)pTask;
+      return AsTask<CTaskSimpleDuck>(pTask);
   }
   return nullptr;
 }
@@ -2811,7 +2814,7 @@ CTaskSimpleJetPack *CPedIntelligence::GetTaskJetPack() const {
   if (m_pPed->IsPlayer()) {
     CTask *pTask = m_taskManager.GetSimplestActiveTask();
     if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_JETPACK)
-      return (CTaskSimpleJetPack *)pTask;
+      return AsTask<CTaskSimpleJetPack>(pTask);
   }
   return nullptr;
 }
@@ -2819,14 +2822,14 @@ CTaskSimpleJetPack *CPedIntelligence::GetTaskJetPack() const {
 CTaskSimpleInAir *CPedIntelligence::GetTaskInAir() const {
   CTask *pTask = m_taskManager.GetSimplestActiveTask();
   if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_IN_AIR)
-    return (CTaskSimpleInAir *)pTask;
+    return AsTask<CTaskSimpleInAir>(pTask);
   return nullptr;
 }
 
 CTaskSimpleClimb *CPedIntelligence::GetTaskClimb() const {
   CTask *pTask = m_taskManager.GetSimplestActiveTask();
   if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_CLIMB)
-    return (CTaskSimpleClimb *)pTask;
+    return AsTask<CTaskSimpleClimb>(pTask);
   return nullptr;
 }
 
@@ -2834,7 +2837,7 @@ bool CPedIntelligence::GetUsingParachute() const {
   if (m_pPed->GetWeapon()->GetWeaponType() == WEAPONTYPE_PARACHUTE &&
       !m_pPed->GetIsStanding() && !m_pPed->m_nPhysicalFlags.bIsInWater) {
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetFirstAssociation(
-        (RpClump *)m_pPed->m_pRwObject, ABA_FLAG_ISPARTIAL);
+        m_pPed->GetRwClump(), ABA_FLAG_ISPARTIAL);
     for (; pAnim; pAnim = RpAnimBlendGetNextAssociation(pAnim)) {
       if (!_stricmp(CAnimManager::GetAnimationBlock(
                         pAnim->GetAnimHierarchy()->GetAnimBlock())
@@ -2854,7 +2857,7 @@ void CPedIntelligence::SetTaskDuckSecondary(uint16 nTime) {
   AddTaskSecondaryDuck(new CTaskSimpleDuck(DUCK_TASK_CONTROLLED, nTime, -1));
   if (GetTaskUseGun())
     GetTaskUseGun()->ClearAnim(m_pPed);
-  ((CTaskSimple *)GetTaskSecondaryDuck())->ProcessPed(m_pPed);
+  AsTask<CTaskSimple>(GetTaskSecondaryDuck())->ProcessPed(m_pPed);
 }
 
 void CPedIntelligence::ClearTaskDuckSecondary() {
@@ -2933,11 +2936,12 @@ void CPedIntelligence::FlushImmediately(const bool bRestartDefaultTasks) {
   int32 objCreatedBy = -1;
   bool bVisible;
   if (pTask && pTask->GetTaskType() == CTaskTypes::TASK_SIMPLE_HOLD_ENTITY) {
-    CTaskSimpleHoldEntity *pHoldEntityTask = (CTaskSimpleHoldEntity *)pTask;
+    CTaskSimpleHoldEntity *pHoldEntityTask =
+        AsTask<CTaskSimpleHoldEntity>(pTask);
     if (pHoldEntityTask->GetEntityBeingHeld()) {
       if (pHoldEntityTask->GetEntityBeingHeld()->GetIsTypeObject()) {
         objCreatedBy =
-            ((CObject *)pHoldEntityTask->GetEntityBeingHeld())->ObjectCreatedBy;
+            AsObject(pHoldEntityTask->GetEntityBeingHeld())->ObjectCreatedBy;
         bVisible = pHoldEntityTask->GetEntityBeingHeld()->m_nFlags.bIsVisible;
         pTaskHold = pTask->Clone();
       } else {
@@ -2970,14 +2974,15 @@ void CPedIntelligence::FlushImmediately(const bool bRestartDefaultTasks) {
 
   if (pTaskHold) {
     if (objCreatedBy != -1) {
-      ((CObject *)((CTaskSimpleHoldEntity *)pTaskHold)->GetEntityBeingHeld())
+      static_cast<CObject *>(
+          AsTask<CTaskSimpleHoldEntity>(pTaskHold)->GetEntityBeingHeld())
           ->ObjectCreatedBy = objCreatedBy;
-      ((CTaskSimpleHoldEntity *)pTaskHold)
+      AsTask<CTaskSimpleHoldEntity>(pTaskHold)
           ->GetEntityBeingHeld()
           ->m_nFlags.bIsVisible = bVisible;
     }
     AddTaskSecondaryPartialAnim(pTaskHold);
-    ((CTaskSimple *)pTaskHold)->ProcessPed(m_pPed);
+    AsTask<CTaskSimple>(pTaskHold)->ProcessPed(m_pPed);
   }
 
   if (pTaskFacial)
@@ -3019,8 +3024,8 @@ void CPedIntelligence::ProcessFirst() {
 
   if (m_pPed->m_nPedFlags.bInVehicle && m_pPed->m_pMyVehicle &&
       m_pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-    ((CBike *)m_pPed->m_pMyVehicle)->m_nFixLeftHand = false;
-    ((CBike *)m_pPed->m_pMyVehicle)->m_nFixRightHand = false;
+    AsBike(m_pPed->m_pMyVehicle)->m_nFixLeftHand = false;
+    AsBike(m_pPed->m_pMyVehicle)->m_nFixRightHand = false;
   }
 
   m_pPed->m_nPedFlags.bMoveAnimSpeedHasBeenSetByTask = false;
@@ -3059,14 +3064,16 @@ void CPedIntelligence::ProcessAfterProcCol() {
   CTask *pSimplestTask = m_taskManager.GetSimplestActiveTask();
   if (pSimplestTask && pSimplestTask->IsSimpleTask()) {
     bNoTask = false;
-    bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
+    bDidPositioning =
+        AsTask<CTaskSimple>(pSimplestTask)->SetPedPosition(m_pPed);
   }
 
   // the simplest active task didn't position the ped: the default task may
   if (!bDidPositioning && !bNoTask) {
     pSimplestTask = m_taskManager.GetSimplestTask(TASK_PRIORITY_DEFAULT);
     if (pSimplestTask && pSimplestTask->IsSimpleTask())
-      bDidPositioning = ((CTaskSimple *)pSimplestTask)->SetPedPosition(m_pPed);
+      bDidPositioning =
+          AsTask<CTaskSimple>(pSimplestTask)->SetPedPosition(m_pPed);
   }
 
   if (bDidPositioning) {
@@ -3084,12 +3091,12 @@ void CPedIntelligence::ProcessAfterPreRender() {
 
   if (GetTaskSecondaryPartialAnim() &&
       GetTaskSecondaryPartialAnim()->IsSimpleTask()) {
-    if (((CTaskSimple *)GetTaskSecondaryPartialAnim())
+    if (AsTask<CTaskSimple>(GetTaskSecondaryPartialAnim())
             ->SetPedPosition(m_pPed)) {
       if (GetTaskSecondaryAttack()) {
         if (GetTaskSecondaryAttack()->GetTaskType() ==
             CTaskTypes::TASK_SIMPLE_HOLD_ENTITY)
-          ((CTaskSimple *)GetTaskSecondaryAttack())->SetPedPosition(m_pPed);
+          AsTask<CTaskSimple>(GetTaskSecondaryAttack())->SetPedPosition(m_pPed);
       }
     }
   }
@@ -3102,7 +3109,7 @@ void CPedIntelligence::ProcessAfterPreRender() {
     if (pWeapon->m_pWeaponFxSys) {
       // the molotov's effect follows the hand
       RpHAnimHierarchy *pHierarchy =
-          GetAnimHierarchyFromSkinClump((RpClump *)m_pPed->GetRwObject());
+          GetAnimHierarchyFromSkinClump(m_pPed->GetRwClump());
       int32 boneId = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
       RwMatrix *pPedHandMat =
           &RpHAnimHierarchyGetMatrixArray(pHierarchy)[boneId];
@@ -3123,7 +3130,7 @@ void CPedIntelligence::ProcessAfterPreRender() {
 
   if (m_pPed->m_nPedFlags.bInVehicle && m_pPed->m_pMyVehicle &&
       m_pPed->m_pMyVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-    ((CBike *)m_pPed->m_pMyVehicle)->FixHandsToBars(m_pPed);
+    AsBike(m_pPed->m_pMyVehicle)->FixHandsToBars(m_pPed);
   }
 
   g_LoadMonitor.EndTimer(ePedAI);
@@ -3175,17 +3182,17 @@ CVehicle *CPedIntelligence::IsInACarOrEnteringOne() {
 
   if ((pTask = FindTaskActiveByType(
            CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER)) != nullptr) {
-    return ((CTaskComplexEnterCarAsDriver *)pTask)->GetTargetVehicle();
+    return AsTask<CTaskComplexEnterCarAsDriver>(pTask)->GetTargetVehicle();
   }
 
   if ((pTask = FindTaskActiveByType(
            CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER)) != nullptr) {
-    return ((CTaskComplexEnterCarAsPassenger *)pTask)->GetTargetVehicle();
+    return AsTask<CTaskComplexEnterCarAsPassenger>(pTask)->GetTargetVehicle();
   }
 
   if ((pTask = FindTaskActiveByType(CTaskTypes::TASK_SIMPLE_CAR_DRIVE)) !=
       nullptr) {
-    return ((CTaskSimpleCarDrive *)pTask)->m_pTargetVehicle;
+    return AsTask<CTaskSimpleCarDrive>(pTask)->m_pTargetVehicle;
   }
 
   return nullptr;
@@ -3274,7 +3281,7 @@ bool CPedIntelligence::IsPedGoingSomewhereOnFoot() const {
 int CPedIntelligence::GetMoveStateFromGoToTask() const {
   CTask *pSimplestTask = GetTaskActiveSimplest();
   if (pSimplestTask && CTask::IsGoToTask(pSimplestTask)) {
-    CTaskSimpleGoTo *taskGoTo = (CTaskSimpleGoTo *)pSimplestTask;
+    CTaskSimpleGoTo *taskGoTo = AsTask<CTaskSimpleGoTo>(pSimplestTask);
     return taskGoTo->GetMoveState();
   }
   return PEDMOVE_STILL;
@@ -3318,7 +3325,7 @@ bool CPedIntelligence::TestForStealthKill(CPed *pTargetPed,
   const CTask *pTaskActive = pTargetPed->GetPedIntelligence()->GetTaskActive();
   if (pTaskActive &&
       pTaskActive->GetTaskType() == CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT &&
-      ((CTaskComplexKillPedOnFoot *)pTaskActive)->GetTargetPed() == m_pPed)
+      AsTask<CTaskComplexKillPedOnFoot>(pTaskActive)->GetTargetPed() == m_pPed)
     return false;
 
   if (pTargetPed->GetPedIntelligence()->GetCurrentEvent() &&
@@ -3418,13 +3425,13 @@ void CPedIntelligence::LookAtInterestingEntities() {
 // drops out.
 void CPedIntelligence::AddInterestingEntity(CEntity *pEntity) {
   for (int32 i = NUM_INTERESTING_ENTITIES - 1; i > 0; i--) {
-    TIDYREF(m_pInterestingEntities[i], (CEntity **)&m_pInterestingEntities[i]);
+    TIDYREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
     m_pInterestingEntities[i] = m_pInterestingEntities[i - 1];
     if (m_pInterestingEntities[i])
       REGREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
   }
 
-  TIDYREF(m_pInterestingEntities[0], (CEntity **)&m_pInterestingEntities[0]);
+  TIDYREF(m_pInterestingEntities[0], &m_pInterestingEntities[0]);
   m_pInterestingEntities[0] = pEntity;
   if (pEntity)
     REGREF(pEntity, &m_pInterestingEntities[0]);
@@ -3437,16 +3444,15 @@ bool8 CPedIntelligence::RemoveInterestingEntity(CEntity *pEntity) {
       for (shift_loop = i; shift_loop < NUM_INTERESTING_ENTITIES - 1;
            shift_loop++) {
         TIDYREF(m_pInterestingEntities[shift_loop],
-                (CEntity **)&m_pInterestingEntities[shift_loop]);
+                &m_pInterestingEntities[shift_loop]);
         m_pInterestingEntities[shift_loop] =
             m_pInterestingEntities[shift_loop + 1];
         if (m_pInterestingEntities[shift_loop])
           REGREF(m_pInterestingEntities[shift_loop],
                  &m_pInterestingEntities[shift_loop]);
       }
-      TIDYREF(
-          m_pInterestingEntities[NUM_INTERESTING_ENTITIES - 1],
-          (CEntity **)&m_pInterestingEntities[NUM_INTERESTING_ENTITIES - 1]);
+      TIDYREF(m_pInterestingEntities[NUM_INTERESTING_ENTITIES - 1],
+              &m_pInterestingEntities[NUM_INTERESTING_ENTITIES - 1]);
       m_pInterestingEntities[NUM_INTERESTING_ENTITIES - 1] = nullptr;
       return true;
     }
@@ -3456,7 +3462,7 @@ bool8 CPedIntelligence::RemoveInterestingEntity(CEntity *pEntity) {
 
 void CPedIntelligence::RemoveAllInterestingEntities() {
   for (int32 i = 0; i < NUM_INTERESTING_ENTITIES; i++) {
-    TIDYREF(m_pInterestingEntities[i], (CEntity **)&m_pInterestingEntities[i]);
+    TIDYREF(m_pInterestingEntities[i], &m_pInterestingEntities[i]);
     m_pInterestingEntities[i] = nullptr;
   }
 }
@@ -3693,7 +3699,7 @@ void CInterestingEvents::ScanForNearbyEntities() {
       pNode = pPedPtrList->GetHeadPtr();
 
       while (pNode) {
-        CPed *pPed = (CPed *)pNode->GetPtr();
+        CPed *pPed = static_cast<CPed *>(pNode->GetPtr());
         pNode = pNode->GetNextPtr();
 
         if (pPed->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3727,7 +3733,7 @@ void CInterestingEvents::ScanForNearbyEntities() {
 
       pNode = pVehiclePtrList->GetHeadPtr();
       while (pNode) {
-        CVehicle *pVehicle = (CVehicle *)pNode->GetPtr();
+        CVehicle *pVehicle = static_cast<CVehicle *>(pNode->GetPtr());
         pNode = pNode->GetNextPtr();
 
         if (pVehicle->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3910,7 +3916,7 @@ void CInterestingEvents::InvalidateNonVisibleEvents() {
           false, false, true, false);
       if (!bLOS) {
         pEvent->m_iStartTime = 0;
-        TIDYREF(pEvent->m_pEntity, (CEntity **)&pEvent->m_pEntity);
+        TIDYREF(pEvent->m_pEntity, &pEvent->m_pEntity);
         pEvent->m_pEntity = nullptr;
 
         if (m_iLookingAtEvent == i)
@@ -3929,9 +3935,11 @@ void *CPedIntelligence::operator new(size_t nSize, int32 index) {
 }
 
 void CPedIntelligence::operator delete(void *pVoid) {
-  CPools::GetPedIntelligencePool().Delete((CPedIntelligence *)pVoid);
+  CPools::GetPedIntelligencePool().Delete(
+      static_cast<CPedIntelligence *>(pVoid));
 }
 
 void CPedIntelligence::operator delete(void *pVoid, int32 index) {
-  CPools::GetPedIntelligencePool().Delete((CPedIntelligence *)pVoid);
+  CPools::GetPedIntelligencePool().Delete(
+      static_cast<CPedIntelligence *>(pVoid));
 }

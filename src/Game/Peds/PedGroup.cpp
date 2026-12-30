@@ -328,7 +328,7 @@ void CPedGroupMembership::RemoveMember(const int iSlot) {
   CPed *pPed = m_pMembers[iSlot];
   if (pPed == nullptr) // an empty slot: PC went on to dereference it
     return;
-  CLEAN_UP_REFERENCE(pPed, (CEntity **)&m_pMembers[iSlot]);
+  CLEAN_UP_REFERENCE(pPed, &m_pMembers[iSlot]);
 
   if (!m_pMembers[iSlot]->IsPlayer()) {
     if (m_pMembers[iSlot]->m_nPedFlags.bClearRadarBlipOnDeath) {
@@ -347,7 +347,7 @@ void CPedGroupMembership::RemoveMember(const int iSlot) {
 
 void CPedGroupMembership::AddMember(CPed *pPed, const int iSlot) {
   m_pMembers[iSlot] = pPed;
-  REGREF(pPed, (CEntity **)&m_pMembers[iSlot]);
+  REGREF(pPed, &m_pMembers[iSlot]);
 
   // the original looks through the player group's followers and does nothing
   // with the result: probably an assert
@@ -523,9 +523,8 @@ void CPedGroupDefaultTaskAllocatorRandom::AllocateDefaultTasks(
                                          10.0f);
 
         CTaskComplexGangFollower *pFollowTask =
-            (CTaskComplexGangFollower *)pGroupIntelligence
-                ->m_defaultPedTaskPairs[i]
-                .m_pTask;
+            AsTask<CTaskComplexGangFollower>(
+                pGroupIntelligence->m_defaultPedTaskPairs[i].m_pTask);
         if (pPedGroup->m_followLeader) {
           pFollowTask->SetFollowLeader(true);
         } else {
@@ -721,7 +720,7 @@ bool CPedGroupIntelligence::AddEvent(CEvent &rEvent) {
   if (rEvent.GetEventType() != CEventTypes::EVENT_GROUP_EVENT)
     return false;
 
-  CEventGroupEvent &rEventGroupEvent = (CEventGroupEvent &)rEvent;
+  CEventGroupEvent &rEventGroupEvent = static_cast<CEventGroupEvent &>(rEvent);
   if (!rEventGroupEvent.AffectsPedGroup(m_pPedGroup))
     return false;
   if (!rEventGroupEvent.GetBaseEvent()->AffectsPedGroup(m_pPedGroup))
@@ -729,7 +728,7 @@ bool CPedGroupIntelligence::AddEvent(CEvent &rEvent) {
 
   CEntity *pSourceEntity = rEventGroupEvent.GetBaseEvent()->GetSourceEntity();
   if (pSourceEntity && pSourceEntity->GetType() == ENTITY_TYPE_PED) {
-    CPed *pSourcePed = (CPed *)pSourceEntity;
+    CPed *pSourcePed = AsPed(pSourceEntity);
     if (m_pPedGroup->GetGroupMembership()->IsMember(pSourcePed))
       return false;
   }
@@ -737,20 +736,20 @@ bool CPedGroupIntelligence::AddEvent(CEvent &rEvent) {
   CEvent *pBaseEvent = rEventGroupEvent.GetBaseEvent();
   if (pBaseEvent->HasEditableResponse()) {
     CEventEditableResponse *pEventEditableResponse =
-        (CEventEditableResponse *)pBaseEvent;
+        AsEvent<CEventEditableResponse>(pBaseEvent);
     pEventEditableResponse->ComputeResponseTaskType(m_pPedGroup);
     if (!pEventEditableResponse->WillRespond())
       return false;
   }
 
   if (m_pHighestPriorityEvent == nullptr) {
-    m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
+    m_pHighestPriorityEvent = AsEvent<CEventGroupEvent>(rEvent.Clone());
     return true;
   }
   if (rEventGroupEvent.BaseEventTakesPriorityOverBaseEvent(
           *m_pHighestPriorityEvent)) {
     delete m_pHighestPriorityEvent;
-    m_pHighestPriorityEvent = (CEventGroupEvent *)rEvent.Clone();
+    m_pHighestPriorityEvent = AsEvent<CEventGroupEvent>(rEvent.Clone());
     return true;
   }
   return false;
@@ -941,9 +940,10 @@ bool CPedGroupIntelligence::IsCurrentEventValid() const {
   if (m_pCurrentEvent && m_pCurrentEvent->GetBaseEvent()->GetEventType() ==
                              CEventTypes::EVENT_PLAYER_COMMAND_TO_GROUP) {
     CEventPlayerCommandToGroupAttack *p =
-        (CEventPlayerCommandToGroupAttack *)m_pCurrentEvent->GetBaseEvent();
+        AsEvent<CEventPlayerCommandToGroupAttack>(
+            m_pCurrentEvent->GetBaseEvent());
     if (p->GetSourceEntity() && p->GetSourceEntity()->GetIsTypePed()) {
-      CPed *pTarget = (CPed *)p->GetSourceEntity();
+      CPed *pTarget = AsPed(p->GetSourceEntity());
       if (m_pPedGroup->GetGroupMembership()->IsMember(pTarget)) {
         return false;
       }
@@ -1009,7 +1009,7 @@ void CPedGroupIntelligence::ProcessIgnorePlayerGroup() {
     } else if (m_pCurrentEvent) {
       CEntity *pSource = m_pCurrentEvent->GetBaseEvent()->GetSourceEntity();
       if (pSource && pSource->GetIsTypePed()) {
-        CPed *pSourcePed = (CPed *)pSource;
+        CPed *pSourcePed = AsPed(pSource);
         CPedGroup *pSourcePedGroup = CPedGroups::GetPedsGroup(pSourcePed);
         if (pSourcePedGroup &&
             pSourcePedGroup->GetGroupMembership()->GetLeader() ==
@@ -1225,7 +1225,7 @@ CTaskAllocator *CGroupEventHandler::ComputeEventResponseTasks(
 CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderEnteredCar(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   const CEventLeaderEnteredCarAsDriver &rEventLeaderEnteredCar =
-      (const CEventLeaderEnteredCarAsDriver &)rEvent;
+      static_cast<const CEventLeaderEnteredCarAsDriver &>(rEvent);
 
   const CPedGroupMembership &membership = *pPedGroup->GetGroupMembership();
   CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
@@ -1381,19 +1381,18 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseLeaderExitedCar(
       if (pVeh == nullptr || !pFollower->m_nPedFlags.bInVehicle ||
           pVeh != membership.GetLeader()->m_pMyVehicle) {
         CTaskComplexEnterCarAsPassengerWait *pEnterTask =
-            (CTaskComplexEnterCarAsPassengerWait *)pFollower
-                ->GetPedIntelligence()
-                ->FindTaskByType(
-                    CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT);
+            AsTask<CTaskComplexEnterCarAsPassengerWait>(
+                pFollower->GetPedIntelligence()->FindTaskByType(
+                    CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT));
         pVeh = nullptr;
         if (pEnterTask) {
           pVeh = pEnterTask->GetTargetVehicle();
         }
         if (pVeh == nullptr) {
           CTaskComplexEnterCarAsPassenger *pEnterCarTask =
-              (CTaskComplexEnterCarAsPassenger *)pFollower->GetPedIntelligence()
-                  ->FindTaskByType(
-                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+              AsTask<CTaskComplexEnterCarAsPassenger>(
+                  pFollower->GetPedIntelligence()->FindTaskByType(
+                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER));
           if (pEnterCarTask) {
             pVeh = pEnterCarTask->GetTargetVehicle();
           }
@@ -1468,19 +1467,18 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsLeaderQuitEnteringCar(
       } else {
         CVehicle *pVeh = nullptr;
         CTaskComplexEnterCarAsPassengerWait *pEnterTask =
-            (CTaskComplexEnterCarAsPassengerWait *)pFollower
-                ->GetPedIntelligence()
-                ->FindTaskByType(
-                    CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT);
+            AsTask<CTaskComplexEnterCarAsPassengerWait>(
+                pFollower->GetPedIntelligence()->FindTaskByType(
+                    CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER_WAIT));
         if (pEnterTask) {
           pVeh = pEnterTask->GetTargetVehicle();
         }
 
         if (pVeh == nullptr) {
           CTaskComplexEnterCarAsPassenger *pEnterCarTask =
-              (CTaskComplexEnterCarAsPassenger *)pFollower->GetPedIntelligence()
-                  ->FindTaskByType(
-                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+              AsTask<CTaskComplexEnterCarAsPassenger>(
+                  pFollower->GetPedIntelligence()->FindTaskByType(
+                      CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER));
           if (pEnterCarTask) {
             pVeh = pEnterCarTask->GetTargetVehicle();
           }
@@ -1530,7 +1528,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePedThreat(
   CTaskAllocator *pAllocator = nullptr;
 
   const CEventAcquaintancePed &rEventPedThreat =
-      (const CEventAcquaintancePed &)rEvent;
+      static_cast<const CEventAcquaintancePed &>(rEvent);
   const int iGroupTaskType = rEventPedThreat.GetResponseTaskType();
   CPed *pThreatPed = rEventPedThreat.GetAcquaintancePed();
   if (pThreatPed) {
@@ -1576,7 +1574,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponsePedFriend(
   CTaskAllocator *pAllocator = nullptr;
 
   const CEventAcquaintancePed &rEventPedFriend =
-      (const CEventAcquaintancePed &)rEvent;
+      static_cast<const CEventAcquaintancePed &>(rEvent);
   const int iGroupTaskType = rEventPedFriend.GetResponseTaskType();
   CPed *pFriendPed = rEventPedFriend.GetAcquaintancePed();
   if (pFriendPed) {
@@ -1609,7 +1607,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseSeenCop(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  const CEventSeenCop &rEventSeenCop = (const CEventSeenCop &)rEvent;
+  const CEventSeenCop &rEventSeenCop =
+      static_cast<const CEventSeenCop &>(rEvent);
   const int iGroupTaskType = rEventSeenCop.GetResponseTaskType();
   CPed *pInflictorPed = rEventSeenCop.GetAcquaintancePed();
 
@@ -1636,7 +1635,8 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseSexyPed(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  const CEventSexyPed &rEventSexyPed = (const CEventSexyPed &)rEvent;
+  const CEventSexyPed &rEventSexyPed =
+      static_cast<const CEventSexyPed &>(rEvent);
   const int iGroupTaskType = rEventSexyPed.GetResponseTaskType();
   CPed *pSexyPed = rEventSexyPed.GetSexyPed();
   if (pSexyPed) {
@@ -1669,10 +1669,12 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseGunAimedAt(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  CEventGunAimedAt &rEventGunAimedAt = (CEventGunAimedAt &)rEvent;
+  // PC sets the response task on the event it was given, const or not
+  CEventGunAimedAt &rEventGunAimedAt =
+      static_cast<CEventGunAimedAt &>(const_cast<CEvent &>(rEvent));
   CEntity *pInflictor = rEventGunAimedAt.GetSourceEntity();
   if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED) {
-    CPed *pInflictorPed = (CPed *)pInflictor;
+    CPed *pInflictorPed = AsPed(pInflictor);
 
     if (pPedGroup->GetGroupCreatedBy() == CPedGroup::RANDOM_GROUP &&
         pInflictorPed->IsPlayer()) {
@@ -1709,11 +1711,12 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseShotFired(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  const CEventGunShot &rEventGunShot = (const CEventGunShot &)rEvent;
+  const CEventGunShot &rEventGunShot =
+      static_cast<const CEventGunShot &>(rEvent);
   const int iGroupTaskType = rEventGunShot.GetResponseTaskType();
   CEntity *pInflictor = rEventGunShot.GetFiringEntity();
   if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED) {
-    CPed *pInflictorPed = (CPed *)pInflictor;
+    CPed *pInflictorPed = AsPed(pInflictor);
     switch (iGroupTaskType) {
     case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
       pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed,
@@ -1738,11 +1741,11 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseDraggedOutCar(
   CTaskAllocator *pAllocator = nullptr;
 
   const CEventDraggedOutCar &rEventDragged =
-      (const CEventDraggedOutCar &)rEvent;
+      static_cast<const CEventDraggedOutCar &>(rEvent);
   const int iGroupTaskType = rEventDragged.GetResponseTaskType();
   CEntity *pInflictor = rEventDragged.GetDraggingPed();
   if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED) {
-    CPed *pInflictorPed = (CPed *)pInflictor;
+    CPed *pInflictorPed = AsPed(pInflictor);
     switch (iGroupTaskType) {
     case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
       if (pInflictorPed->IsPlayer() && pOriginatorPed &&
@@ -1777,11 +1780,13 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseDamage(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  CEventDamage &rEventDamage = (CEventDamage &)rEvent;
+  // PC sets the response task on the event it was given, const or not
+  CEventDamage &rEventDamage =
+      static_cast<CEventDamage &>(const_cast<CEvent &>(rEvent));
   const int iGroupTaskType = rEventDamage.GetResponseTaskType();
   CEntity *pInflictor = rEventDamage.GetInflictor();
   if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED) {
-    CPed *pInflictorPed = (CPed *)pInflictor;
+    CPed *pInflictorPed = AsPed(pInflictor);
 
     if (pPedGroup->GetGroupCreatedBy() == CPedGroup::RANDOM_GROUP &&
         pInflictorPed->IsPlayer()) {
@@ -1821,11 +1826,12 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseVehicleDamage(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   CTaskAllocator *pAllocator = nullptr;
 
-  const CEventVehicleDamage &rEventDamage = (const CEventVehicleDamage &)rEvent;
+  const CEventVehicleDamage &rEventDamage =
+      static_cast<const CEventVehicleDamage &>(rEvent);
   const int iGroupTaskType = rEventDamage.GetResponseTaskType();
   CEntity *pInflictor = rEventDamage.GetInflictor();
   if (pInflictor && pInflictor->GetType() == ENTITY_TYPE_PED) {
-    CPed *pInflictorPed = (CPed *)pInflictor;
+    CPed *pInflictorPed = AsPed(pInflictor);
     switch (iGroupTaskType) {
     case CTaskTypes::TASK_GROUP_KILL_THREATS_BASIC:
       pAllocator = ComputeKillThreatsBasicResponse(pPedGroup, pInflictorPed,
@@ -1855,7 +1861,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseVehicleDamage(
 
 CTaskAllocator *CGroupEventHandler::ComputeResponseNewGangMember(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
-  CPed *pNewPed = ((const CEventNewGangMember &)rEvent).m_pPed;
+  CPed *pNewPed = static_cast<const CEventNewGangMember &>(rEvent).m_pPed;
   CPedGroupMembership *pMembership = pPedGroup->GetGroupMembership();
   CPedGroupIntelligence *pIntelligence = pPedGroup->GetGroupIntelligence();
 
@@ -1880,7 +1886,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseNewGangMember(
 CTaskAllocator *CGroupEventHandler::ComputeResponsePlayerCommand(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
   const CEventPlayerCommandToGroup &rEventPlyrCommand =
-      (const CEventPlayerCommandToGroup &)rEvent;
+      static_cast<const CEventPlayerCommandToGroup &>(rEvent);
   CPed *pSourcePed = rEventPlyrCommand.GetSourcePed();
   const int iCommandType = rEventPlyrCommand.GetCommandType();
 
@@ -1931,7 +1937,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseGather(
 
 CTaskAllocator *CGroupEventHandler::ComputeResponseDanger(
     const CEvent &rEvent, CPedGroup *pPedGroup, CPed *pOriginatorPed) {
-  const CEventDanger &eventDanger = (const CEventDanger &)rEvent;
+  const CEventDanger &eventDanger = static_cast<const CEventDanger &>(rEvent);
   CEntity *pSourceEntity = eventDanger.GetSourceEntity();
 
   if (!pSourceEntity || !pSourceEntity->GetIsTypePed()) {
@@ -1943,7 +1949,7 @@ CTaskAllocator *CGroupEventHandler::ComputeResponseDanger(
   const int iTaskType = eventDanger.GetResponseTaskType();
   switch (iTaskType) {
   case CTaskTypes::TASK_GROUP_FLEE_THREAT:
-    p = ComputeFleePedResponse(pPedGroup, (CPed *)pSourceEntity, pOriginatorPed,
+    p = ComputeFleePedResponse(pPedGroup, AsPed(pSourceEntity), pOriginatorPed,
                                false);
     break;
   default:
@@ -1960,8 +1966,8 @@ CTaskAllocator *CGroupEventHandler::ComputeLeanOnVehicleResponse(
   CPed *pLeader = pMembership->GetLeader();
   if (pLeader) {
     CTaskGoToVehicleAndLean task(
-        ((const CEventLeanOnVehicle &)rEvent).m_pVehicle,
-        ((const CEventLeanOnVehicle &)rEvent).m_time);
+        static_cast<const CEventLeanOnVehicle &>(rEvent).m_pVehicle,
+        static_cast<const CEventLeanOnVehicle &>(rEvent).m_time);
     pIntelligence->SetEventResponseTask(pLeader, true, task, false,
                                         CTaskSimpleNone(), -1);
   }
@@ -2377,10 +2383,10 @@ CTaskAllocator *CGroupEventHandler::ComputeMemberResponses(
     CPed *pMember = membership.GetMember(i);
     if (pMember && pMember->IsAlive()) {
       if (pClone->HasEditableResponse()) {
-        ((CEventEditableResponse *)pClone)
-            ->SetResponseTaskType(CTaskTypes::TASK_NONE);
-        ((CEventEditableResponse *)pClone)
-            ->ComputeResponseTaskType(pMember, true);
+        AsEvent<CEventEditableResponse>(pClone)->SetResponseTaskType(
+            CTaskTypes::TASK_NONE);
+        AsEvent<CEventEditableResponse>(pClone)->ComputeResponseTaskType(
+            pMember, true);
       }
 
       CTask *pTask = CEventHandler::ComputeEventResponseTask(*pMember, *pClone);
@@ -2570,15 +2576,17 @@ bool CPedGroup::IsAnyoneUsingCar(const CVehicle &vehicle) const {
       }
 
       CTaskComplexEnterCarAsDriver *pDriverTask =
-          (CTaskComplexEnterCarAsDriver *)pMember->GetPedIntelligence()
-              ->FindTaskByType(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
+          AsTask<CTaskComplexEnterCarAsDriver>(
+              pMember->GetPedIntelligence()->FindTaskByType(
+                  CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER));
       if (pDriverTask && pDriverTask->GetTargetVehicle() == &vehicle) {
         return true;
       }
 
       CTaskComplexEnterCarAsPassenger *pPassengerTask =
-          (CTaskComplexEnterCarAsPassenger *)pMember->GetPedIntelligence()
-              ->FindTaskByType(CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
+          AsTask<CTaskComplexEnterCarAsPassenger>(
+              pMember->GetPedIntelligence()->FindTaskByType(
+                  CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER));
       if (pPassengerTask && pPassengerTask->GetTargetVehicle() == &vehicle) {
         return true;
       }
@@ -2924,8 +2932,7 @@ bool CPedGroupPlacer::PlaceFormationGroup(
           pNewPed->SetPosition(vPedPos.x, vPedPos.y, fNewPedZ);
           gangMembers[iNoOfSuccessfulPedSpawns] = pNewPed;
           iNoOfSuccessfulPedSpawns++;
-          CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(),
-                                            0);
+          CVisibilityPlugins::SetClumpAlpha(pNewPed->GetRwClump(), 0);
         }
       }
     }
@@ -3074,8 +3081,7 @@ bool CPedGroupPlacer::PlaceChatGroup(
                 vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
             pNewPed->m_fCurrentHeading = fHeading;
             pNewPed->m_fDesiredHeading = fHeading;
-            CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(),
-                                              0);
+            CVisibilityPlugins::SetClumpAlpha(pNewPed->GetRwClump(), 0);
           } else {
             CPopulation::RemovePed(pNewPed);
           }
@@ -3224,8 +3230,7 @@ bool CPedGroupPlacer::PlaceRandomGroup(
                 vCentrePos.x, vCentrePos.y, vPedPos.x, vPedPos.y);
             pNewPed->m_fCurrentHeading = fHeading;
             pNewPed->m_fDesiredHeading = fHeading;
-            CVisibilityPlugins::SetClumpAlpha((RpClump *)pNewPed->GetRwObject(),
-                                              0);
+            CVisibilityPlugins::SetClumpAlpha(pNewPed->GetRwClump(), 0);
           } else {
             CPopulation::RemovePed(pNewPed);
           }
