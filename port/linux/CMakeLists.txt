@@ -823,6 +823,13 @@ target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
 
+# CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
+# links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
+add_executable(link_list_test tests/link_list.cpp)
+target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
+target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME link_list COMMAND link_list_test)
+
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
 if(TARGET gtasa_renderer AND GL_BACKEND_FOUND)
