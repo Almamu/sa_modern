@@ -1,5 +1,6 @@
 // Android's streaming.cpp, checked against this binary.
 #include "Streaming.h"
+#include "StreamingBudget.h"
 #include <rpuvanim.h>
 #include <rpworld.h>
 #include <rtdict.h>
@@ -102,7 +103,7 @@ CStreamingInfo *CStreamingInfo::ms_pArrayBase;
 bool CStreaming::ms_disableStreaming;
 CStreamingInfo CStreaming::ms_aInfoForModel[NUM_RESOURCE_IDS];
 int32 CStreaming::ms_numModelsRequested;
-int32 CStreaming::ms_memoryUsed;
+Int64 CStreaming::ms_memoryUsed;
 char *CStreaming::ms_pStreamingBuffer[NUM_STREAMING_CHANNELS];
 int32 CStreaming::ms_streamingBufferSize;
 bool CStreaming::ms_bEnableRequestListPurge;
@@ -119,6 +120,42 @@ CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
 // #5778: when each vehicle model was last asked for, on the game clock, 0 for
 // never (WasVehicleJustRequested)
 static uint32 VehicleRequestedAt[RESOURCE_ID_TXD];
+// the streaming memory budget's (#6066, "The streaming memory budget", below)
+static int32 gMemoryChoice;  // 0: auto; else the megabytes chosen
+static int32 gVehicleChoice; // 0: from the budget; else the count chosen
+// what the budget is going to: ms_memoryAvailable is it, or above it while it
+// steps down
+static Int64 gMemoryTarget;
+// while MakeSpaceFor or UpdateMemoryBudget lets files go to keep within the
+// budget: RemoveModel notes when (gLetGoAt) and counts them
+static bool gBudgetEviction;
+// when the budget let each file go, on the game clock; 0 for not since it was
+// last asked for
+static uint32 gLetGoAt[NUM_RESOURCE_IDS];
+// this second's files let go for the budget, files asked for again within
+// STREAMING_BUDGET_THRASH_MS of that, and MakeSpaceFor's calls that found
+// nothing to let go
+static uint32 gBudgetLetGo, gBudgetThrash, gBudgetOvers;
+// $GTASA_STREAMING_TRACE: a line a second of the budget and those counts
+static bool gBudgetTrace;
+// the main thread's waits for a read (CdStreamSync, CdStreamWait), for
+// GetStats
+static uint64 gStreamWaits, gStreamWaitNs;
+static uint64 gBudgetLetGoTotal, gBudgetThrashTotal;
+
+static void CountStreamWait(uint32 startCycles) {
+  uint32 cycles = CTimer::GetCurrentTimeInCycles() - startCycles;
+  gStreamWaits++;
+  gStreamWaitNs += (uint64)cycles * 1000000 / CTimer::GetCyclesPerMillisecond();
+}
+
+// CdStreamSync, counted (GetStats)
+static void SyncChannel(int32 ch) {
+  uint32 start = CTimer::GetCurrentTimeInCycles();
+  CdStreamSync(ch);
+  CountStreamWait(start);
+}
+
 Int32 CStreaming::ms_currentZoneType;
 Int32 CStreaming::ms_pedsLoaded[MAX_PEDS_LOADED];
 Int32 CStreaming::ms_NextPedToLoadFromGroup[POPCYCLE_TYPEGROUPS];
@@ -141,7 +178,7 @@ static RwStream gStreamingStream;
 static int32 gGta3ImageIndex;
 static int32 gGtaIntImageIndex; // not in Android's
 static CLink<CEntity *> *pCurrentRenderLink;
-uint32 CStreaming::ms_memoryAvailable = 25600000;
+Int64 CStreaming::ms_memoryAvailable = 25600000;
 int32 CStreaming::desiredNumVehiclesLoaded = 12;
 
 static bool bLoadVehiclesWhenLoadingScene = true;
@@ -609,6 +646,7 @@ void CStreaming::Update() {
     }
   }
 
+  UpdateMemoryBudget(); // #6066
   LoadRequestedModels();
 
   const CVector playerPosn = FindPlayerCoors();
@@ -660,7 +698,7 @@ void CStreaming::UpdateForAnimViewer() {
   AddModelsToRequestList(CVector(0.0f, 0.0f, 0.0f), 0);
   LoadRequestedModels();
   sprintf(gString, "Requested %d, memory size %dK\n", ms_numModelsRequested,
-          2 * ms_memoryUsed);
+          (int32)(2 * ms_memoryUsed));
 }
 
 // Fix (#5711): how many times RetryLoadFile reads a file again before it gives
@@ -742,7 +780,7 @@ int32 CStreaming::GetDiscInDrive() {
   int32 status = CdStreamGetStatus(0);
 
   if (ms_channel[0].status == STATUS_LOADING) {
-    CdStreamSync(0);
+    SyncChannel(0);
     ProcessLoadingChannel(0);
   }
 
@@ -1043,6 +1081,14 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
       ms_numModelsRequested++;
       if (flags & STRFLAG_PRIORITY_LOAD)
         ms_numPriorityRequests++;
+      // #6066: asked for again soon after the budget let it go: the budget's
+      // Auto was short (UpdateMemoryBudget)
+      if (gLetGoAt[index] != 0) {
+        if (CTimer::GetTimeSince(gLetGoAt[index]) >= 0 &&
+            CTimer::GetTimeSince(gLetGoAt[index]) < STREAMING_BUDGET_THRASH_MS)
+          gBudgetThrash++, gBudgetThrashTotal++;
+        gLetGoAt[index] = 0;
+      }
     }
     ms_aInfoForModel[index].ClearFlags();
     ms_aInfoForModel[index].SetFlag(flags);
@@ -1053,6 +1099,15 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
 void CStreaming::RemoveModel(int32 index) {
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_NOTLOADED)
     return;
+
+  // #6066: a file the budget lets go (MakeSpaceFor, UpdateMemoryBudget)
+  if (gBudgetEviction &&
+      ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
+    gLetGoAt[index] =
+        CTimer::GetTimeInMilliseconds() ? CTimer::GetTimeInMilliseconds() : 1;
+    gBudgetLetGo++;
+    gBudgetLetGoTotal++;
+  }
 
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
     if (index < RESOURCE_ID_TXD) {
@@ -1838,27 +1893,6 @@ void CStreaming::RequestModelStream(int32 ch) {
     gbForceLayerRead = false;
 }
 
-// The streaming memory budget (#5708): sa.ini's [Game] StreamingMemoryMB, the
-// megabytes of IMG data (counted as ms_memoryUsed counts it: each file's
-// sectors) streaming may keep loaded before RemoveLeastUsedModel lets models
-// go. PC's was 50 MB (STREAMING_DEFAULT_MEMORY). It was full about 20 s into a
-// drive or a low flight and stayed full, with 650 to 3000 models let go a
-// minute, and above 60 fps 15% of a flight's loads were of models let go less
-// than 5 s before, still in view (smeas1's measurements on #5708). A 15 km
-// flight over the three cities used 310 MB of a 512 MB budget, and the i386
-// port's address space peaked at 926 MB; the x86 Windows exe's D3D9 managed
-// pool keeps a second copy of each texture (about 490 MB of VRAM there), which
-// still leaves most of its 4 GB (large-address-aware). So the default is
-// STREAMING_MEMORY_DEFAULT everywhere, the 32-bit builds take at most
-// STREAMING_MEMORY_MOST_32 and the 64-bit ones STREAMING_MEMORY_MOST_64
-// (ms_memoryUsed is an int32, so not much more). 50, PC's, is the least.
-// UserSettings.cpp's NamedKeys has the same numbers
-#define STREAMING_MEMORY_DEFAULT 512
-#define STREAMING_MEMORY_MOST_64 1024
-#define STREAMING_MEMORY_MOST_32 512
-#define STREAMING_MEMORY_MOST                                                  \
-  (sizeof(void *) == 8 ? STREAMING_MEMORY_MOST_64 : STREAMING_MEMORY_MOST_32)
-
 // The streaming buffer (#5712). PC sized it at start-up from the registered
 // images' largest entry, rounded up to an even number of sectors, half for each
 // channel; a file bigger than half is read alone on channel 0 into the whole
@@ -1939,61 +1973,203 @@ void CStreaming::FitStreamingBuffer(const char *pImageName) {
   AllocateStreamingBuffer(largest);
 }
 
-void CStreaming::ChooseMemoryBudget() {
-  // UserSettingsGetNamed checks the value against NamedKeys' range and says on
-  // stderr when it can't take one
-  char value[16];
-  uint32 megabytes =
-      UserSettingsGetNamed("StreamingMemoryMB", value, sizeof(value))
-          ? atoi(value)
-          : STREAMING_MEMORY_DEFAULT;
-  if (megabytes < STREAMING_DEFAULT_MEMORY / (1024 * 1024))
-    megabytes = STREAMING_DEFAULT_MEMORY / (1024 * 1024);
-  if (megabytes > STREAMING_MEMORY_MOST)
-    megabytes = STREAMING_MEMORY_MOST;
+// The streaming memory budget (#5708, #6066): the bytes of IMG data (counted
+// as ms_memoryUsed counts them: each file's sectors) streaming keeps loaded
+// before RemoveLeastUsedModel lets models go (MakeSpaceFor). PC's was 50 MB
+// (STREAMING_DEFAULT_MEMORY): full about 20 s into a drive or a low flight,
+// with 650 to 3000 models let go a minute and, above 60 fps, 15% of a flight's
+// loads of models let go less than 5 s before, still in view (smeas1's
+// measurements on #5708). #5708 made it sa.ini's StreamingMemoryMB, 512 by
+// default (1.0's longest paths use 183 to 312 MB), at most 1024 on 64-bit, 512
+// on 32-bit. A texture pack's files are many times 1.0's, so that fixed figure
+// was too small for one and needlessly capped a machine with memory to spare
+// (#5998, #6061). Now sa.ini's [Game] StreamingMemory chooses:
+// - `auto` (the default): sized from the machine and the images
+// (StreamingBudget.h): it starts at 512 MB, or two fifths of every file's size
+// if that's more, within what the machine's free memory allows; once a second
+// (UpdateMemoryBudget) it grows by a quarter when the streaming was starved
+// (STREAMING_BUDGET_THRASH_STARVED files read again within 5 s of the budget
+// letting them go, or nothing left to let go while over it), up to 4 GB on
+// the 64-bit builds and 1 GB on the 32-bit ones, never into the memory the OS
+// keeps (StreamingBudgetHeadroom) nor a 32-bit build's last 768 MB of address
+// space; and it gives memory back when the machine runs short;
+// - a number of megabytes (the menu's 512, 1024, 2048 and 4096, or any from
+// 50): a fixed budget, at most 512 on the 32-bit builds.
+// A smaller budget (the machine short of memory, or a smaller choice) is
+// reached STREAMING_BUDGET_TRIM_BYTES a frame, the least used models let go
+// first, so it never stalls a frame. ms_memoryUsed and ms_memoryAvailable were
+// int32 and uint32 (PC's); they're 64-bit now so 4 GB fits. stream.ini's
+// memory line, which PC's Init2 overwrote, still counts where it asks for
+// more (1.0's own, 13500 KB, doesn't). The vehicle models kept loaded follow
+// the budget (ChooseVehicleModelLimit)
+#define STREAMING_BUDGET_TRIM_BYTES (16 * 1024 * 1024)
 
-  // stream.ini's memory line (ReadIniFile, which runs first) now counts where
-  // it asks for more: PC's Init2 overwrote it, so it never took effect,
-  // and 1.0's own (13500 KB) is below PC's value. So the shipped file changes
-  // nothing, and a modded one can raise the budget, up to the most this build
-  // takes. Its vehicles line no longer counts (#5778): ChooseVehicleModelLimit
-  uint32 memory = megabytes * 1024 * 1024;
-  uint32 most = STREAMING_MEMORY_MOST * 1024 * 1024;
-  if (ms_memoryAvailable > memory)
-    memory = ms_memoryAvailable < most ? ms_memoryAvailable : most;
-  ms_memoryAvailable = memory;
+static bool IsWideBuild() { return sizeof(void *) == 8; }
+
+// every file the images hold, as ms_memoryUsed would count them all loaded
+static Int64 StreamingDataSize() {
+  Int64 bytes = 0;
+  for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
+    bytes += (Int64)CStreaming::ms_aInfoForModel[i].GetCdSize() *
+             CDSTREAM_SECTOR_SIZE;
+  return bytes;
 }
 
-// The vehicle limit (#5778): sa.ini's [Game] StreamingVehicleModels, the
-// vehicle models desiredNumVehiclesLoaded lets stay loaded:
+void CStreaming::SetMemoryBudget(Int64 budget, const char *pWhy) {
+  if (budget == gMemoryTarget)
+    return;
+  gMemoryTarget = budget;
+  // more is at once; less is stepped down to (UpdateMemoryBudget)
+  if (budget > ms_memoryAvailable)
+    ms_memoryAvailable = budget;
+  if (gVehicleChoice == 0)
+    desiredNumVehiclesLoaded = StreamingBudgetVehicleModels(budget);
+  PortLogInfo("streaming: memory budget %lld MB (%s; %lld MB in use, %d "
+              "vehicle models)\n",
+              (long long)(budget / STREAMING_BUDGET_MB), pWhy,
+              (long long)(ms_memoryUsed / STREAMING_BUDGET_MB),
+              (int)desiredNumVehiclesLoaded);
+}
+
+void CStreaming::ChooseMemoryBudget() {
+  char value[16];
+  bool valid = true;
+  bool wide = IsWideBuild();
+  // ReadIniFile, which runs first, put stream.ini's memory line here
+  Int64 streamIni = ms_memoryAvailable;
+
+  gMemoryChoice = 0;
+  if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
+    gMemoryChoice = StreamingBudgetParseChoice(value, wide, &valid);
+    if (!valid)
+      PortLogWarn("sa.ini: [Game] StreamingMemory=%s isn't auto or a number "
+                  "of megabytes from %d to %d; auto is used\n",
+                  value, STREAMING_BUDGET_FIXED_LEAST,
+                  wide ? STREAMING_BUDGET_FIXED_MOST_64
+                       : STREAMING_BUDGET_FIXED_MOST_32);
+  }
+  gBudgetTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
+
+  Int64 budget;
+  Int64 most;
+  CSystemMemory memory;
+  StreamingBudgetQueryMemory(&memory);
+  if (gMemoryChoice != 0) {
+    budget = (Int64)gMemoryChoice * STREAMING_BUDGET_MB;
+    most = (Int64)(wide ? STREAMING_BUDGET_FIXED_MOST_64
+                        : STREAMING_BUDGET_FIXED_MOST_32) *
+           STREAMING_BUDGET_MB;
+  } else {
+    Int64 data = StreamingDataSize();
+    budget = StreamingBudgetStart(memory, data, wide);
+    most = StreamingBudgetMost(memory, 0, data, wide);
+    PortLogInfo("streaming: the images hold %lld MB; the machine has %lld MB "
+                "of memory, %lld MB free%s\n",
+                (long long)(data / STREAMING_BUDGET_MB),
+                (long long)(memory.totalPhysical / STREAMING_BUDGET_MB),
+                (long long)(memory.availablePhysical / STREAMING_BUDGET_MB),
+                wide ? "" : " (a 32-bit build: its address space counts too)");
+  }
+  if (streamIni > budget)
+    budget = streamIni < most ? streamIni : most;
+
+  gMemoryTarget = 0;
+  ms_memoryAvailable = budget;
+  SetMemoryBudget(budget, gMemoryChoice != 0 ? "chosen in sa.ini" : "auto");
+}
+
+// once a frame, from Update: the budget stepped down towards a smaller one,
+// and once a second Auto's step (StreamingBudgetStep)
+void CStreaming::UpdateMemoryBudget() {
+  if (ms_memoryAvailable > gMemoryTarget) {
+    Int64 step = ms_memoryUsed - STREAMING_BUDGET_TRIM_BYTES;
+    ms_memoryAvailable = step > gMemoryTarget ? step : gMemoryTarget;
+    gBudgetEviction = true;
+    while (ms_memoryUsed > ms_memoryAvailable &&
+           RemoveLeastUsedModel(STRFLAG_LOADSCENE))
+      ;
+    gBudgetEviction = false;
+  }
+
+  if (!CTimer::IsNewStep(1000))
+    return;
+
+  if (gMemoryChoice == 0) {
+    CSystemMemory memory;
+    StreamingBudgetQueryMemory(&memory);
+    Int64 budget = StreamingBudgetStep(gMemoryTarget, memory, ms_memoryUsed,
+                                       StreamingDataSize(), IsWideBuild(),
+                                       gBudgetThrash, gBudgetOvers);
+    if (budget != gMemoryTarget)
+      SetMemoryBudget(budget, budget > gMemoryTarget
+                                  ? "auto: the streaming was short of it"
+                                  : "auto: the machine is short of memory");
+  }
+  if (gBudgetTrace)
+    PortLogInfo("streaming: budget %lld MB, %lld MB in use, %u let go, %u "
+                "asked for again within %d s, %u with nothing to let go, %d "
+                "requested\n",
+                (long long)(ms_memoryAvailable / STREAMING_BUDGET_MB),
+                (long long)(ms_memoryUsed / STREAMING_BUDGET_MB), gBudgetLetGo,
+                gBudgetThrash, STREAMING_BUDGET_THRASH_MS / 1000, gBudgetOvers,
+                (int)ms_numModelsRequested);
+  gBudgetLetGo = gBudgetThrash = gBudgetOvers = 0;
+}
+
+void CStreaming::GetStats(CStreamingStats *pStats) {
+  int32 inChannels = 0;
+  for (int32 ch = 0; ch < NUM_STREAMING_CHANNELS; ch++)
+    if (ms_channel[ch].status != STATUS_IDLE)
+      for (int32 i = 0; i < NUM_STREAMING_CHANNEL_MODELS; i++)
+        if (ms_channel[ch].currentLoading[i] != -1)
+          inChannels++;
+  pStats->budgetBytes = ms_memoryAvailable;
+  pStats->autoBudget = gMemoryChoice == 0;
+  pStats->usedBytes = ms_memoryUsed;
+  pStats->requestsInFlight = ms_numModelsRequested + inChannels;
+  pStats->bigModelLoading = ms_bLoadingBigModel;
+  pStats->evictionsTotal = gBudgetLetGoTotal;
+  pStats->thrashTotal = gBudgetThrashTotal;
+  pStats->waitsTotal = gStreamWaits;
+  pStats->waitNsTotal = gStreamWaitNs;
+}
+
+// The vehicle limit (#5778, #6066): sa.ini's [Game] StreamingVehicleModels,
+// the vehicle models desiredNumVehiclesLoaded lets stay loaded:
 // StreamVehiclesAndPeds asks for a new car's model while ms_vehiclesLoaded
 // counts no more, and a vehicle model that loads with it at the limit lets one
 // go (ProcessLoadingChannel, RemoveLoadedVehicle). PC's was 22
 // (STREAMING_DEFAULT_VEHICLES_LOADED): its Init2 set that over stream.ini's
-// vehicles line (12 in 1.0's file), and since #5708 that line could raise it.
-// But above 23 PC's sizes turned the limit off (population.h's
-// MAX_LOADED_CAR_GROUP_MEMBERS) and the game hung at 50 loaded vehicle models
-// (NUM_VEHICLE_STRUCTURES), or crashed with the ColModel pool full (Pools.h):
-// those now hold every vehicle model there is. With no limit the game wants 39
-// to 70 vehicle models at once (the zone's car groups, the gangs', the car
-// generators in range and what's in the world: veh1's measurements on #5705),
-// so PC's 22 let car generators' models go while they waited for them, two
-// generators in range could take each other's model every few frames, and
-// parked cars and boats came and went. 100 (the default) holds what is wanted,
-// for about 22 MB of IMG data at most; all 212 vehicle models are 45 MB.
-// stream.ini's vehicles line no longer counts: sa.ini's setting is the limit,
-// 22 (PC's) to NUM_VEHICLE_MODEL_INFOS (every model). UserSettings.cpp's
-// NamedKeys has the same numbers
-#define STREAMING_VEHICLE_MODELS_DEFAULT 100
-
+// vehicles line (12 in 1.0's file). Above 23 PC's sizes turned the limit off
+// (population.h's MAX_LOADED_CAR_GROUP_MEMBERS) and the game hung at 50 loaded
+// vehicle models (NUM_VEHICLE_STRUCTURES), or crashed with the ColModel pool
+// full (Pools.h): those now hold every vehicle model there is. With no limit
+// the game wants 39 to 70 vehicle models at once (the zone's car groups, the
+// gangs', the car generators in range and what's in the world: veh1's
+// measurements on #5705), so PC's 22 let car generators' models go while they
+// waited for them, two generators in range could take each other's model every
+// few frames, and parked cars and boats came and went. #5778 made it 100 (about
+// 22 MB of 1.0's IMG data; all 212 vehicle models are 45 MB). Now `auto` (the
+// default) ties it to the memory budget, one model per 5 MB of it
+// (StreamingBudgetVehicleModels: 102 at 512 MB, every model from 1060 MB), and
+// it follows the budget as Auto changes it; a number, 22 (PC's) to
+// NUM_VEHICLE_MODEL_INFOS (every model), fixes it. stream.ini's vehicles line
+// no longer counts
 void CStreaming::ChooseVehicleModelLimit() {
-  // UserSettingsGetNamed checks the value against NamedKeys' range and says on
-  // stderr when it can't take one
   char value[16];
-  desiredNumVehiclesLoaded =
-      UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))
-          ? atoi(value)
-          : STREAMING_VEHICLE_MODELS_DEFAULT;
+  bool valid = true;
+  gVehicleChoice = 0;
+  if (UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))) {
+    gVehicleChoice = StreamingBudgetParseVehicles(value, &valid);
+    if (!valid)
+      PortLogWarn("sa.ini: [Game] StreamingVehicleModels=%s isn't auto or a "
+                  "number from %d to %d; auto is used\n",
+                  value, STREAMING_DEFAULT_VEHICLES_LOADED,
+                  NUM_VEHICLE_MODEL_INFOS);
+  }
+  desiredNumVehiclesLoaded = gVehicleChoice != 0
+                                 ? gVehicleChoice
+                                 : StreamingBudgetVehicleModels(gMemoryTarget);
   if (desiredNumVehiclesLoaded < STREAMING_DEFAULT_VEHICLES_LOADED)
     desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED;
   if (desiredNumVehiclesLoaded > NUM_VEHICLE_MODEL_INFOS)
@@ -2027,7 +2203,7 @@ void CStreaming::ChooseVehicleModelLimit() {
 //   world, the player's vehicle counting as TRAFFIC_VARIETY_PLAYER_COPIES more.
 // Nothing outside the zone's car groups is loaded or picked, and the gangs',
 // dealers', cops' and parked cars are PC's. The models stay within
-// StreamingVehicleModels and StreamingMemoryMB: 16 car models are about 4 MB.
+// StreamingVehicleModels and StreamingMemory: 16 car models are about 4 MB.
 // Real names unknown
 #define TRAFFIC_VARIETY_MODELS 16 // real name unknown
 #define TRAFFIC_VARIETY_FILL_FRAMES                                            \
@@ -2228,7 +2404,10 @@ void CStreaming::LoadRequestedModels() {
         (uint32)((uint64)(budgetCycles - spent) * 1000 / cyclesPerMs);
     if (microseconds == 0)
       break;
-    if (!CdStreamWait(waitChannel, microseconds)) {
+    uint32 waitStart = CTimer::GetCurrentTimeInCycles();
+    bool waited = CdStreamWait(waitChannel, microseconds);
+    CountStreamWait(waitStart);
+    if (!waited) {
       waitBackoffLength =
           waitBackoffLength * 2 + 1 > 31 ? 31 : waitBackoffLength * 2 + 1;
       waitBackoff = waitBackoffLength;
@@ -2269,7 +2448,7 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly) {
       ch = 0;
 
     if (ms_channel[ch].status != STATUS_IDLE) {
-      CdStreamSync(ch);
+      SyncChannel(ch);
       ms_channel[ch].loadTime = 100;
     }
 
@@ -2324,7 +2503,7 @@ void CStreaming::FlushChannels() {
     ProcessLoadingChannel(1);
 
   if (ms_channel[0].status == STATUS_LOADING) {
-    CdStreamSync(0);
+    SyncChannel(0);
     ms_channel[0].loadTime = 100;
     ProcessLoadingChannel(0);
   }
@@ -2332,7 +2511,7 @@ void CStreaming::FlushChannels() {
     ProcessLoadingChannel(0);
 
   if (ms_channel[1].status == STATUS_LOADING) {
-    CdStreamSync(1);
+    SyncChannel(1);
     ms_channel[1].loadTime = 100;
     ProcessLoadingChannel(1);
   }
@@ -2602,13 +2781,18 @@ void CStreaming::RemoveAllUnusedModels() {
 
 void CStreaming::RemoveUnusedModelsInLoadedList() {}
 
+// #6066: what this lets go counts for the memory budget's Auto (gLetGoAt), and
+// so does finding nothing to let go (the budget full of what's in use)
 void CStreaming::MakeSpaceFor(int32 bytes) {
-  while ((uint32)ms_memoryUsed >= ms_memoryAvailable - bytes) {
+  gBudgetEviction = true;
+  while (ms_memoryUsed >= ms_memoryAvailable - bytes) {
     if (!RemoveLeastUsedModel(STRFLAG_LOADSCENE)) {
+      gBudgetOvers++;
       DeleteRwObjectsBehindCamera(ms_memoryAvailable - bytes);
-      return;
+      break;
     }
   }
+  gBudgetEviction = false;
 }
 
 #include "fluff.h"
@@ -2745,7 +2929,7 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bVisibleOnly,
 // (the far end), walked from nEnd back, where Android swaps the two names: the
 // original keeps the second pass's start in the first pass's nEnd slot and its
 // end in the slot nStart shares with dirX.
-void CStreaming::DeleteRwObjectsBehindCamera(int32 memory) {
+void CStreaming::DeleteRwObjectsBehindCamera(Int64 memory) {
   float dirY, dirX;
   int32 i, j;
   int32 posnSectorX, posnSectorY;
@@ -3029,7 +3213,7 @@ bool CStreaming::RemoveLeastUsedModel(uint32 ignoreFlags) {
 }
 
 bool CStreaming::DeleteRwObjectsBehindCameraInSectorList(CPtrList &list,
-                                                         int32 memory) {
+                                                         Int64 memory) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
@@ -3058,7 +3242,7 @@ bool CStreaming::DeleteRwObjectsBehindCameraInSectorList(CPtrList &list,
 }
 
 bool CStreaming::DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list,
-                                                         int32 memory) {
+                                                         Int64 memory) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
@@ -3086,7 +3270,7 @@ bool CStreaming::DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list,
   return false;
 }
 
-bool CStreaming::RemoveUnusedTxds(int32 memory) {
+bool CStreaming::RemoveUnusedTxds(Int64 memory) {
   for (int32 i = 0; i < TXDSTORE_SIZE; i++) {
     if (CTxdStore::IsValidSlot(i) && CTxdStore::GetTxd(i) &&
         CTxdStore::GetNumRefs(i) == 0 && !IsTxdUsedByRequestedModels(i)) {
@@ -3156,7 +3340,7 @@ bool CStreaming::IsTxdUsedByRequestedModels(int32 txd) {
   return txd >= 0 && txd < TXDSTORE_SIZE && TxdPendingUsers[txd] != 0;
 }
 
-bool CStreaming::RemoveLeastUsedTxds(int32 memory) {
+bool CStreaming::RemoveLeastUsedTxds(Int64 memory) {
   CStreamingInfo *pToDelete;
   CStreamingInfo *pPrev;
   int32 index;

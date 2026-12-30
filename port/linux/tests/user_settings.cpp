@@ -639,8 +639,45 @@ static void TestGraphicsQuality() {
   CHECK(Same(quality, 4, 2, 2, 2, 0, 0));
 }
 
+// #6066: an older sa.ini's StreamingMemoryMB becomes StreamingMemory once:
+// the old default and what can't be read are auto, the rest the nearest of
+// 512, 1024, 2048 and 4096; StreamingVehicleModels' old default is auto
+static void TestUpgrade() {
+  struct {
+    const char *old, *now;
+  } cases[] = {{"512", "auto"},  {"junk", "auto"}, {"50", "512"},
+               {"300", "512"},   {"767", "512"},   {"768", "1024"},
+               {"1024", "1024"}, {"9999", "auto"}};
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    CIniDocument document;
+    document.Parse(std::string("[Game]\nStreamingMemoryMB=") + cases[i].old +
+                   "\nStreamingVehicleModels=100\n");
+    CHECK(UserSettingsUpgrade(document));
+    CHECK(Value(document, "Game", "StreamingMemory") == cases[i].now);
+    CHECK(Value(document, "Game", "StreamingMemoryMB") == "<none>");
+    CHECK(Value(document, "Game", "StreamingVehicleModels") == "auto");
+    // once: nothing more to change, and a 512 chosen since stays
+    document.Set("Game", "StreamingMemory", "512");
+    CHECK(!UserSettingsUpgrade(document));
+    CHECK(Value(document, "Game", "StreamingMemory") == "512");
+  }
+  // another vehicle count is kept; a StreamingMemory already there wins
+  CIniDocument document;
+  document.Parse("[Game]\nStreamingMemory=2048\nStreamingMemoryMB=256\n"
+                 "StreamingVehicleModels=150\n");
+  CHECK(UserSettingsUpgrade(document));
+  CHECK(Value(document, "Game", "StreamingMemory") == "2048");
+  CHECK(Value(document, "Game", "StreamingVehicleModels") == "150");
+  // a new sa.ini has nothing to change
+  CIniDocument fresh;
+  fresh.Parse("[Game]\nStreamingVehicleModels=100\n");
+  CHECK(!UserSettingsUpgrade(fresh));
+  CHECK(Value(fresh, "Game", "StreamingVehicleModels") == "100");
+}
+
 int main() {
   TestDocument();
+  TestUpgrade();
   TestBindings();
   TestSetFile();
   TestMenuSettings();
