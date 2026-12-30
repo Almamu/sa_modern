@@ -41,14 +41,22 @@ public:
   void UpdateRwMatrix(RwMatrix *pRwMatrix) const;
   void UpdateMatrix(RwMatrix *pMatrix);
 
-  const CVector &GetRight() const { return *(const CVector *)&xx; }
-  const CVector &GetForward() const { return *(const CVector *)&xy; }
-  const CVector &GetUp() const { return *(const CVector *)&xz; }
-  CVector &GetRight() { return *(CVector *)&xx; }
-  CVector &GetForward() { return *(CVector *)&xy; }
-  CVector &GetUp() { return *(CVector *)&xz; }
-  const CVector &GetTranslate() const { return *(const CVector *)&tx; }
-  CVector &GetTranslate() { return *(CVector *)&tx; }
+  const CVector &GetRight() const {
+    return *reinterpret_cast<const CVector *>(&xx);
+  }
+  const CVector &GetForward() const {
+    return *reinterpret_cast<const CVector *>(&xy);
+  }
+  const CVector &GetUp() const {
+    return *reinterpret_cast<const CVector *>(&xz);
+  }
+  CVector &GetRight() { return *reinterpret_cast<CVector *>(&xx); }
+  CVector &GetForward() { return *reinterpret_cast<CVector *>(&xy); }
+  CVector &GetUp() { return *reinterpret_cast<CVector *>(&xz); }
+  const CVector &GetTranslate() const {
+    return *reinterpret_cast<const CVector *>(&tx);
+  }
+  CVector &GetTranslate() { return *reinterpret_cast<CVector *>(&tx); }
 
   void CopyOnlyMatrix(const CMatrix &m);
   void SetUnity();
