@@ -163,6 +163,33 @@ The original exe running the new main.scm doesn't shift, so it can't load older 
 `data/script/README.txt` says so. sa_scm_sources' `tools/check-saves.py` keeps any script change to that one kind of
 growth: missions appended and code appended at the main section's end, nothing else moved.
 
+## The script space and the running scripts (#6065)
+
+The script space (`CTheScripts::ScriptSpace`) is the main script's part and then the mission's. PC's are 200000 and
+69000 bytes. The space now takes what main.scm's header asks for, its main section's size and its largest mission's,
+when that's more (`CTheScripts::ReadMainScript`, `FitScriptSpace`), and never less. With 1.0's main.scm, or any
+whose main section fits PC's 200000 bytes, the main script's part is PC's. So every offset the SCRIPTS block holds
+below 200000 is the main script's, as in PC, and the mission area starts where PC's does. Only a main section past
+PC's size moves the mission area, and PC and the builds before #6065 can't run such a main.scm at all: its saves load
+with the same main.scm. The load's bounds (an offset past the script space fails the load, #4427) are the space's
+size.
+
+1024 scripts can run at once, PC's 96 first. A save names each running main-section script by its slot in
+`CTheScripts::ScriptsArray` (`ScriptIndex`), and PC's exe and the builds before #6065 fail a load whose slot is
+past 95. So:
+
+- `CTheScripts::Init` puts the slots past PC's 96 at the end of the idle list, and PC's before them in PC's order.
+  The scripts take PC's slots as PC gave them, and the others only once PC's 96 are all running. A stock game never
+  runs that many, since PC's would wait for a free one (#4427), so its slots, and its SCRIPTS block, are main's.
+- `CTheScripts::Save` names a saved script in a slot past PC's by the first of PC's no other saved script has
+  (`GetSavedScriptIndices`). A load starts each script in the slot its save names and nothing else holds a slot, so
+  the slot is only where the script runs after the load.
+- Only more saved scripts at once than PC's 96 (streamed scripts and brains aren't saved, and a stock game can't
+  start that many) keep their own slots past PC's. That's said in the log, and such a save loads only in builds since
+  #6065.
+
+The brains (70) are saved whole and stay PC's size.
+
 ## The pools' sizes (#6062)
 
 The ped, vehicle and object pools are bigger than PC's (140, 110 and 350): 255, 255 and 1000 by default, sa.ini's

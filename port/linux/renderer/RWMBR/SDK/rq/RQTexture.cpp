@@ -328,6 +328,28 @@ void RQRenderTarget::Viewport(int x, int y, unsigned int width,
   renderQueue->ApplyQueued();
 }
 
+void RQRenderTarget::Scissor(int x, int y, unsigned int width,
+                             unsigned int height) {
+  renderQueue->QueueCommand(rqTargetScissor);
+  {
+    const int send = x;
+    renderQueue->QueueData(&send, sizeof(send));
+  }
+  {
+    const int send = y;
+    renderQueue->QueueData(&send, sizeof(send));
+  }
+  {
+    const unsigned int send = width;
+    renderQueue->QueueData(&send, sizeof(send));
+  }
+  {
+    const unsigned int send = height;
+    renderQueue->QueueData(&send, sizeof(send));
+  }
+  renderQueue->ApplyQueued();
+}
+
 void RQRenderTarget::Clear(unsigned int flags, float *color, float depth,
                            int stencil) {
   renderQueue->QueueCommand(rqTargetClear);

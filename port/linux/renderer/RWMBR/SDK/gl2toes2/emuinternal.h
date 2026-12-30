@@ -189,7 +189,7 @@ class RQTexture;
 void emu_ShadowMapSetCasters(GLboolean on);
 void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
                                const float *params, const float *light,
-                               const float *cascade);
+                               const float *cascade, const float *rings);
 GLboolean emu_ShadowMapCasting();
 void emu_ShadowMapCurrentMatrix(float *out);
 RQMatrix *GetCurrentViewMatrix();       // EmuMatrices.cpp
