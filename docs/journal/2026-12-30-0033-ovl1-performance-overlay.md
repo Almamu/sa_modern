@@ -66,3 +66,11 @@
 rows now show everything: the budget (Auto or fixed), the memory used of it, the requests, and the evictions,
 re-requests and waits a second. The rates are taken between the pools' counts, four times a second. Two more labels
 were added for it, `POV_AUT` and `POV_THR`.
+
+**Then, the project's conventions** (the user's requirement, through the coordinator):
+- No system call stays in the game's code. The process memory rows are taken out for now. They come back through
+  the platform layer's `psGetMemoryInfo` (stream1's, #6066) once it has the process's resident size.
+- The overlay's clock is CTimer's cycles: the frame's length is read just before CTimer::Update. It reads sa.ini
+  through `UserSettingsGetNamed` and `UserSettingsSetNamed`.
+- `CPerfOverlay` keeps its state as `ms_` statics, with private methods.
+- The shadow map's caster counts are `CShadowMap`'s, and the stored shadows' count is `CShadows`'.

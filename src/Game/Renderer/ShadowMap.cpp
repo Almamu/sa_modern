@@ -258,15 +258,11 @@ RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
 
 // an entity's atomics as they're drawn now, past the visibility plugins'
 // callbacks (which would sort the translucent ones into the scene's lists)
-// #6075: the casters drawn in this frame's passes and the last frame's, for the
-// performance overlay (CShadowMap::GetNumCasters)
-int32 numCastersDrawn, numCastersLastFrame;
-
 void RenderCasterObject(CEntity *pEntity) {
   RwObject *object = pEntity->GetRwObject();
   if (!object)
     return;
-  numCastersDrawn++;
+  CShadowMap::CountCasters(1); // #6075
   if (RwObjectGetType(object) == rpATOMIC)
     RenderCasterAtomicCB((RpAtomic *)object, nullptr);
   else if (RwObjectGetType(object) == rpCLUMP)
@@ -302,7 +298,7 @@ int CompareStaticCasters(const void *a, const void *b) {
 }
 
 void RenderStaticCasters() {
-  numCastersDrawn += numStaticCasters; // #6075
+  CShadowMap::CountCasters(numStaticCasters); // #6075
   qsort(aStaticCasters, numStaticCasters, sizeof(StaticCaster),
         CompareStaticCasters);
   const bool instancing = PortInstancingSupported() != FALSE;
@@ -440,9 +436,12 @@ bool RenderMap(RwCamera *camera, const CVector &centre, float half,
 
 bool IsShadowMapSupported() { return PortShadowMapSupported() != FALSE; }
 
+int32 CShadowMap::ms_nCastersDrawn;
+int32 CShadowMap::ms_nCastersLastFrame;
+
 void CShadowMap::Update() {
-  numCastersLastFrame = numCastersDrawn; // #6075
-  numCastersDrawn = 0;
+  ms_nCastersLastFrame = ms_nCastersDrawn; // #6075
+  ms_nCastersDrawn = 0;
   bOn = false;
   if (!IsShadowMapChosen() || !IsShadowMapSupported())
     return;
@@ -559,8 +558,6 @@ void CShadowMap::EndReceivers() {
 }
 
 bool CShadowMap::IsOn() { return bOn; }
-
-int32 CShadowMap::GetNumCasters() { return numCastersLastFrame; }
 
 bool CShadowMap::Covers(const CVector &point) {
   if (!bOn)

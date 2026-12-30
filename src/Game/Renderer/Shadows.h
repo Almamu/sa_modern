@@ -194,7 +194,8 @@ public:
   // #6075: the performance overlay's: the shadows stored for the last frame's
   // draw (RenderStoredShadows empties the list), and the static shadows,
   // permanent shadows and poly bunches in use now
-  static int32 GetNumStoredLastFrame();
+  static int32 GetNumStoredLastFrame() { return ms_nStoredLastFrame; }
+  static UInt16 ms_nStoredLastFrame;
   static int32 GetNumStaticShadows();
   static int32 GetNumPermanentShadows();
   static int32 GetNumPolyBunchesUsed();

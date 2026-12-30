@@ -225,9 +225,7 @@ void CShadows::Shutdown() {
 }
 
 // #6075: the performance overlay's (Shadows.h)
-static int32 NumStoredLastFrame;
-
-int32 CShadows::GetNumStoredLastFrame() { return NumStoredLastFrame; }
+UInt16 CShadows::ms_nStoredLastFrame;
 
 int32 CShadows::GetNumStaticShadows() {
   int32 count = 0;
@@ -1235,7 +1233,7 @@ void CShadows::RenderStoredShadows() {
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
   RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
 
-  NumStoredLastFrame = ShadowsStoredToBeRendered; // #6075
+  ms_nStoredLastFrame = ShadowsStoredToBeRendered; // #6075
   ShadowsStoredToBeRendered = 0;
 }
 
