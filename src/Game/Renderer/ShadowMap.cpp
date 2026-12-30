@@ -60,11 +60,12 @@ namespace {
 //   where the fog ends, all drawn every frame, and the near cascade, a 32 m
 //   box ahead of the camera (0.78 cm a texel). About 770 MB.
 // - High (the user: cheaper, softer far out, as GTA IV and V): no near
-//   cascade, the box 4096x4096 and the far cascades 2048x2048, the slices
+//   cascade, the box and cascade 1 4096x4096 and cascades 2 and 3
+//   2048x2048, the slices
 //   ending at HIGH_SLICE_FAR and the last one from there to the fog,
 //   the far ones read with a wider kernel (blurred rather than stepped) and
 //   drawn in turns (cascade 1 and 2 every second frame, 3 every fourth).
-//   About 260 MB.
+//   About 320 MB.
 const int32 MAP_SIZE = 4096;       // the box's texels a side
 const float MAP_DEPTH = 1000.0f;   // the box's depth each side of its centre
                                    // (RQES2ShaderBuilder.cpp's
@@ -78,6 +79,8 @@ const float MAP_COVERED = 0.85f;   // where a cascade's shadows hand over to the
                                    // receiver's 0.85)
 const float DARKNESS = 0.75f;      // the darkness at full shadow strength
 const float MOON_MIN_SIN = 0.342f; // the moon kept at 20 degrees or more
+const float MOON_FADE_FROM = 0.38f; // the moon's shadows fade in as the sun
+const float MOON_FADE_TO = 0.5f;    // sinks this far (FindLight)
 // the scan's heights: the tallest casters' tops (Mount Chiliad's, 530 m up;
 // downtown Los Santos' towers reach 330 m) and the lowest receivers (the sea
 // bed's shallows and the canals), the box's column across the light between
@@ -145,13 +148,16 @@ const LevelLayout VERY_HIGH_LAYOUT = {3 * MAP_SIZE,
                                       {0, 0, MAP_SIZE},
                                       {0.75f, 0.75f, 0.75f},
                                       true};
-// High: the box, then a column of cascades 1 and 2, then cascade 3
-const LevelLayout HIGH_LAYOUT = {MAP_SIZE + MAP_SIZE,
+// High: the box, cascade 1 (4096x4096 too: at 2048 its 15 cm texels with
+// a 1.5-texel kernel washed the poles', fences' and small houses' shadows
+// out past the box, and they appeared as the camera came close, the user's
+// test), then a column of cascades 2 and 3
+const LevelLayout HIGH_LAYOUT = {2 * MAP_SIZE + MAP_SIZE / 2,
                                  MAP_SIZE,
-                                 {MAP_SIZE / 2, MAP_SIZE / 2, MAP_SIZE / 2},
-                                 {MAP_SIZE, MAP_SIZE, MAP_SIZE * 3 / 2},
-                                 {0, MAP_SIZE / 2, 0},
-                                 {1.5f, 1.5f, 2.5f},
+                                 {MAP_SIZE, MAP_SIZE / 2, MAP_SIZE / 2},
+                                 {MAP_SIZE, 2 * MAP_SIZE, 2 * MAP_SIZE},
+                                 {0, 0, MAP_SIZE / 2},
+                                 {0.75f, 1.0f, 2.0f},
                                  false};
 const int32 NEAR_X = MAP_SIZE;
 const int32 NEAR_Y = MAP_SIZE;
@@ -296,10 +302,17 @@ float FindLight(CVector &toLight, float &litLevel) {
   float fade;
   if (toSun.z >= 0.0f) {
     toLight = toSun;
-    fade = toSun.z;
+    // from 0.02 to 0.12 of the sine of the sun's height
+    fade = SmoothStep(0.02f, 0.12f, toSun.z);
   } else {
     toLight = CVector(-toSun.x, -toSun.y, -toSun.z);
-    fade = toLight.z;
+    // the moon's shadows only once it's night: the sun vector sets at about
+    // 18:45 while the time cycle's sky is a sunset until about 20:00, and the
+    // moon's low light, from the other side, drew long shadows the wrong way
+    // and the hills' own facets in dark triangles (the user's test by the LS
+    // freeway at 19:22 and 19:41). In from 20:00 (the sun 0.38 below) to
+    // 20:30, out again before 02:30
+    fade = SmoothStep(MOON_FADE_FROM, MOON_FADE_TO, toLight.z);
     if (toLight.z < MOON_MIN_SIN) {
       float flat = CMaths::Sqrt(toLight.x * toLight.x + toLight.y * toLight.y);
       float scale = CMaths::Sqrt(1.0f - MOON_MIN_SIN * MOON_MIN_SIN) /
@@ -307,8 +320,7 @@ float FindLight(CVector &toLight, float &litLevel) {
       toLight = CVector(toLight.x * scale, toLight.y * scale, MOON_MIN_SIN);
     }
   }
-  // from 0.02 to 0.12 of the sine of the light's height
-  return darkness * SmoothStep(0.02f, 0.12f, fade);
+  return darkness * fade;
 }
 
 // a box's centre, so far ahead of the camera, snapped to its map's texels
@@ -553,6 +565,29 @@ void RenderStaticCasters() {
   numStaticCasters = 0;
 }
 
+// the render lists' entities this frame (CRenderer::ConstructRenderList runs
+// before Update), sorted, for IsDrawnNow
+const int32 MAX_DRAWN =
+    MAX_VISIBLE_ENTITY_PTRS + MAX_VISIBLE_LOD_PTRS + MAX_VISIBLE_SUPERLOD_PTRS;
+CEntity *aDrawn[MAX_DRAWN];
+int32 numDrawn;
+
+void GatherDrawn() {
+  numDrawn = 0;
+  for (int32 i = 0; i < CRenderer::GetNoOfVisibleEntities(); i++)
+    aDrawn[numDrawn++] = CRenderer::GetVisibleEntity(i);
+  for (int32 i = 0; i < CRenderer::GetNoOfVisibleLods(); i++)
+    aDrawn[numDrawn++] = CRenderer::GetVisibleLod(i);
+  for (int32 i = 0; i < CRenderer::GetNoOfVisibleSuperLods(); i++)
+    aDrawn[numDrawn++] = CRenderer::GetVisibleSuperLod(i);
+  qsort(aDrawn, numDrawn, sizeof(CEntity *), CompareEntityPointers);
+}
+
+bool IsDrawnNow(CEntity *pEntity) {
+  return bsearch(&pEntity, aDrawn, numDrawn, sizeof(CEntity *),
+                 CompareEntityPointers) != nullptr;
+}
+
 // what in a sector's lists casts: what the scene draws (aCoveredLods'
 // comment): a LOD (an entity that stands in for others far away:
 // GetNumLodChildren) only where none of its children is loaded
@@ -571,9 +606,22 @@ void RenderCasterList(CPtrNode *pNode) {
     CEntity *pLodEntity = nullptr;
     if (pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
         pEntity->GetIsTypeObject()) {
-      if (pEntity->GetNumLodChildren() > 0)
-        pLodEntity = pEntity; // decided at the end
-      else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
+      const bool lod = pEntity->GetNumLodChildren() > 0;
+      if (lod || pEntity->m_nFlags.bIsBIGBuilding) {
+        // a LOD or a big building: where the scene draws it this frame it
+        // casts, where it would be on screen but isn't drawn it doesn't (a
+        // terrain LOD's ground over the detailed ground drawn there shadowed
+        // it in triangles, the user's test of the cascades by the freeway),
+        // off screen a LOD casts where none of its children is loaded
+        if (!IsDrawnNow(pEntity)) {
+          CVector centre;
+          pEntity->GetBoundCentre(centre);
+          if (TheCamera.IsSphereVisible(centre, pEntity->GetBoundRadius()))
+            continue;
+          if (lod)
+            pLodEntity = pEntity; // decided at the end
+        }
+      } else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
         aCoveredLods[numCoveredLods++] = pEntity->GetLod();
     }
     if (pEntity->GetIsTypeObject()) {
@@ -894,6 +942,7 @@ void CShadowMap::Update() {
   if (!pCamera && !CreateCamera(veryHigh))
     return;
   PlaceBox(toLight);
+  GatherDrawn();
 
   void *fog, *cull, *alphaFunction, *alphaRef, *address;
   RwRenderStateGet(rwRENDERSTATEFOGENABLE, &fog);

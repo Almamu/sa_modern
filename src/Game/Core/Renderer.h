@@ -85,6 +85,14 @@ public:
   static int32 GetNoOfVisibleEntities() { return ms_nNoOfVisibleEntities; }
   static int32 GetNoOfVisibleLods() { return ms_nNoOfVisibleLods; }
   static int32 GetNoOfInVisibleEntities() { return ms_nNoOfInVisibleEntities; }
+  // new (smap7, #6025): the render lists' entries, for the shadow map's
+  // casters (what the scene draws this frame)
+  static CEntity *GetVisibleEntity(int32 i) { return ms_aVisibleEntityPtrs[i]; }
+  static CEntity *GetVisibleLod(int32 i) { return ms_aVisibleLodPtrs[i]; }
+  static int32 GetNoOfVisibleSuperLods() { return ms_nNoOfVisibleSuperLods; }
+  static CEntity *GetVisibleSuperLod(int32 i) {
+    return ms_aVisibleSuperLodPtrs[i];
+  }
 
 protected:
   static int32 ms_nNoOfVisibleEntities;
