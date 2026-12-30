@@ -252,7 +252,8 @@ public:
   ~CEventEditableResponse() override; // vtable 0
   CEvent *Clone() const override      // vtable 4
   {
-    CEventEditableResponse *p = (CEventEditableResponse *)CloneEditable();
+    CEventEditableResponse *p =
+        AsEvent<CEventEditableResponse>(CloneEditable());
     p->m_iTaskType = m_iTaskType;
     p->m_iFacialTaskType = m_iFacialTaskType;
     p->m_bWitnessedFirstHand = m_bWitnessedFirstHand;
@@ -1528,12 +1529,12 @@ public:
   CEventLeaderEnteredCarAsDriver(CVehicle *pVehicle) {
     m_pVehicle = pVehicle;
     if (m_pVehicle)
-      REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+      REGREF(m_pVehicle, &m_pVehicle);
   }
   ~CEventLeaderEnteredCarAsDriver() override // vtable 0
   {
     if (m_pVehicle)
-      CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+      CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_LEADER_ENTERED_CAR_AS_DRIVER;
@@ -1740,14 +1741,14 @@ public:
   CEventSignalAtPed(CPed *pPed, int32 initialPause, bool8 playAnimAtEnd) {
     m_pPed = pPed;
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
     m_initialPause = initialPause;
     m_playAnimAtEnd = playAnimAtEnd;
   }
   ~CEventSignalAtPed() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_SIGNAL_AT_PED;
@@ -1769,12 +1770,12 @@ public:
     m_pVehicle = pVehicle;
     m_time = time;
     if (m_pVehicle)
-      REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+      REGREF(m_pVehicle, &m_pVehicle);
   }
   ~CEventLeanOnVehicle() override // vtable 0
   {
     if (m_pVehicle)
-      CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+      CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_LEAN_ON_CAR;
@@ -1795,13 +1796,13 @@ public:
   CEventPassObject(CPed *pPed, bool8 isPasser) {
     m_pPed = pPed;
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
     m_isPasser = isPasser;
   }
   ~CEventPassObject() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_PASS_OBJECT;
@@ -1820,12 +1821,12 @@ public:
   CPed *m_pPed;
   CEventNewGangMember(CPed *pPed) : m_pPed(pPed) {
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
   }
   ~CEventNewGangMember() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_NEW_GANG_MEMBER;
@@ -1843,12 +1844,12 @@ public:
   CPed *m_pPed;
   CEventDontJoinPlayerGroup(CPed *pPed) : m_pPed(pPed) {
     if (m_pPed)
-      REGREF(m_pPed, (CEntity **)&m_pPed);
+      REGREF(m_pPed, &m_pPed);
   }
   ~CEventDontJoinPlayerGroup() override // vtable 0
   {
     if (m_pPed)
-      CLEAN_UP_REFERENCE(m_pPed, (CEntity **)&m_pPed);
+      CLEAN_UP_REFERENCE(m_pPed, &m_pPed);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_DONT_JOIN_GROUP;
@@ -1874,12 +1875,12 @@ public:
     m_isLeader = isLeader;
     m_meetDist = meetDist;
     if (m_pPartner)
-      REGREF(m_pPartner, (CEntity **)&m_pPartner);
+      REGREF(m_pPartner, &m_pPartner);
   }
   ~CEventCreatePartnerTask() override // vtable 0
   {
     if (m_pPartner)
-      CLEAN_UP_REFERENCE(m_pPartner, (CEntity **)&m_pPartner);
+      CLEAN_UP_REFERENCE(m_pPartner, &m_pPartner);
   }
   int GetEventType() const override {
     return CEventTypes::EVENT_CREATE_PARTNER_TASK;

@@ -24,8 +24,8 @@ void CEventGroup::Flush(const bool bKeepJoinGroupScriptCommands) {
     for (i = 0; i < m_iNoOfEvents; i++) {
       CEvent *pEvent = m_events[i];
       if (pEvent->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND &&
-          ((CEventScriptCommand *)pEvent)->GetTask() &&
-          ((CEventScriptCommand *)pEvent)->GetTask()->GetTaskType() ==
+          AsEvent<CEventScriptCommand>(pEvent)->GetTask() &&
+          AsEvent<CEventScriptCommand>(pEvent)->GetTask()->GetTaskType() ==
               CTaskTypes::TASK_COMPLEX_BE_IN_GROUP) {
         pEventToKeep = m_events[i];
         m_events[i] = nullptr;
@@ -62,7 +62,7 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence) {
     bool bLookAt = false;
     if (rEvent.HasEditableResponse()) {
       CEventEditableResponse &rEventEditableResponse =
-          (CEventEditableResponse &)rEvent;
+          static_cast<CEventEditableResponse &>(rEvent);
       bInformGroup = rEventEditableResponse.ComputeResponseTaskOfType(
           m_pPed, CTaskTypes::TASK_SIMPLE_INFORM_GROUP);
       bInformFrnds = rEventEditableResponse.ComputeResponseTaskOfType(
@@ -79,12 +79,12 @@ CEvent *CEventGroup::Add(CEvent &rEvent, const bool bForcePersistence) {
       return nullptr;
     if (rEvent.HasEditableResponse()) {
       CEventEditableResponse &rEventEditableResponse =
-          (CEventEditableResponse &)rEvent;
+          static_cast<CEventEditableResponse &>(rEvent);
       if (bInformGroup)
         rEventEditableResponse.InformGroup(m_pPed);
       if (bInformFrnds &&
           !(rEvent.GetEventType() == CEventTypes::EVENT_DAMAGE &&
-            ((CEventDamage &)rEvent).GetIsStealthMode()))
+            static_cast<CEventDamage &>(rEvent).GetIsStealthMode()))
         rEventEditableResponse.InformRespectedFriends(m_pPed);
       if (bLookAt)
         rEventEditableResponse.TriggerLookAt(m_pPed);
@@ -228,7 +228,7 @@ bool CEventGroup::HasScriptCommandOfTaskType(const int iTaskType) const {
   for (i = 0; i < m_iNoOfEvents; i++) {
     if (m_events[i] &&
         m_events[i]->GetEventType() == CEventTypes::EVENT_SCRIPT_COMMAND) {
-      CEventScriptCommand *p = (CEventScriptCommand *)m_events[i];
+      CEventScriptCommand *p = AsEvent<CEventScriptCommand>(m_events[i]);
       if (p->GetTask() && p->GetTask()->GetTaskType() == iTaskType) {
         b = true;
         break;
