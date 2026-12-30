@@ -272,6 +272,13 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    // and so does a model outside the model table, or a main.scm name no .ide
+    // has (its Index stays -1, the "none" of a player who shot no building)
+    // (#6181)
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
 
     LatestCmpFlagResult = FALSE;
     if (pPlayer->PlayerPedData.m_nModelIndexOfLastBuildingShot == ModelIndex)

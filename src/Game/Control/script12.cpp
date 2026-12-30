@@ -340,14 +340,22 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
 
       if (ModelIndex == 0)
         ModelIndex = -1;
-      else if (ModelIndex < 0) {
-        // a model id outside UsedObjectArray fails the test (#6161)
-        if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      else {
+        if (ModelIndex < 0) {
+          // a model id outside UsedObjectArray fails the test (#6161)
+          if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+            UpdateCompareFlag(false);
+            return 0;
+          }
+          ArrayIndex = -ModelIndex;
+          ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+        }
+        // and so does a model outside the model table, or a main.scm name no
+        // .ide has (its Index stays -1, which PC took as any model) (#6181)
+        if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
           UpdateCompareFlag(false);
           return 0;
         }
-        ArrayIndex = -ModelIndex;
-        ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
       }
 
       pNearestEffect = nullptr;
@@ -900,6 +908,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
         return 0;
       if (modelId < 0)
         modelId = CTheScripts::UsedObjectArray[-modelId].Index;
+      // and so does a model outside the model table (#6181)
+      if (!CModelInfo::IsModelIndexValid(modelId))
+        return 0;
       CTheScripts::ScriptAttachAnimGroupToCharModel(modelId, TextLabel1);
       CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(modelId,
                                                                     TextLabel1);
@@ -1320,16 +1331,25 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     TempVec = CVector(NewX, NewY, NewZ);
     if (ModelIndex == 0)
       ModelIndex = -1;
-    else if (ModelIndex < 0) {
-      // a model id outside UsedObjectArray gives -1, no ped (#6161)
-      if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+    else {
+      if (ModelIndex < 0) {
+        // a model id outside UsedObjectArray gives -1, no ped (#6161)
+        if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+          ScriptParams[0] = -1;
+          StoreParameters(1);
+          return 0;
+        }
+        ArrayIndex = -ModelIndex;
+
+        ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+      }
+      // and so does a model outside the model table, or a main.scm name no
+      // .ide has (its Index stays -1, which PC took as any model) (#6181)
+      if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
         ScriptParams[0] = -1;
         StoreParameters(1);
         return 0;
       }
-      ArrayIndex = -ModelIndex;
-
-      ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
     {
       C2dEffect *pNearestEffect = nullptr;
@@ -1500,6 +1520,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    // and so does a model outside the model table (#6181)
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
     fRadius = *(float *)&ScriptParams[3];
     CTheScripts::ScriptsForBrains.AddNewScriptBrain(
         ScriptParams[0], ModelIndex, ScriptParams[2],
@@ -2426,6 +2449,9 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    // and so does a model outside the model table (#6181)
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
 
     CWorld::FindObjectsOfTypeInRange(ModelIndex, CVector(NewX, NewY, NewZ),
                                      Radius, TRUE, &NumOfEntities,
