@@ -19,7 +19,7 @@
 
 C_PcSave PcSaveHelper;
 // in .bss here, where Android initialises it to "GTASAsf"
-char DefaultPCSaveFileName[MAX_PATH];
+char DefaultPCSaveFileName[SAVE_FILE_NAME_LENGTH];
 char TopLineEmptyFile[27] = "THIS FILE IS NOT VALID YET";
 
 // The numbers left bare in this file (#4452) are Android's literals too:
@@ -50,7 +50,8 @@ Int8 C_PcSave::SaveSlot(int32 SlotNum) {
 }
 
 void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString) {
-  snprintf(pString, MAX_PATH, "%s%i%s", DefaultPCSaveFileName, SlotIndex + 1,
+  snprintf(pString, SAVE_FILE_NAME_LENGTH, "%s%i%s", DefaultPCSaveFileName,
+           SlotIndex + 1,
            ".b"); // callers' are MAX_PATH long
 }
 
@@ -58,7 +59,7 @@ void C_PcSave::GenerateGameFilename(int SlotIndex, char *pString) {
 bool C_PcSave::DeleteSlot(int32 SlotNumber) {
   PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
 
-  char FileToUse[MAX_PATH];
+  char FileToUse[SAVE_FILE_NAME_LENGTH];
   s_native FileHandle = 0;
 
   snprintf(FileToUse, sizeof(FileToUse), "%s%i.b", DefaultPCSaveFileName,
@@ -108,8 +109,8 @@ static int32 SaveFileSlot(const char *pName) {
 // and the date's text are CheckSlot's, for a save once its row is first drawn:
 // 500 saves are about 100 MB, which PC's way read each time the menu opened
 void C_PcSave::PopulateSlotInfo() {
-  char FileToOpen[MAX_PATH];
-  char Pattern[MAX_PATH];
+  char FileToOpen[SAVE_FILE_NAME_LENGTH];
+  char Pattern[SAVE_FILE_NAME_LENGTH];
   s_native FileHandle = 0;
   CSimpleVariablesSaveStructure slotData;
   PsFileFound FindData;
@@ -172,7 +173,7 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
     return;
   pSave->bChecked = true;
 
-  char FileToOpen[MAX_PATH];
+  char FileToOpen[SAVE_FILE_NAME_LENGTH];
   char SaveDateTime[SAVE_SLOT_DATE_LENGTH];
   char LoadFileName[SAVE_FILE_NAME_LENGTH];
   char LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];

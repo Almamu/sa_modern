@@ -59,7 +59,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 
 bool PadStartJustDownForMenu(); // Frontend.cpp's: the pad's Start, as PC's
                                 // pause menu takes it (#5547)

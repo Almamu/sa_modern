@@ -38,12 +38,12 @@ uint32 CGenericGameStorage::ms_WorkBufferSize = SAVE_WORK_BUFFER_SIZE;
 // in the order they're defined here. Both together give the original's order
 // (the zero initialisers are class K, #3296)
 UInt32 CGenericGameStorage::ms_CheckSum;
-char CGenericGameStorage::ms_SaveFileNameJustSaved[MAX_PATH];
+char CGenericGameStorage::ms_SaveFileNameJustSaved[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileName[SAVE_FILE_NAME_LENGTH];
 char CGenericGameStorage::ms_LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];
 // Android's (9 slots there), which nothing reads here either
 char SlotSaveDate[NUM_SAVE_SLOTS][SAVE_SLOT_DATE_LENGTH] = {0};
-char CGenericGameStorage::ms_ValidSaveName[MAX_PATH] = {0};
+char CGenericGameStorage::ms_ValidSaveName[SAVE_FILE_NAME_LENGTH] = {0};
 bool JustLoadedDontFadeInYet = false;
 bool StillToFadeOut = false;
 uint32 TimeStartedCountingForFade = 0;

@@ -11,7 +11,6 @@
 // (84cd40) all sit between AETwinLoopSoundManager.cpp's and
 // AEVehicleAudioEntity.cpp's, where that name sorts (#3750, nam). The class and
 // its instance are named after the unit (AEUserRadioTrackManager.h).
-#include <windows.h>
 // the original's file defined ShlGuid.h's 145 GUIDs here (860178-860a88), for
 // its shell links: they're win/guids.cpp's now, with the shell link code in
 // osw.cpp (#6143)
@@ -65,12 +64,9 @@ void CAEUserRadioTrackManager::SetScanState(Int32 state) {
 
 // FileMgr.h isn't in the unit's precompiled header (precompiled_vtimer.h): its
 // line is where the original's run has CFileMgr::GetCurrentDirectory's copy
-// (4f2f70), after this file's first function. Parsed after windows.h, its own
-// #undef of GetCurrentDirectory runs here. A build that reads FileMgr.h before
-// windows.h (tools/modern.py's forced precompiled.h) skips that #undef, and
-// windows.h's macro would make CFileMgr::GetCurrentDirectory
-// GetCurrentDirectoryA, so the file has its own as well (it calls the A
-// functions by name; #4459)
+// (4f2f70), after this file's first function. The #undef is for windows.h's
+// GetCurrentDirectory macro, should a header bring it in (#4459; the unit
+// reads no windows.h itself since #6143)
 #undef GetCurrentDirectory
 #include "../Core/FileMgr.h"
 
@@ -96,7 +92,7 @@ void CAEUserRadioTrackManager::SetScanState(Int32 state) {
 // folder is taken once, on the game's thread, before either thread starts: by
 // InitializeUtrax, which the audio's start-up calls before it starts the stream
 // thread, or by the first scan's start
-static char gUserFilesFolder[MAX_PATH]; // the fix's own
+static char gUserFilesFolder[PS_FILE_NAME_SIZE]; // the fix's own (MAX_PATH)
 
 // the user's folder ("GTA San Andreas User Files"), without a separator at the
 // end. PC's InitUserDirectories gave "data" when the registry had no documents

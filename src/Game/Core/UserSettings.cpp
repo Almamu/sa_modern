@@ -9,12 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
-#include <io.h>
-#include <windows.h>
-#else
-#include <unistd.h>
-#endif
+#include "../skeleton/platform_files.h" // psFileCommit, psFileMoveOver
 
 // the Linux and macOS ports' compat header names its own fopen (a game path's
 // case-insensitive lookup): this file works on real paths, as the port's
@@ -1949,21 +1944,13 @@ bool CUserSettings::Save() {
   bool written = file &&
                  fwrite(text.data(), 1, text.size(), file) == text.size() &&
                  fflush(file) == 0;
+  // the platform layer's (#6143): Windows' _commit and MoveFileExA, the ports'
+  // fsync and rename
   if (file) {
-#ifdef _WIN32
-    written = written && _commit(_fileno(file)) == 0;
-#else
-    written = written && fsync(fileno(file)) == 0;
-#endif
+    written = written && psFileCommit(file);
     written = fclose(file) == 0 && written;
   }
-#ifdef _WIN32
-  written = written &&
-            MoveFileExA(temporary.c_str(), path.c_str(),
-                        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
-#else
-  written = written && rename(temporary.c_str(), path.c_str()) == 0;
-#endif
+  written = written && psFileMoveOver(temporary.c_str(), path.c_str());
   if (!written) {
     if (file)
       remove(temporary.c_str());

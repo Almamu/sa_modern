@@ -597,6 +597,9 @@ public:
   bool8 InOptionsMenu; // 0x78: CRadar::LimitToMap reads it
   int32 OS_Language;   // 0x7c: InitialiseLanguage's system language (a LANG_
                        // code); the constructor sets it to 9
+// OS_Language's English, Windows' LANG_ENGLISH, the constructor's (#6143: as a
+// number, the game's units read no windows.h). Real name unknown
+#define OS_LANGUAGE_ENGLISH 0x09
   int32 m_PrefsKeyboardLanguage; // 0x80: a LANGUAGE
   int8 m_PrefsLanguage;          // 0x84: CFont::SetScaleLang reads it at ba67cc
   int8 m_previousLanguage;       // 0x85

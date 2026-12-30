@@ -6,6 +6,8 @@
 // by that name is unconfirmed
 #include <rwcore.h>
 
+#include "platform_files.h" // psFileCommit, psFileMoveOver (#6143)
+
 RwUInt32 psTimer();
 
 // Ours (#6143): the high-resolution clock, as Windows' QueryPerformanceCounter

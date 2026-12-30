@@ -53,7 +53,7 @@
 // new save is written to a file of its own beside the slot's, which replaces it
 // only once it is whole; one cut short leaves the old save as it was. The file
 // itself is PC's, byte for byte. Our name
-static char SaveTempName[MAX_PATH + 4];
+static char SaveTempName[SAVE_FILE_NAME_LENGTH + 4];
 
 // the slot's file replaced by the whole new one, or (whole false: the save
 // failed) the new one thrown away. Our name
@@ -230,7 +230,8 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
 
   bool bCloseSuccess = CloseFile();
 
-  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+  strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+          SAVE_FILE_NAME_LENGTH - 1);
 
   // (fix) the slot's file replaced by the new save, now that it's whole
   // (SaveTempName above)
@@ -554,7 +555,8 @@ bool CGenericGameStorage::SaveWorkBuffer(bool bWithChecksum) {
       if (!CloseFile())
         PcSaveHelper.SetErrorCode(LOAD_NOT_SUCCESS_CLOSE_ERR);
 
-      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName, MAX_PATH - 1);
+      strncpy(ms_SaveFileNameJustSaved, ms_ValidSaveName,
+              SAVE_FILE_NAME_LENGTH - 1);
       ms_bFailed = true;
       return false;
     }
@@ -715,7 +717,7 @@ bool CGenericGameStorage::CloseFile() {
 }
 
 bool CGenericGameStorage::CheckSlotDataValid(int SlotNumber) {
-  char fileName[MAX_PATH];
+  char fileName[SAVE_FILE_NAME_LENGTH];
 
   PcSaveHelper.GenerateGameFilename(SlotNumber, fileName);
 
@@ -737,15 +739,15 @@ static void MakeSaveNameSave(char *pName) {
 }
 
 void CGenericGameStorage::MakeValidSaveName(int SlotNumber) {
-  char BuildSaveName[MAX_PATH];
+  char BuildSaveName[SAVE_FILE_NAME_LENGTH];
 
   BuildSaveName[0] = '\0';
 
   snprintf(BuildSaveName, sizeof(BuildSaveName), "%s%i", DefaultPCSaveFileName,
            SlotNumber + 1); // (fix) bounded
 
-  if (strlen(BuildSaveName) >= MAX_PATH - 3)
-    BuildSaveName[MAX_PATH - 3] = '\0';
+  if (strlen(BuildSaveName) >= SAVE_FILE_NAME_LENGTH - 3)
+    BuildSaveName[SAVE_FILE_NAME_LENGTH - 3] = '\0';
 
   strcat(BuildSaveName, ".b");
 

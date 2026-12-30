@@ -220,12 +220,25 @@ GlobalMemoryStatusEx(&status);     // Not, in src/Game outside win/
 ```
 
 A new platform need is a new `ps...` function in `skeleton/platform.h`, with each platform's definition, as #6066
-added `psGetMemoryInfo`. PC's own Win32 calls that are still in `src/Game` (27 files include `<windows.h>`: the
-audio threads' `CreateThread`, the user tracks' shell links) and the `getenv` reads are moving into the platform
-layer (#6143); until then the ports' Win32 subset (`port/linux/platform/win32.cpp`) serves them. Don't add new ones.
+added `psGetMemoryInfo`. #6143 moved PC's own Win32 calls and the `getenv` reads there, so `src/Game` has none left
+outside `src/Game/win/`: the test switches (`psGetEnvironment`), the clocks (`psGetPerformanceCounter`,
+`psGetLocalTime`), threads and locks (`psThreadCreate`, `psMutexCreate`, `psSleep`), files and folders
+(`psFileOpenRead`, `psFileFindFirst`, `psFileReplace`, `psFolderSetCurrent`; `skeleton/platform_files.h`'s
+`psFileCommit` and `psFileMoveOver` for a unit that reads no game header, CUserSettings), the shell's links
+(`psShellLinkGetTarget`) and the input devices' reads (`psMouseGetState`, `psPadGetCaps`). A structure the platform fills keeps the game's own copy of its
+layout (`PsLocalTime`, SYSTEMTIME's in the save; `CJoyState`, DIJOYSTATE2's), asserted against the system's in its
+platform unit.
+
+The only exceptions are device APIs, as RenderWare's Direct3D 9 driver in `src/RenderWare` is one: the DirectSound
+device units (AEAudioHardwarePC.cpp, AEAudioChannel, AEStaticChannel_PC.cpp, AEStreamingChannel.cpp,
+AESmoothFadeThread.cpp's DirectSound calls, eax.h; the ports compile them on OpenAL) and RenderWare's Direct3D 9 code
+in the game (the pipelines, d3d9raster.c, d3d9texdic.c, TexturePool.cpp, and the D3D9 render state names a few units
+set through RenderWare). `tools/check-system-calls.py`, run by gates' `format` job, fails on an operating system's
+header or function anywhere else in `src/Game`, and lists those exceptions with their reasons.
 
 **Platform code sits behind its platform's define** (`PLATFORM_LINUX`, `_WIN32`, `_WIN64`, `__APPLE__`), never a
-project-wide switch: Audio/AEUserRadioTrackManager.cpp:322's `#if defined(PLATFORM_LINUX)` for the shell links.
+project-wide switch, and lives in the platform layer: a `ps...` function's definitions in `src/Game/win/` and
+`port/linux/platform/`, not an `#ifdef` around a system call in the game's code.
 
 ## Casts
 

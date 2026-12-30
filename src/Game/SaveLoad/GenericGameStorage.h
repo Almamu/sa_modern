@@ -4,11 +4,6 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../skeleton/platform.h" // PsLocalTime, the saves' timestamp
-#include <windows.h>
-// windows.h's macros, which would rename CMemoryMgr::MoveMemory and
-// CMenuSystem::InsertMenu in the units that read this header (#6143)
-#undef MoveMemory
-#undef InsertMenu
 
 // PC's slot strings are a byte a character, not GxtChar: ms_SlotSaveDate's rows
 // are 70 bytes apart (imul 46h), and the 560 bytes of it and 2080 of
@@ -43,8 +38,8 @@ extern uint32 TimeStartedCountingForFade;
 // name, the user's folder with "\GTASAsf1.b", passed them from a folder of 89
 // bytes, and OpenFileForReading's strcpy and sprintf ran over the names after
 // them
-#define SAVE_SLOT_DATE_LENGTH 70       // real name unknown
-#define SAVE_FILE_NAME_LENGTH MAX_PATH // real name unknown
+#define SAVE_SLOT_DATE_LENGTH 70  // real name unknown
+#define SAVE_FILE_NAME_LENGTH 260 // Windows' MAX_PATH; real name unknown
 // the mission name a slot shows (CSimpleVariablesSaveStructure's m_MissionName
 // is cut to it), the 0 included
 #define SAVE_MISSION_NAME_LENGTH 24 // real name unknown
@@ -83,8 +78,9 @@ struct CSaveSlotInfo {
   bool8 bChecked;
   PsLocalTime SaveTime; // CSimpleVariablesSaveStructure's m_SaveTime: the
                         // list's order (CompareSaveSlots)
-  char Name[MAX_PATH];  // ms_SlotFileName's row: the mission name, or FEC_SLC's
-                        // text once it's found corrupted
+  char Name[SAVE_FILE_NAME_LENGTH]; // ms_SlotFileName's row: the mission name,
+                                    // or FEC_SLC's text once it's found
+                                    // corrupted
   char Date[SAVE_SLOT_DATE_LENGTH]; // ms_SlotSaveDate's row: the date and time,
                                     // once checked
 };
@@ -212,8 +208,8 @@ private:
   // 260
   static char ms_LoadFileName[SAVE_FILE_NAME_LENGTH];
   static char ms_LoadFileNameWithPath[SAVE_FILE_NAME_LENGTH];
-  static char ms_ValidSaveName[MAX_PATH];
-  static char ms_SaveFileNameJustSaved[MAX_PATH];
+  static char ms_ValidSaveName[SAVE_FILE_NAME_LENGTH];
+  static char ms_SaveFileNameJustSaved[SAVE_FILE_NAME_LENGTH];
   static char ms_BlockTagName[SAVE_BLOCK_TAG_LENGTH + 1];
   // PC has no EndianBuffer: Android's _ms_WorkBuffer is this, under the asm's
   // name

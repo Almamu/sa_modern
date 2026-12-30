@@ -575,6 +575,14 @@ RwBool psFileReplace(const RwChar *from, const RwChar *to) {
              : FALSE;
 }
 
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself (real paths: no ResolvePath)
+bool psFileCommit(FILE *file) { return fsync(fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return rename(from, to) == 0;
+}
+
 ePsPathType psPathGetType(const RwChar *path) {
   DWORD attributes = GetFileAttributesA(path);
   if (attributes == INVALID_FILE_ATTRIBUTES)
