@@ -1456,6 +1456,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   }
   case COMMAND_DRAW_SPRITE_WITH_ROTATION:
     CollectParameters(10);
+    // a sprite index outside ScriptSprites isn't drawn (#6147)
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     CentreX = *(float *)&ScriptParams[1];
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
