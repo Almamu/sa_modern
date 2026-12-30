@@ -39,7 +39,7 @@ UNIT = os.path.join(ROOT, "src", "Game", "SaveLoad", "savegame_overlay.cpp")
 # what the save code writes whole, with where (the structures they hold are added as they're found)
 ROOTS = [
     ("CSimpleVariablesSaveStructure", "BLOCK_SIMPLE_VARIABLES (GenericSave)"),
-    ("SYSTEMTIME", "CSimpleVariablesSaveStructure::m_SaveTime"),
+    ("PsLocalTime", "CSimpleVariablesSaveStructure::m_SaveTime"),
     ("CRunningScriptSerialize", "CTheScripts::Save, each running script"),
     ("script_brain_struct", "CTheScripts::Save"),
     ("connect_lods_objects", "CTheScripts::Save"),

@@ -162,7 +162,7 @@ void CSimpleVariablesSaveStructure::Construct() {
   m_frenchGame = CLocalisation::frenchGame;
   m_nastyGame = CLocalisation::nastyGame;
 
-  GetLocalTime(&m_SaveTime);
+  psGetLocalTime(&m_SaveTime);
 
   m_waypoint_blip = FrontEndMenuManager.waypoint_blip;
   m_bHasDisplayedPlayerQuitEnterCarHelpText =

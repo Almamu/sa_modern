@@ -9,7 +9,7 @@
 #include "../Task/Task.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
-#include "../skeleton/platform.h" // psMouseGetState, psMouseGetCaps
+#include "../skeleton/platform.h" // psGetPerformanceCounter, psMouseGetState, psMouseGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -253,7 +253,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
 namespace {
 const int32 MAX_MOUSE_SPREADS = 128;
 struct MouseSpread {
-  double Start; // seconds, on QueryPerformanceCounter
+  double Start; // seconds, on psGetPerformanceCounter
   double Length;
   float X, Y;         // the read's movement
   float DoneX, DoneY; // what of it has been let out
@@ -279,10 +279,8 @@ static double MouseSmoothingSetting() {
 // back; bAtOnce lets everything out at once (the menus, whose pointer the
 // movement moves)
 static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
-  LARGE_INTEGER Counter, Frequency;
-  QueryPerformanceCounter(&Counter);
-  QueryPerformanceFrequency(&Frequency);
-  double Now = (double)Counter.QuadPart / (double)Frequency.QuadPart;
+  double Now =
+      (double)psGetPerformanceCounter() / (double)psGetPerformanceFrequency();
   double Previous = fMouseLastRead < 0.0 ? Now : fMouseLastRead;
   fMouseLastRead = Now;
 

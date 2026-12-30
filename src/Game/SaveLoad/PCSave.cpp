@@ -194,7 +194,7 @@ void C_PcSave::CheckSlot(CSaveSlotInfo *pSave) {
     CMessages::InsertNumberInString(TempCorruptedMessage, pSave->Slot + 1, -1,
                                     -1, -1, -1, -1, pSave->Name);
   } else {
-    SYSTEMTIME SaveTime = pSave->SaveTime;
+    PsLocalTime SaveTime = pSave->SaveTime;
     switch (SaveTime.wMonth) {
     case 1:
       MonthName = GxtCharToAsciiForSaveLoad(TheText.Get("MONTH1"));

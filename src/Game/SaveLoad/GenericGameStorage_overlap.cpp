@@ -885,9 +885,9 @@ bool CGenericGameStorage::CheckDataNotCorrupt(int SlotNumber, char *FileName) {
 }
 
 // the ports read and write PC's saves (#4421, #4468): the simple variables open
-// each one, with a SYSTEMTIME at 0x11e (16 bytes of WORDs; a platform layer
-// that defines its own must keep that)
-static_assert(sizeof(SYSTEMTIME) == 0x10,
-              "SYSTEMTIME is 0x10 bytes in PC's saves");
+// each one, with PC's SYSTEMTIME at 0x11e (16 bytes of 16-bit words:
+// skeleton/platform.h's PsLocalTime, osw.cpp checks it against SYSTEMTIME)
+static_assert(sizeof(PsLocalTime) == 0x10,
+              "PsLocalTime is SYSTEMTIME's 0x10 bytes in PC's saves");
 static_assert(sizeof(CSimpleVariablesSaveStructure) == 0x138,
               "CSimpleVariablesSaveStructure is 0x138 bytes in PC's saves");

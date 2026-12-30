@@ -8,9 +8,9 @@
 class CVehicle;
 
 // AEAudioUtility.cpp's timer state (names invented there: Android asks its OS
-// layer for the time); LARGE_INTEGER by its tag, so the header needs no
-// <windows.h>
-extern union _LARGE_INTEGER Frequency;
+// layer for the time): the performance counter's ticks a second
+// (psGetPerformanceFrequency's; PC's was a LARGE_INTEGER)
+extern Int64 Frequency;
 extern uint64 StartTimeInMilliseconds;
 
 // m_sfLogLookup's rows: ratios from 0 up to 10 and their logarithms. Real name

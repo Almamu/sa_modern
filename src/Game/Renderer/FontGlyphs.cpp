@@ -48,13 +48,13 @@ struct FontFaceSpec {
   // the baseline's row in a cell (the texels from the cell's top), measured on
   // fonts.txd (tools/font-metrics.py prints it)
   float Baseline;
-  char CapChar;    // the character both heights are measured on
-  bool8 UpperCase; // the sub-font draws a-z as A-Z: so do its base fonts
+  char CapChar;   // the character both heights are measured on
+  bool UpperCase; // the sub-font draws a-z as A-Z: so do its base fonts
   // the cells of letters, digits and plain punctuation are drawn from the
   // first base font, at fonts.dat's widths, and the accented letters composed
   // of its letter and its accent: BANK's, from Beckett, the face PC's bitmap
   // was made from
-  bool8 CellsFromFonts;
+  bool CellsFromFonts;
   FontFileSpec Fonts[FONT_MAX_BASE_FONTS];
 };
 
@@ -316,8 +316,8 @@ static void ReadTextureDictionary(const std::vector<uint8> &file) {
 // ---------------------------------------------------------------------------
 
 struct TracedCell {
-  bool8 Done;
-  bool8 Empty;
+  bool Done;
+  bool Empty;
   int32 GridW, GridH;         // the speck grid, FONT_TRACE_GRID points a texel
   std::vector<uint8> Removed; // the grid's points of islands left out
   float InkLeft, InkTop, InkRight, InkBottom; // texels, from the cell's corner
@@ -533,7 +533,7 @@ struct FaceState {
 static FT_Library Library;
 static std::unordered_map<uint32, float> Advances; // VectorAdvance's
 static FaceState Faces[NUM_FONT_FACES];
-static bool8 Initialised;
+static bool Initialised;
 
 static uint32 FaceCase(int32 face, uint32 cp) {
   if (!FaceSpecs[face].UpperCase)
@@ -736,12 +736,12 @@ struct AtlasPage {
   RwRaster *pRaster;
   std::vector<uint8> Coverage; // FONT_PAGE_SIZE squared
   int32 ShelfX, ShelfY, ShelfH;
-  bool8 Dirty;
+  bool Dirty;
 };
 
 static AtlasPage Pages[FONT_MAX_PAGES];
 static int32 NumPages;
-static bool8 AtlasFull;
+static bool AtlasFull;
 
 struct GlyphKeyHash {
   size_t operator()(uint64 k) const { return (size_t)(k ^ (k >> 29)); }

@@ -3,6 +3,7 @@
 
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
+#include "../skeleton/platform.h" // PsLocalTime, the saves' timestamp
 #include <windows.h>
 // windows.h's macros, which would rename CMemoryMgr::MoveMemory and
 // CMenuSystem::InsertMenu in the units that read this header (#6143)
@@ -80,10 +81,10 @@ struct CSaveSlotInfo {
   // slot each time the menu opened; that's done for a save once its row is
   // first drawn, so a list of hundreds opens as fast as one of eight
   bool8 bChecked;
-  SYSTEMTIME SaveTime; // CSimpleVariablesSaveStructure's m_SaveTime: the list's
-                       // order (CompareSaveSlots)
-  char Name[MAX_PATH]; // ms_SlotFileName's row: the mission name, or FEC_SLC's
-                       // text once it's found corrupted
+  PsLocalTime SaveTime; // CSimpleVariablesSaveStructure's m_SaveTime: the
+                        // list's order (CompareSaveSlots)
+  char Name[MAX_PATH];  // ms_SlotFileName's row: the mission name, or FEC_SLC's
+                        // text once it's found corrupted
   char Date[SAVE_SLOT_DATE_LENGTH]; // ms_SlotSaveDate's row: the date and time,
                                     // once checked
 };
@@ -261,8 +262,8 @@ enum {
 
 // PC's is 0x138 bytes (C_PcSave::PopulateSlotInfo reads that much): Android's
 // up to the radio positions, then the cut-scene message flag, the time of the
-// save (a SYSTEMTIME Android's hasn't) and Android's last four, without its
-// menu preferences and CPIndex
+// save (PC's SYSTEMTIME, PsLocalTime here, which Android's hasn't) and
+// Android's last four, without its menu preferences and CPIndex
 class CSimpleVariablesSaveStructure {
 public:
   uint32 m_VersionNumber;   // 0x00
@@ -316,7 +317,7 @@ public:
                                                           // neither function
                                                           // here writes it
   int8 m_bCineyCamMessageDisplayed;                       // 0x11c
-  SYSTEMTIME m_SaveTime;                                  // 0x11e
+  PsLocalTime m_SaveTime;                                 // 0x11e
   int32 m_waypoint_blip;                                  // 0x130
   bool m_bHasDisplayedPlayerQuitEnterCarHelpText;         // 0x134
   bool m_bTaxiNitroCheat;                                 // 0x135
