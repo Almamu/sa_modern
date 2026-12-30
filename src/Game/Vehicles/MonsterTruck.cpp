@@ -50,7 +50,7 @@ void CMonsterTruck::ResetSuspension() {
 
 void CMonsterTruck::SetupSuspensionLines() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CColModel &colModel = pModelInfo->GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
   int16 i;
@@ -60,15 +60,15 @@ void CMonsterTruck::SetupSuspensionLines() {
   if (pColData->m_pDiskArray == nullptr) {
     pColData->m_useDisksNotLines = true;
     pColData->m_nNoOfDisks = MAX_WHEELS;
-    pColData->m_pDiskArray =
-        (CColDisk *)CMemoryMgr::Malloc(MAX_WHEELS * sizeof(CColDisk), 0);
+    pColData->m_pDiskArray = static_cast<CColDisk *>(
+        CMemoryMgr::Malloc(MAX_WHEELS * sizeof(CColDisk), 0));
   } else if (!pColData->m_useDisksNotLines) {
     CMemoryMgr::Free(pColData->m_pDiskArray);
 
     pColData->m_useDisksNotLines = true;
     pColData->m_nNoOfDisks = MAX_WHEELS;
-    pColData->m_pDiskArray =
-        (CColDisk *)CMemoryMgr::Malloc(MAX_WHEELS * sizeof(CColDisk), 0);
+    pColData->m_pDiskArray = static_cast<CColDisk *>(
+        CMemoryMgr::Malloc(MAX_WHEELS * sizeof(CColDisk), 0));
   }
 
   CVector vecDiskDepth(0.0f, 0.0f, 0.0f);
@@ -194,7 +194,7 @@ void CMonsterTruck::PreRender() {
   CAutomobile::PreRender();
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
 
   CMatrix matrix;
   CVector wheelPosn, posn;
@@ -298,7 +298,7 @@ void CMonsterTruck::ProcessSuspension() {
       if (m_aWheelRatios[i] < 0.5f && CTimer::IsNewStep(40)) {
         float fDamage = (1.0f - m_aWheelRatios[i]) * m_fMass *
                         MONSTER_TRUCK_WHEEL_DAMAGE_MULT;
-        ((CVehicle *)m_aGroundPhysicalPtrs[i])
+        AsVehicle(m_aGroundPhysicalPtrs[i])
             ->VehicleDamage(fDamage, m_aWheelColPoints[i].GetPieceTypeB(), this,
                             &m_aWheelColPoints[i].GetPosition(),
                             &m_aWheelColPoints[i].GetNormal(),
@@ -364,15 +364,15 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity,
           m_storedCollisionLighting[i] = m_aWheelColPoints[i].GetLightingB();
 
           if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject()) {
-            m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-            REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
+            m_aGroundPhysicalPtrs[i] = AsPhysical(pEntity);
+            REGREF(pEntity, &m_aGroundPhysicalPtrs[i]);
 
             m_aGroundOffsets[i] =
                 m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 
             if (pEntity->GetIsTypeVehicle())
               m_storedCollisionLighting[i] =
-                  ((CVehicle *)pEntity)->m_storedCollisionLighting[i];
+                  AsVehicle(pEntity)->m_storedCollisionLighting[i];
           }
 
           m_LastMaterialToHaveBeenStandingOn =
@@ -391,13 +391,13 @@ int32 CMonsterTruck::ProcessEntityCollision(CEntity *pEntity,
       AddCollisionRecord(pEntity);
 
       if (!pEntity->GetIsTypeBuilding()) {
-        ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        AsPhysical(pEntity)->AddCollisionRecord(this);
       }
 
       if (nNoOfCollisions > 0) {
         if (pEntity->GetIsTypeBuilding() ||
             (pEntity->GetIsTypeObject() &&
-             ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
+             AsPhysical(pEntity)->m_nPhysicalFlags.bInfiniteMass)) {
           SetHasHitWall(true);
         }
       }
