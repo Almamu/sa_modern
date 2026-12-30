@@ -108,15 +108,13 @@ void Interior_c::Exit() {
 }
 
 FurnitureEntity_c *Interior_c::GetFurnitureEntity(CEntity *pEntity) {
-  FurnitureEntity_c *pFurnEntity =
-      (FurnitureEntity_c *)m_furnitureEntityList.GetHead();
+  FurnitureEntity_c *pFurnEntity = m_furnitureEntityList.GetHead();
 
   while (pFurnEntity) {
     if (pFurnEntity->m_pData == pEntity)
       return pFurnEntity;
 
-    pFurnEntity =
-        (FurnitureEntity_c *)m_furnitureEntityList.GetNext(pFurnEntity);
+    pFurnEntity = m_furnitureEntityList.GetNext(pFurnEntity);
   }
 
   return nullptr;
@@ -145,13 +143,13 @@ bool8 Interior_c::GetBoundingBox(FurnitureEntity_c *pFurnitureEntity,
 
     const float fTolerance = CPedGeometryAnalyser::ms_fPedNominalRadius;
     GetTileCentre(minX - 0.5f - fTolerance, maxY + 0.5f + fTolerance,
-                  (RwV3d *)&pCorner[0]);
+                  &pCorner[0]);
     GetTileCentre(minX - 0.5f - fTolerance, minY - 0.5f - fTolerance,
-                  (RwV3d *)&pCorner[1]);
+                  &pCorner[1]);
     GetTileCentre(maxX + 0.5f + fTolerance, minY - 0.5f - fTolerance,
-                  (RwV3d *)&pCorner[2]);
+                  &pCorner[2]);
     GetTileCentre(maxX + 0.5f + fTolerance, maxY + 0.5f + fTolerance,
-                  (RwV3d *)&pCorner[3]);
+                  &pCorner[3]);
 
     return true;
   }
@@ -196,7 +194,7 @@ void Interior_c::FindBoundingBox(int32 x, int32 y, int32 *minX, int32 *maxX,
   }
 }
 
-bool8 Interior_c::IsPtInside(RwV3d *pos, float widthBias, float depthBias,
+bool8 Interior_c::IsPtInside(const RwV3d *pos, float widthBias, float depthBias,
                              float heightBias) {
   RwV3d vec;
   RwV3dSub(&vec, pos, &m_mat.pos);
@@ -389,7 +387,7 @@ void Interior_c::CalcExitPts() {
 bool8 Interior_c::IsVisible() {
   CVector camPos = TheCamera.GetPosition();
 
-  if (IsPtInside((RwV3d *)&camPos, 5.0f, 5.0f, 0.0f))
+  if (IsPtInside(&camPos, 5.0f, 5.0f, 0.0f))
     return true;
 
   if (m_box->m_door > 0) {
@@ -418,12 +416,11 @@ void Interior_c::Furnish() {
 }
 
 void Interior_c::Unfurnish() {
-  FurnitureEntity_c *pFurnEntity =
-      (FurnitureEntity_c *)m_furnitureEntityList.GetHead();
+  FurnitureEntity_c *pFurnEntity = m_furnitureEntityList.GetHead();
 
   while (pFurnEntity) {
     FurnitureEntity_c *pFurnEntityNext =
-        (FurnitureEntity_c *)m_furnitureEntityList.GetNext(pFurnEntity);
+        m_furnitureEntityList.GetNext(pFurnEntity);
 
     bool8 deleteFromWorld = true;
     CPed *pPlayerPed = FindPlayerPed();
@@ -431,10 +428,10 @@ void Interior_c::Unfurnish() {
       CEntity *pHoldEntity = pPlayerPed->GetEntityThatThisPedIsHolding();
       if (pHoldEntity && pHoldEntity == pFurnEntity->m_pData &&
           pHoldEntity->GetIsTypeObject()) {
-        if (((CObject *)pHoldEntity)->m_nObjectFlags.bIsStealable) {
+        if (AsObject(pHoldEntity)->m_nObjectFlags.bIsStealable) {
           CObject::nNoTempObjects++;
-          ((CObject *)pHoldEntity)->ObjectCreatedBy = TEMP_OBJECT;
-          ((CObject *)pHoldEntity)->m_nEndOfLifeTime =
+          AsObject(pHoldEntity)->ObjectCreatedBy = TEMP_OBJECT;
+          AsObject(pHoldEntity)->m_nEndOfLifeTime =
               CTimer::GetTimeInMilliseconds() + 99999999;
           deleteFromWorld = false;
         }
@@ -523,8 +520,7 @@ CEntity *Interior_c::PlaceFurniture(Furniture_c *pFurn, int32 x, int32 y,
       finalMat = entityMat * objMat * rotMat;
 
       FurnitureEntity_c *pFurnEntity =
-          (FurnitureEntity_c *)
-              g_furnitureMan.m_furnitureEntityPool.RemoveHead();
+          g_furnitureMan.m_furnitureEntityPool.RemoveHead();
 
       if (pFurnEntity) {
         pFurnEntity->m_pData = new CBuilding();
@@ -729,14 +725,15 @@ CEntity *Interior_c::PlaceObject(bool8 isStealable, Furniture_c *pFurn, float x,
     finalMat = entityMat * objMat;
 
     FurnitureEntity_c *pFurnEntity =
-        (FurnitureEntity_c *)g_furnitureMan.m_furnitureEntityPool.RemoveHead();
+        g_furnitureMan.m_furnitureEntityPool.RemoveHead();
 
     if (pFurnEntity) {
       pFurnEntity->m_pData = new CObject(pFurn->m_modelIndex, false);
       pFurnEntity->m_pData->SetMatrix(finalMat);
       pFurnEntity->m_pData->SetAreaCode(m_areaCode);
       pFurnEntity->m_pData->m_nFlags.bDontCastShadowsOn = true;
-      ((CObject *)pFurnEntity->m_pData)->ObjectCreatedBy = GAME_OBJECT;
+      static_cast<CObject *>(pFurnEntity->m_pData)->ObjectCreatedBy =
+          GAME_OBJECT;
       pFurnEntity->m_pData->SetIsStatic(true);
       CWorld::Add(pFurnEntity->m_pData);
       pFurnEntity->m_tileX = x;
@@ -745,7 +742,8 @@ CEntity *Interior_c::PlaceObject(bool8 isStealable, Furniture_c *pFurn, float x,
       m_furnitureEntityList.AddItem(pFurnEntity);
 
       if (isStealable) {
-        ((CObject *)pFurnEntity->m_pData)->m_nObjectFlags.bIsStealable = true;
+        static_cast<CObject *>(pFurnEntity->m_pData)
+            ->m_nObjectFlags.bIsStealable = true;
 
         bool8 stealDataSetup = g_interiorMan.HasInteriorHadStealDataSetup(this);
 
