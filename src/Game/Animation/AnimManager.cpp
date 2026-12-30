@@ -401,7 +401,7 @@ CAnimManager::AddAnimAssocDefinition(const char *pName, const char *pFile,
   char *pAnimNames = new char[numAnims * ANIM_NAME_LENGTH];
   for (int32 i = 0; (uint32)i < numAnims; i++) {
     pDef->aReqAnims[i] = &pAnimNames[i * ANIM_NAME_LENGTH];
-    ((char *)pDef->aReqAnims[i])[0] = '\0';
+    pAnimNames[i * ANIM_NAME_LENGTH] = '\0';
   }
 
   ms_numAnimAssocDefinitions++;
@@ -417,7 +417,7 @@ void CAnimManager::AddAnimToAssocDefinition(
   while (pDef->aReqAnims[i][0] != '\0')
     i++;
 
-  strcpy((char *)pDef->aReqAnims[i], pName);
+  strcpy(const_cast<char *>(pDef->aReqAnims[i]), pName);
 }
 
 void CAnimManager::CreateAnimAssocGroups() {
@@ -435,7 +435,7 @@ void CAnimManager::CreateAnimAssocGroups() {
     int32 modelId = ms_aAnimAssocDefinitions[i].associatedClumpId;
     if (modelId != -1) {
       pModelInfo = CModelInfo::GetModelInfo(modelId);
-      pClump = (RpClump *)pModelInfo->CreateInstance();
+      pClump = reinterpret_cast<RpClump *>(pModelInfo->CreateInstance());
       RpAnimBlendClumpInit(pClump);
     }
 
@@ -575,7 +575,7 @@ void CAnimManager::LoadAnimFile(
         else
           pAnim->SetCompressed(false);
 
-        pPreAlloc = (uint8 *)CMemoryMgr::Malloc(iAllocSize, 0);
+        pPreAlloc = static_cast<uint8 *>(CMemoryMgr::Malloc(iAllocSize, 0));
       }
 
       pAnim->SetName(cNameBuffer);
@@ -669,11 +669,11 @@ void CAnimManager::LoadAnimFile(
   if (!pAnimBlock) {
     pAnimBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
     pAnimBlock->SetName(blockData + sizeof(int32));
-    pAnimBlock->m_numAnims = *(int32 *)blockData;
+    pAnimBlock->m_numAnims = *reinterpret_cast<int32 *>(blockData);
     pAnimBlock->m_animIndex = ms_numAnimations;
     pAnimBlock->m_firstAssocGroup = GetFirstAssocGroup(pAnimBlock->m_name);
   } else if (pAnimBlock->m_numAnims == 0) {
-    pAnimBlock->m_numAnims = *(int32 *)blockData;
+    pAnimBlock->m_numAnims = *reinterpret_cast<int32 *>(blockData);
     pAnimBlock->m_animIndex = ms_numAnimations;
   }
 
@@ -721,7 +721,7 @@ void CAnimManager::LoadAnimFile(
 
     RwStreamRead(pStream, blockData, block.size);
 
-    int32 iNumNodes = *(int32 *)blockData;
+    int32 iNumNodes = *reinterpret_cast<int32 *>(blockData);
 
     pAnim->SetNumSequences(iNumNodes);
     pAnim->SetAnimSequences(new CAnimBlendSequence[iNumNodes]);
@@ -738,7 +738,7 @@ void CAnimManager::LoadAnimFile(
 
       RwStreamRead(pStream, blockData, block.size);
 
-      CIFFAnimData *pIFFAnimData = (CIFFAnimData *)blockData;
+      CIFFAnimData *pIFFAnimData = reinterpret_cast<CIFFAnimData *>(blockData);
       CAnimBlendSequence *pAnimSeq = pAnim->GetAnimSequence(node);
 
       pAnimSeq->SetName(pIFFAnimData->NodeName);
@@ -779,14 +779,14 @@ void CAnimManager::LoadAnimFile(
               CCompressedAnimBlendKeyFrame &compKey =
                   pAnimSeq->GetCompressedKeyFrame(keyframe);
 
-              CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+              CompressQuaternion(compKey.m_quatRotation, q.GetData());
               CompressAnimTranslationVector(compKey.m_vecTranslation,
                                             key.vecTranslation);
               compKey.m_fDeltaTime = CompressKeyframeTimeFloat(key.time);
             } else {
               CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
 
-              key2.m_quatRotation = (QuaternionData &)q;
+              key2.m_quatRotation = q.GetData();
               key2.m_vecTranslation = key.vecTranslation;
               key2.m_fDeltaTime = key.time;
             }
@@ -803,7 +803,7 @@ void CAnimManager::LoadAnimFile(
               CCompressedAnimBlendKeyFrame &compKey =
                   pAnimSeq->GetCompressedKeyFrame(keyframe);
 
-              CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+              CompressQuaternion(compKey.m_quatRotation, q.GetData());
 
               CompressAnimTranslationVector(compKey.m_vecTranslation,
                                             key.vecTranslation);
@@ -811,7 +811,7 @@ void CAnimManager::LoadAnimFile(
             } else {
               CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
 
-              key2.m_quatRotation = (QuaternionData &)q;
+              key2.m_quatRotation = q.GetData();
               key2.m_vecTranslation = key.vecTranslation;
               key2.m_fDeltaTime = key.time;
             }
@@ -828,12 +828,12 @@ void CAnimManager::LoadAnimFile(
               CCompressedAnimBlendKeyFrame &compKey =
                   pAnimSeq->GetCompressedKeyFrame(keyframe);
 
-              CompressQuaternion(compKey.m_quatRotation, (QuaternionData &)q);
+              CompressQuaternion(compKey.m_quatRotation, q.GetData());
               compKey.m_fDeltaTime = CompressKeyframeTimeFloat(key.time);
             } else {
               CAnimBlendKeyFrame &key2 = pAnimSeq->GetKeyFrame(keyframe);
 
-              key2.m_quatRotation = (QuaternionData &)q;
+              key2.m_quatRotation = q.GetData();
               key2.m_fDeltaTime = key.time;
             }
           }

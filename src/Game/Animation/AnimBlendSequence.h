@@ -77,24 +77,21 @@ public:
 
 inline CAnimBlendKeyFrame &CAnimBlendSequence::GetKeyFrame(int32 i) {
   if (IsFlagSet(ABS_FLAG_HASTRANSLATION))
-    return *(CAnimBlendKeyFrame *)(m_pKeyFrames +
-                                   i * sizeof(CAnimBlendKeyFrame));
+    return *reinterpret_cast<CAnimBlendKeyFrame *>(
+        m_pKeyFrames + i * sizeof(CAnimBlendKeyFrame));
   else
-    return *(CAnimBlendKeyFrame *)(m_pKeyFrames +
-                                   i * sizeof(CAnimBlendKeyFrameNoTrans));
+    return *reinterpret_cast<CAnimBlendKeyFrame *>(
+        m_pKeyFrames + i * sizeof(CAnimBlendKeyFrameNoTrans));
 }
 
 inline CCompressedAnimBlendKeyFrame &
 CAnimBlendSequence::GetCompressedKeyFrame(int32 i) {
   if (IsFlagSet(ABS_FLAG_HASTRANSLATION))
-    return *(
-        CCompressedAnimBlendKeyFrame *)(m_pKeyFrames +
-                                        i * sizeof(
-                                                CCompressedAnimBlendKeyFrame));
+    return *reinterpret_cast<CCompressedAnimBlendKeyFrame *>(
+        m_pKeyFrames + i * sizeof(CCompressedAnimBlendKeyFrame));
   else
-    return *(
-        CCompressedAnimBlendKeyFrame
-            *)(m_pKeyFrames + i * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
+    return *reinterpret_cast<CCompressedAnimBlendKeyFrame *>(
+        m_pKeyFrames + i * sizeof(CCompressedAnimBlendKeyFrameNoTrans));
 }
 
 inline CompressedFloat CompressKeyframeTimeFloat(const float f) {

@@ -87,16 +87,17 @@ uint8 *CAnimBlendHierarchy::AllocSequenceBlock(bool bAsCompressed) {
   for (int32 i = 0; i < m_NumSequences; i++)
     uiSize += m_pSequences[i].GetDataSize(bAsCompressed);
 
-  uint8 *pData = (uint8 *)CMemoryMgr::Malloc(uiSize, 0);
+  uint8 *pData = static_cast<uint8 *>(CMemoryMgr::Malloc(uiSize, 0));
   return pData;
 }
 
 uint8 *CAnimBlendHierarchy::GetSequenceBlock() {
   if (m_pSequences[0].IsFlagSet(ABS_FLAG_DOESNT_OWN_KEYMEM)) {
     if (m_pSequences[0].IsFlagSet(ABS_FLAG_ISCOMPRESSED))
-      return (uint8 *)&m_pSequences[0].GetCompressedKeyFrame(0);
+      return reinterpret_cast<uint8 *>(
+          &m_pSequences[0].GetCompressedKeyFrame(0));
     else
-      return (uint8 *)&m_pSequences[0].GetKeyFrame(0);
+      return reinterpret_cast<uint8 *>(&m_pSequences[0].GetKeyFrame(0));
   }
 
   return nullptr;
@@ -178,7 +179,7 @@ bool CAnimBlendHierarchy::MoveMemory() {
   if (GetAnimSequence(0)->IsFlagSet(ABS_FLAG_DOESNT_OWN_KEYMEM)) {
     uint8 *pData = m_pSequences[0].m_pKeyFrames;
     if (pData) {
-      uint8 *pNewData = (uint8 *)CMemoryMgr::MoveMemory(pData);
+      uint8 *pNewData = static_cast<uint8 *>(CMemoryMgr::MoveMemory(pData));
       if (pData != pNewData) {
         for (i = 0; i < GetNumSequences(); i++)
           GetAnimSequence(i)->m_pKeyFrames += pNewData - pData;
