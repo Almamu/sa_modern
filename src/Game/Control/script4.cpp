@@ -1735,7 +1735,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       pVehicle = pPed->m_pMyVehicle;
     else
       pVehicle = nullptr;
-    ScriptParams[0] = CPools::GetVehiclePool().GetIndex(pVehicle);
+    ScriptParams[0] = pVehicle ? CPools::GetVehiclePool().GetIndex(pVehicle) : -1;
     StoreParameters(1);
     return 0;
   case COMMAND_DISPLAY_ONSCREEN_TIMER_WITH_STRING: {

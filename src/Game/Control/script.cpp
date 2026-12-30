@@ -3593,7 +3593,7 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
       pVehicle = pPed->m_pMyVehicle;
     else
       pVehicle = nullptr;
-    NewStoreVehicleIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
+    NewStoreVehicleIndex = pVehicle ? CPools::GetVehiclePool().GetIndex(pVehicle) : -1;
     if (NewStoreVehicleIndex != CTheScripts::StoreVehicleIndex) {
       if (IsThisAMissionScript) {
         pOldStoreVehicle =
