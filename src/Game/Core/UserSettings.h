@@ -286,4 +286,7 @@ bool UserSettingsGetNamed(const char *name, char *value, unsigned size);
 // game takes for none (so a file the game writes lists every setting):
 // CMenuManager::SaveSettings's
 void UserSettingsFillDefaults();
+// #6066: an older sa.ini's keys that are read differently now, changed once
+// as it loads (StreamingMemoryMB to StreamingMemory); true if it changed any
+bool UserSettingsUpgrade(CIniDocument &document);
 void UserSettingsSetNamed(const char *name, const char *value);

@@ -624,14 +624,15 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "SkyStreaming",
      "1 (the default) streams in what's ahead when flying high, 0 is PC's: "
      "nothing on screen is asked for above 50 m"},
-    {"Game", "StreamingMemoryMB",
-     "Megabytes of the world's models kept loaded before the least used go, 50 "
-     "(PC's) to 1024 (512 on 32-bit builds),"
-     " 512 the default"},
+    {"Game", "StreamingMemory",
+     "Megabytes of the world's models kept loaded before the least used go: "
+     "auto (the default) sizes it from the"
+     " machine's memory and grows it as needed; or 50 (PC's) to 4096 (512 on "
+     "32-bit builds)"},
     {"Game", "StreamingVehicleModels",
-     "Vehicle models kept loaded before the least used go, 22 (PC's) to 212 "
-     "(every one), 100 the default; stream.ini's"
-     " vehicles line no longer counts"},
+     "Vehicle models kept loaded before the least used go: auto (the "
+     "default) follows StreamingMemory, one per"
+     " 5 MB; or 22 (PC's) to 212 (every one)"},
     {"Game", "TrafficVariety",
      "Display > Other's Traffic Variety: 1 keeps more of the zone's car models "
      "loaded, changes them more often and"
@@ -1589,14 +1590,16 @@ const NamedKey NamedKeys[] = {
      0, 50, "3"}, // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5704
-    // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
-    {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER,
-     50, sizeof(void *) == 8 ? 1024 : 512, "512"},
-    // #5778: streaming.cpp's STREAMING_VEHICLE_MODELS_DEFAULT; 22 is PC's
-    // (STREAMING_DEFAULT_VEHICLES_LOADED), 212 every vehicle model
-    // (NUM_VEHICLE_MODEL_INFOS)
+    // #5708, #6066: `auto` or megabytes, checked by StreamingBudget.cpp's
+    // StreamingBudgetParseChoice (StreamingBudget.h's ranges). It replaced
+    // StreamingMemoryMB (UserSettingsUpgrade)
+    {"StreamingMemory", "Game", "StreamingMemory", false, NamedKey::TEXT, 0, 0,
+     "auto"},
+    // #5778, #6066: `auto` (from the budget) or 22 (PC's,
+    // STREAMING_DEFAULT_VEHICLES_LOADED) to 212 (every vehicle model,
+    // NUM_VEHICLE_MODEL_INFOS), checked by StreamingBudgetParseVehicles
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false,
-     NamedKey::NUMBER, 22, 212, "100"},
+     NamedKey::TEXT, 0, 0, "auto"},
     {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5807
     {"KeepTrafficWhenTurning", "Game", "KeepTrafficWhenTurning", false,
@@ -1815,6 +1818,37 @@ void LoadDocument() {
   );
 }
 
+} // namespace
+
+// #6066: the keys a sa.ini from before keeps that are read differently now,
+// once. [Game] StreamingMemoryMB (#5708: 50 to 1024 megabytes, 512 by default,
+// which every sa.ini since got written) becomes StreamingMemory: 512, the old
+// default, or a value it can't read is `auto`; a smaller one is 512 and a
+// bigger one the nearest of the menu's 1024, 2048 and 4096. In the same file
+// StreamingVehicleModels' 100, the old default, becomes `auto` (it follows the
+// budget); another count is kept. True if it changed the document
+bool UserSettingsUpgrade(CIniDocument &document) {
+  std::string text;
+  if (!document.Get("Game", "StreamingMemoryMB", &text))
+    return false;
+  if (!document.Has("Game", "StreamingMemory")) {
+    long old;
+    const char *pChoice = "auto";
+    if (ParseInt(text, &old) && old != 512 && old >= 50 && old <= 1024)
+      pChoice = old < 768    ? "512"
+                : old < 1536 ? "1024"
+                : old < 3072 ? "2048"
+                             : "4096";
+    document.Set("Game", "StreamingMemory", pChoice);
+  }
+  document.Remove("Game", "StreamingMemoryMB");
+  if (document.Get("Game", "StreamingVehicleModels", &text) && text == "100")
+    document.Set("Game", "StreamingVehicleModels", "auto");
+  return true;
+}
+
+namespace {
+
 // sa.ini read, then the ports' log file (#5733): [Game] LogFile=1 writes
 // gta_sa.log next to it, from the start's first lines (kept in memory until
 // now, 64 KB at most); 0, the default, drops those and writes none
@@ -1823,6 +1857,8 @@ void Load() {
     return;
   loaded = true;
   LoadDocument();
+  if (UserSettingsUpgrade(TheDocument()))
+    changed = true;
   std::string logFile;
   bool logged =
       TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";

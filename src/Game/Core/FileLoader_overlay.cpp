@@ -2814,8 +2814,8 @@ void CStreaming::Init2() {
   // desiredNumVehiclesLoaded = STREAMING_DEFAULT_VEHICLES_LOADED (22) here,
   // over stream.ini's lines, and ms_rwObjectInstances took
   // NUM_RW_OBJECT_INSTANCES (1250 then, 6000 now). Now the budget is sa.ini's
-  // StreamingMemoryMB (#5708) and the vehicle limit sa.ini's
-  // StreamingVehicleModels (#5778)
+  // StreamingMemory (#5708; `auto` since #6066) and the vehicle limit sa.ini's
+  // StreamingVehicleModels (#5778), by default from the budget
   ChooseMemoryBudget();
   ChooseVehicleModelLimit();
 
