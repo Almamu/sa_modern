@@ -322,11 +322,11 @@ const UserSettingsKey UserSettingsKeys[] = {
      " whichever is further, its own range times this or where the fog hides "
      "it"},
     {"Display", "DrawDistanceToFog",
-     "Graphics' Draw Into Fog: 1 (the default) also draws the map out into the "
+     "View Distance's Draw Into Fog: 1 also draws the map out into the "
      "fog, each thing as far as it can still"
      " be seen through it, so nothing pops in in clear air; it costs frame "
      "time (more is drawn). 0 is PC's: each"
-     " thing to its own range times DrawDistance"},
+     " thing to its own range times DrawDistance (the default)"},
     {"Display", "DrawBeyondFarClip",
      "1 (the default) draws what crosses the far clip whole, in the fog's "
      "colour past it, instead of cutting it off"
@@ -346,27 +346,53 @@ const UserSettingsKey UserSettingsKeys[] = {
      "clip): lower draws things deeper in the fog,"
      " and costs more"},
     {"Display", "GrassDistance",
-     "1 (the default) to 3 times how far the grass goes: 1 is further out with "
+     "1 to 3 times how far the grass goes: 1 is further out with "
      "DrawDistance above 1.8 (PC's most),"
      " fading out at its edge and thinning with distance, at most 500 m; it "
      "costs frame time. 0 is PC's: grass to"
-     " 60-80 m whatever DrawDistance is"},
+     " 60-80 m whatever DrawDistance is (the default)"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, "
      "bushes, grilles) after what's behind them,"
      " so they don't hide it or show a blue outline; 0 is PC's"},
-    {"Display", "VisualFXQuality", "0 low, 1 medium, 2 high, 3 very high"},
+    {"Display", "VisualFXQuality",
+     "PC's Visual FX Quality, 0 low, 1 medium, 2 high, 3 very high: read once "
+     "into the settings below when they aren't there, and kept for the builds "
+     "from before"},
     {"Display", "ShadowQuality",
-     "Display > Graphics' Shadow Quality: 0 disabled, 1 low (blobs), 2 medium "
-     "(the original, the default: as Visual FX Quality decides), 3 high (the "
-     "shadow map), 4 very high (the shadow map with a finer near part and "
-     "softer edges; high and very high are medium on Direct3D)"},
+     "Display > Graphics' Shadow Quality: 0 disabled, 1 very low (blobs: PC's "
+     "FX low), 2 low (vehicles' stencil shadows: FX medium), 3 medium-low "
+     "(the player's real-time shadow: FX high), 4 medium (every ped's: FX very "
+     "high, the default), 5 high (the shadow map), 6 very high (the map with a "
+     "finer near part and softer edges); high and very high are medium on "
+     "Direct3D"},
+    {"Display", "ParticleQuality",
+     "Display > Graphics' Particle Quality: 0 very low (PC's FX low), 1 low "
+     "(FX "
+     "medium), 2 medium (FX high and very high, the default)"},
+    {"Display", "VegetationQuality",
+     "Display > Graphics' Vegetation: 0 off (no grass: PC's FX low), 1 low "
+     "(half its range: FX medium), 2 medium (FX high and very high, the "
+     "default)"},
+    {"Display", "ReflectionQuality",
+     "Display > Graphics' Reflections: 0 very low (512x256 mirrors: PC's FX "
+     "low), 1 low (1024x512: FX medium), 2 medium (and the cars' LODs' "
+     "specular: FX high and very high, the default)"},
+    {"Display", "CloudQuality",
+     "Display > Graphics' Cloud Quality: 0 very low (half the volumetric "
+     "clouds: PC's FX low), 1 low (66%: FX medium), 2 medium (all: FX high and "
+     "very high, the default)"},
+    {"Display", "Anisotropy",
+     "Display > Graphics' Texture Filtering: 0 the graphics card's most (PC's "
+     "at FX high and very high, the default), 1 none (FX low and medium), 2, "
+     "4, 8 or 16"},
     {"Display", "Antialiasing",
      "1 none, 2 to 4 (PC's levels), 8 or 16 samples, as far as the graphics "
      "card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients",
-     "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame"},
+     "1 smooths the colour bands in gradients (the default), 0 is PC's 8-bit "
+     "frame"},
     {"Display", "PS2Visuals",
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"
@@ -606,14 +632,15 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Game", "SkyStreaming",
      "1 (the default) streams in what's ahead when flying high, 0 is PC's: "
      "nothing on screen is asked for above 50 m"},
-    {"Game", "StreamingMemoryMB",
-     "Megabytes of the world's models kept loaded before the least used go, 50 "
-     "(PC's) to 1024 (512 on 32-bit builds),"
-     " 512 the default"},
+    {"Game", "StreamingMemory",
+     "Megabytes of the world's models kept loaded before the least used go: "
+     "auto (the default) sizes it from the"
+     " machine's memory and grows it as needed; or 50 (PC's) to 4096 (512 on "
+     "32-bit builds)"},
     {"Game", "StreamingVehicleModels",
-     "Vehicle models kept loaded before the least used go, 22 (PC's) to 212 "
-     "(every one), 100 the default; stream.ini's"
-     " vehicles line no longer counts"},
+     "Vehicle models kept loaded before the least used go: auto (the "
+     "default) follows StreamingMemory, one per"
+     " 5 MB; or 22 (PC's) to 212 (every one)"},
     {"Game", "TrafficVariety",
      "Display > Other's Traffic Variety: 1 keeps more of the zone's car models "
      "loaded, changes them more often and"
@@ -964,6 +991,92 @@ bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings) {
   ReadBool(document, "Game", "SavePhotosToGallery", &settings->savePhotos,
            &present);
   return present;
+}
+
+// ---- #6026: Visual FX Quality's split ----
+
+// each FX level's settings (the user's levels, 2026-12-29): PC's FX Very High
+// is Medium, and its lower levels the levels below, where they differ
+void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality) {
+  static const CGraphicsQuality Levels[USER_SETTINGS_NUM_FX_QUALITIES] = {
+      // shadow, particle, vegetation, reflection, cloud, anisotropy
+      {1, 0, 0, 0, 0, 1}, // Low
+      {2, 1, 1, 1, 1, 1}, // Medium
+      {3, 2, 2, 2, 2, 0}, // High (PC's default)
+      {4, 2, 2, 2, 2, 0}, // Very High
+  };
+  if (fxQuality < 0 || fxQuality >= USER_SETTINGS_NUM_FX_QUALITIES)
+    fxQuality = USER_SETTINGS_NUM_FX_QUALITIES - 1;
+  *quality = Levels[fxQuality];
+}
+
+int GraphicsQualityToFx(const CGraphicsQuality &quality) {
+  if (quality.particle <= 0)
+    return 0;
+  if (quality.particle == 1)
+    return 1;
+  return quality.shadow >= USER_SETTINGS_SHADOW_QUALITY_MEDIUM ? 3 : 2;
+}
+
+int GraphicsQualityRead(const CIniDocument &document,
+                        CGraphicsQuality *quality) {
+  bool present = false;
+  int number;
+  GraphicsQualityFromFx(USER_SETTINGS_NUM_FX_QUALITIES - 1, quality); // Medium
+  if (document.Has("Display", "ParticleQuality")) {
+    if (ReadInt(document, "Display", "ShadowQuality", 0,
+                USER_SETTINGS_NUM_SHADOW_QUALITIES - 1, &number, &present))
+      quality->shadow = number;
+    if (ReadInt(document, "Display", "ParticleQuality", 0,
+                USER_SETTINGS_NUM_PARTICLE_QUALITIES - 1, &number, &present))
+      quality->particle = number;
+    if (ReadInt(document, "Display", "VegetationQuality", 0,
+                USER_SETTINGS_NUM_VEGETATION_QUALITIES - 1, &number, &present))
+      quality->vegetation = number;
+    if (ReadInt(document, "Display", "ReflectionQuality", 0,
+                USER_SETTINGS_NUM_REFLECTION_QUALITIES - 1, &number, &present))
+      quality->reflection = number;
+    if (ReadInt(document, "Display", "CloudQuality", 0,
+                USER_SETTINGS_NUM_CLOUD_QUALITIES - 1, &number, &present))
+      quality->cloud = number;
+    if (ReadInt(document, "Display", "Anisotropy", 0, 16, &number, &present)) {
+      if (number == 0 || number == 1 || number == 2 || number == 4 ||
+          number == 8 || number == 16)
+        quality->anisotropy = number;
+      else
+        SayUnread("Display", "Anisotropy", IntText(number),
+                  "0, 1, 2, 4, 8 or 16");
+    }
+    return GRAPHICS_QUALITY_READ;
+  }
+  // a sa.ini from before: Visual FX Quality's, and the old ShadowQuality (0
+  // disabled, 1 blobs, 2 as Visual FX decides, #6039's 3 and 4 the shadow
+  // map, High and Very High here)
+  int result = GRAPHICS_QUALITY_NEW;
+  if (ReadInt(document, "Display", "VisualFXQuality", 0,
+              USER_SETTINGS_NUM_FX_QUALITIES - 1, &number, &present)) {
+    GraphicsQualityFromFx(number, quality);
+    result = GRAPHICS_QUALITY_FROM_FX;
+  }
+  std::string text;
+  long old;
+  if (document.Get("Display", "ShadowQuality", &text) && ParseInt(text, &old)) {
+    if (old == 0 || old == 1)
+      quality->shadow = (int)old; // Disabled, or the blobs (Very Low)
+    else if (old == 3 || old == 4)
+      quality->shadow = (int)old + 2; // the map: High, Very High
+  }
+  return result;
+}
+
+void GraphicsQualityWrite(const CGraphicsQuality &quality,
+                          CIniDocument &document) {
+  document.Set("Display", "ShadowQuality", IntText(quality.shadow));
+  document.Set("Display", "ParticleQuality", IntText(quality.particle));
+  document.Set("Display", "VegetationQuality", IntText(quality.vegetation));
+  document.Set("Display", "ReflectionQuality", IntText(quality.reflection));
+  document.Set("Display", "CloudQuality", IntText(quality.cloud));
+  document.Set("Display", "Anisotropy", IntText(quality.anisotropy));
 }
 
 // ---- the controls ----
@@ -1410,13 +1523,13 @@ const NamedKey NamedKeys[] = {
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0,
-     1, "1"},
+     1, "1"}, // on at the Medium preset too (#6026)
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5977
-    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 4,
-     "2"}, // #6025
+    {"ShadowQuality", "Display", "ShadowQuality", false, NamedKey::NUMBER, 0, 6,
+     nullptr}, // #6025; #6026: GraphicsQualityRead's, with the others
     {"RenderScale", "Display", "RenderScale", false, NamedKey::TEXT, 0, 0,
      "1.00"}, // #5816
     {"CarSpawnDistance", "Display", "CarSpawnDistance", false, NamedKey::TEXT,
@@ -1424,7 +1537,7 @@ const NamedKey NamedKeys[] = {
     {"PedSpawnDistance", "Display", "PedSpawnDistance", false, NamedKey::TEXT,
      0, 0, "1.00"}, // #5824
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL,
-     0, 1, "1"}, // #5729
+     0, 1, "0"}, // #5729; #6026: the Medium preset's (PC's), "1" before
     // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT
     // and FOG_DRAW_PIXELS_DEFAULT
     {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000,
@@ -1438,7 +1551,7 @@ const NamedKey NamedKeys[] = {
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5749
     {"GrassDistance", "Display", "GrassDistance", false, NamedKey::TEXT, 0, 0,
-     "1.00"}, // #5777: CPlantMgr::GetRangeScale
+     "0"}, // #5777: CPlantMgr::GetRangeScale; #6026: the Medium preset's (PC's)
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1,
@@ -1487,14 +1600,16 @@ const NamedKey NamedKeys[] = {
      0, 50, "3"}, // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5704
-    // #5708: streaming.cpp's STREAMING_MEMORY_* (the most: 64-bit, 32-bit)
-    {"StreamingMemoryMB", "Game", "StreamingMemoryMB", false, NamedKey::NUMBER,
-     50, sizeof(void *) == 8 ? 1024 : 512, "512"},
-    // #5778: streaming.cpp's STREAMING_VEHICLE_MODELS_DEFAULT; 22 is PC's
-    // (STREAMING_DEFAULT_VEHICLES_LOADED), 212 every vehicle model
-    // (NUM_VEHICLE_MODEL_INFOS)
+    // #5708, #6066: `auto` or megabytes, checked by StreamingBudget.cpp's
+    // StreamingBudgetParseChoice (StreamingBudget.h's ranges). It replaced
+    // StreamingMemoryMB (UserSettingsUpgrade)
+    {"StreamingMemory", "Game", "StreamingMemory", false, NamedKey::TEXT, 0, 0,
+     "auto"},
+    // #5778, #6066: `auto` (from the budget) or 22 (PC's,
+    // STREAMING_DEFAULT_VEHICLES_LOADED) to 212 (every vehicle model,
+    // NUM_VEHICLE_MODEL_INFOS), checked by StreamingBudgetParseVehicles
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false,
-     NamedKey::NUMBER, 22, 212, "100"},
+     NamedKey::TEXT, 0, 0, "auto"},
     {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5807
     {"KeepTrafficWhenTurning", "Game", "KeepTrafficWhenTurning", false,
@@ -1713,6 +1828,37 @@ void LoadDocument() {
   );
 }
 
+} // namespace
+
+// #6066: the keys a sa.ini from before keeps that are read differently now,
+// once. [Game] StreamingMemoryMB (#5708: 50 to 1024 megabytes, 512 by default,
+// which every sa.ini since got written) becomes StreamingMemory: 512, the old
+// default, or a value it can't read is `auto`; a smaller one is 512 and a
+// bigger one the nearest of the menu's 1024, 2048 and 4096. In the same file
+// StreamingVehicleModels' 100, the old default, becomes `auto` (it follows the
+// budget); another count is kept. True if it changed the document
+bool UserSettingsUpgrade(CIniDocument &document) {
+  std::string text;
+  if (!document.Get("Game", "StreamingMemoryMB", &text))
+    return false;
+  if (!document.Has("Game", "StreamingMemory")) {
+    long old;
+    const char *pChoice = "auto";
+    if (ParseInt(text, &old) && old != 512 && old >= 50 && old <= 1024)
+      pChoice = old < 768    ? "512"
+                : old < 1536 ? "1024"
+                : old < 3072 ? "2048"
+                             : "4096";
+    document.Set("Game", "StreamingMemory", pChoice);
+  }
+  document.Remove("Game", "StreamingMemoryMB");
+  if (document.Get("Game", "StreamingVehicleModels", &text) && text == "100")
+    document.Set("Game", "StreamingVehicleModels", "auto");
+  return true;
+}
+
+namespace {
+
 // sa.ini read, then the ports' log file (#5733): [Game] LogFile=1 writes
 // gta_sa.log next to it, from the start's first lines (kept in memory until
 // now, 64 KB at most); 0, the default, drops those and writes none
@@ -1721,6 +1867,8 @@ void Load() {
     return;
   loaded = true;
   LoadDocument();
+  if (UserSettingsUpgrade(TheDocument()))
+    changed = true;
   std::string logFile;
   bool logged =
       TheDocument().Get("Game", "LogFile", &logFile) && logFile == "1";

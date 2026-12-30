@@ -379,6 +379,30 @@ struct _rwD3D9NativeRaster {
   RwUInt8 flags; // 1: has alpha, 2: a cube map (read by the generic path)
 };
 
+// #6076: a mip level made from the one above it (w x h, in place): every other
+// texel, or for the block-compressed formats every other 4x4 block, the last
+// one where a side has no more. Only for the levels a file's partial mip chain
+// hasn't (_rwOpenGLNativeTextureReadD3D9): far enough away that its look is
+// that of the level above, shrunk. Real name unknown: new
+static void SubsampleMip(RwUInt8 *data, RwUInt32 w, RwUInt32 h, RwUInt32 nw,
+                         RwUInt32 nh, RQTextureFormat format) {
+  // a block format's 1x1 is as big as its 4x4: one block
+  RwUInt32 unit = RQTexture::GetTextureSize(1, 1, format);
+  bool blocks = unit == RQTexture::GetTextureSize(4, 4, format);
+  if (blocks) {
+    w = (w + 3) / 4, h = (h + 3) / 4;
+    nw = (nw + 3) / 4, nh = (nh + 3) / 4;
+  }
+  // in place: each texel or block written is at or before the one it's read
+  // from, and after every one read before it
+  for (RwUInt32 y = 0; y < nh; y++)
+    for (RwUInt32 x = 0; x < nw; x++) {
+      RwUInt32 sx = x * 2 < w ? x * 2 : w - 1;
+      RwUInt32 sy = y * 2 < h ? y * 2 : h - 1;
+      memmove(data + (y * nw + x) * unit, data + (sy * w + sx) * unit, unit);
+    }
+}
+
 RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
   RwStream *stream = (RwStream *)streamIn;
   RwRaster *raster;
@@ -437,6 +461,8 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
       RwUInt32 curWidth = raster->width;
       RwUInt32 curHeight = raster->height;
       RwUInt32 curMip = 0;
+      // the level read or made last, for the next one made (#6076)
+      RwUInt32 lastWidth = curWidth, lastHeight = curHeight;
       RwUInt8 *curData = (RwUInt8 *)malloc(maxSize);
 
       if (rasExt->tex == nullptr) {
@@ -447,6 +473,26 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
 
       do {
         RwUInt32 size;
+
+        // Fix (#6076): a mip chain that stops before 1x1 (numMipLevels levels,
+        // then no more: texture-pack tools write them, PC's D3D9 reads just
+        // those). This went on reading levels to 1x1, so it took the next
+        // texture's bytes for them, the read failed and the streaming gave the
+        // TXD up (the checker, #5998). The levels the file hasn't are made from
+        // the last one it has, as the GL, Vulkan and Direct3D textures need
+        // every level
+        if (curMip >= levels) {
+          SubsampleMip(curData, lastWidth, lastHeight, curWidth, curHeight,
+                       destFormat);
+          rasExt->tex->UploadMip(curMip, curData);
+          curMip++;
+          if (curWidth == 1 && curHeight == 1)
+            break;
+          lastWidth = curWidth, lastHeight = curHeight;
+          curHeight = (curHeight > 2) ? (curHeight >> 1) : 1;
+          curWidth = (curWidth > 2) ? (curWidth >> 1) : 1;
+          continue;
+        }
 
         // a level bigger than the texture's first is a broken file: it would
         // have been read past curData. The buffer is freed on each failure
@@ -498,9 +544,23 @@ RwBool _rwOpenGLNativeTextureReadD3D9(void *streamIn, void *textureIn) {
           break;
         }
 
+        lastWidth = curWidth, lastHeight = curHeight; // #6076
         curHeight = (curHeight > 2) ? (curHeight >> 1) : 1;
         curWidth = (curWidth > 2) ? (curWidth >> 1) : 1;
       } while (levels != 1);
+
+      // #6076: levels past 1x1 in the file (more than a full chain) are
+      // skipped, so the next texture is read from its start
+      for (; levels != 1 && curMip < levels; curMip++) {
+        RwUInt32 size;
+        if (RwStreamRead(stream, &size, sizeof(size)) != sizeof(size) ||
+            !RwStreamSkip(stream, size)) {
+          free(curData);
+          RwRasterUnlock(raster);
+          RwRasterDestroy(raster);
+          return FALSE;
+        }
+      }
 
       rasExt->tex->SetMipMode(levels == 1 ? MM_None : MM_LinearLinear);
 

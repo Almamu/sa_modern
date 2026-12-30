@@ -281,7 +281,7 @@ CTask *CTaskComplexFleeEntity::ControlSubTask(CPed *pPed) {
       m_timer.Set(CTimer::GetTimeInMilliseconds(), m_iEntityPosCheckPeriod);
       m_vFleePos = m_pFleeEntity->GetPosition();
       CTaskComplexFleePoint *pTaskComplexFleePoint =
-          (CTaskComplexFleePoint *)m_pSubTask;
+          AsTask<CTaskComplexFleePoint>(m_pSubTask);
       pTaskComplexFleePoint->SetFleePosition(m_vFleePos, m_fSafeDistance,
                                              m_bScream);
       CEventSeenPanickedPed event(pPed);
@@ -322,8 +322,8 @@ void CTaskComplexSmartFleePoint::SetDefaultTaskWanderDir(CPed *pPed) const {
   CTask *pTaskDefault = pPed->GetPedIntelligence()->GetTaskDefault();
   if (pTaskDefault &&
       pTaskDefault->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER)
-    ((CTaskComplexWander *)pTaskDefault)
-        ->ContinueFrom(*(CTaskComplexWander *)m_pSubTask);
+    AsTask<CTaskComplexWander>(pTaskDefault)
+        ->ContinueFrom(*AsTask<CTaskComplexWander>(m_pSubTask));
 }
 
 UINT8 CTaskComplexSmartFleePoint::ComputeFleeDir(CPed *pPed) const {
@@ -393,7 +393,7 @@ CTask *CTaskComplexSmartFleePoint::ControlSubTask(CPed *pPed) {
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_WANDER) {
     if (m_bScream)
       pPed->Say(CONTEXT_GLOBAL_PAIN_PANIC, 0, 0.1f, false, false, false);
-    CTaskComplexWander *pTaskWander = (CTaskComplexWander *)m_pSubTask;
+    CTaskComplexWander *pTaskWander = AsTask<CTaskComplexWander>(m_pSubTask);
     pTaskWander->SetMoveState(m_iMoveState);
     if (m_bNewFleePoint) {
       m_bNewFleePoint = false;
@@ -544,7 +544,7 @@ CTask *CTaskComplexSmartFleeEntity::ControlSubTask(CPed *pPed) {
   }
   if (m_pSubTask->GetTaskType() == CTaskTypes::TASK_COMPLEX_SMART_FLEE_POINT) {
     CTaskComplexSmartFleePoint *pTaskComplexSmartFleePoint =
-        (CTaskComplexSmartFleePoint *)m_pSubTask;
+        AsTask<CTaskComplexSmartFleePoint>(m_pSubTask);
     pTaskComplexSmartFleePoint->SetMoveState(m_iMoveState);
     if (m_timer.IsOutOfTime()) {
       CVector vDiff;
@@ -590,7 +590,7 @@ bool CTaskComplexFleeShooting::MakeAbortable(CPed *pPed, const int iPriority,
                                              const CEvent *pEvent) {
   CTask *p = pPed->GetPedIntelligence()->GetTaskSecondaryAttack();
   if (p && p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN) {
-    CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+    CTaskSimpleUseGun *pTaskUseGun = AsTask<CTaskSimpleUseGun>(p);
     pTaskUseGun->MakeAbortable(pPed, iPriority, pEvent);
   }
   return m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
@@ -623,7 +623,7 @@ CTask *CTaskComplexFleeShooting::ControlSubTask(CPed *pPed) {
   } else {
     m_iMoveState = PEDMOVE_RUN;
     if (p->GetTaskType() == CTaskTypes::TASK_SIMPLE_USE_GUN) {
-      CTaskSimpleUseGun *pTaskUseGun = (CTaskSimpleUseGun *)p;
+      CTaskSimpleUseGun *pTaskUseGun = AsTask<CTaskSimpleUseGun>(p);
       if (m_gunTimer.IsOutOfTime()) {
         if (pTaskUseGun->GetCurrentCommand() == GCOMMAND_FIREBURST) {
           m_gunTimer.Set(CTimer::GetTimeInMilliseconds(), m_iShootRecoverTime);
@@ -762,9 +762,9 @@ CTask *CTaskComplexFleeAnyMeans::ControlSubTask(CPed *pPed) {
         vDiff.Normalise();
         if (DotProduct(vDiff, pPed->GetMatrix().GetForward()) > 0.0f &&
             CCarEnterExit::IsVehicleStealable(*pVehicle, *pPed)) {
-          TIDYREF(m_pStealVehicle, (CEntity **)&m_pStealVehicle);
+          TIDYREF(m_pStealVehicle, &m_pStealVehicle);
           m_pStealVehicle = pVehicle;
-          REGREF(pVehicle, (CEntity **)&m_pStealVehicle);
+          REGREF(pVehicle, &m_pStealVehicle);
           if (m_bAttackWhileFleeing) {
             newTaskType = CTaskTypes::TASK_COMPLEX_GO_TO_POINT_SHOOTING;
             if (m_pStealVehicle->pDriver &&

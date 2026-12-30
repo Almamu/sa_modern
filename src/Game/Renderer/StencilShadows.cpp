@@ -186,12 +186,12 @@ inline bool IsStencilShadowCasterHidden(CEntity *pEntity) {
 }
 
 // real name unknown: named from what it does (PC only): medium effects quality
-// or better and a 32-bit raster (was sub_70f9b0). #6025: and Shadow Quality at
-// Medium (Original), where Visual FX decides as on PC; below it, none
+// or better and a 32-bit raster (was sub_70f9b0). #6026: Shadow Quality's Low
+// and up (ShadowQuality.h), PC's FX Medium and up, in place of Visual FX's test
 inline bool AreStencilShadowsEnabled() {
   bool bEnabled = false;
 
-  if (ShadowsFollowVisualFx() && g_fx.GetFxQuality() >= FX_QUALITY_MEDIUM &&
+  if (AreStencilShadowsWanted() &&
       RwRasterGetDepth(RwCameraGetRaster(Scene.camera)) >=
           STENCIL_SHADOW_MIN_RASTER_DEPTH)
     bEnabled = true;

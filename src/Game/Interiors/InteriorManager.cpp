@@ -114,7 +114,7 @@ void InteriorManager_c::SetEntryExitPtr(CEntryExit *pEntryExit) {
   m_entryExitRect = pEntryExit->rect;
 }
 
-InteriorGroup_c *InteriorManager_c::GetPedsInteriorGroup(CPed *pPed) {
+InteriorGroup_c *InteriorManager_c::GetPedsInteriorGroup(const CPed *pPed) {
   InteriorGroup_c *pInteriorGroup =
       (InteriorGroup_c *)m_interiorGroupList.GetHead();
 
@@ -243,7 +243,7 @@ void InteriorManager_c::ReturnInteriorToPool(Interior_c *pInterior) {
   m_interiorPool.AddItem(pInterior);
 }
 
-Interior_c *InteriorManager_c::GetPedsInterior(CPed *pPed) {
+Interior_c *InteriorManager_c::GetPedsInterior(const CPed *pPed) {
   InteriorGroup_c *pInteriorGroup = GetPedsInteriorGroup(pPed);
 
   if (pInteriorGroup) {

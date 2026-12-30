@@ -1496,6 +1496,55 @@ static RwInt32 RendererIndex(const char *name) {
   return -1;
 }
 
+// The menu's Renderer row (#6026, Frontend_PC.cpp): the renderers this build
+// has, in the start-up window's order, the one in use, the saved choice (the
+// next start's: sa.ini's [Display] Renderer, as the window keeps it), a
+// renderer's name and the row's choice, saved for the next start
+static RwInt32 MenuRendererOption(int32 Renderer) {
+  int32 n = 0;
+  for (RwInt32 i = 0;
+       i < (RwInt32)(sizeof(rendererOptions) / sizeof(rendererOptions[0]));
+       i++) {
+    if (RENDERER_AVAILABLE(i) && n++ == Renderer)
+      return i;
+  }
+  return -1;
+}
+
+static int32 MenuRendererOf(RwInt32 Option) {
+  for (int32 r = 0; MenuRendererOption(r) >= 0; r++) {
+    if (MenuRendererOption(r) == Option)
+      return r;
+  }
+  return -1;
+}
+
+int32 MenuGetNumRenderers() {
+  int32 n = 0;
+  while (MenuRendererOption(n) >= 0)
+    n++;
+  return n;
+}
+
+int32 MenuGetRendererInUse() { return MenuRendererOf(activeRenderer); }
+
+int32 MenuGetSavedRenderer() {
+  char name[32] = "";
+  ReadRegistryString("Renderer", name, sizeof(name));
+  return MenuRendererOf(RendererIndex(name));
+}
+
+void MenuGetRendererName(int32 Renderer, char *pName, int32 Size) {
+  RwInt32 i = MenuRendererOption(Renderer);
+  snprintf(pName, Size, "%s", i >= 0 ? rendererOptions[i].label : "");
+}
+
+void MenuSetRenderer(int32 Renderer) {
+  RwInt32 i = MenuRendererOption(Renderer);
+  if (i >= 0)
+    WriteRegistryString("Renderer", rendererOptions[i].name);
+}
+
 // $GTASA_RENDERER (d3d9, d3d11, d3d12, opengl or vulkan), as the Linux port's:
 // this start's renderer in the place of the saved one, which the dialog's OK
 // saves as usual. Any other value is no choice

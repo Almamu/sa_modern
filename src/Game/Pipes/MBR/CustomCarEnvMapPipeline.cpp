@@ -1,6 +1,7 @@
 #include "CustomCarEnvMapPipeline.h"
 #include "../../../RenderWare/plugin/matfx/effectPipes.h"
 #include "../../Maths/Vector.h"
+#include "../../Renderer/GraphicsQuality.h"
 #include "../../RwStuff/PipelinePlugin.h"
 #include "CustomPipelinesCommon.h"
 #include <math.h>
@@ -928,7 +929,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     float fSpecular;
     float fPower;
 
-    if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH)
+    // #6026: Reflections' Medium, PC's at Visual FX High and up
+    if (GetReflectionQuality() >= REFLECTION_QUALITY_MEDIUM)
       bSpecMap = (passMask >> 2) & 1;
     else
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;

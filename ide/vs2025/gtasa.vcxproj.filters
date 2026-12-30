@@ -984,6 +984,9 @@
     <ClCompile Include="..\..\src\Game\Renderer\birds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\GraphicsQuality.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\clouds.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
@@ -1060,6 +1063,9 @@
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\MissingAssets.cpp">
+      <Filter>src\Game\Renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\Renderer\StreamingBudget.cpp">
       <Filter>src\Game\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Renderer\Shadows.cpp">
@@ -1924,6 +1930,9 @@
     <ClInclude Include="..\..\src\Game\Core\Timer.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\TypeCheck.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\user.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
@@ -2302,6 +2311,9 @@
     <ClInclude Include="..\..\src\Game\Renderer\MissingAssets.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\StreamingBudget.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\Shadows.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
@@ -2315,6 +2327,9 @@
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\sprite2d.h">
+      <Filter>src\Game\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Renderer\GraphicsQuality.h">
       <Filter>src\Game\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Renderer\ShadowMap.h">

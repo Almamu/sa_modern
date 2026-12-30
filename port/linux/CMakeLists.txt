@@ -789,6 +789,11 @@ add_executable(user_settings_test tests/user_settings.cpp ${ROOT}/src/Game/Core/
 target_link_libraries(user_settings_test PRIVATE gtasa_port_flags)
 add_test(NAME user_settings COMMAND user_settings_test)
 
+# The streaming memory budget's sizes (#6066): sa.ini's choices, Auto's start, growth and give-back on made-up machines
+add_executable(streaming_budget_test tests/streaming_budget.cpp ${ROOT}/src/Game/Renderer/StreamingBudget.cpp)
+target_link_libraries(streaming_budget_test PRIVATE gtasa_port_flags)
+add_test(NAME streaming_budget COMMAND streaming_budget_test)
+
 # The PS2's native rasters (#5949): skyrasdecode.c as it is, each case a raster stored with the PS2's own twiddles and
 # palette order, decoded back to its image; with GTASA_PS2_DISC (a disc folder) and TXD names, the disc's are decoded too
 add_executable(ps2_texture_test tests/ps2_texture.cpp ${ROOT}/src/RenderWare/driver/sky2/skyrasdecode.c)

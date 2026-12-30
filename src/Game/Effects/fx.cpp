@@ -9,6 +9,7 @@
 #include "../Maths/Maths.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/PlayerPed.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/Shadows.h"
 #include "../Renderer/weather.h"
 #include "../Vehicles/Vehicle.h"
@@ -649,10 +650,10 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -663,7 +664,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetFxQuality() == FX_QUALITY_LOW) {
+    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }
@@ -734,10 +735,10 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetFxQuality() >= FX_QUALITY_MEDIUM) {
+    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -748,7 +749,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetFxQuality() == FX_QUALITY_LOW) {
+    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }

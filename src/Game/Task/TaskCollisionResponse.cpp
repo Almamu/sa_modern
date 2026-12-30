@@ -119,14 +119,14 @@ bool CTaskSimpleHitHead::ProcessPed(CPed *pPed) {
 }
 
 void CTaskSimpleHitHead::StartAnim(CPed *pPed) {
-  m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                         ANIM_STD_PED, ANIM_STD_HIT_WALL, 8.0f);
+  m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                         ANIM_STD_HIT_WALL, 8.0f);
   m_pAnim->SetFinishCallback(FinishAnimHitHeadCB, this);
 }
 
 void CTaskSimpleHitHead::FinishAnimHitHeadCB(CAnimBlendAssociation *pAnim,
                                              void *pData) {
-  CTaskSimpleHitHead *p = (CTaskSimpleHitHead *)pData;
+  CTaskSimpleHitHead *p = static_cast<CTaskSimpleHitHead *>(pData);
   p->m_pAnim = nullptr;
   p->m_bIsFinished = true;
 }
@@ -173,15 +173,15 @@ bool CTaskSimpleEvasiveStep::ProcessPed(CPed *pPed) {
 }
 
 void CTaskSimpleEvasiveStep::StartAnim(CPed *pPed) {
-  m_pAnim = CAnimManager::BlendAnimation(
-      (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_EVADE_STEP, 8.0f);
+  m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                         ANIM_STD_EVADE_STEP, 8.0f);
   m_pAnim->ClearFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
   m_pAnim->SetFinishCallback(FinishAnimEvasiveStepCB, this);
 }
 
 void CTaskSimpleEvasiveStep::FinishAnimEvasiveStepCB(
     CAnimBlendAssociation *pAnim, void *pData) {
-  CTaskSimpleEvasiveStep *p = (CTaskSimpleEvasiveStep *)pData;
+  CTaskSimpleEvasiveStep *p = static_cast<CTaskSimpleEvasiveStep *>(pData);
   p->m_pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
   if (p->m_pAnim->GetBlendDelta() >= 0.0f)
     p->m_pAnim->SetBlendDelta(-4.0f);
@@ -253,11 +253,11 @@ CTaskSimpleEvasiveDive::CTaskSimpleEvasiveDive(CVehicle *pTargetVehicle)
     : CTaskSimple(), m_pTargetVehicle(pTargetVehicle), m_bIsFinished(false),
       m_pAnim(nullptr) {
   if (m_pTargetVehicle)
-    REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+    REGREF(m_pTargetVehicle, &m_pTargetVehicle);
 }
 
 CTaskSimpleEvasiveDive::~CTaskSimpleEvasiveDive() {
-  TIDYREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+  TIDYREF(m_pTargetVehicle, &m_pTargetVehicle);
   if (m_pAnim)
     m_pAnim->SetFinishCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
 }
@@ -270,7 +270,7 @@ bool CTaskSimpleEvasiveDive::MakeAbortable(CPed *pPed, const int iPriority,
     return true;
   }
   if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_DAMAGE) {
-    const CEventDamage *pDamageEvent = (const CEventDamage *)pEvent;
+    const CEventDamage *pDamageEvent = AsEvent<CEventDamage>(pEvent);
     if (pDamageEvent->GetInflictor() &&
         pDamageEvent->GetInflictor()->GetType() == ENTITY_TYPE_VEHICLE &&
         (pDamageEvent->GetWeaponUsed() == WEAPONTYPE_RAMMEDBYCAR ||
@@ -291,8 +291,8 @@ bool CTaskSimpleEvasiveDive::ProcessPed(CPed *pPed) {
 
 void CTaskSimpleEvasiveDive::StartAnim(CPed *pPed) {
   pPed->Say(CONTEXT_GLOBAL_DODGE, 0, 1.0f, false, false, false);
-  m_pAnim = CAnimManager::BlendAnimation(
-      (RpClump *)pPed->m_pRwObject, ANIM_STD_PED, ANIM_STD_EVADE_DIVE, 8.0f);
+  m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
+                                         ANIM_STD_EVADE_DIVE, 8.0f);
   m_pAnim->SetFinishCallback(FinishAnimEvasiveDiveCB, this);
   if (m_pTargetVehicle && pPed->GetPedType() == PEDTYPE_COP &&
       m_pTargetVehicle->pDriver && m_pTargetVehicle->pDriver->IsPlayer()) {
@@ -305,7 +305,7 @@ void CTaskSimpleEvasiveDive::StartAnim(CPed *pPed) {
 
 void CTaskSimpleEvasiveDive::FinishAnimEvasiveDiveCB(
     CAnimBlendAssociation *pAnim, void *pData) {
-  CTaskSimpleEvasiveDive *p = (CTaskSimpleEvasiveDive *)pData;
+  CTaskSimpleEvasiveDive *p = static_cast<CTaskSimpleEvasiveDive *>(pData);
   p->m_bIsFinished = true;
   p->m_pAnim = nullptr;
 }
@@ -317,12 +317,12 @@ CTaskComplexEvasiveDiveAndGetUp::CTaskComplexEvasiveDiveAndGetUp(
       m_iUnconsciousTime(iUnconsciousTime), m_vDiveDir(vDiveDir),
       m_bAchieveHeadingFirst(bAchieveHeadingFirst) {
   if (m_pTargetVehicle)
-    REGREF(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+    REGREF(m_pTargetVehicle, &m_pTargetVehicle);
 }
 
 CTaskComplexEvasiveDiveAndGetUp::~CTaskComplexEvasiveDiveAndGetUp() {
   if (m_pTargetVehicle)
-    CLEAN_UP_REFERENCE(m_pTargetVehicle, (CEntity **)&m_pTargetVehicle);
+    CLEAN_UP_REFERENCE(m_pTargetVehicle, &m_pTargetVehicle);
 }
 
 bool CTaskComplexEvasiveDiveAndGetUp::MakeAbortable(CPed *pPed,
@@ -330,8 +330,8 @@ bool CTaskComplexEvasiveDiveAndGetUp::MakeAbortable(CPed *pPed,
                                                     const CEvent *pEvent) {
   const bool b = m_pSubTask->MakeAbortable(pPed, iPriority, pEvent);
   if (b && iPriority == ABORT_PRIORITY_IMMEDIATE) {
-    CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_STD_EVADE_DIVE);
+    CAnimBlendAssociation *pAnim =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_STD_EVADE_DIVE);
     if (pAnim)
       pAnim->SetBlendDelta(-ANIM_INSTANT_BLEND_DELTA);
   }
@@ -410,12 +410,12 @@ CTaskComplexHitPedWithCar::CTaskComplexHitPedWithCar(
     : CTaskComplex(), m_pVehicle(pVehicle),
       m_fImpulseMagnitude(fImpulseMagnitude), m_iDownTime(ms_iDownTime) {
   if (m_pVehicle)
-    REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    REGREF(m_pVehicle, &m_pVehicle);
 }
 
 CTaskComplexHitPedWithCar::~CTaskComplexHitPedWithCar() {
   if (m_pVehicle)
-    CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+    CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
 }
 
 CTask *CTaskComplexHitPedWithCar::CreateNextSubTask(CPed *pPed) {
@@ -425,7 +425,7 @@ CTask *CTaskComplexHitPedWithCar::CreateNextSubTask(CPed *pPed) {
     // the case's block local, as libGTASA's DWARF has it
     // (TaskCollisionResponse.cpp 576, its own block)
     CTaskSimpleHurtPedWithCar *pTaskHurtPed =
-        (CTaskSimpleHurtPedWithCar *)m_pSubTask;
+        AsTask<CTaskSimpleHurtPedWithCar>(m_pSubTask);
     if (!pTaskHurtPed->WillKillPed())
       pNextSubTask = CreateSubTask(CTaskTypes::TASK_COMPLEX_FALL_AND_GET_UP);
     break;
@@ -552,12 +552,12 @@ CTaskSimpleKillPedWithCar::CTaskSimpleKillPedWithCar(
     : CTaskSimple(), m_pVehicle(pVehicle),
       m_fImpulseMagnitude(fImpulseMagnitude) {
   if (m_pVehicle)
-    REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    REGREF(m_pVehicle, &m_pVehicle);
 }
 
 CTaskSimpleKillPedWithCar::~CTaskSimpleKillPedWithCar() {
   if (m_pVehicle)
-    CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+    CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
 }
 
 // PC's clamps the float with a conditional expression and converts it once
@@ -738,8 +738,7 @@ bool CTaskSimpleKillPedWithCar::ProcessPed(CPed *pPed) {
 void CTaskSimpleKillPedWithCar::DamageCarBonnet(const CPed *pPed) const {
   if (m_pVehicle->GetVehicleType() != VEHICLE_TYPE_CAR)
     return;
-  CPhysical *pBonnet =
-      ((CAutomobile *)m_pVehicle)->RemoveBonnetInPedCollision();
+  CPhysical *pBonnet = AsAutomobile(m_pVehicle)->RemoveBonnetInPedCollision();
   if (!pBonnet)
     return;
   // libGTASA inlines GetRandomNumberInRange(float, float) here (1029; Android's
@@ -763,12 +762,12 @@ CTaskSimpleHurtPedWithCar::CTaskSimpleHurtPedWithCar(
     : CTaskSimple(), m_pVehicle(pVehicle),
       m_fImpulseMagnitude(fImpulseMagnitude), m_bWillKillPed(false) {
   if (m_pVehicle)
-    REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    REGREF(m_pVehicle, &m_pVehicle);
 }
 
 CTaskSimpleHurtPedWithCar::~CTaskSimpleHurtPedWithCar() {
   if (m_pVehicle)
-    CLEAN_UP_REFERENCE(m_pVehicle, (CEntity **)&m_pVehicle);
+    CLEAN_UP_REFERENCE(m_pVehicle, &m_pVehicle);
 }
 
 // PC's scales the whole move speed, then zeroes its z
@@ -806,15 +805,15 @@ CTaskComplexWalkRoundCar::CTaskComplexWalkRoundCar(
     : CTaskComplex(), m_iMoveState(iMoveState), m_bGoingForDoor(bGoingForDoor),
       m_bNewVehicle(false),
       m_iForceThisDirectionRoundCar(iForceThisDirectionRoundCar),
-      m_vTargetPos(vTargetPos), m_pVehicle((CVehicle *)pVehicle),
+      m_vTargetPos(vTargetPos), m_pVehicle(const_cast<CVehicle *>(pVehicle)),
       m_iEnterCarStartTime(-1) {
   if (m_pVehicle)
-    REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    REGREF(m_pVehicle, &m_pVehicle);
   m_pPointRoute = new CPointRoute;
 }
 
 CTaskComplexWalkRoundCar::~CTaskComplexWalkRoundCar() {
-  TIDYREF(m_pVehicle, (CEntity **)&m_pVehicle);
+  TIDYREF(m_pVehicle, &m_pVehicle);
   if (m_pPointRoute)
     delete m_pPointRoute;
 }
@@ -835,9 +834,9 @@ CTask *CTaskComplexWalkRoundCar::CreateNextSubTask(CPed *pPed) {
 
 void CTaskComplexWalkRoundCar::SetNewVehicle(
     CVehicle *vehicle, const int iForceThisDirectionRoundCar) {
-  TIDYREF(m_pVehicle, (CEntity **)&m_pVehicle);
+  TIDYREF(m_pVehicle, &m_pVehicle);
   m_pVehicle = vehicle;
-  REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+  REGREF(m_pVehicle, &m_pVehicle);
   m_bNewVehicle = true;
   m_iForceThisDirectionRoundCar = iForceThisDirectionRoundCar;
   m_pPointRoute->Clear();
@@ -886,9 +885,9 @@ CTask *CTaskComplexWalkRoundCar::CreateFirstSubTask(CPed *pPed) {
 
   if (pPed->IsPlayer()) {
     CTaskComplexEnterCarAsDriver *pTaskEnterCar =
-        (CTaskComplexEnterCarAsDriver *)pPed->GetPedIntelligence()
-            ->FindTaskPrimaryByType(
-                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER);
+        AsTask<CTaskComplexEnterCarAsDriver>(
+            pPed->GetPedIntelligence()->FindTaskPrimaryByType(
+                CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER));
     if (pTaskEnterCar)
       m_iEnterCarStartTime = pTaskEnterCar->GetEnterCarStartTime();
   }
@@ -997,12 +996,12 @@ float CTaskComplexWalkRoundCar::ComputeRouteRoundBigCar(const CPed *pPed) {
     CPedGeometryAnalyser::ms_fPedNominalRadius = f;
 
     const CVector vPedPos = pPed->GetPosition();
-    ((CPed *)pPed)->SetPosition(v0);
+    const_cast<CPed *>(pPed)->SetPosition(v0);
     CVector v1 = m_vTargetPos;
     m_vTargetPos = vTargetPos;
     ComputeRouteRoundSmallCar(pPed);
     m_vTargetPos = v1;
-    ((CPed *)pPed)->SetPosition(vPedPos);
+    const_cast<CPed *>(pPed)->SetPosition(vPedPos);
 
     CPointRoute route(*m_pPointRoute);
     m_pPointRoute->Clear();
@@ -1765,7 +1764,7 @@ CTaskComplexDiveFromAttachedEntityAndGetUp::CreateFirstSubTask(CPed *pPed) {
     m_vDiveDir = dirs[iEntitySide];
     if (pPed->m_pAttachToEntity->GetType() == ENTITY_TYPE_VEHICLE &&
         (iEntitySide == ENTITY_SIDE_BACK || iEntitySide == ENTITY_SIDE_FRONT)) {
-      CVehicle *pVehicle = (CVehicle *)pPed->m_pAttachToEntity;
+      CVehicle *pVehicle = AsVehicle(pPed->m_pAttachToEntity);
       if (DotProduct(pVehicle->m_vecMoveSpeed, m_vDiveDir) > 0.0f) {
         CVector normals[WALK_ROUND_NUM_BOX_SIDES];
         float ds[WALK_ROUND_NUM_BOX_SIDES];
@@ -1819,7 +1818,7 @@ CTask *CTaskComplexWalkRoundFire::CreateFirstSubTask(CPed *pPed) {
 CTask *CTaskComplexWalkRoundFire::ControlSubTask(CPed *pPed) {
   CVector vDetourTarget;
   ComputeDetourTarget(*pPed, vDetourTarget);
-  ((CTaskSimpleGoToPoint *)m_pSubTask)
+  AsTask<CTaskSimpleGoToPoint>(m_pSubTask)
       ->SetTarget(vDetourTarget, CTaskSimpleGoTo::ms_fTargetRadius, false);
   return m_pSubTask;
 }

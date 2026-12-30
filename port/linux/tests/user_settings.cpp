@@ -575,11 +575,113 @@ static void TestFile() {
   rmdir(folder);
 }
 
+// #6026: Visual FX Quality's split, and the migration of a sa.ini from before
+static bool Same(const CGraphicsQuality &a, int shadow, int particle,
+                 int vegetation, int reflection, int cloud, int anisotropy) {
+  return a.shadow == shadow && a.particle == particle &&
+         a.vegetation == vegetation && a.reflection == reflection &&
+         a.cloud == cloud && a.anisotropy == anisotropy;
+}
+
+static void TestGraphicsQuality() {
+  CGraphicsQuality quality;
+  // each FX level lands on its levels: Very High on Medium, the rest below
+  const int expected[4][6] = {{1, 0, 0, 0, 0, 1},
+                              {2, 1, 1, 1, 1, 1},
+                              {3, 2, 2, 2, 2, 0},
+                              {4, 2, 2, 2, 2, 0}};
+  for (int fx = 0; fx < 4; fx++) {
+    CIniDocument document;
+    document.Parse("[Display]\nVisualFXQuality=" + std::to_string(fx) +
+                   "\nShadowQuality=2\n");
+    CHECK(GraphicsQualityRead(document, &quality) == GRAPHICS_QUALITY_FROM_FX);
+    const int *e = expected[fx];
+    CHECK(Same(quality, e[0], e[1], e[2], e[3], e[4], e[5]));
+    CHECK(GraphicsQualityToFx(quality) == fx); // and back, exactly
+  }
+  // the old ShadowQuality's Disabled and blobs are kept; without the key, as
+  // Visual FX decides
+  CIniDocument old;
+  old.Parse("[Display]\nVisualFXQuality=3\nShadowQuality=0\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 0 && quality.particle == 2);
+  old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=1\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 1 && quality.particle == 2);
+  // #6039's shadow map (its 3 and 4) is High and Very High (5 and 6)
+  old.Parse("[Display]\nVisualFXQuality=2\nShadowQuality=3\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 5);
+  old.Parse("[Display]\nVisualFXQuality=3\nShadowQuality=4\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(quality.shadow == 6);
+  old.Parse("[Display]\nVisualFXQuality=1\n");
+  GraphicsQualityRead(old, &quality);
+  CHECK(Same(quality, 2, 1, 1, 1, 1, 1));
+  // a new sa.ini: Medium's
+  CIniDocument fresh;
+  fresh.Parse("[Audio]\nSfxVolume=10\n");
+  CHECK(GraphicsQualityRead(fresh, &quality) == GRAPHICS_QUALITY_NEW);
+  CHECK(Same(quality, 4, 2, 2, 2, 2, 0));
+  // written, read back as they are, whatever VisualFXQuality says; the new
+  // ShadowQuality scale isn't taken for the old one
+  CIniDocument document;
+  document.Parse("[Display]\nVisualFXQuality=0\n");
+  CGraphicsQuality chosen = {3, 1, 0, 2, 1, 8};
+  GraphicsQualityWrite(chosen, document);
+  CHECK(Value(document, "Display", "ShadowQuality") == "3");
+  CHECK(GraphicsQualityRead(document, &quality) == GRAPHICS_QUALITY_READ);
+  CHECK(Same(quality, 3, 1, 0, 2, 1, 8));
+  // an unreadable value is Medium's
+  document.Parse("[Display]\nParticleQuality=9\nAnisotropy=3\nShadowQuality="
+                 "7\nCloudQuality=0\n");
+  GraphicsQualityRead(document, &quality);
+  CHECK(Same(quality, 4, 2, 2, 2, 0, 0));
+}
+
+// #6066: an older sa.ini's StreamingMemoryMB becomes StreamingMemory once:
+// the old default and what can't be read are auto, the rest the nearest of
+// 512, 1024, 2048 and 4096; StreamingVehicleModels' old default is auto
+static void TestUpgrade() {
+  struct {
+    const char *old, *now;
+  } cases[] = {{"512", "auto"},  {"junk", "auto"}, {"50", "512"},
+               {"300", "512"},   {"767", "512"},   {"768", "1024"},
+               {"1024", "1024"}, {"9999", "auto"}};
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    CIniDocument document;
+    document.Parse(std::string("[Game]\nStreamingMemoryMB=") + cases[i].old +
+                   "\nStreamingVehicleModels=100\n");
+    CHECK(UserSettingsUpgrade(document));
+    CHECK(Value(document, "Game", "StreamingMemory") == cases[i].now);
+    CHECK(Value(document, "Game", "StreamingMemoryMB") == "<none>");
+    CHECK(Value(document, "Game", "StreamingVehicleModels") == "auto");
+    // once: nothing more to change, and a 512 chosen since stays
+    document.Set("Game", "StreamingMemory", "512");
+    CHECK(!UserSettingsUpgrade(document));
+    CHECK(Value(document, "Game", "StreamingMemory") == "512");
+  }
+  // another vehicle count is kept; a StreamingMemory already there wins
+  CIniDocument document;
+  document.Parse("[Game]\nStreamingMemory=2048\nStreamingMemoryMB=256\n"
+                 "StreamingVehicleModels=150\n");
+  CHECK(UserSettingsUpgrade(document));
+  CHECK(Value(document, "Game", "StreamingMemory") == "2048");
+  CHECK(Value(document, "Game", "StreamingVehicleModels") == "150");
+  // a new sa.ini has nothing to change
+  CIniDocument fresh;
+  fresh.Parse("[Game]\nStreamingVehicleModels=100\n");
+  CHECK(!UserSettingsUpgrade(fresh));
+  CHECK(Value(fresh, "Game", "StreamingVehicleModels") == "100");
+}
+
 int main() {
   TestDocument();
+  TestUpgrade();
   TestBindings();
   TestSetFile();
   TestMenuSettings();
+  TestGraphicsQuality();
   TestImport();
   TestFile();
   if (failures) {

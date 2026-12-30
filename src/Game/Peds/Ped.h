@@ -2,6 +2,8 @@
 // are in the order of _ZTV4CPed.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include <stddef.h>
 
 // AnimBlendAssociation.h isn't included: neither Android's Ped.h nor libGTASA's
@@ -713,3 +715,16 @@ inline CWanted *CPed::GetPlayerWanted() const {
 // an out-of-line copy lands where its address is taken (NetMessages.cpp's
 // CBArray)
 inline void CPed::FinishJumpCB(CAnimBlendAssociation *pAnim, void *pData) {}
+
+// The entity as the ped its type says it is (#6074), for the cast after
+// a test of GetIsTypePed(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CPed *) cast at each use)
+inline CPed *AsPed(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypePed());
+  return static_cast<CPed *>(p);
+}
+inline const CPed *AsPed(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypePed());
+  return static_cast<const CPed *>(p);
+}

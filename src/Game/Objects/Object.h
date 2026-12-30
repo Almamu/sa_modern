@@ -2,6 +2,8 @@
 // are in the order of _ZTV7CObject.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Core/Physical.h"
 #include "../Core/dma.h"
 #include "../Weapons/WeaponInfo.h"
@@ -263,6 +265,19 @@ public:
 };
 
 bool IsObjectPointerValid(CObject *pObject);
+
+// The entity as the object its type says it is (#6074), for the cast after
+// a test of GetIsTypeObject(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CObject *) cast at each use)
+inline CObject *AsObject(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeObject());
+  return static_cast<CObject *>(p);
+}
+inline const CObject *AsObject(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeObject());
+  return static_cast<const CObject *>(p);
+}
 // IsObjectPointerValid_NotInWorld isn't declared here: Android declares it in
 // Object.cpp, ahead of IsObjectPointerValid, and nothing outside Object.cpp
 // calls it

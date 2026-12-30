@@ -6,6 +6,7 @@
 #include "../Effects/fx.h"
 #include "../FrontEnd/loadingscreen.h"
 #include "../Maths/Rect.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
@@ -102,10 +103,13 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
   }
 
   if (AnisoAvailable) {
+    // #6026: Texture Filtering's level (GraphicsQuality.h), in place of
+    // PC's card maximum at Visual FX High and up (and nothing below, where
+    // the level is 1)
     if (RpAnisotTextureGetMaxAnisotropy(pTexture) >= 1 &&
-        g_fx.GetFxQuality() >= FX_QUALITY_HIGH) {
+        TextureAnisotropyLevel() > 1) {
       RpAnisotTextureSetMaxAnisotropy(pTexture,
-                                      RpAnisotGetMaxSupportedMaxAnisotropy());
+                                      (RwInt8)TextureAnisotropyLevel());
     }
   }
 

@@ -11,6 +11,7 @@
 #include "ModelInfo/VehicleModelInfo.h"
 #include "Pipes/MBR/CustomPipelinesCommon.h"
 #include "Pipes/VehicleShinePS2.h"
+#include "Renderer/GraphicsQuality.h"
 #include "Renderer/clouds.h"
 #include "RwStuff/PipelinePlugin.h"
 #include "RwStuff/VisibilityPlugins.h"
@@ -280,7 +281,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     float fSpecular;
     float fPower;
 
-    if (g_fx.GetFxQuality() >= FX_QUALITY_HIGH)
+    // #6026: Reflections' Medium, PC's at Visual FX High and up
+    if (GetReflectionQuality() >= REFLECTION_QUALITY_MEDIUM)
       bSpecMap = (passMask >> 2) & 1;
     else
       bSpecMap = (passMask & CARFX_SPECMAP_PASS_BIT) && !bNoExtraPasses;

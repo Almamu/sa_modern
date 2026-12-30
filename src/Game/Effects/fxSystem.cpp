@@ -4,6 +4,7 @@
 #include "../Core/General.h"
 #include "../Core/KeyGen.h"
 #include "../Maths/Vector.h"
+#include "../Renderer/GraphicsQuality.h"
 #include "../RwStuff/MemoryMgr.h"
 #include "fx.h"
 #include "fxEmitter.h"
@@ -192,11 +193,12 @@ void FxSystem_c::AddParticle(RwV3d *pos, RwV3d *vel, float timeSince,
                              float lightMultLimit, bool8 createLocal) {
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_LOW &&
+  // #6026: Particle Quality's levels in place of PC's Visual FX ones
+  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM &&
+  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 
@@ -216,11 +218,12 @@ void FxSystem_c::AddParticle(RwMatrix *mat, RwV3d *vel, float timeSince,
                              float lightMultLimit, bool8 createLocal) {
   int32 particleChance = CGeneral::GetRandomNumberInRange(0, 100);
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_LOW &&
+  // #6026: Particle Quality's levels in place of PC's Visual FX ones
+  if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW &&
       particleChance < FX_LOW_QUALITY_SKIP_PERCENT)
     return;
 
-  if (g_fx.GetFxQuality() == FX_QUALITY_MEDIUM &&
+  if (GetParticleQuality() == PARTICLE_QUALITY_LOW &&
       particleChance < FX_MEDIUM_QUALITY_SKIP_PERCENT)
     return;
 
