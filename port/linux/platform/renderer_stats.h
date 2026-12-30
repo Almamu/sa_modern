@@ -12,6 +12,9 @@
 extern "C" {
 #endif
 
+// a C struct: D3D9's driver (d3d9device.c, a C unit of the Windows exes)
+// includes it too
+// NOLINTNEXTLINE(modernize-use-using)
 typedef struct PortRendererStats {
   // the renderer as the player reads it ("Direct3D 9", "OpenGL", "Vulkan"...)
   const char *renderer;

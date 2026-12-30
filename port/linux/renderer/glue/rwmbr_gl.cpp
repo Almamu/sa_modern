@@ -466,10 +466,10 @@ namespace {
 // there (GL_QUERY_RESULT_AVAILABLE); else that frame's time is left out, so
 // nothing waits. A context with neither times nothing.
 
-typedef void(GLAD_API_PTR *GenQueriesFn)(GLsizei, GLuint *);
-typedef void(GLAD_API_PTR *QueryCounterFn)(GLuint, GLenum);
-typedef void(GLAD_API_PTR *GetQueryObjectivFn)(GLuint, GLenum, GLint *);
-typedef void(GLAD_API_PTR *GetQueryObjectui64vFn)(GLuint, GLenum, GLuint64 *);
+using GenQueriesFn = void(GLAD_API_PTR *)(GLsizei, GLuint *);
+using QueryCounterFn = void(GLAD_API_PTR *)(GLuint, GLenum);
+using GetQueryObjectivFn = void(GLAD_API_PTR *)(GLuint, GLenum, GLint *);
+using GetQueryObjectui64vFn = void(GLAD_API_PTR *)(GLuint, GLenum, GLuint64 *);
 
 const unsigned TIMER_FRAMES = 4;
 const unsigned TIMER_SHADOW_PASSES = 2; // Very High's two cascades
@@ -534,7 +534,7 @@ void TimerRead(TimerFrame &frame) {
   timerGetInt(frame.queries[1], TIMER_RESULT_AVAILABLE, &available);
   if (!available)
     return;
-  GLuint64 stamps[TIMER_QUERIES];
+  GLuint64 stamps[TIMER_QUERIES] = {};
   for (unsigned i = 0; i < count; i++)
     timerGet64(frame.queries[i], TIMER_RESULT, &stamps[i]);
   if (timerDisjointExt) {

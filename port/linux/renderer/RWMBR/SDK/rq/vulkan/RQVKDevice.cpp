@@ -391,7 +391,7 @@ void TimerRead(Frame &frame) {
   if (!frame.timed)
     return;
   frame.timed = false;
-  uint64_t stamps[TIMER_QUERIES];
+  uint64_t stamps[TIMER_QUERIES] = {};
   unsigned count = 2 + frame.shadowMarks;
   if (vkGetQueryPoolResults(device, timerPool, TimerQueryBase(), count,
                             sizeof(stamps), stamps, sizeof(uint64_t),
