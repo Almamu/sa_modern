@@ -157,8 +157,10 @@ inline void dxtSwizzler_DecodeDXTColorBlock(const u1 *dxtBlock, u2 *pixels,
 
   colorTable[0] = dxtBlock[0] | (dxtBlock[1] << 8);
   colorTable[1] = dxtBlock[2] | (dxtBlock[3] << 8);
+  const bool hasPunchthrough =
+      doColorCompare && (colorTable[0] <= colorTable[1]);
 
-  if (!doColorCompare || colorTable[0] >= colorTable[1]) {
+  if (!hasPunchthrough) {
     colorTable[2] =
         (((2 * (colorTable[0] >> 11) + (colorTable[1] >> 11)) / 3) << 11) |
         (((2 * ((colorTable[0] >> 5) & 0x3F) + ((colorTable[1] >> 5) & 0x3F)) /
@@ -196,15 +198,16 @@ inline void dxtSwizzler_DecodeDXTColorBlock(const u1 *dxtBlock, u2 *pixels,
     return;
 
   case GL_UNSIGNED_SHORT_5_5_5_1:
-    if (colorTable[3] == 0) {
-      colorTable[0] =
-          (colorTable[0] & 0xFFC0) | ((colorTable[0] << 1) & 0x3E) | 1;
-      colorTable[1] =
-          (colorTable[1] & 0xFFC0) | ((colorTable[1] << 1) & 0x3E) | 1;
-      colorTable[2] =
-          (colorTable[2] & 0xFFC0) | ((colorTable[2] << 1) & 0x3E) | 1;
-      colorTable[3] = colorTable[2] & ~1;
-    }
+    colorTable[0] =
+        (colorTable[0] & 0xFFC0) | ((colorTable[0] << 1) & 0x3E) | 1;
+    colorTable[1] =
+        (colorTable[1] & 0xFFC0) | ((colorTable[1] << 1) & 0x3E) | 1;
+    colorTable[2] =
+        (colorTable[2] & 0xFFC0) | ((colorTable[2] << 1) & 0x3E) | 1;
+    colorTable[3] =
+        hasPunchthrough
+            ? (colorTable[2] & ~1)
+            : ((colorTable[3] & 0xFFC0) | ((colorTable[3] << 1) & 0x3E) | 1);
     break;
   }
 
@@ -224,11 +227,14 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels,
                                                 bool hasAlpha) {
   u4 colorTable[4];
 
-  colorTable[0] = From16To32(dxtBlock[1] * 256 + dxtBlock[0]);
-  colorTable[1] = From16To32(dxtBlock[3] * 256 + dxtBlock[2]);
+  const u2 c0 = static_cast<u2>(dxtBlock[1] * 256 + dxtBlock[0]);
+  const u2 c1 = static_cast<u2>(dxtBlock[3] * 256 + dxtBlock[2]);
+  const bool hasPunchthrough = doColorCompare && (c0 <= c1);
 
-  if (!doColorCompare ||
-      (dxtBlock[1] * 256 + dxtBlock[0]) >= (dxtBlock[3] * 256 + dxtBlock[2])) {
+  colorTable[0] = From16To32(c0);
+  colorTable[1] = From16To32(c1);
+
+  if (!hasPunchthrough) {
     colorTable[2] =
         (((2 * (colorTable[0] & 0xFF) + (colorTable[1] & 0xFF)) / 3) << 0) |
         (((2 * ((colorTable[0] >> 8) & 0xFF) + ((colorTable[1] >> 8) & 0xFF)) /
@@ -263,11 +269,8 @@ inline void dxtSwizzler_DecodeDXTColorBlock8888(const u1 *dxtBlock, u4 *pixels,
   } else {
     const u4 alphaConst = 0xFF000000;
 
-    if (colorTable[3] == 0) {
-      if (!hasAlpha)
-        colorTable[3] = colorTable[2] | alphaConst;
-      else
-        colorTable[3] = colorTable[2];
+    if (hasPunchthrough) {
+      colorTable[3] = hasAlpha ? colorTable[2] : alphaConst;
     } else
       colorTable[3] = colorTable[3] | alphaConst;
 
