@@ -20,7 +20,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <windows.h>
 
 // The numbers left bare in this file (#4452) are Android's literals too:
 // percentages out of 100.0f, alpha out of 255 (the fades and the loading tune's

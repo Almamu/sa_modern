@@ -1,7 +1,7 @@
 // Ours (#6143): the platform layer's file calls for a unit that reads no game
-// header, as skeleton/platform.h does (it reads rwcore.h): Core/UserSettings.cpp,
-// which port/linux/tests/user_settings.cpp tests alone and gives its own
-// definitions of these. Windows' are osw.cpp's, the ports' osw_linux.cpp's
+// header (skeleton/platform.h reads rwcore.h): Core/UserSettings.cpp, which
+// port/linux/tests/user_settings.cpp tests alone and gives its own definitions
+// of these. Windows' are osw.cpp's, the ports' osw_linux.cpp's
 #pragma once
 
 #include <stdio.h>

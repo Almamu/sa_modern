@@ -2582,7 +2582,7 @@ void CMenuManager::CheckCodesForControls(int WhereInputHasCameFrom) {
 
 void CMenuManager::SaveStatsToFile() {
   Char *StatsString;
-  char StatsDate[9]; // _strdate's "mm/dd/yy" and its terminator
+  char StatsDate[9]; // PC's _strdate's "mm/dd/yy" and its terminator
   char *MissionName;
   FILE *fid;
   bool Saved = false;
@@ -2592,7 +2592,13 @@ void CMenuManager::SaveStatsToFile() {
   // (CFileMgr::SetDirMyDocuments)
   bool InUserFolder = CFileMgr::SetDirMyDocuments();
 
-  _strdate(StatsDate);
+  // PC's _strdate (MSVC's), the local date as "mm/dd/yy": the platform layer's
+  // local time, written the same way (#6143)
+  PsLocalTime Today;
+  psGetLocalTime(&Today);
+  snprintf(StatsDate, sizeof(StatsDate), "%02u/%02u/%02u",
+           (unsigned)Today.wMonth, (unsigned)Today.wDay,
+           (unsigned)(Today.wYear % 100));
 
   if (CStats::LastMissionPassedName[0])
     MissionName = TheText.Get(CStats::LastMissionPassedName);

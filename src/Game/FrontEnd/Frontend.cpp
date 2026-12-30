@@ -139,7 +139,7 @@ CMenuManager::CMenuManager() {
   m_pEditTarget = nullptr;
   pControlEdit = nullptr;
   m_bActionIsCombo = false;
-  OS_Language = LANG_ENGLISH;
+  OS_Language = OS_LANGUAGE_ENGLISH;
   m_PrefsLastUserTrackID = 0;
   m_ControlMethod = 0;
   CCamera::m_bUseMouse3rdPerson = true;
