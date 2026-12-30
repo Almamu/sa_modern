@@ -516,7 +516,7 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle,
     return;
   // #6025: Shadow Quality High's map has the vehicle's shadow in its range
   // (last frame's box: the blobs are stored before the map is drawn)
-  if (CShadowMap::Covers(pVehicle->GetPosition()))
+  if (CShadowMap::Covers(pVehicle->GetPosition(), pVehicle))
     return;
 
   RwTexture *pShadowTexture = gpShadowCarTex;
@@ -826,7 +826,7 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
     return;
   // #6025: Shadow Quality High's map has the ped's (or the object's) shadow in
   // its range
-  if (CShadowMap::Covers(pPed->GetPosition()))
+  if (CShadowMap::Covers(pPed->GetPosition(), pPed))
     return;
 
   CVector ShadowPos;
@@ -961,7 +961,7 @@ void CShadows::StoreShadowForPole(CEntity *pPole, float OffsetX, float OffsetY,
   if (!AreObjectShadowsEnabled()) // #6025: Shadow Quality Disabled
     return;
   // #6025: Shadow Quality High's map has the pole in it, casting for real
-  if (CShadowMap::Covers(pPole->GetPosition()))
+  if (CShadowMap::Covers(pPole->GetPosition(), pPole))
     return;
 
   if (CTimeCycle::GetPoleShadowStrength() == 0)

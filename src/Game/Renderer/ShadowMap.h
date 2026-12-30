@@ -19,6 +19,8 @@
 // with the same casters, and the receivers soften the edges with the
 // casters' height over them (#6025's review).
 // Real names unknown: new
+class CEntity;
+
 class CShadowMap {
 public:
   // after the real-time shadows' update: the light, the box and the casters'
@@ -31,9 +33,11 @@ public:
   static void EndReceivers();
   // whether this frame's map is drawn (Update's), and whether a point is in
   // its range (inside the box, short of where its shadows fade): the stencil,
-  // real-time and blob shadows it stands for aren't drawn there
+  // real-time and blob shadows it stands for aren't drawn there. Indoors only
+  // the player (and the vehicle he's in) casts into the map, so the others
+  // keep their blobs there
   static bool IsOn();
-  static bool Covers(const CVector &point);
+  static bool Covers(const CVector &point, CEntity *pEntity);
   static void Shutdown();
   // #6075: the casters the last frame's passes drew (the performance
   // overlay's), and a pass's count of them
