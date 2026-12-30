@@ -256,6 +256,8 @@ void ES2Shader::InitializeAfterCompile() {
   mBindings[SCM_ObjectMatrix].Setup(fullProgram, "ObjMatrix");
   mBindings[SCM_NormalMatrix].Setup(fullProgram, "NormalMatrix");
   mBindings[SCM_ShadowMatrix].Setup(fullProgram, "ShadowMatrix"); // #6025
+  mBindings[SCM_ShadowRing0].Setup(fullProgram, "ShadowRing0");   // smap7
+  mBindings[SCM_ShadowRing1].Setup(fullProgram, "ShadowRing1");
   vBindings[SCV_AmbientLightColor].Setup(fullProgram, "AmbientLightColor");
   vBindings[SCV_DirLightDiffuseColor].Setup(fullProgram,
                                             "DirLightDiffuseColor");
@@ -310,6 +312,7 @@ void ES2Shader::InitializeAfterCompile() {
   vBindings[SCV_ShadowParams].Setup(fullProgram, "ShadowParams");
   vBindings[SCV_ShadowLight].Setup(fullProgram, "ShadowLight");
   vBindings[SCV_ShadowCascade].Setup(fullProgram, "ShadowCascade");
+  vBindings[SCV_ShadowRings].Setup(fullProgram, "ShadowRings"); // smap7
   bonesLocation = glGetUniformLocation(fullProgram, "Bones");
 }
 

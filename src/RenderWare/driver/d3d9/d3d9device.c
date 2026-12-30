@@ -2051,9 +2051,10 @@ RwBool PortShadowMapRasterSetup(RwRaster *raster) {
 }
 
 void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
-                               RwInt32 viewportSize) {
+                               RwInt32 viewportY, RwInt32 viewportSize) {
   (void)matrix;
   (void)viewportX;
+  (void)viewportY;
   (void)viewportSize;
 }
 
@@ -2061,12 +2062,13 @@ void PortShadowMapEndCasters(void) {}
 
 void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                  const RwReal *params, const RwReal *light,
-                                 const RwReal *cascade) {
+                                 const RwReal *cascade, const RwReal *rings) {
   (void)map;
   (void)matrix;
   (void)params;
   (void)light;
   (void)cascade;
+  (void)rings;
 }
 
 void PortShadowMapEndReceivers(void) {}

@@ -58,8 +58,9 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 
 // #6025: Shadow Quality Very High's comparison (ShadowCascade.x over 0; High's
 // is the bilinear one in BuildShadowReceiverPixel). Its map is two squares
-// side by side: the far cascade, High's 128 m box, and the near one,
-// ShadowCascade.x times finer (32 m ahead of the camera: 0.78 cm a texel, so
+// of the atlas (SHADOW_ATLAS_...): the far cascade, High's 160 m box, and the
+// near one, ShadowCascade.x times smaller (32 m ahead of the camera: 0.78 cm a
+// texel, so
 // a palm leaf's slim parts and a wire stay a few texels wide), with a smaller
 // depth bias (ShadowCascade.w). A point takes the near one inside its box,
 // both mixed over a band at its edge, the far one beyond.
@@ -77,9 +78,21 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 // the shadows, where its search's sparse disk and the filter disagreed; a 4x4
 // block with a cubic B-spline looked the same as this 3x3 one at 16 reads).
 // Each comparison gets a slope bias for its distance from the point
-static const float SHADOW_FAR_TEXEL = 128.0f / 4096.0f; // ShadowMap.cpp's
-                                                        // MAP_HALF * 2 / size
-static const float SHADOW_DEPTH_RANGE = 2000.0f;        // and MAP_DEPTH * 2
+// ShadowMap.cpp's atlas (smap7): its squares' corners (from its bottom left,
+// in texels) and sizes, the same at High and Very High (which alone has the
+// near cascade's, so the atlas is wider: its width is ShadowParams.z). The
+// box's map (High's) at the left, the far rings' column next to it, the near
+// cascade's last
+static const int SHADOW_MAP_SIZE = 5120;     // MAP_SIZE
+static const float SHADOW_MAP_WIDTH = 160.0f; // MAP_HALF * 2, metres
+static const int SHADOW_RING_SIZE = 2048;    // RING_SIZE
+static const int SHADOW_RING_X = 5120;       // the rings' column
+static const int SHADOW_RING_Y[2] = {0, 2048};
+static const int SHADOW_NEAR_SIZE = 4096;    // NEAR_SIZE
+static const int SHADOW_NEAR_X = 7168;
+static const float SHADOW_FAR_TEXEL = SHADOW_MAP_WIDTH / SHADOW_MAP_SIZE;
+static const float SHADOW_NEAR_TEXEL = 32.0f / SHADOW_NEAR_SIZE; // NEAR_HALF
+static const float SHADOW_DEPTH_RANGE = 2000.0f; // MAP_DEPTH * 2
 static const float SHADOW_SOFT_HEIGHT = 6.0f; // a caster's height over the
                                               // point for the soft edge
 
@@ -95,7 +108,6 @@ static void BuildShadowSoftPixel() {
   PXL("highp vec2 sNE = abs(sNear - 0.5);");
   // the near one's weight: 1 inside, to 0 over the band at its edge
   PXL("highp float sNW = 1.0 - smoothstep(0.42, 0.48, max(sNE.x, sNE.y));");
-  PXL("highp vec2 sAt = vec2(0.5, 1.0) * sInv;");
   // the receiver's slope across the light (its normal in the map's space,
   // sGeo, from the derivatives: BuildShadowReceiverPixel's): how much its
   // depth changes a metre across, so a texel so far from the point compares
@@ -110,12 +122,12 @@ static void BuildShadowSoftPixel() {
   PXL("for (int k = 0; k < 2; k++) {");
   PXL("highp float sW = k == 0 ? 1.0 - sNW : sNW;");
   PXL("if (sW > 0.0) {");
-  PXL("highp vec2 t = Out_ShadowPos.xy * ShadowParams.z;");
+  PXL("highp vec2 t = Out_ShadowPos.xy * %d.0;", SHADOW_MAP_SIZE);
   PXL("highp float texel = %.6f;", SHADOW_FAR_TEXEL);
   PXL("highp float z = sZ;");
   PXL("if (k == 1) {");
-  PXL("t = sNear * ShadowParams.z + vec2(ShadowParams.z, 0.0);");
-  PXL("texel /= ShadowCascade.x;");
+  PXL("t = sNear * %d.0 + vec2(%d.0, 0.0);", SHADOW_NEAR_SIZE, SHADOW_NEAR_X);
+  PXL("texel = %.6f;", SHADOW_NEAR_TEXEL);
   PXL("z = Out_ShadowPos.z - ShadowCascade.w;");
   PXL("}");
   PXL("highp float zs = sSlope * texel;");
@@ -166,26 +178,66 @@ static void BuildShadowSoftPixel() {
 // #6025: a receiver's (SHADERFLAG_SHADOWMAP) darkening of fcolor, before the
 // fog. The map's 3x3 texels around the point give a 2x2 kernel of bilinear
 // comparisons (below); each texel's depth is read at its centre, so the linear
-// filter returns it as it is. The shadow fades out over the map's last 15% (the
-// box's edge) and on surfaces turned away from the light (lit by nothing there
-// already), and a pre-lit colour already as dark as a shadow (the baked
-// lighting has it) is darkened less
+// filter returns it as it is. The box's shadow fades out over the map's last
+// 15% (the box's edge) into the far rings' (BuildShadowRingPixel), and on
+// surfaces turned away from the light (lit by nothing there already), and a
+// pre-lit colour already as dark as a shadow (the baked lighting has it) is
+// darkened less
+// smap7 (#6025): the far rings, beyond the box, out to the draw distance
+// (ShadowMap.cpp's): each a 2048x2048 square of the atlas over a larger box,
+// with only the large casters (the buildings and their LODs). A ring's
+// coordinates come from the map's through its matrix (ShadowRing0 and 1),
+// since it's drawn every few frames with its own camera; a ring that's off
+// has a matrix of zeroes, which puts every point at its edge. Each is read with
+// one bilinear comparison (four reads) and takes over from the box (and ring 1
+// from ring 0) linearly over the last 15% of the one before it, so there's no
+// seam; ring 1 fades out over its own last 15%. sRest is what of the shadow
+// the box and the rings before have left
+static void BuildShadowRingPixel(int ring) {
+  PXL("if (sRest > 0.0) {");
+  PXL("highp vec3 r = (ShadowRing%d * vec4(Out_ShadowPos.xyz, 1.0)).xyz;",
+      ring);
+  PXL("highp vec2 e = abs(r.xy * 2.0 - 1.0);");
+  PXL("highp float w = 1.0 - smoothstep(0.85, 1.0, max(e.x, e.y));");
+  PXL("if (w > 0.0) {");
+  // the depth bias and the slope bias for the ring's texel, in its depth's
+  // units (ShadowRings: ring 0's in xy, ring 1's in zw)
+  PXL("highp float z = min(r.z - ShadowRings.%s - ShadowRings.%s * sSlopeM, "
+      "1.0);",
+      ring ? "z" : "x", ring ? "w" : "y");
+  PXL("highp vec2 t = r.xy * %d.0 + vec2(%d.0, %d.0);", SHADOW_RING_SIZE,
+      SHADOW_RING_X, SHADOW_RING_Y[ring]);
+  PXL("t -= 0.5;");
+  PXL("highp vec2 b = floor(t);");
+  PXL("highp vec2 f = t - b;");
+  PXL("highp vec4 q = vec4(step(z, " SHADOW_DEPTH_AT("b + vec2(0.5, 0.5)") "), "
+      "step(z, " SHADOW_DEPTH_AT("b + vec2(1.5, 0.5)") "), step(z, "
+      SHADOW_DEPTH_AT("b + vec2(0.5, 1.5)") "), step(z, "
+      SHADOW_DEPTH_AT("b + vec2(1.5, 1.5)") "));");
+  PXL("highp vec2 row = mix(q.xz, q.yw, f.x);");
+  PXL("sDark += sRest * w * (1.0 - mix(row.x, row.y, f.y));");
+  PXL("}");
+  PXL("sRest *= 1.0 - w;");
+  PXL("}");
+}
+
 static void BuildShadowReceiverPixel(unsigned int flags) {
-  // what of a shadow would show here: none past the box's edge, on a surface
-  // turned from the light or on a pre-lit colour as dark as a shadow, and
-  // there the map isn't read at all (most of a city view is beyond the box)
+  // what of a shadow would show here: none on a surface turned from the light
+  // or on a pre-lit colour as dark as a shadow, and there the map isn't read
+  // at all; the box's own shadow (sMainW) none past its edge, where the far
+  // rings' take over
   PXL("vec2 sEdge = abs(Out_ShadowPos.xy * 2.0 - 1.0);");
-  PXL("float sAmount = (1.0 - smoothstep(0.85, 1.0, max(sEdge.x, sEdge.y))) * "
-      "smoothstep(0.1, 0.3, Out_ShadowFacing);");
+  PXL("float sMainW = 1.0 - smoothstep(0.85, 1.0, max(sEdge.x, sEdge.y));");
+  PXL("float sAmount = smoothstep(0.1, 0.3, Out_ShadowFacing);");
   // a surface the light grazes (a wall under a high sun, a building without
   // normals, Out_ShadowFacing 1 then) can't hold a shadow without acne: its
   // slope in the map's space (the map's depth runs SHADOW_DEPTH_RANGE over
   // its width, ShadowMap.cpp's MAP_DEPTH * 2 over MAP_HALF * 2) from the
   // derivatives
   PXL("highp vec3 sDx = dFdx(Out_ShadowPos.xyz) * vec3(1.0, 1.0, %.4f);",
-      SHADOW_DEPTH_RANGE / (SHADOW_FAR_TEXEL * 4096.0f));
+      SHADOW_DEPTH_RANGE / SHADOW_MAP_WIDTH);
   PXL("highp vec3 sDy = dFdy(Out_ShadowPos.xyz) * vec3(1.0, 1.0, %.4f);",
-      SHADOW_DEPTH_RANGE / (SHADOW_FAR_TEXEL * 4096.0f));
+      SHADOW_DEPTH_RANGE / SHADOW_MAP_WIDTH);
   PXL("highp vec3 sGeo = cross(sDx, sDy);");
   PXL("sAmount *= smoothstep(0.02, 0.1, abs(sGeo.z) * "
       "inversesqrt(max(dot(sGeo, "
@@ -215,14 +267,17 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
   // 30 metres from the camera (Out_ShadowPos.w, the view depth),
   // where a texel is under a pixel, one bilinear comparison: the 2x2 texels
   // at the point, four reads
-  PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
-  PXL("highp float sInv = 1.0 / ShadowParams.z;");
+  PXL("highp vec2 sAt = vec2(1.0 / ShadowParams.z, %.9f);",
+      1.0 / SHADOW_MAP_SIZE);
   PXL("highp vec3 sDec = vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0);");
+  PXL("float sDark = 0.0;");
+  PXL("if (sMainW > 0.0) {");
+  PXL("highp float sZ = Out_ShadowPos.z - ShadowParams.w;");
   PXL("float sLit;");
   PXL("if (ShadowCascade.x > 0.0) {");
   BuildShadowSoftPixel();
   PXL("} else if (Out_ShadowPos.w < %.1f) {", 30.0);
-  PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 1.0;");
+  PXL("highp vec2 sT = Out_ShadowPos.xy * %d.0 - 1.0;", SHADOW_MAP_SIZE);
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
   PXL("vec3 sWX = vec3(1.0 - sF.x, 1.0, sF.x);");
@@ -234,24 +289,36 @@ static void BuildShadowReceiverPixel(unsigned int flags) {
     for (int i = 0; i < 3; i++)
       PXL("sR%d.%s = step(sZ, dot(texture2D(ShadowMap, (sB + "
           "vec2(%.1f, "
-          "%.1f)) * sInv).xyz, sDec));",
+          "%.1f)) * sAt).xyz, sDec));",
           j, axis[i], i + 0.5, j + 0.5);
     PXL("sLit += dot(sR%d, sWX) * sWY.%s;", j, axis[j]);
   }
   PXL("sLit *= 0.25;");
   PXL("} else {");
-  PXL("highp vec2 sT = Out_ShadowPos.xy * ShadowParams.z - 0.5;");
+  PXL("highp vec2 sT = Out_ShadowPos.xy * %d.0 - 0.5;", SHADOW_MAP_SIZE);
   PXL("highp vec2 sB = floor(sT);");
   PXL("highp vec2 sF = sT - sB;");
   PXL("vec4 sQ = vec4(step(sZ, dot(texture2D(ShadowMap, (sB + vec2(0.5, 0.5)) "
-      "* sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + vec2(1.5, "
-      "0.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + "
-      "vec2(0.5, 1.5)) * sInv).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, "
-      "(sB + vec2(1.5, 1.5)) * sInv).xyz, sDec)));");
+      "* sAt).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + vec2(1.5, "
+      "0.5)) * sAt).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, (sB + "
+      "vec2(0.5, 1.5)) * sAt).xyz, sDec)), step(sZ, dot(texture2D(ShadowMap, "
+      "(sB + vec2(1.5, 1.5)) * sAt).xyz, sDec)));");
   PXL("vec2 sRow = mix(sQ.xz, sQ.yw, sF.x);");
   PXL("sLit = mix(sRow.x, sRow.y, sF.y);");
   PXL("}");
-  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount * (1.0 - sLit);");
+  PXL("sDark = sMainW * (1.0 - sLit);");
+  PXL("}");
+  // the far rings beyond the box (smap7): the receiver's slope across the
+  // light in metres a metre (BuildShadowSoftPixel's sSlope's) for their slope
+  // bias
+  PXL("highp float sRest = 1.0 - sMainW;");
+  PXL("if (sRest > 0.0) {");
+  PXL("highp float sSlopeM = min(length(sGeo.xy) / max(abs(sGeo.z), 1e-30), "
+      "4.0);");
+  BuildShadowRingPixel(0);
+  BuildShadowRingPixel(1);
+  PXL("}");
+  PXL("fcolor.xyz *= 1.0 - ShadowParams.x * sAmount * sDark;");
   PXL("}");
 }
 
@@ -323,6 +390,9 @@ void BuildPixelSource(unsigned int flags) {
     PXL("uniform highp vec4 ShadowParams;");
     PXL("uniform highp vec4 ShadowLight;");
     PXL("uniform highp vec4 ShadowCascade;");
+    PXL("uniform highp mat4 ShadowRing0;"); // smap7: the far rings'
+    PXL("uniform highp mat4 ShadowRing1;");
+    PXL("uniform highp vec4 ShadowRings;");
     PXL("varying highp vec4 Out_ShadowPos;");
     PXL("varying mediump float Out_ShadowFacing;");
   }

@@ -73,6 +73,9 @@ static float shadowMapMatrix[16];
 static float shadowMapParams[4];
 static float shadowMapLight[4];
 static float shadowMapCascade[4];
+// smap7: the far rings' (ShadowMap.cpp's aRings): each one's matrix from the
+// map's coordinates to its own, then their biases
+static float shadowMapRings[36];
 bool emuDrawIsStoredMesh;
 
 void emu_ShadowMapSetCasters(GLboolean on) {
@@ -81,7 +84,7 @@ void emu_ShadowMapSetCasters(GLboolean on) {
 
 void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
                                const float *params, const float *light,
-                               const float *cascade) {
+                               const float *cascade, const float *rings) {
   if (!map) {
     shadowMapMode = ESM_Off;
     return;
@@ -90,6 +93,7 @@ void emu_ShadowMapSetReceivers(RQTexture *map, const float *matrix,
   memcpy(shadowMapParams, params, sizeof(shadowMapParams));
   memcpy(shadowMapLight, light, sizeof(shadowMapLight));
   memcpy(shadowMapCascade, cascade, sizeof(shadowMapCascade));
+  memcpy(shadowMapRings, rings, sizeof(shadowMapRings));
   map->Select(2);
   shadowMapMode = ESM_Receivers;
 }
@@ -381,6 +385,9 @@ void EmuShader::Select(bool isNewSelection) {
     shader->SetVectorConstant(SCV_ShadowParams, shadowMapParams, 4);
     shader->SetVectorConstant(SCV_ShadowLight, shadowMapLight, 4);
     shader->SetVectorConstant(SCV_ShadowCascade, shadowMapCascade, 4);
+    shader->SetMatrixConstant(SCM_ShadowRing0, shadowMapRings);
+    shader->SetMatrixConstant(SCM_ShadowRing1, shadowMapRings + 16);
+    shader->SetVectorConstant(SCV_ShadowRings, shadowMapRings + 32, 4);
   }
 
   if (programFlags & SHADERFLAG_FOG) {

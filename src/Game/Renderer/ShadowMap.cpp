@@ -8,6 +8,7 @@
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
 #include "../Core/Game.h"
+#include "../Core/Renderer.h"
 #include "../Core/TimeCycle.h"
 #include "../Core/World.h"
 #include "../Core/player.h"
@@ -32,12 +33,14 @@
 extern "C" RwBool PortShadowMapSupported(void);
 extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster);
 extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                                          RwInt32 viewportY,
                                           RwInt32 viewportSize);
 extern "C" void PortShadowMapEndCasters(void);
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                             const RwReal *params,
                                             const RwReal *light,
-                                            const RwReal *cascade);
+                                            const RwReal *cascade,
+                                            const RwReal *rings);
 extern "C" void PortShadowMapEndReceivers(void);
 // RWMBR's (bawines2.cpp, perf1 #6005): the copies of a model as instances
 extern "C" RwBool PortInstancingSupported(void);
@@ -46,9 +49,11 @@ extern "C" void PortInstancesClear(void);
 
 namespace {
 
-const int32 MAP_SIZE = 4096;       // texels a side
-const float MAP_HALF = 64.0f;      // the box's half width, metres (a tall
-                                   // tree's crown, 60 m up, casts 50 m away)
+const int32 MAP_SIZE = 5120;       // texels a side
+const float MAP_HALF = 80.0f;      // the box's half width, metres (a tall
+                                   // tree's crown, 60 m up, casts 50 m away;
+                                   // smap7: was 64 m over 4096 texels, the
+                                   // same 3.1 cm a texel 16 m further out)
 const float MAP_AHEAD = 0.5f;      // how far ahead of the camera its centre
                                    // is, of the half width
 const float MAP_DEPTH = 1000.0f;   // the box's depth each side of its centre
@@ -86,17 +91,53 @@ const float LIT_LEVEL_INDOORS = 0.5f;  // and indoors
 // the camera; with smaller biases than High's. The receivers soften the
 // edges with the casters' height (RQES2ShaderBuilder.cpp's
 // BuildShadowSoftPixel)
+const int32 NEAR_SIZE = 4096;  // the near map's texels a side
 const float NEAR_HALF = 16.0f; // the near box's half width, metres
 const float NEAR_AHEAD = 0.5f; // how far ahead of the camera its centre is,
                                // of its half width (CJ is in it)
 const float NEAR_NORMAL_OFFSET = 0.02f; // Very High's normal offset, metres
 const float NEAR_DEPTH_BIAS = 0.03f;    // the near cascade's depth bias
 const float FAR_DEPTH_BIAS = 0.08f;     // and the far one's at Very High
+// smap7 (#6025's phase 2): the far rings, beyond the box out to the draw
+// distance, at High and Very High, outdoors. Each is a 2048x2048 square of the
+// atlas over a larger box, with only the large casters: the buildings (no
+// peds, vehicles, objects or dummies) at least so large, without the cut-out
+// and see-through models (draw last or additive: foliage, glass), and the
+// LODs, which stand in for a building whose LOD is loaded (so a tower past
+// its own streaming range casts). Ring 0 is 512 m across (25 cm a texel),
+// drawn every second frame; ring 1 reaches as far as the Draw Distance
+// setting and the time cycle's far clip let things be drawn (RING_REACH
+// times the setting: 1 km at 4.0), drawn every fourth; off when that's
+// hardly further than ring 0. Each keeps the matrix it was drawn with, so a
+// ring drawn a few frames ago is still where it was; only buildings are in
+// them, so nothing in them moves meanwhile. Each ring has its own depth
+// range, RING_DEPTH each side of its centre along the light (the corners of
+// a 1.7 km box under a low sun are more than MAP_DEPTH away)
+const int32 RING_SIZE = 2048; // texels a side
+const int32 NUM_RINGS = 2;
+const float RING0_HALF = 256.0f;    // ring 0's half width, metres
+const float RING_AHEAD[NUM_RINGS] = {0.5f, 0.35f}; // of each one's half width
+const float RING_MIN_RADIUS[NUM_RINGS] = {8.0f, 16.0f}; // the casters' bounds
+const float RING_REACH = 250.0f;    // metres ahead per unit of Draw Distance
+const float RING1_MIN_HALF = 384.0f; // ring 1's least, or none
+const float RING_DEPTH = 2000.0f;   // each side of a ring's centre
+// a ring's depth bias and slope bias, in its texels
+const float RING_DEPTH_BIAS = 1.0f;
+const float RING_SLOPE_BIAS = 1.5f;
+// a ring drawn again before its turn: when the light has turned more than
+// about 0.3 degrees, or the camera moved more than so much of its half width
+const float RING_TURN_COS = 0.999986f;
+const float RING_MOVE = 0.15f;
+// the atlas (RQES2ShaderBuilder.cpp's SHADOW_ATLAS_...): the box's map at the
+// left, the rings' column next to it (ring 0 at its bottom, ring 1 above),
+// and at Very High the near cascade's map last
+const int32 RING_X = MAP_SIZE;
+const int32 NEAR_X = MAP_SIZE + RING_SIZE;
 
 RwCamera *pCamera;
 RwCamera *pNearCamera; // Very High's
-RwRaster *pRaster;     // its two maps side by side at Very High
-bool bCascades;        // whether the raster holds two (Very High's)
+RwRaster *pRaster;     // the atlas
+bool bCascades;        // whether it holds the near map (Very High's)
 bool bOn;
 bool bReceiving;
 CVector vecCentre, vecRight, vecUp, vecAt; // the box and the light's axes
@@ -108,8 +149,24 @@ float aNearMatrix[16];
 float aParams[4];
 float aLight[4];
 float aCascade[4];
+float fBoxDepth;     // the box being drawn's depth each side of its centre
+float fMinRadius;    // and its casters' least bound (0: all, the box's)
+// the far rings (smap7)
+struct ShadowRing {
+  RwCamera *pCamera;
+  bool bValid;       // drawn since the atlas was made, and outdoors
+  float fHalf;       // its half width, as drawn
+  CVector vecCentre; // and where
+  CVector vecAt;     // with the light's way then
+  float aMatrix[16]; // the world to its clip space, then
+};
+ShadowRing aRingCascades[NUM_RINGS];
+uint32 nFrame;
+// the receivers' (ShadowRing0, ShadowRing1, ShadowRings): each ring's matrix
+// from the map's coordinates to its own, then their biases
+float aRings[2 * 16 + 4];
 
-RwCamera *CreateMapCamera(float half) {
+RwCamera *CreateMapCamera(float half, float depth) {
   RwCamera *camera = RwCameraCreate();
   if (!camera)
     return nullptr;
@@ -117,7 +174,7 @@ RwCamera *CreateMapCamera(float half) {
   RwCameraSetRaster(camera, pRaster);
   RwCameraSetProjection(camera, rwPARALLEL);
   RwCameraSetNearClipPlane(camera, 1.0f);
-  RwCameraSetFarClipPlane(camera, 2.0f * MAP_DEPTH);
+  RwCameraSetFarClipPlane(camera, 2.0f * depth);
   RwV2d window = {half, half};
   RwCameraSetViewWindow(camera, &window);
   return camera;
@@ -136,21 +193,28 @@ void DestroyMapCamera(RwCamera *&camera) {
   camera = nullptr;
 }
 
-// the map's raster and cameras: one square map, or at Very High two side by
-// side (the far one left, the near one right)
+// the atlas and its cameras: the box's map and the rings' column (High's,
+// 7168x5120), and at Very High the near map after them (11264x5120)
 bool CreateCamera(bool cascades) {
   bCascades = cascades;
-  pRaster = RwRasterCreate(cascades ? 2 * MAP_SIZE : MAP_SIZE, MAP_SIZE, 0,
+  pRaster = RwRasterCreate(cascades ? NEAR_X + NEAR_SIZE : NEAR_X, MAP_SIZE, 0,
                            rwRASTERTYPECAMERATEXTURE);
   if (!pRaster || !PortShadowMapRasterSetup(pRaster)) {
     CShadowMap::Shutdown();
     return false;
   }
-  pCamera = CreateMapCamera(MAP_HALF);
+  pCamera = CreateMapCamera(MAP_HALF, MAP_DEPTH);
   if (cascades)
-    pNearCamera = CreateMapCamera(NEAR_HALF);
-  if (!pCamera || !RwCameraGetFrame(pCamera) ||
-      (cascades && (!pNearCamera || !RwCameraGetFrame(pNearCamera)))) {
+    pNearCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
+  bool made = pCamera && RwCameraGetFrame(pCamera) &&
+              (!cascades || (pNearCamera && RwCameraGetFrame(pNearCamera)));
+  for (int32 k = 0; k < NUM_RINGS; k++) {
+    ShadowRing &ring = aRingCascades[k];
+    ring.pCamera = CreateMapCamera(RING0_HALF, RING_DEPTH);
+    ring.bValid = false;
+    made = made && ring.pCamera && RwCameraGetFrame(ring.pCamera);
+  }
+  if (!made) {
     CShadowMap::Shutdown();
     return false;
   }
@@ -204,11 +268,12 @@ float FindLight(CVector &toLight, float &litLevel) {
 }
 
 // a box's centre, so far ahead of the camera, snapped to its map's texels
-// across the light (along it, the depth needs no snapping), and its camera
-// placed there. The near box's centre is as deep along the light as the far
-// one's (depthAlong), so the two maps' depths are the same
-CVector PlaceMapCamera(RwCamera *camera, float half, float ahead,
-                       const float *depthAlong) {
+// (size a side) across the light (along it, the depth needs no snapping), and
+// its camera placed there, depth back along the light. The near box's centre
+// is as deep along the light as the far one's (depthAlong), so the two maps'
+// depths are the same
+CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
+                       float depth, const float *depthAlong) {
   CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
   front.z = 0.0f;
   float flat = front.Magnitude();
@@ -216,7 +281,7 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead,
   if (flat > 0.0001f)
     centre += front * (half * ahead / flat);
 
-  const float texel = 2.0f * half / MAP_SIZE;
+  const float texel = 2.0f * half / size;
   float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
   float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
   float a = depthAlong ? *depthAlong : DotProduct(centre, vecAt);
@@ -227,7 +292,7 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead,
   m->right = *(RwV3d *)&vecRight;
   m->up = *(RwV3d *)&vecUp;
   m->at = *(RwV3d *)&vecAt;
-  CVector pos = snapped - vecAt * MAP_DEPTH;
+  CVector pos = snapped - vecAt * depth;
   m->pos = *(RwV3d *)&pos;
   RwMatrixUpdate(m);
   RwFrameUpdateObjects(frame);
@@ -242,10 +307,12 @@ void PlaceBox(const CVector &toLight) {
   vecUp = CrossProduct(vecAt, vecRight);
   vecUp.Normalise();
 
-  vecCentre = PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, nullptr);
+  vecCentre =
+      PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, MAP_SIZE, MAP_DEPTH, nullptr);
   if (pNearCamera) {
     const float along = DotProduct(vecCentre, vecAt);
-    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD, &along);
+    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD,
+                                   NEAR_SIZE, MAP_DEPTH, &along);
   }
 }
 
@@ -255,7 +322,7 @@ bool InBox(const CVector &centre, float radius) {
   CVector d = centre - vecBoxCentre;
   return CMaths::Abs(DotProduct(d, vecRight)) < fBoxHalf + radius &&
          CMaths::Abs(DotProduct(d, vecUp)) < fBoxHalf + radius &&
-         CMaths::Abs(DotProduct(d, vecAt)) < MAP_DEPTH;
+         CMaths::Abs(DotProduct(d, vecAt)) < fBoxDepth;
 }
 
 RpAtomic *RenderCasterAtomicCB(RpAtomic *atomic, void *) {
@@ -336,6 +403,22 @@ void RenderStaticCasters() {
   numStaticCasters = 0;
 }
 
+// what casts into a far ring (smap7): a building (the lists RenderCasters
+// gives the rings are the buildings') at least so large, not drawn last or
+// additive (foliage, glass), and not one whose LOD is loaded: the LOD casts
+// for it (a LOD casts, and its children's LODs, so a tower beyond its own
+// streaming range casts)
+bool IsRingCaster(CEntity *pEntity) {
+  if (pEntity->GetBoundRadius() < fMinRadius)
+    return false;
+  CBaseModelInfo *pModelInfo =
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  if (!pModelInfo || pModelInfo->GetDrawLast() || pModelInfo->GetDrawAdditive())
+    return false;
+  CEntity *pLod = pEntity->GetLod();
+  return !pLod || !pLod->GetRwObject();
+}
+
 // what in a sector's lists casts: everything drawn of the world but its LODs
 // (an entity that stands in for others far away: GetNumLodChildren; a
 // big building without them, a tall tree, casts)
@@ -349,7 +432,12 @@ void RenderCasterList(CPtrNode *pNode) {
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
-        !pEntity->IsInCurrentArea() || pEntity->GetNumLodChildren() > 0)
+        !pEntity->IsInCurrentArea())
+      continue;
+    if (fMinRadius > 0.0f) {
+      if (!IsRingCaster(pEntity))
+        continue;
+    } else if (pEntity->GetNumLodChildren() > 0)
       continue;
     if (pEntity->GetIsTypeObject()) {
       CObject *pObject = (CObject *)pEntity;
@@ -444,6 +532,11 @@ void RenderCasters(const CVector &toLight) {
         continue;
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
       CSector &sector = CWorld::GetSector(x, y);
+      if (fMinRadius > 0.0f) {
+        // a far ring's: the buildings alone
+        RenderCasterList(sector.GetOverlapBuildingPtrList().GetHeadPtr());
+        continue;
+      }
       RenderCasterList(repeat.GetOverlapVehiclePtrList().GetHeadPtr());
       RenderCasterList(repeat.GetOverlapPedPtrList().GetHeadPtr());
       RenderCasterList(repeat.GetOverlapObjectPtrList().GetHeadPtr());
@@ -477,15 +570,19 @@ void RenderInteriorCasters() {
   RenderCasterPed(pPlayer);
 }
 
-// a box's caster pass: its camera on the raster (its square of it, at Very
-// High), the casters drawn with its matrix kept
+// a box's caster pass: its camera on the atlas, its square of it (from the
+// atlas's bottom left) cleared and the casters drawn, with its matrix kept;
+// a far ring's with only its large casters (minRadius)
 bool RenderMap(RwCamera *camera, const CVector &centre, float half,
-               int32 viewportX, float *matrix, const CVector &toLight) {
+               float depth, int32 x, int32 y, int32 size, float minRadius,
+               float *matrix, const CVector &toLight) {
   if (!RwCameraBeginUpdate(camera))
     return false;
   vecBoxCentre = centre;
   fBoxHalf = half;
-  PortShadowMapBeginCasters(matrix, viewportX, bCascades ? MAP_SIZE : 0);
+  fBoxDepth = depth;
+  fMinRadius = minRadius;
+  PortShadowMapBeginCasters(matrix, x, y, size);
   if (CGame::currArea != 0)
     RenderInteriorCasters();
   else
@@ -493,6 +590,123 @@ bool RenderMap(RwCamera *camera, const CVector &centre, float half,
   PortShadowMapEndCasters();
   RwCameraEndUpdate(camera);
   return true;
+}
+
+// the far rings' matrices (smap7): 4x4, column-major (GL's, as the map's)
+void MultiplyMatrices(const float *a, const float *b, float *out) {
+  for (int32 c = 0; c < 4; c++)
+    for (int32 r = 0; r < 4; r++) {
+      float sum = 0.0f;
+      for (int32 k = 0; k < 4; k++)
+        sum += a[k * 4 + r] * b[c * 4 + k];
+      out[c * 4 + r] = sum;
+    }
+}
+
+// an affine matrix's inverse (the maps' are: orthographic, w 1)
+void InvertAffine(const float *m, float *out) {
+  const float a = m[0], b = m[4], c = m[8];
+  const float d = m[1], e = m[5], f = m[9];
+  const float g = m[2], h = m[6], i = m[10];
+  const float co0 = e * i - f * h, co1 = f * g - d * i, co2 = d * h - e * g;
+  float det = a * co0 + b * co1 + c * co2;
+  det = CMaths::Abs(det) > 1e-30f ? 1.0f / det : 0.0f;
+  out[0] = co0 * det;
+  out[1] = co1 * det;
+  out[2] = co2 * det;
+  out[4] = (c * h - b * i) * det;
+  out[5] = (a * i - c * g) * det;
+  out[6] = (b * g - a * h) * det;
+  out[8] = (b * f - c * e) * det;
+  out[9] = (c * d - a * f) * det;
+  out[10] = (a * e - b * d) * det;
+  for (int32 r = 0; r < 3; r++)
+    out[12 + r] = -(out[r] * m[12] + out[4 + r] * m[13] + out[8 + r] * m[14]);
+  out[3] = out[7] = out[11] = 0.0f;
+  out[15] = 1.0f;
+}
+
+// a ring's matrix for the receivers: the map's coordinates (0 to 1, the clip
+// space's halved and moved) back to the world, then to the ring's clip space
+// as it was drawn, and to its coordinates
+void RingReceiverMatrix(const float *ringClip, float *out) {
+  static const float toClip[16] = {2.0f,  0.0f,  0.0f,  0.0f, 0.0f, 2.0f,
+                                   0.0f,  0.0f,  0.0f,  0.0f, 2.0f, 0.0f,
+                                   -1.0f, -1.0f, -1.0f, 1.0f};
+  static const float fromClip[16] = {0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f,
+                                     0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f,
+                                     0.5f, 0.5f, 0.5f, 1.0f};
+  float inverse[16], a[16], b[16];
+  InvertAffine(aMatrix, inverse);
+  MultiplyMatrices(inverse, toClip, a);
+  MultiplyMatrices(ringClip, a, b);
+  MultiplyMatrices(fromClip, b, out);
+}
+
+// ring 1's half width from how far things are drawn (none when it would be
+// hardly larger than ring 0)
+float RingHalf(int32 k) {
+  if (k == 0)
+    return RING0_HALF;
+  const float reach =
+      CMaths::Min(RING_REACH * CRenderer::GetLodDistanceScale(),
+                  CTimeCycle::GetFarClip());
+  const float half = reach / (RING_AHEAD[1] + MAP_COVERED);
+  return half >= RING1_MIN_HALF ? half : 0.0f;
+}
+
+// the far rings due this frame drawn: ring 0 on odd frames, ring 1 on every
+// fourth, each sooner when it's never been drawn, its size changed, the light
+// turned or the camera moved far. Indoors they're off
+bool RenderRings(const CVector &toLight) {
+  nFrame++;
+  for (int32 k = 0; k < NUM_RINGS; k++) {
+    ShadowRing &ring = aRingCascades[k];
+    const float half = CGame::currArea != 0 ? 0.0f : RingHalf(k);
+    if (half <= 0.0f) {
+      ring.bValid = false;
+      continue;
+    }
+    bool due = !ring.bValid ||
+               (k == 0 ? (nFrame & 1) != 0 : (nFrame & 3) == 2) ||
+               CMaths::Abs(half - ring.fHalf) > 0.05f * half ||
+               DotProduct(ring.vecAt, vecAt) < RING_TURN_COS;
+    if (!due) {
+      CVector moved = TheCamera.GetPosition() - ring.vecCentre;
+      moved.z = 0.0f;
+      due = moved.Magnitude() > (RING_AHEAD[k] + RING_MOVE) * ring.fHalf;
+    }
+    if (!due)
+      continue;
+    RwV2d window = {half, half};
+    RwCameraSetViewWindow(ring.pCamera, &window);
+    const CVector centre = PlaceMapCamera(ring.pCamera, half, RING_AHEAD[k],
+                                          RING_SIZE, RING_DEPTH, nullptr);
+    ring.bValid = false;
+    if (!RenderMap(ring.pCamera, centre, half, RING_DEPTH, RING_X,
+                   k * RING_SIZE, RING_SIZE, RING_MIN_RADIUS[k], ring.aMatrix,
+                   toLight))
+      return false;
+    ring.bValid = true;
+    ring.fHalf = half;
+    ring.vecCentre = centre;
+    ring.vecAt = vecAt;
+  }
+  return true;
+}
+
+// the receivers' ring matrices and biases from the rings as last drawn
+void SetRingReceivers() {
+  memset(aRings, 0, sizeof(aRings));
+  for (int32 k = 0; k < NUM_RINGS; k++) {
+    const ShadowRing &ring = aRingCascades[k];
+    if (!ring.bValid)
+      continue; // a matrix of zeroes: the ring's edge everywhere
+    RingReceiverMatrix(ring.aMatrix, aRings + 16 * k);
+    const float texel = 2.0f * ring.fHalf / RING_SIZE;
+    aRings[32 + 2 * k] = RING_DEPTH_BIAS * texel / (2.0f * RING_DEPTH);
+    aRings[33 + 2 * k] = RING_SLOPE_BIAS * texel / (2.0f * RING_DEPTH);
+  }
 }
 
 } // namespace
@@ -514,10 +728,6 @@ void CShadowMap::Update() {
   if (!pCamera && !CreateCamera(cascades))
     return;
   PlaceBox(toLight);
-
-  // the whole raster (both maps at Very High)
-  RwRGBA white = {255, 255, 255, 255};
-  RwCameraClear(pCamera, &white, rwCAMERACLEARIMAGE | rwCAMERACLEARZ);
 
   void *fog, *cull, *alphaFunction, *alphaRef, *address;
   RwRenderStateGet(rwRENDERSTATEFOGENABLE, &fog);
@@ -542,10 +752,14 @@ void CShadowMap::Update() {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 
-  bool drawn = RenderMap(pCamera, vecCentre, MAP_HALF, 0, aMatrix, toLight);
+  // each square cleared as it's drawn (a ring not due keeps what it holds)
+  bool drawn = RenderMap(pCamera, vecCentre, MAP_HALF, MAP_DEPTH, 0, 0,
+                         MAP_SIZE, 0.0f, aMatrix, toLight);
   if (drawn && cascades)
-    drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_SIZE,
-                      aNearMatrix, toLight);
+    drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_DEPTH, NEAR_X,
+                      0, NEAR_SIZE, 0.0f, aNearMatrix, toLight);
+  if (drawn)
+    drawn = RenderRings(toLight);
 
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, address);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);
@@ -557,7 +771,7 @@ void CShadowMap::Update() {
 
   aParams[0] = darkness;
   aParams[1] = cascades ? NEAR_NORMAL_OFFSET : NORMAL_OFFSET;
-  aParams[2] = (float)MAP_SIZE;
+  aParams[2] = (float)RwRasterGetWidth(pRaster); // the atlas's width
   aParams[3] = (cascades ? FAR_DEPTH_BIAS : DEPTH_BIAS) / (2.0f * MAP_DEPTH);
   aLight[0] = toLight.x;
   aLight[1] = toLight.y;
@@ -584,13 +798,15 @@ void CShadowMap::Update() {
     aCascade[2] = farV - nearV / scale;
     aCascade[3] = NEAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
   }
+  SetRingReceivers();
   bOn = true;
 }
 
 void CShadowMap::BeginReceivers() {
   if (!bOn || bReceiving)
     return;
-  PortShadowMapBeginReceivers(pRaster, aMatrix, aParams, aLight, aCascade);
+  PortShadowMapBeginReceivers(pRaster, aMatrix, aParams, aLight, aCascade,
+                              aRings);
   bReceiving = true;
 }
 
@@ -618,6 +834,10 @@ void CShadowMap::Shutdown() {
   bOn = false;
   EndReceivers();
   DestroyMapCamera(pNearCamera);
+  for (int32 k = 0; k < NUM_RINGS; k++) {
+    DestroyMapCamera(aRingCascades[k].pCamera);
+    aRingCascades[k].bValid = false;
+  }
   DestroyMapCamera(pCamera);
   if (pRaster) {
     RwRasterDestroy(pRaster);

@@ -188,6 +188,9 @@ enum RQShaderVectorConstantID {
   // is than the far one (0: none, High's), where its corner is in the far
   // one's coordinates, and its depth bias
   SCV_ShadowCascade,
+  // smap7 (#6025): the far rings' depth biases and slope biases (ring 0's,
+  // ring 1's), in their own depth's units
+  SCV_ShadowRings,
   SCV_MAX,
 };
 
@@ -197,6 +200,9 @@ enum RQShaderMatrixConstantID {
   SCM_ObjectMatrix,
   SCM_NormalMatrix,
   SCM_ShadowMatrix, // #6025: world space to the shadow map's clip space
+  // smap7 (#6025): the shadow map's coordinates (0 to 1) to each far ring's
+  SCM_ShadowRing0,
+  SCM_ShadowRing1,
   SCM_MAX,
 };
 
