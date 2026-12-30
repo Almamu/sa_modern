@@ -1,16 +1,16 @@
 diff --git a/port/linux/platform/cdstream_linux.cpp b/port/linux/platform/cdstream_linux.cpp
-index 5fd3fed5a..d1a228d3f 100644
+index 1d4653136..c11d0e0d5 100644
 --- a/port/linux/platform/cdstream_linux.cpp
 +++ b/port/linux/platform/cdstream_linux.cpp
-@@ -19,6 +19,7 @@
- #include <fcntl.h>
+@@ -21,6 +21,7 @@
  #include <pthread.h>
+ #include <sched.h>
  #include <stdio.h>
 +#include <stdlib.h>
  #include <string.h>
  #include <sys/stat.h>
  #include <time.h>
-@@ -274,6 +275,13 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
+@@ -284,6 +285,13 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
    queue[queueLast] = cid;
    queueLast = (queueLast + 1) % (numChannels + 1);
    pthread_cond_signal(&queued);
@@ -25,7 +25,7 @@ index 5fd3fed5a..d1a228d3f 100644
    return 1;
  }
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-index 3b1782653..b2c6dd207 100644
+index 6d85f2b58..eb7750935 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 @@ -1,6 +1,9 @@
@@ -39,10 +39,10 @@ index 3b1782653..b2c6dd207 100644
                     void *indexOffset) {
    // PC (#6075): the performance overlay's count
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-index 163efefa4..df08e8fe0 100644
+index 1ceaf9494..f221e33be 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-@@ -188,6 +188,8 @@ struct RenderQueue {
+@@ -223,6 +223,8 @@ struct RenderQueue {
      Reserve(RQ_FREE_AFTER_APPLY);
    }
    void QueueCommand(RQCommand cmd) {
@@ -52,10 +52,10 @@ index 163efefa4..df08e8fe0 100644
      *(RQCommand *)mainWorkPointer = cmd;
      mainWorkPointer += sizeof(RQCommand);
 diff --git a/port/linux/renderer/glue/rwmbr_gl.cpp b/port/linux/renderer/glue/rwmbr_gl.cpp
-index 54db52a10..c585252f2 100644
+index 79e9bbc0a..174544a4a 100644
 --- a/port/linux/renderer/glue/rwmbr_gl.cpp
 +++ b/port/linux/renderer/glue/rwmbr_gl.cpp
-@@ -363,7 +363,7 @@ void PortRendererBindBackBuffer() {
+@@ -364,7 +364,7 @@ void PortRendererBindBackBuffer() {
      const char *version = (const char *)glGetString(GL_VERSION);
      if (GLAD_GL_ES_VERSION_3_0 || GLAD_GL_VERSION_3_0)
        blitFramebuffer = glBlitFramebuffer;
@@ -1082,7 +1082,7 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index bc98aa599..4e54a0b7e 100644
+index 539f8e96d..f27f76da7 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
 @@ -1063,7 +1063,24 @@ void FrontendIdle() {
@@ -1153,7 +1153,7 @@ index bc98aa599..4e54a0b7e 100644
  
  void DiscordPresenceProcess(); // port/linux/platform/discord_presence.cpp's:
 diff --git a/src/Game/Core/Timer.cpp b/src/Game/Core/Timer.cpp
-index 43454ff15..dd8bad45d 100644
+index 12aefcc76..9d640ab28 100644
 --- a/src/Game/Core/Timer.cpp
 +++ b/src/Game/Core/Timer.cpp
 @@ -2,6 +2,7 @@
@@ -1179,7 +1179,7 @@ index 43454ff15..dd8bad45d 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 542c4adc4..7d63bf940 100644
+index 7606d5c29..5d733d1c1 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1193,7 +1193,7 @@ index 542c4adc4..7d63bf940 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2298,6 +2301,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2399,6 +2402,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1323,10 +1323,10 @@ index 24dce64e2..5ecb36ce3 100644
      return;
  
 diff --git a/src/Game/Renderer/clouds.cpp b/src/Game/Renderer/clouds.cpp
-index 85156696a..c656ce8a1 100644
+index 4999ce59d..0f3bc86d7 100644
 --- a/src/Game/Renderer/clouds.cpp
 +++ b/src/Game/Renderer/clouds.cpp
-@@ -21,6 +21,7 @@
+@@ -22,6 +22,7 @@
  #include "weather.h"
  #include "zonecull.h"
  #include <rpworld.h>
@@ -1334,7 +1334,7 @@ index 85156696a..c656ce8a1 100644
  #include <string.h>
  
  // Direct3D 9's d3d9.h (the Windows SDK's) for the moon's alpha-only colour
-@@ -1694,6 +1695,9 @@ void CClouds::MovingFog_Update() {
+@@ -1696,6 +1697,9 @@ void CClouds::MovingFog_Update() {
  }
  
  void CClouds::MovingFogRender() {
@@ -1345,10 +1345,10 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 36a8bf07a..3fe279903 100644
+index 001e14364..2b57793a4 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
-@@ -472,6 +472,16 @@ char *InitUserDirectories() {
+@@ -474,6 +474,16 @@ char *InitUserDirectories() {
    static int32 gUserFolderState; // the fix's own: 0 not chosen yet, 1 one that
                                   // can be written, 2 none can
  
@@ -1365,7 +1365,7 @@ index 36a8bf07a..3fe279903 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1500,7 +1510,13 @@ static RwInt32 RendererIndex(const char *name) {
+@@ -1571,7 +1581,13 @@ void MenuSetRenderer(int32 Renderer) {
  // this start's renderer in the place of the saved one, which the dialog's OK
  // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1380,7 +1380,7 @@ index 36a8bf07a..3fe279903 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2166,6 +2182,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2237,6 +2253,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1390,7 +1390,7 @@ index 36a8bf07a..3fe279903 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4716,6 +4735,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4787,6 +4806,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
@@ -1411,7 +1411,7 @@ index 36a8bf07a..3fe279903 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 644c3fde6..40c70eabd 100644
+index 4203ddb83..f9b699539 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
 @@ -329,6 +329,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,
