@@ -146,7 +146,7 @@ static PsMemoryInfo gMemory;
 `src/Game` still has about 1,170 file-scope `static` variables in its `.cpp` files and 310 `extern` variables, most
 of them PC's. **PC's globals keep their names and places** (`TheCamera`, Core/Camera.h:1180; `gfLaRiotsLightMult`,
 Core/Globals.h): don't move them into a class or rename them, since their names are the original's. The few added
-before this guide (Renderer.cpp's `ChosenLookAhead`) move into their class when a change touches them.
+before this guide (Renderer.cpp's `ChosenLookAhead`) are being moved into their classes.
 
 **Counters and statistics belong to their subsystem's class.** The streaming's figures are `CStreamingStats`' `m_`
 fields (Renderer/Streaming.h:146), filled by `CStreaming::GetStats`; the budget's counts are `CStreamingBudget`'s
@@ -177,7 +177,7 @@ returns `bool`.
 **Free functions only where PC has them** (`FindPlayerPed`, the `As...` helpers below). New code is a static member
 of the class it belongs to, and a helper only that class's `.cpp` uses is a private static member, not a file-scope
 `static` function. Core/UserSettings's free functions (`UserSettingsGetNamed`) are a standalone unit with no game
-class; don't copy that form into the game's code.
+class, waiting to move into one (#6144); don't copy that form into the game's code.
 
 ```cpp
 class CStreaming {
@@ -220,8 +220,8 @@ GlobalMemoryStatusEx(&status);     // Not, in src/Game outside win/
 
 A new platform need is a new `ps...` function in `skeleton/platform.h`, with each platform's definition, as #6066
 added `psGetMemoryInfo`. PC's own Win32 calls that are still in `src/Game` (27 files include `<windows.h>`: the
-audio threads' `CreateThread`, the user tracks' shell links) stay where they are; the ports' Win32 subset
-(`port/linux/platform/win32.cpp`) serves them. Don't add new ones.
+audio threads' `CreateThread`, the user tracks' shell links) and the `getenv` reads are moving into the platform
+layer (#6143); until then the ports' Win32 subset (`port/linux/platform/win32.cpp`) serves them. Don't add new ones.
 
 **Platform code sits behind its platform's define** (`PLATFORM_LINUX`, `_WIN32`, `_WIN64`, `__APPLE__`), never a
 project-wide switch: Audio/AEUserRadioTrackManager.cpp:322's `#if defined(PLATFORM_LINUX)` for the shell links.
