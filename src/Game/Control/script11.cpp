@@ -206,8 +206,13 @@ void CTheScripts::UseSwitchJumpTable(Int32 *pJumpAddress) {
     return;
   }
 
+  // never past the table, as AddToSwitchJumpTable keeps it (#6147)
+  uint16 numEntries = NumberOfEntriesInSwitchTable;
+  if (numEntries > NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    numEntries = NUM_SWITCH_JUMP_TABLE_ENTRIES;
+
   Lowest = 0;
-  Highest = NumberOfEntriesInSwitchTable - 1;
+  Highest = numEntries - 1;
   bFound = FALSE;
 
   while (!bFound && Highest - Lowest > 1) {
