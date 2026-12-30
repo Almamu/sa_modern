@@ -24,8 +24,23 @@ with a log line, only where an index stored elsewhere can't reach further:
 
 None of these is saved.
 
+**Learned.** PC's own data, counted by a scratch hook in each loader:
+- water.dat fills PC's water arrays exactly: 301 quads and 1021 vertices;
+- 995 occluders (of 1000);
+- cull zones 1180 (of 1300), tunnel 36 (of 40) and mirror 65 (of 72);
+- 8 timecyc boxes (of 32);
+- 23 car mod links.
+
+PC's pedgrp.dat has comment lines after its 57th group. The bound is only checked on a line that names a group (the
+first version of this change logged a false "more than 57 groups").
+
 **Checked.**
-- Headless pixel compare against main on the usual scenes.
-- Stress: a scratch data copy (never deps/game) with 60 more water quads, an IPL with 300 occluders, 200 cull zones and
-  40 timecyc boxes, carmods.dat with 33 more links and class 0's wheels twice, and a car group and a ped group 30
-  members longer, all in the south-west corner out at sea.
+- Headless pixel compare against main (x86 port, Xvfb, llvmpipe, scene hook) on grove-noon, underwater, car-close and
+  skyline: |A-B| 0.6, 3.9 (moving water), 1.0 and 1.1 (tree sway), within main's own run-to-run noise.
+- Stress: a scratch copy of the game's folder (symlinks, never deps/game) with 60 more water quads, an IPL with 300
+  occluders, 200 cull zones and 40 timecyc boxes, carmods.dat with 33 more links and class 0's wheels twice, and a car
+  group and a ped group 30 members longer, all in the south-west corner out at sea.
+  - Main counted 1053 links in carmods.dat's 56 (its table of 30 written past), wrote the cull zones and timecyc boxes
+    past their tables, left 300 occluders out, and stopped loading with a stack overrun.
+  - Here it loaded and the scene played: 1295 occluders, 1380 cull zones, 48 timecyc boxes, 361 water quads and 1143
+    vertices, 56 links, 30 wheels in class 0, 51 cars and 35 peds in the longer groups, and no warnings.
