@@ -2979,6 +2979,12 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand) {
     return 0;
   case COMMAND_CREATE_CHAR:
     CollectParameters(5);
+    // a model outside the model table makes no ped, and gives -1 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[1])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[0],
                                                    &ScriptParams[1]);
     if (ScriptParams[0] == PEDTYPE_COP)
@@ -3099,6 +3105,12 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand) {
     return 0;
   case COMMAND_CREATE_CAR:
     CollectParameters(4);
+    // a model outside the model table makes no car, and gives -1 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     NewX = *(float *)&ScriptParams[1];
     NewY = *(float *)&ScriptParams[2];
     NewZ = *(float *)&ScriptParams[3];
@@ -3756,10 +3768,22 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table makes no object,
+    // and gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
     CBaseModelInfo *pModel = CModelInfo::GetModelInfo(ModelIndex);
     pModel->SetAlpha(255);
@@ -3947,6 +3971,12 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_CREATE_CHAR_INSIDE_CAR:
     CollectParameters(3);
+    // a model outside the model table makes no ped, and gives -1 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[2])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[1],
                                                    &ScriptParams[2]);

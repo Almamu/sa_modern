@@ -133,6 +133,9 @@ public:
   uint32 GetPanelStatus(int32 PanelID) const;
   void SetWheelStatus(int32 WheelID, uint32 Status);
   uint32 GetWheelStatus(int32 WheelID) const;
+  // Whether a wheel names one of m_Wheel's MAX_WHEELS entries (#6173): the
+  // script commands that take one ignore one that doesn't
+  static bool IsWheelIndexValid(int32 wheel);
   void SetDoorStatus(eDoors DoorID, uint32 Status);
   void SetDoorStatus(int32 iDoorIndex, uint32 Status);
   uint32 GetDoorStatus(int32 iDoorIndex) const;

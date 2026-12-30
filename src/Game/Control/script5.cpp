@@ -16,6 +16,7 @@
 // out MIN_HORIZONTAL_ACCEL first (84ad20)
 #include "../ModelInfo/ModelInfo.h"
 
+#include "../../../port/linux/platform/portlog.h" // PortLogWarn: the ports' log, written by its own thread (#5733)
 #include "../Collision/ColPoint.h"
 #include "../Event/Events.h"
 #include "../ModelInfo/VehicleModelInfo.h"
@@ -597,6 +598,15 @@ void CTheScripts::ReadObjectNamesFromScript() {
 
   NumberOfUsedObjects = ReadInt16FromScript(pCurrentProgramCounter);
   ReadInt16FromScript(pCurrentProgramCounter);
+  // Fix (#6065): PC read as many names as the header says into
+  // UsedObjectArray's 395 with no test, so a main.scm with more wrote past the
+  // array. It holds NUM_USED_OBJECTS now, and the rest are left out
+  if (NumberOfUsedObjects > NUM_USED_OBJECTS) {
+    PortLogWarn("main.scm: %d object names, more than the %d the game holds; "
+                "the rest are left out\n",
+                (int)NumberOfUsedObjects, (int)NUM_USED_OBJECTS);
+    NumberOfUsedObjects = NUM_USED_OBJECTS;
+  }
 
   for (ObjectLoop = 0; ObjectLoop < NumberOfUsedObjects; ObjectLoop++) {
     for (CharLoop = 0; CharLoop < USED_OBJECT_NAME_LENGTH; CharLoop++)
@@ -675,6 +685,16 @@ bool CTheScripts::IsMissionScriptIndexValid(int32 missionIndex) {
 // function of PC's: real name unknown, named from its use in the command
 int32 CTheScripts::GetNumCardDecksToShuffle(int32 numDecks) {
   return MIN(numDecks, NUM_CARDS_IN_STACK / NUM_CARDS_IN_DECK);
+}
+
+// PC's model commands took a negative model id as -n, UsedObjectArray's n-th
+// entry, with no test against the array's NUM_USED_OBJECTS entries, so a wrong
+// one read the memory past the array as the model's index (#6161). Those
+// commands do nothing now for an id outside the array: a test fails, a handle
+// read is -1. Not a function of PC's: real name unknown, named from its use in
+// the model commands
+bool CTheScripts::IsUsedObjectModelValid(int32 modelId) {
+  return modelId < 0 && modelId > -NUM_USED_OBJECTS;
 }
 
 // Ahead of the DrawDebug functions for the emission order's score (#4179). The

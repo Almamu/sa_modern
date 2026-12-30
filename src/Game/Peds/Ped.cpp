@@ -3271,6 +3271,14 @@ int32 CPed::GetWeaponSlot(eWeaponType weaponType) {
 }
 
 // PC has no removal of the unarmed model first, which Android's has
+// PC's GET_CHAR_WEAPON_IN_SLOT took the slot from the script with no test
+// against m_WeaponSlots' NUM_WEAPON_SLOTS entries, so a wrong one read the
+// memory past the array (or before it) as a weapon (#6173). Not a function of
+// PC's: real name unknown, named from its use in the script command
+bool CPed::IsWeaponSlotValid(int32 slot) {
+  return slot >= 0 && slot < NUM_WEAPON_SLOTS;
+}
+
 void CPed::SetCurrentWeapon(int weaponSlot) {
   if (weaponSlot == -1)
     return;

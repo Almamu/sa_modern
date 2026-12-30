@@ -355,9 +355,21 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
   case COMMAND_CREATE_PICKUP_WITH_AMMO:
     CollectParameters(6);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table makes no pickup,
+    // and gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
     NewX = *(float *)&ScriptParams[3];
     NewY = *(float *)&ScriptParams[4];
@@ -855,6 +867,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
       ModelIndex = ScriptParams[4];
       ClosestDist = Radius * 2.0f;
       pClosestObj = nullptr;
+      // a model id outside UsedObjectArray does nothing (#6173)
+      if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+        return 0;
       if (ModelIndex < 0) {
         ArrayIndex = -ModelIndex;
         ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
@@ -1649,15 +1664,24 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       ModelIndex = ScriptParams[4];
       ClosestDist = Radius * 2.0f;
       pClosestObj = nullptr;
+      NewModelIndex = ScriptParams[5];
+      // a model id outside UsedObjectArray, or a new model outside the model
+      // table, does nothing (#6173)
+      if ((ModelIndex < 0 &&
+           !CTheScripts::IsUsedObjectModelValid(ModelIndex)) ||
+          (NewModelIndex < 0 &&
+           !CTheScripts::IsUsedObjectModelValid(NewModelIndex)))
+        return 0;
       if (ModelIndex < 0) {
         ArrayIndex = -ModelIndex;
         ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
       }
-      NewModelIndex = ScriptParams[5];
       if (NewModelIndex < 0) {
         NewArrayIndex = -NewModelIndex;
         NewModelIndex = CTheScripts::UsedObjectArray[NewArrayIndex].Index;
       }
+      if (!CModelInfo::IsModelIndexValid(NewModelIndex))
+        return 0;
       CWorld::FindObjectsOfTypeInRange(ModelIndex, CVector(NewX, NewY, NewZ),
                                        Radius, true, &NumOfEntities,
                                        SCRIPT_MAX_ENTITIES_FOUND, pEntityArray,

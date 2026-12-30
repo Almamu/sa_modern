@@ -515,6 +515,9 @@ public:
   void UpdatePosition();
   void CalculateNewOrientation();
   CWeapon *GetWeapon() { return &m_WeaponSlots[m_nCurrentWeapon]; }
+  // Whether a weapon slot (0 up) names one of m_WeaponSlots' entries (#6173):
+  // the script commands that take one ignore one that doesn't
+  static bool IsWeaponSlotValid(int32 slot);
   void SetShootingAccuracy(uint8 nShotAcc) { m_nShootingAccuracy = nShotAcc; }
   // libGTASA's DWARF declares this (Ped.h:936); no libGTASA unit defines it
   CEntity *GetMagnetizeTarget();

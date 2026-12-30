@@ -670,6 +670,10 @@ public:
   bool8 CustomCarPlate_TextureCreate(class CVehicleModelInfo *pModelInfo);
   RwTexture *GetCustomPlateTexture() { return pCustomPlateTexture; }
   bool IsPassenger(const CPed *pPed) const;
+  // Whether a passenger seat names one of this vehicle's m_nMaxPassengers
+  // seats in pPassengers (#6173): the script commands that take one ignore one
+  // that doesn't
+  bool IsPassengerSeatValid(int32 seat) const;
   bool CanPedLeanOut(CPed *pPed) const;
   bool IsPassenger(int iModelIndex) const;
   bool IsDriver(const CPed *pPed) const;

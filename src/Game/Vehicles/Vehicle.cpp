@@ -2138,6 +2138,13 @@ CPed *CVehicle::SetupPassenger(int32 seat_num, Int32 CarRating,
   return pNewPassenger;
 }
 
+// PC's IS_CAR_PASSENGER_SEAT_FREE tested only the seat's upper bound, so a
+// negative seat read the memory before pPassengers as a ped (#6173). Not a
+// function of PC's: real name unknown, named from its use in the script command
+bool CVehicle::IsPassengerSeatValid(int32 seat) const {
+  return seat >= 0 && seat < m_nMaxPassengers;
+}
+
 bool CVehicle::IsPassenger(const CPed *pPed) const {
   int i;
 

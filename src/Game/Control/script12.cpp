@@ -141,6 +141,11 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
   int32 free_index;
   int32 loop;
 
+  // a model outside the model table isn't listed (#6173): PC kept it, and
+  // saved it
+  if (!CModelInfo::IsModelIndexValid(modelId))
+    return;
+
   // free_index is set after loop, where Android initialises it at its
   // declaration: cl keeps these two stores in source order (Android's order, or
   // `free_index = -1;` before the for, stores it first), and the original
@@ -163,6 +168,9 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
 Bool8 CTheScripts::ScriptAttachAnimGroupToCharModel(Int32 PedModelIndex,
                                                     Char *pAnimGroupName) {
   CBaseModelInfo *pModelInfo;
+  // a model outside the model table attaches nothing (#6173)
+  if (!CModelInfo::IsModelIndexValid(PedModelIndex))
+    return FALSE;
   pModelInfo = CModelInfo::GetModelInfo(PedModelIndex);
   int32 index1 = pModelInfo->GetAnimFileIndex();
   int32 index2 = CAnimManager::GetAnimationBlockIndex(pAnimGroupName);

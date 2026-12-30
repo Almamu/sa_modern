@@ -250,6 +250,17 @@ Bool8 CModelInfo::IsBoatModel(int32 index) {
   return false;
 }
 
+// PC's script commands took a model id from the script with no test against
+// the NUM_MODEL_INFOS models, so a wrong one read the memory past
+// ms_modelInfoPtrs (or before it) as a model info, or past the streaming's
+// table as a model's streaming info (#6173). Those commands do nothing now for
+// an id outside the table: a test fails, a value read is 0, a handle -1. Not a
+// function of PC's: real name unknown, named from its use in the script
+// commands
+bool CModelInfo::IsModelIndexValid(int32 index) {
+  return index >= 0 && index < NUM_MODEL_INFOS;
+}
+
 Bool8 CModelInfo::IsCarModel(int32 index) {
   CVehicleModelInfo *pVehicleInfo;
   CBaseModelInfo *pBaseInfo = GetModelInfo(index);
