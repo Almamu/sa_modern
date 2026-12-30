@@ -79,8 +79,8 @@ private:
 
 class IKChainManager_c {
   IKChain_c m_ikChains[NUM_IK_CHAINS];
-  List_c m_ikChainList;
-  List_c m_ikChainPool;
+  TList_c<IKChain_c> m_ikChainList;
+  TList_c<IKChain_c> m_ikChainPool;
 
 public:
   IKChainManager_c();
