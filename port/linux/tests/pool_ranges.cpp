@@ -41,7 +41,8 @@ struct PcPool {
         wrap = true;
       }
     } while (!(flags[freeIndex] & POOL_FLAG_IS_FREE));
-    flags[freeIndex] = (uint8)((flags[freeIndex] + 1) & POOL_FLAG_REFERENCE_MASK);
+    flags[freeIndex] =
+        (uint8)((flags[freeIndex] + 1) & POOL_FLAG_REFERENCE_MASK);
     return freeIndex;
   }
   void Delete(int32 index) {
@@ -120,10 +121,12 @@ static void CheckRanges() {
     made++;
   }
   CHECK(made == 140 - 2);
+  CHECK(!pool.HasFreeSlotInSavedRange());
   CHECK(pool.New() == nullptr);
 
   // a freed saved slot is NewInSavedRange's again
   pool.Delete(pScript);
+  CHECK(pool.HasFreeSlotInSavedRange());
   CHECK(IndexOf(pool, pool.NewInSavedRange()) == 0);
 
   // New at an index (a save's slot) takes that slot, and both go on

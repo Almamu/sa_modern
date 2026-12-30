@@ -597,7 +597,7 @@ void CVehicle::Shutdown() {
 void *CVehicle::operator new(size_t nSize) {
   CVehiclePool &pool = CPools::GetVehiclePool();
   CVehicle *pVehicle = nullptr;
-  if (CPools::IsMakingForScripts())
+  if (CPools::IsMakingSaved())
     pVehicle = pool.NewInSavedRange();
   return pVehicle ? pVehicle : pool.New();
 }

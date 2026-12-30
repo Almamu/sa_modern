@@ -58,6 +58,8 @@ public:
   int32 GetSize() { return m_nSize; }
   int32 GetFreeIndex();
   int32 GetNoOfUsedSpaces();
+  // #6062: whether a slot below the saved size is free
+  bool HasFreeSlotInSavedRange();
   // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
   int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
   void Init(int32 nSize, ReturnType *pPool, uint8 *pFlags);
@@ -148,6 +150,15 @@ inline int32 CPool<T, S>::GetNoOfUsedSpaces() {
       nNoOfUsedSpaces++;
   }
   return nNoOfUsedSpaces;
+}
+
+template <typename T, typename S>
+inline bool CPool<T, S>::HasFreeSlotInSavedRange() {
+  for (int32 i = 0; i < m_nSavedSize; i++) {
+    if (GetIsFree(i))
+      return true;
+  }
+  return false;
 }
 
 template <typename T, typename S>

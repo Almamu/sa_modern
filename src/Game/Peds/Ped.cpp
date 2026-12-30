@@ -516,7 +516,7 @@ CPed::~CPed() {
 void *CPed::operator new(size_t nSize) {
   CPedPool &pool = CPools::GetPedPool();
   CPed *pPed = nullptr;
-  if (CPools::IsMakingForScripts())
+  if (CPools::IsMakingSaved())
     pPed = pool.NewInSavedRange();
   return pPed ? pPed : pool.New();
 }

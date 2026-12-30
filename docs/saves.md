@@ -167,28 +167,39 @@ growth: missions appended and code appended at the main section's end, nothing e
 
 The ped, vehicle and object pools are bigger than PC's (140, 110 and 350): 255, 255 and 1000 by default, sa.ini's
 `PoolPeds`, `PoolVehicles` and `PoolObjects` ([settings.md](settings.md#game)), chosen once at the start and never
-moved. A save names their entities by handle (the slot above a byte of reuse count, `CPool::GetIndex`): POOLS holds
-the player's and the mission objects', each made again at its slot as the game loads, and the scripts' variables
-(SCRIPTS: the globals and each running script's locals) hold any handle a script was given. PC's exe and the builds
-before #6062 can only read slots below PC's sizes: a mission object past PC's pool fails an older build's load (the
-#4427 bounds check), and PC writes past its pool.
+moved. A save names their entities by handle (the slot above a byte of reuse count, `CPool::GetIndex`) in four blocks:
 
-So **what a save can name takes PC's slots** (`CPool::NewInSavedRange`, Pool.h):
+- POOLS: the player's and the mission objects', each made again at its slot as the game loads;
+- SCRIPTS: any handle a script was given, in the globals and each running script's locals, and the invisible
+  entities' slots (`SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE`);
+- CARGENERATORS: each generator's last car (`CCarGenerator::LatestCarID`, an `Int16`);
+- RADAR: the entity of each blip on a ped, a vehicle or an object.
+
+PC's exe and the builds before #6062 can only read slots below PC's sizes: a mission object past PC's pool fails an
+older build's load (the #4427 bounds check) and PC writes past its pool, and PC reads the other handles' slots past
+its pools.
+
+So **what a save names takes PC's slots** (`CPool::NewInSavedRange`, Pool.h):
 
 - Each of the three pools keeps PC's size as its saved range (`CPool::SetSavedSize`, the `_SAVED` sizes of Pools.h).
-- While the scripts run (`CTheScripts::Process` sets `CPools::IsMakingForScripts`), every ped, vehicle and object made
-  takes a slot of the saved range: the player (`CREATE_PLAYER`), the missions' peds, cars and objects. Everything else (the traffic, the population, the map's objects made from their dummies, the projectiles)
-  takes the slots above first (`CPool::New`), and only those in the range once the slots above are all taken. So the
-  saved range is, for the scripts, PC's whole pool, and fuller only than PC's would be with more than PC's pool of
-  the rest.
+- What a save names by handle is made with `CPools::IsMakingSaved` set: everything the scripts make
+  (`CTheScripts::Process`: the player, `CREATE_PLAYER`; the missions' peds, cars and objects) and the car generators'
+  cars (`CCarGenerator::DoInternalProcessing`). It takes a slot of the saved range. Everything else (the traffic, the
+  population, the map's objects made from their dummies, the projectiles) takes the slots above first (`CPool::New`),
+  and only those in the range once the slots above are all taken. So the saved range is, for what a save names,
+  PC's whole pool, and fuller only than PC's would be with more than PC's pool of the rest.
 - An object a script makes takes nothing but a saved slot: with none free it's PC's full pool (`CObject::Create`
-  frees the temporary objects among them, `TryToFreeUpTempObjects`, then fails as PC does). A ped or a vehicle a
-  script makes takes a slot above when the range is full, as peds (but the player) and vehicles aren't saved.
+  frees the temporary objects among them, `TryToFreeUpTempObjects`, then fails as PC does). A car generator waits
+  while the saved slots are all taken, as it waited for a full pool (a slot past 127 wouldn't fit `LatestCarID`
+  either). A ped or a vehicle a script makes takes a slot above when the range is full, as peds (but the player)
+  and vehicles aren't saved.
 - The mission objects are the only objects saved (`CREATE_OBJECT` and `CREATE_OBJECT_NO_OFFSET` outside streamed
   scripts and brains), so every handle in POOLS is below PC's size, and loads in PC's exe and in every build.
-- SCRIPTS' invisible entities (`SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE`) name a map object by its slot: one above
-  PC's pool is written as none. No build makes such an object again at its slot as a game loads (only the mission
-  objects are), so the setting didn't survive a load before either.
+- An invisible entity or a blip whose entity is above PC's pool (a map object a script found, a recruit, a gang
+  war's ped, a projectile: the population's, never one a script made) is written as none (the invisible entity) or
+  as a cleared blip, as `CRadar::ClearActualBlip` leaves it. No build makes such an entity again at its slot as a game
+  loads (peds and vehicles aren't saved, and only the mission objects are), so neither showed anything after a load
+  before either.
 - What isn't covered: a handle of a ped or a car the scripts were given but didn't make (the player's car, a random
   ped), left in a variable when the game is saved. Peds and vehicles aren't saved, so after a load such a handle is
   stale in every build, as on PC; above PC's size, PC's exe reads its slot's flags past its pool (a byte that's

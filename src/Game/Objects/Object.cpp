@@ -125,7 +125,7 @@ CObject::CObject(CDummyObject *pDummy) {
 // the scripts' variables their handles: with those taken it's NULL, PC's full
 // pool (CObject::Create then frees temporary objects among them)
 void *CObject::operator new(size_t nSize) {
-  if (CPools::IsMakingForScripts())
+  if (CPools::IsMakingSaved())
     return CPools::GetObjectPool().NewInSavedRange();
   return CPools::GetObjectPool().New();
 }
@@ -1408,8 +1408,8 @@ void CObject::TryToFreeUpTempObjects(int32 num) {
   CObjectPool &pObjPool = CPools::GetObjectPool();
 
   for (int32 pass = 0; pass < 2 && num > 0; pass++) {
-    int32 i = CPools::IsMakingForScripts() ? pObjPool.GetSavedSize()
-                                           : pObjPool.GetSize();
+    int32 i =
+        CPools::IsMakingSaved() ? pObjPool.GetSavedSize() : pObjPool.GetSize();
 
     while (i && num > 0) {
       i--;

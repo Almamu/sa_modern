@@ -181,9 +181,12 @@ public:
   static CTaskAllocatorPool *ms_pTaskAllocatorPool;
   static CPedIntelligencePool *ms_pPedIntelligencePool;
   static CPedAttractorPool *ms_pPedAttractorPool;
-  // #6062: true while the scripts run (CTheScripts::Process): the peds,
-  // vehicles and objects made then take the slots a save can name first
-  static bool ms_bMakingForScripts;
+  // #6062: true while what's made is named by its handle in a save: the
+  // scripts' peds, vehicles and objects (CTheScripts::Process) and the car
+  // generators' cars (CCarGenerator::DoInternalProcessing, CARGENERATORS'
+  // LatestCarID). They take the slots a save can name first (CPool::
+  // NewInSavedRange)
+  static bool ms_bMakingSaved;
   // PC saves only the ped and object pools here, and stops if the peds fail.
   // Inline: the original has their copies among
   // GenericGameStorage_overlap.cpp's (5d0880, 5d0890), its one caller's (#3751)
@@ -239,8 +242,8 @@ public:
   static CPedAttractorPool &GetPedAttractorPool() {
     return *ms_pPedAttractorPool;
   }
-  static bool IsMakingForScripts() { return ms_bMakingForScripts; }
-  static void SetMakingForScripts(bool b) { ms_bMakingForScripts = b; }
+  static bool IsMakingSaved() { return ms_bMakingSaved; }
+  static void SetMakingSaved(bool b) { ms_bMakingSaved = b; }
   static int32 GetPedRef(CPed *pPed);
   static CPed *GetPed(int32 nRef);
   static int32 GetVehicleRef(CVehicle *pVehicle);

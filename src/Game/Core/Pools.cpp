@@ -43,7 +43,7 @@ CNodeRoutePool *CPools::ms_pNodeRoutePool = nullptr;
 CTaskAllocatorPool *CPools::ms_pTaskAllocatorPool = nullptr;
 CPedIntelligencePool *CPools::ms_pPedIntelligencePool = nullptr;
 CPedAttractorPool *CPools::ms_pPedAttractorPool = nullptr;
-bool CPools::ms_bMakingForScripts = false;
+bool CPools::ms_bMakingSaved = false;
 
 // #6062: a pool's size from sa.ini's [Game] key (its range checked there:
 // UserSettings.cpp's NamedKeys), byDefault without one
