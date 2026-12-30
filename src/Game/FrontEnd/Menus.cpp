@@ -822,8 +822,10 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      }},
     // 55: Display's View Distance page (FED_DDP; #5824's Draw Distance page,
     // Graphics' until #6026): PC's Draw Distance slider (first: it's drawn at
-    // SLIDER_Y), Draw Into Fog (#5783), Grass Distance, Car Spawn Distance and
-    // Pedestrian Spawn Distance (#5824). No Restore Defaults, as Graphics
+    // SLIDER_Y), Draw Into Fog (#5783), Grass Distance, Car Spawn Distance,
+    // Pedestrian Spawn Distance (#5824) and Streaming Memory (#6066: how much
+    // of the world stays loaded). No Restore Defaults, as Graphics. Back 30
+    // lower for the sixth row
     {"FED_DDP",
      SCR_DISPLAY,
      2, // Display's third row (#6026; Graphics' first before)
@@ -838,7 +840,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_PED_SPAWN_DISTANCE, "FED_PSD", TI_OPTION,
           SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 300,
+         {MENUOPT_STREAMING_MEMORY, "FED_SMM", TI_OPTION,
+          SCR_DISPLAY_DRAW_DISTANCE, 0, 0, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 330,
           MENU_ALIGN_CENTRE},
      }},
     // 56: Display's Visual Style page (FED_STY; #6026, the user's layout,

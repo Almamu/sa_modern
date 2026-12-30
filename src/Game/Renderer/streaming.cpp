@@ -2031,13 +2031,15 @@ void CStreaming::SetMemoryBudget(Int64 budget, const char *pWhy) {
               (int)desiredNumVehiclesLoaded);
 }
 
-void CStreaming::ChooseMemoryBudget() {
+// sa.ini's StreamingMemory into gMemoryChoice, once: at Init2, or before it
+// for the menu's row (the main menu comes before the first load)
+static bool gMemoryChoiceRead;
+
+static void ReadMemoryChoice() {
   char value[16];
   bool valid = true;
   bool wide = IsWideBuild();
-  // ReadIniFile, which runs first, put stream.ini's memory line here
-  Int64 streamIni = ms_memoryAvailable;
-
+  gMemoryChoiceRead = true;
   gMemoryChoice = 0;
   if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
     gMemoryChoice = StreamingBudgetParseChoice(value, wide, &valid);
@@ -2048,6 +2050,15 @@ void CStreaming::ChooseMemoryBudget() {
                   wide ? STREAMING_BUDGET_FIXED_MOST_64
                        : STREAMING_BUDGET_FIXED_MOST_32);
   }
+}
+
+void CStreaming::ChooseMemoryBudget() {
+  bool wide = IsWideBuild();
+  // ReadIniFile, which runs first, put stream.ini's memory line here
+  Int64 streamIni = ms_memoryAvailable;
+
+  if (!gMemoryChoiceRead)
+    ReadMemoryChoice();
   gBudgetTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
 
   Int64 budget;
@@ -2132,6 +2143,49 @@ void CStreaming::GetStats(CStreamingStats *pStats) {
   pStats->thrashTotal = gBudgetThrashTotal;
   pStats->waitsTotal = gStreamWaits;
   pStats->waitNsTotal = gStreamWaitNs;
+}
+
+int32 CStreaming::GetMemoryChoice() {
+  if (!gMemoryChoiceRead)
+    ReadMemoryChoice();
+  return gMemoryChoice;
+}
+
+void CStreaming::SetMemoryChoice(int32 megabytes) {
+  char value[16];
+  bool wide = IsWideBuild();
+  int32 most =
+      wide ? STREAMING_BUDGET_FIXED_MOST_64 : STREAMING_BUDGET_FIXED_MOST_32;
+  if (megabytes != 0 && megabytes < STREAMING_BUDGET_FIXED_LEAST)
+    megabytes = STREAMING_BUDGET_FIXED_LEAST;
+  if (megabytes > most)
+    megabytes = most;
+  gMemoryChoice = megabytes;
+  gMemoryChoiceRead = true;
+  if (megabytes == 0)
+    strcpy(value, "auto");
+  else
+    sprintf(value, "%d", (int)megabytes);
+  UserSettingsSetNamed("StreamingMemory", value);
+  // in the main menu before the first load: Init2 sizes the budget from it
+  if (!ms_bIsInitialised)
+    return;
+
+  if (megabytes != 0) {
+    SetMemoryBudget((Int64)megabytes * STREAMING_BUDGET_MB,
+                    "chosen in the menu");
+    return;
+  }
+  // Auto from where it would start, never under what's loaded (it adapts from
+  // there)
+  CSystemMemory memory;
+  StreamingBudgetQueryMemory(&memory);
+  Int64 data = StreamingDataSize();
+  Int64 budget = StreamingBudgetStart(memory, data, wide);
+  Int64 fits = StreamingBudgetMost(memory, ms_memoryUsed, data, wide);
+  if (budget < ms_memoryUsed)
+    budget = ms_memoryUsed < fits ? ms_memoryUsed : fits;
+  SetMemoryBudget(budget, "auto, chosen in the menu");
 }
 
 // The vehicle limit (#5778, #6066): sa.ini's [Game] StreamingVehicleModels,

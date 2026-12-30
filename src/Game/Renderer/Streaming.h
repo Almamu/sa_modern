@@ -380,6 +380,11 @@ public:
   static void SetMemoryBudget(Int64 budget, const char *pWhy);
   static void UpdateMemoryBudget();
   static void GetStats(CStreamingStats *pStats);
+  // Display > View Distance's Streaming Memory row (#6066): sa.ini's
+  // StreamingMemory, 0 for Auto, else the megabytes; set, it's kept in sa.ini
+  // and used at once (more at once, less stepped down to)
+  static int32 GetMemoryChoice();
+  static void SetMemoryChoice(int32 megabytes);
   // sa_modern's (#5778, #6066): the vehicle limit from sa.ini's
   // StreamingVehicleModels or the budget, for Init2, and whether a vehicle
   // model was asked for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS

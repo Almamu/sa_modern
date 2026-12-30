@@ -1329,6 +1329,25 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = PrintString;
         break;
       }
+      case MENUOPT_STREAMING_MEMORY: { // #6066: Auto, or the megabytes chosen
+                                       // (in gigabytes from 1 GB)
+        const int32 Megabytes = CStreaming::GetMemoryChoice();
+        if (Megabytes == 0)
+          pExtraString = TheText.Get((char *)"FED_SMA");
+        else {
+          const bool InGigabytes = Megabytes >= 1024 && Megabytes % 1024 == 0;
+          char Number[16];
+          sprintf(Number, "%d ",
+                  (int)(InGigabytes ? Megabytes / 1024 : Megabytes));
+          AsciiToGxtChar(Number, PrintString);
+          // the unit's own text: French has Mo and Go
+          strncat(PrintString,
+                  TheText.Get((char *)(InGigabytes ? "FED_SMN" : "FED_SMB")),
+                  sizeof(PrintString) - strlen(PrintString) - 1);
+          pExtraString = PrintString;
+        }
+        break;
+      }
       case MENUOPT_GRASS_DISTANCE: // Grass Distance (#5824): Off (PC's) or in
                                    // percent
       {
