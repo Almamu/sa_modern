@@ -35,19 +35,22 @@ void CDirectory::AddItem(const CDirectory::DirectoryInfo &dirInfo) {
   // entries copied over), where PC's said "Too many objects without modelinfo
   // structures" and left the entry out: the extra objects', cutscene's and
   // player.img's directories are sized by their archives
-  if (m_number >= m_size)
+  // the count starts at 0 (the constructors, Init and Empty set it); a count
+  // gone wrong starts the directory again rather than writing ahead of it
+  if (m_number < 0)
+    m_number = 0;
+  if (m_number >= m_size || m_pDirInfo == nullptr)
     Grow();
-  // m_number starts at 0 (the constructors, Init and Empty set it) and only
-  // goes up, so it's never negative; Grow has made room for it
-  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   m_pDirInfo[m_number++] = dirInfo;
 }
 
 // New (#6064): AddItem's room, the buffer twice as big and the directory's own
 void CDirectory::Grow() {
   int32 newSize = m_size > 0 ? m_size * 2 : 64;
+  while (newSize <= m_number) // room for the entry AddItem adds
+    newSize *= 2;
   DirectoryInfo *pNew = new DirectoryInfo[newSize];
-  if (m_number > 0)
+  if (m_number > 0 && m_pDirInfo)
     memcpy(pNew, m_pDirInfo, m_number * sizeof(DirectoryInfo));
   if (m_pDirInfo && m_bOwnBuffer)
     delete[] m_pDirInfo;
