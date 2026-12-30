@@ -893,6 +893,10 @@ public:
   // sprite commands drop what doesn't fit
   static intro_text_line *GetIntroTextLineThisFrame();
   static intro_script_rectangle *GetIntroRectangleThisFrame();
+  // Whether a sprite command's index (its first parameter less one) names one
+  // of ScriptSprites' entries (#6147): LOAD_SPRITE, DRAW_SPRITE and
+  // DRAW_SPRITE_WITH_ROTATION ignore one that doesn't
+  static bool IsScriptSpriteIndexValid(Int32 spriteIndex);
   static void Init();
   static void Shutdown() { RemoveScriptTextureDictionary(); }
   static void WipeLocalVariableMemoryForMissionScript();

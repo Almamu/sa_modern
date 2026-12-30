@@ -1349,6 +1349,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_DRAW_SPRITE:
     CollectParameters(9);
+    // a sprite index outside ScriptSprites isn't drawn (#6147)
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     CentreX = *(float *)&ScriptParams[1];
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
@@ -1406,6 +1409,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       if (FileName[CharLoop] >= 'A' && FileName[CharLoop] <= 'Z')
         FileName[CharLoop] += 'a' - 'A';
     }
+    // a sprite index outside ScriptSprites loads nothing (#6147); the label
+    // is read first, so the script goes on at the right place
+    if (!CTheScripts::IsScriptSpriteIndexValid(ScriptParams[0] - 1))
+      return 0;
     txdIndex = CTxdStore::FindTxdSlot("script");
     CTxdStore::PushCurrentTxd();
     CTxdStore::SetCurrentTxd(txdIndex);

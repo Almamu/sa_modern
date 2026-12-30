@@ -172,7 +172,16 @@ void CTheScripts::ReinitialiseSwitchStatementData() {
   NumberOfEntriesInSwitchTable = 0;
 }
 
+// PC wrote each case at NumberOfEntriesInSwitchTable with no test against the
+// table's 75 entries, so a switch with more cases wrote past it, over
+// m_nMenuIndex and ScriptParams (#6147). The cases past a full table are
+// dropped: the compiler writes them in order of their values and the table is
+// searched by halves, so the 75 kept stay in order, and a value whose case was
+// dropped goes to the switch's default. No switch of PC's scripts has more
+// than 67 cases
 void CTheScripts::AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress) {
+  if (NumberOfEntriesInSwitchTable >= NUM_SWITCH_JUMP_TABLE_ENTRIES)
+    return;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Value = NewValue;
   SwitchJumpTable[NumberOfEntriesInSwitchTable].Address = NewAddress;
   NumberOfEntriesInSwitchTable++;
@@ -187,6 +196,15 @@ void CTheScripts::UseSwitchJumpTable(Int32 *pJumpAddress) {
   UInt8 Lowest, Highest, CurrentCheckIndex;
 
   *pJumpAddress = 0;
+
+  // a switch with no cases goes to its default (#6147): PC searched the table
+  // from entry 0 to entry 255 (NumberOfEntriesInSwitchTable - 1 as a UInt8),
+  // past the table's end
+  if (NumberOfEntriesInSwitchTable == 0) {
+    *pJumpAddress = SwitchDefaultAddress;
+    ReinitialiseSwitchStatementData();
+    return;
+  }
 
   Lowest = 0;
   Highest = NumberOfEntriesInSwitchTable - 1;
