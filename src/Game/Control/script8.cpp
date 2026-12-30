@@ -1387,10 +1387,11 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(5);
     tempRGBA = CRGBA(ScriptParams[1], ScriptParams[2], ScriptParams[3],
                      ScriptParams[4]);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextDropShadowColour = tempRGBA;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextDropShadow = ScriptParams[0];
+    // nothing to set past this frame's full list (#6141)
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextDropShadowColour = tempRGBA;
+      pLine->ScriptTextDropShadow = ScriptParams[0];
+    }
     return 0;
   case COMMAND_IS_PLAYBACK_GOING_ON_FOR_CAR:
     CollectParameters(1);
