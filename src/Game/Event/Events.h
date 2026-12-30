@@ -5,6 +5,7 @@
 #include "../Core/Timer.h"
 #include "../Core/dma.h"
 #include <stddef.h>
+#include <type_traits>
 // ahead of Vehicle.h and Wanted.h, as the audio headers aren't precompiled
 // (precompiled.h): carai.cpp then parses Placeable.h before Vehicle.h's
 // AEVehicleAudioEntity.h brings in the audio headers' bodies, so
@@ -146,6 +147,19 @@ public:
     return false;
   } // vtable 15
 };
+
+// The event as the class its type says it is (#6074), for the cast after a test
+// of GetEventType (or where the caller knows which event it holds): T is an
+// event class. real name unknown: named for what it returns, as AsTask (was a
+// (CEvent... *) cast at each use)
+template <class T> T *AsEvent(CEvent *pEvent) {
+  static_assert(std::is_base_of_v<CEvent, T>, "AsEvent returns an event");
+  return static_cast<T *>(pEvent);
+}
+template <class T> const T *AsEvent(const CEvent *pEvent) {
+  static_assert(std::is_base_of_v<CEvent, T>, "AsEvent returns an event");
+  return static_cast<const T *>(pEvent);
+}
 
 class CInformFriendsEvent {
   friend class CInformFriendsEventQueue;
@@ -722,7 +736,7 @@ public:
   ePedPieceTypes GetHitZone() const { return m_eHitZone; }
   void SetHitZone(ePedPieceTypes eHitZone) { m_eHitZone = eHitZone; }
   uint8 GetPedHitDir() const { return m_iPedHitDir; }
-  bool GetFallDown() { return m_bFallDown; }
+  bool GetFallDown() const { return m_bFallDown; }
   void SetIsStealthMode(const bool b) { m_bStealthMode = b; }
   bool GetIsStealthMode() const { return m_bStealthMode; }
   AssocGroupId GetAnimGroup() { return m_nAnimGroup; }

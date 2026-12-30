@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Animation/AnimManagerData.h"
 #include "../Collision/ColModel.h"
 #include "../Peds/PedType.h"
@@ -115,3 +117,13 @@ public:
   Int16 GetNextVoice() { return m_NextVoice; }
   void IncrementVoice();
 };
+
+// The model info as the ped's its type says it is (#6074), for the cast of a
+// ped model's info (CModelInfo::GetModelInfo of a ped's model index, or
+// after a test of GetModelType() == MI_TYPE_PED): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns, as the
+// As...Ptr virtuals (was a (CPedModelInfo *) cast at each use)
+inline CPedModelInfo *AsPedModelInfo(CBaseModelInfo *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetModelType() == MI_TYPE_PED);
+  return static_cast<CPedModelInfo *>(p);
+}

@@ -29,18 +29,18 @@ void *CTaskAllocator::operator new(size_t nSize) {
 }
 
 void CTaskAllocator::operator delete(void *pVoid) {
-  CPools::GetTaskAllocatorPool().Delete((CTaskAllocator *)pVoid);
+  CPools::GetTaskAllocatorPool().Delete(static_cast<CTaskAllocator *>(pVoid));
 }
 
 CTaskAllocatorKillOnFoot::CTaskAllocatorKillOnFoot(CPed *pAttacked, int groupID)
     : m_pTarget(pAttacked), m_GroupTargetID(groupID) {
   if (m_pTarget) {
-    REGREF(m_pTarget, (CEntity **)&m_pTarget);
+    REGREF(m_pTarget, &m_pTarget);
   }
 }
 
 CTaskAllocatorKillOnFoot::~CTaskAllocatorKillOnFoot() {
-  TIDYREF(m_pTarget, (CEntity **)&m_pTarget);
+  TIDYREF(m_pTarget, &m_pTarget);
 }
 
 bool TaskIsFighting(Int32 TaskType) {
@@ -151,16 +151,16 @@ CTaskAllocatorAttack::CTaskAllocatorAttack(CPed *pAttacked, int groupID,
     : m_pTarget(pAttacked), m_GroupTargetID(groupID),
       m_pOriginator(pOriginator) {
   if (m_pTarget) {
-    REGREF(m_pTarget, (CEntity **)&m_pTarget);
+    REGREF(m_pTarget, &m_pTarget);
   }
   if (m_pOriginator) {
-    REGREF(m_pOriginator, (CEntity **)&m_pOriginator);
+    REGREF(m_pOriginator, &m_pOriginator);
   }
 }
 
 CTaskAllocatorAttack::~CTaskAllocatorAttack() {
-  TIDYREF(m_pTarget, (CEntity **)&m_pTarget);
-  TIDYREF(m_pOriginator, (CEntity **)&m_pOriginator);
+  TIDYREF(m_pTarget, &m_pTarget);
+  TIDYREF(m_pOriginator, &m_pOriginator);
 }
 
 Bool CTaskAllocatorAttack::TargetIsArmed() {
@@ -279,12 +279,12 @@ void CTaskAllocatorPlayerCommandRetreat::AllocateTasks(
 CTaskAllocatorKillThreatsBasic::CTaskAllocatorKillThreatsBasic(CPed *pThreatPed)
     : m_pThreatPed(pThreatPed) {
   if (m_pThreatPed) {
-    REGREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
+    REGREF(m_pThreatPed, &m_pThreatPed);
   }
 }
 
 CTaskAllocatorKillThreatsBasic::~CTaskAllocatorKillThreatsBasic() {
-  TIDYREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
+  TIDYREF(m_pThreatPed, &m_pThreatPed);
 }
 
 CTaskAllocator *CTaskAllocatorKillThreatsBasic::ProcessGroup(
@@ -525,12 +525,12 @@ CTaskAllocatorKillThreatsDriveby::CTaskAllocatorKillThreatsDriveby(
     CPed *pThreatPed)
     : m_pThreatPed(pThreatPed) {
   if (m_pThreatPed) {
-    REGREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
+    REGREF(m_pThreatPed, &m_pThreatPed);
   }
 }
 
 CTaskAllocatorKillThreatsDriveby::~CTaskAllocatorKillThreatsDriveby() {
-  TIDYREF(m_pThreatPed, (CEntity **)&m_pThreatPed);
+  TIDYREF(m_pThreatPed, &m_pThreatPed);
 }
 
 CTaskAllocator *CTaskAllocatorKillThreatsDriveby::ProcessGroup(
@@ -565,7 +565,7 @@ void CTaskAllocatorKillThreatsDriveby::AllocateTasks(
   CTask *pTask = m_pThreatPed->GetPedIntelligence()->FindTaskPrimaryByType(
       CTaskTypes::TASK_COMPLEX_BE_IN_GROUP);
   if (pTask) {
-    CTaskComplexBeInGroup *pTaskGroup = (CTaskComplexBeInGroup *)pTask;
+    CTaskComplexBeInGroup *pTaskGroup = AsTask<CTaskComplexBeInGroup>(pTask);
     const int iGroupID = pTaskGroup->GetGroupID();
     CPedGroup *pOtherGroup = &CPedGroups::ms_groups[iGroupID];
     if (pOtherGroup == pGroup) {

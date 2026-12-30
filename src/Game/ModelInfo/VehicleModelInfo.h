@@ -2,6 +2,8 @@
 // m_aDirtMaterials on.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include <rpworld.h>
 #include <rwcore.h>
 #include <string.h>
@@ -542,3 +544,13 @@ public:
   static RpMaterial *SetEnvMapCoeffCB(RpMaterial *pMaterial, void *pData);
   static RwTexture *FindTextureCB(const char *pTexname);
 };
+
+// The model info as the vehicle's its type says it is (#6074), for the cast of
+// a vehicle model's info (CModelInfo::GetModelInfo of a vehicle's model index,
+// or after a test of GetModelType() == MI_TYPE_VEHICLE): a debug build tests it
+// again (Core/TypeCheck.h). real name unknown: named for what it returns, as
+// the As...Ptr virtuals (was a (CVehicleModelInfo *) cast at each use)
+inline CVehicleModelInfo *AsVehicleModelInfo(CBaseModelInfo *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetModelType() == MI_TYPE_VEHICLE);
+  return static_cast<CVehicleModelInfo *>(p);
+}
