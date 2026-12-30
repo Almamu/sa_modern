@@ -89,8 +89,8 @@ bool Trace() {
   return trace != 0;
 }
 
-// FFmpeg's reads and seeks on a CAEDataStream, as wmvcore reads the IStream
-// it's given
+// FFmpeg's reads and seeks on a CAEDataStream, as wmvcore read PC's IStream
+// form of it
 int StreamRead(void *opaque, uint8_t *buffer, int size) {
   CAEDataStream *stream = (CAEDataStream *)opaque;
   size_t read = stream->FillBuffer(buffer, size);
@@ -102,19 +102,19 @@ int64_t StreamSeek(void *opaque, int64_t offset, int whence) {
   long position = stream->GetCurrentPosition();
   switch (whence & ~AVSEEK_FORCE) {
   case AVSEEK_SIZE: {
-    // the stream's FILE_END seek is from its end backwards
+    // the stream's PS_FILE_END seek is from its end backwards
     // (CAEDataStream::Seek): 0 gives the size
-    long size = stream->Seek(0, FILE_END);
-    stream->Seek(position, FILE_BEGIN);
+    long size = stream->Seek(0, PS_FILE_END);
+    stream->Seek(position, PS_FILE_BEGIN);
     return size;
   }
   case SEEK_SET:
-    return stream->Seek((long)offset, FILE_BEGIN);
+    return stream->Seek((long)offset, PS_FILE_BEGIN);
   case SEEK_CUR:
-    return stream->Seek(position + (long)offset, FILE_BEGIN);
+    return stream->Seek(position + (long)offset, PS_FILE_BEGIN);
   case SEEK_END: {
-    long size = stream->Seek(0, FILE_END);
-    return stream->Seek(size + (long)offset, FILE_BEGIN);
+    long size = stream->Seek(0, PS_FILE_END);
+    return stream->Seek(size + (long)offset, PS_FILE_BEGIN);
   }
   }
   return -1;

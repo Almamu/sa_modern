@@ -130,11 +130,11 @@ static const char *UserFilesFolder() {
 
 // a new[] copy of the full path of pName in the user's folder
 static char *UserFilePath(const char *pName) {
-  char *pPath = new char[lstrlenA(UserFilesFolder()) + lstrlenA(pName) + 2];
+  char *pPath = new char[strlen(UserFilesFolder()) + strlen(pName) + 2];
 
-  lstrcpyA(pPath, UserFilesFolder());
-  lstrcatA(pPath, "\\");
-  lstrcatA(pPath, pName);
+  strcpy(pPath, UserFilesFolder());
+  strcat(pPath, "\\");
+  strcat(pPath, pName);
   return pPath;
 }
 
@@ -164,16 +164,13 @@ static bool ReplaceScanFiles(bool whole) {
   bool bReplaced = false;
 
   if (whole) {
-    DeleteFileA(pTracks);
-    bReplaced =
-        MoveFileExA(pFilesTemp, pFiles,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) &&
-        MoveFileExA(pTracksTemp, pTracks,
-                    MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    psFileDelete(pTracks);
+    bReplaced = psFileReplace(pFilesTemp, pFiles) &&
+                psFileReplace(pTracksTemp, pTracks);
   }
   if (!bReplaced) {
-    DeleteFileA(pFilesTemp);
-    DeleteFileA(pTracksTemp);
+    psFileDelete(pFilesTemp);
+    psFileDelete(pTracksTemp);
   }
   delete[] pFiles;
   delete[] pFilesTemp;
@@ -406,8 +403,8 @@ void CAEUserRadioTrackManager::CancelScan() {
   // (fix) nothing deleted when the user's folder isn't there: PC deleted the
   // current folder's, the game's (CFileMgr::SetDirMyDocuments)
   if (CFileMgr::SetDirMyDocuments()) {
-    DeleteFileA("sa-ufiles.dat");
-    DeleteFileA("sa-utrax.dat");
+    psFileDelete("sa-ufiles.dat");
+    psFileDelete("sa-utrax.dat");
   }
   CFileMgr::SetDir("");
   m_nScanState = USER_TRACKS_SCAN_IDLE;
@@ -492,54 +489,52 @@ CAEStreamingDecoder *CAEUserRadioTrackManager::CreateDecoder(Int32 TrackID) {
 Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
     char *pPath, std::vector<tUserTrackInfo *> *pTracks, s_native file,
     Int32 *pOffset, Int32 depth) {
-  WIN32_FIND_DATAA FindData;
+  PsFileFound FindData;
 
   if (depth >= USER_TRACKS_MAX_FOLDER_DEPTH)
     return 0;
 
-  char *pSearch = new char[lstrlenA(pPath) + 6];
+  char *pSearch = new char[strlen(pPath) + 6];
 
-  lstrcpyA(pSearch, pPath);
-  lstrcatA(pSearch, "\\*.*");
+  strcpy(pSearch, pPath);
+  strcat(pSearch, "\\*.*");
   Int32 numTracks = 0;
-  HANDLE hFind = FindFirstFileA(pSearch, &FindData);
+  PsFileFind *hFind = psFileFindFirst(pSearch, &FindData);
   delete[] pSearch;
-  if (hFind != INVALID_HANDLE_VALUE) {
+  if (hFind != nullptr) {
     do {
-      if (FindData.cFileName[0] == '.')
+      if (FindData.name[0] == '.')
         continue;
-      if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-        char *pFolder =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      if (FindData.folder) {
+        char *pFolder = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pFolder, pPath);
-        lstrcatA(pFolder, "\\");
-        lstrcatA(pFolder, FindData.cFileName);
+        strcpy(pFolder, pPath);
+        strcat(pFolder, "\\");
+        strcat(pFolder, FindData.name);
         numTracks +=
             writeSaUtraxDat(pFolder, pTracks, file, pOffset, depth + 1);
         delete[] pFolder;
-      } else if (depth == 0 && IsShortcutFile(FindData.cFileName)) {
-        char *pShortcut =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      } else if (depth == 0 && IsShortcutFile(FindData.name)) {
+        char *pShortcut = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pShortcut, pPath);
-        lstrcatA(pShortcut, "\\");
-        lstrcatA(pShortcut, FindData.cFileName);
+        strcpy(pShortcut, pPath);
+        strcat(pShortcut, "\\");
+        strcat(pShortcut, FindData.name);
         char *pTarget = RetrievePathFromShortcutFile(pShortcut);
         delete[] pShortcut;
         if (!pTarget)
           continue;
 
-        DWORD attributes = GetFileAttributesA(pTarget);
+        ePsPathType type = psPathGetType(pTarget);
 
-        if (attributes != INVALID_FILE_ATTRIBUTES) {
+        if (type != PS_PATH_NONE) {
           // the folder falls through to the delete below with the track: its
           // own delete and `continue` give other registers and the track's
           // stores the other way round
-          if (attributes & FILE_ATTRIBUTE_DIRECTORY) {
+          if (type == PS_PATH_FOLDER) {
             numTracks += writeSaUtraxDat(pTarget, pTracks, file, pOffset, 1);
           } else if (getAudioFileTypeByName(pTarget)) {
-            UInt16 length = lstrlenA(pTarget);
+            UInt16 length = static_cast<UInt16>(strlen(pTarget));
             tUserTrackInfo *pInfo = new tUserTrackInfo;
 
             pInfo->m_nPathOffset = *pOffset;
@@ -552,14 +547,13 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
           }
         }
         delete[] pTarget;
-      } else if (getAudioFileTypeByName(FindData.cFileName)) {
-        char *pFile =
-            new char[lstrlenA(pPath) + lstrlenA(FindData.cFileName) + 2];
+      } else if (getAudioFileTypeByName(FindData.name)) {
+        char *pFile = new char[strlen(pPath) + strlen(FindData.name) + 2];
 
-        lstrcpyA(pFile, pPath);
-        lstrcatA(pFile, "\\");
-        lstrcatA(pFile, FindData.cFileName);
-        UInt16 length = lstrlenA(pFile);
+        strcpy(pFile, pPath);
+        strcat(pFile, "\\");
+        strcat(pFile, FindData.name);
+        UInt16 length = static_cast<UInt16>(strlen(pFile));
         tUserTrackInfo *pInfo = new tUserTrackInfo;
 
         pInfo->m_nPathOffset = *pOffset;
@@ -573,8 +567,8 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
       }
     } while (
         !gbStopScan &&
-        FindNextFileA(hFind, &FindData)); // the fix's stop (see gbStopScan)
-    FindClose(hFind);
+        psFileFindNext(hFind, &FindData)); // the fix's stop (see gbStopScan)
+    psFileFindClose(hFind);
   }
   return numTracks;
 }

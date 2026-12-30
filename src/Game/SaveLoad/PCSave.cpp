@@ -3,6 +3,7 @@
 #include "../Renderer/font.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psFileFindFirst, psFileDelete
 #include "GenericGameStorage.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -63,7 +64,7 @@ bool C_PcSave::DeleteSlot(int32 SlotNumber) {
   snprintf(FileToUse, sizeof(FileToUse), "%s%i.b", DefaultPCSaveFileName,
            SlotNumber + 1);
 
-  DeleteFileA(FileToUse);
+  psFileDelete(FileToUse);
 
   FileHandle = CFileMgr::OpenFile(FileToUse, "rb");
   if (FileHandle) {
@@ -111,19 +112,19 @@ void C_PcSave::PopulateSlotInfo() {
   char Pattern[MAX_PATH];
   s_native FileHandle = 0;
   CSimpleVariablesSaveStructure slotData;
-  WIN32_FIND_DATAA FindData;
+  PsFileFound FindData;
 
   PcSaveHelper.ErrorCode = NO_ERR_SUCCESS;
   CGenericGameStorage::ClearSaveList();
 
   snprintf(Pattern, sizeof(Pattern), "%s*.b", DefaultPCSaveFileName);
-  HANDLE Find = FindFirstFileA(Pattern, &FindData);
-  if (Find == INVALID_HANDLE_VALUE)
+  PsFileFind *Find = psFileFindFirst(Pattern, &FindData);
+  if (Find == nullptr)
     return;
   do {
-    if (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+    if (FindData.folder)
       continue;
-    int32 SlotIndex = SaveFileSlot(FindData.cFileName);
+    int32 SlotIndex = SaveFileSlot(FindData.name);
     // one save a number: a folder that matches names without case (the ports')
     // may have two spellings of one
     if (SlotIndex < 0 || CGenericGameStorage::FindSaveSlot(SlotIndex))
@@ -152,8 +153,8 @@ void C_PcSave::PopulateSlotInfo() {
       }
       CFileMgr::CloseFile(FileHandle);
     }
-  } while (FindNextFileA(Find, &FindData));
-  FindClose(Find);
+  } while (psFileFindNext(Find, &FindData));
+  psFileFindClose(Find);
 
   CGenericGameStorage::SortSaveList();
 }

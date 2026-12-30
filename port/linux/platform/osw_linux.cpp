@@ -519,6 +519,97 @@ void psPathnameDestroy(RwChar *buffer) {
     RwFree(buffer);
 }
 
+// Ours (#6143): osw.cpp's files and folders, on win32.cpp's forms of the same
+// calls (its ResolvePath, its case-insensitive and name-ordered searches, its
+// MoveFileExA's fsync and rename)
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+// the compat header's getcwd, chdir and mkdir (platform/paths.cpp's,
+// win32.cpp's)
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return getcwd(buffer, size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return mkdir(path, 0755) == 0; }
+
 RwChar psPathGetSeparator() { return '\\'; }
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
