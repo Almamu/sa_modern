@@ -125,7 +125,7 @@ void CCarAI::BackToCruisingIfNoWantedLevel(CVehicle *pVehicle) {
         CTask *pTaskPrimary = pDriver->GetPedIntelligence()->GetTaskPrimary();
         if (pTaskPrimary &&
             pTaskPrimary->GetTaskType() == CTaskTypes::TASK_COMPLEX_SEQUENCE &&
-            ((CTaskComplexSequence *)pTaskPrimary)
+            AsTask<CTaskComplexSequence>(pTaskPrimary)
                 ->Contains(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY))
           pTaskPrimary->MakeAbortable(pDriver, CTask::ABORT_PRIORITY_URGENT,
                                       nullptr);
@@ -246,9 +246,9 @@ void CCarAI::AddFiretruckOccupants(CVehicle *pVehicle) {
 
 void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle) {
   if (pVehicle->pDriver) {
-    CTaskComplexCopInCar *pCopInCarTask =
-        (CTaskComplexCopInCar *)pVehicle->pDriver->GetPedIntelligence()
-            ->FindTaskByType(CTaskTypes::TASK_COMPLEX_COP_IN_CAR);
+    CTaskComplexCopInCar *pCopInCarTask = AsTask<CTaskComplexCopInCar>(
+        pVehicle->pDriver->GetPedIntelligence()->FindTaskByType(
+            CTaskTypes::TASK_COMPLEX_COP_IN_CAR));
     if (pCopInCarTask)
       pCopInCarTask->SetArrivedAtDestination();
     else
@@ -262,10 +262,9 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle *pVehicle) {
   int32 iTime = CARAI_LEAVE_CAR_FIRST_DELAY;
   for (int i = 0; i < pVehicle->m_nMaxPassengers; i++) {
     if (pVehicle->pPassengers[i]) {
-      CTaskComplexCopInCar *pCopInCarTask =
-          (CTaskComplexCopInCar *)pVehicle->pPassengers[i]
-              ->GetPedIntelligence()
-              ->FindTaskByType(CTaskTypes::TASK_COMPLEX_COP_IN_CAR);
+      CTaskComplexCopInCar *pCopInCarTask = AsTask<CTaskComplexCopInCar>(
+          pVehicle->pPassengers[i]->GetPedIntelligence()->FindTaskByType(
+              CTaskTypes::TASK_COMPLEX_COP_IN_CAR));
       if (pCopInCarTask)
         pCopInCarTask->SetArrivedAtDestination();
       else {
@@ -659,8 +658,7 @@ void CCarAI::MakeWayForCarWithSiren(CVehicle *pVehicleWithSiren) {
         !pVehicle->m_nVehicleFlags.bIsAmbulanceOnDuty &&
         !pVehicle->m_nVehicleFlags.bIsFireTruckOnDuty &&
         !pVehicle->m_nVehicleFlags.bMadDriver &&
-        ((CVehicleModelInfo *)CModelInfo::GetModelInfo(
-             pVehicle->GetModelIndex()))
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
                 ->GetVehicleList() != CARRATING_BIG) {
       if (ABS(pVehicleWithSiren->GetPosition().z - pVehicle->GetPosition().z) <
           CARAI_SIREN_MAX_HEIGHT_DIFF) {
@@ -1303,7 +1301,7 @@ void CCarAI::UpdateCarAI(CVehicle *pVehicle) {
               if (pTaskPrimary->GetTaskType() ==
                   CTaskTypes::TASK_COMPLEX_SEQUENCE) {
                 CTaskComplexSequence *pTaskSeq =
-                    (CTaskComplexSequence *)pTaskPrimary;
+                    AsTask<CTaskComplexSequence>(pTaskPrimary);
                 if (pTaskSeq->Contains(
                         CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_DRIVER) ||
                     pTaskSeq->Contains(CTaskTypes::TASK_SIMPLE_GANG_DRIVEBY))

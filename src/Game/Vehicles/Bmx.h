@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "../Core/dma.h"
 #include "Bike.h"
 
@@ -40,3 +43,16 @@ public:
   } // vtable 44
   void BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) override {} // vtable 41
 };
+
+// The vehicle as the BMX its type says it is (#6074), for the cast after a
+// test of GetVehicleType() == VEHICLE_TYPE_BMX: a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a (CBmx
+// *) cast at each use)
+inline CBmx *AsBmx(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_BMX);
+  return static_cast<CBmx *>(p);
+}
+inline const CBmx *AsBmx(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetVehicleType() == VEHICLE_TYPE_BMX);
+  return static_cast<const CBmx *>(p);
+}

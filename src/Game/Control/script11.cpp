@@ -604,8 +604,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim) {
       pAnim->SetSpeed(*(float *)&ScriptParams[0]);
@@ -617,9 +616,8 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
     LatestCmpFlagResult = FALSE;
     if (pObj->m_pRwObject && RwObjectGetType(pObj->m_pRwObject) == rpCLUMP &&
-        RpAnimBlendClumpIsInitialized((RpClump *)pObj->m_pRwObject)) {
-      if (RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject,
-                                         AnimName)) {
+        RpAnimBlendClumpIsInitialized(pObj->GetRwClump())) {
+      if (RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName)) {
         LatestCmpFlagResult = TRUE;
       }
     }
@@ -631,8 +629,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     temp_float = 0.0f;
     if (pAnim) {
       temp_float = pAnim->GetCurrentTime();
@@ -645,8 +642,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(1);
     pObj = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pObj->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pObj->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim) {
       pAnim->SetCurrentTime(*(float *)&ScriptParams[0] * pAnim->GetTotalTime());
@@ -821,10 +817,11 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1]) {
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
     } else {
-      ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged =
-          FALSE;
+      static_cast<CAutomobile *>(pVehicle)
+          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = FALSE;
     }
     return 0;
   case COMMAND_SET_HELI_REACHED_TARGET_DISTANCE:
@@ -982,7 +979,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
                                &NumOfEntities, SCRIPT_MAX_ENTITIES_FOUND,
                                pEntityArray, false, false, false, true, false);
     for (loop = 0; loop < (UInt32)NumOfEntities; loop++) {
-      pObj = (CObject *)pEntityArray[loop];
+      pObj = static_cast<CObject *>(pEntityArray[loop]);
       if (pObj->GetIsTypeObject() && pObj->m_nObjectFlags.bIsStealable) {
         ObjPos = pObj->GetPosition();
         DiffVector = ObjPos - CVector(NewX, NewY, NewZ);
@@ -995,7 +992,7 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     }
     if (pClosestObj) {
       ScriptParams[0] =
-          CPools::GetObjectPool().GetIndex((CObject *)pClosestObj);
+          CPools::GetObjectPool().GetIndex(static_cast<CObject *>(pClosestObj));
     } else {
       ScriptParams[0] = -1;
     }
@@ -2020,22 +2017,20 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     CTask *pTask;
 
     pTask = new CTaskComplexSequence;
-    ((CTaskComplexSequence *)pTask)
-        ->AddTask(new CTaskComplexGoToPointAndStandStill(
+    AsTask<CTaskComplexSequence>(pTask)->AddTask(
+        new CTaskComplexGoToPointAndStandStill(
             PEDMOVE_WALK, v,
             CTaskComplexGoToPointAndStandStill::ms_fTargetRadius,
             CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance, false,
             false));
     if (iTime > 0) {
-      ((CTaskComplexSequence *)pTask)
-          ->AddTask(new CTaskSimpleSlideToCoord(
-              v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
-              bRunInSequence, iTime));
+      AsTask<CTaskComplexSequence>(pTask)->AddTask(new CTaskSimpleSlideToCoord(
+          v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
+          bRunInSequence, iTime));
     } else {
-      ((CTaskComplexSequence *)pTask)
-          ->AddTask(new CTaskSimpleSlideToCoord(
-              v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
-              bRunInSequence, -1));
+      AsTask<CTaskComplexSequence>(pTask)->AddTask(new CTaskSimpleSlideToCoord(
+          v, heading, speed, AnimName, AnimGroupName, flags, fBlendDelta,
+          bRunInSequence, -1));
     }
     GivePedScriptedTask(iPedID, pTask, CurrCommand);
     return 0;
@@ -2129,7 +2124,7 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
             CTaskTypes::TASK_COMPLEX_ENTER_CAR_AS_PASSENGER);
       }
       if (pTask) {
-        pVehicle = ((CTaskComplexEnterCar *)pTask)->GetTargetVehicle();
+        pVehicle = AsTask<CTaskComplexEnterCar>(pTask)->GetTargetVehicle();
       } else {
         pVehicle = nullptr;
       }
@@ -2330,9 +2325,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_HELI) {
       // a heli keeps its rotor speed in m_aWheelAngularVelocity[1]
-      ((CHeli *)pVehicle)->m_aWheelAngularVelocity[1] = 0.22f;
+      (AsHeli(pVehicle))->m_aWheelAngularVelocity[1] = 0.22f;
     } else if (pVehicle->GetVehicleType() == VEHICLE_TYPE_PLANE) {
-      ((CPlane *)pVehicle)->m_fEngineSpeed = 0.18f;
+      AsPlane(pVehicle)->m_fEngineSpeed = 0.18f;
     }
     return 0;
   case COMMAND_DISPLAY_HUD:

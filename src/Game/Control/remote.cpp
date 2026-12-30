@@ -58,8 +58,7 @@ void CRemote::GivePlayerRemoteControlledCar(float CoorX, float CoorY,
   }
 
   CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = pNewCar;
-  REGREF(pNewCar,
-         (CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
+  REGREF(pNewCar, &CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
   TheCamera.TakeControl(pNewCar, CCam::MODE_CAM_ON_A_STRING,
                         CCamera::TRANS_INTERPOLATION, 1);
@@ -95,11 +94,10 @@ void CRemote::TakeRemoteControlOfCar(CVehicle *pVehicle) {
   }
 
   TIDYREF(CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle,
-          (CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
+          &CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
   CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle = pVehicle;
-  REGREF(pVehicle,
-         (CEntity **)&CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
+  REGREF(pVehicle, &CWorld::Players[CWorld::PlayerInFocus].pRemoteVehicle);
 
   if (bJumpFromCarToCar)
     TheCamera.TakeControl(pVehicle, CCam::MODE_CAM_ON_A_STRING,

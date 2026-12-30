@@ -292,9 +292,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CBoat *)pVehicle)->m_nBoatFlags.bLockedToXY = true;
+      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = true;
     else
-      ((CBoat *)pVehicle)->m_nBoatFlags.bLockedToXY = false;
+      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = false;
     return 0;
   case COMMAND_START_CAR_FIRE:
     CollectParameters(1);
@@ -953,15 +953,14 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
       NewPedOccupation = CPopulation::ChooseCivilianOccupation(
           false, false, -1, -1, -1, false, false, false, nullptr);
       if (CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject())
-        NewPedType =
-            ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
-                ->GetDefaultPedType();
+        NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
+                         ->GetDefaultPedType();
       Tries++;
     }
     if (!CModelInfo::GetModelInfo(NewPedOccupation)->GetRwObject()) {
       NewPedOccupation =
           7; // ModelIds.h's MODEL_MALE01, which this file doesn't include
-      NewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(NewPedOccupation))
+      NewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(NewPedOccupation))
                        ->GetDefaultPedType();
     }
     pPed = new CCivilianPed(NewPedType, NewPedOccupation);
@@ -1451,8 +1450,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     CollectParameters(1);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
     ReadTextLabelFromScript(AnimName, sizeof(AnimName));
-    pAnim =
-        RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject, AnimName);
+    pAnim = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), AnimName);
     CollectParameters(1);
     if (pAnim)
       pAnim->SetSpeed(*(float *)&ScriptParams[0]);
@@ -1496,14 +1494,14 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
       if (ScriptParams[1])
-        ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = true;
+        AsAutomobile(pVehicle)->m_nAutomobileFlags.bWaterTight = true;
       else
-        ((CAutomobile *)pVehicle)->m_nAutomobileFlags.bWaterTight = false;
+        AsAutomobile(pVehicle)->m_nAutomobileFlags.bWaterTight = false;
     } else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (ScriptParams[1])
-        ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = true;
+        AsBike(pVehicle)->m_nBikeFlags.bWaterTight = true;
       else
-        ((CBike *)pVehicle)->m_nBikeFlags.bWaterTight = false;
+        AsBike(pVehicle)->m_nBikeFlags.bWaterTight = false;
     }
     return 0;
   case COMMAND_SET_CHAR_CANT_BE_DRAGGED_OUT:
@@ -1660,9 +1658,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
         }
       }
       if (pClosestObj) {
-        ((CBuilding *)pClosestObj)->ReplaceWithNewModel(NewModelIndex);
-        CTheScripts::AddToBuildingSwapArray((CBuilding *)pClosestObj,
-                                            ModelIndex, NewModelIndex);
+        static_cast<CBuilding *>(pClosestObj)
+            ->ReplaceWithNewModel(NewModelIndex);
+        CTheScripts::AddToBuildingSwapArray(
+            static_cast<CBuilding *>(pClosestObj), ModelIndex, NewModelIndex);
       }
     }
     return 0;
@@ -1768,7 +1767,7 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       RandomModel =
           CPopulation::m_AppropriateLoadedCars.PickRandomCar(false, true);
       if (RandomModel != -1) {
-        switch (((CVehicleModelInfo *)CModelInfo::GetModelInfo(RandomModel))
+        switch (AsVehicleModelInfo(CModelInfo::GetModelInfo(RandomModel))
                     ->GetVehicleClass()) {
         case VEHICLE_TYPE_MONSTERTRUCK:
           pNewVehicle = new CMonsterTruck(RandomModel, RANDOM_VEHICLE);
@@ -1784,11 +1783,11 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
           break;
         case VEHICLE_TYPE_BIKE:
           pNewVehicle = new CBike(RandomModel, RANDOM_VEHICLE);
-          ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+          static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
           break;
         case VEHICLE_TYPE_BMX:
           pNewVehicle = new CBmx(RandomModel, RANDOM_VEHICLE);
-          ((CBike *)pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
+          static_cast<CBike *>(pNewVehicle)->m_nBikeFlags.bOnSideStand = true;
           break;
         case VEHICLE_TYPE_TRAILER:
           pNewVehicle = new CTrailer(RandomModel, RANDOM_VEHICLE);

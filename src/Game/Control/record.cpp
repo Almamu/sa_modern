@@ -85,7 +85,7 @@ void CVehicleRecording::StartPlaybackRecordedCar(CVehicle *pCar, UInt32 FileNum,
   // and loads it
 
   pVehicleForPlayback[C] = pCar;
-  REGREF(pCar, (CEntity **)&pVehicleForPlayback[C]);
+  REGREF(pCar, &pVehicleForPlayback[C]);
   PlaybackIndex[C] = 0;
   PlaybackRunningTime[C] = 0.0f;
   PlaybackSpeed[C] = 1.0f;
@@ -124,7 +124,8 @@ void CVehicleRecording::SetRecordingToPointClosestToCoors(Int32 C,
       999999.9f; // #4452: further than any point, Android's literal
   while (IndexInRecording < PlaybackBufferSize[C]) {
     CVehicleStateEachFrame *pVehState =
-        (CVehicleStateEachFrame *)&pPlaybackBuffer[C][IndexInRecording];
+        reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][IndexInRecording]);
     float Distance = (Coors - CVector(pVehState->CoorsX, pVehState->CoorsY,
                                       pVehState->CoorsZ))
                          .Magnitude();
@@ -258,7 +259,8 @@ void CVehicleRecording::SkipToEndAndStopPlaybackRecordedCar(CVehicle *pCar) {
   if (C < MAX_PLAYBACKS) {
     pVehicleForPlayback[C]->m_nPhysicalFlags.bInfiniteMass = false;
     CVehicleStateEachFrame *pLastVehState =
-        (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackBufferSize[C]];
+        reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][PlaybackBufferSize[C]]);
     pLastVehState--;
     RestoreInfoForCar(pVehicleForPlayback[C], pLastVehState, false);
 
@@ -305,28 +307,29 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame() {
         }
 
         CVehicleStateEachFrame *pVehState =
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+            reinterpret_cast<CVehicleStateEachFrame *>(
+                &pPlaybackBuffer[C][PlaybackIndex[C]]);
         CVehicleStateEachFrame *pVehNextState = pVehState + 1;
 
         while (PlaybackRunningTime[C] > pVehNextState->TimeInRecording &&
                pVehNextState <
-                   (CVehicleStateEachFrame
-                        *)&pPlaybackBuffer[C][PlaybackBufferSize[C]]) {
+                   reinterpret_cast<CVehicleStateEachFrame *>(
+                       &pPlaybackBuffer[C][PlaybackBufferSize[C]])) {
           PlaybackIndex[C] += sizeof(CVehicleStateEachFrame);
           pVehState++;
           pVehNextState++;
         }
 
         while (PlaybackRunningTime[C] < pVehState->TimeInRecording &&
-               pVehState > (CVehicleStateEachFrame *)pPlaybackBuffer[C]) {
+               pVehState > reinterpret_cast<CVehicleStateEachFrame *>(
+                               pPlaybackBuffer[C])) {
           PlaybackIndex[C] -= sizeof(CVehicleStateEachFrame);
           pVehState--;
           pVehNextState--;
         }
 
-        if (pVehNextState >=
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C]
-                                                      [PlaybackBufferSize[C]]) {
+        if (pVehNextState >= reinterpret_cast<CVehicleStateEachFrame *>(
+                                 &pPlaybackBuffer[C][PlaybackBufferSize[C]])) {
           if (bPlaybackLooped[C]) {
             PlaybackRunningTime[C] = 0.0f;
             PlaybackIndex[C] = 0;
@@ -342,7 +345,7 @@ void CVehicleRecording::SaveOrRetrieveDataForThisFrame() {
                                 Interpolation);
 
           if (pVehicleForPlayback[C]->GetVehicleType() == VEHICLE_TYPE_TRAIN) {
-            ((CTrain *)pVehicleForPlayback[C])->FindPositionOnTrackFromCoors();
+            AsTrain(pVehicleForPlayback[C])->FindPositionOnTrackFromCoors();
           }
 
           pVehicleForPlayback[C]->ProcessControlCollisionCheck(false);
@@ -412,8 +415,8 @@ void CVehicleRecording::RestoreInfoForCar(CVehicle *pCar,
   }
 
   if (pCar->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-    ((CBike *)pCar)->m_nBikeFlags.bGettingPickedUp = false;
-    ((CBike *)pCar)->m_nBikeFlags.bOnSideStand = false;
+    AsBike(pCar)->m_nBikeFlags.bGettingPickedUp = false;
+    AsBike(pCar)->m_nBikeFlags.bOnSideStand = false;
   }
 }
 
@@ -455,17 +458,18 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist) {
   }
 
   bDone = false;
-  pNewState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+  pNewState = reinterpret_cast<CVehicleStateEachFrame *>(
+      &pPlaybackBuffer[C][PlaybackIndex[C]]);
 
   while (!bDone) {
     if (Dist > 0.0f) {
       if ((size_t)PlaybackIndex[C] <
           PlaybackBufferSize[C] - sizeof(CVehicleStateEachFrame)) {
-        pOldState =
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+        pOldState = reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][PlaybackIndex[C]]);
         PlaybackIndex[C] += sizeof(CVehicleStateEachFrame);
-        pNewState =
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+        pNewState = reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][PlaybackIndex[C]]);
         Dist -= CMaths::Sqrt((pOldState->CoorsX - pNewState->CoorsX) *
                                  (pOldState->CoorsX - pNewState->CoorsX) +
                              (pOldState->CoorsY - pNewState->CoorsY) *
@@ -478,11 +482,11 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist) {
       }
     } else {
       if ((size_t)PlaybackIndex[C] > sizeof(CVehicleStateEachFrame)) {
-        pOldState =
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+        pOldState = reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][PlaybackIndex[C]]);
         PlaybackIndex[C] -= sizeof(CVehicleStateEachFrame);
-        pNewState =
-            (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+        pNewState = reinterpret_cast<CVehicleStateEachFrame *>(
+            &pPlaybackBuffer[C][PlaybackIndex[C]]);
         Dist += CMaths::Sqrt((pOldState->CoorsX - pNewState->CoorsX) *
                                  (pOldState->CoorsX - pNewState->CoorsX) +
                              (pOldState->CoorsY - pNewState->CoorsY) *
@@ -499,7 +503,8 @@ void CVehicleRecording::SkipForwardInRecording(CVehicle *pCar, float Dist) {
   PlaybackRunningTime[C] = pNewState->TimeInRecording;
 
   if (bUseCarAI[C]) {
-    pNewState = (CVehicleStateEachFrame *)&pPlaybackBuffer[C][PlaybackIndex[C]];
+    pNewState = reinterpret_cast<CVehicleStateEachFrame *>(
+        &pPlaybackBuffer[C][PlaybackIndex[C]]);
 
     RestoreInfoForCar(pVehicleForPlayback[C], pNewState, false);
     pVehicleForPlayback[C]->ProcessControlCollisionCheck(false);
@@ -575,7 +580,7 @@ void CVehicleRecording::RemoveRecordingFile(Int32 FileNameNo) {
 // rewritten-bytes row. ptr + i and i + ptr give the same
 void CVehicleRecording::Load(RwStream *pStream, Int32 Index, Int32 FileSize) {
   StreamingArray[Index].pRecordingData =
-      (UInt8 *)CMemoryMgr::Malloc(FileSize, 0);
+      static_cast<UInt8 *>(CMemoryMgr::Malloc(FileSize, 0));
   StreamingArray[Index].RecordingDataSize =
       RwStreamRead(pStream, StreamingArray[Index].pRecordingData,
                    VEHICLE_RECORDING_MAX_FILE_SIZE);
@@ -584,8 +589,9 @@ void CVehicleRecording::Load(RwStream *pStream, Int32 Index, Int32 FileSize) {
   Int32 IndexInFile = 0;
   while (IndexInFile < StreamingArray[Index].RecordingDataSize) {
     CVehicleStateEachFrame *pVehState =
-        &((CVehicleStateEachFrame *)StreamingArray[Index]
-              .pRecordingData)[IndexInFile / sizeof(CVehicleStateEachFrame)];
+        &reinterpret_cast<CVehicleStateEachFrame *>(
+            StreamingArray[Index]
+                .pRecordingData)[IndexInFile / sizeof(CVehicleStateEachFrame)];
 
     if (pVehState->TimeInRecording == 0 && IndexInFile != 0) {
       StreamingArray[Index].RecordingDataSize = IndexInFile;
@@ -604,13 +610,13 @@ void CVehicleRecording::SmoothRecording(Int32 Index) {
   while ((size_t)IndexInArray < StreamingArray[Index].RecordingDataSize -
                                     sizeof(CVehicleStateEachFrame)) {
     CVehicleStateEachFrame *pOldState =
-        (CVehicleStateEachFrame
-             *)&pRecording[IndexInArray - sizeof(CVehicleStateEachFrame)];
+        reinterpret_cast<CVehicleStateEachFrame *>(
+            &pRecording[IndexInArray - sizeof(CVehicleStateEachFrame)]);
     CVehicleStateEachFrame *pCurrentState =
-        (CVehicleStateEachFrame *)&pRecording[IndexInArray];
+        reinterpret_cast<CVehicleStateEachFrame *>(&pRecording[IndexInArray]);
     CVehicleStateEachFrame *pNewState =
-        (CVehicleStateEachFrame
-             *)&pRecording[IndexInArray + sizeof(CVehicleStateEachFrame)];
+        reinterpret_cast<CVehicleStateEachFrame *>(
+            &pRecording[IndexInArray + sizeof(CVehicleStateEachFrame)]);
 
     pCurrentState->TimeInRecording =
         (pOldState->TimeInRecording + pNewState->TimeInRecording) * 0.5f;

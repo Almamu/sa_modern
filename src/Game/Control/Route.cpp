@@ -15,7 +15,7 @@ void *CPointRoute::operator new(size_t nSize) {
 // unsigned index, GetJustIndex, and setting the flag directly; the source's
 // order of base and index doesn't change it
 void CPointRoute::operator delete(void *pVoid) {
-  CPools::GetPointRoutePool().Delete((CPointRoute *)pVoid);
+  CPools::GetPointRoutePool().Delete(static_cast<CPointRoute *>(pVoid));
 }
 
 void *CPatrolRoute::operator new(size_t nSize) {
@@ -28,7 +28,7 @@ void *CPatrolRoute::operator new(size_t nSize) {
 // unsigned index, GetJustIndex, and setting the flag directly; the source's
 // order of base and index doesn't change it
 void CPatrolRoute::operator delete(void *pVoid) {
-  CPools::GetPatrolRoutePool().Delete((CPatrolRoute *)pVoid);
+  CPools::GetPatrolRoutePool().Delete(static_cast<CPatrolRoute *>(pVoid));
 }
 
 void *CNodeRoute::operator new(size_t nSize) {
@@ -41,5 +41,5 @@ void *CNodeRoute::operator new(size_t nSize) {
 // unsigned index, GetJustIndex, and setting the flag directly; the source's
 // order of base and index doesn't change it
 void CNodeRoute::operator delete(void *pVoid) {
-  CPools::GetNodeRoutePool().Delete((CNodeRoute *)pVoid);
+  CPools::GetNodeRoutePool().Delete(static_cast<CNodeRoute *>(pVoid));
 }

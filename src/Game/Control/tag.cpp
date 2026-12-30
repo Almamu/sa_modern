@@ -60,8 +60,8 @@ CTagManager::TagDesc *CTagManager::FindTagDesc(CEntity *pEntity) {
 }
 
 bool CTagManager::IsTag(const CEntity *pEntity) {
-  CAtomicModelInfo *pModelInfo =
-      (CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  CAtomicModelInfo *pModelInfo = static_cast<CAtomicModelInfo *>(
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex()));
   if (pModelInfo->GetRwModelType() == rpATOMIC)
     return pModelInfo->GetIsTag() &&
            !pModelInfo->AsAtomicModelInfoPtr()->GetIsUpgrade();
@@ -73,7 +73,7 @@ void CTagManager::SetAlpha(CEntity *pEntity, uint8 alpha) {
   bool bJustSprayed = false;
 
   if (pEntity->GetRwObject())
-    SetAlpha((RpAtomic *)pEntity->GetRwObject(), alpha);
+    SetAlpha(reinterpret_cast<RpAtomic *>(pEntity->GetRwObject()), alpha);
 
   TagDesc *pTag = FindTagDesc(pEntity);
 
@@ -98,7 +98,7 @@ void CTagManager::SetAlpha(RpAtomic *pAtomic, uint8 alpha) {
 
 uint8 CTagManager::GetAlpha(CEntity *pEntity) {
   if (pEntity->GetRwObject())
-    return GetAlpha((RpAtomic *)pEntity->GetRwObject());
+    return GetAlpha(reinterpret_cast<RpAtomic *>(pEntity->GetRwObject()));
   else {
     TagDesc *pTag = FindTagDesc(pEntity);
     return pTag->m_alpha;
@@ -111,7 +111,8 @@ uint8 CTagManager::GetAlpha(RpAtomic *pAtomic) {
 
 void CTagManager::ResetAlpha(CEntity *pEntity) {
   if (pEntity->GetRwObject())
-    SetAlpha((RpAtomic *)pEntity->GetRwObject(), FindTagDesc(pEntity)->m_alpha);
+    SetAlpha(reinterpret_cast<RpAtomic *>(pEntity->GetRwObject()),
+             FindTagDesc(pEntity)->m_alpha);
 }
 
 void CTagManager::SetAlphaInArea(CRect &area, uint8 alpha) {
@@ -119,7 +120,9 @@ void CTagManager::SetAlphaInArea(CRect &area, uint8 alpha) {
   while (i--) {
     if (area.IsInside(ms_tagDesc[i].m_pEntity->GetPosition())) {
       if (ms_tagDesc[i].m_pEntity->GetRwObject())
-        SetAlpha((RpAtomic *)ms_tagDesc[i].m_pEntity->GetRwObject(), alpha);
+        SetAlpha(reinterpret_cast<RpAtomic *>(
+                     ms_tagDesc[i].m_pEntity->GetRwObject()),
+                 alpha);
       ms_tagDesc[i].m_alpha = alpha;
     }
   }

@@ -358,7 +358,8 @@ eWeaponType CPickups::WeaponForModel(Int32 MI) {
   if (MI != -1) {
     pModelInfo = CModelInfo::GetModelInfo(MI);
     if (pModelInfo->GetModelType() == MI_TYPE_WEAPON)
-      return (eWeaponType)((CWeaponModelInfo *)pModelInfo)->GetWeaponInfo();
+      return (eWeaponType) static_cast<CWeaponModelInfo *>(pModelInfo)
+          ->GetWeaponInfo();
   }
   return WEAPONTYPE_UNARMED;
 }
@@ -1069,13 +1070,15 @@ void CPickups::DoPickUpEffects(CEntity *pEntity) {
   float a, ca, sa;
   float Distance;
 
-  CPickup *pPickUp = FindPickUpForThisObject((CObject *)pEntity);
+  CPickup *pPickUp = FindPickUpForThisObject(static_cast<CObject *>(pEntity));
 
   if (pEntity->GetModelIndex() == MI_PICKUP_CAMERA) {
     if (TheCamera.Cams[TheCamera.ActiveCam].Mode == CCam::MODE_CAMERA) {
-      ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = false;
+      static_cast<CObject *>(pEntity)
+          ->m_nObjectFlags.bDoPreRenderButDontRender = false;
     } else {
-      ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender = true;
+      static_cast<CObject *>(pEntity)
+          ->m_nObjectFlags.bDoPreRenderButDontRender = true;
 
       if (CClock::GetGameClockHours() < 5 || CPostEffects::IsVisionFXActive()) {
         Int32 Colour = CGeneral::GetRandomNumberInRange(100, 150);
@@ -1098,11 +1101,11 @@ void CPickups::DoPickUpEffects(CEntity *pEntity) {
       }
     }
   } else {
-    ((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender =
+    static_cast<CObject *>(pEntity)->m_nObjectFlags.bDoPreRenderButDontRender =
         pPickUp->PickUpShouldBeInvisible();
   }
 
-  if (((CObject *)pEntity)->m_nObjectFlags.bDoPreRenderButDontRender)
+  if (static_cast<CObject *>(pEntity)->m_nObjectFlags.bDoPreRenderButDontRender)
     return;
 
   // PC left Index unset for the bribe, info, kill frenzy, property and save
@@ -1138,10 +1141,10 @@ void CPickups::DoPickUpEffects(CEntity *pEntity) {
     Index = WeaponForModel(pEntity->GetModelIndex());
   }
 
-  if (((CObject *)pEntity)->m_nObjectFlags.bPickUpCostsMoney ||
-      ((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock ||
-      ((CObject *)pEntity)->ObjectMessage ||
-      ((CObject *)pEntity)->ObjectMessageAmount) {
+  if (static_cast<CObject *>(pEntity)->m_nObjectFlags.bPickUpCostsMoney ||
+      static_cast<CObject *>(pEntity)->m_nObjectFlags.bPickUpOutOfStock ||
+      static_cast<CObject *>(pEntity)->ObjectMessage ||
+      static_cast<CObject *>(pEntity)->ObjectMessageAmount) {
     Distance = CMaths::Sqrt(
         (TheCamera.GetPosition().x - pEntity->GetPosition().x) *
             (TheCamera.GetPosition().x - pEntity->GetPosition().x) +
@@ -1168,26 +1171,29 @@ void CPickups::DoPickUpEffects(CEntity *pEntity) {
           aMessages[NumMessages].G = aWeaponDisplay[Index].g;
           aMessages[NumMessages].B = aWeaponDisplay[Index].b;
           aMessages[NumMessages].A = (1.0f - Distance / 14.0f) * 255.0f;
-          if (((CObject *)pEntity)->m_nObjectFlags.bPickUpOutOfStock) {
+          if (static_cast<CObject *>(pEntity)
+                  ->m_nObjectFlags.bPickUpOutOfStock) {
             aMessages[NumMessages].bOutOfStock = true;
           } else {
             aMessages[NumMessages].bOutOfStock = false;
           }
 
           aMessages[NumMessages].MessageNumber =
-              ((CObject *)pEntity)->ObjectMessage;
+              static_cast<CObject *>(pEntity)->ObjectMessage;
           aMessages[NumMessages].Amount =
-              ((CObject *)pEntity)->ObjectMessageAmount * 5;
+              static_cast<CObject *>(pEntity)->ObjectMessageAmount * 5;
 
           if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY) {
             aMessages[NumMessages].pGxtString =
                 TheText.Get(CPickup::FindStringForTextIndex(
-                    FindPickUpForThisObject((CObject *)pEntity)->TextIndex));
+                    FindPickUpForThisObject(static_cast<CObject *>(pEntity))
+                        ->TextIndex));
             aMessages[NumMessages].bInsertAmountInString = false;
           } else if (pEntity->GetModelIndex() == MI_PICKUP_PROPERTY_FORSALE) {
             aMessages[NumMessages].pGxtString =
                 TheText.Get(CPickup::FindStringForTextIndex(
-                    FindPickUpForThisObject((CObject *)pEntity)->TextIndex));
+                    FindPickUpForThisObject(static_cast<CObject *>(pEntity))
+                        ->TextIndex));
             aMessages[NumMessages].bInsertAmountInString = true;
           } else {
             aMessages[NumMessages].pGxtString = nullptr;
@@ -1703,7 +1709,7 @@ void CPickup::GiveUsAPickUpObject(CObject **ppObject, Int32 ForcedObjectIndex) {
         PickUpShouldBeInvisible();
     (*ppObject)->m_nFlags.bTunnelTransition = true;
 
-    REGREF(*ppObject, (CEntity **)ppObject);
+    REGREF(*ppObject, ppObject);
 
     if (MI == MI_PICKUP_BONUS)
       (*ppObject)->ObjectMessage = MonetaryValue;

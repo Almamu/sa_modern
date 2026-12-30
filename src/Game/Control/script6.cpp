@@ -154,10 +154,10 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     if (ScriptParams[1])
-      ((CAutomobile *)pVehicle)
+      static_cast<CAutomobile *>(pVehicle)
           ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = true;
     else
-      ((CAutomobile *)pVehicle)
+      static_cast<CAutomobile *>(pVehicle)
           ->m_nAutomobileFlags.bDoesNotGetDamagedUpsideDown = false;
     return 0;
   case COMMAND_CAN_PLAYER_START_MISSION:
@@ -387,9 +387,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     NewTraction = *(float *)&ScriptParams[1];
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      ((CAutomobile *)pVehicle)->m_fExtraTractionMult = NewTraction;
+      AsAutomobile(pVehicle)->m_fExtraTractionMult = NewTraction;
     else
-      ((CBike *)pVehicle)->m_fExtraTractionMult = NewTraction;
+      static_cast<CBike *>(pVehicle)->m_fExtraTractionMult = NewTraction;
     return 0;
   case COMMAND_ARE_MEASUREMENTS_IN_METRES:
     if (CLocalisation::Metric())
@@ -870,7 +870,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     for (loop = 0; loop < (UInt32)N; loop++) {
       CEntity *pNearbyEntity = ppNearbyEntities[loop];
       if (pNearbyEntity) {
-        CPed *pNearbyPed = (CPed *)pNearbyEntity;
+        CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
         if (!pNearbyPed->IsAlive()) {
           if (CPedGeometryAnalyser::CanPedTargetPed(*pPed, *pNearbyPed, true)) {
             LatestCmpFlagResult = TRUE;
@@ -1005,8 +1005,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     if (pVehicle->m_pFire)
       LatestCmpFlagResult = TRUE;
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-        ((CAutomobile *)pVehicle)->Damage.GetEngineStatus() >=
-            DT_ENGINE_ON_FIRE)
+        AsAutomobile(pVehicle)->Damage.GetEngineStatus() >= DT_ENGINE_ON_FIRE)
       LatestCmpFlagResult = TRUE;
     if (pVehicle->m_nHealth < VEHICLE_HEALTH_ON_FIRE)
       LatestCmpFlagResult = TRUE;
@@ -1020,7 +1019,7 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < 2; loop++) {
-          if (((CBike *)pVehicle)->m_nWheelStatus[loop] == DT_WHEEL_BURST)
+          if (AsBike(pVehicle)->m_nWheelStatus[loop] == DT_WHEEL_BURST)
             LatestCmpFlagResult = TRUE;
         }
       } else {
@@ -1030,19 +1029,18 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
           ScriptParams[1] = 0;
         else if (ScriptParams[1] == 3)
           ScriptParams[1] = 1;
-        if (((CBike *)pVehicle)->m_nWheelStatus[ScriptParams[1]] ==
-            DT_WHEEL_BURST)
+        if (AsBike(pVehicle)->m_nWheelStatus[ScriptParams[1]] == DT_WHEEL_BURST)
           LatestCmpFlagResult = TRUE;
       }
     } else {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < MAX_WHEELS; loop++) {
-          if (((CAutomobile *)pVehicle)->Damage.GetWheelStatus(loop) ==
-              DT_WHEEL_BURST)
+          if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
+                  loop) == DT_WHEEL_BURST)
             LatestCmpFlagResult = TRUE;
         }
-      } else if (((CAutomobile *)pVehicle)
-                     ->Damage.GetWheelStatus(ScriptParams[1]) == DT_WHEEL_BURST)
+      } else if (static_cast<CAutomobile *>(pVehicle)->Damage.GetWheelStatus(
+                     ScriptParams[1]) == DT_WHEEL_BURST)
         LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -1063,9 +1061,8 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    ((CAutomobile *)pVehicle)
-        ->TellHeliToGoToCoors(NewX, NewY, NewZ, fMinHeightAboveTerrain,
-                              fLowestFlightHeight);
+    static_cast<CAutomobile *>(pVehicle)->TellHeliToGoToCoors(
+        NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_IS_INT_VAR_EQUAL_TO_CONSTANT:
     pGlobalVar = GetPointerToScriptVariable(SCOPE_GLOBAL);

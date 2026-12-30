@@ -79,7 +79,7 @@ void CDarkel::DrawMessages() {
       TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
       if (TimeExpired >= DARKEL_START_MESSAGE_DELAY) {
         if (TimeExpired < DARKEL_START_MESSAGE_END && pStartMessage)
-          CMessages::AddBigMessage((char *)pStartMessage,
+          CMessages::AddBigMessage(reinterpret_cast<char *>(pStartMessage),
                                    DARKEL_BIG_MESSAGE_TIME,
                                    BIG_MESSAGE_COMPLETE);
       }
@@ -87,7 +87,7 @@ void CDarkel::DrawMessages() {
       TimeExpired = CTimer::GetTimeInMilliseconds() - TimeOfFrenzyStart;
       if (TimeExpired < DARKEL_SCRIPT_START_MESSAGE_END) {
         if (pStartMessage)
-          CMessages::AddBigMessage((char *)pStartMessage,
+          CMessages::AddBigMessage(reinterpret_cast<char *>(pStartMessage),
                                    DARKEL_BIG_MESSAGE_TIME,
                                    BIG_MESSAGE_COMPLETE);
       }
@@ -269,7 +269,7 @@ void CDarkel::StartFrenzy(eWeaponType ArgWeaponType, Int32 ArgTimeLimit,
   ModelToKill4 = Arg4thModelToKill;
   pStartMessage = pArgStartMessage;
 
-  if (pStartMessage == (GxtChar *)TheText.Get("PAGE_00")) {
+  if (pStartMessage == reinterpret_cast<GxtChar *>(TheText.Get("PAGE_00"))) {
     pStartMessage = nullptr;
     bProperKillFrenzy = true;
   } else {
