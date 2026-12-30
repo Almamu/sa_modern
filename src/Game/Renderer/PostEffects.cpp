@@ -219,17 +219,18 @@ bool CPostEffects::m_bColorEnable = true;
 // (#6016): PC's frame at its 25 fps
 #define SPEED_FX_SHAKE_FRAME_MS 40
 
-static RwRaster *ps2GrainRaster;   // PS2Grain's texture, made the first time
-static RwRaster *ps2ScratchRaster; // PS2Radiosity's, the front buffer's size,
-                                   // made when needed
+RwRaster *
+    CPostEffects::ms_pPS2GrainRaster; // PS2Grain's texture, made the first time
+RwRaster *CPostEffects::ms_pPS2ScratchRaster; // PS2Radiosity's, the front
+                                              // buffer's size, made when needed
 
-static void PS2DestroyRasters() {
-  if (ps2GrainRaster)
-    RwRasterDestroy(ps2GrainRaster);
-  if (ps2ScratchRaster)
-    RwRasterDestroy(ps2ScratchRaster);
-  ps2GrainRaster = nullptr;
-  ps2ScratchRaster = nullptr;
+void CPostEffects::PS2DestroyRasters() {
+  if (ms_pPS2GrainRaster)
+    RwRasterDestroy(ms_pPS2GrainRaster);
+  if (ms_pPS2ScratchRaster)
+    RwRasterDestroy(ms_pPS2ScratchRaster);
+  ms_pPS2GrainRaster = nullptr;
+  ms_pPS2ScratchRaster = nullptr;
 }
 
 struct fxSpeedSettings {
@@ -256,7 +257,7 @@ static Int32 hpY[NUM_HEAT_HAZE_PARTICLES];
 static Int32 hpS[NUM_HEAT_HAZE_PARTICLES];
 // each heat haze particle's rise left over from the frames before, under a
 // pixel (HeatHazeFX, #4956)
-static float hpYFraction[NUM_HEAT_HAZE_PARTICLES];
+float CPostEffects::ms_afHeatHazeYFraction[NUM_HEAT_HAZE_PARTICLES];
 
 static float fDayNightBalanceParamOld;
 
@@ -1414,9 +1415,10 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
       // 425 fps on (every speed's share under a pixel) it stood still. Here the
       // fraction is carried to the next frame. At 25 fps (whole pixels) nothing
       // changes
-      float rise = hpS[i] * (CTimer::GetTimeStep() * 0.5f) + hpYFraction[i];
-      Int32 wholeRise = (Int32)rise;
-      hpYFraction[i] = rise - wholeRise;
+      float rise =
+          hpS[i] * (CTimer::GetTimeStep() * 0.5f) + ms_afHeatHazeYFraction[i];
+      int32 wholeRise = (int32)rise;
+      ms_afHeatHazeYFraction[i] = rise - wholeRise;
       hpY[i] -= wholeRise;
       if (hpY[i] < 0) {
         hpX[i] = CGeneral::GetRandomNumberInRange(
@@ -1950,8 +1952,8 @@ void CPostEffects::SpeedFX(float speed) {
   // frame shows one of PC's draws, a frame late
   static float shakeFromU, shakeFromV; // the last two draws, 0 to 1 of the
   static float shakeToU, shakeToV;     // range
-  static Int32 lastShake = -1;         // and their speedFXShake
-  static UInt32 lastShakeTime;         // and the last one's time
+  static int32 lastShake = -1;         // and their speedFXShake
+  static uint32 lastShakeTime;         // and the last one's time
   if (speedFXShake > 0) {
     float fShakeTweak = 250.0f;
     float fShakeRange = speedFXShake / fShakeTweak;
@@ -2144,10 +2146,10 @@ void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
 // infrared vision, a script's grain. Every random number the game took after
 // such a frame followed the wall clock, so two runs with the same inputs played
 // differently. The game's rand() is left alone now
-static UInt32 grainRandSeed;
-static Int32 GrainRand() {
-  grainRandSeed = grainRandSeed * 214013u + 2531011u;
-  return (Int32)((grainRandSeed >> 16) & 0x7fff);
+uint32 CPostEffects::ms_nGrainRandSeed;
+int32 CPostEffects::GrainRand() {
+  ms_nGrainRandSeed = ms_nGrainRandSeed * 214013u + 2531011u;
+  return (int32)((ms_nGrainRandSeed >> 16) & 0x7fff);
 }
 
 // PC's grain, where Android's is empty: m_pGrainRaster, refilled with noise
@@ -2163,18 +2165,19 @@ void CPostEffects::Grain(int32 strengthMask, bool update) {
   if (update) {
     RwUInt8 *pPixels = RwRasterLock(m_pGrainRaster, 0, rwRASTERLOCKWRITE);
     RwUInt32 count = 0;
-    grainRandSeed = (UInt32)(time(nullptr) +
-                             CTimer::GetTimeInMilliseconds()); // PC's srand, at
-                                                               // once replaced
-    grainRandSeed = CTimer::GetCurrentTimeInMilleseconds();
+    ms_nGrainRandSeed =
+        (UInt32)(time(nullptr) +
+                 CTimer::GetTimeInMilliseconds()); // PC's srand, at
+                                                   // once replaced
+    ms_nGrainRandSeed = CTimer::GetCurrentTimeInMilleseconds();
     for (Int32 i = 0;
          i < GRAIN_RASTER_SIZE * GRAIN_RASTER_SIZE * GRAIN_PIXEL_BYTES;
          i += GRAIN_PIXEL_BYTES) {
       if (++count >= 100) {
         count = 0;
         grainSeed++;
-        grainRandSeed = (UInt32)(time(nullptr) + grainSeed +
-                                 CTimer::GetTimeInMilliseconds());
+        ms_nGrainRandSeed = (UInt32)(time(nullptr) + grainSeed +
+                                     CTimer::GetTimeInMilliseconds());
       }
       pPixels[i] = pPixels[i + 1] = pPixels[i + 2] = pPixels[i + 3] =
           GrainRand();
@@ -2340,9 +2343,9 @@ void CPostEffects::PS2CopyFrame(RwRaster *pRaster) {
 void CPostEffects::PS2ScaleFrame(float red, float green, float blue) {
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  for (Int32 pass = 0; pass < 8; pass++) {
+  for (int32 pass = 0; pass < 8; pass++) {
     float r = MIN(red, 2.0f), g = MIN(green, 2.0f), b = MIN(blue, 2.0f);
-    bool8 bDouble = r > 1.0f || g > 1.0f || b > 1.0f;
+    bool bDouble = r > 1.0f || g > 1.0f || b > 1.0f;
     float scale = bDouble ? 127.5f : 255.0f;
     RwRenderStateSet(rwRENDERSTATESRCBLEND,
                      (void *)(bDouble ? rwBLENDDESTCOLOR : rwBLENDZERO));
@@ -2379,7 +2382,7 @@ void CPostEffects::PS2ColourFilter(RwRGBA col1, RwRGBA col2) {
   float kMax = MAX(k[0], MAX(k[1], k[2]));
   if (kMax <= 0.0f)
     return;
-  Int32 passes = (Int32)kMax;
+  int32 passes = (int32)kMax;
   if (passes < kMax)
     passes++;
 
@@ -2399,7 +2402,7 @@ void CPostEffects::PS2ColourFilter(RwRGBA col1, RwRGBA col2) {
   DrawQuadSetPixelUVs(left, top, SCREEN_WIDTH + right, top,
                       SCREEN_WIDTH + right, SCREEN_HEIGHT + bottom, left,
                       SCREEN_HEIGHT + bottom);
-  for (Int32 i = 0; i < passes; i++)
+  for (int32 i = 0; i < passes; i++)
     DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT,
              (RwUInt8)MIN(k[0] / passes * 255.0f + 0.5f, 255.0f),
              (RwUInt8)MIN(k[1] / passes * 255.0f + 0.5f, 255.0f),
@@ -2420,7 +2423,7 @@ void CPostEffects::PS2NightVision(RwRGBA colour) {
     if (m_fNightVisionSwitchOnFXCount <= 0.0f)
       m_fNightVisionSwitchOnFXCount = 0.0f;
 
-    Int32 fxLoop = m_fNightVisionSwitchOnFXCount;
+    int32 fxLoop = m_fNightVisionSwitchOnFXCount;
     if (fxLoop > 0) {
       float gain = (float)pow(1.0 + 8.0 / 255.0, fxLoop);
       PS2ScaleFrame(gain, gain, gain);
@@ -2443,7 +2446,7 @@ void CPostEffects::PS2InfraredVision(RwRGBA colour, RwRGBA colourMain) {
   float u = m_fInfraredVisionFilterRadius * SCREEN_WIDTH;
   float v = m_fInfraredVisionFilterRadius * SCREEN_HEIGHT;
 
-  for (Int32 i = 0; i < 4; i++) {
+  for (int32 i = 0; i < 4; i++) {
     PS2CopyFrame(pRasterFrontBuffer);
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
@@ -2473,29 +2476,29 @@ void CPostEffects::PS2InfraredVision(RwRGBA colour, RwRGBA colourMain) {
 // alpha (towards a random grey)
 void CPostEffects::PS2Grain(int32 strengthMask, bool update) {
   static int32 noiseMask = -1;
-  static UInt32 noiseTime;
+  static uint32 noiseTime;
 
-  if (!ps2GrainRaster) {
-    ps2GrainRaster = RwRasterCreate(PS2_GRAIN_RASTER_SIZE,
-                                    PS2_GRAIN_RASTER_SIZE, GRAIN_RASTER_DEPTH,
-                                    rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
+  if (!ms_pPS2GrainRaster) {
+    ms_pPS2GrainRaster = RwRasterCreate(
+        PS2_GRAIN_RASTER_SIZE, PS2_GRAIN_RASTER_SIZE, GRAIN_RASTER_DEPTH,
+        rwRASTERTYPETEXTURE | rwRASTERFORMAT8888);
     noiseMask = -1;
   }
-  if (!ps2GrainRaster)
+  if (!ms_pPS2GrainRaster)
     return;
 
   if (update && (strengthMask != noiseMask ||
                  CTimer::GetTimeInMilliseconds() - noiseTime >= PS2_FRAME_MS)) {
-    RwUInt8 *pPixels = RwRasterLock(ps2GrainRaster, 0, rwRASTERLOCKWRITE);
+    RwUInt8 *pPixels = RwRasterLock(ms_pPS2GrainRaster, 0, rwRASTERLOCKWRITE);
     if (pPixels) {
-      for (Int32 i = 0; i < PS2_GRAIN_RASTER_SIZE * PS2_GRAIN_RASTER_SIZE *
+      for (int32 i = 0; i < PS2_GRAIN_RASTER_SIZE * PS2_GRAIN_RASTER_SIZE *
                                 GRAIN_PIXEL_BYTES;
            i += GRAIN_PIXEL_BYTES) {
-        Int32 noise = (GrainRand() & strengthMask) * 2;
+        int32 noise = (GrainRand() & strengthMask) * 2;
         pPixels[i] = pPixels[i + 1] = pPixels[i + 2] = (RwUInt8)MIN(noise, 255);
         pPixels[i + 3] = 255;
       }
-      RwRasterUnlock(ps2GrainRaster);
+      RwRasterUnlock(ms_pPS2GrainRaster);
     }
     noiseMask = strengthMask;
     noiseTime = CTimer::GetTimeInMilliseconds();
@@ -2511,25 +2514,25 @@ void CPostEffects::PS2Grain(int32 strengthMask, bool update) {
   DrawQuadSetUVs(u, u, PS2_GRAIN_REPEATS_X + u, u, PS2_GRAIN_REPEATS_X + u,
                  PS2_GRAIN_REPEATS_Y + u, u, PS2_GRAIN_REPEATS_Y + u);
   DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 255, 255, 255, 255,
-           ps2GrainRaster);
+           ms_pPS2GrainRaster);
   DrawQuadSetDefaultUVs();
   ImmediateModeRenderStatesReStore();
 }
 
-// ps2ScratchRaster at the front buffer's (pFront's) size, made or remade when
-// needed; false when it can't be made
-static bool8 PS2MakeScratchRaster(RwRaster *pFront) {
-  if (ps2ScratchRaster &&
-      (RwRasterGetWidth(ps2ScratchRaster) != RwRasterGetWidth(pFront) ||
-       RwRasterGetHeight(ps2ScratchRaster) != RwRasterGetHeight(pFront))) {
-    RwRasterDestroy(ps2ScratchRaster);
-    ps2ScratchRaster = nullptr;
+// ms_pPS2ScratchRaster at the front buffer's (pFront's) size, made or remade
+// when needed; false when it can't be made
+bool CPostEffects::PS2MakeScratchRaster(RwRaster *pFront) {
+  if (ms_pPS2ScratchRaster &&
+      (RwRasterGetWidth(ms_pPS2ScratchRaster) != RwRasterGetWidth(pFront) ||
+       RwRasterGetHeight(ms_pPS2ScratchRaster) != RwRasterGetHeight(pFront))) {
+    RwRasterDestroy(ms_pPS2ScratchRaster);
+    ms_pPS2ScratchRaster = nullptr;
   }
-  if (!ps2ScratchRaster) {
+  if (!ms_pPS2ScratchRaster) {
     RwRect rect = {0, 0, RwRasterGetWidth(pFront), RwRasterGetHeight(pFront)};
-    ps2ScratchRaster = CPostEffects::RasterCreatePostEffects(rect);
+    ms_pPS2ScratchRaster = CPostEffects::RasterCreatePostEffects(rect);
   }
-  return ps2ScratchRaster != nullptr;
+  return ms_pPS2ScratchRaster != nullptr;
 }
 
 // "PostFX: speed blur alpha" and "speed blur geometry". The PS2's (0x00519Dxx):
@@ -2551,8 +2554,8 @@ void CPostEffects::PS2SpeedFX(float speed) {
   // frame's before last and its last
   static float shakesFrom[NUM_FX_SPEED_VARS][4];
   static float shakesTo[NUM_FX_SPEED_VARS][4];
-  static Int32 shakeRange = -1;
-  static UInt32 shakeTime;
+  static int32 shakeRange = -1;
+  static uint32 shakeTime;
 
   bool8 bDrawFXAsStrips = true;
   bool8 bLeftView = false;
@@ -2566,10 +2569,10 @@ void CPostEffects::PS2SpeedFX(float speed) {
     bRightView = true;
     bDrawFXAsStrips = false;
   }
-  Int32 numStrips = bDrawFXAsStrips ? 20 : 1;
+  int32 numStrips = bDrawFXAsStrips ? 20 : 1;
   float stripWidth = PS2_SCREEN_WIDTH / numStrips;
 
-  Int32 fxLoop = 0, shift = 0, speedFXShake = 0;
+  int32 fxLoop = 0, shift = 0, speedFXShake = 0;
   for (int i = NUM_FX_SPEED_VARS - 1; i >= 0; i--) {
     if (speed >= FX_SPEED_VARS[i].fSpeedThreshHold) {
       fxLoop = FX_SPEED_VARS[i].nLoops;
@@ -2590,8 +2593,8 @@ void CPostEffects::PS2SpeedFX(float speed) {
   if (speedFXShake != shakeRange ||
       CTimer::IsNewStepSince(CTimer::GetTimeInMilliseconds(), shakeTime,
                              PS2_FRAME_MS)) {
-    for (Int32 i = 0; i < NUM_FX_SPEED_VARS; i++)
-      for (Int32 j = 0; j < 4; j++) {
+    for (int32 i = 0; i < NUM_FX_SPEED_VARS; i++)
+      for (int32 j = 0; j < 4; j++) {
         shakesFrom[i][j] = shakesTo[i][j];
         shakesTo[i][j] =
             (float)(speedFXShake > 0 ? CGeneral::GetRandomNumberInRange(
@@ -2624,15 +2627,15 @@ void CPostEffects::PS2SpeedFX(float speed) {
   // passes are drawn from a 640x448 copy here: the frame halved (bilinear, two
   // by two pixels) while it stays at least twice that, then brought to 640x448
   // in the back buffer's corner (a pixel more each way for the bilinear reads
-  // at its edges) and copied into ps2ScratchRaster, and the frame drawn back
-  // over the corner from the copy
+  // at its edges) and copied into ms_pPS2ScratchRaster, and the frame drawn
+  // back over the corner from the copy
   RwRaster *pFrom = pRasterFrontBuffer;
   float uvScaleX = SCREEN_WIDTH / PS2_SCREEN_WIDTH;
   float uvScaleY = SCREEN_HEIGHT / PS2_SCREEN_HEIGHT;
   if (SCREEN_WIDTH > PS2_SCREEN_WIDTH && SCREEN_HEIGHT > PS2_SCREEN_HEIGHT &&
       PS2MakeScratchRaster(pRasterFrontBuffer)) {
     float sizeX = SCREEN_WIDTH, sizeY = SCREEN_HEIGHT;
-    for (bool8 bLast = false; !bLast;) {
+    for (bool bLast = false; !bLast;) {
       bLast =
           sizeX / 2.0f < PS2_SCREEN_WIDTH || sizeY / 2.0f < PS2_SCREEN_HEIGHT;
       float toX = bLast ? PS2_SCREEN_WIDTH : sizeX / 2.0f;
@@ -2645,8 +2648,8 @@ void CPostEffects::PS2SpeedFX(float speed) {
       RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
       DrawQuadSetPixelUVs(0.0f, 0.0f, uMax, 0.0f, uMax, vMax, 0.0f, vMax);
       DrawQuad(0.0f, 0.0f, toX + 1.0f, toY + 1.0f, 255, 255, 255, 255, pFrom);
-      PS2CopyFrame(ps2ScratchRaster);
-      pFrom = ps2ScratchRaster;
+      PS2CopyFrame(ms_pPS2ScratchRaster);
+      pFrom = ms_pPS2ScratchRaster;
       sizeX = toX;
       sizeY = toY;
     }
@@ -2666,11 +2669,11 @@ void CPostEffects::PS2SpeedFX(float speed) {
   // the PS2's pixels to the screen's (the copy's are uvScaleX and uvScaleY, to
   // its pixel centres: half a pixel in, as pe_vertex's UVs)
   float sx = SCREEN_WIDTH / PS2_SCREEN_WIDTH;
-  Int32 fv1uShift = shift, fv2uShift = shift, fv1vShift = shift,
+  int32 fv1uShift = shift, fv2uShift = shift, fv1vShift = shift,
         fv2vShift = shift;
-  for (Int32 i = 0; i < fxLoop; i++) {
+  for (int32 i = 0; i < fxLoop; i++) {
     float shake[4];
-    for (Int32 j = 0; j < 4; j++)
+    for (int32 j = 0; j < 4; j++)
       shake[j] =
           shakesFrom[i][j] + (shakesTo[i][j] - shakesFrom[i][j]) * shakePhase;
     float fU1Rand = shake[0], fV1Rand = shake[1], fU2Rand = shake[2],
@@ -2688,7 +2691,7 @@ void CPostEffects::PS2SpeedFX(float speed) {
       fV1Rand = fV2Rand = 0;
     }
 
-    for (Int32 j = 0; j < numStrips; j++) {
+    for (int32 j = 0; j < numStrips; j++) {
       float x = j * stripWidth;
       float u1, u2;
       if (!bDrawFXAsStrips) {
@@ -2726,15 +2729,15 @@ void CPostEffects::PS2SpeedFX(float speed) {
 // up and added to the frame renderPasses times at intensity / 256. PC's draws
 // its one copy into a 50% blend of the limit's grey with black vertices: no
 // bright part, no glow. Here the back buffer is the scratch the halvings are
-// drawn in (each copied into ps2ScratchRaster for the next), the bright part is
-// made in it by blend states (2 x (Cd - limit/2): the frame inverted, limit/2
-// added, inverted again and doubled; the frame's clamps at 0 and 1 are the
-// GS's), and the frame is drawn back from Render's copy before the glow goes
-// over it. The PS2 turns it on in its stream.ini (pe_bRadiosity 1): with PS2
-// Visuals it's always on, with timecycp.dat's limits (HighLightMinIntensity),
-// as the darkness filter's
-void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
-                                Int32 renderPasses, Int32 intensity) {
+// drawn in (each copied into ms_pPS2ScratchRaster for the next), the bright
+// part is made in it by blend states (2 x (Cd - limit/2): the frame inverted,
+// limit/2 added, inverted again and doubled; the frame's clamps at 0 and 1 are
+// the GS's), and the frame is drawn back from Render's copy before the glow
+// goes over it. The PS2 turns it on in its stream.ini (pe_bRadiosity 1): with
+// PS2 Visuals it's always on, with timecycp.dat's limits
+// (HighLightMinIntensity), as the darkness filter's
+void CPostEffects::PS2Radiosity(int32 intensityLimit, int32 filterPasses,
+                                int32 renderPasses, int32 intensity) {
   if (!pRasterFrontBuffer || !PS2MakeScratchRaster(pRasterFrontBuffer))
     return;
 
@@ -2753,7 +2756,7 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
     // halvings start at the pixel centres, as the PS2's picture has them
     float u = 0.5f;
     float v = 0.5f;
-    for (Int32 i = 0; i < filterPasses; i++) {
+    for (int32 i = 0; i < filterPasses; i++) {
       float lastX = sizeX, lastY = sizeY;
       sizeX /= 2.0f;
       sizeY /= 2.0f;
@@ -2772,8 +2775,8 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
       // and below, a doubled image
       DrawQuad(0.0f, 0.0f, sizeX + 1.0f, sizeY + 1.0f, 255, 255, 255, 255,
                pFrom);
-      PS2CopyFrame(ps2ScratchRaster);
-      pFrom = ps2ScratchRaster;
+      PS2CopyFrame(ms_pPS2ScratchRaster);
+      pFrom = ms_pPS2ScratchRaster;
     }
     DrawQuadSetDefaultUVs();
   }
@@ -2796,7 +2799,7 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
   RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTCOLOR);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
   DrawQuad(0.0f, 0.0f, brightX, brightY, 255, 255, 255, 255, nullptr);
-  PS2CopyFrame(ps2ScratchRaster);
+  PS2CopyFrame(ms_pPS2ScratchRaster);
 
   // the frame back, then the glow over it
   ImmediateModeRenderStatesSet();
@@ -2821,9 +2824,9 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
                         sizeY + 0.5f, 0.5f, sizeY + 0.5f);
     RwUInt8 alpha =
         m_bRadiosityDebug ? 255 : (RwUInt8)MIN(MAX(intensity, 0), 255);
-    for (Int32 i = 0; i < renderPasses; i++)
+    for (int32 i = 0; i < renderPasses; i++)
       DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 255, 255, 255, alpha,
-               ps2ScratchRaster);
+               ms_pPS2ScratchRaster);
   }
   DrawQuadSetDefaultUVs();
   ImmediateModeRenderStatesReStore();
@@ -2835,10 +2838,10 @@ void CPostEffects::PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
 // with black, SCALE_HUD_Y(2) high
 void CPostEffects::PS2CCTV() {
   float lineHeight = 2.0f * SCREEN_HEIGHT / PS2_SCREEN_HEIGHT;
-  Int32 numLines = (Int32)(PS2_SCREEN_HEIGHT / 4.0f);
+  int32 numLines = (int32)(PS2_SCREEN_HEIGHT / 4.0f);
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  for (Int32 i = 0; i < numLines; i++)
+  for (int32 i = 0; i < numLines; i++)
     DrawQuad(0.0f, i * lineHeight * 2.0f, SCREEN_WIDTH, lineHeight,
              m_CCTVcol.red, m_CCTVcol.green, m_CCTVcol.blue, m_CCTVcol.alpha,
              nullptr);

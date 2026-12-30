@@ -371,6 +371,10 @@ public:
       float BiggerMinX, float BiggerMinY, float BiggerMaxX, float BiggerMaxY);
   static CPtrListSingleLink
       ms_aLodPtrLists[NUM_LOD_SECTORS_X * NUM_LOD_SECTORS_Y];
+
+private:
+  // sa_modern's, not PC's (a fix from SilentPatch, World.cpp)
+  static bool CanVehicleBeImpounded(CVehicle *pVehicle);
 };
 
 // World.cpp (C linkage, unmangled in the original)

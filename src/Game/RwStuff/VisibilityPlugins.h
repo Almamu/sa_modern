@@ -188,6 +188,18 @@ private:
   static CLinkList<CVisibilityPlugins::AlphaObjectInfo>
       m_alphaReallyDrawLastList;
   static CLinkList<CPed *> ms_weaponPedsForPC;
+
+private:
+  // sa_modern's, not PC's (VisibilityPlugins.cpp): the alpha entities' order,
+  // and a ped's weapon
+  static CLink<AlphaObjectInfo>
+      *ms_apAlphaEntityOrder[]; // ALPHA_ENTITY_LIST_SIZE
+  static int32 ms_nNumAlphaEntityOrder;
+  static CLink<AlphaObjectInfo> *
+  InsertIntoAlphaEntityList(CLinkList<AlphaObjectInfo> &list,
+                            const AlphaObjectInfo &info);
+  static void RenderOneWeapon(CPed *pPed, RwFrame *pWeaponFrame, bool bWeapon,
+                              bool bMuzzleFlash, bool bLHand);
 };
 
 inline bool operator>=(const CVisibilityPlugins::AlphaObjectInfo &a,

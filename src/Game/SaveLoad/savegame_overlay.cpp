@@ -1323,8 +1323,8 @@ bool CTheZones::Load() {
   // MAX_LEVELS or a type past POPCYCLE_ZONETYPES fails the load, as a read
   // error does; PC's own saves never have one
   {
-    Int32 SavedLevel;
-    UInt16 SavedNavigationZones, SavedZoneInfos, SavedMapZones;
+    int32 SavedLevel;
+    uint16 SavedNavigationZones, SavedZoneInfos, SavedMapZones;
     SAVED_SIZE(SavedLevel, 4);           // the size PC's saves have (#5854)
     SAVED_SIZE(SavedNavigationZones, 2); // the size PC's saves have (#5854)
     SAVED_SIZE(SavedZoneInfos, 2);       // the size PC's saves have (#5854)
@@ -1512,7 +1512,7 @@ bool CGarages::Load() {
   // is a plain sum) wrote past aGarages. A count past the array fails the load,
   // as a read error does; PC's own saves never have one
   {
-    UInt32 SavedNumGarages;
+    uint32 SavedNumGarages;
     SAVED_SIZE(SavedNumGarages, 4); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumGarages,
                                                 sizeof(SavedNumGarages));
@@ -1647,8 +1647,8 @@ void CTheScripts::Save() {
     // in PC's form and kept in the save's record
     if (SaveTranslation::Active() && EntType == SAVED_ENTITY_BUILDING) {
       Int32 building = SaveTranslation::BuildingToPc((Int32)BuildingIndex - 1);
-      Int32 newModel = SaveTranslation::ModelToPc(NewModelIndex);
-      Int32 oldModel = SaveTranslation::ModelToPc(OldModelIndex);
+      int32 newModel = SaveTranslation::ModelToPc(NewModelIndex);
+      int32 oldModel = SaveTranslation::ModelToPc(OldModelIndex);
       if (building < 0 || newModel < 0 || oldModel < 0) {
         Int32 kept[4] = {(Int32)EntType, (Int32)BuildingIndex, NewModelIndex,
                          OldModelIndex};
@@ -1944,7 +1944,7 @@ void CTheScripts::Load() {
       const SaveExtensionEntry *pKept = SaveTranslation::Kept(
           CGenericGameStorage::BLOCK_SCRIPTS, SaveExtension::SWAP, (int32)loop);
       if (pKept && pKept->data.size() == 4 * sizeof(Int32)) {
-        const Int32 *pValues = (const Int32 *)pKept->data.data();
+        const int32 *pValues = (const int32 *)pKept->data.data();
         EntType = (UInt32)pValues[0];
         BuildingIndex = (UInt32)pValues[1];
         BuildingSwapArray[loop].NewModelIndex = pValues[2];
@@ -1952,9 +1952,9 @@ void CTheScripts::Load() {
       } else if (EntType == SAVED_ENTITY_BUILDING) {
         Int32 building =
             SaveTranslation::BuildingFromPc((Int32)BuildingIndex - 1);
-        Int32 newModel =
+        int32 newModel =
             SaveTranslation::ModelFromPc(BuildingSwapArray[loop].NewModelIndex);
-        Int32 oldModel =
+        int32 oldModel =
             SaveTranslation::ModelFromPc(BuildingSwapArray[loop].OldModelIndex);
         if (building < 0 || newModel < 0 || oldModel < 0) {
           SaveTranslation::Skipped("building swap", (Int32)BuildingIndex - 1);
@@ -2300,7 +2300,7 @@ bool CGameLogic::Load() {
   // AfterDeathStartPoints. A count past the array fails the load, as a read
   // error does; PC's own saves never have one
   {
-    Int32 SavedNumAfterDeathStartPoints;
+    int32 SavedNumAfterDeathStartPoints;
     SAVED_SIZE(SavedNumAfterDeathStartPoints,
                4); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(
@@ -2355,7 +2355,7 @@ bool CPathFind::Load() {
   // checksum is a plain sum) wrote past NodeSwitches. A count past the array
   // fails the load, as a read error does; PC's own saves never have one
   {
-    Int32 SavedNumNodeSwitches;
+    int32 SavedNumNodeSwitches;
     SAVED_SIZE(SavedNumNodeSwitches, 4); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumNodeSwitches,
                                                 sizeof(SavedNumNodeSwitches));
@@ -2731,7 +2731,7 @@ bool CRadar::Save() {
       // (peds and vehicles aren't saved, and only the mission objects are),
       // so the blip showed nothing after a load before either, and PC's exe
       // would read the slot past its pool every frame
-      Int32 SavedSlots = 0;
+      int32 SavedSlots = 0;
       switch (Serialized.BlipType) {
       case BLIPTYPE_CAR:
         SavedSlots = CPools::GetVehiclePool().GetSavedSize();
@@ -3026,7 +3026,7 @@ bool CSetPieces::Load() {
   // count past the array fails the load, as a read error does; PC's own saves
   // never have one
   {
-    Int32 SavedNumSetPieces;
+    int32 SavedNumSetPieces;
     SAVED_SIZE(SavedNumSetPieces, 4); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(&SavedNumSetPieces,
                                                 sizeof(SavedNumSetPieces));

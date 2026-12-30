@@ -37,7 +37,7 @@ bool CSprite2d::ms_bCentred43;
 
 // the 4:3 box: its x scale and its left edge, 1 and 0 on a screen no wider than
 // 4:3
-static void Centred43Box(float &scale, float &offset) {
+void CSprite2d::Centred43Box(float &scale, float &offset) {
   const float wide = CDraw::GetWideScreenScale();
   scale = 1.0f;
   offset = 0.0f;

@@ -20,16 +20,16 @@ CText TheText;
 // Not PC's (#5865, docs/fonts.md): a table's text, PC's bytes (its font's
 // codes), as UTF-8, its keys' offsets moved with it. Before CKeyArray::Update,
 // while the keys hold offsets
-static void ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
+void CText::ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
   if (!Data.pBuffer || Data.Count <= 0)
     return;
   // a byte becomes at most 2 (Latin-1)
   char *pNew = new char[Data.Count * 2 + 1];
-  Int32 *pOffsets = new Int32[Data.Count + 1];
-  Int32 n = 0;
-  for (Int32 i = 0; i < Data.Count; i++) {
+  int32 *pOffsets = new int32[Data.Count + 1];
+  int32 n = 0;
+  for (int32 i = 0; i < Data.Count; i++) {
     pOffsets[i] = n;
-    UInt8 b = (UInt8)Data.pBuffer[i];
+    uint8 b = (uint8)Data.pBuffer[i];
     if (b < 0x80) {
       pNew[n++] = (char)b;
     } else {
@@ -38,7 +38,7 @@ static void ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
     }
   }
   pOffsets[Data.Count] = n;
-  for (UInt32 k = 0; k < Keys.Count; k++) {
+  for (uint32 k = 0; k < Keys.Count; k++) {
     u_native offset = (u_native)Keys.pBuffer[k].pData;
     if (offset <= (u_native)Data.Count)
       Keys.pBuffer[k].pData =
@@ -387,7 +387,7 @@ void CText::Load(bool8 bKeepMissionText) {
   CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16), sizeof(UInt16));
   CFileMgr::Read(FileId, reinterpret_cast<char *>(&TempUInt16), sizeof(UInt16));
   // the characters' size (#5865): UTF-8, or PC's bytes, converted below
-  bTextIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
+  m_bTextIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
 
   NumOfCharactersRead = GXT_HEADER_SIZE;
 
@@ -414,7 +414,7 @@ void CText::Load(bool8 bKeepMissionText) {
     }
   }
 
-  if (!bTextIsUtf8)
+  if (!m_bTextIsUtf8)
     ConvertTableToUtf8(KeyArray, Data);
   KeyArray.Update(Data.pBuffer);
 
@@ -437,42 +437,6 @@ void CText::Load(bool8 bKeepMissionText) {
   }
 }
 
-// A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page).
-// LoadMissionPackText and LoadMissionText keep the mission title's big-message
-// rows (ClearAllMessagesDisplayedByGame(true)) and then free the mission text
-// those messages may point into: a side mission's end message ("Taxi mission
-// over", "Paramedic mission ended") is still up when the next one loads its
-// text. CMessages::Display then reads the freed block every frame until the
-// message's time is up, and InsertNumberInString and
-// InsertPlayerControlKeysInString copy it, unbounded, into their 400-byte stack
-// buffers. PC's heap mostly leaves the old text in place, so PC shows the old
-// message to its end; a heap that reuses or scribbles on freed blocks (glibc
-// with MALLOC_PERTURB_, ASan) overruns the stack. The kept messages are copied
-// out of the block before it goes, so they show what PC shows, for as long
-static char KeptBigMessageText[NUM_BIG_MESSAGE_ROWS]
-                              [CMessages::MAX_NUM_BIG_MESSAGES][2]
-                              [MAX_MESSAGE_LENGTH];
-
-static void CopyBigMessagesOutOfMissionText(char *pMissionText,
-                                            Int32 MissionTextSize) {
-  for (Int32 Row = 0; Row < NUM_BIG_MESSAGE_ROWS; Row++) {
-    for (Int32 Slot = 0; Slot < CMessages::MAX_NUM_BIG_MESSAGES; Slot++) {
-      CQueuedMessage &Message = CMessages::BIGMessages[Row][Slot];
-      char **ppText[2] = {&Message.pMessage, &Message.pShortMessage};
-
-      for (Int32 Which = 0; Which < 2; Which++) {
-        char *pText = *ppText[Which];
-        if (pText != nullptr && pMissionText != nullptr &&
-            pText >= pMissionText && pText < pMissionText + MissionTextSize) {
-          CMessages::GxtStringCopy(KeptBigMessageText[Row][Slot][Which], pText,
-                                   MAX_MESSAGE_LENGTH);
-          *ppText[Which] = KeptBigMessageText[Row][Slot][Which];
-        }
-      }
-    }
-  }
-}
-
 void CText::LoadMissionPackText() {
   // Found, MissionTextIndexToLoad and ReadTextDataFromMemoryCard are unused:
   // libGTASA's DWARF (1249, 1252, 1257; const 0, -1, 0)
@@ -488,8 +452,8 @@ void CText::LoadMissionPackText() {
 
   CFileMgr::SetDir("");
 
-  CopyBigMessagesOutOfMissionText(MissionTextData.pBuffer,
-                                  MissionTextData.Count);
+  CMessages::CopyBigMessagesOutOfMissionText(MissionTextData.pBuffer,
+                                             MissionTextData.Count);
   MissionTextKeyArray.Unload();
   MissionTextData.Unload();
 
@@ -519,7 +483,7 @@ void CText::LoadMissionPackText() {
     return;
   }
   // the pack's own characters' size (#5865)
-  bool8 bPackIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
+  bool bPackIsUtf8 = TempUInt16 == GXT_CHARACTER_BITS_UTF8;
 
   NumOfCharactersRead = GXT_HEADER_SIZE;
 
@@ -579,8 +543,8 @@ void CText::LoadMissionText(char *pMissionTextStem) {
   Char CheckName[10];
 
   CMessages::ClearAllMessagesDisplayedByGame(true);
-  CopyBigMessagesOutOfMissionText(MissionTextData.pBuffer,
-                                  MissionTextData.Count);
+  CMessages::CopyBigMessagesOutOfMissionText(MissionTextData.pBuffer,
+                                             MissionTextData.Count);
 
   MissionTextKeyArray.Unload();
   MissionTextData.Unload();
@@ -669,7 +633,7 @@ void CText::LoadMissionText(char *pMissionTextStem) {
       }
     }
 
-    if (!bTextIsUtf8)
+    if (!m_bTextIsUtf8)
       ConvertTableToUtf8(MissionTextKeyArray, MissionTextData);
     MissionTextKeyArray.Update(MissionTextData.pBuffer);
 
@@ -733,7 +697,7 @@ char *CText::Get(const char *Ident) {
 CText::CText() {
   bMissionTextIsLoaded = false;
   bUsesMultipleTextChunks = false;
-  bTextIsUtf8 = false;
+  m_bTextIsUtf8 = false;
   LanguageCode = 'e';
   for (UInt16 loop = 0; loop < MISSION_TEXT_NAME_LENGTH; loop++)
     LoadedMissionTextName[loop] = 0;

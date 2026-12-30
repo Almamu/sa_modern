@@ -1010,7 +1010,7 @@ void CControllerConfigManager::AffectPadTwoFromJoyButtons(
       CPad::GetPad(1)->DisablePlayerControls == 0)
     PlayerDriving = true;
 
-  Int16 Mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
+  int16 Mode = TheCamera.Cams[TheCamera.ActiveCam].Mode;
   bool InFirstPersonMode =
       Mode == CCam::MODE_1STPERSON || Mode == CCam::MODE_SNIPER ||
       Mode == CCam::MODE_ROCKETLAUNCHER ||
@@ -1019,7 +1019,7 @@ void CControllerConfigManager::AffectPadTwoFromJoyButtons(
 
   // his own bindings (CPlayerPads), in ControlsManager's place meanwhile
   CPlayerPads::SwapBindings();
-  for (Int32 ButtonNum = 0; ButtonNum < JOYBUTTON_SIXTEEN; ButtonNum++) {
+  for (int32 ButtonNum = 0; ButtonNum < JOYBUTTON_SIXTEEN; ButtonNum++) {
     if (!(JoyState.rgbButtons[ButtonNum] & 0x80))
       continue;
     RwInt32 ButtonPress = ButtonNum + 1;
@@ -3088,7 +3088,7 @@ static_assert(USER_SETTINGS_ORDER_HIGHEST == FOURTH,
 
 // Every action's bindings into sa.ini (CMenuManager::SaveSettings, in PC's
 // ControlsManager.SaveSettings's place)
-void WriteBindingsToUserSettings() {
+void CControllerConfigManager::WriteBindingsToUserSettings() {
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
     for (int Way = KEYBOARD; Way < MAX_WAYS_OF_CONTROL; Way++) {
@@ -3111,7 +3111,7 @@ void WriteBindingsToUserSettings() {
 // stays deleted, all of them included. A file from before (no PadBindingsSaved)
 // with no Pad: entry at all was saved with no pad plugged in, or made from a
 // gta_sa.set without them, and gets the pad's defaults
-bool PadBindingsAreSaved() {
+bool CControllerConfigManager::PadBindingsAreSaved() {
   std::string Text;
   return CUserSettings::Get("Controls", "PadBindingsSaved", &Text) &&
          Text == "1";
@@ -3120,7 +3120,7 @@ bool PadBindingsAreSaved() {
 // sa.ini's bindings into Config: each action whose line is there and readable
 // (one that isn't is said, and keeps the bindings it has, the defaults). How
 // many lines were there
-int ReadBindingsFromUserSettings(
+int CControllerConfigManager::ReadBindingsFromUserSettings(
     CControllerConfig (*Config)[MAX_WAYS_OF_CONTROL]) {
   int Read = 0;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
@@ -3149,7 +3149,7 @@ int ReadBindingsFromUserSettings(
 // ControlsManager.LoadSettings. Then a sa.ini without the menu's settings or
 // the controls (a first start, one made from the old files, a line taken out by
 // hand) is written whole, with the defaults in their place
-void LoadSavedControls() {
+void CControllerConfigManager::LoadSavedControls() {
   // The pad's defaults, the PlayStation 2's layout (#5954): kept when a sa.ini
   // from before #6048 has no pad control at all (saved with no pad plugged in,
   // or made from a gta_sa.set without them), which PC's would have left with

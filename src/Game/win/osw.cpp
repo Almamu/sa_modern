@@ -4982,7 +4982,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   // the saved controls (sa.ini's, #5664), over the defaults set above: PC read
   // gta_sa.set's here; then the device selection's resolution, now that the
   // controls in memory are the saved ones (psSelectDevice's resolutionToSave)
-  LoadSavedControls();
+  CControllerConfigManager::LoadSavedControls();
   savedControlsLoaded = TRUE;
   if (resolutionToSave) {
     resolutionToSave = FALSE;

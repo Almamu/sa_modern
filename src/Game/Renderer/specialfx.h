@@ -331,6 +331,10 @@ public:
                                    CVector &vecPosition, float fSize, uint8 r,
                                    uint8 g, uint8 b, uint8 a, uint16 nPeriod,
                                    float fPulseFrac, int16 nRotRate);
+
+private:
+  // sa_modern's, not PC's (specialfx.cpp)
+  static RpAtomic *DirectionArrowModulateCB(RpAtomic *pAtomic, void *pData);
 };
 
 // CCheckpoint::m_nType's values: the DWARF's anonymous enum. A free checkpoint

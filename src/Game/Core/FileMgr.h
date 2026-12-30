@@ -65,4 +65,8 @@ private:
 private:
   static char ms_rootDirName[FILEMGR_DIR_NAME_SIZE];
   static char ms_dirName[FILEMGR_DIR_NAME_SIZE];
+  // sa_modern's, not PC's (a fix, FileMgr.cpp): the folder names' bounded
+  // copies
+  static void AppendDirName(char *pDest, const char *pName);
+  static void CopyDirName(char *pDest, const char *pName);
 };
