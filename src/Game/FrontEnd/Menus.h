@@ -266,6 +266,9 @@ enum {
   MENUOPT_CLOUD_QUALITY,
   MENUOPT_TEXTURE_FILTERING,
   MENUOPT_RENDERER,
+  // Display > Graphics' Graphics Preset row (#6026, Frontend_PC.cpp's
+  // GraphicsPresets), not PC's
+  MENUOPT_GRAPHICS_PRESET,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

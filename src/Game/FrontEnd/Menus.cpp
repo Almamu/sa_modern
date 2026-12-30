@@ -377,31 +377,36 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
      SCR_DISPLAY,
      1,
      {
-         // #6026 (the user's layout, 2026-12-29): the picture's quality, which
-         // the graphics presets set: Visual FX Quality's split settings (Shadow
+         // #6026 (the user's layout, 2026-12-29): the graphics preset, then the
+         // picture's quality, which the presets set: Visual FX Quality's split
+         // settings (Shadow
          // Quality first, #6025's), Mip Mapping, Anti Aliasing and Smooth
          // Gradients. Render Scale went to Screen, the Draw Distance page to
          // Display (View Distance), PS2 Visuals and Vector Map and Icons to
-         // Visual Style. Back 30 lower for each row past the eighth
-         {MENUOPT_SHADOW_QUALITY, "FED_SHQ", TI_OPTION, SCR_DISPLAY_ADVANCED,
+         // Visual Style
+         // #6026: ten rows, so 27 apart (PC's 30) for Back to stay clear of
+         // the helper text; the PS2 style places them its own way (PS2Respace)
+         {MENUOPT_GRAPHICS_PRESET, "FED_GPR", TI_OPTION, SCR_DISPLAY_ADVANCED,
           57, 127, MENU_ALIGN_LEFT},
+         {MENUOPT_SHADOW_QUALITY, "FED_SHQ", TI_OPTION, SCR_DISPLAY_ADVANCED,
+          57, 154, MENU_ALIGN_LEFT},
          {MENUOPT_PARTICLE_QUALITY, "FED_PTQ", TI_OPTION, SCR_DISPLAY_ADVANCED,
-          0, 0, MENU_ALIGN_LEFT},
+          57, 181, MENU_ALIGN_LEFT},
          {MENUOPT_VEGETATION_QUALITY, "FED_VGQ", TI_OPTION,
-          SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
+          SCR_DISPLAY_ADVANCED, 57, 208, MENU_ALIGN_LEFT},
          {MENUOPT_REFLECTION_QUALITY, "FED_RFQ", TI_OPTION,
-          SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_CLOUD_QUALITY, "FED_CLQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
+          SCR_DISPLAY_ADVANCED, 57, 235, MENU_ALIGN_LEFT},
+         {MENUOPT_CLOUD_QUALITY, "FED_CLQ", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          262, MENU_ALIGN_LEFT},
          {MENUOPT_TEXTURE_FILTERING, "FED_TXF", TI_OPTION, SCR_DISPLAY_ADVANCED,
-          0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
-         {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 0,
-          0, MENU_ALIGN_LEFT},
+          57, 289, MENU_ALIGN_LEFT},
+         {MENUOPT_ONOFF_MIPMAP, "FED_MIP", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          316, MENU_ALIGN_LEFT},
+         {MENUOPT_ANTIALIASING, "FED_AAS", TI_OPTION, SCR_DISPLAY_ADVANCED, 57,
+          343, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_SMOOTH_GRADIENTS, "FED_SMG", TI_OPTION,
-          SCR_DISPLAY_ADVANCED, 0, 0, MENU_ALIGN_LEFT},
-         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 390,
+          SCR_DISPLAY_ADVANCED, 57, 370, MENU_ALIGN_LEFT},
+         {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 320, 395,
           MENU_ALIGN_CENTRE},
      }},
     // 28

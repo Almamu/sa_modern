@@ -881,6 +881,20 @@ public:
 // The menu style (#5680): the PlayStation 2's, the default, or PC's. Kept in
 // sa.ini as [Display] MenuStyle
 bool8 GetMenuStylePS2();
+// Frontend_PC.cpp (#6026): Display > Graphics' Graphics Preset row: the preset
+// the settings are (or Custom), and the row's choice not applied yet (-1 none)
+enum {
+  GRAPHICS_PRESET_VERY_LOW,
+  GRAPHICS_PRESET_LOW,
+  GRAPHICS_PRESET_MEDIUM, // PC's, "Medium (Original)"
+  GRAPHICS_PRESET_HIGH,
+  GRAPHICS_PRESET_ULTRA,
+  GRAPHICS_PRESET_MAX,
+  NUM_GRAPHICS_PRESETS,
+  GRAPHICS_PRESET_CUSTOM = NUM_GRAPHICS_PRESETS,
+};
+int32 GetGraphicsPreset();
+extern int32 GraphicsPresetShown;
 // Frontend_PC.cpp (#6026): a setting read only at the start (Display > Screen's
 // Renderer or Monitor) differs from the one in use
 bool8 IsRestartNeeded();

@@ -322,11 +322,11 @@ const UserSettingsKey UserSettingsKeys[] = {
      " whichever is further, its own range times this or where the fog hides "
      "it"},
     {"Display", "DrawDistanceToFog",
-     "Graphics' Draw Into Fog: 1 (the default) also draws the map out into the "
+     "View Distance's Draw Into Fog: 1 also draws the map out into the "
      "fog, each thing as far as it can still"
      " be seen through it, so nothing pops in in clear air; it costs frame "
      "time (more is drawn). 0 is PC's: each"
-     " thing to its own range times DrawDistance"},
+     " thing to its own range times DrawDistance (the default)"},
     {"Display", "DrawBeyondFarClip",
      "1 (the default) draws what crosses the far clip whole, in the fog's "
      "colour past it, instead of cutting it off"
@@ -346,11 +346,11 @@ const UserSettingsKey UserSettingsKeys[] = {
      "clip): lower draws things deeper in the fog,"
      " and costs more"},
     {"Display", "GrassDistance",
-     "1 (the default) to 3 times how far the grass goes: 1 is further out with "
+     "1 to 3 times how far the grass goes: 1 is further out with "
      "DrawDistance above 1.8 (PC's most),"
      " fading out at its edge and thinning with distance, at most 500 m; it "
      "costs frame time. 0 is PC's: grass to"
-     " 60-80 m whatever DrawDistance is"},
+     " 60-80 m whatever DrawDistance is (the default)"},
     {"Display", "FixAlphaEdges",
      "1 (the default) draws the soft edges of see-through textures (plants, "
      "bushes, grilles) after what's behind them,"
@@ -391,7 +391,8 @@ const UserSettingsKey UserSettingsKeys[] = {
      "card has them"},
     {"Display", "FXAA", "1 for FXAA (with any Antialiasing), 0 for none"},
     {"Display", "SmoothGradients",
-     "1 smooths the colour bands in gradients, 0 is PC's 8-bit frame"},
+     "1 smooths the colour bands in gradients (the default), 0 is PC's 8-bit "
+     "frame"},
     {"Display", "PS2Visuals",
      "Display > Graphics' PS2 Visuals: 1 takes the PlayStation 2's look (its "
      "post effects and timecycp.dat's colours"
@@ -1512,7 +1513,7 @@ const NamedKey NamedKeys[] = {
     {"FramePacing", "Display", "FramePacing", false, NamedKey::BOOL, 0, 1, "0"},
     {"FXAA", "Display", "FXAA", false, NamedKey::BOOL, 0, 1, "0"},
     {"SmoothGradients", "Display", "SmoothGradients", false, NamedKey::BOOL, 0,
-     1, "1"},
+     1, "1"}, // on at the Medium preset too (#6026)
     {"PS2Visuals", "Display", "PS2Visuals", false, NamedKey::BOOL, 0, 1,
      "0"}, // #5791
     {"VectorArt", "Display", "VectorArt", false, NamedKey::BOOL, 0, 1,
@@ -1526,7 +1527,7 @@ const NamedKey NamedKeys[] = {
     {"PedSpawnDistance", "Display", "PedSpawnDistance", false, NamedKey::TEXT,
      0, 0, "1.00"}, // #5824
     {"DrawDistanceToFog", "Display", "DrawDistanceToFog", false, NamedKey::BOOL,
-     0, 1, "1"}, // #5729
+     0, 1, "0"}, // #5729; #6026: the Medium preset's (PC's), "1" before
     // #5782: Renderer.cpp's FOG_FADE_IN_MS_DEFAULT, FOG_FADE_PERCENT_DEFAULT
     // and FOG_DRAW_PIXELS_DEFAULT
     {"FogFadeInMs", "Display", "FogFadeInMs", false, NamedKey::NUMBER, 0, 5000,
@@ -1540,7 +1541,7 @@ const NamedKey NamedKeys[] = {
     {"FixAlphaEdges", "Display", "FixAlphaEdges", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5749
     {"GrassDistance", "Display", "GrassDistance", false, NamedKey::TEXT, 0, 0,
-     "1.00"}, // #5777: CPlantMgr::GetRangeScale
+     "0"}, // #5777: CPlantMgr::GetRangeScale; #6026: the Medium preset's (PC's)
     {"MenuStyle", "Display", "MenuStyle", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5680
     {"HudAspect", "Display", "HudAspect", false, NamedKey::BOOL, 0, 1,

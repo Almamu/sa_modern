@@ -1227,6 +1227,26 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get((char *)GetWindowModeTextKey());
         break;
       }
+      case MENUOPT_GRAPHICS_PRESET: { // #6026: the preset the settings are,
+                                      // or the row's choice before Enter
+        static const char *const Names[NUM_GRAPHICS_PRESETS + 1] = {
+            "FED_PVL", "FED_PLO", "FED_PMD", "FED_PHI",
+            "FED_PUL", "FED_PMX", "FED_PCU"};
+        const int32 Preset = GetGraphicsPreset();
+        if (OptionLoop != CurrentOption) {
+          if (GraphicsPresetShown >= 0) // left unapplied: as Anti Aliasing's
+            SetHelperText(HELPER_ORIGINAL);
+          GraphicsPresetShown = -1;
+        } else if (GraphicsPresetShown >= 0 && GraphicsPresetShown != Preset)
+          SetHelperText(HELPER_APPLY); // as Anti Aliasing's
+        else if (CurrentHelperMessage == HELPER_APPLY &&
+                 m_PrefsAntiAliasingDisp == AntiAliasingInUse())
+          ResetHelperText();
+        pExtraString = TheText.Get(
+            (char *)
+                Names[GraphicsPresetShown >= 0 ? GraphicsPresetShown : Preset]);
+        break;
+      }
       case MENUOPT_RENDERER: // #6026: the renderer's name, as the start-up
                              // window lists it: no GXT key
         AsciiToGxtChar(GetMenuRendererText(), PrintString);
