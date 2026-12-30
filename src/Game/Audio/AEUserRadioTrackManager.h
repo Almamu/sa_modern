@@ -8,8 +8,8 @@
 #pragma once
 
 #include "../Core/dma.h"
+#include "../skeleton/platform.h" // PsThread
 #include <vector>
-#include <windows.h>
 
 class CAEStreamingDecoder;
 
@@ -47,10 +47,11 @@ public:
   bool m_bInitialised;                            // 0x05
   UInt16 m_nNumTracks;                            // 0x06
   bool m_bDecoderAvailable[NUM_USER_TRACK_TYPES]; // 0x08
-  DWORD m_ThreadID;                               // 0x10
-  HANDLE m_hThread;                               // 0x14
-  Int32 m_nScanState; // 0x18: 1 while the scan runs, 2 when it worked and 3
-                      // when it failed
+  // 0x10: PC's CreateThread id, which nothing read, is gone with its Win32
+  // thread (the platform layer's PsThread now, #6143)
+  PsThread *m_hThread; // 0x14
+  Int32 m_nScanState;  // 0x18: 1 while the scan runs, 2 when it worked and 3
+                       // when it failed
 
   // the copy at 4d83b0 (AEAudioHardwarePC.cpp's), the scan's result, cleared
   // once it's read as finished; PC only, and nothing names it, so the name
