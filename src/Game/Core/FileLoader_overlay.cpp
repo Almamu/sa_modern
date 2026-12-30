@@ -299,7 +299,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
       if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
           status != LOADING_MLO &&
           !IsModelIdLoadable(pLine, status == LOADING_VEHICLES,
-                             status == LOADING_PEDS, pFilename))
+                             status == LOADING_PEDS, strFilename))
         continue;
       // nothing reads maxIndex or minIndex
       index = -1;
