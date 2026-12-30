@@ -8,6 +8,7 @@
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (850800-8508a0, #383)
 #include "../Core/Camera.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/handlingMgr.h"
 #include <stdint.h>
 
@@ -84,7 +85,7 @@ void CGrassRenderer::SetGlobalWindBending(float bending) {
 }
 
 static RpMaterial *setMatColourAndTextureCB(RpMaterial *pMat, void *pData) {
-  RwRGBA *pCol = (RwRGBA *)pData;
+  RwRGBA *pCol = static_cast<RwRGBA *>(pData);
 
   pMat->color = *pCol;
 
@@ -303,15 +304,15 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
         // depth, isn't blended twice. A plant whose alpha is below the
         // reference has no texel above it: one draw, as PC's
         if (ps2Alpha >= GRASS_PS2_ALPHA_TEST_REF) {
-          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                           (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                           (void *)(uintptr_t)(2 * GRASS_PS2_ALPHA_TEST_REF));
+          RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                                rwALPHATESTFUNCTIONGREATEREQUAL);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                                2 * GRASS_PS2_ALPHA_TEST_REF);
           RpAtomicRender(pAtomic);
-          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-          RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                           (void *)rwALPHATESTFUNCTIONALWAYS);
+          RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+          RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                                rwALPHATESTFUNCTIONALWAYS);
         }
       }
 

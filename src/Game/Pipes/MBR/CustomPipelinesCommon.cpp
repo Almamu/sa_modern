@@ -102,7 +102,7 @@ SetSurfacePropertiesWithSpecular(const RwSurfaceProperties *pSurfaceProps,
   flags &= rxGEOMETRY_MODULATE | rxGEOMETRY_PRELIT;
 
   if ((flags & rxGEOMETRY_MODULATE) &&
-      *(const RwUInt32 *)pColor != 0xFFFFFFFF) {
+      *reinterpret_cast<const RwUInt32 *>(pColor) != 0xFFFFFFFF) {
     float fDiffuse = pSurfaceProps->diffuse * (1.0f / 255.0f);
     material.Diffuse.r = pColor->red * fDiffuse;
     material.Diffuse.g = pColor->green * fDiffuse;
