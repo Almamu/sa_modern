@@ -1456,28 +1456,25 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     CentreY = *(float *)&ScriptParams[2];
     Width = *(float *)&ScriptParams[3] * 0.5f;
     Height = *(float *)&ScriptParams[4] * 0.5f;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .eWindowType = WINDOW_SPRITE_WITH_ROTATION;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptSpriteIndex = ScriptParams[0] - 1;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMinY = ((CentreY - Height) * (RsGlobal.screenHeight *
-                                                 (1.0f / DEFAULT_HUD_HEIGHT)));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectMaxY = ((CentreY + Height) * (RsGlobal.screenHeight *
-                                                 (1.0f / DEFAULT_HUD_HEIGHT)));
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectRotation = DEGTORAD(*(float *)&ScriptParams[5]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .ScriptRectColour = CRGBA(ScriptParams[6], ScriptParams[7],
-                                  ScriptParams[8], ScriptParams[9]);
-    CTheScripts::IntroRectangles[CTheScripts::NumberOfIntroRectanglesThisFrame]
-        .pTitle[0] = '\0';
-    CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    // a sprite past this frame's full list isn't drawn (#6141)
+    if (intro_script_rectangle *pRect =
+            CTheScripts::GetIntroRectangleThisFrame()) {
+      pRect->eWindowType = WINDOW_SPRITE_WITH_ROTATION;
+      pRect->ScriptSpriteIndex = ScriptParams[0] - 1;
+      pRect->ScriptRectMinX = (CentreX - Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMinY =
+          ((CentreY - Height) *
+           (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT)));
+      pRect->ScriptRectMaxX = (CentreX + Width) * HUD_STRETCH_X;
+      pRect->ScriptRectMaxY =
+          ((CentreY + Height) *
+           (RsGlobal.screenHeight * (1.0f / DEFAULT_HUD_HEIGHT)));
+      pRect->ScriptRectRotation = DEGTORAD(*(float *)&ScriptParams[5]);
+      pRect->ScriptRectColour = CRGBA(ScriptParams[6], ScriptParams[7],
+                                      ScriptParams[8], ScriptParams[9]);
+      pRect->pTitle[0] = '\0';
+      CTheScripts::NumberOfIntroRectanglesThisFrame++;
+    }
     return 0;
   case COMMAND_TASK_USE_ATTRACTOR: {
     CollectParameters(2);

@@ -888,6 +888,11 @@ public:
   static void PrintListSizes();
   static void RemoveScriptTextureDictionary();
   static void DrawScriptSpritesAndRectangles(Bool8 bBeforeFade);
+  // The entry this frame's next script text line or rectangle is set up in,
+  // or nullptr once the frame's list is full (#6141): the text, rectangle and
+  // sprite commands drop what doesn't fit
+  static intro_text_line *GetIntroTextLineThisFrame();
+  static intro_script_rectangle *GetIntroRectangleThisFrame();
   static void Init();
   static void Shutdown() { RemoveScriptTextureDictionary(); }
   static void WipeLocalVariableMemoryForMissionScript();
