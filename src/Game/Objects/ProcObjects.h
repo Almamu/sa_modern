@@ -10,10 +10,13 @@ class CPlantLocTri;
 
 // ProcObjectMan_c's limits: procobj.dat's surface entries, the objects placed
 // at once, and the ones aligned to a sloping surface (each takes a matrix).
-// Real names unknown: Android has the literals
-#define MAX_PROC_SURFACE_INFOS 128   // real name unknown
-#define MAX_PROC_ENTITY_ITEMS 512    // real name unknown
-#define MAX_PROC_ALIGNED_OBJECTS 200 // real name unknown
+// Real names unknown: Android has the literals. #6063: PC's 128, 512 and 200.
+// PC's procobj.dat has 106 entries, and LoadDataFile wrote past the table's
+// end with more; full, AddObject places no more objects (a surface's rocks,
+// bushes and litter left out), as in PC
+#define MAX_PROC_SURFACE_INFOS 256    // real name unknown
+#define MAX_PROC_ENTITY_ITEMS 8192    // real name unknown
+#define MAX_PROC_ALIGNED_OBJECTS 2048 // real name unknown
 // ProcSurfaceInfo_c::Init: a surface's objects are placed within its distance
 // of the camera, at most this
 #define MAX_PROC_OBJECT_DIST 80.0f // real name unknown

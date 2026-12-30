@@ -19,6 +19,8 @@
 // startup (84fd00-84fda0, #383)
 #include "../Vehicles/handlingMgr.h"
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+
 // The numbers left bare in this file (#4452) are Android's literals too: the
 // rotations' degrees to radians (/ 180.0f * PI, where Maths.h's DEGTORAD
 // multiplies first), the 0.95f ground normal below which an object is aligned
@@ -413,6 +415,13 @@ void ProcObjectMan_c::LoadDataFile() {
   while ((pLine = CFileLoader::LoadLine(fileId)) != nullptr) {
     if (*pLine == '#' || *pLine == '\0')
       continue;
+
+    // #6063: PC wrote past the table with more entries than it holds
+    if (m_numProcSurfaceInfos >= MAX_PROC_SURFACE_INFOS) {
+      PortLogWarn("procobj.dat: more than %d entries; the rest are left out\n",
+                  MAX_PROC_SURFACE_INFOS);
+      break;
+    }
 
     char surfaceName[64];
     char objName[64];

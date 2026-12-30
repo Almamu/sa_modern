@@ -82,30 +82,30 @@ void CMemoryHeap::Init(void *pBuffer, size_t size, bool bIncludeCommonSizes) {
   m_id = -1;
   m_restrictMemoryMove = true;
 
-  m_pHeap = (uint8 *)pBuffer;
+  m_pHeap = static_cast<uint8 *>(pBuffer);
 
   // the end marker block
   size -= sizeof(HeapBlockDesc);
-  m_pHeapEnd = (HeapBlockDesc *)(m_pHeap + size);
+  m_pHeapEnd = reinterpret_cast<HeapBlockDesc *>(m_pHeap + size);
   m_pHeapEnd->isAllocated = true;
   m_pHeapEnd->refId = -1;
   m_pHeapEnd->blockSize = 0;
-  m_pHeapEnd->m_pPrevBlock = (HeapBlockDesc *)m_pHeap;
+  m_pHeapEnd->m_pPrevBlock = GetFirstHeapBlock();
 
   // one free block covering the heap
-  ((HeapBlockDesc *)m_pHeap)->blockSize = size - sizeof(HeapBlockDesc);
-  ((HeapBlockDesc *)m_pHeap)->isAllocated = false;
-  ((HeapBlockDesc *)m_pHeap)->m_pPrevBlock = nullptr;
+  GetFirstHeapBlock()->blockSize = size - sizeof(HeapBlockDesc);
+  GetFirstHeapBlock()->isAllocated = false;
+  GetFirstHeapBlock()->m_pPrevBlock = nullptr;
 
   m_startFreeBlock.m_pNextFreeBlock = &m_endFreeBlock;
   m_endFreeBlock.m_pPrevFreeBlock = &m_startFreeBlock;
   m_endFreeBlock.hb.blockSize = HEAP_END_FREE_BLOCK_SIZE;
-  m_startFreeBlock.InsertHeapFreeBlock((HeapFreeBlockDesc *)m_pHeap);
+  m_startFreeBlock.InsertHeapFreeBlock(AsHeapFreeBlock(GetFirstHeapBlock()));
 
   if (bIncludeCommonSizes) {
     m_pCommonSizes = nullptr;
-    m_pCommonSizes =
-        (CommonSize *)Malloc(sizeof(CommonSize) * NUM_COMMON_SIZES);
+    m_pCommonSizes = static_cast<CommonSize *>(
+        Malloc(sizeof(CommonSize) * NUM_COMMON_SIZES));
 
     for (int32 i = 0; i < NUM_COMMON_SIZES; i++)
       m_pCommonSizes[i].Init((i + 1) * HEAP_BLOCK_ALIGNMENT);
@@ -125,17 +125,16 @@ HeapFreeBlockDesc *CMemoryHeap::AppendFreeBlocks(HeapFreeBlockDesc *pBlock) {
   HeapBlockDesc *pPrevBlock = pBlock->hb.m_pPrevBlock;
 
   if (pNextBlock->isAllocated == false) {
-    ((HeapFreeBlockDesc *)pNextBlock)->RemoveHeapFreeBlock();
+    AsHeapFreeBlock(pNextBlock)->RemoveHeapFreeBlock();
     pNextBlock = GetNextHeapBlock(pNextBlock);
   }
 
   if (pPrevBlock && pPrevBlock->isAllocated == false) {
-    ((HeapFreeBlockDesc *)pPrevBlock)->RemoveHeapFreeBlock();
-    pBlock = (HeapFreeBlockDesc *)pPrevBlock;
+    AsHeapFreeBlock(pPrevBlock)->RemoveHeapFreeBlock();
+    pBlock = AsHeapFreeBlock(pPrevBlock);
   }
 
-  pBlock->hb.blockSize =
-      (uint8 *)pNextBlock - (uint8 *)pBlock - sizeof(HeapBlockDesc);
+  pBlock->hb.blockSize = GetHeapBlockSizeTo(&pBlock->hb, pNextBlock);
   pNextBlock->m_pPrevBlock = &pBlock->hb;
   return pBlock;
 }
@@ -147,13 +146,12 @@ void CMemoryHeap::FillInBlockData(HeapBlockDesc *pBlock,
 
   pBlock->blockSize = size;
 
-  pNewBlock = (HeapFreeBlockDesc *)GetNextHeapBlock(pBlock);
+  pNewBlock = AsHeapFreeBlock(GetNextHeapBlock(pBlock));
 
-  if ((HeapBlockDesc *)pNewBlock < pNextBlock - 1) {
+  if (&pNewBlock->hb < pNextBlock - 1) {
     RegisterMalloc(pBlock);
 
-    pNewBlock->hb.blockSize =
-        (uint8 *)pNextBlock - (uint8 *)pNewBlock - sizeof(HeapBlockDesc);
+    pNewBlock->hb.blockSize = GetHeapBlockSizeTo(&pNewBlock->hb, pNextBlock);
     pNewBlock->hb.isAllocated = false;
     pNewBlock->hb.m_pPrevBlock = pBlock;
 
@@ -169,9 +167,8 @@ void CMemoryHeap::FillInBlockData(HeapBlockDesc *pBlock,
       m_startFreeBlock.InsertOrderedHeapFreeBlock(pNewBlock);
     }
   } else {
-    if ((HeapBlockDesc *)pNewBlock < pNextBlock)
-      pBlock->blockSize =
-          (uint8 *)pNextBlock - (uint8 *)pBlock - sizeof(HeapBlockDesc);
+    if (&pNewBlock->hb < pNextBlock)
+      pBlock->blockSize = GetHeapBlockSizeTo(pBlock, pNextBlock);
 
     pNextBlock->m_pPrevBlock = pBlock;
     RegisterMalloc(pBlock);
@@ -193,7 +190,7 @@ void *CMemoryHeap::Malloc(size_t size) {
       HeapBlockDesc *pSmallBlock = m_pCommonSizes[index].Malloc();
       if (pSmallBlock) {
         RegisterMalloc(pSmallBlock);
-        return (void *)(pSmallBlock + 1);
+        return GetMemPtrFromHeapBlock(pSmallBlock);
       }
     }
   }
@@ -240,7 +237,7 @@ void *CMemoryHeap::Realloc(void *pMem, size_t size) {
     size = (size & ~(HEAP_BLOCK_ALIGNMENT - 1)) + HEAP_BLOCK_ALIGNMENT;
 
   if (size <= pDesc->blockSize) {
-    RegisterFree((HeapFreeBlockDesc *)pDesc);
+    RegisterFree(AsHeapFreeBlock(pDesc));
     FillInBlockData(pDesc, GetNextHeapBlock(pDesc), size);
     return pMem;
   }
@@ -248,13 +245,13 @@ void *CMemoryHeap::Realloc(void *pMem, size_t size) {
   HeapBlockDesc *pNextDesc = GetNextHeapBlock(pDesc);
 
   if (pNextDesc->isAllocated == false) {
-    HeapFreeBlockDesc *pNextFreeDesc = (HeapFreeBlockDesc *)pNextDesc;
+    HeapFreeBlockDesc *pNextFreeDesc = AsHeapFreeBlock(pNextDesc);
     HeapBlockDesc *pNextNextDesc = GetNextHeapBlock(pNextDesc);
 
     if (pDesc->blockSize + pNextDesc->blockSize + sizeof(HeapBlockDesc) >=
         size) {
       pNextFreeDesc->RemoveHeapFreeBlock();
-      RegisterFree((HeapFreeBlockDesc *)pDesc);
+      RegisterFree(AsHeapFreeBlock(pDesc));
       FillInBlockData(pDesc, pNextNextDesc, size);
       return pMem;
     }
@@ -314,7 +311,7 @@ void CMemoryHeap::ParseHeap() const {
   // a map of the heap in heap.txt: per block a '#' for its header, then one
   // character per 16 bytes, the owner's id as a letter ('*' for id 0); 64
   // characters (1K) per line
-  pBlock = (HeapBlockDesc *)m_pHeap;
+  pBlock = GetFirstHeapBlock();
   while (pBlock < m_pHeapEnd) {
     // Android's is blockSize >> 4. The original counts the header too and takes
     // it back after the if/else: it runs both the `inc` and the `dec`, which cl
@@ -392,7 +389,7 @@ char *CMemoryHeap::MoveHeapBlock(HeapFreeBlockDesc *pNewBlock,
 
   Free(GetMemPtrFromHeapBlock(pOldBlock));
 
-  return (char *)GetMemPtrFromHeapBlock(&pNewBlock->hb);
+  return static_cast<char *>(GetMemPtrFromHeapBlock(&pNewBlock->hb));
 }
 
 HeapFreeBlockDesc *CMemoryHeap::WhereShouldMemoryMove(void *pMem) {
@@ -438,10 +435,13 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align) {
   HeapFreeBlockDesc *pNewBlock = WhereShouldMemoryMove(pMem);
   if (pNewBlock) {
     HeapBlockDesc *pBlock = GetHeapBlockFromMemPtr(pMem);
-    int32 unalignedSize = (int32)((uint8 *)pMemAlign - (uint8 *)pMem);
+    int32 unalignedSize =
+        (int32)(static_cast<uint8 *>(pMemAlign) - static_cast<uint8 *>(pMem));
     int32 alignedSize =
-        (int32)((uint8 *)pMem - (uint8 *)pMemAlign + pBlock->blockSize);
-    uint8 *pNewMem = (uint8 *)GetMemPtrFromHeapBlock(&pNewBlock->hb);
+        (int32)(static_cast<uint8 *>(pMem) - static_cast<uint8 *>(pMemAlign) +
+                pBlock->blockSize);
+    uint8 *pNewMem =
+        static_cast<uint8 *>(GetMemPtrFromHeapBlock(&pNewBlock->hb));
 
     alignedSize &= ~(align - 1);
 
@@ -455,7 +455,8 @@ void *CMemoryHeap::MoveMemory(void *pMem, void **ppMemAlign, int32 align) {
     memcpy(pNewMem, pMem, unalignedSize);
 
     pMemAlign = pNewMem + pBlock->blockSize - alignedSize;
-    pMemAlign = (void *)((u_native)pMemAlign & ~(align - 1));
+    pMemAlign = reinterpret_cast<void *>(reinterpret_cast<u_native>(pMemAlign) &
+                                         ~(align - 1));
     memcpy(pMemAlign, *ppMemAlign, alignedSize);
 
     *ppMemAlign = pMemAlign;

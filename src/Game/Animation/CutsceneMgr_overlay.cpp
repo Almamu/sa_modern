@@ -70,7 +70,7 @@ struct AudioTrackNameIdAssoc {
 // constants and the two dynamically initialised members. Android has no
 // initialisers on them; the `= 0`s stand for what the PC binary shows and
 // neither binary can spell out.
-CObject *CCutsceneMgr::ms_pCutsceneObjects[MAX_CUTSCENE_OBJECTS];
+CCutsceneObject *CCutsceneMgr::ms_pCutsceneObjects[MAX_CUTSCENE_OBJECTS];
 char CCutsceneMgr::ms_cutsceneName[CUTSCENE_NAME_LENGTH];
 CAnimBlendAssocGroup CCutsceneMgr::ms_cutsceneAssociations;
 int32 CCutsceneMgr::ms_cutscenePlayStatus = 0;
@@ -801,7 +801,8 @@ void CCutsceneMgr::LoadCutsceneData_loading() {
 
   LoadCutsceneData_postload();
 
-  CObject *pCutSceneObject = nullptr; // a repeat follows the object it repeats
+  // a repeat follows the object it repeats
+  CCutsceneObject *pCutSceneObject = nullptr;
 
   for (i = 0; i < ms_numLoadObjectNames; i++) {
     if (!ms_bRepeatObject[i])
@@ -823,7 +824,7 @@ void CCutsceneMgr::LoadCutsceneData_loading() {
     if (pEffect->m_iObjectAttach > 0 &&
         pEffect->m_iObjectAttach < ms_numCutsceneObjs + 1) {
       CObject *p_parentObj = ms_pCutsceneObjects[pEffect->m_iObjectAttach - 1];
-      RpClump *pClump = (RpClump *)p_parentObj->GetRwObject();
+      RpClump *pClump = p_parentObj->GetRwClump();
 
       if (IsClumpSkinned(pClump)) {
         int32 iBoneID = atoi(pEffect->m_cItemAttach);
@@ -1020,7 +1021,7 @@ void CCutsceneMgr::DeleteCutsceneData_overlay() {
 }
 
 RpAtomic *CalculateBoundingSphereRadiusCB(RpAtomic *pAtomic, void *data) {
-  float *pRadius = (float *)data;
+  float *pRadius = static_cast<float *>(data);
   float radius = RpAtomicGetBoundingSphere(pAtomic)->radius;
   RwV3d centre = RpAtomicGetBoundingSphere(pAtomic)->center;
   RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
@@ -1058,13 +1059,14 @@ void UpdateCutsceneObjectBoundingBox(RpClump *pClump, int32 modelIndex) {
       CVector(radius, radius, radius));
 }
 
-CObject *CCutsceneMgr::CreateCutsceneObject(int32 id) {
+CCutsceneObject *CCutsceneMgr::CreateCutsceneObject(int32 id) {
   CStreaming::ImGonnaUseStreamingMemory();
 
   if (id >= MODEL_CUTOBJ01 && id <= MODEL_CUTOBJ20) {
     CModelInfo::GetModelInfo(id)->SetColModel(
         &CTempColModels::ms_colModelCutObj[id - MODEL_CUTOBJ01], false);
-    RpClump *pClump = (RpClump *)CModelInfo::GetModelInfo(id)->GetRwObject();
+    RpClump *pClump = reinterpret_cast<RpClump *>(
+        CModelInfo::GetModelInfo(id)->GetRwObject());
     float radius = 0.0f;
     CTempColModels::ms_colModelCutObj[id - MODEL_CUTOBJ01].SetBoundRadius(
         radius);
@@ -1091,7 +1093,7 @@ CObject *CCutsceneMgr::AddCutsceneHead(CObject *pPed, int32 headId) {
 }
 
 void CCutsceneMgr::SetCutsceneAnim(const char *pName, CObject *pObject) {
-  RpClump *pClump = (RpClump *)pObject->m_pRwObject;
+  RpClump *pClump = pObject->GetRwClump();
   CAnimBlendClumpData *pAnimBlendClump;
 
   CAnimBlendStaticAssociation *pAssoc =
@@ -1125,24 +1127,25 @@ void CCutsceneMgr::SetCutsceneAnimToLoop(const char *pName) {
   pAnim->SetFlag(ABA_FLAG_ISLOOPED);
 }
 
-void CCutsceneMgr::AttachObjectToBone(CObject *pObject, CObject *pParent,
-                                      int32 boneId) {
-  RpClump *pClump = (RpClump *)pParent->GetRwObject();
+void CCutsceneMgr::AttachObjectToBone(CCutsceneObject *pObject,
+                                      CCutsceneObject *pParent, int32 boneId) {
+  RpClump *pClump = pParent->GetRwClump();
   RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(pClump);
   int32 bone = RpHAnimIDGetIndex(pHierarchy, boneId);
-  ((CCutsceneObject *)pObject)->AttachToBone((CCutsceneObject *)pParent, bone);
+  pObject->AttachToBone(pParent, bone);
 }
 
-void CCutsceneMgr::AttachObjectToFrame(CObject *pObject, CEntity *pParent,
-                                       const char *pName) {
-  RpClump *pClump = (RpClump *)pParent->GetRwObject();
+void CCutsceneMgr::AttachObjectToFrame(CCutsceneObject *pObject,
+                                       CEntity *pParent, const char *pName) {
+  RpClump *pClump = pParent->GetRwClump();
   AnimBlendFrameData *pFrameData = RpAnimBlendClumpFindFrame(pClump, pName);
-  ((CCutsceneObject *)pObject)->AttachToFrame(pFrameData->pFrame);
+  pObject->AttachToFrame(pFrameData->pFrame);
 }
 
-void CCutsceneMgr::AttachObjectToParent(CObject *pObject, CEntity *pParent) {
-  RpClump *pClump = (RpClump *)pParent->GetRwObject();
-  ((CCutsceneObject *)pObject)->AttachToFrame(RpClumpGetFrame(pClump));
+void CCutsceneMgr::AttachObjectToParent(CCutsceneObject *pObject,
+                                        CEntity *pParent) {
+  RpClump *pClump = pParent->GetRwClump();
+  pObject->AttachToFrame(RpClumpGetFrame(pClump));
 }
 
 void CCutsceneMgr::StartCutscene() {
@@ -1165,10 +1168,9 @@ void CCutsceneMgr::SetupCutsceneToStart() {
 
   while (numObjs--) {
     pAssoc = RpAnimBlendClumpGetFirstAssociation(
-        (RpClump *)ms_pCutsceneObjects[numObjs]->m_pRwObject);
+        ms_pCutsceneObjects[numObjs]->GetRwClump());
     if (pAssoc) {
-      if (((CCutsceneObject *)ms_pCutsceneObjects[numObjs])
-              ->IsAttachedToMatrix())
+      if (ms_pCutsceneObjects[numObjs]->IsAttachedToMatrix())
         pAssoc->ClearFlag(ABA_FLAG_CANEXTRACTVELOCITY);
       else {
         CAnimBlendHierarchy *pAnim = pAssoc->GetAnimHierarchy();
@@ -1183,14 +1185,12 @@ void CCutsceneMgr::SetupCutsceneToStart() {
 
         ms_pCutsceneObjects[numObjs]->SetPosition(ms_cutsceneOffset + posn);
         CVector vecSet = posn + ms_cutsceneOffset;
-        ((CCutsceneObject *)ms_pCutsceneObjects[numObjs])
-            ->SetInitialPos(vecSet);
+        ms_pCutsceneObjects[numObjs]->SetInitialPos(vecSet);
       }
       pAssoc->SetFlag(ABA_FLAG_ISPLAYING);
     } else {
       ms_pCutsceneObjects[numObjs]->SetPosition(ms_cutsceneOffset);
-      ((CCutsceneObject *)ms_pCutsceneObjects[numObjs])
-          ->SetInitialPos(ms_cutsceneOffset);
+      ms_pCutsceneObjects[numObjs]->SetInitialPos(ms_cutsceneOffset);
     }
 
     CWorld::Add(ms_pCutsceneObjects[numObjs]);
@@ -1287,8 +1287,7 @@ void CCutsceneMgr::Update_overlay() {
       int32 modelIndex = pObject->GetModelIndex();
 
       if (modelIndex >= MODEL_CUTOBJ01 && modelIndex <= MODEL_CUTOBJ20)
-        UpdateCutsceneObjectBoundingBox((RpClump *)pObject->GetRwObject(),
-                                        modelIndex);
+        UpdateCutsceneObjectBoundingBox(pObject->GetRwClump(), modelIndex);
     }
 
     if (bCameraAvailable) {

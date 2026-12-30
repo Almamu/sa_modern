@@ -24,6 +24,10 @@ public:
   explicit CQuaternion(const RwV3d &);
   CQuaternion(const CQuaternion &);
   CQuaternion(const QuaternionData &q) { Set(q.v[0], q.v[1], q.v[2], q.v[3]); }
+  // The four values as the QuaternionData an animation's key frames keep.
+  // Not in the DWARF: real name unknown, the reverse of the constructor above
+  // (was a (QuaternionData &) cast at each use in CAnimManager::LoadAnimFile)
+  QuaternionData GetData() const { return {{x, y, z, w}}; }
   ~CQuaternion() {}
 
   void Set(const RwMatrix &mat);
