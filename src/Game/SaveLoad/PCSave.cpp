@@ -79,7 +79,7 @@ bool C_PcSave::DeleteSlot(int32 SlotNumber) {
 // #5738: a save file's slot from its name, GTASAsf<n>.b (any case, n from 1
 // with no leading 0, GenerateGameFilename's form): n - 1, or -1 for any other
 // name
-static int32 SaveFileSlot(const char *pName) {
+int32 C_PcSave::SaveFileSlot(const char *pName) {
   const char *pPrefix = "GTASAsf";
   while (*pPrefix) {
     if (tolower((unsigned char)*pName++) != tolower((unsigned char)*pPrefix++))
