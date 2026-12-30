@@ -280,7 +280,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
   case COMMAND_LOAD_AND_LAUNCH_MISSION_INTERNAL: {
     // LoadMissionScript's work, reading from the mission pack's SCR.SCM first
     // when one is running. The mission goes after the PC's SIZE_MAIN_SCRIPT
-    // (200000) bytes of main script, where Android's is 270000
+    // (200000) bytes of main script, where Android's is 270000. #6065: after
+    // the main script's part and into the mission's, as main.scm's header
+    // sized them (CTheScripts::FitScriptSpace; PC's with 1.0's main.scm)
     CRunningScript *pNewOne;
     Int32 SeekPosition;
 
@@ -320,20 +322,20 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
 
         if (id > 0) {
           CFileMgr::Seek(id, SeekPosition, 0);
-          SizeRead = CFileMgr::Read(
-              id, (char *)&CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT],
-              SIZE_MISSION_SCRIPT);
+          SizeRead =
+              CFileMgr::Read(id, (char *)CTheScripts::GetMissionScriptSpace(),
+                             CTheScripts::GetMissionScriptSpaceSize());
           CFileMgr::CloseFile(id);
 
           if (SizeRead >= 1) {
             CTheScripts::WipeLocalVariableMemoryForMissionScript();
             pNewOne = CTheScripts::StartNewScript(
-                &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT]);
+                CTheScripts::GetMissionScriptSpace());
 
             pNewOne->IsThisAMissionScript = TRUE;
             pNewOne->ThisMustBeTheOnlyMissionRunning = TRUE;
             pNewOne->BaseAddressOfThisScript =
-                &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT];
+                CTheScripts::GetMissionScriptSpace();
 
             CTheScripts::bAlreadyRunningAMissionScript = TRUE;
 
@@ -348,18 +350,17 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     if (!CGame::bMissionPackGame) {
       s_native id = CFileMgr::OpenFile("data\\script\\main.scm", "rb");
       CFileMgr::Seek(id, SeekPosition, 0);
-      CFileMgr::Read(id, (char *)&CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT],
-                     SIZE_MISSION_SCRIPT);
+      CFileMgr::Read(id, (char *)CTheScripts::GetMissionScriptSpace(),
+                     CTheScripts::GetMissionScriptSpaceSize());
       CFileMgr::CloseFile(id);
 
       CTheScripts::WipeLocalVariableMemoryForMissionScript();
-      pNewOne = CTheScripts::StartNewScript(
-          &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT]);
+      pNewOne =
+          CTheScripts::StartNewScript(CTheScripts::GetMissionScriptSpace());
 
       pNewOne->IsThisAMissionScript = TRUE;
       pNewOne->ThisMustBeTheOnlyMissionRunning = TRUE;
-      pNewOne->BaseAddressOfThisScript =
-          &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT];
+      pNewOne->BaseAddressOfThisScript = CTheScripts::GetMissionScriptSpace();
 
       CTheScripts::bAlreadyRunningAMissionScript = TRUE;
 

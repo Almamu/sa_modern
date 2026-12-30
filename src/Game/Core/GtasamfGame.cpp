@@ -68,7 +68,7 @@ gtasamf_i32 GtasamfPlayerVehicleModel() {
 }
 
 int GtasamfScriptGlobal(gtasamf_i32 index, gtasamf_i32 *out) {
-  if (index < 0 || index >= SIZE_MAIN_SCRIPT / 4)
+  if (index < 0 || (uint32)index >= CTheScripts::GetMainScriptSpaceSize() / 4)
     return 0;
   memcpy(out, &CTheScripts::ScriptSpace[index * 4], 4);
   return 1;
