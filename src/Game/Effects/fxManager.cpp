@@ -14,6 +14,7 @@
 #include "../RwStuff/TxdStore.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+#include "../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452), Android's literals too: a
 // triangle's 180 degrees, the brightness' 0.6f and 0.4f over the day and night
@@ -107,13 +108,13 @@ void FxManager_c::Update(RwCamera *camPtr, float deltaTime) {
 
   FxSystemBP_c *fxSysBPPtr;
 
-  for (fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
-       fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetNext(fxSysBPPtr))
+  for (fxSysBPPtr = m_fxSystemBPList.GetHead(); fxSysBPPtr;
+       fxSysBPPtr = m_fxSystemBPList.GetNext(fxSysBPPtr))
     fxSysBPPtr->Update(deltaTime);
 
-  FxSystem_c *fxSysPtr = (FxSystem_c *)m_fxSystemList.GetHead();
+  FxSystem_c *fxSysPtr = m_fxSystemList.GetHead();
   while (fxSysPtr) {
-    FxSystem_c *nextPtr = (FxSystem_c *)m_fxSystemList.GetNext(fxSysPtr);
+    FxSystem_c *nextPtr = m_fxSystemList.GetNext(fxSysPtr);
 
     if (fxSysPtr->Update(camPtr, deltaTime))
       DestroyFxSystem(fxSysPtr);
@@ -130,19 +131,19 @@ void FxManager_c::Render(RwCamera *camPtr, bool8 doHeatHaze) {
 
   m_foundHeatHazeInfo = false;
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
 
   FxSystemBP_c *fxSysBPPtr;
 
-  for (fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead(); fxSysBPPtr;
-       fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetNext(fxSysBPPtr))
+  for (fxSysBPPtr = m_fxSystemBPList.GetHead(); fxSysBPPtr;
+       fxSysBPPtr = m_fxSystemBPList.GetNext(fxSysBPPtr))
     fxSysBPPtr->Render(camPtr, brightness, doHeatHaze);
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 void FxManager_c::UnloadFxProject() {
@@ -267,13 +268,11 @@ FxSystem_c *FxManager_c::CreateFxSystem(FxSystemBP_c *fxSysBPPtr,
 
 void FxManager_c::DestroyFxSystem(FxSystem_c *fxSysPtr) {
   for (int32 i = 0; i < fxSysPtr->m_bpPtr->m_numFxPrimBPs; i++) {
-    FxEmitterPrt_c *prtPtr =
-        (FxEmitterPrt_c *)fxSysPtr->m_bpPtr->m_fxPrimBPPtrs[i]
-            ->m_particleList.GetHead();
+    FxEmitterPrt_c *prtPtr = static_cast<FxEmitterPrt_c *>(
+        fxSysPtr->m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetHead());
     while (prtPtr) {
-      FxEmitterPrt_c *nextPtr =
-          (FxEmitterPrt_c *)fxSysPtr->m_bpPtr->m_fxPrimBPPtrs[i]
-              ->m_particleList.GetNext(prtPtr);
+      FxEmitterPrt_c *nextPtr = static_cast<FxEmitterPrt_c *>(
+          fxSysPtr->m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.GetNext(prtPtr));
 
       if (prtPtr->m_fxSysPtr == fxSysPtr) {
         fxSysPtr->m_bpPtr->m_fxPrimBPPtrs[i]->m_particleList.RemoveItem(prtPtr);
@@ -291,9 +290,9 @@ void FxManager_c::DestroyFxSystem(FxSystem_c *fxSysPtr) {
 }
 
 void FxManager_c::DestroyAllFxSystems() {
-  FxSystem_c *fxSysPtr = (FxSystem_c *)m_fxSystemList.GetHead();
+  FxSystem_c *fxSysPtr = m_fxSystemList.GetHead();
   while (fxSysPtr) {
-    FxSystem_c *nextPtr = (FxSystem_c *)m_fxSystemList.GetNext(fxSysPtr);
+    FxSystem_c *nextPtr = m_fxSystemList.GetNext(fxSysPtr);
 
     DestroyFxSystem(fxSysPtr);
 
@@ -309,8 +308,8 @@ void FxManager_c::DestroyAllFxSystems() {
 // Before those matrices are freed, each system attached to one of them takes
 // its own copy, as the owners of attached systems do (CopyParentMatrix)
 void FxManager_c::DetachFromMatrices(RwMatrix *matrices, int32 numMatrices) {
-  for (FxSystem_c *fxSysPtr = (FxSystem_c *)m_fxSystemList.GetHead(); fxSysPtr;
-       fxSysPtr = (FxSystem_c *)m_fxSystemList.GetNext(fxSysPtr)) {
+  for (FxSystem_c *fxSysPtr = m_fxSystemList.GetHead(); fxSysPtr;
+       fxSysPtr = m_fxSystemList.GetNext(fxSysPtr)) {
     if (fxSysPtr->m_parentMat >= matrices &&
         fxSysPtr->m_parentMat < matrices + numMatrices)
       fxSysPtr->CopyParentMatrix();
@@ -320,12 +319,12 @@ void FxManager_c::DetachFromMatrices(RwMatrix *matrices, int32 numMatrices) {
 FxSystemBP_c *FxManager_c::FindFxSystemBP(const char *name) {
   uint32 hashKey = CKeyGen::GetUppercaseKey(name);
 
-  FxSystemBP_c *fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetHead();
+  FxSystemBP_c *fxSysBPPtr = m_fxSystemBPList.GetHead();
   while (fxSysBPPtr) {
     if (hashKey == fxSysBPPtr->m_hashName)
       return fxSysBPPtr;
 
-    fxSysBPPtr = (FxSystemBP_c *)m_fxSystemBPList.GetNext(fxSysBPPtr);
+    fxSysBPPtr = m_fxSystemBPList.GetNext(fxSysBPPtr);
   }
 
   char txt[128];
@@ -341,10 +340,10 @@ void FxManager_c::ReturnParticle(FxEmitterPrt_c *prtPtr) {
 Particle_c *FxManager_c::GetParticle(int8 primType) {
   switch (primType) {
   case FX_PRIM_EMITTER: {
-    Particle_c *pPrt = (Particle_c *)m_emitterParticleList.RemoveHead();
+    Particle_c *pPrt = m_emitterParticleList.RemoveHead();
     // #6063: PC's gave none here (FX_MAX_EMITTER_PARTICLES)
     if (pPrt == nullptr && AddEmitterParticles())
-      pPrt = (Particle_c *)m_emitterParticleList.RemoveHead();
+      pPrt = m_emitterParticleList.RemoveHead();
     return pPrt;
   }
   }
@@ -396,8 +395,7 @@ void FxManager_c::FreeUpParticle() {
   while (!done) {
     int32 numSystems = m_fxSystemList.GetNumItems();
     int32 sysId = rand() % numSystems;
-    FxSystem_c *pFxSys =
-        (FxSystem_c *)m_fxSystemList.GetItemOffset(true, sysId);
+    FxSystem_c *pFxSys = m_fxSystemList.GetItemOffset(true, sysId);
 
     if (!pFxSys->m_mustCreatePrts) {
       if (pFxSys->m_bpPtr->FreePrtFromSystem(pFxSys)) {

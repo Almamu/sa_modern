@@ -37,6 +37,11 @@ public:
   // s_native, where Android has int32: the effects' operator news give it a
   // size_t, a 64-bit one in the port (#4471)
   uint8 *GetMem(s_native numBytes, int32 alignment);
+  // GetMem for an array of count Ts. Not in the DWARF: real name unknown,
+  // named after GetMem (was a cast of GetMem's bytes at each use, #6074)
+  template <class T> T *GetMemArray(s_native count, int32 alignment) {
+    return reinterpret_cast<T *>(GetMem(count * sizeof(T), alignment));
+  }
   void Optimise();
   void Reset();
   // #6075: the bytes given out and the pool's size (the performance

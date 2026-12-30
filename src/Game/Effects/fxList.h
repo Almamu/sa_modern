@@ -37,3 +37,24 @@ public:
   ListItem_c *GetPrev(ListItem_c *item);
   ListItem_c *GetItemOffset(bool8 head, int32 offset);
 };
+
+// A List_c of one kind of item, T, which derives from ListItem_c: the same
+// list (no member of its own), with its items handed out as the T they are.
+// Not in the DWARF: real name unknown, named after List_c (was a cast of each
+// item at its use, #6074)
+template <class T> class TList_c : public List_c {
+public:
+  T *GetHead() { return static_cast<T *>(List_c::GetHead()); }
+  T *GetNext(ListItem_c *item) {
+    return static_cast<T *>(List_c::GetNext(item));
+  }
+  T *GetTail() { return static_cast<T *>(List_c::GetTail()); }
+  T *GetPrev(ListItem_c *item) {
+    return static_cast<T *>(List_c::GetPrev(item));
+  }
+  T *RemoveHead() { return static_cast<T *>(List_c::RemoveHead()); }
+  T *RemoveTail() { return static_cast<T *>(List_c::RemoveTail()); }
+  T *GetItemOffset(bool8 head, int32 offset) {
+    return static_cast<T *>(List_c::GetItemOffset(head, offset));
+  }
+};
