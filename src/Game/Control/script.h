@@ -132,7 +132,8 @@ struct RwStream;
 #define NUM_CARDS_IN_STACK                                                     \
   312 // real name unknown: CTheScripts::CardStack, six decks of 52
 #define NUM_SCRIPT_EFFECT_SYSTEMS                                              \
-  32 // real name unknown: CTheScripts::ScriptEffectSystemArray
+  64 // real name unknown: CTheScripts::ScriptEffectSystemArray. #6110: PC's
+     // 32; not saved
 #define NUM_SCRIPT_SEARCHLIGHTS                                                \
   64 // real name unknown: CTheScripts::ScriptSearchLightArray. #6063: PC's 8;
      // each one's cone is the corona SCRIPT_SEARCHLIGHT_ID_OFFSET + its slot
