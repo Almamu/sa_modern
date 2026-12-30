@@ -3469,9 +3469,15 @@ bool CEntryExitManager::Save() {
   // the pool's size is a constant here: PC's has NUM_ENTRY_EXITS (400) entries,
   // where Android's has 455. #6065: PC's 400 in PC's form, with a link past
   // them as none; an entry past them, or one of PC's linked past them, in the
-  // record (ENTRYEXIT_EXTRA: the flags and the real link)
+  // record (ENTRYEXIT_EXTRA: the flags and the real link). A burglary house's
+  // door past them isn't kept: the doors are made as their houses stream in
+  // (CEntity::CreateEffects) and go as they stream out, so none is at its
+  // slot as a game loads, and a stock game's save stays PC's to the byte
   for (i = 0; i < NUM_ENTRY_EXITS; i++) {
     CEntryExit *pEE = GetEntryExit(i);
+    if (pEE && i >= NUM_ENTRY_EXITS_SAVED &&
+        (pEE->flags & EEFLAG_BURGLARY_HOUSE))
+      continue;
     if (pEE) {
       int16 linkIndex;
       SAVED_SIZE(linkIndex, 2);  // the size PC's saves have (#5854)
@@ -3481,6 +3487,12 @@ bool CEntryExitManager::Save() {
         linkIndex = mp_poolEntryExits->GetJustIndex(pEE->pLink);
       else
         linkIndex = -1;
+      // (a link to a door past PC's 400 is none, and not kept: the door is
+      // made again as its house streams in, and links itself then)
+      if (linkIndex >= NUM_ENTRY_EXITS_SAVED &&
+          (pEE->pLink->flags & EEFLAG_BURGLARY_HOUSE) &&
+          i < NUM_ENTRY_EXITS_SAVED)
+        linkIndex = -1;
       if (i >= NUM_ENTRY_EXITS_SAVED || linkIndex >= NUM_ENTRY_EXITS_SAVED) {
         uint8 kept[4];
         memcpy(&kept[0], &pEE->flags, sizeof(pEE->flags));
@@ -3489,9 +3501,7 @@ bool CEntryExitManager::Save() {
             CGenericGameStorage::BLOCK_ENTRYEXIT,
             SaveExtension::ENTRYEXIT_EXTRA, i, kept, sizeof(kept),
             i < NUM_ENTRY_EXITS_SAVED ? SaveExtension::PRIORITY_CORRECTS
-            : (pEE->flags & EEFLAG_BURGLARY_HOUSE)
-                ? SaveExtension::PRIORITY_MADE_AGAIN
-                : SaveExtension::PRIORITY_HARD);
+                                      : SaveExtension::PRIORITY_HARD);
         if (i >= NUM_ENTRY_EXITS_SAVED)
           continue;
         linkIndex = -1;
