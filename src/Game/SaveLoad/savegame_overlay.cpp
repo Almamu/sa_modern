@@ -1789,8 +1789,8 @@ void CTheScripts::Save() {
             ScriptPointerToPC(pCurrActiveScript->BaseAddressOfThisScript,
                               ScriptSpace, sizeof(ScriptSpace));
         // the main section's addresses as 1.0's main.scm has them (#5954,
-        // script.h's MainScriptCodeDelta): the PC, the GOSUB returns, and the
-        // cutscene skip below; the base address is the script space's start
+        // script.h's ms_nMainScriptCodeDelta): the PC, the GOSUB returns, and
+        // the cutscene skip below; the base address is the script space's start
         // (or the mission area's), which doesn't move
         Serialized.PCPointer = ScriptPointerToPC(
             LoadedScriptPointerToSaved(pCurrActiveScript->PCPointer),
@@ -2181,7 +2181,7 @@ void CTheScripts::Load() {
       return;
     }
     // the main section's addresses, saved as 1.0's main.scm has them, as the
-    // loaded one has them (#5954, script.h's MainScriptCodeDelta); positive
+    // loaded one has them (#5954, script.h's ms_nMainScriptCodeDelta); positive
     // cutscene skips are from the script space's start
     StackPointer = SavedScriptOffsetToLoaded(StackPointer);
     if (pNewScript->EndOfScriptedCutscenePC > 0)

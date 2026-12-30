@@ -496,6 +496,12 @@ void CStreaming::ImageFailed(const char *pImageName, const char *pWhy) {
 int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles) {
   for (int32 i = 0; i < NUM_STREAMING_FILES; i++) {
     if (ms_files[i].m_name[0] == '\0') {
+      // Fix (#6065): a path too long for m_name is refused; PC's strcpy wrote
+      // it past m_name, over the next file's
+      if (strlen(pImageName) >= sizeof(ms_files[i].m_name)) {
+        ImageFailed(pImageName, "can't be used: its path is too long");
+        return 0;
+      }
       strcpy(ms_files[i].m_name, pImageName);
       ms_files[i].m_lsn = CdStreamOpen(pImageName, false);
       // Fix (#5713): an image that can't be opened is an error. PC kept the
@@ -514,12 +520,16 @@ int32 CStreaming::AddImageToList(const char *pImageName, bool bRegisterFiles) {
       return i;
     }
   }
-  // Fix (#5713): with all NUM_STREAMING_FILES (8) in use PC returned 0, so the
-  // image's files were read from gta3.img's offsets (smeas2's case on #5713:
-  // player.img's torso TXD from inside a gta3.img model, then a crash at a new
-  // game)
-  ImageFailed(pImageName, "can't be used: gta.dat lists too many images (the "
-                          "game takes 8 with its own)");
+  // Fix (#5713): with all NUM_STREAMING_FILES (8 on PC) in use PC returned 0,
+  // so the image's files were read from gta3.img's offsets (smeas2's case on
+  // #5713: player.img's torso TXD from inside a gta3.img model, then a crash at
+  // a new game). #6065: 128 now
+  char why[128];
+  snprintf(why, sizeof(why),
+           "can't be used: gta.dat lists too many images (the game takes %d "
+           "with its own)",
+           NUM_STREAMING_FILES);
+  ImageFailed(pImageName, why);
   return 0;
 }
 

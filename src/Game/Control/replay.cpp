@@ -168,11 +168,11 @@ uint32 LookAroundCamCounter; // real name unknown: named from its use in
                              // CReplay::ProcessLookAroundCam (was unk_97fad0)
 // the time steps left before the look-around camera goes back (#4956):
 // LookAroundCamCounter stays non-zero until then
-static float LookAroundCamTimeLeft;
+float CReplay::ms_fLookAroundCamTimeLeft;
 // whether ProcessLookAroundCam has taken this frame's mouse movement and time
 // step (#4956): a playback frame that plays more than one recorded frame
 // (Update) runs it once for each, and only the first of them takes them
-static bool bLookAroundCamFrameTaken;
+bool CReplay::ms_bLookAroundCamFrameTaken;
 // real name unknown: named from its use in CReplay::FinishPlayback (was
 // unk_97facc)
 bool bLoadSceneAfterPlayback; // TriggerPlayback asks FinishPlayback to load the
@@ -1173,7 +1173,7 @@ void CReplay::ProcessLookAroundCam() {
                    REPLAY_LOOK_AROUND_MOUSE_SCALE;
     // the frame's mouse movement turns the camera once, however many recorded
     // frames the frame plays (#4956)
-    if (bLookAroundCamFrameTaken) {
+    if (ms_bLookAroundCamFrameTaken) {
       MouseX = 0.0f;
       MouseY = 0.0f;
     }
@@ -1191,7 +1191,7 @@ void CReplay::ProcessLookAroundCam() {
                           TheCamera.GetPosition().y - FindPlayerCoors().y);
       }
       LookAroundCamCounter = REPLAY_LOOK_AROUND_FRAMES;
-      LookAroundCamTimeLeft =
+      ms_fLookAroundCamTimeLeft =
           REPLAY_LOOK_AROUND_FRAMES * REPLAY_LOOK_AROUND_FRAME_TIME_STEP;
     }
     if (bLookAroundCamDisabled)
@@ -1205,9 +1205,9 @@ void CReplay::ProcessLookAroundCam() {
       // frames of PC's 25 fps, counted in time steps (the game clock in a
       // replay is the recording's, the time step the real frame's), so it
       // stays 2.4 s at every rate; at 25 fps nothing changes
-      if (!bLookAroundCamFrameTaken)
-        LookAroundCamTimeLeft -= CTimer::GetTimeStep();
-      if (LookAroundCamTimeLeft <= 0.0f)
+      if (!ms_bLookAroundCamFrameTaken)
+        ms_fLookAroundCamTimeLeft -= CTimer::GetTimeStep();
+      if (ms_fLookAroundCamTimeLeft <= 0.0f)
         LookAroundCamCounter = 0;
       if (CPad::GetPad(0)->GetLeftMouseButtonOn() &&
           CPad::GetPad(0)->GetRightMouseButtonOn()) {
@@ -1281,7 +1281,7 @@ void CReplay::ProcessLookAroundCam() {
       RwFrameOrthoNormalize(pFrame);
     }
   }
-  bLookAroundCamFrameTaken = true;
+  ms_bLookAroundCamFrameTaken = true;
   RwCameraSetNearClipPlane(Scene.camera, REPLAY_NEAR_CLIP_PLANE);
   if (LookAroundCamCounter) {
     if (FindPlayerPed())
@@ -1774,15 +1774,15 @@ void CReplay::EmptyReplayBuffer() {
 
 // The playback's own clock (#4956, CReplay::Update): whether it has started,
 // the game time it has played up to, and the recorded time of the frame on show
-static bool bPlaybackClockStarted;
-static uint32 PlaybackClockTime;
-static uint32 PlaybackShownTime;
+bool CReplay::ms_bPlaybackClockStarted;
+uint32 CReplay::ms_nPlaybackClockTime;
+uint32 CReplay::ms_nPlaybackShownTime;
 
 // Whether the buffers hold a frame of the player that CreatePlayerPed can make
 // him from (#4427, TriggerPlayback): in the order a playback reads them, the
 // first new ped packet is the player's, and an update of that ped comes after
 // it. Our name
-static bool HasPlayerFrame() {
+bool CReplay::HasPlayerFrame() {
   int32 Recording;
   for (Recording = 0; Recording < REPLAY_NUM_BUFFERS; Recording++) {
     if (aBufferStates[Recording] == REPLAY_BUFFER_RECORDING)
@@ -1844,8 +1844,8 @@ void CReplay::TriggerPlayback(uint8 CamMode, float CamX, float CamY, float CamZ,
   EndSnapShot();
   PlaybackCamMode = CamMode;
   Mode = REPLAY_MODE_PLAYBACK;
-  bPlaybackClockStarted = false; // Update's playback clock (#4956) starts at
-                                 // the first recorded frame
+  ms_bPlaybackClockStarted = false; // Update's playback clock (#4956) starts at
+                                    // the first recorded frame
   PlaybackCamX = CamX;
   PlaybackCamY = CamY;
   PlaybackCamZ = CamZ;
@@ -2107,7 +2107,7 @@ bool CReplay::FastForwardToTime(uint32 Time) {
 // Whether a buffer read from replay.rep is one the replay can walk: packet by
 // packet, with FindSizeOfPacket's sizes, to its end packet, within the buffer
 // (#4427, PlayReplayFromHD)
-static bool IsReplayBufferWhole(uint8 *pBuffer) {
+bool CReplay::IsReplayBufferWhole(uint8 *pBuffer) {
   uint32 Offset = 0;
   while (Offset < REPLAY_BUFFER_SIZE) {
     if (pBuffer[Offset] == REPLAY_PACKET_END)
@@ -2148,7 +2148,7 @@ void PlayReplayFromHD() {
     while (i < REPLAY_NUM_BUFFERS &&
            CFileMgr::Read(fid, reinterpret_cast<char *>(CReplay::Buffers[i]),
                           REPLAY_BUFFER_SIZE) == REPLAY_BUFFER_SIZE &&
-           IsReplayBufferWhole(CReplay::Buffers[i]))
+           CReplay::IsReplayBufferWhole(CReplay::Buffers[i]))
       aBufferStates[i++] = REPLAY_BUFFER_FULL;
     if (i == 0) {
       // nothing to play: the buffers the file was read into start the recording
@@ -2166,7 +2166,7 @@ void PlayReplayFromHD() {
     // (fix, #4427) whole buffers with no frame of the player play nothing
     // either (TriggerPlayback wouldn't start), and start the recording again as
     // above
-    if (!HasPlayerFrame()) {
+    if (!CReplay::HasPlayerFrame()) {
       CReplay::EmptyReplayBuffer();
       return;
     }
@@ -2220,17 +2220,18 @@ void CReplay::Update() {
     // frame that clock has passed: none in a frame shorter than the
     // recording's, more than one in a longer. Where the playback's frames are
     // the recording's (25 fps) nothing changes
-    bLookAroundCamFrameTaken =
+    ms_bLookAroundCamFrameTaken =
         false; // a new frame's mouse movement and time step
-    if (!bPlaybackClockStarted) {
-      bPlaybackClockStarted = true;
+    if (!ms_bPlaybackClockStarted) {
+      ms_bPlaybackClockStarted = true;
       PlayBackThisFrame();
-      PlaybackClockTime = PlaybackShownTime = CTimer::GetTimeInMilliseconds();
+      ms_nPlaybackClockTime = ms_nPlaybackShownTime =
+          CTimer::GetTimeInMilliseconds();
     } else {
       // the frame's time: the clock ran on from the time the frame on show set
       // it to
-      PlaybackClockTime += CTimer::GetTimeInMilliseconds() -
-                           CTimer::GetPreviousTimeInMilliseconds();
+      ms_nPlaybackClockTime += CTimer::GetTimeInMilliseconds() -
+                               CTimer::GetPreviousTimeInMilliseconds();
       // (fpsAud4) a recorded frame plays once the clock is more than half a
       // recording step (REPLAY_RECORD_INTERVAL / 2) past the one on show, not
       // as soon as it is past it at all. A replay plays its recorded frames one
@@ -2243,17 +2244,17 @@ void CReplay::Update() {
       // difference: a plain compare held the playback on one frame, or played
       // them all at once, when a replay recorded across the game clock's wrap
       // past 2^32 ms crossed it
-      if (CTimer::GetTimeDifference(PlaybackClockTime,
-                                    PlaybackShownTime +
+      if (CTimer::GetTimeDifference(ms_nPlaybackClockTime,
+                                    ms_nPlaybackShownTime +
                                         REPLAY_RECORD_INTERVAL / 2) <= 0)
         ProcessLookAroundCam(); // no new recorded frame: the look-around camera
                                 // as PlayBackThisFrame runs it
       while (Mode == REPLAY_MODE_PLAYBACK &&
-             CTimer::GetTimeDifference(PlaybackClockTime,
-                                       PlaybackShownTime +
+             CTimer::GetTimeDifference(ms_nPlaybackClockTime,
+                                       ms_nPlaybackShownTime +
                                            REPLAY_RECORD_INTERVAL / 2) > 0) {
         PlayBackThisFrame();
-        PlaybackShownTime = CTimer::GetTimeInMilliseconds();
+        ms_nPlaybackShownTime = CTimer::GetTimeInMilliseconds();
       }
     }
     break;
