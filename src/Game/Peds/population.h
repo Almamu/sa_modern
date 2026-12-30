@@ -243,6 +243,7 @@ private:
   // LoadCarGroups set them
   static Int32 m_nPedGroupSlots;
   static Int32 m_nCarGroupSlots;
+  static bool8 IsGroupLine(const char *pLine);
 
 public:
   static Int32 GetPedGroupSlots() { return m_nPedGroupSlots; }

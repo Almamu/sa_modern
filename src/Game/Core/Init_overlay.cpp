@@ -2595,6 +2595,15 @@ eFireType CWeaponInfo::FindWeaponFireType(const char *pString) {
   return FIRETYPE_INSTANT_HIT;
 }
 
+// New (#6064): whether a pedgrp.dat or cargrp.dat line names a group's models:
+// a name before any '#', as LoadPedGroups and LoadCarGroups read them
+bool8 CPopulation::IsGroupLine(const char *pLine) {
+  for (; *pLine != '\0' && *pLine != '#'; pLine++)
+    if (*pLine > ' ' && *pLine != ',')
+      return true;
+  return false;
+}
+
 void CPopulation::LoadPedGroups() {
   s_native fd;
   char line[1024];
@@ -2610,8 +2619,9 @@ void CPopulation::LoadPedGroups() {
   pedgrp = 0;
   m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
-    // #6064: PC wrote a line past its groups past the table
-    if (pedgrp >= NUM_PED_GROUPS) {
+    // #6064: PC wrote a group past its table's end; the lines after the last
+    // group (comments, blanks) make none
+    if (pedgrp >= NUM_PED_GROUPS && IsGroupLine(line)) {
       PortLogWarn("pedgrp.dat: more than %d groups; the rest are left out\n",
                   NUM_PED_GROUPS);
       break;
@@ -2687,7 +2697,7 @@ void CPopulation::LoadCarGroups() {
   m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
     // #6064: as LoadPedGroups'
-    if (cargrp >= NUM_CAR_GROUPS) {
+    if (cargrp >= NUM_CAR_GROUPS && IsGroupLine(line)) {
       PortLogWarn("cargrp.dat: more than %d groups; the rest are left out\n",
                   NUM_CAR_GROUPS);
       break;
