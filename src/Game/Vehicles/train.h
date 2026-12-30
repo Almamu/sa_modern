@@ -1,5 +1,8 @@
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "../Core/dma.h"
 #include "Vehicle.h"
 #include "door.h"
@@ -237,3 +240,18 @@ void MarkSurroundingEntitiesForCollisionWithTrain(CVector CenterPoint,
                                                   float Size,
                                                   CEntity *pException,
                                                   bool bOnlyVehicles);
+
+// The vehicle as the train its type says it is (#6074), for the cast after a
+// test of GetBaseVehicleType() == VEHICLE_TYPE_TRAIN: a debug build tests it
+// again (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CTrain *) cast at each use)
+inline CTrain *AsTrain(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN);
+  return static_cast<CTrain *>(p);
+}
+inline const CTrain *AsTrain(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN);
+  return static_cast<const CTrain *>(p);
+}

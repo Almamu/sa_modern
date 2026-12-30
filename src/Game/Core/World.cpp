@@ -3202,7 +3202,7 @@ void CWorld::UseDetonator(CEntity *pUser) {
 }
 
 CEntity *CWorld::TestSphereAgainstWorld(CVector Coors, float Radius,
-                                        CEntity *pException,
+                                        const CEntity *pException,
                                         bool bCheckBuildings,
                                         bool bCheckVehicles, bool bCheckPeds,
                                         bool bCheckObjects, bool bCheckDummies,
@@ -3265,7 +3265,8 @@ CEntity *CWorld::TestSphereAgainstWorld(CVector Coors, float Radius,
 // bytes and the sorted frame (204 bytes) puts it below OurColData; with one it
 // has 6, and the slots come out the original's.
 CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
-                                             float Radius, CEntity *pException,
+                                             float Radius,
+                                             const CEntity *pException,
                                              bool bCamIgnoreCertainObjects) {
   float Distance;
   CVector Diff;

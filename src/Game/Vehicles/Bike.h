@@ -1,6 +1,9 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+#include "../ModelInfo/VehicleModelInfo.h" // the VEHICLE_TYPE_ the accessor tests
+
 #include "../Collision/ColPoint.h"
 #include "../Maths/matrix.h"
 #include "../Renderer/skidmarks.h"
@@ -189,3 +192,18 @@ public:
   void dmgDrawCarCollidingParticles(const CVector &DamagePosition,
                                     float fImpulse, eWeaponType weaponType);
 };
+
+// The vehicle as the bike its type says it is (#6074), for the cast after
+// a test of GetBaseVehicleType() == VEHICLE_TYPE_BIKE: a debug build tests it
+// again (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CBike *) cast at each use)
+inline CBike *AsBike(CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_BIKE);
+  return static_cast<CBike *>(p);
+}
+inline const CBike *AsBike(const CVehicle *p) {
+  GTASA_TYPE_ASSERT(p == nullptr ||
+                    p->GetBaseVehicleType() == VEHICLE_TYPE_BIKE);
+  return static_cast<const CBike *>(p);
+}

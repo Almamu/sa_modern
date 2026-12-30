@@ -70,14 +70,14 @@ void CTaskSimpleGiveCPR::ReviveDeadPed(CPed *pPed) const {
 }
 
 void CTaskSimpleGiveCPR::StartAnim(CPed *pPed) {
-  m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                         ANIM_MEDIC_PED, ANIM_MEDIC_CPR, 4.0f);
+  m_pAnim = CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_MEDIC_PED,
+                                         ANIM_MEDIC_CPR, 4.0f);
   m_pAnim->SetFinishCallback(FinishGiveCPRAnimCB, this);
 }
 
 void CTaskSimpleGiveCPR::FinishGiveCPRAnimCB(CAnimBlendAssociation *pAnim,
                                              void *pData) {
-  CTaskSimpleGiveCPR *p = (CTaskSimpleGiveCPR *)pData;
+  CTaskSimpleGiveCPR *p = static_cast<CTaskSimpleGiveCPR *>(pData);
   p->m_pAnim = nullptr;
   p->m_bIsFinished = true;
 }
@@ -210,10 +210,10 @@ CTaskComplexMedicTreatInjuredPed::CTaskComplexMedicTreatInjuredPed(
     : CTaskComplex(), m_pAmbulance(pAmbulance), m_pColleague(pColleague),
       m_bIsDriver(bIsDriver), m_pAccident(nullptr), m_bLeftAmbulance(false) {
   if (m_pAmbulance) {
-    REGREF(m_pAmbulance, (CEntity **)&m_pAmbulance);
+    REGREF(m_pAmbulance, &m_pAmbulance);
   }
   if (m_pColleague) {
-    REGREF(m_pColleague, (CEntity **)&m_pColleague);
+    REGREF(m_pColleague, &m_pColleague);
   }
 }
 
@@ -223,8 +223,8 @@ CTaskComplexMedicTreatInjuredPed::~CTaskComplexMedicTreatInjuredPed() {
       m_pAccident->m_bBeingDealtWith = false;
     }
   }
-  TIDYREF(m_pAmbulance, (CEntity **)&m_pAmbulance);
-  TIDYREF(m_pColleague, (CEntity **)&m_pColleague);
+  TIDYREF(m_pAmbulance, &m_pAmbulance);
+  TIDYREF(m_pColleague, &m_pColleague);
 }
 
 CTask *CTaskComplexMedicTreatInjuredPed::CreateNextSubTask(CPed *pPed) {
@@ -380,7 +380,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed) {
   case CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL:
     if (m_pAccident && m_pAccident->m_pInjuredPed) {
       CTaskComplexGoToPointAndStandStill *gotoTask =
-          (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
+          AsTask<CTaskComplexGoToPointAndStandStill>(m_pSubTask);
       if (gotoTask->GetMoveState() != PEDMOVE_WALK &&
           (m_vTarget - pPed->GetPosition()).MagnitudeSqr() <
               MEDIC_NEAR_TARGET_DIST_SQR) {
@@ -416,7 +416,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed *pPed) {
               pTaskColleague->GetTaskType() ==
                   CTaskTypes::TASK_COMPLEX_MEDIC_TREAT_INJURED_PED) {
             CTaskComplexMedicTreatInjuredPed *pTaskMedic =
-                (CTaskComplexMedicTreatInjuredPed *)pTaskColleague;
+                AsTask<CTaskComplexMedicTreatInjuredPed>(pTaskColleague);
             if (pTaskMedic->m_pAccident &&
                 pTaskMedic->m_pAccident->m_pInjuredPed) {
               m_vTarget = pTaskMedic->m_vTarget;
@@ -456,7 +456,7 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateDealWithNextAccidentTask(
         m_pSubTask->GetTaskType() ==
             CTaskTypes::TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL) {
       CTaskComplexGoToPointAndStandStill *pTaskGoToPointAndStandStill =
-          (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
+          AsTask<CTaskComplexGoToPointAndStandStill>(m_pSubTask);
       pTaskGoToPointAndStandStill->SetTarget(m_vTarget);
       pTaskGoToPointAndStandStill->SetMoveState(PEDMOVE_RUN);
       pReturnTask = pTaskGoToPointAndStandStill;
@@ -522,11 +522,11 @@ CTask *CTaskComplexMedicTreatInjuredPed::CreateSubTask(const int iSubTaskType) {
 
 CTaskComplexPresentIDToCop::CTaskComplexPresentIDToCop(CPed *pCop)
     : CTaskComplex(), m_pHassleCop(pCop) {
-  REGREF(m_pHassleCop, (CEntity **)&m_pHassleCop);
+  REGREF(m_pHassleCop, &m_pHassleCop);
 }
 
 CTaskComplexPresentIDToCop::~CTaskComplexPresentIDToCop() {
-  TIDYREF(m_pHassleCop, (CEntity **)&m_pHassleCop);
+  TIDYREF(m_pHassleCop, &m_pHassleCop);
 }
 
 CTask *CTaskComplexPresentIDToCop::CreateNextSubTask(CPed *pPed) {
@@ -589,16 +589,16 @@ CTaskComplexDriveFireTruck::CTaskComplexDriveFireTruck(CVehicle *pVehicle,
     : CTaskComplex(), m_pVehicle(pVehicle), m_bIsDriver(bIsDriver),
       m_pColleague(pColleague), m_pNearestFire(nullptr) {
   if (m_pVehicle) {
-    REGREF(m_pVehicle, (CEntity **)&m_pVehicle);
+    REGREF(m_pVehicle, &m_pVehicle);
   }
   if (m_pColleague) {
-    REGREF(m_pColleague, (CEntity **)&m_pColleague);
+    REGREF(m_pColleague, &m_pColleague);
   }
 }
 
 CTaskComplexDriveFireTruck::~CTaskComplexDriveFireTruck() {
-  TIDYREF(m_pVehicle, (CEntity **)&m_pVehicle);
-  TIDYREF(m_pColleague, (CEntity **)&m_pColleague);
+  TIDYREF(m_pVehicle, &m_pVehicle);
+  TIDYREF(m_pColleague, &m_pColleague);
 }
 
 CTask *CTaskComplexDriveFireTruck::CreateNextSubTask(CPed *pPed) {
@@ -665,7 +665,7 @@ CTask *CTaskComplexDriveFireTruck::ControlSubTask(CPed *pPed) {
         } else if (pNearestFire != m_pNearestFire) {
           m_pNearestFire = pNearestFire;
           CTaskComplexDriveToPoint *pSubTask =
-              (CTaskComplexDriveToPoint *)m_pSubTask;
+              AsTask<CTaskComplexDriveToPoint>(m_pSubTask);
           pSubTask->SetTarget(pNearestFire->m_vLocation);
         }
       }
@@ -725,12 +725,12 @@ CTaskComplexUseSwatRope::CTaskComplexUseSwatRope(const s_native iRopeID,
                                                  CHeli *pHeli)
     : CTaskComplex(), m_iRopeID(iRopeID), m_fPositionAlongRope(0.0f),
       m_bAbseilingFromHeli(true), m_pHeli(pHeli) {
-  REGREF(m_pHeli, (CEntity **)&m_pHeli);
+  REGREF(m_pHeli, &m_pHeli);
 }
 
 CTaskComplexUseSwatRope::~CTaskComplexUseSwatRope() {
   if (m_bAbseilingFromHeli && m_pHeli) {
-    CLEAN_UP_REFERENCE(m_pHeli, (CEntity **)&m_pHeli);
+    CLEAN_UP_REFERENCE(m_pHeli, &m_pHeli);
   }
 }
 
@@ -884,7 +884,7 @@ bool CTaskComplexUseWaterCannon::ExtinguishFire(CPed *pPed) {
     return true;
   if (!m_pFire->m_bActive)
     return true;
-  ((CAutomobile *)pPed->m_pMyVehicle)->FireTruckControl(m_pFire);
+  static_cast<CAutomobile *>(pPed->m_pMyVehicle)->FireTruckControl(m_pFire);
   return false;
 }
 

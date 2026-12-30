@@ -107,10 +107,9 @@ void CPedList::RemovePedsAttackingPedType(Int32 PedType) {
   Int32 i, Num = m_nMembers;
 
   for (i = 0; i < Num; i++) {
-    CTaskComplexKillPedOnFoot *pCurrentTask =
-        (CTaskComplexKillPedOnFoot *)m_aMembers[i]
-            ->GetPedIntelligence()
-            ->FindTaskByType(CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+    CTaskComplexKillPedOnFoot *pCurrentTask = AsTask<CTaskComplexKillPedOnFoot>(
+        m_aMembers[i]->GetPedIntelligence()->FindTaskByType(
+            CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT));
     if (pCurrentTask == nullptr || pCurrentTask->GetTargetPed() == nullptr ||
         pCurrentTask->GetTargetPed()->GetPedType() != PedType) {
       m_aMembers[i] = nullptr;

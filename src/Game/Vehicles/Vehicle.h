@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Animation/AnimManagerData.h"
 #include "../Audio/AEVehicleAudioEntity.h"
 #include "../Collision/StoredCollPoly.h"
@@ -851,3 +853,16 @@ inline void CVehicle::ReduceVehicleDamage(float &fDamage) {
 // Vehicle.cpp's
 bool IsVehiclePointerValid(CVehicle *pVeh);
 void DestroyVehicleAndDriverAndPassengers(CVehicle *pVehicle);
+
+// The entity as the vehicle its type says it is (#6074), for the cast after
+// a test of GetIsTypeVehicle(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CVehicle *) cast at each use)
+inline CVehicle *AsVehicle(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeVehicle());
+  return static_cast<CVehicle *>(p);
+}
+inline const CVehicle *AsVehicle(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsTypeVehicle());
+  return static_cast<const CVehicle *>(p);
+}

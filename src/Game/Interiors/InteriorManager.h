@@ -87,8 +87,8 @@ public:
   bool8 GetBoundingBox(CEntity *pEntity, CVector *pCorners);
   bool8 AreAnimsLoaded(int32 groupType);
   void SetEntryExitPtr(CEntryExit *pEntryExit);
-  InteriorGroup_c *GetPedsInteriorGroup(CPed *pPed);
-  Interior_c *GetPedsInterior(CPed *pPed);
+  InteriorGroup_c *GetPedsInteriorGroup(const CPed *pPed);
+  Interior_c *GetPedsInterior(const CPed *pPed);
   Interior_c *GetVectorsInterior(CVector *pVector);
   bool8 IsGroupActive(int32 groupId);
   bool8 HasInteriorHadStealDataSetup(Interior_c *pInterior);
