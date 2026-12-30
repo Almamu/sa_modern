@@ -57,7 +57,7 @@ gtasamf_u32 GtasamfResources::BufferSectors() {
 
 // only before CStreaming allocates the buffer (Init2, after LoadCdDirectory)
 gtasamf_i32 GtasamfResources::BufferGrow(gtasamf_u32 sectors) {
-  if (CStreaming::ms_pStreamingBuffer[0] != NULL)
+  if (CStreaming::ms_pStreamingBuffer[0] != nullptr)
     return 0;
   if ((int32)sectors > CStreaming::ms_streamingBufferSize)
     CStreaming::ms_streamingBufferSize = (int32)sectors;
@@ -101,7 +101,7 @@ gtasamf_i32 GTASAMF_CDECL GtasamfBufferGrow(gtasamf_u32 sectors) {
 gtasamf_i32 GTASAMF_CDECL GtasamfSlotForName(const char *entry) {
   char name[32];
   const char *dot = strrchr(entry, '.');
-  if (dot == NULL || dot - entry >= (int)sizeof name)
+  if (dot == nullptr || dot - entry >= (int)sizeof name)
     return -1;
   memcpy(name, entry, dot - entry);
   name[dot - entry] = '\0';
@@ -131,7 +131,7 @@ const gtasamf_embed_resources *GtasamfResourcesTable() {
     // sounds and tracks aren't called yet (their kinds are reported
     // unavailable): archives, loose files and IDE files
     table.calls = GTASAMF_EMBED_RES_LOOSE;
-    table.game_dir = NULL; // the current folder, the game's
+    table.game_dir = nullptr; // the current folder, the game's
     table.archive_count = GtasamfArchiveCount;
     table.archive_name = GtasamfArchiveName;
     table.archive_handle = GtasamfArchiveHandle;
