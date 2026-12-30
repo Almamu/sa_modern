@@ -141,6 +141,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+
 // the HUD's sprites and their masks (Android's name and type). Defined ahead of
 // the named constants below, which libGTASA's DWARF has after it
 // (WeaponFilenames at Init_overlay.cpp:1795, MIN_REAL_GROUND_DIST and
@@ -2606,7 +2608,14 @@ void CPopulation::LoadPedGroups() {
   CFileMgr::ChangeDir("\\");
 
   pedgrp = 0;
+  m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
+    // #6064: PC wrote a line past its groups past the table
+    if (pedgrp >= NUM_PED_GROUPS) {
+      PortLogWarn("pedgrp.dat: more than %d groups; the rest are left out\n",
+                  NUM_PED_GROUPS);
+      break;
+    }
     pedsingroup = 0;
     bool bIsAGroup = false;
 
@@ -2648,6 +2657,8 @@ void CPopulation::LoadPedGroups() {
     }
 
     if (bIsAGroup) {
+      if (pedsingroup > m_nPedGroupSlots) // #6064
+        m_nPedGroupSlots = pedsingroup;
       SetNumPedsInGroup(pedgrp, pedsingroup);
       for (; pedsingroup < MAX_PEDS_IN_PED_GROUP; pedsingroup++)
         SetPedGroupPedIsEmpty(pedgrp, pedsingroup);
@@ -2673,7 +2684,14 @@ void CPopulation::LoadCarGroups() {
   CFileMgr::ChangeDir("\\");
 
   cargrp = 0;
+  m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
+    // #6064: as LoadPedGroups'
+    if (cargrp >= NUM_CAR_GROUPS) {
+      PortLogWarn("cargrp.dat: more than %d groups; the rest are left out\n",
+                  NUM_CAR_GROUPS);
+      break;
+    }
     carsingroup = 0;
     for (i = 0; line[i] != '\n'; i++) {
       if (line[i] == ',' || line[i] == '\r')
@@ -2712,6 +2730,8 @@ void CPopulation::LoadCarGroups() {
     }
 
     if (carsingroup > 0) {
+      if (carsingroup > m_nCarGroupSlots) // #6064
+        m_nCarGroupSlots = carsingroup;
       SetNumCarsInGroup(cargrp, carsingroup);
       for (; carsingroup < MAX_CARS_IN_CAR_GROUP; carsingroup++)
         SetCarGroupCarIsEmpty(cargrp, carsingroup);

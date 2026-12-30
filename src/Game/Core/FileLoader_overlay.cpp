@@ -2513,12 +2513,32 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         if (pToken) {
           int32 index = -1;
           CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(pToken, &index);
+          // #6064: a vehicle that isn't loaded is left out, where PC used a
+          // null model
+          if (pModelInfo == nullptr ||
+              pModelInfo->GetModelType() != MI_TYPE_VEHICLE) {
+            PortLogWarn("carmods.dat: %s isn't a vehicle; its mods are left "
+                        "out\n",
+                        pToken);
+            break;
+          }
 
           i = 0;
           for (pToken = strtok(nullptr, whitespace); pToken;
                pToken = strtok(nullptr, whitespace)) {
             CAtomicModelInfo *pUpgradeInfo =
                 (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+            // #6064: an upgrade that isn't loaded, or past the vehicle's
+            // VEH_UPGRADE_MAX less the two below, is left out: PC used a null
+            // model and wrote past the vehicle's m_upgradeModels
+            if (pUpgradeInfo == nullptr || i >= VEH_UPGRADE_MAX - 2) {
+              PortLogWarn("carmods.dat: the upgrade %s is left out (%s)\n",
+                          pToken,
+                          pUpgradeInfo ? "too many for the vehicle"
+                                       : "no such "
+                                         "model");
+              continue;
+            }
             pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
             ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
           }
@@ -2541,11 +2561,21 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         if (pToken) {
           CAtomicModelInfo *pUpgradeInfo =
               (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &id1);
+          char *pToken2 = strtok(nullptr, whitespace);
+          CAtomicModelInfo *pUpgradeInfo2 =
+              pToken2
+                  ? (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken2, &id2)
+                  : nullptr;
+          // #6064: a link to a model that isn't loaded is left out, where PC
+          // used a null model
+          if (pUpgradeInfo == nullptr || pUpgradeInfo2 == nullptr) {
+            PortLogWarn("carmods.dat: the link %s %s is left out (no such "
+                        "model)\n",
+                        pToken, pToken2 ? pToken2 : "");
+            break;
+          }
           pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
-          pToken = strtok(nullptr, whitespace);
-          pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &id2);
-          pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
+          pUpgradeInfo2->SetupVehicleUpgradeFlags(pToken2);
           ms_linkedUpgrades.AddUpgradeLink(id1, id2);
         }
         break;
@@ -2559,6 +2589,12 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
              pToken = strtok(nullptr, whitespace)) {
           CAtomicModelInfo *pWheelInfo =
               (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+          if (pWheelInfo == nullptr) { // #6064: PC used a null model
+            PortLogWarn("carmods.dat: the wheel %s is left out (no such "
+                        "model)\n",
+                        pToken);
+            continue;
+          }
           pWheelInfo->SetupVehicleUpgradeFlags(pToken);
           AddWheelUpgrade(wheelClass, index);
         }

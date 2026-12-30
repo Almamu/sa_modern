@@ -5,6 +5,8 @@
 #include "../Core/dma.h"
 #include <rwcore.h>
 
+#include <vector>
+
 class CVector;
 class CVector2D;
 class CObject;
@@ -242,12 +244,16 @@ public:
   static Int32 m_nNumOfWaterTriangles;
   static Int32 m_nNumOfWaterQuads;
   static Int32 m_nNumOfWaterVertices;
-  static CWaterTriangle m_aTriangles[NUM_WATER_TRIANGLES];
-  static CWaterQuad m_aQuads[NUM_WATER_QUADS];
-  static CWaterVertex m_aVertices[NUM_WATER_VERTICES];
+  // #6064: water.dat's triangles, quads and vertices, and the blocks' shared
+  // list, at PC's sizes at first and longer as the file needs (PC wrote past
+  // them), up to what their indices hold: an Int16 vertex index, and the 14
+  // bits of QUADSTRIS_INDEX_MASK for a quad, a triangle and a place in the list
+  static std::vector<CWaterTriangle> m_aTriangles;
+  static std::vector<CWaterQuad> m_aQuads;
+  static std::vector<CWaterVertex> m_aVertices;
   static UInt16 m_QuadsAndTrianglesInEachBlock[NUM_WATER_BLOCKS_X]
                                               [NUM_WATER_BLOCKS_Y];
-  static UInt16 m_QuadsAndTrianglesList[WATER_QUADSTRIS_LIST_SIZE];
+  static std::vector<UInt16> m_QuadsAndTrianglesList;
   static Int32 m_ElementsOnQuadsAndTrianglesList;
   static Int32 m_NumBlocksOutsideWorldToBeRendered;
   static Int16

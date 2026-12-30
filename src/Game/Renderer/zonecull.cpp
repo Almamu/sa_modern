@@ -18,10 +18,11 @@ Int32 CCullZones::NumMirrorAttributeZones;
 Int32 CCullZones::NumTunnelAttributeZones;
 Int32 CCullZones::CurrentFlags_Camera;
 Int32 CCullZones::CurrentFlags_Player;
-CAttributeZone CCullZones::aAttributeZones[NUM_ATTRIBUTE_ZONES];
-CAttributeZone CCullZones::aTunnelAttributeZones[NUM_TUNNEL_ATTRIBUTE_ZONES];
-CMirrorAttributeZone
-    CCullZones::aMirrorAttributeZones[NUM_MIRROR_ATTRIBUTE_ZONES];
+std::vector<CAttributeZone> CCullZones::aAttributeZones(NUM_ATTRIBUTE_ZONES);
+std::vector<CAttributeZone>
+    CCullZones::aTunnelAttributeZones(NUM_TUNNEL_ATTRIBUTE_ZONES);
+std::vector<CMirrorAttributeZone>
+    CCullZones::aMirrorAttributeZones(NUM_MIRROR_ATTRIBUTE_ZONES);
 
 void CCullZones::Init() {
   NumAttributeZones = 0;
@@ -116,6 +117,8 @@ void CCullZones::AddTunnelAttributeZone(const CVector &posn, float ArgVec1X,
                                         float ArgVec1Y, float ArgMinZ,
                                         float ArgVec2X, float ArgVec2Y,
                                         float ArgMaxZ, UInt16 ArgFlags) {
+  if (NumTunnelAttributeZones >= (Int32)aTunnelAttributeZones.size()) // #6064
+    aTunnelAttributeZones.emplace_back();
   aTunnelAttributeZones[NumTunnelAttributeZones].ZoneDef.CornerX =
       posn.x - ArgVec1X - ArgVec2X;
   aTunnelAttributeZones[NumTunnelAttributeZones].ZoneDef.CornerY =
@@ -140,6 +143,8 @@ void CCullZones::AddMirrorAttributeZone(
     float ArgVec2X, float ArgVec2Y, float ArgMaxZ, UInt16 ArgFlags,
     float ArgMirrorV, float ArgMirrorNormalX, float ArgMirrorNormalY,
     float ArgMirrorNormalZ) {
+  if (NumMirrorAttributeZones >= (Int32)aMirrorAttributeZones.size()) // #6064
+    aMirrorAttributeZones.emplace_back();
   aMirrorAttributeZones[NumMirrorAttributeZones].ZoneDef.CornerX =
       posn.x - ArgVec1X - ArgVec2X;
   aMirrorAttributeZones[NumMirrorAttributeZones].ZoneDef.CornerY =
@@ -301,6 +306,8 @@ void CCullZones::AddCullZone(const CVector &posn, float ArgVec1X,
   }
 
   if (ArgFlags) {
+    if (NumAttributeZones >= (Int32)aAttributeZones.size()) // #6064
+      aAttributeZones.emplace_back();
     aAttributeZones[NumAttributeZones].ZoneDef.CornerX =
         posn.x - ArgVec1X - ArgVec2X;
     aAttributeZones[NumAttributeZones].ZoneDef.CornerY =
