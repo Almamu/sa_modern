@@ -10,8 +10,8 @@
   fixed corona id is in that range: the sun's are 1 and 2, the plane trails' 101 to 103, and the rest are addresses.
   Searchlights aren't saved.
 - **Procedural objects** (`MAX_PROC_ENTITY_ITEMS`) 512 -> 8192, and the aligned ones' matrices
-  (`MAX_PROC_ALIGNED_OBJECTS`) 200 -> 2048. A full pool places no more rocks, bushes or litter, as before; most of
-  these objects are buildings, from a pool of 32000.
+  (`MAX_PROC_ALIGNED_OBJECTS`) 200 -> 2048. A full pool places no more rocks, bushes or litter, as before. Each one is a
+  building (from a pool of 32000) or, for a dynamic model, a temporary object, which has its own limit.
 - **procobj.dat's table** (`MAX_PROC_SURFACE_INFOS`) 128 -> 256, with the bound `LoadDataFile` lacked: PC's file has 106
   entries, and more were written past the table. Past 256, the rest are left out with a log line.
 
