@@ -26,4 +26,7 @@
 **Checked**
 - `ctest -R "user_settings|streaming_budget"` passes on x86-64 and i386: the same cases, with `psGetMemoryInfo` read on the machine (resident set included).
 - The x86-64 build with `-DGTASA_PORT_WERROR=ON`, the i386 platform layer and tests, and `tools/format.py --check`. The Windows exes and macOS are built by CI.
-- The fly-over's budget decisions, main against this branch: FLYOVER
+- The fly-over's budget decisions, main against this branch: the same. Setup: the synthetic texture pack (5.4 GB of images), fly-ls at 70 m/s for 110 s, with a scratch-only start at 512 MB so the steps show. Audio was off: `ALSOFT_DRIVERS=null`, `SDL_AUDIODRIVER=dummy`, and an outer bwrap with an empty `/run/user/1000`.
+  - Both builds grew 512, 640, 800, 1000, 1250, 1562 and 1953 MB, for the same reason each time ("the streaming was short of it").
+  - The vehicle limits were the same (102, 128, 160, 200, then 212).
+  - The MB in use at each step differed by 1 to 8 MB, the run-to-run timing.
