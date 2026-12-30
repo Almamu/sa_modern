@@ -95,11 +95,12 @@ C2dEffect *CBaseModelInfo::Get2dEffect(int32 i) {
   int32 num2dEffects = m_num2dEffects;
 
   if (GetRwModelType() == rpATOMIC && GetRwObject()) {
-    RpAtomic *pAtomic = (RpAtomic *)GetRwObject();
+    RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(GetRwObject());
     pGeom = RpAtomicGetGeometry(pAtomic);
     num2dEffects -= RpGeometryGetNum2dEffects(pGeom);
   } else if (GetRwModelType() == rpCLUMP && GetRwObject()) {
-    RpAtomic *pAtomic = Get2DEffectAtomic((RpClump *)GetRwObject());
+    RpAtomic *pAtomic =
+        Get2DEffectAtomic(reinterpret_cast<RpClump *>(GetRwObject()));
     if (pAtomic) {
       pGeom = RpAtomicGetGeometry(pAtomic);
       num2dEffects -= RpGeometryGetNum2dEffects(pGeom);

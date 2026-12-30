@@ -11,12 +11,14 @@ void CWeaponModelInfo::Init() {
 
 void CWeaponModelInfo::SetClump(RpClump *pClump) {
   CClumpModelInfo::SetClump(pClump);
-  RpClumpForAllAtomics(pClump, SetAtomicRendererCB,
-                       (void *)CVisibilityPlugins::RenderWeaponCB);
+  RpClumpForAllAtomics(
+      pClump, SetAtomicRendererCB,
+      reinterpret_cast<void *>(CVisibilityPlugins::RenderWeaponCB));
 
   RwFrame *pFlashFrame = GetFrameFromName(pClump, "gunflash");
   if (pFlashFrame) {
-    RpAtomic *pFlashAtomic = (RpAtomic *)GetFirstObject(pFlashFrame);
+    RpAtomic *pFlashAtomic =
+        reinterpret_cast<RpAtomic *>(GetFirstObject(pFlashFrame));
     if (pFlashAtomic) {
       CVehicle::SetComponentAtomicAlpha(pFlashAtomic, 0);
       rwObjectSetFlags(pFlashAtomic, 0);

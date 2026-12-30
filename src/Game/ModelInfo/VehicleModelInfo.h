@@ -261,7 +261,8 @@ public:
     ~CVehicleStructure();
     static void *operator new(size_t nSize) { return m_pInfoPool->New(); }
     static void operator delete(void *pVoid) {
-      m_pInfoPool->Delete((CVehicleModelInfo::CVehicleStructure *)pVoid);
+      m_pInfoPool->Delete(
+          static_cast<CVehicleModelInfo::CVehicleStructure *>(pVoid));
     }
   };
 

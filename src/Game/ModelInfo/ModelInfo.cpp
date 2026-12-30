@@ -211,7 +211,7 @@ Bool8 CModelInfo::IsBoatModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_BOAT)
       return true;
   }
@@ -227,7 +227,7 @@ Bool8 CModelInfo::IsCarModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_CAR)
       return true;
   }
@@ -243,7 +243,7 @@ Bool8 CModelInfo::IsTrainModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_TRAIN)
       return true;
   }
@@ -259,7 +259,7 @@ Bool8 CModelInfo::IsHeliModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_HELI)
       return true;
   }
@@ -275,7 +275,7 @@ Bool8 CModelInfo::IsPlaneModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_PLANE)
       return true;
   }
@@ -291,7 +291,7 @@ Bool8 CModelInfo::IsBikeModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_BIKE)
       return true;
   }
@@ -307,7 +307,7 @@ Bool8 CModelInfo::IsFakePlaneModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_FAKE_PLANE)
       return true;
   }
@@ -323,7 +323,7 @@ Bool8 CModelInfo::IsMonsterTruckModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_MONSTERTRUCK)
       return true;
   }
@@ -339,7 +339,7 @@ Bool8 CModelInfo::IsQuadBikeModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_QUADBIKE)
       return true;
   }
@@ -355,7 +355,7 @@ Bool8 CModelInfo::IsBmxModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_BMX)
       return true;
   }
@@ -371,7 +371,7 @@ Bool8 CModelInfo::IsTrailerModel(int32 index) {
     return false;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE) {
-    pVehicleInfo = (CVehicleModelInfo *)GetModelInfo(index);
+    pVehicleInfo = AsVehicleModelInfo(GetModelInfo(index));
     if (pVehicleInfo->GetVehicleClass() == VEHICLE_TYPE_TRAILER)
       return true;
   }
@@ -389,7 +389,7 @@ int32 CModelInfo::IsVehicleModelType(int32 index) {
     return -1;
 
   if (pBaseInfo->GetModelType() == MI_TYPE_VEHICLE)
-    return ((CVehicleModelInfo *)pBaseInfo)->GetVehicleClass();
+    return static_cast<CVehicleModelInfo *>(pBaseInfo)->GetVehicleClass();
 
   return -1;
 }

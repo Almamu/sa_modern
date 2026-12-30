@@ -53,14 +53,14 @@ void CPedModelInfo::DeleteRwObject() {
 }
 
 RpAtomic *GetAtomicListCB(RpAtomic *pAtomic, void *pData) {
-  **(RpAtomic ***)pData = pAtomic;
-  (*(RpAtomic ***)pData)++;
+  **static_cast<RpAtomic ***>(pData) = pAtomic;
+  (*static_cast<RpAtomic ***>(pData))++;
   return pAtomic;
 }
 
 RpAtomic *AttachAtomicsFromListCB(RpAtomic *pAtomic, void *pData) {
   RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
-  RpAtomic *pLowAtomic = **(RpAtomic ***)pData;
+  RpAtomic *pLowAtomic = **static_cast<RpAtomic ***>(pData);
   RpClump *pClump = RpAtomicGetClump(pAtomic);
   RpClump *pOldClump = RpAtomicGetClump(pLowAtomic);
 
@@ -68,34 +68,36 @@ RpAtomic *AttachAtomicsFromListCB(RpAtomic *pAtomic, void *pData) {
   RpClumpRemoveAtomic(pOldClump, pLowAtomic);
   RpClumpAddAtomic(pClump, pLowAtomic);
 
-  (*(RpAtomic ***)pData)++;
+  (*static_cast<RpAtomic ***>(pData))++;
 
   return pAtomic;
 }
 
 RpAtomic *CountAtomicsCB(RpAtomic *pAtomic, void *pData) {
-  (*(int32 *)pData)++;
+  (*static_cast<int32 *>(pData))++;
   return pAtomic;
 }
 
 RwFrame *FindPedFrameFromNameCB(RwFrame *pFrame, void *pData) {
-  if (CGeneral::faststricmp(((RwObjectNameAssoc *)pData)->pName + 1,
+  if (CGeneral::faststricmp(static_cast<RwObjectNameAssoc *>(pData)->pName + 1,
                             GetFrameNodeName(pFrame) + 1) == 0) {
-    ((RwObjectNameAssoc *)pData)->pObject = (RwObject *)pFrame;
+    static_cast<RwObjectNameAssoc *>(pData)->pObject =
+        reinterpret_cast<RwObject *>(pFrame);
     return nullptr;
   }
 
   RwFrameForAllChildren(pFrame, FindPedFrameFromNameCB, pData);
   // the rows can't tell `!= NULL` from a bare pointer test here (sel2)
-  if (((RwObjectNameAssoc *)pData)->pObject != nullptr)
+  if (static_cast<RwObjectNameAssoc *>(pData)->pObject != nullptr)
     return nullptr;
   return pFrame;
 }
 
 RwObject *FindHeadRadiusCB(RwObject *object, void *data) {
-  float *pFloat = (float *)data;
+  float *pFloat = static_cast<float *>(data);
 
-  *pFloat = RpAtomicGetBoundingSphere((RpAtomic *)object)->radius;
+  *pFloat =
+      RpAtomicGetBoundingSphere(reinterpret_cast<RpAtomic *>(object))->radius;
 
   return nullptr;
 }
@@ -260,6 +262,7 @@ void CPedModelInfo::SetClump(RpClump *pClump) {
   if (m_pHitColModel == nullptr)
     CreateHitColModelSkinned(pClump);
 
-  RpClumpForAllAtomics((RpClump *)m_pRwObject, SetAtomicRendererCB,
-                       (void *)CVisibilityPlugins::RenderPedCB);
+  RpClumpForAllAtomics(
+      GetClump(), SetAtomicRendererCB,
+      reinterpret_cast<void *>(CVisibilityPlugins::RenderPedCB));
 }
