@@ -126,7 +126,6 @@ public:
 
 private:
   static int8 ms_nLevel;            // sa.ini's, read once; -1 before
-  static int32 ms_nLevelApplied;    // PortRendererStatsWanted's last
   static uint32 ms_aBindingKeys[2]; // the keyboard keys (Key:, Key2:)
   static uint32 ms_aBindingOrder[2];
 
@@ -152,6 +151,9 @@ private:
   static RwIm2DVertex ms_aQuadVertices[];
   static RwImVertexIndex ms_aQuadIndices[];
   static int32 ms_nNumQuads;
+  // the text laid out without printing it: the panels' heights are the
+  // columns' own, measured first (Draw)
+  static bool ms_bMeasuring;
 
   static float CyclesToMs(uint32 cycles);
   static void StartWindow();
@@ -161,6 +163,12 @@ private:
   static void AddQuad(float left, float top, float right, float bottom,
                       const CRGBA &colour);
   static void DrawQuads();
+  static void Print(float x, float y, char *text, const CRGBA &colour,
+                    bool right);
+  static void Row(float left, float right, float &y, const char *key,
+                  const char *ascii, const char *value, const CRGBA &colour);
+  static void Heading(float left, float right, float &y, const char *key,
+                      const char *value);
   static void DrawGraph(float left, float right, float top);
   static void DrawMain(float left, float right, float &y, bool detailed);
   static void DrawPools(float left, float right, float &y);

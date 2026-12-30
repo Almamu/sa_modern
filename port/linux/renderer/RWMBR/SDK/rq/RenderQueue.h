@@ -302,6 +302,25 @@ struct RenderQueue {
 // defined in RenderQueue.cpp
 extern RenderQueue *renderQueue;
 
+// PC (#6075): the overlay's figures from the backends, which run before the
+// queue exists too (a backend's device opens, and draws its first frame, as
+// RenderWare's driver opens): nothing then
+inline bool RQStatsWanted() {
+  return renderQueue && renderQueue->stats.Wanted();
+}
+inline void RQStatsGpuFrame(unsigned long long frameNs) {
+  if (renderQueue)
+    renderQueue->stats.GpuFrame(frameNs);
+}
+inline void RQStatsGpuShadow(unsigned long long shadowNs) {
+  if (renderQueue)
+    renderQueue->stats.GpuShadow(shadowNs);
+}
+inline void RQStatsPipelineLookup(bool found) {
+  if (renderQueue)
+    renderQueue->stats.PipelineLookup(found);
+}
+
 // defined in RenderQueue.cpp
 void RQ_CheckThread();
 

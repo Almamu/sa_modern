@@ -454,7 +454,7 @@ namespace {
 
 // ---- #6075: the performance overlay's GPU times ----
 //
-// While the overlay is shown (RenderQueue::stats.wanted), each frame writes a
+// While the overlay is shown (RQStatsWanted()), each frame writes a
 // timestamp after the last frame's swap and one before its own, and the shadow
 // map's caster passes one at each of their ends (rqGpuMark): desktop GL 3.3's
 // glQueryCounter, or GL ES's EXT_disjoint_timer_query. They're kept in a ring
@@ -540,13 +540,13 @@ void TimerRead(TimerFrame &frame) {
       return;
   }
   if (stamps[1] > stamps[0])
-    renderQueue->stats.GpuFrame(stamps[1] - stamps[0]);
+    RQStatsGpuFrame(stamps[1] - stamps[0]);
   if (frame.shadowMarks >= 2) {
     unsigned long long shadow = 0;
     for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
       if (stamps[3 + i] > stamps[2 + i])
         shadow += stamps[3 + i] - stamps[2 + i];
-    renderQueue->stats.GpuShadow(shadow);
+    RQStatsGpuShadow(shadow);
   }
 }
 
@@ -562,7 +562,7 @@ void TimerBeforeSwap() {
 }
 
 void TimerAfterSwap() {
-  if (!renderQueue->stats.Wanted() || !TimerReady())
+  if (!RQStatsWanted() || !TimerReady())
     return;
   TimerFrame &next = timerFrames[timerNext];
   TimerRead(next);

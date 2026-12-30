@@ -354,7 +354,7 @@ void BeginCommandBuffer(Frame &frame) {
 
 // ---- #6075: the performance overlay's GPU times ----
 //
-// While the overlay is shown (RenderQueue::stats.wanted), each frame writes a
+// While the overlay is shown (RQStatsWanted()), each frame writes a
 // timestamp at the start of its command buffer and one at its end, and the
 // shadow map's caster passes one at each of their ends (rqGpuMark). The frame's
 // slot is read when it comes round again, after its fence: the results are
@@ -399,22 +399,21 @@ void TimerRead(Frame &frame) {
     return;
   double period = properties.limits.timestampPeriod;
   if (stamps[1] > stamps[0])
-    renderQueue->stats.GpuFrame(
-        (unsigned long long)((stamps[1] - stamps[0]) * period));
+    RQStatsGpuFrame((unsigned long long)((stamps[1] - stamps[0]) * period));
   if (frame.shadowMarks >= 2) {
     unsigned long long shadow = 0;
     for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
       if (stamps[3 + i] > stamps[2 + i])
         shadow +=
             (unsigned long long)((stamps[3 + i] - stamps[2 + i]) * period);
-    renderQueue->stats.GpuShadow(shadow);
+    RQStatsGpuShadow(shadow);
   }
 }
 
 // the frame's first timestamp, its queries reset first (outside a rendering)
 void TimerBegin(Frame &frame) {
   frame.shadowMarks = 0;
-  frame.timed = renderQueue->stats.Wanted() && TimerReady();
+  frame.timed = RQStatsWanted() && TimerReady();
   if (!frame.timed)
     return;
   vkCmdResetQueryPool(frame.cmd, timerPool, TimerQueryBase(), TIMER_QUERIES);

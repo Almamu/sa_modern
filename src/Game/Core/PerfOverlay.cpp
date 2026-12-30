@@ -68,17 +68,10 @@
 #define PERF_OVERLAY_GRAPH_HEIGHT 22.0f
 #define PERF_OVERLAY_GRAPH_TOP_MS 50.0f
 #define PERF_OVERLAY_MIDDLE_Y 232.0f
-// the lines of the first column (FPS, frame, slowest, the three threads; and
-// at Detailed the streaming's and the renderer's) and of the second (its
-// heading, its columns' headings and the rows)
-#define PERF_OVERLAY_SIMPLE_LINES 6
-#define PERF_OVERLAY_DETAILED_LINES 22
-#define PERF_OVERLAY_POOL_LINES (2 + NUM_PERF_ROWS)
 // the quads: the two panels, the graph's bars and its two lines
 #define PERF_OVERLAY_MAX_QUADS (2 + PERF_OVERLAY_GRAPH_FRAMES + 2)
 
 int8 CPerfOverlay::ms_nLevel = -1;
-int32 CPerfOverlay::ms_nLevelApplied = -1;
 uint32 CPerfOverlay::ms_aBindingKeys[2] = {rsF9, USER_SETTINGS_KEY_NONE};
 uint32 CPerfOverlay::ms_aBindingOrder[2] = {1, 0};
 float CPerfOverlay::ms_afGraphMs[PERF_OVERLAY_GRAPH_FRAMES];
@@ -102,6 +95,7 @@ CPerfOverlayStreaming CPerfOverlay::ms_Streaming;
 RwIm2DVertex CPerfOverlay::ms_aQuadVertices[PERF_OVERLAY_MAX_QUADS * 4];
 RwImVertexIndex CPerfOverlay::ms_aQuadIndices[PERF_OVERLAY_MAX_QUADS * 6];
 int32 CPerfOverlay::ms_nNumQuads;
+bool CPerfOverlay::ms_bMeasuring;
 
 namespace {
 
@@ -142,31 +136,6 @@ char *Gxt(const char *ascii, int32 slot) {
   static char buffers[2][128];
   AsciiToGxtChar(ascii, buffers[slot]);
   return buffers[slot];
-}
-
-void Print(float x, float y, char *text, const CRGBA &colour, bool right) {
-  CFont::SetOrientation(right ? FO_RIGHT : FO_LEFT);
-  CFont::SetColor(colour);
-  CFont::PrintString(x, y, text);
-}
-
-// a label (a GXT text's key, or ASCII text where key is null) at the column's
-// left and its value at its right
-void Row(float left, float right, float &y, const char *key, const char *ascii,
-         const char *value, const CRGBA &colour = ValueColour) {
-  Print(left, y, key ? TheText.Get(key) : Gxt(ascii, 0), LabelColour, false);
-  if (value)
-    Print(right, y, Gxt(value, 1), colour, true);
-  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
-}
-
-void Heading(float left, float right, float &y, const char *key,
-             const char *value = nullptr) {
-  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT * 0.3f);
-  Print(left, y, TheText.Get(key), HeadingColour, false);
-  if (value)
-    Print(right, y, Gxt(value, 1), HeadingColour, true);
-  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
 }
 
 // a figure in milliseconds, or "-"
@@ -210,18 +179,43 @@ const CRGBA &UseColour(int32 used, int32 size) {
                                            : ValueColour;
 }
 
-// a column's height: its lines, its headings (a third of a line above each)
-// and its padding
-float ColumnHeight(int32 lines, int32 headings) {
-  return SCALE_HUD_Y(lines * PERF_OVERLAY_LINE_HEIGHT +
-                     headings * PERF_OVERLAY_LINE_HEIGHT * 0.3f +
-                     2.0f * PERF_OVERLAY_PADDING);
-}
-
 } // namespace
 
 float CPerfOverlay::CyclesToMs(uint32 cycles) {
   return (float)cycles / (float)CTimer::GetCyclesPerMillisecond();
+}
+
+void CPerfOverlay::Print(float x, float y, char *text, const CRGBA &colour,
+                         bool right) {
+  if (ms_bMeasuring)
+    return;
+  CFont::SetOrientation(right ? FO_RIGHT : FO_LEFT);
+  CFont::SetColor(colour);
+  CFont::PrintString(x, y, text);
+}
+
+// a label (a GXT text's key, or ASCII text where key is null) at the column's
+// left and its value at its right
+void CPerfOverlay::Row(float left, float right, float &y, const char *key,
+                       const char *ascii, const char *value,
+                       const CRGBA &colour) {
+  if (!ms_bMeasuring) {
+    Print(left, y, key ? TheText.Get(key) : Gxt(ascii, 0), LabelColour, false);
+    if (value)
+      Print(right, y, Gxt(value, 1), colour, true);
+  }
+  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
+}
+
+void CPerfOverlay::Heading(float left, float right, float &y, const char *key,
+                           const char *value) {
+  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT * 0.3f);
+  if (!ms_bMeasuring) {
+    Print(left, y, TheText.Get(key), HeadingColour, false);
+    if (value)
+      Print(right, y, Gxt(value, 1), HeadingColour, true);
+  }
+  y += SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
 }
 
 int32 CPerfOverlay::GetLevel() {
@@ -304,10 +298,9 @@ void CPerfOverlay::StartWindow() {
 
 void CPerfOverlay::BeginFrame() {
   const int32 level = GetLevel();
-  if (level != ms_nLevelApplied) {
-    PortRendererStatsWanted(level != PERF_OVERLAY_OFF);
-    ms_nLevelApplied = level;
-  }
+  // told every frame: the render queue made again (a new device) starts
+  // without it
+  PortRendererStatsWanted(level != PERF_OVERLAY_OFF);
   ms_bFrameTimed = level != PERF_OVERLAY_OFF;
   if (!ms_bFrameTimed) {
     ms_bFrameStarted = false;
@@ -581,7 +574,7 @@ void CPerfOverlay::DrawGraph(float left, float right, float top) {
 }
 
 void CPerfOverlay::DrawPools(float left, float right, float &y) {
-  Heading(left, right, y, "POV_POL");
+  Heading(left, right, y, "POV_POL", nullptr);
   // the columns' headings: used, peak, size
   const float peakX = right - SCALE_HUD_X(PERF_OVERLAY_NUMBER_WIDTH);
   const float usedX = right - SCALE_HUD_X(2.0f * PERF_OVERLAY_NUMBER_WIDTH);
@@ -611,15 +604,15 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   Row(left, right, y, nullptr, "FPS", text, FrameColour(f.m_fFrameMs));
   y += SCALE_HUD_Y(PERF_OVERLAY_GRAPH_HEIGHT + 2.0f);
   Ms(text, sizeof(text), f.m_fFrameMs);
-  Row(left, right, y, "POV_FRM", nullptr, text);
+  Row(left, right, y, "POV_FRM", nullptr, text, ValueColour);
   Ms(text, sizeof(text), f.m_fSlowestMs);
   Row(left, right, y, "POV_SLW", nullptr, text, FrameColour(f.m_fSlowestMs));
   Ms(text, sizeof(text), f.m_fMainMs);
-  Row(left, right, y, "POV_CPU", nullptr, text);
+  Row(left, right, y, "POV_CPU", nullptr, text, ValueColour);
   Ms(text, sizeof(text), f.m_fRenderMs);
-  Row(left, right, y, "POV_RTH", nullptr, text);
+  Row(left, right, y, "POV_RTH", nullptr, text, ValueColour);
   Ms(text, sizeof(text), f.m_fGpuMs);
-  Row(left, right, y, nullptr, "GPU", text);
+  Row(left, right, y, nullptr, "GPU", text, ValueColour);
   if (!detailed)
     return;
 
@@ -627,7 +620,7 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   // sa.ini's StreamingMemory), what's loaded of it, the files asked for, and a
   // second's evictions, evictions asked for again soon after, and waits
   const CPerfOverlayStreaming &st = ms_Streaming;
-  Heading(left, right, y, "POV_STR");
+  Heading(left, right, y, "POV_STR", nullptr);
   char mb[24];
   MB(mb, sizeof(mb), (double)st.m_Now.budgetBytes / 1048576.0);
   if (st.m_Now.autoBudget) {
@@ -635,11 +628,11 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
     char autoText[64];
     snprintf(autoText, sizeof(autoText), ", %s", mb);
     const float rowY = y;
-    Row(left, right, y, "POV_BUD", nullptr, autoText);
+    Row(left, right, y, "POV_BUD", nullptr, autoText, ValueColour);
     Print(right - CFont::GetStringWidth(Gxt(autoText, 1), true, false), rowY,
           TheText.Get("POV_AUT"), ValueColour, true);
   } else
-    Row(left, right, y, "POV_BUD", nullptr, mb);
+    Row(left, right, y, "POV_BUD", nullptr, mb, ValueColour);
   const int32 percent =
       st.m_Now.budgetBytes > 0
           ? (int32)(100 * st.m_Now.usedBytes / st.m_Now.budgetBytes)
@@ -648,34 +641,34 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   snprintf(text, sizeof(text), "%s (%d%%)", mb, (int)percent);
   Row(left, right, y, "POV_USD", nullptr, text, UseColour(percent, 100));
   snprintf(text, sizeof(text), "%d", (int)st.m_Now.requestsInFlight);
-  Row(left, right, y, "POV_REQ", nullptr, text);
+  Row(left, right, y, "POV_REQ", nullptr, text, ValueColour);
   if (st.m_fEvictionsPerSecond >= 0.0f) {
     snprintf(text, sizeof(text), "%.1f/s", st.m_fEvictionsPerSecond);
-    Row(left, right, y, "POV_EVI", nullptr, text);
+    Row(left, right, y, "POV_EVI", nullptr, text, ValueColour);
     snprintf(text, sizeof(text), "%.1f/s", st.m_fThrashPerSecond);
     Row(left, right, y, "POV_THR", nullptr, text,
         st.m_fThrashPerSecond > 0.0f ? WarnColour : ValueColour);
     snprintf(text, sizeof(text), "%.1f/s, %.1f ms", st.m_fWaitsPerSecond,
              st.m_fWaitMsPerSecond);
-    Row(left, right, y, "POV_WAI", nullptr, text);
+    Row(left, right, y, "POV_WAI", nullptr, text, ValueColour);
   } else {
-    Row(left, right, y, "POV_EVI", nullptr, "-");
-    Row(left, right, y, "POV_THR", nullptr, "-");
-    Row(left, right, y, "POV_WAI", nullptr, "-");
+    Row(left, right, y, "POV_EVI", nullptr, "-", ValueColour);
+    Row(left, right, y, "POV_THR", nullptr, "-", ValueColour);
+    Row(left, right, y, "POV_WAI", nullptr, "-", ValueColour);
   }
 
   Heading(left, right, y, "POV_REN", f.m_pRenderer);
   Count(text, sizeof(text), f.m_fDraws);
-  Row(left, right, y, "POV_DRW", nullptr, text);
+  Row(left, right, y, "POV_DRW", nullptr, text, ValueColour);
   Count(text, sizeof(text), f.m_fTriangles);
-  Row(left, right, y, "POV_TRI", nullptr, text);
+  Row(left, right, y, "POV_TRI", nullptr, text, ValueColour);
   Count(text, sizeof(text), f.m_fInstancedDraws);
-  Row(left, right, y, "POV_INS", nullptr, text);
+  Row(left, right, y, "POV_INS", nullptr, text, ValueColour);
   Count(text, sizeof(text), f.m_fInstances);
-  Row(left, right, y, "POV_COP", nullptr, text);
+  Row(left, right, y, "POV_COP", nullptr, text, ValueColour);
   if (f.m_fShadowCpuMs >= 0.0f) {
     Count(text, sizeof(text), f.m_fCasters);
-    Row(left, right, y, "POV_SHC", nullptr, text);
+    Row(left, right, y, "POV_SHC", nullptr, text, ValueColour);
     // the main thread's time and the GPU's: "4.8 / 1.2 ms"
     char gpu[24];
     if (f.m_fShadowGpuMs < 0.0f)
@@ -683,17 +676,17 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
     else
       snprintf(gpu, sizeof(gpu), "%.1f", f.m_fShadowGpuMs);
     snprintf(text, sizeof(text), "%.1f / %s ms", f.m_fShadowCpuMs, gpu);
-    Row(left, right, y, "POV_SHT", nullptr, text);
+    Row(left, right, y, "POV_SHT", nullptr, text, ValueColour);
   } else
-    Row(left, right, y, "POV_SHC", nullptr, "-");
+    Row(left, right, y, "POV_SHC", nullptr, "-", ValueColour);
   if (f.m_fPipelinesPerSecond >= 0.0f) {
     snprintf(text, sizeof(text), "%.1f/s", f.m_fPipelinesPerSecond);
-    Row(left, right, y, "POV_PIP", nullptr, text);
+    Row(left, right, y, "POV_PIP", nullptr, text, ValueColour);
     snprintf(text, sizeof(text), "%.1f%%", f.m_fCacheHitPercent);
-    Row(left, right, y, "POV_PCH", nullptr, text);
+    Row(left, right, y, "POV_PCH", nullptr, text, ValueColour);
   } else {
-    Row(left, right, y, "POV_PIP", nullptr, "-");
-    Row(left, right, y, "POV_PCH", nullptr, "-");
+    Row(left, right, y, "POV_PIP", nullptr, "-", ValueColour);
+    Row(left, right, y, "POV_PCH", nullptr, "-", ValueColour);
   }
 }
 
@@ -730,20 +723,34 @@ void CPerfOverlay::Draw() {
   const float mainRight = HUD_RIGHT_X(PERF_OVERLAY_MARGIN);
   const float mainLeft =
       HUD_RIGHT_X(PERF_OVERLAY_MARGIN + PERF_OVERLAY_COLUMN_WIDTH);
-  const float mainHeight = ColumnHeight(detailed ? PERF_OVERLAY_DETAILED_LINES
-                                                 : PERF_OVERLAY_SIMPLE_LINES,
-                                        detailed ? 2 : 0) +
-                           SCALE_HUD_Y(PERF_OVERLAY_GRAPH_HEIGHT + 2.0f);
+  // the columns' heights: their text laid out without printing it, from the
+  // padding at the top to the last line's end, then the last line's glyphs
+  // past its line (a glyph is taller than the line it's on) and the padding
+  // at the bottom
+  const float poolsEdge =
+      PERF_OVERLAY_MARGIN + PERF_OVERLAY_COLUMN_WIDTH + PERF_OVERLAY_COLUMN_GAP;
+  const float poolsRight = HUD_RIGHT_X(poolsEdge);
+  const float poolsLeft = HUD_RIGHT_X(poolsEdge + PERF_OVERLAY_POOLS_WIDTH);
+  const float lineHeight = SCALE_HUD_Y(PERF_OVERLAY_LINE_HEIGHT);
+  const float below =
+      (CFont::GetHeight() > lineHeight ? CFont::GetHeight() - lineHeight
+                                       : 0.0f) +
+      SCALE_HUD_Y(PERF_OVERLAY_PADDING);
+  ms_bMeasuring = true;
+  float mainHeight = SCALE_HUD_Y(PERF_OVERLAY_PADDING);
+  DrawMain(mainLeft + padding, mainRight - padding, mainHeight, detailed);
+  float poolsHeight = SCALE_HUD_Y(PERF_OVERLAY_PADDING);
+  if (detailed)
+    DrawPools(poolsLeft + padding, poolsRight - padding, poolsHeight);
+  ms_bMeasuring = false;
+  mainHeight += below;
+  poolsHeight += below;
+
   const float mainTop = middle - mainHeight / 2;
   float mainY = mainTop + SCALE_HUD_Y(PERF_OVERLAY_PADDING);
   AddQuad(mainLeft, mainTop, mainRight, mainTop + mainHeight, PanelColour);
 
   // the second at Detailed: the pools and lists
-  const float poolsEdge =
-      PERF_OVERLAY_MARGIN + PERF_OVERLAY_COLUMN_WIDTH + PERF_OVERLAY_COLUMN_GAP;
-  const float poolsRight = HUD_RIGHT_X(poolsEdge);
-  const float poolsLeft = HUD_RIGHT_X(poolsEdge + PERF_OVERLAY_POOLS_WIDTH);
-  const float poolsHeight = ColumnHeight(PERF_OVERLAY_POOL_LINES, 1);
   const float poolsTop = middle - poolsHeight / 2;
   float poolsY = poolsTop + SCALE_HUD_Y(PERF_OVERLAY_PADDING);
   if (detailed)
