@@ -49,8 +49,11 @@ class CVehicle;
 // and vehicles are the replay's: its packets hold a ped's slot in a byte, and
 // a vehicle's slot plus one (CPacketPedUpdate, CPacketVehicleUpdate)
 #define NUM_ENTRYINFONODES_SAVED 500 // real name unknown: PC's
-#define NUM_ENTRYINFONODES_DEFAULT 1000
-#define NUM_ENTRYINFONODES_MOST 10000
+// each entity takes one per sector list it's in: 600 objects more than PC's
+// at Grove Street took 976 of 1000 (lim2's stress run), and a full pool is a
+// crash (CPhysical::Add's new entry made on NULL)
+#define NUM_ENTRYINFONODES_DEFAULT 4000
+#define NUM_ENTRYINFONODES_MOST 20000
 #define NUM_PEDS_SAVED 140 // real name unknown: PC's
 #define NUM_PEDS_DEFAULT 255
 #define NUM_PEDS_MOST 256

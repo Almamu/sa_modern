@@ -687,7 +687,7 @@ const UserSettingsKey UserSettingsKeys[] = {
      "4000, 1000 the default"},
     {"Game", "PoolEntryInfoNodes",
      "The world sectors' entries of the peds, vehicles and objects, read at "
-     "the start: 500 (PC's) to 10000, 1000 the default"},
+     "the start: 500 (PC's) to 20000, 4000 the default"},
     {"Game", "PoolQuadTreeNodes",
      "The nodes of the map's quad trees, read at the start: 400 (PC's) to "
      "4000, 600 the default"},
@@ -1655,7 +1655,7 @@ const NamedKey NamedKeys[] = {
     {"PoolObjects", "Game", "PoolObjects", false, NamedKey::NUMBER, 350, 4000,
      "1000"},
     {"PoolEntryInfoNodes", "Game", "PoolEntryInfoNodes", false,
-     NamedKey::NUMBER, 500, 10000, "1000"},
+     NamedKey::NUMBER, 500, 20000, "4000"},
     {"PoolQuadTreeNodes", "Game", "PoolQuadTreeNodes", false, NamedKey::NUMBER,
      400, 4000, "600"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0,
