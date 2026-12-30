@@ -40,9 +40,16 @@ enum {
 #define NUM_POP_PED_GROUPS                                                     \
   33 // real name unknown: m_TranslationArray's rows, the ped groups before the
      // world zones
-#define MAX_PEDS_IN_PED_GROUP 21  // real name unknown
+// #6064: a group's members, PC's 21 and 23 (PC_*, the most PC's tables took
+// from a pedgrp.dat or cargrp.dat line), now up to MAX_*. The gang members'
+// load cycle and the gang cars' pick go over PC's counts, or the largest
+// group's where that's more (CPopulation::GetPedGroupSlots, GetCarGroupSlots),
+// so PC's files give PC's game
+#define PC_PEDS_IN_PED_GROUP 21   // real name unknown
+#define PC_CARS_IN_CAR_GROUP 23   // real name unknown
+#define MAX_PEDS_IN_PED_GROUP 64  // ours
 #define NUM_CAR_GROUPS 34         // real name unknown
-#define MAX_CARS_IN_CAR_GROUP 23  // real name unknown
+#define MAX_CARS_IN_CAR_GROUP 64  // ours
 #define POP_GROUP_EMPTY_SLOT 2000 // real name unknown
 // the special ped groups after the gangs': the drug dealers, the shopkeepers,
 // the office workers, and the husbands and wives of StreamPedsForInterior's
@@ -233,6 +240,15 @@ public:
 private:
   static UInt16 m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
   static Int16 m_nNumCarsInGroup[NUM_CAR_GROUPS];
+  // #6064: the population.h constants' comment; LoadPedGroups and
+  // LoadCarGroups set them
+  static Int32 m_nPedGroupSlots;
+  static Int32 m_nCarGroupSlots;
+  static bool8 IsGroupLine(const char *pLine);
+
+public:
+  static Int32 GetPedGroupSlots() { return m_nPedGroupSlots; }
+  static Int32 GetCarGroupSlots() { return m_nCarGroupSlots; }
 
 public:
   static CLoadedCarGroup m_AppropriateLoadedCars;

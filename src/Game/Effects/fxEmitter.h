@@ -44,6 +44,10 @@ class FxEmitterPrt_c : public Particle_c {
   uint8 m_zRot;       // in 2-degree steps; 255: none (m_currRot runs free)
   bool8 m_localToSystem;
   float m_currRot;
+  // #6063: the particle's number among all the blocks' (FxManager_c's
+  // AddEmitterParticles), for the trail smoke's frames: PC's was its place in
+  // its one array
+  uint32 m_nSlot;
 
 public:
   static void *operator new[](size_t nSize);

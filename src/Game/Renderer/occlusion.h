@@ -4,6 +4,8 @@
 #include "../Maths/Maths.h"
 #include "../Maths/Vector.h"
 
+#include <vector>
+
 class CActiveOccluder;
 class CMatrix;
 
@@ -124,9 +126,12 @@ public:
 // came near the camera, and the nearby one, processed every frame
 class COcclusion {
 public:
-  static COccluder aOccluders[NUM_OCCLUDERS];
+  // #6064: NUM_OCCLUDERS and NUM_INTERIOR_OCCLUDERS (PC's whole tables) at
+  // first, longer as the IPLs' occl lines need, up to the Int16 lists' reach:
+  // PC left the rest out
+  static std::vector<COccluder> aOccluders;
   static Int32 NumOccludersOnMap;
-  static COccluder aInteriorOccluders[NUM_INTERIOR_OCCLUDERS];
+  static std::vector<COccluder> aInteriorOccluders;
   static Int32 NumInteriorOccludersOnMap;
   static CActiveOccluder aActiveOccluders[NUM_ACTIVE_OCCLUDERS];
   static Int32 NumActiveOccluders;

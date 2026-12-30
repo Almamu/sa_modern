@@ -11,6 +11,12 @@
 // names ours, not the original's (unconfirmed)
 #define FX_NUM_TEMP_MATRICES 8        // FxRwMatrixCreate's matrices
 #define FX_NUM_EMITTER_PARTICLES 1000 // the particles all emitters share
+// #6063: PC's 1000 particles are the first block. When they're all in use,
+// GetParticle takes another block of FX_NUM_EMITTER_PARTICLES from the effects'
+// memory pool, up to FX_MAX_EMITTER_PARTICLES in all, where PC's emitters made
+// none (or freed one of another system's, FreeUpParticle). The blocks go back
+// with the pool when the effects project is unloaded. The name is ours
+#define FX_MAX_EMITTER_PARTICLES 16000
 // a random float in [-1, 1), as the effects write it (needs rand from
 // stdlib.h). Its own parentheses are what FxInfoNoise_c::GetValue and
 // FxInfoJitter_c::GetValue need (#1766), and the other matched users take it
@@ -34,6 +40,8 @@ class FxManager_c {
   List_c m_fxSystemList;
   FxEmitterPrt_c *m_emitterParticles;
   List_c m_emitterParticleList;
+  // #6063: the particles in the blocks taken so far (FX_MAX_EMITTER_PARTICLES)
+  int32 m_nNumEmitterParticles;
   int32 m_txdIndex;
   RwV3d *m_windDir;
   float *m_windStrength;
@@ -46,9 +54,10 @@ class FxManager_c {
 public:
   FxMemoryPool_c m_fxMemPool;
   bool8 m_foundHeatHazeInfo;
-  // #6075: the emitters' particles free (the list they're taken from), for the
-  // performance overlay; FX_NUM_EMITTER_PARTICLES in all
+  // #6075: the emitters' particles free (the list they're taken from), and
+  // (#6063) all there are, the blocks taken so far: the performance overlay's
   int32 GetNumFreeParticles() { return m_emitterParticleList.GetNumItems(); }
+  int32 GetNumParticles() const { return m_nNumEmitterParticles; }
   FxManager_c();
   ~FxManager_c();
   bool8 Init();
@@ -79,6 +88,7 @@ private:
                      RwMatrix *parentMat, bool8 forceCreation);
   FxSystemBP_c *LoadFxSystemBP(const char *filename, s_native fileId);
   Particle_c *GetParticle(int8 primType);
+  bool8 AddEmitterParticles(); // #6063: another block of particles
   void ReturnParticle(FxEmitterPrt_c *prtPtr);
   void CalcFrustumInfo(RwCamera *camPtr);
   void FreeUpParticle();

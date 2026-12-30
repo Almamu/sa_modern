@@ -111,7 +111,7 @@ void CBulletInfo::Update() {
 
     if (pBullet->m_pEntBulletOwner) {
       if (pBullet->m_pEntBulletOwner->GetType() == ENTITY_TYPE_PED &&
-          !((CPed *)pBullet->m_pEntBulletOwner)->IsPointerValid())
+          !AsPed(pBullet->m_pEntBulletOwner)->IsPointerValid())
         pBullet->m_pEntBulletOwner = nullptr;
     }
 
@@ -148,7 +148,7 @@ void CBulletInfo::Update() {
                                                vecStartCoord, vecEndCoord);
 
       if (pHitEntity->GetIsTypePed()) {
-        pHitPed = (CPed *)pHitEntity;
+        pHitPed = AsPed(pHitEntity);
 
         if (pHitPed->GetPedState() != PED_DIE &&
             pHitPed->GetPedState() != PED_DEAD &&
@@ -162,11 +162,13 @@ void CBulletInfo::Update() {
               (ePedPieceTypes)colPoint.GetPieceTypeB(), nDirn);
 
           if (pHitPed->m_nPedType == PEDTYPE_COP)
-            CCrime::ReportCrime(CRIME_SHOOT_COP, pHitEntity,
-                                (CPed *)pBullet->m_pEntBulletOwner);
+            CCrime::ReportCrime(
+                CRIME_SHOOT_COP, pHitEntity,
+                static_cast<CPed *>(pBullet->m_pEntBulletOwner));
           else
-            CCrime::ReportCrime(CRIME_SHOOT_PED, pHitEntity,
-                                (CPed *)pBullet->m_pEntBulletOwner);
+            CCrime::ReportCrime(
+                CRIME_SHOOT_PED, pHitEntity,
+                static_cast<CPed *>(pBullet->m_pEntBulletOwner));
 
           vecEndCoord = colPoint.GetPosition();
         }
@@ -177,15 +179,15 @@ void CBulletInfo::Update() {
 
           if (pHitPed->GetPedState() == PED_DEAD) {
             CAnimBlendAssociation *pNewAnim;
-            if (RpAnimBlendClumpGetFirstAssociation(
-                    (RpClump *)pHitPed->m_pRwObject, ABA_FLAG_USER4))
+            if (RpAnimBlendClumpGetFirstAssociation(pHitPed->GetRwClump(),
+                                                    ABA_FLAG_USER4))
               pNewAnim = CAnimManager::BlendAnimation(
-                  (RpClump *)pHitPed->m_pRwObject, ANIM_STD_PED,
-                  ANIM_STD_HIT_FLOOR_FRONT, 8.0f);
+                  pHitPed->GetRwClump(), ANIM_STD_PED, ANIM_STD_HIT_FLOOR_FRONT,
+                  8.0f);
             else
-              pNewAnim = CAnimManager::BlendAnimation(
-                  (RpClump *)pHitPed->m_pRwObject, ANIM_STD_PED,
-                  ANIM_STD_HIT_FLOOR, 8.0f);
+              pNewAnim = CAnimManager::BlendAnimation(pHitPed->GetRwClump(),
+                                                      ANIM_STD_PED,
+                                                      ANIM_STD_HIT_FLOOR, 8.0f);
 
             if (pNewAnim) {
               pNewAnim->SetCurrentTime(0.0f);
@@ -200,14 +202,14 @@ void CBulletInfo::Update() {
         // a ped doesn't damage the vehicle it's attached to (standing on it)
         if (!(pBullet->m_pEntBulletOwner &&
               pBullet->m_pEntBulletOwner->GetIsTypePed() &&
-              ((CPed *)pBullet->m_pEntBulletOwner)->m_pAttachToEntity ==
+              AsPed(pBullet->m_pEntBulletOwner)->m_pAttachToEntity ==
                   pHitEntity)) {
           if (colPoint.GetPieceTypeB() >= COLPOINT_PIECETYPE_FRONTLEFTWHEEL &&
               colPoint.GetPieceTypeB() <= COLPOINT_PIECETYPE_REARRIGHTWHEEL) {
-            ((CVehicle *)pHitEntity)->BurstTyre(colPoint.GetPieceTypeB(), true);
+            AsVehicle(pHitEntity)->BurstTyre(colPoint.GetPieceTypeB(), true);
             g_fx.AddTyreBurst(colPoint.GetPosition(), colPoint.GetNormal());
           } else {
-            ((CVehicle *)pHitEntity)
+            AsVehicle(pHitEntity)
                 ->InflictDamage(
                     pBullet->m_pEntBulletOwner, pBullet->m_eBulletType,
                     pBullet->m_nBulletDamage, colPoint.GetPosition());
@@ -234,10 +236,10 @@ void CBulletInfo::Update() {
 
         if (!(pBullet->m_pEntBulletOwner &&
               pBullet->m_pEntBulletOwner->GetIsTypePed() &&
-              ((CPed *)pBullet->m_pEntBulletOwner)->m_pAttachToEntity ==
+              AsPed(pBullet->m_pEntBulletOwner)->m_pAttachToEntity ==
                   pHitEntity)) {
           if (pHitEntity->GetIsTypeObject()) {
-            CObject *pObj = (CObject *)pHitEntity;
+            CObject *pObj = AsObject(pHitEntity);
 
             if (pObj->m_nCollisionDamageEffect >= D_EFFECT_BREAKABLE) {
               if (pObj->m_pObjectInfo->m_gunBreakMode == 1)
@@ -282,8 +284,8 @@ void CBulletInfo::Update() {
           } else if (pHitEntity->GetIsTypeBuilding()) {
             if (pBullet->m_pEntBulletOwner &&
                 pBullet->m_pEntBulletOwner->GetIsTypePed()) {
-              if (((CPed *)pBullet->m_pEntBulletOwner)->GetPlayerData())
-                ((CPed *)pBullet->m_pEntBulletOwner)
+              if (AsPed(pBullet->m_pEntBulletOwner)->GetPlayerData())
+                AsPed(pBullet->m_pEntBulletOwner)
                     ->GetPlayerData()
                     ->m_nModelIndexOfLastBuildingShot =
                     pHitEntity->GetModelIndex();

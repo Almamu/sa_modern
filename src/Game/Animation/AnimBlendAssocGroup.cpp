@@ -84,7 +84,7 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName) {
       continue;
     }
 
-    RpClump *pClump = (RpClump *)pModelInfo->CreateInstance();
+    RpClump *pClump = reinterpret_cast<RpClump *>(pModelInfo->CreateInstance());
     RpAnimBlendClumpInit(pClump);
 
     m_aAssociationArray[i].Init(pClump, pHierarchy);
@@ -150,7 +150,7 @@ void CAnimBlendAssocGroup::CreateAssociations(const char *pAnimBlockName,
     if (pModelInfo == nullptr)
       continue;
 
-    RpClump *pClump = (RpClump *)pModelInfo->CreateInstance();
+    RpClump *pClump = reinterpret_cast<RpClump *>(pModelInfo->CreateInstance());
     RpAnimBlendClumpInit(pClump);
 
     m_aAssociationArray[m_numAssociations].Init(pClump, pHierarchy);

@@ -131,6 +131,12 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY,
     Index++;
   }
 
+  // #6063: PC wrote the new searchlight past a full table. -1 is the
+  // scripts' "none": the searchlight commands and the mission cleanup leave it
+  // alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_SEARCHLIGHTS)
+    return -1;
+
   ScriptSearchLightArray[Index].bUsed = TRUE;
   ScriptSearchLightArray[Index].bClipIfColliding = FALSE;
   ScriptSearchLightArray[Index].bRenderGroundLight = TRUE;

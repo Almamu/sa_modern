@@ -830,6 +830,20 @@ target_link_libraries(pool_ranges_test PRIVATE gtasa_port_flags)
 target_include_directories(pool_ranges_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME pool_ranges COMMAND pool_ranges_test)
 
+# CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
+# links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
+add_executable(link_list_test tests/link_list.cpp)
+target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
+target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME link_list COMMAND link_list_test)
+
+# The effects' memory pool's chunks (#6063): fxMem.cpp as it is, the allocator and the log stood in for; a request that
+# doesn't fit gets a new chunk, nothing given out moves, the counts take in every chunk and Reset frees the added ones
+add_executable(fx_mem_test tests/fx_mem.cpp ${ROOT}/src/Game/Effects/fxMem.cpp)
+target_link_libraries(fx_mem_test PRIVATE gtasa_port_flags)
+target_include_directories(fx_mem_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
+add_test(NAME fx_mem COMMAND fx_mem_test)
+
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
 if(TARGET gtasa_renderer AND GL_BACKEND_FOUND)

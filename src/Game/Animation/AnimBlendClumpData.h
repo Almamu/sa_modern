@@ -6,6 +6,7 @@
 #include <rpworld.h>
 #include <rwcore.h>
 
+class CVector;
 struct RpHAnimBlendInterpFrame;
 struct AnimBlendFrameData;
 
@@ -115,6 +116,14 @@ public:
   // GetVelocityPtr and GetList are in the original (4d1370, 4d1380)
   void SetVelocityPtr(float *pVelocity) { m_pExtractedVelocity = pVelocity; }
   float *GetVelocityPtr() { return m_pExtractedVelocity; }
+  // The extracted velocity as the CVector that the 3d and the compressed
+  // updates write (a cutscene object's m_vecMoveSpeed, SetExtract3dVelocity);
+  // a ped's is a CVector2D, written through GetVelocityPtr's [0] and [1].
+  // Not in the DWARF: real name unknown, named after GetVelocityPtr (was a
+  // (CVector *) cast at each use in AnimBlendUpdate.cpp)
+  CVector *GetVelocity3dPtr() {
+    return reinterpret_cast<CVector *>(m_pExtractedVelocity);
+  }
   // its one user (CCutsceneObject::SetModelIndex) sets the first frame's
   // ANIMFRAME_VELOCITY_EXTRACTION_3D flag; the clearing branch is unconfirmed
   void SetExtract3dVelocity(bool extract) {

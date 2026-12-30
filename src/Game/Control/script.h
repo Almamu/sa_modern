@@ -134,7 +134,9 @@ struct RwStream;
 #define NUM_SCRIPT_EFFECT_SYSTEMS                                              \
   32 // real name unknown: CTheScripts::ScriptEffectSystemArray
 #define NUM_SCRIPT_SEARCHLIGHTS                                                \
-  8 // real name unknown: CTheScripts::ScriptSearchLightArray
+  64 // real name unknown: CTheScripts::ScriptSearchLightArray. #6063: PC's 8;
+     // each one's cone is the corona SCRIPT_SEARCHLIGHT_ID_OFFSET + its slot
+     // (534 to 597), clear of the coronas' other fixed ids
 // the searchlights' cone ids (CHeli::SearchLightCone's UniqueID), one per
 // ScriptSearchLightArray entry
 #define SCRIPT_SEARCHLIGHT_ID_OFFSET 534 // real name unknown

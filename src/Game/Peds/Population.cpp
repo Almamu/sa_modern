@@ -95,6 +95,8 @@ UInt16 CPopulation::m_PedGroups[NUM_PED_GROUPS][MAX_PEDS_IN_PED_GROUP];
 UInt16 CPopulation::m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
 Int16 CPopulation::m_nNumPedsInGroup[NUM_PED_GROUPS];
 Int16 CPopulation::m_nNumCarsInGroup[NUM_CAR_GROUPS];
+Int32 CPopulation::m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
+Int32 CPopulation::m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP;
 Int32 CPopulation::ms_nNumCivMale;
 Int32 CPopulation::ms_nNumCivFemale;
 Int32 CPopulation::ms_nNumCop;
