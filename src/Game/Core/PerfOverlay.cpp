@@ -43,6 +43,7 @@
 #include "../Renderer/sprite2d.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Text/text.h"
+#include "../Vehicles/Heli.h" // the vehicle pool's size on the 32-bit builds
 #include "../Weapons/explosion.h"
 #include "../skeleton/skeleton.h"
 #include "Dummy.h"
