@@ -165,11 +165,14 @@ void *ReaderMain(void *) {
 
 } // namespace
 
-int32 GetGTA3ImgSize() {
+// slot 0 was PC's, an SFX pak by then; and an int32 (CdStream.h, #5998)
+Int64 GetGTA3ImgSize(int32 image) {
+  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
   struct stat info;
-  if (imageFiles[0] < 0 || fstat(imageFiles[0], &info) != 0)
+  if (image < 0 || i >= MAX_CDIMAGES || imageFiles[i] < 0 ||
+      fstat(imageFiles[i], &info) != 0)
     return 0;
-  return (int32)info.st_size;
+  return (Int64)info.st_size;
 }
 
 void CdStreamInit(int count) {

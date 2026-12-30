@@ -110,7 +110,7 @@ bool CStreaming::ms_bEnableRequestListPurge;
 uint32 CStreaming::ms_imageOffsets[NUM_STREAMING_IMAGES];
 uint32 CStreaming::ms_imageSizes[NUM_STREAMING_IMAGES];
 uint32 CStreaming::ms_interiorImageOffsets[2];
-uint32 CStreaming::ms_imageSize;
+UInt64 CStreaming::ms_imageSize;
 uint32 CStreaming::ms_lastImageRead;
 CStreamingInfo *CStreaming::ms_pStartLoadedList;
 CStreamingInfo *CStreaming::ms_pEndLoadedList;
@@ -1596,7 +1596,7 @@ int32 CStreaming::GetCdImageOffset(int32 cdPosn) {
         if ((uint32)cdPosn <= ms_imageOffsets[i])
           dist = ms_imageOffsets[i] - cdPosn;
         else
-          dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
+          dist = (int32)(cdPosn - ms_imageOffsets[i] - ms_imageSize);
 
         if (!((uint32)cdPosn < CFileMgr::GetDVDLayer1Start() &&
               ms_imageOffsets[i] > CFileMgr::GetDVDLayer1Start()) &&
@@ -1617,7 +1617,7 @@ int32 CStreaming::GetCdImageOffset(int32 cdPosn) {
         if ((uint32)cdPosn <= ms_imageOffsets[i])
           dist = ms_imageOffsets[i] - cdPosn;
         else
-          dist = cdPosn - ms_imageOffsets[i] - ms_imageSize;
+          dist = (int32)(cdPosn - ms_imageOffsets[i] - ms_imageSize);
 
         if (dist < nearestDist) {
           nearestDist = dist;

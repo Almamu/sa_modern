@@ -68,7 +68,16 @@ static int lastPosnRead = 0;
 // set and the thread's clear and test can't interleave.
 static CRITICAL_SECTION cdStreamSyncLock;
 
-int32 GetGTA3ImgSize() { return GetFileSize(gImgHandleArray[0], NULL); }
+// PC measured slot 0 (an SFX pak, CdStream.h) with GetFileSize's low 32 bits
+// only, into an int32 (#5998)
+Int64 GetGTA3ImgSize(int32 image) {
+  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
+  LARGE_INTEGER size;
+  if (image < 0 || i >= MAX_CDIMAGES || gImgHandleArray[i] == NULL ||
+      !GetFileSizeEx(gImgHandleArray[i], &size))
+    return 0;
+  return size.QuadPart;
+}
 
 void CdStreamShutdown() {
   if (streamingInitialized) {
