@@ -1217,10 +1217,10 @@ void CRadar::DrawYouAreHereSprite(float fXPos, float fYPos) {
     // it: its middle that far ahead, along the long petal ((sin, cos) of the
     // angle in DrawRotatingRadarSprite's corners). PC's sprite stays as it was
     RwTexture *pHereTexture = RadarBlipSprites[RADAR_SPRITE_MAP_HERE].mpTexture;
-    bool bPivotOnPlayer =
+    bool pivotOnPlayer =
         pHereTexture && CVectorArt::SpriteRaster(pHereTexture) !=
                             RwTextureGetRaster(pHereTexture);
-    if (bPivotOnPlayer) {
+    if (pivotOnPlayer) {
       xa = fXPos + CMaths::Sin(new_dir2) * MAP_HERE_PIVOT * MAP_HERE_HALF_SIZE;
       ya = fYPos + CMaths::Cos(new_dir2) * MAP_HERE_PIVOT * MAP_HERE_HALF_SIZE;
     }
