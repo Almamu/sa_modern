@@ -13,6 +13,8 @@
 #include "../Templates/Pool.h"
 #include "ClumpModelInfo.h"
 
+#include <vector>
+
 // The DWARF's anonymous enum (VehicleModelInfo.h:98), as Android's
 // VehicleModelInfo.h has it
 enum {
@@ -173,6 +175,8 @@ enum VehiclePartPosn {
 #define NUM_VEHICLE_REMAPS 4 // real name unknown: m_remaps
 #define NUM_WHEEL_UPGRADE_CLASSES                                              \
   4 // real name unknown: ms_numWheelUpgrades and ms_upgradeWheels' rows
+// #6064: ms_upgradeWheels' columns and CLinkedUpgradeList's pairs at first
+// (PC's whole tables), longer as carmods.dat needs: PC wrote past them
 #define MAX_WHEEL_UPGRADES 15  // real name unknown: ms_upgradeWheels' columns
 #define MAX_LINKED_UPGRADES 30 // real name unknown: CLinkedUpgradeList's pairs
 #define VEHICLE_GAME_NAME_LENGTH                                               \
@@ -295,7 +299,7 @@ private:
   static RwTexture *ms_pLightsTexture;
   static RwTexture *ms_pLightsOnTexture;
   static int16 ms_numWheelUpgrades[NUM_WHEEL_UPGRADE_CLASSES];
-  static int16 ms_upgradeWheels[NUM_WHEEL_UPGRADE_CLASSES][MAX_WHEEL_UPGRADES];
+  static std::vector<int16> ms_upgradeWheels[NUM_WHEEL_UPGRADE_CLASSES];
   static uint8 ms_currentCol[NUM_VEHICLE_COLOUR_SLOTS];
   static RwTexture *ms_pRemapTexture;
   static int8 ms_compsUsed[2];
@@ -317,10 +321,13 @@ private:
 public:
   class CLinkedUpgradeList {
   public:
-    int16 m_model1[MAX_LINKED_UPGRADES];
-    int16 m_model2[MAX_LINKED_UPGRADES];
+    std::vector<int16> m_model1; // #6064: MAX_LINKED_UPGRADES at first
+    std::vector<int16> m_model2;
     int32 m_number;
-    CLinkedUpgradeList() { m_number = 0; }
+    CLinkedUpgradeList()
+        : m_model1(MAX_LINKED_UPGRADES), m_model2(MAX_LINKED_UPGRADES) {
+      m_number = 0;
+    }
     void AddUpgradeLink(int16 m1, int16 m2);
     int16 FindOtherUpgrade(int16 modelId) const;
   };
