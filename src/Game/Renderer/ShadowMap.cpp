@@ -51,16 +51,27 @@ const float MAP_HALF = 64.0f;      // the box's half width, metres (a tall
                                    // tree's crown, 60 m up, casts 50 m away)
 const float MAP_AHEAD = 0.5f;      // how far ahead of the camera its centre
                                    // is, of the half width
-const float MAP_DEPTH = 300.0f;    // the box's depth each side of its centre
+const float MAP_DEPTH = 1000.0f;   // the box's depth each side of its centre
+                                   // (RQES2ShaderBuilder.cpp's
+                                   // SHADOW_DEPTH_RANGE is twice it): far
+                                   // enough towards the light for the tallest
+                                   // casters' tops at the scan's reach (the LS
+                                   // tower, 330 m up, under an evening sun);
+                                   // 300 m cut them off (#6025's review)
 const float MAP_COVERED = 0.85f;   // where the shadows start to fade (of the
                                    // half width; the receiver's 0.85)
 const float DARKNESS = 0.75f;      // the darkness at full shadow strength
 const float NORMAL_OFFSET = 0.04f; // the receivers' normal offset, metres
 const float DEPTH_BIAS = 0.12f;    // the receivers' depth bias, metres
 const float MOON_MIN_SIN = 0.342f; // the moon kept at 20 degrees or more
-const float CASTER_HEIGHT = 80.0f; // the tallest caster's reach, for the
-                                   // scan towards the light
-const float CASTER_REACH_MAX = 120.0f; // and the most that adds to the scan
+// the scan's heights: the tallest casters' tops (Mount Chiliad's, 530 m up;
+// downtown Los Santos' towers reach 330 m) and the lowest receivers (the sea
+// bed's shallows and the canals), the box's column across the light between
+// them, as far as these reaches
+const float CASTER_TOP_Z = 550.0f;
+const float RECEIVER_BOTTOM_Z = -10.0f;
+const float CASTER_REACH_MAX = 700.0f;   // towards the light, metres
+const float RECEIVER_REACH_MAX = 200.0f; // away from it
 const uint8 CASTER_ALPHA_REF = 128;    // the cut-outs' alpha test in the pass:
                                        // half (a DXT1 cut-out's edge; texels
                                        // fainter than half, glass and the soft
@@ -381,28 +392,59 @@ void RenderCasterList(CPtrNode *pNode) {
   }
 }
 
-// the sectors under the box, and towards the light as far as a tall caster's
-// shadow reaches
+// the sectors the box's column crosses: everything whose shadow can fall in the
+// box lies in it, across the light, at some height. The column leans towards
+// the light going up and away from it going down, so the sectors are a strip
+// along the light's way: from the lowest receivers' height (the street under a
+// rooftop camera) to the tallest casters' tops (the downtown towers over it).
+// Each entity's sphere is tested against the column itself (InBox). Was: the
+// box at the camera's height and towards the light as far as an 80 m caster's
+// shadow, at most 120 m (#6025's review: the towers by the LS tower lost their
+// shadows on the roofs, or had them come and go as the camera moved, and on a
+// rooftop the street below lost every shadow)
 void RenderCasters(const CVector &toLight) {
-  float reach = CASTER_REACH_MAX;
-  float flat = CMaths::Sqrt(toLight.x * toLight.x + toLight.y * toLight.y);
-  if (toLight.z > 0.0001f && CASTER_HEIGHT * flat / toLight.z < reach)
-    reach = CASTER_HEIGHT * flat / toLight.z;
+  const float flat =
+      CMaths::Sqrt(toLight.x * toLight.x + toLight.y * toLight.y);
+  float up = 0.0f, down = 0.0f; // the strip's ends, along the light's way
+  float dirX = 0.0f, dirY = 0.0f;
+  if (flat > 0.0001f) {
+    dirX = toLight.x / flat;
+    dirY = toLight.y / flat;
+    // metres across per metre of height (toLight.z is 0.342 or more by night,
+    // and the shadows are gone below 0.02 by day)
+    const float lean = flat / CMaths::Max(toLight.z, 0.01f);
+    up = CMaths::Min(CMaths::Max(CASTER_TOP_Z - vecBoxCentre.z, 0.0f) * lean,
+                     CASTER_REACH_MAX);
+    down = CMaths::Min(CMaths::Max(vecBoxCentre.z - RECEIVER_BOTTOM_Z, 0.0f) *
+                           lean,
+                       RECEIVER_REACH_MAX);
+  }
   const float side = fBoxHalf * 1.42f; // the box's corners, at any turn
-  float towardsX = flat > 0.0001f ? toLight.x / flat * reach : 0.0f;
-  float towardsY = flat > 0.0001f ? toLight.y / flat * reach : 0.0f;
-  float minX = vecBoxCentre.x - side + CMaths::Min(towardsX, 0.0f);
-  float maxX = vecBoxCentre.x + side + CMaths::Max(towardsX, 0.0f);
-  float minY = vecBoxCentre.y - side + CMaths::Min(towardsY, 0.0f);
-  float maxY = vecBoxCentre.y + side + CMaths::Max(towardsY, 0.0f);
+  const float fromX = vecBoxCentre.x - dirX * down;
+  const float fromY = vecBoxCentre.y - dirY * down;
+  const float length = up + down;
+  const float minX = CMaths::Min(fromX, fromX + dirX * length) - side;
+  const float maxX = CMaths::Max(fromX, fromX + dirX * length) + side;
+  const float minY = CMaths::Min(fromY, fromY + dirY * length) - side;
+  const float maxY = CMaths::Max(fromY, fromY + dirY * length) + side;
   int32 left = MAX((int32)SECTOR_FROM_COORD(minX), 0);
   int32 top = MAX((int32)SECTOR_FROM_COORD(minY), 0);
   int32 right = MIN((int32)SECTOR_FROM_COORD(maxX), NUM_SECTORS_X - 1);
   int32 bottom = MIN((int32)SECTOR_FROM_COORD(maxY), NUM_SECTORS_Y - 1);
+  // a sector is in the strip when its centre is within the box's corners and
+  // half a sector's diagonal (35.4 m) of the strip's middle line
+  const float reach = side + 35.4f;
 
   CWorld::AdvanceCurrentScanCode();
   for (int32 y = top; y <= bottom; y++) {
     for (int32 x = left; x <= right; x++) {
+      const float cx = (x - 60 + 0.5f) * 50.0f - fromX;
+      const float cy = (y - 60 + 0.5f) * 50.0f - fromY;
+      float along = cx * dirX + cy * dirY;
+      along = along < 0.0f ? 0.0f : (along > length ? length : along);
+      const float ox = cx - dirX * along, oy = cy - dirY * along;
+      if (ox * ox + oy * oy > reach * reach)
+        continue;
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
       CSector &sector = CWorld::GetSector(x, y);
       RenderCasterList(repeat.GetOverlapVehiclePtrList().GetHeadPtr());
