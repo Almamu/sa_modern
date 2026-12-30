@@ -945,6 +945,11 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
       NewZ = CWorld::FindGroundZForCoord(NewX, NewY);
     float Radius = *(float *)&ScriptParams[3];
     ModelIndex = ScriptParams[4];
+    // a model id outside UsedObjectArray fails the test (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0)
       ModelIndex = CTheScripts::UsedObjectArray[-ModelIndex].Index;
     pObj = static_cast<CObject *>(CWorld::FindNearestObjectOfType(
@@ -1818,6 +1823,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_CUSTOM_PLATE_DESIGN_FOR_NEXT_CAR:
     CollectParameters(2);
+    // a model outside the model table does nothing (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[0]))
+      return 0;
     pModelInfo = CModelInfo::GetModelInfo(ScriptParams[0]);
     if (pModelInfo && pModelInfo->GetModelType() == MI_TYPE_VEHICLE) {
       pVehicleModelInfo = static_cast<CVehicleModelInfo *>(pModelInfo);

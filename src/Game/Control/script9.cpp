@@ -1558,7 +1558,11 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
     CustomPlateString[8] = 0;
 
-    pModelInfo = CModelInfo::GetModelInfo(ScriptParams[0]);
+    // a model outside the model table does nothing, after the plate is read
+    // (#6173)
+    pModelInfo = nullptr;
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]))
+      pModelInfo = CModelInfo::GetModelInfo(ScriptParams[0]);
 
     if (pModelInfo) {
       if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE) {
@@ -2897,10 +2901,21 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
 
     pUpgradeInfo =
@@ -2981,10 +2996,21 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[1];
 
+    // a model id outside UsedObjectArray or the model table gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
 
     ScriptParams[0] = pVehicle->AddVehicleUpgrade(ModelIndex);
@@ -2997,11 +3023,17 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[1];
 
+    // a model id outside UsedObjectArray or the model table does nothing
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
 
     pVehicle->RemoveVehicleUpgrade(ModelIndex);
     return 0;
@@ -3010,11 +3042,17 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table does nothing
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
 
     CStreaming::RequestVehicleUpgrade(ModelIndex, STRFLAG_MISSION_REQUIRED |
                                                       STRFLAG_FORCE_LOAD);
@@ -3024,10 +3062,20 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table fails the test
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
     }
 
     LatestCmpFlagResult = FALSE;
@@ -3041,11 +3089,17 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table does nothing
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
 
     CStreaming::SetMissionDoesntRequireModel(ModelIndex);
 

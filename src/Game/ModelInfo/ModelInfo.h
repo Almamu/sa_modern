@@ -100,6 +100,9 @@ private:
   static void RemoveModelInfo(int32);
 
 public:
+  // Whether a script's model id names one of ms_modelInfoPtrs' entries
+  // (#6173): the model commands that take one ignore one that doesn't
+  static bool IsModelIndexValid(int32 index);
   static Bool8 IsCarModel(int32 index);
   static Bool8 IsHeliModel(int32 index);
   static Bool8 IsPlaneModel(int32 index);

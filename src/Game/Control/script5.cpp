@@ -598,6 +598,15 @@ void CTheScripts::ReadObjectNamesFromScript() {
 
   NumberOfUsedObjects = ReadInt16FromScript(pCurrentProgramCounter);
   ReadInt16FromScript(pCurrentProgramCounter);
+  // Fix (#6065): PC read as many names as the header says into
+  // UsedObjectArray's 395 with no test, so a main.scm with more wrote past the
+  // array. It holds NUM_USED_OBJECTS now, and the rest are left out
+  if (NumberOfUsedObjects > NUM_USED_OBJECTS) {
+    PortLogWarn("main.scm: %d object names, more than the %d the game holds; "
+                "the rest are left out\n",
+                (int)NumberOfUsedObjects, (int)NUM_USED_OBJECTS);
+    NumberOfUsedObjects = NUM_USED_OBJECTS;
+  }
 
   for (ObjectLoop = 0; ObjectLoop < NumberOfUsedObjects; ObjectLoop++) {
     for (CharLoop = 0; CharLoop < USED_OBJECT_NAME_LENGTH; CharLoop++)

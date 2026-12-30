@@ -173,6 +173,15 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_GET_CHAR_WEAPON_IN_SLOT:
     CollectParameters(2);
     pPed = CPools::GetPedPool().GetAt(ScriptParams[0]);
+    // the script's slots count from 1: one outside m_WeaponSlots gives 0 for
+    // the three (#6173)
+    if (ScriptParams[1] < 1 || !CPed::IsWeaponSlotValid(ScriptParams[1] - 1)) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      ScriptParams[2] = 0;
+      StoreParameters(3);
+      return 0;
+    }
     ScriptParams[0] = pPed->m_WeaponSlots[ScriptParams[1] - 1].m_eWeaponType;
     AmmoTotal = pPed->m_WeaponSlots[ScriptParams[1] - 1].m_nAmmoTotal;
     ScriptParams[1] = AmmoTotal;
@@ -673,6 +682,13 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     CollectParameters(5);
     const int iPedType = ScriptParams[0];
     const int iModelIndex = ScriptParams[1];
+    // a model outside the model table makes no ped and no rope, and gives -1
+    // (#6173)
+    if (!CModelInfo::IsModelIndexValid(iModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     NewX = *(float *)&ScriptParams[2];
     NewY = *(float *)&ScriptParams[3];
     NewZ = *(float *)&ScriptParams[4];

@@ -103,6 +103,14 @@ void CDamageManager::SetWheelStatus(int32 WheelID, uint32 Status) {
   m_Wheel[WheelID] = Status;
 }
 
+// PC's IS_CAR_TYRE_BURST took the wheel from the script with no test against
+// a car's MAX_WHEELS wheels, so a wrong one read past m_Wheel, or on a bike
+// past CBike::m_nWheelStatus (#6173). Not a function of PC's: real name
+// unknown, named from its use in the script command
+bool CDamageManager::IsWheelIndexValid(int32 wheel) {
+  return wheel >= 0 && wheel < MAX_WHEELS;
+}
+
 uint32 CDamageManager::GetWheelStatus(int32 WheelID) const {
   return m_Wheel[WheelID];
 }
