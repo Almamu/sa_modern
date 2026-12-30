@@ -823,6 +823,13 @@ target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
 
+# CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
+# links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
+add_executable(link_list_test tests/link_list.cpp)
+target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
+target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME link_list COMMAND link_list_test)
+
 # The effects' memory pool's chunks (#6063): fxMem.cpp as it is, the allocator and the log stood in for; a request that
 # doesn't fit gets a new chunk, nothing given out moves, the counts take in every chunk and Reset frees the added ones
 add_executable(fx_mem_test tests/fx_mem.cpp ${ROOT}/src/Game/Effects/fxMem.cpp)
