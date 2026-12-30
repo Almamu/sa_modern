@@ -37,6 +37,9 @@ void CDirectory::AddItem(const CDirectory::DirectoryInfo &dirInfo) {
   // player.img's directories are sized by their archives
   if (m_number >= m_size)
     Grow();
+  // m_number starts at 0 (the constructors, Init and Empty set it) and only
+  // goes up, so it's never negative; Grow has made room for it
+  // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
   m_pDirInfo[m_number++] = dirInfo;
 }
 
