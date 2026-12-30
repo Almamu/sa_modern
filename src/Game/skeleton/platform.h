@@ -27,26 +27,6 @@ RwBool psCameraBeginUpdate(RwCamera *pCamera);
 RwBool psAlwaysOnTop(RwBool alwaysOnTop);
 void psPathnameDestroy(RwChar *buffer);
 RwChar *psPathnameCreate(const RwChar *srcBuffer);
-// PC only: the names are the asm's labels
-void psWindowSetText(const RwChar *text);
-void psMouseSetPos(RwV2d *pos);
-
-// Ours (#6066): what the machine has, for the streaming memory budget
-// (Renderer/StreamingBudget.h) and the performance overlay, in bytes; 0 where
-// it isn't known. The address space is the process's own, filled only on a
-// 32-bit build; processResident is the game's own memory in use (its resident
-// set, Windows' working set). Windows' is
-// osw.cpp's (GlobalMemoryStatusEx); the ports' are platform/memory_linux.cpp's
-// (/proc) and platform/memory_macos.cpp's (the Mach host's statistics). FALSE
-// if nothing could be read
-struct PsMemoryInfo {
-  RwInt64 totalPhysical;
-  RwInt64 availablePhysical;
-  RwInt64 totalAddress;
-  RwInt64 availableAddress;
-  RwInt64 processResident;
-};
-RwBool psGetMemoryInfo(PsMemoryInfo *info);
 
 // Ours (#6143): files and folders, as PC reached them with Win32 and the CRT
 // (CreateFileA, FindFirstFileA, MoveFileExA, _chdir...). osw.cpp's are those
@@ -102,3 +82,24 @@ RwBool psFolderSetCurrent(const RwChar *path);
 // a new folder (the CRT's _mkdir; the ports' with 0755); FALSE if it couldn't
 // be made, as when it's there already
 RwBool psFolderCreate(const RwChar *path);
+
+// PC only: the names are the asm's labels
+void psWindowSetText(const RwChar *text);
+void psMouseSetPos(RwV2d *pos);
+
+// Ours (#6066): what the machine has, for the streaming memory budget
+// (Renderer/StreamingBudget.h) and the performance overlay, in bytes; 0 where
+// it isn't known. The address space is the process's own, filled only on a
+// 32-bit build; processResident is the game's own memory in use (its resident
+// set, Windows' working set). Windows' is
+// osw.cpp's (GlobalMemoryStatusEx); the ports' are platform/memory_linux.cpp's
+// (/proc) and platform/memory_macos.cpp's (the Mach host's statistics). FALSE
+// if nothing could be read
+struct PsMemoryInfo {
+  RwInt64 totalPhysical;
+  RwInt64 availablePhysical;
+  RwInt64 totalAddress;
+  RwInt64 availableAddress;
+  RwInt64 processResident;
+};
+RwBool psGetMemoryInfo(PsMemoryInfo *info);
