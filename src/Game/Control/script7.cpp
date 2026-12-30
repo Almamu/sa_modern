@@ -624,6 +624,11 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_BURST_CAR_TYRE:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC passed any wheel on, so one other than 0-3 wrote a burst wheel past
+    // CDamageManager's wheels, or on a bike past CBike::m_nWheelStatus; it does
+    // nothing now (#6181)
+    if (!CDamageManager::IsWheelIndexValid(ScriptParams[1]))
+      return 0;
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       // a bike has two wheels, front (0) and rear (1): the car's wheels 2 and 3
       // fold onto them

@@ -503,6 +503,14 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
   case COMMAND_GET_CHAR_IN_CAR_PASSENGER_SEAT:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC read pPassengers[seat] with no test, so a seat outside the vehicle's
+    // read the memory past it (or before it) as a ped; it gives no ped (-1)
+    // now (#6181)
+    if (!pVehicle->IsPassengerSeatValid(ScriptParams[1])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] =
         CPools::GetPedPool().GetIndex(pVehicle->pPassengers[ScriptParams[1]]);
     StoreParameters(1);

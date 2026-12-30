@@ -1965,6 +1965,10 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
   case COMMAND_FIX_CAR_TYRE:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC passed any wheel on, so one other than 0-3 wrote past CDamageManager's
+    // wheels; it does nothing now (#6181)
+    if (!CDamageManager::IsWheelIndexValid(ScriptParams[1]))
+      return 0;
     {
       const eWheels iWheel = (eWheels)ScriptParams[1];
 
