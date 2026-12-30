@@ -1271,11 +1271,11 @@ intro_script_rectangle *CTheScripts::GetIntroRectangleThisFrame() {
 
 // PC's LOAD_SPRITE, DRAW_SPRITE and DRAW_SPRITE_WITH_ROTATION took the sprite's
 // index from the script with no test against ScriptSprites' 128 entries, so a
-// wrong index loaded a texture into the memory past the array (or before it),
-// and drew whatever that memory held as a sprite (#6147). A sprite command
-// with an index outside the array does nothing now: no load and no draw. Not
-// a function of PC's: real name unknown, named from its use in the sprite
-// commands
+// wrong index destroyed whatever the memory past the array (or before it) held
+// as a texture, loaded one there, and drew that memory as a sprite (#6147). A
+// sprite command with an index outside the array does nothing now: no load and
+// no draw. Not a function of PC's: real name unknown, named from its use in the
+// sprite commands
 bool CTheScripts::IsScriptSpriteIndexValid(Int32 spriteIndex) {
   return spriteIndex >= 0 && spriteIndex < NUM_SCRIPT_SPRITES;
 }

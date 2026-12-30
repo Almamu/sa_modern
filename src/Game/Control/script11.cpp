@@ -173,12 +173,12 @@ void CTheScripts::ReinitialiseSwitchStatementData() {
 }
 
 // PC wrote each case at NumberOfEntriesInSwitchTable with no test against the
-// table's 75 entries, so a switch with more cases wrote past it, over
-// m_nMenuIndex and ScriptParams (#6147). The cases past a full table are
-// dropped: the compiler writes them in order of their values and the table is
-// searched by halves, so the 75 kept stay in order, and a value whose case was
-// dropped goes to the switch's default. No switch of PC's scripts has more
-// than 67 cases
+// table's 75 entries, so a switch with more cases wrote past it (in the Linux
+// port, over ScriptParams and the statics after it) (#6147). The cases past a
+// full table are dropped: the compiler writes them in order of their values
+// and the table is searched by halves, so the 75 kept stay in order, and a
+// value whose case was dropped goes to the switch's default. No switch of PC's
+// scripts has more than 67 cases
 void CTheScripts::AddToSwitchJumpTable(Int32 NewValue, Int32 NewAddress) {
   if (NumberOfEntriesInSwitchTable >= NUM_SWITCH_JUMP_TABLE_ENTRIES)
     return;
