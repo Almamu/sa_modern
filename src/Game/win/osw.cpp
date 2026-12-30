@@ -837,6 +837,36 @@ RwUInt32 psTimer() {
   return time;
 }
 
+// Ours (#6143, skeleton/platform.h): the game's clocks, as PC read them
+RwInt64 psGetPerformanceCounter() {
+  LARGE_INTEGER counter;
+  QueryPerformanceCounter(&counter);
+  return counter.QuadPart;
+}
+
+RwInt64 psGetPerformanceFrequency() {
+  LARGE_INTEGER frequency;
+  if (!QueryPerformanceFrequency(&frequency))
+    return 0;
+  return frequency.QuadPart;
+}
+
+// SYSTEMTIME's layout is the save's (SaveLayout.cpp checks PsLocalTime's)
+static_assert(sizeof(SYSTEMTIME) == sizeof(PsLocalTime),
+              "PsLocalTime is SYSTEMTIME's layout");
+void psGetLocalTime(PsLocalTime *time) {
+  SYSTEMTIME now;
+  GetLocalTime(&now);
+  time->wYear = now.wYear;
+  time->wMonth = now.wMonth;
+  time->wDayOfWeek = now.wDayOfWeek;
+  time->wDay = now.wDay;
+  time->wHour = now.wHour;
+  time->wMinute = now.wMinute;
+  time->wSecond = now.wSecond;
+  time->wMilliseconds = now.wMilliseconds;
+}
+
 // here, after psTimer, as the original has it (7452b0, ahead of
 // psMouseSetVisibility): cl lists a function's imports after it, so defined
 // here osw.cpp asks for GetWindowRect between MessageBoxA and ShowCursor, the
@@ -1012,36 +1042,6 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
   if (K32GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)))
     info->processResident = (RwInt64)counters.WorkingSetSize;
   return TRUE;
-}
-
-// Ours (#6143, skeleton/platform.h): the game's clocks, as PC read them
-RwInt64 psGetPerformanceCounter() {
-  LARGE_INTEGER counter;
-  QueryPerformanceCounter(&counter);
-  return counter.QuadPart;
-}
-
-RwInt64 psGetPerformanceFrequency() {
-  LARGE_INTEGER frequency;
-  if (!QueryPerformanceFrequency(&frequency))
-    return 0;
-  return frequency.QuadPart;
-}
-
-// SYSTEMTIME's layout is the save's (SaveLayout.cpp checks PsLocalTime's)
-static_assert(sizeof(SYSTEMTIME) == sizeof(PsLocalTime),
-              "PsLocalTime is SYSTEMTIME's layout");
-void psGetLocalTime(PsLocalTime *time) {
-  SYSTEMTIME now;
-  GetLocalTime(&now);
-  time->wYear = now.wYear;
-  time->wMonth = now.wMonth;
-  time->wDayOfWeek = now.wDayOfWeek;
-  time->wDay = now.wDay;
-  time->wHour = now.wHour;
-  time->wMinute = now.wMinute;
-  time->wSecond = now.wSecond;
-  time->wMilliseconds = now.wMilliseconds;
 }
 
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {

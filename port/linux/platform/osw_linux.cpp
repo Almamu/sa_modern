@@ -233,32 +233,6 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // ---- skeleton/platform.h ----
 
 void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
-
-// Ours (#6143): osw.cpp's clocks, in nanoseconds on the monotonic clock, as
-// win32.cpp's QueryPerformanceCounter counted them
-RwInt64 psGetPerformanceCounter() {
-  struct timespec now;
-  clock_gettime(CLOCK_MONOTONIC, &now);
-  return (RwInt64)now.tv_sec * 1000000000LL + now.tv_nsec;
-}
-
-RwInt64 psGetPerformanceFrequency() { return 1000000000LL; }
-
-// Ours (#6143): the local time, as win32.cpp's GetLocalTime gave it
-void psGetLocalTime(PsLocalTime *time) {
-  struct timespec now;
-  struct tm local;
-  clock_gettime(CLOCK_REALTIME, &now);
-  localtime_r(&now.tv_sec, &local);
-  time->wYear = (RwUInt16)(local.tm_year + 1900);
-  time->wMonth = (RwUInt16)(local.tm_mon + 1);
-  time->wDayOfWeek = (RwUInt16)local.tm_wday;
-  time->wDay = (RwUInt16)local.tm_mday;
-  time->wHour = (RwUInt16)local.tm_hour;
-  time->wMinute = (RwUInt16)local.tm_min;
-  time->wSecond = (RwUInt16)local.tm_sec;
-  time->wMilliseconds = (RwUInt16)(now.tv_nsec / 1000000);
-}
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
 }
@@ -460,6 +434,32 @@ void psCameraShowRaster(RwCamera *camera) {
 }
 
 RwUInt32 psTimer() { return GetTickCount(); }
+
+// Ours (#6143): osw.cpp's clocks, in nanoseconds on the monotonic clock, as
+// win32.cpp's QueryPerformanceCounter counted them
+RwInt64 psGetPerformanceCounter() {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (RwInt64)now.tv_sec * 1000000000LL + now.tv_nsec;
+}
+
+RwInt64 psGetPerformanceFrequency() { return 1000000000LL; }
+
+// Ours (#6143): the local time, as win32.cpp's GetLocalTime gave it
+void psGetLocalTime(PsLocalTime *time) {
+  struct timespec now;
+  struct tm local;
+  clock_gettime(CLOCK_REALTIME, &now);
+  localtime_r(&now.tv_sec, &local);
+  time->wYear = (RwUInt16)(local.tm_year + 1900);
+  time->wMonth = (RwUInt16)(local.tm_mon + 1);
+  time->wDayOfWeek = (RwUInt16)local.tm_wday;
+  time->wDay = (RwUInt16)local.tm_mday;
+  time->wHour = (RwUInt16)local.tm_hour;
+  time->wMinute = (RwUInt16)local.tm_min;
+  time->wSecond = (RwUInt16)local.tm_sec;
+  time->wMilliseconds = (RwUInt16)(now.tv_nsec / 1000000);
+}
 
 // PC's (osw.cpp) reads the D3D9 front buffer into a 32-bit image. Here it's the
 // camera raster's, through RenderWare (the driver's camera lock reads the back

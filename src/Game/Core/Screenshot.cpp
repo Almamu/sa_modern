@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
 #if defined(__APPLE__)
@@ -19,7 +20,6 @@
 #include "../FrontEnd/hud.h"
 #include "../Renderer/font.h"
 #include "../Text/text.h"
-#include "../skeleton/platform.h" // the platform layer (#6143)
 
 #ifdef _WIN32
 #include <direct.h>
@@ -125,13 +125,15 @@ FILE *OpenNewFile(Shot *shot) {
   snprintf(folder, sizeof(folder), "%s%sScreenshots", user, Separator());
   MakeFolder(folder);
 
-  PsLocalTime local;
-  psGetLocalTime(&local);
+  time_t now = time(nullptr);
+  struct tm local;
+#ifdef _WIN32
+  localtime_s(&local, &now);
+#else
+  localtime_r(&now, &local);
+#endif
   char stamp[32];
-  snprintf(stamp, sizeof(stamp), "%04u-%02u-%02u_%02u-%02u-%02u",
-           (unsigned)local.wYear, (unsigned)local.wMonth, (unsigned)local.wDay,
-           (unsigned)local.wHour, (unsigned)local.wMinute,
-           (unsigned)local.wSecond);
+  strftime(stamp, sizeof(stamp), "%Y-%m-%d_%H-%M-%S", &local);
   for (int suffix = 1; suffix < 100; suffix++) {
     if (suffix == 1)
       snprintf(shot->name, sizeof(shot->name), "gta-sa_%s.png", stamp);
