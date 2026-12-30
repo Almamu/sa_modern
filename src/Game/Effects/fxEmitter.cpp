@@ -342,7 +342,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     // spreads the frames
     if (renderInfo.smokeType > -1 &&
         FxParticlesThisFrame(FX_TRAIL_SMOKE_PER_FRAME,
-                             (uint32)(prtPtr - g_fxMan.m_emitterParticles)) >
+                             prtPtr->m_nSlot) > // #6063
             0) {
       float bright = CGeneral::GetRandomNumberInRange(-renderInfo.smokeBright,
                                                       renderInfo.smokeBright) /
