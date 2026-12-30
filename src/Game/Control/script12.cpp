@@ -1012,6 +1012,13 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_CLOTHES_ITEM:
     CollectParameters(2);
+    // a player index outside CWorld::Players gives 0 for both (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      StoreParameters(2);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     {
       int32 clothesId = ScriptParams[1];
@@ -1675,6 +1682,12 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_MAX_ARMOUR:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ScriptParams[0] = pPlayer->MaxArmour;
     StoreParameters(1);

@@ -229,8 +229,8 @@ int32 CPerfOverlay::GetLevel() {
     char value[32];
     ms_nLevel = PERF_OVERLAY_OFF;
     memset(value, 0, sizeof(value));
-    if (!UserSettingsGetNamed("PerfOverlay", value, sizeof(value) - 1))
-      UserSettingsSetNamed("PerfOverlay", LevelNames[PERF_OVERLAY_OFF]);
+    if (!CUserSettings::GetNamed("PerfOverlay", value, sizeof(value) - 1))
+      CUserSettings::SetNamed("PerfOverlay", LevelNames[PERF_OVERLAY_OFF]);
     else {
       bool known = false;
       for (int32 i = 0; i < NUM_PERF_OVERLAY_LEVELS; i++) {
@@ -244,7 +244,7 @@ int32 CPerfOverlay::GetLevel() {
                 "sa.ini: [Display] PerfOverlay=%s isn't off, simple or "
                 "detailed; the default is used\n",
                 value);
-        UserSettingsSetNamed("PerfOverlay", LevelNames[PERF_OVERLAY_OFF]);
+        CUserSettings::SetNamed("PerfOverlay", LevelNames[PERF_OVERLAY_OFF]);
       }
     }
   }
@@ -264,17 +264,17 @@ void CPerfOverlay::SetLevel(int32 level) {
     ms_nGraphCount = 0;
   }
   ms_nLevel = (int8)level;
-  UserSettingsSetNamed("PerfOverlay", LevelNames[level]);
+  CUserSettings::SetNamed("PerfOverlay", LevelNames[level]);
 }
 
 void CPerfOverlay::LoadBinding() {
   std::string text, error;
-  if (!UserSettingsGet("Bindings", "PERF_OVERLAY", &text)) {
+  if (!CUserSettings::Get("Bindings", "PERF_OVERLAY", &text)) {
     WriteBinding(); // F9
     return;
   }
   unsigned initiator[USER_SETTINGS_NUM_WAYS], order[USER_SETTINGS_NUM_WAYS];
-  if (!ParseBindings(text.c_str(), initiator, order, &error)) {
+  if (!CUserSettings::ParseBindings(text.c_str(), initiator, order, &error)) {
     fprintf(stderr, "sa.ini: [Bindings] PERF_OVERLAY=%s: %s; F9 is used\n",
             text.c_str(), error.c_str());
     return;
@@ -291,7 +291,8 @@ void CPerfOverlay::WriteBinding() {
                                                 ms_aBindingKeys[1], 0, 0};
   unsigned order[USER_SETTINGS_NUM_WAYS] = {ms_aBindingOrder[0],
                                             ms_aBindingOrder[1], 0, 0};
-  UserSettingsSet("Bindings", "PERF_OVERLAY", FormatBindings(initiator, order));
+  CUserSettings::Set("Bindings", "PERF_OVERLAY",
+                     CUserSettings::FormatBindings(initiator, order));
 }
 
 void CPerfOverlay::StartWindow() {

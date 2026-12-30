@@ -25,6 +25,7 @@
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Objects/BreakObject.h"
 #include "../Objects/ObjectData.h"
+#include "../Peds/Gangs.h" // IsGangIndexValid
 #include "../Peds/PedGroup.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PedTaskRecord.h"
@@ -826,6 +827,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     return 0;
   case COMMAND_BUILD_PLAYER_MODEL:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CClothes::RebuildPlayer(CWorld::Players[ScriptParams[0]].pPed, false);
     // PC starts the replay buffer again
     CReplay::Init();
@@ -1771,7 +1775,8 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     CollectParameters(2);
     ZoneIndex =
         CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-    if (ZoneIndex >= 0) {
+    // a gang outside the zone's strengths sets nothing (#6158)
+    if (ZoneIndex >= 0 && CGangs::IsGangIndexValid(ScriptParams[0])) {
       CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex]
                                    .ZoneInfoIndex]
           .aGangStrengths[ScriptParams[0]] = ScriptParams[1];
@@ -1782,10 +1787,15 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     CollectParameters(1);
     ZoneIndex =
         CTheZones::FindZoneByLabelAndReturnIndex(ZoneLabel, ZONE_INFORMATION);
-    ScriptParams[0] =
-        CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex]
-                                     .ZoneInfoIndex]
-            .aGangStrengths[ScriptParams[0]];
+    // PC read the zone's entry with no test for -1, the zone not found, and the
+    // strength with no test of the gang (#6158): either gives 0 now
+    if (ZoneIndex >= 0 && CGangs::IsGangIndexValid(ScriptParams[0]))
+      ScriptParams[0] =
+          CTheZones::ZoneInfoArray[CTheZones::NavigationZoneArray[ZoneIndex]
+                                       .ZoneInfoIndex]
+              .aGangStrengths[ScriptParams[0]];
+    else
+      ScriptParams[0] = 0;
     StoreParameters(1);
     return 0;
   case COMMAND_IS_MESSAGE_BEING_DISPLAYED:
@@ -1934,6 +1944,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_GIVE_PLAYER_CLOTHES:
     CollectParameters(4);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]]
         .PlayerPedData.m_pClothes->SetTextureAndModel(
             ScriptParams[1], ScriptParams[2], ScriptParams[3]);
@@ -2269,6 +2282,12 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_GROUP:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives -1, no group (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] = CTheScripts::GetUniqueScriptThingIndex(
         CWorld::Players[ScriptParams[0]].pPed->GetPlayerData()->m_PlayerGroup,
         SCRIPT_THING_PED_GROUP);
@@ -2363,6 +2382,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_GROUP_RECRUITMENT:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->pPed->GetPlayerData()->m_GroupStuffDisabled = false;

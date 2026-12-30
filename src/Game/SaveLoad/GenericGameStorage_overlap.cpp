@@ -34,6 +34,7 @@
 #include "../Text/Utf8.h"
 #include "../Text/text.h"
 #include "../Vehicles/cargen.h"
+#include "../skeleton/platform.h" // psFileReplace, psFileDelete
 #include "GenericGameStorage.h"
 #include "SaveTranslation.h"
 #include "pcsave.h"
@@ -57,11 +58,10 @@ static char SaveTempName[MAX_PATH + 4];
 // the slot's file replaced by the whole new one, or (whole false: the save
 // failed) the new one thrown away. Our name
 static bool FinishSaveFile(bool whole, const char *slotFileName) {
-  if (whole && MoveFileExA(SaveTempName, slotFileName,
-                           MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+  if (whole && psFileReplace(SaveTempName, slotFileName))
     return true;
 
-  DeleteFileA(SaveTempName);
+  psFileDelete(SaveTempName);
   return false;
 }
 

@@ -1,11 +1,11 @@
 #include "FileMgr.h"
 #include "PS2Disc.h"
-#include <direct.h>
 #include <rwcore.h>
 #include <stdio.h>
 #include <string.h>
 
 // InitUserDirectories, the PC's own, which isn't on Android
+#include "../skeleton/platform.h" // psFolderGetCurrent, psFolderSetCurrent
 #include "../win/osw.h"
 #include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 
@@ -45,7 +45,7 @@ static void CopyDirName(char *pDest, const char *pName) {
 }
 
 void CFileMgr::Initialise() {
-  if (!getcwd(ms_rootDirName, FILEMGR_DIR_NAME_SIZE))
+  if (!psFolderGetCurrent(ms_rootDirName, FILEMGR_DIR_NAME_SIZE))
     ms_rootDirName[0] = '\0';
   AppendDirName(ms_rootDirName, "\\");
 }
@@ -62,7 +62,7 @@ void CFileMgr::ChangeDir(const char *pDirName) {
       AppendDirName(ms_dirName, "\\");
   }
 
-  chdir(ms_dirName);
+  psFolderSetCurrent(ms_dirName);
 }
 
 void CFileMgr::SetDir(const char *pDirName) {
@@ -73,7 +73,7 @@ void CFileMgr::SetDir(const char *pDirName) {
       AppendDirName(ms_dirName, "\\");
   }
 
-  chdir(ms_dirName);
+  psFolderSetCurrent(ms_dirName);
 }
 
 // (fix) PC didn't say whether the chdir worked. When the user's folder is
@@ -89,7 +89,7 @@ void CFileMgr::SetDir(const char *pDirName) {
 // nothing; the folder is still current when it's true
 bool CFileMgr::SetDirMyDocuments() {
   CopyDirName(ms_dirName, InitUserDirectories());
-  return chdir(ms_dirName) == 0;
+  return psFolderSetCurrent(ms_dirName);
 }
 
 int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,

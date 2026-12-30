@@ -4003,6 +4003,16 @@ Int32 CWorld::FindPlayerSlotWithPedPointer(void *pPlayersPed) {
   return -1;
 }
 
+// PC's script commands took the player's index from the script with no test
+// against Players' two entries, so a wrong index read and wrote the memory
+// past the array (or before it) as a CPlayerInfo, and called through its
+// pPed (#6158). Those commands do nothing now for an index outside the array:
+// a test fails, a value read is 0 or the scripts' "none". Not a function of
+// PC's: real name unknown, named from its use in the script commands
+bool CWorld::IsPlayerIndexValid(int32 index) {
+  return index >= 0 && index < WORLD_MAX_PLAYERS;
+}
+
 Int32 CWorld::FindPlayerSlotWithRemoteVehiclePointer(void *pRemote) {
   Int32 C;
 

@@ -658,6 +658,25 @@ void CTheScripts::ReadMultiScriptFileOffsetsFromScript() {
         ReadInt32FromScript(pCurrentProgramCounter);
 }
 
+// PC's LOAD_AND_LAUNCH_MISSION_INTERNAL took the mission's number from the
+// script with no test against MultiScriptArray's 200 entries, so a wrong one
+// read the memory past the array (or before it) as the mission's offset in
+// main.scm, and launched whatever was there as a mission (#6158). It launches
+// nothing now for a number outside the array. Not a function of PC's: real
+// name unknown, named from its use in the command
+bool CTheScripts::IsMissionScriptIndexValid(int32 missionIndex) {
+  return missionIndex >= 0 && missionIndex < NUM_MULTI_SCRIPTS;
+}
+
+// PC's SHUFFLE_CARD_DECKS took the number of decks from the script with no
+// test, so more than six (CardStack's 312 cards) read and wrote past CardStack
+// and the shuffle's CardStackAddresses (#6158). More than six shuffle six now;
+// six or fewer (and PC's harmless 0 or less) are shuffled as PC did. Not a
+// function of PC's: real name unknown, named from its use in the command
+int32 CTheScripts::GetNumCardDecksToShuffle(int32 numDecks) {
+  return MIN(numDecks, NUM_CARDS_IN_STACK / NUM_CARDS_IN_DECK);
+}
+
 // Ahead of the DrawDebug functions for the emission order's score (#4179). The
 // evidence has it after them: libGTASA's DWARF defines it there, and PC's own
 // passes agree, with it at 486b00 right after the four DrawDebug functions and

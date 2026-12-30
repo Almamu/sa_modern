@@ -238,6 +238,13 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // ---- skeleton/platform.h ----
 
 void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
+
+// Ours (#6143): osw.cpp's, the CRT's getenv
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143): the ports' log stands for a debugger's output, as win32.cpp's
+// OutputDebugStringA did
+void psDebugOutput(const RwChar *text) { PortLogInfo("%s", text); }
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
 }
@@ -517,10 +524,181 @@ void psPathnameDestroy(RwChar *buffer) {
     RwFree(buffer);
 }
 
+// Ours (#6143): osw.cpp's files and folders, on win32.cpp's forms of the same
+// calls (its ResolvePath, its case-insensitive and name-ordered searches, its
+// MoveFileExA's fsync and rename)
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+// the compat header's getcwd, chdir and mkdir (platform/paths.cpp's,
+// win32.cpp's)
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return getcwd(buffer, size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return mkdir(path, 0755) == 0; }
+
 RwChar psPathGetSeparator() { return '\\'; }
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
 RwBool psNativeTextureSupport() { return RwD3D9DeviceSupportsDXTTexture(); }
+
+// Ours (#6143): osw.cpp's threads and locks, on win32.cpp's forms of the same
+// calls, so they keep its cooperative SuspendThread (the thread stops at its
+// next Sleep), its recursive mutexes and the hang watchdog's notes (#4843)
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
+}
+
 void psTerminate() {}
 RwBool psAlwaysOnTop(RwBool) { return TRUE; }
 

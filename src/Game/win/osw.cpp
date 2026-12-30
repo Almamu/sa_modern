@@ -4,6 +4,8 @@
 #include <shlobj.h>
 // K32GetProcessMemoryInfo, kernel32's, for psGetMemoryInfo (#6066)
 #include <psapi.h>
+// _getcwd, _chdir and _mkdir, for the platform layer's folders (#6143)
+#include <direct.h>
 
 #include "../../RenderWare/driver/common/portcpu.h"
 #include <ddraw.h>
@@ -284,11 +286,11 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 // setting is kept since: the key the registry's name stands for, as text
 // (REG_SZ), size - 1 characters at most and a 0. PC read the registry's
 // HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas (OpenSettingsRegistryKey),
-// now read only for the import (LegacySettingsRead)
+// now read only for the import (CUserSettings::ReadLegacySettings)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size) {
   if (type)
     *type = REG_SZ;
-  return UserSettingsGetNamed(name, static_cast<char *>(data), size)
+  return CUserSettings::GetNamed(name, static_cast<char *>(data), size)
              ? ERROR_SUCCESS
              : ERROR_FILE_NOT_FOUND;
 }
@@ -324,7 +326,7 @@ bool ReadRegistryText(const char *name, char *value, uint32 size) {
 // real name unknown: named from what it does (PC only) (was sub_744EE0)
 // (fix, #5664) into sa.ini, written at once: PC wrote the registry's value
 int32 WriteRegistryString(const char *name, const char *value) {
-  UserSettingsSetNamed(name, value);
+  CUserSettings::SetNamed(name, value);
   return ERROR_SUCCESS;
 }
 
@@ -334,7 +336,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
   char text[16];
 
   sprintf(text, "%lu", (unsigned long)value);
-  UserSettingsSetNamed(name, text);
+  CUserSettings::SetNamed(name, text);
   return ERROR_SUCCESS;
 }
 
@@ -342,7 +344,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // (UserSettings.cpp, at the first start with no sa.ini): each one's name and
 // its value as text (a REG_DWORD's or a REG_QWORD's low half as its number).
 // The key is only read, not made, and nothing in it is changed
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   HKEY key;
 
   if (RegOpenKeyExA(HKEY_CURRENT_USER,
@@ -1032,6 +1034,95 @@ void psPathnameDestroy(RwChar *buffer) {
   }
 }
 
+// Ours (#6143, skeleton/platform.h): PC's files and folders, the same calls.
+// A PsFile is the file's HANDLE, a PsFileFind a heap object holding the
+// search's
+struct PsFileFind {
+  HANDLE find;
+};
+
+namespace {
+void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
+  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
+  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
+  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+} // namespace
+
+PsFile *psFileOpenRead(const RwChar *path) {
+  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
+                            OPEN_EXISTING, 0, nullptr);
+  return file == INVALID_HANDLE_VALUE ? nullptr
+                                      : reinterpret_cast<PsFile *>(file);
+}
+
+RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
+  DWORD read = 0;
+  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
+    return 0;
+  return read;
+}
+
+RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
+  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
+                        (DWORD)whence);
+}
+
+RwUInt32 psFileGetSize(PsFile *file) {
+  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
+}
+
+void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
+
+RwBool psFileDelete(const RwChar *path) {
+  return DeleteFileA(path) ? TRUE : FALSE;
+}
+
+RwBool psFileReplace(const RwChar *from, const RwChar *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
+             ? TRUE
+             : FALSE;
+}
+
+ePsPathType psPathGetType(const RwChar *path) {
+  DWORD attributes = GetFileAttributesA(path);
+  if (attributes == INVALID_FILE_ATTRIBUTES)
+    return PS_PATH_NONE;
+  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
+                                                 : PS_PATH_FILE;
+}
+
+PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  HANDLE find = FindFirstFileA(pattern, &data);
+  if (find == INVALID_HANDLE_VALUE)
+    return nullptr;
+  FoundFromFindData(data, found);
+  return new PsFileFind{find};
+}
+
+RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
+  WIN32_FIND_DATAA data;
+  if (!FindNextFileA(find->find, &data))
+    return FALSE;
+  FoundFromFindData(data, found);
+  return TRUE;
+}
+
+void psFileFindClose(PsFileFind *find) {
+  FindClose(find->find);
+  delete find;
+}
+
+RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
+  return _getcwd(buffer, (int)size) != nullptr;
+}
+
+RwBool psFolderSetCurrent(const RwChar *path) { return _chdir(path) == 0; }
+
+RwBool psFolderCreate(const RwChar *path) { return _mkdir(path) == 0; }
+
 RwChar psPathGetSeparator() { return '\\'; }
 
 RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
@@ -1059,6 +1150,12 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
     info->processResident = (RwInt64)counters.WorkingSetSize;
   return TRUE;
 }
+
+// Ours (#6143, skeleton/platform.h): the game's test and trace switches
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143, skeleton/platform.h)
+void psDebugOutput(const RwChar *text) { OutputDebugStringA(text); }
 
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
@@ -1293,6 +1390,84 @@ RwBool checkDirectSound() {
   sound->Release();
 
   return result;
+}
+
+// Ours (#6143, skeleton/platform.h): PC's threads and critical sections,
+// the same calls
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
 }
 
 void psTerminate() {}

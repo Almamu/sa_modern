@@ -102,6 +102,12 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_CHAR:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives -1, no ped (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] =
         CPools::GetPedPool().GetIndex(CWorld::Players[ScriptParams[0]].pPed);
     StoreParameters(1);
@@ -111,6 +117,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_POLICE_IGNORE_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
       pPlayer->pPed->GetPlayerWanted()->m_PoliceBackOff = true;
@@ -401,6 +410,11 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_IN_REMOTE_MODE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     if (CWorld::Players[ScriptParams[0]].IsPlayerInRemoteMode())
       LatestCmpFlagResult = TRUE;
@@ -498,6 +512,11 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PLAYING:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     if (CWorld::Players[ScriptParams[0]].PlayerState ==
         CPlayerInfo::PLAYERSTATE_PLAYING)

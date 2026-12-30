@@ -14,6 +14,7 @@
 #define BEAT_INPUT_DELAY_MS_PER_STEP (1000.0f / TIMER_STEPS_PER_SECOND / 2.0f)
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
+#include "../skeleton/platform.h" // psSleep
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 #include "../win/win.h"
@@ -829,7 +830,7 @@ Bool8 CAEAudioHardware::Initialise() {
       ScanResult = AEUserRadioTrackManager.GetScanResult();
       if (ScanResult != 1)
         break;
-      Sleep(100);
+      psSleep(100);
     }
   }
 

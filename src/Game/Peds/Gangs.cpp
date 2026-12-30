@@ -20,6 +20,18 @@ UInt8 gaGangColoursB[NUM_GANGS] = {200, 0,   0,   200, 190,
 CGangInfo CGangs::Gang[NUM_GANGS];
 bool CGangs::GangAttackWithCops[NUM_GANGS];
 
+// PC's SET_ZONE_GANG_STRENGTH and GET_ZONE_GANG_STRENGTH took the gang from the
+// script with no test against a zone's NUM_GANGS strengths, so a wrong gang
+// wrote and read the bytes past CZoneInfo::aGangStrengths, the zone's (or the
+// next zone's) other fields (#6158). Not a function of PC's: real name
+// unknown, named from its use in the script commands
+static_assert(sizeof(CZoneInfo::aGangStrengths) == NUM_GANGS,
+              "a zone holds one strength for each gang");
+
+bool CGangs::IsGangIndexValid(int32 gangIndex) {
+  return gangIndex >= 0 && gangIndex < NUM_GANGS;
+}
+
 void CGangs::SetWillAttackPlayerWithCops(ePedType pedType, bool b) {
   if (pedType >= PEDTYPE_GANG1 && pedType <= PEDTYPE_GANG10)
     GangAttackWithCops[pedType - PEDTYPE_GANG1] = b;

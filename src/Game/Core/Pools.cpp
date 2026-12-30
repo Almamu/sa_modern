@@ -49,7 +49,7 @@ bool CPools::ms_bMakingSaved = false;
 // UserSettings.cpp's NamedKeys), byDefault without one
 int32 CPools::ChoosePoolSize(const char *pKey, int32 byDefault) {
   char value[16];
-  if (!UserSettingsGetNamed(pKey, value, sizeof(value)))
+  if (!CUserSettings::GetNamed(pKey, value, sizeof(value)))
     return byDefault;
   return atoi(value);
 }

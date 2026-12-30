@@ -2584,6 +2584,13 @@ Int8 CRunningScript::ProcessCommands0To99(Int32 CurrCommand) {
   case COMMAND_CREATE_PLAYER:
     CollectParameters(4);
     PlayerIndex = ScriptParams[0];
+    // a player index outside CWorld::Players creates nothing (#6158); the
+    // index is still stored, as PC stores it, and every player command
+    // ignores it
+    if (!CWorld::IsPlayerIndexValid(PlayerIndex)) {
+      StoreParameters(1);
+      return 0;
+    }
     if (!CStreaming::HasModelLoaded(0)) {
       CStreaming::RequestSpecialModel(0, "player",
                                       STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD |
@@ -3785,6 +3792,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_ADD_SCORE:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->Score += ScriptParams[1];
     return 0;
@@ -3792,6 +3802,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     Int32 PlayerScore;
 
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     PlayerScore = CWorld::Players[ScriptParams[0]].Score;
     if (PlayerScore > ScriptParams[1])
       LatestCmpFlagResult = TRUE;
@@ -3802,6 +3817,12 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
   }
   case COMMAND_STORE_SCORE:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] = CWorld::Players[ScriptParams[0]].Score;
     StoreParameters(1);
     return 0;
@@ -3809,15 +3830,27 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(ScriptParams[1]);
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL_NO_DROP:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevelNoDrop(
         ScriptParams[1]);
     return 0;
   case COMMAND_IS_WANTED_LEVEL_GREATER:
     CollectParameters(2);
+    // a player index past CWorld::Players fails the test (#6158); a negative
+    // one is the player in focus, as FindPlayerWanted has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (FindPlayerWanted(ScriptParams[0])->m_WantedLevel > ScriptParams[1])
       LatestCmpFlagResult = TRUE;
     else
@@ -3826,6 +3859,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_CLEAR_WANTED_LEVEL:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(0);
     return 0;
   case COMMAND_SET_DEATHARREST_STATE:
@@ -3846,6 +3882,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_DEAD:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (CWorld::Players[ScriptParams[0]].PlayerState ==
         CPlayerInfo::PLAYERSTATE_HASDIED)
       LatestCmpFlagResult = TRUE;
@@ -3879,6 +3920,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PRESSING_HORN:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (CWorld::Players[ScriptParams[0]].pPed->GetPedState() == PED_DRIVING) {
       if (CPad::GetPad(ScriptParams[0])->GetHorn())
         LatestCmpFlagResult = TRUE;

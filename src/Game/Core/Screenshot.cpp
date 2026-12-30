@@ -20,13 +20,11 @@
 #include "../FrontEnd/hud.h"
 #include "../Renderer/font.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // the platform layer (#6143)
 
 #ifdef _WIN32
 #include <direct.h>
-#include <process.h>
-#include <windows.h>
 #else
-#include <pthread.h>
 #include <sys/stat.h>
 #endif
 
@@ -63,22 +61,9 @@ bool frameInPlay, takenInPlay;
 
 // what the writer's thread hands back to the main thread: a file written, for
 // the help box. Set by that thread, taken by ScreenshotShowSaved under the lock
-#ifdef _WIN32
-CRITICAL_SECTION savedLock;
-bool savedLockMade;
-void LockSaved() {
-  if (!savedLockMade) {
-    InitializeCriticalSection(&savedLock);
-    savedLockMade = true;
-  }
-  EnterCriticalSection(&savedLock);
-}
-void UnlockSaved() { LeaveCriticalSection(&savedLock); }
-#else
-pthread_mutex_t savedLock = PTHREAD_MUTEX_INITIALIZER;
-void LockSaved() { pthread_mutex_lock(&savedLock); }
-void UnlockSaved() { pthread_mutex_unlock(&savedLock); }
-#endif
+PsMutex *savedLock = psMutexCreate(); // made before any thread is
+void LockSaved() { psMutexLock(savedLock); }
+void UnlockSaved() { psMutexUnlock(savedLock); }
 char savedName[64];
 bool savedShow;
 // the shot whose file the help box may announce (the last one taken in play),
@@ -280,12 +265,7 @@ bool WritePng(Shot *shot) {
   return ok && WriteChunk(shot->file, "IEND", nullptr, 0);
 }
 
-#ifdef _WIN32
-unsigned __stdcall WriterThread(void *data)
-#else
-void *WriterThread(void *data)
-#endif
-{
+uint32 WriterThread(void *data) {
   Shot *shot = static_cast<Shot *>(data);
   bool ok = WritePng(shot);
   ok = fclose(shot->file) == 0 && ok;
@@ -304,8 +284,7 @@ void *WriterThread(void *data)
     remove(shot->path);
   }
   delete shot;
-  // a DWORD on Windows, a void * elsewhere
-  return 0; // NOLINT(modernize-use-nullptr)
+  return 0;
 }
 
 } // namespace
@@ -361,22 +340,13 @@ extern "C" void PortScreenshotSave(unsigned char *pixels, int width, int height,
   shot->serial = ++shotSerial;
   showSerial = takenInPlay ? shot->serial : 0;
   UnlockSaved();
-#ifdef _WIN32
-  HANDLE thread = (HANDLE)_beginthreadex(NULL, 0, WriterThread, shot, 0, NULL);
+  // Windows' was _beginthreadex's thread, the ports' a detached pthread: the
+  // platform layer's now, its handle let go at once (#6143)
+  PsThread *thread = psThreadCreate(WriterThread, shot, FALSE);
   if (thread) {
-    CloseHandle(thread);
+    psThreadClose(thread);
     return;
   }
-#else
-  pthread_t thread;
-  pthread_attr_t attributes;
-  pthread_attr_init(&attributes);
-  pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
-  bool started = pthread_create(&thread, &attributes, WriterThread, shot) == 0;
-  pthread_attr_destroy(&attributes);
-  if (started)
-    return;
-#endif
   // no thread: written here
   WriterThread(shot);
 }

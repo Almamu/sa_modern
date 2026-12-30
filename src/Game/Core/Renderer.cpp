@@ -170,11 +170,11 @@ int32 CRenderer::ms_nChosenDrawToFog = -1;
 
 bool CRenderer::GetDrawToFog() {
   if (ms_nChosenDrawToFog < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
     ms_nChosenDrawToFog =
-        UserSettingsGetNamed("DrawDistanceToFog", value, sizeof(value))
+        CUserSettings::GetNamed("DrawDistanceToFog", value, sizeof(value))
             ? atoi(value)
             : 0; // #6026: the Medium preset's, PC's (1 before)
   }
@@ -185,7 +185,7 @@ bool CRenderer::GetDrawToFog() {
 // (on); kept in sa.ini
 void CRenderer::SetDrawToFog(bool on) {
   ms_nChosenDrawToFog = on ? 1 : 0;
-  UserSettingsSetNamed("DrawDistanceToFog", on ? "1" : "0");
+  CUserSettings::SetNamed("DrawDistanceToFog", on ? "1" : "0");
 }
 
 // New (#5777): the map's lights had ranges of their own that the Draw Distance
@@ -336,14 +336,14 @@ int32 CRenderer::ms_nChosenFogFadeInMs = -1;
 int32 CRenderer::ms_nChosenFogFadePercent = -1;
 int32 CRenderer::ms_nChosenFogDrawPixels = -1;
 
-// a NUMBER setting of UserSettings.cpp's NamedKeys, read once (it checks the
-// range and says on stderr when it can't take one)
+// a NUMBER setting of UserSettings.cpp's ms_aNamedKeys, read once (it checks
+// the range and says on stderr when it can't take one)
 int32 CRenderer::GetFogSetting(int32 &chosen, const char *name, int32 byDefault,
                                int32 highest) {
   if (chosen < 0) {
     char value[16];
-    chosen = UserSettingsGetNamed(name, value, sizeof(value)) ? atoi(value)
-                                                              : byDefault;
+    chosen = CUserSettings::GetNamed(name, value, sizeof(value)) ? atoi(value)
+                                                                 : byDefault;
     chosen = CMaths::Min(CMaths::Max(chosen, (int32)0), highest);
   }
   return chosen;
@@ -839,7 +839,7 @@ bool CRenderer::GetFixAlphaEdges() {
   if (ms_nChosenFixAlphaEdges < 0) {
     char value[16];
     ms_nChosenFixAlphaEdges =
-        UserSettingsGetNamed("FixAlphaEdges", value, sizeof(value))
+        CUserSettings::GetNamed("FixAlphaEdges", value, sizeof(value))
             ? atoi(value)
             : 1;
   }
@@ -2289,11 +2289,11 @@ int32 CRenderer::ms_nChosenLookAhead = -1;
 
 int32 CRenderer::GetLookAheadMs() {
   if (ms_nChosenLookAhead < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
     ms_nChosenLookAhead =
-        UserSettingsGetNamed("StreamingLookAheadMs", value, sizeof(value))
+        CUserSettings::GetNamed("StreamingLookAheadMs", value, sizeof(value))
             ? atoi(value)
             : STREAMING_LOOK_AHEAD_MS;
   }
@@ -2412,12 +2412,13 @@ int32 CRenderer::ms_nChosenSkyStreaming = -1;
 
 bool CRenderer::GetSkyStreaming() {
   if (ms_nChosenSkyStreaming < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
     ms_nChosenSkyStreaming =
-        UserSettingsGetNamed("SkyStreaming", value, sizeof(value)) ? atoi(value)
-                                                                   : 1;
+        CUserSettings::GetNamed("SkyStreaming", value, sizeof(value))
+            ? atoi(value)
+            : 1;
   }
   return ms_nChosenSkyStreaming != 0;
 }
@@ -2531,12 +2532,12 @@ int32 CRenderer::ms_nChosenBigBuildingsInView = -1;
 
 bool CRenderer::GetBigBuildingsInView() {
   if (ms_nChosenBigBuildingsInView < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's
+    // ms_aNamedKeys) and says on stderr when it can't take one
     char value[16];
     ms_nChosenBigBuildingsInView =
-        UserSettingsGetNamed("StreamingBigBuildingsInView", value,
-                             sizeof(value))
+        CUserSettings::GetNamed("StreamingBigBuildingsInView", value,
+                                sizeof(value))
             ? atoi(value)
             : 1;
   }

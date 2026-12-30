@@ -593,6 +593,9 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_CONTROL:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->MakePlayerSafe(false, 10.0f);
@@ -656,6 +659,12 @@ Int8 CRunningScript::ProcessCommands400To499(Int32 CurrCommand) {
     return 0;
   case COMMAND_STORE_WANTED_LEVEL:
     CollectParameters(1);
+    // a player index outside CWorld::Players gives 0 (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] = CWorld::Players[ScriptParams[0]].pPed->GetWantedLevel();
     StoreParameters(1);
     return 0;

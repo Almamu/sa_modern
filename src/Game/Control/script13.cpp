@@ -105,6 +105,11 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_CLIMBING:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     LatestCmpFlagResult = pPed->GetPedIntelligence()->GetTaskClimb() != nullptr;
@@ -184,6 +189,10 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_NEVER:
     CollectParameters(2);
+    // a player index past CWorld::Players does nothing (#6158); a negative one
+    // is the player in focus, as FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     FindPlayerPed(ScriptParams[0])->ForceGroupToNeverFollow(ScriptParams[1]);
     return 0;
   case COMMAND_IS_CHAR_ATTACHED_TO_ANY_CAR:
@@ -242,6 +251,11 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_LAST_BUILDING_MODEL_SHOT_BY_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
 
     pPlayer = &CWorld::Players[ScriptParams[0]];
     ModelIndex = ScriptParams[1];
@@ -259,6 +273,9 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_CLEAR_LAST_BUILDING_MODEL_SHOT_BY_PLAYER:
     CollectParameters(1);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
 
     pPlayer->PlayerPedData.m_nModelIndexOfLastBuildingShot = -1;
@@ -468,6 +485,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_MODEL:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
     {
       int32 modelID = ScriptParams[1];
@@ -589,6 +609,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_FORCE_INTERIOR_LIGHTING_FOR_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     pPed->GetPlayerData()->m_bForceInteriorLighting = (ScriptParams[1] != 0);
@@ -804,6 +827,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_PLAYER_TAKE_OFF_GOGGLES:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     if (ScriptParams[1]) {
@@ -1065,6 +1091,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_USING_JETPACK:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
     LatestCmpFlagResult =
@@ -1233,6 +1264,10 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_ALWAYS:
     CollectParameters(2);
+    // a player index past CWorld::Players does nothing (#6158); a negative one
+    // is the player in focus, as FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
 
     FindPlayerPed(ScriptParams[0])->ForceGroupToAlwaysFollow(ScriptParams[1]);
     return 0;

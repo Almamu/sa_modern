@@ -121,13 +121,14 @@ void CPlayerPads::Load() {
   int Read = 0;
   for (int Action = 0; Action < NUM_OF_CONTROLLER_ACTIONS; Action++) {
     std::string Text, Error;
-    if (!UserSettingsGet("Player2Bindings", UserSettingsActionNames[Action],
-                         &Text))
+    if (!CUserSettings::Get("Player2Bindings",
+                            CUserSettings::ms_apActionNames[Action], &Text))
       continue;
     unsigned Initiator[MAX_WAYS_OF_CONTROL], Order[MAX_WAYS_OF_CONTROL];
-    if (!ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
+    if (!CUserSettings::ParseBindings(Text.c_str(), Initiator, Order, &Error)) {
       PortLogInfo("sa.ini: [Player2Bindings] %s=%s: %s; its default is used\n",
-                  UserSettingsActionNames[Action], Text.c_str(), Error.c_str());
+                  CUserSettings::ms_apActionNames[Action], Text.c_str(),
+                  Error.c_str());
       continue;
     }
     // the pad's only: a key or a mouse button is the first player's
@@ -160,8 +161,9 @@ void CPlayerPads::Save() {
                        ? (unsigned)FIRST
                        : (unsigned)NO_ORDER_SET;
     }
-    UserSettingsSet("Player2Bindings", UserSettingsActionNames[Action],
-                    FormatBindings(Initiator, Order));
+    CUserSettings::Set("Player2Bindings",
+                       CUserSettings::ms_apActionNames[Action],
+                       CUserSettings::FormatBindings(Initiator, Order));
   }
 }
 

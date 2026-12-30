@@ -157,11 +157,11 @@ its own copies of another subsystem's counts.
 
 **New settings go through sa.ini**, never a new file, registry value or environment variable for players:
 
-1. add the key to `UserSettingsKeys` in Core/UserSettings.cpp (its section and the comment written above it);
-2. add its name, range and default to `NamedKeys` there (`NamedKey::BOOL`, `NUMBER` or `TEXT`), so it's checked as
-   it's read;
-3. read it with `UserSettingsGetNamed` (or `UserSettingsGet` for a whole section) into the owning class's `ms_`
-   member, and write it with `UserSettingsSetNamed`;
+1. add the key to `CUserSettings::ms_aKeys` in Core/UserSettings.cpp (its section and the comment written above it);
+2. add its name, range and default to `CUserSettings::ms_aNamedKeys` there (`NamedKey::BOOL`, `NUMBER` or `TEXT`), so
+   it's checked as it's read;
+3. read it with `CUserSettings::GetNamed` (or `CUserSettings::Get` for a whole section) into the owning class's `ms_`
+   member, and write it with `CUserSettings::SetNamed`;
 4. add its row to [docs/settings.md](settings.md).
 
 `CStreamingBudget::ms_nMemoryChoice` and the `StreamingMemory` key (#6066) are the model. An environment variable is
@@ -178,8 +178,7 @@ returns `bool`.
 
 **Free functions only where PC has them** (`FindPlayerPed`, the `As...` helpers below). New code is a static member
 of the class it belongs to, and a helper only that class's `.cpp` uses is a private static member, not a file-scope
-`static` function. Core/UserSettings's free functions (`UserSettingsGetNamed`) are a standalone unit with no game
-class, waiting to move into one (#6144); don't copy that form into the game's code.
+`static` function.
 
 ```cpp
 class CStreaming {
@@ -331,7 +330,7 @@ it's for and whether it's PC's.
 - **`auto`** only where the type is spelled on the same line or is an iterator or lambda (63 uses:
   `auto found = ms_idsByKey.find(key);`). Write the type everywhere else.
 - **The C++ standard is C++17** (`ide/vs2025`'s `stdcpp17`). The C++ library is fine in new code that isn't saved
-  or hot (`std::vector`, `std::string` in UserSettings); the game's own structures keep their fixed arrays, and saved
+  or hot (`std::vector`, `std::string` in CUserSettings); the game's own structures keep their fixed arrays, and saved
   structures keep their layout (docs/saves.md).
 - **`static_assert`** a size or a bound that code relies on (the save layouts, `NUM_SCRIPT_CHECKPOINTS` against
   `MAX_NUM_CHECKPOINTS`).

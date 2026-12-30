@@ -47,7 +47,7 @@ static const uint8 gLetters[7][7] = {
 bool MissingAssetsShown() {
   if (gShown < 0) {
     char value[16];
-    gShown = UserSettingsGetNamed("ShowMissingAssets", value, sizeof(value))
+    gShown = CUserSettings::GetNamed("ShowMissingAssets", value, sizeof(value))
                  ? atoi(value) != 0
                  : 1;
   }

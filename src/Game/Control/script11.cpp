@@ -1135,16 +1135,23 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     }
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
-  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP:
+  case COMMAND_GIVE_PLAYER_CLOTHES_OUTSIDE_SHOP: {
     CollectParameters(1);
-    pPlayer = &CWorld::Players[ScriptParams[0]];
+    const int32 playerIndex = ScriptParams[0];
     ReadTextLabelFromScript(ClothesTextureName, SCRIPT_TEXT_LABEL16_LENGTH);
     ReadTextLabelFromScript(ClothesModelName, SCRIPT_TEXT_LABEL16_LENGTH);
     CollectParameters(1);
+    // a player index outside CWorld::Players gives nothing and buys nothing
+    // (#6158); the labels and the body part are still read, so the script
+    // goes on at the right place
+    if (!CWorld::IsPlayerIndexValid(playerIndex))
+      return 0;
+    pPlayer = &CWorld::Players[playerIndex];
     pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(
         ClothesTextureName, ClothesModelName, ScriptParams[0]);
     CShopping::SetPlayerHasBought(CKeyGen::GetUppercaseKey(ClothesTextureName));
     return 0;
+  }
   case COMMAND_CLEAR_LOADED_SHOP:
     CShopping::RemoveLoadedShop();
     return 0;
@@ -1766,6 +1773,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_IS_PLAYER_PERFORMING_WHEELIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
@@ -1779,6 +1791,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PERFORMING_STOPPIE:
     CollectParameters(1);
+    // a player index outside CWorld::Players fails the test (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     LatestCmpFlagResult = FALSE;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {
