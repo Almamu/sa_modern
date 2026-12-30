@@ -826,13 +826,13 @@ static int32 ChosenKeepCurrentIpls = -1;
 
 static bool GetKeepCurrentIpls() {
   if (ChosenKeepCurrentIpls < 0) {
-    // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
-    // says on stderr when it can't take one
+    // CUserSettings::GetNamed checks the value (UserSettings.cpp's NamedKeys)
+    // and says on stderr when it can't take one
     char value[16];
-    ChosenKeepCurrentIpls =
-        UserSettingsGetNamed("StreamingKeepCurrentIpls", value, sizeof(value))
-            ? atoi(value)
-            : 1;
+    ChosenKeepCurrentIpls = CUserSettings::GetNamed("StreamingKeepCurrentIpls",
+                                                    value, sizeof(value))
+                                ? atoi(value)
+                                : 1;
   }
   return ChosenKeepCurrentIpls != 0;
 }

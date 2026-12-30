@@ -14,7 +14,11 @@
 // text forms of PC's values. It uses the C++ library only (no game header), so
 // port/linux/tests/user_settings.cpp tests it as it is; the game's units check
 // the numbers below against their enums (ControllerConfig.cpp,
-// Frontend_PC.cpp).
+// Frontend_PC.cpp). CUserSettings (at the end) owns the file: its keys, the
+// document read from it, and the conversions between its text and the menu's
+// settings, the graphics' settings, the controls and gta_sa.set (#6144: they
+// were free functions, UserSettingsGetNamed and the rest). Real names unknown:
+// none of this is PC's.
 #pragma once
 
 #include <stddef.h>
@@ -28,8 +32,8 @@
 // settings and keys this build doesn't know are kept and written back as they
 // were. Sections and keys are found whatever their case. A key the game sets
 // that the file doesn't have is put in its section in the order of
-// UserSettingsKeys (with its comment above it), so a file the game makes reads
-// in that order
+// CUserSettings::ms_aKeys (with its comment above it), so a file the game makes
+// reads in that order
 class CIniDocument {
 public:
   void Parse(const std::string &text);
@@ -39,8 +43,8 @@ public:
   bool Has(const char *section, const char *key) const;
   void Set(const char *section, const char *key, const std::string &value);
   void Remove(const char *section, const char *key);
-  // the "[section]" headers of UserSettingsSections, in order, with their
-  // descriptions, for a new file
+  // the "[section]" headers of CUserSettings::ms_apSections, in order, with
+  // their descriptions, for a new file
   void AddSkeleton();
   // what Parse found that isn't a section, a key, a comment or a blank line:
   // its line numbers (1 on)
@@ -59,21 +63,6 @@ private:
   int FindKey(const char *section, const char *key) const;
   int FindSection(const char *section) const;
 };
-
-// ---- the keys ----
-
-struct UserSettingsKey {
-  const char *section;
-  const char *key;
-  const char
-      *comment; // the line above it in a file the game writes; NULL for none
-};
-// every key the game writes, in the file's order
-extern const UserSettingsKey UserSettingsKeys[];
-extern const int NUM_USER_SETTINGS_KEYS;
-// the sections in the file's order
-extern const char *const UserSettingsSections[];
-extern const int NUM_USER_SETTINGS_SECTIONS;
 
 // ---- the menu's settings (gta_sa.set's, CMenuManager::SaveSettings's order):
 // as values, in sa.ini's text ----
@@ -123,13 +112,6 @@ struct CMenuSettings {
   4.0f // #5729: PC's menu went to 1.8 (Frontend.h's LOD_PC_MAX)
 #define USER_SETTINGS_MOUSE_ACCEL_MAX 0.005f // Camera.h's MAX_HORIZ_MOUSE_ACCEL
 
-// the settings into the document's keys
-void MenuSettingsWrite(const CMenuSettings &settings, CIniDocument &document);
-// the document's keys into the settings: each one that's there and readable;
-// one that isn't readable is left as it was (the default), with a line on
-// stderr. True if any of them was there (a file the menu saved)
-bool MenuSettingsRead(const CIniDocument &document, CMenuSettings *settings);
-
 // ---- #6026: Visual FX Quality split into its own settings ([Display]
 // ShadowQuality, ParticleQuality, VegetationQuality, ReflectionQuality,
 // CloudQuality, Anisotropy; GraphicsQuality.h and ShadowQuality.h have their
@@ -150,30 +132,12 @@ struct CGraphicsQuality {
 #define USER_SETTINGS_NUM_REFLECTION_QUALITIES 4
 #define USER_SETTINGS_NUM_CLOUD_QUALITIES 3
 
-// an FX level's settings (0 Low to 3 Very High): Very High's are Medium's
-void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality);
-// the FX level the settings are closest to (sa.ini's VisualFXQuality, kept
-// for the builds from before)
-int GraphicsQualityToFx(const CGraphicsQuality &quality);
-// the document's settings: its own (each that's readable; Medium's for one
-// that isn't), or, a sa.ini from before #6026 without them, Visual FX
-// Quality's, with the old ShadowQuality's Disabled (0) and blobs (1) kept; or
-// with neither, Medium's (a new sa.ini)
+// what CUserSettings::ReadGraphicsQuality found
 enum {
   GRAPHICS_QUALITY_READ,
   GRAPHICS_QUALITY_FROM_FX,
   GRAPHICS_QUALITY_NEW,
 };
-int GraphicsQualityRead(const CIniDocument &document,
-                        CGraphicsQuality *quality);
-void GraphicsQualityWrite(const CGraphicsQuality &quality,
-                          CIniDocument &document);
-
-// the frame limits Display Setup's Frame Limiter cycles through
-// (Frontend_PC.cpp's FrameLimits), 0 for none
-extern const int UserSettingsFrameLimits[];
-extern const int NUM_USER_SETTINGS_FRAME_LIMITS;
-bool IsUserSettingsFrameLimit(int limit);
 
 // ---- the controls: each action's bindings on one line ----
 
@@ -190,23 +154,6 @@ bool IsUserSettingsFrameLimit(int limit);
 #define USER_SETTINGS_JOY_HIGHEST                                              \
   16 // JOYBUTTON_SIXTEEN (NO_JOYBUTTONS, 0, is none)
 #define USER_SETTINGS_ORDER_HIGHEST 4 // FOURTH (NO_ORDER_SET, 0, is none)
-
-// the actions' names, e_ControllerAction's own (PED_FIREWEAPON...), the
-// [Bindings] keys
-extern const char *const UserSettingsActionNames[USER_SETTINGS_NUM_ACTIONS];
-
-// One action's bindings (ConfigurationForAction[action]: each way of control's
-// key or button and its place in the action's list, m_uiSetOrder) as a line:
-// the bindings in their order, each as "Key:<key>", "Key2:<key>" (the second
-// keyboard key), "Mouse:<button>" or "Pad:<button>", separated by commas; ""
-// for none
-std::string FormatBindings(const unsigned initiator[USER_SETTINGS_NUM_WAYS],
-                           const unsigned order[USER_SETTINGS_NUM_WAYS]);
-// The line back: the bindings in the order they're written. False, with what's
-// wrong in *error, if a part isn't one (an unknown name, a way of control given
-// twice); the arrays are then left as they were
-bool ParseBindings(const char *text, unsigned initiator[USER_SETTINGS_NUM_WAYS],
-                   unsigned order[USER_SETTINGS_NUM_WAYS], std::string *error);
 
 // ---- gta_sa.set, read for the import ----
 
@@ -228,7 +175,6 @@ struct CSetFile {
   int resolution;    // m_PrefsResolution: a number in the mode list
   int subSystem;     // RwEngineGetCurrentSubSystem when it was saved (not used)
 };
-void ReadSetFile(const unsigned char *data, size_t size, CSetFile *file);
 
 // ---- the import: a document made from gta_sa.set and the settings kept before
 // sa.ini ----
@@ -240,53 +186,188 @@ struct CLegacySetting {
   std::string name;
   std::string value;
 };
-// The settings named as osw.cpp names them in the registry: where sa.ini keeps
-// each one (a name it doesn't know goes in [Port] as it is). AllowTearing is
-// kept as its opposite, VerticalSync
-void UserSettingsNamedKey(const char *name, const char **section,
+
+// ---- sa.ini itself ----
+
+// The settings file's owner (#6144): its keys and sections, the game's
+// document (read once and written whole: to a temporary file, then renamed)
+// and the conversions between its text and the settings' values. Static
+// members only: there is one sa.ini
+class CUserSettings {
+public:
+  struct KeyInfo {
+    const char *section;
+    const char *key;
+    const char
+        *comment; // the line above it in a file the game writes; NULL for none
+  };
+  // every key the game writes, in the file's order
+  static const KeyInfo ms_aKeys[];
+  static const int NUM_KEYS;
+  // the sections in the file's order
+  static const char *const ms_apSections[];
+  static const int NUM_SECTIONS;
+  // the actions' names, e_ControllerAction's own (PED_FIREWEAPON...), the
+  // [Bindings] keys
+  static const char *const ms_apActionNames[USER_SETTINGS_NUM_ACTIONS];
+  // the frame limits Display Setup's Frame Limiter cycles through
+  // (Frontend_PC.cpp's FrameLimits), 0 for none
+  static const int ms_anFrameLimits[];
+  static const int NUM_FRAME_LIMITS;
+  static bool IsFrameLimit(int limit);
+
+  // ---- the menu's settings ----
+
+  // the settings into the document's keys
+  static void WriteMenuSettings(const CMenuSettings &settings,
+                                CIniDocument &document);
+  // the document's keys into the settings: each one that's there and readable;
+  // one that isn't readable is left as it was (the default), with a line on
+  // stderr. True if any of them was there (a file the menu saved)
+  static bool ReadMenuSettings(const CIniDocument &document,
+                               CMenuSettings *settings);
+
+  // ---- #6026: the graphics' settings ----
+
+  // an FX level's settings (0 Low to 3 Very High): Very High's are Medium's
+  static void GraphicsQualityFromFx(int fxQuality, CGraphicsQuality *quality);
+  // the FX level the settings are closest to (sa.ini's VisualFXQuality, kept
+  // for the builds from before)
+  static int GraphicsQualityToFx(const CGraphicsQuality &quality);
+  // the document's settings: its own (each that's readable; Medium's for one
+  // that isn't), or, a sa.ini from before #6026 without them, Visual FX
+  // Quality's, with the old ShadowQuality's Disabled (0) and blobs (1) kept; or
+  // with neither, Medium's (a new sa.ini). GRAPHICS_QUALITY_READ, _FROM_FX or
+  // _NEW
+  static int ReadGraphicsQuality(const CIniDocument &document,
+                                 CGraphicsQuality *quality);
+  static void WriteGraphicsQuality(const CGraphicsQuality &quality,
+                                   CIniDocument &document);
+
+  // ---- the controls ----
+
+  // One action's bindings (ConfigurationForAction[action]: each way of
+  // control's key or button and its place in the action's list, m_uiSetOrder)
+  // as a line: the bindings in their order, each as "Key:<key>", "Key2:<key>"
+  // (the second keyboard key), "Mouse:<button>" or "Pad:<button>", separated
+  // by commas; "" for none
+  static std::string
+  FormatBindings(const unsigned initiator[USER_SETTINGS_NUM_WAYS],
+                 const unsigned order[USER_SETTINGS_NUM_WAYS]);
+  // The line back: the bindings in the order they're written. False, with
+  // what's wrong in *error, if a part isn't one (an unknown name, a way of
+  // control given twice); the arrays are then left as they were
+  static bool ParseBindings(const char *text,
+                            unsigned initiator[USER_SETTINGS_NUM_WAYS],
+                            unsigned order[USER_SETTINGS_NUM_WAYS],
+                            std::string *error);
+
+  // ---- the import ----
+
+  static void ReadSetFile(const unsigned char *data, size_t size,
+                          CSetFile *file);
+  // The settings named as osw.cpp names them in the registry: where sa.ini
+  // keeps each one (a name it doesn't know goes in [Port] as it is).
+  // AllowTearing is kept as its opposite, VerticalSync
+  static void GetNamedKey(const char *name, const char **section,
                           const char **key, bool *inverted);
-// a document with the old settings in it: what a start with no sa.ini begins
-// with
-void UserSettingsImport(const std::vector<CLegacySetting> &legacy,
-                        const CSetFile &setFile, CIniDocument *document);
+  // a document with the old settings in it: what a start with no sa.ini begins
+  // with
+  static void Import(const std::vector<CLegacySetting> &legacy,
+                     const CSetFile &setFile, CIniDocument *document);
+  // The platforms': the settings kept before sa.ini, for the import (osw.cpp:
+  // the registry's; the ports' settings.cpp: settings.ini's)
+  static void ReadLegacySettings(std::vector<CLegacySetting> *settings);
 
-// ---- sa.ini itself: the game's document, read once and written whole (to a
-// temporary file, then renamed) ----
+  // ---- the game's document ----
 
-// The platforms': the settings kept before sa.ini, for the import (osw.cpp: the
-// registry's; the ports' settings.cpp: settings.ini's)
-void LegacySettingsRead(std::vector<CLegacySetting> *settings);
+  // sa.ini's path; the user folder's (InitUserDirectories), or the given
+  // folder's for the tests
+  static std::string GetPath();
+  static void SetFolder(const char *folder);
+  // the document, read (or imported) at the first use
+  static CIniDocument &GetDocument();
+  // a value of the document, and its change (written by Save)
+  static bool Get(const char *section, const char *key, std::string *value);
+  static void Set(const char *section, const char *key,
+                  const std::string &value);
+  static void Remove(const char *section, const char *key);
+  // for a change made through GetDocument() itself
+  static void MarkChanged();
+  // writes the document if anything changed since it was read or written;
+  // false if it couldn't be written
+  static bool Save();
+  // whether every key in ms_aKeys of the menu's and the controls' sections is
+  // in the file
+  static bool HasMenuAndControls();
 
-// sa.ini's path; the user folder's (InitUserDirectories), or the given folder's
-// for the tests
-std::string UserSettingsPath();
-void UserSettingsSetFolder(const char *folder);
-// the document, read (or imported) at the first use
-CIniDocument &UserSettings();
-// a value of the document, and its change (written by UserSettingsSave)
-bool UserSettingsGet(const char *section, const char *key, std::string *value);
-void UserSettingsSet(const char *section, const char *key,
-                     const std::string &value);
-void UserSettingsRemove(const char *section, const char *key);
-// for a change made through UserSettings() itself
-void UserSettingsMarkChanged();
-// writes the document if anything changed since it was read or written; false
-// if it couldn't be written
-bool UserSettingsSave();
-// whether every key in UserSettingsKeys of the menu's and the controls'
-// sections is in the file
-bool UserSettingsHasMenuAndControls();
+  // osw.cpp's registry values by their name there (ReadRegistryValue,
+  // WriteRegistryString): read, checked (a value that isn't one the setting
+  // takes is said once on stderr and taken as missing, so the caller's default
+  // is used), and written at once
+  static bool GetNamed(const char *name, char *value, unsigned size);
+  static void SetNamed(const char *name, const char *value);
+  // the builds' own settings that sa.ini doesn't have yet, with the value the
+  // game takes for none (so a file the game writes lists every setting):
+  // CMenuManager::SaveSettings's
+  static void FillDefaults();
+  // #6066: an older sa.ini's keys that are read differently now, changed once
+  // as it loads (StreamingMemoryMB to StreamingMemory); true if it changed any
+  static bool Upgrade(CIniDocument &document);
 
-// osw.cpp's registry values by their name there (ReadRegistryValue,
-// WriteRegistryString): read, checked (a value that isn't one the setting takes
-// is said once on stderr and taken as missing, so the caller's default is
-// used), and written at once
-bool UserSettingsGetNamed(const char *name, char *value, unsigned size);
-// the builds' own settings that sa.ini doesn't have yet, with the value the
-// game takes for none (so a file the game writes lists every setting):
-// CMenuManager::SaveSettings's
-void UserSettingsFillDefaults();
-// #6066: an older sa.ini's keys that are read differently now, changed once
-// as it loads (StreamingMemoryMB to StreamingMemory); true if it changed any
-bool UserSettingsUpgrade(CIniDocument &document);
-void UserSettingsSetNamed(const char *name, const char *value);
+private:
+  friend class CIniDocument; // the text helpers and the keys' order
+
+  struct NamedKey;
+  struct SetFileReader;
+  static const NamedKey ms_aNamedKeys[];
+
+  // whether the document was read, changed since, and found unwritable (said
+  // once)
+  static bool ms_bLoaded;
+  static bool ms_bChanged;
+  static bool ms_bSaidUnwritable;
+
+  // the text
+  static bool SameText(const std::string &a, const char *b);
+  static std::string Trim(const std::string &text);
+  static int KeyIndex(const std::string &section, const std::string &key);
+  static const KeyInfo *FindSchemaKey(const char *section, const char *key);
+  static std::string IntText(long value);
+  static std::string FloatText(float value);
+  static bool ParseInt(const std::string &text, long *value);
+  static bool ParseFloat(const std::string &text, float *value);
+  static bool IsFiniteNumber(float value);
+  static void SayUnread(const char *section, const char *key,
+                        const std::string &value, const char *what);
+  static bool ReadInt(const CIniDocument &document, const char *section,
+                      const char *key, long lowest, long highest, int *value,
+                      bool *present);
+  static void ReadBool(const CIniDocument &document, const char *section,
+                       const char *key, bool *value, bool *present);
+  static void ReadFloat(const CIniDocument &document, const char *section,
+                        const char *key, float lowest, float highest,
+                        float *value, bool *present);
+
+  // the controls
+  static bool IsBound(int way, unsigned initiator);
+  static unsigned Unbound(int way);
+  static std::string KeyName(unsigned key);
+  static std::string BindingName(int way, unsigned initiator);
+  static bool ParseKey(const std::string &name, unsigned *key);
+  static bool ParseButton(const std::string &name, const char *const *names,
+                          unsigned highest, unsigned *button);
+
+  // the named settings
+  static const NamedKey *FindNamed(const char *name);
+  static std::string Inverted(const std::string &value);
+
+  // the file
+  static std::string &GetFolderForTests();
+  static CIniDocument &GetStoredDocument();
+  static std::string GetFolderPath(const char *name);
+  static bool ReadWholeFile(const std::string &path, std::string *text,
+                            bool *missing);
+  static void LoadDocument();
+  static void Load();
+};

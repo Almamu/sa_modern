@@ -574,7 +574,7 @@ static bool GetDrawBeyondFarClip() {
   if (ChosenDrawBeyondFarClip < 0) {
     char value[16];
     ChosenDrawBeyondFarClip =
-        UserSettingsGetNamed("DrawBeyondFarClip", value, sizeof(value))
+        CUserSettings::GetNamed("DrawBeyondFarClip", value, sizeof(value))
             ? atoi(value)
             : 1;
   }

@@ -273,11 +273,11 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 // setting is kept since: the key the registry's name stands for, as text
 // (REG_SZ), size - 1 characters at most and a 0. PC read the registry's
 // HKCU\SOFTWARE\Rockstar North Ltd\GTA:San Andreas (OpenSettingsRegistryKey),
-// now read only for the import (LegacySettingsRead)
+// now read only for the import (CUserSettings::ReadLegacySettings)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size) {
   if (type)
     *type = REG_SZ;
-  return UserSettingsGetNamed(name, static_cast<char *>(data), size)
+  return CUserSettings::GetNamed(name, static_cast<char *>(data), size)
              ? ERROR_SUCCESS
              : ERROR_FILE_NOT_FOUND;
 }
@@ -308,7 +308,7 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
 // real name unknown: named from what it does (PC only) (was sub_744EE0)
 // (fix, #5664) into sa.ini, written at once: PC wrote the registry's value
 LONG WriteRegistryString(const char *name, const char *value) {
-  UserSettingsSetNamed(name, value);
+  CUserSettings::SetNamed(name, value);
   return ERROR_SUCCESS;
 }
 
@@ -318,7 +318,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
   char text[16];
 
   sprintf(text, "%lu", (unsigned long)value);
-  UserSettingsSetNamed(name, text);
+  CUserSettings::SetNamed(name, text);
   return ERROR_SUCCESS;
 }
 
@@ -326,7 +326,7 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // (UserSettings.cpp, at the first start with no sa.ini): each one's name and
 // its value as text (a REG_DWORD's or a REG_QWORD's low half as its number).
 // The key is only read, not made, and nothing in it is changed
-void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
+void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   HKEY key;
 
   if (RegOpenKeyExA(HKEY_CURRENT_USER,
