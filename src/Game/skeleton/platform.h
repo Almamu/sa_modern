@@ -30,3 +30,20 @@ RwChar *psPathnameCreate(const RwChar *srcBuffer);
 // PC only: the names are the asm's labels
 void psWindowSetText(const RwChar *text);
 void psMouseSetPos(RwV2d *pos);
+
+// Ours (#6066): what the machine has, for the streaming memory budget
+// (Renderer/StreamingBudget.h) and the performance overlay, in bytes; 0 where
+// it isn't known. The address space is the process's own, filled only on a
+// 32-bit build; processResident is the game's own memory in use (its resident
+// set, Windows' working set). Windows' is
+// osw.cpp's (GlobalMemoryStatusEx); the ports' are platform/memory_linux.cpp's
+// (/proc) and platform/memory_macos.cpp's (the Mach host's statistics). FALSE
+// if nothing could be read
+struct PsMemoryInfo {
+  RwInt64 totalPhysical;
+  RwInt64 availablePhysical;
+  RwInt64 totalAddress;
+  RwInt64 availableAddress;
+  RwInt64 processResident;
+};
+RwBool psGetMemoryInfo(PsMemoryInfo *info);
