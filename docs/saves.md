@@ -218,7 +218,8 @@ before it, padding and record included. `GenericLoad` reads the 28 blocks and no
 here.
 
 - **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
-  620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them. Builds since #5949 with the PS2
+  620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them; the garages', stunt jumps' and
+  zones' from 15 (below). Builds since #5949 with the PS2
   asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still gives them their
   entries. A second record would have needed a second trailer at the padding's end, where those builds look for
   `PS2X`.
@@ -243,6 +244,28 @@ as PC did. `CPickups::Update` processes PC's slots in PC's batches, each on the 
 them in batches of their own. The PICKUPS block holds PC's 620 as before. An id in `aPickUpsCollected` past them is 0
 there (PC would read past its pickups) and kept in the record. Blips name pickups by id too; they come with the blips'
 part of #6065.
+
+**Garages.** 256; the game's data fills PC's 50 (`NUM_GARAGES_SAVED`), as a stock game has exactly 50. PC's `AddOne`
+had no bound, so a map's 51st `grge` line wrote past `aGarages`; one past the array is refused now. The GARAGES block
+holds PC's 50 (its count is theirs), and a garage past them goes in the record (`GARAGE_EXTRA`, its `CSaveGarage`).
+A load keeps the data's `NumGarages`, where PC took the save's: the save's garages past the data's are passed over,
+and the data's past the save's keep the data's state. A garage from the record goes to the data's garage of its name
+(its own slot's, when the name is the same there). `CGarages::Update` tidies the garages in turn over PC's 50 (or the
+data's count past them), so a stock game's garages are tidied as often as before.
+
+**Stunt jumps.** 1024; the pool fills PC's 256 (`NUM_STUNT_JUMPS_SAVED`) first. The STUNTJUMPS block holds the jumps
+of PC's 256 with their count, and a jump past them goes in the record (`STUNTJUMP_EXTRA`, its `CStuntJump`), made
+again after PC's at a load, in their order.
+
+**Zones.** 1024 navigation zones and zone infos, 128 map zones; the game's data fills PC's 380, 380 and 39 (a stock
+game has 379, 378 and 7). The ZONES block holds PC's sizes. The data's zones past them aren't saved: `Load` keeps them
+as the data has them through PC's `Init` (which a load starts with) and adds them after the save's. The infos past
+them hold what a game changes (the gangs' strengths, the radar's colours), so they're saved in the record by the
+name of a zone they're for (`ZONE_INFO_EXTRA`: the zone's `InfoLabel` and the `CZoneInfo`), and go to that zone's
+info at a load, whatever its index then. A zone of PC's 380 whose info is past PC's 380 has info 0 in PC's form, and
+its own in the record (`ZONE_INFO_INDEX`). A gang war over a zone or zone info past PC's 380 is none in PC's form (no
+war, no zone: PC's exe would read past its zones, and a war with no zone reads through a null one), and kept in the
+record (`ZONE_GANGWAR`: the war's two states, the zone info and the zone).
 
 ## The PS2 asset set (#5949)
 

@@ -80,9 +80,16 @@ public:
 // CTheZones' tables: the navigation zones, the zone infos and the map zones
 // (info.zon's), and the 10 x 10 grid of the map's 600-unit squares the player
 // has visited (ZonesVisited, its rows north to south)
-#define MAX_NAVIGATION_ZONES 380       // real name unknown
-#define MAX_ZONE_INFOS 380             // real name unknown
-#define MAX_MAP_ZONES 39               // real name unknown
+// #6065: PC's 380, 380 and 39 are the _SAVED sizes, the zones PC's save form
+// holds; the data's zones past them are kept as the data has them when a game
+// loads, and the infos past them (gang strengths, the radar's colours) are
+// saved in the record at the save's end, by their zones' names (docs/saves.md)
+#define MAX_NAVIGATION_ZONES 1024      // real name unknown
+#define MAX_ZONE_INFOS 1024            // real name unknown
+#define MAX_MAP_ZONES 128              // real name unknown
+#define NUM_NAVIGATION_ZONES_SAVED 380 // real name unknown: PC's
+#define NUM_ZONE_INFOS_SAVED 380       // real name unknown: PC's
+#define NUM_MAP_ZONES_SAVED 39         // real name unknown: PC's
 #define ZONES_VISITED_GRID_SIZE 10     // real name unknown
 #define ZONES_VISITED_CELL_SIZE 600.0f // real name unknown
 

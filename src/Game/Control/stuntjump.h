@@ -28,7 +28,11 @@ public:
 
 using CStuntJumpPool = CPool<CStuntJump, CStuntJump>;
 
-#define NUM_STUNT_JUMPS (256)
+// #6065: PC's 256 are NUM_STUNT_JUMPS_SAVED, the jumps PC's save form holds;
+// the pool fills them first, and what's past them is saved in the record at
+// the save's end (docs/saves.md)
+#define NUM_STUNT_JUMPS (1024)
+#define NUM_STUNT_JUMPS_SAVED (256) // real name unknown: PC's NUM_STUNT_JUMPS
 
 // CStuntJumpManager::Update's tuning: the speed a jump needs (in units a
 // second, the move speed times Timer.h's TIMER_STEPS_PER_SECOND), its slow
