@@ -1,22 +1,17 @@
 #include "AEDataStream.h"
+#include "../Core/dma.h"
+#include "../Maths/Maths.h" // MIN
 #include "AEStreamTransformer.h"
 
 CAEStreamTransformer AEStreamTransformer;
 
-// First, as libGTASA defines it (AEDataStream.cpp:17, FillBuffer :46):
-// IUnknown's implicit constructor then comes out at its slot, ahead of
-// FillBuffer, as the original's 4dc1b0 does, and the constructor waits for it
-// (4dc620)
+// First, as libGTASA defines it (AEDataStream.cpp:17, FillBuffer :46)
 CAEDataStream::CAEDataStream(int ID, char *file, int start, int size,
                              bool encrypted)
     : m_pFileName(file), m_bInitialised(false), m_cur(0), m_start(start),
-      m_size(size), m_ID(ID), m_bEncrypted(encrypted), m_cRefs(1) {}
+      m_size(size), m_ID(ID), m_bEncrypted(encrypted) {}
 
-// Second, as libGTASA defines it (AEDataStream.cpp:31): it inlines Close,
-// defined later, so it waits a round and comes out after ISequentialStream(),
-// with its vtable's in-class methods and ??_G (4dc480-4dc550); Release, which
-// inlines
-// ??_G, then waits one more and comes after IStream() (4dc5a0, 4dc5b0)
+// Second, as libGTASA defines it (AEDataStream.cpp:31)
 CAEDataStream::~CAEDataStream() {
   if (m_bInitialised)
     Close();
@@ -28,12 +23,9 @@ CAEDataStream::~CAEDataStream() {
 }
 
 size_t CAEDataStream::FillBuffer(void *dest, size_t destSize) {
-  DWORD dwBytes;
-
-  DWORD toRead = MIN((DWORD)destSize, m_cur - m_size - m_start);
-
-  if (!ReadFile(m_File, dest, toRead, &dwBytes, nullptr))
-    GetLastError();
+  // PC asked for ReadFile's error when it failed, and dropped it
+  uint32 toRead = MIN((uint32)destSize, m_cur - m_size - m_start);
+  uint32 dwBytes = psFileRead(m_File, dest, toRead);
 
   if (m_bEncrypted)
     AEStreamTransformer.TransformBuffer(dest, dwBytes, m_cur);
@@ -44,28 +36,28 @@ size_t CAEDataStream::FillBuffer(void *dest, size_t destSize) {
 }
 
 long CAEDataStream::GetCurrentPosition() {
-  return SetFilePointer(m_File, 0, nullptr, FILE_CURRENT) - m_start;
+  return psFileSeek(m_File, 0, PS_FILE_CURRENT) - m_start;
 }
 
 int CAEDataStream::Seek(long pos, int whence) {
   switch (whence) {
-  case FILE_BEGIN:
+  case PS_FILE_BEGIN:
     pos += m_start;
     break;
-  case FILE_END:
+  case PS_FILE_END:
     pos = m_size + m_start - pos;
-    whence = FILE_BEGIN;
+    whence = PS_FILE_BEGIN;
     break;
   }
 
-  m_cur = SetFilePointer(m_File, pos, nullptr, whence);
+  m_cur = psFileSeek(m_File, pos, whence);
 
   return m_cur - m_start;
 }
 
 void CAEDataStream::Close() {
   m_bInitialised = false;
-  CloseHandle(m_File);
+  psFileClose(m_File);
 }
 
 bool CAEDataStream::Initialise() {
@@ -74,73 +66,16 @@ bool CAEDataStream::Initialise() {
 
   bool ret = false;
 
-  m_File = CreateFileA(m_pFileName, GENERIC_READ, FILE_SHARE_READ, nullptr,
-                       OPEN_EXISTING, 0, nullptr);
+  m_File = psFileOpenRead(m_pFileName);
 
-  if (m_File != INVALID_HANDLE_VALUE) {
-    Seek(0, FILE_BEGIN);
+  if (m_File != nullptr) {
+    Seek(0, PS_FILE_BEGIN);
     ret = true;
     m_bInitialised = true;
   }
 
   if (m_size == 0)
-    m_size = GetFileSize(m_File, nullptr);
+    m_size = psFileGetSize(m_File);
 
   return ret;
-}
-
-HRESULT CAEDataStream::Read(void *pv, ULONG cb, ULONG *pcbRead) {
-  *pcbRead = (ULONG)FillBuffer(pv, cb);
-  return S_OK;
-}
-
-HRESULT CAEDataStream::Seek(LARGE_INTEGER dlibMove, DWORD dwOrigin,
-                            ULARGE_INTEGER *plibNewPosition) {
-  int pos = Seek(dlibMove.LowPart, dwOrigin);
-
-  if (plibNewPosition) {
-    memset(plibNewPosition, 0, sizeof(ULARGE_INTEGER));
-    plibNewPosition->LowPart = pos;
-  }
-
-  return S_OK;
-}
-
-HRESULT CAEDataStream::Stat(STATSTG *pstatstg, DWORD grfStatFlag) {
-  if (pstatstg == nullptr || grfStatFlag != STATFLAG_NONAME)
-    return E_INVALIDARG;
-
-  DWORD size = GetFileSize(m_File, nullptr);
-
-  if (size == INVALID_FILE_SIZE)
-    return HRESULT_FROM_WIN32(GetLastError());
-
-  memset(pstatstg, 0, sizeof(STATSTG));
-  pstatstg->type = STGTY_STREAM;
-  pstatstg->cbSize.LowPart = size;
-
-  return S_OK;
-}
-
-HRESULT CAEDataStream::QueryInterface(REFIID riid, void **ppvObject) {
-  if (IID_IUnknown == riid || IID_IStream == riid) {
-    *ppvObject = this;
-    AddRef();
-    return S_OK;
-  }
-
-  return E_NOINTERFACE;
-}
-
-ULONG CAEDataStream::AddRef() { return InterlockedIncrement(&m_cRefs); }
-
-ULONG CAEDataStream::Release() {
-  if (InterlockedDecrement(&m_cRefs) == 0) {
-    delete this;
-    return 0;
-  }
-
-  // 0xbad: a marker where COM's Release returns the count left (meant only for
-  // tests); no name is known (#4452)
-  return 0xbad;
 }
