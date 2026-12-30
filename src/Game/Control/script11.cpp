@@ -1164,10 +1164,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     ReadTextLabelFromScript(ClothesTextureName, SCRIPT_TEXT_LABEL16_LENGTH);
     ReadTextLabelFromScript(ClothesModelName, SCRIPT_TEXT_LABEL16_LENGTH);
     CollectParameters(1);
-    // a player index outside CWorld::Players gives nothing and buys nothing
-    // (#6158); the labels and the body part are still read, so the script
-    // goes on at the right place
-    if (!CWorld::IsPlayerIndexValid(playerIndex))
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, gives nothing and buys nothing (#6158, #6161); the labels and
+    // the body part are still read, so the script goes on at the right place
+    if (!CWorld::HasPlayerClothes(playerIndex))
       return 0;
     pPlayer = &CWorld::Players[playerIndex];
     pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(
@@ -1217,6 +1217,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FIRE_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerFireWeapon = FALSE;
     } else {
@@ -1796,8 +1799,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_IS_PLAYER_PERFORMING_WHEELIE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -1814,8 +1818,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PERFORMING_STOPPIE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -2403,6 +2408,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_DUCK_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerDuck = FALSE;
     } else {
