@@ -33,4 +33,7 @@ public:
   static bool Load();
   static void SetWillAttackPlayerWithCops(ePedType pedType, bool b);
   static bool GetWillAttackPlayerWithCops(ePedType pedType);
+  // Whether a gang index names one of the NUM_GANGS gangs (#6158):
+  // SET_ZONE_GANG_STRENGTH and GET_ZONE_GANG_STRENGTH ignore one that doesn't
+  static bool IsGangIndexValid(int32 gangIndex);
 };

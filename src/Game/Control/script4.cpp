@@ -376,6 +376,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_NEVER_GETS_TIRED:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->DoesNotGetTired = true;
@@ -384,6 +387,9 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FAST_RELOAD:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
       pPlayer->FastReload = true;
@@ -1720,6 +1726,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_EVERYONE_IGNORE_PLAYER:
     CollectParameters(2);
+    // a player index outside CWorld::Players does nothing (#6158)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
       pPlayer->pPed->GetPlayerWanted()->m_EverybodyBackOff = true;
