@@ -165,6 +165,16 @@ void CSimpleVariablesSaveStructure::Construct() {
   psGetLocalTime(&m_SaveTime);
 
   m_waypoint_blip = FrontEndMenuManager.waypoint_blip;
+  // #6065: a handle past PC's 175 traces is none (0) in PC's form, and kept
+  // in the record at the save's end
+  if (m_waypoint_blip != -1 &&
+      (m_waypoint_blip & BLIP_INDEX_MASK) >= NUM_RADAR_TRACES_SAVED) {
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
+                          SaveExtension::BLIP_HANDLE, 0, &m_waypoint_blip,
+                          sizeof(m_waypoint_blip),
+                          SaveExtension::PRIORITY_MADE_AGAIN);
+    m_waypoint_blip = 0;
+  }
   m_bHasDisplayedPlayerQuitEnterCarHelpText =
       CPlayerPed::bHasDisplayedPlayerQuitEnterCarHelpText;
   m_bTaxiNitroCheat = CCheat::IsCheatActive(CCheat::TAXINITRO_CHEAT);
@@ -250,6 +260,13 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum) {
   CLocalisation::nastyGame = m_nastyGame;
 
   FrontEndMenuManager.waypoint_blip = m_waypoint_blip;
+  // #6065: a handle past PC's 175 traces, from the record
+  if (const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+          CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
+          SaveExtension::BLIP_HANDLE, 0))
+    if (pKept->data.size() == sizeof(Int32) && m_waypoint_blip == 0)
+      memcpy(&FrontEndMenuManager.waypoint_blip, pKept->data.data(),
+             sizeof(Int32));
 
   CPlayerPed::bHasDisplayedPlayerQuitEnterCarHelpText =
       m_bHasDisplayedPlayerQuitEnterCarHelpText;
@@ -631,6 +648,16 @@ void CGangWarsSaveStructure::Construct() {
   m_PointOfAttack = CGangWars::PointOfAttack;
   m_FightTimer = CGangWars::FightTimer;
   m_RadarBlip = CGangWars::RadarBlip;
+  // #6065: a handle past PC's 175 traces is none (0) in PC's form, and kept
+  // in the record at the save's end
+  if (m_RadarBlip != -1 &&
+      (m_RadarBlip & BLIP_INDEX_MASK) >= NUM_RADAR_TRACES_SAVED) {
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_GANGWARS,
+                          SaveExtension::BLIP_HANDLE, 0, &m_RadarBlip,
+                          sizeof(m_RadarBlip),
+                          SaveExtension::PRIORITY_MADE_AGAIN);
+    m_RadarBlip = 0;
+  }
   m_bPlayerIsCloseby = CGangWars::bPlayerIsCloseby;
   m_TerritoryUnderControlPercentage =
       CGangWars::TerritoryUnderControlPercentage;
@@ -678,6 +705,11 @@ void CGangWarsSaveStructure::Extract() {
   CGangWars::PointOfAttack = m_PointOfAttack;
   CGangWars::FightTimer = m_FightTimer;
   CGangWars::RadarBlip = m_RadarBlip;
+  // #6065: a handle past PC's 175 traces, from the record
+  if (const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+          CGenericGameStorage::BLOCK_GANGWARS, SaveExtension::BLIP_HANDLE, 0))
+    if (pKept->data.size() == sizeof(Int32) && m_RadarBlip == 0)
+      memcpy(&CGangWars::RadarBlip, pKept->data.data(), sizeof(Int32));
   CGangWars::bPlayerIsCloseby = m_bPlayerIsCloseby;
   CGangWars::TerritoryUnderControlPercentage =
       m_TerritoryUnderControlPercentage;
@@ -2682,11 +2714,19 @@ bool CRestart::Load() {
 }
 
 bool CRadar::Save() {
-  UInt16 loop;
+  Int32 loop;
   CEntryExit *pEntryExit;
   bool bRestoreTheTrackingFlag;
 
+  // #6065: PC's 175 traces in PC's form; a trace past them in the record at
+  // the save's end (BLIP_TRACE), as is one of PC's that names what PC's form
+  // can't hold: a pickup past PC's 620 or an entry exit past PC's 400, which
+  // PC's exe would read past its arrays. Those are written as cleared ones in
+  // PC's form
   for (loop = 0; loop < NUM_RADAR_TRACES; loop++) {
+    if (loop >= NUM_RADAR_TRACES_SAVED &&
+        ms_RadarTrace[loop].BlipType == BLIPTYPE_UNUSED)
+      continue;
     // an entry-exit pointer is saved as its pool index + 1
     pEntryExit = nullptr;
     if (ms_RadarTrace[loop].pEntryExit) {
@@ -2745,25 +2785,43 @@ bool CRadar::Save() {
       default:
         break;
       }
-      if (SavedSlots > 0 &&
-          (Serialized.PoolIndex >> POOL_INDEX_SHIFT) >= SavedSlots) {
-        Serialized.PoolIndex = 0;
-        Serialized.fBlipMarkerScale = 1.0f;
-        Serialized.nBlipScale = 1;
-        Serialized.pEntryExit = 0;
-        Serialized.nBlipSprite = RADAR_SPRITE_NONE;
-        Serialized.bBright = true;
-        Serialized.bTrackingBlip = false;
-        Serialized.bShortRange = false;
-        Serialized.bFriendly = false;
-        Serialized.bBlipRemain = false;
-        Serialized.bBlipFade = false;
-        Serialized.nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
-        Serialized.nBlipDisplayFlag = BLIPDISPLAY_NEITHER;
-        Serialized.BlipType = BLIPTYPE_UNUSED;
+      bool bCleared = SavedSlots > 0 &&
+                      (Serialized.PoolIndex >> POOL_INDEX_SHIFT) >= SavedSlots;
+      // #6065: what PC's form can't hold, and the traces past PC's
+      bool bPastPc = Serialized.BlipType == BLIPTYPE_PICKUP &&
+                     (Serialized.PoolIndex & 0xffff) >= NUMPICKUPS_SAVED;
+      if (Serialized.pEntryExit > NUM_ENTRY_EXITS_SAVED)
+        bPastPc = true;
+      // (only what's still tracking: PC's load leaves the other traces
+      // showing nothing, as the tracking dropped above)
+      if (!bCleared && Serialized.bTrackingBlip &&
+          (bPastPc || loop >= NUM_RADAR_TRACES_SAVED))
+        SaveTranslation::Keep(CGenericGameStorage::BLOCK_RADAR,
+                              SaveExtension::BLIP_TRACE, loop, &Serialized,
+                              sizeof(Serialized),
+                              loop >= NUM_RADAR_TRACES_SAVED
+                                  ? SaveExtension::PRIORITY_MADE_AGAIN
+                                  : SaveExtension::PRIORITY_CORRECTS);
+      if (loop < NUM_RADAR_TRACES_SAVED) {
+        if (bCleared || bPastPc) {
+          Serialized.PoolIndex = 0;
+          Serialized.fBlipMarkerScale = 1.0f;
+          Serialized.nBlipScale = 1;
+          Serialized.pEntryExit = 0;
+          Serialized.nBlipSprite = RADAR_SPRITE_NONE;
+          Serialized.bBright = true;
+          Serialized.bTrackingBlip = false;
+          Serialized.bShortRange = false;
+          Serialized.bFriendly = false;
+          Serialized.bBlipRemain = false;
+          Serialized.bBlipFade = false;
+          Serialized.nCoordBlipAppearance = COORD_BLIP_APPEARANCE_NORMAL;
+          Serialized.nBlipDisplayFlag = BLIPDISPLAY_NEITHER;
+          Serialized.BlipType = BLIPTYPE_UNUSED;
+        }
+        CGenericGameStorage::SaveDataToWorkBuffer(&Serialized,
+                                                  sizeof(Serialized));
       }
-      CGenericGameStorage::SaveDataToWorkBuffer(&Serialized,
-                                                sizeof(Serialized));
     }
     if (pEntryExit)
       ms_RadarTrace[loop].pEntryExit = pEntryExit;
@@ -2774,34 +2832,42 @@ bool CRadar::Save() {
 }
 
 bool CRadar::Load() {
-  UInt16 loop;
+  Int32 loop;
 
   // PC always has 175 traces, where Android has more and loads 175 from old
-  // saves
+  // saves. #6065: and the traces past them, or one of PC's that PC's form
+  // couldn't hold, from the record at the save's end (BLIP_TRACE)
   Initialise();
   for (loop = 0; loop < NUM_RADAR_TRACES; loop++) {
-    {
-      sRadarTraceSerialize Serialized;
+    sRadarTraceSerialize Serialized;
+    const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+        CGenericGameStorage::BLOCK_RADAR, SaveExtension::BLIP_TRACE, loop);
+    if (pKept && pKept->data.size() != sizeof(Serialized))
+      pKept = nullptr;
+    if (loop < NUM_RADAR_TRACES_SAVED)
       CGenericGameStorage::LoadDataFromWorkBuffer(&Serialized,
                                                   sizeof(Serialized));
-      memcpy(&ms_RadarTrace[loop], &Serialized,
-             offsetof(sRadarTraceSerialize, pEntryExit));
-      memcpy(&ms_RadarTrace[loop].nBlipSprite, &Serialized.nBlipSprite,
-             sizeof(sRadarTraceSerialize) -
-                 offsetof(sRadarTraceSerialize, nBlipSprite));
-      // the same fix (#4427, saveA) for the ports' 32-bit structure
-      if (Serialized.pEntryExit &&
-          (UInt32)(Serialized.pEntryExit - 1) >=
-              (UInt32)CEntryExitManager::GetEntryExitPool().GetSize()) {
-        ms_RadarTrace[loop].pEntryExit = nullptr;
-        CGenericGameStorage::SetStorageFailed(true);
-        return false;
-      }
-      ms_RadarTrace[loop].pEntryExit =
-          Serialized.pEntryExit ? CEntryExitManager::GetEntryExitPool().GetSlot(
-                                      Serialized.pEntryExit - 1)
-                                : nullptr;
+    else if (!pKept)
+      continue;
+    if (pKept)
+      memcpy(&Serialized, pKept->data.data(), sizeof(Serialized));
+    memcpy(&ms_RadarTrace[loop], &Serialized,
+           offsetof(sRadarTraceSerialize, pEntryExit));
+    memcpy(&ms_RadarTrace[loop].nBlipSprite, &Serialized.nBlipSprite,
+           sizeof(sRadarTraceSerialize) -
+               offsetof(sRadarTraceSerialize, nBlipSprite));
+    // the same fix (#4427, saveA) for the ports' 32-bit structure
+    if (Serialized.pEntryExit &&
+        (UInt32)(Serialized.pEntryExit - 1) >=
+            (UInt32)CEntryExitManager::GetEntryExitPool().GetSize()) {
+      ms_RadarTrace[loop].pEntryExit = nullptr;
+      CGenericGameStorage::SetStorageFailed(true);
+      return false;
     }
+    ms_RadarTrace[loop].pEntryExit =
+        Serialized.pEntryExit ? CEntryExitManager::GetEntryExitPool().GetSlot(
+                                    Serialized.pEntryExit - 1)
+                              : nullptr;
   }
   return true;
 }
@@ -2810,9 +2876,19 @@ bool CTheCarGenerators::Save() {
   UInt16 loop;
   int32 count = 0;
 
+  // #6065: PC's 500 in PC's form; a generator past them in the record at the
+  // save's end (CARGEN_EXTRA)
   for (loop = 0; loop < NUM_CAR_GENERATORS; loop++) {
-    if (CarGeneratorArray[loop].m_level == 0 && CarGeneratorArray[loop].m_used)
-      count++;
+    if (CarGeneratorArray[loop].m_level == 0 &&
+        CarGeneratorArray[loop].m_used) {
+      if (loop < NUM_CAR_GENERATORS_SAVED)
+        count++;
+      else
+        SaveTranslation::Keep(CGenericGameStorage::BLOCK_CARGENERATORS,
+                              SaveExtension::CARGEN_EXTRA, loop,
+                              &CarGeneratorArray[loop], sizeof(CCarGenerator),
+                              SaveExtension::PRIORITY_HARD);
+    }
   }
   CGenericGameStorage::SaveDataToWorkBuffer(&count, sizeof(count));
   CGenericGameStorage::SaveDataToWorkBuffer(&ProcessCounter,
@@ -2820,12 +2896,20 @@ bool CTheCarGenerators::Save() {
   CGenericGameStorage::SaveDataToWorkBuffer(
       &GenerateEvenIfPlayerIsCloseCounter,
       sizeof(GenerateEvenIfPlayerIsCloseCounter));
-  for (loop = 0; loop < NUM_CAR_GENERATORS; loop++) {
+  for (loop = 0; loop < NUM_CAR_GENERATORS_SAVED; loop++) {
     if (CarGeneratorArray[loop].m_level == 0 &&
         CarGeneratorArray[loop].m_used) {
       CGenericGameStorage::SaveDataToWorkBuffer(&loop, sizeof(loop));
-      CGenericGameStorage::SaveDataToWorkBuffer(&CarGeneratorArray[loop],
-                                                sizeof(CCarGenerator));
+      // #6065: the last car's handle past PC's 110 vehicles is none in PC's
+      // form, as PC's Process gives it to GetAt with no test. No vehicle is
+      // made again at its slot as a game loads (Load tests it against the
+      // pool's size too)
+      CCarGenerator Saved = CarGeneratorArray[loop];
+      if (Saved.LatestCarID >= 0 &&
+          (Saved.LatestCarID >> POOL_INDEX_SHIFT) >=
+              CPools::GetVehiclePool().GetSavedSize())
+        Saved.LatestCarID = -1;
+      CGenericGameStorage::SaveDataToWorkBuffer(&Saved, sizeof(CCarGenerator));
     }
   }
   CGenericGameStorage::SaveDataToWorkBuffer(
@@ -2881,6 +2965,23 @@ bool CTheCarGenerators::Load() {
            POOL_INDEX_SHIFT) >= CPools::GetVehiclePool().GetSize())
         CarGeneratorArray[slot_to_write_to].LatestCarID = -1;
     }
+  }
+  // #6065: the generators past PC's 500, from the record at the save's end
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_CARGENERATORS ||
+        entry.kind != SaveExtension::CARGEN_EXTRA ||
+        entry.slot < NUM_CAR_GENERATORS_SAVED ||
+        entry.slot >= NUM_CAR_GENERATORS ||
+        entry.data.size() != sizeof(CCarGenerator))
+      continue;
+    CCarGenerator &Generator = CarGeneratorArray[entry.slot];
+    if (!Generator.m_used)
+      NumOfCarGenerators++;
+    memcpy(&Generator, entry.data.data(), sizeof(CCarGenerator));
+    if (Generator.LatestCarID < -1 ||
+        (Generator.LatestCarID >> POOL_INDEX_SHIFT) >=
+            CPools::GetVehiclePool().GetSize())
+      Generator.LatestCarID = -1;
   }
   CGenericGameStorage::LoadDataFromWorkBuffer(
       &m_SpecialPlateHandler.m_nSpecialPlates,
@@ -3345,15 +3446,33 @@ bool CEntryExitManager::Save() {
   int16 index;
   int32 i;
 
-  CGenericGameStorage::SaveDataToWorkBuffer(&ms_entryExitStackPosn,
-                                            sizeof(ms_entryExitStackPosn));
+  // #6065: PC's stack holds entries of PC's 400 only. With one past them, the
+  // stack in PC's form stops before it, and the whole stack is kept in the
+  // record at the save's end (ENTRYEXIT_STACK)
+  int32 savedStackPosn = ms_entryExitStackPosn;
   for (i = 0; i < ms_entryExitStackPosn; i++) {
+    index = mp_poolEntryExits->GetJustIndex(ms_entryExitStack[i]);
+    if (index >= NUM_ENTRY_EXITS_SAVED && savedStackPosn > i)
+      savedStackPosn = i;
+  }
+  if (savedStackPosn < ms_entryExitStackPosn)
+    for (i = 0; i < ms_entryExitStackPosn; i++) {
+      index = mp_poolEntryExits->GetJustIndex(ms_entryExitStack[i]);
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ENTRYEXIT,
+                            SaveExtension::ENTRYEXIT_STACK, i, &index,
+                            sizeof(index), SaveExtension::PRIORITY_CORRECTS);
+    }
+  CGenericGameStorage::SaveDataToWorkBuffer(&savedStackPosn,
+                                            sizeof(savedStackPosn));
+  for (i = 0; i < savedStackPosn; i++) {
     index = mp_poolEntryExits->GetJustIndex(ms_entryExitStack[i]);
     CGenericGameStorage::SaveDataToWorkBuffer(&index, sizeof(index));
   }
 
   // the pool's size is a constant here: PC's has NUM_ENTRY_EXITS (400) entries,
-  // where Android's has 455
+  // where Android's has 455. #6065: PC's 400 in PC's form, with a link past
+  // them as none; an entry past them, or one of PC's linked past them, in the
+  // record (ENTRYEXIT_EXTRA: the flags and the real link)
   for (i = 0; i < NUM_ENTRY_EXITS; i++) {
     CEntryExit *pEE = GetEntryExit(i);
     if (pEE) {
@@ -3365,6 +3484,21 @@ bool CEntryExitManager::Save() {
         linkIndex = mp_poolEntryExits->GetJustIndex(pEE->pLink);
       else
         linkIndex = -1;
+      if (i >= NUM_ENTRY_EXITS_SAVED || linkIndex >= NUM_ENTRY_EXITS_SAVED) {
+        uint8 kept[4];
+        memcpy(&kept[0], &pEE->flags, sizeof(pEE->flags));
+        memcpy(&kept[2], &linkIndex, sizeof(linkIndex));
+        SaveTranslation::Keep(
+            CGenericGameStorage::BLOCK_ENTRYEXIT,
+            SaveExtension::ENTRYEXIT_EXTRA, i, kept, sizeof(kept),
+            i < NUM_ENTRY_EXITS_SAVED ? SaveExtension::PRIORITY_CORRECTS
+            : (pEE->flags & EEFLAG_BURGLARY_HOUSE)
+                ? SaveExtension::PRIORITY_MADE_AGAIN
+                : SaveExtension::PRIORITY_HARD);
+        if (i >= NUM_ENTRY_EXITS_SAVED)
+          continue;
+        linkIndex = -1;
+      }
       CGenericGameStorage::SaveDataToWorkBuffer(&index, sizeof(index));
       CGenericGameStorage::SaveDataToWorkBuffer(&pEE->flags,
                                                 sizeof(pEE->flags));
@@ -3415,7 +3549,47 @@ bool CEntryExitManager::Load() {
         return false;
       }
     }
+    // #6065: the whole stack, when an entry of it is past PC's 400, from the
+    // record at the save's end; the stack in PC's form stops before that
+    // entry. An entry that isn't in the pool any more leaves PC's form's
+    for (int32 i = ms_entryExitStackPosn; i < ENTRYEXIT_STACK_SIZE; i++) {
+      const SaveExtensionEntry *pKept =
+          SaveTranslation::Kept(CGenericGameStorage::BLOCK_ENTRYEXIT,
+                                SaveExtension::ENTRYEXIT_STACK, i);
+      if (pKept == nullptr || pKept->data.size() != sizeof(index))
+        break;
+      memcpy(&index, pKept->data.data(), sizeof(index));
+      CEntryExit *pEE = index >= 0 && index < mp_poolEntryExits->GetSize()
+                            ? mp_poolEntryExits->GetSlot(index)
+                            : nullptr;
+      if (pEE == nullptr)
+        break;
+      ms_entryExitStack[i] = pEE;
+      ms_entryExitStackPosn = i + 1;
+    }
   }
+
+  // the flags and link the save has for an entry exit
+  auto apply = [](CEntryExit *pEE, uint16 flags, int16 link) {
+    // the burglary-house bit is the data's (the .ipl just loaded), not the
+    // save's, and so is the switch-off that comes with it: a save holds the
+    // flags of the data it was made with, and VGHSM2's inside lost its 4096
+    // in sa_data_files (#5900). An entry the save had as a burglary house
+    // and the data no longer has was off only for that, so it's on, as
+    // AddOne makes it; one the data now has as a burglary house is off, as
+    // AddOne makes it with no burglary on
+    const uint16 dataBurglary = pEE->flags & EEFLAG_BURGLARY_HOUSE;
+    if ((flags & EEFLAG_BURGLARY_HOUSE) && !dataBurglary)
+      flags |= EEFLAG_ENABLED;
+    else if (!(flags & EEFLAG_BURGLARY_HOUSE) && dataBurglary &&
+             !ms_bBurglaryHousesEnabled)
+      flags &= ~EEFLAG_ENABLED;
+    pEE->flags = (flags & ~EEFLAG_BURGLARY_HOUSE) | dataBurglary;
+    if (link >= 0 && link < mp_poolEntryExits->GetSize())
+      pEE->pLink = mp_poolEntryExits->GetSlot(link);
+    else
+      pEE->pLink = nullptr;
+  };
 
   while (CGenericGameStorage::LoadDataFromWorkBuffer(&index, sizeof(index)) &&
          index != -1) {
@@ -3426,26 +3600,25 @@ bool CEntryExitManager::Load() {
     SAVED_SIZE(flags, 2); // the size PC's saves have (#5854)
     CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
     CGenericGameStorage::LoadDataFromWorkBuffer(&linkIndex, sizeof(linkIndex));
-    if (pEE) {
-      // the burglary-house bit is the data's (the .ipl just loaded), not the
-      // save's, and so is the switch-off that comes with it: a save holds the
-      // flags of the data it was made with, and VGHSM2's inside lost its 4096
-      // in sa_data_files (#5900). An entry the save had as a burglary house
-      // and the data no longer has was off only for that, so it's on, as
-      // AddOne makes it; one the data now has as a burglary house is off, as
-      // AddOne makes it with no burglary on
-      const uint16 dataBurglary = pEE->flags & EEFLAG_BURGLARY_HOUSE;
-      if ((flags & EEFLAG_BURGLARY_HOUSE) && !dataBurglary)
-        flags |= EEFLAG_ENABLED;
-      else if (!(flags & EEFLAG_BURGLARY_HOUSE) && dataBurglary &&
-               !ms_bBurglaryHousesEnabled)
-        flags &= ~EEFLAG_ENABLED;
-      pEE->flags = (flags & ~EEFLAG_BURGLARY_HOUSE) | dataBurglary;
-      if (linkIndex >= 0 && linkIndex < mp_poolEntryExits->GetSize())
-        pEE->pLink = mp_poolEntryExits->GetSlot(linkIndex);
-      else
-        pEE->pLink = nullptr;
-    }
+    if (pEE)
+      apply(pEE, flags, linkIndex);
+  }
+
+  // #6065: the entries past PC's 400, and the links past them, from the
+  // record at the save's end. An entry the data hasn't made (yet: a burglary
+  // house's door streams in) is passed over, as PC's form's are
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_ENTRYEXIT ||
+        entry.kind != SaveExtension::ENTRYEXIT_EXTRA || entry.slot < 0 ||
+        entry.slot >= mp_poolEntryExits->GetSize() || entry.data.size() != 4)
+      continue;
+    CEntryExit *pEE = mp_poolEntryExits->GetSlot(entry.slot);
+    if (pEE == nullptr)
+      continue;
+    uint16 flags;
+    memcpy(&flags, &entry.data[0], sizeof(flags));
+    memcpy(&linkIndex, &entry.data[2], sizeof(linkIndex));
+    apply(pEE, flags, linkIndex);
   }
 
   // the sizes PC's saves have (#5854)

@@ -736,7 +736,7 @@ void CTheCarGenerators::Process() {
   }
 }
 
-// -1 when the model isn't a car generator's or all 500 are taken. A fix of PC's
+// -1 when the model isn't a car generator's or all are taken (#6065). A fix of PC's
 // own out-of-bounds write (#4427, the wiki's Fixes page):
 // CFileLoader::LoadCarGenerator tests for it, but the script commands hand the
 // -1 to the script, and PC, as Android, then took it as a generator's index in
@@ -757,7 +757,13 @@ Int32 CTheCarGenerators::CreateCarGenerator(
 
   int32 i;
 
-  for (i = 0; i < NUM_CAR_GENERATORS; i++) {
+  // #6065: PC's 500 first, as PC searched them; the ones past them only when
+  // those are all taken, and never for the scripts' generators (their indexes
+  // are in the scripts' globals, which PC's save form holds:
+  // CPools::IsMakingSaved, set while the scripts run)
+  const int32 end =
+      CPools::IsMakingSaved() ? NUM_CAR_GENERATORS_SAVED : NUM_CAR_GENERATORS;
+  for (i = 0; i < end; i++) {
     if (!CarGeneratorArray[i].m_used) {
       CarGeneratorArray[i].Setup(x, y, z, rot, VisMod, car_rmap1, car_rmap2,
                                  high_priority, chance_of_alarm,

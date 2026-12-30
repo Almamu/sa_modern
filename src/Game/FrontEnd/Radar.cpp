@@ -327,6 +327,10 @@ int32 CRadar::GetActualBlipArrayIndex(int32 Index) {
   if (Index == -1)
     return -1;
   ArrayIndex = (Index & BLIP_INDEX_MASK);
+  // a fix of PC's own (#6065): PC read the trace at any index the handle's 16
+  // bits gave, up to 65535, past its 175; a handle past the traces is none
+  if (ArrayIndex >= NUM_RADAR_TRACES)
+    return -1;
   ReferenceIndexOfThisBlip = (UInt32)Index >> BLIP_REFERENCE_SHIFT;
   if (ReferenceIndexOfThisBlip == ms_RadarTrace[ArrayIndex].ReferenceIndex) {
     if (ms_RadarTrace[ArrayIndex].bTrackingBlip) {
@@ -748,21 +752,34 @@ void CRadar::CalculateCachedSinCos() {
   }
 }
 
+// Not PC's (#6065, Radar.h): SetCoordBlip's and SetEntityBlip's search for a
+// free trace. PC's 175 first, as PC searched them; the traces past them only
+// when those are all taken, and never for the scripts' blips (their handles
+// are in the scripts' globals, which PC's save form holds:
+// CPools::IsMakingSaved, set while the scripts run).
+//
+// A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). PC read the
+// trace before it tested the bound, so with every trace in use the loop read
+// ms_RadarTrace[NUM_RADAR_TRACES], past the table. That read is undefined
+// behaviour, and clang 22 and 23 (-O2, -O3) take it as proof that a free trace
+// is always found: they drop the bound and the test after it, and write the
+// new blip over whatever follows the table. The bound first
+int32 CRadar::FindFreeTrace() {
+  const int32 end =
+      CPools::IsMakingSaved() ? NUM_RADAR_TRACES_SAVED : NUM_RADAR_TRACES;
+  for (int32 index = 0; index < end; index++)
+    if (!ms_RadarTrace[index].bTrackingBlip)
+      return index;
+  return -1;
+}
+
 int32 CRadar::SetCoordBlip(eBlipType BlpType, CVector vecPosition,
                            UInt32 nColour, eBlipDisplay DispFlag,
                            const Char *pScriptName) {
-  UInt32 Index = 0;
+  // #6065: FindFreeTrace, PC's 175 first
+  int32 Index = FindFreeTrace();
 
-  // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The trace
-  // is read before the bound is tested, so with every trace in use the loop
-  // reads ms_RadarTrace[NUM_RADAR_TRACES], past the table. That read is
-  // undefined behaviour, and clang 22 and 23 (-O2, -O3) take it as proof that a
-  // free trace is always found: they drop the bound and the test below, and
-  // write the new blip over whatever follows the table. The bound first
-  while (Index < NUM_RADAR_TRACES && ms_RadarTrace[Index].bTrackingBlip)
-    Index++;
-
-  if (Index < NUM_RADAR_TRACES) {
+  if (Index >= 0) {
     ms_RadarTrace[Index].BlipType = BlpType;
     ms_RadarTrace[Index].nColour = BLIP_COLOUR_DESTINATION;
     ms_RadarTrace[Index].bBright = true;
@@ -804,14 +821,10 @@ int32 CRadar::SetShortRangeCoordBlip(eBlipType BlpType, CVector vecPosition,
 int32 CRadar::SetEntityBlip(eBlipType BlpType, Int32 IndexInPool,
                             UInt32 nColour, eBlipDisplay DispFlag,
                             const Char *pScriptName) {
-  UInt32 Index = 0;
+  // #6065: FindFreeTrace, PC's 175 first
+  int32 Index = FindFreeTrace();
 
-  // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
-  // SetCoordBlip's: the bound first
-  while (Index < NUM_RADAR_TRACES && ms_RadarTrace[Index].bTrackingBlip)
-    Index++;
-
-  if (Index < NUM_RADAR_TRACES) {
+  if (Index >= 0) {
     ms_RadarTrace[Index].BlipType = BlpType;
     if (BlpType == BLIPTYPE_CHAR || BlpType == BLIPTYPE_CAR)
       ms_RadarTrace[Index].nColour = BLIP_COLOUR_THREAT;
