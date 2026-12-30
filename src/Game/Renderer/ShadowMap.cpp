@@ -115,12 +115,12 @@ const float FAR_DEPTH_BIAS = 0.08f;     // and the far one's at Very High
 // a 1.7 km box under a low sun are more than MAP_DEPTH away)
 const int32 RING_SIZE = 2048; // texels a side
 const int32 NUM_RINGS = 2;
-const float RING0_HALF = 256.0f;    // ring 0's half width, metres
+const float RING0_HALF = 256.0f; // ring 0's half width, metres
 const float RING_AHEAD[NUM_RINGS] = {0.5f, 0.35f}; // of each one's half width
 const float RING_MIN_RADIUS[NUM_RINGS] = {8.0f, 16.0f}; // the casters' bounds
-const float RING_REACH = 250.0f;    // metres ahead per unit of Draw Distance
+const float RING_REACH = 250.0f;     // metres ahead per unit of Draw Distance
 const float RING1_MIN_HALF = 384.0f; // ring 1's least, or none
-const float RING_DEPTH = 2000.0f;   // each side of a ring's centre
+const float RING_DEPTH = 2000.0f;    // each side of a ring's centre
 // a ring's depth bias and slope bias, in its texels: a LOD's ground and the
 // detailed ground it stands for are a little apart, and at a low sun one
 // shadowed the other in streaks without the larger bias (Red County's hills)
@@ -151,9 +151,9 @@ float aNearMatrix[16];
 float aParams[4];
 float aLight[4];
 float aCascade[4];
-float fBoxDepth;     // the box being drawn's depth each side of its centre
-float fMinRadius;    // and its casters' least bound (0: all, the box's)
-bool bRingLodsOnly;  // and whether they're the big buildings' alone (ring 1)
+float fBoxDepth;    // the box being drawn's depth each side of its centre
+float fMinRadius;   // and its casters' least bound (0: all, the box's)
+bool bRingLodsOnly; // and whether they're the big buildings' alone (ring 1)
 // the far rings (smap7)
 struct ShadowRing {
   RwCamera *pCamera;
@@ -310,8 +310,8 @@ void PlaceBox(const CVector &toLight) {
   vecUp = CrossProduct(vecAt, vecRight);
   vecUp.Normalise();
 
-  vecCentre =
-      PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, MAP_SIZE, MAP_DEPTH, nullptr);
+  vecCentre = PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, MAP_SIZE, MAP_DEPTH,
+                             nullptr);
   if (pNearCamera) {
     const float along = DotProduct(vecCentre, vecAt);
     vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD,
@@ -606,9 +606,9 @@ void RenderInteriorCasters() {
 // a box's caster pass: its camera on the atlas, its square of it (from the
 // atlas's bottom left) cleared and the casters drawn, with its matrix kept;
 // a far ring's (ring, else -1) with only its large casters
-bool RenderMap(RwCamera *camera, const CVector &centre, float half,
-               float depth, int32 x, int32 y, int32 size, int32 ring,
-               float *matrix, const CVector &toLight) {
+bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
+               int32 x, int32 y, int32 size, int32 ring, float *matrix,
+               const CVector &toLight) {
   if (!RwCameraBeginUpdate(camera))
     return false;
   vecBoxCentre = centre;
@@ -682,9 +682,8 @@ void RingReceiverMatrix(const float *ringClip, float *out) {
 float RingHalf(int32 k) {
   if (k == 0)
     return RING0_HALF;
-  const float reach =
-      CMaths::Min(RING_REACH * CRenderer::GetLodDistanceScale(),
-                  CTimeCycle::GetFarClip());
+  const float reach = CMaths::Min(RING_REACH * CRenderer::GetLodDistanceScale(),
+                                  CTimeCycle::GetFarClip());
   const float half = reach / (RING_AHEAD[1] + MAP_COVERED);
   return half >= RING1_MIN_HALF ? half : 0.0f;
 }
@@ -718,8 +717,7 @@ bool RenderRings(const CVector &toLight) {
                                           RING_SIZE, RING_DEPTH, nullptr);
     ring.bValid = false;
     if (!RenderMap(ring.pCamera, centre, half, RING_DEPTH, RING_X,
-                   k * RING_SIZE, RING_SIZE, k, ring.aMatrix,
-                   toLight))
+                   k * RING_SIZE, RING_SIZE, k, ring.aMatrix, toLight))
       return false;
     ring.bValid = true;
     ring.fHalf = half;

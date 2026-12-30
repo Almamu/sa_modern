@@ -83,18 +83,18 @@ static void BuildShadowCasterPixelSource(unsigned int flags) {
 // near cascade's, so the atlas is wider: its width is ShadowParams.z). The
 // box's map (High's) at the left, the far rings' column next to it, the near
 // cascade's last
-static const int SHADOW_MAP_SIZE = 5120;     // MAP_SIZE
+static const int SHADOW_MAP_SIZE = 5120;      // MAP_SIZE
 static const float SHADOW_MAP_WIDTH = 160.0f; // MAP_HALF * 2, metres
-static const int SHADOW_RING_SIZE = 2048;    // RING_SIZE
-static const int SHADOW_RING_X = 5120;       // the rings' column
+static const int SHADOW_RING_SIZE = 2048;     // RING_SIZE
+static const int SHADOW_RING_X = 5120;        // the rings' column
 static const int SHADOW_RING_Y[2] = {0, 2048};
-static const int SHADOW_NEAR_SIZE = 4096;    // NEAR_SIZE
+static const int SHADOW_NEAR_SIZE = 4096; // NEAR_SIZE
 static const int SHADOW_NEAR_X = 7168;
 static const float SHADOW_FAR_TEXEL = SHADOW_MAP_WIDTH / SHADOW_MAP_SIZE;
 static const float SHADOW_NEAR_TEXEL = 32.0f / SHADOW_NEAR_SIZE; // NEAR_HALF
 static const float SHADOW_DEPTH_RANGE = 2000.0f; // MAP_DEPTH * 2
-static const float SHADOW_SOFT_HEIGHT = 6.0f; // a caster's height over the
-                                              // point for the soft edge
+static const float SHADOW_SOFT_HEIGHT = 6.0f;    // a caster's height over the
+                                                 // point for the soft edge
 
 // the depth at a texel of Very High's map (its centre, in the two squares'
 // texels)
@@ -210,10 +210,11 @@ static void BuildShadowRingPixel(int ring) {
   PXL("t -= 0.5;");
   PXL("highp vec2 b = floor(t);");
   PXL("highp vec2 f = t - b;");
-  PXL("highp vec4 q = vec4(step(z, " SHADOW_DEPTH_AT("b + vec2(0.5, 0.5)") "), "
-      "step(z, " SHADOW_DEPTH_AT("b + vec2(1.5, 0.5)") "), step(z, "
-      SHADOW_DEPTH_AT("b + vec2(0.5, 1.5)") "), step(z, "
-      SHADOW_DEPTH_AT("b + vec2(1.5, 1.5)") "));");
+  PXL("highp vec4 q;");
+  static const char *const corner[4] = {"x", "y", "z", "w"};
+  for (int c = 0; c < 4; c++)
+    PXL("q.%s = step(z, " SHADOW_DEPTH_AT("b + vec2(%d.5, %d.5)") ");",
+        corner[c], c & 1, c >> 1);
   PXL("highp vec2 row = mix(q.xz, q.yw, f.x);");
   PXL("sDark += sRest * w * (1.0 - mix(row.x, row.y, f.y));");
   PXL("}");
