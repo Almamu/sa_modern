@@ -50,6 +50,7 @@
 #include "../Renderer/weather.h"
 #include "../Renderer/zonecull.h"
 #include "../RwStuff/MemoryMgr.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../RwStuff/handy.h"
 #include "../Task/TaskTypes.h"
@@ -186,8 +187,8 @@ CVector vecTweakHandleBarPos2(-0.075f, -0.03f, 0.0f);
 // values Android writes as literals too.
 
 RwObject *GetBikeAtomicObjectCB(RwObject *pObject, void *data) {
-  if (RpAtomicGetFlags((RpAtomic *)pObject) & rpATOMICRENDER)
-    *(RpAtomic **)data = (RpAtomic *)pObject;
+  if (RpAtomicGetFlags(reinterpret_cast<RpAtomic *>(pObject)) & rpATOMICRENDER)
+    *static_cast<RpAtomic **>(data) = reinterpret_cast<RpAtomic *>(pObject);
 
   return pObject;
 }
@@ -197,7 +198,7 @@ RwObject *GetBikeAtomicObjectCB(RwObject *pObject, void *data) {
 // it), and the drag divided before it's halved, as CTrain's is
 CBike::CBike(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(nModelIndex));
   int32 nHandlingIndex = pModelInfo->GetHandlingId();
 
   if (pModelInfo->GetVehicleClass() == VEHICLE_TYPE_BIKE) {
@@ -323,8 +324,8 @@ CBike::CBike(int nModelIndex, UInt8 CreatedBy) : CVehicle(CreatedBy) {
 
   if (pColData->m_pLineArray == nullptr) {
     pColData->m_nNoOfLines = NUM_BIKE_WHEEL_LINES;
-    pColData->m_pLineArray = (CColLine *)CMemoryMgr::Malloc(
-        NUM_BIKE_WHEEL_LINES * sizeof(CColLine), 0);
+    pColData->m_pLineArray = static_cast<CColLine *>(
+        CMemoryMgr::Malloc(NUM_BIKE_WHEEL_LINES * sizeof(CColLine), 0));
     pColData->m_pLineArray[1].m_vecStart.z = BIKE_LINE_NOT_SET_UP;
   }
 
@@ -361,7 +362,7 @@ void CBike::SetModelIndex(uint32 index) {
 void CBike::SetupModelNodes() {
   for (int32 i = 0; i < MAX_BIKE_NODES; i++)
     m_aBikeNodes[i] = nullptr;
-  CClumpModelInfo::FillFrameArray((RpClump *)m_pRwObject, m_aBikeNodes);
+  CClumpModelInfo::FillFrameArray(GetRwClump(), m_aBikeNodes);
 }
 
 // Android's, with PC's forms: pFrame is cleared once, at its declaration, the
@@ -370,7 +371,7 @@ void CBike::SetupModelNodes() {
 // road adds fLength last
 void CBike::SetupSuspensionLines() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CColModel &colModel = pModelInfo->GetColModel();
   CCollisionData *pColData = colModel.GetCollisionData();
   int16 i;
@@ -414,7 +415,7 @@ void CBike::SetupSuspensionLines() {
         break;
       }
 
-      pParentFrame = RpClumpGetFrame((RpClump *)m_pRwObject);
+      pParentFrame = RpClumpGetFrame(GetRwClump());
       tempNodeMatrx = *RwFrameGetMatrix(pFrame);
       pFrame = RwFrameGetParent(pFrame);
       while (pFrame) {
@@ -584,9 +585,9 @@ void CBike::VehicleDamage(float fImpulse, uint16 nPieceType,
           if (pEnt) {
             if (pEnt->GetIsTypeVehicle()) {
               if (!(FindPlayerVehicle() == this &&
-                    ((CVehicle *)pEnt)->GetVehicleCreatedBy() ==
+                    AsVehicle(pEnt)->GetVehicleCreatedBy() ==
                         MISSION_VEHICLE)) {
-                if (((CVehicle *)pEnt)->pDriver) {
+                if (AsVehicle(pEnt)->pDriver) {
                   // Fix from SilentPatch (MIT, by Silent): the generic crash
                   // lines when the rider has none for a bike (CJ has no
                   // CRASH_BIKE lines, so he never commented on a bike crash)
@@ -778,8 +779,8 @@ void CBike::SetRemoveAnimFlags(CPed *pPed) {
   CAnimBlendAssociation *pAnim;
 
   if (pPed->GetIsTypePed()) {
-    pAnim = RpAnimBlendClumpGetFirstAssociation((RpClump *)pPed->m_pRwObject,
-                                                ABA_FLAG_USER5);
+    pAnim =
+        RpAnimBlendClumpGetFirstAssociation(pPed->GetRwClump(), ABA_FLAG_USER5);
     while (pAnim) {
       pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
       pAnim = RpAnimBlendGetNextAssociation(pAnim, ABA_FLAG_USER5);
@@ -842,7 +843,7 @@ void CBike::ProcessBuoyancy() {
 
         if (pDriver->IsPlayer() || !m_nBikeFlags.bWaterTight) {
           if (pDriver->IsPlayer())
-            ((CPlayerPed *)pDriver)->HandlePlayerBreath(true, 1.0f);
+            AsPlayerPed(pDriver)->HandlePlayerBreath(true, 1.0f);
 
           if (m_aWheelRatios[0] < BILLS_EXTENSION_LIMIT ||
               m_aWheelRatios[1] < BILLS_EXTENSION_LIMIT ||
@@ -881,7 +882,7 @@ void CBike::ProcessBuoyancy() {
           pPassengers[i]->m_nPhysicalFlags.bForceFullWaterCheck = true;
 
           if (pPassengers[i]->IsPlayer())
-            ((CPlayerPed *)pPassengers[i])->HandlePlayerBreath(true, 1.0f);
+            AsPlayerPed(pPassengers[i])->HandlePlayerBreath(true, 1.0f);
 
           if (pPassengers[i]->IsPlayer() || !m_nBikeFlags.bWaterTight) {
             if (m_aWheelRatios[0] < BILLS_EXTENSION_LIMIT ||
@@ -937,7 +938,7 @@ void CBike::ProcessControl() {
   CCollisionData *pColData = pColModel->GetCollisionData();
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   uint32 nBikePCFlags = 0;
   int32 i;
   const float fMinGroundNormalZ =
@@ -1184,7 +1185,7 @@ void CBike::ProcessControl() {
     float fDragCoefficient = m_fAirResistance;
     if (GetStatus() == STATUS_PLAYER && pDriver) {
       CAnimBlendAssociation *pAnimFwd = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pDriver->m_pRwObject, ANIM_BIKE_LEANF);
+          pDriver->GetRwClump(), ANIM_BIKE_LEANF);
       if (pAnimFwd && pAnimFwd->GetBlendAmount() > 0.5f &&
           pAnimFwd->GetCurrentTime() > BIKE_TUCK_TIME_START &&
           pAnimFwd->GetCurrentTime() < BIKE_TUCK_TIME_END) {
@@ -1214,11 +1215,11 @@ void CBike::ProcessControl() {
 
     if (!bPreviouslyInWater && m_nPhysicalFlags.bIsInWater) {
       if (pDriver && pDriver->IsPlayer())
-        ((CPlayerPed *)pDriver)->ResetPlayerBreath();
+        AsPlayerPed(pDriver)->ResetPlayerBreath();
       else {
         for (int32 i = 0; i < m_nMaxPassengers; i++) {
           if (pPassengers[i] && pPassengers[i]->IsPlayer())
-            ((CPlayerPed *)pPassengers[i])->ResetPlayerBreath();
+            AsPlayerPed(pPassengers[i])->ResetPlayerBreath();
         }
       }
     }
@@ -1742,8 +1743,8 @@ void CBike::ProcessControl() {
     CAnimBlendAssociation *pAnimStop;
     float fStopLean = 0.0f;
     if (pDriver) {
-      pAnimStop = RpAnimBlendClumpGetAssociation(
-          (RpClump *)pDriver->m_pRwObject, ANIM_BIKE_READY);
+      pAnimStop = RpAnimBlendClumpGetAssociation(pDriver->GetRwClump(),
+                                                 ANIM_BIKE_READY);
       if (pAnimStop)
         fStopLean = pAnimStop->GetBlendAmount() * 0.17453294f;
     }
@@ -1833,7 +1834,7 @@ void CBike::ProcessControl() {
       RwMatrix *pParentMat = GetRwMatrix();
       if (!m_fxSysEngFire && pParentMat) {
         CVehicleModelInfo *pModelInfo =
-            (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+            AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
         CVector engineOffset =
             pModelInfo->GetPosnOnVehicle(VEHICLE_ENGINE_POSN);
         m_fxSysEngFire = g_fxMan.CreateFxSystem("fire_bike", &engineOffset,
@@ -2042,7 +2043,7 @@ void CBike::ProcessControl() {
 // the sum of the pedal and the speed scale
 bool CBike::ProcessAI(uint32 &nProcContFlags) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
 
   AutoPilot.SlowingDownForCar = false;
   AutoPilot.SlowingDownForPed = false;
@@ -2445,7 +2446,7 @@ void CBike::PreRender() {
   CMatrix matrix;
   CVector posn;
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
 
   CVector vecWheelSpeed;
   CVector vecWheelOffset;
@@ -2588,7 +2589,7 @@ void CBike::PreRender() {
 void CBike::Render() {
   Int32 alphaTestRef = 0;
   RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTIONREF, &alphaTestRef);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)1);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 1);
 
   CCarCtrl::KeepSeenEntity(
       DontUseSmallerRemovalRange,
@@ -2601,8 +2602,7 @@ void CBike::Render() {
     DoHeadLightBeam(0, m_LeanMatrix, true);
   }
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(intptr_t)alphaTestRef);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaTestRef);
 }
 
 int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
@@ -2636,7 +2636,7 @@ int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
       if (pedCol.GetCollisionData()->m_nNoOfLines == 0) {
         CMatrix pedMatrix(GetMatrix());
         CVector vecSeatPos =
-            ((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+            AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
                 ->GetFrontSeatPosn();
         vecSeatPos = Multiply3x3(GetMatrix(), vecSeatPos);
         pedMatrix.GetTranslate() += vecSeatPos;
@@ -2675,14 +2675,14 @@ int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
           // Vehicle first: the `||` is at column 38 (the inlined
           // GetIsTypeVehicle is line 4526's)
           if (pEntity->GetIsTypeVehicle() || pEntity->GetIsTypeObject()) {
-            m_aGroundPhysicalPtrs[i] = (CPhysical *)pEntity;
-            REGREF(pEntity, (CEntity **)&m_aGroundPhysicalPtrs[i]);
+            m_aGroundPhysicalPtrs[i] = AsPhysical(pEntity);
+            REGREF(pEntity, &m_aGroundPhysicalPtrs[i]);
             m_aGroundOffsets[i] =
                 m_aWheelColPoints[i].GetPosition() - pEntity->GetPosition();
 
             if (pEntity->GetIsTypeVehicle())
               m_storedCollisionLighting[i] =
-                  ((CVehicle *)pEntity)->m_storedCollisionLighting[i];
+                  AsVehicle(pEntity)->m_storedCollisionLighting[i];
           }
 
           m_LastMaterialToHaveBeenStandingOn =
@@ -2700,12 +2700,12 @@ int32 CBike::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
     if (nNoOfCollisions > 0 || nNoOfWheelCollisions > 0) {
       AddCollisionRecord(pEntity);
       if (!pEntity->GetIsTypeBuilding())
-        ((CPhysical *)pEntity)->AddCollisionRecord(this);
+        AsPhysical(pEntity)->AddCollisionRecord(this);
 
       if (nNoOfCollisions > 0 &&
           (pEntity->GetIsTypeBuilding() ||
            (pEntity->GetIsTypeObject() &&
-            ((CPhysical *)pEntity)->m_nPhysicalFlags.bInfiniteMass)))
+            AsPhysical(pEntity)->m_nPhysicalFlags.bInfiniteMass)))
         SetHasHitWall(true);
     }
 
@@ -2876,7 +2876,7 @@ void CBike::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   m_nPhysicalFlags.bRenderScorched = true;
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   m_nHealth = 0.0f;
   DelayedExplosion = 0;
@@ -2912,7 +2912,7 @@ bool CBike::SetUpWheelColModel(CColModel *pColModel) {
   CCollisionData *pColData = pColModel->GetCollisionData();
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CColModel &colModel = GetColModel();
 
   pColModel->GetBoundSphere() = colModel.GetBoundSphere();
@@ -3032,7 +3032,7 @@ void CBike::DoBurstAndSoftGroundRatios() {
   bool aWheelOk[NUM_BIKE_WHEEL_LINES] = {true, true, true, true};
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   float fForwardSpeed =
       CMaths::Abs(DotProduct(m_vecMoveSpeed, GetMatrix().GetForward()));
 
@@ -3370,10 +3370,10 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
   CAutomobile *pCar = nullptr;
   int16 nNumWheelsOnGround = 0;
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-    pBike = (CBike *)pVehicle;
+    pBike = AsBike(pVehicle);
     nNumWheelsOnGround = pBike->nNoOfContactWheels;
   } else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
-    pCar = (CAutomobile *)pVehicle;
+    pCar = AsAutomobile(pVehicle);
     nNumWheelsOnGround = pCar->nNoOfContactWheels;
   }
 
@@ -3388,27 +3388,27 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
   CAnimBlendAssociation *pAnimWalkBack;
   CAnimBlendAssociation *pAnimDriveBy;
 
-  pAnimLeft = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                             ANIM_BIKE_LEFT);
-  pAnimRight = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                              ANIM_BIKE_RIGHT);
-  pAnimStop = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                             ANIM_BIKE_READY);
+  pAnimLeft =
+      RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_LEFT);
+  pAnimRight =
+      RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_RIGHT);
+  pAnimStop =
+      RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_READY);
   if (bIsPlayer) {
-    pAnimFwd = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                              ANIM_BIKE_LEANF);
-    pAnimBack = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                               ANIM_BIKE_LEANB);
+    pAnimFwd =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_LEANF);
+    pAnimBack =
+        RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_LEANB);
   }
-  pAnimWalkBack = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                                 ANIM_BIKE_WALKBACK);
-  pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
-                                                ANIM_BIKE_DRIVEBY_LHS);
+  pAnimWalkBack =
+      RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_WALKBACK);
+  pAnimDriveBy =
+      RpAnimBlendClumpGetAssociation(pPed->GetRwClump(), ANIM_BIKE_DRIVEBY_LHS);
   if (!pAnimDriveBy)
-    pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
+    pAnimDriveBy = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(),
                                                   ANIM_BIKE_DRIVEBY_RHS);
   if (!pAnimDriveBy)
-    pAnimDriveBy = RpAnimBlendClumpGetAssociation((RpClump *)pPed->m_pRwObject,
+    pAnimDriveBy = RpAnimBlendClumpGetAssociation(pPed->GetRwClump(),
                                                   ANIM_BIKE_DRIVEBY_FORWARD);
 
   fForwardSpeed =
@@ -3416,7 +3416,7 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
 
   if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX &&
       (pAnimWalkBack || pAnimDriveBy))
-    ((CBmx *)pVehicle)->m_nFixRightHand = 0;
+    AsBmx(pVehicle)->m_nFixRightHand = 0;
 
   float fMaxSpinSpeed =
       PED_BIKE_SPINFALL_SPEED * (1.0f + pPed->GetBikeRidingSkill());
@@ -3437,9 +3437,8 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
   if (!pAnimDriveBy && CMaths::Abs(fForwardSpeed) < PED_BIKE_FOOTDOWN_SPEED) {
     if (pAnimStop == nullptr || (pAnimStop->GetBlendAmount() < 1.0f &&
                                  pAnimStop->GetBlendDelta() <= 0.0f))
-      pAnimStop = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                               pRideData->m_animGroup,
-                                               ANIM_BIKE_READY, 2.0f);
+      pAnimStop = CAnimManager::BlendAnimation(
+          pPed->GetRwClump(), pRideData->m_animGroup, ANIM_BIKE_READY, 2.0f);
   } else if (fForwardSpeed < 0.0f) {
     float fMaxReverseSpeedMult = (pPed->GetBikeRidingSkill() + 1.0f) * 3.5f;
     if (pVehicle->GetVehicleType() == VEHICLE_TYPE_QUADBIKE)
@@ -3467,9 +3466,9 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
                                          .m_fMaxReverseVelocity) {
       if (pAnimWalkBack == nullptr || (pAnimWalkBack->GetBlendAmount() < 1.0f &&
                                        pAnimWalkBack->GetBlendDelta() <= 0.0f))
-        pAnimWalkBack = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, pRideData->m_animGroup,
-            ANIM_BIKE_WALKBACK, 4.0f);
+        pAnimWalkBack = CAnimManager::BlendAnimation(pPed->GetRwClump(),
+                                                     pRideData->m_animGroup,
+                                                     ANIM_BIKE_WALKBACK, 4.0f);
     } else {
       if (bIsPlayer &&
           fForwardSpeed <
@@ -3624,13 +3623,11 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
 
   if (bIsPlayer) {
     if (!pAnimFwd)
-      pAnimFwd =
-          CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject,
-                                     pRideData->m_animGroup, ANIM_BIKE_LEANF);
+      pAnimFwd = CAnimManager::AddAnimation(
+          pPed->GetRwClump(), pRideData->m_animGroup, ANIM_BIKE_LEANF);
     if (!pAnimBack)
-      pAnimBack =
-          CAnimManager::AddAnimation((RpClump *)pPed->m_pRwObject,
-                                     pRideData->m_animGroup, ANIM_BIKE_LEANB);
+      pAnimBack = CAnimManager::AddAnimation(
+          pPed->GetRwClump(), pRideData->m_animGroup, ANIM_BIKE_LEANB);
 
     if (pRideData->m_fAnimLeanFwd >= 0.0f) {
       pAnimFwd->SetBlendAmount(fLeanFwdBlend);
@@ -3649,10 +3646,10 @@ void CBike::ProcessRiderAnims(CPed *pPed, CVehicle *pVehicle,
 
   if (!pAnimLeft)
     pAnimLeft = CAnimManager::AddAnimation(
-        (RpClump *)pPed->m_pRwObject, pRideData->m_animGroup, ANIM_BIKE_LEFT);
+        pPed->GetRwClump(), pRideData->m_animGroup, ANIM_BIKE_LEFT);
   if (!pAnimRight)
     pAnimRight = CAnimManager::AddAnimation(
-        (RpClump *)pPed->m_pRwObject, pRideData->m_animGroup, ANIM_BIKE_RIGHT);
+        pPed->GetRwClump(), pRideData->m_animGroup, ANIM_BIKE_RIGHT);
 
   if (pRideData->m_fAnimLeanLeft >= 0.0f) {
     pAnimRight->SetBlendAmount(fLeanLeftBlend);
@@ -3708,12 +3705,12 @@ void CBike::FixHandsToBars(CPed *pPed) {
   }
 
   RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)pPed->m_pRwObject);
+      GetAnimHierarchyFromSkinClump(pPed->GetRwClump());
   RwMatrix *pMatrix;
   int32 nBone;
 
   CVector vecBarPos =
-      ((CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex()))
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()))
           ->GetPosnOnVehicle(VEHICLE_PEDARM_POSN);
   if (vecBarPos.x == 0.0f && vecBarPos.y == 0.0f && vecBarPos.z == 0.0f) {
     if (GetModelIndex() == MODEL_MTBIKE)
@@ -3742,28 +3739,31 @@ void CBike::FixHandsToBars(CPed *pPed) {
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_HAND);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
     vecDelta = vecTempPos - CVector(pMatrix->pos);
-    *(CVector *)&pMatrix->pos = CVector(pMatrix->pos) + vecDelta;
+    *static_cast<CVector *>(&pMatrix->pos) = CVector(pMatrix->pos) + vecDelta;
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FINGERS);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) = vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FINGER01);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) = vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_FOREARM);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = 0.667f * vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) =
+        0.667f * vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_UPPERARM);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) =
+        0.333f * vecDelta + CVector(pMatrix->pos);
 
     if (pPed->IsPlayer()) {
       nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_R_BREAST);
       pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-      *(CVector *)&pMatrix->pos = 0.333f * vecDelta + CVector(pMatrix->pos);
+      *static_cast<CVector *>(&pMatrix->pos) =
+          0.333f * vecDelta + CVector(pMatrix->pos);
     }
   }
 
@@ -3774,28 +3774,31 @@ void CBike::FixHandsToBars(CPed *pPed) {
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_HAND);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
     vecDelta = vecTempPos - CVector(pMatrix->pos);
-    *(CVector *)&pMatrix->pos = CVector(pMatrix->pos) + vecDelta;
+    *static_cast<CVector *>(&pMatrix->pos) = CVector(pMatrix->pos) + vecDelta;
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FINGERS);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) = vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FINGER01);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) = vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_FOREARM);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = 0.75f * vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) =
+        0.75f * vecDelta + CVector(pMatrix->pos);
 
     nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_UPPERARM);
     pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-    *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(pMatrix->pos);
+    *static_cast<CVector *>(&pMatrix->pos) =
+        0.4f * vecDelta + CVector(pMatrix->pos);
 
     if (pPed->IsPlayer()) {
       nBone = RpHAnimIDGetIndex(pHierarchy, BONETAG_L_BREAST);
       pMatrix = &RpHAnimHierarchyGetMatrixArray(pHierarchy)[nBone];
-      *(CVector *)&pMatrix->pos = 0.4f * vecDelta + CVector(pMatrix->pos);
+      *static_cast<CVector *>(&pMatrix->pos) =
+          0.4f * vecDelta + CVector(pMatrix->pos);
     }
   }
 

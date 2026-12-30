@@ -49,6 +49,7 @@
 #include "WaterLevel.h"
 #include <new>
 
+#include "../RwStuff/RenderState.h"
 #include "../Weapons/Weapon.h"
 
 // the plain ones the other way round from the original's .bss (c1c960-c1c974):
@@ -187,13 +188,13 @@ void CHeli::ProcessControl() {
            FindPlayerVehicle()->GetVehicleType() == VEHICLE_TYPE_PLANE))) {
       bDoSearchLight = true;
       bFireSearchLightGun = true;
-      pSearchLightTarget = (CPhysical *)FindPlayerEntity();
+      pSearchLightTarget = static_cast<CPhysical *>(FindPlayerEntity());
     } else if (AutoPilot.Mission == CAutoPilot::MISSION_HELI_FOLLOW_ENTITY &&
                AutoPilot.pTargetEntity &&
                m_nHeliFlags.bUseSearchLightOnTarget) {
       bDoSearchLight = true;
       bFireSearchLightGun = false;
-      pSearchLightTarget = (CPhysical *)AutoPilot.pTargetEntity;
+      pSearchLightTarget = static_cast<CPhysical *>(AutoPilot.pTargetEntity);
     } else if (GetStatus() == STATUS_PLAYER &&
                GetModelIndex() == MODEL_POLMAV && m_bSearchLightOn) {
       bDoSearchLight = true;
@@ -673,7 +674,7 @@ void CHeli::PreRender() {
   CVehicle::PreRender();
 
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(GetModelIndex());
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(GetModelIndex()));
   CMatrix matrix;
   CVector posn;
 
@@ -784,7 +785,7 @@ void CHeli::PreRender() {
 
 void CHeli::Render() {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nModelIndex);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex));
   CCarCtrl::KeepSeenEntity(
       DontUseSmallerRemovalRange,
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
@@ -963,10 +964,10 @@ void CHeli::UpdateHelis() {
 
       if (pHelis[0] == nullptr) {
         pHelis[0] = pNewHeli;
-        REGREF(pHelis[0], (CEntity **)&pHelis[0]);
+        REGREF(pHelis[0], &pHelis[0]);
       } else if (pHelis[1] == nullptr) {
         pHelis[1] = pNewHeli;
-        REGREF(pHelis[1], (CEntity **)&pHelis[1]);
+        REGREF(pHelis[1], &pHelis[1]);
       }
     }
   }
@@ -1355,32 +1356,32 @@ bool CHeli::TestSniperCollision(CVector *pStartCoors, CVector *pEndCoors) {
 }
 
 void CHeli::Pre_SearchLightCone() {
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATEREQUAL);
+  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
 }
 
 void CHeli::Post_SearchLightCone() {
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)2);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, 2);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATER);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)2);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATER);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 2);
 }
 
 void CHeli::SpecialHeliPreRender() {}
@@ -1452,7 +1453,7 @@ bool CHeli::SendDownSwat() {
         m_nSwatOnBoard--;
         m_SwatRopeActive[m_nSwatOnBoard] = HELI_SWAT_ROPE_TIME;
 
-        CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject, ANIM_STD_PED,
+        CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_STD_PED,
                                      ANIM_STD_ABSEIL, 4.0f);
 
         return true;
@@ -1516,7 +1517,7 @@ void CHeli::BlowUpCar(CEntity *pCulprit, Bool8 bInACutscene) {
   m_nTimeOfDeath = CTimer::GetTimeInMilliseconds();
 
   CVisibilityPlugins::SetClumpForAllAtomicsFlag(
-      (RpClump *)m_pRwObject, VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
+      GetRwClump(), VEHICLE_ATOMIC_PIPE_NO_EXTRA_PASSES);
 
   Damage.FuckCarCompletely(false);
 
