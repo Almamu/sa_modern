@@ -423,7 +423,7 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
           status = LOADING_NOTHING;
         } else {
           switch (status) {
-          case LOADING_INSTANCES:
+          case LOADING_INSTANCES: {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
             pEntity->SetIplIndex(index);
 
@@ -451,6 +451,7 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
 
             pIplDef->bb += pEntity->GetBoundRect();
             break;
+          }
           default:
             break;
           }
