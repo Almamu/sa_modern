@@ -64,11 +64,12 @@ bool8 ProcSurfaceInfo_c::Init(char *surfaceName, char *objName, float spacing,
 }
 
 void ProcSurfaceInfo_c::Exit() {
-  EntityItem_c *pEntityItem = (EntityItem_c *)m_entityList.GetHead();
+  EntityItem_c *pEntityItem =
+      static_cast<EntityItem_c *>(m_entityList.GetHead());
 
   while (pEntityItem) {
     EntityItem_c *pNextEntityItem =
-        (EntityItem_c *)m_entityList.GetNext(pEntityItem);
+        static_cast<EntityItem_c *>(m_entityList.GetNext(pEntityItem));
 
     m_entityList.RemoveItem(pEntityItem);
     g_procObjMan.ReturnEntityToPool(pEntityItem);
@@ -114,8 +115,9 @@ EntityItem_c *ProcSurfaceInfo_c::AddObject(CVector pos, CVector normal,
         return nullptr;
       }
 
-      ((CObject *)pEntityItem->pData)->ObjectCreatedBy = GAME_OBJECT;
-      ((CObject *)pEntityItem->pData)->SetMoveSpeed(0.0f, 0.0f, 0.0f);
+      static_cast<CObject *>(pEntityItem->pData)->ObjectCreatedBy = GAME_OBJECT;
+      static_cast<CObject *>(pEntityItem->pData)
+          ->SetMoveSpeed(0.0f, 0.0f, 0.0f);
       CPools::GetObjectPool().SetCanDealWithNoMemory(false);
 
       CObject::nNoTempObjects++;
@@ -368,13 +370,12 @@ bool8 ProcObjectMan_c::ProcessTriangleAdded(CPlantLocTri *pLocTri) {
 void ProcObjectMan_c::ProcessTriangleRemoved(CPlantLocTri *pLocTri) {
   for (int32 i = 0; i < m_numProcSurfaceInfos; i++) {
     if (m_procSurfaceInfos[i].m_surfaceId == pLocTri->m_nSurfaceType) {
-      EntityItem_c *pEntityItem =
-          (EntityItem_c *)m_procSurfaceInfos[i].m_entityList.GetHead();
+      EntityItem_c *pEntityItem = static_cast<EntityItem_c *>(
+          m_procSurfaceInfos[i].m_entityList.GetHead());
 
       while (pEntityItem) {
-        EntityItem_c *pNextEntityItem =
-            (EntityItem_c *)m_procSurfaceInfos[i].m_entityList.GetNext(
-                pEntityItem);
+        EntityItem_c *pNextEntityItem = static_cast<EntityItem_c *>(
+            m_procSurfaceInfos[i].m_entityList.GetNext(pEntityItem));
 
         if (pEntityItem->pLocTri == pLocTri) {
           if (pEntityItem->pData->GetIsTypeObject())
@@ -401,7 +402,7 @@ void ProcObjectMan_c::ProcessTriangleRemoved(CPlantLocTri *pLocTri) {
 }
 
 EntityItem_c *ProcObjectMan_c::GetEntityFromPool() {
-  return (EntityItem_c *)m_entityPool.RemoveHead();
+  return static_cast<EntityItem_c *>(m_entityPool.RemoveHead());
 }
 
 void ProcObjectMan_c::ReturnEntityToPool(EntityItem_c *objItem) {
