@@ -93,7 +93,7 @@ static float AE_MAX_PED_SPEED = 0.7f;
 #define AE_PED_SOUND_STEP(step) ((step) * 0.5f * CTimer::GetTimeStep())
 
 void CAEPedAudioEntity::Initialise(CEntity *pPed) {
-  m_pParentPed = (CPed *)pPed;
+  m_pParentPed = static_cast<CPed *>(pPed);
   m_nLastSwimSplashSoundID = 0;
   m_nLastSwimWakeTriggerTimeMs = 0;
   m_bJetPackOn = false;
@@ -278,7 +278,7 @@ void CAEPedAudioEntity::HandleFootstepEvent(tAudioEvent AudioEvent,
   // slot (or the swimming bank, started halfway in); while that bank loads,
   // cancelling whatever the slot still plays, the generic concrete steps stand
   // in. Other peds always use the generic ones, 3 dB quieter.
-  if (FindPlayerPed() == (CPlayerPed *)m_pParentPed) {
+  if (FindPlayerPed() == static_cast<CPlayerPed *>(m_pParentPed)) {
     if (g_surfaceInfos.IsAudioWater(ForcedSurfaceType) ||
         g_surfaceInfos.IsAudioWater(
             m_pParentPed->m_LastMaterialToHaveBeenStandingOn)) {
@@ -1436,14 +1436,14 @@ void CAEPedAudioEntity::Service() {
       fShirtFlapMaxVol = AE_SHIRT_FLAP_PARACHUTE_MAX_VOL;
 
       CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)m_pParentPed->m_pRwObject, "FALL_SkyDive_accel");
+          m_pParentPed->GetRwClump(), "FALL_SkyDive_accel");
       if (pAnim) {
         fSkydiveRatio = pAnim->GetBlendAmount();
         fSkydiveRatio = ClampToUnit(fSkydiveRatio);
       }
 
-      pAnim = RpAnimBlendClumpGetAssociation(
-          (RpClump *)m_pParentPed->m_pRwObject, "Para_decel");
+      pAnim = RpAnimBlendClumpGetAssociation(m_pParentPed->GetRwClump(),
+                                             "Para_decel");
       if (pAnim) {
         fParaDecelRatio = pAnim->GetBlendAmount();
         fParaDecelRatio = ClampToUnit(fParaDecelRatio);

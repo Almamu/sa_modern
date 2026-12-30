@@ -124,7 +124,8 @@ void CAEWeaponAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
       break;
     case AE_WEAPON_SOUND_CAT_MINIGUN_SPIN:
       if ((UInt32)CurrentTimeMs - m_nLastMiniGunFireTimeMs > 300)
-        PlayMiniGunStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+        PlayMiniGunStopSound(
+            static_cast<CPhysical *>(pSound->GetpPhysicalEntity()));
       if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_SPINNING &&
           m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_FIRING) {
         pSound->StopSoundAndForget();
@@ -133,7 +134,8 @@ void CAEWeaponAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
       break;
     case AE_WEAPON_SOUND_CAT_MINIGUN_FIRE:
       if ((UInt32)CurrentTimeMs - m_nLastMiniGunFireTimeMs > 300)
-        PlayMiniGunStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+        PlayMiniGunStopSound(
+            static_cast<CPhysical *>(pSound->GetpPhysicalEntity()));
       if (m_nMiniGunState != AE_WEAPON_MINIGUN_STATE_FIRING) {
         pSound->StopSoundAndForget();
         m_bMiniGunFireActive = false;
@@ -174,7 +176,8 @@ void CAEWeaponAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
               MIN(fOldRelativeFrequency + AE_WEAPON_SOUND_STEP(0.03f), 1.0f));
         }
         if ((UInt32)CurrentTimeMs - m_nLastChainsawEventTimeMs > 300)
-          PlayChainsawStopSound((CPhysical *)pSound->GetpPhysicalEntity());
+          PlayChainsawStopSound(
+              static_cast<CPhysical *>(pSound->GetpPhysicalEntity()));
       } else
         pSound->StopSoundAndForget();
       break;
@@ -955,8 +958,7 @@ void CAEWeaponAudioEntity::PlayMiniGunStopSound(CPhysical *pParentPhysical) {
     fEventVolume = m_pAudioEventVolumes[AUDIO_EVENT_WEAPON_FIRE_MINIGUN_STOP];
 
     if (pParentPhysical->GetIsTypeVehicle()) {
-      if (((CVehicle *)pParentPhysical)->GetVehicleType() ==
-          VEHICLE_TYPE_PLANE) {
+      if (AsVehicle(pParentPhysical)->GetVehicleType() == VEHICLE_TYPE_PLANE) {
         fRolloffFactor = 1.8f;
         fFrequencyScalingFactor = 0.7937f;
       }

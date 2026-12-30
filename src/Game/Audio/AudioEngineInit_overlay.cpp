@@ -474,9 +474,9 @@ Bool8 CAudioEngine::Initialise() {
   if (!hFile)
     return false;
 
-  BytesRead =
-      CFileMgr::Read(hFile, (char *)CAEAudioEntity::m_pAudioEventVolumes,
-                     AUDIO_EVENT_VOLUMES_SIZE);
+  BytesRead = CFileMgr::Read(
+      hFile, reinterpret_cast<char *>(CAEAudioEntity::m_pAudioEventVolumes),
+      AUDIO_EVENT_VOLUMES_SIZE);
   if (BytesRead != AUDIO_EVENT_VOLUMES_SIZE) {
     CFileMgr::CloseFile(hFile);
     return false;

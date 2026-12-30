@@ -10,6 +10,7 @@
 #include "PC/SoundBanks.h"
 // the original's file works out Camera.h and handlingMgr.h's constants at
 // startup (84c2b0-84c350, #383)
+#include "../Vehicles/Vehicle.h"
 #include "../Vehicles/handlingMgr.h"
 
 int gScriptBanksLookup[30] = {
@@ -121,7 +122,7 @@ CVehicle *CAEAudioUtility::FindVehicleOfPlayer() {
 
   if (!pVehicle && pPlayerPed && pPlayerPed->m_pAttachToEntity) {
     if (pPlayerPed->m_pAttachToEntity->GetIsTypeVehicle())
-      pVehicle = (CVehicle *)pPlayerPed->m_pAttachToEntity;
+      pVehicle = AsVehicle(pPlayerPed->m_pAttachToEntity);
   }
 
   return pVehicle;

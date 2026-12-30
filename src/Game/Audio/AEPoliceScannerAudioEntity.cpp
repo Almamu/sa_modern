@@ -717,7 +717,8 @@ void CAEPoliceScannerAudioEntity::AddAudioEvent(tAudioEvent AudioEvent,
     return;
 
   for (i = 0; i < AE_PS_NUM_CRIME_AREAS; i++) {
-    if (pZone->TextLabel == *(UInt64 *)gszCrimeAreaNameLookup[i] &&
+    if (pZone->TextLabel ==
+            *reinterpret_cast<UInt64 *>(gszCrimeAreaNameLookup[i]) &&
         gnCrimeAreaSoundLookup[i] >= 0) {
       if (gbCrimeAreaWithDirectionsLookup[i]) {
         fEastWestSize = pZone->x2 - pZone->x1;

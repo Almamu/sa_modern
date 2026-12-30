@@ -1,6 +1,7 @@
 #include "AESoundManager.h"
 #include "../Core/Camera.h"
 #include "../Core/Entity.h"
+#include "../Core/Physical.h"
 #include "../Core/Timer.h"
 #include "AEAudioEntity.h"
 #include "AEAudioEnvironment.h"
@@ -940,8 +941,7 @@ Int16 CAESoundManager::AreSoundsOfThisEventPlayingForThisEntityAndPhysical(
     if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse()) {
       if (m_VirtuallyPlayingSoundList[i].GetAudioEvent() == nAudioEvent &&
           m_VirtuallyPlayingSoundList[i].GetpAudioEntity() == pAudioEntity &&
-          m_VirtuallyPlayingSoundList[i].GetpPhysicalEntity() ==
-              (CEntity *)pPhysical) {
+          m_VirtuallyPlayingSoundList[i].GetpPhysicalEntity() == pPhysical) {
         if (m_VirtuallyPlayingSoundList[i].GetPhysicallyPlaying())
           return AE_SOUND_PHYSICALLY_PLAYING;
         VirtuallyPlaying = TRUE;
@@ -977,8 +977,7 @@ void CAESoundManager::CancelSoundsOfThisEventPlayingForThisEntityAndPhysical(
     if (m_VirtuallyPlayingSoundList[i].GetCurrentlyInUse()) {
       if (m_VirtuallyPlayingSoundList[i].GetAudioEvent() == nAudioEvent &&
           m_VirtuallyPlayingSoundList[i].GetpAudioEntity() == pAudioEntity &&
-          m_VirtuallyPlayingSoundList[i].GetpPhysicalEntity() ==
-              (CEntity *)pPhysical) {
+          m_VirtuallyPlayingSoundList[i].GetpPhysicalEntity() == pPhysical) {
         m_VirtuallyPlayingSoundList[i].StopSoundAndForget();
       }
     }

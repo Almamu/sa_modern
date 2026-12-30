@@ -44,6 +44,10 @@
 // ModelToVoice's tables, from the original's data
 #include "AEPedSpeechAudioEntityData.inl"
 
+CPed *CAEPedSpeechAudioEntity::GetPed() const {
+  return static_cast<CPed *>(m_pGameEntity);
+}
+
 // AddSayEvent's fallback for CJ's weather replies (SilentPatch's):
 // GetSoundAndBankIDs takes the CD mood while it's set
 static bool s_bForceCJMoodCD = false;
@@ -192,8 +196,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(
       return -1;
   }
 
-  if (!((CPed *)m_pGameEntity)->IsAlive() &&
-      !IsGlobalContextPain(GlobalSpeechContext))
+  if (!GetPed()->IsAlive() && !IsGlobalContextPain(GlobalSpeechContext))
     return -1;
 
   if (IsGlobalContextImportantForStreaming(GlobalSpeechContext) ||
@@ -262,10 +265,8 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(
   m_bFrontEnd = bFrontEnd;
   m_bForceAudible = bForceAudible;
 
-  if (((CPed *)m_pGameEntity)->m_pMyVehicle &&
-      ((CPed *)m_pGameEntity)->m_nPedFlags.bInVehicle) {
-    if (((CPed *)m_pGameEntity)->m_pMyVehicle ==
-        CAEAudioUtility::FindVehicleOfPlayer()) {
+  if (GetPed()->m_pMyVehicle && GetPed()->m_nPedFlags.bInVehicle) {
+    if (GetPed()->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer()) {
       if (GlobalSpeechContext != CONTEXT_GLOBAL_STOMACH_RUMBLE)
         m_bFrontEnd = true;
     }
@@ -322,19 +323,16 @@ void CAEPedSpeechAudioEntity::UpdateParameters(CAESound *pSound,
     m_PedSpeechSlotID = -1;
     m_bForceAudible = false;
 
-    if (((CPed *)m_pGameEntity)->GetPedIntelligence() &&
-        ((CPed *)m_pGameEntity)
-            ->GetPedIntelligence()
-            ->GetTaskSecondaryFacialComplex())
-      ((CTaskComplexFacial *)((CPed *)m_pGameEntity)
-           ->GetPedIntelligence()
-           ->GetTaskSecondaryFacialComplex())
+    if (GetPed()->GetPedIntelligence() &&
+        GetPed()->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
+      AsTask<CTaskComplexFacial>(
+          GetPed()->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
           ->StopAll();
   } else {
     s_PedSpeechSlots[m_PedSpeechSlotID].SetInUse(SPEECH_SLOT_PLAYING);
 
-    if (((CPed *)m_pGameEntity)->m_nPedFlags.bRemoveHead &&
-        ((CPed *)m_pGameEntity)->m_nLimbRemoveIndex == PED_HEAD) {
+    if (GetPed()->m_nPedFlags.bRemoveHead &&
+        GetPed()->m_nLimbRemoveIndex == PED_HEAD) {
       pSound->StopSound();
     } else if (!m_bFrontEnd && m_pGameEntity) {
       pSound->SetPosition(m_pGameEntity->GetPosition());
@@ -879,13 +877,10 @@ void CAEPedSpeechAudioEntity::StopCurrentSpeech() {
   if (!m_bPlayingSpeech)
     return;
 
-  if (((CPed *)m_pGameEntity)->GetPedIntelligence() &&
-      ((CPed *)m_pGameEntity)
-          ->GetPedIntelligence()
-          ->GetTaskSecondaryFacialComplex())
-    ((CTaskComplexFacial *)((CPed *)m_pGameEntity)
-         ->GetPedIntelligence()
-         ->GetTaskSecondaryFacialComplex())
+  if (GetPed()->GetPedIntelligence() &&
+      GetPed()->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
+    AsTask<CTaskComplexFacial>(
+        GetPed()->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
         ->StopAll();
 
   // a switch on the qualified slot: libGTASA's compare is at the keyword's
@@ -965,7 +960,7 @@ Bool8 CAEPedSpeechAudioEntity::GetVoiceAndTypeForSpecialPed(uint32 HashKey) {
 }
 
 Bool8 CAEPedSpeechAudioEntity::GetSexFromModel(Int32 iModel) {
-  CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
+  CPedModelInfo *pModelInfo = AsPedModelInfo(CModelInfo::GetModelInfo(iModel));
 
   if (pModelInfo->GetAudioPedType() < 0 ||
       pModelInfo->GetAudioPedType() >= PED_TYPE_END)
@@ -1531,10 +1526,8 @@ void CAEPedSpeechAudioEntity::AddScriptSayEvent(tAudioEvent AudioEvent,
   m_bFrontEnd = bFrontEnd;
   m_bForceAudible = bForceAudible;
 
-  if (((CPed *)m_pGameEntity)->m_pMyVehicle &&
-      ((CPed *)m_pGameEntity)->m_nPedFlags.bInVehicle) {
-    if (((CPed *)m_pGameEntity)->m_pMyVehicle ==
-        CAEAudioUtility::FindVehicleOfPlayer())
+  if (GetPed()->m_pMyVehicle && GetPed()->m_nPedFlags.bInVehicle) {
+    if (GetPed()->m_pMyVehicle == CAEAudioUtility::FindVehicleOfPlayer())
       m_bFrontEnd = true;
   }
 
@@ -1922,7 +1915,7 @@ Bool8 CAEPedSpeechAudioEntity::WillPedChatAboutTopic(Int16 ConversationTopic) {
 }
 
 Bool8 CAEPedSpeechAudioEntity::GetVoiceAndTypeFromModel(Int32 iModel) {
-  CPedModelInfo *pModelInfo = (CPedModelInfo *)CModelInfo::GetModelInfo(iModel);
+  CPedModelInfo *pModelInfo = AsPedModelInfo(CModelInfo::GetModelInfo(iModel));
 
   m_PedType = pModelInfo->GetAudioPedType();
   if (m_PedType < 0 || m_PedType >= PED_TYPE_END)
@@ -2144,9 +2137,8 @@ void CAEPedSpeechAudioEntity::PlayLoadedSound() {
 
   if (m_LastUsedGlobalSpeechContext != CONTEXT_GLOBAL_BREATHING &&
       m_LastUsedGlobalSpeechContext != CONTEXT_GLOBAL_STOMACH_RUMBLE)
-    ((CTaskComplexFacial *)((CPed *)m_pGameEntity)
-         ->GetPedIntelligence()
-         ->GetTaskSecondaryFacialComplex())
+    AsTask<CTaskComplexFacial>(
+        GetPed()->GetPedIntelligence()->GetTaskSecondaryFacialComplex())
         ->SetRequest(CTaskSimpleFacial::FACIAL_TALKING, 2800, -1, 0);
 }
 

@@ -42,7 +42,7 @@ void CAEPedWeaponAudioEntity::AddAudioEvent(tAudioEvent AudioEvent) {
 }
 
 void CAEPedWeaponAudioEntity::Initialise(CEntity *pPed) {
-  m_pParentPed = (CPed *)pPed;
+  m_pParentPed = static_cast<CPed *>(pPed);
   CAEWeaponAudioEntity::Initialise();
   m_bInitialised = true;
 }

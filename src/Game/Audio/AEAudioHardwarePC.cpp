@@ -103,13 +103,15 @@ void CAEAudioHardware::InitialiseEAX() {
                                         nullptr) < 0)
     return;
 
-  if (pDirectSoundBuffer->QueryInterface(IID_IDirectSound3DBuffer,
-                                         (void **)&pDirectSound3DBuffer) < 0)
+  if (pDirectSoundBuffer->QueryInterface(
+          IID_IDirectSound3DBuffer,
+          reinterpret_cast<void **>(&pDirectSound3DBuffer)) < 0)
     return;
 
   if (pDirectSoundBuffer && pDirectSound3DBuffer) {
-    if (pDirectSound3DBuffer->QueryInterface(IID_IKsPropertySet,
-                                             (void **)&pPropertySet) == 0) {
+    if (pDirectSound3DBuffer->QueryInterface(
+            IID_IKsPropertySet, reinterpret_cast<void **>(&pPropertySet)) ==
+        0) {
       Environment = EAX_ENVIRONMENT_ROOM;
       Room = EAXREVERB_DEFAULTROOM;
       PropertySet = EAXPROPERTYID_EAX40_FXSlot0;
@@ -217,7 +219,7 @@ void CAEAudioHardware::PlaySound(Int16 ClientHandle, UInt16 Channel,
       channel = ClientHandle + Channel;
 
       if (channel <= AE_NUM_PHYSICAL_CHANNELS) {
-        if (((CAEStaticChannel *)m_pPhysicalAudioChannels[channel])
+        if (static_cast<CAEStaticChannel *>(m_pPhysicalAudioChannels[channel])
                 ->SetAudioData(buf, numBytes, SoundID, BankSlotID,
                                loopStartOffset, freq)) {
           if (StartOffsetMs < 0)
@@ -880,7 +882,8 @@ Bool8 CAEAudioHardware::InitialisePrimaryBuffer(UInt16 nChannels,
     return false;
 
   if (FAILED(pPrimaryBuffer->QueryInterface(
-          IID_IDirectSound3DListener, (void **)&m_pDirectSound3DListener))) {
+          IID_IDirectSound3DListener,
+          reinterpret_cast<void **>(&m_pDirectSound3DListener)))) {
     if (pPrimaryBuffer)
       pPrimaryBuffer->Release();
     return false;

@@ -135,20 +135,23 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
   if (!m_dwLoopStart) {
     memcpy(pAudioPtr, m_pAudioData, numBytes);
     if (numBytes < m_dwBufSize)
-      memset((void *)((u_native)pAudioPtr + numBytes), 0,
+      memset(reinterpret_cast<void *>(((u_native)pAudioPtr + numBytes)), 0,
              m_dwBufSize - numBytes);
     m_bNeedData = false;
   } else {
     offset = m_dwTotalBufferBytes - m_dwLoopStart;
 
-    memcpy((void *)((u_native)pAudioPtr + offset), m_pAudioData, m_dwLoopStart);
+    memcpy(reinterpret_cast<void *>(((u_native)pAudioPtr + offset)),
+           m_pAudioData, m_dwLoopStart);
 
     m_preLoopSlots = m_dwLoopStart / m_dwLoopLength + 1;
     m_plOffset = m_dwTotalBufferBytes - m_preLoopSlots * m_dwLoopLength;
 
     for (UInt32 c = 0; c < m_dwLoopSlots - m_preLoopSlots; c++)
-      memcpy((void *)((u_native)pAudioPtr + c * m_dwLoopLength),
-             (void *)((u_native)m_pAudioData + m_dwLoopStart), m_dwLoopLength);
+      memcpy(
+          reinterpret_cast<void *>(((u_native)pAudioPtr + c * m_dwLoopLength)),
+          reinterpret_cast<void *>(((u_native)m_pAudioData + m_dwLoopStart)),
+          m_dwLoopLength);
 
     m_dwPreLoopTime = ConvertFromBytesToMS(m_dwLoopStart);
     m_bNeedData = true;
@@ -156,8 +159,9 @@ Bool8 CAEStaticChannel::SetAudioData(void *buffer, UInt32 numBytes,
 
   m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, nullptr, 0);
   m_pDirectSoundBuffer->SetCurrentPosition(offset);
-  m_pDirectSoundBuffer->QueryInterface(IID_IDirectSound3DBuffer,
-                                       (void **)&m_pDirectSound3DBuffer);
+  m_pDirectSoundBuffer->QueryInterface(
+      IID_IDirectSound3DBuffer,
+      reinterpret_cast<void **>(&m_pDirectSound3DBuffer));
 
   m_fVol = -100.0f;
   m_pDirectSoundBuffer->SetVolume(DSBVOLUME_MIN);
@@ -234,8 +238,10 @@ void CAEStaticChannel::Service() {
                                    &dwAudioBytes, nullptr, nullptr, 0);
 
         for (int c = 0; c < m_preLoopSlots; c++)
-          memcpy((void *)((u_native)pAudioPtr + c * m_dwLoopLength),
-                 (void *)((u_native)m_pAudioData + m_dwLoopStart),
+          memcpy(reinterpret_cast<void *>(
+                     ((u_native)pAudioPtr + c * m_dwLoopLength)),
+                 reinterpret_cast<void *>(
+                     ((u_native)m_pAudioData + m_dwLoopStart)),
                  m_dwLoopLength);
 
         m_pDirectSoundBuffer->Unlock(pAudioPtr, dwAudioBytes, nullptr, 0);

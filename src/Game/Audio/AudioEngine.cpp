@@ -16,6 +16,9 @@
 #include "AEStreamingChannel.h"
 
 #include "../Core/Physical.h"
+#include "../Objects/Object.h"
+#include "../Peds/Ped.h"
+#include "../Vehicles/Vehicle.h"
 // placed by the original's layout, not Android's list (its file gets
 // AEScriptAudioEntity.h and AECollisionAudioEntity.h only through
 // AudioEngine.h, and has AEGlobalWeaponAudioEntity.h after it): ahead of
@@ -637,11 +640,11 @@ void CAudioEngine::SetMissionAudioPosition(UInt8 Slot, CVector &vPosition) {
 }
 
 void CAudioEngine::AttachMissionAudioToPed(UInt8 Slot, CPed *pPed) {
-  m_ScriptAudioEntity.AttachMissionAudioToPhysical(Slot, (CPhysical *)pPed);
+  m_ScriptAudioEntity.AttachMissionAudioToPhysical(Slot, pPed);
 }
 
 void CAudioEngine::AttachMissionAudioToObject(UInt8 Slot, CObject *pObject) {
-  m_ScriptAudioEntity.AttachMissionAudioToPhysical(Slot, (CPhysical *)pObject);
+  m_ScriptAudioEntity.AttachMissionAudioToPhysical(Slot, pObject);
 }
 
 void CAudioEngine::AttachMissionAudioToPhysical(UInt8 Slot,
@@ -654,18 +657,15 @@ void CAudioEngine::ReportMissionAudioEvent(UInt16 Event, CVector &vPosition) {
 }
 
 void CAudioEngine::ReportMissionAudioEvent(UInt16 Event, CObject *pObject) {
-  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, (CPhysical *)pObject, 0.0f,
-                                              1.0f);
+  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, pObject, 0.0f, 1.0f);
 }
 
 void CAudioEngine::ReportMissionAudioEvent(UInt16 Event, CPed *pPed) {
-  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, (CPhysical *)pPed, 0.0f,
-                                              1.0f);
+  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, pPed, 0.0f, 1.0f);
 }
 
 void CAudioEngine::ReportMissionAudioEvent(UInt16 Event, CVehicle *pVehicle) {
-  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, (CPhysical *)pVehicle,
-                                              0.0f, 1.0f);
+  m_ScriptAudioEntity.ReportMissionAudioEvent(Event, pVehicle, 0.0f, 1.0f);
 }
 
 void CAudioEngine::ReportMissionAudioEvent(UInt16 Event, CPhysical *pPhysical,

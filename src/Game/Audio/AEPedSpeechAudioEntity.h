@@ -117,6 +117,10 @@ public:
 // constructor)
 class CAEPedSpeechAudioEntity : public CAEAudioEntity {
 public:
+  // the ped this entity speaks for: Initialise is given the ped that owns it
+  // (#6074). real name unknown: named for what it returns (was a
+  // (CPed *)m_pGameEntity cast at each use)
+  CPed *GetPed() const;
   static Int16 s_Conversation[PED_CONVERSATION_MAX_LENGTH][2];
   static Int16 s_ConversationLength;
   static Bool8 s_bForceAudible;
