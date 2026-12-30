@@ -68,11 +68,11 @@ static std::vector<int32> SaveFilesFound;
 // just made are together at the top. PC's order, by slot, is the file number
 // alone: CompareSaveSlots returning `a.Slot < b.Slot`
 static bool CompareSaveSlots(const CSaveSlotInfo &a, const CSaveSlotInfo &b) {
-  const SYSTEMTIME &ta = a.SaveTime, &tb = b.SaveTime;
-  const WORD fa[] = {ta.wYear,   ta.wMonth,  ta.wDay,         ta.wHour,
-                     ta.wMinute, ta.wSecond, ta.wMilliseconds};
-  const WORD fb[] = {tb.wYear,   tb.wMonth,  tb.wDay,         tb.wHour,
-                     tb.wMinute, tb.wSecond, tb.wMilliseconds};
+  const PsLocalTime &ta = a.SaveTime, &tb = b.SaveTime;
+  const uint16 fa[] = {ta.wYear,   ta.wMonth,  ta.wDay,         ta.wHour,
+                       ta.wMinute, ta.wSecond, ta.wMilliseconds};
+  const uint16 fb[] = {tb.wYear,   tb.wMonth,  tb.wDay,         tb.wHour,
+                       tb.wMinute, tb.wSecond, tb.wMilliseconds};
   for (uint32 i = 0; i < sizeof(fa) / sizeof(fa[0]); i++) {
     if (fa[i] != fb[i])
       return fa[i] > fb[i];

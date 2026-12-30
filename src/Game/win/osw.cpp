@@ -1014,6 +1014,36 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
   return TRUE;
 }
 
+// Ours (#6143, skeleton/platform.h): the game's clocks, as PC read them
+RwInt64 psGetPerformanceCounter() {
+  LARGE_INTEGER counter;
+  QueryPerformanceCounter(&counter);
+  return counter.QuadPart;
+}
+
+RwInt64 psGetPerformanceFrequency() {
+  LARGE_INTEGER frequency;
+  if (!QueryPerformanceFrequency(&frequency))
+    return 0;
+  return frequency.QuadPart;
+}
+
+// SYSTEMTIME's layout is the save's (SaveLayout.cpp checks PsLocalTime's)
+static_assert(sizeof(SYSTEMTIME) == sizeof(PsLocalTime),
+              "PsLocalTime is SYSTEMTIME's layout");
+void psGetLocalTime(PsLocalTime *time) {
+  SYSTEMTIME now;
+  GetLocalTime(&now);
+  time->wYear = now.wYear;
+  time->wMonth = now.wMonth;
+  time->wDayOfWeek = now.wDayOfWeek;
+  time->wDay = now.wDay;
+  time->wHour = now.wHour;
+  time->wMinute = now.wMinute;
+  time->wSecond = now.wSecond;
+  time->wMilliseconds = now.wMilliseconds;
+}
+
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
   OutputDebugStringA("\n");

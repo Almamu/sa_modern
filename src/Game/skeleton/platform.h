@@ -47,3 +47,26 @@ struct PsMemoryInfo {
   RwInt64 processResident;
 };
 RwBool psGetMemoryInfo(PsMemoryInfo *info);
+
+// Ours (#6143): the high-resolution clock, as Windows' QueryPerformanceCounter
+// counts it, and its ticks a second, 0 where there's no such clock (Windows'
+// QueryPerformanceFrequency failing). osw.cpp's are those calls; the ports'
+// (osw_linux.cpp's) count nanoseconds on the monotonic clock
+RwInt64 psGetPerformanceCounter();
+RwInt64 psGetPerformanceFrequency();
+
+// Ours (#6143): the local date and time, in Windows' SYSTEMTIME's layout, the
+// save's timestamp (CSimpleVariablesSaveStructure::m_SaveTime: 16 bytes of
+// 16-bit words in PC's saves, SaveLayout.cpp). osw.cpp's is GetLocalTime; the
+// ports' is the C library's local time
+struct PsLocalTime {
+  RwUInt16 wYear;
+  RwUInt16 wMonth;     // 1 to 12
+  RwUInt16 wDayOfWeek; // 0 Sunday to 6
+  RwUInt16 wDay;
+  RwUInt16 wHour;
+  RwUInt16 wMinute;
+  RwUInt16 wSecond;
+  RwUInt16 wMilliseconds;
+};
+void psGetLocalTime(PsLocalTime *time);
