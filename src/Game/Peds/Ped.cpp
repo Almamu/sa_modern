@@ -510,9 +510,10 @@ CPed::~CPed() {
     m_pEntLookEntity->CleanUpOldReference(&m_pEntLookEntity);
 }
 
-// #6062: a ped the scripts make takes a slot a save can name first, as its
-// handle goes into their variables (Pool.h); above PC's size when those are
-// taken, as peds aren't saved but the player, whom the scripts make first
+// #6062: a ped the scripts make (CPools::IsMakingSaved) takes a slot a save can
+// name first, as its handle goes into their variables (Pool.h); above PC's
+// size when those are taken, as peds aren't saved but the player, whom the
+// scripts make first
 void *CPed::operator new(size_t nSize) {
   CPedPool &pool = CPools::GetPedPool();
   CPed *pPed = nullptr;

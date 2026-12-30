@@ -39,11 +39,12 @@ protected:
   bool m_bDealWithNoMemory;
   // #6062: the slots a save can name, PC's own pool size (CPools::Initialise;
   // the whole pool otherwise). The ped, vehicle and object pools are bigger
-  // than PC's, and a save holds their entities' handles (POOLS, the scripts'
-  // variables), which PC's exe and older builds can only read below PC's size.
-  // So what the scripts make takes these slots first (NewInSavedRange), and
-  // everything else the slots above first (New), each with its own search
-  // place as PC's New has (m_nFreeIndex above, m_nSavedFreeIndex here)
+  // than PC's, and a save holds their entities' handles (POOLS, SCRIPTS,
+  // CARGENERATORS, RADAR: docs/saves.md), which PC's exe and older builds can
+  // only read below PC's size. So what a save names takes these slots first
+  // (NewInSavedRange, CPools::IsMakingSaved), and everything else the slots
+  // above first (New), each with its own search place as PC's New has
+  // (m_nFreeIndex above, m_nSavedFreeIndex here)
   int32 m_nSavedSize;
   int32 m_nSavedFreeIndex;
 
@@ -220,7 +221,7 @@ inline T *CPool<T, S>::NewInRange(int32 first, int32 end, int32 &cursor) {
   return (T *)&m_aStorage[cursor];
 }
 
-// #6062: everything but what the scripts make takes the slots above the saved
+// #6062: everything but what a save names takes the slots above the saved
 // range first, then those in it; with no slots above them, PC's New
 template <typename T, typename S> inline T *CPool<T, S>::New() {
   if (m_nSavedSize < m_nSize) {

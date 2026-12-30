@@ -591,9 +591,10 @@ void CVehicle::Shutdown() {
   }
 }
 
-// #6062: a vehicle the scripts make takes a slot a save can name first, as its
-// handle goes into their variables (Pool.h); above PC's size when those are
-// taken, as vehicles aren't saved
+// #6062: a vehicle a save names (the scripts', whose handles go into their
+// variables, and a car generator's) takes a slot a save can name first
+// (Pool.h); above PC's size when those are taken, as vehicles aren't saved
+// (a car generator waits for a free one: CCarGenerator::DoInternalProcessing)
 void *CVehicle::operator new(size_t nSize) {
   CVehiclePool &pool = CPools::GetVehiclePool();
   CVehicle *pVehicle = nullptr;
