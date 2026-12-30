@@ -736,28 +736,30 @@ bool MoveColModelMemory(CColModel &colModel, bool bQuit) {
 
   if (colModel.m_useSingleAlloc) {
     CCollisionData *pNewColData =
-        (CCollisionData *)CMemoryMgr::MoveMemory(pColData);
+        static_cast<CCollisionData *>(CMemoryMgr::MoveMemory(pColData));
     if (pNewColData != pColData) {
-      s_native offset = (uint8 *)pNewColData - (uint8 *)pColData;
+      s_native offset = reinterpret_cast<uint8 *>(pNewColData) -
+                        reinterpret_cast<uint8 *>(pColData);
       colModel.m_pColData = pNewColData;
 
       if (pNewColData->m_pSphereArray)
-        pNewColData->m_pSphereArray =
-            (CColSphere *)((uint8 *)pNewColData->m_pSphereArray + offset);
+        pNewColData->m_pSphereArray = reinterpret_cast<CColSphere *>(
+            reinterpret_cast<uint8 *>(pNewColData->m_pSphereArray) + offset);
       if (pNewColData->m_pBoxArray)
-        pNewColData->m_pBoxArray =
-            (CColBox *)((uint8 *)pNewColData->m_pBoxArray + offset);
+        pNewColData->m_pBoxArray = reinterpret_cast<CColBox *>(
+            reinterpret_cast<uint8 *>(pNewColData->m_pBoxArray) + offset);
       if (pNewColData->m_pLineArray)
-        pNewColData->m_pLineArray =
-            (CColLine *)((uint8 *)pNewColData->m_pLineArray + offset);
+        pNewColData->m_pLineArray = reinterpret_cast<CColLine *>(
+            reinterpret_cast<uint8 *>(pNewColData->m_pLineArray) + offset);
       if (pNewColData->m_pTriCompressedVectorArray)
         pNewColData->m_pTriCompressedVectorArray =
-            (CollisionVector *)((uint8 *)
-                                    pNewColData->m_pTriCompressedVectorArray +
-                                offset);
+            reinterpret_cast<CollisionVector *>(
+                reinterpret_cast<uint8 *>(
+                    pNewColData->m_pTriCompressedVectorArray) +
+                offset);
       if (pNewColData->m_pTriangleArray)
-        pNewColData->m_pTriangleArray =
-            (CColTriangle *)((uint8 *)pNewColData->m_pTriangleArray + offset);
+        pNewColData->m_pTriangleArray = reinterpret_cast<CColTriangle *>(
+            reinterpret_cast<uint8 *>(pNewColData->m_pTriangleArray) + offset);
 
       if (pNewColData->m_pTrianglePlaneArray) {
         CLink<CCollisionData *> *pLink = pNewColData->GetLinkPtr();
@@ -768,42 +770,48 @@ bool MoveColModelMemory(CColModel &colModel, bool bQuit) {
         return true;
     }
   } else {
-    if (MoveMem((void **)&pColData->m_pSphereArray) && bQuit)
+    if (MoveMem(reinterpret_cast<void **>(&pColData->m_pSphereArray)) && bQuit)
       return true;
-    if (MoveMem((void **)&pColData->m_pLineArray) && bQuit)
+    if (MoveMem(reinterpret_cast<void **>(&pColData->m_pLineArray)) && bQuit)
       return true;
-    if (MoveMem((void **)&pColData->m_pBoxArray) && bQuit)
+    if (MoveMem(reinterpret_cast<void **>(&pColData->m_pBoxArray)) && bQuit)
       return true;
-    if (MoveMem((void **)&pColData->m_pTriCompressedVectorArray) && bQuit)
+    if (MoveMem(reinterpret_cast<void **>(
+            &pColData->m_pTriCompressedVectorArray)) &&
+        bQuit)
       return true;
-    if (MoveMem((void **)&pColData->m_pTriangleArray) && bQuit)
+    if (MoveMem(reinterpret_cast<void **>(&pColData->m_pTriangleArray)) &&
+        bQuit)
       return true;
   }
 
-  if (MoveMem((void **)&pColData->m_pTrianglePlaneArray) && bQuit)
+  if (MoveMem(reinterpret_cast<void **>(&pColData->m_pTrianglePlaneArray)) &&
+      bQuit)
     return true;
 
   return false;
 }
 
 RpGeometry *MoveGeometryMemory(RpGeometry *pGeom) {
-  RpGeometry *pNewGeom = (RpGeometry *)CMemoryMgr::MoveMemory(pGeom);
+  RpGeometry *pNewGeom =
+      static_cast<RpGeometry *>(CMemoryMgr::MoveMemory(pGeom));
   s_native offset;
 
   if (pNewGeom != pGeom) {
     offset = (s_native)pNewGeom - (s_native)pGeom;
 
     if (pNewGeom->triangles)
-      pNewGeom->triangles =
-          (RpTriangle *)((s_native)pNewGeom->triangles + offset);
+      pNewGeom->triangles = reinterpret_cast<RpTriangle *>(
+          ((s_native)pNewGeom->triangles + offset));
     if (pNewGeom->preLitLum)
-      pNewGeom->preLitLum = (RwRGBA *)((s_native)pNewGeom->preLitLum + offset);
+      pNewGeom->preLitLum =
+          reinterpret_cast<RwRGBA *>(((s_native)pNewGeom->preLitLum + offset));
     if (pNewGeom->texCoords[0])
-      pNewGeom->texCoords[0] =
-          (RwTexCoords *)((s_native)pNewGeom->texCoords[0] + offset);
+      pNewGeom->texCoords[0] = reinterpret_cast<RwTexCoords *>(
+          ((s_native)pNewGeom->texCoords[0] + offset));
     if (pNewGeom->texCoords[1])
-      pNewGeom->texCoords[1] =
-          (RwTexCoords *)((s_native)pNewGeom->texCoords[1] + offset);
+      pNewGeom->texCoords[1] = reinterpret_cast<RwTexCoords *>(
+          ((s_native)pNewGeom->texCoords[1] + offset));
     pNewGeom->morphTarget->parentGeom = pNewGeom;
     return pNewGeom;
   }
@@ -818,7 +826,7 @@ bool TidyUpModelInfo2(CEntity *pEntity, bool bQuit) {
     return false;
 
   RpAtomic *pLodAtomic;
-  RpAtomic *pAtomic = (RpAtomic *)pEntity->GetRwObject();
+  RpAtomic *pAtomic = pEntity->GetRwAtomic();
   if (pModelInfo->GetNumRefs() > 1)
     return false;
 

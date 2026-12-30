@@ -18,7 +18,8 @@
 // into a car. A FILE is at least 4-byte aligned, so the shift loses nothing,
 // and any pointer becomes a positive number (NULL stays 0)
 #define FILE_HANDLE(fp) ((s_native)((u_native)(fp) >> 1))
-#define HANDLE_FILE(id) ((FILE *)((u_native)(id) << 1))
+#define HANDLE_FILE(id)                                                        \
+  (reinterpret_cast<FILE *>(static_cast<u_native>(id) << 1))
 
 // Android defines ms_dualLayer and ms_layerStart after the two names: the .bss
 // has them after the names, which with the precompiled header means defined

@@ -220,18 +220,25 @@ public:
   RpClump *GetRwClump() const {
     return reinterpret_cast<RpClump *>(m_pRwObject);
   }
+  // The RW object as the atomic a building's, a dummy's or an atomic object's
+  // model is: an RpAtomic starts with its RwObject. Not in the DWARF: real name
+  // unknown, named after GetRwClump (was a (RpAtomic *) cast at each use)
+  RpAtomic *GetRwAtomic() const {
+    return reinterpret_cast<RpAtomic *>(m_pRwObject);
+  }
   virtual void CreateRwObject(); // vtable 7
   void AttachToRwObject(RwObject *pObj, bool bUpdateMatrix);
   void DetachFromRwObject();
   virtual void DeleteRwObject(); // vtable 8
   RwMatrix *GetRwMatrix() {
     if (m_pRwObject)
-      return &((RwFrame *)m_pRwObject->parent)->modelling;
+      return &static_cast<RwFrame *>(m_pRwObject->parent)->modelling;
     return nullptr;
   }
   void UpdateRwMatrix() {
     if (m_pRwObject) {
-      RwMatrix *pRwMatrix = &((RwFrame *)m_pRwObject->parent)->modelling;
+      RwMatrix *pRwMatrix =
+          &static_cast<RwFrame *>(m_pRwObject->parent)->modelling;
       if (m_pMat)
         m_pMat->UpdateRwMatrix(pRwMatrix);
       else
@@ -318,7 +325,9 @@ public:
   void CreateEffects();
   void DestroyEffects();
   void RenderEffects();
-  void SetLodIndex(s_native index) { m_pLod = (CEntity *)index; }
+  void SetLodIndex(s_native index) {
+    m_pLod = reinterpret_cast<CEntity *>(index);
+  }
   s_native GetLodIndex() { return (s_native)m_pLod; }
   void SetLod(CEntity *pEntity) { m_pLod = pEntity; }
   void AddLodChild() { numLodChildren++; }

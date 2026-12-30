@@ -73,7 +73,7 @@ char *CFileLoader::LoadLine(s_native fid) {
 }
 
 char *CFileLoader::LoadLine(uint8 **ppData, int32 &size) {
-  char *pLineStart = (char *)PC_Scratch;
+  char *pLineStart = reinterpret_cast<char *>(PC_Scratch);
   uint8 *pData = *ppData;
 
   if (size <= 0 || *pData == '\0')
@@ -92,7 +92,7 @@ char *CFileLoader::LoadLine(uint8 **ppData, int32 &size) {
   *ppData = pData;
   *pLineStart = '\0';
 
-  pLineStart = (char *)PC_Scratch;
+  pLineStart = reinterpret_cast<char *>(PC_Scratch);
   while (*pLineStart <= ' ' && *pLineStart != '\0')
     pLineStart++;
 
@@ -136,7 +136,7 @@ void GetNameAndDamage(const char *pName, char *pObjName, bool &bIsDamageModel) {
 RpAtomic *CFileLoader::SetRelatedModelInfoCB(RpAtomic *pAtomic, void *data) {
   CAtomicModelInfo *pModelInfo =
       CModelInfo::GetModelInfo(gpRelatedModelInfoIndex)->AsAtomicModelInfoPtr();
-  RpClump *pClump = (RpClump *)data;
+  RpClump *pClump = static_cast<RpClump *>(data);
   RwFrame *pFrame = RpAtomicGetFrame(pAtomic);
   RwFrame *pNewFrame;
   char objName[21];
@@ -199,7 +199,7 @@ bool CFileLoader::LoadAtomicFile(RwStream *pStream, uint32 index) {
 }
 
 static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData) {
-  RpClump *pClump = (RpClump *)pData;
+  RpClump *pClump = static_cast<RpClump *>(pData);
   RpAtomic *newAtomic = RpAtomicClone(atomic);
   RwFrame *frame = RpAtomicGetFrame(atomic);
 
@@ -212,7 +212,7 @@ static RpAtomic *ClumpAtomicCloneAndAttach(RpAtomic *atomic, void *pData) {
 
 bool CFileLoader::LoadClumpFile(RwStream *pStream, uint32 index) {
   CClumpModelInfo *pModelInfo =
-      (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+      static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(index));
   RpClump *pClump;
   bool bIsVehicle = pModelInfo->GetModelType() == MI_TYPE_VEHICLE;
 
@@ -257,7 +257,7 @@ bool CFileLoader::LoadClumpFile(RwStream *pStream, uint32 index) {
 
       // model 508, the Journey in vehicles.ide (model ids stay numbers for now)
       if (index == 508)
-        ((CVehicleModelInfo *)pModelInfo)->SetNumberOfDoors(2);
+        static_cast<CVehicleModelInfo *>(pModelInfo)->SetNumberOfDoors(2);
     } else
       return false;
   }
@@ -300,7 +300,7 @@ bool CFileLoader::FinishLoadClumpFile(RwStream *pStream, uint32 index) {
 
   if (pClump) {
     CClumpModelInfo *pModel =
-        (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+        static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(index));
     pModel->SetClump(pClump);
     return true;
   }
@@ -329,7 +329,7 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level) {
     pBuffer += sizeof(ColTag);
     size -= sizeof(ColTag);
 
-    switch (*(uint32 *)tag.tag) {
+    switch (*reinterpret_cast<uint32 *>(tag.tag)) {
     case COL_FILE_TAG_COLL:
       iCollType = COLLTYPE1;
       break;
@@ -356,7 +356,7 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level) {
     // a movzx into an int and compares signed (jge); index16 gives a 16-bit
     // unsigned compare
     pBuffer += COL_FILE_NAME_LENGTH;
-    index = *(uint16 *)pBuffer;
+    index = *reinterpret_cast<uint16 *>(pBuffer);
     pBuffer += 2;
     size -= COL_FILE_HEADER_SIZE;
 
@@ -399,7 +399,8 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level) {
         pColModel->SetLevel(level);
 
         if (pModel->GetModelType() == MI_TYPE_ATOMIC)
-          CPlantMgr::SetPlantFriendlyFlagInAtomicMI((CAtomicModelInfo *)pModel);
+          CPlantMgr::SetPlantFriendlyFlagInAtomicMI(
+              static_cast<CAtomicModelInfo *>(pModel));
       }
     }
 
@@ -411,13 +412,13 @@ bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level) {
 }
 
 void CFileLoader::LoadBoundingBox(uint8 *p, CBoundingBox &boundingBox) {
-  boundingBox.GetBoundSphere().m_fRadius = *(float *)p;
+  boundingBox.GetBoundSphere().m_fRadius = *reinterpret_cast<float *>(p);
   p += sizeof(float);
-  boundingBox.GetBoundSphere().m_vecCentre = *(CVector *)p;
+  boundingBox.GetBoundSphere().m_vecCentre = *reinterpret_cast<CVector *>(p);
   p += sizeof(CVector);
-  boundingBox.GetBoundBox().m_vecMin = *(CVector *)p;
+  boundingBox.GetBoundBox().m_vecMin = *reinterpret_cast<CVector *>(p);
   p += sizeof(CVector);
-  boundingBox.GetBoundBox().m_vecMax = *(CVector *)p;
+  boundingBox.GetBoundBox().m_vecMax = *reinterpret_cast<CVector *>(p);
 }
 
 // Android's static free function: as a static nothing takes the address of, cl
@@ -491,9 +492,9 @@ void CFileLoader::LoadCollisionModelVer4(uint8 *pData, uint32 size,
   if (size == 0)
     return;
 
-  uint8 *pAllocedData =
-      (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0);
-  colModel.m_pColData = (CCollisionData *)pAllocedData;
+  uint8 *pAllocedData = static_cast<uint8 *>(
+      CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0));
+  colModel.m_pColData = reinterpret_cast<CCollisionData *>(pAllocedData);
   // the file's pointers are offsets from the record's size field, 28 bytes
   // before CColModelFile: the size, the model's name and its index
   ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) -
@@ -511,48 +512,51 @@ void CFileLoader::LoadCollisionModelVer4(uint8 *pData, uint32 size,
   colModel.m_pColData->m_nNoOfShadTriangles = colModelFile.m_nNoOfShadTriangles;
 
   if (colModelFile.m_pSphereArray)
-    colModel.m_pColData->m_pSphereArray =
-        (CColSphere *)((u_native)colModelFile.m_pSphereArray + ptrOffset);
+    colModel.m_pColData->m_pSphereArray = reinterpret_cast<CColSphere *>(
+        static_cast<u_native>(colModelFile.m_pSphereArray) + ptrOffset);
   else
     colModel.m_pColData->m_pSphereArray = nullptr;
 
   if (colModelFile.m_pBoxArray)
-    colModel.m_pColData->m_pBoxArray =
-        (CColBox *)((u_native)colModelFile.m_pBoxArray + ptrOffset);
+    colModel.m_pColData->m_pBoxArray = reinterpret_cast<CColBox *>(
+        static_cast<u_native>(colModelFile.m_pBoxArray) + ptrOffset);
   else
     colModel.m_pColData->m_pBoxArray = nullptr;
 
   if (colModelFile.m_pLineArray)
-    colModel.m_pColData->m_pLineArray =
-        (CColLine *)((u_native)colModelFile.m_pLineArray + ptrOffset);
+    colModel.m_pColData->m_pLineArray = reinterpret_cast<CColLine *>(
+        static_cast<u_native>(colModelFile.m_pLineArray) + ptrOffset);
   else
     colModel.m_pColData->m_pLineArray = nullptr;
 
   if (colModelFile.m_pTriCompressedVectorArray)
     colModel.m_pColData->m_pTriCompressedVectorArray =
-        (CollisionVector *)((u_native)colModelFile.m_pTriCompressedVectorArray +
-                            ptrOffset);
+        reinterpret_cast<CollisionVector *>(
+            static_cast<u_native>(colModelFile.m_pTriCompressedVectorArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pTriCompressedVectorArray = nullptr;
 
   if (colModelFile.m_pTriangleArray)
-    colModel.m_pColData->m_pTriangleArray =
-        (CColTriangle *)((u_native)colModelFile.m_pTriangleArray + ptrOffset);
+    colModel.m_pColData->m_pTriangleArray = reinterpret_cast<CColTriangle *>(
+        static_cast<u_native>(colModelFile.m_pTriangleArray) + ptrOffset);
   else
     colModel.m_pColData->m_pTriangleArray = nullptr;
 
   if (colModelFile.m_pTriCompressedShadVectorArray)
     colModel.m_pColData->m_pTriCompressedShadVectorArray =
-        (CollisionVector *)((u_native)
-                                colModelFile.m_pTriCompressedShadVectorArray +
-                            ptrOffset);
+        reinterpret_cast<CollisionVector *>(
+            static_cast<u_native>(
+                colModelFile.m_pTriCompressedShadVectorArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pTriCompressedShadVectorArray = nullptr;
 
   if (colModelFile.m_pShadTriangleArray)
     colModel.m_pColData->m_pShadTriangleArray =
-        (CColTriangle *)((u_native)colModelFile.m_pShadTriangleArray +
-                         ptrOffset);
+        reinterpret_cast<CColTriangle *>(
+            static_cast<u_native>(colModelFile.m_pShadTriangleArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pShadTriangleArray = nullptr;
 
@@ -618,9 +622,9 @@ void CFileLoader::LoadCollisionModelVer3(uint8 *pData, uint32 size,
   if (size == 0)
     return;
 
-  uint8 *pAllocedData =
-      (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0);
-  colModel.m_pColData = (CCollisionData *)pAllocedData;
+  uint8 *pAllocedData = static_cast<uint8 *>(
+      CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0));
+  colModel.m_pColData = reinterpret_cast<CCollisionData *>(pAllocedData);
   ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) -
               sizeof(CColModelFile) - 28;
 
@@ -636,48 +640,51 @@ void CFileLoader::LoadCollisionModelVer3(uint8 *pData, uint32 size,
   colModel.m_pColData->m_nNoOfShadTriangles = colModelFile.m_nNoOfShadTriangles;
 
   if (colModelFile.m_pSphereArray)
-    colModel.m_pColData->m_pSphereArray =
-        (CColSphere *)((u_native)colModelFile.m_pSphereArray + ptrOffset);
+    colModel.m_pColData->m_pSphereArray = reinterpret_cast<CColSphere *>(
+        static_cast<u_native>(colModelFile.m_pSphereArray) + ptrOffset);
   else
     colModel.m_pColData->m_pSphereArray = nullptr;
 
   if (colModelFile.m_pBoxArray)
-    colModel.m_pColData->m_pBoxArray =
-        (CColBox *)((u_native)colModelFile.m_pBoxArray + ptrOffset);
+    colModel.m_pColData->m_pBoxArray = reinterpret_cast<CColBox *>(
+        static_cast<u_native>(colModelFile.m_pBoxArray) + ptrOffset);
   else
     colModel.m_pColData->m_pBoxArray = nullptr;
 
   if (colModelFile.m_pLineArray)
-    colModel.m_pColData->m_pLineArray =
-        (CColLine *)((u_native)colModelFile.m_pLineArray + ptrOffset);
+    colModel.m_pColData->m_pLineArray = reinterpret_cast<CColLine *>(
+        static_cast<u_native>(colModelFile.m_pLineArray) + ptrOffset);
   else
     colModel.m_pColData->m_pLineArray = nullptr;
 
   if (colModelFile.m_pTriCompressedVectorArray)
     colModel.m_pColData->m_pTriCompressedVectorArray =
-        (CollisionVector *)((u_native)colModelFile.m_pTriCompressedVectorArray +
-                            ptrOffset);
+        reinterpret_cast<CollisionVector *>(
+            static_cast<u_native>(colModelFile.m_pTriCompressedVectorArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pTriCompressedVectorArray = nullptr;
 
   if (colModelFile.m_pTriangleArray)
-    colModel.m_pColData->m_pTriangleArray =
-        (CColTriangle *)((u_native)colModelFile.m_pTriangleArray + ptrOffset);
+    colModel.m_pColData->m_pTriangleArray = reinterpret_cast<CColTriangle *>(
+        static_cast<u_native>(colModelFile.m_pTriangleArray) + ptrOffset);
   else
     colModel.m_pColData->m_pTriangleArray = nullptr;
 
   if (colModelFile.m_pTriCompressedShadVectorArray)
     colModel.m_pColData->m_pTriCompressedShadVectorArray =
-        (CollisionVector *)((u_native)
-                                colModelFile.m_pTriCompressedShadVectorArray +
-                            ptrOffset);
+        reinterpret_cast<CollisionVector *>(
+            static_cast<u_native>(
+                colModelFile.m_pTriCompressedShadVectorArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pTriCompressedShadVectorArray = nullptr;
 
   if (colModelFile.m_pShadTriangleArray)
     colModel.m_pColData->m_pShadTriangleArray =
-        (CColTriangle *)((u_native)colModelFile.m_pShadTriangleArray +
-                         ptrOffset);
+        reinterpret_cast<CColTriangle *>(
+            static_cast<u_native>(colModelFile.m_pShadTriangleArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pShadTriangleArray = nullptr;
 
@@ -739,9 +746,9 @@ void CFileLoader::LoadCollisionModelVer2(uint8 *pData, uint32 size,
   if (size == 0)
     return;
 
-  uint8 *pAllocedData =
-      (uint8 *)CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0);
-  colModel.m_pColData = (CCollisionData *)pAllocedData;
+  uint8 *pAllocedData = static_cast<uint8 *>(
+      CMemoryMgr::Malloc(size + sizeof(CCollisionData), 0));
+  colModel.m_pColData = reinterpret_cast<CCollisionData *>(pAllocedData);
   ptrOffset = (u_native)pAllocedData + sizeof(CCollisionData) -
               sizeof(CColModelFile) - 28;
 
@@ -757,33 +764,34 @@ void CFileLoader::LoadCollisionModelVer2(uint8 *pData, uint32 size,
       colModelFile.m_useColModelSections;
 
   if (colModelFile.m_pSphereArray)
-    colModel.m_pColData->m_pSphereArray =
-        (CColSphere *)((u_native)colModelFile.m_pSphereArray + ptrOffset);
+    colModel.m_pColData->m_pSphereArray = reinterpret_cast<CColSphere *>(
+        static_cast<u_native>(colModelFile.m_pSphereArray) + ptrOffset);
   else
     colModel.m_pColData->m_pSphereArray = nullptr;
 
   if (colModelFile.m_pBoxArray)
-    colModel.m_pColData->m_pBoxArray =
-        (CColBox *)((u_native)colModelFile.m_pBoxArray + ptrOffset);
+    colModel.m_pColData->m_pBoxArray = reinterpret_cast<CColBox *>(
+        static_cast<u_native>(colModelFile.m_pBoxArray) + ptrOffset);
   else
     colModel.m_pColData->m_pBoxArray = nullptr;
 
   if (colModelFile.m_pLineArray)
-    colModel.m_pColData->m_pLineArray =
-        (CColLine *)((u_native)colModelFile.m_pLineArray + ptrOffset);
+    colModel.m_pColData->m_pLineArray = reinterpret_cast<CColLine *>(
+        static_cast<u_native>(colModelFile.m_pLineArray) + ptrOffset);
   else
     colModel.m_pColData->m_pLineArray = nullptr;
 
   if (colModelFile.m_pTriCompressedVectorArray)
     colModel.m_pColData->m_pTriCompressedVectorArray =
-        (CollisionVector *)((u_native)colModelFile.m_pTriCompressedVectorArray +
-                            ptrOffset);
+        reinterpret_cast<CollisionVector *>(
+            static_cast<u_native>(colModelFile.m_pTriCompressedVectorArray) +
+            ptrOffset);
   else
     colModel.m_pColData->m_pTriCompressedVectorArray = nullptr;
 
   if (colModelFile.m_pTriangleArray)
-    colModel.m_pColData->m_pTriangleArray =
-        (CColTriangle *)((u_native)colModelFile.m_pTriangleArray + ptrOffset);
+    colModel.m_pColData->m_pTriangleArray = reinterpret_cast<CColTriangle *>(
+        static_cast<u_native>(colModelFile.m_pTriangleArray) + ptrOffset);
   else
     colModel.m_pColData->m_pTriangleArray = nullptr;
 
@@ -832,26 +840,26 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel,
   int32 index;
 
   // as in LoadBoundingBox
-  colModel.GetBoundSphere().m_fRadius = *(float *)p;
+  colModel.GetBoundSphere().m_fRadius = *reinterpret_cast<float *>(p);
   p += sizeof(float);
-  colModel.GetBoundSphere().m_vecCentre = *(CVector *)p;
+  colModel.GetBoundSphere().m_vecCentre = *reinterpret_cast<CVector *>(p);
   p += sizeof(CVector);
-  colModel.GetBoundBox().m_vecMin = *(CVector *)p;
+  colModel.GetBoundBox().m_vecMin = *reinterpret_cast<CVector *>(p);
   p += sizeof(CVector);
-  colModel.GetBoundBox().m_vecMax = *(CVector *)p;
+  colModel.GetBoundBox().m_vecMax = *reinterpret_cast<CVector *>(p);
   p += sizeof(CVector);
 
   CCollisionData *pColData = new CCollisionData;
   colModel.m_pColData = pColData;
 
-  pColData->m_nNoOfSpheres = *(int32 *)p;
+  pColData->m_nNoOfSpheres = *reinterpret_cast<int32 *>(p);
   p += sizeof(int32);
   if (pColData->m_nNoOfSpheres > 0) {
-    pColData->m_pSphereArray = (CColSphere *)CMemoryMgr::Malloc(
-        pColData->m_nNoOfSpheres * sizeof(CColSphere), 0);
+    pColData->m_pSphereArray = static_cast<CColSphere *>(
+        CMemoryMgr::Malloc(pColData->m_nNoOfSpheres * sizeof(CColSphere), 0));
 
     for (i = 0; i < pColData->m_nNoOfSpheres; i++) {
-      FileColSphere *pSphere = (FileColSphere *)p;
+      FileColSphere *pSphere = reinterpret_cast<FileColSphere *>(p);
       pColData->m_pSphereArray[i].Set(pSphere->radius, pSphere->centre,
                                       pSphere->surfaceType, pSphere->pieceType,
                                       pSphere->lighting);
@@ -861,7 +869,7 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel,
     pColData->m_pSphereArray = nullptr;
   }
 
-  pColData->m_nNoOfLines = *(int32 *)p;
+  pColData->m_nNoOfLines = *reinterpret_cast<int32 *>(p);
   p += sizeof(int32);
   // the lines (two CVectors each) are skipped: the game keeps none
   if (pColData->m_nNoOfLines > 0) {
@@ -873,14 +881,14 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel,
   pColData->m_nNoOfLines = 0;
   pColData->m_pLineArray = nullptr;
 
-  pColData->m_nNoOfBoxes = *(int32 *)p;
+  pColData->m_nNoOfBoxes = *reinterpret_cast<int32 *>(p);
   p += sizeof(int32);
   if (pColData->m_nNoOfBoxes > 0) {
-    pColData->m_pBoxArray = (CColBox *)CMemoryMgr::Malloc(
-        pColData->m_nNoOfBoxes * sizeof(CColBox), 0);
+    pColData->m_pBoxArray = static_cast<CColBox *>(
+        CMemoryMgr::Malloc(pColData->m_nNoOfBoxes * sizeof(CColBox), 0));
 
     for (i = 0; i < pColData->m_nNoOfBoxes; i++) {
-      FileColBox *pBox = (FileColBox *)p;
+      FileColBox *pBox = reinterpret_cast<FileColBox *>(p);
       pColData->m_pBoxArray[i].Set(pBox->min, pBox->max, pBox->surfaceType,
                                    pBox->pieceType, pBox->lighting);
       p += sizeof(FileColBox);
@@ -889,31 +897,30 @@ void CFileLoader::LoadCollisionModel(uint8 *p, CColModel &colModel,
     pColData->m_pBoxArray = nullptr;
   }
 
-  int32 nNoOfTriangleVectors = *(int32 *)p;
+  int32 nNoOfTriangleVectors = *reinterpret_cast<int32 *>(p);
   p += sizeof(int32);
   if (nNoOfTriangleVectors > 0) {
-    pColData->m_pTriCompressedVectorArray =
-        (CollisionVector *)CMemoryMgr::Malloc(
-            nNoOfTriangleVectors * sizeof(CompressedVector), 0);
+    pColData->m_pTriCompressedVectorArray = static_cast<CollisionVector *>(
+        CMemoryMgr::Malloc(nNoOfTriangleVectors * sizeof(CompressedVector), 0));
 
     for (i = 0; i < nNoOfTriangleVectors; i++) {
       CompressTranslationVector(pColData->m_pTriCompressedVectorArray[i],
-                                *(CVector *)p);
+                                *reinterpret_cast<CVector *>(p));
       p += sizeof(CVector);
     }
   } else {
     pColData->m_pTriCompressedVectorArray = nullptr;
   }
 
-  pColData->m_nNoOfTriangles = *(int32 *)p;
+  pColData->m_nNoOfTriangles = *reinterpret_cast<int32 *>(p);
   p += sizeof(int32);
   if (pColData->m_nNoOfTriangles > 0) {
-    pColData->m_pTriangleArray = (CColTriangle *)CMemoryMgr::Malloc(
-        pColData->m_nNoOfTriangles * sizeof(CColTriangle), 0);
+    pColData->m_pTriangleArray = static_cast<CColTriangle *>(CMemoryMgr::Malloc(
+        pColData->m_nNoOfTriangles * sizeof(CColTriangle), 0));
 
     index = 0;
     for (i = 0; i < pColData->m_nNoOfTriangles; i++) {
-      FileColTriangle *pTri = (FileColTriangle *)p;
+      FileColTriangle *pTri = reinterpret_cast<FileColTriangle *>(p);
       pColData->m_pTriangleArray[index].Set(pTri->indices[0], pTri->indices[1],
                                             pTri->indices[2], pTri->surfaceType,
                                             pTri->lighting);
@@ -981,7 +988,7 @@ CEntity *CFileLoader::LoadObjectInstance(CFileObjectInstance *pObject,
       pEntity->m_nFlags.bIsVisible = false;
   } else {
     if (pModel->GetModelType() == MI_TYPE_CLUMP &&
-        ((CClumpModelInfo *)pModel)->GetIsAnimated())
+        static_cast<CClumpModelInfo *>(pModel)->GetIsAnimated())
       pEntity = new CAnimatedBuilding;
     else
       pEntity = new CBuilding;

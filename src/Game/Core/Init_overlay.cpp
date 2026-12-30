@@ -994,8 +994,8 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH,
-                              VT_MAX);
+          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
+                              MAX_KEYWORD_LENGTH, VT_MAX);
           pBikeHand = &m_aBikeHandlingData[veh - VT_BIKE];
           pBikeHand->nVehicleID = (tVehicleType)veh;
           break;
@@ -1058,8 +1058,8 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH,
-                              VT_MAX);
+          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
+                              MAX_KEYWORD_LENGTH, VT_MAX);
           pFlyingHand = &m_aFlyingHandlingData[veh - VT_SEAPLANE];
           pFlyingHand->nVehicleID = (tVehicleType)veh;
           break;
@@ -1139,8 +1139,8 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH,
-                              VT_MAX);
+          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
+                              MAX_KEYWORD_LENGTH, VT_MAX);
           pBoatHand = GetBoatPointer(veh);
           pBoatHand->nVehicleID = (tVehicleType)veh;
           break;
@@ -1360,8 +1360,8 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 0:
-          veh = FindExactWord(token, (char *)VehicleNames, MAX_KEYWORD_LENGTH,
-                              VT_MAX);
+          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
+                              MAX_KEYWORD_LENGTH, VT_MAX);
           pHand = &m_aHandlingData[veh];
           pHand->nVehicleID = (tVehicleType)veh;
           break;
@@ -1900,7 +1900,7 @@ void CCamera::Init() {
   // PC's clears m_pRwCamera again after the memset, sets only the vertical
   // mouse acceleration below, scales m_cameraMatrix and assigns the zooms in
   // chains (stored right to left)
-  memset((uint8 *)this + sizeof(CPlaceable), 0,
+  memset(reinterpret_cast<uint8 *>(this) + sizeof(CPlaceable), 0,
          sizeof(CCamera) - sizeof(CPlaceable));
   m_pRwCamera = nullptr;
 
@@ -2569,7 +2569,7 @@ void CWeaponInfo::LoadWeaponData() {
 
     if (bAssocWeaponModel && nModelId > 0) {
       CWeaponModelInfo *pModelInfo =
-          (CWeaponModelInfo *)CModelInfo::GetModelInfo(nModelId);
+          static_cast<CWeaponModelInfo *>(CModelInfo::GetModelInfo(nModelId));
       pModelInfo->SetWeaponInfo(WeaponType);
     }
     bAssocWeaponModel = false;

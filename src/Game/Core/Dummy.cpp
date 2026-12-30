@@ -15,7 +15,7 @@ void *CDummy::operator new(size_t nSize) {
 }
 
 void CDummy::operator delete(void *pVoid) {
-  CPools::GetDummyPool().Delete((CDummy *)pVoid);
+  CPools::GetDummyPool().Delete(static_cast<CDummy *>(pVoid));
 }
 
 // original bug: both checks accept GetSize() itself, one slot past the pool (<=

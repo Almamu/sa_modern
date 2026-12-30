@@ -257,7 +257,7 @@ void CPlaceable::ShutdownMatrixArray() { gMatrixList.Shutdown(); }
 // matrix.h's CMatrix(float) (54f050), only when it's defined ahead of the
 // destructor
 void CPlaceable::FreeStaticMatrix() {
-  CMatrixLink *pLink = (CMatrixLink *)m_pMat;
+  CMatrixLink *pLink = reinterpret_cast<CMatrixLink *>(m_pMat);
 
   gMatrixList.MoveToList1(pLink);
 }
@@ -312,7 +312,7 @@ CPlaceable::~CPlaceable() {
 }
 void CPlaceable::AllocateStaticMatrix() {
   if (m_pMat) {
-    gMatrixList.MoveToList2((CMatrixLink *)m_pMat);
+    gMatrixList.MoveToList2(reinterpret_cast<CMatrixLink *>(m_pMat));
     return;
   }
   CMatrixLink *pLink = gMatrixList.AddToList2();
@@ -343,7 +343,7 @@ void CPlaceable::AllocateMatrix() {
 }
 
 void CPlaceable::RemoveMatrix() {
-  CMatrixLink *pLink = (CMatrixLink *)m_pMat;
+  CMatrixLink *pLink = reinterpret_cast<CMatrixLink *>(m_pMat);
   m_transform = CSimpleTransform(*m_pMat);
   m_pMat = nullptr;
   pLink->pPlaceable = nullptr;
