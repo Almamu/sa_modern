@@ -32,6 +32,7 @@ The CdStream reads themselves were already right past 4 GB:
 **Checked** (Linux x86-64, RelWithDebInfo, Vulkan, `-DGTASA_PORT_WERROR=ON`; headless sway, audio off, in a scratch
 user folder; CI builds the others)
 - On the RoSA data, with gta3.img at 10,513,786,880 bytes: `streaming: gta3.img is 10026 MB (5133685 sectors)`. That
-  is the merged image's last sector exactly; before the fix the log said 172 sectors.
+  is the merged image's last sector exactly. A first try that only widened the type, still measuring slot 0, logged
+  172 sectors: FEET's.
 - On 1.0's data, with gta3.img at 940,064,768 bytes: `streaming: gta3.img is 896 MB (459016 sectors)`, which is right.
 - Both runs reached the pause menu.
