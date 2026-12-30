@@ -241,7 +241,7 @@ TryAgain:
         false, false, -1, -1, -1, false, true, false, nullptr);
     if (*pNewPedMI < 0 || *pNewPedMI == 7)
       return false;
-    *pNewPedType = ((CPedModelInfo *)CModelInfo::GetModelInfo(*pNewPedMI))
+    *pNewPedType = AsPedModelInfo(CModelInfo::GetModelInfo(*pNewPedMI))
                        ->GetDefaultPedType();
   }
   return true;
@@ -387,8 +387,7 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone() {
           bHappy = false;
       }
 
-      Int32 PedRace =
-          ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetRace();
+      Int32 PedRace = AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetRace();
       if (PedRace != 0 &&
           !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
         bHappy = false;
@@ -404,7 +403,7 @@ Int32 CPopCycle::PickPedMIToStreamInForCurrentZone() {
 }
 
 bool CPopCycle::IsPedAppropriateForCurrentZone(Int32 PedMI) {
-  Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(PedMI))->GetRace();
+  Int32 PedRace = AsPedModelInfo(CModelInfo::GetModelInfo(PedMI))->GetRace();
 
   if (PedRace != 0 &&
       !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))
@@ -573,7 +572,7 @@ bool CPopCycle::PedIsAcceptableInCurrentZone(Int32 MI) {
   if (CCheat::IsPopulationCheatActive())
     return true;
 
-  Int32 PedRace = ((CPedModelInfo *)CModelInfo::GetModelInfo(MI))->GetRace();
+  Int32 PedRace = AsPedModelInfo(CModelInfo::GetModelInfo(MI))->GetRace();
 
   if (PedRace != 0 &&
       !(m_pCurrZoneInfo->ZonePopulationRace & (1 << (PedRace - 1))))

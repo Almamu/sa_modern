@@ -97,7 +97,7 @@ CTask *CPedAttractor::GetTaskForPed(CPed *pPed) const {
           }
         }
       }
-      ((CPedTaskPair &)pedTaskPair).m_bUsedTask = true;
+      const_cast<CPedTaskPair &>(pedTaskPair).m_bUsedTask = true;
       break;
     }
   }
@@ -418,7 +418,7 @@ void *CPedAttractor::operator new(size_t nSize) {
 }
 
 void CPedAttractor::operator delete(void *pVoid) {
-  CPools::GetPedAttractorPool().Delete((CPedAttractor *)pVoid);
+  CPools::GetPedAttractorPool().Delete(static_cast<CPedAttractor *>(pVoid));
 }
 
 bool CPedShelterAttractor::IsAtHeadOfQueue(CPed *pPed) const { return true; }
@@ -937,9 +937,9 @@ bool CPedAttractorManager::HasQueueTailArrivedAtSlot(const C2dEffect *pEffect,
                ? true
                : false;
 
-  CTaskComplexWaitAtAttractor *pTask =
-      (CTaskComplexWaitAtAttractor *)pTail->GetPedIntelligence()
-          ->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_WAIT_AT_ATTRACTOR);
+  CTaskComplexWaitAtAttractor *pTask = AsTask<CTaskComplexWaitAtAttractor>(
+      pTail->GetPedIntelligence()->FindTaskActiveByType(
+          CTaskTypes::TASK_COMPLEX_WAIT_AT_ATTRACTOR));
   return (pTask && pTask->GetQueueSlot() == iTargetSlot);
 }
 

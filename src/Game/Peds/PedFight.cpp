@@ -82,15 +82,15 @@ RwFrame *RecurseFrameChildrenVisibilityCB(RwFrame *pFrame, void *pData) {
 
 RwObject *CloneAtomicToFrameCB(RwObject *pObject, void *pData) {
   RpAtomic *pCurrentAtomic;
-  pCurrentAtomic = RpAtomicClone((RpAtomic *)pObject);
-  RpAtomicSetFrame(pCurrentAtomic, (RwFrame *)pData);
+  pCurrentAtomic = RpAtomicClone(reinterpret_cast<RpAtomic *>(pObject));
+  RpAtomicSetFrame(pCurrentAtomic, static_cast<RwFrame *>(pData));
   RpClumpAddAtomic(pNastyClump, pCurrentAtomic);
   CVisibilityPlugins::SetAtomicRenderCallback(pCurrentAtomic, nullptr);
   return pObject;
 }
 
 RwFrame *RecurseFrameChildrenToCloneCB(RwFrame *pFrame, void *pData) {
-  RwFrame *pParentCloneFrame = (RwFrame *)pData;
+  RwFrame *pParentCloneFrame = static_cast<RwFrame *>(pData);
   RwFrame *pNewCloneFrame = RwFrameCreate();
   RwFrameAddChild(pParentCloneFrame, pNewCloneFrame);
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
@@ -116,11 +116,10 @@ void CPed::SpawnFlyingComponent(int32 index, int8 dirn) {}
 
 uint8 CPed::DoesLOSBulletHitPed(CColPoint &colPoint) {
   CVector vec(0.0f, 0.0f, 0.0f);
-  RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)m_pRwObject);
+  RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(GetRwClump());
   int32 bone = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[PED_HEAD]->boneTag);
   RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + bone;
-  RwV3dTransformPoints((RwV3d *)&vec, (RwV3d *)&vec, 1, pMatrix);
+  RwV3dTransformPoints(&vec, &vec, 1, pMatrix);
 
   if (m_nPedState != PED_FALL) {
     if (colPoint.GetPosition().z < vec.z)
@@ -138,8 +137,7 @@ void CPed::RemoveWeaponAnims(int32 nWeaponType, float fBlendDelta) {
   bool bFoundNonPartial = false;
 
   for (int32 i = 0; i < 34; i++) {
-    pAnim = RpAnimBlendClumpGetAssociation((RpClump *)m_pRwObject,
-                                           ANIM_WEAPON_ATTACK);
+    pAnim = RpAnimBlendClumpGetAssociation(GetRwClump(), ANIM_WEAPON_ATTACK);
     if (pAnim) {
       pAnim->SetFlag(ABA_FLAG_ISBLENDAUTOREMOVE);
       if (pAnim->IsFlagSet(ABA_FLAG_ISPARTIAL))
@@ -150,17 +148,16 @@ void CPed::RemoveWeaponAnims(int32 nWeaponType, float fBlendDelta) {
   }
 
   if (bFoundNonPartial)
-    CAnimManager::BlendAnimation((RpClump *)m_pRwObject, m_motionAnimGroup,
-                                 ANIM_STD_IDLE, -fBlendDelta);
+    CAnimManager::BlendAnimation(GetRwClump(), m_motionAnimGroup, ANIM_STD_IDLE,
+                                 -fBlendDelta);
 }
 
 uint8 CPed::IsPedHeadAbovePos(float fTestHeight) {
   CVector vec(0.0f, 0.0f, 0.0f);
-  RpHAnimHierarchy *pHierarchy =
-      GetAnimHierarchyFromSkinClump((RpClump *)m_pRwObject);
+  RpHAnimHierarchy *pHierarchy = GetAnimHierarchyFromSkinClump(GetRwClump());
   int32 bone = RpHAnimIDGetIndex(pHierarchy, m_aPedFrames[PED_HEAD]->boneTag);
   RwMatrix *pMatrix = RpHAnimHierarchyGetMatrixArray(pHierarchy) + bone;
-  RwV3dTransformPoints((RwV3d *)&vec, (RwV3d *)&vec, 1, pMatrix);
+  RwV3dTransformPoints(&vec, &vec, 1, pMatrix);
 
   if (vec.z > GetPosition().z + fTestHeight)
     return true;
@@ -193,7 +190,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
     return;
 
   if (m_pEntityStandingOn && m_pEntityStandingOn->GetIsTypeVehicle()) {
-    if (((CVehicle *)m_pEntityStandingOn)->GetBaseVehicleType() ==
+    if (AsVehicle(m_pEntityStandingOn)->GetBaseVehicleType() ==
         VEHICLE_TYPE_BOAT)
       return;
     if (IsPlayer())
@@ -204,8 +201,9 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
     return;
 
   CTaskComplexDestroyCarMelee *taskDestroyCar =
-      (CTaskComplexDestroyCarMelee *)GetPedIntelligence()->FindTaskActiveByType(
-          CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE);
+      AsTask<CTaskComplexDestroyCarMelee>(
+          GetPedIntelligence()->FindTaskActiveByType(
+              CTaskTypes::TASK_COMPLEX_DESTROY_CAR_MELEE));
   if (taskDestroyCar) {
     if (taskDestroyCar->GetVehicle() == pVehicle) {
       CVector moveSpeed = pVehicle->m_vecMoveSpeed;
@@ -334,7 +332,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
 
         if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR) {
           CPhysical *pBonnet =
-              ((CAutomobile *)pVehicle)->RemoveBonnetInPedCollision();
+              AsAutomobile(pVehicle)->RemoveBonnetInPedCollision();
           if (pBonnet) {
             if (CGeneral::GetRandomNumber() & 1)
               pBonnet->SetMoveSpeed(GetMoveSpeed() +
@@ -418,7 +416,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
       event.SetAnimInfo(ANIM_STD_PED, nAnim, fAnimBlendSpeed, fAnimPlaySpeed);
       if (bAddAnims) {
         CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)m_pRwObject, ANIM_STD_PED, nAnim, fAnimBlendSpeed);
+            GetRwClump(), ANIM_STD_PED, nAnim, fAnimBlendSpeed);
         pAnim->SetSpeed(fAnimPlaySpeed);
         event.SetAnimAdded();
       }
@@ -462,7 +460,7 @@ void CPed::KillPedWithCar(CVehicle *pVehicle, float fImpulse, bool bAddAnims) {
       event.SetAnimInfo(ANIM_STD_PED, nAnim, 8.0f, 1.0f);
       if (bAddAnims) {
         CAnimBlendAssociation *pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)m_pRwObject, ANIM_STD_PED, nAnim, 8.0f);
+            GetRwClump(), ANIM_STD_PED, nAnim, 8.0f);
         pAnim->SetSpeed(1.0f);
         event.SetAnimAdded();
       }
