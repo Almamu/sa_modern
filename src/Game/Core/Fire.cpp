@@ -558,8 +558,8 @@ void CCreepingFire::Update() {
   // s at 25 fps, 10 s at 300. Here a cell is visited every 40 ms of the game
   // clock, PC's frame at its 25 fps, as many as the frame's 40 ms (at most the
   // grid)
-  UInt32 Cell = CTimer::GetPreviousTimeInMilliseconds() / FIRE_FRAME_MS;
-  UInt32 LastCell = CTimer::GetTimeInMilliseconds() / FIRE_FRAME_MS;
+  uint32 Cell = CTimer::GetPreviousTimeInMilliseconds() / FIRE_FRAME_MS;
+  uint32 LastCell = CTimer::GetTimeInMilliseconds() / FIRE_FRAME_MS;
 
   if (LastCell - Cell > CRFIRE_GRIDSIZE * CRFIRE_GRIDSIZE)
     Cell = LastCell - CRFIRE_GRIDSIZE * CRFIRE_GRIDSIZE;

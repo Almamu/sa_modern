@@ -1104,6 +1104,13 @@ public:
   void CameraRunFOVLockOnLerp(CVector *);
   void CameraSetupFOVLockOn(CVector *, CVector *, float, float, bool);
   void ProcessFOVLockOnCam(CVector *, float, float, bool);
+
+private:
+  // sa_modern's, not PC's (Camera.cpp): a cinema shot's camera, and whether
+  // the mouse turns the first player's camera
+  template <size_t N>
+  static int32 CinemaShotCam(const int32 (&Sequence)[N], int32 Shot);
+  static bool MouseCameraIsTheFirstPlayers();
 };
 
 // libGTASA inlines every read, and PC's out-of-line copy 70cdd0 lands among

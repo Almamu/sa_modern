@@ -315,4 +315,13 @@ public:
   static void SetFogBlue(uint16 Fog) {
     m_CurrentColours.m_nSkyBottomBlue = Fog;
   }
+
+private:
+  // sa_modern's, not PC's (TimeCycle.cpp): the PS2's far clip boxes
+  static float FarClipBoxStrength(const CVector &vec, float minX, float minY,
+                                  float minZ, float maxX, float maxY,
+                                  float maxZ, float range);
+  static float PS2FarClipAt(const CVector &vec, float farClip,
+                            CTimeCycleBox *const pcBoxes[2],
+                            const float pcStrengths[2]);
 };

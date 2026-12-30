@@ -2482,7 +2482,7 @@ int main(int argc, char **argv) {
 
   // the saved controls (sa.ini's, #5664), over the defaults set above, as
   // osw.cpp's WinMain: PC read gta_sa.set's
-  LoadSavedControls();
+  CControllerConfigManager::LoadSavedControls();
   // the selection window's resolution, now that the controls in memory are the
   // file's (see dialogModeToSave)
   if (dialogModeToSave) {

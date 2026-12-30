@@ -3533,7 +3533,7 @@ void CWorld::RemoveEntityInsteadOfProcessingIt(CEntity *pEntityToRemove) {
 // bikes. Clearing an area stores every vehicle of interest (one the player
 // used) in the nearest impound, helicopters, planes, trailers and boats
 // included, which no impound has room for or can be driven out of
-static bool CanVehicleBeImpounded(CVehicle *pVehicle) {
+bool CWorld::CanVehicleBeImpounded(CVehicle *pVehicle) {
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
     return true; // the BMX too
   return pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
