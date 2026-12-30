@@ -88,4 +88,16 @@ public:
 
 private:
   static int32 ms_MenuPlayer;
+
+private:
+  // PlayerPads.cpp says more at each: the first player's control method while
+  // the menu shows the second player's settings, and their sa.ini keys
+  static int8 ms_nSavedControlMethod;
+  static bool *InvertOf(CPlayerPadSettings &Settings, int i);
+  static int32 ReadNumber(const char *Name, int32 Default, int32 Lowest,
+                          int32 Highest);
+  static void WriteNumber(const char *Name, int32 Value);
+  static void
+      DefaultPlayerTwoBindings(CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]);
+  static void SwapSettingsWithMenu();
 };
