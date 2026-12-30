@@ -32,7 +32,7 @@ using psGlobalType = struct {
   void *pJoy2Device; // 0x24
 };
 
-#define PSGLOBAL(var) (((psGlobalType *)(RsGlobal.ps))->var)
+#define PSGLOBAL(var) (static_cast<psGlobalType *>(RsGlobal.ps)->var)
 
 // osw.cpp's constants. Real names unknown for all of them: Android's OS layer
 // is another, and the original's are lost. the device selection dialog and its

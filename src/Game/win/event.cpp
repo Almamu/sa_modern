@@ -553,10 +553,10 @@ RsEventStatus HandleKeyUp(RsKeyStatus *pKeyStatus) {
 static RsEventStatus KeyboardHandler(RsEvent event, void *param) {
   switch (event) {
   case rsKEYDOWN:
-    return HandleKeyDown((RsKeyStatus *)param);
+    return HandleKeyDown(static_cast<RsKeyStatus *>(param));
 
   case rsKEYUP:
-    return HandleKeyUp((RsKeyStatus *)param);
+    return HandleKeyUp(static_cast<RsKeyStatus *>(param));
 
   default:
     return rsEVENTNOTPROCESSED;
@@ -648,11 +648,11 @@ static RsEventStatus HandlePadButtonUp(RwInt32 *pPadID) {
 static RsEventStatus PadHandler(RsEvent event, void *param) {
   switch (event) {
   case rsPADBUTTONDOWN: {
-    return HandlePadButtonDown((RwInt32 *)param);
+    return HandlePadButtonDown(static_cast<RwInt32 *>(param));
   }
 
   case rsPADBUTTONUP: {
-    return HandlePadButtonUp((RwInt32 *)param);
+    return HandlePadButtonUp(static_cast<RwInt32 *>(param));
   }
 
   default: {
