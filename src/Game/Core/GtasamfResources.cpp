@@ -1,7 +1,7 @@
 // not PC's: gtasamf's resource table (GtasamfResources.h). Every member runs on
-// the game's main thread, inside gtasamf's calls from the streaming code, except
-// cd_complete (none here: sa_modern's CdStream is polled, and its CdStreamWait
-// asks gtasamf_embed_cd_busy)
+// the game's main thread, inside gtasamf's calls from the streaming code,
+// except cd_complete (none here: sa_modern's CdStream is polled, and its
+// CdStreamWait asks gtasamf_embed_cd_busy)
 #include "GtasamfResources.h"
 
 #include "../ModelInfo/ModelInfo.h"
@@ -96,7 +96,8 @@ gtasamf_i32 GTASAMF_CDECL GtasamfBufferGrow(gtasamf_u32 sectors) {
 }
 
 // the streaming slot of a model or texture dictionary the game's data names
-// but no archive has ("infernus.dff"), or -1: what LoadCdDirectory would give it
+// but no archive has ("infernus.dff"), or -1: what LoadCdDirectory would give
+// it
 gtasamf_i32 GTASAMF_CDECL GtasamfSlotForName(const char *entry) {
   char name[32];
   const char *dot = strrchr(entry, '.');
