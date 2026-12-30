@@ -446,7 +446,8 @@ CTask *CTaskInteriorUseInfo::CreateNextSubTask(CPed *pPed) {
             pShopKeeper->GetPedIntelligence()->GetTaskDefault();
         if (pShopKeeperTask->GetTaskType() ==
             CTaskTypes::TASK_INTERIOR_SHOPKEEPER) {
-          ((CTaskInteriorShopKeeper *)pShopKeeperTask)->m_startServeAnim = true;
+          AsTask<CTaskInteriorShopKeeper>(pShopKeeperTask)->m_startServeAnim =
+              true;
           pPed->Say(CONTEXT_GLOBAL_SHOP_BUY, 0, 1.0f, false, false, false);
           CTaskComplexSequence *pSeqTask = new CTaskComplexSequence();
           pSeqTask->AddTask(new CTaskSimpleRunAnim(
@@ -526,7 +527,7 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
 
   if (m_taskFinished) {
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_INT_LOUNGE_CHAIR_OUT);
+        pPed->GetRwClump(), ANIM_INT_LOUNGE_CHAIR_OUT);
     if (!pAnim)
       return true;
   }
@@ -540,9 +541,9 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
       if (!m_updatePedPos) {
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB,
                                    nullptr);
-        m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-            ANIM_INT_LOUNGE_CHAIR_OUT, 1000.0f);
+        m_pAnim =
+            CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
+                                         ANIM_INT_LOUNGE_CHAIR_OUT, 1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
         return false;
@@ -558,22 +559,22 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
           if (m_duration >= 0)
             m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
           m_pAnim = CAnimManager::BlendAnimation(
-              (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+              pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
               ANIM_INT_LOUNGE_CHAIR_LOOP, 1000.0f);
           m_pAnim->SetFinishCallback(FinishAnimCB, this);
           m_updatePedPos = true;
         } else {
           m_pAnim = CAnimManager::BlendAnimation(
-              (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-              ANIM_INT_LOUNGE_CHAIR_IN, 4.0f);
+              pPed->GetRwClump(), ANIM_INT_HOUSE_PED, ANIM_INT_LOUNGE_CHAIR_IN,
+              4.0f);
           m_pAnim->SetFinishCallback(FinishAnimCB, this);
         }
       } else if (m_prevAnimId == ANIM_INT_LOUNGE_CHAIR_IN) {
         if (m_duration >= 0)
           m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
-        m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-            ANIM_INT_LOUNGE_CHAIR_LOOP, 1000.0f);
+        m_pAnim =
+            CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
+                                         ANIM_INT_LOUNGE_CHAIR_LOOP, 1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
       }
@@ -600,9 +601,9 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
       if (m_pAnim->GetAnimId() != ANIM_INT_LOUNGE_CHAIR_OUT) {
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB,
                                    nullptr);
-        m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
-            ANIM_INT_LOUNGE_CHAIR_OUT, 1000.0f);
+        m_pAnim =
+            CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
+                                         ANIM_INT_LOUNGE_CHAIR_OUT, 1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
       }
@@ -667,7 +668,8 @@ bool CTaskInteriorSitInChair::ProcessPed(CPed *pPed) {
 
 void CTaskInteriorSitInChair::FinishAnimCB(CAnimBlendAssociation *pAnim,
                                            void *pData) {
-  CTaskInteriorSitInChair *pTask = (CTaskInteriorSitInChair *)pData;
+  CTaskInteriorSitInChair *pTask =
+      static_cast<CTaskInteriorSitInChair *>(pData);
   pTask->m_prevAnimId = (AnimationId)pAnim->GetAnimId();
   if (pTask->m_prevAnimId == ANIM_INT_LOUNGE_CHAIR_OUT) {
     pAnim->SetBlendDelta(-1000.0f);
@@ -734,7 +736,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
 
   if (m_taskFinished) {
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, (AnimationId)(m_animOffset + 2));
+        pPed->GetRwClump(), (AnimationId)(m_animOffset + 2));
     if (!pAnim) {
       pPed->GetPedIntelligence()->SetPedThreatScannerActivationState(
           true, false, false);
@@ -757,7 +759,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB,
                                    nullptr);
         m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+            pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
             (AnimationId)(m_animOffset + 2), 1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
@@ -778,21 +780,21 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
         if (m_duration >= 0)
           m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
         m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+            pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
             (AnimationId)(m_animOffset + 1), 1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
       } else {
-        m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                               ANIM_INT_HOUSE_PED,
-                                               (AnimationId)m_animOffset, 4.0f);
+        m_pAnim =
+            CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
+                                         (AnimationId)m_animOffset, 4.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
       }
     } else if (m_prevAnimId == m_animOffset) {
       if (m_duration >= 0)
         m_taskTimer.Set(CTimer::GetTimeInMilliseconds(), m_duration);
       m_pAnim = CAnimManager::BlendAnimation(
-          (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+          pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
           (AnimationId)(m_animOffset + 1), 1000.0f);
       m_pAnim->SetFinishCallback(FinishAnimCB, this);
       m_updatePedPos = true;
@@ -824,7 +826,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
         m_pAnim->GetAnimId() != m_animOffset + 2) {
       m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB, nullptr);
       m_pAnim = CAnimManager::BlendAnimation(
-          (RpClump *)pPed->m_pRwObject, ANIM_INT_HOUSE_PED,
+          pPed->GetRwClump(), ANIM_INT_HOUSE_PED,
           (AnimationId)(m_animOffset + 2), 1000.0f);
       m_pAnim->SetFinishCallback(FinishAnimCB, this);
       m_updatePedPos = true;
@@ -857,7 +859,7 @@ bool CTaskInteriorLieInBed::ProcessPed(CPed *pPed) {
 
 void CTaskInteriorLieInBed::FinishAnimCB(CAnimBlendAssociation *pAnim,
                                          void *pData) {
-  CTaskInteriorLieInBed *pTask = (CTaskInteriorLieInBed *)pData;
+  CTaskInteriorLieInBed *pTask = static_cast<CTaskInteriorLieInBed *>(pData);
   pTask->m_prevAnimId = (AnimationId)pAnim->GetAnimId();
   if (pTask->m_prevAnimId == pTask->m_animOffset + 2) {
     pAnim->SetBlendDelta(-1000.0f);
@@ -915,7 +917,7 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed) {
 
   if (m_taskFinished) {
     CAnimBlendAssociation *pAnim = RpAnimBlendClumpGetAssociation(
-        (RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_DESK_OUT);
+        pPed->GetRwClump(), ANIM_INT_OFFICE_DESK_OUT);
     if (!pAnim) {
       float heading =
           CGeneral::LimitRadianAngle(pPed->GetCurrentHeading() + PI);
@@ -937,8 +939,8 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed) {
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB,
                                    nullptr);
         m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED,
-            ANIM_INT_OFFICE_DESK_OUT, 1000.0f);
+            pPed->GetRwClump(), ANIM_INT_OFFICE_PED, ANIM_INT_OFFICE_DESK_OUT,
+            1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
         return false;
@@ -958,9 +960,9 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed) {
         m_updatePedPos = true;
         return false;
       }
-      m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                             ANIM_INT_OFFICE_PED,
-                                             ANIM_INT_OFFICE_DESK_IN, 4.0f);
+      m_pAnim =
+          CAnimManager::BlendAnimation(pPed->GetRwClump(), ANIM_INT_OFFICE_PED,
+                                       ANIM_INT_OFFICE_DESK_IN, 4.0f);
       m_pAnim->SetFinishCallback(FinishAnimCB, this);
     } else if (m_prevAnimId == ANIM_INT_OFFICE_DESK_IN) {
       if (m_duration >= 0)
@@ -990,8 +992,8 @@ bool CTaskInteriorSitAtDesk::ProcessPed(CPed *pPed) {
         m_pAnim->SetDeleteCallback(CDefaultAnimCallback::DefaultAnimCB,
                                    nullptr);
         m_pAnim = CAnimManager::BlendAnimation(
-            (RpClump *)pPed->m_pRwObject, ANIM_INT_OFFICE_PED,
-            ANIM_INT_OFFICE_DESK_OUT, 1000.0f);
+            pPed->GetRwClump(), ANIM_INT_OFFICE_PED, ANIM_INT_OFFICE_DESK_OUT,
+            1000.0f);
         m_pAnim->SetFinishCallback(FinishAnimCB, this);
         m_updatePedPos = true;
       }
@@ -1049,9 +1051,8 @@ void CTaskInteriorSitAtDesk::StartRandomLoopAnim(CPed *pPed, float blendSpeed) {
         INTERIOR_DESK_SHORT_LOOP_MIN_TIME, INTERIOR_DESK_SHORT_LOOP_MAX_TIME);
   }
 
-  m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                         ANIM_INT_OFFICE_PED,
-                                         (AnimationId)animId, blendSpeed);
+  m_pAnim = CAnimManager::BlendAnimation(
+      pPed->GetRwClump(), ANIM_INT_OFFICE_PED, (AnimationId)animId, blendSpeed);
   m_pAnim->SetFinishCallback(FinishAnimCB, this);
   m_animTimer.Set(CTimer::GetTimeInMilliseconds(), animDuration);
 }
@@ -1071,15 +1072,14 @@ void CTaskInteriorSitAtDesk::StartRandomOneOffAnim(CPed *pPed) {
   else
     animId = ANIM_INT_OFFICE_DESK_CRASH;
 
-  m_pAnim = CAnimManager::BlendAnimation((RpClump *)pPed->m_pRwObject,
-                                         ANIM_INT_OFFICE_PED,
-                                         (AnimationId)animId, 4.0f);
+  m_pAnim = CAnimManager::BlendAnimation(
+      pPed->GetRwClump(), ANIM_INT_OFFICE_PED, (AnimationId)animId, 4.0f);
   m_pAnim->SetFinishCallback(FinishAnimCB, this);
 }
 
 void CTaskInteriorSitAtDesk::FinishAnimCB(CAnimBlendAssociation *pAnim,
                                           void *pData) {
-  CTaskInteriorSitAtDesk *pTask = (CTaskInteriorSitAtDesk *)pData;
+  CTaskInteriorSitAtDesk *pTask = static_cast<CTaskInteriorSitAtDesk *>(pData);
   pTask->m_prevAnimId = (AnimationId)pAnim->GetAnimId();
   if (pTask->m_prevAnimId == ANIM_INT_OFFICE_DESK_OUT) {
     pAnim->SetBlendDelta(-1000.0f);

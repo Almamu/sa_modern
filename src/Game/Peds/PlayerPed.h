@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "../Core/Wanted.h"
 #include "../Core/player.h"
 #include "Ped.h"
@@ -110,7 +112,7 @@ public:
   void Compute3rdPersonMouseTarget(bool bUseCrosshair);
   void DrawTriangleForMouseRecruitPed() const;
   void ResetSprintEnergy();
-  CPad *GetPadFromPlayer();
+  CPad *GetPadFromPlayer() const;
   Bool8 CanPlayerStartMission();
   void SetWantedLevel(Int32 NewLevel);
   void MakeChangesForNewWeapon(eWeaponType NewWeaponType);
@@ -128,3 +130,16 @@ public:
   // it: a payment (#3499)
   void DebugMarkVisiblePeds();
 };
+
+// The ped as the player its type says it is (#6074), for the cast after
+// a test of IsPlayer(): a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CPlayerPed *) cast at each use)
+inline CPlayerPed *AsPlayerPed(CPed *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->IsPlayer());
+  return static_cast<CPlayerPed *>(p);
+}
+inline const CPlayerPed *AsPlayerPed(const CPed *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->IsPlayer());
+  return static_cast<const CPlayerPed *>(p);
+}

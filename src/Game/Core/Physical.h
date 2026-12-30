@@ -6,6 +6,7 @@
 #include "../Weapons/WeaponInfo.h"
 #include "Entity.h"
 #include "EntryInfoList.h"
+#include "TypeCheck.h"
 #include "dma.h"
 #include <rtquat.h>
 #include <rwcore.h>
@@ -285,3 +286,16 @@ public:
   bool ProcessShiftSectorList(Int32 x, Int32 y);
   bool ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList);
 };
+
+// The entity as the physical its type says it is (#6074), for the cast after
+// a test of GetIsPhysical, or of GetIsTypeVehicle, GetIsTypePed or
+// GetIsTypeObject: a debug build tests it again (Core/TypeCheck.h). real name
+// unknown: named for what it returns (was a (CPhysical *) cast at each use)
+inline CPhysical *AsPhysical(CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsPhysical());
+  return static_cast<CPhysical *>(p);
+}
+inline const CPhysical *AsPhysical(const CEntity *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetIsPhysical());
+  return static_cast<const CPhysical *>(p);
+}

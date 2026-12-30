@@ -315,13 +315,14 @@ public:
   static CPtrListDoubleLink ms_listObjectsWithControlCode;
   static CPtrListDoubleLink ms_listMovingEntityPtrs;
   static CEntity *TestSphereAgainstWorld(CVector Coors, float Radius,
-                                         CEntity *pException,
+                                         const CEntity *pException,
                                          bool bCheckBuildings,
                                          bool bCheckVehicles, bool bCheckPeds,
                                          bool bCheckObjects, bool bCheckDummies,
                                          bool bCamIgnoreCertainObjects);
   static CEntity *TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
-                                              float Radius, CEntity *pException,
+                                              float Radius,
+                                              const CEntity *pException,
                                               bool bCamIgnoreCertainObjects);
   static bool GetIsLineOfSightClear(const CVector &vecStart,
                                     const CVector &vecEnd, bool bCheckBuildings,

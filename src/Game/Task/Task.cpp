@@ -10,7 +10,7 @@ CTask::CTask() { m_pParent = nullptr; }
 
 CTask::~CTask() {}
 
-bool CTask::IsTaskPtr(void *pData) {
+bool CTask::IsTaskPtr(const void *pData) {
   CTaskPool &pool = CPools::GetTaskPool();
   CTask *pTask;
   int32 i = pool.GetSize();
@@ -37,7 +37,7 @@ bool8 CTask::IsGoToTask(const CTask *pTask) {
 void *CTask::operator new(size_t nSize) { return CPools::GetTaskPool().New(); }
 
 void CTask::operator delete(void *pVoid) {
-  CPools::GetTaskPool().Delete((CTask *)pVoid);
+  CPools::GetTaskPool().Delete(static_cast<CTask *>(pVoid));
 }
 
 CTaskSimple::CTaskSimple() {}

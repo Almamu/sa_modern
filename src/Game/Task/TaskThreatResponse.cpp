@@ -31,12 +31,12 @@ CTaskComplexInvestigateDeadPed::CTaskComplexInvestigateDeadPed(CPed *pDeadPed)
     : CTaskComplex(), m_pDeadPed(pDeadPed), m_vTargetPos(0, 0, 0),
       m_fTargetHeading(0), m_vStartPos(0, 0, 0), m_iLookTime(0) {
   if (m_pDeadPed)
-    REGREF(m_pDeadPed, (CEntity **)&m_pDeadPed);
+    REGREF(m_pDeadPed, &m_pDeadPed);
 }
 
 CTaskComplexInvestigateDeadPed::~CTaskComplexInvestigateDeadPed() {
   if (m_pDeadPed)
-    CLEAN_UP_REFERENCE(m_pDeadPed, (CEntity **)&m_pDeadPed);
+    CLEAN_UP_REFERENCE(m_pDeadPed, &m_pDeadPed);
 }
 
 void CTaskComplexInvestigateDeadPed::ComputeTargetPos(CPed *pPed,
@@ -104,7 +104,7 @@ CTask *CTaskComplexInvestigateDeadPed::ControlSubTask(CPed *pPed) {
 
     {
       CTaskComplexGoToPointAndStandStill *p =
-          (CTaskComplexGoToPointAndStandStill *)m_pSubTask;
+          AsTask<CTaskComplexGoToPointAndStandStill>(m_pSubTask);
       CVector vLastTargetPos = m_vTargetPos;
       CVector vNewTargetPos;
       ComputeTargetPos(pPed, vNewTargetPos);
@@ -174,12 +174,12 @@ CTaskComplexReactToGunAimedAt::CTaskComplexReactToGunAimedAt(
     CPed *pAggressorPed)
     : CTaskComplex(), m_pAggressorPed(pAggressorPed) {
   if (m_pAggressorPed)
-    REGREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
+    REGREF(m_pAggressorPed, &m_pAggressorPed);
 }
 
 CTaskComplexReactToGunAimedAt::~CTaskComplexReactToGunAimedAt() {
   if (m_pAggressorPed)
-    CLEAN_UP_REFERENCE(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
+    CLEAN_UP_REFERENCE(m_pAggressorPed, &m_pAggressorPed);
 }
 
 CTask *CTaskComplexReactToGunAimedAt::CreateNextSubTask(CPed *pPed) {
@@ -305,16 +305,16 @@ CTaskComplexWaitForBackup::CTaskComplexWaitForBackup(CPed *pAggressorPed,
     : CTaskComplex(), m_fWaitDistance(fWaitDistance),
       m_pAggressorPed(pAggressorPed), m_pBackupPed(pBackupPed) {
   if (m_pAggressorPed) {
-    REGREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
+    REGREF(m_pAggressorPed, &m_pAggressorPed);
   }
   if (m_pBackupPed) {
-    REGREF(m_pBackupPed, (CEntity **)&m_pBackupPed);
+    REGREF(m_pBackupPed, &m_pBackupPed);
   }
 }
 
 CTaskComplexWaitForBackup::~CTaskComplexWaitForBackup() {
-  TIDYREF(m_pAggressorPed, (CEntity **)&m_pAggressorPed);
-  TIDYREF(m_pBackupPed, (CEntity **)&m_pBackupPed);
+  TIDYREF(m_pAggressorPed, &m_pAggressorPed);
+  TIDYREF(m_pBackupPed, &m_pBackupPed);
 }
 
 CTask *CTaskComplexWaitForBackup::CreateNextSubTask(CPed *pPed) {
@@ -474,7 +474,7 @@ CTask *CTaskComplexExtinguishFires::ControlSubTask(CPed *pPed) {
 
     if (m_pFire != pFire) {
       m_pFire = pFire;
-      ((CTaskComplexGoToPointAndStandStill *)m_pSubTask)
+      AsTask<CTaskComplexGoToPointAndStandStill>(m_pSubTask)
           ->SetTarget(pFire->m_vLocation, EXTINGUISH_FIRES_TARGET_RADIUS,
                       CTaskComplexGoToPointAndStandStill::ms_fSlowDownDistance);
     }

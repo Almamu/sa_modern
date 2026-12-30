@@ -152,7 +152,7 @@ void CTaskManager::ClearTaskEventResponse() {
 
 void CTaskManager::AddSubTasks(CTask *pTask) {
   while (pTask && !pTask->IsSimpleTask()) {
-    CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
+    CTaskComplex *pComplexTask = AsTask<CTaskComplex>(pTask);
     CTask *pSubTask = pComplexTask->CreateFirstSubTask(m_pPed);
     if (pSubTask) {
       pComplexTask->SetSubTask(pSubTask);
@@ -205,7 +205,7 @@ void CTaskManager::ManageTasks() {
       }
 
       pSimplestTask = GetSimplestTask(m_tasks[iPriority]);
-      if (((CTaskSimple *)pSimplestTask)->ProcessPed(m_pPed)) {
+      if (AsTask<CTaskSimple>(pSimplestTask)->ProcessPed(m_pPed)) {
         SetNextSubTask(pSimplestTask->GetParent());
         if (!m_tasks[iPriority]->GetSubTask()) {
           delete m_tasks[iPriority];
@@ -232,7 +232,7 @@ void CTaskManager::ManageTasks() {
           bFoundSimpleTaskThatIsntFinished = true;
         } else {
           pSimplestTask = GetSimplestTask(pTaskSecondary);
-          if (((CTaskSimple *)pSimplestTask)->ProcessPed(m_pPed)) {
+          if (AsTask<CTaskSimple>(pSimplestTask)->ProcessPed(m_pPed)) {
             SetNextSubTask(pSimplestTask->GetParent());
             if (!pTaskSecondary->GetSubTask()) {
               delete pTaskSecondary;
@@ -286,7 +286,7 @@ void CTaskManager::SetNextSubTask(CTask *pTask) {
   if (pTask == nullptr)
     return;
 
-  CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
+  CTaskComplex *pComplexTask = AsTask<CTaskComplex>(pTask);
   CTask *pSubTask = pComplexTask->CreateNextSubTask(m_pPed);
 
   if (pSubTask) {
@@ -314,7 +314,7 @@ void CTaskManager::ParentsControlChildren(CTask *pTask) {
   if (pTask->IsSimpleTask())
     return;
 
-  CTaskComplex *pComplexTask = (CTaskComplex *)pTask;
+  CTaskComplex *pComplexTask = AsTask<CTaskComplex>(pTask);
   CTask *pOldSubTask = pComplexTask->GetSubTask();
   CTask *pNewSubTask = pComplexTask->ControlSubTask(m_pPed);
 

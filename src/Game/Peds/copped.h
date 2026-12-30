@@ -1,6 +1,8 @@
 // Partial: declarations are added as decompiled units need them.
 #pragma once
 
+#include "../Core/TypeCheck.h"
+
 #include "Ped.h"
 
 // 0x7c4 bytes, the ped pool's stride: the ped pool's storage is sized by
@@ -44,3 +46,16 @@ public:
   void RemoveCriminalToKill(CPed *pCriminal, int32 i);
   void ClearCriminalsToKill();
 };
+
+// The ped as the cop its type says it is (#6074), for the cast after
+// a test of GetPedType() == PEDTYPE_COP: a debug build tests it again
+// (Core/TypeCheck.h). real name unknown: named for what it returns (was a
+// (CCopPed *) cast at each use)
+inline CCopPed *AsCopPed(CPed *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetPedType() == PEDTYPE_COP);
+  return static_cast<CCopPed *>(p);
+}
+inline const CCopPed *AsCopPed(const CPed *p) {
+  GTASA_TYPE_ASSERT(p == nullptr || p->GetPedType() == PEDTYPE_COP);
+  return static_cast<const CCopPed *>(p);
+}
