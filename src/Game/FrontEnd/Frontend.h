@@ -251,12 +251,13 @@ enum {
 #define LOD_MAX 4.0f
 // #6026 (the user's request, 2026-12-29): steps of 0.05 past 1.8 (0.2 before),
 // for a finer choice, on a longer slider (LOD_SLIDER_*: from where the five
-// languages' row names have ended, German's and French's last, to PC's end)
+// languages' row names have ended, Spanish's last (#6026: it touched the
+// slider at 432), to PC's end)
 #define LOD_EXTRA_STEP 0.05f
 #define LOD_EXTRA_NUM_STEPS 44.0f
-#define LOD_SLIDER_X 432.0f                 // SLIDER_X less the extra length
-#define LOD_SLIDER_LENGTH 168.0f            // 1.68 times SLIDER_LENGTH
-#define LOD_SLIDER_SEGMENTS 27              // DisplaySlider's 16, as much more
+#define LOD_SLIDER_X 448.0f                 // SLIDER_X less the extra length
+#define LOD_SLIDER_LENGTH 152.0f            // 1.52 times SLIDER_LENGTH
+#define LOD_SLIDER_SEGMENTS 24              // DisplaySlider's 16, as much more
 float LodSliderPosition(float lod);         // #5729: Frontend.cpp
 #define MOUSE_ACCEL_SLIDER_POSITIONS 16     // the fix's own (#5525)
 #define MOUSE_ACCEL_STEPS_PER_DOUBLING 3.0f // the fix's own (#5525)
