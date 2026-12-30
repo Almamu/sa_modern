@@ -89,8 +89,8 @@ static void ReloadSavedPadBindings() {
   static CControllerConfig now[NUM_OF_CONTROLLER_ACTIONS][MAX_WAYS_OF_CONTROL];
   memcpy(now, ControlsManager.ConfigurationForAction, sizeof(now));
 
-  bool loaded =
-      ReadBindingsFromUserSettings(ControlsManager.ConfigurationForAction) > 0;
+  bool loaded = CControllerConfigManager::ReadBindingsFromUserSettings(
+                    ControlsManager.ConfigurationForAction) > 0;
 
   int saved = 0;
   for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -100,7 +100,7 @@ static void ReloadSavedPadBindings() {
   }
   // a sa.ini written since #6048 keeps its pad controls deleted, every one
   // included (PadBindingsAreSaved)
-  if (!loaded || (!saved && !PadBindingsAreSaved())) {
+  if (!loaded || (!saved && !CControllerConfigManager::PadBindingsAreSaved())) {
     memcpy(ControlsManager.ConfigurationForAction, now, sizeof(now));
   } else {
     for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
@@ -111,9 +111,11 @@ static void ReloadSavedPadBindings() {
       }
     }
   }
-  PortLogInfo("pads: %s\n", loaded && (saved || PadBindingsAreSaved())
-                                ? "the joypad bindings saved in sa.ini"
-                                : "the default joypad bindings");
+  PortLogInfo("pads: %s\n",
+              loaded &&
+                      (saved || CControllerConfigManager::PadBindingsAreSaved())
+                  ? "the joypad bindings saved in sa.ini"
+                  : "the default joypad bindings");
 }
 
 void ReenumeratePads() {

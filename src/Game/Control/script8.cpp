@@ -147,9 +147,10 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_IN_INFO_ZONE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158); the label
-    // is still read, so the script goes on at the right place
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161); the label is still read, so the script goes on
+    // at the right place
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ReadTextLabelFromScript(ZoneLabel, SCRIPT_TEXT_LABEL_LENGTH);
       UpdateCompareFlag(false);
       return 0;

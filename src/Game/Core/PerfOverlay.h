@@ -176,4 +176,15 @@ private:
   static void DrawGraph(float left, float right, float top);
   static void DrawMain(float left, float right, float &y, bool detailed);
   static void DrawPools(float left, float right, float &y);
+
+private:
+  // PerfOverlay.cpp's helpers: the rows' figures and colours
+  static uint64 Since(uint64 now, uint64 before);
+  template <typename T> static void CountPool(CPerfOverlayUse &row, T &pool);
+  static char *Gxt(const char *ascii, int32 slot);
+  static void Ms(char *out, size_t size, float ms);
+  static void Count(char *out, size_t size, float n);
+  static void MB(char *out, size_t size, double mb);
+  static const CRGBA &FrameColour(float ms);
+  static const CRGBA &UseColour(int32 used, int32 size);
 };

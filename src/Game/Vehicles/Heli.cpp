@@ -314,7 +314,7 @@ void CHeli::ProcessControl() {
           // stopped firing until the light lost the player, and one whose wait
           // passed 2^32 opened fire at once. The times are now the clock's
           // signed differences from them; 0, a new heli's, keeps PC's own tests
-          const UInt32 OpenFireTime =
+          const uint32 OpenFireTime =
               m_LastTimeSearchLightWasTooFarAwayToShoot + WaitBeforeOpeningFire;
           if (CTimer::HasPassed(OpenFireTime) &&
               CTimer::GetTimeDifference(CTimer::GetPreviousTimeInMilliseconds(),
@@ -797,7 +797,7 @@ void CHeli::Render() {
   // bytes: cl 13 loads it (sta, rvn, 2026-11-21)
   int ROTOR_MOVING_MAX_ALPHA = 255;
 
-  bool8 bBlurDisc = false;
+  bool bBlurDisc = false;
   {
     int32 alpha1 = ROTOR_MOVING_MAX_ALPHA, alpha2 = 0;
     RpAtomic *pRotorAtomic = nullptr;

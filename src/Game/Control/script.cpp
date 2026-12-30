@@ -170,7 +170,7 @@ Int32 CTheScripts::StoreVehicleIndex;
 Bool8 CTheScripts::bUsingAMultiScriptFile;
 multi_script_struct CTheScripts::MultiScriptArray[NUM_MULTI_SCRIPTS];
 UInt32 CTheScripts::MainScriptSize;
-Int32 CTheScripts::MainScriptCodeDelta;
+int32 CTheScripts::ms_nMainScriptCodeDelta;
 UInt32 CTheScripts::LargestMissionScriptSize;
 Int16 CTheScripts::NumberOfMissionScripts;
 Int16 CTheScripts::NumberOfExclusiveMissionScripts;
@@ -1292,7 +1292,7 @@ bool CTheScripts::IsScriptSpriteIndexValid(int32 spriteIndex) {
 // TV set's screen) still counts, as it's the picture's own. Nothing in normal
 // play's HUD covers it. Not a function of PC's: real name unknown, named from
 // its use in DrawScriptSpritesAndRectangles
-static Bool8 ScriptRectanglesCoverScreen(Bool8 bBeforeFade) {
+bool CTheScripts::ScriptRectanglesCoverScreen(bool8 bBeforeFade) {
   // the grid's points: the middle of each of 16 x 12 cells
   const int32 numColumns = 16;
   const int32 numRows = 12;
@@ -1301,8 +1301,8 @@ static Bool8 ScriptRectanglesCoverScreen(Bool8 bBeforeFade) {
     const float y = (row + 0.5f) * RsGlobal.screenHeight / numRows;
     for (int32 column = 0; column < numColumns; column++) {
       const float x = (column + 0.5f) * RsGlobal.screenWidth / numColumns;
-      Bool8 bCovered = false;
-      for (UInt16 loop = 0; loop < NUM_INTRO_RECTANGLES && !bCovered; loop++) {
+      bool bCovered = false;
+      for (uint16 loop = 0; loop < NUM_INTRO_RECTANGLES && !bCovered; loop++) {
         const intro_script_rectangle &rect = CTheScripts::IntroRectangles[loop];
         if (rect.ScriptRectBeforeFade != bBeforeFade ||
             rect.ScriptRectColour.alpha != 255 ||
@@ -1486,18 +1486,18 @@ void CRunningScript::AddScriptToList(CRunningScript **ppList) {
 // ask this first and wait on the command until a script is free; StartNewScript
 // starts none and gives NULL, and an object's brain waits
 // (StartNewStreamedScriptBrain)
-Bool8 CTheScripts::AllScriptsRunning() {
-  static Bool8 bSaid;
+bool CTheScripts::AllScriptsRunning() {
+  static bool bSaid;
 
   if (pIdleScripts != nullptr)
-    return FALSE;
+    return false;
   if (!bSaid) {
-    bSaid = TRUE;
+    bSaid = true;
     PortLogInfo("CTheScripts: all %d scripts are running: a new one waits "
                 "until one ends\n",
                 NUM_SCRIPTS);
   }
-  return TRUE;
+  return true;
 }
 
 CRunningScript *CTheScripts::StartNewScript(UInt8 *pStartPC) {
@@ -3720,6 +3720,11 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_BUTTON_PRESSED:
     CollectParameters(2);
+    // a pad number outside CPad's pads fails the test (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (GetPadState(ScriptParams[0], ScriptParams[1]) &&
         !CPad::GetPad(0)->JustOutOfFrontEnd)
       LatestCmpFlagResult = TRUE;
@@ -3729,6 +3734,12 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PAD_STATE:
     CollectParameters(2);
+    // a pad number outside CPad's pads gives 0 (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     ButtonState = GetPadState(ScriptParams[0], ScriptParams[1]);
     ScriptParams[0] = ButtonState;
     StoreParameters(1);
@@ -3851,24 +3862,27 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(ScriptParams[1]);
     return 0;
   case COMMAND_ALTER_WANTED_LEVEL_NO_DROP:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevelNoDrop(
         ScriptParams[1]);
     return 0;
   case COMMAND_IS_WANTED_LEVEL_GREATER:
     CollectParameters(2);
-    // a player index past CWorld::Players fails the test (#6158); a negative
-    // one is the player in focus, as FindPlayerWanted has it
-    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index past CWorld::Players, or a player with no ped, fails the
+    // test (#6158, #6161); a negative one is the player in focus, as
+    // FindPlayerWanted has it
+    if (ScriptParams[0] >= 0 && !CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -3880,8 +3894,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_CLEAR_WANTED_LEVEL:
     CollectParameters(1);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     CWorld::Players[ScriptParams[0]].pPed->SetWantedLevel(0);
     return 0;
@@ -3941,8 +3956,9 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PRESSING_HORN:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -4043,7 +4059,7 @@ Int8 CRunningScript::ProcessOneCommand() {
     static int said; // the first ten, as a broken script started again would
                      // say it each time
     if (said < 10) {
-      UInt8 *pCommand = PCPointer - sizeof(Int16);
+      uint8 *pCommand = PCPointer - sizeof(Int16);
       said++;
       PortLogInfo("CRunningScript::ProcessOneCommand: script %.8s's command %d "
                   "at %s%d has no handler "
@@ -4229,46 +4245,47 @@ void CTheScripts::Process() {
 // A header that isn't six such GOTOs forward within the main script keeps 1.0's
 // layout (no shift)
 void CTheScripts::FindMainScriptCodeDelta() {
-  UInt32 Offset = 0;
-  MainScriptCodeDelta = 0;
-  for (Int32 Segment = 0; Segment < NUM_MAIN_SCRIPT_HEADER_SEGMENTS;
+  uint32 Offset = 0;
+  ms_nMainScriptCodeDelta = 0;
+  for (int32 Segment = 0; Segment < NUM_MAIN_SCRIPT_HEADER_SEGMENTS;
        Segment++) {
     if (Offset + 7 > ms_nMainScriptSpaceSize || ScriptSpace[Offset] != 0x02 ||
         ScriptSpace[Offset + 1] != 0x00 || ScriptSpace[Offset + 2] != 0x01)
       return;
-    Int32 JumpTo;
+    int32 JumpTo;
     memcpy(&JumpTo, &ScriptSpace[Offset + 3], sizeof(JumpTo));
-    if (JumpTo <= (Int32)Offset || (UInt32)JumpTo >= ms_nMainScriptSpaceSize)
+    if (JumpTo <= (int32)Offset || (uint32)JumpTo >= ms_nMainScriptSpaceSize)
       return;
     Offset = JumpTo;
   }
-  MainScriptCodeDelta = (Int32)Offset - MAIN_SCRIPT_CODE_START_1_0;
+  ms_nMainScriptCodeDelta = (int32)Offset - MAIN_SCRIPT_CODE_START_1_0;
 }
 
 // a saved offset into ScriptSpace as the loaded main.scm has it: only the main
 // section's code moves (the globals and the header before it, and the mission
 // area after the main script's part, SIZE_MAIN_SCRIPT with PC's sizes, stay)
-UInt32 CTheScripts::SavedScriptOffsetToLoaded(UInt32 Offset) {
-  if (MainScriptCodeDelta != 0 && Offset >= MAIN_SCRIPT_CODE_START_1_0 &&
+uint32 CTheScripts::SavedScriptOffsetToLoaded(uint32 Offset) {
+  if (ms_nMainScriptCodeDelta != 0 && Offset >= MAIN_SCRIPT_CODE_START_1_0 &&
       Offset < ms_nMainScriptSpaceSize)
-    return Offset + MainScriptCodeDelta;
+    return Offset + ms_nMainScriptCodeDelta;
   return Offset;
 }
 
 // and back, for Save
-UInt32 CTheScripts::LoadedScriptOffsetToSaved(UInt32 Offset) {
-  if (MainScriptCodeDelta != 0 &&
-      Offset >= (UInt32)(MAIN_SCRIPT_CODE_START_1_0 + MainScriptCodeDelta) &&
+uint32 CTheScripts::LoadedScriptOffsetToSaved(uint32 Offset) {
+  if (ms_nMainScriptCodeDelta != 0 &&
+      Offset >=
+          (uint32)(MAIN_SCRIPT_CODE_START_1_0 + ms_nMainScriptCodeDelta) &&
       Offset < ms_nMainScriptSpaceSize)
-    return Offset - MainScriptCodeDelta;
+    return Offset - ms_nMainScriptCodeDelta;
   return Offset;
 }
 
-UInt8 *CTheScripts::LoadedScriptPointerToSaved(UInt8 *pPointer) {
+uint8 *CTheScripts::LoadedScriptPointerToSaved(uint8 *pPointer) {
   if (pPointer < ScriptSpace || pPointer >= ScriptSpace + GetScriptSpaceSize())
     return pPointer;
   return ScriptSpace +
-         LoadedScriptOffsetToSaved((UInt32)(pPointer - ScriptSpace));
+         LoadedScriptOffsetToSaved((uint32)(pPointer - ScriptSpace));
 }
 
 // Not PC's (#6065, script.h): main.scm's main script, into ScriptSpace's main

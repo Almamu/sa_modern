@@ -22,11 +22,9 @@ CControllerConfig CPlayerPads::PlayerTwoBindings[NUM_OF_CONTROLLER_ACTIONS]
 bool CPlayerPads::ms_bPromptsForPlayerTwo;
 int32 CPlayerPads::ms_MenuPlayer;
 
-namespace {
-
 // the first player's control method while the menu shows the second player's
 // settings (his are always the joypad's)
-int8 SavedControlMethod;
+int8 CPlayerPads::ms_nSavedControlMethod;
 
 // sa.ini's names of the second player's settings (UserSettings.cpp's
 // NamedKeys): [Player2]'s keys
@@ -35,21 +33,22 @@ const char *const PlayerTwoInvertNames[6] = {
     "Player2InvertPadRightX",   "Player2InvertPadRightY",
     "Player2InvertPadLeftAxis", "Player2InvertPadRightAxis"};
 
-bool *InvertOf(CPlayerPadSettings &Settings, int i) {
+bool *CPlayerPads::InvertOf(CPlayerPadSettings &Settings, int i) {
   bool *Fields[6] = {&Settings.InvertLeftX,    &Settings.InvertLeftY,
                      &Settings.InvertRightX,   &Settings.InvertRightY,
                      &Settings.InvertLeftAxis, &Settings.InvertRightAxis};
   return Fields[i];
 }
 
-int32 ReadNumber(const char *Name, int32 Default, int32 Lowest, int32 Highest) {
+int32 CPlayerPads::ReadNumber(const char *Name, int32 Default, int32 Lowest,
+                              int32 Highest) {
   int32 Value = Default;
   if (!ReadRegistryNumber(Name, &Value) || Value < Lowest || Value > Highest)
     Value = Default;
   return Value;
 }
 
-void WriteNumber(const char *Name, int32 Value) {
+void CPlayerPads::WriteNumber(const char *Name, int32 Value) {
   char Text[16];
   sprintf(Text, "%d", (int)Value);
   WriteRegistryString(Name, Text);
@@ -57,7 +56,8 @@ void WriteNumber(const char *Name, int32 Value) {
 
 // PC's joypad bindings (InitDefaultControlConfigJoyPad, a pad of 16 buttons)
 // as a table of their own, the keys' and the mouse's empty
-void DefaultPlayerTwoBindings(CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
+void CPlayerPads::DefaultPlayerTwoBindings(
+    CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
   static CControllerConfig Saved[NUM_OF_CONTROLLER_ACTIONS]
                                 [MAX_WAYS_OF_CONTROL];
   memcpy(Saved, ControlsManager.ConfigurationForAction, sizeof(Saved));
@@ -80,7 +80,7 @@ void DefaultPlayerTwoBindings(CControllerConfig (*Table)[MAX_WAYS_OF_CONTROL]) {
       }
 }
 
-void SwapSettingsWithMenu() {
+void CPlayerPads::SwapSettingsWithMenu() {
   CMenuManager &Menu = FrontEndMenuManager;
   CPlayerPadSettings &Two = CPlayerPads::PlayerTwo;
   bool Live[6] = {
@@ -103,8 +103,6 @@ void SwapSettingsWithMenu() {
   Two.StickSensitivity = Sensitivity;
   CPlayerPads::SwapBindings();
 }
-
-} // namespace
 
 void CPlayerPads::Load() {
   PlayerOneStickSensitivity =
@@ -172,10 +170,10 @@ void CPlayerPads::ShowInMenu(int32 Player) {
     return;
   SwapSettingsWithMenu();
   if (Player == 1) {
-    SavedControlMethod = FrontEndMenuManager.m_ControlMethod;
+    ms_nSavedControlMethod = FrontEndMenuManager.m_ControlMethod;
     FrontEndMenuManager.m_ControlMethod = CONTROL_METHOD_JOYPAD;
   } else {
-    FrontEndMenuManager.m_ControlMethod = SavedControlMethod;
+    FrontEndMenuManager.m_ControlMethod = ms_nSavedControlMethod;
   }
   ms_MenuPlayer = Player;
 }

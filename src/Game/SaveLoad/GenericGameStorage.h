@@ -4,6 +4,7 @@
 #include "../Core/dma.h"
 #include "../Maths/Vector.h"
 #include "../skeleton/platform.h" // PsLocalTime, the saves' timestamp
+#include <vector>
 
 // PC's slot strings are a byte a character, not GxtChar: ms_SlotSaveDate's rows
 // are 70 bytes apart (imul 46h), and the 560 bytes of it and 2080 of
@@ -75,7 +76,7 @@ struct CSaveSlotInfo {
   // the whole file's checksum tested (C_PcSave::CheckSlot). PC tested every
   // slot each time the menu opened; that's done for a save once its row is
   // first drawn, so a list of hundreds opens as fast as one of eight
-  bool8 bChecked;
+  bool bChecked;
   PsLocalTime SaveTime; // CSimpleVariablesSaveStructure's m_SaveTime: the
                         // list's order (CompareSaveSlots)
   char Name[SAVE_FILE_NAME_LENGTH]; // ms_SlotFileName's row: the mission name,
@@ -229,7 +230,17 @@ private:
   static void ReportError(CGenericGameStorage::eBlocks block,
                           CGenericGameStorage::eSaveLoadError error);
   // #5738: PC's ms_Slots, ms_SlotFileName and ms_SlotSaveDate are the list
-  // (GenericGameStorage.cpp's SaveList)
+  // (ms_aSaveList, below)
+  // sa_modern's, not PC's (GenericGameStorage.cpp): the list's saves, every
+  // save file's number, and the list's order
+  static std::vector<CSaveSlotInfo> ms_aSaveList;
+  static std::vector<int32> ms_anSaveFilesFound;
+  static bool CompareSaveSlots(const CSaveSlotInfo &a, const CSaveSlotInfo &b);
+  // sa_modern's, not PC's (GenericGameStorage_overlap.cpp): the new save's
+  // file beside the slot's (a fix), and a GXT key's test (#5865)
+  static char ms_aSaveTempName[SAVE_FILE_NAME_LENGTH + 4];
+  static bool FinishSaveFile(bool whole, const char *slotFileName);
+  static bool IsTextKey(const char *pKey);
 };
 
 // The save format's layout checks (SaveLayout.cpp, written by

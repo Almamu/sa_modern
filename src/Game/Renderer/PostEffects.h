@@ -309,7 +309,20 @@ private:
   static void PS2InfraredVision(RwRGBA colour, RwRGBA colourMain);
   static void PS2Grain(int32 strengthMask, bool update);
   static void PS2SpeedFX(float speed);
-  static void PS2Radiosity(Int32 intensityLimit, Int32 filterPasses,
-                           Int32 renderPasses, Int32 intensity);
+  static void PS2Radiosity(int32 intensityLimit, int32 filterPasses,
+                           int32 renderPasses, int32 intensity);
   static void PS2CCTV();
+
+private:
+  // sa_modern's, not PC's (PostEffects.cpp says more at each): the PS2 effects'
+  // rasters
+  // (#5791), the heat haze particles' rise under a pixel (#4956), and the
+  // grain's own random numbers
+  static RwRaster *ms_pPS2GrainRaster;
+  static RwRaster *ms_pPS2ScratchRaster;
+  static void PS2DestroyRasters();
+  static float ms_afHeatHazeYFraction[NUM_HEAT_HAZE_PARTICLES];
+  static uint32 ms_nGrainRandSeed;
+  static int32 GrainRand();
+  static bool PS2MakeScratchRaster(RwRaster *pFront);
 };

@@ -3533,7 +3533,7 @@ void CWorld::RemoveEntityInsteadOfProcessingIt(CEntity *pEntityToRemove) {
 // bikes. Clearing an area stores every vehicle of interest (one the player
 // used) in the nearest impound, helicopters, planes, trailers and boats
 // included, which no impound has room for or can be driven out of
-static bool CanVehicleBeImpounded(CVehicle *pVehicle) {
+bool CWorld::CanVehicleBeImpounded(CVehicle *pVehicle) {
   if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
     return true; // the BMX too
   return pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
@@ -4011,6 +4011,20 @@ Int32 CWorld::FindPlayerSlotWithPedPointer(void *pPlayersPed) {
 // PC's: real name unknown, named from its use in the script commands
 bool CWorld::IsPlayerIndexValid(int32 index) {
   return index >= 0 && index < WORLD_MAX_PLAYERS;
+}
+
+// PC's player commands called through the player's pPed with no test, and
+// player 1 has none outside two-player games (and after one), so a script that
+// named it crashed (#6161). The commands that use the ped do nothing now for a
+// player without one, as for an index outside the array. Not functions of
+// PC's: real names unknown, named from their use in the script commands
+bool CWorld::HasPlayerPed(int32 index) {
+  return IsPlayerIndexValid(index) && Players[index].pPed != nullptr;
+}
+
+bool CWorld::HasPlayerClothes(int32 index) {
+  return IsPlayerIndexValid(index) &&
+         Players[index].PlayerPedData.m_pClothes != nullptr;
 }
 
 Int32 CWorld::FindPlayerSlotWithRemoteVehiclePointer(void *pRemote) {

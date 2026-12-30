@@ -114,7 +114,7 @@ static RpAtomic *copyAtomicGeometry(RpAtomic *pAtomic) {
 #define GRASS_PS2_MESH_VERTICES 32 // the PS2's numGrassModelVertices
 #define GRASS_PS2_QUAD_VERTICES 4
 
-static bool8 copyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
+static bool copyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
   const RpMeshHeader *pHeader = pGeometry->mesh;
   if (!pHeader || pHeader->numMeshes == 0)
@@ -185,7 +185,7 @@ static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
 // (copyAtomicGeometryPS2Quads), and a model that doesn't load or doesn't fit
 // fails the set, where PC's would crash
 static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames,
-                               bool8 bPS2Quads = false) {
+                               bool bPS2Quads = false) {
   char path[128];
   RwRGBA color = {0, 0, 0, 50};
 

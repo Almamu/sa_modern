@@ -1733,8 +1733,9 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_EVERYONE_IGNORE_PLAYER:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {

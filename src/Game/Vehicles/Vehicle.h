@@ -800,7 +800,7 @@ public:
   static void SetComponentAtomicAlpha(RpAtomic *pAtomic, int32 nAlpha);
   // PS2 Visuals (#5791): whether a component's textures carry alpha, as the
   // blurred rotor and propeller discs' must to fade in (Vehicle.cpp)
-  static bool8 ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic);
+  static bool ComponentAtomicHasTextureAlpha(RpAtomic *pAtomic);
   // PS2 Visuals (#5791): no alpha test for this vehicle's draw, its alpha
   // atomics included, while its rotor or propeller crossfades;
   // ResetAfterRender puts the reference back (Vehicle.cpp)
@@ -831,6 +831,27 @@ public:
   void PickUpEntityWithWinch(CEntity *pToBePickedUp);
   bool BladeColSectorList(class CPtrList &list, CColModel &TestColModel,
                           CMatrix &mat, int16 nAxis, float fImpactMult);
+
+private:
+  // sa_modern's, not PC's (Vehicle.cpp says more at each): the plates'
+  // materials, the blurred discs' crossfade, the burst tyres' kick, the wall's
+  // grip (ms_anWallContactTime by pool slot, NUM_VEHICLES_MOST), the delayed
+  // explosion's count, and the radio's anim
+  static int32 ms_nPlateMaterialsSwapped;
+  static RpMaterial *SetVehiclePlateMaterialCB(RpMaterial *pMaterial,
+                                               void *pData);
+  static RpAtomic *SetVehiclePlateAtomicCB(RpAtomic *pAtomic, void *pData);
+  static bool ms_bBlurCrossfadeStates;
+  static RwUInt32 ms_nBlurCrossfadeSavedAlphaRef;
+  static bool HasBurstTyre(CVehicle *pVehicle);
+  static float BurstTyreKick(CVehicle *pVehicle, int32 nWheel, float fMod);
+  static uint32 ms_anWallContactTime[];
+  static float WallGripSideShare(CVehicle *pVehicle);
+  static uint32 DelayedExplosionCountAt(uint32 Milliseconds);
+  static RpMaterial *TextureAlphaCB(RpMaterial *pMaterial, void *pData);
+  static void KeepRadioAnimRightHandOnly(RpClump *pClump,
+                                         CAnimBlendAssociation *pAnimRadio,
+                                         bool bNotPartial);
 };
 
 #include "../Core/Stats.h"

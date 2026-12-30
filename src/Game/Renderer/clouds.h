@@ -151,4 +151,14 @@ public:
   static void MovingFog_Create(CVector *pPos);
   static void MovingFog_Update();
   static void MovingFogRender();
+
+private:
+  // sa_modern's, not PC's (clouds.cpp): the volumetric clouds' share of the
+  // screen
+  static float VolumetricCloudQuadScreenShare(
+      const CVector *corners, const CVector &camPos, const CVector &camRight,
+      const CVector &camUp, const CVector &camForward, const RwV2d *viewWindow);
+  static float
+  VolumetricCloudsShareLimit(const float (*shares)[NUM_VOLUMETRIC_CLOUD_QUADS],
+                             const bool *drawn, int32 numClouds, float total);
 };

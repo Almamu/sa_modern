@@ -638,9 +638,10 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_IS_PLAYER_WEARING: {
     Char TextureName[SCRIPT_TEXT_LABEL16_LENGTH];
     CollectParameters(2);
-    // a player index outside CWorld::Players fails the test (#6158); the label
-    // is still read, so the script goes on at the right place
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, fails the test (#6158, #6161); the label is still read, so the
+    // script goes on at the right place
+    if (!CWorld::HasPlayerClothes(ScriptParams[0])) {
       ReadTextLabelFromScript(TextureName, SCRIPT_TEXT_LABEL16_LENGTH);
       UpdateCompareFlag(false);
       return 0;
@@ -1092,8 +1093,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_HEALTH:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxHealth += ScriptParams[1];
@@ -1101,8 +1103,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_INCREASE_PLAYER_MAX_ARMOUR:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     pPlayer->MaxArmour += ScriptParams[1];
@@ -1138,8 +1141,9 @@ Int8 CRunningScript::ProcessCommands1300To1399(Int32 CurrCommand) {
     return 0;
   case COMMAND_ENSURE_PLAYER_HAS_DRIVE_BY_WEAPON:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (pPlayer->pPed->m_nPedFlags.bInVehicle) {

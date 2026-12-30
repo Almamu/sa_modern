@@ -81,36 +81,37 @@ static RwImVertexIndex ShadowIndexList[SHADOW_INDEX_LIST_SIZE];
 // Fix: set by CastShadowEntityXY when a static shadow's polygon finds no
 // CPolyBunch left (GeneratePolysForStaticShadow clears it first and gives the
 // whole shadow back if it is set)
-static bool bStaticShadowRanOutOfBunches;
+bool CShadows::ms_bStaticShadowRanOutOfBunches;
 
 // #5764: a static shadow given back for want of bunches, or not stored for want
 // of a slot, is logged on stderr (the first few in full, then a count every 5
 // s), so the pool's size can be checked: it shouldn't happen
 #define STATIC_SHADOW_SHORT_LOG_FULL 8
 #define STATIC_SHADOW_SHORT_LOG_MS 5000
-static int32 gStaticShadowShortsLogged, gStaticShadowShortsSinceLog;
-static uint32 gStaticShadowShortLogTime;
-static void LogStaticShadowShort(const char *what, const CVector &posn) {
-  if (gStaticShadowShortsLogged < STATIC_SHADOW_SHORT_LOG_FULL) {
-    gStaticShadowShortsLogged++;
+int32 CShadows::ms_nStaticShadowShortsLogged;
+int32 CShadows::ms_nStaticShadowShortsSinceLog;
+uint32 CShadows::ms_nStaticShadowShortLogTime;
+void CShadows::LogStaticShadowShort(const char *what, const CVector &posn) {
+  if (ms_nStaticShadowShortsLogged < STATIC_SHADOW_SHORT_LOG_FULL) {
+    ms_nStaticShadowShortsLogged++;
     PortLogWarn("shadows: %s for a static shadow at %.0f %.0f %.0f: it's left "
                 "out this frame%s\n",
                 what, posn.x, posn.y, posn.z,
-                gStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL
+                ms_nStaticShadowShortsLogged == STATIC_SHADOW_SHORT_LOG_FULL
                     ? "; from now on a count every 5 s"
                     : "");
-    gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+    ms_nStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
     return;
   }
-  gStaticShadowShortsSinceLog++;
-  if (CTimer::GetTimeInMilliseconds() - gStaticShadowShortLogTime >=
+  ms_nStaticShadowShortsSinceLog++;
+  if (CTimer::GetTimeInMilliseconds() - ms_nStaticShadowShortLogTime >=
       STATIC_SHADOW_SHORT_LOG_MS) {
     PortLogWarn("shadows: %d more static shadows left out for want of bunches "
                 "or slots in the last %d s\n",
-                (int)gStaticShadowShortsSinceLog,
+                (int)ms_nStaticShadowShortsSinceLog,
                 STATIC_SHADOW_SHORT_LOG_MS / 1000);
-    gStaticShadowShortsSinceLog = 0;
-    gStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
+    ms_nStaticShadowShortsSinceLog = 0;
+    ms_nStaticShadowShortLogTime = CTimer::GetTimeInMilliseconds();
   }
 }
 
@@ -133,7 +134,7 @@ static void LogStaticShadowShort(const char *what, const CVector &posn) {
 #define LIGHT_POOL_MIN_COVER                                                   \
   2.0f // a hit lower than this above the polygon (a kerb, a table) doesn't
        // count
-static void RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow) {
+void CShadows::RemoveLightPoolPolysOutOfSight(CStaticShadow &shadow) {
   CPolyBunch **ppLink = &shadow.pFirstBunch;
   while (*ppLink) {
     CPolyBunch *pBunch = *ppLink;
@@ -225,7 +226,7 @@ void CShadows::Shutdown() {
 }
 
 // #6075: the performance overlay's (Shadows.h)
-UInt16 CShadows::ms_nStoredLastFrame;
+uint16 CShadows::ms_nStoredLastFrame;
 
 int32 CShadows::GetNumStaticShadows() {
   int32 count = 0;
@@ -404,7 +405,7 @@ bool CShadows::StoreStaticShadow(u_native ID, UInt8 Type, RwTexture *pTexture,
       // in the frame (UpdateStaticShadows). The shadow is given back whole
       // instead and made again next frame, as PC already does for one that got
       // no bunch at all; true, so a permanent shadow isn't ended for it.
-      if (bStaticShadowRanOutOfBunches) {
+      if (ms_bStaticShadowRanOutOfBunches) {
         LogStaticShadowShort("no polygon bunch left", *pCoors);
         aStaticShadows[ShadowNum].Free();
         return true;
@@ -1337,7 +1338,7 @@ void CShadows::GeneratePolysForStaticShadow(Int16 ShadowNum) {
   nTop = MIN((Int32)SECTOR_FROM_COORD(YMax), NUM_SECTORS_Y - 1);
 
   CWorld::AdvanceCurrentScanCode();
-  bStaticShadowRanOutOfBunches = false;
+  ms_bStaticShadowRanOutOfBunches = false;
 
   for (LoopY = nBottom; LoopY <= nTop; LoopY++) {
     for (LoopX = nLeft; LoopX <= nRight; LoopX++) {
@@ -2093,7 +2094,7 @@ void CShadows::CastShadowEntityXY(CEntity *pEntity, float XMin, float YMin,
                                   pToTexture[C].y * 200.0f;
                             }
                           } else
-                            bStaticShadowRanOutOfBunches = true;
+                            ms_bStaticShadowRanOutOfBunches = true;
                         } else {
                           RwIm3DVertex *pVertices;
                           RwImVertexIndex *pIndices;

@@ -517,11 +517,9 @@ void CCarGenerator::Setup(const float ix, const float iy, const float iz,
 // the generator's place and heading), with Margin units of room around each.
 // Separating axes: two rectangles meet only when no axis of either parts them.
 // Real name unknown: the fix's own
-static bool CarGeneratorBoxesOverlap2D(const CColModel &NewColModel,
-                                       const CVector &NewPos, float NewHeading,
-                                       CEntity *pOther,
-                                       const CColModel &OtherColModel,
-                                       float Margin) {
+bool CCarGenerator::CarGeneratorBoxesOverlap2D(
+    const CColModel &NewColModel, const CVector &NewPos, float NewHeading,
+    CEntity *pOther, const CColModel &OtherColModel, float Margin) {
   CVector2D axes[2][2]; // [rectangle][its right, its forward], unit length
   CVector2D centres[2];
   float halves[2][2]; // [rectangle][along right, along forward]

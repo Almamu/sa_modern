@@ -36,9 +36,9 @@ static uint32 gSuspendDepth;
 static bool gTimerRunning;
 static uint64 oldTimerValue;
 static uint64 suspendTimerValue;
-// StartWindowAway's time, while the window is away (gWindowAway)
-static bool gWindowAway;
-static uint64 windowAwayTimerValue;
+// StartWindowAway's time, while the window is away (ms_bWindowAway)
+bool CTimer::ms_bWindowAway;
+uint64 CTimer::ms_nWindowAwayTimerValue;
 TimerDefinition timerDef;
 // UpdateVariables' least time step, 0.01, in milliseconds (a step is 20 ms):
 // 0.2 ms, 5,000 frames a second (#4956)
@@ -46,13 +46,13 @@ static const double LEAST_TIME_STEP_MILLISECONDS = 0.01 * 20.0;
 // The fractions of a millisecond the clocks have still to add (#4937,
 // UpdateVariables): m_snTimeInMilliseconds', m_snTimeInMillisecondsNonClipped's
 // and m_snTimeInMillisecondsPauseMode's
-static double gTimeFraction;
-static double gTimeFractionNonClipped;
-static double gTimeFractionPauseMode;
+double CTimer::ms_dTimeFraction;
+double CTimer::ms_dTimeFractionNonClipped;
+double CTimer::ms_dTimeFractionPauseMode;
 // the fractions of a millisecond GetTimeElapsedInMilliseconds and its unclipped
 // one have still to give (#4943)
-static double gElapsedFraction;
-static double gElapsedFractionNonClipped;
+double CTimer::ms_dElapsedFraction;
+double CTimer::ms_dElapsedFractionNonClipped;
 uint32 CTimer::ms_nTimeElapsedInMilliseconds;
 uint32 CTimer::ms_nTimeElapsedInMillisecondsNonClipped;
 float CTimer::ms_fTimeStepOfElapsed;
@@ -83,8 +83,9 @@ void CTimer::Initialise() {
   gSuspendDepth = 0;
   gTimerRunning = false;
   game_FPS = 0.0f;
-  gTimeFraction = gTimeFractionNonClipped = gTimeFractionPauseMode = 0.0;
-  gElapsedFraction = gElapsedFractionNonClipped = 0.0;
+  ms_dTimeFraction = ms_dTimeFractionNonClipped = ms_dTimeFractionPauseMode =
+      0.0;
+  ms_dElapsedFraction = ms_dElapsedFractionNonClipped = 0.0;
   ms_nTimeElapsedInMilliseconds = ms_nTimeElapsedInMillisecondsNonClipped = 0;
   ms_fTimeStepOfElapsed = ms_fTimeStepNonClippedOfElapsed = -1.0f;
 
@@ -148,9 +149,9 @@ void CTimer::Update() {
   {
     // as UpdateVariables' clocks: the fraction carried to the next frame
     double pauseModeMilliseconds =
-        timeElapsed / timerDef.millisecondRatio + gTimeFractionPauseMode;
+        timeElapsed / timerDef.millisecondRatio + ms_dTimeFractionPauseMode;
     uint32 wholeMilliseconds = (uint32)pauseModeMilliseconds;
-    gTimeFractionPauseMode = pauseModeMilliseconds - wholeMilliseconds;
+    ms_dTimeFractionPauseMode = pauseModeMilliseconds - wholeMilliseconds;
     m_snTimeInMillisecondsPauseMode += wholeMilliseconds;
   }
 
@@ -193,21 +194,21 @@ void CTimer::UpdateVariables(float timeElapsed) {
   // unchanged.
   {
     double nonClippedMilliseconds =
-        millisecondsElapsed + gTimeFractionNonClipped;
+        millisecondsElapsed + ms_dTimeFractionNonClipped;
     uint32 wholeMilliseconds = (uint32)nonClippedMilliseconds;
-    gTimeFractionNonClipped = nonClippedMilliseconds - wholeMilliseconds;
+    ms_dTimeFractionNonClipped = nonClippedMilliseconds - wholeMilliseconds;
     m_snTimeInMillisecondsNonClipped += wholeMilliseconds;
   }
   ms_fTimeStepNonClipped = millisecondsElapsed / TIMER_MS_PER_STEP;
 
   {
-    double clippedMilliseconds = millisecondsElapsed + gTimeFraction;
+    double clippedMilliseconds = millisecondsElapsed + ms_dTimeFraction;
     uint32 wholeMilliseconds = (uint32)clippedMilliseconds;
     if (wholeMilliseconds > TIMER_MAX_FRAME_MS) {
       wholeMilliseconds = TIMER_MAX_FRAME_MS;
-      gTimeFraction = 0.0;
+      ms_dTimeFraction = 0.0;
     } else
-      gTimeFraction = clippedMilliseconds - wholeMilliseconds;
+      ms_dTimeFraction = clippedMilliseconds - wholeMilliseconds;
     m_snTimeInMilliseconds += wholeMilliseconds;
   }
 
@@ -225,16 +226,16 @@ void CTimer::UpdateVariables(float timeElapsed) {
   {
     double milliseconds =
         ((double)ms_fTimeStep / TIMER_STEPS_PER_SECOND) * 1000.0 +
-        gElapsedFraction;
+        ms_dElapsedFraction;
     ms_nTimeElapsedInMilliseconds = (uint32)milliseconds;
-    gElapsedFraction = milliseconds - ms_nTimeElapsedInMilliseconds;
+    ms_dElapsedFraction = milliseconds - ms_nTimeElapsedInMilliseconds;
     ms_fTimeStepOfElapsed = ms_fTimeStep;
 
     milliseconds =
         ((double)ms_fTimeStepNonClipped / TIMER_STEPS_PER_SECOND) * 1000.0 +
-        gElapsedFractionNonClipped;
+        ms_dElapsedFractionNonClipped;
     ms_nTimeElapsedInMillisecondsNonClipped = (uint32)milliseconds;
-    gElapsedFractionNonClipped =
+    ms_dElapsedFractionNonClipped =
         milliseconds - ms_nTimeElapsedInMillisecondsNonClipped;
     ms_fTimeStepNonClippedOfElapsed = ms_fTimeStepNonClipped;
   }
@@ -281,22 +282,22 @@ void CTimer::Resume() {
 // stopped at, in step with the audio. A frame that ran while away (a load's)
 // counts only up to then.
 void CTimer::StartWindowAway() {
-  if (gWindowAway || !timerDef.GetTime)
+  if (ms_bWindowAway || !timerDef.GetTime)
     return;
 
-  gWindowAway = true;
-  windowAwayTimerValue = timerDef.GetTime();
+  ms_bWindowAway = true;
+  ms_nWindowAwayTimerValue = timerDef.GetTime();
 }
 
 void CTimer::EndWindowAway() {
-  if (!gWindowAway)
+  if (!ms_bWindowAway)
     return;
 
-  gWindowAway = false;
+  ms_bWindowAway = false;
   uint64 time = timerDef.GetTime();
-  uint64 awaySince = oldTimerValue > windowAwayTimerValue
+  uint64 awaySince = oldTimerValue > ms_nWindowAwayTimerValue
                          ? oldTimerValue
-                         : windowAwayTimerValue;
+                         : ms_nWindowAwayTimerValue;
 
   if (time > awaySince)
     oldTimerValue += time - awaySince;

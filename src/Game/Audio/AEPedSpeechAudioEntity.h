@@ -232,6 +232,17 @@ public:
   Int16 GetNextMoodToUse(Int16 LastMood);
   Int16 GetVoiceForMood(Int16 Mood);
   float GetSpeechContextVolumeOffset(Int16 GlobalSpeechContext);
+
+private:
+  // sa_modern's, not PC's (fixes from SilentPatch, AEPedSpeechAudioEntity.cpp):
+  // AddSayEvent's CD mood for CJ's weather replies, and FixSpeechLookups'
+  // table fixes
+  static bool ms_bForceCJMoodCD;
+  template <typename T, int32 NumVoices>
+  static void MoveSpeechContext(T (*pLookup)[NumVoices][2], int32 Voice,
+                                int32 From, int32 To, T NoSound);
+  static void SetSpecificSpeechContext(int16 GlobalSpeechContext, int16 PedType,
+                                       int16 SpecificSpeechContext);
 };
 
 // 0x118 bytes: CAudioEngine has it at 0x1e38 and m_GlobalDoorAudioEntity at

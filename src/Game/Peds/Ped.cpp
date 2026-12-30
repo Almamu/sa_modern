@@ -1249,10 +1249,10 @@ static const float PED_HEADING_SETTLED = 0.0001f;
 // of its own, #5667): the heading and the turn rate's multiplier are updated,
 // the difference it turned towards given back. True when it turned as fast as
 // it could (PC's bTurningAFAP)
-static bool StepPedHeading(float &fCurrentHeading, float &fAccel,
-                           float fDesiredHeading, float fHeadingChangeRate,
-                           bool bIsPlayer, float fTimeStep,
-                           float &fHeadingDiff) {
+bool CPed::StepPedHeading(float &fCurrentHeading, float &fAccel,
+                          float fDesiredHeading, float fHeadingChangeRate,
+                          bool bIsPlayer, float fTimeStep,
+                          float &fHeadingDiff) {
   float fBestHeading = fDesiredHeading;
   const float fMaxHeadingChange = DEGTORAD(fHeadingChangeRate) * fTimeStep;
   fCurrentHeading = CGeneral::LimitRadianAngle(fCurrentHeading);
@@ -4023,8 +4023,8 @@ void CPed::PreRenderAfterTest() {
         // A fix of PC's own frame-rate dependence (#4956): a ped standing in
         // water splashes at the head and upper arms once a frame in PC, as
         // often as at 25 fps here
-        for (int32 splashes =
-                 FxParticlesThisFrame(PED_WATER_SPLASHES_PER_FRAME, RandomSeed);
+        for (int32 splashes = Fx_c::FxParticlesThisFrame(
+                 PED_WATER_SPLASHES_PER_FRAME, RandomSeed);
              splashes > 0; splashes--)
           for (int32 i = 0; i < numSpheres; i++) {
             CColSphere *sphere = &pColData->m_pSphereArray[i];
@@ -4061,7 +4061,8 @@ void CPed::PreRenderAfterTest() {
   // a frame in PC, 25 a second here
   if (GetPlayerData() && GetPlayerData()->m_wetness > 0 &&
       GetPlayerData()->m_waterCoverPerc < 30 &&
-      FxParticlesThisFrame(PED_WATER_SPLASHES_PER_FRAME, RandomSeed) > 0) {
+      Fx_c::FxParticlesThisFrame(PED_WATER_SPLASHES_PER_FRAME, RandomSeed) >
+          0) {
     FxPrtMult_c fxMultsDrip(1.0f, 1.0f, 1.0f, 0.2f, 0.15f, 0.0f, 0.1f);
 
     CVector pos = GetPosition();

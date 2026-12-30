@@ -4914,7 +4914,7 @@ CTask *CTaskComplexKillPedOnFootArmed::CreateFirstSubTask(CPed *pPed) {
 // a ped in a group (someone to shout to), and a cop isn't in one, so their
 // COVER_ME and SURROUNDED lines were never heard. A cop has someone to shout to
 // when more than one cop is after the player, as SilentPatch has it
-static bool HasPedsToShoutTo(CPed *pPed) {
+bool CTaskComplexKillPedOnFootArmed::HasPedsToShoutTo(CPed *pPed) {
   if (pPed->GetPedType() == PEDTYPE_COP)
     return FindPlayerWanted()->m_nCopsInPursuit > 1;
   return CPedGroups::GetPedsGroup(pPed) != nullptr;

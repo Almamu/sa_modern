@@ -103,8 +103,6 @@ RwImVertexIndex CPerfOverlay::ms_aQuadIndices[PERF_OVERLAY_MAX_QUADS * 6];
 int32 CPerfOverlay::ms_nNumQuads;
 bool CPerfOverlay::ms_bMeasuring;
 
-namespace {
-
 // sa.ini's values of [Display] PerfOverlay, the levels' order
 const char *const LevelNames[NUM_PERF_OVERLAY_LEVELS] = {"off", "simple",
                                                          "detailed"};
@@ -127,25 +125,26 @@ const CRGBA GoodColour(90, 210, 90, 255);
 
 // a difference of two of the renderer's totals; 0 if it went back (a torn
 // read of a 64-bit total on a 32-bit build)
-uint64 Since(uint64 now, uint64 before) {
+uint64 CPerfOverlay::Since(uint64 now, uint64 before) {
   return now >= before ? now - before : 0;
 }
 
-template <typename T> void CountPool(CPerfOverlayUse &row, T &pool) {
+template <typename T>
+void CPerfOverlay::CountPool(CPerfOverlayUse &row, T &pool) {
   row.m_nUsed = pool.GetNoOfUsedSpaces();
   row.m_nSize = pool.GetSize();
 }
 
 // an ASCII string as the font's text, in one of two buffers: a line prints
 // two at most (its label and its value)
-char *Gxt(const char *ascii, int32 slot) {
+char *CPerfOverlay::Gxt(const char *ascii, int32 slot) {
   static char buffers[2][128];
   AsciiToGxtChar(ascii, buffers[slot]);
   return buffers[slot];
 }
 
 // a figure in milliseconds, or "-"
-void Ms(char *out, size_t size, float ms) {
+void CPerfOverlay::Ms(char *out, size_t size, float ms) {
   if (ms < 0.0f)
     snprintf(out, size, "-");
   else
@@ -153,7 +152,7 @@ void Ms(char *out, size_t size, float ms) {
 }
 
 // a count of a frame: whole, or in thousands or millions
-void Count(char *out, size_t size, float n) {
+void CPerfOverlay::Count(char *out, size_t size, float n) {
   if (n >= 1e6f)
     snprintf(out, size, "%.2f M", n / 1e6f);
   else if (n >= 1e4f)
@@ -162,7 +161,7 @@ void Count(char *out, size_t size, float n) {
     snprintf(out, size, "%.0f", n);
 }
 
-void MB(char *out, size_t size, double mb) {
+void CPerfOverlay::MB(char *out, size_t size, double mb) {
   if (mb < 0.0)
     snprintf(out, size, "-");
   else if (mb >= 1024.0)
@@ -172,20 +171,18 @@ void MB(char *out, size_t size, double mb) {
 }
 
 // a frame's colour by its time: 60 fps and faster, 30 and faster, slower
-const CRGBA &FrameColour(float ms) {
+const CRGBA &CPerfOverlay::FrameColour(float ms) {
   return ms <= 1000.0f / 59.0f   ? GoodColour
          : ms <= 1000.0f / 29.0f ? WarnColour
                                  : FullColour;
 }
 
 // a use's colour: yellow from 80% of its size, red from 95% (or full)
-const CRGBA &UseColour(int32 used, int32 size) {
+const CRGBA &CPerfOverlay::UseColour(int32 used, int32 size) {
   return size && used * 100 >= size * 95   ? FullColour
          : size && used * 100 >= size * 80 ? WarnColour
                                            : ValueColour;
 }
-
-} // namespace
 
 float CPerfOverlay::CyclesToMs(uint32 cycles) {
   return (float)cycles / (float)CTimer::GetCyclesPerMillisecond();

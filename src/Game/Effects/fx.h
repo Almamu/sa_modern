@@ -108,12 +108,23 @@ public:
   void CreateMatFromVec(RwMatrix *resMat, CVector *pos, CVector *dir);
   void SetFxQuality(FxQuality_e fxQuality);
   FxQuality_e GetFxQuality();
+  // sa_modern's, not PC's (#4956, the comment below the class): the frame's
+  // particles at PC's 25 fps rate, and the frame counter at 25 fps
+  static int32 FxParticlesThisFrame(int32 countPerFrame, uint32 ownerKey);
+  static uint32 FxFrameCounter();
+  static int32 FxParticlesThisFrameAlong(float particlesPerMeter,
+                                         const CVector &moveSpeed,
+                                         uint32 ownerKey);
 
 private:
   void InitStaticSystems();
   void ExitStaticSystems();
   void InitEntitySystems();
   void ExitEntitySystems();
+  // sa_modern's, not PC's (#5791, fx.cpp): the PS2's frames for wheel sand and
+  // dust
+  static bool SkipWheelSandFramePS2(CVehicle *pVeh, float distSqr,
+                                    CVehicle *pPlayerVehicle);
 };
 
 // defined in fx.cpp
@@ -134,10 +145,7 @@ extern Fx_c g_fx;
 // address
 #define FX_FRAME_MS 40
 #define FX_FRAME_TIME_STEP 2.0f
-int32 FxParticlesThisFrame(int32 countPerFrame, uint32 ownerKey);
-uint32 FxFrameCounter();
-int32 FxParticlesThisFrameAlong(float particlesPerMeter,
-                                const CVector &moveSpeed, uint32 ownerKey);
+// (Fx_c::FxParticlesThisFrame, FxParticlesThisFrameAlong, FxFrameCounter)
 // the frame counter the emitters' tests of one frame in two, four or eight go
 // by: PC's, or with the fixes FxFrameCounter
-#define FX_FRAME_COUNTER FxFrameCounter()
+#define FX_FRAME_COUNTER Fx_c::FxFrameCounter()

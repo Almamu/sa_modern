@@ -95,8 +95,8 @@ UInt16 CPopulation::m_PedGroups[NUM_PED_GROUPS][MAX_PEDS_IN_PED_GROUP];
 UInt16 CPopulation::m_CarGroups[NUM_CAR_GROUPS][MAX_CARS_IN_CAR_GROUP];
 Int16 CPopulation::m_nNumPedsInGroup[NUM_PED_GROUPS];
 Int16 CPopulation::m_nNumCarsInGroup[NUM_CAR_GROUPS];
-Int32 CPopulation::m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
-Int32 CPopulation::m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP;
+int32 CPopulation::ms_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
+int32 CPopulation::ms_nCarGroupSlots = PC_CARS_IN_CAR_GROUP;
 Int32 CPopulation::ms_nNumCivMale;
 Int32 CPopulation::ms_nNumCivFemale;
 Int32 CPopulation::ms_nNumCop;
@@ -2101,9 +2101,9 @@ float CPopulation::PedCreationDistMultiplier() {
 // the default. As Car Spawn Distance, it goes only as far as what's drawn (the
 // time cycle's far clip, the near scan), and is 1 off the main map. Kept in
 // sa.ini ([Display] PedSpawnDistance); read once, set by the row at once
-static float ChosenPedSpawnDist = -1.0f;
+float CPopulation::ms_fChosenPedSpawnDist = -1.0f;
 
-static float ClampPedSpawnDist(float Scale) {
+float CPopulation::ClampPedSpawnDist(float Scale) {
   // NaN too
   return !(Scale >= PED_SPAWN_DIST_LOWEST) ? PED_SPAWN_DIST_LOWEST
          : Scale > PED_SPAWN_DIST_HIGHEST  ? PED_SPAWN_DIST_HIGHEST
@@ -2111,20 +2111,20 @@ static float ClampPedSpawnDist(float Scale) {
 }
 
 float CPopulation::GetPedSpawnDistanceSetting() {
-  if (ChosenPedSpawnDist < 0.0f) {
+  if (ms_fChosenPedSpawnDist < 0.0f) {
     char value[32];
-    ChosenPedSpawnDist = ClampPedSpawnDist(
+    ms_fChosenPedSpawnDist = ClampPedSpawnDist(
         CUserSettings::GetNamed("PedSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
-  return ChosenPedSpawnDist;
+  return ms_fChosenPedSpawnDist;
 }
 
 void CPopulation::SetPedSpawnDistanceSetting(float Scale) {
   char text[16];
-  ChosenPedSpawnDist = ClampPedSpawnDist(Scale);
-  sprintf(text, "%.2f", ChosenPedSpawnDist);
+  ms_fChosenPedSpawnDist = ClampPedSpawnDist(Scale);
+  sprintf(text, "%.2f", ms_fChosenPedSpawnDist);
   CUserSettings::SetNamed("PedSpawnDistance", text);
 }
 
@@ -2140,13 +2140,13 @@ float CPopulation::GetPedSpawnDistScale() {
 
 // the population's peds in a vehicle (drivers and passengers: PC counts them
 // with the others), counted once a frame
-static float CountPopulationPedsInVehicles() {
-  static UInt32 CountedFrame = 0xffffffff;
+float CPopulation::CountPopulationPedsInVehicles() {
+  static uint32 CountedFrame = 0xffffffff;
   static float Count = 0.0f;
   if (CountedFrame != CTimer::m_FrameCounter) {
     CPedPool &pool = CPools::GetPedPool();
-    Int32 i = pool.GetSize();
-    Int32 InVehicles = 0;
+    int32 i = pool.GetSize();
+    int32 InVehicles = 0;
     while (i--) {
       CPed *pPed = pool.GetSlot(i);
       if (pPed && pPed->m_nPedFlags.bInVehicle &&
@@ -2881,19 +2881,19 @@ Int32 CLoadedCarGroup::PickRandomCar(bool bNotTooMany,
 // or more. Real name unknown
 #define TRAFFIC_VARIETY_PLAYER_COPIES 3 // real name unknown
 
-Int32 CLoadedCarGroup::PickVariedCar() {
-  Int32 Num = CountMembers();
+int32 CLoadedCarGroup::PickVariedCar() {
+  int32 Num = CountMembers();
   if (Num == 0)
     return -1;
 
-  Int32 aCopies[MAX_LOADED_CAR_GROUP_MEMBERS];
-  Int32 C;
+  int32 aCopies[MAX_LOADED_CAR_GROUP_MEMBERS];
+  int32 C;
   for (C = 0; C < Num; C++)
     aCopies[C] = 0;
 
   CVehicle *pPlayerVehicle = FindPlayerVehicle();
   CVehiclePool &pool = CPools::GetVehiclePool();
-  for (Int32 i = 0; i < pool.GetSize(); i++) {
+  for (int32 i = 0; i < pool.GetSize(); i++) {
     CVehicle *pVehicle = pool.GetSlot(i);
     if (!pVehicle)
       continue;
@@ -2909,7 +2909,7 @@ Int32 CLoadedCarGroup::PickVariedCar() {
   float aWeights[MAX_LOADED_CAR_GROUP_MEMBERS];
   float TotalWeight = 0.0f;
   for (C = 0; C < Num; C++) {
-    Int32 MI = aMembers[C];
+    int32 MI = aMembers[C];
     aWeights[C] = 0.0f;
     if (CTheScripts::HasCarModelBeenSuppressed(MI) ||
         CTheScripts::HasVehicleModelBeenBlockedByScript(MI) ||
