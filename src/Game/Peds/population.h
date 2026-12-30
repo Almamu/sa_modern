@@ -111,9 +111,10 @@ enum {
 #define POP_MIN_FREE_PED_SLOTS 8  // real name unknown
 // New (#5824): Display > Graphics > Draw Distance's Pedestrian Spawn Distance
 // (CPopulation::GetPedSpawnDistScale): its range and step (1 is PC's), and the
-// most peds the counts it scales reach, out of the ped pool's 140 (Pools.h's
-// NUM_PEDS), which the mission's, the player and RemovePedsIfThePoolGetsFull's
-// 8 free slots share
+// most peds the counts it scales reach, out of PC's ped pool's 140 (Pools.h's
+// NUM_PEDS_SAVED), which the mission's, the player and
+// RemovePedsIfThePoolGetsFull's 8 free slots share (#6062: times the pool over
+// PC's, as sa.ini sizes it: CPopulation::ScalePedCount)
 #define PED_SPAWN_DIST_LOWEST 1.0f
 #define PED_SPAWN_DIST_HIGHEST 3.0f
 #define PED_SPAWN_DIST_STEP 0.25f

@@ -510,7 +510,17 @@ CPed::~CPed() {
     m_pEntLookEntity->CleanUpOldReference(&m_pEntLookEntity);
 }
 
-void *CPed::operator new(size_t nSize) { return CPools::GetPedPool().New(); }
+// #6062: a ped the scripts make (CPools::IsMakingSaved) takes a slot a save can
+// name first, as its handle goes into their variables (Pool.h); above PC's
+// size when those are taken, as peds aren't saved but the player, whom the
+// scripts make first
+void *CPed::operator new(size_t nSize) {
+  CPedPool &pool = CPools::GetPedPool();
+  CPed *pPed = nullptr;
+  if (CPools::IsMakingSaved())
+    pPed = pool.NewInSavedRange();
+  return pPed ? pPed : pool.New();
+}
 
 void *CPed::operator new(size_t nSize, int32 index) {
   return CPools::GetPedPool().New(index);
@@ -4405,7 +4415,7 @@ bool CPed::IsPointerValid() {
   // GetIndex gives the handle (slot << 8 | reference)
   Index = CPools::GetPedPool().GetIndex(this) >> POOL_INDEX_SHIFT;
 
-  if (Index < 0 || Index >= NUM_PEDS)
+  if (Index < 0 || Index >= CPools::GetPedPool().GetSize())
     return false;
 
   if (m_listEntryInfo.GetHeadPtr() == nullptr && this != FindPlayerPed())

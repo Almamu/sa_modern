@@ -37,6 +37,16 @@ protected:
   int32 m_nFreeIndex;
   bool m_bOwnsArrays;
   bool m_bDealWithNoMemory;
+  // #6062: the slots a save can name, PC's own pool size (CPools::Initialise;
+  // the whole pool otherwise). The ped, vehicle and object pools are bigger
+  // than PC's, and a save holds their entities' handles (POOLS, SCRIPTS,
+  // CARGENERATORS, RADAR: docs/saves.md), which PC's exe and older builds can
+  // only read below PC's size. So what a save names takes these slots first
+  // (NewInSavedRange, CPools::IsMakingSaved), and everything else the slots
+  // above first (New), each with its own search place as PC's New has
+  // (m_nFreeIndex above, m_nSavedFreeIndex here)
+  int32 m_nSavedSize;
+  int32 m_nSavedFreeIndex;
 
 public:
   CPool(const char *pName);
@@ -49,6 +59,8 @@ public:
   int32 GetSize() { return m_nSize; }
   int32 GetFreeIndex();
   int32 GetNoOfUsedSpaces();
+  // #6062: whether a slot below the saved size is free
+  bool HasFreeSlotInSavedRange();
   // the DWARF records GetNoOfUsedSpaces inlined in it (CEscalator::Update)
   int32 GetNoOfFreeSpaces() { return m_nSize - GetNoOfUsedSpaces(); }
   void Init(int32 nSize, ReturnType *pPool, uint8 *pFlags);
@@ -56,6 +68,12 @@ public:
   void Empty();
   T *New();
   T *New(int32 index);
+  // #6062: a slot below the saved size, or NULL when they're all taken
+  T *NewInSavedRange();
+  void SetSavedSize(int32 nSize) {
+    m_nSavedSize = nSize < m_nSize ? nSize : m_nSize;
+  }
+  int32 GetSavedSize() { return m_nSavedSize; }
   void Delete(T *pT);
   T *GetAt(int32 index);
   void SetNotFreeAt(int32 index);
@@ -79,6 +97,12 @@ public:
   void SetCanDealWithNoMemory(bool b) { m_bDealWithNoMemory = b; }
 
 protected:
+  T *NewInRange(int32 first, int32 end, int32 &cursor);
+  // the search place of the saved range's slots: its own when the pool has
+  // slots above them, PC's one otherwise
+  int32 &GetSavedFreeIndex() {
+    return m_nSavedSize < m_nSize ? m_nSavedFreeIndex : m_nFreeIndex;
+  }
   void SetIsFree(int32 index, bool bIsFree) {
     if (bIsFree)
       // the flags are cleared when allocated (the external ones by their owner)
@@ -98,6 +122,8 @@ template <typename T, typename S> inline CPool<T, S>::CPool(const char *pName) {
   m_aFlags = nullptr;
   m_nSize = 0;
   m_nFreeIndex = 0;
+  m_nSavedSize = 0;
+  m_nSavedFreeIndex = -1;
 }
 
 template <typename T, typename S>
@@ -107,6 +133,8 @@ inline CPool<T, S>::CPool(int32 nSize, const char *pName) {
   m_bOwnsArrays = true;
   m_nSize = nSize;
   m_nFreeIndex = -1;
+  m_nSavedSize = nSize;
+  m_nSavedFreeIndex = -1;
   for (int32 i = 0; i < nSize; i++) {
     SetIsFree(i, true);
     SetReference(i, 0);
@@ -126,12 +154,23 @@ inline int32 CPool<T, S>::GetNoOfUsedSpaces() {
 }
 
 template <typename T, typename S>
+inline bool CPool<T, S>::HasFreeSlotInSavedRange() {
+  for (int32 i = 0; i < m_nSavedSize; i++) {
+    if (GetIsFree(i))
+      return true;
+  }
+  return false;
+}
+
+template <typename T, typename S>
 inline void CPool<T, S>::Init(int32 nSize, ReturnType *pPool, uint8 *pFlags) {
   m_aStorage = (StorageType *)pPool;
   m_aFlags = pFlags;
   m_bOwnsArrays = false;
   m_nSize = nSize;
   m_nFreeIndex = -1;
+  m_nSavedSize = nSize;
+  m_nSavedFreeIndex = -1;
   for (int32 i = 0; i < nSize; i++) {
     SetIsFree(i, true);
     SetReference(i, 0);
@@ -158,19 +197,43 @@ template <typename T, typename S> inline void CPool<T, S>::Empty() {
   }
 }
 
-template <typename T, typename S> inline T *CPool<T, S>::New() {
+// PC's New, in a range of the slots [first, end) with its own search place:
+// the search goes on from the place, wraps once to the range's start, and
+// gives NULL when every slot of the range is taken. With the whole pool and
+// m_nFreeIndex it's PC's
+template <typename T, typename S>
+inline T *CPool<T, S>::NewInRange(int32 first, int32 end, int32 &cursor) {
   bool wrap = false;
+  if (first >= end)
+    return nullptr;
+  if (cursor < first - 1 || cursor >= end)
+    cursor = first - 1;
   do {
-    if (++m_nFreeIndex == m_nSize) {
-      m_nFreeIndex = 0;
+    if (++cursor == end) {
+      cursor = first;
       if (wrap)
         return nullptr;
       wrap = true;
     }
-  } while (!GetIsFree(m_nFreeIndex));
-  SetIsFree(m_nFreeIndex, false);
-  SetReference(m_nFreeIndex, GetReference(m_nFreeIndex) + 1);
-  return (T *)&m_aStorage[m_nFreeIndex];
+  } while (!GetIsFree(cursor));
+  SetIsFree(cursor, false);
+  SetReference(cursor, GetReference(cursor) + 1);
+  return (T *)&m_aStorage[cursor];
+}
+
+// #6062: everything but what a save names takes the slots above the saved
+// range first, then those in it; with no slots above them, PC's New
+template <typename T, typename S> inline T *CPool<T, S>::New() {
+  if (m_nSavedSize < m_nSize) {
+    T *pT = NewInRange(m_nSavedSize, m_nSize, m_nFreeIndex);
+    if (pT)
+      return pT;
+  }
+  return NewInRange(0, m_nSavedSize, GetSavedFreeIndex());
+}
+
+template <typename T, typename S> inline T *CPool<T, S>::NewInSavedRange() {
+  return NewInRange(0, m_nSavedSize, GetSavedFreeIndex());
 }
 
 template <typename T, typename S> inline T *CPool<T, S>::New(int32 index) {
@@ -182,8 +245,10 @@ template <typename T, typename S> inline T *CPool<T, S>::New(int32 index) {
 template <typename T, typename S> inline void CPool<T, S>::Delete(T *pT) {
   int32 index = (int32)((StorageType *)pT - m_aStorage);
   SetIsFree(index, true);
-  if (index < m_nFreeIndex)
-    m_nFreeIndex = index;
+  // each range's search place, as PC's (#6062)
+  int32 &cursor = index >= m_nSavedSize ? m_nFreeIndex : GetSavedFreeIndex();
+  if (index < cursor)
+    cursor = index;
 }
 
 // The original's GetSlot is an if/return (libGTASA's rows Pool.h:349 col 5 and
@@ -204,8 +269,10 @@ template <typename T, typename S> inline T *CPool<T, S>::GetAt(int32 index) {
   // and PC reads the byte before the flags' block. If that byte happens to be
   // 0xff (the allocator's, or whatever lies before the block), it returns the
   // slot before the storage as an entity, which the caller reads and writes.
-  // Android tests for it, as here
-  if (index >= 0 &&
+  // Android tests for it, as here. #6062: and a slot past the pool, which
+  // neither tests: a handle a bigger pool gave (an older save's variable, read
+  // by a build with smaller pools) read past the flags' block
+  if (index >= 0 && (index >> POOL_INDEX_SHIFT) < m_nSize &&
       m_aFlags[index >> POOL_INDEX_SHIFT] == (index & POOL_INDEX_FLAGS_MASK))
     return (T *)&m_aStorage[index >> POOL_INDEX_SHIFT];
   return nullptr;
