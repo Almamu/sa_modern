@@ -21,7 +21,7 @@ void *CQuadTreeNode::operator new(size_t nSize) {
 }
 
 void CQuadTreeNode::operator delete(void *pVoid) {
-  ms_pQuadTreeNodePool->Delete((CQuadTreeNode *)pVoid);
+  ms_pQuadTreeNodePool->Delete(static_cast<CQuadTreeNode *>(pVoid));
 }
 
 CQuadTreeNode::CQuadTreeNode(const CRect &bb, Int32 Depth)

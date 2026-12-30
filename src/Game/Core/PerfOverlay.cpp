@@ -31,6 +31,7 @@
 #include "../Renderer/Shadows.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Text/text.h"
 #include "../Vehicles/Heli.h" // the vehicle pool's size on the 32-bit builds
@@ -560,12 +561,12 @@ void CPerfOverlay::AddQuad(float left, float top, float right, float bottom,
 void CPerfOverlay::DrawQuads() {
   if (!ms_nNumQuads)
     return;
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
   RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, ms_aQuadVertices,
                                ms_nNumQuads * 4, ms_aQuadIndices,
                                ms_nNumQuads * 6);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   ms_nNumQuads = 0;
 }
 

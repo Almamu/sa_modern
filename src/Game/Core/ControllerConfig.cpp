@@ -75,12 +75,13 @@ void CControllerConfigManager::SaveSettings(s_native FileHandle) {
          ControlNum++) {
       ControllerAction = 0;
       while (ControllerAction < NUM_OF_CONTROLLER_ACTIONS) {
-        CFileMgr::Write(FileHandle, (char *)&ControllerAction,
+        CFileMgr::Write(FileHandle, reinterpret_cast<char *>(&ControllerAction),
                         sizeof(ControllerAction));
         CFileMgr::Write(
             FileHandle,
-            (char *)&ControlsManager
-                .ConfigurationForAction[ControllerAction][ControlNum],
+            reinterpret_cast<char *>(
+                &ControlsManager
+                     .ConfigurationForAction[ControllerAction][ControlNum]),
             sizeof(CControllerConfig));
         ControllerAction++;
       }
@@ -100,7 +101,8 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
       FileIsValid = false;
     } else {
       CFileMgr::Seek(FileHandle, 0, SEEK_SET);
-      CFileMgr::Read(FileHandle, (char *)&SettingsVersionNumber,
+      CFileMgr::Read(FileHandle,
+                     reinterpret_cast<char *>(&SettingsVersionNumber),
                      sizeof(SettingsVersionNumber));
     }
   }
@@ -114,7 +116,8 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
     while (ControlNum < MAX_WAYS_OF_CONTROL) {
       ControllerAction = 0;
       while (ControllerAction < NUM_OF_CONTROLLER_ACTIONS) {
-        CFileMgr::Read(FileHandle, (char *)&CheckControllerAction,
+        CFileMgr::Read(FileHandle,
+                       reinterpret_cast<char *>(&CheckControllerAction),
                        sizeof(CheckControllerAction));
         if (CheckControllerAction != ControllerAction)
           return false;
@@ -134,8 +137,9 @@ bool CControllerConfigManager::LoadSettings(s_native FileHandle) {
         CFileMgr::Seek(FileHandle, sizeof(ControllerAction), SEEK_CUR);
         CFileMgr::Read(
             FileHandle,
-            (char *)&ControlsManager
-                .ConfigurationForAction[ControllerAction][ControlNum],
+            reinterpret_cast<char *>(
+                &ControlsManager
+                     .ConfigurationForAction[ControllerAction][ControlNum]),
             sizeof(CControllerConfig));
       }
     }
@@ -183,7 +187,8 @@ void CControllerConfigManager::ReinitControls() {
   if (AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort) {
     DIDEVCAPS devCaps;
     devCaps.dwSize = sizeof(DIDEVCAPS);
-    ((IDirectInputDevice8 *)PSGLOBAL(pJoy1Device))->GetCapabilities(&devCaps);
+    static_cast<IDirectInputDevice8 *>(PSGLOBAL(pJoy1Device))
+        ->GetCapabilities(&devCaps);
     ControlsManager.InitDefaultControlConfigJoyPad(devCaps.dwButtons);
   } else {
     // the pad's defaults with no pad plugged in too (#5954): PC set none, so a

@@ -36,14 +36,14 @@ float CCrime::FindImmediateDetectionRange(eCrimeType CrimeType) {
 void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim,
                          CPed *pCommitedby) {
   bool bPoliceDontCare = false;
-  CPlayerPed *pPlayerPed = (CPlayerPed *)pCommitedby;
+  CPlayerPed *pPlayerPed = static_cast<CPlayerPed *>(pCommitedby);
   if (!pCommitedby)
     return;
   if (pCommitedby->GetPedType() != PEDTYPE_PLAYER1 &&
       pCommitedby->GetPedType() != PEDTYPE_PLAYER2)
     return;
   if (pVictim && pVictim->GetIsTypePed()) {
-    Int32 PedType = ((CPed *)pVictim)->GetPedType();
+    Int32 PedType = AsPed(pVictim)->GetPedType();
     bPoliceDontCare =
         CPedType::PoliceDontCareAboutCrimesAgainstPedType(PedType);
   }
@@ -59,15 +59,15 @@ void CCrime::ReportCrime(eCrimeType CrimeType, CEntity *pVictim,
   // files"), add it in each language, and SilentPatch's English text stands in
   // for it in a text without it
   if (CrimeType == CRIME_HIT_PED && pVictim && pVictim->GetIsTypePed() &&
-      IsPedPointerValid((CPed *)pVictim) &&
-      ((CPlayerPed *)pCommitedby)->GetWantedLevel() == 0) {
-    CPed *pVictimPed = (CPed *)pVictim;
+      IsPedPointerValid(AsPed(pVictim)) &&
+      static_cast<CPlayerPed *>(pCommitedby)->GetWantedLevel() == 0) {
+    CPed *pVictimPed = AsPed(pVictim);
     CPed *pChasingCop = nullptr;
     bool bFleeingFromCops = pVictimPed->m_nPedFlags.bBeingChasedByPolice;
     if (!bFleeingFromCops) {
       CEvent *pEvent = pVictimPed->GetPedIntelligence()->GetCurrentEvent();
       if (pEvent && pEvent->GetEventType() == CEventTypes::EVENT_PED_TO_FLEE) {
-        pChasingCop = ((CEventPedToFlee *)pEvent)->GetPedToFlee();
+        pChasingCop = AsEvent<CEventPedToFlee>(pEvent)->GetPedToFlee();
         bFleeingFromCops =
             pChasingCop && pChasingCop->GetPedType() == PEDTYPE_COP;
       }

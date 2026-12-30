@@ -66,6 +66,7 @@ struct EntityInfo {
 #include <string.h>
 // Direct3D 9's d3d9.h (the Windows SDK's; the ports' stand-in) for the second
 // pass's depth test (D3DRS_ZFUNC)
+#include "../RwStuff/RenderState.h"
 #include <d3d9.h>
 #include <stdlib.h>
 
@@ -470,29 +471,29 @@ static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity) {
   int32 index, reference;
   if (pEntity->GetIsTypeBuilding()) {
     CBuildingPool &pool = CPools::GetBuildingPool();
-    if (!pool.IsValidPtr((CBuilding *)pEntity))
+    if (!pool.IsValidPtr(AsBuilding(pEntity)))
       return nullptr;
     if (gaBuildingFadeIns == nullptr)
       gaBuildingFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CBuilding *)pEntity);
+    index = pool.GetJustIndex(AsBuilding(pEntity));
     reference = pool.GetReference(index);
     pFadeIn = &gaBuildingFadeIns[index];
   } else if (pEntity->GetIsTypeObject()) {
     CObjectPool &pool = CPools::GetObjectPool();
-    if (!pool.IsValidPtr((CObject *)pEntity))
+    if (!pool.IsValidPtr(AsObject(pEntity)))
       return nullptr;
     if (gaObjectFadeIns == nullptr)
       gaObjectFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CObject *)pEntity);
+    index = pool.GetJustIndex(AsObject(pEntity));
     reference = pool.GetReference(index);
     pFadeIn = &gaObjectFadeIns[index];
   } else if (pEntity->GetIsTypeDummy()) {
     CDummyPool &pool = CPools::GetDummyPool();
-    if (!pool.IsValidPtr((CDummy *)pEntity))
+    if (!pool.IsValidPtr(static_cast<CDummy *>(pEntity)))
       return nullptr;
     if (gaDummyFadeIns == nullptr)
       gaDummyFadeIns = new EntityFadeIn[pool.GetSize()]();
-    index = pool.GetJustIndex((CDummy *)pEntity);
+    index = pool.GetJustIndex(static_cast<CDummy *>(pEntity));
     reference = pool.GetReference(index);
     pFadeIn = &gaDummyFadeIns[index];
   } else
@@ -691,7 +692,8 @@ void CRenderer::ConstructRenderList() {
 
   ms_vecCameraPosition = TheCamera.GetPosition();
   ms_fCameraHeading = TheCamera.GetHeading();
-  ms_fFarClipPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  ms_fFarClipPlane =
+      RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
 
   SetupDrawDistances();
   ms_fFarthestDrawn = 0.0f; // #5781
@@ -731,8 +733,8 @@ void CRenderer::PreRender() {
        pLink != CVisibilityPlugins::GetAlphaList().GetLast();
        pLink = pLink->GetNext()) {
     if (pLink->item.RenderFn == CVisibilityPlugins::RenderEntity) {
-      ((CEntity *)pLink->item.pObj)->m_nFlags.bOffscreen = false;
-      ((CEntity *)pLink->item.pObj)->PreRender();
+      static_cast<CEntity *>(pLink->item.pObj)->m_nFlags.bOffscreen = false;
+      static_cast<CEntity *>(pLink->item.pObj)->PreRender();
     }
   }
 
@@ -741,8 +743,8 @@ void CRenderer::PreRender() {
        pLink != CVisibilityPlugins::GetAlphaUnderwaterList().GetLast();
        pLink = pLink->GetNext()) {
     if (pLink->item.RenderFn == CVisibilityPlugins::RenderEntity) {
-      ((CEntity *)pLink->item.pObj)->m_nFlags.bOffscreen = false;
-      ((CEntity *)pLink->item.pObj)->PreRender();
+      static_cast<CEntity *>(pLink->item.pObj)->m_nFlags.bOffscreen = false;
+      static_cast<CEntity *>(pLink->item.pObj)->PreRender();
     }
   }
 
@@ -751,9 +753,9 @@ void CRenderer::PreRender() {
 }
 
 void CRenderer::RenderRoads() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   DeActivateDirectional();
   SetAmbientColours();
@@ -761,16 +763,17 @@ void CRenderer::RenderRoads() {
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
     CEntity *pEntity = ms_aVisibleEntityPtrs[i];
     if (pEntity->GetIsTypeBuilding() &&
-        ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
+        static_cast<CAtomicModelInfo *>(
+            CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
             ->GetWetRoadReflection())
       RenderOneRoad(pEntity);
   }
 }
 
 void CRenderer::RenderFadingInEntities() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   DeActivateDirectional();
   SetAmbientColours();
@@ -857,7 +860,7 @@ static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
   if (RpMaterialGetColor(pMaterial)->alpha != 255 ||
       format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
       format == rwRASTERFORMAT8888) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
@@ -892,15 +895,16 @@ static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
       CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetDontWriteZBuffer())
     return false;
   if (pEntity->GetIsTypeObject()) {
-    CObject *pObject = (CObject *)pEntity;
+    CObject *pObject = AsObject(pEntity);
     if (pObject->m_nObjectFlags.bDoPreRenderButDontRender ||
         pObject->m_nParentModelIndex != -1)
       return false;
   }
 
   bool hasTranslucent = false;
-  RpGeometryForAllMaterials(RpAtomicGetGeometry((RpAtomic *)pRwObject),
-                            HasTranslucentMaterialCB, &hasTranslucent);
+  RpGeometryForAllMaterials(
+      RpAtomicGetGeometry(reinterpret_cast<RpAtomic *>(pRwObject)),
+      HasTranslucentMaterialCB, &hasTranslucent);
   return hasTranslucent;
 }
 
@@ -913,8 +917,8 @@ static AlphaEdgesEntry AlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
 static int32 NumAlphaEdges;
 
 static int AlphaEdgesFarthestFirst(const void *a, const void *b) {
-  float distA = ((const AlphaEdgesEntry *)a)->dist;
-  float distB = ((const AlphaEdgesEntry *)b)->dist;
+  float distA = static_cast<const AlphaEdgesEntry *>(a)->dist;
+  float distB = static_cast<const AlphaEdgesEntry *>(b)->dist;
   return distA > distB ? -1 : (distA < distB ? 1 : 0);
 }
 
@@ -933,11 +937,11 @@ bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef,
   AlphaEdgesList[NumAlphaEdges].dist = dist;
   AlphaEdgesList[NumAlphaEdges].alphaRef = alphaRef;
   NumAlphaEdges++;
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)ALPHA_EDGES_OPAQUE_REF);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                        ALPHA_EDGES_OPAQUE_REF);
   RenderOneNonRoad(pEntity);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)alphaRef);
+                   reinterpret_cast<void *>((uintptr_t)alphaRef));
   return true;
 }
 
@@ -946,7 +950,7 @@ bool CRenderer::RenderOpaqueTexelsFirst(CEntity *pEntity, uint32 alphaRef,
 static void RenderAlphaEdgesEntity(CEntity *pEntity) {
   bool resetColours = pEntity->SetupLighting();
   if (!pEntity->m_nFlags.bBackfaceCulled)
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   pEntity->m_nFlags.bImBeingRendered = true;
   if (CPostEffects::IsVisionFXActive()) {
@@ -955,15 +959,15 @@ static void RenderAlphaEdgesEntity(CEntity *pEntity) {
     if (CPostEffects::m_bInfraredVision)
       CPostEffects::InfraredVisionSetLightsForDefaultObjects();
     CPostEffects::FilterFX_StoreAndSetDayNightBalance();
-    RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    RpAtomicRender(pEntity->GetRwAtomic());
     CPostEffects::FilterFX_RestoreDayNightBalance();
   } else {
-    RpAtomicRender((RpAtomic *)pEntity->GetRwObject());
+    RpAtomicRender(pEntity->GetRwAtomic());
   }
   pEntity->m_nFlags.bImBeingRendered = false;
 
   if (!pEntity->m_nFlags.bBackfaceCulled)
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   pEntity->RemoveLighting(resetColours);
 }
 
@@ -1023,19 +1027,22 @@ void CRenderer::RenderAlphaEdges() {
              destBlend = rwBLENDINVSRCALPHA; // the driver writes RwUInt32s
     RwRenderStateGet(rwRENDERSTATESRCBLEND, &srcBlend);
     RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
     for (int32 i = 0; i < NumAlphaEdges; i++) {
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                       (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+      RwRenderStateSet(
+          rwRENDERSTATEALPHATESTFUNCTIONREF,
+          reinterpret_cast<void *>((uintptr_t)AlphaEdgesList[i].alphaRef));
       RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
     }
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)(uintptr_t)srcBlend);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)(uintptr_t)destBlend);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND,
+                     reinterpret_cast<void *>((uintptr_t)srcBlend));
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND,
+                     reinterpret_cast<void *>((uintptr_t)destBlend));
     RwD3D9SetRenderState(D3DRS_ADAPTIVETESS_Y, 0);
     RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)savedAlphaRef);
+                     reinterpret_cast<void *>((uintptr_t)savedAlphaRef));
     NumAlphaEdges = 0;
     return;
   }
@@ -1044,21 +1051,22 @@ void CRenderer::RenderAlphaEdges() {
                             ? AlphaEdgesList[i].alphaRef
                             : ALPHA_EDGES_DEPTH_REF;
     RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)alphaRef);
+                     reinterpret_cast<void *>((uintptr_t)alphaRef));
     RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
   }
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   for (int32 i = 0; i < NumAlphaEdges; i++) {
     if (AlphaEdgesList[i].alphaRef >= ALPHA_EDGES_DEPTH_REF)
       continue;
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)(uintptr_t)AlphaEdgesList[i].alphaRef);
+    RwRenderStateSet(
+        rwRENDERSTATEALPHATESTFUNCTIONREF,
+        reinterpret_cast<void *>((uintptr_t)AlphaEdgesList[i].alphaRef));
     RenderAlphaEdgesEntity(AlphaEdgesList[i].pEntity);
   }
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)savedAlphaRef);
+                   reinterpret_cast<void *>((uintptr_t)savedAlphaRef));
   NumAlphaEdges = 0;
 }
 
@@ -1089,7 +1097,7 @@ static bool AtomicHasTranslucentMaterial(RpAtomic *pAtomic) {
 
 static RpAtomic *ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic, void *pData) {
   if (AtomicHasTranslucentMaterial(pAtomic)) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pAtomic;
@@ -1116,10 +1124,11 @@ static bool DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
     return false;
 
   if (RwObjectGetType(pRwObject) == rpATOMIC)
-    return AtomicHasTranslucentMaterial((RpAtomic *)pRwObject);
+    return AtomicHasTranslucentMaterial(
+        reinterpret_cast<RpAtomic *>(pRwObject));
   bool hasTranslucent = false;
-  RpClumpForAllAtomics((RpClump *)pRwObject, ClumpHasTranslucentMaterialCB,
-                       &hasTranslucent);
+  RpClumpForAllAtomics(reinterpret_cast<RpClump *>(pRwObject),
+                       ClumpHasTranslucentMaterialCB, &hasTranslucent);
   return hasTranslucent;
 }
 
@@ -1132,11 +1141,10 @@ bool CRenderer::RenderWithPS2AlphaTest(CEntity *pEntity, uint32 alphaRef) {
 
   bDrawingPS2AlphaTest = true;
   PS2AlphaFaintRef = alphaRef;
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)PS2_ALPHA_DEPTH_REF);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, PS2_ALPHA_DEPTH_REF);
   RenderOneNonRoad(pEntity);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)alphaRef);
+                   reinterpret_cast<void *>((uintptr_t)alphaRef));
   bDrawingPS2AlphaTest = false;
   return true;
 }
@@ -1154,7 +1162,7 @@ static RpMaterial *MaterialCanBeFaintCB(RpMaterial *pMaterial, void *pData) {
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   if (RpMaterialGetColor(pMaterial)->alpha != 255 ||
       (pTexture && !PortRasterAlphaOpaque(RwTextureGetRaster(pTexture)))) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
@@ -1190,7 +1198,7 @@ static bool GeometryPrelitOpaque(RpGeometry *pGeometry) {
 static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
                                        RwUInt32 faintRef) {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)depthRef);
+                   reinterpret_cast<void *>((uintptr_t)depthRef));
   RpAtomicRender(pAtomic);
   if (!AtomicHasTranslucentMaterial(pAtomic))
     return;
@@ -1212,19 +1220,19 @@ static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
     skipOpaqueMeshes = true;
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESS);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)faintRef);
+                   reinterpret_cast<void *>((uintptr_t)faintRef));
   if (skipOpaqueMeshes)
     PortSetFaintAlphaPass(TRUE);
   RpAtomicRender(pAtomic);
   if (skipOpaqueMeshes)
     PortSetFaintAlphaPass(FALSE);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)depthRef);
+                   reinterpret_cast<void *>((uintptr_t)depthRef));
   RwD3D9SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 }
 
 // one atomic with the PS2's alpha test, one after the other, so in a clump an
@@ -1260,7 +1268,7 @@ struct ClumpPassInfo {
 };
 
 static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData) {
-  ClumpPassInfo *pPass = (ClumpPassInfo *)pData;
+  ClumpPassInfo *pPass = static_cast<ClumpPassInfo *>(pData);
   if ((RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) &&
       AtomicHasTranslucentMaterial(pAtomic) == pPass->translucent) {
     RwFrameGetLTM(RpAtomicGetFrame(pAtomic));
@@ -1347,7 +1355,7 @@ static bool gbInstanceDrawn;
 
 static RpMaterial *HasMatFXCB(RpMaterial *pMaterial, void *pData) {
   if (RpMatFXMaterialGetEffects(pMaterial) != rpMATFXEFFECTNULL) {
-    *(bool *)pData = true;
+    *static_cast<bool *>(pData) = true;
     return nullptr;
   }
   return pMaterial;
@@ -1372,13 +1380,13 @@ static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
       CRenderer::GetEntityFadeInAlpha(pEntity) != 255)
     return nullptr;
   if (pEntity->GetIsTypeObject()) {
-    CObject *pObject = (CObject *)pEntity;
+    CObject *pObject = AsObject(pEntity);
     if (pObject->m_nObjectFlags.bDoPreRenderButDontRender ||
         pObject->m_nParentModelIndex != -1 ||
         pObject->m_nPhysicalFlags.bRenderScorched)
       return nullptr;
   }
-  RpAtomic *pAtomic = (RpAtomic *)pRwObject;
+  RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(pRwObject);
   if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER) ||
       RpAtomicGetRenderCallBack(pAtomic) != AtomicDefaultRenderCallBack)
     return nullptr;
@@ -1398,8 +1406,8 @@ static RpAtomic *InstanceableAtomic(CEntity *pEntity) {
 }
 
 static int InstanceCandidateOrder(const void *a, const void *b) {
-  const InstanceCandidate *pA = (const InstanceCandidate *)a;
-  const InstanceCandidate *pB = (const InstanceCandidate *)b;
+  const InstanceCandidate *pA = static_cast<const InstanceCandidate *>(a);
+  const InstanceCandidate *pB = static_cast<const InstanceCandidate *>(b);
   if (pA->pGeometry != pB->pGeometry)
     return (uintptr_t)pA->pGeometry < (uintptr_t)pB->pGeometry ? -1 : 1;
   if (pA->pipelineId != pB->pipelineId)
@@ -1456,8 +1464,8 @@ void CRenderer::GroupInstances() {
         // the object matrix as RWMBR's atomic node loads it
         // (emu_glPushAndLoadMatrix: the RwMatrix with its fourth row 0, 0, 0,
         // 1)
-        RpAtomic *pAtomic =
-            (RpAtomic *)ms_aVisibleEntityPtrs[index]->GetRwObject();
+        RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(
+            ms_aVisibleEntityPtrs[index]->GetRwObject());
         RwReal *pMatrix = gaInstanceMatrices[numMatrices++];
         memcpy(pMatrix, RwFrameGetLTM(RpAtomicGetFrame(pAtomic)),
                15 * sizeof(RwReal));
@@ -1494,16 +1502,16 @@ void CRenderer::RenderOneNonRoadOrInstances(int32 i) {
 }
 
 void CRenderer::RenderEverythingBarRoads() {
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   // a stricter alpha test outdoors, and a looser one below with the micro uzi
   // (one-off references, no names known)
   // PS2 Visuals (#5791): the PS2 keeps the alpha test as it was outdoors too,
   // softer edges on cut-out foliage and fences
   if (CGame::currArea == AREA_MAIN_MAP && !GetPS2Visuals())
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)140);
+    RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 140);
 
   // perf1 (#6005): the copies of a model drawn as instances (above)
   GroupInstances();
@@ -1511,14 +1519,14 @@ void CRenderer::RenderEverythingBarRoads() {
   for (int32 i = 0; i < ms_nNoOfVisibleEntities; i++) {
     CEntity *pEntity = ms_aVisibleEntityPtrs[i];
     if (pEntity->GetIsTypeBuilding() &&
-        ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
+        static_cast<CAtomicModelInfo *>(
+            CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
             ->GetWetRoadReflection())
       continue;
 
     if (pEntity->GetIsTypeVehicle() ||
         (pEntity->GetIsTypePed() &&
-         CVisibilityPlugins::GetClumpAlpha((RpClump *)pEntity->GetRwObject()) !=
-             255)) {
+         CVisibilityPlugins::GetClumpAlpha(pEntity->GetRwClump()) != 255)) {
       // Android assigns bUnderwater from the flag. The optimiser threads the
       // test below only through constant stores
       // (`retarget known` from each one), and a copy of the flag leaves that
@@ -1526,7 +1534,7 @@ void CRenderer::RenderEverythingBarRoads() {
       // hasn't, so the original stores only constants
       bool bUnderwater = false;
       if (pEntity->GetIsTypeVehicle()) {
-        if (((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) {
+        if (AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT) {
           // not from the wheel camera, from first person looking to the side,
           // or while the boat is faded
           if (!(TheCamera.Cams[TheCamera.ActiveCam].Mode ==
@@ -1535,11 +1543,10 @@ void CRenderer::RenderEverythingBarRoads() {
                      CCam::MODE_1STPERSON &&
                  TheCamera.GetLookDirection() != LOOKING_FORWARD &&
                  TheCamera.GetLookDirection() != LOOKING_BEHIND) ||
-                CVisibilityPlugins::GetClumpAlpha(
-                    (RpClump *)pEntity->GetRwObject()) != 255))
+                CVisibilityPlugins::GetClumpAlpha(pEntity->GetRwClump()) !=
+                    255))
             bUnderwater = true;
-        } else if (((CPhysical *)pEntity)
-                       ->m_nPhysicalFlags.bForceFullWaterCheck)
+        } else if (AsPhysical(pEntity)->m_nPhysicalFlags.bForceFullWaterCheck)
           bUnderwater = true;
       }
 
@@ -1594,22 +1601,22 @@ void CRenderer::RenderFirstPersonVehicle() {
     CPlayerPed *pPlayer = CWorld::Players[0].pPed;
     if (pPlayer->GetWeapon()->GetWeaponType() == WEAPONTYPE_MICRO_UZI) {
       bDontDrawWindows = true;
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)80);
+      RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 80);
     }
 
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
     RenderOneNonRoad(m_pFirstPersonVehicle);
 
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
     if (bDontDrawWindows == true)
-      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+      RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, nullptr);
   }
 }
 
@@ -1626,21 +1633,19 @@ void CRenderer::RenderOneRoad(CEntity *pEntity) {
 void CRenderer::RenderOneNonRoad(CEntity *pEntity) {
   bool ResetColours;
 
-  if (pEntity->GetIsTypePed() &&
-      ((CPed *)pEntity)->GetPedState() == PED_DRIVING)
+  if (pEntity->GetIsTypePed() && AsPed(pEntity)->GetPedState() == PED_DRIVING)
     return;
 
   ResetColours = pEntity->SetupLighting();
 
   if (pEntity->GetIsTypeVehicle()) {
-    CVisibilityPlugins::SetupVehicleVariables(
-        (RpClump *)pEntity->GetRwObject());
+    CVisibilityPlugins::SetupVehicleVariables(pEntity->GetRwClump());
     CVisibilityPlugins::InitAlphaAtomicList();
-    CVehicle *pVehicle = (CVehicle *)pEntity;
+    CVehicle *pVehicle = AsVehicle(pEntity);
     pVehicle->RenderDriverAndPassengers();
     pVehicle->SetupRender();
   } else if (!pEntity->m_nFlags.bBackfaceCulled) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
   }
 
   if (CPostEffects::IsVisionFXActive()) {
@@ -1659,9 +1664,9 @@ void CRenderer::RenderOneNonRoad(CEntity *pEntity) {
     pEntity->m_nFlags.bImBeingRendered = true;
     CVisibilityPlugins::RenderAlphaAtomics();
     pEntity->m_nFlags.bImBeingRendered = false;
-    ((CVehicle *)pEntity)->ResetAfterRender();
+    AsVehicle(pEntity)->ResetAfterRender();
   } else if (!pEntity->m_nFlags.bBackfaceCulled) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
   pEntity->RemoveLighting(ResetColours);
@@ -1783,7 +1788,7 @@ void CRenderer::ScanWorld() {
   static CVector oldCameraPosn;
   static CVector oldCameraView;
   const RwV2d *pVw = RwCameraGetViewWindow(TheCamera.m_pRwCamera);
-  float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  float farPlane = RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
   RwV3d frustumPoints[NUM_FRUSTUM_POINTS] = {
       {0.0f, 0.0f, 0.0f},
       {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -1792,7 +1797,7 @@ void CRenderer::ScanWorld() {
       {-pVw->x * farPlane, -pVw->y * farPlane, farPlane},
   };
   RwV2d frustumTri[5];
-  RwFrame *pFrame = RwCameraGetFrame((RwCamera *)TheCamera);
+  RwFrame *pFrame = RwCameraGetFrame(static_cast<RwCamera *>(TheCamera));
   RwMatrix *pMatrix = RwFrameGetMatrix(pFrame);
 
   m_pFirstPersonVehicle = nullptr;
@@ -2070,7 +2075,7 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
           int32 lastCam =
               TheCamera.Cams[TheCamera.ActiveCam].DirectionWasLooking;
           if (FindPlayerVehicle()->GetBaseVehicleType() != VEHICLE_TYPE_BIKE ||
-              !((CBike *)FindPlayerVehicle())->m_nBikeFlags.bWheelieForCamera) {
+              !AsBike(FindPlayerVehicle())->m_nBikeFlags.bWheelieForCamera) {
             if (lastCam == LOOKING_FORWARD)
               return ENTITY_OFFSCREEN;
             if (pEntity->GetModelIndex() == MODEL_RHINO ||
@@ -2078,12 +2083,11 @@ CRenderer::VisibilityState CRenderer::SetupEntityVisibility(CEntity *pEntity,
                 TheCamera.m_bInATunnelAndABigVehicle)
               return ENTITY_OFFSCREEN;
             if (lastCam == LOOKING_BEHIND &&
-                (((CVehicle *)pEntity)->pHandling->mFlags &
+                (AsVehicle(pEntity)->pHandling->mFlags &
                  MF_NO_1STPERSON_LOOKBEHIND))
               return ENTITY_OFFSCREEN;
             if (lastCam != LOOKING_BEHIND ||
-                ((CVehicle *)pEntity)->GetBaseVehicleType() !=
-                    VEHICLE_TYPE_BOAT ||
+                AsVehicle(pEntity)->GetBaseVehicleType() != VEHICLE_TYPE_BOAT ||
                 pEntity->GetModelIndex() == MODEL_REEFER ||
                 pEntity->GetModelIndex() == MODEL_TROPIC ||
                 pEntity->GetModelIndex() == MODEL_PREDATOR ||
@@ -2176,8 +2180,8 @@ CRenderer::VisibilityState
 CRenderer::SetupBigBuildingVisibility(CEntity *pEntity, float &dist) {
   // as SetupEntityVisibility: the camera distance for the early returns
   dist = (pEntity->GetPosition() - ms_vecCameraPosition).Magnitude();
-  CLodAtomicModelInfo *pModelInfo =
-      (CLodAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  CLodAtomicModelInfo *pModelInfo = static_cast<CLodAtomicModelInfo *>(
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex()));
   int32 otherModel;
   bool doStream = true;
 
@@ -2251,7 +2255,7 @@ void CRenderer::ConstructPtrList(Int32 BlockX, Int32 BlockY) {
 
   pRSector = &CWorld::GetRepeatSector(BlockX, BlockY);
 
-  CPtrList **ppPtrList = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrList = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   if (BlockX >= 0 && BlockY >= 0 && BlockX < NUM_SECTORS_X &&
       BlockY < NUM_SECTORS_Y) {
@@ -2301,7 +2305,7 @@ static CVector gvecAheadPosn;
 static void ScanPtrList_RequestModelsAhead(CPtrList &ptrList) {
   for (CPtrNode *pNode = ptrList.GetHeadPtr(); pNode;
        pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2448,12 +2452,12 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
   while (i--) {
     if (*ppPtrListArray != nullptr) {
       pNode = (*ppPtrListArray)->GetHeadPtr();
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -2494,7 +2498,7 @@ void CRenderer::ScanSectorList(Int32 BlockX, Int32 BlockY) {
             DiffX = ms_vecCameraPosition.x - pEntity->GetPosition().x;
             DistNotVisible = 30.0f;
             if (pEntity->GetIsTypeVehicle() &&
-                ((CVehicle *)pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
+                AsVehicle(pEntity)->m_nVehicleFlags.bAlwaysSkidMarks)
               DistNotVisible = 200.0f;
             if (DiffX > -DistNotVisible && DiffX < DistNotVisible) {
               DiffY = ms_vecCameraPosition.y - pEntity->GetPosition().y;
@@ -2556,7 +2560,7 @@ void CRenderer::ScanBigBuildingList(Int32 BlockX, Int32 BlockY) {
     }
 
     for (; pNode; pNode = pNode->GetNextPtr()) {
-      CEntity *pEntity = (CEntity *)pNode->GetPtr();
+      CEntity *pEntity = pNode->GetEntity();
       if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
         continue;
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2608,7 +2612,7 @@ void CRenderer::ScanSectorList_RequestModels(Int32 BlockX, Int32 BlockY) {
 void CRenderer::ScanPtrList_RequestModels(CPtrList &ptrList) {
   CPtrNode *pNode = ptrList.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2636,7 +2640,7 @@ void CRenderer::RequestObjectsInDirection(const CVector &posn, float heading,
 
 void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags) {
   const RwV2d *pVw = &TheCamera.m_pRwCamera->viewWindow;
-  float farPlane = RwCameraGetFarClipPlane((RwCamera *)TheCamera);
+  float farPlane = RwCameraGetFarClipPlane(static_cast<RwCamera *>(TheCamera));
   RwV3d frustumPoints[NUM_FRUSTUM_POINTS] = {
       {0.0f, 0.0f, 0.0f},
       {-pVw->x * farPlane, pVw->y * farPlane, farPlane},
@@ -2653,19 +2657,19 @@ void CRenderer::RequestObjectsInFrustum(RwMatrix *pMatrix, int32 flags) {
     pMatrix = RwFrameGetMatrix(pFrame);
   }
 
-  ms_vecCameraPosition = *(CVector *)&pMatrix->pos;
+  ms_vecCameraPosition = *static_cast<CVector *>(&pMatrix->pos);
   ms_fFarClipPlane = SECTOR_SCAN_DIST;
   gStreamingFlags = flags;
 
   if (pMatrix->at.z <= 0.0f) {
-    *(CVector *)&frustumPoints[5] =
+    *static_cast<CVector *>(&frustumPoints[5]) =
         CVector(frustumPoints[1]) * SECTOR_SCAN_DIST / farPlane;
-    *(CVector *)&frustumPoints[6] =
+    *static_cast<CVector *>(&frustumPoints[6]) =
         CVector(frustumPoints[2]) * SECTOR_SCAN_DIST / farPlane;
   } else {
-    *(CVector *)&frustumPoints[5] =
+    *static_cast<CVector *>(&frustumPoints[5]) =
         CVector(frustumPoints[4]) * SECTOR_SCAN_DIST / farPlane;
-    *(CVector *)&frustumPoints[6] =
+    *static_cast<CVector *>(&frustumPoints[6]) =
         CVector(frustumPoints[3]) * SECTOR_SCAN_DIST / farPlane;
   }
 
@@ -2688,12 +2692,12 @@ void CRenderer::ScanSectorList_ListModels(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   while (i--) {
     if (*ppPtrListArray) {
       for (pNode = (*ppPtrListArray)->GetHeadPtr(); pNode;) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
           pEntity->SetScanCode(CWorld::GetCurrentScanCode());
@@ -2714,7 +2718,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY) {
 
   ConstructPtrList(BlockX, BlockY);
 
-  CPtrList **ppPtrListArray = (CPtrList **)PC_Scratch;
+  CPtrList **ppPtrListArray = reinterpret_cast<CPtrList **>(PC_Scratch);
 
   while (i--) {
     if (*ppPtrListArray) {
@@ -2722,7 +2726,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(Int32 BlockX, Int32 BlockY) {
       ppPtrListArray++;
 
       while (pNode) {
-        CEntity *pEntity = (CEntity *)pNode->GetPtr();
+        CEntity *pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -2795,8 +2799,8 @@ bool CRenderer::ShouldModelBeStreamed(CEntity *pEntity, const CVector &posn,
   if (!pEntity->IsInCurrentArea())
     return false;
 
-  CAtomicModelInfo *pModelInfo =
-      (CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex());
+  CAtomicModelInfo *pModelInfo = static_cast<CAtomicModelInfo *>(
+      CModelInfo::GetModelInfo(pEntity->GetModelIndex()));
   CTimeInfo *pTimeInfo = pModelInfo->GetTimeInfo();
   if (pTimeInfo && !CClock::GetIsTimeInRange(pTimeInfo->GetTimeOn(),
                                              pTimeInfo->GetTimeOff()))
@@ -2828,7 +2832,8 @@ EntityInfo *CRenderer::GetLodRenderListBase() {
 }
 
 EntityInfo *CRenderer::GetLodDontRenderListBase() {
-  return (EntityInfo *)PC_Scratch + LOD_DONT_RENDER_LIST_START;
+  return reinterpret_cast<EntityInfo *>(PC_Scratch) +
+         LOD_DONT_RENDER_LIST_START;
 }
 
 void CRenderer::ResetLodRenderLists() {

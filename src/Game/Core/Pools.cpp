@@ -179,7 +179,7 @@ void CPools::MakeSureSlotInObjectPoolIsEmpty(Int32 Slot) {
       // a whole pool slot (CCutsceneObject's size): the original's object has
       // GetStorageSize's copy (54f690, mov eax, 19Ch) first in the object
       // pool's run, so the size is read through it
-      memcpy((void *)pNewObject, (void *)pOldObject,
+      memcpy(static_cast<void *>(pNewObject), static_cast<void *>(pOldObject),
              CObjectPool::GetStorageSize());
       CWorld::Add(pNewObject);
       pOldObject->m_pRwObject = nullptr;

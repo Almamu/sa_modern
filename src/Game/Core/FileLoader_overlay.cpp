@@ -139,7 +139,7 @@ void CFileLoader::SaveTexDictionary(RwTexDictionary *pTxd,
 }
 
 static RwTexture *MoveTexturesCB(RwTexture *pTexture, void *pData) {
-  RwTexDictionary *pTxd = (RwTexDictionary *)pData;
+  RwTexDictionary *pTxd = static_cast<RwTexDictionary *>(pData);
   RwTexDictionaryAddTexture(pTxd, pTexture);
   return pTexture;
 }
@@ -150,7 +150,7 @@ void CFileLoader::AddTexDictionaries(RwTexDictionary *pMasterTxd,
 }
 
 RpAtomic *CFileLoader::FindRelatedModelInfoCB(RpAtomic *pAtomic, void *data) {
-  RpClump *pClump = (RpClump *)data;
+  RpClump *pClump = static_cast<RpClump *>(data);
   RwFrame *pFrame;
   RwFrame *pNewFrame;
   char objName[21];
@@ -204,8 +204,8 @@ void CFileLoader::LoadClumpFile(const char *pFilename) {
     pClump = RpClumpStreamRead(pStream);
     if (pClump) {
       RwFrame *pFrame = RpClumpGetFrame(pClump);
-      CClumpModelInfo *pModel = (CClumpModelInfo *)CModelInfo::GetModelInfo(
-          GetFrameNodeName(pFrame), nullptr);
+      CClumpModelInfo *pModel = static_cast<CClumpModelInfo *>(
+          CModelInfo::GetModelInfo(GetFrameNodeName(pFrame), nullptr));
       if (pModel)
         pModel->SetClump(pClump);
       else
@@ -640,7 +640,8 @@ int32 CFileLoader::LoadPathHeader(const char *pLine, int32 &type) {
                       // name's (large enough) buffer
   int32 nPathIndex;
 
-  sscanf(pLine, "%d %d %83s", &type, &nPathIndex, (char *)PathName);
+  sscanf(pLine, "%d %d %83s", &type, &nPathIndex,
+         reinterpret_cast<char *>(PathName));
   return nPathIndex;
 }
 
@@ -1007,8 +1008,9 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
 
   fileId = CFileMgr::OpenFile(pFilename, "rb");
 
-  while (CFileMgr::Read(fileId, (char *)&tag, sizeof(ColTag))) {
-    switch (*(uint32 *)tag.tag) {
+  while (
+      CFileMgr::Read(fileId, reinterpret_cast<char *>(&tag), sizeof(ColTag))) {
+    switch (*reinterpret_cast<uint32 *>(tag.tag)) {
     case COL_FILE_TAG_COLL:
       iCollType = COLLTYPE1;
       break;
@@ -1031,7 +1033,7 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     }
     if ((size_t)(tag.size - COL_FILE_HEADER_SIZE) > tempBuffer.size())
       tempBuffer.resize(tag.size - COL_FILE_HEADER_SIZE);
-    CFileMgr::Read(fileId, (char *)tempBuffer.data(),
+    CFileMgr::Read(fileId, reinterpret_cast<char *>(tempBuffer.data()),
                    tag.size - COL_FILE_HEADER_SIZE);
 
     pModel = CModelInfo::GetModelInfo(colModelName, nullptr);
@@ -1087,11 +1089,11 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
 
   while (size > 8) // a tag and its size (ColTag) or more left
   {
-    tag = *(ColTag *)pBuffer;
+    tag = *reinterpret_cast<ColTag *>(pBuffer);
     pBuffer += sizeof(ColTag);
     size -= sizeof(ColTag);
 
-    switch (*(uint32 *)tag.tag) {
+    switch (*reinterpret_cast<uint32 *>(tag.tag)) {
     case COL_FILE_TAG_COLL:
       iCollType = COLLTYPE1;
       break;
@@ -1107,7 +1109,7 @@ bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
 
     memcpy(colModelName, pBuffer, COL_FILE_NAME_LENGTH);
     pBuffer += COL_FILE_NAME_LENGTH;
-    index = *(uint16 *)pBuffer;
+    index = *reinterpret_cast<uint16 *>(pBuffer);
     pBuffer += 2;
     size -= COL_FILE_HEADER_SIZE;
 
@@ -1858,7 +1860,8 @@ void CFileLoader::Load2dEffect(const char *pLine) {
     pEffect->attr.rs.flags = flags32;
 
     // the sign's four lines in one table
-    char *textTabPtr = (char *)CMemoryMgr::Malloc(ROADSIGN_TEXT_SIZE, 0);
+    char *textTabPtr =
+        static_cast<char *>(CMemoryMgr::Malloc(ROADSIGN_TEXT_SIZE, 0));
     pEffect->attr.rs.textTabPtr = textTabPtr;
     char *dstText1 = textTabPtr;
     char *dstText2 = textTabPtr + ROADSIGN_LINE_LENGTH;
@@ -2428,10 +2431,11 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
     CDirectory::DirectoryInfo info;
 
     CFileMgr::Read(fid, tag, 4); // the image's version tag, "VER2"
-    CFileMgr::Read(fid, (char *)&numEntries, sizeof(numEntries));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&numEntries),
+                   sizeof(numEntries));
 
     while (numEntries--) {
-      CFileMgr::Read(fid, (char *)&info, sizeof(info));
+      CFileMgr::Read(fid, reinterpret_cast<char *>(&info), sizeof(info));
 
       // Fix (#5712): the buffer is sized from the size the file is read with,
       // realSize when it isn't 0 (below); PC sized it from info.size alone, so
@@ -2518,7 +2522,7 @@ RwTexture *CreateCarColourTexture(uint8 r, uint8 g, uint8 b) {
   // the colour, opaque
   RwImage *pImage = RwImageCreate(2, 2, 32);
   int32 w, h, d, f;
-  uint8 *pPixels = (uint8 *)CMemoryMgr::Malloc(16, 0);
+  uint8 *pPixels = static_cast<uint8 *>(CMemoryMgr::Malloc(16, 0));
   int32 i;
 
   for (i = 0; i < 4; i++) {
@@ -2601,8 +2605,8 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
           i = 0;
           for (pToken = strtok(nullptr, whitespace); pToken;
                pToken = strtok(nullptr, whitespace)) {
-            CAtomicModelInfo *pUpgradeInfo =
-                (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+            CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+                CModelInfo::GetModelInfo(pToken, &index));
             // #6064: an upgrade that isn't loaded, or past the vehicle's
             // VEH_UPGRADE_MAX less the two below, is left out: PC used a null
             // model and wrote past the vehicle's m_upgradeModels
@@ -2615,32 +2619,35 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
               continue;
             }
             pUpgradeInfo->SetupVehicleUpgradeFlags(pToken);
-            ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
+            static_cast<CVehicleModelInfo *>(pModelInfo)
+                ->SetVehicleUpgrade(i++, index);
           }
 
           // every vehicle in the list can also take the hydraulics and the
           // stereo
-          CAtomicModelInfo *pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo("hydralics", &index);
+          CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo("hydralics", &index));
           pUpgradeInfo->SetupVehicleUpgradeFlags("hydralics");
-          ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
-          pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo("stereo", &index);
+          static_cast<CVehicleModelInfo *>(pModelInfo)
+              ->SetVehicleUpgrade(i++, index);
+          pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo("stereo", &index));
           pUpgradeInfo->SetupVehicleUpgradeFlags("stereo");
-          ((CVehicleModelInfo *)pModelInfo)->SetVehicleUpgrade(i++, index);
+          static_cast<CVehicleModelInfo *>(pModelInfo)
+              ->SetVehicleUpgrade(i++, index);
         }
         break;
       case LOADING_LINKS: {
         int32 id1 = -1, id2 = -1;
         pToken = strtok(pLine, whitespace);
         if (pToken) {
-          CAtomicModelInfo *pUpgradeInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &id1);
+          CAtomicModelInfo *pUpgradeInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo(pToken, &id1));
           char *pToken2 = strtok(nullptr, whitespace);
           CAtomicModelInfo *pUpgradeInfo2 =
-              pToken2
-                  ? (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken2, &id2)
-                  : nullptr;
+              pToken2 ? static_cast<CAtomicModelInfo *>(
+                            CModelInfo::GetModelInfo(pToken2, &id2))
+                      : nullptr;
           // #6064: a link to a model that isn't loaded is left out, where PC
           // used a null model
           if (pUpgradeInfo == nullptr || pUpgradeInfo2 == nullptr) {
@@ -2662,8 +2669,8 @@ void CVehicleModelInfo::LoadVehicleUpgrades() {
         strtok(pLine, whitespace);
         for (pToken = strtok(nullptr, whitespace); pToken;
              pToken = strtok(nullptr, whitespace)) {
-          CAtomicModelInfo *pWheelInfo =
-              (CAtomicModelInfo *)CModelInfo::GetModelInfo(pToken, &index);
+          CAtomicModelInfo *pWheelInfo = static_cast<CAtomicModelInfo *>(
+              CModelInfo::GetModelInfo(pToken, &index));
           if (pWheelInfo == nullptr) { // #6064: PC used a null model
             PortLogWarn("carmods.dat: the wheel %s is left out (no such "
                         "model)\n",
@@ -2758,7 +2765,7 @@ void CVehicleModelInfo::LoadVehicleColours() {
                    &index[7][1]);
 
       pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, nullptr);
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
 
       num = num - 1; // the values after the name, two colours per variation
       pModelInfo->m_numPossibleColours = num / 2;
@@ -2783,7 +2790,7 @@ void CVehicleModelInfo::LoadVehicleColours() {
           &index[7][1], &index[7][2], &index[7][3]);
 
       pModelInfo =
-          (CVehicleModelInfo *)CModelInfo::GetModelInfo(carName, nullptr);
+          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
 
       num = num - 1; // the values after the name, four colours per variation
       pModelInfo->m_numPossibleColours = num / NUM_VEHICLE_COLOUR_SLOTS;

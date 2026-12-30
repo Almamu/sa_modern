@@ -12,7 +12,7 @@ void *CEntryInfoNode::operator new(size_t nSize) {
 }
 
 void CEntryInfoNode::operator delete(void *pVoid) {
-  CPools::GetEntryInfoNodePool().Delete((CEntryInfoNode *)pVoid);
+  CPools::GetEntryInfoNodePool().Delete(static_cast<CEntryInfoNode *>(pVoid));
 }
 
 void CEntryInfoList::Flush() {
