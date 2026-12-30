@@ -27,6 +27,12 @@
 **Checked.**
 - `store` (new ctest): 100 items in a store of 7 each stay where they were given out, are found both ways, are all
   visited by `ForAllItemsUsed`, and are given out at the same places after `SetItemsUsed(0)`.
-- Headless pixel compare against main on the usual scenes.
-- Stress: a scratch data copy (never deps/game) with an extra .ide (`data/lim1.ide`, scratch only), and a scratch check
-  of the index against PC's walk.
+- Headless pixel compare against main (x86 port, Xvfb, llvmpipe, scene hook) on grove-noon, skyline, car-close and
+  casino-envmap: |A-B| 0.1 to 0.6, within main's own run-to-run noise.
+- Stress: a scratch copy of the game's folder (symlinks, never deps/game) whose gta.dat adds `data/lim1.ide`, with
+  1500 objects (80 damageable), 50 timed objects, 80 clumps, 10 weapons and 9 peds past PC's stores, 40 2d effects
+  (137 with PC's 97), and a vehicle at 620 and an object at 25000.
+  - Main crashed loading it, in `CModelInfo::AddDamageAtomicModel`.
+  - Here it loaded and the scene played, with the two out-of-range lines left out (logged).
+  - A scratch check (never committed) compared, for all 16489 models, the index's first id for each key with a walk
+    of the 20000 entries, as PC's was: 0 wrong. All 1500 new objects were found by name at their ids: 0 wrong.
