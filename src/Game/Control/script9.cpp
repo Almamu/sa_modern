@@ -593,6 +593,10 @@ void CTheScripts::RenderAllSearchLights() {
   }
 }
 
+// #6135: each script checkpoint keeps a marker of its own (see script.h)
+static_assert(NUM_SCRIPT_CHECKPOINTS <= MAX_NUM_CHECKPOINTS,
+              "more script checkpoints than CCheckpoints holds");
+
 int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
                                        float PointAtX, float PointAtY,
                                        float PointAtZ, float Size,
@@ -601,12 +605,19 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
   CVector vecSource, vecPointAt;
   UInt8 red, green, blue, alpha;
 
-  // as in AddScriptEffectSystem, no found test: a full array writes past its
-  // end A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
+  // A fix of PC's own bug (#4427: the wiki's Fixes page), as
   // AddScriptEffectSystem's: the bound first
   while ((Index < NUM_SCRIPT_CHECKPOINTS) &&
          (ScriptCheckpointArray[Index].bUsed)) {
     Index++;
+  }
+
+  // #6135: PC wrote the new checkpoint past a full table, and placed its
+  // marker, which no script or mission cleanup could then delete. Nothing is
+  // made instead, and -1 is the scripts' "none": the checkpoint commands and
+  // the mission cleanup leave it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_CHECKPOINTS) {
+    return -1;
   }
 
   ScriptCheckpointArray[Index].bUsed = TRUE;

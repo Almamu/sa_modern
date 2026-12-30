@@ -141,7 +141,10 @@ struct RwStream;
 // ScriptSearchLightArray entry
 #define SCRIPT_SEARCHLIGHT_ID_OFFSET 534 // real name unknown
 #define NUM_SCRIPT_CHECKPOINTS                                                 \
-  20 // real name unknown: CTheScripts::ScriptCheckpointArray
+  32 // real name unknown: CTheScripts::ScriptCheckpointArray. #6135: PC's 20;
+     // not saved. As many as CCheckpoints holds (MAX_NUM_CHECKPOINTS, which
+     // only the scripts use): with more, PlaceMarker would take another
+     // script checkpoint's marker
 // real name unknown: CTheScripts::ScriptSequenceTaskArray, one for each of
 // CTaskSequences::MAX_NUM_SEQUENCE_TASKS
 #define NUM_SCRIPT_SEQUENCE_TASKS 64
