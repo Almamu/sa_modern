@@ -11,6 +11,8 @@ class CPhysical;
 class CPtrList;
 struct RpAtomic;
 struct RpClump;
+struct RpGeometry;
+struct RpMaterial;
 struct EntityInfo;
 
 // the render lists' sizes (ms_aVisibleEntityPtrs, ms_aVisibleLodPtrs,
@@ -179,4 +181,69 @@ protected:
   static void AddToLodRenderList(CEntity *pEntity, float dist);
   static void AddToLodDontRenderList(CEntity *pEntity, float dist);
   static void ProcessLodRenderLists();
+
+private:
+  // sa_modern's, not PC's: Renderer.cpp says more at each. sa.ini's settings,
+  // -1 until read (DrawDistanceToFog, FogFadeInMs, FogFadePercent,
+  // FogDrawPixels, FixAlphaEdges, StreamingLookAheadMs, SkyStreaming,
+  // BigBuildingsInView); #5782's fade-ins; the alpha edges' two passes; the
+  // PS2 alpha test; the instanced draws; #5721's streaming ahead
+  static int32 ms_nChosenDrawToFog;
+  static int32 ms_nChosenFogFadeInMs;
+  static int32 ms_nChosenFogFadePercent;
+  static int32 ms_nChosenFogDrawPixels;
+  static int32 GetFogSetting(int32 &chosen, const char *name, int32 byDefault,
+                             int32 highest);
+  struct EntityFadeIn;
+  static EntityFadeIn *ms_pBuildingFadeIns;
+  static EntityFadeIn *ms_pObjectFadeIns;
+  static EntityFadeIn *ms_pDummyFadeIns;
+  static uint32 ms_nFadeInCutFrame;
+  static uint32 ms_nFadeInCutTime;
+  static void CheckFadeInCut();
+  static EntityFadeIn *FindEntityFadeIn(CEntity *pEntity);
+  static int32 ms_nChosenFixAlphaEdges;
+  static bool GetFixAlphaEdges();
+  static RpMaterial *HasTranslucentMaterialCB(RpMaterial *pMaterial,
+                                              void *pData);
+  static bool DrawsAlphaEdgesLast(CEntity *pEntity, RwUInt32 alphaRef,
+                                  float dist);
+  struct AlphaEdgesEntry;
+  static AlphaEdgesEntry ms_aAlphaEdgesList[MAX_VISIBLE_ENTITY_PTRS];
+  static int32 ms_nNumAlphaEdges;
+  static int AlphaEdgesFarthestFirst(const void *a, const void *b);
+  static void RenderAlphaEdgesEntity(CEntity *pEntity);
+  static bool AlphaEdgesCoverage();
+  static bool ms_bDrawingPS2AlphaTest;
+  static RwUInt32 ms_nPS2AlphaFaintRef;
+  static bool AtomicHasTranslucentMaterial(RpAtomic *pAtomic);
+  static RpAtomic *ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic,
+                                                 void *pData);
+  static bool DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef);
+  static RpMaterial *MaterialCanBeFaintCB(RpMaterial *pMaterial, void *pData);
+  static bool GeometryPrelitOpaque(RpGeometry *pGeometry);
+  static void RenderAtomicTwoAlphaPasses(RpAtomic *pAtomic, RwUInt32 depthRef,
+                                         RwUInt32 faintRef);
+  static RpAtomic *RenderClumpAtomicPassCB(RpAtomic *pAtomic, void *pData);
+  struct InstanceCandidate;
+  static uint8 ms_anInstanceRole[MAX_VISIBLE_ENTITY_PTRS];
+  static int32 ms_anInstanceGroupStart[MAX_VISIBLE_ENTITY_PTRS];
+  static int32 ms_anInstanceGroupCount[MAX_VISIBLE_ENTITY_PTRS];
+  static RwReal ms_afInstanceMatrices[MAX_VISIBLE_ENTITY_PTRS][16];
+  static InstanceCandidate ms_aInstanceCandidates[MAX_VISIBLE_ENTITY_PTRS];
+  static bool ms_bInstanceDrawn;
+  static RpMaterial *HasMatFXCB(RpMaterial *pMaterial, void *pData);
+  static RpAtomic *InstanceableAtomic(CEntity *pEntity);
+  static int InstanceCandidateOrder(const void *a, const void *b);
+  static bool SameInstanceKey(const InstanceCandidate &a,
+                              const InstanceCandidate &b);
+  static int32 ms_nChosenLookAhead;
+  static int32 GetLookAheadMs();
+  static CVector ms_vecAheadPosn;
+  static void ScanPtrList_RequestModelsAhead(CPtrList &ptrList);
+  static void ScanSectorList_RequestModelsAhead(int32 BlockX, int32 BlockY);
+  static int32 ms_nChosenSkyStreaming;
+  static bool GetSkyStreaming();
+  static int32 ms_nChosenBigBuildingsInView;
+  static bool GetBigBuildingsInView();
 };
