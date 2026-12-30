@@ -36,7 +36,8 @@ bool UseTestTables(const char *pPcText, size_t pcSize, const char *pRunText,
 // with PC's files)
 void BeginSave();
 void Stamp(const void *pSimpleVariables, size_t size);
-std::vector<uint8_t> EndSave();
+// #6065: room is the bytes the padding has for the record
+std::vector<uint8_t> EndSave(size_t room);
 
 // GenericLoad's: before the blocks, with the save's file and the size of its
 // SIMPLE_VARIABLES structure (the record read, if the save has one that fits
@@ -61,8 +62,11 @@ int32 DummyFromPc(int32 index);
 int32 ResourceToPc(int32 index);
 int32 ResourceFromPc(int32 index);
 
-// the record: a value of the running game's, kept for a game with the PS2 set
-void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size);
+// the record: a value of the running game's, kept for a game with the PS2 set,
+// or (#6065) what's past PC's sizes, kept in any build; priority is
+// SaveExtension::Priority's
+void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size,
+          uint8 priority = SaveExtension::PRIORITY_PS2);
 // what the save's record kept (BeginLoad), or nullptr
 const SaveExtensionEntry *Kept(uint8 block, uint8 kind, int32 slot);
 const std::vector<SaveExtensionEntry> &AllKept();

@@ -16,24 +16,27 @@
 //     shadow.
 //   Medium: PC's at FX Very High: and every ped's real-time shadow. The
 //     default.
-//   High: the sun's (or the moon's) shadow map around the camera
-//     (ShadowMap.cpp, the ports' renderers): the whole world but its LODs
-//     casts into it (peds, vehicles, objects, buildings, trees and props),
-//     everything 3D receives it. Within its range no stencil, real-time,
-//     blob or pole shadows; the blobs and pole shadows beyond it and the
-//     light pools stay. A renderer that can't draw it (D3D9) draws Medium's.
-//   Very High: High's map and a near one, four times finer, over 32 m ahead
-//     of the camera, with softer edges that widen with the distance from
-//     the caster (#6025's review: a palm leaf's thin parts stay in its
-//     shadow near CJ). Medium's where the renderer can't draw the map.
+//   High: the sun's (or the moon's) cascaded shadow map (ShadowMap.cpp, the
+//     ports' renderers): the box over the first slice of the view and three
+//     smaller, softer cascades beyond it, sharp to about 350 m and blurred
+//     from there to where the fog ends (the user's choice, as GTA IV and V:
+//     cheaper, blurred rather than stepped far out). What the scene draws
+//     casts into it, everything 3D receives it. Within its nearer cascades
+//     no stencil, real-time, blob or pole shadows; the light pools stay. A
+//     renderer that can't draw it (Direct3D) draws Medium's.
+//   Very High: the map sharp out to the fog (every cascade 4096x4096, drawn
+//     every frame) and a near cascade, four times finer, over 32 m ahead of
+//     the camera, with softer edges that widen with the distance from the
+//     caster (#6025's review: a palm leaf's thin parts stay in its shadow
+//     near CJ). Medium's where the renderer can't draw the map.
 enum eShadowQuality {
   SHADOW_QUALITY_DISABLED,
   SHADOW_QUALITY_VERY_LOW,
   SHADOW_QUALITY_LOW,
   SHADOW_QUALITY_MEDIUM_LOW,
   SHADOW_QUALITY_MEDIUM,
-  SHADOW_QUALITY_HIGH,      // the shadow map (#6025)
-  SHADOW_QUALITY_VERY_HIGH, // and its near cascade, soft edges (#6025)
+  SHADOW_QUALITY_HIGH,      // the cascaded shadow map (#6025)
+  SHADOW_QUALITY_VERY_HIGH, // sharp to the fog, the near cascade (#6025)
   NUM_SHADOW_QUALITIES,
 };
 

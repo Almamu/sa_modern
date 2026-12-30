@@ -122,7 +122,10 @@ extern "C" bool gAllowScriptedFixedCameraCollision;
 CRunningScript CTheScripts::ScriptsArray[NUM_SCRIPTS];
 CRunningScript *CTheScripts::pActiveScripts;
 CRunningScript *CTheScripts::pIdleScripts;
-UInt8 CTheScripts::ScriptSpace[SIZE_SCRIPT_SPACE];
+uint8 CTheScripts::ms_aPcScriptSpace[SIZE_SCRIPT_SPACE];
+UInt8 *CTheScripts::ScriptSpace = CTheScripts::ms_aPcScriptSpace; // #6065
+uint32 CTheScripts::ms_nMainScriptSpaceSize = SIZE_MAIN_SCRIPT;
+uint32 CTheScripts::ms_nMissionScriptSpaceSize = SIZE_MISSION_SCRIPT;
 Int32 CTheScripts::LocalVariablesForCurrentMission[NUM_MISSION_LOCAL_VARIABLES];
 CMissionCleanup CTheScripts::MissionCleanUp;
 CUpsideDownCarCheck CTheScripts::UpsideDownCars;
@@ -3317,7 +3320,7 @@ Int8 CRunningScript::ProcessCommands100To199(Int32 CurrCommand) {
 void CTheScripts::Init() {
   Int32 Counter, Counter2;
 
-  for (Counter = 0; Counter < SIZE_SCRIPT_SPACE; Counter++) {
+  for (Counter = 0; Counter < (Int32)GetScriptSpaceSize(); Counter++) {
     ScriptSpace[Counter] = 0;
   }
 
@@ -3325,7 +3328,14 @@ void CTheScripts::Init() {
 
   pActiveScripts = pIdleScripts = nullptr;
 
-  for (Counter = 0; Counter < NUM_SCRIPTS; Counter++) {
+  // #6065: the slots past PC's NUM_SCRIPTS_SAVED go on the idle list first, so
+  // they're at its end, and PC's after them as PC added them: the scripts take
+  // PC's slots in PC's order, and the others only once PC's are all running
+  for (Counter = NUM_SCRIPTS - 1; Counter >= NUM_SCRIPTS_SAVED; Counter--) {
+    ScriptsArray[Counter].Init();
+    ScriptsArray[Counter].AddScriptToList(&pIdleScripts);
+  }
+  for (Counter = 0; Counter < NUM_SCRIPTS_SAVED; Counter++) {
     ScriptsArray[Counter].Init();
     ScriptsArray[Counter].AddScriptToList(&pIdleScripts);
   }
@@ -3354,8 +3364,8 @@ void CTheScripts::Init() {
       s_native gFileId = CFileMgr::OpenFile(gString, "rb");
 
       if (gFileId > 0) {
-        SizeRead =
-            CFileMgr::Read(gFileId, (char *)ScriptSpace, SIZE_MAIN_SCRIPT);
+        SizeRead = (Int32)ReadMainScript(gFileId); // #6065: PC read
+                                                   // SIZE_MAIN_SCRIPT bytes
         CFileMgr::CloseFile(gFileId);
       }
 
@@ -3370,7 +3380,7 @@ void CTheScripts::Init() {
   if (!CGame::bMissionPackGame) {
     CFileMgr::SetDir("data\\script");
     s_native id = CFileMgr::OpenFile("main.scm", "rb");
-    CFileMgr::Read(id, (char *)ScriptSpace, SIZE_MAIN_SCRIPT);
+    ReadMainScript(id); // #6065: PC read SIZE_MAIN_SCRIPT bytes
     CFileMgr::CloseFile(id);
   }
 
@@ -4269,12 +4279,12 @@ void CTheScripts::FindMainScriptCodeDelta() {
   ms_nMainScriptCodeDelta = 0;
   for (int32 Segment = 0; Segment < NUM_MAIN_SCRIPT_HEADER_SEGMENTS;
        Segment++) {
-    if (Offset + 7 > SIZE_MAIN_SCRIPT || ScriptSpace[Offset] != 0x02 ||
+    if (Offset + 7 > ms_nMainScriptSpaceSize || ScriptSpace[Offset] != 0x02 ||
         ScriptSpace[Offset + 1] != 0x00 || ScriptSpace[Offset + 2] != 0x01)
       return;
     int32 JumpTo;
     memcpy(&JumpTo, &ScriptSpace[Offset + 3], sizeof(JumpTo));
-    if (JumpTo <= (int32)Offset || JumpTo >= SIZE_MAIN_SCRIPT)
+    if (JumpTo <= (int32)Offset || (uint32)JumpTo >= ms_nMainScriptSpaceSize)
       return;
     Offset = JumpTo;
   }
@@ -4283,10 +4293,10 @@ void CTheScripts::FindMainScriptCodeDelta() {
 
 // a saved offset into ScriptSpace as the loaded main.scm has it: only the main
 // section's code moves (the globals and the header before it, and the mission
-// area at SIZE_MAIN_SCRIPT, stay)
+// area after the main script's part, SIZE_MAIN_SCRIPT with PC's sizes, stay)
 uint32 CTheScripts::SavedScriptOffsetToLoaded(uint32 Offset) {
   if (ms_nMainScriptCodeDelta != 0 && Offset >= MAIN_SCRIPT_CODE_START_1_0 &&
-      Offset < SIZE_MAIN_SCRIPT)
+      Offset < ms_nMainScriptSpaceSize)
     return Offset + ms_nMainScriptCodeDelta;
   return Offset;
 }
@@ -4296,14 +4306,121 @@ uint32 CTheScripts::LoadedScriptOffsetToSaved(uint32 Offset) {
   if (ms_nMainScriptCodeDelta != 0 &&
       Offset >=
           (uint32)(MAIN_SCRIPT_CODE_START_1_0 + ms_nMainScriptCodeDelta) &&
-      Offset < SIZE_MAIN_SCRIPT)
+      Offset < ms_nMainScriptSpaceSize)
     return Offset - ms_nMainScriptCodeDelta;
   return Offset;
 }
 
 uint8 *CTheScripts::LoadedScriptPointerToSaved(uint8 *pPointer) {
-  if (pPointer < ScriptSpace || pPointer >= ScriptSpace + SIZE_SCRIPT_SPACE)
+  if (pPointer < ScriptSpace || pPointer >= ScriptSpace + GetScriptSpaceSize())
     return pPointer;
   return ScriptSpace +
          LoadedScriptOffsetToSaved((uint32)(pPointer - ScriptSpace));
+}
+
+// Not PC's (#6065, script.h): main.scm's main script, into ScriptSpace's main
+// part, the space first made as big as its header asks. The bytes read
+uint32 CTheScripts::ReadMainScript(s_native fileId) {
+  uint32 sizeRead = (uint32)CFileMgr::Read(
+      fileId, reinterpret_cast<char *>(ScriptSpace), ms_nMainScriptSpaceSize);
+  uint32 mainSize, missionSize;
+  if (!ReadScriptSpaceSizesFromHeader(sizeRead, mainSize, missionSize))
+    return sizeRead;
+  if (mainSize <= ms_nMainScriptSpaceSize &&
+      missionSize <= ms_nMissionScriptSpaceSize)
+    return sizeRead;
+  FitScriptSpace(mainSize, missionSize);
+  CFileMgr::Seek(fileId, 0, 0);
+  return (uint32)CFileMgr::Read(fileId, reinterpret_cast<char *>(ScriptSpace),
+                                ms_nMainScriptSpaceSize);
+}
+
+// The main section's size and the largest mission's from the header of the
+// main script just read (sizeRead bytes), as
+// ReadMultiScriptFileOffsetsFromScript reads them: the third segment's, after
+// the header's first three GOTOs (to the object names, to the missions'
+// segment, past it) and a segment byte. False for a header that isn't that
+// within what was read, or asks for more than MAX_SCRIPT_SPACE_PART: PC's sizes
+// are kept, as PC had them
+bool CTheScripts::ReadScriptSpaceSizesFromHeader(uint32 sizeRead,
+                                                 uint32 &mainSize,
+                                                 uint32 &missionSize) {
+  uint32 offset = 0;
+  for (int32 segment = 0; segment < 3; segment++) {
+    if (offset + 7 > sizeRead || ScriptSpace[offset] != 0x02 ||
+        ScriptSpace[offset + 1] != 0x00 || ScriptSpace[offset + 2] != 0x01)
+      return false;
+    if (segment == 2)
+      break;
+    int32 jumpTo;
+    memcpy(&jumpTo, &ScriptSpace[offset + 3], sizeof(jumpTo));
+    if (jumpTo <= (int32)offset || (uint32)jumpTo >= sizeRead)
+      return false;
+    offset = (uint32)jumpTo;
+  }
+  // the third GOTO (7 bytes) and the segment byte, then the two sizes
+  offset += 8;
+  if (offset + 8 > sizeRead)
+    return false;
+  memcpy(&mainSize, &ScriptSpace[offset], sizeof(mainSize));
+  memcpy(&missionSize, &ScriptSpace[offset + 4], sizeof(missionSize));
+  return mainSize <= MAX_SCRIPT_SPACE_PART &&
+         missionSize <= MAX_SCRIPT_SPACE_PART;
+}
+
+// ScriptSpace at least PC's sizes and these, its parts never smaller than they
+// were. Only from Init, before any script runs (every script's PC is set again
+// after it); what was in the space is gone (Init clears it)
+void CTheScripts::FitScriptSpace(uint32 mainSize, uint32 missionSize) {
+  uint32 newMain = MAX(ms_nMainScriptSpaceSize, mainSize);
+  uint32 newMission = MAX(ms_nMissionScriptSpaceSize, missionSize);
+  if (newMain == ms_nMainScriptSpaceSize &&
+      newMission == ms_nMissionScriptSpaceSize)
+    return;
+  uint8 *pSpace = new uint8[newMain + newMission]();
+  if (ScriptSpace != ms_aPcScriptSpace)
+    delete[] ScriptSpace;
+  ScriptSpace = pSpace;
+  ms_nMainScriptSpaceSize = newMain;
+  ms_nMissionScriptSpaceSize = newMission;
+  PortLogInfo("CTheScripts: main.scm's header asks for %u bytes of main script "
+              "and %u of mission (PC's %d and %d): the script space is %u "
+              "bytes\n",
+              mainSize, missionSize, SIZE_MAIN_SCRIPT, SIZE_MISSION_SCRIPT,
+              GetScriptSpaceSize());
+}
+
+// Not PC's (#6065, script.h): the scripts CTheScripts::Save writes
+bool CTheScripts::IsScriptSaved(const CRunningScript *pScript) {
+  return !pScript->bIsThisAStreamedScript && pScript->ScriptBrainType == -1;
+}
+
+void CTheScripts::GetSavedScriptIndices(uint16 *pSavedIndices) {
+  bool taken[NUM_SCRIPTS_SAVED] = {};
+  CRunningScript *pScript;
+
+  for (int32 i = 0; i < NUM_SCRIPTS; i++)
+    pSavedIndices[i] = (uint16)i;
+  for (pScript = pActiveScripts; pScript; pScript = pScript->pNext) {
+    uint16 index = GetScriptIndexFromPointer(pScript);
+    if (IsScriptSaved(pScript) && index < NUM_SCRIPTS_SAVED)
+      taken[index] = true;
+  }
+  int32 next = 0;
+  for (pScript = pActiveScripts; pScript; pScript = pScript->pNext) {
+    uint16 index = GetScriptIndexFromPointer(pScript);
+    if (!IsScriptSaved(pScript) || index < NUM_SCRIPTS_SAVED)
+      continue;
+    while (next < NUM_SCRIPTS_SAVED && taken[next])
+      next++;
+    if (next == NUM_SCRIPTS_SAVED) {
+      PortLogWarn("CTheScripts: more than %d saved scripts are running: "
+                  "script %s keeps slot %d, which PC and older builds can't "
+                  "load\n",
+                  NUM_SCRIPTS_SAVED, pScript->ScriptName, (int)index);
+      continue;
+    }
+    taken[next] = true;
+    pSavedIndices[index] = (uint16)next;
+  }
 }

@@ -11,6 +11,7 @@
 #include "../Core/Pools.h"
 #include "../Renderer/Streaming.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <string>
 #include <unordered_map>
@@ -164,24 +165,43 @@ void Stamp(const void *pSimpleVariables, size_t size) {
   stamp = SaveExtension::Crc32(pSimpleVariables, size);
 }
 
-std::vector<uint8_t> EndSave() {
-  if (!Active())
-    return std::vector<uint8_t>();
-  if (skippedCount)
+std::vector<uint8_t> EndSave(size_t room) {
+  if (Active() && skippedCount)
     PortLogInfo("saves: %d of the PS2 map's entries have no equal in PC's: "
                 "PC's form leaves them out, the record at the save's end keeps "
                 "them (#5949)\n",
                 skippedCount);
-  return record.Encode(stamp);
+  // #6065: with nothing kept (PC's files, nothing past PC's sizes) there's no
+  // record, so the save is PC's to the byte. Whole entries by priority when
+  // they don't all fit
+  uint32_t dropped[256];
+  std::vector<uint8_t> out = record.Encode(stamp, room, dropped);
+  int32 total = 0;
+  for (int32 kind = 0; kind < 256; kind++)
+    total += (int32)dropped[kind];
+  if (total) {
+    char kinds[512] = "";
+    for (int32 kind = 0; kind < 256; kind++)
+      if (dropped[kind])
+        snprintf(kinds + strlen(kinds), sizeof(kinds) - strlen(kinds),
+                 "%s%u of kind %d", kinds[0] ? ", " : "", dropped[kind],
+                 (int)kind);
+    PortLogWarn("saves: the record at the save's end has room for %d bytes; "
+                "left out: %s (#6065)\n",
+                (int)room, kinds);
+  }
+  return out;
 }
 
 void BeginLoad(const char *pFilename, size_t simpleVariablesSize) {
   loaded.Clear();
   skippedCount = 0;
-  if (!Active())
-    return;
-  LoadTables();
-  ReadRunWorld();
+  // #6065: the record is read in any build now (the limits' kinds); the PS2
+  // asset set's tables only with it
+  if (Active()) {
+    LoadTables();
+    ReadRunWorld();
+  }
   // the whole file: its SIMPLE_VARIABLES structure (after the first tag) for
   // the stamp, its end for the record
   s_native file = CFileMgr::OpenFile(pFilename, "rb");
@@ -198,8 +218,7 @@ void BeginLoad(const char *pFilename, size_t simpleVariablesSize) {
   uint32_t fileStamp =
       SaveExtension::Crc32(data.data() + tag, simpleVariablesSize);
   if (loaded.Decode(data.data(), data.size(), fileStamp))
-    PortLogInfo("saves: the save's record of the PS2 map has %d entries "
-                "(#5949)\n",
+    PortLogInfo("saves: the save's record has %d entries (#5949, #6065)\n",
                 (int)loaded.Entries().size());
 }
 
@@ -261,8 +280,9 @@ int32 Resource(int32 index, bool toPc) {
 int32 ResourceToPc(int32 index) { return Resource(index, true); }
 int32 ResourceFromPc(int32 index) { return Resource(index, false); }
 
-void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size) {
-  record.Add(block, kind, slot, pData, size);
+void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size,
+          uint8 priority) {
+  record.Add(block, kind, slot, pData, size, priority);
 }
 
 const SaveExtensionEntry *Kept(uint8 block, uint8 kind, int32 slot) {

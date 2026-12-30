@@ -184,10 +184,21 @@ enum RQShaderVectorConstantID {
   // the scene's lit level (w: 1 by day, less at night and indoors)
   SCV_ShadowParams,
   SCV_ShadowLight,
-  // Shadow Quality Very High's near cascade (#6025): how many times finer it
-  // is than the far one (0: none, High's), where its corner is in the far
-  // one's coordinates, and its depth bias
+  // Shadow Quality High's near cascade (#6025): how many times finer it is
+  // than the box (cascade 0), where its corner is in the box's coordinates,
+  // and its depth bias
   SCV_ShadowCascade,
+  // smap7 (#6025): the far cascades' depth biases and slope biases (cascade
+  // 1's, cascade 2's), in their own depth's units
+  SCV_ShadowRings,
+  // smap7 (#6025): far cascade 3's biases, the map's depth range over
+  // the box's width and 1 / the atlas's height; each far cascade's square and
+  // the near cascade's (x, y, size)
+  SCV_ShadowRings2,
+  SCV_ShadowTile0,
+  SCV_ShadowTile1,
+  SCV_ShadowTile2,
+  SCV_ShadowNearTile,
   SCV_MAX,
 };
 
@@ -197,6 +208,10 @@ enum RQShaderMatrixConstantID {
   SCM_ObjectMatrix,
   SCM_NormalMatrix,
   SCM_ShadowMatrix, // #6025: world space to the shadow map's clip space
+  // smap7 (#6025): the box's coordinates (0 to 1) to each far cascade's
+  SCM_ShadowRing0,
+  SCM_ShadowRing1,
+  SCM_ShadowRing2,
   SCM_MAX,
 };
 

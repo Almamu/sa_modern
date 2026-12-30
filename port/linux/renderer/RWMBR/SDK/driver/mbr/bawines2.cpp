@@ -234,10 +234,13 @@ extern "C" void PortInstancesClear(void) { emu_InstancesClear(); }
 // camera's begin and end, every draw writing its depth, with the map's matrix
 // (the world to the map's clip space, GL's) given back; and its receivers, the
 // stored meshes drawn from the begin to the end (the scene and its mirror),
-// with the matrix, ShadowParams, ShadowLight and ShadowCascade (RQShader.h).
-// Very High's map holds two cascades side by side, each a square as tall as
-// the raster: each caster pass draws into its own (viewportX, viewportSize;
-// a size of 0 leaves the camera's whole raster)
+// with the matrix, ShadowParams, ShadowLight, ShadowCascade and the far
+// rings' ShadowRing0, ShadowRing1 and ShadowRings (RQShader.h).
+// The map is an atlas of squares (ShadowMap.cpp's): each caster pass draws
+// into its own (viewportX and viewportY from the raster's bottom left, as GL's
+// viewport, and viewportSize), clearing only it first, so a square that isn't
+// drawn this frame (smap7: the far rings, drawn every few frames) keeps what
+// it holds
 extern "C" RwBool PortShadowMapSupported(void) {
   static int off = -1;
   if (off < 0) {
@@ -274,9 +277,28 @@ static void QueueGpuMark(RQGpuMark mark) {
 }
 
 extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
+                                          RwInt32 viewportY,
                                           RwInt32 viewportSize) {
-  if (viewportSize > 0)
-    RQRenderTarget::Viewport(viewportX, 0, viewportSize, viewportSize);
+  RwCamera *camera = RwCameraGetCurrentCamera();
+  RwRaster *raster = camera ? RwCameraGetRaster(camera) : nullptr;
+  if (raster && viewportSize > 0) {
+    RQRenderTarget::Viewport(viewportX, viewportY, viewportSize, viewportSize);
+    // the square cleared white (the farthest depth) with its depth, inside
+    // the scissor (whose y counts from the top); the depth written while it
+    // clears (baintogl.cpp's camera clear's way)
+    renderQueue->QueueCommand(rqEnableDepthWrite);
+    {
+      const unsigned int send = 1;
+      renderQueue->QueueData(&send, sizeof(send));
+    }
+    renderQueue->ApplyQueued();
+    RQRenderTarget::Scissor(viewportX,
+                            raster->height - viewportY - viewportSize,
+                            viewportSize, viewportSize);
+    float white[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    RQRenderTarget::Clear(CC_Color | CC_Depth, white, 1.0f, 0);
+    RQRenderTarget::Scissor(0, 0, 0, 0);
+  }
   emu_ShadowMapCurrentMatrix(matrix);
   emu_ShadowMapSetCasters(GL_TRUE);
   QueueGpuMark(RQGM_ShadowBegin);
@@ -334,14 +356,17 @@ extern "C" void PortRendererStatsWanted(int wanted) {
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,
                                             const RwReal *params,
                                             const RwReal *light,
-                                            const RwReal *cascade) {
+                                            const RwReal *cascade,
+                                            const RwReal *rings) {
   _rwGlRasterExt *rasExt = map ? RASTEREXTFROMRASTER(map) : nullptr;
   if (rasExt && rasExt->tex)
-    emu_ShadowMapSetReceivers(rasExt->tex, matrix, params, light, cascade);
+    emu_ShadowMapSetReceivers(rasExt->tex, matrix, params, light, cascade,
+                              rings);
 }
 
 extern "C" void PortShadowMapEndReceivers(void) {
-  emu_ShadowMapSetReceivers(nullptr, nullptr, nullptr, nullptr, nullptr);
+  emu_ShadowMapSetReceivers(nullptr, nullptr, nullptr, nullptr, nullptr,
+                            nullptr);
 }
 
 extern "C" void PortRenderScaleBeginScene(void) {

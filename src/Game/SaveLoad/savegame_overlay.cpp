@@ -1766,6 +1766,10 @@ void CTheScripts::Save() {
   CGenericGameStorage::SaveDataToWorkBuffer(&NumberOfActiveScripts,
                                             sizeof(NumberOfActiveScripts));
 
+  // #6065: the slots the save names the scripts by, PC's
+  uint16 SavedIndices[NUM_SCRIPTS];
+  GetSavedScriptIndices(SavedIndices);
+
   // the scripts are saved from the last one back, so that loading them in order
   // rebuilds the list
   pCurrActiveScript = pActiveScripts;
@@ -1775,7 +1779,8 @@ void CTheScripts::Save() {
   while (pCurrActiveScript) {
     if (!pCurrActiveScript->bIsThisAStreamedScript &&
         pCurrActiveScript->ScriptBrainType == -1) {
-      ScriptIndex = GetScriptIndexFromPointer(pCurrActiveScript);
+      // #6065: one of PC's slots (script.h's GetSavedScriptIndices)
+      ScriptIndex = SavedIndices[GetScriptIndexFromPointer(pCurrActiveScript)];
       CGenericGameStorage::SaveDataToWorkBuffer(&ScriptIndex,
                                                 sizeof(ScriptIndex));
       {
@@ -1787,18 +1792,18 @@ void CTheScripts::Save() {
                SCRIPT_TEXT_LABEL_LENGTH);
         Serialized.BaseAddressOfThisScript =
             ScriptPointerToPC(pCurrActiveScript->BaseAddressOfThisScript,
-                              ScriptSpace, sizeof(ScriptSpace));
+                              ScriptSpace, GetScriptSpaceSize());
         // the main section's addresses as 1.0's main.scm has them (#5954,
         // script.h's ms_nMainScriptCodeDelta): the PC, the GOSUB returns, and
         // the cutscene skip below; the base address is the script space's start
         // (or the mission area's), which doesn't move
         Serialized.PCPointer = ScriptPointerToPC(
             LoadedScriptPointerToSaved(pCurrActiveScript->PCPointer),
-            ScriptSpace, sizeof(ScriptSpace));
+            ScriptSpace, GetScriptSpaceSize());
         for (loop = 0; loop < MAX_STACK_DEPTH; loop++)
           Serialized.PCStack[loop] = ScriptPointerToPC(
               LoadedScriptPointerToSaved(pCurrActiveScript->PCStack[loop]),
-              ScriptSpace, sizeof(ScriptSpace));
+              ScriptSpace, GetScriptSpaceSize());
         memcpy(&Serialized.StackDepth, &pCurrActiveScript->StackDepth,
                sizeof(CRunningScriptSerialize) -
                    offsetof(CRunningScriptSerialize, StackDepth));
@@ -2150,8 +2155,9 @@ void CTheScripts::Load() {
                                                   sizeof(Serialized));
       memcpy(pNewScript->ScriptName, Serialized.ScriptName,
              SCRIPT_TEXT_LABEL_LENGTH);
-      pNewScript->BaseAddressOfThisScript = ScriptPointerFromPC(
-          Serialized.BaseAddressOfThisScript, ScriptSpace, sizeof(ScriptSpace));
+      pNewScript->BaseAddressOfThisScript =
+          ScriptPointerFromPC(Serialized.BaseAddressOfThisScript, ScriptSpace,
+                              GetScriptSpaceSize());
       memcpy(&pNewScript->StackDepth, &Serialized.StackDepth,
              sizeof(CRunningScriptSerialize) -
                  offsetof(CRunningScriptSerialize, StackDepth));
@@ -2165,14 +2171,14 @@ void CTheScripts::Load() {
     // the stack has, a base address (a mission's, for its jumps back) outside
     // it, or a cutscene's skip outside it (UpdatePC's offset, from the script
     // space or back from the base)
-    if (StackPointer >= SIZE_SCRIPT_SPACE ||
+    if (StackPointer >= GetScriptSpaceSize() ||
         pNewScript->StackDepth > MAX_STACK_DEPTH ||
-        pNewScript->EndOfScriptedCutscenePC <= -(Int32)SIZE_SCRIPT_SPACE ||
-        pNewScript->EndOfScriptedCutscenePC >= (Int32)SIZE_SCRIPT_SPACE ||
+        pNewScript->EndOfScriptedCutscenePC <= -(Int32)GetScriptSpaceSize() ||
+        pNewScript->EndOfScriptedCutscenePC >= (Int32)GetScriptSpaceSize() ||
         (pNewScript->BaseAddressOfThisScript != nullptr &&
          (pNewScript->BaseAddressOfThisScript < ScriptSpace ||
           pNewScript->BaseAddressOfThisScript >=
-              ScriptSpace + SIZE_SCRIPT_SPACE))) {
+              ScriptSpace + GetScriptSpaceSize()))) {
       pNewScript->PCPointer = ScriptSpace;
       pNewScript->StackDepth = 0;
       pNewScript->BaseAddressOfThisScript = nullptr;
@@ -2187,8 +2193,8 @@ void CTheScripts::Load() {
     if (pNewScript->EndOfScriptedCutscenePC > 0)
       pNewScript->EndOfScriptedCutscenePC = (Int32)SavedScriptOffsetToLoaded(
           (UInt32)pNewScript->EndOfScriptedCutscenePC);
-    if (StackPointer >= SIZE_SCRIPT_SPACE ||
-        pNewScript->EndOfScriptedCutscenePC >= (Int32)SIZE_SCRIPT_SPACE) {
+    if (StackPointer >= GetScriptSpaceSize() ||
+        pNewScript->EndOfScriptedCutscenePC >= (Int32)GetScriptSpaceSize()) {
       pNewScript->PCPointer = ScriptSpace;
       pNewScript->StackDepth = 0;
       pNewScript->EndOfScriptedCutscenePC = 0;
@@ -2199,7 +2205,7 @@ void CTheScripts::Load() {
     for (loop2 = 0; loop2 < MAX_STACK_DEPTH; loop2++) {
       CGenericGameStorage::LoadDataFromWorkBuffer(&StackPointer,
                                                   sizeof(StackPointer));
-      if (StackPointer >= SIZE_SCRIPT_SPACE) {
+      if (StackPointer >= GetScriptSpaceSize()) {
         pNewScript->StackDepth = 0;
         CGenericGameStorage::SetStorageFailed(true);
         return;
@@ -2208,7 +2214,7 @@ void CTheScripts::Load() {
         pNewScript->PCStack[loop2] = nullptr;
       else {
         StackPointer = SavedScriptOffsetToLoaded(StackPointer);
-        if (StackPointer >= SIZE_SCRIPT_SPACE) {
+        if (StackPointer >= GetScriptSpaceSize()) {
           pNewScript->StackDepth = 0;
           CGenericGameStorage::SetStorageFailed(true);
           return;
@@ -2375,7 +2381,28 @@ bool CPickups::Save() {
   Int32 Pickup;
   UInt16 loop;
 
-  for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++) {
+  // #6065: PC's 620 in PC's form; a pickup past them in the record at the
+  // save's end (PICKUP_EXTRA), as are the collected ids that name one
+  for (Pickup = NUMPICKUPS_SAVED; Pickup < NUMPICKUPS; Pickup++) {
+    if (aPickUps[Pickup].Type == PICKUP_NONE)
+      continue;
+    CPickupSerialize Serialized;
+    memset(&Serialized, 0, sizeof(Serialized));
+    Serialized.CurrentValue = aPickUps[Pickup].CurrentValue;
+    Serialized.pObject = aPickUps[Pickup].pObject != nullptr;
+    memcpy(&Serialized.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
+           sizeof(CPickupSerialize) -
+               offsetof(CPickupSerialize, MonetaryValue));
+    bool dropped = Serialized.Type == PICKUP_MONEY ||
+                   Serialized.Type == PICKUP_ONCE_TIMEOUT ||
+                   Serialized.Type == PICKUP_ONCE_TIMEOUT_SLOW;
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                          SaveExtension::PICKUP_EXTRA, Pickup, &Serialized,
+                          sizeof(Serialized),
+                          dropped ? SaveExtension::PRIORITY_DROPPED
+                                  : SaveExtension::PRIORITY_MADE_AGAIN);
+  }
+  for (Pickup = 0; Pickup < NUMPICKUPS_SAVED; Pickup++) {
     // PC's 32-bit CPickup (Arch64Serialize.h, #4421): the object pointer as
     // whether there is one
     CPickupSerialize Serialized;
@@ -2408,9 +2435,19 @@ bool CPickups::Save() {
                                             sizeof(CollectedPickUpIndex));
   CGenericGameStorage::SaveDataToWorkBuffer(&DisplayHelpMessage,
                                             sizeof(DisplayHelpMessage));
-  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
-    CGenericGameStorage::SaveDataToWorkBuffer(&aPickUpsCollected[loop],
-                                              sizeof(aPickUpsCollected[loop]));
+  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++) {
+    Int32 Collected = aPickUpsCollected[loop];
+    // #6065: an id past PC's 620 is none in PC's form (PC would read past its
+    // pickups), and kept in the record
+    if ((Collected & 0xffff) >= NUMPICKUPS_SAVED) {
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                            SaveExtension::PICKUP_COLLECTED, loop, &Collected,
+                            sizeof(Collected),
+                            SaveExtension::PRIORITY_MADE_AGAIN);
+      Collected = 0;
+    }
+    CGenericGameStorage::SaveDataToWorkBuffer(&Collected, sizeof(Collected));
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(CollectedPickUpIndex, 2);
@@ -2425,6 +2462,25 @@ bool CPickups::Load() {
   UInt16 loop;
 
   for (Pickup = 0; Pickup < NUMPICKUPS; Pickup++) {
+    // #6065: the slots past PC's 620 from the record (PICKUP_EXTRA), or
+    // empty
+    if (Pickup >= NUMPICKUPS_SAVED) {
+      const SaveExtensionEntry *pKept =
+          SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                                SaveExtension::PICKUP_EXTRA, Pickup);
+      aPickUps[Pickup].Type = PICKUP_NONE;
+      aPickUps[Pickup].pObject = nullptr;
+      if (pKept && pKept->data.size() == sizeof(CPickupSerialize)) {
+        CPickupSerialize Serialized;
+        memcpy(&Serialized, pKept->data.data(), sizeof(Serialized));
+        aPickUps[Pickup].CurrentValue = Serialized.CurrentValue;
+        memcpy(&aPickUps[Pickup].MonetaryValue, &Serialized.MonetaryValue,
+               sizeof(CPickupSerialize) -
+                   offsetof(CPickupSerialize, MonetaryValue));
+        aPickUps[Pickup].bIsPickupNearby = false;
+      }
+      continue;
+    }
     {
       CPickupSerialize Serialized;
       CGenericGameStorage::LoadDataFromWorkBuffer(&Serialized,
@@ -2467,9 +2523,17 @@ bool CPickups::Load() {
                                               sizeof(CollectedPickUpIndex));
   CGenericGameStorage::LoadDataFromWorkBuffer(&DisplayHelpMessage,
                                               sizeof(DisplayHelpMessage));
-  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++)
+  for (loop = 0; loop < NUMCOLLECTEDPICKUPS; loop++) {
     CGenericGameStorage::LoadDataFromWorkBuffer(
         &aPickUpsCollected[loop], sizeof(aPickUpsCollected[loop]));
+    // #6065: an id past PC's 620, from the record
+    const SaveExtensionEntry *pKept =
+        SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                              SaveExtension::PICKUP_COLLECTED, loop);
+    if (pKept && pKept->data.size() == sizeof(Int32) &&
+        aPickUpsCollected[loop] == 0)
+      memcpy(&aPickUpsCollected[loop], pKept->data.data(), sizeof(Int32));
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(CollectedPickUpIndex, 2);

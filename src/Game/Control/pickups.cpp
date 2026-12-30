@@ -157,9 +157,11 @@ void CPickups::Update() {
   if (CReplay::Mode == REPLAY_MODE_PLAYBACK)
     return;
 
+  // #6065: PC's 620 slots in PC's batches (each slot on the frame PC gave
+  // it), and the slots past them in batches of their own
   Batch = CTimer::m_FrameCounter % 32;
-  for (Index = Batch * NUMPICKUPS / 32; Index < (Batch + 1) * NUMPICKUPS / 32;
-       Index++) {
+  for (Index = GetBatchStart(Batch, 32); Index >= 0;
+       Index = GetNextInBatch(Index, Batch, 32)) {
     if (aPickUps[Index].Type != PICKUP_NONE) {
       if (aPickUps[Index].IsPickUpCloseEnoughForObjects()) {
         aPickUps[Index].bIsPickupNearby = true;
@@ -194,8 +196,8 @@ void CPickups::Update() {
     bPlayer1CanPickUp = CWorld::Players[1].pPed->PedCanPickUpPickUp();
 
   Batch = CTimer::m_FrameCounter % 6;
-  for (Index = Batch * NUMPICKUPS / 6; Index < (Batch + 1) * NUMPICKUPS / 6;
-       Index++) {
+  for (Index = GetBatchStart(Batch, 6); Index >= 0;
+       Index = GetNextInBatch(Index, Batch, 6)) {
     if (aPickUps[Index].Type != PICKUP_NONE &&
         aPickUps[Index].bIsPickupNearby) {
       if (bPlayer0CanPickUp &&
@@ -217,9 +219,15 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type,
   Int32 FreeSlot;
   bool bFoundFreeSlot = false;
 
+  // #6065: PC's searches within PC's 620 slots (NUMPICKUPS_SAVED), so a game
+  // that fits them uses the slots PC used; the slots past them only when
+  // those are all taken, and never for the scripts' pickups (their ids are in
+  // the scripts' globals, which PC's save form holds: CPools::IsMakingSaved,
+  // set while the scripts run), which free a money or timed pickup's slot as
+  // PC did
   if (!(Type != PICKUP_FLOATINGPACKAGE &&
         Type != PICKUP_NAUTICAL_MINE_INACTIVE && bPingOutOfPlayer == false)) {
-    FreeSlot = NUMPICKUPS - 1;
+    FreeSlot = NUMPICKUPS_SAVED - 1;
     while (FreeSlot >= 0 && aPickUps[FreeSlot].Type != PICKUP_NONE)
       FreeSlot--;
     if (FreeSlot >= 0)
@@ -228,6 +236,15 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type,
 
   if (!bFoundFreeSlot) {
     FreeSlot = 0;
+    while (FreeSlot < NUMPICKUPS_SAVED &&
+           aPickUps[FreeSlot].Type != PICKUP_NONE)
+      FreeSlot++;
+    if (FreeSlot < NUMPICKUPS_SAVED)
+      bFoundFreeSlot = true;
+  }
+
+  if (!bFoundFreeSlot && !CPools::IsMakingSaved()) {
+    FreeSlot = NUMPICKUPS_SAVED;
     while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != PICKUP_NONE)
       FreeSlot++;
     if (FreeSlot < NUMPICKUPS)
@@ -236,21 +253,19 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type,
 
   if (!bFoundFreeSlot) {
     FreeSlot = 0;
-    while (FreeSlot < NUMPICKUPS && aPickUps[FreeSlot].Type != PICKUP_MONEY)
+    while (FreeSlot < NUMPICKUPS_SAVED &&
+           aPickUps[FreeSlot].Type != PICKUP_MONEY)
       FreeSlot++;
 
-    if (FreeSlot >= NUMPICKUPS) {
+    if (FreeSlot >= NUMPICKUPS_SAVED) {
       FreeSlot = 0;
-      while (FreeSlot < NUMPICKUPS &&
+      while (FreeSlot < NUMPICKUPS_SAVED &&
              aPickUps[FreeSlot].Type != PICKUP_ONCE_TIMEOUT &&
              aPickUps[FreeSlot].Type != PICKUP_ONCE_TIMEOUT_SLOW)
         FreeSlot++;
     }
 
-    // returning here, where Android tests FreeSlot < NUMPICKUPS, makes the call
-    // below rare enough that cl calls FindTextIndexForString as the original
-    // does, where it inlines it otherwise: the code is the same
-    if (FreeSlot >= NUMPICKUPS)
+    if (FreeSlot >= NUMPICKUPS_SAVED)
       return -1;
     aPickUps[FreeSlot].GetRidOfObjects();
   }
@@ -1742,6 +1757,25 @@ void CPickups::AddToCollectedPickupsArray(int32 ArrayIndex) {
   CollectedPickUpIndex++;
   if (CollectedPickUpIndex >= NUMCOLLECTEDPICKUPS)
     CollectedPickUpIndex = 0;
+}
+
+// Not PC's (#6065, pickups.h): the batch (of batches) of the pickups Update
+// processes a frame: PC's slots' part, as PC split its 620, then the part of
+// the slots past them. GetNextInBatch gives the next slot of the batch, or -1
+// after its last. Real names unknown
+int32 CPickups::GetBatchStart(int32 batch, int32 batches) {
+  return batch * NUMPICKUPS_SAVED / batches;
+}
+
+int32 CPickups::GetNextInBatch(int32 index, int32 batch, int32 batches) {
+  const int32 extra = NUMPICKUPS - NUMPICKUPS_SAVED;
+  index++;
+  if (index == (batch + 1) * NUMPICKUPS_SAVED / batches)
+    index = NUMPICKUPS_SAVED + batch * extra / batches;
+  if (index >= NUMPICKUPS_SAVED &&
+      index >= NUMPICKUPS_SAVED + (batch + 1) * extra / batches)
+    return -1;
+  return index;
 }
 
 int32 CPickups::GetNewUniquePickupIndex(int32 ArrayIndex) {
