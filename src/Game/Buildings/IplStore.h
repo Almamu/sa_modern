@@ -8,6 +8,7 @@
 #include <vector>
 
 class CEntity;
+struct CIPLFileBinaryHeader;
 class CQuadTreeNode;
 class CVector;
 
@@ -105,4 +106,28 @@ private:
                                        const char *pIplName);
 
   static void SetIplsRequired(const CVector &posn, int32 areaCode);
+
+  // sa_modern's, not PC's (IplStore.cpp says more at each). The ports' (#4421):
+  // a binary IPL's header read field by field
+  static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo,
+                                  const uint8 *pFile);
+  // #5729: how far past PC's range SetIplsRequired loads IPLs, the pools an
+  // IPL's instances fill (IplStore.cpp's IPL_POOL_...) and the log of what's
+  // skipped for want of room in them
+  static float ms_fIplLoadMargin;
+  static int32 ms_anIplSkips[]; // NUM_IPL_POOLS (IplStore.cpp)
+  static int32 ms_nIplSkipsLogged;
+  static int32 ms_nIplSkipsSinceLog;
+  static uint32 ms_nIplSkipLogTime;
+  static int32 IplPoolFree(int32 pool);
+  static int32 IplPoolSize(int32 pool);
+  static int32 IplPoolShort(const int32 *need);
+  static void LogIplSkip(int32 pool, const char *what, const char *ipl,
+                         int32 count, int32 model, const CVector &posn);
+  static void LogIplSkipSummary();
+  static bool IplRoomForFurther();
+  static void SetIfIplIsRequiredFar(const CRect &rect, void *data);
+  // #5710: sa.ini's StreamingKeepCurrentIpls (-1 until read), and what it is
+  static int32 ms_nChosenKeepCurrentIpls;
+  static bool GetKeepCurrentIpls();
 };

@@ -47,7 +47,7 @@ bool CPools::ms_bMakingSaved = false;
 
 // #6062: a pool's size from sa.ini's [Game] key (its range checked there:
 // UserSettings.cpp's NamedKeys), byDefault without one
-static int32 ChoosePoolSize(const char *pKey, int32 byDefault) {
+int32 CPools::ChoosePoolSize(const char *pKey, int32 byDefault) {
   char value[16];
   if (!CUserSettings::GetNamed(pKey, value, sizeof(value)))
     return byDefault;
@@ -56,7 +56,7 @@ static int32 ChoosePoolSize(const char *pKey, int32 byDefault) {
 
 // PC's size of a pool that follows the peds, times the ped pool over PC's,
 // rounded up to POOL_PED_SCALED_STEP; PC's with PC's peds
-static int32 ScaleWithPeds(int32 nSaved, int32 nPeds) {
+int32 CPools::ScaleWithPeds(int32 nSaved, int32 nPeds) {
   int32 nSize = (nSaved * nPeds + NUM_PEDS_SAVED - 1) / NUM_PEDS_SAVED;
   if (nPeds == NUM_PEDS_SAVED)
     return nSaved;
