@@ -896,7 +896,7 @@ public:
   // Whether a sprite command's index (its first parameter less one) names one
   // of ScriptSprites' entries (#6147): LOAD_SPRITE, DRAW_SPRITE and
   // DRAW_SPRITE_WITH_ROTATION ignore one that doesn't
-  static bool IsScriptSpriteIndexValid(Int32 spriteIndex);
+  static bool IsScriptSpriteIndexValid(int32 spriteIndex);
   static void Init();
   static void Shutdown() { RemoveScriptTextureDictionary(); }
   static void WipeLocalVariableMemoryForMissionScript();

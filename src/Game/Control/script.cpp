@@ -1276,7 +1276,7 @@ intro_script_rectangle *CTheScripts::GetIntroRectangleThisFrame() {
 // sprite command with an index outside the array does nothing now: no load and
 // no draw. Not a function of PC's: real name unknown, named from its use in the
 // sprite commands
-bool CTheScripts::IsScriptSpriteIndexValid(Int32 spriteIndex) {
+bool CTheScripts::IsScriptSpriteIndexValid(int32 spriteIndex) {
   return spriteIndex >= 0 && spriteIndex < NUM_SCRIPT_SPRITES;
 }
 
