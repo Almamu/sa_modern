@@ -27,8 +27,8 @@ struct Item {
 // the list's distances from the first link to the last, in order
 static bool IsSorted(CLinkList<Item> &list) {
   float last = -1.0f;
-  for (CLink<Item> *pLink = list.GetFirst()->GetNext();
-       pLink != list.GetLast(); pLink = pLink->GetNext()) {
+  for (CLink<Item> *pLink = list.GetFirst()->GetNext(); pLink != list.GetLast();
+       pLink = pLink->GetNext()) {
     if (pLink->item.dist < last)
       return false;
     last = pLink->item.dist;
@@ -62,10 +62,10 @@ int main() {
       int32 taken = 0;
       for (int32 i = 0; i < 500; i++) {
         Item item{(float)((i * 37) % 500)};
-        CLink<Item> *pLink = (i % 3 == 0)   ? list.InsertSorted(item)
-                             : (i % 3 == 1) ? list.Insert(item)
-                                            : list.InsertBefore(
-                                                  list.GetLast(), item);
+        CLink<Item> *pLink = (i % 3 == 0) ? list.InsertSorted(item)
+                             : (i % 3 == 1)
+                                 ? list.Insert(item)
+                                 : list.InsertBefore(list.GetLast(), item);
         if (pLink)
           taken++;
       }
