@@ -79,3 +79,6 @@ were added for it, `POV_AUT` and `POV_THR`.
 - Moving the render queue's counts into `RenderQueue::stats` crashed Vulkan at start (e07ec9c9b): its device opens,
   and begins a frame, before the queue exists. The backends now go through null-safe helpers (`RQStatsWanted` and
   the rest).
+- The Memory rows are back once #6085 merged, read through `psGetMemoryInfo`: `processResident`, and on the 32-bit
+  builds `totalAddress - availableAddress` of `totalAddress`. The streaming rows use `CStreamingStats`' new
+  `m_` names.

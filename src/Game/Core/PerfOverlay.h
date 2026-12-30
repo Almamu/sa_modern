@@ -2,6 +2,7 @@
 
 #include "../../../port/linux/platform/renderer_stats.h" // the renderer's figures
 #include "../Renderer/Streaming.h"
+#include "../skeleton/platform.h" // PsMemoryInfo
 #include "dma.h"
 #include <rwcore.h>
 
@@ -17,10 +18,10 @@ class CRGBA;
 //     where the renderer can time it (timestamps read a frame or more late,
 //     never waited for).
 //   Detailed: and the streaming (its budget, what's loaded, evictions and
-//     waits), the renderer's draws, triangles, instancing, shadow map and
-//     pipelines, and a second column of the pools and lists: what's used now,
-//     the most since the level was chosen, and the size, yellow from 80% and
-//     red from 95%.
+//     waits), the process's memory, the renderer's draws, triangles,
+//     instancing, shadow map and pipelines, and a second column of the pools
+//     and lists: what's used now, the most since the level was chosen, and the
+//     size, yellow from 80% and red from 95%.
 // Kept in sa.ini ([Display] PerfOverlay), chosen by Display > Other's
 // Performance Overlay row, and cycled by [Bindings] PERF_OVERLAY's key (F9).
 // The times are CTimer's performance counter; the renderer's
@@ -146,6 +147,8 @@ private:
   static CPerfOverlayUse ms_aRows[NUM_PERF_ROWS];
   static bool ms_bRowsCounted;
   static CPerfOverlayStreaming ms_Streaming;
+  static PsMemoryInfo ms_Memory; // the process's (psGetMemoryInfo)
+  static bool ms_bMemoryRead;
 
   // the panels and the graph's bars, drawn at once before the text
   static RwIm2DVertex ms_aQuadVertices[];

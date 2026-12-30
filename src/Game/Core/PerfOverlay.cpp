@@ -35,6 +35,7 @@
 #include "../Text/text.h"
 #include "../Vehicles/Heli.h" // the vehicle pool's size on the 32-bit builds
 #include "../Weapons/explosion.h"
+#include "../skeleton/platform.h" // psGetMemoryInfo
 #include "../skeleton/skeleton.h"
 #include "Dummy.h"
 #include "EntryInfoNode.h"
@@ -92,6 +93,8 @@ bool CPerfOverlay::ms_bFiguresMade;
 CPerfOverlayUse CPerfOverlay::ms_aRows[NUM_PERF_ROWS];
 bool CPerfOverlay::ms_bRowsCounted;
 CPerfOverlayStreaming CPerfOverlay::ms_Streaming;
+PsMemoryInfo CPerfOverlay::ms_Memory;
+bool CPerfOverlay::ms_bMemoryRead;
 RwIm2DVertex CPerfOverlay::ms_aQuadVertices[PERF_OVERLAY_MAX_QUADS * 4];
 RwImVertexIndex CPerfOverlay::ms_aQuadIndices[PERF_OVERLAY_MAX_QUADS * 6];
 int32 CPerfOverlay::ms_nNumQuads;
@@ -338,6 +341,8 @@ void CPerfOverlay::BeginFrame() {
     if (level == PERF_OVERLAY_DETAILED) {
       CountRows();
       CountStreaming();
+      // the process's memory: the platform layer's
+      ms_bMemoryRead = psGetMemoryInfo(&ms_Memory) != FALSE;
     }
     StartWindow();
   }
@@ -502,15 +507,18 @@ void CPerfOverlay::CountStreaming() {
   CStreaming::GetStats(&st.m_Now);
   const float seconds = ms_Window.m_fWallMs / 1000.0f;
   if (st.m_bCounted && seconds > 0.0f) {
-    st.m_fEvictionsPerSecond =
-        (float)Since(st.m_Now.evictionsTotal, st.m_Before.evictionsTotal) /
-        seconds;
+    st.m_fEvictionsPerSecond = (float)Since(st.m_Now.m_nEvictionsTotal,
+                                            st.m_Before.m_nEvictionsTotal) /
+                               seconds;
     st.m_fThrashPerSecond =
-        (float)Since(st.m_Now.thrashTotal, st.m_Before.thrashTotal) / seconds;
+        (float)Since(st.m_Now.m_nThrashTotal, st.m_Before.m_nThrashTotal) /
+        seconds;
     st.m_fWaitsPerSecond =
-        (float)Since(st.m_Now.waitsTotal, st.m_Before.waitsTotal) / seconds;
+        (float)Since(st.m_Now.m_nWaitsTotal, st.m_Before.m_nWaitsTotal) /
+        seconds;
     st.m_fWaitMsPerSecond =
-        (float)(Since(st.m_Now.waitNsTotal, st.m_Before.waitNsTotal) / 1e6) /
+        (float)(Since(st.m_Now.m_nWaitNsTotal, st.m_Before.m_nWaitNsTotal) /
+                1e6) /
         seconds;
   } else
     st.m_fEvictionsPerSecond = st.m_fThrashPerSecond = st.m_fWaitsPerSecond =
@@ -625,8 +633,8 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   const CPerfOverlayStreaming &st = ms_Streaming;
   Heading(left, right, y, "POV_STR", nullptr);
   char mb[24];
-  MB(mb, sizeof(mb), (double)st.m_Now.budgetBytes / 1048576.0);
-  if (st.m_Now.autoBudget) {
+  MB(mb, sizeof(mb), (double)st.m_Now.m_nBudgetBytes / 1048576.0);
+  if (st.m_Now.m_bAutoBudget) {
     // "Auto, 1.50 GB": the label's text, then the budget
     char autoText[64];
     snprintf(autoText, sizeof(autoText), ", %s", mb);
@@ -637,13 +645,13 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   } else
     Row(left, right, y, "POV_BUD", nullptr, mb, ValueColour);
   const int32 percent =
-      st.m_Now.budgetBytes > 0
-          ? (int32)(100 * st.m_Now.usedBytes / st.m_Now.budgetBytes)
+      st.m_Now.m_nBudgetBytes > 0
+          ? (int32)(100 * st.m_Now.m_nUsedBytes / st.m_Now.m_nBudgetBytes)
           : 0;
-  MB(mb, sizeof(mb), (double)st.m_Now.usedBytes / 1048576.0);
+  MB(mb, sizeof(mb), (double)st.m_Now.m_nUsedBytes / 1048576.0);
   snprintf(text, sizeof(text), "%s (%d%%)", mb, (int)percent);
   Row(left, right, y, "POV_USD", nullptr, text, UseColour(percent, 100));
-  snprintf(text, sizeof(text), "%d", (int)st.m_Now.requestsInFlight);
+  snprintf(text, sizeof(text), "%d", (int)st.m_Now.m_nRequestsInFlight);
   Row(left, right, y, "POV_REQ", nullptr, text, ValueColour);
   if (st.m_fEvictionsPerSecond >= 0.0f) {
     snprintf(text, sizeof(text), "%.1f/s", st.m_fEvictionsPerSecond);
@@ -658,6 +666,25 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
     Row(left, right, y, "POV_EVI", nullptr, "-", ValueColour);
     Row(left, right, y, "POV_THR", nullptr, "-", ValueColour);
     Row(left, right, y, "POV_WAI", nullptr, "-", ValueColour);
+  }
+
+  // the process's memory (the platform layer's psGetMemoryInfo): what's
+  // resident, and on a 32-bit build the address space used of its size
+  Heading(left, right, y, "POV_MEM", nullptr);
+  MB(text, sizeof(text),
+     ms_bMemoryRead && ms_Memory.processResident > 0
+         ? (double)ms_Memory.processResident / 1048576.0
+         : -1.0);
+  Row(left, right, y, "POV_RSS", nullptr, text, ValueColour);
+  if (ms_bMemoryRead && ms_Memory.totalAddress > 0) {
+    const RwInt64 used = ms_Memory.totalAddress - ms_Memory.availableAddress;
+    char usedText[24], sizeText[24];
+    MB(usedText, sizeof(usedText), (double)used / 1048576.0);
+    MB(sizeText, sizeof(sizeText), (double)ms_Memory.totalAddress / 1048576.0);
+    snprintf(text, sizeof(text), "%s / %s", usedText, sizeText);
+    Row(left, right, y, "POV_ADR", nullptr, text,
+        UseColour((int32)(used / 1048576),
+                  (int32)(ms_Memory.totalAddress / 1048576)));
   }
 
   Heading(left, right, y, "POV_REN", f.m_pRenderer);
