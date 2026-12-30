@@ -277,8 +277,9 @@ HKEY OpenSettingsRegistryKey() // real name unknown: named from what it does (PC
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size) {
   if (type)
     *type = REG_SZ;
-  return UserSettingsGetNamed(name, (char *)data, size) ? ERROR_SUCCESS
-                                                        : ERROR_FILE_NOT_FOUND;
+  return UserSettingsGetNamed(name, static_cast<char *>(data), size)
+             ? ERROR_SUCCESS
+             : ERROR_FILE_NOT_FOUND;
 }
 
 // the fix's own (#4427): a number setting of ours (FrameLimit, AllowTearing,
@@ -351,7 +352,7 @@ void LegacySettingsRead(std::vector<CLegacySetting> *settings) {
     if (type == REG_SZ || type == REG_EXPAND_SZ) {
       data[dataSize] = 0; // the registry keeps a REG_SZ without its 0 if it was
                           // written so (#5507)
-      setting.value = (const char *)data;
+      setting.value = reinterpret_cast<const char *>(data);
     } else if ((type == REG_DWORD || type == REG_QWORD) &&
                dataSize >= sizeof(DWORD)) {
       DWORD number;
@@ -601,7 +602,7 @@ void psWarningMessage(const RwChar *message) {
 
 RwBool psCameraBeginUpdate(RwCamera *pCamera) {
   if (!RwCameraBeginUpdate(Scene.camera)) {
-    RsEventHandler(rsACTIVATE, (void *)FALSE);
+    RsEventHandler(rsACTIVATE, static_cast<void *>(FALSE));
 
     return FALSE;
   }
@@ -871,7 +872,8 @@ static RwImage *GrabCameraRaster(RwCamera *camera) {
 #endif
 
 RwImage *psGrabScreen(RwCamera *camera) {
-  IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+  IDirect3DDevice9 *device =
+      static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
   D3DDISPLAYMODE mode;
   IDirect3DSurface9 *surface;
   D3DLOCKED_RECT locked;
@@ -905,7 +907,7 @@ RwImage *psGrabScreen(RwCamera *camera) {
     RwUInt8 *dst = image->cpPixels;
 
     for (UINT y = 0; y < mode.Height; y++) {
-      RwUInt8 *src = (RwUInt8 *)locked.pBits;
+      RwUInt8 *src = static_cast<RwUInt8 *>(locked.pBits);
 
       for (UINT x = 0; x < mode.Width; x++) {
         dst[0] = src[2];
@@ -916,7 +918,7 @@ RwImage *psGrabScreen(RwCamera *camera) {
         src += 4;
       }
 
-      locked.pBits = (RwUInt8 *)locked.pBits + locked.Pitch;
+      locked.pBits = static_cast<RwUInt8 *>(locked.pBits) + locked.Pitch;
     }
     // Fix from SilentPatch (MIT, by Silent): the copy of the front buffer is
     // unlocked and released. PC returns with the surface still locked and never
@@ -964,7 +966,8 @@ RwChar *psPathnameCreate(const RwChar *srcBuffer) {
   RwChar *dstBuffer;
   RwChar *charToConvert;
 
-  dstBuffer = (RwChar *)CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1, 0);
+  dstBuffer =
+      static_cast<RwChar *>(CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1, 0));
 
   if (dstBuffer) {
     rwstrcpy(dstBuffer, srcBuffer);
@@ -1052,14 +1055,17 @@ HRESULT ddrawGetAvailableVidMem(LPDWORD total, LPDWORD available) {
 
   create =
       (DirectDrawCreateExFunc)GetProcAddress(ddrawDll, "DirectDrawCreateEx");
-  hr = create ? create(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL) : E_FAIL;
+  hr = create ? create(NULL, reinterpret_cast<void **>(&ddraw),
+                       IID_IDirectDraw7, NULL)
+              : E_FAIL;
 
   if (FAILED(hr)) {
     FreeLibrary(ddrawDll);
     return hr;
   }
 #else
-  hr = DirectDrawCreateEx(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL);
+  hr = DirectDrawCreateEx(NULL, static_cast<void **>(&ddraw), IID_IDirectDraw7,
+                          NULL);
 
   if (FAILED(hr)) {
     return hr;
@@ -1104,7 +1110,8 @@ DWORD GetDirectXVersion() {
     return 0;
   }
 
-  if (FAILED(create(NULL, (void **)&ddraw, IID_IDirectDraw7, NULL))) {
+  if (FAILED(create(NULL, reinterpret_cast<void **>(&ddraw), IID_IDirectDraw7,
+                    NULL))) {
     FreeLibrary(ddrawDll);
     OutputDebugStringA("Please check you have installed Direct X 9 correctly : "
                        "Couldn't DirectDrawCreateEx\r\n");
@@ -1350,14 +1357,15 @@ extern "C" char **GetVideoModeStringArray_() {
 
   RwInt32 numModes = RwEngineGetNumVideoModes();
 
-  arrayOfVideomode = (char **)CMemoryMgr::Calloc(numModes, sizeof(char *), 0);
+  arrayOfVideomode =
+      static_cast<char **>(CMemoryMgr::Calloc(numModes, sizeof(char *), 0));
   nVideoModeListLength = numModes;
 
   for (RwInt32 i = 0; i < numModes; i++) {
     // every full-screen mode once (IsOfferedVideoMode): PC's aspect and video
     // memory tests are gone
     if (IsOfferedVideoMode(i, vm)) {
-      char *text = (char *)CMemoryMgr::Calloc(100, 1, 0);
+      char *text = static_cast<char *>(CMemoryMgr::Calloc(100, 1, 0));
 
       arrayOfVideomode[i] = text;
       rwsprintf(text, "%lu X %lu X %lu", vm.width, vm.height, vm.depth);
@@ -1979,7 +1987,7 @@ static void ShowRendererNote(HWND hDlg) {
     HWND button = GetDlgItem(hDlg, buttons[i]);
 
     GetWindowRect(button, &rect);
-    MapWindowPoints(NULL, hDlg, (POINT *)&rect, 2);
+    MapWindowPoints(NULL, hDlg, reinterpret_cast<POINT *>(&rect), 2);
     SetWindowPos(button, NULL, rect.left, rect.top + shift.bottom, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER);
   }
@@ -2739,9 +2747,9 @@ static char **CommandLineToArgv(char *cmdLine, int *argCount) {
     }
   }
 
-  res = (char *)malloc(sizeof(char *) * numArgs + len + 1);
+  res = static_cast<char *>(malloc(sizeof(char *) * numArgs + len + 1));
   str = res + sizeof(char *) * numArgs;
-  aptr = (char **)res;
+  aptr = reinterpret_cast<char **>(res);
 
   strcpy(str, cmdLine);
 
@@ -2771,7 +2779,7 @@ static char **CommandLineToArgv(char *cmdLine, int *argCount) {
 
   *argCount = numArgs;
 
-  return (char **)res;
+  return reinterpret_cast<char **>(res);
 }
 
 void InitialiseLanguage() {
@@ -2845,8 +2853,8 @@ HRESULT videoPlayerShow() {
   IBasicVideo *basicVideo = NULL;
   long videoWidth = 0, videoHeight = 0;
   if (HudWideScreenScale() > 1.0f &&
-      SUCCEEDED(graphBuilder->QueryInterface(IID_IBasicVideo,
-                                             (void **)&basicVideo))) {
+      SUCCEEDED(graphBuilder->QueryInterface(
+          IID_IBasicVideo, reinterpret_cast<void **>(&basicVideo)))) {
     if (SUCCEEDED(basicVideo->GetVideoSize(&videoWidth, &videoHeight)) &&
         videoWidth > 0 && videoHeight > 0 &&
         height * videoWidth / videoHeight < width) {
@@ -2986,7 +2994,8 @@ RwBool isAlreadyRunning() {
 }
 
 void isAnisotropySupported() {
-  AnisoAvailable = (((D3DCAPS9 *)RwD3D9GetCaps())->RasterCaps >> 17) & 1;
+  AnisoAvailable =
+      (static_cast<const D3DCAPS9 *>(RwD3D9GetCaps())->RasterCaps >> 17) & 1;
 }
 
 HRESULT unused_DiCreate8() {
@@ -3015,7 +3024,8 @@ HRESULT DInput_InitMouseDevice(bool exclusive) {
   }
 
   hr = PSDINPUT->CreateDevice(
-      GUID_SysMouse, (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pMouseDevice), NULL);
+      GUID_SysMouse,
+      reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pMouseDevice)), NULL);
 
   if (FAILED(hr)) {
     return hr;
@@ -3044,9 +3054,9 @@ int CapturePad(unsigned int padID) {
   HRESULT hr;
 
   if (padID == 0) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device));
   } else if (padID == 1) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device));
   }
 
   if (!*pad) {
@@ -3293,9 +3303,9 @@ BOOL CALLBACK diPadEnum(LPCDIDEVICEINSTANCEA instance, LPVOID context) {
   LPDIRECTINPUTDEVICE8A *pad = NULL;
 
   if (nPadsEnumerated == 0) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy1Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy1Device));
   } else if (nPadsEnumerated == 1) {
-    pad = (LPDIRECTINPUTDEVICE8A *)&PSGLOBAL(pJoy2Device);
+    pad = reinterpret_cast<LPDIRECTINPUTDEVICE8A *>(&PSGLOBAL(pJoy2Device));
   }
 
   if (!PADDINPUT->CreateDevice(instance->guidInstance, pad, NULL)) {
@@ -3387,12 +3397,15 @@ void CGamma::init() {
   m_fCurrentGamma = -1000.0f;
   m_fRequestedGamma = 1000.0f;
 
-  IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+  IDirect3DDevice9 *device =
+      static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
   int count = 0;
 
   device->GetDeviceCaps(&caps);
 
-  D3DCAPS9 *deviceCaps = (D3DCAPS9 *)RwD3D9GetCaps();
+  // PC clears a caps bit in RenderWare's own copy, which RW hands out const
+  D3DCAPS9 *deviceCaps =
+      static_cast<D3DCAPS9 *>(const_cast<void *>(RwD3D9GetCaps()));
 
   if (deviceCaps->DeclTypes & D3DDTCAPS_DEC3N) {
     deviceCaps->DeclTypes &= ~D3DDTCAPS_DEC3N;
@@ -3423,14 +3436,15 @@ void CGamma::setGamma(float fGamma, bool bApply) {
       return;
     }
 
-    IDirect3DDevice9 *device = (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+    IDirect3DDevice9 *device =
+        static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
 
     if (device) {
       float exponent = 1.0f - fGamma + 0.2f;
 
       if (!bGammaSaved) {
         bGammaSaved = true;
-        ((IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice())
+        static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice())
             ->GetGammaRamp(0, &savedGamma);
       }
 
@@ -3658,37 +3672,43 @@ void CreateVideoPlayer(int cmdShow, const char *file) {
   }
 
   hr = CoCreateInstance(CLSID_FilterGraph, NULL, CLSCTX_INPROC,
-                        IID_IGraphBuilder, (void **)&graphBuilder);
+                        IID_IGraphBuilder,
+                        reinterpret_cast<void **>(&graphBuilder));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = ((IGraphBuilderSlots *)graphBuilder)->RenderFile(wideFile, NULL);
+  hr = static_cast<IGraphBuilderSlots *>(graphBuilder)
+           ->RenderFile(wideFile, NULL);
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaControl, (void **)&mediaControl);
+  hr = graphBuilder->QueryInterface(IID_IMediaControl,
+                                    reinterpret_cast<void **>(&mediaControl));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaEventEx, (void **)&mediaEvent);
+  hr = graphBuilder->QueryInterface(IID_IMediaEventEx,
+                                    reinterpret_cast<void **>(&mediaEvent));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IMediaSeeking, (void **)&videoFilter);
+  hr = graphBuilder->QueryInterface(IID_IMediaSeeking,
+                                    reinterpret_cast<void **>(&videoFilter));
 
   if (FAILED(hr)) {
     return;
   }
 
-  hr = graphBuilder->QueryInterface(IID_IVideoWindow, (void **)&videoWindow);
+  hr = graphBuilder->QueryInterface(IID_IVideoWindow,
+                                    reinterpret_cast<void **>(&videoWindow));
 
   if (FAILED(hr)) {
     return;
@@ -4051,7 +4071,7 @@ static void ClipCursorToGameWindow(bool clip) {
     // grabbed (on high DPI displays)
     rect.right -= 1;
     rect.bottom -= 1;
-    MapWindowPoints(window, NULL, (POINT *)&rect, 2);
+    MapWindowPoints(window, NULL, reinterpret_cast<POINT *>(&rect), 2);
     cursorClipped = ClipCursor(&rect) != FALSE;
   } else if (!clip && cursorClipped) {
     ClipCursor(NULL);
@@ -4123,7 +4143,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
                                  // as the audio does (focA)
       ForegroundApp = FALSE;
       SetTimer(window, 1, (UINT)(1000.0f / RsGlobal.maxFPS), NULL);
-      RsEventHandler(rsACTIVATE, (void *)FALSE);
+      RsEventHandler(rsACTIVATE, static_cast<void *>(FALSE));
       ClipCursorToGameWindow(
           false); // SilentPatch's fix (ClipCursorToGameWindow): Alt+Tab frees
                   // the cursor
@@ -4131,7 +4151,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
       AudioEngine.ResumeAllSounds();
       CTimer::EndWindowAway();
       ShowCursor(FALSE);
-      RsEventHandler(rsACTIVATE, (void *)TRUE);
+      RsEventHandler(rsACTIVATE, reinterpret_cast<void *>(TRUE));
       ForegroundApp = TRUE;
     }
 
@@ -4142,7 +4162,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
   case WM_ACTIVATEAPP:
     if (bGammaSaved) {
       IDirect3DDevice9 *device =
-          (IDirect3DDevice9 *)RwD3D9GetCurrentD3DDevice();
+          static_cast<IDirect3DDevice9 *>(RwD3D9GetCurrentD3DDevice());
 
       if (!wParam) {
         if (device) {
@@ -4256,10 +4276,10 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
 
   case WM_SIZING: {
     if (bRWInitialised && gGameState == GS_PLAYING_GAME) {
-      RsEventHandler(rsIDLE, (void *)TRUE);
+      RsEventHandler(rsIDLE, reinterpret_cast<void *>(TRUE));
     }
 
-    RECT *rect = (RECT *)lParam;
+    RECT *rect = reinterpret_cast<RECT *>(lParam);
     RwRect r;
     r.h = rect->bottom - rect->top;
     r.w = rect->right - rect->left;
@@ -4295,13 +4315,15 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
     // dbt.h's DBT_DEVICEREMOVECOMPLETE (0x8004) for a DBT_DEVTYP_VOLUME (2)
     // with DBTF_MEDIA (1) in its flags at 0x10, and the drives' bits in its
     // unit mask ([3]): numbers, as this file doesn't include dbt.h
-    if (wParam == 0x8004 && ((DWORD *)lParam)[1] == 2 &&
+    if (wParam == 0x8004 && reinterpret_cast<DWORD *>(lParam)[1] == 2 &&
         AEAudioHardware.m_bInitialised &&
         AEAudioHardware.IsStreamingFromDVD() &&
-        (*(BYTE *)((char *)lParam + 0x10) & 1)) {
+        (*reinterpret_cast<BYTE *>(reinterpret_cast<char *>(lParam) + 0x10) &
+         1)) {
       uint8 letter = AEAudioHardware.GetDVDDriveLetter();
 
-      if (letter >= 'A' && ((1 << (letter - 'A')) & ((DWORD *)lParam)[3])) {
+      if (letter >= 'A' &&
+          ((1 << (letter - 'A')) & reinterpret_cast<DWORD *>(lParam)[3])) {
         OutputDebugStringA("About to check CD drive...");
 
         CTimer::m_CodePause = true;
@@ -4818,7 +4840,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           {
             WaitForFrameLimit();
             WaitForMenuFrameLimit(); // the pause menu's (#6000)
-            RsEventHandler(rsIDLE, (void *)TRUE);
+            RsEventHandler(rsIDLE, reinterpret_cast<void *>(TRUE));
             // SilentPatch's fix: the cursor held in the window, but free in the
             // menu, which has its own
             ClipCursorToGameWindow(!FrontEndMenuManager.m_bMenuActive);

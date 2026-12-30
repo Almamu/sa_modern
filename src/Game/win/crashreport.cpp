@@ -198,7 +198,7 @@ std::string Describe(unsigned long long address, bool exact) {
   bool named = false;
   if (symbolsReady && symFromAddr) {
     char buffer[sizeof(SYMBOL_INFO) + 512];
-    SYMBOL_INFO *symbol = (SYMBOL_INFO *)buffer;
+    SYMBOL_INFO *symbol = reinterpret_cast<SYMBOL_INFO *>(buffer);
     memset(buffer, 0, sizeof(buffer));
     symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
     symbol->MaxNameLen = 511;
@@ -399,10 +399,9 @@ void Report() {
                   : record->ExceptionInformation[0] == 8 ? "executing at the"
                                                          : "writing to the",
                   (unsigned long long)record->ExceptionInformation[1]);
-  IMAGE_NT_HEADERS *headers =
-      (IMAGE_NT_HEADERS *)((char *)GetModuleHandleA(NULL) +
-                           ((IMAGE_DOS_HEADER *)GetModuleHandleA(NULL))
-                               ->e_lfanew);
+  IMAGE_NT_HEADERS *headers = reinterpret_cast<IMAGE_NT_HEADERS *>(
+      reinterpret_cast<char *>(GetModuleHandleA(NULL)) +
+      reinterpret_cast<IMAGE_DOS_HEADER *>(GetModuleHandleA(NULL))->e_lfanew);
   time_t linked = headers->FileHeader.TimeDateStamp;
   char linkedText[32] = "?";
   struct tm *linkedTm = gmtime(&linked);
