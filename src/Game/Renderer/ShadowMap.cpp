@@ -175,17 +175,20 @@ float aParams[4];
 float aLight[4];
 float aCascade[4];
 float fBoxDepth; // the box being drawn's depth each side of its centre
-// a far cascade casts what the scene draws there (the user's test of the
-// far rings: shadows far out that flickered and stepped as the sun moved,
-// whatever the resolution). A building whose detailed model is loaded casts
+// every cascade casts what the scene draws there (the user's test of the far
+// rings: shadows far out that flickered and stepped as the sun moved,
+// whatever the resolution; and of the cascades, flying a jetpack: a building
+// whose detailed model hadn't streamed in yet showed as its LOD without a
+// shadow near the camera, until it did). A building whose detailed model is
+// loaded casts
 // itself and its LOD doesn't (with DrawDistanceToFog the scene draws a loaded
 // model out to the fog); a LOD casts only where none of its children is
 // loaded. The rings had a loaded LOD cast in place of its children, and its
 // coarse ground, a little above or below the detailed ground drawn there,
 // shadowed it in streaks at a low sun. aCoveredLods: the LODs with a loaded
 // child this pass, sorted out at its end
-bool bFarPass;  // the pass is a far cascade's
-bool bFarthest; // and the farthest's: the buildings and the LODs alone
+bool bFarthest; // the pass is the farthest cascade's: the buildings and
+                // the LODs alone
 const int32 MAX_COVERED_LODS = 16384;
 CEntity *aCoveredLods[MAX_COVERED_LODS];
 int32 numCoveredLods;
@@ -342,13 +345,23 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
 
 // a camera on a cascade's sphere: its centre snapped to the cascade's texels
 // across the light (so its edges don't crawl as the camera moves), depth back
-// along it
+// along it. Along the light the centre is moved to the camera's height (kept
+// between the lowest receivers and the tallest casters): only its place
+// across the light decides what the cascade covers, and the casters' scan
+// (RenderCasters) and its depth window are worked out from there. The user's
+// test, flying a jetpack over Ganton looking down: a far cascade's sphere
+// centre on the view's axis lay hundreds of metres below ground, the scan's
+// strip of sectors and the depth window missed the casters by the ground, and
+// the far shadows came and went with the camera's pitch
 CVector PlaceSphereCamera(RwCamera *camera, const CVector &centre, float half,
                           int32 size, float depth) {
   const float texel = 2.0f * half / size;
   float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
   float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
-  float a = DotProduct(centre, vecAt);
+  const float height = CMaths::Min(
+      CMaths::Max(TheCamera.GetPosition().z, RECEIVER_BOTTOM_Z), CASTER_TOP_Z);
+  // vecAt.z is -toLight.z, at most -0.02 (FindLight's fade)
+  float a = DotProduct(centre, vecAt) + (height - centre.z) / vecAt.z;
   CVector snapped = vecRight * r + vecUp * u + vecAt * a;
   RwV2d window = {half, half};
   RwCameraSetViewWindow(camera, &window);
@@ -494,7 +507,7 @@ int CompareEntityPointers(const void *a, const void *b) {
 }
 
 void RenderStaticCasters() {
-  // a far pass's LODs with a loaded child left out (bFarPass's comment)
+  // the LODs with a loaded child left out (aCoveredLods' comment)
   if (numCoveredLods > 0) {
     qsort(aCoveredLods, numCoveredLods, sizeof(CEntity *),
           CompareEntityPointers);
@@ -540,10 +553,9 @@ void RenderStaticCasters() {
   numStaticCasters = 0;
 }
 
-// what in a sector's lists casts: everything drawn of the world, in the box
-// and the near cascade but its LODs (an entity that stands in for others far
-// away: GetNumLodChildren; a big building without them, a tall tree, casts),
-// in a far cascade what the scene draws there (bFarPass)
+// what in a sector's lists casts: what the scene draws (aCoveredLods'
+// comment): a LOD (an entity that stands in for others far away:
+// GetNumLodChildren) only where none of its children is loaded
 // (#6025's review: the user found a world where only some things cast looks
 // wrong). Each is drawn once (the scan code), in the current area, inside the
 // box; the dynamic things at once, the world's single atomics gathered for
@@ -557,17 +569,13 @@ void RenderCasterList(CPtrNode *pNode) {
         !pEntity->IsInCurrentArea())
       continue;
     CEntity *pLodEntity = nullptr;
-    if (bFarPass) {
-      // what the scene draws (bFarPass's comment)
-      if (pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
-          pEntity->GetIsTypeObject()) {
-        if (pEntity->GetNumLodChildren() > 0)
-          pLodEntity = pEntity; // decided at the end
-        else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
-          aCoveredLods[numCoveredLods++] = pEntity->GetLod();
-      }
-    } else if (pEntity->GetNumLodChildren() > 0)
-      continue;
+    if (pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
+        pEntity->GetIsTypeObject()) {
+      if (pEntity->GetNumLodChildren() > 0)
+        pLodEntity = pEntity; // decided at the end
+      else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
+        aCoveredLods[numCoveredLods++] = pEntity->GetLod();
+    }
     if (pEntity->GetIsTypeObject()) {
       CObject *pObject = (CObject *)pEntity;
       if (pObject->m_nObjectFlags.bHasExploded ||
@@ -651,10 +659,9 @@ void RenderCasters(const CVector &toLight) {
   const float reach = side + 35.4f;
 
   CWorld::AdvanceCurrentScanCode();
-  // a far cascade's: the big buildings (the LODs, and the buildings drawn so
-  // far they're kept with them) are in the LOD sectors' lists (200 m a side),
-  // not the sectors'
-  if (bFarPass) {
+  // the big buildings (the LODs, and the buildings drawn so far they're kept
+  // with them) are in the LOD sectors' lists (200 m a side), not the sectors'
+  {
     const int32 lodLeft = MAX((int32)WORLD_TO_LOD_SECTOR(minX), 0);
     const int32 lodTop = MAX((int32)WORLD_TO_LOD_SECTOR(minY), 0);
     const int32 lodRight =
@@ -726,9 +733,9 @@ void RenderInteriorCasters() {
 
 // a cascade's caster pass: its camera on the atlas, its square of it (from the
 // atlas's bottom left) cleared and the casters drawn, with its matrix kept.
-// farIndex: a far cascade (1-3, else 0): what the scene draws, at any size (so
-// a thing that's drawn never shows without its shadow), cascades 1 and 2
-// everything, cascade 3 the buildings and the LODs
+// farIndex: a far cascade (1-3, else 0). Every cascade takes what the scene
+// draws, at any size (so a thing that's drawn never shows without its
+// shadow), cascade 3 the buildings and the LODs alone
 bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
                int32 x, int32 y, int32 size, int32 farIndex, float *matrix,
                const CVector &toLight) {
@@ -737,7 +744,6 @@ bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
   vecBoxCentre = centre;
   fBoxHalf = half;
   fBoxDepth = depth;
-  bFarPass = farIndex >= 1;
   bFarthest = farIndex == NUM_FAR_CASCADES;
   numCoveredLods = 0;
   PortShadowMapBeginCasters(matrix, x, y, size);
@@ -805,8 +811,10 @@ void FarReceiverMatrix(const float *farClip, float *out) {
 // drawn every second or fourth frame, their edges stepped as the sun and the
 // camera moved); at High in turns, cascades 1 and 2 on alternate frames and 3
 // every fourth, which its wider kernel hides, each sooner when its sphere
-// moved a tenth of its radius or changed size. A cascade keeps the matrix it
-// was drawn with, so the receivers find it where it was. Indoors they're off
+// moved 3% of its radius (the camera turning or flying: a tenth left a strip
+// of the view out of a cascade drawn a few frames before) or changed size. A
+// cascade keeps the matrix it was drawn with, so the receivers find it where
+// it was. Indoors they're off
 bool RenderFarCascades(const CVector &toLight) {
   nFrame++;
   for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
@@ -820,7 +828,7 @@ bool RenderFarCascades(const CVector &toLight) {
     const bool turn = k == 2 ? (nFrame & 3) == 0 : (nFrame & 1) == (uint32)k;
     const bool due = bVeryHigh || turn || !cascade.bValid ||
                      half != cascade.fHalf ||
-                     (want - cascade.vecWanted).Magnitude() > 0.1f * half;
+                     (want - cascade.vecWanted).Magnitude() > 0.03f * half;
     if (!due)
       continue;
     cascade.bValid = false;
