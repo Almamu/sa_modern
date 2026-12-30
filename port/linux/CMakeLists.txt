@@ -823,6 +823,13 @@ target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
 
+# CLinkList's growth (#6063): a list made with Init(size, growBy) takes every insert past its size, in order, with its
+# links where they were and its counts right; one made with Init(size) fails at its size, as PC's did
+add_executable(link_list_test tests/link_list.cpp)
+target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
+target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME link_list COMMAND link_list_test)
+
 # CStore's blocks (#6064): a store takes every item past its size in blocks, each item where it was given out, found
 # by its number and its number by it
 add_executable(store_test tests/store.cpp)
