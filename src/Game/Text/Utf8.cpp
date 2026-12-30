@@ -33,7 +33,7 @@ uint32 Utf8Next(const char *&pString) {
     length = 4;
     cp = c & 0x07;
   }
-  bool8 valid = length != 0;
+  bool valid = length != 0;
   for (int32 i = 1; valid && i < length; i++) {
     if ((p[i] & 0xC0) != 0x80)
       valid = false;
