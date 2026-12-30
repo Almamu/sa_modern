@@ -71,3 +71,11 @@ struct PsMemoryInfo {
   RwInt64 processResident;
 };
 RwBool psGetMemoryInfo(PsMemoryInfo *info);
+
+// Ours (#6143): an environment variable's value, or nullptr if it isn't set.
+// For tests and traces only (docs/code-style.md: a player's setting is
+// sa.ini's). The CRT's getenv on every platform: osw.cpp's and osw_linux.cpp's
+const RwChar *psGetEnvironment(const RwChar *name);
+// Ours (#6143): a line for a debugger's output: Windows' OutputDebugString
+// (osw.cpp's), the ports' log (osw_linux.cpp's)
+void psDebugOutput(const RwChar *text);
