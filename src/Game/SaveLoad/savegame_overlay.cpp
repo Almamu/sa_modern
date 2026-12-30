@@ -3471,24 +3471,30 @@ bool CGangWars::Load() {
 }
 
 bool CStuntJumpManager::Save() {
-  // #6065: the jumps of PC's 256 in PC's form (the count is theirs), a jump
-  // past them in the record at the save's end (STUNTJUMP_EXTRA)
-  int32 numSaved = 0;
-  for (int32 i = 0; i < NUM_STUNT_JUMPS_SAVED; i++)
+  // #6065: the first 256 jumps (PC's NUM_STUNT_JUMPS_SAVED) in PC's form, the
+  // count theirs; a jump past them in the record at the save's end
+  // (STUNTJUMP_EXTRA). By their order, not their slots: the pool's Empty
+  // leaves its search place where it was, so a loaded game's jumps can start
+  // past slot 255
+  int32 numUsed = 0;
+  for (int32 i = 0; i < NUM_STUNT_JUMPS; i++)
     if (!mp_poolStuntJumps->GetIsFree(i))
-      numSaved++;
+      numUsed++;
+  int32 numSaved = MIN(numUsed, NUM_STUNT_JUMPS_SAVED);
   CGenericGameStorage::SaveDataToWorkBuffer(&numSaved, sizeof(numSaved));
 
+  int32 n = 0;
   for (int32 i = 0; i < NUM_STUNT_JUMPS; i++) {
     if (!mp_poolStuntJumps->GetIsFree(i)) {
       CStuntJump *pStuntJump = mp_poolStuntJumps->GetSlot(i);
-      if (i < NUM_STUNT_JUMPS_SAVED)
+      if (n < NUM_STUNT_JUMPS_SAVED)
         CGenericGameStorage::SaveDataToWorkBuffer(pStuntJump,
                                                   sizeof(CStuntJump));
       else
         SaveTranslation::Keep(CGenericGameStorage::BLOCK_STUNTJUMPS,
-                              SaveExtension::STUNTJUMP_EXTRA, i, pStuntJump,
+                              SaveExtension::STUNTJUMP_EXTRA, n, pStuntJump,
                               sizeof(CStuntJump), SaveExtension::PRIORITY_HARD);
+      n++;
     }
   }
 

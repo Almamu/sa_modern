@@ -279,9 +279,10 @@ and the data's past the save's keep the data's state. A garage from the record g
 (its own slot's, when the name is the same there). `CGarages::Update` tidies the garages in turn over PC's 50 (or the
 data's count past them), so a stock game's garages are tidied as often as before.
 
-**Stunt jumps.** 1024; the pool fills PC's 256 (`NUM_STUNT_JUMPS_SAVED`) first. The STUNTJUMPS block holds the jumps
-of PC's 256 with their count, and a jump past them goes in the record (`STUNTJUMP_EXTRA`, its `CStuntJump`), made
-again after PC's at a load, in their order.
+**Stunt jumps.** 1024. The STUNTJUMPS block holds the first 256 (`NUM_STUNT_JUMPS_SAVED`) in the pool's order, with
+their count, and a jump past them goes in the record (`STUNTJUMP_EXTRA`, its `CStuntJump`), made again after PC's at
+a load, in their order. They go by their order, not their slots: the pool's `Empty` (a load's restart) leaves its
+search place where it was, so a loaded game's jumps can start past slot 255.
 
 **Zones.** 1024 navigation zones and zone infos, 128 map zones; the game's data fills PC's 380, 380 and 39 (a stock
 game has 379, 378 and 7). The ZONES block holds PC's sizes. The data's zones past them aren't saved: `Load` keeps them
