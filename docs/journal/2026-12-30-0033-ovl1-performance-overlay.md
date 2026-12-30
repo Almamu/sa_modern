@@ -40,7 +40,7 @@
     `FxMemoryPool_c::GetUsed`.
   - Nothing in `src/Game/Task` or `src/Game/Control` changed (cast1's refactor): the task and event pools are read
     through `CPools`.
-- **Texts:** sa_data_files' `FED_POV`, `FED_OVS`, `FED_OVD` and 54 `POV_` labels, in all five languages.
+- **Texts:** sa_data_files' `FED_POV`, `FED_OVS`, `FED_OVD` and 56 `POV_` labels, in all five languages.
   `FED_POS` was taken: PC's "Screen Position" has its hash.
 - `port/linux/tools/scene-hook.patch` is brought up to date: its `RQDraw.cpp` and `Idle` hunks didn't apply any more.
 
@@ -59,7 +59,10 @@
   - The pools and lists are walked four times a second, Detailed only.
 
 **Next.**
-- stream1's `CStreaming::GetStats` (#6066) fills the streaming rows that show "-" today (used, evictions, waits)
-  and the Auto/fixed budget. The overlay reads only `ms_memoryAvailable` and `GetNumberModelsRequested` until then.
 - The Windows renderers (D3D9, D3D11, D3D12) and Metal only build in CI here: their GPU timing hasn't been seen
   running.
+
+**Later the same day.** stream1's #6066 merged with `CStreaming::GetStats`, and main was merged in. The streaming
+rows now show everything: the budget (Auto or fixed), the memory used of it, the requests, and the evictions,
+re-requests and waits a second. The rates are taken between the pools' counts, four times a second. Two more labels
+were added for it, `POV_AUT` and `POV_THR`.

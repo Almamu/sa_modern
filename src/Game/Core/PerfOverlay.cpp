@@ -173,10 +173,13 @@ struct Use {
 Use Rows[NUM_ROWS];
 bool RowsCounted;
 
-// the streaming's: stream1's CStreaming::GetStats (#6066) gives the rest
+// the streaming's (CStreaming::GetStats, #6066): now, and the rates between
+// the last two counts (negative before there are two)
 struct Streaming {
-  double budgetMB;
-  int32 requests;
+  CStreamingStats now, before;
+  unsigned long long nowNs, beforeNs;
+  bool counted;
+  float evictionsPerSecond, thrashPerSecond, waitsPerSecond, waitMsPerSecond;
 };
 Streaming StreamingNow;
 
@@ -239,8 +242,27 @@ void CountRows() {
   }
   RowsCounted = true;
 
-  StreamingNow.budgetMB = (double)CStreaming::ms_memoryAvailable / 1048576.0;
-  StreamingNow.requests = CStreaming::GetNumberModelsRequested();
+  Streaming &st = StreamingNow;
+  st.before = st.now;
+  st.beforeNs = st.nowNs;
+  CStreaming::GetStats(&st.now);
+  st.nowNs = NowNs();
+  const double seconds = Since(st.nowNs, st.beforeNs) / 1e9;
+  if (st.counted && seconds > 0.0) {
+    st.evictionsPerSecond =
+        (float)(Since(st.now.evictionsTotal, st.before.evictionsTotal) /
+                seconds);
+    st.thrashPerSecond =
+        (float)(Since(st.now.thrashTotal, st.before.thrashTotal) / seconds);
+    st.waitsPerSecond =
+        (float)(Since(st.now.waitsTotal, st.before.waitsTotal) / seconds);
+    st.waitMsPerSecond =
+        (float)(Since(st.now.waitNsTotal, st.before.waitNsTotal) / 1e6 /
+                seconds);
+  } else
+    st.evictionsPerSecond = st.thrashPerSecond = st.waitsPerSecond =
+        st.waitMsPerSecond = -1.0f;
+  st.counted = true;
 }
 
 void ReadMemory() {
@@ -489,7 +511,7 @@ const CRGBA &FrameColour(float ms) {
 }
 
 const int32 SIMPLE_LINES = 6;    // FPS, frame, slowest, the three threads
-const int32 DETAILED_LINES = 23; // and the streaming, memory and renderer
+const int32 DETAILED_LINES = 24; // and the streaming, memory and renderer
 const int32 POOL_LINES = 1 + 1 + NUM_ROWS; // heading, the columns, the rows
 
 float LinesHeight(int32 lines, int32 headings) {
@@ -566,16 +588,51 @@ void DrawMain(Column &c, bool detailed) {
   if (!detailed)
     return;
 
-  // the streaming: what stream1's CStreaming::GetStats (#6066) will give is
-  // "-" until it's there
+  // the streaming (CStreaming::GetStats, #6066): the budget (Auto's, or
+  // sa.ini's StreamingMemory), what's loaded of it, the files asked for, and a
+  // second's evictions, evictions asked for again soon after, and waits
+  const Streaming &st = StreamingNow;
   Heading(c, "POV_STR");
-  MB(text, sizeof(text), StreamingNow.budgetMB);
-  Row(c, "POV_BUD", nullptr, text);
-  Row(c, "POV_USD", nullptr, "-");
-  snprintf(text, sizeof(text), "%d", (int)StreamingNow.requests);
+  char mb[24];
+  MB(mb, sizeof(mb), (double)st.now.budgetBytes / 1048576.0);
+  if (st.now.autoBudget) {
+    // "Auto, 1.50 GB": the label's text, then the budget
+    char autoText[64];
+    snprintf(autoText, sizeof(autoText), ", %s", mb);
+    const float y = c.y;
+    Row(c, "POV_BUD", nullptr, autoText);
+    Print(c.right - CFont::GetStringWidth(Gxt(autoText), true, false), y,
+          TheText.Get("POV_AUT"), VALUE, true);
+  } else
+    Row(c, "POV_BUD", nullptr, mb);
+  {
+    const double used = (double)st.now.usedBytes / 1048576.0;
+    const double percent =
+        st.now.budgetBytes > 0
+            ? 100.0 * (double)st.now.usedBytes / (double)st.now.budgetBytes
+            : 0.0;
+    MB(mb, sizeof(mb), used);
+    snprintf(text, sizeof(text), "%s (%.0f%%)", mb, percent);
+    Row(c, "POV_USD", nullptr, text,
+        percent >= 95.0   ? FULL
+        : percent >= 80.0 ? WARN
+                          : VALUE);
+  }
+  snprintf(text, sizeof(text), "%d", (int)st.now.requestsInFlight);
   Row(c, "POV_REQ", nullptr, text);
-  Row(c, "POV_EVI", nullptr, "-");
-  Row(c, "POV_WAI", nullptr, "-");
+  if (st.evictionsPerSecond >= 0.0f) {
+    snprintf(text, sizeof(text), "%.1f/s", st.evictionsPerSecond);
+    Row(c, "POV_EVI", nullptr, text);
+    snprintf(text, sizeof(text), "%.1f/s", st.thrashPerSecond);
+    Row(c, "POV_THR", nullptr, text, st.thrashPerSecond > 0.0f ? WARN : VALUE);
+    snprintf(text, sizeof(text), "%.1f/s, %.1f ms", st.waitsPerSecond,
+             st.waitMsPerSecond);
+    Row(c, "POV_WAI", nullptr, text);
+  } else {
+    Row(c, "POV_EVI", nullptr, "-");
+    Row(c, "POV_THR", nullptr, "-");
+    Row(c, "POV_WAI", nullptr, "-");
+  }
 
   Heading(c, "POV_MEM");
   MB(text, sizeof(text), ResidentMB);
