@@ -1364,7 +1364,7 @@ void CAEPedAudioEntity::AddAudioEvent(
 // The four clamps after the bike's: PC loads its tuning values from .data, its
 // bike clamp has a lower bound, and the skydive and parachute clamps are inside
 // their `if`s. Clamps a ratio to [0, 1] (a NaN stays a NaN)
-static float ClampToUnit(float x) {
+float CAEPedAudioEntity::ClampToUnit(float x) {
   if (x > 1.0f)
     return 1.0f;
   if (x < 0.0f)
