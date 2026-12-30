@@ -933,6 +933,13 @@ public:
   int CountTasks(SArray<CTask *> &) const;
   int CountEvents() const;
   class CEntity **GetNearbyPeds() { return m_pedScanner.GetEntitiesInRange(); }
+  // One of the ped scanner's nearby peds, or one of the vehicle scanner's
+  // nearby vehicles (null where the scan found none), as the ped or vehicle it
+  // is: each scanner only scans its own sector lists. Not in the DWARF: real
+  // names unknown, named after GetNearbyPeds and GetNearbyVehicles (were a cast
+  // of each entry at its use, #6074)
+  CPed *GetNearbyPed(int32 i);
+  CVehicle *GetNearbyVehicle(int32 i);
   void AddTaskPrimary(CTask *pTask, const bool bForce) {
     m_taskManager.SetTask(pTask, TASK_PRIORITY_PRIMARY, bForce);
   }

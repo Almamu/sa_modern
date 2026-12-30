@@ -850,12 +850,12 @@ void CPedPotentialCollisionScanner::ScanForPedPotentialCollisionEvents(
 
   int i;
   const int N = 16;
-  CEntity **ppEntities = ped.GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = ped.GetPedIntelligence();
   CPed *pClosestBlockingPed = nullptr;
   float fClosestPedDist2 = ms_fPedAvoidDistance * ms_fPedAvoidDistance;
 
   for (i = 0; i < N; i++) {
-    CPed *pClosePed = static_cast<CPed *>(ppEntities[i]);
+    CPed *pClosePed = pIntelligence->GetNearbyPed(i);
     if (pClosePed && pClosePed->IsAlive() &&
         pClosePed->m_nFlags.bUsesCollision) {
       CVector vDiff;
@@ -2644,9 +2644,8 @@ bool CPedIntelligence::FindRespectedFriendInInformRange() {
       m_pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
   int i = 0;
   const int N = GetMaxNumPedsInRange();
-  CEntity **ppNearbyPeds = GetNearbyPeds();
   while (i < N && i < m_iMaxNumFriendsToInform) {
-    CPed *pNextPed = static_cast<CPed *>(ppNearbyPeds[i]);
+    CPed *pNextPed = GetNearbyPed(i);
     i++;
     if (pNextPed) {
       if (nRespected & CPedType::GetPedFlag(pNextPed->GetPedType())) {
@@ -3942,4 +3941,12 @@ void CPedIntelligence::operator delete(void *pVoid) {
 void CPedIntelligence::operator delete(void *pVoid, int32 index) {
   CPools::GetPedIntelligencePool().Delete(
       static_cast<CPedIntelligence *>(pVoid));
+}
+
+CPed *CPedIntelligence::GetNearbyPed(int32 i) {
+  return static_cast<CPed *>(m_pedScanner.GetEntitiesInRange()[i]);
+}
+
+CVehicle *CPedIntelligence::GetNearbyVehicle(int32 i) {
+  return static_cast<CVehicle *>(m_vehicleScanner.GetEntitiesInRange()[i]);
 }

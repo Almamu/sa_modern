@@ -3066,7 +3066,7 @@ CTask *CTaskComplexProstituteSolicit::ControlSubTask(CPed *pPed) {
 
       CPedIntelligence *pPedAI = pPed->GetPedIntelligence();
       for (int i = 0; i < CEntityScanner::MAX_NUM_ENTITIES; i++) {
-        CPed *pNearbyPed = static_cast<CPed *>(pPedAI->GetNearbyPeds()[i]);
+        CPed *pNearbyPed = pPedAI->GetNearbyPed(i);
         if (pNearbyPed && pNearbyPed != m_pPunterPed &&
             pNearbyPed->GetPedType() != PEDTYPE_PROSTITUTE) {
           CVector vDiff = pNearbyPed->GetPosition() - pPed->GetPosition();

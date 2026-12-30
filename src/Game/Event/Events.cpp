@@ -504,9 +504,9 @@ bool CEventEditableResponse::InformRespectedFriends(CPed *pPed) const {
       pPed->m_acquaintances.GetAcquaintances(ACQUAINTANCE_TYPE_PED_RESPECT);
   int i = 0;
   const int N = CEntityScanner::MAX_NUM_ENTITIES;
-  CEntity **ppNearbyPeds = pPed->GetPedIntelligence()->GetNearbyPeds();
+  CPedIntelligence *pIntelligence = pPed->GetPedIntelligence();
   while (i < N && iNumInformed < iMaxNumToInform) {
-    CPed *pNextPed = static_cast<CPed *>(ppNearbyPeds[i]);
+    CPed *pNextPed = pIntelligence->GetNearbyPed(i);
     if (pNextPed) {
       int32 informFriends = false;
       if (pPed->GetPedType() == PEDTYPE_COP) {
