@@ -6,6 +6,8 @@
 #include <psapi.h>
 // _getcwd, _chdir and _mkdir, for the platform layer's folders (#6143)
 #include <direct.h>
+// _commit, for psFileCommit (#6143)
+#include <io.h>
 
 #include "../../RenderWare/driver/common/portcpu.h"
 #include <ddraw.h>
@@ -1067,6 +1069,15 @@ RwBool psFileReplace(const RwChar *from, const RwChar *to) {
                      MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
              ? TRUE
              : FALSE;
+}
+
+// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
+// it itself
+bool psFileCommit(FILE *file) { return _commit(_fileno(file)) == 0; }
+
+bool psFileMoveOver(const char *from, const char *to) {
+  return MoveFileExA(from, to,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
 }
 
 ePsPathType psPathGetType(const RwChar *path) {

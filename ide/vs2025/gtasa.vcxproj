@@ -962,6 +962,7 @@
     <ClInclude Include="..\..\src\Game\SaveLoad\pcsave.h" />
     <ClInclude Include="..\..\src\Game\SaveLoad\SaveStructures.h" />
     <ClInclude Include="..\..\src\Game\skeleton\platform.h" />
+    <ClInclude Include="..\..\src\Game\skeleton\platform_files.h" />
     <ClInclude Include="..\..\src\Game\skeleton\skeleton.h" />
     <ClInclude Include="..\..\src\Game\Task\cover.h" />
     <ClInclude Include="..\..\src\Game\Task\PlayerRelationships.h" />

@@ -7,6 +7,7 @@
 // through a temporary file and read again, with a value it can't read taken as
 // missing.
 #include "../../../src/Game/Core/UserSettings.h"
+#include "../../../src/Game/skeleton/platform_files.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -28,6 +29,12 @@ char *InitUserDirectories() { return (char *)userFolder.c_str(); }
 static std::vector<CLegacySetting> legacySettings;
 void CUserSettings::ReadLegacySettings(std::vector<CLegacySetting> *settings) {
   *settings = legacySettings;
+}
+
+// the platform layer's (osw_linux.cpp's, as they are there)
+bool psFileCommit(FILE *file) { return fsync(fileno(file)) == 0; }
+bool psFileMoveOver(const char *from, const char *to) {
+  return rename(from, to) == 0;
 }
 
 // ---- checks ----

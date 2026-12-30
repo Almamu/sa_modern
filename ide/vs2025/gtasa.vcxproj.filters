@@ -2416,6 +2416,9 @@
     <ClInclude Include="..\..\src\Game\skeleton\platform.h">
       <Filter>src\Game\skeleton</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\skeleton\platform_files.h">
+      <Filter>src\Game\skeleton</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\skeleton\skeleton.h">
       <Filter>src\Game\skeleton</Filter>
     </ClInclude>
