@@ -28,9 +28,13 @@ struct RwStream;
 
 // the script machine's sizes, as the original's .bss lays out its arrays. Real
 // names unknown: Android has the literals
-#define NUM_SCRIPTS                                                            \
-  96 // real name unknown: CTheScripts::ScriptsArray, the scripts that can run
-     // at once
+// real name unknown: CTheScripts::ScriptsArray, the scripts that can run at
+// once. #6065: PC's 96 (NUM_SCRIPTS_SAVED) come first, in PC's order
+// (CTheScripts::Init), and the rest only once those are all running; a save
+// names a script by its slot, and CTheScripts::Save gives every saved script
+// one of PC's (GetSavedScriptIndex), so a save loads in PC and older builds
+#define NUM_SCRIPTS 1024
+#define NUM_SCRIPTS_SAVED 96 // real name unknown: PC's NUM_SCRIPTS
 // ADD_TO_CAR_ROTATION_VELOCITY's spin added per time step: PC adds it once a
 // frame, and its one caller in main.scm, LA1FIN2's Ballas van, calls it every
 // frame for 800 ms, tuned at PC's 25 fps (a frame of 2.0 time steps) (#4956)
@@ -48,11 +52,17 @@ struct RwStream;
 // once a call, and its callers in main.scm call it once a frame from a WAIT 0
 // loop, tuned at PC's 25 fps (2.0 time steps) (#4956)
 #define SCRIPT_ROTATE_PER_TIME_STEP 0.5f
+// #6065: PC's sizes of ScriptSpace's two parts, now the least they take:
+// main.scm's header can ask for more (its main section's size and its largest
+// mission's, CTheScripts::FitScriptSpace). With 1.0's main.scm they're these
 #define SIZE_MAIN_SCRIPT                                                       \
   200000 // real name unknown: main.scm's part of ScriptSpace, read whole at
          // Init
 #define SIZE_MISSION_SCRIPT                                                    \
   69000 // real name unknown: the mission's part, after the main script's
+// #6065: the most main.scm's header may ask for, each part (a header past it
+// is taken as broken, and PC's sizes kept). Real name unknown
+#define MAX_SCRIPT_SPACE_PART (16 * 1024 * 1024)
 // Not PC's (#5954): where 1.0's main.scm's main section code starts, after
 // its header's six segments (the globals, the models, the missions, the
 // streamed scripts and two more): the layout saves keep
@@ -88,15 +98,19 @@ struct RwStream;
     // name
 #define SCRIPT_TEXT_LABEL16_LENGTH                                             \
   16 // real name unknown: an ARGLIST_TEXT_LABEL16's characters
-#define NUM_MISSION_CLEANUP_ENTITIES                                           \
-  75 // real name unknown: CMissionCleanup::cleanup_entities
+// real name unknown: CMissionCleanup::cleanup_entities. #6065: PC's 75; a
+// full list left the next entity out, so the mission's end never removed it
+// (not saved)
+#define NUM_MISSION_CLEANUP_ENTITIES 256
 #define NUM_SCRIPT_BRAINS                                                      \
   70 // real name unknown: CScriptsForBrains::ScriptBrainArray
 #define NUM_UPSIDEDOWN_CARS 6 // real name unknown: CUpsideDownCarCheck::Cars
 #define NUM_STUCK_CARS 16     // real name unknown: CStuckCarCheck::Cars
-#define NUM_USED_OBJECTS                                                       \
-  395 // real name unknown: CTheScripts::UsedObjectArray, the script's object
-      // models
+// real name unknown: CTheScripts::UsedObjectArray, the script's object models
+// (main.scm's header names them). #6065: PC's 395 (1.0's main.scm names 395);
+// a header with more than fit is cut short (ReadObjectNamesFromScript). Not
+// saved
+#define NUM_USED_OBJECTS 4096
 #define USED_OBJECT_NAME_LENGTH 24 // real name unknown: UsedObjects::Name
 #define NUM_SCRIPT_RESOURCES                                                   \
   75 // real name unknown: CScriptResourceManager::ScriptResources
@@ -126,9 +140,9 @@ struct RwStream;
 // real name unknown: anim_group_attached_to_char::AnimGroupName; same as
 // ANIM_GROUP_NAME_LENGTH (AnimManager.h)
 #define ATTACHED_ANIM_GROUP_NAME_LENGTH 16
-#define NUM_MULTI_SCRIPTS                                                      \
-  200 // real name unknown: CTheScripts::MultiScriptArray, the mission scripts'
-      // offsets
+// real name unknown: CTheScripts::MultiScriptArray, the mission scripts'
+// offsets. #6065: PC's 200 (1.0's main.scm has 135 missions). Not saved
+#define NUM_MULTI_SCRIPTS 1024
 #define NUM_CARDS_IN_STACK                                                     \
   312 // real name unknown: CTheScripts::CardStack, six decks of 52
 #define NUM_SCRIPT_EFFECT_SYSTEMS                                              \
@@ -797,7 +811,10 @@ public:
   static CRunningScript ScriptsArray[NUM_SCRIPTS];
   static CRunningScript *pActiveScripts;
   static CRunningScript *pIdleScripts;
-  static UInt8 ScriptSpace[SIZE_SCRIPT_SPACE];
+  // #6065: the main script's part (GetMainScriptSpaceSize), then the
+  // mission's (GetMissionScriptSpace). PC's array is ms_aPcScriptSpace, used
+  // unless main.scm's header asks for more (FitScriptSpace)
+  static UInt8 *ScriptSpace;
   static Int32 LocalVariablesForCurrentMission[NUM_MISSION_LOCAL_VARIABLES];
   static CMissionCleanup MissionCleanUp;
   static CUpsideDownCarCheck UpsideDownCars;
@@ -964,6 +981,43 @@ public:
   static UInt32 LoadedScriptOffsetToSaved(UInt32 Offset);
   static UInt8 *LoadedScriptPointerToSaved(UInt8 *pPointer);
   static Int32 MainScriptCodeDelta; // the loaded main.scm's code start - 1.0's
+  // Not PC's (#6065): ScriptSpace sized from main.scm's header. PC read
+  // SIZE_MAIN_SCRIPT bytes of main.scm and SIZE_MISSION_SCRIPT of a mission,
+  // so a main section or a mission past them was cut short. ReadMainScript
+  // reads the main script, and if its header's main section or largest mission
+  // is bigger than the space has, FitScriptSpace makes the space that big and
+  // it's read again. The space never shrinks, and with 1.0's main.scm it's
+  // PC's array and PC's sizes. Saves keep PC's form: an offset below
+  // SIZE_MAIN_SCRIPT is the main script's either way, and only a main section
+  // past PC's size (which PC and older builds can't run) moves the mission
+  // area. Real names unknown
+  static uint32 ReadMainScript(s_native fileId);
+  static bool ReadScriptSpaceSizesFromHeader(uint32 sizeRead, uint32 &mainSize,
+                                             uint32 &missionSize);
+  static void FitScriptSpace(uint32 mainSize, uint32 missionSize);
+  static uint32 GetMainScriptSpaceSize() { return ms_nMainScriptSpaceSize; }
+  static uint32 GetMissionScriptSpaceSize() {
+    return ms_nMissionScriptSpaceSize;
+  }
+  static uint32 GetScriptSpaceSize() {
+    return ms_nMainScriptSpaceSize + ms_nMissionScriptSpaceSize;
+  }
+  static UInt8 *GetMissionScriptSpace() {
+    return ScriptSpace + ms_nMainScriptSpaceSize;
+  }
+  static uint8 ms_aPcScriptSpace[SIZE_SCRIPT_SPACE];
+  static uint32 ms_nMainScriptSpaceSize;
+  static uint32 ms_nMissionScriptSpaceSize;
+  // Not PC's (#6065): the slot a save names each running script by
+  // (pSavedIndices, NUM_SCRIPTS of them, by ScriptsArray's slot), for the
+  // scripts Save writes (IsScriptSaved): a script in one of PC's
+  // NUM_SCRIPTS_SAVED slots keeps its own, one past them takes the first of
+  // PC's no other saved script has. Load starts each script in the slot the
+  // save names, and nothing else holds a slot, so a save loads in PC and older
+  // builds. Only more saved scripts running than PC's 96 (which PC's scripts
+  // can't start) keep their own slots past them. Real names unknown
+  static void GetSavedScriptIndices(uint16 *pSavedIndices);
+  static bool IsScriptSaved(const CRunningScript *pScript);
   static int32 GetUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse);
   static int32 GetNewUniqueScriptThingIndex(int32 ArrayIndex, UInt8 ArrayToUse);
   static int32 GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse);
