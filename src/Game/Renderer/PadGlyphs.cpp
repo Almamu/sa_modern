@@ -138,10 +138,10 @@ Int32 StickGlyphOfAction(e_ControllerAction Action) {
   }
 }
 
-// a pad axis pushed past half its travel this frame (CapturePad's DIJOYSTATE2,
+// a pad axis pushed past half its travel this frame (CapturePad's CJoyState,
 // -JOYSTICK_AXIS_RANGE to +)
-bool AxisPushed(LONG Now, LONG Before) {
-  const LONG half = JOYSTICK_AXIS_RANGE / 2;
+bool AxisPushed(int32 Now, int32 Before) {
+  const int32 half = JOYSTICK_AXIS_RANGE / 2;
   return (Now > half || Now < -half) && !(Before > half || Before < -half);
 }
 } // namespace
@@ -196,8 +196,8 @@ void CPadGlyphs::Shutdown() {
 }
 
 void CPadGlyphs::UpdatePromptDevice() {
-  const DIJOYSTATE2 &now = ControlsManager.m_NewJoyState;
-  const DIJOYSTATE2 &before = ControlsManager.m_OldJoyState;
+  const CJoyState &now = ControlsManager.m_NewJoyState;
+  const CJoyState &before = ControlsManager.m_OldJoyState;
   bool pad = false;
   for (int button = 0;
        button < (int)(sizeof(now.rgbButtons) / sizeof(now.rgbButtons[0]));

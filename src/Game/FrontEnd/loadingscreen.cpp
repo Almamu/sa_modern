@@ -422,11 +422,6 @@ void CLoadingScreen::Update() {
   }
 }
 
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name, const char *value);
-
 // #5539: sa.ini's SkipIntro ([Game], #5664; the registry's before): 1 skips
 // every start-up screen, WinMain's two movies and the title's hold after the
 // first load (TitleSkipped), as a key at each would; 0 shows them, as PC does.

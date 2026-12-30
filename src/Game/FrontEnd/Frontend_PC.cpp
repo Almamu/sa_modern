@@ -44,6 +44,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psGetEnvironment, psDebugOutput
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 #include "../win/win.h"
@@ -53,15 +54,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <windows.h>
 
 static bool8 GetFxaaSetting(); // the port's FXAA setting, for the Antialiasing
                                // setting (below)
 int32 AntiAliasingInUse();     // the Antialiasing row's value in use (below)
-bool ReadRegistryNumber(const char *name,
-                        int32 *value); // osw.cpp's (osw_linux.cpp's): sa.ini's,
-                                       // by the registry's name
-LONG WriteRegistryString(const char *name, const char *value);
 
 #include "../Core/Main.h"
 
@@ -331,21 +327,14 @@ void CMenuManager::CentreMousePointer() {
   CenterOfScreen.y = RsGlobal.screenHeight * 0.5f;
 
   if (CenterOfScreen.x != 0.0f && CenterOfScreen.y != 0.0f) {
-    POINT Point;
-
-    Point.x = RsGlobal.screenWidth / 2;
-    Point.y = RsGlobal.screenHeight / 2;
-    ClientToScreen((HWND)PSGLOBAL(hWnd), &Point);
-    SetCursorPos(Point.x, Point.y);
-
-    // the original's own second POINT: it converts the halves from slots of
-    // their own (written straight into lastMousePos is 35 bytes off, through
-    // Point 8). The DWARF can't say: Android's build has no body here
-    POINT HalfScreen;
-    HalfScreen.x = RsGlobal.screenWidth / 2;
-    HalfScreen.y = RsGlobal.screenHeight / 2;
-    PSGLOBAL(lastMousePos).x = HalfScreen.x;
-    PSGLOBAL(lastMousePos).y = HalfScreen.y;
+    // PC put the cursor at the window's middle itself (ClientToScreen and
+    // SetCursorPos on the halves), then set lastMousePos to them: the platform
+    // layer's psMouseSetPos does both (#6143), and leaves a cursor that's
+    // already there where it is (#6005)
+    RwV2d HalfScreen;
+    HalfScreen.x = (RwReal)(RsGlobal.screenWidth / 2);
+    HalfScreen.y = (RwReal)(RsGlobal.screenHeight / 2);
+    psMouseSetPos(&HalfScreen);
   }
 }
 
@@ -843,7 +832,6 @@ void SetSkipDeviceWindow(bool8 skip) {
 // default), borderless or windowed; a sa.ini without it gets "fullscreen"
 // written, so the choice is there to find
 void ApplyWindowMode(int32 Mode);
-LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
 static const char *const WindowModeNames[NUM_WINDOW_MODES] = {
     "fullscreen", "borderless", "windowed"};
 static int8 ChosenWindowMode = -1; // sa.ini's, read once
@@ -853,10 +841,9 @@ static int8 LastFullScreenMode =
 int8 GetWindowMode() {
   if (ChosenWindowMode < 0) {
     char Value[32];
-    DWORD Type;
     ChosenWindowMode = WINDOW_MODE_FULL_SCREEN;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("WindowMode", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("WindowMode", Value, sizeof(Value) - 1))
       WriteRegistryString("WindowMode",
                           WindowModeNames[WINDOW_MODE_FULL_SCREEN]);
     else {
@@ -1336,9 +1323,8 @@ static void SetRenderScale(float scale) {
 float GetRenderScale() {
   if (ChosenRenderScale < 0.0f) {
     char Value[32];
-    DWORD Type;
     memset(Value, 0, sizeof(Value));
-    if (ReadRegistryValue("RenderScale", Value, &Type, sizeof(Value) - 1) != 0)
+    if (!ReadRegistryText("RenderScale", Value, sizeof(Value) - 1))
       SetRenderScale(1.0f);
     else
       ChosenRenderScale = ClampRenderScale((float)atof(Value));

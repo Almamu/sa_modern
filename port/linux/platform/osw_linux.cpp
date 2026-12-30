@@ -220,7 +220,12 @@ bool ReadRegistryNumber(const char *name, int32 *value) {
   return true;
 }
 
-LONG WriteRegistryString(const char *name, const char *value) {
+// osw.cpp's ReadRegistryText (#6143)
+bool ReadRegistryText(const char *name, char *value, uint32 size) {
+  return ReadRegistryValue(name, value, nullptr, size) == 0;
+}
+
+int32 WriteRegistryString(const char *name, const char *value) {
   PortSettingsSetString("GTA:San Andreas", name, value);
   return 0;
 }
@@ -1372,6 +1377,15 @@ static void ActivateMovie(bool active) {
 bool IsForeground() { return ForegroundApp != FALSE; }
 bool isForegroundWindow() { return ForegroundApp != FALSE; }
 
+// Ours (#6143): the ports' SDL pads are the focused window's, so the pad
+// cheats took their presses whatever the focus, as before
+RwBool psWindowIsForeground() { return TRUE; }
+
+// Ours (#6143): no shell links here; a symbolic link in "User Tracks" stands
+// for one, and the scan follows it as a file or folder (win32.cpp's
+// FindFirstFileA and GetFileAttributesA see through it)
+RwChar *psShellLinkGetTarget(const RwChar *) { return nullptr; }
+
 // ---- DirectInput: osw.cpp's, as it is, on platform/dinput_port.cpp ----
 
 HRESULT unused_DiCreate8() {
@@ -1466,12 +1480,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    ControlsManager.m_OldJoyState = state;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    ControlsManager.m_NewJoyState = state;
+    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -1634,6 +1648,43 @@ long DInput8_GetMouseState(DIMOUSESTATE2 *state) {
   }
 
   return S_OK;
+}
+
+// Ours (#6143): osw.cpp's, on the DirectInput stand-in
+RwBool psMouseGetState(PsMouseState *state) {
+  DIMOUSESTATE2 mouse;
+  static_assert(sizeof(PsMouseState) == sizeof(DIMOUSESTATE2),
+                "PsMouseState is DIMOUSESTATE2's layout");
+  if (DInput8_GetMouseState(&mouse) < 0)
+    return FALSE;
+  memcpy(state, &mouse, sizeof(*state));
+  return TRUE;
+}
+
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes) {
+  *buttons = *axes = 0;
+  if (!PSMOUSE)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  PSMOUSE->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *axes = caps.dwAxes;
+  return TRUE;
+}
+
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad) {
+  LPDIRECTINPUTDEVICE8A pad = (LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device);
+  *buttons = 0;
+  *gamepad = FALSE;
+  if (!pad)
+    return FALSE;
+  DIDEVCAPS caps;
+  caps.dwSize = sizeof(DIDEVCAPS);
+  HRESULT hr = pad->GetCapabilities(&caps);
+  *buttons = caps.dwButtons;
+  *gamepad = (caps.dwDevType & 0xff) == DI8DEVTYPE_GAMEPAD;
+  return hr == DI_OK;
 }
 
 void DIReleaseMouse() {

@@ -45,16 +45,12 @@
 #include "../Vehicles/Planes.h"
 #include "../Vehicles/QuadBike.h"
 #include "../Vehicles/Trailer.h"
+#include "../skeleton/platform.h" // psWindowIsForeground
 #include "CheatKeys.h"
 #include "carctrl.h"
 #include "pickups.h"
 #include "script.h"
 #include <string.h>
-#ifdef _WIN32
-#include "../skeleton/skeleton.h"
-#include "../win/win.h" // PSGLOBAL: the game's window
-#include <windows.h>    // GetForegroundWindow
-#endif
 
 // Fix from SilentPatch (MIT, by Silent): the weapon cheats give the knife, the
 // chainsaw, the katana and the parachute 1 round, as they give the knuckles and
@@ -570,13 +566,11 @@ void CCheat::DoPadCheats() {
   // the menu isn't a press here
   bool takePresses = CTimer::m_FrameCounter == padCheatsFrame + 1;
   padCheatsFrame = CTimer::m_FrameCounter;
-#ifdef _WIN32
   // the Windows exes' SDL has no window of its own, so it reads the pads in the
   // background too: as PC's DISCL_FOREGROUND pads (dinput_pads.cpp), nothing is
   // taken while the game's window isn't the foreground one
-  if (GetForegroundWindow() != (HWND)PSGLOBAL(hWnd))
+  if (!psWindowIsForeground())
     takePresses = false;
-#endif
   for (int32 pad = 0; pad < MAX_CHEAT_PADS; pad++) {
     PortPadState state;
     bool isPad = PortPadFamily(pad) != PORT_PAD_FAMILY_NONE &&

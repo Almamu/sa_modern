@@ -48,6 +48,7 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../skeleton/skeleton.h"
+#include "../win/osw.h" // ReadRegistryNumber, WriteRegistryString
 #include "Frontend.h"
 #include "Menus.h"
 #include "hud_colour.h"
@@ -59,10 +60,6 @@
 #include <string.h>
 #include <windows.h>
 
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name, const char *value);
 bool PadStartJustDownForMenu(); // Frontend.cpp's: the pad's Start, as PC's
                                 // pause menu takes it (#5547)
 // Frontend_PC.cpp's: Controller Setup's lists of actions, on foot or in a

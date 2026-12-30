@@ -35,6 +35,16 @@ extern int32 PC_Scratch[4096];
 extern "C" struct _D3DGAMMARAMP savedGamma; // a D3DGAMMARAMP (d3d9types.h)
 extern uint32 gGameState;                   // GameState.h's values
 
+// osw.cpp's (osw_linux.cpp's) settings by the registry's names, on sa.ini
+// (#5664): a number setting, false and 0 if there's none (a REG_SZ or a
+// REG_DWORD); a text setting, size - 1 characters at most and a 0, false if
+// there's none (ReadRegistryValue's); and a value written (0, PC's
+// ERROR_SUCCESS: PC's returned a LONG). Declared here for the game's units
+// (#6143), which declared them themselves
+bool ReadRegistryNumber(const char *name, int32 *value);
+bool ReadRegistryText(const char *name, char *value, uint32 size);
+int32 WriteRegistryString(const char *name, const char *value);
+
 // osw.cpp's functions that other units call. PC only, not in Android's source:
 // the names are the asm's labels. DirectInput's types aren't needed here: an
 // HRESULT is a long
@@ -62,6 +72,12 @@ extern "C" void gtaTranslateShiftKey(RsKeyCodes *ck, int down);
 extern RwInt32 nPadsEnumerated; // real name unknown: named from its use in
                                 // diPadEnum (was unk_c92468)
 void diPadInit();
+// DirectInput's state of a pad into the game's copy of it (#6143,
+// PadDevices.cpp): CControllerConfigManager's m_OldJoyState and m_NewJoyState
+// are CJoyState, DIJOYSTATE2's layout
+struct CJoyState;
+struct DIJOYSTATE2;
+void CopyJoyState(CJoyState *pTo, const DIJOYSTATE2 *pFrom);
 // a pad plugged in or unplugged (SDL's hot-plug): the pads found again, the
 // saved joypad bindings put back
 void ReenumeratePads();

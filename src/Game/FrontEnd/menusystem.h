@@ -2,6 +2,13 @@
 
 #include "../Core/dma.h"
 
+// windows.h's InsertMenu macro (InsertMenuA), which would rename
+// CMenuSystem::InsertMenu, from a Windows header read before this one (#6143:
+// controllerconfig.h undid it before, as it read windows.h itself)
+#ifdef InsertMenu
+#undef InsertMenu
+#endif
+
 // Real names unknown for the defines below: Android has the literals, and
 // libGTASA's DWARF has no constants for them.
 

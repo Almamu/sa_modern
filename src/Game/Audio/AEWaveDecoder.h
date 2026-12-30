@@ -1,28 +1,31 @@
 #pragma once
 
+#include "../Core/dma.h"
 #include "AEDataStream.h"
 #include "AEStreamingDecoder.h"
-#include <windows.h>
 
 class CAEDataStream;
 
-// #4452: the chunk tags' 4 characters ("RIFF", "WAVE", "fmt ", "data")
+// #4452: the chunk tags' 4 characters ("RIFF", "WAVE", "fmt ", "data"). A
+// .wav's header as it is in the file (44 bytes): PC's had windows.h's BYTE,
+// WORD and DWORD, the same sizes (#6143)
 
 using WaveHeader = struct {
-  BYTE RIFF[4];
-  DWORD dwRiffSize;
-  BYTE WAVE[4];
-  BYTE fmt_[4];
-  DWORD dwFmtSize;
-  WORD wCompression;
-  WORD wChnls;
-  DWORD dwSRate;
-  DWORD BytesPerSec;
-  WORD wBlkAlign;
-  WORD BitsPerSample;
-  BYTE DATA[4];
-  DWORD dwDataSize;
+  uint8 RIFF[4];
+  uint32 dwRiffSize;
+  uint8 WAVE[4];
+  uint8 fmt_[4];
+  uint32 dwFmtSize;
+  uint16 wCompression;
+  uint16 wChnls;
+  uint32 dwSRate;
+  uint32 BytesPerSec;
+  uint16 wBlkAlign;
+  uint16 BitsPerSample;
+  uint8 DATA[4];
+  uint32 dwDataSize;
 };
+static_assert(sizeof(WaveHeader) == 44, "WaveHeader is a .wav's 44 bytes");
 
 class CAEWaveDecoder : public CAEStreamingDecoder {
   bool m_bInitialised;
