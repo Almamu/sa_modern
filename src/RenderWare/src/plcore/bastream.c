@@ -1,6 +1,7 @@
 #include "bastream.h"
 
 #include "baerr.h"
+#include "gtasamf/embed.h" /* not PC's: gtasamf's resource packs (spec 008) */
 
 #include <stdio.h>
 #include <string.h>
@@ -410,8 +411,16 @@ RwBool RwStreamClose(RwStream *stream, void *pData) {
 
 RwStream *RwStreamOpen(RwStreamType type, RwStreamAccessType accessType,
                        const void *pData) {
+  /* not PC's: a texture or model file a resource pack has by name opens the
+   * pack's (gtasamf, spec 008; its retail hook: the same function, before) */
+  char packPath[1024];
   RwStream *stream = (RwStream *)RwFreeListAlloc(
       RWSTREAMGLOBAL(streamFreeList), rwID_STREAMMODULE | rwMEMHINTDUR_EVENT);
+
+  if (type == rwSTREAMFILENAME && accessType == rwSTREAMREAD && pData &&
+      gtasamf_embed_open_path((const char *)pData, "rb", packPath,
+                              sizeof(packPath)))
+    pData = packPath;
 
   /* one return, as libGTASA's has it (its epilogue on bastream.cpp 884's return
    * row, and r4, the stream, set to NULL in the failure arm) */

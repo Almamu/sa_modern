@@ -64,12 +64,13 @@
 // the ports' (#4421): a binary IPL's header has PC's 32-bit offsets where
 // CIPLFileBinaryHeader has pointers, so it's read into one field by field, as
 // Android's arm64 build does (its CIPLFileBinaryHeaderSerialize)
-static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo, const UInt8 *pFile) {
+void CIplStore::ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo,
+                                    const uint8 *pFile) {
   memcpy(pTo, pFile, 12 * sizeof(int16));
   pFile += 12 * sizeof(int16);
   // the twelve offsets, in the header's order
-  auto OffsetAt = [pFile](Int32 i) {
-    UInt32 Offset;
+  auto OffsetAt = [pFile](int32 i) {
+    uint32 Offset;
     memcpy(&Offset, pFile + i * sizeof(Offset), sizeof(Offset));
     // the offset, kept in the pointer until the IPL is loaded
     return reinterpret_cast<void *>(static_cast<u_native>(Offset));
@@ -135,10 +136,6 @@ enum {
   IPL_POOL_MATRICES,
   NUM_IPL_POOLS
 };
-static int32 IplPoolShort(const int32 *need);
-static void LogIplSkip(int32 pool, const char *what, const char *ipl,
-                       int32 count, int32 model, const CVector &posn);
-static void LogIplSkipSummary();
 
 void CIplStore::Shutdown() {
   RemoveAllIpls();
@@ -661,9 +658,9 @@ void SetIfInteriorIplIsRequired(const CVector2D &posn, void *data) {
 
 extern CMatrixLinkList gMatrixList; // Placeable.cpp
 
-// #5729: SetIplsRequired's further test: an IPL within gfIplLoadMargin of the
+// #5729: SetIplsRequired's further test: an IPL within ms_fIplLoadMargin of the
 // rect's centre is required too
-static float gfIplLoadMargin;
+float CIplStore::ms_fIplLoadMargin;
 
 // #5729: whether the pools an IPL's instances fill have room for more than PC's
 // range: the further IPLs load only while they have, so a full pool leaves them
@@ -675,7 +672,7 @@ static float gfIplLoadMargin;
 static const char *const IplPoolNames[NUM_IPL_POOLS] = {
     "buildings", "dummies", "PtrNode singles", "PtrNode doubles", "matrices"};
 #define NUM_MATRICES_KNOWN 16000 // Placeable.cpp's NUM_MATRICES, for the log
-static int32 IplPoolFree(int32 pool) {
+int32 CIplStore::IplPoolFree(int32 pool) {
   switch (pool) {
   case IPL_POOL_BUILDINGS:
     return CPools::GetBuildingPool().GetNoOfFreeSpaces();
@@ -689,7 +686,7 @@ static int32 IplPoolFree(int32 pool) {
     return gMatrixList.GetNumFree();
   }
 }
-static int32 IplPoolSize(int32 pool) {
+int32 CIplStore::IplPoolSize(int32 pool) {
   switch (pool) {
   case IPL_POOL_BUILDINGS:
     return CPools::GetBuildingPool().GetSize();
@@ -704,7 +701,7 @@ static int32 IplPoolSize(int32 pool) {
   }
 }
 // the first pool with less than need[pool] free, or -1
-static int32 IplPoolShort(const int32 *need) {
+int32 CIplStore::IplPoolShort(const int32 *need) {
   for (int32 pool = 0; pool < NUM_IPL_POOLS; pool++) {
     if (IplPoolFree(pool) < need[pool])
       return pool;
@@ -718,46 +715,51 @@ static int32 IplPoolShort(const int32 *need) {
 // be in it
 #define IPL_SKIP_LOG_FULL 20
 #define IPL_SKIP_LOG_MS 5000
-static int32 gIplSkips[NUM_IPL_POOLS], gIplSkipsLogged, gIplSkipsSinceLog;
-static uint32 gIplSkipLogTime;
-static void LogIplSkip(int32 pool, const char *what, const char *ipl,
-                       int32 count, int32 model, const CVector &posn) {
-  gIplSkips[pool]++;
-  if (gIplSkipsLogged < IPL_SKIP_LOG_FULL) {
-    gIplSkipsLogged++;
+int32 CIplStore::ms_anIplSkips[NUM_IPL_POOLS];
+int32 CIplStore::ms_nIplSkipsLogged;
+int32 CIplStore::ms_nIplSkipsSinceLog;
+uint32 CIplStore::ms_nIplSkipLogTime;
+void CIplStore::LogIplSkip(int32 pool, const char *what, const char *ipl,
+                           int32 count, int32 model, const CVector &posn) {
+  ms_anIplSkips[pool]++;
+  if (ms_nIplSkipsLogged < IPL_SKIP_LOG_FULL) {
+    ms_nIplSkipsLogged++;
     PortLogWarn(
         "streaming: the %s pool is full (%d of %d free): %s IPL %s skipped (%d "
         "instances; the first is "
         "model %d at %.0f %.0f %.0f)%s\n",
         IplPoolNames[pool], (int)IplPoolFree(pool), (int)IplPoolSize(pool),
         what, ipl, (int)count, (int)model, posn.x, posn.y, posn.z,
-        gIplSkipsLogged == IPL_SKIP_LOG_FULL ? "; from now on a count every 5 s"
-                                             : "");
-    gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
+        ms_nIplSkipsLogged == IPL_SKIP_LOG_FULL
+            ? "; from now on a count every 5 s"
+            : "");
+    ms_nIplSkipLogTime = CTimer::GetTimeInMilliseconds();
     return;
   }
-  gIplSkipsSinceLog++;
-  if (CTimer::GetTimeInMilliseconds() - gIplSkipLogTime >= IPL_SKIP_LOG_MS) {
+  ms_nIplSkipsSinceLog++;
+  if (CTimer::GetTimeInMilliseconds() - ms_nIplSkipLogTime >= IPL_SKIP_LOG_MS) {
     PortLogWarn("streaming: %d more IPLs skipped for a full pool in the last "
                 "%d s (the last: %s, %s)\n",
-                (int)gIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl,
+                (int)ms_nIplSkipsSinceLog, IPL_SKIP_LOG_MS / 1000, ipl,
                 IplPoolNames[pool]);
-    gIplSkipsSinceLog = 0;
-    gIplSkipLogTime = CTimer::GetTimeInMilliseconds();
+    ms_nIplSkipsSinceLog = 0;
+    ms_nIplSkipLogTime = CTimer::GetTimeInMilliseconds();
   }
 }
 
-static void LogIplSkipSummary() {
-  if (gIplSkips[0] + gIplSkips[1] + gIplSkips[2] + gIplSkips[3] + gIplSkips[4] >
+void CIplStore::LogIplSkipSummary() {
+  if (ms_anIplSkips[0] + ms_anIplSkips[1] + ms_anIplSkips[2] +
+          ms_anIplSkips[3] + ms_anIplSkips[4] >
       0)
     PortLogWarn("streaming: IPLs skipped for a full pool: buildings %d, "
                 "dummies %d, PtrNode singles %d, PtrNode "
                 "doubles %d, matrices %d\n",
-                (int)gIplSkips[0], (int)gIplSkips[1], (int)gIplSkips[2],
-                (int)gIplSkips[3], (int)gIplSkips[4]);
+                (int)ms_anIplSkips[0], (int)ms_anIplSkips[1],
+                (int)ms_anIplSkips[2], (int)ms_anIplSkips[3],
+                (int)ms_anIplSkips[4]);
 }
 
-static bool IplRoomForFurther() {
+bool CIplStore::IplRoomForFurther() {
   static int32 sinceCheck = IPL_ROOM_CHECK_FRAMES;
   static bool room;
   if (++sinceCheck < IPL_ROOM_CHECK_FRAMES)
@@ -773,11 +775,12 @@ static bool IplRoomForFurther() {
   return room;
 }
 
-static void SetIfIplIsRequiredFar(const CRect &rect, void *data) {
+void CIplStore::SetIfIplIsRequiredFar(const CRect &rect, void *data) {
   IplDef *pIplDef = static_cast<IplDef *>(data);
   CVector2D centre((rect.left + rect.right) * 0.5f,
                    (rect.bottom + rect.top) * 0.5f);
-  if (!pIplDef->interior && pIplDef->bb.DoesIntersect(centre, gfIplLoadMargin))
+  if (!pIplDef->interior &&
+      pIplDef->bb.DoesIntersect(centre, ms_fIplLoadMargin))
     pIplDef->required = true;
 }
 
@@ -812,9 +815,9 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode) {
     // on screen at once, 200-450 m away. It's loaded that much further out
     // (CRenderer::GetIplLoadMargin, 0 at PC's 1.8 and below without
     // DrawDistanceToFog)
-    gfIplLoadMargin = CRenderer::GetIplLoadMargin();
-    if (gfIplLoadMargin > 0.0f && IplRoomForFurther())
-      ms_pQuadTree->ForAllMatching(CRect(CVector2D(posn), gfIplLoadMargin),
+    ms_fIplLoadMargin = CRenderer::GetIplLoadMargin();
+    if (ms_fIplLoadMargin > 0.0f && IplRoomForFurther())
+      ms_pQuadTree->ForAllMatching(CRect(CVector2D(posn), ms_fIplLoadMargin),
                                    SetIfIplIsRequiredFar);
   } else
     ms_pQuadTree->ForAllMatching(CVector2D(posn), SetIfIplIsRequiredReducedBB);
@@ -822,19 +825,19 @@ void CIplStore::SetIplsRequired(const CVector &posn, int32 areaCode) {
 
 // #5710: sa.ini's [Game] StreamingKeepCurrentIpls, 1 (none or one it can't
 // read) or 0. Read once
-static int32 ChosenKeepCurrentIpls = -1;
+int32 CIplStore::ms_nChosenKeepCurrentIpls = -1;
 
-static bool GetKeepCurrentIpls() {
-  if (ChosenKeepCurrentIpls < 0) {
+bool CIplStore::GetKeepCurrentIpls() {
+  if (ms_nChosenKeepCurrentIpls < 0) {
     // UserSettingsGetNamed checks the value (UserSettings.cpp's NamedKeys) and
     // says on stderr when it can't take one
     char value[16];
-    ChosenKeepCurrentIpls =
+    ms_nChosenKeepCurrentIpls =
         UserSettingsGetNamed("StreamingKeepCurrentIpls", value, sizeof(value))
             ? atoi(value)
             : 1;
   }
-  return ChosenKeepCurrentIpls != 0;
+  return ms_nChosenKeepCurrentIpls != 0;
 }
 
 void CIplStore::LoadIpls(CVector posn, bool bLoadScene) {

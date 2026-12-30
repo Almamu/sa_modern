@@ -837,6 +837,36 @@ RwUInt32 psTimer() {
   return time;
 }
 
+// Ours (#6143, skeleton/platform.h): the game's clocks, as PC read them
+RwInt64 psGetPerformanceCounter() {
+  LARGE_INTEGER counter;
+  QueryPerformanceCounter(&counter);
+  return counter.QuadPart;
+}
+
+RwInt64 psGetPerformanceFrequency() {
+  LARGE_INTEGER frequency;
+  if (!QueryPerformanceFrequency(&frequency))
+    return 0;
+  return frequency.QuadPart;
+}
+
+// SYSTEMTIME's layout is the save's (SaveLayout.cpp checks PsLocalTime's)
+static_assert(sizeof(SYSTEMTIME) == sizeof(PsLocalTime),
+              "PsLocalTime is SYSTEMTIME's layout");
+void psGetLocalTime(PsLocalTime *time) {
+  SYSTEMTIME now;
+  GetLocalTime(&now);
+  time->wYear = now.wYear;
+  time->wMonth = now.wMonth;
+  time->wDayOfWeek = now.wDayOfWeek;
+  time->wDay = now.wDay;
+  time->wHour = now.wHour;
+  time->wMinute = now.wMinute;
+  time->wSecond = now.wSecond;
+  time->wMilliseconds = now.wMilliseconds;
+}
+
 // here, after psTimer, as the original has it (7452b0, ahead of
 // psMouseSetVisibility): cl lists a function's imports after it, so defined
 // here osw.cpp asks for GetWindowRect between MessageBoxA and ShowCursor, the
@@ -1013,6 +1043,12 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
     info->processResident = (RwInt64)counters.WorkingSetSize;
   return TRUE;
 }
+
+// Ours (#6143, skeleton/platform.h): the game's test and trace switches
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143, skeleton/platform.h)
+void psDebugOutput(const RwChar *text) { OutputDebugStringA(text); }
 
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
@@ -1247,6 +1283,84 @@ RwBool checkDirectSound() {
   sound->Release();
 
   return result;
+}
+
+// Ours (#6143, skeleton/platform.h): PC's threads and critical sections,
+// the same calls
+namespace {
+// what a thread starts with, freed by the thread as it starts: the handle
+// (PsThread) may be closed before then
+struct PsThreadStart {
+  PsThreadFunction function;
+  void *data;
+};
+
+DWORD WINAPI PsThreadMain(LPVOID parameter) {
+  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
+  delete static_cast<PsThreadStart *>(parameter);
+  return start.function(start.data);
+}
+} // namespace
+
+PsThread *psThreadCreate(PsThreadFunction function, void *data,
+                         RwBool suspended) {
+  PsThreadStart *start = new PsThreadStart{function, data};
+  DWORD id;
+  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
+                               suspended ? CREATE_SUSPENDED : 0, &id);
+  if (thread == nullptr) {
+    delete start;
+    return nullptr;
+  }
+  return reinterpret_cast<PsThread *>(thread);
+}
+
+void psThreadResume(PsThread *thread) {
+  ResumeThread(reinterpret_cast<HANDLE>(thread));
+}
+
+void psThreadSuspend(PsThread *thread) {
+  SuspendThread(reinterpret_cast<HANDLE>(thread));
+}
+
+RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
+  if (thread == nullptr)
+    return TRUE;
+  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
+                             milliseconds == PS_THREAD_WAIT_FOREVER
+                                 ? INFINITE
+                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
+}
+
+RwBool psThreadTerminate(PsThread *thread) {
+  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
+}
+
+void psThreadClose(PsThread *thread) {
+  CloseHandle(reinterpret_cast<HANDLE>(thread));
+}
+
+void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
+
+PsMutex *psMutexCreate() {
+  CRITICAL_SECTION *section = new CRITICAL_SECTION;
+  InitializeCriticalSection(section);
+  return reinterpret_cast<PsMutex *>(section);
+}
+
+void psMutexLock(PsMutex *mutex) {
+  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexUnlock(PsMutex *mutex) {
+  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+}
+
+void psMutexDestroy(PsMutex *mutex) {
+  if (mutex == nullptr)
+    return;
+  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
+  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
 }
 
 void psTerminate() {}

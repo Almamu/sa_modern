@@ -2,6 +2,7 @@
 // on the game's main thread, inside gtasamf's calls; each returns 0 (or -1, or
 // nothing) when there's no such thing, and gtasamf then tells the mod so
 #include "GtasamfGame.h"
+#include "GtasamfResources.h"
 
 #include "../Control/carctrl.h"
 #include "../Control/gangwars.h"
@@ -78,7 +79,7 @@ int GtasamfStatGet(gtasamf_i32 id, float *out) {
   if (!((id >= 0 && id < MAX_FLOAT_STATS) ||
         (id >= FIRST_INT_STAT && id < FIRST_INT_STAT + MAX_INT_STATS)))
     return 0;
-  *out = CStats::GetStatValue((UInt16)id);
+  *out = CStats::GetStatValue((uint16)id);
   return 1;
 }
 
@@ -107,7 +108,7 @@ int GtasamfZoneInfo(gtasamf_i32 zone, float centre[2], gtasamf_u8 densities[10],
 }
 
 // the pickups of a collectible's model, in the pool's order
-UInt16 GtasamfPickupModel(gtasamf_i32 kind) {
+uint16 GtasamfPickupModel(gtasamf_i32 kind) {
   switch (kind) {
   case 1:
     return MI_PICKUP_CAMERA;
@@ -121,7 +122,7 @@ UInt16 GtasamfPickupModel(gtasamf_i32 kind) {
 }
 
 CPickup *GtasamfPickup(gtasamf_i32 kind, gtasamf_i32 index) {
-  UInt16 model = GtasamfPickupModel(kind);
+  uint16 model = GtasamfPickupModel(kind);
   gtasamf_i32 seen = 0;
   for (int i = 0; i < NUMPICKUPS; i++)
     if (CPickups::aPickUps[i].MI == model && seen++ == index)
@@ -191,14 +192,14 @@ struct GtasamfBlip {
   int32 game;
   CVector pos;
   gtasamf_i32 icon;
-  UInt32 colour;
+  uint32 colour;
   bool always;
 };
 std::map<gtasamf_i32, GtasamfBlip> gtasamfBlips;
 gtasamf_i32 gtasamfNextBlip = 1;
 
 // the icons SA has no radar sprite for: coloured blips (RGBA)
-UInt32 GtasamfIconColour(gtasamf_i32 icon, UInt32 rgba) {
+uint32 GtasamfIconColour(gtasamf_i32 icon, uint32 rgba) {
   switch (icon) {
   case 2:
     return 0x4fa3ffff; // camera
@@ -416,6 +417,7 @@ const gtasamf_embed_game *GtasamfGameTable() {
                                            GtasamfBlipAlwaysVisible,
                                            GtasamfBlipRemove,
                                            GtasamfHelpMessage,
-                                           &gangWars};
+                                           &gangWars,
+                                           GtasamfResourcesTable()};
   return &table;
 }

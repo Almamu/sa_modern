@@ -83,16 +83,24 @@
 int32 CTheScripts::AddScriptEffectSystem(FxSystem_c *pNewFXSystem) {
   UInt32 Index = 0;
 
-  // the slot search has no found test: a full array writes past its end
-  // A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The entry
-  // is read before the bound is tested, so with every slot in use the loop
-  // reads ScriptEffectSystemArray[NUM_SCRIPT_EFFECT_SYSTEMS], past the table.
-  // That read is undefined behaviour, which newer compilers (clang 22 and 23,
-  // gcc) may take as proof that a free slot is always found and so drop the
-  // bound. The bound first; a full table still writes at its end, as PC does
+  // A fix of PC's own bug (#4427: the wiki's Fixes page). PC read the entry
+  // before testing the bound, so with every slot in use the loop read
+  // ScriptEffectSystemArray[NUM_SCRIPT_EFFECT_SYSTEMS], past the table. That
+  // read is undefined behaviour, which newer compilers (clang 22 and 23, gcc)
+  // may take as proof that a free slot is always found and so drop the bound.
+  // The bound first
   while ((Index < NUM_SCRIPT_EFFECT_SYSTEMS) &&
          (ScriptEffectSystemArray[Index].bUsed)) {
     Index++;
+  }
+
+  // #6110: PC wrote the new effect system past a full table. It's killed
+  // instead (no slot would ever let the script or the mission cleanup kill it),
+  // and -1 is the scripts' "none": the effect system commands and the mission
+  // cleanup leave it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_EFFECT_SYSTEMS) {
+    pNewFXSystem->Kill();
+    return -1;
   }
 
   ScriptEffectSystemArray[Index].bUsed = TRUE;
@@ -123,8 +131,7 @@ int32 CTheScripts::AddScriptSearchLight(float NewSourceX, float NewSourceY,
                                         float NewSourceRadius) {
   UInt32 Index = 0;
 
-  // as in AddScriptEffectSystem, no found test: a full array writes past its
-  // end A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
+  // A fix of PC's own bug (#4427: the wiki's Fixes page), as
   // AddScriptEffectSystem's: the bound first
   while ((Index < NUM_SCRIPT_SEARCHLIGHTS) &&
          (ScriptSearchLightArray[Index].bUsed)) {
@@ -593,6 +600,10 @@ void CTheScripts::RenderAllSearchLights() {
   }
 }
 
+// #6135: each script checkpoint keeps a marker of its own (see script.h)
+static_assert(NUM_SCRIPT_CHECKPOINTS <= MAX_NUM_CHECKPOINTS,
+              "more script checkpoints than CCheckpoints holds");
+
 int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
                                        float PointAtX, float PointAtY,
                                        float PointAtZ, float Size,
@@ -601,12 +612,19 @@ int32 CTheScripts::AddScriptCheckpoint(float NewX, float NewY, float NewZ,
   CVector vecSource, vecPointAt;
   UInt8 red, green, blue, alpha;
 
-  // as in AddScriptEffectSystem, no found test: a full array writes past its
-  // end A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page), as
+  // A fix of PC's own bug (#4427: the wiki's Fixes page), as
   // AddScriptEffectSystem's: the bound first
   while ((Index < NUM_SCRIPT_CHECKPOINTS) &&
          (ScriptCheckpointArray[Index].bUsed)) {
     Index++;
+  }
+
+  // #6135: PC wrote the new checkpoint past a full table, and placed its
+  // marker, which no script or mission cleanup could then delete. Nothing is
+  // made instead, and -1 is the scripts' "none": the checkpoint commands and
+  // the mission cleanup leave it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_CHECKPOINTS) {
+    return -1;
   }
 
   ScriptCheckpointArray[Index].bUsed = TRUE;

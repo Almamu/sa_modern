@@ -101,7 +101,12 @@ class CStreamingInfo {
   // this structure
   uint32 m_letGoAt;
   static CStreamingInfo *ms_pArrayBase;
+  // sa_modern's (#5708): a status of a model waiting for its read (requested,
+  // or in a channel being read or converted), for SetStatus' counts
+  static bool IsPendingStatus(int32 status);
   friend class CStreaming;
+  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+                                  // (GtasamfResources.h)
 
 public:
   void Init();
@@ -145,16 +150,16 @@ struct CStreamingFile {
 // (CStreaming::GetStats). The totals only count up, from the start
 struct CStreamingStats {
   Int64 m_nBudgetBytes;      // the memory budget now (ms_memoryAvailable)
-  bool8 m_bAutoBudget;       // sa.ini's StreamingMemory is `auto`
+  bool m_bAutoBudget;        // sa.ini's StreamingMemory is `auto`
   Int64 m_nUsedBytes;        // what's loaded (ms_memoryUsed)
-  Int32 m_nRequestsInFlight; // files requested or being read
-  bool8 m_bBigModelLoading;  // a file too big for one channel
+  int32 m_nRequestsInFlight; // files requested or being read
+  bool m_bBigModelLoading;   // a file too big for one channel
                              // (ms_bLoadingBigModel)
-  UInt64 m_nEvictionsTotal;  // files the budget let go (MakeSpaceFor's, the
+  uint64 m_nEvictionsTotal;  // files the budget let go (MakeSpaceFor's, the
                              // trim's: CStreamingBudget)
-  UInt64 m_nThrashTotal;     // of those, asked for again within 5 s
-  UInt64 m_nWaitsTotal;      // the main thread's waits for a read (CdStream's)
-  UInt64 m_nWaitNsTotal;     // and their time, in nanoseconds
+  uint64 m_nThrashTotal;     // of those, asked for again within 5 s
+  uint64 m_nWaitsTotal;      // the main thread's waits for a read (CdStream's)
+  uint64 m_nWaitNsTotal;     // and their time, in nanoseconds
 };
 
 class CStreaming {
@@ -162,6 +167,8 @@ class CStreaming {
   // CStreamingInfo::GetCdPosn and GetCdPosnAndSize read it directly, and
   // Android's Streaming.h makes CStreamingInfo a friend
   friend class CStreamingInfo;
+  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+                                  // (GtasamfResources.h)
 
 public:
   enum Status {
@@ -404,12 +411,12 @@ public:
   // model was asked for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS
   // (RequestModel keeps the times)
   static void ChooseVehicleModelLimit();
-  static bool WasVehicleJustRequested(Int32 MI);
+  static bool WasVehicleJustRequested(int32 MI);
   // sa_modern's (#5807): sa.ini's TrafficVariety, read with the vehicle limit,
   // and StreamVehiclesAndPeds' next car with it on (streaming.cpp, "Traffic
   // variety")
   static bool ms_bTrafficVariety;
-  static Int32 StreamVarietyCar();
+  static int32 StreamVarietyCar();
   static void SetTrafficVariety(bool bOn); // Display > Other's Traffic Variety
                                            // row: kept in sa.ini, used at once
   static void CountPendingModel(int32 index, bool bPending);
@@ -461,7 +468,7 @@ private:
   // gta3.img's size: bytes, then sectors (LoadCdDirectory). 64-bit (#5998):
   // PC's uint32 held the bytes of an image over 4 GB wrapped. Only
   // GetCdImageOffset reads it, and nothing calls that
-  static UInt64 ms_imageSize;
+  static uint64 ms_imageSize;
   static uint32 ms_lastImageRead;
   static CStreamingInfo *ms_pStartLoadedList;
   static CStreamingInfo *ms_pEndLoadedList;
@@ -489,6 +496,38 @@ private:
   static CLinkList<CEntity *> ms_rwObjectInstances;
   static CStreamingFile ms_files[NUM_STREAMING_FILES];
   static bool m_bBoatsNeeded;
+
+  // sa_modern's, not PC's (streaming.cpp says more at each). #5778: when each
+  // vehicle model was last asked for (WasVehicleJustRequested)
+  static uint32 ms_anVehicleRequestedAt[RESOURCE_ID_TXD];
+  // #5708: the waiting models that use each TXD and anim file
+  // (CountPendingModel), and the TXD and anim file each model counted. The
+  // first two are TXDSTORE_SIZE and NUM_ANIM_BLOCKS long (streaming.cpp), which
+  // this header doesn't include
+  static uint16 ms_anTxdPendingUsers[];
+  static uint16 ms_anAnimPendingUsers[];
+  static int16 ms_anPendingModelTxd[NUM_RESOURCE_IDS];
+  static int16 ms_anPendingModelAnims[NUM_RESOURCE_IDS];
+#if defined(PLATFORM_LINUX)
+  // #5705: sa.ini's StreamingPrefetch (-1 until read), and whether
+  // LoadAllRequestedModels has the hints paused
+  static int32 ms_nChosenStreamingPrefetch;
+  static bool ms_bStreamingPrefetchPaused;
+#endif
+  // #5706: sa.ini's StreamingBudgetMs (-1 until read), and what it is
+  static int32 ms_nChosenStreamingBudget;
+  static int32 GetStreamingBudget();
+  // #5709: PC's streaming frames this frame passed
+  static int32 StreamingFramesElapsed();
+  // #5713: an image that can't be used, and a read that kept failing, end the
+  // game with a message
+  static void ImageFailed(const char *pImageName, const char *pWhy);
+  static void ReadFailed(uint32 posn, uint32 size);
+  // #4860: an entity whose escalator is running isn't let go
+  static bool EntityOwnsActiveEscalator(CEntity *pEntity);
+  // #5708: the loaded list kept in the order the models were used
+  static void MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
+                                      CStreamingInfo *pStart);
 
 public:
   static int32 ms_numPedsLoaded;

@@ -200,7 +200,7 @@ void CAEUserRadioTrackManager::Shutdown() {
   // and the game waits for its thread
   if (m_nScanState == USER_TRACKS_SCAN_RUNNING) {
     gbStopScan = true;
-    WaitForSingleObject(m_hThread, USER_TRACKS_SCAN_STOP_WAIT);
+    psThreadWait(m_hThread, USER_TRACKS_SCAN_STOP_WAIT);
   }
   if (m_bTracksLoaded && m_pTrackInfo)
     CMemoryMgr::Free(m_pTrackInfo);
@@ -402,7 +402,7 @@ bool CAEUserRadioTrackManager::IsShortcutFile(const char *pName) {
 }
 
 void CAEUserRadioTrackManager::CancelScan() {
-  TerminateThread(m_hThread, 0);
+  psThreadTerminate(m_hThread);
   // (fix) nothing deleted when the user's folder isn't there: PC deleted the
   // current folder's, the game's (CFileMgr::SetDirMyDocuments)
   if (CFileMgr::SetDirMyDocuments()) {
@@ -580,7 +580,7 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
 }
 
 // startUtraxThread's thread: the scan of My Documents' "User Tracks"
-DWORD WINAPI writeUtraxThread(LPVOID pParam) {
+uint32 writeUtraxThread(void *pParam) {
   CAEUserRadioTrackManager *pUserTracks =
       static_cast<CAEUserRadioTrackManager *>(pParam);
   Int32 offset = 0;
@@ -639,8 +639,8 @@ bool CAEUserRadioTrackManager::startUtraxThread() {
     UserFilesFolder(); // taken here, on the game's thread, before the scan's
                        // thread reads it (see above)
     m_nScanState = USER_TRACKS_SCAN_RUNNING;
-    m_hThread =
-        CreateThread(nullptr, 0, writeUtraxThread, this, 0, &m_ThreadID);
+    // its handle is never closed, as PC never closed it
+    m_hThread = psThreadCreate(writeUtraxThread, this, FALSE);
     return false;
   case USER_TRACKS_SCAN_RUNNING:
     return false;

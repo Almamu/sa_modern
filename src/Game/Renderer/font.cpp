@@ -168,6 +168,16 @@ float CFont::GetRenderedCharacterWidth(uint32 Glyph) {
                     RenderState.Proportional, Glyph);
 }
 
+// The script text line being set up, whose settings the scripts' string
+// measures use. PC read it at the frame's counter, past the list once it was
+// full (#6141); the frame's last line is read then. Not a function of PC's:
+// real name unknown, named from its use in GetCharacterSizeFromScript
+static const intro_text_line &ScriptTextLineThisFrame() {
+  if (const intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame())
+    return *pLine;
+  return CTheScripts::IntroTextLines[NUM_INTRO_TEXT_LINES - 1];
+}
+
 // Glyph is the script text's next character's, for its style (CFont::NextGlyph)
 float CFont::GetCharacterSizeFromScript(uint32 Glyph) {
   uint8 new_font;
@@ -176,18 +186,11 @@ float CFont::GetCharacterSizeFromScript(uint32 Glyph) {
   int8 edge;
   bool8 proportional;
 
-  proportional =
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextProportional;
-  scale =
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextXScale;
-  edge =
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextEdge;
-  switch (
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextFontStyle) {
+  const intro_text_line &line = ScriptTextLineThisFrame();
+  proportional = line.ScriptTextProportional;
+  scale = line.ScriptTextXScale;
+  edge = line.ScriptTextEdge;
+  switch (line.ScriptTextFontStyle) {
   case FO_FONT_STYLE_HEADING:
     new_font = FO_FONT_STYLE_STANDARD;
     extrafont = SUBFONT_STANDARD;
@@ -197,9 +200,7 @@ float CFont::GetCharacterSizeFromScript(uint32 Glyph) {
     extrafont = SUBFONT_LETTERS_ONLY;
     break;
   default:
-    new_font = CTheScripts::IntroTextLines
-                   [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                       .ScriptTextFontStyle;
+    new_font = line.ScriptTextFontStyle;
     extrafont = SUBFONT_NOT_USED;
     break;
   }
@@ -1073,8 +1074,7 @@ float CFont::GetStringWidth(char *pInCharacters, bool8 bIncludeSpaces,
         if (!bUsingWithScriptValues)
           Width += Details.EdgeSpace + CPadGlyphs::Width(Details.ScaleY);
         else {
-          const intro_text_line &text = CTheScripts::IntroTextLines
-              [CTheScripts::NumberOfIntroTextLinesThisFrame];
+          const intro_text_line &text = ScriptTextLineThisFrame();
           Width +=
               text.ScriptTextEdge + CPadGlyphs::Width(text.ScriptTextYScale);
         }
@@ -1097,9 +1097,7 @@ float CFont::GetStringWidth(char *pInCharacters, bool8 bIncludeSpaces,
             NextGlyph(pNext, FaceOf(Details.Style, Details.ExtraFont)));
       else
         Width += GetCharacterSizeFromScript(NextGlyph(
-            pNext, ScriptFace(CTheScripts::IntroTextLines
-                                  [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                                      .ScriptTextFontStyle)));
+            pNext, ScriptFace(ScriptTextLineThisFrame().ScriptTextFontStyle)));
 
       pCharacters = (char *)pNext;
       FoundWord = true;

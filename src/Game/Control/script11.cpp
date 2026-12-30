@@ -1883,33 +1883,32 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
       CEntryExitManager::SetEnabledByName(TextLabel, false);
     }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_FLOAT:
+  case COMMAND_DISPLAY_TEXT_WITH_FLOAT: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    {
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
       // Android's locals, without its aspect correction
       float x = *(float *)&ScriptParams[0];
       float y = *(float *)&ScriptParams[1];
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextAtX = x;
-      CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-          .ScriptTextAtY = y;
+      pLine->ScriptTextAtX = x;
+      pLine->ScriptTextAtY = y;
     }
     CollectParameters(2);
     temp_float = *(float *)&ScriptParams[0];
     temp_int = (Int32)temp_float;
     fraction = temp_float - temp_int;
     fraction_int = (Int32)(fraction * CMaths::Pow(10.0f, ScriptParams[1]));
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = temp_int;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = fraction_int;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = temp_int;
+      pLine->NumberToInsert2 = fraction_int;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
+  }
   case COMMAND_DOES_GROUP_EXIST: {
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
@@ -2254,10 +2253,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     CollectParameters(5);
     tempRGBA = CRGBA(ScriptParams[1], ScriptParams[2], ScriptParams[3],
                      ScriptParams[4]);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextDropShadowColour = tempRGBA;
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextEdge = ScriptParams[0];
+    // nothing to set past this frame's full list (#6141)
+    if (intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame()) {
+      pLine->ScriptTextDropShadowColour = tempRGBA;
+      pLine->ScriptTextEdge = ScriptParams[0];
+    }
     return 0;
   case COMMAND_SET_CAR_ENGINE_BROKEN:
     CollectParameters(2);

@@ -44,6 +44,7 @@
 #include "../SaveLoad/pcsave.h"
 #include "../Text/text.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psGetEnvironment, psDebugOutput
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
 #include "../win/win.h"
@@ -640,7 +641,7 @@ void CMenuManager::LoadSettings() {
       TheText.Load(false);
       bFrontEnd_ReloadObrTxtGxt = true;
       InitialiseChangedLanguageSettings(false);
-      OutputDebugString("The previously saved language is now in use");
+      psDebugOutput("The previously saved language is now in use");
     } else
       LoadedLanguage = false;
   }
@@ -788,7 +789,7 @@ bool8 GetFramePacing() {
       value = 0;
     }
     ChosenFramePacing = value == 1 ? 1 : 0;
-    const char *test = getenv("GTASA_PORT_FRAME_PACING");
+    const char *test = psGetEnvironment("GTASA_PORT_FRAME_PACING");
     if (test && *test)
       ChosenFramePacing = atoi(test) != 0 ? 1 : 0;
   }
@@ -1147,7 +1148,7 @@ bool8 GetSmoothGradients() {
 // $GTASA_PORT_SMOOTH_GRADIENTS's 0 or 1 (a test's, as $GTASA_PORT_FXAA is),
 // which the menu doesn't show
 extern "C" int PortSmoothGradients(void) {
-  const char *test = getenv("GTASA_PORT_SMOOTH_GRADIENTS");
+  const char *test = psGetEnvironment("GTASA_PORT_SMOOTH_GRADIENTS");
   if (test && *test)
     return atoi(test) != 0;
   return GetSmoothGradients() != 0;
@@ -1350,7 +1351,7 @@ float GetRenderScale() {
 // $GTASA_PORT_RENDER_SCALE's (a test's, as $GTASA_PORT_FXAA is), which the menu
 // doesn't show
 extern "C" float PortRenderScale(void) {
-  const char *test = getenv("GTASA_PORT_RENDER_SCALE");
+  const char *test = psGetEnvironment("GTASA_PORT_RENDER_SCALE");
   if (test && *test)
     return ClampRenderScale((float)atof(test));
   return GetRenderScale();

@@ -694,42 +694,44 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
       pCurrent = pNextOne;
     }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_NUMBER:
+  case COMMAND_DISPLAY_TEXT_WITH_NUMBER: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+    }
     CollectParameters(1);
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = -1;
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = ScriptParams[0];
+      pLine->NumberToInsert2 = -1;
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
-  case COMMAND_DISPLAY_TEXT_WITH_2_NUMBERS:
+  }
+  case COMMAND_DISPLAY_TEXT_WITH_2_NUMBERS: {
     CollectParameters(2);
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtX = *(float *)&ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .ScriptTextAtY = *(float *)&ScriptParams[1];
+    // a line past this frame's full list isn't drawn (#6141); its parameters
+    // are still read
+    intro_text_line *pLine = CTheScripts::GetIntroTextLineThisFrame();
+    if (pLine) {
+      pLine->ScriptTextAtX = *(float *)&ScriptParams[0];
+      pLine->ScriptTextAtY = *(float *)&ScriptParams[1];
+    }
     CollectParameters(2);
-    strncpy(CTheScripts::IntroTextLines
-                [CTheScripts::NumberOfIntroTextLinesThisFrame]
-                    .ScriptTextLabel,
-            TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert1 = ScriptParams[0];
-    CTheScripts::IntroTextLines[CTheScripts::NumberOfIntroTextLinesThisFrame]
-        .NumberToInsert2 = ScriptParams[1];
-    CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    if (pLine) {
+      strncpy(pLine->ScriptTextLabel, TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
+      pLine->NumberToInsert1 = ScriptParams[0];
+      pLine->NumberToInsert2 = ScriptParams[1];
+      CTheScripts::NumberOfIntroTextLinesThisFrame++;
+    }
     return 0;
+  }
   case COMMAND_FAIL_CURRENT_MISSION:
     CTheScripts::FailCurrentMission = 2;
     return 0;

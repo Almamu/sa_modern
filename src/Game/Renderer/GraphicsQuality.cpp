@@ -100,7 +100,7 @@ void SetCloudQuality(int quality) {
 
 int GetTextureAnisotropy() { return Chosen.anisotropy; }
 void SetTextureAnisotropy(int anisotropy) {
-  bool8 bChanged = anisotropy != Chosen.anisotropy;
+  bool bChanged = anisotropy != Chosen.anisotropy;
   Chosen.anisotropy = anisotropy;
   Save();
   if (bChanged)
@@ -161,7 +161,7 @@ void SetGraphicsQualityFromFx(int fxQuality) {
   GraphicsQualityFromFx(fxQuality, &quality);
   if (quality.reflection != Chosen.reflection)
     FreeMirrorBuffer();
-  bool8 bAnisotropy = quality.anisotropy != Chosen.anisotropy;
+  bool bAnisotropy = quality.anisotropy != Chosen.anisotropy;
   Chosen = quality;
   Save();
   if (bAnisotropy)

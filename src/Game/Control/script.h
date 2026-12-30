@@ -132,7 +132,8 @@ struct RwStream;
 #define NUM_CARDS_IN_STACK                                                     \
   312 // real name unknown: CTheScripts::CardStack, six decks of 52
 #define NUM_SCRIPT_EFFECT_SYSTEMS                                              \
-  32 // real name unknown: CTheScripts::ScriptEffectSystemArray
+  64 // real name unknown: CTheScripts::ScriptEffectSystemArray. #6110: PC's
+     // 32; not saved
 #define NUM_SCRIPT_SEARCHLIGHTS                                                \
   64 // real name unknown: CTheScripts::ScriptSearchLightArray. #6063: PC's 8;
      // each one's cone is the corona SCRIPT_SEARCHLIGHT_ID_OFFSET + its slot
@@ -141,7 +142,10 @@ struct RwStream;
 // ScriptSearchLightArray entry
 #define SCRIPT_SEARCHLIGHT_ID_OFFSET 534 // real name unknown
 #define NUM_SCRIPT_CHECKPOINTS                                                 \
-  20 // real name unknown: CTheScripts::ScriptCheckpointArray
+  32 // real name unknown: CTheScripts::ScriptCheckpointArray. #6135: PC's 20;
+     // not saved. As many as CCheckpoints holds (MAX_NUM_CHECKPOINTS, which
+     // only the scripts use): with more, PlaceMarker would take another
+     // script checkpoint's marker
 // real name unknown: CTheScripts::ScriptSequenceTaskArray, one for each of
 // CTaskSequences::MAX_NUM_SEQUENCE_TASKS
 #define NUM_SCRIPT_SEQUENCE_TASKS 64
@@ -884,6 +888,11 @@ public:
   static void PrintListSizes();
   static void RemoveScriptTextureDictionary();
   static void DrawScriptSpritesAndRectangles(Bool8 bBeforeFade);
+  // The entry this frame's next script text line or rectangle is set up in,
+  // or nullptr once the frame's list is full (#6141): the text, rectangle and
+  // sprite commands drop what doesn't fit
+  static intro_text_line *GetIntroTextLineThisFrame();
+  static intro_script_rectangle *GetIntroRectangleThisFrame();
   static void Init();
   static void Shutdown() { RemoveScriptTextureDictionary(); }
   static void WipeLocalVariableMemoryForMissionScript();

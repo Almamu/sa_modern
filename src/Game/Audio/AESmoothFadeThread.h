@@ -2,7 +2,7 @@
 #pragma once
 
 #include "../Core/dma.h"
-#include <windows.h>
+#include "../skeleton/platform.h" // PsThread
 
 // Android's OALSource. Here the calls go through IDirectSoundBuffer's vtable
 // slots (GetStatus, GetVolume, SetVolume, Stop, AddRef, Release), with its
@@ -37,11 +37,10 @@ using FadeRequest = struct {
   uint32 timeRequested;
 };
 
+// PC's Win32 thread is the platform layer's PsThread (#6143); its CreateThread
+// id after it (was unk_4), which nothing read, is gone with it
 class CAESmoothFadeThread {
-  HANDLE m_Thread;
-  // real name unknown: named from its use in CAESmoothFadeThread::Start, the
-  // thread's id from CreateThread; not in Android (was unk_4)
-  DWORD m_ThreadID;
+  PsThread *m_Thread;
   FadeRequest m_fadeRequests[MAX_SMOOTH_FADE_REQUESTS];
   bool m_bInitialised;
   bool m_bActive;
@@ -72,7 +71,7 @@ public:
 
 private:
   void InitialiseRequestSlots();
-  static DWORD WINAPI SmoothFadeProc(LPVOID param);
+  static uint32 SmoothFadeProc(void *param);
   void Service();
 };
 

@@ -47,6 +47,7 @@
 #include "../Renderer/sprite2d.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psGetEnvironment
 #include "../skeleton/skeleton.h"
 #include "Frontend.h"
 #include "Menus.h"
@@ -877,7 +878,7 @@ static char *PS2HelperString(const char *pKey, bool bPad = false) {
   CMessages::InsertPlayerControlKeysInString(buffer);
   // $GTASA_PS2_MENU_TRACE: each prompt as it's made, when it changes, with its
   // mode and the bytes past ASCII
-  static const bool trace = getenv("GTASA_PS2_MENU_TRACE") != nullptr;
+  static const bool trace = psGetEnvironment("GTASA_PS2_MENU_TRACE") != nullptr;
   if (trace) {
     static char last[16][512];
     const Int32 slot = (Int32)(((uintptr_t)pKey >> 3) % 16);
