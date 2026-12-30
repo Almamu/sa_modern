@@ -2,19 +2,17 @@
 #pragma once
 
 #include "../Core/dma.h"
-#include <windows.h>
+#include "../skeleton/platform.h" // PsThread, PsMutex
 
 class CAETrackLoader;
 class CAEStreamingChannel;
 
-// Android's members, with Win32's thread and critical section for its OS
-// wrapper's thread, mutexes and semaphore
+// Android's members, with PC's Win32 thread and critical section (the
+// platform layer's PsThread and PsMutex, #6143) for its OS wrapper's thread,
+// mutexes and semaphore. PC's CreateThread id at 0x4 (was field_4), which
+// nothing read, is gone with them
 class CAEStreamThread {
-  HANDLE m_thread; // 0x0
-  // real name unknown: named from its use in CAEStreamThread::Initialise,
-  // CreateThread's thread ID; Android's thread is its OS wrapper's (was
-  // field_4)
-  DWORD m_threadID;                         // 0x4
+  PsThread *m_thread;                       // 0x0
   CAEStreamingChannel *m_pStreamingChannel; // 0x8
   CAETrackLoader *m_pTrackLoader;           // 0xc
   bool m_bInitialised;                      // 0x10
@@ -32,7 +30,7 @@ class CAEStreamThread {
   int m_trackLengthMs;                      // 0x2c
   int m_activeTrackID;                      // 0x30
   int m_playingTrackID;                     // 0x34
-  CRITICAL_SECTION m_mutex;                 // 0x38
+  PsMutex *m_mutex;                         // 0x38
 public:
   CAEStreamThread();
   ~CAEStreamThread();
@@ -54,5 +52,5 @@ public:
 
 private:
   void Service();
-  static DWORD WINAPI MainLoop(void *pData);
+  static uint32 MainLoop(void *pData);
 };
