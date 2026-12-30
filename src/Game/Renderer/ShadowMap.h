@@ -3,9 +3,9 @@
 #include "../Maths/Vector.h"
 
 // Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h). One
-// 4096x4096 map of the sun's light (the moon's at night, a near-vertical one
-// indoors, cut over the player so the ceiling doesn't cast), about 128 m
-// around the camera and shifted towards where it looks, a box of a fixed size
+// 5120x5120 map of the sun's light (the moon's at night, a near-vertical one
+// indoors), about 160 m around the camera (3.1 cm a texel; 128 m over 4096
+// before smap7) and shifted towards where it looks, a box of a fixed size
 // snapped to the map's texels so it doesn't shimmer as the camera moves.
 // Everything drawn of the world casts into it but its LODs: peds (with their
 // weapons), vehicles (with who's in them), objects, buildings and dummies, the
@@ -14,10 +14,16 @@
 // model are drawn as instances. Everything 3D drawn in the scene and its
 // mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
 // Im3D (water, sky, clouds, coronas, particles, decals, light pools, HUD).
-// Very High adds a near cascade: a second 4096x4096 map beside the first in
-// one raster, over a 32 m box ahead of the camera (four times finer), drawn
-// with the same casters, and the receivers soften the edges with the
+// Very High adds a near cascade: a 4096x4096 map beside the first in one
+// raster (the atlas), over a 32 m box ahead of the camera (0.78 cm a texel),
+// drawn with the same casters, and the receivers soften the edges with the
 // casters' height over them (#6025's review).
+// Beyond the box, at High and Very High outdoors (smap7), two far rings of
+// 2048x2048 out towards the draw distance: 512 m across, and as far as the
+// Draw Distance setting and the far clip reach (1 km ahead at 4.0), drawn
+// every second and fourth frame with only the buildings and their LODs, each
+// taking over from the one before over its last 15% (ShadowMap.cpp's
+// RING_...). Indoors only the player casts, and there are no rings.
 // Real names unknown: new
 class CEntity;
 

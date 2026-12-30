@@ -121,8 +121,10 @@ const float RING_MIN_RADIUS[NUM_RINGS] = {8.0f, 16.0f}; // the casters' bounds
 const float RING_REACH = 250.0f;    // metres ahead per unit of Draw Distance
 const float RING1_MIN_HALF = 384.0f; // ring 1's least, or none
 const float RING_DEPTH = 2000.0f;   // each side of a ring's centre
-// a ring's depth bias and slope bias, in its texels
-const float RING_DEPTH_BIAS = 1.0f;
+// a ring's depth bias and slope bias, in its texels: a LOD's ground and the
+// detailed ground it stands for are a little apart, and at a low sun one
+// shadowed the other in streaks without the larger bias (Red County's hills)
+const float RING_DEPTH_BIAS = 3.0f;
 const float RING_SLOPE_BIAS = 1.5f;
 // a ring drawn again before its turn: when the light has turned more than
 // about 0.3 degrees, or the camera moved more than so much of its half width
@@ -151,6 +153,7 @@ float aLight[4];
 float aCascade[4];
 float fBoxDepth;     // the box being drawn's depth each side of its centre
 float fMinRadius;    // and its casters' least bound (0: all, the box's)
+bool bRingLodsOnly;  // and whether they're the big buildings' alone (ring 1)
 // the far rings (smap7)
 struct ShadowRing {
   RwCamera *pCamera;
@@ -523,6 +526,34 @@ void RenderCasters(const CVector &toLight) {
   const float reach = side + 35.4f;
 
   CWorld::AdvanceCurrentScanCode();
+  // a far ring's (smap7): the big buildings (the LODs, and the buildings
+  // drawn so far they're kept with them) are in the LOD sectors' lists (200 m
+  // a side), not the sectors'; ring 1 has those alone, ring 0 the sectors'
+  // buildings too
+  if (fMinRadius > 0.0f) {
+    const int32 lodLeft = MAX((int32)WORLD_TO_LOD_SECTOR(minX), 0);
+    const int32 lodTop = MAX((int32)WORLD_TO_LOD_SECTOR(minY), 0);
+    const int32 lodRight =
+        MIN((int32)WORLD_TO_LOD_SECTOR(maxX), NUM_LOD_SECTORS_X - 1);
+    const int32 lodBottom =
+        MIN((int32)WORLD_TO_LOD_SECTOR(maxY), NUM_LOD_SECTORS_Y - 1);
+    const float lodReach = side + 141.5f; // half a LOD sector's diagonal
+    for (int32 y = lodTop; y <= lodBottom; y++) {
+      for (int32 x = lodLeft; x <= lodRight; x++) {
+        const float cx = (x - 15 + 0.5f) * 200.0f - fromX;
+        const float cy = (y - 15 + 0.5f) * 200.0f - fromY;
+        float along = cx * dirX + cy * dirY;
+        along = along < 0.0f ? 0.0f : (along > length ? length : along);
+        const float ox = cx - dirX * along, oy = cy - dirY * along;
+        if (ox * ox + oy * oy <= lodReach * lodReach)
+          RenderCasterList(CWorld::GetLodPtrList(x, y).GetHeadPtr());
+      }
+    }
+    if (bRingLodsOnly) {
+      RenderStaticCasters();
+      return;
+    }
+  }
   for (int32 y = top; y <= bottom; y++) {
     for (int32 x = left; x <= right; x++) {
       const float cx = (x - 60 + 0.5f) * 50.0f - fromX;
@@ -535,7 +566,7 @@ void RenderCasters(const CVector &toLight) {
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
       CSector &sector = CWorld::GetSector(x, y);
       if (fMinRadius > 0.0f) {
-        // a far ring's: the buildings alone
+        // ring 0's: the buildings alone
         RenderCasterList(sector.GetOverlapBuildingPtrList().GetHeadPtr());
         continue;
       }
@@ -574,16 +605,17 @@ void RenderInteriorCasters() {
 
 // a box's caster pass: its camera on the atlas, its square of it (from the
 // atlas's bottom left) cleared and the casters drawn, with its matrix kept;
-// a far ring's with only its large casters (minRadius)
+// a far ring's (ring, else -1) with only its large casters
 bool RenderMap(RwCamera *camera, const CVector &centre, float half,
-               float depth, int32 x, int32 y, int32 size, float minRadius,
+               float depth, int32 x, int32 y, int32 size, int32 ring,
                float *matrix, const CVector &toLight) {
   if (!RwCameraBeginUpdate(camera))
     return false;
   vecBoxCentre = centre;
   fBoxHalf = half;
   fBoxDepth = depth;
-  fMinRadius = minRadius;
+  fMinRadius = ring >= 0 ? RING_MIN_RADIUS[ring] : 0.0f;
+  bRingLodsOnly = ring == NUM_RINGS - 1;
   PortShadowMapBeginCasters(matrix, x, y, size);
   if (CGame::currArea != 0)
     RenderInteriorCasters();
@@ -686,7 +718,7 @@ bool RenderRings(const CVector &toLight) {
                                           RING_SIZE, RING_DEPTH, nullptr);
     ring.bValid = false;
     if (!RenderMap(ring.pCamera, centre, half, RING_DEPTH, RING_X,
-                   k * RING_SIZE, RING_SIZE, RING_MIN_RADIUS[k], ring.aMatrix,
+                   k * RING_SIZE, RING_SIZE, k, ring.aMatrix,
                    toLight))
       return false;
     ring.bValid = true;
@@ -761,10 +793,10 @@ void CShadowMap::Update() {
 
   // each square cleared as it's drawn (a ring not due keeps what it holds)
   bool drawn = RenderMap(pCamera, vecCentre, MAP_HALF, MAP_DEPTH, 0, 0,
-                         MAP_SIZE, 0.0f, aMatrix, toLight);
+                         MAP_SIZE, -1, aMatrix, toLight);
   if (drawn && cascades)
     drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_DEPTH, NEAR_X,
-                      0, NEAR_SIZE, 0.0f, aNearMatrix, toLight);
+                      0, NEAR_SIZE, -1, aNearMatrix, toLight);
   if (drawn)
     drawn = RenderRings(toLight);
 
