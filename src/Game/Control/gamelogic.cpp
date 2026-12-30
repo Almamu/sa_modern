@@ -78,27 +78,9 @@
 #include "../Vehicles/Vehicle.h"
 #include "../Weapons/WeaponInfo.h"
 
-// The DirectX headers (the Windows SDK's, D3DX's from its NuGet package). The
-// original's file has d3d9.h's 17 IIDs and ddraw.h's 16 GUIDs, as <initguid.h>
-// makes them (selectany), ahead of its MAX_HORIZ_MOUSE_ACCEL (859814):
-// 859604-859814, ddraw.h's IID_IDirectDrawGammaControl first and d3d9.h's
-// IID_IDirect3D9 last, cl's reverse definition order, so d3d9.h comes in first.
-// Nothing reads them. After the game's headers, as the precompiled header
-// writes the file's data last defined first, and these come out ahead of its
-// header constants that way; entryexits.cpp's, the file before, can't have them
-// after its strings, as cl writes a file's data ahead of its functions'
-// COMDATs. <windows.h> comes in ahead of <initguid.h>, or its own headers'
-// GUIDs (IID_IPrintDialogServices, GUID_DEVINTERFACE_*), which the exe doesn't
-// have, would be made too
-#ifndef PLATFORM_LINUX // the Linux port defines no DirectX GUIDs
-                       // (docs/linux-port.md)
-#include <windows.h>
-
-#include <initguid.h>
-
-#include <d3d9.h>
-#include <ddraw.h>
-#endif
+// The original's file defined d3d9.h's 17 IIDs and ddraw.h's 16 GUIDs here
+// (859604-859814), which nothing here reads: they're win/guids.cpp's now
+// (#6143)
 
 // Maths.h's DEGTORAD and RADTODEG, which Android's file defines itself:
 // libGTASA puts both of RADTODEG's operations at one column

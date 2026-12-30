@@ -3,6 +3,7 @@
 #include "../FrontEnd/Frontend.h"
 #include "../FrontEnd/Menus.h"
 #include "../Renderer/PadGlyphs.h"
+#include "../win/osw.h" // ReadRegistryNumber, WriteRegistryString
 #include "Camera.h"
 #include "Pad.h"
 #include "Timer.h"
@@ -12,12 +13,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <string>
-
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
 
 CPlayerPadSettings CPlayerPads::PlayerTwo = {
     false, false, false, false, false, false, true, STICK_SENSITIVITY_DEFAULT};

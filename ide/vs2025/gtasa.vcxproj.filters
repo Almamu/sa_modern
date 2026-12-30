@@ -798,9 +798,6 @@
     <ClCompile Include="..\..\src\Game\Interiors\InteriorShop.cpp">
       <Filter>src\Game\Interiors</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\Game\IOP\cdstream\eecdstream_osw.cpp">
-      <Filter>src\Game\IOP\cdstream</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\src\Game\jpeg\jpeg.cpp">
       <Filter>src\Game\jpeg</Filter>
     </ClCompile>
@@ -850,9 +847,6 @@
       <Filter>src\Game\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Network\network.cpp">
-      <Filter>src\Game\Network</Filter>
-    </ClCompile>
-    <ClCompile Include="..\..\src\Game\Network\NetworkPC.cpp">
       <Filter>src\Game\Network</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\Objects\BreakObject.cpp">
@@ -1351,6 +1345,15 @@
       <Filter>src\Game\win</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\crashreport.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\eecdstream_osw.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\guids.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\NetworkPC.cpp">
       <Filter>src\Game\win</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\osw.cpp">

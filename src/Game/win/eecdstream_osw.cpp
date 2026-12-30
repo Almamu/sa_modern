@@ -2,11 +2,11 @@
 // Win32 directly: a reader thread and semaphores, and overlapped file reads
 // that CdStreamInit turns off when a test read fails. MemoryMgr.h before
 // windows.h, whose MoveMemory macro would rename CMemoryMgr::MoveMemory
-#include "../../Core/PS2Disc.h" // #5949
-#include "../../Core/dma.h"
-#include "../../RwStuff/MemoryMgr.h"
-#include "../../skeleton/platform.h" // psFatalErrorMessage (#5711)
-#include "CdStream.h"
+#include "../Core/PS2Disc.h" // #5949
+#include "../Core/dma.h"
+#include "../IOP/cdstream/CdStream.h"
+#include "../RwStuff/MemoryMgr.h"
+#include "../skeleton/platform.h" // psFatalErrorMessage (#5711)
 #include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 #include <stdio.h>
 #include <string.h>

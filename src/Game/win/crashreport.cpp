@@ -621,7 +621,8 @@ LRESULT CALLBACK NoticeButtons(int code, WPARAM wParam, LPARAM lParam) {
 // osw.cpp's: the game's registry key (HKCU\SOFTWARE\Rockstar North Ltd\GTA:San
 // Andreas)
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type, DWORD size);
-LONG WriteRegistryString(const char *name, const char *value);
+int WriteRegistryString(const char *name,
+                        const char *value); // osw.h's: an int32
 
 int CrashReportsNewerThan(const char *folder, const char *shown, char *newest,
                           unsigned size) {

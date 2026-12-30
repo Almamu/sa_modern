@@ -5,6 +5,10 @@
 #include "../Maths/Vector.h"
 #include "../skeleton/platform.h" // PsLocalTime, the saves' timestamp
 #include <windows.h>
+// windows.h's macros, which would rename CMemoryMgr::MoveMemory and
+// CMenuSystem::InsertMenu in the units that read this header (#6143)
+#undef MoveMemory
+#undef InsertMenu
 
 // PC's slot strings are a byte a character, not GxtChar: ms_SlotSaveDate's rows
 // are 70 bytes apart (imul 46h), and the 560 bytes of it and 2080 of

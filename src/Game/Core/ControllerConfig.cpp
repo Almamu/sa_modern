@@ -4,6 +4,7 @@
 #include "../Text/Utf8.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
+#include "../skeleton/platform.h" // psPadGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -185,11 +186,10 @@ void CControllerConfigManager::ReinitControls() {
       MousePointerStateHelper.GetMouseSetUp(), true);
 
   if (AllValidWinJoys.JoyStickNum[0].bJoyAttachedToPort) {
-    DIDEVCAPS devCaps;
-    devCaps.dwSize = sizeof(DIDEVCAPS);
-    static_cast<IDirectInputDevice8 *>(PSGLOBAL(pJoy1Device))
-        ->GetCapabilities(&devCaps);
-    ControlsManager.InitDefaultControlConfigJoyPad(devCaps.dwButtons);
+    RwUInt32 buttons;
+    RwBool gamepad;
+    psPadGetCaps(&buttons, &gamepad);
+    ControlsManager.InitDefaultControlConfigJoyPad(buttons);
   } else {
     // the pad's defaults with no pad plugged in too (#5954): PC set none, so a
     // pad plugged in later had no controls
@@ -1002,7 +1002,7 @@ void CControllerConfigManager::AffectControllerStateOn_ButtonDown(
 // input, so the PlayStation 2's two-player games couldn't be played (their
 // pickup waits for a press on it, and player 2 couldn't move)
 void CControllerConfigManager::AffectPadTwoFromJoyButtons(
-    const DIJOYSTATE2 &JoyState, CControllerState &ControllerToUpdate) {
+    const CJoyState &JoyState, CControllerState &ControllerToUpdate) {
   bool PlayerDriving = false;
   CPlayerPed *pPlayerPed = FindPlayerPed(1);
   if (pPlayerPed && FindPlayerVehicle(1) &&

@@ -392,7 +392,6 @@
     <ClCompile Include="..\..\src\Game\Interiors\InteriorManager.cpp" />
     <ClCompile Include="..\..\src\Game\Interiors\InteriorOffice.cpp" />
     <ClCompile Include="..\..\src\Game\Interiors\InteriorShop.cpp" />
-    <ClCompile Include="..\..\src\Game\IOP\cdstream\eecdstream_osw.cpp" />
     <ClCompile Include="..\..\src\Game\jpeg\jpeg.cpp" />
     <ClCompile Include="..\..\src\Game\Maths\EulerAng.cpp" />
     <ClCompile Include="..\..\src\Game\Maths\Maths.cpp" />
@@ -410,7 +409,6 @@
     <ClCompile Include="..\..\src\Game\ModelInfo\WeaponModelInfo.cpp" />
     <ClCompile Include="..\..\src\Game\Network\NetMessages.cpp" />
     <ClCompile Include="..\..\src\Game\Network\network.cpp" />
-    <ClCompile Include="..\..\src\Game\Network\NetworkPC.cpp" />
     <ClCompile Include="..\..\src\Game\Objects\BreakObject.cpp" />
     <ClCompile Include="..\..\src\Game\Objects\CutsceneObject.cpp" />
     <ClCompile Include="..\..\src\Game\Objects\DummyObject.cpp" />
@@ -605,6 +603,12 @@
     <ClCompile Include="..\..\src\Game\win\event.cpp">
     </ClCompile>
     <ClCompile Include="..\..\src\Game\win\crashreport.cpp" />
+    <ClCompile Include="..\..\src\Game\win\eecdstream_osw.cpp" />
+    <!-- the SDK's GUIDs, defined once under INITGUID (#6143): no forced header, so nothing reads the SDK's headers first -->
+    <ClCompile Include="..\..\src\Game\win\guids.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\NetworkPC.cpp" />
     <ClCompile Include="..\..\src\Game\win\osw.cpp" />
     <ClCompile Include="..\..\src\Game\win\PadDevices.cpp" />
     <ClCompile Include="..\..\src\Game\win\protCheck.cpp" />
