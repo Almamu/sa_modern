@@ -14,6 +14,7 @@
 #include "../Maths/Maths.h"
 #include "../Maths/Vector2D.h"
 #include "../Renderer/Sprite.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/Vehicle.h"
 #include "../skeleton/skeleton.h"
 #include "Weapon.h"
@@ -170,11 +171,11 @@ void CWeaponEffects::Render() {
             ScaleY *= Mult;
           }
           float SizeMult = 1.8f;
-          RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
-          RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
-          RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
-          RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-          RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+          RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, false);
+          RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, false);
+          RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, true);
+          RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+          RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
           RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                            RwTextureGetRaster(gpCrossHairTexFlight[0]));
           Int32 i;
@@ -231,12 +232,12 @@ void CWeaponEffects::Render() {
               gCrossHair[C].m_red, gCrossHair[C].m_green, gCrossHair[C].m_blue,
               gCrossHair[C].m_alpha, 0.01f, rotate, 255);
         }
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, true);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, true);
       } else {
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
-        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, false);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, false);
+        RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, true);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
         CSprite::CalcScreenCoors(gCrossHair[C].m_vecTargetPos, &ScreenCoords,
                                  &ScaleX, &ScaleY, false, false);
@@ -321,8 +322,8 @@ void CWeaponEffects::Render() {
           // crosshair was small
           fInnerRadius *= HUD_MULT_Y;
           fOuterRadius *= HUD_MULT_Y;
-          RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-          RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+          RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+          RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
           for (Int32 i = 0; i < 3; i++) {
             triPts[0].x =
                 -(fInnerRadius + increment[C]) *
@@ -360,10 +361,9 @@ void CWeaponEffects::Render() {
             triPts[1].y = (triPts[1].y - centre.y) * 0.75f + centre.y;
             triPts[2].x = (triPts[2].x - centre.x) * 0.75f + centre.x;
             triPts[2].y = (triPts[2].y - centre.y) * 0.75f + centre.y;
-            RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-            RwRenderStateSet(rwRENDERSTATEDESTBLEND,
-                             (void *)rwBLENDINVSRCALPHA);
-            RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+            RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+            RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+            RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
             CSprite::RenderOneXLUSprite_Triangle(
                 triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y, triPts[2].x,
                 triPts[2].y, ScreenCoords.z, gCrossHair[C].m_red,
@@ -405,19 +405,19 @@ void CWeaponEffects::Render() {
             }
           }
         }
-        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)false);
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+        RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, false);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, true);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, true);
       }
     }
   }
   if (TheCamera.Cams[TheCamera.ActiveCam].Mode ==
       CCam::MODE_TWOPLAYER_IN_CAR_AND_SHOOTING) {
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)false);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)false);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)true);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, false);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, false);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, true);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                      RwTextureGetRaster(gpCrossHairTex));
     // PC draws the passenger's crosshair whatever the ammo, at half Android's
@@ -468,8 +468,8 @@ void CWeaponEffects::Render() {
             (CTimer::GetTimeInMilliseconds() % 1024) * (TWOPI / 1024.0f), 255);
       }
     }
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)true);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)true);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, true);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, true);
   }
   for (Int32 C = 0; C < NUM_CROSSHAIRS; C++)
     CWorld::Players[C].CrossHair.Render(C);
