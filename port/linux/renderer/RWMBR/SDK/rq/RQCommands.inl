@@ -83,3 +83,5 @@ RQCOMMAND(rqScreenshot, 0) // #5829: F12's
 // perf1 (#6005): instancing (RenderQueue.h)
 RQCOMMAND(rqInstanceData, -1)
 RQCOMMAND(rqDrawIndexedInstanced, 8 + sizeof(void *))
+// #6075: the performance overlay's GPU mark (RenderQueue.h)
+RQCOMMAND(rqGpuMark, 4)

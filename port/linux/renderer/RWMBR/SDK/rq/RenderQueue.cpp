@@ -40,6 +40,8 @@ int RQMaxBones;
 static bool rateTrace;
 static unsigned int rateFlushes, rateFinishes, rateSleeps, rateSpaceWaits;
 static unsigned long long rateMainWait, rateIdle;
+// the backends' swaps add to it (a total since the start: TraceRate takes its
+// difference)
 unsigned long long rqRateSwap;
 // PC: platform/platform.h's, for the rate trace's long frames: totals the main
 // thread waited
@@ -71,24 +73,67 @@ unsigned long long RQ_Nanoseconds() {
 }
 
 static void TraceRate() {
-  static unsigned long long start;
+  static unsigned long long start, swapBefore;
   unsigned long long now = RQ_Nanoseconds();
   if (!start)
     start = now;
   if (now - start < 1000000000ull)
     return;
   double real = (now - start) / 1e9, ms = 1e6 * real;
-  unsigned long long busy = (now - start) - rateIdle - rqRateSwap;
+  unsigned long long swap = rqRateSwap - swapBefore;
+  unsigned long long busy = (now - start) - rateIdle - swap;
   PortLogInfo(
       "rq: %.0f flushes %.0f finishes %.0f waits for room a second; main "
       "thread waited %.0f ms; queue's "
       "thread drew %.0f ms, swapped %.0f ms, idle %.0f ms (%.0f sleeps)\n",
       rateFlushes / real, rateFinishes / real, rateSpaceWaits / real,
-      rateMainWait / ms, busy / ms, rqRateSwap / ms, rateIdle / ms,
+      rateMainWait / ms, busy / ms, swap / ms, rateIdle / ms,
       rateSleeps / real);
   start = now;
   rateFlushes = rateFinishes = rateSleeps = rateSpaceWaits = 0;
-  rateMainWait = rateIdle = rqRateSwap = 0;
+  rateMainWait = rateIdle = 0;
+  swapBefore = rqRateSwap;
+}
+
+void RQStats::GpuFrame(unsigned long long frameNs) {
+  __atomic_store_n(&gpuFrameNs, frameNs, __ATOMIC_RELAXED);
+  __atomic_add_fetch(&gpuFrames, 1u, __ATOMIC_RELEASE);
+}
+
+void RQStats::GpuShadow(unsigned long long shadowNs) {
+  __atomic_store_n(&gpuShadowNs, shadowNs, __ATOMIC_RELAXED);
+  __atomic_add_fetch(&gpuShadowFrames, 1u, __ATOMIC_RELEASE);
+}
+
+void RQStats::PipelineLookup(bool found) {
+  __atomic_add_fetch(&pipelineLookups, 1ull, __ATOMIC_RELAXED);
+  if (!found)
+    __atomic_add_fetch(&pipelineMisses, 1ull, __ATOMIC_RELAXED);
+}
+
+// a triangle count of a draw of count indices or vertices in that mode
+static unsigned long long Triangles(RQDrawMode mode, unsigned int count) {
+  switch (mode) {
+  case RDM_Tris:
+    return count / 3;
+  case RDM_TriStrip:
+  case RDM_TriFan:
+    return count > 2 ? count - 2 : 0;
+  case RDM_Quads:
+    return count / 4 * 2;
+  default:
+    return 0;
+  }
+}
+
+void RQStats::Draw(RQDrawMode mode, unsigned int count, bool instanced) {
+  unsigned copies = instanced ? nextInstances : 1;
+  draws++;
+  triangles += Triangles(mode, count) * copies;
+  if (instanced) {
+    instancedDraws++;
+    instances += copies;
+  }
 }
 
 RenderQueue::RenderQueue() : multiThread(true) {
@@ -264,25 +309,30 @@ void RenderQueue::ReserveSlow(unsigned int size) {
       PortRenderQueueWake();
       continue;
     }
-    unsigned long long start = rateTrace ? RQ_Nanoseconds() : 0;
+    const bool timed = rateTrace || stats.Wanted();
+    unsigned long long start = timed ? RQ_Nanoseconds() : 0;
     spaceAt = at;
     spaceSize = size;
     __atomic_store_n(&spaceWanted, true, __ATOMIC_SEQ_CST);
     PortRenderQueueWake();
     OS_SemaphoreWait(GraphicsSpaceSemaphore);
-    if (rateTrace) {
+    if (timed) {
       unsigned long long waited = RQ_Nanoseconds() - start;
-      rateSpaceWaits++;
-      rateMainWait += waited;
-      portRateQueueFlushes++;
-      portRateQueueWait += waited;
+      stats.mainWaitNs += waited;
+      if (rateTrace) {
+        rateSpaceWaits++;
+        rateMainWait += waited;
+        portRateQueueFlushes++;
+        portRateQueueWait += waited;
+      }
     }
   }
 }
 
 void RenderQueue::Flush() {
   if (multiThread) {
-    unsigned long long start = rateTrace ? RQ_Nanoseconds() : 0;
+    const bool timed = rateTrace || stats.Wanted();
+    unsigned long long start = timed ? RQ_Nanoseconds() : 0;
     // PC: seen by the queue's thread before it sleeps, or it's woken (#4654)
     __atomic_store_n(&flushQueue, true, __ATOMIC_SEQ_CST);
     PortRenderQueueWake();
@@ -290,12 +340,15 @@ void RenderQueue::Flush() {
     // PC (perf1): the queue's thread started the queue over (Reset), so
     // Reserve's copy of releasePointer, from before, is behind the ring's start
     knownRelease = __atomic_load_n(&releasePointer, __ATOMIC_ACQUIRE);
-    if (rateTrace) {
+    if (timed) {
       unsigned long long waited = RQ_Nanoseconds() - start;
-      rateFlushes++;
-      rateMainWait += waited;
-      portRateQueueFlushes++;
-      portRateQueueWait += waited;
+      stats.mainWaitNs += waited;
+      if (rateTrace) {
+        rateFlushes++;
+        rateMainWait += waited;
+        portRateQueueFlushes++;
+        portRateQueueWait += waited;
+      }
     }
   } else {
     Reset();
@@ -305,17 +358,21 @@ void RenderQueue::Flush() {
 
 void RenderQueue::Finish() {
   if (multiThread) {
-    unsigned long long start = rateTrace ? RQ_Nanoseconds() : 0;
+    const bool timed = rateTrace || stats.Wanted();
+    unsigned long long start = timed ? RQ_Nanoseconds() : 0;
     // PC: seen by the queue's thread before it sleeps, or it's woken (#4654)
     __atomic_store_n(&finishQueue, true, __ATOMIC_SEQ_CST);
     PortRenderQueueWake();
     OS_SemaphoreWait(GraphicsFinishSemaphore);
-    if (rateTrace) {
+    if (timed) {
       unsigned long long waited = RQ_Nanoseconds() - start;
-      rateFinishes++;
-      rateMainWait += waited;
-      portRateQueueFinishes++;
-      portRateQueueWait += waited;
+      stats.mainWaitNs += waited;
+      if (rateTrace) {
+        rateFinishes++;
+        rateMainWait += waited;
+        portRateQueueFinishes++;
+        portRateQueueWait += waited;
+      }
     }
   }
 }
@@ -383,12 +440,17 @@ unsigned int GraphicsThread(void *data) {
         RQ_Pause();
       if (GraphicsThreadHasWork())
         continue;
-      unsigned long long start = rateTrace ? RQ_Nanoseconds() : 0;
+      const bool timed = rateTrace || renderQueue->stats.Wanted();
+      unsigned long long start = timed ? RQ_Nanoseconds() : 0;
       // PC: sleeps until there is work (Android's: OS_ThreadSleep(30))
       PortRenderQueueSleep(GraphicsThreadHasWork);
-      if (rateTrace) {
-        rateSleeps++;
-        rateIdle += RQ_Nanoseconds() - start;
+      if (timed) {
+        unsigned long long slept = RQ_Nanoseconds() - start;
+        __atomic_add_fetch(&renderQueue->stats.idleNs, slept, __ATOMIC_RELAXED);
+        if (rateTrace) {
+          rateSleeps++;
+          rateIdle += slept;
+        }
       }
     }
     if (rateTrace)

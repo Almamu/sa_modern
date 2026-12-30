@@ -710,6 +710,9 @@ sMenuScreen aScreensPC[NUM_MENU_SCREENS] = {
           0, 0, MENU_ALIGN_LEFT},
          {MENUOPT_ONOFF_GALLERY, "FED_GLS", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0,
           MENU_ALIGN_LEFT},
+         // Performance Overlay (#6075; the user's choice of page, 2026-12-29)
+         {MENUOPT_PERF_OVERLAY, "FED_POV", TI_OPTION, SCR_DISPLAY_OTHER, 0, 0,
+          MENU_ALIGN_LEFT},
          {MENUOPT_JUMP, "FET_DEF", TI_ENTER, SCR_DEFAULT_OTHER, 320, 330,
           MENU_ALIGN_CENTRE},
          {MENUOPT_BACK, "FEDS_TB", TI_ENTER, SCR_DISPLAY, 0, 0,

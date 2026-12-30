@@ -32,10 +32,20 @@ public:
   void Remove(CLink<T> *pLink);
   CLink<T> *GetFirst() { return &m_firstLink; }
   CLink<T> *GetLast() { return &m_lastLink; }
-  // libGTASA's GetNumFree and GetNumUsed declarations are left out: no file
-  // defines them and PC has no copy of either (they pay for the bodies after
-  // the classes, #3750)
+  // libGTASA's GetNumFree and GetNumUsed (no file defined them and PC had no
+  // copy of either): the links in use and free, counted, for the performance
+  // overlay (#6075)
+  int32 GetNumUsed() const { return Count(&m_firstLink, &m_lastLink); }
+  int32 GetNumFree() const { return Count(&m_firstFreeLink, &m_lastFreeLink); }
+
 private:
+  static int32 Count(const CLink<T> *pFirst, const CLink<T> *pLast) {
+    int32 count = 0;
+    for (const CLink<T> *pLink = pFirst->m_pNext; pLink && pLink != pLast;
+         pLink = pLink->m_pNext)
+      count++;
+    return count;
+  }
   CLink<T> m_firstLink;
   CLink<T> m_lastLink;
   CLink<T> m_firstFreeLink;

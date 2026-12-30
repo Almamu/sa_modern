@@ -20,6 +20,7 @@
 #include "Game.h"
 #include "GtasamfUi.h"
 #include "Pad.h"
+#include "PerfOverlay.h" // the performance overlay (#6075)
 #include "Renderer.h"
 #include "TimeCycle.h"
 #include "Timer.h"
@@ -248,6 +249,9 @@ void DoRWStuffEndOfFrame() {
   FlushObrsPrintfs();
 
   RwCameraEndUpdate(Scene.camera);
+
+  // not PC's (#6075): the main thread's work for the frame ends at the swap
+  CPerfOverlay::EndMainWork();
 
   RsCameraShowRaster(Scene.camera);
 }
@@ -1072,6 +1076,9 @@ void Idle(void *param) {
   // the frames at the menu's frame limit on a real clock, or at once when it's
   // uncapped
 
+  // not PC's (#6075): the performance overlay's frame starts
+  CPerfOverlay::BeginFrame();
+
   CTimer::Update();
 
   CSprite2d::InitPerFrame();
@@ -1080,6 +1087,7 @@ void Idle(void *param) {
   CPointLights::InitForFrame();
 
   CGame::Process();
+  CPerfOverlay::Process(); // #6075: its key, after the pads' update
 
   AudioEngine.Service();
 
@@ -1107,7 +1115,9 @@ void Idle(void *param) {
 
     g_realTimeShadowMan.Update();
     // #6025: Shadow Quality High's map, after the real-time shadows' cameras
+    CPerfOverlay::BeginShadowMap(); // #6075: its time on the main thread
     CShadowMap::Update();
+    CPerfOverlay::EndShadowMap();
 
     CMirrors::BeforeMainRender();
 
@@ -1204,6 +1214,9 @@ void Idle(void *param) {
 
   Render2dStuffAfterFade();
   CCredits::Render();
+
+  // not PC's (#6075): the performance overlay, over everything during play
+  CPerfOverlay::Draw();
 
   DoRWStuffEndOfFrame();
 }

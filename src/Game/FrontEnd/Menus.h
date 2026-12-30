@@ -273,6 +273,9 @@ enum {
   // 4 GB (sa.ini's StreamingMemory, CStreaming::GetMemoryChoice; #6066), not
   // PC's
   MENUOPT_STREAMING_MEMORY,
+  // Display > Other's Performance Overlay row, Off, Simple or Detailed
+  // (sa.ini's PerfOverlay, CPerfOverlay; #6075), not PC's
+  MENUOPT_PERF_OVERLAY,
 };
 
 // what a menu entry shows (sMenuEntry's m_nTextType): Android's up to the

@@ -46,6 +46,9 @@ class FxManager_c {
 public:
   FxMemoryPool_c m_fxMemPool;
   bool8 m_foundHeatHazeInfo;
+  // #6075: the emitters' particles free (the list they're taken from), for the
+  // performance overlay; FX_NUM_EMITTER_PARTICLES in all
+  int32 GetNumFreeParticles() { return m_emitterParticleList.GetNumItems(); }
   FxManager_c();
   ~FxManager_c();
   bool8 Init();

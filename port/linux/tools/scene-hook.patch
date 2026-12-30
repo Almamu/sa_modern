@@ -25,7 +25,7 @@ index 5fd3fed5a..d1a228d3f 100644
    return 1;
  }
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-index 5f60e1250..67f54e665 100644
+index 3b1782653..b2c6dd207 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
 @@ -1,6 +1,9 @@
@@ -37,12 +37,12 @@ index 5f60e1250..67f54e665 100644
 +
  void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
                     void *indexOffset) {
-   withShader->Select();
+   // PC (#6075): the performance overlay's count
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-index fc8bde1df..9063510b3 100644
+index 163efefa4..df08e8fe0 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 +++ b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
-@@ -184,6 +184,8 @@ struct RenderQueue {
+@@ -188,6 +188,8 @@ struct RenderQueue {
      Reserve(RQ_FREE_AFTER_APPLY);
    }
    void QueueCommand(RQCommand cmd) {
@@ -52,7 +52,7 @@ index fc8bde1df..9063510b3 100644
      *(RQCommand *)mainWorkPointer = cmd;
      mainWorkPointer += sizeof(RQCommand);
 diff --git a/port/linux/renderer/glue/rwmbr_gl.cpp b/port/linux/renderer/glue/rwmbr_gl.cpp
-index 9506259dd..58fe8f91e 100644
+index 54db52a10..c585252f2 100644
 --- a/port/linux/renderer/glue/rwmbr_gl.cpp
 +++ b/port/linux/renderer/glue/rwmbr_gl.cpp
 @@ -363,7 +363,7 @@ void PortRendererBindBackBuffer() {
@@ -1082,10 +1082,10 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 336035531..ed8c14146 100644
+index bc98aa599..4e54a0b7e 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
-@@ -1059,7 +1059,24 @@ void FrontendIdle() {
+@@ -1063,7 +1063,24 @@ void FrontendIdle() {
    DoRWStuffEndOfFrame();
  }
  
@@ -1110,12 +1110,13 @@ index 336035531..ed8c14146 100644
    // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
    // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
    // a clock, so PC's test below compares it with the previous frame's length:
-@@ -1079,11 +1096,14 @@ void Idle(void *param) {
+@@ -1086,12 +1103,15 @@ void Idle(void *param) {
  
    CPointLights::InitForFrame();
  
 +  BENCH_STAMP(1);
    CGame::Process();
+   CPerfOverlay::Process(); // #6075: its key, after the pads' update
 +  BENCH_STAMP(2);
  
    AudioEngine.Service();
@@ -1125,15 +1126,15 @@ index 336035531..ed8c14146 100644
  
    if (param == nullptr)
      return;
-@@ -1110,6 +1130,7 @@ void Idle(void *param) {
-     CShadowMap::Update();
+@@ -1120,6 +1140,7 @@ void Idle(void *param) {
+     CPerfOverlay::EndShadowMap();
  
      CMirrors::BeforeMainRender();
 +    BENCH_STAMP(4);
  
      // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
      // its clear to the motion blur at the setting's scale times the screen's
-@@ -1170,6 +1191,7 @@ void Idle(void *param) {
+@@ -1180,6 +1201,7 @@ void Idle(void *param) {
        PortRenderScaleEndScene();
  
      Render2dStuff();
@@ -1141,9 +1142,9 @@ index 336035531..ed8c14146 100644
    } else {
      // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
      // screen drawn at the scene's size
-@@ -1205,7 +1227,9 @@ void Idle(void *param) {
-   Render2dStuffAfterFade();
-   CCredits::Render();
+@@ -1218,7 +1240,9 @@ void Idle(void *param) {
+   // not PC's (#6075): the performance overlay, over everything during play
+   CPerfOverlay::Draw();
  
 +  BENCH_STAMP(6);
    DoRWStuffEndOfFrame();
@@ -1178,7 +1179,7 @@ index 43454ff15..dd8bad45d 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 23faa0b7b..07c720778 100644
+index 542c4adc4..7d63bf940 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1192,7 +1193,7 @@ index 23faa0b7b..07c720778 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2288,6 +2291,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2298,6 +2301,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1344,7 +1345,7 @@ index 85156696a..c656ce8a1 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 2e7492d85..55d350d83 100644
+index 36a8bf07a..3fe279903 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -472,6 +472,16 @@ char *InitUserDirectories() {
@@ -1364,7 +1365,7 @@ index 2e7492d85..55d350d83 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1493,7 +1503,13 @@ static RwInt32 RendererIndex(const char *name) {
+@@ -1500,7 +1510,13 @@ static RwInt32 RendererIndex(const char *name) {
  // this start's renderer in the place of the saved one, which the dialog's OK
  // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1379,7 +1380,7 @@ index 2e7492d85..55d350d83 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2159,6 +2175,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2166,6 +2182,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1389,7 +1390,7 @@ index 2e7492d85..55d350d83 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -4709,6 +4728,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -4716,6 +4735,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
@@ -1410,10 +1411,10 @@ index 2e7492d85..55d350d83 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 290ad4ed0..15d88f846 100644
+index 644c3fde6..40c70eabd 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
-@@ -325,6 +325,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,
+@@ -329,6 +329,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,
    return TRUE;
  }
  
@@ -1858,7 +1859,7 @@ index 290ad4ed0..15d88f846 100644
  static RwBool D3D9DeviceSystemStart(void *out __RWUNUSED__,
                                      void *inOut __RWUNUSED__,
                                      RwInt32 in __RWUNUSED__) {
-@@ -373,6 +811,15 @@ static RwBool D3D9DeviceSystemStart(void *out __RWUNUSED__,
+@@ -377,6 +815,15 @@ static RwBool D3D9DeviceSystemStart(void *out __RWUNUSED__,
                                       behaviorFlags, &Present, &_RwD3DDevice))) {
      return FALSE;
    }

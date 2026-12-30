@@ -73,6 +73,14 @@ void CExplosion::ClearAllExplosions() {
 
 void CExplosion::Shutdown() {}
 
+int32 CExplosion::GetNumActive() {
+  int32 count = 0;
+  for (int32 i = 0; i < MAX_EXPLOSIONS; i++)
+    if (gaExplosion[i].m_cExplosionActive)
+      count++;
+  return count;
+}
+
 uint8 CExplosion::GetExplosionActiveCounter(UInt8 i) {
   return gaExplosion[i].m_nTriggerExplosionSfx;
 }

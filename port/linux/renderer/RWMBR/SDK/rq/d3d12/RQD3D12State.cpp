@@ -884,6 +884,7 @@ bool PrepareDraw(D12Shader *shader, D3D12_PRIMITIVE_TOPOLOGY_TYPE type,
       WarmDrain();
       found = pipelines.find(key);
     }
+    RQStatsPipelineLookup(found != pipelines.end()); // #6075: the overlay's
     if (found == pipelines.end()) {
       found = pipelines
                   .insert(std::make_pair(
