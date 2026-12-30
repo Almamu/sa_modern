@@ -736,8 +736,8 @@ void CTheCarGenerators::Process() {
   }
 }
 
-// -1 when the model isn't a car generator's or all are taken (#6065). A fix of PC's
-// own out-of-bounds write (#4427, the wiki's Fixes page):
+// -1 when the model isn't a car generator's or all are taken (#6065). A fix of
+// PC's own out-of-bounds write (#4427, the wiki's Fixes page):
 // CFileLoader::LoadCarGenerator tests for it, but the script commands hand the
 // -1 to the script, and PC, as Android, then took it as a generator's index in
 // SWITCH_CAR_GENERATOR and SET_HAS_BEEN_OWNED_FOR_CAR_GENERATOR:

@@ -261,9 +261,9 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum) {
 
   FrontEndMenuManager.waypoint_blip = m_waypoint_blip;
   // #6065: a handle past PC's 175 traces, from the record
-  if (const SaveExtensionEntry *pKept = SaveTranslation::Kept(
-          CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
-          SaveExtension::BLIP_HANDLE, 0))
+  if (const SaveExtensionEntry *pKept =
+          SaveTranslation::Kept(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
+                                SaveExtension::BLIP_HANDLE, 0))
     if (pKept->data.size() == sizeof(Int32) && m_waypoint_blip == 0)
       memcpy(&FrontEndMenuManager.waypoint_blip, pKept->data.data(),
              sizeof(Int32));
@@ -652,10 +652,9 @@ void CGangWarsSaveStructure::Construct() {
   // in the record at the save's end
   if (m_RadarBlip != -1 &&
       (m_RadarBlip & BLIP_INDEX_MASK) >= NUM_RADAR_TRACES_SAVED) {
-    SaveTranslation::Keep(CGenericGameStorage::BLOCK_GANGWARS,
-                          SaveExtension::BLIP_HANDLE, 0, &m_RadarBlip,
-                          sizeof(m_RadarBlip),
-                          SaveExtension::PRIORITY_MADE_AGAIN);
+    SaveTranslation::Keep(
+        CGenericGameStorage::BLOCK_GANGWARS, SaveExtension::BLIP_HANDLE, 0,
+        &m_RadarBlip, sizeof(m_RadarBlip), SaveExtension::PRIORITY_MADE_AGAIN);
     m_RadarBlip = 0;
   }
   m_bPlayerIsCloseby = CGangWars::bPlayerIsCloseby;
@@ -2796,12 +2795,11 @@ bool CRadar::Save() {
       // showing nothing, as the tracking dropped above)
       if (!bCleared && Serialized.bTrackingBlip &&
           (bPastPc || loop >= NUM_RADAR_TRACES_SAVED))
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_RADAR,
-                              SaveExtension::BLIP_TRACE, loop, &Serialized,
-                              sizeof(Serialized),
-                              loop >= NUM_RADAR_TRACES_SAVED
-                                  ? SaveExtension::PRIORITY_MADE_AGAIN
-                                  : SaveExtension::PRIORITY_CORRECTS);
+        SaveTranslation::Keep(
+            CGenericGameStorage::BLOCK_RADAR, SaveExtension::BLIP_TRACE, loop,
+            &Serialized, sizeof(Serialized),
+            loop >= NUM_RADAR_TRACES_SAVED ? SaveExtension::PRIORITY_MADE_AGAIN
+                                           : SaveExtension::PRIORITY_CORRECTS);
       if (loop < NUM_RADAR_TRACES_SAVED) {
         if (bCleared || bPastPc) {
           Serialized.PoolIndex = 0;
@@ -2905,9 +2903,8 @@ bool CTheCarGenerators::Save() {
       // made again at its slot as a game loads (Load tests it against the
       // pool's size too)
       CCarGenerator Saved = CarGeneratorArray[loop];
-      if (Saved.LatestCarID >= 0 &&
-          (Saved.LatestCarID >> POOL_INDEX_SHIFT) >=
-              CPools::GetVehiclePool().GetSavedSize())
+      if (Saved.LatestCarID >= 0 && (Saved.LatestCarID >> POOL_INDEX_SHIFT) >=
+                                        CPools::GetVehiclePool().GetSavedSize())
         Saved.LatestCarID = -1;
       CGenericGameStorage::SaveDataToWorkBuffer(&Saved, sizeof(CCarGenerator));
     }
