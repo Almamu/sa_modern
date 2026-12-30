@@ -995,12 +995,12 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     // #6064: a tag smaller than its header is a broken file: PC read its
     // size's wrap-around
     if (tag.size < COL_FILE_HEADER_SIZE) {
-      PortLogWarn("%s: a collision model's size (%u) is broken; the rest of "
+      PortLogWarn("%s: a collision model's size (%d) is broken; the rest of "
                   "the file is left out\n",
-                  pFilename, (unsigned)tag.size);
+                  pFilename, tag.size);
       break;
     }
-    if (tag.size - COL_FILE_HEADER_SIZE > tempBuffer.size())
+    if ((size_t)(tag.size - COL_FILE_HEADER_SIZE) > tempBuffer.size())
       tempBuffer.resize(tag.size - COL_FILE_HEADER_SIZE);
     CFileMgr::Read(fileId, (char *)tempBuffer.data(),
                    tag.size - COL_FILE_HEADER_SIZE);
