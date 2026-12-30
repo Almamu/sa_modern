@@ -51,6 +51,13 @@ struct HeapFreeBlockDesc {
   void ReplaceHeapFreeBlock(HeapFreeBlockDesc *pBlock);
 };
 
+// The free block a block's header starts (a free block's first member is its
+// header). Not in the DWARF: real name unknown, named from its use in
+// CMemoryHeap (was a (HeapFreeBlockDesc *) cast at each use)
+inline HeapFreeBlockDesc *AsHeapFreeBlock(HeapBlockDesc *pBlock) {
+  return reinterpret_cast<HeapFreeBlockDesc *>(pBlock);
+}
+
 struct CommonSize {
   HeapFreeBlockDesc m_startBlock; // 0x0
   HeapFreeBlockDesc m_endBlock;   // 0x18
@@ -137,14 +144,26 @@ private:
   // the DWARF's (Android's header has neither): their copies are
   // MemoryHeap.cpp's 72e730 and 72e750
   static HeapBlockDesc *GetHeapBlockFromMemPtr(void *pMem) {
-    return (HeapBlockDesc *)pMem - 1;
+    return static_cast<HeapBlockDesc *>(pMem) - 1;
   }
   static void *GetMemPtrFromHeapBlock(HeapBlockDesc *p) { return p + 1; }
   static HeapFreeBlockDesc *GetHeapFreeBlockFromMemPtr(void *pMem) {
-    return (HeapFreeBlockDesc *)((HeapBlockDesc *)pMem - 1);
+    return AsHeapFreeBlock(GetHeapBlockFromMemPtr(pMem));
   }
   static HeapBlockDesc *GetNextHeapBlock(HeapBlockDesc *pB) {
-    return (HeapBlockDesc *)((uint8 *)pB + pB->blockSize +
-                             sizeof(HeapBlockDesc));
+    return reinterpret_cast<HeapBlockDesc *>(
+        reinterpret_cast<uint8 *>(pB) + pB->blockSize + sizeof(HeapBlockDesc));
+  }
+  // The size a block at pB has when it reaches up to pNext: the bytes between
+  // its header and pNext. Not in the DWARF: real name unknown, named after
+  // GetNextHeapBlock (was written out with (uint8 *) casts at each use)
+  static size_t GetHeapBlockSizeTo(HeapBlockDesc *pB, HeapBlockDesc *pNext) {
+    return reinterpret_cast<uint8 *>(pNext) - reinterpret_cast<uint8 *>(pB) -
+           sizeof(HeapBlockDesc);
+  }
+  // The heap's first block, at its start. Not in the DWARF: real name unknown
+  // (was a (HeapBlockDesc *)m_pHeap cast at each use)
+  HeapBlockDesc *GetFirstHeapBlock() const {
+    return reinterpret_cast<HeapBlockDesc *>(m_pHeap);
   }
 };

@@ -156,7 +156,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
                            CMaths::Cos(fHeading) * fSpeed,
                            fSpeed * ((ThrowForce + 1.0f) * 0.4f));
     if (pEntProjOwner->GetModelIndex() == MODEL_SENTINEL)
-      vecMoveSpeed += ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
+      vecMoveSpeed += AsPhysical(pEntProjOwner)->m_vecMoveSpeed;
 
     CollisionSpecial = OB_COL_GRENADE;
     Elasticity = 0.5f;
@@ -196,9 +196,9 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
     if (pEntProjOwner->GetIsTypeVehicle()) {
       mat = pEntProjOwner->GetMatrix();
       mat.GetTranslate() = vecInitialPosition;
-      fSpeed += ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed.Magnitude();
+      fSpeed += AsPhysical(pEntProjOwner)->m_vecMoveSpeed.Magnitude();
     } else if (pEntProjOwner->GetIsTypePed() &&
-               ((CPed *)pEntProjOwner)->IsPlayer()) {
+               AsPed(pEntProjOwner)->IsPlayer()) {
       int TempActiveCam;
       CVector Right;
       TempActiveCam = TheCamera.ActiveCam;
@@ -229,7 +229,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
     TimeExpires =
         CTimer::GetTimeInMilliseconds() + PROJECTILE_FREEFALL_BOMB_LIFETIME;
     if (pEntProjOwner->GetIsPhysical())
-      vecMoveSpeed = ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
+      vecMoveSpeed = AsPhysical(pEntProjOwner)->m_vecMoveSpeed;
     else
       vecMoveSpeed.x = vecMoveSpeed.y = vecMoveSpeed.z = 0.0f;
     mat = pEntProjOwner->GetMatrix();
@@ -239,7 +239,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
     CStreaming::RequestModel(MI_FLARE, 0);
     TimeExpires = CTimer::GetTimeInMilliseconds() + PROJECTILE_FLARE_LIFETIME;
     if (pEntProjOwner->GetIsPhysical())
-      vecMoveSpeed = ((CPhysical *)pEntProjOwner)->m_vecMoveSpeed;
+      vecMoveSpeed = AsPhysical(pEntProjOwner)->m_vecMoveSpeed;
     else
       vecMoveSpeed.x = vecMoveSpeed.y = vecMoveSpeed.z = 0.0f;
     mat = pEntProjOwner->GetMatrix();
@@ -289,8 +289,8 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
         } else if (pColData->m_nNoOfSpheres == 0 &&
                    pColData->m_pSphereArray == nullptr) {
           pColData->m_nNoOfSpheres = 1;
-          pColData->m_pSphereArray =
-              (CColSphere *)CMemoryMgr::Malloc(sizeof(CColSphere), 0);
+          pColData->m_pSphereArray = static_cast<CColSphere *>(
+              CMemoryMgr::Malloc(sizeof(CColSphere), 0));
           pColData->m_pSphereArray[0].Set(
               colModel.GetBoundSphere().m_fRadius * 0.75f,
               colModel.GetBoundSphere().m_vecCentre, SURFACE_TYPE_GIRDER, 0,
@@ -338,7 +338,7 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
 
     gaProjectileInfo[i].m_bProjectileActive = true;
     CWorld::Add(ms_apProjectile[i]);
-    REGREF(ms_apProjectile[i], (CEntity **)&ms_apProjectile[i]);
+    REGREF(ms_apProjectile[i], &ms_apProjectile[i]);
     gaProjectileInfo[i].OldCoors = ms_apProjectile[i]->GetPosition();
 
     if (ProjType == WEAPONTYPE_ROCKET || ProjType == WEAPONTYPE_ROCKET_HS) {
@@ -362,16 +362,16 @@ bool CProjectileInfo::AddProjectile(CEntity *pEntProjOwner,
     if (pEntProjOwner)
       switch (pEntProjOwner->GetType()) {
       case ENTITY_TYPE_OBJECT:
-        if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-          ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        if (!AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle)
+          AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
         break;
       case ENTITY_TYPE_VEHICLE:
-        if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-          ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        if (!AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle)
+          AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
         break;
       case ENTITY_TYPE_PED:
-        if (!((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle)
-          ((CPhysical *)pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
+        if (!AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle)
+          AsPhysical(pEntProjOwner)->m_pNOCollisionVehicle = pEntProjOwner;
         break;
       default:
         break;
@@ -436,7 +436,7 @@ void CProjectileInfo::RemoveProjectile(CProjectileInfo *pProjInfo,
     if (pProjInfo->m_pEntProjectileOwner &&
         pProjInfo->m_pEntProjectileOwner->GetType() == ENTITY_TYPE_VEHICLE)
       CExplosion::AddExplosion(
-          nullptr, ((CVehicle *)pProjInfo->m_pEntProjectileOwner)->pDriver,
+          nullptr, AsVehicle(pProjInfo->m_pEntProjectileOwner)->pDriver,
           EXP_TYPE_ROCKET, pProj->GetPosition(), 0, true, -1.0f, false);
     else
       CExplosion::AddExplosion(nullptr, pProjInfo->m_pEntProjectileOwner,
@@ -489,7 +489,7 @@ void CProjectileInfo::Update() {
 
       if (pProjInfo->m_pEntProjectileOwner) {
         if (pProjInfo->m_pEntProjectileOwner->GetType() == ENTITY_TYPE_PED &&
-            !((CPed *)pProjInfo->m_pEntProjectileOwner)->IsPointerValid())
+            !AsPed(pProjInfo->m_pEntProjectileOwner)->IsPointerValid())
           pProjInfo->m_pEntProjectileOwner = nullptr;
       }
 
@@ -587,8 +587,8 @@ void CProjectileInfo::Update() {
               WEAPONTYPE_REMOTE_SATCHEL_CHARGE) {
             if (pProjInfo->m_pEntProjectileOwner &&
                 pProjInfo->m_pEntProjectileOwner->GetIsTypePed() &&
-                ((CPed *)pProjInfo->m_pEntProjectileOwner)->IsPlayer()) {
-              CPed *pDetonatorPed = (CPed *)pProjInfo->m_pEntProjectileOwner;
+                AsPed(pProjInfo->m_pEntProjectileOwner)->IsPlayer()) {
+              CPed *pDetonatorPed = AsPed(pProjInfo->m_pEntProjectileOwner);
 
               if (pDetonatorPed
                           ->m_WeaponSlots[pDetonatorPed->GetWeaponSlot(
@@ -715,7 +715,7 @@ void CProjectileInfo::Update() {
               // straight at it
               bool bSuperMissiles = false;
               if (pMissileTarget->GetIsTypeVehicle()) {
-                CVehicle *pVeh = (CVehicle *)pMissileTarget;
+                CVehicle *pVeh = AsVehicle(pMissileTarget);
 
                 if (pProjInfo->m_pEntProjectileOwner == FindPlayerPed() ||
                     pProjInfo->m_pEntProjectileOwner == FindPlayerVehicle()) {
@@ -738,7 +738,8 @@ void CProjectileInfo::Update() {
 
               CVector PredictedTargetPos =
                   pMissileTarget->GetPosition() +
-                  PredictTarget * ((CPhysical *)pMissileTarget)->m_vecMoveSpeed;
+                  PredictTarget *
+                      static_cast<CPhysical *>(pMissileTarget)->m_vecMoveSpeed;
               CVector Forward = PredictedTargetPos - OurPosInFuture;
 
               CVector VisualForward = pProj->m_vecMoveSpeed;
@@ -754,8 +755,8 @@ void CProjectileInfo::Update() {
                   pProjInfo->m_pEntProjectileOwner == FindPlayerVehicle())
                 Accel *= 1.3f;
 
-              if (((CPhysical *)pMissileTarget)->m_vecMoveSpeed.Magnitude() >
-                  0.8f)
+              if (static_cast<CPhysical *>(pMissileTarget)
+                      ->m_vecMoveSpeed.Magnitude() > 0.8f)
                 Accel *= 1.2f;
               if (bSuperMissiles) {
                 // statics in .data (unk_8d6108 and unk_8d6104, last declared

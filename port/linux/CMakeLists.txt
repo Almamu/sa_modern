@@ -830,6 +830,13 @@ target_link_libraries(link_list_test PRIVATE gtasa_port_flags)
 target_include_directories(link_list_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME link_list COMMAND link_list_test)
 
+# The effects' memory pool's chunks (#6063): fxMem.cpp as it is, the allocator and the log stood in for; a request that
+# doesn't fit gets a new chunk, nothing given out moves, the counts take in every chunk and Reset frees the added ones
+add_executable(fx_mem_test tests/fx_mem.cpp ${ROOT}/src/Game/Effects/fxMem.cpp)
+target_link_libraries(fx_mem_test PRIVATE gtasa_port_flags)
+target_include_directories(fx_mem_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
+add_test(NAME fx_mem COMMAND fx_mem_test)
+
 # CStore's blocks (#6064): a store takes every item past its size in blocks, each item where it was given out, found
 # by its number and its number by it
 add_executable(store_test tests/store.cpp)

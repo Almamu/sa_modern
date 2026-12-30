@@ -487,9 +487,10 @@ void CPerfOverlay::CountRows() {
   rows[PERF_ROW_PERMANENT_SHADOWS].m_nSize = MAX_PERMANENT_SHADOWS;
   rows[PERF_ROW_POLY_BUNCHES].m_nUsed = CShadows::GetNumPolyBunchesUsed();
   rows[PERF_ROW_POLY_BUNCHES].m_nSize = MAX_POLYBUNCHES;
+  // #6063: the blocks taken so far (FX_MAX_EMITTER_PARTICLES at most)
   rows[PERF_ROW_FX_PARTICLES].m_nUsed =
-      FX_NUM_EMITTER_PARTICLES - g_fxMan.GetNumFreeParticles();
-  rows[PERF_ROW_FX_PARTICLES].m_nSize = FX_NUM_EMITTER_PARTICLES;
+      g_fxMan.GetNumParticles() - g_fxMan.GetNumFreeParticles();
+  rows[PERF_ROW_FX_PARTICLES].m_nSize = g_fxMan.GetNumParticles();
   // in KB
   rows[PERF_ROW_FX_MEMORY].m_nUsed =
       (int32)(g_fxMan.m_fxMemPool.GetUsed() / 1024);

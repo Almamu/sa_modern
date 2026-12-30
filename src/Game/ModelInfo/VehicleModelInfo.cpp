@@ -22,6 +22,8 @@
 #include <rpmatfx.h>
 #include <string.h>
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+
 #include "../RwStuff/NodeNamePlugin.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: the
@@ -654,8 +656,8 @@ RwTexture *CVehicleModelInfo::ms_pLightsOnTexture = nullptr;
 // the labels of these two, and of GetNumWheelUpgrades and GetWheelUpgrade, are
 // the wrong way round: the 120 bytes are the wheels
 int16 CVehicleModelInfo::ms_numWheelUpgrades[NUM_WHEEL_UPGRADE_CLASSES];
-int16 CVehicleModelInfo::ms_upgradeWheels[NUM_WHEEL_UPGRADE_CLASSES]
-                                         [MAX_WHEEL_UPGRADES];
+std::vector<int16> CVehicleModelInfo::ms_upgradeWheels
+    [NUM_WHEEL_UPGRADE_CLASSES]; // #6064: AddWheelUpgrade's
 int8 CVehicleModelInfo::ms_compsUsed[2];
 uint8 CVehicleModelInfo::ms_currentCol[NUM_VEHICLE_COLOUR_SLOTS];
 RwTexture *CVehicleModelInfo::ms_pRemapTexture;
@@ -730,6 +732,10 @@ void CVehicleModelInfo::ShutdownLightTexture() {
 }
 
 void CVehicleModelInfo::CLinkedUpgradeList::AddUpgradeLink(int16 m1, int16 m2) {
+  if (m_number >= (int32)m_model1.size()) { // #6064
+    m_model1.push_back(0);
+    m_model2.push_back(0);
+  }
   m_model1[m_number] = m1;
   m_model2[m_number] = m2;
   m_number++;
@@ -1919,7 +1925,20 @@ void CVehicleModelInfo::AddRemap(int16 txdIndex) {
 }
 
 void CVehicleModelInfo::AddWheelUpgrade(int32 wheelClass, int32 model) {
-  ms_upgradeWheels[wheelClass][ms_numWheelUpgrades[wheelClass]] = model;
+  // #6064: a class past the table's is left out (PC wrote past it), and a
+  // class's list grows past PC's MAX_WHEEL_UPGRADES
+  if (wheelClass < 0 || wheelClass >= NUM_WHEEL_UPGRADE_CLASSES) {
+    PortLogWarn("carmods.dat: wheel class %d isn't 0-%d; its wheels are left "
+                "out\n",
+                wheelClass, NUM_WHEEL_UPGRADE_CLASSES - 1);
+    return;
+  }
+  std::vector<int16> &wheels = ms_upgradeWheels[wheelClass];
+  if (ms_numWheelUpgrades[wheelClass] >= (int32)wheels.size())
+    wheels.resize(ms_numWheelUpgrades[wheelClass] + 1 > MAX_WHEEL_UPGRADES
+                      ? ms_numWheelUpgrades[wheelClass] + 1
+                      : MAX_WHEEL_UPGRADES);
+  wheels[ms_numWheelUpgrades[wheelClass]] = model;
   ms_numWheelUpgrades[wheelClass]++;
 }
 

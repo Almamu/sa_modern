@@ -27,7 +27,10 @@ enum {
 // shadows, the permanent ones (oil, blood) and the polygon bunches the static
 // shadows are cut into, with each bunch's greatest number of points. Real names
 // unknown: Android has the literals
-#define MAX_STORED_SHADOWS 48 // real name unknown
+// #6063: PC stored 48 a frame; full, StoreShadowToBeRendered leaves out the
+// rest (a ped's, a car's or a light's shadow missing that frame). Every
+// real-time shadow (MAX_NUM_REALTIME_SHADOWS) takes one too
+#define MAX_STORED_SHADOWS 512 // real name unknown
 // #5764: PC has 48 static shadows and 360 bunches. Lights' pools of light and
 // cars' headlight pools share the bunches, and a night drive through Doherty's
 // crossings needed up to 463 of them (SF downtown 330, LS downtown 176, the LV

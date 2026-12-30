@@ -10,7 +10,9 @@ class CEntity;
 // Real names unknown, all of these: Android has the literals
 // gaExplosion's explosions at once, and the fuel jets an explosion throws
 // (m_fuelDir, m_fuelOffsetDist, m_fuelSpeed)
-#define MAX_EXPLOSIONS 16         // real name unknown
+// #6063: PC's 16 explosions at once; full, AddExplosion makes none (a car's,
+// a rocket's or a script's explosion left out)
+#define MAX_EXPLOSIONS 64         // real name unknown
 #define NUM_EXPLOSION_FUEL_JETS 3 // real name unknown
 // AddExplosion's tuning per type: the radius, the force and how long
 // (milliseconds) it lasts. The types with no time of their own last

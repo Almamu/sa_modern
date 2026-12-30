@@ -23,14 +23,14 @@ static void FrameFindByNameCBskin(AnimBlendFrameData *pFrameData, void *pData) {
   const char *animName = ConvertBoneTag2BoneName(pFrameData->boneTag);
 
   if (animName) {
-    if (!CGeneral::faststricmp((const char *)pData, animName))
+    if (!CGeneral::faststricmp(static_cast<const char *>(pData), animName))
       pFrameDataFound = pFrameData;
   }
 }
 
 static void FrameFindByNameCBnonskin(AnimBlendFrameData *pFrameData,
                                      void *pData) {
-  if (!CGeneral::faststricmp((const char *)pData,
+  if (!CGeneral::faststricmp(static_cast<const char *>(pData),
                              GetFrameNodeName(pFrameData->pFrame)))
     pFrameDataFound = pFrameData;
 }
@@ -42,9 +42,11 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrame(RpClump *pClump,
   pFrameDataFound = nullptr;
 
   if (IsClumpSkinned(pClump))
-    pAnimBlendClump->ForAllFrames(FrameFindByNameCBskin, (void *)pName);
+    pAnimBlendClump->ForAllFrames(FrameFindByNameCBskin,
+                                  const_cast<char *>(pName));
   else
-    pAnimBlendClump->ForAllFrames(FrameFindByNameCBnonskin, (void *)pName);
+    pAnimBlendClump->ForAllFrames(FrameFindByNameCBnonskin,
+                                  const_cast<char *>(pName));
 
   return pFrameDataFound;
 }
@@ -73,11 +75,13 @@ AnimBlendFrameData *RpAnimBlendClumpFindFrameFromHashKey(RpClump *pClump,
   pFrameDataFound = nullptr;
 
   if (IsClumpSkinned(pClump))
-    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBskin,
-                                  (void *)(u_native)key);
+    pAnimBlendClump->ForAllFrames(
+        FrameFindByHashKeyCBskin,
+        reinterpret_cast<void *>(static_cast<u_native>(key)));
   else
-    pAnimBlendClump->ForAllFrames(FrameFindByHashKeyCBnonskin,
-                                  (void *)(u_native)key);
+    pAnimBlendClump->ForAllFrames(
+        FrameFindByHashKeyCBnonskin,
+        reinterpret_cast<void *>(static_cast<u_native>(key)));
 
   return pFrameDataFound;
 }
@@ -92,7 +96,9 @@ AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag) {
 
   pFrameDataFound = nullptr;
 
-  pAnimBlendClump->ForAllFrames(FrameFindByBoneCB, (void *)(u_native)boneTag);
+  pAnimBlendClump->ForAllFrames(
+      FrameFindByBoneCB,
+      reinterpret_cast<void *>(static_cast<u_native>(boneTag)));
 
   return pFrameDataFound;
 }
@@ -100,7 +106,7 @@ AnimBlendFrameData *RpAnimBlendClumpFindBone(RpClump *pClump, uint32 boneTag) {
 static void FillFrameArrayCBnonskin(AnimBlendFrameData *pFrameData,
                                     void *pData) {
   s_native id = CVisibilityPlugins::GetFrameHierarchyId(pFrameData->pFrame);
-  ((AnimBlendFrameData **)pData)[id] = pFrameData;
+  static_cast<AnimBlendFrameData **>(pData)[id] = pFrameData;
 }
 
 static void FillFrameArrayIndiciesSkinned(RpClump *pClump,
@@ -152,9 +158,8 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump) {
     const int32 boneTag = pHierarchy->pNodeInfo[i].nodeID;
     {
       RpHAnimBlendInterpFrame *pStdKeyFrame =
-          (RpHAnimBlendInterpFrame *)((RwUInt8 *)&pHierarchy->currentAnim[1] +
-                                      i * pHierarchy->currentAnim
-                                              ->currentInterpKeyFrameSize);
+          static_cast<RpHAnimBlendInterpFrame *>(
+              rtANIMGETINTERPFRAME(pHierarchy->currentAnim, i));
       pFrameDataArray[i].pStdKeyFrame = pStdKeyFrame;
       pFrameDataArray[i].boneTag = boneTag;
     }
@@ -169,7 +174,7 @@ static void RpAnimBlendClumpInitSkinned(RpClump *pClump) {
 
 static RwFrame *FrameForAllChildrenCountCBnonskin(RwFrame *pFrame,
                                                   void *pData) {
-  (*(int32 *)pData)++;
+  (*static_cast<int32 *>(pData))++;
   RwFrameForAllChildren(pFrame, FrameForAllChildrenCountCBnonskin, pData);
   return pFrame;
 }
@@ -182,8 +187,8 @@ static void FrameInitCBnonskin(AnimBlendFrameData *pFrameData, void *pData) {
 
 static RwFrame *FrameForAllChildrenFillFrameArrayCBnonskin(RwFrame *pFrame,
                                                            void *pData) {
-  (*(AnimBlendFrameData **)pData)->pFrame = pFrame;
-  (*(AnimBlendFrameData **)pData)++;
+  (*static_cast<AnimBlendFrameData **>(pData))->pFrame = pFrame;
+  (*static_cast<AnimBlendFrameData **>(pData))++;
   RwFrameForAllChildren(pFrame, FrameForAllChildrenFillFrameArrayCBnonskin,
                         pData);
 

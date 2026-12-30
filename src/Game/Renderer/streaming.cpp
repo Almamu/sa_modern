@@ -3888,7 +3888,8 @@ void CStreaming::StreamZoneModels(const CVector &posn) {
     timeBeforeNextGangLoad = 550;
     Int32 OldGangMemberToLoad = CurrentGangMemberToLoad;
     CurrentGangMemberToLoad =
-        (CurrentGangMemberToLoad + 1) % MAX_PEDS_IN_PED_GROUP;
+        (CurrentGangMemberToLoad + 1) %
+        CPopulation::GetPedGroupSlots(); // #6064: PC's 21, or the largest
 
     // ped groups 18 to 27: the gangs (unnamed)
     for (i = 0; i < NUM_GANGS; i++) {
