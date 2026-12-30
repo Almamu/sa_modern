@@ -927,7 +927,7 @@ public:
   CTask *CreateNextSubTask(CPed *pPed) override;     // vtable 10
   CTask *CreateFirstSubTask(CPed *pPed) override;    // vtable 11
   CTask *ControlSubTask(CPed *pPed) override;        // vtable 12
-  CPed *GetTargetPed() { return m_pTargetPed; }
+  CPed *GetTargetPed() const { return m_pTargetPed; }
   void SetShotFiredByPlayerFlag(bool bValue) {
     m_bShotFiredByPlayerFlag = bValue;
   }

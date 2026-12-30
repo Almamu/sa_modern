@@ -13,7 +13,7 @@ int CEventSource::ComputeEventSourceType(const CEvent &event,
   const CEntity *pEntityCreatedEvent = event.GetSourceEntity();
   if (pEntityCreatedEvent &&
       pEntityCreatedEvent->GetType() == ENTITY_TYPE_PED) {
-    const CPed *pPedCreatedEvent = (const CPed *)pEntityCreatedEvent;
+    const CPed *pPedCreatedEvent = AsPed(pEntityCreatedEvent);
 
     const CPedIntelligence *pPedIntelligence =
         pedActedOnByEvent.GetPedIntelligence();
