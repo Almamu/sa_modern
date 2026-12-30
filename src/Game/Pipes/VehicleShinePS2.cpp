@@ -306,7 +306,7 @@ RwInt32 CVehicleShinePS2::GetPasses(RpAtomic *pAtomic, RpMaterial *pMaterial,
       CCustomCarEnvMapPipeline::GetFxSpecTexture(pMaterial);
   if ((passMask & CARFX_SPECMAP_PASS_BIT) && pSpecTexture) {
     VehicleShinePS2Pass &pass = passes[numPasses];
-    RwCamera *pCamera = (RwCamera *)RWSRCGLOBAL(curCamera);
+    RwCamera *pCamera = static_cast<RwCamera *>(RWSRCGLOBAL(curCamera));
     RwMatrix inverseCamera, lightMatrix;
     RwV3d lightDirection;
     RwReal column[3];

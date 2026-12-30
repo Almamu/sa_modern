@@ -22,6 +22,7 @@
 // RenderWare's D3D9 driver; not in the SDK's headers
 #include "../../../RenderWare/driver/d3d9/d3d9rendst.h"
 
+#include "../../RwStuff/RenderState.h"
 #include "../../RwStuff/VisibilityPlugins.h"
 #include "../VehicleShinePS2.h"
 
@@ -126,7 +127,7 @@ RpAtomic *CCustomCarEnvMapPipeline::CustomPipeAtomicSetup(RpAtomic *pAtomic) {
 RwBool CustomCarPipeInstanceD3D9CB(void *object,
                                    RxD3D9ResEntryHeader *resEntryHeader,
                                    RwBool reinstance) {
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   RpGeometry *geometry = RpAtomicGetGeometry(atomic);
   RwUInt32 geometryFlags = RpGeometryGetFlags(geometry);
   RpMorphTarget *morphTarget = &geometry->morphTarget[0];
@@ -237,7 +238,7 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
 
     resEntryHeader->useOffsets = FALSE;
 
-    instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+    instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
     numMeshes = resEntryHeader->numMeshes;
     while (numMeshes-- > 0) {
       instancedData->baseIndex =
@@ -247,7 +248,8 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
   } else {
     RwUInt32 numElements = 0;
     IDirect3DVertexDeclaration9 *vertexDeclaration =
-        (IDirect3DVertexDeclaration9 *)resEntryHeader->vertexDeclaration;
+        static_cast<IDirect3DVertexDeclaration9 *>(
+            resEntryHeader->vertexDeclaration);
     vertexDeclaration->GetDeclaration(declaration, &numElements);
   }
 
@@ -255,19 +257,23 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
   if (!reinstance) {
     lockFlags = rpGEOMETRYLOCKALL;
     vertexStream = &resEntryHeader->vertexStream[0];
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Lock(vertexStream->offset,
                        vertexStream->stride * resEntryHeader->totalNumVertex,
-                       (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                       reinterpret_cast<void **>(&lockedVertexBuffer),
+                       D3DLOCK_NOSYSLOCK);
   } else {
     lockFlags = geometry->lockedSinceLastInst;
     vertexStream = &resEntryHeader->vertexStream[0];
     if (lockFlags == rpGEOMETRYLOCKALL ||
         (lockFlags & vertexStream->geometryFlags)) {
-      vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+      vertexBuffer =
+          static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
       vertexBuffer->Lock(vertexStream->offset,
                          vertexStream->stride * resEntryHeader->totalNumVertex,
-                         (void **)&lockedVertexBuffer, D3DLOCK_NOSYSLOCK);
+                         reinterpret_cast<void **>(&lockedVertexBuffer),
+                         D3DLOCK_NOSYSLOCK);
     }
   }
 
@@ -289,7 +295,8 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
   }
 
   if (textured && (lockFlags & rpGEOMETRYLOCKTEXCOORDS)) {
-    const RwV2d *texCoord = (const RwV2d *)geometry->texCoords[0];
+    const RwV2d *texCoord =
+        reinterpret_cast<const RwV2d *>(geometry->texCoords[0]);
 
     i = 0;
     while (declaration[i].Usage != D3DDECLUSAGE_TEXCOORD ||
@@ -303,7 +310,8 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
   }
 
   if (textured2 && (lockFlags & rpGEOMETRYLOCKTEXCOORDS2)) {
-    const RwV2d *texCoord = (const RwV2d *)geometry->texCoords[1];
+    const RwV2d *texCoord =
+        reinterpret_cast<const RwV2d *>(geometry->texCoords[1]);
 
     i = 0;
     while (declaration[i].Usage != D3DDECLUSAGE_TEXCOORD ||
@@ -331,7 +339,8 @@ RwBool CustomCarPipeInstanceD3D9CB(void *object,
   }
 
   if (lockedVertexBuffer != NULL) {
-    vertexBuffer = (IDirect3DVertexBuffer9 *)vertexStream->vertexBuffer;
+    vertexBuffer =
+        static_cast<IDirect3DVertexBuffer9 *>(vertexStream->vertexBuffer);
     vertexBuffer->Unlock();
   }
 
@@ -343,7 +352,8 @@ RwBool CCustomCarEnvMapPipeline::CustomPipeInstanceCB(
     void *object, RwResEntry *resEntry,
     RxD3D9AllInOneInstanceCallBack instanceCallback) {
   if (instanceCallback &&
-      !instanceCallback(object, (RxD3D9ResEntryHeader *)(resEntry + 1), TRUE))
+      !instanceCallback(
+          object, reinterpret_cast<RxD3D9ResEntryHeader *>(resEntry + 1), TRUE))
     return FALSE;
 
   return TRUE;
@@ -786,10 +796,10 @@ void D3D9DrawShinePassesPS2(RxD3D9ResEntryHeader *resEntryHeader,
   RwRenderStateGet(rwRENDERSTATEDESTBLEND, &destBlend);
   RwRenderStateGet(rwRENDERSTATEZWRITEENABLE, &zWrite);
   RwRenderStateGet(rwRENDERSTATEFOGCOLOR, &fogColour);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATEFOGCOLOR, nullptr);
 
   RwD3D9SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE2X);
@@ -865,7 +875,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
   RwBool noLighting;
   RwUInt32 lighting = FALSE;
   float fLightingMult = m_EnvMapLightingMult * 1.85f;
-  RpAtomic *atomic = (RpAtomic *)object;
+  RpAtomic *atomic = static_cast<RpAtomic *>(object);
   const RwUInt32 geometryFlags =
       RpGeometryGetFlags(RpAtomicGetGeometry(atomic));
   const bool bNoExtraPasses = (CVisibilityPlugins::GetAtomicId(atomic) &
@@ -903,8 +913,8 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
     noLighting = FALSE;
   }
 
-  resEntryHeader = (RxD3D9ResEntryHeader *)(repEntry + 1);
-  instancedData = (RxD3D9InstanceData *)(resEntryHeader + 1);
+  resEntryHeader = reinterpret_cast<RxD3D9ResEntryHeader *>(repEntry + 1);
+  instancedData = reinterpret_cast<RxD3D9InstanceData *>(resEntryHeader + 1);
 
   if (resEntryHeader->indexBuffer != NULL)
     RwD3D9SetIndices(resEntryHeader->indexBuffer);
@@ -973,8 +983,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       static RwReal matrix[4][4];
       RwV2d transScale;
 
-      RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                       (void *)rwTEXTUREADDRESSWRAP);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
 
       transScale.x = 0.0f;
       transScale.y = 0.0f;
@@ -1018,8 +1027,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       static RwReal matrix2[4][4];
       RwV2d transScale;
 
-      RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                       (void *)rwTEXTUREADDRESSWRAP);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
 
       transScale.x = 0.0f;
       transScale.y = 0.0f;
@@ -1071,7 +1079,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
 
         // the colours that mark the car's paint and lights (VehicleModelInfo.h)
         // count as black here
-        switch (*(RwUInt32 *)&color & VEHICLE_MATCOL_MASK) {
+        switch (*reinterpret_cast<RwUInt32 *>(&color) & VEHICLE_MATCOL_MASK) {
         case VEHICLE_MATCOL_LIGHT_REAR_RIGHT:
         case VEHICLE_MATCOL_LIGHT_FRONT_LEFT:
         case VEHICLE_MATCOL_PRIMARY:
@@ -1227,7 +1235,7 @@ void CClouds::RenderHorizon() {
 // The device takes the environment map's passes: more than one blend stage, two
 // textures at a time and the two texture ops, and its shade caps' bit 9
 RwBool IsEnvirinmentMappingSupprted() {
-  const D3DCAPS9 *pCaps = (const D3DCAPS9 *)RwD3D9GetCaps();
+  const D3DCAPS9 *pCaps = static_cast<const D3DCAPS9 *>(RwD3D9GetCaps());
 
   // d3d9caps.h's MaxTextureBlendStages is a DWORD, and this test is signed
   if ((Int32)pCaps->MaxTextureBlendStages <= 1)
@@ -1587,8 +1595,9 @@ static_assert(ENVMAP_OFFSETOF(CustomEnvMapPipeMaterialDiskData, pEnvTexture) ==
 
 static void PutPcEnvTexture(CustomEnvMapPipeMaterialDiskData *pDiskData) {
   uint32 texture = (uint32)(uintptr_t)pDiskData->pEnvTexture;
-  memcpy((uint8 *)pDiskData + ENVMAP_DISK_DATA_SIZE - sizeof(texture), &texture,
-         sizeof(texture));
+  memcpy(reinterpret_cast<uint8 *>(pDiskData) + ENVMAP_DISK_DATA_SIZE -
+             sizeof(texture),
+         &texture, sizeof(texture));
 }
 #endif
 
