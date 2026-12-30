@@ -22,8 +22,11 @@
 extern char gCdImageNames[MAX_CDIMAGES][64]; // #4452: an image name's 64 bytes,
                                              // as Android has them
 
-// PC only: the first image's size
-int32 GetGTA3ImgSize();
+// PC only: gta3.img's size in bytes, from the handle CdStreamOpen gave it
+// (#5998). PC took no handle and measured slot 0, which by then is the first
+// SFX pak (audio\SFX\FEET, opened before the images), into an int32 that
+// wraps for an image of 2 GB or more (a texture pack merged into gta3.img)
+Int64 GetGTA3ImgSize(int32 image);
 void CdStreamInit(int numChannels);
 void CdStreamShutdown();
 // The image's handle (its index in a position's top 8 bits), or -1 if it can't

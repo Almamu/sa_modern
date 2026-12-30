@@ -458,7 +458,10 @@ private:
   static uint32 ms_imageOffsets[NUM_STREAMING_IMAGES];
   static uint32 ms_imageSizes[NUM_STREAMING_IMAGES];
   static uint32 ms_interiorImageOffsets[2];
-  static uint32 ms_imageSize;
+  // gta3.img's size: bytes, then sectors (LoadCdDirectory). 64-bit (#5998):
+  // PC's uint32 held the bytes of an image over 4 GB wrapped. Only
+  // GetCdImageOffset reads it, and nothing calls that
+  static UInt64 ms_imageSize;
   static uint32 ms_lastImageRead;
   static CStreamingInfo *ms_pStartLoadedList;
   static CStreamingInfo *ms_pEndLoadedList;
