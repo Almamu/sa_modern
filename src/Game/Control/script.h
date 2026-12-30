@@ -950,6 +950,10 @@ public:
   // The number of decks SHUFFLE_CARD_DECKS shuffles for the script's count:
   // at most the six CardStack holds (#6158)
   static int32 GetNumCardDecksToShuffle(int32 numDecks);
+  // Whether a script's negative model id (-n: the n-th of main.scm's object
+  // names) names one of UsedObjectArray's entries (#6161): the model commands
+  // that take one ignore one that doesn't
+  static bool IsUsedObjectModelValid(int32 modelId);
   // Not PC's (#5954): saves hold the main section's script addresses as 1.0's
   // main.scm has them. The main section's code starts after main.scm's header,
   // whose mission table grows by 4 bytes a mission: sa_scm_sources' two-player

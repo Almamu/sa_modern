@@ -288,6 +288,9 @@ public:
   ~CPad() {}
   static void Initialise();
   static CPad *GetPad(int32 nPadNumber);
+  // Whether a pad's number names one of Pads' entries (#6161): the script
+  // commands that take a pad ignore one that doesn't
+  static bool IsPadIndexValid(int32 padIndex);
   static void UpdatePads();
   static void StopPadsShaking();
   static char *EditString(char *pString, Int32 MaxStringLength);

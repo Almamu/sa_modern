@@ -4013,6 +4013,20 @@ bool CWorld::IsPlayerIndexValid(int32 index) {
   return index >= 0 && index < WORLD_MAX_PLAYERS;
 }
 
+// PC's player commands called through the player's pPed with no test, and
+// player 1 has none outside two-player games (and after one), so a script that
+// named it crashed (#6161). The commands that use the ped do nothing now for a
+// player without one, as for an index outside the array. Not functions of
+// PC's: real names unknown, named from their use in the script commands
+bool CWorld::HasPlayerPed(int32 index) {
+  return IsPlayerIndexValid(index) && Players[index].pPed != nullptr;
+}
+
+bool CWorld::HasPlayerClothes(int32 index) {
+  return IsPlayerIndexValid(index) &&
+         Players[index].PlayerPedData.m_pClothes != nullptr;
+}
+
 Int32 CWorld::FindPlayerSlotWithRemoteVehiclePointer(void *pRemote) {
   Int32 C;
 

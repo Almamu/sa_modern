@@ -827,8 +827,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     return 0;
   case COMMAND_BUILD_PLAYER_MODEL:
     CollectParameters(1);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     CClothes::RebuildPlayer(CWorld::Players[ScriptParams[0]].pPed, false);
     // PC starts the replay buffer again
@@ -1947,8 +1948,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_GIVE_PLAYER_CLOTHES:
     CollectParameters(4);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, does nothing (#6158, #6161)
+    if (!CWorld::HasPlayerClothes(ScriptParams[0]))
       return 0;
     CWorld::Players[ScriptParams[0]]
         .PlayerPedData.m_pClothes->SetTextureAndModel(
@@ -2285,8 +2287,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_GROUP:
     CollectParameters(1);
-    // a player index outside CWorld::Players gives -1, no group (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, gives
+    // -1, no group (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ScriptParams[0] = -1;
       StoreParameters(1);
       return 0;
@@ -2385,8 +2388,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_GROUP_RECRUITMENT:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1])
@@ -2513,6 +2517,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_ENTER_CAR_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     // PC stores the flag on two branches, where Android stores the compare
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bDisablePlayerEnterCar = FALSE;

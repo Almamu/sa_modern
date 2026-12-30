@@ -1908,8 +1908,9 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_ANYTHING:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -2304,8 +2305,9 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   }
   case COMMAND_DISABLE_PLAYER_SPRINT:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
 
     pPlayer = &CWorld::Players[ScriptParams[0]];

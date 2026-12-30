@@ -102,8 +102,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_CHAR:
     CollectParameters(1);
-    // a player index outside CWorld::Players gives -1, no ped (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, gives
+    // -1, no ped (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ScriptParams[0] = -1;
       StoreParameters(1);
       return 0;
@@ -117,8 +118,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_POLICE_IGNORE_PLAYER:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
@@ -263,6 +265,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_APPLY_BRAKES_TO_PLAYERS_CAR:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bApplyBrakes = true;
     else
@@ -372,6 +377,10 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_GANG_WEAPONS:
     CollectParameters(4);
+    // a gang index outside CGangs' gangs does nothing (#6161): PC wrote the
+    // weapons into the memory past CGangs::Gang (or before it)
+    if (!CGangs::IsGangIndexValid(ScriptParams[0]))
+      return 0;
     CGangs::SetGangWeapons(ScriptParams[0], ScriptParams[1], ScriptParams[2],
                            ScriptParams[3]);
     return 0;
