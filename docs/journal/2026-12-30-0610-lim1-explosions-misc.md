@@ -26,3 +26,10 @@ lists, so it's only noted here.
     were made (ids 131072 to 131091).
   - 40 small explosions without damage every 60 frames round the player: 40 at once here (of 64), where main's table
     holds 16.
+- The procedural objects in PC's data, counted by a scratch hook in main's `GetEntityFromPool` (the most in use at
+  once):
+  - In the static scenes, grove-noon, skyline and underwater took none, and flamingo-envmap 20.
+  - In 40 s fly-overs at 20-25 m/s, the sea bed got 0 on 1820 triangles, Grove Street southwards 0 on 880, and the Strip
+    northwards 56 at most.
+  - `AddObjects` makes none on a triangle within its surface's minimum distance of the camera (up to 80 m), so the pool
+    stays far below PC's 512. So the larger pool changes nothing with PC's data; it's for data that places more.
