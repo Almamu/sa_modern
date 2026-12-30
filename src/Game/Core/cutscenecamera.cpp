@@ -326,7 +326,7 @@ void CCam::Process_FlyBy(const CVector &ThisCamsTarget, float TargetOrientation,
       // look-at point on the far side with the camera still on the near side.
       // At 25 fps two frames never fall in one such segment; with frames under
       // 16 ms they can. The step is now taken on a copy, for this frame
-      UInt32 CutMarker;
+      uint32 CutMarker;
       TheCamera.m_fPositionAlongSpline = Timer / m_uiFinishTime;
 
       while ((TheCamera.m_arrPathArray[SPLINE_SOURCE]

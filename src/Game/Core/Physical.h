@@ -285,6 +285,11 @@ public:
   bool ProcessCollisionSectorList(Int32 x, Int32 y);
   bool ProcessShiftSectorList(Int32 x, Int32 y);
   bool ProcessCollisionSectorList_SimpleCar(CRepeatSector *pSectorList);
+
+private:
+  // sa_modern's, not PC's (#4956, Physical.cpp): a standing ped's push
+  static float PedPushSpeed(CPhysical *pPed, CPhysical *pPhysical, float Va,
+                            float Vb, float Ma, float Mb, float E, float Vb2);
 };
 
 // The entity as the physical its type says it is (#6074), for the cast after

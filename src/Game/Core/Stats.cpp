@@ -1592,12 +1592,14 @@ void CStats::UpdateSexAppealStat() {
 // uncapped (frames of 0 or 1 ms), so fat, muscle and the driving skill stopped
 // changing. The fraction is now carried to the next frame, so they count the
 // time spent at every rate; at 25 fps nothing changes
-static float FatCounterFraction, DrivingCounterFraction, FlyingCounterFraction,
-    BikeCounterFraction;
+float CStats::ms_fFatCounterFraction;
+float CStats::ms_fDrivingCounterFraction;
+float CStats::ms_fFlyingCounterFraction;
+float CStats::ms_fBikeCounterFraction;
 
-static void AddToStatCounter(UInt32 &Counter, float Amount, float &Fraction) {
+void CStats::AddToStatCounter(uint32 &Counter, float Amount, float &Fraction) {
   Amount += Fraction;
-  UInt32 Whole = (UInt32)Amount;
+  uint32 Whole = (uint32)Amount;
   Fraction = Amount - Whole;
   Counter += Whole;
 }
@@ -1632,7 +1634,7 @@ void CStats::UpdateFatAndMuscleStats(uint32 nExerciseRate) {
     AddToStatCounter(m_FatCounter,
                      CTimer::GetTimeElapsedInMilliseconds() * nExerciseRate /
                          10.0f,
-                     FatCounterFraction);
+                     ms_fFatCounterFraction);
 
   if (m_MaxHealthCounter >
       StatReactionValue[STAT_TIMELIMIT_MAX_HEALTH] * 1000.0f) {
@@ -1783,12 +1785,12 @@ void CStats::UpdateStatsWhenDriving(CVehicle *pVehicle) {
       AddToStatCounter(m_DrivingCounter,
                        DRIVING_FAST_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       DrivingCounterFraction);
+                       ms_fDrivingCounterFraction);
     else if (fSpeed > DRIVING_STD_STAT_SPEED)
       AddToStatCounter(m_DrivingCounter,
                        DRIVING_STD_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       DrivingCounterFraction);
+                       ms_fDrivingCounterFraction);
   }
 }
 
@@ -1818,12 +1820,12 @@ void CStats::UpdateStatsWhenFlying(CVehicle *pVehicle) {
       AddToStatCounter(m_FlyingCounter,
                        FLYING_FAST_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       FlyingCounterFraction);
+                       ms_fFlyingCounterFraction);
     else if (fSpeed > FLYING_STD_STAT_SPEED)
       AddToStatCounter(m_FlyingCounter,
                        FLYING_STD_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       FlyingCounterFraction);
+                       ms_fFlyingCounterFraction);
   }
 }
 
@@ -1851,12 +1853,12 @@ void CStats::UpdateStatsWhenOnMotorBike(CBike *pBike) {
       AddToStatCounter(m_BikeCounter,
                        MOTORBIKE_FAST_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       BikeCounterFraction);
+                       ms_fBikeCounterFraction);
     else if (fSpeed > MOTORBIKE_STD_STAT_SPEED)
       AddToStatCounter(m_BikeCounter,
                        MOTORBIKE_STD_STAT_RATE *
                            CTimer::GetTimeElapsedInMilliseconds(),
-                       BikeCounterFraction);
+                       ms_fBikeCounterFraction);
   }
 }
 

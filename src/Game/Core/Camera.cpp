@@ -816,8 +816,8 @@ int32 SequenceOfBoatCams[4] = {MOVIECAM20, MOVIECAM3, MOVIECAM18, MOVIECAM0};
 // shot, past its table, which PC read when the cinema cam was already running
 // for another vehicle; MOVIECAM0 there
 template <size_t N>
-static Int32 CinemaShotCam(const Int32 (&Sequence)[N], Int32 Shot) {
-  return Shot >= 0 && Shot < (Int32)N ? Sequence[Shot] : MOVIECAM0;
+int32 CCamera::CinemaShotCam(const int32 (&Sequence)[N], int32 Shot) {
+  return Shot >= 0 && Shot < (int32)N ? Sequence[Shot] : MOVIECAM0;
 }
 
 float fHeliMinHeightAboveWater = 1.0f;
@@ -11089,8 +11089,8 @@ void CCam::Process_AimWeapon(const CVector &ThisCamsTarget,
   // the aim didn't turn at all. A frame with no counts within the 40 ms of the
   // game clock the mouse last moved in (PC's 25 fps frame) is now the mouse's
   // too, as it is at 25 fps, where nothing changes
-  static UInt32 MouseLastMovedFrame =
-      (UInt32)-1; // the 40 ms of the game clock the mouse last moved in
+  static uint32 MouseLastMovedFrame =
+      (uint32)-1; // the 40 ms of the game clock the mouse last moved in
   bool bMouseMoved = CPad::GetPad(0)->GetAmountMouseMoved().x != 0.0f ||
                      CPad::GetPad(0)->GetAmountMouseMoved().y != 0.0f;
   if (bMouseMoved)
@@ -15061,7 +15061,7 @@ void CCamera::Process() {
   // is drawn only on a frame that starts a new 40 ms of the game clock (PC's 25
   // fps frame) and is kept until then, so at 25 fps, where every frame starts
   // one, nothing changes
-  static UInt32 ShakeRandom;
+  static uint32 ShakeRandom;
   if (CTimer::IsNewStep(CAM_SHAKE_FRAME_MS))
     ShakeRandom = CGeneral::GetRandomNumber();
   Random = ShakeRandom;
@@ -15385,7 +15385,7 @@ void CCamera::ProcessObbeCinemaCameraBoat() {
 // shows both and can't turn with one player's mouse, so there the first player
 // aims as the pad does, the lock-on with the aim button and the next target
 // with the target buttons, the mouse's buttons and the keys as buttons only
-static bool MouseCameraIsTheFirstPlayers() {
+bool CCamera::MouseCameraIsTheFirstPlayers() {
   return !CGameLogic::IsCoopGameGoingOn() ||
          CGameLogic::n2PlayerPedInFocus == 0;
 }
@@ -15396,14 +15396,14 @@ static bool MouseCameraIsTheFirstPlayers() {
 bool CCamera::AimCameraIsPeds(const CPed *pPed) {
   if (!CGameLogic::IsCoopGameGoingOn())
     return true;
-  Int32 focus = CGameLogic::n2PlayerPedInFocus;
+  int32 focus = CGameLogic::n2PlayerPedInFocus;
   return (focus == 0 || focus == 1) && pPed == CWorld::Players[focus].pPed;
 }
 
 // the player the two-player camera follows alone while he aims a gun on foot
 // (his aim button held, a lock-on target or the free aim), or nullptr
 CPlayerPed *CCamera::TwoPlayerAimingPed() {
-  Int32 focus = CGameLogic::n2PlayerPedInFocus;
+  int32 focus = CGameLogic::n2PlayerPedInFocus;
   if (!CGameLogic::IsCoopGameGoingOn() || (focus != 0 && focus != 1))
     return nullptr;
   CPlayerPed *pPed = CWorld::Players[focus].pPed;

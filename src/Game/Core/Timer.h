@@ -263,6 +263,18 @@ public:
   static bool GetIsSlowMotionActive();
   static void StartUserPause();
   static void EndUserPause();
+
+private:
+  // sa_modern's, not PC's: Timer.cpp says more at each. The window's time
+  // away (StartWindowAway), and the fractions of a millisecond the clocks
+  // and GetTimeElapsedInMilliseconds have still to add (#4937, #4943)
+  static bool ms_bWindowAway;
+  static uint64 ms_nWindowAwayTimerValue;
+  static double ms_dTimeFraction;
+  static double ms_dTimeFractionNonClipped;
+  static double ms_dTimeFractionPauseMode;
+  static double ms_dElapsedFraction;
+  static double ms_dElapsedFractionNonClipped;
 };
 
 // either pause. libGTASA's rows put all of a `CTimer::m_UserPause ||
