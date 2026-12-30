@@ -551,6 +551,12 @@ public:
   static RpAtomic *SetEnvMapCoeffAtomicCB(RpAtomic *pAtomic, void *pData);
   static RpMaterial *SetEnvMapCoeffCB(RpMaterial *pMaterial, void *pData);
   static RwTexture *FindTextureCB(const char *pTexname);
+
+private:
+  // sa_modern's, not PC's (VehicleModelInfo.cpp): callbacks
+  static RpAtomic *ClearLeftFrontDoorLeftFlagCB(RpAtomic *pAtomic, void *pData);
+  static RpMaterial *FindDirtMaterialCB(RpMaterial *pMaterial, void *pData);
+  static RpAtomic *FindDirtMaterialsAtomicCB(RpAtomic *pAtomic, void *pData);
 };
 
 // The model info as the vehicle's its type says it is (#6074), for the cast of

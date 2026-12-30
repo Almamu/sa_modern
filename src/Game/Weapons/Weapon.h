@@ -219,6 +219,10 @@ public:
   static void DoDriveByAutoAiming(CEntity *pEntity, CVehicle *pVehicle,
                                   CVector *pShotOrigin, CVector *pShotTarget,
                                   bool bDoVehicles);
+
+private:
+  // sa_modern's, not PC's (Weapon.cpp)
+  static bool IsAreaEffectWeapon(eWeaponType WeaponType);
 };
 
 void FireOneInstantHitRound(CVector *pStartCoors, CVector *pEndCoors,

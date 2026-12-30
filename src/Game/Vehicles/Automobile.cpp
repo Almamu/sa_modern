@@ -2020,7 +2020,7 @@ void CAutomobile::VehicleDamage(float fImpulse, uint16 nPieceType,
                 // lines when the driver has none for the vehicle's kind. Not
                 // every voice has CRASH_CAR and CRASH_BIKE lines (CJ has no
                 // CRASH_BIKE ones), and those drivers said nothing
-                Int16 nCrashSound;
+                int16 nCrashSound;
                 switch (m_VehicleAudioEntity.GetVehicleTypeForAudio()) {
                 case AE_VEHICLE_AUDIO_TYPE_CAR:
                   nCrashSound = pDriver->Say(CONTEXT_GLOBAL_CRASH_CAR, 0, 0.66f,

@@ -73,6 +73,8 @@ private:
   void InitialiseRequestSlots();
   static uint32 SmoothFadeProc(void *param);
   void Service();
+  // sa_modern's, not PC's (a fix, AESmoothFadeThread.cpp): the requests' lock
+  static PsMutex *ms_pFadeRequestsLock;
 };
 
 extern CAESmoothFadeThread AESmoothFadeThread;

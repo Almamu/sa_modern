@@ -19,6 +19,8 @@
 #include "../Core/controllerconfig.h"
 
 class CRect;
+class CSprite2d;
+struct RwTexDictionary;
 
 // the glyphs, each a 64 x 64 cell of a family's texture in this order
 // (tools/pad-glyphs.py's GLYPHS). The first 16 are pads.h's PortPadButton's, in
@@ -116,4 +118,22 @@ public:
   // a glyph drawn in RECT, at that alpha, from the family last used
   // (CFont::PrintChar)
   static void Draw(int32 Glyph, const CRect &Rect, uint8 Alpha);
+
+private:
+  // PadGlyphs.cpp says more at each: the families' and the diagrams' sprites
+  // (PORT_PAD_FAMILIES, NUM_DIAGRAMS), padbtns.txd, and the pad last used
+  static CSprite2d ms_aFamilySprites[];
+  static bool ms_bLoaded;
+  static CSprite2d ms_aDiagramSprites[];
+  static RwTexDictionary *ms_pGlyphsTxd;
+  static bool ms_bPadPrompts;
+  static bool ms_bPadUsedLast;
+  static int32 ms_nLastFamily;
+  static int32 PlayerOnePadFamily();
+  static int32 DrawFamily();
+  static void MakeToken(int32 Glyph, char *pToken);
+  static int32 GlyphOfJoyButton(int32 JoyButton, int32 Pad = 0);
+  static int32 PlayerTwoPromptPad();
+  static int32 StickGlyphOfAction(e_ControllerAction Action);
+  static bool AxisPushed(int32 Now, int32 Before);
 };

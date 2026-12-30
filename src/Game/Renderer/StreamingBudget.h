@@ -98,4 +98,9 @@ public:
   // the vehicle models kept loaded for a budget: one per 5 MB (102 at 512 MB,
   // where it was 100), 22 (PC's) to 212 (every one)
   static int32 GetVehicleModels(Int64 budget);
+
+private:
+  // StreamingBudget.cpp's: a number, or "auto", in sa.ini's text
+  static bool ParseNumber(const char *pText, long *pValue);
+  static bool IsAuto(const char *pText);
 };

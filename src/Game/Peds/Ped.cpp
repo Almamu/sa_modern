@@ -1249,10 +1249,10 @@ static const float PED_HEADING_SETTLED = 0.0001f;
 // of its own, #5667): the heading and the turn rate's multiplier are updated,
 // the difference it turned towards given back. True when it turned as fast as
 // it could (PC's bTurningAFAP)
-static bool StepPedHeading(float &fCurrentHeading, float &fAccel,
-                           float fDesiredHeading, float fHeadingChangeRate,
-                           bool bIsPlayer, float fTimeStep,
-                           float &fHeadingDiff) {
+bool CPed::StepPedHeading(float &fCurrentHeading, float &fAccel,
+                          float fDesiredHeading, float fHeadingChangeRate,
+                          bool bIsPlayer, float fTimeStep,
+                          float &fHeadingDiff) {
   float fBestHeading = fDesiredHeading;
   const float fMaxHeadingChange = DEGTORAD(fHeadingChangeRate) * fTimeStep;
   fCurrentHeading = CGeneral::LimitRadianAngle(fCurrentHeading);

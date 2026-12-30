@@ -54,4 +54,18 @@ public:
   // PS2 Visuals' car pipeline: the passes above, and no environment map or
   // specular light in the mesh's own draw
   static RwBool IsOn();
+
+private:
+  // VehicleShinePS2.cpp's helpers
+  static RwReal PassColour(float colour);
+  static const RwMatrix *InverseEnvMapFrame();
+  static const RwMatrix *ModelMatrix(RpAtomic *pAtomic);
+  static float MirroredCoordinate(float coordinate, float spacing,
+                                  bool mirrored);
+  static void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
+                                const RwMatrix *pMatrix,
+                                CustomEnvMapPipeAtomicData *pAtomicData,
+                                RwV2d *result);
+  static float EnvMapShininess(RpMaterial *pMaterial);
+  static void MatrixColumn(const RwMatrix *pMatrix, RwInt32 i, RwReal *out);
 };

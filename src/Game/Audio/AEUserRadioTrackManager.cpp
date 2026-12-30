@@ -92,28 +92,29 @@ void CAEUserRadioTrackManager::SetScanState(Int32 state) {
 // folder is taken once, on the game's thread, before either thread starts: by
 // InitializeUtrax, which the audio's start-up calls before it starts the stream
 // thread, or by the first scan's start
-static char gUserFilesFolder[PS_FILE_NAME_SIZE]; // the fix's own (MAX_PATH)
+char CAEUserRadioTrackManager::ms_aUserFilesFolder
+    [PS_FILE_NAME_SIZE]; // the fix's own
 
 // the user's folder ("GTA San Andreas User Files"), without a separator at the
 // end. PC's InitUserDirectories gave "data" when the registry had no documents
 // folder, which PC's SetDirMyDocuments then took from the game's folder; the
 // Windows exes' now give a full name (#4427, wdatA), but a relative one is
 // still taken from the game's folder
-static const char *UserFilesFolder() {
-  if (!gUserFilesFolder[0]) {
+const char *CAEUserRadioTrackManager::UserFilesFolder() {
+  if (!ms_aUserFilesFolder[0]) {
     const char *pFolder = InitUserDirectories();
 
     if (pFolder[0] != '\\' && pFolder[0] != '/' &&
         !(pFolder[0] && pFolder[1] == ':'))
-      strcpy(gUserFilesFolder, CFileMgr::GetRootDirectory());
-    strncat(gUserFilesFolder, pFolder,
-            sizeof(gUserFilesFolder) - strlen(gUserFilesFolder) - 1);
+      strcpy(ms_aUserFilesFolder, CFileMgr::GetRootDirectory());
+    strncat(ms_aUserFilesFolder, pFolder,
+            sizeof(ms_aUserFilesFolder) - strlen(ms_aUserFilesFolder) - 1);
   }
-  return gUserFilesFolder;
+  return ms_aUserFilesFolder;
 }
 
 // a new[] copy of the full path of pName in the user's folder
-static char *UserFilePath(const char *pName) {
+char *CAEUserRadioTrackManager::UserFilePath(const char *pName) {
   char *pPath = new char[strlen(UserFilesFolder()) + strlen(pName) + 2];
 
   strcpy(pPath, UserFilesFolder());
@@ -132,7 +133,7 @@ static char *UserFilePath(const char *pName) {
 // which replace them only once both are whole, and the game's end stops a scan
 // still running and waits a moment for its thread (Shutdown). A stopped scan
 // leaves the last one's files as they were. The files are PC's, byte for byte
-static volatile bool gbStopScan; // the fix's own
+volatile bool CAEUserRadioTrackManager::ms_bStopScan; // the fix's own
 #define USER_TRACKS_SCAN_STOP_WAIT                                             \
   5000 // the fix's own: how long the game's end waits for a stopped scan, in ms
 
@@ -140,7 +141,7 @@ static volatile bool gbStopScan; // the fix's own
 // (whole false) the new ones thrown away. The old sa-utrax.dat goes first, so
 // that a stop between the two moves leaves no tracks rather than its tracks
 // over the new sa-ufiles.dat
-static bool ReplaceScanFiles(bool whole) {
+bool CAEUserRadioTrackManager::ReplaceScanFiles(bool whole) {
   char *pFiles = UserFilePath("sa-ufiles.dat");
   char *pFilesTemp = UserFilePath("sa-ufiles.dat.tmp");
   char *pTracks = UserFilePath("sa-utrax.dat");
@@ -177,10 +178,10 @@ CAEUserRadioTrackManager::~CAEUserRadioTrackManager() {}
 
 // AudioEngine's Shutdown calls it
 void CAEUserRadioTrackManager::Shutdown() {
-  // the fix's (see gbStopScan): a scan still running stops at its next file,
+  // the fix's (see ms_bStopScan): a scan still running stops at its next file,
   // and the game waits for its thread
   if (m_nScanState == USER_TRACKS_SCAN_RUNNING) {
-    gbStopScan = true;
+    ms_bStopScan = true;
     psThreadWait(m_hThread, USER_TRACKS_SCAN_STOP_WAIT);
   }
   if (m_bTracksLoaded && m_pTrackInfo)
@@ -244,7 +245,7 @@ bool CAEUserRadioTrackManager::readSaUtraxDat() {
     char *pFilesPath = UserFilePath("sa-ufiles.dat");
     s_native files = CFileMgr::OpenFile(pFilesPath, "rb");
     delete[] pFilesPath;
-    Int32 filesSize = files ? CFileMgr::GetTotalSize(files) : 0;
+    int32 filesSize = files ? CFileMgr::GetTotalSize(files) : 0;
     if (files)
       CFileMgr::CloseFile(files);
     while (numTracks < (UInt32)size / sizeof(tUserTrackInfo)) {
@@ -518,8 +519,8 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
         *pOffset += length;
       }
     } while (
-        !gbStopScan &&
-        psFileFindNext(hFind, &FindData)); // the fix's stop (see gbStopScan)
+        !ms_bStopScan &&
+        psFileFindNext(hFind, &FindData)); // the fix's stop (see ms_bStopScan)
     psFileFindClose(hFind);
   }
   return numTracks;
@@ -536,11 +537,12 @@ uint32 writeUtraxThread(void *pParam) {
   std::vector<tUserTrackInfo *> tracks;
 
   // this thread's files and folder by their full paths, without moving the
-  // current folder (see UserFilesFolder). The folder's path is PC's, separators
-  // and all, so sa-ufiles.dat holds the same paths. Both files are written
-  // beside the last scan's, which they replace once both are whole (see
-  // gbStopScan)
-  char *pFilesPath = UserFilePath("sa-ufiles.dat.tmp");
+  // current folder (see CAEUserRadioTrackManager::UserFilesFolder). The
+  // folder's path is PC's, separators and all, so sa-ufiles.dat holds the same
+  // paths. Both files are written beside the last scan's, which they replace
+  // once both are whole (see CAEUserRadioTrackManager::ms_bStopScan)
+  char *pFilesPath =
+      CAEUserRadioTrackManager::UserFilePath("sa-ufiles.dat.tmp");
   s_native file = CFileMgr::OpenFile(pFilesPath, "wb");
   delete[] pFilesPath;
 
@@ -549,13 +551,15 @@ uint32 writeUtraxThread(void *pParam) {
     return 0;
   }
 
-  char *pPath = UserFilePath("User Tracks\\");
+  char *pPath = CAEUserRadioTrackManager::UserFilePath("User Tracks\\");
   Int32 numTracks =
       pUserTracks->writeSaUtraxDat(pPath, &tracks, file, &offset, 0);
   delete[] pPath;
   CFileMgr::CloseFile(file);
-  pFilesPath = UserFilePath("sa-utrax.dat.tmp");
-  file = gbStopScan ? 0 : CFileMgr::OpenFile(pFilesPath, "wb");
+  pFilesPath = CAEUserRadioTrackManager::UserFilePath("sa-utrax.dat.tmp");
+  file = CAEUserRadioTrackManager::ms_bStopScan
+             ? 0
+             : CFileMgr::OpenFile(pFilesPath, "wb");
   delete[] pFilesPath;
   if (file) {
     if (numTracks == 1)
@@ -568,7 +572,8 @@ uint32 writeUtraxThread(void *pParam) {
   }
   for (UInt32 i = 0; i < tracks.size(); i++)
     delete tracks[i];
-  if (ReplaceScanFiles(file && !gbStopScan)) {
+  if (CAEUserRadioTrackManager::ReplaceScanFiles(
+          file && !CAEUserRadioTrackManager::ms_bStopScan)) {
     FrontEndMenuManager.m_PrefsLastUserTrackID = 0;
     pUserTracks->m_nScanState = USER_TRACKS_SCAN_DONE;
   } else
