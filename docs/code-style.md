@@ -113,9 +113,11 @@ almost alone: Animation, Collision, Effects, Interiors, Ragdoll, Task, Pipes. Au
 the scripts (Control, 2,618 against 883) and Text use the capitalised one; Core, Renderer, Peds, Vehicles and
 SaveLoad have both.
 
-- **In an existing file, use the family the file uses.** Don't change a declaration's family only to restyle it.
-- **In a new file, use the lower case family.** The one exception is a signed 64-bit integer: dma.h has no `int64`,
-  so it's `Int64`.
+- **Everything sa_modern adds uses the lower case family,** in a new file and in an existing one, even where the
+  file around it uses the capitalised family (Audio, Control, Text): a new member, function, local or parameter is
+  `int32`, not `Int32`. The one exception is a signed 64-bit integer: dma.h has no `int64`, so it's `Int64`.
+- **PC's own declarations keep their family.** Don't change one only to restyle it; a declaration sa_modern added
+  earlier in the capitalised family moves to lower case (#6145).
 - **`bool` for locals, parameters and return values; `bool8` for a byte flag the original's layout holds** (a saved
   structure's member, a member PC had as a byte). `src/Game` has `bool` on 7,110 lines and `bool8`/`Bool8` on 2,400.
 - `int`, `float` and `char` stay where PC has them; `u_native` and `s_native` (Core/dma.h) hold a pointer's bits.
