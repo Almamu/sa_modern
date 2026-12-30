@@ -1110,9 +1110,14 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
   ReferenceIndexOfThisThing = (UInt32)Index >> SCRIPT_THING_REFERENCE_SHIFT;
 
   // a miss breaks out to the one `return -1`: the original has a single exit
-  // for every miss, and its own return for each hit
+  // for every miss, and its own return for each hit. #6138: PC took the slot
+  // from the id without testing it against the table's size, so a bad id from
+  // a script read (and its caller then wrote) past the table: a slot past the
+  // end is a miss now
   switch (ArrayToUse) {
   case SCRIPT_THING_SPHERE:
+    if (ArrayIndex >= NUM_SCRIPT_SPHERES)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSphereArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1120,6 +1125,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_EFFECT_SYSTEM:
+    if (ArrayIndex >= NUM_SCRIPT_EFFECT_SYSTEMS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptEffectSystemArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1127,6 +1134,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_SEARCHLIGHT:
+    if (ArrayIndex >= NUM_SCRIPT_SEARCHLIGHTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSearchLightArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1134,6 +1143,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_CHECKPOINT:
+    if (ArrayIndex >= NUM_SCRIPT_CHECKPOINTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptCheckpointArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1141,6 +1152,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_SEQUENCE_TASK:
+    if (ArrayIndex >= NUM_SCRIPT_SEQUENCE_TASKS)
+      break;
     if (ReferenceIndexOfThisThing !=
         ScriptSequenceTaskArray[ArrayIndex].ReferenceIndex)
       break;
@@ -1148,6 +1161,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_FIRE:
+    if (ArrayIndex >= MAX_NUM_FIRES)
+      break;
     if (ReferenceIndexOfThisThing !=
         gFireManager.m_Fires[ArrayIndex].ScriptReferenceIndex)
       break;
@@ -1155,6 +1170,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_2D_EFFECT:
+    if (ArrayIndex >= CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS)
+      break;
     if (ReferenceIndexOfThisThing !=
         CScripted2dEffects::ScriptReferenceIndex[ArrayIndex])
       break;
@@ -1162,6 +1179,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_DECISION_MAKER:
+    if (ArrayIndex >= CDecisionMakerTypes::MAX_NUM_DECISION_MAKER_TYPES)
+      break;
     if (ReferenceIndexOfThisThing !=
         CDecisionMakerTypes::GetDecisionMakerTypes()
             ->ScriptReferenceIndex[ArrayIndex])
@@ -1171,6 +1190,8 @@ int32 CTheScripts::GetActualScriptThingIndex(int32 Index, UInt8 ArrayToUse) {
       break;
     return ArrayIndex;
   case SCRIPT_THING_PED_GROUP:
+    if (ArrayIndex >= CPedGroups::MAX_NUM_GROUPS)
+      break;
     if (ReferenceIndexOfThisThing !=
         CPedGroups::ScriptReferenceIndex[ArrayIndex])
       break;
@@ -1189,15 +1210,21 @@ int32 CTheScripts::AddScriptSphere(UInt32 SphereId, CVector CentreCoords,
                                    float Radius) {
   UInt32 Index = 0;
 
-  // original bug: no check that a free slot was found (Index 16 writes past the
-  // array) A fix of PC's own bug (#4427, GTA_FIXES: the wiki's Fixes page). The
-  // entry is read before the bound is tested, so with every sphere in use the
-  // loop reads ScriptSphereArray[NUM_SCRIPT_SPHERES], past the table. That read
-  // is undefined behaviour, which newer compilers (clang 22 and 23, gcc) may
-  // take as proof that a free slot is always found and so drop the bound. The
-  // bound first; a full table still writes at its end, as PC does
+  // A fix of PC's own bug (#4427: the wiki's Fixes page). PC read the entry
+  // before testing the bound, so with every sphere in use the loop read
+  // ScriptSphereArray[NUM_SCRIPT_SPHERES], past the table. That read is
+  // undefined behaviour, which newer compilers (clang 22 and 23, gcc) may take
+  // as proof that a free slot is always found and so drop the bound. The bound
+  // first
   while (Index < NUM_SCRIPT_SPHERES && ScriptSphereArray[Index].bUsed)
     Index++;
+
+  // #6138: PC wrote the new sphere past a full table, where no script could
+  // remove it. Nothing is made instead, and -1 is the scripts' "none":
+  // REMOVE_SPHERE leaves it alone (GetActualScriptThingIndex)
+  if (Index == NUM_SCRIPT_SPHERES)
+    return -1;
+
   ScriptSphereArray[Index].bUsed = TRUE;
   ScriptSphereArray[Index].UniqueId = SphereId + Index;
   ScriptSphereArray[Index].Centre = CentreCoords;
