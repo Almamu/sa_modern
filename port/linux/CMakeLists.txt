@@ -837,6 +837,13 @@ target_link_libraries(fx_mem_test PRIVATE gtasa_port_flags)
 target_include_directories(fx_mem_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
 add_test(NAME fx_mem COMMAND fx_mem_test)
 
+# CStore's blocks (#6064): a store takes every item past its size in blocks, each item where it was given out, found
+# by its number and its number by it
+add_executable(store_test tests/store.cpp)
+target_link_libraries(store_test PRIVATE gtasa_port_flags)
+target_include_directories(store_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME store COMMAND store_test)
+
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
 if(TARGET gtasa_renderer AND GL_BACKEND_FOUND)
