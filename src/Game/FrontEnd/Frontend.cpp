@@ -1258,7 +1258,9 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_PARTICLE_QUALITY:
       case MENUOPT_REFLECTION_QUALITY:
       case MENUOPT_CLOUD_QUALITY: {
-        static const char *const Levels[] = {"FED_FVL", "FED_FXL", "FED_FXM"};
+        // High is the port's (Particle and Reflections only)
+        static const char *const Levels[] = {"FED_FVL", "FED_FXL", "FED_FXM",
+                                             "FED_FXH"};
         const int8 Action =
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction;
         const int Level =
