@@ -311,6 +311,8 @@ uint32 CTimer::GetCyclesPerFrame() {
   return timerDef.millisecondRatio * TIMER_MS_PER_STEP;
 }
 
+uint64 CTimer::GetPerformanceCycles() { return GetPerformanceTime(); }
+
 uint32 CTimer::GetCurrentTimeInCycles() {
   return (uint32)(GetPerformanceTime() - oldTimerValue);
 }

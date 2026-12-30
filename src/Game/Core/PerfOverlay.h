@@ -23,7 +23,7 @@ class CRGBA;
 //     red from 95%.
 // Kept in sa.ini ([Display] PerfOverlay), chosen by Display > Other's
 // Performance Overlay row, and cycled by [Bindings] PERF_OVERLAY's key (F9).
-// The times are CTimer's cycles (its performance counter); the renderer's
+// The times are CTimer's performance counter; the renderer's
 // figures come through the renderer set's PortRendererGetStats.
 enum {
   PERF_OVERLAY_OFF,
@@ -113,8 +113,7 @@ public:
   // the line) by LoadSavedControls, written back with the controls
   static void LoadBinding();
   static void WriteBinding();
-  // Idle's: the frame's start (before CTimer::Update: CTimer's cycles are
-  // then the last frame's length), after CGame::Process (the key), around
+  // Idle's: the frame's start, after CGame::Process (the key), around
   // CShadowMap::Update, the end of the main thread's work for the frame (before
   // the swap), and the overlay itself, the frame's last 2D during play
   static void BeginFrame();
@@ -135,7 +134,8 @@ private:
   static bool ms_bFrameStarted;      // a frame before this one was timed
   static uint32 ms_nMainCycles;      // this frame's work, to EndMainWork
   static uint64 ms_nMainWaitAtStart; // the renderer's total then
-  static uint32 ms_nShadowStart, ms_nShadowCycles;
+  static uint64 ms_nFrameStart, ms_nShadowStart; // the counter then
+  static uint32 ms_nShadowCycles;
 
   static CPerfOverlayWindow ms_Window;
   static bool ms_bWindowStarted;

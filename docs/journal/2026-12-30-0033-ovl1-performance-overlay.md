@@ -70,7 +70,12 @@ were added for it, `POV_AUT` and `POV_THR`.
 **Then, the project's conventions** (the user's requirement, through the coordinator):
 - No system call stays in the game's code. The process memory rows are taken out for now. They come back through
   the platform layer's `psGetMemoryInfo` (stream1's, #6066) once it has the process's resident size.
-- The overlay's clock is CTimer's cycles: the frame's length is read just before CTimer::Update. It reads sa.ini
+- The overlay's clock is CTimer's performance counter, `CTimer::GetPerformanceCycles` (new). `GetCurrentTimeInCycles` counts from the last Update and leaves out the times CTimer is suspended, so it read 400 fps on a 30 fps frame. It reads sa.ini
   through `UserSettingsGetNamed` and `UserSettingsSetNamed`.
 - `CPerfOverlay` keeps its state as `ms_` statics, with private methods.
 - The shadow map's caster counts are `CShadowMap`'s, and the stored shadows' count is `CShadows`'.
+- The panels' heights are measured from their text: the columns are laid out once without printing, then the last
+  line's glyphs (taller than its line) and a bottom margin are added. The user saw the last line run out of the box.
+- Moving the render queue's counts into `RenderQueue::stats` crashed Vulkan at start (e07ec9c9b): its device opens,
+  and begins a frame, before the queue exists. The backends now go through null-safe helpers (`RQStatsWanted` and
+  the rest).

@@ -3,13 +3,12 @@
 // Not PC's (#6075): the performance overlay (PerfOverlay.h). docs/settings.md's
 // PerfOverlay row says what each figure is.
 //
-// The times are CTimer's cycles, its performance counter's ticks since its
-// last Update. The frame's is read in BeginFrame, just before CTimer::Update:
-// from one frame's start to the next. The main thread's is the cycles at the
-// end of its work (EndMainWork, before the swap), less its waits on the render
-// queue's thread in the frame. The render queue's thread's is the time it
-// wasn't asleep or in the swap, and the GPU's is the renderer's timestamps,
-// read a frame or more after they were written, never waited for
+// The times are CTimer's performance counter (GetPerformanceCycles). The
+// frame's is from one BeginFrame to the next; the main thread's is from
+// BeginFrame to the end of its work (EndMainWork, before the swap), less its
+// waits on the render queue's thread in the frame. The render queue's thread's
+// is the time it wasn't asleep or in the swap, and the GPU's is the renderer's
+// timestamps, read a frame or more after they were written, never waited for
 // (renderer_stats.h).
 //
 // The text is made four times a second (PERF_OVERLAY_REFRESH_MS), from the
@@ -81,7 +80,8 @@ bool CPerfOverlay::ms_bFrameTimed;
 bool CPerfOverlay::ms_bFrameStarted;
 uint32 CPerfOverlay::ms_nMainCycles;
 uint64 CPerfOverlay::ms_nMainWaitAtStart;
-uint32 CPerfOverlay::ms_nShadowStart;
+uint64 CPerfOverlay::ms_nShadowStart;
+uint64 CPerfOverlay::ms_nFrameStart;
 uint32 CPerfOverlay::ms_nShadowCycles;
 CPerfOverlayWindow CPerfOverlay::ms_Window;
 bool CPerfOverlay::ms_bWindowStarted;
@@ -306,8 +306,9 @@ void CPerfOverlay::BeginFrame() {
     ms_bFrameStarted = false;
     return;
   }
-  // CTimer's cycles since its last Update: the last frame's length
-  const float ms = CyclesToMs(CTimer::GetCurrentTimeInCycles());
+  // the performance counter since the last frame's start
+  const uint64 now = CTimer::GetPerformanceCycles();
+  const float ms = CyclesToMs((uint32)(now - ms_nFrameStart));
   if (ms_bFrameStarted && ms_bWindowStarted) {
     ms_afGraphMs[ms_nGraphNext] = ms;
     ms_nGraphNext = (ms_nGraphNext + 1) % PERF_OVERLAY_GRAPH_FRAMES;
@@ -327,6 +328,7 @@ void CPerfOverlay::BeginFrame() {
   ms_nMainCycles = 0;
   ms_nShadowCycles = 0;
   ms_bFrameStarted = true;
+  ms_nFrameStart = now;
   if (!ms_bWindowStarted) {
     ms_bWindowStarted = true;
     StartWindow();
@@ -360,12 +362,13 @@ void CPerfOverlay::Process() {
 
 void CPerfOverlay::BeginShadowMap() {
   if (ms_bFrameTimed)
-    ms_nShadowStart = CTimer::GetCurrentTimeInCycles();
+    ms_nShadowStart = CTimer::GetPerformanceCycles();
 }
 
 void CPerfOverlay::EndShadowMap() {
   if (ms_bFrameTimed)
-    ms_nShadowCycles += CTimer::GetCurrentTimeInCycles() - ms_nShadowStart;
+    ms_nShadowCycles +=
+        (uint32)(CTimer::GetPerformanceCycles() - ms_nShadowStart);
 }
 
 void CPerfOverlay::EndMainWork() {
@@ -373,9 +376,9 @@ void CPerfOverlay::EndMainWork() {
     return;
   PortRendererStats stats;
   PortRendererGetStats(&stats);
-  // the frame's cycles since CTimer::Update, less the waits on the render
-  // queue's thread (nanoseconds)
-  const uint32 busy = CTimer::GetCurrentTimeInCycles();
+  // the frame's cycles since its start, less the waits on the render queue's
+  // thread (nanoseconds)
+  const uint32 busy = (uint32)(CTimer::GetPerformanceCycles() - ms_nFrameStart);
   const uint32 waited = (uint32)(Since(stats.mainWaitNs, ms_nMainWaitAtStart) *
                                  CTimer::GetCyclesPerMillisecond() / 1000000);
   ms_nMainCycles = busy > waited ? busy - waited : 1;

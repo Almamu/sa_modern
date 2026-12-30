@@ -1076,8 +1076,7 @@ void Idle(void *param) {
   // the frames at the menu's frame limit on a real clock, or at once when it's
   // uncapped
 
-  // not PC's (#6075): the performance overlay's frame starts, the last one's
-  // length read from CTimer's cycles before its Update starts them again
+  // not PC's (#6075): the performance overlay's frame starts
   CPerfOverlay::BeginFrame();
 
   CTimer::Update();
