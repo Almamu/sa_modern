@@ -153,6 +153,11 @@ public:
   static uint32 GetCyclesPerMillisecond();
   static uint32 GetCyclesPerFrame();
   static uint32 GetCurrentTimeInCycles();
+  // #6075: the performance counter as it is, GetCyclesPerMillisecond a
+  // millisecond: a real clock, where GetCurrentTimeInCycles is the time since
+  // the last Update with the suspended and away times left out (the
+  // performance overlay's)
+  static uint64 GetPerformanceCycles();
   static uint32 GetCurrentTimeInMilleseconds() {
     return GetCurrentTimeInCycles() / GetCyclesPerMillisecond();
   }

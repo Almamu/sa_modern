@@ -1,3 +1,4 @@
+#include "../../../../../platform/renderer_stats.h" // #6075: the overlay's figures
 #include "../../../../OSWrapper/OS_BASE/OS/OSSystem.h"
 #include "../../../../glue/renderer_glue.h"
 #include "../../gl2toes2/emuinternal.h"
@@ -263,6 +264,18 @@ extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
   return rasExt->rt ? TRUE : FALSE;
 }
 
+// #6075: the performance overlay's GPU mark of a caster pass, while it's shown
+static void QueueGpuMark(RQGpuMark mark) {
+  if (!renderQueue || !renderQueue->stats.Wanted())
+    return;
+  renderQueue->QueueCommand(rqGpuMark);
+  {
+    const unsigned int send = mark;
+    renderQueue->QueueData(&send, sizeof(send));
+  }
+  renderQueue->ApplyQueued();
+}
+
 extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
                                           RwInt32 viewportY,
                                           RwInt32 viewportSize) {
@@ -288,10 +301,56 @@ extern "C" void PortShadowMapBeginCasters(RwReal *matrix, RwInt32 viewportX,
   }
   emu_ShadowMapCurrentMatrix(matrix);
   emu_ShadowMapSetCasters(GL_TRUE);
+  QueueGpuMark(RQGM_ShadowBegin);
 }
 
 extern "C" void PortShadowMapEndCasters(void) {
+  QueueGpuMark(RQGM_ShadowEnd);
   emu_ShadowMapSetCasters(GL_FALSE);
+}
+
+// #6075: the performance overlay's figures (platform/renderer_stats.h): the
+// render queue's (RenderQueue.h). The main thread's are its own; the queue's
+// thread's (and the GPU's, which a backend publishes from it or from Metal's
+// completion handlers) are read atomically
+extern "C" void PortRendererGetStats(PortRendererStats *stats) {
+  memset(stats, 0, sizeof(*stats));
+  if (!renderQueue) {
+    stats->renderer = "?";
+    return;
+  }
+  RQStats &rq = renderQueue->stats;
+  stats->renderer = RQSelectedBackendLabel();
+  stats->draws = rq.draws;
+  stats->triangles = rq.triangles;
+  stats->instancedDraws = rq.instancedDraws;
+  stats->instances = rq.instances;
+  stats->hasRenderThread = renderQueue->multiThread;
+  stats->renderIdleNs = __atomic_load_n(&rq.idleNs, __ATOMIC_RELAXED);
+  stats->renderSwapNs = __atomic_load_n(&rqRateSwap, __ATOMIC_RELAXED);
+  stats->mainWaitNs = rq.mainWaitNs;
+  stats->pipelineLookups =
+      __atomic_load_n(&rq.pipelineLookups, __ATOMIC_RELAXED);
+  stats->pipelineMisses = __atomic_load_n(&rq.pipelineMisses, __ATOMIC_RELAXED);
+  stats->hasPipelines = stats->pipelineLookups != 0;
+  stats->gpuFrames = __atomic_load_n(&rq.gpuFrames, __ATOMIC_ACQUIRE);
+  stats->gpuFrameNs = __atomic_load_n(&rq.gpuFrameNs, __ATOMIC_RELAXED);
+  stats->gpuShadowFrames =
+      __atomic_load_n(&rq.gpuShadowFrames, __ATOMIC_ACQUIRE);
+  stats->gpuShadowNs = __atomic_load_n(&rq.gpuShadowNs, __ATOMIC_RELAXED);
+}
+
+extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
+                                           unsigned long long *total) {
+  if (renderQueue)
+    PortRendererVideoMemory(used, total); // the backend's (RQBackend.h)
+  else
+    *used = *total = 0;
+}
+
+extern "C" void PortRendererStatsWanted(int wanted) {
+  if (renderQueue)
+    __atomic_store_n(&renderQueue->stats.wanted, wanted != 0, __ATOMIC_RELAXED);
 }
 
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,

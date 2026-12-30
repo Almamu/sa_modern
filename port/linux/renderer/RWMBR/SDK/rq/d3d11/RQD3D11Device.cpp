@@ -35,6 +35,11 @@ unsigned long long RQ_Nanoseconds();
 
 namespace d11 {
 
+// #6075: the adapter's memory figures (PortRendererVideoMemory): its
+// IDXGIAdapter3 (null before Windows 10) and dedicated memory
+IDXGIAdapter3 *adapter3;
+SIZE_T dedicatedVideoMemory;
+
 ID3D11Device *device;
 ID3D11DeviceContext1 *context;
 D3D_FEATURE_LEVEL featureLevel;
@@ -430,6 +435,77 @@ void TestScreenshot() {
                               back.height, D11Data(pixels));
 }
 
+// ---- #6075: the performance overlay's GPU times ----
+//
+// While the overlay is shown (RQStatsWanted()), each frame is
+// bracketed by a disjoint query and two timestamps, in a ring of TIMER_FRAMES:
+// a frame's are read TIMER_FRAMES - 1 frames later without a flush, and if the
+// GPU hasn't got there yet the frame's time is left out (nothing waits).
+
+const unsigned TIMER_FRAMES = 4;
+struct TimerFrame {
+  ID3D11Query *disjoint, *begin, *end;
+  bool issued;
+};
+TimerFrame timerFrames[TIMER_FRAMES];
+unsigned timerNext;
+bool timerTried, timerOk, timerOpen;
+
+bool TimerReady() {
+  if (!timerTried) {
+    timerTried = true;
+    timerOk = true;
+    for (unsigned i = 0; i < TIMER_FRAMES && timerOk; i++) {
+      D3D11_QUERY_DESC desc = {};
+      desc.Query = D3D11_QUERY_TIMESTAMP_DISJOINT;
+      timerOk = SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].disjoint));
+      desc.Query = D3D11_QUERY_TIMESTAMP;
+      timerOk = timerOk &&
+                SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].begin)) &&
+                SUCCEEDED(device->CreateQuery(&desc, &timerFrames[i].end));
+    }
+  }
+  return timerOk;
+}
+
+// the oldest frame's, if the GPU has done it
+void TimerRead(TimerFrame &frame) {
+  if (!frame.issued)
+    return;
+  D3D11_QUERY_DATA_TIMESTAMP_DISJOINT disjoint;
+  UINT64 begin, end;
+  const UINT flags = D3D11_ASYNC_GETDATA_DONOTFLUSH;
+  if (context->GetData(frame.disjoint, &disjoint, sizeof(disjoint), flags) !=
+          S_OK ||
+      context->GetData(frame.begin, &begin, sizeof(begin), flags) != S_OK ||
+      context->GetData(frame.end, &end, sizeof(end), flags) != S_OK)
+    return; // not yet: dropped, the slot is used again
+  frame.issued = false;
+  if (!disjoint.Disjoint && disjoint.Frequency && end > begin)
+    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
+                                         (double)disjoint.Frequency));
+}
+
+// the frame's end, before the swap's present, then the next frame's start
+void TimerFrameEnd() {
+  if (timerOpen) {
+    TimerFrame &frame = timerFrames[timerNext];
+    context->End(frame.end);
+    context->End(frame.disjoint);
+    frame.issued = true;
+    timerOpen = false;
+    timerNext = (timerNext + 1) % TIMER_FRAMES;
+  }
+  if (!RQStatsWanted() || !TimerReady())
+    return;
+  TimerFrame &next = timerFrames[timerNext];
+  TimerRead(next);
+  next.issued = false;
+  context->Begin(next.disjoint);
+  context->End(next.begin);
+  timerOpen = true;
+}
+
 void Present() {
   SizeSwapChain();
   TestScreenshot();
@@ -475,6 +551,7 @@ void Present() {
     UINT flags = 0;
     if (!vsync && tearing && !PortRendererSwapMailbox())
       flags = DXGI_PRESENT_ALLOW_TEARING;
+    TimerFrameEnd(); // #6075
     PortWaitNote("the GPU: IDXGISwapChain::Present");
     HRESULT result = swapChain->Present(interval, flags);
     PortWaitNote(NULL);
@@ -794,6 +871,11 @@ bool Open() {
     if (SUCCEEDED(dxgiDevice->GetAdapter(&adapter))) {
       adapter->GetDesc(&adapterDesc);
       adapter->GetParent(__uuidof(IDXGIFactory2), (void **)&factory);
+      // #6075
+      dedicatedVideoMemory = adapterDesc.DedicatedVideoMemory;
+      if (FAILED(adapter->QueryInterface(__uuidof(IDXGIAdapter3),
+                                         (void **)&adapter3)))
+        adapter3 = nullptr;
       adapter->Release();
     }
     dxgiDevice->Release();
@@ -944,9 +1026,34 @@ void RQ_Command_rqInit(char *&qData) {
   RQMaxBones = 128;
 }
 
+// #6075: the GPU's memory (RQBackend.h): the local segment's use and budget
+// (IDXGIAdapter3::QueryVideoMemoryInfo), the adapter's dedicated memory as
+// the total without it. DXGI's own call: nothing waits on the GPU
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total) {
+  *used = 0;
+  *total = d11::dedicatedVideoMemory;
+  DXGI_QUERY_VIDEO_MEMORY_INFO info = {};
+  if (d11::adapter3 && SUCCEEDED(d11::adapter3->QueryVideoMemoryInfo(
+                           0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))) {
+    *used = info.CurrentUsage;
+    if (info.Budget)
+      *total = info.Budget;
+  }
+}
+
 void RQ_Command_rqShutdown(char *&qData) {
   if (d11::context)
     d11::context->Flush();
+  for (unsigned i = 0; i < d11::TIMER_FRAMES; i++) { // #6075
+    d11::TimerFrame &frame = d11::timerFrames[i];
+    ID3D11Query **queries[3] = {&frame.disjoint, &frame.begin, &frame.end};
+    for (ID3D11Query **query : queries)
+      if (*query) {
+        (*query)->Release();
+        *query = nullptr;
+      }
+  }
 }
 
 // GL's glReadPixels on the selected target: its first row is the bottom one
@@ -1022,6 +1129,12 @@ void RQ_Command_rqSwapBuffers(char *&qData) {
 void OS_ScreenSwapBuffers() { d11::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
+
+// #6075: the performance overlay's GPU mark: Direct3D 11 has no shadow map
+// yet, so only its frames are timed
+void RQ_Command_rqGpuMark(char *&qData) {
+  RQ_PopFromQueue<unsigned int>(qData);
+}
 
 const char *RQGetVendor() { return "Direct3D 11"; }
 const char *RQGetRenderer() { return "Direct3D 11"; }

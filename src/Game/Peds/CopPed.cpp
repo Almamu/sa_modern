@@ -112,7 +112,7 @@ CCopPed::CCopPed(eCopType CopType) : CPed(PEDTYPE_COP) {
 CCopPed::~CCopPed() {
   if (FindPlayerPed())
     FindPlayerWanted()->RemovePursuitCop(this);
-  TIDYREF(m_pPartner, (CEntity **)&m_pPartner);
+  TIDYREF(m_pPartner, &m_pPartner);
   ClearCriminalsToKill();
 }
 
@@ -156,10 +156,10 @@ void CCopPed::ProcessControl() {
 }
 
 void CCopPed::SetPartner(CCopPed *pPed) {
-  TIDYREF(m_pPartner, (CEntity **)&m_pPartner);
+  TIDYREF(m_pPartner, &m_pPartner);
   m_pPartner = pPed;
   if (m_pPartner)
-    REGREF(m_pPartner, (CEntity **)&m_pPartner);
+    REGREF(m_pPartner, &m_pPartner);
 }
 
 int32 CCopPed::AddCriminalToKill(CPed *pCriminal) {
@@ -179,8 +179,7 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal) {
     return -1;
   for (i = 0; i < NUM_COP_CRIMINALS; i++) {
     if (m_aCriminalsImAfter[i] && m_aCriminalsImAfter[i]->m_nHealth <= 0.0f) {
-      CLEAN_UP_REFERENCE(m_aCriminalsImAfter[i],
-                         (CEntity **)&m_aCriminalsImAfter[i]);
+      CLEAN_UP_REFERENCE(m_aCriminalsImAfter[i], &m_aCriminalsImAfter[i]);
       m_aCriminalsImAfter[i] = nullptr;
     }
   }
@@ -203,7 +202,7 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal) {
   }
   if (index != -1) {
     m_aCriminalsImAfter[index] = pCriminal;
-    REGREF(pCriminal, (CEntity **)&m_aCriminalsImAfter[index]);
+    REGREF(pCriminal, &m_aCriminalsImAfter[index]);
     pCriminal->m_nPedFlags.bWantedByPolice = true;
     pCriminal->DontUseSmallerRemovalRange =
         CTimer::GetTimeInMilliseconds() + 300000;
@@ -222,8 +221,7 @@ int32 CCopPed::AddCriminalToKill(CPed *pCriminal) {
 
 void CCopPed::RemoveCriminalToKill(CPed *pCriminal, int32 i) {
   if (m_aCriminalsImAfter[i]) {
-    CLEAN_UP_REFERENCE(m_aCriminalsImAfter[i],
-                       (CEntity **)&m_aCriminalsImAfter[i]);
+    CLEAN_UP_REFERENCE(m_aCriminalsImAfter[i], &m_aCriminalsImAfter[i]);
     m_aCriminalsImAfter[i] = nullptr;
   }
 }
@@ -235,7 +233,7 @@ void CCopPed::ClearCriminalsToKill() {
           CTimer::GetTimeInMilliseconds();
       m_aCriminalsImAfter[i]->m_nPedFlags.bCullExtraFarAway = false;
       m_aCriminalsImAfter[i]->fRemoveRangeMultiplier = 1.0f;
-      TIDYREF(m_aCriminalsImAfter[i], (CEntity **)&m_aCriminalsImAfter[i]);
+      TIDYREF(m_aCriminalsImAfter[i], &m_aCriminalsImAfter[i]);
       m_aCriminalsImAfter[i] = nullptr;
     }
   }

@@ -86,7 +86,8 @@ CAEStreamingChannel::~CAEStreamingChannel() {
   Stop();
 
   if (m_pDirectSoundBuffer)
-    ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)->SetFX(0, nullptr, nullptr);
+    static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
+        ->SetFX(0, nullptr, nullptr);
 
   if (m_pSilenceBuffer)
     m_pSilenceBuffer->Release();
@@ -234,19 +235,19 @@ bool CAEStreamingChannel::InitialiseEQ() {
   }
 
   DWORD results[2];
-  if (((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  if (static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
           ->SetFX(2, effects, results) < 0)
     return false;
 
   IDirectSoundFXParamEq *pParamEq;
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
       ->GetObjectInPath(GUID_All_Objects, 0, IID_IDirectSoundFXParamEq,
-                        (void **)&pParamEq);
+                        reinterpret_cast<void **>(&pParamEq));
   pParamEq->SetAllParameters(&aBassEqParams[BASS_EQ_NORMAL][0]);
   pParamEq->Release();
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
       ->GetObjectInPath(GUID_All_Objects, 1, IID_IDirectSoundFXParamEq,
-                        (void **)&pParamEq);
+                        reinterpret_cast<void **>(&pParamEq));
   pParamEq->SetAllParameters(&aBassEqParams[BASS_EQ_NORMAL][1]);
   pParamEq->Release();
 
@@ -265,7 +266,8 @@ void CAEStreamingChannel::RemoveEQ() {
     bWasPlaying = true;
   }
 
-  ((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)->SetFX(0, nullptr, nullptr);
+  static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
+      ->SetFX(0, nullptr, nullptr);
 
   if (bWasPlaying)
     m_pDirectSoundBuffer->Play(0, 0, DSBPLAY_LOOPING);
@@ -370,13 +372,13 @@ int CAEStreamingChannel::PrepareStream(CAEStreamingDecoder *stream,
     m_lastWrittenSlot = 0;
     LeaveCriticalSection(&PlayTimeLock);
     if (read != dwBytes) {
-      memset((char *)pAudio + read, 0, dwBytes - read);
+      memset(static_cast<char *>(pAudio) + read, 0, dwBytes - read);
       m_bNeedToFinish = true;
     } else
       m_bNeedToFinish = false;
 
     for (unsigned int i = 0; i < dwBytes / 4; i++)
-      ((DWORD *)pAudio)[i] |= 0x10001;
+      static_cast<DWORD *>(pAudio)[i] |= 0x10001;
 
     m_pDirectSoundBuffer->Unlock(pAudio, dwBytes, nullptr, 0);
   }
@@ -463,8 +465,8 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf,
         m_pCurrentStream->SetCursor(1);
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        read += m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read),
-                                             dwSize - read);
+        read += m_pCurrentStream->FillBuffer(
+            reinterpret_cast<void *>(((uintptr_t)pBuf + read)), dwSize - read);
       }
     } else if (m_pNextStream) {
       if (m_pCurrentStream->GetSampleRate() == m_pNextStream->GetSampleRate()) {
@@ -474,12 +476,13 @@ unsigned long CAEStreamingChannel::FillBuffer(void *pBuf,
         m_pNextStream = nullptr;
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        read += m_pCurrentStream->FillBuffer((void *)((uintptr_t)pBuf + read),
-                                             dwSize - read);
+        read += m_pCurrentStream->FillBuffer(
+            reinterpret_cast<void *>(((uintptr_t)pBuf + read)), dwSize - read);
       } else {
         // the ports' (#4835): the address in a pointer-sized integer (Windows'
         // 64-bit unsigned long is 32 bits)
-        memset((void *)((uintptr_t)pBuf + read), 0, dwSize - read);
+        memset(reinterpret_cast<void *>(((uintptr_t)pBuf + read)), 0,
+               dwSize - read);
         read = dwSize;
         m_bSilenced = true;
       }
@@ -504,9 +507,9 @@ void CAEStreamingChannel::SetBassEQ(Int8 mode, float fScalingFactor) {
 
   for (int i = 0; i < 2; i++) {
     IDirectSoundFXParamEq *pParamEq;
-    if (((IDirectSoundBuffer8 *)m_pDirectSoundBuffer)
+    if (static_cast<IDirectSoundBuffer8 *>(m_pDirectSoundBuffer)
             ->GetObjectInPath(GUID_All_Objects, i, IID_IDirectSoundFXParamEq,
-                              (void **)&pParamEq) >= 0) {
+                              reinterpret_cast<void **>(&pParamEq)) >= 0) {
       DSFXParamEq params = aBassEqParams[mode][i];
       params.fGain *= fScalingFactor;
       pParamEq->SetAllParameters(&params);
@@ -674,10 +677,10 @@ void CAEStreamingChannel::Service() {
                                  nullptr, 0) >= 0) {
     if (read > 0)
       memcpy(pAudio, m_pReadBuffer, read < dwBytes ? read : dwBytes);
-    memset((char *)pAudio + read, 0, 0x60000 - read);
+    memset(static_cast<char *>(pAudio) + read, 0, 0x60000 - read);
 
     for (unsigned int i = 0; i < dwBytes / 4; i++)
-      ((DWORD *)pAudio)[i] |= 0x10001;
+      static_cast<DWORD *>(pAudio)[i] |= 0x10001;
 
     m_pDirectSoundBuffer->Unlock(pAudio, dwBytes, nullptr, 0);
   }

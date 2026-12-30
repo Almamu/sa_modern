@@ -46,6 +46,7 @@
 #include "../Vehicles/QuadBike.h"
 #include "../Vehicles/Trailer.h"
 #include "CheatKeys.h"
+#include "carctrl.h"
 #include "pickups.h"
 #include "script.h"
 #include <string.h>
@@ -993,7 +994,19 @@ CVehicle *CCheat::VehicleCheat(int32 modelId) {
     return nullptr;
   }
 
-  if (CPools::GetVehiclePool().GetNoOfUsedSpaces() > CHEAT_MAX_VEHICLES) {
+  // Port fix (#6090, #5824's Car Spawn Distance): PC gave up when the vehicle
+  // pool held more than CHEAT_MAX_VEHICLES (50 of its 110), a limit its own
+  // traffic and parked cars stayed under. With the setting above 1 they come
+  // from a wider ring around the player, up to 70 random cars and parked ones
+  // to 80 in the pool (CARGEN_SPAWN_MIN_FREE_SLOTS), so a player standing in a
+  // town often has more than 50 around and every vehicle cheat said "cheat
+  // activated" and made nothing. There the cheat only keeps the free slots
+  // RemoveCarsIfThePoolGetsFull keeps (CAR_POOL_MIN_FREE_SLOTS); at 1 it's PC's
+  int32 MostVehicles =
+      CCarCtrl::GetCarSpawnDistanceSetting() > 1.0f
+          ? CPools::GetVehiclePool().GetSize() - CAR_POOL_MIN_FREE_SLOTS
+          : CHEAT_MAX_VEHICLES;
+  if (CPools::GetVehiclePool().GetNoOfUsedSpaces() > MostVehicles) {
     return nullptr;
   }
 

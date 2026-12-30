@@ -24,4 +24,7 @@ public:
   uint8 *GetMem(s_native numBytes, int32 alignment);
   void Optimise();
   void Reset();
+  // #6075: the bytes given out and the pool's size (the performance overlay's)
+  uint32 GetUsed() const { return m_currByte; }
+  uint32 GetSize() const { return m_size; }
 };

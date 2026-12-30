@@ -1,15 +1,18 @@
-// The streaming memory budget's sizes (#6066), not PC's: what sa.ini's [Game]
+// The streaming memory budget (#6066), not PC's: what sa.ini's [Game]
 // StreamingMemory chooses, and with `auto` (the default) how big the budget
 // starts, how far it may grow and when it gives memory back, from the
-// machine's memory and the size of the images' files. CStreaming
-// (streaming.cpp, "The streaming memory budget") keeps the counts and calls
-// these; nothing here touches the game, so
+// machine's memory (the platform layer's psGetMemoryInfo) and the size of the
+// images' files. CStreamingBudget keeps the budget's state and works out its
+// sizes; CStreaming (streaming.cpp, "The streaming memory budget") applies
+// them: it keeps ms_memoryUsed and ms_memoryAvailable, lets models go and
+// reads sa.ini. Nothing here touches the game, so
 // port/linux/tests/streaming_budget.cpp tests it alone. Sizes are bytes of IMG
 // data, as ms_memoryUsed counts them (each file's sectors), unless they say
-// otherwise.
+// otherwise. Real names unknown: none of this is PC's
 #pragma once
 
-#include <stdint.h>
+#include "../Core/dma.h"
+#include "../skeleton/platform.h" // PsMemoryInfo
 
 #define STREAMING_BUDGET_MB (1024ll * 1024)
 // the least Auto goes down to under pressure, and where it starts with 1.0's
@@ -27,50 +30,72 @@
 #define STREAMING_BUDGET_FIXED_MOST_64 4096
 #define STREAMING_BUDGET_FIXED_MOST_32 512
 
-// What the machine has, in bytes; 0 where it isn't known. The address space is
-// the process's own, filled only on a 32-bit build
-struct CSystemMemory {
-  int64_t totalPhysical;
-  int64_t availablePhysical;
-  int64_t totalAddress;
-  int64_t availableAddress;
-};
-
-// the platform's figures now: GlobalMemoryStatusEx on Windows, /proc on Linux,
-// the Mach host's statistics on macOS. False if none could be read
-bool StreamingBudgetQueryMemory(CSystemMemory *pMemory);
-
-// sa.ini's StreamingMemory: 0 for `auto`, else the megabytes chosen, within
-// the fixed range of this build (32-bit or not). `*pValid` false for a value
-// it can't read, which is taken as `auto`
-int32_t StreamingBudgetParseChoice(const char *pText, bool wide, bool *pValid);
-// sa.ini's StreamingVehicleModels: 0 for `auto` (from the budget), else the
-// count, 22 to 212. `*pValid` as above
-int32_t StreamingBudgetParseVehicles(const char *pText, bool *pValid);
-
-// the memory the OS and the other programs keep (Auto doesn't grow into it):
-// 2 GB, or an eighth of the machine's memory if that's more
-int64_t StreamingBudgetHeadroom(const CSystemMemory &memory);
-// the most Auto may grow to now, with `used` loaded, for data files of `data`
-// bytes in all (it never needs more than every file)
-int64_t StreamingBudgetMost(const CSystemMemory &memory, int64_t used,
-                            int64_t data, bool wide);
-// Auto's first budget: an image set bigger than 1.0's starts bigger, as its
-// files are (two fifths of it, at least STREAMING_BUDGET_AUTO_START)
-int64_t StreamingBudgetStart(const CSystemMemory &memory, int64_t data,
-                             bool wide);
-// how much memory the machine is short of: more than a quarter of the headroom
-// gone, or a 32-bit build's address space down to 512 MB. 0 when it isn't
-int64_t StreamingBudgetShortfall(const CSystemMemory &memory, bool wide);
-// Auto's budget after a second in which `thrash` loads were of files it let go
-// less than STREAMING_BUDGET_THRASH_MS before and `overs` times nothing could
-// be let go while over it: smaller when the machine is short, bigger by a
-// quarter (at least 64 MB) when the streaming was starved and there's room
-int64_t StreamingBudgetStep(int64_t budget, const CSystemMemory &memory,
-                            int64_t used, int64_t data, bool wide,
-                            uint32_t thrash, uint32_t overs);
 #define STREAMING_BUDGET_THRASH_MS 5000
 #define STREAMING_BUDGET_THRASH_STARVED 8
-// the vehicle models kept loaded for a budget: one per 5 MB (102 at 512 MB,
-// where it was 100), 22 (PC's) to 212 (every one)
-int32_t StreamingBudgetVehicleModels(int64_t budget);
+
+class CStreamingBudget {
+public:
+  // sa.ini's StreamingMemory: 0 for `auto`, else the megabytes chosen; and
+  // whether it was read yet (Init2 reads it, or the menu's row before the
+  // first load)
+  static Int32 ms_nMemoryChoice;
+  static bool8 ms_bMemoryChoiceRead;
+  // sa.ini's StreamingVehicleModels: 0 for `auto` (from the budget), else the
+  // count chosen
+  static Int32 ms_nVehicleChoice;
+  // what the budget is going to: CStreaming::ms_memoryAvailable is it, or above
+  // it while it steps down
+  static Int64 ms_nTarget;
+  // while CStreaming::MakeSpaceFor or UpdateMemoryBudget lets files go to keep
+  // within the budget: RemoveModel notes when (CStreamingInfo's letGoAt) and
+  // counts them
+  static bool8 ms_bLettingGo;
+  // this second's files let go for the budget, files asked for again within
+  // STREAMING_BUDGET_THRASH_MS of that, and MakeSpaceFor's calls that found
+  // nothing to let go; and the first two since the start (CStreaming::GetStats)
+  static UInt32 ms_nLetGo, ms_nThrash, ms_nOvers;
+  static UInt64 ms_nLetGoTotal, ms_nThrashTotal;
+  // $GTASA_STREAMING_TRACE: a line a second of the budget and those counts
+  static bool8 ms_bTrace;
+
+  // a 64-bit build (the 32-bit builds' fixed choices and Auto are smaller)
+  static bool8 IsWide() { return sizeof(void *) == 8; }
+  // a file let go (RemoveModel, while ms_bLettingGo), and one asked for again
+  // that was, `sinceLetGo` ms before (RequestModel)
+  static void NoteLetGo();
+  static void NoteAskedAgain(Int32 sinceLetGo);
+  // the second's counts done with (UpdateMemoryBudget)
+  static void StartSecond();
+
+  // sa.ini's StreamingMemory: 0 for `auto`, else the megabytes chosen, within
+  // the fixed range of this build (32-bit or not). `*pValid` false for a value
+  // it can't read, which is taken as `auto`
+  static Int32 ParseChoice(const char *pText, bool8 wide, bool8 *pValid);
+  // sa.ini's StreamingVehicleModels: 0 for `auto` (from the budget), else the
+  // count, 22 to 212. `*pValid` as above
+  static Int32 ParseVehicles(const char *pText, bool8 *pValid);
+  // the memory the OS and the other programs keep (Auto doesn't grow into it):
+  // 2 GB, or an eighth of the machine's memory if that's more
+  static Int64 GetHeadroom(const PsMemoryInfo &memory);
+  // the most Auto may grow to now, with `used` loaded, for data files of
+  // `data` bytes in all (it never needs more than every file)
+  static Int64 GetMost(const PsMemoryInfo &memory, Int64 used, Int64 data,
+                       bool8 wide);
+  // Auto's first budget: an image set bigger than 1.0's starts bigger, as its
+  // files are (two fifths of it, at least STREAMING_BUDGET_AUTO_START)
+  static Int64 GetStart(const PsMemoryInfo &memory, Int64 data, bool8 wide);
+  // how much memory the machine is short of: more than a quarter of the
+  // headroom gone, or a 32-bit build's address space down to 512 MB. 0 when it
+  // isn't
+  static Int64 GetShortfall(const PsMemoryInfo &memory, bool8 wide);
+  // Auto's budget after a second in which `thrash` loads were of files it let
+  // go less than STREAMING_BUDGET_THRASH_MS before and `overs` times nothing
+  // could be let go while over it: smaller when the machine is short, bigger
+  // by a quarter (at least 64 MB) when the streaming was starved and there's
+  // room
+  static Int64 Step(Int64 budget, const PsMemoryInfo &memory, Int64 used,
+                    Int64 data, bool8 wide, UInt32 thrash, UInt32 overs);
+  // the vehicle models kept loaded for a budget: one per 5 MB (102 at 512 MB,
+  // where it was 100), 22 (PC's) to 212 (every one)
+  static Int32 GetVehicleModels(Int64 budget);
+};

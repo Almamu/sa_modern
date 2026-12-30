@@ -96,6 +96,8 @@ public:
                            bool8 bMakeSound, float fCamShake, bool8 noDamage);
   static void Update();
   static uint8 GetExplosionActiveCounter(UInt8 i);
+  // #6075: the explosions going on (the performance overlay's)
+  static int32 GetNumActive();
   static void ResetExplosionActiveCounter(UInt8 i);
   static bool8 DoesExplosionMakeSound(UInt8 i);
   static eExplosionType GetExplosionType(UInt8 i);

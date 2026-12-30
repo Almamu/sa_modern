@@ -107,6 +107,10 @@ enum RQCommand {
   // as per-instance attributes (RQ_INSTANCE_LOCATION)
   rqInstanceData,
   rqDrawIndexedInstanced,
+  // PC (#6075): a GPU timestamp of the performance overlay's (an RQGpuMark),
+  // queued only while it's shown; the backends that time the shadow map's
+  // passes (GL ES 2, Vulkan) write it, the others skip it
+  rqGpuMark,
   RQC_MAX,
 };
 
@@ -132,6 +136,40 @@ using RQCommandFunction = void (*)(char *&);
 // the room left at the end, for RQ_WRAP
 #define RQ_END_ROOM 64u
 
+// PC (#6075): the performance overlay's figures (platform/renderer_stats.h,
+// bawines2.cpp's PortRendererGetStats), the queue's (RenderQueue::stats).
+// Totals since the start. wanted is set while the overlay is shown: the main
+// thread's waits and the queue's thread's sleeps are timed, and the backends
+// write their GPU timestamps, only then
+struct RQStats {
+  bool wanted = false;
+  // the main thread's: the draws queued (RQDraw.cpp), and the copies the next
+  // instanced draw makes (RQInstanceData's count)
+  unsigned long long draws = 0, triangles = 0, instancedDraws = 0,
+                     instances = 0;
+  unsigned nextInstances = 0;
+  // the main thread's waits on the queue's thread, and that thread's sleeps.
+  // The totals other threads read are aligned to 8 bytes, as an i386 build's
+  // lock-free 64-bit atomics need (a struct's member is aligned to 4 there)
+  unsigned long long mainWaitNs = 0;
+  alignas(8) unsigned long long idleNs = 0;
+  // the queue's thread's (a backend's): the pipelines a draw looked for in
+  // its cache, and those that weren't there
+  alignas(8) unsigned long long pipelineLookups = 0;
+  alignas(8) unsigned long long pipelineMisses = 0;
+  // a backend's (any thread): the frames whose GPU time came in, and the last
+  // one's; and the same for the shadow map's caster passes in a frame
+  unsigned gpuFrames = 0, gpuShadowFrames = 0;
+  alignas(8) unsigned long long gpuFrameNs = 0;
+  alignas(8) unsigned long long gpuShadowNs = 0;
+
+  bool Wanted() { return __atomic_load_n(&wanted, __ATOMIC_RELAXED); }
+  void Draw(RQDrawMode mode, unsigned int count, bool instanced);
+  void PipelineLookup(bool found);
+  void GpuFrame(unsigned long long frameNs);
+  void GpuShadow(unsigned long long shadowNs);
+};
+
 struct RenderQueue {
   // PC: RQC_MAX of each (was 50, Android's command count, which the stencil
   // commands outgrow)
@@ -139,6 +177,7 @@ struct RenderQueue {
   int commandSizes[RQC_MAX];
   const char *commandNames[RQC_MAX];
   bool multiThread;
+  RQStats stats; // PC (#6075): the performance overlay's
   char *queueStart;
   char *queueEnd;
   char *renderPointer; // the queue's thread's: its next command
@@ -263,6 +302,25 @@ struct RenderQueue {
 // defined in RenderQueue.cpp
 extern RenderQueue *renderQueue;
 
+// PC (#6075): the overlay's figures from the backends, which run before the
+// queue exists too (a backend's device opens, and draws its first frame, as
+// RenderWare's driver opens): nothing then
+inline bool RQStatsWanted() {
+  return renderQueue && renderQueue->stats.Wanted();
+}
+inline void RQStatsGpuFrame(unsigned long long frameNs) {
+  if (renderQueue)
+    renderQueue->stats.GpuFrame(frameNs);
+}
+inline void RQStatsGpuShadow(unsigned long long shadowNs) {
+  if (renderQueue)
+    renderQueue->stats.GpuShadow(shadowNs);
+}
+inline void RQStatsPipelineLookup(bool found) {
+  if (renderQueue)
+    renderQueue->stats.PipelineLookup(found);
+}
+
 // defined in RenderQueue.cpp
 void RQ_CheckThread();
 
@@ -270,6 +328,15 @@ template <typename T> inline T RQMax(T a, T b) { return a > b ? a : b; }
 
 // defined in RenderQueue.cpp (PC: was es2/RQES2Misc.cpp)
 extern "C" bool RQCaps[RQC_MAXCAP];
+
+// defined in RenderQueue.cpp: the backends' swaps add to it, a total since the
+// start ($GTASA_PORT_RATE's trace takes its difference)
+extern unsigned long long rqRateSwap;
+// rqGpuMark's data: which mark
+enum RQGpuMark {
+  RQGM_ShadowBegin, // a caster pass of the shadow map begins
+  RQGM_ShadowEnd,   // and ends
+};
 
 inline bool RQIsPowerOf2(unsigned int val) { return (val & (val - 1)) == 0; }
 

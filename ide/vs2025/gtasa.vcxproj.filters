@@ -531,6 +531,9 @@
     <ClCompile Include="..\..\src\Game\Core\Screenshot.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\Core\PerfOverlay.cpp">
+      <Filter>src\Game\Core</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp">
       <Filter>src\Game\Core</Filter>
     </ClCompile>
@@ -1763,6 +1766,9 @@
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\Screenshot.h">
+      <Filter>src\Game\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\Core\PerfOverlay.h">
       <Filter>src\Game\Core</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h">

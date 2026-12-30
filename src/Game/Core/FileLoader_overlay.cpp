@@ -75,6 +75,7 @@ using ColTag = struct {
   int32 size;
 };
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../IOP/cdstream/CdStream.h"
 #include "../RwStuff/NodeNamePlugin.h"
 #include "../RwStuff/TxdLoad.h"
@@ -2296,7 +2297,8 @@ void CStreaming::LoadCdDirectory() {
   for (i = 1; i < NUM_STREAMING_IMAGES; i++)
     ms_imageOffsets[i] = -1;
 
-  ms_imageSize = GetGTA3ImgSize();
+  // gta3.img, the first image in the list, by its own handle (#5998)
+  ms_imageSize = GetGTA3ImgSize(ms_files[0].m_lsn);
 
   // original bug: the name is read before the bound is tested, so with all
   // eight images in use it reads past ms_files
@@ -2324,6 +2326,9 @@ void CStreaming::LoadCdDirectory() {
 
   ms_lastImageRead = 0;
   ms_imageSize /= CDSTREAM_SECTOR_SIZE;
+  PortLogInfo("streaming: gta3.img is %llu MB (%llu sectors)\n",
+              (unsigned long long)(ms_imageSize * CDSTREAM_SECTOR_SIZE >> 20),
+              (unsigned long long)ms_imageSize);
 }
 
 // Android's, with PC's reads, and the unused `isValid` Android declares put to

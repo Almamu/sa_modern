@@ -337,6 +337,7 @@ void RenderCasterObject(CEntity *pEntity) {
   RwObject *object = pEntity->GetRwObject();
   if (!object)
     return;
+  CShadowMap::CountCasters(1); // #6075
   if (RwObjectGetType(object) == rpATOMIC)
     RenderCasterAtomicCB((RpAtomic *)object, nullptr);
   else if (RwObjectGetType(object) == rpCLUMP)
@@ -372,6 +373,7 @@ int CompareStaticCasters(const void *a, const void *b) {
 }
 
 void RenderStaticCasters() {
+  CShadowMap::CountCasters(numStaticCasters); // #6075
   qsort(aStaticCasters, numStaticCasters, sizeof(StaticCaster),
         CompareStaticCasters);
   const bool instancing = PortInstancingSupported() != FALSE;
@@ -713,7 +715,12 @@ void SetRingReceivers() {
 
 bool IsShadowMapSupported() { return PortShadowMapSupported() != FALSE; }
 
+int32 CShadowMap::ms_nCastersDrawn;
+int32 CShadowMap::ms_nCastersLastFrame;
+
 void CShadowMap::Update() {
+  ms_nCastersLastFrame = ms_nCastersDrawn; // #6075
+  ms_nCastersDrawn = 0;
   bOn = false;
   if (!IsShadowMapChosen() || !IsShadowMapSupported())
     return;

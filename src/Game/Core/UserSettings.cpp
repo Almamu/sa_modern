@@ -438,6 +438,11 @@ const UserSettingsKey UserSettingsKeys[] = {
     {"Display", "SubtitleOpacity",
      "The subtitles' background's opacity in percent: 25, 50, 75 (the default) "
      "or 100"},
+    {"Display", "PerfOverlay",
+     "Display > Other's Performance Overlay (#6075): off (the default), "
+     "simple (the frame's times) or detailed (and the streaming, memory, "
+     "renderer and the pools and lists); [Bindings] PERF_OVERLAY's key "
+     "cycles it"},
     {"Audio", "SfxVolume", "0 to 64"},
     {"Audio", "RadioVolume", "0 to 64"},
     {"Audio", "RadioStation",
@@ -533,6 +538,11 @@ const UserSettingsKey UserSettingsKeys[] = {
     BINDING(TAKE_SCREEN_SHOT),
     BINDING(SHOW_MOUSE_POINTER_TOGGLE),
     BINDING(SWITCH_CAM_DEBUG_MENU),
+    // not an action (#6075): the key that cycles the performance overlay
+    // (CPerfOverlay), keyboard keys only
+    {"Bindings", "PERF_OVERLAY",
+     "The performance overlay's key (Off, Simple, Detailed): Key: and Key2: "
+     "only, F9 by default"},
     // the second player's pad (#5954): Controller Setup with Player 2
     // chosen. The keyboard and the mouse are always the first player's
     {"Player2", "InvertPadLeftX", "0 or 1"},
@@ -1550,6 +1560,8 @@ const NamedKey NamedKeys[] = {
      "0"}, // Display's HUD page
     {"HudScale", "Display", "HudScale", false, NamedKey::NUMBER, 50, 150,
      "100"},
+    {"PerfOverlay", "Display", "PerfOverlay", false, NamedKey::TEXT, 0, 0,
+     "off"}, // #6075
     {"SubtitleSize", "Display", "SubtitleSize", false, NamedKey::NUMBER, 50,
      200, "100"},
     {"SubtitleColour", "Display", "SubtitleColour", false, NamedKey::NUMBER, 0,
@@ -1590,14 +1602,14 @@ const NamedKey NamedKeys[] = {
      0, 50, "3"}, // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5704
-    // #5708, #6066: `auto` or megabytes, checked by StreamingBudget.cpp's
-    // StreamingBudgetParseChoice (StreamingBudget.h's ranges). It replaced
+    // #5708, #6066: `auto` or megabytes, checked by
+    // CStreamingBudget::ParseChoice (StreamingBudget.h's ranges). It replaced
     // StreamingMemoryMB (UserSettingsUpgrade)
     {"StreamingMemory", "Game", "StreamingMemory", false, NamedKey::TEXT, 0, 0,
      "auto"},
     // #5778, #6066: `auto` (from the budget) or 22 (PC's,
     // STREAMING_DEFAULT_VEHICLES_LOADED) to 212 (every vehicle model,
-    // NUM_VEHICLE_MODEL_INFOS), checked by StreamingBudgetParseVehicles
+    // NUM_VEHICLE_MODEL_INFOS), checked by CStreamingBudget::ParseVehicles
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false,
      NamedKey::TEXT, 0, 0, "auto"},
     {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1,

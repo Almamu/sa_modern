@@ -44,6 +44,7 @@
 #define PortRendererCreateContext RQ_BACKEND_NAME(PortRendererCreateContext)
 #define PortRendererMakeCurrent RQ_BACKEND_NAME(PortRendererMakeCurrent)
 #define PortRendererCanBlit RQ_BACKEND_NAME(PortRendererCanBlit)
+#define PortRendererVideoMemory RQ_BACKEND_NAME(PortRendererVideoMemory)
 #define PortRendererBindBackBuffer RQ_BACKEND_NAME(PortRendererBindBackBuffer)
 #define PortRendererBlitFromBackBuffer                                         \
   RQ_BACKEND_NAME(PortRendererBlitFromBackBuffer)
@@ -138,4 +139,5 @@
 #define RQ_Command_rqInstanceData RQ_BACKEND_NAME(RQ_Command_rqInstanceData)
 #define RQ_Command_rqDrawIndexedInstanced                                      \
   RQ_BACKEND_NAME(RQ_Command_rqDrawIndexedInstanced)
+#define RQ_Command_rqGpuMark RQ_BACKEND_NAME(RQ_Command_rqGpuMark)
 #endif

@@ -581,8 +581,14 @@ else()
   message(STATUS "Linux port: movies null")
 endif()
 
+# the machine's memory for the streaming budget (#6066, skeleton/platform.h's psGetMemoryInfo), one unit per OS
+if(APPLE)
+  set(MEMORY_SOURCE platform/memory_macos.cpp)
+else()
+  set(MEMORY_SOURCE platform/memory_linux.cpp)
+endif()
 # the ones that read the game's headers get its flags (the precompiled header's text, /J)
-set(PLATFORM_GAME_SOURCES platform/osw_linux.cpp platform/cdstream_linux.cpp platform/aliases.cpp ${WINDOW_SOURCE}
+set(PLATFORM_GAME_SOURCES platform/osw_linux.cpp ${MEMORY_SOURCE} platform/cdstream_linux.cpp platform/aliases.cpp ${WINDOW_SOURCE}
     ${RENDER_SOURCE} platform/discord_presence.cpp)
 set(PLATFORM_SOURCES platform/win32.cpp platform/crt.c platform/paths.cpp platform/settings.cpp platform/dinput_port.cpp
     platform/dinput_pads.cpp platform/diagnostics.cpp platform/hang_watchdog.cpp platform/crash_report.cpp
@@ -790,8 +796,10 @@ target_link_libraries(user_settings_test PRIVATE gtasa_port_flags)
 add_test(NAME user_settings COMMAND user_settings_test)
 
 # The streaming memory budget's sizes (#6066): sa.ini's choices, Auto's start, growth and give-back on made-up machines
-add_executable(streaming_budget_test tests/streaming_budget.cpp ${ROOT}/src/Game/Renderer/StreamingBudget.cpp)
+add_executable(streaming_budget_test tests/streaming_budget.cpp ${ROOT}/src/Game/Renderer/StreamingBudget.cpp
+               ${MEMORY_SOURCE})
 target_link_libraries(streaming_budget_test PRIVATE gtasa_port_flags)
+target_include_directories(streaming_budget_test PRIVATE ${ROOT}/src/Game ${GTASA_RW_INCLUDE})
 add_test(NAME streaming_budget COMMAND streaming_budget_test)
 
 # The PS2's native rasters (#5949): skyrasdecode.c as it is, each case a raster stored with the PS2's own twiddles and

@@ -83,7 +83,7 @@ public:
   RwObject *CreateInstance(RwMatrix *pMatrix) override;
   void DeleteRwObject() override;
   virtual void SetClump(RpClump *pClump);
-  RpClump *GetClump() { return (RpClump *)m_pRwObject; }
+  RpClump *GetClump() { return reinterpret_cast<RpClump *>(m_pRwObject); }
   void SetAnimFile(const char *pName) override;
   void ConvertAnimFileIndex() override;
   // an index again once ConvertAnimFileIndex has run (#4471). Only the port has

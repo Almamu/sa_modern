@@ -1086,6 +1086,27 @@ int32 CVisibilityPlugins::GetClumpAlpha(RpClump *pClump) {
 
 void CVisibilityPlugins::InitAlphaAtomicList() { m_alphaList.Clear(); }
 
+void CVisibilityPlugins::GetAlphaListUse(int32 list, int32 *pUsed,
+                                         int32 *pSize) {
+  const CLinkList<AlphaObjectInfo> *pList;
+  switch (list) {
+  case ALPHA_LIST_ENTITIES:
+    pList = &m_alphaEntityList;
+    break;
+  case ALPHA_LIST_UNDERWATER:
+    pList = &m_alphaUnderwaterEntityList;
+    break;
+  case ALPHA_LIST_BOATS:
+    pList = &m_alphaBoatAtomicList;
+    break;
+  default:
+    pList = &m_alphaReallyDrawLastList;
+    break;
+  }
+  *pUsed = pList->GetNumUsed();
+  *pSize = *pUsed + pList->GetNumFree();
+}
+
 void CVisibilityPlugins::InitAlphaEntityList() {
   m_alphaEntityList.Clear();
   NumAlphaEntityOrder = 0; // #5827

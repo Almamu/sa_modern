@@ -39,4 +39,12 @@ public:
   static bool IsOn();
   static bool Covers(const CVector &point, CEntity *pEntity);
   static void Shutdown();
+  // #6075: the casters the last frame's passes drew (the performance
+  // overlay's), and a pass's count of them
+  static int32 GetNumCasters() { return ms_nCastersLastFrame; }
+  static void CountCasters(int32 count) { ms_nCastersDrawn += count; }
+
+private:
+  static int32 ms_nCastersDrawn;     // this frame's passes'
+  static int32 ms_nCastersLastFrame; // the last frame's
 };

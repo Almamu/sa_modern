@@ -25,6 +25,7 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
+#include "../Core/PerfOverlay.h" // Display > Other's Performance Overlay (#6075)
 #include "../Core/Stats.h"
 #include "../Core/Timer.h"
 #include "../Core/localisation.h"
@@ -1214,6 +1215,12 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pExtraString = TheText.Get(
             CCarCtrl::GetKeepTrafficSetting() ? "FEM_ON" : "FEM_OFF");
         break;
+      case MENUOPT_PERF_OVERLAY: // #6075: Off, Simple or Detailed
+        pExtraString = TheText.Get(
+            CPerfOverlay::GetLevel() == PERF_OVERLAY_SIMPLE     ? "FED_OVS"
+            : CPerfOverlay::GetLevel() == PERF_OVERLAY_DETAILED ? "FED_OVD"
+                                                                : "FEM_OFF");
+        break;
       case MENUOPT_STARTUP_WINDOW: {
         // the start-up window, Show or Skip (sa_data_files' FED_SWS and
         // FED_SWK)
@@ -1786,7 +1793,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       case MENUOPT_SLIDER_LOD:
         y_pos = SLIDER_Y;
-        // #6026: 1.68 times PC's, from LOD_SLIDER_X (the five languages'
+        // #6026: 1.52 times PC's, from LOD_SLIDER_X (the five languages'
         // row names end before it), with as many more segments
         xbound = DisplaySlider(
             StretchX(LOD_SLIDER_X), StretchY(y_pos),

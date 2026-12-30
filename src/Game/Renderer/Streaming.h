@@ -95,6 +95,11 @@ class CStreamingInfo {
   uint32 m_cdPosn;
   uint32 m_cdSize;
   uint8 m_status;
+  // sa_modern's (#6066): when the streaming memory budget let this file go, on
+  // the game clock; 0 for not since it was last asked for (RemoveModel,
+  // RequestModel: CStreamingBudget's thrash count). Not PC's: nothing saves
+  // this structure
+  uint32 m_letGoAt;
   static CStreamingInfo *ms_pArrayBase;
   friend class CStreaming;
 
@@ -126,6 +131,8 @@ public:
   void SetNextModelOnCd(int16 next) { m_nextModelOnCd = next; }
   void SetCdImage(int32 image) { m_image = image; }
   static void SetArrayBase(CStreamingInfo *pBase) { ms_pArrayBase = pBase; }
+  uint32 GetLetGoAt() { return m_letGoAt; }
+  void SetLetGoAt(uint32 time) { m_letGoAt = time; }
 };
 
 struct CStreamingFile {
@@ -137,15 +144,17 @@ struct CStreamingFile {
 // sa_modern's (#6066): the streaming's figures, for the performance overlay
 // (CStreaming::GetStats). The totals only count up, from the start
 struct CStreamingStats {
-  Int64 budgetBytes;      // the memory budget now (ms_memoryAvailable)
-  bool autoBudget;        // sa.ini's StreamingMemory is `auto`
-  Int64 usedBytes;        // what's loaded (ms_memoryUsed)
-  int32 requestsInFlight; // files requested or being read
-  bool bigModelLoading;  // a file too big for one channel (ms_bLoadingBigModel)
-  uint64 evictionsTotal; // files the budget let go (MakeSpaceFor's, the trim's)
-  uint64 thrashTotal;    // of those, asked for again within 5 s
-  uint64 waitsTotal;     // the main thread's waits for a read
-  uint64 waitNsTotal;    // and their time, in nanoseconds
+  Int64 m_nBudgetBytes;      // the memory budget now (ms_memoryAvailable)
+  bool8 m_bAutoBudget;       // sa.ini's StreamingMemory is `auto`
+  Int64 m_nUsedBytes;        // what's loaded (ms_memoryUsed)
+  Int32 m_nRequestsInFlight; // files requested or being read
+  bool8 m_bBigModelLoading;  // a file too big for one channel
+                             // (ms_bLoadingBigModel)
+  UInt64 m_nEvictionsTotal;  // files the budget let go (MakeSpaceFor's, the
+                             // trim's: CStreamingBudget)
+  UInt64 m_nThrashTotal;     // of those, asked for again within 5 s
+  UInt64 m_nWaitsTotal;      // the main thread's waits for a read (CdStream's)
+  UInt64 m_nWaitNsTotal;     // and their time, in nanoseconds
 };
 
 class CStreaming {
@@ -379,6 +388,11 @@ public:
   // and Update's step of it: the step down and Auto's once a second
   static void SetMemoryBudget(Int64 budget, const char *pWhy);
   static void UpdateMemoryBudget();
+  // sa_modern's (#6066): every file the images hold, as ms_memoryUsed would
+  // count them all loaded; and sa.ini's StreamingMemory read into
+  // CStreamingBudget (once: Init2, or the menu's row before it)
+  static Int64 GetImagesSize();
+  static void ReadMemoryChoice();
   static void GetStats(CStreamingStats *pStats);
   // Display > View Distance's Streaming Memory row (#6066): sa.ini's
   // StreamingMemory, 0 for Auto, else the megabytes; set, it's kept in sa.ini
@@ -444,7 +458,10 @@ private:
   static uint32 ms_imageOffsets[NUM_STREAMING_IMAGES];
   static uint32 ms_imageSizes[NUM_STREAMING_IMAGES];
   static uint32 ms_interiorImageOffsets[2];
-  static uint32 ms_imageSize;
+  // gta3.img's size: bytes, then sectors (LoadCdDirectory). 64-bit (#5998):
+  // PC's uint32 held the bytes of an image over 4 GB wrapped. Only
+  // GetCdImageOffset reads it, and nothing calls that
+  static UInt64 ms_imageSize;
   static uint32 ms_lastImageRead;
   static CStreamingInfo *ms_pStartLoadedList;
   static CStreamingInfo *ms_pEndLoadedList;

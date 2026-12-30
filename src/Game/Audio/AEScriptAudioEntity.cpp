@@ -375,7 +375,8 @@ void CAEScriptAudioEntity::UpdateParameters(CAESound *pSound, Int16 PlayTime) {
               SND_BANK_SLOT_PLAYER_ENGINE_P, SND_BANK_GENRL_CRANE_P,
               SND_GENRL_CRANE_P_CRANE_LIMIT, SOUND_CRANE_MOVE_STOP,
               *pSound->GetpPosition(),
-              (CPhysical *)pSound->GetpPhysicalEntity(), -12.0f, 1.0f, 0, 2.5f);
+              static_cast<CPhysical *>(pSound->GetpPhysicalEntity()), -12.0f,
+              1.0f, 0, 2.5f);
         } else {
           pSound->SetEmittedVolume(m_fCraneVolume);
           pSound->SetRelativeFrequency(m_fCraneFrequencyScaling);
@@ -807,9 +808,8 @@ void CAEScriptAudioEntity::ProcessMissionAudioEvent(UInt16 Event,
     break;
   case SOUND_PED_DEATH_CRUNCH:
     if (CLocalisation::Blood() && pPhysical && pPhysical->GetIsTypePed())
-      ((CPed *)pPhysical)
-          ->m_PedAudioEntity.AddAudioEvent(AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f,
-                                           pPhysical, 0, 0, 0);
+      AsPed(pPhysical)->m_PedAudioEntity.AddAudioEvent(
+          AUDIO_EVENT_PED_CRUNCH, 0.0f, 1.0f, pPhysical, 0, 0, 0);
     break;
   case SOUND_VERTICAL_BIRD_LIFT_START:
     PlayMissionBankSound(Event, vPosition, pPhysical,

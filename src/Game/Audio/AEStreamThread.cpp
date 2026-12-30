@@ -77,7 +77,7 @@ void CAEStreamThread::WaitForExit() { WaitForSingleObject(m_thread, INFINITE); }
 // it declares are used: the stream pauses while the game is in the background,
 // and plays again when it comes back
 DWORD WINAPI CAEStreamThread::MainLoop(void *pData) {
-  CAEStreamThread *_this = (CAEStreamThread *)pData;
+  CAEStreamThread *_this = static_cast<CAEStreamThread *>(pData);
   UInt32 lastTime, now;
 
   bool wasForeground = true, Foreground, wasPlaying = false;

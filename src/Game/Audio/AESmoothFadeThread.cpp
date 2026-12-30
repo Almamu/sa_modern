@@ -287,7 +287,7 @@ void CAESmoothFadeThread::Service() {
 
 DWORD WINAPI CAESmoothFadeThread::SmoothFadeProc(LPVOID param) {
   // the thread's parameter is the object (the DWARF's name for it)
-  CAESmoothFadeThread *_this = (CAESmoothFadeThread *)param;
+  CAESmoothFadeThread *_this = static_cast<CAESmoothFadeThread *>(param);
 
   while (_this->m_bActive) {
     _this->Service();

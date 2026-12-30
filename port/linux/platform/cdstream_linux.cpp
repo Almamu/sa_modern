@@ -165,11 +165,14 @@ void *ReaderMain(void *) {
 
 } // namespace
 
-int32 GetGTA3ImgSize() {
+// slot 0 was PC's, an SFX pak by then; and an int32 (CdStream.h, #5998)
+Int64 GetGTA3ImgSize(int32 image) {
+  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
   struct stat info;
-  if (imageFiles[0] < 0 || fstat(imageFiles[0], &info) != 0)
+  if (image < 0 || i >= MAX_CDIMAGES || imageFiles[i] < 0 ||
+      fstat(imageFiles[i], &info) != 0)
     return 0;
-  return (int32)info.st_size;
+  return (Int64)info.st_size;
 }
 
 void CdStreamInit(int count) {
@@ -321,8 +324,25 @@ int CdStreamGetStatus(int cid) {
 
 int CdStreamGetLastPosn() { return lastPosnRead; }
 
+// the main thread's waits in CdStreamSync and CdStreamWait, and their time
+// (#6066, CdStreamGetWaits)
+static uint64 waits, waitNanoseconds;
+
+static void CountWait(unsigned long long start) {
+  unsigned long long spent = PortNanoseconds() - start;
+  waits++;
+  waitNanoseconds += spent;
+  if (portRateTrace)
+    portRateCdWait += spent;
+}
+
+void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds) {
+  *pWaits = waits;
+  *pNanoseconds = waitNanoseconds;
+}
+
 int CdStreamSync(int cid) {
-  unsigned long long start = portRateTrace ? PortNanoseconds() : 0;
+  unsigned long long start = PortNanoseconds();
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
   if (channel.size)
@@ -333,8 +353,7 @@ int CdStreamSync(int cid) {
   channel.loading = false;
   int error = channel.error;
   pthread_mutex_unlock(&lock);
-  if (portRateTrace)
-    portRateCdWait += PortNanoseconds() - start;
+  CountWait(start);
   return error;
 }
 
@@ -344,7 +363,7 @@ int CdStreamSync(int cid) {
 // limit holds however slow the disk is (the read goes on, and a later
 // CdStreamGetStatus or CdStreamSync takes it)
 int CdStreamWait(int cid, unsigned int microseconds) {
-  unsigned long long start = portRateTrace ? PortNanoseconds() : 0;
+  unsigned long long start = PortNanoseconds();
   pthread_mutex_lock(&lock);
   Channel &channel = channels[cid];
   if (channel.size) {
@@ -377,8 +396,7 @@ int CdStreamWait(int cid, unsigned int microseconds) {
   }
   int ended = channel.size == 0;
   pthread_mutex_unlock(&lock);
-  if (portRateTrace)
-    portRateCdWait += PortNanoseconds() - start;
+  CountWait(start);
   return ended;
 }
 
