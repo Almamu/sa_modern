@@ -13,6 +13,7 @@
 #include "../ModelInfo/BaseModelInfo.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/PostEffects.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/lights.h"
 #include "Object.h"
 #include "ObjectData.h"
@@ -83,7 +84,7 @@ void *BreakableDestructor(void *geom, RwInt32 offset, RwInt32 size) {
     // `delete` (C++14) would tell the allocator the block is
     // sizeof(BreakInfo_t) bytes, not its kilobytes. Free it as what it was made
     // as
-    delete[] (char *)pInfo;
+    delete[] reinterpret_cast<char *>(pInfo);
   }
 
   return geom;
@@ -135,7 +136,7 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData,
   // the ports' (#4421): PC's 32-bit presence value, then PC's 0x34-byte header
   fakePtr Present = 0;
   RwStreamRead(pStream, &Present, sizeof(Present));
-  *ppInfo = (BreakInfo_t *)(u_native)Present;
+  *ppInfo = reinterpret_cast<BreakInfo_t *>(static_cast<u_native>(Present));
 
   if (*ppInfo == nullptr)
     return pStream;
@@ -177,33 +178,33 @@ RwStream *BreakableStreamRead(RwStream *pStream, RwInt32 len, void *pData,
 
   *pInfo = info;
 
-  char *memPtr = (char *)pInfo;
+  char *memPtr = reinterpret_cast<char *>(pInfo);
 
-  pInfo->verts = (float *)(memPtr + offVerts);
+  pInfo->verts = reinterpret_cast<float *>(memPtr + offVerts);
   RwStreamRead(pStream, (*ppInfo)->verts, sizeVerts);
 
-  pInfo->texCoords = (float *)(memPtr + offTexCoords);
+  pInfo->texCoords = reinterpret_cast<float *>(memPtr + offTexCoords);
   RwStreamRead(pStream, (*ppInfo)->texCoords, sizeTexCoords);
 
-  pInfo->preLitCols = (uint8 *)(memPtr + offPreLitCols);
+  pInfo->preLitCols = reinterpret_cast<uint8 *>(memPtr + offPreLitCols);
   RwStreamRead(pStream, (*ppInfo)->preLitCols, sizePreLitCols);
 
-  pInfo->vtxIndices = (uint16 *)(memPtr + offVtxIndices);
+  pInfo->vtxIndices = reinterpret_cast<uint16 *>(memPtr + offVtxIndices);
   RwStreamRead(pStream, (*ppInfo)->vtxIndices, sizeVtxIndices);
 
-  pInfo->groupId = (uint16 *)(memPtr + offGroupId);
+  pInfo->groupId = reinterpret_cast<uint16 *>(memPtr + offGroupId);
   RwStreamRead(pStream, (*ppInfo)->groupId, sizeGroupId);
 
-  pInfo->texNames = (Name32_t *)(memPtr + offTexNames);
+  pInfo->texNames = reinterpret_cast<Name32_t *>(memPtr + offTexNames);
   RwStreamRead(pStream, (*ppInfo)->texNames, sizeTexNames);
 
-  pInfo->texMaskNames = (Name32_t *)(memPtr + offTexNamesM);
+  pInfo->texMaskNames = reinterpret_cast<Name32_t *>(memPtr + offTexNamesM);
   RwStreamRead(pStream, (*ppInfo)->texMaskNames, sizeTexNamesM);
 
-  pInfo->matCols = (float *)(memPtr + offMatCols);
+  pInfo->matCols = reinterpret_cast<float *>(memPtr + offMatCols);
   RwStreamRead(pStream, (*ppInfo)->matCols, sizeMatCols);
 
-  pInfo->pTexture = (RwTexture **)(memPtr + offPTexture);
+  pInfo->pTexture = reinterpret_cast<RwTexture **>(memPtr + offPTexture);
 
   for (int32 groupId = 0; groupId < pInfo->numGroups; groupId++) {
     RwTexture *pTexture;
@@ -737,10 +738,10 @@ void BreakManager_c::Update(float timeStep) {
 }
 
 void BreakManager_c::Render(bool8 renderAlphas) {
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
 
   for (int32 i = 0; i < MAX_BREAK_OBJECTS; i++) {
     if (m_breakObjects[i].m_active) {
@@ -772,7 +773,7 @@ bool8 BreakObject_c::Init(CObject *pObj, RwV3d *vel, float error,
     return false;
 
   if (RwObjectGetType(pObj->m_pRwObject) == rpATOMIC) {
-    RpAtomic *pAtomic = (RpAtomic *)pObj->m_pRwObject;
+    RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(pObj->m_pRwObject);
     RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
     BreakInfo_t **ppBreakInfo =

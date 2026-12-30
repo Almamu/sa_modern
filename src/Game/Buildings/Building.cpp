@@ -58,7 +58,7 @@ void *CBuilding::operator new(size_t nSize) {
 // as ~CBuilding's deleting destructor (404130, accepted) inlines it, and there
 // the original's lea is [flags + index] too
 void CBuilding::operator delete(void *pVoid) {
-  CPools::GetBuildingPool().Delete((CBuilding *)pVoid);
+  CPools::GetBuildingPool().Delete(static_cast<CBuilding *>(pVoid));
 }
 
 void CBuilding::ReplaceWithNewModel(int32 index) {

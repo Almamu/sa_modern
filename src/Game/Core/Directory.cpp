@@ -26,7 +26,7 @@ CDirectory::~CDirectory() {
 void CDirectory::Init(int32 size, void *pBuffer) {
   m_number = 0;
   m_size = size;
-  m_pDirInfo = (DirectoryInfo *)pBuffer;
+  m_pDirInfo = static_cast<DirectoryInfo *>(pBuffer);
   m_bOwnBuffer = false;
 }
 
@@ -69,9 +69,10 @@ void CDirectory::ReadDirFile(const char *pFilename) {
   char tag[5] = ""; // #4452: the 4-byte tag and a terminator
   int32 numEntries;
   CFileMgr::Read(fid, tag, 4);
-  CFileMgr::Read(fid, (char *)&numEntries, sizeof(numEntries));
+  CFileMgr::Read(fid, reinterpret_cast<char *>(&numEntries),
+                 sizeof(numEntries));
   while (numEntries--) {
-    CFileMgr::Read(fid, (char *)&info, sizeof(info));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&info), sizeof(info));
     AddItem(info);
   }
   CFileMgr::CloseFile(fid);
@@ -82,7 +83,7 @@ bool CDirectory::WriteDirFile(const char *pFilename) {
   int32 size;
 
   fid = CFileMgr::OpenFileForWriting(pFilename);
-  size = CFileMgr::Write(fid, (char *)m_pDirInfo,
+  size = CFileMgr::Write(fid, reinterpret_cast<char *>(m_pDirInfo),
                          sizeof(DirectoryInfo) * m_number);
   CFileMgr::CloseFile(fid);
   if ((size_t)size == sizeof(DirectoryInfo) * m_number)

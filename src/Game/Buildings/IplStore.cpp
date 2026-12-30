@@ -71,20 +71,21 @@ static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo, const UInt8 *pFile) {
   auto OffsetAt = [pFile](Int32 i) {
     UInt32 Offset;
     memcpy(&Offset, pFile + i * sizeof(Offset), sizeof(Offset));
-    return (u_native)Offset;
+    // the offset, kept in the pointer until the IPL is loaded
+    return reinterpret_cast<void *>(static_cast<u_native>(Offset));
   };
-  pTo->pObjectInstances = (CFileObjectInstance *)OffsetAt(0);
-  pTo->pMultiBuildings = (void *)OffsetAt(1);
-  pTo->pZones = (void *)OffsetAt(2);
-  pTo->pCullZones = (void *)OffsetAt(3);
-  pTo->pOcclusionVolumes = (void *)OffsetAt(4);
-  pTo->pEntryExits = (void *)OffsetAt(5);
-  pTo->pGarages = (void *)OffsetAt(6);
-  pTo->pPickups = (void *)OffsetAt(7);
-  pTo->pCarGenerators = (CFileCarGenerator *)OffsetAt(8);
-  pTo->pStuntJumps = (void *)OffsetAt(9);
-  pTo->pTimeCyclesMods = (void *)OffsetAt(10);
-  pTo->pPaths = (void *)OffsetAt(11);
+  pTo->pObjectInstances = static_cast<CFileObjectInstance *>(OffsetAt(0));
+  pTo->pMultiBuildings = OffsetAt(1);
+  pTo->pZones = OffsetAt(2);
+  pTo->pCullZones = OffsetAt(3);
+  pTo->pOcclusionVolumes = OffsetAt(4);
+  pTo->pEntryExits = OffsetAt(5);
+  pTo->pGarages = OffsetAt(6);
+  pTo->pPickups = OffsetAt(7);
+  pTo->pCarGenerators = static_cast<CFileCarGenerator *>(OffsetAt(8));
+  pTo->pStuntJumps = OffsetAt(9);
+  pTo->pTimeCyclesMods = OffsetAt(10);
+  pTo->pPaths = OffsetAt(11);
 }
 
 // Android's definitions (#6064: ppEntityIndexArray, numEntityIndexArrays and
@@ -254,14 +255,14 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
   if (pIplDef->staticIplIndex != -1)
     pEntityArray = GetIplEntityIndexArray(pIplDef->staticIplIndex);
 
-  if (strncmp((char *)pData, "bnry", 4) == 0) {
+  if (strncmp(reinterpret_cast<char *>(pData), "bnry", 4) == 0) {
     CIPLFileBinaryHeader Header;
     ReadBinaryIplHeader(&Header, pData + 4);
     CIPLFileBinaryHeader *p_Header = &Header;
 
     if (p_Header->iNumObjectInstance > 0) {
-      p_Header->pObjectInstances =
-          (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+      p_Header->pObjectInstances = reinterpret_cast<CFileObjectInstance *>(
+          pData + (u_native)p_Header->pObjectInstances);
 
       // #5729: room for every instance, or none is loaded: PC's pools were
       // sized for PC's range, and a full one was a crash (LoadObjectInstance,
@@ -300,8 +301,8 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
     }
 
     if (p_Header->iNumCarGenerator > 0) {
-      p_Header->pCarGenerators =
-          (CFileCarGenerator *)(pData + (u_native)p_Header->pCarGenerators);
+      p_Header->pCarGenerators = reinterpret_cast<CFileCarGenerator *>(
+          pData + (u_native)p_Header->pCarGenerators);
 
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumCarGenerator; i++)
         CFileLoader::LoadCarGenerator(&p_Header->pCarGenerators[i], index);
@@ -371,14 +372,14 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
   if (pIplDef->staticIplIndex != -1)
     pEntityArray = GetIplEntityIndexArray(pIplDef->staticIplIndex);
 
-  if (strncmp((char *)pData, "bnry", 4) == 0) {
+  if (strncmp(reinterpret_cast<char *>(pData), "bnry", 4) == 0) {
     CIPLFileBinaryHeader Header;
     ReadBinaryIplHeader(&Header, pData + 4);
     CIPLFileBinaryHeader *p_Header = &Header;
 
     if (p_Header->iNumObjectInstance > 0) {
-      p_Header->pObjectInstances =
-          (CFileObjectInstance *)(pData + (u_native)p_Header->pObjectInstances);
+      p_Header->pObjectInstances = reinterpret_cast<CFileObjectInstance *>(
+          pData + (u_native)p_Header->pObjectInstances);
 
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumObjectInstance; i++) {
         pEntity = CFileLoader::LoadObjectInstance(
@@ -484,7 +485,7 @@ void CIplStore::RemoveIpl(int32 index) {
   for (i = 0; i < objectPool.GetSize(); i++) {
     pEntity = objectPool.GetSlot(i);
     if (pEntity && pEntity->GetIplIndex() == index) {
-      CObject *pObject = (CObject *)pEntity;
+      CObject *pObject = static_cast<CObject *>(pEntity);
       if (pObject->GetRelatedDummy())
         CWorld::Add(pObject->GetRelatedDummy());
       CWorld::Remove(pObject);
@@ -516,13 +517,14 @@ void CIplStore::IncludeEntity(int32 index, CEntity *pEntity) {
   IplDef *pIplDef = ms_pPool->GetSlot(index);
 
   if (pEntity->GetIsTypeBuilding()) {
-    int32 index = CPools::GetBuildingPool().GetJustIndex((CBuilding *)pEntity);
+    int32 index = CPools::GetBuildingPool().GetJustIndex(AsBuilding(pEntity));
     if (index < pIplDef->firstBuilding)
       pIplDef->firstBuilding = index;
     if (index > pIplDef->lastBuilding)
       pIplDef->lastBuilding = index;
   } else if (pEntity->GetIsTypeDummy()) {
-    int32 index = CPools::GetDummyPool().GetJustIndex((CDummy *)pEntity);
+    int32 index =
+        CPools::GetDummyPool().GetJustIndex(static_cast<CDummy *>(pEntity));
     if (index < pIplDef->firstDummy)
       pIplDef->firstDummy = index;
     if (index > pIplDef->lastDummy)
@@ -638,7 +640,7 @@ void CIplStore::RemoveRelatedIpls(int32 index) {
 }
 
 void SetIfIplIsRequired(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->interior) {
     if (entityAreaCode != AREA_MAIN_MAP &&
@@ -651,7 +653,7 @@ void SetIfIplIsRequired(const CVector2D &posn, void *data) {
 }
 
 void SetIfInteriorIplIsRequired(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->interior && pIplDef->bb.DoesIntersect(posn, -140.0f))
     pIplDef->required = true;
@@ -772,7 +774,7 @@ static bool IplRoomForFurther() {
 }
 
 static void SetIfIplIsRequiredFar(const CRect &rect, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
   CVector2D centre((rect.left + rect.right) * 0.5f,
                    (rect.bottom + rect.top) * 0.5f);
   if (!pIplDef->interior && pIplDef->bb.DoesIntersect(centre, gfIplLoadMargin))
@@ -780,7 +782,7 @@ static void SetIfIplIsRequiredFar(const CRect &rect, void *data) {
 }
 
 void SetIfIplIsRequiredReducedBB(const CVector2D &posn, void *data) {
-  IplDef *pIplDef = (IplDef *)data;
+  IplDef *pIplDef = static_cast<IplDef *>(data);
 
   if (pIplDef->bb.DoesIntersect(posn, -160.0f) &&
       ((entityAreaCode != AREA_MAIN_MAP && pIplDef->interior) ||

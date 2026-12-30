@@ -321,7 +321,7 @@ static BOOL FullRead(void *pBuffer, DWORD got, DWORD wanted) {
     return TRUE;
   if (wanted - got >= CDSTREAM_SECTOR_SIZE)
     return FALSE;
-  memset((char *)pBuffer + got, 0, wanted - got);
+  memset(static_cast<char *>(pBuffer) + got, 0, wanted - got);
   return TRUE;
 }
 
@@ -527,8 +527,8 @@ void CdStreamInitThread() {
     }
   }
 
-  gChannelRequestQ.pMem =
-      (int *)LocalAlloc(LMEM_ZEROINIT, sizeof(int) * (gNumChannels + 1));
+  gChannelRequestQ.pMem = static_cast<int *>(
+      LocalAlloc(LMEM_ZEROINIT, sizeof(int) * (gNumChannels + 1)));
   gChannelRequestQ.first = 0;
   gChannelRequestQ.last = 0;
   gChannelRequestQ.size = gNumChannels + 1;
@@ -660,15 +660,15 @@ void CdStreamInit(int numChannels) {
   streamCreateFlags |= FILE_FLAG_OVERLAPPED;
   streamingInitialized = FALSE;
 
-  pTempBuffer =
-      (char *)CMemoryMgr::MallocAlign(CDSTREAM_SECTOR_SIZE, BytesPerSector, 0);
+  pTempBuffer = static_cast<char *>(
+      CMemoryMgr::MallocAlign(CDSTREAM_SECTOR_SIZE, BytesPerSector, 0));
 
   SetLastError(0);
 
   openStreamCount = 0;
   gNumChannels = numChannels;
-  gpReadInfo = (CdStreamReadInfo *)LocalAlloc(
-      LMEM_ZEROINIT, sizeof(CdStreamReadInfo) * numChannels);
+  gpReadInfo = static_cast<CdStreamReadInfo *>(
+      LocalAlloc(LMEM_ZEROINIT, sizeof(CdStreamReadInfo) * numChannels));
 
   // Fix (#5711): a gta3.img that can't be opened is an error. PC went on with
   // the failure, and hung (CdStreamOpen)

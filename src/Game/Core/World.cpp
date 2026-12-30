@@ -154,8 +154,8 @@ void CWorld::ShutDown() {
     pNode = ms_aLodPtrLists[i].GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
   }
@@ -166,24 +166,24 @@ void CWorld::ShutDown() {
     pNode = sector.GetOverlapVehiclePtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
     pNode = sector.GetOverlapPedPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
     pNode = sector.GetOverlapObjectPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
   }
@@ -194,16 +194,16 @@ void CWorld::ShutDown() {
     pNode = sector.GetOverlapBuildingPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
     pNode = sector.GetOverlapDummyPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
@@ -274,16 +274,16 @@ void CWorld::ClearForRestart() {
     pNode = sector.GetOverlapPedPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
     pNode = sector.GetOverlapVehiclePtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
   }
@@ -301,14 +301,14 @@ void CWorld::Add(CEntity *pEntity) {
 
   if (!pEntity->GetIsTypeBuilding() && !pEntity->GetIsTypeDummy() &&
       !pEntity->GetIsStatic())
-    ((CPhysical *)pEntity)->AddToMovingList();
+    AsPhysical(pEntity)->AddToMovingList();
 }
 
 void CWorld::Remove(CEntity *pEntity) {
   pEntity->Remove();
 
   if (pEntity->GetIsPhysical())
-    ((CPhysical *)pEntity)->RemoveFromMovingList();
+    AsPhysical(pEntity)->RemoveFromMovingList();
 }
 
 // Walks the sectors under the line until one blocks it. A line within a row or
@@ -983,8 +983,7 @@ bool CWorld::ProcessLineOfSightSectorList(
   // A list holds one kind of entity, so its head tells which. Tyres are a col
   // model of their own, of six spheres that SetUpWheelColModel fills in for
   // each vehicle.
-  if (bIncludeCarTyres && pNode &&
-      ((CEntity *)pNode->GetPtr())->GetIsTypeVehicle()) {
+  if (bIncludeCarTyres && pNode && pNode->GetEntity()->GetIsTypeVehicle()) {
     bDoingCarTyres = true;
     TempCol.m_pColData = &TempColData;
     TempColData.m_pSphereArray = TempColSpheres;
@@ -994,13 +993,13 @@ bool CWorld::ProcessLineOfSightSectorList(
     TempColData.m_nNoOfTriangles = 0;
   }
 
-  if (pNode && bIncludeDeadPeds && ((CEntity *)pNode->GetPtr())->GetIsTypePed())
+  if (pNode && bIncludeDeadPeds && pNode->GetEntity()->GetIsTypePed())
     bProcessDeadPeds = true;
-  if (pNode && bIncludeBikers && ((CEntity *)pNode->GetPtr())->GetIsTypePed())
+  if (pNode && bIncludeBikers && pNode->GetEntity()->GetIsTypePed())
     bProcessBikers = true;
 
   while (pNode) {
-    CEntity *pEntity8 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity8 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity8->GetScanCode() != GetCurrentScanCode() &&
@@ -1018,14 +1017,13 @@ bool CWorld::ProcessLineOfSightSectorList(
         // with their collision off
         if (pEntity8->GetIsTypePed()) {
           if (pEntity8->GetUsesCollision() ||
-              ((CPed *)pEntity8)->m_pAttachToEntity ||
-              (bProcessDeadPeds && !((CPed *)pEntity8)->IsAlive()) ||
+              AsPed(pEntity8)->m_pAttachToEntity ||
+              (bProcessDeadPeds && !AsPed(pEntity8)->IsAlive()) ||
               (bProcessBikers &&
-               ((CPed *)pEntity8)->m_nPedFlags.bTestForShotInVehicle))
-            pColModel = ((CPedModelInfo *)CModelInfo::GetModelInfo(
-                             pEntity8->GetModelIndex()))
-                            ->AnimatePedColModelSkinned(
-                                (RpClump *)pEntity8->m_pRwObject);
+               AsPed(pEntity8)->m_nPedFlags.bTestForShotInVehicle))
+            pColModel = AsPedModelInfo(
+                            CModelInfo::GetModelInfo(pEntity8->GetModelIndex()))
+                            ->AnimatePedColModelSkinned(pEntity8->GetRwClump());
         } else if (pEntity8->GetUsesCollision())
           pColModel = &pEntity8->GetColModel();
 
@@ -1073,7 +1071,7 @@ bool CWorld::ProcessLineOfSightSectorList(
         }
 
         if (bDoingCarTyres &&
-            ((CVehicle *)pEntity8)->SetUpWheelColModel(&TempCol)) {
+            static_cast<CVehicle *>(pEntity8)->SetUpWheelColModel(&TempCol)) {
           if (CCollision::ProcessLineOfSight(
                   line, pEntity8->GetMatrix(), TempCol, TempColPoint,
                   fStoredRatio, false, bShootThroughStuff)) {
@@ -1271,7 +1269,7 @@ bool CWorld::ProcessVerticalLineSectorList(CPtrList &list, const CColLine &Line,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity9 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity9 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity9->GetScanCode() != GetCurrentScanCode() &&
@@ -1341,7 +1339,7 @@ void CWorld::TriggerExplosionSectorList(
     float &LocalStrength) {
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CPhysical *pPhysical = (CPhysical *)pNode->GetPtr();
+    CPhysical *pPhysical = static_cast<CPhysical *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     CVector vecDistance = pPhysical->GetPosition() - vecPosition;
@@ -1349,16 +1347,16 @@ void CWorld::TriggerExplosionSectorList(
 
     if (fDistance < fEffectRadius) {
       if (pPhysical->GetIsTypeObject())
-        ((CObject *)pPhysical)->TryToExplode();
+        AsObject(pPhysical)->TryToExplode();
 
       if (!pPhysical->GetIgnoresExplosions()) {
         if (!pPhysical->GetIsTypePed() ||
-            !((CPed *)pPhysical)->m_nPedFlags.bInVehicle) {
+            !AsPed(pPhysical)->m_nPedFlags.bInVehicle) {
           if (pPhysical->GetIsStatic()) {
             if (pPhysical->GetIsTypeObject()) {
               if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
                   (fImpulseMagnitude >
-                       ((CObject *)pPhysical)->m_pObjectInfo->m_fUprootLimit ||
+                       (AsObject(pPhysical))->m_pObjectInfo->m_fUprootLimit ||
                    pPhysical->GetModelIndex() == miBarBarrier10 ||
                    pPhysical->GetModelIndex() == miBarBarrier12)) {
                 if (CGlass::IsObjectGlass(pPhysical)) {
@@ -1368,13 +1366,13 @@ void CWorld::TriggerExplosionSectorList(
                   pPhysical->AddToMovingList();
 
                   if (pPhysical->GetModelIndex() == miFireHydrant &&
-                      !((CObject *)pPhysical)->m_nObjectFlags.bHasExploded) {
+                      !AsObject(pPhysical)->m_nObjectFlags.bHasExploded) {
                     g_fx.TriggerWaterHydrant(pPhysical->GetPosition());
-                    ((CObject *)pPhysical)->m_nObjectFlags.bHasExploded = true;
+                    AsObject(pPhysical)->m_nObjectFlags.bHasExploded = true;
                   } else if (pPhysical->GetIsTypeObject() &&
-                             !((CObject *)pPhysical)
+                             !AsObject(pPhysical)
                                   ->m_pObjectInfo->m_causesExplosion) {
-                    ((CObject *)pPhysical)->m_nObjectFlags.bHasExploded = true;
+                    AsObject(pPhysical)->m_nObjectFlags.bHasExploded = true;
                   }
                 }
               }
@@ -1390,15 +1388,15 @@ void CWorld::TriggerExplosionSectorList(
                 // (#4427): that read is now 0 (TriggerExplosion's), not
                 // undefined; the ATM's own strength here would change its
                 // damage from PC's
-                ((CObject *)pPhysical)->m_fHealth -= 2.0f * LocalStrength;
+                (AsObject(pPhysical))->m_fHealth -= 2.0f * LocalStrength;
               }
 
               if (pPhysical->GetIsStatic()) {
                 LocalStrength = MIN(
                     2.0f * (fEffectRadius - fDistance) / fEffectRadius, 1.0f);
-                ((CObject *)pPhysical)
-                    ->ObjectDamage(LocalStrength * 300.0f, nullptr, nullptr,
-                                   pExplosionOwner, WEAPONTYPE_EXPLOSION);
+                AsObject(pPhysical)->ObjectDamage(
+                    LocalStrength * 300.0f, nullptr, nullptr, pExplosionOwner,
+                    WEAPONTYPE_EXPLOSION);
               }
             } else if (pPhysical->GetUsesCollision()) {
               pPhysical->SetIsStatic(false);
@@ -1417,7 +1415,7 @@ void CWorld::TriggerExplosionSectorList(
               vecForce.z = 0.0f;
 
             if (pPhysical->GetIsTypeVehicle()) {
-              CVehicle *pVehicle = (CVehicle *)pPhysical;
+              CVehicle *pVehicle = AsVehicle(pPhysical);
 
               if (pVehicle->GetVehicleType() == VEHICLE_TYPE_BMX &&
                   pVehicle->pDriver) {
@@ -1510,7 +1508,7 @@ void CWorld::TriggerExplosionSectorList(
                                         WEAPONTYPE_EXPLOSION);
               }
             } else if (pPhysical->GetIsTypePed()) {
-              CPed *pPed = (CPed *)pPhysical;
+              CPed *pPed = AsPed(pPhysical);
               int32 dir =
                   pPed->GetLocalDirection(CVector2D(-vecForce.x, -vecForce.y));
 
@@ -1571,10 +1569,10 @@ void CWorld::TriggerExplosionSectorList(
               if (pExplosionOwner && pExplosionOwner->GetIsTypePed()) {
                 if (pPed->GetPedType() == PEDTYPE_COP)
                   CCrime::ReportCrime(CRIME_SHOOT_COP, pPed,
-                                      (CPed *)pExplosionOwner);
+                                      AsPed(pExplosionOwner));
                 else
                   CCrime::ReportCrime(CRIME_SHOOT_PED, pPed,
-                                      (CPed *)pExplosionOwner);
+                                      AsPed(pExplosionOwner));
               }
             } else if (pPhysical->GetIsTypeObject()) {
               if (!pPhysical->m_nPhysicalFlags.bInfiniteMass &&
@@ -1598,9 +1596,9 @@ void CWorld::TriggerExplosionSectorList(
                 pPhysical->ApplyTurnForce(vecForce, vecOffset);
               }
 
-              ((CObject *)pPhysical)
-                  ->ObjectDamage(LocalStrength * 300.0f, nullptr, nullptr,
-                                 pExplosionOwner, WEAPONTYPE_EXPLOSION);
+              AsObject(pPhysical)->ObjectDamage(LocalStrength * 300.0f, nullptr,
+                                                nullptr, pExplosionOwner,
+                                                WEAPONTYPE_EXPLOSION);
             }
           }
         }
@@ -1638,7 +1636,7 @@ void CWorld::CastShadowSectorList(CPtrList &list, float xmin, float ymin,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity10 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity10 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity10->GetScanCode() != GetCurrentScanCode() &&
@@ -1653,7 +1651,7 @@ void CWorld::ProcessForAnimViewer() {
   CEntity *pEntity;
 
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (!pEntity->m_nFlags.bRemoveFromWorld) {
@@ -1671,11 +1669,11 @@ void CWorld::Process() {
 
   // Out of the global event group, into every ped's and group's own events
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetType() == ENTITY_TYPE_PED) {
-      CPed *pPed = (CPed *)pEntity;
+      CPed *pPed = AsPed(pEntity);
       GetEventGlobalGroup()->AddEventsToPed(pPed);
     }
   }
@@ -1715,7 +1713,7 @@ void CWorld::Process() {
 
   pNode = ms_listMovingEntityPtrs.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (!pEntity->m_nFlags.bRemoveFromWorld)
@@ -1724,7 +1722,7 @@ void CWorld::Process() {
 
   pNode = ms_listMovingEntityPtrs.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->m_nFlags.bRemoveFromWorld) {
@@ -1733,7 +1731,7 @@ void CWorld::Process() {
       pEntity->ProcessControl();
 
       if (pEntity->GetIsStatic())
-        ((CPhysical *)pEntity)->RemoveFromMovingList();
+        static_cast<CPhysical *>(pEntity)->RemoveFromMovingList();
     }
   }
 
@@ -1743,7 +1741,7 @@ void CWorld::Process() {
 
   pNode = ms_listMovingEntityPtrs.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetWasPostponed()) {
@@ -1753,7 +1751,7 @@ void CWorld::Process() {
         pEntity->ProcessControl();
 
         if (pEntity->GetIsStatic())
-          ((CPhysical *)pEntity)->RemoveFromMovingList();
+          static_cast<CPhysical *>(pEntity)->RemoveFromMovingList();
       }
     }
   }
@@ -1762,7 +1760,7 @@ void CWorld::Process() {
 
   pNode = ms_listObjectsWithControlCode.GetHeadPtr();
   while (pNode) {
-    pObj = (CObject *)pNode->GetPtr();
+    pObj = static_cast<CObject *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     pObj->ProcessControlLogic();
@@ -1777,7 +1775,7 @@ void CWorld::Process() {
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode) {
-      pEntity = (CEntity *)pNode->GetPtr();
+      pEntity = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       if (!pEntity->GetIsInSafePosition()) {
@@ -1792,7 +1790,7 @@ void CWorld::Process() {
     for (int32 i = 0; i < WORLD_NUM_COLLISION_PASSES; i++) {
       pNode = ms_listMovingEntityPtrs.GetHeadPtr();
       while (pNode) {
-        pEntity = (CEntity *)pNode->GetPtr();
+        pEntity = pNode->GetEntity();
         pNode = pNode->GetNextPtr();
 
         if (!pEntity->GetIsInSafePosition()) {
@@ -1805,7 +1803,7 @@ void CWorld::Process() {
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode) {
-      pEntity = (CEntity *)pNode->GetPtr();
+      pEntity = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       if (!pEntity->GetIsInSafePosition()) {
@@ -1825,7 +1823,7 @@ void CWorld::Process() {
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode) {
-      pEntity = (CEntity *)pNode->GetPtr();
+      pEntity = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       if (!pEntity->GetIsInSafePosition()) {
@@ -1842,7 +1840,7 @@ void CWorld::Process() {
 
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode) {
-      pEntity = (CEntity *)pNode->GetPtr();
+      pEntity = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       if (!pEntity->GetIsInSafePosition()) {
@@ -1854,7 +1852,7 @@ void CWorld::Process() {
           pEntity->SetIsStuck(true);
 
           if (pEntity->TreatAsPlayerForCollisions()) {
-            CPhysical *pPhysicalTemp = (CPhysical *)pEntity;
+            CPhysical *pPhysicalTemp = static_cast<CPhysical *>(pEntity);
             pPhysicalTemp->m_vecMoveSpeed *=
                 CMaths::Pow(WORLD_PLAYER_SHIFT_DAMPING, CTimer::GetTimeStep());
             pPhysicalTemp->ApplyMoveSpeed();
@@ -1868,7 +1866,7 @@ void CWorld::Process() {
     // and everything is in a safe position
     pNode = ms_listMovingEntityPtrs.GetHeadPtr();
     while (pNode) {
-      pEntity = (CEntity *)pNode->GetPtr();
+      pEntity = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       pEntity->SetIsInSafePosition(true);
@@ -1887,11 +1885,11 @@ void CWorld::Process() {
 
   pNode = ms_listMovingEntityPtrs.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetType() == ENTITY_TYPE_PED) {
-      CPed *pPed = (CPed *)pEntity;
+      CPed *pPed = AsPed(pEntity);
       pPed->GetPedIntelligence()->ProcessAfterProcCol();
 
       if (pPed->m_pAttachToEntity) {
@@ -1962,11 +1960,11 @@ void CWorld::ProcessPedsAfterPreRender() {
 
   CPtrNode *pNode = ms_listMovingEntityPtrs.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetType() == ENTITY_TYPE_PED) {
-      CPed *pPed = (CPed *)pEntity;
+      CPed *pPed = AsPed(pEntity);
       pPed->GetPedIntelligence()->ProcessAfterPreRender();
     }
   }
@@ -1980,13 +1978,13 @@ void CWorld::ClearScanCodes() {
 
     CPtrNode *pNode = sector.GetOverlapBuildingPtrList().GetHeadPtr();
     while (pNode) {
-      ((CEntity *)pNode->GetPtr())->SetScanCode(0);
+      pNode->GetEntity()->SetScanCode(0);
       pNode = pNode->GetNextPtr();
     }
 
     pNode = sector.GetOverlapDummyPtrList().GetHeadPtr();
     while (pNode) {
-      ((CEntity *)pNode->GetPtr())->SetScanCode(0);
+      pNode->GetEntity()->SetScanCode(0);
       pNode = pNode->GetNextPtr();
     }
   }
@@ -1996,19 +1994,19 @@ void CWorld::ClearScanCodes() {
 
     CPtrNode *pNode = rsector.GetOverlapVehiclePtrList().GetHeadPtr();
     while (pNode) {
-      ((CEntity *)pNode->GetPtr())->SetScanCode(0);
+      pNode->GetEntity()->SetScanCode(0);
       pNode = pNode->GetNextPtr();
     }
 
     pNode = rsector.GetOverlapPedPtrList().GetHeadPtr();
     while (pNode) {
-      ((CEntity *)pNode->GetPtr())->SetScanCode(0);
+      pNode->GetEntity()->SetScanCode(0);
       pNode = pNode->GetNextPtr();
     }
 
     pNode = rsector.GetOverlapObjectPtrList().GetHeadPtr();
     while (pNode) {
-      ((CEntity *)pNode->GetPtr())->SetScanCode(0);
+      pNode->GetEntity()->SetScanCode(0);
       pNode = pNode->GetNextPtr();
     }
   }
@@ -2060,7 +2058,7 @@ bool CWorld::GetIsLineOfSightSectorListClear(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity7 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity7 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity7->GetScanCode() != GetCurrentScanCode() &&
@@ -2135,7 +2133,7 @@ void CWorld::FindObjectsInRangeSectorList(CPtrList &list, const CVector &Coors,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity11 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity11 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity11->GetScanCode() != GetCurrentScanCode()) {
@@ -2240,7 +2238,7 @@ void CWorld::FindObjectsOfTypeInRangeSectorList(
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity11 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity11 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity11->GetScanCode() != GetCurrentScanCode()) {
@@ -2321,7 +2319,7 @@ void CWorld::FindObjectsKindaCollidingSectorList(CPtrList &list,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity11 = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity11 = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity11->GetScanCode() != GetCurrentScanCode()) {
@@ -2401,7 +2399,7 @@ void CWorld::FindObjectsIntersectingCubeSectorList(CPtrList &list,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
@@ -2479,7 +2477,7 @@ void CWorld::FindObjectsIntersectingAngledCollisionBoxSectorList(
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
@@ -2552,7 +2550,7 @@ void CWorld::FindMissionEntitiesIntersectingCubeSectorList(
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    pEntity = (CEntity *)pNode->GetPtr();
+    pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
@@ -2560,14 +2558,17 @@ void CWorld::FindMissionEntitiesIntersectingCubeSectorList(
 
       IsAMissionEntity = FALSE;
       if (EntitiesAreVehicles) {
-        if (((CVehicle *)pEntity)->GetVehicleCreatedBy() == MISSION_VEHICLE)
+        if (static_cast<CVehicle *>(pEntity)->GetVehicleCreatedBy() ==
+            MISSION_VEHICLE)
           IsAMissionEntity = TRUE;
       } else if (EntitiesArePeds) {
-        if (((CPed *)pEntity)->GetCharCreatedBy() == MISSION_CHAR)
+        if (static_cast<CPed *>(pEntity)->GetCharCreatedBy() == MISSION_CHAR)
           IsAMissionEntity = TRUE;
       } else {
-        if (((CObject *)pEntity)->ObjectCreatedBy == MISSION_OBJECT ||
-            ((CObject *)pEntity)->ObjectCreatedBy == MISSION_BRAIN_OBJECT)
+        if (static_cast<CObject *>(pEntity)->ObjectCreatedBy ==
+                MISSION_OBJECT ||
+            static_cast<CObject *>(pEntity)->ObjectCreatedBy ==
+                MISSION_BRAIN_OBJECT)
           IsAMissionEntity = TRUE;
       }
 
@@ -2660,7 +2661,7 @@ void CWorld::FindNearestObjectOfTypeSectorList(Int32 ModelIndex, CPtrList &list,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
@@ -2845,7 +2846,7 @@ void CWorld::SetPedsOnFire(float CenterX, float CenterY, float CenterZ,
         if (ABS(pPed->GetPosition().x - CenterX) < Radius * RadiusMultiplier &&
             ABS(pPed->GetPosition().y - CenterY) < Radius * RadiusMultiplier) {
           if (!pPed->m_nPhysicalFlags.bOnlyDamagedByPlayer || !pCulprit ||
-              (pCulprit->GetIsTypePed() && ((CPed *)pCulprit)->IsPlayer())) {
+              (pCulprit->GetIsTypePed() && AsPed(pCulprit)->IsPlayer())) {
             gFireManager.StartFire(pPed, pCulprit, FIRE_DEFAULT_SIZE, true,
                                    FIRE_ENTITY_BURN_TIME, 2);
           }
@@ -3083,7 +3084,8 @@ void CWorld::RepositionOneObject(CEntity *pEntity) {
       pEntity->GetModelIndex() == miTelgrphpole02 ||
       pEntity->GetModelIndex() == MI_PARKBENCH ||
       pEntity->GetModelIndex() == miRoadworkbarrier ||
-      ((CAtomicModelInfo *)CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
+      static_cast<CAtomicModelInfo *>(
+          CModelInfo::GetModelInfo(pEntity->GetModelIndex()))
           ->GetIsAnyTree()) {
     float ObjectHeight = CModelInfo::GetColModel(pEntity->GetModelIndex())
                              .GetBoundBox()
@@ -3300,7 +3302,7 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
 
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
@@ -3318,10 +3320,8 @@ CEntity *CWorld::TestSphereAgainstSectorList(CPtrList &list, CVector Coors,
           // PC only: the second test is never true, as one member can't be both
           if (NumCols ||
               (pEntity->GetIsTypeVehicle() &&
-               ((CVehicle *)pEntity)->GetBaseVehicleType() ==
-                   VEHICLE_TYPE_CAR &&
-               ((CVehicle *)pEntity)->GetBaseVehicleType() ==
-                   VEHICLE_TYPE_PLANE &&
+               AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+               AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_PLANE &&
                Radius + pEntity->GetColModel().GetBoundBox().m_vecMax.x >
                    Distance)) {
             OurColModel.m_pColData = nullptr;
@@ -3355,7 +3355,7 @@ bool CWorld::ProcessVerticalLineSectorList_FillGlobeColPoints(
 
   while (pNode || KeepUsingThisEntity == true) {
     if (!KeepUsingThisEntity) {
-      pEntity9 = (CEntity *)pNode->GetPtr();
+      pEntity9 = pNode->GetEntity();
       pNode = pNode->GetNextPtr();
 
       LocalLine = Line;
@@ -3432,16 +3432,16 @@ void CWorld::RemoveStaticObjects() {
     pNode = sector.GetOverlapBuildingPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
     pNode = sector.GetOverlapDummyPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
 
@@ -3455,8 +3455,8 @@ void CWorld::RemoveStaticObjects() {
     pNode = rsector.GetOverlapObjectPtrList().GetHeadPtr();
     while (pNode) {
       pNextNode = pNode->GetNextPtr();
-      Remove((CEntity *)pNode->GetPtr());
-      delete (CEntity *)pNode->GetPtr();
+      Remove(pNode->GetEntity());
+      delete pNode->GetEntity();
       pNode = pNextNode;
     }
   }
@@ -3501,7 +3501,7 @@ void CWorld::TestForUnusedModels(CPtrList &list, int32 *modelCounts) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
 
     if (pEntity->GetScanCode() != GetCurrentScanCode()) {
       pEntity->SetScanCode(GetCurrentScanCode());
@@ -3520,7 +3520,7 @@ void CWorld::RemoveEntityInsteadOfProcessingIt(CEntity *pEntityToRemove) {
     if (FindPlayerPed() == pEntityToRemove)
       Remove(pEntityToRemove);
     else
-      CPopulation::RemovePed((CPed *)pEntityToRemove);
+      CPopulation::RemovePed(AsPed(pEntityToRemove));
     break;
   default:
     Remove(pEntityToRemove);
@@ -3606,7 +3606,7 @@ void CWorld::ClearExcitingStuffFromArea(const CVector &Centre, float Radius,
                       pVehicle->GetPosition())) {
                 if (pVehicle->pDriver) {
                   CPopulation::RemovePed(pVehicle->pDriver);
-                  TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
+                  TIDYREF(pVehicle->pDriver, &pVehicle->pDriver);
                   pVehicle->pDriver = nullptr;
                 }
 
@@ -3675,7 +3675,7 @@ void CWorld::ClearCarsFromArea(float MinX, float MinY, float MinZ, float MaxX,
               pVehicle->CanBeDeleted()) {
             if (pVehicle->pDriver) {
               CPopulation::RemovePed(pVehicle->pDriver);
-              TIDYREF(pVehicle->pDriver, (CEntity **)&pVehicle->pDriver);
+              TIDYREF(pVehicle->pDriver, &pVehicle->pDriver);
               pVehicle->pDriver = nullptr;
             }
 
@@ -3813,7 +3813,7 @@ void CWorld::CallOffChaseForAreaSectorListVehicles(
   CVector Center;
 
   while (pNode) {
-    pVehicle = (CVehicle *)pNode->GetPtr();
+    pVehicle = static_cast<CVehicle *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pVehicle->GetScanCode() != GetCurrentScanCode()) {
@@ -3892,7 +3892,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
   CPed *pPed;
 
   while (pNode) {
-    pPed = (CPed *)pNode->GetPtr();
+    pPed = static_cast<CPed *>(pNode->GetPtr());
     pNode = pNode->GetNextPtr();
 
     if (pPed->GetScanCode() != GetCurrentScanCode()) {
@@ -3907,14 +3907,14 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
             pPed->GetPosition().y > MinY && pPed->GetPosition().y < MaxY) {
           // Those after the player or the player's vehicle stand still
           CTaskComplexKillPedOnFoot *pTaskKill =
-              (CTaskComplexKillPedOnFoot *)pPed->GetPedIntelligence()
-                  ->FindTaskActiveByType(
-                      CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT);
+              AsTask<CTaskComplexKillPedOnFoot>(
+                  pPed->GetPedIntelligence()->FindTaskActiveByType(
+                      CTaskTypes::TASK_COMPLEX_KILL_PED_ON_FOOT));
           CPed *pObjectivePed = pTaskKill ? pTaskKill->GetTargetPed() : nullptr;
 
-          CTaskComplexDestroyCar *pTaskDestroy =
-              (CTaskComplexDestroyCar *)pPed->GetPedIntelligence()
-                  ->FindTaskActiveByType(CTaskTypes::TASK_COMPLEX_DESTROY_CAR);
+          CTaskComplexDestroyCar *pTaskDestroy = AsTask<CTaskComplexDestroyCar>(
+              pPed->GetPedIntelligence()->FindTaskActiveByType(
+                  CTaskTypes::TASK_COMPLEX_DESTROY_CAR));
           CVehicle *pObjectiveVehicle =
               pTaskDestroy ? pTaskDestroy->GetTargetVehicle() : nullptr;
 
@@ -3922,7 +3922,7 @@ void CWorld::CallOffChaseForAreaSectorListPeds(
               (pObjectiveVehicle && pObjectiveVehicle == FindPlayerVehicle())) {
             if (pPed->IsAlive()) {
               if (pPed->GetPedType() == PEDTYPE_COP)
-                FindPlayerWanted()->RemovePursuitCop((CCopPed *)pPed);
+                FindPlayerWanted()->RemovePursuitCop(AsCopPed(pPed));
 
               // A fix of PC's own (#5840): PC queued a new stand-still every
               // frame of the call-off (a Pay 'n' Spray calls it each frame
@@ -3973,7 +3973,8 @@ bool CWorld::CameraToIgnoreThisObject(CEntity *pObject) {
   if (CGarages::IsModelIndexADoor(pObject->GetModelIndex())) {
     return false;
   } else {
-    uint8 flagCollide = ((CObject *)pObject)->m_pObjectInfo->m_CamAvoidThis;
+    uint8 flagCollide =
+        static_cast<CObject *>(pObject)->m_pObjectInfo->m_CamAvoidThis;
 
     bool bPedMode =
         gCurCamColVars < CAM_COL_VARS_FOLLOW_CAR_NEAR_RANGE; // Camera.h's enum

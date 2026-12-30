@@ -135,7 +135,8 @@ static_assert(sizeof(CRunningScriptSerialize) == 0xe0,
               "CRunningScript is 0xe0 bytes in PC's saves");
 
 inline void CopyToMatrixSerialize(CMatrixSerialize *pTo, const CMatrix &From) {
-  memcpy(pTo, (const void *)&From, offsetof(CMatrixSerialize, m_pRwMat));
+  memcpy(pTo, static_cast<const void *>(&From),
+         offsetof(CMatrixSerialize, m_pRwMat));
   pTo->m_pRwMat = 0;
   pTo->m_owner = 0;
 }
@@ -144,7 +145,7 @@ inline void CopyFromMatrixSerialize(CMatrix *pTo,
                                     const CMatrixSerialize &From) {
   // CMatrix isn't trivially copyable (its destructor frees the RwMatrix); only
   // its floats are copied
-  memcpy((void *)pTo, &From, offsetof(CMatrixSerialize, m_pRwMat));
+  memcpy(static_cast<void *>(pTo), &From, offsetof(CMatrixSerialize, m_pRwMat));
 }
 
 // a pointer into ScriptSpace as PC's address of the same byte, and back (0 and

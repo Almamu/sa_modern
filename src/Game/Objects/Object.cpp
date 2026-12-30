@@ -50,6 +50,7 @@
 #include "ObjectData.h"
 
 #include "../Control/garages.h"
+#include "../RwStuff/RenderState.h"
 
 using TweakFloat = const float;
 
@@ -112,9 +113,9 @@ CObject::CObject(CDummyObject *pDummy) {
   if (m_pRwObject) {
     RpAtomic *pAtomic;
     if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-      pAtomic = (RpAtomic *)m_pRwObject;
+      pAtomic = reinterpret_cast<RpAtomic *>(m_pRwObject);
     else
-      pAtomic = GetFirstAtomic((RpClump *)m_pRwObject);
+      pAtomic = GetFirstAtomic(GetRwClump());
 
     if (!CCustomBuildingRenderer::IsCBPCPipelineAttached(pAtomic))
       m_nFlags.bLightObject = true;
@@ -178,11 +179,11 @@ void *CObject::operator new(size_t nSize, int32 index) {
 }
 
 void CObject::operator delete(void *pVoid) {
-  CPools::GetObjectPool().Delete((CObject *)pVoid);
+  CPools::GetObjectPool().Delete(static_cast<CObject *>(pVoid));
 }
 
 void CObject::operator delete(void *pVoid, int32 index) {
-  CPools::GetObjectPool().Delete((CObject *)pVoid);
+  CPools::GetObjectPool().Delete(static_cast<CObject *>(pVoid));
 }
 
 CObject *CObject::Create(int32 nModelIndex, bool CreateRWObject) {
@@ -362,7 +363,7 @@ Bool8 CObject::CanBeDeleted() {
 
 void CObject::SetRelatedDummy(CDummyObject *pDummy) {
   m_pRelatedDummy = pDummy;
-  REGREF(pDummy, (CEntity **)&m_pRelatedDummy);
+  REGREF(pDummy, &m_pRelatedDummy);
 }
 
 // Android's, with PC's own test of the car below: a forklift (530) only counts
@@ -372,7 +373,8 @@ void CObject::ProcessControl() {
 
   CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(m_nModelIndex);
   if (pModelInfo->GetRwModelType() == rpCLUMP &&
-      ((CClumpModelInfo *)pModelInfo)->GetIsAnimated() && GetRwObject())
+      static_cast<CClumpModelInfo *>(pModelInfo)->GetIsAnimated() &&
+      GetRwObject())
     bIsAnimated = true;
 
   if (GetDamageImpulseMagnitude() > 0.0f && m_nObjectFlags.bLandedOnMovingCol &&
@@ -381,7 +383,8 @@ void CObject::ProcessControl() {
       GetDamageEntity() &&
       (GetDamageEntity()->GetModelIndex() == MODEL_DUMPER ||
        (GetDamageEntity()->GetModelIndex() == MODEL_FORKLIFT &&
-        ((CAutomobile *)GetDamageEntity())->m_nSuspensionHydraulics > 0)) &&
+        static_cast<CAutomobile *>(GetDamageEntity())->m_nSuspensionHydraulics >
+            0)) &&
       !CRopes::IsCarriedByRope(this)) {
     if (m_nCollisionDamageEffect && GetDamageImpulseMagnitude() > 5.0f)
       ObjectDamage(GetDamageImpulseMagnitude(), &m_vecDamagePos,
@@ -389,13 +392,14 @@ void CObject::ProcessControl() {
                    WEAPONTYPE_RAMMEDBYCAR);
 
     if (m_vecDamageNormal.z > 0.3f) {
-      CVehicle *pCar = (CVehicle *)GetDamageEntity();
+      CVehicle *pCar = static_cast<CVehicle *>(GetDamageEntity());
       m_nNoOfStaticFrames = 0;
       CVector vecOffset = GetPosition() - pCar->GetPosition();
       CVector vecSpeed = pCar->GetSpeed(vecOffset) - m_vecMoveSpeed;
       if (vecSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_SPEED &&
           m_vecTurnSpeed.MagnitudeSqr() < OBJECT_AUTO_ATTACH_ROTSPEED) {
-        AttachEntityToEntity(pCar, (CVector *)nullptr, (RtQuat *)nullptr);
+        AttachEntityToEntity(pCar, static_cast<CVector *>(nullptr),
+                             static_cast<RtQuat *>(nullptr));
         SetElasticity(0.2f);
       }
     }
@@ -658,7 +662,7 @@ void CObject::PreRender() {
 
   if (GetRwObject() && RwObjectGetType(GetRwObject()) == rpCLUMP) {
     if (m_nObjectFlags.bFadeOut) {
-      int32 alpha = CVisibilityPlugins::GetClumpAlpha((RpClump *)GetRwObject());
+      int32 alpha = CVisibilityPlugins::GetClumpAlpha(GetRwClump());
       // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's
       // Fixes page). PC takes OBJECT_FADE_OUT_STEP off a fading object's alpha
       // each frame, so it's gone in 0.64 s at 25 fps and in 0.05 s at 300 fps.
@@ -679,7 +683,7 @@ void CObject::PreRender() {
       if (alpha < 0)
         alpha = 0;
 
-      CVisibilityPlugins::SetClumpAlpha((RpClump *)GetRwObject(), alpha);
+      CVisibilityPlugins::SetClumpAlpha(GetRwClump(), alpha);
     }
   }
 
@@ -726,19 +730,20 @@ void CObject::Render() {
   if (m_nParentModelIndex != -1 && ObjectCreatedBy == TEMP_OBJECT &&
       m_nObjectFlags.bParentIsACar) {
     CVehicleModelInfo *pModelInfo =
-        (CVehicleModelInfo *)CModelInfo::GetModelInfo(m_nParentModelIndex);
+        AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nParentModelIndex));
     pModelInfo->SetRemapTexture(m_pRemapTexture);
     pModelInfo->SetVehicleColour(m_colour1, m_colour2, m_colour3, m_colour4);
 
     if (m_pRwObject) {
       bCarPart = true;
       if (RwObjectGetType(m_pRwObject) == rpATOMIC)
-        CVehicleModelInfo::SetEditableMaterials((RpAtomic *)m_pRwObject);
+        CVehicleModelInfo::SetEditableMaterials(
+            reinterpret_cast<RpAtomic *>(m_pRwObject));
       else
-        CVehicleModelInfo::SetEditableMaterials((RpClump *)m_pRwObject);
+        CVehicleModelInfo::SetEditableMaterials(GetRwClump());
 
       RwRenderStateGet(rwRENDERSTATECULLMODE, &savedCullMode);
-      RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+      RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
     }
   }
 
@@ -823,7 +828,7 @@ void CObject::SpecialEntityPreCollisionStuff(
              GetMatrix().tz < pPhysical->GetMatrix().tz) {
     bSkipTestEntirely = true;
   } else if (pPhysical->GetIsTypeObject()) {
-    CObject *pOtherObject = (CObject *)pPhysical;
+    CObject *pOtherObject = AsObject(pPhysical);
     if (pOtherObject->m_pObjectInfo->m_fUprootLimit > 0.0f &&
         pOtherObject->m_pAttachToEntity == nullptr &&
         !(pOtherObject->m_nPhysicalFlags.bInfiniteMass &&
@@ -1100,14 +1105,14 @@ void CObject::ObjectDamage(float fImpulse, CVector *colPos, CVector *colNormal,
       return;
 
     if (pEntityResponsible->GetIsTypePed()) {
-      pPedResponsible = (CPed *)pEntityResponsible;
+      pPedResponsible = AsPed(pEntityResponsible);
       if (pPedResponsible->m_nPedFlags.bInVehicle &&
           pPedResponsible->m_pMyVehicle)
         pVehicleResponsible = pPedResponsible->m_pMyVehicle;
       else
         return;
     } else if (pEntityResponsible->GetIsTypeVehicle())
-      pVehicleResponsible = (CVehicle *)pEntityResponsible;
+      pVehicleResponsible = AsVehicle(pEntityResponsible);
     else
       return;
 
@@ -1526,7 +1531,7 @@ void CObject::GrabObjectToCarryWithRope(CPhysical *pTarget) {
 
   CRopes::aRopes[RopeIndex].ReleasePickedUpObject();
   CRopes::aRopes[RopeIndex].m_pWinchCarriedObject = pTarget;
-  REGREF(pTarget, (CEntity **)&CRopes::aRopes[RopeIndex].m_pWinchCarriedObject);
+  REGREF(pTarget, &CRopes::aRopes[RopeIndex].m_pWinchCarriedObject);
 
   CRopes::aRopes[RopeIndex].m_pWinchHookObject->SetPosition(
       CRopes::aRopes[RopeIndex].m_pWinchCarriedObject->GetMatrix() *

@@ -44,7 +44,8 @@ unsigned int CNetworkPC::Connect(unsigned int port, char *host) {
   addr.sin_family = AF_INET;
   addr.sin_port = htons(port);
   addr.sin_addr.s_addr = inet_addr(host);
-  if (connect(s, (sockaddr *)&addr, sizeof(addr)) == SOCKET_ERROR)
+  if (connect(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) ==
+      SOCKET_ERROR)
     return 0;
   // a SOCKET is pointer-wide in a 64-bit build, but Windows' handles only use
   // the low 32 bits, so the interface's unsigned int keeps it whole (#4471)
@@ -57,7 +58,7 @@ unsigned int CNetworkPC::Disconnect(int socket_id) {
 }
 
 int CNetworkPC::SendBytes(int socket_id, void *buffer, long unsigned int size) {
-  int sent = send(socket_id, (char *)buffer, size, 0);
+  int sent = send(socket_id, static_cast<char *>(buffer), size, 0);
   if (sent == SOCKET_ERROR)
     return 0;
   return sent;
@@ -68,14 +69,14 @@ int CNetworkPC::RecvBytes(int socket_id, void *buffer, long unsigned int size) {
   int received = 0;
 
   while (left > 0) {
-    received = recv(socket_id, (char *)buffer, left, 0);
+    received = recv(socket_id, static_cast<char *>(buffer), left, 0);
     // an error is returned as it is; a closed connection ends the loop
     if (received < 0)
       return received;
     if (received == 0)
       break;
     left -= received;
-    buffer = (char *)buffer + received;
+    buffer = static_cast<char *>(buffer) + received;
   }
   return received;
 }

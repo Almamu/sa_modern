@@ -68,7 +68,7 @@ static void FixCutsceneVehiclePipe(int32 index, RpClump *pClump) {
   }
 
   CClumpModelInfo *pClumpMI =
-      (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+      static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(index));
   for (int32 i = 0; i < NUM_WANTED_CS_VEHICLES; i++) {
     if (pClumpMI->GetHashKey() == WantedCsVehiclesHashTab[i]) {
       RpClumpForAllAtomics(pClump, ForceVehiclePipeOnAtomicCB, nullptr);
@@ -81,12 +81,11 @@ void CCutsceneObject::SetModelIndex(uint32 index) {
   CEntity::SetModelIndex(index);
 
   if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-    RpAnimBlendClumpInit((RpClump *)m_pRwObject);
-    RPANIMBLENDCLUMPDATAPTR(m_pRwObject)
-        ->SetVelocityPtr((float *)&m_vecMoveSpeed);
+    RpAnimBlendClumpInit(GetRwClump());
+    RPANIMBLENDCLUMPDATAPTR(m_pRwObject)->SetVelocityPtr(&m_vecMoveSpeed.x);
     RPANIMBLENDCLUMPDATAPTR(m_pRwObject)->SetExtract3dVelocity(true);
 
-    FixCutsceneVehiclePipe(index, (RpClump *)m_pRwObject);
+    FixCutsceneVehiclePipe(index, GetRwClump());
   }
 
   CModelInfo::GetModelInfo(index)->SetAlpha(255);
@@ -112,8 +111,7 @@ void CCutsceneObject::ProcessControl() {
   if (m_boneIndex) {
     if (m_pObj) {
       m_pObj->UpdateRpHAnim();
-      RpHAnimHierarchy *pHier =
-          GetAnimHierarchyFromClump((RpClump *)m_pObj->GetRwObject());
+      RpHAnimHierarchy *pHier = GetAnimHierarchyFromClump(m_pObj->GetRwClump());
       GetMatrix() = &RpHAnimHierarchyGetMatrixArray(pHier)[m_boneIndex];
       SetWasPostponed(false);
     } else {
@@ -142,7 +140,7 @@ void CCutsceneObject::PreRender() {
   if (m_boneIndex) {
     if (m_pObj) {
       RpHAnimHierarchy *pHierarchy =
-          GetAnimHierarchyFromClump((RpClump *)m_pObj->GetRwObject());
+          GetAnimHierarchyFromClump(m_pObj->GetRwClump());
       RwMatrix *pMatrix =
           &RpHAnimHierarchyGetMatrixArray(pHierarchy)[m_boneIndex];
       GetMatrix() = pMatrix;
@@ -151,7 +149,7 @@ void CCutsceneObject::PreRender() {
     }
 
     if (RwObjectGetType(m_pRwObject) == rpCLUMP) {
-      RpClump *pClump = (RpClump *)m_pRwObject;
+      RpClump *pClump = GetRwClump();
       if (IsClumpSkinned(pClump)) {
         RpAtomic *pAtomic = GETATOMICFROMCLUMP(pClump);
         CAnimBlendClumpData *pAnimBlendClump = RPANIMBLENDCLUMPDATAPTR(pClump);
@@ -179,7 +177,7 @@ void CCutsceneObject::PreRender() {
   }
 
   if (GetModelIndex() == 1) {
-    CPed::ShoulderBoneRotation((RpClump *)m_pRwObject);
+    CPed::ShoulderBoneRotation(GetRwClump());
     m_nFlags.bDontUpdateHierarchy = true;
   }
 

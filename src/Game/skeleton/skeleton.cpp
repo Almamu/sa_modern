@@ -399,12 +399,13 @@ RsEventStatus RsEventHandler(RsEvent event, void *param) {
       result = (RsSelectDevice() ? rsEVENTPROCESSED : rsEVENTERROR);
       break;
     case rsCOMMANDLINE:
-      result =
-          (rsCommandLine((RwChar *)param) ? rsEVENTPROCESSED : rsEVENTERROR);
+      result = (rsCommandLine(static_cast<RwChar *>(param)) ? rsEVENTPROCESSED
+                                                            : rsEVENTERROR);
       break;
     case rsPREINITCOMMANDLINE:
-      result = (rsPreInitCommandLine((RwChar *)param) ? rsEVENTPROCESSED
-                                                      : rsEVENTERROR);
+      result =
+          (rsPreInitCommandLine(static_cast<RwChar *>(param)) ? rsEVENTPROCESSED
+                                                              : rsEVENTERROR);
       break;
     case rsINITDEBUG:
       result = (RsSetDebug() ? rsEVENTPROCESSED : rsEVENTERROR);
@@ -522,7 +523,8 @@ RwBool RsLoadPresetViews() {
           if (result == PRESET_VIEW_NUM_VALUES)
             rwsprintf(description, "%s%d", "View", NumPresetViews);
 
-          view = (PresetView *)CMemoryMgr::Malloc(sizeof(PresetView), 0);
+          view = static_cast<PresetView *>(
+              CMemoryMgr::Malloc(sizeof(PresetView), 0));
           if (!view) {
             RsErrorMessage("Out of memory - not all preset views loaded");
             return FALSE;
@@ -534,8 +536,8 @@ RwBool RsLoadPresetViews() {
           view->nearClip = nearClip;
           view->farClip = farClip;
 
-          view->description =
-              (RwChar *)CMemoryMgr::Malloc(rwstrlen(description) + 1, 0);
+          view->description = static_cast<RwChar *>(
+              CMemoryMgr::Malloc(rwstrlen(description) + 1, 0));
           if (!view->description) {
             RsErrorMessage("Out of memory - not all preset views loaded");
             CMemoryMgr::Free(view);

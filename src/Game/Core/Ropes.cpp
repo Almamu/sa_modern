@@ -12,6 +12,7 @@
 #include "../Peds/Ped.h"
 #include "../Peds/copped.h"
 #include "../Renderer/Sprite.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/handy.h"
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Vehicle.h"
@@ -154,7 +155,7 @@ void CRope::CreateHookObjectForRope() {
   }
 
   m_pWinchHookObject = new CObject(MI, true);
-  REGREF(m_pWinchHookObject, (CEntity **)&m_pWinchHookObject);
+  REGREF(m_pWinchHookObject, &m_pWinchHookObject);
   m_pWinchHookObject->SetPosition(aCoors[31]);
   m_pWinchHookObject->ObjectCreatedBy = GAME_OBJECT;
   m_pWinchHookObject->SetIsStatic(false);
@@ -268,12 +269,12 @@ void CRope::Render() {
         RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[C], aCoors[C].x, aCoors[C].y,
                            aCoors[C].z);
       }
-      RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+      RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+      RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
       if (RwIm3DTransform(TempVertexBuffer.m_3d, ROPE_NUM_POINTS, nullptr, 0)) {
         RwIm3DRenderIndexedPrimitive(rwPRIMTYPELINELIST, RopeIndices,
                                      2 * (ROPE_NUM_POINTS - 1));
@@ -301,8 +302,8 @@ void CRope::PickUpObject(CEntity *pToBePickedUp) {
   if (m_pWinchCarriedObject)
     ReleasePickedUpObject();
 
-  m_pWinchCarriedObject = (CPhysical *)pToBePickedUp;
-  REGREF(m_pWinchCarriedObject, (CEntity **)&m_pWinchCarriedObject);
+  m_pWinchCarriedObject = static_cast<CPhysical *>(pToBePickedUp);
+  REGREF(m_pWinchCarriedObject, &m_pWinchCarriedObject);
   m_pWinchHookObject->SetPosition(
       m_pWinchCarriedObject->GetMatrix() *
       CVector(0.0f, 0.0f, CRopes::FindPickUpHeight(pToBePickedUp)));
@@ -311,7 +312,7 @@ void CRope::PickUpObject(CEntity *pToBePickedUp) {
 
   switch (pToBePickedUp->GetType()) {
   case ENTITY_TYPE_VEHICLE: {
-    CVehicle *pVeh = (CVehicle *)pToBePickedUp;
+    CVehicle *pVeh = AsVehicle(pToBePickedUp);
     if (pVeh->GetStatus() == STATUS_SIMPLE)
       pVeh->SetStatus(STATUS_PHYSICS);
     break;
@@ -393,7 +394,7 @@ Int32 CRopes::RegisterRope(u_native ID, UInt32 ArgRopeType, CVector Coors,
       aRopes[C].pConnectedTo = pArgConnectedTo;
       aRopes[C].RopeType = ArgRopeType;
       if (pArgConnectedTo)
-        REGREF(aRopes[C].pConnectedTo, (CEntity **)&aRopes[C].pConnectedTo);
+        REGREF(aRopes[C].pConnectedTo, &aRopes[C].pConnectedTo);
       if (bKeepAliveForAWhile)
         aRopes[C].TimeToBeKeptAliveTill =
             CTimer::GetTimeInMilliseconds() + LifeTime;
@@ -663,7 +664,7 @@ void CRope::Update() {
           ReleasePickedUpObject();
         if (m_pWinchCarriedObject &&
             m_pWinchCarriedObject->GetIsTypeVehicle()) {
-          CVehicle *pCarriedVehicle = (CVehicle *)m_pWinchCarriedObject;
+          CVehicle *pCarriedVehicle = AsVehicle(m_pWinchCarriedObject);
           if (pCarriedVehicle->GetVehicleType() == VEHICLE_TYPE_BIKE &&
               pCarriedVehicle->pDriver)
             ReleasePickedUpObject();
@@ -747,8 +748,7 @@ void CRope::Update() {
                     float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
                     if (Dist < 2.5f) {
                       m_pWinchCarriedObject = pVehicle;
-                      REGREF(m_pWinchCarriedObject,
-                             (CEntity **)&m_pWinchCarriedObject);
+                      REGREF(m_pWinchCarriedObject, &m_pWinchCarriedObject);
                       m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope =
                           true;
                       if (pVehicle->GetStatus() == STATUS_SIMPLE)
@@ -787,8 +787,7 @@ void CRope::Update() {
                 float Dist = (PickUpCoors - EndOfRopeCoors).Magnitude();
                 if (Dist < 2.5f) {
                   m_pWinchCarriedObject = pPed;
-                  REGREF(m_pWinchCarriedObject,
-                         (CEntity **)&m_pWinchCarriedObject);
+                  REGREF(m_pWinchCarriedObject, &m_pWinchCarriedObject);
                   m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope = true;
                   m_pWinchHookObject->SetPosition(
                       m_pWinchCarriedObject->GetMatrix() *
@@ -878,8 +877,7 @@ void CRope::Update() {
                   float Dist = (RoofCoors - EndOfRopeCoors).Magnitude();
                   if (Dist < 2.5f) {
                     m_pWinchCarriedObject = pObject;
-                    REGREF(m_pWinchCarriedObject,
-                           (CEntity **)&m_pWinchCarriedObject);
+                    REGREF(m_pWinchCarriedObject, &m_pWinchCarriedObject);
                     m_pWinchCarriedObject->m_nPhysicalFlags.bCarriedByRope =
                         true;
                     m_pWinchHookObject->SetPosition(
