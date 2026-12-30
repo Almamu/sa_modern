@@ -19,5 +19,10 @@
 lists, so it's only noted here.
 
 **Checked.**
-- Headless pixel compare against main (x86 port, Xvfb, llvmpipe, scene hook).
-- Stress (scratch hook, never committed): explosions every 60 frames round the player, and 20 script searchlights.
+- Headless pixel compare against main (x86 port, Xvfb, llvmpipe, scene hook) on grove-noon, skyline, car-close,
+  shadow-noon and flamingo-envmap: |A-B| 0.0 to 0.9, within main's own run-to-run noise (tree sway, CJ's idle).
+- Stress (scratch hook, never committed), on grove-noon:
+  - 20 script searchlights: main crashed adding the ninth (SIGSEGV in `CEntity::CleanUpOldReference`); here all 20
+    were made (ids 131072 to 131091).
+  - 40 small explosions without damage every 60 frames round the player: 40 at once here (of 64), where main's table
+    holds 16.
