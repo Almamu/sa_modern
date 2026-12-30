@@ -53,6 +53,7 @@
 #include "../FrontEnd/Frontend.h"
 
 #include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
+#include <stdint.h>
 #include <string.h>
 
 // The float literals left bare in this file are tuning (forces, speeds,
@@ -86,21 +87,21 @@ static void ReadBinaryIplHeader(CIPLFileBinaryHeader *pTo, const UInt8 *pFile) {
   pTo->pPaths = (void *)OffsetAt(11);
 }
 
-// Android's definitions, with ppEntityIndexArray ahead of numEntityIndexArrays:
-// the original's .bss (8e3ef8-8e3fdc) is the plain ones reversed,
-// entityAreaCode to ms_pPool, then m_onlyBB (8e3fb4), the header constants and
-// gIplPosn. m_onlyBB's `= false` stands for that: under /Yu, a zero-initialised
-// global comes after the plain ones (docs/symptoms/2026-11-20-1342-*).
-// Android's has no initialiser (K, #3296).
+// Android's definitions (#6064: ppEntityIndexArray, numEntityIndexArrays and
+// ppEntityArrayToUpdate are CIplStore's ms_entityIndexArrays and
+// ms_pEntitiesToUpdate now, IplStore.h): the original's .bss (8e3ef8-8e3fdc) is
+// the plain ones reversed, entityAreaCode to ms_pPool, then m_onlyBB (8e3fb4),
+// the header constants and gIplPosn. m_onlyBB's `= false` stands for that:
+// under /Yu, a zero-initialised global comes after the plain ones
+// (docs/symptoms/2026-11-20-1342-*). Android's has no initialiser (K, #3296).
 CPool<IplDef, IplDef> *CIplStore::ms_pPool;
 bool CIplStore::m_onlyBB = false;
 CQuadTreeNode *CIplStore::ms_pQuadTree;
 
 static CVector gIplPosn;
 static bool gCheckIplPosn;
-static CEntity **ppEntityIndexArray[40];
-static int32 numEntityIndexArrays;
-static CEntity **ppEntityArrayToUpdate;
+std::vector<std::vector<CEntity *>> CIplStore::ms_entityIndexArrays; // #6064
+std::vector<CEntity *> *CIplStore::ms_pEntitiesToUpdate;
 static int32 entityAreaCode;
 
 void CIplStore::Initialise() {
@@ -115,8 +116,8 @@ void CIplStore::Initialise() {
 
   ms_pQuadTree = new CQuadTreeNode(worldBB, 3);
 
-  numEntityIndexArrays = 0;
-  ppEntityArrayToUpdate = nullptr;
+  ms_entityIndexArrays.clear();
+  ms_pEntitiesToUpdate = nullptr;
 }
 
 // Equivalent: one byte off, base and index swapped in the read of m_aFlags
@@ -150,10 +151,7 @@ void CIplStore::Shutdown() {
   delete ms_pPool;
   ms_pPool = nullptr;
 
-  for (int32 i = 0; i < numEntityIndexArrays; i++)
-    delete[] ppEntityIndexArray[i];
-
-  numEntityIndexArrays = 0;
+  ms_entityIndexArrays.clear(); // #6064
 
   delete ms_pQuadTree;
   ms_pQuadTree = nullptr;
@@ -387,15 +385,16 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
             &p_Header->pObjectInstances[i], nullptr);
         pEntity->SetIplIndex(index);
 
-        if (pEntity->GetLodIndex() != -1 && pEntityArray) {
-          CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
+        CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
+        if (pEntity->GetLodIndex() != -1 && pEntityArray)
+          pLod = GetLodFromIndexArray(pIplDef->staticIplIndex,
+                                      pEntity->GetLodIndex(), pIplDef->name);
+        if (pLod) {
           pEntity->SetLod(pLod);
           pLod->AddLodChild();
 
-          if (ppEntityArrayToUpdate) {
-            *ppEntityArrayToUpdate = pEntity;
-            ppEntityArrayToUpdate++;
-          }
+          if (ms_pEntitiesToUpdate)
+            ms_pEntitiesToUpdate->push_back(pEntity);
         } else {
           pEntity->SetLod(nullptr);
         }
@@ -428,15 +427,17 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
             pEntity->SetIplIndex(index);
 
-            if (pEntity->GetLodIndex() != -1 && pEntityArray) {
-              CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
+            CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
+            if (pEntity->GetLodIndex() != -1 && pEntityArray)
+              pLod =
+                  GetLodFromIndexArray(pIplDef->staticIplIndex,
+                                       pEntity->GetLodIndex(), pIplDef->name);
+            if (pLod) {
               pEntity->SetLod(pLod);
               pLod->AddLodChild();
 
-              if (ppEntityArrayToUpdate) {
-                *ppEntityArrayToUpdate = pEntity;
-                ppEntityArrayToUpdate++;
-              }
+              if (ms_pEntitiesToUpdate)
+                ms_pEntitiesToUpdate->push_back(pEntity);
             } else {
               pEntity->SetLod(nullptr);
             }
@@ -560,7 +561,7 @@ int32 CIplStore::FindRelatedIplSlot(const char *pFilename) {
 }
 
 int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
-                                  CEntity **ppLoadedBuildingsArray) {
+                                  std::vector<CEntity *> *pLoadedBuildings) {
   bool bInterior = false;
   const char *pName = strrchr(pFilename, '\\');
   char name[32];
@@ -589,7 +590,8 @@ int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
 
   strcpy(&name[i], "_stream");
 
-  ppEntityArrayToUpdate = ppLoadedBuildingsArray;
+  ms_pEntitiesToUpdate = pLoadedBuildings;
+  size_t numBefore = pLoadedBuildings->size();
 
   if (CColAccel::isCacheLoading()) {
     for (int32 i = 0; i < ms_pPool->GetSize(); i++) {
@@ -620,8 +622,8 @@ int32 CIplStore::SetupRelatedIpls(const char *pFilename, int32 index,
     CStreaming::LoadAllRequestedModels(false);
   }
 
-  int32 num = (int32)(ppEntityArrayToUpdate - ppLoadedBuildingsArray);
-  ppEntityArrayToUpdate = nullptr;
+  int32 num = (int32)(pLoadedBuildings->size() - numBefore);
+  ms_pEntitiesToUpdate = nullptr;
 
   return num;
 }
@@ -1062,12 +1064,33 @@ void CIplStore::RemoveIplWhenFarAway(int32 index) {
   pIplDef->ignoreWhenDeleted = true;
 }
 
+// #6064: as many as there are static IPLs with instances, where PC had 40
+// (an IPL's staticIplIndex is an int16)
 int32 CIplStore::GetNewIplEntityIndexArray(int32 size) {
-  ppEntityIndexArray[numEntityIndexArrays] = new CEntity *[size];
-  numEntityIndexArrays++;
-  return numEntityIndexArrays - 1;
+  if ((int32)ms_entityIndexArrays.size() > INT16_MAX) {
+    PortLogWarn("ipl: more than %d IPL files with instances; their streamed "
+                "IPLs' LODs are left out\n",
+                INT16_MAX + 1);
+    return -1;
+  }
+  ms_entityIndexArrays.emplace_back(size);
+  return (int32)ms_entityIndexArrays.size() - 1;
 }
 
 CEntity **CIplStore::GetIplEntityIndexArray(int32 ipl) {
-  return ppEntityIndexArray[ipl];
+  return ms_entityIndexArrays[ipl].data();
+}
+
+// New (#6064): a streamed instance's LOD, the static IPL's instance lodIndex,
+// or none (said in the log) for an index past the static IPL's instances: PC
+// read past its array
+CEntity *CIplStore::GetLodFromIndexArray(int32 ipl, int32 lodIndex,
+                                         const char *pIplName) {
+  const std::vector<CEntity *> &entities = ms_entityIndexArrays[ipl];
+  if (lodIndex >= 0 && lodIndex < (int32)entities.size() && entities[lodIndex])
+    return entities[lodIndex];
+  PortLogWarn("%s: an instance's LOD %d isn't one of its IPL's %d; it has "
+              "none\n",
+              pIplName, lodIndex, (int32)entities.size());
+  return nullptr;
 }

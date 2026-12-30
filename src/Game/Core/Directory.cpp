@@ -8,6 +8,7 @@ CDirectory::CDirectory() {
   m_number = 0;
   m_size = 0;
   m_pDirInfo = nullptr;
+  m_bOwnBuffer = false; // #6064: Grow reads it
 }
 
 CDirectory::CDirectory(int32 size) {
@@ -30,10 +31,26 @@ void CDirectory::Init(int32 size, void *pBuffer) {
 }
 
 void CDirectory::AddItem(const CDirectory::DirectoryInfo &dirInfo) {
-  if (m_number < m_size)
-    m_pDirInfo[m_number++] = dirInfo;
-  else
-    printf("Too many objects without modelinfo structures\n");
+  // #6064: a full directory takes a buffer of its own twice the size (the
+  // entries copied over), where PC's said "Too many objects without modelinfo
+  // structures" and left the entry out: the extra objects', cutscene's and
+  // player.img's directories are sized by their archives
+  if (m_number >= m_size)
+    Grow();
+  m_pDirInfo[m_number++] = dirInfo;
+}
+
+// New (#6064): AddItem's room, the buffer twice as big and the directory's own
+void CDirectory::Grow() {
+  int32 newSize = m_size > 0 ? m_size * 2 : 64;
+  DirectoryInfo *pNew = new DirectoryInfo[newSize];
+  if (m_number > 0)
+    memcpy(pNew, m_pDirInfo, m_number * sizeof(DirectoryInfo));
+  if (m_pDirInfo && m_bOwnBuffer)
+    delete[] m_pDirInfo;
+  m_pDirInfo = pNew;
+  m_size = newSize;
+  m_bOwnBuffer = true;
 }
 
 // A .dir/.img directory: a 4-byte tag, the entry count, then the entries

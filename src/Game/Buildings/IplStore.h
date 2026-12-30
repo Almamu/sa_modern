@@ -5,6 +5,8 @@
 #include "../Maths/Rect.h"
 #include "../Templates/Pool.h"
 
+#include <vector>
+
 class CEntity;
 class CQuadTreeNode;
 class CVector;
@@ -72,8 +74,10 @@ public:
   static int32 GetFirstDummy(int32);
   static int32 GetLastDummy(int32);
   static void EnableDynamicStreaming(int32 index, bool bEnable);
+  // #6064: the streamed IPLs' instances with a LOD are added to the end of
+  // pLoadedBuildings (PC's wrote them on past an array's end); the count added
   static int32 SetupRelatedIpls(const char *pFilename, int32 index,
-                                CEntity **ppLoadedBuildingsArray);
+                                std::vector<CEntity *> *pLoadedBuildings);
   static void RemoveRelatedIpls(int32 index);
   static CRect &GetBoundingBox(int32 index);
   static void LoadIpls(CVector posn, bool bLoadScene);
@@ -91,5 +95,14 @@ public:
   static int32 GetNewIplEntityIndexArray(int32 size);
 
 private:
+  // #6064: the static IPLs' instance arrays, which their streamed IPLs' LOD
+  // indices point into (PC's ppEntityIndexArray, 40 of them), and the list
+  // SetupRelatedIpls adds the streamed instances to (PC's
+  // ppEntityArrayToUpdate)
+  static std::vector<std::vector<CEntity *>> ms_entityIndexArrays;
+  static std::vector<CEntity *> *ms_pEntitiesToUpdate;
+  static CEntity *GetLodFromIndexArray(int32 ipl, int32 lodIndex,
+                                       const char *pIplName);
+
   static void SetIplsRequired(const CVector &posn, int32 areaCode);
 };
