@@ -43,24 +43,31 @@ void CColAccel::endCache() {
   if (m_iCacheState == STATE_SAVING) {
     s_native fd = CFileMgr::OpenFileForWriting(mp_cCacheName);
 
-    CFileMgr::Write(fd, (char *)&m_iNumColItems, sizeof(int32));
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(&m_iNumColItems),
+                    sizeof(int32));
     int32 writeSize = m_iNumColItems * sizeof(CColAccelItem);
-    CFileMgr::Write(fd, (char *)mp_caccColItems, writeSize);
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(mp_caccColItems),
+                    writeSize);
 
-    CFileMgr::Write(fd, (char *)&m_iNumSections, sizeof(int32));
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(&m_iNumSections),
+                    sizeof(int32));
     writeSize = m_iNumSections * sizeof(int32);
-    CFileMgr::Write(fd, (char *)m_iSectionSize, writeSize);
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(m_iSectionSize),
+                    writeSize);
 
     writeSize = MAX_IPLDEFS * sizeof(IplDef);
-    CFileMgr::Write(fd, (char *)m_iplDefs, writeSize);
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(m_iplDefs), writeSize);
 
-    CFileMgr::Write(fd, (char *)&m_iNumColBounds, sizeof(int32));
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(&m_iNumColBounds),
+                    sizeof(int32));
     writeSize = m_iNumColBounds * sizeof(CColDefAccelItem);
-    CFileMgr::Write(fd, (char *)m_colBounds, writeSize);
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(m_colBounds), writeSize);
 
-    CFileMgr::Write(fd, (char *)&m_iNumIPLItems, sizeof(int32));
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(&m_iNumIPLItems),
+                    sizeof(int32));
     writeSize = m_iNumIPLItems * sizeof(CIplAccelItem);
-    CFileMgr::Write(fd, (char *)mp_caccIPLItems, writeSize);
+    CFileMgr::Write(fd, reinterpret_cast<const char *>(mp_caccIPLItems),
+                    writeSize);
 
     CFileMgr::CloseFile(fd);
   }
@@ -106,7 +113,7 @@ void CColAccel::cacheLoadCol() {
 
       CColModel *pColModel = new CColModel;
 
-      *(CBoundingBox *)pColModel = mp_caccColItems[i].m_bounds;
+      static_cast<CBoundingBox &>(*pColModel) = mp_caccColItems[i].m_bounds;
       pColModel->SetLevel(mp_caccColItems[i].m_level);
       pColModel->m_hasCollisionVolumes = mp_caccColItems[i].m_hasCollisionVols;
 
