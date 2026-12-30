@@ -56,6 +56,7 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Vehicles/train.h"
 #include <new>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 // the original's file works out Camera.h and handlingMgr.h's constants at
@@ -965,8 +966,9 @@ void CFileLoader::LoadAudioZone(const char *pLine) {
 }
 
 void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
-  static uint8 tempBuffer[32768]; // the largest collision model a .col file
-                                  // holds (Android has the literal)
+  // the largest collision model a .col file holds (Android has the literal
+  // 32768). #6064: PC read a bigger one past its end; the buffer grows to it
+  static std::vector<uint8> tempBuffer(32768);
   ColTag tag;
   s_native fileId;
   CBaseModelInfo *pModel;
@@ -990,7 +992,18 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
     }
 
     CFileMgr::Read(fileId, colModelName, COL_FILE_HEADER_SIZE);
-    CFileMgr::Read(fileId, (char *)tempBuffer, tag.size - COL_FILE_HEADER_SIZE);
+    // #6064: a tag smaller than its header is a broken file: PC read its
+    // size's wrap-around
+    if (tag.size < COL_FILE_HEADER_SIZE) {
+      PortLogWarn("%s: a collision model's size (%d) is broken; the rest of "
+                  "the file is left out\n",
+                  pFilename, tag.size);
+      break;
+    }
+    if ((size_t)(tag.size - COL_FILE_HEADER_SIZE) > tempBuffer.size())
+      tempBuffer.resize(tag.size - COL_FILE_HEADER_SIZE);
+    CFileMgr::Read(fileId, (char *)tempBuffer.data(),
+                   tag.size - COL_FILE_HEADER_SIZE);
 
     pModel = CModelInfo::GetModelInfo(colModelName, nullptr);
     if (pModel) {
@@ -1007,15 +1020,17 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
 
         switch (iCollType) {
         case COLLTYPE1:
-          LoadCollisionModel(tempBuffer, *pColModel, colModelName);
+          LoadCollisionModel(tempBuffer.data(), *pColModel, colModelName);
           break;
         case COLLTYPE2:
-          LoadCollisionModelVer2(tempBuffer, tag.size - COL_FILE_HEADER_SIZE,
-                                 *pColModel, colModelName);
+          LoadCollisionModelVer2(tempBuffer.data(),
+                                 tag.size - COL_FILE_HEADER_SIZE, *pColModel,
+                                 colModelName);
           break;
         case COLLTYPE3:
-          LoadCollisionModelVer3(tempBuffer, tag.size - COL_FILE_HEADER_SIZE,
-                                 *pColModel, colModelName);
+          LoadCollisionModelVer3(tempBuffer.data(),
+                                 tag.size - COL_FILE_HEADER_SIZE, *pColModel,
+                                 colModelName);
           break;
         }
 
@@ -1027,12 +1042,10 @@ void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
   CFileMgr::CloseFile(fileId);
 }
 
-#define MAX_LOADED_BUILDINGS                                                   \
-  4096 // real name unknown: an IPL file's instances (and its streamed IPLs') at
-       // most
-// the other way round from Android's: the precompiled header lays out the last
-// defined first, and the original has the count first (bcc0d8)
-static CEntity *gpLoadedBuildings[MAX_LOADED_BUILDINGS];
+// an IPL file's instances, then its streamed IPLs' with a LOD
+// (SetupRelatedIpls), and the file's own count. #6064: a vector, where PC's
+// array held 4096 and was written on past its end
+static std::vector<CEntity *> gpLoadedBuildings;
 static int32 gNumLoadedBuildings;
 
 bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
@@ -1117,8 +1130,17 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   // an instance's LOD index counts this file's instances
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
-    if (pEntity->GetLodIndex() != -1) {
-      pEntity->SetLod(gpLoadedBuildings[pEntity->GetLodIndex()]);
+    int32 lodIndex = pEntity->GetLodIndex();
+    // #6064: a LOD index past the file's instances gets none, where PC read
+    // past them
+    if (lodIndex != -1 && (lodIndex < 0 || lodIndex >= gNumLoadedBuildings)) {
+      PortLogWarn("ipl: an instance's LOD %d isn't one of its file's %d; it "
+                  "has none\n",
+                  lodIndex, gNumLoadedBuildings);
+      lodIndex = -1;
+    }
+    if (lodIndex != -1) {
+      pEntity->SetLod(gpLoadedBuildings[lodIndex]);
       pEntity->GetLod()->AddLodChild();
     } else
       pEntity->SetLod(nullptr);
@@ -1128,7 +1150,8 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   for (i = 0; (uint32)i < gNumLoadedBuildings + extra; i++) {
     if (!CColAccel::isCacheLoading() || i < gNumLoadedBuildings) {
       if (i >= gNumLoadedBuildings)
-        CColAccel::addIPLEntity(gpLoadedBuildings, gNumLoadedBuildings, i);
+        CColAccel::addIPLEntity(gpLoadedBuildings.data(), gNumLoadedBuildings,
+                                i);
 
       pEntity = gpLoadedBuildings[i];
 
@@ -1165,7 +1188,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
     }
   }
 
-  CColAccel::cacheIPLSection(gpLoadedBuildings, gNumLoadedBuildings);
+  CColAccel::cacheIPLSection(gpLoadedBuildings.data(), gNumLoadedBuildings);
 
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
@@ -1226,6 +1249,15 @@ void CObjectData::Initialise(const char *pFilename, bool bReload) {
 
     if (*pLine == '*')
       break;
+    // #6064: past PC's NUM_OBJECT_INFOS the table takes another entry, where
+    // PC wrote past it, up to the most a model's int16 m_dynamicIndex holds
+    if (nObjectIndex > INT16_MAX) {
+      PortLogWarn("%s: more than %d distinct objects; the rest are left out\n",
+                  pFilename, INT16_MAX + 1);
+      break;
+    }
+    if (nObjectIndex >= (int32)ms_aObjectInfo.size())
+      ms_aObjectInfo.emplace_back();
     memset(&ms_aObjectInfo[nObjectIndex], 0, sizeof(CObjectInfo));
 
     char name[256];
@@ -2068,6 +2100,7 @@ void CFileLoader::LoadScene(const char *pFilename) {
   s_native id;
 
   gNumLoadedBuildings = 0;
+  gpLoadedBuildings.clear(); // #6064
 
   id = CFileMgr::OpenFile(pFilename, "rb");
 
@@ -2123,7 +2156,8 @@ void CFileLoader::LoadScene(const char *pFilename) {
         switch (status) {
         case LOADING_INSTANCES:
           pEntity = LoadObjectInstance(pLine);
-          gpLoadedBuildings[gNumLoadedBuildings++] = pEntity;
+          gpLoadedBuildings.push_back(pEntity); // #6064
+          gNumLoadedBuildings++;
           break;
         case LOADING_MULTIBUILDINGS:
           break;
@@ -2201,15 +2235,15 @@ void CFileLoader::LoadScene(const char *pFilename) {
     int32 iplIndex = -1;
     if (gNumLoadedBuildings > 0) {
       iplIndex = CIplStore::GetNewIplEntityIndexArray(gNumLoadedBuildings);
-      {
+      if (iplIndex != -1) { // #6064: -1 when there's no room
         CEntity **pEntityArray = CIplStore::GetIplEntityIndexArray(iplIndex);
         for (int32 i = 0; i < gNumLoadedBuildings; i++)
           pEntityArray[i] = gpLoadedBuildings[i];
       }
     }
 
-    int32 num = CIplStore::SetupRelatedIpls(
-        pFilename, iplIndex, &gpLoadedBuildings[gNumLoadedBuildings]);
+    int32 num =
+        CIplStore::SetupRelatedIpls(pFilename, iplIndex, &gpLoadedBuildings);
     AddBuildingInstancesToWorld(num);
     CIplStore::RemoveRelatedIpls(iplIndex);
   }
