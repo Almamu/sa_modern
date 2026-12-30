@@ -66,7 +66,7 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len,
                                           RwInt32 size) {
   CMemoryMgr::LockScratchPad();
 
-  uint8 *pBuffer = (uint8 *)PC_Scratch;
+  uint8 *pBuffer = reinterpret_cast<uint8 *>(PC_Scratch);
   RwStreamRead(pStream, pBuffer, len);
 
   CColModel *pColModel = new CColModel;
@@ -77,7 +77,7 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len,
   // none, as LoadCollisionFile's iCollType does, and without one the whole
   // buffer goes to the first version's loader
   int32 iCollType;
-  ColTag *pColTag = (ColTag *)pBuffer;
+  ColTag *pColTag = reinterpret_cast<ColTag *>(pBuffer);
   switch (PC_Scratch[0]) {
   case COL_FILE_TAG_COLL:
     iCollType = COLLTYPE1;
@@ -99,8 +99,8 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len,
   pBuffer += sizeof(ColTag);
   switch (iCollType) {
   case COLLTYPE1:
-    CFileLoader::LoadCollisionModel((uint8 *)&PC_Scratch[8], *pColModel,
-                                    nullptr);
+    CFileLoader::LoadCollisionModel(reinterpret_cast<uint8 *>(&PC_Scratch[8]),
+                                    *pColModel, nullptr);
     break;
   case COLLTYPE2:
     CFileLoader::LoadCollisionModelVer2(
@@ -111,7 +111,8 @@ static RwStream *ClumpCollisionStreamRead(RwStream *pStream, RwInt32 len,
         pBuffer, pColTag->size - COL_TAG_NAME_SIZE, *pColModel, nullptr);
     break;
   default:
-    CFileLoader::LoadCollisionModel((uint8 *)PC_Scratch, *pColModel, nullptr);
+    CFileLoader::LoadCollisionModel(reinterpret_cast<uint8 *>(PC_Scratch),
+                                    *pColModel, nullptr);
     break;
   }
 
