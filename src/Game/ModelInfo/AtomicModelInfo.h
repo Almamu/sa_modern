@@ -44,7 +44,7 @@ public:
   uint8 GetModelType() override { return MI_TYPE_ATOMIC; }
   int32 GetRwModelType() override { return rpATOMIC; }
   virtual void SetAtomic(RpAtomic *pAtomic);
-  RpAtomic *GetAtomic() { return (RpAtomic *)m_pRwObject; }
+  RpAtomic *GetAtomic() { return reinterpret_cast<RpAtomic *>(m_pRwObject); }
   RpAtomic *GetAtomicFromDistance(float dist);
   uint32 GetWetRoadReflection() const {
     return m_flags & MI_WET_ROAD_REFLECTION;
