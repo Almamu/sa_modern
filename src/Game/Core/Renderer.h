@@ -22,9 +22,13 @@ struct EntityInfo;
 #define MAX_VISIBLE_LOD_PTRS 8000    // real name unknown
 // #5729: the LOD render list's size (PC's was what PC_Scratch had room for:
 // 1021 entries); full, AddToLodRenderList leaves out what doesn't fit
-#define MAX_LOD_RENDER_LIST 8192      // ours
-#define MAX_VISIBLE_SUPERLOD_PTRS 50  // real name unknown
-#define MAX_INVISIBLE_ENTITY_PTRS 150 // real name unknown
+#define MAX_LOD_RENDER_LIST 8192 // ours
+// #6063: the super-LOD list (PC's 50; nothing in PC fills it) and the
+// off-screen list (PC's 150: the entities with pre-render effects within 30 m
+// of the camera, 200 m for a vehicle that always leaves skid marks; full,
+// ScanSectorList leaves out the rest, and their effects stop)
+#define MAX_VISIBLE_SUPERLOD_PTRS 512  // real name unknown
+#define MAX_INVISIBLE_ENTITY_PTRS 1024 // real name unknown
 // new (#5777): ms_aLightOnlyEntityPtrs' size, the traffic lights past their
 // poles' draw range whose lights still show
 #define MAX_LIGHT_ONLY_ENTITY_PTRS 512

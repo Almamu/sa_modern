@@ -226,11 +226,15 @@ InsertIntoAlphaEntityList(CLinkList<CVisibilityPlugins::AlphaObjectInfo> &list,
 }
 
 void CVisibilityPlugins::Initialise() {
-  m_alphaList.Init(20);
+  // #6063: the atomic, boat, underwater, draw-last and weapon-ped lists take
+  // another block of PC's size each time they're full (CLinkList's growBy),
+  // where PC's insert failed: an alpha atomic was then drawn at once, out of
+  // its order, and an entity left the sorted list for the plain one
+  m_alphaList.Init(20, 20);
   m_alphaList.GetFirst()->item.dist = 0.0f;
   m_alphaList.GetLast()->item.dist = 100000000.0f;
 
-  m_alphaBoatAtomicList.Init(20);
+  m_alphaBoatAtomicList.Init(20, 20);
   m_alphaBoatAtomicList.GetFirst()->item.dist = 0.0f;
   m_alphaBoatAtomicList.GetLast()->item.dist = 100000000.0f;
 
@@ -246,15 +250,15 @@ void CVisibilityPlugins::Initialise() {
   m_alphaEntityList.GetFirst()->item.dist = 0.0f;
   m_alphaEntityList.GetLast()->item.dist = 100000000.0f;
 
-  m_alphaUnderwaterEntityList.Init(100);
+  m_alphaUnderwaterEntityList.Init(100, 100);
   m_alphaUnderwaterEntityList.GetFirst()->item.dist = 0.0f;
   m_alphaUnderwaterEntityList.GetLast()->item.dist = 100000000.0f;
 
-  m_alphaReallyDrawLastList.Init(50);
+  m_alphaReallyDrawLastList.Init(50, 50);
   m_alphaReallyDrawLastList.GetFirst()->item.dist = 0.0f;
   m_alphaReallyDrawLastList.GetLast()->item.dist = 100000000.0f;
 
-  ms_weaponPedsForPC.Init(100);
+  ms_weaponPedsForPC.Init(100, 100);
 }
 
 void CVisibilityPlugins::Shutdown() {
