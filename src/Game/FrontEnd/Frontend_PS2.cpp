@@ -457,10 +457,10 @@ bool8 CMenuManager::PS2UserInput() {
     return false;
 
   // Start leaves the menu from anywhere in a game (the PS2's
-  // SwitchMenuOnAndOff): PC's own test only takes it on its pause menu
-  if (!m_MainMenu &&
-      PadStartJustDown()) { // Frontend.cpp's: the pad's Start,
-                            // as PC's pause menu takes it (#5547)
+  // SwitchMenuOnAndOff): PC's own test only takes it on its pause menu.
+  // PadStartJustDown is Frontend.cpp's: the pad's Start, as PC's pause menu
+  // takes it (#5547)
+  if (!m_MainMenu && PadStartJustDown()) {
     m_bWantsToCloseMenu = true;
     return true;
   }

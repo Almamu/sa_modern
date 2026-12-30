@@ -11,13 +11,16 @@
 #include "../Text/text.h"
 // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
 // MIN_HORIZONTAL_ACCEL first
+#include "../Core/Camera.h"
+#include "Menus.h"
+#include "loadingscreen.h" // Display > Other's Skip Intro row (#5683)
+
 #include "../Audio/AEAudioUtility.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/RadioStations.h"
 #include "../Control/cheat.h"
 #include "../Control/script.h"
-#include "../Core/Camera.h"
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
@@ -42,11 +45,9 @@
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
-#include "Menus.h"
 #include "Radar.h"
 #include "hud.h"
 #include "hud_colour.h"
-#include "loadingscreen.h" // Display > Other's Skip Intro row (#5683)
 #include "menusystem.h"
 // Renderer.h isn't in the unit's precompiled header (precompiled_vtimer.h): its
 // line is where the original's run has CRenderer::SetLodDistanceScale's copy
