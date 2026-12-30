@@ -48,6 +48,13 @@ protected:
   int32 m_nSavedSize;
   int32 m_nSavedFreeIndex;
 
+  // The slot at an index as the T it holds, and the index of the slot a T is
+  // in. Not in the DWARF: real names unknown (were casts at each use, #6074)
+  T *SlotPtr(int32 index) { return reinterpret_cast<T *>(&m_aStorage[index]); }
+  int32 SlotIndex(const T *pT) const {
+    return (int32)(reinterpret_cast<const StorageType *>(pT) - m_aStorage);
+  }
+
 public:
   CPool(const char *pName);
   CPool(int32 nSize, const char *pName);
@@ -164,7 +171,7 @@ inline bool CPool<T, S>::HasFreeSlotInSavedRange() {
 
 template <typename T, typename S>
 inline void CPool<T, S>::Init(int32 nSize, ReturnType *pPool, uint8 *pFlags) {
-  m_aStorage = (StorageType *)pPool;
+  m_aStorage = reinterpret_cast<StorageType *>(pPool);
   m_aFlags = pFlags;
   m_bOwnsArrays = false;
   m_nSize = nSize;
@@ -218,7 +225,7 @@ inline T *CPool<T, S>::NewInRange(int32 first, int32 end, int32 &cursor) {
   } while (!GetIsFree(cursor));
   SetIsFree(cursor, false);
   SetReference(cursor, GetReference(cursor) + 1);
-  return (T *)&m_aStorage[cursor];
+  return SlotPtr(cursor);
 }
 
 // #6062: everything but what a save names takes the slots above the saved
@@ -237,13 +244,13 @@ template <typename T, typename S> inline T *CPool<T, S>::NewInSavedRange() {
 }
 
 template <typename T, typename S> inline T *CPool<T, S>::New(int32 index) {
-  StorageType *pT = &m_aStorage[index >> POOL_INDEX_SHIFT];
+  T *pT = SlotPtr(index >> POOL_INDEX_SHIFT);
   SetNotFreeAt(index);
-  return (T *)pT;
+  return pT;
 }
 
 template <typename T, typename S> inline void CPool<T, S>::Delete(T *pT) {
-  int32 index = (int32)((StorageType *)pT - m_aStorage);
+  int32 index = SlotIndex(pT);
   SetIsFree(index, true);
   // each range's search place, as PC's (#6062)
   int32 &cursor = index >= m_nSavedSize ? m_nFreeIndex : GetSavedFreeIndex();
@@ -257,7 +264,7 @@ template <typename T, typename S> inline void CPool<T, S>::Delete(T *pT) {
 template <typename T, typename S> inline T *CPool<T, S>::GetSlot(int32 index) {
   if (m_aFlags[index] & POOL_FLAG_IS_FREE)
     return nullptr;
-  return (T *)&m_aStorage[index];
+  return SlotPtr(index);
 }
 
 // No test of the index for being negative, which Android's has:
@@ -274,7 +281,7 @@ template <typename T, typename S> inline T *CPool<T, S>::GetAt(int32 index) {
   // by a build with smaller pools) read past the flags' block
   if (index >= 0 && (index >> POOL_INDEX_SHIFT) < m_nSize &&
       m_aFlags[index >> POOL_INDEX_SHIFT] == (index & POOL_INDEX_FLAGS_MASK))
-    return (T *)&m_aStorage[index >> POOL_INDEX_SHIFT];
+    return SlotPtr(index >> POOL_INDEX_SHIFT);
   return nullptr;
 }
 
@@ -294,19 +301,19 @@ inline void CPool<T, S>::SetNotFreeAt(int32 index) {
 // copy (424160) and CRemote's have the flags' address as [index + flags], which
 // nothing here gives yet
 template <typename T, typename S> inline int32 CPool<T, S>::GetIndex(T *pT) {
-  int32 index = (int32)((StorageType *)pT - m_aStorage);
+  int32 index = SlotIndex(pT);
   return (index << POOL_INDEX_SHIFT) + m_aFlags[index];
 }
 
 template <typename T, typename S>
 inline int32 CPool<T, S>::GetJustIndex(T *pT) {
-  int32 index = (int32)((StorageType *)pT - m_aStorage);
+  int32 index = SlotIndex(pT);
   return index;
 }
 
 template <typename T, typename S>
 inline int32 CPool<T, S>::GetJustIndex_NoFreeAssert(T *pT) {
-  int32 index = (int32)((StorageType *)pT - m_aStorage);
+  int32 index = SlotIndex(pT);
   return index;
 }
 
@@ -315,7 +322,7 @@ inline int32 CPool<T, S>::GetJustIndex_NoFreeAssert(T *pT) {
 // into (~flags) >> 7), and IsBuildingPointerValid's test is then a js on the
 // flags
 template <typename T, typename S> inline bool CPool<T, S>::IsValidPtr(T *pPtr) {
-  int32 index = (int32)((StorageType *)pPtr - m_aStorage);
+  int32 index = SlotIndex(pPtr);
   if (index < 0 || index >= m_nSize)
     return false;
   if (GetIsFree(index))
