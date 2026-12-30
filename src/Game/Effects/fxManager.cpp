@@ -13,13 +13,18 @@
 #include "../Pipes/CustomBuildingRenderer.h"
 #include "../RwStuff/TxdStore.h"
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
+
 // The numbers left bare in this file (#4452), Android's literals too: a
 // triangle's 180 degrees, the brightness' 0.6f and 0.4f over the day and night
 // balance, and the debug text's 128 bytes
 
 FxManager_c g_fxMan;
 
-FxManager_c::FxManager_c() { m_emitterParticles = nullptr; }
+FxManager_c::FxManager_c() {
+  m_emitterParticles = nullptr;
+  m_nNumEmitterParticles = 0;
+}
 
 FxManager_c::~FxManager_c() {}
 
@@ -31,10 +36,8 @@ bool8 FxManager_c::Init() {
   for (int32 i = 0; i < FX_NUM_TEMP_MATRICES; i++)
     m_pFxMatrices[i] = RwMatrixCreate();
 
-  m_emitterParticles = new FxEmitterPrt_c[FX_NUM_EMITTER_PARTICLES];
-
-  for (int32 i = 0; i < FX_NUM_EMITTER_PARTICLES; i++)
-    m_emitterParticleList.AddItem(&m_emitterParticles[i]);
+  m_nNumEmitterParticles = 0;
+  AddEmitterParticles();
 
   return true;
 }
@@ -46,6 +49,7 @@ void FxManager_c::Exit() {
 
   m_emitterParticles = nullptr;
   m_emitterParticleList.RemoveAll();
+  m_nNumEmitterParticles = 0;
 
   CTxdStore::RemoveTxdSlot(m_txdIndex);
 
@@ -150,10 +154,8 @@ void FxManager_c::UnloadFxProject() {
 
   m_emitterParticleList.RemoveAll();
 
-  m_emitterParticles = new FxEmitterPrt_c[FX_NUM_EMITTER_PARTICLES];
-
-  for (int32 i = 0; i < FX_NUM_EMITTER_PARTICLES; i++)
-    m_emitterParticleList.AddItem(&m_emitterParticles[i]);
+  m_nNumEmitterParticles = 0;
+  AddEmitterParticles();
 }
 
 FxSystem_c *FxManager_c::CreateFxSystem(const char *bpName, RwMatrix *offsetMat,
@@ -338,11 +340,44 @@ void FxManager_c::ReturnParticle(FxEmitterPrt_c *prtPtr) {
 
 Particle_c *FxManager_c::GetParticle(int8 primType) {
   switch (primType) {
-  case FX_PRIM_EMITTER:
-    return (Particle_c *)m_emitterParticleList.RemoveHead();
+  case FX_PRIM_EMITTER: {
+    Particle_c *pPrt = (Particle_c *)m_emitterParticleList.RemoveHead();
+    // #6063: PC's gave none here (FX_MAX_EMITTER_PARTICLES)
+    if (pPrt == nullptr && AddEmitterParticles())
+      pPrt = (Particle_c *)m_emitterParticleList.RemoveHead();
+    return pPrt;
+  }
   }
 
   return nullptr;
+}
+
+// New (#6063): another FX_NUM_EMITTER_PARTICLES particles, the first block
+// m_emitterParticles, from the effects' memory pool as PC's were; false at
+// FX_MAX_EMITTER_PARTICLES, said once in the log
+bool8 FxManager_c::AddEmitterParticles() {
+  if (m_nNumEmitterParticles + FX_NUM_EMITTER_PARTICLES >
+      FX_MAX_EMITTER_PARTICLES) {
+    static bool8 bSaid = false;
+    if (!bSaid) {
+      PortLogWarn("effects: all %d particles are in use; no more are made\n",
+                  m_nNumEmitterParticles);
+      bSaid = true;
+    }
+    return false;
+  }
+
+  FxEmitterPrt_c *pBlock = new FxEmitterPrt_c[FX_NUM_EMITTER_PARTICLES];
+  if (pBlock == nullptr)
+    return false;
+  if (m_nNumEmitterParticles == 0)
+    m_emitterParticles = pBlock;
+  for (int32 i = 0; i < FX_NUM_EMITTER_PARTICLES; i++) {
+    pBlock[i].m_nSlot = (uint32)(m_nNumEmitterParticles + i);
+    m_emitterParticleList.AddItem(&pBlock[i]);
+  }
+  m_nNumEmitterParticles += FX_NUM_EMITTER_PARTICLES;
+  return true;
 }
 
 void FxManager_c::SetWindData(RwV3d *dir, float *strength) {

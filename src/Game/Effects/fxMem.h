@@ -3,16 +3,31 @@
 
 #include "../Core/dma.h"
 
+#include <vector>
+
 // the alignment the effects ask FxMemoryPool_c::GetMem for (their 16-bit arrays
 // ask for 2), and the pool's size (this build's: Android's is 512 KB). Real
 // names unknown: Android has the literals
-#define FX_MEM_ALIGN 4                 // real name unknown
-#define FX_MEM_POOL_SIZE (1024 * 1024) // real name unknown
+#define FX_MEM_ALIGN 4 // real name unknown
+// #6063: the pool's first chunk, twice PC's 1 MB, and the size of each chunk
+// GetMem adds when a request doesn't fit (a bigger request gets a chunk of its
+// own size). PC's GetMem gave out memory past the pool's end. The name of the
+// chunk's size is ours
+#define FX_MEM_POOL_SIZE (2 * 1024 * 1024) // real name unknown
+#define FX_MEM_CHUNK_SIZE (1024 * 1024)
 
 class FxMemoryPool_c {
-  uint8 *m_pMem;
+  uint8 *m_pMem; // the chunk GetMem gives out from (the first, as PC's)
   uint32 m_size;
   uint32 m_currByte;
+  // #6063: the first chunk, the chunks added after it, and the bytes given out
+  // from and the sizes of the chunks before m_pMem
+  uint8 *m_pFirstMem;
+  uint32 m_firstSize;
+  std::vector<uint8 *> m_extraChunks;
+  uint32 m_nUsedBefore;
+  uint32 m_nSizeBefore;
+  bool8 AddChunk(uint32 minSize);
 
 public:
   FxMemoryPool_c();
@@ -24,7 +39,8 @@ public:
   uint8 *GetMem(s_native numBytes, int32 alignment);
   void Optimise();
   void Reset();
-  // #6075: the bytes given out and the pool's size (the performance overlay's)
-  uint32 GetUsed() const { return m_currByte; }
-  uint32 GetSize() const { return m_size; }
+  // #6075: the bytes given out and the pool's size (the performance
+  // overlay's), (#6063) every chunk's
+  uint32 GetUsed() const { return m_nUsedBefore + m_currByte; }
+  uint32 GetSize() const { return m_nSizeBefore + m_size; }
 };
