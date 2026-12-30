@@ -525,10 +525,11 @@ void Present() {
     dispatch_semaphore_t semaphore = framesInFlight;
     // #6075: the performance overlay's GPU time, the frame's command buffer's
     // own (GPUStartTime and GPUEndTime, in seconds), while it's shown
-    const bool timed = __atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED);
+    RQStats *stats = renderQueue ? &renderQueue->stats : nullptr;
+    const bool timed = stats && stats->Wanted();
     [cmd addCompletedHandler:^(id<MTLCommandBuffer> buffer) {
       if (timed && buffer.GPUEndTime > buffer.GPUStartTime)
-        RQStatsGpuFrame(
+        stats->GpuFrame(
             (unsigned long long)((buffer.GPUEndTime - buffer.GPUStartTime) *
                                  1e9));
       finishedSerial.store(serial);

@@ -42,6 +42,7 @@
 #include "../../platform/platform.h"
 #include "../../platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../OSWrapper/OS_BASE/OS/OSSystem.h"
+#include "../RWMBR/SDK/rq/RenderQueue.h" // #6075: the overlay's figures (RQStats)
 #include "fxaa_glsl.h"
 #include "renderer_glue.h"
 #include "scale_glsl.h"
@@ -449,18 +450,13 @@ void PortRendererReadPixels(int x, int y, int width, int height, void *pixels) {
 extern unsigned long long rqRateSwap;
 unsigned long long RQ_Nanoseconds();
 
-// defined in rq/RenderQueue.cpp (#6075): the performance overlay's
-extern bool rqStatsWanted;
-void RQStatsGpuFrame(unsigned long long frameNs);
-void RQStatsGpuShadow(unsigned long long shadowNs);
-
 namespace {
 
 // ---- #6075: the performance overlay's GPU times ----
 //
-// While the overlay is shown (rqStatsWanted), each frame writes a timestamp
-// after the last frame's swap and one before its own, and the shadow map's
-// caster passes one at each of their ends (rqGpuMark): desktop GL 3.3's
+// While the overlay is shown (RenderQueue::stats.wanted), each frame writes a
+// timestamp after the last frame's swap and one before its own, and the shadow
+// map's caster passes one at each of their ends (rqGpuMark): desktop GL 3.3's
 // glQueryCounter, or GL ES's EXT_disjoint_timer_query. They're kept in a ring
 // of TIMER_FRAMES and read TIMER_FRAMES - 1 frames later, if the GPU has got
 // there (GL_QUERY_RESULT_AVAILABLE); else that frame's time is left out, so
@@ -544,13 +540,13 @@ void TimerRead(TimerFrame &frame) {
       return;
   }
   if (stamps[1] > stamps[0])
-    RQStatsGpuFrame(stamps[1] - stamps[0]);
+    renderQueue->stats.GpuFrame(stamps[1] - stamps[0]);
   if (frame.shadowMarks >= 2) {
     unsigned long long shadow = 0;
     for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
       if (stamps[3 + i] > stamps[2 + i])
         shadow += stamps[3 + i] - stamps[2 + i];
-    RQStatsGpuShadow(shadow);
+    renderQueue->stats.GpuShadow(shadow);
   }
 }
 
@@ -566,7 +562,7 @@ void TimerBeforeSwap() {
 }
 
 void TimerAfterSwap() {
-  if (!__atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) || !TimerReady())
+  if (!renderQueue->stats.Wanted() || !TimerReady())
     return;
   TimerFrame &next = timerFrames[timerNext];
   TimerRead(next);

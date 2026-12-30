@@ -263,7 +263,7 @@ extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {
 
 // #6075: the performance overlay's GPU mark of a caster pass, while it's shown
 static void QueueGpuMark(RQGpuMark mark) {
-  if (!renderQueue || !__atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED))
+  if (!renderQueue || !renderQueue->stats.Wanted())
     return;
   renderQueue->QueueCommand(rqGpuMark);
   {
@@ -293,29 +293,34 @@ extern "C" void PortShadowMapEndCasters(void) {
 // completion handlers) are read atomically
 extern "C" void PortRendererGetStats(PortRendererStats *stats) {
   memset(stats, 0, sizeof(*stats));
-  stats->renderer = renderQueue ? RQSelectedBackendLabel() : "?";
-  stats->draws = rqStatDraws;
-  stats->triangles = rqStatTriangles;
-  stats->instancedDraws = rqStatInstancedDraws;
-  stats->instances = rqStatInstances;
-  stats->hasRenderThread = renderQueue && renderQueue->multiThread;
-  stats->renderIdleNs = __atomic_load_n(&rqStatIdleNs, __ATOMIC_RELAXED);
+  if (!renderQueue) {
+    stats->renderer = "?";
+    return;
+  }
+  RQStats &rq = renderQueue->stats;
+  stats->renderer = RQSelectedBackendLabel();
+  stats->draws = rq.draws;
+  stats->triangles = rq.triangles;
+  stats->instancedDraws = rq.instancedDraws;
+  stats->instances = rq.instances;
+  stats->hasRenderThread = renderQueue->multiThread;
+  stats->renderIdleNs = __atomic_load_n(&rq.idleNs, __ATOMIC_RELAXED);
   stats->renderSwapNs = __atomic_load_n(&rqRateSwap, __ATOMIC_RELAXED);
-  stats->mainWaitNs = rqStatMainWaitNs;
+  stats->mainWaitNs = rq.mainWaitNs;
   stats->pipelineLookups =
-      __atomic_load_n(&rqStatPipelineLookups, __ATOMIC_RELAXED);
-  stats->pipelineMisses =
-      __atomic_load_n(&rqStatPipelineMisses, __ATOMIC_RELAXED);
+      __atomic_load_n(&rq.pipelineLookups, __ATOMIC_RELAXED);
+  stats->pipelineMisses = __atomic_load_n(&rq.pipelineMisses, __ATOMIC_RELAXED);
   stats->hasPipelines = stats->pipelineLookups != 0;
-  stats->gpuFrames = __atomic_load_n(&rqStatGpuFrames, __ATOMIC_ACQUIRE);
-  stats->gpuFrameNs = __atomic_load_n(&rqStatGpuFrameNs, __ATOMIC_RELAXED);
+  stats->gpuFrames = __atomic_load_n(&rq.gpuFrames, __ATOMIC_ACQUIRE);
+  stats->gpuFrameNs = __atomic_load_n(&rq.gpuFrameNs, __ATOMIC_RELAXED);
   stats->gpuShadowFrames =
-      __atomic_load_n(&rqStatGpuShadowFrames, __ATOMIC_ACQUIRE);
-  stats->gpuShadowNs = __atomic_load_n(&rqStatGpuShadowNs, __ATOMIC_RELAXED);
+      __atomic_load_n(&rq.gpuShadowFrames, __ATOMIC_ACQUIRE);
+  stats->gpuShadowNs = __atomic_load_n(&rq.gpuShadowNs, __ATOMIC_RELAXED);
 }
 
 extern "C" void PortRendererStatsWanted(int wanted) {
-  __atomic_store_n(&rqStatsWanted, wanted != 0, __ATOMIC_RELAXED);
+  if (renderQueue)
+    __atomic_store_n(&renderQueue->stats.wanted, wanted != 0, __ATOMIC_RELAXED);
 }
 
 extern "C" void PortShadowMapBeginReceivers(RwRaster *map, const RwReal *matrix,

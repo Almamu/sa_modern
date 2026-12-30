@@ -37,7 +37,7 @@ index 3b1782653..b2c6dd207 100644
 +
  void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
                     void *indexOffset) {
-   RQStatsDraw(mode, count, false); // PC (#6075): the performance overlay's
+   // PC (#6075): the performance overlay's count
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 index 163efefa4..df08e8fe0 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h

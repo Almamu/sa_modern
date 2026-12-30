@@ -432,10 +432,10 @@ void TestScreenshot() {
 
 // ---- #6075: the performance overlay's GPU times ----
 //
-// While the overlay is shown (rqStatsWanted), each frame is bracketed by a
-// disjoint query and two timestamps, in a ring of TIMER_FRAMES: a frame's are
-// read TIMER_FRAMES - 1 frames later without a flush, and if the GPU hasn't
-// got there yet the frame's time is left out (nothing waits).
+// While the overlay is shown (RenderQueue::stats.wanted), each frame is
+// bracketed by a disjoint query and two timestamps, in a ring of TIMER_FRAMES:
+// a frame's are read TIMER_FRAMES - 1 frames later without a flush, and if the
+// GPU hasn't got there yet the frame's time is left out (nothing waits).
 
 const unsigned TIMER_FRAMES = 4;
 struct TimerFrame {
@@ -477,8 +477,9 @@ void TimerRead(TimerFrame &frame) {
     return; // not yet: dropped, the slot is used again
   frame.issued = false;
   if (!disjoint.Disjoint && disjoint.Frequency && end > begin)
-    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
-                                         (double)disjoint.Frequency));
+    renderQueue->stats.GpuFrame(
+        (unsigned long long)((double)(end - begin) * 1e9 /
+                             (double)disjoint.Frequency));
 }
 
 // the frame's end, before the swap's present, then the next frame's start
@@ -491,7 +492,7 @@ void TimerFrameEnd() {
     timerOpen = false;
     timerNext = (timerNext + 1) % TIMER_FRAMES;
   }
-  if (!__atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) || !TimerReady())
+  if (!renderQueue->stats.Wanted() || !TimerReady())
     return;
   TimerFrame &next = timerFrames[timerNext];
   TimerRead(next);

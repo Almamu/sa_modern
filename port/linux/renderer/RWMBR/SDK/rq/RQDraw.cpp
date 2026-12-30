@@ -3,7 +3,8 @@
 
 void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
                    void *indexOffset) {
-  RQStatsDraw(mode, count, false); // PC (#6075): the performance overlay's
+  // PC (#6075): the performance overlay's count
+  renderQueue->stats.Draw(mode, count, false);
   withShader->Select();
   renderQueue->QueueCommand(rqDrawIndexed);
   {
@@ -23,7 +24,7 @@ void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
 
 void RQDrawNonIndexed(RQShader *withShader, RQDrawMode mode,
                       unsigned int offset, unsigned int count) {
-  RQStatsDraw(mode, count, false); // PC (#6075)
+  renderQueue->stats.Draw(mode, count, false); // PC (#6075)
   withShader->Select();
   renderQueue->QueueCommand(rqDrawNonIndexed);
   {
@@ -46,7 +47,7 @@ void RQDrawNonIndexed(RQShader *withShader, RQDrawMode mode,
 // most RQ_INSTANCE_MAX
 void RQInstanceData(const float *matrices, unsigned int count) {
   const unsigned int bytes = count * RQ_INSTANCE_STRIDE;
-  rqStatNextInstances = count; // PC (#6075): the overlay's copies
+  renderQueue->stats.nextInstances = count; // PC (#6075): the overlay's copies
   renderQueue->PrepareFor(bytes + 64);
   renderQueue->QueueCommand(rqInstanceData);
   {
@@ -61,7 +62,7 @@ void RQInstanceData(const float *matrices, unsigned int count) {
 // matrices, with a SHADERFLAG_INSTANCED shader
 void RQDrawIndexedInstanced(RQShader *withShader, RQDrawMode mode,
                             unsigned int count, void *indexOffset) {
-  RQStatsDraw(mode, count, true); // PC (#6075)
+  renderQueue->stats.Draw(mode, count, true); // PC (#6075)
   withShader->Select();
   renderQueue->QueueCommand(rqDrawIndexedInstanced);
   {

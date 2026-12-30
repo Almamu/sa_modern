@@ -216,10 +216,10 @@ void RunDeletes(Frame &frame) {
 
 // ---- #6075: the performance overlay's GPU times ----
 //
-// While the overlay is shown (rqStatsWanted), each frame writes a timestamp at
-// the start of its command list and one before it's submitted, resolved into
-// the frame's slot of a read-back buffer. The slot is read when the frame comes
-// round again, after its fence: nothing waits.
+// While the overlay is shown (RenderQueue::stats.wanted), each frame writes a
+// timestamp at the start of its command list and one before it's submitted,
+// resolved into the frame's slot of a read-back buffer. The slot is read when
+// the frame comes round again, after its fence: nothing waits.
 
 ID3D12QueryHeap *timerHeap;
 ID3D12Resource *timerReadback;
@@ -273,13 +273,13 @@ void TimerRead(Frame &frame) {
   UINT64 begin = timerStamps[frameIndex * 2],
          end = timerStamps[frameIndex * 2 + 1];
   if (end > begin)
-    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
-                                         (double)timerFrequency));
+    renderQueue->stats.GpuFrame(
+        (unsigned long long)((double)(end - begin) * 1e9 /
+                             (double)timerFrequency));
 }
 
 void TimerBegin(Frame &frame) {
-  frame.timed =
-      __atomic_load_n(&rqStatsWanted, __ATOMIC_RELAXED) && TimerReady();
+  frame.timed = renderQueue->stats.Wanted() && TimerReady();
   if (frame.timed)
     list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2);
 }

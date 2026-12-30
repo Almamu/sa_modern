@@ -136,6 +136,35 @@ using RQCommandFunction = void (*)(char *&);
 // the room left at the end, for RQ_WRAP
 #define RQ_END_ROOM 64u
 
+// PC (#6075): the performance overlay's figures (platform/renderer_stats.h,
+// bawines2.cpp's PortRendererGetStats), the queue's (RenderQueue::stats).
+// Totals since the start. wanted is set while the overlay is shown: the main
+// thread's waits and the queue's thread's sleeps are timed, and the backends
+// write their GPU timestamps, only then
+struct RQStats {
+  bool wanted = false;
+  // the main thread's: the draws queued (RQDraw.cpp), and the copies the next
+  // instanced draw makes (RQInstanceData's count)
+  unsigned long long draws = 0, triangles = 0, instancedDraws = 0,
+                     instances = 0;
+  unsigned nextInstances = 0;
+  // the main thread's waits on the queue's thread, and that thread's sleeps
+  unsigned long long mainWaitNs = 0, idleNs = 0;
+  // the queue's thread's (a backend's): the pipelines a draw looked for in
+  // its cache, and those that weren't there
+  unsigned long long pipelineLookups = 0, pipelineMisses = 0;
+  // a backend's (any thread): the frames whose GPU time came in, and the last
+  // one's; and the same for the shadow map's caster passes in a frame
+  unsigned gpuFrames = 0, gpuShadowFrames = 0;
+  unsigned long long gpuFrameNs = 0, gpuShadowNs = 0;
+
+  bool Wanted() const { return __atomic_load_n(&wanted, __ATOMIC_RELAXED); }
+  void Draw(RQDrawMode mode, unsigned int count, bool instanced);
+  void PipelineLookup(bool found);
+  void GpuFrame(unsigned long long frameNs);
+  void GpuShadow(unsigned long long shadowNs);
+};
+
 struct RenderQueue {
   // PC: RQC_MAX of each (was 50, Android's command count, which the stencil
   // commands outgrow)
@@ -143,6 +172,7 @@ struct RenderQueue {
   int commandSizes[RQC_MAX];
   const char *commandNames[RQC_MAX];
   bool multiThread;
+  RQStats stats; // PC (#6075): the performance overlay's
   char *queueStart;
   char *queueEnd;
   char *renderPointer; // the queue's thread's: its next command
@@ -275,31 +305,9 @@ template <typename T> inline T RQMax(T a, T b) { return a > b ? a : b; }
 // defined in RenderQueue.cpp (PC: was es2/RQES2Misc.cpp)
 extern "C" bool RQCaps[RQC_MAXCAP];
 
-// PC (#6075): the performance overlay's figures (platform/renderer_stats.h,
-// bawines2.cpp's PortRendererGetStats), defined in RenderQueue.cpp. Totals
-// since the start. rqStatsWanted is set while the overlay is shown: the main
-// thread's waits and the queue's thread's sleeps are timed, and the backends
-// write their GPU timestamps, only then
-extern bool rqStatsWanted;
-// the main thread's: the draws queued (RQDraw.cpp), and the copies the next
-// instanced draw makes (RQInstanceData's count)
-extern unsigned long long rqStatDraws, rqStatTriangles, rqStatInstancedDraws,
-    rqStatInstances;
-extern unsigned rqStatNextInstances;
-void RQStatsDraw(RQDrawMode mode, unsigned int count, bool instanced);
-// the main thread's waits on the queue's thread, and that thread's sleeps and
-// (rqRateSwap, the backends' swaps') its time in the swap
-extern unsigned long long rqStatMainWaitNs, rqStatIdleNs, rqRateSwap;
-// the queue's thread's (a backend's): a pipeline a draw looked for in its
-// cache, and whether it was there
-extern unsigned long long rqStatPipelineLookups, rqStatPipelineMisses;
-void RQStatsPipelineLookup(bool found);
-// a backend's (any thread): a frame's GPU time, read from its timestamps once
-// the frame was done, and the shadow map's caster passes' time in it
-extern unsigned rqStatGpuFrames, rqStatGpuShadowFrames;
-extern unsigned long long rqStatGpuFrameNs, rqStatGpuShadowNs;
-void RQStatsGpuFrame(unsigned long long frameNs);
-void RQStatsGpuShadow(unsigned long long shadowNs);
+// defined in RenderQueue.cpp: the backends' swaps add to it, a total since the
+// start ($GTASA_PORT_RATE's trace takes its difference)
+extern unsigned long long rqRateSwap;
 // rqGpuMark's data: which mark
 enum RQGpuMark {
   RQGM_ShadowBegin, // a caster pass of the shadow map begins

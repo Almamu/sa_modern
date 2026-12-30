@@ -1196,7 +1196,8 @@ bool PrepareDraw(VKShader *shader, VkPrimitiveTopology topology,
       WarmDrain();
       found = pipelines.find(key);
     }
-    RQStatsPipelineLookup(found != pipelines.end()); // #6075: the overlay's
+    renderQueue->stats.PipelineLookup(found !=
+                                      pipelines.end()); // #6075: the overlay's
     if (found == pipelines.end()) {
       // PC (#5785): main made it here, the frame waiting for it (3-9 ms each on
       // RADV without the driver's cache, up to 67 ms frames). Now it's linked
