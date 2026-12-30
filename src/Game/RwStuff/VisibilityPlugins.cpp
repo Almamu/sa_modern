@@ -1304,7 +1304,8 @@ void CVisibilityPlugins::RenderReallyDrawLastObjects() {
   RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   // #5791, PS2 Visuals: the PS2's (0x292910) draws this list (the greenhouse,
   // MI_GRASSHOUSE) with the fog off
-  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, GetPS2Visuals() ? FALSE : TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE,
+                        CMenuManager::GetPS2Visuals() ? FALSE : TRUE);
   RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   SetAmbientColours();

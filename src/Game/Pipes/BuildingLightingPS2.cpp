@@ -25,7 +25,7 @@
 #define ENVMAP_COLOUR 192.0f
 #define GS_ALPHA_FIX (127.0f / 128.0f)
 
-RwBool CBuildingLightingPS2::IsOn() { return GetPS2Visuals(); }
+RwBool CBuildingLightingPS2::IsOn() { return CMenuManager::GetPS2Visuals(); }
 
 namespace {
 

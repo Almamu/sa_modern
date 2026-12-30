@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../FrontEnd/Frontend.h" // CMenuManager::GetHudWidescreen, GetHudScalePercent
 #include "../Maths/Maths.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
@@ -69,13 +70,15 @@ void CSprite2d::SetHudAnchor(int32 Across, int32 Down, float Scale) {
 
   float boxScale, boxOffset;
   Centred43Box(boxScale, boxOffset);
-  const float scale = Scale > 0.0f ? Scale : GetHudScalePercent() / 100.0f;
+  const float scale =
+      Scale > 0.0f ? Scale : CMenuManager::GetHudScalePercent() / 100.0f;
   // the anchor on PC's stretched screen, and where it's drawn: in the box, or
   // at the screen's own edge (the screen's middle is the box's)
   const float anchorX = RsGlobal.screenWidth * Across * 0.5f;
   const float anchorY = RsGlobal.screenHeight * Down * 0.5f;
-  const float placeX =
-      GetHudWidescreen() ? anchorX : boxOffset + anchorX * boxScale;
+  const float placeX = CMenuManager::GetHudWidescreen()
+                           ? anchorX
+                           : boxOffset + anchorX * boxScale;
 
   ms_fScreenXScale = boxScale * scale;
   ms_fScreenXOffset = placeX - anchorX * ms_fScreenXScale;

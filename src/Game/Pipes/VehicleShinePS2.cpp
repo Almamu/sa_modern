@@ -36,7 +36,7 @@
 #define ENVMAP_FRAME_Z_DEGREES 66.0f
 #define ENVMAP_SECTOR_SIZE 50.0f
 
-RwBool CVehicleShinePS2::IsOn() { return GetPS2Visuals(); }
+RwBool CVehicleShinePS2::IsOn() { return CMenuManager::GetPS2Visuals(); }
 
 namespace {
 

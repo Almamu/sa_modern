@@ -1653,7 +1653,7 @@ inline float FindWaveMultiplierFromDistToCam(float DistToCam) {
   // scales the waves by (end^2 - d^2) / end^2 clamped to 0-1, d the distance
   // across the ground to the camera: from the camera out they shrink, gone at
   // DETAILEDWATERDIST
-  if (GetPS2Visuals())
+  if (CMenuManager::GetPS2Visuals())
     return CMaths::Max(0.0f, 1.0f - DistToCam * DistToCam);
 
   if (DistToCam > 1.0f) {

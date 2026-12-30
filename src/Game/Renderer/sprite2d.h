@@ -20,12 +20,6 @@
 // screen z. Real name unknown
 #define SNIPER_SCREEN_Z_BIAS 1e-6f // real name unknown
 
-// Display's HUD page's settings (Frontend_PC.cpp, sa.ini's [Display] HudAspect
-// and HudScale): HUD Aspect Widescreen (false: 4:3, the default) and HUD Scale
-// in percent (50 to 150, 100 the default)
-bool8 GetHudWidescreen();
-int32 GetHudScalePercent();
-
 class CSprite2d {
 public:
   RwTexture *mpTexture;

@@ -668,7 +668,7 @@ void CPostEffects::Render() {
   // PS2 Visuals (#5791): the PS2's effects, below and in the PS2 functions
   // after UnderWaterRipple, with the PS2's stream.ini's pe_ lines
   // (PS2_STREAM_INI_*) for PC's
-  const bool8 bPS2 = GetPS2Visuals();
+  const bool bPS2 = CMenuManager::GetPS2Visuals();
   const float lightChangeRate =
       bPS2 ? PS2_STREAM_INI_LIGHT_CHANGE_RATE : SCREEN_EXTRA_MULT_CHANGE_RATE;
   const float lightingBaseCap =
@@ -1003,7 +1003,7 @@ void CPostEffects::Render() {
 }
 
 void CPostEffects::NightVision(RwRGBA colour) {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2NightVision(colour); // #5791
     return;
   }
@@ -1042,7 +1042,7 @@ void CPostEffects::NightVisionSetLights() {
 }
 
 void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain) {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2InfraredVision(colour, colourMain); // #5791
     return;
   }
@@ -1514,7 +1514,7 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
 // the passes' quads are written out vertex by vertex, white and opaque
 void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
                              Int32 renderPasses, Int32 intensity) {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2Radiosity(intensityLimit, filterPasses, renderPasses,
                  intensity); // #5791
     return;
@@ -1812,7 +1812,7 @@ void CPostEffects::DarknessFilter(Int32 alpha) {
 }
 
 void CPostEffects::CCTV() {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2CCTV(); // #5791
     return;
   }
@@ -1902,7 +1902,7 @@ void CPostEffects::Fog() {
 }
 
 void CPostEffects::SpeedFX(float speed) {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2SpeedFX(speed); // #5791
     return;
   }
@@ -2092,7 +2092,7 @@ void CPostEffects::SetFilterMainColour(RwRaster *pRaster, RwRGBA colour) {
 }
 
 void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2ColourFilter(col1, col2); // #5791
     return;
   }
@@ -2155,7 +2155,7 @@ static Int32 GrainRand() {
 void CPostEffects::Grain(int32 strengthMask, bool update) {
   static Int32 grainSeed; // not Android's name: its Grain is empty
 
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     PS2Grain(strengthMask, update); // #5791
     return;
   }

@@ -11,17 +11,13 @@
 #include "../Text/text.h"
 // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
 // MIN_HORIZONTAL_ACCEL first
-#include "../Core/Camera.h"
-#include "Menus.h"
-#include "loadingscreen.h" // Display > Other's Skip Intro row (#5683)
-int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
-                           // use (#5683)
 #include "../Audio/AEAudioUtility.h"
 #include "../Audio/AudioEngine.h"
 #include "../Audio/PC/GameAudioEvents.h"
 #include "../Audio/RadioStations.h"
 #include "../Control/cheat.h"
 #include "../Control/script.h"
+#include "../Core/Camera.h"
 #include "../Core/Debug.h"
 #include "../Core/FileMgr.h"
 #include "../Core/Game.h"
@@ -46,9 +42,11 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
+#include "Menus.h"
 #include "Radar.h"
 #include "hud.h"
 #include "hud_colour.h"
+#include "loadingscreen.h" // Display > Other's Skip Intro row (#5683)
 #include "menusystem.h"
 // Renderer.h isn't in the unit's precompiled header (precompiled_vtimer.h): its
 // line is where the original's run has CRenderer::SetLodDistanceScale's copy
@@ -632,9 +630,9 @@ void CMenuManager::DrawBackgroundOverlays() {
     // bit is on, so it crossed in 8 s at 25 fps and 0.7 s at 300. Here it moves
     // once a frame that starts a new FLASH_FRAME_MS, one of PC's 25 fps frames,
     // so at 25 fps nothing changes
-    static UInt32 LastScanStep;
-    bool8 bScanStep = CTimer::IsNewStepSince(GETTIMEINMILLISECONDS(),
-                                             LastScanStep, FLASH_FRAME_MS);
+    static uint32 LastScanStep;
+    bool bScanStep = CTimer::IsNewStepSince(GETTIMEINMILLISECONDS(),
+                                            LastScanStep, FLASH_FRAME_MS);
     LastScanStep = GETTIMEINMILLISECONDS();
     if (FLASH_EVERY_N_FRAME(4) && bScanStep) {
       anim_x -= dir;
@@ -741,25 +739,15 @@ void CMenuManager::DrawBackgroundOverlays() {
 //
 // the fix's own: the slider's place (0 to MOUSE_ACCEL_SLIDER_POSITIONS - 1) of
 // a mouse speed, fractional between two
-static float MouseAccelSliderPosition(float Accel) {
+float CMenuManager::MouseAccelSliderPosition(float Accel) {
   return (MOUSE_ACCEL_SLIDER_POSITIONS - 1) +
          MOUSE_ACCEL_STEPS_PER_DOUBLING *
              CMaths::Log10(Accel / MAX_HORIZ_MOUSE_ACCEL) / CMaths::Log10(2.0f);
 }
 
 // the settings shown in the menu below, read from their own units
-int32 GetFrameLimit();
 bool8 GetDiscordPresence(); // discord_presence.cpp's: Display Setup >
                             // Advanced's Discord Presence row
-bool8 GetFramePacing();
-bool8 GetSkipDeviceWindow();
-const char *GetWindowModeTextKey();
-const char *GetMenuDisplayText();
-const char *GetMenuRendererText(); // Display > Screen's Renderer row (#6026)
-float GetRenderScale();
-bool8 GetSmoothGradients(); // Frontend_PC.cpp's: Display Setup > Advanced's
-                            // Smooth Gradients row
-bool8 GetVerticalSync(); // Frontend_PC.cpp's: Display Setup's Vertical Sync row
 
 // Android's, with PC's sizes and options: PC draws the stats, brief and radio
 // screens from here, its save slots are OptionLoop - 1 with no cloud slots, and
@@ -979,7 +967,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
 
         // #5738: the row shows its entry in the save list (GetSaveListRowSlot),
         // where PC's row n was slot n
-        Int32 RowSlot = GetSaveListRowSlot(OptionLoop);
+        int32 RowSlot = GetSaveListRowSlot(OptionLoop);
         if (RowSlot >= 0 &&
             CGenericGameStorage::GetSlot(RowSlot) == SLOT_FILLED) {
           pMainString = CGenericGameStorage::GetNameOfSavedGame(RowSlot);
@@ -1242,17 +1230,19 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
             "FED_PUL", "FED_PMX", "FED_PCU"};
         const int32 Preset = GetGraphicsPreset();
         if (OptionLoop != CurrentOption) {
-          if (GraphicsPresetShown >= 0) // left unapplied: as Anti Aliasing's
+          if (ms_nGraphicsPresetShown >=
+              0) // left unapplied: as Anti Aliasing's
             SetHelperText(HELPER_ORIGINAL);
-          GraphicsPresetShown = -1;
-        } else if (GraphicsPresetShown >= 0 && GraphicsPresetShown != Preset)
+          ms_nGraphicsPresetShown = -1;
+        } else if (ms_nGraphicsPresetShown >= 0 &&
+                   ms_nGraphicsPresetShown != Preset)
           SetHelperText(HELPER_APPLY); // as Anti Aliasing's
         else if (CurrentHelperMessage == HELPER_APPLY &&
                  m_PrefsAntiAliasingDisp == AntiAliasingInUse())
           ResetHelperText();
         pExtraString = TheText.Get(
-            (char *)
-                Names[GraphicsPresetShown >= 0 ? GraphicsPresetShown : Preset]);
+            (char *)Names[ms_nGraphicsPresetShown >= 0 ? ms_nGraphicsPresetShown
+                                                       : Preset]);
         break;
       }
       case MENUOPT_RENDERER: // #6026: the renderer's name, as the start-up
@@ -1557,7 +1547,6 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_ANTIALIASING: {
         // its entries since #5683 (Frontend_PC.cpp): FEM_OFF, or "FXAA", "MSAA
         // 4X"..., the same in every language
-        const char *GetAntiAliasingText(int32 Value);
         if (GetAntiAliasingText(m_PrefsAntiAliasingDisp)) {
           AsciiToGxtChar(GetAntiAliasingText(m_PrefsAntiAliasingDisp),
                          PrintString);
@@ -2335,7 +2324,7 @@ void CMenuManager::PrintBrief() {
 // LOD_NUM_STEPS + LOD_EXTRA_NUM_STEPS steps, and the rest goes on to 4.0, so
 // each step moves it as far. PC's was (value - LOD_MIN) / LOD_RANGE, 1.8 at the
 // end
-float LodSliderPosition(float lod) {
+float CMenuManager::LodSliderPosition(float lod) {
   const float steps = LOD_NUM_STEPS + LOD_EXTRA_NUM_STEPS;
   if (lod <= LOD_PC_MAX)
     return (lod - LOD_MIN) / LOD_RANGE * (LOD_NUM_STEPS / steps);
@@ -2535,7 +2524,7 @@ void CMenuManager::ProcessUserInput(bool8 GoDownMenu, bool8 GoUpMenu,
 // controller's Start is JOY12 there as well, and the same rule holds. Without
 // SDL2.dll their pads are PC's DirectInput ones, where it doesn't, so Escape
 // alone, as above
-static bool PadStartJustDown() {
+bool CMenuManager::PadStartJustDown() {
   if (!PortPadsActive())
     return false;
   const int start = JOYBUTTON_TWELVE - 1;
@@ -2554,10 +2543,6 @@ static bool PadStartJustDown() {
   }
   return true;
 }
-
-// the same for the PlayStation 2 menu style's tabs and pages (#5680,
-// Frontend_PS2.cpp), where Start resumes the game
-bool PadStartJustDownForMenu() { return PadStartJustDown(); }
 
 // PC only: Android's is empty. PC's test is the keyboard's Escape alone; with
 // SDL's pads (the ports, and the Windows exes since #5638) the pad's Start
@@ -2866,7 +2851,7 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu,
       // #5738: the row's save in the list, where PC's row n was slot n
       // (SelectedSlot = CurrentOption - 1); a row with none (Load or Delete's
       // when there are no saves) is SLOT_FREE, as PC's empty slots
-      Int32 RowSlot = GetSaveListRowSlot(CurrentOption);
+      int32 RowSlot = GetSaveListRowSlot(CurrentOption);
       if (RowSlot < 0)
         break;
       m_nSaveSlotChosen = RowSlot;
@@ -2891,7 +2876,7 @@ void CMenuManager::ProcessMenuOptions(int8 LeftRight, bool8 *GoBackOneMenu,
             TI_SLOT8) {
       // #5738: the row's save to overwrite, or for the New save row the lowest
       // number no file has (a new GTASAsf<n>.b), where PC's row n was slot n
-      Int32 RowSlot = GetSaveListRowSlot(CurrentOption);
+      int32 RowSlot = GetSaveListRowSlot(CurrentOption);
       if (RowSlot == SAVE_LIST_NEW_SAVE)
         RowSlot = CGenericGameStorage::GetFreeSaveSlot();
       if (RowSlot < 0)

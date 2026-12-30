@@ -326,7 +326,7 @@ void CCoronas::Render() {
   Int32 ScreenWidth, ScreenHeight;
   Int32 HalfScreenWidth, HalfScreenHeight;
   bool bCurrentZTest;
-  const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
+  const bool bPS2Visuals = CMenuManager::GetPS2Visuals(); // #5791
 
   frameBuffer = RwCameraGetRaster(Scene.camera);
   ScreenWidth = RwRasterGetWidth(frameBuffer);
@@ -1104,7 +1104,7 @@ void CCoronas::DoSunAndMoon() {
   // and with the Draw Distance this far clip can be longer still, so its sun
   // and halo were larger than PC's (1.8 times at 18:00 in Grove Street)
   float sunSizeScale = 1.0f;
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     const float ps2FarClip =
         CTimeCycle::GetFarClip() * CTimeCycle::m_fPS2FarClipRatio;
     if (ps2FarClip > 0.0f)

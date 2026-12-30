@@ -286,7 +286,6 @@ enum {
   SUBTITLE_BACKGROUND_DARK_BLUE,
   NUM_SUBTITLE_BACKGROUNDS,
 };
-int32 GetSubtitleSetting(int32 Setting);
 
 class CHud {
 public:
@@ -398,4 +397,10 @@ public:
   static Int32 m_HelpMessageState;
   static Int32 m_HelpMessageTimer;
   static Int32 m_HelpMessageQuick;
+
+private:
+  // sa_modern's, not PC's (hud.cpp): the subtitles' box behind them and their
+  // place on screen
+  static void DrawSubtitleBackground(float x, float y, char *pText);
+  static float SubtitleTopFitted(float x, float y, char *pText);
 };

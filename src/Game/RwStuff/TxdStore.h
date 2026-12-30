@@ -78,4 +78,9 @@ private:
   static void SetTxdParent(RwTexDictionary *pTxd, RwTexDictionary *pParent);
   static RwTexDictionary *GetTxdParent(RwTexDictionary *pTxd);
   static void SetupTxdParent(int32 index);
+
+private:
+  // sa_modern's, not PC's (TxdStore.cpp): the rotor blur's alpha
+  static bool RasterHasAlpha(RwRaster *pRaster);
+  static void GiveRotorBlurAlpha(int32 index, RwTexDictionary *pTxd);
 };

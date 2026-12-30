@@ -1176,7 +1176,7 @@ void CPlane::PreRender() {
   // (ComponentAtomicHasTextureAlpha). The PS2 fades every still propeller
   // whether or not its pair has a disc: the Skimmer has static_prop and
   // moving_prop2, one of each pair
-  bool8 bPropBlurPS2 = GetPS2Visuals();
+  bool bPropBlurPS2 = CMenuManager::GetPS2Visuals();
   for (int32 nComp : {(int32)PLANE_MOVING_PROP, (int32)PLANE_MOVING_PROP2}) {
     if (bPropBlurPS2 && m_aCarNodes[nComp]) {
       pRotorAtomic = nullptr;
@@ -1592,10 +1592,11 @@ void CPlane::Render() {
       VEHICLE_SEEN_KEEP_TIME); // PC: now + 3000 ("seen in the last 3 s")
 
   // CAutomobile's own is skipped, as PC's
-  if (GetPS2Visuals() && (PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP]) ||
-                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP]) ||
-                          PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP2]) ||
-                          PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP2])))
+  if (CMenuManager::GetPS2Visuals() &&
+      (PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP]) ||
+       PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP]) ||
+       PropSeeThrough(m_aCarNodes[PLANE_STATIC_PROP2]) ||
+       PropSeeThrough(m_aCarNodes[PLANE_MOVING_PROP2])))
     BlurCrossfadeRenderStates();
   // NOLINTNEXTLINE(bugprone-parent-virtual-call)
   CVehicle::Render();

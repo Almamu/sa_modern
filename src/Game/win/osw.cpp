@@ -630,14 +630,11 @@ RwBool psCameraBeginUpdate(RwCamera *pCamera) {
   return TRUE;
 }
 
-int32 GetFrameLimit(); // Frontend_PC.cpp's: the menu's frame limit, 0 uncapped
-                       // (#4932)
-
 // The frame limit in use (#4932, GTA_FIXES): the menu's, 0 uncapped. A replay's
 // playback and a dance's or lowrider's beat keep PC's 30 at most, as PC's
 // limiter does with the limiter off
 static int32 FrameLimitInUse() {
-  int32 limit = GetFrameLimit();
+  int32 limit = CMenuManager::GetFrameLimit();
 
   if ((limit == 0 || limit > RsGlobal.maxFPS) &&
       (CReplay::Mode == REPLAY_MODE_PLAYBACK ||
@@ -663,7 +660,6 @@ static int32 FrameLimitInUse() {
 // for the limit (Vulkan's VK_EXT_present_timing, 2), the timer only bounds it,
 // 2% short of the limit's period (osw_linux.cpp's says why)
 #if defined(GTASA_RENDER_SETS)
-bool8 GetFramePacing(); // Frontend_PC.cpp's
 int PortRendererWaitForPresent(
     bool on, int limit, int refresh); // port/linux/renderer/glue/rwmbr_os.cpp's
 static int DisplayRefreshRate();
@@ -678,7 +674,8 @@ static void WaitForFrameLimit() {
   int shown = 0;
 #if defined(GTASA_RENDER_SETS)
   int refresh = DisplayRefreshRate();
-  shown = PortRendererWaitForPresent(GetFramePacing() != 0, limit, refresh);
+  shown = PortRendererWaitForPresent(CMenuManager::GetFramePacing() != 0, limit,
+                                     refresh);
   if (shown != 0) {
     if (limit <= 0 || limit >= (refresh > 0 ? refresh : 60)) {
       next = 0;
@@ -782,9 +779,6 @@ static int DisplayRefreshRate() {
   return rate;
 }
 
-bool8 GetVerticalSync(); // Frontend_PC.cpp's: Display Setup's Vertical Sync row
-                         // (sa.ini's VerticalSync, the registry's AllowTearing)
-
 // The flip outside the loading screens (GTA_FIXES), which never tears. PC's
 // frame limiter had its vsync from the flip (rwRASTERFLIPWAITVSYNC, D3D9's
 // D3DPRESENT_INTERVAL_ONE); #4932's limit is WaitForFrameLimit's and left the
@@ -816,7 +810,7 @@ static RwUInt32 PlayFlipFlags() {
   }
   flags = 0;
   limit = FrameLimitInUse();
-  if (forced || GetVerticalSync()) {
+  if (forced || CMenuManager::GetVerticalSync()) {
     flags = rwRASTERFLIPWAITVSYNC;
     refresh = DisplayRefreshRate();
     if (refresh <= 0)
@@ -1727,8 +1721,6 @@ static char rendererNote[256];
 // and renderer are taken without the dialog, as the Linux port's selection
 // window does (osw_linux.cpp's PortSelectDevice), unless DeviceWindowReason has
 // a reason to show it
-bool8 GetSkipDeviceWindow();
-void SetSkipDeviceWindow(bool8 skip);
 // what DeviceWindowReason looks at: the last start's renderer stopped the game
 // while starting (CheckRendererCrash), a new crash report (CrashReportNotice),
 // and the saved renderer isn't one this build can open (ReadRendererChoice)
@@ -1909,8 +1901,6 @@ static void CheckRendererCrash() {
 // windowed device, its back buffer following the window; GL and Vulkan:
 // window_win32.cpp's WM_SIZE). A change from the menu or Alt+Enter is shown at
 // once.
-int8 GetWindowMode();
-void ToggleWindowMode();
 extern "C" RwInt32 _rwD3D9WindowMode;
 extern "C" RwBool _rwD3D9ApplyWindowMode(void);
 #if defined(GTASA_RENDER_SETS)
@@ -2070,17 +2060,19 @@ static void ResizeRenderForMode(int32 Mode) {
 // RsGlobal's screen size, are its size (window_win32.cpp places GL's and
 // Vulkan's when the mode is set)
 static void SetStartWindowMode(const RwVideoMode &vm) {
-  _rwD3D9WindowMode = GetWindowMode();
+  _rwD3D9WindowMode = CMenuManager::GetWindowMode();
 #if defined(GTASA_RENDER_SETS)
   if (activeRenderer != 0)
-    PortWindowSetMode(GetWindowMode());
+    PortWindowSetMode(CMenuManager::GetWindowMode());
 #endif
-  if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_WINDOWED &&
+  if (activeRenderer == 0 &&
+      CMenuManager::GetWindowMode() == WINDOW_MODE_WINDOWED &&
       (vm.flags & rwVIDEOMODEEXCLUSIVE))
     PlaceGameWindowed((HWND)PSGLOBAL(hWnd), vm.width, vm.height, false);
   // Borderless: its popup over the monitor, which the device's back buffer (the
   // mode's) is presented into
-  else if (activeRenderer == 0 && GetWindowMode() == WINDOW_MODE_BORDERLESS &&
+  else if (activeRenderer == 0 &&
+           CMenuManager::GetWindowMode() == WINDOW_MODE_BORDERLESS &&
            (vm.flags & rwVIDEOMODEEXCLUSIVE))
     PlaceGameBorderless((HWND)PSGLOBAL(hWnd));
 }
@@ -2090,7 +2082,7 @@ static void SetStartWindowMode(const RwVideoMode &vm) {
 static void SetStartScreenSize() {
   RECT client;
 
-  if (GetWindowMode() != WINDOW_MODE_WINDOWED ||
+  if (CMenuManager::GetWindowMode() != WINDOW_MODE_WINDOWED ||
       !GetClientRect((HWND)PSGLOBAL(hWnd), &client) || client.right <= 0 ||
       client.bottom <= 0)
     return;
@@ -2106,12 +2098,12 @@ static void PlaceStartWindow() {
 
   if (activeRenderer == 0 &&
       RwEngineGetVideoModeInfo(&vm, RwEngineGetCurrentVideoMode())) {
-    if (GetWindowMode() == WINDOW_MODE_BORDERLESS)
+    if (CMenuManager::GetWindowMode() == WINDOW_MODE_BORDERLESS)
       PlaceGameBorderless(window);
-    else if (GetWindowMode() == WINDOW_MODE_WINDOWED)
+    else if (CMenuManager::GetWindowMode() == WINDOW_MODE_WINDOWED)
       PlaceGameWindowed(window, vm.width, vm.height, false);
   }
-  ResizeRenderForMode(GetWindowMode());
+  ResizeRenderForMode(CMenuManager::GetWindowMode());
 }
 
 // Frontend_PC.cpp's SetWindowMode (the row, Alt+Enter): the new display mode
@@ -2442,7 +2434,8 @@ static void DialogInitDialog(HWND hDlg, UINT message, WPARAM wParam,
   SendMessageA(hWndVM, CB_SETCURSEL, GcurSelVM, 0);
   RendererList(GetDlgItem(hDlg, IDC_RENDERER_LIST));
   CheckDlgButton(hDlg, IDC_SKIP_DEVICE_WINDOW,
-                 GetSkipDeviceWindow() ? BST_CHECKED : BST_UNCHECKED);
+                 CMenuManager::GetSkipDeviceWindow() ? BST_CHECKED
+                                                     : BST_UNCHECKED);
   ShowRendererNote(hDlg);
   SetFocus(hWndDevice);
 }
@@ -2509,8 +2502,8 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
         GcurSelVM = (RwInt32)SendMessageA(hWndVM, CB_GETITEMDATA, selection, 0);
         WriteRegistryString("Renderer", rendererOptions[selectedRenderer].name);
         WriteRegistryDword("Adapter", uiAdapter);
-        SetSkipDeviceWindow(IsDlgButtonChecked(hDlg, IDC_SKIP_DEVICE_WINDOW) ==
-                            BST_CHECKED);
+        CMenuManager::SetSkipDeviceWindow(
+            IsDlgButtonChecked(hDlg, IDC_SKIP_DEVICE_WINDOW) == BST_CHECKED);
         EndDialog(hDlg, TRUE);
       }
 
@@ -2700,7 +2693,7 @@ RwSubSystemInfo *GetCurrentSubSystemInfo() // real name unknown: named from what
 // (IsOfferedVideoMode); -1 when it's none of this adapter's full-screen modes
 static RwInt32 OfferedSavedMode() {
   char **modes = GetVideoModeStringArray_();
-  RwInt32 saved = SavedResolutionMode();
+  RwInt32 saved = CMenuManager::SavedResolutionMode();
   RwVideoMode vm, other;
 
   if (saved <= 0 || saved >= RwEngineGetNumVideoModes())
@@ -2762,7 +2755,7 @@ static const char *DeviceWindowReason() {
 static RwBool SkipDeviceWindow() {
   const char *reason;
 
-  if (!GetSkipDeviceWindow())
+  if (!CMenuManager::GetSkipDeviceWindow())
     return FALSE;
   reason = DeviceWindowReason();
   if (reason) {
@@ -2840,7 +2833,7 @@ RwBool psSelectDevice() {
 
     // sa.ini keeps the resolution as its size: its number in this adapter's
     // mode list (PC's gta_sa.set kept the number)
-    savedMode = SavedResolutionMode();
+    savedMode = CMenuManager::SavedResolutionMode();
     if (savedMode > 0)
       FrontEndMenuManager.m_PrefsResolution =
           FrontEndMenuManager.m_PrefsResolutionDisp = savedMode;
@@ -3101,11 +3094,12 @@ void InitialiseLanguage() {
   // the ports: the user's language when its GXT is in text\ (Frontend_PC.cpp's
   // InitialiseLanguages, which also lists the languages there in the language
   // screen), where PC's US exe takes Spanish or English
-  InitialiseLanguages(language == LANG_FRENCH    ? LANGUAGE_FRENCH
-                      : language == LANG_GERMAN  ? LANGUAGE_GERMAN
-                      : language == LANG_ITALIAN ? LANGUAGE_ITALIAN
-                      : language == LANG_SPANISH ? LANGUAGE_SPANISH
-                                                 : LANGUAGE_ENGLISH);
+  CMenuManager::InitialiseLanguages(
+      language == LANG_FRENCH    ? LANGUAGE_FRENCH
+      : language == LANG_GERMAN  ? LANGUAGE_GERMAN
+      : language == LANG_ITALIAN ? LANGUAGE_ITALIAN
+      : language == LANG_SPANISH ? LANGUAGE_SPANISH
+                                 : LANGUAGE_ENGLISH);
 
   TheText.Unload(false);
   TheText.Load(false);
@@ -4542,7 +4536,7 @@ LRESULT CALLBACK MainWndProc(HWND window, UINT message, WPARAM wParam,
     if (message == WM_SYSKEYDOWN && wParam == VK_RETURN &&
         (lParam & (1 << 29))) {
       if (!(lParam & (1 << 30)))
-        ToggleWindowMode();
+        CMenuManager::ToggleWindowMode();
       return 0;
     }
 
@@ -4933,7 +4927,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
       SetWindowPos((HWND)PSGLOBAL(hWnd), NULL, 0, 0, 0, 0,
                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
     }
-  } else if (GetWindowMode() ==
+  } else if (CMenuManager::GetWindowMode() ==
              WINDOW_MODE_FULL_SCREEN) // the Display Mode's others (#5808):
                                       // PlaceStartWindow
   {
@@ -4958,7 +4952,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
   }
 
   // the window in the Display Mode (#5808), and the game drawn at its size
-  if (GetWindowMode() != WINDOW_MODE_FULL_SCREEN)
+  if (CMenuManager::GetWindowMode() != WINDOW_MODE_FULL_SCREEN)
     PlaceStartWindow();
 
   SystemParametersInfoA(SPI_SETSCREENSAVEACTIVE, 0, 0, SPIF_SENDCHANGE);

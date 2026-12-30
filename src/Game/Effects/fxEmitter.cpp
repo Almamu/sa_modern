@@ -298,9 +298,10 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
   // the foggy weathers): AddPS2SpriteCorners' useFog and its fog start test
   // (0x3C49A0). PC draws every particle here unfogged: the fog is off since
   // RenderReallyDrawLastObjects.
-  const bool8 ps2Fog = GetPS2Visuals() && CTimeCycle::GetFogStart() < 0.0f &&
-                       !(g_blendFunctions[m_srcBlendId] == rwBLENDSRCALPHA &&
-                         g_blendFunctions[m_dstBlendId] == rwBLENDONE);
+  const bool ps2Fog = CMenuManager::GetPS2Visuals() &&
+                      CTimeCycle::GetFogStart() < 0.0f &&
+                      !(g_blendFunctions[m_srcBlendId] == rwBLENDSRCALPHA &&
+                        g_blendFunctions[m_dstBlendId] == rwBLENDONE);
   RwUInt32 savedFog = FALSE; // the driver writes a RwUInt32
   bool8 ps2FogOn = false;
   if (ps2Fog)

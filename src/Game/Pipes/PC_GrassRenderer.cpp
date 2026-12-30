@@ -115,7 +115,7 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
                                      RpAtomic **plantModelsTab,
                                      RwMatrix *pLTM) {
   int32 TriIdx;
-  const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
+  const bool bPS2Visuals = CMenuManager::GetPS2Visuals(); // #5791
 
   // TriIdx is stepped in two places, the far test's arm and the end of the
   // body, not in Android's `for` header: libGTASA has the loop's one step
