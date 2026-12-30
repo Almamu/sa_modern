@@ -263,6 +263,22 @@ public:
         thisCheat != COUNTRYSIDEINVASION_CHEAT)
       CountrysideInvasionCheat();
   }
+
+  // sa_modern's, not PC's (#5701, cheat.cpp): the PlayStation 2's pad cheats.
+  // The presses the PlayStation 2 keeps (AddToCheatString's window, 0x59D3E0;
+  // real name unknown: the PS2 has the literal), how many pads are read, from
+  // pads.h's first (real name unknown: a port constant), and how many of the
+  // PlayStation 2's buttons DoPadCheats checks (cheat.cpp's padCheatButtons)
+  static const int32 PAD_CHEAT_STRING_LEN = 12;
+  static const int32 MAX_CHEAT_PADS = 8;
+  static const int32 NUM_PAD_CHEAT_BUTTONS = 12;
+
+private:
+  // the pad's presses, newest first; the buttons each pad held the frame
+  // before; the frame DoPadCheats last ran on
+  static char ms_aPadCheatString[PAD_CHEAT_STRING_LEN + 1];
+  static bool ms_abPadCheatButtonsHeld[MAX_CHEAT_PADS][NUM_PAD_CHEAT_BUTTONS];
+  static uint32 ms_nPadCheatsFrame;
 };
 
 // the out-of-line copy is streaming.cpp's (407410); Population.cpp's

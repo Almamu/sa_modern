@@ -182,9 +182,9 @@ bool CCarCtrl::bCarIsBeingCreated = false;
 // map (no random cars),
 // 1. Kept in sa.ini ([Display] CarSpawnDistance, a number such as 1.5); read
 // once, set by the row at once
-static float ChosenCarSpawnDist = -1.0f;
+float CCarCtrl::ms_fChosenCarSpawnDist = -1.0f;
 
-static float ClampCarSpawnDist(float Scale) {
+float CCarCtrl::ClampCarSpawnDist(float Scale) {
   // NaN too
   return !(Scale >= CAR_SPAWN_DIST_LOWEST) ? CAR_SPAWN_DIST_LOWEST
          : Scale > CAR_SPAWN_DIST_HIGHEST  ? CAR_SPAWN_DIST_HIGHEST
@@ -192,20 +192,20 @@ static float ClampCarSpawnDist(float Scale) {
 }
 
 float CCarCtrl::GetCarSpawnDistanceSetting() {
-  if (ChosenCarSpawnDist < 0.0f) {
+  if (ms_fChosenCarSpawnDist < 0.0f) {
     char value[32];
-    ChosenCarSpawnDist = ClampCarSpawnDist(
+    ms_fChosenCarSpawnDist = ClampCarSpawnDist(
         CUserSettings::GetNamed("CarSpawnDistance", value, sizeof(value))
             ? (float)atof(value)
             : 1.0f);
   }
-  return ChosenCarSpawnDist;
+  return ms_fChosenCarSpawnDist;
 }
 
 void CCarCtrl::SetCarSpawnDistanceSetting(float Scale) {
   char text[16];
-  ChosenCarSpawnDist = ClampCarSpawnDist(Scale);
-  sprintf(text, "%.2f", ChosenCarSpawnDist);
+  ms_fChosenCarSpawnDist = ClampCarSpawnDist(Scale);
+  sprintf(text, "%.2f", ms_fChosenCarSpawnDist);
   CUserSettings::SetNamed("CarSpawnDistance", text);
 }
 
@@ -252,21 +252,21 @@ float CCarCtrl::ScaleCarCount(float Count) {
 //   made again in view, and those are made ahead of him).
 // The counts (NumRandomCars, the peds') stay capped as on PC, so the pools see
 // no more; fewer new ones are made.
-static Int8 ChosenKeepTraffic = -1;
+int8 CCarCtrl::ms_nChosenKeepTraffic = -1;
 
 bool CCarCtrl::GetKeepTrafficSetting() {
-  if (ChosenKeepTraffic < 0) {
+  if (ms_nChosenKeepTraffic < 0) {
     char value[16];
-    ChosenKeepTraffic = CUserSettings::GetNamed("KeepTrafficWhenTurning", value,
-                                                sizeof(value)) &&
-                        atoi(value) == 1;
+    ms_nChosenKeepTraffic = CUserSettings::GetNamed("KeepTrafficWhenTurning",
+                                                    value, sizeof(value)) &&
+                            atoi(value) == 1;
   }
-  return ChosenKeepTraffic == 1;
+  return ms_nChosenKeepTraffic == 1;
 }
 
 // the menu's row: kept in sa.ini, used from the next frame
 void CCarCtrl::SetKeepTrafficSetting(bool bOn) {
-  ChosenKeepTraffic = bOn;
+  ms_nChosenKeepTraffic = bOn;
   CUserSettings::SetNamed("KeepTrafficWhenTurning", bOn ? "1" : "0");
 }
 
@@ -274,15 +274,15 @@ void CCarCtrl::SetKeepTrafficSetting(bool bOn) {
 // or not): PC's keep time from now, or with the setting on,
 // KEEP_TRAFFIC_SEEN_TIME if it's on screen (PC's time if not), unless a later
 // one is already set
-void CCarCtrl::KeepSeenEntity(UInt32 &KeepUntil, UInt32 PcKeepTime,
+void CCarCtrl::KeepSeenEntity(uint32 &KeepUntil, uint32 PcKeepTime,
                               bool bOnScreen) {
   if (!GetKeepTrafficSetting()) {
     KeepUntil = CTimer::GetTimeInMilliseconds() + PcKeepTime;
     return;
   }
-  const UInt32 Until =
+  const uint32 Until =
       CTimer::GetTimeInMilliseconds() +
-      (bOnScreen ? CMaths::Max((UInt32)KEEP_TRAFFIC_SEEN_TIME, PcKeepTime)
+      (bOnScreen ? CMaths::Max((uint32)KEEP_TRAFFIC_SEEN_TIME, PcKeepTime)
                  : PcKeepTime);
   if (KeepUntil == 0 || CTimer::GetTimeDifference(Until, KeepUntil) > 0)
     KeepUntil = Until;
@@ -294,13 +294,13 @@ void CCarCtrl::KeepSeenEntity(UInt32 &KeepUntil, UInt32 PcKeepTime,
 // than PC's keep time ago, so its keep counts no more (a keep further ahead
 // than KEEP_TRAFFIC_SEEN_TIME, a criminal's, isn't the setting's and still
 // does)
-bool CCarCtrl::IsKeepLeftBehind(UInt32 KeepUntil, UInt32 PcKeepTime,
+bool CCarCtrl::IsKeepLeftBehind(uint32 KeepUntil, uint32 PcKeepTime,
                                 const CVector &Pos) {
   if (!GetKeepTrafficSetting() || KeepUntil == 0)
     return false;
-  const Int32 Left =
+  const int32 Left =
       CTimer::GetTimeDifference(KeepUntil, CTimer::GetTimeInMilliseconds());
-  if (Left <= 0 || Left > (Int32)(KEEP_TRAFFIC_SEEN_TIME - PcKeepTime))
+  if (Left <= 0 || Left > (int32)(KEEP_TRAFFIC_SEEN_TIME - PcKeepTime))
     return false;
   const CVector Speed = FindPlayerSpeed();
   if (Speed.Magnitude2D() < CAR_GEN_PLAYER_MOVING_SPEED)
@@ -560,7 +560,7 @@ bool CCarCtrl::GenerateCarCreationCoors2(
     // Distance takes the distances (PC's 30 nodes and 230 m at 1), so it
     // reaches them
     const float SpawnScale = GetCarSpawnDistScale();
-    const Int32 MaxNodes = (Int32)(CAR_CREATION_MAX_NODES * SpawnScale);
+    const int32 MaxNodes = (int32)(CAR_CREATION_MAX_NODES * SpawnScale);
     CNodeAddress aNodesFoundSoFar[(Int32)(CAR_CREATION_MAX_NODES *
                                           CAR_SPAWN_DIST_HIGHEST)];
     aNodesFoundSoFar[0] = CurrentNode;
@@ -5248,7 +5248,7 @@ void CCarCtrl::DragCarToPoint(CVehicle *pVehicle, CVector *pCoors) {
   // Interp), so the frame's change is scaled by RAILS_STEER_FRAME_MS / those
   // milliseconds, and a frame in which the clock didn't move it keeps the last
   // steering (25 fps unchanged)
-  UInt32 FrameMs =
+  uint32 FrameMs =
       CTimer::GetTimeInMilliseconds() - CTimer::GetPreviousTimeInMilliseconds();
   if (FrameMs == 0)
     return;
@@ -7414,9 +7414,9 @@ void CCarCtrl::SteerAICarWithPhysicsTryingToBlockTarget_Stop(
     if (FindPlayerVehicle() &&
         FindPlayerVehicle()->GetMoveSpeed().Magnitude() < 0.05f) {
       // A fix of PC's own frame-rate dependence (#4956): carai.cpp's
-      // CarAIGetOutOfCarTimerAfterFrame
+      // CCarAI::GetOutOfCarTimerAfterFrame
       pVehicle->GetOutOfCarTimer =
-          CarAIGetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
+          CCarAI::GetOutOfCarTimerAfterFrame(pVehicle->GetOutOfCarTimer);
     } else {
       pVehicle->GetOutOfCarTimer = 0;
     }
