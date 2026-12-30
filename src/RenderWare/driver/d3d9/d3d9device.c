@@ -2186,6 +2186,19 @@ void PortRendererGetStats(PortRendererStats *stats) {
 
 void PortRendererStatsWanted(int wanted) { TimerWanted = wanted != 0; }
 
+/* the GPU's memory: Direct3D 9 can't tell what's in use, and its total is
+   only approximated by the texture memory the device says is available
+   (GetAvailableTextureMem, rounded to the nearest MB, video memory and some of
+   the system's) */
+void PortRendererGetVideoMemory(unsigned long long *used,
+                                unsigned long long *total) {
+  *used = 0;
+  *total = _RwD3DDevice != NULL
+               ? (unsigned long long)IDirect3DDevice9_GetAvailableTextureMem(
+                     _RwD3DDevice)
+               : 0;
+}
+
 /* #6025 (Shadow Quality High and Very High): RWMBR's draws the game's
    shadow map (src/Game/Renderer/ShadowMap.cpp); D3D9's doesn't, so High and
    Very High draw Medium's shadows */

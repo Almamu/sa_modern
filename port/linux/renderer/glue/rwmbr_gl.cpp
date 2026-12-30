@@ -572,15 +572,76 @@ void TimerAfterSwap() {
   timerOpen = true;
 }
 
+// ---- #6075: the GPU's memory, for the performance overlay ----
+//
+// GL is asked on its own thread, so the figures are read here at the swap, at
+// most four times a second while the overlay is shown, and kept for
+// PortRendererVideoMemory (any thread): NVX_gpu_memory_info's total and what's
+// free of it. ATI_meminfo gives only what's free (no total), and GL has no
+// other way to ask, so without NVX's the figures stay unknown.
+unsigned long long videoUsed, videoTotal;
+unsigned long long videoReadAt;
+int videoNvx = -1;
+
+bool HasGLExtension(const char *name) {
+  const char *extensions = (const char *)glGetString(GL_EXTENSIONS);
+  if (extensions)
+    return strstr(extensions, name) != nullptr;
+  if (!GLAD_GL_VERSION_3_0)
+    return false;
+  GLint count = 0;
+  glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+  for (GLint i = 0; i < count; i++) {
+    const char *extension = (const char *)glGetStringi(GL_EXTENSIONS, i);
+    if (extension && strcmp(extension, name) == 0)
+      return true;
+  }
+  return false;
+}
+
+void VideoMemoryRead() {
+  if (!RQStatsWanted())
+    return;
+  const unsigned long long now = RQ_Nanoseconds();
+  if (now - videoReadAt < 250000000ull)
+    return;
+  videoReadAt = now;
+  if (videoNvx < 0)
+    videoNvx = HasGLExtension("GL_NVX_gpu_memory_info") ? 1 : 0;
+  if (!videoNvx)
+    return;
+  // GL_GPU_MEMORY_INFO_TOTAL_AVAILABLE_MEMORY_NVX and
+  // GL_GPU_MEMORY_INFO_CURRENT_AVAILABLE_VIDMEM_NVX, in KB
+  GLint total = 0, available = 0;
+  glGetIntegerv(0x9048, &total);
+  glGetIntegerv(0x9049, &available);
+  if (total <= 0)
+    return;
+  __atomic_store_n(&videoTotal, (unsigned long long)total * 1024,
+                   __ATOMIC_RELAXED);
+  __atomic_store_n(
+      &videoUsed,
+      (unsigned long long)(total > available ? total - available : 0) * 1024,
+      __ATOMIC_RELAXED);
+}
+
 void Swap() {
   TimerBeforeSwap(); // #6075
   unsigned long long start = RQ_Nanoseconds();
   PortWindowSwap(PortRendererSwapVsync());
   rqRateSwap += RQ_Nanoseconds() - start;
-  TimerAfterSwap(); // #6075
+  TimerAfterSwap();  // #6075
+  VideoMemoryRead(); // #6075
 }
 
 } // namespace
+
+// #6075: the GPU's memory (RQBackend.h): what the swap last read
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total) {
+  *used = __atomic_load_n(&videoUsed, __ATOMIC_RELAXED);
+  *total = __atomic_load_n(&videoTotal, __ATOMIC_RELAXED);
+}
 
 // #6075: a shadow map caster pass's mark (rqGpuMark, RQES2Misc.cpp's), at most
 // TIMER_SHADOW_PASSES passes a frame

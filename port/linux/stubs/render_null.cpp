@@ -957,4 +957,8 @@ extern "C" void PortRendererGetStats(PortRendererStats *stats) {
   stats->renderer = "null";
 }
 extern "C" void PortRendererStatsWanted(int) {}
+extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
+                                           unsigned long long *total) {
+  *used = *total = 0;
+}
 #endif

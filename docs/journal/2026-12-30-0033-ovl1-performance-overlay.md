@@ -82,3 +82,12 @@ were added for it, `POV_AUT` and `POV_THR`.
 - The Memory rows are back once #6085 merged, read through `psGetMemoryInfo`: `processResident`, and on the 32-bit
   builds `totalAddress - availableAddress` of `totalAddress`. The streaming rows use `CStreamingStats`' new
   `m_` names.
+- **VRAM** (the user's request): the GPU's memory in use of its total, in Simple and Detailed. It comes through a
+  new backend entry, `PortRendererVideoMemory` (`RQBackend.h`), and the render sets' `PortRendererGetVideoMemory`.
+  - Vulkan: `VK_EXT_memory_budget`.
+  - Direct3D 11 and 12: DXGI's `QueryVideoMemoryInfo`, with the dedicated memory as the fallback total.
+  - Metal: `currentAllocatedSize` of `recommendedMaxWorkingSetSize`.
+  - GL: `NVX_gpu_memory_info`, read on GL's own thread at the swap and kept.
+  - Direct3D 9: `GetAvailableTextureMem` as an approximate total.
+  - It's read four times a second and never waits on the GPU. Whatever a renderer can't tell shows "-": GL on Mesa
+    (no NVX) shows it all as "-".

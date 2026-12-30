@@ -318,6 +318,14 @@ extern "C" void PortRendererGetStats(PortRendererStats *stats) {
   stats->gpuShadowNs = __atomic_load_n(&rq.gpuShadowNs, __ATOMIC_RELAXED);
 }
 
+extern "C" void PortRendererGetVideoMemory(unsigned long long *used,
+                                           unsigned long long *total) {
+  if (renderQueue)
+    PortRendererVideoMemory(used, total); // the backend's (RQBackend.h)
+  else
+    *used = *total = 0;
+}
+
 extern "C" void PortRendererStatsWanted(int wanted) {
   if (renderQueue)
     __atomic_store_n(&renderQueue->stats.wanted, wanted != 0, __ATOMIC_RELAXED);

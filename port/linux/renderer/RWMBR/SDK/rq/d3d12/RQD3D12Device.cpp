@@ -40,6 +40,9 @@ ID3D12CommandQueue *queue;
 IDXGIFactory2 *factory;
 DXGI_ADAPTER_DESC1 adapterDesc;
 char adapterName[128];
+// #6075: the adapter's memory figures (PortRendererVideoMemory); null on a
+// DXGI without IDXGIAdapter3 (before Windows 10)
+IDXGIAdapter3 *adapter3;
 D3D_FEATURE_LEVEL featureLevel;
 bool uma, cacheCoherentUma;
 D12RenderTarget *currentTarget;
@@ -874,6 +877,9 @@ bool Open() {
                       sizeof(adapterName), nullptr, nullptr);
   HRESULT made = createDevice(adapter, D3D_FEATURE_LEVEL_11_0,
                               __uuidof(ID3D12Device), (void **)&device);
+  if (FAILED(
+          adapter->QueryInterface(__uuidof(IDXGIAdapter3), (void **)&adapter3)))
+    adapter3 = nullptr; // #6075
   adapter->Release();
   if (!Check(made, "D3D12CreateDevice"))
     return false;
@@ -1640,6 +1646,22 @@ void RQ_Command_rqShutdown(char *&qData) {
 
 const char *RQGetVendor() { return "Direct3D 12"; }
 const char *RQGetRenderer() { return d12::adapterName; }
+
+// #6075: the GPU's memory (RQBackend.h): the local segment's use and budget
+// (IDXGIAdapter3::QueryVideoMemoryInfo), the adapter's dedicated memory as
+// the total without it. DXGI's own call: nothing waits on the GPU
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total) {
+  *used = 0;
+  *total = d12::adapterDesc.DedicatedVideoMemory;
+  DXGI_QUERY_VIDEO_MEMORY_INFO info = {};
+  if (d12::adapter3 && SUCCEEDED(d12::adapter3->QueryVideoMemoryInfo(
+                           0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &info))) {
+    *used = info.CurrentUsage;
+    if (info.Budget)
+      *total = info.Budget;
+  }
+}
 
 // GL's glReadPixels on the selected target: its first row is the bottom one,
 // which is the resource's first row here (RQD3D12.h)

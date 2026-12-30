@@ -16,7 +16,7 @@ class CRGBA;
 //   Simple: the frame rate, the frame's time and a graph of the last frames,
 //     the main thread's and the render queue's thread's time, and the GPU's
 //     where the renderer can time it (timestamps read a frame or more late,
-//     never waited for).
+//     never waited for), and the GPU's memory in use of its total.
 //   Detailed: and the streaming (its budget, what's loaded, evictions and
 //     waits), the process's memory, the renderer's draws, triangles,
 //     instancing, shadow map and pipelines, and a second column of the pools
@@ -149,6 +149,7 @@ private:
   static CPerfOverlayStreaming ms_Streaming;
   static PsMemoryInfo ms_Memory; // the process's (psGetMemoryInfo)
   static bool ms_bMemoryRead;
+  static uint64 ms_nVideoUsed, ms_nVideoTotal; // the GPU's, 0 unknown
 
   // the panels and the graph's bars, drawn at once before the text
   static RwIm2DVertex ms_aQuadVertices[];

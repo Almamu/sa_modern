@@ -3042,6 +3042,39 @@ void RQ_Command_rqShutdown(char *&qData) {
 const char *RQGetVendor() { return "Vulkan"; }
 const char *RQGetRenderer() { return vk::properties.deviceName; }
 
+// #6075: the GPU's memory (RQBackend.h): the device-local heaps' use and the
+// budget the driver gives them (VK_EXT_memory_budget), else their size as the
+// total. Physical device queries: any thread, nothing waits
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total) {
+  *used = *total = 0;
+  if (!vk::physicalDevice)
+    return;
+  static int budget = -1;
+  if (budget < 0)
+    budget = vk::HasDeviceExtension(vk::physicalDevice, "VK_EXT_memory_budget")
+                 ? 1
+                 : 0;
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT budgets = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT};
+  VkPhysicalDeviceMemoryProperties2 memory = {
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2};
+  if (budget)
+    memory.pNext = &budgets;
+  vkGetPhysicalDeviceMemoryProperties2(vk::physicalDevice, &memory);
+  const VkPhysicalDeviceMemoryProperties &heaps = memory.memoryProperties;
+  for (uint32_t i = 0; i < heaps.memoryHeapCount; i++) {
+    if (!(heaps.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT))
+      continue;
+    if (budget) {
+      *used += budgets.heapUsage[i];
+      *total += budgets.heapBudget[i] ? budgets.heapBudget[i]
+                                      : heaps.memoryHeaps[i].size;
+    } else
+      *total += heaps.memoryHeaps[i].size;
+  }
+}
+
 // GL's glReadPixels on the selected target: its first row is the bottom one
 void RQ_Command_rqReadPixels(char *&qData) {
   unsigned int x = RQ_PopFromQueue<unsigned int>(qData);

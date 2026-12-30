@@ -20,7 +20,7 @@
 #pragma comment(linker, "/alternatename:?m_EnvMapLightingMult@mbr_CCustomCarEnvMapPipeline@@2MA=?m_EnvMapLightingMult@d3d9_CCustomCarEnvMapPipeline@@2MA")
 #endif
 
-enum { SLOTS = 162 };
+enum { SLOTS = 163 };
 extern "C" void *PortRenderSetSlots[SLOTS];
 extern "C" void *const PortRenderSet_d3d9[SLOTS];
 extern "C" void *const PortRenderSet_mbr[SLOTS];
@@ -85,7 +85,7 @@ extern "C" int PortRenderSetSelect(const char *name)
     memcpy(PortRenderSetSlots, renderer->row, sizeof(PortRenderSetSlots));
     selected = renderer;
     if (getenv("GTASA_PORT_TRACE"))
-        PortLogInfo("renderer: %s (162 functions dispatched)\n", name);
+        PortLogInfo("renderer: %s (163 functions dispatched)\n", name);
     return 1;
 }
 

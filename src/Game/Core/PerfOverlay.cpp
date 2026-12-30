@@ -94,6 +94,8 @@ CPerfOverlayUse CPerfOverlay::ms_aRows[NUM_PERF_ROWS];
 bool CPerfOverlay::ms_bRowsCounted;
 CPerfOverlayStreaming CPerfOverlay::ms_Streaming;
 PsMemoryInfo CPerfOverlay::ms_Memory;
+uint64 CPerfOverlay::ms_nVideoUsed;
+uint64 CPerfOverlay::ms_nVideoTotal;
 bool CPerfOverlay::ms_bMemoryRead;
 RwIm2DVertex CPerfOverlay::ms_aQuadVertices[PERF_OVERLAY_MAX_QUADS * 4];
 RwImVertexIndex CPerfOverlay::ms_aQuadIndices[PERF_OVERLAY_MAX_QUADS * 6];
@@ -338,6 +340,11 @@ void CPerfOverlay::BeginFrame() {
   } else if (ms_Window.m_nFrames &&
              ms_Window.m_fWallMs >= PERF_OVERLAY_REFRESH_MS) {
     MakeFigures();
+    // the GPU's memory: the renderer's (renderer_stats.h), four times a second
+    unsigned long long videoUsed, videoTotal;
+    PortRendererGetVideoMemory(&videoUsed, &videoTotal);
+    ms_nVideoUsed = videoUsed;
+    ms_nVideoTotal = videoTotal;
     if (level == PERF_OVERLAY_DETAILED) {
       CountRows();
       CountStreaming();
@@ -624,6 +631,24 @@ void CPerfOverlay::DrawMain(float left, float right, float &y, bool detailed) {
   Row(left, right, y, "POV_RTH", nullptr, text, ValueColour);
   Ms(text, sizeof(text), f.m_fGpuMs);
   Row(left, right, y, nullptr, "GPU", text, ValueColour);
+  // the GPU's memory in use of its total, "-" for what the renderer can't
+  // tell
+  {
+    char used[24], total[24];
+    MB(used, sizeof(used),
+       ms_nVideoUsed ? (double)ms_nVideoUsed / 1048576.0 : -1.0);
+    MB(total, sizeof(total),
+       ms_nVideoTotal ? (double)ms_nVideoTotal / 1048576.0 : -1.0);
+    if (!ms_nVideoUsed && !ms_nVideoTotal)
+      snprintf(text, sizeof(text), "-");
+    else
+      snprintf(text, sizeof(text), "%s / %s", used, total);
+    Row(left, right, y, nullptr, "VRAM", text,
+        ms_nVideoUsed && ms_nVideoTotal
+            ? UseColour((int32)(ms_nVideoUsed / 1048576),
+                        (int32)(ms_nVideoTotal / 1048576))
+            : ValueColour);
+  }
   if (!detailed)
     return;
 

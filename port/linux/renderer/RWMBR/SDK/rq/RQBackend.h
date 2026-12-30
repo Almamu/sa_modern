@@ -95,7 +95,10 @@
   RQBACKEND_ENTRY(makeCurrent, void, PortRendererMakeCurrent, (bool current),  \
                   (current))                                                   \
   RQBACKEND_ENTRY(canBlit, bool, PortRendererCanBlit, (), ())                  \
-  RQBACKEND_ENTRY(screenSwapBuffers, void, OS_ScreenSwapBuffers, (), ())
+  RQBACKEND_ENTRY(screenSwapBuffers, void, OS_ScreenSwapBuffers, (), ())       \
+  RQBACKEND_ENTRY(videoMemory, void, PortRendererVideoMemory,                  \
+                  (unsigned long long *used, unsigned long long *total),       \
+                  (used, total))
 
 // the free functions among them, as RWMBR's units declare them
 RQShader *RQCreateShader(const char *pSource, const char *vSource,
@@ -105,6 +108,12 @@ bool PortRendererCreateContext();
 void PortRendererMakeCurrent(bool current);
 bool PortRendererCanBlit();
 void OS_ScreenSwapBuffers();
+// PC (#6075): the GPU's memory in use and its total, in bytes (0 for what the
+// backend can't tell), for the performance overlay
+// (platform/renderer_stats.h's PortRendererGetVideoMemory); from the main
+// thread, never waiting on the GPU
+void PortRendererVideoMemory(unsigned long long *used,
+                             unsigned long long *total);
 
 struct RQBackend {
   const char *description; // for the trace: what the set is

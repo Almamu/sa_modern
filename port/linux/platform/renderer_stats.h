@@ -41,6 +41,11 @@ typedef struct PortRendererStats {
 void PortRendererGetStats(PortRendererStats *stats);
 // whether the overlay is shown: the GPU's timestamps are written only then
 void PortRendererStatsWanted(int wanted);
+// the GPU's memory in use and its total (the budget the driver gives, else
+// its size), in bytes; 0 for what the renderer can't tell. Asked at most a
+// few times a second: it never waits on the GPU
+void PortRendererGetVideoMemory(unsigned long long *used,
+                                unsigned long long *total);
 
 #ifdef __cplusplus
 }
