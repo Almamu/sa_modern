@@ -947,6 +947,7 @@
     <ClInclude Include="..\..\src\Game\RwStuff\MemoryMgr.h" />
     <ClInclude Include="..\..\src\Game\RwStuff\NodeNamePlugin.h" />
     <ClInclude Include="..\..\src\Game\RwStuff\PipelinePlugin.h" />
+    <ClInclude Include="..\..\src\Game\RwStuff\RenderState.h" />
     <ClInclude Include="..\..\src\Game\RwStuff\RwCam.h" />
     <ClInclude Include="..\..\src\Game\RwStuff\setup.h" />
     <ClInclude Include="..\..\src\Game\RwStuff\TexturePool.h" />

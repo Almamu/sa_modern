@@ -152,7 +152,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
     // code
     if (TheCamera.m_WideScreenOn ||
         (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-         ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
+         AsAutomobile(pVehicle)->nNoOfContactWheels == 0))
       m_fAngVel = (fAngVel * DOOR_APPLY_RATE_CHASSIS_CUTSCENE) + m_fAngVel;
     else
       m_fAngVel = (fAngVel * DOOR_APPLY_RATE_CHASSIS) + m_fAngVel;
@@ -167,7 +167,7 @@ bool CDoor::Process(CVehicle *pVehicle, CVector &vecOldMoveSpeed,
     float fRate = DOOR_DAMP_RATE_CHASSIS;
     if (TheCamera.m_WideScreenOn ||
         (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
-         ((CAutomobile *)pVehicle)->nNoOfContactWheels == 0))
+         AsAutomobile(pVehicle)->nNoOfContactWheels == 0))
       fRate = DOOR_DAMP_RATE_CHASSIS_CUTSCENE;
     m_fAngVel *= CMaths::Pow(fRate, CTimer::GetTimeStep());
     m_fAngVel -= m_fAngle * DOOR_SPRING_RATE_CHASSIS * CTimer::GetTimeStep();

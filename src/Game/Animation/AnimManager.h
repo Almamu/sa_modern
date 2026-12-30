@@ -144,6 +144,10 @@ public:
     return &ms_aAnimations[iAnimationNum];
   }
   static CAnimBlock *GetAnimationBlock(int32 index) {
+    // the callers pass a block's index from the data (a model's anim file,
+    // GetAnimationBlockIndex of a loaded block); the analyzer can't follow it
+    // through the model info's virtual GetAnimFileIndex
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     return &ms_aAnimBlocks[index];
   }
   static CAnimBlock *GetAnimationBlock(const char *pName);
