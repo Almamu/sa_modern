@@ -659,7 +659,9 @@ void CTheScripts::ReadMultiScriptFileOffsetsFromScript() {
   // main.scm with more wrote past the array (#6161). The rest are left out now,
   // and logged; NumberOfMissionScripts keeps main.scm's count, as PC (and its
   // save) has it, and LOAD_AND_LAUNCH_MISSION_INTERNAL launches none of them
-  int32 numMissionOffsets = MIN(NumberOfMissionScripts, NUM_MULTI_SCRIPTS);
+  // (a negative count reads none, as PC; uint16, as the loop's counter)
+  uint16 numMissionOffsets = static_cast<uint16>(MAX(
+      0, MIN(static_cast<int32>(NumberOfMissionScripts), NUM_MULTI_SCRIPTS)));
   if (numMissionOffsets < NumberOfMissionScripts)
     PortLogWarn("main.scm: %d missions, more than the %d the game holds; "
                 "missions %d to %d are left out\n",
