@@ -2,36 +2,33 @@
 
 #include "../Maths/Vector.h"
 
-// Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h). One
-// 5120x5120 map of the sun's light (the moon's at night, a near-vertical one
-// indoors), about 160 m around the camera (3.1 cm a texel; 128 m over 4096
-// before smap7) and shifted towards where it looks, a box of a fixed size
-// snapped to the map's texels so it doesn't shimmer as the camera moves.
-// Everything drawn of the world casts into it but its LODs: peds (with their
-// weapons), vehicles (with who's in them), objects, buildings and dummies, the
-// trees and props among them (their cut-outs alpha-tested), and the poles,
-// whose projected shadows stand down in its range; the world's copies of a
-// model are drawn as instances. Everything 3D drawn in the scene and its
-// mirror receives it: the renderers' (RWMBR's) stored meshes, never Im2D or
-// Im3D (water, sky, clouds, coronas, particles, decals, light pools, HUD).
-// Very High adds a near cascade: a 4096x4096 map beside the first in one
-// raster (the atlas), over a 32 m box ahead of the camera (0.78 cm a texel),
-// drawn with the same casters, and the receivers soften the edges with the
-// casters' height over them (#6025's review).
-// Beyond the box, at High and Very High outdoors (smap7), two far rings of
-// 2048x2048 out towards the draw distance: 512 m across, and as far as the
-// Draw Distance setting and the far clip reach (1 km ahead at 4.0), drawn
-// every second and fourth frame with only the buildings and their LODs, each
-// taking over from the one before over its last 15% (ShadowMap.cpp's
-// RING_...). Indoors only the player casts, and there are no rings.
+// Not PC's (#6025): Shadow Quality High's shadow map (ShadowQuality.h), of
+// the sun's light (the moon's at night, a near-vertical one indoors):
+// cascaded (smap7). Four 4096x4096 cascades fitted to slices of the view out
+// to where the time cycle's fog ends (a log/linear split; each slice's
+// bounding sphere, so a cascade keeps its size as the camera turns, snapped
+// to its texels so its edges don't crawl), and a near cascade over a 32 m box
+// ahead of the camera (0.78 cm a texel), all in one atlas and drawn every
+// frame. The box (cascade 0) and the near cascade take everything drawn of
+// the world but its LODs: peds (with their weapons), vehicles (with who's in
+// them), objects, buildings and dummies, the trees and props among them
+// (their cut-outs alpha-tested); the far cascades what the scene draws there
+// (a loaded building, else its LOD), every size, the farthest the buildings
+// and LODs alone. The world's copies of a model are drawn as instances.
+// Everything 3D drawn in the scene and its mirror receives it: the renderers'
+// (RWMBR's) stored meshes, never Im2D or Im3D (water, sky, clouds, coronas,
+// particles, decals, light pools, HUD). The receivers soften the near edges
+// with the casters' height over them, and spread the far cascades' taps over
+// each pixel's footprint. Indoors only the player casts, and there are no
+// far cascades.
 // Real names unknown: new
 class CEntity;
 
 class CShadowMap {
 public:
-  // after the real-time shadows' update: the light, the box and the casters'
-  // pass (passes, at Very High), when Shadow Quality is High or Very High and
-  // the renderer draws the map; else off
+  // after the real-time shadows' update: the light, the cascades and their
+  // casters' passes, when Shadow Quality is High and the renderer draws the
+  // map; else off
   static void Update();
   // around the scene's draws (the mirror's buffer, RenderScene and the peds'
   // weapons): the stored meshes drawn between them receive the map

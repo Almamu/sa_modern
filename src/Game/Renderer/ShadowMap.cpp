@@ -17,6 +17,7 @@
 #include "../Objects/Object.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
+#include "../RwStuff/setup.h"
 #include "../Vehicles/Vehicle.h"
 #include "PostEffects.h"
 #include "RealTimeShadow.h"
@@ -49,13 +50,22 @@ extern "C" void PortInstancesClear(void);
 
 namespace {
 
-const int32 MAP_SIZE = 5120;       // texels a side
-const float MAP_HALF = 80.0f;      // the box's half width, metres (a tall
-                                   // tree's crown, 60 m up, casts 50 m away;
-                                   // smap7: was 64 m over 4096 texels, the
-                                   // same 3.1 cm a texel 16 m further out)
-const float MAP_AHEAD = 0.5f;      // how far ahead of the camera its centre
-                                   // is, of the half width
+// smap7 (#6025, the user's test of the far rings and of a cascaded
+// prototype): the map is cascaded. Four cascades fitted to slices of the view,
+// each slice's bounding sphere (so a cascade keeps its size as the camera
+// turns), snapped to its texels: cascade 0 is "the box", whose coordinates
+// (ShadowMatrix) the receivers start from, cascades 1-3 come from the box's
+// through their own matrices. In one atlas (LevelLayout):
+// - Very High: every cascade 4096x4096, the splits a log/linear mix out to
+//   where the fog ends, all drawn every frame, and the near cascade, a 32 m
+//   box ahead of the camera (0.78 cm a texel). About 770 MB.
+// - High (the user: cheaper, softer far out, as GTA IV and V): no near
+//   cascade, the box 4096x4096 and the far cascades 2048x2048, the first
+//   three slices out to CRISP_REACH and the last one from there to the fog,
+//   the far ones read with a wider kernel (blurred rather than stepped) and
+//   drawn in turns (cascade 1 and 2 every second frame, 3 every fourth).
+//   About 260 MB.
+const int32 MAP_SIZE = 4096;       // the box's texels a side
 const float MAP_DEPTH = 1000.0f;   // the box's depth each side of its centre
                                    // (RQES2ShaderBuilder.cpp's
                                    // SHADOW_DEPTH_RANGE is twice it): far
@@ -63,11 +73,10 @@ const float MAP_DEPTH = 1000.0f;   // the box's depth each side of its centre
                                    // casters' tops at the scan's reach (the LS
                                    // tower, 330 m up, under an evening sun);
                                    // 300 m cut them off (#6025's review)
-const float MAP_COVERED = 0.85f;   // where the shadows start to fade (of the
-                                   // half width; the receiver's 0.85)
+const float MAP_COVERED = 0.85f;   // where a cascade's shadows hand over to the
+                                   // next one (of its half width; the
+                                   // receiver's 0.85)
 const float DARKNESS = 0.75f;      // the darkness at full shadow strength
-const float NORMAL_OFFSET = 0.04f; // the receivers' normal offset, metres
-const float DEPTH_BIAS = 0.12f;    // the receivers' depth bias, metres
 const float MOON_MIN_SIN = 0.342f; // the moon kept at 20 degrees or more
 // the scan's heights: the tallest casters' tops (Mount Chiliad's, 530 m up;
 // downtown Los Santos' towers reach 330 m) and the lowest receivers (the sea
@@ -77,97 +86,123 @@ const float CASTER_TOP_Z = 550.0f;
 const float RECEIVER_BOTTOM_Z = -10.0f;
 const float CASTER_REACH_MAX = 700.0f;   // towards the light, metres
 const float RECEIVER_REACH_MAX = 200.0f; // away from it
-const uint8 CASTER_ALPHA_REF = 128;    // the cut-outs' alpha test in the pass:
-                                       // half (a DXT1 cut-out's edge; texels
-                                       // fainter than half, glass and the soft
-                                       // fringes, cast nothing)
-const int32 MAX_STATIC_CASTERS = 4096; // the world's casters gathered at once
-const int32 MAX_INSTANCES = 1024;      // a set's most (RWMBR's RQ_INSTANCE_MAX)
-const float LIT_LEVEL_NIGHT = 0.3f;    // the lit level at night
-const float LIT_LEVEL_INDOORS = 0.5f;  // and indoors
-// Very High's near cascade (#6025's review: a palm leaf's slim parts were
-// lost from its shadow near CJ): a second map as large as the first, beside
-// it in one raster, over a box four times smaller (0.78 cm a texel), ahead of
-// the camera; with smaller biases than High's. The receivers soften the
-// edges with the casters' height (RQES2ShaderBuilder.cpp's
-// BuildShadowSoftPixel)
-const int32 NEAR_SIZE = 4096;  // the near map's texels a side
-const float NEAR_HALF = 16.0f; // the near box's half width, metres
-const float NEAR_AHEAD = 0.5f; // how far ahead of the camera its centre is,
-                               // of its half width (CJ is in it)
-const float NEAR_NORMAL_OFFSET = 0.02f; // Very High's normal offset, metres
-const float NEAR_DEPTH_BIAS = 0.03f;    // the near cascade's depth bias
-const float FAR_DEPTH_BIAS = 0.08f;     // and the far one's at Very High
-// smap7 (#6025's phase 2): the far rings, beyond the box out to the draw
-// distance, at High and Very High, outdoors. Each is a 2048x2048 square of the
-// atlas over a larger box, with only the large casters: the buildings (no
-// peds, vehicles, objects or dummies) at least so large, without the cut-out
-// and see-through models (draw last or additive: foliage, glass), and the
-// LODs, which stand in for a building whose LOD is loaded (so a tower past
-// its own streaming range casts). Ring 0 is 512 m across (25 cm a texel),
-// drawn every second frame; ring 1 reaches as far as the Draw Distance
-// setting and the time cycle's far clip let things be drawn (RING_REACH
-// times the setting: 1 km at 4.0), drawn every fourth; off when that's
-// hardly further than ring 0. Each keeps the matrix it was drawn with, so a
-// ring drawn a few frames ago is still where it was; only buildings are in
-// them, so nothing in them moves meanwhile. Each ring has its own depth
-// range, RING_DEPTH each side of its centre along the light (the corners of
-// a 1.7 km box under a low sun are more than MAP_DEPTH away)
-const int32 RING_SIZE = 2048; // texels a side
-const int32 NUM_RINGS = 2;
-const float RING0_HALF = 256.0f; // ring 0's half width, metres
-const float RING_AHEAD[NUM_RINGS] = {0.5f, 0.35f}; // of each one's half width
-const float RING_MIN_RADIUS[NUM_RINGS] = {8.0f, 16.0f}; // the casters' bounds
-const float RING_REACH = 250.0f;     // metres ahead per unit of Draw Distance
-const float RING1_MIN_HALF = 384.0f; // ring 1's least, or none
-const float RING_DEPTH = 2000.0f;    // each side of a ring's centre
-// a ring's depth bias and slope bias, in its texels: a LOD's ground and the
-// detailed ground it stands for are a little apart, and at a low sun one
-// shadowed the other in streaks without the larger bias (Red County's hills)
-const float RING_DEPTH_BIAS = 3.0f;
-const float RING_SLOPE_BIAS = 1.5f;
-// a ring drawn again before its turn: when the light has turned more than
-// about 0.3 degrees, or the camera moved more than so much of its half width
-const float RING_TURN_COS = 0.999986f;
-const float RING_MOVE = 0.15f;
-// the atlas (RQES2ShaderBuilder.cpp's SHADOW_ATLAS_...): the box's map at the
-// left, the rings' column next to it (ring 0 at its bottom, ring 1 above),
-// and at Very High the near cascade's map last
-const int32 RING_X = MAP_SIZE;
-const int32 NEAR_X = MAP_SIZE + RING_SIZE;
+const uint8 CASTER_ALPHA_REF = 128;     // the cut-outs' alpha test in the pass:
+                                        // half (a DXT1 cut-out's edge; texels
+                                        // fainter than half, glass and the soft
+                                        // fringes, cast nothing)
+const int32 MAX_STATIC_CASTERS = 32768; // the world's casters gathered at once
+                                        // (a far cascade's whole scan, so its
+                                        // LODs are sorted out at the end)
+const int32 MAX_INSTANCES = 1024;     // a set's most (RWMBR's RQ_INSTANCE_MAX)
+const float LIT_LEVEL_NIGHT = 0.3f;   // the lit level at night
+const float LIT_LEVEL_INDOORS = 0.5f; // and indoors
+// the near cascade (#6025's review: a palm leaf's slim parts were lost from
+// its shadow near CJ), over a box ahead of the camera (CJ is in it), with
+// smaller biases. The receivers soften its edges and the box's with the
+// casters' height (RQES2ShaderBuilder.cpp's BuildShadowSoftPixel)
+const float NEAR_HALF = 16.0f;     // the near box's half width, metres
+const float NEAR_AHEAD = 0.5f;     // how far ahead of the camera its centre is,
+                                   // of its half width
+const float NORMAL_OFFSET = 0.02f; // the receivers' normal offset, metres
+const float NEAR_DEPTH_BIAS = 0.03f; // the near cascade's depth bias
+const float FAR_DEPTH_BIAS = 0.08f;  // and the box's
+// the far cascades (1-3)
+const int32 NUM_FAR_CASCADES = 3;
+const float CRISP_REACH = 352.0f; // High's: where its last, softest cascade
+                                  // starts (a 64 m step)
+const float CSM_LAMBDA = 0.75f;   // the splits' log/linear mix
+const float CSM_NEAR_Z = 1.0f;    // the view's near end for the splits, metres
+const float FAR_DEPTH = 2000.0f;  // a far cascade's depth each side of its
+                                  // centre along the light (a 1.8 km sphere's
+                                  // edge under a low sun is further than
+                                  // MAP_DEPTH)
+// a far cascade's depth bias, in its texels, and slope bias, in its texels per
+// texel of a tap's distance from the point: a LOD's ground and the detailed
+// ground near it are a little apart
+const float FAR_TEXEL_DEPTH_BIAS = 3.0f;
+const float FAR_TEXEL_SLOPE_BIAS = 1.5f;
+const float REACH_STEP = 64.0f; // the reach rounded up to it
+// each level's atlas: the box's square at the bottom left (the receivers'
+// SHADOW_MAP_SIZE), the far cascades' and the near cascade's next to and
+// above it (their places go to the receivers in ShadowTile0-2 and
+// ShadowNearTile), and the far cascades' least kernel spacing, in their
+// texels (in the receivers' ShadowTile0-2.w; Very High's three-quarters of a
+// texel, High's wider, its last cascade the softest)
+struct LevelLayout {
+  int32 atlasWidth, atlasHeight;
+  int32 farSize[NUM_FAR_CASCADES];
+  int32 farX[NUM_FAR_CASCADES], farY[NUM_FAR_CASCADES];
+  float farSpacing[NUM_FAR_CASCADES];
+  bool near; // the near cascade, at NEAR_X, NEAR_Y
+};
+// Very High: three squares over two (the sixth unused)
+const LevelLayout VERY_HIGH_LAYOUT = {3 * MAP_SIZE,
+                                      2 * MAP_SIZE,
+                                      {MAP_SIZE, MAP_SIZE, MAP_SIZE},
+                                      {MAP_SIZE, 2 * MAP_SIZE, 0},
+                                      {0, 0, MAP_SIZE},
+                                      {0.75f, 0.75f, 0.75f},
+                                      true};
+// High: the box, then a column of cascades 1 and 2, then cascade 3
+const LevelLayout HIGH_LAYOUT = {MAP_SIZE + MAP_SIZE,
+                                 MAP_SIZE,
+                                 {MAP_SIZE / 2, MAP_SIZE / 2, MAP_SIZE / 2},
+                                 {MAP_SIZE, MAP_SIZE, MAP_SIZE * 3 / 2},
+                                 {0, MAP_SIZE / 2, 0},
+                                 {1.5f, 1.5f, 2.5f},
+                                 false};
+const int32 NEAR_X = MAP_SIZE;
+const int32 NEAR_Y = MAP_SIZE;
 
-RwCamera *pCamera;
-RwCamera *pNearCamera; // Very High's
+RwCamera *pCamera;     // the box's (cascade 0)
+RwCamera *pNearCamera; // the near cascade's
 RwRaster *pRaster;     // the atlas
-bool bCascades;        // whether it holds the near map (Very High's)
+bool bVeryHigh;        // the atlas's level (Very High's, else High's)
+const LevelLayout *pLayout = &HIGH_LAYOUT;
+uint32 nFrame; // High's turns
 bool bOn;
 bool bReceiving;
 CVector vecCentre, vecRight, vecUp, vecAt; // the box and the light's axes
-CVector vecNearCentre;                     // Very High's near box
-CVector vecBoxCentre; // the box being drawn (the far or the near one)
+CVector vecNearCentre;                     // the near box
+CVector vecBoxCentre; // the box being drawn (any cascade's)
 float fBoxHalf;       // and its half width
+float fMainHalf;      // the box's (cascade 0's) half width this frame
 float aMatrix[16];
 float aNearMatrix[16];
 float aParams[4];
 float aLight[4];
 float aCascade[4];
-float fBoxDepth;    // the box being drawn's depth each side of its centre
-float fMinRadius;   // and its casters' least bound (0: all, the box's)
-bool bRingLodsOnly; // and whether they're the big buildings' alone (ring 1)
-// the far rings (smap7)
-struct ShadowRing {
+float fBoxDepth; // the box being drawn's depth each side of its centre
+// a far cascade casts what the scene draws there (the user's test of the
+// far rings: shadows far out that flickered and stepped as the sun moved,
+// whatever the resolution). A building whose detailed model is loaded casts
+// itself and its LOD doesn't (with DrawDistanceToFog the scene draws a loaded
+// model out to the fog); a LOD casts only where none of its children is
+// loaded. The rings had a loaded LOD cast in place of its children, and its
+// coarse ground, a little above or below the detailed ground drawn there,
+// shadowed it in streaks at a low sun. aCoveredLods: the LODs with a loaded
+// child this pass, sorted out at its end
+bool bFarPass;  // the pass is a far cascade's
+bool bFarthest; // and the farthest's: the buildings and the LODs alone
+const int32 MAX_COVERED_LODS = 16384;
+CEntity *aCoveredLods[MAX_COVERED_LODS];
+int32 numCoveredLods;
+// the far cascades
+struct FarCascade {
   RwCamera *pCamera;
-  bool bValid;       // drawn since the atlas was made, and outdoors
-  float fHalf;       // its half width, as drawn
-  CVector vecCentre; // and where
-  CVector vecAt;     // with the light's way then
-  float aMatrix[16]; // the world to its clip space, then
+  bool bValid;       // drawn, outdoors
+  float fHalf;       // its half width
+  CVector vecCentre; // its centre
+  CVector vecWanted; // its sphere's centre, unsnapped, when it was drawn
+  float aMatrix[16]; // the world to its clip space
 };
-ShadowRing aRingCascades[NUM_RINGS];
-uint32 nFrame;
-// the receivers' (ShadowRing0, ShadowRing1, ShadowRings): each ring's matrix
-// from the map's coordinates to its own, then their biases
-float aRings[2 * 16 + 4];
+FarCascade aFarCascades[NUM_FAR_CASCADES];
+// the receivers' (RQShader.h): each far cascade's matrix from the box's
+// coordinates to its own (ShadowRing0-2), the biases (ShadowRings: cascade
+// 1's in xy, cascade 2's in zw; ShadowRings2: cascade 3's in xy, the box's
+// depth range over its width, 1 / the atlas's height), the far cascades'
+// squares (ShadowTile0-2: x, y, size) and the near cascade's (ShadowNearTile)
+float aRings[3 * 16 + 4 + 4 + 12 + 4];
 
 RwCamera *CreateMapCamera(float half, float depth) {
   RwCamera *camera = RwCameraCreate();
@@ -196,26 +231,27 @@ void DestroyMapCamera(RwCamera *&camera) {
   camera = nullptr;
 }
 
-// the atlas and its cameras: the box's map and the rings' column (High's,
-// 7168x5120), and at Very High the near map after them (11264x5120)
-bool CreateCamera(bool cascades) {
-  bCascades = cascades;
-  pRaster = RwRasterCreate(cascades ? NEAR_X + NEAR_SIZE : NEAR_X, MAP_SIZE, 0,
+// the atlas and its cameras, for a level (LevelLayout)
+bool CreateCamera(bool veryHigh) {
+  bVeryHigh = veryHigh;
+  pLayout = veryHigh ? &VERY_HIGH_LAYOUT : &HIGH_LAYOUT;
+  pRaster = RwRasterCreate(pLayout->atlasWidth, pLayout->atlasHeight, 0,
                            rwRASTERTYPECAMERATEXTURE);
   if (!pRaster || !PortShadowMapRasterSetup(pRaster)) {
     CShadowMap::Shutdown();
     return false;
   }
-  pCamera = CreateMapCamera(MAP_HALF, MAP_DEPTH);
-  if (cascades)
+  pCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
+  if (pLayout->near)
     pNearCamera = CreateMapCamera(NEAR_HALF, MAP_DEPTH);
-  bool made = pCamera && RwCameraGetFrame(pCamera) &&
-              (!cascades || (pNearCamera && RwCameraGetFrame(pNearCamera)));
-  for (int32 k = 0; k < NUM_RINGS; k++) {
-    ShadowRing &ring = aRingCascades[k];
-    ring.pCamera = CreateMapCamera(RING0_HALF, RING_DEPTH);
-    ring.bValid = false;
-    made = made && ring.pCamera && RwCameraGetFrame(ring.pCamera);
+  bool made =
+      pCamera && RwCameraGetFrame(pCamera) &&
+      (!pLayout->near || (pNearCamera && RwCameraGetFrame(pNearCamera)));
+  for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
+    FarCascade &cascade = aFarCascades[k];
+    cascade.pCamera = CreateMapCamera(NEAR_HALF, FAR_DEPTH);
+    cascade.bValid = false;
+    made = made && cascade.pCamera && RwCameraGetFrame(cascade.pCamera);
   }
   if (!made) {
     CShadowMap::Shutdown();
@@ -302,7 +338,80 @@ CVector PlaceMapCamera(RwCamera *camera, float half, float ahead, int32 size,
   return snapped;
 }
 
-// the light's axes and the boxes' centres
+// a camera on a cascade's sphere: its centre snapped to the cascade's texels
+// across the light (so its edges don't crawl as the camera moves), depth back
+// along it
+CVector PlaceSphereCamera(RwCamera *camera, const CVector &centre, float half,
+                          int32 size, float depth) {
+  const float texel = 2.0f * half / size;
+  float r = CMaths::Floor(DotProduct(centre, vecRight) / texel + 0.5f) * texel;
+  float u = CMaths::Floor(DotProduct(centre, vecUp) / texel + 0.5f) * texel;
+  float a = DotProduct(centre, vecAt);
+  CVector snapped = vecRight * r + vecUp * u + vecAt * a;
+  RwV2d window = {half, half};
+  RwCameraSetViewWindow(camera, &window);
+  RwFrame *frame = RwCameraGetFrame(camera);
+  RwMatrix *m = RwFrameGetMatrix(frame);
+  m->right = *(RwV3d *)&vecRight;
+  m->up = *(RwV3d *)&vecUp;
+  m->at = *(RwV3d *)&vecAt;
+  CVector pos = snapped - vecAt * depth;
+  m->pos = *(RwV3d *)&pos;
+  RwMatrixUpdate(m);
+  RwFrameUpdateObjects(frame);
+  return snapped;
+}
+
+// how far the cascades reach (the user: "shadows should reach as far as the
+// fog does so they don't pop in"): the time cycle's far clip, where its fog
+// is whole (PS2 Visuals' time cycle's too), rounded up to REACH_STEP so the
+// cascades keep their size as the fog drifts; the fog hides their end
+float FogReach() {
+  const float farClip = CMaths::Max(200.0f, CTimeCycle::GetFarClip());
+  return -CMaths::Floor(-farClip / REACH_STEP) * REACH_STEP;
+}
+
+// the four slices of the view (0 the box's) and their bounding spheres: the
+// splits a log/linear mix (CSM_LAMBDA) out to FogReach (High's first three out
+// to CRISP_REACH and its last from there, when the fog is further), each
+// sphere's centre on the view's axis and its radius rounded up (to a 32nd of
+// itself in whole metres) so it doesn't creep. The view's window gives its
+// width and height
+float aSliceFar[NUM_FAR_CASCADES + 1];
+CVector aSliceCentre[NUM_FAR_CASCADES + 1];
+float aSliceRadius[NUM_FAR_CASCADES + 1];
+void FitSlices() {
+  const float fogReach = FogReach();
+  const bool split = !bVeryHigh && fogReach > 1.5f * CRISP_REACH;
+  const int32 numSplit = split ? NUM_FAR_CASCADES : NUM_FAR_CASCADES + 1;
+  const float reach = split ? CRISP_REACH : fogReach;
+  const RwV2d *window = RwCameraGetViewWindow(Scene.camera);
+  const float k2 = window->x * window->x + window->y * window->y;
+  CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
+  front.Normalise();
+  float from = 0.0f;
+  for (int32 i = 0; i <= NUM_FAR_CASCADES; i++) {
+    float to = fogReach; // High's last
+    if (i < numSplit) {
+      const float f = (i + 1) / (float)numSplit;
+      const float logSplit = CSM_NEAR_Z * CMaths::Pow(reach / CSM_NEAR_Z, f);
+      const float linSplit = CSM_NEAR_Z + (reach - CSM_NEAR_Z) * f;
+      to = CSM_LAMBDA * logSplit + (1.0f - CSM_LAMBDA) * linSplit;
+    }
+    float c = CMaths::Min(to, 0.5f * (from + to) * (1.0f + k2));
+    float radius = CMaths::Sqrt((to - c) * (to - c) + to * to * k2);
+    radius = CMaths::Max(
+        radius, CMaths::Sqrt((c - from) * (c - from) + from * from * k2));
+    const float step = CMaths::Max(1.0f, CMaths::Floor(radius / 32.0f));
+    radius = -CMaths::Floor(-radius / step) * step;
+    aSliceFar[i] = to;
+    aSliceRadius[i] = radius;
+    aSliceCentre[i] = TheCamera.GetPosition() + front * c;
+    from = to;
+  }
+}
+
+// the light's axes, the box's (cascade 0's) sphere and the near box
 void PlaceBox(const CVector &toLight) {
   vecAt = CVector(-toLight.x, -toLight.y, -toLight.z);
   vecRight = CrossProduct(CVector(0.0f, 1.0f, 0.0f), vecAt);
@@ -310,12 +419,14 @@ void PlaceBox(const CVector &toLight) {
   vecUp = CrossProduct(vecAt, vecRight);
   vecUp.Normalise();
 
-  vecCentre = PlaceMapCamera(pCamera, MAP_HALF, MAP_AHEAD, MAP_SIZE, MAP_DEPTH,
-                             nullptr);
+  FitSlices();
+  fMainHalf = aSliceRadius[0];
+  vecCentre = PlaceSphereCamera(pCamera, aSliceCentre[0], fMainHalf, MAP_SIZE,
+                                MAP_DEPTH);
   if (pNearCamera) {
     const float along = DotProduct(vecCentre, vecAt);
-    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD,
-                                   NEAR_SIZE, MAP_DEPTH, &along);
+    vecNearCentre = PlaceMapCamera(pNearCamera, NEAR_HALF, NEAR_AHEAD, MAP_SIZE,
+                                   MAP_DEPTH, &along);
   }
 }
 
@@ -364,6 +475,7 @@ void RenderCasterPed(CPed *pPed) {
 struct StaticCaster {
   RpGeometry *pGeometry;
   RpAtomic *pAtomic;
+  CEntity *pLodEntity; // the LOD it is, in a far pass, else null
 };
 StaticCaster aStaticCasters[MAX_STATIC_CASTERS];
 int32 numStaticCasters;
@@ -375,7 +487,27 @@ int CompareStaticCasters(const void *a, const void *b) {
   return ga < gb ? -1 : (ga > gb ? 1 : 0);
 }
 
+int CompareEntityPointers(const void *a, const void *b) {
+  const uintptr_t pa = (uintptr_t)*(CEntity *const *)a;
+  const uintptr_t pb = (uintptr_t)*(CEntity *const *)b;
+  return pa < pb ? -1 : (pa > pb ? 1 : 0);
+}
+
 void RenderStaticCasters() {
+  // a far pass's LODs with a loaded child left out (bFarPass's comment)
+  if (numCoveredLods > 0) {
+    qsort(aCoveredLods, numCoveredLods, sizeof(CEntity *),
+          CompareEntityPointers);
+    int32 kept = 0;
+    for (int32 c = 0; c < numStaticCasters; c++) {
+      CEntity *pLod = aStaticCasters[c].pLodEntity;
+      if (pLod && bsearch(&pLod, aCoveredLods, numCoveredLods,
+                          sizeof(CEntity *), CompareEntityPointers))
+        continue;
+      aStaticCasters[kept++] = aStaticCasters[c];
+    }
+    numStaticCasters = kept;
+  }
   CShadowMap::CountCasters(numStaticCasters); // #6075
   qsort(aStaticCasters, numStaticCasters, sizeof(StaticCaster),
         CompareStaticCasters);
@@ -408,25 +540,10 @@ void RenderStaticCasters() {
   numStaticCasters = 0;
 }
 
-// what casts into a far ring (smap7): a building (the lists RenderCasters
-// gives the rings are the buildings') at least so large, not drawn last or
-// additive (foliage, glass), and not one whose LOD is loaded: the LOD casts
-// for it (a LOD casts, and its children's LODs, so a tower beyond its own
-// streaming range casts)
-bool IsRingCaster(CEntity *pEntity) {
-  if (pEntity->GetBoundRadius() < fMinRadius)
-    return false;
-  CBaseModelInfo *pModelInfo =
-      CModelInfo::GetModelInfo(pEntity->GetModelIndex());
-  if (!pModelInfo || pModelInfo->GetDrawLast() || pModelInfo->GetDrawAdditive())
-    return false;
-  CEntity *pLod = pEntity->GetLod();
-  return !pLod || !pLod->GetRwObject();
-}
-
-// what in a sector's lists casts: everything drawn of the world but its LODs
-// (an entity that stands in for others far away: GetNumLodChildren; a
-// big building without them, a tall tree, casts)
+// what in a sector's lists casts: everything drawn of the world, in the box
+// and the near cascade but its LODs (an entity that stands in for others far
+// away: GetNumLodChildren; a big building without them, a tall tree, casts),
+// in a far cascade what the scene draws there (bFarPass)
 // (#6025's review: the user found a world where only some things cast looks
 // wrong). Each is drawn once (the scan code), in the current area, inside the
 // box; the dynamic things at once, the world's single atomics gathered for
@@ -439,9 +556,16 @@ void RenderCasterList(CPtrNode *pNode) {
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
         !pEntity->IsInCurrentArea())
       continue;
-    if (fMinRadius > 0.0f) {
-      if (!IsRingCaster(pEntity))
-        continue;
+    CEntity *pLodEntity = nullptr;
+    if (bFarPass) {
+      // what the scene draws (bFarPass's comment)
+      if (pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
+          pEntity->GetIsTypeObject()) {
+        if (pEntity->GetNumLodChildren() > 0)
+          pLodEntity = pEntity; // decided at the end
+        else if (pEntity->GetLod() && numCoveredLods < MAX_COVERED_LODS)
+          aCoveredLods[numCoveredLods++] = pEntity->GetLod();
+      }
     } else if (pEntity->GetNumLodChildren() > 0)
       continue;
     if (pEntity->GetIsTypeObject()) {
@@ -468,6 +592,7 @@ void RenderCasterList(CPtrNode *pNode) {
         RenderStaticCasters();
       aStaticCasters[numStaticCasters].pGeometry = RpAtomicGetGeometry(pAtomic);
       aStaticCasters[numStaticCasters].pAtomic = pAtomic;
+      aStaticCasters[numStaticCasters].pLodEntity = pLodEntity;
       numStaticCasters++;
       continue;
     }
@@ -526,11 +651,10 @@ void RenderCasters(const CVector &toLight) {
   const float reach = side + 35.4f;
 
   CWorld::AdvanceCurrentScanCode();
-  // a far ring's (smap7): the big buildings (the LODs, and the buildings
-  // drawn so far they're kept with them) are in the LOD sectors' lists (200 m
-  // a side), not the sectors'; ring 1 has those alone, ring 0 the sectors'
-  // buildings too
-  if (fMinRadius > 0.0f) {
+  // a far cascade's: the big buildings (the LODs, and the buildings drawn so
+  // far they're kept with them) are in the LOD sectors' lists (200 m a side),
+  // not the sectors'
+  if (bFarPass) {
     const int32 lodLeft = MAX((int32)WORLD_TO_LOD_SECTOR(minX), 0);
     const int32 lodTop = MAX((int32)WORLD_TO_LOD_SECTOR(minY), 0);
     const int32 lodRight =
@@ -549,10 +673,6 @@ void RenderCasters(const CVector &toLight) {
           RenderCasterList(CWorld::GetLodPtrList(x, y).GetHeadPtr());
       }
     }
-    if (bRingLodsOnly) {
-      RenderStaticCasters();
-      return;
-    }
   }
   for (int32 y = top; y <= bottom; y++) {
     for (int32 x = left; x <= right; x++) {
@@ -565,8 +685,8 @@ void RenderCasters(const CVector &toLight) {
         continue;
       CRepeatSector &repeat = CWorld::GetRepeatSector(x, y);
       CSector &sector = CWorld::GetSector(x, y);
-      if (fMinRadius > 0.0f) {
-        // ring 0's: the buildings alone
+      if (bFarthest) {
+        // the farthest cascade's: the buildings alone
         RenderCasterList(sector.GetOverlapBuildingPtrList().GetHeadPtr());
         continue;
       }
@@ -578,6 +698,7 @@ void RenderCasters(const CVector &toLight) {
     }
   }
   RenderStaticCasters();
+  numCoveredLods = 0;
 }
 
 // indoors only the player casts, with his weapon and jetpack, and the vehicle
@@ -603,19 +724,22 @@ void RenderInteriorCasters() {
   RenderCasterPed(pPlayer);
 }
 
-// a box's caster pass: its camera on the atlas, its square of it (from the
-// atlas's bottom left) cleared and the casters drawn, with its matrix kept;
-// a far ring's (ring, else -1) with only its large casters
+// a cascade's caster pass: its camera on the atlas, its square of it (from the
+// atlas's bottom left) cleared and the casters drawn, with its matrix kept.
+// farIndex: a far cascade (1-3, else 0): what the scene draws, at any size (so
+// a thing that's drawn never shows without its shadow), cascades 1 and 2
+// everything, cascade 3 the buildings and the LODs
 bool RenderMap(RwCamera *camera, const CVector &centre, float half, float depth,
-               int32 x, int32 y, int32 size, int32 ring, float *matrix,
+               int32 x, int32 y, int32 size, int32 farIndex, float *matrix,
                const CVector &toLight) {
   if (!RwCameraBeginUpdate(camera))
     return false;
   vecBoxCentre = centre;
   fBoxHalf = half;
   fBoxDepth = depth;
-  fMinRadius = ring >= 0 ? RING_MIN_RADIUS[ring] : 0.0f;
-  bRingLodsOnly = ring == NUM_RINGS - 1;
+  bFarPass = farIndex >= 1;
+  bFarthest = farIndex == NUM_FAR_CASCADES;
+  numCoveredLods = 0;
   PortShadowMapBeginCasters(matrix, x, y, size);
   if (CGame::currArea != 0)
     RenderInteriorCasters();
@@ -660,10 +784,10 @@ void InvertAffine(const float *m, float *out) {
   out[15] = 1.0f;
 }
 
-// a ring's matrix for the receivers: the map's coordinates (0 to 1, the clip
-// space's halved and moved) back to the world, then to the ring's clip space
-// as it was drawn, and to its coordinates
-void RingReceiverMatrix(const float *ringClip, float *out) {
+// a far cascade's matrix for the receivers: the map's coordinates (0 to 1, the
+// clip space's halved and moved) back to the world, then to the ring's clip
+// space as it was drawn, and to its coordinates
+void FarReceiverMatrix(const float *farClip, float *out) {
   static const float toClip[16] = {2.0f,  0.0f,  0.0f,  0.0f, 0.0f, 2.0f,
                                    0.0f,  0.0f,  0.0f,  0.0f, 2.0f, 0.0f,
                                    -1.0f, -1.0f, -1.0f, 1.0f};
@@ -673,72 +797,69 @@ void RingReceiverMatrix(const float *ringClip, float *out) {
   float inverse[16], a[16], b[16];
   InvertAffine(aMatrix, inverse);
   MultiplyMatrices(inverse, toClip, a);
-  MultiplyMatrices(ringClip, a, b);
+  MultiplyMatrices(farClip, a, b);
   MultiplyMatrices(fromClip, b, out);
 }
 
-// ring 1's half width from how far things are drawn (none when it would be
-// hardly larger than ring 0)
-float RingHalf(int32 k) {
-  if (k == 0)
-    return RING0_HALF;
-  const float reach = CMaths::Min(RING_REACH * CRenderer::GetLodDistanceScale(),
-                                  CTimeCycle::GetFarClip());
-  const float half = reach / (RING_AHEAD[1] + MAP_COVERED);
-  return half >= RING1_MIN_HALF ? half : 0.0f;
-}
-
-// the far rings due this frame drawn: ring 0 on odd frames, ring 1 on every
-// fourth, each sooner when it's never been drawn, its size changed, the light
-// turned or the camera moved far. Indoors they're off
-bool RenderRings(const CVector &toLight) {
+// the far cascades' passes: at Very High every frame (the prototype's test:
+// drawn every second or fourth frame, their edges stepped as the sun and the
+// camera moved); at High in turns, cascades 1 and 2 on alternate frames and 3
+// every fourth, which its wider kernel hides, each sooner when its sphere
+// moved a tenth of its radius or changed size. A cascade keeps the matrix it
+// was drawn with, so the receivers find it where it was. Indoors they're off
+bool RenderFarCascades(const CVector &toLight) {
   nFrame++;
-  for (int32 k = 0; k < NUM_RINGS; k++) {
-    ShadowRing &ring = aRingCascades[k];
-    const float half = CGame::currArea != 0 ? 0.0f : RingHalf(k);
-    if (half <= 0.0f) {
-      ring.bValid = false;
+  for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
+    FarCascade &cascade = aFarCascades[k];
+    if (CGame::currArea != 0) {
+      cascade.bValid = false;
       continue;
     }
-    bool due = !ring.bValid ||
-               (k == 0 ? (nFrame & 1) != 0 : (nFrame & 3) == 2) ||
-               CMaths::Abs(half - ring.fHalf) > 0.05f * half ||
-               DotProduct(ring.vecAt, vecAt) < RING_TURN_COS;
-    if (!due) {
-      CVector moved = TheCamera.GetPosition() - ring.vecCentre;
-      moved.z = 0.0f;
-      due = moved.Magnitude() > (RING_AHEAD[k] + RING_MOVE) * ring.fHalf;
-    }
+    const float half = aSliceRadius[k + 1];
+    const CVector &want = aSliceCentre[k + 1];
+    const bool turn = k == 2 ? (nFrame & 3) == 0 : (nFrame & 1) == (uint32)k;
+    const bool due = bVeryHigh || turn || !cascade.bValid ||
+                     half != cascade.fHalf ||
+                     (want - cascade.vecWanted).Magnitude() > 0.1f * half;
     if (!due)
       continue;
-    RwV2d window = {half, half};
-    RwCameraSetViewWindow(ring.pCamera, &window);
-    const CVector centre = PlaceMapCamera(ring.pCamera, half, RING_AHEAD[k],
-                                          RING_SIZE, RING_DEPTH, nullptr);
-    ring.bValid = false;
-    if (!RenderMap(ring.pCamera, centre, half, RING_DEPTH, RING_X,
-                   k * RING_SIZE, RING_SIZE, k, ring.aMatrix, toLight))
+    cascade.bValid = false;
+    const int32 size = pLayout->farSize[k];
+    const CVector centre =
+        PlaceSphereCamera(cascade.pCamera, want, half, size, FAR_DEPTH);
+    if (!RenderMap(cascade.pCamera, centre, half, FAR_DEPTH, pLayout->farX[k],
+                   pLayout->farY[k], size, k + 1, cascade.aMatrix, toLight))
       return false;
-    ring.bValid = true;
-    ring.fHalf = half;
-    ring.vecCentre = centre;
-    ring.vecAt = vecAt;
+    cascade.vecWanted = want;
+    cascade.bValid = true;
+    cascade.fHalf = half;
+    cascade.vecCentre = centre;
   }
   return true;
 }
 
-// the receivers' ring matrices and biases from the rings as last drawn
-void SetRingReceivers() {
+// the receivers' far cascade matrices, biases and squares (aRings)
+void SetFarReceivers() {
   memset(aRings, 0, sizeof(aRings));
-  for (int32 k = 0; k < NUM_RINGS; k++) {
-    const ShadowRing &ring = aRingCascades[k];
-    if (!ring.bValid)
-      continue; // a matrix of zeroes: the ring's edge everywhere
-    RingReceiverMatrix(ring.aMatrix, aRings + 16 * k);
-    const float texel = 2.0f * ring.fHalf / RING_SIZE;
-    aRings[32 + 2 * k] = RING_DEPTH_BIAS * texel / (2.0f * RING_DEPTH);
-    aRings[33 + 2 * k] = RING_SLOPE_BIAS * texel / (2.0f * RING_DEPTH);
+  for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
+    const FarCascade &cascade = aFarCascades[k];
+    float *tile = aRings + 56 + 4 * k;
+    tile[0] = (float)pLayout->farX[k];
+    tile[1] = (float)pLayout->farY[k];
+    tile[2] = (float)pLayout->farSize[k];
+    tile[3] = pLayout->farSpacing[k];
+    if (!cascade.bValid)
+      continue; // a matrix of zeroes: the cascade's edge everywhere
+    FarReceiverMatrix(cascade.aMatrix, aRings + 16 * k);
+    const float texel = 2.0f * cascade.fHalf / pLayout->farSize[k];
+    aRings[48 + 2 * k] = FAR_TEXEL_DEPTH_BIAS * texel / (2.0f * FAR_DEPTH);
+    aRings[49 + 2 * k] = FAR_TEXEL_SLOPE_BIAS * texel / (2.0f * FAR_DEPTH);
   }
+  aRings[54] = 2.0f * MAP_DEPTH / (2.0f * fMainHalf);
+  aRings[55] = 1.0f / (float)pLayout->atlasHeight;
+  aRings[68] = (float)NEAR_X;
+  aRings[69] = (float)NEAR_Y;
+  aRings[70] = (float)MAP_SIZE;
 }
 
 } // namespace
@@ -754,15 +875,15 @@ void CShadowMap::Update() {
   bOn = false;
   if (!IsShadowMapChosen() || !IsShadowMapSupported())
     return;
-  const bool cascades = GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
   CVector toLight;
   float litLevel;
   float darkness = FindLight(toLight, litLevel);
   if (darkness <= 0.001f)
     return;
-  if (pCamera && bCascades != cascades)
+  const bool veryHigh = GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
+  if (pCamera && bVeryHigh != veryHigh)
     Shutdown();
-  if (!pCamera && !CreateCamera(cascades))
+  if (!pCamera && !CreateCamera(veryHigh))
     return;
   PlaceBox(toLight);
 
@@ -789,14 +910,14 @@ void CShadowMap::Update() {
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
                    (void *)(uintptr_t)CASTER_ALPHA_REF);
 
-  // each square cleared as it's drawn (a ring not due keeps what it holds)
-  bool drawn = RenderMap(pCamera, vecCentre, MAP_HALF, MAP_DEPTH, 0, 0,
-                         MAP_SIZE, -1, aMatrix, toLight);
-  if (drawn && cascades)
+  // each square cleared as it's drawn
+  bool drawn = RenderMap(pCamera, vecCentre, fMainHalf, MAP_DEPTH, 0, 0,
+                         MAP_SIZE, 0, aMatrix, toLight);
+  if (drawn && pNearCamera)
     drawn = RenderMap(pNearCamera, vecNearCentre, NEAR_HALF, MAP_DEPTH, NEAR_X,
-                      0, NEAR_SIZE, -1, aNearMatrix, toLight);
+                      NEAR_Y, MAP_SIZE, 0, aNearMatrix, toLight);
   if (drawn)
-    drawn = RenderRings(toLight);
+    drawn = RenderFarCascades(toLight);
 
   RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, address);
   RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);
@@ -807,20 +928,20 @@ void CShadowMap::Update() {
     return;
 
   aParams[0] = darkness;
-  aParams[1] = cascades ? NEAR_NORMAL_OFFSET : NORMAL_OFFSET;
-  aParams[2] = (float)RwRasterGetWidth(pRaster); // the atlas's width
-  aParams[3] = (cascades ? FAR_DEPTH_BIAS : DEPTH_BIAS) / (2.0f * MAP_DEPTH);
+  aParams[1] = NORMAL_OFFSET;
+  aParams[2] = (float)pLayout->atlasWidth;
+  aParams[3] = FAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
   aLight[0] = toLight.x;
   aLight[1] = toLight.y;
   aLight[2] = toLight.z;
   aLight[3] = litLevel;
   aCascade[0] = aCascade[1] = aCascade[2] = aCascade[3] = 0.0f;
-  if (cascades) {
+  if (pNearCamera) {
     // the near map's coordinates from the far one's: the boxes share the
     // light's axes and depth, so near = (far - corner) * scale. The corner
     // from where both matrices put one point (the near box's centre), which
     // keeps each camera's half-texel shift
-    const float scale = MAP_HALF / NEAR_HALF;
+    const float scale = fMainHalf / NEAR_HALF;
     const CVector &p = vecNearCentre;
     float farU = 0.5f + 0.5f * (aMatrix[0] * p.x + aMatrix[4] * p.y +
                                 aMatrix[8] * p.z + aMatrix[12]);
@@ -835,7 +956,7 @@ void CShadowMap::Update() {
     aCascade[2] = farV - nearV / scale;
     aCascade[3] = NEAR_DEPTH_BIAS / (2.0f * MAP_DEPTH);
   }
-  SetRingReceivers();
+  SetFarReceivers();
   bOn = true;
 }
 
@@ -861,19 +982,29 @@ bool CShadowMap::Covers(const CVector &point, CEntity *pEntity) {
     return false;
   if (CGame::currArea != 0 && !IsPlayerCaster(pEntity))
     return false;
-  CVector d = point - vecCentre;
-  const float covered = MAP_HALF * MAP_COVERED;
-  return CMaths::Abs(DotProduct(d, vecRight)) < covered &&
-         CMaths::Abs(DotProduct(d, vecUp)) < covered;
+  // inside the box or the far cascades that hold every caster (1 and 2), short
+  // of where they hand over
+  for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
+    const CVector &centre = k == 0 ? vecCentre : aFarCascades[k - 1].vecCentre;
+    const float half = k == 0 ? fMainHalf : aFarCascades[k - 1].fHalf;
+    if (k > 0 && !aFarCascades[k - 1].bValid)
+      continue;
+    CVector d = point - centre;
+    const float covered = half * MAP_COVERED;
+    if (CMaths::Abs(DotProduct(d, vecRight)) < covered &&
+        CMaths::Abs(DotProduct(d, vecUp)) < covered)
+      return true;
+  }
+  return false;
 }
 
 void CShadowMap::Shutdown() {
   bOn = false;
   EndReceivers();
   DestroyMapCamera(pNearCamera);
-  for (int32 k = 0; k < NUM_RINGS; k++) {
-    DestroyMapCamera(aRingCascades[k].pCamera);
-    aRingCascades[k].bValid = false;
+  for (int32 k = 0; k < NUM_FAR_CASCADES; k++) {
+    DestroyMapCamera(aFarCascades[k].pCamera);
+    aFarCascades[k].bValid = false;
   }
   DestroyMapCamera(pCamera);
   if (pRaster) {
