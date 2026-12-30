@@ -3642,12 +3642,11 @@ bool CCam::ProcessArrestCamOne() {
         } else if (pHandyPedPointer) {
           int i;
           const int N = CEntityScanner::MAX_NUM_ENTITIES;
-          CEntity **ppNearbyEntities =
-              pHandyPedPointer->GetPedIntelligence()->GetNearbyPeds();
+          CPedIntelligence *pIntelligence =
+              pHandyPedPointer->GetPedIntelligence();
           for (i = 0; i < N; i++) {
-            CEntity *pNearbyEntity = ppNearbyEntities[i];
-            if (pNearbyEntity) {
-              CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+            CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+            if (pNearbyPed) {
               CTaskSimpleArrestPed *pTaskArrest = AsTask<CTaskSimpleArrestPed>(
                   pNearbyPed->GetPedIntelligence()->FindTaskActiveByType(
                       CTaskTypes::TASK_SIMPLE_ARREST_PED));
@@ -3676,12 +3675,11 @@ bool CCam::ProcessArrestCamOne() {
         } else if (pHandyPedPointer) {
           int i;
           const int N = CEntityScanner::MAX_NUM_ENTITIES;
-          CEntity **ppNearbyEntities =
-              pHandyPedPointer->GetPedIntelligence()->GetNearbyPeds();
+          CPedIntelligence *pIntelligence =
+              pHandyPedPointer->GetPedIntelligence();
           for (i = 0; i < N; i++) {
-            CEntity *pNearbyEntity = ppNearbyEntities[i];
-            if (pNearbyEntity) {
-              CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+            CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+            if (pNearbyPed) {
               CTaskSimpleArrestPed *pTaskArrest = AsTask<CTaskSimpleArrestPed>(
                   pNearbyPed->GetPedIntelligence()->FindTaskActiveByType(
                       CTaskTypes::TASK_SIMPLE_ARREST_PED));
@@ -14022,13 +14020,10 @@ void CCamera::CamControl() {
         int i;
         const int N =
             pTempTargetPed->GetPedIntelligence()->GetMaxNumPedsInRange();
-        CEntity **ppNearbyEntities =
-            pTempTargetPed->GetPedIntelligence()->GetNearbyPeds();
+        CPedIntelligence *pIntelligence = pTempTargetPed->GetPedIntelligence();
         for (i = 0; i < N; i++) {
-          CEntity *pNearbyEntity = ppNearbyEntities[i];
-          if (pNearbyEntity) {
-
-            CPed *pNearbyPed = static_cast<CPed *>(pNearbyEntity);
+          CPed *pNearbyPed = pIntelligence->GetNearbyPed(i);
+          if (pNearbyPed) {
             CTaskSimpleArrestPed *pTaskArrest = AsTask<CTaskSimpleArrestPed>(
                 pNearbyPed->GetPedIntelligence()->FindTaskActiveByType(
                     CTaskTypes::TASK_SIMPLE_ARREST_PED));
