@@ -2266,8 +2266,8 @@ void CStreaming::ReadIniFile() {
     // stream.ini gives the memory in kilobytes. On PC, CStreaming::Init2 ran
     // after this and overwrote the memory and vehicles lines with 50 MB and 22,
     // so they never took effect; now Init2's ChooseMemoryBudget takes them
-    // where they ask for more than sa.ini's StreamingMemoryMB and PC's 22
-    // vehicles (#5708)
+    // where it asks for more than sa.ini's StreamingMemory chooses (#5708,
+    // #6066); the vehicles line no longer counts (#5778)
     if (!CGeneral::faststricmp(pToken1, "memory") && !memFound) {
       ms_memoryAvailable = atoi(pToken2) * 1024;
     } else if (!CGeneral::faststricmp(pToken1, "devkit_memory")) {

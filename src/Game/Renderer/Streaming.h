@@ -53,8 +53,9 @@ enum {
 // CStreaming::ReadIniFile, so it overwrote stream.ini's memory and vehicles
 // lines (13500 KB and 12) with these: those lines never took effect on PC
 // (#5708, smeas1's log). STREAMING_DEFAULT_MEMORY is PC's value, now the least
-// CStreaming::ChooseMemoryBudget takes: the budget is sa.ini's
-// StreamingMemoryMB (streaming.cpp). STREAMING_DEFAULT_VEHICLES_LOADED is PC's
+// fixed budget CStreaming::ChooseMemoryBudget takes: the budget is sa.ini's
+// StreamingMemory, `auto` by default (#6066, streaming.cpp).
+// STREAMING_DEFAULT_VEHICLES_LOADED is PC's
 // vehicle limit, now the least sa.ini's StreamingVehicleModels takes (#5778,
 // CStreaming::ChooseVehicleModelLimit)
 #define EXTRA_OBJECTS_DIR_SIZE 550                  // real name unknown
@@ -131,6 +132,20 @@ struct CStreamingFile {
   char m_name[40]; // #4452: a streaming file's name, as Android has it
   bool m_bRegister;
   int32 m_lsn;
+};
+
+// sa_modern's (#6066): the streaming's figures, for the performance overlay
+// (CStreaming::GetStats). The totals only count up, from the start
+struct CStreamingStats {
+  Int64 budgetBytes;      // the memory budget now (ms_memoryAvailable)
+  bool autoBudget;        // sa.ini's StreamingMemory is `auto`
+  Int64 usedBytes;        // what's loaded (ms_memoryUsed)
+  int32 requestsInFlight; // files requested or being read
+  bool bigModelLoading;  // a file too big for one channel (ms_bLoadingBigModel)
+  uint64 evictionsTotal; // files the budget let go (MakeSpaceFor's, the trim's)
+  uint64 thrashTotal;    // of those, asked for again within 5 s
+  uint64 waitsTotal;     // the main thread's waits for a read
+  uint64 waitNsTotal;    // and their time, in nanoseconds
 };
 
 class CStreaming {
@@ -321,7 +336,7 @@ public:
   static bool Load();
   static int32 GetDiscInDrive();
   static void ForceLayerToRead(int32 layer);
-  static uint32 ms_memoryAvailable;
+  static Int64 ms_memoryAvailable;
   static void PossiblyStreamCarOutAfterCreation(Int32 MI);
   static bool WeAreTryingToPhaseVehicleOut(Int32 MI);
   static void ClearSlots(Int32 SlotsToClear);
@@ -339,31 +354,36 @@ public:
   static void ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag);
   static void InstanceLoadedModelsInSectorList(CPtrList &list);
   static bool RemoveLeastUsedModel(uint32 ignoreFlags);
-  static void DeleteRwObjectsBehindCamera(int32 memory);
+  static void DeleteRwObjectsBehindCamera(Int64 memory);
   static bool DeleteRwObjectsBehindCameraInSectorList(CPtrList &list,
-                                                      int32 memory);
+                                                      Int64 memory);
   static bool DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list,
-                                                      int32 memory);
+                                                      Int64 memory);
   static bool AreAnimsUsedByRequestedModels(int32 index);
   // real name unknown: named from what it does, after
   // AreAnimsUsedByRequestedModels (was sub_409a90)
   static bool IsTxdUsedByRequestedModels(int32 txd);
   // real name unknown: named from what it does: removes unreferenced txds until
   // memory is free (was sub_40D270)
-  static bool RemoveUnusedTxds(int32 memory);
+  static bool RemoveUnusedTxds(Int64 memory);
   // real name unknown: named from what it does: removes loaded txds from the
   // least used until memory is free (was sub_40d2f0)
-  static bool RemoveLeastUsedTxds(int32 memory);
-  // sa_modern's (#5708): the streaming memory budget from sa.ini's
-  // StreamingMemoryMB and stream.ini, for Init2; the counts behind
+  static bool RemoveLeastUsedTxds(Int64 memory);
+  // sa_modern's (#5708, #6066): the streaming memory budget from sa.ini's
+  // StreamingMemory and stream.ini, for Init2; the counts behind
   // IsTxdUsedByRequestedModels and AreAnimsUsedByRequestedModels, kept by
   // CStreamingInfo::SetStatus; and a rendered model's move to the front of the
   // loaded list (RenderEntity)
   static void ChooseMemoryBudget();
-  // sa_modern's (#5778): the vehicle limit from sa.ini's
-  // StreamingVehicleModels, for Init2, and whether a vehicle model was asked
-  // for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS (RequestModel keeps the
-  // times)
+  // sa_modern's (#6066): the budget set (more at once, less stepped down to),
+  // and Update's step of it: the step down and Auto's once a second
+  static void SetMemoryBudget(Int64 budget, const char *pWhy);
+  static void UpdateMemoryBudget();
+  static void GetStats(CStreamingStats *pStats);
+  // sa_modern's (#5778, #6066): the vehicle limit from sa.ini's
+  // StreamingVehicleModels or the budget, for Init2, and whether a vehicle
+  // model was asked for in the last STREAMING_VEHICLE_KEEP_REQUESTED_MS
+  // (RequestModel keeps the times)
   static void ChooseVehicleModelLimit();
   static bool WasVehicleJustRequested(Int32 MI);
   // sa_modern's (#5807): sa.ini's TrafficVariety, read with the vehicle limit,
@@ -426,7 +446,7 @@ private:
   static CStreamingInfo *ms_pStartRequestedList;
   static CStreamingInfo *ms_pEndRequestedList;
   static int32 ms_numModelsRequested;
-  static int32 ms_memoryUsed;
+  static Int64 ms_memoryUsed;
   static bool ms_bEnableRequestListPurge;
   static int32 desiredNumVehiclesLoaded;
   static Int32 ms_currentZoneType;
