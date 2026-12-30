@@ -168,13 +168,15 @@ CAEDataStream *CAETrackLoader::GetDataStream(unsigned int TrackID) {
   // Here the pack is opened by its full path (the DVD's already is), and the
   // current folder is left alone
   if (m_bStreamsOnDvd)
-    size = strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
-                      .BaseFilename) +
-           strlen(m_pDvdGamePath) + 21;
+    size = static_cast<unsigned int>(
+        strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
+                   .BaseFilename) +
+        strlen(m_pDvdGamePath) + 21);
   else
-    size = strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
-                      .BaseFilename) +
-           strlen(CFileMgr::GetRootDirectory()) + 21;
+    size = static_cast<unsigned int>(
+        strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
+                   .BaseFilename) +
+        strlen(CFileMgr::GetRootDirectory()) + 21);
 
   fileName = new char[size];
 
@@ -215,13 +217,15 @@ tTrackHeader *CAETrackLoader::ReadTrackHeader(unsigned int TrackID) {
   int size;
 
   if (m_bStreamsOnDvd)
-    size = strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
-                      .BaseFilename) +
-           strlen(m_pDvdGamePath) + 21;
+    size = static_cast<int>(
+        strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
+                   .BaseFilename) +
+        strlen(m_pDvdGamePath) + 21);
   else
-    size = strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
-                      .BaseFilename) +
-           21;
+    size = static_cast<int>(
+        strlen(m_pStreamPackTable[m_pTrackLookupTable[TrackID].PackFile]
+                   .BaseFilename) +
+        21);
 
   fileName = new char[size];
 

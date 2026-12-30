@@ -534,7 +534,7 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
           if (type == PS_PATH_FOLDER) {
             numTracks += writeSaUtraxDat(pTarget, pTracks, file, pOffset, 1);
           } else if (getAudioFileTypeByName(pTarget)) {
-            UInt16 length = strlen(pTarget);
+            UInt16 length = static_cast<UInt16>(strlen(pTarget));
             tUserTrackInfo *pInfo = new tUserTrackInfo;
 
             pInfo->m_nPathOffset = *pOffset;
@@ -553,7 +553,7 @@ Int32 CAEUserRadioTrackManager::writeSaUtraxDat(
         strcpy(pFile, pPath);
         strcat(pFile, "\\");
         strcat(pFile, FindData.name);
-        UInt16 length = strlen(pFile);
+        UInt16 length = static_cast<UInt16>(strlen(pFile));
         tUserTrackInfo *pInfo = new tUserTrackInfo;
 
         pInfo->m_nPathOffset = *pOffset;
