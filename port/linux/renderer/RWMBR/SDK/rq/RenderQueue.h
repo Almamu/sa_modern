@@ -148,17 +148,22 @@ struct RQStats {
   unsigned long long draws = 0, triangles = 0, instancedDraws = 0,
                      instances = 0;
   unsigned nextInstances = 0;
-  // the main thread's waits on the queue's thread, and that thread's sleeps
-  unsigned long long mainWaitNs = 0, idleNs = 0;
+  // the main thread's waits on the queue's thread, and that thread's sleeps.
+  // The totals other threads read are aligned to 8 bytes, as an i386 build's
+  // lock-free 64-bit atomics need (a struct's member is aligned to 4 there)
+  unsigned long long mainWaitNs = 0;
+  alignas(8) unsigned long long idleNs = 0;
   // the queue's thread's (a backend's): the pipelines a draw looked for in
   // its cache, and those that weren't there
-  unsigned long long pipelineLookups = 0, pipelineMisses = 0;
+  alignas(8) unsigned long long pipelineLookups = 0;
+  alignas(8) unsigned long long pipelineMisses = 0;
   // a backend's (any thread): the frames whose GPU time came in, and the last
   // one's; and the same for the shadow map's caster passes in a frame
   unsigned gpuFrames = 0, gpuShadowFrames = 0;
-  unsigned long long gpuFrameNs = 0, gpuShadowNs = 0;
+  alignas(8) unsigned long long gpuFrameNs = 0;
+  alignas(8) unsigned long long gpuShadowNs = 0;
 
-  bool Wanted() const { return __atomic_load_n(&wanted, __ATOMIC_RELAXED); }
+  bool Wanted() { return __atomic_load_n(&wanted, __ATOMIC_RELAXED); }
   void Draw(RQDrawMode mode, unsigned int count, bool instanced);
   void PipelineLookup(bool found);
   void GpuFrame(unsigned long long frameNs);
