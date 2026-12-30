@@ -5,6 +5,7 @@
 #include "../Collision/ColAccel.h"
 #include "../Collision/ColStore.h"
 #include "../Collision/TempColModels.h"
+#include "../Control/darkel.h"
 #include "../Control/entryexits.h"
 #include "../Control/garages.h"
 #include "../Control/pathfind.h"
@@ -56,6 +57,7 @@
 #include "../RwStuff/VisibilityPlugins.h"
 #include "../Vehicles/train.h"
 #include <new>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 // the original's file works out Camera.h and handlingMgr.h's constants at
@@ -293,6 +295,12 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
     } else if (pLine[0] == 'e' && pLine[1] == 'n' && pLine[2] == 'd') {
       status = LOADING_NOTHING;
     } else {
+      // #6064: a model whose id has no place is left out (IsModelIdLoadable)
+      if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
+          status != LOADING_MLO &&
+          !IsModelIdLoadable(pLine, status == LOADING_VEHICLES,
+                             status == LOADING_PEDS, pFilename))
+        continue;
       // nothing reads maxIndex or minIndex
       index = -1;
       switch (status) {
@@ -352,6 +360,28 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
   }
 
   CFileMgr::CloseFile(id);
+}
+
+// New (#6064): whether an .ide line's model (its first number) has a place:
+// an id in the model info table (PC wrote past its NUM_MODEL_INFOS), a
+// vehicle's in PC's 400-611 (the tables indexed by a vehicle's id: its audio
+// settings, the vehicle store, the streaming's vehicle counts) and a ped's
+// below DARKEL_NUM_MODELS (CDarkel's kills by model). Another is left out, said
+// in the log; moving the ranges is #6065's
+bool8 CFileLoader::IsModelIdLoadable(const char *pLine, bool8 bVehicle,
+                                     bool8 bPed, const char *pFilename) {
+  int32 id = -1;
+  if (sscanf(pLine, "%d", &id) != 1)
+    return true; // the loader's own parse says what's wrong with it
+  int32 low = bVehicle ? MODEL_LANDSTAL : 0;
+  int32 high = bVehicle ? MODEL_UTILTR1 + 1
+               : bPed   ? DARKEL_NUM_MODELS
+                        : NUM_MODEL_INFOS;
+  if (id >= low && id < high)
+    return true;
+  PortLogWarn("%s: model %d is outside %d-%d; its line is left out\n",
+              pFilename, id, low, high - 1);
+  return false;
 }
 
 void CFileLoader::ReloadPaths(const char *pFilename) {
@@ -1752,7 +1782,19 @@ void CFileLoader::Load2dEffect(const char *pLine) {
   CTxdStore::PushCurrentTxd();
   CTxdStore::SetCurrentTxd(CTxdStore::FindTxdSlot("particle"));
 
-  CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(id);
+  // #6064: an effect for a model that isn't there, or past the effects a
+  // model's int16 first effect and uint8 count (m_n2dEffects, m_num2dEffects)
+  // reach, is left out: PC used a null model, and wrote past the store's 100
+  CBaseModelInfo *pModelInfo =
+      id >= 0 && id < NUM_MODEL_INFOS ? CModelInfo::GetModelInfo(id) : nullptr;
+  if (pModelInfo == nullptr ||
+      CModelInfo::Get2dEffectStore().GetItemsUsed() > INT16_MAX ||
+      pModelInfo->GetNum2dEffects() == UINT8_MAX) {
+    PortLogWarn("2dfx: the effect of model %d is left out (%s)\n", id,
+                pModelInfo ? "too many effects" : "no such model");
+    CTxdStore::PopCurrentTxd();
+    return;
+  }
 
   C2dEffect *pEffect = CModelInfo::Get2dEffectStore().GetNextItem();
 
