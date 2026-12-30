@@ -25,10 +25,17 @@ A value read is 0, a handle is -1, and everything else does nothing. Every comma
   other work) isn't touched. The map's generators (`CFileLoader::LoadCarGenerator`) go through `CreateCarGenerator`
   as before.
 - `CVehicle::IsPassengerSeatValid`, `CDamageManager::IsWheelIndexValid` and `CModelInfo::IsModelIndexValid` are
-  #6179's. #6179 isn't merged, so they're added here with exactly its lines (declarations, comments, definitions),
-  so the two merge cleanly.
-- **#6171's six model sites in script12.cpp:** not done. #6171 isn't merged yet, so the issue's last point waits for
-  it.
+  #6179's. #6179 wasn't merged when this started, so the first commit added them with exactly its lines; #6179 and
+  #6171 merged meanwhile, main was merged in cleanly, and the helpers are main's now.
+- **#6171's six model commands** (`TASK_USE_CLOSEST_MAP_ATTRACTOR`, `ATTACH_ANIMS_TO_MODEL`,
+  `GET_USER_OF_CLOSEST_MAP_ATTRACTOR`, `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT`,
+  `SET_CHAR_USES_COLLISION_CLOSEST_OBJECT_OF_TYPE` in script12.cpp, `IS_LAST_BUILDING_MODEL_SHOT_BY_PLAYER` in
+  script13.cpp) also test the model with `CModelInfo::IsModelIndexValid` once a negative id is turned into its
+  object's model, and give #6171's result for a bad negative id. That catches a positive model past the table and a
+  main.scm name no `.ide` has (its `Index` stays -1, which the attractor searches took as any model and
+  `IS_LAST_BUILDING_MODEL_SHOT_BY_PLAYER` matched against the -1 of no building shot). The attractors' 0 (any model)
+  is kept. Only `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT` did harm with a positive one: it kept a script brain for the
+  model cut to an `Int16`, a slot used for nothing; the others compare the model only.
 - Android has the same unchecked indices; no source but Android's was read.
 
 **Checked.**
@@ -40,9 +47,10 @@ A value read is 0, a handle is -1, and everything else does nothing. Every comma
   `ProcessOneCommand` on a scratch script. It recorded whether the program counter ended where the encoded command
   ends, the compare flag and the stored values, and counted the bytes changed in `RegisteredKills` and 4 KB on each
   side, the three vehicles, the whole vehicle pool, and the generator table and 1 KB past it. Each generator made
-  was then switched on and processed four times next to the player. A `NOP` baseline changed none. 104 tests on each
-  build, two runs each:
-  - **Bad values** (71 tests):
+  was then switched on and processed four times next to the player, and `CTheScripts::ScriptsForBrains` was counted
+  for the six model commands. A `NOP` baseline changed none. 170 tests on each build, two runs each, on main with
+  #6171, #6178 and #6179 merged:
+  - **Bad values** (107 tests):
     - main: 20 crashed (SIGSEGV) and 4 hung. Every seat outside the vehicle crashed (INT_MIN wrapped to seat 0's
       ped). `FIX_CAR_TYRE` 100000000 and INT_MIN, a kill count of model 1000000000 or player 100000000, and reset
       player 100000000 crashed. Generators of 612-614 crashed once processed, 615 and 630 hung.
@@ -50,10 +58,14 @@ A value read is 0, a handle is -1, and everything else does nothing. Every comma
       -1, 100000000 on the bike) changed 13 bytes of the vehicle as a real burst does, the wheel written past the
       wheels. Resets of player 2, 3, -1, INT_MIN and INT_MAX cleared other counts in the table, and 1000 changed 112
       bytes past it. Model 620 made a generator with a tree's model, with both commands.
+      `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT` with 20000, 26000, 100000 and INT_MAX kept a script brain. 19 in all.
+    - The six model commands' 20000, 26000, 100000, INT_MAX, -395 and INT_MIN otherwise gave the same answers on main
+      (#6171 already refused the negative ones).
     - Here: no crash, nothing changed, every script in step. Seats gave -1, counts 0, generators -1.
-  - **Valid values** (33 tests: seats 0-2 on the car and 0 on the bike, wheels 0-3 on the car and the bike, both
+  - **Valid values** (63 tests: seats 0-2 on the car and 0 on the bike, wheels 0-3 on the car and the bike, both
     tyre commands, kill counts of both players, resets of players 0 and 1, generators of 400, 481, 522, 611 and -1
-    with and without a plate): main's results, command by command. Two things vary from one run to the next on main
+    with and without a plate, and the six model commands with 0, 7, 1220, -1 and -100): main's results, command by
+    command. Two things vary from one run to the next on main
     itself: the random car a -1 generator makes (none, 529, 600) and the vehicle bytes a made car changes.
   - Found on both builds, not changed: `GET_CHAR_IN_CAR_PASSENGER_SEAT` on an *empty* valid seat passes `nullptr` to
     `CPool::GetIndex`, which crashed or gave a garbage handle depending on the heap. PC's scripts test
@@ -69,5 +81,4 @@ A value read is 0, a handle is -1, and everything else does nothing. Every comma
   `tools/check-system-calls.py` pass. Only the Linux i386 port was built locally; `gates` builds the rest.
 - Evidence: the wiki's `images/6181/6181-script-seats-tyres-kills-cargens.jpg`.
 
-**Next.** #6171's six model sites in script12.cpp, once it's merged. The empty-seat `GetIndex(nullptr)` above, if
-it's wanted.
+**Next.** The empty-seat `GetIndex(nullptr)` above, if it's wanted, and the 611 generator's hang.
