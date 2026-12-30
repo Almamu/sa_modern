@@ -56,7 +56,7 @@ protected:
   RwTexture *m_texturePtr3;
   RwTexture *m_texturePtr4;
   int32 m_txdIndex;
-  List_c m_particleList;
+  TList_c<Particle_c> m_particleList;
   FxInfoManager_c m_fxInfoMan;
   FxPrimBP_c();
   virtual ~FxPrimBP_c() = 0;
