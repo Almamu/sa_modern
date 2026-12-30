@@ -65,9 +65,10 @@ int32 AntiAliasingInUse(); // Frontend_PC.cpp's: the Antialiasing row's value in
 #include "../SaveLoad/pcsave.h"
 #include "../Text/messages.h"
 #include "../Vehicles/Vehicle.h"
+#include "../skeleton/platform.h" // psPadGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/osw.h"
-#include "../win/win.h" // PSGLOBAL: PadStartJustDown's pad 0 (dinput.h comes through Frontend.h)
+#include "../win/win.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -2542,12 +2543,9 @@ static bool PadStartJustDown() {
       (ControlsManager.m_OldJoyState.rgbButtons[start] & PAD_DI_BUTTON_DOWN))
     return false;
   // pad 0, whose state CapturePad(0) put in m_NewJoyState
-  DIDEVCAPS caps;
-  caps.dwSize = sizeof(caps);
-  if (!PSGLOBAL(pJoy1Device) ||
-      ((LPDIRECTINPUTDEVICE8A)PSGLOBAL(pJoy1Device))->GetCapabilities(&caps) !=
-          DI_OK ||
-      (caps.dwDevType & 0xff) != DI8DEVTYPE_GAMEPAD)
+  RwUInt32 buttons;
+  RwBool gamepad;
+  if (!psPadGetCaps(&buttons, &gamepad) || !gamepad)
     return false;
   for (int action = 0; action < NUM_OF_CONTROLLER_ACTIONS; action++) {
     if (ControlsManager.GetControllerKeyAssociatedWithAction(

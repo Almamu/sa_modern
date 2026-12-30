@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <winsock.h>
 
-#include "NetworkPC.h"
+#include "../Network/NetworkPC.h"
 
 // Android's CNetworkPC is all stubs: PC's bodies are WinSock 1.1, from the asm.
 

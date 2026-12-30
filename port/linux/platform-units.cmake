@@ -15,9 +15,11 @@ set(GTASA_PLATFORM_UNITS
   # the Windows exes' crash report (#5619): the port's is platform/crash_report.cpp
   src/Game/win/crashreport.cpp
   # overlapped Win32 reads on a CdStream thread: becomes a pthread reader
-  src/Game/IOP/cdstream/eecdstream_osw.cpp
+  src/Game/win/eecdstream_osw.cpp
   # Winsock, never used by the single-player game
-  src/Game/Network/NetworkPC.cpp
+  src/Game/win/NetworkPC.cpp
+  # the SDK's DirectX and shell GUIDs, defined once for the Windows exes (#6143): the ports define none
+  src/Game/win/guids.cpp
   # DirectSound and EAX: compiled as they are on OpenAL (audio/dsound_openal.cpp), unless the port is built without it
   ${GTASA_AUDIO_DEVICE_UNITS}
   # the user track player: compiled as it is with FFmpeg (CMakeLists.txt's GTASA_PORT_USERTRACKS), else the stub

@@ -68,7 +68,8 @@
 
 LONG ReadRegistryValue(const char *name, void *data, DWORD *type,
                        DWORD size); // osw.cpp's, osw_linux.cpp's
-LONG WriteRegistryString(const char *name, const char *value);
+int WriteRegistryString(const char *name,
+                        const char *value); // osw.h's: an int32
 extern "C" UInt16
     foreign_table[128]; // font.cpp's: Latin-1 0x80 + i -> the font's code
 

@@ -9,7 +9,7 @@
 #include "../Task/Task.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
-#include "../skeleton/platform.h" // psGetPerformanceCounter
+#include "../skeleton/platform.h" // psGetPerformanceCounter, psMouseGetState, psMouseGetCaps
 #include "../skeleton/skeleton.h"
 #include "../win/win.h"
 #include "Camera.h"
@@ -211,12 +211,10 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
   }
 
   if (PSGLOBAL(pMouseDevice)) {
-    DIDEVCAPS devCaps;
-    devCaps.dwSize = sizeof(DIDEVCAPS);
-    static_cast<IDirectInputDevice8A *>(PSGLOBAL(pMouseDevice))
-        ->GetCapabilities(&devCaps);
+    RwUInt32 buttons, axes;
+    psMouseGetCaps(&buttons, &axes);
 
-    switch (devCaps.dwButtons) {
+    switch (buttons) {
     case 3:
     case 4:
     case 5:
@@ -233,7 +231,7 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
       break;
     }
 
-    if (devCaps.dwAxes == 3) {
+    if (axes == 3) {
       MouseSetUp.m_bWheelMovedUp = true;
       MouseSetUp.m_bWheelMovedDown = true;
     }
@@ -241,12 +239,6 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
 
   return MouseSetUp;
 }
-
-bool ReadRegistryNumber(
-    const char *name,
-    int32 *value); // osw.cpp's (osw_linux.cpp's): a REG_SZ or a REG_DWORD
-LONG WriteRegistryString(const char *name,
-                         const char *value); // osw.cpp's (osw_linux.cpp's)
 
 // The mouse's smoothing (#5525), the fix's own; PC has none. The camera turns a
 // fixed angle for each count the mouse reports (0.31 degrees at the default
@@ -359,8 +351,8 @@ void CPad::UpdateMouse() {
       return;
   }
 
-  DIMOUSESTATE2 state;
-  if (DInput8_GetMouseState(&state) < 0)
+  PsMouseState state;
+  if (!psMouseGetState(&state))
     return;
 
   int32 xSign = 1;

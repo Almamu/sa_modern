@@ -12,24 +12,12 @@
 // AEVehicleAudioEntity.cpp's, where that name sorts (#3750, nam). The class and
 // its instance are named after the unit (AEUserRadioTrackManager.h).
 #include <windows.h>
-// the original's file defines ShlGuid.h's 145 GUIDs (isguids.h's three among
-// them) at 860178-860a88, after the Windows Media ones and before its strings,
-// in its .rdata's run: ShlGuid.h read under INITGUID gives exactly those, in
-// that order (cl emits the later definitions first, so it comes ahead of
-// wmsdk.h), and ShlObj.h reads it only without INITGUID, so it comes before
-// that. DirectInput's GUIDs aren't in the run (the original has them at 858634,
-// among the first objects' data), so dinput.h, which Frontend.h reads through
-// controllerconfig.h, was read before INITGUID. Uuid.lib's shguids.obj has the
-// same GUIDs, which LINK would pull and put among the libraries' data
+// the original's file defined ShlGuid.h's 145 GUIDs here (860178-860a88), for
+// its shell links: they're win/guids.cpp's now, with the shell link code in
+// osw.cpp (#6143)
 #include "../FrontEnd/Frontend.h"
-// the Linux port has no shell links or Windows Media: its decoders are
-// port/linux/audio/usertracks_ffmpeg.cpp's
-#ifndef PLATFORM_LINUX
-#include <initguid.h>
-#include <shlguid.h>
-#include <shlobj.h>
-#endif
 #include "../RwStuff/MemoryMgr.h"
+#include "../skeleton/platform.h" // psShellLinkGetTarget
 #include "AEAudioUtility.h"
 #include "AEDataStream.h"
 #include "AEStreamingDecoder.h"
@@ -316,41 +304,9 @@ char *CAEUserRadioTrackManager::GetTrackPath(Int32 TrackID) {
 // where a shortcut goes, a new[] copy, or NULL
 char *
 CAEUserRadioTrackManager::RetrievePathFromShortcutFile(const char *pShortcut) {
-#if defined(PLATFORM_LINUX)
-  // the Linux port has no shell links: a symbolic link in "User Tracks" stands
-  // for a shortcut, and the scan follows it as a file or folder (the port's
-  // FindFirstFileA and GetFileAttributesA see through it)
-  return nullptr;
-#else
-  IShellLinkA *pShellLink;
-  IPersistFile *pPersistFile;
-  WIN32_FIND_DATAA FindData;
-  WCHAR WidePath[MAX_PATH];
-
-  if (FAILED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER,
-                              IID_IShellLinkA,
-                              reinterpret_cast<void **>(&pShellLink))))
-    return NULL;
-  if (FAILED(pShellLink->QueryInterface(
-          IID_IPersistFile, reinterpret_cast<void **>(&pPersistFile)))) {
-    pShellLink->Release();
-    return NULL;
-  }
-  MultiByteToWideChar(CP_ACP, 0, pShortcut, -1, WidePath, MAX_PATH);
-  if (FAILED(pPersistFile->Load(WidePath, STGM_READ))) {
-    pPersistFile->Release();
-    pShellLink->Release();
-    return NULL;
-  }
-
-  char *pPath = new char[MAX_PATH];
-  HRESULT Result =
-      pShellLink->GetPath(pPath, MAX_PATH, &FindData, SLGP_SHORTPATH);
-
-  pPersistFile->Release();
-  pShellLink->Release();
-  return SUCCEEDED(Result) ? pPath : NULL;
-#endif
+  // the platform layer's (#6143): PC's IShellLink code is osw.cpp's, and the
+  // ports have no shell links
+  return psShellLinkGetTarget(pShortcut);
 }
 
 Int32 CAEUserRadioTrackManager::getAudioFileTypeByName(const char *pName) {
@@ -579,7 +535,8 @@ uint32 writeUtraxThread(void *pParam) {
       static_cast<CAEUserRadioTrackManager *>(pParam);
   Int32 offset = 0;
 
-  CoInitialize(nullptr);
+  // PC started COM here for the shell links, which psShellLinkGetTarget does
+  // itself now (#6143)
   std::vector<tUserTrackInfo *> tracks;
 
   // this thread's files and folder by their full paths, without moving the
@@ -620,7 +577,6 @@ uint32 writeUtraxThread(void *pParam) {
     pUserTracks->m_nScanState = USER_TRACKS_SCAN_DONE;
   } else
     pUserTracks->m_nScanState = USER_TRACKS_SCAN_FAILED;
-  CoUninitialize();
   return 0;
 }
 

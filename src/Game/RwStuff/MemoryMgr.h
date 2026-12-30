@@ -5,6 +5,13 @@
 #include "../Templates/gtastack.h"
 #include <stddef.h>
 
+// windows.h's MoveMemory macro (RtlMoveMemory), which would rename
+// CMemoryMgr::MoveMemory, from a Windows header read before this one (#6143:
+// controllerconfig.h undid it before, as it read windows.h itself)
+#ifdef MoveMemory
+#undef MoveMemory
+#endif
+
 class CMemoryMgr {
   static uint32 m_minLargeAllocation;
   static uint32 m_largeAllocation;

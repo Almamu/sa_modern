@@ -143,6 +143,36 @@ RwBool psFolderCreate(const RwChar *path);
 void psWindowSetText(const RwChar *text);
 void psMouseSetPos(RwV2d *pos);
 
+// Ours (#6143): whether the game's window is the one the user is in, for input
+// read in the background (the pad cheats: the Windows exes' SDL reads the pads
+// whatever the focus). osw.cpp's asks GetForegroundWindow; the ports' are
+// always TRUE, as their SDL pads are the focused window's
+RwBool psWindowIsForeground();
+// Ours (#6143): where a shell shortcut (a .lnk) goes, a new[] copy of its
+// path, or nullptr. osw.cpp's is the Windows shell's IShellLink; the ports have
+// no shortcuts (a symbolic link stands for one, and is followed as a file or
+// folder), so theirs is always nullptr
+RwChar *psShellLinkGetTarget(const RwChar *shortcut);
+
+// Ours (#6143): what the game's units read from the DirectInput devices
+// themselves on PC (CPad's mouse, the controls' defaults, the menus' Start).
+// osw.cpp's are those calls; the ports' (osw_linux.cpp's) the same on their
+// DirectInput stand-in (platform/dinput_port.cpp). The mouse's movement, wheel
+// and buttons since the last read (DIMOUSESTATE2's layout and names, 0x80 a
+// button down), FALSE where the read failed
+struct PsMouseState {
+  RwInt32 lX, lY, lZ;
+  RwUInt8 rgbButtons[8];
+};
+RwBool psMouseGetState(PsMouseState *state);
+// the mouse's buttons and axes (its DIDEVCAPS' dwButtons and dwAxes); FALSE
+// and 0 with no mouse device
+RwBool psMouseGetCaps(RwUInt32 *buttons, RwUInt32 *axes);
+// the first pad's buttons and whether it's a game pad (DIDEVCAPS' dwButtons,
+// DI8DEVTYPE_GAMEPAD); FALSE with no pad, or when its capabilities couldn't be
+// read (the buttons then as DirectInput left them, as PC took them)
+RwBool psPadGetCaps(RwUInt32 *buttons, RwBool *gamepad);
+
 // Ours (#6066): what the machine has, for the streaming memory budget
 // (Renderer/StreamingBudget.h) and the performance overlay, in bytes; 0 where
 // it isn't known. The address space is the process's own, filled only on a
