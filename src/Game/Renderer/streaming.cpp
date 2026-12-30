@@ -111,7 +111,7 @@ bool CStreaming::ms_bEnableRequestListPurge;
 uint32 CStreaming::ms_imageOffsets[NUM_STREAMING_IMAGES];
 uint32 CStreaming::ms_imageSizes[NUM_STREAMING_IMAGES];
 uint32 CStreaming::ms_interiorImageOffsets[2];
-UInt64 CStreaming::ms_imageSize;
+uint64 CStreaming::ms_imageSize;
 uint32 CStreaming::ms_lastImageRead;
 CStreamingInfo *CStreaming::ms_pStartLoadedList;
 CStreamingInfo *CStreaming::ms_pEndLoadedList;
@@ -120,7 +120,7 @@ CStreamingInfo *CStreaming::ms_pEndRequestedList;
 CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
 // #5778: when each vehicle model was last asked for, on the game clock, 0 for
 // never (WasVehicleJustRequested)
-static uint32 VehicleRequestedAt[RESOURCE_ID_TXD];
+uint32 CStreaming::ms_anVehicleRequestedAt[RESOURCE_ID_TXD];
 Int32 CStreaming::ms_currentZoneType;
 Int32 CStreaming::ms_pedsLoaded[MAX_PEDS_LOADED];
 Int32 CStreaming::ms_NextPedToLoadFromGroup[POPCYCLE_TYPEGROUPS];
@@ -387,8 +387,8 @@ void CStreamingInfo::Init() {
 // for StreamZoneModels' and StreamVehiclesAndPeds' countdowns (#5709). A clock
 // that went back (a replay's end) passes none. real name unknown: named from
 // what it counts
-static Int32 StreamingFramesElapsed() {
-  Int32 frames = (Int32)CTimer::GetStepsElapsed(STREAMING_FRAME_MS);
+int32 CStreaming::StreamingFramesElapsed() {
+  int32 frames = (int32)CTimer::GetStepsElapsed(STREAMING_FRAME_MS);
   return frames < 0 ? 0 : frames;
 }
 
@@ -396,7 +396,7 @@ static Int32 StreamingFramesElapsed() {
 // or converted. PC's IsTxdUsedByRequestedModels and
 // AreAnimsUsedByRequestedModels walked the request list and the channels for
 // these
-static bool IsPendingStatus(int32 status) {
+bool CStreamingInfo::IsPendingStatus(int32 status) {
   return status == STRINFO_LOADREQUESTED || status == STRINFO_LOADING ||
          status == STRINFO_LOADING_LARGEFILE;
 }
@@ -476,7 +476,7 @@ void CStreaming::InitImageList() {
 
 // Ours (#5713): an image the streaming can't use. The game can't go on without
 // its files, so it ends with a message
-static void ImageFailed(const char *pImageName, const char *pWhy) {
+void CStreaming::ImageFailed(const char *pImageName, const char *pWhy) {
   char text[512];
 
   snprintf(text, sizeof(text),
@@ -678,7 +678,7 @@ void CStreaming::UpdateForAnimViewer() {
 // that can't be read will fail the next file too. Real name unknown
 #define STREAMING_MAX_READ_ATTEMPTS 8 // real name unknown
 
-static void ReadFailed(uint32 posn, uint32 size) {
+void CStreaming::ReadFailed(uint32 posn, uint32 size) {
   char text[512];
   uint32 image = posn >> CDSTREAM_IMAGE_SHIFT;
   unsigned long long offset =
@@ -986,7 +986,7 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
   // #5778: when each vehicle model was last asked for (WasVehicleJustRequested)
   if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index) &&
       CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE)
-    VehicleRequestedAt[index] = CTimer::GetTimeInMilliseconds();
+    ms_anVehicleRequestedAt[index] = CTimer::GetTimeInMilliseconds();
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED) {
     if ((flags & STRFLAG_PRIORITY_LOAD) &&
         !ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD)) {
@@ -1656,9 +1656,9 @@ void CStreaming::ForceLayerToRead(int32 layer) {
 // the disk are hinted to the OS (CdStreamPrefetch) as each batch starts, 0 to
 // 64; none or one it can't read is 8. 0 is PC's: nothing is read before it's
 // asked for. Read once
-static int32 ChosenStreamingPrefetch = -1;
-static bool StreamingPrefetchPaused; // inside LoadAllRequestedModels, whose
-                                     // reads come at once anyway
+int32 CStreaming::ms_nChosenStreamingPrefetch = -1;
+// inside LoadAllRequestedModels, whose reads come at once anyway
+bool CStreaming::ms_bStreamingPrefetchPaused;
 
 // The files GetNextFileOnCd would give next, in its disk order from `posn`
 // (wrapping round to the image's start), each run of adjacent ones as one hint.
@@ -1666,15 +1666,15 @@ static bool StreamingPrefetchPaused; // inside LoadAllRequestedModels, whose
 // its turn comes costs a read the OS did while the disk was idle (mmap1's
 // measurements on #5705). Not PC's
 void CStreaming::HintNextFilesOnCd(uint32 posn) {
-  if (ChosenStreamingPrefetch < 0) {
+  if (ms_nChosenStreamingPrefetch < 0) {
     char value[16];
-    ChosenStreamingPrefetch =
+    ms_nChosenStreamingPrefetch =
         UserSettingsGetNamed("StreamingPrefetch", value, sizeof(value))
             ? atoi(value)
             : 8;
   }
-  int32 count = 0, most = MIN(ChosenStreamingPrefetch, 64);
-  if (most <= 0 || StreamingPrefetchPaused)
+  int32 count = 0, most = MIN(ms_nChosenStreamingPrefetch, 64);
+  if (most <= 0 || ms_bStreamingPrefetchPaused)
     return;
   uint32 aheadOf[64], start[64], size[64];
   for (CStreamingInfo *pRequest = ms_pStartRequestedList->GetNext();
@@ -1996,8 +1996,8 @@ void CStreaming::SetMemoryBudget(Int64 budget, const char *pWhy) {
 // load)
 void CStreaming::ReadMemoryChoice() {
   char value[16];
-  bool8 valid = true;
-  bool8 wide = CStreamingBudget::IsWide();
+  bool valid = true;
+  bool wide = CStreamingBudget::IsWide();
   CStreamingBudget::ms_bMemoryChoiceRead = true;
   CStreamingBudget::ms_nMemoryChoice = 0;
   if (UserSettingsGetNamed("StreamingMemory", value, sizeof(value))) {
@@ -2013,13 +2013,14 @@ void CStreaming::ReadMemoryChoice() {
 }
 
 void CStreaming::ChooseMemoryBudget() {
-  bool8 wide = CStreamingBudget::IsWide();
+  bool wide = CStreamingBudget::IsWide();
   // ReadIniFile, which runs first, put stream.ini's memory line here
   Int64 streamIni = ms_memoryAvailable;
 
   if (!CStreamingBudget::ms_bMemoryChoiceRead)
     ReadMemoryChoice();
-  CStreamingBudget::ms_bTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
+  CStreamingBudget::ms_bTrace =
+      psGetEnvironment("GTASA_STREAMING_TRACE") != nullptr;
 
   Int64 budget;
   Int64 most;
@@ -2118,7 +2119,7 @@ int32 CStreaming::GetMemoryChoice() {
 
 void CStreaming::SetMemoryChoice(int32 megabytes) {
   char value[16];
-  bool8 wide = CStreamingBudget::IsWide();
+  bool wide = CStreamingBudget::IsWide();
   int32 most =
       wide ? STREAMING_BUDGET_FIXED_MOST_64 : STREAMING_BUDGET_FIXED_MOST_32;
   if (megabytes != 0 && megabytes < STREAMING_BUDGET_FIXED_LEAST)
@@ -2176,7 +2177,7 @@ void CStreaming::SetMemoryChoice(int32 megabytes) {
 // no longer counts
 void CStreaming::ChooseVehicleModelLimit() {
   char value[16];
-  bool8 valid = true;
+  bool valid = true;
   CStreamingBudget::ms_nVehicleChoice = 0;
   if (UserSettingsGetNamed("StreamingVehicleModels", value, sizeof(value))) {
     CStreamingBudget::ms_nVehicleChoice =
@@ -2241,13 +2242,13 @@ void CStreaming::SetTrafficVariety(bool bOn) {
 }
 
 // returns the frames until the next call
-Int32 CStreaming::StreamVarietyCar() {
+int32 CStreaming::StreamVarietyCar() {
   if (CPopulation::m_AppropriateLoadedCars.CountMembers() >
       TRAFFIC_VARIETY_MODELS) {
     CLoadedCarGroup Temp = CPopulation::m_AppropriateLoadedCars;
     Temp.SortBasedOnUsage();
-    for (Int32 C = 0; C < Temp.CountMembers(); C++) {
-      Int32 MI = Temp.GetMember(C);
+    for (int32 C = 0; C < Temp.CountMembers(); C++) {
+      int32 MI = Temp.GetMember(C);
       if (CarIsCandateForRemoval(MI) && !WasVehicleJustRequested(MI)) {
         RemoveModel(MI);
         break;
@@ -2255,7 +2256,7 @@ Int32 CStreaming::StreamVarietyCar() {
     }
   }
 
-  Int32 Num = CPopulation::m_AppropriateLoadedCars.CountMembers();
+  int32 Num = CPopulation::m_AppropriateLoadedCars.CountMembers();
   if (Num <= TRAFFIC_VARIETY_MODELS)
     StreamOneNewCar();
   return Num < TRAFFIC_VARIETY_MODELS ? TRAFFIC_VARIETY_FILL_FRAMES
@@ -2276,8 +2277,8 @@ Int32 CStreaming::StreamVarietyCar() {
 // models of the zone's population are asked for once, so they still go first
 #define STREAMING_VEHICLE_KEEP_REQUESTED_MS 1000
 
-bool CStreaming::WasVehicleJustRequested(Int32 MI) {
-  uint32 time = VehicleRequestedAt[MI];
+bool CStreaming::WasVehicleJustRequested(int32 MI) {
+  uint32 time = ms_anVehicleRequestedAt[MI];
   // never ahead of the clock but after a load, which starts the clock again:
   // then it's an old time
   return time != 0 && CTimer::GetTimeSince(time) >= 0 &&
@@ -2288,20 +2289,20 @@ bool CStreaming::WasVehicleJustRequested(Int32 MI) {
 // milliseconds a frame's LoadRequestedModels may go on loading for, 0 to 50;
 // none or one it can't read is 3. 0 is PC's own streaming: one channel's batch
 // a frame. Read once
-static int32 ChosenStreamingBudget = -1;
+int32 CStreaming::ms_nChosenStreamingBudget = -1;
 
-static int32 GetStreamingBudget() {
-  if (ChosenStreamingBudget < 0) {
+int32 CStreaming::GetStreamingBudget() {
+  if (ms_nChosenStreamingBudget < 0) {
     // UserSettingsGetNamed checks the value (0 to 50: UserSettings.cpp's
     // NamedKeys, whose default the menu's save writes when the key isn't there)
     // and says on stderr when it can't take one
     char value[16];
-    ChosenStreamingBudget =
+    ms_nChosenStreamingBudget =
         UserSettingsGetNamed("StreamingBudgetMs", value, sizeof(value))
             ? atoi(value)
             : 3;
   }
-  return ChosenStreamingBudget;
+  return ms_nChosenStreamingBudget;
 }
 
 // A fix of PC's own frame-rate dependence (#5706, #5705): PC handled one
@@ -2451,7 +2452,7 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly) {
 
   bInsideLoadAll = true;
 #if defined(PLATFORM_LINUX)
-  StreamingPrefetchPaused = true;
+  ms_bStreamingPrefetchPaused = true;
 #endif
 
   FlushChannels();
@@ -2497,7 +2498,7 @@ void CStreaming::LoadAllRequestedModels(bool bPriorityRequestsOnly) {
   FlushChannels();
   bInsideLoadAll = false;
 #if defined(PLATFORM_LINUX)
-  StreamingPrefetchPaused = false;
+  ms_bStreamingPrefetchPaused = false;
 #endif
 }
 
@@ -2824,8 +2825,8 @@ void CStreaming::MakeSpaceFor(int32 bytes) {
 // then reads its NULL m_pRwObject: the crash at 1716,-1618, Commerce), or steps
 // already on this frame's render lists (CRenderer::PreRender then calls into
 // freed objects) (#4860)
-static bool EntityOwnsActiveEscalator(CEntity *pEntity) {
-  for (Int32 C = 0; C < NUM_ESCALATORS; C++) {
+bool CStreaming::EntityOwnsActiveEscalator(CEntity *pEntity) {
+  for (int32 C = 0; C < NUM_ESCALATORS; C++) {
     if (CEscalators::aArray[C].bUsed && CEscalators::aArray[C].bActive &&
         CEscalators::aArray[C].pOwnerEntity == pEntity)
       return true;
@@ -3306,10 +3307,10 @@ bool CStreaming::RemoveUnusedTxds(Int64 memory) {
 // channel) that use each TXD and each anim file, kept by
 // CStreamingInfo::SetStatus (#5708). The TXD a model counted is kept with it,
 // so it's taken off the same one when the model stops waiting
-static uint16 TxdPendingUsers[TXDSTORE_SIZE];
-static uint16 AnimPendingUsers[NUM_ANIM_BLOCKS];
-static int16 PendingModelTxd[NUM_RESOURCE_IDS];
-static int16 PendingModelAnims[NUM_RESOURCE_IDS];
+uint16 CStreaming::ms_anTxdPendingUsers[TXDSTORE_SIZE];
+uint16 CStreaming::ms_anAnimPendingUsers[NUM_ANIM_BLOCKS];
+int16 CStreaming::ms_anPendingModelTxd[NUM_RESOURCE_IDS];
+int16 CStreaming::ms_anPendingModelAnims[NUM_RESOURCE_IDS];
 
 void CStreaming::CountPendingModel(int32 index, bool bPending) {
   if (bPending) {
@@ -3327,36 +3328,37 @@ void CStreaming::CountPendingModel(int32 index, bool bPending) {
       txd = -1;
     if (anims < 0 || anims >= NUM_ANIM_BLOCKS)
       anims = -1;
-    PendingModelTxd[index] = (int16)txd;
-    PendingModelAnims[index] = (int16)anims;
+    ms_anPendingModelTxd[index] = (int16)txd;
+    ms_anPendingModelAnims[index] = (int16)anims;
     if (txd != -1)
-      TxdPendingUsers[txd]++;
+      ms_anTxdPendingUsers[txd]++;
     if (anims != -1)
-      AnimPendingUsers[anims]++;
+      ms_anAnimPendingUsers[anims]++;
   } else {
     // a model's first SetStatus (CStreamingInfo::Init's) is never a pending
     // one, so the arrays' zeros are never read as TXD 0 here
-    if (PendingModelTxd[index] != -1 &&
-        TxdPendingUsers[PendingModelTxd[index]] > 0)
-      TxdPendingUsers[PendingModelTxd[index]]--;
-    if (PendingModelAnims[index] != -1 &&
-        AnimPendingUsers[PendingModelAnims[index]] > 0)
-      AnimPendingUsers[PendingModelAnims[index]]--;
-    PendingModelTxd[index] = -1;
-    PendingModelAnims[index] = -1;
+    if (ms_anPendingModelTxd[index] != -1 &&
+        ms_anTxdPendingUsers[ms_anPendingModelTxd[index]] > 0)
+      ms_anTxdPendingUsers[ms_anPendingModelTxd[index]]--;
+    if (ms_anPendingModelAnims[index] != -1 &&
+        ms_anAnimPendingUsers[ms_anPendingModelAnims[index]] > 0)
+      ms_anAnimPendingUsers[ms_anPendingModelAnims[index]]--;
+    ms_anPendingModelTxd[index] = -1;
+    ms_anPendingModelAnims[index] = -1;
   }
 }
 
 // PC walked the request list and both channels' models for each TXD it thought
 // of removing, so RemoveLeastUsedModel, RemoveUnusedTxds and RequestModelStream
 // cost the loaded list times the request list, which a bigger budget makes
-// longer (#5708). Now it reads TxdPendingUsers. That also fixes a bug of PC's
+// longer (#5708). Now it reads ms_anTxdPendingUsers. That also fixes a bug of
+// PC's
 // (#5713): for a TXD in a channel, PC tested the loop's counter (i) against the
 // TXD range, not the model (index), so a parent TXD whose child TXD was being
 // read wasn't seen as in use. It could be removed, and the child's conversion
 // then failed and was read again
 bool CStreaming::IsTxdUsedByRequestedModels(int32 txd) {
-  return txd >= 0 && txd < TXDSTORE_SIZE && TxdPendingUsers[txd] != 0;
+  return txd >= 0 && txd < TXDSTORE_SIZE && ms_anTxdPendingUsers[txd] != 0;
 }
 
 bool CStreaming::RemoveLeastUsedTxds(Int64 memory) {
@@ -3388,15 +3390,16 @@ bool CStreaming::RemoveLeastUsedTxds(Int64 memory) {
 // as IsTxdUsedByRequestedModels: PC walked the request list and the channels
 // (#5708)
 bool CStreaming::AreAnimsUsedByRequestedModels(int32 index) {
-  return index >= 0 && index < NUM_ANIM_BLOCKS && AnimPendingUsers[index] != 0;
+  return index >= 0 && index < NUM_ANIM_BLOCKS &&
+         ms_anAnimPendingUsers[index] != 0;
 }
 
 // sa_modern's (#5708): a rendered model goes to the front of the loaded list,
 // so the list's end, where RemoveLeastUsedModel starts, has the models used
 // longest ago. Its TXD and that TXD's parent go with it. Models outside the
 // list (peds, vehicles, the ones kept for a mission) stay out of it
-static void MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
-                                    CStreamingInfo *pStart) {
+void CStreaming::MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
+                                         CStreamingInfo *pStart) {
   if (pInfo->GetStatus() == STRINFO_LOADED && pInfo->InList() &&
       pStart->GetNext() != pInfo) {
     pInfo->RemoveFromList();
@@ -3862,7 +3865,7 @@ void CStreaming::StreamZoneModels(const CVector &posn) {
 
   // the next ped and gang member: PC tried, or counted one down, every frame;
   // here every 40 ms step (#5709)
-  Int32 frames = StreamingFramesElapsed();
+  int32 frames = StreamingFramesElapsed();
   if (frames != 0 && timeBeforeNextLoad < 0) {
     for (i = 0; i < MAX_PEDS_LOADED; i++) {
       index = ms_pedsLoaded[i];
@@ -4400,7 +4403,7 @@ void CStreaming::StreamVehiclesAndPeds() {
 
   // the next car: PC tried, or counted one down, every frame; here every 40 ms
   // step (#5709)
-  Int32 frames = StreamingFramesElapsed();
+  int32 frames = StreamingFramesElapsed();
   if (frames != 0 && timeBeforeNextLoad < 0) {
     if (ms_vehiclesLoaded.CountMembers() <= desiredNumVehiclesLoaded &&
         CPopCycle::m_pCurrZoneInfo) {

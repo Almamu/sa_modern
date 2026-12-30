@@ -1,5 +1,6 @@
 #include "AEAudioChannel.h"
 #include "../Maths/Vector.h"
+#include "../skeleton/platform.h" // psSleep
 #include "AEAudioHardware.h"
 #include "AEAudioUtility.h"
 #include "AESmoothFadeThread.h"
@@ -173,7 +174,7 @@ void CAEAudioChannel::SetFrequencyScalingFactor(float fScalingFactor) {
 Bool8 CAEAudioChannel::Lost() {
   do {
     if (m_pDirectSoundBuffer->Restore() == DSERR_BUFFERLOST)
-      Sleep(10);
+      psSleep(10);
   } while (m_pDirectSoundBuffer->Restore() == DSERR_BUFFERLOST);
 
   return true;

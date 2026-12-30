@@ -25,7 +25,7 @@ static PsMemoryInfo Machine(Int64 total, Int64 available, Int64 address = 0) {
 }
 
 static void TestChoices() {
-  bool8 valid;
+  bool valid;
   CHECK(CStreamingBudget::ParseChoice("auto", true, &valid) == 0 && valid);
   CHECK(CStreamingBudget::ParseChoice("AUTO", false, &valid) == 0 && valid);
   CHECK(CStreamingBudget::ParseChoice("2048", true, &valid) == 2048 && valid);

@@ -3,24 +3,24 @@
 
 #include <stdlib.h>
 
-Int32 CStreamingBudget::ms_nMemoryChoice;
-bool8 CStreamingBudget::ms_bMemoryChoiceRead;
-Int32 CStreamingBudget::ms_nVehicleChoice;
+int32 CStreamingBudget::ms_nMemoryChoice;
+bool CStreamingBudget::ms_bMemoryChoiceRead;
+int32 CStreamingBudget::ms_nVehicleChoice;
 Int64 CStreamingBudget::ms_nTarget;
-bool8 CStreamingBudget::ms_bLettingGo;
-UInt32 CStreamingBudget::ms_nLetGo;
-UInt32 CStreamingBudget::ms_nThrash;
-UInt32 CStreamingBudget::ms_nOvers;
-UInt64 CStreamingBudget::ms_nLetGoTotal;
-UInt64 CStreamingBudget::ms_nThrashTotal;
-bool8 CStreamingBudget::ms_bTrace;
+bool CStreamingBudget::ms_bLettingGo;
+uint32 CStreamingBudget::ms_nLetGo;
+uint32 CStreamingBudget::ms_nThrash;
+uint32 CStreamingBudget::ms_nOvers;
+uint64 CStreamingBudget::ms_nLetGoTotal;
+uint64 CStreamingBudget::ms_nThrashTotal;
+bool CStreamingBudget::ms_bTrace;
 
 void CStreamingBudget::NoteLetGo() {
   ms_nLetGo++;
   ms_nLetGoTotal++;
 }
 
-void CStreamingBudget::NoteAskedAgain(Int32 sinceLetGo) {
+void CStreamingBudget::NoteAskedAgain(int32 sinceLetGo) {
   if (sinceLetGo >= 0 && sinceLetGo < STREAMING_BUDGET_THRASH_MS) {
     ms_nThrash++;
     ms_nThrashTotal++;
@@ -48,8 +48,8 @@ static bool IsAuto(const char *pText) {
          (pText[3] == 'o' || pText[3] == 'O') && pText[4] == '\0';
 }
 
-Int32 CStreamingBudget::ParseChoice(const char *pText, bool8 wide,
-                                    bool8 *pValid) {
+int32 CStreamingBudget::ParseChoice(const char *pText, bool wide,
+                                    bool *pValid) {
   long value;
   long most =
       wide ? STREAMING_BUDGET_FIXED_MOST_64 : STREAMING_BUDGET_FIXED_MOST_32;
@@ -63,10 +63,10 @@ Int32 CStreamingBudget::ParseChoice(const char *pText, bool8 wide,
   }
   // a 64-bit build's choice in a 32-bit build's sa.ini (the same file, or a
   // copy) is the most this one takes, not a mistake
-  return (Int32)(value > most ? most : value);
+  return (int32)(value > most ? most : value);
 }
 
-Int32 CStreamingBudget::ParseVehicles(const char *pText, bool8 *pValid) {
+int32 CStreamingBudget::ParseVehicles(const char *pText, bool *pValid) {
   long value;
   *pValid = true;
   if (IsAuto(pText))
@@ -75,7 +75,7 @@ Int32 CStreamingBudget::ParseVehicles(const char *pText, bool8 *pValid) {
     *pValid = false;
     return 0;
   }
-  return (Int32)value;
+  return (int32)value;
 }
 
 Int64 CStreamingBudget::GetHeadroom(const PsMemoryInfo &memory) {
@@ -98,7 +98,7 @@ Int64 CStreamingBudget::GetHeadroom(const PsMemoryInfo &memory) {
 #define STREAMING_BUDGET_ADDRESS_SHORT (512 * STREAMING_BUDGET_MB)
 
 Int64 CStreamingBudget::GetMost(const PsMemoryInfo &memory, Int64 used,
-                                Int64 data, bool8 wide) {
+                                Int64 data, bool wide) {
   Int64 most =
       wide ? STREAMING_BUDGET_AUTO_MOST_64 : STREAMING_BUDGET_AUTO_MOST_32;
   // every file loaded at once, and a little over for the stand-ins and the
@@ -122,7 +122,7 @@ Int64 CStreamingBudget::GetMost(const PsMemoryInfo &memory, Int64 used,
 }
 
 Int64 CStreamingBudget::GetStart(const PsMemoryInfo &memory, Int64 data,
-                                 bool8 wide) {
+                                 bool wide) {
   Int64 start = data / 5 * 2;
   Int64 most = GetMost(memory, 0, data, wide);
   if (start < STREAMING_BUDGET_AUTO_START)
@@ -130,7 +130,7 @@ Int64 CStreamingBudget::GetStart(const PsMemoryInfo &memory, Int64 data,
   return start < most ? start : most;
 }
 
-Int64 CStreamingBudget::GetShortfall(const PsMemoryInfo &memory, bool8 wide) {
+Int64 CStreamingBudget::GetShortfall(const PsMemoryInfo &memory, bool wide) {
   Int64 shortfall = 0;
   if (memory.availablePhysical > 0) {
     Int64 headroom = GetHeadroom(memory);
@@ -147,8 +147,8 @@ Int64 CStreamingBudget::GetShortfall(const PsMemoryInfo &memory, bool8 wide) {
 }
 
 Int64 CStreamingBudget::Step(Int64 budget, const PsMemoryInfo &memory,
-                             Int64 used, Int64 data, bool8 wide, UInt32 thrash,
-                             UInt32 overs) {
+                             Int64 used, Int64 data, bool wide, uint32 thrash,
+                             uint32 overs) {
   Int64 shortfall = GetShortfall(memory, wide);
   if (shortfall > 0) {
     // each byte let go gives back at least one (STREAMING_BUDGET_COST)
@@ -169,11 +169,11 @@ Int64 CStreamingBudget::Step(Int64 budget, const PsMemoryInfo &memory,
   return budget;
 }
 
-Int32 CStreamingBudget::GetVehicleModels(Int64 budget) {
+int32 CStreamingBudget::GetVehicleModels(Int64 budget) {
   Int64 models = budget / (5 * STREAMING_BUDGET_MB);
   if (models < 22)
     models = 22;
   if (models > 212)
     models = 212;
-  return (Int32)models;
+  return (int32)models;
 }
