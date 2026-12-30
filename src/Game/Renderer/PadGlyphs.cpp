@@ -17,7 +17,6 @@
 #include "../win/win.h"
 #include "sprite2d.h"
 
-namespace {
 // each family's texture in models/padbtns.txd (tools/pad-glyphs.py's FAMILIES),
 // by PortPadFamily
 const char *const familyTextures[PORT_PAD_FAMILIES] = {
@@ -28,8 +27,8 @@ const int TEXTURE_COLUMNS =
     8; // a family's texture: 8 x 4 cells of 64 x 64 pixels, 512 x 256
 const int TEXTURE_ROWS = 4;
 
-CSprite2d familySprites[PORT_PAD_FAMILIES];
-bool loaded;
+CSprite2d CPadGlyphs::ms_aFamilySprites[PORT_PAD_FAMILIES];
+bool CPadGlyphs::ms_bLoaded;
 
 // the controller diagrams (#5680, tools/pad-glyphs.py's DIAGRAMS): one per kind
 // of pad, by family
@@ -42,40 +41,42 @@ enum {
 };
 const char *const diagramTextures[NUM_DIAGRAMS] = {
     "diag_playstation", "diag_xbox", "diag_switch", "diag_generic"};
-CSprite2d diagramSprites[NUM_DIAGRAMS];
+CSprite2d CPadGlyphs::ms_aDiagramSprites[NUM_DIAGRAMS];
 // models/padbtns.txd, read on its own: not in a CTxdStore slot (#5974). A slot
 // numbers every texture dictionary after it one higher, and CStreaming::Init2
 // marks it loaded, so the flags a save's STREAMING block keeps for each
 // dictionary would no longer be PC 1.0's (an old save's on the neighbouring
 // dictionary, a new save's shifted for PC's exe and older builds)
-RwTexDictionary *glyphsTxd;
+RwTexDictionary *CPadGlyphs::ms_pGlyphsTxd;
 
-bool padPrompts; // a pad was used last, not the keyboard or mouse
+bool CPadGlyphs::ms_bPadPrompts; // a pad was used last, not the keyboard or
+                                 // mouse
 // a pad of the first player's was used last, glyphs or not (#5954: the prompts
 // name his device by what he used, not by Configuration's control method)
-bool padUsedLast;
-int32 lastFamily = PORT_PAD_FAMILY_NONE; // the family of the pad last used
+bool CPadGlyphs::ms_bPadUsedLast;
+int32 CPadGlyphs::ms_nLastFamily =
+    PORT_PAD_FAMILY_NONE; // the family of the pad last used
 
 // The family of the first player's pad (#5954): the first pad, but in a
 // two-player game the one the second player didn't take (PadDevices.cpp's
 // PlayerOnePad), or none when he took the only one and the first player has
 // the keyboard and the mouse alone. Outside a two-player game it's the first
 // pad's, as it always was
-int32 PlayerOnePadFamily() {
+int32 CPadGlyphs::PlayerOnePadFamily() {
   int32 pad = PlayerOnePad();
   return pad >= 0 ? PortPadFamily(pad) : PORT_PAD_FAMILY_NONE;
 }
 
 // the family the glyphs are drawn from: the pad last used, else the first
 // player's pad's, else the generic set
-int32 DrawFamily() {
-  if (lastFamily != PORT_PAD_FAMILY_NONE)
-    return lastFamily;
+int32 CPadGlyphs::DrawFamily() {
+  if (ms_nLastFamily != PORT_PAD_FAMILY_NONE)
+    return ms_nLastFamily;
   int32 family = PlayerOnePadFamily();
   return family != PORT_PAD_FAMILY_NONE ? family : PORT_PAD_FAMILY_GENERIC;
 }
 
-void MakeToken(int32 Glyph, char *pToken) {
+void CPadGlyphs::MakeToken(int32 Glyph, char *pToken) {
   pToken[0] = '~';
   pToken[1] = (char)(PAD_GLYPH_TOKEN_FIRST + Glyph);
   pToken[2] = '~';
@@ -84,7 +85,7 @@ void MakeToken(int32 Glyph, char *pToken) {
 
 // the glyph of a pad's joypad button (1 to 16), or -1 (the first pad's, but
 // for the second player's prompts, #5954)
-int32 GlyphOfJoyButton(int32 JoyButton, int32 Pad = 0) {
+int32 CPadGlyphs::GlyphOfJoyButton(int32 JoyButton, int32 Pad) {
   if (JoyButton == NO_JOYBUTTONS)
     return -1;
   // PortPadButton's first 16 are the glyphs' first 16, in the same order
@@ -95,7 +96,7 @@ int32 GlyphOfJoyButton(int32 JoyButton, int32 Pad = 0) {
 // The pad the second player's prompts are drawn for (#5954): his, once a
 // two-player game is on; before it (the pickup's text, which asks for his
 // start on the pad he'll use) the second pad, else the first
-int32 PlayerTwoPromptPad() {
+int32 CPadGlyphs::PlayerTwoPromptPad() {
   if (PlayerTwoPad() >= 0)
     return PlayerTwoPad();
   return PortPadFamily(1) != PORT_PAD_FAMILY_NONE ? 1 : 0;
@@ -104,7 +105,7 @@ int32 PlayerTwoPromptPad() {
 // The moves that are a pad's sticks rather than its buttons: PC's joypad
 // bindings have none for them (the sticks aren't bindable), so their key tokens
 // named the keyboard's keys whatever the pad
-int32 StickGlyphOfAction(e_ControllerAction Action) {
+int32 CPadGlyphs::StickGlyphOfAction(e_ControllerAction Action) {
   switch (Action) {
   case GO_FORWARD:
   case VEHICLE_STEER_UP: // a plane's or bike's nose down: the left stick
@@ -140,11 +141,10 @@ int32 StickGlyphOfAction(e_ControllerAction Action) {
 
 // a pad axis pushed past half its travel this frame (CapturePad's CJoyState,
 // -JOYSTICK_AXIS_RANGE to +)
-bool AxisPushed(int32 Now, int32 Before) {
+bool CPadGlyphs::AxisPushed(int32 Now, int32 Before) {
   const int32 half = JOYSTICK_AXIS_RANGE / 2;
   return (Now > half || Now < -half) && !(Before > half || Before < -half);
 }
-} // namespace
 
 void CPadGlyphs::Initialise() {
   // Not there: PC's text names, as before (CTxdStore::LoadTxd by name waits for
@@ -158,41 +158,41 @@ void CPadGlyphs::Initialise() {
     return;
   }
   if (RwStreamFindChunk(pStream, rwID_TEXDICTIONARY, nullptr, nullptr))
-    glyphsTxd = RwTexDictionaryGtaStreamRead(pStream);
+    ms_pGlyphsTxd = RwTexDictionaryGtaStreamRead(pStream);
   RwStreamClose(pStream, nullptr);
-  if (glyphsTxd == nullptr) {
+  if (ms_pGlyphsTxd == nullptr) {
     PortLogWarn("pad glyphs: models/padbtns.txd couldn't be read: the pads' "
                 "buttons are named as PC names them\n");
     return;
   }
   CTxdStore::PushCurrentTxd();
-  RwTexDictionarySetCurrent(glyphsTxd);
-  loaded = true;
+  RwTexDictionarySetCurrent(ms_pGlyphsTxd);
+  ms_bLoaded = true;
   for (int32 family = PORT_PAD_FAMILY_GENERIC; family < PORT_PAD_FAMILIES;
        family++) {
-    familySprites[family].SetTexture((char *)familyTextures[family]);
-    if (familySprites[family].mpTexture == nullptr) {
+    ms_aFamilySprites[family].SetTexture((char *)familyTextures[family]);
+    if (ms_aFamilySprites[family].mpTexture == nullptr) {
       PortLogInfo("pad glyphs: models/padbtns.txd has no texture %s\n",
                   familyTextures[family]);
-      loaded = false;
+      ms_bLoaded = false;
     }
   }
   // the diagrams: a padbtns.txd from before #5680 has none, and the Controller
   // page then has no picture
   for (int32 diagram = 0; diagram < NUM_DIAGRAMS; diagram++)
-    diagramSprites[diagram].SetTexture((char *)diagramTextures[diagram]);
+    ms_aDiagramSprites[diagram].SetTexture((char *)diagramTextures[diagram]);
   CTxdStore::PopCurrentTxd();
 }
 
 void CPadGlyphs::Shutdown() {
   for (int32 family = 0; family < PORT_PAD_FAMILIES; family++)
-    familySprites[family].Delete();
+    ms_aFamilySprites[family].Delete();
   for (int32 diagram = 0; diagram < NUM_DIAGRAMS; diagram++)
-    diagramSprites[diagram].Delete();
-  if (glyphsTxd != nullptr)
-    RwTexDictionaryDestroy(glyphsTxd);
-  glyphsTxd = nullptr;
-  loaded = false;
+    ms_aDiagramSprites[diagram].Delete();
+  if (ms_pGlyphsTxd != nullptr)
+    RwTexDictionaryDestroy(ms_pGlyphsTxd);
+  ms_pGlyphsTxd = nullptr;
+  ms_bLoaded = false;
 }
 
 void CPadGlyphs::UpdatePromptDevice() {
@@ -234,21 +234,21 @@ void CPadGlyphs::UpdatePromptDevice() {
     keyboardMouse = true;
 
   if (pad) {
-    padUsedLast = PlayerOnePad() >= 0;
+    ms_bPadUsedLast = PlayerOnePad() >= 0;
     int32 family = PlayerOnePadFamily();
     bool prompts = family != PORT_PAD_FAMILY_NONE;
-    if (prompts && (!padPrompts || family != lastFamily))
+    if (prompts && (!ms_bPadPrompts || family != ms_nLastFamily))
       PortLogInfo("pad glyphs: prompts for the pad (%s)\n",
                   familyTextures[family]);
     if (prompts)
-      lastFamily = family;
-    padPrompts = prompts;
-  } else if (keyboardMouse && padUsedLast && !padPrompts) {
-    padUsedLast = false;
-  } else if (keyboardMouse && padPrompts) {
-    padUsedLast = false;
+      ms_nLastFamily = family;
+    ms_bPadPrompts = prompts;
+  } else if (keyboardMouse && ms_bPadUsedLast && !ms_bPadPrompts) {
+    ms_bPadUsedLast = false;
+  } else if (keyboardMouse && ms_bPadPrompts) {
+    ms_bPadUsedLast = false;
     PortLogInfo("pad glyphs: prompts for the keyboard and mouse\n");
-    padPrompts = false;
+    ms_bPadPrompts = false;
   }
 }
 
@@ -258,7 +258,7 @@ bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
   // glyphs: Draw takes it so)
   if (CPlayerPads::ms_bPromptsForPlayerTwo) {
     int32 pad = PlayerTwoPromptPad();
-    if (!loaded || PortPadFamily(pad) == PORT_PAD_FAMILY_NONE)
+    if (!ms_bLoaded || PortPadFamily(pad) == PORT_PAD_FAMILY_NONE)
       return false;
     int32 glyph = GlyphOfJoyButton(
         CPlayerPads::PlayerTwoBindings[Action][JOY_STICK].m_uiActionInitiator,
@@ -272,7 +272,8 @@ bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
   }
   // the first player's pad (#5954: in a two-player game the one he kept, or
   // none, and then his prompts are the keys' and the mouse's)
-  if (!loaded || !padPrompts || PlayerOnePadFamily() == PORT_PAD_FAMILY_NONE)
+  if (!ms_bLoaded || !ms_bPadPrompts ||
+      PlayerOnePadFamily() == PORT_PAD_FAMILY_NONE)
     return false;
   int32 glyph =
       GlyphOfJoyButton(ControlsManager.ConfigurationForAction[Action][JOY_STICK]
@@ -287,7 +288,7 @@ bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
 }
 
 bool CPadGlyphs::GetJoyButtonToken(int32 JoyButton, char *pToken) {
-  if (!loaded)
+  if (!ms_bLoaded)
     return false;
   int32 glyph = GlyphOfJoyButton(JoyButton);
   if (glyph < 0)
@@ -296,10 +297,13 @@ bool CPadGlyphs::GetJoyButtonToken(int32 JoyButton, char *pToken) {
   return true;
 }
 
-bool CPadGlyphs::PadUsedLast() { return padUsedLast && PlayerOnePad() >= 0; }
+bool CPadGlyphs::PadUsedLast() {
+  return ms_bPadUsedLast && PlayerOnePad() >= 0;
+}
 
 bool CPadGlyphs::PadPromptsActive() {
-  return loaded && padPrompts && PlayerOnePadFamily() != PORT_PAD_FAMILY_NONE;
+  return ms_bLoaded && ms_bPadPrompts &&
+         PlayerOnePadFamily() != PORT_PAD_FAMILY_NONE;
 }
 
 void CPadGlyphs::GetGlyphToken(int32 Glyph, char *pToken) {
@@ -308,7 +312,7 @@ void CPadGlyphs::GetGlyphToken(int32 Glyph, char *pToken) {
 
 int32 CPadGlyphs::GlyphOfToken(uint8 Character) {
   // the second player's glyphs follow the first player's (#5954)
-  if (!loaded || Character < PAD_GLYPH_TOKEN_FIRST ||
+  if (!ms_bLoaded || Character < PAD_GLYPH_TOKEN_FIRST ||
       Character >= PAD_GLYPH_TOKEN_FIRST + 2 * NUM_PAD_GLYPHS)
     return -1;
   return Character - PAD_GLYPH_TOKEN_FIRST;
@@ -331,8 +335,8 @@ void CPadGlyphs::Draw(int32 Glyph, const CRect &Rect, uint8 Alpha) {
     int32 two = PortPadFamily(PlayerTwoPromptPad());
     family = two != PORT_PAD_FAMILY_NONE ? two : PORT_PAD_FAMILY_GENERIC;
   }
-  CSprite2d &sprite = familySprites[family];
-  if (!loaded || sprite.mpTexture == nullptr || Glyph < 0 ||
+  CSprite2d &sprite = ms_aFamilySprites[family];
+  if (!ms_bLoaded || sprite.mpTexture == nullptr || Glyph < 0 ||
       Glyph >= NUM_PAD_GLYPHS)
     return;
   // the text drawn so far first, so that it doesn't land over the glyph (it's
@@ -369,8 +373,8 @@ bool CPadGlyphs::DrawDiagram(const CRect &Rect, uint8 Alpha) {
     diagram = DIAGRAM_GENERIC;
     break;
   }
-  CSprite2d &sprite = diagramSprites[diagram];
-  if (!loaded || sprite.mpTexture == nullptr)
+  CSprite2d &sprite = ms_aDiagramSprites[diagram];
+  if (!ms_bLoaded || sprite.mpTexture == nullptr)
     return false;
   CSprite2d::RenderVertexBuffer();
   RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEARMIPLINEAR);
