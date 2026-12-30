@@ -128,7 +128,30 @@ int CdStreamGetLastPosn() { return lastPosnRead; }
 // `lea esi, [eax + ecx]`. The first two look like a site patched in the binary,
 // which cl can't reproduce. Wait for the channel's read to finish (the stream
 // thread posts its semaphore when sync is set) and return its error
+// Not PC's (#6066, CdStreamGetWaits): the main thread's waits in
+// CdStreamSync and CdStreamWait, and their time, counted as each one returns
+static uint64 cdStreamWaits, cdStreamWaitNanoseconds;
+
+struct CdStreamWaitCount {
+  LARGE_INTEGER start;
+  CdStreamWaitCount() { QueryPerformanceCounter(&start); }
+  ~CdStreamWaitCount() {
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    cdStreamWaits++;
+    cdStreamWaitNanoseconds += (uint64)(now.QuadPart - start.QuadPart) *
+                               1000000000ull / (uint64)frequency.QuadPart;
+  }
+};
+
+void CdStreamGetWaits(uint64 *pWaits, uint64 *pNanoseconds) {
+  *pWaits = cdStreamWaits;
+  *pNanoseconds = cdStreamWaitNanoseconds;
+}
+
 int CdStreamSync(int cid) {
+  CdStreamWaitCount count;
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];
 
   if (streamingInitialized) {
@@ -178,6 +201,7 @@ int CdStreamSync(int cid) {
 // ms; without one, the wait polls the channel, yielding the processor, until
 // the time is up
 int CdStreamWait(int cid, unsigned int microseconds) {
+  CdStreamWaitCount count;
   static HANDLE timer;
   static bool timerTried;
   volatile CdStreamReadInfo *pReadInfo = &gpReadInfo[cid];

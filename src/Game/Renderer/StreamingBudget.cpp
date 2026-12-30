@@ -1,110 +1,33 @@
-// The streaming memory budget's sizes (#6066): StreamingBudget.h
+// The streaming memory budget (#6066): StreamingBudget.h
 #include "StreamingBudget.h"
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-#if defined(_WIN32)
-#include <windows.h>
-#elif defined(__APPLE__)
-#include <mach/mach.h>
-#include <sys/sysctl.h>
-#include <sys/types.h>
-#else
-#include <fcntl.h>
-#include <sys/utsname.h>
-#include <unistd.h>
-#endif
+Int32 CStreamingBudget::ms_nMemoryChoice;
+bool8 CStreamingBudget::ms_bMemoryChoiceRead;
+Int32 CStreamingBudget::ms_nVehicleChoice;
+Int64 CStreamingBudget::ms_nTarget;
+bool8 CStreamingBudget::ms_bLettingGo;
+UInt32 CStreamingBudget::ms_nLetGo;
+UInt32 CStreamingBudget::ms_nThrash;
+UInt32 CStreamingBudget::ms_nOvers;
+UInt64 CStreamingBudget::ms_nLetGoTotal;
+UInt64 CStreamingBudget::ms_nThrashTotal;
+bool8 CStreamingBudget::ms_bTrace;
 
-#if defined(_WIN32)
-bool StreamingBudgetQueryMemory(CSystemMemory *pMemory) {
-  MEMORYSTATUSEX status;
-  memset(pMemory, 0, sizeof(*pMemory));
-  status.dwLength = sizeof(status);
-  if (!GlobalMemoryStatusEx(&status))
-    return false;
-  pMemory->totalPhysical = (int64_t)status.ullTotalPhys;
-  pMemory->availablePhysical = (int64_t)status.ullAvailPhys;
-  if (sizeof(void *) == 4) {
-    pMemory->totalAddress = (int64_t)status.ullTotalVirtual;
-    pMemory->availableAddress = (int64_t)status.ullAvailVirtual;
+void CStreamingBudget::NoteLetGo() {
+  ms_nLetGo++;
+  ms_nLetGoTotal++;
+}
+
+void CStreamingBudget::NoteAskedAgain(Int32 sinceLetGo) {
+  if (sinceLetGo >= 0 && sinceLetGo < STREAMING_BUDGET_THRASH_MS) {
+    ms_nThrash++;
+    ms_nThrashTotal++;
   }
-  return true;
-}
-#elif defined(__APPLE__)
-bool StreamingBudgetQueryMemory(CSystemMemory *pMemory) {
-  uint64_t total = 0;
-  size_t size = sizeof(total);
-  vm_statistics64_data_t statistics;
-  mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-  vm_size_t page = 0;
-
-  memset(pMemory, 0, sizeof(*pMemory));
-  if (sysctlbyname("hw.memsize", &total, &size, nullptr, 0) == 0)
-    pMemory->totalPhysical = (int64_t)total;
-  if (host_page_size(mach_host_self(), &page) == KERN_SUCCESS &&
-      host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                        (host_info64_t)&statistics, &count) == KERN_SUCCESS)
-    // what the system gives back without swapping: the free pages, and the
-    // inactive, speculative and purgeable ones it drops first
-    pMemory->availablePhysical =
-        (int64_t)(statistics.free_count + statistics.inactive_count +
-                  statistics.speculative_count + statistics.purgeable_count) *
-        (int64_t)page;
-  return pMemory->totalPhysical != 0 || pMemory->availablePhysical != 0;
-}
-#else
-// a line of /proc/meminfo, in bytes; 0 without it
-static int64_t MemInfoValue(const char *pText, const char *pName) {
-  const char *pLine = strstr(pText, pName);
-  if (pLine == nullptr)
-    return 0;
-  return strtoll(pLine + strlen(pName), nullptr, 10) * 1024;
 }
 
-// a /proc file's start, read with the system's own calls (the ports' fopen
-// looks the game's files up whatever their case)
-static bool ReadProcFile(const char *pPath, char *pText, size_t size) {
-  int file = open(pPath, O_RDONLY);
-  if (file < 0)
-    return false;
-  ssize_t length = read(file, pText, size - 1);
-  close(file);
-  if (length <= 0)
-    return false;
-  pText[length] = '\0';
-  return true;
-}
-
-bool StreamingBudgetQueryMemory(CSystemMemory *pMemory) {
-  char text[4096];
-  memset(pMemory, 0, sizeof(*pMemory));
-
-  if (ReadProcFile("/proc/meminfo", text, sizeof(text))) {
-    pMemory->totalPhysical = MemInfoValue(text, "MemTotal:");
-    pMemory->availablePhysical = MemInfoValue(text, "MemAvailable:");
-  }
-
-  if (sizeof(void *) == 4) {
-    // an i386 process has 4 GB under a 64-bit kernel, 3 GB under a 32-bit
-    // one; what it has mapped is statm's first figure, in pages
-    struct utsname name;
-    bool wideKernel =
-        uname(&name) == 0 && (strcmp(name.machine, "x86_64") == 0 ||
-                              strcmp(name.machine, "aarch64") == 0);
-    pMemory->totalAddress =
-        (wideKernel ? 4096ll : 3072ll) * STREAMING_BUDGET_MB;
-    if (ReadProcFile("/proc/self/statm", text, sizeof(text))) {
-      int64_t mapped =
-          (int64_t)strtoll(text, nullptr, 10) * sysconf(_SC_PAGESIZE);
-      pMemory->availableAddress =
-          pMemory->totalAddress > mapped ? pMemory->totalAddress - mapped : 1;
-    }
-  }
-  return pMemory->totalPhysical != 0 || pMemory->availablePhysical != 0;
-}
-#endif
+void CStreamingBudget::StartSecond() { ms_nLetGo = ms_nThrash = ms_nOvers = 0; }
 
 // a number of the text and nothing else after it (spaces aside); false for
 // anything else
@@ -125,7 +48,8 @@ static bool IsAuto(const char *pText) {
          (pText[3] == 'o' || pText[3] == 'O') && pText[4] == '\0';
 }
 
-int32_t StreamingBudgetParseChoice(const char *pText, bool wide, bool *pValid) {
+Int32 CStreamingBudget::ParseChoice(const char *pText, bool8 wide,
+                                    bool8 *pValid) {
   long value;
   long most =
       wide ? STREAMING_BUDGET_FIXED_MOST_64 : STREAMING_BUDGET_FIXED_MOST_32;
@@ -139,10 +63,10 @@ int32_t StreamingBudgetParseChoice(const char *pText, bool wide, bool *pValid) {
   }
   // a 64-bit build's choice in a 32-bit build's sa.ini (the same file, or a
   // copy) is the most this one takes, not a mistake
-  return (int32_t)(value > most ? most : value);
+  return (Int32)(value > most ? most : value);
 }
 
-int32_t StreamingBudgetParseVehicles(const char *pText, bool *pValid) {
+Int32 CStreamingBudget::ParseVehicles(const char *pText, bool8 *pValid) {
   long value;
   *pValid = true;
   if (IsAuto(pText))
@@ -151,11 +75,11 @@ int32_t StreamingBudgetParseVehicles(const char *pText, bool *pValid) {
     *pValid = false;
     return 0;
   }
-  return (int32_t)value;
+  return (Int32)value;
 }
 
-int64_t StreamingBudgetHeadroom(const CSystemMemory &memory) {
-  int64_t headroom = 2048 * STREAMING_BUDGET_MB;
+Int64 CStreamingBudget::GetHeadroom(const PsMemoryInfo &memory) {
+  Int64 headroom = 2048 * STREAMING_BUDGET_MB;
   if (memory.totalPhysical / 8 > headroom)
     headroom = memory.totalPhysical / 8;
   return headroom;
@@ -173,23 +97,23 @@ int64_t StreamingBudgetHeadroom(const CSystemMemory &memory) {
 #define STREAMING_BUDGET_ADDRESS_RESERVE (768 * STREAMING_BUDGET_MB)
 #define STREAMING_BUDGET_ADDRESS_SHORT (512 * STREAMING_BUDGET_MB)
 
-int64_t StreamingBudgetMost(const CSystemMemory &memory, int64_t used,
-                            int64_t data, bool wide) {
-  int64_t most =
+Int64 CStreamingBudget::GetMost(const PsMemoryInfo &memory, Int64 used,
+                                Int64 data, bool8 wide) {
+  Int64 most =
       wide ? STREAMING_BUDGET_AUTO_MOST_64 : STREAMING_BUDGET_AUTO_MOST_32;
   // every file loaded at once, and a little over for the stand-ins and the
   // sectors' rounding
   if (data > 0 && data + 64 * STREAMING_BUDGET_MB < most)
     most = data + 64 * STREAMING_BUDGET_MB;
   if (memory.availablePhysical > 0) {
-    int64_t room = memory.availablePhysical - StreamingBudgetHeadroom(memory);
-    int64_t fits = used + (room > 0 ? room : 0) / STREAMING_BUDGET_COST;
+    Int64 room = memory.availablePhysical - GetHeadroom(memory);
+    Int64 fits = used + (room > 0 ? room : 0) / STREAMING_BUDGET_COST;
     if (fits < most)
       most = fits;
   }
   if (!wide && memory.availableAddress > 0) {
-    int64_t room = memory.availableAddress - STREAMING_BUDGET_ADDRESS_RESERVE;
-    int64_t fits = used + (room > 0 ? room : 0) / STREAMING_BUDGET_COST;
+    Int64 room = memory.availableAddress - STREAMING_BUDGET_ADDRESS_RESERVE;
+    Int64 fits = used + (room > 0 ? room : 0) / STREAMING_BUDGET_COST;
     if (fits < most)
       most = fits;
   }
@@ -197,47 +121,46 @@ int64_t StreamingBudgetMost(const CSystemMemory &memory, int64_t used,
                                             : STREAMING_BUDGET_AUTO_LEAST;
 }
 
-int64_t StreamingBudgetStart(const CSystemMemory &memory, int64_t data,
-                             bool wide) {
-  int64_t start = data / 5 * 2;
-  int64_t most = StreamingBudgetMost(memory, 0, data, wide);
+Int64 CStreamingBudget::GetStart(const PsMemoryInfo &memory, Int64 data,
+                                 bool8 wide) {
+  Int64 start = data / 5 * 2;
+  Int64 most = GetMost(memory, 0, data, wide);
   if (start < STREAMING_BUDGET_AUTO_START)
     start = STREAMING_BUDGET_AUTO_START;
   return start < most ? start : most;
 }
 
-int64_t StreamingBudgetShortfall(const CSystemMemory &memory, bool wide) {
-  int64_t shortfall = 0;
+Int64 CStreamingBudget::GetShortfall(const PsMemoryInfo &memory, bool8 wide) {
+  Int64 shortfall = 0;
   if (memory.availablePhysical > 0) {
-    int64_t headroom = StreamingBudgetHeadroom(memory);
+    Int64 headroom = GetHeadroom(memory);
     if (memory.availablePhysical < headroom / 4 * 3)
       shortfall = headroom - memory.availablePhysical;
   }
   if (!wide && memory.availableAddress > 0 &&
       memory.availableAddress < STREAMING_BUDGET_ADDRESS_SHORT) {
-    int64_t address =
-        STREAMING_BUDGET_ADDRESS_RESERVE - memory.availableAddress;
+    Int64 address = STREAMING_BUDGET_ADDRESS_RESERVE - memory.availableAddress;
     if (address > shortfall)
       shortfall = address;
   }
   return shortfall;
 }
 
-int64_t StreamingBudgetStep(int64_t budget, const CSystemMemory &memory,
-                            int64_t used, int64_t data, bool wide,
-                            uint32_t thrash, uint32_t overs) {
-  int64_t shortfall = StreamingBudgetShortfall(memory, wide);
+Int64 CStreamingBudget::Step(Int64 budget, const PsMemoryInfo &memory,
+                             Int64 used, Int64 data, bool8 wide, UInt32 thrash,
+                             UInt32 overs) {
+  Int64 shortfall = GetShortfall(memory, wide);
   if (shortfall > 0) {
     // each byte let go gives back at least one (STREAMING_BUDGET_COST)
-    int64_t smaller = used - shortfall;
+    Int64 smaller = used - shortfall;
     if (smaller > budget)
       smaller = budget;
     return smaller > STREAMING_BUDGET_AUTO_LEAST ? smaller
                                                  : STREAMING_BUDGET_AUTO_LEAST;
   }
   if (thrash >= STREAMING_BUDGET_THRASH_STARVED || overs > 0) {
-    int64_t most = StreamingBudgetMost(memory, used, data, wide);
-    int64_t step = budget / 4;
+    Int64 most = GetMost(memory, used, data, wide);
+    Int64 step = budget / 4;
     if (step < 64 * STREAMING_BUDGET_MB)
       step = 64 * STREAMING_BUDGET_MB;
     if (budget < most)
@@ -246,11 +169,11 @@ int64_t StreamingBudgetStep(int64_t budget, const CSystemMemory &memory,
   return budget;
 }
 
-int32_t StreamingBudgetVehicleModels(int64_t budget) {
-  int64_t models = budget / (5 * STREAMING_BUDGET_MB);
+Int32 CStreamingBudget::GetVehicleModels(Int64 budget) {
+  Int64 models = budget / (5 * STREAMING_BUDGET_MB);
   if (models < 22)
     models = 22;
   if (models > 212)
     models = 212;
-  return (int32_t)models;
+  return (Int32)models;
 }

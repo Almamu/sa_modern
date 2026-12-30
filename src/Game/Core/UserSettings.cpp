@@ -1590,14 +1590,14 @@ const NamedKey NamedKeys[] = {
      0, 50, "3"}, // #5706
     {"SkyStreaming", "Game", "SkyStreaming", false, NamedKey::BOOL, 0, 1,
      "1"}, // #5704
-    // #5708, #6066: `auto` or megabytes, checked by StreamingBudget.cpp's
-    // StreamingBudgetParseChoice (StreamingBudget.h's ranges). It replaced
+    // #5708, #6066: `auto` or megabytes, checked by
+    // CStreamingBudget::ParseChoice (StreamingBudget.h's ranges). It replaced
     // StreamingMemoryMB (UserSettingsUpgrade)
     {"StreamingMemory", "Game", "StreamingMemory", false, NamedKey::TEXT, 0, 0,
      "auto"},
     // #5778, #6066: `auto` (from the budget) or 22 (PC's,
     // STREAMING_DEFAULT_VEHICLES_LOADED) to 212 (every vehicle model,
-    // NUM_VEHICLE_MODEL_INFOS), checked by StreamingBudgetParseVehicles
+    // NUM_VEHICLE_MODEL_INFOS), checked by CStreamingBudget::ParseVehicles
     {"StreamingVehicleModels", "Game", "StreamingVehicleModels", false,
      NamedKey::TEXT, 0, 0, "auto"},
     {"TrafficVariety", "Game", "TrafficVariety", false, NamedKey::BOOL, 0, 1,
