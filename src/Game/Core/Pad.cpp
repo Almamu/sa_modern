@@ -584,6 +584,15 @@ void CPad::StopShaking(Int16 PadNum) {}
 
 CPad *CPad::GetPad(int32 nPadNumber) { return &Pads[nPadNumber]; }
 
+// PC's script commands took the pad's number from the script with no test
+// against Pads' two entries, so a wrong number read and wrote the memory past
+// the array (or before it) as a CPad (#6161). Those commands do nothing now for
+// a number outside the array: a test fails, a value read is 0. Not a function
+// of PC's: real name unknown, named from its use in the script commands
+bool CPad::IsPadIndexValid(int32 padIndex) {
+  return padIndex >= 0 && padIndex < MAX_PADS;
+}
+
 int16 CPad::GetSteeringLeftRight() {
   if (DisablePlayerControls)
     return 0;

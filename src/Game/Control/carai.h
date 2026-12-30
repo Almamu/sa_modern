@@ -140,7 +140,6 @@ class CVehicle;
 #define CARAI_OUT_OF_CAR_TIMER_MS_NUM 5
 #define CARAI_OUT_OF_CAR_TIMER_MS_DEN 6
 #define CARAI_OUT_OF_CAR_TIMER_PC_TIME_STEP 1.6f
-UInt16 CarAIGetOutOfCarTimerAfterFrame(UInt16 timer);
 #define CARAI_GET_OUT_OF_CAR_TIME_F                                            \
   2500.0f // real name unknown: the same, APPROACHPLAYER_CLOSE's float
 #define CARAI_GET_OUT_OF_COPBIKE_TIME_F 20000.0f // real name unknown
@@ -274,4 +273,7 @@ public:
                                        const int iDrivingStyle,
                                        const bool bSetCruiseSpeed);
   static void TellOccupantsToLeaveCar(CVehicle *pVehicle);
+  // sa_modern's, not PC's (#4956, carai.cpp): GetOutOfCarTimer after this
+  // frame's step (CARAI_OUT_OF_CAR_TIMER_MS_NUM)
+  static uint16 GetOutOfCarTimerAfterFrame(uint16 timer);
 };

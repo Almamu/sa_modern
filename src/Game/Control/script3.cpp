@@ -102,8 +102,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_PLAYER_CHAR:
     CollectParameters(1);
-    // a player index outside CWorld::Players gives -1, no ped (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, gives
+    // -1, no ped (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ScriptParams[0] = -1;
       StoreParameters(1);
       return 0;
@@ -117,8 +118,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_POLICE_IGNORE_PLAYER:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     if (ScriptParams[1]) {
@@ -205,9 +207,21 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   case COMMAND_CREATE_PICKUP:
     CollectParameters(5);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table makes no pickup,
+    // and gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
     NewX = *(float *)&ScriptParams[2];
     NewY = *(float *)&ScriptParams[3];
@@ -263,6 +277,9 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_APPLY_BRAKES_TO_PLAYERS_CAR:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bApplyBrakes = true;
     else
@@ -372,6 +389,10 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_GANG_WEAPONS:
     CollectParameters(4);
+    // a gang index outside CGangs' gangs does nothing (#6161): PC wrote the
+    // weapons into the memory past CGangs::Gang (or before it)
+    if (!CGangs::IsGangIndexValid(ScriptParams[0]))
+      return 0;
     CGangs::SetGangWeapons(ScriptParams[0], ScriptParams[1], ScriptParams[2],
                            ScriptParams[3]);
     return 0;
@@ -447,10 +468,16 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   case COMMAND_REQUEST_MODEL:
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table does nothing
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
     CStreaming::RequestModel(ModelIndex,
                              STRFLAG_MISSION_REQUIRED | STRFLAG_FORCE_LOAD);
     CTheScripts::ScriptResourceManager.AddToResourceManager(
@@ -459,9 +486,19 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   case COMMAND_HAS_MODEL_LOADED:
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table fails the test
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
     }
     LatestCmpFlagResult = FALSE;
     if (CStreaming::HasModelLoaded(ModelIndex))
@@ -471,10 +508,16 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   case COMMAND_MARK_MODEL_AS_NO_LONGER_NEEDED:
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table does nothing
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex))
+      return 0;
     if (CTheScripts::ScriptResourceManager.RemoveFromResourceManager(
             ModelIndex, SCRIPT_RESOURCE_MODEL, this))
       CStreaming::SetMissionDoesntRequireModel(ModelIndex);
@@ -584,10 +627,22 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
 
     ModelIndex = ScriptParams[0];
 
+    // a model id outside UsedObjectArray or the model table makes no object,
+    // and gives -1 (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
     }
     CBaseModelInfo *pModel = CModelInfo::GetModelInfo(ModelIndex);
     pModel->SetAlpha(255);

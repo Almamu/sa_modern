@@ -460,9 +460,9 @@ public:
   // (its Render) or a ped (CPopulation::ManagePed) gets each time it's seen
   static bool GetKeepTrafficSetting();
   static void SetKeepTrafficSetting(bool bOn);
-  static void KeepSeenEntity(UInt32 &KeepUntil, UInt32 PcKeepTime,
+  static void KeepSeenEntity(uint32 &KeepUntil, uint32 PcKeepTime,
                              bool bOnScreen = true);
-  static bool IsKeepLeftBehind(UInt32 KeepUntil, UInt32 PcKeepTime,
+  static bool IsKeepLeftBehind(uint32 KeepUntil, uint32 PcKeepTime,
                                const CVector &Pos);
   static Int32 NumLawEnforcerCars;
   static int32 NumAmbulancesOnDuty;
@@ -734,4 +734,11 @@ public:
                                                 float *pBrakePedal,
                                                 bool *pHandBrake);
   static void DragCarToPoint(CVehicle *pVehicle, CVector *pCoors);
+
+private:
+  // sa_modern's, not PC's (carctrl.cpp): sa.ini's CarSpawnDistance and
+  // KeepTrafficWhenTurning, -1 until read
+  static float ms_fChosenCarSpawnDist;
+  static float ClampCarSpawnDist(float Scale);
+  static int8 ms_nChosenKeepTraffic;
 };

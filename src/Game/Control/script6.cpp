@@ -162,8 +162,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_CAN_PLAYER_START_MISSION:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -173,8 +174,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_MAKE_PLAYER_SAFE_FOR_CUTSCENE:
     CollectParameters(1);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPlayer = &CWorld::Players[ScriptParams[0]];
     CPad::GetPad(ScriptParams[0])->DisableControlsCutscenes();
@@ -216,6 +218,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_DRUNK_INPUT_DELAY:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     CPad::GetPad(ScriptParams[0])->SetDrunkInputDelay(ScriptParams[1]);
     return 0;
   case COMMAND_SET_CHAR_MONEY:
@@ -275,7 +280,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
   case COMMAND_LOAD_AND_LAUNCH_MISSION_INTERNAL: {
     // LoadMissionScript's work, reading from the mission pack's SCR.SCM first
     // when one is running. The mission goes after the PC's SIZE_MAIN_SCRIPT
-    // (200000) bytes of main script, where Android's is 270000
+    // (200000) bytes of main script, where Android's is 270000. #6065: after
+    // the main script's part and into the mission's, as main.scm's header
+    // sized them (CTheScripts::FitScriptSpace; PC's with 1.0's main.scm)
     CRunningScript *pNewOne;
     Int32 SeekPosition;
 
@@ -315,20 +322,20 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
 
         if (id > 0) {
           CFileMgr::Seek(id, SeekPosition, 0);
-          SizeRead = CFileMgr::Read(
-              id, (char *)&CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT],
-              SIZE_MISSION_SCRIPT);
+          SizeRead =
+              CFileMgr::Read(id, (char *)CTheScripts::GetMissionScriptSpace(),
+                             CTheScripts::GetMissionScriptSpaceSize());
           CFileMgr::CloseFile(id);
 
           if (SizeRead >= 1) {
             CTheScripts::WipeLocalVariableMemoryForMissionScript();
             pNewOne = CTheScripts::StartNewScript(
-                &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT]);
+                CTheScripts::GetMissionScriptSpace());
 
             pNewOne->IsThisAMissionScript = TRUE;
             pNewOne->ThisMustBeTheOnlyMissionRunning = TRUE;
             pNewOne->BaseAddressOfThisScript =
-                &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT];
+                CTheScripts::GetMissionScriptSpace();
 
             CTheScripts::bAlreadyRunningAMissionScript = TRUE;
 
@@ -343,18 +350,17 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     if (!CGame::bMissionPackGame) {
       s_native id = CFileMgr::OpenFile("data\\script\\main.scm", "rb");
       CFileMgr::Seek(id, SeekPosition, 0);
-      CFileMgr::Read(id, (char *)&CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT],
-                     SIZE_MISSION_SCRIPT);
+      CFileMgr::Read(id, (char *)CTheScripts::GetMissionScriptSpace(),
+                     CTheScripts::GetMissionScriptSpaceSize());
       CFileMgr::CloseFile(id);
 
       CTheScripts::WipeLocalVariableMemoryForMissionScript();
-      pNewOne = CTheScripts::StartNewScript(
-          &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT]);
+      pNewOne =
+          CTheScripts::StartNewScript(CTheScripts::GetMissionScriptSpace());
 
       pNewOne->IsThisAMissionScript = TRUE;
       pNewOne->ThisMustBeTheOnlyMissionRunning = TRUE;
-      pNewOne->BaseAddressOfThisScript =
-          &CTheScripts::ScriptSpace[SIZE_MAIN_SCRIPT];
+      pNewOne->BaseAddressOfThisScript = CTheScripts::GetMissionScriptSpace();
 
       CTheScripts::bAlreadyRunningAMissionScript = TRUE;
 
@@ -494,7 +500,9 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     LatestCmpFlagResult = FALSE;
-    if (ScriptParams[1] < pVehicle->m_nMaxPassengers) {
+    // PC tested only the upper bound, so a negative seat read before
+    // pPassengers; it fails the test now (#6173)
+    if (pVehicle->IsPassengerSeatValid(ScriptParams[1])) {
       if (pVehicle->pPassengers[ScriptParams[1]] == nullptr)
         LatestCmpFlagResult = TRUE;
     }
@@ -662,8 +670,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_CHAR:
     CollectParameters(2);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -686,8 +695,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_TARGETTING_OBJECT:
     CollectParameters(2);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -843,6 +853,9 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
   }
   case COMMAND_GIVE_REMOTE_CONTROLLED_MODEL_TO_PLAYER:
     CollectParameters(6);
+    // a model outside the model table does nothing (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[5]))
+      return 0;
     NewX = *(float *)&ScriptParams[1];
     NewY = *(float *)&ScriptParams[2];
     NewZ = *(float *)&ScriptParams[3];
@@ -933,6 +946,11 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_MODEL_AVAILABLE:
     CollectParameters(1);
+    // a model outside the model table fails the test (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     pBaseInfo = CModelInfo::GetModelInfo(ScriptParams[0]);
     if (pBaseInfo)
       LatestCmpFlagResult = TRUE;
@@ -1021,6 +1039,15 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_POSITION_OF_ANALOGUE_STICKS:
     CollectParameters(1);
+    // a pad number outside CPad's pads gives 0 for each stick (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      ScriptParams[1] = 0;
+      ScriptParams[2] = 0;
+      ScriptParams[3] = 0;
+      StoreParameters(4);
+      return 0;
+    }
     pPad = CPad::GetPad(ScriptParams[0]);
     ScriptParams[0] = pPad->NewState.LeftStickX;
     ScriptParams[1] = pPad->NewState.LeftStickY;
@@ -1047,7 +1074,14 @@ Int8 CRunningScript::ProcessCommands1100To1199(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     LatestCmpFlagResult = FALSE;
-    // the script names a car's wheel (0-3) or 4 for any of them
+    // the script names a car's wheel (0-3) or 4 for any of them. PC took any
+    // other value as a wheel too, reading past CBike::m_nWheelStatus or
+    // CDamageManager's wheels; it fails the test now (#6173)
+    if (ScriptParams[1] != SCRIPT_ANY_WHEEL &&
+        !CDamageManager::IsWheelIndexValid(ScriptParams[1])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
       if (ScriptParams[1] == SCRIPT_ANY_WHEEL) {
         for (loop = 0; loop < 2; loop++) {

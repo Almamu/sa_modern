@@ -898,7 +898,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     TempVec = CVector(NewX, NewY, NewZ);
     LatestCmpFlagResult = FALSE;
-    if (CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0],
+    // a model outside the model table makes no car and fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CCarCtrl::ScriptGenerateOneEmergencyServicesCar(ScriptParams[0],
                                                         TempVec)) {
       LatestCmpFlagResult = TRUE;
     }
@@ -1164,10 +1166,10 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     ReadTextLabelFromScript(ClothesTextureName, SCRIPT_TEXT_LABEL16_LENGTH);
     ReadTextLabelFromScript(ClothesModelName, SCRIPT_TEXT_LABEL16_LENGTH);
     CollectParameters(1);
-    // a player index outside CWorld::Players gives nothing and buys nothing
-    // (#6158); the labels and the body part are still read, so the script
-    // goes on at the right place
-    if (!CWorld::IsPlayerIndexValid(playerIndex))
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, gives nothing and buys nothing (#6158, #6161); the labels and
+    // the body part are still read, so the script goes on at the right place
+    if (!CWorld::HasPlayerClothes(playerIndex))
       return 0;
     pPlayer = &CWorld::Players[playerIndex];
     pPlayer->PlayerPedData.m_pClothes->SetTextureAndModel(
@@ -1217,6 +1219,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_FIRE_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerFireWeapon = FALSE;
     } else {
@@ -1335,6 +1340,9 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
     pClosestObj = nullptr;
     ClosestDist = Radius * 2.0f;
     ModelIndex = ScriptParams[4];
+    // a model id outside UsedObjectArray does nothing (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex))
+      return 0;
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
@@ -1571,9 +1579,19 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_MODEL_IN_CDIMAGE:
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table fails the test
+    // (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
     }
     LatestCmpFlagResult = FALSE;
     if (CStreaming::IsObjectInCdImage(ModelIndex)) {
@@ -1631,9 +1649,23 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_GET_MODEL_DIMENSIONS: {
     CollectParameters(1);
     ModelIndex = ScriptParams[0];
+    // a model id outside UsedObjectArray or the model table gives 0 for the
+    // six (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      for (int32 loop = 0; loop < 6; loop++)
+        ScriptParams[loop] = 0;
+      StoreParameters(6);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
+    }
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      for (int32 loop = 0; loop < 6; loop++)
+        ScriptParams[loop] = 0;
+      StoreParameters(6);
+      return 0;
     }
     CColModel &ColMod = CModelInfo::GetColModel(ModelIndex);
     TempVec = ColMod.GetBoundBox().m_vecMin;
@@ -1773,6 +1805,11 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     TempCoors = CVector(NewX, NewY, NewZ);
     fRadius = *(float *)&ScriptParams[3];
     ModelIndex = ScriptParams[4];
+    // a model id outside UsedObjectArray fails the test (#6173)
+    if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     if (ModelIndex < 0) {
       ModelIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ModelIndex].Index;
@@ -1796,8 +1833,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_IS_PLAYER_PERFORMING_WHEELIE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -1814,8 +1852,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_PERFORMING_STOPPIE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -2312,7 +2351,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_BOAT:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsBoatModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsBoatModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -2320,7 +2361,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_PLANE:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsPlaneModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsPlaneModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -2328,7 +2371,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_HELI:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsHeliModel(ScriptParams[0])) {
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsHeliModel(ScriptParams[0])) {
       LatestCmpFlagResult = TRUE;
     }
     UpdateCompareFlag(LatestCmpFlagResult);
@@ -2403,6 +2448,9 @@ Int8 CRunningScript::ProcessCommands2000To2099(Int32 CurrCommand) {
   }
   case COMMAND_SET_PLAYER_DUCK_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1]) {
       CPad::GetPad(ScriptParams[0])->bDisablePlayerDuck = FALSE;
     } else {

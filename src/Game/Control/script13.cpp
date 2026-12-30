@@ -105,8 +105,9 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_CLIMBING:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -189,9 +190,10 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_NEVER:
     CollectParameters(2);
-    // a player index past CWorld::Players does nothing (#6158); a negative one
-    // is the player in focus, as FindPlayerPed has it
-    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index past CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161); a negative one is the player in focus, as
+    // FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     FindPlayerPed(ScriptParams[0])->ForceGroupToNeverFollow(ScriptParams[1]);
     return 0;
@@ -261,6 +263,11 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
     ModelIndex = ScriptParams[1];
 
     if (ModelIndex < 0) {
+      // a model id outside UsedObjectArray fails the test (#6161)
+      if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+        UpdateCompareFlag(false);
+        return 0;
+      }
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
@@ -485,8 +492,12 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_MODEL:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
+      return 0;
+    // a model outside the model table does nothing (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[1]))
       return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
     {
@@ -543,6 +554,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     pObject = CPools::GetObjectPool().GetAt(ScriptParams[0]);
     {
       int32 ModelIndex = ScriptParams[1];
+      // a model id outside UsedObjectArray fails the test (#6173)
+      if (ModelIndex < 0 && !CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+        UpdateCompareFlag(false);
+        return 0;
+      }
       if (ModelIndex < 0) {
         int32 ArrayIndex = -ModelIndex;
 
@@ -609,8 +625,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_FORCE_INTERIOR_LIGHTING_FOR_PLAYER:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
@@ -709,6 +726,12 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_CAR_MODEL_VALUE:
     CollectParameters(1);
+    // a model outside the model table gives 0 (#6173)
+    if (!CModelInfo::IsModelIndexValid(ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     {
       CVehicleModelInfo *pModelInfo =
           AsVehicleModelInfo(CModelInfo::GetModelInfo(ScriptParams[0]));
@@ -800,6 +823,11 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_CONTROL_ON:
     CollectParameters(1);
+    // a pad number outside CPad's pads fails the test (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0])) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
     {
       CPad *pPad = CPad::GetPad(ScriptParams[0]);
 
@@ -827,8 +855,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_PLAYER_TAKE_OFF_GOGGLES:
     CollectParameters(2);
-    // a player index outside CWorld::Players does nothing (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index outside CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
     pPed = CWorld::Players[ScriptParams[0]].pPed;
 
@@ -995,7 +1024,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
   case COMMAND_IS_THIS_MODEL_A_CAR:
     CollectParameters(1);
     LatestCmpFlagResult = FALSE;
-    if (CModelInfo::IsCarModel(ScriptParams[0]))
+    // a model outside the model table fails the test (#6173)
+    if (CModelInfo::IsModelIndexValid(ScriptParams[0]) &&
+        CModelInfo::IsCarModel(ScriptParams[0]))
       LatestCmpFlagResult = TRUE;
     UpdateCompareFlag(LatestCmpFlagResult);
     return 0;
@@ -1091,8 +1122,9 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_USING_JETPACK:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161)
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       UpdateCompareFlag(false);
       return 0;
     }
@@ -1264,9 +1296,10 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_GROUP_TO_FOLLOW_ALWAYS:
     CollectParameters(2);
-    // a player index past CWorld::Players does nothing (#6158); a negative one
-    // is the player in focus, as FindPlayerPed has it
-    if (ScriptParams[0] >= 0 && !CWorld::IsPlayerIndexValid(ScriptParams[0]))
+    // a player index past CWorld::Players, or a player with no ped, does
+    // nothing (#6158, #6161); a negative one is the player in focus, as
+    // FindPlayerPed has it
+    if (ScriptParams[0] >= 0 && !CWorld::HasPlayerPed(ScriptParams[0]))
       return 0;
 
     FindPlayerPed(ScriptParams[0])->ForceGroupToAlwaysFollow(ScriptParams[1]);

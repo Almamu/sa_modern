@@ -360,9 +360,9 @@ const CUserSettings::KeyInfo CUserSettings::ms_aKeys[] = {
      "Display > Graphics' Shadow Quality: 0 disabled, 1 very low (blobs: PC's "
      "FX low), 2 low (vehicles' stencil shadows: FX medium), 3 medium-low "
      "(the player's real-time shadow: FX high), 4 medium (every ped's: FX very "
-     "high, the default), 5 high (the shadow map), 6 very high (the map with a "
-     "finer near part and softer edges); high and very high are medium on "
-     "Direct3D"},
+     "high, the default), 5 high (the shadow map, cascaded, softer far "
+     "out), 6 very high (sharp out to the fog, with a fine near part); high "
+     "and very high are medium on Direct3D"},
     {"Display", "ParticleQuality",
      "Display > Graphics' Particle Quality: 0 very low (PC's FX low), 1 low "
      "(FX "
@@ -1080,6 +1080,9 @@ int CUserSettings::ReadGraphicsQuality(const CIniDocument &document,
       quality->shadow = (int)old; // Disabled, or the blobs (Very Low)
     else if (old == 3 || old == 4)
       quality->shadow = (int)old + 2; // the map: High, Very High
+    else if (old == 5 || old == 6)
+      quality->shadow = (int)old; // smap7: already this scale's High, Very
+                                  // High (they were dropped, so Medium)
   }
   return result;
 }

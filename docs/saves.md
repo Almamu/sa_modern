@@ -163,6 +163,33 @@ The original exe running the new main.scm doesn't shift, so it can't load older 
 `data/script/README.txt` says so. sa_scm_sources' `tools/check-saves.py` keeps any script change to that one kind of
 growth: missions appended and code appended at the main section's end, nothing else moved.
 
+## The script space and the running scripts (#6065)
+
+The script space (`CTheScripts::ScriptSpace`) is the main script's part and then the mission's. PC's are 200000 and
+69000 bytes. The space now takes what main.scm's header asks for, its main section's size and its largest mission's,
+when that's more (`CTheScripts::ReadMainScript`, `FitScriptSpace`), and never less. With 1.0's main.scm, or any
+whose main section fits PC's 200000 bytes, the main script's part is PC's. So every offset the SCRIPTS block holds
+below 200000 is the main script's, as in PC, and the mission area starts where PC's does. Only a main section past
+PC's size moves the mission area, and PC and the builds before #6065 can't run such a main.scm at all: its saves load
+with the same main.scm. The load's bounds (an offset past the script space fails the load, #4427) are the space's
+size.
+
+1024 scripts can run at once, PC's 96 first. A save names each running main-section script by its slot in
+`CTheScripts::ScriptsArray` (`ScriptIndex`), and PC's exe and the builds before #6065 fail a load whose slot is
+past 95. So:
+
+- `CTheScripts::Init` puts the slots past PC's 96 at the end of the idle list, and PC's before them in PC's order.
+  The scripts take PC's slots as PC gave them, and the others only once PC's 96 are all running. A stock game never
+  runs that many, since PC's would wait for a free one (#4427), so its slots, and its SCRIPTS block, are main's.
+- `CTheScripts::Save` names a saved script in a slot past PC's by the first of PC's no other saved script has
+  (`GetSavedScriptIndices`). A load starts each script in the slot its save names and nothing else holds a slot, so
+  the slot is only where the script runs after the load.
+- Only more saved scripts at once than PC's 96 (streamed scripts and brains aren't saved, and a stock game can't
+  start that many) keep their own slots past PC's. That's said in the log, and such a save loads only in builds since
+  #6065.
+
+The brains (70) are saved whole and stay PC's size.
+
 ## The pools' sizes (#6062)
 
 The ped, vehicle and object pools are bigger than PC's (140, 110 and 350): 255, 255 and 1000 by default, sa.ini's
@@ -219,10 +246,9 @@ here.
 
 - **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
   620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them; the garages', stunt jumps' and
-  zones' from 15 (below). Builds since #5949 with the PS2
-  asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still gives them their
-  entries. A second record would have needed a second trailer at the padding's end, where those builds look for
-  `PS2X`.
+  zones' from 15 (below). Builds since #5949 with the PS2 asset set decode the whole record but ask only for their
+  own kinds, so a PS2 save made now still gives them their entries. A second record would have needed a second
+  trailer at the padding's end, where those builds look for `PS2X`.
 - **Read and written in any build.** With nothing to keep (a stock game, nothing past PC's sizes) nothing is written,
   so the save is main's to the byte.
 - **Room.** The record takes what the padding has after the last block: 20,209 bytes in the reference saves (new
@@ -262,7 +288,9 @@ game has 379, 378 and 7). The ZONES block holds PC's sizes. The data's zones pas
 as the data has them through PC's `Init` (which a load starts with) and adds them after the save's. The infos past
 them hold what a game changes (the gangs' strengths, the radar's colours), so they're saved in the record by the
 name of a zone they're for (`ZONE_INFO_EXTRA`: the zone's `InfoLabel` and the `CZoneInfo`), and go to that zone's
-info at a load, whatever its index then. A zone of PC's 380 whose info is past PC's 380 has info 0 in PC's form, and
+info at a load, whatever its index then. When the record is short of room they come after the garages and the jumps,
+which a load can't make again (the jumps are only in the save once the game has started), where an info left out
+falls back on the data's. A zone of PC's 380 whose info is past PC's 380 has info 0 in PC's form, and
 its own in the record (`ZONE_INFO_INDEX`). A gang war over a zone or zone info past PC's 380 is none in PC's form (no
 war, no zone: PC's exe would read past its zones, and a war with no zone reads through a null one), and kept in the
 record (`ZONE_GANGWAR`: the war's two states, the zone info and the zone).

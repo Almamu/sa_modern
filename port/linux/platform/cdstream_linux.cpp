@@ -30,7 +30,7 @@
 #define CDSTREAM_IMAGE_SHIFT 24
 #define CDSTREAM_SECTOR_MASK 0xffffff
 
-char gCdImageNames[MAX_CDIMAGES][64];
+char gCdImageNames[MAX_CDIMAGES][CDSTREAM_IMAGE_NAME_LENGTH];
 
 namespace {
 
@@ -169,9 +169,10 @@ void *ReaderMain(void *) {
 
 // slot 0 was PC's, an SFX pak by then; and an int32 (CdStream.h, #5998)
 Int64 GetGTA3ImgSize(int32 image) {
-  int32 i = image >> CDSTREAM_IMAGE_SHIFT;
+  // #6065: unsigned, as a handle from 128 up is negative as an int
+  uint32 i = CdStreamGetImageIndex((uint32)image);
   struct stat info;
-  if (image < 0 || i >= MAX_CDIMAGES || imageFiles[i] < 0 ||
+  if (image == -1 || i >= MAX_CDIMAGES || imageFiles[i] < 0 ||
       fstat(imageFiles[i], &info) != 0)
     return 0;
   return (Int64)info.st_size;
@@ -243,6 +244,10 @@ int CdStreamOpen(const char *pFilename, bool) {
   // (CMakeLists.txt) lets the i386 build open an image of 2 GB or more, which
   // failed with EOVERFLOW
   if (i == MAX_CDIMAGES)
+    return -1;
+  // #6065: a name too long for gCdImageNames is a failure, as on Windows
+  // (eecdstream_osw.cpp), rather than an image whose name is cut short
+  if (strlen(pFilename) >= sizeof(gCdImageNames[i]))
     return -1;
   // #5949: an image of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
