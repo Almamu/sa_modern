@@ -60,8 +60,8 @@ namespace {
 //   where the fog ends, all drawn every frame, and the near cascade, a 32 m
 //   box ahead of the camera (0.78 cm a texel). About 770 MB.
 // - High (the user: cheaper, softer far out, as GTA IV and V): no near
-//   cascade, the box 4096x4096 and the far cascades 2048x2048, the first
-//   three slices out to CRISP_REACH and the last one from there to the fog,
+//   cascade, the box 4096x4096 and the far cascades 2048x2048, the slices
+//   ending at HIGH_SLICE_FAR and the last one from there to the fog,
 //   the far ones read with a wider kernel (blurred rather than stepped) and
 //   drawn in turns (cascade 1 and 2 every second frame, 3 every fourth).
 //   About 260 MB.
@@ -108,14 +108,16 @@ const float NEAR_DEPTH_BIAS = 0.03f; // the near cascade's depth bias
 const float FAR_DEPTH_BIAS = 0.08f;  // and the box's
 // the far cascades (1-3)
 const int32 NUM_FAR_CASCADES = 3;
-const float CRISP_REACH = 352.0f; // High's: where its last, softest cascade
-                                  // starts (a 64 m step)
-const float CSM_LAMBDA = 0.75f;   // the splits' log/linear mix
-const float CSM_NEAR_Z = 1.0f;    // the view's near end for the splits, metres
-const float FAR_DEPTH = 2000.0f;  // a far cascade's depth each side of its
-                                  // centre along the light (a 1.8 km sphere's
-                                  // edge under a low sun is further than
-                                  // MAP_DEPTH)
+// High's slices' ends, metres (each at most its share of the fog's reach):
+// the box as far as the old High's single map (3 cm a texel to 64 m), then
+// two softer cascades to about 350 m, then the softest to the fog
+const float HIGH_SLICE_FAR[NUM_FAR_CASCADES] = {64.0f, 160.0f, 352.0f};
+const float CSM_LAMBDA = 0.75f;  // the splits' log/linear mix
+const float CSM_NEAR_Z = 1.0f;   // the view's near end for the splits, metres
+const float FAR_DEPTH = 2000.0f; // a far cascade's depth each side of its
+                                 // centre along the light (a 1.8 km sphere's
+                                 // edge under a low sun is further than
+                                 // MAP_DEPTH)
 // a far cascade's depth bias, in its texels, and slope bias, in its texels per
 // texel of a tap's distance from the point: a LOD's ground and the detailed
 // ground near it are a little apart
@@ -371,9 +373,9 @@ float FogReach() {
   return -CMaths::Floor(-farClip / REACH_STEP) * REACH_STEP;
 }
 
-// the four slices of the view (0 the box's) and their bounding spheres: the
-// splits a log/linear mix (CSM_LAMBDA) out to FogReach (High's first three out
-// to CRISP_REACH and its last from there, when the fog is further), each
+// the four slices of the view (0 the box's) and their bounding spheres: Very
+// High's splits a log/linear mix (CSM_LAMBDA) out to FogReach, High's at
+// HIGH_SLICE_FAR and then the fog's reach, each
 // sphere's centre on the view's axis and its radius rounded up (to a 32nd of
 // itself in whole metres) so it doesn't creep. The view's window gives its
 // width and height
@@ -381,23 +383,21 @@ float aSliceFar[NUM_FAR_CASCADES + 1];
 CVector aSliceCentre[NUM_FAR_CASCADES + 1];
 float aSliceRadius[NUM_FAR_CASCADES + 1];
 void FitSlices() {
-  const float fogReach = FogReach();
-  const bool split = !bVeryHigh && fogReach > 1.5f * CRISP_REACH;
-  const int32 numSplit = split ? NUM_FAR_CASCADES : NUM_FAR_CASCADES + 1;
-  const float reach = split ? CRISP_REACH : fogReach;
+  const float reach = FogReach();
   const RwV2d *window = RwCameraGetViewWindow(Scene.camera);
   const float k2 = window->x * window->x + window->y * window->y;
   CVector front = TheCamera.Cams[TheCamera.ActiveCam].Front;
   front.Normalise();
   float from = 0.0f;
   for (int32 i = 0; i <= NUM_FAR_CASCADES; i++) {
-    float to = fogReach; // High's last
-    if (i < numSplit) {
-      const float f = (i + 1) / (float)numSplit;
+    const float f = (i + 1) / (float)(NUM_FAR_CASCADES + 1);
+    float to = reach;
+    if (bVeryHigh) {
       const float logSplit = CSM_NEAR_Z * CMaths::Pow(reach / CSM_NEAR_Z, f);
       const float linSplit = CSM_NEAR_Z + (reach - CSM_NEAR_Z) * f;
       to = CSM_LAMBDA * logSplit + (1.0f - CSM_LAMBDA) * linSplit;
-    }
+    } else if (i < NUM_FAR_CASCADES)
+      to = CMaths::Min(HIGH_SLICE_FAR[i], reach * f);
     float c = CMaths::Min(to, 0.5f * (from + to) * (1.0f + k2));
     float radius = CMaths::Sqrt((to - c) * (to - c) + to * to * k2);
     radius = CMaths::Max(
