@@ -159,6 +159,12 @@ public:
     return (m_flags & MI_UPGRADE_ID_MASK) >> MI_UPGRADE_ID_SHIFT;
   }
   void SetupVehicleUpgradeFlags(const char *pName);
+
+private:
+  // sa_modern's, not PC's (AtomicModelInfo.cpp): SetAtomic's translucent
+  // meshes drawn last
+  static bool IsMaterialTranslucent(const RpMaterial *pMaterial);
+  static void DrawTranslucentMeshesLast(RpGeometry *pGeom);
 };
 
 class CDamageAtomicModelInfo : public CAtomicModelInfo {

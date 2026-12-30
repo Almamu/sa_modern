@@ -440,7 +440,7 @@ void CMenuManager::SaveSettings() {
     CUserSettings::Remove("Port", "ImportedVideoMode");
   }
 
-  WriteBindingsToUserSettings();
+  CControllerConfigManager::WriteBindingsToUserSettings();
   CPlayerPads::Save(); // the second player's, and Stick Sensitivity (#5954)
   CUserSettings::FillDefaults();
   CUserSettings::Save();

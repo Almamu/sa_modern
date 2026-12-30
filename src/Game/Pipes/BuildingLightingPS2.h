@@ -77,4 +77,9 @@ public:
   // step of the colours' 255, with no turns. Off, PC's rules, but colours made
   // with the PS2's alpha are made again at once
   static RwInt32 DNUpdate(RwReal current, RwReal currentAlpha, RwReal balance);
+
+private:
+  // BuildingLightingPS2.cpp's helpers
+  static RwReal AmbientChannel(float ambient);
+  static const RwMatrix *ObjectMatrix(RpAtomic *pAtomic);
 };

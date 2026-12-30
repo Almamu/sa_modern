@@ -299,7 +299,7 @@ void C3dMarkers::DirectionArrowSet(CVector pos, float fSize, Int32 r, Int32 g,
 // eax up to 12): CMatrix::Scale steps its row index by 4, which also gives the
 // original's frame (matrix below aMat) GTA_FIXES only (DirectionArrowsDraw's
 // fix from SilentPatch): an atomic's geometry modulated by its material colour
-static RpAtomic *DirectionArrowModulateCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *C3dMarkers::DirectionArrowModulateCB(RpAtomic *pAtomic, void *pData) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
   RpGeometrySetFlags(pGeometry, RpGeometryGetFlags(pGeometry) |
@@ -657,7 +657,7 @@ void CSpecialFX::Render2DFXs() {
     // fps frames, SNAPSHOT_FRAME_MS (40) each, on the real clock (RsTimer) from
     // the freeze's first frame, rounded to the nearest so that a 25 fps frame's
     // jitter doesn't skip one. At 25 fps nothing changes
-    static UInt32 SnapShotStartTime;
+    static uint32 SnapShotStartTime;
     if (SnapShotFrames == 0)
       SnapShotStartTime = RsTimer();
     SnapShotFrames = (RsTimer() - SnapShotStartTime + SNAPSHOT_FRAME_MS / 2) /
@@ -2629,7 +2629,7 @@ void CMirrors::CreateBuffer() {
     // #6026: Reflections' Low and up, PC's at Visual FX Medium and up; High,
     // the port's, twice as wide and high
     if (GetReflectionQuality() >= REFLECTION_QUALITY_LOW) {
-      const bool8 bHigh = GetReflectionQuality() >= REFLECTION_QUALITY_HIGH;
+      const bool bHigh = GetReflectionQuality() >= REFLECTION_QUALITY_HIGH;
       const Int32 Width =
           bHigh ? MIRROR_BUFFER_HIGH_WIDTH : MIRROR_BUFFER_WIDTH;
       const Int32 Height =

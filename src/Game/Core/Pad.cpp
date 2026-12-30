@@ -250,21 +250,18 @@ CMouseControllerState CMousePointerStateHelper::GetMouseSetUp() {
 // count, and the movement comes in that much later. Every count still comes
 // through, in the same total. 0 or none, PC's: each read's movement at once; a
 // user folder without it gets MouseSmoothing=0 written. Read once
-namespace {
-const int32 MAX_MOUSE_SPREADS = 128;
-struct MouseSpread {
+struct CPad::MouseSpread {
   double Start; // seconds, on psGetPerformanceCounter
   double Length;
   float X, Y;         // the read's movement
   float DoneX, DoneY; // what of it has been let out
 };
-MouseSpread aMouseSpreads[MAX_MOUSE_SPREADS];
-int32 nMouseSpreads;
-double fMouseLastRead = -1.0;
-} // namespace
+CPad::MouseSpread CPad::ms_aMouseSpreads[MAX_MOUSE_SPREADS];
+int32 CPad::ms_nMouseSpreads;
+double CPad::ms_dMouseLastRead = -1.0;
 
 // the fix's own: MouseSmoothing in seconds, 0 none
-static double MouseSmoothingSetting() {
+double CPad::MouseSmoothingSetting() {
   static double Window = -1.0;
   if (Window < 0.0) {
     int32 ms;
@@ -278,34 +275,34 @@ static double MouseSmoothingSetting() {
 // the fix's own: this read's movement (X, Y) in, what's let out this frame
 // back; bAtOnce lets everything out at once (the menus, whose pointer the
 // movement moves)
-static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
+void CPad::SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
   double Now =
       (double)psGetPerformanceCounter() / (double)psGetPerformanceFrequency();
-  double Previous = fMouseLastRead < 0.0 ? Now : fMouseLastRead;
-  fMouseLastRead = Now;
+  double Previous = ms_dMouseLastRead < 0.0 ? Now : ms_dMouseLastRead;
+  ms_dMouseLastRead = Now;
 
   double Window = MouseSmoothingSetting();
   if (Window <= 0.0 || bAtOnce) {
-    for (int32 i = 0; i < nMouseSpreads; i++) {
-      X += aMouseSpreads[i].X - aMouseSpreads[i].DoneX;
-      Y += aMouseSpreads[i].Y - aMouseSpreads[i].DoneY;
+    for (int32 i = 0; i < ms_nMouseSpreads; i++) {
+      X += ms_aMouseSpreads[i].X - ms_aMouseSpreads[i].DoneX;
+      Y += ms_aMouseSpreads[i].Y - ms_aMouseSpreads[i].DoneY;
     }
-    nMouseSpreads = 0;
+    ms_nMouseSpreads = 0;
     return;
   }
 
   if (X != 0.0f || Y != 0.0f) {
-    if (nMouseSpreads ==
+    if (ms_nMouseSpreads ==
         MAX_MOUSE_SPREADS) // full (thousands of frames a second): the oldest
                            // goes out whole
     {
-      X += aMouseSpreads[0].X - aMouseSpreads[0].DoneX;
-      Y += aMouseSpreads[0].Y - aMouseSpreads[0].DoneY;
-      memmove(&aMouseSpreads[0], &aMouseSpreads[1],
-              sizeof(aMouseSpreads[0]) * (MAX_MOUSE_SPREADS - 1));
-      nMouseSpreads--;
+      X += ms_aMouseSpreads[0].X - ms_aMouseSpreads[0].DoneX;
+      Y += ms_aMouseSpreads[0].Y - ms_aMouseSpreads[0].DoneY;
+      memmove(&ms_aMouseSpreads[0], &ms_aMouseSpreads[1],
+              sizeof(ms_aMouseSpreads[0]) * (MAX_MOUSE_SPREADS - 1));
+      ms_nMouseSpreads--;
     }
-    MouseSpread &Spread = aMouseSpreads[nMouseSpreads++];
+    MouseSpread &Spread = ms_aMouseSpreads[ms_nMouseSpreads++];
     Spread.Start = Previous;
     Spread.Length = Window > Now - Previous ? Window : Now - Previous;
     Spread.X = X;
@@ -316,8 +313,8 @@ static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
   float OutX = 0.0f;
   float OutY = 0.0f;
   int32 nKept = 0;
-  for (int32 i = 0; i < nMouseSpreads; i++) {
-    MouseSpread &Spread = aMouseSpreads[i];
+  for (int32 i = 0; i < ms_nMouseSpreads; i++) {
+    MouseSpread &Spread = ms_aMouseSpreads[i];
     double Part = (Now - Spread.Start) / Spread.Length;
     if (Part >= 1.0) // the rest of it, so the total is the read's exactly
     {
@@ -331,9 +328,9 @@ static void SmoothMouseMovement(float &X, float &Y, bool bAtOnce) {
     OutY += ToY - Spread.DoneY;
     Spread.DoneX = ToX;
     Spread.DoneY = ToY;
-    aMouseSpreads[nKept++] = Spread;
+    ms_aMouseSpreads[nKept++] = Spread;
   }
-  nMouseSpreads = nKept;
+  ms_nMouseSpreads = nKept;
   X = OutX;
   Y = OutY;
 }

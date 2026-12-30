@@ -102,6 +102,17 @@ public:
   Int32 writeSaUtraxDat(char *pPath, std::vector<tUserTrackInfo *> *pTracks,
                         s_native file, Int32 *pOffset, Int32 depth);
   bool startUtraxThread();
+
+private:
+  // sa_modern's, not PC's (fixes, AEUserRadioTrackManager.cpp): the user's
+  // folder, taken once on the game's thread, the files' full paths, and the
+  // scan's stop and its files' replacement, which writeUtraxThread uses too
+  friend uint32 writeUtraxThread(void *pParam);
+  static char ms_aUserFilesFolder[PS_FILE_NAME_SIZE]; // MAX_PATH
+  static const char *UserFilesFolder();
+  static char *UserFilePath(const char *pName);
+  static volatile bool ms_bStopScan;
+  static bool ReplaceScanFiles(bool whole);
 };
 
 extern CAEUserRadioTrackManager AEUserRadioTrackManager;

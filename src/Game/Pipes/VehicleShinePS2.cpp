@@ -38,10 +38,8 @@
 
 RwBool CVehicleShinePS2::IsOn() { return CMenuManager::GetPS2Visuals(); }
 
-namespace {
-
 // the PS2's colour byte for a pass, over the GS's 128 and times ALPHA's FIX
-RwReal PassColour(float colour) {
+RwReal CVehicleShinePS2::PassColour(float colour) {
   if (colour > 255.0f)
     colour = 255.0f;
   if (colour < 0.0f)
@@ -51,7 +49,7 @@ RwReal PassColour(float colour) {
 
 // the first environment map's frame, inverted (the PS2's invEnvMapMatrix1;
 // the second's frame is the identity, so its inverse is too)
-const RwMatrix *InverseEnvMapFrame() {
+const RwMatrix *CVehicleShinePS2::InverseEnvMapFrame() {
   static RwMatrix inverse;
   static bool made = false;
   if (!made) {
@@ -72,7 +70,7 @@ const RwMatrix *InverseEnvMapFrame() {
 // the vehicle's matrix: its clump's, else the atomic's own (GetEnvMapMatrix's
 // model). The PS2 turns every atomic's normals by the clump's matrix, so a
 // wheel or a door keeps its reflection as it turns
-const RwMatrix *ModelMatrix(RpAtomic *pAtomic) {
+const RwMatrix *CVehicleShinePS2::ModelMatrix(RpAtomic *pAtomic) {
   RpClump *pClump = RpAtomicGetClump(pAtomic);
   if (pClump)
     return RwFrameGetLTM(RpClumpGetFrame(pClump));
@@ -80,7 +78,8 @@ const RwMatrix *ModelMatrix(RpAtomic *pAtomic) {
 }
 
 // each repeat of the map goes the other way (the PS2's GetMirroredCoordinate)
-float MirroredCoordinate(float coordinate, float spacing, bool mirrored) {
+float CVehicleShinePS2::MirroredCoordinate(float coordinate, float spacing,
+                                           bool mirrored) {
   float fraction = CMaths::Abs(
       (spacing * (float)(RwInt32)(coordinate / spacing) - coordinate) /
       spacing);
@@ -95,9 +94,9 @@ float MirroredCoordinate(float coordinate, float spacing, bool mirrored) {
 // (CalculateEnvMapTransScale's nCurrentRenderFrame), so of two vehicles sharing
 // a model's materials only the first one's moved (#5791's "Env map 2 scroll
 // update per vehicle")
-void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
-                       const RwMatrix *pMatrix,
-                       CustomEnvMapPipeAtomicData *pAtomicData, RwV2d *result) {
+void CVehicleShinePS2::EnvMapTranslation(
+    RpAtomic *pAtomic, RpMaterial *pMaterial, const RwMatrix *pMatrix,
+    CustomEnvMapPipeAtomicData *pAtomicData, RwV2d *result) {
   static float cachedOffsetU, cachedOffsetV, cachedPositionX, cachedPositionY;
   static const void *cachedAtomic;
   static const void *cachedMaterial;
@@ -182,20 +181,19 @@ void EnvMapTranslation(RpAtomic *pAtomic, RpMaterial *pMaterial,
 // models' value for their paint, 0.08 (its Sadler's, and most of the others')
 #define DEFAULT_SHININESS 1.0f
 #define MISSING_SHININESS_PS2 0.08f
-float EnvMapShininess(RpMaterial *pMaterial) {
+float CVehicleShinePS2::EnvMapShininess(RpMaterial *pMaterial) {
   float shininess = CCustomCarEnvMapPipeline::GetFxEnvShininess(pMaterial);
   return shininess >= DEFAULT_SHININESS ? MISSING_SHININESS_PS2 : shininess;
 }
 
 // a vector's x, y and z through the matrix's rows, as RwV3dTransformVector
 // takes them: the matrix's column i
-void MatrixColumn(const RwMatrix *pMatrix, RwInt32 i, RwReal *out) {
+void CVehicleShinePS2::MatrixColumn(const RwMatrix *pMatrix, RwInt32 i,
+                                    RwReal *out) {
   const RwV3d *rows[3] = {&pMatrix->right, &pMatrix->up, &pMatrix->at};
   for (RwInt32 r = 0; r < 3; r++)
     out[r] = i == 0 ? rows[r]->x : i == 1 ? rows[r]->y : rows[r]->z;
 }
-
-} // namespace
 
 RwInt32 CVehicleShinePS2::GetPasses(RpAtomic *pAtomic, RpMaterial *pMaterial,
                                     RwBool textured2,

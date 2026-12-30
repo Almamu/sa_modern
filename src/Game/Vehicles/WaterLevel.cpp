@@ -3415,7 +3415,7 @@ void CWaterLevel::RenderWaterFog() {
   const CVector camForward = TheCamera.GetForward();
   const float fogStart = CTimeCycle::GetFogStart();
   const float fogEnd = CTimeCycle::GetFarClip();
-  const Int32 cellSize = WATER_FOG_CELL;
+  const int32 cellSize = WATER_FOG_CELL;
 
   for (Int32 v = 0; v < numWaterFogVolumes; v++) {
     // #5811: PC drew every volume's layers whatever the camera's height. Each
@@ -3433,17 +3433,17 @@ void CWaterLevel::RenderWaterFog() {
       layers *= CMaths::Max(1.0f - aboveFog / WATER_FOG_THIN_HEIGHT, 0.0f);
     if (layers <= 0.0f)
       continue;
-    const Int32 wholeLayers = (Int32)CMaths::Ceil(layers);
-    const Int32 lastAlpha =
+    const int32 wholeLayers = (int32)CMaths::Ceil(layers);
+    const int32 lastAlpha =
         (Int32)(alpha * (layers - (wholeLayers - 1)) + 0.5f);
     // the layers left keep the whole height of PC's: those drawn with the
     // camera above all of them are seen through together, and a boat or a pier
     // in the fog keeps some of them in front of it
     const float layerStep = fNextLayerHeightStep * volumeDensity / layers;
 
-    for (Int32 cellX = ms_WaterFog.minX[v]; cellX < ms_WaterFog.maxX[v];
+    for (int32 cellX = ms_WaterFog.minX[v]; cellX < ms_WaterFog.maxX[v];
          cellX += cellSize) {
-      for (Int32 cellY = ms_WaterFog.minY[v]; cellY < ms_WaterFog.maxY[v];
+      for (int32 cellY = ms_WaterFog.minY[v]; cellY < ms_WaterFog.maxY[v];
            cellY += cellSize) {
         Int32 minX = cellX;
         Int32 minY = cellY;
@@ -3476,7 +3476,7 @@ void CWaterLevel::RenderWaterFog() {
           continue;
 
         for (int32 d = 0; d < wholeLayers; d++) {
-          const Int32 layerAlpha = d == wholeLayers - 1 ? lastAlpha : alpha;
+          const int32 layerAlpha = d == wholeLayers - 1 ? lastAlpha : alpha;
           for (int32 i = 0; i < 6; i++) {
             RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[n], fx[i], fy[i], z);
             RwIm3DVertexSetRGBA(

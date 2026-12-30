@@ -2437,7 +2437,7 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed) {
       // 25 fps; so do the crawl's stroke splashes below, made on every frame a
       // hand or foot is near the surface, and the bubbles' chance a frame
       int32 strokeFrames =
-          FxParticlesThisFrame(SWIM_WAKES_PER_FRAME, pPed->RandomSeed);
+          Fx_c::FxParticlesThisFrame(SWIM_WAKES_PER_FRAME, pPed->RandomSeed);
       for (int32 wakes = strokeFrames; wakes > 0; wakes--)
         g_fx.m_fxSysWake->AddParticle(&ripplePos, &vel, 0.0f, &fxMults, angle,
                                       FX_LIGHT_MULT_FULL, FX_LIGHT_MULT_LIMIT,
@@ -2520,8 +2520,8 @@ void CTaskSimpleSwim::ProcessEffects(CPed *pPed) {
         chance =
             (100.0f - fBreathRatio * 100.0f) / SWIM_PLAYER_BUBBLE_CHANCE_DIV;
       }
-      for (int32 tries =
-               FxParticlesThisFrame(SWIM_WAKES_PER_FRAME, pPed->RandomSeed);
+      for (int32 tries = Fx_c::FxParticlesThisFrame(SWIM_WAKES_PER_FRAME,
+                                                    pPed->RandomSeed);
            tries > 0; tries--)
         if (CGeneral::GetRandomNumberInRange(0, 100) < chance) {
           RpHAnimHierarchy *pHierarchy =

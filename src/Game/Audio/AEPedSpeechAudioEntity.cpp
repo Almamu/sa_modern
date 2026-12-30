@@ -50,7 +50,7 @@ CPed *CAEPedSpeechAudioEntity::GetPed() const {
 
 // AddSayEvent's fallback for CJ's weather replies (SilentPatch's):
 // GetSoundAndBankIDs takes the CD mood while it's set
-static bool s_bForceCJMoodCD = false;
+bool CAEPedSpeechAudioEntity::ms_bForceCJMoodCD = false;
 
 // The numbers left bare in this file (#4452) are Android's literals too, with
 // no name known: random ranges (the conversation types 1-10, of which 1-4 have
@@ -231,7 +231,7 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(
     // up to 49.7 days, and a next time overflowing past the wrap let a line
     // repeat at once. The signed difference is PC's answer for these gaps of
     // seconds to minutes; 0 (a pain context's reset) is still "now"
-    UInt32 NextPlayTime = GetNextPlayTime(GlobalSpeechContext);
+    uint32 NextPlayTime = GetNextPlayTime(GlobalSpeechContext);
     if (NextPlayTime != 0 && !CTimer::HasReached(NextPlayTime))
       return -1;
 
@@ -251,10 +251,10 @@ Int16 CAEPedSpeechAudioEntity::AddSayEvent(
   if (SoundVariation < 0 && m_PedType == PED_TYPE_PLAYER &&
       (GlobalSpeechContext == CONTEXT_GLOBAL_WEATHER_DISL_REPLY ||
        GlobalSpeechContext == CONTEXT_GLOBAL_WEATHER_LIKE_REPLY)) {
-    s_bForceCJMoodCD = true;
+    ms_bForceCJMoodCD = true;
     SoundVariation =
         GetSoundAndBankIDs(GlobalSpeechContext, &PedTypeSpecificSpeechContext);
-    s_bForceCJMoodCD = false;
+    ms_bForceCJMoodCD = false;
   }
   if (SoundVariation < 0)
     return -1;
@@ -627,8 +627,9 @@ Int16 CAEPedSpeechAudioEntity::GetAudioPedType(char *pString) {
 //   gang war (CGangWars::CheerVictory), and the gangs' taunts at the Triads,
 //   the Rifa and the Da Nang Boys
 template <typename T, int32 NumVoices>
-static void MoveSpeechContext(T (*pLookup)[NumVoices][2], int32 Voice,
-                              int32 From, int32 To, T NoSound) {
+void CAEPedSpeechAudioEntity::MoveSpeechContext(T (*pLookup)[NumVoices][2],
+                                                int32 Voice, int32 From,
+                                                int32 To, T NoSound) {
   if (pLookup[From][Voice][0] != NoSound &&
       pLookup[From][Voice][1] != NoSound && pLookup[To][Voice][0] == NoSound &&
       pLookup[To][Voice][1] == NoSound) {
@@ -639,8 +640,8 @@ static void MoveSpeechContext(T (*pLookup)[NumVoices][2], int32 Voice,
   }
 }
 
-static void SetSpecificSpeechContext(Int16 GlobalSpeechContext, Int16 PedType,
-                                     Int16 SpecificSpeechContext) {
+void CAEPedSpeechAudioEntity::SetSpecificSpeechContext(
+    int16 GlobalSpeechContext, int16 PedType, int16 SpecificSpeechContext) {
   for (int32 i = 0; gSpeechContextLookup[i][0] != -1; i++) {
     if (gSpeechContextLookup[i][0] == GlobalSpeechContext) {
       if (gSpeechContextLookup[i][PedType + 1] == -1)
@@ -1722,7 +1723,7 @@ Int16 CAEPedSpeechAudioEntity::GetCurrentCJMood() {
       // unsigned: under 3 minutes is the winning mood, and a pass "ahead" of
       // the clock (a signed difference below 0) starts again from now as PC's
       // does
-      UInt32 nTimeSincePassed =
+      uint32 nTimeSincePassed =
           nCurrentTime - CTheScripts::LastMissionPassedTime;
       if ((Int32)nTimeSincePassed >= 0) {
         if (nTimeSincePassed < 180000)
@@ -1992,7 +1993,7 @@ Int16 CAEPedSpeechAudioEntity::GetSoundAndBankIDs(
     case PED_TYPE_PLAYER:
       if (PedTypeSpecificSpeechContext > CONTEXT_PLY_END)
         return -1;
-      MoodToUse = s_bForceCJMoodCD
+      MoodToUse = ms_bForceCJMoodCD
                       ? (Int16)MOOD_CD
                       : GetCurrentCJMood(); // AddSayEvent's weather fallback
       while (true) {
@@ -2187,7 +2188,7 @@ Int16 CAEPedSpeechAudioEntity::CanWePlayGlobalSpeechContext(
   s_NextSpeechSlot = (FreeSlot + 1) % PED_SPEECH_NUM_PED_SLOTS;
 
   // PC: `now < next` (#4427, wrapA, as in AddSayEvent)
-  UInt32 NextPlayTime = GetNextPlayTime(GlobalSpeechContext);
+  uint32 NextPlayTime = GetNextPlayTime(GlobalSpeechContext);
   if (NextPlayTime != 0 && !CTimer::HasReached(NextPlayTime))
     return -1;
 

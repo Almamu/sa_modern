@@ -307,7 +307,7 @@ void CPlayerPed::ProcessControl() {
   // CTimer::GetStepsElapsed: across the clock's wrap (and when it goes back)
   // this difference is negative and the frame takes no step, where
   // GetStepsElapsed counts the wrap's steps (docs/timers.md)
-  Int32 DrunkFadeSteps =
+  int32 DrunkFadeSteps =
       CTimer::GetTimeInMilliseconds() / DRUNK_FADE_FRAME_MS -
       CTimer::GetPreviousTimeInMilliseconds() / DRUNK_FADE_FRAME_MS;
   if (GetPlayerData()->m_bFadeDrunkenness && DrunkFadeSteps > 0) {
@@ -2287,7 +2287,7 @@ void CPlayerPed::ProcessGroupBehaviour(CPad *pPad) {
       // release only sends the group on below 1200 ms). Here the group is
       // disbanded on the frame the held time reaches 1200 ms or passes it,
       // once: at 25 fps nothing changes
-      UInt16 PressedBefore = GetPlayerData()->m_DPadUpPressedInMilliseconds;
+      uint16 PressedBefore = GetPlayerData()->m_DPadUpPressedInMilliseconds;
       GetPlayerData()->m_DPadUpPressedInMilliseconds +=
           CTimer::GetTimeElapsedInMillisecondsNonClipped();
       if (PressedBefore < PLAYER_GROUP_DISBAND_HOLD_TIME &&

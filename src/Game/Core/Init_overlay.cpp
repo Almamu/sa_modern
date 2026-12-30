@@ -2597,7 +2597,7 @@ eFireType CWeaponInfo::FindWeaponFireType(const char *pString) {
 
 // New (#6064): whether a pedgrp.dat or cargrp.dat line names a group's models:
 // a name before any '#', as LoadPedGroups and LoadCarGroups read them
-bool8 CPopulation::IsGroupLine(const char *pLine) {
+bool CPopulation::IsGroupLine(const char *pLine) {
   for (; *pLine != '\0' && *pLine != '#'; pLine++)
     if (*pLine > ' ' && *pLine != ',')
       return true;
@@ -2617,7 +2617,7 @@ void CPopulation::LoadPedGroups() {
   CFileMgr::ChangeDir("\\");
 
   pedgrp = 0;
-  m_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
+  ms_nPedGroupSlots = PC_PEDS_IN_PED_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
     // #6064: PC wrote a group past its table's end; the lines after the last
     // group (comments, blanks) make none
@@ -2667,8 +2667,8 @@ void CPopulation::LoadPedGroups() {
     }
 
     if (bIsAGroup) {
-      if (pedsingroup > m_nPedGroupSlots) // #6064
-        m_nPedGroupSlots = pedsingroup;
+      if (pedsingroup > ms_nPedGroupSlots) // #6064
+        ms_nPedGroupSlots = pedsingroup;
       SetNumPedsInGroup(pedgrp, pedsingroup);
       for (; pedsingroup < MAX_PEDS_IN_PED_GROUP; pedsingroup++)
         SetPedGroupPedIsEmpty(pedgrp, pedsingroup);
@@ -2694,7 +2694,7 @@ void CPopulation::LoadCarGroups() {
   CFileMgr::ChangeDir("\\");
 
   cargrp = 0;
-  m_nCarGroupSlots = PC_CARS_IN_CAR_GROUP; // #6064
+  ms_nCarGroupSlots = PC_CARS_IN_CAR_GROUP; // #6064
   while (CFileMgr::ReadLine(fd, line, sizeof(line))) {
     // #6064: as LoadPedGroups'
     if (cargrp >= NUM_CAR_GROUPS && IsGroupLine(line)) {
@@ -2740,8 +2740,8 @@ void CPopulation::LoadCarGroups() {
     }
 
     if (carsingroup > 0) {
-      if (carsingroup > m_nCarGroupSlots) // #6064
-        m_nCarGroupSlots = carsingroup;
+      if (carsingroup > ms_nCarGroupSlots) // #6064
+        ms_nCarGroupSlots = carsingroup;
       SetNumCarsInGroup(cargrp, carsingroup);
       for (; carsingroup < MAX_CARS_IN_CAR_GROUP; carsingroup++)
         SetCarGroupCarIsEmpty(cargrp, carsingroup);

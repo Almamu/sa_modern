@@ -177,4 +177,8 @@ public:
                                    const CRGBA &BottomLeftrgba,
                                    const CRGBA &BottomRightrgba);
   static void OffsetTexCoordForBilinearFiltering(float xsize, float ysize);
+
+private:
+  // sa_modern's, not PC's (sprite2d.cpp): the centred 4:3 box
+  static void Centred43Box(float &scale, float &offset);
 };

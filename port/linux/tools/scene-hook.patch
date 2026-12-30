@@ -24,20 +24,6 @@ index 1d4653136..c11d0e0d5 100644
    pthread_mutex_unlock(&lock);
    return 1;
  }
-diff --git a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-index 6d85f2b58..eb7750935 100644
---- a/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-+++ b/port/linux/renderer/RWMBR/SDK/rq/RQDraw.cpp
-@@ -1,6 +1,9 @@
- #include "RQShader.h"
- #include "RenderQueue.h"
- 
-+// the scene hook's benchmark: the commands queued, by RQCommand
-+unsigned long long gBenchCommands[64];
-+
- void RQDrawIndexed(RQShader *withShader, RQDrawMode mode, unsigned int count,
-                    void *indexOffset) {
-   // PC (#6075): the performance overlay's count
 diff --git a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h b/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
 index 1ceaf9494..f221e33be 100644
 --- a/port/linux/renderer/RWMBR/SDK/rq/RenderQueue.h
@@ -130,7 +116,7 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index 4a5d358fb..4d6d3bb14 100644
+index 4a5d358fb..6dd6e689d 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
 @@ -117,7 +117,10 @@
@@ -167,7 +153,7 @@ index 4a5d358fb..4d6d3bb14 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -539,6 +558,55 @@ void CGame::InitialiseWhenRestarting() {
+@@ -539,6 +558,58 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -180,6 +166,9 @@ index 4a5d358fb..4d6d3bb14 100644
 +#include <stdio.h>
 +#include <stdlib.h>
 +#include <windows.h> // GetTickCount, for the frame rate
++// windows.h's MoveMemory (a macro, in Windows' and the port's) would replace
++// CMemoryMgr::MoveMemory in the code below
++#undef MoveMemory
 +#if defined(_WIN32)
 +#include <intrin.h> // __rdtsc, the bench's CPU time
 +// d3d9device.c's: D3D9's device calls, counted with $GTASA_SCENE_D3D9_COUNT
@@ -223,7 +212,7 @@ index 4a5d358fb..4d6d3bb14 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -554,6 +622,13 @@ void CGame::Process() {
+@@ -554,6 +625,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -237,7 +226,7 @@ index 4a5d358fb..4d6d3bb14 100644
  
    CCutsceneMgr::Update();
  
-@@ -603,6 +678,8 @@ void CGame::Process() {
+@@ -603,6 +681,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -246,7 +235,7 @@ index 4a5d358fb..4d6d3bb14 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -710,6 +787,808 @@ void CGame::Process() {
+@@ -710,6 +790,808 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -1082,10 +1071,10 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 210f1e099..b0d441256 100644
+index 210f1e099..51b024015 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
-@@ -1067,7 +1067,24 @@ void FrontendIdle() {
+@@ -1067,7 +1067,27 @@ void FrontendIdle() {
    DoRWStuffEndOfFrame();
  }
  
@@ -1104,13 +1093,16 @@ index 210f1e099..b0d441256 100644
 +#else
 +#define BENCH_STAMP(i) ((void)0)
 +#endif
++// the commands queued, by RQCommand (RenderQueue.h counts them). Here and not
++// in RQDraw.cpp, so that the headless build, which has no render queue, links
++unsigned long long gBenchCommands[64];
 +
  void Idle(void *param) {
 +  BENCH_STAMP(0);
    // A fix of PC's own frame pacing (#4932, GTA_FIXES: docs/decompiling.md).
    // GetCurrentTimeInMilleseconds is the time since the last CTimer::Update, not
    // a clock, so PC's test below compares it with the previous frame's length:
-@@ -1090,12 +1107,15 @@ void Idle(void *param) {
+@@ -1090,12 +1110,15 @@ void Idle(void *param) {
  
    CPointLights::InitForFrame();
  
@@ -1126,7 +1118,7 @@ index 210f1e099..b0d441256 100644
  
    if (param == nullptr)
      return;
-@@ -1124,6 +1144,7 @@ void Idle(void *param) {
+@@ -1124,6 +1147,7 @@ void Idle(void *param) {
      CPerfOverlay::EndShadowMap();
  
      CMirrors::BeforeMainRender();
@@ -1134,7 +1126,7 @@ index 210f1e099..b0d441256 100644
  
      // Render Scale (#5816, Frontend_PC.cpp's GetRenderScale): the 3D scene from
      // its clear to the motion blur at the setting's scale times the screen's
-@@ -1184,6 +1205,7 @@ void Idle(void *param) {
+@@ -1184,6 +1208,7 @@ void Idle(void *param) {
        PortRenderScaleEndScene();
  
      Render2dStuff();
@@ -1142,7 +1134,7 @@ index 210f1e099..b0d441256 100644
    } else {
      // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
      // screen drawn at the scene's size
-@@ -1223,7 +1245,9 @@ void Idle(void *param) {
+@@ -1223,7 +1248,9 @@ void Idle(void *param) {
    // not PC's (#6075): the performance overlay, over everything during play
    CPerfOverlay::Draw();
  
@@ -1179,7 +1171,7 @@ index 71b1a2cdf..1de2c64f8 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 9da8bcf60..57b9b26e1 100644
+index 21c60a9db..ac2a35677 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1193,7 +1185,7 @@ index 9da8bcf60..57b9b26e1 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2390,6 +2393,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2400,6 +2403,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1248,7 +1240,7 @@ index 9da8bcf60..57b9b26e1 100644
      ProcessStreaming(m_bLoadingMap);
      UserInput();
 diff --git a/src/Game/FrontEnd/loadingscreen.cpp b/src/Game/FrontEnd/loadingscreen.cpp
-index d7a74f607..d1b147b8f 100644
+index dc18ce780..87ff4c56d 100644
 --- a/src/Game/FrontEnd/loadingscreen.cpp
 +++ b/src/Game/FrontEnd/loadingscreen.cpp
 @@ -191,6 +191,14 @@ void CLoadingScreen::LoadSplashes() {
@@ -1267,7 +1259,7 @@ index d7a74f607..d1b147b8f 100644
  
    for (i = 0, lastChoice = NUM_LOADSCS_SPLASHES - 1; i < NUM_LOADSCS_SPLASHES;
 @@ -430,6 +438,12 @@ void CLoadingScreen::Update() {
- int CLoadingScreen::ms_nSkipIntro = -1;
+ static int SkipIntro = -1;
  
  bool CLoadingScreen::SkipIntroSetting() {
 +  // scene hook: $GTASA_SCENE_NOINTRO, no movies and no title, as SkipIntro=1
@@ -1276,11 +1268,11 @@ index d7a74f607..d1b147b8f 100644
 +  if (getenv("GTASA_SCENE_NOINTRO"))
 +    return true;
 +
-   if (ms_nSkipIntro < 0) {
+   if (SkipIntro < 0) {
      int32 value;
  
 diff --git a/src/Game/Renderer/PostEffects.cpp b/src/Game/Renderer/PostEffects.cpp
-index 16e7e5321..13e2fb83e 100644
+index 24dce64e2..5ecb36ce3 100644
 --- a/src/Game/Renderer/PostEffects.cpp
 +++ b/src/Game/Renderer/PostEffects.cpp
 @@ -26,6 +26,7 @@
@@ -1345,7 +1337,7 @@ index 4999ce59d..0f3bc86d7 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 3c9669775..f9fcd5609 100644
+index 1599c1d76..9b15fd41a 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
 @@ -495,6 +495,16 @@ char *InitUserDirectories() {
@@ -1365,7 +1357,7 @@ index 3c9669775..f9fcd5609 100644
    if (gUserFolderState == 0) {
      // the candidates, in order; [0] is the documents', the one given when none
      // can be written
-@@ -1803,7 +1813,13 @@ void MenuSetRenderer(int32 Renderer) {
+@@ -1811,7 +1821,13 @@ void MenuSetRenderer(int32 Renderer) {
  // this start's renderer in the place of the saved one, which the dialog's OK
  // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1380,7 +1372,7 @@ index 3c9669775..f9fcd5609 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2470,6 +2486,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2477,6 +2493,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1390,7 +1382,7 @@ index 3c9669775..f9fcd5609 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -5113,6 +5132,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -5119,6 +5138,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  

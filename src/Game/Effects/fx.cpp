@@ -632,8 +632,8 @@ void Fx_c::AddWheelMud(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
 // and one in four beyond FX_WHEEL_NEAR_DIST. Used at Medium and up; Low keeps
 // PC's thinning. The frames are FX_FRAME_COUNTER's, 25 a second as on the PS2.
 // Whether this frame's sand or dust is skipped
-static bool8 SkipWheelSandFramePS2(CVehicle *pVeh, float distSqr,
-                                   CVehicle *pPlayerVehicle) {
+bool Fx_c::SkipWheelSandFramePS2(CVehicle *pVeh, float distSqr,
+                                 CVehicle *pPlayerVehicle) {
   if (distSqr > FX_WHEEL_FAR_DIST * FX_WHEEL_FAR_DIST)
     return ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) != 0;
   if (distSqr > FX_WHEEL_NEAR_DIST * FX_WHEEL_NEAR_DIST ||
@@ -974,7 +974,7 @@ FxQuality_e Fx_c::GetFxQuality() { return m_fxQuality; }
 // count a second stays 25 fps's at every rate (a 4 ms frame gets one on every
 // tenth frame or so). The steps are offset by ownerKey, so emitters don't all
 // add theirs on the same frame
-int32 FxParticlesThisFrame(int32 countPerFrame, uint32 ownerKey) {
+int32 Fx_c::FxParticlesThisFrame(int32 countPerFrame, uint32 ownerKey) {
   // (#4427, wrapA) Counted from the previous time's place in its FX_FRAME_MS
   // step and the frame's signed time, the same count: the two times' own
   // products differed by about countPerFrame * 2^32 / 40 on the frame the clock
@@ -1007,15 +1007,16 @@ int32 FxParticlesThisFrame(int32 countPerFrame, uint32 ownerKey) {
 // CTimer::m_FrameCounter + the model) thin them out by so many frames, more of
 // them a second at a high frame rate, and at a steady rate they'd catch
 // FxParticlesThisFrame's frames always or never
-uint32 FxFrameCounter() {
+uint32 Fx_c::FxFrameCounter() {
   return CTimer::GetTimeInMilliseconds() / FX_FRAME_MS;
 }
 
 // this frame's share of PC's particlesPerMeter along a frame's travel, at least
 // one a frame (#4956): PC's count for a 25 fps frame's travel
 // (FX_FRAME_TIME_STEP of moveSpeed), shared out as above
-int32 FxParticlesThisFrameAlong(float particlesPerMeter,
-                                const CVector &moveSpeed, uint32 ownerKey) {
+int32 Fx_c::FxParticlesThisFrameAlong(float particlesPerMeter,
+                                      const CVector &moveSpeed,
+                                      uint32 ownerKey) {
   return FxParticlesThisFrame(
       MAX(1, (int32)(particlesPerMeter * moveSpeed.Magnitude() *
                      FX_FRAME_TIME_STEP)),

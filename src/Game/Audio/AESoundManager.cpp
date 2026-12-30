@@ -11,7 +11,7 @@
 static float AE_SLOW_MO_FREQ_SCALING_FACTOR = 0.5f;
 // the Doppler shift's shortest interval (CAESound::SetPosition, #4923): PC's 25
 // fps frame, 40 ms
-static const UInt32 AE_DOPPLER_MIN_INTERVAL_MS = 40;
+static const uint32 AE_DOPPLER_MIN_INTERVAL_MS = 40;
 
 // The numbers left bare in this file (#4452): the start percentage's 100.0f (a
 // play time given as a percentage of the sound's length), as Android writes it,
@@ -273,8 +273,8 @@ void CAESound::SetPosition(CVector position) {
   // shift (from 9 hours at 1000 fps, 37 at 144). A time step times 2^32 is a
   // whole number for any step from 2^-9 up (the least is 0.01), so every build
   // adds each frame's milliseconds exactly: TimeNow is the sum rounded
-  static UInt32 DopplerClockFrame = 0xFFFFFFFF;
-  static UInt64 DopplerClock = 0; // 2^-32 ms
+  static uint32 DopplerClockFrame = 0xFFFFFFFF;
+  static uint64 DopplerClock = 0; // 2^-32 ms
   if (DopplerClockFrame != CTimer::m_FrameCounter) {
     DopplerClockFrame = CTimer::m_FrameCounter;
     DopplerClock +=
@@ -303,7 +303,7 @@ void CAESound::SetPosition(CVector position) {
                AE_DOPPLER_MIN_INTERVAL_MS) {
       // the last frame is within the interval, so the new reference time lies
       // between the old one and it
-      UInt32 ReferenceTime = TimeNow - AE_DOPPLER_MIN_INTERVAL_MS;
+      uint32 ReferenceTime = TimeNow - AE_DOPPLER_MIN_INTERVAL_MS;
       float Share = (float)(ReferenceTime - m_TimeLastPositionUpdated) /
                     (float)(m_TimePositionUpdated - m_TimeLastPositionUpdated);
       m_PositionLastFrame += (m_Position - m_PositionLastFrame) * Share;
@@ -450,7 +450,7 @@ void CAESound::UpdatePlayTime(Int16 VirtualChannelSoundLength,
   {
     float fPlayTime = m_nPlayTime + m_nPlayTimeFraction * (1.0f / 65536.0f) +
                       m_RelativePlaybackFrequency * TimeElapsed;
-    Int32 nWhole = (Int32)fPlayTime;
+    int32 nWhole = (int32)fPlayTime;
     m_nPlayTime = (Int16)nWhole;
     float fFraction = fPlayTime - nWhole;
     m_nPlayTimeFraction = fFraction > 0.0f ? (UInt16)(fFraction * 65535.0f) : 0;

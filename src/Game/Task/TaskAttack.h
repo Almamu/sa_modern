@@ -1052,6 +1052,10 @@ public:
 private:
   CTask *CreateSubTask(const int iSubTaskType, CPed *pPed);
   bool IsPedInLeaderFiringLine(CPed *pPed) const;
+
+private:
+  // sa_modern's, not PC's (a fix from SilentPatch, TaskAttack.cpp)
+  static bool HasPedsToShoutTo(CPed *pPed);
 };
 
 // 0x20 bytes

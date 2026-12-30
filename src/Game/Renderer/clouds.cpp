@@ -1120,7 +1120,7 @@ float CClouds::VolumetricCloudsGetMaxDistance() {
 // the camera's view window and cut to the screen, the polygon's area over the
 // screen's. VolumetricCloudsRender adds these up to keep the clouds' overdraw
 // within VOLUMETRIC_CLOUD_MOST_SCREENS
-static float VolumetricCloudQuadScreenShare(
+float CClouds::VolumetricCloudQuadScreenShare(
     const CVector *corners, const CVector &camPos, const CVector &camRight,
     const CVector &camUp, const CVector &camForward, const RwV2d *viewWindow) {
   const float nearZ = 0.3f;
@@ -1128,15 +1128,15 @@ static float VolumetricCloudQuadScreenShare(
   // then + 4 at the screen's sides
   float x[12], y[12], z[12];
   float cx[4], cy[4], cz[4];
-  for (Int32 i = 0; i < 4; i++) {
+  for (int32 i = 0; i < 4; i++) {
     CVector d = corners[i] - camPos;
     cx[i] = DotProduct(d, camRight) / viewWindow->x;
     cy[i] = DotProduct(d, camUp) / viewWindow->y;
     cz[i] = DotProduct(d, camForward);
   }
-  Int32 n = 0;
-  for (Int32 i = 0; i < 4; i++) {
-    Int32 j = (i + 1) & 3;
+  int32 n = 0;
+  for (int32 i = 0; i < 4; i++) {
+    int32 j = (i + 1) & 3;
     if (cz[i] >= nearZ) {
       x[n] = cx[i];
       y[n] = cy[i];
@@ -1153,16 +1153,16 @@ static float VolumetricCloudQuadScreenShare(
   }
   if (n < 3)
     return 0.0f;
-  for (Int32 i = 0; i < n; i++) {
+  for (int32 i = 0; i < n; i++) {
     x[i] /= z[i];
     y[i] /= z[i];
   }
   // the screen is -1 to 1 across and up: cut at each of its four sides
-  for (Int32 side = 0; side < 4; side++) {
+  for (int32 side = 0; side < 4; side++) {
     float ox[12], oy[12];
-    Int32 m = 0;
-    for (Int32 i = 0; i < n; i++) {
-      Int32 j = (i + 1) % n;
+    int32 m = 0;
+    for (int32 i = 0; i < n; i++) {
+      int32 j = (i + 1) % n;
       float in_i = side == 0   ? 1.0f - x[i]
                    : side == 1 ? 1.0f + x[i]
                    : side == 2 ? 1.0f - y[i]
@@ -1186,14 +1186,14 @@ static float VolumetricCloudQuadScreenShare(
     n = m;
     if (n < 3)
       return 0.0f;
-    for (Int32 i = 0; i < n; i++) {
+    for (int32 i = 0; i < n; i++) {
       x[i] = ox[i];
       y[i] = oy[i];
     }
   }
   float area = 0.0f;
-  for (Int32 i = 0; i < n; i++) {
-    Int32 j = (i + 1) % n;
+  for (int32 i = 0; i < n; i++) {
+    int32 j = (i + 1) % n;
     area += x[i] * y[j] - x[j] * y[i];
   }
   return CMaths::Abs(area) *
@@ -1205,20 +1205,20 @@ static float VolumetricCloudQuadScreenShare(
 // VOLUMETRIC_CLOUD_MOST_SCREENS it's VOLUMETRIC_CLOUD_NO_LIMIT: none fades.
 // Else the largest share that keeps the drawn ones' sum within it
 #define VOLUMETRIC_CLOUD_NO_LIMIT 2.0f
-static float
-VolumetricCloudsShareLimit(const float (*shares)[NUM_VOLUMETRIC_CLOUD_QUADS],
-                           const bool *drawn, Int32 numClouds, float total) {
+float CClouds::VolumetricCloudsShareLimit(
+    const float (*shares)[NUM_VOLUMETRIC_CLOUD_QUADS], const bool *drawn,
+    int32 numClouds, float total) {
   if (total <= VOLUMETRIC_CLOUD_MOST_SCREENS)
     return VOLUMETRIC_CLOUD_NO_LIMIT;
   float low = 0.0f, high = 0.5f; // a limit of 0.5 or more fades none: no quad
                                  // covers more than the screen
-  for (Int32 step = 0; step < 16; step++) {
+  for (int32 step = 0; step < 16; step++) {
     float limit = (low + high) * 0.5f;
     float sum = 0.0f;
-    for (Int32 c = 0; c < numClouds; c++) {
+    for (int32 c = 0; c < numClouds; c++) {
       if (!drawn[c])
         continue;
-      for (Int32 a = 0; a < NUM_VOLUMETRIC_CLOUD_QUADS; a++)
+      for (int32 a = 0; a < NUM_VOLUMETRIC_CLOUD_QUADS; a++)
         if (shares[c][a] < 2.0f * limit)
           sum += shares[c][a];
     }
@@ -1371,7 +1371,7 @@ void CClouds::VolumetricCloudsRender() {
   // whole, a fixed share by rank is drawn stronger by as much, at most
   // VOLUMETRIC_CLOUD_THIN_SCREENS more, so the bank stays as white and as
   // textured as PC's from fewer layers
-  static Int32 quadAlpha[NUM_VOLUMETRIC_CLOUDS][NUM_VOLUMETRIC_CLOUD_QUADS];
+  static int32 quadAlpha[NUM_VOLUMETRIC_CLOUDS][NUM_VOLUMETRIC_CLOUD_QUADS];
   static float quadShare[NUM_VOLUMETRIC_CLOUDS][NUM_VOLUMETRIC_CLOUD_QUADS];
   static bool cloudDrawn[NUM_VOLUMETRIC_CLOUDS];
   float totalShare = 0.0f;

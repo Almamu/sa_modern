@@ -85,6 +85,10 @@ public:
   static int32 GetNoOfVisibleEntities() { return ms_nNoOfVisibleEntities; }
   static int32 GetNoOfVisibleLods() { return ms_nNoOfVisibleLods; }
   static int32 GetNoOfInVisibleEntities() { return ms_nNoOfInVisibleEntities; }
+  // #5781: the far plane past the fog's end while the scene is drawn, for
+  // RenderScene (Main.cpp, with their comment); sa.ini's DrawBeyondFarClip
+  static void BeginFarClipBeyondFog();
+  static void EndFarClipBeyondFog();
 
 protected:
   static int32 ms_nNoOfVisibleEntities;
@@ -246,4 +250,7 @@ private:
   static bool GetSkyStreaming();
   static int32 ms_nChosenBigBuildingsInView;
   static bool GetBigBuildingsInView();
+  // #5781 (Main.cpp): sa.ini's DrawBeyondFarClip, -1 until read
+  static int32 ms_nChosenDrawBeyondFarClip;
+  static bool GetDrawBeyondFarClip();
 };

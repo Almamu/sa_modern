@@ -826,7 +826,8 @@ void CVehicleModelInfo::ConvertAnimFileIndex() {
 
 // GTA_FIXES only (SetClump's fix from SilentPatch): an atomic of a door_lf
 // frame no longer culled as a left-side part
-static RpAtomic *ClearLeftFrontDoorLeftFlagCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *CVehicleModelInfo::ClearLeftFrontDoorLeftFlagCB(RpAtomic *pAtomic,
+                                                          void *pData) {
   if (strncmp(GetFrameNodeName(RpAtomicGetFrame(pAtomic)), "door_lf", 7) == 0)
     CVisibilityPlugins::ClearAtomicFlag(pAtomic, VEHICLE_ATOMIC_LEFT);
   return pAtomic;
@@ -1807,7 +1808,8 @@ struct DirtMaterialList {
   int32 max;
 };
 
-static RpMaterial *FindDirtMaterialCB(RpMaterial *pMaterial, void *pData) {
+RpMaterial *CVehicleModelInfo::FindDirtMaterialCB(RpMaterial *pMaterial,
+                                                  void *pData) {
   DirtMaterialList *pList = static_cast<DirtMaterialList *>(pData);
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
 
@@ -1819,7 +1821,8 @@ static RpMaterial *FindDirtMaterialCB(RpMaterial *pMaterial, void *pData) {
   return pMaterial;
 }
 
-static RpAtomic *FindDirtMaterialsAtomicCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *CVehicleModelInfo::FindDirtMaterialsAtomicCB(RpAtomic *pAtomic,
+                                                       void *pData) {
   RpGeometryForAllMaterials(RpAtomicGetGeometry(pAtomic), FindDirtMaterialCB,
                             pData);
   return pAtomic;

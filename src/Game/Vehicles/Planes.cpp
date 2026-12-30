@@ -278,8 +278,8 @@ void CPlane::ProcessControl() {
     FxPrtMult_c fxMults(0.0f, 0.0f, 0.0f, 0.2f, 1.0f, 1.0f, 0.1f);
     // A fix of PC's own frame-rate dependence (#4956): a burning plane's smoke
     // trail, two particles a frame in PC, comes as often as at 25 fps (fx.h)
-    for (int32 puffs =
-             FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed);
+    for (int32 puffs = Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME,
+                                                  RandomSeed);
          puffs > 0; puffs--) {
       g_fx.m_fxSysSmokeHuge->AddParticle(pFirePos, &vel, 0.0f, &fxMults,
                                          FX_NO_ZROT, FX_LIGHT_MULT_FULL,
@@ -684,7 +684,8 @@ void CPlane::ProcessFlyingCarStuff() {
       // smoke, one particle a frame in PC (or one frame in eight, slow), as
       // often as at 25 fps
       if (fDamageRatio > 0.0f && !m_nVehicleFlags.bIsDrowning &&
-          FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0 &&
+          Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) >
+              0 &&
           (fDamageControlSpeed > 0.3f ||
            (CGeneral::GetRandomNumber() & 7) == 0)) {
         CVector camToVeh = GetPosition() - TheCamera.GetPosition();
@@ -961,7 +962,7 @@ void CPlane::VehicleDamage(float fImpulse, uint16 nPieceType,
 
 // The rotation of frame pFrom given to frame pTo, which keeps its position (for
 // SilentPatch's extra flaps, in PreRender)
-static void CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo) {
+void CPlane::CopyFrameRotation(RwFrame *pFrom, RwFrame *pTo) {
   if (pFrom == nullptr || pTo == nullptr)
     return;
 
@@ -1526,7 +1527,7 @@ void CPlane::PreRender() {
   // and the stunt plane's smoke, one particle a frame in PC, as often as at 25
   // fps
   if (m_fxActive &&
-      FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0) {
+      Fx_c::FxParticlesThisFrame(PLANE_SMOKE_PUFFS_PER_FRAME, RandomSeed) > 0) {
     if (GetModelIndex() == MODEL_CROPDUST) {
       FxPrtMult_c fxMults(1.0f, 1.0f, 1.0f, 0.4f, 1.0f, 1.0f, 0.2f);
       CVector cropSprayOffset(0.0f, -0.5f, -0.5f);
@@ -1564,19 +1565,19 @@ void CPlane::PreRender() {
   }
 }
 
-// whether a material's alpha is neither 0 nor 255 (pData: a bool8)
-static RpMaterial *MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
+// whether a material's alpha is neither 0 nor 255 (pData: a bool)
+RpMaterial *CPlane::MaterialSeeThroughCB(RpMaterial *pMaterial, void *pData) {
   const RwUInt8 alpha = RpMaterialGetColor(pMaterial)->alpha;
   if (alpha != 0 && alpha != 255)
-    *static_cast<bool8 *>(pData) = true;
+    *static_cast<bool *>(pData) = true;
   return pMaterial;
 }
 
 // PS2 Visuals (#5791): whether PreRender left a propeller part see-through:
 // the still propeller fading out or the blurred disc fading in
-static bool8 PropSeeThrough(RwFrame *pFrame) {
+bool CPlane::PropSeeThrough(RwFrame *pFrame) {
   RpAtomic *pAtomic = nullptr;
-  bool8 bSeeThrough = false;
+  bool bSeeThrough = false;
   if (pFrame) {
     RwFrameForAllObjects(pFrame, GetCurrentAtomicObjectCB, &pAtomic);
     if (pAtomic)

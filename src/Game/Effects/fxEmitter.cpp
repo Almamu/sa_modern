@@ -303,7 +303,7 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
                       !(g_blendFunctions[m_srcBlendId] == rwBLENDSRCALPHA &&
                         g_blendFunctions[m_dstBlendId] == rwBLENDONE);
   RwUInt32 savedFog = FALSE; // the driver writes a RwUInt32
-  bool8 ps2FogOn = false;
+  bool ps2FogOn = false;
   if (ps2Fog)
     RwRenderStateGet(rwRENDERSTATEFOGENABLE, &savedFog);
 
@@ -344,8 +344,8 @@ void FxEmitterBP_c::Render(RwCamera *camPtr, uint32 txdHashKey,
     // drawn in PC, as often as at 25 fps here (fx.h); the particle's slot
     // spreads the frames
     if (renderInfo.smokeType > -1 &&
-        FxParticlesThisFrame(FX_TRAIL_SMOKE_PER_FRAME,
-                             prtPtr->m_nSlot) > // #6063
+        Fx_c::FxParticlesThisFrame(FX_TRAIL_SMOKE_PER_FRAME,
+                                   prtPtr->m_nSlot) > // #6063
             0) {
       float bright = CGeneral::GetRandomNumberInRange(-renderInfo.smokeBright,
                                                       renderInfo.smokeBright) /

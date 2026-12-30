@@ -200,29 +200,32 @@ RwBool CVisibilityPlugins::PluginAttach() {
 // every frame. The bisection finds the same link (the first as far or further:
 // the list is in order), so the list and what's drawn are PC's. Real names
 // unknown: new
-static CLink<CVisibilityPlugins::AlphaObjectInfo>
-    *AlphaEntityOrder[ALPHA_ENTITY_LIST_SIZE];
-static int32 NumAlphaEntityOrder;
+CLink<CVisibilityPlugins::AlphaObjectInfo>
+    *CVisibilityPlugins::ms_apAlphaEntityOrder[ALPHA_ENTITY_LIST_SIZE];
+int32 CVisibilityPlugins::ms_nNumAlphaEntityOrder;
 
-static CLink<CVisibilityPlugins::AlphaObjectInfo> *
-InsertIntoAlphaEntityList(CLinkList<CVisibilityPlugins::AlphaObjectInfo> &list,
-                          const CVisibilityPlugins::AlphaObjectInfo &info) {
-  int32 low = 0, high = NumAlphaEntityOrder;
+CLink<CVisibilityPlugins::AlphaObjectInfo> *
+CVisibilityPlugins::InsertIntoAlphaEntityList(
+    CLinkList<CVisibilityPlugins::AlphaObjectInfo> &list,
+    const CVisibilityPlugins::AlphaObjectInfo &info) {
+  int32 low = 0, high = ms_nNumAlphaEntityOrder;
   while (low < high) {
     int32 middle = (low + high) / 2;
-    if (AlphaEntityOrder[middle]->item >= info)
+    if (ms_apAlphaEntityOrder[middle]->item >= info)
       high = middle;
     else
       low = middle + 1;
   }
   CLink<CVisibilityPlugins::AlphaObjectInfo> *pNewLink = list.InsertBefore(
-      low < NumAlphaEntityOrder ? AlphaEntityOrder[low] : list.GetLast(), info);
+      low < ms_nNumAlphaEntityOrder ? ms_apAlphaEntityOrder[low]
+                                    : list.GetLast(),
+      info);
   if (pNewLink == nullptr)
     return nullptr;
-  memmove(&AlphaEntityOrder[low + 1], &AlphaEntityOrder[low],
-          (NumAlphaEntityOrder - low) * sizeof(AlphaEntityOrder[0]));
-  AlphaEntityOrder[low] = pNewLink;
-  NumAlphaEntityOrder++;
+  memmove(&ms_apAlphaEntityOrder[low + 1], &ms_apAlphaEntityOrder[low],
+          (ms_nNumAlphaEntityOrder - low) * sizeof(ms_apAlphaEntityOrder[0]));
+  ms_apAlphaEntityOrder[low] = pNewLink;
+  ms_nNumAlphaEntityOrder++;
   return pNewLink;
 }
 
@@ -280,8 +283,9 @@ void CVisibilityPlugins::Shutdown() {
 // lights stayed on for whatever was drawn next. Now CPed::Render draws the
 // weapon with the ped, under the ped's own lighting, and this pass draws only
 // the muzzle flashes, each ped's lighting set up and removed around its flash.
-static void RenderOneWeapon(CPed *pPed, RwFrame *pWeaponFrame, bool bWeapon,
-                            bool bMuzzleFlash, bool bLHand) {
+void CVisibilityPlugins::RenderOneWeapon(CPed *pPed, RwFrame *pWeaponFrame,
+                                         bool bWeapon, bool bMuzzleFlash,
+                                         bool bLHand) {
   RwFrameUpdateObjects(pWeaponFrame);
 
   if (bWeapon) {
@@ -1115,7 +1119,7 @@ void CVisibilityPlugins::GetAlphaListUse(int32 list, int32 *pUsed,
 
 void CVisibilityPlugins::InitAlphaEntityList() {
   m_alphaEntityList.Clear();
-  NumAlphaEntityOrder = 0; // #5827
+  ms_nNumAlphaEntityOrder = 0; // #5827
   m_alphaBoatAtomicList.Clear();
   m_alphaUnderwaterEntityList.Clear();
   m_alphaReallyDrawLastList.Clear();
