@@ -19,7 +19,7 @@ held) up to the last 4 bytes, the sum of all the bytes before them. `GenericSave
 |---|---|---|
 | 0 SIMPLE_VARIABLES | `GenericSave` | `CSimpleVariablesSaveStructure` (0x138 bytes): the version key, the mission name, the clock, the weather, the camera, the time of the save (a `SYSTEMTIME`) |
 | 1 SCRIPTS | `CTheScripts::Save` | main.scm's global variables (`ScriptSpace`, in 51,200-byte pieces), `script_brain_struct`s, the building swaps and invisible entities (a code and a pool index each), `connect_lods_objects`, `anim_group_attached_to_char`, the script counts, then each running script: its index, a `CRunningScriptSerialize` (0xe0, PC's 32-bit `CRunningScript`, its pointers as PC's addresses in `ScriptSpace`) and its PC and stack as offsets |
-| 2 POOLS | `CPools::Save` | the player on foot (pool index, model, ped type, `CPedSaveStructure` 0x18c with its `CWeaponSaveStructure`s, `CPlayerPedDataSaveStructure` 0x84 with `CPedClothesDesc`), the empty mission vehicles (`CVehicleSaveStructure` 0x68 with a `CMatrixSerialize`, and `CDamageManager` 0x18 for an automobile), the mission objects (`CObjectSaveStructure` 0x30) |
+| 2 POOLS | `CPools::Save` | the player on foot (its handle, model, ped type, `CPedSaveStructure` 0x18c with its `CWeaponSaveStructure`s, `CPlayerPedDataSaveStructure` 0x84 with `CPedClothesDesc`), then the mission objects (each one's handle, model and `CObjectSaveStructure` 0x30). No vehicle: PC's `CPools::Save` calls only the ped and object pools, and `SaveVehiclePool` (the empty mission vehicles, `CVehicleSaveStructure` 0x68 with a `CMatrixSerialize`, and `CDamageManager` 0x18 for an automobile) has no caller |
 | 3 GARAGES | `CGarages::Save` | the counts and flags, the safehouses' `CStoredCar`s (0x40), each garage as a `CSaveGarage` (0x50) |
 | 4 GAMELOGIC | `CGameLogic::Save` | the after-death start points (`CVector`s and headings) and the game state |
 | 5 PATHS | `CPathFind::Save` | the switched road nodes (`CNodesSwitchedOnOrOff`, 0x1c) |
@@ -162,6 +162,42 @@ the new scripts, and a save made with them loads in builds without the shift tha
 The original exe running the new main.scm doesn't shift, so it can't load older saves; the release's
 `data/script/README.txt` says so. sa_scm_sources' `tools/check-saves.py` keeps any script change to that one kind of
 growth: missions appended and code appended at the main section's end, nothing else moved.
+
+## The pools' sizes (#6062)
+
+The ped, vehicle and object pools are bigger than PC's (140, 110 and 350): 255, 255 and 1000 by default, sa.ini's
+`PoolPeds`, `PoolVehicles` and `PoolObjects` ([settings.md](settings.md#game)), chosen once at the start and never
+moved. A save names their entities by handle (the slot above a byte of reuse count, `CPool::GetIndex`): POOLS holds
+the player's and the mission objects', each made again at its slot as the game loads, and the scripts' variables
+(SCRIPTS: the globals and each running script's locals) hold any handle a script was given. PC's exe and the builds
+before #6062 can only read slots below PC's sizes: a mission object past PC's pool fails an older build's load (the
+#4427 bounds check), and PC writes past its pool.
+
+So **what a save can name takes PC's slots** (`CPool::NewInSavedRange`, Pool.h):
+
+- Each of the three pools keeps PC's size as its saved range (`CPool::SetSavedSize`, the `_SAVED` sizes of Pools.h).
+- While the scripts run (`CTheScripts::Process` sets `CPools::IsMakingForScripts`), every ped, vehicle and object made
+  takes a slot of the saved range: the player (`CREATE_PLAYER`), the missions' peds, cars and objects. Everything else (the traffic, the population, the map's objects made from their dummies, the projectiles)
+  takes the slots above first (`CPool::New`), and only those in the range once the slots above are all taken. So the
+  saved range is, for the scripts, PC's whole pool, and fuller only than PC's would be with more than PC's pool of
+  the rest.
+- An object a script makes takes nothing but a saved slot: with none free it's PC's full pool (`CObject::Create`
+  frees the temporary objects among them, `TryToFreeUpTempObjects`, then fails as PC does). A ped or a vehicle a
+  script makes takes a slot above when the range is full, as peds (but the player) and vehicles aren't saved.
+- The mission objects are the only objects saved (`CREATE_OBJECT` and `CREATE_OBJECT_NO_OFFSET` outside streamed
+  scripts and brains), so every handle in POOLS is below PC's size, and loads in PC's exe and in every build.
+- SCRIPTS' invisible entities (`SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE`) name a map object by its slot: one above
+  PC's pool is written as none. No build makes such an object again at its slot as a game loads (only the mission
+  objects are), so the setting didn't survive a load before either.
+- What isn't covered: a handle of a ped or a car the scripts were given but didn't make (the player's car, a random
+  ped), left in a variable when the game is saved. Peds and vehicles aren't saved, so after a load such a handle is
+  stale in every build, as on PC; above PC's size, PC's exe reads its slot's flags past its pool (a byte that's
+  almost never the handle's, so it's taken as gone), and builds since #6062 test the slot (`CPool::GetAt`).
+
+Old saves load unchanged: their handles are all below PC's sizes. **Replays:** a packet holds a ped's slot in a byte
+and a vehicle's slot plus one in a byte (`CPacketPedUpdate`, `CPacketVehicleUpdate`), so the pools go to 256 peds
+and 255 vehicles at most and the replay needs no change; its conversion tables are sized for those (replay.h). A
+`replay.rep` recorded with more than PC's pools, played by PC's exe, would read past its tables.
 
 ## The PS2 asset set (#5949)
 

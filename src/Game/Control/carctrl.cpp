@@ -173,12 +173,13 @@ bool CCarCtrl::bCarIsBeingCreated = false;
 // appear and go further out together and nothing pops in or out in view at the
 // new edge; and the counts (MaxNumberOfCarsInUse, the zone's popcycle count,
 // the 45 random cars) by its square, so the roads hold as many cars per metre
-// as on PC, to CAR_SPAWN_MAX_CARS (from about 1.9, so further out the roads are
-// sparser: the vehicle and ped pools stay PC's, as the saves hold their
-// handles). 1 is PC's, and the default. The scale goes only as far as what's
-// drawn: the removal distance stays within the time cycle's far clip and the
-// near scan that lists the vehicles to draw (CRenderer::ms_fSectorScanDist), so
-// in fog the cars stay PC's. Off the main map (no random cars),
+// as on PC, to CAR_SPAWN_MAX_CARS times the vehicle pool over PC's (#6062; 70
+// with PC's pool, from about 1.9, so further out the roads were sparser; 162
+// with 255 vehicles). 1 is PC's, and the default. The scale goes only as far as
+// what's drawn: the removal distance stays within the time cycle's far clip and
+// the near scan that lists the vehicles to draw
+// (CRenderer::ms_fSectorScanDist), so in fog the cars stay PC's. Off the main
+// map (no random cars),
 // 1. Kept in sa.ini ([Display] CarSpawnDistance, a number such as 1.5); read
 // once, set by the row at once
 static float ChosenCarSpawnDist = -1.0f;
@@ -218,13 +219,16 @@ float CCarCtrl::GetCarSpawnDistScale() {
 }
 
 // a count of PC's for the scale: times its square, as the area within the
-// distances grows, up to CAR_SPAWN_MAX_CARS (never below PC's own)
+// distances grows, up to CAR_SPAWN_MAX_CARS times the vehicle pool over PC's
+// (#6062: sa.ini's PoolVehicles; never below PC's own)
 float CCarCtrl::ScaleCarCount(float Count) {
   const float Scale = GetCarSpawnDistScale();
   if (Scale <= 1.0f)
     return Count;
-  return CMaths::Max(Count,
-                     CMaths::Min(Count * Scale * Scale, CAR_SPAWN_MAX_CARS));
+  const float MostCars = CAR_SPAWN_MAX_CARS *
+                         (float)CPools::GetVehiclePool().GetSize() /
+                         (float)NUM_VEHICLES_SAVED;
+  return CMaths::Max(Count, CMaths::Min(Count * Scale * Scale, MostCars));
 }
 
 // Keep Traffic When Turning (#5851; not PC's): sa.ini's [Game]
@@ -851,8 +855,8 @@ void CCarCtrl::GenerateOneRandomCar() {
                        CPopCycle::m_NumOther_Cars)))
       return;
     // and past PC's counts, a car only while the ped pool has room for its
-    // driver and passengers and the peds on foot (Pools.h's NUM_PEDS: a full
-    // pool can't make a ped)
+    // driver and passengers and the peds on foot (a full pool can't make a
+    // ped)
     if (TotalCarsOnMap >= CCarCtrl::MaxNumberOfCarsInUse *
                               LocalCarDensityMultiplier *
                               CPopulation::FindCarMultiplierMotorway() &&

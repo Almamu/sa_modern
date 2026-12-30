@@ -675,6 +675,22 @@ const UserSettingsKey UserSettingsKeys[] = {
      "Kilobytes of the buffer the world's models are read into, 0 (the "
      "default: PC's, as big as the largest file) to"
      " 65536; never less than the largest file"},
+    {"Game", "PoolPeds",
+     "Peds the game can hold at once, read at the start: 140 (PC's) to 256 "
+     "(the replay's most), 255 the default; the routes, task allocators and "
+     "attractors follow it"},
+    {"Game", "PoolVehicles",
+     "Vehicles the game can hold at once, read at the start: 110 (PC's) to "
+     "255 (the replay's most and the default)"},
+    {"Game", "PoolObjects",
+     "Objects the game can hold at once, read at the start: 350 (PC's) to "
+     "4000, 1000 the default"},
+    {"Game", "PoolEntryInfoNodes",
+     "The world sectors' entries of the peds, vehicles and objects, read at "
+     "the start: 500 (PC's) to 10000, 1000 the default"},
+    {"Game", "PoolQuadTreeNodes",
+     "The nodes of the map's quad trees, read at the start: 400 (PC's) to "
+     "4000, 600 the default"},
     {"Port", "RendererNote", nullptr},
     {"Port", "RendererStarting", nullptr},
     {"Port", "CrashReportShown", nullptr},
@@ -1631,6 +1647,17 @@ const NamedKey NamedKeys[] = {
      1, "1"}, // #5711, #5712
     {"StreamingBufferKB", "Game", "StreamingBufferKB", false, NamedKey::NUMBER,
      0, 65536, "0"},
+    // #6062: the pools' sizes, from PC's to their most (Pools.h's _SAVED,
+    // _DEFAULT and _MOST, QuadTree.h's NUM_QUADTREE_NODES*)
+    {"PoolPeds", "Game", "PoolPeds", false, NamedKey::NUMBER, 140, 256, "255"},
+    {"PoolVehicles", "Game", "PoolVehicles", false, NamedKey::NUMBER, 110, 255,
+     "255"},
+    {"PoolObjects", "Game", "PoolObjects", false, NamedKey::NUMBER, 350, 4000,
+     "1000"},
+    {"PoolEntryInfoNodes", "Game", "PoolEntryInfoNodes", false,
+     NamedKey::NUMBER, 500, 10000, "1000"},
+    {"PoolQuadTreeNodes", "Game", "PoolQuadTreeNodes", false, NamedKey::NUMBER,
+     400, 4000, "600"},
     {"RendererNote", "Port", "RendererNote", false, NamedKey::TEXT, 0, 0,
      nullptr},
     {"RendererStarting", "Port", "RendererStarting", false, NamedKey::TEXT, 0,

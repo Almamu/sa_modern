@@ -823,6 +823,13 @@ target_link_libraries(timer_helpers_test PRIVATE gtasa_port_flags)
 target_include_directories(timer_helpers_test PRIVATE ${ROOT}/src/Game)
 add_test(NAME timer_helpers COMMAND timer_helpers_test)
 
+# CPool's two ranges (#6062, docs/saves.md): PC's New slot for slot with no saved range, the slots above it first for
+# New and only within it for NewInSavedRange, and GetAt's bound
+add_executable(pool_ranges_test tests/pool_ranges.cpp)
+target_link_libraries(pool_ranges_test PRIVATE gtasa_port_flags)
+target_include_directories(pool_ranges_test PRIVATE ${ROOT}/src/Game)
+add_test(NAME pool_ranges COMMAND pool_ranges_test)
+
 # The skin pipeline's reinstance (#4848): skinmbr.cpp as it is, its calls stubbed in the test, which locks an instanced
 # 4-weight skinned geometry and checks the array drawn after the reinstance holds the same vertex bytes
 if(TARGET gtasa_renderer AND GL_BACKEND_FOUND)

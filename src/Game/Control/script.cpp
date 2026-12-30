@@ -4105,6 +4105,11 @@ void CTheScripts::Process() {
 
   // libGTASA's row 4061 has the `&&` at column 18: with the tab that is `while
   // (pCurrent &&`, 8 characters (` != NULL`) shorter than Android's text (rsw7)
+  // #6062: the peds, vehicles and objects the scripts make take the pools'
+  // slots a save can name first (CPools::IsMakingForScripts): their handles go
+  // into the scripts' variables and the save, which PC's exe and older builds
+  // read only below PC's pool sizes
+  CPools::SetMakingForScripts(true);
   while (pCurrent && !bBreakOutDueToSingleStep) {
     ScriptsUpdated++;
     pNextOne = pCurrent->pNext;
@@ -4117,6 +4122,7 @@ void CTheScripts::Process() {
     if (pCurrent && !pCurrent->bActive)
       break;
   }
+  CPools::SetMakingForScripts(false);
 
   CLoadingScreen::NewChunkLoaded();
 

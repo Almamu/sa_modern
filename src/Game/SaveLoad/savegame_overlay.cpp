@@ -1683,6 +1683,14 @@ void CTheScripts::Save() {
         EntityIndex = CPools::GetObjectPool().GetJustIndex_NoFreeAssert(
                           (CObject *)InvisibilitySettingArray[loop].pEntity) +
                       1;
+        // #6062: an object above PC's pool (a map object the script found,
+        // made by the population, never one it made) is none: no build makes
+        // it again at its slot as a game loads, so the setting was lost there
+        // anyway, and PC's exe would read its slot past its pool
+        if (EntityIndex > NUM_OBJECTS_SAVED) {
+          EntType = SAVED_ENTITY_NONE;
+          EntityIndex = 0;
+        }
       } else if (InvisibilitySettingArray[loop].pEntity->GetIsTypeDummy()) {
         EntType = SAVED_ENTITY_DUMMY;
         EntityIndex = CPools::GetDummyPool().GetJustIndex_NoFreeAssert(
