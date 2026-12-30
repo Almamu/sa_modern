@@ -72,6 +72,7 @@
 #include "../Vehicles/Vehicle.h"
 #include "../skeleton/platform.h"
 #include "MissingAssets.h"
+#include "gtasamf/embed.h" // not PC's: gtasamf's resource packs (spec 008)
 #include "weather.h"
 
 // The numbers left bare in this file (#4452) are Android's literals too: model
@@ -3600,6 +3601,14 @@ void CStreaming::RequestPlayerSection(int32 index, const char *pName,
 void CStreaming::RequestFile(int32 index, int32 posn, int32 size, int32 image,
                              int32 flags) {
   uint32 oldSize, oldPosn;
+
+  // not PC's: a player.img entry a resource pack replaces has the pack file's
+  // size (gtasamf, spec 008; its retail hook: the same function, before)
+  {
+    gtasamf_i32 packSize;
+    if (gtasamf_embed_request_file_size((uint32)posn, image, &packSize))
+      size = packSize;
+  }
 
   posn |= image << 24;
 
