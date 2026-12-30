@@ -317,17 +317,10 @@ void CCheat::DoCheats() {
 // Predator and the taxis' nitro (TAXINITRO, which PC's taxi missions give). The
 // sequences in the comments are the buttons in the order they're pressed; 11
 // aren't recovered, as only their hashes are in the PlayStation 2's code
-namespace {
-// the presses the PlayStation 2 keeps (AddToCheatString's window, 0x59D3E0).
-// Real name unknown: the PS2 has the literal
-const int32 PAD_CHEAT_STRING_LEN = 12;
-// how many pads are read, from pads.h's first. Real name unknown: a port
-// constant
-const int32 MAX_CHEAT_PADS = 8;
-
 // the pad's presses, newest first, as m_CheatString's keys
-char padCheatString[PAD_CHEAT_STRING_LEN + 1];
+char CCheat::ms_aPadCheatString[PAD_CHEAT_STRING_LEN + 1];
 
+namespace {
 struct PadCheatKey {
   uint32 hashKey; // CKeyGen::GetKey of the sequence's codes, newest first
   uint8 cheat;    // PC's eCheat
@@ -553,19 +546,20 @@ const struct {
     {7, '3'},  // R1
     {5, '4'},  // R2
 };
-const int32 NUM_PAD_CHEAT_BUTTONS =
-    sizeof(padCheatButtons) / sizeof(padCheatButtons[0]);
-
-bool padCheatButtonsHeld[MAX_CHEAT_PADS][NUM_PAD_CHEAT_BUTTONS];
-uint32 padCheatsFrame; // the frame DoPadCheats last ran on
+static_assert(CCheat::NUM_PAD_CHEAT_BUTTONS ==
+                  sizeof(padCheatButtons) / sizeof(padCheatButtons[0]),
+              "cheat.h's NUM_PAD_CHEAT_BUTTONS is padCheatButtons' count");
 } // namespace
+
+bool CCheat::ms_abPadCheatButtonsHeld[MAX_CHEAT_PADS][NUM_PAD_CHEAT_BUTTONS];
+uint32 CCheat::ms_nPadCheatsFrame; // the frame DoPadCheats last ran on
 
 void CCheat::DoPadCheats() {
   // presses only from one frame to the next: a frame DoCheats didn't run on (a
   // pause, the menu) only takes the buttons held, so a button pressed to leave
   // the menu isn't a press here
-  bool takePresses = CTimer::m_FrameCounter == padCheatsFrame + 1;
-  padCheatsFrame = CTimer::m_FrameCounter;
+  bool takePresses = CTimer::m_FrameCounter == ms_nPadCheatsFrame + 1;
+  ms_nPadCheatsFrame = CTimer::m_FrameCounter;
   // the Windows exes' SDL has no window of its own, so it reads the pads in the
   // background too: as PC's DISCL_FOREGROUND pads (dinput_pads.cpp), nothing is
   // taken while the game's window isn't the foreground one
@@ -577,9 +571,9 @@ void CCheat::DoPadCheats() {
                  PortPadGetState(pad, &state);
     for (int32 i = 0; i < NUM_PAD_CHEAT_BUTTONS; i++) {
       bool held = isPad && (state.buttons[padCheatButtons[i].padButton] & 0x80);
-      if (held && !padCheatButtonsHeld[pad][i] && takePresses)
+      if (held && !ms_abPadCheatButtonsHeld[pad][i] && takePresses)
         AddToPadCheatString(padCheatButtons[i].code);
-      padCheatButtonsHeld[pad][i] = held;
+      ms_abPadCheatButtonsHeld[pad][i] = held;
     }
   }
 }
@@ -596,16 +590,16 @@ void CCheat::AddToPadCheatString(char NewChar) {
   }
 
   for (i = PAD_CHEAT_STRING_LEN - 2; i >= 0; i--) {
-    padCheatString[i + 1] = padCheatString[i];
+    ms_aPadCheatString[i + 1] = ms_aPadCheatString[i];
   }
 
-  padCheatString[0] = NewChar;
-  padCheatString[PAD_CHEAT_STRING_LEN] = 0;
+  ms_aPadCheatString[0] = NewChar;
+  ms_aPadCheatString[PAD_CHEAT_STRING_LEN] = 0;
 
-  len = (uint32)strlen(padCheatString);
+  len = (uint32)strlen(ms_aPadCheatString);
 
   if (len >= CHEAT_MIN_LENGTH) {
-    strcpy(testStr, padCheatString);
+    strcpy(testStr, ms_aPadCheatString);
 
     for (j = len; j >= CHEAT_MIN_LENGTH; j--) {
       hashKey = CKeyGen::GetKey(testStr);
@@ -626,7 +620,7 @@ void CCheat::AddToPadCheatString(char NewChar) {
           m_bHasPlayerCheated = true;
           ActivateCheat(cheat);
 
-          padCheatString[0] = 0;
+          ms_aPadCheatString[0] = 0;
           return;
         }
       }
@@ -645,7 +639,7 @@ void CCheat::ResetCheats() {
 
   CTimer::SetTimeScale(1.0f);
   m_CheatString[0] = 0;
-  padCheatString[0] = 0; // the pads' presses too (#5701)
+  ms_aPadCheatString[0] = 0; // the pads' presses too (#5701)
   m_bHasPlayerCheated = false;
 }
 

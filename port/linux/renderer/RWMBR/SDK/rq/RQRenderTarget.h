@@ -58,5 +58,9 @@ public:
   static void RQ_BACKEND_MEMBER(Select)(RQRenderTarget *toSelect, bool force);
   static void Viewport(int x, int y, unsigned int width, unsigned int height);
   static void Clear(unsigned int flags, float *color, float depth, int stencil);
+  // smap7 (#6025): the scissor (y from the top; an empty rectangle turns it
+  // off), which Clear keeps to in every backend: the shadow map's atlas clears
+  // each cascade's square alone
+  static void Scissor(int x, int y, unsigned int width, unsigned int height);
   static void RQ_BACKEND_MEMBER(Delete)(RQRenderTarget *toDelete);
 };

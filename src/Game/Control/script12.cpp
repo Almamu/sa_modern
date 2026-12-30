@@ -141,6 +141,11 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
   int32 free_index;
   int32 loop;
 
+  // a model outside the model table isn't listed (#6173): PC kept it, and
+  // saved it
+  if (!CModelInfo::IsModelIndexValid(modelId))
+    return;
+
   // free_index is set after loop, where Android initialises it at its
   // declaration: cl keeps these two stores in source order (Android's order, or
   // `free_index = -1;` before the for, stores it first), and the original
@@ -163,6 +168,9 @@ void CTheScripts::AddToListOfSpecialAnimGroupsAttachedToCharModels(
 Bool8 CTheScripts::ScriptAttachAnimGroupToCharModel(Int32 PedModelIndex,
                                                     Char *pAnimGroupName) {
   CBaseModelInfo *pModelInfo;
+  // a model outside the model table attaches nothing (#6173)
+  if (!CModelInfo::IsModelIndexValid(PedModelIndex))
+    return FALSE;
   pModelInfo = CModelInfo::GetModelInfo(PedModelIndex);
   int32 index1 = pModelInfo->GetAnimFileIndex();
   int32 index2 = CAnimManager::GetAnimationBlockIndex(pAnimGroupName);
@@ -333,6 +341,11 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
       if (ModelIndex == 0)
         ModelIndex = -1;
       else if (ModelIndex < 0) {
+        // a model id outside UsedObjectArray fails the test (#6161)
+        if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+          UpdateCompareFlag(false);
+          return 0;
+        }
         ArrayIndex = -ModelIndex;
         ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
       }
@@ -881,6 +894,10 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     {
       int32 modelId = ScriptParams[0];
       ReadTextLabelFromScript(TextLabel1, SCRIPT_TEXT_LABEL_LENGTH);
+      // a model id outside UsedObjectArray does nothing (#6161), after the
+      // label is read
+      if (modelId < 0 && !CTheScripts::IsUsedObjectModelValid(modelId))
+        return 0;
       if (modelId < 0)
         modelId = CTheScripts::UsedObjectArray[-modelId].Index;
       CTheScripts::ScriptAttachAnimGroupToCharModel(modelId, TextLabel1);
@@ -1012,8 +1029,9 @@ Int8 CRunningScript::ProcessCommands2200To2299(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_CLOTHES_ITEM:
     CollectParameters(2);
-    // a player index outside CWorld::Players gives 0 for both (#6158)
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player whose clothes aren't
+    // allocated, gives 0 for both (#6158, #6161)
+    if (!CWorld::HasPlayerClothes(ScriptParams[0])) {
       ScriptParams[0] = 0;
       ScriptParams[1] = 0;
       StoreParameters(2);
@@ -1135,6 +1153,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_JUMP_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bDisablePlayerJump = FALSE;
     else
@@ -1300,6 +1321,12 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
     if (ModelIndex == 0)
       ModelIndex = -1;
     else if (ModelIndex < 0) {
+      // a model id outside UsedObjectArray gives -1, no ped (#6161)
+      if (!CTheScripts::IsUsedObjectModelValid(ModelIndex)) {
+        ScriptParams[0] = -1;
+        StoreParameters(1);
+        return 0;
+      }
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
@@ -1466,6 +1493,9 @@ Int8 CRunningScript::ProcessCommands2300To2399(Int32 CurrCommand) {
             ScriptParams[0]);
     ModelIndex = ScriptParams[1];
     if (ModelIndex < 0) {
+      // a model id outside UsedObjectArray does nothing (#6161)
+      if (!CTheScripts::IsUsedObjectModelValid(ModelIndex))
+        return 0;
       ArrayIndex = -ModelIndex;
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
@@ -2021,6 +2051,9 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
   switch (CurrCommand) {
   case COMMAND_SET_PLAYER_DISPLAY_VITAL_STATS_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bDisablePlayerDisplayVitalStats = FALSE;
     else
@@ -2387,6 +2420,9 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     pClosestObj = nullptr;
     ModelIndex = ScriptParams[4];
     if (ModelIndex < 0) {
+      // a model id outside UsedObjectArray does nothing (#6161)
+      if (!CTheScripts::IsUsedObjectModelValid(ModelIndex))
+        return 0;
       ArrayIndex = -ModelIndex;
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
@@ -2496,6 +2532,9 @@ Int8 CRunningScript::ProcessCommands2400To2499(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_PLAYER_CYCLE_WEAPON_BUTTON:
     CollectParameters(2);
+    // a pad number outside CPad's pads does nothing (#6161)
+    if (!CPad::IsPadIndexValid(ScriptParams[0]))
+      return 0;
     if (ScriptParams[1])
       CPad::GetPad(ScriptParams[0])->bDisablePlayerCycleWeapon = FALSE;
     else

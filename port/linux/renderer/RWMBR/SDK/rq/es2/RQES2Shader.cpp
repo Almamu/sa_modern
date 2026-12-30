@@ -256,6 +256,9 @@ void ES2Shader::InitializeAfterCompile() {
   mBindings[SCM_ObjectMatrix].Setup(fullProgram, "ObjMatrix");
   mBindings[SCM_NormalMatrix].Setup(fullProgram, "NormalMatrix");
   mBindings[SCM_ShadowMatrix].Setup(fullProgram, "ShadowMatrix"); // #6025
+  mBindings[SCM_ShadowRing0].Setup(fullProgram, "ShadowRing0");   // smap7
+  mBindings[SCM_ShadowRing1].Setup(fullProgram, "ShadowRing1");
+  mBindings[SCM_ShadowRing2].Setup(fullProgram, "ShadowRing2");
   vBindings[SCV_AmbientLightColor].Setup(fullProgram, "AmbientLightColor");
   vBindings[SCV_DirLightDiffuseColor].Setup(fullProgram,
                                             "DirLightDiffuseColor");
@@ -310,6 +313,12 @@ void ES2Shader::InitializeAfterCompile() {
   vBindings[SCV_ShadowParams].Setup(fullProgram, "ShadowParams");
   vBindings[SCV_ShadowLight].Setup(fullProgram, "ShadowLight");
   vBindings[SCV_ShadowCascade].Setup(fullProgram, "ShadowCascade");
+  vBindings[SCV_ShadowRings].Setup(fullProgram, "ShadowRings"); // smap7
+  vBindings[SCV_ShadowRings2].Setup(fullProgram, "ShadowRings2");
+  vBindings[SCV_ShadowTile0].Setup(fullProgram, "ShadowTile0");
+  vBindings[SCV_ShadowTile1].Setup(fullProgram, "ShadowTile1");
+  vBindings[SCV_ShadowTile2].Setup(fullProgram, "ShadowTile2");
+  vBindings[SCV_ShadowNearTile].Setup(fullProgram, "ShadowNearTile");
   bonesLocation = glGetUniformLocation(fullProgram, "Bones");
 }
 

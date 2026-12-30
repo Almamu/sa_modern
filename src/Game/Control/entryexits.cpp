@@ -127,6 +127,7 @@ void CEntryExitManager::Shutdown() {
   mp_QuadTree = nullptr;
 
   ms_entryExitStackPosn = 0;
+  CEntryExit::ms_spawnPoint = nullptr;
 }
 
 // Equivalent: the original has this one read of the flags as [base + index] the
@@ -153,6 +154,7 @@ void CEntryExitManager::ShutdownForRestart() {
   ms_bDisabled = false;
 
   ms_entryExitStackPosn = 0;
+  CEntryExit::ms_spawnPoint = nullptr;
 }
 
 void CEntryExitManager::Update() {
@@ -253,11 +255,24 @@ void CEntryExitManager::Update() {
 
     while (pLinkNode) {
       pEntryExit = static_cast<CEntryExit *>(pLinkNode->GetPtr());
-      if (pEntryExit->IsInArea(Pos3D) && (pEntryExit->flags & EEFLAG_ENABLED)) {
-        bInEntryExit = true;
-        if (!bDisabled && pEntryExit->TransitionStarted(pPlayerPed)) {
-          mp_Active = pEntryExit;
-          break;
+      if (pEntryExit->IsInArea(Pos3D)) {
+        if (pEntryExit->flags & EEFLAG_ENABLED) {
+          bInEntryExit = true;
+          if (!bDisabled && pEntryExit->TransitionStarted(pPlayerPed)) {
+            mp_Active = pEntryExit;
+            break;
+          }
+        } else if (pEntryExit == CEntryExit::ms_spawnPoint &&
+                   (ms_exitEnterState == EE_JUST_ENTERED ||
+                    ms_exitEnterState == EE_JUST_ENTERED2)) {
+          // PC only set bInEntryExit while EEFLAG_ENABLED was set. When exiting
+          // Ganton Gym (GYM1), main.scm's GYM thread runs on a 70 ms WAIT loop
+          // and briefly clears EEFLAG_ENABLED as currArea flips to 0; at 60 fps
+          // that window spans 2+ frames, letting EE_JUST_ENTERED drop to
+          // EE_DOING_NOTHING before GYM1 is re-enabled and immediately pulling
+          // CJ back inside. Keep the post-arrival guard while still inside the
+          // spawn marker.
+          bInEntryExit = true;
         }
       }
       pLinkNode = pLinkNode->GetNextPtr();
@@ -427,6 +442,8 @@ void CEntryExitManager::DeleteOne(int32 index) {
 
   CEntryExit *pEntryExit = mp_poolEntryExits->GetSlot(index);
 
+  if (pEntryExit == CEntryExit::ms_spawnPoint)
+    CEntryExit::ms_spawnPoint = nullptr;
   mp_QuadTree->DeleteItem(pEntryExit);
   mp_poolEntryExits->Delete(pEntryExit);
 }

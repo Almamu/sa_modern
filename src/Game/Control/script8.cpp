@@ -147,9 +147,10 @@ Int8 CRunningScript::ProcessCommands1400To1499(Int32 CurrCommand) {
     return 0;
   case COMMAND_IS_PLAYER_IN_INFO_ZONE:
     CollectParameters(1);
-    // a player index outside CWorld::Players fails the test (#6158); the label
-    // is still read, so the script goes on at the right place
-    if (!CWorld::IsPlayerIndexValid(ScriptParams[0])) {
+    // a player index outside CWorld::Players, or a player with no ped, fails
+    // the test (#6158, #6161); the label is still read, so the script goes on
+    // at the right place
+    if (!CWorld::HasPlayerPed(ScriptParams[0])) {
       ReadTextLabelFromScript(ZoneLabel, SCRIPT_TEXT_LABEL_LENGTH);
       UpdateCompareFlag(false);
       return 0;
@@ -1627,8 +1628,11 @@ Int8 CRunningScript::ProcessCommands1500To1599(Int32 CurrCommand) {
     CollectParameters(4);
     const int iAttractorID = CTheScripts::GetActualScriptThingIndex(
         ScriptParams[2], SCRIPT_THING_2D_EFFECT);
+    // and a model outside the model table makes no ped either, and gives -1
+    // (#6173)
     if (iAttractorID >= 0 &&
-        iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS) {
+        iAttractorID < CScripted2dEffects::MAX_NUM_SCRIPTED_EFFECTS &&
+        CModelInfo::IsModelIndexValid(ScriptParams[1])) {
       GetCorrectPedModelIndexForEmergencyServiceType(ScriptParams[0],
                                                      &ScriptParams[1]);
       if (ScriptParams[0] == PEDTYPE_COP)
