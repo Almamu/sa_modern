@@ -38,6 +38,7 @@
 #include "../Renderer/Streaming.h"
 #include "../Renderer/specialfx.h"
 #include "../Vehicles/cargen.h"
+#include "../skeleton/platform.h" // psGetEnvironment
 #include "GenericGameStorage.h"
 #include "SaveTranslation.h"
 #include <stdio.h>
@@ -186,7 +187,7 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
   // blocks read and written as a game with the PS2 asset set reads and writes
   // them (SaveTranslation.h), PC's form turned into the PS2's and back, which
   // must give the save's bytes again (tools/save-roundtrip.py codec --ps2)
-  if (const char *pTables = getenv("GTASA_SAVE_TRANSLATION_TABLES")) {
+  if (const char *pTables = psGetEnvironment("GTASA_SAVE_TRANSLATION_TABLES")) {
     std::string pcFile = pTables, ps2File;
     size_t split = pcFile.find(';');
     if (split != std::string::npos) {

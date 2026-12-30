@@ -1044,6 +1044,12 @@ RwBool psGetMemoryInfo(PsMemoryInfo *info) {
   return TRUE;
 }
 
+// Ours (#6143, skeleton/platform.h): the game's test and trace switches
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143, skeleton/platform.h)
+void psDebugOutput(const RwChar *text) { OutputDebugStringA(text); }
+
 void psDebugMessageHandler(RwDebugType type, const RwChar *str) {
   OutputDebugStringA(str);
   OutputDebugStringA("\n");

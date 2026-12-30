@@ -2019,7 +2019,8 @@ void CStreaming::ChooseMemoryBudget() {
 
   if (!CStreamingBudget::ms_bMemoryChoiceRead)
     ReadMemoryChoice();
-  CStreamingBudget::ms_bTrace = getenv("GTASA_STREAMING_TRACE") != nullptr;
+  CStreamingBudget::ms_bTrace =
+      psGetEnvironment("GTASA_STREAMING_TRACE") != nullptr;
 
   Int64 budget;
   Int64 most;

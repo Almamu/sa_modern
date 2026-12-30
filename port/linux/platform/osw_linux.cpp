@@ -233,6 +233,13 @@ LONG WriteRegistryDword(const char *name, DWORD value) {
 // ---- skeleton/platform.h ----
 
 void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
+
+// Ours (#6143): osw.cpp's, the CRT's getenv
+const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
+
+// Ours (#6143): the ports' log stands for a debugger's output, as win32.cpp's
+// OutputDebugStringA did
+void psDebugOutput(const RwChar *text) { PortLogInfo("%s", text); }
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
 }
