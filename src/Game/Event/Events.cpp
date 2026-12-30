@@ -675,13 +675,13 @@ bool CEventGunShot::IsCriminalEvent() const {
 void CEventGunShot::ReportCriminalEvent(CPed *pPed) const {}
 
 CEventVehicleCollision::CEventVehicleCollision(
-    const uint16 nPieceType, const float fImpulseMagnitude,
-    const CVehicle *pVehicle, const CVector &vNormal, const CVector &vPos,
-    const int iMoveState, uint16 nForceReaction)
+    const uint16 nPieceType, const float fImpulseMagnitude, CVehicle *pVehicle,
+    const CVector &vNormal, const CVector &vPos, const int iMoveState,
+    uint16 nForceReaction)
     : CEvent(), m_iPieceType(nPieceType), m_nForceReaction(nForceReaction),
-      m_fImpulseMagnitude(fImpulseMagnitude),
-      m_pVehicle(const_cast<CVehicle *>(pVehicle)), m_vNormal(vNormal),
-      m_vPos(vPos), m_iMoveState(iMoveState), m_iDirectionToWalkRoundCar(0) {
+      m_fImpulseMagnitude(fImpulseMagnitude), m_pVehicle(pVehicle),
+      m_vNormal(vNormal), m_vPos(vPos), m_iMoveState(iMoveState),
+      m_iDirectionToWalkRoundCar(0) {
   if (m_pVehicle)
     REGREF(m_pVehicle, &m_pVehicle);
 }
@@ -696,13 +696,13 @@ bool CEventVehicleCollision::TakesPriorityOver(const CEvent &otherEvent) const {
 }
 
 CEventPedCollisionWithPed::CEventPedCollisionWithPed(
-    const uint16 nPieceType, const float fImpulseMagnitude, const CPed *pPed,
+    const uint16 nPieceType, const float fImpulseMagnitude, CPed *pPed,
     const CVector &vNormal, const CVector &vPos, const int iPedMoveState,
     const int iOtherPedMoveState)
     : CEvent(), m_iPieceType(nPieceType),
-      m_fImpulseMagnitude(fImpulseMagnitude),
-      m_pOtherPed(const_cast<CPed *>(pPed)), m_vNormal(vNormal), m_vPos(vPos),
-      m_iPedMoveState(iPedMoveState), m_iOtherPedMoveState(iOtherPedMoveState) {
+      m_fImpulseMagnitude(fImpulseMagnitude), m_pOtherPed(pPed),
+      m_vNormal(vNormal), m_vPos(vPos), m_iPedMoveState(iPedMoveState),
+      m_iOtherPedMoveState(iOtherPedMoveState) {
   if (m_pOtherPed)
     REGREF(m_pOtherPed, &m_pOtherPed);
 }
@@ -846,16 +846,12 @@ bool CEventPedCollisionWithPed::AffectsPed(CPed *pPed) const {
   return true;
 }
 
-CEventObjectCollision::CEventObjectCollision(const uint16 nPieceType,
-                                             const float fImpulseMagnitude,
-                                             const CObject *pObject,
-                                             const CVector &vNormal,
-                                             const CVector &vPos,
-                                             const int iMoveState)
+CEventObjectCollision::CEventObjectCollision(
+    const uint16 nPieceType, const float fImpulseMagnitude, CObject *pObject,
+    const CVector &vNormal, const CVector &vPos, const int iMoveState)
     : CEvent(), m_iPieceType(nPieceType), m_iMoveState(iMoveState),
-      m_fImpulseMagnitude(fImpulseMagnitude),
-      m_pObject(const_cast<CObject *>(pObject)), m_vNormal(vNormal),
-      m_vPos(vPos) {
+      m_fImpulseMagnitude(fImpulseMagnitude), m_pObject(pObject),
+      m_vNormal(vNormal), m_vPos(vPos) {
   if (m_pObject)
     REGREF(m_pObject, &m_pObject);
 }
@@ -891,14 +887,13 @@ bool CEventObjectCollision::TakesPriorityOver(const CEvent &otherEvent) const {
 
 CEventBuildingCollision::CEventBuildingCollision(const uint16 nPieceType,
                                                  const float fImpulseMagnitude,
-                                                 const CBuilding *pBuilding,
+                                                 CBuilding *pBuilding,
                                                  const CVector &vNormal,
                                                  const CVector &vPos,
                                                  const int iMoveState)
     : CEvent(), m_iPieceType(nPieceType), m_iMoveState(iMoveState),
-      m_fImpulseMagnitude(fImpulseMagnitude),
-      m_pBuilding(const_cast<CBuilding *>(pBuilding)), m_vNormal(vNormal),
-      m_vPos(vPos) {
+      m_fImpulseMagnitude(fImpulseMagnitude), m_pBuilding(pBuilding),
+      m_vNormal(vNormal), m_vPos(vPos) {
   if (m_pBuilding)
     REGREF(m_pBuilding, &m_pBuilding);
 }
@@ -994,12 +989,10 @@ bool CEventBuildingCollision::IsHeadOnCollision(const CPed &ped) const {
   return bIsHeadOnCollision;
 }
 
-CEventDraggedOutCar::CEventDraggedOutCar(const CVehicle *pVehicle,
-                                         const CPed *pDraggingPed,
+CEventDraggedOutCar::CEventDraggedOutCar(CVehicle *pVehicle, CPed *pDraggingPed,
                                          const bool bIsDriver)
-    : CEventEditableResponse(),
-      m_pDraggingPed(const_cast<CPed *>(pDraggingPed)),
-      m_pVehicle(const_cast<CVehicle *>(pVehicle)), m_bWasDriver(bIsDriver) {
+    : CEventEditableResponse(), m_pDraggingPed(pDraggingPed),
+      m_pVehicle(pVehicle), m_bWasDriver(bIsDriver) {
   if (m_pVehicle)
     REGREF(m_pVehicle, &m_pVehicle);
   if (m_pDraggingPed)
@@ -1025,9 +1018,8 @@ bool CEventDraggedOutCar::AffectsPedGroup(CPedGroup *pPedGroup) const {
 }
 
 CPedDamageResponseCalculator::CPedDamageResponseCalculator(
-    const CEntity *pInflictor, const float fRawDamage,
-    const eWeaponType eWeaponUsed, const ePedPieceTypes ePieceType,
-    const bool bJumpedOutOfMovingCar)
+    CEntity *pInflictor, const float fRawDamage, const eWeaponType eWeaponUsed,
+    const ePedPieceTypes ePieceType, const bool bJumpedOutOfMovingCar)
     : m_pInflictor(pInflictor), m_fRawDamage(fRawDamage),
       m_eHitZone(ePieceType), m_eWeaponUsed(eWeaponUsed),
       m_bJumpedOutOfMovingCar(bJumpedOutOfMovingCar) {}
@@ -1058,9 +1050,8 @@ void CPedDamageResponseCalculator::ComputeDamageResponse(
   if (pVictim == FindPlayerPed())
     FindPlayerPed()->AnnoyPlayerPed(false);
   if (pVictim->IsPlayer() && m_pInflictor && m_pInflictor->GetIsTypePed()) {
-    CEventDamage eventDamage(const_cast<CEntity *>(m_pInflictor), 0,
-                             m_eWeaponUsed, m_eHitZone, 0, false,
-                             pVictim->m_nPedFlags.bInVehicle);
+    CEventDamage eventDamage(m_pInflictor, 0, m_eWeaponUsed, m_eHitZone, 0,
+                             false, pVictim->m_nPedFlags.bInVehicle);
     AsPlayerPed(pVictim)->MakeGroupRespondToPlayerTakingDamage(eventDamage);
   }
   if (damageResponse.m_fHealthLost + damageResponse.m_fArmourLost > 0.0f) {
@@ -1071,7 +1062,7 @@ void CPedDamageResponseCalculator::ComputeDamageResponse(
           CTimer::GetTimeInMilliseconds();
     pVictim->LastDamagedWeaponType = m_eWeaponUsed;
     if (m_pInflictor) {
-      pVictim->pLastDamageEntity = const_cast<CEntity *>(m_pInflictor);
+      pVictim->pLastDamageEntity = m_pInflictor;
       REGREF(pVictim->pLastDamageEntity, &pVictim->pLastDamageEntity);
       pVictim->LastDamagedTime = CTimer::GetTimeInMilliseconds();
       // the original tests whether the victim is in the player's group and
@@ -2500,11 +2491,10 @@ CEventVehicleHitAndRun::~CEventVehicleHitAndRun() {
 }
 
 CEventPedEnteredMyVehicle::CEventPedEnteredMyVehicle(
-    const CPed *pPedThatEnteredVehicle, const CVehicle *pVehicle,
-    const int iTargetDoor)
+    CPed *pPedThatEnteredVehicle, CVehicle *pVehicle, const int iTargetDoor)
     : CEventEditableResponse(),
-      m_pPedThatEnteredVehicle(const_cast<CPed *>(pPedThatEnteredVehicle)),
-      m_pVehicle(const_cast<CVehicle *>(pVehicle)), m_iTargetDoor(iTargetDoor) {
+      m_pPedThatEnteredVehicle(pPedThatEnteredVehicle), m_pVehicle(pVehicle),
+      m_iTargetDoor(iTargetDoor) {
   REGREF(m_pPedThatEnteredVehicle, &m_pPedThatEnteredVehicle);
   REGREF(m_pVehicle, &m_pVehicle);
 }

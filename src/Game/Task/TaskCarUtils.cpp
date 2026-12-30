@@ -855,9 +855,9 @@ bool CCarEnterExit::IsPathToDoorBlockedByVehicleCollisionModel(
   return false;
 }
 
-void CCarEnterExit::MakeUndraggedPassengerPedsLeaveCar(
-    const CVehicle &vehicle, const CPed *pDraggedPed,
-    const CPed *pDraggingPed) {
+void CCarEnterExit::MakeUndraggedPassengerPedsLeaveCar(CVehicle &vehicle,
+                                                       const CPed *pDraggedPed,
+                                                       CPed *pDraggingPed) {
   int i;
   for (i = 0; i < vehicle.m_nMaxPassengers; i++) {
     CPed *pPassenger = vehicle.pPassengers[i];
@@ -871,8 +871,8 @@ void CCarEnterExit::MakeUndraggedPassengerPedsLeaveCar(
   }
 }
 
-void CCarEnterExit::MakeUndraggedDriverPedLeaveCar(const CVehicle &vehicle,
-                                                   const CPed &pedGettingIn) {
+void CCarEnterExit::MakeUndraggedDriverPedLeaveCar(CVehicle &vehicle,
+                                                   CPed &pedGettingIn) {
   CPed *pDriver = vehicle.pDriver;
   CEventDraggedOutCar event(&vehicle, &pedGettingIn, true);
   pDriver->GetPedIntelligence()->AddEvent(event, false);

@@ -544,7 +544,7 @@ public:
                              CVector *pVecDamagePos, CVector *pVecDamageNormal,
                              eWeaponType weaponType) {}        // vtable 56
   virtual bool CanPedStepOutCar(bool bIgnoreSpeedCheck) const; // vtable 57
-  virtual bool CanPedJumpOutCar(CPed *pPed) const;             // vtable 58
+  virtual bool CanPedJumpOutCar(CPed *pPed);                   // vtable 58
   void FlagToDestroyWhenNextProcessed() override {}            // vtable 21
   virtual bool GetTowHitchPos(CVector &vecResult, bool bGenericPosOk,
                               CVehicle *pVeh); // vtable 59

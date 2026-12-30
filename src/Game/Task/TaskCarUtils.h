@@ -127,11 +127,11 @@ public:
   static bool
   IsPathToDoorBlockedByVehicleCollisionModel(const CPed &ped, CVehicle &vehicle,
                                              const CVector &door_pos);
-  static void MakeUndraggedPassengerPedsLeaveCar(const CVehicle &vehicle,
+  static void MakeUndraggedPassengerPedsLeaveCar(CVehicle &vehicle,
                                                  const CPed *pDraggedPed,
-                                                 const CPed *pDraggingPed);
-  static void MakeUndraggedDriverPedLeaveCar(const CVehicle &vehicle,
-                                             const CPed &pedGettingIn);
+                                                 CPed *pDraggingPed);
+  static void MakeUndraggedDriverPedLeaveCar(CVehicle &vehicle,
+                                             CPed &pedGettingIn);
   static void RemoveCarSitAnim(const CPed &ped);
   static void RemoveGetInAnims(const CPed &ped);
   static void AddInCarAnim(const CVehicle &Vehicle, CPed *pPed, bool bDriver);
