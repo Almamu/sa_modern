@@ -2687,7 +2687,7 @@ void CCarCtrl::SlowCarDownForPedsSectorList(CPtrList &list, CVehicle *pVehicle,
       CModelInfo::GetColModel(pVehicle->GetModelIndex()).GetBoundBoxMax().y;
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -2797,7 +2797,7 @@ void CCarCtrl::SlowCarDownForCarsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity == pVehicle) {
@@ -3184,7 +3184,7 @@ void CCarCtrl::SlowCarDownForObjectsSectorList(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3355,7 +3355,7 @@ void CCarCtrl::WeaveThroughCarsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -3775,7 +3775,7 @@ void CCarCtrl::WeaveThroughPedsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&
@@ -3860,7 +3860,7 @@ void CCarCtrl::WeaveThroughObjectsSectorList(CPtrList &list, CVehicle *pVehicle,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode() &&

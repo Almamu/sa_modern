@@ -588,7 +588,7 @@ bool8 CPlantMgr::_ColEntityCache_Update(const CVector &camPos,
           CPtrNode *pNode = List.GetHeadPtr();
 
           while (pNode) {
-            CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+            CEntity *pEntity = pNode->GetEntity();
             pNode = pNode->GetNextPtr();
 
             if (pEntity->m_nFlags.bIsProcObject)

@@ -2629,7 +2629,7 @@ bool CCollision::CheckCameraCollisionBuildings(int32 X, int32 Y, CColBox *pBox,
   bool bCheckFlyingStuff = pVehicle && pVehicle->m_nPhysicalFlags.bFlyer;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
@@ -2691,7 +2691,7 @@ bool CCollision::CheckCameraCollisionVehicles(int32 X, int32 Y, CColBox *pBox,
   static int32 gFramesToConsiderSittingOnStillTrue = 30;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
@@ -2749,7 +2749,7 @@ bool CCollision::CheckCameraCollisionObjects(int32 X, int32 Y, CColBox *pBox,
   bool bCollided = false;
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());
 
@@ -2784,7 +2784,7 @@ bool CCollision::CheckCameraCollisionPeds(int32 X, int32 Y, CVector *pPos,
   norm.Normalise();
 
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    CEntity *pEntity = pNode->GetEntity();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
       pEntity->SetScanCode(CWorld::GetCurrentScanCode());

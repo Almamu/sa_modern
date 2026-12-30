@@ -6994,7 +6994,7 @@ void CPed::MakeTyresMuddySectorList(CPtrList &list) {
   float DistSqr;
 
   while (pNode) {
-    pEntity = static_cast<CEntity *>(pNode->GetPtr());
+    pEntity = pNode->GetEntity();
     pVehicle = static_cast<CVehicle *>(pEntity);
     pNode = pNode->GetNextPtr();
 

@@ -149,7 +149,7 @@ void CCover::Update() {
     CPtrNode *pNode = m_ListOfProcessedBuildings.GetHeadPtr();
     while (pNode) {
       CPtrNode *pNextNode = pNode->GetNextPtr();
-      CEntity *pBuilding = static_cast<CEntity *>(pNode->GetPtr());
+      CEntity *pBuilding = pNode->GetEntity();
 
       if (!ShouldThisBuildingHaveItsCoverPointsCreated(
               static_cast<CBuilding *>(pBuilding))) {
@@ -184,7 +184,7 @@ void CCover::Update() {
           CPtrNode *pNode = List.GetHeadPtr();
 
           while (pNode) {
-            CEntity *pEntity = static_cast<CEntity *>(pNode->GetPtr());
+            CEntity *pEntity = pNode->GetEntity();
             if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
               pEntity->SetScanCode(CWorld::GetCurrentScanCode());
               if (ShouldThisBuildingHaveItsCoverPointsCreated(
