@@ -939,6 +939,13 @@ public:
   static void ReadObjectNamesFromScript();
   static void UpdateObjectIndices();
   static void ReadMultiScriptFileOffsetsFromScript();
+  // Whether a mission's number names one of MultiScriptArray's entries
+  // (#6158): LOAD_AND_LAUNCH_MISSION_INTERNAL launches nothing for one that
+  // doesn't
+  static bool IsMissionScriptIndexValid(int32 missionIndex);
+  // The number of decks SHUFFLE_CARD_DECKS shuffles for the script's count:
+  // at most the six CardStack holds (#6158)
+  static int32 GetNumCardDecksToShuffle(int32 numDecks);
   // Not PC's (#5954): saves hold the main section's script addresses as 1.0's
   // main.scm has them. The main section's code starts after main.scm's header,
   // whose mission table grows by 4 bytes a mission: sa_scm_sources' two-player
