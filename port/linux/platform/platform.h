@@ -1,13 +1,14 @@
-// The Linux port's platform layer: what its parts (the Win32 subset, the
-// window, input, settings, CD stream and the osw.cpp replacement) share. None
-// of it is the game's: the game sees only osw.h's and platform.h's functions,
-// which osw_linux.cpp defines on top of this (docs/linux-port.md, phase 1).
+// The Linux port's platform layer: what its parts (the ps... files and
+// threads, the window, input, settings, CD stream and the osw.cpp replacement)
+// share. None of it is the game's: the game sees only osw.h's and platform.h's
+// functions, which osw_linux.cpp defines on top of this (docs/linux-port.md,
+// phase 1).
 #pragma once
 
 #include <string>
 
 // A game path (backslashes, any case) as the file on disk, resolved against the
-// working directory (win32.cpp)
+// working directory (ps_files.cpp)
 std::string ResolvePath(const char *path);
 
 // ---- the folders (paths.cpp) ----

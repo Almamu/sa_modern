@@ -1,7 +1,7 @@
-// A counting semaphore for the POSIX layer (win32.cpp's CreateSemaphore, the
-// renderer glue's OS_Semaphore): POSIX's unnamed sem_t on Linux. macOS has no
-// unnamed semaphores (sem_init fails with ENOSYS) and no sem_timedwait, so
-// there (docs/macos-port.md#platform-layer) it's a count under a mutex and a
+// A counting semaphore for the POSIX layer (the renderer glue's OS_Semaphore):
+// POSIX's unnamed sem_t on Linux. macOS has no unnamed semaphores (sem_init
+// fails with ENOSYS) and no sem_timedwait, so there
+// (docs/macos-port.md#platform-layer) it's a count under a mutex and a
 // condition, with the same behaviour.
 #pragma once
 

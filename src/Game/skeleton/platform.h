@@ -43,10 +43,11 @@ RwBool psInitialize();
 void psTerminate();
 
 // Ours (#6143): threads and locks, as PC made them with Win32 (CreateThread,
-// critical sections). osw.cpp's are those calls; the ports' (osw_linux.cpp's)
-// are win32.cpp's pthread forms of them. A thread runs function(data) and its
-// return is the thread's exit code. Opaque: a PsThread is the thread's handle,
-// a PsMutex a critical section (a lock its holder may take again)
+// critical sections). osw.cpp's are those calls; the ports'
+// (port/linux/platform/ps_threads.cpp's) are pthreads that behave as they do. A
+// thread runs function(data) and its return is the thread's exit code. Opaque:
+// a PsThread is the thread's handle, a PsMutex a critical section (a lock its
+// holder may take again)
 struct PsThread;
 struct PsMutex;
 using PsThreadFunction = RwUInt32 (*)(void *data);
@@ -88,9 +89,10 @@ RwChar *psPathnameCreate(const RwChar *srcBuffer);
 
 // Ours (#6143): files and folders, as PC reached them with Win32 and the CRT
 // (CreateFileA, FindFirstFileA, MoveFileExA, _chdir...). osw.cpp's are those
-// calls; the ports' (osw_linux.cpp's) are win32.cpp's and the compat header's
-// forms of them, which find the game's paths (backslashes, any case) as
-// Windows' file system would (win32.cpp's ResolvePath). Most of the game's
+// calls; the ports' (port/linux/platform/ps_files.cpp's and osw_linux.cpp's)
+// are POSIX's and the compat header's, which find the game's paths
+// (backslashes, any case) as Windows' file system would (ps_files.cpp's
+// ResolvePath). Most of the game's
 // files are CFileMgr's (Core/FileMgr.h); these are for what it doesn't do
 struct PsFile;
 struct PsFileFind;
