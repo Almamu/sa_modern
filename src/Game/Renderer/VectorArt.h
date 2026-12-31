@@ -45,4 +45,10 @@ public:
   // the raster to draw for a sprite's texture: its vector icon's, or the
   // texture's own
   static RwRaster *SpriteRaster(RwTexture *pTexture);
+
+private:
+  // the map's worker and tiles and the icons: lunasvg's types and the C++
+  // library's threads, which this header leaves out, so VectorArt.cpp defines
+  // it (#6145: were file-scope there)
+  struct Art;
 };

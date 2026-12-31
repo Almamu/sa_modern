@@ -201,6 +201,12 @@ public:
   static int RunSaveRoundTrip(const char *pSaveFile, const char *pOutFolder);
 
 private:
+  // the round trip's helpers (SaveRoundTrip.cpp, #5854; #6145: were
+  // file-scope there): a block's Load or Save, and where each block's tag is
+  static bool LoadOrSaveBlock(int block, bool bLoad);
+  static bool FindBlockTags(const uint8 *pSave, int32 Size, const char *pTag,
+                            int32 *pStarts);
+
   // not in the DWARF (friends never are): these read the private statics
   friend char *GetSavedGameDateAndTime(int SlotNumber);
   friend class C_PcSave;

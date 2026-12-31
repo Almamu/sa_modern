@@ -5,7 +5,7 @@
 // user's levels (2026-12-29): Medium is PC at FX Very High, and PC's lower FX
 // levels are the levels below it, where they differ; above Medium is the port's
 // own. Shadow Quality (ShadowQuality.h) is one of them. A sa.ini from before
-// has VisualFXQuality only: LoadGraphicsQuality takes them from it, once
+// has VisualFXQuality only: CGraphicsQualityMgr::Load takes them from it, once
 // (UserSettings.cpp's CUserSettings::ReadGraphicsQuality). The settings show at
 // once.
 
@@ -57,31 +57,56 @@ enum eCloudQuality {
 #define TEXTURE_ANISOTROPY_MAX 0
 #define TEXTURE_ANISOTROPY_OFF 1
 
-int GetParticleQuality();
-void SetParticleQuality(int quality);
-int GetVegetationQuality();
-void SetVegetationQuality(int quality);
-int GetReflectionQuality();
-void SetReflectionQuality(int quality);
-int GetCloudQuality();
-void SetCloudQuality(int quality);
-int GetTextureAnisotropy();
-void SetTextureAnisotropy(int anisotropy);
-// the anisotropy a texture is given: none (1) to the card's maximum
-int TextureAnisotropyLevel();
-// the Texture Filtering row's (#6026): the level it shows (1 off, else the
-// samples; the default, the card's most, as 16 where the card says nothing),
-// the next or the one before (step 1 or -1, wrapping), and whether the
-// renderer has anisotropic filtering at all (Direct3D 9)
-int TextureAnisotropyShown();
-int NextTextureAnisotropy(int anisotropy, int step);
-bool IsTextureAnisotropyAvailable();
+struct CGraphicsQuality;
+struct RwTexture;
 
-// CMenuManager::LoadSettings: sa.ini's settings, or (a sa.ini from before
-// #6026) Visual FX Quality's, written in their place. True if there were no
-// settings at all (a new sa.ini): Medium's
-bool LoadGraphicsQuality();
-// every setting at an FX level's (the Visual FX Quality row's)
-void SetGraphicsQualityFromFx(int fxQuality);
-// the FX level the settings are closest to, for sa.ini's VisualFXQuality
-int GraphicsQualityToFx();
+// #6145: was free functions (GetParticleQuality and the others; Load was
+// LoadGraphicsQuality, SetFromFx SetGraphicsQualityFromFx, ToFx
+// GraphicsQualityToFx) and file-scope state. CGraphicsQuality (UserSettings.h)
+// is the settings' values
+class CGraphicsQualityMgr {
+public:
+  // GraphicsQuality.cpp's Shadow Quality (ShadowQuality.h): sa.ini's value
+  // (SHADOW_QUALITY_MEDIUM without one), and the row's change, written back
+  static int GetShadowQuality();
+  static void SetShadowQuality(int quality);
+
+  static int GetParticleQuality();
+  static void SetParticleQuality(int quality);
+  static int GetVegetationQuality();
+  static void SetVegetationQuality(int quality);
+  static int GetReflectionQuality();
+  static void SetReflectionQuality(int quality);
+  static int GetCloudQuality();
+  static void SetCloudQuality(int quality);
+  static int GetTextureAnisotropy();
+  static void SetTextureAnisotropy(int anisotropy);
+  // the anisotropy a texture is given: none (1) to the card's maximum
+  static int TextureAnisotropyLevel();
+  // the Texture Filtering row's (#6026): the level it shows (1 off, else the
+  // samples; the default, the card's most, as 16 where the card says nothing),
+  // the next or the one before (step 1 or -1, wrapping), and whether the
+  // renderer has anisotropic filtering at all (Direct3D 9)
+  static int TextureAnisotropyShown();
+  static int NextTextureAnisotropy(int anisotropy, int step);
+  static bool IsTextureAnisotropyAvailable();
+
+  // CMenuManager::LoadSettings: sa.ini's settings, or (a sa.ini from before
+  // #6026) Visual FX Quality's, written in their place. True if there were no
+  // settings at all (a new sa.ini): Medium's
+  static bool Load();
+  // every setting at an FX level's (the Visual FX Quality row's)
+  static void SetFromFx(int fxQuality);
+  // the FX level the settings are closest to, for sa.ini's VisualFXQuality
+  static int ToFx();
+
+private:
+  // the settings in use: Medium's until Load reads sa.ini's
+  static CGraphicsQuality ms_Chosen;
+
+  static void Save();
+  static void FreeMirrorBuffer();
+  static RwTexture *SetTextureAnisotropyCB(RwTexture *pTexture, void *pLevel);
+  static void ApplyAnisotropyToLoadedTextures();
+  static int MaxAnisotropyShown();
+};

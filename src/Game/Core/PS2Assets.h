@@ -23,23 +23,42 @@
 // those is the disc's (a copy of the whole folder), the log says so. PC's draw
 // distances, from assets' data\pc-map.txt, apply where the PS2's are shorter.
 
-// whether the game uses the PS2 asset set; decided at the first call, which
-// the start-up makes
-bool PS2AssetsInUse();
+// #6145: was free functions (PS2AssetsInUse and the others) and file-scope
+// state
+class CPS2Assets {
+public:
+  // whether the game uses the PS2 asset set; decided at the first call, which
+  // the start-up makes
+  static bool IsInUse();
 
-// a map file gta.dat names ("DATA\MAPS\LA\LAn.IDE") as the set's name for it,
-// "PS2:..." in pBuffer (PS2Disc.h: the game's ps2 folder's fixed copy first),
-// when the set is in use and the file isn't one kept as PC's; else pName
-const char *PS2AssetsName(const char *pName, char *pBuffer, size_t size);
+  // a map file gta.dat names ("DATA\MAPS\LA\LAn.IDE") as the set's name for it,
+  // "PS2:..." in pBuffer (PS2Disc.h: the game's ps2 folder's fixed copy first),
+  // when the set is in use and the file isn't one kept as PC's; else pName
+  static const char *Name(const char *pName, char *pBuffer, size_t size);
 
-// LoadLevel's, once the IDEs are loaded: each model of the PS2's whose draw
-// distance is shorter than the same model's in PC's map takes PC's
-void PS2AssetsApplyPcDrawDistances();
+  // LoadLevel's, once the IDEs are loaded: each model of the PS2's whose draw
+  // distance is shorter than the same model's in PC's map takes PC's
+  static void ApplyPcDrawDistances();
 
-// LoadScene's: whether a file's tcyc lines are left out (seabed.ipl's, with the
-// set in use)
-bool PS2AssetsSkipTimeCycleBoxes(const char *pFilename);
+  // LoadScene's: whether a file's tcyc lines are left out (seabed.ipl's, with
+  // the set in use)
+  static bool SkipTimeCycleBoxes(const char *pFilename);
 
-// the text of assets' data\pc-map.txt (tools/ps2-tables.py), read once; empty
-// when the game's folder hasn't it
-const char *PS2AssetsPcMap(size_t *pSize);
+  // the text of assets' data\pc-map.txt (tools/ps2-tables.py), read once; empty
+  // when the game's folder hasn't it
+  static const char *PcMap(size_t *pSize);
+
+private:
+  static bool ms_bDecided;
+  static bool ms_bInUse;
+  static bool ms_bPcMapRead;
+
+  static const char *BaseName(const char *pName);
+  static bool IsKept(const char *pName);
+  static bool IsMapFile(const char *pName);
+  static void Decide();
+
+  // pc-map.txt's text and the helpers that take the C++ library's strings,
+  // which this header leaves out as PS2Disc.h does; PS2Assets.cpp defines it
+  struct Files;
+};

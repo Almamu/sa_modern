@@ -62,6 +62,7 @@
 #include "skeleton/platform.h"
 #include "skeleton/skeleton.h"
 #include "win/GameState.h"
+#include "win/PadDevices.h"
 #include "win/osw.h"
 #include "win/win.h"
 #ifndef GTASA_VERSION
@@ -1678,12 +1679,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
-    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -2076,7 +2077,7 @@ static void HandleEvent(const PortEvent &event) {
     FrontEndMenuManager.WinMousePosY = event.y;
     break;
   case PORT_EVENT_PADS_CHANGED:
-    ReenumeratePads();
+    CPadDevices::ReenumeratePads();
     break;
   default:
     break;
@@ -2386,8 +2387,8 @@ int main(int argc, char **argv) {
                                       PortUserDirectory(),
                                       GtasamfLog,
                                       nullptr,
-                                      GtasamfRwTable(),
-                                      GtasamfGameTable()};
+                                      CGtasamfUi::GetRwTable(),
+                                      CGtasamfGame::GetTable()};
     gtasamf_embed_start(&gtasamfHost);
   }
 

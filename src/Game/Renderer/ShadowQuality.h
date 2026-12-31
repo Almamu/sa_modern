@@ -1,5 +1,7 @@
 #pragma once
 
+#include "GraphicsQuality.h" // CGraphicsQualityMgr::GetShadowQuality
+
 // Not PC's (#6025, #6026): Display > Graphics' "Shadow Quality" row, which
 // decides the shadows of things (peds, vehicles, objects, poles) apart from
 // Visual FX Quality, which decided them on PC. Kept in sa.ini ([Display]
@@ -40,10 +42,9 @@ enum eShadowQuality {
   NUM_SHADOW_QUALITIES,
 };
 
-// GraphicsQuality.cpp: sa.ini's value (SHADOW_QUALITY_MEDIUM without one), and
-// the row's change, written back
-int GetShadowQuality();
-void SetShadowQuality(int quality);
+// GraphicsQuality.cpp's CGraphicsQualityMgr::GetShadowQuality and
+// SetShadowQuality: sa.ini's value (SHADOW_QUALITY_MEDIUM without one), and the
+// row's change, written back (#6145: were free functions)
 
 // ShadowMap.cpp: whether the renderer draws the shadow map (High's and Very
 // High's; D3D9's doesn't)
@@ -51,7 +52,7 @@ bool IsShadowMapSupported();
 
 // whether the shadow map is the chosen kind of shadows (High or Very High)
 inline bool IsShadowMapChosen() {
-  return GetShadowQuality() >= SHADOW_QUALITY_HIGH;
+  return CGraphicsQualityMgr::GetShadowQuality() >= SHADOW_QUALITY_HIGH;
 }
 
 // whether the shadow map stands for the stencil and real-time shadows: chosen,
@@ -62,18 +63,20 @@ inline bool IsShadowMapDrawn() {
 
 // whether the vehicles' stencil shadows are drawn (PC's FX Medium and up)
 inline bool AreStencilShadowsWanted() {
-  return GetShadowQuality() >= SHADOW_QUALITY_LOW && !IsShadowMapDrawn();
+  return CGraphicsQualityMgr::GetShadowQuality() >= SHADOW_QUALITY_LOW &&
+         !IsShadowMapDrawn();
 }
 
 // whether a ped (the player or not) has a real-time shadow: the player's at
 // PC's FX High and up, everyone's at FX Very High
 inline bool IsRealTimeShadowWanted(bool isPlayer) {
   return !IsShadowMapDrawn() &&
-         (GetShadowQuality() >= SHADOW_QUALITY_MEDIUM ||
-          (isPlayer && GetShadowQuality() >= SHADOW_QUALITY_MEDIUM_LOW));
+         (CGraphicsQualityMgr::GetShadowQuality() >= SHADOW_QUALITY_MEDIUM ||
+          (isPlayer && CGraphicsQualityMgr::GetShadowQuality() >=
+                           SHADOW_QUALITY_MEDIUM_LOW));
 }
 
 // whether the shadows of things are drawn at all (not Disabled)
 inline bool AreObjectShadowsEnabled() {
-  return GetShadowQuality() != SHADOW_QUALITY_DISABLED;
+  return CGraphicsQualityMgr::GetShadowQuality() != SHADOW_QUALITY_DISABLED;
 }

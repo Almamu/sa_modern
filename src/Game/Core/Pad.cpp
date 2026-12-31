@@ -57,6 +57,7 @@ CPad Pads[MAX_PADS];
 // DInput8_GetMouseState and CapturePad. PsGlobal is in win.h: CPad::UpdateMouse
 // reads its mouse device (c8cfa4) directly, not through RsGlobal.ps (was the
 // invented extern pMouseDevice)
+#include "../win/PadDevices.h"
 #include "../win/osw.h"
 
 #include "../Renderer/PadGlyphs.h"
@@ -1966,14 +1967,14 @@ void CPad::UpdatePads() {
   Pads[0].UpdateMouse();
   // #5954: the first player's pad, which is the other one (or none) while the
   // second player has his (PadDevices.cpp); PC read the first pad always
-  if (PlayerOnePad() >= 0)
-    CapturePad(PlayerOnePad());
+  if (CPadDevices::PlayerOnePad() >= 0)
+    CapturePad(CPadDevices::PlayerOnePad());
   // not PC's (#5954): the second player's pad, into CPad 1 (PC gave it no
   // input, so the two-player games couldn't be played)
-  CapturePlayerTwoPad();
+  CPadDevices::CapturePlayerTwoPad();
   // the shake on the pads' motors (win/PadDevices.cpp, #4427 pad1): PC set it
   // and never played it
-  ProcessPadShake();
+  CPadDevices::ProcessPadShake();
 
   // Fix from SilentPatch (MIT, by Silent): the keyboard's new state is taken
   // before the pads read it. PC took it after them (#else below), so
