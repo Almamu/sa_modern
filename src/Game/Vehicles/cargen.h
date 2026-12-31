@@ -197,6 +197,10 @@ public:
                      const UInt8 chance_of_alarm, const UInt8 chance_of_locked,
                      const UInt16 imin_delay, const UInt16 imax_delay,
                      const int32 level, const Bool8 ignore_population_limit);
+  // Whether a script's model can be a generator's: -1 (a random car) or a
+  // vehicle's (#6181). CREATE_CAR_GENERATOR and its plate form make none for
+  // any other
+  static bool IsGeneratorModelValid(int32 model);
   static void RemoveCarGenerators(int32 level);
   static void Process();
   static bool Save();

@@ -605,10 +605,21 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
     return 0;
   case COMMAND_RESET_NUM_OF_MODELS_KILLED_BY_PLAYER:
     CollectParameters(1);
+    // PC cleared RegisteredKills' column for any player, so a wrong one wrote
+    // through the memory past it (or before it); it does nothing now (#6181)
+    if (!CWorld::IsPlayerIndexValid(ScriptParams[0]))
+      return 0;
     CDarkel::ResetModelsKilledByPlayer(ScriptParams[0]);
     return 0;
   case COMMAND_GET_NUM_OF_MODELS_KILLED_BY_PLAYER:
     CollectParameters(2);
+    // PC read RegisteredKills[model][player] with no test; a model or player
+    // outside the table counts 0 kills now (#6181)
+    if (!CDarkel::IsKillCountIndexValid(ScriptParams[1], ScriptParams[0])) {
+      ScriptParams[0] = 0;
+      StoreParameters(1);
+      return 0;
+    }
     TotalKills =
         CDarkel::QueryModelsKilledByPlayer(ScriptParams[1], ScriptParams[0]);
     ScriptParams[0] = TotalKills;

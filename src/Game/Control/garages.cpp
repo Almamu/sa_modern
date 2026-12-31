@@ -165,7 +165,10 @@ void CGarages::Update() {
   }
 
   if ((CTimer::m_FrameCounter & GARAGE_TIDY_FRAME_MASK) == GARAGE_TIDY_FRAME) {
-    if (++GarageToBeTidied >= MAX_NUM_GARAGES)
+    // #6065: each of the garages in turn, as PC's 50 (its array, which the
+    // game's own data fills) took them, not every slot of the larger array,
+    // which would tidy a garage less often
+    if (++GarageToBeTidied >= MAX(NumGarages, (UInt32)NUM_GARAGES_SAVED))
       GarageToBeTidied = 0;
     if (aGarages[GarageToBeTidied].Type != CGarage::GARAGE_NONE) {
       if (ABS(TheCamera.GetPosition().x - aGarages[GarageToBeTidied].MinX) >
@@ -185,6 +188,12 @@ Int16 CGarages::AddOne(float BaseX, float BaseY, float BaseZ, float Point1X,
                        float CeilingZ, UInt8 Type,
                        UInt32 ModelIndexToBeCollected, char *pName,
                        UInt32 FlagsFromMax) {
+  // a fix of PC's own (#6065, the wiki's Fixes page): PC added a garage with
+  // no test of its 50, so a map's 51st grge line wrote past aGarages, over
+  // NumGarages and what follows. One past the array is refused (no caller
+  // takes the index)
+  if (NumGarages >= MAX_NUM_GARAGES)
+    return -1;
   aGarages[NumGarages].MinX =
       MIN(MIN(MIN(BaseX, Point1X), Point2X), Point1X + Point2X - BaseX);
   aGarages[NumGarages].MaxX =

@@ -341,6 +341,16 @@ int16 CDarkel::QueryModelsKilledByPlayer(Int32 ModelIndex, Int32 PlayerIndex) {
   return RegisteredKills[ModelIndex][PlayerIndex];
 }
 
+// PC's GET_NUM_OF_MODELS_KILLED_BY_PLAYER took the model and the player from
+// the script with no test against RegisteredKills' DARKEL_NUM_MODELS models and
+// DARKEL_NUM_PLAYERS players, so a wrong one read the memory past the table (or
+// before it) as a count (#6181). Not a function of PC's: real name unknown,
+// named from its use in the script command
+bool CDarkel::IsKillCountIndexValid(int32 model, int32 player) {
+  return CModelInfo::IsModelIndexValid(model) && model < DARKEL_NUM_MODELS &&
+         CWorld::IsPlayerIndexValid(player);
+}
+
 // Equivalent: One byte: the unrolled loop's last lea is [esi + edi] in the
 // original and [edi + esi] here. Tried Result = x + Result, and an int16 MI,
 // which doesn't unroll

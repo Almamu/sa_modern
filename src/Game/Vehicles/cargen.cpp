@@ -761,10 +761,10 @@ Int32 CTheCarGenerators::CreateCarGenerator(
     const UInt8 chance_of_locked, const UInt16 imin_delay,
     const UInt16 imax_delay, const int32 level,
     const Bool8 ignore_population_limit) {
-  // #6065: or a vehicle past the stock ranges
+  // #6065: or a vehicle outside PC's range (a mod's)
   if (VisMod != -1 &&
       (VisMod < MODEL_LANDSTAL || VisMod > CARGEN_LAST_VEHICLE_MODEL) &&
-      !(VisMod >= MODEL_ID_EXTRA_START && CModelInfo::IsCarModel(VisMod)))
+      !IsGeneratorModelValid(VisMod))
     return -1;
 
   int32 i;
@@ -791,6 +791,21 @@ Int32 CTheCarGenerators::CreateCarGenerator(
   }
 
   return -1;
+}
+
+// PC's CREATE_CAR_GENERATOR took any model CreateCarGenerator's range lets by
+// (MODEL_LANDSTAL to CARGEN_LAST_VEHICLE_MODEL), the game's trees from 615 and
+// the ids 612-614 no .ide names among them. The generator kept it and saved
+// it, and once switched on CheckIfWithinRangeOfAnyPlayers took its model info
+// as a vehicle's: none at all for 612-614 (a crash), a tree's for the rest.
+// The commands make no generator for one now, so nothing but -1 or a vehicle
+// is saved, and the save keeps PC's form (#6181). Not a function of PC's: real
+// name unknown, named from its use in the script commands
+bool CTheCarGenerators::IsGeneratorModelValid(int32 model) {
+  if (model == -1)
+    return true;
+  return CModelInfo::IsModelIndexValid(model) &&
+         CModelInfo::IsVehicleModelType(model) != VEHICLE_TYPE_NONE;
 }
 
 void CTheCarGenerators::RemoveCarGenerators(int32 level) {
