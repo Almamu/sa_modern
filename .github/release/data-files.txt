@@ -20,9 +20,8 @@ changed.
 Install: copy the resourcepacks folder into your game's folder (or just the two packs into its
 resourcepacks folder, beside your own packs). The Mods window (F10, Resource packs) lists them, at
 the bottom, so your own packs and mods win where they change the same file (a data file that both
-change is merged, by gtasamf's rules), and turns each one off. On Linux and macOS, until gtasamf
-reads the game folder's resourcepacks there too, copy them into the user folder's resourcepacks
-(~/.local/share/gtasa-pc/resourcepacks on Linux) as well.
+change is merged, by gtasamf's rules), and turns each one off. That's the same on Windows, Linux
+and macOS: the game reads the packs from the game folder's resourcepacks.
 
 Without the packs the game reads its own 1.0 data files, with their bugs. Earlier releases put the
 fixed text files in data/ over your own: those copies still work, and differ from 1.0's only by the
