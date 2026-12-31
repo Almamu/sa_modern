@@ -2256,7 +2256,7 @@ void CFileLoader::LoadScene(const char *pFilename) {
           // #5949: the PS2's seabed.ipl has eight boxes PC's hasn't, shorter
           // draw distances over the sea bed, which the PS2 asset set leaves
           // out (PS2Assets.h)
-          if (!PS2AssetsSkipTimeCycleBoxes(pFilename))
+          if (!CPS2Assets::SkipTimeCycleBoxes(pFilename))
             LoadTimeCyclesModifier(pLine);
           break;
         default:
@@ -3044,14 +3044,14 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
       pFilename = pLine + 4;
       LoadingScreenLoadingFile(pFilename);
       // #5949: the PS2 asset set's map file (PS2Assets.h)
-      LoadObjectTypes(PS2AssetsName(pFilename, ps2Name, sizeof(ps2Name)));
+      LoadObjectTypes(CPS2Assets::Name(pFilename, ps2Name, sizeof(ps2Name)));
     } else if (!strncmp("IPL", pLine, 3)) {
       strcpy(filename,
-             PS2AssetsName(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
+             CPS2Assets::Name(pLine + 4, ps2Name, sizeof(ps2Name))); // #5949
 
       if (!startedLoadingIPLs) {
         // #5949: PC's draw distances where the PS2's are shorter
-        PS2AssetsApplyPcDrawDistances();
+        CPS2Assets::ApplyPcDrawDistances();
         MatchAllModelStrings();
       }
 

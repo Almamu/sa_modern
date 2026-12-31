@@ -124,7 +124,7 @@ s_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString) {
   // #5949: a file of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
   return FILE_HANDLE(
-      fopen(PS2DiscPath(pFilename, path, sizeof(path)), pReadString));
+      fopen(CPS2Disc::Path(pFilename, path, sizeof(path)), pReadString));
 }
 
 s_native CFileMgr::OpenFileForWriting(const char *pFilename) {

@@ -252,7 +252,7 @@ int CdStreamOpen(const char *pFilename, bool) {
   // #5949: an image of the player's PS2 disc ("PS2:" names, PS2Disc.h)
   char path[1024];
   imageFiles[i] =
-      open(ResolvePath(PS2DiscPath(pFilename, path, sizeof(path))).c_str(),
+      open(ResolvePath(CPS2Disc::Path(pFilename, path, sizeof(path))).c_str(),
            O_RDONLY);
   if (imageFiles[i] < 0)
     return -1;
