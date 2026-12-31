@@ -8,6 +8,21 @@ neither is drawn untextured, as PC draws it. This reads every model the .ide fil
 from the IMGs, and every texture name in the TXDs, and prints the misses as a Markdown table.
 
     python3 tools/missing-textures.py <game folder>
+    python3 tools/missing-textures.py --plan PLAN.json <game folder>
+
+--plan writes the fixes of #5731 that the data can carry, for tools/rwassets.py apply (sa_data_files' map fixes pack):
+- a name some other TXD has: that texture copied into the model's TXD (a vehicle's own, a cutscene model's own), from
+  the copy most TXDs have (the commonest data), or for a LOD's TXD (lod*) and a cutscene vehicle's (whose names are
+  vehicle.txd's, which it doesn't look in) the smallest copy (vehicle.txd's are uncompressed: the other cutscene
+  vehicles' are DXT); a model whose TXD no archive has (the .ide's placeholder CHANGEME) gets a new dictionary of that
+  name;
+- or, where it's right, a `txdp` parent instead: the model's TXD has none, one TXD in the same archive has all of its
+  missing names (and isn't one of its children), and that TXD is at most twice what the copies would add, so the link
+  loads little more than the copies would. Not for vehicles, whose models look in vehicle.txd and their own TXD only;
+- a name the model's own TXD has nearly (a typo: `nitwin01_LA_m` for `nitwin01_LA`, `dockwall3` for `dockwall1`): the
+  model's material renamed to it, in its DFF;
+- a name no TXD has: left as it is (PC draws it untextured). Also left: the hand objects (SHANDL, SHANDR, FHANDL,
+  FHANDR), which take their ped's texture at run time (CHandObject).
 
 cutscene.img's objects aren't in the .ide files: they load as special models (CStreaming::RequestSpecialModel) with
 the TXD of their own name if there is one, else generic, which is how they're checked here. player.img's clothes are
@@ -21,11 +36,18 @@ materials' texture chunks).
 A data tool: the build doesn't run it (tools/README.md).
 """
 import argparse
+import collections
+import hashlib
+import json
 import os
 import struct
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rwassets  # noqa: E402
+
 RUNTIME_TEXTURES = {"carplate", "carpback", "platecharset"}
+HAND_OBJECTS = {"shandl", "shandr", "fhandl", "fhandr"}  # CHandObject: the ped's texture, at run time
 
 
 def find_ci(root, rel):
@@ -145,9 +167,24 @@ def read_ides(game):
     return models, parents
 
 
+class Finder:
+    """an archive's entry (gta3.img, gta_int.img, cutscene.img) or a loose models/generic/ file of a game folder"""
+
+    def __init__(self, game):
+        self.game = game
+        self.imgs = {n: Img(p) for n, p in ((n, find_ci(game, "models/" + n))
+                                            for n in ("gta3.img", "gta_int.img", "cutscene.img")) if p}
+
+    def read(self, archive, entry):
+        if archive == "generic":
+            return open(find_ci(self.game, "models/generic/" + entry), "rb").read()
+        return self.imgs[archive].read(entry.lower())
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("game")
+    ap.add_argument("--plan", metavar="PLAN", help="write #5731's fixes for tools/rwassets.py apply")
     args = ap.parse_args()
 
     imgs = [Img(p) for p in (find_ci(args.game, "models/" + n) for n in ("gta3.img", "gta_int.img", "cutscene.img",
@@ -176,7 +213,7 @@ def main():
 
     models, parents = read_ides(args.game)
     vehicle_txd = txd_names("vehicle") or set()
-    rows, checked, no_dff, no_txd = [], 0, 0, set()
+    rows, checked, no_dff, no_txd, facts = [], 0, 0, set(), []
     dffs = {name: img for img in imgs for name in img.entries if name.endswith(".dff")}
     known = {m[0] for m in models.values()}
     cutscene = [img for img in imgs if img.name.lower() == "cutscene.img"]
@@ -224,6 +261,8 @@ def main():
                 missing.append(tex)
         if missing:
             rows.append((name, img.name, txd, parents.get(txd, ""), ide, missing))
+            facts.append(dict(model=name, img=img.name, txd=txd, vehicle=vehicle, special=section == "special",
+                              missing=missing))
 
     # where a missing name is, if anywhere: every TXD's names, once
     every = {}
@@ -245,6 +284,9 @@ def main():
             return "its TXD has " + ", ".join(sorted(near)[:3])
         return "in no TXD"
 
+    if args.plan:
+        return write_plan(args.plan, args.game, imgs, facts, parents, txd_names, every, cause, vehicle_txd)
+
     print("Models checked: %d (%d named in the .ide files aren't in the IMGs); with missing textures: %d; missing "
           "names: %d" % (checked, no_dff, len(rows), sum(len(r[5]) for r in rows)))
     if no_txd:
@@ -254,6 +296,109 @@ def main():
     for name, img, txd, parent, ide, missing in sorted(rows, key=lambda r: (r[1], r[4], r[0])):
         print("| %s | %s | %s%s | %s | %s |" % (name, img, txd, " (%s)" % parent if parent else "", ide,
                                                "; ".join("`%s` (%s)" % (t, cause(t, txd)) for t in missing)))
+
+
+
+def write_plan(out, game, imgs, facts, parents, txd_names, every, cause, vehicle_txd):
+    """#5731's fixes (the module's docstring) as JSON for rwassets.py apply; prints what it chose, by kind"""
+    archive_of = {}
+    for img in imgs:
+        for entry in img.entries:
+            if entry.endswith(".txd") and img.name.lower() != "player.img":
+                archive_of.setdefault(entry[:-4], img.name.lower())
+    finder = Finder(game)
+    natives = {}
+
+    def native(txd, name):
+        """(archive, the native chunk) of a TXD's texture"""
+        if txd not in natives:
+            archive = "generic" if txd == "vehicle" else archive_of[txd]
+            data = finder.read(archive, txd + ".txd")
+            natives[txd] = (archive, {n.lower(): c for n, c in rwassets.txd_natives(data)})
+        archive, found = natives[txd]
+        return archive, found[name.lower()]
+
+    def source(dest, name, vehicle_names):
+        """the TXD to copy a texture from"""
+        homes = every.get(name.lower(), [])
+        if not homes:
+            return "vehicle"
+        sizes = {t: len(native(t, name)[1]) for t in homes}
+        if dest.startswith("lod") or vehicle_names:
+            return min(homes, key=lambda t: (sizes[t], t))
+        groups = collections.defaultdict(list)
+        for t in homes:
+            groups[hashlib.sha1(native(t, name)[1][12:]).hexdigest()].append(t)
+        best = max(groups.values(), key=lambda g: (len(g), -min(sizes[t] for t in g)))
+        same = [t for t in best if archive_of.get(t) == archive_of.get(dest)]
+        return sorted(same or best)[0]
+
+    copies = collections.defaultdict(dict)  # dest TXD: {texture: source TXD}
+    renames = collections.defaultdict(list)  # (archive, model): [(old, new)]
+    left = []
+    for f in facts:
+        if f["model"] in HAND_OBJECTS:
+            left.append((f["model"], f["missing"], "a hand object: its ped's texture at run time"))
+            continue
+        for name in f["missing"]:
+            why = cause(name, f["txd"])
+            if why.startswith("in ") and why != "in no TXD":
+                copies[f["txd"]][name] = None
+            elif why.startswith("its TXD has "):
+                renames[(f["img"].lower(), f["model"])].append((name, sorted(why[12:].split(", "))[0]))
+            else:
+                left.append((f["model"], [name], "in no TXD"))
+    # each TXD's missing names: a txdp parent where it's right, else the copies
+    parents_new, plan = {}, []
+    is_vehicle = {f["txd"] for f in facts if f["vehicle"]}
+    for dest in sorted(copies):
+        names = sorted(copies[dest])
+        cutscene_vehicle = dest not in is_vehicle and all(n.lower() in vehicle_txd for n in names) and \
+            any(f["special"] and f["txd"] == dest for f in facts)
+        picks = {n: source(dest, n, cutscene_vehicle) for n in names}
+        cost = sum(len(native(picks[n], n)[1]) for n in names)
+        candidates = None
+        for n in names:
+            homes = set(every[n.lower()])
+            candidates = homes if candidates is None else candidates & homes
+        candidates = sorted(c for c in (candidates or ()) if c != dest and archive_of.get(c) == archive_of.get(dest)
+                            and dest not in _chain(c, parents))
+        size = {c: finder.imgs[archive_of[c]].entries[c + ".txd"][1] * 2048 for c in candidates}
+        fits = [c for c in candidates if size[c] <= 2 * cost]
+        if dest not in is_vehicle and dest not in parents and archive_of.get(dest) and fits and not cutscene_vehicle:
+            parents_new[dest] = min(fits, key=lambda c: (size[c], c))
+            continue
+        groups = collections.defaultdict(list)
+        for n in names:
+            groups[picks[n]].append(n)
+        edits = [dict(op="copy", **{"from": [native(src, ns[0])[0], src + ".txd"]}, textures=ns)
+                 for src, ns in sorted(groups.items())]
+        if archive_of.get(dest):
+            plan.append(dict(archive=archive_of[dest], entry=dest + ".txd", edits=edits))
+        else:  # the .ide's placeholder TXD (CHANGEME), which no archive has: a new dictionary in gta3.img
+            like = sorted(groups)[0]
+            plan.append(dict(archive="gta3.img", entry=dest + ".txd", new=True,
+                             like=[native(like, groups[like][0])[0], like + ".txd"], edits=edits))
+    for (archive, model), pairs in sorted(renames.items()):
+        plan.append(dict(archive=archive, entry=model + ".dff",
+                         edits=[dict(op="retexture", old=o, new=n) for o, n in pairs]))
+    with open(out, "w") as f:
+        json.dump(dict(plan=plan, txdp=parents_new, left=left), f, indent=1)
+    copied = sum(len(e["textures"]) for p in plan for e in p["edits"] if e["op"] == "copy")
+    print(f"copies: {copied} textures into {sum(1 for p in plan if p['entry'].endswith('.txd'))} TXDs; txdp: "
+          f"{len(parents_new)} ({sum(len(copies[d]) for d in parents_new)} names); renamed in DFFs: "
+          f"{sum(len(p) for p in renames.values())}; left: {sum(len(n) for _, n, _ in left)}")
+    for dest, parent in sorted(parents_new.items()):
+        print(f"txdp {dest}, {parent}: {', '.join(sorted(copies[dest]))}")
+    return 0
+
+
+def _chain(txd, parents):
+    seen = []
+    while txd and txd not in seen:
+        seen.append(txd)
+        txd = parents.get(txd)
+    return seen
 
 
 if __name__ == "__main__":
