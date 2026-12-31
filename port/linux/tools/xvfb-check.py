@@ -183,8 +183,11 @@ def main():
             if not args.no_sandbox:
                 # the whole tree as it is, but a /dev of bwrap's own (null, zero, random, tty, shm, pts) and no udev
                 # database; the X socket in /tmp stays reachable
+                # and the data folder read-only: since gtasamf 0.7.3 its state goes in the game folder, which it
+                # then only logs as read-only (STATE_READ_ONLY)
+                data = os.path.abspath(args.data)
                 command = ["bwrap", "--unshare-net", "--dev-bind", "/", "/", "--dev", "/dev", "--tmpfs", "/run/udev",
-                           "--die-with-parent", "--"] + command
+                           "--ro-bind", data, data, "--die-with-parent", "--"] + command
             game = subprocess.Popen(command, env=env, stdout=log, stderr=subprocess.STDOUT)
             time.sleep(args.seconds)
             if args.keys and game.poll() is None:
