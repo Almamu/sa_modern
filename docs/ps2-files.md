@@ -69,6 +69,12 @@ rather than starting a broken world. `cutscene.img`, `player.img` and `plants.da
 - **Two fixes:** the disc's `GEN_INTB.IPL` and `GEN_INT5.IDE` carry the two bugs that sa_data_files fixed for PC. The
   release's `ps2\` folder has them fixed, and the game reads them from there, in both layouts (a pack's, while the pack
   is the only one with that file).
+- **The release's map fixes pack** (`resourcepacks/sa_modern map fixes/`, sa_data_files' fixes of PC's map: its
+  `pack.ini` says `requires = pc-map`) is refused while the PS2's map is in use, copied over the game's files or as a
+  pack checked before it (gtasamf checks packs from the top of its list down, and the release's sit at the bottom):
+  the Mods window shows why. With the PS2's pack below it, the game stops at start-up naming the map files it takes
+  over, as for any pack that replaces them: move it down, or turn it off. The other pack, `sa_modern fixes` (the time
+  cycle, `object.dat`, `peds.ide`, which the PS2's set keeps as PC's), stays on.
 - **PS2 Visuals** (Display > Graphics) is separate: it gives the PS2's look to whichever models are used.
 
 ## Saves

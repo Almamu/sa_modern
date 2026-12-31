@@ -24,9 +24,11 @@
 #   PC 1.0 base, after checking that the base still compiles to the 1.0 files. Every archive above has the fixed
 #   main.scm and script.img in data/script. The same job stages the game's text data files that have fixes (README,
 #   "The data files"): datafiles/sources' pinned commit of sa_data_files, after checking that its base still is PC
-#   1.0's files and that its tree has only changed files. Every archive has those files, whole, at their paths in the
-#   game's folder (data/...). Only the changed ones are there (#5955): every other file is the player's own, and the
-#   job fails on a staged file that is still PC 1.0's. It also has the texts, compiled whole by tools/gxt.py from their
+#   1.0's files and that its tree has only changed files. Every archive has those files, whole: the fixes as gtasamf
+#   resource packs, resourcepacks/<pack>/ as sa_data_files has them (unpacked into the game's folder, that's the
+#   folder gtasamf reads packs from), sa_modern's own new data files at their paths in the game's folder (data/...).
+#   Only the changed ones are there (#5955): every other file is the player's own, and the job fails on a staged file
+#   that is still PC 1.0's (a text data file or an archive's entry: sa_data_files' sha256 lists). It also has the texts, compiled whole by tools/gxt.py from their
 #   changed tables and the base's others (text/american.gxt, french.gxt, german.gxt, italian.gxt, spanish.gxt). Those
 #   and the scripts are the only game files any of them has (the user's approval, #5055), with assets/: the game files
 #   this project draws itself, at their paths in the game's folder (models/padbtns.txd, the pads' button glyphs, #5634).
@@ -112,8 +114,11 @@ jobs:
           git -C datafiles/sources show "$base:originals.sha256" | awk '{print $1}' > "$RUNNER_TEMP/pc10.sha256"
           # and none of the ps2 set's may still be the PS2 disc's (#5949: ps2/originals.sha256)
           git -C datafiles/sources show "HEAD:ps2/originals.sha256" 2>/dev/null | awk '{print $1}' >> "$RUNNER_TEMP/pc10.sha256" || true
+          # nor any of the packs' archive entries still PC 1.0's (archives.sha256: every entry of gta3.img, gta_int.img
+          # and cutscene.img)
+          git -C datafiles/sources show "HEAD:archives.sha256" | grep -v '^#' | awk '{print $1}' >> "$RUNNER_TEMP/pc10.sha256"
           (cd "$RUNNER_TEMP/scm" && find . -type f ! -path './data/script/*' ! -path './text/*' ! -name 'README*' \
-            -exec sha256sum {} +) | while read -r digest f; do
+            ! -name 'pack.ini' -exec sha256sum {} +) | while read -r digest f; do
             if grep -qx "$digest" "$RUNNER_TEMP/pc10.sha256"; then
               echo "::error::$f is PC 1.0's (or the PS2 disc's) file, unchanged: the releases ship only changed files (#5955)"; exit 1
             fi
@@ -393,7 +398,9 @@ jobs:
               *.zip) list=$(unzip -Z1 "dist/gtasa-pc-$VERSION-$asset") ;;
               *) list=$(tar -tJf "dist/gtasa-pc-$VERSION-$asset") ;;
             esac
-            for f in data/script/main.scm data/script/script.img data/timecyc.dat data/maps/interior/gen_int5.ide \
+            for f in data/script/main.scm data/script/script.img "resourcepacks/sa_modern fixes/pack.ini" \
+                "resourcepacks/sa_modern fixes/data/timecyc.dat" "resourcepacks/sa_modern map fixes/pack.ini" \
+                "resourcepacks/sa_modern map fixes/data/maps/interior/gen_int5.ide" \
                 ps2/DATA/MAPS/INTERIOR/GEN_INT5.IDE data/pc-map.txt \
                 data/README-data-files.txt text/american.gxt text/french.gxt text/german.gxt text/italian.gxt \
                 text/spanish.gxt models/padbtns.txd fonts/Jost.ttf licences/Jost-OFL.txt licences/FreeType-FTL.txt \
@@ -403,7 +410,7 @@ jobs:
                 fonts/JostCyrillic.ttf licences/JostCyrillic-OFL.txt \
                 vector/map/sa-map.svg vector/icons/blips/radar_CJ.svg \
                 vector/icons/weapons/ak47.svg licences/lunasvg-LICENSE.txt licences/plutovg-LICENSE.txt; do
-              grep -qE "(^|/)$f\$" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
+              grep -qF "$f" <<< "$list" || { echo "::error::no $f in gtasa-pc-$VERSION-$asset"; exit 1; }
             done
             # and none of PC 1.0's files that no fix changes (the scm job's check holds every staged data file to that)
             for f in data/gta.dat data/handling.cfg models/effects.fxp stream.ini audio/CONFIG/AudioEventHistory.txt; do
