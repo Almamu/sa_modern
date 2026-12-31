@@ -10,8 +10,9 @@
 // isn't (the mod was taken out), "hide it, keep it" (docs/saves.md): the item
 // doesn't spawn, not even as the look-alike, its name is written again by
 // every later save, and it's dropped only once its slot is used for something
-// else (Reuse). After a load that hid anything, one notice lists what it hid
-// (ShowNotice).
+// else (Reuse). After a load that hid anything, the list of what it hid is
+// handed to gtasamf's Mods window (ReportMissing; until gtasamf has the call,
+// the log), and one short help message points there (ShowNotice).
 #pragma once
 
 #include "../Core/dma.h"
@@ -51,19 +52,31 @@ public:
   static void Reuse(uint8 block, int32 slot);
   // a new game or a load: nothing hidden
   static void Clear();
-  // after a load: one help message naming what it hid, if anything
+  // after a load that hid anything: what it hid to the Mods window
+  // (ReportMissing), and one help message pointing there (FES_MMS)
   static void ShowNotice();
 
 private:
+  // what a load hid: the name (a model's, or "colour N"), its block and slot
   struct ModelName {
     char text[32];
   };
+  struct Missing {
+    ModelName name;
+    uint8 block;
+    int32 slot;
+  };
+
   static std::map<std::pair<uint8, int32>, ModelName> ms_hidden;
   struct Colours {
     uint8 colours[8];
     int32 count;
   };
   static std::map<std::pair<uint8, int32>, Colours> ms_hiddenColours;
-  static std::vector<ModelName> ms_skipped;
-  static void NoteSkipped(const ModelName &name);
+  static std::vector<Missing> ms_skipped;
+  static void NoteSkipped(const ModelName &name, uint8 block, int32 slot);
+  // the hand-off to gtasamf's Mods window ("missing from this save"): one
+  // call to switch on once gtasamf's embed interface has it; the log until
+  // then
+  static void ReportMissing(const Missing &missing);
 };

@@ -1246,9 +1246,6 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
 
   const bool bModel = IsModelResource(index);
   if (bModel) {
-    // a model's id is below NUM_MODEL_INFOS (IsModelResource); the analyzer
-    // doesn't carry bModel's test this far
-    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     pModelInfo = CModelInfo::GetModelInfo(index);
     int32 animBlockIndex = pModelInfo->GetAnimFileIndex();
 
@@ -1435,9 +1432,6 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
 
   const bool bModel = IsModelResource(index);
   if (bModel) {
-    // a model's id is below NUM_MODEL_INFOS (IsModelResource); the analyzer
-    // doesn't carry bModel's test this far
-    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     pModelInfo = CModelInfo::GetModelInfo(index);
     CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary());
     rt = CFileLoader::FinishLoadClumpFile(pStream, index);

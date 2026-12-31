@@ -382,9 +382,10 @@ pack's colours taken out) the slot is hidden and kept, as for a model, and the n
 taken out), the item is kept but hidden: the generator makes nothing, the stored car isn't restored, the pickup isn't
 shown or collected, not even as the look-alike. Each later save writes its name again, so putting the mod back brings
 it back. It's dropped only once its slot holds something else: another generator in its slot, a car stored in its
-garage place once the others are taken, a new pickup in its slot. After a load that hid anything, one help message
-lists the names (`FES_MMS`, "This save's mod content is missing, so it was hidden:", in the five languages of
-sa_data_files' texts), and the log has a line for each.
+garage place once the others are taken, a new pickup in its slot. After a load that hid anything, the list of what it hid (each name, block and
+slot) is for gtasamf's Mods window (F10), its "missing from this save" (`CSaveModContent::ReportMissing`: the log until
+gtasamf's embed interface has the call), and one short help message points there (`FES_MMS`, "Some mod content in this
+save is missing. See the Mods window (F10) for details.", in the five languages of sa_data_files' texts).
 
 ## The PS2 asset set (#5949)
 

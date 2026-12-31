@@ -9,19 +9,14 @@
 #include "../FrontEnd/hud.h"
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
-#include "../Renderer/font.h"
 #include "../Text/text.h"
 #include "SaveTranslation.h"
-
-// the help box's text: the notice's start, then the names, at most this many
-// characters in all. Real name unknown
-#define SAVE_MOD_NOTICE_LENGTH 400
 
 std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
     CSaveModContent::ms_hidden;
 std::map<std::pair<uint8, int32>, CSaveModContent::Colours>
     CSaveModContent::ms_hiddenColours;
-std::vector<CSaveModContent::ModelName> CSaveModContent::ms_skipped;
+std::vector<CSaveModContent::Missing> CSaveModContent::ms_skipped;
 
 bool CSaveModContent::IsModModel(int32 model) {
   if (model >= MODEL_ID_EXTRA_START)
@@ -69,7 +64,7 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
     return model;
   }
   ms_hidden[std::make_pair(block, slot)] = name;
-  NoteSkipped(name);
+  NoteSkipped(name, block, slot);
   PortLogInfo("saves: block %d's slot %d is the model %s, which isn't "
               "loaded: it's hidden and kept (#6065)\n",
               (int)block, (int)slot, name.text);
@@ -120,7 +115,7 @@ void CSaveModContent::LoadColours(uint8 block, int32 slot, uint8 *pColours,
   ms_hiddenColours[std::make_pair(block, slot)] = hidden;
   ModelName name;
   snprintf(name.text, sizeof(name.text), "colour %d", (int)missing);
-  NoteSkipped(name);
+  NoteSkipped(name, block, slot);
   PortLogInfo("saves: block %d's slot %d has the colour %d, which carcols.dat "
               "hasn't: it's hidden and kept (#6065)\n",
               (int)block, (int)slot, (int)missing);
@@ -145,32 +140,30 @@ void CSaveModContent::Clear() {
   ms_skipped.clear();
 }
 
-void CSaveModContent::NoteSkipped(const ModelName &name) {
-  for (const ModelName &skipped : ms_skipped)
-    if (!strcmp(skipped.text, name.text))
-      return;
-  ms_skipped.push_back(name);
+void CSaveModContent::NoteSkipped(const ModelName &name, uint8 block,
+                                  int32 slot) {
+  Missing missing;
+  missing.name = name;
+  missing.block = block;
+  missing.slot = slot;
+  ms_skipped.push_back(missing);
+}
+
+void CSaveModContent::ReportMissing(const Missing &missing) {
+  // gtasamf's call goes here when its embed interface has one (the Mods
+  // window's "missing from this save"): the name, the block and the slot
+  PortLogInfo("saves: missing from this save: %s (block %d, slot %d)\n",
+              missing.name.text, (int)missing.block, (int)missing.slot);
 }
 
 void CSaveModContent::ShowNotice() {
   if (ms_skipped.empty())
     return;
-  char names[SAVE_MOD_NOTICE_LENGTH] = "";
-  for (const ModelName &name : ms_skipped) {
-    size_t used = strlen(names);
-    if (used + strlen(name.text) + 6 >= sizeof(names)) {
-      snprintf(names + used, sizeof(names) - used, "%s...", used ? ", " : "");
-      break;
-    }
-    snprintf(names + used, sizeof(names) - used, "%s%s", used ? ", " : "",
-             name.text);
-  }
-  char gxtNames[SAVE_MOD_NOTICE_LENGTH];
-  AsciiToGxtChar(names, gxtNames);
-  char text[SAVE_MOD_NOTICE_LENGTH + 200];
-  snprintf(text, sizeof(text), "%s %s", TheText.Get("FES_MMS"), gxtNames);
-  CHud::SetHelpMessage(text, false, false, false);
-  PortLogInfo("saves: the load hid %d models a mod had (#6065): %s\n",
-              (int)ms_skipped.size(), names);
+  for (const Missing &missing : ms_skipped)
+    ReportMissing(missing);
+  // a short pointer to the Mods window, which has the list
+  CHud::SetHelpMessage(TheText.Get("FES_MMS"), false, false, false);
+  PortLogInfo("saves: the load hid %d items of a mod's (#6065)\n",
+              (int)ms_skipped.size());
   ms_skipped.clear();
 }
