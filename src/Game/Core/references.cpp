@@ -19,8 +19,10 @@ void CReferences::Init() {
   // #6202: PC's 3000 for PC's 140 peds, scaled with the ped pool (#6062,
   // sa.ini's PoolPeds), whose peds hold most of them (their scanners, tasks
   // and events). PC's static array was full in the Windows dumps already
-  const int32 nRefs =
+  int32 nRefs =
       CPools::ScaleWithPeds(NUM_REFERENCES, CPools::GetPedPool().GetSize());
+  if (nRefs < NUM_REFERENCES) // never fewer than PC's
+    nRefs = NUM_REFERENCES;
   if (aRefs == nullptr || nNumRefs != nRefs) {
     delete[] aRefs;
     aRefs = new CReference[nRefs];
