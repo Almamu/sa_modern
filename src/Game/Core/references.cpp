@@ -1,4 +1,5 @@
 #include "references.h"
+#include "../Buildings/Building.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Peds/PedGroup.h"
 #include "../Peds/PlayerPed.h"
@@ -9,19 +10,33 @@
 #include "player.h"
 
 CReference *CReferences::pEmptyList;
-CReference CReferences::aRefs[NUM_REFERENCES];
+CReference *CReferences::aRefs;
+int32 CReferences::nNumRefs;
 
 void CReferences::Init() {
-  Int16 C;
+  int32 C;
+
+  // #6202: PC's 3000 for PC's 140 peds, scaled with the ped pool (#6062,
+  // sa.ini's PoolPeds), whose peds hold most of them (their scanners, tasks
+  // and events). PC's static array was full in the Windows dumps already
+  int32 nRefs =
+      CPools::ScaleWithPeds(NUM_REFERENCES, CPools::GetPedPool().GetSize());
+  if (nRefs < NUM_REFERENCES) // never fewer than PC's
+    nRefs = NUM_REFERENCES;
+  if (aRefs == nullptr || nNumRefs != nRefs) {
+    delete[] aRefs;
+    aRefs = new CReference[nRefs];
+    nNumRefs = nRefs;
+  }
 
   pEmptyList = &aRefs[0];
 
-  for (C = 0; C < NUM_REFERENCES; C++) {
+  for (C = 0; C < nNumRefs; C++) {
     aRefs[C].pNext = &aRefs[C] + 1;
     aRefs[C].ppReferenceAddress = nullptr;
   }
 
-  aRefs[NUM_REFERENCES - 1].pNext = nullptr;
+  aRefs[nNumRefs - 1].pNext = nullptr;
 }
 
 Int32 CReferences::ListSize(CReference *pListHead) {
@@ -88,6 +103,24 @@ void CEntity::RegisterReference(CEntity **ppAddress) {
         if (CReferences::pEmptyList)
           break;
       }
+    }
+  }
+
+  // A fix of PC's own bug (#6202): PC stopped at the objects, so a
+  // reference a building still had to a pointer that had moved on (to another
+  // ground under a ped, another plant entry) was only freed when the building
+  // streamed out, and once those filled the list, REGREF did nothing: the
+  // pointer wasn't cleared when its entity was deleted. In the Windows dumps a
+  // homie's hold task kept its bottle after the object was deleted, then held
+  // whatever object took the slot next (a pole, a fence) or crashed. As a last
+  // resort every building is pruned, which frees them all at once
+  if (CReferences::pEmptyList == nullptr) {
+    CBuildingPool &buildingPool = CPools::GetBuildingPool();
+    int32 i = buildingPool.GetSize();
+    while (i--) {
+      pEntity = buildingPool.GetSlot(i);
+      if (pEntity && pEntity->pReferences)
+        pEntity->PruneReferences();
     }
   }
 

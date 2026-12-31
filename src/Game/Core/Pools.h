@@ -251,9 +251,11 @@ public:
   static int32 GetObjectRef(CObject *pObject);
   static CObject *GetObject(int32 nRef);
 
-private:
-  // sa_modern's (#6062), not PC's: a pool's size from sa.ini, and a pool that
-  // follows the peds scaled with them (Pools.cpp)
-  static int32 ChoosePoolSize(const char *pKey, int32 byDefault);
+  // sa_modern's (#6062), not PC's: a pool that follows the peds scaled with
+  // them (Pools.cpp; CReferences::Init's references too)
   static int32 ScaleWithPeds(int32 nSaved, int32 nPeds);
+
+private:
+  // sa_modern's (#6062), not PC's: a pool's size from sa.ini (Pools.cpp)
+  static int32 ChoosePoolSize(const char *pKey, int32 byDefault);
 };
