@@ -2326,7 +2326,10 @@ How a unit gets through:
   the game (`/J`), the precompiled header's text forced in (`/FI`), `-iquote` of each source's folder (cl searches the
   folders of every open file), `-Wno-narrowing`, and with clang `-fdelayed-template-parsing` and `-fno-strict-return` (cl returns what's in eax from a function that ends
   without a return, as `AEVorbisDecoder.cpp`'s `vorbisCloseCB` does; clang took the end as unreachable and ran on into
-  `vorbisSeekCB` from libvorbisfile's `ov_clear`).
+  `vorbisSeekCB` from libvorbisfile's `ov_clear`). `-fno-lifetime-dse` where the compiler has it (clang 23, gcc;
+  #6201): a destructor's last stores are kept, as cl keeps them. `~CPlaceable` points a deleted entity's matrix at
+  `gDummyMatrix` for the pointers the game still holds to it, and clang 23 dropped that store, so a ped that had seen
+  a car before it was deleted crashed on the car's null matrix.
 
 ### Side by side with the Windows build (#4464)
 

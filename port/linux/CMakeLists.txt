@@ -229,6 +229,17 @@ elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(gtasa_port_flags INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-Wno-template-body>)
   endif()
 endif()
+# A destructor's last stores into its object are kept, as cl keeps them (#6201). The game reads entities it has
+# deleted through pointers it still holds (PC's own), and ~CPlaceable points a deleted entity's matrix at
+# gDummyMatrix (Android's) so that those reads find one. clang 23 drops such stores at -O2 and -O3 (-flifetime-dse,
+# on by default; gcc has had it since gcc 6), which left the deleted car's matrix null: a ped that had seen the car
+# crashed walking round it (CTaskComplexWalkRoundCar::ControlSubTask) or scanning it (the vehicle collision
+# scanner's closest car). clang 21 and 22 keep the store, and refuse the flag
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fno-lifetime-dse GTASA_HAVE_NO_LIFETIME_DSE)
+if(GTASA_HAVE_NO_LIFETIME_DSE)
+  target_compile_options(gtasa_port_flags INTERFACE $<$<COMPILE_LANGUAGE:CXX>:-fno-lifetime-dse>)
+endif()
 # a printf- or scanf-family call's arguments checked against its format (#4427, scanA: the game's calls have no size
 # mismatch left), a warning only: clang checks them anyway, gcc only with -Wall. nixpkgs' clang wrapper hides the
 # printf family's from it (_FORTIFY_SOURCE's inlines carry no format attribute under clang): a scan for them sets
