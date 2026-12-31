@@ -97,9 +97,19 @@ choice, 2026-12-30): PC drew an 8-bit frame, with colour bands in the sky and in
 
 **What needs a restart** (#6026). Every row of Display's pages is used at once, except two that the game reads only at
 the start: Screen's **Renderer** (RenderWare's driver is picked before the menu) and **Monitor** (the display is opened
-with the device). On leaving the Screen page with either of them different from the one in use, the menu says once "A
-restart is required for all the changes to take effect" (`FED_RST`): in PC's helper text's place, or above the PS2
-style's tabs. Skip Intro and Start-up Window are about the start itself, so they say nothing. The rows without a menu
+with the device). On leaving the Screen page with either of them different from the one in use, the menu asks "These
+changes take effect after a restart. Restart now?" (restart1; `FED_RSQ`, or in a game `FED_RSW`, which adds "All
+progress since the last save game will be lost."), No first, in Quit Game's form, in both menu styles (in the PS2
+style's Display tab, as Restore Defaults' question). **Yes** saves `sa.ini` and ends the game as Quit Game does (the
+game, the audio, the device and its window, gtasamf), then starts it again with the same executable, command line and
+starting folder, which takes the saved choices without the start-up window: on Windows a new process
+(`CreateProcess` of the exe with `GetCommandLine`), which waits for the old one to end before its single-instance
+check, as the start-up window's renderer restart does; on Linux and macOS the same process, `exec`'d again
+(`/proc/self/exe`, or the `.app`'s executable). **No** (or Back) goes on to Display, and the menu says "A restart is
+required for all the changes to take effect" (`FED_RST`): in PC's helper text's place, or above the PS2 style's tabs;
+the same choices don't ask again, only say that, until one changes. The question is asked from the pause menu too,
+where a game is lost as Quit Game loses it: gtasamf's Mods window says itself what of a mod applies at the next start
+(its data files), and doesn't ask. Skip Intro and Start-up Window are about the start itself, so they say nothing. The rows without a menu
 place below (the streaming's, the fog's, `LogFile`...) are read at the start too, unless their line says otherwise.
 
 | key | meaning | values | default | was |

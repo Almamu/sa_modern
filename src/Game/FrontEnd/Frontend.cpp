@@ -840,6 +840,23 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         pMainString =
             TheText.Get(aScreens[CurrentScreen].m_aEntries[0].m_szName);
       break;
+    case SCR_RESTART_ASK: {
+      // not PC's (restart1): FED_RSQ before a game, FED_RSW in one (the
+      // table's), which says that what wasn't saved is lost, as Quit Game's
+      // FEQ_SRE does. sa_data_files' in each language, with their English
+      // standing in for a text without them, as FET_STF's does
+      static char RestartAskText[] =
+          "These changes take effect after a restart. Restart now?";
+      static char RestartAskInGameText[] =
+          "These changes take effect after a restart. Restart now? All "
+          "progress since the last save game will be lost.";
+      pMainString = TheText.Get(
+          m_MainMenu ? "FED_RSQ"
+                     : aScreens[CurrentScreen].m_aEntries[0].m_szName);
+      if (pMainString[0] == '\0')
+        pMainString = m_MainMenu ? RestartAskText : RestartAskInGameText;
+      break;
+    }
     case SCR_SAVEGAMEPROCEED:
       switch (CGenericGameStorage::GetSlot(
           m_nSaveSlotChosen)) // #5738: PC's SelectedSlot
@@ -3049,9 +3066,25 @@ void CMenuManager::SwitchToNewScreen(int8 newCurrentScreen) {
   // #6026 (the user's request, 2026-12-29): leaving Display > Screen with a
   // setting the game reads only at the start (Renderer, Monitor) changed from
   // the one in use, the restart notice, once (Frontend_PC.cpp's
-  // IsRestartNeeded); nothing while the rows change
+  // IsRestartNeeded); nothing while the rows change. restart1 (the user's
+  // request, 2026-12-31): first the question whether to restart now
+  // (SCR_RESTART_ASK), in the place of where leaving went (Display, the
+  // question's parent: Back and Escape leave Screen for it in both menu
+  // styles); its No, or Back, goes there with the notice, and the same choices
+  // don't ask again (ShouldAskToRestart)
   if (PreviousScreen == SCR_DISPLAY_SCREEN &&
       CurrentScreen != SCR_DISPLAY_SCREEN && IsRestartNeeded()) {
+    if (ShouldAskToRestart()) {
+      CurrentScreen = SCR_RESTART_ASK;
+      CurrentOption = 0; // its No, the first row after the question
+    } else {
+      SetHelperText(HELPER_RESTART);
+      DefaultsFadeCounter = HELPER_RESTART_FADE_START;
+    }
+  }
+  if (PreviousScreen == SCR_RESTART_ASK &&
+      CurrentScreen != SCR_QUITTING_TO_OS) {
+    DeclineRestart();
     SetHelperText(HELPER_RESTART);
     DefaultsFadeCounter = HELPER_RESTART_FADE_START;
   }

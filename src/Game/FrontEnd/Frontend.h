@@ -910,6 +910,10 @@ public:
   // is in text\, and m_PrefsLanguage becomes the system's (a LANGUAGE) when its
   // GXT is there, else English; InitialiseLanguage calls it
   static void InitialiseLanguages(int32 SystemLanguage);
+  // restart1: the restart question's Yes (SCR_RESTART_ASK): the platform's
+  // main starts the game again once it has ended as a quit ends it
+  // (psRelaunch)
+  static bool ms_bRestartAfterQuit;
 
 private:
   // sa_modern's, not PC's (Frontend_PC.cpp says more at each): sa.ini's
@@ -940,6 +944,13 @@ private:
   // #6026: a setting read only at the start (Display > Screen's Renderer or
   // Monitor) differs from the one in use
   static bool IsRestartNeeded();
+  // restart1: whether leaving Display > Screen asks to restart now
+  // (SCR_RESTART_ASK): not for the Renderer and Monitor its No was given for,
+  // which only say the notice again, as before
+  static int32 ms_nRestartDeclinedRenderer;
+  static int32 ms_nRestartDeclinedDisplay;
+  static bool ShouldAskToRestart();
+  static void DeclineRestart();
   static bool SameSetting(float a, float b);
   static int32 GetGraphicsPreset();
   static int32 ms_nGraphicsPresetShown;
