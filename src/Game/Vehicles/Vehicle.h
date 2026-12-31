@@ -728,6 +728,16 @@ public:
   void SetupUpgradesAfterLoad();
 
   int32 GetBaseVehicleType() const { return m_baseVehicleType; }
+  // CAutomobile::GetCarPitch's and GetCarRoll's sums, which read only the
+  // matrix every vehicle has, for any vehicle: the pitch in radians, the roll
+  // in degrees, as theirs (#6188). real names unknown: named for what they
+  // return
+  float GetMatrixPitch();
+  float GetMatrixRoll();
+  // Whether the vehicle is a heli or a plane, the two that keep CHeli's and
+  // CPlane's flight heights at the same places (#6195). real name unknown:
+  // named for what it tests
+  bool IsHeliOrPlane() const;
   void RenderDriverAndPassengers();
   void ReduceVehicleDamage(float &fDamage);
   bool GetSpecialColModel();

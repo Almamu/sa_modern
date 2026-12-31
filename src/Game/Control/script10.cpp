@@ -838,10 +838,15 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_PLANE_ATTACK_PLAYER:
     CollectParameters(3);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CHeli and wrote its m_MinHeightAboveTerrain
+    // past a car's, bike's, boat's or train's end (the pool slot's spare
+    // bytes); a plane keeps it at the same place, so it took it too. Only a
+    // heli or a plane flies this mission now: the rest do nothing (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
     pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_ATTACK_PLAYER);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     return 0;
   case COMMAND_PLANE_FLY_IN_DIRECTION:
     CollectParameters(4);
@@ -850,17 +855,24 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     fDirection = DEGTORAD(fDirection);
     fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
     fLowestFlightHeight = *(float *)&ScriptParams[3];
+    // PC took any vehicle as a CPlane and wrote its flight direction and
+    // heights into a heli's own members (m_FlightDirectionAvoidingTerrain is a
+    // heli's m_bStopFlyingForAWhile and swat bytes) or past any other's end.
+    // Only a plane flies in a direction now: the rest do nothing (#6195)
+    if (pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
+      return 0;
     pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_PLANE_FLYINDIRECTION);
-    static_cast<CPlane *>(pVehicle)->m_FlightDirection = fDirection;
-    static_cast<CPlane *>(pVehicle)->m_FlightDirectionAvoidingTerrain =
-        fDirection;
-    static_cast<CPlane *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
-    static_cast<CPlane *>(pVehicle)->m_LowestFlightHeight = fLowestFlightHeight;
+    AsPlane(pVehicle)->m_FlightDirection = fDirection;
+    AsPlane(pVehicle)->m_FlightDirectionAvoidingTerrain = fDirection;
+    AsPlane(pVehicle)->m_MinHeightAboveTerrain = fMinHeightAboveTerrain;
+    AsPlane(pVehicle)->m_LowestFlightHeight = fLowestFlightHeight;
     return 0;
   case COMMAND_PLANE_FOLLOW_ENTITY:
     CollectParameters(4);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as PLANE_ATTACK_PLAYER (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     pTargetEntity = nullptr;
     if (ScriptParams[1] >= 0)
       pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
@@ -875,8 +887,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
       REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
     // PC turns the engine on before it stores the height
     pVehicle->SetEngineOn(true);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     return 0;
   case COMMAND_ALLOCATE_SCRIPT_TO_PED_GENERATOR:
     return 0;
@@ -1045,10 +1056,12 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_HELI_ATTACK_PLAYER:
     CollectParameters(3);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as PLANE_ATTACK_PLAYER (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     fMinHeightAboveTerrain = *(float *)&ScriptParams[2];
     pVehicle->AutoPilot.SetMission(CAutoPilot::MISSION_HELI_ATTACK_PLAYER);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     pVehicle->AutoPilot.CruiseSpeed = 100;
     return 0;
   case COMMAND_HELI_FLY_IN_DIRECTION:
@@ -1056,6 +1069,9 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_HELI_FOLLOW_ENTITY:
     CollectParameters(4);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as PLANE_ATTACK_PLAYER (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     pTargetEntity = nullptr;
     if (ScriptParams[1] >= 0)
       pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
@@ -1068,13 +1084,15 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
     if (pTargetEntity) // both target params -1: PC registered through NULL
       REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     pVehicle->AutoPilot.CruiseSpeed = 100;
     return 0;
   case COMMAND_POLICE_HELI_CHASE_ENTITY:
     CollectParameters(4);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as PLANE_ATTACK_PLAYER (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     pTargetEntity = nullptr;
     if (ScriptParams[1] >= 0)
       pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
@@ -1087,8 +1105,7 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
     if (pTargetEntity) // both target params -1: PC registered through NULL
       REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     pVehicle->AutoPilot.CruiseSpeed = 100;
     return 0;
   case COMMAND_SET_UP_CONVERSATION_END_NODE:
@@ -1396,8 +1413,13 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_SET_PLANE_THROTTLE:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CPlane *>(pVehicle)->m_fScriptThrottleControl =
-        *(float *)&ScriptParams[1];
+    // PC took any vehicle as a CPlane and wrote its m_fScriptThrottleControl
+    // into a heli's m_fThrottleControl or past any other's end (the pool
+    // slot's spare bytes). Only a plane takes it now: the rest do nothing
+    // (#6195)
+    if (pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
+      return 0;
+    AsPlane(pVehicle)->m_fScriptThrottleControl = *(float *)&ScriptParams[1];
     return 0;
   case COMMAND_HELI_LAND_AT_COORDS:
     CollectParameters(6);
@@ -1418,10 +1440,15 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_PLANE_STARTS_IN_AIR:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CPlane *>(pVehicle)->IsAlreadyFlying();
+    // PC took any vehicle as a CPlane and wrote its m_OnGroundTimer into a
+    // heli's search light or past any other's end (the pool slot's spare
+    // bytes). Only a plane starts in the air now: the rest do nothing (#6195)
+    if (pVehicle->GetVehicleType() != VEHICLE_TYPE_PLANE)
+      return 0;
+    AsPlane(pVehicle)->IsAlreadyFlying();
     // 520 is the Hydra's model index
     if (pVehicle->GetModelIndex() == MODEL_HYDRA)
-      static_cast<CAutomobile *>(pVehicle)->m_nSuspensionHydraulics = 0;
+      AsPlane(pVehicle)->m_nSuspensionHydraulics = 0;
     return 0;
   case COMMAND_SET_RELATIONSHIP: {
     CollectParameters(3);
@@ -1916,12 +1943,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   case COMMAND_GET_CAR_PITCH:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    // PC took any vehicle as a CAutomobile; GetCarPitch reads only the
-    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
-    // gives 0 now, level (#6188)
-    temp_float = 0.0f;
-    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      temp_float = RADTODEG(AsAutomobile(pVehicle)->GetCarPitch());
+    // PC took any vehicle as a CAutomobile for GetCarPitch, which reads only
+    // the vehicle's matrix, so a bike's, boat's or train's pitch was right. It
+    // comes from CVehicle's own copy of the sum now, with no cast, for every
+    // vehicle (#6188)
+    temp_float = RADTODEG(pVehicle->GetMatrixPitch());
     if (temp_float < 0.0f)
       temp_float += 360.0f;
     if (temp_float > 360.0f)
@@ -1936,6 +1962,9 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   case COMMAND_HELI_KEEP_ENTITY_IN_VIEW:
     CollectParameters(5);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as PLANE_ATTACK_PLAYER (#6195)
+    if (!pVehicle->IsHeliOrPlane())
+      return 0;
     pTargetEntity = nullptr;
     if (ScriptParams[1] >= 0)
       pTargetEntity = CPools::GetPedPool().GetAt(ScriptParams[1]);
@@ -1950,8 +1979,7 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     pVehicle->AutoPilot.pTargetEntity = pTargetEntity;
     if (pTargetEntity) // both target params -1: PC registered through NULL
       REGREF(pTargetEntity, &pVehicle->AutoPilot.pTargetEntity);
-    static_cast<CHeli *>(pVehicle)->m_MinHeightAboveTerrain =
-        fMinHeightAboveTerrain;
+    AsAutomobile(pVehicle)->SetMinHeightAboveTerrain(fMinHeightAboveTerrain);
     pVehicle->AutoPilot.CruiseSpeed = 100;
     pVehicle->AutoPilot.HooverDistFromTarget = fDistance;
     return 0;
@@ -2029,8 +2057,17 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_GET_TRAIN_CARRIAGE:
     CollectParameters(2);
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and walked its own members (or the bytes
+    // past its end) as the train's links and flags: a crash, or a car taken
+    // for a train. A vehicle that isn't a train has no carriage
+    // now (-1) (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
+    pTrainEngine = AsTrain(pVehicle);
     pTrainCarriage = CTrain::FindCarriage(pTrainEngine, ScriptParams[1]);
     if (pTrainCarriage)
       ScriptParams[0] = CPools::GetVehiclePool().GetIndex(pTrainCarriage);
@@ -2451,17 +2488,19 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   }
   case COMMAND_DELETE_MISSION_TRAIN:
     CollectParameters(1);
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
-    if (pTrainEngine)
-      CTrain::RemoveOneMissionTrain(pTrainEngine);
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and walked its own members (or the bytes
+    // past its end) as the train's links: a crash, or a car deleted as a
+    // train. Only a train is deleted now: the rest do nothing (#6195)
+    if (pVehicle && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+      CTrain::RemoveOneMissionTrain(AsTrain(pVehicle));
     return 0;
   case COMMAND_MARK_MISSION_TRAIN_AS_NO_LONGER_NEEDED:
     CollectParameters(1);
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
-    if (pTrainEngine)
-      CTrain::ReleaseOneMissionTrain(pTrainEngine);
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as DELETE_MISSION_TRAIN: only a train is released (#6195)
+    if (pVehicle && pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+      CTrain::ReleaseOneMissionTrain(AsTrain(pVehicle));
     return 0;
   case COMMAND_SET_BLIP_ALWAYS_DISPLAY_ON_ZOOMED_RADAR:
     CollectParameters(2);
@@ -2522,8 +2561,11 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
     return 0;
   case COMMAND_SET_MISSION_TRAIN_COORDINATES:
     CollectParameters(4);
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as DELETE_MISSION_TRAIN: only a train is moved along its track (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    pTrainEngine = AsTrain(pVehicle);
     CTrain::SetNewTrainPosition(pTrainEngine,
                                 CVector(*(float *)&ScriptParams[1],
                                         *(float *)&ScriptParams[2],

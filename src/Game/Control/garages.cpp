@@ -552,10 +552,15 @@ void CGarage::Update(Int32 MyIndex) {
         }
 
         if (FindPlayerVehicle()) {
-          // original bug: a bike is sprayable too, and this writes
-          // CAutomobile's m_BlowUpTimer into it
-          (static_cast<CAutomobile *>(FindPlayerVehicle()))->m_BlowUpTimer =
-              0.0f;
+          // PC took a bike, which is sprayable too, as a CAutomobile and wrote
+          // its m_BlowUpTimer past the bike's end (the pool slot's spare
+          // bytes), and left the bike's own timer as it was. A bike's own
+          // m_BlowUpTimer is reset now, as a car's is (#6195)
+          if (FindPlayerVehicle()->GetBaseVehicleType() == VEHICLE_TYPE_BIKE)
+            AsBike(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
+          else if (FindPlayerVehicle()->GetBaseVehicleType() ==
+                   VEHICLE_TYPE_CAR)
+            AsAutomobile(FindPlayerVehicle())->m_BlowUpTimer = 0.0f;
           FindPlayerVehicle()->m_nVehicleFlags.bDisableParticles = true;
         }
         CWorld::CallOffChaseForArea(MinX - RESPRAY_CALL_OFF_CHASE_MARGIN,

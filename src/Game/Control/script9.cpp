@@ -2558,12 +2558,11 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    // PC took any vehicle as a CAutomobile; GetCarRoll reads only the
-    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
-    // gives 0 now, level, as GET_CAR_PITCH does (#6188)
-    temp_float = 0.0f;
-    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      temp_float = AsAutomobile(pVehicle)->GetCarRoll();
+    // PC took any vehicle as a CAutomobile for GetCarRoll, which reads only
+    // the vehicle's matrix, so a bike's, boat's or train's roll was right. It
+    // comes from CVehicle's own copy of the sum now, with no cast, for every
+    // vehicle (#6188)
+    temp_float = pVehicle->GetMatrixRoll();
 
     *(float *)&ScriptParams[0] = temp_float;
     StoreParameters(1);
@@ -2836,8 +2835,13 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_SPEED:
     CollectParameters(2);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and wrote the speed into its own members
+    // or walked them as the train's links. Only a train's speed is set now: the
+    // rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    pTrainEngine = AsTrain(pVehicle);
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2846,8 +2850,13 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_CRUISE_SPEED:
     CollectParameters(2);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and wrote the speed into its own members
+    // or walked them as the train's links. Only a train's speed is set now: the
+    // rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    pTrainEngine = AsTrain(pVehicle);
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2856,8 +2865,16 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_GET_TRAIN_CABOOSE:
     CollectParameters(1);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and walked its own members as the
+    // train's links. A vehicle that isn't a train has no caboose now (-1)
+    // (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
+    pTrainEngine = AsTrain(pVehicle);
 
     pTrainCaboose = CTrain::FindCaboose(pTrainEngine);
 
