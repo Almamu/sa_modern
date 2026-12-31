@@ -1101,6 +1101,18 @@ CPlantColEntEntry *CPlantColEntEntry::AddEntry(CEntity *pEntity) {
     }
   }
 
+  // A fix of PC's own bug (#6202): PC returned here with the entity still
+  // in m_pEntity and its reference still registered. The entry stays the
+  // unused list's head, so the next add takes it for another entity, and the
+  // first one keeps a reference to the entry that nothing frees: the plants
+  // only take buildings, and CReferences::PruneAllReferencesInWorld only walks
+  // the peds, vehicles and objects. A plant-friendly building whose collision
+  // isn't loaded yet (or that has no triangles) got one more each time the head
+  // changed, until CReferences::aRefs was full and REGREF did nothing (the
+  // Windows dumps: a homie's hold task kept its bottle after the object was
+  // deleted). The reference is cleaned up with the entity
+  m_pEntity->CleanUpOldReference(&m_pEntity);
+  m_pEntity = nullptr;
   return nullptr;
 }
 

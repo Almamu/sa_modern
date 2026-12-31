@@ -2018,6 +2018,23 @@ void CPed::ProcessControl() {
   m_PedWeaponAudioEntity.Service();
 }
 
+// A fix of PC's own bug (#6202): PC set m_pEntityStandingOn to the ground
+// under the ped and registered it, without cleaning up the reference the old
+// ground held. A building is never pruned (CReferences::
+// PruneAllReferencesInWorld only walks the peds, vehicles and objects), so
+// every building a ped's slot had walked on kept a reference to it until the
+// building streamed out: about a third of CReferences::aRefs in the Windows
+// dumps, which were full, so REGREF did nothing and a homie's hold task kept
+// its bottle after the object was deleted. The old one is cleaned up now
+static void TakeEntityStandingOn(CEntity *&pStandingOn, CEntity *pEntity) {
+  if (pStandingOn == pEntity)
+    return;
+  if (pStandingOn)
+    pStandingOn->CleanUpOldReference(&pStandingOn);
+  pStandingOn = pEntity;
+  REGREF(pStandingOn, &pStandingOn);
+}
+
 // PC: the ground line offset is negative and added, the idle ped's hurt speeds
 // are the tweak values times 2 and 1.5, the soft landing scales the vertical
 // threshold by 1.5, the midriff test leaves out bUseBlockedPoints, and the
@@ -2184,8 +2201,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
           REGREF(m_pGroundPhysical, &m_pGroundPhysical);
           m_vecGroundOffset =
               aLegColPoints[0].GetPosition() - pEntity->GetPosition();
-          m_pEntityStandingOn = pEntity;
-          REGREF(m_pEntityStandingOn, &m_pEntityStandingOn);
+          TakeEntityStandingOn(m_pEntityStandingOn, pEntity);
 
           if (pEntity->GetIsTypeVehicle() &&
               AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BOAT)
@@ -2197,8 +2213,7 @@ int32 CPed::ProcessEntityCollision(CEntity *pEntity, CColPoint *aColPoints) {
             m_lightingFromCollision =
                 m_pGroundPhysical->m_lightingFromCollision;
         } else {
-          m_pEntityStandingOn = pEntity;
-          REGREF(m_pEntityStandingOn, &m_pEntityStandingOn);
+          TakeEntityStandingOn(m_pEntityStandingOn, pEntity);
           m_nPedFlags.bTryingToReachDryLand = false;
           m_nPedFlags.bOnBoat = false;
         }
