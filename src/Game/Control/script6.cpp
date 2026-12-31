@@ -513,8 +513,12 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     // PC read pPassengers[seat] with no test, so a seat outside the vehicle's
     // read the memory past it (or before it) as a ped; it gives no ped (-1)
-    // now (#6181)
-    if (!pVehicle->IsPassengerSeatValid(ScriptParams[1])) {
+    // now (#6181). PC also passed an empty seat's nullptr to GetIndex, which
+    // read the pool's flags at a slot worked out from the pool's own address:
+    // a crash, or a garbage handle. An empty seat gives no ped (-1) too
+    // (#6185); PC's scripts test IS_CAR_PASSENGER_SEAT_FREE first
+    if (!pVehicle->IsPassengerSeatValid(ScriptParams[1]) ||
+        pVehicle->pPassengers[ScriptParams[1]] == nullptr) {
       ScriptParams[0] = -1;
       StoreParameters(1);
       return 0;
