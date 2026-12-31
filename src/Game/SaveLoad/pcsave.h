@@ -38,10 +38,8 @@ public:
   int GetErrorCode() { return ErrorCode; }
   void SetErrorCode(int err) { ErrorCode = err; }
   void GenerateGameFilename(int SlotIndex, char *pString);
-
-private:
   // sa_modern's, not PC's (#5738, PCSave.cpp): a save file's slot from its
-  // name
+  // name (public for the Windows user folder's copies, #6217)
   static int32 SaveFileSlot(const char *pName);
 };
 

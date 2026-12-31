@@ -93,7 +93,8 @@ rows (GL's, turned the right way up only by the swap). What's its own:
   shader-visible heap for its life, so a draw copies no descriptors.
 - **Pipeline states** are keyed by the shader and what Direct3D 12 has no dynamic state for (blend, depth, stencil,
   culling, winding, depth bias, input layout, target formats and samples). They're kept on disk in two files of the
-  cache folder's `d3d12/`:
+  cache folder's `d3d12/` (the user folder's `cache\`, README's "Windows: the user files", #6217; it was
+  `%LOCALAPPDATA%\gtasa-pc`):
   - `pipelines.bin`, an `ID3D12PipelineLibrary`: a state it has is loaded instead of compiled. A library of another
     driver or GPU is dropped and made again.
   - `pipelines.txt`, the list of the states the draws made, by their shaders' SPIR-V keys and the state. At the next
