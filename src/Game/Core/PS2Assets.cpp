@@ -52,6 +52,7 @@ struct CPS2Assets::Files {
   static std::string FolderKey(const char *pFolder);
   static std::string List(const std::vector<std::string> &names, size_t limit);
   static void Stop(const std::string &why);
+  static bool RequiresPcMap(const std::string &folder);
 };
 
 std::string CPS2Assets::Files::ms_PcMap;
@@ -192,6 +193,42 @@ std::string CPS2Assets::Files::List(const std::vector<std::string> &names,
   if (names.size() > limit)
     text += " and " + std::to_string(names.size() - limit) + " more";
   return text;
+}
+
+// whether the pack in folder (with its separator) needs PC's map: its pack.ini
+// has `requires = pc-map` in its [sa_modern] section (sa_data_files' map
+// fixes). gtasamf reads only the [pack] section
+bool CPS2Assets::Files::RequiresPcMap(const std::string &folder) {
+  s_native file = CFileMgr::OpenFileAsIs((folder + "pack.ini").c_str(), "rb");
+  if (file <= 0)
+    return false;
+  std::string text;
+  int32 size = CFileMgr::GetTotalSizeAsIs(file);
+  if (size > 0 && size <= 16 * 1024) {
+    text.resize(size);
+    if (CFileMgr::Read(file, &text[0], size) != size)
+      text.clear();
+  }
+  CFileMgr::CloseFile(file);
+
+  bool inSection = false;
+  size_t start = 0;
+  while (start < text.size()) {
+    size_t end = text.find('\n', start);
+    if (end == std::string::npos)
+      end = text.size();
+    std::string line;
+    for (size_t i = start; i < end; i++)
+      if (text[i] != ' ' && text[i] != '\t' && text[i] != '\r')
+        line += (char)(text[i] >= 'A' && text[i] <= 'Z' ? text[i] - 'A' + 'a'
+                                                        : text[i]);
+    start = end + 1;
+    if (!line.empty() && line[0] == '[')
+      inSection = line == "[sa_modern]";
+    else if (inSection && line == "requires=pc-map")
+      return true;
+  }
+  return false;
 }
 
 void CPS2Assets::Files::Stop(const std::string &why) {
@@ -379,6 +416,22 @@ bool CPS2Assets::CheckEntry(const char *pFolder, const char *const *ppFiles,
     folder += '/';
   for (uint32_t i = 0; i < count; i++)
     byName[Files::Upper(BaseName(ppFiles[i]))].push_back(folder + ppFiles[i]);
+
+  // Not PC's (sa_modern#6226): a pack of fixes to PC's map (sa_data_files'
+  // "sa_modern map fixes", `requires = pc-map` in its pack.ini) is refused
+  // while the PS2 disc's map is in use: copied over the game's files, or a
+  // pack taken for it this start. gtasamf checks the entries highest first,
+  // so a PS2 pack above it has been checked by then; one below it is reported
+  // by DecidePack, as any pack that replaces its map files
+  if (Files::RequiresPcMap(folder) &&
+      (CPS2Disc::IsReady() || !Files::ms_PackFolders.empty())) {
+    const char *pWhy = "it fixes PC's map, and the PS2 disc's map is in use "
+                       "(docs/ps2-files.md)";
+    PortLogInfo("PS2 files: the resource pack %s refused: %s (#5949)\n",
+                pFolder, pWhy);
+    snprintf(pReason, size, "%s", pWhy);
+    return false;
+  }
   auto paths = [&byName](const char *pName) {
     auto found = byName.find(pName);
     return found != byName.end() ? found->second : std::vector<std::string>();
