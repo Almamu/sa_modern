@@ -60,7 +60,8 @@ RwTexture *CGraphicsQualityMgr::SetTextureAnisotropyCB(RwTexture *pTexture,
 void CGraphicsQualityMgr::ApplyAnisotropyToLoadedTextures() {
   if (!AnisoAvailable)
     return;
-  void *pLevel = (void *)(intptr_t)TextureAnisotropyLevel();
+  void *pLevel =
+      reinterpret_cast<void *>(static_cast<intptr_t>(TextureAnisotropyLevel()));
   for (int32 i = 0; i < CTxdStore::GetNumSlots(); i++) {
     if (CTxdStore::IsValidSlot(i) && CTxdStore::GetTxd(i))
       RwTexDictionaryForAllTextures(CTxdStore::GetTxd(i),

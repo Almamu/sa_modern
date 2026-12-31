@@ -71,7 +71,7 @@ public:
 
   static void Init();
   static UInt16 GetGxtStringLength(char *pGxtString);
-  static void GxtStringCopy(char *pDest, char *pSource, UInt16 MaxLength);
+  static void GxtStringCopy(char *pDest, const char *pSource, UInt16 MaxLength);
   static Bool8 GxtStringCompare(char *pGxtString1, char *pGxtString2,
                                 UInt16 NumOfCharsToCompare);
   static void Process();

@@ -355,7 +355,12 @@ for everything PC has. What's past them is numbered after the stock ranges:
 - **Texture dictionaries, collision files, IPLs and animation files** past PC's 5000, 255, 256 and 180 (their stores
   hold 20000, 2048, 2048 and 512 now) take ranges of their own from 32768 (`RESOURCE_ID_EXTRA`), each as long as its
   store grew. `CStreaming::GetResourceId`, `GetResourceType` and `GetResourceSlot` go between a kind's slot and its id.
-  The path regions (the map's 64), the car recordings and the streamed scripts keep PC's counts.
+  The path regions (the map's 64), the car recordings and the streamed scripts keep PC's counts. When a store is full,
+  what the data names past it is left out with a log line, so no save names it: an archive's entry gets no id, and
+  an `.ide` line whose texture dictionary has no slot is left out (`CFileLoader::IsModelTxdLoadable`). The data
+  leaves the texture dictionaries' last 64 slots (`TXDSTORE_GAME_SLOTS`) to the ones the game adds later (the menus',
+  the scripts', the player's skin). PC wrote through a full pool's null slot; with sa_modern's compiler that was a
+  hang loading.
 - To hold them, `CStreamingInfo`'s links are int32s (they were int16s), `CColModel::m_level` (a model's collision
   slot) a uint16 (a uint8, the bits after it moved into PC's padding byte, so the structure keeps its size), and an
   entity's IPL slot has its high byte in `CEntity`'s padding byte at 0x37 (`m_iplIndexHigh`). None of these is saved. A

@@ -300,7 +300,9 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
     } else {
       // #6064: a model whose id has no place is left out (IsModelIdLoadable)
       if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
-          status != LOADING_MLO && !IsModelIdLoadable(pLine, strFilename))
+          status != LOADING_MLO &&
+          (!IsModelIdLoadable(pLine, strFilename) ||
+           !IsModelTxdLoadable(pLine, strFilename)))
         continue;
       // nothing reads maxIndex or minIndex
       index = -1;
@@ -379,6 +381,25 @@ bool CFileLoader::IsModelIdLoadable(const char *pLine, const char *pFilename) {
               "out\n",
               pFilename, id, MODEL_ID_STOCK_END - 1, MODEL_ID_EXTRA_START,
               NUM_MODEL_INFOS - 1);
+  return false;
+}
+
+// New (#6065): whether an .ide line's model has a texture dictionary (its
+// third value): one the data has already named, or room for a new one
+// (CTxdStore::IsDataRoomLeft). Another is left out, said in the log: PC's
+// AddTxdSlot wrote through the null slot of a full pool. Only checked as
+// it's added (SetTexDictionary), so the slots keep PC's order
+bool CFileLoader::IsModelTxdLoadable(const char *pLine, const char *pFilename) {
+  int32 id = -1;
+  char model[24];
+  char txd[24];
+  if (CTxdStore::IsDataRoomLeft() ||
+      sscanf(pLine, "%d %23s %23s", &id, model, txd) != 3 ||
+      CTxdStore::FindTxdSlot(txd) != -1)
+    return true;
+  PortLogWarn("%s: model %d's texture dictionary %s has no slot left; its "
+              "line is left out\n",
+              pFilename, id, txd);
   return false;
 }
 
@@ -1156,9 +1177,13 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
   CEntity *pLod;
   int32 i;
 
-  // an instance's LOD index counts this file's instances
+  // an instance's LOD index counts this file's instances. #6065: an instance
+  // of a model that isn't loaded (its .ide line left out) is none here, and a
+  // LOD that's none is no LOD; PC wrote through them
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
+    if (pEntity == nullptr)
+      continue;
     int32 lodIndex = pEntity->GetLodIndex();
     // #6064: a LOD index past the file's instances gets none, where PC read
     // past them
@@ -1168,7 +1193,7 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
                   lodIndex, gNumLoadedBuildings);
       lodIndex = -1;
     }
-    if (lodIndex != -1) {
+    if (lodIndex != -1 && gpLoadedBuildings[lodIndex] != nullptr) {
       pEntity->SetLod(gpLoadedBuildings[lodIndex]);
       pEntity->GetLod()->AddLodChild();
     } else
@@ -1183,6 +1208,8 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
                                 i);
 
       pEntity = gpLoadedBuildings[i];
+      if (pEntity == nullptr)
+        continue;
 
       if (pEntity->GetNumLodChildren() > 0 ||
           CModelInfo::GetModelInfo(pEntity->GetModelIndex())->GetLodDistance() >
@@ -1221,7 +1248,8 @@ static void AddBuildingInstancesToWorld(uint32 extra) {
 
   for (i = 0; i < gNumLoadedBuildings; i++) {
     pEntity = gpLoadedBuildings[i];
-    CWorld::Add(pEntity);
+    if (pEntity)
+      CWorld::Add(pEntity);
   }
 }
 
@@ -1861,13 +1889,22 @@ void CFileLoader::LoadTXDParent(const char *pLine) {
 
   sscanf(pLine, "%31s %31s", txdName, txdParentName);
 
+  // #6065: a line whose dictionaries have no slot left is left out
+  // (CTxdStore::IsDataRoomLeft): PC wrote through a full pool's null slot
   int32 txdSlot = CTxdStore::FindTxdSlot(txdName);
-  if (txdSlot == -1)
+  if (txdSlot == -1 && CTxdStore::IsDataRoomLeft())
     txdSlot = CTxdStore::AddTxdSlot(txdName);
 
   int32 txdParentSlot = CTxdStore::FindTxdSlot(txdParentName);
-  if (txdParentSlot == -1)
+  if (txdParentSlot == -1 && CTxdStore::IsDataRoomLeft())
     txdParentSlot = CTxdStore::AddTxdSlot(txdParentName);
+
+  if (txdSlot == -1 || txdParentSlot == -1) {
+    PortLogWarn("txdp: %s's parent %s has no slot left; the line is left "
+                "out\n",
+                txdName, txdParentName);
+    return;
+  }
 
   CTxdStore::SetParentTxdSlot(txdSlot, txdParentSlot);
 }
@@ -2544,7 +2581,9 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
         }
       } else if (!strnicmp(pDot + 1, "TXD", 3)) {
         index = CTxdStore::FindTxdSlot(info.name);
-        if (index == -1) {
+        // #6065: none when the data has filled the pool (below): PC wrote
+        // through a full pool's null slot
+        if (index == -1 && CTxdStore::IsDataRoomLeft()) {
           index = CTxdStore::AddTxdSlot(info.name);
           AddVehicleRemapTxd(info.name, index);
         }

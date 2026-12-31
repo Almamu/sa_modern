@@ -10,6 +10,7 @@
 #include "../Core/General.h"
 #include "../Core/Pad.h"
 #include "../Renderer/font.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
@@ -124,7 +125,7 @@ void CLoadingScreen::RenderSplash() {
                    RsGlobal.screenHeight + 5);
   CRGBA ScreenColor(255, 255, 255, 255);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
 
   // Widescreen (#5554): the splashes are 4:3 art, drawn as PC drew them on a
   // 4:3 screen in the middle (CSprite2d's 2D transform, as the loading bar's)
@@ -132,8 +133,7 @@ void CLoadingScreen::RenderSplash() {
   // covers the middle only
   if (CDraw::GetWideScreenScale() > 1.0f) {
     CSprite2d::DrawRect(ScreenRect, CRGBA(0, 0, 0, 255));
-    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                     (void *)rwTEXTUREADDRESSCLAMP);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   }
   CSprite2d::BeginCentred43();
 
@@ -342,7 +342,7 @@ void CLoadingScreen::DisplayPCScreen() {
   if (RwCameraBeginUpdate(Scene.camera)) {
     DefinedState2d();
 
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
     RenderSplash();
 

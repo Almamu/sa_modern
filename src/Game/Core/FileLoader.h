@@ -193,6 +193,8 @@ private:
                                 int32 audioType); // #6065
   static bool IsModelIdLoadable(const char *pLine,
                                 const char *pFilename); // #6064, #6065
+  static bool IsModelTxdLoadable(const char *pLine,
+                                 const char *pFilename); // #6065
   // libGTASA's DWARF declares this (FileLoader.h:181), after LoadPedObject as
   // Android's header has it (its :140); no libGTASA unit defines it, nor does
   // PC, whose LoadObjectTypes has no xtra section: a payment (#3499), as

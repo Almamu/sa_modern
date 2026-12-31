@@ -481,6 +481,10 @@ struct IFFBlockHeader {
 int32 CAnimManager::RegisterAnimBlock(const char *pName) {
   CAnimBlock *pAnimBlock = GetAnimationBlock(pName);
   if (pAnimBlock == nullptr) {
+    // #6065: none past the table (the archive's entry is left out,
+    // LoadCdDirectory says so); PC wrote past it
+    if (ms_numAnimBlocks >= NUM_ANIM_BLOCKS)
+      return -1;
     pAnimBlock = &ms_aAnimBlocks[ms_numAnimBlocks++];
     pAnimBlock->SetName(pName);
     pAnimBlock->m_numAnims = 0;

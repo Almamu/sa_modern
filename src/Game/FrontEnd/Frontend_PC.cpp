@@ -2647,7 +2647,7 @@ void CMenuManager::SaveStatsToFile() {
         "face=\"Arial, Helvetica, sans-serif\"><strong>%s</strong>\n",
         GxtCharToAscii(TheText.Get("CRIMRA"), 0));
 
-    GxtCharStrcpy(gGxtString, (char *)CStats::FindCriminalRatingString());
+    GxtCharStrcpy(gGxtString, CStats::FindCriminalRatingString());
     StatsString = GxtCharToAscii(gGxtString, 0);
 
     fprintf(

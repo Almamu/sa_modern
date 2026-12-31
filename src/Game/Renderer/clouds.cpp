@@ -9,6 +9,7 @@
 #include "../Effects/fx.h"
 #include "../Maths/Maths.h"
 #include "../Peds/PlayerPed.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/lights.h"
 #include "../RwStuff/setup.h"
@@ -174,12 +175,12 @@ void CClouds::Render() {
 
   CCoronas::SunBlockedByClouds = false;
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   CSprite::InitSpriteBuffer();
 
@@ -198,8 +199,8 @@ void CClouds::Render() {
         float LunarCycle = CClock::GetGameClockDays() / MOON_CYCLE_DAYS;
 
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
         CSprite::RenderOneXLUSprite(
             ScreenCoors.x, ScreenCoors.y, CDraw::GetFarClipZ(),
@@ -221,10 +222,10 @@ void CClouds::Render() {
         // back buffer with alpha (32-bit colour)
         RwAlphaTestFunction alphaTestFunction;
         RwRenderStateGet(rwRENDERSTATEALPHATESTFUNCTION, &alphaTestFunction);
-        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                         (void *)rwALPHATESTFUNCTIONALWAYS);
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+        RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                              rwALPHATESTFUNCTIONALWAYS);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
         RwD3D9SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALPHA);
 
         float ShadowTravelX =
@@ -243,13 +244,13 @@ void CClouds::Render() {
             D3DRS_COLORWRITEENABLE,
             D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN |
                 D3DCOLORWRITEENABLE_BLUE | D3DCOLORWRITEENABLE_ALPHA);
-        RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                         (void *)alphaTestFunction);
+        RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                              alphaTestFunction);
 
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTALPHA);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDDESTALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
         RwRenderStateSet(
             rwRENDERSTATETEXTURERASTER,
             RwTextureGetRaster(gpCoronaTexture[CCoronas::CORONATYPE_MOON]));
@@ -261,8 +262,8 @@ void CClouds::Render() {
             MoonBrightNess, MoonBrightNess * 0.85f, 255,
             1.0f / CDraw::GetFarClipZ(), 255, 0, 0);
 
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
       }
     }
   }
@@ -403,8 +404,8 @@ void CClouds::Render() {
     CSprite::FlushSpriteBuffer();
   }
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   if (CClock::GetGameClockHours() < STARS_SET_HOUR &&
       IsExtraSunny(CWeather::OldWeatherType) &&
@@ -532,13 +533,13 @@ void CClouds::RenderSkyPolys() {
       CMaths::MultNorm(CTimeCycle::GetFogBlue(), I);
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   TempBufferIndicesStored = 0;
   TempBufferVerticesStored = 0;
@@ -632,12 +633,12 @@ void CClouds::RenderBottomFromHeight() {
   static float WindShift;
   WindShift += CWeather::Wind * CTimer::GetTimeStep() * 0.25f;
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                    RwTextureGetRaster(gpCloudTex[1]));
 
@@ -837,9 +838,9 @@ void CClouds::RenderBottomFromHeight() {
   CSprite::FlushSpriteBuffer();
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 void CClouds::VolumetricCloudsInit() {
@@ -1286,13 +1287,13 @@ void CClouds::VolumetricCloudsRender() {
   CPostEffects::ImmediateModeRenderStatesStore();
   CPostEffects::ImmediateModeRenderStatesSet();
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 
   RwTexture *pTexture = ms_vc.pTexture[V_CLOUD_TEXTURE_1];
   RwRaster *pRaster = RwTextureGetRaster(pTexture);
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRaster);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   RwUInt32 transformFlags = rwIM3D_VERTEXUV | rwIM3D_VERTEXXYZ;
 
@@ -1728,13 +1729,13 @@ void CClouds::MovingFogRender() {
   CPostEffects::ImmediateModeRenderStatesStore();
   CPostEffects::ImmediateModeRenderStatesSet();
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 
   RwTexture *pTexture = gpCloudTex[1];
   RwRaster *pRaster = RwTextureGetRaster(pTexture);
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRaster);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   RwUInt32 transformFlags = rwIM3D_VERTEXUV | rwIM3D_VERTEXXYZ;
 

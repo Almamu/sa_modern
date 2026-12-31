@@ -41,6 +41,7 @@
 
 // LittleTest
 #include "../Core/Pad.h"
+#include "../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452) are the shadow volumes' geometry:
 // a triangle's 3 corners and 3 edges, a quad's 6 vertices (two triangles) and
@@ -162,7 +163,7 @@ RwIm3DVertex *AllocStencilShadowVertices(Int32 numVertices) {
 // real name unknown: named from what it does (PC only) (was sub_70F950)
 inline bool IsStencilShadowCasterHidden(CEntity *pEntity) {
   if (pEntity->GetIsTypeObject()) {
-    CObject *pObject = (CObject *)pEntity;
+    CObject *pObject = AsObject(pEntity);
     bool bInvisible = !pEntity->GetIsVisible();
     bool bExploded = pObject->m_nObjectFlags.bHasExploded;
     bool bShattered = pObject->m_nObjectFlags.bHasBeenShattered;
@@ -272,7 +273,8 @@ int32 CStencilShadows::FindStencilShadowMeshCaps(const CCollisionData *pColData,
 
   // every edge as its triangle has it, (from << 16) | to, sorted
   int32 numEdges = numTriangles * 3;
-  uint32 *pEdges = (uint32 *)CMemoryMgr::Malloc(numEdges * sizeof(uint32), 0);
+  uint32 *pEdges =
+      static_cast<uint32 *>(CMemoryMgr::Malloc(numEdges * sizeof(uint32), 0));
   for (int32 i = 0; i < numTriangles; i++) {
     const CColTriangle &triangle = pColData->m_pShadTriangleArray[i];
     pEdges[i * 3 + 0] = ((uint32)triangle.m_nIndex1 << 16) | triangle.m_nIndex2;
@@ -285,8 +287,10 @@ int32 CStencilShadows::FindStencilShadowMeshCaps(const CCollisionData *pColData,
   };
 
   // each point's open edge out of it (the point it goes to + 1, 0 for none)
-  int32 *pNext = (int32 *)CMemoryMgr::Malloc(numPoints * sizeof(int32), 0);
-  int32 *pIncoming = (int32 *)CMemoryMgr::Malloc(numPoints * sizeof(int32), 0);
+  int32 *pNext =
+      static_cast<int32 *>(CMemoryMgr::Malloc(numPoints * sizeof(int32), 0));
+  int32 *pIncoming =
+      static_cast<int32 *>(CMemoryMgr::Malloc(numPoints * sizeof(int32), 0));
   for (int32 i = 0; i < numPoints; i++)
     pNext[i] = pIncoming[i] = 0;
   bool bSimple = true;
@@ -315,11 +319,12 @@ int32 CStencilShadows::FindStencilShadowMeshCaps(const CCollisionData *pColData,
     for (int32 i = 0; i < numPoints && bSimple; i++)
       if (pNext[i] && !pIncoming[i])
         bSimple = false;
-    int32 *pLoop = (int32 *)CMemoryMgr::Malloc(numOpen * sizeof(int32), 0);
-    CVector *pLoopPoints =
-        (CVector *)CMemoryMgr::Malloc(numOpen * sizeof(CVector), 0);
-    pCaps =
-        (CColTriangle *)CMemoryMgr::Malloc(numOpen * sizeof(CColTriangle), 0);
+    int32 *pLoop =
+        static_cast<int32 *>(CMemoryMgr::Malloc(numOpen * sizeof(int32), 0));
+    CVector *pLoopPoints = static_cast<CVector *>(
+        CMemoryMgr::Malloc(numOpen * sizeof(CVector), 0));
+    pCaps = static_cast<CColTriangle *>(
+        CMemoryMgr::Malloc(numOpen * sizeof(CColTriangle), 0));
     for (int32 i = 0; i < numPoints && bSimple; i++) {
       if (!pNext[i])
         continue;
@@ -406,8 +411,8 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject,
   float fExtrude;
 
   if (pEntity->GetIsTypeVehicle() &&
-      (((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
-       ((CVehicle *)pEntity)->GetVehicleType() == VEHICLE_TYPE_HELI))
+      (AsVehicle(pEntity)->GetVehicleType() == VEHICLE_TYPE_PLANE ||
+       AsVehicle(pEntity)->GetVehicleType() == VEHICLE_TYPE_HELI))
     fExtrude = STENCIL_SHADOW_FLYING_EXTRUDE;
   else
     fExtrude = STENCIL_SHADOW_VEHICLE_EXTRUDE;
@@ -422,9 +427,9 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject,
   CMatrix *pMatrix = &pEntity->GetMatrix();
 
   if (pEntity->GetIsTypeVehicle() &&
-      ((CVehicle *)pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
-    ((CBike *)pEntity)->CalculateLeanMatrix();
-    pMatrix = &((CBike *)pEntity)->m_LeanMatrix;
+      AsVehicle(pEntity)->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
+    AsBike(AsVehicle(pEntity))->CalculateLeanMatrix();
+    pMatrix = &AsBike(AsVehicle(pEntity))->m_LeanMatrix;
   }
 
   CMatrix invMatrix;
@@ -684,8 +689,8 @@ void CStencilShadows::UpdateBuildingShadowExtrudes(
   if (pObject->m_nNumExtrudes != numPoints || !pObject->m_pExtrudes) {
     if (pObject->m_pExtrudes)
       CMemoryMgr::Free(pObject->m_pExtrudes);
-    pObject->m_pExtrudes =
-        (float *)CMemoryMgr::Malloc(MAX(numPoints, 1) * sizeof(float), 0);
+    pObject->m_pExtrudes = static_cast<float *>(
+        CMemoryMgr::Malloc(MAX(numPoints, 1) * sizeof(float), 0));
     pObject->m_nNumExtrudes = numPoints;
     pObject->m_bExtrudesReady = false;
     bRestart = true;
@@ -951,8 +956,8 @@ CStencilShadowObject *CStencilShadowObject::Init(CEntity *pEntity, UInt8 type) {
       m_pOwner = pEntity;
       m_nType = type;
       m_nNumVertices = 0;
-      m_pVertices =
-          (CVector *)CMemoryMgr::Malloc(m_nMaxVertices * sizeof(CVector), 0);
+      m_pVertices = static_cast<CVector *>(
+          CMemoryMgr::Malloc(m_nMaxVertices * sizeof(CVector), 0));
       REGREF(m_pOwner, &m_pOwner);
       MoveStencilShadowObject(&pFreeStencilShadowObjects,
                               &pStencilShadowObjects, this);
@@ -1050,54 +1055,51 @@ bool RenderStencilShadows() {
 }
 
 void CStencilShadows::RenderStencilShadowPass(float fade) {
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONMASK,
-                   (void *)(uintptr_t)0xffffffff);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONWRITEMASK,
-                   (void *)(uintptr_t)0xffffffff);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
-                   (void *)rwSTENCILFUNCTIONALWAYS);
-  RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONINCR);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLFRONT);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONMASK, 0xffffffff);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONWRITEMASK, 0xffffffff);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTION, rwSTENCILFUNCTIONALWAYS);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFAIL, rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILZFAIL, rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILPASS, rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONREF, 0);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILZFAIL, rwSTENCILOPERATIONINCR);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLFRONT);
   RenderStencilShadowVolumes(CRGBA(0, 0, 0, 255));
-  RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONDECR);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILZFAIL, rwSTENCILOPERATIONDECR);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   RenderStencilShadowVolumes(CRGBA(0, 0, 0, 255));
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)1);
-  RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
-                   (void *)rwSTENCILFUNCTIONLESSEQUAL);
-  RwRenderStateSet(rwRENDERSTATESTENCILFAIL, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILZFAIL, (void *)rwSTENCILOPERATIONKEEP);
-  RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONREF, 1);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTION,
+                        rwSTENCILFUNCTIONLESSEQUAL);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILFAIL, rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILZFAIL, rwSTENCILOPERATIONKEEP);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILPASS, rwSTENCILOPERATIONKEEP);
   CSprite2d::InitPerFrame();
 
   CRGBA colour(0, 0, 0, 50);
@@ -1107,12 +1109,12 @@ void CStencilShadows::RenderStencilShadowPass(float fade) {
   CSprite2d::DrawRect(CRect(0.0f, 0.0f, (float)RsGlobal.screenWidth,
                             (float)RsGlobal.screenHeight),
                       colour);
-  RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 }
 
 /* Moves pObject from the list ppFrom heads to the head of ppTo's */
@@ -1415,7 +1417,7 @@ bool CStencilShadows__ListEntities(const CVector &vecCentre,
                                   .GetHeadPtr();
 
             while (pNode) {
-              CEntity *pEntity = (CEntity *)pNode->GetPtr();
+              CEntity *pEntity = pNode->GetEntity();
               pNode = pNode->GetNextPtr();
 
               if (pEntity->m_nFlags.bIsProcObject ||
@@ -1451,7 +1453,7 @@ bool CStencilShadows__ListEntities(const CVector &vecCentre,
                         .GetHeadPtr();
 
             while (pNode) {
-              CEntity *pEntity = (CEntity *)pNode->GetPtr();
+              CEntity *pEntity = pNode->GetEntity();
               pNode = pNode->GetNextPtr();
 
               if (pEntity->m_nFlags.bIsProcObject ||
@@ -1507,9 +1509,10 @@ bool CStencilShadows__Process(const CVector &vecCentre) {
   else
     CStencilShadows__ListEntities(vecCentre, true);
 
-  pStencilShadowEdges = (CStencilShadowEdge *)CMemoryMgr::Malloc(0x6000, 0);
-  pointIn = (CVector *)CMemoryMgr::Malloc(0x6000, 0);
-  pointOut = (CVector *)CMemoryMgr::Malloc(0x6000, 0);
+  pStencilShadowEdges =
+      static_cast<CStencilShadowEdge *>(CMemoryMgr::Malloc(0x6000, 0));
+  pointIn = static_cast<CVector *>(CMemoryMgr::Malloc(0x6000, 0));
+  pointOut = static_cast<CVector *>(CMemoryMgr::Malloc(0x6000, 0));
 
   Int32 numType1 = 0;
   CStencilShadowObject *pObject = pStencilShadowObjects;

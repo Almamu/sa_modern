@@ -23,6 +23,12 @@ using TxdDef = struct {
 // the "*" slots Initialise adds for GetSpecialTxdSlot. Real name unknown:
 // Android has the literal
 #define NUM_TXD_SPECIAL_SLOTS 4 // real name unknown
+// #6065: the slots the data (the archives' .txd entries, the .ide files'
+// models and txdp lines) leaves free for the dictionaries the game adds later
+// (the menus', the loading screens', the scripts', the player's skin), so data
+// that fills the pool loses its own last ones, never the game's. Not PC's:
+// real name unknown
+#define TXDSTORE_GAME_SLOTS 64
 
 class CTxdStore {
 private:
@@ -33,13 +39,24 @@ public:
 
 private:
   static int32 ms_lastSlotFound;
+  // #6065: the slots in use (AddTxdSlot's less RemoveTxdSlot's), and whether
+  // IsDataRoomLeft has said the data filled the pool. Not PC's: real names
+  // unknown
+  static int32 ms_nNumSlotsUsed;
+  static bool ms_bDataRoomLogged;
 
 public:
   static void Initialise();
   static void Shutdown();
   static void GameShutdown();
   static bool PluginAttach();
+  // a new slot, or -1 with a log line when the pool is full (#6065: PC wrote
+  // through the null slot its New gave then)
   static int32 AddTxdSlot(const char *pName);
+  // #6065: whether the data may add a slot: the pool has more than the game's
+  // own TXDSTORE_GAME_SLOTS free. The first time it hasn't is said in the log.
+  // Not PC's: real name unknown
+  static bool IsDataRoomLeft();
   static void RemoveTxdSlot(int32 index);
   // not PC's (#6026, GraphicsQuality.cpp's walk of the loaded TXDs): the
   // slots' count

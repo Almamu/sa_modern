@@ -78,6 +78,7 @@
 // first direct reference, call (#3752)
 
 #include "../Audio/AEUserRadioTrackManager.h"
+#include "../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452) are the menus' layout: places and
 // sizes on the DEFAULT_HUD_WIDTH x DEFAULT_HUD_HEIGHT screen that
@@ -1043,8 +1044,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           pExtraString = TheText.Get("FEM_OFF");
         break;
       case MENUOPT_CHANNEL:
-        pExtraString =
-            (char *)AudioEngine.GetRadioStationName(m_PrefsRadioStation);
+        pExtraString = reinterpret_cast<char *>(
+            AudioEngine.GetRadioStationName(m_PrefsRadioStation));
         break;
       case MENUOPT_ONOFF_LEGEND:
         if (m_PrefsShowLegend)
@@ -1221,7 +1222,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
       case MENUOPT_WINDOW_MODE: {
         // Full Screen, Borderless or Windowed (#5808; sa_data_files' FED_WMF,
         // FED_WMB, FED_WMW)
-        pExtraString = TheText.Get((char *)GetWindowModeTextKey());
+        pExtraString = TheText.Get(GetWindowModeTextKey());
         break;
       }
       case MENUOPT_GRAPHICS_PRESET: { // #6026: the preset the settings are,
@@ -1242,8 +1243,8 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                  m_PrefsAntiAliasingDisp == AntiAliasingInUse())
           ResetHelperText();
         pExtraString = TheText.Get(
-            (char *)Names[ms_nGraphicsPresetShown >= 0 ? ms_nGraphicsPresetShown
-                                                       : Preset]);
+            Names[ms_nGraphicsPresetShown >= 0 ? ms_nGraphicsPresetShown
+                                               : Preset]);
         break;
       }
       case MENUOPT_RENDERER: // #6026: the renderer's name, as the start-up
@@ -1267,13 +1268,13 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                           : Action == MENUOPT_REFLECTION_QUALITY
                               ? CGraphicsQualityMgr::GetReflectionQuality()
                               : CGraphicsQualityMgr::GetCloudQuality();
-        pExtraString = TheText.Get((char *)Levels[Level]);
+        pExtraString = TheText.Get(Levels[Level]);
         break;
       }
       case MENUOPT_VEGETATION_QUALITY: {
         static const char *const Levels[] = {"FEM_OFF", "FED_FXL", "FED_FXM"};
-        pExtraString = TheText.Get(
-            (char *)Levels[CGraphicsQualityMgr::GetVegetationQuality()]);
+        pExtraString =
+            TheText.Get(Levels[CGraphicsQualityMgr::GetVegetationQuality()]);
         break;
       }
       case MENUOPT_TEXTURE_FILTERING: {
@@ -1344,8 +1345,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                   (int)(InGigabytes ? Megabytes / 1024 : Megabytes));
           AsciiToGxtChar(Number, PrintString);
           // the unit's own text: French has Mo and Go
-          strncat(PrintString,
-                  TheText.Get((char *)(InGigabytes ? "FED_SMN" : "FED_SMB")),
+          strncat(PrintString, TheText.Get(InGigabytes ? "FED_SMN" : "FED_SMB"),
                   sizeof(PrintString) - strlen(PrintString) - 1);
           pExtraString = PrintString;
         }
@@ -1393,14 +1393,14 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         static const char *const ColourKeys[NUM_SUBTITLE_COLOURS] = {
             "FED_CL0", "FED_CL1", "FED_CL2", "FED_CL3", "FED_CL4", "FED_CL5"};
         pExtraString = TheText.Get(
-            (char *)ColourKeys[GetSubtitleSetting(SUBTITLE_SETTING_COLOUR)]);
+            ColourKeys[GetSubtitleSetting(SUBTITLE_SETTING_COLOUR)]);
         break;
       }
       case MENUOPT_SUBTITLE_BACKGROUND: {
         static const char *const BackgroundKeys[NUM_SUBTITLE_BACKGROUNDS] = {
             "FEM_OFF", "FED_CL6", "FED_CL7", "FED_CL8"};
-        pExtraString = TheText.Get((char *)BackgroundKeys[GetSubtitleSetting(
-            SUBTITLE_SETTING_BACKGROUND)]);
+        pExtraString = TheText.Get(
+            BackgroundKeys[GetSubtitleSetting(SUBTITLE_SETTING_BACKGROUND)]);
         break;
       }
       case MENUOPT_MENU_STYLE:
@@ -1999,7 +1999,7 @@ void CMenuManager::PrintStats() {
   char RatingNumber[80];
   sprintf(gString, "%d", CStats::FindCriminalRatingNumber());
   AsciiToGxtChar(gString, RatingNumber);
-  GxtCharStrcpy(gGxtString, (char *)CStats::FindCriminalRatingString());
+  GxtCharStrcpy(gGxtString, CStats::FindCriminalRatingString());
   CFont::PrintString(StretchX(STATS_X), StretchY(40.0f), gGxtString);
   CFont::PrintString(StretchX(STATS_X), StretchY(57.0f), RatingNumber);
 }
@@ -2161,8 +2161,8 @@ void CMenuManager::PrintMap() {
   }
 
   if (InOptionsMenu) {
-    char *AreaName =
-        (char *)CUserDisplay::PlaceName.GetForMap(MAP_AREA_X, MAP_AREA_Y);
+    char *AreaName = reinterpret_cast<char *>(
+        CUserDisplay::PlaceName.GetForMap(MAP_AREA_X, MAP_AREA_Y));
     uint8 BorderX = StretchX(MAP_BORDER_SIZE);
     uint8 BorderY = StretchY(MAP_BORDER_SIZE);
 
@@ -3666,14 +3666,14 @@ void CMenuManager::ProcessFileActions() {
 }
 
 void CMenuManager::SetFrontEndRenderStates() {
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 

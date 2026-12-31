@@ -19,6 +19,7 @@
 #include "../Objects/Object.h"
 #include "../Peds/Ped.h"
 #include "../Peds/PlayerPed.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/setup.h"
 #include "../Vehicles/Vehicle.h"
 #include "PostEffects.h"
@@ -327,11 +328,11 @@ CVector CShadowMap::PlaceMapCamera(RwCamera *camera, float half, float ahead,
 
   RwFrame *frame = RwCameraGetFrame(camera);
   RwMatrix *m = RwFrameGetMatrix(frame);
-  m->right = *(RwV3d *)&ms_vecRight;
-  m->up = *(RwV3d *)&ms_vecUp;
-  m->at = *(RwV3d *)&ms_vecAt;
+  m->right = ms_vecRight;
+  m->up = ms_vecUp;
+  m->at = ms_vecAt;
   CVector pos = snapped - ms_vecAt * depth;
-  m->pos = *(RwV3d *)&pos;
+  m->pos = pos;
   RwMatrixUpdate(m);
   RwFrameUpdateObjects(frame);
   return snapped;
@@ -362,11 +363,11 @@ CVector CShadowMap::PlaceSphereCamera(RwCamera *camera, const CVector &centre,
   RwCameraSetViewWindow(camera, &window);
   RwFrame *frame = RwCameraGetFrame(camera);
   RwMatrix *m = RwFrameGetMatrix(frame);
-  m->right = *(RwV3d *)&ms_vecRight;
-  m->up = *(RwV3d *)&ms_vecUp;
-  m->at = *(RwV3d *)&ms_vecAt;
+  m->right = ms_vecRight;
+  m->up = ms_vecUp;
+  m->at = ms_vecAt;
   CVector pos = snapped - ms_vecAt * depth;
-  m->pos = *(RwV3d *)&pos;
+  m->pos = pos;
   RwMatrixUpdate(m);
   RwFrameUpdateObjects(frame);
   return snapped;
@@ -458,9 +459,10 @@ void CShadowMap::RenderCasterObject(CEntity *pEntity) {
     return;
   CountCasters(1); // #6075
   if (RwObjectGetType(object) == rpATOMIC)
-    RenderCasterAtomicCB((RpAtomic *)object, nullptr);
+    RenderCasterAtomicCB(reinterpret_cast<RpAtomic *>(object), nullptr);
   else if (RwObjectGetType(object) == rpCLUMP)
-    RpClumpForAllAtomics((RpClump *)object, RenderCasterAtomicCB, nullptr);
+    RpClumpForAllAtomics(reinterpret_cast<RpClump *>(object),
+                         RenderCasterAtomicCB, nullptr);
 }
 
 void CShadowMap::RenderCasterPed(CPed *pPed) {
@@ -474,8 +476,10 @@ void CShadowMap::RenderCasterPed(CPed *pPed) {
 }
 
 int CShadowMap::CompareStaticCasters(const void *a, const void *b) {
-  const uintptr_t ga = (uintptr_t)((const StaticCaster *)a)->pGeometry;
-  const uintptr_t gb = (uintptr_t)((const StaticCaster *)b)->pGeometry;
+  const uintptr_t ga =
+      (uintptr_t)static_cast<const StaticCaster *>(a)->pGeometry;
+  const uintptr_t gb =
+      (uintptr_t)static_cast<const StaticCaster *>(b)->pGeometry;
   return ga < gb ? -1 : (ga > gb ? 1 : 0);
 }
 
@@ -627,7 +631,7 @@ bool CShadowMap::IsCasterModel(CEntity *pEntity) {
 // world's single atomics gathered for RenderStaticCasters
 void CShadowMap::RenderCasterList(CPtrNode *pNode) {
   for (; pNode; pNode = pNode->GetNextPtr()) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
       continue;
     if (!pEntity->GetRwObject() || !pEntity->GetIsVisible() ||
@@ -657,7 +661,7 @@ void CShadowMap::RenderCasterList(CPtrNode *pNode) {
         ms_apCoveredLods[ms_nCoveredLods++] = pEntity->GetLod();
     }
     if (pEntity->GetIsTypeObject()) {
-      CObject *pObject = (CObject *)pEntity;
+      CObject *pObject = AsObject(pEntity);
       if (pObject->m_nObjectFlags.bHasExploded ||
           pObject->m_nObjectFlags.bHasBeenShattered)
         continue;
@@ -667,13 +671,13 @@ void CShadowMap::RenderCasterList(CPtrNode *pNode) {
     if (!InBox(centre, pEntity->GetBoundRadius()))
       continue;
     if (pEntity->GetIsTypePed()) {
-      RenderCasterPed((CPed *)pEntity);
+      RenderCasterPed(AsPed(pEntity));
       continue;
     }
     pEntity->SetScanCode(CWorld::GetCurrentScanCode());
     RwObject *object = pEntity->GetRwObject();
     if (!pEntity->GetIsTypeVehicle() && RwObjectGetType(object) == rpATOMIC) {
-      RpAtomic *pAtomic = (RpAtomic *)object;
+      RpAtomic *pAtomic = reinterpret_cast<RpAtomic *>(object);
       if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER))
         continue;
       if (ms_nStaticCasters == MAX_STATIC_CASTERS)
@@ -687,7 +691,7 @@ void CShadowMap::RenderCasterList(CPtrNode *pNode) {
     }
     RenderCasterObject(pEntity);
     if (pEntity->GetIsTypeVehicle()) {
-      CVehicle *pVehicle = (CVehicle *)pEntity;
+      CVehicle *pVehicle = AsVehicle(pEntity);
       RenderCasterPed(pVehicle->pDriver);
       for (int32 i = 0; i < pVehicle->m_nMaxPassengers && i < MAX_PASSENGERS;
            i++)
@@ -989,15 +993,14 @@ void CShadowMap::Update() {
   // run past 1) read only its transparent edge clamped, and its cut-outs cast
   // nothing. No raster set first, so the first caster's is set again with it
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATEREQUAL);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                   (void *)(uintptr_t)CASTER_ALPHA_REF);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATEREQUAL);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, CASTER_ALPHA_REF);
 
   // each square cleared as it's drawn
   bool drawn = RenderMap(ms_pCamera, ms_vecCentre, ms_fMainHalf, MAP_DEPTH, 0,
