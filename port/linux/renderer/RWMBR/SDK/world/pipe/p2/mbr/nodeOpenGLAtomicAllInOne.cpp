@@ -493,6 +493,7 @@ RwBool _rxOpenGLDefaultAtomicAllInOneNode(RxPipelineNode *self,
     if (nullptr == resEntry) {
       return FALSE;
     }
+    _rxOpenGLMarkFlatOverlays(geometry, resEntry); // #6235
 
     geometry->lockedSinceLastInst = 0;
   }

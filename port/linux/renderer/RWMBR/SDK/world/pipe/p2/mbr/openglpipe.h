@@ -33,6 +33,10 @@ struct RxOpenGLMeshInstanceData {
   RwUInt16 *indexData;
   RpMaterial *material;
   RwBool vertexAlpha;
+  // #6235, not PC's: a see-through overlay lying flat on the mesh's own faces
+  // (a sign, lettering), which casts nothing into the shadow map
+  // (_rxOpenGLMarkFlatOverlays)
+  bool flatOverlay;
   void DrawStored();
   // perf1, not PC's: whether PS2 Visuals' faint alpha pass leaves this mesh
   // out (skipOpaqueAlphaRender below), so DrawStored draws nothing
@@ -95,6 +99,11 @@ void _rpSkipNonblendRender(bool doSkip);
 // (_rwOpenGLDepthFuncLess, barstate.cpp)
 extern bool skipOpaqueAlphaRender;
 extern bool _rwOpenGLDepthFuncLess;
+
+// #6235, not PC's: marks each mesh of an atomic's instance that's a flat
+// overlay (RxOpenGLMeshInstanceData::flatOverlay)
+void _rxOpenGLMarkFlatOverlays(const RpGeometry *geometry,
+                               RwResEntry *resEntry);
 
 RwBool _rxOpenGLReinstance(void *object, const RpMeshHeader *meshHeader,
                            RxOpenGLMeshInstanceData *instanceData,
