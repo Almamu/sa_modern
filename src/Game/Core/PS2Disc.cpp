@@ -114,6 +114,7 @@ struct CPS2Disc::Paths {
   static bool Exists(const std::string &path);
   static std::string InGameFolder(const char *pPath);
   static std::string Upper(const char *pText);
+  static std::string Fixed(const char *pPath);
 };
 
 std::map<std::string, std::string> CPS2Disc::Paths::ms_Chosen;
@@ -129,9 +130,11 @@ std::string CPS2Disc::Paths::Join(const std::string &folder, const char *name) {
 
 // the files are opened through CFileMgr, whose fopen is the port's (any case,
 // either separator); <cstdio>, which <string> brings, takes the port's rename
-// of fopen away from this file
+// of fopen away from this file. As they are (OpenFileAsIs): these checks are
+// of the files themselves, not of what a resource pack has in their place, and
+// a pack's run inside gtasamf's start (gtasamf 0.7)
 bool CPS2Disc::Paths::Exists(const std::string &path) {
-  s_native file = CFileMgr::OpenFile(path.c_str(), "rb");
+  s_native file = CFileMgr::OpenFileAsIs(path.c_str(), "rb");
   if (file <= 0)
     return false;
   CFileMgr::CloseFile(file);
@@ -162,11 +165,16 @@ std::string CPS2Disc::Paths::Upper(const char *pText) {
   return text;
 }
 
+// the game's ps2 folder's copy of a path, or empty when it hasn't one
+std::string CPS2Disc::Paths::Fixed(const char *pPath) {
+  std::string path = InGameFolder(Join(kFixedFolder, pPath).c_str());
+  return Exists(path) ? path : std::string();
+}
+
 bool CPS2Disc::IsReady() {
   if (!ms_bLooked) {
     ms_bLooked = true;
-    ms_bReady = ImageIs(Paths::InGameFolder("MODELS\\GTA3.IMG").c_str(),
-                        kGta3ImgSize, kGta3ImgEntries, kGta3ImgDirectorySha1);
+    ms_bReady = IsGta3Img(Paths::InGameFolder("MODELS\\GTA3.IMG").c_str());
     if (ms_bReady)
       PortLogInfo("PS2 files: models\\gta3.img is the PS2's (PAL v1.03, "
                   "#5949)\n");
@@ -174,14 +182,18 @@ bool CPS2Disc::IsReady() {
   return ms_bReady;
 }
 
+bool CPS2Disc::IsGta3Img(const char *pFile) {
+  return ImageIs(pFile, kGta3ImgSize, kGta3ImgEntries, kGta3ImgDirectorySha1);
+}
+
 bool CPS2Disc::ImageIs(const char *pFile, long size, uint32_t entries,
                        const uint8_t sha1[20]) {
-  s_native file = CFileMgr::OpenFile(pFile, "rb");
+  s_native file = CFileMgr::OpenFileAsIs(pFile, "rb");
   if (file <= 0)
     return false;
   uint8_t header[kImgHeaderSize];
   uint32_t count = 0;
-  bool same = CFileMgr::GetTotalSize(file) == size &&
+  bool same = CFileMgr::GetTotalSizeAsIs(file) == size &&
               CFileMgr::Read(file, reinterpret_cast<char *>(header),
                              sizeof(header)) == (int32)sizeof(header);
   if (same)
@@ -203,7 +215,7 @@ bool CPS2Disc::ImageIs(const char *pFile, long size, uint32_t entries,
 }
 
 bool CPS2Disc::FileSha1(const char *pFile, uint8_t digest[20]) {
-  s_native file = CFileMgr::OpenFile(pFile, "rb");
+  s_native file = CFileMgr::OpenFileAsIs(pFile, "rb");
   if (file <= 0)
     return false;
   Sha1 hash;
@@ -243,15 +255,22 @@ const char *CPS2Disc::Path(const char *pName, char *pBuffer, size_t size) {
   std::string rest = pName + PS2DISC_PREFIX_LENGTH;
   while (!rest.empty() && rest[rest.size() - 1] == ' ')
     rest.erase(rest.size() - 1);
-  std::string path =
-      Paths::InGameFolder(Paths::Join(kFixedFolder, rest.c_str()).c_str());
-  if (!Paths::Exists(path)) {
+  std::string path = Paths::Fixed(rest.c_str());
+  if (path.empty()) {
     auto found = Paths::ms_Chosen.find(Paths::Upper(rest.c_str()));
     path = found != Paths::ms_Chosen.end() ? found->second
                                            : Paths::InGameFolder(rest.c_str());
   }
   if (path.size() + 1 > size)
     return pName;
+  memcpy(pBuffer, path.c_str(), path.size() + 1);
+  return pBuffer;
+}
+
+const char *CPS2Disc::FixedPath(const char *pPath, char *pBuffer, size_t size) {
+  std::string path = Paths::Fixed(Paths::Upper(pPath).c_str());
+  if (path.empty() || path.size() + 1 > size)
+    return nullptr;
   memcpy(pBuffer, path.c_str(), path.size() + 1);
   return pBuffer;
 }

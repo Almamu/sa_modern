@@ -272,7 +272,10 @@ def build(args):
                                # the resource packs (spec 008): the table, and the functions that call gtasamf
                                "src/Game/Core/GtasamfResources.cpp", "src/Game/Core/FileLoader_overlay.cpp",
                                "src/Game/Core/FileMgr.cpp", "src/Game/Renderer/streaming.cpp",
-                               "src/Game/win/eecdstream_osw.cpp", "src/RenderWare/src/plcore/bastream.c")):
+                               "src/Game/win/eecdstream_osw.cpp", "src/RenderWare/src/plcore/bastream.c",
+                               # the data files (gtasamf 0.6): the PS2 asset set as a pack; the save's missing
+                               # list (0.7)
+                               "src/Game/Core/PS2Assets.cpp", "src/Game/SaveLoad/SaveModContent.cpp")):
             options.includes.append(os.path.join(ROOT, "thirdparty", "gtasamf", "include"))
         # and the build's version and commit for its declared identity
         if unit.path.endswith("src/Game/win/osw.cpp"):

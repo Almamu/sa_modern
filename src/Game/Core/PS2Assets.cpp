@@ -8,6 +8,7 @@
 #include "FileMgr.h"
 #include "PS2Disc.h"
 #include "PS2DiscFiles.h"
+#include "gtasamf/embed.h" // the resource packs' entries and data files
 
 #include <stdio.h>
 #include <string.h>
@@ -34,17 +35,28 @@ const char *const kKeptMapFiles[] = {
 bool CPS2Assets::ms_bDecided = false;
 bool CPS2Assets::ms_bInUse = false;
 bool CPS2Assets::ms_bPcMapRead = false;
+bool CPS2Assets::ms_bFromPack = false;
 
 struct CPS2Assets::Files {
   static std::string ms_PcMap;
+  // the packs CheckEntry took for the PS2's map (their folders, FolderKey),
+  // and the ids gtasamf uses them by this start (DecidePack)
+  static std::vector<std::string> ms_PackFolders;
+  static std::vector<std::string> ms_PackIds;
 
   static std::string Upper(const char *pText);
   static std::vector<std::string> Candidates(const char *pPath);
   static bool FindDiscFile(const PS2DiscFile &file, std::string *pTaken);
+  static bool IsDiscFile(const PS2DiscFile &file,
+                         const std::vector<std::string> &paths);
+  static std::string FolderKey(const char *pFolder);
+  static std::string List(const std::vector<std::string> &names, size_t limit);
   static void Stop(const std::string &why);
 };
 
 std::string CPS2Assets::Files::ms_PcMap;
+std::vector<std::string> CPS2Assets::Files::ms_PackFolders;
+std::vector<std::string> CPS2Assets::Files::ms_PackIds;
 
 // a name in upper case with backslashes, without the spaces gta.dat's lines
 // end with (LoadLine's)
@@ -150,6 +162,38 @@ bool CPS2Assets::Files::FindDiscFile(const PS2DiscFile &file,
   return false;
 }
 
+// whether one of these files has the disc's file's bytes
+bool CPS2Assets::Files::IsDiscFile(const PS2DiscFile &file,
+                                   const std::vector<std::string> &paths) {
+  for (const std::string &path : paths) {
+    uint8_t digest[20];
+    if (CPS2Disc::FileSha1(path.c_str(), digest) &&
+        memcmp(digest, file.sha1, sizeof(digest)) == 0)
+      return true;
+  }
+  return false;
+}
+
+// a folder as gtasamf's two calls may give it: one separator, no slash at the
+// end, any case
+std::string CPS2Assets::Files::FolderKey(const char *pFolder) {
+  std::string key = Upper(pFolder);
+  while (!key.empty() && key[key.size() - 1] == '\\')
+    key.erase(key.size() - 1);
+  return key;
+}
+
+// names for a message: the first limit of them, then how many more
+std::string CPS2Assets::Files::List(const std::vector<std::string> &names,
+                                    size_t limit) {
+  std::string text;
+  for (size_t i = 0; i < names.size() && i < limit; i++)
+    text += std::string(" ") + names[i];
+  if (names.size() > limit)
+    text += " and " + std::to_string(names.size() - limit) + " more";
+  return text;
+}
+
 void CPS2Assets::Files::Stop(const std::string &why) {
   PortLogError("PS2 files: %s (#5949)\n", why.c_str());
   psFatalErrorMessage(why.c_str());
@@ -183,6 +227,8 @@ void CPS2Assets::Decide() {
           "models\\gta3.img is PC's, but these are the PS2 disc's:" + ps2Files +
           ". Copy the PS2's gta3.img too, or put PC's files back "
           "(docs/ps2-files.md)");
+    // the game's own files are PC's: the set may be a resource pack's
+    DecidePack();
     return;
   }
 
@@ -222,16 +268,182 @@ void CPS2Assets::Decide() {
               "script and texts (#5949)\n");
 }
 
+bool CPS2Assets::IsServedByPack(const char *pName, bool bAlone) {
+  const char *ids[16];
+  uint32_t count = 0;
+  // by its file name, without the spaces gta.dat's lines end with
+  std::string name = Files::Upper(BaseName(pName));
+  gtasamf_i32 from = gtasamf_embed_data_source(name.c_str(), ids, 16, &count);
+  if (from != 1 && (bAlone || from != 2))
+    return false;
+  for (uint32_t i = 0; i < count && i < 16; i++)
+    for (const std::string &id : Files::ms_PackIds)
+      if (id == ids[i])
+        return true;
+  return false;
+}
+
+// Not PC's (gtasamf 0.7): with the game's own map PC's, the set is a pack's
+// when CheckEntry took one (its whole map the disc's) and gtasamf uses it, and
+// the map's data files in effect are that pack's: its own, or a merge with a
+// pack above it (gtasamf_embed_data_source: 1 an entry's, 2 merged). A pack
+// above it that replaces them all, or a pack turned off, leaves PC's map
+void CPS2Assets::DecidePack() {
+  if (Files::ms_PackFolders.empty())
+    return;
+  gtasamf_embed_entry entries[64];
+  for (gtasamf_embed_entry &entry : entries) {
+    memset(&entry, 0, sizeof(entry));
+    entry.struct_size = sizeof(entry);
+  }
+  uint32_t count = gtasamf_embed_entries(entries, 64);
+  for (uint32_t i = 0; i < count && i < 64; i++) {
+    std::string key = Files::FolderKey(entries[i].folder);
+    for (const std::string &folder : Files::ms_PackFolders)
+      if (folder == key)
+        Files::ms_PackIds.push_back(entries[i].id);
+  }
+  if (Files::ms_PackIds.empty())
+    return;
+
+  std::vector<std::string> others;
+  int served = 0;
+  for (const PS2DiscFile &file : kPS2DiscFiles) {
+    // PC's own copy of the ones with the same bytes does as well
+    if (file.keptAsPc || !file.differsFromPc)
+      continue;
+    if (IsServedByPack(file.pPath, false))
+      served++;
+    else
+      others.push_back(BaseName(file.pPath));
+  }
+  const char *ids[4];
+  uint32_t datCount = 0;
+  gtasamf_i32 datFrom =
+      gtasamf_embed_data_source("DATA\\GTA.DAT", ids, 4, &datCount);
+  const char *pDatFrom = datFrom == 1   ? ids[0]
+                         : datFrom == 2 ? "a merge"
+                                        : "the game's";
+  if (served == 0) {
+    PortLogInfo("PS2 files: the resource pack \"%s\" has the PS2 disc's map, "
+                "but packs above it replace it: PC's map (#5949)\n",
+                Files::ms_PackIds[0].c_str());
+    return;
+  }
+  if (!others.empty())
+    Files::Stop("The resource pack \"" + Files::ms_PackIds[0] +
+                "\" has the PS2 disc's map, but these of the map in effect "
+                "aren't its:" +
+                Files::List(others, 8) +
+                ". Turn off the packs that replace them (docs/ps2-files.md)");
+  ms_bInUse = true;
+  ms_bFromPack = true;
+  PortLogInfo("PS2 assets: the PS2 disc's map, models and textures from the "
+              "resource pack \"%s\" (gta.dat: %s), PC's script and texts "
+              "(#5949)\n",
+              Files::ms_PackIds[0].c_str(), pDatFrom);
+}
+
 bool CPS2Assets::IsInUse() {
   Decide();
   return ms_bInUse;
 }
 
+bool CPS2Assets::IsFromPack() { return IsInUse() && ms_bFromPack; }
+
 const char *CPS2Assets::Name(const char *pName, char *pBuffer, size_t size) {
-  if (pName == nullptr || !IsInUse() || !IsMapFile(pName))
+  // a pack's set is served by gtasamf in the game's names: none to rename
+  if (pName == nullptr || !IsInUse() || ms_bFromPack || !IsMapFile(pName))
     return pName;
   snprintf(pBuffer, size, "%s%s", PS2DISC_PREFIX, pName);
   return pBuffer;
+}
+
+const char *CPS2Assets::GetFixedCopy(const char *pName, char *pBuffer,
+                                     size_t size) {
+  // decided by then: LoadLevel names each map file (Name) before it opens it
+  if (!ms_bDecided || !ms_bFromPack || pName == nullptr || !IsMapFile(pName) ||
+      !IsServedByPack(pName, true))
+    return nullptr;
+  return CPS2Disc::FixedPath(pName, pBuffer, size);
+}
+
+bool CPS2Assets::CheckEntry(const char *pFolder, const char *const *ppFiles,
+                            uint32_t count, char *pReason, size_t size) {
+  // the pack's files by their names, as gtasamf matches them: anywhere in the
+  // pack, any case
+  std::unordered_map<std::string, std::vector<std::string>> byName;
+  std::string folder = pFolder;
+  if (!folder.empty() && folder[folder.size() - 1] != '/' &&
+      folder[folder.size() - 1] != '\\')
+    folder += '/';
+  for (uint32_t i = 0; i < count; i++)
+    byName[Files::Upper(BaseName(ppFiles[i]))].push_back(folder + ppFiles[i]);
+  auto paths = [&byName](const char *pName) {
+    auto found = byName.find(pName);
+    return found != byName.end() ? found->second : std::vector<std::string>();
+  };
+
+  bool gta3IsPs2 = false;
+  for (const std::string &path : paths("GTA3.IMG"))
+    gta3IsPs2 = gta3IsPs2 || CPS2Disc::IsGta3Img(path.c_str());
+  bool gtaIntIsPs2 = false;
+  for (const std::string &path : paths("GTA_INT.IMG"))
+    gtaIntIsPs2 =
+        gtaIntIsPs2 ||
+        CPS2Disc::ImageIs(path.c_str(), PS2DISC_GTA_INT_SIZE,
+                          PS2DISC_GTA_INT_ENTRIES, kPS2DiscGtaIntSha1);
+
+  // the disc's map files the pack has where PC's differ, and the map files it
+  // lacks or has otherwise
+  std::vector<std::string> discs, missing, kept;
+  if (gtaIntIsPs2)
+    discs.push_back("models\\gta_int.img");
+  else
+    missing.push_back("models\\gta_int.img");
+  for (const PS2DiscFile &file : kPS2DiscFiles) {
+    std::vector<std::string> candidates =
+        paths(Files::Upper(BaseName(file.pPath)).c_str());
+    bool isDisc = !candidates.empty() && Files::IsDiscFile(file, candidates);
+    if (isDisc && file.differsFromPc && file.keptAsPc)
+      kept.push_back(BaseName(file.pPath));
+    else if (isDisc && file.differsFromPc)
+      discs.push_back(file.pPath);
+    // one PC's has the same bytes of may be left out: the game's serves
+    else if (!isDisc && !file.keptAsPc &&
+             (file.differsFromPc || !candidates.empty()))
+      missing.push_back(file.pPath);
+  }
+  if (!gta3IsPs2 && discs.empty())
+    return true; // not the PS2's map: any other pack
+
+  std::string why;
+  if (!gta3IsPs2)
+    why = "models\\gta3.img is PC's, but these are the PS2 disc's:" +
+          Files::List(discs, 3) +
+          ". Put the PS2's gta3.img in the pack too, or take them out "
+          "(docs/ps2-files.md)";
+  else if (!missing.empty())
+    why = "models\\gta3.img is the PS2 disc's, but these aren't:" +
+          Files::List(missing, 3) +
+          ". Copy them from your disc into the pack too (docs/ps2-files.md)";
+  if (!why.empty()) {
+    PortLogWarn("PS2 files: the resource pack %s refused: %s; in all:%s "
+                "(#5949)\n",
+                pFolder, why.c_str(),
+                Files::List(gta3IsPs2 ? missing : discs, 1000).c_str());
+    snprintf(pReason, size, "%s", why.c_str());
+    return false;
+  }
+  for (const std::string &name : kept)
+    PortLogWarn("PS2 files: the resource pack %s has the PS2 disc's %s, where "
+                "the PS2 asset set keeps PC's (docs/ps2-files.md, #5949)\n",
+                pFolder, name.c_str());
+  Files::ms_PackFolders.push_back(Files::FolderKey(pFolder));
+  PortLogInfo("PS2 files: the resource pack %s is the PS2 disc's map (PAL "
+              "v1.03, #5949)\n",
+              pFolder);
+  return true;
 }
 
 bool CPS2Assets::SkipTimeCycleBoxes(const char *pFilename) {

@@ -30,6 +30,14 @@ public:
   static int32 LoadFile(const char *pFilename, uint8 *pBuffer, int32 bufferSize,
                         const char *pReadString);
   static s_native OpenFile(const char *pFilename, const char *pReadString);
+  // not PC's (#5949, gtasamf 0.7): the file at that path itself, with no
+  // resource pack's and no PS2 name's in its place: the PS2 checks of the
+  // game's own files and of a pack's (PS2Disc.cpp), which also run inside
+  // gtasamf's start
+  static s_native OpenFileAsIs(const char *pFilename, const char *pReadString);
+  // not PC's: GetTotalSize without RenderWare's file functions, which
+  // gtasamf's start comes before (RwEngineInit)
+  static int32 GetTotalSizeAsIs(s_native id);
   static s_native OpenFileForWriting(const char *pFilename);
   static s_native OpenFileForAppending(const char *pFilename);
   // Android's ReadBytes, which the label here calls Read
@@ -69,4 +77,8 @@ private:
   // copies
   static void AppendDirName(char *pDest, const char *pName);
   static void CopyDirName(char *pDest, const char *pName);
+  // not PC's: the file a resource pack, or gtasamf's merge, has in a file's
+  // place, in pOut (gtasamf_embed_open_path); false for none
+  static bool GetPackPath(const char *pFilename, const char *pReadString,
+                          char *pOut, int32 size);
 };
