@@ -5,11 +5,13 @@ Every setting the game keeps is in one text file, `sa.ini`, in the user folder (
 
 | platform | the user folder |
 |---|---|
-| Windows | `Documents\GTA San Andreas User Files` (or where README's "Windows: the user files" says) |
+| Windows | `Documents\GTA San Andreas User Files` (or where README's "Windows: the user files" says: the game's `data`, the shell's Documents or `%LOCALAPPDATA%`) |
 | Linux | `$GTASA_USER_DIR`, else `$XDG_DATA_HOME/gtasa-pc`, else `~/.local/share/gtasa-pc` |
 | macOS | `$GTASA_USER_DIR`, else `~/Library/Application Support/gtasa-pc` |
 
-The saves stay where they were, in the same folder, and F12's screenshots go in its `Screenshots` folder (#5829,
+On Windows, when the chosen user folder has no `sa.ini`, the first one found in the other folders the game looks in is
+copied there at start, else the first `gta_sa.set`, which the import below then reads (#6217); the originals stay where
+they are. The saves stay where they were, in the same folder, and F12's screenshots go in its `Screenshots` folder (#5829,
 README's "Screenshots: F12"; there's no setting for them).
 
 ## What it replaced

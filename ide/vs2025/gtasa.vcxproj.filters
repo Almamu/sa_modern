@@ -1368,6 +1368,9 @@
     <ClCompile Include="..\..\src\Game\win\protCheck.cpp">
       <Filter>src\Game\win</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\src\Game\win\UserFolder.cpp">
+      <Filter>src\Game\win</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="..\..\src\Game\win\gta_sa.rc">
@@ -2633,6 +2636,9 @@
       <Filter>src\Game\win</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\win\osw.h">
+      <Filter>src\Game\win</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\src\Game\win\UserFolder.h">
       <Filter>src\Game\win</Filter>
     </ClInclude>
     <ClInclude Include="..\..\src\Game\win\PadDevices.h">

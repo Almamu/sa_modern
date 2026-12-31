@@ -27,8 +27,9 @@ const char *PortUserDirectory();
 // The folder the port keeps what it can make again in (the Vulkan renderer's
 // SPIR-V and pipeline caches, #4717): $XDG_CACHE_HOME/gtasa-pc, or
 // ~/.cache/gtasa-pc (macOS: ~/Library/Caches/gtasa-pc); with $GTASA_USER_DIR
-// set, its cache subfolder, so a test's user folder keeps its run apart. Made
-// if missing.
+// set, its cache subfolder, so a test's user folder keeps its run apart. The
+// Windows exes' (window_win32.cpp) is the user folder's cache subfolder
+// (#6217). Made if missing.
 const char *PortCacheDirectory();
 // The same folder as the game keeps it (InitUserDirectories): /proc/self/fd/<n>
 // (macOS: a /tmp symlink) if its path is too long for the game's buffers
