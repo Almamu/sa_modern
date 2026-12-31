@@ -29,8 +29,9 @@
     `TIMESTAMPFREQ` pair (the user asked for GPU times on Direct3D 9 too);
   - Metal: none (Apple's GPUs sample counters only at an encoder's boundaries; a stage is drawn inside one), so no GPU
     column; the RT column is there.
-  Each backend's stage timer is a block of its own next to the frame timer (#6075's), so the shadow map's D3D11/12 work
-  (wt-smapd3d) and this touch the same `RQ_Command_rqGpuMark` only.
+  The marks are part of each backend's one timer ring (#6075's frame timer, with #6223's shadow map passes on
+  Direct3D 11 and 12): their queries follow the shadow map's in the frame's slot, and the frame's start and end
+  stamps are the stages' first and last.
 - **Off**: one test of `ms_bStagesOn` at each stage's place and per entity in the loops; no marks, no queries.
   `PortRendererStatsWanted` takes 2 for "the stages too", only at Detailed or for the bench.
 - **bench.py**: `run --stages` (`$GTASA_SCENE_BENCH_STAGES`, scene-hook.patch) adds the stages to each frame's line
@@ -46,6 +47,25 @@
   Direct3D 11 runs at about 1 fps in SF downtown with the overlay off too).
 - Shots (Vulkan and GL at Grove Street and SF downtown, PS2 Visuals off and on, Shadow Quality Very High) in the wiki's
   images/stagetimes/.
+
+**Overhead** (bench.py, RX 5700 XT, 1920x1080, Shadow Quality Very High, the user's other settings; median frame
+ms of each run, three alternating rounds on Vulkan, one on GL; other agents' games and measurements ran in between,
+so a run is ±0.4 ms):
+
+| | Vulkan Grove | Vulkan SF downtown | GL Grove | GL SF downtown |
+|---|---|---|---|---|
+| this branch, overlay off | 10.38 / 10.32 / 10.20 | 7.36 / 7.48 / 7.35 | 12.48, 13.26 | 8.60, 7.38 |
+| this branch, stages only (`--stages`, overlay off) | 10.31 / 11.25 / 10.84 | 7.28 / 7.31 / 7.29 | - | 9.21 |
+| this branch, Detailed | 10.81 / 10.93 / 10.54 | 7.25 / 7.26 / 7.21 | 13.87 | 9.57 |
+| main, Detailed | 11.05 / 10.31 / 10.85 | 7.69 / 8.15 / 7.18 | 13.41 | 9.47 |
+
+The stages cost nothing measurable over main's Detailed overlay on Vulkan (10.81 against 10.85 ms at Grove, 7.25
+against 7.69 in SF) and about 0.1 to 0.5 ms on GL (one round). The Detailed overlay itself costs 0.5 ms at Grove (its
+own row, This overlay: about 0.5 ms of the main thread, 0.05 ms of the GPU), nothing in SF. Off is unchanged.
+
+SF downtown on Vulkan (`--stages`, three runs): update 0.95 ms CPU, shadow map 2.00 CPU / 3.17 RT / 3.41 GPU (6,020
+draws), world 0.30 / 0.41 / 1.26, peds and vehicles 0.30 / 0.44 / 0.24, see-through 0.60 / 1.12 / 0.86, post 0.01 /
+0.07 / 1.20, present 3.04 CPU; the frame 7.34 ms CPU, 7.29 ms GPU.
 
 **Learned**
 - On GL the GPU column of a stage includes the GPU's wait for the driver's submission (GL has no command buffer to
