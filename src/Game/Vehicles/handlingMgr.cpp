@@ -134,12 +134,15 @@ int32 cHandlingDataMgr::GetHandlingId(const char *pName) {
   return 0;
 }
 
+// #6065: the whole name, where PC's FindExactWord took the first of its names
+// that starts the line's (so a pack's INFERNUS2 was PC's INFERNUS, its line
+// over PC's); PC's own lines name PC's names exactly, so they find the same
 int32 cHandlingDataMgr::FindHandling(const char *pName, bool bAdd) {
-  int32 i = FindExactWord(const_cast<char *>(pName),
-                          reinterpret_cast<char *>(VehicleNames),
-                          MAX_KEYWORD_LENGTH, VT_MAX);
-  if (i < VT_MAX)
-    return i;
+  int32 i;
+  for (i = 0; i < VT_MAX; i++) {
+    if (!strncmp(pName, VehicleNames[i], MAX_KEYWORD_LENGTH))
+      return i;
+  }
   for (i = 0; i < ms_nNumExtraHandling; i++) {
     if (!strncmp(pName, ms_aExtraHandling[i].name, MAX_KEYWORD_LENGTH))
       return VT_MAX + i;

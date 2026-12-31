@@ -373,6 +373,11 @@ for everything PC has. What's past them is numbered after the stock ranges:
   none in PC's form and whole in the record (`PICKUP_MODEL`, 21, its `CPickupSerialize`). A load gives the slot its
   named model back when that's loaded, at whatever id it has now.
 
+**Colours** (#6065, car packs: docs/car-packs.md). carcols.dat can give 256 colours, PC's 128. A car generator's or a
+stored car's colour past them is written in PC's form as the nearest of PC's 128, and the real ones go in the record
+(`COLOURS`, 24: the slot's colour bytes). A load takes the record's when carcols.dat has them; when it hasn't (the
+pack's colours taken out) the slot is hidden and kept, as for a model, and the notice names the colour.
+
 **A removed mod: "hide it, keep it"** (`CSaveModContent`, SaveModContent.h). When the name isn't loaded (the mod was
 taken out), the item is kept but hidden: the generator makes nothing, the stored car isn't restored, the pickup isn't
 shown or collected, not even as the look-alike. Each later save writes its name again, so putting the mod back brings
