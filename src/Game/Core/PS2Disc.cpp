@@ -193,7 +193,7 @@ bool CPS2Disc::ImageIs(const char *pFile, long size, uint32_t entries,
     return false;
   uint8_t header[kImgHeaderSize];
   uint32_t count = 0;
-  bool same = CFileMgr::GetTotalSize(file) == size &&
+  bool same = CFileMgr::GetTotalSizeAsIs(file) == size &&
               CFileMgr::Read(file, reinterpret_cast<char *>(header),
                              sizeof(header)) == (int32)sizeof(header);
   if (same)

@@ -201,6 +201,14 @@ int32 CFileMgr::GetTotalSize(s_native id) {
   return size;
 }
 
+int32 CFileMgr::GetTotalSizeAsIs(s_native id) {
+  long pos = ftell(HANDLE_FILE(id));
+  fseek(HANDLE_FILE(id), 0, SEEK_END);
+  long size = ftell(HANDLE_FILE(id));
+  fseek(HANDLE_FILE(id), pos, SEEK_SET);
+  return (int32)size;
+}
+
 int32 CFileMgr::Tell(s_native id) {
   return RwOsGetFileInterface()->rwftell(HANDLE_FILE(id));
 }

@@ -385,14 +385,20 @@ taken out), the item is kept but hidden: the generator makes nothing, the stored
 shown or collected, not even as the look-alike. Each later save writes its name again, so putting the mod back brings
 it back. It's dropped only once its slot holds something else: another generator in its slot, a car stored in its
 garage place once the others are taken, a new pickup in its slot. After a load that hid anything, the list of what it hid (each name, block and
-slot) is for gtasamf's Mods window (F10), its "missing from this save" (`CSaveModContent::ReportMissing`: the log until
-gtasamf's embed interface has the call), and one short help message points there (`FES_MMS`, "Some mod content in this
+slot) goes to gtasamf's Mods window (F10), its "Missing from this save" tab (`CSaveModContent::ReportMissing`:
+`gtasamf_embed_missing_begin` at the load's start and `gtasamf_embed_missing_report(kind, name, where)` for each item,
+gtasamf 0.7, which logs each as `SAVE_MISSING` with the pack that last had the name), and one short help message points
+there (`FES_MMS`, "Some mod content in this
 save is missing. See the Mods window (F10) for details.", in the five languages of sa_data_files' texts).
 
 ## The PS2 asset set (#5949)
 
-With the player's own PS2 files in the game's folder ([ps2-files.md](ps2-files.md)), the map's model ids, IPL slots
-and the text IPLs' buildings and dummies are the PS2's, which aren't PC's numbers. The save stays PC's form on disk:
+With the player's own PS2 files, in the game's folder or as a resource pack ([ps2-files.md](ps2-files.md)), the map's
+model ids, IPL slots and the text IPLs' buildings and dummies are the PS2's, which aren't PC's numbers. The translation
+is on when the PS2 asset set is in use (`CPS2Assets::IsInUse`): copied over, by the game's own `gta3.img`; as a pack,
+when the map's data files in effect are the accepted pack's, alone or merged with a pack above it
+(`gtasamf_embed_data_source`), so a pack above it that replaces the whole map turns it off. The running game's models
+are read from the IDEs in effect, through gtasamf, whichever pack they come from. The save stays PC's form on disk:
 `src/Game/SaveLoad/SaveTranslation.cpp` turns each value into PC's as it's written and back as it's read. Its tables are
 in `SaveTranslationCore.{h,cpp}`:
 

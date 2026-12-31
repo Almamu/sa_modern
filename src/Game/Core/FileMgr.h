@@ -35,6 +35,9 @@ public:
   // game's own files and of a pack's (PS2Disc.cpp), which also run inside
   // gtasamf's start
   static s_native OpenFileAsIs(const char *pFilename, const char *pReadString);
+  // not PC's: GetTotalSize without RenderWare's file functions, which
+  // gtasamf's start comes before (RwEngineInit)
+  static int32 GetTotalSizeAsIs(s_native id);
   static s_native OpenFileForWriting(const char *pFilename);
   static s_native OpenFileForAppending(const char *pFilename);
   // Android's ReadBytes, which the label here calls Read
