@@ -72,7 +72,7 @@ struct Frame {
   UINT64 used;
   std::vector<DeferredBase *> deletes;
   bool timed; // #6075: the overlay's timestamps were written in it
-  // smapd3d: the shadow map's caster passes' timestamps written in it, each
+  // #6223: the shadow map's caster passes' timestamps written in it, each
   // pass's begin and end (TimerShadowMark)
   unsigned shadowMarks;
 };
@@ -355,7 +355,7 @@ void TimerEnd(Frame &frame) {
                          (UINT64)frameIndex * TIMER_QUERIES * sizeof(UINT64));
 }
 
-// smapd3d: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
+// #6223: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
 // TimerShadowMark: its begin and end timestamps, at most TIMER_SHADOW_PASSES
 // passes a frame
 void TimerShadowMark(RQGpuMark mark) {
@@ -1831,7 +1831,7 @@ void OS_ScreenSwapBuffers() { d12::Present(); }
 void RQ_Command_rqDebugMarker(char *&qData) {}
 
 // #6075: the performance overlay's GPU mark, a shadow map caster pass's
-// begin or end (smapd3d)
+// begin or end (#6223)
 void RQ_Command_rqGpuMark(char *&qData) {
   d12::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
 }

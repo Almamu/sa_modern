@@ -247,7 +247,7 @@ extern "C" RwBool PortShadowMapSupported(void) {
     const char *setting = getenv("GTASA_PORT_SHADOWMAP");
     off = setting && atoi(setting) == 0 ? 1 : 0;
   }
-  // every RQ backend: Vulkan, GL, Metal, and Direct3D 11 and 12 (smapd3d:
+  // every RQ backend: Vulkan, GL, Metal, and Direct3D 11 and 12 (#6223:
   // they were left out, Medium's shadows, until the map was tried on them)
   return !off && renderQueue ? TRUE : FALSE;
 }

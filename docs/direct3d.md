@@ -55,7 +55,7 @@ It's written after `rq/metal`, the other renderer with a state-object API, and d
 ## The shadow map (both)
 
 Shadow Quality High and Very High's shadow map (#6025, [docs/linux-port.md](linux-port.md), docs/settings.md's
-`ShadowQuality`) is drawn on Direct3D 11 and 12 as on Vulkan (smapd3d; until then both drew Medium's shadows there).
+`ShadowQuality`) is drawn on Direct3D 11 and 12 as on Vulkan (#6223; until then both drew Medium's shadows there).
 Nothing of it is the backends' own: the game sets up the cascades, the casters and the matrices
 (`src/Game/Renderer/ShadowMap.cpp`), RWMBR's driver draws the casters into the map's camera texture and gives the
 receivers the map on texture unit 2 (`bawines2.cpp`'s `PortShadowMap...`), and the caster and receiver shaders are the

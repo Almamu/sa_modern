@@ -470,7 +470,7 @@ const unsigned TIMER_FRAMES = 4;
 const unsigned TIMER_SHADOW_PASSES = 2;
 struct TimerFrame {
   ID3D11Query *disjoint, *begin, *end;
-  ID3D11Query *shadow[2 * TIMER_SHADOW_PASSES]; // smapd3d
+  ID3D11Query *shadow[2 * TIMER_SHADOW_PASSES]; // #6223
   unsigned shadowMarks;
   bool issued;
 };
@@ -531,7 +531,7 @@ void TimerRead(TimerFrame &frame) {
   }
 }
 
-// smapd3d: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
+// #6223: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
 // TimerShadowMark: its begin and end timestamps, at most TIMER_SHADOW_PASSES
 // passes a frame
 void TimerShadowMark(RQGpuMark mark) {
@@ -1199,7 +1199,7 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 // #6075: the performance overlay's GPU mark: Direct3D 11 has no shadow map
 // yet, so only its frames are timed
 // #6075: the performance overlay's GPU mark, a shadow map caster pass's
-// begin or end (smapd3d)
+// begin or end (#6223)
 void RQ_Command_rqGpuMark(char *&qData) {
   d11::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
 }
