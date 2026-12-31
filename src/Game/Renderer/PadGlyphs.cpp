@@ -11,6 +11,7 @@
 #include "../Core/Pad.h"
 #include "../Core/PlayerPads.h"
 #include "../Maths/Rect.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdLoad.h"
 #include "../RwStuff/TxdStore.h"
 #include "../win/PadDevices.h"
@@ -171,7 +172,7 @@ void CPadGlyphs::Initialise() {
   ms_bLoaded = true;
   for (int32 family = PORT_PAD_FAMILY_GENERIC; family < PORT_PAD_FAMILIES;
        family++) {
-    ms_aFamilySprites[family].SetTexture((char *)familyTextures[family]);
+    ms_aFamilySprites[family].SetTexture(familyTextures[family]);
     if (ms_aFamilySprites[family].mpTexture == nullptr) {
       PortLogInfo("pad glyphs: models/padbtns.txd has no texture %s\n",
                   familyTextures[family]);
@@ -181,7 +182,7 @@ void CPadGlyphs::Initialise() {
   // the diagrams: a padbtns.txd from before #5680 has none, and the Controller
   // page then has no picture
   for (int32 diagram = 0; diagram < NUM_DIAGRAMS; diagram++)
-    ms_aDiagramSprites[diagram].SetTexture((char *)diagramTextures[diagram]);
+    ms_aDiagramSprites[diagram].SetTexture(diagramTextures[diagram]);
   CTxdStore::PopCurrentTxd();
 }
 
@@ -216,8 +217,8 @@ void CPadGlyphs::UpdatePromptDevice() {
     pad = true;
 
   bool keyboardMouse = false;
-  const int16 *newKeys = (const int16 *)&CPad::NewKeyState;
-  const int16 *oldKeys = (const int16 *)&CPad::OldKeyState;
+  const int16 *newKeys = reinterpret_cast<const int16 *>(&CPad::NewKeyState);
+  const int16 *oldKeys = reinterpret_cast<const int16 *>(&CPad::OldKeyState);
   for (size_t i = 0; i < sizeof(CKeyboardState) / sizeof(int16); i++) {
     if (newKeys[i] && !oldKeys[i])
       keyboardMouse = true;
@@ -348,10 +349,10 @@ void CPadGlyphs::Draw(int32 Glyph, const CRect &Rect, uint8 Alpha) {
   float u1 = u0 + 1.0f / TEXTURE_COLUMNS;
   float v1 = v0 + 1.0f / TEXTURE_ROWS;
   // the texture's mips, so that the menus' small text gets a clean glyph too
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEARMIPLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEARMIPLINEAR);
   sprite.Draw(Rect, CRGBA(255, 255, 255, Alpha), u0, v0, u1, v0, u0, v1, u1,
               v1);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 }
 
 bool CPadGlyphs::DrawDiagram(const CRect &Rect, uint8 Alpha) {
@@ -378,9 +379,9 @@ bool CPadGlyphs::DrawDiagram(const CRect &Rect, uint8 Alpha) {
   if (!ms_bLoaded || sprite.mpTexture == nullptr)
     return false;
   CSprite2d::RenderVertexBuffer();
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEARMIPLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEARMIPLINEAR);
   sprite.Draw(Rect, CRGBA(255, 255, 255, Alpha));
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
   return true;
 }
 

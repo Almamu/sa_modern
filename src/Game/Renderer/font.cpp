@@ -21,6 +21,7 @@
 #include "../Core/Camera.h"
 #include "../Core/Debug.h"
 
+#include "../RwStuff/RenderState.h"
 #include "../Text/Utf8.h"
 #include "FontGlyphs.h"
 #include "PadGlyphs.h"
@@ -116,7 +117,7 @@ char *GxtCharOvrStr(char *Base, char *Tail, int place) {
 
 char *GxtCharMakeUpperCase(char *Dest, const char *Src) {
   char *dest = Dest;
-  char *src = (char *)Src;
+  const char *src = Src;
   while (*src) {
     if (*src >= 'a' && *src <= 'z')
       *dest = *src - ('a' - 'A');
@@ -503,7 +504,8 @@ void CFont::PrintChar(float x, float y, uint32 Glyph) {
 bool CFont::PrepareGlyphs(const char *pBuffer, const char *pEnd) {
   const char *p = pBuffer;
   while (p < pEnd) {
-    const CFontRenderState *pState = (const CFontRenderState *)p;
+    const CFontRenderState *pState =
+        reinterpret_cast<const CFontRenderState *>(p);
     p += sizeof(CFontRenderState);
     int32 face = CFont::FaceOf(pState->Style, pState->ExtraFont);
     bool canTrace = CFontGlyphs::CanTrace(CFontGlyphs::TextureOf(face));
@@ -557,10 +559,10 @@ void CFont::RenderFontBuffer() {
   CFontGlyphs::Upload();
   ms_nBoundPage = FONT_BOUND_NONE;
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   char *pBufferPosn = fontBuffer;
-  RenderState = *(CFontRenderState *)pBufferPosn;
+  RenderState = *reinterpret_cast<CFontRenderState *>(pBufferPosn);
 
   float x = RenderState.x;
   float y = RenderState.y;
@@ -578,7 +580,7 @@ void CFont::RenderFontBuffer() {
       if (pBufferPosn >= pFontBufferPosn)
         break;
 
-      RenderState = *(CFontRenderState *)pBufferPosn;
+      RenderState = *reinterpret_cast<CFontRenderState *>(pBufferPosn);
 
       x = RenderState.x;
       y = RenderState.y;
@@ -636,7 +638,7 @@ void CFont::RenderFontBuffer() {
       x += RenderState.PixelsToAdd;
 
     if (*pBufferPosn != '\0' && !PS2Symbol)
-      pBufferPosn = (char *)pNextChar;
+      pBufferPosn += pNextChar - pBufferPosn;
 
     // the button's sprite was drawn with its own texture: the waiting glyphs'
     // page back
@@ -740,7 +742,8 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
       &fontBuffer[FONT_BUFFER_SIZE] - (pCharacterEnd - pCharacterStart + 52))
     RenderFontBuffer();
 
-  CFontRenderState *pFontRenderState = (CFontRenderState *)pFontBufferPosn;
+  CFontRenderState *pFontRenderState =
+      reinterpret_cast<CFontRenderState *>(pFontBufferPosn);
   pFontRenderState->x = x;
   pFontRenderState->y = y;
   pFontRenderState->ScaleX = Details.ScaleX;
@@ -757,7 +760,8 @@ void CFont::RenderString(float x, float y, char *pCharacterStart,
   pFontRenderState->EdgeAmount = Details.EdgeSpace;
   pFontRenderState->Outline = ms_fEdgeOutline;
 
-  pFontBufferPosn = (char *)((CFontRenderState *)pFontBufferPosn + 1);
+  pFontBufferPosn = reinterpret_cast<char *>(
+      reinterpret_cast<CFontRenderState *>(pFontBufferPosn) + 1);
 
   while (pCharacterStart < pCharacterEnd) {
     if (*pCharacterStart == '~') {
@@ -1097,7 +1101,7 @@ float CFont::GetStringWidth(char *pInCharacters, bool8 bIncludeSpaces,
         Width += GetCharacterSizeFromScript(NextGlyph(
             pNext, ScriptFace(ScriptTextLineThisFrame().ScriptTextFontStyle)));
 
-      pCharacters = (char *)pNext;
+      pCharacters += pNext - pCharacters;
       FoundWord = true;
     }
   }

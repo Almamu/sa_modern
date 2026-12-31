@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "../Maths/Vector.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdStore.h"
 #include "color.h"
 
@@ -70,7 +71,7 @@ void CCustomRoadsignMgr::Shutdown() {
 bool8 CCustomRoadsignMgr::RenderTest(const CVector &campos) { return TRUE; }
 
 static RpMaterial *SetTextureMatCB(RpMaterial *pMaterial, void *pData) {
-  RwTexture *pNewTexture = (RwTexture *)pData;
+  RwTexture *pNewTexture = static_cast<RwTexture *>(pData);
   RpMaterialSetTexture(pMaterial, pNewTexture);
 
   return pMaterial;
@@ -103,8 +104,9 @@ static RpMaterial *SetMaterialAlphaCB(RpMaterial *pMaterial, void *data) {
 RpAtomic *CCustomRoadsignMgr::SetAtomicAlpha(RpAtomic *pAtomic, uint8 alpha) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
 
-  RpGeometryForAllMaterials(pGeometry, SetMaterialAlphaCB,
-                            (void *)(uintptr_t)(uint32)alpha);
+  RpGeometryForAllMaterials(
+      pGeometry, SetMaterialAlphaCB,
+      reinterpret_cast<void *>(static_cast<uintptr_t>(alpha)));
 
   return pAtomic;
 }
@@ -450,8 +452,8 @@ RpAtomic *CCustomRoadsignMgr::RenderRoadsignAtomic(RpAtomic *pAtomic,
     SetAtomicAlpha(pAtomic, alpha);
     RpAtomicRender(pAtomic);
   } else {
-    RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF,
-                     (void *)ROADSIGN_ALPHA_REF);
+    RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF,
+                          ROADSIGN_ALPHA_REF);
     SetAtomicAlpha(pAtomic, 255);
     RpAtomicRender(pAtomic);
   }
@@ -850,8 +852,8 @@ static bool8 drawPlateTextEE(char *TheText, int32 nNumLetters,
     uint8 *Dst = pDestRaster + LETTER * ROADSIGN_CHAR_BYTES;
 
     for (int32 j = 0; j < ROADSIGN_CHAR_HEIGHT; j++) {
-      uint64 *_src64 = (uint64 *)Src;
-      uint64 *_dst64 = (uint64 *)Dst;
+      uint64 *_src64 = reinterpret_cast<uint64 *>(Src);
+      uint64 *_dst64 = reinterpret_cast<uint64 *>(Dst);
 
       *_dst64++ = *_src64++;
       *_dst64++ = *_src64++;

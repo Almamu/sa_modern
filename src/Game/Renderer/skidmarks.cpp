@@ -16,6 +16,7 @@
 
 // LittleTest
 #include "../Core/Pad.h"
+#include "../RwStuff/RenderState.h"
 
 CActiveSkidmark CSkidmarks::aSkidmarks[NUM_SKIDMARKS];
 
@@ -120,14 +121,13 @@ void CSkidmarks::Update() {
 // the colours crossed), and the alpha is stored back into the Int16 Brightness
 // before packing.
 void CSkidmarks::Render() {
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                   (void *)RwTextureGetRaster(gpSkidTex));
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, RwTextureGetRaster(gpSkidTex));
 
   for (int32 C = 0; C < NUM_SKIDMARKS; C++) {
     CActiveSkidmark *pSkidmark = &aSkidmarks[C];
@@ -227,9 +227,9 @@ void CSkidmarks::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 void CSkidmarks::RegisterOne(UInt32 ID, const CVector &Coors, float CarFrontX,

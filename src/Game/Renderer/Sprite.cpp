@@ -9,6 +9,7 @@
 #include "../Core/Camera.h"
 #include "../Maths/Maths.h"
 #include "../Maths/matrix.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/handy.h"
 #include "../RwStuff/setup.h"
 #include "../skeleton/skeleton.h"
@@ -52,7 +53,7 @@ bool CSprite::CalcScreenCoors(const RwV3d &In, RwV3d *pResult, float *pScaleX,
   nearClip = CDraw::GetNearClipZ();
   farClip = CDraw::GetFarClipZ();
 
-  *pResult = TheCamera.GetViewMatrix() * *(CVector *)&In;
+  *pResult = TheCamera.GetViewMatrix() * static_cast<const CVector &>(In);
 
   if ((!(pResult->z > nearClip + 1.0f) && ClipNearPlane) ||
       (!(pResult->z < farClip) && ClipFarPlane))
@@ -85,12 +86,12 @@ inline void CSprite::CheckSpriteBufferLoad() {
 void CSprite::FlushSpriteBuffer() {
   if (nSpriteBufferIndex > 0) {
     if (m_bFlushSpriteBufferSwitchZTest) {
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
       RwIm2DRenderIndexedPrimitive_BUGFIX(
           rwPRIMTYPETRILIST, TempVertexBuffer.m_2d,
           nSpriteBufferIndex * SPRITE_NUM_VERTICES, TempBufferRenderIndexList,
           nSpriteBufferIndex * SPRITE_NUM_INDICES);
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
     } else {
       RwIm2DRenderIndexedPrimitive_BUGFIX(
           rwPRIMTYPETRILIST, TempVertexBuffer.m_2d,
@@ -1068,9 +1069,9 @@ void CSprite::RenderOneXLUSprite2D(float ScreenX, float ScreenY, float SizeX,
       CRect(ScreenX - SizeX, ScreenY - SizeY, ScreenX + SizeX, ScreenY + SizeY),
       color, color, color, color);
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, verts, SPRITE_NUM_VERTICES);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 void CSprite::RenderBufferedOneXLUSprite2D_Rotate_Dimension(
@@ -1139,9 +1140,9 @@ void CSprite::RenderOneXLUSprite2D_Rotate_Dimension(
   Set4Vertices2D(verts, x1, y1, x2, y2, x3, y3, x4, y4, color, color, color,
                  color);
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, verts, SPRITE_NUM_VERTICES);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 void CSprite::Set4Vertices2D(RwIm2DVertex *maVertices, const CRect &Rectangle,
