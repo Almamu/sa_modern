@@ -29,7 +29,7 @@
   the original bytes.
 - **sa_data_files:** "base, then fix" on 97 entries (87 TXDs, 10 DFFs; 59 in gta3.img, 11 in gta_int.img, 27 in
   cutscene.img), plus the txdp .ide and `loader.txt`. That's 12 MB in the pack: each changed dictionary ships whole,
-  and the textures add 4.3 MB of it.
+  and the copied textures add 4.0 MB of it (7.6 MB is the dictionaries as PC has them).
 - `datafiles/sources` pinned to it. The branch has #6226's `ArchiveName` fix, without which none of cutscene.img's
   27 entries was served.
 
