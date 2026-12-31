@@ -184,6 +184,40 @@ bool Fail(const char *format, ...) {
   return false;
 }
 
+// $GTASA_PORT_D3D12_DEBUG's messages (#6213): the debug layer's, which it
+// gives only to a debugger (OutputDebugString), read from the device's info
+// queue into the log at each swap and when the device is lost; at most
+// DEBUG_MESSAGES of them, so a message of every draw doesn't fill the log
+ID3D12InfoQueue *infoQueue;
+unsigned debugMessages;
+const unsigned DEBUG_MESSAGES = 500;
+
+void DrainDebugMessages() {
+  if (!infoQueue)
+    return;
+  const UINT64 count = infoQueue->GetNumStoredMessages();
+  std::vector<char> bytes;
+  for (UINT64 i = 0; i < count && debugMessages < DEBUG_MESSAGES; i++) {
+    SIZE_T size = 0;
+    if (FAILED(infoQueue->GetMessage(i, nullptr, &size)) || !size)
+      continue;
+    bytes.resize(size);
+    D3D12_MESSAGE *message = (D3D12_MESSAGE *)&bytes[0];
+    if (FAILED(infoQueue->GetMessage(i, message, &size)))
+      continue;
+    if (message->Severity > D3D12_MESSAGE_SEVERITY_WARNING)
+      continue;
+    debugMessages++;
+    PortLogWarn("renderer: Direct3D 12 debug layer (frame %d): %.*s\n",
+                frameNumber, (int)message->DescriptionByteLength,
+                message->pDescription);
+    if (debugMessages == DEBUG_MESSAGES)
+      PortLogWarn("renderer: Direct3D 12 debug layer: no more of its messages "
+                  "are logged\n");
+  }
+  infoQueue->ClearStoredMessages();
+}
+
 bool Check(HRESULT result, const char *what) {
   if (SUCCEEDED(result))
     return true;
@@ -192,9 +226,11 @@ bool Check(HRESULT result, const char *what) {
                  ResultText(result));
     // a lost device (a driver reset, a removed GPU) can't be drawn on again
     if (result == DXGI_ERROR_DEVICE_REMOVED ||
-        result == DXGI_ERROR_DEVICE_RESET)
+        result == DXGI_ERROR_DEVICE_RESET) {
       PortLogError("renderer: Direct3D 12: the device was removed: %s\n",
                    ResultText(device->GetDeviceRemovedReason()));
+      DrainDebugMessages();
+    }
     return false;
   }
   return Fail("%s failed: %s", what, ResultText(result));
@@ -302,6 +338,15 @@ void BeginFrame() {
   RunDeletes(frame);
   frame.chunk = 0;
   frame.used = 0;
+  // #6213: what's kept for the frame's ring (the shaders' uniforms, the
+  // client-side vertices' copy, the instance matrices) and for its command
+  // list (the vertex and index buffers bound) is stale from here: the ring
+  // starts again, and the list is new. It was counted only by the swap, so
+  // SubmitAndWait (a read-back: a photo, a screenshot), which begins the frame
+  // again with its ring emptied, left the draws after it reading their
+  // uniforms and vertices from places of the ring written over by later data,
+  // on a command list without their vertex buffers
+  d12FrameSerial++;
   Check(frame.allocator->Reset(), "ID3D12CommandAllocator::Reset");
   Check(list->Reset(frame.allocator, nullptr),
         "ID3D12GraphicsCommandList::Reset");
@@ -344,6 +389,9 @@ void SubmitSoFar() {
   ID3D12DescriptorHeap *shaderHeaps[2] = {heaps[HEAP_SRV].heap,
                                           heaps[HEAP_SAMPLER].heap};
   list->SetDescriptorHeaps(2, shaderHeaps);
+  // #6213: a new command list, without the vertex and index buffers the
+  // draws before bound (the ring's data stays, made again where it's needed)
+  d12FrameSerial++;
   InvalidateState();
   TargetChanged();
 }
@@ -883,6 +931,10 @@ bool Open() {
   adapter->Release();
   if (!Check(made, "D3D12CreateDevice"))
     return false;
+  if (debug && atoi(debug) > 0 &&
+      FAILED(device->QueryInterface(__uuidof(ID3D12InfoQueue),
+                                    (void **)&infoQueue)))
+    infoQueue = nullptr;
   static const D3D_FEATURE_LEVEL levels[] = {
       D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0, D3D_FEATURE_LEVEL_11_1,
       D3D_FEATURE_LEVEL_11_0};
@@ -1502,6 +1554,7 @@ void Present() {
     memset(&stats, 0, sizeof(stats));
   }
   PipelineCacheSave(frameNumber, false);
+  DrainDebugMessages(); // #6213
   frameNumber++;
   int windowWidth, windowHeight;
   PortWindowGetDrawableSize(&windowWidth, &windowHeight);
@@ -1588,7 +1641,6 @@ void Present() {
   }
   // Frame Pacing (#5588): a paced swap waits until its frame is on screen
   pacing.AfterPresent(present);
-  d12FrameSerial++;
   frameIndex = (frameIndex + 1) % FRAMES;
   // the game's next frame: Smooth Gradients' targets (#5614), and the back
   // buffer at its video mode, antialiasing and format

@@ -23,6 +23,10 @@ It's written after `rq/metal`, the other renderer with a state-object API, and d
   into a dynamic ring and is bound at its offset (`VSSetConstantBuffers1`).
 - **Vertices:** each attribute has its own input slot. Client-side vertices and indices go into a dynamic geometry
   ring. Direct3D has no triangle fans: fans and quads become index lists. 8-bit indices are widened to 16.
+  - Each draw first makes room for everything it writes there (its indices, client-side vertices, disabled
+    attributes' values and instance matrices), so the ring is discarded, when it's full, before the draw's writes,
+    never between them (#6213: a discard part way through a draw left its earlier writes in the buffer the driver
+    had let go, and the draw read whatever the fresh one held).
   - Direct3D has no 3-component 8- or 16-bit formats: those are read as 4.
   - It has no integer-as-float formats either (GL's non-normalised integers, D3D9's `UBYTE4`). Such an attribute is
     read as UNORM or SNORM, and the shader scales it back (`b1`, `RQAttribScale`), exactly.
@@ -81,6 +85,9 @@ rows (GL's, turned the right way up only by the swap). What's its own:
 - **Frames:** two in flight, each with its command allocator, a fence value and an 8 MiB ring of upload memory for
   its uniforms, client-side vertices and indices, and uploads. What's destroyed waits for the frames that may use it.
   The resources' states are tracked by the backend, their barriers recorded together before the next draw or copy.
+  What's kept for a frame's ring and command list (a shader's uniforms, the client-side vertices' copy, the vertex
+  buffers bound) is counted by command list, so a read-back in the middle of a frame (a photo, a screenshot), which
+  empties the ring and begins a new list, makes it all again (#6213).
 - **Root signature:** one for every pipeline state: b0 the uniforms (a root constant buffer view in the ring), b1 the
   attribute scales (root constants), t1-t3 and s1-s3 one-descriptor tables. Each texture has a slot of the
   shader-visible heap for its life, so a draw copies no descriptors.
@@ -113,6 +120,6 @@ Its environment variables, beside `$GTASA_PORT_TRACE` and `$GTASA_PORT_LOG`:
 | Variable | What it does |
 | --- | --- |
 | `GTASA_PORT_D3D12_ADAPTER=<n>` | runs on DXGI's adapter `n` (0 the first; the trace lists them) instead of the first with Direct3D 12 |
-| `GTASA_PORT_D3D12_DEBUG=1` | turns on the Direct3D 12 debug layer (Windows' Graphics Tools feature) and DXGI's debug factory |
+| `GTASA_PORT_D3D12_DEBUG=1` | turns on the Direct3D 12 debug layer (Windows' Graphics Tools feature) and DXGI's debug factory; its errors and warnings go to the log (the first 500), read at each swap and when the device is lost (#6213) |
 | `GTASA_PORT_D3D12_DEBUG=2` | the debug layer with GPU-based validation (much slower) |
 | `GTASA_PORT_D3D12_STATS=1` | a line a frame in the log: its draws, barriers, pipeline states made at a draw and ring bytes; each state made at its draw with its time; the pipeline library's size at the start and the warm-up's count and time |
