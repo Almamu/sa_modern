@@ -43,6 +43,15 @@
 - **Docs:** README, docs/saves.md, docs/ps2-files.md, the quickstart, tools/README.md.
 
 **Learned**
+- **A pack's cutscene.img entries were never served.** `CGtasamfResources::ArchiveName` handed gtasamf the archive's
+  name as gta.dat's IMG line leaves it, `MODELS\CUTSCENE.IMG ` with LoadLine's trailing space. gtasamf opens the
+  archive by that name to read its directory, found nothing, and matched none of its entries. gta3.img and
+  gta_int.img come from the code, without the space, so they worked.
+  - The fix: `ArchiveName` gives the name without trailing spaces.
+  - Seen with #5731's TXDs. A probe asking for `csbobcat92.txd` after a scene's start found it unserved before, and
+    `PACK_SERVED kind=archive` after. `PACK_ARCHIVES overridden` went from 70 to 97.
+  - Still not served: cutscene.img's models (`.dff`), which LoadCdDirectory keeps in `ms_pExtraObjectsDir` rather
+    than in streaming slots. A gtasamf limitation, for its session; no fix here needs them.
 - gtasamf's packs folder is `<exe folder>\resourcepacks` on Windows (the release installs there). On Linux and macOS
   it's `<user dir>/resourcepacks`, not the game folder. The user calls that a gtasamf bug, and the coordinator has
   reported it to the gtasamf session. Until it's fixed, the release texts tell port players to copy the packs into
