@@ -193,7 +193,7 @@ jobs:
           ls -l build/linux/gta_sa
           grep -c 'warning:' "$RUNNER_TEMP/build.log" | sed 's/^/compiler warnings: /' || true
 
-      - name: The Win32 shim's test
+      - name: The port's tests (ctest)
         if: ${{ !matrix.cross }}
         timeout-minutes: 5
         run: $PORT_RUN 'ctest --test-dir build/linux --output-on-failure'

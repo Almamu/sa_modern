@@ -153,7 +153,7 @@ index 4a5d358fb..6dd6e689d 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -539,6 +558,58 @@ void CGame::InitialiseWhenRestarting() {
+@@ -539,6 +558,68 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -165,7 +165,17 @@ index 4a5d358fb..6dd6e689d 100644
 +#include "Wanted.h"
 +#include <stdio.h>
 +#include <stdlib.h>
++#if defined(_WIN32)
 +#include <windows.h> // GetTickCount, for the frame rate
++#define SceneTicks GetTickCount
++#define SceneYield() Sleep(0)
++#else
++#include "../skeleton/platform.h"
++// the ports' (osw_linux.cpp's psTimer, ps_threads.cpp's psSleep): the
++// monotonic clock's milliseconds, as their windows.h's GetTickCount was
++#define SceneTicks psTimer
++#define SceneYield() psSleep(0)
++#endif
 +// windows.h's MoveMemory (a macro, in Windows' and the port's) would replace
 +// CMemoryMgr::MoveMemory in the code below
 +#undef MoveMemory
@@ -212,7 +222,7 @@ index 4a5d358fb..6dd6e689d 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -554,6 +625,13 @@ void CGame::Process() {
+@@ -554,6 +635,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -226,7 +236,7 @@ index 4a5d358fb..6dd6e689d 100644
  
    CCutsceneMgr::Update();
  
-@@ -603,6 +681,8 @@ void CGame::Process() {
+@@ -603,6 +691,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -235,7 +245,7 @@ index 4a5d358fb..6dd6e689d 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -710,6 +790,808 @@ void CGame::Process() {
+@@ -710,6 +800,808 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -594,11 +604,11 @@ index 4a5d358fb..6dd6e689d 100644
 +          next; // GetTickCount's milliseconds, with the period's fraction kept
 +      const double period = 1000.0 / atof(capText);
 +      if (applied >= 0 && period > 0.0) {
-+        double now = (double)GetTickCount();
++        double now = (double)SceneTicks();
 +        if (next < now - period)
 +          next = now;
-+        while ((double)GetTickCount() < next)
-+          Sleep(0);
++        while ((double)SceneTicks() < next)
++          SceneYield();
 +        next += period;
 +      }
 +    }
@@ -755,13 +765,13 @@ index 4a5d358fb..6dd6e689d 100644
 +      fprintf(stderr, "scene: saved in slot %s: %d\n",
 +              getenv("GTASA_SAVE_SLOT"), code);
 +    }
-+    static DWORD rateStart;
++    static uint32 rateStart;
 +    static float fps;
 +    if (applied >= 0 &&
 +        (int)CTimer::m_FrameCounter - applied == frames - frames / 2)
-+      rateStart = GetTickCount();
++      rateStart = SceneTicks();
 +    if (applied >= 0 && (int)CTimer::m_FrameCounter - applied == frames) {
-+      float ms = (float)(GetTickCount() - rateStart);
++      float ms = (float)(SceneTicks() - rateStart);
 +      fps = ms > 0.0f ? (float)(frames / 2) * 1000.0f / ms : 0.0f;
 +    }
 +    if (applied >= 0 && readyAt < 0 &&

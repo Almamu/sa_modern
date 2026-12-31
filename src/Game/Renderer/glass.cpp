@@ -19,6 +19,7 @@
 #include "../Maths/Maths.h"
 #include "../Objects/CutsceneObject.h"
 #include "../Objects/Object.h"
+#include "../RwStuff/RenderState.h"
 #include "../Templates/Pool.h"
 #include "../Vehicles/Vehicle.h"
 #include "Shadows.h"
@@ -197,10 +198,10 @@ UInt8 CGlass::CalcAlphaWithNormal(CVector *pNormal) {
 
 void CGlass::RenderHiLightPolys() {
   if (TempBufferVerticesStoredHiLight) {
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                     (void *)RwTextureGetRaster(gpShadowExplosionTex));
+                     RwTextureGetRaster(gpShadowExplosionTex));
 
     if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStoredHiLight,
                         nullptr, rwIM3D_VERTEXUV)) {
@@ -217,9 +218,9 @@ void CGlass::RenderHiLightPolys() {
 void CGlass::RenderShatteredPolys() {
   if (TempBufferVerticesStoredShattered != GLASS_SHATTERED_FIRST_VERTEX) {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                     (void *)RwTextureGetRaster(gpCrackedGlassTex));
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+                     RwTextureGetRaster(gpCrackedGlassTex));
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
     if (RwIm3DTransform(&TempVertexBuffer.m_3d[GLASS_SHATTERED_FIRST_VERTEX],
                         TempBufferVerticesStoredShattered -
@@ -240,9 +241,9 @@ void CGlass::RenderShatteredPolys() {
 void CGlass::RenderReflectionPolys() {
   if (TempBufferVerticesStoredReflection != GLASS_REFLECTION_FIRST_VERTEX) {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
-                     (void *)RwTextureGetRaster(gpShadowHeadLightsTex));
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+                     RwTextureGetRaster(gpShadowHeadLightsTex));
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
     if (RwIm3DTransform(&TempVertexBuffer.m_3d[GLASS_REFLECTION_FIRST_VERTEX],
                         TempBufferVerticesStoredReflection -
@@ -264,11 +265,11 @@ void CGlass::WindowRespondsToSoftCollision(CEntity *pEntity,
                                            float ImpulsMagnitude) {
   if (pEntity->GetUsesCollision()) {
     if (ImpulsMagnitude > GLASS_SHATTER_SOFT_IMPULSE &&
-        !((CObject *)pEntity)->m_nObjectFlags.bGlassShattered) {
+        !static_cast<CObject *>(pEntity)->m_nObjectFlags.bGlassShattered) {
       AudioEngine.ReportGlassCollisionEvent(AUDIO_EVENT_GLASS_HIT,
                                             pEntity->GetPosition());
 
-      ((CObject *)pEntity)->m_nObjectFlags.bGlassShattered = true;
+      static_cast<CObject *>(pEntity)->m_nObjectFlags.bGlassShattered = true;
     }
   }
 }
@@ -282,7 +283,7 @@ void CGlass::FindWindowSectorList(CPtrList &list, float *pClosestDist,
   float Distance;
 
   for (pNode = list.GetHeadPtr(); pNode;) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (IsObjectGlass(pEntity) &&
@@ -623,7 +624,7 @@ void CGlass::WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude,
   CVector aVec[4];
   CVector Coors1, Coors2, Coors3, Coors4;
   float MinZ, MaxZ;
-  CObject *pObject = (CObject *)pEntity;
+  CObject *pObject = static_cast<CObject *>(pEntity);
 
   if (pObject->m_nObjectFlags.bGlassBrokenAltogether) {
     return;
@@ -691,8 +692,8 @@ void CGlass::WindowRespondsToCollision(CEntity *pEntity, float ImpulsMagnitude,
 
 void CGlass::WasGlassHitByBullet(CEntity *pEntity, CVector CoorsOfImpact) {
   if (IsObjectGlass(pEntity) && pEntity->GetUsesCollision()) {
-    if (!((CObject *)pEntity)->m_nObjectFlags.bGlassShattered) {
-      ((CObject *)pEntity)->m_nObjectFlags.bGlassShattered = true;
+    if (!static_cast<CObject *>(pEntity)->m_nObjectFlags.bGlassShattered) {
+      static_cast<CObject *>(pEntity)->m_nObjectFlags.bGlassShattered = true;
     } else if ((CGeneral::GetRandomNumber() & 3) == 2) {
       WindowRespondsToCollision(pEntity, 0.0f, CVector(0.0f, 0.0f, 0.0f),
                                 CoorsOfImpact, false);
@@ -720,7 +721,7 @@ void CGlass::WindowRespondsToExplosion(CEntity *pEntity,
     WindowRespondsToCollision(pEntity, GLASS_EXPLOSION_BREAK_IMPULSE,
                               DeltaVector, pEntity->GetPosition(), true);
   } else if (Distance < GLASS_EXPLOSION_SHATTER_DIST) {
-    ((CObject *)pEntity)->m_nObjectFlags.bGlassShattered = true;
+    static_cast<CObject *>(pEntity)->m_nObjectFlags.bGlassShattered = true;
   }
 }
 
@@ -869,7 +870,8 @@ bool CGlass::HasGlassBeenShatteredAtCoors(float CoorsX, float CoorsY,
   }
 
   if (pNearestGlassEnt && !pNearestGlassEnt->GetIsTypeDummy()) {
-    return ((CObject *)pNearestGlassEnt)->m_nObjectFlags.bGlassBrokenAltogether;
+    return static_cast<CObject *>(pNearestGlassEnt)
+        ->m_nObjectFlags.bGlassBrokenAltogether;
   }
 
   return false;
@@ -886,17 +888,17 @@ void CGlass::Render() {
   TempBufferVerticesStoredReflection = GLASS_REFLECTION_FIRST_VERTEX;
   TempBufferIndicesStoredReflection = GLASS_REFLECTION_FIRST_INDEX;
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                   (void *)(uintptr_t)RWRGBALONG(
-                       CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                       CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                       CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+  RwRenderStateSetValue(
+      rwRENDERSTATEFOGCOLOR,
+      RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                 CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                 CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   for (int32 C = 0; C < NUM_GLASS_PANES; C++) {
     if (aGlassPanes[C].Active) {
@@ -908,11 +910,11 @@ void CGlass::Render() {
   RenderShatteredPolys();
   RenderReflectionPolys();
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 }
 
 void CGlass::BreakGlassPhysically(CVector Coors, float Radius) {

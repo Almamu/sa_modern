@@ -601,7 +601,7 @@ endif()
 # the ones that read the game's headers get its flags (the precompiled header's text, /J)
 set(PLATFORM_GAME_SOURCES platform/osw_linux.cpp ${MEMORY_SOURCE} platform/cdstream_linux.cpp platform/aliases.cpp ${WINDOW_SOURCE}
     ${RENDER_SOURCE} platform/discord_presence.cpp)
-set(PLATFORM_SOURCES platform/win32.cpp platform/crt.c platform/paths.cpp platform/settings.cpp platform/dinput_port.cpp
+set(PLATFORM_SOURCES platform/win32.cpp platform/ps_files.cpp platform/ps_threads.cpp platform/crt.c platform/paths.cpp platform/settings.cpp platform/dinput_port.cpp
     platform/dinput_pads.cpp platform/diagnostics.cpp platform/hang_watchdog.cpp platform/crash_report.cpp
     platform/crash_notice.cpp ${MOVIE_SOURCE}
     ${PLATFORM_GAME_SOURCES})
@@ -773,12 +773,12 @@ endif()
 add_library(gtasa_survey OBJECT EXCLUDE_FROM_ALL ${SURVEY_SOURCES})
 target_link_libraries(gtasa_survey PRIVATE gtasa_port_flags)
 
-# The Win32 shim's own test (ctest --test-dir build/linux): its file calls on a handle that isn't an open file fail
-# as on Windows (#4758)
+# The ps... files and threads' own test (ctest --test-dir build/linux): a file call on a file that isn't open fails
+# as on Windows (#4758), the game's paths are found without case, and a suspended thread stops at its next psSleep
 enable_testing()
-add_executable(win32_handles_test tests/win32_handles.cpp platform/win32.cpp)
-target_link_libraries(win32_handles_test PRIVATE gtasa_port_flags pthread)
-add_test(NAME win32_handles COMMAND win32_handles_test)
+add_executable(ps_handles_test tests/ps_handles.cpp platform/ps_files.cpp platform/ps_threads.cpp)
+target_link_libraries(ps_handles_test PRIVATE gtasa_port_flags pthread)
+add_test(NAME ps_handles COMMAND ps_handles_test)
 
 # The crash report (#5619): a test program that installs it with the hang watchdog, crashes on its main thread, on a
 # worker thread and by abort(), each in a child process, and checks the crash-*.txt each writes (the signal, the
@@ -786,7 +786,7 @@ add_test(NAME win32_handles COMMAND win32_handles_test)
 # doesn't crash writes none. Linux's: macOS has no watchdog yet
 if(NOT APPLE)
   add_executable(crash_report_test tests/crash_report.cpp platform/crash_report.cpp platform/hang_watchdog.cpp
-                 platform/win32.cpp)
+                 platform/ps_files.cpp)
   target_link_libraries(crash_report_test PRIVATE gtasa_port_flags pthread ${CMAKE_DL_LIBS})
   # no inlining of the test's crashing functions, at any build type
   target_compile_options(crash_report_test PRIVATE -fno-inline)

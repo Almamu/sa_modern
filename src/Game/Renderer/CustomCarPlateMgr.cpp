@@ -322,7 +322,7 @@ bool8 CCustomCarPlateMgr::LoadPlatecharsetDat(const char *pFilename,
   s_native fid = CFileMgr::OpenFile(pFilename, "r");
   CFileMgr::SetDir("");
 
-  uint32 *pDestPal = (uint32 *)pDstPal;
+  uint32 *pDestPal = reinterpret_cast<uint32 *>(pDstPal);
   uint32 pDestPalCount = 0;
 
   char *pLine;
@@ -488,8 +488,8 @@ static RpMaterial *SetCarPlateMatAfterUpgradeCB(RpMaterial *pMaterial,
   if (pTexture && (pName = RwTextureGetName(pTexture)) != nullptr) {
 
     if (!_stricmp("carplate", pName)) {
-      RpGeometryReplaceOldMaterialWithNewMaterial((RpGeometry *)pData,
-                                                  pMaterial, pPlateMaterial);
+      RpGeometryReplaceOldMaterialWithNewMaterial(
+          static_cast<RpGeometry *>(pData), pMaterial, pPlateMaterial);
     } else if (!_stricmp("carpback", pName)) {
       CCustomCarPlateMgr::SetupMaterialPlatebackTexture(pMaterial,
                                                         currentCarPlateDesign);
@@ -537,7 +537,7 @@ RpMaterial *CCustomCarPlateMgr::SetupMaterialPlateTexture(RpMaterial *pMaterial,
 }
 
 static RpMaterial *SetCarPlateMatCB(RpMaterial *pMaterial, void *pData) {
-  char *pText = (char *)pData;
+  char *pText = static_cast<char *>(pData);
 
   RwTexture *pTexture = RpMaterialGetTexture(pMaterial);
   char *pName;

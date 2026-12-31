@@ -501,6 +501,7 @@ void CShadows::StoreShadowToBeRendered(
 // AreStencilShadowsEnabled (70f9b0, filed under Sprite.cpp): true when the
 // effects quality is at least 1 and the camera's raster has 32 bits or more.
 // Its name is invented
+#include "../RwStuff/RenderState.h"
 #include "StencilShadows.h"
 
 // PC starts with AreStencilShadowsEnabled, has no realtime shadows for cars,
@@ -628,7 +629,7 @@ void CShadows::StoreShadowForVehicle(CVehicle *pVehicle,
       switch (VehicleShadowType) {
       case VEHICLE_SHADOW_BIKE: {
         const float _1_8_rad = 16.0f / PI;
-        CBike *pBike = (CBike *)pVehicle;
+        CBike *pBike = static_cast<CBike *>(pVehicle);
         float scale = 1.0f;
         scale += CMaths::Abs(pBike->RideAnimData.m_fLeanAngle) * _1_8_rad;
         // a bike left lying on its side: its shadow stretches with the tilt
@@ -831,7 +832,7 @@ void CShadows::StoreShadowForPedObject(CEntity *pPed, float ShadowDisplacementX,
     return;
 
   CVector ShadowPos;
-  ((CPed *)pPed)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
+  static_cast<CPed *>(pPed)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
   float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) *
                       (ShadowPos.x - TheCamera.GetPosition().x) +
                   (ShadowPos.y - TheCamera.GetPosition().y) *
@@ -886,7 +887,7 @@ void CShadows::StoreRealTimeShadow(CPhysical *pPhysical,
   // its 0.85 drop here (Android's text); PC takes the bone position as it is
   // (rvn2, 2026-11-21)
   if (pPhysical->GetIsTypePed())
-    ((CPed *)pPhysical)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
+    AsPed(pPhysical)->GetBonePosition(ShadowPos, BONETAG_ROOT, false);
 
   float DistSqr = (ShadowPos.x - TheCamera.GetPosition().x) *
                       (ShadowPos.x - TheCamera.GetPosition().x) +
@@ -1013,16 +1014,16 @@ void CShadows::SetRenderModeForShadowType(UInt8 ShadowType) {
   case SHAD_TYPE_OIL_BURNING:
   case SHAD_TYPE_OIL_DONE_BURNING:
   case SHAD_TYPE_SCRIPT_OIL:
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
     break;
   case SHAD_TYPE_ADDITIVE:
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
     break;
   case SHAD_TYPE_MASKCOLOR:
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCCOLOR);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCCOLOR);
     break;
   }
 }
@@ -1068,14 +1069,14 @@ void CShadows::RenderStoredShadows() {
 
   RenderBuffer::ClearRenderBuffer();
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 0);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   for (int32 ShadowNum = 0; ShadowNum < ShadowsStoredToBeRendered; ShadowNum++)
     asShadowsStored[ShadowNum].bRendered = false;
@@ -1228,11 +1229,11 @@ void CShadows::RenderStoredShadows() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 
   ms_nStoredLastFrame = ShadowsStoredToBeRendered; // #6075
   ShadowsStoredToBeRendered = 0;
@@ -1245,12 +1246,12 @@ void CShadows::RenderStoredShadows() {
 void CShadows::RenderStaticShadows() {
   RenderBuffer::ClearRenderBuffer();
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 0);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   for (int32 ShadowNum = 0; ShadowNum < MAX_STATIC_SHADOWS; ShadowNum++)
     aStaticShadows[ShadowNum].bRendered = false;
@@ -1310,8 +1311,8 @@ void CShadows::RenderStaticShadows() {
     RenderBuffer::RenderStuffInBuffer();
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 }
 
 void CShadows::GeneratePolysForStaticShadow(Int16 ShadowNum) {
@@ -1365,7 +1366,7 @@ void CShadows::CastShadowSectorList(CPtrList &list, float XMin, float YMin,
                                     UInt8 *lightingMult, Int32 ShadowType) {
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -1405,7 +1406,7 @@ void CShadows::CastPlayerShadowSectorList(
     UInt8 *lightingMult, Int32 ShadowType) {
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -1444,7 +1445,7 @@ void CShadows::CastRealTimeShadowSectorList(
     CRealTimeShadow *pRealTimeShadow, UInt8 *lightingMult) {
   CPtrNode *pNode = list.GetHeadPtr();
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -2144,7 +2145,7 @@ struct ProjectionParam {
 static CVector *IntersectEntityRenderTriangleCB(CVector *collTriangle,
                                                 CVector *collNormal,
                                                 void *data) {
-  ProjectionParam *param = (ProjectionParam *)data;
+  ProjectionParam *param = static_cast<ProjectionParam *>(data);
   RwV3d collVerts[3];
 
   RwV3dTransformPoints(collVerts, collTriangle, 3, &param->AtomicLTM);
