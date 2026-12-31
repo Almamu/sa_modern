@@ -861,7 +861,15 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    static_cast<CAutomobile *>(pVehicle)->NitrousControl(1);
+    // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+    // NitrousControl wrote CAutomobile's m_fTyreTemp past its end (the pool
+    // slot's spare bytes), and StopNitroEffect took the spare bytes where a
+    // car keeps its nitro's particle systems as pointers to kill, left from
+    // the slot's last vehicle. Only a car, or a
+    // vehicle built on one, takes nitro: the rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->NitrousControl(1);
     return 0;
   case COMMAND_PLAYER_PUT_ON_GOGGLES:
     return 0;

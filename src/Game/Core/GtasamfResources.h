@@ -10,11 +10,14 @@
 // CStreaming::RequestFile, RwStreamOpen and CFileMgr::OpenFile
 #include "gtasamf/embed.h"
 
-const gtasamf_embed_resources *GtasamfResourcesTable();
-
 // gtasamf reads and adjusts the streaming table through this (a friend of
 // CStreaming and CStreamingInfo, whose members are private)
-struct GtasamfResources {
+// #6145: was struct GtasamfResources, with GtasamfResourcesTable and its
+// entries file-scope
+class CGtasamfResources {
+public:
+  static const gtasamf_embed_resources *GetTable();
+
   static gtasamf_i32 ArchiveCount();
   static const char *ArchiveName(gtasamf_i32 image);
   static gtasamf_u32 ArchiveHandle(gtasamf_i32 image);
@@ -26,4 +29,8 @@ struct GtasamfResources {
   static void SlotSetNextOnCd(gtasamf_i32 slot, gtasamf_i32 next);
   static gtasamf_u32 BufferSectors();
   static gtasamf_i32 BufferGrow(gtasamf_u32 sectors);
+
+private:
+  // the table's entries (GtasamfResources.cpp)
+  struct Entries;
 };

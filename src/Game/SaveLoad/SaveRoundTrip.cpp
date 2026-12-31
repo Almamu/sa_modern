@@ -71,7 +71,7 @@ static const int RoundTripBlocks[] = {
 
 // a block's Load (bLoad) or Save, as GenericLoad and GenericSave call them;
 // false for a block not in RoundTripBlocks
-static bool LoadOrSaveBlock(int block, bool bLoad) {
+bool CGenericGameStorage::LoadOrSaveBlock(int block, bool bLoad) {
   switch (block) {
   case CGenericGameStorage::BLOCK_GARAGES:
     bLoad ? CGarages::Load() : CGarages::Save();
@@ -147,8 +147,8 @@ static bool LoadOrSaveBlock(int block, bool bLoad) {
 // where the tag of each block is in the save: the first after the block before
 // it (a block's own bytes could hold "BLOCK", but the reference saves' don't,
 // and a block read whole is checked against the next tag's place)
-static bool FindBlockTags(const uint8 *pSave, int32 Size, const char *pTag,
-                          int32 *pStarts) {
+bool CGenericGameStorage::FindBlockTags(const uint8 *pSave, int32 Size,
+                                        const char *pTag, int32 *pStarts) {
   int32 from = 0;
   for (int32 block = 0; block < CGenericGameStorage::BLOCK_NUMBLOCKS; block++) {
     int32 at = from;
@@ -210,8 +210,8 @@ int CGenericGameStorage::RunSaveRoundTrip(const char *pSaveFile,
       return text;
     };
     std::string pcText = readAll(pcFile), ps2Text = readAll(ps2File);
-    bool used = SaveTranslation::UseTestTables(pcText.c_str(), pcText.size(),
-                                               ps2Text.c_str(), ps2Text.size());
+    bool used = CSaveTranslation::UseTestTables(
+        pcText.c_str(), pcText.size(), ps2Text.c_str(), ps2Text.size());
     fprintf(report, "translation: %s\n",
             used ? "PC's form as the PS2's and back" : "tables not read");
     if (!used)

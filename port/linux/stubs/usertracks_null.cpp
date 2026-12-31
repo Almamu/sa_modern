@@ -13,8 +13,7 @@ CAEUserRadioTrackManager::CAEUserRadioTrackManager() {
   m_bInitialised = false;
   m_nNumTracks = 0;
   memset(m_bDecoderAvailable, 0, sizeof(m_bDecoderAvailable));
-  m_ThreadID = 0;
-  m_hThread = NULL;
+  m_hThread = nullptr;
   m_nScanState = 0;
 }
 

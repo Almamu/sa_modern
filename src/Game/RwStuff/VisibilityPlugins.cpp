@@ -1263,7 +1263,7 @@ void CVisibilityPlugins::RenderEntity(void *pObj, float dist) {
     // roucghstonebrtb, alpha up to 40%) vanished under PC's. With the PS2 asset
     // set (PS2Assets.h) it's the PS2's
     uint32 alphaRef = (!CGame::currArea && !pModelInfo->GetDontWriteZBuffer() &&
-                       !PS2AssetsInUse())
+                       !CPS2Assets::IsInUse())
                           ? 100
                           : 0;
     RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, alphaRef);

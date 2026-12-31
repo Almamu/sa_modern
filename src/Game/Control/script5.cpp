@@ -705,9 +705,12 @@ int32 CTheScripts::GetNumCardDecksToShuffle(int32 numDecks) {
 // one read the memory past the array as the model's index (#6161). Those
 // commands do nothing now for an id outside the array: a test fails, a handle
 // read is -1. Not a function of PC's: real name unknown, named from its use in
-// the model commands
+// the model commands. Since #6065 the array holds more names than main.scm has,
+// so the id is tested against the names main.scm's header gives
+// (NumberOfUsedObjects, at most the array's): past them, an entry no name was
+// read into held Index 0, CJ's model, and the command took that (#6185)
 bool CTheScripts::IsUsedObjectModelValid(int32 modelId) {
-  return modelId < 0 && modelId > -NUM_USED_OBJECTS;
+  return modelId < 0 && modelId > -static_cast<int32>(NumberOfUsedObjects);
 }
 
 // Ahead of the DrawDebug functions for the emission order's score (#4179). The

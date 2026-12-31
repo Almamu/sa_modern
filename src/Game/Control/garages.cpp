@@ -629,8 +629,18 @@ void CGarage::Update(Int32 MyIndex) {
 
               bChangedColour = false;
               CVehicle *pPlayerVehicle = FindPlayerVehicle();
-              if (!static_cast<CAutomobile *>(pPlayerVehicle)
-                       ->m_nAutomobileFlags.bShouldNotChangeColour &&
+              // PC read a bike's flag as a car's m_nAutomobileFlags, past the
+              // end of the bike (the pool slot's spare bytes, left from the
+              // slot's last vehicle), as SET_CAN_RESPRAY_CAR wrote it there. A
+              // bike's is its own m_nBikeFlags now, where the command sets it
+              // (#6188)
+              const bool bShouldNotChangeColour =
+                  pPlayerVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE
+                      ? AsBike(pPlayerVehicle)
+                            ->m_nBikeFlags.bShouldNotChangeColour
+                      : AsAutomobile(pPlayerVehicle)
+                            ->m_nAutomobileFlags.bShouldNotChangeColour;
+              if (!bShouldNotChangeColour &&
                   pPlayerVehicle->GetRemapIndex() < 0) {
                 CVehicleModelInfo *pVehicleModelInfo = AsVehicleModelInfo(
                     CModelInfo::GetModelInfo(pPlayerVehicle->GetModelIndex()));

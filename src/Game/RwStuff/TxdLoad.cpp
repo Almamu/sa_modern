@@ -107,9 +107,9 @@ RwTexture *RwTextureGtaStreamRead(RwStream *stream) {
     // PC's card maximum at Visual FX High and up (and nothing below, where
     // the level is 1)
     if (RpAnisotTextureGetMaxAnisotropy(pTexture) >= 1 &&
-        TextureAnisotropyLevel() > 1) {
-      RpAnisotTextureSetMaxAnisotropy(pTexture,
-                                      (RwInt8)TextureAnisotropyLevel());
+        CGraphicsQualityMgr::TextureAnisotropyLevel() > 1) {
+      RpAnisotTextureSetMaxAnisotropy(
+          pTexture, (RwInt8)CGraphicsQualityMgr::TextureAnisotropyLevel());
     }
   }
 

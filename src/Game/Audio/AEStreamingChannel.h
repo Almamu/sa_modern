@@ -34,6 +34,7 @@ enum BassEQMode {
 };
 
 class CAEStreamingDecoder;
+struct PsMutex;
 
 class CAEStreamingChannel : public CAEAudioChannel {
   bool m_bInitialised;                   // 0x60
@@ -94,4 +95,9 @@ private:
   bool InitialiseEQ();
   void RemoveEQ();
   void InitialiseSilence();
+
+  // #4427 (tsanA, AEStreamingChannel.cpp says more): the play time's
+  // reckoning and the refill's inputs change under it; PC has no lock there
+  // (#6145: was a file-scope variable)
+  static PsMutex *ms_pPlayTimeLock;
 };

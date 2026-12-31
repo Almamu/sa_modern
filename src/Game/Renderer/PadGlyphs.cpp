@@ -13,6 +13,7 @@
 #include "../Maths/Rect.h"
 #include "../RwStuff/TxdLoad.h"
 #include "../RwStuff/TxdStore.h"
+#include "../win/PadDevices.h"
 #include "../win/osw.h"
 #include "../win/win.h"
 #include "sprite2d.h"
@@ -63,7 +64,7 @@ int32 CPadGlyphs::ms_nLastFamily =
 // the keyboard and the mouse alone. Outside a two-player game it's the first
 // pad's, as it always was
 int32 CPadGlyphs::PlayerOnePadFamily() {
-  int32 pad = PlayerOnePad();
+  int32 pad = CPadDevices::PlayerOnePad();
   return pad >= 0 ? PortPadFamily(pad) : PORT_PAD_FAMILY_NONE;
 }
 
@@ -97,8 +98,8 @@ int32 CPadGlyphs::GlyphOfJoyButton(int32 JoyButton, int32 Pad) {
 // two-player game is on; before it (the pickup's text, which asks for his
 // start on the pad he'll use) the second pad, else the first
 int32 CPadGlyphs::PlayerTwoPromptPad() {
-  if (PlayerTwoPad() >= 0)
-    return PlayerTwoPad();
+  if (CPadDevices::PlayerTwoPad() >= 0)
+    return CPadDevices::PlayerTwoPad();
   return PortPadFamily(1) != PORT_PAD_FAMILY_NONE ? 1 : 0;
 }
 
@@ -234,7 +235,7 @@ void CPadGlyphs::UpdatePromptDevice() {
     keyboardMouse = true;
 
   if (pad) {
-    ms_bPadUsedLast = PlayerOnePad() >= 0;
+    ms_bPadUsedLast = CPadDevices::PlayerOnePad() >= 0;
     int32 family = PlayerOnePadFamily();
     bool prompts = family != PORT_PAD_FAMILY_NONE;
     if (prompts && (!ms_bPadPrompts || family != ms_nLastFamily))
@@ -278,7 +279,7 @@ bool CPadGlyphs::GetPromptToken(e_ControllerAction Action, char *pToken) {
   int32 glyph =
       GlyphOfJoyButton(ControlsManager.ConfigurationForAction[Action][JOY_STICK]
                            .m_uiActionInitiator,
-                       PlayerOnePad());
+                       CPadDevices::PlayerOnePad());
   if (glyph < 0)
     glyph = StickGlyphOfAction(Action);
   if (glyph < 0)
@@ -298,7 +299,7 @@ bool CPadGlyphs::GetJoyButtonToken(int32 JoyButton, char *pToken) {
 }
 
 bool CPadGlyphs::PadUsedLast() {
-  return ms_bPadUsedLast && PlayerOnePad() >= 0;
+  return ms_bPadUsedLast && CPadDevices::PlayerOnePad() >= 0;
 }
 
 bool CPadGlyphs::PadPromptsActive() {

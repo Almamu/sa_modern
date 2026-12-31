@@ -7,4 +7,13 @@
 // reads the same through the symbols file (docs/embedding.md there)
 #include "gtasamf/embed.h"
 
-const gtasamf_embed_game *GtasamfGameTable();
+// #6145: was GtasamfGameTable and file-scope entries
+class CGtasamfGame {
+public:
+  static const gtasamf_embed_game *GetTable();
+
+private:
+  // the table's entries and the blips' state, with the C++ library's map
+  // (GtasamfGame.cpp)
+  struct Entries;
+};

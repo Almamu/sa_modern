@@ -5,25 +5,35 @@
 // then goes on as before.
 #pragma once
 
-// After the user folder is known (InitUserDirectories). `describe` writes the
-// game's state for the report; it runs on the reporter's thread while the
-// crashed one waits, and a fault in it only loses that line
-void CrashReportInstall(const char *userFolder,
-                        void (*describe)(char *text, unsigned size));
+// #6145: was free functions (CrashReportInstall and the others) and
+// file-scope state
+class CCrashReport {
+public:
+  // After the user folder is known (InitUserDirectories). `describe` writes the
+  // game's state for the report; it runs on the reporter's thread while the
+  // crashed one waits, and a fault in it only loses that line
+  static void Install(const char *userFolder,
+                      void (*describe)(char *text, unsigned size));
 
-// At the start, before any window: a crash report newer than the last one the
-// player was told about (sa.ini's CrashReportShown) is said once, with where it
-// is and where to send it, in a message box with "Open folder" (ShellExecute's
-// open of the folder) and "OK". $GTASA_PORT_NO_MESSAGE_BOX or
-// $GTASA_HEADLESS_FRAMES: no box, nothing recorded. True when there was a new
-// report: the device selection then shows even with its "Don't ask again"
-bool CrashReportNotice(const char *userFolder);
-// the crash-*.txt reports in `folder` whose names are after `shown` (the newest
-// one shown, "" for none): their count, and the newest one's name
-int CrashReportsNewerThan(const char *folder, const char *shown, char *newest,
-                          unsigned size);
+  // At the start, before any window: a crash report newer than the last one the
+  // player was told about (sa.ini's CrashReportShown) is said once, with where
+  // it is and where to send it, in a message box with "Open folder"
+  // (ShellExecute's open of the folder) and "OK". $GTASA_PORT_NO_MESSAGE_BOX or
+  // $GTASA_HEADLESS_FRAMES: no box, nothing recorded. True when there was a new
+  // report: the device selection then shows even with its "Don't ask again"
+  static bool Notice(const char *userFolder);
+  // the crash-*.txt reports in `folder` whose names are after `shown` (the
+  // newest one shown, "" for none): their count, and the newest one's name
+  static int ReportsNewerThan(const char *folder, const char *shown,
+                              char *newest, unsigned size);
 
-// $GTASA_PORT_CRASH_TEST=main or worker: a null pointer written through on the
-// main thread, or on a thread of its own (named CrashTest), to check the
-// report. Test only
-void CrashReportTest(const char *which);
+  // $GTASA_PORT_CRASH_TEST=main or worker: a null pointer written through on
+  // the main thread, or on a thread of its own (named CrashTest), to check the
+  // report. Test only
+  static void Test(const char *which);
+
+private:
+  // the reporter's state and helpers, with Windows' types (Windows.h's, which
+  // this header leaves out) and the C++ library's; crashreport.cpp defines it
+  struct Reporter;
+};

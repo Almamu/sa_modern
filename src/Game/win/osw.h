@@ -72,22 +72,5 @@ extern "C" void gtaTranslateShiftKey(RsKeyCodes *ck, int down);
 extern RwInt32 nPadsEnumerated; // real name unknown: named from its use in
                                 // diPadEnum (was unk_c92468)
 void diPadInit();
-// DirectInput's state of a pad into the game's copy of it (#6143,
-// PadDevices.cpp): CControllerConfigManager's m_OldJoyState and m_NewJoyState
-// are CJoyState, DIJOYSTATE2's layout
-struct CJoyState;
-struct DIJOYSTATE2;
-void CopyJoyState(CJoyState *pTo, const DIJOYSTATE2 *pFrom);
-// a pad plugged in or unplugged (SDL's hot-plug): the pads found again, the
-// saved joypad bindings put back
-void ReenumeratePads();
-// CPad's shake on the pads' motors, once a frame (CPad::UpdatePads)
-void ProcessPadShake();
-// The two players' pads (#5954, PadDevices.cpp): the pad (diPadEnum's 0 or 1)
-// CPad 0 reads for the first player, -1 for none (the keyboard and the mouse
-// alone: the second player has the only pad), and the second player's, -1
-// outside a two-player game; and the second player's start and pad, read into
-// CPad 1 once a frame
-int PlayerOnePad();
-int PlayerTwoPad();
-void CapturePlayerTwoPad();
+// CPadDevices (PadDevices.h, #6145): the pads' hot-plug, shake and the two
+// players' pads

@@ -2628,8 +2628,9 @@ void CMirrors::CreateBuffer() {
 
     // #6026: Reflections' Low and up, PC's at Visual FX Medium and up; High,
     // the port's, twice as wide and high
-    if (GetReflectionQuality() >= REFLECTION_QUALITY_LOW) {
-      const bool bHigh = GetReflectionQuality() >= REFLECTION_QUALITY_HIGH;
+    if (CGraphicsQualityMgr::GetReflectionQuality() >= REFLECTION_QUALITY_LOW) {
+      const bool bHigh = CGraphicsQualityMgr::GetReflectionQuality() >=
+                         REFLECTION_QUALITY_HIGH;
       const Int32 Width =
           bHigh ? MIRROR_BUFFER_HIGH_WIDTH : MIRROR_BUFFER_WIDTH;
       const Int32 Height =

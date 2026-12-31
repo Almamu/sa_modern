@@ -165,7 +165,7 @@ class CStreamingInfo {
   // or in a channel being read or converted), for SetStatus' counts
   static bool IsPendingStatus(int32 status);
   friend class CStreaming;
-  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+  friend class CGtasamfResources; // not PC's: gtasamf's resource table
                                   // (GtasamfResources.h)
 
 public:
@@ -236,7 +236,7 @@ class CStreaming {
   // CStreamingInfo::GetCdPosn and GetCdPosnAndSize read it directly, and
   // Android's Streaming.h makes CStreamingInfo a friend
   friend class CStreamingInfo;
-  friend struct GtasamfResources; // not PC's: gtasamf's resource table
+  friend class CGtasamfResources; // not PC's: gtasamf's resource table
                                   // (GtasamfResources.h)
 
 public:

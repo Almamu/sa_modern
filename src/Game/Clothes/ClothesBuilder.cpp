@@ -34,21 +34,15 @@
 // in
 #include "../Core/ModelIds.h"
 
-using BoneIndices = struct {
-  uint8 b0;
-  uint8 b1;
-  uint8 b2;
-  uint8 b3;
-};
-
 // A skin's per-vertex bone indices (an RwUInt32 each, read as BoneIndices'
 // four bytes) and weights, which the builder rewrites in place: RpSkin hands
 // them out const. Real names unknown (were casts at each use, #6074)
-static BoneIndices *GetSkinBoneIndices(RpSkin *pSkin) {
+CClothesBuilder::BoneIndices *
+CClothesBuilder::GetSkinBoneIndices(RpSkin *pSkin) {
   return reinterpret_cast<BoneIndices *>(
       const_cast<RwUInt32 *>(RpSkinGetVertexBoneIndices(pSkin)));
 }
-static RwMatrixWeights *GetSkinBoneWeights(RpSkin *pSkin) {
+RwMatrixWeights *CClothesBuilder::GetSkinBoneWeights(RpSkin *pSkin) {
   return const_cast<RwMatrixWeights *>(RpSkinGetVertexBoneWeights(pSkin));
 }
 

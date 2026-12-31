@@ -839,12 +839,16 @@ Int8 CRunningScript::ProcessCommands2100To2199(Int32 CurrCommand) {
   case COMMAND_SET_CAR_CAN_BE_VISIBLY_DAMAGED:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CAutomobile and set a bit of its
+    // m_nAutomobileFlags, past the end of a bike, boat or train (the pool
+    // slot's spare bytes). Only a car, or a vehicle built on one, is visibly
+    // damaged through CDamageManager: the rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     if (ScriptParams[1]) {
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = TRUE;
     } else {
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bCanBeVisiblyDamaged = FALSE;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bCanBeVisiblyDamaged = FALSE;
     }
     return 0;
   case COMMAND_SET_HELI_REACHED_TARGET_DISTANCE:

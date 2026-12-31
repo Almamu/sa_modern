@@ -82,7 +82,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     return false;
 
   ms_CheckSum = 0;
-  SaveTranslation::BeginSave(); // #5949: the PS2 asset set's saves
+  CSaveTranslation::BeginSave(); // #5949: the PS2 asset set's saves
 
   for (int32 block = 0; block < BLOCK_NUMBLOCKS; block++) {
     if (!SaveDataToWorkBuffer(ms_BlockTagName, SAVE_BLOCK_TAG_LENGTH)) {
@@ -94,7 +94,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     switch (block) {
     case BLOCK_SIMPLE_VARIABLES:
       simpleVars.Construct();
-      SaveTranslation::Stamp(&simpleVars, sizeof(simpleVars)); // #5949
+      CSaveTranslation::Stamp(&simpleVars, sizeof(simpleVars)); // #5949
       ms_bFailed = !SaveDataToWorkBuffer(&simpleVars, sizeof(simpleVars));
       break;
     case BLOCK_SCRIPTS:
@@ -192,7 +192,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
   int32 paddingEnd = SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE;
   int32 room = paddingEnd - (int32)(ms_FilePos + ms_WorkBufferPos);
   std::vector<uint8_t> extension =
-      SaveTranslation::EndSave(room > 0 ? (size_t)room : 0);
+      CSaveTranslation::EndSave(room > 0 ? (size_t)room : 0);
   paddingEnd -= (int32)extension.size();
 
   // PC pads a save to SAVE_FILE_SIZE, writing out whole work buffers until the
@@ -254,8 +254,8 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
     return false;
 
   // #5949: with the PS2 asset set, the record the save kept, if it has one
-  SaveTranslation::BeginLoad(ms_LoadFileName,
-                             sizeof(CSimpleVariablesSaveStructure));
+  CSaveTranslation::BeginLoad(ms_LoadFileName,
+                              sizeof(CSimpleVariablesSaveStructure));
 
   ms_bLoading = true;
 
@@ -381,7 +381,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
   }
 
   ms_bLoading = false;
-  SaveTranslation::EndLoad(); // #5949
+  CSaveTranslation::EndLoad(); // #5949
 
   if (!CloseFile())
     return false;
@@ -807,12 +807,12 @@ void CGenericGameStorage::SaveMissionNameText(const char *pName, char *pOut,
     // as PC cut a name for the slot's line: more than 22 characters, 18 and
     // "..."
     int32 characters = 0;
-    for (const char *p = pText; *p; Utf8Next(p))
+    for (const char *p = pText; *p; CUtf8::Next(p))
       characters++;
     int32 keep = characters > 22 ? 18 : characters;
     const char *p = pText;
     for (int32 i = 0; i < keep; i++)
-      Utf8Next(p);
+      CUtf8::Next(p);
     int32 bytes = (int32)(p - pText);
     snprintf(pOut, Size, "%.*s%s", bytes, pText, characters > 22 ? "..." : "");
     return;
@@ -822,7 +822,7 @@ void CGenericGameStorage::SaveMissionNameText(const char *pName, char *pOut,
   char text[SAVE_MISSION_NAME_LENGTH + 1];
   memcpy(text, pName, SAVE_MISSION_NAME_LENGTH);
   text[SAVE_MISSION_NAME_LENGTH] = 0;
-  GxtTextToUtf8(text, pOut, Size);
+  CUtf8::GxtTextToUtf8(text, pOut, Size);
 }
 
 uint32 CGenericGameStorage::GetCurrentVersionNumber() {

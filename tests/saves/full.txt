@@ -1,7 +1,7 @@
 # tools/save-roundtrip.py full's expectations (#5854): each reference save loaded by the game on its files
 # and saved again at once, as main's build writes it (save, block, sha256; MASKED's bytes zeroed)
 grove-garage-gangs-tags-stats.b 0 29330513c9942fe7d57d7131227716f857050ced107e0c36100ef80110a16f18
-grove-garage-gangs-tags-stats.b 1 cbef8c9b7d58d59735a79cc3dd251899946b20c9a73083538f64d441ccd8e2a6
+grove-garage-gangs-tags-stats.b 1 77c27e0667108c12fdb54c00386ccc7357a19cfa1f1964a7c15b02b5ebf896f4
 grove-garage-gangs-tags-stats.b 2 6886f20d0c4fc141aaed8108264e9205697199aa407041f72940f5825b22baa9
 grove-garage-gangs-tags-stats.b 3 d6b64ddd66c0e09ade4d2bb4c70122ec407f151164e1fe654044567e8d3cbff9
 grove-garage-gangs-tags-stats.b 4 ecb736127a96a962312b952772ff39eb94a2fe038cc02d194e952a53a386093a
@@ -29,7 +29,7 @@ grove-garage-gangs-tags-stats.b 25 50e7eba1573af2990f779c5d902368dd44f3e6744f8a1
 grove-garage-gangs-tags-stats.b 26 a9a23352bd4496a8067e95d8bcba31c8423cdde924d711cbbbd72e2babf27f93
 grove-garage-gangs-tags-stats.b 27 2283d2085c6ac27deda12e9736f7710c4dbd9d6be23c6eddd95738a174fcd4de
 grove.b 0 760c1eade2371959127115f50ff0943e666a5ca5d20fadbfcf55e35258fb0568
-grove.b 1 a8234c5c83f749489441df4006eb4df62895a0b6b4a2a6dcdd3cb7075112e31b
+grove.b 1 a71ab7c89a3d618312ba091d5b71997162566dbe1b95bb91c970525a62ca262e
 grove.b 2 2a48e1f6592186a6a4350dbfba9670a0e137bf5c2eaf77b712035114e761b58a
 grove.b 3 deed3c1781d8fa21d15a84bbfa9437427e0dcf01a509c1799c0fd9c40cba6ff3
 grove.b 4 ecb736127a96a962312b952772ff39eb94a2fe038cc02d194e952a53a386093a
@@ -57,7 +57,7 @@ grove.b 25 50e7eba1573af2990f779c5d902368dd44f3e6744f8a198ffdb3941e1e019dd3
 grove.b 26 a9a23352bd4496a8067e95d8bcba31c8423cdde924d711cbbbd72e2babf27f93
 grove.b 27 2283d2085c6ac27deda12e9736f7710c4dbd9d6be23c6eddd95738a174fcd4de
 skyline-night-stats.b 0 43bd2ed4ba5471f241b4f9fd9ddbb5745281dbc297c67e22f7a974c16da7bcb1
-skyline-night-stats.b 1 cc875da3adff4a7b7dc14d8898eaa5451f978dee230f185ea424eb26d24b758c
+skyline-night-stats.b 1 69093438c9d384773399435e1bd03b4751152e0424b747f38e3bbb795c8add88
 skyline-night-stats.b 2 0de02187a6615ed8c231dcb85cdf9303d9e015503329b1d61f17a4ff0a8b1083
 skyline-night-stats.b 3 deed3c1781d8fa21d15a84bbfa9437427e0dcf01a509c1799c0fd9c40cba6ff3
 skyline-night-stats.b 4 ecb736127a96a962312b952772ff39eb94a2fe038cc02d194e952a53a386093a

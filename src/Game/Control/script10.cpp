@@ -1178,9 +1178,16 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     const ePanels iPanel = (ePanels)ScriptParams[1];
-    static_cast<CAutomobile *>(pVehicle)->Damage.ApplyDamage(
-        static_cast<CAutomobile *>(pVehicle),
-        (tComponent)(iPanel + CT_PANEL_FRONT_LEFT), DAMAGE_THESHOLD, 1.0f);
+    // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+    // ApplyDamage wrote the panel's status into its own members, where a car
+    // keeps CDamageManager (on a bike, the bytes of m_aBikeNodes' frame
+    // pointers). Only a car, or a vehicle built on one, has panels: the rest
+    // do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->Damage.ApplyDamage(
+        AsAutomobile(pVehicle), (tComponent)(iPanel + CT_PANEL_FRONT_LEFT),
+        DAMAGE_THESHOLD, 1.0f);
     return 0;
   }
   case COMMAND_SET_CAR_ROLL:
@@ -1288,9 +1295,13 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
     const eDoors iDoor = (eDoors)ScriptParams[1];
-    static_cast<CAutomobile *>(pVehicle)->Damage.ApplyDamage(
-        static_cast<CAutomobile *>(pVehicle),
-        (tComponent)(iDoor + CT_DOOR_BONNET), DAMAGE_THESHOLD, 1.0f);
+    // as DAMAGE_CAR_PANEL: PC wrote the door's status into a bike's, boat's
+    // or train's own members; only a car's doors are damaged now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->Damage.ApplyDamage(
+        AsAutomobile(pVehicle), (tComponent)(iDoor + CT_DOOR_BONNET),
+        DAMAGE_THESHOLD, 1.0f);
     return 0;
   }
   case COMMAND_GET_RANDOM_CAR_IN_SPHERE:
@@ -1391,7 +1402,12 @@ Int8 CRunningScript::ProcessCommands1800To1899(Int32 CurrCommand) {
   case COMMAND_HELI_LAND_AT_COORDS:
     CollectParameters(6);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CAutomobile *>(pVehicle)->TellHeliToGoToCoors(
+    // as HELI_GOTO_COORDS: PC wrote CAutomobile's and CHeli's members past a
+    // bike's, boat's or train's end; only a vehicle built on CAutomobile lands
+    // by the AutoPilot's heli missions now, and the rest do nothing (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->TellHeliToGoToCoors(
         *(float *)&ScriptParams[1], *(float *)&ScriptParams[2],
         *(float *)&ScriptParams[3], *(float *)&ScriptParams[4],
         *(float *)&ScriptParams[5]);
@@ -1900,7 +1916,12 @@ Int8 CRunningScript::ProcessCommands1900To1999(Int32 CurrCommand) {
   case COMMAND_GET_CAR_PITCH:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    temp_float = RADTODEG(static_cast<CAutomobile *>(pVehicle)->GetCarPitch());
+    // PC took any vehicle as a CAutomobile; GetCarPitch reads only the
+    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
+    // gives 0 now, level (#6188)
+    temp_float = 0.0f;
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+      temp_float = RADTODEG(AsAutomobile(pVehicle)->GetCarPitch());
     if (temp_float < 0.0f)
       temp_float += 360.0f;
     if (temp_float > 360.0f)

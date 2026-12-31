@@ -14,16 +14,33 @@
 
 #include "../Core/dma.h"
 
-// sa.ini's ShowMissingAssets, read once: 1 (none, or one it can't read) or 0
-bool MissingAssetsShown();
-// at start-up (CStreaming::Init2), when shown: the checker and the MISSING
-// textures
-void MissingAssetsInit();
-// the dictionary every stand-in TXD has as its parent:
-// CTxdStore::TxdStoreFindCB gives the checker when it gets there. NULL when not
-// shown
-RwTexDictionary *MissingAssetsParentTxd();
-RwTexture *MissingAssetsCheckerTexture();
-// the MISSING box for model `index`, sized from its collision bounds (a 2 m
-// cube without them): one atomic with a frame of its own, or NULL
-RpAtomic *MissingAssetsCreateAtomic(int32 index);
+// #6145: was free functions (MissingAssetsShown, MissingAssetsInit,
+// MissingAssetsParentTxd, MissingAssetsCheckerTexture,
+// MissingAssetsCreateAtomic) and file-scope state
+class CMissingAssets {
+public:
+  // sa.ini's ShowMissingAssets, read once: 1 (none, or one it can't read) or 0
+  static bool IsShown();
+  // at start-up (CStreaming::Init2), when shown: the checker and the MISSING
+  // textures
+  static void Init();
+  // the dictionary every stand-in TXD has as its parent:
+  // CTxdStore::TxdStoreFindCB gives the checker when it gets there. NULL when
+  // not shown
+  static RwTexDictionary *GetParentTxd();
+  static RwTexture *GetCheckerTexture();
+  // the MISSING box for model `index`, sized from its collision bounds (a 2 m
+  // cube without them): one atomic with a frame of its own, or NULL
+  static RpAtomic *CreateAtomic(int32 index);
+
+private:
+  static int32 ms_nShown; // -1 until read
+  static RwTexDictionary *ms_pParentTxd;
+  static RwTexture *ms_pCheckerTexture;
+  static RwTexture *ms_pMissingTexture;
+
+  static void SetPixel(uint8 *pPixels, int32 width, int32 x, int32 y,
+                       bool bBlack);
+  static RwTexture *CreateTexture(uint8 *pPixels, int32 width, int32 height,
+                                  const char *pName);
+};

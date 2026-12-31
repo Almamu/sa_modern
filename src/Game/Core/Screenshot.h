@@ -8,17 +8,19 @@
 //
 // The image is the larger of the two sizes the frame has: with Render Scale
 // above 1 (Frontend_PC.cpp's PortRenderScale) the screenshot's frame keeps the
-// scale's scene open to its end (ScreenshotHoldsScene), so the HUD, the menus
-// and the text are drawn into it at the scene's size, and the renderer saves
-// that; at 1 or below it's the frame at the screen's size. Either way it's the
-// frame through what the renderer does at its present (the gamma ramp, FXAA,
-// Smooth Gradients), with the back buffer's aspect and no window borders or
-// bars. The renderer reads the pixels at its swap (PortScreenshotTake), and a
-// thread of its own converts them and writes the file, so the game waits only
+// scale's scene open to its end (CScreenshot::IsSceneHeld), so the HUD, the
+// menus and the text are drawn into it at the scene's size, and the renderer
+// saves that; at 1 or below it's the frame at the screen's size. Either way
+// it's the frame through what the renderer does at its present (the gamma ramp,
+// FXAA, Smooth Gradients), with the back buffer's aspect and no window borders
+// or bars. The renderer reads the pixels at its swap (PortScreenshotTake), and
+// a thread of its own converts them and writes the file, so the game waits only
 // for the read.
 #pragma once
 
 #ifdef __cplusplus
+struct PsMutex;
+
 extern "C" {
 #endif
 
@@ -45,16 +47,53 @@ void PortScreenshotSave(unsigned char *pixels, int width, int height, int flags,
 #ifdef __cplusplus
 }
 
-// the game's frame (Main.cpp's Idle and FrontendIdle), at its start: a
-// screenshot asked for since the last frame is this frame's
-void ScreenshotBeginFrame();
+// #6145: was free functions (ScreenshotBeginFrame and the others) and
+// file-scope state; the C entry points above stay for the C renderers
+class CScreenshot {
+public:
+  // the game's frame (Main.cpp's Idle and FrontendIdle), at its start: a
+  // screenshot asked for since the last frame is this frame's
+  static void BeginFrame();
 
-// the screenshot's frame with Render Scale above 1: the scene stays open to the
-// frame's end (Idle skips its PortRenderScaleEndScene, the menus' frames open
-// one), so that what's drawn after it is at the scene's size too
-bool ScreenshotHoldsScene();
+  // the screenshot's frame with Render Scale above 1: the scene stays open to
+  // the frame's end (Idle skips its PortRenderScaleEndScene, the menus' frames
+  // open one), so that what's drawn after it is at the scene's size too (#6145:
+  // was ScreenshotHoldsScene)
+  static bool IsSceneHeld();
 
-// the game's frame, in play: the help box's "Screenshot saved" for a file
-// written since
-void ScreenshotShowSaved();
+  // the game's frame, in play: the help box's "Screenshot saved" for a file
+  // written since
+  static void ShowSaved();
+
+private:
+  friend void PortScreenshotRequest(void);
+  friend int PortScreenshotTake(void);
+  friend void PortScreenshotSave(unsigned char *pixels, int width, int height,
+                                 int flags, const unsigned char *ramp);
+
+  // F12 since the last frame's start (HandleKeyDown's, on the main thread)
+  static bool ms_bRequested;
+  // this frame is the screenshot's (from BeginFrame to the swap's
+  // PortScreenshotTake), with its scene held
+  static bool ms_bFrameShot;
+  static bool ms_bFrameHoldsScene;
+  // it's taken in play (not in a menu): the frame's, and the one read last's
+  static bool ms_bFrameInPlay;
+  static bool ms_bTakenInPlay;
+
+  // what the writer's thread hands back to the main thread, under the lock
+  static PsMutex *ms_pSavedLock;
+  static void LockSaved();
+  static void UnlockSaved();
+  static char ms_aSavedName[64];
+  static bool ms_bSavedShow;
+  // the shot whose file the help box may announce, or 0; the last one's
+  static unsigned ms_nShowSerial;
+  static unsigned ms_nShotSerial;
+
+  // one screenshot, from the renderer's read to its file
+  struct Shot;
+  // its PNG's writing, with the C library's FILE (Screenshot.cpp)
+  struct Png;
+};
 #endif

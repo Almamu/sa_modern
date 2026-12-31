@@ -58,6 +58,7 @@
 #include "../Task/TaskPartner.h"
 #include "../Task/TaskSeekEntity.h"
 #include "../Vehicles/Automobile.h"
+#include "../Vehicles/Bike.h"
 #include "../Vehicles/DamageMgr.h"
 #include "../Weapons/WeaponInfo.h"
 // AtomicModelInfo.h after TaskSeekEntity.h: the original's copies of
@@ -1045,8 +1046,17 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
       const eDoors DoorId = (eDoors)ScriptParams[1];
       PanelId = CDamageManager::GetCarNodeIndexFromDoor(DoorId);
 
-      if (!pVehicle->IsDoorMissing(DoorId)) {
-        if (static_cast<CAutomobile *>(pVehicle)->m_aCarNodes[PanelId]) {
+      // PC took any vehicle with its doors as a CAutomobile and read the
+      // door's frame from m_aCarNodes: on a boat or a train, its own members
+      // (or the bytes past its end), so the door opened or not at random. A
+      // train's front doors open through CTrain::OpenDoor, which tests its own
+      // frame; a boat has no doors (its OpenDoor does nothing) and a bike's
+      // are all missing (#6188)
+      if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+        pVehicle->OpenDoor(nullptr, PanelId, DoorId, 1.0f, true);
+      else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+               !pVehicle->IsDoorMissing(DoorId)) {
+        if (AsAutomobile(pVehicle)->m_aCarNodes[PanelId]) {
           pVehicle->OpenDoor(nullptr, PanelId, DoorId, 1.0f, true);
         }
       }
@@ -1872,7 +1882,14 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      static_cast<CAutomobile *>(pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
+      // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+      // PopDoor read its own members as the door's damage status and frame,
+      // and could spawn a door from that frame and hide it: a crash or a write
+      // anywhere. Only a car, or a vehicle built on one, has doors that come
+      // off: the rest do nothing now (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return 0;
+      AsAutomobile(pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
     }
     return 0;
   case COMMAND_FIX_CAR_DOOR:
@@ -1883,7 +1900,12 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      static_cast<CAutomobile *>(pVehicle)->FixDoor(iDoorIndex, iDoor);
+      // as POP_CAR_DOOR: PC's FixDoor wrote the door's status and frame into
+      // a bike's, boat's or train's own members; only a car's is mended now
+      // (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return 0;
+      AsAutomobile(pVehicle)->FixDoor(iDoorIndex, iDoor);
     }
     return 0;
   case COMMAND_TASK_EVERYONE_LEAVE_CAR:
@@ -1948,23 +1970,32 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
   case COMMAND_POP_CAR_PANEL:
     CollectParameters(3);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CAutomobile, so a bike's, boat's or train's
+    // own members were written as its panel's status (on a bike, the bytes of
+    // m_aBikeNodes' frame pointers) and read as its m_aCarNodes, a frame to
+    // hide or show. Only a car, or a vehicle built on one, has panels: the
+    // rest do nothing now (#6185)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     {
       const ePanels iPanel = (ePanels)ScriptParams[1];
       const bool bState = (ScriptParams[2] != 0);
 
       int32 iPanelIndex = CDamageManager::GetCarNodeIndexFromPanel(iPanel);
-      static_cast<CAutomobile *>(pVehicle)->PopPanel(iPanelIndex, iPanel,
-                                                     bState);
+      AsAutomobile(pVehicle)->PopPanel(iPanelIndex, iPanel, bState);
     }
     return 0;
   case COMMAND_FIX_CAR_PANEL:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // as POP_CAR_PANEL: only a car has panels (#6185)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     {
       const ePanels iPanel = (ePanels)ScriptParams[1];
 
       int32 iPanelIndex = CDamageManager::GetCarNodeIndexFromPanel(iPanel);
-      static_cast<CAutomobile *>(pVehicle)->FixPanel(iPanelIndex, iPanel);
+      AsAutomobile(pVehicle)->FixPanel(iPanelIndex, iPanel);
     }
     return 0;
   case COMMAND_FIX_CAR_TYRE:
@@ -1974,10 +2005,28 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
     // wheels; it does nothing now (#6181)
     if (!CDamageManager::IsWheelIndexValid(ScriptParams[1]))
       return 0;
+    // PC took any vehicle as a CAutomobile, so on a bike (or a BMX) it wrote
+    // the wheel's status into a byte of m_aBikeNodes[1] or [2], its frame
+    // pointers, and the burst tyre stayed burst. A bike's tyre is mended in its
+    // own m_nWheelStatus now, its wheels folded as BURST_CAR_TYRE and
+    // IS_CAR_TYRE_BURST fold them, and a boat or a train, which has no tyres,
+    // does nothing (#6185)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
+      // a bike has two wheels, front (0) and rear (1): the car's wheels 2 and 3
+      // fold onto them
+      if (ScriptParams[1] == 2)
+        ScriptParams[1] = 0;
+      else if (ScriptParams[1] == 3)
+        ScriptParams[1] = 1;
+      AsBike(pVehicle)->m_nWheelStatus[ScriptParams[1]] = DT_WHEEL_INTACT;
+      return 0;
+    }
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     {
       const eWheels iWheel = (eWheels)ScriptParams[1];
 
-      static_cast<CAutomobile *>(pVehicle)->FixTyre(iWheel);
+      AsAutomobile(pVehicle)->FixTyre(iWheel);
     }
     return 0;
   case COMMAND_ATTACH_OBJECT_TO_OBJECT:
@@ -2509,7 +2558,12 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    temp_float = static_cast<CAutomobile *>(pVehicle)->GetCarRoll();
+    // PC took any vehicle as a CAutomobile; GetCarRoll reads only the
+    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
+    // gives 0 now, level, as GET_CAR_PITCH does (#6188)
+    temp_float = 0.0f;
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+      temp_float = AsAutomobile(pVehicle)->GetCarRoll();
 
     *(float *)&ScriptParams[0] = temp_float;
     StoreParameters(1);

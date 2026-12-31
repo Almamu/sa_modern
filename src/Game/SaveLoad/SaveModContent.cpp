@@ -34,23 +34,23 @@ bool CSaveModContent::IsModModel(int32 model) {
 int32 CSaveModContent::SaveModel(uint8 block, int32 slot, int32 model) {
   auto hidden = ms_hidden.find(std::make_pair(block, slot));
   if (hidden != ms_hidden.end()) {
-    SaveTranslation::Keep(block, SaveExtension::MODEL_NAME, slot,
-                          hidden->second.text, strlen(hidden->second.text),
-                          SaveExtension::PRIORITY_NAMES);
+    CSaveTranslation::Keep(block, SaveExtension::MODEL_NAME, slot,
+                           hidden->second.text, strlen(hidden->second.text),
+                           SaveExtension::PRIORITY_NAMES);
     return model;
   }
   if (!IsModModel(model))
     return model;
   const char *pName = CModelInfo::GetModelName(model);
   if (pName[0] != '\0')
-    SaveTranslation::Keep(block, SaveExtension::MODEL_NAME, slot, pName,
-                          strlen(pName), SaveExtension::PRIORITY_NAMES);
+    CSaveTranslation::Keep(block, SaveExtension::MODEL_NAME, slot, pName,
+                           strlen(pName), SaveExtension::PRIORITY_NAMES);
   return CVehicleModelInfo::GetStockLookAlike(model);
 }
 
 int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
   const SaveExtensionEntry *pKept =
-      SaveTranslation::Kept(block, SaveExtension::MODEL_NAME, slot);
+      CSaveTranslation::Kept(block, SaveExtension::MODEL_NAME, slot);
   if (pKept == nullptr || pKept->data.empty())
     return pcModel;
   ModelName name;

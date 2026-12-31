@@ -466,7 +466,7 @@ void CShadowMap::RenderCasterPed(CPed *pPed) {
     return;
   pPed->SetScanCode(CWorld::GetCurrentScanCode());
   RenderCasterObject(pPed);
-  RenderPedWeaponAndJetPackForShadow(pPed);
+  CShadowCamera::RenderPedWeaponAndJetPackForShadow(pPed);
 }
 
 int CShadowMap::CompareStaticCasters(const void *a, const void *b) {
@@ -892,7 +892,8 @@ void CShadowMap::Update() {
   float darkness = FindLight(toLight, litLevel);
   if (darkness <= 0.001f)
     return;
-  const bool veryHigh = GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
+  const bool veryHigh =
+      CGraphicsQualityMgr::GetShadowQuality() == SHADOW_QUALITY_VERY_HIGH;
   if (ms_pCamera && ms_bVeryHigh != veryHigh)
     Shutdown();
   if (!ms_pCamera && !CreateCamera(veryHigh))

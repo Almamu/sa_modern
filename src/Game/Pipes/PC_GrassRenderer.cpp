@@ -138,7 +138,8 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
 
     float farDist = 0.0f;
     // #6026: Vegetation's Medium, PC's at Visual FX High and up
-    if (GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM) {
+    if (CGraphicsQualityMgr::GetVegetationQuality() >=
+        VEGETATION_QUALITY_MEDIUM) {
       farDist = m_farDist;
     } else {
       farDist = m_farDist * 0.5f;
@@ -201,9 +202,10 @@ RwBool CGrassRenderer::DrawTriPlants(PPTriPlant *triPlants,
     // draw, and out there a plant is a few pixels, so the full count cost a lot
     // for little. The plants kept are the first of the triangle's seeded
     // sequence, so the same ones stay as the count goes down
-    const float thinDist = GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM
-                               ? ms_fThinDist
-                               : ms_fThinDist * 0.5f;
+    const float thinDist =
+        CGraphicsQualityMgr::GetVegetationQuality() >= VEGETATION_QUALITY_MEDIUM
+            ? ms_fThinDist
+            : ms_fThinDist * 0.5f;
     if (thinDist > 0.0f && dist > thinDist)
       count = (int32)(count * CMaths::Pow(thinDist / dist, ms_fGrassThinPower) +
                       0.5f);

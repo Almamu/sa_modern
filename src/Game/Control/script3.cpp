@@ -35,6 +35,7 @@
 #include "../Text/messages.h"
 #include "../Text/text.h"
 #include "../Vehicles/Automobile.h"
+#include "../Vehicles/Bike.h"
 #include "../Vehicles/Heli.h"
 #include "../Vehicles/Vehicle.h"
 #include "../Vehicles/WaterLevel.h"
@@ -248,10 +249,16 @@ Int8 CRunningScript::ProcessCommands500To599(Int32 CurrCommand) {
   case COMMAND_SET_TAXI_LIGHTS:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CAutomobile and set the taxi light's bit of its
+    // m_nAutomobileFlags, past the end of a bike, boat or train (the pool
+    // slot's spare bytes). Only a car, or a vehicle built on one, has a taxi
+    // light: the rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     if (ScriptParams[1])
-      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(true);
+      AsAutomobile(pVehicle)->SetTaxiLight(true);
     else
-      static_cast<CAutomobile *>(pVehicle)->SetTaxiLight(false);
+      AsAutomobile(pVehicle)->SetTaxiLight(false);
     return 0;
   case COMMAND_PRINT_BIG_Q:
     ReadTextLabelFromScript(TextLabel, SCRIPT_TEXT_LABEL_LENGTH);
@@ -589,12 +596,23 @@ Int8 CRunningScript::ProcessCommands600To699(Int32 CurrCommand) {
   case COMMAND_SET_CAN_RESPRAY_CAR:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CAutomobile, so a bike's, boat's or train's
+    // flag went into the bytes where a car keeps m_nAutomobileFlags: past its
+    // end (the pool slot's spare bytes, left from the slot's last vehicle). A
+    // bike keeps its own
+    // bShouldNotChangeColour, which the Pay 'n' Spray reads now too; a boat or
+    // a train, which no garage resprays, does nothing (#6188)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_BIKE) {
+      AsBike(pVehicle)->m_nBikeFlags.bShouldNotChangeColour =
+          (ScriptParams[1] == 0);
+      return 0;
+    }
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
     if (ScriptParams[1])
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bShouldNotChangeColour = false;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour = false;
     else
-      static_cast<CAutomobile *>(pVehicle)
-          ->m_nAutomobileFlags.bShouldNotChangeColour = true;
+      AsAutomobile(pVehicle)->m_nAutomobileFlags.bShouldNotChangeColour = true;
     return 0;
   case COMMAND_UNLOAD_SPECIAL_CHARACTER:
     CollectParameters(1);
