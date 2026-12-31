@@ -498,7 +498,19 @@ int32 CPerfOverlay::StageOfEntity(const CEntity *pEntity) {
 // the last frame's stages closed (its present ends here) and added to the
 // window's; this frame's update begins
 void CPerfOverlay::EndStageFrame() {
-  EnterStage(PORT_STAGE_UPDATE, true);
+  if (ms_nStage != PORT_STAGE_UPDATE)
+    EnterStage(PORT_STAGE_UPDATE, true);
+  else {
+    // a frame that ended in the update (a loading screen's): its stretch closed
+    // here all the same, the renderer's mark of the same stage harmless
+    const uint64 now = CTimer::GetPerformanceCycles();
+    const uint64 draws = PortRendererStageMark(PORT_STAGE_UPDATE);
+    ms_anStageCycles[ms_nStage] += now - ms_nStageStart;
+    ms_anStageDraws[ms_nStage] += Since(draws, ms_nStageDrawsStart);
+    ms_nStageStart = now;
+    ms_nStageDrawsStart = draws;
+    ms_nLoopStage = PORT_STAGE_UPDATE;
+  }
   uint64 cycles = 0;
   for (int32 i = 0; i < PORT_NUM_STAGES; i++) {
     ms_anLastStageCycles[i] = ms_anStageCycles[i];

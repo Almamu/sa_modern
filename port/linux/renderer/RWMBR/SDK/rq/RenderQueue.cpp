@@ -122,28 +122,29 @@ void RQStats::StageRun(unsigned stage) {
   runIdleAt = idle;
 }
 
-bool RQStageFrame::Begin(bool ready) {
+bool RQStageFrame::Begin(bool frameTimed) {
   count = 0;
   first = renderQueue ? (unsigned char)renderQueue->stats.runStage : 0;
-  timed = ready;
+  timed = frameTimed && RQStatsStagesWanted();
   return timed;
 }
 
-void RQStatsGpuStages(const RQStageFrame &frame,
-                      const unsigned long long *stamps, double nsPerTick) {
+void RQStatsGpuStages(const RQStageFrame &frame, unsigned long long begin,
+                      const unsigned long long *marks, unsigned long long end,
+                      double nsPerTick) {
   if (!renderQueue || !frame.timed)
     return;
-  const unsigned end = frame.count + 1;
-  for (unsigned i = 0; i < end; i++)
-    if (stamps[i + 1] < stamps[i])
-      return;
   RQStats &stats = renderQueue->stats;
   unsigned long long ns[PORT_NUM_STAGES] = {};
-  for (unsigned i = 0; i < end; i++) {
+  unsigned long long from = begin;
+  for (unsigned i = 0; i <= frame.count; i++) {
+    const unsigned long long to = i < frame.count ? marks[i] : end;
+    if (to < from)
+      return; // out of order: the frame left out
     const unsigned stage = i ? frame.stages[i - 1] : frame.first;
     if (stage < PORT_NUM_STAGES)
-      ns[stage] +=
-          (unsigned long long)((stamps[i + 1] - stamps[i]) * nsPerTick);
+      ns[stage] += (unsigned long long)((to - from) * nsPerTick);
+    from = to;
   }
   for (unsigned s = 0; s < PORT_NUM_STAGES; s++)
     if (ns[s])

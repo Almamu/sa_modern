@@ -186,32 +186,30 @@ struct RQStats {
   void StageRun(unsigned stage);
 };
 
-// stagetimes: a frame's stage marks of a backend's GPU timing. The backend
-// writes a timestamp at the frame's start (stamp 0, in the stage the queue's
-// thread was in: first), one at each mark (stamp i + 1, entering stages[i])
-// and one at the frame's end (stamp count + 1); RQStatsGpuStages adds each
-// stretch to its stage. Marks past PORT_STAGE_MARKS are left out
+// stagetimes: a frame's stage marks in a backend's GPU timer (#6075's ring of
+// the frame's timestamps, one ring a backend). Besides the frame's start and
+// end the backend writes a timestamp at each mark (mark i, entering
+// stages[i]); RQStatsGpuStages adds each stretch, from the frame's start
+// (in the stage the queue's thread was in then: first) through the marks to
+// its end, to its stage. Marks past PORT_STAGE_MARKS are left out
 struct RQStageFrame {
   bool timed = false;
   unsigned count = 0;
   unsigned char first = 0;
   unsigned char stages[PORT_STAGE_MARKS] = {};
 
-  // the frame's start: whether it's timed (the stages wanted, and the
-  // backend's queries made)
-  bool Begin(bool ready);
-  // a mark's stamp index, or -1 when the frame isn't timed or has no room
+  // the frame's start: whether its stages are timed (the frame is, and the
+  // stages are wanted)
+  bool Begin(bool frameTimed);
+  // a mark's query (0 to PORT_STAGE_MARKS - 1 after the frame's others), or
+  // -1 when the stages aren't timed or there's no room
   int Mark(unsigned stage) {
     if (!timed || count >= PORT_STAGE_MARKS)
       return -1;
     stages[count] = (unsigned char)stage;
-    return (int)++count;
+    return (int)count++;
   }
-  int EndIndex() const { return (int)count + 1; }
 };
-
-// the queries a frame's RQStageFrame needs
-#define RQ_STAGE_QUERIES (PORT_STAGE_MARKS + 2)
 
 struct RenderQueue {
   // PC: RQC_MAX of each (was 50, Android's command count, which the stencil
@@ -362,11 +360,12 @@ inline void RQStatsGpuShadow(unsigned long long shadowNs) {
 inline bool RQStatsStagesWanted() {
   return renderQueue && renderQueue->stats.StagesWanted();
 }
-// stagetimes: a frame's stage times from its stamps (RQStageFrame's), in the
-// backend's ticks of nsPerTick nanoseconds; a frame with a stamp out of order
-// is left out
-void RQStatsGpuStages(const RQStageFrame &frame,
-                      const unsigned long long *stamps, double nsPerTick);
+// stagetimes: a frame's stage times from its start's and end's timestamps and
+// its marks' (RQStageFrame's count of them), in the backend's ticks of
+// nsPerTick nanoseconds; a frame with a stamp out of order is left out
+void RQStatsGpuStages(const RQStageFrame &frame, unsigned long long begin,
+                      const unsigned long long *marks, unsigned long long end,
+                      double nsPerTick);
 // stagetimes: rqGpuMark's data for a stage (RQGM_Stage + its PortRenderStage)
 // on the queue's thread: its time there counted (RQStats::StageRun); the
 // stage, or -1 for the other marks
