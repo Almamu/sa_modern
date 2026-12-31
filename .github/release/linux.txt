@@ -13,9 +13,6 @@ The game's data fixes are two resource packs, in resourcepacks/ ("sa_modern fixe
 map fixes", each the 1.0 files with the fixes the release notes list): copying resourcepacks/ into
 your game's folder installs them, and the Mods window (F10) turns each off. Without them the game
 reads its own 1.0 data files, with their bugs (data/README-data-files.txt).
-On Linux and macOS, gtasamf reads packs from the user folder for now (a gtasamf fix is coming that
-makes it read the game folder's resourcepacks/, as on Windows): until then, copy the two folders
-into ~/.local/share/gtasa-pc/resourcepacks/ too.
 
 Run:
 
