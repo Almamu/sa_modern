@@ -158,8 +158,13 @@ private:
 };
 
 // CTheCarGenerators::CarGeneratorArray's size. Real name unknown: Android has
-// the literal
-#define NUM_CAR_GENERATORS 500 // real name unknown
+// the literal. #6065: PC's 500 are NUM_CAR_GENERATORS_SAVED, the generators
+// PC's save form holds, taken first as PC took them (CreateCarGenerator); the
+// rest only once those are all taken, by anything but the scripts (whose
+// generators' indexes the scripts' globals hold, which PC reads within its
+// 500), and saved in the record at the save's end (docs/saves.md)
+#define NUM_CAR_GENERATORS 2048      // real name unknown
+#define NUM_CAR_GENERATORS_SAVED 500 // real name unknown: PC's
 // CTheCarGenerators::Process runs one in this many generators a frame. Real
 // name unknown: Android has the literal
 #define CARGEN_PROCESS_STEPS 4 // real name unknown

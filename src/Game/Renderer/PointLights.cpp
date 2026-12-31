@@ -268,7 +268,7 @@ void CPointLights::RenderFogEffect() {
   // light's round fog sprites (16) or a weather fog's (0). libGTASA's DWARF
   // has this local among RenderFogEffect's
   uint32 decreaseFogTexBanding = 0;
-  const bool8 bPS2Visuals = GetPS2Visuals();
+  const bool bPS2Visuals = CMenuManager::GetPS2Visuals();
 
   if (CCutsceneMgr::IsCutsceneRunning())
     return;

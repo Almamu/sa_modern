@@ -36,7 +36,7 @@
 #define ENVMAP_FRAME_Z_DEGREES 66.0f
 #define ENVMAP_SECTOR_SIZE 50.0f
 
-RwBool CVehicleShinePS2::IsOn() { return GetPS2Visuals(); }
+RwBool CVehicleShinePS2::IsOn() { return CMenuManager::GetPS2Visuals(); }
 
 // the PS2's colour byte for a pass, over the GS's 128 and times ALPHA's FIX
 RwReal CVehicleShinePS2::PassColour(float colour) {

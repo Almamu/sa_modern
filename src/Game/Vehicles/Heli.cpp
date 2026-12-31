@@ -807,7 +807,7 @@ void CHeli::Render() {
     // blurred disc as the rotor spins up (gtasa-ps2-matching Heli.cpp,
     // CHeli::Render), where PC keeps the blades whole and the disc hidden. Only
     // where the disc's texture has alpha (ComponentAtomicHasTextureAlpha)
-    if (GetPS2Visuals() && m_aCarNodes[HELI_MOVING_ROTOR]) {
+    if (CMenuManager::GetPS2Visuals() && m_aCarNodes[HELI_MOVING_ROTOR]) {
       RwFrameForAllObjects(m_aCarNodes[HELI_MOVING_ROTOR],
                            GetCurrentAtomicObjectCB, ppAtomicData);
       if (pRotorAtomic && ComponentAtomicHasTextureAlpha(pRotorAtomic)) {

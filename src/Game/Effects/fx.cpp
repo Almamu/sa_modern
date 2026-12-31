@@ -650,7 +650,8 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+    if (CMenuManager::GetPS2Visuals() &&
+        GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
     } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
@@ -702,7 +703,7 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
                pVeh->GetVehicleType() == VEHICLE_TYPE_QUADBIKE) {
       particlesPerMeter = 2.0f;
       fxMults.m_size *= 0.5f;
-    } else if (!GetPS2Visuals()) {
+    } else if (!CMenuManager::GetPS2Visuals()) {
       // PS2 Visuals (#5791): the PS2's cars keep the full size
       fxMults.m_size *= 0.7f;
     }
@@ -738,7 +739,8 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
   float distSqr = vec.MagnitudeSqr();
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
-    if (GetPS2Visuals() && GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+    if (CMenuManager::GetPS2Visuals() &&
+        GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
     } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
@@ -790,7 +792,7 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
                pVeh->GetVehicleType() == VEHICLE_TYPE_QUADBIKE) {
       particlesPerMeter = 2.0f;
       fxMults.m_size *= 0.5f;
-    } else if (!GetPS2Visuals()) {
+    } else if (!CMenuManager::GetPS2Visuals()) {
       // PS2 Visuals (#5791): the PS2's cars keep the full size
       fxMults.m_size *= 0.7f;
     }

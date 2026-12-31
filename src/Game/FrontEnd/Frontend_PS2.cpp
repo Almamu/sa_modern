@@ -60,14 +60,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-bool PadStartJustDownForMenu(); // Frontend.cpp's: the pad's Start, as PC's
-                                // pause menu takes it (#5547)
-// Frontend_PC.cpp's: Controller Setup's lists of actions, on foot or in a
-// vehicle, and each action's text there
-const int *GetRedefineActions(bool8 bOnFoot, Int32 *pCount);
-const char *GetControllerActionTextKey(Int32 Action, bool8 bOnFoot);
-Int32 GetControllerActionOfRow(Int32 Row, bool8 bOnFoot);
-
 // The setting: sa.ini's [Display] MenuStyle (UserSettings.cpp,
 // docs/settings.md; ReadRegistryNumber's "MenuStyle", which an older registry
 // or settings.ini value was imported from), 1 for the PS2's, 0 for PC's,
@@ -465,8 +457,10 @@ bool8 CMenuManager::PS2UserInput() {
     return false;
 
   // Start leaves the menu from anywhere in a game (the PS2's
-  // SwitchMenuOnAndOff): PC's own test only takes it on its pause menu
-  if (!m_MainMenu && PadStartJustDownForMenu()) {
+  // SwitchMenuOnAndOff): PC's own test only takes it on its pause menu.
+  // PadStartJustDown is Frontend.cpp's: the pad's Start, as PC's pause menu
+  // takes it (#5547)
+  if (!m_MainMenu && PadStartJustDown()) {
     m_bWantsToCloseMenu = true;
     return true;
   }

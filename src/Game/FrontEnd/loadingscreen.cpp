@@ -427,10 +427,10 @@ void CLoadingScreen::Update() {
 // first load (TitleSkipped), as a key at each would; 0 shows them, as PC does.
 // On by default since #5683 (the user's choice, 2026-12-14): a sa.ini without
 // it gets "1" written, so the choice is there to find. Read once
-static int SkipIntro = -1;
+int CLoadingScreen::ms_nSkipIntro = -1;
 
 bool CLoadingScreen::SkipIntroSetting() {
-  if (SkipIntro < 0) {
+  if (ms_nSkipIntro < 0) {
     int32 value;
 
     // on by default since #5683 (the user's choice, 2026-12-14): a sa.ini
@@ -439,16 +439,16 @@ bool CLoadingScreen::SkipIntroSetting() {
       WriteRegistryString("SkipIntro", "1");
       value = 1;
     }
-    SkipIntro = value != 0;
+    ms_nSkipIntro = value != 0;
   }
 
-  return SkipIntro == 1;
+  return ms_nSkipIntro == 1;
 }
 
 // Display > Other's Skip Intro row (#5683): kept in sa.ini at once, for the
 // next start
 void CLoadingScreen::SetSkipIntroSetting(bool skip) {
-  SkipIntro = skip ? 1 : 0;
+  ms_nSkipIntro = skip ? 1 : 0;
   WriteRegistryString("SkipIntro", skip ? "1" : "0");
 }
 

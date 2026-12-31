@@ -273,13 +273,10 @@ RwBool psCameraBeginUpdate(RwCamera *pCamera) {
   return TRUE;
 }
 
-int32 GetFrameLimit(); // Frontend_PC.cpp's: the menu's frame limit, 0 uncapped
-                       // (#4932)
-
 // osw.cpp's FrameLimitInUse: the menu's frame limit, or PC's 30 at most for a
 // replay's playback or a beat; 0 uncapped
 static int32 FrameLimitInUse() {
-  int32 limit = GetFrameLimit();
+  int32 limit = CMenuManager::GetFrameLimit();
 
   if ((limit == 0 || limit > RsGlobal.maxFPS) &&
       (CReplay::Mode == REPLAY_MODE_PLAYBACK ||
@@ -287,8 +284,6 @@ static int32 FrameLimitInUse() {
     limit = RsGlobal.maxFPS;
   return limit;
 }
-
-bool8 GetFramePacing(); // Frontend_PC.cpp's: sa.ini's FramePacing (#5588)
 
 // osw.cpp's WaitForFrameLimit (#4932, GTA_FIXES), on CLOCK_MONOTONIC: each
 // frame starts 1000 / limit ms after the one before, sleeping to the last
@@ -315,7 +310,8 @@ static void WaitForFrameLimit() {
   static unsigned long long next;
   int32 limit = FrameLimitInUse();
   int refresh = PortWindowRefreshRate();
-  int shown = PortRenderWaitForPresent(GetFramePacing(), limit, refresh);
+  int shown =
+      PortRenderWaitForPresent(CMenuManager::GetFramePacing(), limit, refresh);
 
   if (shown != 0) {
     if (limit <= 0 || limit >= (refresh > 0 ? refresh : 60)) {
@@ -377,9 +373,6 @@ static void WaitForMenuFrameLimit() {
   next += period;
 }
 
-bool8 GetVerticalSync(); // Frontend_PC.cpp's: Display Setup's Vertical Sync row
-                         // (sa.ini's VerticalSync)
-
 // osw.cpp's PlayFlipFlags: the flip outside the loading screens, which never
 // tears. PC's frame limiter had its vsync from the flip
 // (rwRASTERFLIPWAITVSYNC); #4932's limit is WaitForFrameLimit's and left the
@@ -404,7 +397,7 @@ static RwUInt32 PlayFlipFlags() {
     const char *vsync = getenv("GTASA_PORT_VSYNC");
     forced = vsync && strcmp(vsync, "1") == 0 ? 1 : 0;
   }
-  bool vsync = forced || GetVerticalSync();
+  bool vsync = forced || CMenuManager::GetVerticalSync();
   int32 limit = FrameLimitInUse();
   int refresh = PortWindowRefreshRate();
   if (refresh <= 0)
@@ -767,7 +760,7 @@ static void InitialiseLanguage() {
   // the locale's language when its GXT is in text\, else English
   // (Frontend_PC.cpp's InitialiseLanguages, which also lists the languages
   // there in the language screen); PC's US exe takes Spanish or English
-  InitialiseLanguages(keyboard);
+  CMenuManager::InitialiseLanguages(keyboard);
   TheText.Unload(false);
   TheText.Load(false);
 }
@@ -865,11 +858,6 @@ extern "C" void CSettings__SetCurrentVideoMode(RwInt32 Mode) {
   CPostEffects::SetupBackBufferVertex();
 }
 
-int8 GetWindowMode(); // Frontend_PC.cpp's Display Mode row (#5808), sa.ini's
-                      // WindowMode
-void SetWindowMode(int8 Mode);
-void ToggleWindowMode();
-
 // the game drawn at a window's size (#5808): the device's back buffer, the
 // camera (rsCAMERASIZE, which sets RsGlobal's screen size) and what's sized
 // from it, as CSettings__SetCurrentVideoMode does after a mode change
@@ -952,8 +940,6 @@ RwUInt8 isCurrentModeFullscreen() {
 bool PortRenderBackendLinked(const char *name);
 bool PortRenderBackendSelect(const char *name);
 // Frontend_PC.cpp's: the window's "Don't ask again", sa.ini's SkipDeviceWindow
-bool8 GetSkipDeviceWindow();
-void SetSkipDeviceWindow(bool8 skip);
 
 namespace {
 
@@ -1153,7 +1139,7 @@ bool PortSelectDevice() {
   // the window's "Don't ask again" (sa.ini's SkipDeviceWindow,
   // Frontend_PC.cpp): the saved choices without the window, unless
   // DeviceWindowReason has a reason to show it
-  dialog.skipNextTime = GetSkipDeviceWindow() != 0;
+  dialog.skipNextTime = CMenuManager::GetSkipDeviceWindow() != 0;
   const char *reason = nullptr;
   if (dialog.skipNextTime && dialog.numRenderers > 1)
     reason = DeviceWindowReason(dialog, display, saved, rendererCrashed,
@@ -1190,8 +1176,8 @@ bool PortSelectDevice() {
       return false;
     // its box, for the next start (the headless layer's "window" leaves it as
     // it was)
-    if ((GetSkipDeviceWindow() != 0) != dialog.skipNextTime)
-      SetSkipDeviceWindow(dialog.skipNextTime);
+    if ((CMenuManager::GetSkipDeviceWindow() != 0) != dialog.skipNextTime)
+      CMenuManager::SetSkipDeviceWindow(dialog.skipNextTime);
   } else if (dialog.numRenderers <= 1 && getenv("GTASA_PORT_TRACE")) {
     PortLogInfo("selection: one renderer, no window\n");
   } else if (dialog.skipNextTime && !reason) {
@@ -2073,9 +2059,9 @@ static void HandleEvent(const PortEvent &event) {
   case PORT_EVENT_TOGGLE_WINDOW:
     // Alt+Enter (#5808), or a test's "windowmode <n>"
     if (event.key < 0)
-      ToggleWindowMode();
+      CMenuManager::ToggleWindowMode();
     else
-      SetWindowMode((int8)event.key);
+      CMenuManager::SetWindowMode((int8)event.key);
     break;
   case PORT_EVENT_KEY: {
     RsKeyCodes ck = (RsKeyCodes)event.key;
@@ -2436,7 +2422,7 @@ int main(int argc, char **argv) {
 
   // the Display Mode (#5808) and the window's place from before, which the
   // first mode is shown in
-  PortWindowSetMode(GetWindowMode());
+  PortWindowSetMode(CMenuManager::GetWindowMode());
   ReadWindowRect();
   PSGLOBAL(hWnd) = PortWindowCreate(RsGlobal.appName, RsGlobal.screenWidth,
                                     RsGlobal.screenHeight, false);

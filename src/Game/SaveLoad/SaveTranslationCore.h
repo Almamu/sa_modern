@@ -119,7 +119,20 @@ public:
     PICKUP_EXTRA = 8,     // PICKUPS: a pickup past PC's 620 (CPickupSerialize)
     PICKUP_COLLECTED = 9, // PICKUPS: a collected pickup's id past PC's 620
                           // (int32), at its place in the list
-    // (10-14: the blips', car generators' and entry exits', #6065)
+    BLIP_TRACE = 10,      // RADAR: a trace past PC's 175, or one of PC's
+                          // naming what PC's form can't (a pickup past 620,
+                          // an entry exit past 400): sRadarTraceSerialize,
+                          // its entry exit as the pool index + 1
+    BLIP_HANDLE = 11,     // SIMPLE_VARIABLES (the waypoint) and GANGWARS (the
+                          // attack's blip): a blip's handle past PC's 175
+                          // (int32)
+    CARGEN_EXTRA = 12,    // CARGENERATORS: a generator past PC's 500
+                          // (CCarGenerator)
+    ENTRYEXIT_EXTRA = 13, // ENTRYEXIT: an entry exit past PC's 400, or one of
+                          // PC's linked past them: its flags (uint16) and
+                          // link (int16)
+    ENTRYEXIT_STACK = 14, // ENTRYEXIT: the stack when an entry of it is past
+                          // PC's 400: each entry's index (int16)
     GARAGE_EXTRA = 15,    // GARAGES: a garage past PC's 50 (CSaveGarage)
     STUNTJUMP_EXTRA = 16, // STUNTJUMPS: a jump past PC's 256 (CStuntJump)
     ZONE_INFO_EXTRA = 17, // ZONES: a zone info past PC's 380: the InfoLabel
