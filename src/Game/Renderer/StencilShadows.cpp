@@ -33,6 +33,7 @@
 #include "../skeleton/skeleton.h"
 #include "ShadowQuality.h"
 #include "Sprite.h"
+#include "StencilShadows.h"
 #include "color.h"
 #include "sprite2d.h"
 
@@ -47,10 +48,10 @@
 // as literals by Android too.
 
 // The stencil shadows' constants, here with CStencilShadowObject, which only
-// this file knows (StencilShadows.h, which this file doesn't include, only
-// declares what other units call). All PC only, so all names are made up the
-// shadow objects, and their m_nType: a building's or object's shadow, or a
-// vehicle's
+// this file knows (StencilShadows.h only declares what other units call and
+// CStencilShadows, sa_modern's own helpers). All PC only, so all names are made
+// up the shadow objects, and their m_nType: a building's or object's shadow, or
+// a vehicle's
 #define MAX_STENCIL_SHADOW_OBJECTS 64  // real name unknown
 #define STENCIL_SHADOW_TYPE_BUILDING 1 // real name unknown
 #define STENCIL_SHADOW_TYPE_VEHICLE 2  // real name unknown
@@ -261,8 +262,8 @@ static void AddStencilShadowEdge(CStencilShadowEdge *pEdges, UInt16 *pNumEdges,
 // triangle. A mesh whose open edges don't make simple loops (a point on two
 // holes, or triangles wound the wrong way) is left as it was. Returns the
 // number of triangles, in *ppCaps (CMemoryMgr's), or 0. sa_modern's own
-static int32 FindStencilShadowMeshCaps(const CCollisionData *pColData,
-                                       CColTriangle **ppCaps) {
+int32 CStencilShadows::FindStencilShadowMeshCaps(const CCollisionData *pColData,
+                                                 CColTriangle **ppCaps) {
   *ppCaps = nullptr;
   int32 numTriangles = pColData->m_nNoOfShadTriangles;
   int32 numPoints = pColData->m_nNoOfShadTriangleVerts;
@@ -573,12 +574,13 @@ bool BuildVehicleStencilShadowVolume(CStencilShadowObject *pObject,
 #define STENCIL_SHADOW_FLOOR_MARGIN                                            \
   2.0f // how far under the object's floor a point with no surface on its line
        // ends
-static int32 nStencilShadowRaysLeft;
+int32 CStencilShadows::ms_nStencilShadowRaysLeft;
 
 // how far (in light vectors) a point goes to end at the object's floor, never
 // further than PC's length
-static float FloorBuildingShadowPoint(const CVector &vecPoint,
-                                      const CVector &vecLight, float fFloorZ) {
+float CStencilShadows::FloorBuildingShadowPoint(const CVector &vecPoint,
+                                                const CVector &vecLight,
+                                                float fFloorZ) {
   if (vecLight.z >= 0.0f)
     return STENCIL_SHADOW_BUILDING_EXTRUDE;
   return MIN(STENCIL_SHADOW_BUILDING_EXTRUDE,
@@ -588,7 +590,8 @@ static float FloorBuildingShadowPoint(const CVector &vecPoint,
 // the object's floor: STENCIL_SHADOW_FLOOR_MARGIN under the lowest point of its
 // shadow mesh, or under the ground beneath the mesh's middle if lower (wires
 // and signs, which don't reach the ground)
-static float FindBuildingShadowFloor(const CVector *pPoints, int32 numPoints) {
+float CStencilShadows::FindBuildingShadowFloor(const CVector *pPoints,
+                                               int32 numPoints) {
   if (numPoints <= 0)
     return 0.0f;
   float fFloorZ = pPoints[0].z;
@@ -607,8 +610,10 @@ static float FindBuildingShadowFloor(const CVector *pPoints, int32 numPoints) {
   return fFloorZ - STENCIL_SHADOW_FLOOR_MARGIN;
 }
 
-static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
-                                     const CVector &vecLight, float fFloorZ) {
+float CStencilShadows::CastBuildingShadowPoint(CEntity *pOwner,
+                                               const CVector &vecPoint,
+                                               const CVector &vecLight,
+                                               float fFloorZ) {
   const float fLightLength = vecLight.Magnitude();
   if (fLightLength <= 0.0f)
     return FloorBuildingShadowPoint(vecPoint, vecLight, fFloorZ);
@@ -645,7 +650,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
                                       true, false, false, false, false, true,
                                       false, false))
         break;
-      nStencilShadowRaysLeft--;
+      ms_nStencilShadowRaysLeft--;
       if (DotProduct(nextPoint.GetNormal(), vecUnit) > 0.0f) {
         fMargin = MIN(fMargin, DotProduct(nextPoint.GetPosition() -
                                               colPoint.GetPosition(),
@@ -655,7 +660,7 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
       }
       vecFrom = nextPoint.GetPosition() + vecUnit * 0.02f;
     }
-    nStencilShadowRaysLeft--;
+    ms_nStencilShadowRaysLeft--;
     fDistance += fMargin;
   }
   CWorld::pIgnoreEntity = pOldIgnore;
@@ -671,10 +676,9 @@ static float CastBuildingShadowPoint(CEntity *pOwner, const CVector &vecPoint,
 
 // the object's lengths, one for each point of its shadow mesh: those not worked
 // out yet end at its floor
-static void UpdateBuildingShadowExtrudes(CStencilShadowObject *pObject,
-                                         const CVector *pPoints,
-                                         int32 numPoints,
-                                         const CVector &vecLight) {
+void CStencilShadows::UpdateBuildingShadowExtrudes(
+    CStencilShadowObject *pObject, const CVector *pPoints, int32 numPoints,
+    const CVector &vecLight) {
   CEntity *pEntity = pObject->m_pOwner;
   bool bRestart = false;
   if (pObject->m_nNumExtrudes != numPoints || !pObject->m_pExtrudes) {
@@ -709,12 +713,12 @@ static void UpdateBuildingShadowExtrudes(CStencilShadowObject *pObject,
             pPoints[i], vecLight, pObject->m_fExtrudeFloorZ);
     pObject->m_bExtrudesReady = true;
   }
-  while (pObject->m_nNextExtrude < numPoints && nStencilShadowRaysLeft > 0) {
+  while (pObject->m_nNextExtrude < numPoints && ms_nStencilShadowRaysLeft > 0) {
     pObject->m_pExtrudes[pObject->m_nNextExtrude] =
         CastBuildingShadowPoint(pEntity, pPoints[pObject->m_nNextExtrude],
                                 vecLight, pObject->m_fExtrudeFloorZ);
     pObject->m_nNextExtrude++;
-    nStencilShadowRaysLeft--;
+    ms_nStencilShadowRaysLeft--;
   }
 }
 
@@ -759,7 +763,8 @@ bool someShittyCrash_afterCarBlownUp(CStencilShadowObject *pObject,
   for (Int32 i = 0; i < numPoints; i++)
     pColData->GetShadTrianglePoint(pPointsIn[i], i);
   TransformPoints(pPointsOut, numPoints, *pMatrix, pPointsIn);
-  UpdateBuildingShadowExtrudes(pObject, pPointsOut, numPoints, vecLight);
+  CStencilShadows::UpdateBuildingShadowExtrudes(pObject, pPointsOut, numPoints,
+                                                vecLight);
   const float *pExtrudes = pObject->m_pExtrudes;
 
   for (Int32 i = 0; i < numTriangles; i++) {
@@ -940,8 +945,8 @@ CStencilShadowObject *CStencilShadowObject::Init(CEntity *pEntity, UInt8 type) {
       m_nNumCapTriangles = 0;
       m_pCapTriangles = nullptr;
       if (type == STENCIL_SHADOW_TYPE_VEHICLE)
-        m_nNumCapTriangles =
-            FindStencilShadowMeshCaps(pColData, &m_pCapTriangles);
+        m_nNumCapTriangles = CStencilShadows::FindStencilShadowMeshCaps(
+            pColData, &m_pCapTriangles);
       m_nMaxVertices = (numTriangles + m_nNumCapTriangles) * 15;
       m_pOwner = pEntity;
       m_nType = type;
@@ -997,17 +1002,15 @@ void ShutdownStencilShadows() // real name unknown: named from what it does (PC
 
 // #6013: SetStencilShadowFade's entity and fraction, and the volumes
 // RenderStencilShadowVolumes leaves out or draws alone
-static CEntity *pStencilShadowFadedEntity;
-static float fStencilShadowFade = 1.0f;
-static CEntity *pStencilShadowVolumesSkip;
-static CEntity *pStencilShadowVolumesOnly;
+CEntity *CStencilShadows::ms_pStencilShadowFadedEntity;
+float CStencilShadows::ms_fStencilShadowFade = 1.0f;
+CEntity *CStencilShadows::ms_pStencilShadowVolumesSkip;
+CEntity *CStencilShadows::ms_pStencilShadowVolumesOnly;
 
-void SetStencilShadowFade(CEntity *pEntity, float fade) {
-  pStencilShadowFadedEntity = pEntity;
-  fStencilShadowFade = fade;
+void CStencilShadows::SetStencilShadowFade(CEntity *pEntity, float fade) {
+  ms_pStencilShadowFadedEntity = pEntity;
+  ms_fStencilShadowFade = fade;
 }
-
-static void RenderStencilShadowPass(float fade);
 
 /* Renders the shadows: the volumes into the stencil buffer, front faces
    counting up and back faces down, then a darkening rectangle over the screen
@@ -1020,32 +1023,33 @@ bool RenderStencilShadows() {
   if (!AreStencilShadowsEnabled())
     return false;
 
-  CEntity *pFaded = pStencilShadowFadedEntity;
-  if (!pFaded || fStencilShadowFade >= 1.0f ||
+  CEntity *pFaded = CStencilShadows::ms_pStencilShadowFadedEntity;
+  if (!pFaded || CStencilShadows::ms_fStencilShadowFade >= 1.0f ||
       !FindStencilShadowObject(pFaded)) {
-    RenderStencilShadowPass(1.0f);
+    CStencilShadows::RenderStencilShadowPass(1.0f);
     return true;
   }
 
-  pStencilShadowVolumesSkip = pFaded;
-  RenderStencilShadowPass(1.0f);
-  pStencilShadowVolumesSkip = nullptr;
+  CStencilShadows::ms_pStencilShadowVolumesSkip = pFaded;
+  CStencilShadows::RenderStencilShadowPass(1.0f);
+  CStencilShadows::ms_pStencilShadowVolumesSkip = nullptr;
 
-  if (fStencilShadowFade > 0.0f) {
+  if (CStencilShadows::ms_fStencilShadowFade > 0.0f) {
     // the stencil cleared (only the stencil: the colour and depth stay). A
     // rect that writes no colour and zero to the stencil didn't clear it on
     // the ports, so the other shadows were darkened again by this pass
     RwRGBA clearColour = {0, 0, 0, 0};
     RwCameraClear(Scene.camera, &clearColour, rwCAMERACLEARSTENCIL);
 
-    pStencilShadowVolumesOnly = pFaded;
-    RenderStencilShadowPass(fStencilShadowFade);
-    pStencilShadowVolumesOnly = nullptr;
+    CStencilShadows::ms_pStencilShadowVolumesOnly = pFaded;
+    CStencilShadows::RenderStencilShadowPass(
+        CStencilShadows::ms_fStencilShadowFade);
+    CStencilShadows::ms_pStencilShadowVolumesOnly = nullptr;
   }
   return true;
 }
 
-static void RenderStencilShadowPass(float fade) {
+void CStencilShadows::RenderStencilShadowPass(float fade) {
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
   RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
   RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
@@ -1195,10 +1199,11 @@ bool RenderStencilShadowVolumes(const CRGBA &colourArg) {
 
     pNext = pObject->m_pNext;
     // #6013: the faded entity's volumes in a pass of their own
-    if (pStencilShadowVolumesOnly
-            ? pObject->m_pOwner != pStencilShadowVolumesOnly
-            : pObject->m_pOwner == pStencilShadowVolumesSkip &&
-                  pStencilShadowVolumesSkip)
+    if (CStencilShadows::ms_pStencilShadowVolumesOnly
+            ? pObject->m_pOwner != CStencilShadows::ms_pStencilShadowVolumesOnly
+            : pObject->m_pOwner ==
+                      CStencilShadows::ms_pStencilShadowVolumesSkip &&
+                  CStencilShadows::ms_pStencilShadowVolumesSkip)
       continue;
     pShadowVertices = pObject->m_pVertices;
     numQuads = pObject->m_nNumVertices / 6;
@@ -1494,7 +1499,8 @@ bool CStencilShadows__Process(const CVector &vecCentre) {
   if (!AreStencilShadowsEnabled())
     return false;
 
-  nStencilShadowRaysLeft = STENCIL_SHADOW_RAYS_PER_FRAME; // #5788
+  CStencilShadows::ms_nStencilShadowRaysLeft =
+      STENCIL_SHADOW_RAYS_PER_FRAME; // #5788
   nStencilShadowFrame++;
   if ((nStencilShadowFrame & 7) == 0)
     CStencilShadows__ListEntities(vecCentre, false);

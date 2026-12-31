@@ -181,7 +181,7 @@ static RpAtomic *ShCamStdClumpRenderCB(RpAtomic *pAtomic, void *pData) {
 // lighting. The geometry's flags are changed only once it's instanced, since a
 // geometry first instanced with them off would stay so. An atomic that isn't
 // drawn (the gun flash between shots) is skipped
-static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData) {
+RpAtomic *CShadowCamera::ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData) {
   if (!(RpAtomicGetFlags(pAtomic) & rpATOMICRENDER))
     return pAtomic;
 
@@ -207,7 +207,7 @@ static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData) {
 // CVisibilityPlugins::RenderWeaponPedsForPC places it, and drawn when
 // CPed::Render would draw it
 // #6025: and Shadow Quality High's map's casters (ShadowMap.cpp)
-void RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
+void CShadowCamera::RenderPedWeaponAndJetPackForShadow(CPed *pPed) {
   bool bRenderWeapon =
       !pPed->GetPlayerData() || pPed->GetPlayerData()->m_bRenderWeapon;
   if (pPed->m_pWeaponClump && bRenderWeapon &&
@@ -1165,7 +1165,7 @@ void CRealTimeShadowManager::Exit() {
     m_IPCameraMB.Destroy();
     m_IPCameraGradient.Destroy();
     m_IPCameraMBRiddenBike.Destroy();
-    SetStencilShadowFade(nullptr, 1.0f);
+    CStencilShadows::SetStencilShadowFade(nullptr, 1.0f);
     m_initialised = false;
   }
 }
@@ -1341,6 +1341,6 @@ void CRealTimeShadowManager::UpdateRiddenBike() {
       pShadow->SetRiddenBike(nullptr);
   }
 
-  SetStencilShadowFade(pShadow->m_pRiddenBike,
-                       1.0f - pShadow->m_fRiddenBikeFade);
+  CStencilShadows::SetStencilShadowFade(pShadow->m_pRiddenBike,
+                                        1.0f - pShadow->m_fRiddenBikeFade);
 }

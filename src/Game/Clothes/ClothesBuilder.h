@@ -86,4 +86,20 @@ public:
                                      CPedClothesDesc &clothesDesc,
                                      const CPedClothesDesc *pOldClothesDesc,
                                      bool bCutsceneVersion);
+
+private:
+  // a skin's per-vertex bone indices, an RwUInt32 each read as four bytes
+  // (#6145: was ClothesBuilder.cpp's file-local type)
+  struct BoneIndices {
+    uint8 b0;
+    uint8 b1;
+    uint8 b2;
+    uint8 b3;
+  };
+
+  // A skin's per-vertex bone indices and weights, which the builder rewrites
+  // in place: RpSkin hands them out const. Real names unknown (were casts at
+  // each use, #6074; #6145: were file-scope helpers)
+  static BoneIndices *GetSkinBoneIndices(RpSkin *pSkin);
+  static RwMatrixWeights *GetSkinBoneWeights(RpSkin *pSkin);
 };

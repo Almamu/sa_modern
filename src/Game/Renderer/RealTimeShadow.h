@@ -12,10 +12,6 @@ class CShadowCamera;
 class CVector;
 class CVehicle;
 
-// RealTimeShadow.cpp's (SilentPatch's fix): a ped's weapon and jetpack drawn
-// into a shadow, untextured and unlit; the shadow map's casters too (#6025)
-void RenderPedWeaponAndJetPackForShadow(CPed *pPed);
-
 class CShadowCamera {
   RwCamera *m_pShadowCamera;
   RwTexture *m_pShadowTexture;
@@ -49,9 +45,16 @@ public:
   RwRaster *MakeGradientRaster();
   RwRaster *DrawOutlineBorder(const RwRGBA &color);
 
+  // RealTimeShadow.cpp's (SilentPatch's fix): a ped's weapon and jetpack drawn
+  // into a shadow, untextured and unlit; the shadow map's casters too (#6025)
+  static void RenderPedWeaponAndJetPackForShadow(CPed *pPed);
+
 private:
   void InvertRaster();
   void ApplyAlphaMapToRaster();
+  // SilentPatch's fix: one atomic of the weapon drawn (#6145: was a
+  // file-scope callback)
+  static RpAtomic *ShCamWeaponRenderCB(RpAtomic *pAtomic, void *pData);
 };
 
 class CRealTimeShadow {

@@ -179,6 +179,10 @@ private:
 
 public:
   static bool8 SetPlantFriendlyFlagInAtomicMI(CAtomicModelInfo *pModelInfo);
+  // sa_modern's, not PC's (#5791): the PS2's 8 quads of a grass model, for
+  // PC_PlantsMgr_overlay.cpp's loadGrassModelSet (#6145: was a file-scope
+  // helper there)
+  static bool CopyAtomicGeometryPS2Quads(RpAtomic *pAtomic);
 
 private:
   static bool8 _ColEntityCache_Update(const CVector &camPos,

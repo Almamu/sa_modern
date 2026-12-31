@@ -466,7 +466,7 @@ void CShadowMap::RenderCasterPed(CPed *pPed) {
     return;
   pPed->SetScanCode(CWorld::GetCurrentScanCode());
   RenderCasterObject(pPed);
-  RenderPedWeaponAndJetPackForShadow(pPed);
+  CShadowCamera::RenderPedWeaponAndJetPackForShadow(pPed);
 }
 
 int CShadowMap::CompareStaticCasters(const void *a, const void *b) {
