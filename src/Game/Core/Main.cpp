@@ -1043,8 +1043,8 @@ void FrontendIdle() {
 
   // F12's screenshot (#5829): with Render Scale above 1, the menu drawn at the
   // scene's size for it
-  ScreenshotBeginFrame();
-  if (ScreenshotHoldsScene())
+  CScreenshot::BeginFrame();
+  if (CScreenshot::IsSceneHeld())
     PortRenderScaleBeginScene();
 
   float ViewWindow = CMaths::Tan(CDraw::GetFOV() * (PI / 360.0f));
@@ -1102,8 +1102,8 @@ void Idle(void *param) {
 
   // F12's screenshot (#5829): this frame's, if it was pressed since the last;
   // the help box says when one's saved
-  ScreenshotBeginFrame();
-  ScreenshotShowSaved();
+  CScreenshot::BeginFrame();
+  CScreenshot::ShowSaved();
 
   if (!FrontEndMenuManager.m_bMenuActive &&
       TheCamera.GetScreenFadeStatus() != DARK_SCREEN) {
@@ -1180,14 +1180,14 @@ void Idle(void *param) {
     // #5816: the scene filtered to the screen's size, the HUD drawn over it;
     // with F12's screenshot (#5829) at Render Scale above 1, the HUD drawn into
     // the scene at its size, and the scene ended at the swap
-    if (!ScreenshotHoldsScene())
+    if (!CScreenshot::IsSceneHeld())
       PortRenderScaleEndScene();
 
     Render2dStuff();
   } else {
     // F12's screenshot (#5829): with Render Scale above 1, the menu or the dark
     // screen drawn at the scene's size
-    if (ScreenshotHoldsScene())
+    if (CScreenshot::IsSceneHeld())
       PortRenderScaleBeginScene();
     CDraw::CalculateAspectRatio();
     CameraSize(Scene.camera, nullptr,

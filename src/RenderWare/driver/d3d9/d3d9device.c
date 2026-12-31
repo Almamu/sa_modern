@@ -3497,11 +3497,12 @@ RwBool _rwD3D9CameraEndUpdate(void *out __RWUNUSED__, void *inOut __RWUNUSED__,
 
    Not PC's (its RwGrabScreen read the front buffer, nothing called it). At the
    swap: the scene's render target while Render Scale's scene is held open
-   (ScreenshotHoldsScene: the HUD was drawn into it), else the back buffer after
-   Smooth Gradients' pass, read through a system-memory copy (a multisampled one
-   resolved first) and given to the screenshot's writer. In exclusive full
-   screen the device's gamma ramp (PC's brightness) is on the display, not in
-   the buffer: it goes to the writer to apply. This driver has no FXAA */
+   (CScreenshot::IsSceneHeld: the HUD was drawn into it), else the back buffer
+   after Smooth Gradients' pass, read through a system-memory copy (a
+   multisampled one resolved first) and given to the screenshot's writer. In
+   exclusive full screen the device's gamma ramp (PC's brightness) is on the
+   display, not in the buffer: it goes to the writer to apply. This driver has
+   no FXAA */
 #include "../../../Game/Core/Screenshot.h"
 
 static void D3D9Screenshot(LPDIRECT3DSURFACE9 surface) {

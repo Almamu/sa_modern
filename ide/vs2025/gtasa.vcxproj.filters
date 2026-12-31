@@ -2629,6 +2629,9 @@
     <ClInclude Include="..\..\src\Game\win\osw.h">
       <Filter>src\Game\win</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\src\Game\win\PadDevices.h">
+      <Filter>src\Game\win</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\src\Game\win\protCheck.h">
       <Filter>src\Game\win</Filter>
     </ClInclude>

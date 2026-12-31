@@ -39,32 +39,35 @@ PortUserDirectory(); // port/linux/platform/paths.cpp's: the user folder, its
 extern "C" float
 PortRenderScale(void); // Frontend_PC.cpp's: Display > Graphics' Render Scale
 
-namespace {
-
 // F12 since the last frame's start (HandleKeyDown's, on the main thread)
-bool requested;
-// this frame is the screenshot's (from ScreenshotBeginFrame to the swap's
+bool CScreenshot::ms_bRequested;
+// this frame is the screenshot's (from CScreenshot::BeginFrame to the swap's
 // PortScreenshotTake), with its scene held
-bool frameShot, frameHoldsScene;
+bool CScreenshot::ms_bFrameShot;
+bool CScreenshot::ms_bFrameHoldsScene;
 // it's taken in play (not in a menu), so the help box may say it's saved: the
-// frame's (ScreenshotBeginFrame), and the one read last's
+// frame's (CScreenshot::BeginFrame), and the one read last's
 // (PortScreenshotTake's, which the renderer's PortScreenshotSave reads, maybe
 // after the next frame's start)
-bool frameInPlay, takenInPlay;
+bool CScreenshot::ms_bFrameInPlay;
+bool CScreenshot::ms_bTakenInPlay;
 
 // what the writer's thread hands back to the main thread: a file written, for
-// the help box. Set by that thread, taken by ScreenshotShowSaved under the lock
-PsMutex *savedLock = psMutexCreate(); // made before any thread is
-void LockSaved() { psMutexLock(savedLock); }
-void UnlockSaved() { psMutexUnlock(savedLock); }
-char savedName[64];
-bool savedShow;
+// the help box. Set by that thread, taken by CScreenshot::ShowSaved under the
+// lock
+PsMutex *CScreenshot::ms_pSavedLock =
+    psMutexCreate(); // made before any thread is
+void CScreenshot::LockSaved() { psMutexLock(ms_pSavedLock); }
+void CScreenshot::UnlockSaved() { psMutexUnlock(ms_pSavedLock); }
+char CScreenshot::ms_aSavedName[64];
+bool CScreenshot::ms_bSavedShow;
 // the shot whose file the help box may announce (the last one taken in play),
 // or 0
-unsigned showSerial, shotSerial;
+unsigned CScreenshot::ms_nShowSerial;
+unsigned CScreenshot::ms_nShotSerial;
 
 // one screenshot, from the renderer's read to its file
-struct Shot {
+struct CScreenshot::Shot {
   unsigned char *pixels;
   int width, height, flags;
   unsigned char ramp[256 * 3];
@@ -75,7 +78,22 @@ struct Shot {
   unsigned serial;
 };
 
-const char *Separator() {
+// the file's writing: the C library's FILE, which Screenshot.h leaves out (the
+// C renderers include it)
+struct CScreenshot::Png {
+  static const char *Separator();
+  static void MakeFolder(const char *path);
+  static FILE *OpenNewFile(Shot *shot);
+  static void PutUint32(unsigned char *at, unsigned long value);
+  static bool WriteChunk(FILE *file, const char *type,
+                         const unsigned char *data, unsigned long length);
+  static int Paeth(int a, int b, int c);
+  static void ConvertRow(const Shot *shot, int y, unsigned char *rgb);
+  static bool WritePng(Shot *shot);
+  static uint32 WriterThread(void *data);
+};
+
+const char *CScreenshot::Png::Separator() {
 #ifdef _WIN32
   return "\\";
 #else
@@ -84,11 +102,11 @@ const char *Separator() {
 }
 
 // the platform layer's (#6143): Windows' _mkdir, the ports' mkdir with 0755
-void MakeFolder(const char *path) { psFolderCreate(path); }
+void CScreenshot::Png::MakeFolder(const char *path) { psFolderCreate(path); }
 
 // the file for a new screenshot, made now so that two in the same second, or a
 // file already there, get the next suffix; NULL if the folder can't be written
-FILE *OpenNewFile(Shot *shot) {
+FILE *CScreenshot::Png::OpenNewFile(Shot *shot) {
   char folder[900];
 #ifdef _WIN32
   const char *user = InitUserDirectories();
@@ -132,15 +150,16 @@ FILE *OpenNewFile(Shot *shot) {
 // ---- the PNG: zlib's deflate of the rows, each with the Paeth or no filter,
 // in chunks with their CRCs ----
 
-void PutUint32(unsigned char *at, unsigned long value) {
+void CScreenshot::Png::PutUint32(unsigned char *at, unsigned long value) {
   at[0] = (unsigned char)(value >> 24);
   at[1] = (unsigned char)(value >> 16);
   at[2] = (unsigned char)(value >> 8);
   at[3] = (unsigned char)value;
 }
 
-bool WriteChunk(FILE *file, const char *type, const unsigned char *data,
-                unsigned long length) {
+bool CScreenshot::Png::WriteChunk(FILE *file, const char *type,
+                                  const unsigned char *data,
+                                  unsigned long length) {
   unsigned char header[8];
   PutUint32(header, length);
   memcpy(header + 4, type, 4);
@@ -155,7 +174,7 @@ bool WriteChunk(FILE *file, const char *type, const unsigned char *data,
          fwrite(tail, 1, 4, file) == 4;
 }
 
-int Paeth(int a, int b, int c) {
+int CScreenshot::Png::Paeth(int a, int b, int c) {
   int p = a + b - c;
   int pa = abs(p - a), pb = abs(p - b), pc = abs(p - c);
   if (pa <= pb && pa <= pc)
@@ -164,7 +183,7 @@ int Paeth(int a, int b, int c) {
 }
 
 // the shot's row (its first row the image's top) as RGB, through the ramp
-void ConvertRow(const Shot *shot, int y, unsigned char *rgb) {
+void CScreenshot::Png::ConvertRow(const Shot *shot, int y, unsigned char *rgb) {
   int source =
       (shot->flags & PORT_SCREENSHOT_BOTTOM_UP) ? shot->height - 1 - y : y;
   const unsigned char *from = shot->pixels + (size_t)source * shot->width * 4;
@@ -182,7 +201,7 @@ void ConvertRow(const Shot *shot, int y, unsigned char *rgb) {
   }
 }
 
-bool WritePng(Shot *shot) {
+bool CScreenshot::Png::WritePng(Shot *shot) {
   static const unsigned char signature[8] = {0x89, 'P',  'N',  'G',
                                              '\r', '\n', 0x1a, '\n'};
   if (fwrite(signature, 1, 8, shot->file) != 8)
@@ -251,7 +270,7 @@ bool WritePng(Shot *shot) {
   return ok && WriteChunk(shot->file, "IEND", nullptr, 0);
 }
 
-uint32 WriterThread(void *data) {
+uint32 CScreenshot::Png::WriterThread(void *data) {
   Shot *shot = static_cast<Shot *>(data);
   bool ok = WritePng(shot);
   ok = fclose(shot->file) == 0 && ok;
@@ -260,9 +279,9 @@ uint32 WriterThread(void *data) {
     PortLogInfo("screenshot: %dx%d saved to %s\n", shot->width, shot->height,
                 shot->path);
     LockSaved();
-    if (shot->serial == showSerial) {
-      snprintf(savedName, sizeof(savedName), "%s", shot->name);
-      savedShow = true;
+    if (shot->serial == ms_nShowSerial) {
+      snprintf(ms_aSavedName, sizeof(ms_aSavedName), "%s", shot->name);
+      ms_bSavedShow = true;
     }
     UnlockSaved();
   } else {
@@ -273,28 +292,30 @@ uint32 WriterThread(void *data) {
   return 0;
 }
 
-} // namespace
-
-extern "C" void PortScreenshotRequest(void) { requested = true; }
-
-void ScreenshotBeginFrame() {
-  // one asked for since the last frame, or this frame's still (a frame that
-  // ended before its swap)
-  frameShot = frameShot || requested;
-  requested = false;
-  frameHoldsScene = frameShot && PortRenderScale() > 1.0f;
-  frameInPlay = frameShot && !FrontEndMenuManager.m_bMenuActive;
+extern "C" void PortScreenshotRequest(void) {
+  CScreenshot::ms_bRequested = true;
 }
 
-bool ScreenshotHoldsScene() { return frameHoldsScene; }
+void CScreenshot::BeginFrame() {
+  // one asked for since the last frame, or this frame's still (a frame that
+  // ended before its swap)
+  ms_bFrameShot = ms_bFrameShot || ms_bRequested;
+  ms_bRequested = false;
+  ms_bFrameHoldsScene = ms_bFrameShot && PortRenderScale() > 1.0f;
+  ms_bFrameInPlay = ms_bFrameShot && !FrontEndMenuManager.m_bMenuActive;
+}
+
+bool CScreenshot::IsSceneHeld() { return ms_bFrameHoldsScene; }
 
 extern "C" int PortScreenshotTake(void) {
-  // a frame with no ScreenshotBeginFrame (the loading screens' own) takes F12
-  // at its swap, at the screen's size
-  bool shot = frameShot || requested;
+  // a frame with no CScreenshot::BeginFrame (the loading screens' own) takes
+  // F12 at its swap, at the screen's size
+  bool shot = CScreenshot::ms_bFrameShot || CScreenshot::ms_bRequested;
   if (shot)
-    takenInPlay = frameShot && frameInPlay;
-  frameShot = frameHoldsScene = requested = frameInPlay = false;
+    CScreenshot::ms_bTakenInPlay =
+        CScreenshot::ms_bFrameShot && CScreenshot::ms_bFrameInPlay;
+  CScreenshot::ms_bFrameShot = CScreenshot::ms_bFrameHoldsScene =
+      CScreenshot::ms_bRequested = CScreenshot::ms_bFrameInPlay = false;
   return shot ? 1 : 0;
 }
 
@@ -305,7 +326,7 @@ extern "C" void PortScreenshotSave(unsigned char *pixels, int width, int height,
     PortLogWarn("screenshot: the renderer couldn't read the frame\n");
     return;
   }
-  Shot *shot = new Shot;
+  CScreenshot::Shot *shot = new CScreenshot::Shot;
   shot->pixels = pixels;
   shot->width = width;
   shot->height = height;
@@ -313,7 +334,7 @@ extern "C" void PortScreenshotSave(unsigned char *pixels, int width, int height,
   shot->hasRamp = ramp != nullptr;
   if (ramp)
     memcpy(shot->ramp, ramp, sizeof(shot->ramp));
-  shot->file = OpenNewFile(shot);
+  shot->file = CScreenshot::Png::OpenNewFile(shot);
   if (shot->file == nullptr) {
     free(pixels);
     delete shot;
@@ -322,27 +343,28 @@ extern "C" void PortScreenshotSave(unsigned char *pixels, int width, int height,
   // the help box announces the last one taken in play (the renderer's thread
   // calls this, between the main thread's PortScreenshotTake and its next
   // frame)
-  LockSaved();
-  shot->serial = ++shotSerial;
-  showSerial = takenInPlay ? shot->serial : 0;
-  UnlockSaved();
+  CScreenshot::LockSaved();
+  shot->serial = ++CScreenshot::ms_nShotSerial;
+  CScreenshot::ms_nShowSerial = CScreenshot::ms_bTakenInPlay ? shot->serial : 0;
+  CScreenshot::UnlockSaved();
   // Windows' was _beginthreadex's thread, the ports' a detached pthread: the
   // platform layer's now, its handle let go at once (#6143)
-  PsThread *thread = psThreadCreate(WriterThread, shot, FALSE);
+  PsThread *thread =
+      psThreadCreate(CScreenshot::Png::WriterThread, shot, FALSE);
   if (thread) {
     psThreadClose(thread);
     return;
   }
   // no thread: written here
-  WriterThread(shot);
+  CScreenshot::Png::WriterThread(shot);
 }
 
-void ScreenshotShowSaved() {
+void CScreenshot::ShowSaved() {
   char name[64];
   LockSaved();
-  bool show = savedShow;
-  savedShow = false;
-  snprintf(name, sizeof(name), "%s", savedName);
+  bool show = ms_bSavedShow;
+  ms_bSavedShow = false;
+  snprintf(name, sizeof(name), "%s", ms_aSavedName);
   UnlockSaved();
   // not over a mission's help, and not in a menu (the box would say it after
   // the menu)
