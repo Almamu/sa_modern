@@ -412,10 +412,7 @@ void CCustomCarEnvMapPipeline::CustomPipeRenderCB(RwResEntry *repEntry,
       RwInt32 numPasses = CVehicleShinePS2::GetPasses(
           atomic, pMaterial,
           (geometryFlags & rpGEOMETRYTEXTURED2) ? TRUE : FALSE, passes);
-      for (RwInt32 i = 0; i < numPasses; i++)
-        PortPipeDrawMeshShinePS2(repEntry, mesh, passes[i].texture,
-                                 passes[i].specular, passes[i].u, passes[i].v,
-                                 passes[i].w, passes[i].colour);
+      PortPipeDrawMeshShinePS2(repEntry, mesh, passes, numPasses);
     }
 
     if (bEnvMap1 || bEnvMap2)
