@@ -1045,8 +1045,17 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
       const eDoors DoorId = (eDoors)ScriptParams[1];
       PanelId = CDamageManager::GetCarNodeIndexFromDoor(DoorId);
 
-      if (!pVehicle->IsDoorMissing(DoorId)) {
-        if (static_cast<CAutomobile *>(pVehicle)->m_aCarNodes[PanelId]) {
+      // PC took any vehicle with its doors as a CAutomobile and read the
+      // door's frame from m_aCarNodes: on a boat or a train, its own members
+      // (or the bytes past its end), so the door opened or not at random. A
+      // train's front doors open through CTrain::OpenDoor, which tests its own
+      // frame; a boat has no doors (its OpenDoor does nothing) and a bike's
+      // are all missing (#6188)
+      if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN)
+        pVehicle->OpenDoor(nullptr, PanelId, DoorId, 1.0f, true);
+      else if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR &&
+               !pVehicle->IsDoorMissing(DoorId)) {
+        if (AsAutomobile(pVehicle)->m_aCarNodes[PanelId]) {
           pVehicle->OpenDoor(nullptr, PanelId, DoorId, 1.0f, true);
         }
       }
@@ -1872,7 +1881,14 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      static_cast<CAutomobile *>(pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
+      // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+      // PopDoor read its own members as the door's damage status and frame,
+      // and could spawn a door from that frame and hide it: a crash or a write
+      // anywhere. Only a car, or a vehicle built on one, has doors that come
+      // off: the rest do nothing now (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return 0;
+      AsAutomobile(pVehicle)->PopDoor(iDoorIndex, iDoor, bState);
     }
     return 0;
   case COMMAND_FIX_CAR_DOOR:
@@ -1883,7 +1899,12 @@ Int8 CRunningScript::ProcessCommands1600To1699(Int32 CurrCommand) {
 
       int32 iDoorIndex = CDamageManager::GetCarNodeIndexFromDoor(iDoor);
 
-      static_cast<CAutomobile *>(pVehicle)->FixDoor(iDoorIndex, iDoor);
+      // as POP_CAR_DOOR: PC's FixDoor wrote the door's status and frame into
+      // a bike's, boat's or train's own members; only a car's is mended now
+      // (#6188)
+      if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+        return 0;
+      AsAutomobile(pVehicle)->FixDoor(iDoorIndex, iDoor);
     }
     return 0;
   case COMMAND_TASK_EVERYONE_LEAVE_CAR:
@@ -2509,7 +2530,12 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    temp_float = static_cast<CAutomobile *>(pVehicle)->GetCarRoll();
+    // PC took any vehicle as a CAutomobile; GetCarRoll reads only the
+    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
+    // gives 0 now, level, as GET_CAR_PITCH does (#6188)
+    temp_float = 0.0f;
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
+      temp_float = AsAutomobile(pVehicle)->GetCarRoll();
 
     *(float *)&ScriptParams[0] = temp_float;
     StoreParameters(1);

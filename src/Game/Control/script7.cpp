@@ -347,12 +347,21 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
       Orientation += TWOPI;
     while (Orientation > TWOPI)
       Orientation -= TWOPI;
-    static_cast<CAutomobile *>(pVehicle)->SetHeliOrientation(Orientation);
+    // PC took any vehicle as a CAutomobile and wrote its
+    // HeliRequestedOrientation past the end of a bike, boat or train (the pool
+    // slot's spare bytes). Only a vehicle built on CAutomobile keeps one: the
+    // rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->SetHeliOrientation(Orientation);
     return 0;
   case COMMAND_CLEAR_HELI_ORIENTATION:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CAutomobile *>(pVehicle)->ClearHeliOrientation();
+    // as SET_HELI_ORIENTATION (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->ClearHeliOrientation();
     return 0;
   case COMMAND_PLANE_GOTO_COORDS:
     CollectParameters(6);
@@ -362,7 +371,14 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[3];
     fMinHeightAboveTerrain = *(float *)&ScriptParams[4];
     fLowestFlightHeight = *(float *)&ScriptParams[5];
-    static_cast<CAutomobile *>(pVehicle)->TellPlaneToGoToCoors(
+    // PC took any vehicle as a CAutomobile: on a bike, boat or train,
+    // TellPlaneToGoToCoors wrote CAutomobile's ZRot and CPlane's heights past
+    // its end (the pool slot's spare bytes). Only a vehicle built on
+    // CAutomobile flies by the AutoPilot's plane missions: the rest do nothing
+    // now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->TellPlaneToGoToCoors(
         NewX, NewY, NewZ, fMinHeightAboveTerrain, fLowestFlightHeight);
     return 0;
   case COMMAND_GET_NTH_CLOSEST_CAR_NODE: {
@@ -472,7 +488,14 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_POP_CAR_BOOT:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CAutomobile *>(pVehicle)->PopBoot();
+    // PC took any vehicle as a CAutomobile, so on a bike, boat or train
+    // PopBoot read its own members as CDamageManager's boot status and
+    // m_aCarNodes' boot frame, and wrote a matrix through that pointer: a crash
+    // or a write anywhere. Only a car, or a vehicle built on one, has a boot:
+    // the rest do nothing now (#6188)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->PopBoot();
     return 0;
   case COMMAND_SHUT_PLAYER_UP:
     CollectParameters(2);
@@ -741,7 +764,24 @@ Int8 CRunningScript::ProcessCommands1200To1299(Int32 CurrCommand) {
   case COMMAND_CLOSE_ALL_CAR_DOORS:
     CollectParameters(1);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
-    static_cast<CAutomobile *>(pVehicle)->CloseAllDoors();
+    // PC took any vehicle as a CAutomobile. CloseAllDoors reads none of its
+    // members, only the vehicle's own IsDoorMissing and OpenDoor: a bike's
+    // doors are all missing and a boat's OpenDoor does nothing, but a train's
+    // front doors closed through CTrain::OpenDoor. They still do; a bike or a
+    // boat does nothing, as it did, without the cast (#6188)
+    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_TRAIN) {
+      // CloseAllDoors' calls a train reached: CTrain::OpenDoor has the front
+      // doors only, and the rear ones' calls returned at once
+      pVehicle->OpenDoor(nullptr, CAR_DOOR_LF, FRONT_LEFT_DOOR, 0.0f, true);
+      if (AsVehicleModelInfo(
+              CModelInfo::GetModelInfo(pVehicle->GetModelIndex()))
+              ->GetNumberOfDoors() > 1)
+        pVehicle->OpenDoor(nullptr, CAR_DOOR_RF, FRONT_RIGHT_DOOR, 0.0f, true);
+      return 0;
+    }
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_CAR)
+      return 0;
+    AsAutomobile(pVehicle)->CloseAllDoors();
     return 0;
   case COMMAND_GET_DISTANCE_BETWEEN_COORDS_2D: {
     CVector2D vecFirst2D, vecSecond2D, vecDiff2D;
