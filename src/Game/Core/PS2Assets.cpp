@@ -417,7 +417,7 @@ bool CPS2Assets::CheckEntry(const char *pFolder, const char *const *ppFiles,
   for (uint32_t i = 0; i < count; i++)
     byName[Files::Upper(BaseName(ppFiles[i]))].push_back(folder + ppFiles[i]);
 
-  // Not PC's (sa_modern#PRNUM): a pack of fixes to PC's map (sa_data_files'
+  // Not PC's (sa_modern#6226): a pack of fixes to PC's map (sa_data_files'
   // "sa_modern map fixes", `requires = pc-map` in its pack.ini) is refused
   // while the PS2 disc's map is in use: copied over the game's files, or a
   // pack taken for it this start. gtasamf checks the entries highest first,

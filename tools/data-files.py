@@ -19,7 +19,7 @@ and spanish, after the first fixes; tag pc-1.0-text-eu: french, german and itali
 tree has only the tables with fixes or new texts, whole. Each language's .gxt is built whole from those and from the
 other tables at its base. Run `git submodule update --init datafiles/sources` first.
 
-The fixed data files are gtasamf resource packs (sa_modern#PRNUM), ready to drag and drop: resourcepacks/<pack>/ with its
+The fixed data files are gtasamf resource packs (sa_modern#6226), ready to drag and drop: resourcepacks/<pack>/ with its
 pack.ini and each file at its path in the game's folder (resourcepacks/sa_modern fixes/data/timecyc.dat), an archive's
 entry under a folder named like its archive (resourcepacks/sa_modern map fixes/models/gta3.img/countn2_stream1.ipl).
 A pack's file's base is the base's file at its game path. An archive's entry's base is the player's own archive: its
