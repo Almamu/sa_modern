@@ -11,9 +11,9 @@
 // doesn't spawn, not even as the look-alike, its name is written again by
 // every later save, and it's dropped only once its slot is used for something
 // else (Reuse). After a load that hid anything, the list of what it hid is
-// handed to gtasamf's Mods window, an item at a time (ReportMissing, the shape
-// of gtasamf's gtasamf_embed_missing_begin and _report; the log until the
-// submodule has them), and one short help message points there (ShowNotice).
+// handed to gtasamf's Mods window, an item at a time (ReportMissing:
+// gtasamf_embed_missing_begin and _report, gtasamf 0.7, which logs each), and
+// one short help message points there (ShowNotice).
 #pragma once
 
 #include "../Core/dma.h"
@@ -76,9 +76,8 @@ private:
   static std::map<std::pair<uint8, int32>, Colours> ms_replacedColours;
   static int32 ms_nNumMissing; // what this load hid or replaced
   // an item a load hid (kind "vehicle", "object", "pickup" or "colour") or a
-  // colour it replaced: to the Mods window, as gtasamf's
-  // gtasamf_embed_missing_report(kind, name, where) takes it (the log until
-  // the submodule has it)
+  // colour it replaced: to the Mods window
+  // (gtasamf_embed_missing_report(kind, name, where))
   static void ReportMissing(const char *pKind, const char *pName, uint8 block);
   // the save block's place, as the Mods window names it ("garage"...)
   static const char *GetWhere(uint8 block);

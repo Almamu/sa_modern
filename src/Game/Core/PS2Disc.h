@@ -40,8 +40,17 @@ public:
   // file and the PS2's (PS2Assets.cpp's check)
   static void Choose(const char *pPath, const char *pFile);
 
+  // the game's ps2 folder's fixed copy of a disc's file (its path as gta.dat
+  // names it, "DATA\MAPS\interior\gen_intb.ipl"), in pBuffer; nullptr when
+  // the folder hasn't one
+  static const char *FixedPath(const char *pPath, char *pBuffer, size_t size);
+
   // a path in the game's folder (as the game names it) made absolute
   static const char *GamePath(const char *pPath, char *pBuffer, size_t size);
+
+  // whether the file at pFile is the PS2's gta3.img (PAL v1.03), as IsReady
+  // tells the game's own; a resource pack's too (PS2Assets.h)
+  static bool IsGta3Img(const char *pFile);
 
   // whether the file at pFile is an image (VER2) of this size and entry count
   // whose header and directory have this SHA-1

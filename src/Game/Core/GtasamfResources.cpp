@@ -7,8 +7,8 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../Renderer/Streaming.h"
 #include "../RwStuff/TxdStore.h"
-#include "FileLoader.h"
 #include "General.h"
+#include "PS2Assets.h"
 
 #include <string.h>
 
@@ -120,9 +120,16 @@ struct CGtasamfResources::Entries {
     return -1;
   }
 
-  // a pack's IDE file, read as one of gta.dat's (LoadLevel's IDE lines)
-  static void GTASAMF_CDECL GtasamfLoadIde(const char *path) {
-    CFileLoader::LoadObjectTypes(path);
+  // gtasamf 0.7: a pack's files checked before it's used, at gtasamf's start
+  // (its load_ide, the packs' IDE files, is no longer called from 0.6: an
+  // entry's IDE lines are in gtasamf's generated gta.dat, which LoadLevel
+  // reads)
+  static gtasamf_i32 GTASAMF_CDECL GtasamfCheckEntry(const char *folder,
+                                                     const char *const *files,
+                                                     gtasamf_u32 count,
+                                                     char *reason,
+                                                     gtasamf_u32 cap) {
+    return CPS2Assets::CheckEntry(folder, files, count, reason, cap) ? 1 : 0;
   }
 };
 
@@ -132,7 +139,7 @@ const gtasamf_embed_resources *CGtasamfResources::GetTable() {
     memset(&table, 0, sizeof table);
     table.struct_size = sizeof table;
     // sounds and tracks aren't called yet (their kinds are reported
-    // unavailable): archives, loose files and IDE files
+    // unavailable): archives, loose files and data files (gtasamf 0.6)
     table.calls = GTASAMF_EMBED_RES_LOOSE;
     table.game_dir = nullptr; // the current folder, the game's
     table.archive_count = Entries::GtasamfArchiveCount;
@@ -145,7 +152,7 @@ const gtasamf_embed_resources *CGtasamfResources::GetTable() {
     table.buffer_sectors = Entries::GtasamfBufferSectors;
     table.buffer_grow = Entries::GtasamfBufferGrow;
     table.slot_for_name = Entries::GtasamfSlotForName;
-    table.load_ide = Entries::GtasamfLoadIde;
+    table.check_entry = Entries::GtasamfCheckEntry; // the PS2 disc's map
   }
   return &table;
 }

@@ -1,4 +1,5 @@
 #include "FileMgr.h"
+#include "PS2Assets.h"
 #include "PS2Disc.h"
 #include <rwcore.h>
 #include <stdio.h>
@@ -94,7 +95,13 @@ bool CFileMgr::SetDirMyDocuments() {
 
 int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
                          int32 bufferSize, const char *pReadString) {
-  FILE *fp = fopen(pFilename, pReadString);
+  // not PC's: a data file a resource pack has (the train tracks' tracks.dat
+  // and the others) is read from the pack, or from gtasamf's merge, as
+  // OpenFile's are (gtasamf 0.6, spec 009)
+  char packPath[1024];
+  FILE *fp = GetPackPath(pFilename, pReadString, packPath, sizeof(packPath))
+                 ? fopen(packPath, pReadString)
+                 : fopen(pFilename, pReadString);
   if (fp == nullptr)
     return -1;
 
@@ -112,19 +119,52 @@ int32 CFileMgr::LoadFile(const char *pFilename, uint8 *pBuffer,
   return total;
 }
 
+// gta.dat's lines end with the spaces LoadLine makes of their CR LF
+// ("DATA\MAPS\LA\LAn.IDE "), which Windows' fopen and the ports' drop; the
+// name gtasamf matches is the file's without them. Its answer may be a path
+// outside the game's folder (a pack in the user's folder, gtasamf's cache), in
+// UTF-8: Windows' fopen takes it as the manifest's code page is UTF-8, the
+// ports' as it's absolute
+bool CFileMgr::GetPackPath(const char *pFilename, const char *pReadString,
+                           char *pOut, int32 size) {
+  if (pFilename == nullptr)
+    return false;
+  size_t length = strlen(pFilename);
+  if (length == 0 || pFilename[length - 1] != ' ')
+    return gtasamf_embed_open_path(pFilename, pReadString, pOut, size) != 0;
+  char name[1024];
+  while (length > 0 && pFilename[length - 1] == ' ')
+    length--;
+  if (length >= sizeof(name))
+    return false;
+  memcpy(name, pFilename, length);
+  name[length] = '\0';
+  return gtasamf_embed_open_path(name, pReadString, pOut, size) != 0;
+}
+
 s_native CFileMgr::OpenFile(const char *pFilename, const char *pReadString) {
-  // not PC's: a loose file a resource pack has by name opens the pack's
-  // (gtasamf, spec 008; its retail hook: the game's fopen, which this calls,
-  // before)
+  char path[1024];
+  // #5949: the PS2 asset set as a resource pack: a map file of the disc's that
+  // the game's ps2 folder has fixed (PS2Assets.h)
+  const char *pFixed = CPS2Assets::GetFixedCopy(pFilename, path, sizeof(path));
+  if (pFixed != nullptr)
+    return FILE_HANDLE(fopen(pFixed, pReadString));
+
+  // not PC's: a loose file a resource pack has by name opens the pack's, and
+  // a data file the pack's or gtasamf's merge (gtasamf, specs 008 and 009; its
+  // retail hook: the game's fopen, which this calls, before)
   char packPath[1024];
-  if (gtasamf_embed_open_path(pFilename, pReadString, packPath,
-                              sizeof(packPath)))
+  if (GetPackPath(pFilename, pReadString, packPath, sizeof(packPath)))
     return FILE_HANDLE(fopen(packPath, pReadString));
 
   // #5949: a file of the player's PS2 disc ("PS2:" names, PS2Disc.h)
-  char path[1024];
   return FILE_HANDLE(
       fopen(CPS2Disc::Path(pFilename, path, sizeof(path)), pReadString));
+}
+
+s_native CFileMgr::OpenFileAsIs(const char *pFilename,
+                                const char *pReadString) {
+  return FILE_HANDLE(fopen(pFilename, pReadString));
 }
 
 s_native CFileMgr::OpenFileForWriting(const char *pFilename) {
