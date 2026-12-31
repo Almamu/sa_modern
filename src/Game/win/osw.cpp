@@ -43,6 +43,7 @@
 #include "../skeleton/platform.h"
 #include "../skeleton/skeleton.h"
 #include "GameState.h"
+#include "PadDevices.h"
 #include "osw.h"
 #include "win.h"
 // libGTASA's line table for osw.cpp names Ped.h
@@ -1722,8 +1723,9 @@ static char rendererNote[256];
 // window does (osw_linux.cpp's PortSelectDevice), unless DeviceWindowReason has
 // a reason to show it
 // what DeviceWindowReason looks at: the last start's renderer stopped the game
-// while starting (CheckRendererCrash), a new crash report (CrashReportNotice),
-// and the saved renderer isn't one this build can open (ReadRendererChoice)
+// while starting (CheckRendererCrash), a new crash report
+// (CCrashReport::Notice), and the saved renderer isn't one this build can open
+// (ReadRendererChoice)
 static RwBool rendererCrashed;
 static RwBool crashReported;
 static RwBool savedRendererMissing;
@@ -2718,7 +2720,7 @@ static RwInt32 OfferedSavedMode() {
 // SkipDeviceWindow), or NULL: as the Linux port's (osw_linux.cpp's
 // DeviceWindowReason), the last start crashed (its renderer never finished
 // starting, which CheckRendererCrash said in its message box and opened
-// Direct3D 9 for, or a crash report CrashReportNotice said), what was saved
+// Direct3D 9 for, or a crash report CCrashReport::Notice said), what was saved
 // can't be taken (the adapter is gone, the resolution isn't one of its modes,
 // the renderer isn't in this build or didn't start), or the player asked for
 // it: Shift or a pad's Back held at the start (GetAsyncKeyState sees Shift
@@ -3220,7 +3222,7 @@ void MessageLoop() {
   // SDL's pads (#4427, pad1): their new state, and a hot-plug's new pads, as
   // the ports' MessageLoop has them
   if (PortPadsPump())
-    ReenumeratePads();
+    CPadDevices::ReenumeratePads();
 }
 
 RwBool isAlreadyRunning() {
@@ -3356,12 +3358,12 @@ int CapturePad(unsigned int padID) {
   }
 
   if (ControlsManager.m_bJoyJustInitialised == true) {
-    CopyJoyState(&ControlsManager.m_OldJoyState, &state);
-    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_OldJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_NewJoyState, &state);
     ControlsManager.m_bJoyJustInitialised = false;
   } else {
     ControlsManager.m_OldJoyState = ControlsManager.m_NewJoyState;
-    CopyJoyState(&ControlsManager.m_NewJoyState, &state);
+    CPadDevices::CopyJoyState(&ControlsManager.m_NewJoyState, &state);
   }
 
   RsPadEventHandler(rsPADBUTTONUP, &padID);
@@ -3873,7 +3875,7 @@ RwBool psInitialize() {
   C_PcSave::SetSaveDirectory(InitUserDirectories());
   // not PC's: a crash writes crash-<date>-<time>.txt and .dmp in the user
   // folder (#5619)
-  CrashReportInstall(InitUserDirectories(), DescribeGameForCrash);
+  CCrashReport::Install(InitUserDirectories(), DescribeGameForCrash);
   crashTest = getenv("GTASA_PORT_CRASH_TEST");
   InitialiseLanguage();
 
@@ -4856,8 +4858,8 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
                                       NULL,
                                       GtasamfLog,
                                       NULL,
-                                      GtasamfRwTable(),
-                                      GtasamfGameTable()};
+                                      CGtasamfUi::GetRwTable(),
+                                      CGtasamfGame::GetTable()};
     gtasamf_embed_start(&gtasamfHost);
   }
 
@@ -4867,7 +4869,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
 
   // not PC's: the last start's crash report, said once (#5619), before any
   // window; the device selection's dialog follows it (DeviceWindowReason)
-  crashReported = CrashReportNotice(InitUserDirectories());
+  crashReported = CCrashReport::Notice(InitUserDirectories());
 
   if (!InitApplication(instance)) {
     return EndBeforeLoop(FALSE);
@@ -5009,7 +5011,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
         // SDL's pads (#4427, pad1): their new state for this frame's
         // CapturePad, and a hot-plug's new pads
         if (PortPadsPump())
-          ReenumeratePads();
+          CPadDevices::ReenumeratePads();
 
         switch (gGameState) {
         case GS_START_UP:
@@ -5136,7 +5138,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
           // $GTASA_PORT_CRASH_TEST (#5619): a crash once the game plays, to
           // check the crash report
           if (crashTest) {
-            CrashReportTest(crashTest);
+            CCrashReport::Test(crashTest);
             crashTest = NULL;
           }
 
