@@ -1113,7 +1113,7 @@ RpAtomic *CRenderer::ClumpHasTranslucentMaterialCB(RpAtomic *pAtomic,
 // tag, a road sign with its text or a jellyfish, which set their own alpha
 // test, nor while a mirror is drawn (DrawsAlphaEdgesLast's reason)
 bool CRenderer::DrawsPS2AlphaTest(CEntity *pEntity, RwUInt32 alphaRef) {
-  if (!GetPS2Visuals() || alphaRef >= PS2_ALPHA_DEPTH_REF ||
+  if (!CMenuManager::GetPS2Visuals() || alphaRef >= PS2_ALPHA_DEPTH_REF ||
       CMirrors::TypeOfMirror != CMirrors::MIRTYPE_NONE)
     return false;
   if (!(pEntity->GetIsTypeBuilding() || pEntity->GetIsTypeDummy() ||
@@ -1517,7 +1517,7 @@ void CRenderer::RenderEverythingBarRoads() {
   // (one-off references, no names known)
   // PS2 Visuals (#5791): the PS2 keeps the alpha test as it was outdoors too,
   // softer edges on cut-out foliage and fences
-  if (CGame::currArea == AREA_MAIN_MAP && !GetPS2Visuals())
+  if (CGame::currArea == AREA_MAIN_MAP && !CMenuManager::GetPS2Visuals())
     RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 140);
 
   // perf1 (#6005): the copies of a model drawn as instances (above)

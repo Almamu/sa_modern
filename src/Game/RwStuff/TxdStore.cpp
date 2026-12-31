@@ -169,15 +169,15 @@ static const char *const aRotorBlurTxds[] = {"maverick", "skimmer"};
 #define ROTOR_BLUR_TEXTURE "cargobobrotorblack128"
 #define ROTOR_BLUR_DONOR_TXD "polmav"
 
-static bool RasterHasAlpha(RwRaster *pRaster) {
+bool CTxdStore::RasterHasAlpha(RwRaster *pRaster) {
   const RwInt32 format =
       RwRasterGetFormat(pRaster) & rwRASTERFORMATPIXELFORMATMASK;
   return format == rwRASTERFORMAT1555 || format == rwRASTERFORMAT4444 ||
          format == rwRASTERFORMAT8888;
 }
 
-static void GiveRotorBlurAlpha(int32 index, RwTexDictionary *pTxd) {
-  if (!GetPS2Visuals() || pTxd == nullptr)
+void CTxdStore::GiveRotorBlurAlpha(int32 index, RwTexDictionary *pTxd) {
+  if (!CMenuManager::GetPS2Visuals() || pTxd == nullptr)
     return;
   bool bRotorTxd = false;
   for (const char *pName : aRotorBlurTxds)

@@ -4,8 +4,6 @@
 #include "../Renderer/Draw.h"
 #include "../skeleton/skeleton.h"
 
-int8 GetWindowMode(); // Frontend_PC.cpp's Display Mode row (#5808)
-
 void CameraSize(RwCamera *camera, RwRect *rect, RwReal viewWindow,
                 RwReal aspectRatio) {
   if (camera) {
@@ -26,7 +24,7 @@ void CameraSize(RwCamera *camera, RwRect *rect, RwReal viewWindow,
       // and the post effects' front buffer stopped matching the back buffer,
       // and the colour filter blended a shifted copy of the frame
       if ((videoMode.flags & rwVIDEOMODEEXCLUSIVE) &&
-          GetWindowMode() != WINDOW_MODE_WINDOWED) {
+          CMenuManager::GetWindowMode() != WINDOW_MODE_WINDOWED) {
         r.w = videoMode.width;
         r.h = videoMode.height;
       } else {

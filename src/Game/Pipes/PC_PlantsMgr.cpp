@@ -207,7 +207,8 @@ void CPlantMgr::SetupRanges() {
   CPlantMgr::ms_fColEntityRange = CMaths::Max(
       PLANTMGR_COLENTITY_RANGE,
       CPlantMgr::ms_fLocTriRange + PLANTMGR_COLENTITY_MARGIN); // #5824
-  if (GetPS2Visuals()) // #5791: the PS2's 5 m and 78 m (DrawTriPlants)
+  if (CMenuManager::GetPS2Visuals()) // #5791: the PS2's 5 m and 78 m
+                                     // (DrawTriPlants)
     CGrassRenderer::SetCloseFarAlphaDist(GRASS_PS2_CLOSE_ALPHA_DIST,
                                          GRASS_PS2_FAR_ALPHA_DIST * scale);
   else
@@ -278,7 +279,7 @@ void CPlantMgr::UpdateAmbientColor() {
   // PS2 Visuals (#5791): the PS2's, the time cycle's ambient times 1.0 with no
   // floor (its UpdateAmbientColor), which Render adds to the plants' colour.
   // PC's below (2.5 times, + 64) is never used
-  if (GetPS2Visuals()) {
+  if (CMenuManager::GetPS2Visuals()) {
     m_AmbientColor.red = (uint8)CMaths::Min(vecAmbientColor.x * 255.0f, 255.0f);
     m_AmbientColor.green =
         (uint8)CMaths::Min(vecAmbientColor.y * 255.0f, 255.0f);
@@ -313,7 +314,7 @@ float CPlantMgr::CalculateWindBending() {
 
   // PS2 Visuals (#5791): the PS2's, a sine wave whose size grows with the
   // wind, with none of PC's steps and gusts (its CalculateWindBending)
-  if (GetPS2Visuals())
+  if (CMenuManager::GetPS2Visuals())
     return (0.005f + 0.01f * CWeather::Wind) *
            CMaths::Sin((CTimer::GetTimeInMilliseconds() & 4095) *
                        (6.28f / 4096.0f));
@@ -393,7 +394,7 @@ void CPlantMgr::Render() {
   if (GetVegetationQuality() == VEGETATION_QUALITY_OFF)
     return;
 
-  const bool8 bPS2Visuals = GetPS2Visuals(); // #5791
+  const bool bPS2Visuals = CMenuManager::GetPS2Visuals(); // #5791
   SelectPlantModels(bPS2Visuals);
   RwUInt32 cullMode = rwCULLMODECULLBACK; // the driver writes a RwUInt32
   if (bPS2Visuals) {

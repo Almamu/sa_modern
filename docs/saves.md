@@ -245,10 +245,10 @@ before it, padding and record included. `GenericLoad` reads the 28 blocks and no
 here.
 
 - **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
-  620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them. Builds since #5949 with the PS2
-  asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still gives them their
-  entries. A second record would have needed a second trailer at the padding's end, where those builds look for
-  `PS2X`.
+  620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them, then the blips', the car
+  generators' and the entry exits' from 10 (below). Builds since #5949 with the PS2 asset set decode the whole
+  record but ask only for their own kinds, so a PS2 save made now still gives them their entries. A second record
+  would have needed a second trailer at the padding's end, where those builds look for `PS2X`.
 - **Read and written in any build.** With nothing to keep (a stock game, nothing past PC's sizes) nothing is written,
   so the save is main's to the byte.
 - **Room.** The record takes what the padding has after the last block: 20,209 bytes in the reference saves (new
@@ -263,13 +263,52 @@ here.
   or leaves an old one whose stamp no longer fits, which is ignored. What was past PC's sizes is gone then, as it
   never existed in those builds.
 
+**The rules** (the user's decisions for #6065, 2026-12-30):
+- **Extended data goes in this record**, in new kinds, and PC's slots stay in PC's form. The file keeps 0x31800 bytes
+  and PC's checksum.
+- **PC's slots go first to what the scripts and the data rely on**, the saved range: an array is filled from its
+  start, as PC filled it, and the scripts' items never go past PC's size, since the scripts' globals hold their
+  handles and PC reads those within its arrays.
+- **A handle past PC's range is written as cleared in PC's blocks** (none, 0 or -1, as the block clears it), so PC
+  1.0 never reads past its arrays; the real one is in the record.
+- **Mod content is stored by name, never by id.**
+- **A save naming a removed mod's model: "hide it, keep it".** The item doesn't spawn, its record entry is carried
+  forward, and it's dropped only when its slot is reused. One notice after the load lists what was skipped.
+- **PC's own blocks hold a stock look-alike** of the same type for a mod-only car.
+
 **Pickups.** 2048 slots; PC's 620 (`NUMPICKUPS_SAVED`) are taken first, as PC took them, so a stock game uses PC's
 slots. A pickup goes past them only when PC's are all taken, and never one the scripts make (`CPools::IsMakingSaved`):
 the scripts' globals hold their ids, which PC reads within its 620. A script's pickup frees a money or timed pickup
 as PC did. `CPickups::Update` processes PC's slots in PC's batches, each on the frame PC gave it, and the slots past
 them in batches of their own. The PICKUPS block holds PC's 620 as before. An id in `aPickUpsCollected` past them is 0
-there (PC would read past its pickups) and kept in the record. Blips name pickups by id too; they come with the blips'
-part of #6065.
+there (PC would read past its pickups) and kept in the record.
+
+**Blips.** 1024 traces; PC's 175 (`NUM_RADAR_TRACES_SAVED`) are taken first (`CRadar::FindFreeTrace`), and never
+those past them for the scripts' blips. The RADAR block holds PC's 175. A trace past them goes in the record
+(`BLIP_TRACE`, its `sRadarTraceSerialize` with the entry exit as its full pool index + 1), as does one of PC's that
+names a pickup past 620 or an entry exit past 400: PC's form has that one cleared, as `ClearActualBlip` leaves it.
+Only the traces still tracking after the save drops tracking (PC keeps it for coordinate and contact blips only) are
+kept, since PC's load leaves the others showing nothing. Two blip handles are saved outside the RADAR block, the
+frontend map's waypoint (SIMPLE_VARIABLES) and the gang war's attack blip (GANGWARS); one past PC's 175 is 0 there,
+and kept in the record (`BLIP_HANDLE`). `GetActualBlipArrayIndex` takes a handle past the traces as none: PC read the
+trace at whatever index the handle's 16 bits gave.
+
+**Car generators.** 2048; PC's 500 (`NUM_CAR_GENERATORS_SAVED`) are taken first, never those past them for the
+scripts' generators (their indexes are in the scripts' globals). The CARGENERATORS block holds the saved (level 0)
+generators of PC's 500; one past them goes in the record (`CARGEN_EXTRA`, its `CCarGenerator`). A generator's last
+car (`LatestCarID`, a vehicle handle that PC's `Process` gives to `GetAt` with no test) past PC's 110 vehicles is -1 in
+PC's form; no build makes a vehicle again at its slot as a game loads.
+
+**Entry exits.** 1024; PC's 400 (`NUM_ENTRY_EXITS_SAVED`) are the pool's first slots, which it fills in PC's order, so
+the game's own `.ipl` entries keep PC's indexes. A stock game fills PC's 400 with them and the burglary houses' doors
+as they stream in, and PC refused the doors past 400 (#4427); they're made now, past PC's slots. The ENTRYEXIT block
+lists PC's 400, with a link past them as none (-1); an entry past them, or one of PC's linked past them, goes in the
+record (`ENTRYEXIT_EXTRA`: the flags and the real link). A burglary house's door past PC's 400, and a link to one,
+isn't kept: the doors are made as their houses stream in and go as they stream out, so none is at its slot as a game
+loads, and a stock game's save stays PC's to the byte. Its load applies the flags to an entry the data has made, as
+PC's form's are, and passes over one it hasn't (a door that hasn't streamed in yet). The stack of the doors the player
+went through stops in PC's form before an entry past PC's 400, and the whole stack is then in the record
+(`ENTRYEXIT_STACK`).
 
 ## The PS2 asset set (#5949)
 

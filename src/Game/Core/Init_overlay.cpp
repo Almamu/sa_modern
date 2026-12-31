@@ -1677,7 +1677,7 @@ void CTimeCycle::LoadColourTables() {
   char *pLine;
 
   // PS2 Visuals (#5791): timecycp.dat, the PS2's, when it's there
-  bool8 bPS2Alphas = GetPS2Visuals();
+  bool bPS2Alphas = CMenuManager::GetPS2Visuals();
   float alphaScale = 2.0f; // PC's: timecyc.dat's alphas doubled
   CFileMgr::SetDir("DATA");
   fid = bPS2Alphas ? CFileMgr::OpenFile("TIMECYCP.DAT", "rb") : 0;

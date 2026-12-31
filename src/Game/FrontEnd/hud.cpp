@@ -1610,11 +1610,12 @@ void CHud::DrawScriptText(Bool8 bBeforeFade) {
 // sites. Subtitle Background (Display > Interface > Subtitles): a box of the
 // chosen colour and opacity behind the centred text at x, y, as wide as its one
 // line or the wrap's width, as high as its lines. Off (PC's) draws none
-static void DrawSubtitleBackground(float x, float y, char *pText) {
+void CHud::DrawSubtitleBackground(float x, float y, char *pText) {
   static const CRGBA BackgroundColours[NUM_SUBTITLE_BACKGROUNDS] = {
       CRGBA(0, 0, 0, 0), CRGBA(0, 0, 0, 255), CRGBA(70, 70, 70, 255),
       CRGBA(20, 30, 80, 255)};
-  const int32 background = GetSubtitleSetting(SUBTITLE_SETTING_BACKGROUND);
+  const int32 background =
+      CMenuManager::GetSubtitleSetting(SUBTITLE_SETTING_BACKGROUND);
   if (background == SUBTITLE_BACKGROUND_OFF)
     return;
   CRect box;
@@ -1627,7 +1628,8 @@ static void DrawSubtitleBackground(float x, float y, char *pText) {
   }
   CRGBA colour = BackgroundColours[background];
   colour.alpha =
-      (uint8)(255 * GetSubtitleSetting(SUBTITLE_SETTING_OPACITY) / 100);
+      (uint8)(255 * CMenuManager::GetSubtitleSetting(SUBTITLE_SETTING_OPACITY) /
+              100);
   CSprite2d::DrawRect(box, colour);
 }
 
@@ -1635,7 +1637,7 @@ static void DrawSubtitleBackground(float x, float y, char *pText) {
 // its place (a big size wraps to more) is moved up until its last line is 8
 // above the screen's bottom, so the anchor (the bottom's middle) keeps it on
 // the screen. PC's subtitles, which fit, keep their place
-static float SubtitleTopFitted(float x, float y, char *pText) {
+float CHud::SubtitleTopFitted(float x, float y, char *pText) {
   CRect box;
   CFont::GetTextRect(&box, x, y, pText);
   const float bottom = box.bottom - SCALE_HUD_Y(FONT_TEXT_RECT_MARGIN);
@@ -1664,14 +1666,14 @@ void CHud::DrawSubtitles() {
         CRGBA(90, 225, 235, 255),  CRGBA(110, 225, 100, 255),
         CRGBA(245, 160, 50, 255),  CRGBA(245, 140, 200, 255),
     };
-    CFont::SetColor(
-        SubtitleColours[GetSubtitleSetting(SUBTITLE_SETTING_COLOUR)]);
+    CFont::SetColor(SubtitleColours[CMenuManager::GetSubtitleSetting(
+        SUBTITLE_SETTING_COLOUR)]);
     CFont::SetDropShadowPosition(2);
     CFont::SetDropColor(CRGBA(0, 0, 0, 255));
     // Subtitle Size: CHud::Draw's anchor draws them at it; the text wraps to
     // the room it has at that size
     const float subtitleScale =
-        GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f;
+        CMenuManager::GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f;
 
     static bool8 AreWeInCutScene = false;
 
@@ -1731,7 +1733,7 @@ void CHud::DrawSubtitles() {
         // HUD Scale from the bottom left): the box keeps its gaps to the radar
         // and the right edge at HUD Scale's size, and the text, at its own
         // size, is centred in it and wraps to it. At 100% both it's PC's box
-        const float hudScale = GetHudScalePercent() / 100.0f;
+        const float hudScale = CMenuManager::GetHudScalePercent() / 100.0f;
         const float gaps = RsGlobal.screenWidth - boxWidth;
         const float x = RsGlobal.screenWidth / 2 +
                         (boxWidth * 0.5f + boxLeft - RsGlobal.screenWidth / 2) *
@@ -1956,9 +1958,9 @@ void CHud::Draw() {
   }
 
   // the subtitles at their own size (Subtitle Size), from the bottom's middle
-  CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE,
-                          CSprite2d::HUD_ANCHOR_BOTTOM,
-                          GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f);
+  CSprite2d::SetHudAnchor(
+      CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_BOTTOM,
+      CMenuManager::GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f);
   if (CTheScripts::bDrawSubtitlesBeforeFade)
     DrawSubtitles();
 
@@ -2204,9 +2206,9 @@ void CHud::DrawAfterFade() {
   if (!m_BigMessage[BIG_MESSAGE_COMPLETE][0])
     DrawScriptText(false);
 
-  CSprite2d::SetHudAnchor(CSprite2d::HUD_ANCHOR_CENTRE,
-                          CSprite2d::HUD_ANCHOR_BOTTOM,
-                          GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f);
+  CSprite2d::SetHudAnchor(
+      CSprite2d::HUD_ANCHOR_CENTRE, CSprite2d::HUD_ANCHOR_BOTTOM,
+      CMenuManager::GetSubtitleSetting(SUBTITLE_SETTING_SIZE) / 100.0f);
   if (!CTheScripts::bDrawSubtitlesBeforeFade)
     DrawSubtitles();
 

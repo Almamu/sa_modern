@@ -13,8 +13,13 @@ class CQuadTreeNode;
 class CVector2D;
 
 // the entry-exit pool's size. Real name unknown: Android has a literal (455
-// there)
-#define NUM_ENTRY_EXITS 400 // real name unknown
+// there). #6065: PC's 400 are NUM_ENTRY_EXITS_SAVED, the entries PC's save form
+// holds; the pool fills them first, in PC's order, so the game's own .ipl
+// entries keep PC's indexes, and what's past them (a map's own, the burglary
+// houses' doors PC refused once its 400 were taken, #4427) is saved in the
+// record at the save's end (docs/saves.md)
+#define NUM_ENTRY_EXITS 1024      // real name unknown
+#define NUM_ENTRY_EXITS_SAVED 400 // real name unknown: PC's NUM_ENTRY_EXITS
 
 // CEntryExitManager's quad tree over the world (WORLD_HALF_SIZE's square), its
 // stack of the entry exits the player went through, the objects it moves into

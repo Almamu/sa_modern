@@ -6,7 +6,8 @@ command still reads all its parameters, and every valid value behaves as on PC.
 - **`GET_CHAR_IN_CAR_PASSENGER_SEAT` on an empty seat** gives -1 (no ped). PC passed the seat's `nullptr` to
   `CPool::GetIndex`, which read the ped pool's flags at a slot worked out from the pool's own address: a crash here on
   every empty seat tried, a garbage handle where the address happened to be readable. PC's scripts test
-  `IS_CAR_PASSENGER_SEAT_FREE` first. A seat outside the vehicle is #6184's (`CVehicle::IsPassengerSeatValid`).
+  `IS_CAR_PASSENGER_SEAT_FREE` first. A seat outside the vehicle is #6184's (`CVehicle::IsPassengerSeatValid`):
+  both tests are one `if` since main was merged in.
 - **`CTheScripts::IsUsedObjectModelValid`** is bounded by `NumberOfUsedObjects`, the names main.scm's header gives
   (already capped at the array's 4096 by #6174), not by the array. Since #6174 the array is bigger than main.scm's
   names, and an id past them read an entry no name was read into: `Index` 0, CJ's model. Every model command that
@@ -19,7 +20,7 @@ command still reads all its parameters, and every valid value behaves as on PC.
   wrote `CAutomobile::Damage` on a bike: the wheel's byte landed in `m_aBikeNodes[1]` or `[2]` (frame pointers) and a
   panel's in `m_aBikeNodes[5]`, and the burst tyre stayed burst. `POP_CAR_PANEL` wasn't in the issue but is the same
   cast, next to them. `FIX_CAR_TYRE` also takes #6184's wheel test (`CDamageManager::IsWheelIndexValid`, main's), with
-  #6184's exact lines, so the bike's wheel can't index past its two; #6184 merges with it cleanly.
+  #6184's exact lines, so the bike's wheel can't index past its two. #6184 merged meanwhile, and main was merged in.
 - **`-DGTASA_PORT_USERTRACKS=null`** builds again: `port/linux/stubs/usertracks_null.cpp` set `m_ThreadID`, which
   #6143 took out with PC's Win32 thread.
 - Nothing touched is saved. Android has the same code; no other source was used.
