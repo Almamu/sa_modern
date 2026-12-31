@@ -728,6 +728,12 @@ public:
   void SetupUpgradesAfterLoad();
 
   int32 GetBaseVehicleType() const { return m_baseVehicleType; }
+  // CAutomobile::GetCarPitch's and GetCarRoll's sums, which read only the
+  // matrix every vehicle has, for any vehicle: the pitch in radians, the roll
+  // in degrees, as theirs (#6188). real names unknown: named for what they
+  // return
+  float GetMatrixPitch();
+  float GetMatrixRoll();
   void RenderDriverAndPassengers();
   void ReduceVehicleDamage(float &fDamage);
   bool GetSpecialColModel();

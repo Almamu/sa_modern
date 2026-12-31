@@ -2558,12 +2558,11 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
 
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
 
-    // PC took any vehicle as a CAutomobile; GetCarRoll reads only the
-    // vehicle's matrix, but it is CAutomobile's. A vehicle not built on one
-    // gives 0 now, level, as GET_CAR_PITCH does (#6188)
-    temp_float = 0.0f;
-    if (pVehicle->GetBaseVehicleType() == VEHICLE_TYPE_CAR)
-      temp_float = AsAutomobile(pVehicle)->GetCarRoll();
+    // PC took any vehicle as a CAutomobile for GetCarRoll, which reads only
+    // the vehicle's matrix, so a bike's, boat's or train's roll was right. It
+    // comes from CVehicle's own copy of the sum now, with no cast, for every
+    // vehicle (#6188)
+    temp_float = pVehicle->GetMatrixRoll();
 
     *(float *)&ScriptParams[0] = temp_float;
     StoreParameters(1);
