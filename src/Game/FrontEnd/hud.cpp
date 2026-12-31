@@ -70,6 +70,7 @@ int IsInRange10To15(int n) // real name unknown: named from what it does;
 // NUM_BIG_MESSAGE_ROWS follows BIG_MESSAGE_7 here, so it is 7 (messages.h)
 
 #include "../Control/darkel.h"
+#include "../RwStuff/RenderState.h"
 
 // The file's .bss, defined last to first of the original's (baa388-bab213), as
 // the precompiled header lays out the last defined first
@@ -315,7 +316,7 @@ void CHud::SetHelpMessage(const char *pString, bool bQuick, bool bPermanent,
   memset(m_HelpMessageToPrint, 0, sizeof(m_HelpMessageToPrint));
   memset(m_LastHelpMessage, 0, sizeof(m_LastHelpMessage));
   memset(m_HelpMessage, 0, sizeof(m_HelpMessage));
-  CMessages::GxtStringCopy(m_HelpMessage, (char *)pString, MAX_MESSAGE_LENGTH);
+  CMessages::GxtStringCopy(m_HelpMessage, pString, MAX_MESSAGE_LENGTH);
   // the texts for the second player (#5954): his pad's buttons. The 2 PLAYER
   // pickup's, which asks for his start on the pad he'll use, and the
   // run-arounds' character choice, which he makes
@@ -346,8 +347,8 @@ void CHud::SetHelpMessage(const char *pString, bool bQuick, bool bPermanent,
     m_HelpMessageState = ZONE_OFF;
 
   if (bBrief)
-    CMessages::AddToPreviousBriefArray((char *)pString, -1, -1, -1, -1, -1, -1,
-                                       nullptr);
+    CMessages::AddToPreviousBriefArray(const_cast<char *>(pString), -1, -1, -1,
+                                       -1, -1, -1, nullptr);
 
   CHud__HelpMessagePermanence = bPermanent;
   CHud__HelpMessageSound = bQuick;
@@ -797,8 +798,8 @@ void CHud::DrawRadar() {
   if (m_ItemToFlash == HUD_FLASH_RADAR && !FLASH_EVERY_N_FRAME(8))
     return;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
 
   CRadar::DrawMap();
 
@@ -1874,21 +1875,21 @@ void CHud::Draw() {
       (UInt32)gbCineyCamProcessedOnFrame == CTimer::m_FrameCounter)
     return;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATER);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATER);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 0);
 
   // HUD Aspect and HUD Scale (CSprite2d::SetHudAnchor): each element is scaled
   // around the corner, edge or middle it's placed from, in the 4:3 box or at
@@ -2181,10 +2182,10 @@ void CHud::DrawMissionTitle() {
 }
 
 void CHud::DrawAfterFade() {
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 
   if (CTimer::m_UserPause || CReplay::Mode == REPLAY_MODE_PLAYBACK ||
       CWeapon::ms_bTakePhoto)
@@ -2223,7 +2224,7 @@ void CHud::DrawAfterFade() {
 }
 
 void CHud::DrawWeaponIcon(CPed *pPed, Int32 x, Int32 y, float fAlpha) {
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   CWeaponInfo *pWeaponInfo = CWeaponInfo::GetWeaponInfo(
       pPed->GetWeapon()->GetWeaponType(), WEAPONSKILL_STD);
@@ -2238,7 +2239,7 @@ void CHud::DrawWeaponIcon(CPed *pPed, Int32 x, Int32 y, float fAlpha) {
           pTxd, CKeyGen::AppendStringToKey(pModelInfo->GetHashKey(), "ICON"));
 
       if (pTexture) {
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
         // the weapon's vector icon with Vector Map and Icons on (#5977)
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                          CVectorArt::SpriteRaster(pTexture));
@@ -2250,7 +2251,7 @@ void CHud::DrawWeaponIcon(CPed *pPed, Int32 x, Int32 y, float fAlpha) {
             SCALE_HUD_Y(HUD_PLAYERINFO_WEAPON_ICON_HEIGHT) * 0.5f, 255, 255,
             255, 255, 1.0f, 255, 0, 0);
 
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
       }
     }
   } else {
@@ -2537,7 +2538,7 @@ void CHud::DrawCrossHairs() {
 
   if (bOrig1stPersonMode || bExtraCrossHairMode ||
       CTheScripts::bDrawCrossHair != SCRIPT_CROSSHAIR_OFF) {
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
     // Fix from SilentPatch (MIT, by Silent): the crosshairs leave the depth
     // writes as Render2dStuff set them (off). PC turned them off here and back
     // on at the end, so the HUD drawn after a crosshair had them on, and with
@@ -2627,7 +2628,7 @@ void CHud::DrawCrossHairs() {
       float fSizex, fSizey;
       RwTexture *pTexture = nullptr;
 
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
       if (FindPlayerPed()->GetWeapon()->m_eWeaponType == WEAPONTYPE_CAMERA ||
           FindPlayerPed()->GetWeapon()->m_eWeaponType ==
@@ -2684,9 +2685,9 @@ void CHud::DrawCrossHairs() {
       }
 
       if (pTexture) {
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-        RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                         (void *)rwTEXTUREADDRESSCLAMP);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+        RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS,
+                              rwTEXTUREADDRESSCLAMP);
         // the crosshair's vector icon with Vector Map and Icons on (#5977)
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                          CVectorArt::SpriteRaster(pTexture));
@@ -2714,8 +2715,8 @@ void CHud::DrawCrossHairs() {
       }
     }
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   }
 }
 

@@ -61,7 +61,8 @@ UInt16 CMessages::GetGxtStringLength(char *pGxtString) {
   return StringLength;
 }
 
-void CMessages::GxtStringCopy(char *pDest, char *pSource, UInt16 MaxLength) {
+void CMessages::GxtStringCopy(char *pDest, const char *pSource,
+                              UInt16 MaxLength) {
   UInt16 loop = 0;
 
   if (pSource == nullptr) {
