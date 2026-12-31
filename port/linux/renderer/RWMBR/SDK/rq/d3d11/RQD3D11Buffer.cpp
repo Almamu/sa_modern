@@ -156,6 +156,25 @@ void BindSlot(unsigned slot, ID3D11Buffer *buffer, UINT stride, UINT offset) {
   boundOffsets[slot] = offset;
 }
 
+// #6213: room in the geometry ring for everything a draw may write there
+// (indexBytes of its own indices, its client-side vertices, its disabled
+// attributes' values and its instance matrices, each write aligned to 16),
+// made before the first of them. A write that discarded the full ring part
+// way through a draw left the draw's earlier writes in the buffer the GPU had
+// let go: the draw read its indices, vertices or colour from whatever the
+// fresh one held, at each turn of the ring: a flicker where a driver's fresh
+// buffer isn't the old one's copy (#6213's report; the laptop's NVIDIA and
+// Intel drivers showed none)
+void ReserveDraw(UINT indexBytes) {
+  UINT bytes = indexBytes + (VAT_MAX + 2) * 16;
+  if (D11VertexBuffer::curCPUBuffer)
+    bytes += D11VertexBuffer::curCPUSize + 16;
+  bytes += VAT_MAX * 16; // each disabled attribute's value
+  if (instanceCount)
+    bytes += instanceCount * RQ_INSTANCE_STRIDE + 16;
+  d11::GeometryReserve(bytes);
+}
+
 // the draw's vertex buffers, shader and states on the context; false if it
 // can't be drawn
 bool BindForDraw(D3D11_PRIMITIVE_TOPOLOGY topology) {
@@ -518,6 +537,9 @@ void DrawIndexed(char *&qData, unsigned int instances) {
     return;
   unsigned drawCount = first;
   D11Slice slice;
+  ReserveDraw(mode == RDM_TriFan || mode == RDM_Quads
+                  ? (first >= 3 ? (first - 2) * 3 * 2 : 0)
+                  : (!indexBuffer ? first * 2 : 0));
   if (mode == RDM_TriFan || mode == RDM_Quads) {
     // the fan as a list: (0, i, i + 1)
     if (first < 3)
@@ -602,6 +624,7 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
     }
     if (list.empty())
       return;
+    ReserveDraw((UINT)list.size() * sizeof(unsigned));
     D11Slice slice =
         d11::Geometry(D11Data(list), (UINT)list.size() * sizeof(unsigned));
     if (!slice.buffer || !BindForDraw(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST))
@@ -610,6 +633,7 @@ void RQ_Command_rqDrawNonIndexed(char *&qData) {
     d11::context->DrawIndexed((UINT)list.size(), 0, 0);
     return;
   }
+  ReserveDraw(0);
   if (!BindForDraw(TopologyFromRQ(mode)))
     return;
   d11::context->Draw(count, first);

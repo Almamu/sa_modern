@@ -321,6 +321,8 @@ public:
 // VAT_Color reads it
 extern float d12ConstantColor[4];
 
-// the frame's counter (RQD3D12Device.cpp), for what's valid within one frame's
-// ring
+// the command lists' counter (RQD3D12Device.cpp), for what's valid within one
+// of them and the frame's ring as it is: a new frame, SubmitAndWait's frame
+// begun again with its ring emptied, and SubmitSoFar's new list each count one
+// (#6213)
 extern unsigned d12FrameSerial;

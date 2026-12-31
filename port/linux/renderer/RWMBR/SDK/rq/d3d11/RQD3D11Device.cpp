@@ -66,9 +66,31 @@ struct Ring {
     desc.BindFlags = bindFlags;
     desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     size = bytes;
-    head = 0;
+    // full: its first map is a discard, as a dynamic buffer's first must be
+    // on some drivers (#6213)
+    head = bytes;
     bind = bindFlags;
     return SUCCEEDED(device->CreateBuffer(&desc, nullptr, &buffer));
+  }
+  // #6213: the ring discarded now (at offset 0 of a fresh buffer, made
+  // larger if bytes need it) unless bytes fit after its head
+  void Reserve(UINT bytes, UINT alignment) {
+    UINT at = (head + alignment - 1) & ~(alignment - 1);
+    if (at + bytes <= size)
+      return;
+    if (bytes > size) {
+      UINT grown = size;
+      while (grown < bytes)
+        grown *= 2;
+      D11Release(buffer);
+      if (!Make(grown, bind))
+        return;
+    }
+    D3D11_MAPPED_SUBRESOURCE mapped;
+    if (SUCCEEDED(context->Map(buffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+      context->Unmap(buffer, 0);
+    head = 0;
+    ringGeneration++;
   }
   D11Slice Write(const void *data, UINT bytes, UINT alignment) {
     D11Slice slice;
@@ -581,6 +603,8 @@ void Present() {
 D11Slice Geometry(const void *data, UINT size) {
   return geometry.Write(data, size, 16);
 }
+
+void GeometryReserve(UINT bytes) { geometry.Reserve(bytes, 16); }
 
 D11Slice Constants(const void *data, UINT size) {
   // whole 256 bytes (16 constants), as VSSetConstantBuffers1 binds them

@@ -84,6 +84,12 @@ extern bool trace;
 // bytes, VSSetConstantBuffers1's units)
 D11Slice Geometry(const void *data, UINT size);
 D11Slice Constants(const void *data, UINT size);
+// #6213: room for bytes of one draw's geometry (its indices, its client-side
+// vertices, its constant attributes and instance matrices), its writes each
+// aligned to 16 as Geometry's: the ring discarded first when they don't fit
+// after its head, so none of the draw's own writes discards it and loses the
+// ones before it
+void GeometryReserve(UINT bytes);
 // whether a slice still holds what was written into it (no ring discarded
 // since)
 bool SliceCurrent(const D11Slice &slice);
