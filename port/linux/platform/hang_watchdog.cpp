@@ -617,7 +617,7 @@ void Report(const char *why, const PortCrash *crash = nullptr) {
 }
 
 // exit()'s static destructors free what a report reads: the symbols above, the
-// user folder's name (paths.cpp's PortUserDirectory) and win32.cpp's paths,
+// user folder's name (paths.cpp's PortUserDirectory) and ps_files.cpp's paths,
 // which the report's fopen goes through. The detached watchdog ran on through
 // them: a report asked for (SIGQUIT), a hang's or a crash's while the game
 // exited read them freed, and could crash the quit. Reports are made under this

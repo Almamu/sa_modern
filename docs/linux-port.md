@@ -294,7 +294,9 @@ the DirectInput 8 subset PC's input code calls, which the platform layer impleme
 | `settings.cpp` | the registry | osw.cpp's registry values by name, in `sa.ini` ([docs/settings.md](settings.md), #5664; `settings.ini` before, now read only for the import) |
 | `cdstream_linux.cpp` | `win/eecdstream_osw.cpp` | the CD stream on one pthread reader with `pread`, PC's queue and channels; `CdStreamSync` waits on a condition, so it can't miss a read's end as PC's semaphore can (the loading-screen stall under wine); `CdStreamRead`, `CdStreamGetStatus`, `CdStreamSync` and `CdStreamWait` ask gtasamf first, as Windows' do, so the entries a resource pack replaces are read from the pack (gtasamf#18, spec 008), its streamed IPLs too (gtasamf 0.6, spec 009: a pack's text data files come through `CFileMgr::OpenFile` and `RwStreamOpen`, whose answer may be a file outside the game's folder, which the port's `fopen` opens as it's absolute) |
 | `memory_linux.cpp`, `memory_macos.cpp` | `win/osw.cpp`'s `psGetMemoryInfo` | the machine's memory, the game's resident set and (i386) its address space, for the streaming memory budget and the performance overlay (#6066, `skeleton/platform.h`): `/proc/meminfo` and `/proc/self/statm` on Linux, `hw.memsize`, the Mach host's statistics and the task's basic info on macOS |
-| `win32.cpp` | kernel32 | the Win32 subset (with `MultiByteToWideChar` for the movies' names): a thread procedure may be WINAPI or cdecl (`CAESmoothFadeThread::SmoothFadeProc` is cast to `LPTHREAD_START_ROUTINE`), `SuspendThread` stops a thread at its next `Sleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), game paths are resolved without case for `fopen`, `chdir`, `mkdir` and `CreateFileA`, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a file call given `INVALID_HANDLE_VALUE`, NULL, a closed handle or another kind of handle fails with `ERROR_INVALID_HANDLE` as Windows does (live handles are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/win32_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `CreateFileA` |
+| `ps_files.cpp` | kernel32's files, the CRT's `fopen`, `chdir`, `mkdir` | skeleton/platform.h's `psFile...` and `psPath...` functions (#6143) on POSIX, and the compat header's `fopen`, `chdir` and `mkdir`: game paths are resolved without case (`ResolvePath`), with Windows' separators, a component's trailing spaces and dots dropped as Win32 drops them, and a text-mode `fopen` drops CR LF's CR as MSVC's CRT does (the game's parsers test lines for `"\n"`); a folder's search is in name order without case, as NTFS lists it; a file call given nullptr (a failed open's) or a closed file fails as Windows' did (open files are listed; #4758: `ReadTrackHeader` reads from a failed open), tested by `ctest --test-dir build/linux` (`tests/ps_handles.cpp`); `GTASA_PORT_TRACE` logs each failed `psFileOpenRead` |
+| `ps_threads.cpp` | kernel32's threads, critical sections, `Sleep` | skeleton/platform.h's `psThread...`, `psMutex...` and `psSleep` (#6143) on pthreads: `psThreadSuspend` stops a thread at its next `psSleep` (`CAEStreamThread::Pause`), a thread is a detached pthread whose stack goes when it ends, as Windows', whether or not its handle is closed (#4427: the user track scan never closes its thread's handle, and each scan kept 8 MB mapped), a mutex is recursive as a critical section is; tested by `tests/ps_handles.cpp` |
+| `win32.cpp` | kernel32, ole32 | what's left of Win32 in the ports, for PC's code they compile as it is: `CoInitialize` (the DirectSound device units', a no-op), `MultiByteToWideChar` (the movies' names) and `OutputDebugStringA` (the movie player's messages, to the log) |
 | `portlog.cpp`, `portlog.h` | `fprintf(stderr, ...)` | [the log](#the-log): the port's lines formatted where they're logged and written by a thread of its own (fmtlog's queues), on stderr and, with sa.ini's `LogFile=1`, to `gta_sa.log`; the Windows exes compile it too (#5733) |
 | `hang_watchdog.cpp` | (Windows' "not responding" and a debugger) | the [hang watchdog](#if-the-game-hangs): a report of every thread's backtrace and wait when the main thread makes no progress for 10 s, or on SIGQUIT/SIGUSR1 (#4843) |
 | `aliases.cpp` | `config/aliases/` (until #4873) | functions the matching build links to another's code: `CMessages::AddMessage`'s GxtChar overload (`CAEMP3BankLoader`'s constructor and destructor until #4819, `CPed::GetWantedLevel` until #5305) |
@@ -1692,10 +1694,11 @@ place in it and type) there as on PC; the MP3 player's play modes (radio, random
   `.m4a`, `.mov`, `.wma` and `.wmv` out of the scan, as on a PC without QuickTime or Windows Media, and `.ogg` and
   `.wav` still play.
 
-The port's Win32 subset gained what the scan calls: `FindFirstFileA`/`FindNextFileA`/`FindClose` (a folder's entries
-matching the mask without case, sorted by name without case as NTFS lists a folder, so the tracks are numbered as on
-Windows; readdir's order is the file system's own), `GetFileAttributesA` (folder or file), `TerminateThread`
-(`CancelScan`'s, which nothing calls: a pthread cancel) and `CoUninitialize`. Windows' shortcuts (`.lnk`, the shell's
+The scan's calls are skeleton/platform.h's (#6143), the ports' in `ps_files.cpp` and `ps_threads.cpp` (Win32's
+`FindFirstFileA`, `GetFileAttributesA` and `TerminateThread` in the port's Win32 subset before): `psFileFindFirst`/
+`psFileFindNext`/`psFileFindClose` (a folder's entries matching the mask without case, sorted by name without case as
+NTFS lists a folder, so the tracks are numbered as on Windows; readdir's order is the file system's own),
+`psPathGetType` (folder or file) and `psThreadTerminate` (`CancelScan`'s, which nothing calls: a pthread cancel). Windows' shortcuts (`.lnk`, the shell's
 `IShellLinkA`) have no Linux form: `RetrievePathFromShortcutFile` finds nothing under `PLATFORM_LINUX`, and a symbolic
 link in `User Tracks/` stands for one (stat follows it, so it's scanned as the file or folder it points to). FLAC and
 other extensions PC's table (`audioFileTypes`) doesn't list are left out of the scan, as on PC.
@@ -1986,8 +1989,8 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
   file functions, the registry's A calls and the CRT's `fopen` then read; PC used the system's code page, and a user
   name or folder with letters outside it came back as '?'.
 - **A save is written whole or not at all** (#4427, lifeA): `CGenericGameStorage::GenericSave` writes `GTASAsfN.b.tmp`
-  beside the slot's file and puts it in its place only once it's whole (`MoveFileExA` with `MOVEFILE_WRITE_THROUGH`:
-  win32.cpp's is an `fsync` and a `rename`). PC wrote over the slot's file, so a save cut short (the game killed with
+  beside the slot's file and puts it in its place only once it's whole (`psFileReplace`, PC's `MoveFileExA` with
+  `MOVEFILE_WRITE_THROUGH`: ps_files.cpp's is an `fsync` and a `rename`). PC wrote over the slot's file, so a save cut short (the game killed with
   SIGKILL or SIGHUP, which SDL doesn't turn into a quit, a crash, the power gone, a full disk) left a short file the menu
   shows as corrupted, and the old save was lost. A `.tmp` left by such a save is overwritten by the next one. SIGTERM,
   SIGINT and the window's close button never cut a save: SDL turns them into its quit event, which the main loop
@@ -2011,10 +2014,11 @@ link FFmpeg as before (`PortFFmpegLoad` is always true there).
   PC's buffers were 128 and 100 bytes, filled with `strcpy`, `strcat` and `sprintf`; since #4427 (pathA) they're
   `MAX_PATH` long and filled with bounded copies, for the Windows exes, which give the game the user's documents folder
   as it is (a save's name passed 100 bytes from a user folder of 89, and every load ran over the names after it).
-- **Without case.** Every path the game and RenderWare open goes through `ResolvePath` (win32.cpp): `fopen` (the
+- **Without case.** Every path the game and RenderWare open goes through `ResolvePath` (ps_files.cpp): `fopen` (the
   game's, `CFileMgr`'s, RenderWare's file system and so its image readers and streams, libpng's), `chdir`, `mkdir`,
-  `CreateFileA` (the audio's banks and streams), `DeleteFileA` (a save's deletion), `MoveFileExA` (a save put in its
-  place) and the CD stream's IMG archives (cdstream_linux.cpp). The IMG archives' entries are already looked up
+  `psFileOpenRead` (the audio's banks and streams), `psFileDelete` (a save's deletion), `psFileReplace` (a save put in
+  its place), the user track scan's `psFileFindFirst` and `psPathGetType`, and the CD stream's IMG archives
+  (cdstream_linux.cpp). The IMG archives' entries are already looked up
   without case (`CDirectory::FindItem`'s
   `_stricmp`). Nothing else in the generic units opens a file; the Windows-only ways
   (`FindFirstFile`, `_findfirst`, `GetFileAttributes`) are in platform units.
@@ -2310,9 +2314,11 @@ How a unit gets through:
   `fopen`, `chdir` and `mkdir` through the port's path resolution and `getcwd` through its long-path alias.
 - Win32 and DirectX stand-in headers (`windows.h`, `mmsystem.h`, `objbase.h`, `guiddef.h`, `d3d9.h`,
   `prerelease/dsound.h`, `prerelease/dinput.h` ...) give **types only**: what the shared headers keep as members
-  (`DIJOYSTATE2`, `DSCAPS`, `WAVEFORMATEX`, `CRITICAL_SECTION`, `IStream`). They also declare one **Win32 subset**: the
-  kernel calls generic units make (timers, the clock, plain files, threads, semaphores, critical sections, `lstr*`), and
-  the three cursor calls. `platform/win32.cpp` implements the kernel ones on POSIX.
+  (`DIJOYSTATE2`, `DSCAPS`, `WAVEFORMATEX`, `SYSTEMTIME`). The game's files, clocks, threads and locks are
+  skeleton/platform.h's `ps...` functions (#6143), which the ports write on POSIX (`platform/ps_files.cpp`,
+  `ps_threads.cpp`, `osw_linux.cpp`). What's left of a **Win32 subset** is what PC's code the ports compile as it is
+  calls: `CoInitialize` (the DirectSound device units), and the movie player's `MultiByteToWideChar`,
+  `OutputDebugStringA` (`platform/win32.cpp`) and `UpdateWindow`, `GetClientRect`, `SetFocus` (`osw_linux.cpp`).
 - The exceptions are DirectSound and DirectInput: `prerelease/dsound.h` declares the DirectSound 8 interfaces PC's
   audio device units call, and `audio/dsound_openal.cpp` implements them on OpenAL, so those units compile as they are
   ([Audio](#audio-portlinuxaudio)); `prerelease/dinput.h` declares the DirectInput 8 subset osw.cpp's input code calls,
@@ -3320,9 +3326,9 @@ no assembly. What #4659 added:
 
 - **Win32's types as Win64's.** Linux is LP64 (`long` is 64-bit), Windows' 64-bit ABI LLP64. The stand-in `windows.h`
   spells `DWORD`, `LONG`, `ULONG` and `HRESULT` with `int` under `__LP64__`, so every structure the game shares with
-  them keeps its size, and the `_PTR` types (`WPARAM`, `LPARAM`, `DWORD_PTR`, `SIZE_T` ...) are pointer-wide. Where the
-  game wrote `long` for Windows' 32-bit `LONG` (`AEDataStream`'s COM reference count) `InterlockedIncrement` has a
-  `long` overload. x86-64 has one calling convention: `__stdcall`, `__cdecl`, `__fastcall`, `WINAPI`, `CALLBACK` and
+  them keeps its size, and the `_PTR` types (`WPARAM`, `LPARAM`, `DWORD_PTR`, `SIZE_T` ...) are pointer-wide. (The
+  `long` overload of `InterlockedIncrement` for `AEDataStream`'s COM reference count went with #6143's IStream and the
+  Win32 subset's trim.) x86-64 has one calling convention: `__stdcall`, `__cdecl`, `__fastcall`, `WINAPI`, `CALLBACK` and
   DirectSound's `PASCAL` are empty there.
 - **RWMBR's `u_native`** (`OSWrapper/arch64define.h`) chose its 64-bit type on `__aarch64__`; it chooses on pointer width
   now, so the render queue's alignment and the render-state values keep whole pointers on x86-64 too.
@@ -3448,7 +3454,7 @@ The audit (what is x86-only, and what each became):
 
 | Risk | Where | Handled |
 | --- | --- | --- |
-| Inline asm | `osw.cpp`, RenderWare's D3D9 driver, `cpuext.c` (platform units, not in the port); `win32.cpp`'s thread start | the platform units aren't built; `win32.cpp`'s is under `__i386__` with a plain call otherwise |
+| Inline asm | `osw.cpp`, RenderWare's D3D9 driver, `cpuext.c` (platform units, not in the port) | the platform units aren't built |
 | cpuid, rdtsc, MXCSR | `portcpu.h` | its non-x86 arm (zeros); only platform units call it |
 | SSE intrinsics, `-msse2` | `CMakeLists.txt` | i386 only; none in the port's sources |
 | Calling conventions | `gtasa_linux_compat.h`, `windows.h`, `dsound.h` | empty except on i386 |
@@ -3530,7 +3536,7 @@ headers are `src/RenderWare/include`'s, and the DirectX names the game's units u
 Locally (with `bwrap` per the sandbox rule; neither needs a display):
 
 ```sh
-ctest --test-dir build/linux --output-on-failure    # the Win32 shim's handle test (#4758), the skin reinstance test (#4848)
+ctest --test-dir build/linux --output-on-failure    # the ps... files and threads' test (#4758), the skin reinstance test (#4848)
 bash port/linux/tools/start-check.sh build/linux/gta_sa
 GTASA_START_ENV=__EGL_VENDOR_LIBRARY_FILENAMES=<Mesa>/share/glvnd/egl_vendor.d/50_mesa.json \
   bash port/linux/tools/render-check.sh build/linux/gta_sa
@@ -3575,7 +3581,7 @@ changed in src/](#what-phase-1-changed-in-src), phase 2 StencilShadows.cpp).
 | area | units | replaced by |
 |---|---|---|
 | window, messages, registry, video modes, DirectInput devices, DirectShow movies | win/osw.cpp | `platform/` on SDL2 (see the phases) |
-| CD streaming (overlapped Win32 reads) | win/eecdstream_osw.cpp | a pthread reader on the Win32 subset's files |
+| CD streaming (overlapped Win32 reads) | win/eecdstream_osw.cpp | a pthread reader with `pread` |
 | audio device (DirectSound, EAX) | AEAudioHardwarePC, AEAudioChannel, AEStaticChannel_PC, AEStreamingChannel, AESmoothFadeThread | Android's OpenAL layer (`OALManagement`) with PC's rates and mixing |
 | user tracks | AEWMADecoder, AudioFileQT (AEUserRadioTrackManager only without FFmpeg) | `audio/usertracks_ffmpeg.cpp`'s decoders on FFmpeg, PC's player and scan as they are ([User tracks](#user-tracks)) |
 | Direct3D 9 in the game | Pipes/MBR (4), RwStuff d3d9raster.c, d3d9texdic.c, TexturePool.cpp | PC's pipelines rewritten on Android's GL emulation, PC logic kept |

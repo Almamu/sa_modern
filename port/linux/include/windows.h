@@ -96,33 +96,9 @@ typedef struct tagSIZE {
   LONG cx, cy;
 } SIZE;
 
-typedef union _LARGE_INTEGER {
-  struct {
-    DWORD LowPart;
-    LONG HighPart;
-  } u;
-  struct {
-    DWORD LowPart;
-    LONG HighPart;
-  };
-  LONGLONG QuadPart;
-} LARGE_INTEGER;
-
 typedef struct _SYSTEMTIME {
   WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
 } SYSTEMTIME, *LPSYSTEMTIME;
-typedef struct _FILETIME {
-  DWORD dwLowDateTime, dwHighDateTime;
-} FILETIME;
-
-/* the game keeps these as members; the port's platform layer gives them their
- * meaning (a pthread mutex) */
-typedef struct _RTL_CRITICAL_SECTION {
-  void *DebugInfo;
-  LONG LockCount, RecursionCount;
-  HANDLE OwningThread, LockSemaphore;
-  ULONG_PTR SpinCount;
-} CRITICAL_SECTION, *LPCRITICAL_SECTION;
 
 #include "guiddef.h"
 #include "objbase.h"
@@ -133,31 +109,6 @@ typedef struct _RTL_CRITICAL_SECTION {
 #define FillMemory(d, n, v) memset((d), (v), (n))
 #define ZeroMemory(d, n) memset((d), 0, (n))
 
-/* The Win32 subset: the few kernel calls the game's generic units make (timers,
-   the clock, plain files, threads, semaphores, critical sections, lstr*),
-   implemented on POSIX by port/linux/platform/win32.cpp. Anything else
-   (windows, messages, the registry, DirectX, overlapped I/O) is left
-   undeclared, so a unit calling it fails here and is a platform unit, replaced
-   as a whole (docs/linux-port.md). Paths given to CreateFileA and DeleteFileA
-   are the game's (backslashes, any case) and are resolved against the data
-   folder as the Windows file system would. */
-#define INVALID_HANDLE_VALUE ((HANDLE)(LONG_PTR) - 1)
-#define INVALID_FILE_SIZE ((DWORD)0xFFFFFFFF)
-#define INFINITE 0xFFFFFFFF
-#define WAIT_OBJECT_0 0
-#define WAIT_TIMEOUT 258
-#define GENERIC_READ 0x80000000
-#define GENERIC_WRITE 0x40000000
-#define FILE_SHARE_READ 1
-#define CREATE_ALWAYS 2
-#define OPEN_EXISTING 3
-#define FILE_BEGIN 0
-#define FILE_CURRENT 1
-#define FILE_END 2
-#define FILE_ATTRIBUTE_NORMAL 0x80
-#define MOVEFILE_REPLACE_EXISTING 1
-#define MOVEFILE_WRITE_THROUGH 8
-#define CREATE_SUSPENDED 4
 /* winnt.h's language codes: CMenuManager::OS_Language holds one (Frontend.cpp's
  * constructor sets LANG_ENGLISH) */
 #define LANG_ENGLISH 0x09
@@ -167,72 +118,17 @@ typedef struct _RTL_CRITICAL_SECTION {
 #define LANG_SPANISH 0x0a
 #define SUBLANG_ENGLISH_AUS 0x03
 
-/* the folder search and attributes the user track scan makes
- * (AEUserRadioTrackManager.cpp's writeSaUtraxDat) */
-#define FILE_ATTRIBUTE_DIRECTORY 0x10
-#define INVALID_FILE_ATTRIBUTES ((DWORD) - 1)
-typedef struct _WIN32_FIND_DATAA {
-  DWORD dwFileAttributes;
-  FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
-  DWORD nFileSizeHigh, nFileSizeLow;
-  DWORD dwReserved0, dwReserved1;
-  CHAR cFileName[MAX_PATH];
-  CHAR cAlternateFileName[14];
-} WIN32_FIND_DATAA, *LPWIN32_FIND_DATAA;
-
-typedef DWORD(WINAPI *PTHREAD_START_ROUTINE)(LPVOID parameter);
-typedef PTHREAD_START_ROUTINE LPTHREAD_START_ROUTINE;
-typedef struct _SECURITY_ATTRIBUTES *LPSECURITY_ATTRIBUTES;
-typedef struct _OVERLAPPED *LPOVERLAPPED;
-
+/* The few Win32 calls the ports still make, from PC's own code they compile as
+   it is (osw.cpp's movie player, which osw_linux.cpp keeps), given by
+   port/linux/platform/win32.cpp and osw_linux.cpp. The game's files, folders,
+   clocks, threads and locks are skeleton/platform.h's ps... functions (#6143),
+   which the ports write on POSIX (platform/ps_files.cpp, ps_threads.cpp).
+   Anything else (windows, messages, the registry, DirectX) is left undeclared,
+   so a unit calling it fails here and is a platform unit, replaced as a whole
+   (docs/linux-port.md). */
 #ifdef __cplusplus
 extern "C" {
 #endif
-BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *count);
-DWORD WINAPI GetTickCount(void);
-void WINAPI Sleep(DWORD milliseconds);
-DWORD WINAPI GetLastError(void);
-void WINAPI SetLastError(DWORD error);
-
-HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD share,
-                          LPSECURITY_ATTRIBUTES security, DWORD disposition,
-                          DWORD flags, HANDLE templateFile);
-BOOL WINAPI ReadFile(HANDLE file, LPVOID buffer, DWORD size, LPDWORD read,
-                     LPOVERLAPPED overlapped);
-BOOL WINAPI WriteFile(HANDLE file, LPCVOID buffer, DWORD size, LPDWORD written,
-                      LPOVERLAPPED overlapped);
-DWORD WINAPI SetFilePointer(HANDLE file, LONG distance, LONG *distanceHigh,
-                            DWORD method);
-DWORD WINAPI GetFileSize(HANDLE file, LPDWORD sizeHigh);
-BOOL WINAPI DeleteFileA(LPCSTR name);
-/* rename(): the file at the new name replaced at once
-   (MOVEFILE_REPLACE_EXISTING), and with MOVEFILE_WRITE_THROUGH the file's data
-   on the disk first; the paths are resolved as CreateFileA's are */
-BOOL WINAPI MoveFileExA(LPCSTR from, LPCSTR to, DWORD flags);
-BOOL WINAPI CloseHandle(HANDLE object);
-/* a folder's entries in the order NTFS gives them (by name, without case); the
-   pattern's folder is resolved as CreateFileA's paths are */
-HANDLE WINAPI FindFirstFileA(LPCSTR pattern, LPWIN32_FIND_DATAA data);
-BOOL WINAPI FindNextFileA(HANDLE find, LPWIN32_FIND_DATAA data);
-BOOL WINAPI FindClose(HANDLE find);
-DWORD WINAPI GetFileAttributesA(LPCSTR name);
-
-HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES security, SIZE_T stack,
-                           LPTHREAD_START_ROUTINE start, LPVOID parameter,
-                           DWORD flags, LPDWORD id);
-DWORD WINAPI ResumeThread(HANDLE thread);
-HANDLE WINAPI CreateSemaphoreA(LPSECURITY_ATTRIBUTES security, LONG initial,
-                               LONG maximum, LPCSTR name);
-BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
-DWORD WINAPI WaitForSingleObject(HANDLE object, DWORD milliseconds);
-void WINAPI InitializeCriticalSection(LPCRITICAL_SECTION section);
-void WINAPI EnterCriticalSection(LPCRITICAL_SECTION section);
-void WINAPI LeaveCriticalSection(LPCRITICAL_SECTION section);
-void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section);
-
-DWORD WINAPI SuspendThread(HANDLE thread);
-BOOL WINAPI TerminateThread(HANDLE thread, DWORD exitCode);
-
 /* user32's window calls osw.cpp's movie player makes (CreateVideoPlayer,
    videoPlayerShow), which osw_linux.cpp keeps: its own, on the window layer's
    window (platform/window.h) */

@@ -57,14 +57,14 @@ What the shared layer needed for macOS (#4661):
 
 | Linux | macOS |
 |---|---|
-| unnamed POSIX semaphores (`sem_init`, `sem_timedwait`): Win32 semaphores in `win32.cpp`, RWMBR's `OS_Semaphore` | `sem_init` fails with `ENOSYS` and there's no `sem_timedwait`: `platform/port_semaphore.h`'s `PortSemaphore`, a count under a mutex and condition on Apple, `sem_t` on Linux as before |
+| unnamed POSIX semaphores (`sem_init`, `sem_timedwait`): RWMBR's `OS_Semaphore` | `sem_init` fails with `ENOSYS` and there's no `sem_timedwait`: `platform/port_semaphore.h`'s `PortSemaphore`, a count under a mutex and condition on Apple, `sem_t` on Linux as before |
 | `fopencookie` for text-mode reads (CR LF to LF) | BSD's `funopen`, with the same reader |
 | `pthread_setname_np(thread, name)` | names only the calling thread: the render queue's thread names itself |
 | `__executable_start` in the stack-check message | not in Mach-O: libSystem's own `__stack_chk_fail` stays |
 | `/proc/self/fd/<n>` for a folder path too long for the game's buffers | no `/proc`: a symlink `/tmp/gtasa-<uid>-<hash>` to the folder, made by and for the user |
 | `$XDG_DATA_HOME/gtasa-pc`, `~/.local/share/gtasa-pc` | `~/Library/Application Support/gtasa-pc` |
 
-Everything else in `port/linux/platform/` (the Win32 subset, the CD stream on pthreads, settings, DirectInput on SDL,
+Everything else in `port/linux/platform/` (the ps... files and threads, the CD stream on pthreads, settings, DirectInput on SDL,
 the crash handler with `backtrace`), `audio/` and `movie/` is POSIX and SDL and builds as it is. The 64-bit forms are
 the x86-64 and arm64 Linux builds' (#4659, #4660): macOS is LP64 like Linux, and its arm64 build gets
 `-ffp-contract=off` as Linux's does.

@@ -211,7 +211,8 @@ The game's code doesn't call the operating system. Files, memory, time, threads,
 platform layer: `skeleton/platform.h`'s `ps...` functions (`psGetMemoryInfo`, `psTimer`, `psPathGetSeparator`,
 `psWindowSetText`), `win/osw.h`'s, `CFileMgr` (Core/FileMgr.h) for files, `CTimer` for time and `CMemoryMgr`
 (RwStuff/MemoryMgr.h) for memory. Each platform implements them: Windows in `src/Game/win/osw.cpp`, Linux and macOS in
-`port/linux/platform/` (`memory_linux.cpp`, `memory_macos.cpp`, `osw_linux.cpp`). Otherwise porting the game to
+`port/linux/platform/` (`memory_linux.cpp`, `memory_macos.cpp`, `osw_linux.cpp`, and `ps_files.cpp` and
+`ps_threads.cpp` on POSIX). Otherwise porting the game to
 another system is close to impossible.
 
 ```cpp

@@ -244,7 +244,7 @@ void psWindowSetText(const RwChar *text) { PortWindowSetTitle(text); }
 const RwChar *psGetEnvironment(const RwChar *name) { return getenv(name); }
 
 // Ours (#6143): the ports' log stands for a debugger's output, as win32.cpp's
-// OutputDebugStringA did
+// OutputDebugStringA does
 void psDebugOutput(const RwChar *text) { PortLogInfo("%s", text); }
 void psErrorMessage(const RwChar *message) {
   PortWindowMessageBox(true, RsGlobal.appName, message);
@@ -439,10 +439,15 @@ void psCameraShowRaster(RwCamera *camera) {
     RwCameraShowRaster(camera, PSGLOBAL(hWnd), PlayFlipFlags());
 }
 
-RwUInt32 psTimer() { return GetTickCount(); }
+// the milliseconds on the monotonic clock, as Windows' GetTickCount counts
+// them since the start
+RwUInt32 psTimer() {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return (RwUInt32)(now.tv_sec * 1000ULL + now.tv_nsec / 1000000);
+}
 
-// Ours (#6143): osw.cpp's clocks, in nanoseconds on the monotonic clock, as
-// win32.cpp's QueryPerformanceCounter counted them
+// Ours (#6143): osw.cpp's clocks, in nanoseconds on the monotonic clock
 RwInt64 psGetPerformanceCounter() {
   struct timespec now;
   clock_gettime(CLOCK_MONOTONIC, &now);
@@ -451,7 +456,7 @@ RwInt64 psGetPerformanceCounter() {
 
 RwInt64 psGetPerformanceFrequency() { return 1000000000LL; }
 
-// Ours (#6143): the local time, as win32.cpp's GetLocalTime gave it
+// Ours (#6143): the local time, as Windows' GetLocalTime gives it
 void psGetLocalTime(PsLocalTime *time) {
   struct timespec now;
   struct tm local;
@@ -502,7 +507,7 @@ void psMouseSetPos(RwV2d *pos) {
 
 RwChar *psPathnameCreate(const RwChar *srcBuffer) {
   // the game's paths keep Windows' separator: the file calls resolve it
-  // (win32.cpp)
+  // (ps_files.cpp's ResolvePath)
   RwChar *dstBuffer = (RwChar *)CMemoryMgr::Malloc(rwstrlen(srcBuffer) + 1, 0);
   if (dstBuffer) {
     RwChar *charToConvert;
@@ -518,97 +523,10 @@ void psPathnameDestroy(RwChar *buffer) {
     RwFree(buffer);
 }
 
-// Ours (#6143): osw.cpp's files and folders, on win32.cpp's forms of the same
-// calls (its ResolvePath, its case-insensitive and name-ordered searches, its
-// MoveFileExA's fsync and rename)
-struct PsFileFind {
-  HANDLE find;
-};
-
-namespace {
-void FoundFromFindData(const WIN32_FIND_DATAA &data, PsFileFound *found) {
-  strncpy(found->name, data.cFileName, PS_FILE_NAME_SIZE - 1);
-  found->name[PS_FILE_NAME_SIZE - 1] = '\0';
-  found->folder = (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-}
-} // namespace
-
-PsFile *psFileOpenRead(const RwChar *path) {
-  HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, nullptr,
-                            OPEN_EXISTING, 0, nullptr);
-  return file == INVALID_HANDLE_VALUE ? nullptr
-                                      : reinterpret_cast<PsFile *>(file);
-}
-
-RwUInt32 psFileRead(PsFile *file, void *buffer, RwUInt32 size) {
-  DWORD read = 0;
-  if (!ReadFile(reinterpret_cast<HANDLE>(file), buffer, size, &read, nullptr))
-    return 0;
-  return read;
-}
-
-RwUInt32 psFileSeek(PsFile *file, RwInt32 distance, RwInt32 whence) {
-  return SetFilePointer(reinterpret_cast<HANDLE>(file), distance, nullptr,
-                        (DWORD)whence);
-}
-
-RwUInt32 psFileGetSize(PsFile *file) {
-  return GetFileSize(reinterpret_cast<HANDLE>(file), nullptr);
-}
-
-void psFileClose(PsFile *file) { CloseHandle(reinterpret_cast<HANDLE>(file)); }
-
-RwBool psFileDelete(const RwChar *path) {
-  return DeleteFileA(path) ? TRUE : FALSE;
-}
-
-RwBool psFileReplace(const RwChar *from, const RwChar *to) {
-  return MoveFileExA(from, to,
-                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)
-             ? TRUE
-             : FALSE;
-}
-
-// Ours (#6143, skeleton/platform_files.h): CUserSettings' sa.ini, as it wrote
-// it itself (real paths: no ResolvePath)
-bool psFileCommit(FILE *file) { return fsync(fileno(file)) == 0; }
-
-bool psFileMoveOver(const char *from, const char *to) {
-  return rename(from, to) == 0;
-}
-
-ePsPathType psPathGetType(const RwChar *path) {
-  DWORD attributes = GetFileAttributesA(path);
-  if (attributes == INVALID_FILE_ATTRIBUTES)
-    return PS_PATH_NONE;
-  return (attributes & FILE_ATTRIBUTE_DIRECTORY) ? PS_PATH_FOLDER
-                                                 : PS_PATH_FILE;
-}
-
-PsFileFind *psFileFindFirst(const RwChar *pattern, PsFileFound *found) {
-  WIN32_FIND_DATAA data;
-  HANDLE find = FindFirstFileA(pattern, &data);
-  if (find == INVALID_HANDLE_VALUE)
-    return nullptr;
-  FoundFromFindData(data, found);
-  return new PsFileFind{find};
-}
-
-RwBool psFileFindNext(PsFileFind *find, PsFileFound *found) {
-  WIN32_FIND_DATAA data;
-  if (!FindNextFileA(find->find, &data))
-    return FALSE;
-  FoundFromFindData(data, found);
-  return TRUE;
-}
-
-void psFileFindClose(PsFileFind *find) {
-  FindClose(find->find);
-  delete find;
-}
+// psFile... and psPath... (#6143) are ps_files.cpp's
 
 // the compat header's getcwd, chdir and mkdir (platform/paths.cpp's,
-// win32.cpp's)
+// ps_files.cpp's)
 RwBool psFolderGetCurrent(RwChar *buffer, RwUInt32 size) {
   return getcwd(buffer, size) != nullptr;
 }
@@ -622,84 +540,7 @@ RwMemoryFunctions *psGetMemoryFunctions() { return &memFuncs; }
 RwBool psInstallFileSystem() { return TRUE; }
 RwBool psNativeTextureSupport() { return RwD3D9DeviceSupportsDXTTexture(); }
 
-// Ours (#6143): osw.cpp's threads and locks, on win32.cpp's forms of the same
-// calls, so they keep its cooperative SuspendThread (the thread stops at its
-// next Sleep), its recursive mutexes and the hang watchdog's notes (#4843)
-namespace {
-// what a thread starts with, freed by the thread as it starts: the handle
-// (PsThread) may be closed before then
-struct PsThreadStart {
-  PsThreadFunction function;
-  void *data;
-};
-
-DWORD WINAPI PsThreadMain(LPVOID parameter) {
-  PsThreadStart start = *static_cast<PsThreadStart *>(parameter);
-  delete static_cast<PsThreadStart *>(parameter);
-  return start.function(start.data);
-}
-} // namespace
-
-PsThread *psThreadCreate(PsThreadFunction function, void *data,
-                         RwBool suspended) {
-  PsThreadStart *start = new PsThreadStart{function, data};
-  DWORD id;
-  HANDLE thread = CreateThread(nullptr, 0, PsThreadMain, start,
-                               suspended ? CREATE_SUSPENDED : 0, &id);
-  if (thread == nullptr) {
-    delete start;
-    return nullptr;
-  }
-  return reinterpret_cast<PsThread *>(thread);
-}
-
-void psThreadResume(PsThread *thread) {
-  ResumeThread(reinterpret_cast<HANDLE>(thread));
-}
-
-void psThreadSuspend(PsThread *thread) {
-  SuspendThread(reinterpret_cast<HANDLE>(thread));
-}
-
-RwBool psThreadWait(PsThread *thread, RwUInt32 milliseconds) {
-  if (thread == nullptr)
-    return TRUE;
-  return WaitForSingleObject(reinterpret_cast<HANDLE>(thread),
-                             milliseconds == PS_THREAD_WAIT_FOREVER
-                                 ? INFINITE
-                                 : (DWORD)milliseconds) == WAIT_OBJECT_0;
-}
-
-RwBool psThreadTerminate(PsThread *thread) {
-  return TerminateThread(reinterpret_cast<HANDLE>(thread), 0) ? TRUE : FALSE;
-}
-
-void psThreadClose(PsThread *thread) {
-  CloseHandle(reinterpret_cast<HANDLE>(thread));
-}
-
-void psSleep(RwUInt32 milliseconds) { Sleep(milliseconds); }
-
-PsMutex *psMutexCreate() {
-  CRITICAL_SECTION *section = new CRITICAL_SECTION;
-  InitializeCriticalSection(section);
-  return reinterpret_cast<PsMutex *>(section);
-}
-
-void psMutexLock(PsMutex *mutex) {
-  EnterCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-}
-
-void psMutexUnlock(PsMutex *mutex) {
-  LeaveCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-}
-
-void psMutexDestroy(PsMutex *mutex) {
-  if (mutex == nullptr)
-    return;
-  DeleteCriticalSection(reinterpret_cast<CRITICAL_SECTION *>(mutex));
-  delete reinterpret_cast<CRITICAL_SECTION *>(mutex);
-}
+// psThread..., psMutex... and psSleep (#6143) are ps_threads.cpp's
 
 void psTerminate() {}
 RwBool psAlwaysOnTop(RwBool) { return TRUE; }
@@ -1581,8 +1422,8 @@ bool isForegroundWindow() { return ForegroundApp != FALSE; }
 RwBool psWindowIsForeground() { return TRUE; }
 
 // Ours (#6143): no shell links here; a symbolic link in "User Tracks" stands
-// for one, and the scan follows it as a file or folder (win32.cpp's
-// FindFirstFileA and GetFileAttributesA see through it)
+// for one, and the scan follows it as a file or folder (ps_files.cpp's
+// psFileFindFirst and psPathGetType see through it)
 RwChar *psShellLinkGetTarget(const RwChar *) { return nullptr; }
 
 // ---- DirectInput: osw.cpp's, as it is, on platform/dinput_port.cpp ----
@@ -2177,16 +2018,15 @@ static void TraceGameRate() {
     else
       longFrames++;
   }
-  LARGE_INTEGER now;
-  QueryPerformanceCounter(&now);
+  uint64 now = PortNanoseconds();
   if (!start) {
-    start = now.QuadPart;
+    start = now;
     gameStart = CTimer::m_snTimeInMilliseconds;
     nonClippedStart = CTimer::m_snTimeInMillisecondsNonClipped;
     frames = CTimer::m_FrameCounter;
     return;
   }
-  double real = (now.QuadPart - start) / 1e9;
+  double real = (now - start) / 1e9;
   if (real < 1.0)
     return;
   PortLogInfo("rate: %.1f fps, game clock %.0f ms (unclipped %.0f) a real "
@@ -2199,7 +2039,7 @@ static void TraceGameRate() {
   PortLogInfo("rate: frames under 2 ms %u, 2-14 ms %u, 14 ms or longer %u\n",
               shortFrames, midFrames, longFrames);
   shortFrames = midFrames = longFrames = 0;
-  start = now.QuadPart;
+  start = now;
   gameStart = CTimer::m_snTimeInMilliseconds;
   nonClippedStart = CTimer::m_snTimeInMillisecondsNonClipped;
   frames = CTimer::m_FrameCounter;
@@ -2478,7 +2318,7 @@ int main(int argc, char **argv) {
         if (rateTrace && !windowAwaySince)
           windowAwaySince = PortNanoseconds();
         bWindowActive = FALSE;
-        Sleep(100);
+        psSleep(100);
         continue;
       }
       if (windowAwaySince) {
