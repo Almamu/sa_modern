@@ -10,10 +10,10 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../RwStuff/MemoryMgr.h"
 
-static int32 gShown = -1;
-static RwTexDictionary *gParentTxd;
-static RwTexture *gCheckerTexture;
-static RwTexture *gMissingTexture;
+int32 CMissingAssets::ms_nShown = -1;
+RwTexDictionary *CMissingAssets::ms_pParentTxd;
+RwTexture *CMissingAssets::ms_pCheckerTexture;
+RwTexture *CMissingAssets::ms_pMissingTexture;
 
 // the checker: 64 x 64 pixels of 8 x 8 cells, black and magenta (the colours
 // most tools use for a missing texture)
@@ -44,18 +44,19 @@ static const uint8 gLetters[7][7] = {
     {0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0e}, // G
 };
 
-bool MissingAssetsShown() {
-  if (gShown < 0) {
+bool CMissingAssets::IsShown() {
+  if (ms_nShown < 0) {
     char value[16];
-    gShown = CUserSettings::GetNamed("ShowMissingAssets", value, sizeof(value))
-                 ? atoi(value) != 0
-                 : 1;
+    ms_nShown =
+        CUserSettings::GetNamed("ShowMissingAssets", value, sizeof(value))
+            ? atoi(value) != 0
+            : 1;
   }
-  return gShown != 0;
+  return ms_nShown != 0;
 }
 
-static void SetPixel(uint8 *pPixels, int32 width, int32 x, int32 y,
-                     bool bBlack) {
+void CMissingAssets::SetPixel(uint8 *pPixels, int32 width, int32 x, int32 y,
+                              bool bBlack) {
   uint8 *p = &pPixels[(y * width + x) * 4];
   p[0] = bBlack ? 0 : 255; // red
   p[1] = 0;                // green
@@ -64,8 +65,8 @@ static void SetPixel(uint8 *pPixels, int32 width, int32 x, int32 y,
 }
 
 // a texture from 32-bit pixels, as CreateCarColourTexture makes its own
-static RwTexture *CreateTexture(uint8 *pPixels, int32 width, int32 height,
-                                const char *pName) {
+RwTexture *CMissingAssets::CreateTexture(uint8 *pPixels, int32 width,
+                                         int32 height, const char *pName) {
   RwImage *pImage = RwImageCreate(width, height, 32);
   int32 w, h, d, f;
 
@@ -83,8 +84,8 @@ static RwTexture *CreateTexture(uint8 *pPixels, int32 width, int32 height,
   return pTexture;
 }
 
-void MissingAssetsInit() {
-  if (!MissingAssetsShown() || gParentTxd)
+void CMissingAssets::Init() {
+  if (!IsShown() || ms_pParentTxd)
     return;
 
   uint8 *pPixels = (uint8 *)CMemoryMgr::Malloc(
@@ -94,8 +95,8 @@ void MissingAssetsInit() {
     for (int32 x = 0; x < MISSING_CHECKER_SIZE; x++)
       SetPixel(pPixels, MISSING_CHECKER_SIZE, x, y,
                ((x / MISSING_CHECKER_CELL) + (y / MISSING_CHECKER_CELL)) & 1);
-  gCheckerTexture = CreateTexture(pPixels, MISSING_CHECKER_SIZE,
-                                  MISSING_CHECKER_SIZE, "missing_checker");
+  ms_pCheckerTexture = CreateTexture(pPixels, MISSING_CHECKER_SIZE,
+                                     MISSING_CHECKER_SIZE, "missing_checker");
 
   // the label centred: 7 letters of 5 columns and a column between them, 7 rows
   const int32 textWidth = (7 * 6 - 1) * MISSING_LABEL_SCALE;
@@ -110,24 +111,24 @@ void MissingAssetsInit() {
       SetPixel(pPixels, MISSING_LABEL_WIDTH, x, y, bInk);
     }
   }
-  gMissingTexture = CreateTexture(pPixels, MISSING_LABEL_WIDTH,
-                                  MISSING_LABEL_HEIGHT, "missing_label");
+  ms_pMissingTexture = CreateTexture(pPixels, MISSING_LABEL_WIDTH,
+                                     MISSING_LABEL_HEIGHT, "missing_label");
   CMemoryMgr::Free(pPixels);
 
-  gParentTxd = RwTexDictionaryCreate();
+  ms_pParentTxd = RwTexDictionaryCreate();
 }
 
-RwTexDictionary *MissingAssetsParentTxd() { return gParentTxd; }
+RwTexDictionary *CMissingAssets::GetParentTxd() { return ms_pParentTxd; }
 
-RwTexture *MissingAssetsCheckerTexture() { return gCheckerTexture; }
+RwTexture *CMissingAssets::GetCheckerTexture() { return ms_pCheckerTexture; }
 
-RpAtomic *MissingAssetsCreateAtomic(int32 index) {
+RpAtomic *CMissingAssets::CreateAtomic(int32 index) {
   CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
   RwV3d mid = {0.0f, 0.0f, MISSING_BOX_DEFAULT_HALF};
   float half[3] = {MISSING_BOX_DEFAULT_HALF, MISSING_BOX_DEFAULT_HALF,
                    MISSING_BOX_DEFAULT_HALF};
 
-  if (gMissingTexture == nullptr)
+  if (ms_pMissingTexture == nullptr)
     return nullptr;
   if (pModelInfo && pModelInfo->HasColModel()) {
     const CVector &min = pModelInfo->GetBoundingBox().GetBoundBoxMin();
@@ -150,7 +151,7 @@ RpAtomic *MissingAssetsCreateAtomic(int32 index) {
   if (pGeometry == nullptr)
     return nullptr;
   RpMaterial *pMaterial = RpMaterialCreate();
-  RpMaterialSetTexture(pMaterial, gMissingTexture);
+  RpMaterialSetTexture(pMaterial, ms_pMissingTexture);
 
   RpMorphTarget *pMorphTarget = RpGeometryGetMorphTarget(pGeometry, 0);
   RwV3d *pVerts = RpMorphTargetGetVertices(pMorphTarget);

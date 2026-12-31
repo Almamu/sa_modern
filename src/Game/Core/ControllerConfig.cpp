@@ -2712,7 +2712,7 @@ char *CControllerConfigManager::GetControllerSettingTextKeyBoard(
       UInt8 Key = (UInt8)AsciiText[0];
       if (CFont::character_code(Key) == 0)
         Key = '#';
-      ActionText[Utf8Encode(Key, ActionText)] = 0;
+      ActionText[CUtf8::Encode(Key, ActionText)] = 0;
       return ActionText;
     } else {
       static char NewStringWithNumber[CONTROLLER_NUMBER_TEXT_SIZE];

@@ -803,12 +803,12 @@ void CGenericGameStorage::SaveMissionNameText(const char *pName, char *pOut,
     // as PC cut a name for the slot's line: more than 22 characters, 18 and
     // "..."
     int32 characters = 0;
-    for (const char *p = pText; *p; Utf8Next(p))
+    for (const char *p = pText; *p; CUtf8::Next(p))
       characters++;
     int32 keep = characters > 22 ? 18 : characters;
     const char *p = pText;
     for (int32 i = 0; i < keep; i++)
-      Utf8Next(p);
+      CUtf8::Next(p);
     int32 bytes = (int32)(p - pText);
     snprintf(pOut, Size, "%.*s%s", bytes, pText, characters > 22 ? "..." : "");
     return;
@@ -818,7 +818,7 @@ void CGenericGameStorage::SaveMissionNameText(const char *pName, char *pOut,
   char text[SAVE_MISSION_NAME_LENGTH + 1];
   memcpy(text, pName, SAVE_MISSION_NAME_LENGTH);
   text[SAVE_MISSION_NAME_LENGTH] = 0;
-  GxtTextToUtf8(text, pOut, Size);
+  CUtf8::GxtTextToUtf8(text, pOut, Size);
 }
 
 uint32 CGenericGameStorage::GetCurrentVersionNumber() {

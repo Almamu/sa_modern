@@ -3,7 +3,7 @@
 
 extern "C" UInt16 foreign_table[128];
 
-uint32 GxtCodeToUnicode(uint8 Code) {
+uint32 CUtf8::GxtCodeToUnicode(uint8 Code) {
   if (Code < 0x80)
     return Code;
   // foreign_table's inverse: the Latin-1 character whose code it is
@@ -14,7 +14,7 @@ uint32 GxtCodeToUnicode(uint8 Code) {
   return 0;
 }
 
-uint32 Utf8Next(const char *&pString) {
+uint32 CUtf8::Next(const char *&pString) {
   const uint8 *p = reinterpret_cast<const uint8 *>(pString);
   uint32 c = p[0];
   int32 length = 0;
@@ -55,7 +55,7 @@ uint32 Utf8Next(const char *&pString) {
   return cp;
 }
 
-int32 Utf8Encode(uint32 Codepoint, char *pOut) {
+int32 CUtf8::Encode(uint32 Codepoint, char *pOut) {
   uint8 *p = reinterpret_cast<uint8 *>(pOut);
   if (Codepoint < 0x80) {
     p[0] = (uint8)Codepoint;
@@ -79,13 +79,13 @@ int32 Utf8Encode(uint32 Codepoint, char *pOut) {
   return 4;
 }
 
-int32 GxtTextToUtf8(const char *pIn, char *pOut, int32 Size) {
+int32 CUtf8::GxtTextToUtf8(const char *pIn, char *pOut, int32 Size) {
   int32 n = 0;
   for (const uint8 *p = reinterpret_cast<const uint8 *>(pIn); *p; p++) {
     char bytes[4];
     // a code PC's font has no character for is a space, as PC drew it
     uint32 u = GxtCodeToUnicode(*p);
-    int32 length = Utf8Encode(u ? u : ' ', bytes);
+    int32 length = Encode(u ? u : ' ', bytes);
     if (n + length >= Size)
       break;
     for (int32 i = 0; i < length; i++)
@@ -95,7 +95,7 @@ int32 GxtTextToUtf8(const char *pIn, char *pOut, int32 Size) {
   return n;
 }
 
-uint32 UnicodeUpperCase(uint32 c) {
+uint32 CUtf8::UpperCase(uint32 c) {
   if (c >= 'a' && c <= 'z')
     return c - 0x20;
   if (c < 0x80)

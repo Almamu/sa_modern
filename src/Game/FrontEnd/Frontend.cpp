@@ -1262,23 +1262,25 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
                                              "FED_FXH"};
         const int8 Action =
             aScreens[CurrentScreen].m_aEntries[OptionLoop].m_nAction;
-        const int Level =
-            Action == MENUOPT_PARTICLE_QUALITY     ? GetParticleQuality()
-            : Action == MENUOPT_REFLECTION_QUALITY ? GetReflectionQuality()
-                                                   : GetCloudQuality();
+        const int Level = Action == MENUOPT_PARTICLE_QUALITY
+                              ? CGraphicsQualityMgr::GetParticleQuality()
+                          : Action == MENUOPT_REFLECTION_QUALITY
+                              ? CGraphicsQualityMgr::GetReflectionQuality()
+                              : CGraphicsQualityMgr::GetCloudQuality();
         pExtraString = TheText.Get((char *)Levels[Level]);
         break;
       }
       case MENUOPT_VEGETATION_QUALITY: {
         static const char *const Levels[] = {"FEM_OFF", "FED_FXL", "FED_FXM"};
-        pExtraString = TheText.Get((char *)Levels[GetVegetationQuality()]);
+        pExtraString = TheText.Get(
+            (char *)Levels[CGraphicsQualityMgr::GetVegetationQuality()]);
         break;
       }
       case MENUOPT_TEXTURE_FILTERING: {
         // Off, or the anisotropy's samples ("16X"; the card's most for its
         // default). Greyed where the renderer has no anisotropic filtering
         // (only Direct3D 9 has), as PC's greyed rows
-        const int Level = TextureAnisotropyShown();
+        const int Level = CGraphicsQualityMgr::TextureAnisotropyShown();
         if (Level <= 1)
           pExtraString = TheText.Get((char *)"FEM_OFF");
         else {
@@ -1287,7 +1289,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
           AsciiToGxtChar(Text, PrintString);
           pExtraString = PrintString;
         }
-        if (!IsTextureAnisotropyAvailable())
+        if (!CGraphicsQualityMgr::IsTextureAnisotropyAvailable())
           CFont::SetColor(CRGBA(14, 30, 47, 255));
         break;
       }
@@ -1418,7 +1420,7 @@ void CMenuManager::DrawStandardMenus(bool8 DrawingCurrentScreen) {
         break;
       case MENUOPT_SHADOW_QUALITY: // Display > Graphics' Shadow Quality row
                                    // (#6025; #6026's levels)
-        switch (GetShadowQuality()) {
+        switch (CGraphicsQualityMgr::GetShadowQuality()) {
         case SHADOW_QUALITY_DISABLED:
           pExtraString = TheText.Get("FED_SHD");
           break;

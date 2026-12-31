@@ -651,13 +651,15 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
     if (CMenuManager::GetPS2Visuals() &&
-        GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+        CGraphicsQualityMgr::GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() >=
+               PARTICLE_QUALITY_HIGH) {
       // #6026: Particle Quality High, the port's: every frame, where PC's
       // highest took one in 2 (one in 4 far off)
-    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() >=
+               PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -668,7 +670,8 @@ void Fx_c::AddWheelSand(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() ==
+               PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }
@@ -740,13 +743,15 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
 
   if (distSqr <= FX_CULL_DIST * FX_CULL_DIST) {
     if (CMenuManager::GetPS2Visuals() &&
-        GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+        CGraphicsQualityMgr::GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
       if (SkipWheelSandFramePS2(pVeh, distSqr, pPlayerVehicle))
         return;
-    } else if (GetParticleQuality() >= PARTICLE_QUALITY_HIGH) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() >=
+               PARTICLE_QUALITY_HIGH) {
       // #6026: Particle Quality High, the port's: every frame, where PC's
       // highest took one in 2 (one in 4 far off)
-    } else if (GetParticleQuality() >= PARTICLE_QUALITY_LOW) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() >=
+               PARTICLE_QUALITY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 1) {
         return;
       }
@@ -757,7 +762,8 @@ void Fx_c::AddWheelDust(CVehicle *pVeh, CVector pos, bool8 bWheelsSpinning,
           return;
         }
       }
-    } else if (GetParticleQuality() == PARTICLE_QUALITY_VERY_LOW) {
+    } else if (CGraphicsQualityMgr::GetParticleQuality() ==
+               PARTICLE_QUALITY_VERY_LOW) {
       if ((FX_FRAME_COUNTER + pVeh->GetModelIndex()) & 3) {
         return;
       }

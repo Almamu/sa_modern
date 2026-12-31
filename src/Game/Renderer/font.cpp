@@ -1551,7 +1551,7 @@ uint8 CFont::CellWidth(int32 face, uint8 Cell) {
 }
 
 uint32 CFont::NextGlyph(const char *&pCharacters, int32 face) {
-  uint32 codepoint = Utf8Next(pCharacters);
+  uint32 codepoint = CUtf8::Next(pCharacters);
   int32 cell = CellForCodepoint(face, codepoint);
   if (cell >= 0)
     return cell;
@@ -1561,5 +1561,5 @@ uint32 CFont::NextGlyph(const char *&pCharacters, int32 face) {
 }
 
 uint32 CFont::UpperCaseCodepoint(uint32 Codepoint) {
-  return UnicodeUpperCase(Codepoint);
+  return CUtf8::UpperCase(Codepoint);
 }

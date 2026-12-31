@@ -258,7 +258,7 @@ void CStreaming::DescribeFile(int32 index, char *pText, int32 size) {
 // vehicles and the other clump models have none: their code needs their frames
 // and bones, so they stay not drawn
 bool CStreaming::HasStandIn(int32 index) {
-  if (!MissingAssetsShown())
+  if (!CMissingAssets::IsShown())
     return false;
   if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
     return CTxdStore::IsValidSlot(index - RESOURCE_ID_TXD);
@@ -282,7 +282,7 @@ void CStreaming::LoadStandIn(int32 index) {
   else {
     CAtomicModelInfo *pModelInfo =
         CModelInfo::GetModelInfo(index)->AsAtomicModelInfoPtr();
-    RpAtomic *pAtomic = MissingAssetsCreateAtomic(index);
+    RpAtomic *pAtomic = CMissingAssets::CreateAtomic(index);
     if (pAtomic == nullptr)
       return;
     // as CFileLoader::SetRelatedModelInfoCB sets up a model's atomic

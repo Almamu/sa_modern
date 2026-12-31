@@ -33,8 +33,8 @@ void CText::ConvertTableToUtf8(CKeyArray &Keys, CData &Data) {
     if (b < 0x80) {
       pNew[n++] = (char)b;
     } else {
-      uint32 u = GxtCodeToUnicode(b);
-      n += Utf8Encode(u ? u : ' ', &pNew[n]);
+      uint32 u = CUtf8::GxtCodeToUnicode(b);
+      n += CUtf8::Encode(u ? u : ' ', &pNew[n]);
     }
   }
   pOffsets[Data.Count] = n;

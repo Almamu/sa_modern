@@ -391,7 +391,7 @@ void CPlantMgr::SelectPlantModels(bool bPS2Visuals) {
 // the second
 void CPlantMgr::Render() {
   // #6026: Vegetation's Off, PC's at Visual FX Low
-  if (GetVegetationQuality() == VEGETATION_QUALITY_OFF)
+  if (CGraphicsQualityMgr::GetVegetationQuality() == VEGETATION_QUALITY_OFF)
     return;
 
   const bool bPS2Visuals = CMenuManager::GetPS2Visuals(); // #5791

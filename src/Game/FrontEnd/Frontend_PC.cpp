@@ -397,7 +397,7 @@ void CMenuManager::SaveSettings() {
       m_PrefsAntiAliasing == ANTIALIASING_FXAA_LEVEL ? 1 : m_PrefsAntiAliasing;
   // #6026: the FX level the split settings are closest to, kept for the builds
   // from before (GraphicsQuality.h)
-  Settings.fxQuality = GraphicsQualityToFx();
+  Settings.fxQuality = CGraphicsQualityMgr::ToFx();
   Settings.lod = m_PrefsLOD;
   Settings.subtitles = m_PrefsShowSubtitles != 0;
   // PC's Widescreen row: kept, as PC's file has it, and ignored (#5554:
@@ -625,8 +625,8 @@ void CMenuManager::LoadSettings() {
   // #6026: Visual FX Quality's split settings, sa.ini's or, from a sa.ini
   // from before, Visual FX Quality's; a new sa.ini's are Medium's, PC's FX
   // Very High
-  LoadGraphicsQuality();
-  g_fx.SetFxQuality((FxQuality_e)GraphicsQualityToFx());
+  CGraphicsQualityMgr::Load();
+  g_fx.SetFxQuality((FxQuality_e)CGraphicsQualityMgr::ToFx());
 
   // the Antialiasing row's value (#5683): the level, with FXAA's bit when the
   // port's FXAA setting is on
@@ -1021,13 +1021,14 @@ int32 CMenuManager::GetGraphicsPreset() {
   const CMenuManager &Menu = FrontEndMenuManager;
   for (int32 i = 0; i < NUM_GRAPHICS_PRESETS; i++) {
     const GraphicsPresetValues &p = GraphicsPresets[i];
-    if (GetShadowQuality() == p.Shadow && GetParticleQuality() == p.Particle &&
-        GetVegetationQuality() == p.Vegetation &&
-        GetReflectionQuality() == p.Reflection &&
-        GetCloudQuality() == p.Cloud &&
-        (GetTextureAnisotropy() == p.Anisotropy ||
+    if (CGraphicsQualityMgr::GetShadowQuality() == p.Shadow &&
+        CGraphicsQualityMgr::GetParticleQuality() == p.Particle &&
+        CGraphicsQualityMgr::GetVegetationQuality() == p.Vegetation &&
+        CGraphicsQualityMgr::GetReflectionQuality() == p.Reflection &&
+        CGraphicsQualityMgr::GetCloudQuality() == p.Cloud &&
+        (CGraphicsQualityMgr::GetTextureAnisotropy() == p.Anisotropy ||
          (p.Anisotropy == TEXTURE_ANISOTROPY_MAX &&
-          TextureAnisotropyShown() >= 16)) &&
+          CGraphicsQualityMgr::TextureAnisotropyShown() >= 16)) &&
         (Menu.m_PrefsMipMap != 0) == (p.MipMap != 0) &&
         (Menu.m_PrefsAntiAliasing & ~ANTIALIASING_FXAA_LEVEL) ==
             p.AntiAliasing &&
@@ -1053,12 +1054,12 @@ int32 CMenuManager::ms_nGraphicsPresetShown = -1;
 void CMenuManager::ApplyGraphicsPresetRows(int32 Preset) {
   CMenuManager &Menu = FrontEndMenuManager;
   const GraphicsPresetValues &p = GraphicsPresets[Preset];
-  SetShadowQuality(p.Shadow);
-  SetParticleQuality(p.Particle);
-  SetVegetationQuality(p.Vegetation);
-  SetReflectionQuality(p.Reflection);
-  SetCloudQuality(p.Cloud);
-  SetTextureAnisotropy(p.Anisotropy);
+  CGraphicsQualityMgr::SetShadowQuality(p.Shadow);
+  CGraphicsQualityMgr::SetParticleQuality(p.Particle);
+  CGraphicsQualityMgr::SetVegetationQuality(p.Vegetation);
+  CGraphicsQualityMgr::SetReflectionQuality(p.Reflection);
+  CGraphicsQualityMgr::SetCloudQuality(p.Cloud);
+  CGraphicsQualityMgr::SetTextureAnisotropy(p.Anisotropy);
   if (Menu.m_MainMenu && (Menu.m_PrefsMipMap != 0) != (p.MipMap != 0)) {
     Menu.m_PrefsMipMap = p.MipMap;
     RwTextureSetMipmapping(Menu.m_PrefsMipMap);
@@ -1538,7 +1539,7 @@ void CMenuManager::SetDisplayPageDefaults(int8 Screen) {
     // #6026: Medium, PC's Visual FX Very High (the user's levels,
     // 2026-12-29)
     g_fx.SetFxQuality(FX_QUALITY_VERY_HIGH);
-    SetGraphicsQualityFromFx(FX_QUALITY_VERY_HIGH);
+    CGraphicsQualityMgr::SetFromFx(FX_QUALITY_VERY_HIGH);
     m_PrefsLOD = LOD_DEFAULT;
     CRenderer::SetLodDistanceScale(m_PrefsLOD);
     m_PrefsMipMap = true;
@@ -1712,28 +1713,34 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
   // #6026: Visual FX Quality's split settings (GraphicsQuality.h), the next
   // level or the one before, wrapping as Visual FX Quality's did; used at once
   case MENUOPT_PARTICLE_QUALITY:
-    SetParticleQuality((GetParticleQuality() + (LeftRight < 0 ? -1 : 1) +
-                        NUM_PARTICLE_QUALITIES) %
-                       NUM_PARTICLE_QUALITIES);
+    CGraphicsQualityMgr::SetParticleQuality(
+        (CGraphicsQualityMgr::GetParticleQuality() + (LeftRight < 0 ? -1 : 1) +
+         NUM_PARTICLE_QUALITIES) %
+        NUM_PARTICLE_QUALITIES);
     break;
   case MENUOPT_VEGETATION_QUALITY:
-    SetVegetationQuality((GetVegetationQuality() + (LeftRight < 0 ? -1 : 1) +
-                          NUM_VEGETATION_QUALITIES) %
-                         NUM_VEGETATION_QUALITIES);
+    CGraphicsQualityMgr::SetVegetationQuality(
+        (CGraphicsQualityMgr::GetVegetationQuality() +
+         (LeftRight < 0 ? -1 : 1) + NUM_VEGETATION_QUALITIES) %
+        NUM_VEGETATION_QUALITIES);
     break;
   case MENUOPT_REFLECTION_QUALITY:
-    SetReflectionQuality((GetReflectionQuality() + (LeftRight < 0 ? -1 : 1) +
-                          NUM_REFLECTION_QUALITIES) %
-                         NUM_REFLECTION_QUALITIES);
+    CGraphicsQualityMgr::SetReflectionQuality(
+        (CGraphicsQualityMgr::GetReflectionQuality() +
+         (LeftRight < 0 ? -1 : 1) + NUM_REFLECTION_QUALITIES) %
+        NUM_REFLECTION_QUALITIES);
     break;
   case MENUOPT_CLOUD_QUALITY:
-    SetCloudQuality(
-        (GetCloudQuality() + (LeftRight < 0 ? -1 : 1) + NUM_CLOUD_QUALITIES) %
+    CGraphicsQualityMgr::SetCloudQuality(
+        (CGraphicsQualityMgr::GetCloudQuality() + (LeftRight < 0 ? -1 : 1) +
+         NUM_CLOUD_QUALITIES) %
         NUM_CLOUD_QUALITIES);
     break;
   case MENUOPT_TEXTURE_FILTERING:
-    SetTextureAnisotropy(
-        NextTextureAnisotropy(GetTextureAnisotropy(), LeftRight < 0 ? -1 : 1));
+    CGraphicsQualityMgr::SetTextureAnisotropy(
+        CGraphicsQualityMgr::NextTextureAnisotropy(
+            CGraphicsQualityMgr::GetTextureAnisotropy(),
+            LeftRight < 0 ? -1 : 1));
     break;
   case MENUOPT_WINDOW_MODE:
     // Full Screen, Borderless, Windowed (#5808), wrapping; Enter steps on as
@@ -1995,13 +2002,14 @@ bool8 CMenuManager::ProcessPCMenuOptions(int8 LeftRight,
       g_fx.SetFxQuality(FX_QUALITY_MEDIUM);
     // #6026: the row sets each of its split settings to the level's, as PC's
     // decided them all
-    SetGraphicsQualityFromFx(g_fx.GetFxQuality());
+    CGraphicsQualityMgr::SetFromFx(g_fx.GetFxQuality());
     SaveSettings();
     break;
   case MENUOPT_SHADOW_QUALITY: // #6025: the next one, or the one before,
                                // wrapping as Visual FX Quality's
-    SetShadowQuality(
-        (GetShadowQuality() + (LeftRight < 0 ? -1 : 1) + NUM_SHADOW_QUALITIES) %
+    CGraphicsQualityMgr::SetShadowQuality(
+        (CGraphicsQualityMgr::GetShadowQuality() + (LeftRight < 0 ? -1 : 1) +
+         NUM_SHADOW_QUALITIES) %
         NUM_SHADOW_QUALITIES);
     break;
   case MENUOPT_PLAY_MODE:

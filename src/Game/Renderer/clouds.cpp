@@ -1244,7 +1244,7 @@ void CClouds::VolumetricCloudsRender() {
     return;
 
   // #6026: Cloud Quality's levels in place of PC's Visual FX ones
-  const int cloudQuality = GetCloudQuality();
+  const int cloudQuality = CGraphicsQualityMgr::GetCloudQuality();
 
   m_fVolumetricCloudDensity = 1.0f;
   if (cloudQuality == CLOUD_QUALITY_LOW)
