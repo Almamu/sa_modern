@@ -9,6 +9,7 @@
 
 #define rwID_TXDPARENTPLUGIN 0x0253F2F5
 
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log, written by its own thread (#5733)
 #include "../FrontEnd/Frontend.h"
 #include "../Renderer/MissingAssets.h"
 #include "../skeleton/platform.h" // psFatalErrorMessage (#5711)
@@ -16,6 +17,8 @@
 
 static RwInt32 ms_txdPluginOffset;
 int32 CTxdStore::ms_lastSlotFound;
+int32 CTxdStore::ms_nNumSlotsUsed;
+bool CTxdStore::ms_bDataRoomLogged;
 RwTexDictionary *CTxdStore::ms_pStoredTxd;
 CPool<TxdDef, TxdDef> *CTxdStore::ms_pTxdPool;
 static int16 gSpecialSlots[NUM_TXD_SPECIAL_SLOTS];
@@ -72,6 +75,16 @@ void CTxdStore::GameShutdown() {
 int32 CTxdStore::AddTxdSlot(const char *pName) {
   TxdDef *pTxdDef = ms_pTxdPool->New();
 
+  // #6065: a full pool's New gives no slot, and PC wrote through it. The data
+  // stops short of it (IsDataRoomLeft), so this is the game's own past its
+  // TXDSTORE_GAME_SLOTS
+  if (pTxdDef == nullptr) {
+    PortLogError("txd: no slot left for %s: the pool's %d are in use (#6065)\n",
+                 pName, ms_pTxdPool->GetSize());
+    return -1;
+  }
+  ms_nNumSlotsUsed++;
+
   pTxdDef->pTxd = nullptr;
   pTxdDef->refCount = 0;
   pTxdDef->parentId = -1;
@@ -88,6 +101,20 @@ void CTxdStore::RemoveTxdSlot(int32 index) {
     RwTexDictionaryDestroy(pTxdDef->pTxd);
 
   ms_pTxdPool->Delete(ms_pTxdPool->GetSlot(index));
+  ms_nNumSlotsUsed--;
+}
+
+bool CTxdStore::IsDataRoomLeft() {
+  if (ms_nNumSlotsUsed < ms_pTxdPool->GetSize() - TXDSTORE_GAME_SLOTS)
+    return true;
+  if (!ms_bDataRoomLogged) {
+    ms_bDataRoomLogged = true;
+    PortLogWarn("txd: the data has filled the texture dictionary pool (%d "
+                "slots, %d of them kept for the game's own): the dictionaries "
+                "past it are left out (#6065)\n",
+                ms_pTxdPool->GetSize(), TXDSTORE_GAME_SLOTS);
+  }
+  return false;
 }
 
 int32 CTxdStore::FindTxdSlot(const char *pName) {

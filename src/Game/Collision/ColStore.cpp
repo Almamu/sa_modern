@@ -72,6 +72,11 @@ void CColStore::Shutdown() {
 int32 CColStore::AddColSlot(const char *pName) {
   ColDef *pColDef = ms_pColPool->New();
 
+  // #6065: a full pool's New gives no slot, and PC wrote through it; the
+  // archive's entry is left out (LoadCdDirectory says so)
+  if (pColDef == nullptr)
+    return -1;
+
   pColDef->loaded = false;
   pColDef->required = false;
   pColDef->inMemoryAlways = false;

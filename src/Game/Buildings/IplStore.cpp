@@ -153,6 +153,11 @@ void CIplStore::Shutdown() {
 int32 CIplStore::AddIplSlot(const char *pName) {
   IplDef *pIplDef = ms_pPool->New();
 
+  // #6065: a full pool's New gives no slot, and PC wrote through it; the
+  // archive's entry is left out (LoadCdDirectory says so)
+  if (pIplDef == nullptr)
+    return -1;
+
   pIplDef->loaded = false;
   pIplDef->required = false;
   pIplDef->bb.Init();
@@ -271,12 +276,17 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumObjectInstance; i++) {
         pEntity = CFileLoader::LoadObjectInstance(
             &p_Header->pObjectInstances[i], nullptr);
+        // #6065: none for a model that isn't loaded (its .ide line left out);
+        // PC wrote through the null instance
+        if (pEntity == nullptr)
+          continue;
         pEntity->SetIplIndex(index);
 
         if (pEntity->GetLodIndex() != -1 && pEntityArray) {
           CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
           pEntity->SetLod(pLod);
-          pLod->AddLodChild();
+          if (pLod) // #6065: none when its model isn't loaded
+            pLod->AddLodChild();
         } else {
           pEntity->SetLod(nullptr);
         }
@@ -309,12 +319,17 @@ bool CIplStore::LoadIpl(int32 index, uint8 *pData, int32 size) {
           switch (status) {
           case LOADING_INSTANCES:
             pEntity = CFileLoader::LoadObjectInstance(pLine);
+            // #6065: none for a model that isn't loaded (its .ide line left
+            // out); PC wrote through the null instance
+            if (pEntity == nullptr)
+              break;
             pEntity->SetIplIndex(index);
 
             if (pEntity->GetLodIndex() != -1 && pEntityArray) {
               CEntity *pLod = pEntityArray[pEntity->GetLodIndex()];
               pEntity->SetLod(pLod);
-              pLod->AddLodChild();
+              if (pLod) // #6065: none when its model isn't loaded
+                pLod->AddLodChild();
             } else {
               pEntity->SetLod(nullptr);
             }
@@ -370,6 +385,10 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
       for (UInt32 i = 0; i < (UInt32)p_Header->iNumObjectInstance; i++) {
         pEntity = CFileLoader::LoadObjectInstance(
             &p_Header->pObjectInstances[i], nullptr);
+        // #6065: none for a model that isn't loaded (its .ide line left out);
+        // PC wrote through the null instance
+        if (pEntity == nullptr)
+          continue;
         pEntity->SetIplIndex(index);
 
         CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
@@ -412,6 +431,10 @@ bool CIplStore::LoadIplBoundingBox(int32 index, uint8 *pData, int32 size) {
           switch (status) {
           case LOADING_INSTANCES: {
             pEntity = CFileLoader::LoadObjectInstance(pLine);
+            // #6065: none for a model that isn't loaded (its .ide line left
+            // out); PC wrote through the null instance
+            if (pEntity == nullptr)
+              break;
             pEntity->SetIplIndex(index);
 
             CEntity *pLod = nullptr; // #6064: GetLodFromIndexArray's bound
