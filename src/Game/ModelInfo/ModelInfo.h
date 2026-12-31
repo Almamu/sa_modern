@@ -150,5 +150,10 @@ public:
 // before its body: cl 13 compiles them, and every caller, at the end of the
 // unit (#3750)
 inline CBaseModelInfo *CModelInfo::GetModelInfo(int32 nModelIndex) {
+  // #6065: an id outside the table is no model. PC read whatever was before or
+  // past ms_modelInfoPtrs; the ids a save or a script gives (uint16s and
+  // int32s) go past the 32768 ids now as they went past PC's 20000
+  if (nModelIndex < 0 || nModelIndex >= NUM_MODEL_INFOS)
+    return nullptr;
   return ms_modelInfoPtrs[nModelIndex];
 }

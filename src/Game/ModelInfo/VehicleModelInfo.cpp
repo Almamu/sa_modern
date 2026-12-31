@@ -5,6 +5,7 @@
 #include "../Core/ModelIds.h"
 #include "../Core/Timer.h"
 #include "../Core/player.h"
+#include "../Maths/Maths.h"
 #include "../Pipes/CarFXRenderer.h"
 #include "../Renderer/CustomCarPlateMgr.h"
 #include "../Renderer/HierarchyIds.h"
@@ -1514,13 +1515,15 @@ int32 CVehicleModelInfo::GetStockLookAlike(int32 modelId) {
       continue;
     tHandlingData *pOtherHandling =
         mod_HandlingManager.GetPointer((uint8)pOther->GetHandlingId());
-    // the same list first, then the nearest mass and top speed
+    // the same list first, then the nearest mass and top speed, each as a
+    // fraction of the vehicle's own
     float score =
-        (pOther->GetVehicleList() == pModel->GetVehicleList() ? 0.0f
-                                                              : 1000000.0f) +
-        fabsf(pOtherHandling->fMass - pHandling->fMass) +
-        100.0f * fabsf(pOtherHandling->Transmission.m_fMaxVelocity -
-                       pHandling->Transmission.m_fMaxVelocity);
+        (pOther->GetVehicleList() == pModel->GetVehicleList() ? 0.0f : 100.0f) +
+        fabsf(pOtherHandling->fMass - pHandling->fMass) /
+            CMaths::Max(pHandling->fMass, 1.0f) +
+        fabsf(pOtherHandling->Transmission.m_fMaxVelocity -
+              pHandling->Transmission.m_fMaxVelocity) /
+            CMaths::Max(pHandling->Transmission.m_fMaxVelocity, 0.01f);
     if (best == -1 || score < bestScore) {
       best = id;
       bestScore = score;
