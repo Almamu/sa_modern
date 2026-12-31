@@ -3652,7 +3652,10 @@ Int8 CRunningScript::ProcessCommands200To299(Int32 CurrCommand) {
       pVehicle = pPed->m_pMyVehicle;
     else
       pVehicle = nullptr;
-    NewStoreVehicleIndex = CPools::GetVehiclePool().GetIndex(pVehicle);
+    // A char on foot has no car: PC took the index of a null pointer and read
+    // its flags byte far outside the pool; -1 is the scripts' handle of none.
+    NewStoreVehicleIndex =
+        pVehicle ? CPools::GetVehiclePool().GetIndex(pVehicle) : -1;
     if (NewStoreVehicleIndex != CTheScripts::StoreVehicleIndex) {
       if (IsThisAMissionScript) {
         pOldStoreVehicle =
