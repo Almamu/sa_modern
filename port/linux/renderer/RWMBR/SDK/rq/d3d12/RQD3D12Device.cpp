@@ -72,6 +72,9 @@ struct Frame {
   UINT64 used;
   std::vector<DeferredBase *> deletes;
   bool timed; // #6075: the overlay's timestamps were written in it
+  // smapd3d: the shadow map's caster passes' timestamps written in it, each
+  // pass's begin and end (TimerShadowMark)
+  unsigned shadowMarks;
 };
 
 // d3d12.dll's and dxgi.dll's entries, looked up at the start
@@ -257,8 +260,13 @@ void RunDeletes(Frame &frame) {
 //
 // While the overlay is shown (RQStatsWanted()), each frame writes a
 // timestamp at the start of its command list and one before it's submitted,
-// resolved into the frame's slot of a read-back buffer. The slot is read when
-// the frame comes round again, after its fence: nothing waits.
+// and two for each of the shadow map's caster passes (rq/vulkan's, at most
+// TIMER_SHADOW_PASSES a frame), resolved into the frame's slot of a read-back
+// buffer. The slot is read when the frame comes round again, after its fence:
+// nothing waits.
+
+const unsigned TIMER_SHADOW_PASSES = 2;
+const unsigned TIMER_QUERIES = 2 + 2 * TIMER_SHADOW_PASSES; // a frame's
 
 ID3D12QueryHeap *timerHeap;
 ID3D12Resource *timerReadback;
@@ -271,12 +279,12 @@ bool TimerReady() {
     timerTried = true;
     D3D12_QUERY_HEAP_DESC desc = {};
     desc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
-    desc.Count = FRAMES * 2;
+    desc.Count = FRAMES * TIMER_QUERIES;
     D3D12_HEAP_PROPERTIES heap = {};
     heap.Type = D3D12_HEAP_TYPE_READBACK;
     D3D12_RESOURCE_DESC buffer = {};
     buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    buffer.Width = FRAMES * 2 * sizeof(UINT64);
+    buffer.Width = FRAMES * TIMER_QUERIES * sizeof(UINT64);
     buffer.Height = 1;
     buffer.DepthOrArraySize = 1;
     buffer.MipLevels = 1;
@@ -304,31 +312,63 @@ bool TimerReady() {
   return timerHeap != nullptr;
 }
 
-// the frame in this slot, done (its fence waited for): its time published
+unsigned long long TimerNanoseconds(UINT64 begin, UINT64 end) {
+  return (unsigned long long)((double)(end - begin) * 1e9 /
+                              (double)timerFrequency);
+}
+
+// the frame in this slot, done (its fence waited for): its times published
 void TimerRead(Frame &frame) {
   if (!frame.timed)
     return;
   frame.timed = false;
-  UINT64 begin = timerStamps[frameIndex * 2],
-         end = timerStamps[frameIndex * 2 + 1];
-  if (end > begin)
-    RQStatsGpuFrame((unsigned long long)((double)(end - begin) * 1e9 /
-                                         (double)timerFrequency));
+  const UINT64 *stamps = timerStamps + frameIndex * TIMER_QUERIES;
+  if (stamps[1] > stamps[0])
+    RQStatsGpuFrame(TimerNanoseconds(stamps[0], stamps[1]));
+  if (frame.shadowMarks >= 2) {
+    unsigned long long shadow = 0;
+    for (unsigned i = 0; i + 1 < frame.shadowMarks; i += 2)
+      if (stamps[3 + i] > stamps[2 + i])
+        shadow += TimerNanoseconds(stamps[2 + i], stamps[3 + i]);
+    RQStatsGpuShadow(shadow);
+  }
 }
 
 void TimerBegin(Frame &frame) {
+  frame.shadowMarks = 0;
   frame.timed = RQStatsWanted() && TimerReady();
   if (frame.timed)
-    list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2);
+    list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                   frameIndex * TIMER_QUERIES);
 }
 
 void TimerEnd(Frame &frame) {
   if (!frame.timed)
     return;
-  list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2 + 1);
-  list->ResolveQueryData(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2,
-                         2, timerReadback,
-                         (UINT64)frameIndex * 2 * sizeof(UINT64));
+  list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                 frameIndex * TIMER_QUERIES + 1);
+  // a caster pass begun and not ended counts nothing
+  frame.shadowMarks &= ~1u;
+  list->ResolveQueryData(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                         frameIndex * TIMER_QUERIES, 2 + frame.shadowMarks,
+                         timerReadback,
+                         (UINT64)frameIndex * TIMER_QUERIES * sizeof(UINT64));
+}
+
+// smapd3d: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
+// TimerShadowMark: its begin and end timestamps, at most TIMER_SHADOW_PASSES
+// passes a frame
+void TimerShadowMark(RQGpuMark mark) {
+  Frame &frame = frames[frameIndex];
+  if (!recording || !frame.timed)
+    return;
+  const bool begin = mark == RQGM_ShadowBegin;
+  if ((frame.shadowMarks % 2 == 0) != begin ||
+      frame.shadowMarks >= 2 * TIMER_SHADOW_PASSES)
+    return;
+  list->EndQuery(timerHeap, D3D12_QUERY_TYPE_TIMESTAMP,
+                 frameIndex * TIMER_QUERIES + 2 + frame.shadowMarks);
+  frame.shadowMarks++;
 }
 
 void BeginFrame() {
@@ -1790,8 +1830,8 @@ void OS_ScreenSwapBuffers() { d12::Present(); }
 
 void RQ_Command_rqDebugMarker(char *&qData) {}
 
-// #6075: the performance overlay's GPU mark: Direct3D 12 has no shadow map
-// yet, so only its frames are timed
+// #6075: the performance overlay's GPU mark, a shadow map caster pass's
+// begin or end (smapd3d)
 void RQ_Command_rqGpuMark(char *&qData) {
-  RQ_PopFromQueue<unsigned int>(qData);
+  d12::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
 }

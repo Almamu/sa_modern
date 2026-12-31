@@ -52,6 +52,23 @@ It's written after `rq/metal`, the other renderer with a state-object API, and d
 `$GTASA_PORT_D3D11_DEBUG` turns the Direct3D debug layer on (the Windows SDK's, or Windows' Graphics Tools feature);
 `$GTASA_PORT_TRACE` and `$GTASA_PORT_LOG` work as for the other renderers.
 
+## The shadow map (both)
+
+Shadow Quality High and Very High's shadow map (#6025, [docs/linux-port.md](linux-port.md), docs/settings.md's
+`ShadowQuality`) is drawn on Direct3D 11 and 12 as on Vulkan (smapd3d; until then both drew Medium's shadows there).
+Nothing of it is the backends' own: the game sets up the cascades, the casters and the matrices
+(`src/Game/Renderer/ShadowMap.cpp`), RWMBR's driver draws the casters into the map's camera texture and gives the
+receivers the map on texture unit 2 (`bawines2.cpp`'s `PortShadowMap...`), and the caster and receiver shaders are the
+DXBC table's (`tools/vkspirv.py`'s `shadow_map()` sets, compiled by `tools/dxbc.py` like every other). The map is a
+render target like the others: an atlas of the cascades' squares (High's 10240x4096, Very High's 12288x8192), RGBA
+holding the packed depth, with a 24-bit depth (`DXGI_FORMAT_D24_UNORM_S8_UINT`), each square drawn through the
+viewport and cleared as a quad within the scissor. The receivers read it with their own percentage-closer filter, so
+neither backend needs a depth texture or a comparison sampler. As the other render targets it's RGBA16_UNORM with
+Smooth Gradients (else RGBA8), as on Vulkan and Metal.
+
+The performance overlay's Detailed panel times the caster passes on the GPU (#6075's timestamps around the first two
+caster passes of a frame, as Vulkan's).
+
 ## Frame Pacing (both)
 
 Screen's Frame Pacing (`[Display] FramePacing`, #5588, [docs/linux-port.md](linux-port.md#frame-pacing)) works on
