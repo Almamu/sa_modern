@@ -2201,7 +2201,9 @@ a private prefix (its own registry, Documents and LocalAppData; the game folder'
 permissions, which Wine reports as access denied): no "Personal" and a writable game folder take `data`; a read-only
 `data` takes the shell's Documents; the registry's value present takes the registry's Documents, as before; saves split
 across Documents and `data` with a clash come over with nothing lost, `sa.ini` only in LocalAppData is copied, and a
-second start copies nothing; with nothing writable the message box lists the three folders.
+second start copies nothing; with nothing writable the message box lists the three folders. On the user's Windows 11 laptop, a 32-bit build of
+`UserFolder.cpp` without a manifest, run with a limited token from a folder in Program Files (x86), was virtualised: its
+write test passed through the VirtualStore, and `data` was refused for the next candidate.
 
 ### Languages
 

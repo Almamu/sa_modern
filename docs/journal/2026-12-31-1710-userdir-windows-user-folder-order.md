@@ -57,6 +57,12 @@ A follow-up of #4427's wdatA (2026-12-07), which is closed. userdir.
   | G: no sa.ini anywhere, gta_sa.set in `data` | | gta_sa.set copied |
   | H: nothing writable | message box, Documents given | the same |
 
+- **The VirtualStore, on the user's Windows 11 laptop.** A 32-bit cl build with `/MANIFEST:NO` of `UserFolder.cpp`
+  and a probe calling `CUserFolder::Choose` over `[<exe folder>\data, C:\gtasa-test\userdir\docs]` (never the real
+  Documents) ran as a limited-token scheduled task. From a folder in C:\gtasa-test: `TokenVirtualizationEnabled` 1,
+  `data` taken. From a temporary `C:\Program Files (x86)\gtasa-userdir-probe`: `TokenVirtualizationEnabled` 1, the
+  plain write test passed (the file went to `%LOCALAPPDATA%\VirtualStore\Program Files (x86)\gtasa-userdir-probe\data`),
+  and the check refused `data` and took the next candidate. The folder, its VirtualStore copy and the task were deleted.
 - The first probe run found `User Tracks\album` not copied (error 3): `BringOver` runs before `InitUserDirectories`
   makes the user folder's own `User Tracks`. `BringFolder` now makes its target first.
 - `tools/format.py --check`, `tools/check-system-calls.py`, the Linux x86-64 port with `-DGTASA_PORT_WERROR=ON`.
