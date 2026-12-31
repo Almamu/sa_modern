@@ -58,6 +58,19 @@
     differed on the LSPD car's door more than two runs of either. It's the same run-to-run variation (the dirt), and
     it was gone with the binaries copied to paths of the same length and more runs to compare.
 
+- The bench (`bench.py run`, main and the branch in turn, a warm-up round and two of 20 s, Vulkan, 2560x1440, the
+  user's sa.ini, PS2 Visuals on; medians of the rounds):
+
+  | scene | draws (main / branch) | shader selects | scene phase ms | main thread CPU ms | frame ms |
+  |---|---|---|---|---|---|
+  | sf-downtown (traffic) | 1,943 / 1,544 | 1,236 / 862 | 2.11 / 1.71 | 4.23 / 3.90 | 4.73 / 4.04 |
+  | ls-downtown | 2,598 / 2,595 | 1,119 / 1,124 | 2.48 / 2.52 | 4.11 / 4.28 | 4.42 / 4.49 |
+  | grove | 3,084 / 3,065 | 1,873 / 1,853 | 3.08 / 3.21 | 4.97 / 5.01 | 5.41 / 5.33 |
+
+  San Fierro's traffic jam loses about 400 draws a frame (21%) and 0.3-0.4 ms of the main thread. The traffic still
+  sets how many cars are in view each round (the branch's first round had 1,979 draws), so the frame times move with
+  it. Los Santos downtown and Grove Street have few shiny cars in view: no change beyond the rounds' noise.
+
 **Decided:**
 - The fused shader rounds by the API's rules (round to nearest at the target's levels), not by one driver's export:
   the differences left are under an 8-bit level with Smooth Gradients and one level in a few percent of a car's
