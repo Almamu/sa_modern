@@ -1,17 +1,17 @@
 gtasa-pc for Windows, 32-bit (sa_modern's MSVC build)
 =====================================================
 
-No game files are included but the scripts and the text data files (below). You need your own copy
+No game files are included but the scripts and the data files with fixes (below). You need your own copy
 of Grand Theft Auto: San Andreas 1.0 for PC.
 
 The game's scripts with fixes are in data/script (main.scm and script.img, compiled from source; the
 release notes list the fixes). Copying this folder into the game's replaces the game's own two: keep
 a copy of yours first (data/script/README.txt).
 
-The game's text data files with fixes are in data/, models/effects.fxp, stream.ini and audio/CONFIG
-(the .dat, .ide and .ipl files, handling.cfg and the rest, each the 1.0 file but for the fixes the
-release notes list): copying them replaces the game's own, so keep a copy of yours first
-(data/README-data-files.txt).
+The game's data fixes are two resource packs, in resourcepacks/ ("sa_modern fixes" and "sa_modern
+map fixes", each the 1.0 files with the fixes the release notes list): copying resourcepacks/ into
+your game's folder installs them, and the Mods window (F10) turns each off. Without them the game
+reads its own 1.0 data files, with their bugs (data/README-data-files.txt).
 
 Install: copy everything here (gta_sa.exe, gta_sa.pdb and the DLLs) into your game's folder. Keep a
 copy of your own gta_sa.exe first: this one replaces it. Windows 10 or later (32-bit or 64-bit).

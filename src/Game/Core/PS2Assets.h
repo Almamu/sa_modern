@@ -58,7 +58,9 @@ public:
   // gtasamf's check of a resource pack (gtasamf_embed_resources.check_entry,
   // at gtasamf's start): a pack holding any of the PS2 disc's map must hold all
   // of it, as the copied set must, or it's refused with the reason in pReason
-  // (UTF-8, size bytes); every other pack is accepted. pFolder is absolute,
+  // (UTF-8, size bytes). A pack whose pack.ini says `requires = pc-map` in
+  // its [sa_modern] section (sa_data_files' map fixes) is refused while the
+  // PS2's map is in use; every other pack is accepted. pFolder is absolute,
   // ppFiles count paths relative to it, both UTF-8
   static bool CheckEntry(const char *pFolder, const char *const *ppFiles,
                          uint32_t count, char *pReason, size_t size);
