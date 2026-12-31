@@ -18,60 +18,76 @@
 // and kept in the extension record at the end of the save's padding, which only
 // a game with the PS2 set reads (and only while it still fits the save). With
 // PC's files, nothing changes: every function gives back what it's given.
-namespace SaveTranslation {
+// #6145: was namespace SaveTranslation, its state and helpers file-scope
+class CSaveTranslation {
+public:
+  // whether saves are translated (the PS2 asset set in use)
+  static bool Active();
 
-// whether saves are translated (the PS2 asset set in use)
-bool Active();
+  // the save round trip's test with no game files (SaveRoundTrip.cpp,
+  // tools/save-roundtrip.py codec --ps2): translation on, with PC's side from
+  // pc-map.txt's text and the running game's from tests/saves/ps2-map.txt's
+  // (the same format); false if either has no model
+  static bool UseTestTables(const char *pPcText, size_t pcSize,
+                            const char *pRunText, size_t runSize);
 
-// the save round trip's test with no game files (SaveRoundTrip.cpp,
-// tools/save-roundtrip.py codec --ps2): translation on, with PC's side from
-// pc-map.txt's text and the running game's from tests/saves/ps2-map.txt's (the
-// same format); false if either has no model
-bool UseTestTables(const char *pPcText, size_t pcSize, const char *pRunText,
-                   size_t runSize);
+  // GenericSave's: before the blocks (the record emptied, the running game's
+  // tables made), the SIMPLE_VARIABLES structure written (the record's stamp),
+  // and after the blocks (the record to write at the end of the padding; empty
+  // with PC's files)
+  static void BeginSave();
+  static void Stamp(const void *pSimpleVariables, size_t size);
+  // #6065: room is the bytes the padding has for the record
+  static std::vector<uint8_t> EndSave(size_t room);
 
-// GenericSave's: before the blocks (the record emptied, the running game's
-// tables made), the SIMPLE_VARIABLES structure written (the record's stamp),
-// and after the blocks (the record to write at the end of the padding; empty
-// with PC's files)
-void BeginSave();
-void Stamp(const void *pSimpleVariables, size_t size);
-// #6065: room is the bytes the padding has for the record
-std::vector<uint8_t> EndSave(size_t room);
+  // GenericLoad's: before the blocks, with the save's file and the size of its
+  // SIMPLE_VARIABLES structure (the record read, if the save has one that fits
+  // it), and after them
+  static void BeginLoad(const char *pFilename, size_t simpleVariablesSize);
+  static void EndLoad();
 
-// GenericLoad's: before the blocks, with the save's file and the size of its
-// SIMPLE_VARIABLES structure (the record read, if the save has one that fits
-// it), and after them
-void BeginLoad(const char *pFilename, size_t simpleVariablesSize);
-void EndLoad();
+  // the running game's ids and indices as PC's (ToPc) and back (FromPc); -1
+  // when the other set has no equal. Identity with PC's files
+  static int32 ModelToPc(int32 index);
+  static int32 ModelFromPc(int32 index);
+  static int32 IplToPc(int32 index);
+  static int32 IplFromPc(int32 index);
+  static int32 BuildingToPc(int32 index);
+  static int32 BuildingFromPc(int32 index);
+  static int32 DummyToPc(int32 index);
+  static int32 DummyFromPc(int32 index);
+  // a streaming resource (CStreaming's index): models and IPLs as above; the
+  // other kinds that both sets number alike (nodes, car recordings, the
+  // script's) as they are; texture dictionaries, collision files and animation
+  // blocks, which the sets number by their images, have no equal
+  static int32 ResourceToPc(int32 index);
+  static int32 ResourceFromPc(int32 index);
 
-// the running game's ids and indices as PC's (ToPc) and back (FromPc); -1 when
-// the other set has no equal. Identity with PC's files
-int32 ModelToPc(int32 index);
-int32 ModelFromPc(int32 index);
-int32 IplToPc(int32 index);
-int32 IplFromPc(int32 index);
-int32 BuildingToPc(int32 index);
-int32 BuildingFromPc(int32 index);
-int32 DummyToPc(int32 index);
-int32 DummyFromPc(int32 index);
-// a streaming resource (CStreaming's index): models and IPLs as above; the
-// other kinds that both sets number alike (nodes, car recordings, the
-// script's) as they are; texture dictionaries, collision files and animation
-// blocks, which the sets number by their images, have no equal
-int32 ResourceToPc(int32 index);
-int32 ResourceFromPc(int32 index);
+  // the record: a value of the running game's, kept for a game with the PS2
+  // set, or (#6065) what's past PC's sizes, kept in any build; priority is
+  // SaveExtension::Priority's
+  static void Keep(uint8 block, uint8 kind, int32 slot, const void *pData,
+                   size_t size, uint8 priority = SaveExtension::PRIORITY_PS2);
+  // what the save's record kept (BeginLoad), or nullptr
+  static const SaveExtensionEntry *Kept(uint8 block, uint8 kind, int32 slot);
+  static const std::vector<SaveExtensionEntry> &AllKept();
 
-// the record: a value of the running game's, kept for a game with the PS2 set,
-// or (#6065) what's past PC's sizes, kept in any build; priority is
-// SaveExtension::Priority's
-void Keep(uint8 block, uint8 kind, int32 slot, const void *pData, size_t size,
-          uint8 priority = SaveExtension::PRIORITY_PS2);
-// what the save's record kept (BeginLoad), or nullptr
-const SaveExtensionEntry *Kept(uint8 block, uint8 kind, int32 slot);
-const std::vector<SaveExtensionEntry> &AllKept();
+  // the log's line for something left out of a save or skipped in a load
+  static void Skipped(const char *pWhat, int32 value);
 
-// the log's line for something left out of a save or skipped in a load
-void Skipped(const char *pWhat, int32 value);
+private:
+  // #6145: these were SaveTranslation.cpp's file-scope state and helpers
+  static bool ms_bTablesLoaded;
+  static bool ms_bTestTables; // UseTestTables
+  static bool ms_bPcMapLoaded;
+  static SaveTranslationTables ms_Tables;
+  static SaveExtension ms_Record; // what this save keeps (BeginSave)
+  static SaveExtension ms_Loaded; // what the save being loaded kept (BeginLoad)
+  static uint32 ms_nStamp;
+  static int32 ms_nSkippedCount;
 
-} // namespace SaveTranslation
+  static void ReadRunModels(const char *pDatFile);
+  static void LoadTables();
+  static void ReadRunWorld();
+  static int32 Resource(int32 index, bool toPc);
+};

@@ -29,13 +29,12 @@ const size_t kImgEntrySize = 32;
 // where the fixed copies of the disc's files are, in the game's folder
 const char kFixedFolder[] = "ps2";
 
-bool looked = false;
-bool ready = false;
-// the files the set chose for its names' paths (PS2DiscChoose)
-std::map<std::string, std::string> chosen;
+} // namespace
 
-// SHA-1 (FIPS 180-4), for the directory's check
-struct Sha1 {
+bool CPS2Disc::ms_bLooked = false;
+bool CPS2Disc::ms_bReady = false;
+
+struct CPS2Disc::Sha1 {
   uint32_t h[5] = {0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0};
   uint8_t block[64];
   size_t used = 0;
@@ -108,7 +107,18 @@ struct Sha1 {
   }
 };
 
-std::string Join(const std::string &folder, const char *name) {
+struct CPS2Disc::Paths {
+  static std::map<std::string, std::string> ms_Chosen;
+
+  static std::string Join(const std::string &folder, const char *name);
+  static bool Exists(const std::string &path);
+  static std::string InGameFolder(const char *pPath);
+  static std::string Upper(const char *pText);
+};
+
+std::map<std::string, std::string> CPS2Disc::Paths::ms_Chosen;
+
+std::string CPS2Disc::Paths::Join(const std::string &folder, const char *name) {
   std::string path = folder;
   if (!path.empty() && path[path.size() - 1] != '/' &&
       path[path.size() - 1] != '\\')
@@ -120,7 +130,7 @@ std::string Join(const std::string &folder, const char *name) {
 // the files are opened through CFileMgr, whose fopen is the port's (any case,
 // either separator); <cstdio>, which <string> brings, takes the port's rename
 // of fopen away from this file
-bool Exists(const std::string &path) {
+bool CPS2Disc::Paths::Exists(const std::string &path) {
   s_native file = CFileMgr::OpenFile(path.c_str(), "rb");
   if (file <= 0)
     return false;
@@ -130,16 +140,16 @@ bool Exists(const std::string &path) {
 
 // a path in the game's folder made absolute: the game changes its current
 // folder (CFileMgr::SetDir) between the opens
-std::string InGameFolder(const char *pPath) {
+std::string CPS2Disc::Paths::InGameFolder(const char *pPath) {
   const char *pRoot = CFileMgr::GetRootDirectory();
   if (pRoot == nullptr || pRoot[0] == '\0')
     return pPath;
-  return Join(pRoot, pPath);
+  return Paths::Join(pRoot, pPath);
 }
 
 // a name in upper case with backslashes, without the spaces gta.dat's lines
 // end with (LoadLine's)
-std::string Upper(const char *pText) {
+std::string CPS2Disc::Paths::Upper(const char *pText) {
   std::string text = pText;
   while (!text.empty() && text[text.size() - 1] == ' ')
     text.erase(text.size() - 1);
@@ -152,23 +162,20 @@ std::string Upper(const char *pText) {
   return text;
 }
 
-} // namespace
-
-bool PS2DiscIsReady() {
-  if (!looked) {
-    looked = true;
-    ready =
-        PS2DiscImageIs(InGameFolder("MODELS\\GTA3.IMG").c_str(), kGta3ImgSize,
-                       kGta3ImgEntries, kGta3ImgDirectorySha1);
-    if (ready)
+bool CPS2Disc::IsReady() {
+  if (!ms_bLooked) {
+    ms_bLooked = true;
+    ms_bReady = ImageIs(Paths::InGameFolder("MODELS\\GTA3.IMG").c_str(),
+                        kGta3ImgSize, kGta3ImgEntries, kGta3ImgDirectorySha1);
+    if (ms_bReady)
       PortLogInfo("PS2 files: models\\gta3.img is the PS2's (PAL v1.03, "
                   "#5949)\n");
   }
-  return ready;
+  return ms_bReady;
 }
 
-bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
-                    const uint8_t sha1[20]) {
+bool CPS2Disc::ImageIs(const char *pFile, long size, uint32_t entries,
+                       const uint8_t sha1[20]) {
   s_native file = CFileMgr::OpenFile(pFile, "rb");
   if (file <= 0)
     return false;
@@ -195,7 +202,7 @@ bool PS2DiscImageIs(const char *pFile, long size, uint32_t entries,
   return same && memcmp(digest, sha1, sizeof(digest)) == 0;
 }
 
-bool PS2DiscFileSha1(const char *pFile, uint8_t digest[20]) {
+bool CPS2Disc::FileSha1(const char *pFile, uint8_t digest[20]) {
   s_native file = CFileMgr::OpenFile(pFile, "rb");
   if (file <= 0)
     return false;
@@ -215,19 +222,19 @@ bool PS2DiscFileSha1(const char *pFile, uint8_t digest[20]) {
   return true;
 }
 
-const char *PS2DiscGamePath(const char *pPath, char *pBuffer, size_t size) {
-  std::string path = InGameFolder(pPath);
+const char *CPS2Disc::GamePath(const char *pPath, char *pBuffer, size_t size) {
+  std::string path = Paths::InGameFolder(pPath);
   if (path.size() + 1 > size)
     return pPath;
   memcpy(pBuffer, path.c_str(), path.size() + 1);
   return pBuffer;
 }
 
-void PS2DiscChoose(const char *pPath, const char *pFile) {
-  chosen[Upper(pPath)] = pFile;
+void CPS2Disc::Choose(const char *pPath, const char *pFile) {
+  Paths::ms_Chosen[Paths::Upper(pPath)] = pFile;
 }
 
-const char *PS2DiscPath(const char *pName, char *pBuffer, size_t size) {
+const char *CPS2Disc::Path(const char *pName, char *pBuffer, size_t size) {
   if (pName == nullptr ||
       strncmp(pName, PS2DISC_PREFIX, PS2DISC_PREFIX_LENGTH) != 0)
     return pName;
@@ -236,10 +243,12 @@ const char *PS2DiscPath(const char *pName, char *pBuffer, size_t size) {
   std::string rest = pName + PS2DISC_PREFIX_LENGTH;
   while (!rest.empty() && rest[rest.size() - 1] == ' ')
     rest.erase(rest.size() - 1);
-  std::string path = InGameFolder(Join(kFixedFolder, rest.c_str()).c_str());
-  if (!Exists(path)) {
-    auto found = chosen.find(Upper(rest.c_str()));
-    path = found != chosen.end() ? found->second : InGameFolder(rest.c_str());
+  std::string path =
+      Paths::InGameFolder(Paths::Join(kFixedFolder, rest.c_str()).c_str());
+  if (!Paths::Exists(path)) {
+    auto found = Paths::ms_Chosen.find(Paths::Upper(rest.c_str()));
+    path = found != Paths::ms_Chosen.end() ? found->second
+                                           : Paths::InGameFolder(rest.c_str());
   }
   if (path.size() + 1 > size)
     return pName;

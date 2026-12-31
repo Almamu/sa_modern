@@ -19,11 +19,6 @@
 
 namespace {
 
-bool decided = false;
-bool inUse = false;
-std::string pcMap;
-bool pcMapRead = false;
-
 // the map's folder, whose files are the PS2's but for kKeptMapFiles
 const char kMapFolder[] = "DATA\\MAPS\\";
 // the map's files kept as PC's (their names, any folder): the occlusion, the
@@ -34,9 +29,26 @@ const char *const kKeptMapFiles[] = {
     "OCCLU.IPL",   "TUNNELS.IPL",  "AUDIOZON.IPL", "SEABED.IPL",
 };
 
+} // namespace
+
+bool CPS2Assets::ms_bDecided = false;
+bool CPS2Assets::ms_bInUse = false;
+bool CPS2Assets::ms_bPcMapRead = false;
+
+struct CPS2Assets::Files {
+  static std::string ms_PcMap;
+
+  static std::string Upper(const char *pText);
+  static std::vector<std::string> Candidates(const char *pPath);
+  static bool FindDiscFile(const PS2DiscFile &file, std::string *pTaken);
+  static void Stop(const std::string &why);
+};
+
+std::string CPS2Assets::Files::ms_PcMap;
+
 // a name in upper case with backslashes, without the spaces gta.dat's lines
 // end with (LoadLine's)
-std::string Upper(const char *pText) {
+std::string CPS2Assets::Files::Upper(const char *pText) {
   std::string text = pText;
   while (!text.empty() && text[text.size() - 1] == ' ')
     text.erase(text.size() - 1);
@@ -49,31 +61,32 @@ std::string Upper(const char *pText) {
   return text;
 }
 
-const char *BaseName(const char *pName) {
+const char *CPS2Assets::BaseName(const char *pName) {
   const char *pBase = pName + strlen(pName);
   while (pBase > pName && pBase[-1] != '\\' && pBase[-1] != '/')
     pBase--;
   return pBase;
 }
 
-bool IsKept(const char *pName) {
-  std::string base = Upper(BaseName(pName));
+bool CPS2Assets::IsKept(const char *pName) {
+  std::string base = Files::Upper(BaseName(pName));
   for (const char *pKept : kKeptMapFiles)
     if (base == pKept)
       return true;
   return false;
 }
 
-bool IsMapFile(const char *pName) {
-  return Upper(pName).compare(0, sizeof(kMapFolder) - 1, kMapFolder) == 0 &&
+bool CPS2Assets::IsMapFile(const char *pName) {
+  return Files::Upper(pName).compare(0, sizeof(kMapFolder) - 1, kMapFolder) ==
+             0 &&
          !IsKept(pName);
 }
 
 // the files a game path may be: on a case-sensitive file system a folder can
 // hold PC's LAn.IDE beside the disc's LAN.IDE, and each is a candidate
-std::vector<std::string> Candidates(const char *pPath) {
+std::vector<std::string> CPS2Assets::Files::Candidates(const char *pPath) {
   char buffer[1024];
-  std::string full = PS2DiscGamePath(pPath, buffer, sizeof(buffer));
+  std::string full = CPS2Disc::GamePath(pPath, buffer, sizeof(buffer));
   std::vector<std::string> found;
 #ifdef _WIN32
   found.push_back(full);
@@ -98,7 +111,7 @@ std::vector<std::string> Candidates(const char *pPath) {
   // file's in any case
   std::vector<std::string> folders(1, folder);
   for (size_t p = 0; p < parts.size(); p++) {
-    std::string wanted = Upper(parts[p].c_str());
+    std::string wanted = Files::Upper(parts[p].c_str());
     std::vector<std::string> next;
     for (const std::string &in : folders) {
       // the folder's every name (the platform layer's listing, in name order;
@@ -108,7 +121,7 @@ std::vector<std::string> Candidates(const char *pPath) {
       if (find == nullptr)
         continue;
       do {
-        if (Upper(entry.name) != wanted)
+        if (Files::Upper(entry.name) != wanted)
           continue;
         if (p + 1 == parts.size())
           found.push_back(in + entry.name);
@@ -124,10 +137,11 @@ std::vector<std::string> Candidates(const char *pPath) {
 }
 
 // whether one of a path's candidates is the disc's file; the one taken
-bool FindDiscFile(const PS2DiscFile &file, std::string *pTaken) {
-  for (const std::string &candidate : Candidates(file.pPath)) {
+bool CPS2Assets::Files::FindDiscFile(const PS2DiscFile &file,
+                                     std::string *pTaken) {
+  for (const std::string &candidate : Files::Candidates(file.pPath)) {
     uint8_t digest[20];
-    if (PS2DiscFileSha1(candidate.c_str(), digest) &&
+    if (CPS2Disc::FileSha1(candidate.c_str(), digest) &&
         memcmp(digest, file.sha1, sizeof(digest)) == 0) {
       *pTaken = candidate;
       return true;
@@ -136,22 +150,22 @@ bool FindDiscFile(const PS2DiscFile &file, std::string *pTaken) {
   return false;
 }
 
-void Stop(const std::string &why) {
+void CPS2Assets::Files::Stop(const std::string &why) {
   PortLogError("PS2 files: %s (#5949)\n", why.c_str());
   psFatalErrorMessage(why.c_str());
 }
 
-void Decide() {
-  if (decided)
+void CPS2Assets::Decide() {
+  if (ms_bDecided)
     return;
-  decided = true;
+  ms_bDecided = true;
 
   char buffer[1024];
-  bool gtaIntIsPs2 = PS2DiscImageIs(
-      PS2DiscGamePath("MODELS\\GTA_INT.IMG", buffer, sizeof(buffer)),
+  bool gtaIntIsPs2 = CPS2Disc::ImageIs(
+      CPS2Disc::GamePath("MODELS\\GTA_INT.IMG", buffer, sizeof(buffer)),
       PS2DISC_GTA_INT_SIZE, PS2DISC_GTA_INT_ENTRIES, kPS2DiscGtaIntSha1);
 
-  if (!PS2DiscIsReady()) {
+  if (!CPS2Disc::IsReady()) {
     // PC's map: none of its files may be the disc's alone, whose ids would
     // name other models in PC's gta3.img
     std::string ps2Files;
@@ -160,11 +174,12 @@ void Decide() {
     for (const PS2DiscFile &file : kPS2DiscFiles) {
       std::string taken;
       if (file.differsFromPc && !file.keptAsPc &&
-          Candidates(file.pPath).size() == 1 && FindDiscFile(file, &taken))
+          Files::Candidates(file.pPath).size() == 1 &&
+          Files::FindDiscFile(file, &taken))
         ps2Files += std::string(" ") + file.pPath;
     }
     if (!ps2Files.empty())
-      Stop(
+      Files::Stop(
           "models\\gta3.img is PC's, but these are the PS2 disc's:" + ps2Files +
           ". Copy the PS2's gta3.img too, or put PC's files back "
           "(docs/ps2-files.md)");
@@ -180,13 +195,13 @@ void Decide() {
   }
   for (const PS2DiscFile &file : kPS2DiscFiles) {
     std::string taken;
-    if (FindDiscFile(file, &taken)) {
+    if (Files::FindDiscFile(file, &taken)) {
       if (file.keptAsPc && file.differsFromPc)
         PortLogWarn("PS2 files: %s is the PS2 disc's, where the PS2 asset "
                     "set keeps PC's (docs/ps2-files.md, #5949)\n",
                     file.pPath);
       else if (!file.keptAsPc)
-        PS2DiscChoose(file.pPath, taken.c_str());
+        CPS2Disc::Choose(file.pPath, taken.c_str());
     } else if (!file.keptAsPc) {
       if (count++ < 8)
         missing += std::string(" ") + file.pPath;
@@ -196,64 +211,62 @@ void Decide() {
     char more[64] = "";
     if (count > 8)
       snprintf(more, sizeof(more), " and %d more", count - 8);
-    Stop("models\\gta3.img is the PS2 disc's, but these aren't:" + missing +
-         more +
-         ". Copy them from your disc too, or put PC's gta3.img back "
-         "(docs/ps2-files.md)");
+    Files::Stop("models\\gta3.img is the PS2 disc's, but these aren't:" +
+                missing + more +
+                ". Copy them from your disc too, or put PC's gta3.img back "
+                "(docs/ps2-files.md)");
     return;
   }
-  inUse = true;
+  ms_bInUse = true;
   PortLogInfo("PS2 assets: the PS2 disc's map, models and textures, PC's "
               "script and texts (#5949)\n");
 }
 
-} // namespace
-
-bool PS2AssetsInUse() {
+bool CPS2Assets::IsInUse() {
   Decide();
-  return inUse;
+  return ms_bInUse;
 }
 
-const char *PS2AssetsName(const char *pName, char *pBuffer, size_t size) {
-  if (pName == nullptr || !PS2AssetsInUse() || !IsMapFile(pName))
+const char *CPS2Assets::Name(const char *pName, char *pBuffer, size_t size) {
+  if (pName == nullptr || !IsInUse() || !IsMapFile(pName))
     return pName;
   snprintf(pBuffer, size, "%s%s", PS2DISC_PREFIX, pName);
   return pBuffer;
 }
 
-bool PS2AssetsSkipTimeCycleBoxes(const char *pFilename) {
-  return PS2AssetsInUse() && Upper(BaseName(pFilename)) == "SEABED.IPL";
+bool CPS2Assets::SkipTimeCycleBoxes(const char *pFilename) {
+  return IsInUse() && Files::Upper(BaseName(pFilename)) == "SEABED.IPL";
 }
 
-const char *PS2AssetsPcMap(size_t *pSize) {
-  if (!pcMapRead) {
-    pcMapRead = true;
+const char *CPS2Assets::PcMap(size_t *pSize) {
+  if (!ms_bPcMapRead) {
+    ms_bPcMapRead = true;
     char buffer[1024];
     // through CFileMgr, whose fopen is the port's (PS2Disc.cpp)
     s_native file = CFileMgr::OpenFile(
-        PS2DiscGamePath("DATA\\PC-MAP.TXT", buffer, sizeof(buffer)), "rb");
+        CPS2Disc::GamePath("DATA\\PC-MAP.TXT", buffer, sizeof(buffer)), "rb");
     if (file > 0) {
       static char block[16384];
       for (;;) {
         int32 got = CFileMgr::Read(file, block, sizeof(block));
         if (got <= 0)
           break;
-        pcMap.append(block, (size_t)got);
+        Files::ms_PcMap.append(block, (size_t)got);
         if (got < (int32)sizeof(block))
           break;
       }
       CFileMgr::CloseFile(file);
     }
   }
-  *pSize = pcMap.size();
-  return pcMap.c_str();
+  *pSize = Files::ms_PcMap.size();
+  return Files::ms_PcMap.c_str();
 }
 
-void PS2AssetsApplyPcDrawDistances() {
-  if (!PS2AssetsInUse())
+void CPS2Assets::ApplyPcDrawDistances() {
+  if (!IsInUse())
     return;
   size_t size;
-  const char *pText = PS2AssetsPcMap(&size);
+  const char *pText = PcMap(&size);
   SaveTranslationTables tables;
   std::unordered_map<std::string, float> distances;
   if (!tables.LoadPcMap(pText, size, &distances)) {

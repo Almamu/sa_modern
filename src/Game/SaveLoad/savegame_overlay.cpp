@@ -169,10 +169,10 @@ void CSimpleVariablesSaveStructure::Construct() {
   // in the record at the save's end
   if (m_waypoint_blip != -1 &&
       (m_waypoint_blip & BLIP_INDEX_MASK) >= NUM_RADAR_TRACES_SAVED) {
-    SaveTranslation::Keep(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
-                          SaveExtension::BLIP_HANDLE, 0, &m_waypoint_blip,
-                          sizeof(m_waypoint_blip),
-                          SaveExtension::PRIORITY_MADE_AGAIN);
+    CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
+                           SaveExtension::BLIP_HANDLE, 0, &m_waypoint_blip,
+                           sizeof(m_waypoint_blip),
+                           SaveExtension::PRIORITY_MADE_AGAIN);
     m_waypoint_blip = 0;
   }
   m_bHasDisplayedPlayerQuitEnterCarHelpText =
@@ -262,8 +262,8 @@ void CSimpleVariablesSaveStructure::Extract(uint32 &versionNum) {
   FrontEndMenuManager.waypoint_blip = m_waypoint_blip;
   // #6065: a handle past PC's 175 traces, from the record
   if (const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
-                                SaveExtension::BLIP_HANDLE, 0))
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SIMPLE_VARIABLES,
+                                 SaveExtension::BLIP_HANDLE, 0))
     if (pKept->data.size() == sizeof(Int32) && m_waypoint_blip == 0)
       memcpy(&FrontEndMenuManager.waypoint_blip, pKept->data.data(),
              sizeof(Int32));
@@ -652,7 +652,7 @@ void CGangWarsSaveStructure::Construct() {
   // in the record at the save's end
   if (m_RadarBlip != -1 &&
       (m_RadarBlip & BLIP_INDEX_MASK) >= NUM_RADAR_TRACES_SAVED) {
-    SaveTranslation::Keep(
+    CSaveTranslation::Keep(
         CGenericGameStorage::BLOCK_GANGWARS, SaveExtension::BLIP_HANDLE, 0,
         &m_RadarBlip, sizeof(m_RadarBlip), SaveExtension::PRIORITY_MADE_AGAIN);
     m_RadarBlip = 0;
@@ -705,7 +705,7 @@ void CGangWarsSaveStructure::Extract() {
   CGangWars::FightTimer = m_FightTimer;
   CGangWars::RadarBlip = m_RadarBlip;
   // #6065: a handle past PC's 175 traces, from the record
-  if (const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+  if (const SaveExtensionEntry *pKept = CSaveTranslation::Kept(
           CGenericGameStorage::BLOCK_GANGWARS, SaveExtension::BLIP_HANDLE, 0))
     if (pKept->data.size() == sizeof(Int32) && m_RadarBlip == 0)
       memcpy(&CGangWars::RadarBlip, pKept->data.data(), sizeof(Int32));
@@ -872,20 +872,20 @@ bool CStreaming::Save() {
 
     // #5949: with the PS2 asset set, PC's resource i is the running game's
     // ResourceFromPc(i); what PC's numbering hasn't is kept in the record
-    int32 resource = SaveTranslation::ResourceFromPc(i);
+    int32 resource = CSaveTranslation::ResourceFromPc(i);
     if (resource >= 0 &&
         ms_aInfoForModel[resource].GetStatus() == STRINFO_LOADED)
       flags = ms_aInfoForModel[resource].GetFlags();
     CGenericGameStorage::SaveDataToWorkBuffer(&flags, sizeof(flags));
   }
-  if (SaveTranslation::Active()) {
+  if (CSaveTranslation::Active()) {
     for (int32 i = 0; i < NUM_RESOURCE_IDS; i++) {
       if (ms_aInfoForModel[i].GetStatus() != STRINFO_LOADED ||
-          SaveTranslation::ResourceToPc(i) >= 0)
+          CSaveTranslation::ResourceToPc(i) >= 0)
         continue;
       uint8 kept = ms_aInfoForModel[i].GetFlags();
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_STREAMING,
-                            SaveExtension::STREAMING, i, &kept, sizeof(kept));
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_STREAMING,
+                             SaveExtension::STREAMING, i, &kept, sizeof(kept));
     }
   }
 
@@ -902,13 +902,13 @@ bool CStreaming::Load() {
     CGenericGameStorage::LoadDataFromWorkBuffer(&flags, sizeof(flags));
 
     // #5949: PC's resource i as the running game's (SaveTranslation.h)
-    int32 resource = SaveTranslation::ResourceFromPc(i);
+    int32 resource = CSaveTranslation::ResourceFromPc(i);
     if (resource >= 0 &&
         ms_aInfoForModel[resource].GetStatus() == STRINFO_LOADED &&
         flags != SAVED_STREAMING_NOT_LOADED)
       ms_aInfoForModel[resource].SetFlag(flags);
   }
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block == CGenericGameStorage::BLOCK_STREAMING &&
         entry.kind == SaveExtension::STREAMING && entry.data.size() == 1 &&
         entry.slot >= 0 && entry.slot < NUM_RESOURCE_IDS &&
@@ -1073,7 +1073,7 @@ bool CPools::SaveObjectPool() {
   for (SlotNo = 0; (UInt32)SlotNo < NoOfSlots; SlotNo++) {
     pObject = GetObjectPool().GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT &&
-        SaveTranslation::ModelToPc(pObject->GetModelIndex()) >= 0)
+        CSaveTranslation::ModelToPc(pObject->GetModelIndex()) >= 0)
       NumObjects++;
   }
 
@@ -1084,7 +1084,7 @@ bool CPools::SaveObjectPool() {
     pObject = ms_pObjectPool->GetSlot(SlotNo);
     if (pObject && pObject->ObjectCreatedBy == MISSION_OBJECT) {
       PoolIndex = GetObjectRef(pObject);
-      ModelIndex = SaveTranslation::ModelToPc(pObject->GetModelIndex());
+      ModelIndex = CSaveTranslation::ModelToPc(pObject->GetModelIndex());
       if (ModelIndex < 0) {
         uint8 kept[8 + sizeof(CObjectSaveStructure)];
         CObjectSaveStructure structure;
@@ -1093,10 +1093,10 @@ bool CPools::SaveObjectPool() {
         memcpy(kept, &PoolIndex, 4);
         memcpy(kept + 4, &model, 4);
         memcpy(kept + 8, &structure, sizeof(structure));
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_POOLS,
-                              SaveExtension::OBJECT, SlotNo, kept,
-                              sizeof(kept));
-        SaveTranslation::Skipped("object model", model);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_POOLS,
+                               SaveExtension::OBJECT, SlotNo, kept,
+                               sizeof(kept));
+        CSaveTranslation::Skipped("object model", model);
         continue;
       }
       CGenericGameStorage::SaveDataToWorkBuffer(&PoolIndex, sizeof(PoolIndex));
@@ -1141,15 +1141,15 @@ bool CPools::LoadObjectPool() {
                                                 sizeof(ModelIndex));
     // #5949: with the PS2 asset set, PC's model as the PS2's; an object of a
     // model the PS2's map hasn't is skipped (its structure read past)
-    if (SaveTranslation::Active() && ModelIndex >= 0) {
-      int32 model = SaveTranslation::ModelFromPc(ModelIndex);
+    if (CSaveTranslation::Active() && ModelIndex >= 0) {
+      int32 model = CSaveTranslation::ModelFromPc(ModelIndex);
       if (model < 0) {
         int32 size;
         CObjectSaveStructure structure;
         CGenericGameStorage::LoadDataFromWorkBuffer(&size, sizeof(size));
         CGenericGameStorage::LoadDataFromWorkBuffer(&structure,
                                                     sizeof(structure));
-        SaveTranslation::Skipped("object model", ModelIndex);
+        CSaveTranslation::Skipped("object model", ModelIndex);
         continue;
       }
       ModelIndex = model;
@@ -1173,7 +1173,7 @@ bool CPools::LoadObjectPool() {
   }
 
   // #5949: the objects the save's record kept (PS2 models PC's map hasn't)
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_POOLS ||
         entry.kind != SaveExtension::OBJECT ||
         entry.data.size() != 8 + sizeof(CObjectSaveStructure))
@@ -1636,16 +1636,16 @@ void CTheScripts::Save() {
     // #5949: with the PS2 asset set, an object brain's model as PC's; one PC's
     // map hasn't keeps the PS2's in the save's record
     script_brain_struct brain = ScriptsForBrains.ScriptBrainArray[loop];
-    if (SaveTranslation::Active() &&
+    if (CSaveTranslation::Active() &&
         brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
         brain.StreamedScriptIndex >= 0) {
       int16 model = brain.RandomPedData.PedModelOrPedGeneratorIndex;
-      int32 pcModel = SaveTranslation::ModelToPc(model);
+      int32 pcModel = CSaveTranslation::ModelToPc(model);
       if (pcModel < 0) {
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
-                              SaveExtension::BRAIN, (int32)loop, &model,
-                              sizeof(model));
-        SaveTranslation::Skipped("object brain model", model);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                               SaveExtension::BRAIN, (int32)loop, &model,
+                               sizeof(model));
+        CSaveTranslation::Skipped("object brain model", model);
       } else {
         brain.RandomPedData.PedModelOrPedGeneratorIndex = (int16)pcModel;
       }
@@ -1676,17 +1676,17 @@ void CTheScripts::Save() {
     // #5949: with the PS2 asset set, the building as PC's (by its model and
     // place) and the models as PC's; a swap PC's map has no equal for is none
     // in PC's form and kept in the save's record
-    if (SaveTranslation::Active() && EntType == SAVED_ENTITY_BUILDING) {
-      Int32 building = SaveTranslation::BuildingToPc((Int32)BuildingIndex - 1);
-      int32 newModel = SaveTranslation::ModelToPc(NewModelIndex);
-      int32 oldModel = SaveTranslation::ModelToPc(OldModelIndex);
+    if (CSaveTranslation::Active() && EntType == SAVED_ENTITY_BUILDING) {
+      Int32 building = CSaveTranslation::BuildingToPc((Int32)BuildingIndex - 1);
+      int32 newModel = CSaveTranslation::ModelToPc(NewModelIndex);
+      int32 oldModel = CSaveTranslation::ModelToPc(OldModelIndex);
       if (building < 0 || newModel < 0 || oldModel < 0) {
         Int32 kept[4] = {(Int32)EntType, (Int32)BuildingIndex, NewModelIndex,
                          OldModelIndex};
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
-                              SaveExtension::SWAP, (int32)loop, kept,
-                              sizeof(kept));
-        SaveTranslation::Skipped("building swap", (int32)BuildingIndex - 1);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                               SaveExtension::SWAP, (int32)loop, kept,
+                               sizeof(kept));
+        CSaveTranslation::Skipped("building swap", (int32)BuildingIndex - 1);
         EntType = SAVED_ENTITY_NONE;
         BuildingIndex = 0;
       } else {
@@ -1735,17 +1735,17 @@ void CTheScripts::Save() {
     // #5949: with the PS2 asset set, a building or a dummy as PC's (by its
     // model and place); one PC's map has no equal for is none in PC's form and
     // kept in the save's record
-    if (SaveTranslation::Active() &&
+    if (CSaveTranslation::Active() &&
         (EntType == SAVED_ENTITY_BUILDING || EntType == SAVED_ENTITY_DUMMY)) {
       Int32 index = EntType == SAVED_ENTITY_BUILDING
-                        ? SaveTranslation::BuildingToPc((Int32)EntityIndex - 1)
-                        : SaveTranslation::DummyToPc((Int32)EntityIndex - 1);
+                        ? CSaveTranslation::BuildingToPc((Int32)EntityIndex - 1)
+                        : CSaveTranslation::DummyToPc((Int32)EntityIndex - 1);
       if (index < 0) {
         Int32 kept[2] = {(Int32)EntType, (Int32)EntityIndex};
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
-                              SaveExtension::INVISIBLE, (int32)loop, kept,
-                              sizeof(kept));
-        SaveTranslation::Skipped("invisible entity", (int32)EntityIndex - 1);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_SCRIPTS,
+                               SaveExtension::INVISIBLE, (int32)loop, kept,
+                               sizeof(kept));
+        CSaveTranslation::Skipped("invisible entity", (int32)EntityIndex - 1);
         EntType = SAVED_ENTITY_NONE;
         EntityIndex = 0;
       } else {
@@ -1935,18 +1935,18 @@ void CTheScripts::Load() {
     // #5949: with the PS2 asset set, an object brain's model as the running
     // game's, or the one the save's record kept
     script_brain_struct &brain = ScriptsForBrains.ScriptBrainArray[loop];
-    if (SaveTranslation::Active() &&
+    if (CSaveTranslation::Active() &&
         brain.TypeOfBrain == CScriptsForBrains::OBJECT_STREAMED &&
         brain.StreamedScriptIndex >= 0) {
       const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
-                                SaveExtension::BRAIN, (int32)loop);
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
+                                 SaveExtension::BRAIN, (int32)loop);
       int32 model = pKept && pKept->data.size() == sizeof(int16)
                         ? (int32) * (const int16 *)pKept->data.data()
-                        : SaveTranslation::ModelFromPc(
+                        : CSaveTranslation::ModelFromPc(
                               brain.RandomPedData.PedModelOrPedGeneratorIndex);
       if (model < 0)
-        SaveTranslation::Skipped(
+        CSaveTranslation::Skipped(
             "object brain model",
             brain.RandomPedData.PedModelOrPedGeneratorIndex);
       brain.RandomPedData.PedModelOrPedGeneratorIndex = (int16)model;
@@ -1976,8 +1976,8 @@ void CTheScripts::Load() {
 
     // #5949: with the PS2 asset set, PC's building and models as the running
     // game's, or the swap the save's record kept
-    if (SaveTranslation::Active()) {
-      const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+    if (CSaveTranslation::Active()) {
+      const SaveExtensionEntry *pKept = CSaveTranslation::Kept(
           CGenericGameStorage::BLOCK_SCRIPTS, SaveExtension::SWAP, (int32)loop);
       if (pKept && pKept->data.size() == 4 * sizeof(Int32)) {
         const int32 *pValues = (const int32 *)pKept->data.data();
@@ -1987,13 +1987,13 @@ void CTheScripts::Load() {
         BuildingSwapArray[loop].OldModelIndex = pValues[3];
       } else if (EntType == SAVED_ENTITY_BUILDING) {
         Int32 building =
-            SaveTranslation::BuildingFromPc((Int32)BuildingIndex - 1);
-        int32 newModel =
-            SaveTranslation::ModelFromPc(BuildingSwapArray[loop].NewModelIndex);
-        int32 oldModel =
-            SaveTranslation::ModelFromPc(BuildingSwapArray[loop].OldModelIndex);
+            CSaveTranslation::BuildingFromPc((Int32)BuildingIndex - 1);
+        int32 newModel = CSaveTranslation::ModelFromPc(
+            BuildingSwapArray[loop].NewModelIndex);
+        int32 oldModel = CSaveTranslation::ModelFromPc(
+            BuildingSwapArray[loop].OldModelIndex);
         if (building < 0 || newModel < 0 || oldModel < 0) {
-          SaveTranslation::Skipped("building swap", (Int32)BuildingIndex - 1);
+          CSaveTranslation::Skipped("building swap", (Int32)BuildingIndex - 1);
           EntType = SAVED_ENTITY_NONE;
         } else {
           BuildingIndex = (UInt32)building + 1;
@@ -2044,10 +2044,10 @@ void CTheScripts::Load() {
 
     // #5949: with the PS2 asset set, PC's building or dummy as the running
     // game's, or the one the save's record kept
-    if (SaveTranslation::Active()) {
+    if (CSaveTranslation::Active()) {
       const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
-                                SaveExtension::INVISIBLE, (int32)loop);
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_SCRIPTS,
+                                 SaveExtension::INVISIBLE, (int32)loop);
       if (pKept && pKept->data.size() == 2 * sizeof(Int32)) {
         EntType = (UInt32)((const Int32 *)pKept->data.data())[0];
         EntityIndex = (UInt32)((const Int32 *)pKept->data.data())[1];
@@ -2055,10 +2055,10 @@ void CTheScripts::Load() {
                  EntType == SAVED_ENTITY_DUMMY) {
         Int32 index =
             EntType == SAVED_ENTITY_BUILDING
-                ? SaveTranslation::BuildingFromPc((Int32)EntityIndex - 1)
-                : SaveTranslation::DummyFromPc((Int32)EntityIndex - 1);
+                ? CSaveTranslation::BuildingFromPc((Int32)EntityIndex - 1)
+                : CSaveTranslation::DummyFromPc((Int32)EntityIndex - 1);
         if (index < 0) {
-          SaveTranslation::Skipped("invisible entity", (Int32)EntityIndex - 1);
+          CSaveTranslation::Skipped("invisible entity", (Int32)EntityIndex - 1);
           EntType = SAVED_ENTITY_NONE;
         } else {
           EntityIndex = (UInt32)index + 1;
@@ -2427,11 +2427,11 @@ bool CPickups::Save() {
     bool dropped = Serialized.Type == PICKUP_MONEY ||
                    Serialized.Type == PICKUP_ONCE_TIMEOUT ||
                    Serialized.Type == PICKUP_ONCE_TIMEOUT_SLOW;
-    SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
-                          SaveExtension::PICKUP_EXTRA, Pickup, &Serialized,
-                          sizeof(Serialized),
-                          dropped ? SaveExtension::PRIORITY_DROPPED
-                                  : SaveExtension::PRIORITY_MADE_AGAIN);
+    CSaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                           SaveExtension::PICKUP_EXTRA, Pickup, &Serialized,
+                           sizeof(Serialized),
+                           dropped ? SaveExtension::PRIORITY_DROPPED
+                                   : SaveExtension::PRIORITY_MADE_AGAIN);
   }
   for (Pickup = 0; Pickup < NUMPICKUPS_SAVED; Pickup++) {
     // PC's 32-bit CPickup (Arch64Serialize.h, #4421): the object pointer as
@@ -2447,13 +2447,13 @@ bool CPickups::Save() {
                offsetof(CPickupSerialize, MonetaryValue));
     // #5949: with the PS2 asset set, the model as PC's; a pickup of a model
     // PC's map hasn't is none in PC's form and kept in the save's record
-    if (SaveTranslation::Active() && Serialized.Type != PICKUP_NONE) {
-      int32 model = SaveTranslation::ModelToPc(Serialized.MI);
+    if (CSaveTranslation::Active() && Serialized.Type != PICKUP_NONE) {
+      int32 model = CSaveTranslation::ModelToPc(Serialized.MI);
       if (model < 0) {
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
-                              SaveExtension::PICKUP, Pickup, &Serialized,
-                              sizeof(Serialized));
-        SaveTranslation::Skipped("pickup model", Serialized.MI);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                               SaveExtension::PICKUP, Pickup, &Serialized,
+                               sizeof(Serialized));
+        CSaveTranslation::Skipped("pickup model", Serialized.MI);
         memset(&Serialized, 0, sizeof(Serialized));
         Serialized.Type = PICKUP_NONE;
       } else {
@@ -2471,10 +2471,10 @@ bool CPickups::Save() {
     // #6065: an id past PC's 620 is none in PC's form (PC would read past its
     // pickups), and kept in the record
     if ((Collected & 0xffff) >= NUMPICKUPS_SAVED) {
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
-                            SaveExtension::PICKUP_COLLECTED, loop, &Collected,
-                            sizeof(Collected),
-                            SaveExtension::PRIORITY_MADE_AGAIN);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                             SaveExtension::PICKUP_COLLECTED, loop, &Collected,
+                             sizeof(Collected),
+                             SaveExtension::PRIORITY_MADE_AGAIN);
       Collected = 0;
     }
     CGenericGameStorage::SaveDataToWorkBuffer(&Collected, sizeof(Collected));
@@ -2497,8 +2497,8 @@ bool CPickups::Load() {
     // empty
     if (Pickup >= NUMPICKUPS_SAVED) {
       const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
-                                SaveExtension::PICKUP_EXTRA, Pickup);
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                                 SaveExtension::PICKUP_EXTRA, Pickup);
       aPickUps[Pickup].Type = PICKUP_NONE;
       aPickUps[Pickup].pObject = nullptr;
       if (pKept && pKept->data.size() == sizeof(CPickupSerialize)) {
@@ -2518,15 +2518,15 @@ bool CPickups::Load() {
                                                   sizeof(Serialized));
       // #5949: PC's model as the running game's; the record's pickup in its
       // place, if the save kept one there
-      if (SaveTranslation::Active()) {
-        const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+      if (CSaveTranslation::Active()) {
+        const SaveExtensionEntry *pKept = CSaveTranslation::Kept(
             CGenericGameStorage::BLOCK_PICKUPS, SaveExtension::PICKUP, Pickup);
         if (pKept && pKept->data.size() == sizeof(Serialized)) {
           memcpy(&Serialized, pKept->data.data(), sizeof(Serialized));
         } else if (Serialized.Type != PICKUP_NONE) {
-          int32 model = SaveTranslation::ModelFromPc(Serialized.MI);
+          int32 model = CSaveTranslation::ModelFromPc(Serialized.MI);
           if (model < 0) {
-            SaveTranslation::Skipped("pickup model", Serialized.MI);
+            CSaveTranslation::Skipped("pickup model", Serialized.MI);
             memset(&Serialized, 0, sizeof(Serialized));
             Serialized.Type = PICKUP_NONE;
           } else {
@@ -2559,8 +2559,8 @@ bool CPickups::Load() {
         &aPickUpsCollected[loop], sizeof(aPickUpsCollected[loop]));
     // #6065: an id past PC's 620, from the record
     const SaveExtensionEntry *pKept =
-        SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
-                              SaveExtension::PICKUP_COLLECTED, loop);
+        CSaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                               SaveExtension::PICKUP_COLLECTED, loop);
     if (pKept && pKept->data.size() == sizeof(Int32) &&
         aPickUpsCollected[loop] == 0)
       memcpy(&aPickUpsCollected[loop], pKept->data.data(), sizeof(Int32));
@@ -2801,7 +2801,7 @@ bool CRadar::Save() {
       // showing nothing, as the tracking dropped above)
       if (!bCleared && Serialized.bTrackingBlip &&
           (bPastPc || loop >= NUM_RADAR_TRACES_SAVED))
-        SaveTranslation::Keep(
+        CSaveTranslation::Keep(
             CGenericGameStorage::BLOCK_RADAR, SaveExtension::BLIP_TRACE, loop,
             &Serialized, sizeof(Serialized),
             loop >= NUM_RADAR_TRACES_SAVED ? SaveExtension::PRIORITY_MADE_AGAIN
@@ -2844,7 +2844,7 @@ bool CRadar::Load() {
   Initialise();
   for (loop = 0; loop < NUM_RADAR_TRACES; loop++) {
     sRadarTraceSerialize Serialized;
-    const SaveExtensionEntry *pKept = SaveTranslation::Kept(
+    const SaveExtensionEntry *pKept = CSaveTranslation::Kept(
         CGenericGameStorage::BLOCK_RADAR, SaveExtension::BLIP_TRACE, loop);
     if (pKept && pKept->data.size() != sizeof(Serialized))
       pKept = nullptr;
@@ -2888,10 +2888,10 @@ bool CTheCarGenerators::Save() {
       if (loop < NUM_CAR_GENERATORS_SAVED)
         count++;
       else
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_CARGENERATORS,
-                              SaveExtension::CARGEN_EXTRA, loop,
-                              &CarGeneratorArray[loop], sizeof(CCarGenerator),
-                              SaveExtension::PRIORITY_HARD);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_CARGENERATORS,
+                               SaveExtension::CARGEN_EXTRA, loop,
+                               &CarGeneratorArray[loop], sizeof(CCarGenerator),
+                               SaveExtension::PRIORITY_HARD);
     }
   }
   CGenericGameStorage::SaveDataToWorkBuffer(&count, sizeof(count));
@@ -2970,7 +2970,7 @@ bool CTheCarGenerators::Load() {
     }
   }
   // #6065: the generators past PC's 500, from the record at the save's end
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_CARGENERATORS ||
         entry.kind != SaveExtension::CARGEN_EXTRA ||
         entry.slot < NUM_CAR_GENERATORS_SAVED ||
@@ -3247,21 +3247,21 @@ bool CIplStore::Save() {
   // #5949: with the PS2 asset set, PC's slot loop is the running game's
   // IplFromPc(loop); a slot PC's hasn't is kept in the save's record
   for (loop = 1; loop < 256; loop++) {
-    int32 slot = SaveTranslation::IplFromPc((int32)loop);
+    int32 slot = CSaveTranslation::IplFromPc((int32)loop);
     pIplDef = slot >= 0 && slot < ms_pPool->GetSize() ? ms_pPool->GetSlot(slot)
                                                       : nullptr;
     bSave = pIplDef && pIplDef->loaded && pIplDef->ignore;
     CGenericGameStorage::SaveDataToWorkBuffer(&bSave, sizeof(bSave));
   }
-  if (SaveTranslation::Active()) {
+  if (CSaveTranslation::Active()) {
     for (int32 slot = 1; slot < ms_pPool->GetSize(); slot++) {
       pIplDef = ms_pPool->GetSlot(slot);
       if (pIplDef && pIplDef->loaded && pIplDef->ignore &&
-          SaveTranslation::IplToPc(slot) < 0) {
+          CSaveTranslation::IplToPc(slot) < 0) {
         uint8 kept = 1;
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_IPLS,
-                              SaveExtension::IPL, slot, &kept, sizeof(kept));
-        SaveTranslation::Skipped("IPL slot", slot);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_IPLS,
+                               SaveExtension::IPL, slot, &kept, sizeof(kept));
+        CSaveTranslation::Skipped("IPL slot", slot);
       }
     }
   }
@@ -3281,7 +3281,7 @@ bool CIplStore::Load() {
   CGenericGameStorage::LoadDataFromWorkBuffer(&poolSize, sizeof(poolSize));
   for (loop = 1; loop < 256; loop++) {
     // #5949: PC's slot as the running game's (SaveTranslation.h)
-    int32 slot = SaveTranslation::IplFromPc((int32)loop);
+    int32 slot = CSaveTranslation::IplFromPc((int32)loop);
     pIplDef = slot >= 0 && slot < ms_pPool->GetSize() ? ms_pPool->GetSlot(slot)
                                                       : nullptr;
     CGenericGameStorage::LoadDataFromWorkBuffer(&bLoad, sizeof(bLoad));
@@ -3290,11 +3290,11 @@ bool CIplStore::Load() {
         RequestIplAndIgnore(slot);
       else if (pIplDef->loaded && pIplDef->ignore)
         RemoveIplAndIgnore(slot);
-    } else if (bLoad && SaveTranslation::Active()) {
-      SaveTranslation::Skipped("IPL slot", (int32)loop);
+    } else if (bLoad && CSaveTranslation::Active()) {
+      CSaveTranslation::Skipped("IPL slot", (int32)loop);
     }
   }
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept())
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept())
     if (entry.block == CGenericGameStorage::BLOCK_IPLS &&
         entry.kind == SaveExtension::IPL && entry.slot > 0 &&
         entry.slot < ms_pPool->GetSize() && ms_pPool->GetSlot(entry.slot))
@@ -3461,9 +3461,9 @@ bool CEntryExitManager::Save() {
   if (savedStackPosn < ms_entryExitStackPosn)
     for (i = 0; i < ms_entryExitStackPosn; i++) {
       index = mp_poolEntryExits->GetJustIndex(ms_entryExitStack[i]);
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ENTRYEXIT,
-                            SaveExtension::ENTRYEXIT_STACK, i, &index,
-                            sizeof(index), SaveExtension::PRIORITY_CORRECTS);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_ENTRYEXIT,
+                             SaveExtension::ENTRYEXIT_STACK, i, &index,
+                             sizeof(index), SaveExtension::PRIORITY_CORRECTS);
     }
   CGenericGameStorage::SaveDataToWorkBuffer(&savedStackPosn,
                                             sizeof(savedStackPosn));
@@ -3503,7 +3503,7 @@ bool CEntryExitManager::Save() {
         uint8 kept[4];
         memcpy(&kept[0], &pEE->flags, sizeof(pEE->flags));
         memcpy(&kept[2], &linkIndex, sizeof(linkIndex));
-        SaveTranslation::Keep(
+        CSaveTranslation::Keep(
             CGenericGameStorage::BLOCK_ENTRYEXIT,
             SaveExtension::ENTRYEXIT_EXTRA, i, kept, sizeof(kept),
             i < NUM_ENTRY_EXITS_SAVED ? SaveExtension::PRIORITY_CORRECTS
@@ -3567,8 +3567,8 @@ bool CEntryExitManager::Load() {
     // entry. An entry that isn't in the pool any more leaves PC's form's
     for (int32 i = ms_entryExitStackPosn; i < ENTRYEXIT_STACK_SIZE; i++) {
       const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_ENTRYEXIT,
-                                SaveExtension::ENTRYEXIT_STACK, i);
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_ENTRYEXIT,
+                                 SaveExtension::ENTRYEXIT_STACK, i);
       if (pKept == nullptr || pKept->data.size() != sizeof(index))
         break;
       memcpy(&index, pKept->data.data(), sizeof(index));
@@ -3620,7 +3620,7 @@ bool CEntryExitManager::Load() {
   // #6065: the entries past PC's 400, and the links past them, from the
   // record at the save's end. An entry the data hasn't made (yet: a burglary
   // house's door streams in) is passed over, as PC's form's are
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_ENTRYEXIT ||
         entry.kind != SaveExtension::ENTRYEXIT_EXTRA || entry.slot < 0 ||
         entry.slot >= mp_poolEntryExits->GetSize() || entry.data.size() != 4)

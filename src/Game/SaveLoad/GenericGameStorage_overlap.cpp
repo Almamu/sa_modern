@@ -81,7 +81,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     return false;
 
   ms_CheckSum = 0;
-  SaveTranslation::BeginSave(); // #5949: the PS2 asset set's saves
+  CSaveTranslation::BeginSave(); // #5949: the PS2 asset set's saves
 
   for (int32 block = 0; block < BLOCK_NUMBLOCKS; block++) {
     if (!SaveDataToWorkBuffer(ms_BlockTagName, SAVE_BLOCK_TAG_LENGTH)) {
@@ -93,7 +93,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
     switch (block) {
     case BLOCK_SIMPLE_VARIABLES:
       simpleVars.Construct();
-      SaveTranslation::Stamp(&simpleVars, sizeof(simpleVars)); // #5949
+      CSaveTranslation::Stamp(&simpleVars, sizeof(simpleVars)); // #5949
       ms_bFailed = !SaveDataToWorkBuffer(&simpleVars, sizeof(simpleVars));
       break;
     case BLOCK_SCRIPTS:
@@ -191,7 +191,7 @@ bool CGenericGameStorage::GenericSave(int SlotNum) {
   int32 paddingEnd = SAVE_FILE_SIZE - SAVE_CHECKSUM_SIZE;
   int32 room = paddingEnd - (int32)(ms_FilePos + ms_WorkBufferPos);
   std::vector<uint8_t> extension =
-      SaveTranslation::EndSave(room > 0 ? (size_t)room : 0);
+      CSaveTranslation::EndSave(room > 0 ? (size_t)room : 0);
   paddingEnd -= (int32)extension.size();
 
   // PC pads a save to SAVE_FILE_SIZE, writing out whole work buffers until the
@@ -253,8 +253,8 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
     return false;
 
   // #5949: with the PS2 asset set, the record the save kept, if it has one
-  SaveTranslation::BeginLoad(ms_LoadFileName,
-                             sizeof(CSimpleVariablesSaveStructure));
+  CSaveTranslation::BeginLoad(ms_LoadFileName,
+                              sizeof(CSimpleVariablesSaveStructure));
 
   ms_bLoading = true;
 
@@ -380,7 +380,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
   }
 
   ms_bLoading = false;
-  SaveTranslation::EndLoad(); // #5949
+  CSaveTranslation::EndLoad(); // #5949
 
   if (!CloseFile())
     return false;
