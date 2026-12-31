@@ -46,15 +46,18 @@ loaded. #6184's 400, 481 and 522 were loaded already (its car, BMX and bike), an
   GTASA_USER_DIR, audio off. Each test in a forked child (20 s alarm, the crash handler reset), through
   `ProcessOneCommand` on a scratch script, recording the stored values, whether the program counter ended where the
   command ends, the bytes changed in the vehicle or `ScriptsForBrains`, and a `PreRender` of the vehicle after.
-  - main: every empty seat (car 1 and 2, bike, BMX, boat) crashed; `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT` -394, -395,
+  - main: every empty seat (car 1 and 2, the bike's 0) crashed (a BMX's or boat's seat 0 is outside their seats,
+    -1 since #6184); `ALLOCATE_STREAMED_SCRIPT_TO_OBJECT` -394, -395,
     -396, -1000 and -4095 kept a brain for model 0 and `CREATE_OBJECT` -394, -395 and -1000 made an object of model 0;
     `FIX_CAR_TYRE` on a bike or BMX wrote a byte of `m_aBikeNodes` (wheel 2 then crashed in `PreRender`) and left the
     tyre burst; `FIX_CAR_PANEL` and `POP_CAR_PANEL` on a bike or BMX wrote a byte of `m_aBikeNodes[5]`.
   - Here: empty seats -1, those ids no brain and no object (-1), a bike's tyres mended in `m_nWheelStatus`, panels on
     a bike, BMX or boat nothing; no crash, every script in step.
+  - Run first on main before #6184 and this branch, then again on main with #6184 and this branch with main merged
+    in: the same results, but for the BMX and boat seats above.
   - Valid values (seat 0 with its passenger, ids -1, -100 and 1220, `CREATE_OBJECT` -1, a car's tyres 0-3 and
-    panels 0 and 4, a boat's tyres, generators of 400 and a preloaded 611): main's results, line for line (an object
-    handle differs from run to run on main too).
+    panels 0 and 4, a boat's tyres, generators of 400 and a preloaded 611): main's results, line for line (an object's
+    and the passenger's handles differ from run to run on main too).
 - ctest: 13 of 14 here (12 of 13 in the headless builds), `crash_notice` failing in this sandbox on main and here.
 - `save-roundtrip.py codec` and `codec --ps2`: 51 blocks of 3 saves, the same as main.
 - `tools/format.py --check` (clang-format 21.1.8) and `tools/check-system-calls.py` pass; the
