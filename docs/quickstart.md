@@ -229,9 +229,8 @@ cp build/scm/main.scm build/scm/script.img "$GAME/data/script/"
 cp -r assets/. "$GAME/"                            # models/padbtns.txd
 ```
 
-`data-files.py --stage` copies the data fixes' resource packs into `resourcepacks/` (on Linux and macOS, until gtasamf
-reads the game folder's packs there too, also copy `"$GAME"/resourcepacks/sa_modern*` into the user folder's
-`resourcepacks/`), sa_modern's own data files to their paths, and compiles the five whole `.gxt`
+`data-files.py --stage` copies the data fixes' resource packs into `resourcepacks/` (where gtasamf reads packs, on every
+platform), sa_modern's own data files to their paths, and compiles the five whole `.gxt`
 texts with `tools/gxt.py`, from the changed tables and the base's others. For the texts alone, stage into an empty
 folder and take its `text/`. The
 [README's scripts and data files sections](../README.md#the-scripts-mainscm-and-scriptimg) explain the sources and

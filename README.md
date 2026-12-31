@@ -315,8 +315,7 @@ file. To add a fix: a pull request on sa_data_files (keep the files' CRLF line e
 `base: <path> from pc-1.0` adds the 1.0 file as it is, in its pack (`git show pc-1.0:<path>`; `--check` holds it to
 that), and a second makes the fix. sa_data_files rebase-merges those pull requests, keeping both commits. The releases
 ship `resourcepacks/` in each archive as it is (below): copied into the game's folder, that's where gtasamf reads packs
-from (on Linux and macOS, until gtasamf reads the game folder's there too, they also go in the user folder's
-`resourcepacks/`).
+from, on every platform.
 
 **The texts** (`text/american.gxt`, `french.gxt`, `german.gxt`, `italian.gxt`, `spanish.gxt`) are there as sources
 too, so that texts can be fixed and new ones added (the Good Citizen Bonus's `GOODBOY`, which the game asks for and

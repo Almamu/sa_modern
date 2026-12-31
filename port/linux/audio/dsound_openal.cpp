@@ -74,6 +74,19 @@
 // play silently, EAX takes its properties, and the watcher opens the default
 // output once one appears, then gives every buffer its source.
 //
+// A device that opens and then fails (#6220): an output that alcOpenDevice
+// opens but that can't play (WASAPI's IAudioClient::Initialize failing with
+// 0x80070651, "device removed", on a laptop's broken speakers) failed its
+// context, and the game's device and the movies' with it: on Windows PC's
+// checkDirectSound then showed its "no audio card" box (WIN_NSC) and the game
+// quit, and on the ports the game crashed at the menu's first sound, as above.
+// Such a device is closed now, and the game starts without an output as when
+// there is none: silently, telling the player once (PortAudioWithoutOutput,
+// CAudioEngine's notice), and on the first output that opens. OpenAL Soft's
+// own null backend can't stand in: it picks one playback backend for the
+// process (ALSOFT_DRIVERS' first that loads), and its device names are that
+// backend's.
+//
 // The default device changing (#4427, devA): OpenAL Soft's WASAPI and CoreAudio
 // backends stay on the device they opened when the default output changes (a
 // headset plugged in), where PC's DirectSound follows it. With
@@ -88,6 +101,8 @@
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/alext.h>
+
+#include "audio_port.h"
 #include <AL/efx-presets.h>
 
 #include <math.h>
@@ -254,6 +269,9 @@ namespace {
 LPALBUFFERCALLBACKSOFT pAlBufferCallbackSOFT;
 bool traceAudio;
 struct timespec deviceOpened;
+// the game's device has no output yet: none opened at the start, and the
+// watcher hasn't opened one since (PortAudioWithoutOutput)
+volatile LONG gameWithoutOutput;
 
 // the trace's time: seconds since the device opened, which is where OpenAL
 // Soft's wave writer starts its file
@@ -1716,6 +1734,11 @@ class Device final : public IDirectSound8 {
   enum {
     WATCH_MS = 20,    // the silent clock's step
     REOPEN_MS = 1000, // between two tries at reopening a lost device
+    // between two tries at opening an output at all after the first
+    // FIRST_TRIES (#6220): an output that opens and fails has OpenAL Soft print
+    // its error at each try
+    REOPEN_SLOW_MS = 5000,
+    FIRST_TRIES = 10,
     RESUME_MS = 5000, // the longest the silent clock waits for a reopened
                       // device's mixer to start
     STOP_MS = 2000,   // the longest the game's exit waits for the watcher
@@ -1807,6 +1830,7 @@ class Device final : public IDirectSound8 {
   void Watch() {
     unsigned char *scratch = (unsigned char *)malloc(SCRATCH_BYTES);
     bool lost = false, resuming = false;
+    int outputTries = 0; // tries at opening an output with no device
     double last = Seconds(), lastTry = 0.0, lostAt = 0.0, reopenedAt = 0.0;
     ALCint64SOFT clockAtReopen = -1;
     while (!Quitting()) {
@@ -1818,9 +1842,11 @@ class Device final : public IDirectSound8 {
         // no output yet: the buffers play silently, and the default output is
         // opened once there is one
         ForEachBuffer(PlaySilently, elapsed, scratch);
-        if (now - lastTry < REOPEN_MS / 1000.0)
+        if (now - lastTry <
+            (outputTries < FIRST_TRIES ? REOPEN_MS : REOPEN_SLOW_MS) / 1000.0)
           continue;
         lastTry = now;
+        outputTries++;
         if (!OpenOutput(false) || Quitting())
           continue;
         // its context is current: a buffer made from here gets its source at
@@ -1833,6 +1859,8 @@ class Device final : public IDirectSound8 {
         resuming = true;
         reopenedAt = Seconds();
         clockAtReopen = MixerClock();
+        if (withEax)
+          __atomic_sub_fetch(&gameWithoutOutput, 1, __ATOMIC_ACQ_REL);
         PortLogInfo("gta_sa: an audio device is there: %s (%d buffers%s)\n",
                     alcGetString(device, ALC_ALL_DEVICES_SPECIFIER), attached,
                     failed ? ", some failed" : "");
@@ -1919,10 +1947,11 @@ public:
     if (!OpenOutput(true)) {
       // the movies' device fails, and they play without sound; the game's opens
       // without an output, as the watcher opens one once there is one (Watch)
-      if (!withEax || device)
+      if (!withEax)
         return false;
-      PortLogInfo("gta_sa: no audio device: the game starts silently and plays "
-                  "on the first output\n");
+      PortLogInfo("gta_sa: no audio device could be opened: the game plays on "
+                  "without sound, and on the first output that opens\n");
+      __atomic_add_fetch(&gameWithoutOutput, 1, __ATOMIC_ACQ_REL);
       efx.OpenLater();
       eax = efx.on;
     }
@@ -1951,7 +1980,9 @@ public:
       return false;
     if (!opened) {
       if (first)
-        PortLogInfo("gta_sa: no OpenAL device: no sound\n");
+        PortLogInfo("gta_sa: no OpenAL device: %s\n",
+                    withEax ? "the game plays on without sound"
+                            : "the movies play without sound");
       return false;
     }
     // PC's primary buffer: 48000 Hz (InitialisePrimaryBuffer(2, 48000, 16)) and
@@ -2000,30 +2031,34 @@ public:
       }
       attributes[mode] = speakerLayout->mode;
     }
-    // a device opened at the start is kept even when it fails below (the game
-    // then has no sound, as before); a late one is closed again
-    if (first)
-      device = opened;
+    // a device that fails below is closed again, at the start too (#6220):
+    // the game's device then starts without an output (Open), as when there
+    // is none, and the watcher tries the default output again. It was kept
+    // before, and the game had no device at all
     ALCcontext *made = alcCreateContext(opened, attributes);
     if (!made || !alcMakeContextCurrent(made)) {
-      PortLogInfo("gta_sa: no OpenAL context: no sound\n");
-      return CloseLate(opened, made, first);
+      if (first)
+        PortLogInfo("gta_sa: no OpenAL context on %s (0x%x): the device is "
+                    "closed\n",
+                    alcGetString(opened, ALC_ALL_DEVICES_SPECIFIER),
+                    (unsigned)alcGetError(opened));
+      return Close(opened, made);
     }
-    if (first)
-      context = made;
     directChannelsRemix =
         alIsExtensionPresent("AL_SOFT_direct_channels_remix") != AL_FALSE;
     if (!alIsExtensionPresent("AL_SOFT_callback_buffer") ||
         !(pAlBufferCallbackSOFT = (LPALBUFFERCALLBACKSOFT)alGetProcAddress(
               "alBufferCallbackSOFT"))) {
-      PortLogInfo("gta_sa: OpenAL has no AL_SOFT_callback_buffer (OpenAL Soft "
-                  "1.21 or later): no sound\n");
-      return CloseLate(opened, made, first);
+      if (first)
+        PortLogInfo("gta_sa: OpenAL has no AL_SOFT_callback_buffer (OpenAL "
+                    "Soft 1.21 or later): no sound\n");
+      return Close(opened, made);
     }
     // the mono buffers' stereo floats (Buffer::Spread)
     if (!alIsExtensionPresent("AL_EXT_FLOAT32")) {
-      PortLogInfo("gta_sa: OpenAL has no AL_EXT_FLOAT32: no sound\n");
-      return CloseLate(opened, made, first);
+      if (first)
+        PortLogInfo("gta_sa: OpenAL has no AL_EXT_FLOAT32: no sound\n");
+      return Close(opened, made);
     }
     alListenerf(AL_GAIN, 1.0f);
     pthread_mutex_lock(&listenerLock);
@@ -2055,13 +2090,11 @@ public:
     return true;
   }
 
-  static bool CloseLate(ALCdevice *opened, ALCcontext *made, bool first) {
-    if (!first) {
-      alcMakeContextCurrent(nullptr);
-      if (made)
-        alcDestroyContext(made);
-      alcCloseDevice(opened);
-    }
+  static bool Close(ALCdevice *opened, ALCcontext *made) {
+    alcMakeContextCurrent(nullptr);
+    if (made)
+      alcDestroyContext(made);
+    alcCloseDevice(opened);
     return false;
   }
 
@@ -2132,7 +2165,8 @@ public:
 #endif
 };
 
-// a missing OpenAL device fails it, as a missing sound card fails DirectSound's
+// a missing OpenAL device fails the movies' (withEax false), as a missing sound
+// card fails DirectSound's; the game's opens without an output (Device::Open)
 HRESULT CreateDevice(LPDIRECTSOUND8 *out, bool withEax) {
   Device *device = new Device;
   if (!device->Open(withEax)) {
@@ -2158,4 +2192,8 @@ extern "C" HRESULT WINAPI EAXDirectSoundCreate8(GUID *, LPDIRECTSOUND8 *out,
 extern "C" HRESULT WINAPI DirectSoundCreate8(const GUID *, LPDIRECTSOUND8 *out,
                                              LPUNKNOWN) {
   return CreateDevice(out, false);
+}
+
+bool PortAudioWithoutOutput() {
+  return __atomic_add_fetch(&gameWithoutOutput, 0, __ATOMIC_ACQ_REL) != 0;
 }

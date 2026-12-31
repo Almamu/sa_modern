@@ -55,11 +55,74 @@
 // IsForeground, for Shutdown
 #include "../win/osw.h"
 
+// the notice of a start without an audio device (#6220)
+#include "../../../port/linux/audio/audio_port.h"
+#include "../../../port/linux/platform/portlog.h"
+#include "../FrontEnd/hud.h"
+#include "../Text/messages.h"
+#include "../Text/text.h"
+
 // The numbers left bare in this file (#4452): the effects fader's 0.005f step a
 // frame, and the menu volumes' 64 (Frontend.h's VOLUME_MAX, which this file
 // doesn't include)
 
 CAudioEngine AudioEngine;
+
+// a help message set and about to show: CHud's draw starts one that isn't its
+// last one
+static bool HelpMessagePending() {
+  return CHud::m_HelpMessage[0] &&
+         !CMessages::GxtStringCompare(CHud::m_HelpMessage,
+                                      CHud::m_LastHelpMessage,
+                                      sizeof(CHud::m_HelpMessage));
+}
+
+// Ours (#6220): the game started without an audio device (none, or one that
+// failed: PortAudioWithoutOutput), where PC quit with its "no audio card" box
+// (osw.cpp's checkDirectSound) or crashed. It plays on without sound, and the
+// player is told once, in a help message, once the HUD has been free for it
+// for a few seconds of play (no menu, cutscene, widescreen, fade or help
+// message of the game's own): it hides none of the game's, and isn't lost in
+// the moment between a new game's start and its first cutscene. Not once an
+// output has opened (the watcher's, port/linux/audio/dsound_openal.cpp)
+static void ShowNoAudioDeviceNotice() {
+  enum { FREE_MS = 3000 };
+  static bool shown = false;
+  static bool free = false;
+  static uint32 freeSince;
+  if (shown || !PortAudioWithoutOutput())
+    return;
+  char *text = TheText.Get("FES_NAD");
+  // told once CHud's draw has it on the screen: a script's help message set
+  // before then takes its place, and it's set again later
+  if (CHud::m_HelpMessageState == CHud::ZONE_ON &&
+      CMessages::GxtStringCompare(CHud::m_HelpMessageToPrint, text,
+                                  sizeof(CHud::m_HelpMessageToPrint))) {
+    shown = true;
+    PortLogInfo("gta_sa: told the player there's no audio device (FES_NAD)\n");
+    return;
+  }
+  bool busy = TIMER_PAUSED || !FindPlayerPed(0) ||
+              CCutsceneMgr::IsCutsceneRunning() || TheCamera.m_WideScreenOn ||
+              // a new game's black screen before its first cutscene
+              TheCamera.GetScreenFadeStatus() != CLEAR_SCREEN ||
+              !CHud::m_Wants_To_Draw_Hud ||
+              CHud::m_HelpMessageState != CHud::ZONE_OFF ||
+              HelpMessagePending();
+  if (busy) {
+    free = false;
+    return;
+  }
+  if (!free) {
+    free = true;
+    freeSince = CTimer::GetTimeInMilliseconds();
+    return;
+  }
+  if (CTimer::GetTimeSince(freeSince) < FREE_MS)
+    return;
+  free = false;
+  CHud::SetHelpMessage(text, false, false, false);
+}
 
 void CAudioEngine::Service() {
   int TrackPlayTime;
@@ -118,6 +181,8 @@ void CAudioEngine::Service() {
   AESoundManager.Service();
 
   CAEPoliceScannerAudioEntity::Service();
+
+  ShowNoAudioDeviceNotice();
 }
 
 void CAudioEngine::ServiceLoadingTune(float fVolume) {

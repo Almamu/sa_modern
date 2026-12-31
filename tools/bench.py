@@ -292,8 +292,11 @@ def one_run(args, name, scene, run_dir, menu=None, shot=False):
     wenv = dict(env)
     wenv.update(WLR_BACKENDS="headless", WLR_RENDERER="gles2", WLR_RENDER_DRM_DEVICE="/dev/dri/renderD128",
                 WLR_LIBINPUT_NO_DEVICES="1")
+    # the data folder read-only (CONTRIBUTING's rule): since gtasamf 0.7.3 its state (mods.ini, resourcepacks.ini,
+    # caches) goes in the game folder, which it then only logs as read-only (STATE_READ_ONLY)
+    data = os.path.abspath(args.data)
     bw = ["bwrap", "--unshare-net", "--dev-bind", "/", "/", "--dev", "/dev", "--tmpfs", "/run/udev", "--dev-bind",
-          "/dev/dri", "/dev/dri", "--die-with-parent", "--"]
+          "/dev/dri", "/dev/dri", "--ro-bind", data, data, "--die-with-parent", "--"]
     procs = []
 
     def stop(p, wait=10):
