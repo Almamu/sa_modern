@@ -253,6 +253,7 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
   if (!OpenFileForReading(nullptr, 0))
     return false;
 
+  CSaveModContent::BeginLoad(); // #6065: the Mods window's missing list
   // #5949: with the PS2 asset set, the record the save kept, if it has one
   CSaveTranslation::BeginLoad(ms_LoadFileName,
                               sizeof(CSimpleVariablesSaveStructure));

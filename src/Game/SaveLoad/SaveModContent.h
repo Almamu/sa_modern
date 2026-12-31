@@ -11,8 +11,9 @@
 // doesn't spawn, not even as the look-alike, its name is written again by
 // every later save, and it's dropped only once its slot is used for something
 // else (Reuse). After a load that hid anything, the list of what it hid is
-// handed to gtasamf's Mods window (ReportMissing; until gtasamf has the call,
-// the log), and one short help message points there (ShowNotice).
+// handed to gtasamf's Mods window, an item at a time (ReportMissing, the shape
+// of gtasamf's gtasamf_embed_missing_begin and _report; the log until the
+// submodule has them), and one short help message points there (ShowNotice).
 #pragma once
 
 #include "../Core/dma.h"
@@ -58,16 +59,13 @@ public:
   // after a load that hid anything: what it hid to the Mods window
   // (ReportMissing), and one help message pointing there (FES_MMS)
   static void ShowNotice();
+  // a load's start: the last load's missing list dropped (gtasamf's
+  // gtasamf_embed_missing_begin)
+  static void BeginLoad();
 
 private:
-  // what a load hid: the name (a model's, or "colour N"), its block and slot
   struct ModelName {
     char text[32];
-  };
-  struct Missing {
-    ModelName name;
-    uint8 block;
-    int32 slot;
   };
 
   static std::map<std::pair<uint8, int32>, ModelName> ms_hidden;
@@ -76,10 +74,13 @@ private:
     int32 count;
   };
   static std::map<std::pair<uint8, int32>, Colours> ms_replacedColours;
-  static std::vector<Missing> ms_skipped;
-  static void NoteSkipped(const ModelName &name, uint8 block, int32 slot);
-  // the hand-off to gtasamf's Mods window ("missing from this save"): one
-  // call to switch on once gtasamf's embed interface has it; the log until
-  // then
-  static void ReportMissing(const Missing &missing);
+  static int32 ms_nNumMissing; // what this load hid or replaced
+  // an item a load hid (kind "vehicle", "object", "pickup" or "colour") or a
+  // colour it replaced: to the Mods window, as gtasamf's
+  // gtasamf_embed_missing_report(kind, name, where) takes it (the log until
+  // the submodule has it)
+  static void ReportMissing(const char *pKind, const char *pName, uint8 block);
+  // the save block's place, as the Mods window names it ("garage"...)
+  static const char *GetWhere(uint8 block);
+  static const char *GetModelKind(uint8 block);
 };

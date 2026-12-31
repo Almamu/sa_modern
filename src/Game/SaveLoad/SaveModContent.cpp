@@ -10,13 +10,14 @@
 #include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Text/text.h"
+#include "GenericGameStorage.h"
 #include "SaveTranslation.h"
 
 std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
     CSaveModContent::ms_hidden;
 std::map<std::pair<uint8, int32>, CSaveModContent::Colours>
     CSaveModContent::ms_replacedColours;
-std::vector<CSaveModContent::Missing> CSaveModContent::ms_skipped;
+int32 CSaveModContent::ms_nNumMissing;
 
 bool CSaveModContent::IsModModel(int32 model) {
   if (model >= MODEL_ID_EXTRA_START)
@@ -64,7 +65,7 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
     return model;
   }
   ms_hidden[std::make_pair(block, slot)] = name;
-  NoteSkipped(name, block, slot);
+  ReportMissing(GetModelKind(block), name.text, block);
   PortLogInfo("saves: block %d's slot %d is the model %s, which isn't "
               "loaded: it's hidden and kept (#6065)\n",
               (int)block, (int)slot, name.text);
@@ -114,8 +115,8 @@ void CSaveModContent::LoadColours(uint8 block, int32 slot, uint8 *pColours,
   replaced.count = count;
   ms_replacedColours[std::make_pair(block, slot)] = replaced;
   ModelName name;
-  snprintf(name.text, sizeof(name.text), "colour %d replaced", (int)missing);
-  NoteSkipped(name, block, slot);
+  snprintf(name.text, sizeof(name.text), "%d (replaced)", (int)missing);
+  ReportMissing("colour", name.text, block);
   PortLogInfo("saves: block %d's slot %d has the colour %d, which carcols.dat "
               "hasn't: PC's form's nearest stock colours stand in, and the "
               "real ones are kept (#6065)\n",
@@ -136,33 +137,54 @@ void CSaveModContent::Reuse(uint8 block, int32 slot) {
 void CSaveModContent::Clear() {
   ms_hidden.clear();
   ms_replacedColours.clear();
-  ms_skipped.clear();
+  ms_nNumMissing = 0;
 }
 
-void CSaveModContent::NoteSkipped(const ModelName &name, uint8 block,
-                                  int32 slot) {
-  Missing missing;
-  missing.name = name;
-  missing.block = block;
-  missing.slot = slot;
-  ms_skipped.push_back(missing);
+const char *CSaveModContent::GetWhere(uint8 block) {
+  switch (block) {
+  case CGenericGameStorage::BLOCK_GARAGES:
+    return "garage";
+  case CGenericGameStorage::BLOCK_CARGENERATORS:
+    return "car generator";
+  case CGenericGameStorage::BLOCK_PICKUPS:
+    return "pickup";
+  default:
+    return "save";
+  }
 }
 
-void CSaveModContent::ReportMissing(const Missing &missing) {
-  // gtasamf's call goes here when its embed interface has one (the Mods
-  // window's "missing from this save"): the name, the block and the slot
-  PortLogInfo("saves: missing from this save: %s (block %d, slot %d)\n",
-              missing.name.text, (int)missing.block, (int)missing.slot);
+const char *CSaveModContent::GetModelKind(uint8 block) {
+  switch (block) {
+  case CGenericGameStorage::BLOCK_GARAGES:
+  case CGenericGameStorage::BLOCK_CARGENERATORS:
+    return "vehicle";
+  case CGenericGameStorage::BLOCK_PICKUPS:
+    return "pickup";
+  default:
+    return "object";
+  }
+}
+
+void CSaveModContent::BeginLoad() {
+  ms_nNumMissing = 0;
+  // gtasamf_embed_missing_begin() goes here with gtasamf 0.7 (its PR #23)
+}
+
+void CSaveModContent::ReportMissing(const char *pKind, const char *pName,
+                                    uint8 block) {
+  ms_nNumMissing++;
+  // gtasamf_embed_missing_report(pKind, pName, GetWhere(block)) goes here
+  // with gtasamf 0.7 (its PR #23), which logs it itself
+  PortLogInfo("saves: missing from this save: %s %s (%s)\n", pKind, pName,
+              GetWhere(block));
 }
 
 void CSaveModContent::ShowNotice() {
-  if (ms_skipped.empty())
+  if (ms_nNumMissing == 0)
     return;
-  for (const Missing &missing : ms_skipped)
-    ReportMissing(missing);
   // a short pointer to the Mods window, which has the list
   CHud::SetHelpMessage(TheText.Get("FES_MMS"), false, false, false);
-  PortLogInfo("saves: the load hid %d items of a mod's (#6065)\n",
-              (int)ms_skipped.size());
-  ms_skipped.clear();
+  PortLogInfo("saves: the load hid or replaced %d items of a mod's (#6065)\n",
+              (int)ms_nNumMissing);
+  ms_nNumMissing = 0;
 }
