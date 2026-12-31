@@ -2835,8 +2835,13 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_SPEED:
     CollectParameters(2);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and wrote the speed into its own members
+    // or walked them as the train's links. Only a train's speed is set now: the
+    // rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    pTrainEngine = AsTrain(pVehicle);
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2845,8 +2850,13 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_SET_TRAIN_CRUISE_SPEED:
     CollectParameters(2);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and wrote the speed into its own members
+    // or walked them as the train's links. Only a train's speed is set now: the
+    // rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN)
+      return 0;
+    pTrainEngine = AsTrain(pVehicle);
 
     temp_float = *(float *)&ScriptParams[1];
 
@@ -2855,8 +2865,16 @@ Int8 CRunningScript::ProcessCommands1700To1799(Int32 CurrCommand) {
   case COMMAND_GET_TRAIN_CABOOSE:
     CollectParameters(1);
 
-    pTrainEngine =
-        static_cast<CTrain *>(CPools::GetVehiclePool().GetAt(ScriptParams[0]));
+    pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CTrain and walked its own members as the
+    // train's links. A vehicle that isn't a train has no caboose now (-1)
+    // (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_TRAIN) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
+    pTrainEngine = AsTrain(pVehicle);
 
     pTrainCaboose = CTrain::FindCaboose(pTrainEngine);
 

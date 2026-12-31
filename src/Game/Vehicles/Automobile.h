@@ -402,6 +402,11 @@ public:
                             float LowestFlightHeight);
   void SetHeliOrientation(float Orientation);
   void ClearHeliOrientation();
+  // A heli's or a plane's m_MinHeightAboveTerrain and m_LowestFlightHeight,
+  // which both classes keep at the same offsets; any other vehicle has neither
+  // and isn't changed (#6195). real names unknown: named for what they set
+  void SetMinHeightAboveTerrain(float fHeight);
+  void SetLowestFlightHeight(float fHeight);
   void ReduceHornCounter();
   void CustomCarPlate_BeforeRenderingStart(CVehicleModelInfo *pModelInfo);
   void CustomCarPlate_AfterRenderingStop(CVehicleModelInfo *pModelInfo);

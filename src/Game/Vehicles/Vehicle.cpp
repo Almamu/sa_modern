@@ -8035,3 +8035,8 @@ float CVehicle::GetMatrixPitch() {
 
   return CMaths::ATan2(GetMatrix().GetForward().z, fPitch);
 }
+
+bool CVehicle::IsHeliOrPlane() const {
+  return GetVehicleType() == VEHICLE_TYPE_HELI ||
+         GetVehicleType() == VEHICLE_TYPE_PLANE;
+}

@@ -291,10 +291,15 @@ Int8 CRunningScript::ProcessCommands800To899(Int32 CurrCommand) {
   case COMMAND_ANCHOR_BOAT:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC took any vehicle as a CBoat and set a bit of a car's, bike's or
+    // train's own members, or the bytes past its end. Only a boat is anchored
+    // now: the rest do nothing (#6195)
+    if (pVehicle->GetBaseVehicleType() != VEHICLE_TYPE_BOAT)
+      return 0;
     if (ScriptParams[1])
-      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = true;
+      AsBoat(pVehicle)->m_nBoatFlags.bLockedToXY = true;
     else
-      static_cast<CBoat *>(pVehicle)->m_nBoatFlags.bLockedToXY = false;
+      AsBoat(pVehicle)->m_nBoatFlags.bLockedToXY = false;
     return 0;
   case COMMAND_START_CAR_FIRE:
     CollectParameters(1);

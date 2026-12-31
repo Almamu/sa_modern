@@ -2132,8 +2132,12 @@ void CAutomobile::TellHeliToGoToCoors(float TargetX, float TargetY,
   AutoPilot.TargetCoors.y = TargetY;
   AutoPilot.TargetCoors.z = TargetZ;
   AutoPilot.CruiseSpeed = 100;
-  static_cast<CHeli *>(this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
-  static_cast<CHeli *>(this)->m_LowestFlightHeight = LowestFlightHeight;
+  // PC took any automobile as a CHeli and wrote these past the end of a car or
+  // monster truck (the pool slot's spare bytes), or into a quad's own members;
+  // a plane keeps them at the same places, so it took them too. Only a heli or
+  // a plane is written now (#6195)
+  SetMinHeightAboveTerrain(MinHeightAboveTerrain);
+  SetLowestFlightHeight(LowestFlightHeight);
   SetStatus(STATUS_PHYSICS);
 
   if (ZRot == 0.0f) {
@@ -2151,6 +2155,20 @@ void CAutomobile::SetHeliOrientation(float Orientation) {
 
 void CAutomobile::ClearHeliOrientation() { HeliRequestedOrientation = -1.0f; }
 
+void CAutomobile::SetMinHeightAboveTerrain(float fHeight) {
+  if (GetVehicleType() == VEHICLE_TYPE_HELI)
+    AsHeli(this)->m_MinHeightAboveTerrain = fHeight;
+  else if (GetVehicleType() == VEHICLE_TYPE_PLANE)
+    AsPlane(this)->m_MinHeightAboveTerrain = fHeight;
+}
+
+void CAutomobile::SetLowestFlightHeight(float fHeight) {
+  if (GetVehicleType() == VEHICLE_TYPE_HELI)
+    AsHeli(this)->m_LowestFlightHeight = fHeight;
+  else if (GetVehicleType() == VEHICLE_TYPE_PLANE)
+    AsPlane(this)->m_LowestFlightHeight = fHeight;
+}
+
 void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY,
                                        float TargetZ,
                                        float MinHeightAboveTerrain,
@@ -2160,9 +2178,10 @@ void CAutomobile::TellPlaneToGoToCoors(float TargetX, float TargetY,
   AutoPilot.TargetCoors.y = TargetY;
   AutoPilot.TargetCoors.z = TargetZ;
   AutoPilot.CruiseSpeed = 0;
-  static_cast<CPlane *>(this)->m_MinHeightAboveTerrain = MinHeightAboveTerrain;
-  static_cast<CPlane *>(this)->m_LowestFlightHeight =
-      MAX(LowestFlightHeight, TargetZ);
+  // PC took any automobile as a CPlane, as TellHeliToGoToCoors took it as a
+  // CHeli: a heli's or a plane's are written now, and no other's (#6195)
+  SetMinHeightAboveTerrain(MinHeightAboveTerrain);
+  SetLowestFlightHeight(MAX(LowestFlightHeight, TargetZ));
   SetStatus(STATUS_PHYSICS);
 
   if (ZRot == 0.0f) {
@@ -7954,6 +7973,11 @@ CPed *CAutomobile::KnockPedOutCar(eWeaponType nHitType, uint16 nDoor,
 }
 
 void CAutomobile::PopBoot() {
+  // PC made a matrix of the boot's frame with no test, and a model with no
+  // boot (the planes, the helis, the monster trucks) has none: a crash. It
+  // does nothing now (#6195)
+  if (m_aCarNodes[CAR_BOOT] == nullptr)
+    return;
   switch (Damage.GetDoorStatus(BOOT)) {
   case DT_DOOR_INTACT:
   case DT_DOOR_BASHED: {
