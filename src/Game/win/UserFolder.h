@@ -28,8 +28,7 @@ public:
   static int32 Choose(const std::vector<Candidate> &candidates);
   // the user files of every candidate but the chosen one copied into it, as
   // UserFolder.cpp says
-  static void BringOver(const std::vector<Candidate> &candidates,
-                        int32 chosen);
+  static void BringOver(const std::vector<Candidate> &candidates, int32 chosen);
 
   // whether a file can be made in pFolder (made and deleted at once; nothing is
   // left), and when bRefuseVirtualised, the write isn't redirected into the
@@ -64,7 +63,7 @@ private:
   static bool BringFile(const std::string &from, const std::string &folder,
                         const std::string &name, eUserFileKind kind);
   static int32 BringFolder(const std::string &from, const std::string &to,
-                             int32 depth);
+                           int32 depth);
   static int32 FreeSaveNumber(const std::string &folder);
   static int32 BringSettings(const std::vector<Candidate> &candidates,
                              int32 chosen, const char *pName);
