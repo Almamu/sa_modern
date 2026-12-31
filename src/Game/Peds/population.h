@@ -49,7 +49,7 @@ enum {
 #define PC_CARS_IN_CAR_GROUP 23   // real name unknown
 #define MAX_PEDS_IN_PED_GROUP 64  // ours
 #define NUM_CAR_GROUPS 34         // real name unknown
-#define MAX_CARS_IN_CAR_GROUP 64  // ours
+#define MAX_CARS_IN_CAR_GROUP 256 // ours; #6065: 64 before, for car packs
 #define POP_GROUP_EMPTY_SLOT 2000 // real name unknown
 // the special ped groups after the gangs': the drug dealers, the shopkeepers,
 // the office workers, and the husbands and wives of StreamPedsForInterior's
@@ -74,7 +74,8 @@ enum {
 // 50 vehicle models were in (NUM_VEHICLE_STRUCTURES). A group now holds every
 // vehicle model there is (NUM_VEHICLE_MODEL_INFOS, ModelInfo.h; Population.cpp
 // checks it), so it can't be full
-#define MAX_LOADED_CAR_GROUP_MEMBERS 212 // real name unknown; PC 23
+// #6065: 512, for car packs' vehicles past PC's 212
+#define MAX_LOADED_CAR_GROUP_MEMBERS 512 // real name unknown; PC 23
 #define NUM_LOADED_GANG_CAR_GROUPS 11    // real name unknown
 // the lowest PopulateInterior fills (World.h's WORLD_INTERIOR_MIN_Z is where
 // the player counts as inside). Real name unknown: Android has the literal

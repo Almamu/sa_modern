@@ -453,6 +453,12 @@ struct tBoatHandlingData {
 #define NUM_BIKE_HANDLING_DATA 13   // real name unknown
 #define NUM_FLYING_HANDLING_DATA 24 // real name unknown
 #define NUM_BOAT_HANDLING_DATA 12   // real name unknown
+// #6065: handling.cfg's vehicles past PC's names (VehicleNames), each line with
+// a new name an entry of its own after PC's, from handling id VT_MAX on; and
+// the bike, flying and boat lines ('!', '$', '%') of such names. Not PC's: real
+// names unknown
+#define NUM_EXTRA_HANDLING_DATA 1024    // real name unknown
+#define NUM_EXTRA_SUB_HANDLING_DATA 256 // real name unknown
 
 // 0xc624 bytes: the handling data at 0x14, the bikes' at 0xb7d4, the planes' at
 // 0xbb14 and the boats' at 0xc354
@@ -466,6 +472,31 @@ public:
   tFlyingHandlingData m_aFlyingHandlingData[NUM_FLYING_HANDLING_DATA];
   tBoatHandlingData m_aBoatHandlingData[NUM_BOAT_HANDLING_DATA];
 
+  // #6065: the entries past PC's names, as statics so that the object keeps
+  // PC's layout (mods read mod_HandlingManager): each one's name, its data,
+  // and its bike, flying and boat data's index (-1 for none)
+  struct ExtraHandling {
+    char name[MAX_KEYWORD_LENGTH];
+    int16 bike, flying, boat;
+    tHandlingData data;
+  };
+  static ExtraHandling ms_aExtraHandling[NUM_EXTRA_HANDLING_DATA];
+  static int32 ms_nNumExtraHandling;
+  static tBikeHandlingData ms_aExtraBikeHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+  static tFlyingHandlingData
+      ms_aExtraFlyingHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+  static tBoatHandlingData ms_aExtraBoatHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+  static int32 ms_nNumExtraBike, ms_nNumExtraFlying, ms_nNumExtraBoat;
+  // a line's name as its handling id: PC's, an entry past them, or (bAdd) a new
+  // one; -1 for an unknown name (or no room left)
+  int32 FindHandling(const char *pName, bool bAdd);
+  // the extra entry of a handling id past PC's, or nullptr
+  static ExtraHandling *GetExtra(int32 vehicle) {
+    return vehicle >= VT_MAX && vehicle < VT_MAX + ms_nNumExtraHandling
+               ? &ms_aExtraHandling[vehicle - VT_MAX]
+               : nullptr;
+  }
+
 private:
   int FindExactWord(char *szLine, char *szArray, int nWidth, int nMaxCount);
   void LoadHandlingData();
@@ -475,18 +506,23 @@ private:
 public:
   cHandlingDataMgr();
   void Initialise();
-  tHandlingData *GetPointer(uint8 vehicle) { return &m_aHandlingData[vehicle]; }
-  tBikeHandlingData *GetBikePointer(uint8 bike) {
-    return &m_aBikeHandlingData[bike - FIRST_BIKE_HANDLING];
+  // #6065: a handling id past PC's names is the extra entry's; another one
+  // past the table is PC's first, where PC read past it
+  tHandlingData *GetPointer(int32 vehicle) {
+    if (vehicle >= 0 && vehicle < VT_MAX)
+      return &m_aHandlingData[vehicle];
+    ExtraHandling *pExtra = GetExtra(vehicle);
+    return pExtra ? &pExtra->data : &m_aHandlingData[0];
   }
+  tBikeHandlingData *GetBikePointer(int32 bike);
   void ConvertBikeDataToWorldUnits(tBikeHandlingData *pBikeHand);
   void ConvertBikeDataToGameUnits(tBikeHandlingData *pBikeHand);
-  tFlyingHandlingData *GetFlyingPointer(uint8 plane);
-  tBoatHandlingData *GetBoatPointer(uint8 boat);
-  bool IsFrontWheelDrive(uint8 vehicle) {
+  tFlyingHandlingData *GetFlyingPointer(int32 plane);
+  tBoatHandlingData *GetBoatPointer(int32 boat);
+  bool IsFrontWheelDrive(int32 vehicle) {
     return GetPointer(vehicle)->Transmission.m_nDriveType != 'R';
   }
-  bool IsRearWheelDrive(uint8 vehicle) {
+  bool IsRearWheelDrive(int32 vehicle) {
     return GetPointer(vehicle)->Transmission.m_nDriveType != 'F';
   }
   int32 GetHandlingId(const char *pName);

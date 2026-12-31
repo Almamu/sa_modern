@@ -651,6 +651,7 @@ VehicleDesc CVehicleModelInfo::ms_vehicleDescs[] = {
 RwTexDictionary *vehicleTxd = nullptr;
 
 RwRGBA CVehicleModelInfo::ms_vehicleColourTable[NUM_VEHICLE_COLOURS];
+int32 CVehicleModelInfo::ms_nNumVehicleColours;
 RwTexture *CVehicleModelInfo::ms_pLightsTexture = nullptr;
 RwTexture *CVehicleModelInfo::ms_pLightsOnTexture = nullptr;
 // the labels of these two, and of GetNumWheelUpgrades and GetWheelUpgrade, are
@@ -1488,6 +1489,24 @@ void AddVehicleRemapTxd(const char *pName, int32 txdIndex) {
   }
 }
 
+int32 CVehicleModelInfo::GetStockColour(int32 colour) {
+  if (colour < PC_NUM_VEHICLE_COLOURS || colour >= NUM_VEHICLE_COLOURS)
+    return colour;
+  const RwRGBA &want = ms_vehicleColourTable[colour];
+  int32 best = 0, bestDistance = -1;
+  for (int32 i = 0; i < PC_NUM_VEHICLE_COLOURS; i++) {
+    const RwRGBA &have = ms_vehicleColourTable[i];
+    int32 dr = want.red - have.red, dg = want.green - have.green,
+          db = want.blue - have.blue;
+    int32 distance = dr * dr + dg * dg + db * db;
+    if (bestDistance < 0 || distance < bestDistance) {
+      best = i;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
 bool CVehicleModelInfo::IsStockVehicleModel(int32 modelId) {
   return modelId >= MODEL_LANDSTAL && modelId <= MODEL_UTILTR1;
 }
@@ -1502,7 +1521,7 @@ int32 CVehicleModelInfo::GetStockLookAlike(int32 modelId) {
     return modelId;
   CVehicleModelInfo *pModel = static_cast<CVehicleModelInfo *>(pBase);
   tHandlingData *pHandling =
-      mod_HandlingManager.GetPointer((uint8)pModel->GetHandlingId());
+      mod_HandlingManager.GetPointer(pModel->GetHandlingId());
   int32 best = -1;
   float bestScore = 0.0f;
   for (int32 id = MODEL_LANDSTAL; id <= MODEL_UTILTR1; id++) {
@@ -1513,7 +1532,7 @@ int32 CVehicleModelInfo::GetStockLookAlike(int32 modelId) {
     if (pOther->GetVehicleClass() != pModel->GetVehicleClass())
       continue;
     tHandlingData *pOtherHandling =
-        mod_HandlingManager.GetPointer((uint8)pOther->GetHandlingId());
+        mod_HandlingManager.GetPointer(pOther->GetHandlingId());
     // the same list first, then the nearest mass and top speed
     float score =
         (pOther->GetVehicleList() == pModel->GetVehicleList() ? 0.0f

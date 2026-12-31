@@ -141,7 +141,7 @@ enum VehiclePartPosn {
 // hung the game (CPool::New's NULL under SetClump) once a vehicle limit above
 // 23 let 50 models in; now one for every vehicle model there is
 // (NUM_VEHICLE_MODEL_INFOS), so it can't be full
-#define NUM_VEHICLE_STRUCTURES 212 // PC 50
+#define NUM_VEHICLE_STRUCTURES 512 // PC 50; #6065: 212 before, for car packs
 
 // CVehicleModelInfo::m_compRules: two rules, one per 16 bits, each with up to
 // three extras' numbers in its low nibbles (15: none) and its kind in the top
@@ -166,8 +166,12 @@ enum VehiclePartPosn {
 // a vehicle's tables. Real names unknown: Android has the literals
 #define NUM_VEHICLE_EXTRAS                                                     \
   6 // real name unknown: CVehicleStructure::m_pXtraAtomic, extra1 to extra6
-#define NUM_VEHICLE_COLOURS                                                    \
-  128 // real name unknown: carcols.dat's colours (ms_vehicleColourTable)
+// real name unknown: carcols.dat's colours (ms_vehicleColourTable). #6065: 256
+// (a vehicle's colours are bytes), PC's 128 (PC_NUM_VEHICLE_COLOURS): a car
+// pack's colours past them are kept in a save's record, PC's form holding the
+// nearest of PC's (GetStockColour)
+#define NUM_VEHICLE_COLOURS 256
+#define PC_NUM_VEHICLE_COLOURS 128 // real name unknown
 #define NUM_VEHICLE_COLOUR_SLOTS                                               \
   4 // real name unknown: a vehicle's primary to fourth colour
 #define MAX_POSSIBLE_VEHICLE_COLOURS                                           \
@@ -295,6 +299,8 @@ private:
   char *m_animFileIndex; // 0x304
 
   static RwRGBA ms_vehicleColourTable[NUM_VEHICLE_COLOURS];
+  // #6065: the colours carcols.dat gave (LoadVehicleColours)
+  static int32 ms_nNumVehicleColours;
   static VehicleDesc ms_vehicleDescs[];
   static RwTexture *ms_pLightsTexture;
   static RwTexture *ms_pLightsOnTexture;
@@ -426,6 +432,11 @@ public:
   // poorfamily...) whose handling is nearest (mass, then top speed); -1 when
   // it isn't a vehicle. Real name unknown
   static int32 GetStockLookAlike(int32 modelId);
+  // not PC's (#6065): a colour as one of PC's 128, for PC's form of a save:
+  // itself when it's one of them, else the nearest of them; and how many
+  // colours carcols.dat gave
+  static int32 GetStockColour(int32 colour);
+  static int32 GetNumVehicleColours() { return ms_nNumVehicleColours; }
   static bool IsStockVehicleModel(int32 modelId);
   int32 GetRemapTxdIndex(int16 index) { return m_remaps[index]; }
   // GetVehicleColour, SetRemapTexture and GetComponentsUsed come in Android's

@@ -7,16 +7,20 @@
 // Camera.h comes before AEVehicleAudioEntity.h (and the handlingMgr.h it
 // includes) in the original: its MIN_HORIZONTAL_ACCEL initialiser (84cd70) and
 // 0.005 (860ae0) come before handlingMgr.h's (84cd90-84ce10, 860ae4)
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
 #include "../Core/Camera.h"
 #include "AEVehicleAudioEntity.h"
 
 #include "../Control/replay.h"
+#include "../Core/FileLoader.h"
+#include "../Core/FileMgr.h"
 #include "../Core/ModelIds.h"
 #include "../Core/Pad.h"
 #include "../Core/Physical.h"
 #include "../Core/SurfaceTable.h"
 #include "../Core/Timer.h"
 #include "../Maths/Maths.h"
+#include "../ModelInfo/ModelInfo.h"
 #include "../ModelInfo/VehicleModelInfo.h"
 #include "../Peds/PlayerPed.h"
 #include "../Renderer/weather.h"
@@ -3401,8 +3405,86 @@ void CAEVehicleAudioEntity::JustWreckedVehicle() {
   }
 }
 
+std::unordered_map<int32, tVehicleAudioSettings>
+    CAEVehicleAudioEntity::ms_fileAudioSettings;
+
+// #6065: one line a vehicle, its .ide name and tVehicleAudioSettings' 14 values
+// in the structure's order: the audio type, the player's and the dummy's
+// banks, the bass setting, the bass factor, the engine's pitch, the horn's type
+// and pitch, the door type, the engine upgrade, the radio station and type, the
+// type for the name, the engine's volume offset. ';' and '#' start a comment
+// line, ";the end" ends the file. A name that isn't a loaded vehicle is passed
+// over; the file is optional and adds to the table, never replaces a line of it
+// that it doesn't name
+void CAEVehicleAudioEntity::LoadVehicleAudioSettingsFile() {
+  ms_fileAudioSettings.clear();
+  CFileMgr::SetDir("DATA");
+  s_native fd = CFileMgr::OpenFile("GTASA_VEHICLEAUDIOSETTINGS.CFG", "r");
+  CFileMgr::SetDir("");
+  if (fd <= 0)
+    return;
+  char *pLine;
+  int32 lines = 0, used = 0;
+  while ((pLine = CFileLoader::LoadLine(fd)) != nullptr) {
+    if (!strncmp(pLine, ";the end", 8))
+      break;
+    if (pLine[0] == '\0' || pLine[0] == ';' || pLine[0] == '#')
+      continue;
+    lines++;
+    char name[64];
+    int type, player, dummy, bass, horn, door, upgrade, radio, radioType,
+        forName;
+    float bassFactor, pitch, hornPitch, volume;
+    if (sscanf(pLine, "%63s %d %d %d %d %f %f %d %f %d %d %d %d %d %f", name,
+               &type, &player, &dummy, &bass, &bassFactor, &pitch, &horn,
+               &hornPitch, &door, &upgrade, &radio, &radioType, &forName,
+               &volume) != 15) {
+      PortLogWarn("gtasa_vehicleAudioSettings.cfg: \"%s\" isn't a name and 14 "
+                  "values; left out\n",
+                  pLine);
+      continue;
+    }
+    int32 model = CModelInfo::GetModelIdFromName(name);
+    if (model < 0 || !CModelInfo::GetModelInfo(model) ||
+        CModelInfo::GetModelInfo(model)->GetModelType() != MI_TYPE_VEHICLE) {
+      PortLogWarn("gtasa_vehicleAudioSettings.cfg: %s isn't a vehicle; left "
+                  "out\n",
+                  name);
+      continue;
+    }
+    tVehicleAudioSettings settings;
+    memset(&settings, 0, sizeof(settings));
+    settings.VehicleAudioType = (Int8)type;
+    settings.PlayerBank = (short)player;
+    settings.DummyBank = (short)dummy;
+    settings.BassSetting = (Int8)bass;
+    settings.BassFactor = bassFactor;
+    settings.EnginePitch = pitch;
+    settings.HornType = (Int8)horn;
+    settings.HornPitch = hornPitch;
+    settings.DoorType = (Int8)door;
+    settings.EngineUpgrade = (Int8)upgrade;
+    settings.RadioStation = (Int8)radio;
+    settings.RadioType = (Int8)radioType;
+    settings.VehicleAudioTypeForName = (Int8)forName;
+    settings.EngineVolumeOffset = volume;
+    ms_fileAudioSettings[model] = settings;
+    used++;
+  }
+  CFileMgr::CloseFile(fd);
+  PortLogInfo("gtasa_vehicleAudioSettings.cfg: %d of its %d lines used "
+              "(#6065)\n",
+              (int)used, (int)lines);
+}
+
 tVehicleAudioSettings
 CAEVehicleAudioEntity::GetVehicleAudioSettings(Int16 ModelId) {
+  // #6065: the file's line for the vehicle, if it has one
+  if (!ms_fileAudioSettings.empty()) {
+    auto found = ms_fileAudioSettings.find(ModelId);
+    if (found != ms_fileAudioSettings.end())
+      return found->second;
+  }
   // #6065: a vehicle past PC's table (models 400 to 630) sounds as PC's
   // look-alike (CVehicleModelInfo::GetStockLookAlike); PC read past the table
   if (ModelId < 400 || ModelId > 630) {

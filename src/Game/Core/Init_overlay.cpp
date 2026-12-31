@@ -979,6 +979,12 @@ void cHandlingDataMgr::LoadHandlingData() {
   tBikeHandlingData *pBikeHand = nullptr;
   tFlyingHandlingData *pFlyingHand = nullptr;
   tBoatHandlingData *pBoatHand = nullptr;
+  // #6065: what a line of a name with no place is read into and dropped: PC
+  // wrote such a line past its tables
+  tHandlingData scratchHand;
+  tBikeHandlingData scratchBikeHand;
+  tFlyingHandlingData scratchFlyingHand;
+  tBoatHandlingData scratchBoatHand;
 
   while ((pLine = CFileLoader::LoadLine(fid)) != nullptr) {
     if (!strcmp(pLine, ";the end"))
@@ -994,9 +1000,22 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
-                              MAX_KEYWORD_LENGTH, VT_MAX);
-          pBikeHand = &m_aBikeHandlingData[veh - VT_BIKE];
+          // #6065: a name past PC's has bike data of its own
+          veh = FindHandling(token, false);
+          if (veh >= VT_BIKE && veh < VT_BIKE + NUM_BIKE_HANDLING_DATA)
+            pBikeHand = &m_aBikeHandlingData[veh - VT_BIKE];
+          else if (GetExtra(veh) &&
+                   (GetExtra(veh)->bike >= 0 ||
+                    ms_nNumExtraBike < NUM_EXTRA_SUB_HANDLING_DATA)) {
+            if (GetExtra(veh)->bike < 0)
+              GetExtra(veh)->bike = (int16)ms_nNumExtraBike++;
+            pBikeHand = &ms_aExtraBikeHandling[GetExtra(veh)->bike];
+          } else {
+            PortLogWarn("handling.cfg: no bike %s; its bike line is left "
+                        "out\n",
+                        token);
+            pBikeHand = &scratchBikeHand;
+          }
           pBikeHand->nVehicleID = (tVehicleType)veh;
           break;
         case 2:
@@ -1058,9 +1077,22 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
-                              MAX_KEYWORD_LENGTH, VT_MAX);
-          pFlyingHand = &m_aFlyingHandlingData[veh - VT_SEAPLANE];
+          // #6065: a name past PC's has flying data of its own
+          veh = FindHandling(token, false);
+          if (veh >= VT_SEAPLANE && veh <= VT_RCRAIDER)
+            pFlyingHand = &m_aFlyingHandlingData[veh - VT_SEAPLANE];
+          else if (GetExtra(veh) &&
+                   (GetExtra(veh)->flying >= 0 ||
+                    ms_nNumExtraFlying < NUM_EXTRA_SUB_HANDLING_DATA)) {
+            if (GetExtra(veh)->flying < 0)
+              GetExtra(veh)->flying = (int16)ms_nNumExtraFlying++;
+            pFlyingHand = &ms_aExtraFlyingHandling[GetExtra(veh)->flying];
+          } else {
+            PortLogWarn("handling.cfg: no aircraft %s; its flying line is "
+                        "left out\n",
+                        token);
+            pFlyingHand = &scratchFlyingHand;
+          }
           pFlyingHand->nVehicleID = (tVehicleType)veh;
           break;
         case 2:
@@ -1139,9 +1171,22 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 1:
-          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
-                              MAX_KEYWORD_LENGTH, VT_MAX);
-          pBoatHand = GetBoatPointer(veh);
+          // #6065: a name past PC's has boat data of its own
+          veh = FindHandling(token, false);
+          if (veh >= VT_PREDATOR && veh <= VT_SEAPLANE)
+            pBoatHand = GetBoatPointer(veh);
+          else if (GetExtra(veh) &&
+                   (GetExtra(veh)->boat >= 0 ||
+                    ms_nNumExtraBoat < NUM_EXTRA_SUB_HANDLING_DATA)) {
+            if (GetExtra(veh)->boat < 0)
+              GetExtra(veh)->boat = (int16)ms_nNumExtraBoat++;
+            pBoatHand = &ms_aExtraBoatHandling[GetExtra(veh)->boat];
+          } else {
+            PortLogWarn("handling.cfg: no boat %s; its boat line is left "
+                        "out\n",
+                        token);
+            pBoatHand = &scratchBoatHand;
+          }
           pBoatHand->nVehicleID = (tVehicleType)veh;
           break;
         case 2:
@@ -1360,9 +1405,10 @@ void cHandlingDataMgr::LoadHandlingData() {
       do {
         switch (count) {
         case 0:
-          veh = FindExactWord(token, reinterpret_cast<char *>(VehicleNames),
-                              MAX_KEYWORD_LENGTH, VT_MAX);
-          pHand = &m_aHandlingData[veh];
+          // #6065: a new name is an entry of its own past PC's (PC wrote it
+          // past m_aHandlingData, over the bikes' data)
+          veh = FindHandling(token, true);
+          pHand = veh >= 0 ? GetPointer(veh) : &scratchHand;
           pHand->nVehicleID = (tVehicleType)veh;
           break;
         case 1:
@@ -1480,6 +1526,11 @@ void cHandlingDataMgr::LoadHandlingData() {
   }
 
   CFileMgr::CloseFile(fid);
+  if (ms_nNumExtraHandling) // #6065
+    PortLogInfo("handling.cfg: %d vehicles past PC's %d names (%d bikes, %d "
+                "aircraft, %d boats)\n",
+                (int)ms_nNumExtraHandling, (int)VT_MAX, (int)ms_nNumExtraBike,
+                (int)ms_nNumExtraFlying, (int)ms_nNumExtraBoat);
 }
 
 void CPedStats::Initialise() {
@@ -2680,7 +2731,8 @@ void CPopulation::LoadPedGroups() {
 }
 
 void CPopulation::LoadCarGroups() {
-  char line[1024];
+  char
+      line[4096]; // #6065: a car pack's group lists up to MAX_CARS_IN_CAR_GROUP
   char modelname[256];
   int32 start, end;
   // i before carsingroup: mem2reg then promotes carsingroup first, and arm64

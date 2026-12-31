@@ -37,6 +37,15 @@ public:
   // record names one; the named one when it's loaded, else pcModel with the
   // slot hidden (IsHidden) and its name noted for the notice
   static int32 LoadModel(uint8 block, int32 slot, int32 pcModel);
+  // #6065: a slot's car colours (count bytes; none, a byte that means no
+  // colour, is left as it is), as PC's form writes them: the nearest of PC's
+  // 128 for one past them, the real ones kept in the record. A load's: the
+  // record's when the game has those colours, else PC's form's with the slot
+  // hidden, as for a model
+  static void SaveColours(uint8 block, int32 slot, uint8 *pColours, int32 count,
+                          int32 none);
+  static void LoadColours(uint8 block, int32 slot, uint8 *pColours, int32 count,
+                          int32 none);
   static bool IsHidden(uint8 block, int32 slot);
   // the slot holds something else now: what it hid is dropped
   static void Reuse(uint8 block, int32 slot);
@@ -50,6 +59,11 @@ private:
     char text[32];
   };
   static std::map<std::pair<uint8, int32>, ModelName> ms_hidden;
+  struct Colours {
+    uint8 colours[8];
+    int32 count;
+  };
+  static std::map<std::pair<uint8, int32>, Colours> ms_hiddenColours;
   static std::vector<ModelName> ms_skipped;
   static void NoteSkipped(const ModelName &name);
 };

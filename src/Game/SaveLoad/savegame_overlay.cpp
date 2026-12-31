@@ -1670,10 +1670,15 @@ bool CGarages::Save() {
       // #6065: a mod's car as PC's look-alike, its name in the record
       // (SaveModContent.h)
       CStoredCar Stored = aCarsInSafeHouse[G][C];
-      if (Stored.ModelIndex != 0)
+      if (Stored.ModelIndex != 0) {
         Stored.ModelIndex = (UInt16)CSaveModContent::SaveModel(
             CGenericGameStorage::BLOCK_GARAGES,
             GetStoredCarSlot(&aCarsInSafeHouse[G][C]), Stored.ModelIndex);
+        // and its colours past PC's 128 as the nearest of PC's
+        CSaveModContent::SaveColours(CGenericGameStorage::BLOCK_GARAGES,
+                                     GetStoredCarSlot(&aCarsInSafeHouse[G][C]),
+                                     &Stored.Colour1, 4, -1);
+      }
       CGenericGameStorage::SaveDataToWorkBuffer(&Stored, sizeof(CStoredCar));
     }
   }
@@ -1758,11 +1763,15 @@ bool CGarages::Load() {
                                                   sizeof(CStoredCar));
       // #6065: the record's mod car in place of PC's look-alike, or the car
       // hidden when it isn't loaded (SaveModContent.h)
-      if (aCarsInSafeHouse[G][C].ModelIndex != 0)
+      if (aCarsInSafeHouse[G][C].ModelIndex != 0) {
         aCarsInSafeHouse[G][C].ModelIndex = (UInt16)CSaveModContent::LoadModel(
             CGenericGameStorage::BLOCK_GARAGES,
             GetStoredCarSlot(&aCarsInSafeHouse[G][C]),
             aCarsInSafeHouse[G][C].ModelIndex);
+        CSaveModContent::LoadColours(CGenericGameStorage::BLOCK_GARAGES,
+                                     GetStoredCarSlot(&aCarsInSafeHouse[G][C]),
+                                     &aCarsInSafeHouse[G][C].Colour1, 4, -1);
+      }
     }
   }
 
@@ -3167,6 +3176,9 @@ bool CTheCarGenerators::Save() {
       // (SaveModContent.h)
       Saved.VisibleModel = (Int16)CSaveModContent::SaveModel(
           CGenericGameStorage::BLOCK_CARGENERATORS, loop, Saved.VisibleModel);
+      // and its colours past PC's 128 as the nearest of PC's
+      CSaveModContent::SaveColours(CGenericGameStorage::BLOCK_CARGENERATORS,
+                                   loop, &Saved.car_remap1, 2, CARGEN_NO_REMAP);
       CGenericGameStorage::SaveDataToWorkBuffer(&Saved, sizeof(CCarGenerator));
     }
   }
@@ -3228,6 +3240,9 @@ bool CTheCarGenerators::Load() {
           (Int16)CSaveModContent::LoadModel(
               CGenericGameStorage::BLOCK_CARGENERATORS, slot_to_write_to,
               CarGeneratorArray[slot_to_write_to].VisibleModel);
+      CSaveModContent::LoadColours(
+          CGenericGameStorage::BLOCK_CARGENERATORS, slot_to_write_to,
+          &CarGeneratorArray[slot_to_write_to].car_remap1, 2, CARGEN_NO_REMAP);
     }
   }
   // #6065: the generators past PC's 500, from the record at the save's end

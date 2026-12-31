@@ -151,6 +151,9 @@ public:
                           // flags (uint8), then its image entry's name
     IPL_NAMED = 23,       // IPLS: a loaded and ignored IPL slot past PC's 256:
                           // its name
+    COLOURS = 24,         // any block: a slot's car colours (bytes) when one
+                          // is past PC's 128, which PC's form holds as the
+                          // nearest of PC's
   };
   // #6065: the order whole entries are kept in when the record doesn't fit
   // (docs/saves.md, "The save record")

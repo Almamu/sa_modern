@@ -1,5 +1,6 @@
 #include "../Animation/AnimManager.h"
 #include "../Audio/AEPedSpeechAudioEntity.h"
+#include "../Audio/AEVehicleAudioEntity.h"
 #include "../Audio/audiozones.h"
 #include "../Buildings/IplStore.h"
 #include "../Collision/ColAccel.h"
@@ -2767,6 +2768,15 @@ void CVehicleModelInfo::LoadVehicleColours() {
                line[lineStart + 2] == 'd') {
       status = COLLOAD_NOTHING;
     } else if (status == COLLOAD_COLOURS) {
+      // #6065: up to NUM_VEHICLE_COLOURS (256, PC's 128); PC wrote the ones
+      // past its table over what followed it
+      if (colNum >= NUM_VEHICLE_COLOURS) {
+        if (colNum++ == NUM_VEHICLE_COLOURS)
+          PortLogWarn("carcols.dat: more than %d colours; the rest are left "
+                      "out\n",
+                      NUM_VEHICLE_COLOURS);
+        continue;
+      }
       sscanf(line, "%d %d %d", &r, &g, &b);
       ms_vehicleColourTable[colNum].red = r;
       ms_vehicleColourTable[colNum].green = g;
@@ -2789,8 +2799,16 @@ void CVehicleModelInfo::LoadVehicleColours() {
                    &index[5][1], &index[6][0], &index[6][1], &index[7][0],
                    &index[7][1]);
 
-      pModelInfo =
-          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
+      // #6065: a car the game hasn't loaded (a car pack's, taken out) is
+      // passed over; PC wrote its colours through a null model
+      CBaseModelInfo *pCarInfo = CModelInfo::GetModelInfo(carName, nullptr);
+      if (pCarInfo == nullptr || pCarInfo->GetModelType() != MI_TYPE_VEHICLE) {
+        PortLogWarn("carcols.dat: %s isn't a vehicle; its colours are left "
+                    "out\n",
+                    carName);
+        continue;
+      }
+      pModelInfo = AsVehicleModelInfo(pCarInfo);
 
       num = num - 1; // the values after the name, two colours per variation
       pModelInfo->m_numPossibleColours = num / 2;
@@ -2814,8 +2832,15 @@ void CVehicleModelInfo::LoadVehicleColours() {
           &index[6][0], &index[6][1], &index[6][2], &index[6][3], &index[7][0],
           &index[7][1], &index[7][2], &index[7][3]);
 
-      pModelInfo =
-          AsVehicleModelInfo(CModelInfo::GetModelInfo(carName, nullptr));
+      // #6065: as the car section's
+      CBaseModelInfo *pCarInfo = CModelInfo::GetModelInfo(carName, nullptr);
+      if (pCarInfo == nullptr || pCarInfo->GetModelType() != MI_TYPE_VEHICLE) {
+        PortLogWarn("carcols.dat: %s isn't a vehicle; its colours are left "
+                    "out\n",
+                    carName);
+        continue;
+      }
+      pModelInfo = AsVehicleModelInfo(pCarInfo);
 
       num = num - 1; // the values after the name, four colours per variation
       pModelInfo->m_numPossibleColours = num / NUM_VEHICLE_COLOUR_SLOTS;
@@ -2830,6 +2855,8 @@ void CVehicleModelInfo::LoadVehicleColours() {
   }
 
   CFileMgr::CloseFile(fd);
+  ms_nNumVehicleColours =
+      colNum < NUM_VEHICLE_COLOURS ? colNum : NUM_VEHICLE_COLOURS; // #6065
 }
 
 Int32 CPopulation::FindPedRaceFromName(char *NameString) {
@@ -3072,6 +3099,9 @@ void CFileLoader::LoadLevel(const char *pDatFilename) {
         CObjectData::Initialise("DATA\\OBJECT.DAT", false);
         LoadingScreenLoadingFile("Setup vehicle info data");
         CVehicleModelInfo::SetupCommonData();
+        // #6065: the vehicles' audio settings by name, once their .ide files
+        // are read
+        CAEVehicleAudioEntity::LoadVehicleAudioSettingsFile();
         LoadingScreenLoadingFile("Streaming Init");
         CStreaming::Init();
         CLoadingScreen::NewChunkLoaded();

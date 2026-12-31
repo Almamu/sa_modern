@@ -7,6 +7,8 @@
 #include "AEBasicDefinitions.h"
 #include "AETwinLoopSoundManager.h"
 
+#include <unordered_map>
+
 class CAESound;
 class CEntity;
 class CPhysical;
@@ -130,6 +132,11 @@ public:
 // 0x24c bytes: what's between CPhysical and pHandling in CVehicle
 class CAEVehicleAudioEntity : public CAEAudioEntity {
 public:
+  // not PC's (#6065): data\gtasa_vehicleAudioSettings.cfg, the vehicles' own
+  // settings by their .ide names, the file Open Limit Adjuster and fastman92's
+  // limit adjuster read (docs/data-files.md); read after the .ide files
+  static void LoadVehicleAudioSettingsFile();
+  static std::unordered_map<int32, tVehicleAudioSettings> ms_fileAudioSettings;
   // the vehicle this entity sounds for: Initialise is given the vehicle that
   // owns it (#6074). real name unknown: named for what it returns (was a
   // (CVehicle *)m_pGameEntity cast at each use)

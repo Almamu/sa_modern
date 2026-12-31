@@ -19,6 +19,8 @@
 
 std::map<std::pair<uint8, int32>, CSaveModContent::ModelName>
     CSaveModContent::ms_hidden;
+std::map<std::pair<uint8, int32>, CSaveModContent::Colours>
+    CSaveModContent::ms_hiddenColours;
 std::vector<CSaveModContent::ModelName> CSaveModContent::ms_skipped;
 
 bool CSaveModContent::IsModModel(int32 model) {
@@ -74,17 +76,72 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
   return pcModel;
 }
 
+void CSaveModContent::SaveColours(uint8 block, int32 slot, uint8 *pColours,
+                                  int32 count, int32 none) {
+  auto hidden = ms_hiddenColours.find(std::make_pair(block, slot));
+  if (hidden != ms_hiddenColours.end()) {
+    CSaveTranslation::Keep(block, SaveExtension::COLOURS, slot,
+                           hidden->second.colours, hidden->second.count,
+                           SaveExtension::PRIORITY_CORRECTS);
+    return;
+  }
+  bool bPast = false;
+  for (int32 i = 0; i < count; i++)
+    if (pColours[i] != none && pColours[i] >= PC_NUM_VEHICLE_COLOURS)
+      bPast = true;
+  if (!bPast)
+    return;
+  CSaveTranslation::Keep(block, SaveExtension::COLOURS, slot, pColours, count,
+                         SaveExtension::PRIORITY_CORRECTS);
+  for (int32 i = 0; i < count; i++)
+    if (pColours[i] != none)
+      pColours[i] = (uint8)CVehicleModelInfo::GetStockColour(pColours[i]);
+}
+
+void CSaveModContent::LoadColours(uint8 block, int32 slot, uint8 *pColours,
+                                  int32 count, int32 none) {
+  const SaveExtensionEntry *pKept =
+      CSaveTranslation::Kept(block, SaveExtension::COLOURS, slot);
+  if (pKept == nullptr || (int32)pKept->data.size() != count || count > 8)
+    return;
+  int32 missing = -1;
+  for (int32 i = 0; i < count; i++)
+    if (pKept->data[i] != none &&
+        pKept->data[i] >= CVehicleModelInfo::GetNumVehicleColours())
+      missing = pKept->data[i];
+  if (missing < 0) {
+    for (int32 i = 0; i < count; i++)
+      pColours[i] = pKept->data[i];
+    return;
+  }
+  Colours hidden;
+  memcpy(hidden.colours, pKept->data.data(), count);
+  hidden.count = count;
+  ms_hiddenColours[std::make_pair(block, slot)] = hidden;
+  ModelName name;
+  snprintf(name.text, sizeof(name.text), "colour %d", (int)missing);
+  NoteSkipped(name);
+  PortLogInfo("saves: block %d's slot %d has the colour %d, which carcols.dat "
+              "hasn't: it's hidden and kept (#6065)\n",
+              (int)block, (int)slot, (int)missing);
+}
+
 bool CSaveModContent::IsHidden(uint8 block, int32 slot) {
-  return !ms_hidden.empty() && ms_hidden.count(std::make_pair(block, slot));
+  return (!ms_hidden.empty() && ms_hidden.count(std::make_pair(block, slot))) ||
+         (!ms_hiddenColours.empty() &&
+          ms_hiddenColours.count(std::make_pair(block, slot)));
 }
 
 void CSaveModContent::Reuse(uint8 block, int32 slot) {
   if (!ms_hidden.empty())
     ms_hidden.erase(std::make_pair(block, slot));
+  if (!ms_hiddenColours.empty())
+    ms_hiddenColours.erase(std::make_pair(block, slot));
 }
 
 void CSaveModContent::Clear() {
   ms_hidden.clear();
+  ms_hiddenColours.clear();
   ms_skipped.clear();
 }
 
