@@ -66,6 +66,9 @@ viewport and cleared as a quad within the scissor. The receivers read it with th
 neither backend needs a depth texture or a comparison sampler. As the other render targets it's RGBA16_UNORM with
 Smooth Gradients (else RGBA8), as on Vulkan and Metal.
 
+Direct3D 11's samplers are anisotropic on every texture, as Vulkan's and Direct3D 12's (#6223: only the
+trilinear-mipmapped ones were, so the map's edges, read at grazing angles, differed from Vulkan's on the GTX 1050).
+
 The performance overlay's Detailed panel times the caster passes on the GPU (#6075's timestamps around the first two
 caster passes of a frame, as Vulkan's).
 
