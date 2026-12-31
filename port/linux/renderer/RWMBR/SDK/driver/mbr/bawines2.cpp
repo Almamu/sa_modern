@@ -247,9 +247,9 @@ extern "C" RwBool PortShadowMapSupported(void) {
     const char *setting = getenv("GTASA_PORT_SHADOWMAP");
     off = setting && atoi(setting) == 0 ? 1 : 0;
   }
-  // the Direct3D backends (#6018, #6027) have unit 2 and the tables' sets, but
-  // haven't been tried with the map yet: Medium's shadows there for now
-  return !off && renderQueue && !RQBackendWantsNativeWindow() ? TRUE : FALSE;
+  // every RQ backend: Vulkan, GL, Metal, and Direct3D 11 and 12 (#6223:
+  // they were left out, Medium's shadows, until the map was tried on them)
+  return !off && renderQueue ? TRUE : FALSE;
 }
 
 extern "C" RwBool PortShadowMapRasterSetup(RwRaster *raster) {

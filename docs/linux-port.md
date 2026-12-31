@@ -2150,7 +2150,8 @@ A distribution's package puts the game's files under `/usr/share`, and Flatpak, 
 read-only; so is Program Files on Windows for a game run without administrator rights (Windows redirects such writes
 to the VirtualStore only for a 32-bit exe whose manifest gives no execution level, as PC's had none; never for the x64
 exe). The ports never write into the data folder or the folder they were started in (#4427, roA), and the Windows exes
-only when nothing else can be written (below). Every file the game, the port and the renderers write, with where it goes:
+only when the registry has no documents folder that can be written and the game can write `data` itself, not through the
+VirtualStore (below, #6217). Every file the game, the port and the renderers write, with where it goes:
 
 | file | who writes it | folder |
 |---|---|---|
@@ -2159,7 +2160,7 @@ only when nothing else can be written (below). Every file the game, the port and
 | `sa.ini` (and `sa.ini.new` while it's written) | `CMenuManager::SaveSettings` and the registry's values (`UserSettings.cpp`, #5664) | the user folder, by its full path |
 | `sa-ufiles.dat`, `sa-utrax.dat` | the user-tracks scan (`writeUtraxThread`); a cancelled scan deletes them | the user folder, by their full paths (the deletion through `SetDirMyDocuments`) |
 | `data-folder`, `hang-*.txt`, `crash-*.txt` | the port (the remembered data folder, the hang watchdog's report, the crash report) | the user folder |
-| `vulkan/spirv/*.spv`, `vulkan/pipelines-*.bin`, `vulkan/missing-shaders.txt` | the Vulkan renderer's caches | the cache folder (`$XDG_CACHE_HOME/gtasa-pc`, or the user folder's `cache/` with `$GTASA_USER_DIR`) |
+| `vulkan/spirv/*.spv`, `vulkan/pipelines-*.bin`, `vulkan/missing-shaders.txt` | the Vulkan renderer's caches | the cache folder (`$XDG_CACHE_HOME/gtasa-pc`, or the user folder's `cache/` with `$GTASA_USER_DIR`; the Windows exes': the user folder's `cache\`, #6217) |
 | Mesa's shader cache | the GL and Vulkan drivers | the driver's own (`$XDG_CACHE_HOME/mesa_shader_cache`) |
 
 GL ES 2's `scache.txt` is only read (from the data folder, if it's there), as on Android. `heap.txt`, `views.txt`,
@@ -2183,17 +2184,47 @@ nothing was opened for writing outside it and the cache folder; with one under a
 written anywhere (before: `gta_sa.set`, `stats.html` and `replay.rep` were written into a writable data folder, and
 failed with `EACCES` in a read-only one).
 
-**On Windows** (#4427, wdatA), `InitUserDirectories` (osw.cpp) chooses the user folder once, at start: the first of
-the registry's documents folder ("Shell Folders\Personal", PC's), the shell's (`SHGetFolderPathA(CSIDL_PERSONAL)`,
-when the registry has none or another), `%LOCALAPPDATA%` (`CSIDL_LOCAL_APPDATA`), and the game's `data` folder (PC's
-fallback, by its full name), in which "GTA San Andreas User Files" (`data` itself for the last) can be made and a file
-written (`gta_sa.wtest`, made and deleted at once). PC took the registry's, or `data` when it had none or (since
-#5507) one too long: a game in Program Files can't write `data` without administrator rights (no VirtualStore for the
-x64 exe, nor for an exe whose manifest gives an execution level, as `link`'s and Visual Studio's asInvoker do), so
-every save and the settings failed, silently since #5518. When none can be written, a message box at start lists the
-folders, and the writers fail as above. Checked with a MinGW probe of the function's own text under Wine 11.0 (a
-private prefix, the game folder a read-only "Program Files" one): the registry's documents folder is still taken
-when it works; a missing, too long or stale value takes the shell's; read-only documents take `%LOCALAPPDATA%`.
+**On Windows** (#4427, wdatA; #6217), `InitUserDirectories` (osw.cpp) has `CUserFolder` (`win/UserFolder.cpp`)
+choose the user folder once, at start: the first of the registry's documents folder ("Shell Folders\Personal", PC's),
+the game's `data` folder (PC's fallback, by its full name from the exe's folder, not the current folder), the shell's
+documents folder (`SHGetFolderPathA(CSIDL_PERSONAL)`, when the registry has none or another) and `%LOCALAPPDATA%`
+(`CSIDL_LOCAL_APPDATA`), in which "GTA San Andreas User Files" (`data` itself for the second) can be made and a file
+written (`gta_sa.wtest`, made and deleted at once). The order is the user's (#6217: "The registry takes preference, if
+not, the game's folder. If that is not writable or goes into the VirtualStore then the other two options"). PC took the
+registry's, or `data` when it had none or (since #5507) one too long, and gave it even when it couldn't be written: a
+game in Program Files can't write `data` without administrator rights, so every save and the settings failed, silently
+since #5518. A write into `data` that UAC's file virtualisation would send to `%LOCALAPPDATA%\VirtualStore` doesn't
+count: the process token's `TokenVirtualizationEnabled` is asked, and when it's on, the write test's file is looked for
+in the VirtualStore while it's open. Our exes are never virtualised as they ship (the x64 exe never is, and `link`
+embeds a manifest with asInvoker in both), so this only matters for an exe whose manifest was stripped or one run with
+compatibility settings. When none can be written, a message box at start lists the folders, the documents' user folder
+is given, and the writers fail as above.
+
+The game then reads the other three folders and **copies** their user files into the chosen one (`CUserFolder::BringOver`),
+never moving, overwriting or deleting anything: `sa.ini` when the chosen folder has none (the first found, in the
+order above; with none anywhere and no `gta_sa.set` there, the first `gta_sa.set`, which #5664's import reads), the
+saves (`GTASAsf<n>.b`: a free name is kept, the same bytes under the same name are skipped, another save under a taken
+name gets the lowest free number, #5738), `replay.rep` when there's none, and the files of `Gallery`, `Screenshots`,
+`User Tracks` (as deep as the scan reads) and `vector` by name, another file under a taken name copied as
+`<name> (2).<ext>`. Sizes are compared before bytes. `imported.txt` in the chosen folder records each original copied
+or found there already (its size, last write and path), so a later start brings none of them again: a save copied in
+and then saved over, or a photo copied in and deleted, stays as the player left it, and one the old folder got since
+(PC 1.0 writing there) is brought as a new file. The log says what came from where (`user folder: brought over 2 saves,
+the settings (sa.ini) and 3 other files from <folder>`). `stats.html` (made anew by the Stats screen), the user tracks'
+`sa-ufiles.dat`/`sa-utrax.dat` (made by the scan), the logs and the crash reports aren't copied. The renderers' caches
+(Vulkan's SPIR-V and pipeline cache, Direct3D 12's pipeline library, GL's program binaries) are in the user folder's
+`cache\` (`PortCacheDirectory`, window_win32.cpp; `$GTASA_USER_DIR\cache` when that's set), no longer in
+`%LOCALAPPDATA%\gtasa-pc`, which is left as it is: they're made again at the first start. Linux and macOS are
+unchanged.
+
+Checked with a MinGW (x64) probe of osw.cpp's `InitUserDirectories` and `UserFolder.cpp` as they are, under Wine 11.0 in
+a private prefix (its own registry, Documents and LocalAppData; the game folder's `data` made read-only with Unix
+permissions, which Wine reports as access denied): no "Personal" and a writable game folder take `data`; a read-only
+`data` takes the shell's Documents; the registry's value present takes the registry's Documents, as before; saves split
+across Documents and `data` with a clash come over with nothing lost, `sa.ini` only in LocalAppData is copied, and a
+second start copies nothing; with nothing writable the message box lists the three folders. On the user's Windows 11 laptop, a 32-bit build of
+`UserFolder.cpp` without a manifest, run with a limited token from a folder in Program Files (x86), was virtualised: its
+write test passed through the VirtualStore, and `data` was refused for the next candidate.
 
 ### Languages
 

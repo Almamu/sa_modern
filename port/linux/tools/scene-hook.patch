@@ -1,5 +1,5 @@
 diff --git a/port/linux/platform/cdstream_linux.cpp b/port/linux/platform/cdstream_linux.cpp
-index 1d4653136..c11d0e0d5 100644
+index fc0ed2a71..6c899b2b8 100644
 --- a/port/linux/platform/cdstream_linux.cpp
 +++ b/port/linux/platform/cdstream_linux.cpp
 @@ -21,6 +21,7 @@
@@ -10,7 +10,7 @@ index 1d4653136..c11d0e0d5 100644
  #include <string.h>
  #include <sys/stat.h>
  #include <time.h>
-@@ -284,6 +285,13 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
+@@ -289,6 +290,13 @@ int CdStreamRead(int cid, void *pBuffer, unsigned int posn, unsigned int size) {
    queue[queueLast] = cid;
    queueLast = (queueLast + 1) % (numChannels + 1);
    pthread_cond_signal(&queued);
@@ -116,10 +116,10 @@ index b8919600a..dc1ac806a 100644
        CPad::GetPad(0)->GetLeftMouseButtonJustDown() ||
        CPad::GetPad(0)->GetReturnJustDown() ||
 diff --git a/src/Game/Core/Game.cpp b/src/Game/Core/Game.cpp
-index 4a5d358fb..6dd6e689d 100644
+index e6ccce250..d06fa60a6 100644
 --- a/src/Game/Core/Game.cpp
 +++ b/src/Game/Core/Game.cpp
-@@ -117,7 +117,10 @@
+@@ -118,7 +118,10 @@
  #include "ropes.h"
  #include "user.h"
  #include "zones.h"
@@ -130,7 +130,7 @@ index 4a5d358fb..6dd6e689d 100644
  #include <vector>
  
  #include "../Renderer/StencilShadows.h"
-@@ -500,6 +503,22 @@ void CGame::InitialiseWhenRestarting() {
+@@ -503,6 +506,22 @@ void CGame::InitialiseWhenRestarting() {
  
      if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
        CTrain::InitTrains();
@@ -153,7 +153,7 @@ index 4a5d358fb..6dd6e689d 100644
      } else {
        int i;
        const int WaitLoopNumIterations = 50;
-@@ -539,6 +558,68 @@ void CGame::InitialiseWhenRestarting() {
+@@ -542,6 +561,68 @@ void CGame::InitialiseWhenRestarting() {
    D3DPoolsSetEnabled(1);
  }
  
@@ -222,7 +222,7 @@ index 4a5d358fb..6dd6e689d 100644
  void CGame::Process() {
    uint32 millisecondTimer;
  
-@@ -554,6 +635,13 @@ void CGame::Process() {
+@@ -557,6 +638,13 @@ void CGame::Process() {
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds();
    CStreaming::Update();
    millisecondTimer = CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -236,7 +236,7 @@ index 4a5d358fb..6dd6e689d 100644
  
    CCutsceneMgr::Update();
  
-@@ -603,6 +691,8 @@ void CGame::Process() {
+@@ -606,6 +694,8 @@ void CGame::Process() {
        CPopulation::Update(true);
        millisecondTimer =
            CTimer::GetCurrentTimeInMilleseconds() - millisecondTimer;
@@ -245,7 +245,7 @@ index 4a5d358fb..6dd6e689d 100644
      } else {
        CPopulation::Update(false);
      }
-@@ -710,6 +800,808 @@ void CGame::Process() {
+@@ -713,6 +803,808 @@ void CGame::Process() {
    }
  
    CWaterLevel::PreRenderWater();
@@ -1081,7 +1081,7 @@ index fccae18e8..cb85c4872 100644
      m_eProcLevel = m_eProcLevelToForce;
  }
 diff --git a/src/Game/Core/Main.cpp b/src/Game/Core/Main.cpp
-index 009f51ffc..944e46c12 100644
+index 0d413808f..82900cb24 100644
 --- a/src/Game/Core/Main.cpp
 +++ b/src/Game/Core/Main.cpp
 @@ -1067,7 +1067,27 @@ void FrontendIdle() {
@@ -1181,7 +1181,7 @@ index 65d5e4458..3e058d9b9 100644
    // A fix of PC's own frame-rate dependence (#4956, GTA_FIXES: the wiki's Fixes
    // page). UpdateVariables gives a frame shorter than its least time step
 diff --git a/src/Game/FrontEnd/Frontend.cpp b/src/Game/FrontEnd/Frontend.cpp
-index 9da8bcf60..57b9b26e1 100644
+index 57941b8cf..11664ce7e 100644
 --- a/src/Game/FrontEnd/Frontend.cpp
 +++ b/src/Game/FrontEnd/Frontend.cpp
 @@ -8,7 +8,10 @@
@@ -1195,7 +1195,7 @@ index 9da8bcf60..57b9b26e1 100644
  // ahead of what brings in handlingMgr.h, as the original's .bss has Camera.h's
  // MIN_HORIZONTAL_ACCEL first
  #include "../Core/Camera.h"
-@@ -2390,6 +2393,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
+@@ -2392,6 +2395,53 @@ void CMenuManager::JumpToGenericMessageScreen(int8 NewScreen,
  }
  
  void CMenuManager::Process() {
@@ -1250,7 +1250,7 @@ index 9da8bcf60..57b9b26e1 100644
      ProcessStreaming(m_bLoadingMap);
      UserInput();
 diff --git a/src/Game/FrontEnd/loadingscreen.cpp b/src/Game/FrontEnd/loadingscreen.cpp
-index d7a74f607..d1b147b8f 100644
+index 1a52b3f2f..42149cd7c 100644
 --- a/src/Game/FrontEnd/loadingscreen.cpp
 +++ b/src/Game/FrontEnd/loadingscreen.cpp
 @@ -191,6 +191,14 @@ void CLoadingScreen::LoadSplashes() {
@@ -1282,7 +1282,7 @@ index d7a74f607..d1b147b8f 100644
      int32 value;
  
 diff --git a/src/Game/Renderer/PostEffects.cpp b/src/Game/Renderer/PostEffects.cpp
-index b18475e8b..f587237b9 100644
+index b88235b03..41cbdce1d 100644
 --- a/src/Game/Renderer/PostEffects.cpp
 +++ b/src/Game/Renderer/PostEffects.cpp
 @@ -26,6 +26,7 @@
@@ -1325,10 +1325,10 @@ index b18475e8b..f587237b9 100644
      return;
  
 diff --git a/src/Game/Renderer/clouds.cpp b/src/Game/Renderer/clouds.cpp
-index 7e559e00f..77920918a 100644
+index c29b731b2..2857434b3 100644
 --- a/src/Game/Renderer/clouds.cpp
 +++ b/src/Game/Renderer/clouds.cpp
-@@ -22,6 +22,7 @@
+@@ -23,6 +23,7 @@
  #include "weather.h"
  #include "zonecull.h"
  #include <rpworld.h>
@@ -1336,7 +1336,7 @@ index 7e559e00f..77920918a 100644
  #include <string.h>
  
  // Direct3D 9's d3d9.h (the Windows SDK's) for the moon's alpha-only colour
-@@ -1696,6 +1697,9 @@ void CClouds::MovingFog_Update() {
+@@ -1697,6 +1698,9 @@ void CClouds::MovingFog_Update() {
  }
  
  void CClouds::MovingFogRender() {
@@ -1347,17 +1347,17 @@ index 7e559e00f..77920918a 100644
      return;
  
 diff --git a/src/Game/win/osw.cpp b/src/Game/win/osw.cpp
-index 91f2e564e..e4a329b2f 100644
+index 9d401e5b5..bd16036db 100644
 --- a/src/Game/win/osw.cpp
 +++ b/src/Game/win/osw.cpp
-@@ -495,6 +495,16 @@ char *InitUserDirectories() {
+@@ -431,6 +431,16 @@ char *InitUserDirectories() {
    static int32 gUserFolderState; // the fix's own: 0 not chosen yet, 1 one that
                                   // can be written, 2 none can
  
 +  // scene hook: $GTASA_SCENE_USERDIR, a user folder of the run's own
 +  // (gta_sa.set, the saves), so a run on a machine someone plays on neither
 +  // reads their settings nor writes their folder (made, with its Gallery and
-+  // User Tracks, below as any other)
++  // User Tracks, below as any other), and nothing is copied into it
 +  if (gUserFolderState == 0 && getenv("GTASA_SCENE_USERDIR")) {
 +    strncpy(gUserFilesDir, getenv("GTASA_SCENE_USERDIR"),
 +            sizeof(gUserFilesDir) - 1);
@@ -1365,9 +1365,9 @@ index 91f2e564e..e4a329b2f 100644
 +  }
 +
    if (gUserFolderState == 0) {
-     // the candidates, in order; [0] is the documents', the one given when none
-     // can be written
-@@ -1803,7 +1813,13 @@ void MenuSetRenderer(int32 Renderer) {
+     std::vector<CUserFolder::Candidate> candidates =
+         CUserFolder::GetCandidates();
+@@ -1704,7 +1714,13 @@ void MenuSetRenderer(int32 Renderer) {
  // this start's renderer in the place of the saved one, which the dialog's OK
  // saves as usual. Any other value is no choice
  static RwBool RendererFromEnvironment(char *name, DWORD size) {
@@ -1382,7 +1382,7 @@ index 91f2e564e..e4a329b2f 100644
  
    if (length == 0 || length >= size || RendererIndex(name) < 0) {
      name[0] = '\0';
-@@ -2470,6 +2486,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
+@@ -2371,6 +2387,9 @@ INT_PTR CALLBACK DialogFunc(HWND hDlg, UINT message, WPARAM wParam,
    switch (message) {
    case WM_INITDIALOG:
      DialogInitDialog(hDlg, message, wParam, lParam);
@@ -1392,7 +1392,7 @@ index 91f2e564e..e4a329b2f 100644
      return FALSE;
  
    case WM_COMMAND:
-@@ -5113,6 +5132,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
+@@ -5014,6 +5033,19 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prevInstance, LPSTR cmdLine,
              RsEventHandler(rsFRONTENDIDLE, NULL);
            }
  
@@ -1413,7 +1413,7 @@ index 91f2e564e..e4a329b2f 100644
                !FrontEndMenuManager.WantsToLoad) {
              break;
 diff --git a/src/RenderWare/driver/d3d9/d3d9device.c b/src/RenderWare/driver/d3d9/d3d9device.c
-index 4203ddb83..f9b699539 100644
+index 37b286612..9111b428e 100644
 --- a/src/RenderWare/driver/d3d9/d3d9device.c
 +++ b/src/RenderWare/driver/d3d9/d3d9device.c
 @@ -329,6 +329,444 @@ static RwBool D3D9DeviceSystemOpen(void *out __RWUNUSED__,

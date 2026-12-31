@@ -52,6 +52,26 @@ It's written after `rq/metal`, the other renderer with a state-object API, and d
 `$GTASA_PORT_D3D11_DEBUG` turns the Direct3D debug layer on (the Windows SDK's, or Windows' Graphics Tools feature);
 `$GTASA_PORT_TRACE` and `$GTASA_PORT_LOG` work as for the other renderers.
 
+## The shadow map (both)
+
+Shadow Quality High and Very High's shadow map (#6025, [docs/linux-port.md](linux-port.md), docs/settings.md's
+`ShadowQuality`) is drawn on Direct3D 11 and 12 as on Vulkan (#6223; until then both drew Medium's shadows there).
+Nothing of it is the backends' own: the game sets up the cascades, the casters and the matrices
+(`src/Game/Renderer/ShadowMap.cpp`), RWMBR's driver draws the casters into the map's camera texture and gives the
+receivers the map on texture unit 2 (`bawines2.cpp`'s `PortShadowMap...`), and the caster and receiver shaders are the
+DXBC table's (`tools/vkspirv.py`'s `shadow_map()` sets, compiled by `tools/dxbc.py` like every other). The map is a
+render target like the others: an atlas of the cascades' squares (High's 10240x4096, Very High's 12288x8192), RGBA
+holding the packed depth, with a 24-bit depth (`DXGI_FORMAT_D24_UNORM_S8_UINT`), each square drawn through the
+viewport and cleared as a quad within the scissor. The receivers read it with their own percentage-closer filter, so
+neither backend needs a depth texture or a comparison sampler. As the other render targets it's RGBA16_UNORM with
+Smooth Gradients (else RGBA8), as on Vulkan and Metal.
+
+Direct3D 11's samplers are anisotropic on every texture, as Vulkan's and Direct3D 12's (#6223: only the
+trilinear-mipmapped ones were, so the map's edges, read at grazing angles, differed from Vulkan's on the GTX 1050).
+
+The performance overlay's Detailed panel times the caster passes on the GPU (#6075's timestamps around the first two
+caster passes of a frame, as Vulkan's).
+
 ## Frame Pacing (both)
 
 Screen's Frame Pacing (`[Display] FramePacing`, #5588, [docs/linux-port.md](linux-port.md#frame-pacing)) works on
@@ -93,7 +113,8 @@ rows (GL's, turned the right way up only by the swap). What's its own:
   shader-visible heap for its life, so a draw copies no descriptors.
 - **Pipeline states** are keyed by the shader and what Direct3D 12 has no dynamic state for (blend, depth, stencil,
   culling, winding, depth bias, input layout, target formats and samples). They're kept on disk in two files of the
-  cache folder's `d3d12/`:
+  cache folder's `d3d12/` (the user folder's `cache\`, README's "Windows: the user files", #6217; it was
+  `%LOCALAPPDATA%\gtasa-pc`):
   - `pipelines.bin`, an `ID3D12PipelineLibrary`: a state it has is loaded instead of compiled. A library of another
     driver or GPU is dropped and made again.
   - `pipelines.txt`, the list of the states the draws made, by their shaders' SPIR-V keys and the state. At the next

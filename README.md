@@ -66,11 +66,24 @@ up to two, and the shake on the pad's motors (Controller Setup's Vibration row, 
 and mouse are PC's. Without `SDL2.dll` next to the
 exe the game reads PC's DirectInput pads as before.
 
-**Windows: the user files.** Saves, `sa.ini` (the settings, below), `stats.html`, the gallery and `User Tracks/` go in
-"Documents\GTA San Andreas User Files", as PC's. When that can't be made or written (no documents folder, a stale or too long one,
-Controlled folder access), they go in `%LOCALAPPDATA%\GTA San Andreas User Files`, then in the game's `data` folder if
-it can be written; PC used `data` at once, which a game in Program Files can't write without administrator rights. If
-none can be written, the game says so in a message box at start.
+**Windows: the user files.** Saves, `sa.ini` (the settings, below), `stats.html`, the gallery, the screenshots,
+`User Tracks/` and the renderers' shader and pipeline caches (`cache/`) go in the first of these folders that can be
+written (#6217):
+
+1. the registry's documents folder, "Documents\GTA San Andreas User Files", as PC's;
+2. the game's own `data` folder, as PC did when the registry had no documents folder, but only if the game can write
+   there itself: not in Program Files without administrator rights, and never through Windows' VirtualStore;
+3. the shell's documents folder (when the registry's is missing, stale or too long);
+4. `%LOCALAPPDATA%\GTA San Andreas User Files`.
+
+If none can be written, the game says so in a message box at start. The game reads all four: at start, the saves, the
+settings, the gallery photos, the screenshots, the user tracks and `replay.rep` it finds in the other three are
+**copied** into the chosen folder, and the originals are left where they are, so PC 1.0 and older builds still find
+theirs. Nothing is overwritten: the settings come over only when the chosen folder has no `sa.ini` (the first one
+found, else the first `gta_sa.set`), a save whose name is taken by another save gets the next free number, and a photo
+or track whose name is taken by another file is copied as `<name> (2)`. `imported.txt` in the chosen folder lists what
+was brought, so a later start doesn't bring it again, and the log (`gta_sa.log` with `[Game] LogFile=1`) says what came
+from where.
 
 **Saves: any number** (#5738, every platform). PC had eight, `GTASAsf1.b` to `GTASAsf8.b`. Those are still slots 1-8,
 in PC's format, and more saves are `GTASAsf9.b`, `GTASAsf10.b` and so on, with no limit. A new save takes the lowest
@@ -258,7 +271,7 @@ fix that moves code in its main part can make older saves misbehave.
 
 ## The data files
 
-The game's text data files are kept as files too, so that their bugs (an object's flags in an `.ide`, a placement in an
+The game's data files are kept as files too, so that their bugs (an object's flags in an `.ide`, a placement in an
 `.ipl`, a car's colours or handling) are fixed in the data rather than in the game's code. `datafiles/sources` is
 [sa_data_files](https://github.com/Almamu/sa_data_files), pinned. Its base is every text file of PC 1.0's install
 (`data/`'s `.dat`, `.ide` and `.ipl` files, `handling.cfg`, the zones, the decision makers, `models/effects.fxp`,
@@ -268,10 +281,30 @@ The game's text data files are kept as files too, so that their bugs (an object'
 **Only the files a fix or a feature changes are in its tree, and in the releases** (#5955). Each of them is whole.
 Every other file is the player's own, which the game reads from their folder as it is. The history keeps the base.
 
+**The fixes are [gtasamf](https://github.com/Almamu/gtasa-multiplatform-modding) resource packs**, laid out in the tree
+as gtasamf reads them, to drag and drop: `resourcepacks/sa_modern fixes/` (the fixes that hold for any map:
+`timecyc.dat`, `object.dat`, `peds.ide`) and `resourcepacks/sa_modern map fixes/` (PC's map: its `.ide` and `.ipl`
+files, and the entries of `models/gta3.img`, `gta_int.img` and `cutscene.img` a fix changes, such as a binary IPL).
+Each file is at its path in the game's folder inside its pack, an archive's entry under a folder named like its
+archive (`models/gta3.img/countn2_stream1.ipl`), and gtasamf serves it in place of the game's own: a data file only
+one pack has, whole; one that several packs (or a player's mods) change, merged by gtasamf's data-file rules. The
+packs sit at the bottom of gtasamf's list, so the player's own packs win where they change the same file, and the
+Mods window turns each off; without them the game reads its own 1.0 files. The map fixes pack's `pack.ini` says
+`requires = pc-map` (in an `[sa_modern]` section gtasamf leaves alone), and the game refuses it while the PS2 disc's
+map is in use (`CPS2Assets::CheckEntry`, [docs/ps2-files.md](docs/ps2-files.md)). sa_modern's own new data files
+(`data/prelit_buildings.dat`) and the texts aren't in the packs: the game needs them whatever packs are on, and
+gtasamf doesn't serve `.gxt` files.
+
+**Archive entries** are kept as the archive has them, binary. Their base is the player's own archive, so
+sa_data_files' `archives.sha256` lists the sha256 of every entry of PC 1.0's three archives, and such a fix is "base,
+then fix" too: the "base: " commit adds the entry as it is (`--check` holds it to the listed sha256). `tools/binipl.py`
+shows a binary IPL as its records (`dump`, which `--diff` uses, and a git diff driver: sa_data_files' README), and its
+`decode` and `encode` turn one into text and back, byte for byte.
+
 ```sh
 git submodule update --init datafiles/sources
 python3 tools/data-files.py --check        # the bases against PC 1.0's sha256s, and the tree only changes
-python3 tools/data-files.py --stage <dir>  # the changed files, at their paths in the game's folder, and the texts
+python3 tools/data-files.py --stage <dir>  # the packs (resourcepacks/), sa_modern's own data files, and the texts
 python3 tools/data-files.py --diff         # each changed file against its 1.0 file (or --diff <path>...)
 python3 tools/data-files.py --fixes        # the fixes: the commits after the base
 ```
@@ -279,9 +312,10 @@ python3 tools/data-files.py --fixes        # the fixes: the commits after the ba
 `verify.yml` checks the bases and the tree on each pull request: every file in the tree has to differ from its 1.0
 file. To add a fix: a pull request on sa_data_files (keep the files' CRLF line ends and their formatting), then move
 `datafiles/sources` to it here. A fix to a file that isn't in the tree yet is **"base, then fix"**: a first commit
-`base: <path> from pc-1.0` adds the 1.0 file as it is (`git show pc-1.0:<path>`; `--check` holds it to that), and a
-second makes the fix. sa_data_files rebase-merges those pull requests, keeping both commits. The releases ship the
-changed files in each archive at their paths (below): copy them over your game's, keeping your own first.
+`base: <path> from pc-1.0` adds the 1.0 file as it is, in its pack (`git show pc-1.0:<path>`; `--check` holds it to
+that), and a second makes the fix. sa_data_files rebase-merges those pull requests, keeping both commits. The releases
+ship `resourcepacks/` in each archive as it is (below): copied into the game's folder, that's where gtasamf reads packs
+from, on every platform.
 
 **The texts** (`text/american.gxt`, `french.gxt`, `german.gxt`, `italian.gxt`, `spanish.gxt`) are there as sources
 too, so that texts can be fixed and new ones added (the Good Citizen Bonus's `GOODBOY`, which the game asks for and
@@ -328,10 +362,10 @@ information.
 | `SHA256SUMS` | every asset's SHA-256 | |
 
 Every archive also has `data/script/main.scm` and `script.img`, the game's scripts with their fixes ([The
-scripts](#the-scripts-mainscm-and-scriptimg)), the game's text data files that have fixes, whole, and its five
-texts ([The data files](#the-data-files)), at their paths (`data/`, `text/`), the only game files in them. Only the
-changed data files are there (#5955): every other one is your game's own. Copy them into your game's folder, keeping
-your own first.
+scripts](#the-scripts-mainscm-and-scriptimg)), the data fixes as two resource packs (`resourcepacks/`), and the
+game's five texts ([The data files](#the-data-files)), the only game files in them. Only the changed data files are
+there (#5955): every other one is your game's own. Copy them into your game's folder (the texts and scripts over your
+own, kept first); without the packs the game reads its own 1.0 data files.
 
 The notes list what changed since the previous tag, by `tools/release-notes.py`: the fixes (those from SilentPatch say
 so), the script fixes and data fixes the archives' files have, the ports' changes, the build's and tools', each with its pull request, and the decompilation's pull requests and

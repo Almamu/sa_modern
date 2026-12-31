@@ -86,7 +86,7 @@ The release notes list each fix. `data/script/README.txt` and `data/README-data-
 
   | Platform | User folder |
   |---|---|
-  | Windows | `Documents\GTA San Andreas User Files`. If that can't be written, `%LOCALAPPDATA%\GTA San Andreas User Files`, then the game's `data` folder |
+  | Windows | `Documents\GTA San Andreas User Files` (the registry's). If that can't be written, the game's `data` folder when the game can write it itself, then the shell's Documents, then `%LOCALAPPDATA%\GTA San Andreas User Files`. Saves and settings found in the others are copied in at start ([README](../README.md#windows-the-user-files)) |
   | Linux | `~/.local/share/gtasa-pc` (`$XDG_DATA_HOME/gtasa-pc`; `GTASA_USER_DIR` picks another) |
   | macOS | `~/Library/Application Support/gtasa-pc` (`GTASA_USER_DIR` picks another) |
 
@@ -224,12 +224,13 @@ bash, git and Python 3). Set `GAME` to your game's folder (backed up first), the
 ```sh
 git submodule update --init scm/sources scm/compiler datafiles/sources
 python3 tools/build-scm.py                         # build/scm/main.scm and build/scm/script.img
-python3 tools/data-files.py --stage "$GAME"        # the data files with fixes and text/*.gxt
+python3 tools/data-files.py --stage "$GAME"        # the data fixes (resourcepacks/) and text/*.gxt
 cp build/scm/main.scm build/scm/script.img "$GAME/data/script/"
 cp -r assets/. "$GAME/"                            # models/padbtns.txd
 ```
 
-`data-files.py --stage` copies the data files that have fixes to their paths, and compiles the five whole `.gxt`
+`data-files.py --stage` copies the data fixes' resource packs into `resourcepacks/` (where gtasamf reads packs, on every
+platform), sa_modern's own data files to their paths, and compiles the five whole `.gxt`
 texts with `tools/gxt.py`, from the changed tables and the base's others. For the texts alone, stage into an empty
 folder and take its `text/`. The
 [README's scripts and data files sections](../README.md#the-scripts-mainscm-and-scriptimg) explain the sources and

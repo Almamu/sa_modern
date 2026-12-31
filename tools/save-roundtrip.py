@@ -270,10 +270,11 @@ def find_in_game(game, rel):
 
 def release_files_differing(game):
     """the game folder's files that full.txt's expectations take from the release, where they differ from it (#5973):
-    the data files with sa_data_files' fixes (tools/data-files.py --stage; the ENTRYEXIT block follows the entry exits'
-    flags in data/maps/interior/gen_intb.ipl) and, when it's been built, build/scm's main.scm and script.img (SCRIPTS).
-    None when the data files' submodule isn't checked out"""
-    if not os.path.isdir(os.path.join(ROOT, "datafiles", "sources", "data")):
+    the data files with sa_data_files' fixes (tools/data-files.py --stage: its resource packs, which the game folder
+    has in resourcepacks/ as the release installs them, and data/; the ENTRYEXIT block follows the entry exits' flags
+    in the map fixes pack's data/maps/interior/gen_intb.ipl) and, when it's been built, build/scm's main.scm and
+    script.img (SCRIPTS). None when the data files' submodule isn't checked out"""
+    if not os.path.isdir(os.path.join(ROOT, "datafiles", "sources", "resourcepacks")):
         return None
     differing = []
     with tempfile.TemporaryDirectory(prefix="save-full-data-") as staged:
@@ -282,10 +283,11 @@ def release_files_differing(game):
         if r.returncode != 0:
             return None
         wanted = {}
-        for top, _, files in os.walk(os.path.join(staged, "data")):
-            for f in files:
-                path = os.path.join(top, f)
-                wanted[os.path.relpath(path, staged)] = open(path, "rb").read()
+        for folder in ("data", "resourcepacks"):
+            for top, _, files in os.walk(os.path.join(staged, folder)):
+                for f in files:
+                    path = os.path.join(top, f)
+                    wanted[os.path.relpath(path, staged)] = open(path, "rb").read()
     wanted.pop(os.path.join("data", "README-data-files.txt"), None)
     for name in ("main.scm", "script.img"):
         built = os.path.join(ROOT, "build", "scm", name)

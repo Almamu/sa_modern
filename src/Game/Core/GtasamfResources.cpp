@@ -21,8 +21,21 @@ gtasamf_i32 CGtasamfResources::ArchiveCount() {
   return n;
 }
 
+// the archive's path without the spaces gta.dat's IMG lines end with (LoadLine
+// turns their CR LF into spaces, and the game opens the file with them, which
+// Windows' and the ports' opens take): gtasamf opens the archive by this name
+// to read its directory, and with "MODELS\CUTSCENE.IMG " it found none, so a
+// pack's entries of cutscene.img were never served (sa_modern#6226, #5731)
 const char *CGtasamfResources::ArchiveName(gtasamf_i32 image) {
-  return CStreaming::ms_files[image].m_name;
+  static char names[NUM_STREAMING_FILES]
+                   [sizeof(CStreaming::ms_files[0].m_name)];
+  char *pName = names[image];
+  strncpy(pName, CStreaming::ms_files[image].m_name, sizeof(names[0]) - 1);
+  pName[sizeof(names[0]) - 1] = '\0';
+  size_t length = strlen(pName);
+  while (length > 0 && isspace((unsigned char)pName[length - 1]))
+    pName[--length] = '\0';
+  return pName;
 }
 
 // the top 8 bits of the archive's read positions (CStreamingInfo::GetCdPosn

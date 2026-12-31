@@ -104,13 +104,19 @@ ID3D11SamplerState *Sampler(const D11Texture *tex) {
   D3D11_SAMPLER_DESC desc = {};
   // GL_LINEAR (the base level only), GL_LINEAR_MIPMAP_NEAREST or
   // GL_LINEAR_MIPMAP_LINEAR; RQES2Texture.cpp's anisotropy: 2, or 4 for
-  // AM_High (on the mipmapped ones, as GL's)
+  // AM_High, on every texture where the device has it, as rq/vulkan's and
+  // rq/d3d12's samplers. #6223: it was on the mipmapped ones only, so the
+  // others (the render targets: the shadow map, read at grazing angles by the
+  // receivers' filter) were read without it, and the shadow map's edges fell
+  // a little apart from Vulkan's and Direct3D 12's
   if (tex->mip == MM_LinearLinear)
-    desc.Filter = D3D11_FILTER_ANISOTROPIC;
+    desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
   else if (tex->mip == MM_NearestLinear)
     desc.Filter = D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
   else
     desc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+  if (RQHasCap(RQC_Aniso))
+    desc.Filter = D3D11_FILTER_ANISOTROPIC;
   desc.MaxAnisotropy = tex->aniso == AM_High ? 4 : 2;
   desc.AddressU = tex->wrapS == WM_Repeat ? D3D11_TEXTURE_ADDRESS_WRAP
                                           : D3D11_TEXTURE_ADDRESS_CLAMP;
