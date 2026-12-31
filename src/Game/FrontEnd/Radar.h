@@ -6,8 +6,13 @@
 #include "../Maths/Vector.h"
 #include "../Maths/Vector2D.h"
 
-// 175 here, against Android's 250 (the name is ours)
-#define NUM_RADAR_TRACES 175
+// #6065: PC's 175 (against Android's 250) are NUM_RADAR_TRACES_SAVED, the
+// traces PC's save form holds, taken first as PC took them (FindFreeTrace);
+// the rest only once those are all taken, by anything but the scripts (whose
+// blips' handles the scripts' globals hold, which PC reads within its 175),
+// and saved in the record at the save's end (docs/saves.md)
+#define NUM_RADAR_TRACES 1024
+#define NUM_RADAR_TRACES_SAVED 175 // real name unknown: PC's NUM_RADAR_TRACES
 
 // the radar map's tiles per side (gRadarTextures holds RADAR_NUM_TILES *
 // RADAR_NUM_TILES); name Android's, not the original's (unconfirmed)
@@ -317,6 +322,8 @@ public:
 
 private:
   static void ClearActualBlip(int32 ActualIndex);
+  // Not PC's (#6065): the first free trace, PC's 175 first, or -1
+  static int32 FindFreeTrace();
 
 public:
   static void Initialise();
