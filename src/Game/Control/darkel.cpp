@@ -335,6 +335,9 @@ void CDarkel::ResetModelsKilledByPlayer(Int32 PlayerIndex) {
 }
 
 int16 CDarkel::QueryModelsKilledByPlayer(Int32 ModelIndex, Int32 PlayerIndex) {
+  // #6065: a model past the table has no kills (a script's, PC read past it)
+  if (ModelIndex < 0 || ModelIndex >= DARKEL_NUM_MODELS)
+    return 0;
   return RegisteredKills[ModelIndex][PlayerIndex];
 }
 
@@ -716,7 +719,9 @@ void CDarkel::RegisterKillByPlayer(const CPed *pKilledPed,
     }
   }
 
-  RegisteredKills[pKilledPed->GetModelIndex()][PlayerNo]++;
+  // #6065: a model past the table (a mod's) isn't counted
+  if (pKilledPed->GetModelIndex() < DARKEL_NUM_MODELS)
+    RegisteredKills[pKilledPed->GetModelIndex()][PlayerNo]++;
 
   CStats::IncrementStat(PEOPLE_KILLED_BY_PLAYER, 1.0f);
 
@@ -745,7 +750,10 @@ void CDarkel::RegisterCarBlownUpByPlayer(CVehicle *pDestroyedAuto,
         AUDIO_EVENT_FRONTEND_PART_MISSION_COMPLETE, 0.0f, 1.0f);
   }
 
-  RegisteredKills[pDestroyedAuto->GetModelIndex()][Player]++;
+  // #6065: a vehicle past the table (a mod's, past the stock ranges) isn't
+  // counted: PC's wrote past it
+  if (pDestroyedAuto->GetModelIndex() < DARKEL_NUM_MODELS)
+    RegisteredKills[pDestroyedAuto->GetModelIndex()][Player]++;
 
   switch (pDestroyedAuto->GetVehicleAppearance()) {
   case APR_BOAT:

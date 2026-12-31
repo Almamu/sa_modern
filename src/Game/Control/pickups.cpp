@@ -43,6 +43,8 @@
 #include "../Renderer/Sprite.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/font.h"
+#include "../SaveLoad/GenericGameStorage.h"
+#include "../SaveLoad/SaveModContent.h"
 #include "../Task/TaskTypes.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
@@ -162,7 +164,10 @@ void CPickups::Update() {
   Batch = CTimer::m_FrameCounter % 32;
   for (Index = GetBatchStart(Batch, 32); Index >= 0;
        Index = GetNextInBatch(Index, Batch, 32)) {
-    if (aPickUps[Index].Type != PICKUP_NONE) {
+    // #6065: a pickup whose mod model isn't loaded is kept, but never shown
+    // or collected (SaveModContent.h)
+    if (aPickUps[Index].Type != PICKUP_NONE &&
+        !CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_PICKUPS, Index)) {
       if (aPickUps[Index].IsPickUpCloseEnoughForObjects()) {
         aPickUps[Index].bIsPickupNearby = true;
         if (aPickUps[Index].State == PUSTATE_ON)
@@ -273,6 +278,8 @@ Int32 CPickups::GenerateNewOne(CVector Coors, UInt32 ModelIndex, UInt8 Type,
   if (FreeSlot >= NUMPICKUPS)
     return -1;
 
+  // #6065: the slot's hidden pickup, if it had one, is gone (SaveModContent.h)
+  CSaveModContent::Reuse(CGenericGameStorage::BLOCK_PICKUPS, FreeSlot);
   aPickUps[FreeSlot].Type = Type;
   aPickUps[FreeSlot].State = PUSTATE_ON;
   aPickUps[FreeSlot].MonetaryValue = ArgMonetaryValue;

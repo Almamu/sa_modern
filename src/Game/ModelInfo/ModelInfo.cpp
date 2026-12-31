@@ -13,6 +13,7 @@
 #include "WeaponModelInfo.h"
 
 #include <algorithm>
+#include <stdio.h>
 
 static CStore<CAtomicModelInfo, NUM_ATOMIC_MODEL_INFOS> ms_atomicModelStore;
 static CStore<CDamageAtomicModelInfo, NUM_DAMAGE_ATOMIC_MODEL_INFOS>
@@ -33,6 +34,7 @@ CBaseModelInfo *CModelInfo::ms_modelInfoPtrs[NUM_MODEL_INFOS];
 int32 CModelInfo::ms_lastPositionSearched = 0;
 std::unordered_map<uint32, std::vector<int32>> CModelInfo::ms_idsByKey;
 std::unordered_map<const CBaseModelInfo *, int32> CModelInfo::ms_idOfModel;
+std::unordered_map<int32, CModelInfo::ModelName> CModelInfo::ms_nameOfId;
 
 // New (#6064): ModelInfo.h has the name index's comment
 void CModelInfo::AddToNameIndex(uint32 key, int32 index) {
@@ -57,6 +59,7 @@ void CModelInfo::SetModelInfo(int32 index, CBaseModelInfo *pModelInfo) {
   if (pOld) {
     RemoveFromNameIndex(pOld->GetHashKey(), index);
     ms_idOfModel.erase(pOld);
+    ms_nameOfId.erase(index);
   }
   ms_modelInfoPtrs[index] = pModelInfo;
   if (pModelInfo) {
@@ -66,12 +69,29 @@ void CModelInfo::SetModelInfo(int32 index, CBaseModelInfo *pModelInfo) {
 }
 
 // a model's new name (CBaseModelInfo::SetModelName), for a model in the table
-void CModelInfo::NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey) {
+void CModelInfo::NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey,
+                               const char *pName) {
   auto found = ms_idOfModel.find(pModelInfo);
   if (found == ms_idOfModel.end())
     return;
   RemoveFromNameIndex(oldKey, found->second);
   AddToNameIndex(pModelInfo->GetHashKey(), found->second);
+  ModelName name;
+  snprintf(name.text, sizeof(name.text), "%s", pName ? pName : "");
+  ms_nameOfId[found->second] = name;
+}
+
+const char *CModelInfo::GetModelName(int32 index) {
+  auto found = ms_nameOfId.find(index);
+  return found == ms_nameOfId.end() ? "" : found->second.text;
+}
+
+int32 CModelInfo::GetModelIdFromName(const char *pName) {
+  int32 index = -1;
+  if (pName == nullptr || pName[0] == '\0' ||
+      GetModelInfo(pName, &index) == nullptr)
+    return -1;
+  return index;
 }
 
 // Android's
@@ -82,6 +102,7 @@ void CModelInfo::Initialise() {
     ms_modelInfoPtrs[i] = nullptr;
   ms_idsByKey.clear(); // #6064
   ms_idOfModel.clear();
+  ms_nameOfId.clear(); // #6065
 
   ms_atomicModelStore.Init();
   ms_damageAtomicModelStore.Init();
@@ -258,7 +279,10 @@ Bool8 CModelInfo::IsBoatModel(int32 index) {
 // function of PC's: real name unknown, named from its use in the script
 // commands
 bool CModelInfo::IsModelIndexValid(int32 index) {
-  return index >= 0 && index < NUM_MODEL_INFOS;
+  // #6065: the ids past the stock ranges too, but not the ones between, which
+  // are the other kinds' streaming ids (ModelInfo.h)
+  return index >= 0 && index < NUM_MODEL_INFOS &&
+         (index < MODEL_ID_STOCK_END || index >= MODEL_ID_EXTRA_START);
 }
 
 Bool8 CModelInfo::IsCarModel(int32 index) {

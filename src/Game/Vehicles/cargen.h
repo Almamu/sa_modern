@@ -165,6 +165,9 @@ private:
 // 500), and saved in the record at the save's end (docs/saves.md)
 #define NUM_CAR_GENERATORS 2048      // real name unknown
 #define NUM_CAR_GENERATORS_SAVED 500 // real name unknown: PC's
+// #6065: the m_level of a generator whose IPL slot is past a byte's
+// (CTheCarGenerators::ms_anIplSlot has it). Not PC's: real name unknown
+#define CARGEN_LEVEL_PAST_PC 255
 // CTheCarGenerators::Process runs one in this many generators a frame. Real
 // name unknown: Android has the literal
 #define CARGEN_PROCESS_STEPS 4 // real name unknown
@@ -174,6 +177,10 @@ class CTheCarGenerators {
 
   static CCarGenerator CarGeneratorArray[NUM_CAR_GENERATORS];
   static Int32 NumOfCarGenerators;
+  // not PC's (#6065): each generator's IPL slot. A CCarGenerator's m_level
+  // is a byte of PC's saved structure, so a generator of an IPL past PC's 256
+  // slots (MAX_IPLDEFS) has CARGEN_LEVEL_PAST_PC there, and its slot here
+  static int32 ms_anIplSlot[NUM_CAR_GENERATORS];
 
 public:
   static UInt8 ProcessCounter;
@@ -189,12 +196,12 @@ public:
                      const Int16 car_rmap2, const Bool8 high_priority,
                      const UInt8 chance_of_alarm, const UInt8 chance_of_locked,
                      const UInt16 imin_delay, const UInt16 imax_delay,
-                     const uint8 level, const Bool8 ignore_population_limit);
+                     const int32 level, const Bool8 ignore_population_limit);
   // Whether a script's model can be a generator's: -1 (a random car) or a
   // vehicle's (#6181). CREATE_CAR_GENERATOR and its plate form make none for
   // any other
   static bool IsGeneratorModelValid(int32 model);
-  static void RemoveCarGenerators(uint8 level);
+  static void RemoveCarGenerators(int32 level);
   static void Process();
   static bool Save();
   static bool Load();

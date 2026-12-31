@@ -149,10 +149,10 @@ public:
   static bool LoadClumpFile(RwStream *pStream, uint32 index);
   static bool StartLoadClumpFile(RwStream *pStream, uint32 index);
   static bool FinishLoadClumpFile(RwStream *pStream, uint32 index);
-  static bool LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level);
-  static void LoadCollisionFile(const char *pFilename, uint8 level);
+  static bool LoadCollisionFile(uint8 *pBuffer, uint32 size, int32 level);
+  static void LoadCollisionFile(const char *pFilename, int32 level);
   static bool LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
-                                         uint8 level);
+                                         int32 level);
   // libGTASA's DWARF declares LoadBBFromCollisionFile(uint8 *, uint32, uint8)
   // here (FileLoader.h:155): left out, as no libGTASA unit defines it and PC
   // has no copy (a count payment, wid)
@@ -189,8 +189,8 @@ private:
   static int32 LoadClumpObject(const char *pLine);
   static int32 LoadVehicleObject(const char *pLine);
   static int32 LoadPedObject(const char *pLine);
-  static bool IsModelIdLoadable(const char *pLine, bool bVehicle, bool bPed,
-                                const char *pFilename); // #6064
+  static bool IsModelIdLoadable(const char *pLine, bool bPed,
+                                const char *pFilename); // #6064, #6065
   // libGTASA's DWARF declares this (FileLoader.h:181), after LoadPedObject as
   // Android's header has it (its :140); no libGTASA unit defines it, nor does
   // PC, whose LoadObjectTypes has no xtra section: a payment (#3499), as

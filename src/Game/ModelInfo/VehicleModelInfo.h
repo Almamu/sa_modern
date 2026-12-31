@@ -418,6 +418,15 @@ public:
   RpMaterial *GetDirtMaterial(UInt32 idx) { return m_aDirtMaterials[idx]; }
   int32 GetNumRemaps();
   void AddRemap(int16 txdIndex);
+  // not PC's (#6065): a vehicle model as one of PC's own, for what PC's form
+  // of a save holds (a car generator's, a garage's car) and for what has a
+  // table of PC's vehicles only (the audio settings): the model itself when
+  // it's one of PC's (MODEL_LANDSTAL to MODEL_UTILTR1), else PC's of the same
+  // type (car, bike, boat, plane, heli...) and the same list (normal,
+  // poorfamily...) whose handling is nearest (mass, then top speed); -1 when
+  // it isn't a vehicle. Real name unknown
+  static int32 GetStockLookAlike(int32 modelId);
+  static bool IsStockVehicleModel(int32 modelId);
   int32 GetRemapTxdIndex(int16 index) { return m_remaps[index]; }
   // GetVehicleColour, SetRemapTexture and GetComponentsUsed come in Android's
   // and the DWARF's order (:374, :413, :424): they touch the statics first, and

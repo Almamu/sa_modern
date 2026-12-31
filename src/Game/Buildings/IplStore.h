@@ -47,8 +47,8 @@ public:
   static void Shutdown();
   // IplStore.h:55 in the original's DWARF, without a body; this file's copy
   // (404320) returns the pool's size, MAX_IPLDEFS (ColAccel.h, which this
-  // header doesn't include)
-  static int32 GetSize() { return 256; }
+  // header doesn't include; #6065: 2048, PC's 256)
+  static int32 GetSize() { return 2048; }
   static int32 AddIplSlot(const char *pName);
   static void RemoveIplSlot(int32 index);
   static bool IsValidSlot(int32 index) {

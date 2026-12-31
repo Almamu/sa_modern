@@ -48,7 +48,7 @@ void CGtasamfResources::SlotSet(gtasamf_i32 slot, gtasamf_i32 image,
 }
 
 void CGtasamfResources::SlotSetNextOnCd(gtasamf_i32 slot, gtasamf_i32 next) {
-  CStreaming::ms_aInfoForModel[slot].SetNextModelOnCd((int16)next);
+  CStreaming::ms_aInfoForModel[slot].SetNextModelOnCd((int32)next);
 }
 
 gtasamf_u32 CGtasamfResources::BufferSectors() {
@@ -76,7 +76,7 @@ struct CGtasamfResources::Entries {
     return CGtasamfResources::ArchiveHandle(image);
   }
   static gtasamf_i32 GTASAMF_CDECL GtasamfSlotCount() {
-    return NUM_RESOURCE_IDS;
+    return NUM_RESOURCE_IDS_ALL; // #6065: the ids past PC's too
   }
   static void GTASAMF_CDECL GtasamfSlotGet(gtasamf_i32 slot, gtasamf_i32 *image,
                                            gtasamf_u32 *posn, gtasamf_u32 *size,
@@ -115,7 +115,7 @@ struct CGtasamfResources::Entries {
     }
     if (!CGeneral::faststricmp(dot, ".txd")) {
       int32 slot = CTxdStore::FindTxdSlot(name);
-      return slot >= 0 ? RESOURCE_ID_TXD + slot : -1;
+      return slot >= 0 ? CStreaming::TxdResource(slot) : -1;
     }
     return -1;
   }

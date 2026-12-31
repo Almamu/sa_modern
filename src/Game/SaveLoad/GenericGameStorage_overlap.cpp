@@ -36,6 +36,7 @@
 #include "../Vehicles/cargen.h"
 #include "../skeleton/platform.h" // psFileReplace, psFileDelete
 #include "GenericGameStorage.h"
+#include "SaveModContent.h"
 #include "SaveTranslation.h"
 #include "pcsave.h"
 #include <new>
@@ -386,6 +387,9 @@ bool CGenericGameStorage::GenericLoad(bool &bWrongVersion) {
     return false;
 
   DoGameSpecificStuffAfterSucessLoad();
+
+  // #6065: what the load hid of a mod's, named once (SaveModContent.h)
+  CSaveModContent::ShowNotice();
 
   return true;
 }

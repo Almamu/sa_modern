@@ -28,6 +28,8 @@
 #include "../Renderer/Streaming.h"
 #include "../Renderer/occlusion.h"
 #include "../RwStuff/VisibilityPlugins.h"
+#include "../SaveLoad/GenericGameStorage.h"
+#include "../SaveLoad/SaveModContent.h"
 #include "Automobile.h"
 #include "Bike.h"
 #include "Bmx.h"
@@ -49,6 +51,7 @@
 
 CCarGenerator CTheCarGenerators::CarGeneratorArray[NUM_CAR_GENERATORS];
 Int32 CTheCarGenerators::NumOfCarGenerators;
+int32 CTheCarGenerators::ms_anIplSlot[NUM_CAR_GENERATORS];
 UInt8 CTheCarGenerators::ProcessCounter;
 UInt8 CTheCarGenerators::GenerateEvenIfPlayerIsCloseCounter;
 CSpecialPlateHandler CTheCarGenerators::m_SpecialPlateHandler;
@@ -428,6 +431,13 @@ void CCarGenerator::DoInternalProcessing() {
 void CCarGenerator::Process() {
   CVehicle *pVehicle;
 
+  // #6065: a generator whose mod car isn't loaded makes nothing, not even PC's
+  // look-alike (SaveModContent.h)
+  if (CSaveModContent::IsHidden(
+          CGenericGameStorage::BLOCK_CARGENERATORS,
+          (int32)(this - CTheCarGenerators::CarGeneratorArray)))
+    return;
+
   if (LatestCarID == -1) {
     // A fix of PC's own (#4427, wrapA): PC tests only `GetTimeInMilliseconds()
     // >= NextGen`. The clock is saved, wraps to 0 after 2^32 ms (49.7 days) and
@@ -749,10 +759,12 @@ Int32 CTheCarGenerators::CreateCarGenerator(
     const int VisMod, const Int16 car_rmap1, const Int16 car_rmap2,
     const Bool8 high_priority, const UInt8 chance_of_alarm,
     const UInt8 chance_of_locked, const UInt16 imin_delay,
-    const UInt16 imax_delay, const uint8 level,
+    const UInt16 imax_delay, const int32 level,
     const Bool8 ignore_population_limit) {
+  // #6065: or a vehicle outside PC's range (a mod's)
   if (VisMod != -1 &&
-      (VisMod < MODEL_LANDSTAL || VisMod > CARGEN_LAST_VEHICLE_MODEL))
+      (VisMod < MODEL_LANDSTAL || VisMod > CARGEN_LAST_VEHICLE_MODEL) &&
+      !IsGeneratorModelValid(VisMod))
     return -1;
 
   int32 i;
@@ -765,10 +777,14 @@ Int32 CTheCarGenerators::CreateCarGenerator(
       CPools::IsMakingSaved() ? NUM_CAR_GENERATORS_SAVED : NUM_CAR_GENERATORS;
   for (i = 0; i < end; i++) {
     if (!CarGeneratorArray[i].m_used) {
-      CarGeneratorArray[i].Setup(x, y, z, rot, VisMod, car_rmap1, car_rmap2,
-                                 high_priority, chance_of_alarm,
-                                 chance_of_locked, imin_delay, imax_delay,
-                                 level, ignore_population_limit);
+      CarGeneratorArray[i].Setup(
+          x, y, z, rot, VisMod, car_rmap1, car_rmap2, high_priority,
+          chance_of_alarm, chance_of_locked, imin_delay, imax_delay,
+          level < CARGEN_LEVEL_PAST_PC ? (uint8)level
+                                       : (uint8)CARGEN_LEVEL_PAST_PC,
+          ignore_population_limit);
+      ms_anIplSlot[i] = level;
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_CARGENERATORS, i);
       NumOfCarGenerators++;
       return i;
     }
@@ -792,11 +808,16 @@ bool CTheCarGenerators::IsGeneratorModelValid(int32 model) {
          CModelInfo::IsVehicleModelType(model) != VEHICLE_TYPE_NONE;
 }
 
-void CTheCarGenerators::RemoveCarGenerators(uint8 level) {
+void CTheCarGenerators::RemoveCarGenerators(int32 level) {
   int32 i;
 
   for (i = 0; i < NUM_CAR_GENERATORS; i++) {
-    if (CarGeneratorArray[i].m_level == level) {
+    // #6065: a slot past a byte's by its own (ms_anIplSlot)
+    int32 generatorLevel = CarGeneratorArray[i].m_level == CARGEN_LEVEL_PAST_PC
+                               ? ms_anIplSlot[i]
+                               : CarGeneratorArray[i].m_level;
+    if (generatorLevel == level) {
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_CARGENERATORS, i);
       CarGeneratorArray[i].m_used = false;
       CarGeneratorArray[i].m_level = 0;
       NumOfCarGenerators--;

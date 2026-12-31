@@ -770,8 +770,10 @@ void CVehicle::SetupRender() {
 
   // PC keeps txd indices where Android has names, and streams the new remap in
   // first
-  if (m_newRemapTxdIndex >= 0) {
-    if (CStreaming::HasModelLoaded(m_newRemapTxdIndex + RESOURCE_ID_TXD)) {
+  // #6065: a slot with an id (TxdResource: -1 past the store)
+  int32 newRemapResource = CStreaming::TxdResource(m_newRemapTxdIndex);
+  if (m_newRemapTxdIndex >= 0 && newRemapResource >= 0) {
+    if (CStreaming::HasModelLoaded(newRemapResource)) {
       if (m_pRemapTexture) {
         m_pRemapTexture = nullptr;
         CTxdStore::RemoveRef(m_remapTxdIndex);
@@ -783,8 +785,7 @@ void CVehicle::SetupRender() {
       if (!m_nVehicleFlags.bDontSetColourWhenRemapping)
         m_colour1 = 1;
     } else
-      CStreaming::RequestModel(m_newRemapTxdIndex + RESOURCE_ID_TXD,
-                               STRFLAG_FORCE_LOAD);
+      CStreaming::RequestModel(newRemapResource, STRFLAG_FORCE_LOAD);
   } else {
     m_nVehicleFlags.bDontSetColourWhenRemapping = false;
   }

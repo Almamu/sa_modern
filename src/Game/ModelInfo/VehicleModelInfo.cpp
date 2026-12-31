@@ -5,6 +5,7 @@
 #include "../Core/ModelIds.h"
 #include "../Core/Timer.h"
 #include "../Core/player.h"
+#include "../Maths/Maths.h"
 #include "../Pipes/CarFXRenderer.h"
 #include "../Renderer/CustomCarPlateMgr.h"
 #include "../Renderer/HierarchyIds.h"
@@ -1479,12 +1480,56 @@ void AddVehicleRemapTxd(const char *pName, int32 txdIndex) {
     strncpy(modelName, pName, i);
     modelName[i] = 0;
 
-    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(
-        modelName, MODEL_LANDSTAL, VEHICLE_REMAP_SEARCH_LAST_MODEL);
+    // #6065: any vehicle's, PC searched its ids from MODEL_LANDSTAL to
+    // VEHICLE_REMAP_SEARCH_LAST_MODEL only
+    CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(modelName, nullptr);
 
     if (pModelInfo && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
       static_cast<CVehicleModelInfo *>(pModelInfo)->AddRemap(txdIndex);
   }
+}
+
+bool CVehicleModelInfo::IsStockVehicleModel(int32 modelId) {
+  return modelId >= MODEL_LANDSTAL && modelId <= MODEL_UTILTR1;
+}
+
+int32 CVehicleModelInfo::GetStockLookAlike(int32 modelId) {
+  if (!CModelInfo::IsModelIndexValid(modelId))
+    return -1;
+  CBaseModelInfo *pBase = CModelInfo::GetModelInfo(modelId);
+  if (pBase == nullptr || pBase->GetModelType() != MI_TYPE_VEHICLE)
+    return -1;
+  if (IsStockVehicleModel(modelId))
+    return modelId;
+  CVehicleModelInfo *pModel = static_cast<CVehicleModelInfo *>(pBase);
+  tHandlingData *pHandling =
+      mod_HandlingManager.GetPointer((uint8)pModel->GetHandlingId());
+  int32 best = -1;
+  float bestScore = 0.0f;
+  for (int32 id = MODEL_LANDSTAL; id <= MODEL_UTILTR1; id++) {
+    CBaseModelInfo *pOtherBase = CModelInfo::GetModelInfo(id);
+    if (pOtherBase == nullptr || pOtherBase->GetModelType() != MI_TYPE_VEHICLE)
+      continue;
+    CVehicleModelInfo *pOther = static_cast<CVehicleModelInfo *>(pOtherBase);
+    if (pOther->GetVehicleClass() != pModel->GetVehicleClass())
+      continue;
+    tHandlingData *pOtherHandling =
+        mod_HandlingManager.GetPointer((uint8)pOther->GetHandlingId());
+    // the same list first, then the nearest mass and top speed, each as a
+    // fraction of the vehicle's own
+    float score =
+        (pOther->GetVehicleList() == pModel->GetVehicleList() ? 0.0f : 100.0f) +
+        fabsf(pOtherHandling->fMass - pHandling->fMass) /
+            CMaths::Max(pHandling->fMass, 1.0f) +
+        fabsf(pOtherHandling->Transmission.m_fMaxVelocity -
+              pHandling->Transmission.m_fMaxVelocity) /
+            CMaths::Max(pHandling->Transmission.m_fMaxVelocity, 0.01f);
+    if (best == -1 || score < bestScore) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 void CVehicleModelInfo::GetWheelPosn(int32 num, CVector &posn,

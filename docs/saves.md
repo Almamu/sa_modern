@@ -246,7 +246,8 @@ here.
 
 - **One record, PS2X's.** The limits add kinds from 8 (`SaveExtension::Kind`): `PICKUP_EXTRA`, a pickup past PC's
   620 (`CPickupSerialize`), and `PICKUP_COLLECTED`, a collected pickup's id past them, then the blips', the car
-  generators' and the entry exits' from 10, and the garages', stunt jumps' and zones' from 15 (below). Builds since
+  generators' and the entry exits' from 10, the garages', stunt jumps' and zones' from 15, and a mod's models and
+  the ids past PC's from 20 (below, "Mod models and the ids past PC's"). Builds since
   #5949 with the PS2 asset set decode the whole record but ask only for their own kinds, so a PS2 save made now still
   gives them their entries. A second record would have needed a second trailer at the padding's end, where those
   builds look for `PS2X`.
@@ -335,6 +336,51 @@ falls back on the data's. A zone of PC's 380 whose info is past PC's 380 has inf
 its own in the record (`ZONE_INFO_INDEX`). A gang war over a zone or zone info past PC's 380 is none in PC's form (no
 war, no zone: PC's exe would read past its zones, and a war with no zone reads through a null one), and kept in the
 record (`ZONE_GANGWAR`: the war's two states, the zone info and the zone).
+
+## Mod models and the ids past PC's (#6065)
+
+**The ids.** A resource's id keeps PC's place: the models 0-19999, the texture dictionaries from 20000, the collision
+files, IPLs, path regions, animation files, car recordings and streamed scripts after them, to PC's 26316
+(`NUM_RESOURCE_IDS`, Streaming.h). So the STREAMING block's 26316 bytes and the IPLS block's 256 are PC's, by position,
+for everything PC has. What's past them is numbered after the stock ranges:
+
+- **Models** at the ids their `.ide` lines give, past the stock ranges: 26316 to 32767 (`MODEL_ID_EXTRA_START` to
+  `NUM_MODEL_INFOS`, ModelInfo.h), the last an int16 holds, as `CEntity`'s model and every saved model id are int16s. The
+  ids between (20000-26315) are the other kinds' and never a model's (`CModelInfo::IsModelIndexValid`); an `.ide` line
+  there is left out, as one past the table was. Vehicles take ids there too (PC's 400-611 bound, #6102's, is gone).
+- **Texture dictionaries, collision files, IPLs and animation files** past PC's 5000, 255, 256 and 180 (their stores
+  hold 20000, 2048, 2048 and 512 now) take ranges of their own from 32768 (`RESOURCE_ID_EXTRA`), each as long as its
+  store grew. `CStreaming::GetResourceId`, `GetResourceType` and `GetResourceSlot` go between a kind's slot and its id.
+  The path regions (the map's 64), the car recordings and the streamed scripts keep PC's counts.
+- To hold them, `CStreamingInfo`'s links are int32s (they were int16s), `CColModel::m_level` (a model's collision
+  slot) a uint16 (a uint8, the bits after it moved into PC's padding byte, so the structure keeps its size), and an
+  entity's IPL slot has its high byte in `CEntity`'s padding byte at 0x37 (`m_iplIndexHigh`). None of these is saved. A
+  car generator's `m_level`, its IPL slot, is a byte of the saved `CCarGenerator`: a generator of an IPL past 254 has
+  255 there and its slot in `CTheCarGenerators::ms_anIplSlot`; generators of streamed IPLs aren't saved anyway (only
+  level 0).
+
+**Saved by name.** Anything past PC's numbering goes in the record by its name, never its id:
+
+- `STREAMING_NAMED` (22): a loaded resource past PC's ids with flags to keep: its flags and its image entry's name
+  (`limo12.DFF`); a load finds it by name (`CStreaming::FindExtraResource`) and passes over a name it hasn't.
+- `IPL_NAMED` (23): a loaded and ignored IPL slot past PC's 256, by its name.
+- `MODEL_NAME` (20): the name of a block's slot's model that PC's form can't hold (`CSaveModContent::IsModModel`: a
+  model past the stock ranges, or a vehicle outside PC's 400-611). The car generators (CARGENERATORS, by generator),
+  the safehouses' stored cars (GARAGES, by their place in `aCarsInSafeHouse`) and the pickups (PICKUPS, by pickup) use
+  it. **PC's form holds a stock look-alike** for a car (`CVehicleModelInfo::GetStockLookAlike`: PC's vehicle of the
+  same type, car, bike, boat, plane or heli, of the same list, normal, poorfamily..., whose handling's mass and top
+  speed are nearest), so PC 1.0 and older builds load the slot as a car they have. A pickup has no look-alike: it's
+  none in PC's form and whole in the record (`PICKUP_MODEL`, 21, its `CPickupSerialize`). A load gives the slot its
+  named model back when that's loaded, at whatever id it has now.
+
+**A removed mod: "hide it, keep it"** (`CSaveModContent`, SaveModContent.h). When the name isn't loaded (the mod was
+taken out), the item is kept but hidden: the generator makes nothing, the stored car isn't restored, the pickup isn't
+shown or collected, not even as the look-alike. Each later save writes its name again, so putting the mod back brings
+it back. It's dropped only once its slot holds something else: another generator in its slot, a car stored in its
+garage place once the others are taken, a new pickup in its slot. After a load that hid anything, the list of what it hid (each name, block and
+slot) is for gtasamf's Mods window (F10), its "missing from this save" (`CSaveModContent::ReportMissing`: the log until
+gtasamf's embed interface has the call), and one short help message points there (`FES_MMS`, "Some mod content in this
+save is missing. See the Mods window (F10) for details.", in the five languages of sa_data_files' texts).
 
 ## The PS2 asset set (#5949)
 

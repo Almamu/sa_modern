@@ -12,8 +12,10 @@ class CEntity;
 struct CColAccelItem {
   CBoundingBox m_bounds;
   int32 m_iModelIndex;
-  uint16 m_level : 8; // #4452: a byte each, as Android has them
-  uint16 m_hasCollisionVols : 8;
+  // #4452: a byte each, as Android has them; #6065: the level a uint16, for
+  // the collision slots past 255 (the cache is never written: m_iCacheState)
+  uint16 m_level;
+  uint16 m_hasCollisionVols;
 };
 
 struct CIplAccelItem {
@@ -56,8 +58,10 @@ struct CColDefAccelItem {
 // cost every including unit a symbol); the other two are Android's names, not
 // the original's (unconfirmed)
 #define MAX_IPL_SECTIONS 64
-#define MAX_IPLDEFS 256 // the IPL pool's size (CIplStore)
-#define MAX_COL_DEFS 256
+// #6065: PC's 256 each; the IPL and collision pools' sizes now
+// (Streaming.h's RESOURCE_IPL_SLOTS, ColStore.h's NUM_COL_SLOTS)
+#define MAX_IPLDEFS 2048 // the IPL pool's size (CIplStore)
+#define MAX_COL_DEFS 2048
 
 class CColAccel {
 public:
