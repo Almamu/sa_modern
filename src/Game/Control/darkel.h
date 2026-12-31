@@ -103,6 +103,9 @@ public:
   static void FailKillFrenzy();
   static void ResetModelsKilledByPlayer(Int32 PlayerIndex);
   static int16 QueryModelsKilledByPlayer(Int32 ModelIndex, Int32 PlayerIndex);
+  // Whether a model and a player name one of RegisteredKills' counts (#6181):
+  // GET_NUM_OF_MODELS_KILLED_BY_PLAYER counts 0 for one that doesn't
+  static bool IsKillCountIndexValid(int32 model, int32 player);
   static int32 FindTotalPedsKilledByPlayer(Int32 PlayerIndex);
   static uint8 CalcFade(UInt32 Time, UInt32 Start, UInt32 End);
   static void DealWithWeaponChangeAtEndOfFrenzy();

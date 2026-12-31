@@ -777,6 +777,21 @@ Int32 CTheCarGenerators::CreateCarGenerator(
   return -1;
 }
 
+// PC's CREATE_CAR_GENERATOR took any model CreateCarGenerator's range lets by
+// (MODEL_LANDSTAL to CARGEN_LAST_VEHICLE_MODEL), the game's trees from 615 and
+// the ids 612-614 no .ide names among them. The generator kept it and saved
+// it, and once switched on CheckIfWithinRangeOfAnyPlayers took its model info
+// as a vehicle's: none at all for 612-614 (a crash), a tree's for the rest.
+// The commands make no generator for one now, so nothing but -1 or a vehicle
+// is saved, and the save keeps PC's form (#6181). Not a function of PC's: real
+// name unknown, named from its use in the script commands
+bool CTheCarGenerators::IsGeneratorModelValid(int32 model) {
+  if (model == -1)
+    return true;
+  return CModelInfo::IsModelIndexValid(model) &&
+         CModelInfo::IsVehicleModelType(model) != VEHICLE_TYPE_NONE;
+}
+
 void CTheCarGenerators::RemoveCarGenerators(uint8 level) {
   int32 i;
 

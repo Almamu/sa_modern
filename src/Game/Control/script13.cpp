@@ -272,6 +272,13 @@ Int8 CRunningScript::ProcessCommands2600To2699(Int32 CurrCommand) {
 
       ModelIndex = CTheScripts::UsedObjectArray[ArrayIndex].Index;
     }
+    // and so does a model outside the model table, or a main.scm name no .ide
+    // has (its Index stays -1, the "none" of a player who shot no building)
+    // (#6181)
+    if (!CModelInfo::IsModelIndexValid(ModelIndex)) {
+      UpdateCompareFlag(false);
+      return 0;
+    }
 
     LatestCmpFlagResult = FALSE;
     if (pPlayer->PlayerPedData.m_nModelIndexOfLastBuildingShot == ModelIndex)
@@ -757,10 +764,15 @@ Int8 CRunningScript::ProcessCommands2500To2599(Int32 CurrCommand) {
         NewZ += 0.015f;
       }
 
-      CarGeneratorIndex = CTheCarGenerators::CreateCarGenerator(
-          NewX, NewY, NewZ, *(float *)&ScriptParams[3], ScriptParams[4],
-          ScriptParams[5], ScriptParams[6], ScriptParams[7], ScriptParams[8],
-          ScriptParams[9], ScriptParams[10], ScriptParams[11], 0, 1);
+      // a model that's neither -1 (a random car) nor a vehicle's makes no
+      // generator (-1), so none is saved; the plate is still read (#6181, see
+      // IsGeneratorModelValid)
+      CarGeneratorIndex = -1;
+      if (CTheCarGenerators::IsGeneratorModelValid(ScriptParams[4]))
+        CarGeneratorIndex = CTheCarGenerators::CreateCarGenerator(
+            NewX, NewY, NewZ, *(float *)&ScriptParams[3], ScriptParams[4],
+            ScriptParams[5], ScriptParams[6], ScriptParams[7], ScriptParams[8],
+            ScriptParams[9], ScriptParams[10], ScriptParams[11], 0, 1);
 
       ReadTextLabelFromScript(CustomPlateString, sizeof(CustomPlateString));
 
