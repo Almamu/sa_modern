@@ -647,9 +647,9 @@ void CGangWarsSaveStructure::Construct() {
   if (warPastPc) {
     int32 kept[4] = {CGangWars::State, CGangWars::State2, m_ZoneInfoToFightOver,
                      m_ZoneToFightOver};
-    SaveTranslation::Keep(CGenericGameStorage::BLOCK_GANGWARS,
-                          SaveExtension::ZONE_GANGWAR, 0, kept, sizeof(kept),
-                          SaveExtension::PRIORITY_CORRECTS);
+    CSaveTranslation::Keep(CGenericGameStorage::BLOCK_GANGWARS,
+                           SaveExtension::ZONE_GANGWAR, 0, kept, sizeof(kept),
+                           SaveExtension::PRIORITY_CORRECTS);
     m_State = CGangWars::GW_INACTIVE;
     m_ZoneInfoToFightOver = -1;
     m_ZoneToFightOver = -1;
@@ -700,8 +700,8 @@ void CGangWarsSaveStructure::Extract() {
   // #6065: a war over a zone or zone info past PC's 380, from the record
   int32 savedState2 = m_State2;
   if (const SaveExtensionEntry *pKept =
-          SaveTranslation::Kept(CGenericGameStorage::BLOCK_GANGWARS,
-                                SaveExtension::ZONE_GANGWAR, 0)) {
+          CSaveTranslation::Kept(CGenericGameStorage::BLOCK_GANGWARS,
+                                 SaveExtension::ZONE_GANGWAR, 0)) {
     int32 kept[4];
     if (pKept->data.size() == sizeof(kept) && m_ZoneInfoToFightOver == -1 &&
         m_ZoneToFightOver == -1) {
@@ -1368,9 +1368,9 @@ bool CTheZones::Save() {
     CZone Zone = NavigationZoneArray[loop];
     if (Zone.ZoneInfoIndex >= NUM_ZONE_INFOS_SAVED) {
       int16 info = (int16)Zone.ZoneInfoIndex;
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
-                            SaveExtension::ZONE_INFO_INDEX, loop, &info,
-                            sizeof(info), SaveExtension::PRIORITY_CORRECTS);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
+                             SaveExtension::ZONE_INFO_INDEX, loop, &info,
+                             sizeof(info), SaveExtension::PRIORITY_CORRECTS);
       Zone.ZoneInfoIndex = 0;
     }
     CGenericGameStorage::SaveDataToWorkBuffer(&Zone, sizeof(CZone));
@@ -1387,9 +1387,9 @@ bool CTheZones::Save() {
       uint8 kept[sizeof(UInt64) + sizeof(CZoneInfo)];
       memcpy(kept, &NavigationZoneArray[zone].InfoLabel, sizeof(UInt64));
       memcpy(kept + sizeof(UInt64), &ZoneInfoArray[loop], sizeof(CZoneInfo));
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
-                            SaveExtension::ZONE_INFO_EXTRA, loop, kept,
-                            sizeof(kept), SaveExtension::PRIORITY_MADE_AGAIN);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_ZONES,
+                             SaveExtension::ZONE_INFO_EXTRA, loop, kept,
+                             sizeof(kept), SaveExtension::PRIORITY_MADE_AGAIN);
       break;
     }
   }
@@ -1523,7 +1523,7 @@ bool CTheZones::Load() {
     MapZoneArray[NUM_MAP_ZONES_SAVED + i] = dataMapZones[i];
   if (!dataMapZones.empty())
     TotalNumberOfMapZones = (UInt16)(NUM_MAP_ZONES_SAVED + dataMapZones.size());
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_ZONES)
       continue;
     if (entry.kind == SaveExtension::ZONE_INFO_INDEX &&
@@ -1656,9 +1656,9 @@ bool CGarages::Save() {
       CGenericGameStorage::SaveDataToWorkBuffer(&SaveGarage,
                                                 sizeof(SaveGarage));
     else
-      SaveTranslation::Keep(CGenericGameStorage::BLOCK_GARAGES,
-                            SaveExtension::GARAGE_EXTRA, Garage, &SaveGarage,
-                            sizeof(SaveGarage), SaveExtension::PRIORITY_HARD);
+      CSaveTranslation::Keep(CGenericGameStorage::BLOCK_GARAGES,
+                             SaveExtension::GARAGE_EXTRA, Garage, &SaveGarage,
+                             sizeof(SaveGarage), SaveExtension::PRIORITY_HARD);
   }
 
   // the sizes PC's saves have (#5854)
@@ -1736,7 +1736,7 @@ bool CGarages::Load() {
   }
   // #6065: the garages past PC's 50, from the record at the save's end, each
   // at the data's garage of its name (its slot's, if the name is the same)
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_GARAGES ||
         entry.kind != SaveExtension::GARAGE_EXTRA ||
         entry.data.size() != sizeof(CSaveGarage))
@@ -3593,9 +3593,10 @@ bool CStuntJumpManager::Save() {
         CGenericGameStorage::SaveDataToWorkBuffer(pStuntJump,
                                                   sizeof(CStuntJump));
       else
-        SaveTranslation::Keep(CGenericGameStorage::BLOCK_STUNTJUMPS,
-                              SaveExtension::STUNTJUMP_EXTRA, n, pStuntJump,
-                              sizeof(CStuntJump), SaveExtension::PRIORITY_HARD);
+        CSaveTranslation::Keep(CGenericGameStorage::BLOCK_STUNTJUMPS,
+                               SaveExtension::STUNTJUMP_EXTRA, n, pStuntJump,
+                               sizeof(CStuntJump),
+                               SaveExtension::PRIORITY_HARD);
       n++;
     }
   }
@@ -3632,7 +3633,7 @@ bool CStuntJumpManager::Load() {
   m_iNumJumps = numJumps;
   // #6065: the jumps past PC's 256, from the record at the save's end, in
   // their order
-  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+  for (const SaveExtensionEntry &entry : CSaveTranslation::AllKept()) {
     if (entry.block != CGenericGameStorage::BLOCK_STUNTJUMPS ||
         entry.kind != SaveExtension::STUNTJUMP_EXTRA ||
         entry.data.size() != sizeof(CStuntJump))
