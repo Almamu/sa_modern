@@ -41,8 +41,11 @@ public:
   // #6065: a slot's car colours (count bytes; none, a byte that means no
   // colour, is left as it is), as PC's form writes them: the nearest of PC's
   // 128 for one past them, the real ones kept in the record. A load's: the
-  // record's when the game has those colours, else PC's form's with the slot
-  // hidden, as for a model
+  // record's when the game has those colours; else PC's form's (the nearest
+  // stock ones) and the item still spawns: only a missing model hides one. The
+  // real ones are written again by every later save (carried forward, so the
+  // pack's colours come back with it), and the replacement is in the missing
+  // list
   static void SaveColours(uint8 block, int32 slot, uint8 *pColours, int32 count,
                           int32 none);
   static void LoadColours(uint8 block, int32 slot, uint8 *pColours, int32 count,
@@ -72,7 +75,7 @@ private:
     uint8 colours[8];
     int32 count;
   };
-  static std::map<std::pair<uint8, int32>, Colours> ms_hiddenColours;
+  static std::map<std::pair<uint8, int32>, Colours> ms_replacedColours;
   static std::vector<Missing> ms_skipped;
   static void NoteSkipped(const ModelName &name, uint8 block, int32 slot);
   // the hand-off to gtasamf's Mods window ("missing from this save"): one
