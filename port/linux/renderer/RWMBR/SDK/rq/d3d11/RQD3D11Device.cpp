@@ -473,10 +473,15 @@ struct TimerFrame {
   ID3D11Query *shadow[2 * TIMER_SHADOW_PASSES]; // #6223
   unsigned shadowMarks;
   bool issued;
+  // stagetimes: a timestamp at each stage's mark of the detailed overlay
+  // (rqGpuMark's RQGM_Stage), made the first time the stages are wanted
+  ID3D11Query *stageMarks[PORT_STAGE_MARKS];
+  RQStageFrame stages;
 };
 TimerFrame timerFrames[TIMER_FRAMES];
 unsigned timerNext;
 bool timerTried, timerOk, timerOpen;
+bool stageTried, stageOk; // stagetimes
 
 bool TimerReady() {
   if (!timerTried) {
@@ -498,6 +503,23 @@ bool TimerReady() {
   return timerOk;
 }
 
+// stagetimes: the stages' marks' queries, while the stages are wanted
+bool TimerStagesReady() {
+  if (!RQStatsStagesWanted())
+    return false;
+  if (!stageTried) {
+    stageTried = true;
+    stageOk = true;
+    D3D11_QUERY_DESC desc = {};
+    desc.Query = D3D11_QUERY_TIMESTAMP;
+    for (unsigned i = 0; i < TIMER_FRAMES && stageOk; i++)
+      for (unsigned j = 0; j < PORT_STAGE_MARKS && stageOk; j++)
+        stageOk = SUCCEEDED(
+            device->CreateQuery(&desc, &timerFrames[i].stageMarks[j]));
+  }
+  return stageOk;
+}
+
 // the oldest frame's, if the GPU has done it
 void TimerRead(TimerFrame &frame) {
   if (!frame.issued)
@@ -515,6 +537,12 @@ void TimerRead(TimerFrame &frame) {
     if (context->GetData(frame.shadow[i], &shadow[i], sizeof(shadow[i]),
                          flags) != S_OK)
       return;
+  // stagetimes
+  unsigned long long marks[PORT_STAGE_MARKS];
+  for (unsigned i = 0; frame.stages.timed && i < frame.stages.count; i++)
+    if (context->GetData(frame.stageMarks[i], &marks[i], sizeof(marks[i]),
+                         flags) != S_OK)
+      return;
   frame.issued = false;
   if (disjoint.Disjoint || !disjoint.Frequency)
     return;
@@ -529,6 +557,7 @@ void TimerRead(TimerFrame &frame) {
             (unsigned long long)((double)(shadow[i + 1] - shadow[i]) * toNs);
     RQStatsGpuShadow(shadowNs);
   }
+  RQStatsGpuStages(frame.stages, begin, marks, end, toNs); // stagetimes
 }
 
 // #6223: a shadow map caster pass's mark (rqGpuMark), rq/vulkan's
@@ -543,6 +572,17 @@ void TimerShadowMark(RQGpuMark mark) {
       frame.shadowMarks >= 2 * TIMER_SHADOW_PASSES)
     return;
   context->End(frame.shadow[frame.shadowMarks++]);
+}
+
+// stagetimes: a stage's mark (rqGpuMark's RQGM_Stage), at most
+// PORT_STAGE_MARKS a frame
+void TimerStageMark(unsigned stage) {
+  if (!timerOpen)
+    return;
+  TimerFrame &frame = timerFrames[timerNext];
+  const int index = frame.stages.Mark(stage);
+  if (index >= 0)
+    context->End(frame.stageMarks[index]);
 }
 
 // the frame's end, before the swap's present, then the next frame's start
@@ -562,6 +602,7 @@ void TimerFrameEnd() {
   TimerRead(next);
   next.issued = false;
   next.shadowMarks = 0;
+  next.stages.Begin(TimerStagesReady()); // stagetimes
   context->Begin(next.disjoint);
   context->End(next.begin);
   timerOpen = true;
@@ -1119,7 +1160,13 @@ void RQ_Command_rqShutdown(char *&qData) {
         (*query)->Release();
         *query = nullptr;
       }
+    for (ID3D11Query *&query : frame.stageMarks) // stagetimes
+      if (query) {
+        query->Release();
+        query = nullptr;
+      }
   }
+  d11::stageTried = d11::stageOk = false;
 }
 
 // GL's glReadPixels on the selected target: its first row is the bottom one
@@ -1201,7 +1248,12 @@ void RQ_Command_rqDebugMarker(char *&qData) {}
 // #6075: the performance overlay's GPU mark, a shadow map caster pass's
 // begin or end (#6223)
 void RQ_Command_rqGpuMark(char *&qData) {
-  d11::TimerShadowMark((RQGpuMark)RQ_PopFromQueue<unsigned int>(qData));
+  const unsigned mark = RQ_PopFromQueue<unsigned int>(qData);
+  const int stage = RQStageOfMark(mark); // stagetimes
+  if (stage >= 0)
+    d11::TimerStageMark((unsigned)stage);
+  else
+    d11::TimerShadowMark((RQGpuMark)mark);
 }
 
 const char *RQGetVendor() { return "Direct3D 11"; }
