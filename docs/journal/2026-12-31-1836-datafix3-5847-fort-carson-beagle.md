@@ -11,8 +11,9 @@
 - `datafiles/sources` pinned to it.
 
 **Learned**
-- Car generators are in the save (`CTheCarGenerators::Save` writes each generator's model), so a save made before
-  keeps its Beagle and a new game gets the bike. The declined code override would have had the same limit.
+- A streamed IPL's car generators aren't in the save: `CTheCarGenerators::Save` keeps only level 0's (the text
+  IPLs' and the script's), and a streamed IPL's are made again from it each time it streams in (their level is its
+  slot). So saves made before get the bike too. My Phase 1 report had this wrong.
 - With the player about 145 units east (inside the generator's 160-unit range) and the camera on the yard, the
   scene-hooked new game makes the generator's vehicle within 300 frames. Before the fix it's the Beagle, its wings
   through the house. After it, a Mountain Bike stands in the yard.
