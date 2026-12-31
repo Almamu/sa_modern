@@ -511,6 +511,15 @@ Int8 CRunningScript::ProcessCommands1000To1099(Int32 CurrCommand) {
   case COMMAND_GET_CHAR_IN_CAR_PASSENGER_SEAT:
     CollectParameters(2);
     pVehicle = CPools::GetVehiclePool().GetAt(ScriptParams[0]);
+    // PC passed an empty seat's nullptr to GetIndex, which read the pool's
+    // flags at a slot worked out from the pool's own address: a crash, or a
+    // garbage handle. An empty seat gives no ped (-1) now (#6185); PC's scripts
+    // test IS_CAR_PASSENGER_SEAT_FREE first
+    if (pVehicle->pPassengers[ScriptParams[1]] == nullptr) {
+      ScriptParams[0] = -1;
+      StoreParameters(1);
+      return 0;
+    }
     ScriptParams[0] =
         CPools::GetPedPool().GetIndex(pVehicle->pPassengers[ScriptParams[1]]);
     StoreParameters(1);
