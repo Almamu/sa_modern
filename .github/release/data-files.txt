@@ -1,16 +1,36 @@
-The game's text data files with fixes, and its texts (data/, text/)
+The game's data files with fixes, and its texts (resourcepacks/, data/, text/)
 ====================================================================
 
-These are the Grand Theft Auto: San Andreas 1.0 text data files that have fixes of the data's own
-bugs (the release notes list them, under "Data fixes"). Only the files a fix changes are here, each
-one whole: the 1.0 file with its fix. Every other data file is your game's own, and the game reads it
-as it is. The texts are here too, all five languages, text/american.gxt, french.gxt, german.gxt,
-italian.gxt and spanish.gxt. Each is whole, compiled from its sources with their fixes and new texts.
+The data fixes: two resource packs (resourcepacks/)
+---------------------------------------------------
 
-Install: copy the data and text folders into your game's folder, over its own files, after keeping a
-copy of your own (each file is at the path the game has it). They work with this release's builds and
-with the original 1.0 gta_sa.exe. A file you have modded yourself is replaced, but only the files
-here are; keep yours instead if you'd rather.
+The fixes of Grand Theft Auto: San Andreas 1.0's own data bugs (the release notes list them, under
+"Data fixes") are two gtasamf resource packs, laid out as gtasamf reads them:
+- resourcepacks/sa_modern fixes/: the fixes that hold for any map (data/timecyc.dat, data/object.dat,
+  data/peds.ide);
+- resourcepacks/sa_modern map fixes/: the fixes of PC's map (its .ide and .ipl files, and the
+  entries of models/gta3.img and the other archives that a fix changes, such as a binary IPL). The
+  game turns this one off while your PS2 disc's map is in use (docs/ps2-files.md in the sources).
+
+Only the files a fix changes are there, each one whole: the 1.0 file (or archive entry) with its fix.
+Every other data file is your game's own, and the game reads it as it is. Nothing in your game's
+folder is replaced: the game reads a pack's file in place of its own copy, and no archive (.img) is
+changed.
+
+Install: copy the resourcepacks folder into your game's folder (or just the two packs into its
+resourcepacks folder, beside your own packs). The Mods window (F10, Resource packs) lists them, at
+the bottom, so your own packs and mods win where they change the same file (a data file that both
+change is merged, by gtasamf's rules), and turns each one off. On Linux and macOS, until gtasamf
+reads the game folder's resourcepacks there too, copy them into the user folder's resourcepacks
+(~/.local/share/gtasa-pc/resourcepacks on Linux) as well.
+
+Without the packs the game reads its own 1.0 data files, with their bugs. Earlier releases put the
+fixed text files in data/ over your own: those copies still work, and differ from 1.0's only by the
+same fixes.
+
+The texts, all five languages, are text/american.gxt, french.gxt, german.gxt, italian.gxt and
+spanish.gxt: each whole, compiled from its sources with their fixes and new texts. Copy the text
+folder into your game's folder, over its own files, after keeping a copy of your own.
 
 The ps2 folder, and data/pc-map.txt: for your own PS2 disc's files, when you copy them into the game's
 folder (docs/ps2-files.md in the sources says which). ps2 has fixed copies of two of the disc's map
@@ -21,9 +41,9 @@ data/prelit_buildings.dat is sa_modern's own, not a 1.0 file: the world models i
 prelight, as the PS2 does, where PC 1.0 lit them as objects (sa_modern#5993). Without it they look as
 they did on PC.
 
-Saves: the data fixes don't change the save format; saves load as before.
+Saves: the data fixes don't change the save format; saves load as before, with the packs or without.
 
-Sources: https://github.com/Almamu/sa_data_files (the changed files, one commit per fix on top of the
-1.0 base, tag pc-1.0, which keeps every 1.0 file; the texts' sources from tags pc-1.0-text and
+Sources: https://github.com/Almamu/sa_data_files (the packs as they are here, one commit per fix on top of
+the 1.0 base, tag pc-1.0, which keeps every 1.0 file; the texts' sources from tags pc-1.0-text and
 pc-1.0-text-eu, the European ones from the European 1.0 release). The files are Rockstar's; this is an
 unofficial fan project.

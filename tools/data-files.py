@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Checks and stages the game's text data files and texts that have fixes or new texts, for the releases.
+"""Checks and stages the game's data files (text data files and archive entries) and texts that have fixes or new texts,
+for the releases.
 
 usage: data-files.py --check
        data-files.py --stage DIR
@@ -17,6 +18,14 @@ which tools/gxt.py compiles. Their bases are the commits datafiles/text-base-com
 and spanish, after the first fixes; tag pc-1.0-text-eu: french, german and italian, from the European release). The
 tree has only the tables with fixes or new texts, whole. Each language's .gxt is built whole from those and from the
 other tables at its base. Run `git submodule update --init datafiles/sources` first.
+
+The fixed data files are gtasamf resource packs (sa_modern#6226), ready to drag and drop: resourcepacks/<pack>/ with its
+pack.ini and each file at its path in the game's folder (resourcepacks/sa_modern fixes/data/timecyc.dat), an archive's
+entry under a folder named like its archive (resourcepacks/sa_modern map fixes/models/gta3.img/countn2_stream1.ipl).
+A pack's file's base is the base's file at its game path. An archive's entry's base is the player's own archive: its
+"base: " commit adds PC 1.0's entry, whose sha256 has to be archives.sha256's (every entry of gta3.img, gta_int.img
+and cutscene.img), and the next commit changes it. sa_modern's own new files (data/prelit_buildings.dat) stay outside
+the packs, at their game paths.
 
 A fix to a file (or a table) that isn't in the tree is "base, then fix": a commit whose subject starts with "base: "
 adds the base's file as it is, and the next commit makes the fix (sa_data_files rebase-merges those pull requests).
@@ -39,19 +48,21 @@ file, whose sha256 has to be the listed one.
     base's file, and each text table from its language's base's. A file the base hasn't is a new one.
   - Each "base: " commit only adds files (or tables) as they are in their base. A ps2/ file's base is the file its
     "base: " commit added, which has to have ps2/originals.sha256's sha256 (the disc's); each ps2/ file in the tree
-    has to have one, and differ from it.
+    has to have one, and differ from it. An archive's entry likewise, with archives.sha256's sha256 (PC 1.0's).
   Cheap: git's objects only, no game file, no checkout of the base.
 - --stage DIR: copies the checked-out commit's files (the fixed ones, the only ones in its tree), each at its own path
-  under DIR as it is in the game's folder (DIR/data/maps/..., DIR/data/timecyc.dat). It also copies the release's readme,
+  under DIR: the packs as they are (DIR/resourcepacks/<pack>/..., with their pack.ini: unpacked into the game's folder,
+  that's gtasamf's resourcepacks folder), the others as they are in the game's folder (DIR/data/prelit_buildings.dat). It also copies the release's readme,
   .github/release/data-files.txt, as DIR/data/README-data-files.txt. The texts' sources aren't copied: each language
   with a base is compiled whole into DIR/text/<language>.gxt. Prints what it copied and the commit.
 - --diff [PATH ...]: each of the checked-out commit's files (or the PATHs given) against the base's (git diff), a text
-  table against its language's base's; a new file is shown whole.
+  table against its language's base's, a binary IPL as its records (tools/binipl.py); a new file is shown whole.
 - --fixes: the fixes, the commits after the base in the checked-out history, oldest first ("<sha> <subject>"). These
   aren't fixes: the texts' bases, the "base: " commits and the commits that change no shipped file (they only remove
-  files, or change only the README).
+  files, move them unchanged, or change only the README, a manifest or a pack.ini).
 """
 import argparse
+import difflib
 import hashlib
 import io
 import os
@@ -62,6 +73,7 @@ import tarfile
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import binipl  # noqa: E402
 import gxt  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -73,10 +85,32 @@ BASE_TAG = "pc-1.0"
 TEXT = "text"  # the texts' sources, compiled rather than copied
 TEXT_MANIFEST = f"{TEXT}/originals.sha256"
 BASE_PREFIX = "base: "  # a "base, then fix" pull request's first commit
+ARCHIVES_MANIFEST = "archives.sha256"  # the sha256 of every entry of PC 1.0's archives, as models/<archive>/<entry>
 # the repository's own files, not the game's, and the texts' sources
-OWN = {"README.md", ".gitattributes", "originals.sha256", ".gitmodules", ".github", TEXT}
+OWN = {"README.md", ".gitattributes", "originals.sha256", ".gitmodules", ".github", TEXT, ARCHIVES_MANIFEST}
+PACKS = "resourcepacks"  # the fixed data files as gtasamf resource packs: resourcepacks/<pack>/<path in the game>
+PACK_OWN = {"pack.ini"}  # a pack's own files: shipped, but no game file
+ARCHIVES = {"models/gta3.img", "models/gta_int.img", "models/cutscene.img"}  # whose entries archives.sha256 lists
 PS2 = "ps2"  # the PS2 disc's files that the PS2 asset set needed fixed (#5949): their base is the disc
 PS2_MANIFEST = f"{PS2}/originals.sha256"  # the sha256 of each of the disc's text files, as ps2/<its path>
+
+
+def game_path(path):
+    """path's path in the game's folder: a pack's file without resourcepacks/<pack>/ (data/timecyc.dat)"""
+    if path.startswith(f"{PACKS}/"):
+        parts = path.split("/", 2)
+        return parts[2] if len(parts) == 3 else ""
+    return path
+
+
+def is_pack_own(path):
+    return path.startswith(f"{PACKS}/") and "/" not in game_path(path) and game_path(path).lower() in PACK_OWN
+
+
+def is_archive_entry(path):
+    """whether path is an archive's entry (resourcepacks/<pack>/models/gta3.img/<entry>), whose base is in the player's
+    archive, not in the base's tree"""
+    return path.startswith(f"{PACKS}/") and os.path.dirname(game_path(path)).lower() in ARCHIVES
 
 
 def git(*args, check=True):
@@ -208,7 +242,12 @@ def ls_tree(rev, *paths):
 def tree_files(rev):
     """The game's files in rev's tree: {path: blob sha}."""
     return {path: blob for path, blob in ls_tree(rev).items()
-            if path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST}
+            if path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST and not is_pack_own(path)}
+
+
+def pack_own_files(rev):
+    """The packs' own files in rev's tree (their pack.ini): {path: blob sha}."""
+    return {path: blob for path, blob in ls_tree(rev, PACKS).items() if is_pack_own(path)}
 
 
 def text_tables(rev):
@@ -228,14 +267,26 @@ def ps2_manifest(rev="HEAD"):
     return listed
 
 
-_ps2_bases = None
+def archives_manifest(rev="HEAD"):
+    """{models/<archive>/<entry>, lower case: sha256} of rev's archives.sha256: PC 1.0's archive entries."""
+    result = git("show", f"{rev}:{ARCHIVES_MANIFEST}", check=False)
+    listed = {}
+    for line in result.stdout.decode().splitlines() if not result.returncode else []:
+        if line.strip() and not line.startswith("#"):
+            digest, path = line.split(None, 1)
+            listed[path.strip().lower()] = digest
+    return listed
 
 
-def ps2_bases():
-    """{ps2/<path>: (the "base: " commit that added it, its blob sha)}, from the history after the base."""
-    global _ps2_bases
-    if _ps2_bases is None:
-        _ps2_bases = {}
+_added_bases = None
+
+
+def added_bases():
+    """{path: (the "base: " commit that added it, its blob sha)} of the files whose base isn't in the base's tree (the
+    ps2/ set's, the archives' entries), from the history after the base."""
+    global _added_bases
+    if _added_bases is None:
+        _added_bases = {}
         out = git("log", "--reverse", "--format=%H%x00%s", f"{base_commit()}..HEAD").stdout.decode()
         for line in out.splitlines():
             sha, subject = line.split("\0", 1)
@@ -244,9 +295,10 @@ def ps2_bases():
             status = git("diff-tree", "-r", "-z", "--no-commit-id", "--root", sha).stdout.split(b"\0")
             for meta, path in zip(status[0::2], status[1::2]):
                 fields, path = meta.decode().split(), path.decode()
-                if path.startswith(f"{PS2}/") and path != PS2_MANIFEST and fields[4] == "A":
-                    _ps2_bases.setdefault(path, (sha, fields[3]))
-    return _ps2_bases
+                if ((path.startswith(f"{PS2}/") and path != PS2_MANIFEST) or is_archive_entry(path)) and \
+                        fields[4] == "A":
+                    _added_bases.setdefault(path, (sha, fields[3]))
+    return _added_bases
 
 
 def base_of(path):
@@ -254,22 +306,28 @@ def base_of(path):
     its "base: " commit)."""
     if path.split("/", 1)[0] == TEXT:
         return language_bases().get(path.split("/")[1])
-    if path.split("/", 1)[0] == PS2:
-        return ps2_bases().get(path, (None, None))[0]
+    if path.split("/", 1)[0] == PS2 or is_archive_entry(path):
+        return added_bases().get(path, (None, None))[0]
     return base_commit()
 
 
 def base_blob(path):
-    """The blob sha of path at its base, or None (a file the base hasn't)."""
+    """The blob sha of path at its base, or None (a file the base hasn't). A pack's file's base is the base's file at
+    its path in the game (resourcepacks/<pack>/data/timecyc.dat's is data/timecyc.dat)."""
     base = base_of(path)
-    return ls_tree(base, path).get(path) if base else None
+    if not base:
+        return None
+    if path.split("/", 1)[0] == PS2 or is_archive_entry(path):
+        return ls_tree(base, path).get(path)
+    return ls_tree(base, game_path(path)).get(game_path(path))
 
 
 def shipped(path):
-    """Whether path is a game file or a text table (not the repository's own: the README, the manifests)."""
+    """Whether path is a game file or a text table (not the repository's own: the README, the manifests, the packs'
+    pack.ini)."""
     if path.startswith(f"{TEXT}/"):
         return path != TEXT_MANIFEST and path.endswith(".txt") and path.count("/") == 2
-    return path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST
+    return path.split("/", 1)[0] not in OWN and path != PS2_MANIFEST and not is_pack_own(path)
 
 
 def check_tree():
@@ -284,6 +342,9 @@ def check_tree():
         base = base_blob(path)
         if base is None and path.split("/", 1)[0] == PS2:
             errors.append(f"{path}: no \"{BASE_PREFIX}\" commit adds the disc's file first (the ps2 set is base, then fix)")
+        elif base is None and is_archive_entry(path):
+            errors.append(f"{path}: no \"{BASE_PREFIX}\" commit adds the archive's entry first (archive entries are base, "
+                          "then fix)")
         elif base is None:
             new.append(path)
         elif base == blob:
@@ -306,6 +367,13 @@ def check_tree():
                 data = git("cat-file", "blob", fields[3]).stdout if fields[3].strip("0") else b""
                 if fields[4] != "A" or listed is None or hashlib.sha256(data).hexdigest() != listed:
                     errors.append(f"{sha[:9]} ({subject}): {path} isn't the PS2 disc's file (ps2/originals.sha256) "
+                                  "added as it is")
+            elif is_archive_entry(path):
+                # PC 1.0's entry, as archives.sha256 lists it
+                listed = archives_manifest().get(game_path(path).lower())
+                data = git("cat-file", "blob", fields[3]).stdout if fields[3].strip("0") else b""
+                if fields[4] != "A" or listed is None or hashlib.sha256(data).hexdigest() != listed:
+                    errors.append(f"{sha[:9]} ({subject}): {path} isn't PC 1.0's archive entry ({ARCHIVES_MANIFEST}) "
                                   "added as it is")
             elif fields[4] != "A" or fields[3] != base_blob(path):
                 errors.append(f"{sha[:9]} ({subject}): {path} isn't its base's file added as it is")
@@ -366,11 +434,37 @@ def fixes():
         sha, subject = line.split("\0", 1)
         if sha in text_bases_ or subject.startswith(BASE_PREFIX):
             continue
-        kept = git("diff-tree", "-r", "-z", "--no-commit-id", "--name-only", "--diff-filter=d", sha).stdout.split(b"\0")
-        if not any(shipped(path.decode()) for path in kept if path):  # it only removes files, or changes the README
+        if not changes_shipped(sha):  # it only removes or moves files, or changes the README
             continue
         result.append((sha, subject))
     return result
+
+
+def changes_shipped(sha):
+    """Whether the commit adds or changes a shipped file: not when it only removes files, moves them unchanged (into a
+    pack) or changes the repository's own."""
+    out = git("diff-tree", "-r", "-z", "--no-commit-id", "-M100%", "--name-status", "--diff-filter=d", sha).stdout
+    fields = [f.decode() for f in out.split(b"\0") if f]
+    i = 0
+    while i < len(fields):
+        status = fields[i]
+        if status.startswith(("R", "C")):
+            old, new = fields[i + 1], fields[i + 2]
+            i += 3
+            if status == "R100" and game_path(old) == game_path(new):
+                continue  # moved as it is
+            if shipped(new):
+                return True
+        else:
+            path = fields[i + 1]
+            i += 2
+            if shipped(path):
+                return True
+    return False
+
+
+def show_blob(rev, path):
+    return git("show", f"{rev}:{path}").stdout
 
 
 def diff(paths):
@@ -381,8 +475,18 @@ def diff(paths):
             sys.exit(f"{path}: not in datafiles/sources' tree")
         base = base_of(path)
         if base and base_blob(path):
+            old = path if (path.split("/", 1)[0] == PS2 or is_archive_entry(path)) else game_path(path)
             sys.stdout.flush()
-            sys.stdout.buffer.write(git("diff", "--no-color", base, "HEAD", "--", path).stdout)
+            if path.lower().endswith(".ipl") and binipl.is_binary(show_blob("HEAD", path)):
+                # a binary IPL: its records (tools/binipl.py)
+                before = binipl.decode(show_blob(base, old)).splitlines(keepends=True)
+                after = binipl.decode(show_blob("HEAD", path)).splitlines(keepends=True)
+                sys.stdout.writelines(difflib.unified_diff(before, after, f"a/{old}", f"b/{path}"))
+            elif is_archive_entry(path):
+                print(f"{path}: binary, {len(show_blob(base, old))} bytes at its base, "
+                      f"{len(show_blob('HEAD', path))} now")
+            else:
+                sys.stdout.buffer.write(git("diff", "--no-color", f"{base}:{old}", f"HEAD:{path}").stdout)
         else:
             print(f"{path}: a new file (its base hasn't it)")
             sys.stdout.flush()
@@ -393,6 +497,7 @@ def diff(paths):
 def stage(out):
     check_sources()
     files = tree_files("HEAD")
+    files.update(pack_own_files("HEAD"))  # each pack whole, as it is in the tree: resourcepacks/<pack>/pack.ini
     for path in sorted(files):
         target = os.path.join(out, *path.split("/"))
         os.makedirs(os.path.dirname(target), exist_ok=True)

@@ -107,11 +107,15 @@ PC's exe and older builds show a new save's key (`INTRO1`), which the user accep
   (`tests/saves/full.txt`), with the save's time zeroed (`MASKED`). A load and a save change a few blocks
   (SIMPLE_VARIABLES' times, SCRIPTS' timers, STREAMING, ENTRYEXIT), so the comparison is with main's build, not with the
   file, and the runs are repeatable: three runs of the same build write the same bytes. The expectations are written
-  on a folder with the release's files: sa_data_files' data files (`tools/data-files.py --stage`), the scripts
-  compiled from source (`tools/build-scm.py`) and `assets/` (the quickstart's "The game files"). With other files some
-  blocks differ for that alone: with PC 1.0's `gen_intb.ipl`, ENTRYEXIT does (VGHSM2's flags, #5900, #5973). So `full`
-  first compares the folder's data files with the release's, and its scripts with `build/scm`'s when they've been
-  built, and warns about each one that differs. It needs the game's files, so it isn't in CI: run it for a change to a
+  on a folder with the release's files: sa_data_files' data files (`tools/data-files.py --stage`: its resource packs
+  in the folder's `resourcepacks/`, which `full` also links into each run's user folder while gtasamf on the ports
+  reads packs from there), the scripts compiled from source (`tools/build-scm.py`) and `assets/` (the quickstart's
+  "The game files"). With other files some blocks differ for that alone: without the map fixes pack's `gen_intb.ipl`,
+  ENTRYEXIT does (VGHSM2's flags, #5900, #5973). So `full` first compares the folder's data files and packs with the
+  release's, and its scripts with `build/scm`'s when they've been built, and warns about each one that differs. The
+  packs' data files don't change what the save keys on: gta.dat stays the game's (`gtasamf_embed_data_source`, which
+  the save translation asks through `CPS2Assets::IsInUse`, names no pack of ours), and the map fixes pack is refused
+  while the PS2 disc's map is in use. It needs the game's files, so it isn't in CI: run it for a change to a
   Save or Load function, or to what they read.
 
 `gates` (verify.yml) runs the codec on every platform: Linux i386, x86-64 and the i386 headless build (nix), i386 and
