@@ -2099,20 +2099,6 @@ void MessageLoop() {
   }
 }
 
-// user32's cursor calls (windows.h's subset): the window's client area is the
-// screen
-extern "C" BOOL WINAPI ClientToScreen(HWND, LPPOINT) { return TRUE; }
-
-extern "C" BOOL WINAPI SetCursorPos(int x, int y) {
-  PortWindowWarpMouse(x, y);
-  return TRUE;
-}
-
-extern "C" int WINAPI ShowCursor(BOOL show) {
-  PortWindowShowCursor(show != FALSE);
-  return show ? 0 : -1;
-}
-
 // ---- the entry point: osw.cpp's WinMain ----
 
 // $GTASA_PORT_RATE: once a real second in play, the frames drawn and how far

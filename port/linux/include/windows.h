@@ -107,17 +107,6 @@ typedef union _LARGE_INTEGER {
   };
   LONGLONG QuadPart;
 } LARGE_INTEGER;
-typedef union _ULARGE_INTEGER {
-  struct {
-    DWORD LowPart;
-    DWORD HighPart;
-  } u;
-  struct {
-    DWORD LowPart;
-    DWORD HighPart;
-  };
-  ULONGLONG QuadPart;
-} ULARGE_INTEGER;
 
 typedef struct _SYSTEMTIME {
   WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
@@ -160,7 +149,6 @@ typedef struct _RTL_CRITICAL_SECTION {
 #define GENERIC_READ 0x80000000
 #define GENERIC_WRITE 0x40000000
 #define FILE_SHARE_READ 1
-#define FILE_SHARE_WRITE 2
 #define CREATE_ALWAYS 2
 #define OPEN_EXISTING 3
 #define FILE_BEGIN 0
@@ -170,10 +158,6 @@ typedef struct _RTL_CRITICAL_SECTION {
 #define MOVEFILE_REPLACE_EXISTING 1
 #define MOVEFILE_WRITE_THROUGH 8
 #define CREATE_SUSPENDED 4
-#define THREAD_PRIORITY_NORMAL 0
-#define THREAD_PRIORITY_ABOVE_NORMAL 1
-#define THREAD_PRIORITY_HIGHEST 2
-#define THREAD_PRIORITY_BELOW_NORMAL (-1)
 /* winnt.h's language codes: CMenuManager::OS_Language holds one (Frontend.cpp's
  * constructor sets LANG_ENGLISH) */
 #define LANG_ENGLISH 0x09
@@ -205,9 +189,7 @@ typedef struct _OVERLAPPED *LPOVERLAPPED;
 extern "C" {
 #endif
 BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *count);
-BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *frequency);
 DWORD WINAPI GetTickCount(void);
-void WINAPI GetLocalTime(LPSYSTEMTIME time);
 void WINAPI Sleep(DWORD milliseconds);
 DWORD WINAPI GetLastError(void);
 void WINAPI SetLastError(DWORD error);
@@ -239,7 +221,6 @@ HANDLE WINAPI CreateThread(LPSECURITY_ATTRIBUTES security, SIZE_T stack,
                            LPTHREAD_START_ROUTINE start, LPVOID parameter,
                            DWORD flags, LPDWORD id);
 DWORD WINAPI ResumeThread(HANDLE thread);
-BOOL WINAPI SetThreadPriority(HANDLE thread, int priority);
 HANDLE WINAPI CreateSemaphoreA(LPSECURITY_ATTRIBUTES security, LONG initial,
                                LONG maximum, LPCSTR name);
 BOOL WINAPI ReleaseSemaphore(HANDLE semaphore, LONG count, LONG *previous);
@@ -248,30 +229,13 @@ void WINAPI InitializeCriticalSection(LPCRITICAL_SECTION section);
 void WINAPI EnterCriticalSection(LPCRITICAL_SECTION section);
 void WINAPI LeaveCriticalSection(LPCRITICAL_SECTION section);
 void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section);
-LONG WINAPI InterlockedIncrement(LONG volatile *value);
-LONG WINAPI InterlockedDecrement(LONG volatile *value);
-#if defined(__LP64__) && defined(__cplusplus)
-/* the game's own counters that Windows' LONG was spelled long for
- * (AEDataStream's m_cRefs): 64-bit on LP64 */
-static inline long InterlockedIncrement(long volatile *value) {
-  return __sync_add_and_fetch(value, 1);
-}
-static inline long InterlockedDecrement(long volatile *value) {
-  return __sync_sub_and_fetch(value, 1);
-}
-#endif
 
 DWORD WINAPI SuspendThread(HANDLE thread);
 BOOL WINAPI TerminateThread(HANDLE thread, DWORD exitCode);
 
-/* user32's cursor calls, which the PC menu makes (Frontend_PC.cpp's
-   CentreMousePointer): the port's window layer (platform/window.h) gives them
-   on its window, whose client area is the screen */
-BOOL WINAPI ClientToScreen(HWND window, LPPOINT point);
-BOOL WINAPI SetCursorPos(int x, int y);
-int WINAPI ShowCursor(BOOL show);
-/* and the window calls osw.cpp's movie player makes (CreateVideoPlayer,
- * videoPlayerShow): the window layer's */
+/* user32's window calls osw.cpp's movie player makes (CreateVideoPlayer,
+   videoPlayerShow), which osw_linux.cpp keeps: its own, on the window layer's
+   window (platform/window.h) */
 BOOL WINAPI UpdateWindow(HWND window);
 BOOL WINAPI GetClientRect(HWND window, LPRECT rect);
 HWND WINAPI SetFocus(HWND window);
@@ -286,20 +250,9 @@ int WINAPI MultiByteToWideChar(UINT codePage, DWORD flags, LPCSTR multiByte,
 #define WS_CLIPCHILDREN 0x02000000L
 #define WM_USER 0x0400
 
-LPSTR WINAPI lstrcpyA(LPSTR destination, LPCSTR source);
-LPSTR WINAPI lstrcatA(LPSTR destination, LPCSTR source);
-int WINAPI lstrlenA(LPCSTR string);
 void WINAPI OutputDebugStringA(LPCSTR string);
-char *_strdate(char *buffer);
 #ifdef __cplusplus
 }
 #endif
-#define CreateFile CreateFileA
-#define DeleteFile DeleteFileA
-#define CreateSemaphore CreateSemaphoreA
-#define lstrcpy lstrcpyA
-#define lstrcat lstrcatA
-#define lstrlen lstrlenA
-#define OutputDebugString OutputDebugStringA
 
 #endif

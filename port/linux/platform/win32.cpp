@@ -37,7 +37,6 @@ extern "C" const IID IID_IUnknown = {
 // COM has nothing to start here: the audio device (audio/dsound_openal.cpp) is
 // a plain C++ object
 extern "C" HRESULT WINAPI CoInitialize(LPVOID) { return S_OK; }
-extern "C" void WINAPI CoUninitialize(void) {}
 
 // osw.cpp's CreateVideoPlayer widens the movie's name for DirectShow's
 // RenderFile: the game's names are ASCII
@@ -382,30 +381,10 @@ BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *count) {
   return TRUE;
 }
 
-BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *frequency) {
-  frequency->QuadPart = 1000000000LL;
-  return TRUE;
-}
-
 DWORD WINAPI GetTickCount(void) {
   struct timespec now;
   clock_gettime(CLOCK_MONOTONIC, &now);
   return (DWORD)(now.tv_sec * 1000ULL + now.tv_nsec / 1000000);
-}
-
-void WINAPI GetLocalTime(LPSYSTEMTIME result) {
-  struct timespec now;
-  struct tm local;
-  clock_gettime(CLOCK_REALTIME, &now);
-  localtime_r(&now.tv_sec, &local);
-  result->wYear = (WORD)(local.tm_year + 1900);
-  result->wMonth = (WORD)(local.tm_mon + 1);
-  result->wDayOfWeek = (WORD)local.tm_wday;
-  result->wDay = (WORD)local.tm_mday;
-  result->wHour = (WORD)local.tm_hour;
-  result->wMinute = (WORD)local.tm_min;
-  result->wSecond = (WORD)local.tm_sec;
-  result->wMilliseconds = (WORD)(now.tv_nsec / 1000000);
 }
 
 void WINAPI Sleep(DWORD milliseconds) {
@@ -418,14 +397,6 @@ void WINAPI Sleep(DWORD milliseconds) {
 
 DWORD WINAPI GetLastError(void) { return lastError; }
 void WINAPI SetLastError(DWORD error) { lastError = error; }
-
-char *_strdate(char *buffer) {
-  time_t now = time(nullptr);
-  struct tm local;
-  localtime_r(&now, &local);
-  strftime(buffer, 9, "%m/%d/%y", &local);
-  return buffer;
-}
 
 HANDLE WINAPI CreateFileA(LPCSTR name, DWORD access, DWORD,
                           LPSECURITY_ATTRIBUTES, DWORD disposition, DWORD,
@@ -759,10 +730,6 @@ BOOL WINAPI TerminateThread(HANDLE object, DWORD) {
   return cancelled;
 }
 
-// Thread priorities are the scheduler's on Linux; the game only ever asks for
-// normal ones
-BOOL WINAPI SetThreadPriority(HANDLE, int) { return TRUE; }
-
 HANDLE WINAPI CreateSemaphoreA(LPSECURITY_ATTRIBUTES, LONG initial, LONG,
                                LPCSTR) {
   return new SemaphoreHandle(initial);
@@ -857,20 +824,6 @@ void WINAPI DeleteCriticalSection(LPCRITICAL_SECTION section) {
   section->DebugInfo = nullptr;
 }
 
-LONG WINAPI InterlockedIncrement(LONG volatile *value) {
-  return __sync_add_and_fetch(value, 1);
-}
-LONG WINAPI InterlockedDecrement(LONG volatile *value) {
-  return __sync_sub_and_fetch(value, 1);
-}
-
-LPSTR WINAPI lstrcpyA(LPSTR destination, LPCSTR source) {
-  return strcpy(destination, source);
-}
-LPSTR WINAPI lstrcatA(LPSTR destination, LPCSTR source) {
-  return strcat(destination, source);
-}
-int WINAPI lstrlenA(LPCSTR string) { return string ? (int)strlen(string) : 0; }
 void WINAPI OutputDebugStringA(LPCSTR string) { PortLogInfo("%s", string); }
 
 // MSVC's CRT opens a file in text mode unless the mode has a 'b': reading, it
