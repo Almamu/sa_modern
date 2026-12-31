@@ -1669,6 +1669,10 @@ bool CGarages::Load() {
     CGenericGameStorage::SetStorageFailed(true);
     return false;
   }
+  // (with no garages from the data, the save's count, as PC took it: the
+  // save's round trip loads no .ipl files, SaveRoundTrip.cpp)
+  if (NumGarages == 0)
+    NumGarages = SavedNumGarages;
   CGenericGameStorage::LoadDataFromWorkBuffer(&BombsAreFree,
                                               sizeof(BombsAreFree));
   CGenericGameStorage::LoadDataFromWorkBuffer(&RespraysAreFree,
