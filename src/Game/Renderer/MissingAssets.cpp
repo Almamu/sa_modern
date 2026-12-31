@@ -88,8 +88,8 @@ void CMissingAssets::Init() {
   if (!IsShown() || ms_pParentTxd)
     return;
 
-  uint8 *pPixels = (uint8 *)CMemoryMgr::Malloc(
-      MISSING_LABEL_WIDTH * MISSING_LABEL_HEIGHT * 4, 0);
+  uint8 *pPixels = static_cast<uint8 *>(
+      CMemoryMgr::Malloc(MISSING_LABEL_WIDTH * MISSING_LABEL_HEIGHT * 4, 0));
 
   for (int32 y = 0; y < MISSING_CHECKER_SIZE; y++)
     for (int32 x = 0; x < MISSING_CHECKER_SIZE; x++)

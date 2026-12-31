@@ -269,7 +269,8 @@ struct CFontGlyphs::Fonts {
     int32 size = CFileMgr::GetTotalSize(fid);
     if (size > 0) {
       data.resize(size);
-      if (CFileMgr::Read(fid, (char *)data.data(), size) != size)
+      if (CFileMgr::Read(fid, reinterpret_cast<char *>(data.data()), size) !=
+          size)
         data.clear();
     }
     CFileMgr::CloseFile(fid);

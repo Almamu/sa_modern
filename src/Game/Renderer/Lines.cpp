@@ -8,6 +8,7 @@
 // LittleTest
 #include "../Core/Pad.h"
 
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/handy.h"
 
 RwIm3DVertex v[2];
@@ -122,13 +123,13 @@ void CLines::ImmediateLine2D(Int32 StartX, Int32 StartY, Int32 EndX, Int32 EndY,
                              UInt8 Red1, UInt8 Green1, UInt8 Blue1,
                              UInt8 Alpha1, UInt8 Red2, UInt8 Green2,
                              UInt8 Blue2, UInt8 Alpha2) {
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   RwIm2DVertexSetScreenX(&LinesVertexBuffer[0], StartX);
   RwIm2DVertexSetScreenY(&LinesVertexBuffer[0], StartY);
@@ -140,7 +141,7 @@ void CLines::ImmediateLine2D(Int32 StartX, Int32 StartY, Int32 EndX, Int32 EndY,
 
   RwIm2DRenderLine_BUGFIX(LinesVertexBuffer, 2, 0, 1);
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 }

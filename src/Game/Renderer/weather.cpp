@@ -24,6 +24,7 @@
 #include "../Maths/Maths.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/PlayerPed.h"
+#include "../RwStuff/RenderState.h"
 #include "../Task/Task.h"
 #include "../Task/TaskTypes.h"
 #include "../Vehicles/Vehicle.h"
@@ -1107,14 +1108,14 @@ void CWeather::RenderRainStreaks() {
   }
 
   if (TempBufferIndicesStored) {
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
     if (RwIm3DTransform(TempVertexBuffer.m_3d, TempBufferVerticesStored,
                         nullptr, rwIM3D_VERTEXXYZ)) {
@@ -1124,12 +1125,12 @@ void CWeather::RenderRainStreaks() {
       RwIm3DEnd();
     }
 
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   }
 
   TempBufferIndicesStored = 0;

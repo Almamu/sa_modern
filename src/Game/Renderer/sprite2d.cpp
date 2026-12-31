@@ -14,6 +14,7 @@
 #include "font.h"
 // the original's file works out Camera.h's constants at startup (855340, #383)
 #include "../Core/Camera.h"
+#include "../RwStuff/RenderState.h"
 
 // The numbers left bare in this file (#4452) are the immediate-mode quads' and
 // triangles' geometry: 4 vertices (6 indices) a quad, the corners as
@@ -170,7 +171,7 @@ bool CSprite2d::IsVertexBufferFull() {
 
 void CSprite2d::RenderVertexBuffer() {
   if (nextBufferVertex > 0) {
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
     RwIm2DRenderIndexedPrimitive_BUGFIX(
         rwPRIMTYPETRILIST, TempVertexBuffer.m_2d, nextBufferVertex,
         TempBufferRenderIndexList, nextBufferIndex);
@@ -184,14 +185,14 @@ void CSprite2d::Draw(float x, float y, float Width, float Height,
   SetVertices(CRect(x, y, x + Width, y + Height), rgba, rgba, rgba, rgba);
   SetRenderState();
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CSprite2d::Draw(const CRect &Rectangle, const CRGBA &rgba) {
   SetVertices(Rectangle, rgba, rgba, rgba, rgba);
   SetRenderState();
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CSprite2d::DrawWithBilinearOffset(const CRect &Rectangle,
@@ -212,7 +213,7 @@ void CSprite2d::Draw(const CRect &Rectangle, const CRGBA &rgba, float tu1,
               tu4, tv4);
   SetRenderState();
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CSprite2d::Draw(const CRect &Rectangle, const CRGBA &TopLeftrgba,
@@ -222,7 +223,7 @@ void CSprite2d::Draw(const CRect &Rectangle, const CRGBA &TopLeftrgba,
               BottomRightrgba);
   SetRenderState();
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CSprite2d::Draw(float x1, float y1, float x2, float y2, float x3, float y3,
@@ -230,20 +231,20 @@ void CSprite2d::Draw(float x1, float y1, float x2, float y2, float x3, float y3,
   SetVertices(x1, y1, x2, y2, x3, y3, x4, y4, rgba, rgba, rgba, rgba);
   SetRenderState();
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 }
 
 void CSprite2d::Draw2DPolygon(float x1, float y1, float x2, float y2, float x3,
                               float y3, float x4, float y4, const CRGBA &rgba) {
   SetVertices(x1, y1, x2, y2, x3, y3, x4, y4, rgba, rgba, rgba, rgba);
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
 
   if (rgba.alpha == 255)
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   else
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
 }
@@ -259,8 +260,8 @@ void CSprite2d::Draw2DPolygon(float x1, float y1, float x2, float y2, float x3,
 void CSprite2d::DrawBarChart(float x, float y, uint16 w, uint8 h, float value,
                              int8 increase, bool legend, bool border,
                              const CRGBA &c, const CRGBA &c2) {
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
 
   if (value < 0.0f)
     value = 0.0f;
@@ -540,7 +541,7 @@ void CSprite2d::SetVertices(RwIm2DVertex *pVerts, const CRect &Rectangle,
 
 void CSprite2d::SetRenderState() {
   if (mpTexture == nullptr)
-    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
   else
     // the sprite's vector icon with Vector Map and Icons on (#5977), else its
     // texture's raster, as PC
@@ -549,18 +550,18 @@ void CSprite2d::SetRenderState() {
 }
 
 void CSprite2d::DrawRect(const CRect &Rectangle, const CRGBA &rgba) {
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   SetVertices(Rectangle, rgba, rgba, rgba, rgba);
 
   if (rgba.alpha == 255)
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   else
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 }
 
 void CSprite2d::DrawTxRect(const CRect &Rectangle, const CRGBA &rgba) {
@@ -571,7 +572,7 @@ void CSprite2d::DrawTxRect(const CRect &Rectangle, const CRGBA &rgba) {
 void CSprite2d::DrawRect(const CRect &Rectangle, const CRGBA &topleftrgba,
                          const CRGBA &toprightrgba, const CRGBA &bottomleftrgba,
                          const CRGBA &bottomrightrgba) {
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   SetVertices(Rectangle, topleftrgba, toprightrgba, bottomleftrgba,
               bottomrightrgba);
@@ -586,10 +587,10 @@ void CSprite2d::DrawRectXLU(const CRect &Rectangle, const CRGBA &topleftrgba,
   SetVertices(Rectangle, topleftrgba, toprightrgba, bottomleftrgba,
               bottomrightrgba);
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
 }
 
@@ -601,9 +602,9 @@ void CSprite2d::DrawAnyRect(float X1, float Y1, float X2, float Y2, float X3,
 
   if (RGBA1.alpha == 255 && RGBA2.alpha == 255 && RGBA3.alpha == 255 &&
       RGBA4.alpha == 255)
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   else
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, maVertices, 4);
 }
@@ -637,8 +638,8 @@ void CSprite2d::DrawCircleAtNearClip(const CVector2D &CenterOfCircle,
 
   NumDegreesEachSection = 360 / NumOfSectionsToCircle;
 
-  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (void *)nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   for (counter = 0; counter < NumOfSectionsToCircle; counter++) {
     // the angle is in the table's units, so the table is read here: neither

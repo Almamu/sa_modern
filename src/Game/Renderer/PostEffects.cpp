@@ -46,6 +46,7 @@
 #include "zonecull.h"
 
 #include "../Core/Globals.h"
+#include "../RwStuff/RenderState.h"
 
 // the globals set at startup (their static initialisers)
 float CPostEffects::m_fNightVisionSwitchOnFXCount =
@@ -520,30 +521,29 @@ void CPostEffects::ImmediateModeRenderStatesStore() {
 }
 
 void CPostEffects::ImmediateModeRenderStatesSet() {
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEGOURAUD);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
 }
 
 void CPostEffects::ImmediateModeRenderStatesReStore() {
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)ms_imf.blendSrc);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)ms_imf.blendDst);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)(intptr_t)ms_imf.bFog);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)ms_imf.cullMode);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)(intptr_t)ms_imf.bZTest);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)(intptr_t)ms_imf.bZWrite);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)ms_imf.shadeMode);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,
-                   (void *)(intptr_t)ms_imf.bVertexAlpha);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)ms_imf.textureAddress);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)ms_imf.textureFilter);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, ms_imf.blendSrc);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, ms_imf.blendDst);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, ms_imf.bFog);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, ms_imf.cullMode);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, ms_imf.bZTest);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, ms_imf.bZWrite);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, ms_imf.shadeMode);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, ms_imf.bVertexAlpha);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, ms_imf.textureAddress);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, ms_imf.textureFilter);
 }
 
 void CPostEffects::DrawQuad(RwReal xPos, RwReal yPos, RwReal xSize,
@@ -655,7 +655,7 @@ void CPostEffects::Render() {
   if (m_bDisableAllPostEffect)
     return;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   RwCameraEndUpdate(Scene.camera);
   RwRasterPushContext(pRasterFrontBuffer);
   RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
@@ -782,7 +782,7 @@ void CPostEffects::Render() {
             vehicleType == VEHICLE_TYPE_TRAIN)
           bUseSpeedFX = false;
         else if (vehicleType == VEHICLE_TYPE_CAR) {
-          CAutomobile *pCar = (CAutomobile *)pVehicle;
+          CAutomobile *pCar = AsAutomobile(pVehicle);
           if ((pVehicle->hFlagsLocal & HF_NOS_INSTALLED) &&
               pCar->m_fTyreTemp < 0.0) {
             float fFwdSpeed = DotProduct(pCar->m_vecMoveSpeed,
@@ -1017,8 +1017,8 @@ void CPostEffects::NightVision(RwRGBA colour) {
 
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
     Int32 fxLoop = m_fNightVisionSwitchOnFXCount;
     for (Int32 i = 0; i < fxLoop; i++)
@@ -1030,8 +1030,8 @@ void CPostEffects::NightVision(RwRGBA colour) {
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDSRCCOLOR);
   DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 32, 255, 32,
            255, nullptr);
   ImmediateModeRenderStatesReStore();
@@ -1055,8 +1055,8 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain) {
   RwUInt8 r, g, b, a;
   RwReal shift = m_fInfraredVisionFilterRadius;
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   r = colour.red;
   g = colour.green;
@@ -1080,8 +1080,8 @@ void CPostEffects::InfraredVision(RwRGBA colour, RwRGBA colourMain) {
   b = 255;
 
   DrawQuadSetDefaultUVs();
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDSRCCOLOR);
   DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, r, g, b, a,
            nullptr);
   ImmediateModeRenderStatesReStore();
@@ -1211,24 +1211,22 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
     RwCameraClear(Scene.camera, &colDummy, rwCAMERACLEARZ);
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
     if (bStencil) {
-      RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATESTENCILFAIL,
-                       (void *)rwSTENCILOPERATIONKEEP);
-      RwRenderStateSet(rwRENDERSTATESTENCILZFAIL,
-                       (void *)rwSTENCILOPERATIONKEEP);
-      RwRenderStateSet(rwRENDERSTATESTENCILPASS,
-                       (void *)rwSTENCILOPERATIONREPLACE);
-      RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)nullptr);
-      RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
-                       (void *)rwSTENCILFUNCTIONALWAYS);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILFAIL, rwSTENCILOPERATIONKEEP);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILZFAIL, rwSTENCILOPERATIONKEEP);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILPASS,
+                            rwSTENCILOPERATIONREPLACE);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONREF, 0);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTION,
+                            rwSTENCILFUNCTIONALWAYS);
     }
     DrawQuad(0.0f, 0.0f, RsGlobal.screenWidth, RsGlobal.screenHeight, 0, 0, 0,
              255, nullptr);
     if (bStencil)
-      RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)1);
+      RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONREF, 1);
     g_fx.Render(TheCamera.m_pRwCamera, true);
     ImmediateModeRenderStatesReStore();
   } else
@@ -1241,7 +1239,7 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
 
   HeatHazeFXInit();
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   RwCameraEndUpdate(Scene.camera);
   RwRasterPushContext(pRasterFrontBuffer);
   RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
@@ -1250,26 +1248,25 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
 
   TempBufferVerticesStored = 0;
   TempBufferIndicesStored = 0;
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   float u, v;
   Int32 intensity = m_HeatHazeFXIntensity * fIntensity;
   TempBufferVerticesStored = 0;
 
   if (bStencil) {
-    RwRenderStateSet(rwRENDERSTATESTENCILPASS, (void *)rwSTENCILOPERATIONKEEP);
-    RwRenderStateSet(rwRENDERSTATESTENCILFUNCTIONREF, (void *)1);
-    RwRenderStateSet(rwRENDERSTATESTENCILFUNCTION,
-                     (void *)rwSTENCILFUNCTIONEQUAL);
+    RwRenderStateSetValue(rwRENDERSTATESTENCILPASS, rwSTENCILOPERATIONKEEP);
+    RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTIONREF, 1);
+    RwRenderStateSetValue(rwRENDERSTATESTENCILFUNCTION, rwSTENCILFUNCTIONEQUAL);
   }
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   if (!m_bHeatHazeMaskModeTest) {
     Int32 numHeatParticles = NUM_HEAT_HAZE_PARTICLES;
@@ -1502,15 +1499,15 @@ void CPostEffects::HeatHazeFX(float fIntensity, bool bAlphaMaskMode) {
         TempBufferRenderIndexList, TempBufferIndicesStored);
   TempBufferVerticesStored = 0;
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   if (bStencil)
-    RwRenderStateSet(rwRENDERSTATESTENCILENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATESTENCILENABLE, FALSE);
 }
 
 // the passes' quads are written out vertex by vertex, white and opaque
@@ -1534,14 +1531,14 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
   Int32 quadPosX = 0;
   Int32 quadPosY = 0;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   TempBufferVerticesStored = 0;
   if (!m_bRadiosityStripCopyMode) {
@@ -1601,10 +1598,10 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
   }
 
   TempBufferVerticesStored = 0;
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 
   if (filterPasses > 0) {
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
     for (i = 0; i < filterPasses; i++) {
       downsampleSizeLastX = downsampleSizeX;
@@ -1656,8 +1653,8 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   finalSizeX = downsampleSizeX;
   finalSizeY = downsampleSizeY;
@@ -1694,9 +1691,9 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
     TempBufferVerticesStored = 0;
 
     if (m_bRadiosityLinearFilter)
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
     else
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERMIPNEAREST);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERMIPNEAREST);
 
     quadSizeX = RsGlobal.screenWidth;
     quadSizeY = RsGlobal.screenHeight;
@@ -1796,13 +1793,13 @@ void CPostEffects::Radiosity(Int32 intensityLimit, Int32 filterPasses,
                                  TempBufferVerticesStored);
   TempBufferVerticesStored = 0;
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 void CPostEffects::DarknessFilter(Int32 alpha) {
@@ -1820,7 +1817,7 @@ void CPostEffects::CCTV() {
   }
   Int32 lineY;
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   RwCameraEndUpdate(Scene.camera);
   RwRasterPushContext(pRasterFrontBuffer);
   RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
@@ -1831,14 +1828,14 @@ void CPostEffects::CCTV() {
   Int32 lineHeight = SCALE_HUD_Y(2.0f);
   Int32 numLines = RsGlobal.screenHeight / (lineHeight * 2);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
@@ -1856,7 +1853,7 @@ void CPostEffects::Fog() {
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   float cx = RsGlobal.screenWidth * 0.5f;
   float cy = RsGlobal.screenHeight * 0.5f;
@@ -2062,12 +2059,12 @@ bool CPostEffects::IsVisionFXActive() {
 }
 
 void CPostEffects::SetFilterMainColour(RwRaster *pRaster, RwRGBA colour) {
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
 
   RwIm2DVertexSetIntRGBA(&pe_vertex[0], colour.red, colour.green, colour.blue,
                          colour.alpha);
@@ -2078,19 +2075,19 @@ void CPostEffects::SetFilterMainColour(RwRaster *pRaster, RwRGBA colour) {
   RwIm2DVertexSetIntRGBA(&pe_vertex[3], colour.red, colour.green, colour.blue,
                          colour.alpha);
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDDESTALPHA);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDDESTALPHA);
   RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, pe_vertex,
                                PE_QUAD_NUM_VERTICES, pe_index,
                                PE_QUAD_NUM_INDICES);
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
@@ -2098,14 +2095,14 @@ void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
     PS2ColourFilter(col1, col2); // #5791
     return;
   }
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRasterFrontBuffer);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   RwIm2DVertexSetIntRGBA(&pe_vertex[0], col1.red, col1.green, col1.blue,
                          col1.alpha);
@@ -2131,12 +2128,12 @@ void CPostEffects::ColourFilter(RwRGBA col1, RwRGBA col2) {
                                PE_QUAD_NUM_VERTICES, pe_index,
                                PE_QUAD_NUM_INDICES);
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 // The grain's own random numbers (#4427, detA): MSVC's rand() generator, the
@@ -2187,8 +2184,8 @@ void CPostEffects::Grain(int32 strengthMask, bool update) {
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   float scale = 1.5f;
   if (RsGlobal.screenWidth > DEFAULT_SCREEN_WIDTH)
@@ -2327,7 +2324,7 @@ void CPostEffects::UnderWaterRipple(RwRGBA col, float xoffset, float yoffset,
 
 // the frame as it is into pRaster (Render's copy, made again)
 void CPostEffects::PS2CopyFrame(RwRaster *pRaster) {
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
   RwCameraEndUpdate(Scene.camera);
   RwRasterPushContext(pRaster);
   RwRasterRenderFast(RwCameraGetRaster(Scene.camera), 0, 0);
@@ -2347,9 +2344,9 @@ void CPostEffects::PS2ScaleFrame(float red, float green, float blue) {
     float r = MIN(red, 2.0f), g = MIN(green, 2.0f), b = MIN(blue, 2.0f);
     bool bDouble = r > 1.0f || g > 1.0f || b > 1.0f;
     float scale = bDouble ? 127.5f : 255.0f;
-    RwRenderStateSet(rwRENDERSTATESRCBLEND,
-                     (void *)(bDouble ? rwBLENDDESTCOLOR : rwBLENDZERO));
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDSRCCOLOR);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND,
+                          bDouble ? rwBLENDDESTCOLOR : rwBLENDZERO);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDSRCCOLOR);
     DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT,
              (RwUInt8)MIN(r * scale + 0.5f, 255.0f),
              (RwUInt8)MIN(g * scale + 0.5f, 255.0f),
@@ -2388,9 +2385,9 @@ void CPostEffects::PS2ColourFilter(RwRGBA col1, RwRGBA col2) {
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
   // the copy's pixel centres (as pe_vertex's UVs have them) moved by the
   // offsets: the left's at the left edge to the right's at the right edge, as
   // the PS2's 32-pixel strips go from one to the other, and the top's to the
@@ -2450,8 +2447,8 @@ void CPostEffects::PS2InfraredVision(RwRGBA colour, RwRGBA colourMain) {
     PS2CopyFrame(pRasterFrontBuffer);
     ImmediateModeRenderStatesStore();
     ImmediateModeRenderStatesSet();
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
     float du = 0.5f + shiftU[i] * u, dv = 0.5f + shiftV[i] * v;
     DrawQuadSetPixelUVs(du, dv, SCREEN_WIDTH + du, dv, SCREEN_WIDTH + du,
                         SCREEN_HEIGHT + dv, du, SCREEN_HEIGHT + dv);
@@ -2506,10 +2503,10 @@ void CPostEffects::PS2Grain(int32 strengthMask, bool update) {
 
   ImmediateModeRenderStatesStore();
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSWRAP);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTCOLOR);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDDESTCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
   float u = 0.5f / PS2_GRAIN_RASTER_SIZE;
   DrawQuadSetUVs(u, u, PS2_GRAIN_REPEATS_X + u, u, PS2_GRAIN_REPEATS_X + u,
                  PS2_GRAIN_REPEATS_Y + u, u, PS2_GRAIN_REPEATS_Y + u);
@@ -2643,9 +2640,9 @@ void CPostEffects::PS2SpeedFX(float speed) {
       float uMax = sizeX * (toX + 1.0f) / toX,
             vMax = sizeY * (toY + 1.0f) / toY;
       ImmediateModeRenderStatesSet(); // again after each copy's camera update
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
       DrawQuadSetPixelUVs(0.0f, 0.0f, uMax, 0.0f, uMax, vMax, 0.0f, vMax);
       DrawQuad(0.0f, 0.0f, toX + 1.0f, toY + 1.0f, 255, 255, 255, 255, pFrom);
       PS2CopyFrame(ms_pPS2ScratchRaster);
@@ -2654,9 +2651,9 @@ void CPostEffects::PS2SpeedFX(float speed) {
       sizeY = toY;
     }
     ImmediateModeRenderStatesSet();
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
-    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERNEAREST);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERNEAREST);
     DrawQuadSetPixelUVs(0.0f, 0.0f, SCREEN_WIDTH, 0.0f, SCREEN_WIDTH,
                         SCREEN_HEIGHT, 0.0f, SCREEN_HEIGHT);
     DrawQuad(0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 255, 255, 255, 255,
@@ -2664,7 +2661,7 @@ void CPostEffects::PS2SpeedFX(float speed) {
     uvScaleX = uvScaleY = 1.0f;
   }
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 
   // the PS2's pixels to the screen's (the copy's are uvScaleX and uvScaleY, to
   // its pixel centres: half a pixel in, as pe_vertex's UVs)
@@ -2761,9 +2758,9 @@ void CPostEffects::PS2Radiosity(int32 intensityLimit, int32 filterPasses,
       sizeX /= 2.0f;
       sizeY /= 2.0f;
       ImmediateModeRenderStatesSet(); // again after each copy's camera update
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
       DrawQuadSetPixelUVs(u, v, lastX + 2.5f, v, lastX + 2.5f, lastY + 2.5f, u,
                           lastY + 2.5f);
       // exactly half, with a pixel more each way for the next halving's and
@@ -2786,25 +2783,25 @@ void CPostEffects::PS2Radiosity(int32 intensityLimit, int32 filterPasses,
   ImmediateModeRenderStatesSet();
   float brightX = sizeX + 1.0f, brightY = sizeY + 1.0f;
   RwUInt8 halfLimit = (RwUInt8)((MIN(MAX(intensityLimit, 0), 255) + 1) / 2);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDINVDESTCOLOR);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDINVDESTCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
   DrawQuad(0.0f, 0.0f, brightX, brightY, 255, 255, 255, 255, nullptr);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
   DrawQuad(0.0f, 0.0f, brightX, brightY, halfLimit, halfLimit, halfLimit, 255,
            nullptr);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDINVDESTCOLOR);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDINVDESTCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
   DrawQuad(0.0f, 0.0f, brightX, brightY, 255, 255, 255, 255, nullptr);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDDESTCOLOR);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDDESTCOLOR);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
   DrawQuad(0.0f, 0.0f, brightX, brightY, 255, 255, 255, 255, nullptr);
   PS2CopyFrame(ms_pPS2ScratchRaster);
 
   // the frame back, then the glow over it
   ImmediateModeRenderStatesSet();
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
   DrawQuadSetPixelUVs(0.5f, 0.5f, SCREEN_WIDTH + 0.5f, 0.5f,
                       SCREEN_WIDTH + 0.5f, SCREEN_HEIGHT + 0.5f, 0.5f,
                       SCREEN_HEIGHT + 0.5f);
@@ -2812,13 +2809,13 @@ void CPostEffects::PS2Radiosity(int32 intensityLimit, int32 filterPasses,
            pRasterFrontBuffer);
   if (renderPasses > 0) {
     if (m_bRadiosityLinearFilter)
-      RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
     if (m_bRadiosityDebug) {
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
     } else {
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
     }
     DrawQuadSetPixelUVs(0.5f, 0.5f, sizeX + 0.5f, 0.5f, sizeX + 0.5f,
                         sizeY + 0.5f, 0.5f, sizeY + 0.5f);

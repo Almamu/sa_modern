@@ -26,6 +26,7 @@
 #include "../Peds/Ped.h"
 #include "../Peds/PedIntelligence.h"
 #include "../Peds/copped.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/Automobile.h"
 
 CWaterCannon CWaterCannons::aCannons[NUM_WATERCANNONS];
@@ -128,17 +129,17 @@ void CWaterCannon::Render() {
   bool bOffsetCalculated;
   CVector Offset[NUM_WATERCANNON_QUADS];
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATER);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTIONREF, (void *)nullptr);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATER);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTIONREF, 0);
 
   CGeneral::GetRandomNumber();
 
@@ -254,9 +255,9 @@ void CWaterCannon::Render() {
       NextIndex += NUM_WATERCANNON_POINTS;
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 }
 
 // libGTASA's DWARF: two TweakFloats of this file (no DW_AT_external), declared

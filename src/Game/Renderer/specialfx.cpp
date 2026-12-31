@@ -110,6 +110,7 @@ static RwIm2DVertex MirrorVertex[MIRROR_NUM_VERTICES];
 #include "../Core/Pad.h"
 
 #include "../Core/Main.h"
+#include "../RwStuff/RenderState.h"
 #include "../Text/text.h"
 #include "StencilShadows.h"
 
@@ -203,9 +204,9 @@ void C3dMarkers::User3dMarkersDraw() {
         RwRenderStateGet(rwRENDERSTATEZWRITEENABLE,
                          &CPostEffects::ms_imf.bZWrite);
 
-        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+        RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
 
         bRenderStatesWereChanged = true;
       }
@@ -232,12 +233,11 @@ void C3dMarkers::User3dMarkersDraw() {
   }
 
   if (bRenderStatesWereChanged) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE,
-                     (void *)CPostEffects::ms_imf.cullMode);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE,
-                     (void *)(intptr_t)CPostEffects::ms_imf.bZTest);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,
-                     (void *)(intptr_t)CPostEffects::ms_imf.bZWrite);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, CPostEffects::ms_imf.cullMode);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE,
+                          CPostEffects::ms_imf.bZTest);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE,
+                          CPostEffects::ms_imf.bZWrite);
   }
 }
 
@@ -321,10 +321,10 @@ void C3dMarkers::DirectionArrowsDraw() {
         RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE,
                          &CPostEffects::ms_imf.bVertexAlpha);
 
-        RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+        RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+        RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+        RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 
         bRenderStatesWereChanged = true;
       }
@@ -417,14 +417,13 @@ void C3dMarkers::DirectionArrowsDraw() {
   }
 
   if (bRenderStatesWereChanged) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE,
-                     (void *)CPostEffects::ms_imf.cullMode);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE,
-                     (void *)(intptr_t)CPostEffects::ms_imf.bZTest);
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,
-                     (void *)(intptr_t)CPostEffects::ms_imf.bZWrite);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,
-                     (void *)(intptr_t)CPostEffects::ms_imf.bVertexAlpha);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, CPostEffects::ms_imf.cullMode);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE,
+                          CPostEffects::ms_imf.bZTest);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE,
+                          CPostEffects::ms_imf.bZWrite);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE,
+                          CPostEffects::ms_imf.bVertexAlpha);
   }
 }
 
@@ -567,14 +566,14 @@ void CSpecialFX::Render2DFXs() {
     // without it (the frame counter's text stays in the 4:3 middle)
     CSprite2d::EndCentred43();
     for (ScanLine = 0; ScanLine < RsGlobal.screenHeight; ScanLine += 4) {
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
       CSprite2d::Draw2DPolygon(0.0f, ScanLine, RsGlobal.screenWidth, ScanLine,
                                0.0f, ScanLine + 1, RsGlobal.screenWidth,
                                ScanLine + 1, CRGBA(0, 100, 0, 100));
 
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
       CSprite2d::Draw2DPolygon(0.0f, ScanLine + 2, RsGlobal.screenWidth,
                                ScanLine + 2, 0.0f, ScanLine + 3,
                                RsGlobal.screenWidth, ScanLine + 3,
@@ -585,8 +584,8 @@ void CSpecialFX::Render2DFXs() {
              ((RsGlobal.screenHeight + 70.0f) / 2048.0f);
     BarPos -= 70.0f;
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
     CSprite2d::Draw2DPolygon(0.0f, BarPos, RsGlobal.screenWidth, BarPos, 0.0f,
                              BarPos + 70.0f, RsGlobal.screenWidth,
                              BarPos + 70.0f, CRGBA(0, 100, 0, 60));
@@ -608,14 +607,14 @@ void CSpecialFX::Render2DFXs() {
     // 4:3 transform (#5554)
     CSprite2d::EndCentred43();
     for (ScanLine = 0; ScanLine < RsGlobal.screenHeight; ScanLine += 4) {
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
       CSprite2d::Draw2DPolygon(0.0f, ScanLine, RsGlobal.screenWidth, ScanLine,
                                0.0f, ScanLine + 1, RsGlobal.screenWidth,
                                ScanLine + 1, CRGBA(100, 100, 100, 100));
 
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
       CSprite2d::Draw2DPolygon(0.0f, ScanLine + 2, RsGlobal.screenWidth,
                                ScanLine + 2, 0.0f, ScanLine + 3,
                                RsGlobal.screenWidth, ScanLine + 3,
@@ -626,8 +625,8 @@ void CSpecialFX::Render2DFXs() {
              ((RsGlobal.screenHeight + 70.0f) / 2048.0f);
     BarPos -= 70.0f;
 
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
     CSprite2d::Draw2DPolygon(0.0f, BarPos, RsGlobal.screenWidth, BarPos, 0.0f,
                              BarPos + 70.0f, RsGlobal.screenWidth,
                              BarPos + 70.0f, CRGBA(100, 100, 100, 60));
@@ -673,8 +672,8 @@ void CSpecialFX::Render2DFXs() {
         Flash = 255 - SnapShotFrames * 255 / 10;
         Flash *= 0.65f;
 
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
         // the flash covers the screen, outside the HUD's 4:3 transform (#5554)
         CSprite2d::EndCentred43();
         CSprite2d::Draw2DPolygon(0.0f, 0.0f, RsGlobal.screenWidth, 0.0f, 0.0f,
@@ -682,8 +681,8 @@ void CSpecialFX::Render2DFXs() {
                                  RsGlobal.screenHeight,
                                  CRGBA(Flash, Flash, Flash, Flash));
         CSprite2d::BeginCentred43();
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
       }
     }
   }
@@ -861,11 +860,11 @@ void CBulletTraces::Render() {
                                                      0, 2, 3, 3, 2, 5};
   RwIm3DVertex traceVertices[TRACE_NUM_VERTICES];
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
   for (int32 i = 0; i < MAX_NUM_BULLET_TRACES; i++) {
@@ -931,10 +930,10 @@ void CBulletTraces::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 }
 
 void CBulletTraces::Update() {
@@ -976,17 +975,16 @@ void CMotionBlurStreaks::Render() {
   for (i = 0; i < MAX_NUM_MOTIONBLUR_STREAKS; i++) {
     if (aStreaks[i].ID) {
       if (!bModeSetAllready) {
-        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-        RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
-        RwRenderStateSet(rwRENDERSTATEFOGCOLOR,
-                         (void *)(uintptr_t)RWRGBALONG(
-                             CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
-                             CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
-                             CTimeCycle::m_CurrentColours.m_nSkyBottomBlue,
-                             255));
-        RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-        RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+        RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+        RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
+        RwRenderStateSetValue(
+            rwRENDERSTATEFOGCOLOR,
+            RWRGBALONG(CTimeCycle::m_CurrentColours.m_nSkyBottomRed,
+                       CTimeCycle::m_CurrentColours.m_nSkyBottomGreen,
+                       CTimeCycle::m_CurrentColours.m_nSkyBottomBlue, 255));
+        RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+        RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
         bModeSetAllready = true;
@@ -997,8 +995,8 @@ void CMotionBlurStreaks::Render() {
   }
 
   if (bModeSetAllready) {
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   }
 }
 
@@ -1098,12 +1096,12 @@ void CBrightLights::Render() {
   if (NumBrightLights == 0)
     return;
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
 
   TempBufferIndicesStored = 0;
   TempBufferVerticesStored = 0;
@@ -1226,7 +1224,7 @@ void CBrightLights::Render() {
 
   RenderOutGeometryBuffer();
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
   NumBrightLights = 0;
 }
 
@@ -1281,10 +1279,10 @@ void CShinyTexts::Render() {
   if (NumShinyTexts == 0)
     return;
 
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
   TempBufferIndicesStored = 0;
   TempBufferVerticesStored = 0;
@@ -1373,10 +1371,10 @@ void CShinyTexts::Render() {
 
   NumShinyTexts = 0;
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 void CShinyTexts::RenderOutGeometryBuffer() {
@@ -1437,7 +1435,7 @@ void CShinyTexts::RegisterOne(CVector Coors1, CVector Coors2, CVector Coors3,
 }
 
 RpAtomic *MarkerAtomicCB(RpAtomic *pAtomic, void *pData) {
-  *(RpAtomic **)pData = pAtomic;
+  *static_cast<RpAtomic **>(pData) = pAtomic;
   return pAtomic;
 }
 
@@ -1470,7 +1468,7 @@ bool8 C3dMarker::AddMarker(u_native nIdentifier, uint16 nType, float fSize,
   RpGeometrySetFlags(pGeom, RpGeometryGetFlags(pGeom) |
                                 rpGEOMETRYMODULATEMATERIALCOLOR);
 
-  m_pRwObject = (RwObject *)pCurrentAtomic;
+  m_pRwObject = reinterpret_cast<RwObject *>(pCurrentAtomic);
   m_mat.Attach(RwFrameGetMatrix(RpAtomicGetFrame(pCurrentAtomic)), false);
   m_pMaterial = RpGeometryGetMaterial(pGeom, 0);
 
@@ -1498,8 +1496,8 @@ void C3dMarker::DeleteMarkerObject() {
   m_bIsActive = false;
   m_nType = MARKER3D_FREE;
 
-  RwFrame *pFrame = RpAtomicGetFrame((RpAtomic *)m_pRwObject);
-  RpAtomicDestroy((RpAtomic *)m_pRwObject);
+  RwFrame *pFrame = RpAtomicGetFrame(reinterpret_cast<RpAtomic *>(m_pRwObject));
+  RpAtomicDestroy(reinterpret_cast<RpAtomic *>(m_pRwObject));
   RwFrameDestroy(pFrame);
   m_pRwObject = nullptr;
 }
@@ -1514,9 +1512,9 @@ void C3dMarker::Render() {
     return;
 
   if (m_nType == MARKER3D_CYLINDER2) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
   } else {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
   }
 
   m_mat.UpdateRW();
@@ -1559,7 +1557,8 @@ void C3dMarker::Render() {
     matrix.Scale(1.0f, 1.0f, 20.0f);
 
   matrix.UpdateRW();
-  RwFrameUpdateObjects(RpAtomicGetFrame((RpAtomic *)m_pRwObject));
+  RwFrameUpdateObjects(
+      RpAtomicGetFrame(reinterpret_cast<RpAtomic *>(m_pRwObject)));
 
   if (m_nType == MARKER3D_ARROW || m_nType == MARKER3D_CONE ||
       m_nType == MARKER3D_CONE_NO_COLLISION) {
@@ -1578,15 +1577,15 @@ void C3dMarker::Render() {
 
   SetBrightMarkerColours(m_fBrightness);
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
 
   if (m_nType == MARKER3D_ARROW2) {
-    RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLNONE);
+    RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
   }
 
-  RpAtomicRender((RpAtomic *)m_pRwObject);
+  RpAtomicRender(reinterpret_cast<RpAtomic *>(m_pRwObject));
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
 
   ReSetAmbientAndDirectionalColours();
 }
@@ -1715,7 +1714,8 @@ void C3dMarkers::Update() {
     C3dMarker *pMarker = &m_aMarkerArray[i];
     if (pMarker->m_bIsUsed) {
       pMarker->m_mat.UpdateRW();
-      RwFrameUpdateObjects((RwFrame *)rwObjectGetParent(pMarker->m_pRwObject));
+      RwFrameUpdateObjects(
+          static_cast<RwFrame *>(rwObjectGetParent(pMarker->m_pRwObject)));
       pMarker->m_bIsActive = true;
     }
   }
@@ -1765,7 +1765,7 @@ RpClump *C3dMarkers::LoadMarker(const char *name) {
   CStreaming::RequestModel(index, STRFLAG_DONTDELETE);
   CStreaming::LoadAllRequestedModels(false);
 
-  pAtomic = (RpAtomic *)pModelInfo->CreateInstance();
+  pAtomic = reinterpret_cast<RpAtomic *>(pModelInfo->CreateInstance());
   pModelInfo->AddRef();
 
   pClump = RpClumpCreate();
@@ -1894,7 +1894,8 @@ C3dMarker *C3dMarkers::PlaceMarker(u_native nIdentifier, uint16 nType,
   pMarker->m_fCameraRange = fCamRange;
   if (pMarker->m_nIdentifier == nIdentifier && pMarker->m_nType == nType) {
     if (nType == MARKER3D_ARROW || nType == MARKER3D_CONE) {
-      float radius = ((RpAtomic *)pMarker->m_pRwObject)->boundingSphere.radius;
+      float radius = reinterpret_cast<RpAtomic *>(pMarker->m_pRwObject)
+                         ->boundingSphere.radius;
 
       if (pMarker->m_lastPosition.MagnitudeSqr() < 0.0001f ||
           CTimer::GetTimeInMilliseconds() - pMarker->m_OnScreenTestTime >=
@@ -2122,11 +2123,10 @@ void CCheckpoint::Render() {
     if (m_nType == CHECKPOINT_ENDTUBE) {
       RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                        RwTextureGetRaster(gpFinishFlagTex));
-      RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                       (void *)rwTEXTUREADDRESSWRAP);
+      RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSWRAP);
 
       RwV3d ScreenCoors;
       float ScaleX, ScaleY;
@@ -2141,9 +2141,9 @@ void CCheckpoint::Render() {
       }
 
       RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-      RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
     } else {
       bRenderArrow = true;
     }
@@ -2356,7 +2356,7 @@ void CCheckpoints::Render() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATECULLMODE, (void *)rwCULLMODECULLBACK);
+  RwRenderStateSetValue(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
 }
 
 // Android returns NULL from inside the last search; the original has its
@@ -2667,21 +2667,21 @@ void CMirrors::RenderMirrorBuffer() {
 
   DefinedState();
 
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pBuffer);
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDZERO);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDZERO);
 
   if (MirrorFlags & MIRROR_FLAGS_SCREENS_1 || bFudgeNow) {
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, TRUE);
 
     Int32 NumScreens = 2;
     CScreenDefinition *pScreenDefs = Screens8Track;
@@ -2777,10 +2777,10 @@ void CMirrors::RenderMirrorBuffer() {
 
   if ((TheCamera.GetPosition() - CVector(216.0f, -42.0f, 1003.0f)).Magnitude() <
       50.0f) {
-    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDZERO);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+    RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDZERO);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
 
     // the mirror's quad in the world, written out like the screens'
     RwIm3DVertexSetPos(&TempVertexBuffer.m_3d[0], 216.0f, -45.0f, 1000.0f);
@@ -2813,13 +2813,13 @@ void CMirrors::RenderMirrorBuffer() {
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
 }
 
 // the screens' camera: a 32-second cycle by the second, with three shots (some

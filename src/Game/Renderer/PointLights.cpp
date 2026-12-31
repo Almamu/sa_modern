@@ -15,6 +15,7 @@
 #include "clouds.h"
 #include "weather.h"
 
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/lights.h"
 
 CRegisteredPointLight CPointLights::aLights[NUM_POINTLIGHTS];
@@ -273,12 +274,12 @@ void CPointLights::RenderFogEffect() {
   if (CCutsceneMgr::IsCutsceneRunning())
     return;
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                    RwTextureGetRaster(gpCloudTex[0]));
 

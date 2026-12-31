@@ -26,6 +26,7 @@
 #include "../Vehicles/handlingMgr.h"
 
 #include "../Control/replay.h"
+#include "../RwStuff/RenderState.h"
 
 // Android's (fluff.cpp:21), the original's at 8d5890 with these bytes; nothing
 // on PC reads it
@@ -149,9 +150,9 @@ void CPlaneTrail::Render(float WeatherAlpha) {
     }
 
     if (PointsOnLine > 1) {
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
       RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
 
       if (RwIm3DTransform(TempVertexBuffer.m_3d, PointsOnLine, nullptr,

@@ -34,6 +34,7 @@
 #include "../Control/trafficlights.h"
 #include "../Core/Renderer.h"
 #include "../FrontEnd/Frontend.h"
+#include "../RwStuff/RenderState.h"
 #include "../skeleton/skeleton.h"
 
 // what the lights' fast and slow blinks count in place of frames (#4956): 40 ms
@@ -334,11 +335,11 @@ void CCoronas::Render() {
   HalfScreenWidth = ScreenWidth / 2;
   HalfScreenHeight = ScreenHeight / 2;
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
   bCurrentZTest = true;
 
   for (Index = 0; Index < MAX_NUM_CORONAS; Index++) {
@@ -347,11 +348,11 @@ void CCoronas::Render() {
       CVector coronaCoords;
       if (aCoronas[Index].pEntityAttachedTo) {
         if (aCoronas[Index].pEntityAttachedTo->GetIsTypeVehicle() &&
-            ((CVehicle *)aCoronas[Index].pEntityAttachedTo)->GetVehicleType() ==
+            AsVehicle(aCoronas[Index].pEntityAttachedTo)->GetVehicleType() ==
                 VEHICLE_TYPE_BIKE) {
-          coronaCoords =
-              ((CBike *)aCoronas[Index].pEntityAttachedTo)->m_LeanMatrix *
-              aCoronas[Index].Coordinates;
+          coronaCoords = AsBike(AsVehicle(aCoronas[Index].pEntityAttachedTo))
+                             ->m_LeanMatrix *
+                         aCoronas[Index].Coordinates;
         } else {
           coronaCoords = aCoronas[Index].pEntityAttachedTo->GetMatrix() *
                          aCoronas[Index].Coordinates;
@@ -392,13 +393,13 @@ void CCoronas::Render() {
             switch (aCoronas[Index].LOSCheck) {
             case LOSCHECK_OFF:
               if (!bCurrentZTest) {
-                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+                RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
                 bCurrentZTest = true;
               }
               break;
             case LOSCHECK_ON:
               if (bCurrentZTest) {
-                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+                RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
                 bCurrentZTest = false;
               }
               break;
@@ -418,7 +419,7 @@ void CCoronas::Render() {
               // sight (its fade is all that hides it), so such a corona shows
               // over the geometry close to it. PC turns it on for every one
               if (!bPS2Visuals)
-                RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+                RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
               RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                                RwTextureGetRaster(aCoronas[Index].pTex));
 
@@ -482,7 +483,7 @@ void CCoronas::Render() {
                 break;
               }
 
-              RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+              RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
               // A fix of PC's own frame-rate dependence (#4956, the wiki's
               // Fixes page). PC multiplies a lens flare's brightness (the
               // sun's, the headlights') by a new random 0.7-1.0 every frame
@@ -549,7 +550,7 @@ void CCoronas::Render() {
                 pFlareDef++;
               }
 
-              RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+              RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 
               if (aCoronas[Index].FlareType == FLARETYPE_HEADLIGHTS &&
                   CWeather::HeadLightsSpectrum != 0.0f &&
@@ -630,12 +631,12 @@ void CCoronas::RenderReflections() {
 
   CSprite::InitSpriteBuffer();
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                    RwTextureGetRaster(gpCoronaTexture[CORONATYPE_REFLECTION]));
 
@@ -733,11 +734,11 @@ void CCoronas::RenderReflections() {
 
   CSprite::FlushSpriteBuffer();
 
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
 }
 
 float FadeVectorLocation(CVector Location, float Range) {
@@ -924,13 +925,13 @@ void CCoronas::RenderSunReflection() {
         TempBufferVerticesStored += 2;
       }
 
-      RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-      RwRenderStateSet(rwRENDERSTATEFOGTYPE, (void *)rwFOGTYPELINEAR);
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDONE);
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDONE);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
       RwRenderStateSet(
           rwRENDERSTATETEXTURERASTER,
           RwTextureGetRaster(gpCoronaTexture[CORONATYPE_HEADLIGHTLINE]));
@@ -943,12 +944,12 @@ void CCoronas::RenderSunReflection() {
         RwIm3DEnd();
       }
 
-      RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-      RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-      RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-      RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+      RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+      RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+      RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
 
       TempBufferIndicesStored = 0;
       TempBufferVerticesStored = 0;
@@ -1168,8 +1169,7 @@ void CEntity::ProcessLightsForEntity() {
 
   if (!GetIsTypeVehicle() && m_pMat && m_pMat->GetUp().z < 0.96f)
     return;
-  if (GetIsTypeVehicle() &&
-      ((CVehicle *)this)->m_nPhysicalFlags.bRenderScorched)
+  if (GetIsTypeVehicle() && AsVehicle(this)->m_nPhysicalFlags.bRenderScorched)
     return;
 
   CBaseModelInfo *pBaseModel;
@@ -1287,7 +1287,7 @@ void CEntity::ProcessLightsForEntity() {
           break;
         case FL_RED_LIGHTS_FOR_BRIDGE:
           if (GetIsTypeObject()) {
-            CObject *pObj = (CObject *)this;
+            CObject *pObj = AsObject(this);
             if (pObj->m_nObjectFlags.bTrainNearby) {
               if ((CTimer::GetTimeInMilliseconds() >> 10) & 1) {
                 ApplyOnVersion = true;

@@ -10,6 +10,7 @@
 #include "../Core/World.h"
 #include "../Maths/Maths.h"
 #include "../Maths/matrix.h"
+#include "../RwStuff/RenderState.h"
 #include "../Vehicles/WaterLevel.h"
 #include "Sprite.h"
 #include "clouds.h"
@@ -502,12 +503,11 @@ void CBirds::Render() {
   }
 
   if (TempBufferIndicesStored) {
-    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS,
-                     (void *)rwTEXTUREADDRESSCLAMP);
-    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+    RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+    RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
+    RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+    RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
     RwRaster *pRaster = RwTextureGetRaster(gpCloudTex[1]);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, pRaster);
 

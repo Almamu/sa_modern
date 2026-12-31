@@ -450,8 +450,8 @@ inline C2dEffect *RpGeometryGet2dEffect(RpGeometry *pGeom, uint32 index) {
   // CBaseModelInfo::Get2dEffect calls this only with a geometry: with none, its
   // callers' index stays under m_num2dEffects, so the store's effects are read
   // NOLINTBEGIN(clang-analyzer-core.NullDereference)
-  C2dEffect *pEffects =
-      (C2dEffect *)(*RWPLUGINOFFSET(uint8 *, pGeom, g2dEffectPluginOffset) + 4);
+  C2dEffect *pEffects = reinterpret_cast<C2dEffect *>(
+      *RWPLUGINOFFSET(uint8 *, pGeom, g2dEffectPluginOffset) + 4);
   // NOLINTEND(clang-analyzer-core.NullDereference)
   return &pEffects[index];
 }
