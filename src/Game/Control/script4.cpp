@@ -1735,7 +1735,10 @@ Int8 CRunningScript::ProcessCommands900To999(Int32 CurrCommand) {
       pVehicle = pPed->m_pMyVehicle;
     else
       pVehicle = nullptr;
-    ScriptParams[0] = pVehicle ? CPools::GetVehiclePool().GetIndex(pVehicle) : -1;
+    // A char on foot has no car: PC took the index of a null pointer and read
+    // its flags byte far outside the pool; -1 is the scripts' handle of none.
+    ScriptParams[0] =
+        pVehicle ? CPools::GetVehiclePool().GetIndex(pVehicle) : -1;
     StoreParameters(1);
     return 0;
   case COMMAND_DISPLAY_ONSCREEN_TIMER_WITH_STRING: {
