@@ -209,78 +209,18 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 #define STREAMING_GIVEN_UP 0xff       // real name unknown
 uint8 CStreaming::ms_anLoadFailures[NUM_RESOURCE_IDS_ALL];
 
-// #6065: the ids past PC's numbering (Streaming.h). Each kind's PC id range
-// (its base and count), then where its slots past PC's count go: none for the
-// models (past the stock ranges they're at their own ids) and the kinds that
-// keep PC's counts
-const CStreaming::ResourceRange
-    CStreaming::ms_aResourceRanges[RESOURCE_TYPE_NONE] = {
-        {0, RESOURCE_ID_TXD, -1, 0}, // RESOURCE_TYPE_MODEL
-        {RESOURCE_ID_TXD, RESOURCE_ID_COL - RESOURCE_ID_TXD,
-         RESOURCE_ID_EXTRA_TXD, RESOURCE_TXD_SLOTS},
-        {RESOURCE_ID_COL, RESOURCE_ID_IPL - RESOURCE_ID_COL,
-         RESOURCE_ID_EXTRA_COL, RESOURCE_COL_SLOTS},
-        {RESOURCE_ID_IPL, RESOURCE_ID_DAT - RESOURCE_ID_IPL,
-         RESOURCE_ID_EXTRA_IPL, RESOURCE_IPL_SLOTS},
-        {RESOURCE_ID_DAT, RESOURCE_ID_IFP - RESOURCE_ID_DAT, -1, 0},
-        {RESOURCE_ID_IFP, RESOURCE_ID_RRR - RESOURCE_ID_IFP,
-         RESOURCE_ID_EXTRA_IFP, RESOURCE_IFP_SLOTS},
-        {RESOURCE_ID_RRR, RESOURCE_ID_SCM - RESOURCE_ID_RRR, -1, 0},
-        {RESOURCE_ID_SCM, RESOURCE_ID_LISTS - RESOURCE_ID_SCM, -1, 0},
-        {RESOURCE_ID_LISTS, NUM_RESOURCE_IDS - RESOURCE_ID_LISTS, -1, 0},
-};
-
+// #6065: the ids past PC's numbering (Streaming.h)
 static_assert(RESOURCE_ID_EXTRA == NUM_MODEL_INFOS,
               "the models past the stock ranges end where the other kinds' "
               "extra ranges start");
-static_assert(RESOURCE_TXD_SLOTS == TXDSTORE_SIZE &&
-                  RESOURCE_COL_SLOTS == NUM_COL_SLOTS &&
-                  RESOURCE_IPL_SLOTS == MAX_IPLDEFS &&
-                  RESOURCE_IFP_SLOTS == NUM_ANIM_BLOCKS,
-              "each kind's id range is its store's size");
-
-int32 CStreaming::GetResourceId(int32 type, int32 slot) {
-  if (type < 0 || type >= RESOURCE_TYPE_NONE || slot < 0)
-    return -1;
-  const ResourceRange &range = ms_aResourceRanges[type];
-  if (type == RESOURCE_TYPE_MODEL)
-    return IsModelResource(slot) ? slot : -1;
-  if (slot < range.count)
-    return range.base + slot;
-  if (slot < range.slots)
-    return range.extraBase + slot - range.count;
-  return -1;
-}
-
-int32 CStreaming::GetOtherResourceType(int32 index) {
-  if (index < 0 || index >= NUM_RESOURCE_IDS_ALL)
-    return RESOURCE_TYPE_NONE;
-  if (index < NUM_RESOURCE_IDS) {
-    for (int32 type = RESOURCE_TYPE_LIST; type > RESOURCE_TYPE_MODEL; type--)
-      if (index >= ms_aResourceRanges[type].base)
-        return type;
-    return RESOURCE_TYPE_MODEL;
-  }
-  if (index < RESOURCE_ID_EXTRA)
-    return RESOURCE_TYPE_MODEL;
-  for (int32 type = RESOURCE_TYPE_LIST; type > RESOURCE_TYPE_MODEL; type--) {
-    const ResourceRange &range = ms_aResourceRanges[type];
-    if (range.extraBase >= 0 && index >= range.extraBase)
-      return type;
-  }
-  return RESOURCE_TYPE_NONE;
-}
-
-int32 CStreaming::GetResourceSlot(int32 index) {
-  int32 type = GetResourceType(index);
-  if (type == RESOURCE_TYPE_NONE)
-    return -1;
-  if (type == RESOURCE_TYPE_MODEL)
-    return index;
-  const ResourceRange &range = ms_aResourceRanges[type];
-  return index < NUM_RESOURCE_IDS ? index - range.base
-                                  : index - range.extraBase + range.count;
-}
+static_assert(RESOURCE_TXD_SLOTS == TXDSTORE_SIZE,
+              "the texture dictionaries' id range is their store's size");
+static_assert(RESOURCE_COL_SLOTS == NUM_COL_SLOTS,
+              "the collision files' id range is their store's size");
+static_assert(RESOURCE_IPL_SLOTS == MAX_IPLDEFS,
+              "the IPLs' id range is their store's size");
+static_assert(RESOURCE_IFP_SLOTS == NUM_ANIM_BLOCKS,
+              "the animation files' id range is their store's size");
 
 std::unordered_map<int32, CStreaming::ExtraName> CStreaming::ms_extraNames;
 std::unordered_map<uint32, int32> CStreaming::ms_extraIds;
@@ -1291,7 +1231,7 @@ bool CStreaming::HasVehicleUpgradeLoaded(int32 modelId) {
 // arm's IsFlagSet/AddToList also takes Android's pHasLoaded. pHasLoaded at the
 // RequestModel and GetCdSize() sites still spills it to a stack slot
 bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
-  CBaseModelInfo *pModelInfo;
+  CBaseModelInfo *pModelInfo = nullptr;
   CStreamingInfo *pHasLoaded = &ms_aInfoForModel[index];
   RwMemory memInfo;
   int32 size;
@@ -1304,7 +1244,11 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
   RwStream *pStream = _rwStreamInitialize(
       &gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
 
-  if (IsModelResource(index)) {
+  const bool bModel = IsModelResource(index);
+  if (bModel) {
+    // a model's id is below NUM_MODEL_INFOS (IsModelResource); the analyzer
+    // doesn't carry bModel's test this far
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     pModelInfo = CModelInfo::GetModelInfo(index);
     int32 animBlockIndex = pModelInfo->GetAnimFileIndex();
 
@@ -1439,7 +1383,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
 
   RwStreamClose(pStream, &memInfo);
 
-  if (IsModelResource(index)) {
+  if (bModel) {
     if (pModelInfo->GetModelType() != MI_TYPE_VEHICLE &&
         pModelInfo->GetModelType() != MI_TYPE_PED) {
       CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
@@ -1489,7 +1433,11 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
   RwStream *pStream = _rwStreamInitialize(
       &gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
 
-  if (IsModelResource(index)) {
+  const bool bModel = IsModelResource(index);
+  if (bModel) {
+    // a model's id is below NUM_MODEL_INFOS (IsModelResource); the analyzer
+    // doesn't carry bModel's test this far
+    // NOLINTNEXTLINE(clang-analyzer-security.ArrayBound)
     pModelInfo = CModelInfo::GetModelInfo(index);
     CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary());
     rt = CFileLoader::FinishLoadClumpFile(pStream, index);

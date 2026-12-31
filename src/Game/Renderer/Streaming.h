@@ -358,16 +358,107 @@ public:
   static void SetLoadVehiclesInLoadScene(bool bLoad);
   static void LoadInitialWeapons();
   // #6065: a kind's slot as its id, -1 past the kind's store (eResourceType;
-  // a model's id is its own); an id's kind, and its slot in its kind
-  static int32 GetResourceId(int32 type, int32 slot);
-  static int32 GetResourceType(int32 index) {
-    if (index >= 0 && index < RESOURCE_ID_TXD)
-      return RESOURCE_TYPE_MODEL;
-    return GetOtherResourceType(index);
+  // a model's id is its own); an id's kind, and its slot in its kind. Written
+  // out with the constants, so a range test on an id bounds its slot
+  static int32 GetResourceId(int32 type, int32 slot) {
+    if (slot < 0)
+      return -1;
+    switch (type) {
+    case RESOURCE_TYPE_MODEL:
+      return GetResourceType(slot) == RESOURCE_TYPE_MODEL ? slot : -1;
+    case RESOURCE_TYPE_TXD:
+      return ExtraResourceId(slot, RESOURCE_ID_TXD, RESOURCE_ID_COL,
+                             RESOURCE_ID_EXTRA_TXD, RESOURCE_TXD_SLOTS);
+    case RESOURCE_TYPE_COL:
+      return ExtraResourceId(slot, RESOURCE_ID_COL, RESOURCE_ID_IPL,
+                             RESOURCE_ID_EXTRA_COL, RESOURCE_COL_SLOTS);
+    case RESOURCE_TYPE_IPL:
+      return ExtraResourceId(slot, RESOURCE_ID_IPL, RESOURCE_ID_DAT,
+                             RESOURCE_ID_EXTRA_IPL, RESOURCE_IPL_SLOTS);
+    case RESOURCE_TYPE_DAT:
+      return slot < RESOURCE_ID_IFP - RESOURCE_ID_DAT ? RESOURCE_ID_DAT + slot
+                                                      : -1;
+    case RESOURCE_TYPE_IFP:
+      return ExtraResourceId(slot, RESOURCE_ID_IFP, RESOURCE_ID_RRR,
+                             RESOURCE_ID_EXTRA_IFP, RESOURCE_IFP_SLOTS);
+    case RESOURCE_TYPE_RRR:
+      return slot < RESOURCE_ID_SCM - RESOURCE_ID_RRR ? RESOURCE_ID_RRR + slot
+                                                      : -1;
+    case RESOURCE_TYPE_SCM:
+      return slot < RESOURCE_ID_LISTS - RESOURCE_ID_SCM ? RESOURCE_ID_SCM + slot
+                                                        : -1;
+    default:
+      return -1;
+    }
   }
-  static int32 GetResourceSlot(int32 index);
+  static int32 GetResourceType(int32 index) {
+    if (index < 0)
+      return RESOURCE_TYPE_NONE;
+    if (index < RESOURCE_ID_TXD)
+      return RESOURCE_TYPE_MODEL;
+    if (index < RESOURCE_ID_COL)
+      return RESOURCE_TYPE_TXD;
+    if (index < RESOURCE_ID_IPL)
+      return RESOURCE_TYPE_COL;
+    if (index < RESOURCE_ID_DAT)
+      return RESOURCE_TYPE_IPL;
+    if (index < RESOURCE_ID_IFP)
+      return RESOURCE_TYPE_DAT;
+    if (index < RESOURCE_ID_RRR)
+      return RESOURCE_TYPE_IFP;
+    if (index < RESOURCE_ID_SCM)
+      return RESOURCE_TYPE_RRR;
+    if (index < RESOURCE_ID_LISTS)
+      return RESOURCE_TYPE_SCM;
+    if (index < NUM_RESOURCE_IDS)
+      return RESOURCE_TYPE_LIST;
+    if (index < RESOURCE_ID_EXTRA)
+      return RESOURCE_TYPE_MODEL;
+    if (index < RESOURCE_ID_EXTRA_COL)
+      return RESOURCE_TYPE_TXD;
+    if (index < RESOURCE_ID_EXTRA_IPL)
+      return RESOURCE_TYPE_COL;
+    if (index < RESOURCE_ID_EXTRA_IFP)
+      return RESOURCE_TYPE_IPL;
+    if (index < NUM_RESOURCE_IDS_ALL)
+      return RESOURCE_TYPE_IFP;
+    return RESOURCE_TYPE_NONE;
+  }
+  static int32 GetResourceSlot(int32 index) {
+    switch (GetResourceType(index)) {
+    case RESOURCE_TYPE_MODEL:
+      return index;
+    case RESOURCE_TYPE_TXD:
+      return index < NUM_RESOURCE_IDS ? index - RESOURCE_ID_TXD
+                                      : index - RESOURCE_ID_EXTRA_TXD +
+                                            RESOURCE_ID_COL - RESOURCE_ID_TXD;
+    case RESOURCE_TYPE_COL:
+      return index < NUM_RESOURCE_IDS ? index - RESOURCE_ID_COL
+                                      : index - RESOURCE_ID_EXTRA_COL +
+                                            RESOURCE_ID_IPL - RESOURCE_ID_COL;
+    case RESOURCE_TYPE_IPL:
+      return index < NUM_RESOURCE_IDS ? index - RESOURCE_ID_IPL
+                                      : index - RESOURCE_ID_EXTRA_IPL +
+                                            RESOURCE_ID_DAT - RESOURCE_ID_IPL;
+    case RESOURCE_TYPE_DAT:
+      return index - RESOURCE_ID_DAT;
+    case RESOURCE_TYPE_IFP:
+      return index < NUM_RESOURCE_IDS ? index - RESOURCE_ID_IFP
+                                      : index - RESOURCE_ID_EXTRA_IFP +
+                                            RESOURCE_ID_RRR - RESOURCE_ID_IFP;
+    case RESOURCE_TYPE_RRR:
+      return index - RESOURCE_ID_RRR;
+    case RESOURCE_TYPE_SCM:
+      return index - RESOURCE_ID_SCM;
+    case RESOURCE_TYPE_LIST:
+      return index - RESOURCE_ID_LISTS;
+    default:
+      return -1;
+    }
+  }
   static bool IsModelResource(int32 index) {
-    return GetResourceType(index) == RESOURCE_TYPE_MODEL;
+    return (index >= 0 && index < RESOURCE_ID_TXD) ||
+           (index >= NUM_RESOURCE_IDS && index < RESOURCE_ID_EXTRA);
   }
   static bool IsTxdResource(int32 index) {
     return GetResourceType(index) == RESOURCE_TYPE_TXD;
@@ -636,13 +727,14 @@ private:
   static void ReadFailed(uint32 posn, uint32 size);
   // #4860: an entity whose escalator is running isn't let go
   static bool EntityOwnsActiveEscalator(CEntity *pEntity);
-  // #6065: each kind's PC ids (its base and count), and where its slots past
-  // PC's count go (their base, and the kind's slots in all; -1 and 0 for the
-  // models, whose ids are their own, and the kinds that keep PC's counts)
-  struct ResourceRange {
-    int32 base, count, extraBase, slots;
-  };
-  static const ResourceRange ms_aResourceRanges[RESOURCE_TYPE_NONE];
+  // #6065: GetResourceId's for a kind with slots past PC's count: PC's id
+  // range [base, end), its range past them from extraBase, slots in all
+  static int32 ExtraResourceId(int32 slot, int32 base, int32 end,
+                               int32 extraBase, int32 slots) {
+    if (slot < end - base)
+      return base + slot;
+    return slot < slots ? extraBase + slot - (end - base) : -1;
+  }
   // the names of the ids past PC's, both ways (NoteExtraResourceName), the
   // way back by the name's key (CKeyGen::GetUppercaseKey)
   struct ExtraName {
@@ -650,8 +742,6 @@ private:
   };
   static std::unordered_map<int32, ExtraName> ms_extraNames;
   static std::unordered_map<uint32, int32> ms_extraIds;
-  // GetResourceType's kinds but the models below RESOURCE_ID_TXD
-  static int32 GetOtherResourceType(int32 index);
   // #5708: the loaded list kept in the order the models were used
   static void MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
                                       CStreamingInfo *pStart);
