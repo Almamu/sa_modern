@@ -1,6 +1,7 @@
 #include "handlingMgr.h"
 // for MIN_HORIZONTAL_ACCEL: the original's file works it out at startup after
 // handlingMgr.h's constants (8543b0)
+#include "../../../port/linux/platform/portlog.h" // PortLog: the ports' log (#5733)
 #include "../Core/Camera.h"
 #include "../Maths/Maths.h"
 
@@ -99,15 +100,78 @@ cHandlingDataMgr::cHandlingDataMgr() {
   memset(this, 0, sizeof(cHandlingDataMgr));
 }
 
+cHandlingDataMgr::ExtraHandling
+    cHandlingDataMgr::ms_aExtraHandling[NUM_EXTRA_HANDLING_DATA];
+int32 cHandlingDataMgr::ms_nNumExtraHandling;
+tBikeHandlingData
+    cHandlingDataMgr::ms_aExtraBikeHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+tFlyingHandlingData
+    cHandlingDataMgr::ms_aExtraFlyingHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+tBoatHandlingData
+    cHandlingDataMgr::ms_aExtraBoatHandling[NUM_EXTRA_SUB_HANDLING_DATA];
+int32 cHandlingDataMgr::ms_nNumExtraBike;
+int32 cHandlingDataMgr::ms_nNumExtraFlying;
+int32 cHandlingDataMgr::ms_nNumExtraBoat;
+
+// #6065: an .ide line's handling name as its id: PC's names, then the ones
+// handling.cfg added past them. PC gave an unknown name VT_MAX, and GetPointer
+// read the bikes' data past the table as its handling; it's PC's first now,
+// said in the log
 int32 cHandlingDataMgr::GetHandlingId(const char *pName) {
   int32 i;
 
   for (i = 0; i < VT_MAX; i++) {
     if (!strncmp(pName, VehicleNames[i], MAX_KEYWORD_LENGTH))
-      break;
+      return i;
+  }
+  for (i = 0; i < ms_nNumExtraHandling; i++) {
+    if (!strncmp(pName, ms_aExtraHandling[i].name, MAX_KEYWORD_LENGTH))
+      return VT_MAX + i;
   }
 
-  return i;
+  PortLogWarn("handling.cfg has no %s; the vehicle takes %s's handling\n",
+              pName, VehicleNames[0]);
+  return 0;
+}
+
+// #6065: the whole name, where PC's FindExactWord took the first of its names
+// that starts the line's (so a pack's INFERNUS2 was PC's INFERNUS, its line
+// over PC's); PC's own lines name PC's names exactly, so they find the same
+int32 cHandlingDataMgr::FindHandling(const char *pName, bool bAdd) {
+  int32 i;
+  for (i = 0; i < VT_MAX; i++) {
+    if (!strncmp(pName, VehicleNames[i], MAX_KEYWORD_LENGTH))
+      return i;
+  }
+  for (i = 0; i < ms_nNumExtraHandling; i++) {
+    if (!strncmp(pName, ms_aExtraHandling[i].name, MAX_KEYWORD_LENGTH))
+      return VT_MAX + i;
+  }
+  if (!bAdd)
+    return -1;
+  if (ms_nNumExtraHandling >= NUM_EXTRA_HANDLING_DATA) {
+    PortLogWarn("handling.cfg: no room for %s past %d entries; its line is "
+                "left out\n",
+                pName, VT_MAX + NUM_EXTRA_HANDLING_DATA);
+    return -1;
+  }
+  ExtraHandling &extra = ms_aExtraHandling[ms_nNumExtraHandling];
+  memset(&extra, 0, sizeof(extra));
+  strncpy(extra.name, pName, MAX_KEYWORD_LENGTH - 1);
+  extra.bike = extra.flying = extra.boat = -1;
+  return VT_MAX + ms_nNumExtraHandling++;
+}
+
+tBikeHandlingData *cHandlingDataMgr::GetBikePointer(int32 bike) {
+  if (bike >= FIRST_BIKE_HANDLING &&
+      bike < FIRST_BIKE_HANDLING + NUM_BIKE_HANDLING_DATA)
+    return &m_aBikeHandlingData[bike - FIRST_BIKE_HANDLING];
+  // #6065: a bike line of a name past PC's; another one's is PC's first, where
+  // PC read past the table
+  ExtraHandling *pExtra = GetExtra(bike);
+  if (pExtra && pExtra->bike >= 0)
+    return &ms_aExtraBikeHandling[pExtra->bike];
+  return &m_aBikeHandlingData[0];
 }
 
 void cHandlingDataMgr::ConvertDataToWorldUnits(tHandlingData *pHand) {
@@ -219,16 +283,24 @@ void cHandlingDataMgr::ConvertBikeDataToGameUnits(
 // 7b24h], as GetBoatPointer has in the original (1 byte). Indexing, pointer
 // arithmetic in either order, casts, a local index, a ternary and 1 to 7 dead
 // locals all give the same lea
-tFlyingHandlingData *cHandlingDataMgr::GetFlyingPointer(uint8 plane) {
+tFlyingHandlingData *cHandlingDataMgr::GetFlyingPointer(int32 plane) {
   if (plane >= VT_SEAPLANE && plane <= VT_RCRAIDER)
     return &m_aFlyingHandlingData[plane - VT_SEAPLANE];
+  // #6065: a flying line of a name past PC's
+  ExtraHandling *pExtra = GetExtra(plane);
+  if (pExtra && pExtra->flying >= 0)
+    return &ms_aExtraFlyingHandling[pExtra->flying];
 
   return &m_aFlyingHandlingData[0];
 }
 
-tBoatHandlingData *cHandlingDataMgr::GetBoatPointer(uint8 boat) {
+tBoatHandlingData *cHandlingDataMgr::GetBoatPointer(int32 boat) {
   if (boat >= VT_PREDATOR && boat <= VT_SEAPLANE)
     return &m_aBoatHandlingData[boat - VT_PREDATOR];
+  // #6065: a boat line of a name past PC's
+  ExtraHandling *pExtra = GetExtra(boat);
+  if (pExtra && pExtra->boat >= 0)
+    return &ms_aExtraBoatHandling[pExtra->boat];
 
   return &m_aBoatHandlingData[0];
 }
