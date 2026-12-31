@@ -41,6 +41,7 @@
 #include "../Renderer/color.h"
 #include "../Renderer/font.h"
 #include "../Renderer/sprite2d.h"
+#include "../RwStuff/RenderState.h"
 #include "../RwStuff/TxdStore.h"
 #include "../RwStuff/handy.h"
 #include "../Text/text.h"
@@ -181,21 +182,22 @@ void CRadar::DrawRadarMask() {
   int32 i, j;
 
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONALWAYS);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONALWAYS);
 
   for (i = 0; i < 4; i++)
     TransformRadarPointToScreenSpace(screenPt[i], radarCorners[i]);
 
-  CSprite2d::SetMaskVertices(4, (float *)screenPt, RwIm2DGetFarScreenZ());
+  CSprite2d::SetMaskVertices(4, reinterpret_cast<float *>(screenPt),
+                             RwIm2DGetFarScreenZ());
   RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, 4);
 
   for (i = 0; i < 4; i++) {
@@ -206,12 +208,13 @@ void CRadar::DrawRadarMask() {
       radarPt.y = CMaths::Sin(j * HALFPI / 6.0f) * radarCorners[i].y;
       TransformRadarPointToScreenSpace(screenPt[j + 1], radarPt);
     }
-    CSprite2d::SetMaskVertices(8, (float *)screenPt, CSprite2d::NearScreenZ);
+    CSprite2d::SetMaskVertices(8, reinterpret_cast<float *>(screenPt),
+                               CSprite2d::NearScreenZ);
     RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, 8);
   }
 
-  RwRenderStateSet(rwRENDERSTATEALPHATESTFUNCTION,
-                   (void *)rwALPHATESTFUNCTIONGREATER);
+  RwRenderStateSetValue(rwRENDERSTATEALPHATESTFUNCTION,
+                        rwALPHATESTFUNCTIONGREATER);
 }
 
 void CRadar::StreamRadarSections(const CVector &posn) {
@@ -1531,9 +1534,10 @@ void CRadar::DrawAreaOnRadar(const CRect &rect, const CRGBA &rgba,
     }
   }
 
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-  CSprite2d::SetVertices(num, (float *)sc, (float *)tc, rgba);
+  CSprite2d::SetVertices(num, reinterpret_cast<float *>(sc),
+                         reinterpret_cast<float *>(tc), rgba);
   if (num > 2)
     RwIm2DRenderPrimitive_BUGFIX(rwPRIMTYPETRIFAN, CSprite2d::maVertices, num);
 }
@@ -1779,17 +1783,20 @@ void CRadar::DrawRadarSection(int32 x, int32 y) {
 
   if (bOffMap) {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-    CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
+    CSprite2d::SetVertices(num, reinterpret_cast<float *>(sc),
+                           reinterpret_cast<float *>(tc),
                            CRGBA(111, 137, 170, 255));
   } else if (CTheScripts::bPlayerIsOffTheMap) {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, nullptr);
-    CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
+    CSprite2d::SetVertices(num, reinterpret_cast<float *>(sc),
+                           reinterpret_cast<float *>(tc),
                            CRGBA(204, 204, 204, 255));
   } else {
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER,
                      pVectorRaster ? pVectorRaster
                                    : RwTextureGetRaster(pTexture));
-    CSprite2d::SetVertices(num, (float *)sc, (float *)tc,
+    CSprite2d::SetVertices(num, reinterpret_cast<float *>(sc),
+                           reinterpret_cast<float *>(tc),
                            CRGBA(255, 255, 255, 255));
   }
 
@@ -1914,16 +1921,16 @@ void CRadar::DrawRadarMap() {
   SetupRadarRect(tileX, tileY);
   StreamRadarSections(tileX, tileY);
 
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void *)rwFILTERLINEAR);
-  RwRenderStateSet(rwRENDERSTATESHADEMODE, (void *)rwSHADEMODEFLAT);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, (void *)rwTEXTUREADDRESSCLAMP);
-  RwRenderStateSet(rwRENDERSTATETEXTUREPERSPECTIVE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+  RwRenderStateSetValue(rwRENDERSTATESHADEMODE, rwSHADEMODEFLAT);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
+  RwRenderStateSetValue(rwRENDERSTATETEXTUREPERSPECTIVE, FALSE);
 
   DrawRadarSection(tileX - 1, tileY - 1);
   DrawRadarSection(tileX, tileY - 1);
@@ -1961,7 +1968,7 @@ void CRadar::DrawRadarMap() {
     gTransformCos = tempCos;
   }
 
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
 }
 
 void CRadar::DrawMap() {
@@ -2191,7 +2198,7 @@ void CRadar::DrawEntityBlip(int32 BlipIndex, bool8 bDrawSpriteBlip) {
     if (pEntity) {
       WorldPosition = pEntity->GetPosition();
       if (pEntity->GetIsTypePed()) {
-        CEntryExit *pEE = ((CPed *)pEntity)->m_pLastEntryExit;
+        CEntryExit *pEE = AsPed(pEntity)->m_pLastEntryExit;
         if (pEE)
           pEE->GetPositionRelativeToOutsideWorld(WorldPosition);
       }
@@ -2554,12 +2561,12 @@ void CRadar::DrawBlips() {
 
   SetupAirstripBlips();
 
-  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void *)FALSE);
-  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void *)TRUE);
-  RwRenderStateSet(rwRENDERSTATESRCBLEND, (void *)rwBLENDSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void *)rwBLENDINVSRCALPHA);
-  RwRenderStateSet(rwRENDERSTATEFOGENABLE, (void *)FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZWRITEENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEZTESTENABLE, FALSE);
+  RwRenderStateSetValue(rwRENDERSTATEVERTEXALPHAENABLE, TRUE);
+  RwRenderStateSetValue(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+  RwRenderStateSetValue(rwRENDERSTATEFOGENABLE, FALSE);
 
   TransformRadarPointToScreenSpace(screenPt, CVector2D(0.0f, 0.0f));
 
