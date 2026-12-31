@@ -884,7 +884,7 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, float CenterX,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -926,7 +926,7 @@ void CStreaming::ProcessEntitiesInSectorList(CPtrList &list, uint32 reqFlag) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() == CWorld::GetCurrentScanCode())
@@ -1015,7 +1015,7 @@ void CStreaming::InstanceLoadedModelsInSectorList(CPtrList &list) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->IsInCurrentArea() && !pEntity->GetRwObject())
@@ -1238,7 +1238,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
   bool rt;
 
   size = pHasLoaded->GetCdSize();
-  memInfo.start = (RwUInt8 *)pBuffer;
+  memInfo.start = reinterpret_cast<RwUInt8 *>(pBuffer);
   memInfo.length = size * CDSTREAM_SECTOR_SIZE;
 
   RwStream *pStream = _rwStreamInitialize(
@@ -1337,7 +1337,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       return false;
     }
   } else if (IsColResource(index)) {
-    if (!CColStore::LoadCol(GetResourceSlot(index), (uint8 *)pBuffer,
+    if (!CColStore::LoadCol(GetResourceSlot(index),
+                            reinterpret_cast<uint8 *>(pBuffer),
                             size * CDSTREAM_SECTOR_SIZE)) {
       RemoveModel(index);
       // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES
@@ -1348,7 +1349,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       return false;
     }
   } else if (IsIplResource(index)) {
-    if (!CIplStore::LoadIpl(GetResourceSlot(index), (uint8 *)pBuffer,
+    if (!CIplStore::LoadIpl(GetResourceSlot(index),
+                            reinterpret_cast<uint8 *>(pBuffer),
                             size * CDSTREAM_SECTOR_SIZE)) {
       RemoveModel(index);
       // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES
@@ -1424,7 +1426,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
     return false;
   }
 
-  memInfo.start = (RwUInt8 *)pBuffer;
+  memInfo.start = reinterpret_cast<RwUInt8 *>(pBuffer);
   memInfo.length = ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
 
   RwStream *pStream = _rwStreamInitialize(
@@ -1937,9 +1939,11 @@ uint32 CStreaming::LargestEntryInImage(const char *pImageName) {
     CDirectory::DirectoryInfo info;
 
     CFileMgr::Read(fid, tag, 4);
-    CFileMgr::Read(fid, (char *)&numEntries, sizeof(numEntries));
+    CFileMgr::Read(fid, reinterpret_cast<char *>(&numEntries),
+                   sizeof(numEntries));
     while (numEntries-- > 0 &&
-           CFileMgr::Read(fid, (char *)&info, sizeof(info)) == sizeof(info)) {
+           CFileMgr::Read(fid, reinterpret_cast<char *>(&info), sizeof(info)) ==
+               sizeof(info)) {
       uint32 size = info.realSize != 0 ? info.realSize : info.size;
       if (size > largest)
         largest = size;
@@ -1965,8 +1969,8 @@ void CStreaming::AllocateStreamingBuffer(int32 sectors) {
   if (sectors & 1)
     sectors++;
 
-  ms_pStreamingBuffer[0] = (char *)CMemoryMgr::MallocAlign(
-      sectors * CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE, 0);
+  ms_pStreamingBuffer[0] = static_cast<char *>(CMemoryMgr::MallocAlign(
+      sectors * CDSTREAM_SECTOR_SIZE, CDSTREAM_SECTOR_SIZE, 0));
   ms_streamingBufferSize = sectors / 2;
   ms_pStreamingBuffer[1] =
       ms_pStreamingBuffer[0] + ms_streamingBufferSize * CDSTREAM_SECTOR_SIZE;
@@ -2725,7 +2729,7 @@ void CStreaming::DeleteRwObjectsInSectorList(CPtrList &list, Int32 x, Int32 y) {
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (x < 0 || pEntity->LivesInThisNonOverlapSector(x, y)) {
@@ -3293,7 +3297,7 @@ bool CStreaming::DeleteRwObjectsBehindCameraInSectorList(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3322,7 +3326,7 @@ bool CStreaming::DeleteRwObjectsNotInFrustumInSectorList(CPtrList &list,
   CPtrNode *pNode = list.GetHeadPtr();
 
   while (pNode) {
-    CEntity *pEntity = (CEntity *)pNode->GetPtr();
+    CEntity *pEntity = pNode->GetEntity();
     pNode = pNode->GetNextPtr();
 
     if (pEntity->GetScanCode() != CWorld::GetCurrentScanCode()) {
@@ -3631,7 +3635,7 @@ void CStreaming::RequestSpecialModel(int32 index, const char *pName,
 void CStreaming::RequestPlayerSection(int32 index, const char *pName,
                                       int32 flags) {
   CClumpModelInfo *pModelInfo =
-      (CClumpModelInfo *)CModelInfo::GetModelInfo(index);
+      static_cast<CClumpModelInfo *>(CModelInfo::GetModelInfo(index));
   uint32 size, posn;
   bool rt;
 
@@ -4494,7 +4498,7 @@ void CStreaming::StreamVehiclesAndPeds() {
 
 void CStreaming::PossiblyStreamCarOutAfterCreation(Int32 MI) {
   CVehicleModelInfo *pModelInfo =
-      (CVehicleModelInfo *)CModelInfo::GetModelInfo(MI);
+      AsVehicleModelInfo(CModelInfo::GetModelInfo(MI));
 
   if (pModelInfo->GetFlag(VEHICLE_MODINFO_FLAGS_STREAM_OUT_QUICKLY)) {
     if (CGeneral::GetRandomNumber() & 1)
@@ -4597,7 +4601,8 @@ Int32 CStreaming::FindMIPedSlotForInterior(Int32 Slot) {
 }
 
 bool CStreaming::AddToLoadedVehiclesList(Int32 MI) {
-  ((CVehicleModelInfo *)CModelInfo::GetModelInfo(MI))->ResetNumTimesUsed();
+  static_cast<CVehicleModelInfo *>(CModelInfo::GetModelInfo(MI))
+      ->ResetNumTimesUsed();
 
   if (CPopulation::IsCarInCarGroup(POP_CAR_GROUP_BOATS, MI))
     CPopulation::m_LoadedBoats.AddMember(MI);
