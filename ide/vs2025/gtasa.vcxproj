@@ -348,6 +348,7 @@
     <ClCompile Include="..\..\src\Game\Core\PerfOverlay.cpp" />
     <ClCompile Include="..\..\src\Game\Core\UserSettings.cpp" />
     <ClCompile Include="..\..\src\Game\Core\PS2Assets.cpp" />
+    <ClCompile Include="..\..\src\Game\SaveLoad\SaveModContent.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\SaveTranslation.cpp" />
     <ClCompile Include="..\..\src\Game\SaveLoad\SaveTranslationCore.cpp" />
     <ClCompile Include="..\..\src\Game\Core\PS2Disc.cpp" />
@@ -804,6 +805,7 @@
     <ClInclude Include="..\..\src\Game\Core\UserSettings.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2Assets.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2DiscFiles.h" />
+    <ClInclude Include="..\..\src\Game\SaveLoad\SaveModContent.h" />
     <ClInclude Include="..\..\src\Game\SaveLoad\SaveTranslation.h" />
     <ClInclude Include="..\..\src\Game\SaveLoad\SaveTranslationCore.h" />
     <ClInclude Include="..\..\src\Game\Core\PS2Disc.h" />

@@ -316,7 +316,7 @@ enum {
   COLLTYPE4,
 };
 
-bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, uint8 level) {
+bool CFileLoader::LoadCollisionFile(uint8 *pBuffer, uint32 size, int32 level) {
   ColTag tag;
   CBaseModelInfo *pModel = nullptr;
   char colModelName[24];

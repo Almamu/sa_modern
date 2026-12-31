@@ -104,6 +104,7 @@ CEntity::CEntity() {
   m_pRwObject = nullptr;
   m_areaCode = 0;
   m_iplIndex = 0;
+  m_iplIndexHigh = 0;
   RandomSeed = CGeneral::GetRandomNumber();
   pReferences = nullptr;
   m_pLastRenderedLink = nullptr;

@@ -1,6 +1,7 @@
 #include "GenericGameStorage.h"
 // Camera.h (via Weapon.h) before handlingMgr.h (via Vehicle.h): the original
 // works out MIN_HORIZONTAL_ACCEL first (8506e0)
+#include "SaveModContent.h"
 #include "SaveStructures.h"
 
 #include "../Audio/AERadioTrackManager.h"
@@ -70,6 +71,8 @@
 #include "../Vehicles/train.h"
 #include "SaveTranslation.h"
 #include <string.h>
+#include <string>
+#include <vector>
 
 // The numbers left bare in this file (#4452) are Android's literals too, each
 // with a line where it's used: the dots that end a long mission name and where
@@ -888,6 +891,19 @@ bool CStreaming::Save() {
                             SaveExtension::STREAMING, i, &kept, sizeof(kept));
     }
   }
+  // #6065: what's past PC's ids by its name, with flags to keep
+  for (int32 i = NUM_RESOURCE_IDS; i < NUM_RESOURCE_IDS_ALL; i++) {
+    const char *pName = GetExtraResourceName(i);
+    if (ms_aInfoForModel[i].GetStatus() != STRINFO_LOADED ||
+        ms_aInfoForModel[i].GetFlags() == 0 || pName[0] == '\0')
+      continue;
+    std::vector<uint8> kept(1 + strlen(pName));
+    kept[0] = ms_aInfoForModel[i].GetFlags();
+    memcpy(&kept[1], pName, strlen(pName));
+    SaveTranslation::Keep(CGenericGameStorage::BLOCK_STREAMING,
+                          SaveExtension::STREAMING_NAMED, 0, kept.data(),
+                          kept.size(), SaveExtension::PRIORITY_MADE_AGAIN);
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(flags, 1);
@@ -914,6 +930,16 @@ bool CStreaming::Load() {
         entry.slot >= 0 && entry.slot < NUM_RESOURCE_IDS &&
         ms_aInfoForModel[entry.slot].GetStatus() == STRINFO_LOADED)
       ms_aInfoForModel[entry.slot].SetFlag(entry.data[0]);
+    // #6065: what's past PC's ids, by its name; a name this game hasn't is
+    // passed over
+    if (entry.block == CGenericGameStorage::BLOCK_STREAMING &&
+        entry.kind == SaveExtension::STREAMING_NAMED && entry.data.size() > 1) {
+      std::string name(entry.data.begin() + 1, entry.data.end());
+      int32 resource = FindExtraResource(name.c_str());
+      if (resource >= 0 &&
+          ms_aInfoForModel[resource].GetStatus() == STRINFO_LOADED)
+        ms_aInfoForModel[resource].SetFlag(entry.data[0]);
+    }
   }
 
   // the sizes PC's saves have (#5854)
@@ -1504,8 +1530,14 @@ bool CGarages::Save() {
 
   for (C = 0; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
     for (G = 0; G < NUM_SAFEHOUSES; G++) {
-      CGenericGameStorage::SaveDataToWorkBuffer(&aCarsInSafeHouse[G][C],
-                                                sizeof(CStoredCar));
+      // #6065: a mod's car as PC's look-alike, its name in the record
+      // (SaveModContent.h)
+      CStoredCar Stored = aCarsInSafeHouse[G][C];
+      if (Stored.ModelIndex != 0)
+        Stored.ModelIndex = (UInt16)CSaveModContent::SaveModel(
+            CGenericGameStorage::BLOCK_GARAGES,
+            GetStoredCarSlot(&aCarsInSafeHouse[G][C]), Stored.ModelIndex);
+      CGenericGameStorage::SaveDataToWorkBuffer(&Stored, sizeof(CStoredCar));
     }
   }
 
@@ -1574,6 +1606,13 @@ bool CGarages::Load() {
     for (G = 0; G < NUM_SAFEHOUSES; G++) {
       CGenericGameStorage::LoadDataFromWorkBuffer(&aCarsInSafeHouse[G][C],
                                                   sizeof(CStoredCar));
+      // #6065: the record's mod car in place of PC's look-alike, or the car
+      // hidden when it isn't loaded (SaveModContent.h)
+      if (aCarsInSafeHouse[G][C].ModelIndex != 0)
+        aCarsInSafeHouse[G][C].ModelIndex = (UInt16)CSaveModContent::LoadModel(
+            CGenericGameStorage::BLOCK_GARAGES,
+            GetStoredCarSlot(&aCarsInSafeHouse[G][C]),
+            aCarsInSafeHouse[G][C].ModelIndex);
     }
   }
 
@@ -2427,6 +2466,9 @@ bool CPickups::Save() {
     bool dropped = Serialized.Type == PICKUP_MONEY ||
                    Serialized.Type == PICKUP_ONCE_TIMEOUT ||
                    Serialized.Type == PICKUP_ONCE_TIMEOUT_SLOW;
+    // its model by name when it's a mod's (SaveModContent.h)
+    CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_PICKUPS, Pickup,
+                               Serialized.MI);
     SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
                           SaveExtension::PICKUP_EXTRA, Pickup, &Serialized,
                           sizeof(Serialized),
@@ -2445,6 +2487,22 @@ bool CPickups::Save() {
     memcpy(&Serialized.MonetaryValue, &aPickUps[Pickup].MonetaryValue,
            sizeof(CPickupSerialize) -
                offsetof(CPickupSerialize, MonetaryValue));
+    // #6065: a pickup of a mod's model (or one hidden: its model isn't
+    // loaded) is none in PC's form, and kept whole in the record with its
+    // model's name (SaveModContent.h)
+    if (Serialized.Type == PICKUP_NONE)
+      CSaveModContent::Reuse(CGenericGameStorage::BLOCK_PICKUPS, Pickup);
+    else if (CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_PICKUPS,
+                                       Pickup) ||
+             CSaveModContent::IsModModel(Serialized.MI)) {
+      CSaveModContent::SaveModel(CGenericGameStorage::BLOCK_PICKUPS, Pickup,
+                                 Serialized.MI);
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_PICKUPS,
+                            SaveExtension::PICKUP_MODEL, Pickup, &Serialized,
+                            sizeof(Serialized), SaveExtension::PRIORITY_NAMES);
+      memset(&Serialized, 0, sizeof(Serialized));
+      Serialized.Type = PICKUP_NONE;
+    }
     // #5949: with the PS2 asset set, the model as PC's; a pickup of a model
     // PC's map hasn't is none in PC's form and kept in the save's record
     if (SaveTranslation::Active() && Serialized.Type != PICKUP_NONE) {
@@ -2509,6 +2567,9 @@ bool CPickups::Load() {
                sizeof(CPickupSerialize) -
                    offsetof(CPickupSerialize, MonetaryValue));
         aPickUps[Pickup].bIsPickupNearby = false;
+        // its mod model by name (SaveModContent.h)
+        aPickUps[Pickup].MI = (UInt16)CSaveModContent::LoadModel(
+            CGenericGameStorage::BLOCK_PICKUPS, Pickup, aPickUps[Pickup].MI);
       }
       continue;
     }
@@ -2532,6 +2593,19 @@ bool CPickups::Load() {
           } else {
             Serialized.MI = (UInt16)model;
           }
+        }
+      }
+      // #6065: a pickup of a mod's model is none in PC's form, and whole in
+      // the record (PICKUP_MODEL), its model by name; hidden when that isn't
+      // loaded (SaveModContent.h)
+      if (Serialized.Type == PICKUP_NONE) {
+        const SaveExtensionEntry *pModKept =
+            SaveTranslation::Kept(CGenericGameStorage::BLOCK_PICKUPS,
+                                  SaveExtension::PICKUP_MODEL, Pickup);
+        if (pModKept && pModKept->data.size() == sizeof(Serialized)) {
+          memcpy(&Serialized, pModKept->data.data(), sizeof(Serialized));
+          Serialized.MI = (UInt16)CSaveModContent::LoadModel(
+              CGenericGameStorage::BLOCK_PICKUPS, Pickup, Serialized.MI);
         }
       }
       aPickUps[Pickup].CurrentValue = Serialized.CurrentValue;
@@ -2887,11 +2961,16 @@ bool CTheCarGenerators::Save() {
         CarGeneratorArray[loop].m_used) {
       if (loop < NUM_CAR_GENERATORS_SAVED)
         count++;
-      else
+      else {
+        // its model by name too when it's a mod's (SaveModContent.h)
+        CCarGenerator Kept = CarGeneratorArray[loop];
+        Kept.VisibleModel = (Int16)CSaveModContent::SaveModel(
+            CGenericGameStorage::BLOCK_CARGENERATORS, loop, Kept.VisibleModel);
         SaveTranslation::Keep(CGenericGameStorage::BLOCK_CARGENERATORS,
-                              SaveExtension::CARGEN_EXTRA, loop,
-                              &CarGeneratorArray[loop], sizeof(CCarGenerator),
+                              SaveExtension::CARGEN_EXTRA, loop, &Kept,
+                              sizeof(CCarGenerator),
                               SaveExtension::PRIORITY_HARD);
+      }
     }
   }
   CGenericGameStorage::SaveDataToWorkBuffer(&count, sizeof(count));
@@ -2912,6 +2991,10 @@ bool CTheCarGenerators::Save() {
       if (Saved.LatestCarID >= 0 && (Saved.LatestCarID >> POOL_INDEX_SHIFT) >=
                                         CPools::GetVehiclePool().GetSavedSize())
         Saved.LatestCarID = -1;
+      // #6065: a mod's car as PC's look-alike, its name in the record
+      // (SaveModContent.h)
+      Saved.VisibleModel = (Int16)CSaveModContent::SaveModel(
+          CGenericGameStorage::BLOCK_CARGENERATORS, loop, Saved.VisibleModel);
       CGenericGameStorage::SaveDataToWorkBuffer(&Saved, sizeof(CCarGenerator));
     }
   }
@@ -2967,6 +3050,12 @@ bool CTheCarGenerators::Load() {
           (CarGeneratorArray[slot_to_write_to].LatestCarID >>
            POOL_INDEX_SHIFT) >= CPools::GetVehiclePool().GetSize())
         CarGeneratorArray[slot_to_write_to].LatestCarID = -1;
+      // #6065: the record's mod car in place of PC's look-alike, or the
+      // generator hidden when it isn't loaded (SaveModContent.h)
+      CarGeneratorArray[slot_to_write_to].VisibleModel =
+          (Int16)CSaveModContent::LoadModel(
+              CGenericGameStorage::BLOCK_CARGENERATORS, slot_to_write_to,
+              CarGeneratorArray[slot_to_write_to].VisibleModel);
     }
   }
   // #6065: the generators past PC's 500, from the record at the save's end
@@ -2981,6 +3070,9 @@ bool CTheCarGenerators::Load() {
     if (!Generator.m_used)
       NumOfCarGenerators++;
     memcpy(&Generator, entry.data.data(), sizeof(CCarGenerator));
+    Generator.VisibleModel = (Int16)CSaveModContent::LoadModel(
+        CGenericGameStorage::BLOCK_CARGENERATORS, entry.slot,
+        Generator.VisibleModel);
     if (Generator.LatestCarID < -1 ||
         (Generator.LatestCarID >> POOL_INDEX_SHIFT) >=
             CPools::GetVehiclePool().GetSize())
@@ -3253,6 +3345,16 @@ bool CIplStore::Save() {
     bSave = pIplDef && pIplDef->loaded && pIplDef->ignore;
     CGenericGameStorage::SaveDataToWorkBuffer(&bSave, sizeof(bSave));
   }
+  // #6065: a slot past PC's 256 by its name
+  for (int32 slot = 256; slot < ms_pPool->GetSize(); slot++) {
+    pIplDef = ms_pPool->GetSlot(slot);
+    if (pIplDef && pIplDef->loaded && pIplDef->ignore &&
+        !SaveTranslation::Active())
+      SaveTranslation::Keep(CGenericGameStorage::BLOCK_IPLS,
+                            SaveExtension::IPL_NAMED, 0, pIplDef->name,
+                            strlen(pIplDef->name),
+                            SaveExtension::PRIORITY_CORRECTS);
+  }
   if (SaveTranslation::Active()) {
     for (int32 slot = 1; slot < ms_pPool->GetSize(); slot++) {
       pIplDef = ms_pPool->GetSlot(slot);
@@ -3299,6 +3401,17 @@ bool CIplStore::Load() {
         entry.kind == SaveExtension::IPL && entry.slot > 0 &&
         entry.slot < ms_pPool->GetSize() && ms_pPool->GetSlot(entry.slot))
       RequestIplAndIgnore(entry.slot);
+  // #6065: the slots past PC's 256, by their names; a name this game hasn't
+  // is passed over
+  for (const SaveExtensionEntry &entry : SaveTranslation::AllKept()) {
+    if (entry.block != CGenericGameStorage::BLOCK_IPLS ||
+        entry.kind != SaveExtension::IPL_NAMED || entry.data.empty())
+      continue;
+    std::string name(entry.data.begin(), entry.data.end());
+    int32 slot = FindIplSlot(name.c_str());
+    if (slot > 0)
+      RequestIplAndIgnore(slot);
+  }
 
   // the sizes PC's saves have (#5854)
   SAVED_SIZE(poolSize, 4);

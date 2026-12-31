@@ -299,8 +299,7 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
       // #6064: a model whose id has no place is left out (IsModelIdLoadable)
       if (status >= LOADING_OBJECTS && status <= LOADING_PEDS &&
           status != LOADING_MLO &&
-          !IsModelIdLoadable(pLine, status == LOADING_VEHICLES,
-                             status == LOADING_PEDS, strFilename))
+          !IsModelIdLoadable(pLine, status == LOADING_PEDS, strFilename))
         continue;
       // nothing reads maxIndex or minIndex
       index = -1;
@@ -364,24 +363,27 @@ void CFileLoader::LoadObjectTypes(const char *pFilename) {
 }
 
 // New (#6064): whether an .ide line's model (its first number) has a place:
-// an id in the model info table (PC wrote past its NUM_MODEL_INFOS), a
-// vehicle's in PC's 400-611 (the tables indexed by a vehicle's id: its audio
-// settings, the vehicle store, the streaming's vehicle counts) and a ped's
-// below DARKEL_NUM_MODELS (CDarkel's kills by model). Another is left out, said
-// in the log; moving the ranges is #6065's
-bool CFileLoader::IsModelIdLoadable(const char *pLine, bool bVehicle, bool bPed,
+// an id in the model info table (PC wrote past its NUM_MODEL_INFOS) and a
+// ped's below DARKEL_NUM_MODELS (CDarkel's kills by model). #6065: the ids past
+// the stock ranges (MODEL_ID_EXTRA_START up to NUM_MODEL_INFOS, ModelInfo.h)
+// too, for vehicles as well as the other kinds; the ids between them are the
+// other kinds' streaming ids. Another is left out, said in the log
+bool CFileLoader::IsModelIdLoadable(const char *pLine, bool bPed,
                                     const char *pFilename) {
   int32 id = -1;
   if (sscanf(pLine, "%d", &id) != 1)
     return true; // the loader's own parse says what's wrong with it
-  int32 low = bVehicle ? MODEL_LANDSTAL : 0;
-  int32 high = bVehicle ? MODEL_UTILTR1 + 1
-               : bPed   ? DARKEL_NUM_MODELS
-                        : NUM_MODEL_INFOS;
-  if (id >= low && id < high)
+  if (bPed ? id >= 0 && id < DARKEL_NUM_MODELS
+           : CModelInfo::IsModelIndexValid(id))
     return true;
-  PortLogWarn("%s: model %d is outside %d-%d; its line is left out\n",
-              pFilename, id, low, high - 1);
+  if (bPed)
+    PortLogWarn("%s: ped model %d is outside 0-%d; its line is left out\n",
+                pFilename, id, DARKEL_NUM_MODELS - 1);
+  else
+    PortLogWarn("%s: model %d is outside 0-%d and %d-%d; its line is left "
+                "out\n",
+                pFilename, id, MODEL_ID_STOCK_END - 1, MODEL_ID_EXTRA_START,
+                NUM_MODEL_INFOS - 1);
   return false;
 }
 
@@ -996,7 +998,7 @@ void CFileLoader::LoadAudioZone(const char *pLine) {
   }
 }
 
-void CFileLoader::LoadCollisionFile(const char *pFilename, uint8 level) {
+void CFileLoader::LoadCollisionFile(const char *pFilename, int32 level) {
   // the largest collision model a .col file holds (Android has the literal
   // 32768). #6064: PC read a bigger one past its end; the buffer grows to it
   static std::vector<uint8> tempBuffer(32768);
@@ -1081,7 +1083,7 @@ static std::vector<CEntity *> gpLoadedBuildings;
 static int32 gNumLoadedBuildings;
 
 bool CFileLoader::LoadCollisionFileFirstTime(uint8 *pBuffer, uint32 size,
-                                             uint8 level) {
+                                             int32 level) {
   ColTag tag;
   CBaseModelInfo *pModel = nullptr;
   char colModelName[COL_FILE_HEADER_SIZE];
@@ -2481,23 +2483,23 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
           index = CTxdStore::AddTxdSlot(info.name);
           AddVehicleRemapTxd(info.name, index);
         }
-        index += RESOURCE_ID_TXD;
+        index = TxdResource(index);
       } else if (!strnicmp(pDot + 1, "COL", 3)) {
         index = CColStore::FindColSlot(info.name);
         if (index == -1)
           index = CColStore::AddColSlot(info.name);
-        index += RESOURCE_ID_COL;
+        index = ColResource(index);
       } else if (!strnicmp(pDot + 1, "IPL", 3)) {
         index = CIplStore::FindIplSlot(info.name);
         if (index == -1)
           index = CIplStore::AddIplSlot(info.name);
-        index += RESOURCE_ID_IPL;
+        index = IplResource(index);
       } else if (!strnicmp(pDot + 1, "DAT", 3)) {
         sscanf(&info.name[5], "%d",
                &index); // the path region's number, after "nodes"
         index += RESOURCE_ID_DAT;
       } else if (!strnicmp(pDot + 1, "IFP", 3)) {
-        index = CAnimManager::RegisterAnimBlock(info.name) + RESOURCE_ID_IFP;
+        index = IfpResource(CAnimManager::RegisterAnimBlock(info.name));
       } else if (!strnicmp(pDot + 1, "RRR", 3)) {
         index = CVehicleRecording::RegisterRecordingFile(info.name) +
                 RESOURCE_ID_RRR;
@@ -2509,7 +2511,17 @@ void CStreaming::LoadCdDirectory(const char *pDirName, int32 imgIndex) {
         isValid = false;
       }
 
+      // #6065: a slot its store had no room for has no id (-1); PC took the
+      // id before its kind's base
+      if (isValid && index < 0) {
+        PortLogWarn("streaming: %s.%s in %s has no slot left; it's left out\n",
+                    info.name, pDot + 1, pDirName);
+        isValid = false;
+      }
+
       if (isValid && !ms_aInfoForModel[index].GetCdPosnAndSize(posn, size)) {
+        // #6065: what's past PC's ids is saved by name
+        NoteExtraResourceName(index, info.name, pDot + 1);
         ms_aInfoForModel[index].SetCdImage(imgIndex);
         if (info.realSize != 0)
           info.size = info.realSize;
@@ -2847,7 +2859,7 @@ Int32 CPopulation::FindPedRaceFromName(char *NameString) {
 void CStreaming::Init2() {
   int32 i;
 
-  for (i = 0; i < NUM_RESOURCE_IDS; i++)
+  for (i = 0; i < NUM_RESOURCE_IDS_ALL; i++)
     ms_aInfoForModel[i].Init();
 
   CStreamingInfo::SetArrayBase(ms_aInfoForModel);
@@ -2914,7 +2926,7 @@ void CStreaming::Init2() {
 
   for (i = 0; i < TXDSTORE_SIZE; i++) {
     if (CTxdStore::IsValidSlot(i) && CTxdStore::GetTxd(i))
-      ms_aInfoForModel[i + RESOURCE_ID_TXD].SetStatus(STRINFO_LOADED);
+      ms_aInfoForModel[TxdResource(i)].SetStatus(STRINFO_LOADED);
   }
 
   ms_vehiclesLoaded.Clear();

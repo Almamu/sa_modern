@@ -339,7 +339,7 @@ void CColStore::EnsureCollisionIsInMemory(const CVector &posn) {
 
     if (pColDef && pColDef->required) {
       if (pColDef->bb.DoesIntersect(CVector2D(posn), COLDEF_LOAD_INSET) &&
-          !CStreaming::HasModelLoaded(i + RESOURCE_ID_COL)) {
+          !CStreaming::HasModelLoaded(CStreaming::ColResource(i))) {
         CStreaming::RequestCollisionModels(i, STRFLAG_FORCE_LOAD |
                                                   STRFLAG_PRIORITY_LOAD);
         if (TheCamera.GetScreenFadeStatus() == 0)

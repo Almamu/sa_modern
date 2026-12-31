@@ -127,6 +127,10 @@ public:
 
 protected:
   CEntity::CEntityInfo m_info; // 0x36
+  // not PC's (#6065): the IPL slot's high byte, in PC's padding at 0x37, for
+  // the IPL slots past PC's 256 (MAX_IPLDEFS); m_iplIndex is the low one
+  uint8 m_iplIndexHigh;
+
 public:
   CEntity();
   ~CEntity() override;                          // vtable 0
@@ -204,12 +208,15 @@ public:
   uint16 GetScanCode() const { return m_nScanCode; }
   void SetAreaCode(uint8 areaCode) { m_areaCode = areaCode; }
   uint8 GetAreaCode() const { return m_areaCode; }
-  void SetIplIndex(uint8 index) { m_iplIndex = index; }
+  void SetIplIndex(int32 index) {
+    m_iplIndex = (uint8)index;
+    m_iplIndexHigh = (uint8)(index >> 8);
+  }
   // CIplStore reads m_iplIndex directly (no inline accessor in its DWARF)
   friend class CIplStore;
   friend class CStreaming; // DeleteLeastUsedEntityRwObject walks m_pLod
                            // directly
-  uint8 GetIplIndex() { return m_iplIndex; }
+  int32 GetIplIndex() { return m_iplIndex | m_iplIndexHigh << 8; }
   virtual void SetModelIndex(uint32 index);         // vtable 5
   virtual void SetModelIndexNoCreate(uint32 index); // vtable 6
   uint32 GetModelIndex() const { return m_nModelIndex; }

@@ -20,9 +20,10 @@ struct RpClump;
 // CAnimManager's tables. Real names unknown: Android has the literals
 #define NUM_ANIMATIONS                                                         \
   2500 // real name unknown: ms_aAnimations, every loaded animation hierarchy
-#define NUM_ANIM_BLOCKS                                                        \
-  180 // real name unknown: ms_aAnimBlocks, one per animation file (ped.ifp and
-      // the .ifp blocks)
+// real name unknown: ms_aAnimBlocks, one per animation file (ped.ifp and the
+// .ifp blocks). PC's 180; #6065: the blocks past them have streaming ids of
+// their own (Streaming.h's RESOURCE_IFP_SLOTS)
+#define NUM_ANIM_BLOCKS 512
 #define NUM_ANIM_ASSOC_DEFINITIONS                                             \
   145 // real name unknown: ms_aAnimAssocDefinitions, animgrp.dat's groups
 #define ANIM_NAME_LENGTH                                                       \

@@ -3403,6 +3403,12 @@ void CAEVehicleAudioEntity::JustWreckedVehicle() {
 
 tVehicleAudioSettings
 CAEVehicleAudioEntity::GetVehicleAudioSettings(Int16 ModelId) {
+  // #6065: a vehicle past PC's table (models 400 to 630) sounds as PC's
+  // look-alike (CVehicleModelInfo::GetStockLookAlike); PC read past the table
+  if (ModelId < 400 || ModelId > 630) {
+    int32 lookAlike = CVehicleModelInfo::GetStockLookAlike(ModelId);
+    ModelId = (Int16)(lookAlike >= 0 ? lookAlike : MODEL_LANDSTAL);
+  }
   return gVehicleAudioSettings[ModelId - 400];
 }
 

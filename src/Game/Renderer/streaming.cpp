@@ -1,6 +1,7 @@
 // Android's streaming.cpp, checked against this binary.
 #include "Streaming.h"
 #include "StreamingBudget.h"
+#include <ctype.h>
 #include <rpuvanim.h>
 #include <rpworld.h>
 #include <rtdict.h>
@@ -14,6 +15,7 @@
 #include "../Animation/CutsceneMgr.h"
 #include "../Buildings/Building.h"
 #include "../Buildings/IplStore.h"
+#include "../Collision/ColAccel.h" // MAX_IPLDEFS
 #include "../Collision/ColModel.h"
 #include "../Collision/ColStore.h"
 #include "../Control/carctrl.h"
@@ -102,7 +104,7 @@ bool CStreaming::m_bBoatsNeeded;
 int32 CStreaming::ms_bIsInitialised;
 CStreamingInfo *CStreamingInfo::ms_pArrayBase;
 bool CStreaming::ms_disableStreaming;
-CStreamingInfo CStreaming::ms_aInfoForModel[NUM_RESOURCE_IDS];
+CStreamingInfo CStreaming::ms_aInfoForModel[NUM_RESOURCE_IDS_ALL];
 int32 CStreaming::ms_numModelsRequested;
 Int64 CStreaming::ms_memoryUsed;
 char *CStreaming::ms_pStreamingBuffer[NUM_STREAMING_CHANNELS];
@@ -120,7 +122,7 @@ CStreamingInfo *CStreaming::ms_pEndRequestedList;
 CLoadedCarGroup CStreaming::ms_vehiclesLoaded;
 // #5778: when each vehicle model was last asked for, on the game clock, 0 for
 // never (WasVehicleJustRequested)
-uint32 CStreaming::ms_anVehicleRequestedAt[RESOURCE_ID_TXD];
+uint32 CStreaming::ms_anVehicleRequestedAt[RESOURCE_ID_EXTRA];
 Int32 CStreaming::ms_currentZoneType;
 Int32 CStreaming::ms_pedsLoaded[MAX_PEDS_LOADED];
 Int32 CStreaming::ms_NextPedToLoadFromGroup[POPCYCLE_TYPEGROUPS];
@@ -205,7 +207,107 @@ static bool bLoadVehiclesWhenLoadingScene = true;
 // conversion fails, so nothing changes. Real names unknown
 #define STREAMING_MAX_LOAD_FAILURES 5 // real name unknown
 #define STREAMING_GIVEN_UP 0xff       // real name unknown
-uint8 CStreaming::ms_anLoadFailures[NUM_RESOURCE_IDS];
+uint8 CStreaming::ms_anLoadFailures[NUM_RESOURCE_IDS_ALL];
+
+// #6065: the ids past PC's numbering (Streaming.h). Each kind's PC id range
+// (its base and count), then where its slots past PC's count go: none for the
+// models (past the stock ranges they're at their own ids) and the kinds that
+// keep PC's counts
+const CStreaming::ResourceRange
+    CStreaming::ms_aResourceRanges[RESOURCE_TYPE_NONE] = {
+        {0, RESOURCE_ID_TXD, -1, 0}, // RESOURCE_TYPE_MODEL
+        {RESOURCE_ID_TXD, RESOURCE_ID_COL - RESOURCE_ID_TXD,
+         RESOURCE_ID_EXTRA_TXD, RESOURCE_TXD_SLOTS},
+        {RESOURCE_ID_COL, RESOURCE_ID_IPL - RESOURCE_ID_COL,
+         RESOURCE_ID_EXTRA_COL, RESOURCE_COL_SLOTS},
+        {RESOURCE_ID_IPL, RESOURCE_ID_DAT - RESOURCE_ID_IPL,
+         RESOURCE_ID_EXTRA_IPL, RESOURCE_IPL_SLOTS},
+        {RESOURCE_ID_DAT, RESOURCE_ID_IFP - RESOURCE_ID_DAT, -1, 0},
+        {RESOURCE_ID_IFP, RESOURCE_ID_RRR - RESOURCE_ID_IFP,
+         RESOURCE_ID_EXTRA_IFP, RESOURCE_IFP_SLOTS},
+        {RESOURCE_ID_RRR, RESOURCE_ID_SCM - RESOURCE_ID_RRR, -1, 0},
+        {RESOURCE_ID_SCM, RESOURCE_ID_LISTS - RESOURCE_ID_SCM, -1, 0},
+        {RESOURCE_ID_LISTS, NUM_RESOURCE_IDS - RESOURCE_ID_LISTS, -1, 0},
+};
+
+static_assert(RESOURCE_ID_EXTRA == NUM_MODEL_INFOS,
+              "the models past the stock ranges end where the other kinds' "
+              "extra ranges start");
+static_assert(RESOURCE_TXD_SLOTS == TXDSTORE_SIZE &&
+                  RESOURCE_COL_SLOTS == NUM_COL_SLOTS &&
+                  RESOURCE_IPL_SLOTS == MAX_IPLDEFS &&
+                  RESOURCE_IFP_SLOTS == NUM_ANIM_BLOCKS,
+              "each kind's id range is its store's size");
+
+int32 CStreaming::GetResourceId(int32 type, int32 slot) {
+  if (type < 0 || type >= RESOURCE_TYPE_NONE || slot < 0)
+    return -1;
+  const ResourceRange &range = ms_aResourceRanges[type];
+  if (type == RESOURCE_TYPE_MODEL)
+    return IsModelResource(slot) ? slot : -1;
+  if (slot < range.count)
+    return range.base + slot;
+  if (slot < range.slots)
+    return range.extraBase + slot - range.count;
+  return -1;
+}
+
+int32 CStreaming::GetOtherResourceType(int32 index) {
+  if (index < 0 || index >= NUM_RESOURCE_IDS_ALL)
+    return RESOURCE_TYPE_NONE;
+  if (index < NUM_RESOURCE_IDS) {
+    for (int32 type = RESOURCE_TYPE_LIST; type > RESOURCE_TYPE_MODEL; type--)
+      if (index >= ms_aResourceRanges[type].base)
+        return type;
+    return RESOURCE_TYPE_MODEL;
+  }
+  if (index < RESOURCE_ID_EXTRA)
+    return RESOURCE_TYPE_MODEL;
+  for (int32 type = RESOURCE_TYPE_LIST; type > RESOURCE_TYPE_MODEL; type--) {
+    const ResourceRange &range = ms_aResourceRanges[type];
+    if (range.extraBase >= 0 && index >= range.extraBase)
+      return type;
+  }
+  return RESOURCE_TYPE_NONE;
+}
+
+int32 CStreaming::GetResourceSlot(int32 index) {
+  int32 type = GetResourceType(index);
+  if (type == RESOURCE_TYPE_NONE)
+    return -1;
+  if (type == RESOURCE_TYPE_MODEL)
+    return index;
+  const ResourceRange &range = ms_aResourceRanges[type];
+  return index < NUM_RESOURCE_IDS ? index - range.base
+                                  : index - range.extraBase + range.count;
+}
+
+std::unordered_map<int32, std::string> CStreaming::ms_extraNames;
+std::unordered_map<std::string, int32> CStreaming::ms_extraIds;
+
+void CStreaming::NoteExtraResourceName(int32 index, const char *pName,
+                                       const char *pExtension) {
+  if (index < NUM_RESOURCE_IDS || ms_extraNames.count(index))
+    return;
+  std::string name = std::string(pName) + "." + pExtension;
+  for (char &c : name)
+    c = (char)toupper((unsigned char)c);
+  ms_extraNames[index] = name;
+  ms_extraIds[name] = index;
+}
+
+const char *CStreaming::GetExtraResourceName(int32 index) {
+  auto found = ms_extraNames.find(index);
+  return found == ms_extraNames.end() ? "" : found->second.c_str();
+}
+
+int32 CStreaming::FindExtraResource(const char *pName) {
+  std::string name = pName;
+  for (char &c : name)
+    c = (char)toupper((unsigned char)c);
+  auto found = ms_extraIds.find(name);
+  return found == ms_extraIds.end() ? -1 : found->second;
+}
 
 RwStream *CStreaming::OpenResourceStream(int32 index) {
   CStreamingInfo &info = ms_aInfoForModel[index];
@@ -232,22 +334,24 @@ void CStreaming::DescribeFile(int32 index, char *pText, int32 size) {
           ? ms_files[info.m_image].m_name
           : "an unknown image";
 
-  if (index < RESOURCE_ID_TXD)
+  if (IsModelResource(index))
     pKind = "model", slot = index;
-  else if (index < RESOURCE_ID_COL)
-    pKind = "TXD", slot = index - RESOURCE_ID_TXD;
-  else if (index < RESOURCE_ID_IPL)
-    pKind = "collision file", slot = index - RESOURCE_ID_COL;
-  else if (index < RESOURCE_ID_DAT)
-    pKind = "IPL", slot = index - RESOURCE_ID_IPL;
-  else if (index < RESOURCE_ID_IFP)
-    pKind = "path region", slot = index - RESOURCE_ID_DAT;
-  else if (index < RESOURCE_ID_RRR)
-    pKind = "animation file", slot = index - RESOURCE_ID_IFP;
-  else if (index < RESOURCE_ID_SCM)
-    pKind = "car recording", slot = index - RESOURCE_ID_RRR;
+  else if (IsTxdResource(index))
+    pKind = "TXD", slot = GetResourceSlot(index);
+  else if (IsColResource(index))
+    pKind = "collision file", slot = GetResourceSlot(index);
+  else if (IsIplResource(index))
+    pKind = "IPL", slot = GetResourceSlot(index);
+  else if (GetResourceType(index) == RESOURCE_TYPE_DAT)
+    pKind = "path region", slot = GetResourceSlot(index);
+  else if (IsIfpResource(index))
+    pKind = "animation file", slot = GetResourceSlot(index);
+  else if (GetResourceType(index) == RESOURCE_TYPE_RRR)
+    pKind = "car recording", slot = GetResourceSlot(index);
+  else if (GetResourceType(index) == RESOURCE_TYPE_SCM)
+    pKind = "script", slot = GetResourceSlot(index);
   else
-    pKind = "script", slot = index - RESOURCE_ID_SCM;
+    pKind = "resource", slot = index;
   snprintf(pText, size, "%s %d (%s, sector %u, %u sectors)", pKind, slot,
            pImage, info.m_cdPosn, info.m_cdSize);
 }
@@ -260,9 +364,9 @@ void CStreaming::DescribeFile(int32 index, char *pText, int32 size) {
 bool CStreaming::HasStandIn(int32 index) {
   if (!MissingAssetsShown())
     return false;
-  if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL)
-    return CTxdStore::IsValidSlot(index - RESOURCE_ID_TXD);
-  if (index < RESOURCE_ID_TXD) {
+  if (IsTxdResource(index))
+    return CTxdStore::IsValidSlot(GetResourceSlot(index));
+  if (IsModelResource(index)) {
     CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
     return pModelInfo && pModelInfo->GetRwModelType() == rpATOMIC &&
            pModelInfo->AsAtomicModelInfoPtr();
@@ -277,8 +381,8 @@ bool CStreaming::HasStandIn(int32 index) {
 void CStreaming::LoadStandIn(int32 index) {
   if (ms_aInfoForModel[index].GetStatus() != STRINFO_NOTLOADED)
     return;
-  if (index >= RESOURCE_ID_TXD)
-    CTxdStore::CreateStandIn(index - RESOURCE_ID_TXD);
+  if (IsTxdResource(index))
+    CTxdStore::CreateStandIn(GetResourceSlot(index));
   else {
     CAtomicModelInfo *pModelInfo =
         CModelInfo::GetModelInfo(index)->AsAtomicModelInfoPtr();
@@ -320,8 +424,7 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
   // the requested models that need this TXD or animation file would wait for it
   // for good: they go too. A give-up takes its file off the list (and maybe
   // others), so the scan starts again after each
-  if ((index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL) ||
-      (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)) {
+  if ((IsTxdResource(index)) || (IsIfpResource(index))) {
     bool bAgain = true;
     while (bAgain) {
       bAgain = false;
@@ -329,14 +432,14 @@ void CStreaming::GiveUpOnModel(int32 index, const char *pWhy) {
            pInfo != ms_pEndRequestedList; pInfo = pInfo->GetNext()) {
         int32 file = pInfo - ms_aInfoForModel;
         bool bNeeds = false;
-        if (file < RESOURCE_ID_TXD) {
+        if (IsModelResource(file)) {
           CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(file);
-          bNeeds = pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD == index ||
+          bNeeds = TxdResource(pModelInfo->GetTexDictionary()) == index ||
                    (pModelInfo->GetAnimFileIndex() != -1 &&
-                    pModelInfo->GetAnimFileIndex() + RESOURCE_ID_IFP == index);
-        } else if (file < RESOURCE_ID_COL) {
-          int32 parent = CTxdStore::GetParentTxdSlot(file - RESOURCE_ID_TXD);
-          bNeeds = parent != -1 && parent + RESOURCE_ID_TXD == index;
+                    IfpResource(pModelInfo->GetAnimFileIndex()) == index);
+        } else if (IsTxdResource(file)) {
+          int32 parent = CTxdStore::GetParentTxdSlot(GetResourceSlot(file));
+          bNeeds = parent != -1 && TxdResource(parent) == index;
         }
         if (bNeeds) {
           GiveUpOnModel(file, "a file it needs was given up");
@@ -549,7 +652,7 @@ void CStreaming::ReInit() {
   DeleteAllRwObjects();
   RemoveAllUnusedModels();
 
-  for (int32 i = 0; i < NUM_RESOURCE_IDS; i++) {
+  for (int32 i = 0; i < NUM_RESOURCE_IDS_ALL; i++) {
     if (ms_aInfoForModel[i].IsFlagSet(STRFLAG_MISSION_REQUIRED))
       SetMissionDoesntRequireModel(i);
   }
@@ -996,7 +1099,7 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
     return;
   }
   // #5778: when each vehicle model was last asked for (WasVehicleJustRequested)
-  if (index < RESOURCE_ID_TXD && CModelInfo::GetModelInfo(index) &&
+  if (IsModelResource(index) && CModelInfo::GetModelInfo(index) &&
       CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE)
     ms_anVehicleRequestedAt[index] = CTimer::GetTimeInMilliseconds();
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADREQUESTED) {
@@ -1013,7 +1116,7 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
     if (ms_aInfoForModel[index].InList()) {
       ms_aInfoForModel[index].RemoveFromList();
-      if (index >= RESOURCE_ID_TXD ||
+      if (!IsModelResource(index) ||
           (CModelInfo::GetModelInfo(index)->GetModelType() != MI_TYPE_PED &&
            CModelInfo::GetModelInfo(index)->GetModelType() !=
                MI_TYPE_VEHICLE)) {
@@ -1026,7 +1129,7 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
              ms_aInfoForModel[index].GetStatus() != STRINFO_LOADREQUESTED &&
              ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE) {
     if (ms_aInfoForModel[index].GetStatus() == STRINFO_NOTLOADED) {
-      if (index < RESOURCE_ID_TXD) {
+      if (IsModelResource(index)) {
         CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
         RequestTxd(pModelInfo->GetTexDictionary(), flags);
         int32 animFileIndex = pModelInfo->GetAnimFileIndex();
@@ -1034,21 +1137,21 @@ void CStreaming::RequestModel(int32 index, int32 flags) {
           RequestAnimations(animFileIndex, STRFLAG_FORCE_LOAD);
         // Fix (#5711, #5712): nor is a model whose TXD or animations were given
         // up, which would wait for them
-        if ((IsModelGivenUp(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD) &&
-             !HasStandIn(pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD)) ||
+        if ((IsModelGivenUp(TxdResource(pModelInfo->GetTexDictionary())) &&
+             !HasStandIn(TxdResource(pModelInfo->GetTexDictionary()))) ||
             (animFileIndex != -1 &&
-             IsModelGivenUp(animFileIndex + RESOURCE_ID_IFP))) {
+             IsModelGivenUp(IfpResource(animFileIndex)))) {
           ms_aInfoForModel[index].ClearFlags();
           GiveUpOnModel(index, "a file it needs was given up");
           return;
         }
-      } else if (index < RESOURCE_ID_COL) {
-        int32 parent = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+      } else if (IsTxdResource(index)) {
+        int32 parent = CTxdStore::GetParentTxdSlot(GetResourceSlot(index));
         if (parent != -1)
           RequestTxd(parent, flags);
         // Fix (#5711, #5712): nor a TXD whose parent was given up
-        if (parent != -1 && IsModelGivenUp(parent + RESOURCE_ID_TXD) &&
-            !HasStandIn(parent + RESOURCE_ID_TXD)) {
+        if (parent != -1 && IsModelGivenUp(TxdResource(parent)) &&
+            !HasStandIn(TxdResource(parent))) {
           ms_aInfoForModel[index].ClearFlags();
           GiveUpOnModel(index, "its parent TXD was given up");
           return;
@@ -1085,7 +1188,7 @@ void CStreaming::RemoveModel(int32 index) {
   }
 
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADED) {
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
       pModelInfo->DeleteRwObject();
       if (pModelInfo->GetModelType() == MI_TYPE_PED) {
@@ -1098,20 +1201,19 @@ void CStreaming::RemoveModel(int32 index) {
       }
       if (pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
         RemoveCarModel(index);
-    } else if (index < RESOURCE_ID_COL)
-      CTxdStore::RemoveTxd(index - RESOURCE_ID_TXD);
-    else if (index < RESOURCE_ID_IPL)
-      CColStore::RemoveCol(index - RESOURCE_ID_COL);
-    else if (index < RESOURCE_ID_DAT)
-      CIplStore::RemoveIpl(index - RESOURCE_ID_IPL);
-    else if (index < RESOURCE_ID_IFP)
-      ThePaths.UnLoadPathFindData(index - RESOURCE_ID_DAT);
-    else if (index < RESOURCE_ID_RRR)
-      CAnimManager::RemoveAnimBlock(index - RESOURCE_ID_IFP);
-    else if (index < RESOURCE_ID_SCM) {
-    } else
+    } else if (IsTxdResource(index))
+      CTxdStore::RemoveTxd(GetResourceSlot(index));
+    else if (IsColResource(index))
+      CColStore::RemoveCol(GetResourceSlot(index));
+    else if (IsIplResource(index))
+      CIplStore::RemoveIpl(GetResourceSlot(index));
+    else if (GetResourceType(index) == RESOURCE_TYPE_DAT)
+      ThePaths.UnLoadPathFindData(GetResourceSlot(index));
+    else if (IsIfpResource(index))
+      CAnimManager::RemoveAnimBlock(GetResourceSlot(index));
+    else if (GetResourceType(index) == RESOURCE_TYPE_SCM)
       CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(
-          index - RESOURCE_ID_SCM);
+          GetResourceSlot(index));
 
     ms_memoryUsed -= ms_aInfoForModel[index].GetCdSize() * CDSTREAM_SECTOR_SIZE;
   }
@@ -1135,19 +1237,19 @@ void CStreaming::RemoveModel(int32 index) {
   }
 
   if (ms_aInfoForModel[index].GetStatus() == STRINFO_LOADING_LARGEFILE) {
-    if (index < RESOURCE_ID_TXD)
+    if (IsModelResource(index))
       RpClumpGtaCancelStream();
-    else if (index < RESOURCE_ID_COL)
-      CTxdStore::RemoveTxd(index - RESOURCE_ID_TXD);
-    else if (index < RESOURCE_ID_IPL)
-      CColStore::RemoveCol(index - RESOURCE_ID_COL);
-    else if (index < RESOURCE_ID_DAT)
-      CIplStore::RemoveIpl(index - RESOURCE_ID_IPL);
-    else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR)
-      CAnimManager::RemoveAnimBlock(index - RESOURCE_ID_IFP);
-    else if (index >= RESOURCE_ID_SCM)
+    else if (IsTxdResource(index))
+      CTxdStore::RemoveTxd(GetResourceSlot(index));
+    else if (IsColResource(index))
+      CColStore::RemoveCol(GetResourceSlot(index));
+    else if (IsIplResource(index))
+      CIplStore::RemoveIpl(GetResourceSlot(index));
+    else if (IsIfpResource(index))
+      CAnimManager::RemoveAnimBlock(GetResourceSlot(index));
+    else if (GetResourceType(index) == RESOURCE_TYPE_SCM)
       CTheScripts::StreamedScripts.RemoveStreamedScriptFromMemory(
-          index - RESOURCE_ID_SCM);
+          GetResourceSlot(index));
   }
 
   ms_aInfoForModel[index].SetStatus(STRINFO_NOTLOADED);
@@ -1204,7 +1306,7 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
   RwStream *pStream = _rwStreamInitialize(
       &gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
 
-  if (index < RESOURCE_ID_TXD) {
+  if (IsModelResource(index)) {
     pModelInfo = CModelInfo::GetModelInfo(index);
     int32 animBlockIndex = pModelInfo->GetAnimFileIndex();
 
@@ -1261,8 +1363,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       RwStreamClose(pStream, &memInfo);
       return false;
     }
-  } else if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL) {
-    int32 txd = index - RESOURCE_ID_TXD;
+  } else if (IsTxdResource(index)) {
+    int32 txd = GetResourceSlot(index);
     int32 parent = CTxdStore::GetParentTxdSlot(txd);
 
     if (parent == -1 || CTxdStore::GetTxd(parent)) {
@@ -1295,8 +1397,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       RwStreamClose(pStream, &memInfo);
       return false;
     }
-  } else if (index >= RESOURCE_ID_COL && index < RESOURCE_ID_IPL) {
-    if (!CColStore::LoadCol(index - RESOURCE_ID_COL, (uint8 *)pBuffer,
+  } else if (IsColResource(index)) {
+    if (!CColStore::LoadCol(GetResourceSlot(index), (uint8 *)pBuffer,
                             size * CDSTREAM_SECTOR_SIZE)) {
       RemoveModel(index);
       // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES
@@ -1306,8 +1408,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       RwStreamClose(pStream, &memInfo);
       return false;
     }
-  } else if (index >= RESOURCE_ID_IPL && index < RESOURCE_ID_DAT) {
-    if (!CIplStore::LoadIpl(index - RESOURCE_ID_IPL, (uint8 *)pBuffer,
+  } else if (IsIplResource(index)) {
+    if (!CIplStore::LoadIpl(GetResourceSlot(index), (uint8 *)pBuffer,
                             size * CDSTREAM_SECTOR_SIZE)) {
       RemoveModel(index);
       // Fix (#5711): requested again only until STREAMING_MAX_LOAD_FAILURES
@@ -1317,29 +1419,29 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       RwStreamClose(pStream, &memInfo);
       return false;
     }
-  } else if (index >= RESOURCE_ID_DAT && index < RESOURCE_ID_IFP) {
-    ThePaths.LoadPathFindData(pStream, index - RESOURCE_ID_DAT);
-  } else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) {
+  } else if (GetResourceType(index) == RESOURCE_TYPE_DAT) {
+    ThePaths.LoadPathFindData(pStream, GetResourceSlot(index));
+  } else if (IsIfpResource(index)) {
     if (!pHasLoaded->IsFlagSet(STRFLAG_DONTDELETE | STRFLAG_MISSION_REQUIRED |
                                STRFLAG_FORCE_LOAD) &&
-        !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP)) {
+        !AreAnimsUsedByRequestedModels(GetResourceSlot(index))) {
       RemoveModel(index);
       RwStreamClose(pStream, &memInfo);
       return false;
     }
     CAnimManager::LoadAnimFile(pStream, true, nullptr);
     CAnimManager::CreateAnimAssocGroups();
-  } else if (index >= RESOURCE_ID_RRR && index < RESOURCE_ID_SCM) {
-    CVehicleRecording::Load(pStream, index - RESOURCE_ID_RRR,
+  } else if (GetResourceType(index) == RESOURCE_TYPE_RRR) {
+    CVehicleRecording::Load(pStream, GetResourceSlot(index),
                             size * CDSTREAM_SECTOR_SIZE);
-  } else if (index >= RESOURCE_ID_SCM) {
+  } else if (GetResourceType(index) == RESOURCE_TYPE_SCM) {
     CTheScripts::StreamedScripts.LoadStreamedScript(pStream,
-                                                    index - RESOURCE_ID_SCM);
+                                                    GetResourceSlot(index));
   }
 
   RwStreamClose(pStream, &memInfo);
 
-  if (index < RESOURCE_ID_TXD) {
+  if (IsModelResource(index)) {
     if (pModelInfo->GetModelType() != MI_TYPE_VEHICLE &&
         pModelInfo->GetModelType() != MI_TYPE_PED) {
       CAtomicModelInfo *pAtomicModelInfo = pModelInfo->AsAtomicModelInfoPtr();
@@ -1353,9 +1455,8 @@ bool CStreaming::ConvertBufferToObject(char *pBuffer, int32 index, int32 ch) {
       if (!pHasLoaded->IsFlagSet(STRFLAG_DONTDELETE | STRFLAG_MISSION_REQUIRED))
         pHasLoaded->AddToList(ms_pStartLoadedList);
     }
-  } else if (index < RESOURCE_ID_COL ||
-             (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) ||
-             index >= RESOURCE_ID_SCM) {
+  } else if (IsTxdResource(index) || IsIfpResource(index) ||
+             GetResourceType(index) == RESOURCE_TYPE_SCM) {
     if (!pHasLoaded->IsFlagSet(STRFLAG_DONTDELETE | STRFLAG_MISSION_REQUIRED))
       pHasLoaded->AddToList(ms_pStartLoadedList);
   }
@@ -1379,7 +1480,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
   CBaseModelInfo *pModelInfo;
 
   if (ms_aInfoForModel[index].GetStatus() != STRINFO_LOADING_LARGEFILE) {
-    if (index < RESOURCE_ID_TXD)
+    if (IsModelResource(index))
       CModelInfo::GetModelInfo(index)->RemoveRef();
     return false;
   }
@@ -1390,7 +1491,7 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
   RwStream *pStream = _rwStreamInitialize(
       &gStreamingStream, FALSE, rwSTREAMMEMORY, rwSTREAMREAD, &memInfo);
 
-  if (index < RESOURCE_ID_TXD) {
+  if (IsModelResource(index)) {
     pModelInfo = CModelInfo::GetModelInfo(index);
     CTxdStore::SetCurrentTxd(pModelInfo->GetTexDictionary());
     rt = CFileLoader::FinishLoadClumpFile(pStream, index);
@@ -1401,10 +1502,10 @@ bool CStreaming::FinishLoadingLargeFile(char *pBuffer, int32 index) {
     if (pModelInfo->GetAnimFileIndex() != -1)
       CAnimManager::RemoveAnimBlockRefWithoutDelete(
           pModelInfo->GetAnimFileIndex());
-  } else if (index < RESOURCE_ID_COL) {
-    CTxdStore::AddRef(index - RESOURCE_ID_TXD);
-    rt = CTxdStore::FinishLoadTxd(index - RESOURCE_ID_TXD, pStream);
-    CTxdStore::RemoveRefWithoutDelete(index - RESOURCE_ID_TXD);
+  } else if (IsTxdResource(index)) {
+    CTxdStore::AddRef(GetResourceSlot(index));
+    rt = CTxdStore::FinishLoadTxd(GetResourceSlot(index), pStream);
+    CTxdStore::RemoveRefWithoutDelete(GetResourceSlot(index));
   }
 
   RwStreamClose(pStream, &memInfo);
@@ -1454,7 +1555,7 @@ bool CStreaming::ProcessLoadingChannel(int32 ch) {
         // over the limit when nothing else can go (above
         // WasVehicleJustRequested). PC threw it away, and its generator asked
         // for it again on its next pass
-        if (index < RESOURCE_ID_TXD &&
+        if (IsModelResource(index) &&
             CModelInfo::GetModelInfo(index)->GetModelType() ==
                 MI_TYPE_VEHICLE &&
             ms_vehiclesLoaded.CountMembers() >= desiredNumVehiclesLoaded &&
@@ -1472,7 +1573,7 @@ bool CStreaming::ProcessLoadingChannel(int32 ch) {
           continue;
         }
 
-        if (index < RESOURCE_ID_IPL || index >= RESOURCE_ID_DAT)
+        if (!IsIplResource(index))
           MakeSpaceFor(size * CDSTREAM_SECTOR_SIZE);
 
         ConvertBufferToObject(
@@ -1531,18 +1632,18 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority) {
       continue;
     }
 
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
       int32 txd = pModelInfo->GetTexDictionary();
-      int32 status = ms_aInfoForModel[txd + RESOURCE_ID_TXD].GetStatus();
+      int32 status = ms_aInfoForModel[TxdResource(txd)].GetStatus();
       if (status != STRINFO_LOADED && status != STRINFO_LOADING) {
         pRequest = pNextRequest;
-        RequestModel(txd + RESOURCE_ID_TXD, ms_aInfoForModel[index].GetFlags());
+        RequestModel(TxdResource(txd), ms_aInfoForModel[index].GetFlags());
         continue;
       }
       int32 animIndex = pModelInfo->GetAnimFileIndex();
       if (animIndex != -1) {
-        animIndex += RESOURCE_ID_IFP;
+        animIndex = IfpResource(animIndex);
         status = ms_aInfoForModel[animIndex].GetStatus();
         if (status != STRINFO_LOADED && status != STRINFO_LOADING) {
           pRequest = pNextRequest;
@@ -1550,10 +1651,10 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority) {
           continue;
         }
       }
-    } else if (index < RESOURCE_ID_COL) {
-      int32 parentTxd = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+    } else if (IsTxdResource(index)) {
+      int32 parentTxd = CTxdStore::GetParentTxdSlot(GetResourceSlot(index));
       if (parentTxd != -1) {
-        parentTxd += RESOURCE_ID_TXD;
+        parentTxd = TxdResource(parentTxd);
         int32 status = ms_aInfoForModel[parentTxd].GetStatus();
         if (status != STRINFO_LOADED && status != STRINFO_LOADING) {
           pRequest = pNextRequest;
@@ -1561,7 +1662,7 @@ int32 CStreaming::GetNextFileOnCd(int32 cdPosn, bool bUsePriority) {
           continue;
         }
       }
-    } else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) {
+    } else if (IsIfpResource(index)) {
       // model 7: its anims wait for it (unnamed)
       if (CCutsceneMgr::IsCutsceneProcessing() ||
           ms_aInfoForModel[MODEL_MALE01].GetStatus() != STRINFO_LOADED) {
@@ -1739,10 +1840,10 @@ void CStreaming::RequestModelStream(int32 ch) {
   while (!ms_aInfoForModel[index].IsFlagSet(STRFLAG_DONTDELETE |
                                             STRFLAG_MISSION_REQUIRED |
                                             STRFLAG_FORCE_LOAD) &&
-         ((index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL &&
-           !IsTxdUsedByRequestedModels(index - RESOURCE_ID_TXD)) ||
-          (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR &&
-           !AreAnimsUsedByRequestedModels(index - RESOURCE_ID_IFP)))) {
+         ((IsTxdResource(index) &&
+           !IsTxdUsedByRequestedModels(GetResourceSlot(index))) ||
+          (IsIfpResource(index) &&
+           !AreAnimsUsedByRequestedModels(GetResourceSlot(index))))) {
     RemoveModel(index);
     ms_aInfoForModel[index].GetCdPosnAndSize(startPosn, size);
     // the loop above sets size for each file it takes
@@ -1790,26 +1891,26 @@ void CStreaming::RequestModelStream(int32 ch) {
         !ms_aInfoForModel[index].IsFlagSet(STRFLAG_PRIORITY_LOAD))
       break;
 
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
       if (bIsLoadingPed && pModelInfo->GetModelType() == MI_TYPE_PED)
         break;
       if (bIsLoadingLargeFile && pModelInfo->GetModelType() == MI_TYPE_VEHICLE)
         break;
 
-      int32 txd = pModelInfo->GetTexDictionary() + RESOURCE_ID_TXD;
+      int32 txd = TxdResource(pModelInfo->GetTexDictionary());
       if (ms_aInfoForModel[txd].GetStatus() != STRINFO_LOADED &&
           ms_aInfoForModel[txd].GetStatus() != STRINFO_LOADING)
         break;
 
       int32 animIndex = pModelInfo->GetAnimFileIndex();
       if (animIndex != -1) {
-        animIndex += RESOURCE_ID_IFP;
+        animIndex = IfpResource(animIndex);
         if (ms_aInfoForModel[animIndex].GetStatus() != STRINFO_LOADED &&
             ms_aInfoForModel[animIndex].GetStatus() != STRINFO_LOADING)
           break;
       }
-    } else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) {
+    } else if (IsIfpResource(index)) {
       if (CCutsceneMgr::IsCutsceneProcessing() ||
           ms_aInfoForModel[MODEL_MALE01].GetStatus() != STRINFO_LOADED)
         break;
@@ -1828,7 +1929,7 @@ void CStreaming::RequestModelStream(int32 ch) {
 
     aIndex[numIndex++] = index;
 
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       if (CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_PED)
         bIsLoadingPed = true;
       if (CModelInfo::GetModelInfo(index)->GetModelType() == MI_TYPE_VEHICLE)
@@ -1982,7 +2083,7 @@ void CStreaming::FitStreamingBuffer(const char *pImageName) {
 // every file the images hold, as ms_memoryUsed would count them all loaded
 Int64 CStreaming::GetImagesSize() {
   Int64 bytes = 0;
-  for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
+  for (int32 i = 0; i < NUM_RESOURCE_IDS_ALL; i++)
     bytes += (Int64)ms_aInfoForModel[i].GetCdSize() * CDSTREAM_SECTOR_SIZE;
   return bytes;
 }
@@ -2626,7 +2727,7 @@ void CStreaming::LoadScene(const CVector &posn) {
 // inlines it The cracked exe jumps into .HOODLUM at this function's start, so
 // the protection rewrote these bytes
 void CStreaming::ClearFlagForAll(uint32 flag) {
-  for (int32 i = 0; i < NUM_RESOURCE_IDS; i++)
+  for (int32 i = 0; i < NUM_RESOURCE_IDS_ALL; i++)
     ms_aInfoForModel[i].ClearFlag(flag);
 }
 
@@ -2801,7 +2902,10 @@ void CStreaming::RemoveAllUnusedModels() {
   for (int32 i = 0; i < MAX_LOADED_CAR_GROUP_MEMBERS; i++)
     RemoveLoadedVehicle();
 
-  for (int32 i = 1000; i < RESOURCE_ID_TXD; i++) {
+  // #6065: the models past the stock ranges too
+  for (int32 i = 1000; i < RESOURCE_ID_EXTRA; i++) {
+    if (i == RESOURCE_ID_TXD)
+      i = NUM_RESOURCE_IDS;
     if (ms_aInfoForModel[i].GetStatus() == STRINFO_LOADED &&
         CModelInfo::GetModelInfo(i)->GetNumRefs() == 0) {
       RemoveModel(i);
@@ -3180,27 +3284,27 @@ bool CStreaming::RemoveLeastUsedModel(uint32 ignoreFlags) {
       pToDelete = pToDelete->GetPrev();
       continue;
     }
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       if (CModelInfo::GetModelInfo(index)->GetNumRefs() == 0) {
         RemoveModel(index);
         return true;
       }
-    } else if (index < RESOURCE_ID_COL) {
-      index -= RESOURCE_ID_TXD;
+    } else if (IsTxdResource(index)) {
+      index = GetResourceSlot(index);
       if (CTxdStore::GetNumRefs(index) == 0 &&
           !IsTxdUsedByRequestedModels(index)) {
         RemoveTxd(index);
         return true;
       }
-    } else if (index >= RESOURCE_ID_IFP && index < RESOURCE_ID_RRR) {
-      index -= RESOURCE_ID_IFP;
+    } else if (IsIfpResource(index)) {
+      index = GetResourceSlot(index);
       if (CAnimManager::GetNumRefsToAnimBlock(index) == 0 &&
           !AreAnimsUsedByRequestedModels(index)) {
         RemoveAnimations(index);
         return true;
       }
-    } else if (index >= RESOURCE_ID_SCM) {
-      index -= RESOURCE_ID_SCM;
+    } else if (GetResourceType(index) == RESOURCE_TYPE_SCM) {
+      index = GetResourceSlot(index);
       if (CTheScripts::StreamedScripts.GetNumUsersOfStreamedScript(index) ==
           0) {
         RemoveScript(index);
@@ -3306,7 +3410,7 @@ bool CStreaming::RemoveUnusedTxds(Int64 memory) {
   for (int32 i = 0; i < TXDSTORE_SIZE; i++) {
     if (CTxdStore::IsValidSlot(i) && CTxdStore::GetTxd(i) &&
         CTxdStore::GetNumRefs(i) == 0 && !IsTxdUsedByRequestedModels(i)) {
-      RemoveModel(i + RESOURCE_ID_TXD);
+      RemoveModel(TxdResource(i));
       if (ms_memoryUsed < memory)
         return true;
     }
@@ -3321,21 +3425,21 @@ bool CStreaming::RemoveUnusedTxds(Int64 memory) {
 // so it's taken off the same one when the model stops waiting
 uint16 CStreaming::ms_anTxdPendingUsers[TXDSTORE_SIZE];
 uint16 CStreaming::ms_anAnimPendingUsers[NUM_ANIM_BLOCKS];
-int16 CStreaming::ms_anPendingModelTxd[NUM_RESOURCE_IDS];
-int16 CStreaming::ms_anPendingModelAnims[NUM_RESOURCE_IDS];
+int16 CStreaming::ms_anPendingModelTxd[NUM_RESOURCE_IDS_ALL];
+int16 CStreaming::ms_anPendingModelAnims[NUM_RESOURCE_IDS_ALL];
 
 void CStreaming::CountPendingModel(int32 index, bool bPending) {
   if (bPending) {
     int32 txd = -1;
     int32 anims = -1;
-    if (index < RESOURCE_ID_TXD) {
+    if (IsModelResource(index)) {
       CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
       if (pModelInfo) {
         txd = pModelInfo->GetTexDictionary();
         anims = pModelInfo->GetAnimFileIndex();
       }
-    } else if (index < RESOURCE_ID_COL)
-      txd = CTxdStore::GetParentTxdSlot(index - RESOURCE_ID_TXD);
+    } else if (IsTxdResource(index))
+      txd = CTxdStore::GetParentTxdSlot(GetResourceSlot(index));
     if (txd < 0 || txd >= TXDSTORE_SIZE)
       txd = -1;
     if (anims < 0 || anims >= NUM_ANIM_BLOCKS)
@@ -3382,9 +3486,8 @@ bool CStreaming::RemoveLeastUsedTxds(Int64 memory) {
   while (pToDelete != ms_pStartLoadedList) {
     index = (int32)(pToDelete - ms_aInfoForModel);
     pPrev = pToDelete->GetPrev();
-    if (index >= RESOURCE_ID_TXD && index < RESOURCE_ID_COL &&
-        !pToDelete->IsFlagSet(STRFLAG_LOADSCENE)) {
-      index -= RESOURCE_ID_TXD;
+    if (IsTxdResource(index) && !pToDelete->IsFlagSet(STRFLAG_LOADSCENE)) {
+      index = GetResourceSlot(index);
       if (CTxdStore::GetNumRefs(index) == 0) {
         // RemoveTxd: the same call, and the original waits on its late copy
         // (40c180), coming out after RemoveUnusedTxds as this does (#3750)
@@ -3420,17 +3523,17 @@ void CStreaming::MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
 }
 
 void CStreaming::MarkModelUsed(int32 index) {
-  if (index < 0 || index >= RESOURCE_ID_TXD)
+  if (!IsModelResource(index))
     return;
   MoveToFrontOfLoadedList(&ms_aInfoForModel[index], ms_pStartLoadedList);
   CBaseModelInfo *pModelInfo = CModelInfo::GetModelInfo(index);
   int32 txd = pModelInfo ? pModelInfo->GetTexDictionary() : -1;
   if (txd >= 0 && txd < TXDSTORE_SIZE) {
-    MoveToFrontOfLoadedList(&ms_aInfoForModel[txd + RESOURCE_ID_TXD],
+    MoveToFrontOfLoadedList(&ms_aInfoForModel[TxdResource(txd)],
                             ms_pStartLoadedList);
     int32 parent = CTxdStore::GetParentTxdSlot(txd);
     if (parent >= 0 && parent < TXDSTORE_SIZE)
-      MoveToFrontOfLoadedList(&ms_aInfoForModel[parent + RESOURCE_ID_TXD],
+      MoveToFrontOfLoadedList(&ms_aInfoForModel[TxdResource(parent)],
                               ms_pStartLoadedList);
   }
 }
@@ -3461,8 +3564,8 @@ void CStreaming::SetModelIsDeletable(int32 index) {
 }
 
 void CStreaming::SetModelTxdIsDeletable(int32 index) {
-  SetModelIsDeletable(CModelInfo::GetModelInfo(index)->GetTexDictionary() +
-                      RESOURCE_ID_TXD);
+  SetModelIsDeletable(
+      TxdResource(CModelInfo::GetModelInfo(index)->GetTexDictionary()));
 }
 
 void CStreaming::SetMissionDoesntRequireModel(int32 index) {
@@ -3475,9 +3578,9 @@ void CStreaming::SetMissionDoesntRequireModel(int32 index) {
       RemoveModel(index);
   }
 
-  if (index < RESOURCE_ID_TXD) {
+  if (IsModelResource(index)) {
     int32 txdIndex = CModelInfo::GetModelInfo(index)->GetTexDictionary();
-    SetMissionDoesntRequireModel(txdIndex + RESOURCE_ID_TXD);
+    SetMissionDoesntRequireModel(TxdResource(txdIndex));
   }
 }
 

@@ -196,7 +196,7 @@ void CTxdStore::GiveRotorBlurAlpha(int32 index, RwTexDictionary *pTxd) {
   if (donorSlot == -1)
     return;
   RwStream *pStream =
-      CStreaming::OpenResourceStream(donorSlot + RESOURCE_ID_TXD);
+      CStreaming::OpenResourceStream(CStreaming::TxdResource(donorSlot));
   if (pStream == nullptr)
     return;
   RwTexDictionary *pDonorTxd = nullptr;
@@ -340,7 +340,7 @@ void CTxdStore::RemoveRef(int32 index) {
   pTxdDef->refCount--;
 
   if (pTxdDef->refCount <= 0)
-    CStreaming::RemoveModel(index + RESOURCE_ID_TXD);
+    CStreaming::RemoveModel(CStreaming::TxdResource(index));
 }
 
 void CTxdStore::RemoveRefWithoutDelete(int32 index) {

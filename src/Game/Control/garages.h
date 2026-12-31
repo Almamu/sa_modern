@@ -381,6 +381,11 @@ public:
   static Int32 LastGaragePlayerWasIn;
   static CStoredCar aCarsInSafeHouse[NUM_SAFEHOUSES]
                                     [MAX_STORED_CARS_IN_SAFEHOUSE];
+  // not PC's (#6065): a stored car's place in aCarsInSafeHouse, the slot a
+  // save's record names it by (SaveModContent.h); -1 for one outside it.
+  // Whether it's a mod's car that isn't loaded, kept but never restored
+  static int32 GetStoredCarSlot(const CStoredCar *pStoredCar);
+  static bool IsStoredCarHidden(const CStoredCar *pStoredCar);
 
   static void Init();
   static void Shutdown();

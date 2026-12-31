@@ -84,6 +84,7 @@
 #include "../RwStuff/lights.h"
 #include "../RwStuff/setup.h"
 #include "../SaveLoad/GenericGameStorage.h"
+#include "../SaveLoad/SaveModContent.h"
 #include "../Task/TaskAttack.h"
 #include "../Task/TaskBasic.h"
 #include "../Task/TaskJumpFall.h"
@@ -247,6 +248,8 @@ bool CGame::Initialise(const char *pDatFile) {
 }
 
 void CGame::ReInitGameObjectVariables() {
+  // #6065: a new game or a load hides nothing of a mod's yet
+  CSaveModContent::Clear();
   // Fix from SilentPatch (MIT, by Silent): a New Game (or a load) started from
   // a game in progress keeps these from that game, as nothing below sets them
   // again: they're only set at the start (static initialisers, CCarCtrl::Init,
@@ -500,6 +503,8 @@ void CGame::InitialiseWhenRestarting() {
 
     if (CGenericGameStorage::GenericLoad(bWrongVersion)) {
       CTrain::InitTrains();
+      // #6065: what the load hid of a mod's, named once
+      CSaveModContent::ShowNotice();
     } else {
       int i;
       const int WaitLoopNumIterations = 50;

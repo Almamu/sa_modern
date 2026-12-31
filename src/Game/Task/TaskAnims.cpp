@@ -669,7 +669,7 @@ CTask *CTaskComplexPlayHandSignalAnim::ControlSubTask(CPed *pPed) {
     if (ms_animBlock == -1)
       ms_animBlock = CAnimManager::GetAnimationBlockIndex("ghands");
 
-    if (CStreaming::HasModelLoaded(ms_animBlock + RESOURCE_ID_IFP)) {
+    if (CStreaming::HasModelLoaded(CStreaming::IfpResource(ms_animBlock))) {
       if (!m_referencedAnims) {
         CAnimManager::AddAnimBlockRef(ms_animBlock);
         m_referencedAnims = true;

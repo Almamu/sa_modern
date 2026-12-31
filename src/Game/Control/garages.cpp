@@ -37,6 +37,8 @@
 #include "../Peds/copped.h"
 #include "../Renderer/Streaming.h"
 #include "../Renderer/font.h"
+#include "../SaveLoad/GenericGameStorage.h"
+#include "../SaveLoad/SaveModContent.h"
 #include "../Task/TaskTypes.h"
 #include "../Text/messages.h"
 #include "../Text/text.h"
@@ -2177,12 +2179,38 @@ CVehicle *CStoredCar::RestoreCar() {
   return nullptr;
 }
 
+int32 CGarages::GetStoredCarSlot(const CStoredCar *pStoredCar) {
+  ptrdiff_t slot = pStoredCar - &aCarsInSafeHouse[0][0];
+  return slot >= 0 && slot < NUM_SAFEHOUSES * MAX_STORED_CARS_IN_SAFEHOUSE
+             ? (int32)slot
+             : -1;
+}
+
+bool CGarages::IsStoredCarHidden(const CStoredCar *pStoredCar) {
+  int32 slot = GetStoredCarSlot(pStoredCar);
+  return slot >= 0 &&
+         CSaveModContent::IsHidden(CGenericGameStorage::BLOCK_GARAGES, slot);
+}
+
 void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars,
                                                Int32 MaxNumStored) {
   Int32 C;
+  // #6065: a hidden car (a mod's that isn't loaded, SaveModContent.h) keeps
+  // its place while the others have room: the cars stored take the other
+  // places first, in order, and a hidden car's place only after them, which
+  // drops it
+  Int32 Order[MAX_STORED_CARS_IN_SAFEHOUSE];
+  Int32 NumOrder = 0;
 
   for (C = 0; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
-    aStoredCars[C].ModelIndex = 0;
+    if (!CGarages::IsStoredCarHidden(&aStoredCars[C])) {
+      aStoredCars[C].ModelIndex = 0;
+      Order[NumOrder++] = C;
+    }
+  }
+  for (C = 0; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
+    if (CGarages::IsStoredCarHidden(&aStoredCars[C]))
+      Order[NumOrder++] = C;
   }
 
   C = 0;
@@ -2199,7 +2227,10 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars,
         if (C < MIN(MaxNumStored, MAX_STORED_CARS_IN_SAFEHOUSE) &&
             !EntityHasASphereWayOutsideGarage(pVehicle,
                                               GARAGE_STORE_CAR_SPHERE_MARGIN)) {
-          aStoredCars[C].StoreCar(pVehicle);
+          CSaveModContent::Reuse(
+              CGenericGameStorage::BLOCK_GARAGES,
+              CGarages::GetStoredCarSlot(&aStoredCars[Order[C]]));
+          aStoredCars[Order[C]].StoreCar(pVehicle);
           C++;
         }
 
@@ -2213,7 +2244,8 @@ void CGarage::StoreAndRemoveCarsForThisHideOut(CStoredCar *aStoredCars,
   }
 
   for (; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
-    aStoredCars[C].ModelIndex = 0;
+    if (!CGarages::IsStoredCarHidden(&aStoredCars[Order[C]]))
+      aStoredCars[Order[C]].ModelIndex = 0;
   }
 }
 
@@ -2301,8 +2333,11 @@ bool CGarage::RestoreCarsForThisHideOut(CStoredCar *aStoredCars) {
   Int32 C;
   CVehicle *pVehicle;
 
+  // #6065: a hidden car (a mod's that isn't loaded, SaveModContent.h) isn't
+  // restored, not even as PC's look-alike, and counts as done
   for (C = 0; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
-    if (aStoredCars[C].ModelIndex) {
+    if (aStoredCars[C].ModelIndex &&
+        !CGarages::IsStoredCarHidden(&aStoredCars[C])) {
       pVehicle = aStoredCars[C].RestoreCar();
 
       if (pVehicle) {
@@ -2314,7 +2349,8 @@ bool CGarage::RestoreCarsForThisHideOut(CStoredCar *aStoredCars) {
   }
 
   for (C = 0; C < MAX_STORED_CARS_IN_SAFEHOUSE; C++) {
-    if (aStoredCars[C].ModelIndex)
+    if (aStoredCars[C].ModelIndex &&
+        !CGarages::IsStoredCarHidden(&aStoredCars[C]))
       return false;
   }
   return true;

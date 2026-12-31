@@ -15,9 +15,11 @@ using TxdDef = struct {
   uint32 m_hashKey;
 };
 
-// the texture dictionary slots (RESOURCE_ID_COL - RESOURCE_ID_TXD); Android's
-// name, which its text marks as its own and not confirmed
-#define TXDSTORE_SIZE 5000
+// the texture dictionary slots; Android's name, which its text marks as its
+// own and not confirmed. PC's 5000 (RESOURCE_ID_COL - RESOURCE_ID_TXD); #6065:
+// the slots past them have streaming ids of their own (Streaming.h's
+// RESOURCE_TXD_SLOTS)
+#define TXDSTORE_SIZE 20000
 // the "*" slots Initialise adds for GetSpecialTxdSlot. Real name unknown:
 // Android has the literal
 #define NUM_TXD_SPECIAL_SLOTS 4 // real name unknown

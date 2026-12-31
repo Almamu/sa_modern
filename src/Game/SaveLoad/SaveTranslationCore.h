@@ -133,6 +133,15 @@ public:
                           // link (int16)
     ENTRYEXIT_STACK = 14, // ENTRYEXIT: the stack when an entry of it is past
                           // PC's 400: each entry's index (int16)
+    // #6065: a mod's models, by name (SaveModContent.h)
+    MODEL_NAME = 20,      // any block: the name of a slot's model, which PC's
+                          // form holds as PC's look-alike or as none
+    PICKUP_MODEL = 21,    // PICKUPS: a pickup of PC's 620 whose model PC's
+                          // form can't hold, none there (CPickupSerialize)
+    STREAMING_NAMED = 22, // STREAMING: a loaded resource past PC's ids: its
+                          // flags (uint8), then its image entry's name
+    IPL_NAMED = 23,       // IPLS: a loaded and ignored IPL slot past PC's 256:
+                          // its name
   };
   // #6065: the order whole entries are kept in when the record doesn't fit
   // (docs/saves.md, "The save record")

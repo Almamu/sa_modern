@@ -109,7 +109,7 @@ RwTexture *CClothesBuilder::PutOnClothes(RwTexture *pDest, int32 txd,
       PlaceTextureOnTopOfTexture(pDest, pTexture);
     else
       pDest = CopyTexture(pTexture);
-    CStreaming::RemoveModel(txd + RESOURCE_ID_TXD);
+    CStreaming::RemoveModel(CStreaming::TxdResource(txd));
     return pDest;
   }
 
@@ -177,7 +177,7 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
   } else
     BlendTextures(pTexture, pFat, pRipped, normal, fatness, strength,
                   CLOTHES_BLEND_NUM_COLOURS);
-  CStreaming::RemoveModel(torsoTxdIndex + RESOURCE_ID_TXD);
+  CStreaming::RemoveModel(CStreaming::TxdResource(torsoTxdIndex));
   PutOnClothes(pTexture, chainTxdIndexA, CKeyGen::GetUppercaseKey(legsTxdName),
                &legsTxdIndex);
   RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_SHIRT]);
@@ -194,7 +194,7 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
   pTexture = CopyTexture(pNormal);
   BlendTextures(pTexture, pFat, pRipped, normal, fatness, strength,
                 CLOTHES_BLEND_NUM_COLOURS);
-  CStreaming::RemoveModel(legsTxdIndex + RESOURCE_ID_TXD);
+  CStreaming::RemoveModel(CStreaming::TxdResource(legsTxdIndex));
   if (pTextureKeys[CLOTHES_TEX_HEAD])
     PutOnClothes(pTexture, chainTxdIndexA, pTextureKeys[CLOTHES_TEX_HEAD],
                  &faceTxdIndex);
@@ -223,7 +223,7 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
           fatness / (normal + fatness + strength), CLOTHES_BLEND_NUM_COLOURS);
   } else
     pTexture = CopyTexture(GetFirstTexture(pTxd));
-  CStreaming::RemoveModel(faceTxdIndex + RESOURCE_ID_TXD);
+  CStreaming::RemoveModel(CStreaming::TxdResource(faceTxdIndex));
   RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_HEAD]);
   RwTexDictionaryAddTexture(pTargetTxd, pTexture);
 
@@ -266,7 +266,7 @@ void CClothesBuilder::ConstructTextures(RwTexDictionary *pTargetTxd,
     // as the original has them (one statement gives txd esi)
     pTexture = GetFirstTexture(CTxdStore::GetTxd(txd));
     pTexture = CopyTexture(pTexture);
-    CStreaming::RemoveModel(txd + RESOURCE_ID_TXD);
+    CStreaming::RemoveModel(CStreaming::TxdResource(txd));
     if (pTexture) {
       RwTextureSetName(pTexture, clothesTextureNames[CLOTHES_EXTRA1]);
       RwTexDictionaryAddTexture(pTargetTxd, pTexture);
@@ -322,7 +322,7 @@ int32 CClothesBuilder::RequestTexture(uint32 key) {
 
   uint32 fullKey = CKeyGen::AppendStringToKey(key, ".TXD");
   gPlayerImageDir.FindItem(fullKey, posn, size);
-  CStreaming::RequestFile(txd + RESOURCE_ID_TXD, posn, size,
+  CStreaming::RequestFile(CStreaming::TxdResource(txd), posn, size,
                           CClothes::ms_clothesImageId,
                           STRFLAG_DONTDELETE | STRFLAG_PRIORITY_LOAD);
   return txd;

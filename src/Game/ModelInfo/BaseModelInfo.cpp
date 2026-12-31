@@ -10,7 +10,7 @@ CBaseModelInfo::CBaseModelInfo() : m_numRefs(0), m_txdIndex(-1) {}
 void CBaseModelInfo::SetModelName(const char *pName) {
   uint32 oldKey = m_hashKey;
   m_hashKey = CKeyGen::GetUppercaseKey(pName);
-  CModelInfo::NoteModelName(this, oldKey); // #6064
+  CModelInfo::NoteModelName(this, oldKey, pName); // #6064, #6065
 }
 
 void CBaseModelInfo::Init() {

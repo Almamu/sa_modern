@@ -5,6 +5,7 @@
 #include "../Templates/Store.h"
 #include "BaseModelInfo.h" // GetColModel's and GetBoundingBox's bodies in the class need CBaseModelInfo
 
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -33,7 +34,14 @@ class CWeaponModelInfo;
 #define MODELID_BODYPART_1 380
 #define MODELID_BODYPART_2 381
 
-#define NUM_MODEL_INFOS 20000
+// the model ids: PC's 20000, and (#6065) the ids past the stock ranges, from
+// NUM_RESOURCE_IDS (Streaming.h) to the last an int16 holds, as CEntity's
+// m_nModelIndex and the saved model ids do. The ids from MODEL_ID_STOCK_END to
+// NUM_RESOURCE_IDS are the texture dictionaries' and the other kinds' streaming
+// ids, never a model's (CModelInfo::IsModelIndexValid)
+#define NUM_MODEL_INFOS 32768
+#define MODEL_ID_STOCK_END 20000   // real name unknown: PC's NUM_MODEL_INFOS
+#define MODEL_ID_EXTRA_START 26316 // real name unknown: NUM_RESOURCE_IDS
 
 // the model info stores' sizes (ModelInfo.cpp). Real names unknown: Android has
 // the literals. #6064: each is its store's first block, and a store takes
@@ -65,6 +73,9 @@ class CModelInfo {
   // walks through ms_modelInfoPtrs found
   static std::unordered_map<uint32, std::vector<int32>> ms_idsByKey;
   static std::unordered_map<const CBaseModelInfo *, int32> ms_idOfModel;
+  // new (#6065): each model's name, as its .ide line gave it (the model infos
+  // keep only its key), for what a save keeps of a mod's models by name
+  static std::unordered_map<int32, std::string> ms_nameOfId;
   static void AddToNameIndex(uint32 key, int32 index);
   static void RemoveFromNameIndex(uint32 key, int32 index);
 
@@ -93,7 +104,12 @@ public:
   static void ConstructMloClumps();
   // #6064: out of line, as it keeps the name index (ModelInfo.cpp)
   static void SetModelInfo(int32 index, CBaseModelInfo *pModelInfo);
-  static void NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey);
+  static void NoteModelName(CBaseModelInfo *pModelInfo, uint32 oldKey,
+                            const char *pName);
+  // #6065: a model's name (ms_nameOfId), "" for none; and the id of a name,
+  // -1 for none
+  static const char *GetModelName(int32 index);
+  static int32 GetModelIdFromName(const char *pName);
   // libGTASA's DWARF declares this (ModelInfo.h:103 private); no libGTASA unit
   // defines it
 private:

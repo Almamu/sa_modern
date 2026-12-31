@@ -48,7 +48,7 @@ void GtasamfResources::SlotSet(gtasamf_i32 slot, gtasamf_i32 image,
 }
 
 void GtasamfResources::SlotSetNextOnCd(gtasamf_i32 slot, gtasamf_i32 next) {
-  CStreaming::ms_aInfoForModel[slot].SetNextModelOnCd((int16)next);
+  CStreaming::ms_aInfoForModel[slot].SetNextModelOnCd((int32)next);
 }
 
 gtasamf_u32 GtasamfResources::BufferSectors() {
@@ -75,7 +75,7 @@ const char *GTASAMF_CDECL GtasamfArchiveName(gtasamf_i32 image) {
 gtasamf_u32 GTASAMF_CDECL GtasamfArchiveHandle(gtasamf_i32 image) {
   return GtasamfResources::ArchiveHandle(image);
 }
-gtasamf_i32 GTASAMF_CDECL GtasamfSlotCount() { return NUM_RESOURCE_IDS; }
+gtasamf_i32 GTASAMF_CDECL GtasamfSlotCount() { return NUM_RESOURCE_IDS_ALL; }
 void GTASAMF_CDECL GtasamfSlotGet(gtasamf_i32 slot, gtasamf_i32 *image,
                                   gtasamf_u32 *posn, gtasamf_u32 *size,
                                   gtasamf_i32 *status, gtasamf_i32 *nextOnCd) {
@@ -111,7 +111,7 @@ gtasamf_i32 GTASAMF_CDECL GtasamfSlotForName(const char *entry) {
   }
   if (!CGeneral::faststricmp(dot, ".txd")) {
     int32 slot = CTxdStore::FindTxdSlot(name);
-    return slot >= 0 ? RESOURCE_ID_TXD + slot : -1;
+    return slot >= 0 ? CStreaming::TxdResource(slot) : -1;
   }
   return -1;
 }

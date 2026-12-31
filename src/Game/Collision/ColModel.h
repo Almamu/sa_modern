@@ -123,16 +123,19 @@ public:
 // 0x30 bytes, the col model pool's stride
 class CColModel : public CBoundingBox {
 public:
-  uint8 m_level;                   // 0x28
-  uint8 m_hasCollisionVolumes : 1; // 0x29
+  // the collision file's slot (CColStore). #6065: a uint16, PC's uint8, for
+  // the slots past 255 (NUM_COL_SLOTS); the bits after it move into PC's
+  // padding byte, so the structure keeps its size. Nothing saves it
+  uint16 m_level;                  // 0x28
+  uint8 m_hasCollisionVolumes : 1; // 0x2a, PC's 0x29
   uint8 m_useSingleAlloc : 1;
   // Android's third bit, by its place. Here the constructor sets it and the
   // destructor frees the data only when it's set, and nothing frees
   // uncompressed data, so what it means here is unconfirmed
   uint8 m_deleteUncompressed : 1;
   CCollisionData *m_pColData; // 0x2c
-  void SetLevel(uint8 level) { m_level = level; }
-  uint8 GetLevel() { return m_level; }
+  void SetLevel(int32 level) { m_level = (uint16)level; }
+  int32 GetLevel() { return m_level; }
   CColModel();
   ~CColModel();
   static void *operator new(size_t nSize);

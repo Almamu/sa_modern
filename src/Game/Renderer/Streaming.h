@@ -5,6 +5,9 @@
 #include "../IOP/cdstream/CdStream.h" // CDSTREAM_IMAGE_NAME_LENGTH, MAX_CDIMAGES
 #include "../Templates/LinkList.h"
 
+#include <string>
+#include <unordered_map>
+
 class CDirectory;
 class CEntity;
 class CLoadedCarGroup;
@@ -35,6 +38,54 @@ enum {
 #define RESOURCE_ID_LISTS 26312
 #define NUM_RESOURCE_IDS 26316
 #define NUM_STREAMED_SCRIPTS (RESOURCE_ID_LISTS - RESOURCE_ID_SCM) // Android's
+
+// #6065: the ids past PC's. PC's numbering keeps its places (the bases above,
+// to NUM_RESOURCE_IDS), so a save's STREAMING block, and everything that names
+// a model or a slot by its id, means what it means in PC. Past it:
+// - the models past the stock ranges, at the ids their .ide lines give, from
+//   NUM_RESOURCE_IDS to RESOURCE_ID_EXTRA - 1: the last an int16 holds, as
+//   CEntity's m_nModelIndex and the other model ids do (NUM_MODEL_INFOS,
+//   ModelInfo.h). The ids from RESOURCE_ID_TXD to NUM_RESOURCE_IDS aren't
+//   models;
+// - the texture dictionaries, collision files, IPLs and animation files past
+//   PC's counts, each kind a range of its own from RESOURCE_ID_EXTRA on, as
+//   long as its store grew. The path regions (the map's 64), the car recordings
+//   and the streamed scripts keep PC's counts.
+// CStreaming::GetResourceId, GetResourceType and GetResourceSlot go between a
+// kind's slot and its id. Not PC's: real names unknown
+#define RESOURCE_TXD_SLOTS 20000 // TXDSTORE_SIZE (TxdStore.h); PC's 5000
+#define RESOURCE_COL_SLOTS 2048  // NUM_COL_SLOTS (ColStore.h); PC's 255
+#define RESOURCE_IPL_SLOTS 2048  // MAX_IPLDEFS (ColAccel.h); PC's 256
+#define RESOURCE_IFP_SLOTS 512   // NUM_ANIM_BLOCKS (AnimManager.h); PC's 180
+#define RESOURCE_ID_EXTRA 32768
+#define RESOURCE_ID_EXTRA_TXD RESOURCE_ID_EXTRA
+#define RESOURCE_ID_EXTRA_COL                                                  \
+  (RESOURCE_ID_EXTRA_TXD + RESOURCE_TXD_SLOTS -                                \
+   (RESOURCE_ID_COL - RESOURCE_ID_TXD))
+#define RESOURCE_ID_EXTRA_IPL                                                  \
+  (RESOURCE_ID_EXTRA_COL + RESOURCE_COL_SLOTS -                                \
+   (RESOURCE_ID_IPL - RESOURCE_ID_COL))
+#define RESOURCE_ID_EXTRA_IFP                                                  \
+  (RESOURCE_ID_EXTRA_IPL + RESOURCE_IPL_SLOTS -                                \
+   (RESOURCE_ID_DAT - RESOURCE_ID_IPL))
+// every id, PC's and the ones past them: ms_aInfoForModel's size
+#define NUM_RESOURCE_IDS_ALL                                                   \
+  (RESOURCE_ID_EXTRA_IFP + RESOURCE_IFP_SLOTS -                                \
+   (RESOURCE_ID_RRR - RESOURCE_ID_IFP))
+
+// #6065: the kinds of resource (CStreaming::GetResourceType)
+enum eResourceType {
+  RESOURCE_TYPE_MODEL,
+  RESOURCE_TYPE_TXD,
+  RESOURCE_TYPE_COL,
+  RESOURCE_TYPE_IPL,
+  RESOURCE_TYPE_DAT,
+  RESOURCE_TYPE_IFP,
+  RESOURCE_TYPE_RRR,
+  RESOURCE_TYPE_SCM,
+  RESOURCE_TYPE_LIST, // the loaded and requested lists' ends
+  RESOURCE_TYPE_NONE, // an id that's none of them
+};
 
 // the streaming channels (CdStream's first two) and the models one channel's
 // read can hold. Real names unknown: Android has the literals
@@ -90,12 +141,14 @@ enum {
   STRINFO_LOADING_LARGEFILE,
 };
 
-// 0x14 bytes: LoadEverythingBecauseCutsceneDeletedAllOfIt indexes
-// ms_aInfoForModel with that stride, and reads m_flags at 6
+// 0x14 bytes in PC: LoadEverythingBecauseCutsceneDeletedAllOfIt indexes
+// ms_aInfoForModel with that stride, and reads m_flags at 6. #6065: the links
+// are int32s, since the ids go past an int16's (NUM_RESOURCE_IDS_ALL); nothing
+// saves the structure
 class CStreamingInfo {
-  int16 m_nextIndex;
-  int16 m_prevIndex;
-  int16 m_nextModelOnCd;
+  int32 m_nextIndex;
+  int32 m_prevIndex;
+  int32 m_nextModelOnCd;
   uint8 m_flags;
   uint8 m_image;
   uint32 m_cdPosn;
@@ -138,8 +191,8 @@ public:
   uint32 GetCdSize();
   bool GetCdPosnAndSize(uint32 &posn, uint32 &size);
   void SetCdPosnAndSize(uint32 posn, uint32 size);
-  int16 GetNextModelOnCd() { return m_nextModelOnCd; }
-  void SetNextModelOnCd(int16 next) { m_nextModelOnCd = next; }
+  int32 GetNextModelOnCd() { return m_nextModelOnCd; }
+  void SetNextModelOnCd(int32 next) { m_nextModelOnCd = next; }
   void SetCdImage(int32 image) { m_image = image; }
   static void SetArrayBase(CStreamingInfo *pBase) { ms_pArrayBase = pBase; }
   uint32 GetLetGoAt() { return m_letGoAt; }
@@ -303,27 +356,70 @@ public:
   static void RemoveCarModel(Int32 modelId);
   static void SetLoadVehiclesInLoadScene(bool bLoad);
   static void LoadInitialWeapons();
+  // #6065: a kind's slot as its id, -1 past the kind's store (eResourceType;
+  // a model's id is its own); an id's kind, and its slot in its kind
+  static int32 GetResourceId(int32 type, int32 slot);
+  static int32 GetResourceType(int32 index) {
+    if (index >= 0 && index < RESOURCE_ID_TXD)
+      return RESOURCE_TYPE_MODEL;
+    return GetOtherResourceType(index);
+  }
+  static int32 GetResourceSlot(int32 index);
+  static bool IsModelResource(int32 index) {
+    return GetResourceType(index) == RESOURCE_TYPE_MODEL;
+  }
+  static bool IsTxdResource(int32 index) {
+    return GetResourceType(index) == RESOURCE_TYPE_TXD;
+  }
+  static bool IsColResource(int32 index) {
+    return GetResourceType(index) == RESOURCE_TYPE_COL;
+  }
+  static bool IsIplResource(int32 index) {
+    return GetResourceType(index) == RESOURCE_TYPE_IPL;
+  }
+  static bool IsIfpResource(int32 index) {
+    return GetResourceType(index) == RESOURCE_TYPE_IFP;
+  }
+  // #6065: the name of an id past PC's (its image entry's, "NAME.EXT": the
+  // save keeps those by name), "" for none; and the id of such a name, -1 for
+  // none
+  static const char *GetExtraResourceName(int32 index);
+  static int32 FindExtraResource(const char *pName);
+  static void NoteExtraResourceName(int32 index, const char *pName,
+                                    const char *pExtension);
+  static int32 TxdResource(int32 slot) {
+    return GetResourceId(RESOURCE_TYPE_TXD, slot);
+  }
+  static int32 ColResource(int32 slot) {
+    return GetResourceId(RESOURCE_TYPE_COL, slot);
+  }
+  static int32 IplResource(int32 slot) {
+    return GetResourceId(RESOURCE_TYPE_IPL, slot);
+  }
+  static int32 IfpResource(int32 slot) {
+    return GetResourceId(RESOURCE_TYPE_IFP, slot);
+  }
   // The txd pair, PC's: mobile streams no txds. Real names unknown: named as
   // the groups below (RequestTxd was 407100)
   static void RequestTxd(int32 index, int32 flags) {
-    RequestModel(index + RESOURCE_ID_TXD, flags);
+    RequestModel(TxdResource(index), flags);
   }
-  static void RemoveTxd(int32 index) { RemoveModel(index + RESOURCE_ID_TXD); }
+  static void RemoveTxd(int32 index) { RemoveModel(TxdResource(index)); }
   static void RequestCollisionModels(int32 index, int32 flags) {
-    RequestModel(index + RESOURCE_ID_COL, flags);
+    RequestModel(ColResource(index), flags);
   }
   static void RemoveCollisionModels(int32 index) {
-    RemoveModel(index + RESOURCE_ID_COL);
+    RemoveModel(ColResource(index));
   }
   static uint32 GetCollisionFlags(int32 index) {
-    return GetModelFlags(index + RESOURCE_ID_COL);
+    return GetModelFlags(ColResource(index));
   }
   static void RequestIpl(int32 index, int32 flags) {
-    RequestModel(index + RESOURCE_ID_IPL, flags);
+    RequestModel(IplResource(index), flags);
   }
-  static void RemoveIpl(int32 index) { RemoveModel(index + RESOURCE_ID_IPL); }
+  static void RemoveIpl(int32 index) { RemoveModel(IplResource(index)); }
   static uint32 GetIplFlags(int32 index) {
-    return GetModelFlags(index + RESOURCE_ID_IPL);
+    return GetModelFlags(IplResource(index));
   }
   static void RequestPathRegion(int32 index, int32 flags) {
     RequestModel(index + RESOURCE_ID_DAT, flags);
@@ -332,16 +428,14 @@ public:
     RemoveModel(index + RESOURCE_ID_DAT);
   }
   static void RequestAnimations(int32 index, int32 flags) {
-    RequestModel(index + RESOURCE_ID_IFP, flags);
+    RequestModel(IfpResource(index), flags);
   }
-  static void RemoveAnimations(int32 index) {
-    RemoveModel(index + RESOURCE_ID_IFP);
-  }
+  static void RemoveAnimations(int32 index) { RemoveModel(IfpResource(index)); }
   static void SetAnimationsAreDeletable(int32 index) {
-    SetModelIsDeletable(index + RESOURCE_ID_IFP);
+    SetModelIsDeletable(IfpResource(index));
   }
   static void SetMissionDoesntRequireAnimations(int32 index) {
-    SetMissionDoesntRequireModel(index + RESOURCE_ID_IFP);
+    SetMissionDoesntRequireModel(IfpResource(index));
   }
   static void RequestScript(int32 index, int32 flags) {
     RequestModel(index + RESOURCE_ID_SCM, flags);
@@ -474,7 +568,7 @@ private:
   static bool ms_disableStreaming;
 
 public:
-  static CStreamingInfo ms_aInfoForModel[NUM_RESOURCE_IDS];
+  static CStreamingInfo ms_aInfoForModel[NUM_RESOURCE_IDS_ALL];
 
 private:
   static uint32 ms_imageOffsets[NUM_STREAMING_IMAGES];
@@ -513,16 +607,17 @@ private:
   static bool m_bBoatsNeeded;
 
   // sa_modern's, not PC's (streaming.cpp says more at each). #5778: when each
-  // vehicle model was last asked for (WasVehicleJustRequested)
-  static uint32 ms_anVehicleRequestedAt[RESOURCE_ID_TXD];
+  // vehicle model was last asked for (WasVehicleJustRequested), by model id
+  // (#6065: the ids past the stock ranges too, RESOURCE_ID_EXTRA's)
+  static uint32 ms_anVehicleRequestedAt[RESOURCE_ID_EXTRA];
   // #5708: the waiting models that use each TXD and anim file
   // (CountPendingModel), and the TXD and anim file each model counted. The
   // first two are TXDSTORE_SIZE and NUM_ANIM_BLOCKS long (streaming.cpp), which
   // this header doesn't include
   static uint16 ms_anTxdPendingUsers[];
   static uint16 ms_anAnimPendingUsers[];
-  static int16 ms_anPendingModelTxd[NUM_RESOURCE_IDS];
-  static int16 ms_anPendingModelAnims[NUM_RESOURCE_IDS];
+  static int16 ms_anPendingModelTxd[NUM_RESOURCE_IDS_ALL];
+  static int16 ms_anPendingModelAnims[NUM_RESOURCE_IDS_ALL];
 #if defined(PLATFORM_LINUX)
   // #5705: sa.ini's StreamingPrefetch (-1 until read), and whether
   // LoadAllRequestedModels has the hints paused
@@ -540,6 +635,18 @@ private:
   static void ReadFailed(uint32 posn, uint32 size);
   // #4860: an entity whose escalator is running isn't let go
   static bool EntityOwnsActiveEscalator(CEntity *pEntity);
+  // #6065: each kind's PC ids (its base and count), and where its slots past
+  // PC's count go (their base, and the kind's slots in all; -1 and 0 for the
+  // models, whose ids are their own, and the kinds that keep PC's counts)
+  struct ResourceRange {
+    int32 base, count, extraBase, slots;
+  };
+  static const ResourceRange ms_aResourceRanges[RESOURCE_TYPE_NONE];
+  // the names of the ids past PC's, both ways (NoteExtraResourceName)
+  static std::unordered_map<int32, std::string> ms_extraNames;
+  static std::unordered_map<std::string, int32> ms_extraIds;
+  // GetResourceType's kinds but the models below RESOURCE_ID_TXD
+  static int32 GetOtherResourceType(int32 index);
   // #5708: the loaded list kept in the order the models were used
   static void MoveToFrontOfLoadedList(CStreamingInfo *pInfo,
                                       CStreamingInfo *pStart);
@@ -556,5 +663,5 @@ public:
 private:
   // sa_modern's, not PC's (#5711, #5712; streaming.cpp): each file's failed
   // loads in a row, STREAMING_GIVEN_UP once given up
-  static uint8 ms_anLoadFailures[NUM_RESOURCE_IDS];
+  static uint8 ms_anLoadFailures[NUM_RESOURCE_IDS_ALL];
 };

@@ -1269,7 +1269,7 @@ void CRadar::RequestMapSection(int32 x, int32 y) {
   if (!ClipRadarTileCoords(x, y)) {
     int32 tex = x + y * RADAR_NUM_TILES;
     if (gRadarTextures[tex] != -1)
-      CStreaming::RequestModel(gRadarTextures[tex] + RESOURCE_ID_TXD,
+      CStreaming::RequestModel(CStreaming::TxdResource(gRadarTextures[tex]),
                                STRFLAG_DONTDELETE | STRFLAG_FORCE_LOAD);
   }
 }
