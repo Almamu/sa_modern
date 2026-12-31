@@ -60,8 +60,12 @@ int32 CSaveModContent::LoadModel(uint8 block, int32 slot, int32 pcModel) {
   memcpy(name.text, pKept->data.data(), length);
   name.text[length] = '\0';
   int32 model = CModelInfo::GetModelIdFromName(name.text);
-  if (model >= 0)
+  if (model >= 0) {
+    PortLogInfo("saves: block %d's slot %d is the model %s (%d), PC's form's "
+                "%d (#6065)\n",
+                (int)block, (int)slot, name.text, (int)model, (int)pcModel);
     return model;
+  }
   ms_hidden[std::make_pair(block, slot)] = name;
   NoteSkipped(name);
   PortLogInfo("saves: block %d's slot %d is the model %s, which isn't "
