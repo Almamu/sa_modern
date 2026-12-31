@@ -114,7 +114,7 @@ static RpAtomic *copyAtomicGeometry(RpAtomic *pAtomic) {
 #define GRASS_PS2_MESH_VERTICES 32 // the PS2's numGrassModelVertices
 #define GRASS_PS2_QUAD_VERTICES 4
 
-static bool copyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
+bool CPlantMgr::CopyAtomicGeometryPS2Quads(RpAtomic *pAtomic) {
   RpGeometry *pGeometry = RpAtomicGetGeometry(pAtomic);
   const RpMeshHeader *pHeader = pGeometry->mesh;
   if (!pHeader || pHeader->numMeshes == 0)
@@ -182,8 +182,8 @@ static bool8 setGeometryPreLitLum(RpGeometry *pGeometry, CRGBA color) {
 // geometry keeps its prelit colours (set to white here) and drops its normals
 // and lighting, as the mask the original clears (0x30) says.
 // PS2 Visuals (#5791): bPS2Quads makes the PS2's 8 quads of each model
-// (copyAtomicGeometryPS2Quads), and a model that doesn't load or doesn't fit
-// fails the set, where PC's would crash
+// (CPlantMgr::CopyAtomicGeometryPS2Quads), and a model that doesn't load or
+// doesn't fit fails the set, where PC's would crash
 static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames,
                                bool bPS2Quads = false) {
   char path[128];
@@ -204,7 +204,7 @@ static bool8 loadGrassModelSet(RpAtomic **ppAtomics, const char **ppNames,
     SetFilterModeOnAtomicsTextures(pAtomic, rwFILTERMIPLINEAR);
     if (!bPS2Quads)
       copyAtomicGeometry(pAtomic);
-    else if (!copyAtomicGeometryPS2Quads(pAtomic)) {
+    else if (!CPlantMgr::CopyAtomicGeometryPS2Quads(pAtomic)) {
       RpClumpDestroy(pClump);
       return false;
     }

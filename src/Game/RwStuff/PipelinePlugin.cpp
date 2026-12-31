@@ -46,8 +46,8 @@ static RwInt32 PipelineStreamGetSize(const void *pData, RwInt32 offset,
 // their env map and UV animation forms, and the vehicles'), so the buildings
 // and cars are drawn as PC's are. The peds' (0x53F20088, CarFXRenderer.cpp's
 // skinned one) and RenderWare's own have no PC pipeline ID
-static RwBool PipelinePS2Rights(void *pObject, RwInt32 offset, RwInt32 size,
-                                RwUInt32 extraData) {
+RwBool CPipelinePlugin::PipelinePS2Rights(void *pObject, RwInt32 offset,
+                                          RwInt32 size, RwUInt32 extraData) {
   uint32 pipelineID = 0;
 
   switch (extraData) {
@@ -91,7 +91,8 @@ RwBool PipelinePluginAttach() {
   if (gPluginOffset != -1 &&
       (RpAtomicRegisterPlugin(0, rwID_PDSPLUGIN, nullptr, nullptr, nullptr) <
            0 ||
-       RpAtomicSetStreamRightsCallBack(rwID_PDSPLUGIN, PipelinePS2Rights) < 0 ||
+       RpAtomicSetStreamRightsCallBack(
+           rwID_PDSPLUGIN, CPipelinePlugin::PipelinePS2Rights) < 0 ||
        !_rpSkyMaterialPipePluginAttach()))
     gPluginOffset = -1;
 
