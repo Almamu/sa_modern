@@ -8688,26 +8688,11 @@ void CAutomobile::ProcessCarWheelPair(int32 nWheel1, int32 nWheel2,
 #pragma optimize("", on)
 #endif
 
-float CAutomobile::GetCarRoll() {
-  float fRoll = GetMatrix().GetRight().Magnitude2D();
+// PC's sums read only the matrix, so they're CVehicle's now, where a bike, boat
+// or train has them too (#6188)
+float CAutomobile::GetCarRoll() { return GetMatrixRoll(); }
 
-  if (GetMatrix().GetUp().z < 0.0f)
-    fRoll *= -1.0f;
-
-  fRoll = CMaths::ATan2(GetMatrix().GetRight().z, fRoll);
-  fRoll = RADTODEG(fRoll);
-
-  return fRoll;
-}
-
-float CAutomobile::GetCarPitch() {
-  float fPitch = GetMatrix().GetForward().Magnitude2D();
-
-  if (GetMatrix().GetUp().z < 0.0f)
-    fPitch *= -1.0f;
-
-  return CMaths::ATan2(GetMatrix().GetForward().z, fPitch);
-}
+float CAutomobile::GetCarPitch() { return GetMatrixPitch(); }
 
 float CAutomobile::FindWheelWidth(bool bRear) {
   float fWidth = AsVehicleModelInfo(CModelInfo::GetModelInfo(m_nModelIndex))
