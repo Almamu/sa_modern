@@ -81,10 +81,14 @@ Int8 CRunningScript::ProcessCommands300To399(Int32 CurrCommand) {
     NewZ = *(float *)&ScriptParams[2];
     if (NewZ > SCRIPT_FIND_GROUND_Z)
       NewZ += 0.015f;
-    CarGeneratorIndex = CTheCarGenerators::CreateCarGenerator(
-        NewX, NewY, NewZ, *(float *)&ScriptParams[3], ScriptParams[4],
-        ScriptParams[5], ScriptParams[6], ScriptParams[7], ScriptParams[8],
-        ScriptParams[9], ScriptParams[10], ScriptParams[11], 0, true);
+    // a model that's neither -1 (a random car) nor a vehicle's makes no
+    // generator (-1), so none is saved (#6181, see IsGeneratorModelValid)
+    CarGeneratorIndex = -1;
+    if (CTheCarGenerators::IsGeneratorModelValid(ScriptParams[4]))
+      CarGeneratorIndex = CTheCarGenerators::CreateCarGenerator(
+          NewX, NewY, NewZ, *(float *)&ScriptParams[3], ScriptParams[4],
+          ScriptParams[5], ScriptParams[6], ScriptParams[7], ScriptParams[8],
+          ScriptParams[9], ScriptParams[10], ScriptParams[11], 0, true);
     ScriptParams[0] = CarGeneratorIndex;
     StoreParameters(1);
     return 0;
